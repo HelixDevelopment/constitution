@@ -17,7 +17,9 @@ Purpose: every reach shape found by review round 5 (RP1, RP2a..e, RP3b, RP4, RP5
   to the new code) must each die by a named check.
 Usage: python3 -I -B scripts/testing/test_d20_jail.py
        D20_JAIL_TEST_MODE=open python3 -I ...   RED polarity: the "jailed" column runs WITHOUT the jail; jailed rows FAIL.
-Outputs: PASS/FAIL lines and "RESULT: pass=N fail=M". Exit 0 only when fail=0.
+Outputs: PASS/FAIL lines and "RESULT: pass=N fail=M anchor_drift=K". Exit 0 only when fail=0 and anchor_drift=0; exit 3
+  when the only failures are ANCHOR-DRIFT lines (a mutant whose anchor no longer matches the source: the mutant table is
+  stale - a failure of this suite, never a kill); exit 1 on any FAIL.
 Side-effects: a mktemp dir under $TMPDIR (removed at exit); one host `sleep` process (killed at exit); short-lived
   jailed `sleep` processes of the die-with-parent check (killed when they outlive the check). The jail self-check
   creates and removes one ~/.d20needle.<hex> file per run. Never runs `claude` or claude1..5 and never touches a real
@@ -62,6 +64,18 @@ def bad(m: str) -> None:
     global FAIL
     FAIL += 1
     print(f"FAIL: {m}")
+
+
+DRIFT = 0
+ANCHOR_DRIFT_RC = 3
+
+
+def drift(m: str) -> None:
+    """A mutant whose anchor no longer matches the source (structural round 2): a FAILURE of this suite (exit
+    ANCHOR_DRIFT_RC when nothing else failed), never a kill; the line does not start with FAIL."""
+    global DRIFT
+    DRIFT += 1
+    print(f"ANCHOR-DRIFT: {m}")
 
 
 def load_jail(path: Path, name: str):
@@ -389,8 +403,8 @@ def main() -> int:
             sleeper.kill()
             sleeper.wait()
         shutil.rmtree(base, ignore_errors=True)
-    print(f"RESULT: pass={PASS} fail={FAIL} mode={MODE}")
-    return 0 if FAIL == 0 else 1
+    print(f"RESULT: pass={PASS} fail={FAIL} anchor_drift={DRIFT} mode={MODE}")
+    return 1 if FAIL else (ANCHOR_DRIFT_RC if DRIFT else 0)
 
 
 def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, host_env):
@@ -848,6 +862,155 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         return (good_ref and not t and r_ok == want and loop_ref,
                 f"native link refused={good_ref} ({str(res)[:70]}); native touches={t[:3]}; control {r_ok} == {want}; loop refused={loop_ref}")
 
+    def walker_refuses_native_and_missing(mod):
+        """walk_no_native (the shared walker of every host-side lookup), called directly (structural round 2, guard
+        census: no other check reached these two refusals): a path whose component names a native dir is refused
+        with JailError BEFORE anything native is stat-ed; a missing path is refused with JailError (never another
+        exception); control: an existing plain path resolves."""
+        res1, t1 = native_touch_spy(mod, lambda: mod.walk_no_native(str(d3 / "secret")))
+        res2, _t2 = native_touch_spy(mod, lambda: mod.walk_no_native(str(base / f"missing_{secrets.token_hex(3)}" / "x")))
+        ctl = mod.walk_no_native(str(tool_file))
+        good = (isinstance(res1, mod.JailError) and "native" in str(res1) and not t1
+                and isinstance(res2, mod.JailError) and ctl == os.path.realpath(tool_file))
+        return good, (f"native component -> {type(res1).__name__}: {str(res1)[:60]} touches={t1[:2]}; "
+                      f"missing -> {type(res2).__name__}: {str(res2)[:60]}; control -> {ctl}")
+
+    def guard_each_named(mod):
+        """Structural round 2, class-exhaustive guard census (probes/census_jail.py): every refusal of the builder and
+        every problem of check_argv is driven ALONE and must be reported with ITS OWN message - a case passes only when
+        the named guard fires, so no guard hides behind a neighbour (the census found 39 of 60 guards that no check
+        made load-bearing).  A symlink loop is walked in a child process with a timeout: a walker that loops forever
+        is a FAIL, never a hang of the suite."""
+        res: list[str] = []
+
+        def jail_err(label, fn, want):
+            try:
+                fn()
+            except mod.JailError as exc:
+                if want in str(exc):
+                    return
+                res.append(f"{label}: refused WITHOUT {want!r}: {str(exc)[:80]}")
+                return
+            except Exception as exc:  # noqa: BLE001 - another exception is not the guard
+                res.append(f"{label}: {type(exc).__name__} instead of JailError({want!r})")
+                return
+            res.append(f"{label}: ACCEPTED")
+
+        def build(**k):
+            Jailed(mod, s, PROJECT, **k).close()
+
+        j = Jailed(mod, s, PROJECT, tool_binds=[tb(mod)], real_claude=real_standin, project_rw=False)
+        j.close()
+        g = list(j.argv)
+        sr, pr = os.path.realpath(s), str(PROJECT.resolve())
+        kw = {"scratch": Path(sr), "project": Path(pr)}
+        tbs = [tb(mod)]
+        ci, ch = g.index("--clearenv"), g.index("--chdir")
+
+        def head(x):
+            return g[:ci] + x + g[ci:]
+
+        def tail(x):
+            return g[:ch] + x + g[ch:]
+
+        def drop(*seq):
+            k = next(i for i in range(len(g)) if g[i:i + len(seq)] == list(seq))
+            return g[:k] + g[k + len(seq):]
+
+        def swap(seq, new):
+            k = next(i for i in range(len(g)) if g[i:i + len(seq)] == list(seq))
+            return g[:k] + list(new) + g[k + len(seq):]
+        tsrc = os.path.realpath(tool_file)
+        argv_cases = [
+            ("scratch undeclared", g, {"project": Path(pr)}, True, "scratch not declared"),
+            ("scratch unresolvable", g, {"scratch": base / f"nope_{secrets.token_hex(3)}", "project": Path(pr)}, True,
+             "cannot be resolved (or names a native dir)"),
+            ("option missing its argument", g[:-2] + ["--"], kw, True, "is missing its 1 argument(s)"),
+            ("--clearenv twice", tail(["--clearenv"]), kw, True, "--clearenv twice"),
+            ("--seccomp not an fd", swap(["--seccomp", g[g.index("--seccomp") + 1]], ["--seccomp", "x"]), kw, True,
+             "is not an fd"),
+            ("--proc elsewhere", swap(["--proc", "/proc"], ["--proc", "/srv/p"]), kw, True, "(want /proc)"),
+            ("--tmpfs off the list", head(["--tmpfs", "/srv/t"]), kw, True, "is not on the tmpfs list"),
+            ("--symlink not a host link", head(["--symlink", "usr/bin", "/srv/zz"]), kw, True, "is not a host system link"),
+            ("scratch read-only", swap(["--bind", sr, sr], ["--ro-bind", sr, sr]), kw, True, "the scratch is bound read-only"),
+            ("tool source not the declared one", swap([tsrc, TOOL_DEST], ["/usr/bin/true", TOOL_DEST]), kw, True,
+             "is not the declared source"),
+            ("hardening flag missing", drop("--die-with-parent"), kw, True, "hardening flag --die-with-parent present 0"),
+            ("--clearenv missing", drop("--clearenv"), kw, True, "--clearenv missing"),
+            ("--seccomp twice", head(["--seccomp", "9"]), kw, True, "--seccomp <fd> not present exactly once"),
+            ("--proc twice", head(["--proc", "/proc"]), kw, True, "--proc /proc present 2 times"),
+            ("system bind twice", head(["--ro-bind", "/usr", "/usr"]), kw, True, "--ro-bind /usr /usr present 2 times"),
+            ("scratch bound twice", head(["--bind", sr, sr]), kw, True, "the scratch bound 2 times"),
+            ("project not bound", drop("--ro-bind", pr, pr), kw, True, "the project bound 0 times"),
+            ("real claude missing", drop("--ro-bind", os.path.realpath(real_standin), mod.REAL_CLAUDE_IN_JAIL), kw, True,
+             "real claude is not bound exactly once"),
+            ("--chdir twice", tail(["--chdir", sr]), kw, True, "--chdir present 2 times"),
+        ]
+        gp = mod.check_argv(g, tbs, True, **kw)
+        if gp:
+            res.append(f"golden argv reported: {gp[:2]}")
+        for label, a, k, real_b, want in argv_cases:
+            p = mod.check_argv(a, tbs, real_b, **k)
+            if not any(want in x for x in p):
+                res.append(f"check_argv {label}: {want!r} not reported (got {p[:2]})")
+        loop = base / f"gloop_{secrets.token_hex(3)}"
+        loop.symlink_to(loop.name)
+        wrong = os.memfd_create("d20-wrong")
+        os.write(wrong, b"not the filter")
+        os.lseek(wrong, 0, os.SEEK_SET)
+        closed = next(n for n in range(900, 1000) if not os.path.exists(f"/proc/self/fd/{n}"))  # unused, and not reused by the Jailed memfd
+        saved_bw = mod.bwrap_path
+        try:
+            jail_err("seccomp filter for an unknown machine", lambda: mod.seccomp_filter("vax"), "unsupported machine")
+            jail_err("no seccomp fd", lambda: build(seccomp_fd=None), "no seccomp fd")
+            jail_err("seccomp fd of the wrong type", lambda: build(seccomp_fd="3"), "is not a file descriptor")
+            saved_walk = mod.walk_no_native
+            mod.walk_no_native = lambda _p: str(d3)  # second line of defence: a walker that let a native path through
+            try:
+                jail_err("bind source resolving into a native dir", lambda: mod.resolve_bind_source(tool_file),
+                         "bind source resolves into a native dir")
+            finally:
+                mod.walk_no_native = saved_walk
+            jail_err("seccomp fd closed", lambda: build(seccomp_fd=closed), "seccomp fd unreadable")
+            jail_err("seccomp fd with other content", lambda: build(seccomp_fd=wrong), "does not hold exactly the io_uring")
+            jail_err("bind source names a native dir", lambda: mod.resolve_bind_source(d3), "bind source names a native dir")
+            jail_err("bind source missing", lambda: mod.resolve_bind_source(base / f"miss_{secrets.token_hex(3)}"),
+                     "bind source path not resolvable")
+            lk = base / f"glk_{secrets.token_hex(3)}"
+            lk.symlink_to(d3)
+            try:
+                jail_err("walk through a link into a native dir", lambda: mod.walk_no_native(str(lk / "secret")),
+                         "path resolves into a native dir")
+            finally:
+                lk.unlink()
+            jail_err("tool bind of a directory", lambda: mod.make_tool_bind(tool_file.parent, TOOL_DEST),
+                     "tool bind source is not a regular file")
+            jail_err("tool bind destination outside the tool dir", lambda: mod.make_tool_bind(tool_file, "/srv/x"),
+                     "tool bind destination '/srv/x'")
+            jail_err("plain dir outside the scratch", lambda: mod._plain_dir(Path(sr), Path("/srv/x")), "not inside the scratch:")
+            mod.bwrap_path = lambda: None
+            jail_err("no bwrap", lambda: build(), "bwrap not found")
+            mod.bwrap_path = saved_bw
+            jail_err("two tool binds at one destination", lambda: build(tool_binds=[tb(mod), tb(mod)]), "two tool binds")
+            jail_err("real claude a directory", lambda: build(real_claude=tool_file.parent), "real claude is not a regular file")
+            jail_err("env value native", lambda: build(env={"X": str(d3)}), "env value names a native dir")
+            jail_err("chdir native", lambda: build(chdir=Path(sr) / ".claude1"), "chdir names a native dir")
+            code = ("import importlib.util,sys;sp=importlib.util.spec_from_file_location('w',sys.argv[1]);"
+                    "m=importlib.util.module_from_spec(sp);sys.modules['w']=m;sp.loader.exec_module(m)\n"
+                    "try:\n m.walk_no_native(sys.argv[2])\nexcept m.JailError as e:\n print('REFUSED',e)\n")
+            try:
+                r = subprocess.run([sys.executable, "-I", "-c", code, mod.__file__, str(loop)], capture_output=True,
+                                   text=True, timeout=20)
+                if "too many symbolic links" not in r.stdout:
+                    res.append(f"symlink loop: not refused for too many links (rc {r.returncode}: {r.stdout[:60]})")
+            except subprocess.TimeoutExpired:
+                res.append("symlink loop: the walker did not finish in 20s (loops forever)")
+        finally:
+            mod.bwrap_path = saved_bw
+            os.close(wrong)
+            loop.unlink()
+        return not res, (f"{len(argv_cases)} check_argv guards + 18 refusals each named" if not res else "; ".join(res)[:400])
+
     def bwrap_lookup_no_native(mod):
         """bwrap_path(): a `bwrap` on PATH, or D20_BWRAP, that is a symlink into a native dir is skipped from readlink
         alone; control: the real bwrap later on PATH is still found."""
@@ -939,6 +1102,8 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
     checks = {
         "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)": planted_symlink_never_followed,
         "refuse: a bind source through a symlink into a native dir (judged from readlink, nothing native stat-ed)": bind_source_no_native_stat,
+        "refuse: the walker refuses a native component (nothing stat-ed) and a missing path (JailError)": walker_refuses_native_and_missing,
+        "guards: every builder refusal and every check_argv problem fires alone with its own message": guard_each_named,
         "lookup: a bwrap symlink into a native dir (PATH or D20_BWRAP) is skipped, never stat-ed": bwrap_lookup_no_native,
         "check_argv: a tool source symlinked into a native dir is reported, never stat-ed": check_argv_native_src_no_stat,
         "selfcheck: an invisible needle under a symlink into a native dir is reported, never stat-ed": needle_parent_native_no_stat,
@@ -1171,7 +1336,7 @@ def mutants(jail, checks, base) -> None:
     mdir.mkdir()
     for i, (name, old, new, killer) in enumerate(MUTANTS):
         if src.count(old) != 1:
-            bad(f"mutant {name}: anchor found {src.count(old)} times (blind)")
+            drift(f"mutant {name}: anchor found {src.count(old)} times (want exactly 1) - the table is stale, not a kill")
             continue
         msrc = src.replace(old, new)
         tag = name.split()[0]  # an exact tag: "JM3" must not also match JM30..JM32

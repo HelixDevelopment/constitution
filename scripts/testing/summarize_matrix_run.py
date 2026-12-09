@@ -6,14 +6,17 @@ Usage:
   summarize_matrix_run.py [--mutations-output FILE]   run the fast suites, parse the counts, print them
   summarize_matrix_run.py --parse-only FILE...        parse already-captured outputs (used by the self-test)
 
-Parsed lines: 'SELFTEST: pass=N fail=M', 'RESULT: pass=N fail=M', 'MUTANTS: total=.. not_applicable=..',
+Parsed lines: 'SELFTEST: pass=N fail=M', 'RESULT: pass=N fail=M [anchor_drift=K] [mode=..]' (an anchor drift > 0 is a
+failure), 'MUTANTS: total=.. not_applicable=..',
 'MUTANTS-KILLED: K/T (by assertion A, by crash C, by timeout O)'.  A missing line is reported as MISSING, never as 0.
 Runs no model and never launches claude: the suites it runs are the harness self-tests (fake binaries only)."""
 import pathlib, re, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 SUITES = ("test_live_claude_matrix.py", "test_live_claude_matrix_jail.py", "test_d20_jail.py", "test_d20_verifier.py")
-_PASSFAIL = re.compile(r"^(SELFTEST|RESULT): pass=(\d+) fail=(\d+)\s*$", re.M)
+# trailing key=value fields are allowed (the jail suite prints "... anchor_drift=K mode=jail"; structural round 2)
+_PASSFAIL = re.compile(r"^(SELFTEST|RESULT): pass=(\d+) fail=(\d+)((?: [a-z_]+=[^ \n]+)*)[ \t]*$", re.M)
+_DRIFT = re.compile(r" anchor_drift=(\d+)(?: |$)")
 _KILLED = re.compile(r"^MUTANTS-KILLED: (\d+)/(\d+) \(by assertion (\d+), by crash (\d+), by timeout (\d+)\)\s*$", re.M)
 _MUTANTS = re.compile(r"^MUTANTS: total=(\d+) not_applicable=(\d+)(.*)$", re.M)
 
@@ -22,8 +25,15 @@ def parse_suite(text):
     m = _PASSFAIL.findall(text)
     if not m:
         return None
-    _kind, p, f = m[-1]
-    return {"pass": int(p), "fail": int(f)}
+    _kind, p, f, rest = m[-1]
+    d = _DRIFT.search(rest)
+    return {"pass": int(p), "fail": int(f), "anchor_drift": int(d.group(1)) if d else 0}
+
+
+def suite_bad(r) -> bool:
+    """A suite is bad when its summary is missing, it failed, or its mutant table drifted (a stale anchor is a failure,
+    never a pass)."""
+    return r is None or bool(r["fail"]) or bool(r.get("anchor_drift"))
 
 
 def parse_mutations(text):
@@ -38,7 +48,8 @@ def parse_mutations(text):
 def render(suites, muts):
     out = []
     for name, r in suites.items():
-        out.append(f"{name}: " + ("MISSING (no summary line)" if r is None else f"pass={r['pass']} fail={r['fail']}"))
+        out.append(f"{name}: " + ("MISSING (no summary line)" if r is None
+                                    else f"pass={r['pass']} fail={r['fail']} anchor_drift={r.get('anchor_drift', 0)}"))
     if muts is None:
         out.append("mutants: MISSING (no mutation output given)")
     else:
@@ -64,7 +75,7 @@ def main(argv):
         r = subprocess.run([sys.executable, "-I", str(HERE / s)], capture_output=True, text=True, timeout=1800)
         suites[s] = parse_suite(r.stdout)
     print(render(suites, parse_mutations(mut_text) if mut_text else None))
-    bad = any(v is None or v["fail"] for v in suites.values())
+    bad = any(suite_bad(v) for v in suites.values())
     return 1 if bad else 0
 
 

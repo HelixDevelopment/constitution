@@ -547,7 +547,16 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                 if child:
                     # F-H / RY15 (round 4): only CLONE_FS shares the cwd.  A thread (CLONE_THREAD) WITHOUT CLONE_FS has
                     # its own fs_struct (the kernel requires CLONE_VM and CLONE_SIGHAND for a thread, not CLONE_FS).
-                    parent[child] = (pid, ts, bool(re.search(r"\bCLONE_FS\b", m.group("args"))))
+                    # F-4 (structural round 2): sharing is read from the DECODED flag set (flags_of), never from a regex
+                    # over the raw arguments: a clone3 decoration such as cgroup=4</sys/fs/cgroup/CLONE_FS> names
+                    # CLONE_FS without setting it.  fork / vfork never share the fs object.  An undecoded clone is
+                    # BLIND by state_change; its sharing is taken as SHARED, the conservative reading for the cwd model.
+                    if m.group("name") in ("fork", "vfork"):
+                        shares_fs = False
+                    else:
+                        fl = flags_of(m.group("name"), split_args(m.group("args")))
+                        shares_fs = fl is None or "CLONE_FS" in fl
+                    parent[child] = (pid, ts, shares_fs)
     # completeness (F1 of review round 1): every cloned pid has a file, and there is exactly one root
     for child, (pp, _ts, _fs) in sorted(parent.items()):
         if child not in events:

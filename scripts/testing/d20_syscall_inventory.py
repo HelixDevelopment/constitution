@@ -218,6 +218,12 @@ STATE_DECLARED = frozenset({"fork", "vfork", "clone", "chdir", "fchdir", "chroot
 STATE_PROTO_RE = re.compile(r"\b(clone_flags|unshare_flags|nstype)\b|clone_args __user")
 MOUNT_API_PROTO_RE = re.compile(r"mount_attr __user|mnt_id_req __user|\bint fs_fd\b")
 MOUNT_API_DOC = "include/uapi/linux/mount.h"
+# F-5 (structural round 2): a second, NAME-based lower bound.  The declared list above is hand-kept; a future syscall
+# that changes the cwd, the root or the mount table but takes no flags / mount-API object would slip past the
+# prototype rule.  Every real syscall whose name carries one of these words becomes a candidate, so I4 fails until it
+# is classified.  Deliberately not named STATE_NAME_RE (I4 asserts the old name-only rule is gone): this hint ADDS
+# candidates, it never removes or classifies one.
+STATE_NAME_HINT_RE = re.compile(r"mount|chdir|chroot|pivot_root")
 
 
 def mount_api_candidates(root: Path | None = None, protos=None, tables=None) -> set[str]:
@@ -252,7 +258,8 @@ def mount_api_candidates(root: Path | None = None, protos=None, tables=None) -> 
 
 def state_candidates(tables=None, protos=None, root: Path | None = None) -> dict[str, set[str]]:
     """-> {name: {why}}: the mechanical lower bound of the state-transition class (every kernel syscall whose prototype
-    has a clone / unshare / namespace flags parameter, and the mount API of mount_api_candidates)."""
+    has a clone / unshare / namespace flags parameter, the mount API of mount_api_candidates, and every syscall whose
+    name matches STATE_NAME_HINT_RE)."""
     root = root or (None if tables and protos else headers_root())
     tables = tables or kernel_tables(root)
     protos = protos or kernel_prototypes(root)
@@ -263,6 +270,10 @@ def state_candidates(tables=None, protos=None, root: Path | None = None) -> dict
                 out.setdefault(name, set()).add(f"{arch}:prototype")
     for name in mount_api_candidates(root or headers_root(), protos, tables):
         out.setdefault(name, set()).add("mount-api")
+    for t in tables.values():
+        for (name, _entry) in t.values():
+            if STATE_NAME_HINT_RE.search(name):
+                out.setdefault(name, set()).add("name-hint")
     return out
 
 

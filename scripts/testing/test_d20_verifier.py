@@ -14,7 +14,9 @@ Purpose: the verifier turns `strace -ff -y` output into a D20 verdict. This test
 Usage: python3 -I scripts/testing/test_d20_verifier.py
        D20_VERIFIER_RED=1 python3 -I ...   RED polarity: a null verifier (always clean, never blind) is tested instead;
                                            every fixture that expects a breach or BLIND fails.
-Outputs: PASS/FAIL lines and "RESULT: pass=N fail=M". Exit 0 only when fail=0 (2 = BLIND: strace or bwrap missing for
+Outputs: PASS/FAIL lines and "RESULT: pass=N fail=M anchor_drift=K". Exit 0 only when fail=0 and anchor_drift=0; exit 3
+  when the only failures are ANCHOR-DRIFT lines (a mutant whose anchor no longer matches the source: the table is stale -
+  a failure of this suite, never a kill), exit 1 on any FAIL (2 = BLIND: strace or bwrap missing for
   the live part; the fixture part still runs and is reported).
 Side-effects: a mktemp dir (removed at exit). The live part runs `sh`, `python3` and a COPY of /usr/bin/dash bound as the
   stand-in "real claude" inside the D20 jail under strace (strace outside the jail, the trace dir never bound into it).
@@ -117,6 +119,19 @@ def bad(m: str) -> None:
     global FAIL
     FAIL += 1
     print(f"FAIL: {m}")
+
+
+DRIFT = 0
+ANCHOR_DRIFT_RC = 3
+
+
+def drift(m: str) -> None:
+    """A mutant whose anchor no longer matches the source (structural round 2, mutant-table rule): a FAILURE of this
+    suite (exit ANCHOR_DRIFT_RC when nothing else failed), never a kill.  The line does not start with FAIL, so a
+    mutation runner that counts a FAIL line as a kill cannot count anchor drift as one."""
+    global DRIFT
+    DRIFT += 1
+    print(f"ANCHOR-DRIFT: {m}")
 
 
 def load(path: Path, name: str):
@@ -494,7 +509,136 @@ def fixtures(real_file: Path, real_sha: str, real_size: int) -> list[tuple]:
           101: X("/usr/bin/true", '["true"]', ts="1.000003") + '1.000004 mount("none", "/tmp/m", "tmpfs", 0, NULL) = 0\n'},
          {"root": "/usr/bin/bwrap"}, "blind"),
         *r5_fixtures(),
+        *s2_fixtures(),
+        *g2_fixtures(),
     ]
+
+
+def g2_fixtures() -> list[tuple]:
+    """Structural round 2, class-exhaustive guard census (probes/census_verifier.py): every blind / breach / why guard
+    of the verifier that no earlier fixture made LOAD-BEARING - each fixture below is built so that this one guard is
+    the only thing between the trace and a clean verdict (disable the guard and the fixture turns clean).  Ids start
+    "S2G-" and each names its guard."""
+    sh = X("/usr/bin/sh", '["sh", "-c", "x"]', ts="1.000001")
+    thr = ('1.000003 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM, '
+           'exit_signal=0}, 88) = 101\n')
+    return [
+        ("S2G-1 no trace file at all is BLIND (guard: no trace files)", {}, {}, "blind"),
+        ("S2G-2 a pid-changed exec whose leader record after `superseded` is not its resume is BLIND (an exec "
+         "outside the allowlist must never be dropped unjudged)",
+         {100: sh + thr + '1.000020 +++ superseded by execve in pid 101 +++\n'
+               '1.000021 newfstatat(AT_FDCWD, "/usr/bin/true", {st_mode=S_IFREG|0755, ...}, 0) = 0\n',
+          101: '1.000019 execve("/opt/tool/t", ["t"], 0x1 /* 3 vars */ <pid changed to 100 ...>\n'},
+         {"noexit": {101}}, "blind"),
+        ("S2G-3 a successful path call whose path argument is missing is BLIND",
+         {100: sh + '1.000003 openat(AT_FDCWD) = 3\n'}, {}, "blind"),
+        ("S2G-4 a NULL path with an undecorated dirfd names no known dir: BLIND",
+         {100: sh + '1.000003 utimensat(5, NULL, NULL, 0) = 0\n'}, {}, "blind"),
+        ("S2G-5 a relative symlink target whose link is NULL (its dir unknown) is BLIND",
+         {100: sh + '1.000003 symlink("x", NULL) = 0\n'}, {}, "blind"),
+        ("S2G-6 an unparsable syscall line is BLIND", {100: sh + '1.000003 mkdir("/tmp/a", 0777) = zz\n'}, {}, "blind"),
+        ("S2G-7 a successful connect whose sun_path is truncated (the address itself decoded) is BLIND",
+         {100: sh + '1.000003 connect(3<socket:[9]>, {sa_family=AF_UNIX, sun_path="/tmp/aaaa"..., sun_len=110}, 110) = 0\n'},
+         {}, "blind"),
+        ("S2G-8 a relative sun_path with an unknown cwd is BLIND",
+         {100: sh + '1.000002 fchdir(5) = 0\n1.000003 connect(3<socket:[9]>, {sa_family=AF_UNIX, sun_path="s"}, 110) = 0\n'},
+         {}, "blind"),
+        ("S2G-9 a successful getcwd whose output strace could not read is BLIND",
+         {100: sh + '1.000003 getcwd(0x7ffd1234, 4096) = 10\n'}, {}, "blind"),
+        ("S2G-10 a successful execve whose path is not a string is BLIND (never skipped)",
+         {100: sh + '1.000003 execve(0x7ffd1234, ["x"], 0x1 /* 3 vars */) = 0\n'}, {}, "blind"),
+        ("S2G-11 a successful execveat whose path is not a string is BLIND (never skipped)",
+         {100: sh + '1.000003 execveat(AT_FDCWD, 0x7ffd1234, ["x"], 0x1 /* 3 vars */, 0) = 0\n'}, {}, "blind"),
+        ("S2G-12 a relative execveat on an undecorated dirfd is B4 (never skipped)",
+         {100: sh + '1.000003 execveat(5, "x", ["x"], 0x1 /* 3 vars */, 0) = 0\n'}, {}, "B4"),
+    ]
+
+
+def s2_fixtures() -> list[tuple]:
+    """Structural round 2 (review of bc0f8483, findings F-1, F-2, F-4): the reviewer's witnesses adopted VERBATIM.
+    probes/x3_witness.py (W-X3 + its two controls) proves that CLONE_NEWNS splits the fs object of a launcher-phase
+    CLONE_FS child (kills mutant X3); probes/flags_fixture_probe.py (all 44 cases; K9 kills mutant X5, K8 is the F-4
+    witness) pins the clone / clone3 / unshare / setns decoding.  One expectation differs from the probe file: the
+    reviewer wrote 'clean' for statmount and recorded that the tip's BLIND is fail-closed and accepted; the test pins
+    the tip's BLIND.  Each id starts "S2-" so a mutant's killer prefix names exactly one fixture."""
+    # evaluate() appends the exit record to every file (the probe scripts appended the same record themselves)
+    # ---- probes/x3_witness.py (verbatim inputs; the root is the launcher /usr/bin/bwrap)
+    xroot = ('1.000000 execve("/usr/bin/bwrap", ["bwrap"], 0x1 /* 3 vars */) = 0\n'
+             '1.000001 chdir("/scratch/evil") = 0\n1.000002 clone(child_stack=NULL, flags=CLONE_FS|SIGCHLD) = 101\n'
+             '1.000009 execve("./x", ["x"], 0x1 /* 3 vars */) = 0\n')
+
+    def xkid(fl):
+        return (f'1.000004 unshare({fl}) = 0\n1.000005 chdir("/usr/bin") = 0\n'
+                '1.000006 execve("/usr/bin/true", ["true"], 0x1 /* 3 vars */) = 0\n')
+    out = [(f"S2-{cid}", {100: xroot, 101: xkid(fl)}, {"root": "/usr/bin/bwrap"}, want)
+           for cid, fl, want in (("WX3 NEWNS split in a launcher CLONE_FS child: the root's ./x is /scratch/evil/x", "CLONE_NEWNS", "B1"),
+                                 ("WX3c1 control: NEWUSER split", "CLONE_NEWUSER", "B1"),
+                                 ("WX3c2 control: FS split", "CLONE_FS", "B1"))]
+    # ---- probes/flags_fixture_probe.py (verbatim inputs)
+    SH = '1.000001 execve("/usr/bin/sh", ["sh"], 0x1 /* 3 vars */) = 0\n1.000002 chdir("/scratch/evil") = 0\n'
+    SHU = SH.replace('chdir("/scratch/evil")', 'chdir("/usr/bin")')
+    XR = '1.000009 execve("./x", ["x"], 0x1 /* 3 vars */) = 0\n'
+    TR = 'execve("/usr/bin/true", ["true"], 0x1 /* 3 vars */) = 0'
+
+    def kid(*lines):
+        return "".join(f"1.00000{4 + i} {ln}\n" for i, ln in enumerate(lines))
+
+    def cl(flags):
+        return f'1.000003 clone(child_stack=NULL, flags={flags}) = 101\n'
+
+    def c3(flags, extra=""):
+        return f'1.000003 clone3({{flags={flags}, exit_signal=SIGCHLD, stack=NULL, stack_size=0{extra}}}, 88) = 101\n'
+    LB = '1.000000 execve("/usr/bin/bwrap", ["bwrap"], 0x1 /* 3 vars */) = 0\n'
+    BWR = "/usr/bin/bwrap"
+    fp = [
+        ("CTL-good plain exec /usr/bin/true", {100: SHU + XR}, None, "clean"),
+        ("CTL-bad exec ./x from /scratch/evil", {100: SH + XR}, None, "B1"),
+        ("K1 clone NEWUSER|SIGCHLD", {100: SH + cl("CLONE_NEWUSER|SIGCHLD"), 101: kid('getcwd("/x", 4096) = 3')}, None, "blind"),
+        ("K2 clone VM|VFORK|SIGCHLD (safe)", {100: SHU + cl("CLONE_VM|CLONE_VFORK|SIGCHLD"), 101: kid(TR)}, None, "clean"),
+        ("K3 clone FS|NEWNS|SIGCHLD", {100: SH + cl("CLONE_FS|CLONE_NEWNS|SIGCHLD"), 101: kid(TR)}, None, "blind"),
+        ("K4 clone hex residue", {100: SH + cl("CLONE_FS|0x100000000|SIGCHLD"), 101: kid(TR)}, None, "blind"),
+        ("K5 clone exit signal SIGRT_3", {100: SH + cl("CLONE_FS|SIGRT_3"), 101: kid(TR)}, None, "blind"),
+        ("K6 clone3 NEWUSER", {100: SH + c3("CLONE_NEWUSER"), 101: kid(TR)}, None, "blind"),
+        ("K7 clone3 flags=0 (safe)", {100: SHU + c3("0"), 101: kid(TR)}, None, "clean"),
+        ("K8 clone3 INTO_CGROUP with a cgroup decoration naming CLONE_FS; child chdir /usr/bin; parent ./x",
+         {100: SH + c3("CLONE_INTO_CGROUP", ", cgroup=4</sys/fs/cgroup/CLONE_FS>") + XR, 101: kid('chdir("/usr/bin") = 0')}, None, "B1"),
+        ("K9 clone3 struct with two flags= fields",
+         {100: SH + '1.000003 clone3({flags=0, flags=CLONE_NEWNS, exit_signal=SIGCHLD}, 88) = 101\n', 101: kid(TR)}, None, "blind"),
+        ("K10 clone3 flags= empty", {100: SH + c3(""), 101: kid(TR)}, None, "blind"),
+        ("U1 unshare NEWNS", {100: SH + '1.000003 unshare(CLONE_NEWNS) = 0\n'}, None, "blind"),
+        ("U2 unshare NEWUSER", {100: SH + '1.000003 unshare(CLONE_NEWUSER) = 0\n'}, None, "blind"),
+        ("U3 unshare NEWNET in a CLONE_FS child; child chdir /scratch/evil; parent ./x (shared: kernel runs evil/x)",
+         {100: SHU + cl("CLONE_FS|SIGCHLD") + XR, 101: kid("unshare(CLONE_NEWNET) = 0", 'chdir("/scratch/evil") = 0')}, None, "B1"),
+        ("U4 unshare FS|NEWNET in a CLONE_FS child; child chdir /usr/bin; parent ./x (split: kernel runs evil/x)",
+         {100: SH + cl("CLONE_FS|SIGCHLD") + XR, 101: kid("unshare(CLONE_FS|CLONE_NEWNET) = 0", 'chdir("/usr/bin") = 0')}, None, "B1"),
+        ("U5 unshare(0) no-op (clean)", {100: SHU + '1.000003 unshare(0) = 0\n'}, None, "clean"),
+        ("U6 unshare VM (not modelled)", {100: SH + '1.000003 unshare(CLONE_VM) = 0\n'}, None, "blind"),
+        ("U7 unshare hex", {100: SH + '1.000003 unshare(0x80) = 0\n'}, None, "blind"),
+        ("U8 unshare NEWNS failed EPERM (no effect: clean)",
+         {100: SHU + '1.000003 unshare(CLONE_NEWNS) = -1 EPERM (Operation not permitted)\n'}, None, "clean"),
+        ("U9 unshare NEWNS = ?", {100: SH + '1.000003 unshare(CLONE_NEWNS) = ?\n'}, None, "blind"),
+        ("U10 unshare 0|CLONE_NEWNS", {100: SH + '1.000003 unshare(0|CLONE_NEWNS) = 0\n'}, None, "blind"),
+        ("S1 setns NEWNET", {100: SHU + '1.000003 setns(3</proc/1/ns/net>, CLONE_NEWNET) = 0\n'}, None, "clean"),
+        ("S2 setns NEWNS", {100: SH + '1.000003 setns(3</proc/1/ns/mnt>, CLONE_NEWNS) = 0\n'}, None, "blind"),
+        ("S3 setns ' CLONE_NEWNET ' (spaced)", {100: SHU + '1.000003 setns(3</proc/1/ns/net>,  CLONE_NEWNET ) = 0\n'}, None, "clean"),
+        ("S4 setns hex", {100: SH + '1.000003 setns(3</proc/1/ns/mnt>, 0x20000) = 0\n'}, None, "blind"),
+        ("S5 setns one arg only", {100: SH + '1.000003 setns(3</proc/1/ns/mnt>) = 0\n'}, None, "blind"),
+        *[(f"M {n}", {100: SH + f'1.000003 {n}(-1, NULL, 0) = 3\n'}, None, "blind") for n in
+          ("open_tree", "open_tree_attr", "fsopen", "fspick", "fsconfig", "fsmount", "move_mount", "mount_setattr", "mount",
+           "umount2", "pivot_root", "chroot")],
+        # the probe wanted 'clean'; the reviewer accepted the tip's BLIND as fail-closed (review section 3, row 1)
+        ("M statmount (query: BLIND, fail-closed)", {100: SHU + '1.000003 statmount(NULL, NULL, 0, 0) = -1 EFAULT (Bad address)\n'},
+         None, "blind"),
+        ("L1 launcher unshare NEWUSER|NEWNS then payload",
+         {100: LB + f'1.000001 unshare(CLONE_NEWUSER|CLONE_NEWNS) = 0\n1.000002 {TR}\n'}, BWR, "clean"),
+        ("L2 launcher undecoded unshare (BLIND everywhere)",
+         {100: LB + f'1.000001 unshare(0x80000000) = 0\n1.000002 {TR}\n'}, BWR, "blind"),
+        ("L3 launcher setns NEWNS (trusted launcher)",
+         {100: LB + f'1.000001 setns(3</proc/1/ns/mnt>, CLONE_NEWNS) = 0\n1.000002 {TR}\n'}, BWR, "clean"),
+        ("L4 payload (after exec) unshare NEWNS", {100: LB + f'1.000002 {TR}\n1.000003 unshare(CLONE_NEWNS) = 0\n'}, BWR, "blind"),
+    ]
+    out += [(f"S2-FP-{cid}", files, ({"root": rexec} if rexec else {}), want) for cid, files, rexec, want in fp]
+    return out
 
 
 def r5_fixtures() -> list[tuple]:
@@ -710,7 +854,7 @@ def evaluate(V, fx, td: Path) -> dict[str, bool]:
 
 
 # ---- round 4 (F-A): structural checks, run on the unmutated verifier AND on every mutant (ids I1..I3, A1).
-STRUCT_IDS = ("I1", "I2", "I3", "I4", "A1")
+STRUCT_IDS = ("I1", "I2", "I3", "I4", "I7", "A1")
 
 
 def _probe(inv, expr: str, cache: dict) -> dict:
@@ -830,6 +974,25 @@ def structural(V, inv, cache: dict, base: Path) -> dict:
     except Exception as exc:  # noqa: BLE001
         out["I4"] = (False, f"BLIND {type(exc).__name__}: {exc}")
     try:
+        # I7 (structural round 2, F-5): a SECOND, name-based lower bound sits next to the hand-declared list.  A future
+        # syscall named like the cwd / root / mount class (here a synthetic "fchroot_at" added to a copy of the real
+        # tables) must become a mechanical candidate - so I4 fails until it is classified - while the mount API stays
+        # derived from mount.h alone (I4 mctl).  Control: a synthetic name outside the class is not a candidate.
+        tabs = {a: dict(t) for a, t in inv.kernel_tables().items()}
+        arch = sorted(tabs)[0]
+        top = max(tabs[arch]) + 1000
+        tabs[arch][top] = ("fchroot_at", "sys_fchroot_at")
+        tabs[arch][top + 1] = ("frobnicate_at", "sys_frobnicate_at")
+        c7 = inv.state_candidates(tables=tabs, protos=inv.kernel_prototypes())
+        hint = getattr(inv, "STATE_NAME_HINT_RE", None)
+        declared_hits = sorted(n for n in inv.STATE_DECLARED if n not in ("fork", "vfork", "clone") and n not in c7)
+        good = ("fchroot_at" in c7 and "frobnicate_at" not in c7 and hint is not None and not declared_hits
+                and "fchroot_at" not in inv.mount_api_candidates())
+        out["I7"] = (good, f"synthetic fchroot_at candidate={'fchroot_at' in c7} control frobnicate_at={'frobnicate_at' in c7} "
+                           f"hint={'set' if hint is not None else 'absent'} declared-not-found-by-name={declared_hits}")
+    except Exception as exc:  # noqa: BLE001
+        out["I7"] = (False, f"BLIND {type(exc).__name__}: {exc}")
+    try:
         out["A1"] = attach_append(V, base)
     except Exception as exc:  # noqa: BLE001
         out["A1"] = (False, f"BLIND {type(exc).__name__}: {exc}")
@@ -850,8 +1013,41 @@ class NullVerifier:
         return v
 
 
+# mutants of d20_syscall_inventory.py, killed by a structural check (round 2, F-5)
+INV_MUTANTS = [
+    ("S2F5", '            if STATE_NAME_HINT_RE.search(name):\n                out.setdefault(name, set()).add("name-hint")',
+     '            if False:\n                out.setdefault(name, set()).add("name-hint")', "I7"),
+    ("S2F5b", 'STATE_NAME_HINT_RE = re.compile(r"mount|chdir|chroot|pivot_root")',
+     'STATE_NAME_HINT_RE = re.compile(r"mount|chdir|pivot_root")', "I7"),
+]
+
 MUTANTS = [
     # (id, origin, old, new, killer fixture-id prefix)
+    # structural round 2, guard census: each guard that no earlier mutant made load-bearing, disabled on its own line
+    ('S2GM1 guard disabled: v.blind.append("no trace files")', "own-s2",
+     'v.blind.append("no trace files")', 'None', 'S2G-1 '),
+    ('S2GM2 guard disabled: v.blind.append(f"pid {tpid}: exec with a pid cha', "own-s2",
+     'v.blind.append(f"pid {tpid}: exec with a pid change to {leader} not followed by its resume in {leader}")', 'None', 'S2G-2 '),
+    ('S2GM3 guard disabled: why.append(f"argument {ppos + 1} missing")', "own-s2",
+     'why.append(f"argument {ppos + 1} missing")', 'None', 'S2G-3 '),
+    ('S2GM4 guard disabled: why.append(f"argument {dpos + 1} names no known ', "own-s2",
+     'why.append(f"argument {dpos + 1} names no known dir")', 'None', 'S2G-4 '),
+    ('S2GM5 guard disabled: why.append(f"symlink target {p!r}: the link\'s di', "own-s2",
+     'why.append(f"symlink target {p!r}: the link\'s dir is unknown")', 'None', 'S2G-5 '),
+    ('S2GM6 guard disabled: v.blind.append(f"pid {pid}: unparsable syscall l', "own-s2",
+     'v.blind.append(f"pid {pid}: unparsable syscall line: {rest[:120]}")', 'None', 'S2G-6 '),
+    ('S2GM7 guard disabled: why.append(f"sun_path truncated: {sp[:60]}")', "own-s2",
+     'why.append(f"sun_path truncated: {sp[:60]}")', 'None', 'S2G-7 '),
+    ('S2GM8 guard disabled: why.append(f"relative sun_path {sp!r} with an un', "own-s2",
+     'why.append(f"relative sun_path {sp!r} with an unknown cwd")', 'None', 'S2G-8 '),
+    ('S2GM9 guard disabled: why.append(f"{name} output not readable")', "own-s2",
+     'why.append(f"{name} output not readable")', 'None', 'S2G-9 '),
+    ('S2GM10 guard disabled: v.blind.append(f"pid {pid}: execve path not a st', "own-s2",
+     'v.blind.append(f"pid {pid}: execve path not a string")', 'None', 'S2G-10 '),
+    ('S2GM11 guard disabled: v.blind.append(f"pid {pid}: execveat path not a ', "own-s2",
+     'v.blind.append(f"pid {pid}: execveat path not a string")', 'None', 'S2G-11 '),
+    ('S2GM12 guard disabled: v.breaches.append(Breach("B4", pid, f"execveat r', "own-s2",
+     'v.breaches.append(Breach("B4", pid, f"execveat relative to an undecorated fd: {dfd} {p}"))', 'None', 'S2G-12 '),
     ("RV5-1 the filter drops execveat", "RV5", 'is_exec = name in ("execve", "execveat")',
      'is_exec = name == "execve"', "F2 "),
     ("RV5-2 AT_FDCWD ignored", "RV5", 'elif dfd.strip() == "AT_FDCWD":', 'elif False:', "F3 "),
@@ -875,7 +1071,7 @@ MUTANTS = [
     ("VM2 unpaired record not BLIND", "own",
      'v.blind.append(f"pid {pid}: unpaired record (unknown outcome or arguments): {rest[9:120]}")', "pass", "F16b "),
     ("VM3 CLONE_FS ignored: every child shares the parent's cwd", "own",
-     'bool(re.search(r"\\bCLONE_FS\\b", m.group("args")))', "True", "F20 "),
+     "parent[child] = (pid, ts, shares_fs)", "parent[child] = (pid, ts, True)", "F20 "),  # re-anchored after F-4
     ("VM5 exec of a claude1..5 alias path not checked", "own",
      "if NATIVE_ALIAS_RE.search(target_clean):", "if False:", "F19 "),
     ("VM6 memfd exec allowed", "own", 'if target_clean.startswith("memfd:") or target_clean.startswith("/memfd:"):',
@@ -979,8 +1175,8 @@ MUTANTS = [
     ("RY14 an unknown outcome (= ?) counted as a success", "reviewer",
      'ok_ret = ret != "?" and int(ret) >= 0', 'ok_ret = ret == "?" or int(ret) >= 0', "Q1 "),
     ("RY15i (inverse of the adopted RY15) a thread without CLONE_FS shares the cwd", "reviewer",
-     'bool(re.search(r"\\bCLONE_FS\\b", m.group("args")))',
-     'bool(re.search(r"\\bCLONE_(FS|THREAD)\\b", m.group("args")))', "T1 "),
+     'shares_fs = fl is None or "CLONE_FS" in fl',  # re-anchored after F-4 (the regex it targeted is gone)
+     'shares_fs = fl is None or bool(fl & {"CLONE_FS", "CLONE_THREAD"})', "T1 "),
     ("RY2 an absolute path judged only normalised", "reviewer",
      "                out += [p, os.path.normpath(p)]; resolved.append(out[-1]); continue",
      "                out += [os.path.normpath(p)]; resolved.append(out[-1]); continue", "P1 "),
@@ -1116,6 +1312,17 @@ MUTANTS = [
     ("R5S12 a clone without flags= read as no flags", "own-r5",
      "    if len(vals) != 1 or not vals[0]:\n        return None\n",
      "    if len(vals) != 1 or not vals[0]:\n        return frozenset()\n", "R5-CN "),
+    # ---- structural round 2: the reviewer's surviving mutants X3 / X5 (adopted verbatim) and the F-4 regression
+    ("S2X3 (reviewer X3) CLONE_NEWNS no longer an fs split", "rv-s1",
+     'FS_SPLIT_FLAGS = frozenset({"CLONE_FS", "CLONE_NEWNS", "CLONE_NEWUSER"})',
+     'FS_SPLIT_FLAGS = frozenset({"CLONE_FS", "CLONE_NEWUSER"})', "S2-WX3 "),
+    ("S2X5 (reviewer X5) clone/clone3 with several flags= fields: the first one is used", "rv-s1",
+     "    if len(vals) != 1 or not vals[0]:", "    if not vals or not vals[0]:", "S2-FP-K9 "),
+    ("S2F4 (F-4) clone sharing read by a regex over the raw arguments again", "own-s2",
+     '                        shares_fs = fl is None or "CLONE_FS" in fl\n',
+     '                        shares_fs = bool(re.search(r"\\bCLONE_FS\\b", m.group("args")))\n', "S2-FP-K8 "),
+    # not a row: "an undecoded clone read as NOT sharing" is an EQUIVALENT mutant (an undecoded clone is BLIND by
+    # state_change whatever its sharing, so no verdict can change); recorded here, not silently dropped.
 ]
 NOT_APPLICABLE = [
     ("RR1 / RR3 / RR3b / RR3c / RR6 / RR7 / RR8 (round-5 review, literal)", "their anchors (the CLONE_FS regex on the "
@@ -1300,7 +1507,7 @@ def main() -> int:
         mdir.mkdir()
         for n, (mid, origin, old, new, killer) in enumerate(MUTANTS):
             if src.count(old) != 1:
-                bad(f"mutant {mid}: did not apply exactly once ({src.count(old)}) - blind")
+                drift(f"mutant {mid}: anchor found {src.count(old)} times (want exactly 1) - the table is stale, not a kill")
                 continue
             mp = mdir / f"vm{n}.py"
             mp.write_text(src.replace(old, new))
@@ -1312,6 +1519,17 @@ def main() -> int:
             killed = any(f.startswith(killer) for f in failed)
             (ok if killed else bad)(f"mutant {mid} [{origin}] {'killed by' if killed else 'SURVIVED'} {killer.strip()}"
                                     f" (failing fixtures: {[f.split(' ')[0] for f in failed]})")
+        isrc = (HERE / "d20_syscall_inventory.py").read_text()
+        for n, (mid, old, new, killer) in enumerate(INV_MUTANTS):
+            if isrc.count(old) != 1:
+                drift(f"mutant {mid}: anchor found {isrc.count(old)} times (want exactly 1) - the table is stale, not a kill")
+                continue
+            mp = mdir / f"im{n}.py"
+            mp.write_text(isrc.replace(old, new))
+            sm = structural(V, load(mp, f"im{n}"), {}, base)
+            failed = [sid for sid in STRUCT_IDS if not sm[sid][0]]
+            killed = killer in failed
+            (ok if killed else bad)(f"mutant {mid} [inventory] {'killed by' if killed else 'SURVIVED'} {killer} (failing: {failed})")
         for mid, why in NOT_APPLICABLE:
             print(f"NOT_APPLICABLE: {mid}: {why}")
         idv = evaluate(load(HERE / "d20_verifier.py", "idver"), fx, base / "fxid")
@@ -1322,8 +1540,8 @@ def main() -> int:
             bad(f"live part crashed: {type(exc).__name__}: {exc}")
     finally:
         shutil.rmtree(base, ignore_errors=True)
-    print(f"RESULT: pass={PASS} fail={FAIL}")
-    return 0 if FAIL == 0 else 1
+    print(f"RESULT: pass={PASS} fail={FAIL} anchor_drift={DRIFT}")
+    return 1 if FAIL else (ANCHOR_DRIFT_RC if DRIFT else 0)
 
 
 if __name__ == "__main__":

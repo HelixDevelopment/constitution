@@ -830,7 +830,10 @@ def _kill_jail(p: subprocess.Popen, grace: float = 15.0) -> bool:
             os.killpg(pg, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         pass
-    p.wait(timeout=grace)
+    try:
+        p.wait(timeout=grace)  # structural round 2: a strace that survives even its own pgid SIGKILL is reported, not raised
+    except subprocess.TimeoutExpired:
+        pass
     return False
 
 
@@ -850,6 +853,22 @@ def _expose_project_rw() -> None:
 # status 0..255 and every negative signal number); the marker is appended to stderr in both modes.
 HARNESS_TIMEOUT_RC = -1024
 HARNESS_TIMEOUT_MARK = "D20-HARNESS-TIMEOUT"
+# Structural round 2 (pre-existing gap found by the round-1 review): after _kill_jail, sh() drained the pipes with an
+# UNBOUNDED p.communicate(); a process that keeps a pipe open (a strace that survived both kills, a descendant holding
+# stdout) hung the whole run.  The drain is now bounded and a stuck drain is marked in stderr and in the command log.
+KILL_DRAIN_S = 15.0
+HARNESS_DRAIN_MARK = "D20-HARNESS-DRAIN-TIMEOUT"
+
+
+def _drain_after_kill(p, grace: float = KILL_DRAIN_S) -> tuple[str, str]:
+    """Kill the jail (_kill_jail) and drain its pipes within `grace` seconds.  -> (stdout, stderr); when the pipes do not
+    close in time: ("", text carrying HARNESS_DRAIN_MARK) - the output is lost, never waited for without bound."""
+    _kill_jail(p, grace)
+    try:
+        out, err = p.communicate(timeout=grace)
+        return out or "", err or ""
+    except subprocess.TimeoutExpired:
+        return "", f"\n{HARNESS_DRAIN_MARK}: the pipes stayed open {grace}s after the kill - output lost"
 
 
 def _no_timeout(rc: int, what: str) -> int:
@@ -894,8 +913,9 @@ def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=N
         out, err = p.communicate(input=input, timeout=timeout)
         rc = p.returncode
     except subprocess.TimeoutExpired:
-        _kill_jail(p)
-        out, err = p.communicate()
+        out, err = _drain_after_kill(p)
+        if HARNESS_DRAIN_MARK in err:
+            ent["drain_timeout"] = True
         rc, err = HARNESS_TIMEOUT_RC, (err or "") + f"\n{HARNESS_TIMEOUT_MARK} after {timeout}s"
     ent["rc"] = rc
     _verify(ent, d, cwd, L, real=real, allow=allow)
@@ -1477,7 +1497,7 @@ def _c8_timeout() -> int:
         return C8_SUITE_TIMEOUT_DEFAULT
     if len(v.lstrip("0")) > 9:
         return C8_SUITE_TIMEOUT_MAX
-    n = int(v)
+    n = int(v.lstrip("0") or "0")  # F-7: leading zeros count toward int()'s 4300-digit limit; strip them first
     return C8_SUITE_TIMEOUT_DEFAULT if n <= 0 else min(n, C8_SUITE_TIMEOUT_MAX)
 
 

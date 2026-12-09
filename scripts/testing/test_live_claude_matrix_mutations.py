@@ -196,13 +196,26 @@ def run(item):
                 return name, "KILLED-BY-TIMEOUT", suite
             if r.returncode != 0:
                 break
-        if r.returncode == 0:
-            return name, "SURVIVED", ""
-        m = _FIRST_FAIL.search(r.stdout)
-        if m:
-            return name, "KILLED", m.group(0)[:150]
-        tail = ((r.stderr or r.stdout).strip().splitlines() or [""])[-1]
-        return name, "KILLED-BY-CRASH", tail[:150]
+        return (name, *classify(r.returncode, r.stdout, r.stderr))
+
+
+ANCHOR_DRIFT_RC = 3  # test_d20_verifier.py / test_d20_jail.py: only their mutant table's anchors failed
+
+
+def classify(rc: int, out: str, err: str) -> tuple[str, str]:
+    """-> (result, why) of one mutant's suite run.  Structural round 2 (mutant-table rule): a suite that failed ONLY
+    because its own mutant table no longer matches the mutated source (ANCHOR-DRIFT lines, no FAIL line) is a FAILURE
+    of this run, never a kill: the mutated behaviour was not shown to be caught."""
+    if rc == 0:
+        return "SURVIVED", ""
+    m = _FIRST_FAIL.search(out)
+    if m:
+        return "KILLED", m.group(0)[:150]
+    drift = [ln for ln in out.splitlines() if ln.startswith("ANCHOR-DRIFT:")]
+    if drift or rc == ANCHOR_DRIFT_RC:
+        return "ANCHOR-DRIFT (not a kill)", (drift[0] if drift else f"rc {rc}")[:150]
+    tail = ((err or out).strip().splitlines() or [""])[-1]
+    return "KILLED-BY-CRASH", tail[:150]
 
 
 def _env(amb):
@@ -296,6 +309,12 @@ def selftest():
             os.environ.pop("CLAUDE_CONFIG_DIR", None)
         else:
             os.environ["CLAUDE_CONFIG_DIR"] = saved
+    chk("an anchor-drift-only suite failure is not a kill", classify(3, "PASS: a\nANCHOR-DRIFT: mutant X\n", "")[0].startswith("ANCHOR-DRIFT"))
+    chk("an anchor-drift exit code without the line is not a kill", classify(3, "PASS: a\n", "")[0].startswith("ANCHOR-DRIFT"))
+    chk("a FAIL line next to an anchor drift is a kill (behaviour caught)",
+        classify(1, "ANCHOR-DRIFT: mutant X\nFAIL [J30] breach masked\n", "")[0] == "KILLED")
+    chk("control: rc 0 survives, a crash without FAIL is KILLED-BY-CRASH",
+        classify(0, "", "")[0] == "SURVIVED" and classify(1, "PASS: a\n", "Traceback\nValueError")[0] == "KILLED-BY-CRASH")
     print(f"RESULT: pass={sum(res)} fail={len(res) - sum(res)}")
     return 0 if all(res) else 1
 

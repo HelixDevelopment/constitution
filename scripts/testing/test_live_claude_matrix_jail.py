@@ -57,6 +57,11 @@ Purpose: pins tasks T7..T11 of the structural re-fix (docs/qa/claude_live/THREAT
       J26b any other exception in the run: aborted=internal_error, exit 2, index written, scratch removed;
   J27 (N6, HM33) a BLIND verdict keeps its trace (KEEP_TRACE) and the cleanup keeps the trace root;
   J28 (N8, HM34) a launcher named bwrap that is not the real bwrap (dev+ino) is BLIND by the launcher check.
+  J29 the start cwd is the jail --chdir scratch subdir; a relative exec from it is clean (bwrap's traced chdir governs).
+  Round 2 of the structural vehicle:
+  J30 a child that times out AFTER a breach (B1: an exec of a copied binary) gives D20Breach, not D20Blind, and its
+      breach evidence is saved - in both on_timeout modes; the harness timeout itself is real (rc == sentinel);
+      control: a child that only times out is D20Blind (HARNESS-TIMEOUT) and saves no breach evidence.
   The "real claude" in every case is a stand-in shell script in a temp dir: this test never runs claude or claude1..5.
 Usage: python3 -I scripts/testing/test_live_claude_matrix_jail.py
        LCM_HARNESS=<path> ...   test another copy of live_claude_matrix.py (mutation runs);
@@ -784,6 +789,47 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         check("J29", f"a relative exec from the start dir is clean, rc 0 (bwrap's traced chdir governs it) (got {name}: {msg[:100]} {got[:1]})",
               name is None and got and got[0][0] == 0)
         done(m)
+
+    if want("J30"):
+        # F-3 (structural round 2, reviewer mutant Y1): a child that breaches and THEN outlives its harness budget.  The
+        # trace check runs before the timeout check, so the run halts with D20Breach and the breach evidence is saved;
+        # a timeout check first would mask the escape as D20Blind ("the run goes on") and save nothing.  Both on_timeout
+        # modes.  Control: the same timeout without a breach is D20Blind with the harness-timeout marker, nothing saved.
+        ev = td / "ev30"
+        ev.mkdir()
+        os.environ["CC_EVID_DIR"] = str(ev)
+        try:
+            for mode in ("blind", "sentinel"):
+                m = load(proj, home)
+                m._open_evid()
+                try:
+                    name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", "cp /usr/bin/true /tmp/x30 && /tmp/x30; exec sleep 60"],
+                                                      timeout=5, on_timeout=mode))
+                finally:
+                    m._close_evid()
+                check("J30", f"on_timeout={mode}: a breach before the timeout halts the run as D20Breach (got {name}: {msg[:100]})",
+                      name == "D20Breach" and "B1" in msg and "x30" in msg)
+                check("J30", f"on_timeout={mode}: the child really outlived its budget (logged rc is the harness sentinel)",
+                      any(c.get("rc") == m.HARNESS_TIMEOUT_RC for c in m.CMD_LOG))
+                recs = list(m.BREACH_RECORDS)
+                saved = [ev / r["file"] for r in recs]
+                check("J30", f"on_timeout={mode}: the breach evidence is saved (record + trace files) ({[r['file'] for r in recs]})",
+                      len(recs) == 1 and all(p.is_file() for p in saved)
+                      and any((ev / r["file"][:-5]).is_dir() and any((ev / r["file"][:-5]).iterdir()) for r in recs))
+                done(m)
+                for p in list(ev.iterdir()):
+                    shutil.rmtree(p) if p.is_dir() else p.unlink()
+            m = load(proj, home)
+            m._open_evid()
+            try:
+                name, msg = exc_name(lambda: m.sh(["/bin/sh", "-c", "exec sleep 60"], timeout=5))
+            finally:
+                m._close_evid()
+            check("J30", f"control: a timeout without a breach is D20Blind with the marker, nothing saved (got {name}: {msg[:80]})",
+                  name == "D20Blind" and "D20-HARNESS-TIMEOUT" in msg and not m.BREACH_RECORDS and not any(ev.iterdir()))
+            done(m)
+        finally:
+            os.environ.pop("CC_EVID_DIR", None)
 
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME

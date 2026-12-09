@@ -6,7 +6,7 @@ evidence that Claude Code works (that is the live run).
 
 Hermetic w.r.t. the ambient CLAUDE_CONFIG_DIR: the D20 channel checks run under THREE ambient values (native, provider-like,
 unset) set by this test itself, so the result does not depend on the session that runs it (IR2-1)."""
-import importlib.util, json, os, pathlib, shutil, stat, subprocess, sys, tempfile
+import importlib.util, json, os, pathlib, shutil, stat, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 REAL_ROOT = HERE.parents[1]
@@ -722,8 +722,62 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
             check(f"F5-4: override of {len(val)} digits is bounded to <= C8_SUITE_TIMEOUT_MAX and usable (got {tr[:20]})", ok)
         os.environ["CC_C8_SUITE_TIMEOUT_S"] = "86400"
         check("F5-4: an override exactly at the maximum is honoured", m._c8_timeout() == 86400 == m.C8_SUITE_TIMEOUT_MAX)
+        # F-7 (structural round 2): leading zeros never count toward the 9-digit cap (reviewer mutant Y2), and a value
+        # whose LEADING ZEROS push it past Python's 4300-digit int() limit is still read (it raised ValueError)
+        for val, want_t in (("0000000060", 60), ("0" * 12 + "7200", 7200), ("0" * 5000 + "60", 60), ("000", 3600),
+                            ("0" * 20 + "86401", 86400)):
+            os.environ["CC_C8_SUITE_TIMEOUT_S"] = val
+            try:
+                tr = m._c8_timeout()
+            except Exception as e:  # noqa: BLE001
+                tr = f"raised {type(e).__name__}"
+            check(f"F-7: override with leading zeros ({len(val)} chars, value {val.lstrip('0')[:8] or '0'}) => {want_t} (got {str(tr)[:30]})",
+                  tr == want_t)
     finally:
         os.environ.pop("CC_C8_SUITE_TIMEOUT_S", None)
+    done(m)
+
+    # -- pre-existing gap reported by the structural round-1 review: after _kill_jail, sh() drained the pipes with NO
+    #    timeout, and _kill_jail's last wait could raise TimeoutExpired.  A stand-in process object whose pid is above
+    #    pid_max (no such process can exist: nothing can be signalled) never exits and never closes its pipes.
+    m = load(REAL_ROOT, home=td / "h0")
+    pid_max = int(pathlib.Path("/proc/sys/kernel/pid_max").read_text().split()[0])
+    ghost = pid_max + 1000
+    try:
+        os.getpgid(ghost)
+        ghost_ok = False
+    except ProcessLookupError:
+        ghost_ok = True
+    check(f"drain: control - pid {ghost} (> pid_max) names no process, so the stand-in can signal nothing", ghost_ok)
+
+    class Stuck:
+        pid = ghost
+        returncode = None
+
+        def poll(self):
+            return None
+
+        def wait(self, timeout=None):
+            raise subprocess.TimeoutExpired("stuck", timeout)
+
+        def communicate(self, input=None, timeout=None):
+            if timeout is None:
+                raise AssertionError("communicate() without a timeout would block forever")
+            raise subprocess.TimeoutExpired("stuck", timeout)
+    if ghost_ok:
+        try:
+            r_kill = m._kill_jail(Stuck(), grace=0.05)
+        except Exception as e:  # noqa: BLE001
+            r_kill = f"raised {type(e).__name__}"
+        check(f"drain: _kill_jail on a process that never exits returns False, never raises (got {r_kill})", r_kill is False)
+        t0 = time.monotonic()
+        try:
+            got = m._drain_after_kill(Stuck(), grace=0.05)
+        except Exception as e:  # noqa: BLE001
+            got = f"raised {type(e).__name__}: {str(e)[:60]}"
+        el = time.monotonic() - t0
+        check(f"drain: the post-kill drain is bounded and marks the stuck pipes (got {str(got)[:90]!r}, {el:.1f}s)",
+              isinstance(got, tuple) and got[0] == "" and m.HARNESS_DRAIN_MARK in got[1] and el < 30)
     done(m)
 
     # ---- M5: determinism check is real
