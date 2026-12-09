@@ -410,7 +410,7 @@ resolve_mem_floor() {
 # ================================================================ preflight ==
 preflight() {
     # prints measurements; returns 0 PASS / 1 FAIL
-    local target="$CGD" free db_bytes min_free mem ov tl used head minh vol_size total_kb ok=0
+    local target="$CGD" free db_bytes min_free mem ov tl used head minh vol_size total_kb meas_total_kb cores tw_bytes ok=0
     [ -d "$target" ] || target="$P"
     free="$(df -B1 --output=avail "$target" 2>/dev/null | tail -n 1 | tr -d ' ')"
     case "$free" in ''|*[!0-9]*) echo "free_bytes=unreadable"; return 1 ;; esac
@@ -420,27 +420,37 @@ preflight() {
     for f in "$CGD/codegraph.db" "$CGD/codegraph.db-wal"; do
         [ -f "$f" ] && db_bytes=$((db_bytes + $(stat -L -c %s "$f")))
     done
-    # disk floor DERIVED from the volume (scripts/lib/host_capacity.sh hc_derive_disk_floor_bytes):
-    # max(2 x DB, min(5% of the volume, 60 GiB), 1 GiB); unreadable volume size or missing library => FAIL (fail closed).
+    # disk floor = the run-time tripwire (--tripwire-min-gib, the free space below which the indexer is SIGSTOPped) PLUS
+    # the growth allowance DERIVED from the volume (scripts/lib/host_capacity.sh hc_derive_disk_floor_bytes:
+    # max(2 x DB, min(5% of the volume, 60 GiB), 1 GiB) — for a fresh index (DB 0) the 5%/1 GiB term is the allowance for
+    # the database about to be created). A floor below the tripwire would PASS a run that is paused at once (review F4).
+    # Unreadable volume size or missing library => FAIL (fail closed).
     vol_size="$(df -B1 --output=size "$target" 2>/dev/null | tail -n 1 | tr -d ' ')"
     if [ ! -r "$HC_LIB" ]; then echo "PREFLIGHT FAIL capacity-lib: $HC_LIB not readable"; return 1; fi
     # shellcheck source=../lib/host_capacity.sh
     . "$HC_LIB"
     min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")" || { echo "volume_size_bytes=unreadable"; echo "PREFLIGHT FAIL disk: volume size unreadable"; return 1; }
-    echo "volume_size_bytes=$vol_size"
+    tw_bytes=$((TW_GIB * 1073741824)); min_free=$((min_free + tw_bytes))
+    echo "volume_size_bytes=$vol_size"; echo "tripwire_bytes=$tw_bytes"
     echo "free_bytes=$free"; echo "db_bytes=$db_bytes"; echo "min_free_bytes=$min_free"
     [ "$free" -ge "$min_free" ] || { echo "PREFLIGHT FAIL disk: free $free < required $min_free"; ok=1; }
-    mem="$(sed -n 's/^MemAvailable:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
-    case "$mem" in ''|*[!0-9]*) echo "mem_avail_kb=unreadable"; return 1 ;; esac
+    # memory is measured CGROUP-AWARE (review F1/F2): MemAvailable and MemTotal are each capped by the smallest limit
+    # and headroom over this process's own cgroup and every ancestor (hc_measure_mem_avail_kb / _total_kb). A limit file
+    # that exists but cannot be read or parsed is exit 2 => FAIL; nothing is guessed.
+    mem="$(hc_measure_mem_avail_kb)" || mem=""
+    case "$mem" in ''|*[!0-9]*) echo "mem_avail_kb=unreadable"; echo "PREFLIGHT FAIL memory: available memory unreadable (meminfo or cgroup chain)"; return 1 ;; esac
     ov="${CG_SAFE_TEST_MEMAVAIL_KB:-}"
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -lt "$mem" ] && mem="$ov" ;; esac
     # MemAvailable floor: 32 GiB default, or consumer DATA via resolve_mem_floor (see its header). With NO knob in play
     # the lines below are byte-identical to the pre-knob output (only a knob adds the source line / the floor suffix).
-    total_kb="$(sed -n 's/^MemTotal:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
-    ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"
-    case "$ov" in ''|*[!0-9]*) ;; *) total_kb="$ov" ;; esac
-    case "$total_kb" in ''|*[!0-9]*) total_kb=$((mem * 2)) ;; esac  # unreadable: fall back to 2x available (never crash preflight over this)
-    derive_mem_limits "$total_kb"
+    meas_total_kb="$(hc_measure_mem_total_kb)" || meas_total_kb=""
+    case "$meas_total_kb" in ''|*[!0-9]*) echo "mem_total_kb=unreadable"; echo "PREFLIGHT FAIL memory: total memory unreadable (meminfo or cgroup chain)"; return 1 ;; esac
+    echo "mem_total_kb=$meas_total_kb"
+    # the floors are derived from the MEASURED total only. CG_SAFE_TEST_MEMTOTAL_KB is scarcer-only (review F3): it can
+    # only LOWER the heap ceiling below, never the memory floor, so no test knob can turn a FAIL into a PASS.
+    derive_mem_limits "$meas_total_kb"
+    total_kb="$meas_total_kb"; ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"
+    case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -lt "$total_kb" ] && total_kb="$ov" ;; esac
     resolve_mem_floor
     echo "mem_avail_kb=$mem"
     if [ -n "$FLOOR_BAD" ]; then
@@ -461,8 +471,10 @@ preflight() {
     used="$(ps -L --no-headers -u "$(id -u)" 2>/dev/null | wc -l)"
     ov="${CG_SAFE_TEST_THREADS_USED:-}"
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -gt "$used" ] && used="$ov" ;; esac
-    # default thread headroom DERIVED from RLIMIT_NPROC (hc_derive_thread_reserve: clamp(5% of the limit, 64, 1024)); env wins
-    minh="${CG_SAFE_MIN_THREAD_HEADROOM:-$(hc_derive_thread_reserve "$tl" 2>/dev/null || echo 1024)}"
+    # default thread headroom DERIVED (hc_derive_thread_reserve <limit> <cores>): max(1024, 64 x cores, 5% of the limit),
+    # never more than half the limit — so never below the historical 1024 where RLIMIT_NPROC allows it (§12.12); env wins
+    cores="$(hc_measure_cores 2>/dev/null)" || cores=1
+    minh="${CG_SAFE_MIN_THREAD_HEADROOM:-$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null || echo 1024)}"
     echo "thread_limit=$tl"; echo "threads_used=$used"; echo "min_thread_headroom=$minh"
     if [ "$tl" != "unlimited" ]; then
         head=$((tl - used))

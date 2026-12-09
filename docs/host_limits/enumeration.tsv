@@ -34,17 +34,17 @@ scripts/codegraph/codegraph_mcp_health.py:608	timeout	timeout=5	literal	code	bre
 scripts/codegraph/codegraph_mcp_probe.py:210	timeout	timeout=10	literal	code	breaks-on-weaker	proc.wait(timeout=10)
 scripts/codegraph/codegraph_mcp_probe.py:214	timeout	timeout=5	literal	code	breaks-on-weaker	proc.wait(timeout=5)
 scripts/codegraph/codegraph_safe.sh:16	disk	tripwire-min-gib (exit 8	literal	comment	breaks-on-weaker	# indexer below --tripwire-min-gib (exit 8) + a host preflight;
-scripts/codegraph/codegraph_safe.sh:90	memory	floor (min(32 GiB	derived	comment	breaks-on-weaker	# ONLY mechanism that can LOWER the derived default floor (min(32 GiB, 50% of MemTotal)); the convention path is tracked, reviewable
+scripts/codegraph/codegraph_safe.sh:90	memory	floor (min(32 GiB	literal	comment	breaks-on-weaker	# ONLY mechanism that can LOWER the derived default floor (min(32 GiB, 50% of MemTotal)); the convention path is tracked, reviewable
 scripts/codegraph/codegraph_safe.sh:94	memory	floor = 2 x the derived heap floor (16 GiB	literal	comment	breaks-on-weaker	# REFUSED, exit 6). Lower bound of any floor = 2 x the derived heap floor (16 GiB on a host of 64 GiB or more, §12.6)
 scripts/codegraph/codegraph_safe.sh:177	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; i=$((i + 1))
 scripts/codegraph/codegraph_safe.sh:201	sleep	sleep 1	literal	code	wastes-on-stronger	sleep 1
 scripts/codegraph/codegraph_safe.sh:262	sleep	POLL=10	literal	code	wastes-on-stronger	PROJECT="" WAIT=0 POLL=10 WATCH_INT=60 STALL_MIN=10 TW_GIB=20 TW_INT=30 REAP=0
 scripts/codegraph/codegraph_safe.sh:304	disk	tripwire-min-gib must be in [5	literal	code	breaks-on-weaker	if [ "$TW_GIB" -lt 5 ] || [ "$TW_GIB" -gt 500 ]; then die 2 "--tripwire-min-gib must be in [5,500]"; fi
-scripts/codegraph/codegraph_safe.sh:329	memory	mem_avail_gib : 20	derived	comment	breaks-on-weaker	# `min_mem_avail_gib : 20`, a quoted key, a flow mapping or a BOM-prefixed file is NOT recognised and leaves the 32 GiB
-scripts/codegraph/codegraph_safe.sh:331	memory	HEAP_FLOOR_MB (16 GiB	derived	comment	breaks-on-weaker	# Lower bound = 2 x HEAP_FLOOR_MB (16 GiB): the heap budget is max(HEAP_FLOOR_MB, MemAvailable/2), so a floor below this could
-scripts/codegraph/codegraph_safe.sh:338	memory	HEAP_FLOOR_MB    = clamp(MemTotal * 25%, 512 MiB	derived	comment	breaks-on-weaker	# HEAP_FLOOR_MB = clamp(MemTotal * 25%, 512 MiB, 8192 MiB)
-scripts/codegraph/codegraph_safe.sh:339	memory	FLOOR_LOWER_KB   = 2	derived	comment	breaks-on-weaker	# FLOOR_LOWER_KB = 2 x HEAP_FLOOR_MB (the heap budget is max(HEAP_FLOOR, MemAvailable/2))
-scripts/codegraph/codegraph_safe.sh:340	memory	FLOOR_DEFAULT_KB = max(FLOOR_LOWER_KB, min(32 GiB	derived	comment	breaks-on-weaker	# FLOOR_DEFAULT_KB = max(FLOOR_LOWER_KB, min(32 GiB, MemTotal * 50%))
+scripts/codegraph/codegraph_safe.sh:329	memory	mem_avail_gib : 20	literal	comment	breaks-on-weaker	# `min_mem_avail_gib : 20`, a quoted key, a flow mapping or a BOM-prefixed file is NOT recognised and leaves the 32 GiB
+scripts/codegraph/codegraph_safe.sh:331	memory	HEAP_FLOOR_MB (16 GiB	literal	comment	breaks-on-weaker	# Lower bound = 2 x HEAP_FLOOR_MB (16 GiB): the heap budget is max(HEAP_FLOOR_MB, MemAvailable/2), so a floor below this could
+scripts/codegraph/codegraph_safe.sh:338	memory	HEAP_FLOOR_MB    = clamp(MemTotal * 25%, 512 MiB	literal	comment	breaks-on-weaker	# HEAP_FLOOR_MB = clamp(MemTotal * 25%, 512 MiB, 8192 MiB)
+scripts/codegraph/codegraph_safe.sh:339	memory	FLOOR_LOWER_KB   = 2	literal	comment	breaks-on-weaker	# FLOOR_LOWER_KB = 2 x HEAP_FLOOR_MB (the heap budget is max(HEAP_FLOOR, MemAvailable/2))
+scripts/codegraph/codegraph_safe.sh:340	memory	FLOOR_DEFAULT_KB = max(FLOOR_LOWER_KB, min(32 GiB	literal	comment	breaks-on-weaker	# FLOOR_DEFAULT_KB = max(FLOOR_LOWER_KB, min(32 GiB, MemTotal * 50%))
 scripts/codegraph/codegraph_safe.sh:341	memory	floor (the 32 GiB	literal	comment	breaks-on-weaker	# so a 30 GiB host gets a 15 GiB floor (the 32 GiB literal could never pass there), a 4 GiB host 2 GiB / 1024 MiB, and a
 scripts/codegraph/codegraph_safe.sh:344	heap	HEAP_FLOOR_MAX_MB=8192	annotated:constant	code	breaks-on-weaker	HEAP_FLOOR_MAX_MB=8192 # host-limit: constant upper clamp of the derived heap floor (see above)
 scripts/codegraph/codegraph_safe.sh:345	memory	FLOOR_DEFAULT_MAX_KB=$((32	annotated:constant	code	breaks-on-weaker	FLOOR_DEFAULT_MAX_KB=$((32 * 1048576)) # host-limit: constant upper clamp of the derived default floor (see above)
@@ -54,12 +54,12 @@ scripts/codegraph/codegraph_safe.sh:353	memory	FLOOR_LOWER_KB=$((2	literal	code	
 scripts/codegraph/codegraph_safe.sh:354	mem-fraction	* 50 / 100	literal	code	both	d=$(( t * 50 / 100 )); [ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"
 scripts/codegraph/codegraph_safe.sh:393	memory	FLOOR_KB=$((10	literal	code	breaks-on-weaker	FLOOR_KB=$((10#$gib * 1048576)); FLOOR_SRC="$(san "$lf") $FLOOR_KEY"; FLOOR_KNOB=1
 scripts/codegraph/codegraph_safe.sh:402	memory	FLOOR_KB=$((10	derived	code	breaks-on-weaker	[ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }
-scripts/codegraph/codegraph_safe.sh:437	memory	MemAvailable floor: 32 GiB	derived	comment	breaks-on-weaker	# MemAvailable floor: 32 GiB default, or consumer DATA via resolve_mem_floor (see its header). With NO knob in play
-scripts/codegraph/codegraph_safe.sh:478	memory	MemAvailable, floored at 8 GiB	derived	comment	breaks-on-weaker	# half of currently-MemAvailable, floored at 8 GiB so it is always
-scripts/codegraph/codegraph_safe.sh:494	mem-fraction	* 60 / 100	derived	code	both	CG_SAFE_HEAP_CAP_MB=$(( total_kb * 60 / 100 / 1024 ))
-scripts/codegraph/codegraph_safe.sh:561	sleep	sleep 0.5	literal	code	wastes-on-stronger	sleep 0.5
-scripts/codegraph/codegraph_safe.sh:721	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; i=$((i + 1))
-scripts/codegraph/codegraph_safe.sh:734	sleep	sleep 1	literal	code	wastes-on-stronger	sleep 1
+scripts/codegraph/codegraph_safe.sh:444	memory	MemAvailable floor: 32 GiB	literal	comment	breaks-on-weaker	# MemAvailable floor: 32 GiB default, or consumer DATA via resolve_mem_floor (see its header). With NO knob in play
+scripts/codegraph/codegraph_safe.sh:490	memory	MemAvailable, floored at 8 GiB	literal	comment	breaks-on-weaker	# half of currently-MemAvailable, floored at 8 GiB so it is always
+scripts/codegraph/codegraph_safe.sh:506	mem-fraction	* 60 / 100	derived	code	both	CG_SAFE_HEAP_CAP_MB=$(( total_kb * 60 / 100 / 1024 ))
+scripts/codegraph/codegraph_safe.sh:573	sleep	sleep 0.5	literal	code	wastes-on-stronger	sleep 0.5
+scripts/codegraph/codegraph_safe.sh:733	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; i=$((i + 1))
+scripts/codegraph/codegraph_safe.sh:746	sleep	sleep 1	literal	code	wastes-on-stronger	sleep 1
 scripts/codegraph/codegraph_safe_helper.py:149	timeout	timeout=10	literal	code	breaks-on-weaker	c = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=10)
 scripts/codegraph/codegraph_safe_helper.py:150	timeout	timeout=10000	literal	code	breaks-on-weaker	c.execute("pragma busy_timeout=10000")
 scripts/codegraph/fk_cascade_probe.py:84	timeout	timeout=60	literal	code	breaks-on-weaker	root = subprocess.check_output(["npm", "root", "-g"], text=True, timeout=60).strip()
@@ -85,15 +85,15 @@ scripts/codegraph/tests/test_mcp_readonly.sh:342	sleep	sleep 0.25	literal	code	w
 scripts/codegraph/tests/test_memfloor_mutate.py:27	memory	FLOOR_KB=$((10	literal	code	breaks-on-weaker	("MF2", [('FLOOR_KB=$((10#$gib * 1048576));', 'FLOOR_KB=$((10#$gib * 1048576 / 2));')], "U49,U53", "limits-file GiB converted with the wrong factor"),
 scripts/codegraph/tests/test_memfloor_mutate.py:29	memory	FLOOR_LOWER_KB=$((2	literal	code	breaks-on-weaker	("MF4", [('FLOOR_LOWER_KB=$((2 * h * 1024))', 'FLOOR_LOWER_KB=$((4 * 1048576))')], "U54", "lower bound back to 4 GiB (S3 heap invariant lost)"),
 scripts/codegraph/tests/test_memfloor_mutate.py:41	memory	FLOOR_LOWER_KB=$((2	literal	code	breaks-on-weaker	("R08", [('FLOOR_LOWER_KB=$((2 * h * 1024))', 'FLOOR_LOWER_KB=$((2 * 1048576))')], "U54", "lower bound 2 GiB"),
-scripts/codegraph/tests/test_memfloor_mutate.py:46	memory	FLOOR_KB=$((10	derived	code	breaks-on-weaker	("R13", [('FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"', 'FLOOR_KB=$((10#$ekb * 10)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"')], "U50", "env value scaled x10"),
+scripts/codegraph/tests/test_memfloor_mutate.py:46	memory	FLOOR_KB=$((10	literal	code	breaks-on-weaker	("R13", [('FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"', 'FLOOR_KB=$((10#$ekb * 10)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"')], "U50", "env value scaled x10"),
 scripts/codegraph/tests/test_memfloor_mutate.py:47	memory	FLOOR_DEFAULT_MAX_KB=$((32	literal	code	breaks-on-weaker	("R14", [('FLOOR_DEFAULT_MAX_KB=$((32 * 1048576))', 'FLOOR_DEFAULT_MAX_KB=$((16 * 1048576))')], "U47", "default floor upper clamp halved to 16 GiB"),
 scripts/codegraph/tests/test_memfloor_mutate.py:56	memory	FLOOR_KB=$((10	literal	code	breaks-on-weaker	("R23", [('v="${v#"${v%%[!0]*}"}"; [ -n "$v" ] || v=0', ':'), ('FLOOR_KB=$((10#$gib * 1048576));', 'FLOOR_KB=$((gib * 1048576));')], "U53,U61", "octal parsing reintroduced (S1/S2)"),
 scripts/codegraph/tests/test_memfloor_mutate.py:57	heap	HEAP_FLOOR_MAX_MB=8192	annotated:test-fixture	code	breaks-on-weaker	("R24", [('HEAP_FLOOR_MAX_MB=8192', 'HEAP_FLOOR_MAX_MB=4096')], "U54", "heap floor halved: derived lower bound shrinks, S3 invariant case catches it"), # host-limit: test-fixture mutation text
-scripts/codegraph/tests/test_memfloor_mutate.py:59	memory	FLOOR_KB=$((10	derived	code	breaks-on-weaker	("R27", [('[ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }', 'FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB";')], "U50", "env == base value relabels the source as e
+scripts/codegraph/tests/test_memfloor_mutate.py:59	memory	FLOOR_KB=$((10	literal	code	breaks-on-weaker	("R27", [('[ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }', 'FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB";')], "U50", "env == base value relabels the source as e
 scripts/codegraph/tests/test_memfloor_mutate.py:68	mem-fraction	* 25 / 100	literal	code	both	("H01", [('h=$(( t * 25 / 100 / 1024 ))', 'h=$(( t * 50 / 100 / 1024 ))')], "U67", "host-adaptive heap floor fraction 25% -> 50% (2026-12-09)"),
 scripts/codegraph/tests/test_memfloor_mutate.py:69	mem-fraction	* 50 / 100	literal	code	both	("H02", [('d=$(( t * 50 / 100 ));', 'd=$(( t * 120 / 100 ));')], "U66,U67", "derived default floor fraction 50% -> 120% (above the host: never passable)"),
 scripts/codegraph/tests/test_memfloor_mutate.py:72	memory	floor removed (1 TiB host demands 512 GiB	literal	code	breaks-on-weaker	("H05", [('[ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"', ':')], "U69", "upper clamp of the default floor removed (1 TiB host demands 512 GiB)"),
-scripts/codegraph/tests/test_memfloor_mutate.py:73	disk	min_free=$((60	derived	code	breaks-on-weaker	("H06", [('min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")"', 'min_free=$((60 * GIB))')], "U70", "disk floor reverts to the 60 GiB literal"),
+scripts/codegraph/tests/test_memfloor_mutate.py:73	disk	min_free=$((60	literal	code	breaks-on-weaker	("H06", [('min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")"', 'min_free=$((60 * GIB))')], "U70", "disk floor reverts to the 60 GiB literal"),
 scripts/codegraph/tests/test_patch_machinery.py:118	timeout	timeout=120	literal	code	breaks-on-weaker	timeout=120,
 scripts/codegraph/tests/test_patch_machinery.py:387	timeout	timeout=600	literal	code	breaks-on-weaker	timeout=600,
 scripts/codegraph/tests/test_patch_machinery.py:485	timeout	timeout=600	literal	code	breaks-on-weaker	timeout=600,
@@ -106,109 +106,122 @@ scripts/codegraph/tests/test_tripwire.sh:44	sleep	sleep 0.3	literal	code	wastes-
 scripts/codegraph/tests/test_tripwire.sh:57	sleep	sleep 300	literal	code	wastes-on-stronger	bash -c 'sleep 300; :' /x/lib/dist/bin/codegraph.js & CAR=$!; sleep 0.2
 scripts/codegraph/tests/test_tripwire.sh:113	memory	floor is 5 GiB	literal	comment	breaks-on-weaker	# floor is 5 GiB (T3 pins the bound [5,500]), so the case is IMPOSSIBLE on a scratch filesystem with less. That
 scripts/codegraph/tests/test_tripwire.sh:140	disk	FREE_BYTES=1	literal	code	breaks-on-weaker	CG_SAFE_TEST_FREE_BYTES=1 bash "$TW" --pid "$LIVE" --dir "$W" --min-gib 5 --interval 1 --log "$W/t6.log" >/dev/null 2>&1; rc=$?
-scripts/codegraph/tests/test_unit_safe.sh:26	memory	MEM_AVAIL_KB may only RAISE it; lower bound 16 GiB	derived	comment	breaks-on-weaker	# env CG_SAFE_MIN_MEM_AVAIL_KB may only RAISE it; lower bound 16 GiB = 2 x heap floor; strict decimal
+scripts/codegraph/tests/test_unit_safe.sh:26	memory	MEM_AVAIL_KB may only RAISE it; lower bound 16 GiB	literal	comment	breaks-on-weaker	# env CG_SAFE_MIN_MEM_AVAIL_KB may only RAISE it; lower bound 16 GiB = 2 x heap floor; strict decimal
 scripts/codegraph/tests/test_unit_safe.sh:55	sleep	sleep 300	literal	code	wastes-on-stronger	if tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline" | grep -q '^bash -c sleep 300; : '; then
 scripts/codegraph/tests/test_unit_safe.sh:88	sleep	SLEEP_MS=1500	literal	code	wastes-on-stronger	export STUB_SLEEP_MS=1500
 scripts/codegraph/tests/test_unit_safe.sh:102	sleep	SLEEP_MS=60000	literal	code	wastes-on-stronger	STUB_SLEEP_MS=60000 node "$W/stub/lib/dist/bin/codegraph.js" sleep >/dev/null 2>&1 &
 scripts/codegraph/tests/test_unit_safe.sh:105	sleep	sleep 0.3	literal	code	wastes-on-stronger	sleep 0.3
-scripts/codegraph/tests/test_unit_safe.sh:110	memory	MemTotal 64 GiB	derived	comment	breaks-on-weaker	# the tooling whose /proc/meminfo read is redirected to a fake file (MemTotal 64 GiB, MemAvailable
-scripts/codegraph/tests/test_unit_safe.sh:112	memory	MemAvailable < 32 GiB	derived	comment	breaks-on-weaker	# exactly the mechanism U47-U63 use. Without this a busy or small host (MemAvailable < 32 GiB or
+scripts/codegraph/tests/test_unit_safe.sh:110	memory	MemTotal 64 GiB	literal	comment	breaks-on-weaker	# the tooling whose /proc/meminfo read is redirected to a fake file (MemTotal 64 GiB, MemAvailable
+scripts/codegraph/tests/test_unit_safe.sh:112	memory	MemAvailable < 32 GiB	literal	comment	breaks-on-weaker	# exactly the mechanism U47-U63 use. Without this a busy or small host (MemAvailable < 32 GiB or
 scripts/codegraph/tests/test_unit_safe.sh:115	memory	floor and BELOW its 400 GiB	literal	comment	breaks-on-weaker	# preflight floor and BELOW its 400 GiB tripwire: the low-disk condition stays real for the code
-scripts/codegraph/tests/test_unit_safe.sh:222	sleep	sleep 300	literal	code	wastes-on-stronger	bash -c 'sleep 300; :' /x/lib/dist/bin/codegraph.js & car=$!; SPAWNED="$SPAWNED $car"; sleep 0.2
-scripts/codegraph/tests/test_unit_safe.sh:241	disk	FREE_BYTES=1	literal	code	both	CG_SAFE_TEST_FREE_BYTES=1 run_safe --wait init; r1=$RC
-scripts/codegraph/tests/test_unit_safe.sh:242	memory	MEMAVAIL_KB=1	literal	code	both	CG_SAFE_TEST_MEMAVAIL_KB=1 run_safe --wait init; r2=$RC
-scripts/codegraph/tests/test_unit_safe.sh:243	threads	THREADS_USED=999999999	literal	code	breaks-on-weaker	CG_SAFE_TEST_THREADS_USED=999999999 run_safe --wait init; r3=$RC
-scripts/codegraph/tests/test_unit_safe.sh:245	disk	FREE_BYTES=1	literal	code	both	CG_SAFE_TEST_FREE_BYTES=1 run_safe status; r4=$RC
-scripts/codegraph/tests/test_unit_safe.sh:251	disk	FREE_BYTES=999999999999999999	literal	code	wastes-on-stronger	OUT="$(CG_SAFE_TEST_FREE_BYTES=999999999999999999 bash "$SAFE" --project "$P" preflight 2>&1)"; RC=$?
-scripts/codegraph/tests/test_unit_safe.sh:257	sleep	SLEEP_MS=40000	literal	code	wastes-on-stronger	if t_want U16; then setup u16; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
-scripts/codegraph/tests/test_unit_safe.sh:265	sleep	SLEEP_MS=40000	literal	code	wastes-on-stronger	if t_want U17; then setup u17; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
-scripts/codegraph/tests/test_unit_safe.sh:266	memory	floor, below the 400 GiB	literal	comment	breaks-on-weaker	# 200 GiB free: above the 60 GiB preflight floor, below the 400 GiB tripwire (see hermetic host view)
-scripts/codegraph/tests/test_unit_safe.sh:267	disk	tripwire-min-gib 400	literal	code	breaks-on-weaker	CG_FAKE_DF_AVAIL=$((200 * 1073741824)) run_safe --wait --tripwire-min-gib 400 init
-scripts/codegraph/tests/test_unit_safe.sh:317	sleep	SLEEP_MS=12000	literal	code	wastes-on-stronger	if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
-scripts/codegraph/tests/test_unit_safe.sh:336	sleep	sleep 1	literal	code	wastes-on-stronger	i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done
-scripts/codegraph/tests/test_unit_safe.sh:366	sleep	SLEEP_MS=60000	literal	code	wastes-on-stronger	( cd "$cwd" && STUB_PARK=1 STUB_SLEEP_MS=60000 exec node "$W/stub/lib/dist/bin/codegraph.js" "$@" ) >/dev/null 2>&1 &
-scripts/codegraph/tests/test_unit_safe.sh:369	sleep	sleep 0.3	literal	code	wastes-on-stronger	sleep 0.3
-scripts/codegraph/tests/test_unit_safe.sh:401	sleep	sleep 30	literal	code	wastes-on-stronger	flock -n "$P/.codegraph/.helix_index.flock" sleep 30 & fl=$!
-scripts/codegraph/tests/test_unit_safe.sh:402	sleep	sleep 0.3	literal	code	wastes-on-stronger	sleep 0.3
-scripts/codegraph/tests/test_unit_safe.sh:640	memory	heap_mb budget (half of MemAvailable, floored 8 GiB	derived	comment	breaks-on-weaker	# and reports a heap_mb budget (half of MemAvailable, floored 8 GiB so it is
-scripts/codegraph/tests/test_unit_safe.sh:649	memory	MEMAVAIL_KB=$((32	literal	code	wastes-on-stronger	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((32 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
-scripts/codegraph/tests/test_unit_safe.sh:652	memory	heap_mb = half of MemAvailable (32 GiB	derived	code	breaks-on-weaker	t_check U44 "heap_mb = half of MemAvailable (32 GiB avail -> 16384 MiB, above floor/below cap, exact formula)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"
-scripts/codegraph/tests/test_unit_safe.sh:656	memory	MEMAVAIL_KB=$((10	literal	code	wastes-on-stronger	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
-scripts/codegraph/tests/test_unit_safe.sh:658	memory	avail also fails the separate 32 GiB	literal	comment	breaks-on-weaker	# 10 GiB avail also fails the separate 32 GiB preflight memory floor —
-scripts/codegraph/tests/test_unit_safe.sh:661	memory	heap_mb floors at 8192 MiB	literal	code	breaks-on-weaker	t_check U45 "heap_mb floors at 8192 MiB when half-of-available would go lower (never below stock-plus-headroom)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"
-scripts/codegraph/tests/test_unit_safe.sh:670	memory	floor (8192) fires first (5 GiB	literal	comment	breaks-on-weaker	# the floor (8192) fires first (5 GiB avail -> half=2560 < 8192 ->
-scripts/codegraph/tests/test_unit_safe.sh:675	memory	heap floor is now DERIVED (25% of MemTotal, 2560 MiB	derived	comment	breaks-on-weaker	# 2026-12-09 (host-adaptive heap floor): the heap floor is now DERIVED (25% of MemTotal, 2560 MiB on a 10 GiB
-scripts/codegraph/tests/test_unit_safe.sh:676	memory	availability (20 GiB	literal	comment	wastes-on-stronger	# host), so it can never exceed the 60% cap any more; the cap is still proven real by an availability (20 GiB,
-scripts/codegraph/tests/test_unit_safe.sh:678	memory	MEMAVAIL_KB=$((20	derived	code	wastes-on-stronger	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((20 * 1048576)) CG_SAFE_TEST_MEMTOTAL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
-scripts/codegraph/tests/test_unit_safe.sh:683	memory	MemTotal ceiling (6144 MiB	derived	code	breaks-on-weaker	t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal ceiling (6144 MiB on a 10 GiB host); heap floor derived 2560 MiB, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc heap_floor_mb=$hf out=$(printf '%s' "$OUT" | tr '\n' ' '
-scripts/codegraph/tests/test_unit_safe.sh:692	memory	MemTotal 64 GiB	derived	comment	breaks-on-weaker	# /proc/meminfo read is redirected to a fake file (MemTotal 64 GiB) and with a stub `df` (disk plentiful) and headroom 0, so the ONLY
-scripts/codegraph/tests/test_unit_safe.sh:728	memory	mem_avail_kb=$((31	derived	code	breaks-on-weaker	has_line "mem_avail_kb=$((31 * GK))" && has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && [ "$n" -eq 0 ] && [ "$RC" -eq 6 ]
-scripts/codegraph/tests/test_unit_safe.sh:729	memory	floor 32 GiB	literal	code	breaks-on-weaker	t_check U47 "no knob: output is the pre-knob output (floor 32 GiB, exact FAIL line, NO source line, NO floor suffix, exit 6)" $? "rc=$RC n=$n out=$(printf '%s' "$OUT" | grep -E 'mem|floor' | tr '\n' ' ')"
-scripts/codegraph/tests/test_unit_safe.sh:739	memory	MemAvailable == default floor (32 GiB	derived	code	breaks-on-weaker	t_check U48 "golden-TRUE: MemAvailable == default floor (32 GiB) PASSes with heap <= half of available; redirected copy still reads the real meminfo (control)" $((r1 + r2)) "r1=$r1 r2=$r2 real=$real copy=$o2"
-scripts/codegraph/tests/test_unit_safe.sh:742	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim l.yaml $'# consumer data\nmin_mem_avail_gib: 20\nother: 1\n')"
-scripts/codegraph/tests/test_unit_safe.sh:744	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$sf min_mem_avail_gib" && has_line "PREFLIGHT FAIL memory: MemAvailable $((19 * GK)) kB < 20 GiB (floor: $sf min_mem_avail_gib)" && [ "$RC" -eq 6 ]
-scripts/codegraph/tests/test_unit_safe.sh:749	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	t_check U49 "limits file min_mem_avail_gib: 20 lowers the floor: 19 GiB refused with exact line, 20 GiB PASS (equality) with heap 10240 <= half" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-300)"
-scripts/codegraph/tests/test_unit_safe.sh:752	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"
-scripts/codegraph/tests/test_unit_safe.sh:753	memory	MEM_AVAIL_KB=$((24	derived	code	breaks-on-weaker	rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))
-scripts/codegraph/tests/test_unit_safe.sh:754	memory	mem_avail_kb=$((24	derived	code	breaks-on-weaker	has_line "min_mem_avail_kb=$((24 * GK))" && has_line 'min_mem_avail_source=env CG_SAFE_MIN_MEM_AVAIL_KB' && has_txt '< 24 GiB (floor: env CG_SAFE_MIN_MEM_AVAIL_KB)' && [ "$RC" -eq 6 ]
-scripts/codegraph/tests/test_unit_safe.sh:756	memory	MEM_AVAIL_KB=$((24	derived	code	breaks-on-weaker	rich_pf $((24 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))
-scripts/codegraph/tests/test_unit_safe.sh:758	memory	MEM_AVAIL_KB=$((40	derived	code	breaks-on-weaker	rich_pf $((39 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((40 * GK)) # no file: env raises the 32 GiB default
-scripts/codegraph/tests/test_unit_safe.sh:760	memory	MEM_AVAIL_KB=$((32	derived	code	breaks-on-weaker	rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((32 * GK)) # env == default: accepted, source stays `default` (not relabelled env)
-scripts/codegraph/tests/test_unit_safe.sh:762	memory	MEM_AVAIL_KB=$((20	derived	code	breaks-on-weaker	rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((20 * GK)) # env == file value: source stays the FILE
-scripts/codegraph/tests/test_unit_safe.sh:764	memory	floor (24 GiB	literal	code	breaks-on-weaker	t_check U50 "env RAISES the floor (24 GiB over a 20 GiB file; 40 GiB over the default); env == base accepted and the source line is NOT relabelled env" $((r1 + r2 + r3 + r4 + r5)) "r=$r1$r2$r3$r4$r5 out=$(printf '%s' "$OUT" | tr '\n' ' ' | 
-scripts/codegraph/tests/test_unit_safe.sh:767	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"; bad=0; why=""
-scripts/codegraph/tests/test_unit_safe.sh:793	memory	mem_avail_gib: 010	derived	code	breaks-on-weaker	f="$(lim a.yaml $'min_mem_avail_gib: 010\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
-scripts/codegraph/tests/test_unit_safe.sh:795	memory	mem_avail_gib: 09	derived	code	breaks-on-weaker	f="$(lim b.yaml $'min_mem_avail_gib: 09\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
-scripts/codegraph/tests/test_unit_safe.sh:797	memory	mem_avail_gib: 0020	derived	code	breaks-on-weaker	f="$(lim c.yaml $'min_mem_avail_gib: 0020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
-scripts/codegraph/tests/test_unit_safe.sh:798	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	[ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; r3=$?
-scripts/codegraph/tests/test_unit_safe.sh:799	memory	mem_avail_gib: 020	derived	code	breaks-on-weaker	f="$(lim d.yaml $'min_mem_avail_gib: 020\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"
-scripts/codegraph/tests/test_unit_safe.sh:800	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ]; r4=$?
-scripts/codegraph/tests/test_unit_safe.sh:801	memory	MEM_AVAIL_KB=033554432	derived	code	breaks-on-weaker	rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=033554432 # env leading zero: decimal 33554432 == default -> accepted
-scripts/codegraph/tests/test_unit_safe.sh:802	memory	mem_avail_kb=$((32	derived	code	breaks-on-weaker	[ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((32 * GK))" && no_shell_noise; r5=$?
-scripts/codegraph/tests/test_unit_safe.sh:803	memory	MEM_AVAIL_KB=08388608	derived	code	breaks-on-weaker	rich_pf $((64 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=08388608 # decimal 8388608 < default: refused as lowering, no octal arithmetic error
-scripts/codegraph/tests/test_unit_safe.sh:813	memory	heap floor (16 GiB	literal	code	breaks-on-weaker	for g in 15 8 4 1 0; do # below 2 x heap floor (16 GiB): refused even when the host has plenty
-scripts/codegraph/tests/test_unit_safe.sh:817	memory	mem_avail_gib: 4	derived	code	breaks-on-weaker	f="$(lim r.yaml $'min_mem_avail_gib: 4\n')"; rich_pf $((5 * GK)) CG_SAFE_LIMITS_FILE="$f" # the reviewer's S3 case: floor 4, available 5 -> must NOT PASS
-scripts/codegraph/tests/test_unit_safe.sh:819	memory	mem_avail_gib: 9999	derived	code	breaks-on-weaker	f="$(lim m.yaml $'min_mem_avail_gib: 9999\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f" # huge but legal floor: plain refusal at the memory check, no overflow
-scripts/codegraph/tests/test_unit_safe.sh:821	memory	MemAvailable/2; 15/8/4/1/0 refused; floor 4 + 5 GiB	derived	code	breaks-on-weaker	t_check U54 "lower bound = 16 GiB (2 x heap floor): floors 16/20/32 PASS with heap_mb <= MemAvailable/2; 15/8/4/1/0 refused; floor 4 + 5 GiB never PASSes; 9999 GiB handled" $bad "$why"
-scripts/codegraph/tests/test_unit_safe.sh:824	memory	mem_avail_gib: 8	derived	code	breaks-on-weaker	f="$(lim d1.yaml $'min_mem_avail_gib: 8\nmin_mem_avail_gib: 64\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
-scripts/codegraph/tests/test_unit_safe.sh:826	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim d2.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib: 20\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
-scripts/codegraph/tests/test_unit_safe.sh:837	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	{ printf 'min_mem_avail_gib: 20\n'; head -c 70000 /dev/zero | tr '\0' 'x'; printf '\n'; } > "$W/big.yaml"; chk oversize "$W/big.yaml" '64 KiB'
-scripts/codegraph/tests/test_unit_safe.sh:838	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	printf ' min_mem_avail_gib: 20\n' > "$W/ind.yaml"; chk indented "$W/ind.yaml" 'top-level'
-scripts/codegraph/tests/test_unit_safe.sh:839	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	printf 'limits:\n min_mem_avail_gib: 20\n' > "$W/nest.yaml"; chk nested "$W/nest.yaml" 'top-level'
-scripts/codegraph/tests/test_unit_safe.sh:843	timeout	timeout 8	literal	code	breaks-on-weaker	mkfifo "$W/fifo"; OUT="$(env CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_LIMITS_FILE="$W/fifo" PATH="$RICH_DIR/bin:$PATH" timeout 8 bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1)"; RC=$?
-scripts/codegraph/tests/test_unit_safe.sh:845	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	if [ "$(id -u)" -ne 0 ]; then printf 'min_mem_avail_gib: 20\n' > "$W/unr.yaml"; chmod 000 "$W/unr.yaml"; chk unreadable "$W/unr.yaml" 'not readable'; chmod 600 "$W/unr.yaml"; fi
-scripts/codegraph/tests/test_unit_safe.sh:846	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	printf '\tmin_mem_avail_gib: 20\n' > "$W/tab.yaml"; chk tab-indented "$W/tab.yaml" 'top-level' # T-2: TAB is indentation too ([[:space:]], not a literal blank)
-scripts/codegraph/tests/test_unit_safe.sh:847	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	printf 'limits:\n\tmin_mem_avail_gib: 20\n' > "$W/tabn.yaml"; chk tab-nested "$W/tabn.yaml" 'top-level'
-scripts/codegraph/tests/test_unit_safe.sh:859	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	{ printf 'min_mem_avail_gib: 20\n'; head -c 65513 /dev/zero | tr "\0" "x"; printf "\n"; } > "$W/b65536.yaml"
-scripts/codegraph/tests/test_unit_safe.sh:860	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	{ printf 'min_mem_avail_gib: 20\n'; head -c 65514 /dev/zero | tr "\0" "x"; printf "\n"; } > "$W/b65537.yaml"
-scripts/codegraph/tests/test_unit_safe.sh:863	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [65536-accepted rc=$RC]"; }
-scripts/codegraph/tests/test_unit_safe.sh:869	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	printf 'min_mem_avail_gib: 20 # consumer\r\nother: 1\r\n' > "$W/crlf.yaml"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/crlf.yaml"
-scripts/codegraph/tests/test_unit_safe.sh:870	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [crlf+comment rc=$RC]"; }
-scripts/codegraph/tests/test_unit_safe.sh:871	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	printf '# min_mem_avail_gib: 20\nsingle_writer: true\n' > "$W/comm.yaml"; rich_pf $((31 * GK)) CG_SAFE_LIMITS_FILE="$W/comm.yaml"
-scripts/codegraph/tests/test_unit_safe.sh:872	memory	mem_avail_kb=$((32	derived	code	breaks-on-weaker	{ has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && ! has_txt 'min_mem_avail_source'; } || { bad=1; why="$why [commented-out honoured]"; }
-scripts/codegraph/tests/test_unit_safe.sh:874	memory	mem_avail_kb=$((32	derived	code	breaks-on-weaker	{ has_line "min_mem_avail_kb=$((32 * GK))" && ! has_txt 'min_mem_avail_source' && [ "$RC" -eq 6 ]; } || { bad=1; why="$why [nokey rc=$RC]"; }
-scripts/codegraph/tests/test_unit_safe.sh:886	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	nlf="$W/ok"$'\nPREFLIGHT PASS\nheap_mb=1\n\033[31m'; printf 'min_mem_avail_gib: 20\n' > "$nlf" # an EXISTING, VALID file whose NAME carries the injection (T-1): the source echo must be sanitised
-scripts/codegraph/tests/test_unit_safe.sh:899	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	mkdir -p "$P/config/index"; printf 'min_mem_avail_gib: 20\n' > "$P/config/index/writer_limits.yaml"
-scripts/codegraph/tests/test_unit_safe.sh:902	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "${#conv}" -gt 231 ] && has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$(s200 "$conv") min_mem_avail_gib"; } || r1=1
-scripts/codegraph/tests/test_unit_safe.sh:903	memory	mem_avail_gib: 24	derived	code	breaks-on-weaker	printf 'min_mem_avail_gib: 24\n' > "$W/other.yaml"; rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$W/other.yaml"; r2=0; has_line "min_mem_avail_kb=$((24 * GK))" || r2=1
-scripts/codegraph/tests/test_unit_safe.sh:919	memory	mem_avail_gib: 16	derived	code	breaks-on-weaker	lw; a=$RC; lw CG_SAFE_LIMITS_FILE="$(lim lim16.yaml $'min_mem_avail_gib: 16\n')"; b=$RC
-scripts/codegraph/tests/test_unit_safe.sh:936	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim p1.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib_x: 5\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f" # a PREFIX key is not a duplicate of the real key
-scripts/codegraph/tests/test_unit_safe.sh:937	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ] && ! has_txt 'duplicate'; } || { bad=1; why="$why [prefix-key rc=$RC]"; }
-scripts/codegraph/tests/test_unit_safe.sh:938	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim p2.yaml $'min_mem_avail_gib_x: 5\nmin_mem_avail_gib: 20\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
-scripts/codegraph/tests/test_unit_safe.sh:939	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [prefix-key-first rc=$RC]"; }
-scripts/codegraph/tests/test_unit_safe.sh:940	memory	mem_avail_gib: 00020	derived	code	breaks-on-weaker	f="$(lim z.yaml $'min_mem_avail_gib: 00020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f" # zero-padded beyond 4 chars: 5 chars but decimal 20
-scripts/codegraph/tests/test_unit_safe.sh:941	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [00020 rc=$RC]"; }
-scripts/codegraph/tests/test_unit_safe.sh:942	memory	mem_avail_gib: 0000000	derived	code	breaks-on-weaker	f="$(lim z2.yaml $'min_mem_avail_gib: 0000000\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f" # all zeros = 0 < bound: refused cleanly
-scripts/codegraph/tests/test_unit_safe.sh:986	memory	MemTotal (rich_pf pins 64 GiB	derived	comment	both	# [VAR=VAL ...]` is rich_pf with a chosen MemTotal (rich_pf pins 64 GiB, on which the derived values equal the historical
-scripts/codegraph/tests/test_unit_safe.sh:998	memory	floor 15 GiB	derived	code	breaks-on-weaker	t_check U66 "30 GiB host: derived default floor 15 GiB (50% of MemTotal, never the 32 GiB literal) PASSes with 16 GiB available; heap 8192" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
-scripts/codegraph/tests/test_unit_safe.sh:1006	memory	floor 2 GiB	derived	code	breaks-on-weaker	t_check U67 "4 GiB host: floor 2 GiB, heap floor 1024 MiB (25% of MemTotal), heap 1536 (half of available) - PASS; 1 GiB host: heap floor clamped up to 512 MiB, floor 1 GiB" $((r1+r2)) "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FA
-scripts/codegraph/tests/test_unit_safe.sh:1010	memory	memory: MemAvailable $((1 * GK)) kB < 2 GiB	derived	code	breaks-on-weaker	has_line "PREFLIGHT FAIL memory: MemAvailable $((1 * GK)) kB < 2 GiB" && [ "$RC" -eq 6 ]
-scripts/codegraph/tests/test_unit_safe.sh:1011	memory	available: refused against the DERIVED 2 GiB	literal	code	breaks-on-weaker	t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
-scripts/codegraph/tests/test_unit_safe.sh:1016	memory	floor clamps at 32 GiB	literal	code	breaks-on-weaker	t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
-scripts/codegraph/tests/test_unit_safe.sh:1019	memory	40 * 1073741824	literal	code	both	rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((5 * 1073741824))
-scripts/codegraph/tests/test_unit_safe.sh:1020	memory	2 * 1073741824	literal	code	breaks-on-weaker	r1=1; [ "$(pf_val min_free_bytes)" = $((2 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
-scripts/codegraph/tests/test_unit_safe.sh:1021	memory	40 * 1073741824	literal	code	both	rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((1 * 1073741824))
-scripts/codegraph/tests/test_unit_safe.sh:1023	memory	floor 2 GiB	literal	code	breaks-on-weaker	t_check U70 "40 GiB volume: derived disk floor 2 GiB (5% of the volume) - 5 GiB free PASSes (old 60 GiB literal refused it), 1 GiB free refused" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk' | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:227	sleep	sleep 300	literal	code	wastes-on-stronger	bash -c 'sleep 300; :' /x/lib/dist/bin/codegraph.js & car=$!; SPAWNED="$SPAWNED $car"; sleep 0.2
+scripts/codegraph/tests/test_unit_safe.sh:246	disk	FREE_BYTES=1	literal	code	both	CG_SAFE_TEST_FREE_BYTES=1 run_safe --wait init; r1=$RC
+scripts/codegraph/tests/test_unit_safe.sh:247	memory	MEMAVAIL_KB=1	literal	code	both	CG_SAFE_TEST_MEMAVAIL_KB=1 run_safe --wait init; r2=$RC
+scripts/codegraph/tests/test_unit_safe.sh:248	threads	THREADS_USED=999999999	literal	code	breaks-on-weaker	CG_SAFE_TEST_THREADS_USED=999999999 run_safe --wait init; r3=$RC
+scripts/codegraph/tests/test_unit_safe.sh:250	disk	FREE_BYTES=1	literal	code	both	CG_SAFE_TEST_FREE_BYTES=1 run_safe status; r4=$RC
+scripts/codegraph/tests/test_unit_safe.sh:256	disk	FREE_BYTES=999999999999999999	literal	code	wastes-on-stronger	OUT="$(CG_SAFE_TEST_FREE_BYTES=999999999999999999 bash "$SAFE" --project "$P" preflight 2>&1)"; RC=$?
+scripts/codegraph/tests/test_unit_safe.sh:262	sleep	SLEEP_MS=40000	literal	code	wastes-on-stronger	if t_want U16; then setup u16; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
+scripts/codegraph/tests/test_unit_safe.sh:270	sleep	SLEEP_MS=40000	literal	code	wastes-on-stronger	if t_want U17; then setup u17; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
+scripts/codegraph/tests/test_unit_safe.sh:274	memory	500 * 1073741824	annotated:test-fixture	code	both	CG_FAKE_DF_AVAIL=$((500 * 1073741824)) CG_FAKE_DF_AVAIL_AFTER=$((200 * 1073741824)) CG_FAKE_DF_MARK="$W/df.mark" \
+scripts/codegraph/tests/test_unit_safe.sh:275	disk	tripwire-min-gib 400	annotated:test-fixture	code	breaks-on-weaker	run_safe --wait --tripwire-min-gib 400 init # host-limit: test-fixture simulated host or tool input for a derivation test
+scripts/codegraph/tests/test_unit_safe.sh:325	sleep	SLEEP_MS=12000	literal	code	wastes-on-stronger	if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
+scripts/codegraph/tests/test_unit_safe.sh:344	sleep	sleep 1	literal	code	wastes-on-stronger	i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done
+scripts/codegraph/tests/test_unit_safe.sh:374	sleep	SLEEP_MS=60000	literal	code	wastes-on-stronger	( cd "$cwd" && STUB_PARK=1 STUB_SLEEP_MS=60000 exec node "$W/stub/lib/dist/bin/codegraph.js" "$@" ) >/dev/null 2>&1 &
+scripts/codegraph/tests/test_unit_safe.sh:377	sleep	sleep 0.3	literal	code	wastes-on-stronger	sleep 0.3
+scripts/codegraph/tests/test_unit_safe.sh:409	sleep	sleep 30	literal	code	wastes-on-stronger	flock -n "$P/.codegraph/.helix_index.flock" sleep 30 & fl=$!
+scripts/codegraph/tests/test_unit_safe.sh:410	sleep	sleep 0.3	literal	code	wastes-on-stronger	sleep 0.3
+scripts/codegraph/tests/test_unit_safe.sh:648	memory	heap_mb budget (half of MemAvailable, floored 8 GiB	literal	comment	breaks-on-weaker	# and reports a heap_mb budget (half of MemAvailable, floored 8 GiB so it is
+scripts/codegraph/tests/test_unit_safe.sh:657	memory	MEMAVAIL_KB=$((32	literal	code	wastes-on-stronger	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((32 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
+scripts/codegraph/tests/test_unit_safe.sh:660	memory	heap_mb = half of MemAvailable (32 GiB	derived	code	breaks-on-weaker	t_check U44 "heap_mb = half of MemAvailable (32 GiB avail -> 16384 MiB, above floor/below cap, exact formula)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:664	memory	MEMAVAIL_KB=$((10	literal	code	wastes-on-stronger	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
+scripts/codegraph/tests/test_unit_safe.sh:666	memory	avail also fails the separate 32 GiB	literal	comment	breaks-on-weaker	# 10 GiB avail also fails the separate 32 GiB preflight memory floor —
+scripts/codegraph/tests/test_unit_safe.sh:669	memory	heap_mb floors at 8192 MiB	literal	code	breaks-on-weaker	t_check U45 "heap_mb floors at 8192 MiB when half-of-available would go lower (never below stock-plus-headroom)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:678	memory	floor (8192) fires first (5 GiB	literal	comment	breaks-on-weaker	# the floor (8192) fires first (5 GiB avail -> half=2560 < 8192 ->
+scripts/codegraph/tests/test_unit_safe.sh:683	memory	heap floor is now DERIVED (25% of MemTotal, 2560 MiB	literal	comment	breaks-on-weaker	# 2026-12-09 (host-adaptive heap floor): the heap floor is now DERIVED (25% of MemTotal, 2560 MiB on a 10 GiB
+scripts/codegraph/tests/test_unit_safe.sh:684	memory	availability (20 GiB	literal	comment	wastes-on-stronger	# host), so it can never exceed the 60% cap any more; the cap is still proven real by an availability (20 GiB,
+scripts/codegraph/tests/test_unit_safe.sh:688	memory	10 * 1048576	annotated:test-fixture	code	breaks-on-weaker	printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((10 * 1048576)) $((20 * 1048576)) > "$W/meminfo"
+scripts/codegraph/tests/test_unit_safe.sh:694	memory	MemTotal ceiling (6144 MiB	derived	code	breaks-on-weaker	t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal ceiling (6144 MiB on a 10 GiB host); heap floor derived 2560 MiB, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc heap_floor_mb=$hf out=$(printf '%s' "$OUT" | tr '\n' ' '
+scripts/codegraph/tests/test_unit_safe.sh:703	memory	MemTotal 64 GiB	literal	comment	breaks-on-weaker	# /proc/meminfo read is redirected to a fake file (MemTotal 64 GiB) and with a stub `df` (disk plentiful) and headroom 0, so the ONLY
+scripts/codegraph/tests/test_unit_safe.sh:744	memory	mem_avail_kb=$((31	derived	code	breaks-on-weaker	has_line "mem_avail_kb=$((31 * GK))" && has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && [ "$n" -eq 0 ] && [ "$RC" -eq 6 ]
+scripts/codegraph/tests/test_unit_safe.sh:745	memory	floor 32 GiB	literal	code	breaks-on-weaker	t_check U47 "no knob: output is the pre-knob output (floor 32 GiB, exact FAIL line, NO source line, NO floor suffix, exit 6)" $? "rc=$RC n=$n out=$(printf '%s' "$OUT" | grep -E 'mem|floor' | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:755	memory	MemAvailable == default floor (32 GiB	derived	code	breaks-on-weaker	t_check U48 "golden-TRUE: MemAvailable == default floor (32 GiB) PASSes with heap <= half of available; redirected copy still reads the real meminfo (control)" $((r1 + r2)) "r1=$r1 r2=$r2 real=$real copy=$o2"
+scripts/codegraph/tests/test_unit_safe.sh:758	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim l.yaml $'# consumer data\nmin_mem_avail_gib: 20\nother: 1\n')"
+scripts/codegraph/tests/test_unit_safe.sh:760	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$sf min_mem_avail_gib" && has_line "PREFLIGHT FAIL memory: MemAvailable $((19 * GK)) kB < 20 GiB (floor: $sf min_mem_avail_gib)" && [ "$RC" -eq 6 ]
+scripts/codegraph/tests/test_unit_safe.sh:765	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	t_check U49 "limits file min_mem_avail_gib: 20 lowers the floor: 19 GiB refused with exact line, 20 GiB PASS (equality) with heap 10240 <= half" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-300)"
+scripts/codegraph/tests/test_unit_safe.sh:768	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"
+scripts/codegraph/tests/test_unit_safe.sh:769	memory	MEM_AVAIL_KB=$((24	derived	code	breaks-on-weaker	rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))
+scripts/codegraph/tests/test_unit_safe.sh:770	memory	mem_avail_kb=$((24	derived	code	breaks-on-weaker	has_line "min_mem_avail_kb=$((24 * GK))" && has_line 'min_mem_avail_source=env CG_SAFE_MIN_MEM_AVAIL_KB' && has_txt '< 24 GiB (floor: env CG_SAFE_MIN_MEM_AVAIL_KB)' && [ "$RC" -eq 6 ]
+scripts/codegraph/tests/test_unit_safe.sh:772	memory	MEM_AVAIL_KB=$((24	derived	code	breaks-on-weaker	rich_pf $((24 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))
+scripts/codegraph/tests/test_unit_safe.sh:774	memory	MEM_AVAIL_KB=$((40	derived	code	breaks-on-weaker	rich_pf $((39 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((40 * GK)) # no file: env raises the 32 GiB default
+scripts/codegraph/tests/test_unit_safe.sh:776	memory	MEM_AVAIL_KB=$((32	derived	code	breaks-on-weaker	rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((32 * GK)) # env == default: accepted, source stays `default` (not relabelled env)
+scripts/codegraph/tests/test_unit_safe.sh:778	memory	MEM_AVAIL_KB=$((20	derived	code	breaks-on-weaker	rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((20 * GK)) # env == file value: source stays the FILE
+scripts/codegraph/tests/test_unit_safe.sh:780	memory	floor (24 GiB	literal	code	breaks-on-weaker	t_check U50 "env RAISES the floor (24 GiB over a 20 GiB file; 40 GiB over the default); env == base accepted and the source line is NOT relabelled env" $((r1 + r2 + r3 + r4 + r5)) "r=$r1$r2$r3$r4$r5 out=$(printf '%s' "$OUT" | tr '\n' ' ' | 
+scripts/codegraph/tests/test_unit_safe.sh:783	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"; bad=0; why=""
+scripts/codegraph/tests/test_unit_safe.sh:809	memory	mem_avail_gib: 010	derived	code	breaks-on-weaker	f="$(lim a.yaml $'min_mem_avail_gib: 010\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+scripts/codegraph/tests/test_unit_safe.sh:811	memory	mem_avail_gib: 09	derived	code	breaks-on-weaker	f="$(lim b.yaml $'min_mem_avail_gib: 09\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+scripts/codegraph/tests/test_unit_safe.sh:813	memory	mem_avail_gib: 0020	derived	code	breaks-on-weaker	f="$(lim c.yaml $'min_mem_avail_gib: 0020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
+scripts/codegraph/tests/test_unit_safe.sh:814	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	[ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; r3=$?
+scripts/codegraph/tests/test_unit_safe.sh:815	memory	mem_avail_gib: 020	derived	code	breaks-on-weaker	f="$(lim d.yaml $'min_mem_avail_gib: 020\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"
+scripts/codegraph/tests/test_unit_safe.sh:816	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ]; r4=$?
+scripts/codegraph/tests/test_unit_safe.sh:817	memory	MEM_AVAIL_KB=033554432	derived	code	breaks-on-weaker	rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=033554432 # env leading zero: decimal 33554432 == default -> accepted
+scripts/codegraph/tests/test_unit_safe.sh:818	memory	mem_avail_kb=$((32	derived	code	breaks-on-weaker	[ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((32 * GK))" && no_shell_noise; r5=$?
+scripts/codegraph/tests/test_unit_safe.sh:819	memory	MEM_AVAIL_KB=08388608	derived	code	breaks-on-weaker	rich_pf $((64 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=08388608 # decimal 8388608 < default: refused as lowering, no octal arithmetic error
+scripts/codegraph/tests/test_unit_safe.sh:829	memory	heap floor (16 GiB	literal	code	breaks-on-weaker	for g in 15 8 4 1 0; do # below 2 x heap floor (16 GiB): refused even when the host has plenty
+scripts/codegraph/tests/test_unit_safe.sh:833	memory	mem_avail_gib: 4	derived	code	breaks-on-weaker	f="$(lim r.yaml $'min_mem_avail_gib: 4\n')"; rich_pf $((5 * GK)) CG_SAFE_LIMITS_FILE="$f" # the reviewer's S3 case: floor 4, available 5 -> must NOT PASS
+scripts/codegraph/tests/test_unit_safe.sh:835	memory	mem_avail_gib: 9999	derived	code	breaks-on-weaker	f="$(lim m.yaml $'min_mem_avail_gib: 9999\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f" # huge but legal floor: plain refusal at the memory check, no overflow
+scripts/codegraph/tests/test_unit_safe.sh:837	memory	MemAvailable/2; 15/8/4/1/0 refused; floor 4 + 5 GiB	derived	code	breaks-on-weaker	t_check U54 "lower bound = 16 GiB (2 x heap floor): floors 16/20/32 PASS with heap_mb <= MemAvailable/2; 15/8/4/1/0 refused; floor 4 + 5 GiB never PASSes; 9999 GiB handled" $bad "$why"
+scripts/codegraph/tests/test_unit_safe.sh:840	memory	mem_avail_gib: 8	derived	code	breaks-on-weaker	f="$(lim d1.yaml $'min_mem_avail_gib: 8\nmin_mem_avail_gib: 64\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
+scripts/codegraph/tests/test_unit_safe.sh:842	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim d2.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib: 20\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+scripts/codegraph/tests/test_unit_safe.sh:853	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	{ printf 'min_mem_avail_gib: 20\n'; head -c 70000 /dev/zero | tr '\0' 'x'; printf '\n'; } > "$W/big.yaml"; chk oversize "$W/big.yaml" '64 KiB'
+scripts/codegraph/tests/test_unit_safe.sh:854	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	printf ' min_mem_avail_gib: 20\n' > "$W/ind.yaml"; chk indented "$W/ind.yaml" 'top-level'
+scripts/codegraph/tests/test_unit_safe.sh:855	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	printf 'limits:\n min_mem_avail_gib: 20\n' > "$W/nest.yaml"; chk nested "$W/nest.yaml" 'top-level'
+scripts/codegraph/tests/test_unit_safe.sh:859	timeout	timeout 8	literal	code	breaks-on-weaker	mkfifo "$W/fifo"; OUT="$(env CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_LIMITS_FILE="$W/fifo" PATH="$RICH_DIR/bin:$PATH" timeout 8 bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1)"; RC=$?
+scripts/codegraph/tests/test_unit_safe.sh:861	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	if [ "$(id -u)" -ne 0 ]; then printf 'min_mem_avail_gib: 20\n' > "$W/unr.yaml"; chmod 000 "$W/unr.yaml"; chk unreadable "$W/unr.yaml" 'not readable'; chmod 600 "$W/unr.yaml"; fi
+scripts/codegraph/tests/test_unit_safe.sh:862	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	printf '\tmin_mem_avail_gib: 20\n' > "$W/tab.yaml"; chk tab-indented "$W/tab.yaml" 'top-level' # T-2: TAB is indentation too ([[:space:]], not a literal blank)
+scripts/codegraph/tests/test_unit_safe.sh:863	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	printf 'limits:\n\tmin_mem_avail_gib: 20\n' > "$W/tabn.yaml"; chk tab-nested "$W/tabn.yaml" 'top-level'
+scripts/codegraph/tests/test_unit_safe.sh:875	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	{ printf 'min_mem_avail_gib: 20\n'; head -c 65513 /dev/zero | tr "\0" "x"; printf "\n"; } > "$W/b65536.yaml"
+scripts/codegraph/tests/test_unit_safe.sh:876	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	{ printf 'min_mem_avail_gib: 20\n'; head -c 65514 /dev/zero | tr "\0" "x"; printf "\n"; } > "$W/b65537.yaml"
+scripts/codegraph/tests/test_unit_safe.sh:879	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [65536-accepted rc=$RC]"; }
+scripts/codegraph/tests/test_unit_safe.sh:885	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	printf 'min_mem_avail_gib: 20 # consumer\r\nother: 1\r\n' > "$W/crlf.yaml"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/crlf.yaml"
+scripts/codegraph/tests/test_unit_safe.sh:886	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [crlf+comment rc=$RC]"; }
+scripts/codegraph/tests/test_unit_safe.sh:887	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	printf '# min_mem_avail_gib: 20\nsingle_writer: true\n' > "$W/comm.yaml"; rich_pf $((31 * GK)) CG_SAFE_LIMITS_FILE="$W/comm.yaml"
+scripts/codegraph/tests/test_unit_safe.sh:888	memory	mem_avail_kb=$((32	derived	code	breaks-on-weaker	{ has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && ! has_txt 'min_mem_avail_source'; } || { bad=1; why="$why [commented-out honoured]"; }
+scripts/codegraph/tests/test_unit_safe.sh:890	memory	mem_avail_kb=$((32	derived	code	breaks-on-weaker	{ has_line "min_mem_avail_kb=$((32 * GK))" && ! has_txt 'min_mem_avail_source' && [ "$RC" -eq 6 ]; } || { bad=1; why="$why [nokey rc=$RC]"; }
+scripts/codegraph/tests/test_unit_safe.sh:902	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	nlf="$W/ok"$'\nPREFLIGHT PASS\nheap_mb=1\n\033[31m'; printf 'min_mem_avail_gib: 20\n' > "$nlf" # an EXISTING, VALID file whose NAME carries the injection (T-1): the source echo must be sanitised
+scripts/codegraph/tests/test_unit_safe.sh:915	memory	mem_avail_gib: 20	literal	code	breaks-on-weaker	mkdir -p "$P/config/index"; printf 'min_mem_avail_gib: 20\n' > "$P/config/index/writer_limits.yaml"
+scripts/codegraph/tests/test_unit_safe.sh:918	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "${#conv}" -gt 231 ] && has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$(s200 "$conv") min_mem_avail_gib"; } || r1=1
+scripts/codegraph/tests/test_unit_safe.sh:919	memory	mem_avail_gib: 24	derived	code	breaks-on-weaker	printf 'min_mem_avail_gib: 24\n' > "$W/other.yaml"; rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$W/other.yaml"; r2=0; has_line "min_mem_avail_kb=$((24 * GK))" || r2=1
+scripts/codegraph/tests/test_unit_safe.sh:935	memory	mem_avail_gib: 16	derived	code	breaks-on-weaker	lw; a=$RC; lw CG_SAFE_LIMITS_FILE="$(lim lim16.yaml $'min_mem_avail_gib: 16\n')"; b=$RC
+scripts/codegraph/tests/test_unit_safe.sh:952	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim p1.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib_x: 5\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f" # a PREFIX key is not a duplicate of the real key
+scripts/codegraph/tests/test_unit_safe.sh:953	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ] && ! has_txt 'duplicate'; } || { bad=1; why="$why [prefix-key rc=$RC]"; }
+scripts/codegraph/tests/test_unit_safe.sh:954	memory	mem_avail_gib: 20	derived	code	breaks-on-weaker	f="$(lim p2.yaml $'min_mem_avail_gib_x: 5\nmin_mem_avail_gib: 20\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
+scripts/codegraph/tests/test_unit_safe.sh:955	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [prefix-key-first rc=$RC]"; }
+scripts/codegraph/tests/test_unit_safe.sh:956	memory	mem_avail_gib: 00020	derived	code	breaks-on-weaker	f="$(lim z.yaml $'min_mem_avail_gib: 00020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f" # zero-padded beyond 4 chars: 5 chars but decimal 20
+scripts/codegraph/tests/test_unit_safe.sh:957	memory	mem_avail_kb=$((20	derived	code	breaks-on-weaker	{ [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [00020 rc=$RC]"; }
+scripts/codegraph/tests/test_unit_safe.sh:958	memory	mem_avail_gib: 0000000	derived	code	breaks-on-weaker	f="$(lim z2.yaml $'min_mem_avail_gib: 0000000\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f" # all zeros = 0 < bound: refused cleanly
+scripts/codegraph/tests/test_unit_safe.sh:1002	memory	MemTotal (rich_pf pins 64 GiB	literal	comment	both	# [VAR=VAL ...]` is rich_pf with a chosen MemTotal (rich_pf pins 64 GiB, on which the derived values equal the historical
+scripts/codegraph/tests/test_unit_safe.sh:1014	memory	floor 15 GiB	derived	code	breaks-on-weaker	t_check U66 "30 GiB host: derived default floor 15 GiB (50% of MemTotal, never the 32 GiB literal) PASSes with 16 GiB available; heap 8192" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:1022	memory	floor 2 GiB	derived	code	breaks-on-weaker	t_check U67 "4 GiB host: floor 2 GiB, heap floor 1024 MiB (25% of MemTotal), heap 1536 (half of available) - PASS; 1 GiB host: heap floor clamped up to 512 MiB, floor 1 GiB" $((r1+r2)) "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FA
+scripts/codegraph/tests/test_unit_safe.sh:1026	memory	memory: MemAvailable $((1 * GK)) kB < 2 GiB	derived	code	breaks-on-weaker	has_line "PREFLIGHT FAIL memory: MemAvailable $((1 * GK)) kB < 2 GiB" && [ "$RC" -eq 6 ]
+scripts/codegraph/tests/test_unit_safe.sh:1027	memory	available: refused against the DERIVED 2 GiB	literal	code	breaks-on-weaker	t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:1032	memory	floor clamps at 32 GiB	literal	code	breaks-on-weaker	t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:1036	memory	40 * 1073741824	annotated:test-fixture	code	both	rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((23 * 1073741824))
+scripts/codegraph/tests/test_unit_safe.sh:1038	memory	22 * 1073741824	annotated:test-fixture	code	breaks-on-weaker	r1=1; [ "$(pf_val min_free_bytes)" = $((22 * 1073741824)) ] && [ "$(pf_val tripwire_bytes)" = $((20 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
+scripts/codegraph/tests/test_unit_safe.sh:1040	memory	40 * 1073741824	annotated:test-fixture	code	both	rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((21 * 1073741824))
+scripts/codegraph/tests/test_unit_safe.sh:1043	memory	floor = 20 GiB	annotated:test-fixture	code	breaks-on-weaker	t_check U70 "40 GiB volume: disk floor = 20 GiB tripwire + 2 GiB derived allowance (5% of the volume) - 23 GiB free PASSes, 21 GiB (above the tripwire, below the floor) refused" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E
+scripts/codegraph/tests/test_unit_safe.sh:1065	memory	memory: an ancestor slice cap (24 GiB	derived	code	wastes-on-stronger	t_check U71 "cgroup-aware memory: an ancestor slice cap (24 GiB, 0.5 GiB headroom) wins over host MemTotal/MemAvailable and REFUSES; a malformed limit file is FAIL, never guessed" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep 
+scripts/codegraph/tests/test_unit_safe.sh:1068	memory	MEMTOTAL_KB=$((4	derived	code	both	rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMTOTAL_KB=$((4 * GK))
+scripts/codegraph/tests/test_unit_safe.sh:1070	memory	MEMTOTAL_KB is scarcer-only: a 4 GiB	derived	code	breaks-on-weaker	t_check U72 "CG_SAFE_TEST_MEMTOTAL_KB is scarcer-only: a 4 GiB override on a 64 GiB host never lowers the 32 GiB floor (still FAIL with 10 GiB available) and only lowers the heap cap" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|
+scripts/codegraph/tests/test_unit_safe.sh:1075	memory	40 * 1073741824	literal	code	both	CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((8 * 1073741824)) \
+scripts/codegraph/tests/test_unit_safe.sh:1076	disk	tripwire-min-gib 5	literal	code	breaks-on-weaker	bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" --tripwire-min-gib 5 preflight 2>&1)"; RC=$? # host-limit: test-fixture simulated host or tool input for a derivation test
+scripts/codegraph/tests/test_unit_safe.sh:1078	memory	7 * 1073741824	annotated:test-fixture	code	breaks-on-weaker	r1=1; [ "$(pf_val min_free_bytes)" = $((7 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
+scripts/codegraph/tests/test_unit_safe.sh:1079	memory	floor = 20 + 8 GiB	literal	comment	breaks-on-weaker	# RM6: a DB larger than 5% of the volume (4 GiB on 40 GiB): allowance = 2 x DB = 8 GiB, floor = 20 + 8 GiB
+scripts/codegraph/tests/test_unit_safe.sh:1081	memory	4 * 1073741824	annotated:test-fixture	code	both	mkdir -p "$P/.codegraph"; truncate -s $((4 * 1073741824)) "$P/.codegraph/codegraph.db"
+scripts/codegraph/tests/test_unit_safe.sh:1083	memory	40 * 1073741824	annotated:test-fixture	code	both	rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((27 * 1073741824))
+scripts/codegraph/tests/test_unit_safe.sh:1085	memory	28 * 1073741824	annotated:test-fixture	code	breaks-on-weaker	r2=1; [ "$(pf_val min_free_bytes)" = $((28 * 1073741824)) ] && has_txt 'PREFLIGHT FAIL disk' && r2=0
+scripts/codegraph/tests/test_unit_safe.sh:1088	memory	floor follows the tripwire (5 GiB	annotated:test-fixture	code	breaks-on-weaker	t_check U73 "disk floor follows the tripwire (5 GiB -> 7 GiB floor) and 2 x the existing DB (4 GiB DB -> 28 GiB floor, 27 GiB free refused)" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk|db_' | tr '\n' ' ')"
+scripts/codegraph/tests/test_unit_safe.sh:1098	threads	RLIMIT_NPROC hard limit below 100000	derived	code	breaks-on-weaker	r2=1; if [ "$rc" -eq 77 ]; then r2=0; echo " note U74: RLIMIT_NPROC hard limit below 100000 - large-limit leg not run"; else [ "$(pf_val min_thread_headroom)" = 5000 ] && r2=0; fi
+scripts/codegraph/tests/test_unit_safe.sh:1101	threads	ulimit -u 4096	annotated:test-fixture	code	breaks-on-weaker	t_check U74 "thread reserve: ulimit -u 4096 keeps the historical 1024 (review F5: never 204); a 100000 limit raises it to 5% = 5000" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'thread' | tr '\n' ' ')"
 scripts/codegraph/tests/test_watch_startup_race.py:87	sleep	time.sleep(3	literal	code	wastes-on-stronger	"import time; time.sleep(30) # codegraph_fake_indexer_marker"],
 scripts/codegraph/tests/test_watch_startup_race.py:90	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.1) # let exec() replace the process image before /proc read
 scripts/codegraph/tests/test_watch_startup_race.py:105	timeout	timeout=5	literal	code	breaks-on-weaker	proc.wait(timeout=5)
@@ -371,8 +384,8 @@ scripts/fastcycle/host/host_report.py:706	timeout	timeout=60	literal	code	breaks
 scripts/fastcycle/host/host_report.py:742	timeout	timeout=30	literal	code	breaks-on-weaker	rc, out, _err = run_cmd(["git", "worktree", "list", "--porcelain"], timeout=30, env=dict(os.environ, GIT_DIR=""))
 scripts/fastcycle/host/host_report.py:744	timeout	timeout=30	literal	code	breaks-on-weaker	rc, out, _err = run_cmd(["git", "-C", REPO_ROOT, "worktree", "list", "--porcelain"], timeout=30)
 scripts/fastcycle/host/host_report.py:1025	timeout	timeout=30	literal	code	breaks-on-weaker	rc, out, err = run_cmd(argv, timeout=30, env=env)
-scripts/fastcycle/host/host_report.py:1064	threads	RLIMIT_NPROC as text ("123694	derived	comment	breaks-on-weaker	"""Live soft RLIMIT_NPROC as text ("123694", "unlimited"), or None.
-scripts/fastcycle/host/host_report.py:1088	timeout	timeout=10	derived	code	breaks-on-weaker	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
+scripts/fastcycle/host/host_report.py:1064	threads	RLIMIT_NPROC as text ("123694	literal	comment	breaks-on-weaker	"""Live soft RLIMIT_NPROC as text ("123694", "unlimited"), or None.
+scripts/fastcycle/host/host_report.py:1088	timeout	timeout=10	literal	code	breaks-on-weaker	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
 scripts/fastcycle/host/host_report.py:1103	timeout	timeout=15	literal	code	breaks-on-weaker	rc, out, _err = run_cmd(["ps", "-L", "--no-headers", "-U", str(os.getuid())], timeout=15)
 scripts/fastcycle/host/host_report.py:1183	timeout	timeout=30	literal	code	breaks-on-weaker	rc, out, err = run_cmd(["bash", "-c", shell_cmd], timeout=30)
 scripts/fastcycle/host/host_report.py:1222	load-psi	load_s=0	literal	code	breaks-on-weaker	def measure_cpu_throttle_telemetry(quiet_s=0.2, load_s=0.2):
@@ -394,7 +407,7 @@ scripts/fastcycle/lib/fc_common.py:887	sleep	time.sleep(0	literal	code	wastes-on
 scripts/fastcycle/lib/fc_common.py:966	retry	MAX_RETRIES = 8	literal	code	breaks-on-weaker	_ATOMIC_BACKUP_MAX_RETRIES = 8
 scripts/fastcycle/lib/fc_common.py:1542	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.05)
 scripts/fastcycle/lib/fc_common.py:1593	sleep	POLL_S = 0	literal	code	wastes-on-stronger	RUN_BOUNDED_POLL_S = 0.05
-scripts/fastcycle/lib/host_guard.sh:160	threads	RLIMIT_NPROC (CON-147	derived	comment	breaks-on-weaker	# Live soft RLIMIT_NPROC (CON-147): read from the kernel's own record,
+scripts/fastcycle/lib/host_guard.sh:160	threads	RLIMIT_NPROC (CON-147	literal	comment	breaks-on-weaker	# Live soft RLIMIT_NPROC (CON-147): read from the kernel's own record,
 scripts/fastcycle/lib/host_guard.sh:183	threads	ulimit -u 2	literal	code	breaks-on-weaker	_v=$(ulimit -u 2>/dev/null)
 scripts/fastcycle/lib/host_guard.sh:236	mem-fraction	* 60 / 100	literal	code	both	budget=$(( mtot * 60 / 100 - (mtot - mav) ))
 scripts/fastcycle/orchestration/completion_probe.sh:229	timeout	timeout_s=120	literal	code	breaks-on-weaker	local timeout_s=120 poll_s=2 settle_s=15 grace_s=20
@@ -427,16 +440,16 @@ scripts/fastcycle/review/lib/precheck_pack_run.py:695	timeout	TIMEOUT = 900	lite
 scripts/fastcycle/review/lib/precheck_pack_run.py:697	timeout	TIMEOUT = 600	literal	code	breaks-on-weaker	MAX_SC_TIMEOUT = 600
 scripts/fastcycle/review/lib/precheck_pack_run.py:698	timeout	TIMEOUT = 1800	literal	code	breaks-on-weaker	MAX_EXCEPTION_TIMEOUT = 1800
 scripts/fastcycle/review/lib/precheck_pack_run.py:703	memory	MEM_CAP_MIB = 8192	annotated:constant	code	wastes-on-stronger	DEFAULT_MEM_CAP_MIB = 8192 # host-limit: constant upper clamp (13x the largest real script); the cap USED is default_mem_cap_mib()
-scripts/fastcycle/review/lib/precheck_pack_run.py:708	memory	MemTotal). A fixed 8192 MiB	derived	code	wastes-on-stronger	60% of MemTotal). A fixed 8192 MiB cap protects nothing on a host with less RAM than that. An unreadable
-scripts/fastcycle/review/lib/precheck_pack_run.py:718	memory	2 * 1024 * 1024	literal	code	wastes-on-stronger	DEFAULT_MAX_BYTES = 2 * 1024 * 1024
-scripts/fastcycle/review/lib/precheck_pack_run.py:737	timeout	timeout=60	literal	code	breaks-on-weaker	def _git(repo, args, timeout=60):
-scripts/fastcycle/review/lib/precheck_pack_run.py:1038	timeout	timeout=60	literal	code	breaks-on-weaker	p = subprocess.run(_cap_prefix(mem_cap_mib) + ["sh", "-c", _PROBE_SH], capture_output=True, timeout=60,
-scripts/fastcycle/review/lib/precheck_pack_run.py:1054	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60, cwd=empty, env=_runner_env(), check=False)
-scripts/fastcycle/review/lib/precheck_pack_run.py:1139	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.5)
-scripts/fastcycle/review/lib/precheck_pack_run.py:1506	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60, env=_git_env(), check=False)
-scripts/fastcycle/review/lib/precheck_pack_run.py:2126	timeout	timeout=600	literal	code	breaks-on-weaker	ls = _git(root, ["ls-tree", "-r", "-z", "--name-only", head], timeout=600)
-scripts/fastcycle/review/lib/precheck_pack_run.py:2238	timeout	timeout=600	literal	code	breaks-on-weaker	tree = _git(root, ["ls-tree", "-r", "-z", "--name-only", head], timeout=600)
-scripts/fastcycle/review/lib/precheck_pack_run.py:2239	timeout	timeout=600	literal	code	breaks-on-weaker	idx = _git(root, ["ls-files", "-z"], timeout=600)
+scripts/fastcycle/review/lib/precheck_pack_run.py:706	memory	MEM_CAP_MIB = 1024	annotated:constant	code	wastes-on-stronger	FALLBACK_MEM_CAP_MIB = 1024 # host-limit: constant conservative cap when the host memory cannot be measured (§11.4.201(4))
+scripts/fastcycle/review/lib/precheck_pack_run.py:753	memory	2 * 1024 * 1024	literal	code	wastes-on-stronger	DEFAULT_MAX_BYTES = 2 * 1024 * 1024
+scripts/fastcycle/review/lib/precheck_pack_run.py:772	timeout	timeout=60	literal	code	breaks-on-weaker	def _git(repo, args, timeout=60):
+scripts/fastcycle/review/lib/precheck_pack_run.py:1073	timeout	timeout=60	literal	code	breaks-on-weaker	p = subprocess.run(_cap_prefix(mem_cap_mib) + ["sh", "-c", _PROBE_SH], capture_output=True, timeout=60,
+scripts/fastcycle/review/lib/precheck_pack_run.py:1089	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60, cwd=empty, env=_runner_env(), check=False)
+scripts/fastcycle/review/lib/precheck_pack_run.py:1174	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.5)
+scripts/fastcycle/review/lib/precheck_pack_run.py:1541	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60, env=_git_env(), check=False)
+scripts/fastcycle/review/lib/precheck_pack_run.py:2161	timeout	timeout=600	literal	code	breaks-on-weaker	ls = _git(root, ["ls-tree", "-r", "-z", "--name-only", head], timeout=600)
+scripts/fastcycle/review/lib/precheck_pack_run.py:2273	timeout	timeout=600	literal	code	breaks-on-weaker	tree = _git(root, ["ls-tree", "-r", "-z", "--name-only", head], timeout=600)
+scripts/fastcycle/review/lib/precheck_pack_run.py:2274	timeout	timeout=600	literal	code	breaks-on-weaker	idx = _git(root, ["ls-files", "-z"], timeout=600)
 scripts/fastcycle/review/precheck_pack.sh:31	memory	MemoryMax=<cap>M -p MemorySwapMax=0` (default 8192 MiB	literal	comment	breaks-on-weaker	# -p MemoryMax=<cap>M -p MemorySwapMax=0` (default 8192 MiB) after a size cap
 scripts/fastcycle/review/precheck_pack_build.sh:134	disk	MIN_FREE_KB=1048576	literal	code	breaks-on-weaker	MIN_FREE_KB=1048576
 scripts/fastcycle/review/slicer.py:291	timeout	timeout_s=60	literal	code	breaks-on-weaker	def run_determinism_check(argv, timeout_s=60):
@@ -457,7 +470,7 @@ scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r4i1_fix.
 scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r5i1_fix.py:1117	timeout	timeout_s=120	literal	code	breaks-on-weaker	def run_determinism_check(argv, timeout_s=120):
 scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r6_fix.py:1385	timeout	timeout_s=120	literal	code	breaks-on-weaker	def run_determinism_check(argv, timeout_s=120):
 scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r7_fix.py:1489	timeout	timeout_s=120	literal	code	breaks-on-weaker	def run_determinism_check(argv, timeout_s=120):
-scripts/fastcycle/tests/fixtures/triple_harness/jobs_shim_check.sh:25	parallelism	jobs: Illegal option -r" >&2	literal	comment	both	*r*) if [ "${JM-}" = rej ]; then echo "jobs: Illegal option -r" >&2; return 2; fi
+scripts/fastcycle/tests/fixtures/triple_harness/jobs_shim_check.sh:25	parallelism	jobs: Illegal option -r" >&2	literal	code	both	*r*) if [ "${JM-}" = rej ]; then echo "jobs: Illegal option -r" >&2; return 2; fi
 scripts/fastcycle/tests/fixtures/triple_harness/jobs_shim_check.sh:32	sleep	sleep 1	literal	code	wastes-on-stronger	printf '#!/bin/sh\nexec sleep 1\n' >"$W/tool.sh"; chmod +x "$W/tool.sh"
 scripts/fastcycle/tests/fixtures/triple_harness/jobs_shim_check.sh:33	sleep	sleep 1	literal	code	wastes-on-stronger	mkdir "$W/ratests"; printf '#!/bin/sh\nexec sleep 1\n' >"$W/ratests/test_a.sh"
 scripts/fastcycle/tests/fixtures/triple_harness/jobs_shim_check.sh:42	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	env FASTCYCLE_TOOL_TIMEOUT=2 sh -c '. "$1"; u=$2; shift 2; . "$u" "$@"' sh "$W/shim.sh" "$here/lib/triple_harness.sh" \
@@ -782,9 +795,9 @@ scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2163	timeout	timeout
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2191	timeout	timeout=120	literal	code	breaks-on-weaker	def _r7n6blk_run(tag, extra_shims, premask=(), dead_err=False, argv=None, markers=None, timeout=120, launcher="bash", extra_env_vars=None):
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2342	timeout	timeout=40	literal	code	breaks-on-weaker	rl, lc, lw, lj = _r7n6blk_run("R7N6R4-liar", {"env": liar}, timeout=40)
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2386	sleep	sleep 2	literal	code	wastes-on-stronger	"#!/bin/bash\ncase \" $* \" in *\" --block-signal=HUP,INT,QUIT,TERM true \"*) echo r >%s/ready; sleep 2 ;; "
-scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2391	sleep	sleep 2	override	code	wastes-on-stronger	"#!/bin/bash\nif [ ! -e %(c)s/ready ] && [ -z \"${FC_BR_SUPERVISED:-}\" ]; then echo r >%(c)s/ready; sleep 2; fi\n"
+scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2391	sleep	sleep 2	literal	code	wastes-on-stronger	"#!/bin/bash\nif [ ! -e %(c)s/ready ] && [ -z \"${FC_BR_SUPERVISED:-}\" ]; then echo r >%(c)s/ready; sleep 2; fi\n"
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2414	timeout	timeout=60	literal	code	breaks-on-weaker	_, err = p.communicate(timeout=60); rc = p.returncode
-scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2459	sleep	sleep 2	override	code	wastes-on-stronger	"#!/bin/bash\nif [ ! -e %(c)s/ready ] && [ -z \"${FC_BR_SUPERVISED:-}\" ]; then echo r >%(c)s/ready; sleep 2; fi\n"
+scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2459	sleep	sleep 2	literal	code	wastes-on-stronger	"#!/bin/bash\nif [ ! -e %(c)s/ready ] && [ -z \"${FC_BR_SUPERVISED:-}\" ]; then echo r >%(c)s/ready; sleep 2; fi\n"
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2480	timeout	timeout=60	literal	code	breaks-on-weaker	_, _err = _p.communicate(timeout=60); _rc = _p.returncode
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2511	sleep	sleep 2	literal	code	wastes-on-stronger	"#!/bin/bash\ncase \" $* \" in *\" --block-signal=HUP,INT,QUIT,TERM true \"*) echo r >%s/ready; sleep 2 ;; "
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2530	timeout	timeout=60	literal	code	breaks-on-weaker	_, _err = _p.communicate(timeout=60); _rc = _p.returncode
@@ -807,7 +820,7 @@ scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2780	sleep	sleep 600
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2785	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.5)
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2804	sleep	sleep 1.5	literal	code	wastes-on-stronger	"--cwd", d, "--", "bash", "-c", 'exec -a "$0" sleep 1.5', MARK + "usr2"],
 scripts/fastcycle/tests/test_fc_supervisor_v4r8_stream_matrix.sh:143	parallelism	WORKER=1	literal	code	both	_inject(RSCRIPT, [(" _FC_IS_WORKER=1\n trap 'exit 129' HUP\n",
-scripts/fastcycle/tests/test_fc_supervisor_v4r8_stream_matrix.sh:144	parallelism	WORKER=1	override	code	both	" _FC_IS_WORKER=1\n if [ -n \"${R8_FDLOG:-}\" ]; then (printf worker; for _r8i in 0 1 2; do printf '\\t'; "
+scripts/fastcycle/tests/test_fc_supervisor_v4r8_stream_matrix.sh:144	parallelism	WORKER=1	literal	code	both	" _FC_IS_WORKER=1\n if [ -n \"${R8_FDLOG:-}\" ]; then (printf worker; for _r8i in 0 1 2; do printf '\\t'; "
 scripts/fastcycle/tests/test_fc_supervisor_v4r8_stream_matrix.sh:183	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.05)
 scripts/fastcycle/tests/test_fc_supervisor_v4r8_stream_matrix.sh:322	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.02)
 scripts/fastcycle/tests/test_fc_supervisor_v4r8_stream_matrix.sh:345	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.02)
@@ -851,7 +864,7 @@ scripts/fastcycle/tests/test_gate_shard_red.sh:204	parallelism	shards=3	literal	
 scripts/fastcycle/tests/test_heartbeat_liveness_red.sh:341	timeout	BUDGET_S=60	literal	code	breaks-on-weaker	BUDGET_S=60
 scripts/fastcycle/tests/test_host_cleanup_refusal_red.sh:190	sleep	sleep 30	literal	code	wastes-on-stronger	( cd "$T4" && exec sleep 30 ) &
 scripts/fastcycle/tests/test_host_cleanup_refusal_red.sh:195	sleep	sleep 0.2	literal	code	wastes-on-stronger	sleep 0.2
-scripts/fastcycle/tests/test_host_guard_red.sh:24	memory	MEM_TOTAL_KB=67108864	derived	comment	both	# `KEY=VALUE` env-var assignments (e.g. "FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000")
+scripts/fastcycle/tests/test_host_guard_red.sh:24	memory	MEM_TOTAL_KB=67108864	literal	comment	both	# `KEY=VALUE` env-var assignments (e.g. "FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000")
 scripts/fastcycle/tests/test_host_guard_red.sh:60	memory	MEM_TOTAL_KB=67108864	derived	code	wastes-on-stronger	AMPLE="FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0"
 scripts/fastcycle/tests/test_host_guard_red.sh:70	memory	MEM_TOTAL_KB=67108864	derived	code	both	MEMOK="FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000"
 scripts/fastcycle/tests/test_host_guard_red.sh:73	memory	MEM_TOTAL_KB=67108864	derived	code	wastes-on-stronger	run 1 thread_headroom "thread headroom 96 / 64 per job serialises" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=4096 FC_GUARD_THREADS=4000 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --kind jobs --thre
@@ -943,14 +956,14 @@ scripts/fastcycle/tests/test_host_limits_red.sh:187	parallelism	jobs: expected a
 scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh:40	threads	thread_headroom=100	literal	code	breaks-on-weaker	("HEADROOM", "1000", "900", dict(enforced=True, reason="thread_headroom", returned_n=1, thread_headroom=100, threads_per_job_probed=101)),
 scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh:41	threads	thread_headroom=-50	literal	code	breaks-on-weaker	("EXHAUSTED", "100", "150", dict(enforced=True, reason="thread_headroom_exhausted", returned_n=0, thread_headroom=-50, threads_per_job_probed=1)),
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:82	threads	THREADS=100	literal	code	breaks-on-weaker	FC_GUARD_THREADS=100; export FC_GUARD_THREADS
-scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:253	timeout	timeout=10	derived	code	breaks-on-weaker	'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
-scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:259	timeout	timeout=10	derived	code	breaks-on-weaker	mutation M3_no_fallback "$(NEED_BASH L7) $(NEED_BASH X1)" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:253	timeout	timeout=10	literal	code	breaks-on-weaker	'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:259	timeout	timeout=10	literal	code	breaks-on-weaker	mutation M3_no_fallback "$(NEED_BASH L7) $(NEED_BASH X1)" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:265	timeout	timeout=10	derived	code	breaks-on-weaker	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)' ' except OSError:
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:267	timeout	timeout=10	derived	code	breaks-on-weaker	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)'
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:277	timeout	timeout=10	derived	code	breaks-on-weaker	with open(path, encoding="utf-8", errors="replace") as fh:' ' rc0, out0, _e0 = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
-scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:288	timeout	timeout=10	derived	code	breaks-on-weaker	mutation RVH1_fallback_hard_column "RX1" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:288	timeout	timeout=10	literal	code	breaks-on-weaker	mutation RVH1_fallback_hard_column "RX1" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:289	timeout	timeout=10	literal	code	breaks-on-weaker	return out.strip()' 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -Hu"], timeout=10)
-scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:312	timeout	timeout=10	derived	code	breaks-on-weaker	mutation RVH10_bash_explicit "L6" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:312	timeout	timeout=10	literal	code	breaks-on-weaker	mutation RVH10_bash_explicit "L6" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh:313	timeout	timeout=10	derived	code	breaks-on-weaker	return out.strip()' 'rc, out, _err = run_cmd(["bash", "-c", "ulimit -u"], timeout=10)
 scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:213	sleep	sleep 1	literal	code	wastes-on-stronger	sleep 1
 scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:237	sleep	sleep 30	literal	code	wastes-on-stronger	sh -c 'sleep 30' &
@@ -970,15 +983,15 @@ scripts/fastcycle/tests/test_io_trace_build_map_setsid_r5_regression.sh:101	slee
 scripts/fastcycle/tests/test_limit_class_r7_regression.sh:183	timeout	timeout 10	literal	code	breaks-on-weaker	timeout 10 python3 "$IMPL" place --fixture "$HUGE" --out "$FIXED_OUT" >"$TMP/m3_huge.err" 2>&1
 scripts/fastcycle/tests/test_precheck_mem_cap_host_adaptive.py:3	memory	MEM_CAP_MIB, 60% of MemTotal). A fixed 8192 MiB	derived	code	breaks-on-weaker	(operator mandate 2026-12-09, §12.6): min(DEFAULT_MEM_CAP_MIB, 60% of MemTotal). A fixed 8192 MiB cap is above the
 scripts/fastcycle/tests/test_precheck_pack_build_red.sh:797	timeout	timeout=$D10	literal	code	breaks-on-weaker	bad "D10 (M5): rc=$D10A/$D10B/$D10C timeout=$D10T ($(head -c 300 "$TMP/d10b.err") || $(head -c 300 "$TMP/d10c.err"))"
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:142	memory	MemoryMax=6	derived	code	wastes-on-stronger	CAPN=$(systemd-run --user --scope --quiet --collect -p MemoryMax=64M -p MemorySwapMax=0 -- sh -c 'cat "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/memory.max"' 2>&1)
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:233	memory	MemoryMax=8	literal	code	wastes-on-stronger	&& ok "E1b evidence: systemd-run scope cap argv (MemoryMax=8192M, MemorySwapMax=0), --norc, stdin, version + the exact shellcheck parameters in provenance (GR12), 60 s budget, caps, the 3600 s batch budget and TEST MODE are recorded" \
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:474	memory	memory cap (16 MiB	literal	code	wastes-on-stronger	&& ok "H2 a lint killed by the hard memory cap (16 MiB) is BLIND and FAILs closed -- never PASS" || bad "H2 memory cap: rc=$RC $(sc 'e.get("errors")')"
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:498	sleep	time.sleep(6	literal	code	wastes-on-stronger	python3 -c 'import fcntl,sys,time;f=open(sys.argv[1],"a");fcntl.flock(f.fileno(),fcntl.LOCK_EX);open(sys.argv[2],"w").close();time.sleep(60)' "$LOCKP" "$TMP/holder.ready" &
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:500	sleep	sleep 0.1	literal	code	wastes-on-stronger	i=0; while [ ! -f "$TMP/holder.ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:511	sleep	time.sleep(6	literal	code	wastes-on-stronger	python3 -c 'import fcntl,sys,time;f=open(sys.argv[1],"a");fcntl.flock(f.fileno(),fcntl.LOCK_EX);open(sys.argv[2],"w").close();time.sleep(60)' "$LOCKP" "$TMP/holder2.ready" &
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:513	sleep	sleep 0.1	literal	code	wastes-on-stronger	i=0; while [ ! -f "$TMP/holder2.ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:848	sleep	time.sleep(6	literal	code	wastes-on-stronger	m_h7() { python3 -c 'import fcntl,sys,time;f=open(sys.argv[1],"a");fcntl.flock(f.fileno(),fcntl.LOCK_EX);open(sys.argv[2],"w").close();time.sleep(60)' "$LOCKP" "$TMP/mh7.ready" &
-scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:849	sleep	sleep 0.1	literal	code	wastes-on-stronger	HOLDER_PID=$!; i=0; while [ ! -f "$TMP/mh7.ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:59	mem-fraction	* 60 / 100	annotated:test-fixture	code	both	c=$((t * 60 / 100 / 1024)); [ "$c" -gt 8192 ] && c=8192 # host-limit: test-fixture independent oracle of the 8192 clamp
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:154	memory	MemoryMax=6	literal	code	wastes-on-stronger	CAPN=$(systemd-run --user --scope --quiet --collect -p MemoryMax=64M -p MemorySwapMax=0 -- sh -c 'cat "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/memory.max"' 2>&1)
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:486	memory	memory cap (16 MiB	literal	code	wastes-on-stronger	&& ok "H2 a lint killed by the hard memory cap (16 MiB) is BLIND and FAILs closed -- never PASS" || bad "H2 memory cap: rc=$RC $(sc 'e.get("errors")')"
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:510	sleep	time.sleep(6	literal	code	wastes-on-stronger	python3 -c 'import fcntl,sys,time;f=open(sys.argv[1],"a");fcntl.flock(f.fileno(),fcntl.LOCK_EX);open(sys.argv[2],"w").close();time.sleep(60)' "$LOCKP" "$TMP/holder.ready" &
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:512	sleep	sleep 0.1	literal	code	wastes-on-stronger	i=0; while [ ! -f "$TMP/holder.ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:523	sleep	time.sleep(6	literal	code	wastes-on-stronger	python3 -c 'import fcntl,sys,time;f=open(sys.argv[1],"a");fcntl.flock(f.fileno(),fcntl.LOCK_EX);open(sys.argv[2],"w").close();time.sleep(60)' "$LOCKP" "$TMP/holder2.ready" &
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:525	sleep	sleep 0.1	literal	code	wastes-on-stronger	i=0; while [ ! -f "$TMP/holder2.ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:860	sleep	time.sleep(6	literal	code	wastes-on-stronger	m_h7() { python3 -c 'import fcntl,sys,time;f=open(sys.argv[1],"a");fcntl.flock(f.fileno(),fcntl.LOCK_EX);open(sys.argv[2],"w").close();time.sleep(60)' "$LOCKP" "$TMP/mh7.ready" &
+scripts/fastcycle/tests/test_precheck_shellcheck_red.sh:861	sleep	sleep 0.1	literal	code	wastes-on-stronger	HOLDER_PID=$!; i=0; while [ ! -f "$TMP/mh7.ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
 scripts/fastcycle/tests/test_render_keys_wiring_red.sh:117	sleep	sleep 1.1	literal	code	wastes-on-stronger	sleep 1.1
 scripts/fastcycle/tests/test_render_keys_wiring_red.sh:136	sleep	sleep 1.1	literal	code	wastes-on-stronger	sleep 1.1
 scripts/fastcycle/tests/test_render_keys_wiring_red.sh:151	sleep	sleep 1.1	literal	code	wastes-on-stronger	sleep 1.1
@@ -1068,7 +1081,7 @@ scripts/fastcycle/tests/test_triple_harness_red.sh:50	timeout	timeout -k 1 5	lit
 scripts/fastcycle/tests/test_triple_harness_red.sh:102	timeout	TIMEOUT=1	literal	code	breaks-on-weaker	PIDF="$TD/pid" FASTCYCLE_TOOL_TIMEOUT=1 timeout -k 1 40 sh "$H" --tool "$TD/$tl.sh" --fixtures "$FX/sound" >/dev/null 2>"$TD/err"; rc=$?
 scripts/fastcycle/tests/test_triple_harness_red.sh:107	sleep	sleep 1	literal	code	wastes-on-stronger	sleep 1
 scripts/fastcycle/tests/test_triple_harness_red.sh:113	timeout	timeout -k 1 10	literal	code	breaks-on-weaker	FASTCYCLE_TOOL_TIMEOUT=$v timeout -k 1 10 sh "$H" --tool "$T" --fixtures "$FX/sound" >/dev/null 2>"$TD/err"; rc=$?
-scripts/fastcycle/tests/test_triple_harness_red.sh:119	sleep	sleep 3	override	code	wastes-on-stronger	printf '#!/bin/sh\ncase "$1" in *golden-good*) sleep 3 ;; esac\nsed -n "s/^say=//p" "$1"\nn=$(sed -n "s/^rc=//p" "$1"); exit "${n:-2}"\n' >"$TD/slow.sh"; chmod +x "$TD/slow.sh"
+scripts/fastcycle/tests/test_triple_harness_red.sh:119	sleep	sleep 3	literal	code	wastes-on-stronger	printf '#!/bin/sh\ncase "$1" in *golden-good*) sleep 3 ;; esac\nsed -n "s/^say=//p" "$1"\nn=$(sed -n "s/^rc=//p" "$1"); exit "${n:-2}"\n' >"$TD/slow.sh"; chmod +x "$TD/slow.sh"
 scripts/fastcycle/tests/test_triple_harness_red.sh:120	timeout	timeout -k 1 30	literal	code	breaks-on-weaker	env -u FASTCYCLE_TOOL_TIMEOUT timeout -k 1 30 sh "$H" --tool "$TD/slow.sh" --fixtures "$FX/sound" >/dev/null 2>&1; rc=$?
 scripts/fastcycle/tests/test_triple_harness_red.sh:122	timeout	TIMEOUT=20000000000	literal	code	breaks-on-weaker	FASTCYCLE_TOOL_TIMEOUT=20000000000 timeout -k 1 10 sh "$H" --tool "$T" --fixtures "$FX/sound" 2>"$TD/err" >/dev/null
 scripts/fastcycle/tests/test_triple_harness_red.sh:125	timeout	timeout -k 1 10	literal	code	breaks-on-weaker	FASTCYCLE_TOOL_TIMEOUT=$v timeout -k 1 10 sh "$H" --tool "$T" --fixtures "$FX/sound" >/dev/null 2>&1; rc=$?
@@ -1158,8 +1171,8 @@ scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh:145	timeout	timeout=
 scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh:168	timeout	timeout=5	literal	code	breaks-on-weaker	c = sqlite3.connect("file:%s/.codegraph/codegraph.db?mode=ro" % proj, uri=True, timeout=5)
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:62	sleep	time.sleep(6	literal	code	wastes-on-stronger	if mode == "hang": time.sleep(600)
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:104	sleep	sleep 600	literal	code	wastes-on-stronger	sleep 600 & OTHERPID=$!; PIDS="$PIDS $OTHERPID"
-scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:108	timeout	timeout 400	override	code	breaks-on-weaker	GOUT="$(cd "$p" && timeout 400 bash "${GATE_UNDER_TEST:-$GATE}" --project "$p" "$@" 2>&1)"; GRC=$?
-scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:149	timeout	timeout 400	override	code	breaks-on-weaker	tool() { (cd "$1" && timeout 400 python3 "${TOOL_UNDER_TEST:-$TOOL}" --project "$1" "${@:2}" 2>&1); }
+scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:108	timeout	timeout 400	literal	code	breaks-on-weaker	GOUT="$(cd "$p" && timeout 400 bash "${GATE_UNDER_TEST:-$GATE}" --project "$p" "$@" 2>&1)"; GRC=$?
+scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:149	timeout	timeout 400	literal	code	breaks-on-weaker	tool() { (cd "$1" && timeout 400 python3 "${TOOL_UNDER_TEST:-$TOOL}" --project "$1" "${@:2}" 2>&1); }
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:186	sleep	time.sleep(3	literal	code	wastes-on-stronger	python3 -c 'import sqlite3,sys,time; c=sqlite3.connect(sys.argv[1]); c.execute("select 1 from sqlite_master limit 1").fetchall(); time.sleep(300)' "$P/.codegraph/codegraph.db" & HOLD=$!; PIDS="$PIDS $HOLD"; sleep 1
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh:220	sleep	time.sleep(3	literal	code	wastes-on-stronger	python3 -c 'import sqlite3,sys,time; c=sqlite3.connect(sys.argv[1]); c.execute("select 1 from sqlite_master limit 1").fetchall(); time.sleep(300)' "$P/.codegraph/codegraph.db" & HOLD=$!; PIDS="$PIDS $HOLD"; sleep 1
 scripts/gates/cm_commit_docs_exists_mutation_test.sh:53	timeout	timeout 120	literal	code	breaks-on-weaker	timeout 120 bash "$gate" "$@" >"${scratch}/out" 2>&1
@@ -1167,20 +1180,23 @@ scripts/gates/cm_design_doc_provenance_markers_mutation_test.sh:50	timeout	timeo
 scripts/gates/cm_device_lock_deadlock_free.sh:65	timeout	TIMEOUT=5	literal	code	breaks-on-weaker	QUIET=0; TIMEOUT=5
 scripts/gates/cm_device_lock_deadlock_free.sh:139	sleep	sleep 2	literal	code	wastes-on-stronger	sleep 2
 scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh:65	sleep	sleep 6	literal	code	wastes-on-stronger	if [ -n "\$devices" ]; then sleep 6; echo "EBUSY" >&2; exit 3; fi
-scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh:66	sleep	sleep 6	override	code	wastes-on-stronger	if grep -q "^\${dev:-d1}|" "\$SNAP"; then sleep 6; echo "EBUSY" >&2; exit 3; fi
+scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh:66	sleep	sleep 6	literal	code	wastes-on-stronger	if grep -q "^\${dev:-d1}|" "\$SNAP"; then sleep 6; echo "EBUSY" >&2; exit 3; fi
 scripts/gates/cm_doc_color_grouping_discipline_mutation_test.sh:53	timeout	timeout 120	literal	code	breaks-on-weaker	timeout 120 bash "$gate" "$@" >"${scratch}/out" 2>&1
 scripts/gates/cm_extracted_tool_documented_and_tested_mutation_test.sh:49	timeout	timeout 120	literal	code	breaks-on-weaker	timeout 120 bash "$gate" "$@" >"${scratch}/out" 2>&1
 scripts/gates/cm_fixed_summary_sync.sh:116	sleep	sleep 1	literal	code	wastes-on-stronger	printf 'needle\n' > "$D/m1"; sleep 1; printf 'needle newer\n' > "$D/m2"
 scripts/gates/cm_gate_env_reads_allowlisted.sh:24	timeout	TIMEOUT=0	literal	comment	breaks-on-weaker	# JEV_GATE_TIMEOUT=0 (disables a timeout). Full list: the gate_env_census.py header. `[ -v X ]`, `test -v X`, `printenv "$n"` ARE detected.
 scripts/gates/cm_gitlink_on_remote.sh:17	timeout	timeout 40	literal	comment	breaks-on-weaker	# --online re-validates every gitlink against the remote as it is NOW (`git ls-remote <url>`, timeout 40 per gitlink): PUBLISHED
 scripts/gates/cm_gitlink_on_remote.sh:75	timeout	timeout 40	literal	code	breaks-on-weaker	tips="$(timeout 40 git ls-remote --heads --tags "$url" 2>/dev/null | awk '{print $1}' | sort -u)"
-scripts/gates/cm_host_limits_derived.sh:32	memory	32 * 1048576	literal	comment	both	# The scanner is a regex classifier: it finds literal SHAPES (`timeout 30`, `-j 8`, `32 * 1048576`, ...). A
-scripts/gates/cm_host_limits_derived_mutation_test.sh:5	timeout	timeout 30	literal	comment	breaks-on-weaker	# G2 golden-TRUE a new `timeout 30 ...` literal -> FAIL (1), named
-scripts/gates/cm_host_limits_derived_mutation_test.sh:7	sleep	sleep 5	annotated:constant	comment	wastes-on-stronger	# G4 no reason `sleep 5 # host-limit: constant` (annotation without a reason) -> FAIL (1)
-scripts/gates/cm_host_limits_derived_mutation_test.sh:22	timeout	TIMEOUT:-30	override	code	breaks-on-weaker	T="${X_TIMEOUT:-30}"
-scripts/gates/cm_host_limits_derived_mutation_test.sh:23	timeout	timeout 30	literal	comment	breaks-on-weaker	# a comment that mentions timeout 30 is a carrier, not a literal
-scripts/gates/cm_host_limits_derived_mutation_test.sh:24	sleep	sleep 5	annotated:constant	code	wastes-on-stronger	sleep 5 # host-limit: constant poll interval of the external protocol'
-scripts/gates/cm_host_limits_derived_mutation_test.sh:30	sleep	sleep 5	annotated:constant	code	wastes-on-stronger	sleep 5 # host-limit: constant"
+scripts/gates/cm_host_limits_derived.sh:38	memory	32 * 1048576	literal	comment	both	# The scanner is a regex classifier: it finds literal SHAPES (`timeout 30`, `-j 8`, `32 * 1048576`, ...). A
+scripts/gates/cm_host_limits_derived.sh:43	timeout	timeout 7	literal	comment	breaks-on-weaker	# host-limit-control-needle: timeout 7 — the scanner must see THIS comment line through its real file walk, or BLIND
+scripts/gates/cm_host_limits_derived_mutation_test.sh:6	timeout	timeout 30	literal	comment	breaks-on-weaker	# G2 golden-TRUE a new `timeout 30 ...` literal -> FAIL (1), named
+scripts/gates/cm_host_limits_derived_mutation_test.sh:8	sleep	sleep 5	annotated:constant	comment	wastes-on-stronger	# G4 no reason `sleep 5 # host-limit: constant` (annotation without a reason) -> FAIL (1)
+scripts/gates/cm_host_limits_derived_mutation_test.sh:14	timeout	timeout 30	literal	comment	breaks-on-weaker	# G10 F9 bypass `*) timeout 30 x ;;` case arm -> FAIL (1)
+scripts/gates/cm_host_limits_derived_mutation_test.sh:31	timeout	timeout 7	literal	code	breaks-on-weaker	ctl='# host-limit-control-needle: timeout 7 (corpus walk control)'
+scripts/gates/cm_host_limits_derived_mutation_test.sh:40	timeout	TIMEOUT:-30	override	code	breaks-on-weaker	T="${X_TIMEOUT:-30}"
+scripts/gates/cm_host_limits_derived_mutation_test.sh:41	timeout	timeout 30	literal	comment	breaks-on-weaker	# a comment that mentions timeout 30 is a carrier, not a literal
+scripts/gates/cm_host_limits_derived_mutation_test.sh:42	sleep	sleep 5	annotated:constant	code	wastes-on-stronger	sleep 5 # host-limit: constant poll interval of the external protocol'
+scripts/gates/cm_host_limits_derived_mutation_test.sh:49	sleep	sleep 5	literal	code	wastes-on-stronger	sleep 5 # host-limit: constant"
 scripts/gates/cm_installer_no_push_no_force.sh:177	timeout	Timeout=10	literal	code	breaks-on-weaker	("hi_gx", "GIT_SSH_COMMAND", 'export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"'),
 scripts/gates/cm_installer_no_push_no_force.sh:187	timeout	Timeout=10	literal	code	breaks-on-weaker	("hi_gx", "GIT_SSH_COMMAND", 'export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"'),
 scripts/gates/cm_installer_no_push_no_force.sh:1413	timeout	TIMEOUT=5	literal	code	breaks-on-weaker	hi_gx_timeout() { HI_GX_TIMEOUT=5 hi_gx rev-parse HEAD; }
@@ -1200,7 +1216,7 @@ scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:193	timeout	timeout 120	lit
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:296	timeout	timeout 10	literal	code	breaks-on-weaker	timeout 10 bash "$HERE/$g.sh" "$opt" >/dev/null 2>&1; r=$?
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:300	timeout	timeout 10	literal	code	breaks-on-weaker	t_f5() { timeout 10 bash "$1" --window >/dev/null 2>&1; [ $? -eq 2 ]; }
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:439	sleep	sleep 30	literal	code	wastes-on-stronger	if [ "$trig" = lshang ] && [ -n "$hit" ]; then exec sleep 30; fi
-scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:456	timeout	timeout -k 2 15	override	code	breaks-on-weaker	timeout -k 2 15 env PATH="$p" bash -c 'ulimit -f 4096; . "$1" || exit 9; eval "${3:-:}"; cm_third_party_prune_paths "$2"' _ "$lib" "$2" "${4:-}" 2>"$TMP/r7err"
+scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:456	timeout	timeout -k 2 15	literal	code	breaks-on-weaker	timeout -k 2 15 env PATH="$p" bash -c 'ulimit -f 4096; . "$1" || exit 9; eval "${3:-:}"; cm_third_party_prune_paths "$2"' _ "$lib" "$2" "${4:-}" 2>"$TMP/r7err"
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:505	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	t_r7hang() { r7refused "$1" "$R7T" "$TMP/r7shimT" '_CM_TP_GIT_TIMEOUT=2'; }
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:514	timeout	timeout -s TERM 3	literal	code	breaks-on-weaker	timeout -s TERM 3 env TMPDIR="$R7TD" PATH="$TMP/r7shimT:$PATH" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R7T" >/dev/null 2>&1 &
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh:516	sleep	sleep 0.1	literal	code	wastes-on-stronger	for i in $(seq 1 25); do [ -n "$(ls -A "$R7TD")" ] && { seen=1; break; }; sleep 0.1; done
@@ -1244,7 +1260,7 @@ scripts/hooks/constitution-submodule-post-checkout:220	sleep	sleep 0.1	literal	c
 scripts/hooks/test_guard_bypasses.py:227	timeout	timeout -k 5 10	literal	code	breaks-on-weaker	"timeout -k 5 10",
 scripts/hooks/test_guard_bypasses.py:824	timeout	timeout 5	literal	code	breaks-on-weaker	for wrap in ("sudo", "env X=1", "timeout 5", "sudo -n", "nice -n 5"):
 scripts/hooks/test_guard_bypasses.py:1345	timeout	timeout=60	literal	code	breaks-on-weaker	def rc_of(tool, ti, env=None, timeout=60):
-scripts/hooks/test_guard_bypasses.py:1456	parallelism	-j4	override	code	both	r2(0, "GF default command", "${CMD:-make} -j4 all")
+scripts/hooks/test_guard_bypasses.py:1456	parallelism	-j4	literal	code	both	r2(0, "GF default command", "${CMD:-make} -j4 all")
 scripts/hooks/test_guard_bypasses.py:1796	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60,
 scripts/hooks/test_guard_bypasses.py:1811	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60,
 scripts/hooks/test_guard_bypasses.py:1992	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60,
@@ -1252,14 +1268,14 @@ scripts/hooks/test_guard_bypasses.py:2147	timeout	timeout=60	literal	code	breaks
 scripts/hooks/test_guard_bypasses.py:2297	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60,
 scripts/hooks/test_guard_bypasses.py:2786	timeout	timeout 1	literal	code	breaks-on-weaker	"timeout 1.5s sh -c '%s'",
 scripts/hooks/test_guard_bypasses.py:2817	sleep	interval=1	literal	code	wastes-on-stronger	"watch --interval=1 '%s'",
-scripts/hooks/test_label_sync_hooks.sh:16	load-psi	loadavg	derived	comment	breaks-on-weaker	# env LS_LOAD_PER_CORE host-loaded threshold: 1-min loadavg / nproc
+scripts/hooks/test_label_sync_hooks.sh:16	load-psi	loadavg	literal	comment	breaks-on-weaker	# env LS_LOAD_PER_CORE host-loaded threshold: 1-min loadavg / nproc
 scripts/hooks/test_label_sync_hooks.sh:26	load-psi	LOADAVG	literal	comment	breaks-on-weaker	# env LS_LOADAVG_FILE test-only loadavg source; honoured ONLY with
 scripts/hooks/test_label_sync_hooks.sh:29	load-psi	loadavg	literal	comment	breaks-on-weaker	# override_guard.sh), else /proc/loadavg.
 scripts/hooks/test_label_sync_hooks.sh:165	sleep	sleep 1.1	literal	code	wastes-on-stronger	before="$(field "$SE" updated_at)"; sleep 1.1
 scripts/hooks/test_label_sync_hooks.sh:186	sleep	sleep 2.2	literal	code	wastes-on-stronger	sleep 2.2
 scripts/hooks/test_label_sync_hooks.sh:350	load-psi	avg10=\([0	derived	code	breaks-on-weaker	cpupsi() { sed -n 's/^some avg10=\([0-9]*\).*/\1/p' /proc/pressure/cpu 2>/dev/null || echo 0; }
 scripts/hooks/test_label_sync_hooks.sh:370	load-psi	loadavg	literal	code	breaks-on-weaker	loadavg_src() { # prints the loadavg file to read (override only under HELIX_TEST_MODE=1 + temp root)
-scripts/hooks/test_label_sync_hooks.sh:371	load-psi	LOADAVG	override	code	breaks-on-weaker	local v="${LS_LOADAVG_FILE:-}" root real
+scripts/hooks/test_label_sync_hooks.sh:371	load-psi	LOADAVG	literal	code	breaks-on-weaker	local v="${LS_LOADAVG_FILE:-}" root real
 scripts/hooks/test_label_sync_hooks.sh:377	load-psi	loadavg	literal	code	breaks-on-weaker	echo "loadavg_src: ignoring LS_LOADAVG_FILE (needs HELIX_TEST_MODE=1 and a path under the temp root)" >&2
 scripts/hooks/test_label_sync_hooks.sh:379	load-psi	loadavg	literal	code	breaks-on-weaker	printf '%s\n' /proc/loadavg
 scripts/hooks/test_label_sync_hooks.sh:383	load-psi	loadavg	derived	code	breaks-on-weaker	l="$(awk '{print $1; exit}' "$(loadavg_src)" 2>/dev/null)"; n="$(nproc 2>/dev/null || echo 1)"
@@ -1278,6 +1294,23 @@ scripts/hooks/test_label_sync_hooks.sh:684	sleep	sleep 0.15	literal	code	wastes-
 scripts/hooks/test_label_sync_hooks.sh:685	sleep	sleep 1.2	literal	code	wastes-on-stronger	sleep 1.2
 scripts/hooks/test_label_sync_hooks.sh:896	timeout	timeout:30	literal	code	breaks-on-weaker	jq -n --arg c "$OLDCMD" '{hooks:{UserPromptSubmit:[{hooks:[{type:"command",command:$c,timeout:30,async:true}]}]}}' >"$I8/.claude/settings.json"
 scripts/hooks/test_label_sync_hooks.sh:942	sleep	sleep 3	literal	code	wastes-on-stronger	( flock "$I8L/.claude" sleep 3 ) & LH=$!; sleep 0.3
+scripts/host_limits/scan_host_literals.py:68	load-psi	avg10\D{0	annotated:constant	code	breaks-on-weaker	("load-psi", re.compile(r"avg10\D{0,20}\d+|loadavg|LOAD\w*\s*[:=]\s*\d+|load(?:_?avg)?\s*[<>]=?\s*\d+|PSI\w*\s*[:=]\s*\d+", re.I)),
+scripts/host_limits/scan_host_literals.py:79	load-psi	loadavg	annotated:constant	code	breaks-on-weaker	r"df\s+-|cpu\.max|memory\.max|host_capacity|hc_derive|hc_measure|/proc/pressure|getloadavg|"
+scripts/host_limits/scan_host_literals.py:258	memory	FLOOR_DEFAULT_KB=$((32	annotated:test-fixture	code	breaks-on-weaker	('FLOOR_DEFAULT_KB=$((32 * 1048576))', "memory", "literal"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:259	parallelism	-j 8	annotated:test-fixture	code	both	('make -j 8 all', "parallelism", "literal"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:260	timeout	timeout 30	annotated:test-fixture	code	breaks-on-weaker	('timeout 30 curl x', "timeout", "literal"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:261	parallelism	JOBS:-4	annotated:test-fixture	code	both	('J="${FC_JOBS:-4}"', "parallelism", "override"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:262	parallelism	JOBS=$((n / 2	annotated:test-fixture	code	both	('n="$(nproc)"; JOBS=$((n / 2))', "parallelism", "derived"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:263	sleep	sleep 5	annotated:test-fixture	code	wastes-on-stronger	('sleep 5 # host-limit: constant protocol backoff', "sleep", "annotated:constant"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:264	sleep	sleep 5	annotated:test-fixture	code	wastes-on-stronger	('sleep 5 # host-limit: constant', "sleep", "literal"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:265	sleep	sleep 5	annotated:test-fixture	code	wastes-on-stronger	('sleep 5 # host-limit: constant x', "sleep", "literal"), # host-limit: test-fixture one-word reason refused
+scripts/host_limits/scan_host_literals.py:266	disk	min_free=$((60	annotated:test-fixture	code	breaks-on-weaker	('min_free=$((60 * GIB))', "disk", "literal"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:267	threads	THREAD_HEADROOM:-1024	annotated:test-fixture	code	breaks-on-weaker	('minh="${CG_SAFE_MIN_THREAD_HEADROOM:-1024}"', "threads", "override"), # host-limit: test-fixture control needle text
+scripts/host_limits/scan_host_literals.py:268	timeout	timeout 30	annotated:test-fixture	code	breaks-on-weaker	('timeout 30 curl x # nproc', "timeout", "literal"), # host-limit: test-fixture bypass F6 trailing token
+scripts/host_limits/scan_host_literals.py:269	timeout	timeout 30	annotated:test-fixture	code	breaks-on-weaker	('timeout 30 curl "${_z:-}"', "timeout", "literal"), # host-limit: test-fixture bypass F6 unrelated override
+scripts/host_limits/scan_host_literals.py:270	sleep	sleep 5	annotated:test-fixture	code	wastes-on-stronger	('echo "# host-limit: constant two words"; sleep 5', "sleep", "literal"), # host-limit: test-fixture bypass F6 annotation in string
+scripts/host_limits/scan_host_literals.py:271	timeout	timeout 30	annotated:test-fixture	code	breaks-on-weaker	('*) timeout 30 x ;;', "timeout", "literal"), # host-limit: test-fixture bypass F9 case arm is code
+scripts/host_limits/scan_host_literals.py:274	timeout	timeout 30	annotated:test-fixture	code	breaks-on-weaker	NEEDLE_COMMENT = [('timeout 30 x # (no class) ', "code"), ('# timeout 30 in prose', "comment")] # host-limit: test-fixture comment detection
 scripts/install.sh:89	timeout	timeout 2	literal	code	breaks-on-weaker	if ! [ -f "${BASH_SOURCE[0]:-}" ] && [ -p /dev/stdin ] && command -v timeout >/dev/null 2>&1; then timeout 2 cat >/dev/null 2>&1 || true; fi
 scripts/install_action_prefix.sh:118	timeout	TIMEOUT_SECONDS=10	literal	code	breaks-on-weaker	HOOK_TIMEOUT_SECONDS=10
 scripts/install_constitution.sh:266	timeout	Timeout=10	literal	code	breaks-on-weaker	ConnectTimeout=10" (put ssh keys/ports in ~/.ssh/config). URLs are shown with credentials removed and every
@@ -1327,12 +1360,12 @@ scripts/jev/bootstrap.sh:666	timeout	TIMEOUT:-60	override	code	breaks-on-weaker	
 scripts/jev/bootstrap.sh:731	parallelism	parallel:((.[4	literal	code	both	parallel:((.[4] | tonumber? ) // 1), probed_at:(if .[3]=="null" then null else $now end), reason:null}
 scripts/jev/bootstrap.sh:784	parallelism	parallel:1	literal	code	both	parallel:1, probed_at:(if $r=="null" then null else $now end), # no probe attempted / no answer => no determination time (CON-507)
 scripts/jev/bootstrap.sh:829	timeout	TIMEOUT:-1800	override	code	breaks-on-weaker	if run_bounded "${JEV_DOWNLOAD_TIMEOUT:-1800}" "$WORK/dl.raw" "$LLMCTL_BIN" models download "$want_profile"; then
-scripts/jev/jev-calibrate-schedule.sh:26	load-psi	LOADAVG	derived	comment	breaks-on-weaker	# JEV_SYSTEMCTL (default systemctl), JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE (default /proc/...), JEV_NPROC.
+scripts/jev/jev-calibrate-schedule.sh:26	load-psi	LOADAVG	literal	comment	breaks-on-weaker	# JEV_SYSTEMCTL (default systemctl), JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE (default /proc/...), JEV_NPROC.
 scripts/jev/jev-calibrate-schedule.sh:48	load-psi	avg10() { # psi_avg10	literal	code	breaks-on-weaker	psi_avg10() { # psi_avg10 <file> -> the 'some' avg10 number, or empty when unreadable
 scripts/jev/jev-calibrate-schedule.sh:50	load-psi	avg10=/){sub("avg10	literal	code	breaks-on-weaker	awk '$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}' "$1"
-scripts/jev/jev-calibrate-schedule.sh:57	load-psi	avg10=$cpu"; return 0	override	code	breaks-on-weaker	if [ -n "$cpu" ] && over "$cpu" "${JEV_CALIBRATE_MAX_CPU_PSI:-10}"; then echo "cpu-psi-avg10=$cpu"; return 0; fi
-scripts/jev/jev-calibrate-schedule.sh:58	load-psi	avg10=$mem"; return 0	override	code	breaks-on-weaker	if [ -n "$mem" ] && over "$mem" "${JEV_CALIBRATE_MAX_MEM_PSI:-5}"; then echo "mem-psi-avg10=$mem"; return 0; fi
-scripts/jev/jev-calibrate-schedule.sh:59	load-psi	LOADAVG	override	code	breaks-on-weaker	load="$(awk '{print $1}' "${JEV_LOADAVG_FILE:-/proc/loadavg}" 2>/dev/null || true)"
+scripts/jev/jev-calibrate-schedule.sh:57	load-psi	avg10=$cpu"; return 0	literal	code	breaks-on-weaker	if [ -n "$cpu" ] && over "$cpu" "${JEV_CALIBRATE_MAX_CPU_PSI:-10}"; then echo "cpu-psi-avg10=$cpu"; return 0; fi
+scripts/jev/jev-calibrate-schedule.sh:58	load-psi	avg10=$mem"; return 0	literal	code	breaks-on-weaker	if [ -n "$mem" ] && over "$mem" "${JEV_CALIBRATE_MAX_MEM_PSI:-5}"; then echo "mem-psi-avg10=$mem"; return 0; fi
+scripts/jev/jev-calibrate-schedule.sh:59	load-psi	LOADAVG	literal	code	breaks-on-weaker	load="$(awk '{print $1}' "${JEV_LOADAVG_FILE:-/proc/loadavg}" 2>/dev/null || true)"
 scripts/jev/jev-calibrate.sh:230	timeout	TIMEOUT:-120	override	code	breaks-on-weaker	out="$(printf '%s' "$prompt" | timeout "${JEV_CALIBRATE_LABEL_TIMEOUT:-120}" bash -c "$LABEL_CMD" 2>/dev/null || true)"
 scripts/jev/jev-place.sh:221	timeout	TIMEOUT:-20	override	code	breaks-on-weaker	RTMO="${JEV_LLMCTL_TIMEOUT:-20}"; STMO="${JEV_LLMCTL_START_TIMEOUT:-300}"
 scripts/jev/jev-place.sh:222	timeout	TIMEOUT:-10	override	code	breaks-on-weaker	TTL_DEFAULT="${JEV_LEASE_TTL:-900}"; LOCK_TMO="${JEV_LOCK_TIMEOUT:-10}"; MAXN="${JEV_PLACE_MAX:-1}"
@@ -1450,23 +1483,29 @@ scripts/label-sync/render/tests/test_render.sh:742	sleep	sleep 1.3	literal	code	
 scripts/label-sync/render/watch-labels.sh:74	sleep	sleep 0.2	literal	code	wastes-on-stronger	sleep "$(printf '0.%03d' "$ms" 2>/dev/null | sed 's/^0\.\([0-9]\{3\}\)$/0.\1/')" 2>/dev/null || sleep 0.2
 scripts/label-sync/toolkit/cma_label_hook.sh:71	timeout	timeout 5	literal	code	breaks-on-weaker	timeout 5 bash "$sw" "$1" ${2:+--model "$2"} >/dev/null 2>&1 </dev/null || true
 scripts/lib/heavy_suite_slot.sh:83	sleep	poll=2	literal	code	wastes-on-stronger	local waited=0 poll=2 slot candidate
-scripts/lib/host_capacity.sh:32	mem-fraction	* 60 / 100	literal	comment	both	# ceiling_kb(total) = total * 60 / 100 (§12.6)
-scripts/lib/host_capacity.sh:41	timeout	timeout: 4	literal	comment	breaks-on-weaker	# (reference host for every literal timeout: 4 cores, unloaded;
-scripts/lib/host_capacity.sh:101	threads	ulimit -u 2	annotated:derived	code	breaks-on-weaker	[ -n "$_v" ] || _v=$(ulimit -u 2>/dev/null) # host-limit: derived measurement of RLIMIT_NPROC, not a limit
-scripts/lib/host_capacity.sh:110	load-psi	load_x100: 1	derived	comment	breaks-on-weaker	# hc_measure_load_x100: 1-minute load average x 100.
-scripts/lib/host_capacity.sh:112	load-psi	loadavg	annotated:derived	code	breaks-on-weaker	awk '{ printf "%d\n", $1 * 100 }' /proc/loadavg 2>/dev/null | grep -E '^[0-9]+$' || return 2 # host-limit: derived measurement of load
-scripts/lib/host_capacity.sh:122	mem-fraction	* 60 / 100	annotated:constant	code	both	printf '%s\n' $(( _t * 60 / 100 )) # host-limit: constant the §12.6 60% ceiling itself
+scripts/lib/host_capacity.sh:35	mem-fraction	* 60 / 100	literal	comment	both	# ceiling_kb(total) = total * 60 / 100 (§12.6)
+scripts/lib/host_capacity.sh:49	timeout	timeout: 4	literal	comment	breaks-on-weaker	# (reference host for every literal timeout: 4 cores, unloaded;
+scripts/lib/host_capacity.sh:159	threads	ulimit -u 2	annotated:derived	code	breaks-on-weaker	[ -n "$_v" ] || _v=$(ulimit -u 2>/dev/null) # host-limit: derived measurement of RLIMIT_NPROC, not a limit
+scripts/lib/host_capacity.sh:168	load-psi	load_x100: 1	literal	comment	breaks-on-weaker	# hc_measure_load_x100: 1-minute load average x 100.
+scripts/lib/host_capacity.sh:170	load-psi	loadavg	annotated:derived	code	breaks-on-weaker	awk '{ printf "%d\n", $1 * 100 }' /proc/loadavg 2>/dev/null | grep -E '^[0-9]+$' || return 2 # host-limit: derived measurement of load
 scripts/lib/storage_budget.sh:26	memory	FLOOR_MIN_BYTES=21474836480	literal	comment	breaks-on-weaker	# export STORAGE_FLOOR_MIN_BYTES=21474836480 # absolute floor, bytes
 scripts/lib/storage_budget.sh:28	disk	SCRATCH_MAX_BYTES=107374182400	literal	comment	wastes-on-stronger	# export STORAGE_SCRATCH_MAX_BYTES=107374182400 # byte budget per scratch area
-scripts/lib/test_host_capacity.sh:50	memory	500*1073741824	derived	code	breaks-on-weaker	df=$(hc_derive_disk_floor_bytes $((500*1073741824)) $((10*1073741824))); ge "$n diskfloor>=2x write" "$df" $((20*1073741824))
-scripts/lib/test_host_capacity.sh:70	memory	memfloor capped on 4 GiB	annotated:test-fixture	code	breaks-on-weaker	eq "memfloor capped on 4 GiB host (exit 3)" "$rc" 3 # host-limit: test-fixture simulated weak host
-scripts/lib/test_host_capacity.sh:71	mem-fraction	*60/100	annotated:test-fixture	code	both	eq "memfloor cap value = 60% of 4 GiB" "$f" $((4*GIB_KB*60/100)) # host-limit: test-fixture expected §12.6 ceiling
-scripts/lib/test_host_capacity.sh:74	memory	20*1073741824	derived	code	breaks-on-weaker	eq "disk floor small volume" "$(hc_derive_disk_floor_bytes $((20*1073741824)) 0)" 1073741824
-scripts/lib/test_host_capacity.sh:75	memory	floor huge volume capped at 60 GiB	derived	code	breaks-on-weaker	eq "disk floor huge volume capped at 60 GiB" "$(hc_derive_disk_floor_bytes $((7000*1073741824)) 0)" $((60*1073741824))
-scripts/lib/test_host_capacity.sh:88	timeout	TIMEOUT_SCALE=300	annotated:test-fixture	code	breaks-on-weaker	eq "scale override 300" "$(HELIX_TIMEOUT_SCALE=300 hc_timeout_scale_pct)" 300 # host-limit: test-fixture override value
-scripts/lib/test_host_capacity.sh:89	timeout	TIMEOUT_SCALE=50	annotated:test-fixture	code	breaks-on-weaker	s50=$(HELIX_TIMEOUT_SCALE=50 hc_timeout_scale_pct); ge "scale override below 100 ignored" "$s50" 100 # host-limit: test-fixture override value
-scripts/lib/test_host_capacity.sh:93	memory	mem_total_kb); ge "live MemTotal >= 256 MiB	derived	code	wastes-on-stronger	lt=$(hc_measure_mem_total_kb); ge "live MemTotal >= 256 MiB" "${lt:-0}" 262144
-scripts/lib/test_host_capacity_mutation.sh:13	mem-fraction	* 60 / 100	annotated:test-fixture	code	both	"ceiling 60 -> 90|s#_t \* 60 / 100#_t * 90 / 100#" # host-limit: test-fixture mutation text
+scripts/lib/test_host_capacity.sh:51	memory	500*1073741824	derived	code	breaks-on-weaker	df=$(hc_derive_disk_floor_bytes $((500*1073741824)) $((10*1073741824))); ge "$n diskfloor>=2x write" "$df" $((20*1073741824))
+scripts/lib/test_host_capacity.sh:79	memory	memfloor capped on 4 GiB	annotated:test-fixture	code	breaks-on-weaker	eq "memfloor capped on 4 GiB host (exit 3)" "$rc" 3 # host-limit: test-fixture simulated weak host
+scripts/lib/test_host_capacity.sh:80	mem-fraction	*60/100	annotated:test-fixture	code	both	eq "memfloor cap value = 60% of 4 GiB" "$f" $((4*GIB_KB*60/100)) # host-limit: test-fixture expected §12.6 ceiling
+scripts/lib/test_host_capacity.sh:83	memory	20*1073741824	derived	code	breaks-on-weaker	eq "disk floor small volume" "$(hc_derive_disk_floor_bytes $((20*1073741824)) 0)" 1073741824
+scripts/lib/test_host_capacity.sh:84	memory	floor 10 GiB	derived	code	breaks-on-weaker	eq "disk floor 10 GiB volume keeps the 1 GiB minimum" "$(hc_derive_disk_floor_bytes $((10*1073741824)) 0)" 1073741824
+scripts/lib/test_host_capacity.sh:85	memory	20*1073741824	derived	code	breaks-on-weaker	eq "disk floor follows 2 x the expected write" "$(hc_derive_disk_floor_bytes $((20*1073741824)) $((5*1073741824)))" $((10*1073741824))
+scripts/lib/test_host_capacity.sh:86	memory	60*1073741824	derived	code	breaks-on-weaker	eq "disk floor 1 EB-class volume (19 digits not needed, 18 ok)" "$(hc_derive_disk_floor_bytes 999999999999999999 0)" $((60*1073741824))
+scripts/lib/test_host_capacity.sh:91	memory	floor huge volume capped at 60 GiB	derived	code	breaks-on-weaker	eq "disk floor huge volume capped at 60 GiB" "$(hc_derive_disk_floor_bytes $((7000*1073741824)) 0)" $((60*1073741824))
+scripts/lib/test_host_capacity.sh:104	timeout	TIMEOUT_SCALE=300	annotated:test-fixture	code	breaks-on-weaker	eq "scale override 300" "$(HELIX_TIMEOUT_SCALE=300 hc_timeout_scale_pct)" 300 # host-limit: test-fixture override value
+scripts/lib/test_host_capacity.sh:105	timeout	TIMEOUT_SCALE=50	annotated:test-fixture	code	breaks-on-weaker	s50=$(HELIX_TIMEOUT_SCALE=50 hc_timeout_scale_pct); ge "scale override below 100 ignored" "$s50" 100 # host-limit: test-fixture override value
+scripts/lib/test_host_capacity.sh:107	timeout	TIMEOUT_SCALE=999999999999999	annotated:test-fixture	code	breaks-on-weaker	eq "scale override capped at x10" "$(HELIX_TIMEOUT_SCALE=999999999999999 hc_timeout_scale_pct)" 1000 # host-limit: test-fixture override value
+scripts/lib/test_host_capacity.sh:108	parallelism	JOBS=500	annotated:test-fixture	code	both	eq "HELIX_JOBS override is capped by the memory bound" "$(HELIX_JOBS=500 hc_jobs $((1024*1024*GIB_KB)))" 1 # host-limit: test-fixture override value
+scripts/lib/test_host_capacity.sh:110	parallelism	JOBS=500	annotated:test-fixture	code	both	_av=$(hc_measure_mem_avail_kb) && _pj=$(( _av / 2 + 1 )) && _hj=$(HELIX_JOBS=500 hc_jobs "$_pj") && [ "$_hj" -le 10 ]; eq "HELIX_JOBS=500 capped by the live memory bound (got ${_hj:-?})" "$?" 0 # host-limit: test-fixture override value
+scripts/lib/test_host_capacity.sh:118	memory	256*1024*1024	annotated:test-fixture	code	wastes-on-stronger	printf '%s\n' $((GIB_KB*1024)) > "$cg/app.slice/memory.current"; printf 'inactive_file %s\n' $((256*1024*1024)) > "$cg/app.slice/memory.stat"
+scripts/lib/test_host_capacity.sh:130	memory	mem_total_kb); ge "live MemTotal >= 256 MiB	derived	code	wastes-on-stronger	lt=$(hc_measure_mem_total_kb); ge "live MemTotal >= 256 MiB" "${lt:-0}" 262144
+scripts/lib/test_host_capacity_mutation.sh:25	memory	floor 1 GiB	annotated:test-fixture	code	breaks-on-weaker	"RM2 disk floor 1 GiB minimum dropped|s#_hc_max \"\$_f\" \"\$_g\"; printf#printf '%s' \"\$_f\"; printf#"
 scripts/lib/test_tmp_run_dir.sh:31	sleep	sleep 30	literal	code	wastes-on-stronger	TMPDIR="$d" bash -c '. "'"$HERE"'/tmp_run_dir.sh"; tmp_run_dir_init t; mktemp -d >/dev/null; : > "$TMP_RUN_DIR/ready"; sleep 30 & wait' &
 scripts/lib/test_tmp_run_dir.sh:33	sleep	sleep 0.1	literal	code	wastes-on-stronger	for _ in $(seq 1 50); do [ -e "$(find "$d" -name ready 2>/dev/null | head -1)" ] && break; sleep 0.1; done
 scripts/lib/test_tmp_run_dir.sh:42	sleep	sleep 0.1	literal	code	wastes-on-stronger	TMPDIR="$d" python3 -I -c 'import signal,os,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp("bash", ["bash","-c",sys.argv[1]])' '. "'"$HERE"'/tmp_run_dir.sh"; tmp_run_dir_init t; mktemp -d >/dev/null; : > "$TMP_RUN_DIR/ready"; 
@@ -1703,10 +1742,10 @@ scripts/sonarqube/compose/docker-compose.sonarqube.yml:68	memory	mem_limit: 1	li
 scripts/sonarqube/sonarqube_container.sh:46	timeout	TIMEOUT:-180	override	code	breaks-on-weaker	sq_wait_up "${SONAR_WAIT_TIMEOUT:-180}"
 scripts/sonarqube/sonarqube_container.sh:51	timeout	TIMEOUT:-180	override	code	breaks-on-weaker	cmd_wait() { sq_wait_up "${SONAR_WAIT_TIMEOUT:-180}"; }
 scripts/sonarqube/sonarqube_lib.sh:87	sleep	sleep 5	literal	code	wastes-on-stronger	sleep 5; waited=$((waited + 5))
-scripts/sonarqube/sonarqube_run_scan.sh:108	sleep	sleep 3	literal	comment	wastes-on-stronger	*) sleep 3 ;;
+scripts/sonarqube/sonarqube_run_scan.sh:108	sleep	sleep 3	literal	code	wastes-on-stronger	*) sleep 3 ;;
 scripts/sonarqube/sonarqube_run_scan.sh:113	sleep	sleep 6	literal	code	wastes-on-stronger	sq_log "no ceTaskId (proceeding to fetch findings after brief settle)"; sleep 6
 scripts/sonarqube/tests/test_registry_login.sh:157	timeout	timeout 5	literal	code	breaks-on-weaker	reset; rc=$(cd "${W}" && env -i PATH="${W}/fakeP:${TOOLS}" HOME="${W}/home" timeout 5 bash "${SUT}" $o >/dev/null 2>&1; echo $?)
-scripts/sonarqube/tests/test_registry_login_wiring.sh:40	timeout	TIMEOUT=0	override	code	breaks-on-weaker	FAKE_LOG="${W}/log" SONAR_WAIT_TIMEOUT=0 SONAR_HOST_URL=http://127.0.0.1:1 ${ENVS:-} \
+scripts/sonarqube/tests/test_registry_login_wiring.sh:40	timeout	TIMEOUT=0	literal	code	breaks-on-weaker	FAKE_LOG="${W}/log" SONAR_WAIT_TIMEOUT=0 SONAR_HOST_URL=http://127.0.0.1:1 ${ENVS:-} \
 scripts/sync/examples/helix-sync-upstreams.service:17	timeout	TimeoutStartSec=30	literal	code	breaks-on-weaker	TimeoutStartSec=30min
 scripts/sync/race_git_shim.py:98	sleep	time.sleep(1	literal	code	wastes-on-stronger	time.sleep(1.0) # the engine's handler has run; the write below must still complete
 scripts/sync/robustness_checks.py:181	timeout	timeout=600	literal	code	breaks-on-weaker	def run(self, *args, env=None, path_prefix=None, out=True, timeout=600):
@@ -1736,8 +1775,8 @@ scripts/sync/robustness_checks.py:1575	timeout	timeout=300	literal	code	breaks-o
 scripts/sync/robustness_checks.py:1709	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.2)
 scripts/sync/robustness_checks.py:2017	parallelism	--jobs 1	literal	comment	both	"""RV5-6. SIGTERM at the root's fetch (--jobs 1): the remotes whose fetch was refused are 'not-fetched-
 scripts/sync/robustness_checks.py:2100	timeout	timeout=600	literal	code	breaks-on-weaker	argv, env=box.env, capture_output=True, text=True, timeout=600, check=False
-scripts/sync/robustness_checks.py:2843	timeout	timeout=300	literal	comment	breaks-on-weaker	*(args + ["--root", work, "--quiet"]), timeout=300
-scripts/sync/robustness_checks.py:2888	timeout	timeout=300	literal	comment	breaks-on-weaker	*(args + ["--root", work, "--quiet"]), timeout=300
+scripts/sync/robustness_checks.py:2843	timeout	timeout=300	literal	code	breaks-on-weaker	*(args + ["--root", work, "--quiet"]), timeout=300
+scripts/sync/robustness_checks.py:2888	timeout	timeout=300	literal	code	breaks-on-weaker	*(args + ["--root", work, "--quiet"]), timeout=300
 scripts/sync/robustness_checks.py:2946	timeout	timeout=300	literal	code	breaks-on-weaker	"--apply", "--root", wt, "--quiet", timeout=300
 scripts/sync/robustness_checks.py:3050	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60,
 scripts/sync/robustness_checks.py:3091	timeout	timeout=60	literal	code	breaks-on-weaker	"--apply", "--root", work, "--quiet", "--deadline", "40", timeout=60
@@ -1751,7 +1790,7 @@ scripts/sync/robustness_checks.py:3589	timeout	timeout=120	literal	code	breaks-o
 scripts/sync/robustness_checks.py:3655	timeout	timeout=120	literal	code	breaks-on-weaker	rc, _so, se, _rep, _ = b.run(*args, timeout=120)
 scripts/sync/robustness_checks.py:3666	timeout	timeout=30	literal	code	breaks-on-weaker	p.wait(timeout=30)
 scripts/sync/robustness_checks.py:3706	timeout	timeout=300	literal	code	breaks-on-weaker	timeout=300,
-scripts/sync/robustness_checks.py:3733	timeout	timeout=300	literal	comment	breaks-on-weaker	*args, path_prefix=b.shim(), env=env, timeout=300
+scripts/sync/robustness_checks.py:3733	timeout	timeout=300	literal	code	breaks-on-weaker	*args, path_prefix=b.shim(), env=env, timeout=300
 scripts/sync/robustness_checks.py:3787	timeout	timeout=300	literal	code	breaks-on-weaker	mode, "--root", work, "--quiet", timeout=300
 scripts/sync/robustness_checks.py:3866	timeout	timeout=300	literal	code	breaks-on-weaker	"--check", "--no-fetch", "--root", work, "--quiet", timeout=300
 scripts/sync/robustness_checks.py:3957	timeout	timeout=300	literal	code	breaks-on-weaker	"--check", "--no-fetch", "--root", work, "--quiet", timeout=300
@@ -1771,7 +1810,7 @@ scripts/sync/robustness_checks.py:4595	timeout	timeout=300	literal	code	breaks-o
 scripts/sync/robustness_checks.py:4655	timeout	timeout=300	literal	code	breaks-on-weaker	"--check", "--no-fetch", "--root", work, "--quiet", timeout=300
 scripts/sync/robustness_checks.py:4731	timeout	timeout=300	literal	code	breaks-on-weaker	timeout=300,
 scripts/sync/robustness_checks.py:4736	timeout	timeout=300	literal	code	breaks-on-weaker	rc, _so, se, _rep, _ = b.run(*args, env=env, timeout=300)
-scripts/sync/robustness_checks.py:4771	timeout	timeout=300	literal	comment	breaks-on-weaker	*(mode + ["--root", work, "--quiet"]), timeout=300
+scripts/sync/robustness_checks.py:4771	timeout	timeout=300	literal	code	breaks-on-weaker	*(mode + ["--root", work, "--quiet"]), timeout=300
 scripts/sync/robustness_checks.py:4817	timeout	timeout=300	literal	code	breaks-on-weaker	timeout=300,
 scripts/sync/robustness_checks.py:4892	timeout	timeout=300	literal	code	breaks-on-weaker	"--apply", "--advance-pins", "--root", work, "--quiet", timeout=300
 scripts/sync/robustness_checks.py:4938	timeout	timeout=60	literal	code	breaks-on-weaker	timeout=60,
@@ -1887,7 +1926,7 @@ scripts/validation/test_meta_test_verification_r1_regression.sh:98	timeout	timeo
 scripts/validation/test_meta_test_verification_r1_regression.sh:102	timeout	timeout -k 5 120	literal	code	breaks-on-weaker	TMPDIR="$TMP/tt" timeout -k 5 120 bash "$T1/scripts/validation/meta_test_verification.sh" > "$TMP/rt.out" 2>&1; rc=$?
 scripts/validation/test_meta_test_verification_r1_regression.sh:108	timeout	timeout -k 5 120	literal	code	breaks-on-weaker	OUT=$(TMPDIR="$TMP/tt" timeout -k 5 120 bash "$T1/scripts/validation/meta_test_verification.sh" 2>&1); RC=$?
 scripts/validation/test_meta_test_verification_r1_regression.sh:144	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.05)
-scripts/validation/test_meta_test_verification_r1_regression.sh:277	sleep	sleep 20	override	code	wastes-on-stronger	w("sigwait", c.replace(SUB, SUB + 'if [ -n "${MTV_SIGMARK:-}" ] && [ ! -e "${MTV_SIGMARK}" ]; then : > "${MTV_SIGMARK}"; sleep 20; fi\n'))
+scripts/validation/test_meta_test_verification_r1_regression.sh:277	sleep	sleep 20	literal	code	wastes-on-stronger	w("sigwait", c.replace(SUB, SUB + 'if [ -n "${MTV_SIGMARK:-}" ] && [ ! -e "${MTV_SIGMARK}" ]; then : > "${MTV_SIGMARK}"; sleep 20; fi\n'))
 scripts/validation/test_meta_test_verification_r1_regression.sh:320	timeout	timeout -k 5 120	literal	code	breaks-on-weaker	TMPDIR="$tt" timeout -k 5 120 bash "$T/tree/scripts/validation/meta_test_verification.sh" > "$T/out" 2>&1; rc=$?
 scripts/validation/test_meta_test_verification_r1_regression.sh:378	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.01)
 scripts/validation/test_meta_test_verification_r1_regression.sh:382	timeout	timeout=30	literal	code	breaks-on-weaker	rc = p.wait(timeout=30)
@@ -1983,7 +2022,7 @@ tests/forge/test_forge_credentials.sh:499	timeout	timeout 20	literal	code	breaks
 tests/gates/test_gate_env_overrides_guarded.sh:222	timeout	timeout 300	literal	code	breaks-on-weaker	if [ "$v" = - ]; then o="$(cd "$MX" && env -u HELIX_TEST_MODE "${XE[@]}" timeout 300 bash "$g" "$@" </dev/null 2>&1)"; rc=$?
 tests/gates/test_gate_env_overrides_guarded.sh:223	timeout	timeout 300	literal	code	breaks-on-weaker	else o="$(cd "$MX" && env -u HELIX_TEST_MODE "${XE[@]}" "$v=$val" timeout 300 bash "$g" "$@" </dev/null 2>&1)"; rc=$?; fi
 tests/gates/test_gate_env_overrides_guarded.sh:278	timeout	timeout 300	literal	code	breaks-on-weaker	note="$(cd "$MX" && env -u HELIX_TEST_MODE "${XE[@]}" "$var=$val" timeout 300 bash "$gp" $args </dev/null 2>&1 | grep -c "gate_env_override: ignoring $var")"
-tests/gates/test_gate_env_overrides_guarded.sh:286	timeout	timeout 5	override	code	breaks-on-weaker	timeout 5 bash -c '. "$1/scripts/lib/gate_env_override.sh"; cm_gate_env_set v GEO_NOPE_X dflt path "$2"; [ "$v" = dflt ]' _ "$src" "$opt" >/dev/null 2>&1
+tests/gates/test_gate_env_overrides_guarded.sh:286	timeout	timeout 5	literal	code	breaks-on-weaker	timeout 5 bash -c '. "$1/scripts/lib/gate_env_override.sh"; cm_gate_env_set v GEO_NOPE_X dflt path "$2"; [ "$v" = dflt ]' _ "$src" "$opt" >/dev/null 2>&1
 tests/gates/test_type_coverage_probe_mutation_test.sh:148	timeout	timeout -k 10 120	literal	code	breaks-on-weaker	TEST_TYPE_COVERAGE_ROOT="$2" timeout -k 10 120 bash "$1" >"$3" 2>&1
 tests/helixqa/test_helixqa.sh:145	timeout	timeout -k 10 180	literal	code	breaks-on-weaker	timeout -k 10 180 bash "$SELFTEST" >"$1" 2>&1
 tests/helixqa/test_helixqa.sh:186	timeout	timeout -k 10 180	literal	code	breaks-on-weaker	MRC="$(timeout -k 10 180 bash "$SB/mut/tests/run-fixtures.sh" >"$SB/mut.log" 2>&1; echo $?)"
@@ -2061,7 +2100,7 @@ tests/install/test_setup_script.sh:1388	sleep	SLEEP=30	literal	code	wastes-on-st
 tests/install/test_setup_script.sh:1389	sleep	sleep 0.2	literal	code	wastes-on-stronger	for i in $(seq 1 200); do [ -s "$SB/t58.pids" ] && break; sleep 0.2; done
 tests/install/test_setup_script.sh:1395	sleep	sleep 0.2	literal	code	wastes-on-stronger	for i in $(seq 1 100); do kill -0 "$spid" 2>/dev/null || break; sleep 0.2; done
 tests/install/test_setup_script.sh:1397	sleep	sleep 1	literal	code	wastes-on-stronger	sleep 1
-tests/install/test_setup_script.sh:1406	sleep	sleep 30	override	code	wastes-on-stronger	if [ -n "${HELIX_FIXTURE_OD_PIDFILE:-}" ]; then sleep 30 & printf '%s %s\n' "$$" "$!" >"$HELIX_FIXTURE_OD_PIDFILE"; wait; fi
+tests/install/test_setup_script.sh:1406	sleep	sleep 30	literal	code	wastes-on-stronger	if [ -n "${HELIX_FIXTURE_OD_PIDFILE:-}" ]; then sleep 30 & printf '%s %s\n' "$$" "$!" >"$HELIX_FIXTURE_OD_PIDFILE"; wait; fi
 tests/install/test_setup_script.sh:1412	sleep	sleep 0.2	literal	code	wastes-on-stronger	for i in $(seq 1 200); do [ -s "$SB/t58b.pids" ] && break; sleep 0.2; done
 tests/install/test_setup_script.sh:1418	sleep	sleep 0.2	literal	code	wastes-on-stronger	for i in $(seq 1 100); do kill -0 "$spid" 2>/dev/null || break; sleep 0.2; done
 tests/install/test_sigpipe.sh:827	timeout	timeout 5	literal	code	breaks-on-weaker	'x | timeout 5 grep -q y' \
@@ -2099,8 +2138,8 @@ tests/install/test_updater.sh:136	sleep	sleep 60	literal	code	wastes-on-stronger
 tests/jev/fixtures/bin-flockgate/flock:22	sleep	sleep 0.1	literal	code	wastes-on-stronger	while [ ! -e "$d/go.$c" ] && [ "$i" -lt "$lim" ]; do sleep 0.1; i=$((i+1)); done
 tests/jev/fixtures/bin-place/llmctl:88	sleep	sleep 0.1	literal	code	wastes-on-stronger	while [ ! -e "$PLACE_CAP_GATE/go" ] && [ "$i" -lt "$lim" ]; do sleep 0.1; i=$((i+1)); done; }
 tests/jev/fixtures/bin-place/llmctl:106	memory	memory 950 MiB	literal	code	wastes-on-stronger	| . as $r | (($pr + (if ($dl | index($r)) then ["memory 950 MiB is at >= 90% of its 1000 MiB limit"] else [] end))) as $rs
-tests/jev/fixtures/bin-place/llmctl:142	sleep	sleep 0.1	override	code	wastes-on-stronger	while [ ! -e "$PLACE_START_GATE/go.start.${2:?}" ] && [ "$gi" -lt "$(( ${PLACE_START_GATE_WAIT:-120} * 10 ))" ]; do sleep 0.1; gi=$((gi+1)); done
-tests/jev/fixtures/bin-place/llmctl:154	sleep	sleep 0.1	override	code	wastes-on-stronger	while [ ! -e "$PLACE_STOP_GATE/go.stop.${2:?}" ] && [ "$gi" -lt "$(( ${PLACE_STOP_GATE_WAIT:-120} * 10 ))" ]; do sleep 0.1; gi=$((gi+1)); done
+tests/jev/fixtures/bin-place/llmctl:142	sleep	sleep 0.1	literal	code	wastes-on-stronger	while [ ! -e "$PLACE_START_GATE/go.start.${2:?}" ] && [ "$gi" -lt "$(( ${PLACE_START_GATE_WAIT:-120} * 10 ))" ]; do sleep 0.1; gi=$((gi+1)); done
+tests/jev/fixtures/bin-place/llmctl:154	sleep	sleep 0.1	literal	code	wastes-on-stronger	while [ ! -e "$PLACE_STOP_GATE/go.stop.${2:?}" ] && [ "$gi" -lt "$(( ${PLACE_STOP_GATE_WAIT:-120} * 10 ))" ]; do sleep 0.1; gi=$((gi+1)); done
 tests/jev/fixtures/bin/jev-label-ollama:19	timeout	TIMEOUT_S:-90	override	code	breaks-on-weaker	TMO="${JEV_LABEL_OLLAMA_TIMEOUT_S:-90}"
 tests/jev/fixtures/sweep_s4_round14.sh:58	disk	free_mb:0	derived	code	both	host:{cpus_online:16, mem_total_mb:20000, mem_available_mb:18000, usable_mem_mb:15000, swap_total_mb:0, swap_free_mb:0,
 tests/jev/fixtures/sweep_s4_round14.sh:60	threads	nproc:{rlimit_soft:123694	derived	code	breaks-on-weaker	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},
@@ -2108,7 +2147,7 @@ tests/jev/fixtures/sweep_s4_round14.sh:61	memory	mem_reserved_mb:4000	literal	co
 tests/jev/fixtures/sweep_s4_round14.sh:63	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/fixtures/sweep_s4_round14.sh:64	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/fixtures/sweep_s4_round14.sh:75	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/fixtures/sweep_s4_round14.sh:94	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/fixtures/sweep_s4_round14.sh:94	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/fixtures/sweep_s4_round14.sh:103	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/fixtures/sweep_s4_round14.sh:108	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/fixtures/sweep_s4_round14.sh:116	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2221,7 +2260,7 @@ tests/jev/test_s4_round10.sh:54	memory	mem_reserved_mb:4000	literal	code	breaks-
 tests/jev/test_s4_round10.sh:56	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round10.sh:57	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round10.sh:68	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/test_s4_round10.sh:86	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round10.sh:86	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round10.sh:95	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round10.sh:100	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/test_s4_round10.sh:108	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2232,7 +2271,7 @@ tests/jev/test_s4_round11.sh:48	memory	mem_reserved_mb:4000	literal	code	breaks-
 tests/jev/test_s4_round11.sh:50	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round11.sh:51	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round11.sh:62	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/test_s4_round11.sh:81	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round11.sh:81	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round11.sh:90	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round11.sh:95	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/test_s4_round11.sh:103	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2243,7 +2282,7 @@ tests/jev/test_s4_round12.sh:46	memory	mem_reserved_mb:4000	literal	code	breaks-
 tests/jev/test_s4_round12.sh:48	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round12.sh:49	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round12.sh:60	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/test_s4_round12.sh:79	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round12.sh:79	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round12.sh:88	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round12.sh:93	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/test_s4_round12.sh:101	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2264,7 +2303,7 @@ tests/jev/test_s4_round12_mc.sh:35	memory	mem_reserved_mb:4000	literal	code	brea
 tests/jev/test_s4_round12_mc.sh:37	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round12_mc.sh:38	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round12_mc.sh:49	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/test_s4_round12_mc.sh:68	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round12_mc.sh:68	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round12_mc.sh:77	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round12_mc.sh:82	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/test_s4_round12_mc.sh:90	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2278,7 +2317,7 @@ tests/jev/test_s4_round13.sh:43	memory	mem_reserved_mb:4000	literal	code	breaks-
 tests/jev/test_s4_round13.sh:45	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round13.sh:46	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round13.sh:57	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/test_s4_round13.sh:76	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round13.sh:76	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round13.sh:85	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round13.sh:90	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/test_s4_round13.sh:98	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2295,7 +2334,7 @@ tests/jev/test_s4_round14.sh:51	memory	mem_reserved_mb:4000	literal	code	breaks-
 tests/jev/test_s4_round14.sh:53	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round14.sh:54	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round14.sh:65	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/test_s4_round14.sh:84	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round14.sh:84	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round14.sh:93	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round14.sh:98	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/test_s4_round14.sh:106	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2326,8 +2365,8 @@ tests/jev/test_s4_round6.sh:146	sleep	sleep 5.5	literal	code	wastes-on-stronger	
 tests/jev/test_s4_round6.sh:156	sleep	SLEEP=3	literal	code	wastes-on-stronger	fresh; export PLACE_START_SLEEP=3 JEV_RECORD_RETRIES=1 JEV_PLACE_MAX=2
 tests/jev/test_s4_round6.sh:159	sleep	sleep 5.5	literal	code	wastes-on-stronger	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock 8; sleep 5.5 ) & lp=$!
 tests/jev/test_s4_round6.sh:257	timeout	timeout 20	literal	code	breaks-on-weaker	assert_eqx "2 0" "$rc $(starts)" "P56 ttl = cadence 300 + llmctl timeout 20 is not greater: refused"
-tests/jev/test_s4_round6.sh:313	threads	threads:400	derived	code	breaks-on-weaker	fresh; jq '.host.nproc = {rlimit_soft:null, rlimit_hard:null, user_threads:400, headroom:null, limit_override:null, source:"rlimit"}' "$T/cap.json" > "$T/c" && mv "$T/c" "$T/cap.json"
-tests/jev/test_s4_round6.sh:320	threads	nproc = {rlimit_soft:123694	derived	code	breaks-on-weaker	fresh; jq '.host.nproc = {rlimit_soft:123694, rlimit_hard:123694, user_threads:null, headroom:null}' "$T/cap.json" > "$T/c" && mv "$T/c" "$T/cap.json"
+tests/jev/test_s4_round6.sh:313	threads	threads:400	literal	code	breaks-on-weaker	fresh; jq '.host.nproc = {rlimit_soft:null, rlimit_hard:null, user_threads:400, headroom:null, limit_override:null, source:"rlimit"}' "$T/cap.json" > "$T/c" && mv "$T/c" "$T/cap.json"
+tests/jev/test_s4_round6.sh:320	threads	nproc = {rlimit_soft:123694	literal	code	breaks-on-weaker	fresh; jq '.host.nproc = {rlimit_soft:123694, rlimit_hard:123694, user_threads:null, headroom:null}' "$T/cap.json" > "$T/c" && mv "$T/c" "$T/cap.json"
 tests/jev/test_s4_round6.sh:337	sleep	sleep 6	literal	code	wastes-on-stronger	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock 8; sleep 6 ) & lk=$!; sleep 0.5
 tests/jev/test_s4_round6.sh:338	timeout	TIMEOUT=1	literal	code	breaks-on-weaker	JEV_LOCK_TIMEOUT=1 JEV_RECORD_RETRIES=2 "$PLACE" acquire s1 >/dev/null 2>"$T/e63"; rc=$?
 tests/jev/test_s4_round6.sh:371	sleep	SLEEP=3	literal	code	wastes-on-stronger	( PLACE_DEGRADED=decide-a PLACE_CAP_SLEEP=3 "$PLACE" status >/dev/null 2>"$T/e68a" ) & bg=$!; jev_track_pid "$bg"
@@ -2347,7 +2386,7 @@ tests/jev/test_s4_round7.sh:71	memory	mem_reserved_mb:4000	literal	code	breaks-o
 tests/jev/test_s4_round7.sh:73	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:$va, verdict_class:$va, running:false, threads:(if $va=="does_not_fit" then 0 else 3 end), reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round7.sh:74	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:$vb, verdict_class:$vb, running:false, threads:(if $vb=="does_not_fit" then 0 else 3 end), reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round7.sh:81	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2
-tests/jev/test_s4_round7.sh:96	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round7.sh:96	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round7.sh:107	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round7.sh:123	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
 tests/jev/test_s4_round7.sh:234	threads	headroom = 1000	literal	code	breaks-on-weaker	p72_case "profiles.decide-a.headroom a number" '.profiles["decide-a"].headroom = 1000' "$U" "$CF headroom"
@@ -2357,7 +2396,7 @@ tests/jev/test_s4_round7.sh:351	timeout	TIMEOUT=$STMO79	literal	code	breaks-on-w
 tests/jev/test_s4_round7.sh:374	timeout	timeout 120	literal	code	breaks-on-weaker	timeout 120 "$PLACE" acquire s1 --pid $$ >/dev/null 2>"$T/e81a"; rc=$?
 tests/jev/test_s4_round7.sh:379	timeout	timeout 120	literal	code	breaks-on-weaker	timeout 120 "$PLACE" acquire s1 --pid $$ >/dev/null 2>"$T/e81c"; rc=$?
 tests/jev/test_s4_round7.sh:386	timeout	timeout 120	literal	code	breaks-on-weaker	timeout 120 "$PLACE" acquire s1 --pid $$ > "$T/o81b" 2>"$T/e81b"; rc=$?
-tests/jev/test_s4_round7.sh:435	threads	threads:400	derived	code	breaks-on-weaker	jq '.host.nproc = {rlimit_soft:null, rlimit_hard:null, user_threads:400, headroom:null}' "$T/cap.json" > "$T/cap85.json" && mv -f -- "$T/cap85.json" "$T/cap.json"
+tests/jev/test_s4_round7.sh:435	threads	threads:400	literal	code	breaks-on-weaker	jq '.host.nproc = {rlimit_soft:null, rlimit_hard:null, user_threads:400, headroom:null}' "$T/cap.json" > "$T/cap85.json" && mv -f -- "$T/cap85.json" "$T/cap.json"
 tests/jev/test_s4_round7.sh:444	timeout	timeout 120	literal	code	breaks-on-weaker	timeout 120 "$PLACE" acquire s1 --pid $$ >/dev/null 2>"$T/e86"; rc=$?
 tests/jev/test_s4_round7.sh:500	timeout	timeout 300	literal	code	breaks-on-weaker	timeout 300 "$PLACE" acquire s1 --pid $$ > "$T/o90" 2> "$T/e90"; rc=$?
 tests/jev/test_s4_round8.sh:11	timeout	timeout 10	literal	comment	breaks-on-weaker	# Scaled: start/stop timeout 10 s, 1 record retry, lock timeout 1 s -> MARK_TTL 43 s; stub calls of 9 s and
@@ -2367,7 +2406,7 @@ tests/jev/test_s4_round8.sh:51	memory	mem_reserved_mb:4000	literal	code	breaks-o
 tests/jev/test_s4_round8.sh:53	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:$va, verdict_class:$va, running:false, threads:(if $va=="does_not_fit" then 0 else 3 end), reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round8.sh:54	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:$vb, verdict_class:$vb, running:false, threads:(if $vb=="does_not_fit" then 0 else 3 end), reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round8.sh:61	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2
-tests/jev/test_s4_round8.sh:77	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round8.sh:77	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round8.sh:88	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round8.sh:104	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
 tests/jev/test_s4_round8.sh:147	timeout	TIMEOUT=$STMO8	literal	code	breaks-on-weaker	export JEV_LLMCTL_START_TIMEOUT=$STMO8 JEV_RECORD_RETRIES=$RET8 JEV_LOCK_TIMEOUT=$LOCK8 JEV_LLMCTL_TIMEOUT=20 JEV_PROJECT=r8
@@ -2383,7 +2422,7 @@ tests/jev/test_s4_round9.sh:58	memory	mem_reserved_mb:4000	literal	code	breaks-o
 tests/jev/test_s4_round9.sh:60	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
 tests/jev/test_s4_round9.sh:61	threads	headroom:{footprint_mb:1000	literal	code	breaks-on-weaker	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 tests/jev/test_s4_round9.sh:73	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"
-tests/jev/test_s4_round9.sh:91	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
+tests/jev/test_s4_round9.sh:91	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local n=0; while [ "$n" -lt "${2:-900}" ]; do [ -e "$1" ] && return 0; sleep 0.1; n=$((n+1)); done; return 1; }
 tests/jev/test_s4_round9.sh:100	sleep	sleep 0.1	literal	code	wastes-on-stronger	sleep 0.1; n=$((n+1))
 tests/jev/test_s4_round9.sh:106	sleep	sleep 600	literal	code	wastes-on-stronger	live_proc() { sleep 600 & HP=$!; jev_track_pid "$HP"; HPST="$(proc_start_of "$HP")"; }
 tests/jev/test_s4_round9.sh:114	timeout	TIMEOUT=10	literal	code	breaks-on-weaker	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
@@ -2421,7 +2460,7 @@ tests/layout/hermetic_lint.py:25	timeout	timeout -s KILL 60	literal	code	breaks-
 tests/layout/test_consumer_trust_lock.sh:68	sleep	sleep 300	literal	code	wastes-on-stronger	spawn_sleeper() { sleep 300 & SLEEPERS+=("$!"); SL="$!"; }
 tests/layout/test_consumer_trust_lock.sh:149	sleep	SLEEP=1	literal	code	wastes-on-stronger	( cd "$B/$REL" && LAYOUT_STUB_SLEEP=1 bash "$(hk "$B")" x y 1 ) 2>"$LT_SB/c1.err" &
 tests/layout/test_consumer_trust_lock.sh:151	sleep	SLEEP=1	literal	code	wastes-on-stronger	( cd "$B/$REL" && LAYOUT_STUB_SLEEP=1 bash "$(hk "$B")" x y 1 ) 2>"$LT_SB/c2.err" &
-tests/layout/test_consumer_trust_lock.sh:300	sleep	sleep 0.1	override	code	wastes-on-stronger	wait_file() { local i; for ((i = 0; i < ${2:-200}; i++)); do [ -e "$1" ] && return 0; sleep 0.1; done; return 1; }
+tests/layout/test_consumer_trust_lock.sh:300	sleep	sleep 0.1	literal	code	wastes-on-stronger	wait_file() { local i; for ((i = 0; i < ${2:-200}; i++)); do [ -e "$1" ] && return 0; sleep 0.1; done; return 1; }
 tests/layout/test_consumer_trust_lock.sh:317	sleep	sleep 0.1	literal	code	wastes-on-stronger	for ((_i = 0; _i < 200; _i++)); do [ -e "$PD2/reached.reclaim_renamed" ] && break; kill -0 "$r2" 2>/dev/null || break; sleep 0.1; done
 tests/layout/test_consumer_trust_lock.sh:358	timeout	timeout 30	literal	code	breaks-on-weaker	( cd "$B/$REL" && timeout 30 bash "$(hk "$B")" x y 1 ) 2>"$LT_SB/fifo.err"; rc=$?
 tests/layout/test_consumer_trust_lock.sh:381	timeout	timeout 30	literal	code	breaks-on-weaker	( cd "$B/$REL" && PATH="$NFP" timeout 30 bash "$(hk "$B")" x y 1 ) 2>"$LT_SB/nf.err"; rc=$?
@@ -2448,16 +2487,16 @@ tests/layout/test_round6_hardening.sh:95	sleep	sleep 0.05	literal	code	wastes-on
 tests/layout/test_round6_hardening.sh:106	sleep	sleep 0.05	literal	code	wastes-on-stronger	for _ in $(seq 1 600); do [ -e "$GATE" ] && break; sleep 0.05; done
 tests/layout/test_round6_hardening.sh:136	sleep	sleep 0.05	literal	code	wastes-on-stronger	for _ in $(seq 1 600); do [ -e "$GATE" ] && break; sleep 0.05; done
 tests/layout/test_round7_ambient.sh:161	timeout	timeout 600	literal	code	breaks-on-weaker	"$@" timeout 600 bash "$PUH" $PU_ARGS ) >"$LT_SB/pu.out" 2>&1
-tests/layout/test_round7_ambient.sh:218	sleep	sleep 600	override	code	wastes-on-stronger	sleep 600 & HOLDER=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $HOLDER" # stands for the updater (a live process of ours); killed by the EXIT trap too
-tests/layout/test_round7_ambient.sh:219	sleep	sleep 600	override	code	wastes-on-stronger	sleep 600 & FOREIGN=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $FOREIGN" # a live process that does NOT hold the lock
+tests/layout/test_round7_ambient.sh:218	sleep	sleep 600	literal	code	wastes-on-stronger	sleep 600 & HOLDER=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $HOLDER" # stands for the updater (a live process of ours); killed by the EXIT trap too
+tests/layout/test_round7_ambient.sh:219	sleep	sleep 600	literal	code	wastes-on-stronger	sleep 600 & FOREIGN=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $FOREIGN" # a live process that does NOT hold the lock
 tests/layout/test_round8_git_env.sh:191	timeout	timeout 600	literal	code	breaks-on-weaker	"$@" timeout 600 bash "$PUH" $PU_ARGS ) >"$LT_SB/pu.out" 2>&1
-tests/layout/test_round8_git_env.sh:666	sleep	sleep 300	override	code	wastes-on-stronger	sleep 300 & LIVE=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $LIVE"
+tests/layout/test_round8_git_env.sh:666	sleep	sleep 300	literal	code	wastes-on-stronger	sleep 300 & LIVE=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $LIVE"
 tests/layout/test_round8_git_env.sh:783	sleep	sleep 0.1	literal	code	wastes-on-stronger	for ((i = 0; i < 100; i++)); do [ -e "$SB/$TAG.waiting" ] && break; sleep 0.1; done
 tests/layout/test_round8_git_env.sh:815	timeout	timeout 60	literal	code	breaks-on-weaker	( cd "$B" && timeout 60 bash "$REL/scripts/setup.sh" ) >"$LT_SB/lk.out" 2>&1; rc=$?
 tests/layout/test_round8_git_env.sh:820	timeout	timeout 60	literal	code	breaks-on-weaker	( cd "$B" && A=1 timeout 60 bash .git/hooks/post-merge 0 ) >"$LT_SB/lk.out" 2>&1; rc=$?
 tests/layout/test_round8_git_env.sh:825	timeout	timeout 60	literal	code	breaks-on-weaker	( cd "$B" && PATH="$NFP" timeout 60 bash "$REL/scripts/setup.sh" ) >"$LT_SB/lk.out" 2>&1; rc=$?
 tests/layout/test_round8_git_env.sh:830	timeout	timeout 60	literal	code	breaks-on-weaker	( cd "$B" && PATH="$NFP" A=1 timeout 60 bash .git/hooks/post-merge 0 ) >"$LT_SB/lk.out" 2>&1; rc=$?
-tests/layout/test_round8_git_env.sh:862	sleep	sleep 300	override	code	wastes-on-stronger	sleep 300 & LIVE=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $LIVE"
+tests/layout/test_round8_git_env.sh:862	sleep	sleep 300	literal	code	wastes-on-stronger	sleep 300 & LIVE=$!; LT_BG_PIDS="${LT_BG_PIDS:-} $LIVE"
 tests/layout/test_round8_git_env.sh:934	timeout	timeout 600	literal	code	breaks-on-weaker	timeout 600 bash "$PUH" ) >"$LT_SB/cm.out" 2>&1; rc=$?
 tests/layout/test_round8_git_env.sh:955	timeout	timeout 600	literal	code	breaks-on-weaker	timeout 600 bash "$PUH" ) >"$LT_SB/cm4.out" 2>&1; rc4=$?
 tests/layout/test_setup_layout.sh:189	timeout	timeout 60	literal	code	breaks-on-weaker	( cd "$FF" && timeout 60 bash submodules/constitution/scripts/setup.sh >"$LT_SB/ff.out" 2>&1 ); rc=$?
@@ -2591,7 +2630,7 @@ tests/release/test_provisional_verification_lines.sh:258	sleep	sleep 0.1	literal
 tests/release/test_provisional_verification_lines.sh:273	timeout	timeout 60	literal	code	breaks-on-weaker	OUT="$(timeout 60 python3 -I "$C" --root "$FX" --today 2026-11-16 "$W/m1_$k/w.db" 2>&1)"; RC=$?
 tests/release/test_provisional_verification_lines.sh:279	timeout	timeout 60	literal	code	breaks-on-weaker	OUT="$(timeout 60 python3 -I "$C" --root "$FX" --today 2026-11-16 "$W/$k.db" 2>&1)"; RC=$?
 tests/release/test_publish_gitea.sh:64	sleep	sleep 0.3	literal	code	wastes-on-stronger	for _ in 1 2 3 4 5 6 7 8 9 10; do (exec 3<>/dev/tcp/127.0.0.1/$PORT) 2>/dev/null && break; sleep 0.3; done
-tests/release/test_publish_gitea.sh:66	timeout	timeout 30	override	code	breaks-on-weaker	run(){ timeout 30 env GITEA_LOOPBACK_TEST_TOKEN="${TOK:-$T}" bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN "$@" </dev/null 2>&1; }
+tests/release/test_publish_gitea.sh:66	timeout	timeout 30	literal	code	breaks-on-weaker	run(){ timeout 30 env GITEA_LOOPBACK_TEST_TOKEN="${TOK:-$T}" bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN "$@" </dev/null 2>&1; }
 tests/release/test_publish_gitea.sh:68	timeout	timeout 30	literal	code	breaks-on-weaker	out=$(env -u GITEA_LOOPBACK_TEST_TOKEN timeout 30 bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
 tests/release/test_publish_gitea.sh:91	timeout	timeout 5	literal	code	breaks-on-weaker	timeout 5 bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN --tag </dev/null >/dev/null 2>&1; [ $? -eq 2 ] && ok "trailing --tag does not hang (rc 2)" || bad "trailing --tag hang/rc"
 tests/release/test_publish_gitea.sh:92	timeout	timeout 5	literal	code	breaks-on-weaker	timeout 5 bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN --repo </dev/null >/dev/null 2>&1; [ $? -eq 2 ] && ok "trailing --repo does not hang (rc 2)" || bad "trailing --repo hang/rc"
@@ -2601,7 +2640,7 @@ tests/release/test_publish_gitea.sh:145	timeout	timeout 30	literal	code	breaks-o
 tests/release/test_publish_gitea.sh:161	timeout	timeout 30	literal	code	breaks-on-weaker	stubenv "$SH4" SEEN="$SEEN"; TMPDIR="$PT" PATH="$SH4:$PATH" GITEA_LOOPBACK_TEST_TOKEN=$T timeout 30 bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; rc=$?
 tests/release/test_publish_gitea.sh:165	timeout	timeout 30	literal	code	breaks-on-weaker	TMPDIR="$PT" PATH="$SH2:$PATH" GITEA_LOOPBACK_TEST_TOKEN=$T timeout 30 bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
 tests/release/test_publish_gitea.sh:167	timeout	timeout 30	literal	code	breaks-on-weaker	TMPDIR="$PT" GITEA_LOOPBACK_TEST_TOKEN='bad token!' timeout 30 bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
-tests/release/test_publish_gitea.sh:175	sleep	sleep 3	override	code	wastes-on-stronger	cat >/dev/null; echo "curl: (7) 'https://u:ZZSIGCURL@h/x'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 7
+tests/release/test_publish_gitea.sh:175	sleep	sleep 3	literal	code	wastes-on-stronger	cat >/dev/null; echo "curl: (7) 'https://u:ZZSIGCURL@h/x'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 7
 tests/release/test_publish_gitea.sh:189	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.1)
 tests/release/test_publish_gitea.sh:191	timeout	timeout=60	literal	code	breaks-on-weaker	print(p.wait(timeout=60))
 tests/release/test_publish_gitea.sh:205	timeout	timeout 30	literal	code	breaks-on-weaker	out=$(PATH="$SH6:$PATH" GITEA_LOOPBACK_TEST_TOKEN=$T timeout 30 bash "$S" --token-var GITEA_LOOPBACK_TEST_TOKEN --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
@@ -2645,10 +2684,10 @@ tests/release/test_redact_cut.sh:461	timeout	timeout 30	literal	code	breaks-on-w
 tests/release/test_redact_cut.sh:526	timeout	timeout 30	literal	code	breaks-on-weaker	o10="$(env -i PATH="$PATH" HOME=/h ZZPLAIN10=ZZP10 HELP=1 timeout 30 bash "$K6/p10.sh" 2>&1)"
 tests/release/test_redact_cut.sh:530	timeout	timeout 30	literal	code	breaks-on-weaker	o10="$(env -i PATH="$PATH" HOME=/h timeout 30 bash -c 'for i in $(seq 3 64); do eval "exec $i</dev/null"; done; exec bash "$1"' _ "$K6/p.sh" 2>&1)"
 tests/release/test_release_tooling_mutations.sh:128	sleep	sleep 0.1	literal	code	wastes-on-stronger	while kill -0 "$RUNPID" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); done
-tests/release/test_tag_and_release.sh:76	sleep	sleep 30	override	code	wastes-on-stronger	"api "*) case "${GLAPI_MODE:-normal}" in fail) exit 1 ;; hang) exec sleep 30 ;; junk) echo 'not json {'; exit 0 ;; esac
-tests/release/test_tag_and_release.sh:371	sleep	sleep 3	override	code	wastes-on-stronger	printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: '"'"'https://u:ZZSIGSECRET@h.invalid/r'"'"'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 128; }; done\nexec 
+tests/release/test_tag_and_release.sh:76	sleep	sleep 30	literal	code	wastes-on-stronger	"api "*) case "${GLAPI_MODE:-normal}" in fail) exit 1 ;; hang) exec sleep 30 ;; junk) echo 'not json {'; exit 0 ;; esac
+tests/release/test_tag_and_release.sh:371	sleep	sleep 3	literal	code	wastes-on-stronger	printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: '"'"'https://u:ZZSIGSECRET@h.invalid/r'"'"'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 128; }; done\nexec 
 tests/release/test_tag_and_release.sh:372	sleep	sleep 0.1	literal	code	wastes-on-stronger	waitf() { local i=0; while [ ! -e "$1" ] && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); done; }
-tests/release/test_tag_and_release.sh:430	sleep	sleep 30	override	code	wastes-on-stronger	printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { : >"${READY:-/dev/null}"; exec sleep 30; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+tests/release/test_tag_and_release.sh:430	sleep	sleep 30	literal	code	wastes-on-stronger	printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { : >"${READY:-/dev/null}"; exec sleep 30; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 tests/release/test_tag_and_release.sh:432	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	OUT="$(cd "$D/w" && RELEASE_NET_TIMEOUT=2 PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?; dt=$(( $(date +%s) - t0 ))
 tests/release/test_tag_and_release.sh:436	timeout	TIMEOUT=0	literal	code	breaks-on-weaker	OUT="$(cd "$D/w" && RELEASE_NET_TIMEOUT=0 bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
 tests/release/test_tag_and_release.sh:449	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.1)
@@ -2665,7 +2704,7 @@ tests/release/test_tag_and_release.sh:702	sleep	sleep 1	literal	code	wastes-on-s
 tests/release/test_tag_and_release.sh:706	timeout	TIMEOUT=2	literal	code	breaks-on-weaker	(cd "$D/w" && RELEASE_NET_TIMEOUT=2 PATH="$H49:$PATH" timeout -k 5 45 bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run) >"$D/o49" 2>&1 </dev/null; RC=$?
 tests/release/test_tag_and_release.sh:804	timeout	TIMEOUT=3	literal	code	breaks-on-weaker	mk gl15; echo 'GLAPI_MODE=hang' >>"$W/.stubenv"; t0=$SECONDS; RELEASE_NET_TIMEOUT=3 run --prerelease --release gitlab:r1:grp/one
 tests/scaling/test_parallel_scaling.sh:48	mem-fraction	* 75 / 100	literal	comment	both	# ASSERT 3 (ANTI-SERIALISATION): median_wall(P4) <= median_wall(P1) * 75 / 100, i.e. at least a 1.33x
-tests/scaling/test_parallel_scaling.sh:64	load-psi	loadavg	derived	comment	breaks-on-weaker	# - loadavg(1m) > 2 x nproc, i.e. the host is thrashing so hard that wall-clock is measuring the
+tests/scaling/test_parallel_scaling.sh:64	load-psi	loadavg	literal	comment	breaks-on-weaker	# - loadavg(1m) > 2 x nproc, i.e. the host is thrashing so hard that wall-clock is measuring the
 tests/scaling/test_parallel_scaling.sh:115	load-psi	loadavg	literal	code	breaks-on-weaker	LOAD1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0)
 tests/scaling/test_parallel_scaling.sh:118	load-psi	loadavg	derived	code	breaks-on-weaker	skip "reason=host_saturated:loadavg1=$LOAD1 > 2*nproc=$((2 * NPROC)) -- wall-clock would measure the scheduler, not this test's parallelism" hardware_not_present
 tests/scaling/test_parallel_scaling.sh:197	load-psi	loadavg	derived	code	breaks-on-weaker	echo "-- EVIDENCE ($T_NAME): measured curve (median of $REPS reps; host load: start $LOAD1, now $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo n/a), nproc $NPROC)"
@@ -2694,7 +2733,7 @@ tests/security/test_history_secret_scan_replace.sh:79	timeout	timeout -k 5 120	l
 tests/security/test_history_secret_scan_shallow.sh:66	timeout	timeout -k 5 120	literal	code	breaks-on-weaker	timeout -k 5 120 bash "$s" --exact-only --keys-file "$KF" "$url" > "$tmp/out" 2> "$tmp/err"; RC=$?
 tests/security/test_secret_scanner_fix_reverts.sh:24	timeout	TIMEOUT=45	literal	comment	breaks-on-weaker	# HSS_REV_TIMEOUT=45 bound for the pre-fix CON-423 run (a deadlock
 tests/security/test_secret_scanner_fix_reverts.sh:49	timeout	TIMEOUT:-45	override	code	breaks-on-weaker	TMO="${HSS_REV_TIMEOUT:-45}"
-tests/security/test_security_scripts_mutations.sh:166	timeout	timeout 900	override	code	breaks-on-weaker	env "${VAROF[$1]}=$2" SEC_TEST_FAILFAST="${3:-}" timeout 900 bash "$here/tests/security/${TESTOF[$1]}" > "$tmp/t.out" 2>&1
+tests/security/test_security_scripts_mutations.sh:166	timeout	timeout 900	literal	code	breaks-on-weaker	env "${VAROF[$1]}=$2" SEC_TEST_FAILFAST="${3:-}" timeout 900 bash "$here/tests/security/${TESTOF[$1]}" > "$tmp/t.out" 2>&1
 tests/sync/test_chaos.sh:35	timeout	--timeout 3	literal	code	breaks-on-weaker	start=$(date +%s); sx_run --check --timeout 3 --root "$W"; dur=$(( $(date +%s) - start ))
 tests/sync/test_chaos.sh:39	sleep	sleep 1	literal	code	wastes-on-stronger	sleep 1
 tests/sync/test_chaos.sh:44	sleep	sleep 30	literal	code	wastes-on-stronger	bash -c 'exec -a "$1 needle" sleep 30' _ "$SB/slow-upload-pack" & needle_pid=$!
@@ -2765,7 +2804,7 @@ tests/test_run_full_suite.sh:2513	disk	MIN_FREE_MB=999999999	literal	code	breaks
 tests/test_run_full_suite.sh:2516	memory	floor is 999999999 MiB	literal	code	breaks-on-weaker	'REFUSED \(section 12\.9\): [0-9]+ MiB free on .*, the declared floor is 999999999 MiB' "$T/o_s1h.log"
 tests/test_run_full_suite_go.sh:44	timeout	--timeout 300	literal	code	breaks-on-weaker	bash "$R" --root "$r" --out "$o" --include-heavy --timeout 300 "$@" >"$o.log" 2>&1; RC=$?
 tests/testing/fixtures/fake_agent_cli.py:50	sleep	time.sleep(3	literal	code	wastes-on-stronger	time.sleep(30)
-tests/testing/fixtures/fake_agent_cli.py:51	sleep	time.sleep(0	override	code	wastes-on-stronger	time.sleep(0.4 + float(os.environ.get("FAKE_SLEEP", "0"))) # keep the socket open for the sampler
+tests/testing/fixtures/fake_agent_cli.py:51	sleep	time.sleep(0	literal	code	wastes-on-stronger	time.sleep(0.4 + float(os.environ.get("FAKE_SLEEP", "0"))) # keep the socket open for the sampler
 tests/testing/run_live_harness_mutants.py:124	timeout	timeout=10	literal	code	breaks-on-weaker	("V06c", G, "text=True, timeout=10, check=False, env={\"PATH\": CLEAN_PATH, \"LC_ALL\": \"C\"})",
 tests/testing/run_live_harness_mutants.py:125	timeout	timeout=10	literal	code	breaks-on-weaker	"text=True, timeout=10, check=False)", "clock: timedatectl inherits the caller environment", ""),
 tests/testing/run_live_harness_mutants.py:254	timeout	timeout=1800	literal	code	breaks-on-weaker	"-m", "unittest", *SUITES], cwd=d, capture_output=True, text=True, timeout=1800,

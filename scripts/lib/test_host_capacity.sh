@@ -36,12 +36,13 @@ for p in "${profiles[@]}"; do
   ce=$(hc_derive_ceiling_kb "$t"); le "$n ceiling<=60%" $((ce*100)) $((t*60))
   for pj in $((512*1024)) $((2*GIB_KB)) $((8*GIB_KB)); do
     j=$(hc_derive_jobs "$c" "$a" "$t" "$pj" "$l" "$u" 4); rc=$?
-    eq "$n jobs rc pj=$pj" "$rc" 0
+    # rc 3 = even one job breaks a bound: then 1 is printed and the caller must report the over-commit
+    if [ "$rc" -eq 3 ]; then eq "$n over-commit prints 1 pj=$pj" "$j" 1; else eq "$n jobs rc pj=$pj" "$rc" 0; fi
     ge "$n jobs>=1 pj=$pj" "$j" 1
     le "$n jobs<=cores pj=$pj" "$j" "$c"
     [ "$j" -gt 1 ] && le "$n jobs*mem<=ceiling pj=$pj" $((j*pj)) "$ce"
     if [ "$l" != unlimited ] && [ "$j" -gt 1 ]; then
-      tr=$(hc_derive_thread_reserve "$l")
+      tr=$(hc_derive_thread_reserve "$l" "$c")
       le "$n jobs threads within limit-reserve pj=$pj" $((u + j*4)) $((l - tr))
     fi
   done
@@ -60,18 +61,33 @@ eq "scaled timeout rounds up" "$(hc_derive_scaled_timeout 30 250)" 75
 eq "scaled timeout ceil" "$(hc_derive_scaled_timeout 7 150)" 11
 eq "reserve cores weak" "$(hc_derive_reserve_cores 2)" 1
 eq "reserve cores strong" "$(hc_derive_reserve_cores 128)" 16
-eq "thread reserve small limit" "$(hc_derive_thread_reserve 1000)" 64
-eq "thread reserve large limit" "$(hc_derive_thread_reserve 120000)" 1024
-eq "thread reserve unlimited" "$(hc_derive_thread_reserve unlimited)" 1024
+# thread reserve (§12.12): never below 1024 where the limit allows, raised by cores and large limits, <= half the limit
+eq "thread reserve tiny limit is half the limit" "$(hc_derive_thread_reserve 1000)" 500
+eq "thread reserve 4096 limit keeps 1024 (§12.12 forensic shape)" "$(hc_derive_thread_reserve 4096 16)" 1024
+eq "thread reserve 4096 limit, 128 cores -> half the limit" "$(hc_derive_thread_reserve 4096 128)" 2048
+eq "thread reserve large limit scales (5%)" "$(hc_derive_thread_reserve 123692 16)" 6184
+eq "thread reserve unlimited 128 cores" "$(hc_derive_thread_reserve unlimited 128)" 8192
+eq "thread reserve unlimited 1 core" "$(hc_derive_thread_reserve unlimited)" 1024
 eq "strong jobs cpu-bound" "$(hc_derive_jobs 128 $((900*GIB_KB)) $((1024*GIB_KB)) $GIB_KB unlimited 0 1)" 112
 eq "weak jobs memory-bound" "$(hc_derive_jobs 2 $((3*GIB_KB)) $((4*GIB_KB)) $((2*GIB_KB)) 15000 400 1)" 1
-eq "tiny-ulimit jobs thread-bound" "$(hc_derive_jobs 4 $((6*GIB_KB)) $((8*GIB_KB)) 1024 1000 800 50)" 2
+eq "medium jobs thread-bound" "$(hc_derive_jobs 16 $((22*GIB_KB)) $((30*GIB_KB)) 1024 8192 6000 100)" 11
+j=$(hc_derive_jobs 4 $((6*GIB_KB)) $((8*GIB_KB)) 1024 1000 800 50); rc=$?
+eq "tiny-ulimit: no thread headroom -> exit 3" "$rc" 3; eq "tiny-ulimit prints 1" "$j" 1
+j=$(hc_derive_jobs 2 $((3*GIB_KB)) $((4*GIB_KB)) $((8*GIB_KB)) 15000 400 1); rc=$?
+eq "weak host, 8 GiB job does not fit -> exit 3" "$rc" 3
 f=$(hc_derive_mem_floor_kb $((32*GIB_KB)) $((4*GIB_KB))); rc=$?
 eq "memfloor capped on 4 GiB host (exit 3)" "$rc" 3  # host-limit: test-fixture simulated weak host
 eq "memfloor cap value = 60% of 4 GiB" "$f" $((4*GIB_KB*60/100))  # host-limit: test-fixture expected §12.6 ceiling
 f=$(hc_derive_mem_floor_kb $((32*GIB_KB)) $((1024*GIB_KB))); rc=$?
 eq "memfloor uncapped on 1 TiB (exit 0)" "$rc" 0; eq "memfloor value 1 TiB" "$f" $((32*GIB_KB))
 eq "disk floor small volume" "$(hc_derive_disk_floor_bytes $((20*1073741824)) 0)" 1073741824
+eq "disk floor 10 GiB volume keeps the 1 GiB minimum" "$(hc_derive_disk_floor_bytes $((10*1073741824)) 0)" 1073741824
+eq "disk floor follows 2 x the expected write" "$(hc_derive_disk_floor_bytes $((20*1073741824)) $((5*1073741824)))" $((10*1073741824))
+eq "disk floor 1 EB-class volume (19 digits not needed, 18 ok)" "$(hc_derive_disk_floor_bytes 999999999999999999 0)" $((60*1073741824))
+eq "timeout scale is a PRODUCT of the two factors" "$(hc_derive_timeout_scale_pct 2 400)" 400
+eq "scaled timeout scale capped at x10" "$(hc_derive_scaled_timeout 10000 999999999999999)" 100000
+eq "scaled timeout base saturates at 1e15 (no int64 wrap)" "$(hc_derive_scaled_timeout 999999999999999999 1000)" 10000000000000000
+eq "scaled timeout scale below 100 is raised to 100" "$(hc_derive_scaled_timeout 30 50)" 30
 eq "disk floor huge volume capped at 60 GiB" "$(hc_derive_disk_floor_bytes $((7000*1073741824)) 0)" $((60*1073741824))
 
 # bad input is refused, never guessed
@@ -87,6 +103,27 @@ hc_derive_disk_floor_bytes 10 -5 >/dev/null 2>&1; eq "disk floor bad write exit 
 # override DATA: HELIX_TIMEOUT_SCALE wins only when >= 100 (a scale can never SHORTEN a budget)
 eq "scale override 300" "$(HELIX_TIMEOUT_SCALE=300 hc_timeout_scale_pct)" 300  # host-limit: test-fixture override value
 s50=$(HELIX_TIMEOUT_SCALE=50 hc_timeout_scale_pct); ge "scale override below 100 ignored" "$s50" 100  # host-limit: test-fixture override value
+
+eq "scale override capped at x10" "$(HELIX_TIMEOUT_SCALE=999999999999999 hc_timeout_scale_pct)" 1000  # host-limit: test-fixture override value
+eq "HELIX_JOBS override is capped by the memory bound" "$(HELIX_JOBS=500 hc_jobs $((1024*1024*GIB_KB)))" 1  # host-limit: test-fixture override value
+# RM1: a job size of half the LIVE available memory leaves a memory bound of about 2; the override must not exceed it
+_av=$(hc_measure_mem_avail_kb) && _pj=$(( _av / 2 + 1 )) && _hj=$(HELIX_JOBS=500 hc_jobs "$_pj") && [ "$_hj" -le 10 ]; eq "HELIX_JOBS=500 capped by the live memory bound (got ${_hj:-?})" "$?" 0  # host-limit: test-fixture override value
+
+# cgroup v2 walk over a fixture tree: the limit sits on an ANCESTOR, the root has no limit files (like real v2)
+cg="$(mktemp -d)"; [ -n "$cg" ] && [ -d "$cg" ] || { echo "FAIL: no sandbox"; exit 1; }
+trap 'rm -rf "${cg:?}"' EXIT
+mkdir -p "$cg/app.slice/s.scope"
+printf '%s\n' $((2*GIB_KB*1024)) > "$cg/app.slice/memory.max"; printf 'max\n' > "$cg/app.slice/memory.high"
+# host-limit: test-fixture simulated host or tool input for a derivation test
+printf '%s\n' $((GIB_KB*1024)) > "$cg/app.slice/memory.current"; printf 'inactive_file %s\n' $((256*1024*1024)) > "$cg/app.slice/memory.stat"
+printf '150000 100000\n' > "$cg/app.slice/cpu.max"
+printf 'max\n' > "$cg/app.slice/s.scope/memory.max"; printf '%s\n' $((3*GIB_KB*1024)) > "$cg/app.slice/s.scope/memory.high"
+printf '%s\n' $((GIB_KB*1024)) > "$cg/app.slice/s.scope/memory.current"; printf 'max 100000\n' > "$cg/app.slice/s.scope/cpu.max"
+eq "cgroup walk: ancestor limit, headroom, cpu quota" "$(hc_cg_walk "$cg" /app.slice/s.scope)" "$((2*GIB_KB)) $((GIB_KB + 256*1024)) 2"
+eq "cgroup walk: no limit anywhere -> max" "$(hc_cg_walk "$cg" /)" "max max max"
+printf 'garbage\n' > "$cg/app.slice/memory.high"; hc_cg_walk "$cg" /app.slice/s.scope >/dev/null 2>&1
+eq "cgroup walk: malformed limit file -> exit 2 (never guessed)" "$?" 2
+hc_cg_walk /nonexistent/cg /x >/dev/null 2>&1; eq "cgroup walk: no root -> exit 2" "$?" 2
 
 # control needle: the live measurements see a real host (positive) and are plausible
 lc=$(hc_measure_cores); ge "live cores" "${lc:-0}" 1

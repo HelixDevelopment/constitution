@@ -10,7 +10,7 @@ lib="$here/host_capacity.sh"; test="$here/test_host_capacity.sh"
 sb="$(mktemp -d)"; [ -n "$sb" ] && [ -d "$sb" ] || { echo "no sandbox"; exit 1; }
 trap 'rm -rf "${sb:?}"' EXIT
 muts=(
-  "ceiling 60 -> 90|s#_t \* 60 / 100#_t * 90 / 100#"  # host-limit: test-fixture mutation text
+  "ceiling 60 -> 90|s#_hc_pct \"\$_t\" 60#_hc_pct \"\$_t\" 90#"  # host-limit: test-fixture mutation text
   "drop cpu reserve|s#_j=\$(( _c - _rc ))#_j=\$(( _c ))#"
   "drop memory bound|s#_j=\$(_hc_min \"\$_j\" \"\$_mb\")#:#"
   "drop thread bound|s#_j=\$(_hc_min \"\$_j\" \"\$_tb\")#:#"
@@ -20,7 +20,20 @@ muts=(
   "mem floor not capped|s#if \[ \"\$_n\" -gt \"\$_ce\" \]; then#if false; then#"
   "override may shorten|s#\"\$(_hc_norm \"\$HELIX_TIMEOUT_SCALE\")\" -ge 100#\"\$(_hc_norm \"\$HELIX_TIMEOUT_SCALE\")\" -ge 1#"
   "bad input guessed|s#_hc_isnum \"\${1-}\" \&\& _hc_isnum \"\${2-}\" || return 2#:#"
-  "thread reserve floor 64 -> 0|s#_hc_clamp \$(( _l \* 5 / 100 )) 64 1024#_hc_clamp \$(( _l * 5 / 100 )) 0 1024#"
+  "RM1 HELIX_JOBS override uncapped|s#_hc_min \"\$_o\" \"\$_mem_cap\"#printf '%s' \"\$_o\"#"
+  # host-limit: test-fixture simulated host or tool input for a derivation test
+  "RM2 disk floor 1 GiB minimum dropped|s#_hc_max \"\$_f\" \"\$_g\"; printf#printf '%s' \"\$_f\"; printf#"
+  "RM3 timeout factors max instead of product|s#_hc_clamp \$(( _f1 \* _f2 / 100 )) 100 1000#_hc_clamp \$(_hc_max \$_f1 \$_f2) 100 1000#"
+  "RM4 cgroup cpu.max clamp dropped|s#if \[ \"\$_q\" != max \]; then#if false; then#"
+  "RM5 thread reserve back to literal 1024|s#_hc_min \"\$_r\" \$(( _l / 2 )); printf#printf '1024'; printf#"
+  "RM6 disk floor ignores the DB size|s#_f=\$(_hc_max \$(( 2 \* _ew )) \"\$_p\")#_f=\$_p#"
+  "cgroup walk reads the root only|s#_d=\"\$_root\$_rel\"; _lim=max#_d=\"\$_root\"; _lim=max#"
+  "cgroup walk ignores ancestors|s#    _d=\${_d%/\*}; \[ -n \"\$_d\" \] || break#    break#"
+  "cgroup headroom ignores memory.current|s#_fr=\$(( _l - _cur / 1024 + _ina / 1024 ))#_fr=\$_l#"
+  "jobs over-commit hidden (exit 0)|s#printf '1.n'; return 3#printf '1\\n'; return 0#"
+  "scaled timeout overflow unguarded|s#\[ \"\$_b\" -le 1000000000000000 \] || _b=1000000000000000#:#"
+  "override uncapped at x10|s#_hc_min \"\$(_hc_norm \"\$HELIX_TIMEOUT_SCALE\")\" 1000#_hc_norm \"\$HELIX_TIMEOUT_SCALE\"#"
+  "thread reserve floor 1024 dropped|s#_r=\$(_hc_max 1024 \$(( 64 \* _c )))#_r=\$(( 64 * _c ))#"
 )
 killed=0; survived=0; broken=0
 for m in "${muts[@]}"; do

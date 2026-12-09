@@ -120,13 +120,18 @@ HERM_DIR="$(t_workdir herm)"; mkdir -p "$HERM_DIR/tool" "$HERM_DIR/bin"
 cp -r "$CG_DIR"/. "$HERM_DIR/tool/"; rm -rf "${HERM_DIR:?}/tool/__pycache__"
 mkdir -p "$HERM_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$HERM_DIR/lib/"   # codegraph_safe.sh sources ../lib/host_capacity.sh
 sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$HERM_DIR/tool/codegraph_safe.sh"
+# the memory is measured by the cgroup-aware capacity library: redirect its meminfo and cgroup reads as well (no cgroup
+# limit in the hermetic view — the live session's slice must not decide a routing case)
+sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e 's#/proc/self/cgroup#${CG_FAKE_PROCCG:-/nonexistent/cgroup}#g' \
+    -e 's#/sys/fs/cgroup#${CG_FAKE_CGROOT:-/sys/fs/cgroup}#g' "$HERM_DIR/lib/host_capacity.sh"
 # The stub answers ONLY the invocation the real code makes (`df -B1 --output=avail <existing path>`) and
 # refuses anything else (review I3-1: an argument-blind stub let a broken real df call pass unseen).
-printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL:-999999999999}"\n' > "$HERM_DIR/bin/df"; chmod +x "$HERM_DIR/bin/df"
+printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\nif [ -n "${CG_FAKE_DF_AVAIL_AFTER:-}"  ] && [ -e "${CG_FAKE_DF_MARK:?}" ]; then printf "Avail\\n%%s\\n" "$CG_FAKE_DF_AVAIL_AFTER"; exit 0; fi\n[ -z "${CG_FAKE_DF_MARK:-}" ] || : > "$CG_FAKE_DF_MARK"\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL:-999999999999}"\n' > "$HERM_DIR/bin/df"; chmod +x "$HERM_DIR/bin/df"
 printf 'MemTotal: 67108864 kB\nMemAvailable: 50331648 kB\n' > "$HERM_DIR/meminfo"
 # control (§11.4.273): every /proc/meminfo read of the real tool is redirected in the copy, and the
 # stub df answers; a copy that still read the host would make the hermetic claim false.
 if [ "$(grep -c 'CG_FAKE_MEMINFO' "$HERM_DIR/tool/codegraph_safe.sh")" != "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" ] \
+   || ! grep -q 'CG_FAKE_PROCCG' "$HERM_DIR/lib/host_capacity.sh" || [ "$(grep -c 'CG_FAKE_MEMINFO' "$HERM_DIR/lib/host_capacity.sh")" != "$(grep -c '/proc/meminfo' "$CG_DIR/../lib/host_capacity.sh")" ] \
    || [ "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" -lt 1 ] \
    || [ "$(CG_FAKE_DF_AVAIL=123 "$HERM_DIR/bin/df" -B1 --output=avail . | tail -n 1)" != 123 ] \
    || "$HERM_DIR/bin/df" -B1 --output=pcent . >/dev/null 2>&1; then
@@ -263,8 +268,11 @@ if t_want U16; then setup u16; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
 fi
 
 if t_want U17; then setup u17; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
-    # 200 GiB free: above the 60 GiB preflight floor, below the 400 GiB tripwire (see hermetic host view)
-    CG_FAKE_DF_AVAIL=$((200 * 1073741824)) run_safe --wait --tripwire-min-gib 400 init
+    # the preflight floor now includes the tripwire (review F4), so the preflight sees 500 GiB free (>= 400 GiB tripwire +
+    # 60 GiB allowance) and every later df (the tripwire child) sees 200 GiB: the disk "fills" after the preflight
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    CG_FAKE_DF_AVAIL=$((500 * 1073741824)) CG_FAKE_DF_AVAIL_AFTER=$((200 * 1073741824)) CG_FAKE_DF_MARK="$W/df.mark" \
+        run_safe --wait --tripwire-min-gib 400 init  # host-limit: test-fixture simulated host or tool input for a derivation test
     lp="$(cat "$P/.codegraph/codegraph.lock" 2>/dev/null)"
     st="$(t_pid_state "${lp:-0}")"
     [ "$RC" -eq 8 ] && [ "$st" = "T" ]
@@ -675,7 +683,10 @@ if t_want U46; then setup u46
     # 2026-12-09 (host-adaptive heap floor): the heap floor is now DERIVED (25% of MemTotal, 2560 MiB on a 10 GiB
     # host), so it can never exceed the 60% cap any more; the cap is still proven real by an availability (20 GiB,
     # half = 10240 MiB) above what the 10 GiB total allows: the final heap is clamped DOWN to 6144.
-    OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((20 * 1048576)) CG_SAFE_TEST_MEMTOTAL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
+    # review F3: the total is now the MEASURED one (fake meminfo), the test override may only lower the heap cap
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((10 * 1048576)) $((20 * 1048576)) > "$W/meminfo"
+    OUT="$(CG_FAKE_MEMINFO="$W/meminfo" bash "$SAFE" --project "$P" preflight 2>&1)"
     hm="$(printf '%s\n' "$OUT" | sed -n 's/^heap_mb=\([0-9]*\)$/\1/p')"
     hc="$(printf '%s\n' "$OUT" | sed -n 's/^heap_cap_mb=\([0-9]*\)$/\1/p')"
     hf="$(printf '%s\n' "$OUT" | sed -n 's/^heap_floor_mb=\([0-9]*\)$/\1/p')"
@@ -699,6 +710,11 @@ rich_setup() {
     cp -r "$CG_DIR"/. "$RICH_DIR/tool/"; rm -rf "$RICH_DIR/tool/__pycache__"
     mkdir -p "$RICH_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$RICH_DIR/lib/"
     sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$RICH_DIR/tool/codegraph_safe.sh"
+    # the memory is measured by the capacity library (cgroup-aware): fake its meminfo and its cgroup sources too. Unset
+    # CG_FAKE_PROCCG => a missing /proc/self/cgroup => no cgroup limit (the live session's slice never leaks into a case)
+    sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e 's#/proc/self/cgroup#${CG_FAKE_PROCCG:-/nonexistent/cgroup}#g' \
+        -e 's#/sys/fs/cgroup#${CG_FAKE_CGROOT:-/sys/fs/cgroup}#g' "$RICH_DIR/lib/host_capacity.sh"
+    grep -q 'CG_FAKE_PROCCG' "$RICH_DIR/lib/host_capacity.sh" && grep -q 'CG_FAKE_CGROOT' "$RICH_DIR/lib/host_capacity.sh" || return 1
     # CG_FAKE_DF_LOG (U65, review I3-4): when set, the stub appends the path it was asked about, so a case can
     # assert the preflight measured the TARGET and not some other existing path (reviewer mutant N3b: df on $HOME)
     printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\n[ -z "${CG_FAKE_DF_LOG:-}" ] || printf "%%s\\n" "$3" >> "$CG_FAKE_DF_LOG"\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL_V:-999999999999}"\n' > "$RICH_DIR/bin/df"; chmod +x "$RICH_DIR/bin/df"
@@ -1016,11 +1032,80 @@ if t_want U69; then setup u69; rich_setup
     t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
 fi
 if t_want U70; then setup u70; rich_setup
-    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((5 * 1073741824))
-    r1=1; [ "$(pf_val min_free_bytes)" = $((2 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
-    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((1 * 1073741824))
-    r2=1; has_txt 'PREFLIGHT FAIL disk' && [ "$RC" -eq 6 ] && r2=0
-    t_check U70 "40 GiB volume: derived disk floor 2 GiB (5% of the volume) - 5 GiB free PASSes (old 60 GiB literal refused it), 1 GiB free refused" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk' | tr '\n' ' ')"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((23 * 1073741824))
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    r1=1; [ "$(pf_val min_free_bytes)" = $((22 * 1073741824)) ] && [ "$(pf_val tripwire_bytes)" = $((20 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((21 * 1073741824))
+    r2=1; has_txt 'PREFLIGHT FAIL disk' && [ "$RC" -eq 6 ] && r2=0    # review F4: between the tripwire and the floor is REFUSED
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    t_check U70 "40 GiB volume: disk floor = 20 GiB tripwire + 2 GiB derived allowance (5% of the volume) - 23 GiB free PASSes, 21 GiB (above the tripwire, below the floor) refused" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk|tripwire' | tr '\n' ' ')"
+fi
+
+# U71-U75 (review r1 F1-F5, F15): cgroup-aware memory, scarcer-only test override, tripwire-aware disk floor, thread reserve.
+cg_fixture() {   # cg_fixture <max-kB|max> <current-kB> : a v2 tree whose limit sits on the ANCESTOR app.slice
+    local d="$W/cg"; mkdir -p "$d/app.slice/s.scope"; printf '0::/app.slice/s.scope\n' > "$W/proccg"
+    if [ "$1" = max ]; then printf 'max\n'; else printf '%s\n' $(($1 * 1024)); fi > "$d/app.slice/memory.max"
+    printf 'max\n' > "$d/app.slice/memory.high"; printf '%s\n' $(($2 * 1024)) > "$d/app.slice/memory.current"
+    printf 'inactive_file 0\n' > "$d/app.slice/memory.stat"
+    printf 'max\n' > "$d/app.slice/s.scope/memory.max"; printf 'max\n' > "$d/app.slice/s.scope/memory.high"
+    printf '0\n' > "$d/app.slice/s.scope/memory.current"
+}
+if t_want U71; then setup u71; rich_setup
+    # 64 GiB host, 60 GiB MemAvailable host-wide, but the session's ANCESTOR slice is capped at 24 GiB with 23.5 GiB charged
+    cg_fixture $((24 * GK)) $((23 * GK + GK / 2))
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg"
+    r1=1; [ "$(pf_val mem_total_kb)" = $((24 * GK)) ] && [ "$(pf_val mem_avail_kb)" = $((GK / 2)) ] \
+        && [ "$(pf_val min_mem_avail_kb)" = $((12 * GK)) ] && has_txt 'PREFLIGHT FAIL memory' && [ "$RC" -eq 6 ] && r1=0
+    o1="$OUT"; cg_fixture max 0; printf 'garbage\n' > "$W/cg/app.slice/memory.high"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg"
+    r2=1; [ "$(pf_val mem_avail_kb)" = unreadable ] && has_txt 'PREFLIGHT FAIL memory' && [ "$RC" -ne 0 ] && r2=0
+    OUT="$o1$OUT"
+    t_check U71 "cgroup-aware memory: an ancestor slice cap (24 GiB, 0.5 GiB headroom) wins over host MemTotal/MemAvailable and REFUSES; a malformed limit file is FAIL, never guessed" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+fi
+if t_want U72; then setup u72; rich_setup
+    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMTOTAL_KB=$((4 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((32 * GK)) ] && has_txt 'PREFLIGHT FAIL memory' && [ "$RC" -eq 6 ] && [ "$(pf_val heap_cap_mb)" = 2457 ]
+    t_check U72 "CG_SAFE_TEST_MEMTOTAL_KB is scarcer-only: a 4 GiB override on a 64 GiB host never lowers the 32 GiB floor (still FAIL with 10 GiB available) and only lowers the heap cap" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U73; then setup u73; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((64 * GK)) > "$W/meminfo"
+    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 \
+        CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((8 * 1073741824)) \
+        bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" --tripwire-min-gib 5 preflight 2>&1)"; RC=$?  # host-limit: test-fixture simulated host or tool input for a derivation test
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    r1=1; [ "$(pf_val min_free_bytes)" = $((7 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
+    # RM6: a DB larger than 5% of the volume (4 GiB on 40 GiB): allowance = 2 x DB = 8 GiB, floor = 20 + 8 GiB
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    mkdir -p "$P/.codegraph"; truncate -s $((4 * 1073741824)) "$P/.codegraph/codegraph.db"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((27 * 1073741824))
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    r2=1; [ "$(pf_val min_free_bytes)" = $((28 * 1073741824)) ] && has_txt 'PREFLIGHT FAIL disk' && r2=0
+    rm -f "${P:?}/.codegraph/codegraph.db"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    t_check U73 "disk floor follows the tripwire (5 GiB -> 7 GiB floor) and 2 x the existing DB (4 GiB DB -> 28 GiB floor, 27 GiB free refused)" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk|db_' | tr '\n' ' ')"
+fi
+if t_want U74; then setup u74; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    OUT="$(env -u CG_SAFE_MIN_THREAD_HEADROOM PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"
+    r1=1; [ "$(pf_val thread_limit)" = 4096 ] && [ "$(pf_val min_thread_headroom)" = 1024 ] && r1=0
+    o1="$OUT"
+    OUT="$(env -u CG_SAFE_MIN_THREAD_HEADROOM PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" \
+        taskset -c 0 bash -c 'ulimit -Su 100000 2>/dev/null || exit 77; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; rc=$?
+    r2=1; if [ "$rc" -eq 77 ]; then r2=0; echo "  note U74: RLIMIT_NPROC hard limit below 100000 - large-limit leg not run"; else [ "$(pf_val min_thread_headroom)" = 5000 ] && r2=0; fi
+    OUT="$o1$OUT"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    t_check U74 "thread reserve: ulimit -u 4096 keeps the historical 1024 (review F5: never 204); a 100000 limit raises it to 5% = 5000" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'thread' | tr '\n' ' ')"
+fi
+if t_want U75; then setup u75; rich_setup
+    # host-limit: test-fixture simulated host input for a derivation test
+    # 30 GiB + 200 MiB host: the derived floor (50% of total) is 15831040 kB, not a whole GiB, so the kB form of the message is used
+    rich_pf_host $((30 * GK + 200 * 1024)) $((10 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = 15831040 ] && has_line "PREFLIGHT FAIL memory: MemAvailable $((10 * GK)) kB < 15831040 kB" && [ "$RC" -eq 6 ]
+    t_check U75 "kB form of the memory FAIL message: a derived floor that is not a whole GiB (30.2 GiB host -> 15831040 kB) is printed in kB as the exact line, with no floor-source suffix" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
 fi
 
 t_finish

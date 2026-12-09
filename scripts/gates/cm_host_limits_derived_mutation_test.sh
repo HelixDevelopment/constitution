@@ -1,70 +1,152 @@
 #!/usr/bin/env bash
 # cm_host_limits_derived_mutation_test.sh — paired §1.1 test for CM-HOST-LIMITS-DERIVED.
-# Builds fixture git repositories in a mktemp sandbox and runs the gate (a COPY of gate + scanner) against them:
-#   G1 golden-FALSE  derived / override / annotated / comment-carrier lines, empty baseline        -> PASS (0)
-#   G2 golden-TRUE   a new `timeout 30 ...` literal                                                -> FAIL (1), named
-#   G3 baselined     the same literal listed in the baseline                                       -> PASS (0)
-#   G4 no reason     `sleep 5 # host-limit: constant` (annotation without a reason)                 -> FAIL (1)
-#   G5 BLIND         empty corpus -> 2; missing baseline -> 2
-# Then each mutation of the scanner copy MUST turn at least one case wrong (killed).
+# Builds fixture git repositories in a mktemp sandbox and runs the gate (a COPY of gate + scanner) against them.
+# Every fixture carries the corpus control needle line (scripts/control.sh) unless the case removes it.
+#   G1  golden-FALSE  derived / override / annotated / comment-carrier lines, empty baseline        -> PASS (0)
+#   G2  golden-TRUE   a new `timeout 30 ...` literal                                                -> FAIL (1), named
+#   G3  baselined     the same literal listed once in the multiset baseline                         -> PASS (0)
+#   G4  no reason     `sleep 5 # host-limit: constant` (annotation without a reason)                 -> FAIL (1)
+#   G5  BLIND         empty corpus -> 2; missing baseline -> 2
+#   G6  F6 bypass     trailing `# nproc` token                                                       -> FAIL (1)
+#   G7  F6 bypass     unrelated `${_z:-}` on the line                                                -> FAIL (1)
+#   G8  F6 bypass     annotation inside a string                                                     -> FAIL (1)
+#   G9  F6 bypass     one-word annotation reason                                                     -> FAIL (1)
+#   G10 F9 bypass     `*) timeout 30 x ;;` case arm                                                  -> FAIL (1)
+#   G11 F7 copies     3 identical copies, baseline allows 1                                          -> FAIL (1)
+#   G12 F7 stale      baseline row whose literal is gone                                             -> FAIL (1)
+#   G13 F7 growth     baseline grew vs --base-ref (new literal + new row)                            -> FAIL (1)
+#   G14 RM7           same path, a DIFFERENT literal than the baselined one                          -> FAIL (1)
+#   G15 F8 control    corpus control needle absent                                                   -> BLIND (2)
+#   G16 F8 unreadable a walked file cannot be read                                                   -> BLIND (2)
+#   G17 F10           baseline not UTF-8                                                             -> BLIND (2)
+#   G18 F10 usage     unknown option                                                                 -> 64
+# Then each mutation of the scanner copy MUST turn at least one case wrong (killed), and a gate that trusts an exit
+# code without a VERDICT line is caught with a crashing stub scanner.
 # Usage: bash scripts/gates/cm_host_limits_derived_mutation_test.sh     Exit: 0 all pass and all killed, 1 otherwise.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 src="$(cd "$here/../.." && pwd)"
 sb="$(mktemp -d)"; [ -n "$sb" ] && [ -d "$sb" ] || { echo "no sandbox"; exit 1; }
-trap 'rm -rf "${sb:?}"' EXIT
-mkfix() { # mkfix <dir> <file-content>
+trap 'chmod -R u+rwX "${sb:?}" 2>/dev/null; rm -rf "${sb:?}"' EXIT
+ctl='# host-limit-control-needle: timeout 7 (corpus walk control)'
+gc() { local d="$1"; shift; git -C "$d" -c user.email=t@t -c user.name=t "$@"; }
+mkfix() { # mkfix <dir> <file-content> [no-control]
   mkdir -p "$1/scripts"; printf '%s\n' "$2" > "$1/scripts/a.sh"
-  git -C "$1" init -q && git -C "$1" add -A && git -C "$1" -c user.email=t@t -c user.name=t commit -qm f
+  [ "${3:-}" = no-control ] || printf '%s\n' "$ctl" > "$1/scripts/control.sh"
+  git -C "$1" init -q && gc "$1" add -A && gc "$1" commit -qm f
 }
 clean='#!/bin/sh
 J=$(( $(nproc) / 2 ))
 T="${X_TIMEOUT:-30}"
 # a comment that mentions timeout 30 is a carrier, not a literal
 sleep 5  # host-limit: constant poll interval of the external protocol'
-mkfix "$sb/f1" "$clean"
 tl="time""out 30 curl -s http://example.invalid"   # assembled so this SOURCE line is not itself a literal
+t2="time""out 45 curl -s http://example.invalid"
+mkfix "$sb/f1" "$clean"
 mkfix "$sb/f2" "$clean
 $tl"
 mkfix "$sb/f4" "$clean
 sleep 5  # host-limit: constant"
 mkdir -p "$sb/f5"; git -C "$sb/f5" init -q
+mkfix "$sb/f6" "$clean
+$tl  # nproc"
+mkfix "$sb/f7" "$clean
+$tl \"\${_z:-}\""
+mkfix "$sb/f8" "$clean
+echo \"# host-limit: constant two words\"; $tl"
+mkfix "$sb/f9" "$clean
+$tl  # host-limit: constant x"
+mkfix "$sb/f10" "$clean
+case x in
+  *) $tl ;;
+esac"
+mkfix "$sb/f11" "$clean
+$tl
+$tl
+$tl"
+mkfix "$sb/f14" "$clean
+$t2"
+mkfix "$sb/f15" "$clean" no-control
+mkfix "$sb/f16" "$clean"; printf 'x\n' > "$sb/f16/scripts/z.sh"; gc "$sb/f16" add -A; gc "$sb/f16" commit -qm z; chmod 000 "$sb/f16/scripts/z.sh"
+# G13: the base commit has an empty baseline; HEAD adds a literal AND a matching baseline row
+mkfix "$sb/f13" "$clean"; mkdir -p "$sb/f13/config/host_limits"; : > "$sb/f13/config/host_limits/baseline.tsv"
+gc "$sb/f13" add -A; gc "$sb/f13" commit -qm base; base13="$(git -C "$sb/f13" rev-parse HEAD)"
+printf '%s\n' "$clean" "$tl" > "$sb/f13/scripts/a.sh"
+printf 'scripts/a.sh\ttimeout\t%s\t1\n' "$tl" > "$sb/f13/config/host_limits/baseline.tsv"
+gc "$sb/f13" add -A; gc "$sb/f13" commit -qm grow
 : > "$sb/empty.tsv"
-printf 'scripts/a.sh\ttimeout\t%s\n' "$tl" > "$sb/base3.tsv"
+printf 'scripts/a.sh\ttimeout\t%s\t1\n' "$tl" > "$sb/base3.tsv"
+printf '\377\376 not utf8\n' > "$sb/bad.tsv"
 mkgate() { # mkgate <dir>
   mkdir -p "$1/scripts/gates" "$1/scripts/host_limits"
   cp "$src/scripts/gates/cm_host_limits_derived.sh" "$1/scripts/gates/"
   cp "$src/scripts/host_limits/scan_host_literals.py" "$1/scripts/host_limits/"
 }
-run_cases() { # run_cases <gate-dir> -> prints "G1 G2 G3 G4 G5a G5b" exit codes
+run_cases() { # run_cases <gate-dir> -> exit codes of G1..G18 (G5 has two)
   local g="$1/scripts/gates/cm_host_limits_derived.sh" o=""
-  bash "$g" --root "$sb/f1" --baseline "$sb/empty.tsv" >/dev/null 2>&1; o="$o $?"
-  bash "$g" --root "$sb/f2" --baseline "$sb/empty.tsv" > "$sb/g2.out" 2>&1; o="$o $?"
-  bash "$g" --root "$sb/f2" --baseline "$sb/base3.tsv" >/dev/null 2>&1; o="$o $?"
-  bash "$g" --root "$sb/f4" --baseline "$sb/empty.tsv" >/dev/null 2>&1; o="$o $?"
-  bash "$g" --root "$sb/f5" --baseline "$sb/empty.tsv" >/dev/null 2>&1; o="$o $?"
-  bash "$g" --root "$sb/f1" --baseline "$sb/nonexistent.tsv" >/dev/null 2>&1; o="$o $?"
+  r() { bash "$g" --no-base-ref "$@" >/dev/null 2>&1; o="$o $?"; }
+  r --root "$sb/f1" --baseline "$sb/empty.tsv"
+  bash "$g" --no-base-ref --root "$sb/f2" --baseline "$sb/empty.tsv" > "$sb/g2.out" 2>&1; o="$o $?"
+  r --root "$sb/f2" --baseline "$sb/base3.tsv"
+  r --root "$sb/f4" --baseline "$sb/empty.tsv"
+  # the BLIND cases also name their reason (each guard is checked on its own, not masked by a later one)
+  bash "$g" --no-base-ref --root "$sb/f5" --baseline "$sb/empty.tsv" > "$sb/g5.out" 2>&1; o="$o $?"; grep -q 'empty corpus' "$sb/g5.out" && o="${o}e"
+  r --root "$sb/f1" --baseline "$sb/nonexistent.tsv"
+  r --root "$sb/f6" --baseline "$sb/empty.tsv"
+  r --root "$sb/f7" --baseline "$sb/empty.tsv"
+  r --root "$sb/f8" --baseline "$sb/empty.tsv"
+  r --root "$sb/f9" --baseline "$sb/empty.tsv"
+  r --root "$sb/f10" --baseline "$sb/empty.tsv"
+  r --root "$sb/f11" --baseline "$sb/base3.tsv"
+  r --root "$sb/f1" --baseline "$sb/base3.tsv"
+  bash "$g" --root "$sb/f13" --base-ref "$base13" >/dev/null 2>&1; o="$o $?"
+  r --root "$sb/f14" --baseline "$sb/base3.tsv"
+  r --root "$sb/f15" --baseline "$sb/empty.tsv"
+  r --root "$sb/f16" --baseline "$sb/empty.tsv"
+  bash "$g" --no-base-ref --root "$sb/f1" --baseline "$sb/bad.tsv" > "$sb/g17.out" 2>&1; o="$o $?"; grep -q 'baseline unreadable' "$sb/g17.out" && o="${o}u"
+  r --root "$sb/f1" --bogus-option
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2 2"
+want="0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
-else echo "GOLD FAILED: cases=$got want=$want"; cat "$sb/g2.out"; fail=1; fi
+else echo "GOLD FAILED: cases=$got"; echo "             want=$want"; cat "$sb/g2.out"; fail=1; fi
+# G13 control: the same grown tree passes WITHOUT --base-ref, so the FAIL above is the growth check and nothing else
+bash "$sb/gold/scripts/gates/cm_host_limits_derived.sh" --no-base-ref --root "$sb/f13" >/dev/null 2>&1; c13=$?
+if [ "$c13" -eq 0 ]; then echo "G13 control: grown tree passes without --base-ref"; else echo "G13 control FAILED ($c13)"; fail=1; fi
 muts=(
-  "gate ignores new literals|s#        if new:#        if False:#"
-  "comments counted as code|s#is_comment = s.startswith#is_comment = False and s.startswith#"
-  "annotation reason not required|s#if ann and (ann.group(2) or \"\").strip():#if ann:#"
-  "override detection dropped|s#            elif OVERRIDE.search(line):#            elif False:#"
+  "gate ignores new literals|s#        if n > base.get(k, 0):#        if False:#"
+  "comments counted as code|s#        is_comment = pure_comment or#        is_comment = False and#"
+  "annotation reason not required|s#return a if len(reason.split()) >= 2 else None#return a#"
+  "override detection dropped|s#            elif literal_in_override(code, m):#            elif False:#"
   "empty corpus reads as clean|s#    if not files:#    if False:#"
-  "trailing annotation masks next line|s#if prev.startswith((\"\#\", \"//\")) else None#if True else None#"
+  "trailing annotation masks next line|s#        prev_comment = comment if pure_comment else \"\"#        prev_comment = comment#"
+  "F6 derived token read from the whole line|s#            elif DERIVED.search(nostr):#            elif DERIVED.search(line):#"
+  "F6 override anywhere on the line|s#    return any(sp.start() <= pos < sp.end() for sp in OVERRIDE_SPAN.finditer(code))#    return bool(OVERRIDE_SPAN.search(code))#"
+  "F6 annotation read from the whole line|s#            ann = annotation(comment) or annotation(prev_comment)#            ann = annotation(line) or annotation(prev_comment)#"
+  "F9 leading star is a comment|s#        pure_comment = not code.strip()#        pure_comment = not code.strip() or s.startswith(\"*\")#"
+  "F7 baseline as a set|s#        if n > base.get(k, 0):#        if k not in base:#"
+  "F7 stale rows ignored|s#        if cur.get(k, 0) < n:#        if False:#"
+  "F7 base-ref growth ignored|s#                if n > old.get(k, 0):#                if False:#"
+  "RM7 baseline matched by path only|s#^    return f\"{h\['path'\]}.*#    return h['path']#"
+  "F8 control needle not required|s#    if not any(CONTROL in h\[\"text\"\] for h in hits):#    if False:#"
+  "F8 unreadable file skipped|s#    if unreadable:#    if False:#"
+  "F10 baseline decode error is a crash|s#    except (OSError, UnicodeDecodeError, ValueError) as e:#    except OSError as e:#"
 )
 for m in "${muts[@]}"; do
-  name="${m%%|*}"; expr="${m#*|}"; d="$sb/m$RANDOM"
+  name="${m%%|*}"; expr="${m#*|}"; d="$sb/m$RANDOM$RANDOM"
   mkgate "$d"; sed -i "$expr" "$d/scripts/host_limits/scan_host_literals.py"
   if cmp -s "$src/scripts/host_limits/scan_host_literals.py" "$d/scripts/host_limits/scan_host_literals.py"; then echo "BROKEN   $name"; fail=1; continue; fi
   g="$(run_cases "$d")"
-  if [ "$g" = "$want" ]; then echo "SURVIVED $name ($g)"; fail=1; else echo "KILLED   $name ($g)"; fi
+  if [ "$g" = "$want" ]; then echo "SURVIVED $name ($g)"; fail=1; else echo "KILLED   $name"; fi
 done
+# F10 at the gate: a scanner that crashes with exit 1 and NO VERDICT line must read as BLIND (2), never FAIL (1)
+d="$sb/crash"; mkgate "$d"; printf 'import sys\nsys.exit(1)\n' > "$d/scripts/host_limits/scan_host_literals.py"
+bash "$d/scripts/gates/cm_host_limits_derived.sh" --no-base-ref --root "$sb/f1" --baseline "$sb/empty.tsv" >/dev/null 2>&1; cr=$?
+if [ "$cr" -eq 2 ]; then echo "F10 gate: crashing scanner without VERDICT -> BLIND"; else echo "F10 gate FAILED: exit $cr"; fail=1; fi
+sed -i 's#  1:FAIL) exit 1 ;;#  1:*) exit 1 ;;#' "$d/scripts/gates/cm_host_limits_derived.sh"
+bash "$d/scripts/gates/cm_host_limits_derived.sh" --no-base-ref --root "$sb/f1" --baseline "$sb/empty.tsv" >/dev/null 2>&1; cr=$?
+if [ "$cr" -eq 2 ]; then echo "SURVIVED gate trusts exit code without VERDICT"; fail=1; else echo "KILLED   gate trusts exit code without VERDICT"; fi
 [ "$fail" -eq 0 ] && echo "CM-HOST-LIMITS-DERIVED mutation test: PASS" || echo "CM-HOST-LIMITS-DERIVED mutation test: FAIL"
 exit "$fail"

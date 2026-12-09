@@ -27,7 +27,7 @@ CG_DIR="$(cd "$HERE/.." && pwd)"
 . "$HERE/lib_test.sh"
 W="$(t_workdir memfloor_mut)"
 echo "workdir $W"
-ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63,U66,U67,U68,U69,U70"
+ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63,U66,U67,U68,U69,U70,U71,U72,U73,U74,U75"
 
 make_copy() {
     # make_copy <dir> — the whole tooling dir (small), minus caches

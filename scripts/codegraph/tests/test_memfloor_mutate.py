@@ -67,11 +67,16 @@ M = [
     ("R35", [('[ "$size" -le 65536 ] ||', '[ "$size" -lt 65536 ] ||')], "U56", "size cap off by one the other way: exactly 65536 bytes refused (T-3)"),
     ("H01", [('h=$(( t * 25 / 100 / 1024 ))', 'h=$(( t * 50 / 100 / 1024 ))')], "U67", "host-adaptive heap floor fraction 25% -> 50% (2026-12-09)"),
     ("H02", [('d=$(( t * 50 / 100 ));', 'd=$(( t * 120 / 100 ));')], "U66,U67", "derived default floor fraction 50% -> 120% (above the host: never passable)"),
-    ("H03", [('derive_mem_limits "$total_kb"\n', ':\n')], "U66,U67,U68", "derivation skipped: the fixed 32 GiB / 8192 MiB numbers come back (the proven 30 GiB-host miss)"),
+    ("H03", [('derive_mem_limits "$meas_total_kb"\n', ':\n')], "U66,U67,U68", "derivation skipped: the fixed 32 GiB / 8192 MiB numbers come back (the proven 30 GiB-host miss)"),
     ("H04", [('[ "$h" -ge 512 ] || h=512;', ':;')], "U67", "lower clamp of the heap floor removed"),
     ("H05", [('[ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"', ':')], "U69", "upper clamp of the default floor removed (1 TiB host demands 512 GiB)"),
     ("H06", [('min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")"', 'min_free=$((60 * GIB))')], "U70", "disk floor reverts to the 60 GiB literal"),
-    ("H07", [('elif [ "$FLOOR_KNOB" -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < ${FLOOR_KB} kB"', 'elif false; then :')], "NONE", "NEGATIVE CONTROL (unreachable branch on the tested hosts: every derived floor is a whole GiB there)"),
+    ("H07", [('elif [ "$FLOOR_KNOB" -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < ${FLOOR_KB} kB"', 'elif false; then :')], "U75", "kB form of the FAIL message removed (U75 pins it on a 30.2 GiB host whose floor is not a whole GiB; review r1 F15)"),
+    ("H08", [('mem="$(hc_measure_mem_avail_kb)" || mem=""', 'mem="$(sed -n \'s/^MemAvailable:[[:space:]]*\\([0-9]*\\).*/\\1/p\' /proc/meminfo)"')], "U71", "review r1 F1: available memory read host-wide from meminfo again (the ancestor slice headroom ignored)"),
+    ("H09", [('meas_total_kb="$(hc_measure_mem_total_kb)" || meas_total_kb=""', 'meas_total_kb="$(sed -n \'s/^MemTotal:[[:space:]]*\\([0-9]*\\).*/\\1/p\' /proc/meminfo)"')], "U71", "review r1 F1/F2: total memory read host-wide (the ancestor slice cap ignored, floor derived from the host)"),
+    ("H10", [('derive_mem_limits "$meas_total_kb"\n', 'ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"; case "$ov" in \'\'|*[!0-9]*) ;; *) meas_total_kb="$ov" ;; esac; derive_mem_limits "$meas_total_kb"\n')], "U72", "review r1 F3: the test override feeds the floor derivation again (a 4 GiB override LOWERS the floor)"),  # host-limit: test-fixture mutation text restoring the pre-fix override
+    ("H11", [('min_free=$((min_free + tw_bytes))', 'min_free=$((min_free))')], "U70,U73", "review r1 F4: preflight disk floor below the run-time tripwire again"),
+    ("H12", [('hc_derive_thread_reserve "$tl" "$cores"', '_hc_clamp $(( tl * 5 / 100 )) 64 1024')], "U74", "review r1 F5 / RM5: thread reserve scales with the limit again (4096 -> 204)"),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 

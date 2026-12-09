@@ -696,7 +696,7 @@ def _params_readiness(p, tool):
         r.append(f"provenance.shellcheck_params {sp!r} != the shellcheck evidence's tool parameters {want!r}")
         return r
     ceil = {"timeout_s": gate.MAX_SC_TIMEOUT, "exception_timeout_s": gate.MAX_EXCEPTION_TIMEOUT,
-            "memory_cap_mib": gate.DEFAULT_MEM_CAP_MIB, "max_lines": gate.DEFAULT_MAX_LINES}
+            "memory_cap_mib": gate.default_mem_cap_mib(), "max_lines": gate.DEFAULT_MAX_LINES}
     for k in _PARAM_KEYS:
         v = sp[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= ceil[k]:

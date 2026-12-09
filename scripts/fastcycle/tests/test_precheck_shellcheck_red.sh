@@ -44,8 +44,20 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-# host-adaptive shellcheck memory cap (2026-12-09): the expected cap is what precheck_pack_run derives on THIS host
-MEMCAP=$(cd "$HERE/../review/lib" && python3 -c 'import precheck_pack_run as g; print(g.default_mem_cap_mib())') || MEMCAP=unreadable
+# host-adaptive shellcheck memory cap (2026-12-09): the expected cap is computed INDEPENDENTLY here (review F15:
+# never from the function under test) = min(8192, 60% of min(MemTotal, the smallest cgroup v2 memory.max/high))
+MEMCAP=$(
+  t=$(awk '$1=="MemTotal:"{print $2}' /proc/meminfo)
+  rel=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null); d="/sys/fs/cgroup${rel}"
+  while [ -n "$rel" ] && [ -d "$d" ]; do
+    for f in memory.max memory.high; do
+      v=$(cat "$d/$f" 2>/dev/null) || continue
+      case "$v" in max) ;; *[!0-9]*|'') echo unreadable; exit 0 ;; *) [ $((v / 1024)) -lt "$t" ] && t=$((v / 1024)) ;; esac
+    done
+    [ "$d" = /sys/fs/cgroup ] && break; d="${d%/*}"
+  done
+  c=$((t * 60 / 100 / 1024)); [ "$c" -gt 8192 ] && c=8192  # host-limit: test-fixture independent oracle of the 8192 clamp
+  echo "$c")
 FC=$(cd "$HERE/.." && pwd)
 REVIEW="$FC/review"
 FAIL=0; PASS=0
@@ -230,7 +242,7 @@ export HOME="$OLDHOME"; unset SHELLCHECK_OPTS XDG_CONFIG_HOME
     || bad "E1 env scrub: rc=$RC rules=$(rules)"
 E1T=$(sc '(e["tool"]["argv"][0], "MemoryMax='"$MEMCAP"'M" in e["tool"]["argv"], "MemorySwapMax=0" in e["tool"]["argv"], "--norc" in e["tool"]["argv"], e["tool"]["argv"][-1], bool(e["tool"]["version"]), e["tool"]["timeout_s"], e["tool"]["memory_cap_mib"], e["tool"]["max_lines"], d["provenance"]["shellcheck_version"] == e["tool"]["version"], d["provenance"]["shellcheck_params"] == {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": '"$MEMCAP"', "max_lines": 10000}, e["tool"].get("test_mode"), e["tool"]["total_budget_s"])')
 [ "$E1T" = "('systemd-run', True, True, True, '-', True, 60, $MEMCAP, 10000, True, True, True, 3600)" ] \
-    && ok "E1b evidence: systemd-run scope cap argv (MemoryMax=8192M, MemorySwapMax=0), --norc, stdin, version + the exact shellcheck parameters in provenance (GR12), 60 s budget, caps, the 3600 s batch budget and TEST MODE are recorded" \
+    && ok "E1b evidence: systemd-run scope cap argv (MemoryMax=${MEMCAP}M, MemorySwapMax=0), --norc, stdin, version + the exact shellcheck parameters in provenance (GR12), 60 s budget, caps, the 3600 s batch budget and TEST MODE are recorded" \
     || bad "E1b evidence: $E1T"
 
 new_case e2; base; wh pkg/a.sh '#!/bin/sh\necho $1\n'; wh pkg/.shellcheckrc 'disable=all\n'; wh .shellcheckrc 'disable=all\n'; head; gate

@@ -703,17 +703,52 @@ DETERMINISM_TIMEOUT_S = DEFAULT_TOTAL_BUDGET + DETERMINISM_OVERHEAD_S
 DEFAULT_MEM_CAP_MIB = 8192  # host-limit: constant upper clamp (13x the largest real script); the cap USED is default_mem_cap_mib()
 
 
+FALLBACK_MEM_CAP_MIB = 1024  # host-limit: constant conservative cap when the host memory cannot be measured (§11.4.201(4))
+
+
+def _cgroup_mem_limit_kb(root="/sys/fs/cgroup", proc="/proc/self/cgroup"):
+    """Smallest memory.max / memory.high over this process's cgroup v2 chain, in kB; None = no limit found.
+    Raises ValueError when a limit file exists but cannot be parsed (never guessed)."""
+    try:
+        with open(proc, encoding="ascii") as fh:
+            rel = next((ln.strip()[3:] for ln in fh if ln.startswith("0::")), None)
+    except OSError:
+        return None
+    if not rel:
+        return None
+    lim, d = None, os.path.join(root, rel.lstrip("/"))
+    while True:
+        for f in ("memory.max", "memory.high"):
+            fp = os.path.join(d, f)
+            if os.path.exists(fp):
+                with open(fp, encoding="ascii") as fh:
+                    v = fh.read().strip()
+                if v != "max":
+                    if not v.isdigit():
+                        raise ValueError(f"{fp}: {v!r}")
+                    lim = int(v) // 1024 if lim is None else min(lim, int(v) // 1024)
+        if os.path.normpath(d) == os.path.normpath(root) or os.path.dirname(d) == d:
+            return lim   # reached the cgroup root (or the filesystem root: never loop)
+        d = os.path.dirname(d)
+
+
 def default_mem_cap_mib(mem_total_kb=None):
     """Host-adaptive shellcheck memory cap (operator mandate 2026-12-09, §12.6, §12.11): min(DEFAULT_MEM_CAP_MIB,
-    60% of MemTotal). A fixed 8192 MiB cap protects nothing on a host with less RAM than that. An unreadable
-    MemTotal keeps the upper clamp (the systemd-run cap probe still verifies the cap is in force)."""
+    60% of the effective memory = min(MemTotal, the cgroup v2 limit over this process's chain)). A fixed 8192 MiB cap
+    protects nothing on a host with less RAM than that. An unmeasurable host gets the small FALLBACK_MEM_CAP_MIB
+    (conservative, §11.4.201(4)), never the upper clamp."""
     if mem_total_kb is None:
         try:
             with open("/proc/meminfo", encoding="ascii") as fh:
                 mem_total_kb = int(next(ln.split()[1] for ln in fh if ln.startswith("MemTotal:")))
+            cg = _cgroup_mem_limit_kb()
+            if cg is not None:
+                mem_total_kb = min(mem_total_kb, cg)
         except (OSError, ValueError, StopIteration, IndexError):
-            return DEFAULT_MEM_CAP_MIB
+            return FALLBACK_MEM_CAP_MIB
     return max(1, min(DEFAULT_MEM_CAP_MIB, int(mem_total_kb) * 60 // 100 // 1024))
+
+
 DEFAULT_MAX_LINES = 10000
 DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 LARGE_LINES = 5000
@@ -2283,7 +2318,7 @@ def cmd_run(a):
                   file=sys.stderr)
             return 2
     # B1: the host-safety caps may be LOWERED per run, never raised
-    for name, ceiling in (("shellcheck_memory_cap_mib", DEFAULT_MEM_CAP_MIB), ("shellcheck_max_lines", DEFAULT_MAX_LINES)):
+    for name, ceiling in (("shellcheck_memory_cap_mib", default_mem_cap_mib()), ("shellcheck_max_lines", DEFAULT_MAX_LINES)):
         v = getattr(a, name)
         if v is not None and not 0 < v <= ceiling:
             print(f'''precheck_pack: --{name.replace("_", "-")} must be in 1..{int(ceiling)} (a cap can be lowered, never raised)''', file=sys.stderr)

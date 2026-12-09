@@ -12,7 +12,10 @@
 # Design
 #   Every multi-line function body runs in a subshell `( ... )`, so the library never clobbers a
 #   caller's variables (the only globals it may touch are _hc_v / _hc_c of two one-line helpers).
-#   hc_measure_*  read the live host (cgroup-aware). They print a decimal integer,
+#   hc_measure_*  read the live host. They are cgroup-v2-aware through hc_cg_walk: the process's OWN
+#                 cgroup (/proc/self/cgroup) and EVERY ancestor up to the root are read and the minimum
+#                 limit wins (on cgroup v2 the root has no memory.max/cpu.max; the binding limits sit on
+#                 the slice/scope, e.g. an agent app.slice shared by every session). They print a decimal integer,
 #                 the word `unlimited` (nproc limit only) or nothing on failure
 #                 (an unreadable value is never guessed; callers decide fail-closed).
 #   hc_derive_*   are PURE: every input is an argument, so a synthetic host profile
@@ -35,7 +38,12 @@
 #                                  = max(1, min(cores - reserve_cores,
 #                                               min(avail, ceiling) / per_job_kb,
 #                                               (nproc_lim - threads_used - thread_reserve) / thr_per_job))
-#   thread_reserve(nproc_lim)      = clamp(nproc_lim * 5 / 100, 64, 1024)   (§12.12 headroom)
+#   thread_reserve(nproc_lim, cores)
+#                                  = min(max(1024, 64 * cores, nproc_lim * 5 / 100), nproc_lim / 2)
+#                                    (§12.12 headroom: never below the historical 1024 where the limit
+#                                     allows it, raised by core count (thread DEMAND grows with cores) and
+#                                     by large limits; never more than half the limit, which would make
+#                                     every run impossible)
 #   timeout_scale_pct(cores, load_x100)
 #                                  = clamp(100 * max(1, 4/cores) * max(1, load/cores), 100, 1000)
 #                                    (reference host for every literal timeout: 4 cores, unloaded;
@@ -48,50 +56,100 @@
 #                                    say so honestly instead of refusing forever.
 #   disk_floor_bytes(vol_total, expected_write)
 #                                  = max(2 * expected_write, min(vol_total * 5 / 100, 60 GiB), 1 GiB)
+#   jobs exit 3: even ONE job does not fit (memory or thread headroom); 1 is still printed so a caller
+#                may run serially, but it must report the over-commit (the ceiling is never silently broken)
+#   cgroup walk (hc_cg_walk root rel): mem_limit_kb = min over the chain of min(memory.max, memory.high);
+#                mem_free_kb = min over the chain of (limit - memory.current + inactive_file), >= 0
+#                (inactive file cache is reclaimable, active is not counted); cpu = min over the chain of
+#                ceil(quota / period); a field with no limit anywhere prints `max`.
 #
 # Exit codes: 0 ok, 2 bad input / unmeasurable, 3 (mem_floor_capped only) requirement exceeds ceiling.
 # Dependencies: POSIX sh, awk, ps, df, nproc (all optional - a missing tool yields "unmeasurable").
 # Cross-refs: Constitution §12.6, §12.9, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.201, §11.4.225.
 
-_hc_isnum() { case ${1-} in ''|*[!0-9]*) return 1 ;; esac; [ "${#1}" -le 15 ]; }
+_hc_isnum() { case ${1-} in ''|*[!0-9]*) return 1 ;; esac; [ "${#1}" -le 18 ]; }   # <= 18 digits: inside int64
+_hc_pct()   { printf '%s' $(( $1 / 100 * $2 + $1 % 100 * $2 / 100 )); }          # x * pct / 100 without overflow
 _hc_norm()  { _hc_v=$1; while :; do case $_hc_v in 0?*) _hc_v=${_hc_v#0} ;; *) break ;; esac; done; printf '%s' "$_hc_v"; }
 _hc_min()   { if [ "$1" -lt "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 _hc_max()   { if [ "$1" -gt "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 _hc_clamp() { _hc_c=$(_hc_max "$1" "$2"); _hc_min "$_hc_c" "$3"; }
 
 # ----------------------------------------------------------------- measure ---
-# hc_measure_cores: CPUs this process may use = min(affinity nproc, cgroup v2 cpu.max quota).
+# hc_cg_walk <cgroup_root> <relative_path>: walk the cgroup and every ancestor (pure: no env, a fixture tree tests it).
+#   prints "<mem_limit_kb|max> <mem_free_kb|max> <cpus|max>"; exit 2 when a limit file exists but is unreadable or malformed.
+hc_cg_walk() (
+  _root=${1-}; _rel=${2-}
+  [ -n "$_root" ] && [ -d "$_root" ] || return 2
+  case $_rel in /*|'') ;; *) return 2 ;; esac
+  _d="$_root$_rel"; _lim=max; _free=max; _cpu=max
+  while :; do
+    if [ -d "$_d" ]; then
+      _l=max
+      for _f in memory.max memory.high; do
+        [ -e "$_d/$_f" ] || continue
+        [ -r "$_d/$_f" ] || return 2
+        _v=$(cat "$_d/$_f" 2>/dev/null) || return 2
+        case $_v in max) ;; *) _hc_isnum "$_v" || return 2; _v=$(( $(_hc_norm "$_v") / 1024 ))
+             if [ "$_l" = max ]; then _l=$_v; else _l=$(_hc_min "$_l" "$_v"); fi ;; esac
+      done
+      if [ "$_l" != max ]; then
+        if [ "$_lim" = max ]; then _lim=$_l; else _lim=$(_hc_min "$_lim" "$_l"); fi
+        [ -r "$_d/memory.current" ] || return 2
+        _cur=$(cat "$_d/memory.current" 2>/dev/null); _hc_isnum "$_cur" || return 2
+        _ina=0
+        if [ -r "$_d/memory.stat" ]; then
+          _ina=$(awk '$1=="inactive_file"{print $2; exit}' "$_d/memory.stat" 2>/dev/null); _hc_isnum "$_ina" || _ina=0
+        fi
+        _fr=$(( _l - _cur / 1024 + _ina / 1024 )); [ "$_fr" -ge 0 ] || _fr=0
+        if [ "$_free" = max ]; then _free=$_fr; else _free=$(_hc_min "$_free" "$_fr"); fi
+      fi
+      if [ -e "$_d/cpu.max" ]; then
+        [ -r "$_d/cpu.max" ] || return 2
+        read -r _q _p < "$_d/cpu.max" || return 2
+        if [ "$_q" != max ]; then
+          _hc_isnum "$_q" && _hc_isnum "$_p" && [ "$_p" -gt 0 ] || return 2
+          _c=$(( (_q + _p - 1) / _p )); [ "$_c" -ge 1 ] || _c=1
+          if [ "$_cpu" = max ]; then _cpu=$_c; else _cpu=$(_hc_min "$_cpu" "$_c"); fi
+        fi
+      fi
+    fi
+    [ "$_d" = "$_root" ] && break
+    _d=${_d%/*}; [ -n "$_d" ] || break
+    case $_d in "$_root"*) ;; *) break ;; esac
+  done
+  printf '%s %s %s\n' "$_lim" "$_free" "$_cpu"
+)
+# _hc_cg_live: hc_cg_walk for this process (cgroup v2 unified line "0::<path>"); no v2 => "max max max" (no cgroup limit).
+_hc_cg_live() (
+  [ -r /proc/self/cgroup ] || { printf 'max max max\n'; return 0; }
+  _rel=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null | head -n 1)
+  [ -n "$_rel" ] && [ -d /sys/fs/cgroup ] || { printf 'max max max\n'; return 0; }
+  hc_cg_walk /sys/fs/cgroup "$_rel"
+)
+# hc_measure_cores: CPUs this process may use = min(affinity nproc, cgroup cpu.max quota over the whole chain).
 hc_measure_cores() (
   _n=$(nproc 2>/dev/null) || _n=""
   _hc_isnum "$_n" || return 2
-  if [ -r /sys/fs/cgroup/cpu.max ]; then
-    read -r _q _p < /sys/fs/cgroup/cpu.max 2>/dev/null || _q=max
-    if _hc_isnum "$_q" && _hc_isnum "$_p" && [ "$_p" -gt 0 ]; then
-      _c=$(( (_q + _p - 1) / _p )); [ "$_c" -ge 1 ] || _c=1
-      _n=$(_hc_min "$_n" "$_c")
-    fi
-  fi
+  _w=$(_hc_cg_live) || return 2
+  set -- $_w
+  [ "$3" = max ] || _n=$(_hc_min "$_n" "$3")
   printf '%s\n' "$_n"
 )
 _hc_meminfo() { awk -v k="$1:" '$1==k {print $2; exit}' /proc/meminfo 2>/dev/null; }
-_hc_cg_mem_max_kb() (
-  [ -r /sys/fs/cgroup/memory.max ] || return 1
-  _m=$(cat /sys/fs/cgroup/memory.max 2>/dev/null); _hc_isnum "$_m" || return 1
-  printf '%s' $(( _m / 1024 ))
-)
-# hc_measure_mem_total_kb: min(MemTotal, cgroup memory.max).
+# hc_measure_mem_total_kb: min(MemTotal, effective cgroup limit = min of memory.max/memory.high over the chain).
 hc_measure_mem_total_kb() (
   _t=$(_hc_meminfo MemTotal); _hc_isnum "$_t" || return 2
-  if _cg=$(_hc_cg_mem_max_kb); then _t=$(_hc_min "$_t" "$_cg"); fi
+  _w=$(_hc_cg_live) || return 2
+  set -- $_w
+  [ "$1" = max ] || _t=$(_hc_min "$_t" "$1")
   printf '%s\n' "$_t"
 )
-# hc_measure_mem_avail_kb: min(MemAvailable, cgroup memory.max - memory.current).
+# hc_measure_mem_avail_kb: min(MemAvailable, the smallest cgroup headroom over the chain).
 hc_measure_mem_avail_kb() (
   _a=$(_hc_meminfo MemAvailable); _hc_isnum "$_a" || return 2
-  if _cg=$(_hc_cg_mem_max_kb) && [ -r /sys/fs/cgroup/memory.current ]; then
-    _cur=$(cat /sys/fs/cgroup/memory.current 2>/dev/null)
-    if _hc_isnum "$_cur"; then _f=$(( _cg - _cur / 1024 )); [ "$_f" -ge 0 ] || _f=0; _a=$(_hc_min "$_a" "$_f"); fi
-  fi
+  _w=$(_hc_cg_live) || return 2
+  set -- $_w
+  [ "$2" = max ] || _a=$(_hc_min "$_a" "$2")
   printf '%s\n' "$_a"
 )
 # hc_measure_nproc_limit: soft RLIMIT_NPROC, or `unlimited`.
@@ -119,18 +177,21 @@ hc_measure_disk_total_bytes() ( _d=$(df -B1 --output=size  "${1:-.}" 2>/dev/null
 # hc_derive_ceiling_kb <mem_total_kb>                         §12.6 60% ceiling
 hc_derive_ceiling_kb() (
   _hc_isnum "${1-}" || return 2; _t=$(_hc_norm "$1"); [ "$_t" -ge 1 ] || return 2
-  printf '%s\n' $(( _t * 60 / 100 ))  # host-limit: constant the §12.6 60% ceiling itself
+  _hc_pct "$_t" 60; printf '\n'  # host-limit: constant the §12.6 60% ceiling itself
 )
 # hc_derive_reserve_cores <cores>
 hc_derive_reserve_cores() (
   _hc_isnum "${1-}" || return 2; _c=$(_hc_norm "$1"); [ "$_c" -ge 1 ] || return 2
   _hc_max 1 $(( _c / 8 )); printf '\n'
 )
-# hc_derive_thread_reserve <nproc_limit|unlimited>
+# hc_derive_thread_reserve <nproc_limit|unlimited> [cores]   (cores default 1)
 hc_derive_thread_reserve() (
-  case ${1-} in unlimited) printf '1024\n'; return 0 ;; esac
+  _c=${2:-1}; _hc_isnum "$_c" || return 2; _c=$(_hc_norm "$_c"); [ "$_c" -ge 1 ] || return 2
+  _r=$(_hc_max 1024 $(( 64 * _c )))   # host-limit: constant §12.12 historical floor and per-core thread demand
+  case ${1-} in unlimited) printf '%s\n' "$_r"; return 0 ;; esac
   _hc_isnum "${1-}" || return 2; _l=$(_hc_norm "$1")
-  _hc_clamp $(( _l * 5 / 100 )) 64 1024; printf '\n'
+  _r=$(_hc_max "$_r" "$(_hc_pct "$_l" 5)")
+  _hc_min "$_r" $(( _l / 2 )); printf '\n'
 )
 # hc_derive_jobs <cores> <mem_avail_kb> <mem_total_kb> <per_job_kb> <nproc_limit|unlimited> <threads_used> [threads_per_job]
 hc_derive_jobs() (
@@ -146,12 +207,12 @@ hc_derive_jobs() (
   _j=$(_hc_min "$_j" "$_mb")
   if [ "$5" != unlimited ]; then
     _hc_isnum "$5" || return 2
-    _l=$(_hc_norm "$5"); _tr=$(hc_derive_thread_reserve "$_l")
+    _l=$(_hc_norm "$5"); _tr=$(hc_derive_thread_reserve "$_l" "$_c")
     _tb=$(( (_l - _u - _tr) / _tpj ))
     _j=$(_hc_min "$_j" "$_tb")
   fi
-  [ "$_j" -ge 1 ] || _j=1
-  printf '%s\n' "$_j"
+  if [ "$_j" -ge 1 ]; then printf '%s\n' "$_j"; return 0; fi
+  printf '1\n'; return 3   # even one job breaks the memory ceiling or the thread reserve: caller must report it
 )
 # hc_derive_timeout_scale_pct <cores> <load_x100>
 hc_derive_timeout_scale_pct() (
@@ -164,7 +225,8 @@ hc_derive_timeout_scale_pct() (
 # hc_derive_scaled_timeout <base_seconds> <scale_pct>
 hc_derive_scaled_timeout() (
   _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
-  _b=$(_hc_norm "$1"); _p=$(_hc_norm "$2")
+  _b=$(_hc_norm "$1"); _p=$(_hc_clamp "$(_hc_norm "$2")" 100 1000)   # a scale never shortens and never exceeds x10
+  [ "$_b" -le 1000000000000000 ] || _b=1000000000000000             # saturate: (b * 1000) stays inside int64
   printf '%s\n' $(( (_b * _p + 99) / 100 ))
 )
 # hc_derive_mem_floor_kb <need_kb> <mem_total_kb>   (exit 3 when the need exceeds the ceiling; value printed is the cap)
@@ -180,7 +242,7 @@ hc_derive_disk_floor_bytes() (
   _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
   _vt=$(_hc_norm "$1"); _ew=$(_hc_norm "$2")
   _g=1073741824
-  _p=$(_hc_min $(( _vt * 5 / 100 )) $(( 60 * _g )))
+  _p=$(_hc_min "$(_hc_pct "$_vt" 5)" $(( 60 * _g )))
   _f=$(_hc_max $(( 2 * _ew )) "$_p"); _hc_max "$_f" "$_g"; printf '\n'
 )
 
@@ -188,7 +250,7 @@ hc_derive_disk_floor_bytes() (
 # hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE (DATA) wins when it is a decimal >= 100; else derived.
 hc_timeout_scale_pct() (
   if _hc_isnum "${HELIX_TIMEOUT_SCALE-}" && [ "$(_hc_norm "$HELIX_TIMEOUT_SCALE")" -ge 100 ]; then
-    _hc_norm "$HELIX_TIMEOUT_SCALE"; printf '\n'; return 0
+    _hc_min "$(_hc_norm "$HELIX_TIMEOUT_SCALE")" 1000; printf '\n'; return 0   # same x10 ceiling as the derived scale
   fi
   _c=$(hc_measure_cores) || { printf '100\n'; return 0; }
   _l=$(hc_measure_load_x100) || _l=0
@@ -206,11 +268,12 @@ hc_jobs() (
   _pj=${1:-1048576}; _tp=${2:-1}
   _c=$(hc_measure_cores) && _a=$(hc_measure_mem_avail_kb) && _t=$(hc_measure_mem_total_kb) \
     && _l=$(hc_measure_nproc_limit) && _u=$(hc_measure_threads_used) || { printf '1\n'; return 0; }
-  _d=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp") || { printf '1\n'; return 0; }
+  _d=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp"); _drc=$?
+  [ "$_drc" -eq 0 ] || { printf '1\n'; return "$_drc"; }
   if _hc_isnum "${HELIX_JOBS-}" && [ "$(_hc_norm "$HELIX_JOBS")" -ge 1 ]; then
     _o=$(_hc_norm "$HELIX_JOBS")
     # the override may exceed the CPU-reserve bound but never the memory or thread bounds
-    _mem_cap=$(hc_derive_jobs 1000000 "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp")
+    _mem_cap=$(hc_derive_jobs 1000000 "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp") || _mem_cap=1
     _hc_min "$_o" "$_mem_cap"; printf '\n'; return 0
   fi
   printf '%s\n' "$_d"
