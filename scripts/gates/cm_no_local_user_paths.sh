@@ -28,8 +28,11 @@
 #   Any control that misbehaves makes the verdict BLIND (2), never PASS.
 #
 # ── The real scan ─────────────────────────────────────────────────────────
-#   Every tracked file (git ls-files; without a .git directory, every file
-#   and symlink that find lists). Exit 0 must come with a JSON summary
+#   Every tracked file and symlink (git ls-files -z, NUL-separated so a path
+#   git would quote is still scanned; submodule gitlinks, mode 160000, are not
+#   files and are left out; without a .git directory, every file and symlink
+#   that find lists). The worktree copy is scanned: a listed path missing from
+#   the worktree is BLIND. Exit 0 must come with a JSON summary
 #   of zero hits and zero stale rows, exit 1 with at least one of them;
 #   any other exit code, or a code the JSON contradicts, is BLIND.
 #
@@ -122,7 +125,8 @@ want = {"doc.docx": lambda h: h["file"].startswith("doc.docx!"),
         "log1.bz2": lambda h: h["file"] == "log1.bz2!decompressed",
         "log.zst": lambda h: h["file"] == "log.zst!decompressed",
         "t.db": lambda h: h["layer"] == "sqlite",
-        "doc.pdf": lambda h: h["layer"].startswith("pdftotext"),
+        "doc.pdf": lambda h: h["layer"] == "pdftotext",
+        "joined.pdf": lambda h: h["layer"] == "pdftotext-joined",
         "meta.pdf": lambda h: h["layer"] == "pdf-inflated",
         "utf16.bin": lambda h: h["layer"] == "utf16",
         "utf32.bin": lambda h: h["layer"] == "utf32",
@@ -155,15 +159,20 @@ echo "CONTROL account=$LU_SRC positive=all-forms+layers+containers+path+symlink 
 
 # ── the real scan ────────────────────────────────────────────────────────
 if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  git -C "$ROOT" ls-files >"$TMPD/files.list" || blind "git ls-files failed"
+  git -C "$ROOT" ls-files -z --format='%(objectmode) %(path)' >"$TMPD/files.raw" || blind "git ls-files failed"
+  # drop submodule gitlinks (mode 160000): a gitlink is a commit id, not a file
+  python3 -I -c 'import sys
+d = open(sys.argv[1], "rb").read().split(b"\0")
+sys.stdout.buffer.write(b"".join(x.split(b" ", 1)[1] + b"\0" for x in d if x and not x.startswith(b"160000 ")))' \
+    "$TMPD/files.raw" >"$TMPD/files.list" || blind "cannot filter the git file list"
 else
   # files AND symlinks: a link's target text is content the scanner reads
-  (cd "$ROOT" && find . -path ./.git -prune -o \( -type f -o -type l \) -print | sed 's#^\./##' | LC_ALL=C sort) >"$TMPD/files.list"
+  (cd "$ROOT" && find . -path ./.git -prune -o \( -type f -o -type l \) -print0) >"$TMPD/files.list"
 fi
 [ -s "$TMPD/files.list" ] || blind "no file to scan under $ROOT"
 JOUT="${JSON:-$TMPD/scan.json}"
 rm -f -- "$JOUT"
-"${PY[@]}" scan --root "$ROOT" --exclusions "$EXCL" --files-from "$TMPD/files.list" --json "$JOUT" 2>"$TMPD/scan.err"
+"${PY[@]}" scan --root "$ROOT" --exclusions "$EXCL" --files-from0 "$TMPD/files.list" --json "$JOUT" 2>"$TMPD/scan.err"
 src=$?
 # the exit code must agree with the JSON the same run wrote
 agree="$(python3 -I - "$JOUT" "$src" <<'PYEOF'

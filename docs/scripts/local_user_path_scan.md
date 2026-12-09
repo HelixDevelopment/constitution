@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T16:28:04Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -44,13 +44,13 @@ look-alikes that must not match. If any needle misbehaves the command stops with
 # the self-test only
 python3 -I scripts/security/local_user_path_scan.py selftest
 # scan a list of tracked files, with the declared exclusions, writing a JSON summary
-git ls-files > /tmp/files.list
+git ls-files -z > /tmp/files.list0
 python3 -I scripts/security/local_user_path_scan.py scan --root . \
     --exclusions docs/security/local_path_mask_exclusions.tsv --json /tmp/scan.json \
-    --files-from /tmp/files.list
+    --files-from0 /tmp/files.list0
 # write the control files the gate uses (one per form, layer and container)
 python3 -I scripts/security/local_user_path_scan.py fixtures /tmp/fx
-# mask named text files in place, and a plain SQLite database
+# mask named text files (atomic replace), and a plain SQLite database
 python3 -I scripts/security/local_user_path_scan.py mask-files --root . docs/a.md docs/b.txt
 python3 -I scripts/security/local_user_path_scan.py mask-db some.db --skip notes.raw
 ```
@@ -70,26 +70,43 @@ publishes as the link's blob; the file behind the link is never read; hits are l
 `<path>!symlink-target`), and the path layer (the tracked file path itself, which an exclusion row
 never covers). A 7z, lz4 or rar container cannot be opened and makes the scan BLIND.
 
+One separator normaliser, `SL` (one or more slashes, with any `./` segments between them), joins the
+segments of every slash form (`exact`, `prefix`, `run_media`, `macos`, `tmp_dir`, `mnt_volume`), so
+`home//<user>` and `home/./<user>` are found as the `exact` form. `tmp_dir` allows one middle segment
+and a truncated prefix of the name, so `/tmp/.private/<prefix>/` is found. The PDF text layer is read
+twice: as `pdftotext` prints it (layer `pdftotext`) and with all white space removed (layer
+`pdftotext-joined`), which finds a path split across two text lines.
+
 ## Inputs and outputs
 
-- `scan`: reads the named files (or the list in `--files-from`) under `--root`. Prints one `HIT` line
+- `scan`: reads the named files (or the list in `--files-from`, or the NUL-separated list in
+  `--files-from0`, which is what `git ls-files -z` writes) under `--root`. A listed path that is neither
+  a regular file nor a symlink, or that lies outside the root, is BLIND; it is never skipped.
+  The context printed after `ctx=` is cut from a region that was masked first, so no part of the name
+  is printed; a label masks every piece of the name of 5 or more characters. Prints one `HIT` line
   per hit with the account name masked as `<USER>`, a `SUMMARY` line, and with `--json` writes
   `{"summary": {...}, "hits": [...], "excluded": [...], "stale": [...]}`; the summary carries
   `files_scanned`, `hits`, `excluded_hits` and `stale_exclusions`.
 - `fixtures DIR`: writes `DIR/pos` (one file per form, layer and container, plus one file whose
   name alone carries the path, plus a dangling symlink whose target text alone carries it) and `DIR/neg` (the golden-FALSE file). The gate lists and scans them.
-- `mask-files`: rewrites the named text files in place, replacing the account part with `USER`. It
-  never writes through a link: a symlink is reported `SKIP-SYMLINK <path>` (change its target by
-  hand), and a file whose real path leaves `--root` (a parent directory that is a link) is reported
-  `SKIP-OUTSIDE-ROOT <path>`. The write opens the file with `O_NOFOLLOW`, so a link swapped in after
-  the check is refused rather than followed.
+- `mask-files`: replaces each changed text file atomically, with the account part written as `USER`:
+  a temporary file in the same directory, `fsync`, the original mode, `os.replace`, then an `fsync` of
+  the directory. The old inode is never written, so a hard link to the file (a section 9.2 `cp -al`
+  backup) keeps the old bytes (`NOTE-HARDLINK` names such a file), and a crash leaves the old or the
+  new file, never a truncated one. It skips a symlink (`SKIP-SYMLINK`; change its target by hand), a
+  path whose parent directory leads out of `--root` (`SKIP-OUTSIDE-ROOT`), a file owned by another
+  user (`SKIP-NOT-OWNER`), and a binary file, one that starts with a known container magic (PDF,
+  SQLite, zip, gzip, xz, bzip2, zstd, 7z, lz4, rar) or holds a NUL byte (`SKIP-BINARY`). Exclusion
+  rows are matched on the root-relative path after one normaliser, so `./x` and an absolute path
+  inside the root match the same row as `x`.
 - `mask-db DB`: rewrites text cells of a plain SQLite database in one transaction. It refuses
   (exit 2) a workable-items database: its history rows are append-only and only the engine writes
-  them. It does not itself clear freed pages: the SQLite build on the host where this was written
-  has `SECURE_DELETE` compiled on (freed bytes are zeroed), which is not true of every build, so run
-  `VACUUM` afterwards on a host whose SQLite lacks it.
+  them. It sets `pragma secure_delete=ON` on its connection and reads it back (BLIND if it is not 1),
+  so a freed page holds no old text on any SQLite build (the upstream default is 0). It refuses
+  (exit 2) a database path that is a symlink or a file with more than one hard link: SQLite writes the
+  file in place, so a hardlinked backup would change too; copy the file to break the link first.
 - The exclusions file is `<glob>\t<reason>\t<item-id>`; a row without a reason or a real item id is
-  BLIND, and a row that matches no scanned file is STALE (exit 1).
+  BLIND, and a row that matches no scanned file, or whose files hold no hit, is STALE (exit 1).
 
 ## Exit codes
 
@@ -105,7 +122,8 @@ never covers). A 7z, lz4 or rar container cannot be opened and makes the scan BL
 - An excluded file is still scanned: its hits are counted in the summary (`excluded_hits`) but do not
   fail the scan. The path layer is never excluded; an exclusion row covers a symlink's target text the
   same way it covers a file's content.
-- A symlink counts as one scanned file (its target text); a submodule entry (a directory) is not read.
+- A symlink counts as one scanned file (its target text). A listed directory (a submodule) is BLIND;
+  the gate leaves submodule gitlinks (mode 160000) out of the list.
 - A name shorter than 3 characters, or equal to the placeholder `USER`, cannot be scanned honestly and
   gives BLIND.
 - Base64 and hex are found by needle search; they are reported, never masked in place.
@@ -129,5 +147,6 @@ absent from the files it was given, not that the name is absent from the reposit
 
 ## Last verified
 
-2026-12-09, CON-584 round 3: run through the gate and the paired mutation test from a git-archive copy
-with no network (see the CON-584 round-3 convergence assessment in `docs/findings/`).
+2026-12-09, CON-584 round 4: run through the gate and the paired mutation test in the vehicle worktree
+with no network: 105 of 105 cases in two runs, 76 of 76 mutants killed, gate `VERDICT: PASS` over
+14679 files (see `docs/findings/con584_round4_convergence.md`). Not an independent-review verdict.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T16:28:04Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 Scope: item CON-584 (identity strings in tracked text), §11.4.10 and §11.4.303. This document
@@ -42,7 +42,7 @@ the list is out of scope until it is added to the scanner with its own control n
 | enc_run_media | `-run-media-<user>-` |
 | macos | `Users/<user>` |
 | windows | `Users\<user>` (`C:\Users\<user>`, one or two backslashes) |
-| tmp_dir | `tmp/<user>` (`/tmp/<user>`, `/var/tmp/<user>`) |
+| tmp_dir | `tmp/<user>`, `tmp/<segment>/<user>`, also a truncated prefix (`/tmp/<user>`, `/var/tmp/<user>`, `/tmp/.private/<prefix>/`) |
 | mnt_volume | `mnt/<user>`, `mnt/<volume>/<user>` |
 | shell_var | `$VAR/<user>`, `${VAR}/<user>` |
 | json_escaped | `\/home\/<user>` |

@@ -12,6 +12,11 @@ Purpose
 Declared forms (each one is a member of the class; the self-test needles
 every one; the list is closed, and anything not on it is out of scope)
     exact          home/<user>              (also /home/<user>, /var/home/<user>)
+                   Every "/" between path segments of the slash forms (exact, prefix,
+                   run_media, macos, tmp_dir, mnt_volume) is matched by ONE
+                   separator normaliser, SL: one or more slashes with any "./"
+                   segments between them, so home//<user> and home/./<user> are the
+                   exact form too.
     prefix         home/<first k chars>     (k >= 5; a truncated account)
     encoded        -home-<user>-            (per-project directory encoding)
     systemd_unit   home-<user>-...          (systemd unit escaping, no dash)
@@ -20,7 +25,8 @@ every one; the list is closed, and anything not on it is out of scope)
     enc_run_media  -run-media-<user>-
     macos          Users/<user>
     windows        Users\\<user>            (C:\\Users\\<user>, one or two \\)
-    tmp_dir        tmp/<user>               (/tmp/<user>, /var/tmp/<user>)
+    tmp_dir        tmp/<user>, tmp/<seg>/<user>  (/tmp/<user>, /var/tmp/<user>,
+                   /tmp/.private/<user>/; also a truncated prefix of the name)
     mnt_volume     mnt/<user>, mnt/<vol>/<user>
     shell_var      $VAR/<user>, ${VAR}/<user>
     json_escaped   \\/home\\/<user>
@@ -50,15 +56,22 @@ Out of scope by design (see docs/security/local_path_mask_exclusions.md)
 The account name
     Read from HELIX_LOCAL_USER (the gate sets it; a test seam) or else from
     the OS password database for the running uid (pwd.getpwuid), never from
-    the LOGNAME or USER environment. It is NEVER printed: every context line
-    and every label replaces it with <USER>. A name shorter than 3 characters,
+    the LOGNAME or USER environment. It is NEVER printed, not even in part:
+    a context line is cut from a region masked before the cut (every form hit
+    and every full-name occurrence), and a label masks every piece of the name
+    of 5 or more characters; both print <USER>. A name shorter than 3 characters,
     or one equal to the mask placeholder, cannot be scanned honestly and
     yields BLIND (exit 2).
 
 Usage
     local_user_path_scan.py selftest
     local_user_path_scan.py scan --root R [--exclusions TSV] [--json OUT]
-                                 [--files-from F | FILE...]
+                                 [--files-from F | --files-from0 F | FILE...]
+        --files-from0 reads a NUL-separated list (git ls-files -z), so a path
+        git would quote is still scanned. A listed path that is neither a
+        regular file nor a symlink is BLIND (never skipped silently); an
+        exclusion row is STALE when it matches no scanned file or when every
+        file it matches holds no hit.
     local_user_path_scan.py fixtures DIR      (control files for the gate)
     local_user_path_scan.py mask-files --root R [--exclusions TSV] FILE...
     local_user_path_scan.py mask-db DB [--skip TABLE.COLUMN ...]
@@ -73,10 +86,25 @@ Exit codes
     64 usage error
 
 Side effects
-    scan and selftest are read-only. mask-files rewrites the named text files
-    in place; it never writes through a link: a symlink is reported
-    SKIP-SYMLINK (its target text is fixed by hand) and a file whose real path
-    leaves the root (a linked parent directory) SKIP-OUTSIDE-ROOT. mask-db rewrites text cells of a plain SQLite database in one
+    scan and selftest are read-only. mask-files replaces each changed text file
+    ATOMICALLY: the masked text is written to a temporary file in the same
+    directory, fsynced, given the original mode and renamed over the path
+    (os.replace), and the directory is fsynced. It never writes into the old
+    inode, so a hardlinked copy of the file (a section 9.2 `cp -al` backup)
+    keeps the unmasked bytes, and a crash leaves either the old or the new
+    file, never a truncated one (a file with more than one link is reported
+    NOTE-HARDLINK: the other links keep the old text). It never writes through
+    a link: a symlink is reported SKIP-SYMLINK (its target text is fixed by
+    hand), a path whose parent leads out of the root SKIP-OUTSIDE-ROOT, a file
+    owned by another user SKIP-NOT-OWNER, a binary file (a known container
+    magic or a NUL byte) SKIP-BINARY. Exclusion rows are matched on the
+    root-relative path after one normaliser (./x and an absolute path inside
+    the root match the same row as x). mask-db sets `pragma secure_delete=ON`
+    (and reads it back; otherwise BLIND) so freed pages hold no old text, and
+    REFUSES (exit 2) a database path that is a symlink or a file with more
+    than one hard link (SQLite writes in place, so a hardlinked backup would
+    change too), then
+    rewrites text cells of a plain SQLite database in one
     transaction, and REFUSES (exit 2) a workable-items database, whose
     history rows are append-only and are written only by the engine
     (scripts/workable-items/bin/workable-items). Neither touches a path
@@ -98,6 +126,7 @@ import os
 import pwd
 import re
 import shutil
+import stat
 import sqlite3
 import subprocess
 import sys
@@ -111,10 +140,14 @@ except ImportError:  # older Python: a zstd stream then makes the scan BLIND
     _zstd = None
 
 PLACEHOLDER = "USER"
+BLANK = "\ue000"  # a private-use character: marks masked text before a context cut
 PREFIX_MIN = 5
 WORDCH = "A-Za-z0-9_"
 # a slash written as an HTML character reference
 ENT_SLASH = r"(?:&#0*47;|&#[xX]0*2[Ff];|&sol;)"
+
+# ONE separator normaliser for the slash path forms: "/" or "//" or "/./" ...
+SL = r"/+(?:\./+)*"
 
 # (form name, regex template). {N} = the needle alternation (full name, and for
 # path forms its truncated prefixes); {F} = the full name only; {P} = the
@@ -130,14 +163,14 @@ FORMS = [
     ("encoded", r"-home-(?P<u>{N})(?![" + WORDCH + r"])"),
     ("systemd_unit", r"(?<![" + WORDCH + r"-])home-(?P<u>{N})(?![" + WORDCH + r"])"),
     ("underscore", r"(?<![A-Za-z0-9])home_(?P<u>{F})(?![A-Za-z0-9])"),
-    ("run_media", r"(?<![" + WORDCH + r"])media/(?P<u>{N})(?![" + WORDCH + r"])"),
-    ("macos", r"(?<![" + WORDCH + r"])Users/(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("run_media", r"(?<![" + WORDCH + r"])media{SL}(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("macos", r"(?<![" + WORDCH + r"])Users{SL}(?P<u>{N})(?![" + WORDCH + r"])"),
     ("windows", r"(?<![" + WORDCH + r"])Users\\{1,2}(?P<u>{N})(?![" + WORDCH + r"])"),
-    ("tmp_dir", r"(?<![" + WORDCH + r"])tmp/(?P<u>{F})(?![" + WORDCH + r"])"),
-    ("mnt_volume", r"(?<![" + WORDCH + r"])mnt/(?:[^/\\\s]{1,64}/)?(?P<u>{F})(?![" + WORDCH + r"])"),
+    ("tmp_dir", r"(?<![" + WORDCH + r"])tmp{SL}(?:[^/\\\s]{1,64}{SL})?(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("mnt_volume", r"(?<![" + WORDCH + r"])mnt{SL}(?:[^/\\\s]{1,64}{SL})?(?P<u>{F})(?![" + WORDCH + r"])"),
     ("shell_var", r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[/\\](?P<u>{F})(?![" + WORDCH + r"])"),
-    ("exact", r"(?<![" + WORDCH + r"])home/(?P<u>{F})(?![" + WORDCH + r"])"),
-    ("prefix", r"(?<![" + WORDCH + r"])home/(?P<u>{P})(?![" + WORDCH + r"])"),
+    ("exact", r"(?<![" + WORDCH + r"])home{SL}(?P<u>{F})(?![" + WORDCH + r"])"),
+    ("prefix", r"(?<![" + WORDCH + r"])home{SL}(?P<u>{P})(?![" + WORDCH + r"])"),
     ("tilde", r"~(?P<u>{F})(?![" + WORDCH + r"])"),
     ("user_at", r"(?<![" + WORDCH + r".@-])(?P<u>{F})@"),
 ]
@@ -180,7 +213,7 @@ def compile_forms(user):
     both = full + ("|" + pre if prefixes else "")
     out = []
     for name, tmpl in FORMS:
-        rx = tmpl.replace("{N}", both).replace("{F}", full).replace("{P}", pre)
+        rx = tmpl.replace("{SL}", SL).replace("{N}", both).replace("{F}", full).replace("{P}", pre)
         out.append((name, re.compile(rx, re.I)))
     return out
 
@@ -211,6 +244,12 @@ class Scanner:
         self.b64 = b64_needles(needle)
         self.hexn = sorted({needle.hex().encode(), needle.hex().upper().encode()})
         self.mask_rx = re.compile(re.escape(user), re.I)
+        # every piece of the name of PREFIX_MIN or more characters (the whole name
+        # when it is shorter), longest first: a label never prints a fragment
+        k = min(PREFIX_MIN, len(user))
+        pieces = sorted({user[i:j] for i in range(len(user)) for j in range(i + k, len(user) + 1)},
+                        key=len, reverse=True)
+        self.label_rx = re.compile("|".join(re.escape(x) for x in pieces), re.I)
 
     # ---- text layer -------------------------------------------------------
     def hits_text(self, text):
@@ -261,16 +300,26 @@ class Scanner:
         return out
 
     def masked_ctx(self, text, s, e):
-        # the hit span itself (full name or a truncated prefix) is replaced,
-        # then any other full-name occurrence in the window: nothing of the
-        # account name is ever printed.
+        # Mask BEFORE cutting: every form hit and every full-name occurrence of
+        # a region wider than the window is blanked (length kept), then the
+        # window is cut, so a name that straddles the window edge can never be
+        # printed in part (R3-4).
         a = max(0, s - 30)
-        c = text[a:s] + "<USER>" + text[e:min(len(text), e + 30)]
-        c = self.mask_text(c)[0]
-        return self.mask_rx.sub("<USER>", c).replace("\n", "\\n")
+        b = min(len(text), e + 30)
+        pad = len(self.user) + 64
+        wa = max(0, a - pad)
+        wb = min(len(text), b + pad)
+        seg = list(text[wa:wb])
+        for x, y in self.mask_spans(text[wa:wb]):
+            seg[x:y] = BLANK * (y - x)
+        for m in self.mask_rx.finditer(text, wa, wb):
+            seg[m.start() - wa:m.end() - wa] = BLANK * (m.end() - m.start())
+        seg[s - wa:e - wa] = BLANK * (e - s)
+        c = re.sub(BLANK + "+", "<USER>", "".join(seg)[a - wa:b - wa])
+        return c.replace("\n", "\\n")
 
     def safe(self, label):
-        return self.mask_rx.sub("<USER>", label)
+        return self.label_rx.sub("<USER>", label)
 
     def mask_spans(self, text):
         merged = []
@@ -419,6 +468,23 @@ def load_exclusions(path):
     return rows
 
 
+def norm_rel(root, rel):
+    """The ONE path normaliser for exclusion matching: the root-relative path
+    of `rel` with its parent directory resolved and the leaf kept (a leaf
+    symlink is not followed). None when the parent leads out of the root."""
+    top = os.path.realpath(root)
+    p = os.path.join(root, rel)
+    base = os.path.basename(p)
+    if base in ("", ".", ".."):
+        parent, base = os.path.realpath(p), ""
+    else:
+        parent = os.path.realpath(os.path.dirname(p) or ".")
+    if parent != top and not parent.startswith(top.rstrip(os.sep) + os.sep):
+        return None
+    full = os.path.join(parent, base) if base else parent
+    return os.path.relpath(full, top).replace(os.sep, "/")
+
+
 def excluded(rel, globs):
     return any(fnmatch.fnmatchcase(rel, g) for g in globs)
 
@@ -508,6 +574,7 @@ def selftest(sc):
         "home_%sx" % u, "nohome-%s" % u, "C:\\Users\\%sx" % u,
         "Accepted publickey for %s from 10.0.0.2" % u,
         "-rw-r--r-- 1 %s %s 10 Dec 1 x" % (u, u), "['', 'opt', '%s']" % u,
+        "~%sx" % u, "/tmp/a/%sx" % u, "/home//%sx" % u,
     ]
     for t in golden_false:
         if sc.hits_text(t) or sc.text_hits(t):
@@ -528,6 +595,7 @@ def cmd_scan(args, sc):
     jout = None
     files = []
     ff = None
+    ff0 = None
     i = 0
     while i < len(args):
         a = args[i]
@@ -539,6 +607,8 @@ def cmd_scan(args, sc):
             jout = value(args, i); i += 2
         elif a == "--files-from":
             ff = value(args, i); i += 2
+        elif a == "--files-from0":
+            ff0 = value(args, i); i += 2
         elif a.startswith("--"):
             raise Usage("unknown option " + a)
         else:
@@ -546,15 +616,21 @@ def cmd_scan(args, sc):
     if ff:
         with open(ff, encoding="utf-8") as f:
             files += [l.rstrip("\n") for l in f if l.strip()]
+    if ff0:
+        with open(ff0, "rb") as f:
+            files += [os.fsdecode(x) for x in f.read().split(b"\0") if x]
     globs = load_exclusions(excl)
     used = set()
+    ghits = {g: 0 for g in globs}
     hits = []
     skipped = []
     scanned = 0
     for rel in files:
-        for g in globs:
-            if fnmatch.fnmatchcase(rel, g):
-                used.add(g)
+        nr = norm_rel(root, rel)
+        if nr is None:
+            raise Blind("listed path outside the root: " + sc.safe(rel))
+        mine = [g for g in globs if fnmatch.fnmatchcase(nr, g)]
+        used.update(mine)
         # the tracked path itself (`git ls-files` publishes it); an exclusion
         # row covers content only, never the name of the file
         for name, s, e in sc.hits_text(rel):
@@ -577,20 +653,25 @@ def cmd_scan(args, sc):
                 raise Blind("unreadable file: %s (%s)" % (sc.safe(rel), type(ex).__name__))
             rel_lab = rel
         else:
-            continue
+            # a listed path that is not a file is never skipped silently (R3-6)
+            raise Blind("listed path missing or not a regular file: " + sc.safe(rel))
         scanned += 1
         # a symlink's bytes are its target text: no file path is handed on, so
         # no layer can ever open the file behind the link
         fp = None if rel_lab != rel else p
-        if excluded(rel, globs):
+        if mine:
             n0 = []
             sc.scan_bytes(rel_lab, buf, lambda *a: n0.append(a), fp)
+            for g in mine:
+                ghits[g] += len(n0)
             if n0:
                 skipped.append({"file": sc.safe(rel), "hits": len(n0)})
             continue
         sc.scan_bytes(rel_lab, buf, lambda lab, lay, form, ctx: hits.append(
             {"file": sc.safe(lab), "layer": lay, "form": form, "ctx": ctx}), fp)
-    stale = [g for g in globs if g not in used]
+    # stale: a row that matches no scanned file, or whose files hold no hit
+    # (it hides nothing today and would hide a future leak) (R3-11)
+    stale = [g for g in globs if g not in used or ghits[g] == 0]
     summary = {"files_scanned": scanned, "hits": len(hits),
                "files_with_hits": len({h["file"].split("!")[0] for h in hits}),
                "excluded_files_with_hits": len(skipped),
@@ -601,7 +682,8 @@ def cmd_scan(args, sc):
             json.dump({"summary": summary, "hits": hits, "excluded": skipped,
                        "stale": stale}, f, indent=1)
     for g in stale:
-        print("STALE-EXCLUSION %s (matches no scanned file; a stale row can hide a future leak)" % g)
+        why = "matches no scanned file" if g not in used else "its files hold no hit"
+        print("STALE-EXCLUSION %s (%s; a stale row can hide a future leak)" % (g, why))
     for h in hits:
         print("HIT %s layer=%s form=%s ctx=%s" % (h["file"], h["layer"], h["form"], h["ctx"]))
     print("SUMMARY " + " ".join("%s=%s" % kv for kv in summary.items()))
@@ -672,6 +754,11 @@ def cmd_fixtures(args, sc):
     write_pdf(os.path.join(pos, "doc.pdf"), [
         b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>", page,
         b"<< /Length %d >>\nstream\n" % len(body) + body + b"\nendstream", font])
+    # the name only across two text lines: only the pdftotext-joined layer sees it
+    split = ("BT /F1 12 Tf 10 70 Td (/home/%s) Tj 0 -20 Td (%s/joined) Tj ET" % (u[:3], u[3:])).encode()
+    write_pdf(os.path.join(pos, "joined.pdf"), [
+        b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>", page,
+        b"<< /Length %d >>\nstream\n" % len(split) + split + b"\nendstream", font])
     # the name only inside a Flate stream that no page draws: only the
     # pdf-inflated layer can see it
     hidden = zlib.compress(("<x:path>/home/%s/meta</x:path>" % u).encode(), 9)
@@ -687,6 +774,37 @@ def cmd_fixtures(args, sc):
                 "-rw-r--r-- 1 %s %s 10 Dec 1 x\n" % (u, u, u, u, u, u))
     print("FIXTURES pos=%d neg=1" % len(os.listdir(pos)))
     return 0
+
+
+# a file that starts with one of these is a container, not text: masking it
+# would break its internal offsets (a PDF xref) or its checksum (R3-8)
+BINARY_MAGICS = (b"%PDF", b"SQLite format 3\x00", b"PK\x03\x04", b"\x1f\x8b", b"\xfd7zXZ\x00",
+                 b"BZh", ZSTD_MAGIC) + tuple(m for m, _ in UNOPENABLE)
+
+
+def write_atomic(p, data, st):
+    """Replace the file at p with data: a temporary file in the same directory,
+    fsync, the original mode, os.replace, then fsync of the directory. The old
+    inode is never written, so other hard links keep their bytes, and a crash
+    leaves the old or the new file, never a partial one (R3-1)."""
+    d = os.path.dirname(p) or "."
+    fd, tmp = tempfile.mkstemp(prefix=".lups.", dir=d)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, stat.S_IMODE(st.st_mode))
+        os.replace(tmp, p)
+    except BaseException:
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+        raise
+    dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
 
 
 def cmd_mask_files(args, sc):
@@ -705,37 +823,47 @@ def cmd_mask_files(args, sc):
             files.append(args[i]); i += 1
     globs = load_exclusions(excl)
     total = 0
-    top = os.path.realpath(root)
     for rel in files:
-        if excluded(rel, globs):
-            print("SKIP-EXCLUDED " + sc.safe(rel))
-            continue
-        p = os.path.join(root, rel)
-        # a symlink's blob is its target text (fix it by hand), and a linked
-        # parent directory leads out of the tree
-        if os.path.islink(p):  # never write through a link
-            print("SKIP-SYMLINK " + sc.safe(rel))
-            continue
-        real = os.path.realpath(p)
-        if real != top and not real.startswith(top.rstrip(os.sep) + os.sep):
+        # one normaliser: ./x and an absolute path inside the root match the
+        # same exclusion row as x (R3-3); a parent outside the root is refused
+        nr = norm_rel(root, rel)
+        if nr is None:
             print("SKIP-OUTSIDE-ROOT " + sc.safe(rel))
             continue
-        with open(p, "rb") as f:
+        if excluded(nr, globs):
+            print("SKIP-EXCLUDED " + sc.safe(nr))
+            continue
+        p = os.path.join(root, rel)
+        # a symlink's blob is its target text (fix it by hand)
+        if os.path.islink(p):  # never write through a link
+            print("SKIP-SYMLINK " + sc.safe(nr))
+            continue
+        # O_NOFOLLOW: a link swapped in after the check above is refused
+        fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as f:
+            st = os.fstat(f.fileno())
             buf = f.read()
+        if not stat.S_ISREG(st.st_mode):
+            print("SKIP-NOT-REGULAR " + sc.safe(nr))
+            continue
+        if st.st_uid != os.getuid():
+            print("SKIP-NOT-OWNER " + sc.safe(nr))
+            continue
+        if buf.startswith(BINARY_MAGICS) or b"\0" in buf:
+            print("SKIP-BINARY " + sc.safe(nr))
+            continue
         try:
             text = buf.decode("utf-8")
         except UnicodeDecodeError:
-            print("SKIP-NOT-UTF8 " + sc.safe(rel))
+            print("SKIP-NOT-UTF8 " + sc.safe(nr))
             continue
         new, n = sc.mask_text(text)
         if n:
-            # O_NOFOLLOW: a link swapped in after the check above is refused
-            # (ELOOP), never written through
-            fd = os.open(p, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
-            with os.fdopen(fd, "wb") as f:
-                f.write(new.encode("utf-8"))
+            write_atomic(p, new.encode("utf-8"), st)
+            if st.st_nlink > 1:
+                print("NOTE-HARDLINK %d other link(s) keep the old text: %s" % (st.st_nlink - 1, sc.safe(nr)))
             total += n
-            print("MASKED %d %s" % (n, sc.safe(rel)))
+            print("MASKED %d %s" % (n, sc.safe(nr)))
     print("TOTAL-MASKED %d" % total)
     return 0
 
@@ -751,6 +879,15 @@ def cmd_mask_db(args, sc):
             skip.add(value(args, i)); i += 2
         else:
             raise Usage("unknown option " + args[i])
+    # SQLite writes the database file in place: through a symlink, or into an
+    # inode that a hardlinked backup (section 9.2 `cp -al`) shares, the backup
+    # would be masked too. Refuse both; break the link first (R3-1 class).
+    if os.path.islink(db):
+        raise Blind("refusing a database path that is a symlink: " + sc.safe(db))
+    nl = os.stat(db).st_nlink
+    if nl > 1:
+        raise Blind("refusing a database with %d hard links (a backup would change too); "
+                    "copy it to break the link first" % nl)
     con = sqlite3.connect(db)
     tabs = {r[0] for r in con.execute("select name from sqlite_master where type='table'")}
     if {"items", "item_history"} <= tabs:
@@ -758,6 +895,12 @@ def cmd_mask_db(args, sc):
         raise Blind("refusing a workable-items database: its history rows are append-only "
                     "and only the engine writes it (use workable-items correct-history-evidence "
                     "or update)")
+    # freed pages must hold no old text: SQLite's upstream default is
+    # secure_delete=0, so set it and read it back (R3-10)
+    con.execute("pragma secure_delete=ON")
+    if con.execute("pragma secure_delete").fetchone()[0] != 1:
+        con.close()
+        raise Blind("pragma secure_delete could not be set; freed pages would keep the old text")
     con.isolation_level = None
     con.execute("BEGIN")
     total = 0

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T16:28:04Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -63,15 +63,38 @@ masking cases).
 - `s_*` cases: the scanner on its own (usage errors, a crash, masking two occurrences in one file,
   `mask-db` on a plain and on an engine-owned database, help output, and `mask-files` on a symlink and
   through a linked parent directory: the file outside the tree must stay byte-identical).
+- Round-4 cases: the context and label never print a 5-character piece of the name
+  (`ctx_two_prefix`, `ctx_edge`, `label_prefix`); the separator normaliser (`home_dslash`,
+  `home_dot`) and the `tmp_dir` middle segment with a prefix or the full name (`tmp_private_p5`,
+  `tmp_private_full`); a path split across two PDF text lines (`pdf_joined`); a non-ASCII path
+  (`nonascii_name`); a submodule gitlink (`gitlink`, must not be BLIND); an ambient
+  `HELIX_LOCAL_USER` the gate must ignore (`ambient_env`); a gate run that must leave `TMPDIR` empty
+  (`gate_tmp_clean`); an exclusion row whose file holds no hit (`excluded_clean_row`, STALE); an empty
+  file list and a missing listed path (`s_scan_empty`, `s_scan_missing`, both BLIND); `mask-files` with
+  a hard link to a backup (the backup must keep its bytes), with mode 0640 (kept), with an excluded
+  file passed as `x`, `./x` and an absolute path (all SKIP-EXCLUDED), and with an ASCII PDF
+  (SKIP-BINARY); `mask-db` with SQLite's upstream default `secure_delete=0` forced on the connection
+  (the raw file must hold no old text afterwards) and with a hard link to a backup (refused); and
+  two `ctl_*` faults that drop the plain or the joined PDF text-layer hits from the positive control.
 
 A BLIND or usage outcome must also carry its declared reason (`~why`; a different reason gives
-`~other`). Any output that contains the synthetic name gains `+leak`, which never matches an expected
-outcome.
+`~other`). Any output line that contains the synthetic name, or any piece of it of 5 or more
+characters (case-insensitive), gains `+leak`, which never matches an expected outcome. A line that is
+a verbatim line of the gate or scanner source (the help text) is the tools' own text and is skipped.
+The leak check has its own control needles at start (a 5-character piece must be found, a clean line
+must not, a help line is a carrier); if they misbehave the harness exits 2. The harness unsets
+`HELIX_LOCAL_USER` at start, so an ambient value cannot steer any case.
 
 ## Mutants
 
 The mutant table (`MUTANTS`, `@@`-separated) holds the authored mutants M1–M12, the reviewer mutants
-RA–RG of the round-2 review verbatim, and the class mutants N1–N32. A mutant whose edit does not apply
+RA–RG of the round-2 review verbatim, the class mutants N1–N32, the round-3 reviewer mutants RV2–RV5
+and RV7–RV10 (rebuilt from the review's one-line descriptions, because the review did not keep their
+source strings), and the round-4 class mutants R4a–R4q. RV6 (O_NOFOLLOW off) is declared redundant:
+the symlink check runs first, so only a check-to-use race tells the two apart. Also not run: dropping
+the `fsync` calls (a crash cannot be reproduced in a test), the `secure_delete` read-back (SQLite
+always honours the pragma, so the BLIND branch is unreachable) and the not-owner check (a test cannot
+make a file owned by another user). A mutant whose edit does not apply
 exactly once reports `APPLY-FAILED`, which counts as not killed. Dropping the URL-safe base64 variant is
 declared equivalent and not run: for a name in `[A-Za-z0-9._-]` the base64 of `home/<name>` never holds
 `+` or `/`.
@@ -105,5 +128,6 @@ form list complete. The cases use the synthetic name only, so they say nothing a
 
 ## Last verified
 
-2026-12-09, CON-584 round 3, from a git-archive copy with no network (see the CON-584 round-3
-convergence assessment in `docs/findings/`).
+2026-12-09, CON-584 round 4, in the vehicle worktree with no network (`bwrap --unshare-net`, `env -i`):
+105 of 105 cases in two runs, 76 of 76 mutants killed, the gate `VERDICT: PASS` over 14679 files (see
+`docs/findings/con584_round4_convergence.md`). Not an independent-review verdict.

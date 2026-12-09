@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T16:28:04Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -65,8 +65,12 @@ Before the real scan the gate proves the instrument can see (§11.4.273):
 
 ## Inputs and outputs
 
-The real scan reads every file `git ls-files` lists (or every file under a root that is not a git
-work tree). Output: `HIT` lines from the scanner (account name masked as `<USER>`), a `SUMMARY` line,
+The real scan reads every file and symlink `git ls-files -z` lists, NUL-separated so a path git would
+quote (non-ASCII) is still scanned; submodule gitlinks (mode 160000) are left out (or every file and
+symlink under a root that is not a git work tree, from `find -print0`). It reads the worktree copy:
+a listed path missing from the worktree is BLIND. The positive control requires the plain PDF text
+layer (`pdftotext`) on `doc.pdf` and the joined layer (`pdftotext-joined`) on `joined.pdf`, whose
+path is split across two text lines. Output: `HIT` lines from the scanner (account name masked as `<USER>`), a `SUMMARY` line,
 the `CONTROL` line, and a final `VERDICT:` line. The exit code of the real scan must agree with the
 JSON the same run wrote (0 with zero hits and zero stale rows, 1 with at least one of them); a
 disagreement is BLIND.
@@ -84,8 +88,8 @@ disagreement is BLIND.
 
 - Excluded files are still scanned; their hits appear in the summary as `excluded_hits`. An
   exclusion never covers the tracked path itself.
-- A stale exclusion row (it matches no tracked file) fails the gate, because it could hide a later
-  leak.
+- A stale exclusion row (it matches no tracked file, or its files hold no hit) fails the gate,
+  because it could hide a later leak.
 - A 7z, lz4 or rar container in the tree makes the scan BLIND: it cannot be opened, so the gate
   cannot say it is clean.
 
@@ -103,5 +107,6 @@ not path-shaped (see `docs/security/local_path_mask_exclusions.md` §4), or a pa
 
 ## Last verified
 
-2026-12-09, CON-584 round 3, from a git-archive copy with no network (see the CON-584 round-3
-convergence assessment in `docs/findings/`).
+2026-12-09, CON-584 round 4, in the vehicle worktree with no network (`bwrap --unshare-net`, `env -i`):
+105 of 105 cases in two runs, 76 of 76 mutants killed, the gate `VERDICT: PASS` over 14679 files (see
+`docs/findings/con584_round4_convergence.md`). Not an independent-review verdict.

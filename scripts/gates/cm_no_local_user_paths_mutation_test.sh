@@ -32,6 +32,15 @@
 #     the expected one. The cases a mutant is expected to break (its hint) run
 #     first, then the rest, so a killed mutant usually costs one case; the
 #     verdict does not depend on that order.
+#     Round 4 adds the reviewer's mutants RV2-RV5 and RV7-RV10 (rebuilt from the
+#     round-3 review's one-line descriptions; the review did not keep their
+#     exact source strings) and the class mutants R4a-R4q.
+#     Not run, declared redundant: RV6 (O_NOFOLLOW off on the read in mask-files;
+#     the islink check runs first, so only a check-to-use race tells them apart),
+#     dropping the fsync calls of write_atomic (a crash is not reproducible in a
+#     test), dropping the secure_delete read-back (the pragma is always honoured
+#     by SQLite 3.46.1, so the BLIND branch cannot be reached) and dropping the
+#     SKIP-NOT-OWNER check (a test cannot create a file owned by another user).
 #     Not run, declared equivalent: dropping the URL-safe base64 variant. For
 #     a name in [A-Za-z0-9._-] the base64 of "home/<name>" never holds '+' or
 #     '/', so both alphabets give the same needles (checked over every 3-byte
@@ -83,7 +92,13 @@ ctl_golden_fires:2~why ctl_rc0_lie_leak:2~why ctl_rc1_lie_clean:2~why
 s_unreadable:2~why s_missing_value:64~why s_unknown_opt:64~why s_files_from_missing:2~why
 s_mask_two:m0s0l0 s_maskdb_engine:2same s_maskdb_plain:0s0 s_help:h0n64
 symlink_leak:1 symlink_clean:0 symlink_excluded:0 symlink_nogit:1 ctl_pos_no_symlink:2~why
-s_mask_symlink:m0same~why s_mask_parent_link:m0same~why"
+s_mask_symlink:m0same~why s_mask_parent_link:m0same~why
+ctx_two_prefix:1 ctx_edge:1 label_prefix:1 home_dslash:1 home_dot:1 tmp_private_p5:1
+tmp_private_full:1 pdf_joined:1 nonascii_name:1 gitlink:0 ambient_env:1 gate_tmp_clean:0e
+excluded_clean_row:1 s_scan_empty:2~why s_scan_missing:2~why s_mask_hardlink:m0samel0
+s_mask_mode:m0p640 s_mask_excl:m0same~why s_mask_excl_dot:m0same~why s_mask_excl_abs:m0same~why
+s_mask_binary:m0same~why s_maskdb_residue:0r0 ctl_pos_no_joined:2~why ctl_pos_no_pdftext:2~why
+s_maskdb_hardlink:2same~why"
 
 # the reason a BLIND or usage outcome must carry (a substring of the output)
 declare -A WHY=(
@@ -100,6 +115,12 @@ declare -A WHY=(
   [ctl_rc0_lie_leak]="contradicts its JSON" [ctl_rc1_lie_clean]="contradicts its JSON"
   [ctl_pos_no_symlink]="positive control: MISSING layer:symlink"
   [s_mask_symlink]="SKIP-SYMLINK a.md" [s_mask_parent_link]="SKIP-OUTSIDE-ROOT sub/a.md"
+  [s_scan_empty]="no file scanned" [s_scan_missing]="listed path missing"
+  [s_mask_excl]="SKIP-EXCLUDED docs/qa/ev/log.txt" [s_mask_excl_dot]="SKIP-EXCLUDED docs/qa/ev/log.txt"
+  [s_mask_excl_abs]="SKIP-EXCLUDED docs/qa/ev/log.txt" [s_mask_binary]="SKIP-BINARY a.pdf"
+  [ctl_pos_no_joined]="positive control: MISSING container:joined.pdf"
+  [ctl_pos_no_pdftext]="positive control: MISSING container:doc.pdf"
+  [s_maskdb_hardlink]="refusing a database with 2 hard links"
 )
 
 # ── fault patches for the ctl cases (applied to a copy of the scanner) ─────
@@ -127,6 +148,11 @@ ctl_fault() { # ctl_fault <case> -> "old<TAB>new" edit for the scanner copy
     ctl_rc1_lie_clean) printf '%s\t%s' "$CTL_HEAD" "$(ctl_wrapper 'if ex: rc = 1')" ;;
     ctl_pos_no_symlink)
       printf '%s\t%s' "$CTL_HEAD" "$(ctl_wrapper 'if jo.endswith("pos.json"): d = json.load(open(jo)); d["hits"] = [h for h in d["hits"] if "!symlink" not in h["file"]]; json.dump(d, open(jo, "w"))')" ;;
+    # the positive control must reach each PDF text layer through its own layer
+    ctl_pos_no_joined)
+      printf '%s\t%s' "$CTL_HEAD" "$(ctl_wrapper 'if jo.endswith("pos.json"): d = json.load(open(jo)); d["hits"] = [h for h in d["hits"] if h["layer"] != "pdftotext-joined"]; json.dump(d, open(jo, "w"))')" ;;
+    ctl_pos_no_pdftext)
+      printf '%s\t%s' "$CTL_HEAD" "$(ctl_wrapper 'if jo.endswith("pos.json"): d = json.load(open(jo)); d["hits"] = [h for h in d["hits"] if h["layer"] != "pdftotext"]; json.dump(d, open(jo, "w"))')" ;;
   esac
 }
 
@@ -165,10 +191,56 @@ wb() { python3 -I -c 'import sys, base64; U = sys.argv[3]; open(sys.argv[1], "wb
 cpfx() { cp "$MT_W/fx/pos/$1" "$2/$3"; }
 excl() { printf '%s\n' "$2" >>"$1/docs/security/local_path_mask_exclusions.tsv"; }
 
+# leak_check FILE -> LEAK or CLEAN. A leak is the synthetic name or any piece of it
+# of 5 or more characters (case-insensitive). A line that is a verbatim line of the
+# unmutated gate or scanner source (help text, for example) is the tools' own text,
+# not data, and is skipped (§11.4.201(7)(a) carrier).
+leak_check() {
+  python3 -I - "$1" "$U" "$GATE_SRC" "$SCAN_SRC" <<'PYEOF'
+import sys
+out, u, *srcs = sys.argv[1:]
+own = set()
+for s in srcs:
+    own |= {l.strip() for l in open(s, encoding="utf-8", errors="replace") if l.strip()}
+u = u.lower()
+pieces = {u[i:j] for i in range(len(u)) for j in range(i + 5, len(u) + 1)}
+for line in open(out, encoding="utf-8", errors="replace"):
+    if line.strip() in own:
+        continue
+    low = line.lower()
+    if any(p in low for p in pieces):
+        print("LEAK"); sys.exit(0)
+print("CLEAN")
+PYEOF
+}
+
+# mkpdf_joined OUT: a PDF whose text layer holds the name only across two lines
+mkpdf_joined() {
+  python3 -I - "$1" "$U" <<'PYEOF'
+import sys
+out, u = sys.argv[1], sys.argv[2]
+body = ("BT /F1 12 Tf 10 70 Td (/home/%s) Tj 0 -20 Td (%s/joined) Tj ET" % (u[:3], u[3:])).encode()
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 100] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(body) + body + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"]
+pdf = b"%PDF-1.4\n"
+offs = []
+for i, o in enumerate(objs, 1):
+    offs.append(len(pdf)); pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+x = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+pdf += b"".join(b"%010d 00000 n \n" % o for o in offs)
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+open(out, "wb").write(pdf)
+PYEOF
+}
+
 case_setup() { # case_setup <name> <repo>
   local n="$1" d="$2"
   case "$n" in
-    clean|ctl_name_ignored|ctl_rc_lie|ctl_posjson_garbage|ctl_pos_missing_form|ctl_golden_fires|ctl_rc1_lie_clean|ctl_pos_no_symlink) : ;;
+    clean|ctl_name_ignored|ctl_rc_lie|ctl_posjson_garbage|ctl_pos_missing_form|ctl_golden_fires|ctl_rc1_lie_clean|ctl_pos_no_symlink|ctl_pos_no_joined|ctl_pos_no_pdftext) : ;;
     exact|ctl_rc0_lie_leak) wr "$d" a.md "see /home/$U/Projects/x" ;;
     prefix) wr "$d" a.md "host /home/$P5/Factory/x" ;;
     encoded) wr "$d" a.txt "-home-$U-Projects-c" ;;
@@ -224,7 +296,7 @@ $U/vasic is a forge handle; package net.$U.factory; user:$U, kernel
 /home/${U}x/y /homeless/$U build$U@ci x.$U@y ci-$U@z /tmp/${U}x home_${U}x nohome-$U
 Accepted publickey for $U from 10.0.0.2 port 22
 -rw-r--r-- 1 $U $U 10 Dec 1 x
-['', 'opt', '$U']" ;;
+['', 'opt', '$U'] ~${U}x" ;;
     excluded_ok) wr "$d" docs/qa/ev/log.txt "/home/$U/x"
       excl "$d" $'docs/qa/ev/*\thash-recorded evidence\tCON-584' ;;
     excluded_no_reason) wr "$d" docs/qa/ev/log.txt "/home/$U/x"
@@ -240,7 +312,7 @@ Accepted publickey for $U from 10.0.0.2 port 22
     unreadable|s_unreadable) # staged first: git cannot index a file it cannot read
       wr "$d" a.md "nothing here"; git -C "$d" add -A >/dev/null 2>&1; chmod 000 "$d/a.md"; return 0 ;;
     s_mask_two) wr "$d" a.md 'a /home/'"$U"'/x and C:\Users\'"$U"'\y' ;;
-    s_maskdb_engine|s_maskdb_plain) python3 -I -c 'import sys, sqlite3
+    s_maskdb_engine|s_maskdb_plain|s_maskdb_hardlink) python3 -I -c 'import sys, sqlite3
 c = sqlite3.connect(sys.argv[1]); p = "/home/%s/x" % sys.argv[3]
 if sys.argv[2] == "s_maskdb_engine":
     c.execute("create table items (body text)"); c.execute("create table item_history (evidence_path text)")
@@ -257,7 +329,43 @@ c.commit(); c.close()' "$d/a.db" "$n" "$U" ;;
     # mask-files must never write through a link: the leaf (a.md) or a parent directory (sub)
     s_mask_symlink) wr "$d/.." outside.md "/home/$U/x"; ln -s ../outside.md "$d/a.md" ;;
     s_mask_parent_link) wr "$d/.." outdir/a.md "/home/$U/x"; ln -s ../outdir "$d/sub" ;;
-    s_missing_value|s_unknown_opt|s_files_from_missing|s_help) : ;;
+    s_missing_value|s_unknown_opt|s_files_from_missing|s_help|s_scan_empty|gate_tmp_clean) : ;;
+    # round 4: the ctx window and the HIT label must never print a fragment of the name
+    ctx_two_prefix) wr "$d" a.md "/home/$P5/a and /home/$P5/b" ;;
+    ctx_edge) wr "$d" a.md "see /home/$U/x and then some words $U trailing" ;;
+    label_prefix) wr "$d" "docs/home/$P5/n.md" "nothing here" ;;
+    # round 4: one separator normaliser for every path form (R3-5)
+    home_dslash) wr "$d" a.md "see /home//$U/x" ;;
+    home_dot) wr "$d" a.md "see /home/./$U/x" ;;
+    tmp_private_p5) wr "$d" a.txt "dir /tmp/.private/$P5/tmp.Ab12Cd" ;;
+    tmp_private_full) wr "$d" a.txt "dir /tmp/.private/$U/w" ;;
+    # the name only once the pdftotext lines are joined (two text lines split the name)
+    pdf_joined) mkpdf_joined "$d/a.pdf" ;;
+    # R3-7: a path git would quote (non-ASCII) must still be scanned
+    nonascii_name) wr "$d" "docs/caf"$'\xc3\xa9'".md" "/home/$U/x" ;;
+    # a submodule gitlink is not a file and must not make the scan BLIND
+    # The gitlink is added AFTER the common `git add -A` (which would stage its
+    # removal, since `sub` is not in the worktree) and its presence is asserted,
+    # so the case cannot pass vacuously (round 4: R4j first SURVIVED this way).
+    gitlink)
+      wr "$d" a.md "nothing here"; git -C "$d" add -A >/dev/null 2>&1
+      git -C "$d" update-index --add --cacheinfo 160000,1234567890123456789012345678901234567890,sub >/dev/null 2>&1
+      git -C "$d" ls-files -s -- sub | grep -q '^160000 ' || return 9
+      return 0 ;;
+    ambient_env) wr "$d" a.md "see /home/$U/x" ;;
+    # an exclusion row whose files hold no hit hides nothing today and a leak tomorrow
+    excluded_clean_row) wr "$d" docs/qa/ev/log.txt "clean"
+      excl "$d" $'docs/qa/ev/*\thash-recorded evidence\tCON-584' ;;
+    s_scan_missing) wr "$d" a.md "nothing here" ;;
+    s_mask_hardlink|s_mask_mode) wr "$d" a.md "see /home/$U/x" ;;
+    s_mask_excl|s_mask_excl_dot|s_mask_excl_abs) wr "$d" docs/qa/ev/log.txt "/home/$U/x"
+      excl "$d" $'docs/qa/ev/*\thash-recorded evidence\tCON-584' ;;
+    s_mask_binary) wr "$d" a.pdf $'%PDF-1.4\n1 0 obj << /T (/home/'"$U"$'/x) >> endobj\nstartxref\n9\n%%EOF' ;;
+    s_maskdb_residue) python3 -I -c 'import sys, sqlite3
+c = sqlite3.connect(sys.argv[1]); c.execute("create table notes (v text)")
+for i in range(40):
+    c.execute("insert into notes values (?)", ("/home/%s/x%d " % (sys.argv[2], i) + "f" * 300,))
+c.commit(); c.close()' "$d/a.db" "$U" ;;
     *) return 9 ;;
   esac
   git -C "$d" add -A >/dev/null 2>&1
@@ -291,6 +399,11 @@ run_case() {
       scan_cmd "$tools" mask-db "$d/a.db" >"$out" 2>&1; rc=$?
       h1="$(sha256sum <"$d/a.db")"
       if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
+    s_maskdb_hardlink) # the backup shares the inode; it must keep its bytes
+      ln "$d/a.db" "$w/backup.db"; h0="$(sha256sum <"$w/backup.db")"
+      scan_cmd "$tools" mask-db "$d/a.db" >"$out" 2>&1; rc=$?
+      h1="$(sha256sum <"$w/backup.db")"
+      if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
     s_maskdb_plain)
       scan_cmd "$tools" mask-db "$d/a.db" >"$out" 2>&1; rc=$?
       scan_cmd "$tools" scan --root "$d" a.db >>"$out" 2>&1; rc="${rc}s$?" ;;
@@ -302,13 +415,52 @@ run_case() {
       scan_cmd "$tools" mask-files --root "$d" "$f" >"$out" 2>&1; rc="m$?"
       h1="$(sha256sum <"$t")"
       if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
+    ambient_env) HELIX_LOCAL_USER=zqxwrongname gate_cmd "$tools" "$d" >"$out" 2>&1; rc=$? ;;
+    gate_tmp_clean)
+      mkdir -p "$w/gt"; TMPDIR="$w/gt" gate_cmd "$tools" "$d" >"$out" 2>&1; rc=$?
+      if [ -z "$(ls -A "$w/gt")" ]; then rc="${rc}e"; else rc="${rc}n"; fi ;;
+    s_scan_empty) : >"$d/empty.list"
+      scan_cmd "$tools" scan --root "$d" --files-from "$d/empty.list" >"$out" 2>&1; rc=$? ;;
+    s_scan_missing) scan_cmd "$tools" scan --root "$d" a.md none.md >"$out" 2>&1; rc=$? ;;
+    s_mask_hardlink)
+      ln "$d/a.md" "$w/backup.md"; h0="$(sha256sum <"$w/backup.md")"
+      scan_cmd "$tools" mask-files --root "$d" a.md >"$out" 2>&1; rc="m$?"
+      h1="$(sha256sum <"$w/backup.md")"
+      if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi
+      if grep -qi -- "$U" "$d/a.md"; then rc="${rc}l1"; else rc="${rc}l0"; fi ;;
+    s_mask_mode)
+      chmod 640 "$d/a.md"
+      scan_cmd "$tools" mask-files --root "$d" a.md >"$out" 2>&1; rc="m$?"
+      rc="${rc}p$(stat -c %a "$d/a.md")" ;;
+    s_mask_excl|s_mask_excl_dot|s_mask_excl_abs)
+      case "$n" in s_mask_excl) f=docs/qa/ev/log.txt ;; s_mask_excl_dot) f=./docs/qa/ev/log.txt ;;
+        *) f="$d/docs/qa/ev/log.txt" ;; esac
+      h0="$(sha256sum <"$d/docs/qa/ev/log.txt")"
+      scan_cmd "$tools" mask-files --root "$d" --exclusions "$d/docs/security/local_path_mask_exclusions.tsv" "$f" >"$out" 2>&1; rc="m$?"
+      h1="$(sha256sum <"$d/docs/qa/ev/log.txt")"
+      if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
+    s_mask_binary)
+      h0="$(sha256sum <"$d/a.pdf")"
+      scan_cmd "$tools" mask-files --root "$d" a.pdf >"$out" 2>&1; rc="m$?"
+      h1="$(sha256sum <"$d/a.pdf")"
+      if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
+    s_maskdb_residue) # the library default here may be secure_delete=1; force 0 (SQLite's upstream default)
+      HELIX_LOCAL_USER="$U" python3 -I -c 'import importlib.util, sqlite3, sys
+spec = importlib.util.spec_from_file_location("lups", sys.argv[1]); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m); orig = sqlite3.connect
+def conn(*a, **k):
+    x = orig(*a, **k); x.execute("pragma secure_delete=0"); return x
+sqlite3.connect = conn
+sys.exit(m.main(["mask-db", sys.argv[2]]))' "$tools/$SCAN_REL" "$d/a.db" >"$out" 2>&1; rc=$?
+      if python3 -I -c 'import sys; sys.exit(0 if sys.argv[2].lower().encode() in open(sys.argv[1], "rb").read().lower() else 1)' "$d/a.db" "$U"
+      then rc="${rc}r1"; else rc="${rc}r0"; fi ;;
     *) gate_cmd "$tools" "$d" >"$out" 2>&1; rc=$? ;;
   esac
   if [ -n "${WHY[$n]:-}" ]; then
     if grep -qF -- "${WHY[$n]}" "$out"; then rc="$rc~why"; else rc="$rc~other"; fi
   fi
-  # the synthetic name must never be printed
-  grep -qi -- "$U" "$out" && rc="$rc+leak"
+  # neither the synthetic name nor any 5+ character piece of it may be printed
+  [ "$(leak_check "$out")" = CLEAN ] || rc="$rc+leak"
   chmod -R u+rwX "${w:?}" 2>/dev/null
   echo "$rc"
 }
@@ -318,7 +470,7 @@ expected_of() { local c; for c in $CASES; do [ "${c%%:*}" = "$1" ] && { echo "${
 # ── mutants: id@@file@@hint-cases@@old@@new (file: gate or scanner) ───────
 # old and new are exact source strings; @@ occurs in none of them.
 MUTANTS=$(cat <<'EOF_MUT'
-M1_drop_prefix_form@@scanner@@prefix@@    ("prefix", r"(?<![" + WORDCH + r"])home/(?P<u>{P})(?![" + WORDCH + r"])"),@@
+M1_drop_prefix_form@@scanner@@prefix@@    ("prefix", r"(?<![" + WORDCH + r"])home{SL}(?P<u>{P})(?![" + WORDCH + r"])"),@@
 M2_no_sqlite_layer@@scanner@@sqlite@@if buf.startswith(b"SQLite format 3\x00"):@@if False:
 M3_exclude_everything@@scanner@@exact@@    return any(fnmatch.fnmatchcase(rel, g) for g in globs)@@    return True
 M4_no_stale_check@@scanner@@stale_row@@    return 1 if (hits or stale) else 0@@    return 1 if hits else 0
@@ -327,7 +479,7 @@ M6_no_utf16_layer@@scanner@@utf16@@        if self.u16 in low:@@        if False
 M7_reason_optional@@scanner@@excluded_no_reason@@if len(parts) < 3 or not all(p.strip() for p in parts[:3]):@@if len(parts) < 3:
 M8_gate_blind_is_pass@@gate@@bad_zip@@  *) blind "scanner rc=$src@@  *) echo "VERDICT: PASS"; exit 0; blind "scanner rc=$src
 M9_case_sensitive@@scanner@@mixedcase@@        out.append((name, re.compile(rx, re.I)))@@        out.append((name, re.compile(rx)))
-M10_gate_ignores_exclusions@@gate@@excluded_ok@@ --exclusions "$EXCL" --files-from "$TMPD/files.list"@@ --files-from "$TMPD/files.list"
+M10_gate_ignores_exclusions@@gate@@excluded_ok@@ --exclusions "$EXCL" --files-from0 "$TMPD/files.list"@@ --files-from0 "$TMPD/files.list"
 M11_no_pdf_text_layer@@scanner@@pdf_text@@        if buf.startswith(b"%PDF"):@@        if False:
 M12_no_zip_layer@@scanner@@docx@@        if buf[:4] == b"PK\x03\x04":@@        if False:
 RA_no_xz_layer@@scanner@@xz@@(b"\xfd7zXZ\x00", lzma.decompress)@@(b"\xfd7zXZ\x01", lzma.decompress)
@@ -352,7 +504,7 @@ N12_gate_form_check_off@@gate@@ctl_pos_missing_form@@miss = [n for n in need if 
 N13_gate_agree_check_off@@gate@@ctl_rc0_lie_leak@@  0|1) [ "$agree" = "AGREE" ] || blind@@  0|1) true || blind
 N14_gate_agree_rc1_relaxed@@gate@@ctl_rc1_lie_clean@@ok = (rc == "0" and h == 0 and st == 0) or (rc == "1" and (h > 0 or st > 0))@@ok = (rc == "0" and h == 0 and st == 0) or (rc == "1")
 N15_maskdb_engine_guard_off@@scanner@@s_maskdb_engine@@    if {"items", "item_history"} <= tabs:@@    if False:
-N16_label_not_masked@@scanner@@zipname@@        return self.mask_rx.sub("<USER>", label)@@        return label
+N16_label_not_masked@@scanner@@zipname@@        return self.label_rx.sub("<USER>", label)@@        return label
 N17_gate_check_fail_open@@gate@@ctl_posjson_garbage@@[ "$check" = "CHECKED" ] || blind@@[ "${check#MISSING}" = "$check" ] || blind
 N18_no_path_layer@@scanner@@path_name@@        for name, s, e in sc.hits_text(rel):@@        for name, s, e in []:
 N19_gate_negname_rc_any@@gate@@ctl_name_ignored@@[ "$nrc" -eq 0 ] || blind@@[ "$nrc" -ge 0 ] || blind
@@ -361,14 +513,39 @@ N21_windows_single_backslash@@scanner@@windows_json@@Users\\{1,2}(?P<u>{N})@@Use
 N22_no_html_sol@@scanner@@html_sol@@&#[xX]0*2[Ff];|&sol;)@@&#[xX]0*2[Ff];)
 N23_split_home_only@@scanner@@split_media@@['"](?:home|Users|media)['"]@@['"](?:home)['"]
 N24_exclusion_id_unchecked@@scanner@@excluded_bad_id@@    if not re.fullmatch(r"[A-Z]{2,}-\d+", parts[2].strip()):@@    if False:
-N25_mnt_direct_only@@scanner@@mnt_volume@@mnt/(?:[^/\\\s]{1,64}/)?(?P<u>{F})@@mnt/(?P<u>{F})
+N25_mnt_direct_only@@scanner@@mnt_volume@@mnt{SL}(?:[^/\\\s]{1,64}{SL})?(?P<u>{F})@@mnt{SL}(?P<u>{F})
 N26_url_single_depth@@scanner@@url_double@@%(?:25)*2[Ff]home%(?:25)*2[Ff]@@%2[Ff]home%2[Ff]
 N27_gate_rc1_is_pass@@gate@@exact@@  1) echo "VERDICT: FAIL"; exit 1 ;;@@  1) echo "VERDICT: PASS"; exit 0 ;;
 N28_no_symlink_layer@@scanner@@symlink_leak@@                buf = os.fsencode(os.readlink(p))@@                buf = b""
 N29_mask_follows_symlink@@scanner@@s_mask_symlink@@        if os.path.islink(p):  # never write through a link@@        if False:
-N30_mask_outside_root_allowed@@scanner@@s_mask_parent_link@@        if real != top and not real.startswith(top.rstrip(os.sep) + os.sep):@@        if False:
+N30_mask_outside_root_allowed@@scanner@@s_mask_parent_link@@    if parent != top and not parent.startswith(top.rstrip(os.sep) + os.sep):@@    if False:
 N31_gate_find_files_only@@gate@@symlink_nogit@@\( -type f -o -type l \)@@-type f
 N32_gate_symlink_control_off@@gate@@ctl_pos_no_symlink@@    miss.append("layer:symlink")@@    pass
+RV2_ctx_form_mask_off@@scanner@@ctx_two_prefix@@        for x, y in self.mask_spans(text[wa:wb]):@@        for x, y in []:
+RV3_maskfiles_ignores_exclusions@@scanner@@s_mask_excl@@        if excluded(nr, globs):@@        if False:
+RV4_no_scanned_zero_guard@@scanner@@s_scan_empty@@    if scanned == 0:@@    if False:
+RV5_no_pdftotext_joined@@scanner@@pdf_joined@@, ("pdftotext-joined", re.sub(r"[\s\x0c]+", "", t))):@@,):
+RV7_excluded_not_scanned@@scanner@@excluded_ok@@            sc.scan_bytes(rel_lab, buf, lambda *a: n0.append(a), fp)@@            pass
+RV8_tilde_no_lookahead@@scanner@@golden_false@@    ("tilde", r"~(?P<u>{F})(?![" + WORDCH + r"])"),@@    ("tilde", r"~(?P<u>{F})"),
+RV9_gate_keeps_fixtures@@gate@@gate_tmp_clean@@trap cleanup EXIT@@true
+RV10_gate_reads_ambient_name@@gate@@ambient_env@@export HELIX_LOCAL_USER="$LU"@@export HELIX_LOCAL_USER="${HELIX_LOCAL_USER:-$LU}"
+R4a_mask_writes_in_place@@scanner@@s_mask_hardlink@@            write_atomic(p, new.encode("utf-8"), st)@@            fd = os.open(p, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW); os.write(fd, new.encode("utf-8")); os.close(fd)
+R4b_mask_mode_not_kept@@scanner@@s_mask_mode@@        os.chmod(tmp, stat.S_IMODE(st.st_mode))@@        pass
+R4c_mask_exclusion_lexical@@scanner@@s_mask_excl_dot,s_mask_excl_abs@@        if excluded(nr, globs):@@        if excluded(rel, globs):
+R4d_label_full_name_only@@scanner@@label_prefix@@        return self.label_rx.sub("<USER>", label)@@        return self.mask_rx.sub("<USER>", label)
+R4e_ctx_cut_before_mask@@scanner@@ctx_edge@@        pad = len(self.user) + 64@@        pad = 0
+R4f_no_separator_normaliser@@scanner@@home_dslash@@SL = r"/+(?:\./+)*"@@SL = r"/"
+R4g_tmp_no_middle_segment@@scanner@@tmp_private_full@@tmp{SL}(?:[^/\\\s]{1,64}{SL})?(?P<u>{N})@@tmp{SL}(?P<u>{N})
+R4h_tmp_full_name_only@@scanner@@tmp_private_p5@@{1,64}{SL})?(?P<u>{N})@@{1,64}{SL})?(?P<u>{F})
+R4i_missing_path_skipped@@scanner@@s_scan_missing@@            raise Blind("listed path missing or not a regular file: " + sc.safe(rel))@@            continue
+R4j_gate_gitlink_kept@@gate@@gitlink@@ if x and not x.startswith(b"160000 ")@@ if x
+R4k_gate_list_not_nul@@gate@@nonascii_name@@git -C "$ROOT" ls-files -z --format='%(objectmode) %(path)'@@git -C "$ROOT" ls-files --format='%(objectmode) %(path)' | tr '\n' '\0'
+R4l_stale_zero_hit_off@@scanner@@excluded_clean_row@@    stale = [g for g in globs if g not in used or ghits[g] == 0]@@    stale = [g for g in globs if g not in used]
+R4m_no_secure_delete@@scanner@@s_maskdb_residue@@    con.execute("pragma secure_delete=ON")@@    pass
+R4n_binary_not_skipped@@scanner@@s_mask_binary@@        if buf.startswith(BINARY_MAGICS) or b"\0" in buf:@@        if False:
+R4o_gate_joined_control_off@@gate@@ctl_pos_no_joined@@        "joined.pdf": lambda h: h["layer"] == "pdftotext-joined",@@
+R4q_maskdb_hardlink_allowed@@scanner@@s_maskdb_hardlink@@    if nl > 1:@@    if False:
+R4p_gate_pdftext_any_layer@@gate@@ctl_pos_no_pdftext@@        "doc.pdf": lambda h: h["layer"] == "pdftotext",@@        "doc.pdf": lambda h: h["layer"].startswith("pdftotext"),
 EOF_MUT
 )
 
@@ -396,10 +573,20 @@ run_mutant() {
 mt_init() {
   command -v git >/dev/null && command -v python3 >/dev/null && command -v pdftotext >/dev/null \
     || { echo "HARNESS-BLIND: git, python3 and pdftotext are required"; return 2; }
+  # the gate must never read the name from the environment (R2-6); the harness
+  # does not either, so an ambient value cannot steer any case
+  unset HELIX_LOCAL_USER
   MT_W="$(mktemp -d "${TMPDIR:-/tmp}/cm_nlup_mt.XXXXXX")" || return 2
   mkdir -p "$MT_W/tmp" "$MT_W/r" "$MT_W/m"
   export TMPDIR="$MT_W/tmp"
   mktools "$MT_W/base"
+  # control needles of the leak check itself (§11.4.273): a 5-character piece must be
+  # found, a clean line must not, and a verbatim help line of the scanner is a carrier
+  printf 'x home/%s/ y\n' "$P5" >"$MT_W/lk.pos"; printf 'clean\n' >"$MT_W/lk.neg"
+  grep -m1 'fixtures DIR' "$SCAN_SRC" >"$MT_W/lk.car"
+  [ "$(leak_check "$MT_W/lk.pos")" = LEAK ] && [ "$(leak_check "$MT_W/lk.neg")" = CLEAN ] \
+    && [ -s "$MT_W/lk.car" ] && [ "$(leak_check "$MT_W/lk.car")" = CLEAN ] \
+    || { echo "HARNESS-BLIND: leak check control needles misbehaved"; return 2; }
   # base fixtures (containers and byte layers) from the unmutated scanner
   scan_cmd "$MT_W/base" fixtures "$MT_W/fx" >/dev/null 2>&1 \
     || { echo "HARNESS-BLIND: fixture writer failed"; return 2; }
