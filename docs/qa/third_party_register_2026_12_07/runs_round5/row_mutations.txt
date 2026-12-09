@@ -1,0 +1,23 @@
+row sha256=5454011e9e9b792e644abef42892e7c050bbd042d6d2929e48e39bbbcdd4370c
+test sha256=8bcd1e085694f53326988f47a2bf5408e7731412782e6c2746adcfb8510c5ae0
+mutant RM1_heading_always_present: test exit=1 CAUGHT; failing cases: anchor absent, register clean; Constitution.md mentions 11.4.305 but has no heading
+mutant RM2_summary_line_dropped: test exit=1 CAUGHT; failing cases: anchor present, register clean
+mutant RM3_skip_exits_0: test exit=1 CAUGHT; failing cases: anchor absent, register clean; Constitution.md mentions 11.4.305 but has no heading
+mutant RM4_skip_code_outside_set: test exit=1 CAUGHT; failing cases: anchor absent, register clean; Constitution.md mentions 11.4.305 but has no heading
+mutant RM5_blind_accepted_with_heading: test exit=1 CAUGHT; failing cases: double: exit 2 with a PASS-OFFLINE verdict
+mutant RM6_checker_lines_unprefixed: test exit=1 CAUGHT; failing cases: anchor present, register clean
+mutant RM7_fail_lines_ignored: test exit=1 CAUGHT; failing cases: double: a FAIL line with PASS-OFFLINE; double: the FAIL line on stderr only
+mutant RM8_controls_ignored: test exit=1 CAUGHT; failing cases: double: only 3 controls ok
+mutant RM9_closed_set_emptied: test exit=1 CAUGHT; failing cases: the row's closed SKIP code set equals scripts/run_full_suite.sh's (7 vs 7 codes)
+mutant RM10_missing_constitution_ignored: test exit=1 CAUGHT; failing cases: double: Constitution.md missing with the anchor-absent verdict
+mutant RM11_skip_reason_dropped: test exit=1 CAUGHT; failing cases: anchor absent, register clean; Constitution.md mentions 11.4.305 but has no heading
+mutant RM12_fail_row_exits_0: test exit=1 CAUGHT; failing cases: anchor present, cited file changed; anchor absent, cited file changed; Constitution.md missing; anchor heading present, clause (F) renamed; a tracked file equal to the path-negative needle; double: heading absent, anchor BLIND without 'every other check passed'; double: heading absent, exit 3 with the anchor-absent verdict; double: PASS-OFFLINE first and FAIL last; double: a FAIL line with PASS-OFFLINE; double: the FAIL line on stderr only; double: exit 2 with a PASS-OFFLINE verdict; double: only 3 controls ok; double: Constitution.md missing with the anchor-absent verdict
+mutant RN1_heading_grep_unanchored: test exit=1 CAUGHT; failing cases: Constitution.md mentions 11.4.305 but has no heading
+mutant RN2_heading_grep_prefix: test exit=1 CAUGHT; failing cases: anchor absent, register clean; Constitution.md mentions 11.4.305 but has no heading
+mutant RN3_absent_branch_drops_every_other_check: test exit=1 CAUGHT; failing cases: double: heading absent, anchor BLIND without 'every other check passed'
+mutant RN4_absent_branch_accepts_rc_ge_2: test exit=1 CAUGHT; failing cases: double: heading absent, exit 3 with the anchor-absent verdict
+mutant RN5_first_verdict_line: test exit=1 CAUGHT; failing cases: double: PASS-OFFLINE first and FAIL last
+mutant RN6_fail_pattern_never_matches: test exit=1 CAUGHT; failing cases: double: a FAIL line with PASS-OFFLINE; double: the FAIL line on stderr only
+mutant RN7_checker_stderr_dropped: test exit=1 CAUGHT; failing cases: double: the FAIL line on stderr only
+unmutated: test exit=0 SUMMARY: 17 passed, 0 failed
+RESULT: PASS (every mutant caught or a documented equivalent, control passed)

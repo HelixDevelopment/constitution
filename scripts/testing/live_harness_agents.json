@@ -1,0 +1,35 @@
+{
+  "_note": "Per-agent headless invocation contract for live_agent_harness.py. Every argv form here is UNCONFIRMED: it was NOT checked against the real binaries (running them was out of scope). Before the first live call every help_tokens entry must appear as a word in the output of help_argv, else the agent is BLIND and no model call is made. turn_bound names the flag that limits the agent to one turn / no tools; when it is set, that flag is REQUIRED in the help output (absent => BLIND, review R4). opencode and kimi have no known turn-limit flag: their per-call cost is bounded only by the call timeout and the prompt, which is recorded in every call record (owed operator decision). Spend caps, maximum call counts, approved models and providers live in live_window.json, not here. Placeholders: {bin} {prompt} {model} {provider}. An argv element that is an object {\"if_help\": TOKEN, \"args\": [...]} is included only when TOKEN appeared in the help output.",
+  "pi": {
+    "bin_env": "LH_PI_BIN", "default_bin": "pi",
+    "help_argv": ["{bin}", "--help"], "help_tokens": ["--mode", "--provider", "--model", "--no-tools"],
+    "turn_bound": "--no-tools",
+    "argv": ["{bin}", {"if_help": "--print", "args": ["--print"]}, "--no-tools", "--mode", "json", "--provider", "{provider}", "--model", "{model}", "{prompt}"],
+    "model_source": "pi_settings", "implied_provider": null, "id_keys": ["responseId", "requestId"],
+    "projected_in_tokens": 40000, "projected_out_tokens": 2000, "default_repeats": 3
+  },
+  "opencode": {
+    "bin_env": "LH_OPENCODE_BIN", "default_bin": "opencode",
+    "help_argv": ["{bin}", "run", "--help"], "help_tokens": ["--model", "--format"],
+    "turn_bound": null,
+    "argv": ["{bin}", "run", "--model", "{provider}/{model}", "--format", "json", "{prompt}"],
+    "model_source": "opencode_config", "implied_provider": null, "id_keys": [],
+    "projected_in_tokens": 40000, "projected_out_tokens": 2000, "default_repeats": 3
+  },
+  "kimi": {
+    "bin_env": "LH_KIMI_BIN", "default_bin": "~/.kimi-code/bin/kimi",
+    "help_argv": ["{bin}", "--help"], "help_tokens": ["-p", "--output-format"],
+    "turn_bound": null,
+    "argv": ["{bin}", "-p", "{prompt}", "--output-format", "stream-json", {"if_help": "--model", "args": ["--model", "{model}"]}],
+    "model_source": "kimi_config", "implied_provider": "kimi", "id_keys": [],
+    "projected_in_tokens": 250000, "projected_out_tokens": 2000, "default_repeats": 1
+  },
+  "claude": {
+    "bin_env": "LH_CLAUDE_BIN", "default_bin": "",
+    "help_argv": ["{bin}", "--help"], "help_tokens": ["--output-format", "--model", "--verbose", "--max-turns"],
+    "turn_bound": "--max-turns",
+    "argv": ["{bin}", "-p", "{prompt}", "--output-format", "stream-json", "--verbose", "--model", "{model}", "--max-turns", "1"],
+    "model_source": "claude_fixed", "implied_provider": "anthropic", "default_model": "claude-haiku-4-5", "id_keys": ["message.id"],
+    "projected_in_tokens": 60000, "projected_out_tokens": 2000, "default_repeats": 3
+  }
+}

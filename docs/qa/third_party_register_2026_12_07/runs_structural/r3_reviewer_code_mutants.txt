@@ -1,0 +1,48 @@
+UTC start: 2026-12-08T22:16:55Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: SOURCE_REPO=<vehicle>
+command: python3 -I -B <reviewer-harness>/r2_codemut.py <vehicle>/scripts/upstream_forks <tmp>/r3/codemut_work3
+----
+MD1_amp_at_ok                          CAUGHT   checker-suite rc=1 SUMMARY: passed 283 failed 12 skipped 0
+      | Y1 '&#84;&#80;-10' is refused ('&' outside a code span): exit 3 want 1, needle "'&' outside a code spa
+      | Y1b 'TP&#45;10' is refused ('&' outside a code span): exit 1 want 1, needle "'&' outside a code span"
+      | Y1c 'TP&#x2D;10' is refused ('&' outside a code span): exit 3 want 1, needle "'&' outside a code span"
+MD2_lower_id_ok                        CAUGHT   checker-suite rc=1 SUMMARY: passed 293 failed 2 skipped 0
+      | Y7 lower-case item id 'con-424242' is refused: exit 3 want 1, needle 'lower-case'
+      | Y7b mixed-case item id 'Con-424242' is refused: exit 3 want 1, needle 'lower-case'
+MD3_binding_no_underscore              NEEDLE-COUNT 0 (mutant not applied)
+MD4_binding_match_at_start             NEEDLE-COUNT 0 (mutant not applied)
+MD5_prose_grammar_off                  CAUGHT   checker-suite rc=1 SUMMARY: passed 283 failed 12 skipped 0
+      | T8a bare github path outside a code span: exit 3 want 1
+      | N5 fabricated bare evidence file name in prose: exit 3 want 1
+      | Y5 bare 'x.txt#L4' is refused (prose word grammar): exit 3 want 1, needle 'prose word grammar'
+MD6_codeterm_dotless_ok                NEEDLE-COUNT 0 (mutant not applied)
+MD7_codeterm_slash_ok                  NEEDLE-COUNT 0 (mutant not applied)
+MD8_item_ids_not_in_code_spans         CAUGHT   checker-suite rc=1 SUMMARY: passed 294 failed 1 skipped 0
+      | E8 item id in a code span `CON-424242` fails (kills MD8): exit 3 want 1, needle 'item id CON-424242 is
+MD9_tp_not_in_code_spans               NEEDLE-COUNT 0 (mutant not applied)
+MD10_codeterm_may_name_repo_top        NEEDLE-COUNT 0 (mutant not applied)
+MD11_version_tail_any_word             NEEDLE-COUNT 0 (mutant not applied)
+MD12_dotted_words_skipped              CAUGHT   checker-suite rc=1 SUMMARY: passed 277 failed 18 skipped 0
+      | T8a bare github path outside a code span: exit 3 want 1
+      | N5 fabricated bare evidence file name in prose: exit 3 want 1
+      | Y5 bare 'x.txt#L4' is refused (prose word grammar): exit 3 want 1, needle 'prose word grammar'
+MD13_checker_excepthook_bypasses_sink  CAUGHT   checker-suite rc=1 SUMMARY: passed 294 failed 1 skipped 0
+      | T12d forced exception: traceback through the sink, BLIND: exit 2 want 2, needle 'internal error'
+MR7_open_ro_unquoted                   CAUGHT   checker-suite rc=1 SUMMARY: passed 292 failed 3 skipped 0 | render-test rc=1 SUMMARY: 59 passed, 3 failed
+      | F7 --db path with a hash is opened as that file (no stray file): exit 2, stray ['h']
+      | F7 --db path with a question mark is opened as that file (no stray file): exit 2, stray ['h']
+      | F7 --db path with a percent is opened as that file (no stray file): exit 2, stray []
+MR8_sink_ignored                       CAUGHT   checker-suite rc=1 SUMMARY: passed 293 failed 2 skipped 0 | render-test rc=0 SUMMARY: 62 passed, 0 failed
+      | U3 unknown option carrying an absolute path is redacted: exit 64 want 64
+      | U4 bad --timeout value carrying an absolute path is redacted: exit 64 want 64
+MR9_parser_no_redact                   CAUGHT   checker-suite rc=0 SUMMARY: passed 295 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    cli: unknown option carrying an absolute path exits 64 and is redacted: exit 64: usage: render_registe
+MR10_excepthook_no_redact              CAUGHT   checker-suite rc=0 SUMMARY: passed 295 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    cli: --write with the register missing exits 2 through the sink: exit 2: ad().decode("utf-8")
+MR11_excepthook_exit0                  CAUGHT   checker-suite rc=0 SUMMARY: passed 295 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    cli: --write with the register missing exits 2 through the sink: exit 0:           ~~~~^^
+----
+exit: 0
+UTC end: 2026-12-08T22:34:57Z

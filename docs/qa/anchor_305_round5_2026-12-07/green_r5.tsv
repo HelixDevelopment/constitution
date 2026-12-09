@@ -1,0 +1,364 @@
+lifecycle	contribution	channel	verdict	reason	example_return_path
+blocked-cla	abandoned-unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	abandoned-unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	abandoned-unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	changes-requested	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	changes-requested	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	changes-requested	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	closed-unmerged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	closed-unmerged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	closed-unmerged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	merged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	merged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	merged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	none	fork-pull-request	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+blocked-cla	none	mailing-list-patch	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+blocked-cla	none	review-ref	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+blocked-cla	open	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+blocked-cla	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+blocked-cla	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+blocked-cla	patch-posted	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+blocked-cla	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+blocked-cla	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+blocked-cla	review-open	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	stale	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	stale	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	stale	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	superseded	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	superseded	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	superseded	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+blocked-cla	unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	abandoned-unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	abandoned-unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	abandoned-unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	changes-requested	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	changes-requested	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	changes-requested	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	closed-unmerged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	closed-unmerged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	closed-unmerged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	merged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	merged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	merged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	none	fork-pull-request	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+fork-pinned	none	mailing-list-patch	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+fork-pinned	none	review-ref	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+fork-pinned	open	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+fork-pinned	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+fork-pinned	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+fork-pinned	patch-posted	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+fork-pinned	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+fork-pinned	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+fork-pinned	review-open	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	stale	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	stale	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	stale	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	superseded	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	superseded	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	superseded	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+fork-pinned	unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	abandoned-unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	abandoned-unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	abandoned-unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	changes-requested	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	changes-requested	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	changes-requested	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	closed-unmerged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	closed-unmerged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	closed-unmerged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	merged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	merged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	merged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	none	fork-pull-request	ok	terminal reachable; return w/o operator decision	pin (B)(6) -> (D) return, branch retired
+forked	none	mailing-list-patch	ok	terminal reachable; return w/o operator decision	pin (B)(6) -> (D) return, branch retired
+forked	none	review-ref	ok	terminal reachable; return w/o operator decision	pin (B)(6) -> (D) return, branch retired
+forked	open	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+forked	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+forked	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+forked	patch-posted	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+forked	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+forked	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+forked	review-open	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	stale	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	stale	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	stale	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	superseded	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	superseded	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	superseded	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+forked	unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+operator-replaced-dependency	abandoned-unreadable	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	abandoned-unreadable	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	abandoned-unreadable	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	changes-requested	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	changes-requested	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	changes-requested	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	closed-unmerged	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	closed-unmerged	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	closed-unmerged	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	merged	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	merged	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	merged	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	none	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	none	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	none	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	open	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-replaced-dependency	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-replaced-dependency	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-replaced-dependency	patch-posted	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-replaced-dependency	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-replaced-dependency	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-replaced-dependency	review-open	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	stale	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	stale	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	stale	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	superseded	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	superseded	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	superseded	review-ref	terminal	terminal state (F)	
+operator-replaced-dependency	unreadable	fork-pull-request	terminal	terminal state (F)	
+operator-replaced-dependency	unreadable	mailing-list-patch	terminal	terminal state (F)	
+operator-replaced-dependency	unreadable	review-ref	terminal	terminal state (F)	
+operator-retained-fork	abandoned-unreadable	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	abandoned-unreadable	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	abandoned-unreadable	review-ref	terminal	terminal state (F)	
+operator-retained-fork	changes-requested	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	changes-requested	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	changes-requested	review-ref	terminal	terminal state (F)	
+operator-retained-fork	closed-unmerged	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	closed-unmerged	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	closed-unmerged	review-ref	terminal	terminal state (F)	
+operator-retained-fork	merged	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	merged	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	merged	review-ref	terminal	terminal state (F)	
+operator-retained-fork	none	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	none	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	none	review-ref	terminal	terminal state (F)	
+operator-retained-fork	open	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-retained-fork	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-retained-fork	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-retained-fork	patch-posted	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-retained-fork	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-retained-fork	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-retained-fork	review-open	review-ref	terminal	terminal state (F)	
+operator-retained-fork	stale	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	stale	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	stale	review-ref	terminal	terminal state (F)	
+operator-retained-fork	superseded	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	superseded	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	superseded	review-ref	terminal	terminal state (F)	
+operator-retained-fork	unreadable	fork-pull-request	terminal	terminal state (F)	
+operator-retained-fork	unreadable	mailing-list-patch	terminal	terminal state (F)	
+operator-retained-fork	unreadable	review-ref	terminal	terminal state (F)	
+operator-workaround	abandoned-unreadable	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	abandoned-unreadable	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	abandoned-unreadable	review-ref	terminal	terminal state (F)	
+operator-workaround	changes-requested	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	changes-requested	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	changes-requested	review-ref	terminal	terminal state (F)	
+operator-workaround	closed-unmerged	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	closed-unmerged	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	closed-unmerged	review-ref	terminal	terminal state (F)	
+operator-workaround	merged	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	merged	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	merged	review-ref	terminal	terminal state (F)	
+operator-workaround	none	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	none	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	none	review-ref	terminal	terminal state (F)	
+operator-workaround	open	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-workaround	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-workaround	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-workaround	patch-posted	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-workaround	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-workaround	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+operator-workaround	review-open	review-ref	terminal	terminal state (F)	
+operator-workaround	stale	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	stale	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	stale	review-ref	terminal	terminal state (F)	
+operator-workaround	superseded	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	superseded	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	superseded	review-ref	terminal	terminal state (F)	
+operator-workaround	unreadable	fork-pull-request	terminal	terminal state (F)	
+operator-workaround	unreadable	mailing-list-patch	terminal	terminal state (F)	
+operator-workaround	unreadable	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	abandoned-unreadable	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	abandoned-unreadable	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	abandoned-unreadable	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	changes-requested	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	changes-requested	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	changes-requested	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	closed-unmerged	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	closed-unmerged	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	closed-unmerged	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	merged	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	merged	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	merged	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	none	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	none	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	none	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	open	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+returned-to-mainstream	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+returned-to-mainstream	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+returned-to-mainstream	patch-posted	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+returned-to-mainstream	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+returned-to-mainstream	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+returned-to-mainstream	review-open	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	stale	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	stale	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	stale	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	superseded	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	superseded	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	superseded	review-ref	terminal	terminal state (F)	
+returned-to-mainstream	unreadable	fork-pull-request	terminal	terminal state (F)	
+returned-to-mainstream	unreadable	mailing-list-patch	terminal	terminal state (F)	
+returned-to-mainstream	unreadable	review-ref	terminal	terminal state (F)	
+security-private	abandoned-unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	abandoned-unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	abandoned-unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	changes-requested	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	changes-requested	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	changes-requested	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	closed-unmerged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	closed-unmerged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	closed-unmerged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	merged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	merged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	merged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	none	fork-pull-request	ok	terminal reachable; return w/o operator decision	
+security-private	none	mailing-list-patch	ok	terminal reachable; return w/o operator decision	
+security-private	none	review-ref	ok	terminal reachable; return w/o operator decision	
+security-private	open	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+security-private	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+security-private	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+security-private	patch-posted	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+security-private	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+security-private	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+security-private	review-open	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	stale	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	stale	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	stale	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	superseded	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	superseded	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	superseded	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+security-private	unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-merged	abandoned-unreadable	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	abandoned-unreadable	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	abandoned-unreadable	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	changes-requested	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	changes-requested	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	changes-requested	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	closed-unmerged	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	closed-unmerged	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	closed-unmerged	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	merged	fork-pull-request	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-merged	merged	mailing-list-patch	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-merged	merged	review-ref	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-merged	none	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	none	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	none	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	open	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-merged	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-merged	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-merged	patch-posted	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-merged	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-merged	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-merged	review-open	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	stale	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	stale	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	stale	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	superseded	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	superseded	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	superseded	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	unreadable	fork-pull-request	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	unreadable	mailing-list-patch	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-merged	unreadable	review-ref	scoped-out	upstream-merged is entered only on a merged read-back	
+upstream-pr-open	abandoned-unreadable	fork-pull-request	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	abandoned-unreadable	mailing-list-patch	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	abandoned-unreadable	review-ref	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	changes-requested	fork-pull-request	ok	terminal reachable; return w/o operator decision	read-back closed-unmerged -> (D) return, branch retired
+upstream-pr-open	changes-requested	mailing-list-patch	ok	terminal reachable; return w/o operator decision	read-back closed-unmerged -> (D) return, branch retired
+upstream-pr-open	changes-requested	review-ref	ok	terminal reachable; return w/o operator decision	read-back closed-unmerged -> (D) return, branch retired
+upstream-pr-open	closed-unmerged	fork-pull-request	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-open	closed-unmerged	mailing-list-patch	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-open	closed-unmerged	review-ref	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-open	merged	fork-pull-request	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	merged	mailing-list-patch	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	merged	review-ref	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	none	fork-pull-request	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	none	mailing-list-patch	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	none	review-ref	scoped-out	open row needs an opened contribution; a merged read-back moves the row to upstream-merged; abandoned-unreadable is recorded only by an (E) decision that ends or re-prepares the row	
+upstream-pr-open	open	fork-pull-request	ok	terminal reachable; return w/o operator decision	read-back closed-unmerged -> (D) return, branch retired
+upstream-pr-open	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-open	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-open	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-open	patch-posted	mailing-list-patch	ok	terminal reachable; return w/o operator decision	read-back closed-unmerged -> (D) return, branch retired
+upstream-pr-open	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-open	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-open	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-open	review-open	review-ref	ok	terminal reachable; return w/o operator decision	read-back closed-unmerged -> (D) return, branch retired
+upstream-pr-open	stale	fork-pull-request	ok	terminal reachable; return w/o operator decision	withdraw, read back closed-unmerged ((D)(5)/(E)) -> (D) return, branch retired
+upstream-pr-open	stale	mailing-list-patch	ok	terminal reachable; return w/o operator decision	withdraw, read back closed-unmerged ((D)(5)/(E)) -> (D) return, branch retired
+upstream-pr-open	stale	review-ref	ok	terminal reachable; return w/o operator decision	withdraw, read back closed-unmerged ((D)(5)/(E)) -> (D) return, branch retired
+upstream-pr-open	superseded	fork-pull-request	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-open	superseded	mailing-list-patch	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-open	superseded	review-ref	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-open	unreadable	fork-pull-request	ok	terminal reachable; return w/o operator decision	(D) return, branch owned by a tracked item
+upstream-pr-open	unreadable	mailing-list-patch	ok	terminal reachable; return w/o operator decision	(D) return, branch owned by a tracked item
+upstream-pr-open	unreadable	review-ref	ok	terminal reachable; return w/o operator decision	(D) return, branch owned by a tracked item
+upstream-pr-prepared	abandoned-unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	abandoned-unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	abandoned-unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	changes-requested	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	changes-requested	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	changes-requested	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	closed-unmerged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	closed-unmerged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	closed-unmerged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	merged	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	merged	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	merged	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	none	fork-pull-request	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-prepared	none	mailing-list-patch	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-prepared	none	review-ref	ok	terminal reachable; return w/o operator decision	(D) return, branch retired
+upstream-pr-prepared	open	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-prepared	open	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-prepared	patch-posted	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-prepared	patch-posted	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	patch-posted	review-ref	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-prepared	review-open	fork-pull-request	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-prepared	review-open	mailing-list-patch	scoped-out	opening state of another channel ((F) channel vocabulary)	
+upstream-pr-prepared	review-open	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	stale	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	stale	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	stale	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	superseded	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	superseded	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	superseded	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	unreadable	fork-pull-request	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	unreadable	mailing-list-patch	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	
+upstream-pr-prepared	unreadable	review-ref	scoped-out	no contribution is opened before (B)(8); (I) keeps a security fix off every channel	

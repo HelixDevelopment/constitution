@@ -5,18 +5,6 @@ version: 1.0.0
 
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
-| Field | Value |
-| --- | --- |
-| Revision | 1 |
-| Created | 2026-09-13 |
-| Last modified | 2026-12-05T19:10:37Z |
-| Status | active |
-
-## Table of contents
-
-- [Registration](#registration)
-- [Activation ceiling and similarity](#activation-ceiling-and-similarity)
-
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
@@ -33,6 +21,18 @@ requires_isolation: false
 ---
 
 # Multitrack
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-09-13 |
+| Last modified | 2026-12-05T19:10:37Z |
+| Status | active |
+
+## Table of contents
+
+- [Registration](#registration)
+- [Activation ceiling and similarity](#activation-ceiling-and-similarity)
 
 Automatic multi-track ruler orchestration (§11.4.187): a universal, automatic,
 out-of-the-box, inherited-by-reference engine. One conductor session spawns,

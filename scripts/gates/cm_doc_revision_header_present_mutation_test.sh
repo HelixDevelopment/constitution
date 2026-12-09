@@ -96,6 +96,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 gate="$repo/scripts/gates/cm_doc_revision_header_present.sh"
 engine="$repo/scripts/testing/doc_header_scaffold.py"
+pf_rule="$repo/scripts/testing/pi_frontmatter.py"
 
 pass=0 fail=0
 ok()    { echo "ok     - $1"; pass=$((pass + 1)); }
@@ -140,6 +141,8 @@ run_gate_noex() { bash "$gate" --root "$1" --quiet >/dev/null 2>&1; echo $?; }
 #   mode=with-engine     <shadow>/scripts/{gates/<gate>,testing/doc_header_scaffold.py}
 #   mode=without-engine  <shadow>/scripts/gates/<gate> only
 #   mode=<path>          <shadow>/scripts/gates/<gate> + that file AS the engine
+# With an engine, the engine's shared frontmatter rule (testing/pi_frontmatter.py, loaded
+# from beside the engine) is copied too; without it the engine exits 2 for the wrong reason.
 mk_shadow() {
     local d="$1" src="$2" mode="$3"
     mkdir -p "$d/scripts/gates"
@@ -147,9 +150,11 @@ mk_shadow() {
     case "$mode" in
         without-engine) : ;;
         with-engine)    mkdir -p "$d/scripts/testing"
-                        cp "$engine" "$d/scripts/testing/doc_header_scaffold.py" ;;
+                        cp "$engine" "$d/scripts/testing/doc_header_scaffold.py"
+                        cp "$pf_rule" "$d/scripts/testing/pi_frontmatter.py" ;;
         *)              mkdir -p "$d/scripts/testing"
-                        cp "$mode" "$d/scripts/testing/doc_header_scaffold.py" ;;
+                        cp "$mode" "$d/scripts/testing/doc_header_scaffold.py"
+                        cp "$pf_rule" "$d/scripts/testing/pi_frontmatter.py" ;;
     esac
     echo "$d/scripts/gates/cm_doc_revision_header_present.sh"
 }

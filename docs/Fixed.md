@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-03T22:26:54Z |
+| Revision | 3 |
+| Last modified | 2026-12-09T01:49:23Z |
 
 ## CON-083 — parse_mutation.py had no test; its full-suite excluded note named the wrong importer and a test that does not cover it
 
@@ -1612,20 +1612,6 @@ UNKNOWN: not stated in the report — a reproduction MUST be established before 
 **Acceptance criteria:**
 The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
 
-## CON-651 — The tracker exporter drops the 11.4.44 revision header from the generated summaries
-
-**Status:** Fixed (→ Fixed.md)
-**Type:** Bug
-**Evidence:** docs/mission/v77/evidence/CON-651-closeable-measurement.txt
-**Severity:** Medium
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/mission/v77/evidence/CON-651-closeable-measurement.txt` — red-command `git show 58200c70^:docs/Issues_Summary.md | grep -c '^\*\*Revision:\*\*'` — green-command `grep -c '^\*\*Revision:\*\*' docs/Issues_Summary.md` — env `host git, repository tree at HEAD 7b1b6669` — signature `docs/Issues_Summary.md carries no **Revision:** header line` — updated 2026-12-07T13:33:47Z — by `AI-agent`
-**Investigation:** root-cause-found-with-evidence — root-cause `the tracker export dropped the §11.4.44 revision header from both generated summaries` — evidence `docs/mission/v77/evidence/CON-651-closeable-measurement.txt` — updated 2026-12-07T13:33:47Z — by `AI-agent`
-
-Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the canonical document-sync engine (scripts/reporting/report_item.sh, which invokes the configured sync_command 'scripts/workable-items/bin/workable-items export --db docs/workable_items.db --out-dir docs --no-formats') regenerated docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44 header: the committed versions began '# Issues_Summary' then '**Revision:** 23' and '**Last modified:** 2026-12-04T21:39:08Z' (and '# Fixed_Summary' with Revision 17), and after the export those two lines were gone (git diff HEAD~1 -- docs/Fixed_Summary.md shows exactly '-**Revision:** 17 / -**Last modified:** ...' as the only removals). docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is specific to the two SUMMARY generators, not to the exporter as a whole. Consequences: §11.4.44 requires every IN-scope tracked Markdown document to carry the header, and §11.4.53/§11.4.19 make these summaries mandatory companions regenerated on every change — so the canonical, mandated path (regenerate from the DB) produces a document that violates a pre-build gate, and the only way to keep the gate green is to hand-author a header the generator will strip again on the next run. scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED with 'no §11.4.44 Revision header within the first 40 lines — nothing written (this script never creates a header)'. Fix: make the summary generation emit the header (revision carried forward and incremented, timestamp set at generation), so that regeneration is idempotent with respect to §11.4.44; add a paired regression test that runs the export twice and asserts the header survives with a rising revision; and add the header assertion to the summary generator's own gate rather than relying on a downstream check. Acceptance: the export, run twice on the same tree, leaves both summaries with a §11.4.44 header and a strictly increasing Revision, and no human hand-edit is needed to keep the pre-build sweep green.
-
-**Affected scope / file-scope manifest:**
-scripts/workable-items (export/summary generator); docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test; the summary gate
-
 ## CON-652 — full-suite tree_ident: the submodule foreach command became TWO argv entries in a lint change, so every checkout with an initialised submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10, never a 11.4.40 retest)
 
 **Status:** Fixed (→ Fixed.md)
@@ -1854,4 +1840,21 @@ What: four negative checks in tests/security (test_github_actions_inventory_disa
 **Investigation:** root-cause-found-with-evidence — root-cause `class H was decided on the expansion at the delete site, so ${HOME:?} laundered a tainted HOME assignment; fixed in 1aabae51 by deciding class H on the assignment` — evidence `docs/mission/v78/evidence/CON-674-class-H-HOME-guarded-STALE.txt` — updated 2026-12-07T18:28:30Z — by `AI`
 
 The class-H exemption is decided by the guard on the expansion AT the delete site, so ${HOME:?} clears a finding that the tainted assignment created: ${VAR:?} proves the value is non-empty, never that it is safe. Measured at HEAD with the pristine guard: W="$2"; export HOME="$W/home"; rm -rf "${HOME:?}" returns rc=0 ALLOW while the same payload with rm -rf "$HOME" returns rc=2 BLOCK. test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61 fail=4: incident replay bash, incident replay Write, incident via heredoc, taint layer H+V neutered). Evidence: docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt
+
+## CON-2009 — Candidate refuted: Pi does not default to a Fable model; the fable ids are only entries of Pi's built-in model catalog
+
+**Status:** Obsolete (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+**Severity:** Medium
+**Reproduction:** not-reproducible-with-evidence — UNREPRODUCED — surface host-only — evidence `docs/qa/third_party_register_2026_12_07/pi_default_model.txt` — red-command `read defaultModel from ~/.pi/agent/settings.json and count 'fable' in settings.json and models.json; pi --list-models fable` — signature `Pi's configured default model is a fable id` — updated 2026-12-08T05:10:36Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+**Investigation:** closed-no-defect — root-cause `No defect: the default is fcm-openrouter / nvidia/nemotron-3.5-super-vl:free and neither settings.json nor models.json names fable (positive control defaultModel 1 hit, fabricated needle 0); the fable ids are Pi built-in catalog entries` — evidence `docs/qa/third_party_register_2026_12_07/pi_default_model.txt` — updated 2026-12-08T05:10:36Z — by `subagent tp-register round 2 (claude-opus-5-5)`
+**Obsolete-Details:** Since: 2026-12-08; Reason: not-reproducible; Superseding-item: none; Triple-check evidence: docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+
+The candidate said Pi 1.8.0 used or defaulted to a Fable model. Measured: ~/.pi/agent/settings.json sets defaultProvider fcm-openrouter and defaultModel nvidia/nemotron-3.5-super-vl:free and has 0 'fable' hits (positive control defaultModel 1 hit, fabricated needle 0); ~/.pi/agent/models.json has 0 'fable' hits; `pi --list-models fable` lists catalog entries (anthropic claude-fable-5, -5-1, -5-2 and OpenRouter ids), which are catalog data, not a selection. No defect. Candidate TP-08 of docs/third_party/upstream_fork_register.md.
+
+**Affected scope / file-scope manifest:**
+host Pi 1.8.0 configuration
+
+**Register row:** TP-08 in `docs/third_party/upstream_fork_register.md`
 

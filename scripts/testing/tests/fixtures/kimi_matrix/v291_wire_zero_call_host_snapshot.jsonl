@@ -1,0 +1,2 @@
+{"created_at": 1796759716528, "min_protocol_version": "1.5", "protocol_version": "1.5", "type": "metadata"}
+{"agentId": "main", "enabledNames": ["canary_tool"], "hash":"SCRUBBED", "serverName": "kmcanary", "time": 1796759716637, "type": "mcp.tools_discovered"}

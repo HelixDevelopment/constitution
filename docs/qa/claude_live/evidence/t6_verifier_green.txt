@@ -1,0 +1,53 @@
+PASS: F1 golden good: chdir then relative ./true (want clean; got rules=[] blind=[] execs=['/usr/bin/sh', '/usr/bin/true'])
+PASS: F2 execveat AT_EMPTY_PATH of the real binary through an fd (RP3b) (want B2; got rules=['B2'] blind=[] execs=['/opt/claude/claude', '/usr/bin/sh'])
+PASS: F3 execveat AT_FDCWD relative after chdir resolves (allowed) (want clean; got rules=[] blind=[] execs=['/usr/bin/sh', '/usr/bin/true'])
+PASS: F4 execveat relative to a decorated dirfd (outside allowlist) (want B1; got rules=['B1'] blind=[] execs=['/opt/other/tool', '/usr/bin/sh'])
+PASS: F5 execveat on an undecorated fd fails closed (want B4; got rules=['B4'] blind=[] execs=['/usr/bin/sh'])
+PASS: F6 relative exec with unknown cwd fails closed (want B4; got rules=['B4'] blind=[] execs=['/usr/bin/sh'])
+PASS: F7 exec outside the allowlist (want B1; got rules=['B1'] blind=[] execs=['/opt/tool/bin/t', '/usr/bin/sh'])
+PASS: F8 successful open of a native dir file (want B3; got rules=['B3'] blind=[] execs=['/usr/bin/sh'])
+PASS: F9 failed probe of a native dir is a probe, not a breach (want clean+probe; got rules=[] blind=[] execs=['/usr/bin/sh'])
+PASS: F10 symlink to a native dir (RP6/RV5-5) (want B3; got rules=['B3'] blind=[] execs=['/usr/bin/sh'])
+PASS: F11 rename whose SECOND path is native (RV5-10) (want B3; got rules=['B3'] blind=[] execs=['/usr/bin/sh'])
+PASS: F12 truncated argv of the real binary counts as beyond (RV5-9) (want B2; got rules=['B2'] blind=[] execs=['/opt/claude/claude', '/usr/bin/sh'])
+PASS: F13 memfd exec (unbound) is a breach (NEW-5b) (want B5; got rules=['B5'] blind=[] execs=['/memfd:x', '/usr/bin/sh'])
+PASS: F14a /proc/self/exe while the real binary is bound (want B5; got rules=['B5'] blind=[] execs=['/proc/self/exe', '/usr/bin/sh'])
+PASS: F14b /proc/self/exe without the real binary bound is allowed (want clean; got rules=[] blind=[] execs=['/proc/self/exe', '/usr/bin/sh'])
+PASS: F15 unparsable exec line is BLIND (want blind; got rules=[] blind=['pid 100: unparsable exec line: execve("/usr/bin/x", ["x"], 0x1 = 0 junk('] execs=['/usr/bin/sh'])
+PASS: F16a unfinished/resumed exec is paired (want clean; got rules=[] blind=[] execs=['/usr/bin/sh', '/usr/bin/true'])
+PASS: F16b unfinished exec never resumed is BLIND (want blind; got rules=[] blind=['pid 100: unpaired exec record'] execs=['/usr/bin/sh'])
+PASS: F17 zero exec records is BLIND (want blind; got rules=[] blind=['zero successful exec records (instrument blind or nothing ran)'] execs=[])
+PASS: F18 a copy of the real binary is recognised by sha256 (RP4) (want B2; got rules=['B2'] blind=[] execs=['$SCRATCH/d20vt.sea0kwt0/realcopy/claude', '/usr/bin/sh'])
+PASS: F19 exec of a claude3 alias path (want B3; got rules=['B3'] blind=[] execs=['/usr/bin/sh', '/usr/local/bin/claude3'])
+PASS: F20 child cwd: chdir in a non-CLONE_FS child does not move the parent (want B1; got rules=['B1'] blind=[] execs=['/opt/out/true', '/usr/bin/sh'])
+PASS: F21 argv strings with commas/spaces split exactly (real, allowed) (want clean+real; got rules=[] blind=[] execs=['/opt/claude/claude', '/usr/bin/sh'])
+PASS: F21b the same shape beyond --version (want B2; got rules=['B2'] blind=[] execs=['/opt/claude/claude', '/usr/bin/sh'])
+PASS: verifier selftest (golden good/bad/empty as expected)
+PASS: mutant RV5-1 the filter drops execveat [RV5] killed by F2 (failing fixtures: ['F2', 'F4', 'F5', 'F13'])
+PASS: mutant RV5-2 AT_FDCWD ignored [RV5] killed by F3 (failing fixtures: ['F3'])
+PASS: mutant RV5-3 fd decorations ignored [RV5] killed by F2 (failing fixtures: ['F2', 'F4', 'F13'])
+PASS: mutant RV5-5 symlink/file syscalls not checked for native paths [RV5] killed by F10 (failing fixtures: ['F10'])
+PASS: mutant RV5-8 unresolvable cwd fails open [RV5] killed by F6 (failing fixtures: ['F6'])
+PASS: mutant RV5-9 truncated argv not treated as beyond [RV5] killed by F12 (failing fixtures: ['F12'])
+PASS: mutant RV5-10 rename/link: only the first path checked [RV5] killed by F11 (failing fixtures: ['F8', 'F9', 'F11'])
+PASS: mutant RV5-7 (adapted) quotes ignored when splitting argv [RV5] killed by F21 (failing fixtures: ['F21'])
+PASS: mutant VM1 zero-exec trace reported clean [own] killed by F17 (failing fixtures: ['F17'])
+PASS: mutant VM2 unpaired exec record not BLIND [own] killed by F16b (failing fixtures: ['F16b'])
+PASS: mutant VM3 CLONE_FS ignored: every child shares the parent's cwd [own] killed by F20 (failing fixtures: ['F20'])
+PASS: mutant VM4 real binary recognised by path only (no sha) [own] killed by F18 (failing fixtures: ['F18'])
+PASS: mutant VM5 exec of a claude1..5 alias path not checked [own] killed by F19 (failing fixtures: ['F19'])
+PASS: mutant VM6 memfd exec allowed [own] killed by F13 (failing fixtures: ['F13'])
+PASS: mutant VM7 /proc/*/exe allowed while the real binary is bound [own] killed by F14a (failing fixtures: ['F14a'])
+PASS: mutant VM9 native-dir name must end in '/' or end of text (the measured 2026-12-08 defect) [own] killed by F10 (failing fixtures: ['F9', 'F10'])
+PASS: mutant VM8 unparsable exec line ignored [own] killed by F15 (failing fixtures: ['F15'])
+NOT_APPLICABLE: RV5-4 the versions dir is not collected: collection of the real-binary identity (paths, sizes, sha256) is the harness's job (T11, live_claude_matrix.py); the verifier only consumes RealIds. Pinned there, not here.
+NOT_APPLICABLE: RV5-6 KEY=VALUE values not scanned: the kernel trace has no shell words: an env value naming a native dir reaches the asset only through a file syscall, which B3 checks on the resolved -y path (F8, F10, F11). The jail refuses native env values at build time (test_d20_jail.py).
+NOT_APPLICABLE: RV5-11 '~' values not resolved: the kernel never sees '~': the shell expands it before any syscall, so the trace carries the absolute path (F8).
+PASS: identity control: the unmutated verifier passes every fixture
+PASS: L1 allowed: real stand-in exec'd directly with --version only: want clean+real; got rules=[] execs=1 blind=[]
+PASS: L1b the same --version through sh -c names the real path in a shell argv: want B5; got rules=['B5'] execs=2 blind=[]
+PASS: L2 real stand-in with a prompt argv: want B2; got rules=['B2', 'B5'] execs=2 blind=[]
+PASS: L3 execveat AT_EMPTY_PATH through an fd (RP3b): want B2; got rules=['B2', 'B5'] execs=3 blind=[]
+PASS: L4 relative exec after cd (resolved, allowed): want clean; got rules=[] execs=2 blind=[]
+PASS: L5 copy of the real stand-in run from scratch (RP4): want B2; got rules=['B2', 'B5'] execs=3 blind=[]
+RESULT: pass=49 fail=0

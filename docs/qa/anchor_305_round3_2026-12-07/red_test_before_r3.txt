@@ -1,0 +1,161 @@
+== C0 BASELINE
+  [FAIL] C0-baseline: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT .*11\.4\.305/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/c0
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C1 OLD-A-COMPACT
+  [ok]   C1-old-A (rc 1)
+== C2 OLD-D-COMPACT
+  [ok]   C2-old-D-compact (rc 1)
+== C3 OLD-D-CANONICAL
+  [ok]   C3-old-D-canonical (rc 1)
+== C4 NEGATIVE-CONTROL
+  [FAIL] C4-negative-control: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/c4
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C5 CANON-ABSENT
+  [ok]   C5-canon-absent (rc 2)
+== C6 BAD-ROW
+  [ok]   C6-bad-row (rc 2)
+== C7 OTHER-ANCHOR
+  [ok]   C7-other-anchor (rc 0)
+== C8 ENGINE-MUTANT
+  [ok]   C8-engine-mutant-survives-old-A (rc 0)
+== C9 CANON-DUPLICATED
+  [ok]   C9-canon-duplicated (rc 2)
+== C10 FOREIGN-ROOT
+  [ok]   C10-foreign-root (rc 0)
+== RM1-RM8 (reviewer-authored, verbatim)
+  [FAIL] RM1-compact-A-contradiction: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/rm1-compact-a-contradiction
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM2-compact-D-contradiction: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/rm2-compact-d-contradiction
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM3-compact-fork-namespace-broken: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/rm3-compact-fork-namespace-broken
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM4-canonical-own-org-inverted: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/rm4-canonical-own-org-inverted
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM5-compact-C1-inverted: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/rm5-compact-c1-inverted
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM6-compact-I-weakened: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/rm6-compact-i-weakened
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   RM7-malformed-row-of-another-anchor-blinds (rc 2)
+  [FAIL] RM8-compact-D-reversed-literals-parked: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/rm8-compact-d-reversed-literals-parked
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 8 pinned literal(s), 39 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== ROW cases (data-pack driven)
+  [ok]   ROW-1-canonical (rc 1)
+  [FAIL] ROW-1-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row0_canonical_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-1-compact (rc 1)
+  [FAIL] ROW-1-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row0_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-2-canonical (rc 1)
+  [FAIL] ROW-2-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row1_canonical_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-2-compact (rc 1)
+  [FAIL] ROW-2-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row1_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-3-compact (rc 1)
+  [FAIL] ROW-3-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row2_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 35 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-4-canonical (rc 1)
+  [FAIL] ROW-4-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row3_canonical_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-4-compact (rc 1)
+  [FAIL] ROW-4-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row3_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-5-canonical (rc 1)
+  [FAIL] ROW-5-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row4_canonical_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-5-compact (rc 1)
+  [FAIL] ROW-5-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row4_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-6-canonical (rc 1)
+  [FAIL] ROW-6-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row5_canonical_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-6-compact (rc 1)
+  [FAIL] ROW-6-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row5_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-7-canonical (rc 1)
+  [FAIL] ROW-7-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row6_canonical_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-7-compact (rc 1)
+  [FAIL] ROW-7-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row6_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-8-canonical (rc 1)
+  [FAIL] ROW-8-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row7_canonical_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROW-8-compact (rc 1)
+  [FAIL] ROW-8-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.5Rjkbb/row7_compact_del
+         | ✅ CLAUSE-CONSISTENT §11.4.305 — 7 pinned literal(s), 34 check(s), canonical + 4 compact block(s), clauses (A)(D)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROWS-COVERED: 8 of 8 row(s) have a case
+  [ok]   UNTOUCHED: tracked files byte-identical before and after
+FAIL: 24 case(s) not as expected

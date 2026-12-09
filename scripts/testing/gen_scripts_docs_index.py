@@ -251,7 +251,7 @@ def main(argv):
                 "it to a curated section — never edit this block.",
                 "",
                 "| Guide | Overview — first sentence of the guide's own `## Overview` |",
-                "|---|---|",
+                "| --- | --- |",
             ]
             + rows
             + ["", END]

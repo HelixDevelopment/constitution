@@ -289,7 +289,7 @@ COMPLETELY before the `provider` class, so an OPERATIONAL native (`claudeN`) ali
 is ALWAYS selected before ANY provider, regardless of roster file order (§11.4.111
 resolve-by-CLASS-not-by-file-position). Within a class the operator-mandated order
 (native equal-capability; providers `deepseek → xiaomi → opencode → kimi-for-coding
-→ …`) is authoritative decision-DATA — the built-in `DEFAULT_ROSTER` encodes it and
+→ …`) is authoritative decision-DATA — the built-in `DEFAULT_ROSTER` encodes the provider order (it holds providers only: operator decision D20, 2026-12-03, bars the native `claude1..5` by default; `MT_ALLOW_NATIVE_CLAUDE_ALIASES=1`, exactly `1`, adds `claude1..4` first; pending operator reconciliation with §11.4.196/§11.4.198(A), §11.4.66) and
 `config/multitrack/alias_priority.yaml` is its tracked, non-secret record (alias
 NAMES only, never keys — §11.4.10). `_alias_rank` exposes the same ordering as a
 comparable integer (native base 0 < provider base 100000).

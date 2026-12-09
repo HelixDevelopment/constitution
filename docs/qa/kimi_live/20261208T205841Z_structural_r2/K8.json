@@ -1,0 +1,17 @@
+{
+  "evidence": {
+    "agent": {
+      "name": "Kimi Code CLI",
+      "version": "2.9.1"
+    },
+    "protocolVersion": 1,
+    "rc": 0
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "",
+  "verdict": "PASS"
+}

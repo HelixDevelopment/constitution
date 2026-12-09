@@ -1,0 +1,53 @@
+scripts/upstream_forks/check_upstream_fork_register.py sha256=ea1e70f3f654c287aea500787376a06c6ccc17b6ed3d640acaf7edccf5856783
+scripts/upstream_forks/render_register.py sha256=a375ba6df1415c9483ebdb1feeb285c35d98c0b652bc4ee996dfffa4cd9fd55e
+scripts/upstream_forks/tests/test_check_upstream_fork_register.py sha256=7c9a5d572974d263925781eed7937083692f753ee63c6b50d74169c00d50fb71
+mutant cmp_skip                   CAUGHT   exit 1; SUMMARY: passed 95 failed 4 skipped 0; failing: T3a edited cell inside the register-table block; T3d a line appended inside a block; T12e block diff output is redacted; T13d item state changed in the database (block differs)
+mutant cmp_whitespace_blind       CAUGHT   exit 1; SUMMARY: passed 97 failed 2 skipped 0; failing: T3a edited cell inside the register-table block; T12e block diff output is redacted
+mutant cmp_first_200_bytes        CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T3d a line appended inside a block
+mutant missing_block_ok           SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant duplicate_block_ok         CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T3c a block present twice
+mutant allow_cyrillic_te          CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates)
+mutant allow_minus_sign           CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates)
+mutant allow_nbsp                 CAUGHT   exit 1; SUMMARY: passed 97 failed 2 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates); T4a no-break space in prose
+mutant allow_cr                   CAUGHT   exit 1; SUMMARY: passed 97 failed 2 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates); T4b CR in prose
+mutant skip_headings              SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant second_table_ok            CAUGHT   exit 1; SUMMARY: passed 97 failed 2 skipped 0; failing: N3 TP id in the second column of a second table; N4 TP row in a blockquoted table
+mutant blockquote_table_ok        CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: N4 TP row in a blockquoted table
+mutant pipe_in_prose_ok           CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T5a pipe outside a code span
+mutant lt_allowed                 SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant bad_link_ok                CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T5f reference use
+mutant unmatched_backtick_ok      CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T5i unmatched backtick run
+mutant metadata_any_order         SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant tp_ignore_case             SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant tp_no_existence            CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T7d TP id not in candidates.tsv
+mutant tp_trigger_digits_only     CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T7c TP token with letter O
+mutant item_no_existence          CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: N6 fabricated item id in prose
+mutant unresolved_path_ok         CAUGHT   exit 1; SUMMARY: passed 94 failed 5 skipped 0; failing: T9a fabricated path in a code span; T9b line range beyond the file; T9c line range start after end; T9e glob that matches nothing; T9h '..' segment in a citation
+mutant spans_are_literals         CAUGHT   exit 1; SUMMARY: passed 84 failed 15 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never a pass; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE; G3 a new real citation without a manifest line fails; T7e golden-FALSE (+9 more)
+mutant undeclared_url_ok          CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: N7 fabricated https GitHub issue URL in prose
+mutant unused_external_name_ok    CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T9f unused external name
+mutant word_outside_span_ok       CAUGHT   exit 1; SUMMARY: passed 97 failed 2 skipped 0; failing: T8a bare github path outside a code span; N5 fabricated bare evidence file name in prose
+mutant dotdot_segment_ok          SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant sums_lax                   SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant sums_exit_ignored          CAUGHT   exit 1; SUMMARY: passed 95 failed 4 skipped 0; failing: N11 ancestor SUMS, wrong hash, plain name; N9 ancestor SUMS, wrong hash, name with a '.' segment; N10 ancestor SUMS, wrong hash, name with '//'; N12 local SUMS
+mutant sums_lexical_names         SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant sums_tool_absent_pass      CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T11g sha256sum absent is BLIND
+mutant sums_unlisted_ok           CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T11e cited file not listed by its SUMS
+mutant sums_grammar_ok            SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant sink_passthrough           CAUGHT   exit 1; SUMMARY: passed 87 failed 12 skipped 0; failing: T12u redact 'db=/x/<acct>/zz.db' -> 'db=<abs>/zz.db'; T12u redact 'anchor; T12u redact '(/x/<acct>/zz.txt)' -> '(<abs>/zz.txt)'; T12u redact "'/x/<acct>/zz.txt'" -> "'<abs>/zz.txt'"; T12u redact '/r/<acct>/repo/docs/a.md' -> 'docs/a.md'; T12u redact 'root /r/<acct>/repo here' -> 'root . here' (+6 more)
+mutant sink_drop_rule3            CAUGHT   exit 1; SUMMARY: passed 92 failed 7 skipped 0; failing: T12u redact 'db=/x/<acct>/zz.db' -> 'db=<abs>/zz.db'; T12u redact 'anchor; T12u redact '(/x/<acct>/zz.txt)' -> '(<abs>/zz.txt)'; T12u redact "'/x/<acct>/zz.txt'" -> "'<abs>/zz.txt'"; T12a absolute --db outside the repo is redacted; T12b absolute --anchor outside the repo is redacted (+1 more)
+mutant sink_drop_excepthook       CAUGHT   exit 1; SUMMARY: passed 97 failed 2 skipped 0; failing: T12d forced exception; T12h positive control
+mutant gh_dot_names_ok            SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant gh_host_suffix_ok          SURVIVED SUMMARY: passed 99 failed 0 skipped 0
+mutant binding_not_once           CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T13b binding line duplicated
+mutant unbound_item_ok            CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T13c a register-row line in an unbound item
+mutant manifest_hash_ignored      CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T9i manifest hash changed
+mutant manifest_unused_ok         CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T9j manifest entry not cited
+mutant unreadable_as_fail         CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T12c unreadable cited file message is redacted
+mutant offline_as_pass            CAUGHT   exit 1; SUMMARY: passed 93 failed 6 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G2 golden-FALSE; T7e golden-FALSE; T7f golden-FALSE; T8c golden-FALSE; T11f golden-FALSE
+mutant anchor_blind_as_pass       CAUGHT   exit 1; SUMMARY: passed 96 failed 3 skipped 0; failing: G1 anchor section absent (the real pre-landing state) is BLIND, never a pass; G1b --anchor naming a missing file is BLIND; T12b absolute --anchor outside the repo is redacted
+mutant timeout_as_not_found       CAUGHT   exit 1; SUMMARY: passed 98 failed 1 skipped 0; failing: T10c probe timeout is BLIND
+mutant controls_ignored           CAUGHT   exit 1; SUMMARY: passed 97 failed 2 skipped 0; failing: T10d positive repo control missing online is BLIND; T11i sha256sum that accepts everything fails its control
+unmutated: suite exit=0 SUMMARY: passed 99 failed 0 skipped 0
+repository files unchanged by the run: yes
+RESULT: caught 36 of 47 (control exit 0)
