@@ -3,7 +3,7 @@
   "generated_at": "2026-12-04T23:25:57Z",
   "verdict": "MEASURED",
   "workload": {
-    "path": "/home/milosvasic/.cache/claude-tmp/pi-agent-de76f3a7-e999-4e7-dc112ae5/scripts/jev/workloads/jev-token-proof-v1.jsonl",
+    "path": "/home/USER/.cache/claude-tmp/pi-agent-de76f3a7-e999-4e7-dc112ae5/scripts/jev/workloads/jev-token-proof-v1.jsonl",
     "sha256": "ca08b6f51a1d5bc8f1993ff926e8f3ea873841f06f253df0cd9552aae17b1bcb",
     "items": 12,
     "repeats": 1,

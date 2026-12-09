@@ -8,7 +8,7 @@ exit_code:             1
 artifact_fingerprint:  runtime:59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817
 subject:               scripts/gates/cm_pr_delivery_account_name_free.sh
 pre-fix origin:        prefix_ref:78e3d9fd
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-497 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-497 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
 iterations:            1
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -16,18 +16,18 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T19:22:52Z
 repo_head:             d88e7607ae068bfde99356b2ff5ecaa31558fdf9
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh (the command the live RED observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh (the command the live RED observation returned)
 target_fingerprint:    runtime:59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-497 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-497 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   red
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
 subject_working_tree_fingerprint: 6ea875e0f93f6af8f4696209c7a93046128df9baf18f4629648c484f6f2e03c8
 ## probe output (verbatim, phase red)
 target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692
 fingerprint=59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817
-guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
+guard_cmd=bash /home/USER/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -36,7 +36,7 @@ ctl_exit_code:         0
 ctl_fingerprint:       runtime:c132dc00423852c08a3111a39536d0266f268e173810b2e0c4ea861f4171ed24
 ctl_equals_green_fp:   yes
 ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1964765 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-497 artifact=/tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh nproc_soft=123692 (the same target the GREEN stood on)
-ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
+ctl_guard_invocation:  bash /home/USER/Projects/constitution/scripts/custody/guards/con497_selfconsumer_root_config_live.sh --artifact /tmp/constitution-custody-live/CON-497/scripts/gates/cm_pr_delivery_account_name_free.sh
 
 ## RED output
 ARTIFACT_SHA256: 59f1481335f502d22e383ec6bd415665fc293cb5748f6b5f74bc0b7a07f77817

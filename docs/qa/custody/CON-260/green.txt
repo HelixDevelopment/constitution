@@ -51,7 +51,7 @@ iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9c
   PASS  FC_DISPATCH_TIER_POLICY set but empty: the project file applies (sonnet medium refused by its cap low)
   PASS  unreadable policy file fails closed (named 'not readable')
   PASS  a policy row with an unknown cap fails closed
-  SKIP  consumer policy file not present at /home/milosvasic/Projects/constitution/scripts/fastcycle/tokens/../../../../docs/context/dispatch_tier_policy.tsv (announced)
+  SKIP  consumer policy file not present at /home/USER/Projects/constitution/scripts/fastcycle/tokens/../../../../docs/context/dispatch_tier_policy.tsv (announced)
 == jq-less (built-in awk reader) path ==
   PASS  no-jq: refusal still happens, for the tier reason
   PASS  no-jq: allowed case still allowed

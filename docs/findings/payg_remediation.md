@@ -1,7 +1,7 @@
 # Pay-as-you-go default-tier remediation — `CM-PAYG-DEFAULT-CHEAP-TIER` (§11.4.301)
 
-**Revision:** 4
-**Last modified:** 2026-12-07T12:49:14Z
+**Revision:** 5
+**Last modified:** 2026-12-09T11:08:08Z
 
 ## 1. Purpose and scope
 

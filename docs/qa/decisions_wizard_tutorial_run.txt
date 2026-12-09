@@ -1,6 +1,6 @@
 date: 2026-10-31T10:36:14Z  sandbox: throwaway git project, submodules/constitution is a symlink to the repo checkout (not a real submodule)
 ### $ --show
-Decisions for /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/tutWRLQ (inherits from submodules/constitution)
+Decisions for /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/tutWRLQ (inherits from submodules/constitution)
   agents.settings_json_consent             false                        [constitution]
   budget.max_hosted_calls_per_hour         null                         [constitution]
   budget.max_usd_per_day                   null                         [constitution]

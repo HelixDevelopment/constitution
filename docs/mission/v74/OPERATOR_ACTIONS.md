@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T17:11:39Z |
+| Last modified | 2026-12-09T11:08:25Z |
 | Status | active |
 | Scope | `CON-498`, `CON-574`, `CON-624`, `CON-645` — the four of the 34 v74 tag-bar items that `SCOPE_DECISION.md` §5 records as needing an operator act |
 | Anchor | §11.4.21 (Operator-blocked: what / why-exhausted / unblock-condition / who), §11.4.66 (a recorded operator decision), §11.4.197 (a started requirement never evaporates) |

@@ -62,4 +62,4 @@ RESULT: PASS
 ### bash scripts/gates/cm_python_lint_ratchet.sh
 CM-PYTHON-LINT-RATCHET: FAIL — 22 class(es) exceed their recorded ceiling (§11.4.261); pay the debt down or record why it legitimately grew
 ### bash scripts/gates/cm_doc_reachability.sh
-✅ CM-DOC-REACHABILITY: PASS — 2035 document(s) in scope, 2035 reached from README.md, 0 orphan(s) (permitted: 0), 4842 edge(s) resolved (root=/home/milosvasic/Projects/constitution). Control needle: non-empty corpus and a readable start document, so the zero is a measurement and not a blind instrument.
+✅ CM-DOC-REACHABILITY: PASS — 2035 document(s) in scope, 2035 reached from README.md, 0 orphan(s) (permitted: 0), 4842 edge(s) resolved (root=/home/USER/Projects/constitution). Control needle: non-empty corpus and a readable start document, so the zero is a measurement and not a blind instrument.

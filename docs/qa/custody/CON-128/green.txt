@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:adeb4683f4baff794204890fbdf484c33c124015b8ad13ea542e01a2ff3ca3d1
 subject:               scripts/multitrack/multitrack_supervisor.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3115121 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-128 artifact=/tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-128 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3115121 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-128 artifact=/tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-128 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:02:48Z
 repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con128_supervisor_watch_orphan_live.sh --artifact /tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con128_supervisor_watch_orphan_live.sh --artifact /tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:adeb4683f4baff794204890fbdf484c33c124015b8ad13ea542e01a2ff3ca3d1
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-128 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-128 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con128_supervisor_watch_orphan_live.sh --artifact /tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con128_supervisor_watch_orphan_live.sh --artifact /tmp/constitution-custody-live/CON-128/scripts/multitrack/multitrack_supervisor.sh
 redeployed_from:       runtime:00da31598448d41b92cddd6ab8db702576cf3f4f3552070f8acb1cc3e916c548 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

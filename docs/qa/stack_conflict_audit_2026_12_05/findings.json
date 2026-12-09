@@ -40,7 +40,7 @@
         "scripts/agent_extensions/install_agent_extensions.sh:291 `ln -s -- \"$src\"` with absolute $src; :258-262 strict string equality vs absolute $src",
         "scripts/post_update_hook.sh:1506 runs installer A then :1509 runs installer B on every pull; B runs last",
         "REPRODUCED in sandbox <tmp>/real with vendored submodules/constitution: A -> '../../submodules/constitution/skills/constitution'; B -> 'relinked (was ../../submodules/...)' to an absolute path; A restores relative; B re-bakes absolute",
-        "git cat-file -p HEAD:.pi/skills/constitution -> /home/milosvasic/Projects/constitution/skills/constitution (mode 120000, 13 such tracked links, .pi not gitignored)"
+        "git cat-file -p HEAD:.pi/skills/constitution -> /home/USER/Projects/constitution/skills/constitution (mode 120000, 13 such tracked links, .pi not gitignored)"
       ],
       "resolution": [
         "Canonicalise both sides in install_agent_extensions.sh (readlink -f) so a correct relative link reads already-present",
@@ -104,10 +104,10 @@
       "id": "SC-05",
       "cls": "fail-open / host-safety",
       "severity": "IMPORTANT",
-      "title": "Qwen: defaultPermissionMode 'dont_ask' + trustDirectories ['/home/milosvasic'] auto-trusts every project under home",
+      "title": "Qwen: defaultPermissionMode 'dont_ask' + trustDirectories ['/home/USER'] auto-trusts every project under home",
       "evidence": [
         "~/.qwen/settings.json general.defaultPermissionMode = 'dont_ask'",
-        "~/.qwen/settings.json permissions.trustDirectories = ['/home/milosvasic']",
+        "~/.qwen/settings.json permissions.trustDirectories = ['/home/USER']",
         "no destructive-path guard hook exists for Qwen (Claude Code has guard-destructive-paths.py on PreToolUse)"
       ],
       "resolution": [
@@ -187,7 +187,7 @@
       "title": "13 tracked .pi/** symlinks store absolute host paths and dangle on any other clone",
       "evidence": [
         "git ls-files -s .pi -> 13 mode-120000 entries + 3 tracked todo files; .pi not gitignored",
-        "git cat-file -p HEAD:.pi/extensions/pi-constitution.ts -> /home/milosvasic/Projects/constitution/plugins/...",
+        "git cat-file -p HEAD:.pi/extensions/pi-constitution.ts -> /home/USER/Projects/constitution/plugins/...",
         "contradicts scripts/portable_symlink_lib.sh:10-16 (forensic commit cc622528) and 11.4.228(A)"
       ],
       "resolution": [

@@ -1,6 +1,6 @@
 # GREEN run 1/3 CON-216
 # command: bash scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh
-# cwd: /home/milosvasic/Projects/.custody-work/wt
+# cwd: /home/USER/Projects/.custody-work/wt
 # tree commit: c49039c5d62dcedf0e7558db1844f898d0558c34
 # host: anton
 # artifact fingerprint (sha256 of path+sha256 listing): ac5ebcfb2d5030aa6ce47ffa909ba5f2c3764aa2699544baf953f2b96228b4fa

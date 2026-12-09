@@ -8,7 +8,7 @@ exit_code:             1
 artifact_fingerprint:  runtime:db18f6c2188682dcfcd900f6a14890258584e73bc40f3a0eec9f07e5e1a0ca33
 subject:               scripts/release/render_release_entry.py
 pre-fix origin:        prefix_ref:87d61ba4
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3879697 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-514 artifact=/tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-514 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3879697 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-514 artifact=/tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-514 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
 iterations:            1
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -16,18 +16,18 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:32:22Z
 repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py (the command the live RED observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py (the command the live RED observation returned)
 target_fingerprint:    runtime:db18f6c2188682dcfcd900f6a14890258584e73bc40f3a0eec9f07e5e1a0ca33
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-514 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-514 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   red
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
 subject_working_tree_fingerprint: ee0b561fa48cabdeff905a32d439889ecb02f9907a612a6e94db36fe642b4c22
 ## probe output (verbatim, phase red)
 target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3879697 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-514 artifact=/tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py nproc_soft=123692
 fingerprint=db18f6c2188682dcfcd900f6a14890258584e73bc40f3a0eec9f07e5e1a0ca33
-guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py
+guard_cmd=bash /home/USER/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -36,7 +36,7 @@ ctl_exit_code:         0
 ctl_fingerprint:       runtime:3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
 ctl_equals_green_fp:   yes
 ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3879697 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-514 artifact=/tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py nproc_soft=123692 (the same target the GREEN stood on)
-ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py
+ctl_guard_invocation:  bash /home/USER/Projects/constitution/scripts/custody/guards/con514_render_verdict_vocab_live.sh --artifact /tmp/constitution-custody-live/CON-514/scripts/release/render_release_entry.py
 
 ## RED output
 ARTIFACT_SHA256: db18f6c2188682dcfcd900f6a14890258584e73bc40f3a0eec9f07e5e1a0ca33

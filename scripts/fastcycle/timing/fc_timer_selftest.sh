@@ -27,7 +27,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # is VENDORED into a consuming project (a submodule, or a plain copy inside another work tree)
 # the candidate is that project, otherwise the canon itself. Evidence for the fix: the pre-fix
 # arithmetic four levels up resolved to the PARENT of this repository (measured on this host:
-# /home/milosvasic/Projects, which is not a git repository), so the library's default root was
+# /home/USER/Projects, which is not a git repository), so the library's default root was
 # not a checkout at all and the fingerprint degraded to UNKNOWN.
 CANON="$(cd "$HERE/../../.." && pwd)"
 ROOT="$(git -C "$CANON" rev-parse --show-superproject-working-tree 2>/dev/null)" || ROOT=""

@@ -3,7 +3,7 @@
   "tool": "measure_toon_savings.py",
   "tokenizer": "cl100k_base",
   "iterations": 3,
-  "corpus": "/home/milosvasic/.cache/claude-tmp/pi-agent-4a4759cf-5532-4a3-8c9cb932/scripts/toon/toon_measure_corpus.json",
+  "corpus": "/home/USER/.cache/claude-tmp/pi-agent-4a4759cf-5532-4a3-8c9cb932/scripts/toon/toon_measure_corpus.json",
   "rows": [
     {
       "name": "findings_ledger_full",

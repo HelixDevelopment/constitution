@@ -3,7 +3,7 @@ ok control needle #1: a known-present sibling (lib/fc_common.py) resolves
    below can be trusted
 NOT ok control needle #2 SKIPPED: sqlite3 or the tracker DB is unavailable
      in this environment -- this is an environment gap, not a finding
--- /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/fastcycle/closure exists, holding 3 *.py file(s) right now (sibling
+-- /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/fastcycle/closure exists, holding 3 *.py file(s) right now (sibling
    US3 tasks T094/T096/T099 may land escape_classify.py/
    sibling_search_check.sh/churn_rank.py here independently of this task)
 ok closure/reopen_rate.py now exists -- T100 has landed. The forward-

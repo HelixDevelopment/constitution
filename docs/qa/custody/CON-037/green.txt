@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:dd1502a07f3715c14504b468f9d0d4aae4a35dc3ec846be60978e1b861f3a458
 subject:               scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=192469 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-037 artifact=/tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-037 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=192469 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-037 artifact=/tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-037 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:33:07Z
 repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:dd1502a07f3715c14504b468f9d0d4aae4a35dc3ec846be60978e1b861f3a458
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-037 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-037 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con037_replica_for_symlink_escape_live.sh --artifact /tmp/constitution-custody-live/CON-037/scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh
 redeployed_from:       runtime:92a26dc45b1b3ee92cd1eb575c200f596b178a0120b11b02e554c7e7079a0eb3 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

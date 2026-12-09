@@ -8,7 +8,7 @@ exit_code:             1
 artifact_fingerprint:  runtime:fbcbb945f6179fd908116a984f840a4c3361b4eb09e73ba6b3e83c7aa8a4d6b1
 subject:               scripts/constitution_ext/wiring_ledger.py
 pre-fix origin:        prefix_ref:eee625ce
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1043033 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-041 artifact=/tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-041 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1043033 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-041 artifact=/tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-041 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
 iterations:            1
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -16,18 +16,18 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T19:07:50Z
 repo_head:             66aad03b9fcb4e0842ceadf5f78bd4d3360d1ea3
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py (the command the live RED observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py (the command the live RED observation returned)
 target_fingerprint:    runtime:fbcbb945f6179fd908116a984f840a4c3361b4eb09e73ba6b3e83c7aa8a4d6b1
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-041 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-041 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   red
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
 subject_working_tree_fingerprint: 3e94ac4f9fb318778a7de8ab25f7b86f2cdac65e8ecdf07eb4d6b0f872348aac
 ## probe output (verbatim, phase red)
 target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1043033 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-041 artifact=/tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py nproc_soft=123692
 fingerprint=fbcbb945f6179fd908116a984f840a4c3361b4eb09e73ba6b3e83c7aa8a4d6b1
-guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py
+guard_cmd=bash /home/USER/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -36,7 +36,7 @@ ctl_exit_code:         0
 ctl_fingerprint:       runtime:0a7ddbe38f4addd4702c0d36d9daf6e2d10b3392d73e9d2d1a60bb48f9840e26
 ctl_equals_green_fp:   yes
 ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1043033 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-041 artifact=/tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py nproc_soft=123692 (the same target the GREEN stood on)
-ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py
+ctl_guard_invocation:  bash /home/USER/Projects/constitution/scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh --artifact /tmp/constitution-custody-live/CON-041/scripts/constitution_ext/wiring_ledger.py
 
 ## RED output
 PASS E0: control needle -- the backup of a directory is REFUSED with rc 3 and a 'refused:' line, so the refusal path is reached and the state below is what that refusal left

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 10 |
+| Revision | 11 |
 | Created | 2026-09-28 |
-| Last modified | 2026-12-04T14:04:00Z |
+| Last modified | 2026-12-09T11:10:31Z |
 | Status | active |
 
 ## Table of contents
@@ -86,7 +86,7 @@ All rows ran on 2026-10-27 (host `/mnt/track1/atmosphere-t1`, scratch `TMPDIR`);
 | --- | --- | --- |
 | 1 | `codegraph_mcp_preflight.sh --help` | VERIFIED (ran; printed 31 lines, the last being the closing `# ====` rule of the header; exit 0) |
 | 2 | `--bogus`, `--settings` with no value, `--project /nonexistent_dir_x` | VERIFIED (ran; stderr `unknown argument: --bogus`, `usage: --settings FILE`, `project directory not found`; exit 2 each) |
-| 3 | `codegraph_mcp_preflight.sh --project /mnt/track1/atmosphere-t1 --settings .claude/settings.local.json` (the real project; evidence file `11_preflight_real_project.txt`) | VERIFIED (ran; `P1 PASS` -> `.../constitution/scripts/codegraph/codegraph_mcp.sh`, `P2 PASS` (0 other entries), `P3 PASS`, `P7 FAIL /home/milos/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')`, `P4 PASS ... (1.6.2-mcpro1)`, `P5 PASS`, `P6 PASS index present, no live writer, runner valid`, `SUMMARY fail=1 warn=0`, exit 1) |
+| 3 | `codegraph_mcp_preflight.sh --project /mnt/track1/atmosphere-t1 --settings .claude/settings.local.json` (the real project; evidence file `11_preflight_real_project.txt`) | VERIFIED (ran; `P1 PASS` -> `.../constitution/scripts/codegraph/codegraph_mcp.sh`, `P2 PASS` (0 other entries), `P3 PASS`, `P7 FAIL /home/USER/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')`, `P4 PASS ... (1.6.2-mcpro1)`, `P5 PASS`, `P6 PASS index present, no live writer, runner valid`, `SUMMARY fail=1 warn=0`, exit 1) |
 | 4 | The user-scope shapes of P7 (evidence file `12_p7_shapes.txt`, fixture `HOME` per row, `CLAUDE_CONFIG_DIR` empty, fixture build disabled with `HELIX_CODEGRAPH_FIXTURE_BIN=/bin/false` so each run is fast) | VERIFIED (ran; see the table under Edge cases) |
 | 5 | Correct wiring on a throwaway fixture project, empty project, live writer, settings hooks, runner variants | VERIFIED by `tests/test_codegraph_mcp_preflight.sh` cases F1-F12 (`09_preflight_F1-F18_FULL_GREEN.txt`: `SUMMARY cases=18 failed=0`) |
 
@@ -166,7 +166,7 @@ All rows ran on 2026-10-27 (host `/mnt/track1/atmosphere-t1`, scratch `TMPDIR`);
   `P7 FAIL <file> is unreadable (<ExceptionName>) — it cannot be shown clean`.
 - **P7 sees only the two files above.** A session started with a different `CLAUDE_CONFIG_DIR` has its own `.claude.json`, which
   this run does not read unless that variable points at it. Measured 2026-10-27 across all `~/.claude*` directories of this host:
-  exactly one stock `codegraph` entry exists, in `/home/milos/.claude.json`; none in the other alias directories. A future entry
+  exactly one stock `codegraph` entry exists, in `/home/USER/.claude.json`; none in the other alias directories. A future entry
   in another alias directory would not be seen by a run that does not point `CLAUDE_CONFIG_DIR` there.
 - **P4/P5 need a fixture.** If `$FIXBIN` is not executable or `init` fails, only `P5 FAIL fixture could not be
   created with <bin> (init failed: ...)` is printed and P4 is not printed (lines 218-222). If the package cannot be
@@ -254,7 +254,7 @@ All rows ran on 2026-10-27 (host `/mnt/track1/atmosphere-t1`, scratch `TMPDIR`);
 - `bash tests/test_codegraph_mcp_preflight.sh`: `SUMMARY cases=18 failed=0`, exit 0 (`09_preflight_F1-F18_FULL_GREEN.txt`; F13-F18 fail on the Revision-1 script, `06_RED_new_cases_vs_HEAD_preflight.txt`).
 - `python3 tests/test_codegraph_launch_class.py`: `SUMMARY cases=91 failed=0`, exit 0 (`09b_classifier_unit_test_final.txt`).
 - `bash tests/test_codegraph_mcp_preflight_mutations.sh`: baseline 18 cases PASS, `SUMMARY mutants=23 killed=23 survivors=0`, exit 0 (`08_preflight_mutations_run1.txt`).
-- Direct runs: `--help`, three usage errors, the real project with `--settings` (P7 FAIL on the real `/home/milos/.claude.json`, everything else PASS, `11_preflight_real_project.txt`) and ten P7 shapes (`12_p7_shapes.txt`).
+- Direct runs: `--help`, three usage errors, the real project with `--settings` (P7 FAIL on the real `/home/USER/.claude.json`, everything else PASS, `11_preflight_real_project.txt`) and ten P7 shapes (`12_p7_shapes.txt`).
 
 Not verified: the 169-byte path case of Finding 3; behaviour on a host whose `HOME` or `CLAUDE_CONFIG_DIR` holds a `.claude.json` over 256 KiB
 is not special-cased (the file is read whole by `json.loads`); a runtime proof for any user-scope entry (there is none by design).

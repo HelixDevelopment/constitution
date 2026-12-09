@@ -14,7 +14,7 @@
   PASS  budget gate PASSes under limit (got 0)
   PASS  MUTATION tight-budget: gate FAILs (name-only) (got 1)
   PASS  MUTATION tight-budget: gate FAILs (description-eager 14x cliff guard) (got 1)
-  SKIP  MODE C tests - shim not installed at /home/milosvasic/.cache/claude-tmp/sa.YcaAYU/.claude-shared/bin/skill-activate (honest skip, not a pass)
+  SKIP  MODE C tests - shim not installed at /home/USER/.cache/claude-tmp/sa.YcaAYU/.claude-shared/bin/skill-activate (honest skip, not a pass)
 -- prune-by-default --
   PASS  prune: 2 non-core active before session-init (got 2)
   PASS  prune BY DEFAULT: session-init reduced active set to core only (got 1)

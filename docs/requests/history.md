@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-07T19:54:51Z |
+| Last modified | 2026-12-09T11:10:19Z |
 | Status | active; **reconstruction** for requests before 2026-12-05 (§1); **measured capture** from 2026-12-07 onward (§1.1) |
 | Anchor | §11.4.208 (project-local, append-only, newest-first operator-request ledger) with §11.4.210 (capture must be mechanical) |
 | Scope | Requests the operator made **to this repository** (HelixDevelopment/HelixConstitution, the helix constitution canon). Requests the operator made to a *consuming* project about this repository are recorded by that project and summarised here only where this repository's own record cites them |

@@ -303,12 +303,12 @@ FAIL K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SS
 FAIL K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SSH_COMMAND) passes on: ZZSENDB10
 FAIL K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SSH_COMMAND) passes on: ZZSENDC10
 FAIL K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SSH_COMMAND) passes on: ZZSENDE10
-PASS K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/milosvasic/.cache/claude-tmp/k6.2P8k3I/f10b.cfg) keeps: HOME (control needle)
-FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/milosvasic/.cache/claude-tmp/k6.2P8k3I/f10b.cfg) passes on: KEEPME
+PASS K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/USER/.cache/claude-tmp/k6.2P8k3I/f10b.cfg) keeps: HOME (control needle)
+FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/USER/.cache/claude-tmp/k6.2P8k3I/f10b.cfg) passes on: KEEPME
 PASS K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -o SendEnv=ZZSENDF10) keeps: HOME (control needle)
 FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -o SendEnv=ZZSENDF10) passes on: KEEPME
-PASS K10 R9-1 fail closed (GIT_CONFIG_GLOBAL /home/milosvasic/.cache/claude-tmp/k6.2P8k3I/g10.cfg) keeps: HOME (control needle)
-FAIL K10 R9-1 fail closed (GIT_CONFIG_GLOBAL /home/milosvasic/.cache/claude-tmp/k6.2P8k3I/g10.cfg) passes on: KEEPME
+PASS K10 R9-1 fail closed (GIT_CONFIG_GLOBAL /home/USER/.cache/claude-tmp/k6.2P8k3I/g10.cfg) keeps: HOME (control needle)
+FAIL K10 R9-1 fail closed (GIT_CONFIG_GLOBAL /home/USER/.cache/claude-tmp/k6.2P8k3I/g10.cfg) passes on: KEEPME
 PASS K10 census: ssh -G shows a SendEnv pattern (control needle)
 FAIL K10 census: the library is blind: _: line 1: _rc_env_sendenv: command not found
 FAIL K10 census: blind or unreadable: _: line 1: _rc_env_sendenv: command not found

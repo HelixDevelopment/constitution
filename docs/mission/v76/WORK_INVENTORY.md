@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T00:00:00Z |
+| Last modified | 2026-12-09T11:08:55Z |
 | Status | active |
 | Source of truth | `docs/workable_items.db`, table `items` |
 | Machine-readable companion | [`work_inventory.tsv`](work_inventory.tsv) (546 rows + header) |

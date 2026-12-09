@@ -1,8 +1,8 @@
 == T061 RED: machine pre-check pack, review slicing and batching (plan T-C11; FR-023, SC-009, SC-002) ==
-ok slicer.py exists at /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/review/slicer.py -- T-C11 has landed; Section C's
+ok slicer.py exists at /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/review/slicer.py -- T-C11 has landed; Section C's
    real invocation checks below are the functional tests to run
-ok precheck_pack.sh exists at /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/review/precheck_pack.sh -- T-C11 has landed
-NOTE: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/review/ holds 6 unexpected file(s) --
+ok precheck_pack.sh exists at /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/review/precheck_pack.sh -- T-C11 has landed
+NOTE: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/review/ holds 6 unexpected file(s) --
       re-check whether T-C11 (or a sibling task) has partially
       landed before trusting A1/A2 above
 PASS: control needle: review_record.py's `gate` subcommand is now
@@ -19,7 +19,7 @@ PASS: control needle: no review_dispatch_guard.sh (or similarly-named
    request
 PASS: B1 self-check: a real 'sh -n' run against broken_syntax_gate.sh
    genuinely reports a syntax error (rc=2,
-   '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/tests/fixtures/precheck_slicer/case2_lint_in_pack/broken_syntax_gate.sh: 11: Syntax error: end of file unexpected (expecting "fi")') -- the underlying parse-check
+   '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu3/constitution/scripts/fastcycle/tests/fixtures/precheck_slicer/case2_lint_in_pack/broken_syntax_gate.sh: 11: Syntax error: end of file unexpected (expecting "fi")') -- the underlying parse-check
    mechanism T-C11 depends on is proven sound on this host,
    not merely assumed present (§11.4.273 -- the null-hypothesis
    needle: had 'sh -n' reported success, that would mean this

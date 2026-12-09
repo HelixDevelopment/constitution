@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 11 |
+| Revision | 12 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T14:03:59Z |
+| Last modified | 2026-12-09T11:10:30Z |
 | Status | active |
 
 ## Table of contents
@@ -170,11 +170,11 @@ place was not measured and is UNCONFIRMED. The only config file CodeGraph 1.6.2 
 
 ### Operator instructions for a user-scope stock entry (documented, NOT applied by any tool or agent)
 
-Finding (P7 of [codegraph_mcp_preflight](codegraph_mcp_preflight.md), H7 of this tool): the operator's `/home/milos/.claude.json`
+Finding (P7 of [codegraph_mcp_preflight](codegraph_mcp_preflight.md), H7 of this tool): the operator's `/home/USER/.claude.json`
 holds a top-level `mcpServers.codegraph` entry `{"type": "stdio", "command": "codegraph", "args": ["serve", "--mcp"]}`. It is the
 only stock entry found across the `~/.claude*` configurations. These tools never edit that file. Manual steps:
 
-1. Preferred: delete the top-level `mcpServers.codegraph` key from `/home/milos/.claude.json`, leaving every other server as it is.
+1. Preferred: delete the top-level `mcpServers.codegraph` key from `/home/USER/.claude.json`, leaving every other server as it is.
    Every project that carries the constitution declares the sanctioned wrapper in its own `.mcp.json`
    (`bash constitution/scripts/codegraph/codegraph_mcp.sh`, project as working directory); a user-scope entry cannot name a
    per-project path, so a user-scope replacement would bind to one project and is not recommended.

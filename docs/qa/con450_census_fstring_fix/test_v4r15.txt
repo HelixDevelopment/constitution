@@ -1,6 +1,6 @@
-ok [R15LOCK-home-env] two replays of uid 1000 on one filesystem, $HOME=/tmp/fc_r15.PWrJgC/lock/h1 vs $HOME=/tmp/fc_r15.PWrJgC/lock/h2: the second is REFUSED (BLIND 4) -- one lock file per user and filesystem (first: LOCKED /home/milosvasic/.cache/fc_baseline_replay/locks/fc_baseline_replay.fs-48.lock)
+ok [R15LOCK-home-env] two replays of uid 1000 on one filesystem, $HOME=/tmp/fc_r15.PWrJgC/lock/h1 vs $HOME=/tmp/fc_r15.PWrJgC/lock/h2: the second is REFUSED (BLIND 4) -- one lock file per user and filesystem (first: LOCKED /home/USER/.cache/fc_baseline_replay/locks/fc_baseline_replay.fs-48.lock)
 ok [R15LOCK-home-same] control: the same $HOME -> the second is REFUSED (BLIND 4)
-ok [R15LOCK-pwhome] _passwd_home() = /home/milosvasic (getent passwd) with $HOME=another dir / unset / relative
+ok [R15LOCK-pwhome] _passwd_home() = /home/USER (getent passwd) with $HOME=another dir / unset / relative
 SKIP [R15LOCK-nopasswd] no foreign uid (namespace root cannot act as another uid (chown: Operation not permitted; setpriv: setresuid failed: Operation not permitted); subuid entry present; kernel.apparmor_restrict_unprivileged_userns=1) -- not counted [reason=topology_unsupported]
 ok [R15LOCK-cache-shared] RV8-02: <home>/.cache/fc_baseline_replay/locks pre-made 1777 -> REFUSED (BLIND 4), nothing made in it
 ok [R15LOCK-lockdir-sharedgroup] RV8-03: a 1770 lock directory of ours in group 4 (another member) -> redirected to <home>/.cache/..., nothing made in it
@@ -13,6 +13,6 @@ ok [R15CENSUS-rv8-sh] all 26 of the round-8 reviewer's shell census needles (ver
 ok [R15CENSUS-rv8-py] all 22 of the round-8 reviewer's Python census needles (verbatim) have their stated verdict
 ok [R15CENSUS-heredoc] ${_wr:=/etc} in an UNQUOTED here-document body is refused at its line (2022); the same under <<'EOF' is data (control: not refused)
 ok [R15CENSUS-param-guard] the ledger mktemp reverted to "$_FC_TMPDIR/ledger..." (a param-tagged operand) is a VIOLATION at line 581; the script under test: 0 violations
-ok [R15LOCK-noxdg] replay-sample with FC_REPLAY_LOCK_DIR unset and XDG_RUNTIME_DIR=/tmp/fc_r15.PWrJgC/sh/xdg: rc 0, nothing in $XDG_RUNTIME_DIR, the per-filesystem lock under /home/milosvasic/.cache/fc_baseline_replay/locks
+ok [R15LOCK-noxdg] replay-sample with FC_REPLAY_LOCK_DIR unset and XDG_RUNTIME_DIR=/tmp/fc_r15.PWrJgC/sh/xdg: rc 0, nothing in $XDG_RUNTIME_DIR, the per-filesystem lock under /home/USER/.cache/fc_baseline_replay/locks
 ----
 SUMMARY pass=15 fail=0 skip=1

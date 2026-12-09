@@ -1,4 +1,4 @@
-EVIDENCE db=/home/milosvasic/.cache/claude-tmp/tmp.lQrggzyf7H/p/docs/workable_items.db items=17 item_history=35
+EVIDENCE db=/home/USER/.cache/claude-tmp/tmp.lQrggzyf7H/p/docs/workable_items.db items=17 item_history=35
 EVIDENCE ATM-953: Bug|Fixed (→ Fixed.md)|Fixed|2026-07-28
 EVIDENCE ATM-603: Task|Completed (→ Fixed.md)|Completed|2026-07-20
 EVIDENCE rows after 2026-08-23: 1  engine: validate: OK — 17 items, all invariants satisfied

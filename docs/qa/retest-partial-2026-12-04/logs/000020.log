@@ -1,4 +1,4 @@
-== real parser: /home/milosvasic/Projects/constitution/scripts/catalog-engine/tests/../lib/parse_gate.py
+== real parser: /home/USER/Projects/constitution/scripts/catalog-engine/tests/../lib/parse_gate.py
   PASS  all golden + refusal + CLI checks hold on the real parser
   PASS  documented exemption (FILE --exempt LIST) silences the blind-spot guard
   PASS  mutant killed: remove the F2 wrapper-call recognition (the original ATM-1473 defect)  [caught by: selftest golden-assertions refusal-oneliner-swallow refusal-unterminated-quote ]

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-09T11:10:33Z |
 | Status | active |
 | Anchor | §11.4.254 (boot-time invariant assertion + capability matrix) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, host tools probed `2026-12-05T09:23:34+01:00`; row 8 (lumen) environment re-read from `scripts/lumen/lumen_mcp.sh` on 2026-12-08 (writer-wait variables, round 3 of the writer-lock change) |

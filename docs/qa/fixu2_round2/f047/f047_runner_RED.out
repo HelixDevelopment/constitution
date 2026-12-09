@@ -240,7 +240,7 @@ ok   known run rc=1 (two unexplained)
 ok   golden-FALSE: substring path / other signature not KNOWN
 ok   golden-FALSE: path cited only in the markdown doc fails
 ok   malformed known table -> exit 2
-FAIL 11b: rc 3 whose only tracked token is the row id -> KNOWN (no /KNOWN ATM-5\]  tests/a/test_own.sh/ in /home/milosvasic/.cache/claude-tmp/rfs_selftest.LIkXkS/o_known3/summary.txt)
+FAIL 11b: rc 3 whose only tracked token is the row id -> KNOWN (no /KNOWN ATM-5\]  tests/a/test_own.sh/ in /home/USER/.cache/claude-tmp/rfs_selftest.LIkXkS/o_known3/summary.txt)
 ok   11b: rc 3 that also names another item is not KNOWN
 ok   11b: rc 3 without any tracked token is not KNOWN
 ok   11b: rc 1 is never KNOWN under a reason row

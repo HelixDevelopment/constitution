@@ -24,4 +24,4 @@ drwxrwxr-x 25 milosvasic milosvasic      4096 Dec  5 15:31 ..
 -rw-rw-r--  1 milosvasic milosvasic         0 Dec  5 15:31 .helix_index.flock
 -rw-r--r--  1 milosvasic milosvasic 228573184 Dec  5 15:32 codegraph.db
 --- codegraph binary ---
-/home/milosvasic/.local/bin/codegraph
+/home/USER/.local/bin/codegraph

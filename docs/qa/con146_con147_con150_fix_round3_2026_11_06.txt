@@ -249,13 +249,13 @@ test_custody_sweep_red rc=1
 test_custody_sweep_r19_regression rc=0
 # r9 and custody_sweep_red fail the same way on the round-2 tool (below); known, unrelated to this round.
 -- round-2 tool, r9_regression:
-NOT ok R9b-I1 real (fixed) tool FAILED: rc=2 stderr=custody_sweep.py: --repo-root '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-cons
+NOT ok R9b-I1 real (fixed) tool FAILED: rc=2 stderr=custody_sweep.py: --repo-root '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-cons
 NOT ok R9-M2 real (fixed) tool FAILED: RESULT_FAIL rc=2
 -- round-2 tool, red:
 NOT ok proposal_golden_good_verified_hash.json: derived verdict = REFUSED, expected ALLOWED
 NOT ok discrimination: an ALLOWED-expected fixture unexpectedly
 -- round-3 tool, r9_regression:
-NOT ok R9b-I1 real (fixed) tool FAILED: rc=2 stderr=custody_sweep.py: --repo-root '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-cons
+NOT ok R9b-I1 real (fixed) tool FAILED: rc=2 stderr=custody_sweep.py: --repo-root '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-cons
 NOT ok R9-M2 real (fixed) tool FAILED: RESULT_FAIL rc=2
 -- round-3 tool, red:
 NOT ok proposal_golden_good_verified_hash.json: derived verdict = REFUSED, expected ALLOWED

@@ -1,7 +1,7 @@
 # Verification of four agent-reported findings — v76
 
-**Revision:** 1
-**Last modified:** 2026-12-07T12:31:41Z
+**Revision:** 2
+**Last modified:** 2026-12-09T11:08:13Z
 
 | Field | Value |
 | --- | --- |

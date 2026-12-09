@@ -8,11 +8,11 @@ PASS: LB-6: ... and logs ONE notice naming the dropped variables, never their va
 PASS: LB-7 (control): nothing ambient -> no notice
 PASS: LB-8: the decoy repository was never touched by any lib call
 PASS: LB-10: cl_scrub_git_env works under a caller IFS of newline and restores that IFS (D=[unset] I=[unset] IFS=\n)
-PASS: LB-9: a .gitmodules path 'v*' is a NAME, not a glob (cwd = the project, where vendor-const matches v*) -> '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
-PASS: LB-9b: ... same from another cwd -> '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
-PASS: LB-9c: ... and under POSIX sh -> '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
-PASS: LB-9e: the gitlink at the glob-like path 'v*' still beats a plain layout copy when a sibling dir matches the glob -> '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
-PASS: LB-9f: a gitlink path 'v[x]' is found as itself, never as the glob-matched plain dir 'vx' or the plain layout copy -> '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlobQ/v[x]'
+PASS: LB-9: a .gitmodules path 'v*' is a NAME, not a glob (cwd = the project, where vendor-const matches v*) -> '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
+PASS: LB-9b: ... same from another cwd -> '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
+PASS: LB-9c: ... and under POSIX sh -> '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
+PASS: LB-9e: the gitlink at the glob-like path 'v*' still beats a plain layout copy when a sibling dir matches the glob -> '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlob/v*'
+PASS: LB-9f: a gitlink path 'v[x]' is found as itself, never as the glob-matched plain dir 'vx' or the plain layout copy -> '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projGlobQ/v[x]'
 PASS: LB-9d: the shell's noglob option is left as found (set +f afterwards)
 On branch main
 nothing to commit, working tree clean
@@ -75,7 +75,7 @@ PASS: IP-6: ... and otherwise the cwd
 PASS: IP-7: --help shows the submodules/constitution path, --project-root and the owner rule
 PASS: IP-8: under an ambient GIT_DIR/GIT_WORK_TREE of another repo the OWNER still gets the link; decoy untouched
 PASS: IP-9: the `claude` child of the installer sees NO repository-locating GIT_* from the foreign repo (observed: GD=unset GW=unset GI=unset )
-PASS: HI-1: a lone copy of hook_install.sh (no constitution_layout.sh beside it) still sources and scrubs: git -C answers for the path under a foreign GIT_DIR (/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projS1)
+PASS: HI-1: a lone copy of hook_install.sh (no constitution_layout.sh beside it) still sources and scrubs: git -C answers for the path under a foreign GIT_DIR (/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/projS1)
 PASS: FC-1: _layout.local_gitlink under an ambient GIT_DIR of another repo reads the CHECKOUT's tree
 PASS: FC-2: _enumerate_impl._local_project_id under the same env reads the CHECKOUT's origin
 PASS: FC-3: audit.py's lone-copy fallback reads the checkout under an ambient GIT_DIR and scrub_git_env empties the class
@@ -166,7 +166,7 @@ PASS: LK-8 (control): post-merge never reclaims a live holder's lock; propagatio
 PASS: LK-9: the lock-held message does not claim that 'git submodule update' consumes the stamp
 PASS: LK-10: the lock-held message names setup.sh as the way to consume the stamp
 PASS: LK-11: ... and 'git submodule update' really does NOT consume it (checkout already at the gitlink: stamp kept, no run)
-PASS: LK-12: the printed command ('cd -- /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/b\ lk8 && bash submodules/constitution/scripts/setup.sh') really consumes the stamp: hook run with the recorded range, stamp gone (rc=0)
+PASS: LK-12: the printed command ('cd -- /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/home.iS2R/layout_test.ex0MbL/b\ lk8 && bash submodules/constitution/scripts/setup.sh') really consumes the stamp: hook run with the recorded range, stamp gone (rc=0)
 PASS: LK-13: an already-applied gitlink exits quietly BEFORE any lock handling (live lock untouched, no lock warning, no stamp)
 PASS: LK-14: a stamp whose ROOT is another project's is NOT consumed (hook runs without its range; stamp kept)
 PASS: LK-15 (control): the same stamp with the right ROOT IS consumed (range handed over, stamp removed)

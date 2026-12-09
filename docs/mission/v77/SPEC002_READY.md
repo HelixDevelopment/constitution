@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T13:52:00Z |
+| Last modified | 2026-12-09T11:09:01Z |
 | Status | active |
 | Spec | [`specs/002-v77-efficiency-closure/spec.md`](../../../specs/002-v77-efficiency-closure/spec.md) |
 | Measured at | HEAD `94518e84` (branch `main`), 2026-12-07T13:35–13:52Z |

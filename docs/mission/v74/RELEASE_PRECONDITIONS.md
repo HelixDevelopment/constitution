@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
-| Last modified | 2026-12-07T19:20:00Z |
+| Revision | 2 |
+| Last modified | 2026-12-09T11:08:47Z |
 | Status | active |
 | Scope | READ-ONLY assessment of the four preconditions a §11.4.40 full retest + release tag depends on. **Nothing was tagged, pushed, built, flashed, or retested to produce this document.** |
 | Assessed tree | `main` @ `1cc641dc19a43b168ecd90569fb8fd8fb680ba6d` (sha12 `1cc641dc19a4`) |

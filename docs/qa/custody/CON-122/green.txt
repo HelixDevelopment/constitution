@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:57506e35bda7f14a3e85dd9eba420888e4a0da203d9c76210c35db787134a27f
 subject:               scripts/skill_activation/skill_activation_lib.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=310511 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-122 artifact=/tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-122 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=310511 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-122 artifact=/tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-122 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:46:14Z
 repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con122_skill_session_liveness_live.sh --artifact /tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con122_skill_session_liveness_live.sh --artifact /tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:57506e35bda7f14a3e85dd9eba420888e4a0da203d9c76210c35db787134a27f
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-122 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-122 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con122_skill_session_liveness_live.sh --artifact /tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con122_skill_session_liveness_live.sh --artifact /tmp/constitution-custody-live/CON-122/scripts/skill_activation/skill_activation_lib.sh
 redeployed_from:       runtime:ce25e37d4a82b3bfe8ed736e80e77d91340cd8403e497d37c8291f74e77895dd (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

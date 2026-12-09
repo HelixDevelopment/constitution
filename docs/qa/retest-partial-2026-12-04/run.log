@@ -1,4 +1,4 @@
-full-suite runner  sha=0d4a01e0201c tree=249a2779f56b ctx=b3474a28180f491c mode=full out=/home/milosvasic/.cache/full_suite_runner/constitution-0d4a01e0201c-249a2779f56b
+full-suite runner  sha=0d4a01e0201c tree=249a2779f56b ctx=b3474a28180f491c mode=full out=/home/USER/.cache/full_suite_runner/constitution-0d4a01e0201c-249a2779f56b
 census: go/entry=5 js/entry=1 js/excluded=5 py/entry=33 py/excluded=49 py/fixture=23 py/member=37 runall/entry=12 sh/entry=464 sh/excluded=35 sh/fixture=121 sh/member=384 total=1169
 topology: layout=standalone submodules=32 gaps=0
 identity: head=0d4a01e0201c subs=86f777fdeea7a66e dirty=clean

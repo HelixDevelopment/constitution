@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:b49a8ce3721bea928f0644c9f1158c47c584a09af29410c6dbc6175d5c37a78a
 subject:               scripts/install_constitution.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=317257 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-312 artifact=/tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-312 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=317257 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-312 artifact=/tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-312 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:47:57Z
 repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:b49a8ce3721bea928f0644c9f1158c47c584a09af29410c6dbc6175d5c37a78a
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-312 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-312 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con312_installer_sigpipe_live.sh --artifact /tmp/constitution-custody-live/CON-312/scripts/install_constitution.sh
 redeployed_from:       runtime:cbef578f8645a830ea7bb1f2da26036d2265c7f05264f4e82f05bf4a7ad87ec2 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

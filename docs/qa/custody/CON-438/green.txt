@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
 subject:               scripts/security/history_secret_scan.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3549370 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-438 artifact=/tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-438 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3549370 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-438 artifact=/tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-438 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:10:11Z
 repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-438 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-438 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
 redeployed_from:       runtime:cb04fb59b88a991b0de017aaed3f015192da29d718466620de37fb98feedf1c0 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

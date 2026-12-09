@@ -1,7 +1,7 @@
 # Label-Sync Manual — `scripts/label-sync/` (§11.4.182 labels + real-time sync)
 
-**Revision:** 2
-**Last modified:** 2026-12-07T17:42:50Z
+**Revision:** 3
+**Last modified:** 2026-12-09T11:08:21Z
 
 ## What this component is for
 

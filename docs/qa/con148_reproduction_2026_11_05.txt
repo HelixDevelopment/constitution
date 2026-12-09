@@ -14,35 +14,35 @@ ok control needle: this is the FIRST test file in this suite to invoke
 
 === R6-I3(1)/nondict-int: --proposal top-level value is the bare int 5 ===
 ok R6-I3(1)/int real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
+   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
 NOT ok R6-I3(1)/int guard-viability BLIND: Traceback (most recent call last):
-  File "/home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 894, in <module>
+  File "/home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 894, in <module>
     sys.exit(main(sys.argv[1:]))
              ~~~~^^^^^^^^^^^^^^
-  File "/home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 882, in main
+  File "/home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 882, in main
     return cmd_verify_proposal(args)
-  File "/home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
+  File "/home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
     missing = [k for k in REQUIRED_PROPOSAL_KEYS if k not in d]
                                                     ^^^^^^^^^^
 TypeError: argument of type 'int' is not a container or iterable
 
 === R6-I3(1)/nondict-null: --proposal top-level value is JSON null ===
 ok R6-I3(1)/null real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
+   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
 NOT ok R6-I3(1)/null guard-viability BLIND: Traceback (most recent call last):
-  File "/home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 894, in <module>
+  File "/home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 894, in <module>
     sys.exit(main(sys.argv[1:]))
              ~~~~^^^^^^^^^^^^^^
-  File "/home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 882, in main
+  File "/home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 882, in main
     return cmd_verify_proposal(args)
-  File "/home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
+  File "/home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
     missing = [k for k in REQUIRED_PROPOSAL_KEYS if k not in d]
                                                     ^^^^^^^^^^
 TypeError: argument of type 'NoneType' is not a container or iterable
 
 === R6-I3(2): backup_artifact_path is a JSON list, not a string ===
 ok R6-I3(2) real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
+   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
 ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught inside derive_verdict's os.path.isabs() call
    (Traceback + the real PathLike TypeError in stderr, NO --out
@@ -52,7 +52,7 @@ ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
 === R6-I1(b) sibling: non-finite JSON constant (note: NaN) anywhere in --proposal ===
 ok R6-I1(b)-sibling real (fixed) tool: verify-proposal refuses at
    parse time (rc=2/EXIT_USAGE, no --out written) even though the
-   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
+   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
 ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
    custody_sweep.py silently ACCEPTS the NaN-bearing --proposal (rc=0,
    real --out written, verdict=ALLOWED) -- proving this fixture
@@ -61,7 +61,7 @@ ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
 
 === R6-I2 sibling: unwritable --out (parent path component is a regular FILE) -- inventory ===
 ok R6-I2-sibling/inventory real (fixed) tool: fails closed with
-   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/milosvasic/.cache/claude-tmp/tmp.HZg7yDBpUH/notadir_parent/not_a_dir'
+   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/USER/.cache/claude-tmp/tmp.HZg7yDBpUH/notadir_parent/not_a_dir'
 ok R6-I2-sibling/inventory guard-viability: the PINNED pre-R6-fix
    custody_sweep.py CRASHED uncaught on the same unwritable --out
    path -- proving this scenario genuinely catches the R6-I2-sibling
@@ -90,7 +90,7 @@ ok control needle: this is the FIRST test file in this suite to invoke
 
 === R6-I3(1)/nondict-int: --proposal top-level value is the bare int 5 ===
 ok R6-I3(1)/int real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
+   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
 ok R6-I3(1)/int guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught (Traceback + 'not iterable' TypeError in stderr,
    NO --out document written) -- proving this fixture genuinely
@@ -98,7 +98,7 @@ ok R6-I3(1)/int guard-viability: the PINNED pre-R6-fix custody_sweep.py
 
 === R6-I3(1)/nondict-null: --proposal top-level value is JSON null ===
 ok R6-I3(1)/null real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
+   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
 ok R6-I3(1)/null guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught (Traceback + 'not iterable' TypeError in stderr,
    NO --out document written) -- proving this fixture genuinely
@@ -106,7 +106,7 @@ ok R6-I3(1)/null guard-viability: the PINNED pre-R6-fix custody_sweep.py
 
 === R6-I3(2): backup_artifact_path is a JSON list, not a string ===
 ok R6-I3(2) real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
+   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
 ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught inside derive_verdict's os.path.isabs() call
    (Traceback + the real PathLike TypeError in stderr, NO --out
@@ -116,7 +116,7 @@ ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
 === R6-I1(b) sibling: non-finite JSON constant (note: NaN) anywhere in --proposal ===
 ok R6-I1(b)-sibling real (fixed) tool: verify-proposal refuses at
    parse time (rc=2/EXIT_USAGE, no --out written) even though the
-   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
+   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
 ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
    custody_sweep.py silently ACCEPTS the NaN-bearing --proposal (rc=0,
    real --out written, verdict=ALLOWED) -- proving this fixture
@@ -125,7 +125,7 @@ ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
 
 === R6-I2 sibling: unwritable --out (parent path component is a regular FILE) -- inventory ===
 ok R6-I2-sibling/inventory real (fixed) tool: fails closed with
-   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/milosvasic/.cache/claude-tmp/tmp.uGW0eJA9jx/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/milosvasic/.cache/claude-tmp/tmp.uGW0eJA9jx/notadir_parent/not_a_dir'
+   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/USER/.cache/claude-tmp/tmp.uGW0eJA9jx/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/USER/.cache/claude-tmp/tmp.uGW0eJA9jx/notadir_parent/not_a_dir'
 ok R6-I2-sibling/inventory guard-viability: the PINNED pre-R6-fix
    custody_sweep.py CRASHED uncaught on the same unwritable --out
    path -- proving this scenario genuinely catches the R6-I2-sibling
@@ -160,35 +160,35 @@ ok control needle: this is the FIRST test file in this suite to invoke
 
 === R6-I3(1)/nondict-int: --proposal top-level value is the bare int 5 ===
 ok R6-I3(1)/int real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
+   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
 NOT ok R6-I3(1)/int guard-viability BLIND: Traceback (most recent call last):
-  File "/home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 894, in <module>
+  File "/home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 894, in <module>
     sys.exit(main(sys.argv[1:]))
              ~~~~^^^^^^^^^^^^^^
-  File "/home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 882, in main
+  File "/home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 882, in main
     return cmd_verify_proposal(args)
-  File "/home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
+  File "/home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
     missing = [k for k in REQUIRED_PROPOSAL_KEYS if k not in d]
                                                     ^^^^^^^^^^
 TypeError: argument of type 'int' is not a container or iterable
 
 === R6-I3(1)/nondict-null: --proposal top-level value is JSON null ===
 ok R6-I3(1)/null real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
+   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
 NOT ok R6-I3(1)/null guard-viability BLIND: Traceback (most recent call last):
-  File "/home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 894, in <module>
+  File "/home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 894, in <module>
     sys.exit(main(sys.argv[1:]))
              ~~~~^^^^^^^^^^^^^^
-  File "/home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 882, in main
+  File "/home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 882, in main
     return cmd_verify_proposal(args)
-  File "/home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
+  File "/home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/orchestration_scratch/custody_sweep.py", line 692, in cmd_verify_proposal
     missing = [k for k in REQUIRED_PROPOSAL_KEYS if k not in d]
                                                     ^^^^^^^^^^
 TypeError: argument of type 'NoneType' is not a container or iterable
 
 === R6-I3(2): backup_artifact_path is a JSON list, not a string ===
 ok R6-I3(2) real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
+   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
 ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught inside derive_verdict's os.path.isabs() call
    (Traceback + the real PathLike TypeError in stderr, NO --out
@@ -198,7 +198,7 @@ ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
 === R6-I1(b) sibling: non-finite JSON constant (note: NaN) anywhere in --proposal ===
 ok R6-I1(b)-sibling real (fixed) tool: verify-proposal refuses at
    parse time (rc=2/EXIT_USAGE, no --out written) even though the
-   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
+   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
 ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
    custody_sweep.py silently ACCEPTS the NaN-bearing --proposal (rc=0,
    real --out written, verdict=ALLOWED) -- proving this fixture
@@ -207,7 +207,7 @@ ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
 
 === R6-I2 sibling: unwritable --out (parent path component is a regular FILE) -- inventory ===
 ok R6-I2-sibling/inventory real (fixed) tool: fails closed with
-   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/milosvasic/.cache/claude-tmp/tmp.Bh1dEHI8LD/notadir_parent/not_a_dir'
+   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/USER/.cache/claude-tmp/tmp.Bh1dEHI8LD/notadir_parent/not_a_dir'
 ok R6-I2-sibling/inventory guard-viability: the PINNED pre-R6-fix
    custody_sweep.py CRASHED uncaught on the same unwritable --out
    path -- proving this scenario genuinely catches the R6-I2-sibling
@@ -234,7 +234,7 @@ ok control needle: this is the FIRST test file in this suite to invoke
 
 === R6-I3(1)/nondict-int: --proposal top-level value is the bare int 5 ===
 ok R6-I3(1)/int real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
+   EXIT_USAGE (2), no --out written, names the real bad type -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_int.json' top-level value is not a JSON object (got int: 5)
 ok R6-I3(1)/int guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught (Traceback + 'not iterable' TypeError in stderr,
    NO --out document written) -- proving this fixture genuinely
@@ -242,7 +242,7 @@ ok R6-I3(1)/int guard-viability: the PINNED pre-R6-fix custody_sweep.py
 
 === R6-I3(1)/nondict-null: --proposal top-level value is JSON null ===
 ok R6-I3(1)/null real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
+   EXIT_USAGE (2), no --out written -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nondict_null.json' top-level value is not a JSON object (got NoneType: None)
 ok R6-I3(1)/null guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught (Traceback + 'not iterable' TypeError in stderr,
    NO --out document written) -- proving this fixture genuinely
@@ -250,7 +250,7 @@ ok R6-I3(1)/null guard-viability: the PINNED pre-R6-fix custody_sweep.py
 
 === R6-I3(2): backup_artifact_path is a JSON list, not a string ===
 ok R6-I3(2) real (fixed) tool: verify-proposal fails closed with
-   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
+   EXIT_USAGE (2), no --out written, names the real bad field -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_backup_path_list.json' field `backup_artifact_path` must be a JSON string when present (got list: ['a']) -- this tool cannot re-hash or resolve a filesystem path from a non-string value
 ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
    CRASHED uncaught inside derive_verdict's os.path.isabs() call
    (Traceback + the real PathLike TypeError in stderr, NO --out
@@ -260,7 +260,7 @@ ok R6-I3(2) guard-viability: the PINNED pre-R6-fix custody_sweep.py
 === R6-I1(b) sibling: non-finite JSON constant (note: NaN) anywhere in --proposal ===
 ok R6-I1(b)-sibling real (fixed) tool: verify-proposal refuses at
    parse time (rc=2/EXIT_USAGE, no --out written) even though the
-   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
+   proposal is otherwise well-formed and non-destructive -- custody_sweep verify-proposal: --proposal '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/tests/fixtures/custody_sweep/cs_r6_nan_proposal.json' unreadable or not valid JSON: non-canonical JSON constant NaN
 ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
    custody_sweep.py silently ACCEPTS the NaN-bearing --proposal (rc=0,
    real --out written, verdict=ALLOWED) -- proving this fixture
@@ -269,7 +269,7 @@ ok R6-I1(b)-sibling guard-viability: the PINNED pre-R6-fix
 
 === R6-I2 sibling: unwritable --out (parent path component is a regular FILE) -- inventory ===
 ok R6-I2-sibling/inventory real (fixed) tool: fails closed with
-   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/milosvasic/.cache/claude-tmp/tmp.aNVOLeMOm0/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/milosvasic/.cache/claude-tmp/tmp.aNVOLeMOm0/notadir_parent/not_a_dir'
+   EXIT_USAGE (2), never an uncaught crash -- custody_sweep inventory: cannot write --out /home/USER/.cache/claude-tmp/tmp.aNVOLeMOm0/notadir_parent/not_a_dir/sub.json: [Errno 17] File exists: '/home/USER/.cache/claude-tmp/tmp.aNVOLeMOm0/notadir_parent/not_a_dir'
 ok R6-I2-sibling/inventory guard-viability: the PINNED pre-R6-fix
    custody_sweep.py CRASHED uncaught on the same unwritable --out
    path -- proving this scenario genuinely catches the R6-I2-sibling

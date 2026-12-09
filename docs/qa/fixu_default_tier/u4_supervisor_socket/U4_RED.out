@@ -83,7 +83,7 @@ ok [R11LEASE-sock] the lease is a socket -> gc returns (0), kept
 ok [R11LEASE-mode] the lease is writable by others (0666) -> kept (0)
 ok [R11DIR-mode] the state directory is writable by others (0777), lease free -> kept (0)
 ok [R11UID-file] open_owned_file refuses a file owned by another uid (SIMULATED: os.geteuid shifted) -> raise UnsafeFile: f: not a regular file owned by uid 1007 (mode 100664)
-ok [R11UID-dir] open_owned_dir refuses a directory owned by another uid (SIMULATED: os.geteuid shifted) -> raise UnsafeFile: /home/milosvasic: owned by uid 1000 (neither root nor this user, uid 100
+ok [R11UID-dir] open_owned_dir refuses a directory owned by another uid (SIMULATED: os.geteuid shifted) -> raise UnsafeFile: /home/USER: owned by uid 1000 (neither root nor this user, uid 100
 SKIP [R11DEV] no user+mount namespace () -- not counted [reason=topology_unsupported]
 Traceback (most recent call last):
   File "<stdin>", line 983, in <module>

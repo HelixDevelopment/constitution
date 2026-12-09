@@ -1,6 +1,6 @@
 == validate_bridge.sh — run 20261206T160646Z ==
-   root: /home/milosvasic/Projects/constitution
-   report-file: /home/milosvasic/Projects/constitution/qa-results/hxc159/bridge_layers/20261206T160646Z/report.json
+   root: /home/USER/Projects/constitution
+   report-file: /home/USER/Projects/constitution/qa-results/hxc159/bridge_layers/20261206T160646Z/report.json
    [DROPPED] check 1: SuperBridge MCP server health-check — L5 does not exist as software (T-B1.01 measured NONEXISTENT via two independent derivations, T-B3.01 recorded upstream) — a check that can never pass on any host is dropped, not permanently failed, per T-B2.03.2.
    [PASS] check 2: speckit-specify extension loads — SKILL.md present + well-formed in: .claude/skills
    [PASS] check 3: speckit-plan extension loads — SKILL.md present + well-formed in: .claude/skills

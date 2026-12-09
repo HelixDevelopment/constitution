@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-11-26 |
-| Last modified | 2026-11-26T00:16:13Z |
+| Last modified | 2026-12-09T11:10:34Z |
 | Status | active |
 **Version:** 1.1.0 (unreleased, not tagged) · **Audience:** operators and developers diagnosing pi-constitution issues
 

@@ -20,7 +20,7 @@ M1: 6 path(s) differ from HEAD here, and the item's measured cause names 29 at
 3719-        os.path.expanduser("~"), ".cache"
 3723-    return os.path.join(base, "helix", "full_suite", f"mutation_cursor-{key}.json")
 live_cursor_files=1
-/home/milosvasic/.cache/helix/full_suite/mutation_cursor-7647df369f322a62.json
+/home/USER/.cache/helix/full_suite/mutation_cursor-7647df369f322a62.json
 cursor_inside_tree_count=0
 M2: the cursor lives under the user cache, and no tracked file in the tree is a cursor
 
@@ -42,7 +42,7 @@ M3: a fresh artefact IS recorded against a clean tree at head 611e878e5402
 1151-            "--allow-failures to record the decision."
 1152-        )
 -- live check against this root --
-RECENT-WORK: MISSING -- no validation artefact at /home/milosvasic/.cache/helix/recent_work/constitution-97ecfd7399c9/recent_work_validated.json. Run scripts/testing/recent_work_validate.sh --write first (11.4.46).
+RECENT-WORK: MISSING -- no validation artefact at /home/USER/.cache/helix/recent_work/constitution-97ecfd7399c9/recent_work_validated.json. Run scripts/testing/recent_work_validate.sh --write first (11.4.46).
 RECENT-WORK: MISSING
 check_exit=1
 M4: exit 12 follows from a verdict outside {PASS, PARTIAL-SKIPS}, not from tree movement

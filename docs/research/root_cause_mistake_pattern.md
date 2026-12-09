@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
-| Last modified | 2026-12-06T19:55:32Z |
+| Revision | 4 |
+| Last modified | 2026-12-09T11:10:23Z |
 | Status | active |
 | Status summary | One root cause, five gate instances, three process instances; adjustment is mechanical |
 

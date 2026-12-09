@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 9 <strong>Last modified:</strong>
-2026-12-09T01:49:25Z</p>
+<p><strong>Revision:</strong> 10 <strong>Last modified:</strong>
+2026-12-09T11:04:37Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -235,7 +235,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Task</td>
 <td>Queued</td>
-<td>353</td>
+<td>355</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>551</strong></td>
+<td><strong>553</strong></td>
 </tr>
 </tbody>
 </table>
@@ -1616,6 +1616,65 @@ level: whether sync db-to-md runs reconcileRevisionHeader at all is not
 read here. <strong>Affected scope / file-scope manifest:</strong>
 scripts/workable-items/cmd/workable-items/export_revision.go;
 docs/Issues.md; docs/Fixed.md</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-2020</td>
+<td>Task</td>
+<td>Queued</td>
+<td>Low</td>
+<td><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-09T11:03:01Z <strong>Reported-By:</strong>
+Claude (fix round 2, vehicle/mask-local-paths) <strong>What (the report,
+verbatim):</strong> Parent: CON-584. The tracked engine binary embeds
+the build host’s home path in its debug/source-path strings. Rebuild it
+reproducibly with -trimpath and remove its exclusion row.
+<strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items/bin/workable-items (tracked binary); its build
+recipe <strong>Reproduction / context:</strong>
+scripts/security/local_user_path_scan.py scan over the binary reports 33
+exact-form hits: Go embeds absolute source paths of the build host (the
+build host’s home directory) unless built with -trimpath. Excluded from
+the CON-584 masking pass in docs/security/local_path_mask_exclusions.tsv
+because a binary cannot be text-masked. <strong>Acceptance
+criteria:</strong> the binary is rebuilt with go build -trimpath through
+the repository’s build recipe, the recipe itself carries -trimpath, the
+binary’s behaviour tests pass, the exclusion row for it is removed, and
+scripts/gates/cm_no_local_user_paths.sh reports no hit for it.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-2021</td>
+<td>Task</td>
+<td>Queued</td>
+<td>Low</td>
+<td><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-09T11:03:03Z <strong>Reported-By:</strong>
+Claude (fix round 2, vehicle/mask-local-paths) <strong>What (the report,
+verbatim):</strong> Parent: CON-584. Evidence files whose hash is
+recorded, custody verdict rows and one frozen fixture still hold the
+local home path. They were declared as exclusions, not masked, to keep
+recorded hashes valid. An owner decision is needed on re-recording or
+accepting them. <strong>Affected scope / file-scope manifest:</strong>
+the hash-recorded docs/qa evidence files, docs/custody.db
+verdicts.target_identity,
+scripts/fastcycle/tests/fixtures/core_ondemand/baseline_lines_sorted.txt;
+all listed in docs/security/local_path_mask_exclusions.tsv
+<strong>Reproduction / context:</strong>
+scripts/gates/cm_no_local_user_paths.sh reports these files under
+excluded_files_with_hits. Their sha256 is recorded elsewhere in the
+repository (SHA256SUMS, review records, custody evidence_sha256), the
+custody rows are machine-written verdicts (section 11.4.115(F)), and the
+fixture is a frozen capture compared by multiset hash, so masking them
+would break the recorded integrity; the CON-584 pass left them untouched
+and declared them. <strong>Acceptance criteria:</strong> an operator
+decision (section 11.4.66) is recorded: either accept the exposure, or
+re-record each evidence set (new capture or a re-hashed masked copy with
+the old hash and the reason recorded) and re-capture the fixture; every
+resolved row is removed from the exclusions file and the gate stays
+PASS.</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>

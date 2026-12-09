@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:7bf3734cfd6a169d8726cdf2c5a128020c45af438510b6d04c8360febb829b32
 subject:               scripts/gates/lib/gate_env_census.py
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1038728 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-066 artifact=/tmp/constitution-custody-live/CON-066/scripts/gates/lib/gate_env_census.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-066 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1038728 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-066 artifact=/tmp/constitution-custody-live/CON-066/scripts/gates/lib/gate_env_census.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-066 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T19:07:39Z
 repo_head:             66aad03b9fcb4e0842ceadf5f78bd4d3360d1ea3
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con066_census_jq_env_dump_live.sh --artifact /tmp/constitution-custody-live/CON-066/scripts/gates/lib/gate_env_census.py (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con066_census_jq_env_dump_live.sh --artifact /tmp/constitution-custody-live/CON-066/scripts/gates/lib/gate_env_census.py (the command the live GREEN observation returned)
 target_fingerprint:    runtime:7bf3734cfd6a169d8726cdf2c5a128020c45af438510b6d04c8360febb829b32
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-066 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-066 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con066_census_jq_env_dump_live.sh --artifact /tmp/constitution-custody-live/CON-066/scripts/gates/lib/gate_env_census.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con066_census_jq_env_dump_live.sh --artifact /tmp/constitution-custody-live/CON-066/scripts/gates/lib/gate_env_census.py
 redeployed_from:       runtime:71c33c3f99ded7597d88545c622c411f04b76039492e84f12b1994bf1964a234 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

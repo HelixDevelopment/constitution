@@ -5,8 +5,8 @@ carries a gate that measures exactly that, and it reports 0 orphans; the R18 cla
 summary ("link-reachability check: no orphan under docs/") is therefore true as written, not stale.
 
 ## bash scripts/gates/cm_doc_reachability.sh
-CM-DOC-REACHABILITY: measuring root=/home/milosvasic/Projects/constitution (default: the tree that owns this gate)
-✅ CM-DOC-REACHABILITY: PASS — 2029 document(s) in scope, 2029 reached from README.md, 0 orphan(s) (permitted: 0), 4836 edge(s) resolved (root=/home/milosvasic/Projects/constitution). Control needle: non-empty corpus and a readable start document, so the zero is a measurement and not a blind instrument.
+CM-DOC-REACHABILITY: measuring root=/home/USER/Projects/constitution (default: the tree that owns this gate)
+✅ CM-DOC-REACHABILITY: PASS — 2029 document(s) in scope, 2029 reached from README.md, 0 orphan(s) (permitted: 0), 4836 edge(s) resolved (root=/home/USER/Projects/constitution). Control needle: non-empty corpus and a readable start document, so the zero is a measurement and not a blind instrument.
 rc=0
 
 ## the gate is itself mutation-tested, three identical runs (§1.1, §11.4.50)

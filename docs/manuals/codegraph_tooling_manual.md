@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05T00:53:36Z |
+| Last modified | 2026-12-09T11:08:19Z |
 | Status | active |
 | Status summary | Reference for the CodeGraph wrapper layer: the single writer entry, the read-only MCP server, the runner patch machinery, the scope guard, the watchers, and the exit-code contract that makes each refusal legible. |
 | Authority | The scripts govern. §11.4.78 / §11.4.80 (indexing mechanism, consumed by reference), §11.4.201 (guards assert the real condition), §11.4.232 (long-op liveness), §11.4.263 (signal safety), §11.4.273 (instrument honesty), §11.4.289 (live vs fixture evidence), §12.6 / §12.12 (host budgets). Where this document and a script disagree, the script is right. |

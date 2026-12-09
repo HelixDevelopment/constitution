@@ -154,7 +154,7 @@ ok mutation M3_no_fallback: caught -- mutant read 'None	False'
 SUMMARY pass=135 fail=0
 
 ===== F2 note: bash scripts/fastcycle/tests/test_host_limits_red.sh (rc=77) -- SKIP in a standalone clone:
-SKIP: consumer-project files absent under /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix2: scripts/lib/host_session_safety.sh (test targets a consumer layout, not canon alone) reason=topology_unsupported
+SKIP: consumer-project files absent under /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix2: scripts/lib/host_session_safety.sh (test targets a consumer layout, not canon alone) reason=topology_unsupported
 
 ===== F2-1 class census (git grep, positive control = host_guard.sh lines, negative control = fabricated needle)
 ## census 1: ulimit -<..u..> anywhere (git grep -n -E "ulimit[[:space:]]+-[a-zA-Z]*u")
@@ -217,6 +217,6 @@ f5_r5i3_before.out rc=0 ('ERROR', 'fail_signal_after_summary', 'summary', {})
 f5_r5i3_after.out rc=0 ('PASS', '', 'summary', {})
 
 ===== F5-1 latent member: test_custody_sweep_r9_regression.sh after the edit (rc=1) -- known consumer-root failure, same NOT ok lines as the reviewer's run
-NOT ok R9b-I1 real (fixed) tool FAILED: rc=2 stderr=custody_sweep.py: --repo-root '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-cons
+NOT ok R9b-I1 real (fixed) tool FAILED: rc=2 stderr=custody_sweep.py: --repo-root '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-cons
 NOT ok R9-M2 real (fixed) tool FAILED: RESULT_FAIL rc=2
 === R9 REGRESSION GUARD (custody_sweep.py): FAILURES ABOVE -- see 'NOT ok' lines. ===

@@ -1,6 +1,6 @@
 # Helix Constitution
 
-![Version](https://img.shields.io/badge/version-v73.8-green) ![Anchors](https://img.shields.io/badge/anchors-317-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-353%2F353_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-366-green) ![Progressive](https://img.shields.io/badge/progressive-317_rules-green) ![Submodules](https://img.shields.io/badge/submodules-29%2F29_linked-green) ![Twins](https://img.shields.io/badge/twins-2%2F7_current-red) ![Readiness](https://img.shields.io/badge/readiness-blocked-red) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
+![Version](https://img.shields.io/badge/version-v74--pre--1-amber?color=ffbf00) ![Anchors](https://img.shields.io/badge/anchors-317-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-354%2F354_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-367-green) ![Progressive](https://img.shields.io/badge/progressive-317_rules-green) ![Submodules](https://img.shields.io/badge/submodules-29%2F29_linked-green) ![Twins](https://img.shields.io/badge/twins-2%2F7_current-red) ![Readiness](https://img.shields.io/badge/readiness-blocked-red) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
 
 <p align="center">
   <img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
@@ -728,11 +728,11 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 
 | Document | Last modified | Revision | Markdown | HTML | PDF |
 |---|---|---|---|---|---|
-| Issues | 2026-12-09T01:49:23Z | 4 | [md](docs/Issues.md) | [html](docs/Issues.html) | [pdf](docs/Issues.pdf) |
-| Issues_Summary | 2026-12-09T01:49:25Z | 9 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
-| Fixed | 2026-12-09T01:49:23Z | 3 | [md](docs/Fixed.md) | [html](docs/Fixed.html) | [pdf](docs/Fixed.pdf) |
+| Issues | 2026-12-03T22:26:54Z | 1 | [md](docs/Issues.md) | [html](docs/Issues.html) | [pdf](docs/Issues.pdf) |
+| Issues_Summary | 2026-12-09T11:04:37Z | 10 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
+| Fixed | 2026-12-03T22:26:54Z | 1 | [md](docs/Fixed.md) | [html](docs/Fixed.html) | [pdf](docs/Fixed.pdf) |
 | Fixed_Summary | 2026-12-09T01:49:26Z | 5 | [md](docs/Fixed_Summary.md) | [html](docs/Fixed_Summary.html) | [pdf](docs/Fixed_Summary.pdf) |
-| CONTINUATION | 2026-12-07T18:32:40Z | 21 | [md](docs/CONTINUATION.md) | [html](docs/CONTINUATION.html) | [pdf](docs/CONTINUATION.pdf) |
+| CONTINUATION | 2026-12-09T11:07:53Z | 22 | [md](docs/CONTINUATION.md) | [html](docs/CONTINUATION.html) | [pdf](docs/CONTINUATION.pdf) |
 | codegraph/Status | 2026-12-05T08:53:42Z | 5 | [md](docs/codegraph/Status.md) | [html](docs/codegraph/Status.html) | [pdf](docs/codegraph/Status.pdf) |
 | codegraph/Status_Summary | 2026-12-05T08:53:42Z | 2 | [md](docs/codegraph/Status_Summary.md) | [html](docs/codegraph/Status_Summary.html) | [pdf](docs/codegraph/Status_Summary.pdf) |
 

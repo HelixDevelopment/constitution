@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
 subject:               scripts/release/render_release_entry.py
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3864427 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-513 artifact=/tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-513 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3864427 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-513 artifact=/tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-513 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:32:10Z
 repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py (the command the live GREEN observation returned)
 target_fingerprint:    runtime:3ad493149fa36968a167e0a0b7acb66453688028b9c194ec83564162ab304742
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-513 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-513 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con513_render_placeholder_live.sh --artifact /tmp/constitution-custody-live/CON-513/scripts/release/render_release_entry.py
 redeployed_from:       runtime:94424a8e5f885171c9184af6e4d33f609481184250fc395af5560607c25cee3b (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

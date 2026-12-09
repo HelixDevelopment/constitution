@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 4 |
-| Last modified | 2026-12-09T01:49:23Z |
+| Revision | 1 |
+| Last modified | 2026-12-03T22:26:54Z |
 
 ## CON-001 — speckit F-A: assert the REDUCED label in the PASS verdict line
 
@@ -7708,4 +7708,48 @@ Measured 2026-12-08 in the vehicle/third-party-register worktree: after workable
 
 **Affected scope / file-scope manifest:**
 scripts/workable-items/cmd/workable-items/export_revision.go; docs/Issues.md; docs/Fixed.md
+
+## CON-2020 — Rebuild the tracked workable-items Go binary with -trimpath so it carries no build-host home path
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude (fix round 2, vehicle/mask-local-paths)
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-09T11:03:01Z
+**Reported-By:** Claude (fix round 2, vehicle/mask-local-paths)
+
+**What (the report, verbatim):**
+Parent: CON-584. The tracked engine binary embeds the build host's home path in its debug/source-path strings. Rebuild it reproducibly with -trimpath and remove its exclusion row.
+
+**Affected scope / file-scope manifest:**
+scripts/workable-items/bin/workable-items (tracked binary); its build recipe
+
+**Reproduction / context:**
+scripts/security/local_user_path_scan.py scan over the binary reports 33 exact-form hits: Go embeds absolute source paths of the build host (the build host's home directory) unless built with -trimpath. Excluded from the CON-584 masking pass in docs/security/local_path_mask_exclusions.tsv because a binary cannot be text-masked.
+
+**Acceptance criteria:**
+the binary is rebuilt with go build -trimpath through the repository's build recipe, the recipe itself carries -trimpath, the binary's behaviour tests pass, the exclusion row for it is removed, and scripts/gates/cm_no_local_user_paths.sh reports no hit for it.
+
+## CON-2021 — Decide how to remove local home paths kept in hash-recorded evidence files, custody verdicts and a frozen test fixture
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude (fix round 2, vehicle/mask-local-paths)
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-09T11:03:03Z
+**Reported-By:** Claude (fix round 2, vehicle/mask-local-paths)
+
+**What (the report, verbatim):**
+Parent: CON-584. Evidence files whose hash is recorded, custody verdict rows and one frozen fixture still hold the local home path. They were declared as exclusions, not masked, to keep recorded hashes valid. An owner decision is needed on re-recording or accepting them.
+
+**Affected scope / file-scope manifest:**
+the hash-recorded docs/qa evidence files, docs/custody.db verdicts.target_identity, scripts/fastcycle/tests/fixtures/core_ondemand/baseline_lines_sorted.txt; all listed in docs/security/local_path_mask_exclusions.tsv
+
+**Reproduction / context:**
+scripts/gates/cm_no_local_user_paths.sh reports these files under excluded_files_with_hits. Their sha256 is recorded elsewhere in the repository (SHA256SUMS, review records, custody evidence_sha256), the custody rows are machine-written verdicts (section 11.4.115(F)), and the fixture is a frozen capture compared by multiset hash, so masking them would break the recorded integrity; the CON-584 pass left them untouched and declared them.
+
+**Acceptance criteria:**
+an operator decision (section 11.4.66) is recorded: either accept the exposure, or re-record each evidence set (new capture or a re-hashed masked copy with the old hash and the reason recorded) and re-capture the fixture; every resolved row is removed from the exclusions file and the gate stays PASS.
 

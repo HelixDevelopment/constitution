@@ -8,7 +8,7 @@ exit_code:             1
 artifact_fingerprint:  runtime:e27fc5399fb41be46b4e76b200beb4a643520a2e683ebe78beb43a3340b5bf03
 subject:               scripts/fastcycle/orchestration/custody_sweep.py
 pre-fix origin:        prefix_ref:94fb517a
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1059152 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-146 artifact=/tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-146 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1059152 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-146 artifact=/tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-146 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
 iterations:            1
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -16,18 +16,18 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T19:10:21Z
 repo_head:             66aad03b9fcb4e0842ceadf5f78bd4d3360d1ea3
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py (the command the live RED observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py (the command the live RED observation returned)
 target_fingerprint:    runtime:e27fc5399fb41be46b4e76b200beb4a643520a2e683ebe78beb43a3340b5bf03
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-146 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-146 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   red
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
 subject_working_tree_fingerprint: 98039d0e04401d47f5159e6f1e30b714182880588ee68b9594f7b5aa8b152883
 ## probe output (verbatim, phase red)
 target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1059152 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-146 artifact=/tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py nproc_soft=123692
 fingerprint=e27fc5399fb41be46b4e76b200beb4a643520a2e683ebe78beb43a3340b5bf03
-guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py
+guard_cmd=bash /home/USER/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -36,7 +36,7 @@ ctl_exit_code:         0
 ctl_fingerprint:       runtime:fbd553a17cdae03a2bdb52b32669c63b7d3305a7d78b7d8590cd3d25db5dfc67
 ctl_equals_green_fp:   yes
 ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=1059152 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-146 artifact=/tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py nproc_soft=123692 (the same target the GREEN stood on)
-ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py
+ctl_guard_invocation:  bash /home/USER/Projects/constitution/scripts/custody/guards/con146_stash_patch_canonical_live.sh --artifact /tmp/constitution-custody-live/CON-146/scripts/fastcycle/orchestration/custody_sweep.py
 
 ## RED output
 PASS E0: instrument needle -- the canonical derivation of the same two trees has a/ b/ headers the checker ACCEPTS

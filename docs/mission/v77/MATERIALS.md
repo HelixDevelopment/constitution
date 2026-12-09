@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T12:40:49Z |
+| Last modified | 2026-12-09T11:08:58Z |
 | Status | active |
 | Status summary | Read-only discovery of what documentation and materials SHOULD exist against §11.4.257 and §11.4.258. 33 material classes measured; 12 have a concrete missing artefact. |
 | Authority | §11.4.257 (manual/guide/FAQ per component), §11.4.258 (four diagram classes), §11.4.44 (revision header), §11.4.60/§11.4.65 (exports), §11.4.259 (badges), §11.4.6 (no guessing). |

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-11-16 |
-| Last modified | 2026-12-04T16:22:02Z |
+| Last modified | 2026-12-09T11:10:13Z |
 | Status | recorded (gate-logic, PROVISIONAL, section 11.4.290) |
 
 ## Table of contents

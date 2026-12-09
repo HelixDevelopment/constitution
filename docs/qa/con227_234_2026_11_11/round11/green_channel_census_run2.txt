@@ -1,4 +1,4 @@
-PASS instrument: the fixture invocations are found exactly (quotes, comments, case patterns, wrappers, exec of "/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix227_r11.c6FI/hbin/bash" and exec with redirections only)
+PASS instrument: the fixture invocations are found exactly (quotes, comments, case patterns, wrappers, exec of "/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix227_r11.c6FI/hbin/bash" and exec with redirections only)
 PASS instrument: a line naming a secret variable is listed (control needle)
 PASS lint: the table matches the scripts (rc 0)
 PASS lint: the census counts 128 invocations (positive needle)

@@ -14,7 +14,7 @@ cp: error copying '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/runners/
 cp: error copying '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/runners/1.6.4-mcpro1/bin/../package.json' to '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f11/wolfrunner/package.json': Disk quota exceeded
 cp: error copying '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/runners/1.6.4-mcpro1/bin/../RUNNER_RECEIPT.json' to '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f11/wolfrunner/RUNNER_RECEIPT.json': Disk quota exceeded
 RESULT F11 FAIL receipt-valid runner dir launching the STOCK writer server => P4 PASS but P5 FAIL on the fd modes (the check that catches a wolf in receipt clothing)
-  detail[F11]: rc=1 out=PREFLIGHT P5 FAIL fixture could not be created with /home/milosvasic/.nvm/versions/node/v26.8.1/lib/node_modul|
+  detail[F11]: rc=1 out=PREFLIGHT P5 FAIL fixture could not be created with /home/USER/.nvm/versions/node/v26.8.1/lib/node_modul|
 cp: error writing '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f12/fake/codegraph_mcp.sh': Disk quota exceeded
 fixture init failed
 scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded

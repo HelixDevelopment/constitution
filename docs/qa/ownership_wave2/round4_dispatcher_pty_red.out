@@ -29,24 +29,24 @@ PTY_PROMPT=False PTY_KILLED=False PTY_SECS=0 PTY_RC=3)
   ok   [sys] adopt-install: no engine process left behind
   FAIL [sys] enable without a controlling terminal: rc 3 (expected [3] got [1])
   ok   [sys] enable without a controlling terminal: returned within 20 s
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
   ok   [sys] enable without a terminal: lock not enabled
   FAIL [sys] enable via dispatcher, answer n: rc 3 (expected [3] got [1])
   FAIL [sys] enable n: prompt shown (expected [True] got [False])
   ok   [sys] enable n: not killed by the driver
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
   ok   [sys] enable n: lock not enabled
   FAIL [sys] enable via dispatcher, answer y: rc 0 (expected [0] got [1])
   FAIL [sys] enable y: prompt shown (expected [True] got [False])
   ok   [sys] enable y: not killed by the driver
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
   FAIL [sys] enable y: lock says enabled
   FAIL [sys] setup: disable hooks-fixture for the budget case (expected [0] got [1])
   FAIL [sys] enable, nobody answers, budget 4 s: rc 124 (timed out) (expected [124] got [1])
   FAIL [sys] budget case: prompt shown (expected [True] got [False])
   ok   [sys] budget case: ended by the budget, not by the driver
   ok   [sys] budget case: ended within 20 s
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_sys/.constitution/extensions.lock.yml: No such file or directory
   ok   [sys] budget case: lock not enabled
   ok   [sys] budget case: no engine process left behind
 ### [gnu] timeout (GNU coreutils) 9.7
@@ -79,24 +79,24 @@ PTY_PROMPT=False PTY_KILLED=False PTY_SECS=0 PTY_RC=3)
   ok   [gnu] adopt-install: no engine process left behind
   FAIL [gnu] enable without a controlling terminal: rc 3 (expected [3] got [1])
   ok   [gnu] enable without a controlling terminal: returned within 20 s
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
   ok   [gnu] enable without a terminal: lock not enabled
   FAIL [gnu] enable via dispatcher, answer n: rc 3 (expected [3] got [1])
   FAIL [gnu] enable n: prompt shown (expected [True] got [False])
   ok   [gnu] enable n: not killed by the driver
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
   ok   [gnu] enable n: lock not enabled
   FAIL [gnu] enable via dispatcher, answer y: rc 0 (expected [0] got [1])
   FAIL [gnu] enable y: prompt shown (expected [True] got [False])
   ok   [gnu] enable y: not killed by the driver
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
   FAIL [gnu] enable y: lock says enabled
   FAIL [gnu] setup: disable hooks-fixture for the budget case (expected [0] got [1])
   FAIL [gnu] enable, nobody answers, budget 4 s: rc 124 (timed out) (expected [124] got [1])
   FAIL [gnu] budget case: prompt shown (expected [True] got [False])
   ok   [gnu] budget case: ended by the budget, not by the driver
   ok   [gnu] budget case: ended within 20 s
-grep: /home/milosvasic/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
+grep: /home/USER/.cache/claude-tmp/helix-ext-test.HwXXEY/p_gnu/.constitution/extensions.lock.yml: No such file or directory
   ok   [gnu] budget case: lock not enabled
   ok   [gnu] budget case: no engine process left behind
   FAIL CONSTITUTION_CMD_EXT_TIMEOUT=0 is refused (rc 2) (expected [2] got [0])

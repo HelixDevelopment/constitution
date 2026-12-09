@@ -1,7 +1,7 @@
 # LLM Catalog — consumer state for the v77 LIVE-testing loop (Phase 1 discovery)
 
-**Revision:** 1
-**Last modified:** 2026-12-07T12:46:06Z
+**Revision:** 2
+**Last modified:** 2026-12-09T11:08:56Z
 
 | Field | Value |
 | --- | --- |

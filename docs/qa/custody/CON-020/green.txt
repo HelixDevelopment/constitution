@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:64ad126a522a38cb7a5076139abe5004e08c8945c3dc62613820c2d4894e865b
 subject:               scripts/label-sync/adapters/generic/label-agent-run.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2411480 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-con020-live-target artifact=/tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (identity read at run time by: bash /home/milosvasic/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=2411480 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-con020-live-target artifact=/tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (identity read at run time by: bash /home/USER/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T17:38:22Z
 repo_head:             4f5eaba4991f49ff4e4140b650195fd8c9a44289
-command:               bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:64ad126a522a38cb7a5076139abe5004e08c8945c3dc62613820c2d4894e865b
-runtime_probe:         bash /home/milosvasic/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh
+runtime_probe:         bash /home/USER/Projects/constitution/scripts/custody/probes/con020_pretrap_window_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/label-sync/adapters/tests/test_pretrap_window_live.sh --artifact /tmp/constitution-con020-live-target/adapters/generic/label-agent-run.sh
 redeployed_from:       runtime:e4a6832f92275c4b9996b3011b0e33aee39460bf0600d0df7b4755d5197b48bb (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

@@ -1,5 +1,5 @@
 PROBE sendenv sshd port=60553 sshd=OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026 ssh=OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026
-CASE round10 (working tree of /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix227_r10.7wY1/repo):
+CASE round10 (working tree of /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix227_r10.7wY1/repo):
   Connection from 127.0.0.1 port 43086 on 127.0.0.1 port 60553 rdomain ""
   Accepted publickey for milosvasic from 127.0.0.1 port 43086 ssh2: ED25519 SHA256:tAdRTWoFS3rXcoSevIsNqe1VX+Ou5+1huMRSJ3Z6PMY
   debug2: Setting env 0: LANG=C.UTF-8

@@ -53,7 +53,7 @@ ok B1 detached unreachable HEAD -> REFUSED (detail names: DETACHED HEAD)
 === B1 scenario 3: 'git stash push -u' (untracked files in the ^3 parent) ===
 ok B1.3 evidence: the stash patch (git diff <ref>^1 <ref>) omits the -u stash's untracked file
 ok B1.3 land a -u stash -> REFUSED (detail names: untracked content)
-NOT ok B2 stash golden-good (plain stash, faithful backup): expected ALLOWED, got REFUSED (backup content at '/home/milosvasic/.cache/claude-tmp/tmp.bhLRMUE1CS/b_stash_plain.patch' (sha256='2e4d84f4fd0e63815a95e4aec4e0afc887ac0bb54b4396721208de43f6512a2a') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='cf3bc0f6205be1812d949076250f1ff60486b727ed93dd77daca0765de51cf81') -- the backup is stale and no longer covers today's live changes)
+NOT ok B2 stash golden-good (plain stash, faithful backup): expected ALLOWED, got REFUSED (backup content at '/home/USER/.cache/claude-tmp/tmp.bhLRMUE1CS/b_stash_plain.patch' (sha256='2e4d84f4fd0e63815a95e4aec4e0afc887ac0bb54b4396721208de43f6512a2a') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='cf3bc0f6205be1812d949076250f1ff60486b727ed93dd77daca0765de51cf81') -- the backup is stale and no longer covers today's live changes)
 ok B2 stash restorability: backup re-applied onto stash^1 equals the stash tree
 ok B2 stash ref that does not resolve -> REFUSED (detail names: no longer resolves)
 
@@ -72,17 +72,17 @@ ok hostile-config golden-good still ALLOWED -> ALLOWED
 
 === guard viability (paired mutations) ===
 ok mutation M1_hash_compare: caught -- mutant says ALLOWED, real tool says REFUSED
-ok mutation M2_live_compare: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.bhLRMUE1CS/b_s...)
-ok mutation M3a_untracked_check: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.bhLRMUE1CS/b_u...)
-ok mutation M3b_untracked_detect: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.bhLRMUE1CS/b_u...)
+ok mutation M2_live_compare: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.bhLRMUE1CS/b_s...)
+ok mutation M3a_untracked_check: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.bhLRMUE1CS/b_u...)
+ok mutation M3b_untracked_detect: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.bhLRMUE1CS/b_u...)
 ok mutation M4_found_check: caught -- mutant's refusal no longer comes from this check (REFUSED: the live state of worktree 'wt_never_existed' could not be read (git status/diff failed) -...)
 ok mutation M5_stash_resolve: caught -- mutant's refusal no longer comes from this check (REFUSED: stash 'stash@{99}' has untracked content (has_untracked=None) that the tracked-diff-only b...)
 ok mutation M6_is_main_check: caught -- mutant says ALLOWED, real tool says REFUSED
 ok mutation M6b_is_main_index0: caught -- mutant's refusal no longer comes from this check (REFUSED: could not prove that worktree 'repoA' holds no git state outside its files (the worktree h...)
 ok mutation M7_submodule_check: caught -- mutant's refusal no longer comes from this check (REFUSED: worktree 'wt_sub' holds git state that 'retire' would destroy and no patch backup carries ...)
-NOT ok mutation M8_stash_untracked SURVIVED: mutant says REFUSED (backup content at '/home/milosvasic/.cache/claude-tmp/tmp.bhLRMUE1CS/b_stash_u.patch' (sha256='254bc0dca1070c2355b46d4d50f1083e4957a2e5cc4da08de0543292fe150fca') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='ef18159adc9c104bcea8529882f57e4128e41000de02d6acc852df6e288adc09') -- the backup is stale and no longer covers today's live changes)
-ok mutation M9_no_binary: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.bhLRMUE1CS/b_b...)
-ok mutation M10_text_mode_crlf: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.bhLRMUE1CS/b_c...)
+NOT ok mutation M8_stash_untracked SURVIVED: mutant says REFUSED (backup content at '/home/USER/.cache/claude-tmp/tmp.bhLRMUE1CS/b_stash_u.patch' (sha256='254bc0dca1070c2355b46d4d50f1083e4957a2e5cc4da08de0543292fe150fca') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='ef18159adc9c104bcea8529882f57e4128e41000de02d6acc852df6e288adc09') -- the backup is stale and no longer covers today's live changes)
+ok mutation M9_no_binary: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.bhLRMUE1CS/b_b...)
+ok mutation M10_text_mode_crlf: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.bhLRMUE1CS/b_c...)
 ok mutation M11_detached_head: caught -- mutant's refusal no longer comes from this check (REFUSED: worktree 'wt_det' holds git state that 'retire' would destroy and no patch backup carries ...)
 ok mutation M6c_is_main_verdict: caught -- mutant says ALLOWED, real tool says REFUSED
 
@@ -112,7 +112,7 @@ ok B-1.2 worktree staged divergence -> REFUSED (detail names: RESTORABILITY ORAC
 
 === B-1.3 stash: the ^2 index parent holds staged-only content ===
 ok B-1.3 evidence: the stash's ^2 holds STAGED_ONLY; the stash patch (git diff <ref>^1 <ref>) omits it
-NOT ok B-1.3 stash staged divergence: REFUSED but detail does not name "RESTORABILITY ORACLE" (backup content at '/home/milosvasic/.cache/claude-tmp/tmp.AwyDHD7znQ/st.patch' (sha256='66adb603765cb06bb21b2a61862392e7eeba667e39cc8f0482874de1ff0b0503') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='19aedf156f48693355df7be85310c462b9d92ad9000a34fe9ca38dc9765f73f0') -- the backup is stale and no longer covers today's live changes)
+NOT ok B-1.3 stash staged divergence: REFUSED but detail does not name "RESTORABILITY ORACLE" (backup content at '/home/USER/.cache/claude-tmp/tmp.AwyDHD7znQ/st.patch' (sha256='66adb603765cb06bb21b2a61862392e7eeba667e39cc8f0482874de1ff0b0503') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='19aedf156f48693355df7be85310c462b9d92ad9000a34fe9ca38dc9765f73f0') -- the backup is stale and no longer covers today's live changes)
 
 === B-1.4 lossy clean filter ===
 ok B-1.4 evidence: the backup holds the FILTERED content; a plain restore loses SECRET=keepme
@@ -130,7 +130,7 @@ warning: in the working copy of 'k.txt', LF will be replaced by CRLF the next ti
 ok G5 eol=crlf attribute -> ALLOWED
 ok G6 evidence: core.autocrlf=true checked the linked worktree out with CRLF
 ok G6 core.autocrlf=true repo (conversion config transferred) -> ALLOWED
-NOT ok G7 stash with a fully-staged + an unstaged change: expected ALLOWED, got REFUSED (backup content at '/home/milosvasic/.cache/claude-tmp/tmp.AwyDHD7znQ/s2.patch' (sha256='71180e9794579c094d3f6e6dd8e0c7d74437e7e346132ce1fa844a22b3b4fee3') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='e163d42e179f88c041e95603a529244b3ffb3be9011ff52355fa0e5f0f2a5f67') -- the backup is stale and no longer covers today's live changes)
+NOT ok G7 stash with a fully-staged + an unstaged change: expected ALLOWED, got REFUSED (backup content at '/home/USER/.cache/claude-tmp/tmp.AwyDHD7znQ/s2.patch' (sha256='71180e9794579c094d3f6e6dd8e0c7d74437e7e346132ce1fa844a22b3b4fee3') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='e163d42e179f88c041e95603a529244b3ffb3be9011ff52355fa0e5f0f2a5f67') -- the backup is stale and no longer covers today's live changes)
 
 === I-2.1 unmerged (UU) merge-conflict worktree ===
 ok I-2.1 evidence: the worktree holds a real 'u UU' unmerged entry
@@ -167,12 +167,12 @@ ok mutation MO1b_oracle_gate_skipwt: caught -- mutant says ALLOWED, real tool sa
 ok mutation MO1c_oracle_gate_filter: caught -- mutant says ALLOWED, real tool says REFUSED
 ok mutation MO1d_oracle_gate_ignored: caught -- mutant says ALLOWED, real tool says REFUSED
 ok mutation MO1e_oracle_gate_wt_staged: caught -- mutant says ALLOWED, real tool says REFUSED
-NOT ok mutation MO1f_oracle_gate_stash_staged: REAL tool did not refuse naming 'RESTORABILITY ORACLE' (REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.AwyDHD7znQ/st.patch' (sha256='66adb603765cb06bb21b2a61862392e7eeba667e39cc8f0482874de1ff0b0503') does NOT match the entry's freshly re-derived)
+NOT ok mutation MO1f_oracle_gate_stash_staged: REAL tool did not refuse naming 'RESTORABILITY ORACLE' (REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.AwyDHD7znQ/st.patch' (sha256='66adb603765cb06bb21b2a61862392e7eeba667e39cc8f0482874de1ff0b0503') does NOT match the entry's freshly re-derived)
 ok mutation MO2_tree_compare_blind: caught -- mutant says ALLOWED, real tool says REFUSED
 ok mutation MO3_snapshot_skips_hidden: caught -- mutant says ALLOWED, real tool says REFUSED
 ok mutation MO4_wt_index_check: caught -- mutant says ALLOWED, real tool says REFUSED
 ok mutation MO5_wt_index_hash_compare: caught -- mutant says ALLOWED, real tool says REFUSED
-NOT ok mutation MO6_stash_index_only: REAL tool did not refuse naming 'staged-only content' (REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.AwyDHD7znQ/st.patch' (sha256='66adb603765cb06bb21b2a61862392e7eeba667e39cc8f0482874de1ff0b0503') does NOT match the entry's freshly re-derived)
+NOT ok mutation MO6_stash_index_only: REAL tool did not refuse naming 'staged-only content' (REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.AwyDHD7znQ/st.patch' (sha256='66adb603765cb06bb21b2a61862392e7eeba667e39cc8f0482874de1ff0b0503') does NOT match the entry's freshly re-derived)
 ok mutation MO7_no_config_transfer: caught -- mutant says REFUSED, real tool says ALLOWED
 ok mutation MO8_rename_blob_exempt: caught -- mutant says REFUSED, real tool says ALLOWED
 ok mutation MO9_ita_visible: caught -- mutant says REFUSED, real tool says ALLOWED
@@ -233,7 +233,7 @@ ok MINOR-1 staged-only content of '"q"' (decoy 'q' holds the same bytes) -> REFU
 === golden-good controls: the new checks must NOT refuse restorable work ===
 ok G1 branch commit + tracked edit -> ALLOWED (detail names: RESTORABILITY ORACLE passed)
 ok G2 detach + back (every reflog commit anchored) -> ALLOWED
-NOT ok G3 plain stash on a live branch: expected ALLOWED, got REFUSED (backup content at '/home/milosvasic/.cache/claude-tmp/tmp.0fr4BHpecQ/g3/st.patch' (sha256='ea6d138f5a0a48486f4efe07820eecc379a3b57d04daa1787d6a3ecada948ec0') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='6774726ae96278a1329a8eede9479e898bf71ab31469d4a383e39e7e217c3fcb') -- the backup is stale and no longer covers today's live changes)
+NOT ok G3 plain stash on a live branch: expected ALLOWED, got REFUSED (backup content at '/home/USER/.cache/claude-tmp/tmp.0fr4BHpecQ/g3/st.patch' (sha256='ea6d138f5a0a48486f4efe07820eecc379a3b57d04daa1787d6a3ecada948ec0') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='6774726ae96278a1329a8eede9479e898bf71ab31469d4a383e39e7e217c3fcb') -- the backup is stale and no longer covers today's live changes)
 ok G4 restorable worktree under ambient GIT_INDEX_FILE/GIT_DIR (no over-refusal) -> ALLOWED
 
 === unit level: gap 5 (stash apply rc) + MINOR-2 (TOCTOU) ===
@@ -251,8 +251,8 @@ ok mutation MB3_per_worktree_ref_existence: caught -- mutant ALLOWS what the rea
 ok mutation MB4_in_progress_whitelisted: caught -- mutant ALLOWS what the real tool refuses
 ok mutation MB5_unknown_entry_allowed: caught -- mutant ALLOWS what the real tool refuses
 ok mutation MB6_history_gate: caught -- mutant ALLOWS what the real tool refuses
-NOT ok mutation MI1_stash_history_check SURVIVED: mutant REFUSED	backup content at '/home/milosvasic/.cache/claude-tmp/tmp.0fr4BHpecQ/i1/st.patch' (sha256='ea6d138f5a0a48486f4efe07820eecc379a3b57d04daa1787d6a3ecada948ec0') does NOT match the entry's freshly
-NOT ok mutation MI2_stash_counts_as_anchor SURVIVED: mutant REFUSED	backup content at '/home/milosvasic/.cache/claude-tmp/tmp.0fr4BHpecQ/i1/st.patch' (sha256='ea6d138f5a0a48486f4efe07820eecc379a3b57d04daa1787d6a3ecada948ec0') does NOT match the entry's freshly
+NOT ok mutation MI1_stash_history_check SURVIVED: mutant REFUSED	backup content at '/home/USER/.cache/claude-tmp/tmp.0fr4BHpecQ/i1/st.patch' (sha256='ea6d138f5a0a48486f4efe07820eecc379a3b57d04daa1787d6a3ecada948ec0') does NOT match the entry's freshly
+NOT ok mutation MI2_stash_counts_as_anchor SURVIVED: mutant REFUSED	backup content at '/home/USER/.cache/claude-tmp/tmp.0fr4BHpecQ/i1/st.patch' (sha256='ea6d138f5a0a48486f4efe07820eecc379a3b57d04daa1787d6a3ecada948ec0') does NOT match the entry's freshly
 ok mutation ME1_inherit_ambient_env: caught -- mutant ALLOWS what the real tool refuses
 ok mutation MM1_stdin_paths_unquoting: caught -- mutant ALLOWS what the real tool refuses
 
@@ -335,17 +335,17 @@ ok hostile-config golden-good still ALLOWED -> ALLOWED
 
 === guard viability (paired mutations) ===
 ok mutation M1_hash_compare: caught -- mutant says ALLOWED, real tool says REFUSED
-ok mutation M2_live_compare: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.Fzst8nTUcN/b_s...)
-ok mutation M3a_untracked_check: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.Fzst8nTUcN/b_u...)
-ok mutation M3b_untracked_detect: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.Fzst8nTUcN/b_u...)
+ok mutation M2_live_compare: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.Fzst8nTUcN/b_s...)
+ok mutation M3a_untracked_check: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.Fzst8nTUcN/b_u...)
+ok mutation M3b_untracked_detect: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.Fzst8nTUcN/b_u...)
 ok mutation M4_found_check: caught -- mutant's refusal no longer comes from this check (REFUSED: the live state of worktree 'wt_never_existed' could not be read (git status/diff failed) -...)
 ok mutation M5_stash_resolve: caught -- mutant's refusal no longer comes from this check (REFUSED: the live state of stash 'stash@{99}' could not be read (git status/diff failed) -- cannot ...)
 ok mutation M6_is_main_check: caught -- mutant says ALLOWED, real tool says REFUSED
 ok mutation M6b_is_main_index0: caught -- mutant's refusal no longer comes from this check (REFUSED: could not prove that worktree 'repoA' holds no git state outside its files (the worktree h...)
 ok mutation M7_submodule_check: caught -- mutant's refusal no longer comes from this check (REFUSED: worktree 'wt_sub' holds git state that 'retire' would destroy and no patch backup carries ...)
 ok mutation M8_stash_untracked: caught -- mutant says ALLOWED, real tool says REFUSED
-ok mutation M9_no_binary: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.Fzst8nTUcN/b_b...)
-ok mutation M10_text_mode_crlf: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/milosvasic/.cache/claude-tmp/tmp.Fzst8nTUcN/b_c...)
+ok mutation M9_no_binary: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.Fzst8nTUcN/b_b...)
+ok mutation M10_text_mode_crlf: caught -- mutant's refusal no longer comes from this check (REFUSED: RESTORABILITY ORACLE: the backup at '/home/USER/.cache/claude-tmp/tmp.Fzst8nTUcN/b_c...)
 ok mutation M11_detached_head: caught -- mutant's refusal no longer comes from this check (REFUSED: worktree 'wt_det' holds git state that 'retire' would destroy and no patch backup carries ...)
 ok mutation M6c_is_main_verdict: caught -- mutant says ALLOWED, real tool says REFUSED
 
@@ -553,10 +553,10 @@ ok control needle: the test's own backup has canonical a/ b/ headers
 ok shim self-check: stashshow mangles 'stash show' headers only
 ok shim self-check: diffparent mangles 'diff <ref>^1 <ref>' headers
 info: host git version 2.53.0: 'git stash show -p' first header = 'diff --git |f f'
-NOT ok G1 expected ALLOWED, got REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.e32roVxNwI/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='ceecc1878e433eeeea2a8c027ce7c8e45cc344f5c94a297aee08f9f0b5fa1cfa') -- t
+NOT ok G1 expected ALLOWED, got REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.e32roVxNwI/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='ceecc1878e433eeeea2a8c027ce7c8e45cc344f5c94a297aee08f9f0b5fa1cfa') -- t
 NOT ok G2 inventory expected 'dirty 310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044 f', got 'dirty	b762bb8543ecd2d5d2a684c2bf5a24193d5d0e7af9a533d3dd222c73eff5c568	'
-NOT ok G3 expected ALLOWED under the stashshow shim, got REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.e32roVxNwI/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='19bb56472c4eb19a40b1e535eedff73f477b479660527663b7a06b21e07b18a1') -- t
-NOT ok B1 expected REFUSED naming 'could not be read', got REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.e32roVxNwI/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='9ea877fde1a9072133f48cb0511c870e77ad520e358854af3cd1857243e6fc38') -- t
+NOT ok G3 expected ALLOWED under the stashshow shim, got REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.e32roVxNwI/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='19bb56472c4eb19a40b1e535eedff73f477b479660527663b7a06b21e07b18a1') -- t
+NOT ok B1 expected REFUSED naming 'could not be read', got REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.e32roVxNwI/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='9ea877fde1a9072133f48cb0511c870e77ad520e358854af3cd1857243e6fc38') -- t
 NOT ok B2 inventory expected status UNMEASURED, got 'dirty	e021b51618f99aeaf790ff29b9e41c0c72cf2218230af138fd6a33ea5064d654	'
 NOT ok mutation M1_stash_show: anchor not unique in the tool
 NOT ok mutation M2_no_header_check: anchor not unique in the tool
@@ -589,10 +589,10 @@ ok control needle: the test's own backup has canonical a/ b/ headers
 ok shim self-check: stashshow mangles 'stash show' headers only
 ok shim self-check: diffparent mangles 'diff <ref>^1 <ref>' headers
 info: host git version 2.53.0: 'git stash show -p' first header = 'diff --git vf f'
-NOT ok G1 expected ALLOWED, got REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.xhcPmeMZoF/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='9ea877fde1a9072133f48cb0511c870e77ad520e358854af3cd1857243e6fc38') -- t
+NOT ok G1 expected ALLOWED, got REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.xhcPmeMZoF/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='9ea877fde1a9072133f48cb0511c870e77ad520e358854af3cd1857243e6fc38') -- t
 NOT ok G2 inventory expected 'dirty 310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044 f', got 'dirty	94ed4a63402298fa7e6ee224f168470b947eafb99f35fd09bb2192d3ea805ac8	'
-NOT ok G3 expected ALLOWED under the stashshow shim, got REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.xhcPmeMZoF/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='7cf5d8db7cf82c0c3d39670a267dc04bb846c59a43c1b526169aaf2815f05673') -- t
-NOT ok B1 expected REFUSED naming 'could not be read', got REFUSED: backup content at '/home/milosvasic/.cache/claude-tmp/tmp.xhcPmeMZoF/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='ceecc1878e433eeeea2a8c027ce7c8e45cc344f5c94a297aee08f9f0b5fa1cfa') -- t
+NOT ok G3 expected ALLOWED under the stashshow shim, got REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.xhcPmeMZoF/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='7cf5d8db7cf82c0c3d39670a267dc04bb846c59a43c1b526169aaf2815f05673') -- t
+NOT ok B1 expected REFUSED naming 'could not be read', got REFUSED: backup content at '/home/USER/.cache/claude-tmp/tmp.xhcPmeMZoF/st.patch' (sha256='310a571416ccd07ec715bca513173f245bd1d0b76cf87a2cbbb7b38695101044') does NOT match the entry's freshly re-derived LIVE dirty content (sha256='ceecc1878e433eeeea2a8c027ce7c8e45cc344f5c94a297aee08f9f0b5fa1cfa') -- t
 NOT ok B2 inventory expected status UNMEASURED, got 'dirty	de90d649614e6142265e9ec0221d8e2488b1b231388deb1dc75947cb3d7c3e63	'
 NOT ok mutation M1_stash_show: anchor not unique in the tool
 NOT ok mutation M2_no_header_check: anchor not unique in the tool

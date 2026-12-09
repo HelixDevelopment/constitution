@@ -18,5 +18,5 @@ PASS: bare drive reports the missing session id (rc=2, contains 'missing <sessio
 PASS: bare resume reports the missing session id (rc=2, contains 'missing <session_id>')
 PASS: -h prints usage (rc=0, contains 'usage: multitrack_sessions.sh')
 PASS: mutation: restoring the pre-fix shift makes this suite RED (rc=1) — the guard bites
-MTS_SESSIONS=/home/milosvasic/Projects/constitution/scripts/multitrack/multitrack_sessions.sh SHELL=sh
+MTS_SESSIONS=/home/USER/Projects/constitution/scripts/multitrack/multitrack_sessions.sh SHELL=sh
 PASS=7 FAIL=0 SKIP=0

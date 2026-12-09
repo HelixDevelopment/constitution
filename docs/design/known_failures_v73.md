@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-10-31 |
 | Status | investigation record; linked from README (design plans list) |
-| Last modified | 2026-10-31 |
+| Last modified | 2026-12-09 |
 | Source | CHANGELOG.md v72.2, known imperfection 6 (41 failing entries of the §11.4.40 run) |
 | Base | main at 9d78ce7 (merge of origin/main), working tree with the fixes named below |
 

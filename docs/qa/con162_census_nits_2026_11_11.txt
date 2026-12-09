@@ -4,7 +4,7 @@
   | NOT ok n1 no process of the run's session survives the timeout kill left=[788637, 788660]
   | ok n1 control needle: a fabricated session id has no members
   | Traceback (most recent call last):
-  |   File "/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/tmp/tmp.uFCxaW8TQT/drv.py", line 31, in <module>
+  |   File "/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/tmp/tmp.uFCxaW8TQT/drv.py", line 31, in <module>
   |     check("n2 KILLED mutant with a ledger entry is stale", em.is_stale_killed("KILLED", "k1", led) is True)
   |                                                            ^^^^^^^^^^^^^^^^^^
   | AttributeError: module 'em' has no attribute 'is_stale_killed'

@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:1def4290911dc2ec57b985d26cf307754c6880cfaa12be65128541c862bd994a
 subject:               scripts/codegraph/runner_patches/fkidx1.py
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=181117 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-170 artifact=/tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-170 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=181117 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-170 artifact=/tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-170 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:32:46Z
 repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py (the command the live GREEN observation returned)
 target_fingerprint:    runtime:1def4290911dc2ec57b985d26cf307754c6880cfaa12be65128541c862bd994a
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-170 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-170 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh --artifact /tmp/constitution-custody-live/CON-170/scripts/codegraph/runner_patches/fkidx1.py
 redeployed_from:       runtime:ab3e7f4599905b763a453ed2cc2218f1583159ec59c325cd07b7d3052b05b3a5 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

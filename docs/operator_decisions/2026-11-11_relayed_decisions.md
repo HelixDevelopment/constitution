@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-11-11 |
-| Last modified | 2026-11-11T14:49:17Z |
+| Last modified | 2026-12-09T11:09:09Z |
 | Status | active |
 | Source | relayed operator decisions, 2026-11-11: the operator (milosvasic) answered interactive questions; the conductor relayed the answers in the operator's words of intent. Not verbatim. |
 | Recorded by | lander subagent (Opus 5.5), fresh clone of `main` at `24bdca78` |

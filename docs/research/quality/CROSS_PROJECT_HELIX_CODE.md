@@ -1,14 +1,14 @@
 # Cross-Project Forensics — Corpus 3: `helix_code` (+ 224 recursive submodules)
 
 **Revision:** 1
-**Last modified:** 2026-12-04T16:17:32Z
+**Last modified:** 2026-12-09T11:10:00Z
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-07-22 |
 | Status | COMPLETE — all phases landed (classification / tracker / root git / fleet / synthesis / UNKNOWN ledger) |
-| Corpus | `/home/milos/Factory/projects/tools_and_research/helix_code` (READ-ONLY) |
+| Corpus | `/home/USER/Factory/projects/tools_and_research/helix_code` (READ-ONLY) |
 | Analyst | Fable subagent (T1/main - claude4), BG-QUALITY-ROOTCAUSE third corpus |
 | Companion table | `helix_code_repo_classification.tsv` (full 224-row classification) |
 
@@ -185,4 +185,4 @@ helix_agent monthly fix ratio: `2025-12: 1% → 2026-01: 7% → 02: 23% → 03: 
 - `UNKNOWN-5`: 3 duplicate-mount engine pairs (`challenges`, `containers`, `llms_verifier`/`LLMsVerifier`) drift at different gitlink commits (667 vs 646 etc.) — whether divergent content or merely lag was not determined (read-only; a `git log A..B` between the two mounts would settle it).
 - No repo in the 224 was unreadable: all 224 submodules initialized and clean (`git submodule status --recursive` flags all-space); zero `UNKNOWN` rows in the classification TSV.
 
-*Report complete 2026-07-22. Every number above reproduces from the quoted command run read-only against `/home/milos/Factory/projects/tools_and_research/helix_code` at HEAD `9b0b9a3ed3e`.*
+*Report complete 2026-07-22. Every number above reproduces from the quoted command run read-only against `/home/USER/Factory/projects/tools_and_research/helix_code` at HEAD `9b0b9a3ed3e`.*

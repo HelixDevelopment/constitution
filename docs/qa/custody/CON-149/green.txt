@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:7a8a3dc50615904281e4e54ae218cdd19a68e8d5d020a34cb2f9e32267aa698a
 subject:               scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3169549 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-149 artifact=/tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-149 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3169549 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-149 artifact=/tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-149 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:06:11Z
 repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:7a8a3dc50615904281e4e54ae218cdd19a68e8d5d020a34cb2f9e32267aa698a
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-149 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-149 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con149_dash_echo_live.sh --artifact /tmp/constitution-custody-live/CON-149/scripts/fastcycle/tests/test_fc_common_run_gate_reaped_r6_regression.sh
 redeployed_from:       runtime:7b656cab005ad06bd11b0703139a1e28de603eeeadd620c8f3a3ffef86758f14 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:ce14cfa006c05052f8119d7700177650b4786ea770a0cd49b98c3d4793be07fa
 subject:               scripts/fastcycle/cycle/select_sample.py
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=171144 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-120 artifact=/tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-120 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=171144 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-120 artifact=/tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-120 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:32:40Z
 repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py (the command the live GREEN observation returned)
 target_fingerprint:    runtime:ce14cfa006c05052f8119d7700177650b4786ea770a0cd49b98c3d4793be07fa
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-120 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-120 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh --artifact /tmp/constitution-custody-live/CON-120/scripts/fastcycle/cycle/select_sample.py
 redeployed_from:       runtime:3f09b8da12c08e17006b8ce93c18046eef6692a8014230caf78afe72c237294c (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

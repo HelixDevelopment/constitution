@@ -2,7 +2,7 @@
 date: 2026-12-05T15:14:54Z
 lib: /mnt/DATA1TB/projects/llm_catalog/submodules/constitution/scripts/lib/safe_rm.sh  sha256: 47458c7f91aa11d04bd8a5ece89d9a0d44b453611b6103806d53a8ce30947c72
 sandbox: /tmp/lpv74/sbx   fake home: /tmp/lpv74/sbx/fakehome   fake rm: /tmp/lpv74/sbx/bin/rm (exit 99, logs only)
-real HOME=/home/milosvasic  (the guard is asked to refuse it, never to delete it)
+real HOME=/home/USER  (the guard is asked to refuse it, never to delete it)
 
 
 --- CASE: empty variable ($V unset)

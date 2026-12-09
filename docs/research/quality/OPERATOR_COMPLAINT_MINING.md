@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-07-22 |
-| Last modified | 2026-07-22T21:20:00Z |
+| Last modified | 2026-12-09T11:10:22Z |
 | Status | COMPLETE (single-session mining pass; UNKNOWN register in §10) |
 | Author | BG-SESSION-COMPLAINTS forensic mining agent (T1/main - claude4, Fable) |
 | Part of | BG-QUALITY-ROOTCAUSE (see `ROOT_CAUSE_ANALYSIS.md`, corpora 1–3) |
@@ -22,11 +22,11 @@ Where complaints and tracker records disagree, the gap IS the finding.
 ## 1. Corpus definition (measured — every number carries its command)
 
 - Stores: **2 unique** transcript stores.
-  - `/home/milos/.claude-shared/projects/` — every per-alias
+  - `/home/USER/.claude-shared/projects/` — every per-alias
     `~/.claude-<alias>/projects` is a symlink to it (verified:
-    `readlink -f` of all `/home/milos/.claude-*/projects` resolves here for
+    `readlink -f` of all `/home/USER/.claude-*/projects` resolves here for
     every alias; inode check confirmed identity).
-  - `/home/milos/.claude/projects/` — the default-alias store, a REAL separate
+  - `/home/USER/.claude/projects/` — the default-alias store, a REAL separate
     directory (distinct inode), 52 JSONL transcripts incl.
     `-mnt-track4-atmosphere-t4`.
 - Sizes: shared store 7.9 GB (`du -sh`), 486 project dirs (`ls | wc -l`),

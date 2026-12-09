@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:f9b958dd6441f0ffcacb50e529cf5e40723181e1c95e09de0a840f5cc2395e79
 subject:               scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3427128 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-118 artifact=/tmp/constitution-custody-live/CON-118/scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-118 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3427128 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-118 artifact=/tmp/constitution-custody-live/CON-118/scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-118 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:08:38Z
 repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con118_persistent_launch_user_bus_live.sh --artifact /tmp/constitution-custody-live/CON-118/scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con118_persistent_launch_user_bus_live.sh --artifact /tmp/constitution-custody-live/CON-118/scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:f9b958dd6441f0ffcacb50e529cf5e40723181e1c95e09de0a840f5cc2395e79
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-118 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-118 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con118_persistent_launch_user_bus_live.sh --artifact /tmp/constitution-custody-live/CON-118/scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con118_persistent_launch_user_bus_live.sh --artifact /tmp/constitution-custody-live/CON-118/scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh
 redeployed_from:       runtime:489d75a2cff84571f55eb6b07d7307bb61a9ce946cbda653676e6b46b4c03f87 (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

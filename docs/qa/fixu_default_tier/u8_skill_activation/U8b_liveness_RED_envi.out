@@ -39,9 +39,9 @@
   PASS  MUTATION no-absolutize: demotion REFUSED, skill kept ACTIVE and intact (guard 24 load-bearing; fail-safe real)
   PASS  budget gate PASSes on pruned project (got 0)
   PASS  MUTATION tight-budget on pruned project: gate FAILs (got 1)
-/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/constitution/scripts/skill_activation/skill_activation_lib.sh: line 127: /proc/2441/environ: Permission denied
-/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/constitution/scripts/skill_activation/skill_activation_lib.sh: line 127: /proc/2441/environ: Permission denied
-/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/constitution/scripts/skill_activation/skill_activation_lib.sh: line 127: /proc/2441/environ: Permission denied
+/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/constitution/scripts/skill_activation/skill_activation_lib.sh: line 127: /proc/2441/environ: Permission denied
+/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/constitution/scripts/skill_activation/skill_activation_lib.sh: line 127: /proc/2441/environ: Permission denied
+/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu/constitution/scripts/skill_activation/skill_activation_lib.sh: line 127: /proc/2441/environ: Permission denied
   FAIL  LIVENESS: a live session with a large environment reads as alive under pipefail (3 probes) (expected 3, got 0)
 == 38 passed, 1 failed ==
 rc=1

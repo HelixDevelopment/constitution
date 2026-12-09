@@ -8,7 +8,7 @@ exit_code:             1
 artifact_fingerprint:  runtime:73f7be5e5e6af82dc8771928900a43b9a0cab80c8cf32a651757e5a01a8c027d
 subject:               scripts/release/tag_and_release.sh
 pre-fix origin:        prefix_ref:85f4e880
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3898445 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-515 artifact=/tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-515 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3898445 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-515 artifact=/tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-515 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
 iterations:            1
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -16,18 +16,18 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:32:28Z
 repo_head:             070f866a950e50b59a0bf0d14fe43134fe2af35a
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh (the command the live RED observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh (the command the live RED observation returned)
 target_fingerprint:    runtime:73f7be5e5e6af82dc8771928900a43b9a0cab80c8cf32a651757e5a01a8c027d
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-515 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-515 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   red
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
 subject_working_tree_fingerprint: b06451d90848ac2a75dbb26dfad1211ca4b50f0f91a81f6bbbe1a15b454cef06
 ## probe output (verbatim, phase red)
 target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3898445 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-515 artifact=/tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh nproc_soft=123692
 fingerprint=73f7be5e5e6af82dc8771928900a43b9a0cab80c8cf32a651757e5a01a8c027d
-guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
+guard_cmd=bash /home/USER/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -36,7 +36,7 @@ ctl_exit_code:         0
 ctl_fingerprint:       runtime:db083f540fe4353a99eb4863f9076a4a52b4fd2c898d9bb0bbdb26e1752fe718
 ctl_equals_green_fp:   yes
 ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3898445 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-515 artifact=/tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh nproc_soft=123692 (the same target the GREEN stood on)
-ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
+ctl_guard_invocation:  bash /home/USER/Projects/constitution/scripts/custody/guards/con515_gitea_token_binding_live.sh --artifact /tmp/constitution-custody-live/CON-515/scripts/release/tag_and_release.sh
 
 ## RED output
 PASS N0: the station is outside any git repository, so an accepted spec stops at the artifact's own abort

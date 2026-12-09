@@ -22,8 +22,8 @@ real	3m40.603s
 ## GREEN CON-224: bash scripts/fastcycle/tests/test_consumer_required_mutations.sh CON224-RVC CON183-M4
 ok   sweep check: mutants=169, check generated=169 registered=21 stale=0 uncovered=0
 ok   baseline: the unmutated helper copy passes (SUMMARY: 357 pass / 0 fail / 0 skip)
-killed CON183-M4 (8 failing check(s): [bash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/milosvasi;[dash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/milosvasi;)
-killed CON224-RVC (2 failing check(s): [bash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/milosvasi;[dash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/milosvasi;)
+killed CON183-M4 (8 failing check(s): [bash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/USER;[dash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/USER;)
+killed CON224-RVC (2 failing check(s): [bash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/USER;[dash] symlinked parent: SKIP line [SKIP: consumer-project files absent under /home/USER;)
 SUMMARY mutants=2 killed=2 survivors=0 not_applicable=0
 rc=0
 

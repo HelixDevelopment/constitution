@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T17:33:58Z |
+| Last modified | 2026-12-09T11:08:10Z |
 | Status | active |
 
 Two queued tracker items were read from `docs/workable_items.db`, their premises measured against

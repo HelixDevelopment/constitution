@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-10-31 |
 | Status | triage record; no gate edited, no defect fixed; linked from README (design plans list) |
-| Last modified | 2026-10-31 |
+| Last modified | 2026-12-09 |
 | Source | commit 39ad2ce (scanner gates scan the canon itself by default) |
 | Base | main at 7c0bcc9 |
 

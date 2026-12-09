@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05T00:53:36Z |
+| Last modified | 2026-12-09T11:08:15Z |
 | Status | active |
 | Status summary | The jobs people actually do with `scripts/codegraph/`: refresh an index, understand a refusal, prove the MCP path, change the scope, read a stall, find out which tooling owes a test. |
 | Authority | The scripts govern; this guide is organised by task. Read [the manual](../manuals/codegraph_tooling_manual.md) once for the model, then work from here. |

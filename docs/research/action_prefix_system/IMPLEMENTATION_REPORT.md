@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-06-09 |
-| Last modified | 2026-06-09T00:00:00Z |
+| Last modified | 2026-12-09T11:10:21Z |
 | Status | active |
 | Scope | the decoupled, reusable machinery implementing the §11.4.140 design |
 | Inputs | `DESIGN.md`, `RULE_DRAFT.md`, `TEST_PLAN.md`, `RESEARCH.md` (this dir) |

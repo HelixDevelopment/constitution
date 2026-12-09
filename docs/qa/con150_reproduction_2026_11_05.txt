@@ -13,7 +13,7 @@ GREEN custody_sweep_r17: fix5_green_custody_sweep_r17.out rc=0 ('PASS', '', 'sum
 ===== RED handoff_i4: bash scripts/fastcycle/tests/test_handoff_i4_regression.sh
 ----- file: ev/fix5_red_handoff_i4.out
 === I4+R2-I2+R3-I1+R4-I1+R5-I1 regression guard: control needle -- fixtures + the fixed tool + pinned copies all exist ===
-ok control needle: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/orchestration/handoff.py resolves
+ok control needle: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/orchestration/handoff.py resolves
 ok control needle: all 25 fixtures carry handoff.json + expected_verdict.json, all 5 pinned pre-fix copies present
 
 === Real-tool invocation (FIXED handoff.py): every fixture reports UNSAFE, matching its own expected_verdict.json ===
@@ -180,7 +180,7 @@ ok guard-viability (rr_id_type_collision_bool_int): the PINNED pre-R5-I1-fix han
 ===== GREEN handoff_i4
 ----- file: ev/fix5_green_handoff_i4.out
 === I4+R2-I2+R3-I1+R4-I1+R5-I1 regression guard: control needle -- fixtures + the fixed tool + pinned copies all exist ===
-ok control needle: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/orchestration/handoff.py resolves
+ok control needle: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fsfix.OCjR/constitution/scripts/fastcycle/orchestration/handoff.py resolves
 ok control needle: all 25 fixtures carry handoff.json + expected_verdict.json, all 5 pinned pre-fix copies present
 
 === Real-tool invocation (FIXED handoff.py): every fixture reports UNSAFE, matching its own expected_verdict.json ===

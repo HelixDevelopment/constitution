@@ -8,7 +8,7 @@ exit_code:             1
 artifact_fingerprint:  runtime:cb04fb59b88a991b0de017aaed3f015192da29d718466620de37fb98feedf1c0
 subject:               scripts/security/history_secret_scan.sh
 pre-fix origin:        prefix_ref:ff5f6e16
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3549370 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-438 artifact=/tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-438 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3549370 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-438 artifact=/tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-438 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
 iterations:            1
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -16,18 +16,18 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:10:11Z
 repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh (the command the live RED observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh (the command the live RED observation returned)
 target_fingerprint:    runtime:cb04fb59b88a991b0de017aaed3f015192da29d718466620de37fb98feedf1c0
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-438 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-438 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   red
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
 subject_working_tree_fingerprint: 22967cc5c62d2e8826a190df379120b189a6336ccf0de0c3bad5876c519140fc
 ## probe output (verbatim, phase red)
 target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3549370 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-438 artifact=/tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh nproc_soft=123692
 fingerprint=cb04fb59b88a991b0de017aaed3f015192da29d718466620de37fb98feedf1c0
-guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
+guard_cmd=bash /home/USER/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -36,7 +36,7 @@ ctl_exit_code:         0
 ctl_fingerprint:       runtime:1a46b500361ed4de1a53cb0feb57e1d19d208570de53f47c0115afb9966f35a8
 ctl_equals_green_fp:   yes
 ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3549370 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-438 artifact=/tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh nproc_soft=123692 (the same target the GREEN stood on)
-ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
+ctl_guard_invocation:  bash /home/USER/Projects/constitution/scripts/custody/guards/con438_caller_config_redirect_live.sh --artifact /tmp/constitution-custody-live/CON-438/scripts/security/history_secret_scan.sh
 
 ## RED output
 ARTIFACT_SHA256: cb04fb59b88a991b0de017aaed3f015192da29d718466620de37fb98feedf1c0

@@ -159,10 +159,10 @@ PRIVATE baseline_replay.sh:1965 cmd_replay_sample rm -- inside a proved director
 PRIVATE baseline_replay.sh:1966 cmd_replay_sample rm -- inside a proved directory (entries_file)
 ROUTED baseline_replay.sh:2008 <top> _fc_safe -- the trusted-parent helper (mkdtemp)
 Traceback (most recent call last):
-  File "/home/milosvasic/Projects/constitution/docs/qa/con450_census_fstring_fix/.census-prefix.py", line 2386, in <module>
+  File "/home/USER/Projects/constitution/docs/qa/con450_census_fstring_fix/.census-prefix.py", line 2386, in <module>
     sys.exit(main(sys.argv[1:]))
              ~~~~^^^^^^^^^^^^^^
-  File "/home/milosvasic/Projects/constitution/docs/qa/con450_census_fstring_fix/.census-prefix.py", line 2381, in main
+  File "/home/USER/Projects/constitution/docs/qa/con450_census_fstring_fix/.census-prefix.py", line 2381, in main
     print(f"SUMMARY operations={len(rows)} {counts_txt} violations={int(bad)} proved_shell_vars={','.join(sorted(proved))}")
                                                                     ~~~^^^^^
 TypeError: int() argument must be a string, a bytes-like object or a real number, not 'list'

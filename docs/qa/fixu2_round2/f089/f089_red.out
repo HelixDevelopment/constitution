@@ -1,4 +1,4 @@
-mktemp: failed to create directory via template '/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/../ev/no_such_dir/lumenignore_test.XXXXXX': No such file or directory
+mktemp: failed to create directory via template '/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/../ev/no_such_dir/lumenignore_test.XXXXXX': No such file or directory
 mkdir: Permission denied
 mkdir: Permission denied
 mkdir: Permission denied
@@ -16,19 +16,19 @@ scripts/lumen/tests/test_gen_lumenignore.sh: line 26: /repo/docs/qa/r.json: No s
 scripts/lumen/tests/test_gen_lumenignore.sh: line 26: /repo/docs/qa/n.md: No such file or directory
 scripts/lumen/tests/test_gen_lumenignore.sh: line 27: /scope.json: Permission denied
 Traceback (most recent call last):
-  File "/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 93, in <module>
+  File "/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 93, in <module>
     main()
     ~~~~^^
-  File "/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 76, in main
+  File "/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 76, in main
     raw = open(a.scope, "rb").read()
           ~~~~^^^^^^^^^^^^^^^
 FileNotFoundError: [Errno 2] No such file or directory: '/scope.json'
 FAIL: generator exit
 Traceback (most recent call last):
-  File "/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 93, in <module>
+  File "/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 93, in <module>
     main()
     ~~~~^^
-  File "/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 76, in main
+  File "/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/fixu2/constitution/scripts/lumen/tests/../gen_lumenignore.py", line 76, in main
     raw = open(a.scope, "rb").read()
           ~~~~^^^^^^^^^^^^^^^
 FileNotFoundError: [Errno 2] No such file or directory: '/scope.json'

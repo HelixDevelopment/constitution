@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T00:00:00Z |
+| Last modified | 2026-12-09T11:08:49Z |
 | Status | active |
 | Authority | §11.4.197 (a started requirement never evaporates), §11.4.210 (zero-loss intake), §11.4.6 (nothing invented), §11.4.262 (machine evidence), §11.4.273 (control-needled census), §11.4.208 (operator-request ledger) |
 | Measured at | 2026-12-07, `HEAD` = `b855f3d3` (`fix(docs): regenerate the 3 stale HTML/PDF twins — Twins badge 5/7 -> 7/7`) |

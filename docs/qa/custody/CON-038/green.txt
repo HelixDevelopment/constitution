@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:0a7ddbe38f4addd4702c0d36d9daf6e2d10b3392d73e9d2d1a60bb48f9840e26
 subject:               scripts/constitution_ext/wiring_ledger.py
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=182426 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-038 artifact=/tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-038 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=182426 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-038 artifact=/tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-038 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:33:03Z
 repo_head:             c444a7bc1425ed56f32f8d6a6edafaa3aea72aa9
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh --artifact /tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh --artifact /tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py (the command the live GREEN observation returned)
 target_fingerprint:    runtime:0a7ddbe38f4addd4702c0d36d9daf6e2d10b3392d73e9d2d1a60bb48f9840e26
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-038 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-038 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh --artifact /tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh --artifact /tmp/constitution-custody-live/CON-038/scripts/constitution_ext/wiring_ledger.py
 redeployed_from:       runtime:f4018565cbd1c8b6449e8754d50e71be0de65d9658f2f6cd592f5ff117273dcc (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

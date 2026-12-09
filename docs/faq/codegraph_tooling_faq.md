@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05T00:53:36Z |
+| Last modified | 2026-12-09T11:07:59Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about `scripts/codegraph/`, each tied to the script or registry that settles it. |
 | Authority | The scripts govern. §11.4.78 / §11.4.80 (indexing), §11.4.201 (guard honesty), §11.4.232 (liveness), §11.4.263 (signal safety), §11.4.273 (instrument honesty), §12.6 / §12.12 (host budgets). |

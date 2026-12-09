@@ -1,7 +1,7 @@
 # CodeGraph + Lumen: wiring audit, enforcement and measured routes (CON-648)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T02:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-09T11:09:13Z
 
 Roadmap item: **CON-648**. Operator mandate: use CodeGraph **and** Lumen "with all its
 power-features fully", incorporated for Pi and the other coding agents, "fully working and

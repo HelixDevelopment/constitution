@@ -1,8 +1,8 @@
 ok control needle #1: a known-present sibling (lib/fc_common.py) resolves
    through this test's own path construction -- the absence check
    below can be trusted
-NOT ok control needle #2 could not read the tracker DB (/home/milosvasic/.cache/claude-tmp/rr_mut.tEgz2z/m/constitution/docs/workable_items.db): BLIND no such table: items
--- /home/milosvasic/.cache/claude-tmp/rr_mut.tEgz2z/m/constitution/scripts/fastcycle/closure exists, holding 3 *.py file(s) right now (sibling
+NOT ok control needle #2 could not read the tracker DB (/home/USER/.cache/claude-tmp/rr_mut.tEgz2z/m/constitution/docs/workable_items.db): BLIND no such table: items
+-- /home/USER/.cache/claude-tmp/rr_mut.tEgz2z/m/constitution/scripts/fastcycle/closure exists, holding 3 *.py file(s) right now (sibling
    US3 tasks T094/T096/T099 may land escape_classify.py/
    sibling_search_check.sh/churn_rank.py here independently of this task)
 ok closure/reopen_rate.py now exists -- T100 has landed. The forward-

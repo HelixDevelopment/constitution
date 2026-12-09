@@ -147,7 +147,7 @@
 #       itself, i.e. three levels above scripts/fastcycle/timing/.
 #   CON-583 root cause: the pre-fix code took a FIXED four levels above its own directory, which
 #   is right only for the vendored layout -- self-hosted it resolved to the PARENT of this
-#   repository (measured on this host: /home/milosvasic/Projects, not a git repository), so
+#   repository (measured on this host: /home/USER/Projects, not a git repository), so
 #   every row silently carried candidate_fingerprint=UNKNOWN (rows a real consumer-side check
 #   refuses, scripts/fastcycle/tests/test_metatest_per_mutant_red.sh V3-m6). Resolution is
 #   layout-aware and LAZY (first enabled use) so FC_TIMING=0 remains the pure no-op promised

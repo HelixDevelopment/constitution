@@ -8,7 +8,7 @@ exit_code:             1
 artifact_fingerprint:  runtime:62e5da1cf1ef9e6418b8bc06b51c3f2e93cf2d00b163968dd3622a91bc479c6a
 subject:               scripts/fastcycle/tests/lib/review_record_genuine.sh
 pre-fix origin:        prefix_ref:64c338e3
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145104 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-116 artifact=/tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-116 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145104 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-116 artifact=/tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-116 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh red)
 iterations:            1
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -16,18 +16,18 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T18:02:59Z
 repo_head:             9c451655e399fd9d7584de30ca19dbca41550ad0
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh (the command the live RED observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh (the command the live RED observation returned)
 target_fingerprint:    runtime:62e5da1cf1ef9e6418b8bc06b51c3f2e93cf2d00b163968dd3622a91bc479c6a
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-116 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-116 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   red
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh
 ## audit only: the working-tree hash of the subject. It is NOT the recorded
 ## fingerprint in runtime class — that one was read from the target above.
 subject_working_tree_fingerprint: 6f09ee335c6ec1045b0db3a28b8755105dd8fd734825427438e16c08f12da015
 ## probe output (verbatim, phase red)
 target=host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145104 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-116 artifact=/tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh nproc_soft=123692
 fingerprint=62e5da1cf1ef9e6418b8bc06b51c3f2e93cf2d00b163968dd3622a91bc479c6a
-guard_cmd=bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh
+guard_cmd=bash /home/USER/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -36,7 +36,7 @@ ctl_exit_code:         0
 ctl_fingerprint:       runtime:f07f45cdb1758e3569974eec306572167cccc003d175bb5dda344c2350c66d09
 ctl_equals_green_fp:   yes
 ctl_target_identity:   live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3145104 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-116 artifact=/tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh nproc_soft=123692 (the same target the GREEN stood on)
-ctl_guard_invocation:  bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh
+ctl_guard_invocation:  bash /home/USER/Projects/constitution/scripts/custody/guards/con116_review_record_genuine_dash_live.sh --artifact /tmp/constitution-custody-live/CON-116/scripts/fastcycle/tests/lib/review_record_genuine.sh
 
 ## RED output
 PASS G0 the artifact under observation is readable (sha256 62e5da1cf1ef9e64)

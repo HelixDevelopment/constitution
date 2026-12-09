@@ -1,7 +1,7 @@
 # v77 Phase 1 — Requirement recovery: every operator requirement ever stated, and whether it was actually done
 
-**Revision:** 3
-**Last modified:** 2026-12-07T12:39:49Z
+**Revision:** 4
+**Last modified:** 2026-12-09T11:09:00Z
 
 | Field | Value |
 | --- | --- |

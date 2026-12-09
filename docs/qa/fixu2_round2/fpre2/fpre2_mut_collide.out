@@ -4,7 +4,7 @@ ok control needle #1: a known-present sibling (lib/fc_common.py) resolves
 NOT ok control needle #2 FAILED: synthetic fixture id(s) collide with a
      REAL live-tracker item (MB-004) -- every fixture in this suite
      must use ids that do not exist in docs/workable_items.db
--- /home/milosvasic/.cache/claude-tmp/rr_mut.tEgz2z/m/constitution/scripts/fastcycle/closure exists, holding 3 *.py file(s) right now (sibling
+-- /home/USER/.cache/claude-tmp/rr_mut.tEgz2z/m/constitution/scripts/fastcycle/closure exists, holding 3 *.py file(s) right now (sibling
    US3 tasks T094/T096/T099 may land escape_classify.py/
    sibling_search_check.sh/churn_rank.py here independently of this task)
 ok closure/reopen_rate.py now exists -- T100 has landed. The forward-

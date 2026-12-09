@@ -16,7 +16,7 @@ Traceback (most recent call last):
   File "<string>", line 1, in <module>
     import json, sys; d = json.load(open(sys.argv[1])); print(" ".join(str(i) for i in d["parallel_shards"]))
                                     ~~~~^^^^^^^^^^^^^
-FileNotFoundError: [Errno 2] No such file or directory: '/home/milosvasic/.cache/claude-tmp/tmp.Lq9HFT2POB/plan_m3c/plan.json'
+FileNotFoundError: [Errno 2] No such file or directory: '/home/USER/.cache/claude-tmp/tmp.Lq9HFT2POB/plan_m3c/plan.json'
 NOT ok B1: mutation-flip FAILED -- with M3c applied, g_protected_writer STILL landed outside the parallel set; this test cannot distinguish fixed from broken
 -- Section C: REAL gate_runner.sh --mode shard -- protected gate runs strictly after the parallel batch --
 ok C1: gate_runner.sh --mode shard exits 0 against the timed manifest
@@ -78,7 +78,7 @@ ok A3 (negative control): g_iso_a/g_iso_b (independent, non-protected writers) r
 -- Section B: mutation-flip proof (M3c -- protected clusters treated as ordinary) --
 ok B0: M3c mutation setup uniquely located and applied in a scratch copy
 NOT ok B1: BLIND -- the unmutated tool copied into the scratch layout did not write a plan (Traceback (most recent call last):
-  File "/home/milosvasic/.cache/claude-tmp/tmp.J52GKVhxe3/fc_m3c/gates/lib/gate_runner_shard_ctl.py", line 142, in <module>
+  File "/home/USER/.cache/claude-tmp/tmp.J52GKVhxe3/fc_m3c/gates/lib/gate_runner_shard_ctl.py", line 142, in <module>
     import fc_common  # noqa: E402  (path-inserted import, see above)
     ^^^^^^^^^^^^^^^^
 ModuleNotFoundError: No module named 'fc_common'); the mutation flip cannot be judged

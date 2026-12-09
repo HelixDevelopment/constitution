@@ -53,7 +53,7 @@ PASS server-controlled id not printed
 PASS Authorization header value not printed
 FAIL curl failure not reported: release_publish_gitea: network/request failure: > Authorization: <redacted>
 FAIL no byte of the header line is printed
-FAIL curl does not read -K -: -q -sS -m 60 --max-redirs 0 --proto =http -K /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix_227_r5/constitution/../tmp/tmp.m0nUredaz6/ptmp8/rpg.WC6Mhn/curl.cfg -X GET -o /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix_227_r5/constitution/../tmp/tmp.m0nUredaz6/ptmp8/rpg.WC6Mhn/resp.out -w %{http_code} http://127.0.0.1:60373/api/v1/repos/Helix/constitution/releases/tags/rel-1
+FAIL curl does not read -K -: -q -sS -m 60 --max-redirs 0 --proto =http -K /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix_227_r5/constitution/../tmp/tmp.m0nUredaz6/ptmp8/rpg.WC6Mhn/curl.cfg -X GET -o /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix_227_r5/constitution/../tmp/tmp.m0nUredaz6/ptmp8/rpg.WC6Mhn/resp.out -w %{http_code} http://127.0.0.1:60373/api/v1/repos/Helix/constitution/releases/tags/rel-1
 FAIL the token is not on curl's stdin (instrument blind)
 PASS the TMPDIR census read files during the run (control needle)
 FAIL the token is in a file under TMPDIR while curl runs

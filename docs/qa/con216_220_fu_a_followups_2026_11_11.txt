@@ -20,7 +20,7 @@ ok mutant RD_failed_ps_reads_zero killed
 ## CON-216 neighbours after the fix (sh variant of r2; r1 regression; test_host_limits_red)
 === host_report probe_thread_headroom r2: pass=7 fail=0 ===
 === host_report thread limit regression guard (CON-147 F2-1): pass=45 fail=0 ===
-SKIP: consumer-project files absent under /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix_216: scripts/lib/host_session_safety.sh (test targets a consumer layout, not canon alone) reason=topology_unsupported
+SKIP: consumer-project files absent under /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/fix_216: scripts/lib/host_session_safety.sh (test targets a consumer layout, not canon alone) reason=topology_unsupported
 
 ## CON-217 / CON-218 RED: reviewer mutants RG and RI against the PRE-change r2 test (rc 0 = survived)
 UNMUTATED on OLD r2 test: rc=0 (=== enumerate_decision_mutants r2 (CON-162 n1 n2): pass=4 fail=0 ===)

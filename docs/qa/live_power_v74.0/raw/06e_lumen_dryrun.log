@@ -1,7 +1,7 @@
 === 6e: lumen_mcp.sh --dry-run --project <consumer> ===
 date: 2026-12-05T15:16:05Z
-{"ok": true, "project": "/mnt/DATA1TB/projects/llm_catalog", "lumen": "/home/milosvasic/.claude/plugins/cache/claude-plugins-official/lumen/0.0.42/bin/lumen-linux-amd64", "data_home": "/home/milosvasic/.local/share/lumen"}
-EXEC /home/milosvasic/.claude/plugins/cache/claude-plugins-official/lumen/0.0.42/bin/lumen-linux-amd64 stdio (cwd /mnt/DATA1TB/projects/llm_catalog)
+{"ok": true, "project": "/mnt/DATA1TB/projects/llm_catalog", "lumen": "/home/USER/.claude/plugins/cache/claude-plugins-official/lumen/0.0.42/bin/lumen-linux-amd64", "data_home": "/home/USER/.local/share/lumen"}
+EXEC /home/USER/.claude/plugins/cache/claude-plugins-official/lumen/0.0.42/bin/lumen-linux-amd64 stdio (cwd /mnt/DATA1TB/projects/llm_catalog)
 exit: 0
 
 --- lumen index list (any index at all on this host?) ---

@@ -4,7 +4,7 @@ client features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTPS-proxy IDN IPv
 client can decode: brotli=yes zstd=yes | client can speak HTTP/3: no
 quic probe (aioquic) available: yes
 runs per latency cell: 5 (median + max-min spread reported, never one sample)
-evidence dir: /home/milosvasic/.cache/claude-tmp/pi-agent-12970496-5187-4a1-9edd7a1b/docs/qa/http3_brotli_2026-12-04
+evidence dir: /home/USER/.cache/claude-tmp/pi-agent-12970496-5187-4a1-9edd7a1b/docs/qa/http3_brotli_2026-12-04
 
 ENDPOINT                               alt-svc   h3 usable br     zstd   gzip   h2 med ms  h3 med ms       
 -------------------------------------- --------- --------- -----  -----  -----  ---------- ----------------
@@ -29,4 +29,4 @@ MATRIX|https://gitlab.com/api/v4/projects?per_page=100|alt_svc_h3=no|h3_usable=n
 MATRIX|https://api.gitflic.ru/|alt_svc_h3=no|h3_usable=no(not-adv)|br=no|zstd=no|gzip=no|ident_bytes=316|br_bytes=316|gz_bytes=316|zstd_bytes=316|h2_median_ms=244.8|h2_spread_ms=226.9|h3_median_ms=-
 MATRIX|https://api.gitverse.ru/|alt_svc_h3=no|h3_usable=no(not-adv)|br=no|zstd=no|gzip=no|ident_bytes=201|br_bytes=201|gz_bytes=201|zstd_bytes=201|h2_median_ms=776.5|h2_spread_ms=251.0|h3_median_ms=-
 
-MATRIX|evidence_dir=/home/milosvasic/.cache/claude-tmp/pi-agent-12970496-5187-4a1-9edd7a1b/docs/qa/http3_brotli_2026-12-04
+MATRIX|evidence_dir=/home/USER/.cache/claude-tmp/pi-agent-12970496-5187-4a1-9edd7a1b/docs/qa/http3_brotli_2026-12-04

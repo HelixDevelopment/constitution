@@ -7,7 +7,7 @@ polarity:              GREEN
 exit_code:             0
 artifact_fingerprint:  runtime:fc1c05f86cb385e57df6e0b72ff5ff3fdb9cec37c99733e2bbe905b92bebc841
 subject:               scripts/fastcycle/tests/test_host_attribute_red.sh
-target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3508853 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-100 artifact=/tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-100 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
+target_identity:       live:host=anton boot=1c8a4349-48c9-4b6b-83b9-4716f85f3e44 pid=3508853 exe=/usr/bin/python3.14 exe_sha256=52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41 deploy_root=/tmp/constitution-custody-live/CON-100 artifact=/tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh nproc_soft=123692 (identity read at run time by: env CUSTODY_LIVE_ITEM=CON-100 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh green)
 iterations:            3
 evidence_class:        runtime
 evidence_class_derivation: declared=runtime observed=live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness) stored=runtime
@@ -15,11 +15,11 @@ precondition_provenance: observed
 written_by:            harness
 at:                    2026-12-06T20:08:50Z
 repo_head:             f47e5ac4d4a55bba2c3b823e57738994a17cd1bc
-command:               bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh (the command the live GREEN observation returned)
+command:               bash /home/USER/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh (the command the live GREEN observation returned)
 target_fingerprint:    runtime:fc1c05f86cb385e57df6e0b72ff5ff3fdb9cec37c99733e2bbe905b92bebc841
-runtime_probe:         env CUSTODY_LIVE_ITEM=CON-100 bash /home/milosvasic/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
+runtime_probe:         env CUSTODY_LIVE_ITEM=CON-100 bash /home/USER/Projects/constitution/scripts/custody/probes/live_artifact_probe.sh
 runtime_probe_phase:   green
-guard_invocation:      bash /home/milosvasic/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh
+guard_invocation:      bash /home/USER/Projects/constitution/scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh --artifact /tmp/constitution-custody-live/CON-100/scripts/fastcycle/tests/test_host_attribute_red.sh
 redeployed_from:       runtime:cd6f34e470a0754c8e68be71de82846d40cc87e3ab01666f3ad4cb3ed60803cf (the fingerprint the live target reported for the RED)
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one

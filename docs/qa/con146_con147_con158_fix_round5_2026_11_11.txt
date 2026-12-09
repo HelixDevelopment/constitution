@@ -223,7 +223,7 @@ ok XM2 deleted/new/mode-only section: header 2 garbled -> UNMEASURED (got 'UNMEA
 ok XM3 deleted/new/mode-only section: header 3 garbled -> UNMEASURED (got 'UNMEASURED')
 ok XMG deleted/new/mode-only stash -> dirty, files d,e,m,n (got 'dirty	8faf118efb9b55cb5bb364c5b01ef81354a7308f64a9850e53f8c1cfab9a0531	d.txt,e.txt,m.sh,n.txt')
 ok XG body lines that look like headers (mid-line, after a CR, at column 2) -> dirty, sha = backup (got 'dirty	509f46c14bff9da6fe8f37b48bf9e61f39cbe0927386b8a615e5600241c07145	p.txt')
-ok XGV the same stash, faithful backup -> ALLOWED (got ALLOWED: backup_hash independently re-verified against BOTH the real backup file at '/home/milosvasic/.cache/claude-tmp/claude-10)
+ok XGV the same stash, faithful backup -> ALLOWED (got ALLOWED: backup_hash independently re-verified against BOTH the real backup file at '/home/USER/.cache/claude-tmp/claude-10)
 ok XQ core.quotePath=false with a Latin-1 and a UTF-8 name -> dirty, sha = backup (got 'dirty	3e46032a9aa81995b2c3778571d7967b94251bfb8a02572482dcb09a53b23eda	caf�.txt,ünï.txt')
 ok MX matrix over header count x position x side x section type x git config, oracle = git name-status (got: MATRIX cells=527 green=17 bad=0)
 NOT ok mutation RD_empty_patch_is_unmeasured SURVIVED every functional check
@@ -283,12 +283,12 @@ ok XM2 deleted/new/mode-only section: header 2 garbled -> UNMEASURED (got 'UNMEA
 ok XM3 deleted/new/mode-only section: header 3 garbled -> UNMEASURED (got 'UNMEASURED')
 ok XMG deleted/new/mode-only stash -> dirty, files d,e,m,n (got 'dirty	8faf118efb9b55cb5bb364c5b01ef81354a7308f64a9850e53f8c1cfab9a0531	d.txt,e.txt,m.sh,n.txt')
 ok XG body lines that look like headers (mid-line, after a CR, at column 2) -> dirty, sha = backup (got 'dirty	509f46c14bff9da6fe8f37b48bf9e61f39cbe0927386b8a615e5600241c07145	p.txt')
-ok XGV the same stash, faithful backup -> ALLOWED (got ALLOWED: backup_hash independently re-verified against BOTH the real backup file at '/home/milosvasic/.cache/claude-tmp/claude-10)
+ok XGV the same stash, faithful backup -> ALLOWED (got ALLOWED: backup_hash independently re-verified against BOTH the real backup file at '/home/USER/.cache/claude-tmp/claude-10)
 ok XQ core.quotePath=false with a Latin-1 and a UTF-8 name -> dirty, sha = backup (got 'dirty	3e46032a9aa81995b2c3778571d7967b94251bfb8a02572482dcb09a53b23eda	caf�.txt,ünï.txt')
 ok MX matrix over header count x position x side x section type x git config, oracle = git name-status; nothing left under its TMPDIR (got: MATRIX cells=527 green=17 bad=0)
 ok EP1 untracked-only stash (git stash -u) -> empty_patch, no sha256, no files (got 'empty_patch	None	')
 ok EP2 index-only stash, worktree = HEAD -> empty_patch, no sha256, no files (got 'empty_patch	None	')
-ok EP1V untracked-only stash, land -> REFUSED for its untracked content, not as unreadable (got REFUSED: stash 'stash@{0}' has untracked content (has_untracked=True) that the tracked-diff-only backup at '/home/milosvasic/.cac)
+ok EP1V untracked-only stash, land -> REFUSED for its untracked content, not as unreadable (got REFUSED: stash 'stash@{0}' has untracked content (has_untracked=True) that the tracked-diff-only backup at '/home/USER/.cac)
 ok mutation M1_stash_show: caught by G1 G2 G3 G4 G5 V2 V3 F1 L1 XMG XG XGV XQ (named: G3)
 ok mutation M2_no_header_check: caught by B1 B2 P1 Q1 P2 Q2 P3 Q3 V2 V3 XS1 XS2 XS3 XS4 XC1 XC2 XC3 XC4 XC5 XB XB1 XM1 XM2 XM3 MX (named: B2 P1 P2 P3)
 ok mutation M3_measured_true: caught by B1 V2 V3 F1 (named: B1)
@@ -370,21 +370,21 @@ ok mutation RVH4_name_column: caught by L1 L2 L3 L4 L4B L5 P1 RX9 RX4 RX5 RX7 RX
 Traceback (most recent call last):
   File "<stdin>", line 5, in <module>
   File "<string>", line 1, in <module>
-  File "/home/milosvasic/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
+  File "/home/USER/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
     ulim = _read_nproc_soft()
-  File "/home/milosvasic/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
+  File "/home/USER/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
     with open(path, encoding="utf-8", errors="replace") as fh:
          ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PermissionError: [Errno 13] Permission denied: '/home/milosvasic/.cache/claude-tmp/tmp.xwCDVF5XVQ/lim_unreadable'
+PermissionError: [Errno 13] Permission denied: '/home/USER/.cache/claude-tmp/tmp.xwCDVF5XVQ/lim_unreadable'
 Traceback (most recent call last):
   File "<stdin>", line 5, in <module>
   File "<string>", line 1, in <module>
-  File "/home/milosvasic/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
+  File "/home/USER/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
     ulim = _read_nproc_soft()
-  File "/home/milosvasic/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
+  File "/home/USER/.cache/claude-tmp/tmp.xwCDVF5XVQ/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
     with open(path, encoding="utf-8", errors="replace") as fh:
          ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PermissionError: [Errno 13] Permission denied: '/home/milosvasic/.cache/claude-tmp/tmp.xwCDVF5XVQ/lim_unreadable'
+PermissionError: [Errno 13] Permission denied: '/home/USER/.cache/claude-tmp/tmp.xwCDVF5XVQ/lim_unreadable'
 ok mutation RVH5_fnf_only: caught by X3 RX2 (named: X3)
 ok mutation RVH6_no_len_guard: caught by RX3 RX9 (named: RX3)
 ok mutation RVH7_no_prefix_guard: caught by RX6 (named: RX6)
@@ -436,21 +436,21 @@ ok mutation RVH4_name_column: caught by L1 L2 L3 L4 L4B L5 P1 RX9 RX4 RX5 RX7 RX
 Traceback (most recent call last):
   File "<stdin>", line 5, in <module>
   File "<string>", line 1, in <module>
-  File "/home/milosvasic/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
+  File "/home/USER/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
     ulim = _read_nproc_soft()
-  File "/home/milosvasic/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
+  File "/home/USER/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
     with open(path, encoding="utf-8", errors="replace") as fh:
          ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PermissionError: [Errno 13] Permission denied: '/home/milosvasic/.cache/claude-tmp/tmp.f4GB4GlVUO/lim_unreadable'
+PermissionError: [Errno 13] Permission denied: '/home/USER/.cache/claude-tmp/tmp.f4GB4GlVUO/lim_unreadable'
 Traceback (most recent call last):
   File "<stdin>", line 5, in <module>
   File "<string>", line 1, in <module>
-  File "/home/milosvasic/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
+  File "/home/USER/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1091, in _read_ulimit_threads
     ulim = _read_nproc_soft()
-  File "/home/milosvasic/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
+  File "/home/USER/.cache/claude-tmp/tmp.f4GB4GlVUO/mut_RVH5_fnf_only/host/host_report.py", line 1076, in _read_nproc_soft
     with open(path, encoding="utf-8", errors="replace") as fh:
          ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PermissionError: [Errno 13] Permission denied: '/home/milosvasic/.cache/claude-tmp/tmp.f4GB4GlVUO/lim_unreadable'
+PermissionError: [Errno 13] Permission denied: '/home/USER/.cache/claude-tmp/tmp.f4GB4GlVUO/lim_unreadable'
 ok mutation RVH5_fnf_only: caught by X3 RX2 (named: X3)
 ok mutation RVH6_no_len_guard: caught by RX3 RX9 (named: RX3)
 ok mutation RVH7_no_prefix_guard: caught by RX6 (named: RX6)

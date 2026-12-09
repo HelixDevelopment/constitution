@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T12:00:00Z |
+| Last modified | 2026-12-09T11:08:50Z |
 | Status | active |
 | Machine index | [`risk.tsv`](risk.tsv) (severity · file · line · class · issue · fix) |
 

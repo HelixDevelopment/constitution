@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-04T16:17:32Z |
+| Last modified | 2026-12-09T11:09:15Z |
 | Status | active |
 Vehicle: /home/USER/.cache/claude-tmp/con030v.xJXMAR/c  branch vehicle/con030  HEAD da9d4253c40a75ea1c4d2d2b8176933221616150 (parent main ef18fea)
 Bundle: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/../con030.bundle (ef18fea..vehicle/con030, 1 commit). Not pushed.

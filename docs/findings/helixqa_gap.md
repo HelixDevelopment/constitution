@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-07 |
-| Last modified | 2026-12-07T11:57:54Z |
+| Last modified | 2026-12-09T11:08:05Z |
 | Status | active |
 
 Scope: the `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa` (pinned
