@@ -245,17 +245,33 @@ if age_h > ttl_h:
     print("FAIL index is %.1f h old, beyond the %d h TTL (ttl_hours=%d, index=%s)" % (age_h, ttl_h, ttl_h, found))
     raise SystemExit(1)
 newest, newest_rel, scanned = 0.0, "", 0
-for dirpath, dirnames, filenames in os.walk(root):
-    dirnames[:] = [d for d in dirnames if d not in (".git", ".codegraph", "node_modules", "__pycache__", "submodules", ".fc_worktrees")]
-    for fn in filenames:
-        fp = os.path.join(dirpath, fn)
-        try:
-            m = os.path.getmtime(fp)
-        except OSError:
-            continue
-        scanned += 1
-        if m > newest:
-            newest, newest_rel = m, os.path.relpath(fp, root)
+import subprocess
+# Enumerate what git sees (tracked + untracked-but-not-ignored): gitignored runtime state (.remember/tmp, logs, caches)
+# is not source and must not make the index look stale (measured 2026-12-09: .remember/tmp/capture-alive false FAIL).
+# A non-git root falls back to the directory walk.
+files = None
+try:
+    out = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                         capture_output=True, timeout=60, check=True).stdout
+    files = [f for f in out.decode("utf-8", "surrogateescape").split("\0") if f]
+except (OSError, subprocess.SubprocessError):
+    files = None
+if files is None:
+    files = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in (".git", ".codegraph", "node_modules", "__pycache__", "submodules", ".fc_worktrees")]
+        files += [os.path.relpath(os.path.join(dirpath, fn), root) for fn in filenames]
+else:
+    files = [f for f in files if not f.startswith(("submodules/", ".fc_worktrees/"))]
+for rel in files:
+    fp = os.path.join(root, rel)
+    try:
+        m = os.path.getmtime(fp)
+    except OSError:
+        continue
+    scanned += 1
+    if m > newest:
+        newest, newest_rel = m, rel
 if scanned == 0:
     print("SKIP instrument enumerated 0 source files — a zero result here proves nothing")
     raise SystemExit(0)
