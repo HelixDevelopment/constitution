@@ -5,22 +5,6 @@ version: 1.2.0
 
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
-| Field | Value |
-| --- | --- |
-| Revision | 1 |
-| Created | 2026-07-15 |
-| Last modified | 2026-12-05T19:10:37Z |
-| Status | active |
-
-## Table of contents
-
-- [The three report directives](#the-three-report-directives)
-- [Classification is a closed set (§11.4.16)](#classification-is-a-closed-set-11416)
-- [What a GOOD report contains](#what-a-good-report-contains)
-- [What creating an item actually does](#what-creating-an-item-actually-does)
-- [Anti-bluff on every step (§11.4 / §11.4.6)](#anti-bluff-on-every-step-114-1146)
-- [After the item exists](#after-the-item-exists)
-
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
@@ -37,6 +21,22 @@ requires_isolation: false
 ---
 
 # Reporting Workable Items (§11.4.202 · §11.4.148 · §11.4.171 · §11.4.292 · §11.4.294)
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-07-15 |
+| Last modified | 2026-12-05T19:10:37Z |
+| Status | active |
+
+## Table of contents
+
+- [The three report directives](#the-three-report-directives)
+- [Classification is a closed set (§11.4.16)](#classification-is-a-closed-set-11416)
+- [What a GOOD report contains](#what-a-good-report-contains)
+- [What creating an item actually does](#what-creating-an-item-actually-does)
+- [Anti-bluff on every step (§11.4 / §11.4.6)](#anti-bluff-on-every-step-114-1146)
+- [After the item exists](#after-the-item-exists)
 
 **A report that is only acknowledged is a lost requirement.** Answering "yes,
 that's a bug, I'll look into it" in prose — without creating a tracked item — is

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-04T14:04:05Z |
+| Last modified | 2026-12-08T18:33:36Z |
 | Status | active |
 
 ## Table of contents
@@ -41,7 +41,8 @@ tool that does not exist is a rule that cannot be obeyed.
 ## Prerequisites
 
 - `bash` 4 or newer, `awk`, `sed`, GNU `date` (the no-op window uses `date -d`), `mktemp`,
-  `readlink`, `chmod`, `mv`.
+  `readlink`, `cat`, and `python3` with `scripts/testing/pi_frontmatter.py` beside the script
+  (the byte writer; a missing writer is an `ERROR`, never a fallback).
 - The document must be a **tracked Markdown** file carrying a §11.4.44 header. The script never
   creates a header: authoring one is a separate, deliberate act (a freshly created IN-scope
   document starts at Revision 1).
@@ -126,11 +127,17 @@ Exit codes — the numeric contract is the interface; the wording of the message
    begin with `YYYY-MM-DDTHH:MM:SSZ`, `YYYY-MM-DD HH:MM UTC` or `YYYY-MM-DD`. Anything else is an
    error and the file is never opened for write.
 3. **Decide.** The no-op window is evaluated only for a second-precision value.
-4. **Rewrite atomically.** A replacement buffer holds the two new lines; a second `awk` pass
-   substitutes exactly those two line numbers, writes to a temp file in the same directory, the
-   line count is compared with the original, the original's permission bits are copied, and a
-   single `mv` replaces the file. A reader therefore never sees a half-written document, and a
-   crash leaves the original intact.
+4. **Rewrite through the byte writer.** The document is first copied to a snapshot in
+   `$TMPDIR`; every read above uses the snapshot. A replacement buffer holds the two new lines; a
+   second `awk` pass substitutes exactly those two line numbers into a new file in `$TMPDIR`, and
+   the line count is compared with the snapshot. Then
+   `python3 pi_frontmatter.py --commit TARGET SNAPSHOT NEW` writes it: it refuses when the
+   document on disk no longer equals the snapshot (a concurrent edit is never reverted) or when
+   the frontmatter bytes would change, and keeps the mode, group, extended attributes and hard
+   links. A single-link file is replaced atomically (a reader never sees a half-written document,
+   a crash leaves the original intact); a hard-linked file is written in place, which is not
+   atomic against a crash. See
+   [What the writer guarantees](pi_frontmatter.md#what-the-writer-guarantees).
 5. **Report.** One line per path (`BUMP` / `NOOP` / `REFUSE` / `ERROR`) and a summary; refusals
    and errors also go to stderr so `--quiet` cannot hide them.
 

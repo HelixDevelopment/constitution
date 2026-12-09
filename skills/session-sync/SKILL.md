@@ -5,6 +5,23 @@ version: 1.0.0
 
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
+# Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
+
+# completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
+
+# consumers ignore unknown YAML keys. Carried forward verbatim from the
+
+# pre-superset builtin_skills copy — never invented (§11.4.6).
+
+triggers:
+
+  - "(?i)^(?:sync|pull|push) (?:my |the )?sessions?\\b.*\\b(?:remote|host|machine|laptop|workstation)\\b.*$"
+  - "(?i)^(?:sync|pull|push) (?:my |the )?(?:session|memories|transcripts|handoff)\\b.*\\bfrom\\b.*$"
+requires_isolation: false
+---
+
+# Session Sync Skill — Bidirectional Claude Code Session Import/Export via SSH
+
 | Field | Value |
 | --- | --- |
 | Revision | 1 |
@@ -23,23 +40,6 @@ version: 1.0.0
 - [Dependencies](#dependencies)
 - [How it works](#how-it-works)
 - [Registration](#registration)
-
-# Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
-
-# completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
-
-# consumers ignore unknown YAML keys. Carried forward verbatim from the
-
-# pre-superset builtin_skills copy — never invented (§11.4.6).
-
-triggers:
-
-  - "(?i)^(?:sync|pull|push) (?:my |the )?sessions?\\b.*\\b(?:remote|host|machine|laptop|workstation)\\b.*$"
-  - "(?i)^(?:sync|pull|push) (?:my |the )?(?:session|memories|transcripts|handoff)\\b.*\\bfrom\\b.*$"
-requires_isolation: false
----
-
-# Session Sync Skill — Bidirectional Claude Code Session Import/Export via SSH
 
 
 ## Purpose

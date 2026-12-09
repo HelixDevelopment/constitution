@@ -1,0 +1,26 @@
+checker sha256=34e0909249a28f62e27516d1138b8765a42408364ed16150231a36f23e509035
+anchor  sha256=62d2067d4a70756d71e105e90a50d9b1cf902b0fb477111329cb436322ecfe09
+CONTROL unmutated copy: exit=3
+P1 fabricated row, ID 'TP-10a'                             SURVIVES exit=3
+P2 fabricated row, ID '**TP-10**'                          SURVIVES exit=3
+P3 fabricated row, ID 'TP‑10' (non-ASCII hyphen)           SURVIVES exit=3
+P4 prose path in bold, fabricated file                     SURVIVES exit=3
+P5 prose path with './', fabricated file                   SURVIVES exit=3
+P6 prose path under an untracked top dir                   SURVIVES exit=3
+P7 prose cites the TSV (an input) at a fabricated range    SURVIVES exit=3
+P7b prose cites the register (an input) at a fabricated range SURVIVES exit=3
+P8 reference-style link to a missing file                  SURVIVES exit=3
+P9 inline link with a title to a missing file              SURVIVES exit=3
+P10 Upstream host 'evil-github.com'                        SURVIVES exit=3
+P11 glob with a range in Evidence                          CAUGHT   exit=1 | TP-02 evidence scripts/codegraph/runner_patches/*.py:1-2 UNRESOLVED: a glob cannot carry a line range
+P12 Fork pins 1 + TSV row with a fabricated fork URL       SURVIVES exit=3
+P13 SUMS name 'zz/../name' for a cited file                SURVIVES exit=3
+P14 second SUMS line with the tampered hash                CAUGHT   exit=1 | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 differs from docs/qa/third_party_regi
+A1 fabricated row with no leading '|'                      SURVIVES exit=3
+A2 fabricated row after the table (blank line first)       CAUGHT   exit=1 | TP-10 item CON-424242 NOT IN DATABASE
+A3 HTML table row                                          SURVIVES exit=3
+A4 zero-width space inside a cited path                    CAUGHT   exit=1 | prose citation docs/qa/third_party_register_2026_12_07/lumen​_stdio_eof_repro.txt UNRESOLVED: not a normalised
+A5 look-alike slash in a prose path                        SURVIVES exit=3
+A6 undeclared owner/repo name in prose                     SURVIVES exit=3
+CONTROL after restore: exit=3
+RESULT: a data mutant SURVIVES or is STALE

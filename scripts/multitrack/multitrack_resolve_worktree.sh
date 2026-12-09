@@ -148,6 +148,10 @@ _mrw_load_cfg() {
     rc=$?
     [ "$rc" -eq 0 ] || return 1
     MRW_CFG="${MT_CFG_FILE:-}"
+    # The alias roster comes from the ONE roster module (scripts/multitrack/lib/roster.sh), the same parser the
+    # orchestrator and the balance script use, so one config means one roster everywhere (IR5-3). A roster the
+    # module rejects is a config-load failure here (stderr names the line); it is never read as an empty list.
+    _mrw_roster_load || return 1
     if [ "${MT_DEFAULT_MODE:-0}" = "1" ]; then
         # Default mode has no config FILE, so the file-reading accessors cannot
         # supply the worktree subdir — take it from the loaded default, and pin
@@ -185,18 +189,36 @@ _mrw_mount_for_track() {
 }
 
 # --- ordered `native` aliases from the config aliases: block -----------------
-# Same tolerant parse the orchestrator uses (_roster_from_config), filtered to
-# kind==native and preserving file order.
+# Parsed by the shared roster module (lib/roster.sh) in _mrw_roster_load, filtered to kind==native, file order
+# kept. The resolver does NOT apply the D20 filter (mt_roster_d20_filter): it maps a session that is already running
+# to its worktree, it never selects or spawns an alias. rc 3 from the module (rejected roster) is a resolver error;
+# rc 4 (no top-level aliases key) is an empty native list, as before.
+MRW_NATIVES=""
+MRW_ROSTER_LOADED=0
+_mrw_roster_load() {
+    MRW_NATIVES=""; MRW_ROSTER_LOADED=0
+    if [ -z "$MRW_CFG" ] || [ ! -r "$MRW_CFG" ]; then return 0; fi
+    local lib="$MRW_DIR/lib/roster.sh" recs rc
+    [ -r "$lib" ] || { echo "resolve-worktree: missing $lib" >&2; return 1; }
+    MT_ROSTER_LIB_DIR="$MRW_DIR/lib"
+    # shellcheck source=scripts/multitrack/lib/roster.sh
+    . "$lib" || { echo "resolve-worktree: cannot source $lib" >&2; return 1; }
+    recs="$(mt_roster_from_config "$MRW_CFG")"; rc=$?
+    case "$rc" in
+        0) MRW_NATIVES="$(printf '%s\n' "$recs" | awk -F'\t' 'NF==2 && $2=="native"{print $1}')" ;;
+        4) MRW_NATIVES="" ;;
+        3) echo "resolve-worktree: alias roster rejected by the roster module: $MRW_CFG" >&2; return 1 ;;
+        *) echo "resolve-worktree: alias roster unreadable (rc=$rc): $MRW_CFG" >&2; return 1 ;;
+    esac
+    MRW_ROSTER_LOADED=1
+    return 0
+}
+
 _mrw_native_aliases() {
     [ -n "$MRW_CFG" ] && [ -r "$MRW_CFG" ] || return 1
-    awk '
-        /^[a-zA-Z0-9_]+:/ { inblk = ($1=="aliases:") ? 1 : 0 }
-        inblk==1 {
-            if (match($0, /name:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); n=a[1] }
-            if (match($0, /kind:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); k=a[1] }
-            if (n!="" && $0 ~ /kind:/) { if (k=="native") print n; n=""; k="" }
-        }
-    ' "$MRW_CFG" 2>/dev/null
+    [ "$MRW_ROSTER_LOADED" = 1 ] || _mrw_roster_load || return 3
+    [ -n "$MRW_NATIVES" ] && printf '%s\n' "$MRW_NATIVES"
+    return 0
 }
 
 # --- active orchestrator binding for an alias: emit "track<TAB>worktree" ------

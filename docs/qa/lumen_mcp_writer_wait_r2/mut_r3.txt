@@ -1,0 +1,32 @@
+control PASS
+RM01 N/A drop the " (deleted)" exe strip — argv/exe detection removed in round 2
+RM02 N/A exe identity by LUMEN_BIN equality only — argv/exe detection removed in round 2
+RM03 N/A exe identity by basename only — argv/exe detection removed in round 2
+RM07 N/A no root check on argv writers — replaced by the per-project lock name (see M03, M07)
+RM08 N/A relative root resolved against the wrapper cwd — argv roots are no longer read
+RM09 N/A unreadable cwd skipped — argv roots are no longer read
+RM10 N/A 'index' sub-command word not checked — argv is no longer read (W02 is the carrier guard)
+RM04 KILLED extra echo to stdout before exec [W01 W02 W03 W04 W05 W06 W08 W09 W10 W11 W12 W13 W14 W16 W18 W20 W21 W22 ]
+RM05 KILLED default WAIT changed (2 -> 5) [W15 W18 ]
+RM06 KILLED no clamp of the last sleep to the time left [W16 ]
+M01 KILLED shared (READ) holders counted as writers [W08 W13 ]
+M02 KILLED blocked waiters ("->") counted as holders [W13 ]
+M03 KILLED wrong hash input for the project lock name [W04 W05 W06 W12 W14 W16 W17 W18 W20 W22 ]
+M04 KILLED project lock checked only in collections that register the project [W12 ]
+M05 KILLED collection lock (lumen clean) never checked [W10 ]
+M06 KILLED collection lock checked for every collection [W11 ]
+M07 KILLED any project's lock in the collection counted [W09 ]
+M08 KILLED no TERM trap (sleep child orphaned) [W17 ]
+M09 KILLED leading zeros accepted [W07 ]
+M10 KILLED no upper cap on WAIT [W07 ]
+M11 KILLED bypass ignored [W06 ]
+M12 KILLED lock file EXISTENCE counted as a writer (stale file) [W03 W04 W05 W07 W08 W09 W10 W11 W12 W13 W20 W21 W22 ]
+M13 KILLED warning written to stdout instead of stderr [W04 W10 W12 W14 W16 W18 W20 ]
+M14 KILLED default POLL changed (1 -> 2) [W15 ]
+M15 KILLED no wait at all (serve on first scan) [W04 W05 W17 W22 ]
+M16 KILLED decimal device numbers in the /proc/locks key [W04 W05 W06 W10 W12 W14 W16 W17 W18 W20 W22 ]
+M17 KILLED registered symlink spellings not hashed (realpath only) [W20 ]
+M18 KILLED unreadable lock table read as no writer [W21 W22 ]
+M19 KILLED lock table lost during the wait reported as finished [W22 ]
+control=PASS killed=22 survived=0 not_applied=0 na=7
+rc=0

@@ -1,0 +1,20 @@
+# Reviewer harness r5_mutants.py part 'data' (N1-N14) run against the round-5 checker at 4b9cd97f
+# (detached worktree <rr>/dm at 4b9cd97f; anchor = git show 4a941797:Constitution.md, sha256 prefix 62d2067d4a70756d)
+# harness sha256: 81caae0b3c3d41448e02ae7752cf5b1877b2bb029453fc88c18218c77bdbff33
+$ python3 -I r5_mutants.py <rr> data
+CONTROL unmutated (data): exit=3 VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 7 GitHub repositor
+N1 TP row with Cyrillic homoglyph id, second table         SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N2 TP row with U+2212 minus id, second table               SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N3 TP id in the second column of a second table            SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N4 TP row in a blockquoted table                           SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N5 fabricated bare evidence file name in prose             SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N6 fabricated item id in prose ('Related fixed item')      SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N7 fabricated https GitHub issue URL in prose              SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N8 fabricated github.com/owner/repo path in prose          SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N9 ancestor SUMS, wrong hash, name with a '.' segment      SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N10 ancestor SUMS, wrong hash, name with '//'              SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 
+N11 ancestor SUMS, wrong hash, plain name (control)        CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 differs from docs/qa/SHA256SUMS
+N12 local SUMS: extra wrong-hash line for a cited file     CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 differs from docs/qa/third_party_regist
+N13 Cyrillic homoglyph id inside the register table        CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | register table line 49 is not a header, separator or recognised TP row: '| ТР-10 | CON-424242 | reproduced-live 
+N14 TP row after the table, past a blank line (control)    CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 50 looks like a TP row outside the register table: '| TP-10 | CON-424242 | x | x | x | github.com/zz-fab/zz
+CONTROL after restore: exit=3

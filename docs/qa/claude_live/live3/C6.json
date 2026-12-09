@@ -1,0 +1,286 @@
+{
+  "ambient_anthropic_api_key_present": false,
+  "ambient_claude_config_dir_class": "unset",
+  "child_claude_config_dir_class": "scratch",
+  "files_inspected_sha256": {
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/.mcp.json": "79576b94d7759c7e6235c7e74f9df806c2d7d36bf1c43104089a2023939be68c",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/mcp/label-sync-mcp.json": "82b2f76ac42f89ee1640659b21a34fb48b37b322719082775b1aa14ac6b3c1b8",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/mcp/media-validator-mcp.json": "a45c84de20498bd07be3a5030a23c3c9feaa1afda7767e8400411a74a47750dc",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/mcp/scheduled-work-mcp.json": "77b85a9e860cdcb6abb1a56b859ece55d65fbe4b1b4c5d0c841d234e6cb31249",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/mcp/templates/jev-decisions.json.tmpl": "6591af5e2e0f2c23fc531e5f93cce475a152488557b293754fdfb287fbdfed23",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/codegraph/codegraph_mcp.sh": "ce0c6b335ae157c65d07655015b286feee2b2bb448b5673c4e94c47ba1a634d2",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/lumen/lumen_mcp.sh": "8f7e15086f375b01cd4cd6c3d6ef596beba06749626322b443cb0941b8599cd2",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/skills/media-validator/media-validator.sh": "d589277524767d92943c2921ac5820afd37269b87250dea496f532c7664458dd"
+  },
+  "harness_path": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/testing/live_claude_matrix.py",
+  "harness_repo_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "harness_sha256": "305cd3626c2616682db104f996f38cc04c314ed0625ea8539eb069b9a8937d82",
+  "id": "C6",
+  "iterations": [
+    {
+      "detail": {
+        "blind": [
+          "codegraph: wrapper exit 3 = documented 'index/project not found for this checkout'; wiring not falsified, handshake impossible",
+          "lumen: wrapper exit 3 = documented 'index/project not found for this checkout'; wiring not falsified, handshake impossible",
+          "jev: unresolved placeholder(s): CLAUDE_TOOLKIT_DIR",
+          "scheduled-work: server binary absent or not executable (build output not present)"
+        ],
+        "failing": [
+          "media-validator: no MCP initialize answer (exit=2)"
+        ],
+        "live_session_tool_listing": "SKIP(needs_operator_approval): requires a model session",
+        "negative_control_ok": true,
+        "registration_unconfirmed": [
+          "jev: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "label-sync: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "media-validator: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "scheduled-work: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)"
+        ],
+        "servers": {
+          "codegraph": {
+            "declared": true,
+            "exit": 3,
+            "initialize": false,
+            "source": "project_mcp_json",
+            "started": true,
+            "tools": null
+          },
+          "jev": {
+            "blind": "unresolved placeholder(s): CLAUDE_TOOLKIT_DIR",
+            "declared": false,
+            "source": "mcp/templates/jev-decisions.json.tmpl",
+            "started": false
+          },
+          "label-sync": {
+            "declared": false,
+            "exit": null,
+            "initialize": true,
+            "source": "mcp/label-sync-mcp.json",
+            "started": true,
+            "tools": [
+              "label_active",
+              "label_done",
+              "label_get",
+              "label_heartbeat",
+              "label_list",
+              "label_register",
+              "label_switch_alias"
+            ]
+          },
+          "lumen": {
+            "declared": true,
+            "exit": 3,
+            "initialize": false,
+            "source": "project_mcp_json",
+            "started": true,
+            "tools": null
+          },
+          "media-validator": {
+            "declared": false,
+            "exit": 2,
+            "initialize": false,
+            "source": "mcp/media-validator-mcp.json",
+            "started": true,
+            "tools": null
+          },
+          "scheduled-work": {
+            "blind": "server binary absent or not executable (build output not present)",
+            "declared": false,
+            "source": "mcp/scheduled-work-mcp.json",
+            "started": false
+          }
+        }
+      },
+      "iter": 1,
+      "norm_sha256": "1bcbd4fd18d3884f501a3202c993123631178e2595d8328e96c4b4e2c913ca33",
+      "verdict": "FAIL"
+    },
+    {
+      "detail": {
+        "blind": [
+          "codegraph: wrapper exit 3 = documented 'index/project not found for this checkout'; wiring not falsified, handshake impossible",
+          "lumen: wrapper exit 3 = documented 'index/project not found for this checkout'; wiring not falsified, handshake impossible",
+          "jev: unresolved placeholder(s): CLAUDE_TOOLKIT_DIR",
+          "scheduled-work: server binary absent or not executable (build output not present)"
+        ],
+        "failing": [
+          "media-validator: no MCP initialize answer (exit=2)"
+        ],
+        "live_session_tool_listing": "SKIP(needs_operator_approval): requires a model session",
+        "negative_control_ok": true,
+        "registration_unconfirmed": [
+          "jev: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "label-sync: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "media-validator: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "scheduled-work: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)"
+        ],
+        "servers": {
+          "codegraph": {
+            "declared": true,
+            "exit": 3,
+            "initialize": false,
+            "source": "project_mcp_json",
+            "started": true,
+            "tools": null
+          },
+          "jev": {
+            "blind": "unresolved placeholder(s): CLAUDE_TOOLKIT_DIR",
+            "declared": false,
+            "source": "mcp/templates/jev-decisions.json.tmpl",
+            "started": false
+          },
+          "label-sync": {
+            "declared": false,
+            "exit": null,
+            "initialize": true,
+            "source": "mcp/label-sync-mcp.json",
+            "started": true,
+            "tools": [
+              "label_active",
+              "label_done",
+              "label_get",
+              "label_heartbeat",
+              "label_list",
+              "label_register",
+              "label_switch_alias"
+            ]
+          },
+          "lumen": {
+            "declared": true,
+            "exit": 3,
+            "initialize": false,
+            "source": "project_mcp_json",
+            "started": true,
+            "tools": null
+          },
+          "media-validator": {
+            "declared": false,
+            "exit": 2,
+            "initialize": false,
+            "source": "mcp/media-validator-mcp.json",
+            "started": true,
+            "tools": null
+          },
+          "scheduled-work": {
+            "blind": "server binary absent or not executable (build output not present)",
+            "declared": false,
+            "source": "mcp/scheduled-work-mcp.json",
+            "started": false
+          }
+        }
+      },
+      "iter": 2,
+      "norm_sha256": "1bcbd4fd18d3884f501a3202c993123631178e2595d8328e96c4b4e2c913ca33",
+      "verdict": "FAIL"
+    },
+    {
+      "detail": {
+        "blind": [
+          "codegraph: wrapper exit 3 = documented 'index/project not found for this checkout'; wiring not falsified, handshake impossible",
+          "lumen: wrapper exit 3 = documented 'index/project not found for this checkout'; wiring not falsified, handshake impossible",
+          "jev: unresolved placeholder(s): CLAUDE_TOOLKIT_DIR",
+          "scheduled-work: server binary absent or not executable (build output not present)"
+        ],
+        "failing": [
+          "media-validator: no MCP initialize answer (exit=2)"
+        ],
+        "live_session_tool_listing": "SKIP(needs_operator_approval): requires a model session",
+        "negative_control_ok": true,
+        "registration_unconfirmed": [
+          "jev: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "label-sync: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "media-validator: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)",
+          "scheduled-work: registration in a live agent/consumer config not read (D20: user-level configs may be native alias dirs)"
+        ],
+        "servers": {
+          "codegraph": {
+            "declared": true,
+            "exit": 3,
+            "initialize": false,
+            "source": "project_mcp_json",
+            "started": true,
+            "tools": null
+          },
+          "jev": {
+            "blind": "unresolved placeholder(s): CLAUDE_TOOLKIT_DIR",
+            "declared": false,
+            "source": "mcp/templates/jev-decisions.json.tmpl",
+            "started": false
+          },
+          "label-sync": {
+            "declared": false,
+            "exit": null,
+            "initialize": true,
+            "source": "mcp/label-sync-mcp.json",
+            "started": true,
+            "tools": [
+              "label_active",
+              "label_done",
+              "label_get",
+              "label_heartbeat",
+              "label_list",
+              "label_register",
+              "label_switch_alias"
+            ]
+          },
+          "lumen": {
+            "declared": true,
+            "exit": 3,
+            "initialize": false,
+            "source": "project_mcp_json",
+            "started": true,
+            "tools": null
+          },
+          "media-validator": {
+            "declared": false,
+            "exit": 2,
+            "initialize": false,
+            "source": "mcp/media-validator-mcp.json",
+            "started": true,
+            "tools": null
+          },
+          "scheduled-work": {
+            "blind": "server binary absent or not executable (build output not present)",
+            "declared": false,
+            "source": "mcp/scheduled-work-mcp.json",
+            "started": false
+          }
+        }
+      },
+      "iter": 3,
+      "norm_sha256": "1bcbd4fd18d3884f501a3202c993123631178e2595d8328e96c4b4e2c913ca33",
+      "verdict": "FAIL"
+    }
+  ],
+  "n_iter": 3,
+  "native_touch_measured": {
+    "child_cfg_classes": {
+      "scratch": 12
+    },
+    "cmds_naming_native": 0,
+    "commands": 12,
+    "executed_naming_native": 0,
+    "real_claude_runs": 0,
+    "real_claude_runs_beyond_version": 0,
+    "refused_attempts": 0,
+    "shim_claude_attempts": 0,
+    "shim_native_alias_attempts": 0,
+    "shim_native_config_dir_seen": 0
+  },
+  "nondeterminism": "",
+  "project_dirty_paths": 9,
+  "project_dirty_sample": [
+    "M docs/guides/full_suite_runner_guide.md",
+    " M docs/manuals/multitrack_manual.md",
+    " M scripts/multitrack/multitrack_alias_orchestrator.sh",
+    " M scripts/multitrack/test_multitrack_default_roster_no_native.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile_rc.sh",
+    " M scripts/testing/live_claude_matrix.py",
+    " M scripts/testing/test_live_claude_matrix.py"
+  ],
+  "project_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "project_root": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix",
+  "utc": "20261207T213730Z",
+  "verdict": "FAIL"
+}

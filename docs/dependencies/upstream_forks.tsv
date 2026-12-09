@@ -1,0 +1,30 @@
+# Upstream fork register (§11.4.305). One row per fix (the rows of one fork pin share dependency, fork_url and pinned_fork_commit).
+# TAB-separated; the header is the first line that does not start with '#'. Lines starting with '#' are comments.
+# The closed vocabularies of lifecycle_state, contribution_channel, contribution_state, return_trigger and return_basis
+# are defined ONLY in §11.4.305(F) of Constitution.md; this file carries no copy. A value not yet known is written '-'
+# (never for lifecycle_state). `security-private` rows are never written here: this register is public (§11.4.305(F)).
+# This file lands after §11.4.305; scripts/upstream_forks/check_upstream_fork_register.py reads the vocabularies and the
+# row-field list from the anchor at run time and reports BLIND while the anchor is absent.
+# No fork pin exists yet (2026-12-08), so there are no rows. Candidates are tracked in docs/third_party/upstream_fork_register.md.
+# Expiry window, stale-contribution window N and read-back cadence are consumer DATA (§11.4.35); none is declared yet.
+# Each column maps to one phrase of the §11.4.305(F) list "Fork-register row fields, at minimum" (checked by the script):
+# field dependency = dependency name
+# field pin_mechanism = pin mechanism
+# field upstream_url = upstream URL
+# field upstream_base_commit = upstream base commit
+# field contribution_channel = contribution channel
+# field contribution_base_commit = contribution base commit
+# field fork_url = fork URL
+# field pinned_fork_commit = pinned fork commit
+# field fix_commits = fix commits
+# field item_id = tracked item id
+# field upstream_ref = upstream issue, pull-request, review or patch URL (or `prepared`)
+# field lifecycle_state = lifecycle state
+# field contribution_state = contribution state
+# field contribution_state_readback_at = its read-back time
+# field expiry = expiry
+# field return_trigger = return trigger
+# field return_basis = return basis
+# field evidence_path = the evidence path
+# field evidence_sha256 = its sha256 for clauses (B)(7) and (D)(3)
+dependency	pin_mechanism	upstream_url	upstream_base_commit	contribution_channel	contribution_base_commit	fork_url	pinned_fork_commit	fix_commits	item_id	upstream_ref	lifecycle_state	contribution_state	contribution_state_readback_at	expiry	return_trigger	return_basis	evidence_path	evidence_sha256

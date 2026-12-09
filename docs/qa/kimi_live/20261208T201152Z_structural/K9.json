@@ -1,0 +1,10 @@
+{
+  "evidence": {
+    "access_expired": true,
+    "refresh_expired": false,
+    "refresh_server_side_revocation": "UNKNOWN without a network call",
+    "refresh_token_present": true
+  },
+  "reason": "access token expired; refresh token unexpired by exp; a refresh was not exercised",
+  "verdict": "PROVISIONAL"
+}

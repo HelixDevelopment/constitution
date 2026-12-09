@@ -1,0 +1,7 @@
+NEEDLE: vocabularies parsed from <worktree>/Constitution.md match the r5 encoding (11 lifecycle, 10 contribution, 3 channel); fabricated state absent
+ruleset r5 variant branch-must-end+fix-abandoned-before-pin+permanent-unreadable (dropped rule: forked-expiry): 363 cells = 36 live + 108 terminal + 219 scoped-out; 3 live cell(s) FAIL
+  FAIL forked                 none                 fork-pull-request  TRAP at ('forked', 'none', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL forked                 none                 mailing-list-patch TRAP at ('forked', 'none', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL forked                 none                 review-ref         TRAP at ('forked', 'none', 'review-ref', 'none', False, False, False, False)
+multi-fix (pin carries X and Y): 0 unsafe return(s)
+rc=1

@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 20
-**Last modified:** 2026-12-07T12:06:00Z
+**Revision:** 27
+**Last modified:** 2026-12-09T03:05:57Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -71,6 +71,8 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [cm_covenant_114_302_propagation_mutation_test](cm_covenant_114_302_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-302-PROPAGATION`. |
 | [cm_covenant_114_304_propagation](cm_covenant_114_304_propagation.md) | The §11.4.304 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.304 (Pi spinner + required extension surface) block. |
 | [cm_covenant_114_304_propagation_mutation_test](cm_covenant_114_304_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-304-PROPAGATION`. |
+| [cm_covenant_114_305_propagation](cm_covenant_114_305_propagation.md) | The §11.4.305 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.305 (upstream fork-fix-contribute-return) block. |
+| [cm_covenant_114_305_propagation_mutation_test](cm_covenant_114_305_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-305-PROPAGATION`. |
 | [cm_covenant_12_9_propagation](cm_covenant_12_9_propagation.md) | Enforces that the DISK axis of §12 travels whole into the governance carriers (`CM-COVENANT-12-9-PROPAGATION`). |
 | [cm_pi_required_extensions_present](cm_pi_required_extensions_present.md) | The §11.4.304 gate: every Pi extension this project declares must be genuinely installed, verified by re-reading BOTH settings.json and `pi list` rather than trusting an installer's exit status. |
 | [cm_readme_badges_match_computed](cm_readme_badges_match_computed.md) | The §11.4.259 gate: the README badge row must equal what `compute_badges.sh` computes, so a stale or hand-edited badge — including a false `readiness: ready` — cannot pass silently. |
@@ -160,6 +162,8 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | --- | --- |
 | [doc_revision_bump](doc_revision_bump.md) | The ONLY authorised way to change a document's §11.4.44 revision header. |
 | [doc_header_scaffold](doc_header_scaffold.md) | Creates the §11.4.44 header in a document that has none, and normalises an offset timestamp to the equivalent `Z` instant. |
+| [pi_frontmatter](pi_frontmatter.md) | The one Python implementation of "where does pi's YAML frontmatter start and end". |
+| [backfill_md_metadata](backfill_md_metadata.md) | Backfills the §11.4.61 metadata table and table of contents, migrating a bold-line header into the table; leaves a file with header content inside its frontmatter alone and reports it. |
 | [export_docs_formats](export_docs_formats.md) | The ONE exporter of the §11.4.60 documentation classes. |
 | [generate_summaries](generate_summaries.md) | Regenerates `docs/Issues_Summary.md` and `docs/Fixed_Summary.md` from the workable-items SQLite source of truth. |
 | [sync_issues_docs](sync_issues_docs.md) | The single doc-sync entry point for the workable-items document set. |
@@ -907,6 +911,10 @@ NOT follow the `4 = SKIP` convention.
 | [lib_claim_ledger](lib_claim_ledger.md) | A library, not a gate. |
 | [lib_control_needle](lib_control_needle.md) | The E4 control-result evaluator: judges whether a RECORDED needle certification actually certifies the zero it is attached to, returning SIGHTED or BLIND. |
 | [lib_covenant_propagation_engine](lib_covenant_propagation_engine.md) | The single §11.4.227(B) anchor-block-integrity check behind all 110 `CM-COVENANT-114-<N>-PROPAGATION` wrappers: block-starts (never bare literals) exactly once per carrier, full-block sha256 lockstep across carriers. |
+| [compact_excerpts](compact_excerpts.md) | A library (awk), not a gate: splits a canonical anchor block into whole sentences and rebuilds or checks the compact carrier line from the excerpt selection rows; used by the propagation engine's excerpt step. |
+| [print_compact_excerpts](print_compact_excerpts.md) | Prints the compact carrier line of an excerpt-form anchor, rebuilt from the canonical block and its selection rows with the engine's own program, so a carrier edit is generated, never hand-typed. |
+| [require_independent_digests](require_independent_digests.md) | Release-seam library: runs every digest-locked propagation gate with `CPE_REQUIRE_INDEPENDENT_DIGESTS=1`, so a release refuses while any locked digest is only `producer:`-recorded. |
+| [upstream_fork_transitions_check](upstream_fork_transitions_check.md) | Builds the §11.4.305 fork-register state machine from a rule table whose every row quotes the canonical text, and checks reachability, exits and the all-terminal / expiry paths; exit 0 pass, 1 fail, 2 BLIND. |
 | [cm_wizard_ui_block_consistent](cm_wizard_ui_block_consistent.md) | Pre-build gate refusing a tree in which `scripts/setup.sh`'s inline copy of the ASCII banner block drifts from the canonical convention. |
 | [gen_logo_ascii](gen_logo_ascii.md) | Build-time generator that turns the project's transparent logo into the ASCII art the banners embed. |
 | [sync_wizard_ui_block.sh](sync_wizard_ui_block.sh.md) | Keeps the embedded convention honest: `scripts/setup.sh` is piped straight from curl, so its banner block is synced, never hand-edited. |
@@ -1167,6 +1175,10 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_version_increment_on_deploy_mutation_test](cm_version_increment_on_deploy_mutation_test.md) | The widest exit contract in the directory: gate verdicts PASS/FAIL/ERROR/UNDECLARED/SKIP on 0/1/2/3/4, plus the positional-digit carry grammar. |
 | [cm_zero_findings_audit_sweep_mutation_test](cm_zero_findings_audit_sweep_mutation_test.md) | Eleven sub-cases whose T11 records the gate's honest boundary: a class named only in a comment still counts as covering it. |
 | [cm_zero_findings_monotone_ratchet_mutation_test](cm_zero_findings_monotone_ratchet_mutation_test.md) | The invariant is <=, not <: a live count exactly equal to its ceiling must pass, and a deleted snapshot is a FAIL, never BLIND. |
+| [covenant_clause_assertions_mutation_test](covenant_clause_assertions_mutation_test.md) | Paired §1.1 test of the compact-vs-canonical clause-assertion step of the propagation engine (data pack `covenant_clause_assertions.tsv`): the old §11.4.305 (A)/(D) contradictions must FAIL, a foreign root must be NOT-APPLICABLE, a malformed row or absent canon must be BLIND. |
+| [covenant_compact_excerpts_mutation_test](covenant_compact_excerpts_mutation_test.md) | Paired §1.1 test of the compact-excerpt step of the propagation engine (data pack `covenant_compact_excerpt_anchors.tsv`): a changed word, a reordered, dropped or duplicated run, a mid-sentence cut, an out-of-context sentence, a changed title, a pointer line and the old paraphrase must FAIL; deleting the pack rows must FAIL by the engine's static floor; a malformed pack must be BLIND, a foreign root NOT-APPLICABLE. |
+| [covenant_reviewed_digests_mutation_test](covenant_reviewed_digests_mutation_test.md) | Paired §1.1 test of the reviewed-digest lock of the propagation engine (data pack `covenant_reviewed_digests.tsv`): the round-4 reviewer mutations NM1-NM10 and a §11.4.302-note edit must FAIL, a forged `independent-review:` label, or a review file that is absent, untracked, changed, stale, NO-GO or without its GO line, must be BLIND; a `producer:` digest must FAIL under the release seam's switch; deleting the pack rows must FAIL by the static floor. |
+| [upstream_fork_transitions_mutation_test](upstream_fork_transitions_mutation_test.md) | Paired §1.1 test of the §11.4.305 fork-register rule table and its checker: the round-1 canonical text of `45550003`, the reviewer mutants RM1-RM4 and 22 own mutants (table rows removed or changed, canonical sentences removed or reworded, fabricated quotations) must FAIL; a malformed row, a duplicated canonical block and a broken sentence splitter must be BLIND. |
 | [covenant_propagation_engine_compact_mutation_test](covenant_propagation_engine_compact_mutation_test.md) | Seven engine mutants (ME1-ME7) against the compact-index PASS path and the level-two block boundary, plus a negative control that must flip nothing. |
 | [covenant_propagation_suite_accounting_mutation_test](covenant_propagation_suite_accounting_mutation_test.md) | The archetypal two-mutation false PASS: RM1 alone is invisible, RM1+ME1 printed 0 non-zero with rc 0 while the engine self-test failed. |
 | [scanner_gate_false_positive_repairs_mutation_test](scanner_gate_false_positive_repairs_mutation_test.md) | Each repaired false positive is re-introduced in a private copy and the repair suite must fail, with an unmutated golden-TRUE control. |
@@ -1683,16 +1695,18 @@ mutation test and its shared ratchet library. They are listed here so that
 <!-- gen-scripts-docs-index:begin — generated by scripts/testing/gen_scripts_docs_index.py --write; do not edit by hand -->
 ## Complete index — guides not listed by area above
 
-These 205 guide(s) are not linked by the curated area sections above.
+These 221 guide(s) are not linked by the curated area sections above.
 They are listed here so that no guide under `docs/scripts/` is an orphan (§11.4.212).
 Each row is this directory's own file listing, and each description is the first
 sentence of that guide's own `## Overview`. To change a row, change its guide, or add
 it to a curated section — never edit this block.
 
 | Guide | Overview — first sentence of the guide's own `## Overview` |
-| --- | --- |
+|---|---|
 | [`anchor_block_scan`](anchor_block_scan.md) | The single anchor-link-block extractor for §11.4.227(B). |
 | [`apply_pi_render_budget`](apply_pi_render_budget.md) | Pi was killed twice by its own render cost. |
+| [`check_upstream_fork_register`](check_upstream_fork_register.md) | Checks the third-party candidate register (`docs/third_party/upstream_fork_register.md`) and the machine fork register (`docs/dependencies/upstream_forks.tsv`) … |
+| [`checker_test_entry`](checker_test_entry.md) | A test-only entry point for `scripts/upstream_forks/check_upstream_fork_register.py`. |
 | [`cm_action_prefix_system`](cm_action_prefix_system.md) | Asserts that the §11.4.140 action-prefix system is real: `actions/registry.yaml` declares at least one action in its `actions:` section, every action block … |
 | [`cm_action_prefix_system_mutation_test`](cm_action_prefix_system_mutation_test.md) | The paired §1.1 mutation test for `scripts/gates/cm_action_prefix_system.sh`. |
 | [`cm_af_integration_status_docs`](cm_af_integration_status_docs.md) | §11.4.45 requires every non-trivial domain integration to carry a `docs/<domain>/<integration>/Status.md` with the §11.4.44 revision header, the closed status … |
@@ -1720,6 +1734,8 @@ it to a curated section — never edit this block.
 | [`cm_closure_vocab_type_aware_mutation_test`](cm_closure_vocab_type_aware_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_closure_vocab_type_aware.sh` (§11.4.33). |
 | [`cm_code_index_agent_accessible`](cm_code_index_agent_accessible.md) | The `CM-CODE-INDEX-AGENT-ACCESSIBLE` gate for **§11.4.275(A)**. |
 | [`cm_code_index_agent_accessible_mutation_test`](cm_code_index_agent_accessible_mutation_test.md) | Paired §1.1 mutation test for the `CM-CODE-INDEX-AGENT-ACCESSIBLE` gate (§11.4.275(A)). |
+| [`cm_code_index_complete_before_ready`](cm_code_index_complete_before_ready.md) | Asserts that a code index is **complete before it is called ready**. §11.4.275(C): an index is ready only when its pending work is zero, its state reports … |
+| [`cm_codegraph_bulk_by_backlog`](cm_codegraph_bulk_by_backlog.md) | Asserts that the CodeGraph launcher classifies a `sync` as **BULK by its pending backlog** — never by a stored-row count — and takes the conservative … |
 | [`cm_codegraph_wired`](cm_codegraph_wired.md) | Implements **CM-CODEGRAPH-WIRED** (§11.4.78 / §11.4.80(5)): the structural CodeGraph index is reachable by an agent as a registered MCP tool through the … |
 | [`cm_commit_push_always_unblocked`](cm_commit_push_always_unblocked.md) | §11.4.234 records a measured incident: a consumer wired its whole local gate suite as a git `pre-push` hook, so routine pushes took minutes and one failing … |
 | [`cm_constitution_extensions_auto_wired`](cm_constitution_extensions_auto_wired.md) | Implements **CM-CONSTITUTION-EXTENSIONS-AUTO-WIRED** (§11.4.228(D), with §11.4.177): every detected agent platform's skill surface exposes each constitution … |
@@ -1744,6 +1760,8 @@ it to a curated section — never edit this block.
 | [`cm_evidence_recorder_reconciled`](cm_evidence_recorder_reconciled.md) | Asserts **§11.4.115(F)(2)** and **§11.4.268**: a GREEN verdict is proof only when it pairs a **prior RED on a different artifact fingerprint** (the fix was … |
 | [`cm_extension_catalog_documented`](cm_extension_catalog_documented.md) | Implements the `CM-EXTENSION-CATALOG-DOCUMENTED` gate named by §11.4.228(C). |
 | [`cm_extension_catalog_documented_mutation_test`](cm_extension_catalog_documented_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_extension_catalog_documented.sh` (§11.4.228). |
+| [`cm_extension_declaration_complete`](cm_extension_declaration_complete.md) | `CM-EXTENSION-DECLARATION-COMPLETE` makes the extension declaration **enforceable**. |
+| [`cm_extension_declaration_complete_mutation_test`](cm_extension_declaration_complete_mutation_test.md) | `CM-EXTENSION-DECLARATION-COMPLETE` claims three drift directions and one control-needle rule. |
 | [`cm_fixed_column_alignment`](cm_fixed_column_alignment.md) | §11.4.19 requires the CLOSED tracker to mirror the OPEN tracker along the same lifecycle axes. |
 | [`cm_fixed_summary_sync`](cm_fixed_summary_sync.md) | §11.4.53 makes `docs/Fixed_Summary.md` the symmetric short-form summary of `docs/Fixed.md`, regenerated whenever `Fixed.md` changes, with HTML + PDF exports … |
 | [`cm_flaky_test_quarantine_wired`](cm_flaky_test_quarantine_wired.md) | The `CM-FLAKY-TEST-QUARANTINE-WIRED` gate for **§11.4.248(A)**. |
@@ -1778,6 +1796,7 @@ it to a curated section — never edit this block.
 | [`cm_item_type_tracking_mutation_test`](cm_item_type_tracking_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_item_type_tracking.sh` (§11.4.16). |
 | [`cm_live_evidence_has_real_target_fields`](cm_live_evidence_has_real_target_fields.md) | Asserts **§11.4.289(D)**: a record labelled **live** must carry machine fields proving a **real target** — the artifact fingerprint read from the target, the … |
 | [`cm_llmctl_only_acquisition`](cm_llmctl_only_acquisition.md) | Implements **CM-LLMCTL-ONLY-ACQUISITION** (§11.4.277(C)): models are acquired and run only through the vendored llmctl, never through an ad-hoc … |
+| [`cm_lumen_scoped_fresh`](cm_lumen_scoped_fresh.md) | Asserts that the semantic (Lumen) index **scope** is *generated* from the same class source as the structural scope and is *fresh* — i.e. the tracked ignore … |
 | [`cm_mandatory_helixtranslate_pipeline`](cm_mandatory_helixtranslate_pipeline.md) | §11.4.255 makes the canonical pipeline the ONLY producer of a translated string and names `scripts/translation/translate-pipeline.sh` as its landed location. |
 | [`cm_mandatory_helixtranslate_pipeline_mutation_test`](cm_mandatory_helixtranslate_pipeline_mutation_test.md) | The paired §1.1 proof for `CM-MANDATORY-HELIXTRANSLATE-PIPELINE`: it demonstrates that the gate is genuinely load-bearing, not decoration. |
 | [`cm_mandatory_translation_review`](cm_mandatory_translation_review.md) | §11.4.256 requires every translated artifact to be independently reviewed before it ships, with a STRICT machine-readable PASS/FAIL verdict, and it makes the … |
@@ -1890,11 +1909,20 @@ it to a curated section — never edit this block.
 | [`heavy_suite_slot`](heavy_suite_slot.md) | `scripts/lib/heavy_suite_slot.sh` is a bounded semaphore that limits how many **heavy suites** (full-suite runs, mutation sweeps, build+test rounds) may run … |
 | [`issues_item_blocks`](issues_item_blocks.md) | The **one** tracker item-block extractor behind three `§11.4` tracker gates: `CM-ITEM-TYPE-TRACKING` (§11.4.16), `CM-CLOSURE-VOCAB-TYPE-AWARE` (§11.4.33) and … |
 | [`live_artifact_target`](live_artifact_target.md) | A **generalised LIVE deployment target** for custody runtime probes. |
+| [`msub`](msub.md) | _no `## Overview` heading in this guide_ |
+| [`msub_mutation_test`](msub_mutation_test.md) | `scripts/agent_extensions/pi-msub/msub_mutation_test.sh` drives the real `/msub` command surface (`cli.ts` — the same `runMsub()` the Pi command handler calls) … |
+| [`mutate_lumen_mcp_writer_wait`](mutate_lumen_mcp_writer_wait.md) | `scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh` applies each mutant to a scratch copy of `scripts/lumen/lumen_mcp.sh`, runs … |
 | [`record_custody_pairs_evidence_class_test`](record_custody_pairs_evidence_class_test.md) | The paired **end-to-end test** for the §11.4.226 evidence-class derivation in `scripts/custody/record_custody_pairs.sh`, and the §1.1 paired mutation for the … |
+| [`render_register`](render_register.md) | Renders the four generated blocks of the third-party register (`docs/third_party/upstream_fork_register.md`) from tracked data. |
 | [`run_full_suite_guarded`](run_full_suite_guarded.md) | The **recommended** entry point for the §11.4.40 full suite. |
+| [`test_check_upstream_fork_register`](test_check_upstream_fork_register.md) | Hermetic test of `scripts/upstream_forks/check_upstream_fork_register.py` after the structural replacement (revision 6 of this guide). |
 | [`test_heavy_suite_slot`](test_heavy_suite_slot.md) | Proves `scripts/lib/heavy_suite_slot.sh` actually bounds concurrent heavy-suite execution. |
+| [`test_lumen_mcp_writer_wait`](test_lumen_mcp_writer_wait.md) | Hermetic tests of how `scripts/lumen/lumen_mcp.sh` decides that a Lumen writer is running (Lumen's own advisory flock, read from `/proc/locks`), the bounded … |
 | [`test_multitrack_sessions_dash_empty_args`](test_multitrack_sessions_dash_empty_args.md) | `scripts/multitrack/test_multitrack_sessions_dash_empty_args.sh` — live guard / driver script |
 | [`test_pretrap_window_live`](test_pretrap_window_live.md) | The **live regression guard for CON-020** (review 2026-11-04 F-LS5). |
+| [`test_real_row_judged`](test_real_row_judged.md) | The full-suite row `scripts/upstream_forks/tests/test_real_upstream_fork_register.sh` is useful only if the full-suite runner reads its outcome the way the row … |
+| [`test_real_upstream_fork_register`](test_real_upstream_fork_register.md) | Runs `scripts/upstream_forks/check_upstream_fork_register.py --offline` on this repository's real register, citation manifest, item database and TSV. |
+| [`test_render_register`](test_render_register.md) | Hermetic test of `scripts/upstream_forks/render_register.py`. |
 | [`tune_pi_render_budget`](tune_pi_render_budget.md) | This is the **mechanism** that bounds pi's transcript render cost (§11.4.304). |
 
 <!-- gen-scripts-docs-index:end -->

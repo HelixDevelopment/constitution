@@ -19,6 +19,9 @@ docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	py	excluded	-	-	-	overrid
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	py	excluded	-	-	-	override: reason: tool: argv-driven reviewer mutant generator (usage: reviewer_mutants_r4.py <src> <outdir>) of the land_vehicle round-4 review evidence; a standalone run without arguments fails; not a test
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	py	excluded	-	-	-	override: reason: tool: one-shot editor of tests/release/test_land_vehicle.sh (usage: edit_tests_r5.py <test file> <helpers file> <r5 section file>), kept as round-5 evidence; running it would edit a test file; not a test
 docs/qa/land_vehicle_r5_2026_11_13/tools/mk_mutant_table.py	py	excluded	-	-	-	override: reason: tool: argv-driven table builder (usage: mk_mutant_table.py <index.tsv> <notes.tsv> <out.md> <results.tsv>...) of the round-5 mutant evidence; a standalone run without arguments fails; not a test
+docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py	py	entry	heavy	python3	-	auto
+docs/qa/third_party_register_2026_12_07/tools/row_mutations.py	py	entry	heavy	python3	-	auto
+docs/qa/third_party_register_2026_12_07/tools/register_data_mutations.py	py	entry	heavy	python3	-	auto
 docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
 docs/qa/tracker_intake_2026_11_12_v5/tools/ref_integrity_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
 docs/qa/tracker_intake_2026_11_14_v6/tools/leak_scan_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
@@ -53,6 +56,7 @@ plugins/pi-jev-gate/decision.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/hook.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/transport.test.mjs	js	entry	default	node	-	auto
 progressive/mutation_matrix.py	py	excluded	-	-	-	reason: tool: requires <parent>/.constitution-pin (a consuming-project layout) and reads the parent project; a standalone checkout has no such pin, so it cannot run as an isolated suite entry
+scripts/agent_extensions/pi-msub/msub_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/amendment_log/tests/independent_lossless_rebuild.py	py	excluded	-	-	-	reason: library: library used by the amendment_log status-summary tests; not a test entry point
 scripts/amendment_log/tests/test_status_summary_archive.sh	sh	entry	default	bash	-	auto
 scripts/anchors/tests/_paths.py	py	excluded	-	-	-	reason: library: path-setup module imported by the anchors python tests
@@ -500,7 +504,9 @@ scripts/gates/cm_cli_agent_plugins_wired_mutation_test.sh	sh	entry	heavy	bash	-	
 scripts/gates/cm_closure_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 798ms (2026-12-05, one direct run, rc 1); FAILING: the CM-CLOSURE gate itself returns 1 on the live tree (2 violation(s)), so the unmutated M0/M1 control cannot pass; the finding is the gate's, not the manifest's
 scripts/gates/cm_closure_vocab_type_aware_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 15.5s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_code_index_agent_accessible_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.8s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_code_index_complete_before_ready_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_code_retrieval_policy_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_codegraph_single_writer_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_codegraph_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 363ms (2026-12-05, one direct run, rc 0)
@@ -630,6 +636,7 @@ scripts/gates/cm_covenant_114_301_propagation_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_covenant_114_302_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_303_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_304_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_covenant_114_305_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_crash_free_release_gate_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 3.7s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_cutting_edge_posture_always_on_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.6s (2026-12-05, one direct run, rc 0)
@@ -658,6 +665,7 @@ scripts/gates/cm_evidence_record_field_set_complete_mutation_test.sh	sh	entry	he
 scripts/gates/cm_evidence_recorder_reconciled_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 7.3s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 10.7s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_extension_catalog_documented_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 12.1s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_extension_declaration_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_extracted_tool_documented_and_tested.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test; its paired test is scripts/gates/cm_extracted_tool_documented_and_tested_mutation_test.sh
 scripts/gates/cm_extracted_tool_documented_and_tested_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.0s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_faq_from_real_questions_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -724,6 +732,7 @@ scripts/gates/cm_ledger_row_typed_from_closed_vocabulary_mutation_test.sh	sh	ent
 scripts/gates/cm_live_evidence_has_real_target_fields_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 3.0s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_llmctl_only_acquisition_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 575ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_llmctl_submodule_nonrecursive_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_lumen_scoped_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_machine_evidence_at_every_gate_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_mandatory_helixtranslate_pipeline_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 454ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_mandatory_translation_review_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.0s (2026-12-05, one direct run, rc 0)
@@ -827,6 +836,8 @@ scripts/gates/cm_wrapper_stale_lock_auto_reap_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_zero_findings_audit_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_sweep_selftest.sh	sh	excluded	-	-	-	override: reason: gate: a gate (config/constitution_rules_sweep.tsv, kind gate) that runs the findings sweep's own --selftest, not a product behaviour, and it has no paired mutation test
+scripts/gates/covenant_clause_assertions_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/covenant_compact_excerpts_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_default_root_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_suite_accounting_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -834,6 +845,7 @@ scripts/gates/covenant_propagation_suite_default_root_test.sh	sh	entry	default	b
 scripts/gates/covenant_propagation_superspec_exclusion_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_superspec_exclusion_topology_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_third_party_hub_exclusion_test.sh	sh	entry	default	bash	-	auto
+scripts/gates/covenant_reviewed_digests_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/fixtures/cm_git_hooks_installed/golden_false_nonhook_decoys/src_a/test_pre_commit_credscan.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/gates/gate_mutation_class_hint.py	py	excluded	-	-	-	reason: tool: the hint engine invoked by scripts/gates/cm_gate_mutation_class.sh (arguments --gate <path> --mutation <path>); a standalone run without arguments exits 2, so it is not a test
 scripts/gates/lib/covenant_propagation_mutation_engine.sh	sh	excluded	-	-	-	reason: library: mutation engine library called by the cm_covenant_*_mutation_test.sh entries
@@ -844,6 +856,7 @@ scripts/gates/scanner_gate_false_positive_repairs_test.sh	sh	entry	default	bash	
 scripts/gates/suite_verdict_set_check_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/test_289_clause_d_not_overbroad.sh	sh	entry	default	bash	-	auto
 scripts/gates/test_wiring_sweep_precondition.sh	sh	entry	default	sh	-	auto
+scripts/gates/upstream_fork_transitions_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 2464ms/3113ms/3402ms over three runs on 2026-12-08 (a python checker over mktemp copies of the canonical text and its rule table, no gate wrapper, no repository copy)
 scripts/hooks/test_credential_scan_lib.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_credential_scan_lib_akia_literal_free.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_credential_scan_lib_subsuite_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -905,10 +918,12 @@ scripts/mechanical/tests/test_suite_fanout.sh	sh	member	default	-	scripts/mechan
 scripts/multitrack/test_gen_agent_label_defs.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_install_agent_label_defs.sh	sh	entry	heavy	bash	-	auto
 scripts/multitrack/test_multitrack_alias_priority_limits.sh	sh	entry	default	sh	-	auto
+scripts/multitrack/test_multitrack_balance_roster.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_bootstrap.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_conductor_autoarm.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_cwd_hook_consumer_root.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_cwd_hook_owner_guard.sh	sh	entry	default	bash	-	auto
+scripts/multitrack/test_multitrack_default_roster_no_native.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_excluded_aliases.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_host_budget_jvm_daemons.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_host_budget_rb02_pgrep.sh	sh	entry	default	sh	-	auto
@@ -919,6 +934,8 @@ scripts/multitrack/test_multitrack_orchestrator_reconcile_rc.sh	sh	entry	default
 scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_redpin_mutations.sh	sh	entry	heavy	bash	-	redpin mutations (~2 min with the RB-05 mock)
+scripts/multitrack/test_multitrack_roster_module.sh	sh	entry	default	bash	-	auto
+scripts/multitrack/test_multitrack_roster_parity.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_ruler_suite.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_sessions_argparse.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh	sh	entry	default	sh	-	auto
@@ -940,8 +957,20 @@ scripts/sonarqube/tests/test_registry_login_mutation_test.sh	sh	entry	heavy	bash
 scripts/sonarqube/tests/test_registry_login_wiring.sh	sh	entry	default	bash	-	auto
 scripts/sync/verify_constitution_latest.sh	sh	member	heavy	-	scripts/gates/cm_upstream_parity_mutation_test.sh	operator tool, not a standalone test: it needs `--root <project>` and exits 2 (usage) on a bare run, so an entry row was a guaranteed rc_2 FAIL; it is invoked with `--root` by its gate mutation test scripts/gates/cm_upstream_parity_mutation_test.sh (cases L1-L5, the shell model proves the invocation), which is tier heavy, so this member is heavy too
 scripts/test_portable_skill_symlink.sh	sh	entry	default	bash	-	auto
+scripts/testing/test_d20_jail.py	py	entry	default	python3	-	auto
+scripts/testing/test_d20_verifier.py	py	entry	default	python3	-	auto
+scripts/testing/test_live_claude_matrix.py	py	entry	default	python3	-	auto
+scripts/testing/test_live_claude_matrix_jail.py	py	entry	default	python3	-	auto
+scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	auto
+scripts/testing/test_summarize_matrix_run.py	py	entry	default	python3	-	auto
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
+scripts/upstream_forks/tests/fixtures/checker_test_entry.py	py	fixture	-	-	-	fixture path (not a test entry point)
+scripts/upstream_forks/tests/test_check_upstream_fork_register.py	py	member	default	-	scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	auto: invoked by scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
+scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	sh	entry	default	bash	-	auto
+scripts/upstream_forks/tests/test_real_row_judged.sh	sh	entry	default	bash	-	auto
+scripts/upstream_forks/tests/test_real_upstream_fork_register.sh	sh	entry	default	bash	-	auto
+scripts/upstream_forks/tests/test_render_register.py	py	entry	default	python3	-	auto
 scripts/validation/enumerate_decision_mutants.py	py	entry	heavy	python3	-	override: the decision-mutant census (CON-158 / CON-147 round 6): runs every single-edit mutant of meta_test_verification.sh, host_guard.sh and host_report.py against its regression test; exit 0 only when each is KILLED or listed EQUIVALENT with a proof; takes hours, so heavy
 scripts/validation/meta_test_verification.sh	sh	entry	heavy	bash	-	auto
 scripts/validation/test_decision_mutant_census_wording_r1_regression.sh	sh	entry	default	bash	-	override: tier default: greps the census tool, the meta-test header and docs/Issues.md for the overstating wording (CON-159); runs no mutant, seconds
@@ -1352,6 +1381,8 @@ tests/security/test_history_secret_scan_ref_collision.sh	sh	entry	default	bash	-
 tests/security/test_history_secret_scan_replace.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_replace_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_history_secret_scan_shallow.sh	sh	entry	default	bash	-	auto
+tests/security/test_no_sigpipe_grep_check.sh	sh	entry	default	bash	-	auto
+tests/security/test_secret_scanner_fix_reverts.sh	sh	entry	default	bash	-	auto
 tests/security/test_security_scripts_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/stress/test_stress_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 1.91s/1.97s/2.04s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 stress type — runs the real tests/pi-constitution/test_stress_perf.sh twice through the PLAYER seam: GREEN against a healthy fixture subject, then non-zero with `FAIL stress player run` when that subject's governance mandates are removed
 tests/sync/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)
@@ -1384,11 +1415,13 @@ tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
+tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
 tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto
 tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
+tests/testing/test_pi_frontmatter_writer.sh	sh	entry	heavy	bash	-	auto: new 2026-12-08 (byte-exact frontmatter writer + 32 paired mutants, measured about 7 min, one run)
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
@@ -1436,6 +1469,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/gates/cm_lumen_scoped_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_code_index_complete_before_ready_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh	sh	entry	heavy	bash	-	auto

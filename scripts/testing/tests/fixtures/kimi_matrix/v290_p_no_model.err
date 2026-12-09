@@ -1,0 +1,3 @@
+kimi version 2.9.0
+error: failed to run prompt: No model configured. Run `kimi` and use /login to sign in, then retry; or set default_model in config.toml.
+See log: <SCRATCH>/fh/.kimi-code/logs/kimi-code.log

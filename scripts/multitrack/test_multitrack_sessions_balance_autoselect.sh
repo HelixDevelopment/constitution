@@ -143,7 +143,7 @@ run_battery() {
     # (A) opt-in + wired: autoselect picks the ONLY operable native route.
     _reg="$WORK/a_reg_$_iter"; _cwd="$WORK/a_cwd_$_iter"; _bal="$WORK/a_bal_$_iter"; mkdir -p "$_cwd"
     MT_SESSIONS_DIR="$_reg" HOST_SAFETY_LIB="$HSS" MT_WORKER_CWD="$_cwd" \
-        MT_BALANCE_AUTOSELECT=1 MT_BALANCE_STATE_DIR="$_bal" MT_BALANCE_OPERABLE="claude9" \
+        MT_BALANCE_AUTOSELECT=1 MT_BALANCE_STATE_DIR="$_bal" MT_BALANCE_OPERABLE="native:claude9" \
         MOCK_CLAUDE_SESSION_ID="BAT-A-$_iter" MOCK_CLAUDE_EXIT=3 MOCK_CLAUDE_IS_ERROR=false \
         PATH="$FAKEBIN:$PATH" sh "$SESSIONS" spawn atrack >/dev/null 2>&1
     _arc=$?
@@ -168,7 +168,7 @@ run_battery() {
     # (byte-identical to pre-wiring behaviour).
     _regb="$WORK/b_reg_$_iter"; _cwdb="$WORK/b_cwd_$_iter"; mkdir -p "$_cwdb"
     MT_SESSIONS_DIR="$_regb" HOST_SAFETY_LIB="$HSS" MT_WORKER_CWD="$_cwdb" \
-        MT_BALANCE_STATE_DIR="$WORK/b_bal_$_iter" MT_BALANCE_OPERABLE="claude9" \
+        MT_BALANCE_STATE_DIR="$WORK/b_bal_$_iter" MT_BALANCE_OPERABLE="native:claude9" \
         MOCK_CLAUDE_SESSION_ID="BAT-B-$_iter" MOCK_CLAUDE_EXIT=3 MOCK_CLAUDE_IS_ERROR=false \
         PATH="$FAKEBIN:$PATH" sh "$SESSIONS" spawn btrack >/dev/null 2>&1
     _brc=$?
@@ -184,7 +184,7 @@ run_battery() {
     # (C) explicit --alias always wins over autoselect, even with it enabled.
     _regc="$WORK/c_reg_$_iter"; _cwdc="$WORK/c_cwd_$_iter"; mkdir -p "$_cwdc"
     MT_SESSIONS_DIR="$_regc" HOST_SAFETY_LIB="$HSS" MT_WORKER_CWD="$_cwdc" \
-        MT_BALANCE_AUTOSELECT=1 MT_BALANCE_STATE_DIR="$WORK/c_bal_$_iter" MT_BALANCE_OPERABLE="claude9" \
+        MT_BALANCE_AUTOSELECT=1 MT_BALANCE_STATE_DIR="$WORK/c_bal_$_iter" MT_BALANCE_OPERABLE="native:claude9" \
         MOCK_CLAUDE_SESSION_ID="BAT-C-$_iter" MOCK_CLAUDE_EXIT=3 MOCK_CLAUDE_IS_ERROR=false \
         PATH="$FAKEBIN:$PATH" sh "$SESSIONS" spawn ctrack --alias explicit-alias >/dev/null 2>&1
     _crc=$?
