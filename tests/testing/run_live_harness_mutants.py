@@ -6,7 +6,7 @@ PURPOSE   Each mutant is applied to a fresh copy of the tree (exact-once needle 
           KILLED = at least one test fails or errors. Every mutant here MUST be KILLED.
 USAGE     run_live_harness_mutants.py --workdir DIR [--sandbox CMD] [--out FILE] [--jobs N] [MID ...]
             --workdir  scratch directory OUTSIDE the repository for the mutant copies (required)
-            --sandbox  command prefix for each suite run, e.g. a bwrap wrapper with --unshare-net (recommended)
+            --sandbox  command prefix for each suite run (REQUIRED, P3): tests/testing/hermetic_sandbox.sh ... --
 INPUTS    the current tree (this file's repository); no network, no credentials, no real agent binary.
 OUTPUTS   one JSON object per mutant on stdout; --out writes the whole result map.
           A baseline run of the UNMUTATED copy is made before and after the mutants; a kill counts only between two
@@ -14,7 +14,8 @@ OUTPUTS   one JSON object per mutant on stdout; --out writes the whole result ma
 EXIT      0 all KILLED · 1 a SURVIVED or INVALID mutant · 2 a baseline RED · 64 usage.
 ORIGIN    R01..R20 are the independent reviewer's mutants of round 1 (needles re-targeted to the round-2 code where the
           code under them changed; the original needle is kept in `orig`). A01.. are the author's own mutants of round
-          2; V.. are the reviewer's round-2 survivors (N6); B.. are the author's mutants of the round-3 guards.
+          2; V.. are the reviewer's round-2 survivors (N6); B.. are the author's mutants of the round-3 guards; X.. are
+          the round-3 reviewer's mutants (verbatim); C.. are the author's mutants of the round-4 structural guards.
 """
 from __future__ import annotations
 
@@ -63,8 +64,8 @@ MUT = [
      "harness: hermetic mode no longer confines binaries (F2)",
      "b = os.path.expanduser(os.environ.get(spec[\"bin_env\"]) or spec[\"default_bin\"])"),
     ("R12", G, "    if \"fable\" in model.lower():\n", "    if False:\n", "tier: drop the explicit fable refusal", ""),
-    ("R13", H, "                actual = self.prices.projected(model, u[0], u[1])[0] if u else None\n",
-     "                actual = 0.0\n", "harness: settle every call at 0 USD",
+    ("R13", G, "        actual = prices.projected(model, usage[0], usage[1])[0] if usage else None\n",
+     "        actual = 0.0\n", "settle: every call settled at 0 USD (round 4: the one settle_usage path)",
      "actual, _ = self.prices.projected(model, u[0], u[1])"),
     ("R14", H, "        if fake and not self.hermetic:\n", "        if False:\n", "harness: fake clock honoured in live mode", ""),
     ("R15", H, "        if inside:\n", "        if False:\n", "harness: scratch inside a git work tree allowed", ""),
@@ -117,8 +118,9 @@ MUT = [
      "ledger load: a second reservation row for one call id accepted", ""),
     ("V04b", G, "            if call_id in calls:\n", "            if False:\n", "ledger reserve: duplicate call id accepted", ""),
     ("V06a", G, "    return v == \"yes\" and r.returncode == 0,", "    return True,", "clock: NTP check always passes", ""),
-    ("V06b", G, "        b = binary or tool_path(\"timedatectl\")\n", "        b = binary or \"timedatectl\"\n",
-     "clock: timedatectl found on the caller's PATH", ""),
+    ("V06b", G, "        b = binary or assert_trusted_tool(tool_path(\"timedatectl\"))  # P9\n",
+     "        b = binary or \"timedatectl\"\n", "clock: timedatectl found on the caller's PATH",
+     "        b = binary or tool_path(\"timedatectl\")\n"),
     ("V06c", G, "text=True, timeout=10, check=False, env={\"PATH\": CLEAN_PATH, \"LC_ALL\": \"C\"})",
      "text=True, timeout=10, check=False)", "clock: timedatectl inherits the caller environment", ""),
     ("V11", H, "            if self.cancelled:\n                self._kill_current()\n            out, err = p.communicate",
@@ -155,8 +157,8 @@ MUT = [
     ("B08", G, "        elif overlap:\n", "        elif False:\n", "anchor: new window id over the same range restarts spend (N4)", ""),
     ("B09", G, "            if _is_local_literal(a):\n                raise GuardRefused(f\"DNS answer",
      "            if False:\n                raise GuardRefused(f\"DNS answer", "dns: non-global answers accepted (N1)", ""),
-    ("B10", G, "            ok, why = attest_holder(e, attested)\n", "            ok, why = True, \"mutant\"\n",
-     "identity: socket holder not attested (N1)", ""),
+    ("B10", G, "            ok, why = attest_holder(e, attested, scripts)\n", "            ok, why = True, \"mutant\"\n",
+     "identity: socket holder not attested (N1)", "            ok, why = attest_holder(e, attested)\n"),
     ("B11", G, "    bad = sorted(k for k in env if k.startswith((\"LH_\", \"LM_\", \"LIVE_\")) and k not in LIVE_ALLOWED)\n",
      "    bad = []\n", "live env: redirect variables honoured (N1)", ""),
     ("B12", G, "    real = pathlib.Path(os.path.realpath(str(path)))\n", "    real = pathlib.Path(os.path.abspath(str(path)))\n",
@@ -173,8 +175,10 @@ MUT = [
      "        p = subprocess.Popen([*argv],", "harness: no kernel-held kill bound (N8)", ""),
     ("B20", H, "            self.budget_s = self.timeout + G.KILL_GRACE_S\n", "            self.budget_s = self.timeout\n",
      "harness: window budget ignores the kill grace (N8)", ""),
-    ("B21", H, "                except G.GuardRefused as e:  # N8: an unpriceable", "                except ZeroDivisionError as e:  # N8: an unpriceable",
-     "harness: unpriceable usage crashes the run (N8)", ""),
+    ("B21", G, "    except GuardRefused as e:\n        out[\"cost_error\"] = str(e)\n",
+     "    except ZeroDivisionError as e:\n        out[\"cost_error\"] = str(e)\n",
+     "settle: an unpriceable usage raises out of settle_usage (N8 / P2)",
+     "                except G.GuardRefused as e:  # N8: an unpriceable"),
     ("B22", H, "            return 2 if any(r[\"verdict\"] == \"BLIND\" for r in results.values()) else 0\n",
      "            return 0\n", "harness: dry-run with a BLIND row exits 0 (N12)", ""),
     ("B23", G, "            os.mkdir(d, 0o700)\n", "            os.mkdir(d, 0o777)\n", "files: evidence directories world-readable (N12)", ""),
@@ -182,6 +186,53 @@ MUT = [
      "    fd = os.open(path, flags | os.O_CLOEXEC | os.O_NOFOLLOW, 0o644)\n", "files: evidence files world-readable (N12)", ""),
     ("B25", G, "    for k in cfg.child_credential_env.get(agent, []):\n", "    for k in [x for x in os.environ if x.endswith(\"_API_KEY\")]:\n",
      "env: every *_API_KEY reaches the child (N5)", ""),
+    # ---- round 3 independent reviewer's mutants, adopted verbatim (X1, X2, X5, X7, X9 survived round 3)
+    ("X1", H, "            if not self.hermetic:\n                G.assert_outside_repo(real)\n",
+     "            if False:\n                G.assert_outside_repo(real)\n", "live binary inside the repository accepted", ""),
+    ("X2", H, "        if pin.get(\"pin_status\") == \"MATCH\":\n",
+     "        if pin.get(\"pin_status\") in (\"MATCH\", \"UNPINNED\"):\n", "unpinned binary attested", ""),
+    ("X3", G, "                if a != \"claude\" and (x.startswith(\"ANTHROPIC_\") or x.startswith(\"CLAUDE\")):\n",
+     "                if False:\n", "Claude credential passed to a non-Claude agent", ""),
+    ("X5", G, "        overlap = rs < cfg.end and cfg.start < re_\n",
+     "        overlap = rs == cfg.start and re_ == cfg.end\n", "only an identical range counts as overlap", ""),
+    ("X6", G, "    if n > want + 1:\n", "    if n > want + 2:\n", "two unanchored rows accepted", ""),
+    ("X7", H, "        if len(vs) < 3:\n", "        if len(vs) < 2:\n", "N=2 reaches PASS", ""),
+    ("X9", H, "        p = subprocess.Popen([self.timeout_bin, \"-k\", \"10\", bound, *argv]",
+     "        p = subprocess.Popen([self.timeout_bin, bound, *argv]", "no kernel-held SIGKILL bound", ""),
+    ("X10", G, "    if got != attested[real]:\n", "    if False:\n", "socket holder hash mismatch accepted", ""),
+    ("X11", G, "            if r.get(\"evidence_base\") != str(cfg.evidence_base) or r.get(\"ledger\") != str(cfg.ledger_path):\n",
+     "            if False:\n", "evidence-base change under the same window id accepted", ""),
+    ("X15", G, "        os.fchmod(fd, 0o600)\n", "        pass\n", "pre-existing loose file never tightened", ""),
+    ("X21", G, "        if an_s == eb_s or an_s.startswith(eb_s + os.sep) or eb_s.startswith(an_s + os.sep):\n",
+     "        if an_s == eb_s:\n", "anchor dir nested in the evidence base accepted", ""),
+    # ---- round 4: the author's mutants of the structural guards (C01..)
+    ("C01", G, "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return True",
+     "    if True:\n        return True", "P1: an interpreter holder needs no pinned script", ""),
+    ("C02", G, "    if sgot != scripts[script]:\n", "    if False:\n", "P1: swapped script accepted", ""),
+    ("C03", G, "        if x in (\"-c\", \"-e\", \"-m\", \"--eval\", \"-p\", \"--print\", \"-E\"):\n",
+     "        if False:\n", "P1: an inline program's argument taken as a script", ""),
+    ("C04", G, "        return pin_file(pin[\"realpath\"]) == pin\n", "        return True\n",
+     "P5: a file changed during the call passes as unchanged", ""),
+    ("C05", H, "        if rec.get(\"binary_changed\"):\n", "        if False:\n",
+     "P5: a changed binary is not BLIND", ""),
+    ("C06", H, "                                    f\"{pin[:16]}: refused before any run\")\n        return real\n",
+     "                                    f\"{pin[:16]}: refused before any run\")\n        return b\n",
+     "P5: the declared name is executed instead of the hashed realpath", ""),
+    ("C07", H, "        if self.cancelled:  # P8", "        if False:  # P8", "P8: a stop before Popen still starts", ""),
+    ("C08", G, "        return sum(parse_seconds(x, \"fake-clock advance\", 0, 86400) for x in text.split())\n",
+     "        return 0.0\n", "P10: the fake clock ignores its advance file", ""),
+    ("C09", G, "        out[\"charged_usd\"] = ledger.settle(call_id, None, out[\"basis\"])\n        out[\"settled\"] = True\n",
+     "        out[\"settled\"] = False\n", "P2: an unpriceable usage leaves the call unsettled", ""),
+    ("C10", M, "        elif any(i.get(\"cost_error\") for i in iters):\n", "        elif False:\n",
+     "P2: an unpriceable usage is not a FAIL in the matrix", ""),
+    ("C11", G, "        if st.st_uid != root_uid or st.st_mode & 0o022:\n", "        if st.st_mode & 0o022:\n",
+     "P9: a non-root-owned system tool is trusted", ""),
+    ("C12", G, "\"strength\": ANCHOR_STRENGTH},", "\"strength_absent\": 1},", "P6: anchor strength not declared", ""),
+    ("C13", H, "            scr[pin[\"realpath\"]] = pin[\"sha256\"]\n", "            pass\n",
+     "P1: the pinned binary is not accepted as the script it is", ""),
+    ("C14", G, "            return None\n        if x.startswith(\"-\"):\n            continue\n",
+     "            return None\n        if x.startswith(\"-\"):\n            return None\n",
+     "P1: an interpreter option before the script hides the script", ""),
 ]
 
 def _copy_tree(d: pathlib.Path) -> None:
@@ -228,7 +279,9 @@ EQUIVALENT = {
              "removing that env is mutant V06c"),
     "B24": ("_private_fd() fchmods any group/other bits away right after os.open and before anything is written, so "
             "the creation mode never reaches a file holding data; for an existing file the mode argument is ignored "
-            "by open(2); the observable mode after every write is 0600 either way"),
+            "by open(2); the observable mode after every write is 0600 either way. PREMISE (P7): every evidence, "
+            "ledger and anchor file is created through _private_fd(); no other open()/os.open() of such a file exists "
+            "(checked by grep at round 4: write_private, _append_chained and _Lock all call _private_fd)"),
 }
 
 
@@ -274,8 +327,12 @@ def main() -> int:
     if wd == REPO or REPO in wd.parents:
         print("refused: --workdir must be outside the repository", file=sys.stderr)
         return 64
+    if not a.sandbox:  # P3: a mutant that disables a live refusal must never reach the real window state
+        print("refused: --sandbox is required (e.g. tests/testing/hermetic_sandbox.sh --tmpdir D --hits F --)",
+              file=sys.stderr)
+        return 64
     wd.mkdir(parents=True, exist_ok=True)
-    sb = a.sandbox.split() if a.sandbox else []
+    sb = a.sandbox.split()
     # N2: a kill counts only between two GREEN baselines of the unmutated tree (same copy procedure, same sandbox)
     before = baseline(wd, sb, "before")
     if before["status"] != "GREEN":

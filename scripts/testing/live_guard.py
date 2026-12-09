@@ -89,6 +89,9 @@ KILL_GRACE_S = 15             # N8: kill + reap bound added to the call budget i
 ANCHOR_SUBDIR = ".local/state/helix-live-harness"
 LEDGER_GENESIS = "live-ledger-genesis:"
 ANCHOR_GENESIS = "live-anchor-genesis:v1"
+ANCHOR_STRENGTH = "policy"  # P6: same-uid append-only file; no mechanism prevents a rewrite (§11.4.268(C))
+# P1: an executable whose basename matches this runs a SCRIPT; the script, not only the interpreter, is pinned
+INTERPRETER_RX = re.compile(r"^(node|nodejs|python[0-9.]*|bash|sh|dash|zsh|perl|ruby|deno|bun)$")
 # N1/N5: the ONLY LH_/LM_/LIVE_ variables a LIVE run honours. Every other one (binary overrides, config/home
 # overrides, fake clocks, the hermetic window config) is a refusal in live mode, checked FIRST by both tools.
 LIVE_ALLOWED = frozenset({"LH_CALL_TIMEOUT", "LH_CLAUDE_ALIAS", "LH_CLAUDE_ALIAS_SCOPE", "LH_MODEL_PI",
@@ -125,16 +128,31 @@ def utcnow() -> dt.datetime:
 
 
 class Clock:
-    """Wall clock, or (hermetic tests only) a fake START time that keeps running at real elapsed speed, so a
-    per-call window re-check sees time pass exactly as it would in a live run."""
+    """Wall clock, or (hermetic tests only) a DETERMINISTIC fake clock (P10): it starts at `fake` and moves ONLY by
+    the seconds appended, one decimal number per line, to `advance_file` (the fixtures write there to simulate a
+    call or a help preflight that takes time). Real elapsed time never moves it, so a window test does not depend
+    on host load. A missing advance file is zero; an unparseable line is a refusal."""
 
-    def __init__(self, fake: dt.datetime | None = None):
-        self.fake, self.t0 = fake, time.monotonic()
+    def __init__(self, fake: dt.datetime | None = None, advance_file=None):
+        if advance_file is not None and fake is None:
+            raise GuardRefused("a fake-clock advance file needs a fake start time")
+        self.fake, self.advance_file = fake, advance_file
+
+    def advanced(self) -> float:
+        if self.advance_file is None:
+            return 0.0
+        try:
+            text = pathlib.Path(self.advance_file).read_text()
+        except FileNotFoundError:
+            return 0.0
+        except OSError as e:
+            raise GuardRefused(f"fake-clock advance file unreadable ({type(e).__name__})") from e
+        return sum(parse_seconds(x, "fake-clock advance", 0, 86400) for x in text.split())
 
     def now(self) -> dt.datetime:
         if self.fake is None:
             return utcnow()
-        return self.fake + dt.timedelta(seconds=time.monotonic() - self.t0)
+        return self.fake + dt.timedelta(seconds=self.advanced())
 
 
 def iso(t: dt.datetime) -> str:
@@ -355,7 +373,7 @@ class WindowConfig:
         self.binaries = {}
         for a in self.AGENTS:
             e = ab[a]
-            if not isinstance(e, dict) or set(e) - {"path", "sha256", "attested_exes", "_note"}:
+            if not isinstance(e, dict) or set(e) - {"path", "sha256", "attested_exes", "attested_scripts", "_note"}:
                 raise GuardRefused(f"window config: agent_binaries.{a} has unknown or missing keys")
             path = e.get("path")
             if path is not None:
@@ -376,7 +394,19 @@ class WindowConfig:
                         and _hex64(x["sha256"])):
                     raise GuardRefused(f"window config: agent_binaries.{a}.attested_exes entries are {{path, sha256}}")
                 atts[str(expand_declared(x["path"]))] = x["sha256"]
-            self.binaries[a] = {"path": None if path is None else str(path), "sha256": sha, "attested": atts}
+            # P1: the script an attested interpreter runs (pi: node + its cli.js) must itself be pinned
+            scr = e.get("attested_scripts", [])
+            if not isinstance(scr, list):
+                raise GuardRefused(f"window config: agent_binaries.{a}.attested_scripts must be a list")
+            scripts = {}
+            for x in scr:
+                if not (isinstance(x, dict) and set(x) == {"path", "sha256"} and isinstance(x["path"], str)
+                        and _hex64(x["sha256"])):
+                    raise GuardRefused(f"window config: agent_binaries.{a}.attested_scripts entries are "
+                                       "{path, sha256}")
+                scripts[str(expand_declared(x["path"]))] = x["sha256"]
+            self.binaries[a] = {"path": None if path is None else str(path), "sha256": sha, "attested": atts,
+                                "attested_scripts": scripts}
 
     @classmethod
     def load(cls, hermetic: bool, override_env: str):
@@ -514,7 +544,10 @@ class AnchorRegistry:
         return _append_chained(self.path, {"window_id": cfg.window_id, "start_utc": cfg.start.isoformat(),
                                            "end_utc": cfg.end.isoformat(), "evidence_base": str(cfg.evidence_base),
                                            "ledger": str(cfg.ledger_path), "rows": len(lines_ledger),
-                                           "head": _sha(lines_ledger[-1]), "utc": iso(utcnow())},
+                                           "head": _sha(lines_ledger[-1]), "utc": iso(utcnow()),
+                                           # P6 / §11.4.268(C): the registry is writable by the same uid as the
+                                           # ledger, so the anchor is policy-strength, never mechanism-strength
+                                           "strength": ANCHOR_STRENGTH},
                                rows_anchor_lines, _sha(ANCHOR_GENESIS))
 
 
@@ -759,7 +792,7 @@ def clock_synchronised(binary: str | None = None) -> tuple[bool, str]:
     N1/V06: timedatectl is the ABSOLUTE path from CLEAN_PATH, run in a clean environment (a PATH or env spoof of the
     caller cannot answer `yes`); only the exact answer `yes` counts."""
     try:
-        b = binary or tool_path("timedatectl")
+        b = binary or assert_trusted_tool(tool_path("timedatectl"))  # P9
         r = subprocess.run([b, "show", "-p", "NTPSynchronized", "--value"], capture_output=True,
                            text=True, timeout=10, check=False, env={"PATH": CLEAN_PATH, "LC_ALL": "C"})
     except (OSError, subprocess.SubprocessError, GuardRefused) as e:
@@ -983,9 +1016,26 @@ def endpoint_ip(remote: str) -> str:
     return str(ip)
 
 
-def attest_holder(e, attested: dict) -> tuple[bool, str]:
+def holder_script(e):
+    """P1: for a holder whose executable is an interpreter, the script it runs: the first argument after the
+    interpreter that is not an option, resolved against the holder's cwd. None when it cannot be identified
+    (no cmdline, an inline program such as `-c`/`-e`/`-m`/`--eval`, or no file argument)."""
+    argv = e.get("cmdline") or []
+    for x in argv[1:]:
+        if x in ("-c", "-e", "-m", "--eval", "-p", "--print", "-E"):
+            return None
+        if x.startswith("-"):
+            continue
+        base = e.get("cwd") or "/"
+        return os.path.realpath(os.path.join(base, x))
+    return None
+
+
+def attest_holder(e, attested: dict, scripts=None) -> tuple[bool, str]:
     """N1: the process that HELD the provider socket must be an attested executable: its exe realpath is a key of
-    `attested` and the file's sha256 (read now) equals the pinned value. -> (ok, why)."""
+    `attested` and the file's sha256 (read now) equals the pinned value. P1: when that executable is an
+    interpreter, the SCRIPT it runs must be a key of `scripts` with a matching sha256 too (an attested node running
+    an unpinned cli.js is not attested). -> (ok, why)."""
     exe = e.get("exe")
     if not exe:
         return False, f"holder of {e.get('remote')} not readable"
@@ -998,10 +1048,24 @@ def attest_holder(e, attested: dict) -> tuple[bool, str]:
         return False, f"socket holder {real} unreadable"
     if got != attested[real]:
         return False, f"socket holder {real} sha256 {got[:12]} differs from the pinned {attested[real][:12]}"
-    return True, f"socket holder {real} attested"
+    if not INTERPRETER_RX.match(os.path.basename(real)):
+        return True, f"socket holder {real} attested"
+    script = holder_script(e)
+    if script is None:
+        return False, f"socket holder {real} is an interpreter running no identifiable script file"
+    if not scripts or script not in scripts:
+        return False, f"socket holder {real} runs {script}, which is not a pinned script"
+    try:
+        sgot = sha256_file(script)
+    except OSError:
+        return False, f"script {script} of socket holder {real} unreadable"
+    if sgot != scripts[script]:
+        return False, f"script {script} sha256 {sgot[:12]} differs from the pinned {scripts[script][:12]}"
+    return True, f"socket holder {real} attested, running pinned script {script}"
 
 
-def identity_match(endpoints, expected_ips: set, registered_proxies: set, attested=None) -> tuple[bool, str]:
+def identity_match(endpoints, expected_ips: set, registered_proxies: set, attested=None,
+                   scripts=None) -> tuple[bool, str]:
     """True when at least one observed endpoint is a declared provider IP held by an attested executable, or a
     loopback endpoint whose listener executable hash is a registered real proxy (§11.4.289(D)). attested=None
     (no attestation possible) never yields True for a provider address."""
@@ -1012,7 +1076,7 @@ def identity_match(endpoints, expected_ips: set, registered_proxies: set, attest
             if attested is None:
                 why_last = f"endpoint {e['remote']} is a provider address but no executable is attested"
                 continue
-            ok, why = attest_holder(e, attested)
+            ok, why = attest_holder(e, attested, scripts)
             if ok:
                 return True, f"endpoint {e['remote']} is a declared provider address; {why}"
             why_last = why
@@ -1115,6 +1179,72 @@ def sha256_file(path) -> str:
     return h.hexdigest()
 
 
+# ---------------------------------------------------------------- the executed program (P1 / P5 primitive)
+def pin_file(path) -> dict:
+    """The identity of the file that WILL be executed: resolved ONCE to its realpath, opened with O_NOFOLLOW and
+    hashed from that open descriptor, with its (dev, ino, size, mtime_ns, ctime_ns). The caller executes
+    `realpath` (never the name it was given), so the bytes hashed are the bytes run (P5)."""
+    real = os.path.realpath(path)
+    fd = os.open(real, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        st = os.fstat(fd)
+        h = hashlib.sha256()
+        while True:
+            b = os.read(fd, 1 << 20)
+            if not b:
+                break
+            h.update(b)
+    finally:
+        os.close(fd)
+    return {"realpath": real, "sha256": h.hexdigest(),
+            "stat": [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]}
+
+
+def pin_unchanged(pin: dict) -> bool:
+    """True when the pinned file is still the same inode with the same metadata and content (checked after the
+    call: a file swapped or rewritten while it ran makes the run BLIND)."""
+    try:
+        return pin_file(pin["realpath"]) == pin
+    except OSError:
+        return False
+
+
+def assert_trusted_tool(path, root_uid: int = 0) -> str:
+    """P9: in live mode a system tool the guards rely on (timeout, git, curl, timedatectl) must be root-owned and
+    not group- or other-writable, as must its realpath; else refused. `root_uid` exists for tests run inside a user
+    namespace, where root shows as the overflow uid; live callers never pass it."""
+    for q in {str(path), os.path.realpath(path)}:
+        st = os.stat(q)
+        if st.st_uid != root_uid or st.st_mode & 0o022:
+            raise GuardRefused(f"system tool {q} is not root-owned or is group/other-writable: refused")
+    return str(path)
+
+
+def settle_usage(ledger, prices, call_id: str, model: str, usage) -> dict:
+    """P2: the ONE settle path of both tools. It never raises: an unpriceable usage report (beyond the finite
+    ceiling, negative, malformed) settles the reservation at its projection and is returned as cost_error. A
+    settle that cannot be written at all is returned with settled=False (the reservation stays charged in the
+    ledger at its projection)."""
+    out = {"actual_usd": None, "charged_usd": None, "basis": None, "cost_error": None, "settled": False}
+    try:
+        actual = prices.projected(model, usage[0], usage[1])[0] if usage else None
+        out["basis"] = "usage_reported" if usage else "usage_missing_projection_charged"
+        out["charged_usd"] = ledger.settle(call_id, actual, out["basis"])
+        out["actual_usd"], out["settled"] = actual, True
+        return out
+    except GuardRefused as e:
+        out["cost_error"] = str(e)
+    except (TypeError, ValueError, IndexError) as e:
+        out["cost_error"] = f"usage report malformed ({type(e).__name__})"
+    out["basis"] = "usage_unparseable_projection_charged"
+    try:
+        out["charged_usd"] = ledger.settle(call_id, None, out["basis"])
+        out["settled"] = True
+    except GuardRefused as e:
+        out["cost_error"] += f"; settle failed: {e}"
+    return out
+
+
 # ---------------------------------------------------------------- endpoint sampling via /proc
 def _hex_addr(h: str) -> str:
     ip, port = h.split(":")
@@ -1194,6 +1324,21 @@ def _exe(pid: int):
         return None
 
 
+def _cmdline(pid: int):
+    try:
+        raw = pathlib.Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return None
+    return [x.decode("utf-8", "replace") for x in raw.split(b"\0") if x] or None
+
+
+def _cwd(pid: int):
+    try:
+        return os.readlink(f"/proc/{pid}/cwd")
+    except OSError:
+        return None
+
+
 class ConnSampler:
     """Polls the process tree of `root_pid` and records every ESTABLISHED TCP remote endpoint it holds."""
 
@@ -1211,6 +1356,7 @@ class ConnSampler:
                     key = (row[1], pid)
                     if key not in self._seen:
                         self._seen[key] = {"remote": row[1], "local": row[0], "pid": pid, "exe": _exe(pid),
+                                           "cmdline": _cmdline(pid), "cwd": _cwd(pid),
                                            "first_seen_utc": iso(utcnow())}
         self.samples += 1
 

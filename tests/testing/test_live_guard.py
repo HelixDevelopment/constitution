@@ -26,6 +26,9 @@ import live_guard as G  # noqa: E402
 UTC = dt.UTC
 
 
+NON_INTERPRETER = os.path.realpath("/usr/bin/cat")
+
+
 def t(s: str) -> dt.datetime:
     return dt.datetime.fromisoformat(s)
 
@@ -322,6 +325,45 @@ class LedgerTests(unittest.TestCase):
             G.Ledger(renamed)
         self.assertIn("overlapping", str(cm.exception))
 
+    def test_partially_overlapping_new_window_id_refused(self):  # X5: any overlap, not only an identical range
+        lg = G.Ledger(self.c)
+        lg.reserve("p1", "pi", "m", 1.0, "x")
+        for k, (a, b) in enumerate((("2026-12-08T23:00:00+00:00", "2026-12-09T01:00:00+00:00"),   # tail overlap
+                                    ("2026-12-08T18:00:00+00:00", "2026-12-08T20:00:00+00:00"),   # head overlap
+                                    ("2026-12-08T20:00:00+00:00", "2026-12-08T21:00:00+00:00"))):  # inside
+            other = cfg(self.td, window_id=f"unit-window-o{k}", start_utc=a, end_utc=b,
+                        evidence_base=str(pathlib.Path(self.td) / f"evo{k}"))
+            with self.assertRaises(G.GuardRefused, msg=(a, b)) as cm:
+                G.Ledger(other)
+            self.assertIn("overlapping", str(cm.exception))
+        later = cfg(self.td, window_id="unit-window-later", start_utc="2026-12-09T00:00:00+00:00",
+                    end_utc="2026-12-09T02:00:00+00:00", evidence_base=str(pathlib.Path(self.td) / "evl"))
+        G.Ledger(later).reserve("q1", "pi", "m", 1.0, "x")  # golden-FALSE: a disjoint window is accepted
+
+    def test_anchor_rows_declare_policy_strength(self):  # P6 / §11.4.268(C)
+        G.Ledger(self.c).reserve("s1", "pi", "m", 1.0, "x")
+        rows, _ = G.AnchorRegistry(self.c.anchor_dir).rows()
+        self.assertTrue(rows)
+        self.assertEqual({r["strength"] for r in rows}, {"policy"})
+
+    def test_settle_usage_never_raises(self):  # P2: the one settle path of both tools
+        prices = G.Prices({"m": {"in_per_mtok": 1, "out_per_mtok": 1}})
+        lg = G.Ledger(self.c)
+        for cid, ag, usage in (("u1", "pi", (2_000_000_000, 1)), ("u2", "pi", (-1, 0)), ("u3", "pi", ("x",)),
+                               ("u4", "opencode", None), ("u5", "opencode", (10, 1))):  # max 3 calls per agent
+            lg.reserve(cid, ag, "m", 0.5, "x")
+            st = G.settle_usage(lg, prices, cid, "m", usage)
+            self.assertTrue(st["settled"], (cid, st))
+            self.assertGreaterEqual(st["charged_usd"], 0.5)  # never below the reservation
+            if cid in ("u1", "u2", "u3"):
+                self.assertEqual(st["basis"], "usage_unparseable_projection_charged", cid)
+                self.assertTrue(st["cost_error"], cid)
+            else:
+                self.assertIsNone(st["cost_error"], cid)
+        st = G.settle_usage(lg, prices, "never-reserved", "m", (10, 1))
+        self.assertFalse(st["settled"])
+        self.assertIn("settle failed", st["cost_error"])
+
     def test_unanchored_ledger_refused(self):  # N4
         G.Ledger(self.c)
         (pathlib.Path(self.c.anchor_dir) / G.AnchorRegistry.NAME).unlink()
@@ -543,11 +585,31 @@ class WindowTests(unittest.TestCase):
             G.Window(end=t("2026-12-09T00:00:00Z"))
         G.Window(end=t("2026-12-08T22:00:00Z"))  # narrowing is allowed
 
-    def test_running_fake_clock_advances(self):
-        c = G.Clock(t("2026-12-08T21:00:00Z"))
-        a = c.now()
-        time.sleep(0.05)
-        self.assertGreater(c.now(), a)
+    def test_fake_clock_is_deterministic_and_moves_only_by_the_advance_file(self):  # P10
+        d = pathlib.Path(tempfile.mkdtemp())
+        try:
+            f = d / "adv"
+            c = G.Clock(t("2026-12-08T21:00:00Z"), str(f))
+            a = c.now()
+            time.sleep(0.05)
+            self.assertEqual(c.now(), a, "real elapsed time moved the fake clock")
+            self.assertEqual(a, t("2026-12-08T21:00:00Z"))  # a missing advance file is zero
+            f.write_text("3\n1.5\n")
+            self.assertEqual(c.now(), t("2026-12-08T21:00:04.5Z"))
+            f.write_text("3\nnan\n")
+            with self.assertRaises(G.GuardRefused):
+                c.now()
+            f.write_text("-1\n")
+            with self.assertRaises(G.GuardRefused):
+                c.now()
+            self.assertEqual(G.Clock(t("2026-12-08T21:00:00Z")).now(), t("2026-12-08T21:00:00Z"))  # frozen
+            with self.assertRaises(G.GuardRefused):
+                G.Clock(None, str(f))
+            self.assertLess(abs((G.Clock().now() - G.utcnow()).total_seconds()), 5)  # no fake: the wall clock
+        finally:
+            for x in d.iterdir():
+                x.unlink()
+            d.rmdir()
 
 
 class NumberTests(unittest.TestCase):
@@ -692,7 +754,7 @@ class ProviderTests(unittest.TestCase):
         self.assertNotIn("ZZ_NEEDLE_NEVER_READ", names)  # negative control
         prefixed = {n for n in names if n.startswith(("LH_", "LM_", "LIVE_"))}
         hermetic_only = {"LH_FAKE_NOW_UTC", "LM_FAKE_NOW_UTC", "LM_CURL_BIN", "LH_PI_SETTINGS", "LH_OPENCODE_CONFIG",
-                         "LH_KIMI_HOME", "LH_MODEL_KIMI", "LM_PI_AUTH"}
+                         "LH_KIMI_HOME", "LH_MODEL_KIMI", "LM_PI_AUTH", "LH_FAKE_CLOCK_FILE", "LM_FAKE_CLOCK_FILE"}
         unclassified = prefixed - G.LIVE_ALLOWED - hermetic_only
         self.assertEqual(unclassified, set(), "every LH_/LM_/LIVE_ read is either LIVE_ALLOWED or hermetic-only")
         for n in hermetic_only - G.LIVE_ALLOWED:
@@ -749,7 +811,7 @@ class PriceTests(unittest.TestCase):
 
 class IdentityTests(unittest.TestCase):
     def test_declared_ip_matches_and_loopback_needs_registration(self):  # F11
-        exe = os.path.realpath(sys.executable)
+        exe = NON_INTERPRETER  # a holder that runs no script
         att = {exe: G.sha256_file(exe)}
         eps = [{"remote": "127.0.0.1:4000", "local_listener": {"exe_sha256": "a" * 64}}]
         self.assertFalse(G.identity_match(eps, {"192.0.2.10"}, set(), att)[0])
@@ -760,7 +822,7 @@ class IdentityTests(unittest.TestCase):
         self.assertFalse(G.identity_match([], {"192.0.2.10"}, set(), att)[0])
 
     def test_holder_must_be_attested(self):  # N1: the process holding the provider socket is proven
-        exe = os.path.realpath(sys.executable)
+        exe = NON_INTERPRETER  # a holder that runs no script
         ep = [{"remote": "192.0.2.10:443", "exe": exe}]
         self.assertTrue(G.identity_match(ep, {"192.0.2.10"}, set(), {exe: G.sha256_file(exe)})[0])  # control
         ok, why = G.identity_match(ep, {"192.0.2.10"}, set(), None)
@@ -774,6 +836,26 @@ class IdentityTests(unittest.TestCase):
         self.assertIn("differs from the pinned", why)
         self.assertFalse(G.identity_match([{"remote": "192.0.2.10:443", "exe": None}], {"192.0.2.10"}, set(),
                                           {exe: G.sha256_file(exe)})[0])
+
+    def test_interpreter_holder_needs_its_pinned_script(self):  # P1: an attested node running an unpinned cli.js
+        py = os.path.realpath(sys.executable)
+        script = os.path.realpath(__file__)
+        att, scr = {py: G.sha256_file(py)}, {script: G.sha256_file(script)}
+        ep = [{"remote": "192.0.2.10:443", "exe": py, "cmdline": ["python3", "-I", script, "--x"], "cwd": "/"}]
+        ok, why = G.identity_match(ep, {"192.0.2.10"}, set(), att, scr)
+        self.assertTrue(ok, why)  # golden-TRUE: interpreter attested AND its script pinned
+        self.assertIn("running pinned script", why)
+        for e, s2, want in (
+                (ep[0], None, "not a pinned script"),                                   # scripts unknown
+                (ep[0], {script: "0" * 64}, "differs from the pinned"),                # script swapped
+                (dict(ep[0], cmdline=["python3", "-c", "x"]), scr, "no identifiable script"),  # inline program
+                (dict(ep[0], cmdline=None), scr, "no identifiable script"),            # cmdline unreadable
+                (dict(ep[0], cmdline=["python3", "rel.py"], cwd="/nonexistent-dir"), scr, "not a pinned script")):
+            ok, why = G.identity_match([e], {"192.0.2.10"}, set(), att, s2)
+            self.assertFalse(ok, (e, why))
+            self.assertIn(want, why)
+        rel = dict(ep[0], cmdline=["python3", os.path.basename(script)], cwd=os.path.dirname(script))
+        self.assertTrue(G.identity_match([rel], {"192.0.2.10"}, set(), att, scr)[0])  # cwd-relative script resolved
 
     def test_live_dns_answers_must_be_global(self):  # N1: DNS filter, with an injected resolver
         def res(answers):
@@ -867,6 +949,49 @@ class PathTests(unittest.TestCase):
         outside = td / "out"
         outside.symlink_to(td / "nowhere")
         G.assert_outside_repo(outside, REPO)  # negative control: dangling but outside is fine
+
+
+class ExecutedProgramTests(unittest.TestCase):  # P5: the file hashed is the file executed and stays so
+    def test_pin_file_and_unchanged(self):
+        d = pathlib.Path(tempfile.mkdtemp())
+        try:
+            f = d / "prog"
+            f.write_text("#!/bin/sh\necho 1\n")
+            link = d / "link"
+            link.symlink_to(f)
+            pin = G.pin_file(link)
+            self.assertEqual(pin["realpath"], str(f.resolve()))  # resolved once; the realpath is what runs
+            self.assertEqual(pin["sha256"], G.sha256_file(f))
+            self.assertTrue(G.pin_unchanged(pin))
+            f.write_text("#!/bin/sh\necho 2\n")
+            self.assertFalse(G.pin_unchanged(pin), "a rewritten file passed as unchanged")
+            pin2 = G.pin_file(f)
+            f.unlink()
+            f.write_text("#!/bin/sh\necho 2\n")  # same content, new inode
+            self.assertFalse(G.pin_unchanged(pin2), "a replaced inode passed as unchanged")
+            f.unlink()
+            self.assertFalse(G.pin_unchanged(pin2))  # gone
+        finally:
+            for x in d.iterdir():
+                x.unlink()
+            d.rmdir()
+
+    def test_trusted_tool_must_be_root_owned_and_not_writable(self):  # P9
+        root = os.stat("/usr/bin").st_uid  # 0, or the overflow uid inside a user-namespace sandbox
+        self.assertEqual(G.assert_trusted_tool("/usr/bin/env", root), "/usr/bin/env")  # golden-TRUE
+        d = pathlib.Path(tempfile.mkdtemp())
+        try:
+            f = d / "timeout"
+            f.write_text("#!/bin/sh\n")
+            f.chmod(0o755)
+            with self.assertRaises(G.GuardRefused):  # owned by the test uid, not root
+                G.assert_trusted_tool(str(f), root)
+            f.chmod(0o777)
+            with self.assertRaises(G.GuardRefused):  # writable by others
+                G.assert_trusted_tool(str(f), os.stat(f).st_uid)
+        finally:
+            f.unlink()
+            d.rmdir()
 
 
 class SamplerTests(unittest.TestCase):

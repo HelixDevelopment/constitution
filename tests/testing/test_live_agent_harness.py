@@ -61,6 +61,8 @@ class HarnessCase(unittest.TestCase):
             "LH_PI_SETTINGS": str(self.pi_settings), "LH_OPENCODE_CONFIG": str(self.oc_cfg),
             "LH_KIMI_HOME": str(self.kimi_home), "FAKE_KIMI_HOME": str(self.kimi_home),
             "FAKE_MARKER": str(self.marker), "FAKE_CONNECT_PORT": str(self.lis.port), "LH_CALL_TIMEOUT": "20",
+            # P10: the deterministic fake clock; only the fixture's FAKE_ADVANCE_S / FAKE_HELP_ADVANCE_S move it
+            "LH_FAKE_CLOCK_FILE": str(self.td / "fake_clock"), "FAKE_CLOCK_FILE": str(self.td / "fake_clock"),
         })
         e.update(kw)
         default_model = {"kimi": "kimi-for-coding-highspeed", "claude": "claude-haiku-4-5"}.get(e.get("FAKE_AGENT"))
@@ -251,9 +253,9 @@ class FailAndRefusalTests(HarnessCase):
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.invocations(), 0)
 
-    def test_window_rechecked_before_every_call(self):  # M02: the fake clock runs; call 2 would cross the end
-        # budget per call = LH_CALL_TIMEOUT (5) + KILL_GRACE_S (15) = 20 s; 21.5 s remain before call 1, < 20 after it
-        r = self.run_h("pi", FAKE_AGENT="pi", FAKE_SLEEP="3", LH_CALL_TIMEOUT="5",
+    def test_window_rechecked_before_every_call(self):  # M02/R02: call 1 moves the fake clock; call 2 would cross
+        # budget per call = LH_CALL_TIMEOUT (5) + KILL_GRACE_S (15) = 20 s; 21.5 s remain before call 1, 18.5 after it
+        r = self.run_h("pi", FAKE_AGENT="pi", FAKE_ADVANCE_S="3", LH_CALL_TIMEOUT="5",
                        LH_FAKE_NOW_UTC="2026-12-08T23:49:38.5Z")
         self.assertEqual(self.model_calls(), 1, r.stderr + r.stdout)
         self.assertEqual(len(self.rows("reserve")), 1)
@@ -481,6 +483,25 @@ class Round3Tests(HarnessCase):
         self.assertEqual(a["verdict"], "PROVISIONAL")
         self.assertIn("binary sha256 pin", a["reason"])
         self.assertEqual(self.call_json("pi")["binary"]["pin_status"], "UNPINNED")
+        # P1 / X2: an attested interpreter running an UNPINNED script is not an attested socket holder
+        im = self.call_json("pi")["identity_match"]
+        self.assertFalse(im["ok"], im)
+        self.assertIn("not a pinned script", im["reason"])
+
+    def test_pinned_script_through_attested_interpreter_is_identity_ok(self):  # P1 golden-TRUE for the above
+        r = self.run_h("pi", "--repeats", "1", FAKE_AGENT="pi")
+        im = self.call_json("pi")["identity_match"]
+        self.assertTrue(im["ok"], (im, r.stderr))
+        self.assertIn("running pinned script", im["reason"])
+        self.assertEqual(self.call_json("pi")["binary"]["exec_path"], str(K.FAKE_AGENT.resolve()))
+
+    def test_two_passing_calls_are_provisional_not_pass(self):  # X7: the §11.4.50 N=3 bar
+        r = self.run_h("pi", "--repeats", "2", FAKE_AGENT="pi")
+        self.assertEqual(r.returncode, 4, r.stderr + r.stdout)
+        a = self.summary()["agents"]["pi"]
+        self.assertEqual([c["verdict"] for c in a["calls"]], ["PASS", "PASS"], a)
+        self.assertEqual(a["verdict"], "PROVISIONAL")
+        self.assertIn("N=2", a["reason"])
 
     def test_unattested_socket_holder_is_provisional(self):  # N1: a test double holding the socket proves nothing
         self.cfg_bins(attest_python=False)
@@ -523,31 +544,102 @@ class Round3Tests(HarnessCase):
         self.assertEqual((kb["seconds"], kb["kill_after_s"]), ("22", 10))
         self.assertTrue(kb["wrapper"].startswith("/") and kb["wrapper"].endswith("/timeout"))
 
-    def test_cancel_before_popen_returns_at_once(self):  # V11: the cancel re-check after Popen
+    def _inproc(self, env, body):
+        """Runs body(H, run) against an in-process hermetic Run with `env` as the environment; restores everything."""
         sys.path.insert(0, str(K.REPO / "scripts/testing"))
         import live_agent_harness as H
         old = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
-        env = self.env(FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="30")
         saved = dict(H.os.environ)
+        popen = H.subprocess.Popen
         try:
             H.os.environ.clear()
             H.os.environ.update(env)
             run = H.Run(H.parse_args(["--agents", "pi", "--hermetic-test"]))
-            spec = run.specs["pi"]
-            b = run.resolve_bin("pi", spec)
-            argv = run.build_argv(spec, b, "fake-model-flash", "fakeprov",
-                                  {x["if_help"] for x in spec["argv"] if isinstance(x, dict)})
-            run.cancelled = "SIGTERM"
-            t0 = time.time()
-            rec, _ = run.call("pi", spec, 1, b, argv, "fake-model-flash", run.scratch_dir("pi", 1))
-            elapsed = time.time() - t0
+            return body(H, run)
         finally:
+            H.subprocess.Popen = popen
             H.os.environ.clear()
             H.os.environ.update(saved)
             for s, h in old.items():
                 signal.signal(s, h)
+
+    @staticmethod
+    def _prep(run):
+        spec = run.specs["pi"]
+        b = run.resolve_bin("pi", spec)
+        argv = run.build_argv(spec, b, "fake-model-flash", "fakeprov",
+                              {x["if_help"] for x in spec["argv"] if isinstance(x, dict)})
+        return spec, b, argv
+
+    def test_cancel_after_popen_kills_at_once(self):  # V11: a stop that lands while Popen runs is honoured
+        seen = []
+
+        def body(H, run):
+            spec, b, argv = self._prep(run)
+            sd = run.scratch_dir("pi", 1)  # before the patch: scratch_dir runs git through Popen
+            real = H.subprocess.Popen
+
+            def popen_then_signal(*a, **kw):  # the signal arrives after the pre-Popen check, as in a real race
+                p = real(*a, **kw)
+                seen.append(a[0])
+                run.cancelled = "SIGTERM"
+                return p
+            H.subprocess.Popen = popen_then_signal
+            t0 = time.time()
+            rec, _ = run.call("pi", spec, 1, b, argv, "fake-model-flash", sd)
+            return rec, time.time() - t0, run
+        rec, elapsed, run = self._inproc(self.env(FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="30"), body)
         self.assertEqual(rec["outcome"], "CANCELLED")
-        self.assertLess(elapsed, 10, "a cancel set before Popen did not kill the child at once")
+        self.assertLess(elapsed, 10, "a cancel that arrived during Popen did not kill the child at once")
+        # X9: the kernel-held bound is `timeout -k 10 <bound>` (SIGKILL 10 s after TERM even if the harness dies)
+        self.assertEqual(seen[0][:4], [run.timeout_bin, "-k", "10", str(30 + 2)], seen)
+
+    def test_cancel_before_popen_starts_nothing(self):  # P8: a stop after the reservation starts no process
+        def body(H, run):
+            spec, b, argv = self._prep(run)
+            sd = run.scratch_dir("pi", 1)  # before the patch: scratch_dir runs git through Popen
+            started = []
+            H.subprocess.Popen = lambda *a, **kw: started.append(a) or (_ for _ in ()).throw(AssertionError("Popen"))
+            run.cancelled = "SIGTERM"
+            rec, _ = run.call("pi", spec, 1, b, argv, "fake-model-flash", sd)
+            return rec, started
+        rec, started = self._inproc(self.env(FAKE_AGENT="pi"), body)
+        self.assertEqual(rec["outcome"], "CANCELLED")
+        self.assertEqual(started, [], "a process was started although the stop arrived before Popen")
+
+    def test_live_binary_inside_the_repository_is_blind(self):  # X1: live binaries must live outside the tree
+        def body(H, run):
+            run.hermetic = False  # exercise the LIVE branch of resolve_bin only; no process is started
+            run.cfg.binaries["pi"]["path"] = str(K.FAKE_AGENT)
+            run.cfg.binaries["pi"]["sha256"] = None
+            with self.assertRaises(H._Verdict) as cm:
+                run.resolve_bin("pi", run.specs["pi"])
+            return cm.exception
+        e = self._inproc(self.env(FAKE_AGENT="pi"), body)
+        self.assertEqual(e.v, "BLIND", e.why)
+        self.assertIn("inside the repository", e.why)
+        self.assertEqual(self.invocations(), 0)
+
+    def test_symlinked_binary_is_executed_by_its_hashed_realpath(self):  # P5: resolve once, exec the same path
+        link = self.td / "pi_link"
+        link.symlink_to(K.FAKE_AGENT)
+
+        def body(H, run):
+            b = run.resolve_bin("pi", run.specs["pi"])
+            return b, run.file_pins["pi"]
+        b, fpin = self._inproc(self.env(FAKE_AGENT="pi", LH_PI_BIN=str(link)), body)
+        self.assertEqual(b, str(K.FAKE_AGENT.resolve()), "the declared link, not the hashed realpath, would run")
+        self.assertEqual(b, fpin["realpath"])
+
+    def test_binary_changed_during_the_call_is_blind(self):  # P5: the file run must still be the file hashed
+        def body(H, run):
+            spec, b, argv = self._prep(run)
+            run.file_pins["pi"] = dict(run.file_pins["pi"], sha256="0" * 64)  # simulate a swap after hashing
+            rec, err = run.call("pi", spec, 1, b, argv, "fake-model-flash", run.scratch_dir("pi", 1))
+            return rec, run.evaluate("pi", rec, err, {"127.0.0.1"})
+        rec, (v, why) = self._inproc(self.env(FAKE_AGENT="pi"), body)
+        self.assertIn("changed", rec.get("binary_changed", ""))
+        self.assertEqual(v, "BLIND", why)
 
     def test_reported_model_absent_is_provisional(self):  # V13
         r = self.run_h("pi", FAKE_AGENT="pi", FAKE_MODE="nomodel")
@@ -563,7 +655,7 @@ class Round3Tests(HarnessCase):
         self.assertEqual(self.summary()["agents"]["pi"]["verdict"], "REFUSED_WINDOW")
 
     def test_per_call_window_budget_includes_timeout_and_grace(self):  # V18: help preflight eats the margin
-        r = self.run_h("pi", FAKE_AGENT="pi", LH_CALL_TIMEOUT="5", FAKE_HELP_SLEEP="3",
+        r = self.run_h("pi", FAKE_AGENT="pi", LH_CALL_TIMEOUT="5", FAKE_HELP_ADVANCE_S="3",
                        LH_FAKE_NOW_UTC="2026-12-08T23:49:38.5Z")
         self.assertEqual(self.model_calls(), 0, r.stderr + r.stdout)
         self.assertEqual(self.invocations(), 1)  # the help preflight only

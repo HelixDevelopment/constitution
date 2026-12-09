@@ -7,7 +7,9 @@ the only socket it opens is to a loopback listener the test itself created (FAKE
 
 Env: FAKE_AGENT (pi|opencode|kimi|claude), FAKE_MODE (good|wrong|quota|expensive|noident|nomodel|sleep|leak|nohelp|
 bigusage|hugeusage), FAKE_MODEL, FAKE_MARKER (file appended one line per invocation, with the NAMES of the environment
-variables it received), FAKE_CONNECT_PORT, FAKE_KIMI_HOME, FAKE_HELP_SLEEP, FAKE_LEAK_API_KEY.
+variables it received), FAKE_CONNECT_PORT, FAKE_KIMI_HOME, FAKE_HELP_SLEEP, FAKE_LEAK_API_KEY, FAKE_CLOCK_FILE with
+FAKE_ADVANCE_S / FAKE_HELP_ADVANCE_S (seconds appended to the harness's deterministic fake clock by a call / by the
+help preflight; P10: no test depends on real elapsed time).
 """
 import json
 import os
@@ -15,6 +17,14 @@ import pathlib
 import socket
 import sys
 import time
+
+
+def advance_clock(var):
+    """P10: move the tool's deterministic fake clock by the seconds in env `var` (appended to FAKE_CLOCK_FILE)."""
+    sec, f = os.environ.get(var), os.environ.get("FAKE_CLOCK_FILE")
+    if sec and f:
+        with open(f, "a") as fh:
+            fh.write(sec + "\n")
 
 agent = os.environ.get("FAKE_AGENT", "pi")
 mode = os.environ.get("FAKE_MODE", "good")
@@ -27,6 +37,7 @@ if marker:
 
 if "--help" in sys.argv:
     time.sleep(float(os.environ.get("FAKE_HELP_SLEEP", "0")))
+    advance_clock("FAKE_HELP_ADVANCE_S")
     if mode == "nohelp":
         print("usage: fake [nothing useful]")
     else:
@@ -38,6 +49,7 @@ sock = socket.create_connection(("127.0.0.1", int(port))) if port else None
 if mode == "sleep":
     time.sleep(30)
 time.sleep(0.4 + float(os.environ.get("FAKE_SLEEP", "0")))  # keep the socket open for the sampler
+advance_clock("FAKE_ADVANCE_S")
 
 answer = "43" if mode == "wrong" else "42"
 rmodel = "deepseek-v4-pro" if mode == "expensive" else model

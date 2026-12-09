@@ -166,7 +166,9 @@ def setup():
     if os.environ.get("HELIX_ALLOW_EXPENSIVE_MODELS") == "1":
         raise G.GuardRefused("HELIX_ALLOW_EXPENSIVE_MODELS=1 is set; cheap tier only (§11.4.301)")
     cfg = G.WindowConfig.load(hermetic, "LIVE_WINDOW_CONFIG")
-    s = {"hermetic": hermetic, "cfg": cfg, "clock": G.Clock(G._ts(fake, "LM_FAKE_NOW_UTC") if fake else None),
+    cf = os.environ.get("LM_FAKE_CLOCK_FILE") if hermetic else None  # P10: deterministic hermetic clock
+    s = {"hermetic": hermetic, "cfg": cfg,
+         "clock": G.Clock(G._ts(fake, "LM_FAKE_NOW_UTC") if fake else None, cf if (fake and cf) else None),
          "n_iter": G.parse_int(os.environ.get("LM_N_ITER", "3"), "LM_N_ITER", 1, 3),
          "timeout": G.parse_seconds(os.environ.get("LM_TIMEOUT", "45"), "LM_TIMEOUT", 5, 120)}
     if hermetic:
@@ -176,7 +178,7 @@ def setup():
         s["curl"] = G.confine_binary(cb, True, "curl")
         s["auth_path"] = os.environ["LM_PI_AUTH"]
     else:
-        s["curl"] = os.path.realpath(G.tool_path("curl"))
+        s["curl"] = os.path.realpath(G.assert_trusted_tool(G.tool_path("curl")))  # P9
         s["auth_path"] = str(G.expand_declared(os.environ.get("LM_PI_AUTH", "~/.pi/agent/auth.json")))
         ok, why = G.clock_synchronised()
         if not ok:
@@ -184,7 +186,8 @@ def setup():
     ok_t, det_t = G.tier_self_check()
     if not ok_t:
         raise G.GuardRefused(f"cost-policy classifier failed its control needles {det_t}: BLIND")
-    s["curl_sha256"] = G.sha256_file(s["curl"])
+    s["curl_pin"] = G.pin_file(s["curl"])  # P5: the realpath executed is the file hashed
+    s["curl_sha256"] = s["curl_pin"]["sha256"]
     s["env"] = G.child_env(cfg, None, hermetic)
     s["window"] = cfg.window()
     s["ledger"] = G.Ledger(cfg)
@@ -264,12 +267,16 @@ def run() -> int:
                 stop_reason = str(e)
                 break
             it = probe(s["curl"], url, model, hdrs, timeout, s["env"])
+            if not G.pin_unchanged(s["curl_pin"]):
+                it["curl_changed"] = True
             try:
                 u = G.usage_tokens(it.get("usage"))
-            except G.GuardRefused:
-                u = None
-            it["charged_usd"] = ledger.settle(cid, prices.projected(model, *u)[0] if u else None,
-                                              "usage_reported" if u else "usage_missing_projection_charged")
+            except G.GuardRefused as e:
+                u, it["cost_error"] = None, str(e)
+            st = G.settle_usage(ledger, prices, cid, model, u)  # P2: the one never-raising settle path
+            it["charged_usd"], it["settle_basis"], it["settled"] = st["charged_usd"], st["basis"], st["settled"]
+            if st["cost_error"]:
+                it["cost_error"] = st["cost_error"]
             if STATE["cancelled"]:
                 it["cancelled"] = STATE["cancelled"]
             iters.append(it)
@@ -289,7 +296,7 @@ def run() -> int:
 
         def ident_ok(it, expected=expected):
             ip = G.endpoint_ip(it["remote"]) if it.get("remote") else None
-            if ip is None:
+            if ip is None or it.get("curl_changed"):
                 return False
             if ip in expected:
                 return True
@@ -300,6 +307,8 @@ def run() -> int:
             verdict = "FAIL_COST_TIER"
         elif any(i.get("cancelled") for i in iters):
             verdict = "CANCELLED"
+        elif any(i.get("cost_error") for i in iters):
+            verdict = "FAIL"  # P2: a usage report that cannot be priced is a failure, recorded, never a Traceback
         elif len(iters) < planned_n:
             verdict = "REFUSED"  # F13: stopped by a guard, never called flaky
         elif all(c == "200" for c in codes) and deterministic:

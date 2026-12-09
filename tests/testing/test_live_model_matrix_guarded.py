@@ -49,7 +49,9 @@ class LMCase(unittest.TestCase):
         e.update({"LM_HERMETIC_TEST": "1", "LIVE_WINDOW_CONFIG": str(self.cfg), "LM_CURL_BIN": str(K.FAKE_CURL),
                   "LM_PI_AUTH": str(self.auth), "FAKE_MARKER": str(self.marker), "FAKE_PORT": str(self.lis.port),
                   "LM_PROXY_URL": f"http://127.0.0.1:{self.lis.port}/anthropic/v1/messages",
-                  "LM_FAKE_NOW_UTC": K.IN_WINDOW, "LM_N_ITER": "3", "LM_TIMEOUT": "20"})
+                  "LM_FAKE_NOW_UTC": K.IN_WINDOW, "LM_N_ITER": "3", "LM_TIMEOUT": "20",
+                  # P10: deterministic fake clock moved only by the fixture's FAKE_ADVANCE_S
+                  "LM_FAKE_CLOCK_FILE": str(self.td / "fake_clock"), "FAKE_CLOCK_FILE": str(self.td / "fake_clock")})
         e.update(kw)
         return {k: v for k, v in e.items() if v is not None}
 
@@ -140,9 +142,24 @@ class ClaudeTests(LMCase):
 
 
 class GuardTests(LMCase):
+    def test_unpriceable_usage_is_fail_with_matrix_json_not_a_traceback(self):  # P2: usage above the 1e9 ceiling
+        self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 1})
+        r = self.run_lm(FAKE_IN_TOK_COUNT="2000000000", LM_N_ITER="1")
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        doc = self.doc()
+        self.assertTrue(doc["records"], doc)
+        for rec in doc["records"]:
+            self.assertEqual(rec["verdict"], "FAIL", rec)
+            it = rec["iterations"][0]
+            self.assertIn("in_tokens", it["cost_error"])
+            self.assertTrue(it["settled"])
+            self.assertEqual(it["settle_basis"], "usage_unparseable_projection_charged")
+
     def test_window_rechecked_before_every_probe(self):  # M08: the fake clock runs
         self.cfg = K.window_config(self.td, agent_max_calls={"kimi": 3})
-        r = self.run_lm(FAKE_SLEEP="3", LM_TIMEOUT="5", LM_FAKE_NOW_UTC="2026-12-08T23:49:43Z")
+        # 17 s remain; each probe reserves LM_TIMEOUT + 10 = 15 s and moves the fake clock 3 s: 14 s < 15 after one
+        r = self.run_lm(FAKE_ADVANCE_S="3", LM_TIMEOUT="5", LM_FAKE_NOW_UTC="2026-12-08T23:49:43Z")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(len(self.sent()), 1)
         rec = self.doc()["records"][0]

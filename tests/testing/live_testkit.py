@@ -112,7 +112,14 @@ class Listener:
                 return
 
     def close(self):
+        """P11: closes the listening socket AND every accepted connection (none is left to leak into a later test)."""
         self.s.close()
+        for c in self.conns:
+            try:
+                c.close()
+            except OSError:
+                pass
+        self.conns = []
 
 
 def free_port() -> int:

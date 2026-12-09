@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T23:30:00Z |
-| Status | active (PROVISIONAL: round 3 after review NO-GO rounds 1 and 2; not yet re-reviewed) |
+| Last modified | 2026-12-09T12:00:00Z |
+| Status | active (PROVISIONAL: round 4, structural, after review NO-GO rounds 1 to 3; not yet re-reviewed) |
 
 ## Table of contents
 
@@ -101,6 +101,14 @@ a startup refusal `3`.
   in live mode every DNS answer for a declared host must be global, else the run is refused.
 - UNCONFIRMED (N13): whether each real CLI holds the provider socket itself or through a helper process; if a
   helper holds it, attestation fails and the verdict is `PROVISIONAL`, never `PASS`.
+- Executed program (round 4, P1/P5): the binary is resolved ONCE to its realpath, hashed from an `O_NOFOLLOW`
+  descriptor of that realpath, and the realpath (never the declared name) is executed; after the call the file must
+  still be the same inode with the same metadata and content, otherwise the call is `BLIND`. When the socket holder
+  is an interpreter (`node`, `python*`, `bash`, `sh`, `perl`, `ruby`, `deno`, `bun`, ...), the SCRIPT it runs (first
+  non-option argument, resolved against the holder's cwd) must also be pinned: the pinned agent binary itself, or an
+  `agent_binaries.<agent>.attested_scripts` entry `{path, sha256}`. An inline program (`-c`, `-e`, `--eval`, ...) or
+  an unpinned script is not attested. Honest boundary: only the entry script is pinned; the modules it loads (for
+  pi, its `node_modules` tree) are NOT pinned, and only the socket holder is checked, not its ancestors.
 - A responder that reports an unapproved or non-cheap model ends the agent with `FAIL_COST_TIER`; quota and auth
   refusals end it with `BLOCKED_QUOTA` / `BLOCKED_AUTH`; nothing is retried.
 - Every call charges max(reported usage cost summed over all usage records, projection); usage that is absent or
@@ -114,14 +122,22 @@ a startup refusal `3`.
   reserves `LH_CALL_TIMEOUT + 15 s`. If the harness itself is SIGKILLed, the kernel-held `timeout` still ends the
   agent.
 - SIGINT / SIGTERM / SIGHUP kill the in-flight call's process group and record `CANCELLED`; the reservation stays
-  charged. A file `<ledger>.STOP` refuses every further call of both tools.
+  charged. A stop that arrives after the reservation but before the process starts starts nothing (P8). A file
+  `<ledger>.STOP` refuses every further call of both tools.
+- One settle path for both tools (P2): an unpriceable usage report (for example more than 1e9 tokens) never raises;
+  the reservation is settled at its projection, the call records `cost_error`, and the call (harness) or the model row
+  (matrix, whose `matrix.json` is still written) is `FAIL`.
+- Live mode refuses a `timeout`, `git`, `curl` or `timedatectl` that is not root-owned or is group/other-writable (P9).
 - Pi / OpenCode may only use an allowed provider (deepseek); any Anthropic / Claude route is refused there. The
   child environment is built from an allowlist (passwd HOME/USER/LOGNAME, `LANG`/`LC_ALL` `C.UTF-8`, `TERM=dumb`,
   `PATH` from `child_path`, and only the credential names in `child_credential_env.<agent>`, all empty in the
   tracked config). Nothing else of the caller reaches an agent or curl; curl also gets `-q` first.
-- Evidence, ledger and anchor files are written 0600 with `O_NOFOLLOW`, directories 0700.
+- Evidence, ledger and anchor files are written 0600 with `O_NOFOLLOW`, directories 0700. Every anchor row carries
+  `"strength": "policy"` (P6): the registry is an append-only file of the same uid, so no mechanism prevents a
+  rewrite (§11.4.268(C)).
 - `--hermetic-test` (tests only) confines every binary to `tests/testing/fixtures` and is the only mode honouring
-  `LH_FAKE_NOW_UTC` and `LIVE_WINDOW_CONFIG`.
+  `LH_FAKE_NOW_UTC`, `LH_FAKE_CLOCK_FILE` and `LIVE_WINDOW_CONFIG`. The hermetic fake clock is deterministic (P10):
+  it moves only by the seconds the fixtures append to the clock file, never by real elapsed time.
 
 ## Internal behaviour
 
@@ -147,12 +163,23 @@ Until then the matrix must be run only from this vehicle.
   `KIMI_URL` in the matrix is the endpoint observed in earlier ad-hoc use, UNCONFIRMED.
 - Binary pins (`agent_binaries.*.sha256`) and the attested node interpreter for pi are owed by the operator.
 - Whether the Kimi `--help` preflight itself touches the network is UNCONFIRMED.
-- N13: socket-holder identity of the real CLIs is UNCONFIRMED (see Edge cases).
+- N13: socket-holder identity of the real CLIs is UNCONFIRMED (see Edge cases). For pi the operator owes an
+  `attested_scripts` entry for the JavaScript entry file node runs; without it pi is at most `PROVISIONAL`. What the
+  real pi actually executes was NOT re-derived in round 4 (agent homes were not read); it rests on the reviewer's
+  round-3 observation, UNCONFIRMED by the author.
+- Module-tree pinning (the files an interpreter loads after the entry script) and checking the holder's ancestors are
+  not done; both are owed.
+- P4: `assert_outside_repo` refuses only this repository, not every git work tree; the scratch directory is checked
+  for any work tree separately. Widening the evidence-base check is owed.
 - N14 / F15: the main checkout's unguarded `scripts/testing/live_model_matrix.py` (uncommitted edits there) is not
   touched by this vehicle; its replacement is owed (see Retiring the unguarded matrix).
 - Auxiliary model calls an agent makes on its own (title generation, summaries) are not counted by the ledger
   unless the agent reports them in its usage records.
 - The policy library is trusted as shipped; the control needles detect a broken classifier, not a subtly edited one.
+- Redaction substitutes text in the serialised JSON. A credential-named environment value that equals a bare JSON
+  number (found in round 4: a fixture variable `FAKE_IN_TOKENS=2000000000` matched the `TOKEN` name rule) is
+  replaced by an unquoted placeholder and `matrix.json` no longer parses. The fixture variable was renamed; making
+  redaction JSON-safe (redact string values only, or re-validate the document after redaction) is owed.
 - The Claude leg waits for the D20 GO.
 
 ## Related scripts
@@ -161,11 +188,17 @@ Until then the matrix must be run only from this vehicle.
 - `scripts/testing/live_model_matrix.py` — HTTP-level availability matrix (default: the single Kimi call, no Claude).
 - Tests (hermetic, fake CLIs and a fake curl only, PATH-jail canary; §11.4.289(C)(2)):
   `tests/testing/test_live_guard.py`, `tests/testing/test_live_agent_harness.py`,
-  `tests/testing/test_live_model_matrix_guarded.py`; mutation runner `tests/testing/run_live_harness_mutants.py`.
+  `tests/testing/test_live_model_matrix_guarded.py`; mutation runner `tests/testing/run_live_harness_mutants.py`
+  (refuses to run without `--sandbox`); sandbox `tests/testing/hermetic_sandbox.sh` (bwrap `--unshare-net`, tmpfs
+  over the real evidence base, the anchor registry directory and every agent home, canaries over curl, ssh and the
+  agent binaries, `env -i`; it self-checks the masks before running anything).
 
 ## Last verified
 
-2026-12-09 (round 3): hermetic suites only (fake CLIs, fake curl, bwrap `--unshare-net` with canary binaries), 165
-tests, three identical GREEN runs. Mutation runner: baselines GREEN before and after, 74 mutants, 71 killed, 3
-recorded EQUIVALENT with their reason in the runner (R14, V06b, B24), 0 survivors. No live run has been made with
-this harness, and nothing here proves a live call works.
+2026-12-09 (round 4): hermetic suites only, run inside `tests/testing/hermetic_sandbox.sh` (bwrap `--unshare-net`,
+tmpfs over the real evidence base, the anchor registry and the agent homes, canary binaries): 178 tests, three GREEN
+runs with TMPDIR on disk and three with TMPDIR on tmpfs, 0 canary hits. Mutation runner: baselines GREEN before and
+after, 99 mutants, 96 killed, 3 recorded EQUIVALENT with their reason in the runner (R14, V06b, B24), 0 survivors;
+the reviewer's round-3 mutants X1, X2, X3, X5, X6, X7, X9, X10, X11, X15 and X21 are in the runner and killed. The
+real ledger, genesis and anchor files were hashed before and after and are unchanged. No live run has been made
+with this harness, and nothing here proves a live call works.

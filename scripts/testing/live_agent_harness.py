@@ -329,13 +329,20 @@ class Run:
         if os.environ.get("HELIX_ALLOW_EXPENSIVE_MODELS") == "1":
             refuse("HELIX_ALLOW_EXPENSIVE_MODELS=1 is set; the window is cheap-tier only (§11.4.301)")
         try:
-            self.clock = G.Clock(G._ts(fake, "LH_FAKE_NOW_UTC") if (fake and self.hermetic) else None)
+            # P10: hermetic tests use a deterministic clock moved only by the advance file the fixtures write
+            cf = os.environ.get("LH_FAKE_CLOCK_FILE") if self.hermetic else None
+            self.clock = G.Clock(G._ts(fake, "LH_FAKE_NOW_UTC") if (fake and self.hermetic) else None,
+                                 cf if (fake and cf) else None)
             self.cfg = G.WindowConfig.load(self.hermetic, "LIVE_WINDOW_CONFIG")
             self.window = self.cfg.window()
             self.timeout = G.parse_seconds(os.environ.get("LH_CALL_TIMEOUT", "180"), "LH_CALL_TIMEOUT", 5, 600)
             # N8: the window check reserves the call timeout PLUS the kill grace of the kernel-held bound below
             self.budget_s = self.timeout + G.KILL_GRACE_S
             self.timeout_bin = G.tool_path("timeout")
+            self.git_bin = G.tool_path("git")
+            if not self.hermetic:  # P9
+                G.assert_trusted_tool(self.timeout_bin)
+                G.assert_trusted_tool(self.git_bin)
             self.lower_caps = {}
             for item in a.agent_cap or []:
                 k, _, v = item.partition("=")
@@ -370,6 +377,7 @@ class Run:
         self.ledger = None
         self.planned = 0.0
         self.pins = {}
+        self.file_pins = {}
         self.cur_agent = None
         if not a.dry_run:
             try:
@@ -434,23 +442,32 @@ class Run:
                 G.assert_outside_repo(real)
         except G.GuardRefused as e:
             raise _Verdict("BLIND", str(e))
-        got = G.sha256_file(real)
+        try:
+            fpin = G.pin_file(real)  # P5: hashed from the descriptor of the realpath that is then executed
+        except OSError as e:
+            raise _Verdict("BLIND", f"{name} binary {real} cannot be opened for pinning ({type(e).__name__})")
+        got = fpin["sha256"]
         pin = decl["sha256"]
-        self.pins[name] = {"path": b, "realpath": real, "sha256": got, "pinned_sha256": pin,
+        self.pins[name] = {"path": b, "realpath": real, "exec_path": real, "sha256": got, "pinned_sha256": pin,
+                           "stat": fpin["stat"],
                            "pin_status": "UNPINNED" if pin is None else ("MATCH" if pin == got else "MISMATCH")}
+        self.file_pins[name] = fpin
         if pin is not None and pin != got:
             raise _Verdict("BLIND", f"{name} binary {real} sha256 {got[:16]} differs from the window config pin "
                                     f"{pin[:16]}: refused before any run")
-        return b
+        return real
 
     def attested(self, name):
-        """Executables allowed to HOLD the provider socket: the pinned binary itself and the declared attested
-        interpreters (e.g. node for pi). An unpinned binary is never attested."""
+        """-> (executables, scripts) allowed to HOLD the provider socket: the declared attested interpreters (e.g.
+        node for pi) and the declared attested scripts, plus the pinned binary itself (as an executable AND, for a
+        script run through its shebang, as the script). An unpinned binary is never attested (P1)."""
         pin = self.pins.get(name) or {}
         att = dict(self.cfg.binaries[name]["attested"])
+        scr = dict(self.cfg.binaries[name]["attested_scripts"])
         if pin.get("pin_status") == "MATCH":
             att[pin["realpath"]] = pin["sha256"]
-        return att
+            scr[pin["realpath"]] = pin["sha256"]
+        return att, scr
 
     def help_tokens(self, b, spec):
         argv = [x.replace("{bin}", b) for x in spec["help_argv"]]
@@ -490,7 +507,7 @@ class Run:
         if scratch.exists():
             raise _Verdict("BLIND", f"scratch {scratch} already exists")
         G.secure_mkdir(scratch)
-        inside = subprocess.run([G.tool_path("git"), "-C", str(scratch), "rev-parse", "--is-inside-work-tree"],
+        inside = subprocess.run([self.git_bin, "-C", str(scratch), "rev-parse", "--is-inside-work-tree"],
                                 capture_output=True, text=True, check=False,
                                 env={"PATH": G.CLEAN_PATH, "LC_ALL": "C"}).returncode == 0
         if inside:
@@ -509,6 +526,12 @@ class Run:
                "evidence_class": self.evidence_class(), "started_utc": G.iso(G.utcnow())}
         env = G.child_env(self.cfg, name, self.hermetic)
         rec["child_env_names"] = sorted(env)
+        if self.cancelled:  # P8: a stop that arrived after the reservation starts nothing
+            rec.update({"ended_utc": G.iso(G.utcnow()), "rc": None, "outcome": "CANCELLED", "endpoints": [],
+                        "sampler_samples": 0, "stderr_excerpt": "",
+                        "identity": {"answer": None, "models": [], "ids": [], "usage_tokens": None,
+                                     "usage_records": 0, "errors": [], "is_error": False}})
+            return rec, ""
         # N8: a kernel-held bound (coreutils timeout, SIGKILL 10 s after TERM) outlives a SIGKILLed harness
         p = subprocess.Popen([self.timeout_bin, "-k", "10", bound, *argv], cwd=scratch, stdin=subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
@@ -537,6 +560,9 @@ class Run:
             smp.stop()
         if self.cancelled:
             outcome = "CANCELLED"
+        fpin = self.file_pins.get(name)
+        if fpin is not None and not G.pin_unchanged(fpin):  # P5: the file run must still be the file hashed
+            rec["binary_changed"] = f"{fpin['realpath']} changed (inode, metadata or content) during the call"
         rec.update({"ended_utc": G.iso(G.utcnow()), "rc": p.returncode, "outcome": outcome})
         eps = smp.endpoints()
         for e in eps:
@@ -600,10 +626,12 @@ class Run:
             return "FAIL", f"comparator {cmp_v} (answer {str(ident['answer'])[:60]!r}), rc={rec['rc']}"
         if rec["rc"] != 0 or ident["is_error"]:
             return "FAIL", f"answer correct but agent reported an error (rc={rec['rc']}, is_error={ident['is_error']})"
-        att = self.attested(name)
-        ok, why = G.identity_match(rec["endpoints"], expected_ips, self.cfg.registered_proxies, att)
+        if rec.get("binary_changed"):
+            return "BLIND", rec["binary_changed"]
+        att, scr = self.attested(name)
+        ok, why = G.identity_match(rec["endpoints"], expected_ips, self.cfg.registered_proxies, att, scr)
         rec["identity_match"] = {"ok": ok, "reason": why, "expected_ips": sorted(expected_ips),
-                                 "attested_exes": sorted(att)}
+                                 "attested_exes": sorted(att), "attested_scripts": sorted(scr)}
         missing = []
         if (self.pins.get(name) or {}).get("pin_status") != "MATCH":
             missing.append("binary sha256 pin (agent_binaries." + name + ".sha256 is null)")
@@ -697,22 +725,21 @@ class Run:
                     break
                 rec, err = self.call(name, spec, i, b, argv, model, scratch)
                 u = rec["identity"]["usage_tokens"]
-                basis = "usage_reported" if u else "usage_missing_projection_charged"
-                try:
-                    actual = self.prices.projected(model, u[0], u[1])[0] if u else None
-                    charged = self.ledger.settle(cid, actual, basis)
-                except G.GuardRefused as e:  # N8: an unpriceable usage never crashes the run or frees the reservation
-                    rec["cost_error"], actual = str(e), None
-                    charged = self.ledger.settle(cid, None, "usage_unparseable_projection_charged")
-                rec["cost"] = {"projected_usd": round(proj, 6), "actual_usd": None if actual is None else round(actual, 6),
-                               "charged_usd": round(charged, 6), "usage_tokens": u, "price_status": pst}
+                st = G.settle_usage(self.ledger, self.prices, cid, model, u)  # P2: the one never-raising path
+                if st["cost_error"]:
+                    rec["cost_error"] = st["cost_error"]
+                rec["cost"] = {"projected_usd": round(proj, 6),
+                               "actual_usd": None if st["actual_usd"] is None else round(st["actual_usd"], 6),
+                               "charged_usd": None if st["charged_usd"] is None else round(st["charged_usd"], 6),
+                               "basis": st["basis"], "settled": st["settled"], "usage_tokens": u,
+                               "price_status": pst}
                 v, why = self.evaluate(name, rec, err, expected_ips)
                 rec["verdict"], rec["reason"] = v, why
                 self.write(f"{name}_call_{i}.json", rec)
                 res["calls"].append({"call": i, "verdict": v, "reason": why})
                 res["repeats_done"] = i
                 verdicts.append(v)
-                if v in ("FAIL_COST_TIER", "BLOCKED_QUOTA", "BLOCKED_AUTH", "CANCELLED") or rec["outcome"].startswith("TIMEOUT"):
+                if v in ("FAIL_COST_TIER", "BLIND", "BLOCKED_QUOTA", "BLOCKED_AUTH", "CANCELLED") or rec["outcome"].startswith("TIMEOUT"):
                     res["stopped"] = f"after call {i}: {v}"
                     break
             v, why = self.aggregate(name, verdicts, res)
@@ -729,7 +756,7 @@ class Run:
                 if stopped.startswith(key):
                     return v, stopped
             return "REFUSED_WINDOW", stopped or "no call made"
-        for v in ("FAIL_COST_TIER", "FAIL", "CANCELLED", "BLOCKED_QUOTA", "BLOCKED_AUTH", "PROVISIONAL"):
+        for v in ("FAIL_COST_TIER", "FAIL", "BLIND", "CANCELLED", "BLOCKED_QUOTA", "BLOCKED_AUTH", "PROVISIONAL"):
             if v in vs:
                 return v, next(c["reason"] for c in res["calls"] if c["verdict"] == v)
         if name == "claude":
