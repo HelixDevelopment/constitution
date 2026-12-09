@@ -1,0 +1,54 @@
+PASS D0 BASELINE (rc 0)
+PLANT-FAIL 'A register row in an open lifecycle state that is past its e' x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/NM1/CLAUDE.md
+FAIL NM1 (plant did not apply)
+PLANT-FAIL "a contributor licence agreement is the operator's to sign, n" x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/NM2/CLAUDE.md
+FAIL NM2 (plant did not apply)
+PLANT-FAIL 'RED for any row means that defect is not gone from mainstrea' x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/NM3/CLAUDE.md
+FAIL NM3 (plant did not apply)
+PASS NM4 (rc 1)
+PASS NM5 (rc 1)
+PASS NM6 (rc 1)
+PASS NM7 (rc 1)
+PASS NM8 (rc 1)
+PASS NM9 (rc 1)
+PASS NM10 (rc 1)
+PASS M302 (rc 1)
+PASS G1-OUTSIDE-LOCK (rc 0)
+PASS G2 FOREIGN-ROOT (rc 0)
+PASS G3 OTHER-ANCHOR (rc 0, no digest line)
+PASS P1 PACK-ABSENT (rc 2)
+PASS P2 ROW-4-FIELDS (rc 2)
+PASS P3 BAD-SHA (rc 2)
+PASS P4 BAD-BODY (rc 2)
+PASS P5 DUP-ROW (rc 2)
+PLANT-FAIL 'A register row in an open lifecycle state that is past its e' x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/p6/CLAUDE.md
+FAIL P6 ENGINE-MUTANT (plant did not apply: digest step absent from the engine)
+PLANT-FAIL 'A register row in an open lifecycle state that is past its e' x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/row-compact-block/CLAUDE.md
+FAIL ROW-compact-block (plant did not apply)
+PLANT-FAIL 'A register row in an open lifecycle state that is past its e' x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/row-compact-block-DELETED/CLAUDE.md
+FAIL ROW-compact-block-DELETED (plant did not apply)
+PASS ROW-canonical-block (rc 1)
+FAIL ROW-canonical-block-DELETED (rc 0; want rc 1 from the row floor and no digest mismatch)
+PASS ROW-note-288 (rc 1)
+PASS ROW-note-288-DELETED (rc 0)
+PASS ROW-note-302 (rc 1)
+PASS ROW-note-302-DELETED (rc 0)
+PASS EM1-NOTE-CARRIERS-ONLY (rc 1)
+PASS EM2-NOTE-DUPLICATED (rc 1)
+PASS EM3-CANONICAL-DUPLICATED (rc 2)
+PLANT-FAIL 'A register row in an open lifecycle state that is past its e' x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/em4real/tree/CLAUDE.md
+FAIL EM4-ROOT-VIA-SYMLINKED-PARENT (plant did not apply)
+PLANT-FAIL 'A register row in an open lifecycle state that is past its e' x0 in /mnt/DATA7TB/claude-tmp/reviewed_digest_mut.6MzsXC/tm1/CLAUDE.md
+FAIL TM1-ANCHOR-ROWS-DELETED (plant did not apply)
+FAIL ROLE-OUTSIDE-CLOSED-SET (rc 0, want 2, needle «recorder role»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: someone recorded this
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL ROLE-PRODUCER-REFUSED-WHEN-INDEPENDENT-REQUIRED (rc 0, want 1, needle «REVIEWED-DIGESTS-NOT-INDEPENDENT»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL ROLE-PRODUCER-NAMED-NOT-REVIEWED (rc 0, want 0, needle «REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the independent round-5 review (§11.4.209) is pending and must re-record or confirm it
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+PASS ROLE-INDEPENDENT-ACCEPTED-WHEN-REQUIRED (rc 0)
+PASS UNTOUCHED (tracked files unchanged)
+covenant_reviewed_digests_mutation_test: 27 pass, 12 fail

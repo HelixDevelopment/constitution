@@ -1,0 +1,16 @@
+{
+  "evidence": {
+    "discovered": [
+      "kmcanary"
+    ],
+    "in_config_mcp_servers": true,
+    "in_user_mcp_json": false
+  },
+  "iterations": [
+    "FAIL",
+    "FAIL",
+    "FAIL"
+  ],
+  "reason": "dead_key_mcp_servers: registered only under config.toml [mcp_servers], which the v2 engine ignores (kimi doctor says so); kimi reads mcpServers from mcp.json only",
+  "verdict": "FAIL"
+}

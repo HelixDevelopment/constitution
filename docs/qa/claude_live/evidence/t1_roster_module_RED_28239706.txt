@@ -1,0 +1,48 @@
+PASS: corpus: scalar
+PASS: corpus: yaml mapping item
+PASS: corpus: quoted items
+PASS: corpus: upper-case kind
+PASS: corpus: flow list
+PASS: corpus: P2 flow list without a space
+PASS: corpus: column-0 sequence
+PASS: corpus: P5 kind before name
+PASS: corpus: P6 flow mapping
+PASS: corpus: P7 hyphenated key ends the block
+PASS: corpus: P9 CRLF line ends
+PASS: corpus: P10 inline name, kind
+PASS: corpus: P14 quoted kind
+PASS: corpus: comments and blank lines
+PASS: corpus: Q8 OR1 header with a space before the colon
+PASS: corpus: name under a non-aliases key
+FAIL: corpus: no aliases key at all: rc=0 got='deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider ' err=
+PASS: corpus: P1 mapping without a list
+PASS: corpus: P3 flow list over two lines
+PASS: corpus: P4 block entry without kind
+PASS: corpus: P8 empty flow list
+PASS: corpus: P11 duplicate alias
+PASS: corpus: P12 tab indentation
+PASS: corpus: P13 aliases nested under another key
+PASS: corpus: unknown kind
+PASS: corpus: scalar without kind
+PASS: corpus: scalar value
+PASS: corpus: second aliases key
+PASS: corpus: empty block
+PASS: corpus: unterminated flow mapping
+PASS: corpus: unknown mapping key
+PASS: corpus: mapping without name
+FAIL: corpus: Q1 quoted key double: rc=0 got='deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider ' err=
+FAIL: corpus: Q2 quoted key single: rc=0 got='deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider ' err=
+FAIL: corpus: Q3 UTF-8 BOM before aliases: rc=0 got='deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider ' err=
+FAIL: corpus: Q4 explicit-key form: rc=0 got='deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider ' err=
+PASS: corpus: Q5 OR2 invalid name characters
+PASS: corpus: Q6 OR3 kind continuation at the dash indent
+PASS: corpus: Q7 anchor on the header
+PASS: corpus: OR4 name given twice
+PASS: corpus: OR5 kind given twice
+FAIL: corpus: E1 bare name: rc=0 got='claude2:provider ' err=
+FAIL: corpus: E2 unknown kind: rc=0 got='claude2:weird ' err=
+PASS: corpus: E3 provider kind
+FAIL: corpus: E4 conflicting duplicate: rc=0 got='claude2:native claude2:native ' err=
+FAIL: corpus: E5 blank value: rc=0 got='' err=
+FAIL: corpus: env comma and space separators: rc=0 got='deepseek:provider zeta:Provider claude3:native ' err=
+RESULT: pass=37 fail=10 mode=RED cases=47

@@ -1,0 +1,20 @@
+2026-12-08T05:20:33Z
+ory/lumen@f60f9ecee417 cmd/stdio.go sha256=99d41f07fc4c4bf6eff305c7cbe682c2469fd62731b873c7d0a5af66523bfa6b lines=1562
+ory/lumen@f60f9ecee417 cmd/root.go sha256=34cd7eba1b4195fa22689b742ee95cdf83bba37a8f1b07797c5d63bb3a309e5a lines=34
+ory/lumen@f60f9ecee417 go.mod sha256=626c2e058a276bc9991409936260520a9dc02acd31be7daabf2d9cedcf4dca11 lines=59
+stdio.go grep -n 'server.Run(':
+1561:	return server.Run(context.Background(), &mcp.StdioTransport{})
+stdio.go count pattern EOF: 0
+stdio.go count pattern ^func  (positive control): 41
+stdio.go count pattern func: 61
+stdio.go count zz-fabricated-needle-q9 (negative control): 0
+root.go lines 28-35:
+
+// Execute runs the root command.
+func Execute() {
+	if err := rootCmd.Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+go.mod modelcontextprotocol line:
+53:	github.com/modelcontextprotocol/go-sdk v1.3.1

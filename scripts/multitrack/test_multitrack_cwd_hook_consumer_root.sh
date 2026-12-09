@@ -118,6 +118,10 @@ mkdir -p "$ENGINE_A"
 for f in multitrack_cwd_hook.sh multitrack_resolve_worktree.sh multitrack_config.sh; do
     cp "$SELF_DIR/$f" "$ENGINE_A/$f" || exit 1
 done
+# The resolver reads the alias roster through the shared roster module (lib/roster.sh + lib/roster_parse.awk); a
+# resolver copied without it fails closed (config-load failure), so the engine copy carries lib/ as the real
+# checkout does.
+cp -r "$SELF_DIR/lib" "$ENGINE_A/lib" || exit 1
 # Sibling side-effect scripts (orchestrator / monitor / constitution-sync /
 # owner-lock) are deliberately NOT copied: every one is guarded by `[ -r ... ]`
 # so the hook's detached side effects become clean no-ops. The suite therefore

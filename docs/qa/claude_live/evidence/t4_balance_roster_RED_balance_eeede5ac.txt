@@ -1,0 +1,14 @@
+FAIL: [B1] want 'native:gamma,provider:zeta' got '' (stderr: )
+FAIL: [B2] want 'provider:zeta' got '' (stderr: )
+FAIL: [B3] want 'native:claude3,provider:zeta' got '' (stderr: )
+FAIL: [B4] stderr lacks /rejected by the roster module/
+FAIL: [B5] want '' got 'native:claude9' (stderr: )
+PASS: [B6] MT_BALANCE_OPERABLE=native:claude9 -> 'native:claude9'
+PASS: [B7] MT_BALANCE_OPERABLE=zeta,big -> 'provider:zeta,big'
+FAIL: [B8] want '' got 'native:claude2' (stderr: )
+PASS: [B9] MT_BALANCE_OPERABLE=native:claude2 MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 -> 'native:claude2'
+FAIL: [B10] want '' got 'native:bogus:x' (stderr: )
+FAIL: [B11] want 'native:gamma' got 'native:gamma,native:claude9' (stderr: )
+FAIL: [B12] want '' got 'provider:claude4,x' (stderr: )
+FAIL: [B13] want '' got 'native:claude2' (stderr: )
+RESULT: pass=3 fail=10 mode=RED

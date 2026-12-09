@@ -1,0 +1,78 @@
+UTC start: 2026-12-09T01:06:20Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: (none beyond TMPDIR)
+command: python3 -I -B scripts/upstream_forks/tests/test_render_register.py
+files:
+  9fdc8becf9af330a06ec7a7ec3f0e1d56fa21cd3de6d3449338103c90a1b5154  scripts/upstream_forks/check_upstream_fork_register.py
+  97da9454a7e3ba366b02dfaf8ff9e7b4f06ac592937b307b2dea2541ad39fc48  scripts/upstream_forks/render_register.py
+  8708bd9d74e0161d2e8e914fbda2bb69d45f654344049f84731484da5f8ac2a2  scripts/upstream_forks/tests/test_check_upstream_fork_register.py
+  c211910d6c4136254639c16dd81db624b0da57ea4a4976907b85b15c6679fcaa  scripts/upstream_forks/tests/test_render_register.py
+  60166b47dfed3cc3f5323548fe0bc10f165430377a74f7660802864d7a99278a  scripts/upstream_forks/tests/test_real_row_judged.sh
+----
+ok      golden register-table bytes
+ok      golden bindings bytes
+ok      golden tp05-patches bytes
+ok      golden id-mapping bytes
+ok      parse oracle: two rows, numeric order TP-02 before TP-10
+ok      parse oracle: Evidence cell text equals the TSV value
+ok      parse oracle: Finding cell text keeps the code span text
+ok      render is pure: a second call gives the same bytes
+ok      refuse a tab inside a cell (extra column)
+ok      refuse a CR inside a cell
+ok      refuse a backslash
+ok      refuse a pipe
+ok      refuse U+2011 (non-breaking hyphen)
+ok      refuse U+00A0
+ok      refuse a Cyrillic letter
+ok      refuse U+2192 (the arrow D4 rewrites)
+ok      refuse an empty cell
+ok      refuse a leading space
+ok      refuse an item not in the database
+ok      refuse a bad upstream host
+ok      refuse an upstream named ..
+ok      refuse a security-private row
+ok      refuse an upstream with no licence source
+ok      refuse upstreams with different licences
+ok      refuse a non-numeric TP id
+ok      refuse a one-digit TP id
+ok      refuse a repeated TP id
+ok      refuse a probe-status mismatch
+ok      refuse a probed patch with no row
+ok      refuse a wrong header
+ok      refuse a missing final newline
+ok      refuse an unknown source kind
+ok      refuse an old id mapped twice (kills MR5)
+ok      refuse a cell that holds security-private with more text (kills MR6)
+ok      splice keeps every byte outside the blocks
+ok      splice puts the block bytes between the markers
+ok      splice refuses a missing END
+ok      splice refuses a duplicate block
+ok      splice refuses a missing block
+ok      github parser bare 'github.com/acme/one' -> ('acme', 'one')
+ok      github parser tsv 'https://github.com/acme/one.git' -> ('acme', 'one')
+ok      github parser tsv 'https://github.com/acme/one/pull/7' -> ('acme', 'one')
+ok      github parser bare 'github.com/acme/.' -> None
+ok      github parser bare 'github.com/acme/..' -> None
+ok      github parser bare 'github.com//one' -> None
+ok      github parser bare 'evil-github.com/a/b' -> None
+ok      github parser bare 'github.com.evil/a/b' -> None
+ok      github parser bare 'github.com/a/b/c' -> None
+ok      github parser bare 'github.com/a/b.git' -> None
+ok      github parser tsv 'https://github.com/a/..' -> None
+ok      github parser tsv 'https://github.com/a/b.git/pull/1' -> None
+ok      github parser bare 'github.com/-a/b' -> None
+ok      github parser tsv 'https://evil-github.com/a/b' -> None
+ok      github parser tsv 'http://github.com/a/b' -> None
+ok      cli: unknown option carrying an absolute path exits 64 and is redacted
+ok      cli: --write with the register missing exits 2 through the sink
+ok      cli: control, --print on the same tree exits 0
+ok      collect: --db path with a hash opens that file (no stray file)
+ok      collect: --db path with a question mark opens that file (no stray file)
+ok      collect: --db path with a percent opens that file (no stray file)
+ok      real round trip: 9 rows rendered
+ok      real round trip: round-5 cell text == rendered text, except the eight recorded rewrites
+SUMMARY: 62 passed, 0 failed
+----
+exit: 0
+UTC end: 2026-12-09T01:06:27Z

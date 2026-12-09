@@ -1,0 +1,26 @@
+note: INVALID attempt: the evidence SHA256SUMS was stale after the runner edit, so the control itself failed; kept as a record, not as evidence
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: (none beyond TMPDIR)
+command: tools/checker_mutations.py limited to the reviewer-r4 set, on the base checker and suite (sha256 lines below; the exact flags were not recorded)
+----
+2026-12-08T23:40:33Z
+scripts/upstream_forks/check_upstream_fork_register.py sha256=9b26da53429b82031f01457b9245e1d2eed4e4ed091c52d3c14620501b418ce5
+scripts/upstream_forks/render_register.py sha256=97da9454a7e3ba366b02dfaf8ff9e7b4f06ac592937b307b2dea2541ad39fc48
+scripts/upstream_forks/tests/test_check_upstream_fork_register.py sha256=45c10e8c4b2bbaeca698b866606bfee265556ebef252c6607bd36375ea693a4f
+scripts/upstream_forks/tests/test_render_register.py sha256=c211910d6c4136254639c16dd81db624b0da57ea4a4976907b85b15c6679fcaa
+mutant reviewer-r4 RM2_detached_zero_line                 CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM3_quote_edge_dot                     CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM4_section_self_prefix                CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM5_lookalike_single_sep               CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM7_binding_substring                  CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM9_npm_range_ok                       CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM10_repo_range_ok                     CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM12_lookalike_prose_only              CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM13_hash_amp_ok                       CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+mutant reviewer-r4 RM14_lookalike_underscore_suffix       CAUGHT        whole suite exit 1: SUMMARY: passed 239 failed 56 skipped 0; failing: G0 golden offline is PASS-OFFLINE; G1 anchor section absent (the real pre-landing state) is BLIND, never ; G1b --anchor naming a missing file is BLIND; G2 golden-FALSE (+52 more)
+unmutated: suite exit=1 SUMMARY: passed 239 failed 56 skipped 0 | renderer suite exit=0 SUMMARY: 62 passed, 0 failed
+repository files unchanged by the run: yes
+RESULT: caught 10 of 10 applied; needle-absent 0 (every one ported: yes); stale 0 (control exit 1, renderer control exit 0)
+exit 1
+2026-12-08T23:57:40Z

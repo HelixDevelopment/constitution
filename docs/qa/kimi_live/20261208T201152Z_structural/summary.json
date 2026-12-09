@@ -1,0 +1,229 @@
+{
+  "ambient_env_names_relevant": [
+    "KIMI_API_KEY"
+  ],
+  "binary_identity_conditional": false,
+  "budget": 0,
+  "captured_utc": "2026-12-08T20:12:17.468111+00:00",
+  "checks": {
+    "K0": {
+      "evidence": {
+        "sha256": "238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee",
+        "version": "2.9.1"
+      },
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K1": {
+      "evidence": {
+        "rc": 0,
+        "status": "OK"
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K10": {
+      "evidence": {
+        "siblings": {
+          ".kimi-code-kimi1": "PROVISIONAL: access token expired; refresh token unexpired by exp; a refresh was not exercised",
+          ".kimi-code-kimi2": "PROVISIONAL: access token expired; refresh token unexpired by exp; a refresh was not exercised"
+        }
+      },
+      "reason": "second-account rerun is operator-scheduled",
+      "verdict": "SKIP"
+    },
+    "K2": {
+      "evidence": {
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K3": {
+      "evidence": {
+        "base_url_host": "api.kimi.ai",
+        "effective_region": "global",
+        "marker": "mainland-cn",
+        "source": "configured oauth_host"
+      },
+      "reason": "region_marker_stale: the marker names a different region than the logged-in resolution; kimi falls back to the marker when logged out",
+      "verdict": "FAIL"
+    },
+    "K4": {
+      "evidence": {},
+      "reason": "the model turn needs a call; budget 0",
+      "verdict": "NOT_RUN_BUDGET_ZERO"
+    },
+    "K5": {
+      "evidence": {},
+      "reason": "derived from K4: no call made",
+      "verdict": "NOT_RUN_BUDGET_ZERO"
+    },
+    "K6": {
+      "evidence": {
+        "canary_fired": true,
+        "jev_gate_hooks": 1
+      },
+      "iterations": [
+        "PROVISIONAL",
+        "PROVISIONAL",
+        "PROVISIONAL"
+      ],
+      "reason": "hook engine executed this run's SessionStart canary (zero model calls); the jev-gate PreToolUse hook needs a model-issued tool call, so its execution is NOT_RUN_BUDGET_ZERO",
+      "verdict": "PROVISIONAL"
+    },
+    "K7": {
+      "evidence": {
+        "discovered": [
+          "kmcanary"
+        ],
+        "in_config_mcp_servers": true,
+        "in_user_mcp_json": false
+      },
+      "iterations": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "reason": "dead_key_mcp_servers: registered only under config.toml [mcp_servers], which the v2 engine ignores (kimi doctor says so); kimi reads mcpServers from mcp.json only",
+      "verdict": "FAIL"
+    },
+    "K8": {
+      "evidence": {
+        "agent": {
+          "name": "Kimi Code CLI",
+          "version": "2.9.1"
+        },
+        "protocolVersion": 1,
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K9": {
+      "evidence": {
+        "access_expired": true,
+        "refresh_expired": false,
+        "refresh_server_side_revocation": "UNKNOWN without a network call",
+        "refresh_token_present": true
+      },
+      "reason": "access token expired; refresh token unexpired by exp; a refresh was not exercised",
+      "verdict": "PROVISIONAL"
+    }
+  },
+  "collect_sha256": "c04a371e54f0eda420851b18f591a74ab4468ec7246e32b3756f78ce17b36e68",
+  "credentials_in_sandbox": "never",
+  "harness_commit": "07e8013b-dirty",
+  "harness_sha256": "45ccba50895ee2ef7f576970d9d1ba88da4618ea885cbc986d6696672da98020",
+  "invocations": [
+    {
+      "network": "unshared",
+      "purpose": "sandbox probe (/bin/sh, no kimi)"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K0 version"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K1/K7 doctor"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K2 provider list"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K8 acp initialize"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K1/K7 doctor"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K2 provider list"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K8 acp initialize"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K1/K7 doctor"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K2 provider list"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K8 acp initialize"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K6/K7 zero-call probe (no network, no credential)"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K6/K7 zero-call probe (no network, no credential)"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K6/K7 zero-call probe (no network, no credential)"
+    }
+  ],
+  "kimi_bin_sha256": "238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee",
+  "kimi_version": "2.9.1",
+  "model_calls_attempted": 0,
+  "model_calls_made": 0,
+  "n_iter": 3,
+  "network": "unshared for every kimi invocation",
+  "oracles_sha256": "08913f2072a031a97432a128d5b1d5844b9081fdfe322662c44d18696e3eb379",
+  "real_state_tripwire": {
+    "all_unchanged": true,
+    "config_unchanged": true,
+    "credential_unchanged": true
+  },
+  "sandbox_probe": {
+    "credentials_visible": "0",
+    "env_names": [
+      "HOME",
+      "KIMI_CODE_HOME",
+      "KIMI_CODE_NO_AUTO_UPDATE",
+      "KIMI_DISABLE_TELEMETRY",
+      "LANG",
+      "PATH",
+      "TERM"
+    ],
+    "interfaces": [
+      "lo"
+    ],
+    "ok": true,
+    "rc": 0
+  },
+  "snapshot": {
+    "api_keys_blanked": 3,
+    "copied": [
+      "config.toml",
+      "tui.toml",
+      "region"
+    ]
+  },
+  "target": "account kimi home"
+}

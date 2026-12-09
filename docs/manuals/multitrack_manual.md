@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-06T16:50:33Z |
+| Last modified | 2026-12-08T06:03:08Z |
 | Status | active |
 **Status summary:** Reference manual for `scripts/multitrack/`: the alias→track→worktree→device mental model, the per-host config schema, the native-alias-first priority rule with per-class cooldowns, the registry files, and the exit codes.
 **Authority:** Constitution §11.4.167, §11.4.176, §11.4.177, §11.4.181, §11.4.182, §11.4.187, §11.4.192, §11.4.196, §11.4.198, §11.4.290. The scripts govern where this manual and they disagree.
@@ -117,9 +117,8 @@ device_pool:
 lease_policy:
   ttl_s: 900
 aliases:
-  - claude1:native
-  - claude2:native
   - deepseek:provider
+  - xiaomi:provider
 excluded_aliases:
   - opencode
 conductor: ""
@@ -157,12 +156,30 @@ The `MT_REPO_ROOT` default is the single most common tripwire: run a script dire
 
 ### Native-first, by construction
 
-The roster carries a `kind` tag per alias (`native` or `provider`). Selection **partitions by kind**: every operational native alias is considered before any provider alias, regardless of the order they appear in the file. The built-in default roster puts natives first, but the guarantee does not depend on that ordering — it depends on the partition.
+The roster carries a `kind` tag per alias (`native` or `provider`). Selection **partitions by kind**: every operational native alias is considered before any provider alias, regardless of the order they appear in the file. The built-in default roster contains providers only (operator decision D20: native `claude1..5` are never used by default; set `MT_ALLOW_NATIVE_CLAUDE_ALIASES=1`, exactly `1`, to add `claude1..claude4` first). With natives in the roster, the guarantee does not depend on that ordering — it depends on the partition.
+
+The example lists providers only: under operator decision D20 the native `claude1..5` aliases are not used by this project, and a config that lists them opts them back in.
+
+The `aliases:` block has a strict grammar that fails closed. Once a top-level `aliases:` header is seen, every non-blank, non-comment line up to the next top-level key must be one of these spellings:
+
+| Form | Example |
+| --- | --- |
+| scalar | `- deepseek:provider`, `- deepseek: provider`, `- "deepseek:provider"`, `- 'deepseek:provider'` |
+| flow mapping | `- {name: deepseek, kind: provider}` |
+| inline mapping | `- name: deepseek, kind: provider` |
+| block mapping | `- name: deepseek` followed by a deeper-indented `kind: provider` (either key first) |
+| flow list on the header line | `aliases: [deepseek:provider, xiaomi:provider]` |
+
+The kind is `native` or `provider` (case-insensitive, quotes allowed); a name is `[A-Za-z0-9._-]+`. Anything else stops the orchestrator with `orchestrator: config aliases block rejected (line N): <reason>` on stderr and a non-zero exit, and nothing falls back to the default roster. Rejected spellings include: an unknown or missing kind, a duplicate name, an unknown key in a mapping, a mapping entry without `-`, a flow list spread over two lines, `aliases: []`, an empty block, a tab in the indentation, an `aliases:` key nested under another key, and a second top-level `aliases:`. Windows line ends are accepted. The test `scripts/multitrack/test_multitrack_default_roster_no_native.sh` runs every listed spelling. The `MT_ALIAS_ROSTER` environment override is a different input and is not parsed by this grammar.
+
+Every consumer (orchestrator, worktree resolver, balancer) parses the roster through the one module `scripts/multitrack/lib/roster.sh` (`mt_roster_from_config`, `mt_roster_from_env`, `mt_roster_d20_filter`), so one config means one roster everywhere; a bare name with no kind is rejected (rc 3), never defaulted. The native `claude1..claude5` entries are dropped (named on stderr) unless `MT_ALLOW_NATIVE_CLAUDE_ALIASES` is exactly `1` (operator decision D20; whether an explicit native may bypass this is the open decision OD-3).
 
 Built-in default roster (used only when neither `MT_ALIAS_ROSTER` nor a config `aliases:` block exists):
 
 ```text
+# only when MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 (otherwise omitted):
 claude1:native claude2:native claude3:native claude4:native
+# always:
 deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider
 ```
 
