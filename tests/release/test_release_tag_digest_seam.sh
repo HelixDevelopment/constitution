@@ -39,6 +39,10 @@
 #   M5 mutant: the tag created on HEAD instead of the checked commit                          -> T9 must change
 #   M6 mutant: applicability read from the working tree again (the round-5 condition)        -> T12 must change
 #   M7 mutant: the helper's refusal (exit 1) read as a pass                                   -> T9b must change
+#   T14 an object of the checked commit does not hash to its id (helper exit 2)       -> exit 1, no tag, "could not run"
+#   T15 a gitlink with no local store and a committed link to a host file             -> both NOTE lines are shown
+#   RT mutant (round-1 reviewer, verbatim): the helper's "could not run" (2) read as a pass  -> T14 must change
+#   M8 mutant: the NOTE lines dropped (finding F2)                                         -> T15 must change
 # Usage: bash tests/release/test_release_tag_digest_seam.sh      Exit: 0 all pass, 1 any failure.
 set -u
 REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -164,6 +168,24 @@ cases() { # script-source -> sets T1..T5 verdicts in V_* (0 = expected behaviour
     ( cd "$d" && git add -A && git commit -qm v2 ); printf '%s\n' "$(cd -P "$d" && pwd)/clean.md" >"$W/carriers.$2"
     OUT="$(cd "$d" && COVENANT_PROPAGATION_CARRIERS="$W/carriers.$2" bash "$d/scripts/release_tag.sh" 1.0.0 2>&1)"; RC=$?
     V_T13B=1; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "the seam refused" <<<"$OUT" && V_T13B=0
+    # T14 (round-1 review of the structural replacement, reviewer mutant RT): an object of the checked commit does not
+    # hash to its id, so the helper cannot run (exit 2): no tag, "could not run"
+    d="$W/t14.$2"; mkrepo "$d" pass "$src"; printf 'rule v1\n' >"$d/rule.md"; ( cd "$d" && git add rule.md && git commit -qm v1 )
+    local bo; bo="$(cd "$d" && git rev-parse HEAD:rule.md)"
+    python3 -I - "$d/.git/objects/${bo:0:2}/${bo:2}" <<'PY2'
+import os, sys, zlib
+p = sys.argv[1]; data = b"rule v9\n"
+os.chmod(p, 0o644); open(p, "wb").write(zlib.compress(b"blob %d\0" % len(data) + data))
+PY2
+    run_in "$d" "$d/scripts/release_tag.sh"
+    V_T14=1; [ "$RC" -eq 1 ] && ! hastag "$d" && grep -q "the seam could not run on an export" <<<"$OUT" && V_T14=0
+    # T15 (finding F2): a gitlink with no local store and a committed link to a host file: the helper's NOTE lines
+    # reach the operator, and the tag is created (the stub seam passes)
+    d="$W/t15.$2"; mkrepo "$d" pass "$src"; printf 'host\n' >"$W/host15.$2.txt"; ln -s "$W/host15.$2.txt" "$d/hostlink"; mkdir -p "$d/sub"
+    ( cd "$d" && git add hostlink && git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),sub" && git commit -qm "gitlink and link" )
+    run_in "$d" "$d/scripts/release_tag.sh"
+    V_T15=1; [ "$RC" -eq 0 ] && hastag "$d" && grep -q "seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED sub" <<<"$OUT" \
+        && grep -q "seam_on_commit: NOTE SYMLINK-NEUTRALISED hostlink" <<<"$OUT" && V_T15=0
 }
 
 [ -f "$SRC" ] || { echo "FAIL the script under test is missing: $SRC"; exit 1; }
@@ -184,6 +206,8 @@ cases "$SRC" base
 [ "$V_T12" -eq 0 ] && ok "T12 pack hidden in the working tree: applicability read from the commit, refused" || bad "T12 pack hidden in the working tree"
 [ "$V_T13" -eq 0 ] && ok "T13 caller exclusions file: the seam ran with a cleared environment, refused" || bad "T13 caller exclusions file"
 [ "$V_T13B" -eq 0 ] && ok "T13b caller carrier list: the seam ran with a cleared environment, refused" || bad "T13b caller carrier list"
+[ "$V_T14" -eq 0 ] && ok "T14 an object does not hash to its id: could not run, no tag" || bad "T14 could-not-run case"
+[ "$V_T15" -eq 0 ] && ok "T15 NOTE lines (submodule not exported, link neutralised) reach the operator" || bad "T15 NOTE lines"
 
 mutant() { # name old new case-var
     local m="$W/release_tag.$1.sh"
@@ -199,17 +223,20 @@ PY
     local v; eval "v=\$$4"
     if [ "$v" -ne 0 ]; then ok "$1 (killed by ${4#V_})"; else bad "$1 (survived: ${4#V_} still passes)"; fi
 }
-mutant M1-CANON-NEVER-MATCHES '--canon "$canon" >/dev/null 2>&1 || prc=$?' '--canon / >/dev/null 2>&1 || prc=$?' V_T2
-mutant M1b-CANON-ALWAYS-MATCHES '--canon "$canon" >/dev/null 2>&1 || prc=$?' '--canon "$proot" >/dev/null 2>&1 || prc=$?' V_T4
+mutant M1-CANON-NEVER-MATCHES '--canon "$canon" 2>&1)" || prc=$?' '--canon / 2>&1)" || prc=$?' V_T2
+mutant M1b-CANON-ALWAYS-MATCHES '--canon "$canon" 2>&1)" || prc=$?' '--canon "$proot" 2>&1)" || prc=$?' V_T4
 mutant M2-SEAM-REFUSAL-IGNORED '|| src=$?' '|| true' V_T3
 mutant M3-CLEAN-TREE-CHECK-REMOVED 'if [ -n "$(git status --porcelain --untracked-files=all)" ]; then' 'if false; then' V_T6
-mutant M4-SEAM-ON-WORKING-TREE 'src=0; bash "$helper" --repo "$proot" --commit "$checked" --canon "$canon" >/dev/null 2>&1 || src=$?' \
-    'src=0; bash "$proot/scripts/release/lib/require_independent_digests.sh" --root "$proot" >/dev/null 2>&1 || src=$?' V_T9A
+mutant M4-SEAM-ON-WORKING-TREE 'src=0; sout="$(bash "$helper" --repo "$proot" --commit "$checked" --canon "$canon" 2>&1)" || src=$?' \
+    'src=0; sout="$(bash "$proot/scripts/release/lib/require_independent_digests.sh" --root "$proot" 2>&1)" || src=$?' V_T9A
 mutant M5-TAG-ON-HEAD 'git tag -a "$tag" -m "Release $tag" "$checked"' 'git tag -a "$tag" -m "Release $tag" HEAD' V_T9
 mutant M6-APPLICABILITY-FROM-WORKING-TREE 'case "$prc" in' \
     '[ -e "$proot/scripts/gates/covenant_reviewed_digests.tsv" ] || [ "$proot" = "$canon" ] || prc=3
 case "$prc" in' V_T12
 mutant M7-HELPER-REFUSAL-READ-AS-PASS '       0) printf '"'"'independent-review digests: ok' '       0|1) printf '"'"'independent-review digests: ok' V_T9B
+# the round-1 reviewer's surviving mutant RT, adopted verbatim (§11.4.276(D)): the helper's "could not run" read as a pass
+mutant RT-COULD-NOT-RUN-READ-AS-PASS '       0) printf '"'"'independent-review digests: ok' '       0|2) printf '"'"'independent-review digests: ok' V_T14
+mutant M8-NOTE-LINES-DROPPED 'printf '"'"'%s\n'"'"' "$sout" | grep -E '"'"'^seam_on_commit: NOTE '"'"' >&2 || true' 'true' V_T15
 
 echo "test_release_tag_digest_seam: ${pass} pass, ${fail} fail"
 [ "$fail" -eq 0 ]

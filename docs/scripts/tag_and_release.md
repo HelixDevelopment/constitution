@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-09T22:00:00Z |
+| Last modified | 2026-12-09T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -103,10 +103,18 @@ commit, or on a tag whose object identity differs between hosts — three distin
   behind a clean `git status` by assume-unchanged, skip-worktree or a replace ref; C69: a digest pack
   committed but hidden in the working tree; C70: the seam commits unreviewed text while it runs, so HEAD
   moves after the check, and the tags and both pushed `main` refs still name `SHA`).
-- **Not covered by the export (measured 2026-12-09).** The CHANGELOG preflight and the release notes
-  read `git show SHA:CHANGELOG.md`, which follows replace refs (a replace ref on `SHA` makes it show
-  the replacement's text); the badge check runs `compute_badges.sh --check` on the working tree. Both
-  are outside the reviewed-digest claim and are recorded as owed work, not fixed here.
+- **Helper notes and exit 2 (round-1 review of the structural replacement, findings F2 and F3).** Every
+  `seam_on_commit: NOTE` line of the helper (a submodule not exported, a committed link neutralised) is
+  printed with an `INFO ` prefix whatever the result; on a refusal or a run that cannot complete, the last
+  lines of the helper's other output are printed too. Tested by C71 (both NOTE lines reach the operator;
+  mutant C71m, the forwarding removed, killed) and C72 (an object of `SHA` that does not hash to its id:
+  "could not run, exit 2", no tag, no push; mutant C72m, `0|2)`, killed).
+- **CHANGELOG and badges (round-1 review of the structural replacement, finding F5).** The CHANGELOG
+  preflight and the release notes now read `git --no-replace-objects show SHA:CHANGELOG.md`, so a replace
+  ref on `SHA` cannot change the published notes. The badge check still runs `compute_badges.sh --check`
+  on the working tree (it has no commit mode); the script refuses unless HEAD is `SHA` and the tree is
+  clean, and its abort message now says that it read the working tree, not `SHA`. A badge check on an
+  export of `SHA` is recorded as owed work, not done here.
 
 ## Related scripts
 

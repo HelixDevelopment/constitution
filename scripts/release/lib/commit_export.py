@@ -16,16 +16,23 @@ Usage:
 export
   DIR must be the top level of a work tree (or a bare repository) whose object store holds OID. DEST must be an empty
   directory. Regular files keep the executable bit (100755) or not (100644); symlinks (120000) are written as symlinks
-  with the committed target. A gitlink (160000, a submodule) is exported recursively at its recorded commit from the
+  with the committed target, EXCEPT a symlink whose target leaves DEST (an absolute target, or a relative one that
+  resolves outside DEST, through other links too): that one is written as a regular file (100644) holding the link
+  text, and reported on standard output as "SYMLINK-NEUTRALISED <path>" (round-1 review of the structural
+  replacement, finding F1: a committed link into a host file or an ignored working-tree file let the seam read bytes
+  the commit does not hold). After the export no path under DEST resolves outside DEST. A gitlink (160000, a submodule) is exported recursively at its recorded commit from the
   first local object store found: the submodule's own git directory in the work tree, then <git-common-dir>/modules/
   <name> (the name read from the exported .gitmodules). A submodule with a local object store that does not hold the
   recorded commit is an error. A submodule with no local object store at all is written as an empty directory, as in
   a clone made without --recursive, and reported on standard output as "SUBMODULE-NOT-EXPORTED <path> <oid>".
+  Containment is decided by one resolver, contain_links(): the physical resolution (os.path.realpath) of every
+  exported link must lie inside DEST, repeated until no link changes.
   The last line of standard output is "TREE <tree-oid>" (the root tree of OID). With --index-info, FILE (which must
   not exist) receives one NUL-terminated `git update-index -z --index-info` record per file, symlink and gitlink of
   the top-level commit, taken from the hash-checked walk, so an index built from it lists exactly the exported paths.
 probe
-  Prints one line per --path: "<kind> <path>", kind = blob (100644/100755), symlink, tree, gitlink or absent.
+  Prints one line per --path: "<kind> <path>", kind = blob (100644/100755), symlink, tree, gitlink, absent, or
+  symlink-parent (a component above the path is a committed symlink, so the commit alone cannot say what it is).
   Only the objects on the way to each path are read (and hash-checked).
 
 Exit status: 0 done; 2 any error (bad arguments, a missing or corrupt object, a malformed tree, a path that would
@@ -173,6 +180,42 @@ def export_tree(reader, tree_oid, dest, rel, gitlinks, entries):
             raise ExportError(f"tree {tree_oid} entry {r!r} has an unknown mode {mode!r}")
 
 
+def _inside(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+def contain_links(dest, notes):
+    """The single containment resolver of the export: every symlink under DEST that can lead outside DEST (an absolute
+    text, a relative text that leaves DEST lexically, or a physical resolution outside DEST, through chains of other
+    links included) is replaced by a regular file holding its link text. Each pass first DECIDES on the unchanged tree
+    and then rewrites, and passes repeat until none changes anything, so the result does not depend on walk order. A
+    link is kept only when its text is relative and it stays inside DEST both lexically and physically (dangling or
+    not): it can then only lead to bytes the export holds."""
+    root = os.path.realpath(dest)
+    while True:
+        escaping = []
+        for d, dirs, files in os.walk(root, followlinks=False):
+            for n in sorted(dirs + files):
+                p = os.path.join(d, n)
+                if not os.path.islink(p):
+                    continue
+                target = os.readlink(os.fsencode(p))
+                if (not target.startswith(b"/")
+                        and _inside(os.path.normpath(os.path.join(d, os.fsdecode(target))), root)
+                        and _inside(os.path.realpath(p), root)):
+                    continue
+                escaping.append((p, target))
+        if not escaping:
+            return
+        for p, target in sorted(escaping):
+            os.unlink(p)
+            fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+            with os.fdopen(fd, "wb") as f:
+                f.write(target)
+            os.chmod(p, 0o644)
+            notes.append(("SYMLINK-NEUTRALISED", os.path.relpath(p, root), None))
+
+
 def submodule_names(gitmodules_path):
     """path -> name, read from an exported .gitmodules (a regular file written by this program)."""
     if not os.path.isfile(gitmodules_path) or os.path.islink(gitmodules_path):
@@ -252,7 +295,9 @@ def probe(repo, commit_oid, paths):
             kind, cur = "tree", root
             for i, part in enumerate(parts):
                 if kind != "tree":
-                    kind = "absent"
+                    # a path below a committed symlink is not "absent": in a working tree it may well be reachable
+                    # through the link (round-1 review of the structural replacement, finding F4)
+                    kind = "symlink-parent" if kind == "symlink" else "absent"
                     break
                 hit = [e for e in reader.tree_entries(cur) if e[1] == os.fsencode(part)]
                 if not hit:
@@ -305,11 +350,12 @@ def main(argv):
             worktree = git_out(repo, "rev-parse", "--show-toplevel")
         notes, entries = [], []
         tree = export_commit(repo, commit, os.path.realpath(dest), worktree, notes, entries)
+        contain_links(dest, notes)
         if opts.get("--index-info"):
             with open(opts["--index-info"], "xb") as f:
                 f.writelines(mode + b" " + oid.encode() + b"\t" + os.fsencode(rel) + b"\0" for mode, oid, rel in entries)
         for kind, p, o in notes:
-            print(f"{kind} {p} {o}")
+            print(f"{kind} {p}" if o is None else f"{kind} {p} {o}")
         print(f"TREE {tree}")
         return 0
     except (ExportError, OSError, ValueError) as e:

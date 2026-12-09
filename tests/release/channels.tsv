@@ -84,14 +84,19 @@ tag_and_release.sh	git	46a39b34	validated-data	net-allowlist	none	none	local
 tag_and_release.sh	git	735ba31d	validated-data	net-allowlist	none	repo-refs	nt-timeout	
 tag_and_release.sh	git	1915e3a3	fixed	net-allowlist	none	none	local	
 tag_and_release.sh	git	681c537b	validated-data	net-allowlist	none	none	local	
-tag_and_release.sh	git	7217d318	validated-data	net-allowlist	none	none	local	
-tag_and_release.sh	awk	7217d318	validated-data	allowlist	pipe-local	none	local	
-tag_and_release.sh	git	76a0dfb5	validated-data	net-allowlist	none	none	local	
-tag_and_release.sh	awk	76a0dfb5	validated-data	allowlist	pipe-local	none	local	
-tag_and_release.sh	bash	01d2a3c2	validated-data	net-allowlist	none	none	local	
+tag_and_release.sh	git	42a73992	validated-data	net-allowlist	none	none	local	round-1 review of the §11.4.305 structural replacement (F5): git --no-replace-objects, the CHANGELOG of $SHA itself
+tag_and_release.sh	awk	42a73992	validated-data	allowlist	pipe-local	none	local	
+tag_and_release.sh	git	b0d58393	validated-data	net-allowlist	none	none	local	round-1 review of the §11.4.305 structural replacement (F5): git --no-replace-objects, the CHANGELOG of $SHA itself
+tag_and_release.sh	awk	b0d58393	validated-data	allowlist	pipe-local	none	local	
+tag_and_release.sh	bash	37f7961b	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	0a9f8a40	fixed	net-allowlist	none	none	local	§11.4.305 round 4 (R3-6): the repository top level for the reviewed-digest seam
-tag_and_release.sh	bash	ceef5556	validated-data	net-allowlist	none	none	local	§11.4.305 structural round 1 (R5-2): the export helper beside this script, --probe on $SHA (applicability read from the tree of $SHA; the helper writes and removes its own temporary export)
-tag_and_release.sh	bash	74840959	validated-data	net-allowlist	none	none	local	§11.4.305 structural round 1 (R5-2): the export helper runs the reviewed-digest seam of $SHA on a hash-checked export of $SHA with a cleared environment (the helper writes and removes its own temporary export)
+tag_and_release.sh	bash	e6995445	validated-data	net-allowlist	none	none	local	§11.4.305 structural round 1 (R5-2): the export helper beside this script, --probe on $SHA (applicability read from the tree of $SHA; the helper writes and removes its own temporary export)
+tag_and_release.sh	bash	33450143	validated-data	net-allowlist	none	none	local	§11.4.305 structural round 1 (R5-2): the export helper runs the reviewed-digest seam of $SHA on a hash-checked export of $SHA with a cleared environment (the helper writes and removes its own temporary export)
+tag_and_release.sh	grep	eab2c671	fixed	allowlist	pipe-local	none	local	§11.4.305 structural replacement round 2 (F2): the helper's output (captured, never a network text), NOTE lines selected for the operator
+tag_and_release.sh	sed	eab2c671	fixed	allowlist	pipe-local	none	local	§11.4.305 structural replacement round 2 (F2): the helper's output (captured, never a network text), INFO prefix
+tag_and_release.sh	grep	d7845f17	fixed	allowlist	pipe-local	none	local	§11.4.305 structural replacement round 2 (F2): the helper's output (captured, never a network text), non-NOTE lines on a refusal
+tag_and_release.sh	awk	d7845f17	fixed	allowlist	pipe-local	none	local	§11.4.305 structural replacement round 2 (F2): the helper's output (captured, never a network text), the last 12 lines on a refusal
+tag_and_release.sh	awk	dc1a9d75	fixed	allowlist	pipe-local	none	local	§11.4.305 structural replacement round 2 (F2): the helper's output (captured, never a network text), the last 4 probe lines when the commit cannot be read
 tag_and_release.sh	git	1ded4509	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	3f0691b3	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	29c24c71	validated-data	net-allowlist	none	none	local	

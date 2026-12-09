@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T22:00:00Z |
+| Last modified | 2026-12-09T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -39,7 +39,7 @@ commit's objects.
 ## Usage examples
 
 ```bash
-# the kind of each path in the commit: blob, symlink, tree, gitlink or absent
+# the kind of each path in the commit: blob, symlink, tree, gitlink, absent or symlink-parent
 python3 -I scripts/release/lib/commit_export.py probe --repo "$PWD" --commit "$(git rev-parse HEAD)" \
     --path scripts/gates/covenant_reviewed_digests.tsv --path scripts/release/lib/require_independent_digests.sh
 
@@ -50,7 +50,9 @@ python3 -I scripts/release/lib/commit_export.py export --repo "$PWD" --commit "$
 ```
 
 The last line of `export` output is `TREE <tree-oid>`; a submodule that was not exported adds a line
-`SUBMODULE-NOT-EXPORTED <path> <oid>`.
+`SUBMODULE-NOT-EXPORTED <path> <oid>`, and a committed link that was neutralised (see below) adds a line
+`SYMLINK-NEUTRALISED <path>`. `probe` reports `symlink-parent` for a path below a committed symbolic link: the commit
+alone cannot say what such a path is, because a working tree may reach it through the link.
 
 ## Exit codes
 
@@ -65,6 +67,14 @@ The last line of `export` output is `TREE <tree-oid>`; a submodule that was not 
   so nothing can be written outside `--dest` or into a git directory.
 - **Modes.** `100755` files are written executable, `100644` files not; `120000` entries are written as symlinks with
   the committed target; an unknown mode is an error.
+- **Links that leave the export (round-1 review of the §11.4.305 structural replacement, finding F1).** After the walk,
+  one resolver, `contain_links()`, replaces every link that could lead outside `--dest` (an absolute target, a
+  relative target that leaves `--dest` lexically, or a physical resolution outside it, chains of links included) by a
+  regular file (`100644`) holding the link text, and reports it. Each pass decides on the unchanged tree and then
+  rewrites, and passes repeat until none changes anything, so the result does not depend on the walk order. A link that
+  stays inside `--dest`, dangling or not, is kept. After the export no path under `--dest` leads outside it. The index
+  records keep the committed mode (`120000`), so a reader that checks the index (the propagation engine does) still
+  sees that the path was a link.
 - **Submodules (gitlinks).** Exported recursively at the recorded commit from the first local object store found: the
   submodule's own git directory in the work tree, then `<git-common-dir>/modules/<name>` (the name read from the
   exported `.gitmodules`). A store that exists but lacks the commit is an error, and so is a `.gitmodules` that git
@@ -83,17 +93,20 @@ The last line of `export` output is `TREE <tree-oid>`; a submodule that was not 
 4. `export`: walk the commit's tree depth first, write blobs and symlinks, export gitlinks from their stores, and (with
    `--index-info`) write one NUL-terminated `<mode> <oid>\t<path>` record per file, symlink and gitlink of the
    top-level commit.
+5. `export`: run `contain_links()` on `--dest` (step above) and print the notes.
 
 ## Honest boundary
 
 The program proves that the files it wrote are the content of the commit's objects as stored in the given
 repository's object store. It does not prove that the commit is the right one to release, and it trusts `git` on
-`PATH` to return the bytes of the object it asked for (each is then hash-checked).
+`PATH` to return the bytes of the object it asked for (each is then hash-checked). A neutralised link is written as
+its committed link text, which is the content of its blob, not the content of whatever the link pointed to.
 
 ## Related scripts
 
 - `scripts/release/lib/seam_on_commit.sh` — the caller ([guide](seam_on_commit.md)).
-- `tests/release/test_seam_on_commit.sh` — the test of both (H1 to H18, MH1 to MH12).
+- `tests/release/test_seam_on_commit.sh` — the test of both (H1 to H19b, MH1 to MH15 and the round-1 reviewer's
+  mutants S1, S4, S7, S13).
 
 ## Last verified
 

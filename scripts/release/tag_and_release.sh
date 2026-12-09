@@ -341,12 +341,12 @@ if [ "$GH_N" -gt 0 ]; then
   fi
 fi
 
-FIRST="$(rc_net git show "$SHA:CHANGELOG.md" 2>/dev/null | awk '/^## /{print substr($0,4); exit}')"
+FIRST="$(rc_net git --no-replace-objects show "$SHA:CHANGELOG.md" 2>/dev/null | awk '/^## /{print substr($0,4); exit}')"
 case "$FIRST" in
   "$TAG"|"$TAG "*) ;;
   *) abort "the first '## ' heading of CHANGELOG.md at $SHA is not '$TAG ...' (got: ${FIRST:-<none>})" ;;
 esac
-rc_net git show "$SHA:CHANGELOG.md" | TAG="$TAG" awk 'BEGIN{t=ENVIRON["TAG"];on=0} /^## /{if(on)exit; h=substr($0,4); if(h==t||index(h,t" ")==1)on=1} on{print}' > "$NOTES"
+rc_net git --no-replace-objects show "$SHA:CHANGELOG.md" | TAG="$TAG" awk 'BEGIN{t=ENVIRON["TAG"];on=0} /^## /{if(on)exit; h=substr($0,4); if(h==t||index(h,t" ")==1)on=1} on{print}' > "$NOTES"
 [ -s "$NOTES" ] || abort "no release notes for $TAG at $SHA"
 # B-M4 (v73.4 dry run): notes holding the fixed marker line of render_release_entry.py --draft are a rehearsal render
 # that may carry placeholders; a real run never cuts a release from them, a dry run says it would refuse.
@@ -358,7 +358,7 @@ fi
 
 if [ "$BADGE_CHECK" -eq 1 ]; then
   [ -f scripts/badges/compute_badges.sh ] || abort "scripts/badges/compute_badges.sh absent (use --no-badge-check only where the repository has no badge computer)"
-  rc_net bash scripts/badges/compute_badges.sh --check >/dev/null 2>&1 || abort "compute_badges.sh --check fails at $SHA"
+  rc_net bash scripts/badges/compute_badges.sh --check >/dev/null 2>&1 || abort "compute_badges.sh --check fails on the working tree (it reads the working tree, not $SHA; HEAD must be $SHA and the tree clean)"
 fi
 
 # Reviewed-digest seam (§11.4.305 gate paragraph, §11.4.240): the same decision as step 4/8 VALIDATE of
@@ -374,18 +374,23 @@ _tar_proot="$(rc_net git rev-parse --show-toplevel 2>/dev/null)" || abort "canno
 _tar_proot="$(cd -P "$_tar_proot" 2>/dev/null && pwd)" || abort "cannot resolve the repository top level"
 [ -f "$_tar_lib/seam_on_commit.sh" ] || abort "independent-review digests: FAILED (scripts/release/lib/seam_on_commit.sh missing beside this script)"
 _tar_prc=0
-rc_net bash "$_tar_lib/seam_on_commit.sh" --probe --repo "$_tar_proot" --commit "$SHA" --canon "$_tar_canon" >/dev/null 2>&1 || _tar_prc=$?
+_tar_pout="$(rc_net bash "$_tar_lib/seam_on_commit.sh" --probe --repo "$_tar_proot" --commit "$SHA" --canon "$_tar_canon" 2>&1)" || _tar_prc=$?
 case "$_tar_prc" in
   3) printf 'INFO independent-review digests: not applicable (a consumer commit with no digest pack and no propagation engine)\n' ;;
   4) abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from $SHA)" ;;
   0) _tar_src=0
-     rc_net bash "$_tar_lib/seam_on_commit.sh" --repo "$_tar_proot" --commit "$SHA" --canon "$_tar_canon" >/dev/null 2>&1 || _tar_src=$?
+     _tar_sout="$(rc_net bash "$_tar_lib/seam_on_commit.sh" --repo "$_tar_proot" --commit "$SHA" --canon "$_tar_canon" 2>&1)" || _tar_src=$?
+     # every NOTE line (a submodule not exported, a link neutralised) reaches the operator (round-1 review of the
+     # structural replacement, finding F2); the rest of the helper's output only when it refuses or cannot run
+     printf '%s\n' "$_tar_sout" | grep -E '^seam_on_commit: NOTE ' | sed 's/^/INFO /' || true
+     [ "$_tar_src" -eq 0 ] || printf '%s\n' "$_tar_sout" | grep -vE '^seam_on_commit: NOTE ' | awk '{l[NR%12]=$0} END{for(i=NR-11;i<=NR;i++) if(i>0) print "      " l[i%12]}' || true
      case "$_tar_src" in
        0) printf 'INFO independent-review digests: ok (the seam passed on an export of %s)\n' "$SHA" ;;
        1) abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh refused on an export of $SHA)" ;;
        *) abort "independent-review digests: FAILED (the seam could not run on an export of $SHA, exit $_tar_src)" ;;
      esac ;;
-  *) abort "independent-review digests: FAILED (cannot read commit $SHA, exit $_tar_prc)" ;;
+  *) printf '%s\n' "$_tar_pout" | awk '{l[NR%4]=$0} END{for(i=NR-3;i<=NR;i++) if(i>0) print "      " l[i%4]}'
+     abort "independent-review digests: FAILED (cannot read commit $SHA, exit $_tar_prc)" ;;
 esac
 
 # Local tag: reuse when it peels to SHA (resume), stop when it points elsewhere.

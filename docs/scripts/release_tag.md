@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T22:00:00Z |
+| Last modified | 2026-12-09T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -139,6 +139,17 @@ $ echo $?
   `COVENANT_PROPAGATION_EXCLUSIONS` and `COVENANT_PROPAGATION_CARRIERS` set by the caller have no effect), and mutants
   M1, M1b and M2 to M7, each killed (24 pass, 0 fail). The previous HEAD re-check after the seam is gone: the seam no longer reads HEAD or the tree, and
   the tag names the recorded id.
+- **Committed links and the helper's notes (since 2026-12-09, round-1 review of the structural replacement, findings
+  F1 and F2).** A committed symbolic link whose target leaves the export is written into it as a regular file holding
+  the link text, and the seam refuses a review file, digest pack, `Constitution.md` or carrier that is a link or lies
+  below one, so a review file committed as a link into a host file or a git-ignored working-tree file no longer lets
+  this script tag a commit that does not hold the checked bytes. Every `seam_on_commit: NOTE` line (a submodule not
+  exported, a link neutralised) is printed to standard error; the helper's other output is printed only when it
+  refuses or cannot run. Tested by T14 (an object of the checked commit does not hash to its id: "could not run", no
+  tag; the round-1 reviewer's mutant RT, `0|2)`, is killed by it), T15 (both NOTE lines reach the operator; mutant M8,
+  the forwarding removed, is killed by it), and end to end by
+  `scripts/gates/covenant_reviewed_digests_mutation_test.sh` E2 and E3 (a committed review link to a host file or to
+  an ignored file holding the correct bytes: refused).
 
 ## Internal behaviour
 
@@ -152,7 +163,7 @@ $ echo $?
 8. The reviewed-digest seam decision (see Edge cases): refuse when `scripts/release/lib/seam_on_commit.sh` is missing;
    probe the checked commit (`3` not applicable, `4` the seam is missing from the commit, `0` applicable); where it
    applies, refuse a tree `git status` shows as dirty, run the helper on the checked commit and refuse unless it
-   exits `0`; each refusal exits `1`.
+   exits `0`, printing every `NOTE` line of the helper; each refusal exits `1`.
 9. `git tag -a "$tag" -m "Release $tag" "$checked"`.
 10. Print the created tag and the `git push origin` fan-out hint.
 

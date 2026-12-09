@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T22:00:00Z |
+| Last modified | 2026-12-09T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -62,7 +62,7 @@ script lives in).
 | --- | --- |
 | `0` | the seam passed on the export (with `--probe`: the seam applies and is a regular file in the commit) |
 | `1` | the seam refused (any non-zero status of the seam) |
-| `2` | could not run: bad arguments, an object missing or not hashing to its id, not enough free space, the export or its index could not be built |
+| `2` | could not run: bad arguments, an object missing or not hashing to its id, not enough free space, the export or its index could not be built, or a digest-pack or engine path that lies below a committed symbolic link (the commit alone cannot say whether the pack exists, so applicability cannot be decided; never `3`) |
 | `3` | not applicable: `--repo` is not `--canon` and the commit holds neither `scripts/gates/covenant_reviewed_digests.tsv` nor `scripts/gates/lib/covenant_propagation_engine.sh` |
 | `4` | the seam applies but `scripts/release/lib/require_independent_digests.sh` is not a regular file in the commit (absent, a symlink, a directory or a submodule) |
 
@@ -74,6 +74,18 @@ A caller must treat every code other than `0` and `3` as a refusal to tag; the t
   (for example `skip-worktree` plus `rm`) still makes the seam required.
 - **A seam that is a symlink in the commit** is refused with `4`: the export would follow the link to text the commit
   does not hold.
+- **Committed symbolic links (round-1 review of the structural replacement, finding F1).** A committed link whose
+  target leaves the export (an absolute target, or a relative one that resolves outside the export, also through a
+  chain of other links) is written into the export as a regular file holding the link text, and reported on standard
+  error as `seam_on_commit: NOTE SYMLINK-NEUTRALISED <path>`. A link that stays inside the export is kept. One
+  resolver decides this (`contain_links()` in `commit_export.py`), so after the export no path in it leads outside it.
+  The seam itself then refuses (BLIND, exit `1` here) a digest pack, `Constitution.md`, a carrier or a review file
+  that is a symbolic link, lies below one, or is recorded in the index as anything but a regular file (the path rule
+  `_cpe_contained_regular` of the propagation engine). A review file committed as a link is therefore never accepted,
+  even when the link's target holds the correct bytes; the committed links the canonical tree carries elsewhere (one
+  of them a dangling absolute test fixture) are exported without breaking the release.
+- **Committed directory link above the pack.** In a consumer commit whose `scripts/gates` is a committed symbolic link,
+  `probe` reports the pack and engine paths as `symlink-parent` and the helper exits `2`, never `3` (finding F4).
 - **Submodules.** A gitlink is exported at its recorded commit from the first local object store found (the
   submodule's own git directory in the work tree, then `<git-common-dir>/modules/<name>`). A store that exists but
   lacks the recorded commit is an error (`2`). A submodule with no local store at all is exported as an empty
@@ -95,7 +107,8 @@ A caller must treat every code other than `0` and `3` as a refusal to tag; the t
    and reports their kinds; decide `3`, `4` or continue. With `--probe`, exit `0` here.
 4. Create a temporary directory under `TMPDIR` (removed on exit through a `${VAR:?}`-guarded `rm -rf`), check free
    space, export the commit into `tree/` and write the index records.
-5. Print one `NOTE` line per submodule that was not exported.
+5. Print one `NOTE` line per submodule that was not exported and per committed link that was neutralised. Every
+   release script forwards these lines to the operator (finding F2).
 6. `git init --template= --separate-git-dir` outside the export, then `git update-index -z --index-info`.
 7. Run the committed seam from the export with `--root <export>` under the cleared environment; exit `0` on its pass,
    `1` on any refusal.

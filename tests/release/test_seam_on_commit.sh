@@ -17,10 +17,12 @@
 #   H7  a submodule with no local object store                               -> empty directory + NOTE line, exit 0
 #   H8  a submodule store that lacks the recorded commit                      -> exit 2
 #   H9  a loose object replaced by other content                              -> exit 2 (hash check)
-#   H10 exit codes: not applicable 3; seam absent 4; seam a symlink 4; pass 0; seam exit 2 -> 1; short id 2;
+#   H10 exit codes: not applicable 3; seam absent 4; seam a symlink 4; pass 0; seam exit 2 -> 1 (the committed stub
+#       reads its refusal status from a committed file, stubrc, so the exit-2 case really runs); short id 2;
 #       unknown commit 2; pack committed but hidden in the working tree -> applicability from the commit (4, not 3)
 #   H11 environment: GIT_DIR, COVENANT_PROPAGATION_EXCLUSIONS, COVENANT_PROPAGATION_CARRIERS, CONSUMER_ROOT and an
-#       arbitrary variable do not reach the seam; PATH and HOME do, unchanged
+#       arbitrary variable do not reach the seam; PATH and HOME do, unchanged; LC_ALL=C, GIT_CONFIG_NOSYSTEM=1,
+#       GIT_CONFIG_GLOBAL=/dev/null and TMPDIR are set; the seam's working directory is the export root
 #   H12 the export's index lists exactly the commit's paths (`git ls-files -s` equals `git ls-tree -r`)
 #   H13 the executable bit and symlinks are kept; a 100644 file is not executable
 #   H14 a crafted tree entry named ".." or ".GIT"                             -> exit 2
@@ -30,7 +32,13 @@
 #   H18 a submodule whose only store is .git/modules/<name> (deinit): with a valid .gitmodules the export holds its
 #       content (H18a, the name is read from .gitmodules); with a .gitmodules git cannot parse          -> exit 2,
 #       never an empty export with a NOTE (H18b)
-#   MH1..MH12 mutants of the helper (listed at the end); each must change at least one case's verdict.
+#   H19 committed links leaving the export (absolute, escaping relative, a chain) -> regular files holding the link
+#       text, NOTE SYMLINK-NEUTRALISED, no host bytes; an in-tree link is kept (round-1 review finding F1)
+#   H19b a committed directory symlink at scripts/gates in a consumer commit -> exit 2, never 3 (finding F4)
+#   H19c an absolute link naming a path inside the export (exporter driven directly) -> a regular file + NOTE (round 2;
+#        kills MH14, which survived H19: an absolute text outside the export already fails the lexical check)
+#   H7 also checks that the export's index holds the gitlink line (160000).
+#   MH1..MH15 and the reviewer's S1, S4, S7, S13 mutants of the helper (listed at the end); each must change at least one case's verdict.
 # Usage: bash tests/release/test_seam_on_commit.sh      Exit: 0 all pass, 1 any failure.
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
@@ -56,8 +64,13 @@ stub() { # file dump-dir
       printf '[ -x "$self/x.sh" ] && echo exec >"$D/xbit"; [ -x "$self/rule.md" ] && echo exec >"$D/rulebit"\n'
       printf '[ -L "$self/lnk" ] && readlink "$self/lnk" >"$D/link"\n'
       printf 'env | cut -d= -f1 | sort >"$D/envnames"; printf "%%s" "${HOME-UNSET}" >"$D/home"; printf "%%s" "$PATH" >"$D/path"\n'
-      printf 'echo "$self" >"$D/self"\n'
-      printf 'grep -q unreviewed "$self/rule.md" 2>/dev/null && exit "${STUBRC:-1}"\nexit 0\n'; } >"$1"
+      printf 'echo "$self" >"$D/self"; pwd -P >"$D/cwd"\n'
+      printf 'printf "%%s|%%s|%%s|%%s" "${LC_ALL-UNSET}" "${GIT_CONFIG_NOSYSTEM-UNSET}" "${GIT_CONFIG_GLOBAL-UNSET}" "${TMPDIR-UNSET}" >"$D/envvals"\n'
+      printf 'for n in esc_abs esc_rel esc_chain keep; do if [ -L "$self/$n" ]; then echo "$n L $(readlink "$self/$n")"; elif [ -f "$self/$n" ]; then echo "$n F $(cat "$self/$n")"; fi; done >"$D/links"\n'
+      printf 'cat "$self/keep" >"$D/keepcontent" 2>/dev/null; cat "$self/esc_chain" >"$D/chaincontent" 2>/dev/null\n'
+      # the refusal status comes from a COMMITTED file (stubrc), because the helper clears the environment (H10)
+      printf 'rc=1; [ -f "$self/stubrc" ] && rc="$(cat "$self/stubrc")"\n'
+      printf 'grep -q unreviewed "$self/rule.md" 2>/dev/null && exit "$rc"\nexit 0\n'; } >"$1"
     chmod +x "$1"
 }
 mkrepo() { # dir dump-dir -> commits rule v1, x.sh, lnk, the stub
@@ -121,7 +134,7 @@ cases() { # tag -> sets V_H* (0 = expected behaviour)
     # (the stub's redirection creates $D/sub even when there is nothing to read, so emptiness is the check; $D/sublist
     # exists only when the export holds a sub directory)
     V_H7=1; [ "$RC" -eq 0 ] && grep -q "NOTE SUBMODULE-NOT-EXPORTED sub $s1" <<<"$OUT" && [ -e "$D/sublist" ] \
-        && [ ! -s "$D/sublist" ] && [ ! -s "$D/sub" ] && V_H7=0
+        && [ ! -s "$D/sublist" ] && [ ! -s "$D/sub" ] && grep -qxF "$(printf '160000 %s 0\tsub' "$s1")" "$D/lsfiles" && V_H7=0
     # H8 a store that lacks the recorded commit
     d="$W/$t.H8"; D="$d.dump"; mkrepo "$d" "$D"; mkdir -p "$d/sub"; printf 'x\n' >"$d/sub/y"
     git -C "$d/sub" init -q -b main && git -C "$d/sub" "${GITC[@]}" add -A && git -C "$d/sub" "${GITC[@]}" commit -qm other
@@ -142,7 +155,8 @@ PY
     local r10=""
     d="$W/$t.H10a"; D="$d.dump"; mkrepo "$d" "$D"; c="$(head_of "$d")"            # pass -> 0
     run_h "$d" "$c"; r10+="$RC"
-    commit_v2 "$d"; c="$(head_of "$d")"; run_h "$d" "$c" STUBRC=2; r10+="$RC"     # (the stub ignores STUBRC: env -i)
+    printf '2\n' >"$d/stubrc"; git -C "$d" add stubrc                              # the seam exits 2 (BLIND) -> 1
+    commit_v2 "$d"; c="$(head_of "$d")"; run_h "$d" "$c"; r10+="$RC"
     d="$W/$t.H10b"; D="$d.dump"; mkrepo "$d" "$D"; c="$(head_of "$d")"
     OUT="$(bash "$HELPER" --repo "$d" --commit "$c" --canon "$W" 2>&1)"; r10+="$?"   # consumer, no pack/engine -> 3
     git -C "$d" rm -q scripts/release/lib/require_independent_digests.sh; git -C "$d" "${GITC[@]}" commit -qm noseam; c="$(head_of "$d")"
@@ -162,7 +176,9 @@ PY
     d="$W/$t.H11"; D="$d.dump"; mkrepo "$d" "$D"; c="$(head_of "$d")"
     run_h "$d" "$c" GIT_DIR=/nonexistent COVENANT_PROPAGATION_EXCLUSIONS=/x COVENANT_PROPAGATION_CARRIERS=/y CONSUMER_ROOT=/z ZZ_FIXTURE=1
     V_H11=1; [ "$RC" -eq 0 ] && ! grep -qxE 'GIT_DIR|COVENANT_PROPAGATION_EXCLUSIONS|COVENANT_PROPAGATION_CARRIERS|CONSUMER_ROOT|ZZ_FIXTURE' "$D/envnames" \
-        && [ "$(dumpv "$D" home)" = "${HOME-UNSET}" ] && [ "$(dumpv "$D" path)" = "$PATH" ] && V_H11=0
+        && [ "$(dumpv "$D" home)" = "${HOME-UNSET}" ] && [ "$(dumpv "$D" path)" = "$PATH" ] \
+        && [ "$(dumpv "$D" envvals)" = "C|1|/dev/null|${TMPDIR:-/tmp}" ] && [ -s "$D/cwd" ] \
+        && [ "$(dumpv "$D" cwd)" = "$(dumpv "$D" self)" ] && V_H11=0
     # H12 index / H13 modes (same export)
     V_H12=1; [ -s "$D/lsfiles" ] && [ "$(cat "$D/lsfiles")" = "$(git -C "$d" ls-tree -r --full-tree "$c" | awk -F'\t' '{split($1,a," "); print a[1]" "a[3]" 0\t"$2}')" ] && V_H12=0
     V_H13=1; [ "$(dumpv "$D" xbit)" = exec ] && [ ! -e "$D/rulebit" ] && [ "$(dumpv "$D" link)" = rule.md ] && V_H13=0
@@ -211,12 +227,49 @@ PY
         [ "$v" = b ] && [ ! -e "$D/self" ] && grep -q "cannot read .gitmodules" <<<"$OUT" && r18+="E"
     done
     V_H18=1; [ "$r18" = "0C2E" ] && V_H18=0; R18="$r18"
+    # H19 (round-1 review of the structural replacement, finding F1): committed links that leave the export. A host
+    # file outside every repository holds HOSTBYTES-<case>; the commit links to it absolutely (esc_abs), by an escaping
+    # relative path (esc_rel), and through an in-tree link to an escaping link (esc_chain); keep -> rule.md stays in
+    # the tree. The export must hold no host bytes, the escaping links become regular files holding the link text and
+    # are reported, and the in-tree link stays a link. Positive control: the host file itself holds the needle.
+    local hf="$W/$t.hostfile.txt" rel40 R19=""; printf 'HOSTBYTES-%s\n' "$t" >"$hf"; rel40="$(printf '../%.0s' $(seq 1 40))${hf#/}"
+    d="$W/$t.H19"; D="$d.dump"; mkrepo "$d" "$D"
+    ln -s "$hf" "$d/esc_abs"; ln -s "$rel40" "$d/esc_rel"; ln -s esc_abs "$d/esc_chain"; ln -s rule.md "$d/keep"
+    git -C "$d" add -A; git -C "$d" "${GITC[@]}" commit -qm links; c="$(head_of "$d")"
+    [ "$(cat "$d/esc_rel")" = "HOSTBYTES-$t" ] || R19+="P"                         # control needle: the links do reach it
+    run_h "$d" "$c"
+    V_H19=1; [ "$RC" -eq 0 ] && ! grep -rq "HOSTBYTES" "$D" \
+        && grep -qxF "esc_abs F $hf" "$D/links" && grep -qxF "esc_rel F $rel40" "$D/links" \
+        && grep -qxF "esc_chain F esc_abs" "$D/links" && grep -qxF "keep L rule.md" "$D/links" \
+        && [ "$(dumpv "$D" keepcontent)" = "rule v1" ] \
+        && grep -q "NOTE SYMLINK-NEUTRALISED esc_abs" <<<"$OUT" && grep -q "NOTE SYMLINK-NEUTRALISED esc_rel" <<<"$OUT" \
+        && grep -q "NOTE SYMLINK-NEUTRALISED esc_chain" <<<"$OUT" && ! grep -q "NEUTRALISED keep" <<<"$OUT" && V_H19=0
+    [ "${R19:-}" = "" ] || V_H19=1
+    # H19b (finding F4): a committed directory symlink scripts/gates in a consumer commit; the pack path lies below it,
+    # so the commit cannot say whether a pack exists: exit 2, never "not applicable" (3), also under --probe.
+    d="$W/$t.H19b"; D="$d.dump"; mkrepo "$d" "$D"; mkdir -p "$d/elsewhere"; printf '# pack\n' >"$d/elsewhere/covenant_reviewed_digests.tsv"
+    ln -s ../elsewhere "$d/scripts/gates"; git -C "$d" add -A; git -C "$d" "${GITC[@]}" commit -qm gatelink; c="$(head_of "$d")"
+    local r19b; OUT="$(bash "$HELPER" --repo "$d" --commit "$c" --canon "$W" 2>&1)"; r19b="$?"
+    OUT2="$(bash "$HELPER" --probe --repo "$d" --commit "$c" --canon "$W" 2>&1)"; r19b+="$?"
+    V_H19b=1; [ "$r19b" = "22" ] && grep -q "lies below a committed symbolic link" <<<"$OUT" && [ ! -e "$D/self" ] && V_H19b=0
+    # H19c (round 2): an ABSOLUTE link whose text names a path INSIDE the export (the lexical and physical checks alone
+    # would keep it). The exporter is driven directly so the destination is known in advance. The rule keeps a link
+    # only when its text is relative: an absolute one goes stale the moment the export is moved, so it must become a
+    # regular file holding its text and be reported. Kills MH14 (absolute check dropped). Control: the committed link
+    # text is the destination path the case asserts on.
+    d="$W/$t.H19c"; D="$d.dump"; mkrepo "$d" "$D"; local x19c="$W/$t.H19c.exp" o19c r19c=""
+    ln -s "$x19c/rule.md" "$d/abs_in"; git -C "$d" add -A; git -C "$d" "${GITC[@]}" commit -qm absin; c="$(head_of "$d")"
+    o19c="$(python3 -I "$LIB/commit_export.py" export --repo "$d" --commit "$c" --dest "$x19c" 2>&1)" || r19c+="E"
+    [ "$(git -C "$d" cat-file -p "$c:abs_in")" = "$x19c/rule.md" ] || r19c+="P"
+    V_H19c=1; [ -z "$r19c" ] && [ -f "$x19c/abs_in" ] && [ ! -L "$x19c/abs_in" ] \
+        && [ "$(cat "$x19c/abs_in")" = "$x19c/rule.md" ] && grep -qxF "SYMLINK-NEUTRALISED abs_in" <<<"$o19c" \
+        && [ -L "$x19c/lnk" ] && V_H19c=0
 }
 
 for f in seam_on_commit.sh commit_export.py; do [ -f "$LIB/$f" ] || { echo "FAIL missing $LIB/$f"; exit 1; }; done
 HELPER="$LIB/seam_on_commit.sh"
 cases base
-for h in H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18; do
+for h in H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H19b H19c; do
     eval "v=\$V_$h"; [ "$v" -eq 0 ] && ok "$h" || bad "$h"
 done
 echo "INFO H10 exit-code string: $R10 (expected 01344224)"
@@ -262,6 +315,17 @@ mutant MH9-APPLICABILITY-FROM-WORKING-TREE V_H10 $S '[ "$(kind "$PACK_REL")" = a
 mutant MH10-HOME-DROPPED V_H11 $S '[ -n "${HOME:-}" ] && seam_env+=(HOME="$HOME")' ':'
 mutant MH11-SYMLINK-SEAM-ACCEPTED V_H10 $S 'if [ "$(kind "$SEAM_REL")" != blob ]; then' 'if [ "$(kind "$SEAM_REL")" = absent ]; then'
 mutant MH12-GITMODULES-ERROR-IGNORED V_H18 $P 'if r.returncode not in (0, 1):' 'if False:'
+mutant MH13-LINKS-NOT-CONTAINED V_H19 $P '        contain_links(dest, notes)' '        pass'
+mutant MH14-ABSOLUTE-LINK-KEPT V_H19c $P 'if (not target.startswith(b"/")
+                        and _inside(os.path.normpath' 'if (True
+                        and _inside(os.path.normpath'
+mutant MH15-SYMLINK-PARENT-IS-ABSENT V_H19b $P 'kind = "symlink-parent" if kind == "symlink" else "absent"' 'kind = "absent"'
+# the round-1 reviewer's surviving mutants, adopted verbatim (§11.4.276(D))
+mutant S1-BLIND-COUNTED-AS-PASS V_H10 $S 'if [ "$rc" -eq 0 ]; then' 'if [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; then'
+mutant S4-GITLINK-NOT-INDEXED V_H7 $P '            gitlinks.append((r, oid))
+            entries.append((mode, oid, r))' '            gitlinks.append((r, oid))'
+mutant S7-GIT-CONFIG-NOT-CLEARED V_H11 $S 'LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null)' 'LC_ALL=C)'
+mutant S13-CWD-NOT-THE-EXPORT V_H11 $S '( cd "$base/tree" && exec env -i' '( exec env -i'
 
 echo "test_seam_on_commit: ${pass} pass, ${fail} fail"
 [ "$fail" -eq 0 ]

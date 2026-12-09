@@ -508,6 +508,21 @@ _cpe_compact_excerpts() {
 # text is RIGHT is the review's job, and the review field says what kind of record it is. Tests:
 # ../covenant_reviewed_digests_mutation_test.sh.
 _CPE_DIGEST_FLOOR=" 11.4.305 "
+# _cpe_contained_regular <physical-base> <relative-path> — the one path rule of the reviewed-digest step and of the
+# release seam (round-1 review of the §11.4.305 structural replacement, finding F1: a review file committed as a
+# symbolic link let the seam read bytes the commit does not hold). 0 when <base>/<rel> is a regular file whose physical
+# path equals its lexical path: no symbolic link anywhere from <base> down to the file, so the file lies inside <base>;
+# 1 otherwise (a symbolic link, a path below one, a path with '.', '..' or an empty component, not a regular file).
+# scripts/release/lib/require_independent_digests.sh carries a byte-identical copy (checked by
+# covenant_reviewed_digests_mutation_test.sh, case R0).
+_cpe_contained_regular() {
+    local base="$1" rel="$2" p rp
+    case "/${rel}/" in *"/../"*|*"/./"*|*"//"*) return 1 ;; esac
+    p="${base}/${rel}"
+    if [ ! -f "$p" ] || [ -L "$p" ]; then return 1; fi
+    rp="$(realpath -e -- "$p" 2>/dev/null)" || return 1
+    [ "$rp" = "$p" ]
+}
 _cpe_reviewed_digests() {
     local dpack="${_cpe_lib_dir}/../covenant_reviewed_digests.tsv"
     local engine_repo root_p
@@ -515,6 +530,11 @@ _cpe_reviewed_digests() {
     root_p="$(cd "$root" 2>/dev/null && pwd -P)" || root_p=""
     if [ -z "$engine_repo" ] || [ -z "$root_p" ]; then
         echo "${GATE}: BLIND — reviewed digests could not resolve the engine repository or the root" >&2
+        return 2
+    fi
+    # Path rule (finding F1): a pack that is a symbolic link, lies below one, or is not a regular file is BLIND.
+    if [ -L "$dpack" ] || { [ -e "$dpack" ] && ! _cpe_contained_regular "$engine_repo" scripts/gates/covenant_reviewed_digests.tsv; }; then
+        echo "${GATE}: BLIND — reviewed-digest data pack is not a regular file inside the engine repository (a symbolic link, below one, or not a regular file): $dpack" >&2
         return 2
     fi
     if [ ! -e "$dpack" ]; then
@@ -583,6 +603,11 @@ _cpe_reviewed_digests() {
     # this data pack, must keep at least one canonical-block row and one compact-block row; deleting every row of the
     # anchor is a FAIL, never "no lock". The static floor does not depend on the text it guards.
     local _fl_c=0 _fl_k=0 _fl_b _fl_canon="${engine_repo}/Constitution.md" _fl_text="" _fl_why=""
+    if [ "$root_p" = "$engine_repo" ] && { [ -e "$_fl_canon" ] || [ -L "$_fl_canon" ]; } \
+        && ! _cpe_contained_regular "$engine_repo" Constitution.md; then
+        echo "${GATE}: BLIND — Constitution.md is not a regular file inside the canon repository (a symbolic link, below one, or not a regular file)" >&2
+        return 2
+    fi
     if [ "$root_p" = "$engine_repo" ]; then
         case "$_CPE_DIGEST_FLOOR" in *" ${ANCHOR} "*) _fl_why="§${ANCHOR} is in the engine's static digest floor" ;; esac
         if [ -z "$_fl_why" ] && [ -r "$_fl_canon" ]; then
@@ -611,6 +636,13 @@ _cpe_reviewed_digests() {
     fi
     local canon="${engine_repo}/Constitution.md" i j t h cnt n_files=0 viol=0 dstart dnext dend dtext loc file rel
     local -a nfiles=("Constitution.md") ; for rel in ${hash_owners[@]+"${hash_owners[@]}"}; do nfiles+=("$rel"); done
+    # Path rule (finding F1): every file a locked body is read from is a regular file inside the canon repository.
+    for rel in "${nfiles[@]}"; do
+        if ! _cpe_contained_regular "$root_p" "$rel"; then
+            echo "${GATE}: BLIND — §${ANCHOR}: locked-body file «${rel}» is not a regular file inside the canon repository (a symbolic link, below one, or not a regular file)" >&2
+            return 2
+        fi
+    done
     for i in "${!d_body[@]}"; do
         case "${d_body[$i]}" in
             canonical-block)
@@ -668,12 +700,19 @@ _cpe_reviewed_digests() {
         rp="${d_irp[$i]}"; rf="${engine_repo}/${rp}"
         case "/${rp}/" in *"/../"*|*"/./"*|"//"*)
             echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» must be a plain repository-relative path" >&2; return 2 ;; esac
+        # Path rule (finding F1): the bytes checked must be the bytes the repository holds at that path. A review file
+        # that is a symbolic link, lies below one, or is recorded in the index as anything but a regular file is BLIND.
+        if [ -L "$rf" ] || { [ -e "$rf" ] && ! _cpe_contained_regular "$engine_repo" "$rp"; }; then
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» is a symbolic link, lies below one, or is not a regular file" >&2; return 2
+        fi
         if [ ! -f "$rf" ] || [ ! -r "$rf" ]; then
             echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: the row is labelled independent-review: but its review file «${rp}» does not exist" >&2; return 2
         fi
-        if ! git -C "$engine_repo" ls-files --error-unmatch -- "$rp" >/dev/null 2>&1; then
+        if ! gl="$(git -C "$engine_repo" ls-files -s --error-unmatch -- "$rp" 2>/dev/null)" || [ -z "$gl" ]; then
             echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» is not tracked in the canon repository (or git is unavailable)" >&2; return 2
         fi
+        case "${gl%% *}" in 100644|100755) ;; *)
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» is recorded in the index as mode ${gl%% *}, not as a regular file" >&2; return 2 ;; esac
         rh="$(_cpe_sha256 < "$rf")"
         if [ "$rh" != "${d_irs[$i]}" ]; then
             echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» has sha256 ${rh}, the row records ${d_irs[$i]}" >&2; return 2

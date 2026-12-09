@@ -38,6 +38,22 @@ PACK="$GATES/covenant_reviewed_digests.tsv"
 ENGINE="$GATES/lib/covenant_propagation_engine.sh"
 [ -r "$PACK" ] || { echo "require_independent_digests: BLIND — digest pack not readable: $PACK" >&2; exit 2; }
 [ -r "$ENGINE" ] || { echo "require_independent_digests: BLIND — engine not readable: $ENGINE" >&2; exit 2; }
+# _cpe_contained_regular: byte-identical copy of the path rule in scripts/gates/lib/covenant_propagation_engine.sh
+# (round-1 review of the §11.4.305 structural replacement, finding F1). Every file this seam reads or runs must be a
+# regular file whose physical path equals its lexical path under the physical root (no symbolic link anywhere).
+_cpe_contained_regular() {
+    local base="$1" rel="$2" p rp
+    case "/${rel}/" in *"/../"*|*"/./"*|*"//"*) return 1 ;; esac
+    p="${base}/${rel}"
+    if [ ! -f "$p" ] || [ -L "$p" ]; then return 1; fi
+    rp="$(realpath -e -- "$p" 2>/dev/null)" || return 1
+    [ "$rp" = "$p" ]
+}
+ROOT_P="$(cd -P "$ROOT" 2>/dev/null && pwd)" || { echo "require_independent_digests: BLIND — root not resolvable: $ROOT" >&2; exit 2; }
+for _rel in scripts/gates/covenant_reviewed_digests.tsv scripts/gates/lib/covenant_propagation_engine.sh; do
+    _cpe_contained_regular "$ROOT_P" "$_rel" || {
+        echo "require_independent_digests: BLIND — $_rel is a symbolic link, lies below one, or is not a regular file under $ROOT_P" >&2; exit 2; }
+done
 floor="$(bash -c '. "$1" >/dev/null 2>&1 && printf "%s" "${_CPE_DIGEST_FLOOR-UNSET}"' _ "$ENGINE")"
 if [ "$floor" = "UNSET" ] || [ -z "$floor" ]; then
     echo "require_independent_digests: BLIND — the engine defines no _CPE_DIGEST_FLOOR" >&2; exit 2
@@ -51,6 +67,8 @@ for a in $anchors; do
     case "$a" in 11.4.[0-9]*) ;; *) echo "require_independent_digests: BLIND — malformed anchor «$a»" >&2; exit 2 ;; esac
     w="$GATES/cm_covenant_114_${a##11.4.}_propagation.sh"
     [ -f "$w" ] || { echo "require_independent_digests: BLIND — gate wrapper missing for §$a: $w" >&2; exit 2; }
+    _cpe_contained_regular "$ROOT_P" "scripts/gates/${w##*/}" || {
+        echo "require_independent_digests: BLIND — gate wrapper for §$a is a symbolic link, lies below one, or is not a regular file: $w" >&2; exit 2; }
     out="$(CPE_REQUIRE_INDEPENDENT_DIGESTS=1 bash "$w" --root "$ROOT" 2>&1)"; rc=$?
     n=$((n + 1))
     if [ "$rc" -eq 0 ]; then

@@ -1634,6 +1634,9 @@ else
         _rel_src=0
         bash "$_rel_seam" --repo "$PROJECT_ROOT" --commit "$_rel_checked" --canon "$CONSTITUTION_ROOT" \
             >"$RUN_TMP"/bind_digests.log 2>&1 || _rel_src=$?
+        # every NOTE line of the helper (a submodule not exported, a committed link neutralised) is shown to the
+        # operator, whatever the result (round-1 review of the structural replacement, finding F2)
+        grep -E '^seam_on_commit: NOTE ' "$RUN_TMP"/bind_digests.log 2>/dev/null | sed 's/^/      /'
         case "$_rel_src" in
             0) say "independent-review digests on the release commit: ok (the seam passed on an export of $_rel_checked)" ;;
             3) say "independent-review digests on the release commit: not applicable (a consumer commit with no digest pack and no propagation engine)" ;;
@@ -1656,11 +1659,18 @@ else
             say "[dry-run] push_all_upstreams.sh --apply"
         fi
     else
+        # No push_all_upstreams.sh (a consumer): push exactly the checked commit to the current branch on every
+        # remote, by explicit refspec, never `git push --all` (round-1 review of the structural replacement, finding
+        # F6: --all published every local branch, not the commit step 5/8 checked). Tested by test_release_all.sh BIND11.
         if [ "$DO_IT" -eq 1 ]; then
-            git push --all >/dev/null 2>&1 \
-                || { say "FAILED: push to the upstreams failed"; PUSH_INCOMPLETE=1; }
+            _rel_branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" \
+                || die 1 "HEAD is detached: cannot name the branch to push the release commit $_rel_checked to"
+            for _rel_r in $(git remote); do
+                git push "$_rel_r" "$_rel_checked:refs/heads/$_rel_branch" >/dev/null 2>&1 \
+                    || { say "FAILED: push of $_rel_checked to $_rel_r/$_rel_branch failed"; PUSH_INCOMPLETE=1; }
+            done
         else
-            say "[dry-run] git push --all"
+            say "[dry-run] git push <every remote> <release commit>:refs/heads/<current branch>"
         fi
     fi
 
@@ -1692,8 +1702,11 @@ else
                 || die 1 "tagging failed — see the tagger output above"
         else
             git tag -a "$TAG" -m "$TAG" "$_rel_checked" || die 1 "git tag failed"
-            git push origin "refs/tags/$TAG" \
-                || { git push --tags >/dev/null 2>&1 || { say "FAILED: the tag was created but NOT pushed"; PUSH_INCOMPLETE=1; }; }
+            # exactly this tag to every remote, never `git push --tags` (finding F6: that published every local tag)
+            for _rel_r in $(git remote); do
+                git push "$_rel_r" "refs/tags/$TAG" >/dev/null 2>&1 \
+                    || { say "FAILED: the tag was created but NOT pushed to $_rel_r"; PUSH_INCOMPLETE=1; }
+            done
         fi
         say "tagged $TAG"
     else

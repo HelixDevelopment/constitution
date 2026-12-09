@@ -27,6 +27,15 @@ HLIB="${SEAM_ON_COMMIT_LIB:-$REPO/scripts/release/lib}"           # seam_on_comm
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/release-all-test.XXXXXX")" || exit 1
 trap 'rm -rf "${W:?}"' EXIT
+# CWD GUARD (round-1 review of the §11.4.305 structural replacement, finding F7): every case must run in its own
+# fixture, never in the caller's working directory. The suite therefore runs from an empty directory whose
+# scripts/release.sh and scripts/release/release_all.sh are tripwires; a case that runs a relative release script in
+# the caller's directory fires them, and the check at the end of the suite fails.
+mkdir -p "$W/cwdguard/scripts/release"
+for _tw in scripts/release.sh scripts/release/release_all.sh; do
+    printf '#!/usr/bin/env bash\ntouch %q\nexit 0\n' "$W/cwdguard.TRIPPED" >"$W/cwdguard/$_tw"; chmod +x "$W/cwdguard/$_tw"
+done
+cd "$W/cwdguard" || exit 1
 # A test must never be able to reach a real release platform. An empty HOME hides ~/api_keys.sh, so every
 # publisher reports SKIP (absent token) instead of creating a release on a live repository.
 # The AMBIENT environment must not decide the verdict either (§11.4.6): a host that happens to export
@@ -267,17 +276,17 @@ case "$out" in
     *"[dry-run] POST https://api.gitflic.ru"*) ok "gitflic publish is wired, not a SKIP stub" ;;
     *) bad "gitflic publish is not wired into the plan" ;;
 esac
-if grep -q 'Authorization: token \$tok' scripts/release/release_all.sh; then
+if grep -q 'Authorization: token \$tok' "$SRC"; then
     ok "gitflic uses the 'token' auth scheme with the RESOLVED token (a custom TOKEN_VAR works)"
 else
     bad "gitflic auth scheme is not 'Authorization: token \$tok' — Bearer is rejected and a literal var breaks custom tokens"
 fi
-if grep -q '\${base%/}/project/\$slot/release' scripts/release/release_all.sh; then
+if grep -q '\${base%/}/project/\$slot/release' "$SRC"; then
     ok "gitflic honours the configured api-base (self-hosted GitFlic works)"
 else
     bad "gitflic hardcodes its URL — a configured api-base is ignored"
 fi
-if grep -q '"title": tag' scripts/release/release_all.sh; then
+if grep -q '"title": tag' "$SRC"; then
     ok "gitflic payload uses the tag as title (the service caps title length: 422 at 48 chars)"
 else
     bad "gitflic payload does not derive the title from the tag — a long title gets 422"
@@ -294,22 +303,22 @@ esac
 # GitVerse authenticates with Bearer and — the actual root cause of every earlier failure — REQUIRES this
 # custom media type on every request; without it the service answers 415. Both are pinned so a refactor
 # cannot silently drop the pair and reintroduce the misdiagnosis.
-if grep -q 'Authorization: Bearer \$tok' scripts/release/release_all.sh; then
+if grep -q 'Authorization: Bearer \$tok' "$SRC"; then
     ok "gitverse uses Bearer with the resolved token variable"
 else
     bad "gitverse auth scheme is not Bearer"
 fi
-if grep -q 'application/vnd.gitverse.object+json;version=1' scripts/release/release_all.sh; then
+if grep -q 'application/vnd.gitverse.object+json;version=1' "$SRC"; then
     ok "gitverse sends the REQUIRED Accept media type (its absence is what produced 415)"
 else
     bad "gitverse does not send the required Accept media type — every request will 415"
 fi
-if grep -q 'releases/tags/\$TAG' scripts/release/release_all.sh; then
+if grep -q 'releases/tags/\$TAG' "$SRC"; then
     ok "gitverse probes the tag before creating (GitVerse answers 422 'must not be empty' for a duplicate)"
 else
     bad "gitverse does not probe before creating — a re-run would be misread as a payload failure"
 fi
-if grep -q '415) rec "gitverse:\$slot" FAIL "HTTP 415 — the required' scripts/release/release_all.sh; then
+if grep -q '415) rec "gitverse:\$slot" FAIL "HTTP 415 — the required' "$SRC"; then
     ok "gitverse reports a 415 as a media-type failure, naming the header it needs"
 else
     bad "gitverse does not explain a 415 (the cause must be stated, never guessed at)"
@@ -833,11 +842,12 @@ esac
 # answering "no" aborts and changes nothing
 if command -v script >/dev/null 2>&1; then
     before="$(cd "$F7" && git rev-parse HEAD; cd "$F7" && git tag | tr '\n' ' ')"
-    printf 'n\n' | script -qec "bash scripts/release.sh --release" /dev/null >/tmp/rel_no.txt 2>&1
+    # run in the fixture, never in the caller's directory, and write only under $W (finding F7)
+    ( cd "$F7" && printf 'n\n' | script -qec "bash scripts/release.sh --release" /dev/null ) >"$W/rel_no.txt" 2>&1
     rc=$?
     after="$(cd "$F7" && git rev-parse HEAD; cd "$F7" && git tag | tr '\n' ' ')"
     if [ "$before" = "$after" ]; then ok "answering 'n' changed nothing (no commit, no tag)"; else bad "answering 'n' mutated the repository"; fi
-    case "$(cat /tmp/rel_no.txt 2>/dev/null)" in
+    case "$(cat "$W/rel_no.txt" 2>/dev/null)" in
         *"Proceed? [y/N]"*) ok "the interactive prompt is shown when a terminal IS available" ;;
         *) bad "no prompt was shown even with a terminal" ;;
     esac
@@ -973,6 +983,11 @@ else bad "FS3: step 4/8 did not report 'ok' for the consumer's root (seam run on
 #         on any commit the push stub made (the 7714275e script pushes twice and tagged the first stub commit; only
 #         the binding line of release_all.sh counts as the record, not the similar line the tagger prints)
 #   BIND8 dry run names the binding check
+#   BIND9 a blob of the release commit does not hash to its id (helper exit 2) -> refused, no tag, no push
+#   BIND10 a consumer (release_all.sh linked to a separate Constitution copy), no pack, engine or seam -> step 5/8
+#          says "not applicable" and the push runs
+#   BIND11 fallback push (no push_all_upstreams.sh) -> the remote gets exactly the checked commit on the current branch
+#          and exactly the release tag; a local side branch and a stray tag are not pushed
 # The replace-ref member is not a separate case here: when step 5/8 makes the release commit, its tree comes from the
 # index, so what is committed is what is tagged; when it makes none, the export reads the real objects of HEAD
 # (replace refs off). It is tested by tests/release/test_seam_on_commit.sh H3 and by
@@ -1041,9 +1056,48 @@ bind_cases() { # tag -> V_BIND1..V_BIND8 (0 = expected behaviour)
     d="$W/$t.bind8"; mkbind "$d" clean 0
     BOUT="$(cd "$d" && bash scripts/release/release_all.sh --release --dry-run --no-publish 2>&1)"
     V_BIND8=1; grep -q 'dry-run\] independent-review digests on an export of the release commit' <<<"$BOUT" && V_BIND8=0
+    # BIND9 (round-1 review of the structural replacement, reviewer mutant RA5): a blob of the release commit does not
+    # hash to its id, so the binding seam cannot run (exit 2): refused, no tag, no push
+    d="$W/$t.bind9"; mkbind "$d" clean 0
+    local bo; bo="$(git -C "$d" rev-parse HEAD:rule.md)"
+    python3 -I - "$d/.git/objects/${bo:0:2}/${bo:2}" <<'PY2'
+import os, sys, zlib
+p = sys.argv[1]; data = b"rule v9\n"
+os.chmod(p, 0o644); open(p, "wb").write(zlib.compress(b"blob %d\0" % len(data) + data))
+PY2
+    bind_run "$d"
+    V_BIND9=1; [ "$BRC" -ne 0 ] && [ "$BTAG" = NONE ] && [ "$BPUSHED" = 0 ] \
+        && grep -q 'FAILED (the seam could not run on an export of the release commit' <<<"$BOUT" && V_BIND9=0
+    # BIND10 (reviewer mutant RA2): a consumer at step 5/8. Its release_all.sh is a link to a separate Constitution
+    # copy (the script under test with its library); the consumer commit has no digest pack, no engine and no seam,
+    # and no tag_and_release.sh. Step 5/8 must say "not applicable" and go on; a canonical-root reading would refuse.
+    local cn="$W/$t.canon10"; mkdir -p "$cn/scripts/release/lib"
+    cp "$REPO"/scripts/release/*.sh "$REPO"/scripts/release/*.py "$cn/scripts/release/" 2>/dev/null
+    cp "$SRC" "$cn/scripts/release/release_all.sh"; cp "$HLIB/seam_on_commit.sh" "$HLIB/commit_export.py" "$cn/scripts/release/lib/"
+    d="$W/$t.bind10"; mkfix "$d" "proj-v1.0"; rm -f "${d:?}/scripts/release/release_all.sh" "${d:?}/scripts/release/tag_and_release.sh" \
+        "${d:?}/scripts/release/lib/require_independent_digests.sh"
+    ln -s "$cn/scripts/release/release_all.sh" "$d/scripts/release/release_all.sh"
+    printf 'TAG_PREFIX=proj-v\nCHANGELOG=CHANGELOG.md\nTARGET=github|http://127.0.0.1:9|acme/thing|FIXTURE_TOKEN\n' >"$d/config/release.conf"
+    printf '#!/usr/bin/env bash\ntouch %q\nexit 0\n' "$d.pushed" >"$d/scripts/sync/push_all_upstreams.sh"
+    ( cd "$d" && git add -A && git commit -qm "consumer without pack, engine or seam" ) >/dev/null 2>&1
+    BOUT="$(cd "$d" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; BRC=$?
+    V_BIND10=1; grep -q 'independent-review digests on the release commit: not applicable' <<<"$BOUT" \
+        && ! grep -q 'independent-review digests: FAILED' <<<"$BOUT" && [ -e "$d.pushed" ] && V_BIND10=0
+    # BIND11 (finding F6): no push_all_upstreams.sh, so the fallback pushes. It must push exactly the checked commit to
+    # the current branch, and exactly the release tag: a local side branch and a stray local tag stay local.
+    d="$W/$t.bind11"; mkbind "$d" clean 0; git -C "$d" init -q --bare "$d.remote.git"
+    ( cd "$d" && git rm -q scripts/sync/push_all_upstreams.sh && git commit -qm "no push helper" \
+        && git remote remove alpha && git remote add up "$d.remote.git" && git push -q up main \
+        && git branch side && git tag stray-tag ) >/dev/null 2>&1
+    git -C "$d" checkout -q side; printf 'side only\n' >"$d/side.txt"; git -C "$d" add side.txt; git -C "$d" commit -qm side; git -C "$d" checkout -q main
+    bind_run "$d"; ck="$(bind_checked)"
+    V_BIND11=1; [ "$BRC" -eq 0 ] && [ -n "$ck" ] && [ "$(git -C "$d.remote.git" rev-parse -q --verify refs/heads/main)" = "$ck" ] \
+        && [ "$(git -C "$d.remote.git" rev-parse -q --verify 'refs/tags/helixconstitution-v73.6^{commit}')" = "$ck" ] \
+        && ! git -C "$d.remote.git" rev-parse -q --verify refs/heads/side >/dev/null \
+        && ! git -C "$d.remote.git" rev-parse -q --verify refs/tags/stray-tag >/dev/null && V_BIND11=0
 }
 bind_cases base
-for b in 1 2 3 4 5 6 7 8; do
+for b in 1 2 3 4 5 6 7 8 9 10 11; do
     eval "v=\$V_BIND$b"; [ "$v" -eq 0 ] && ok "BIND$b" || bad "BIND$b"
 done
 # mutants of release_all.sh's binding seam; each must change at least one BIND verdict
@@ -1072,6 +1126,12 @@ if [ -z "${RELEASE_ALL_SKIP_BIND_MUTANTS:-}" ]; then
     bind_mutant MB5-CANON-NEVER-MATCHES V_BIND1 '--commit "$_rel_checked" --canon "$CONSTITUTION_ROOT"' '--commit "$_rel_checked" --canon /'
     bind_mutant MB6-MISSING-SEAM-ACCEPTED V_BIND4 '            4) die 1 "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from the release commit' \
         '            4) say "x"; : 1 "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing from the release commit'
+    # the round-1 reviewer's surviving mutants RA5 and RA2, adopted verbatim (§11.4.276(D)), and the F6 fallback push
+    bind_mutant RA5-COULD-NOT-RUN-READ-AS-PASS V_BIND9 '            0) say "independent-review digests on the release commit: ok' \
+        '            0|2) say "independent-review digests on the release commit: ok'
+    bind_mutant RA2-CANON-ALWAYS-MATCHES V_BIND10 '--commit "$_rel_checked" --canon "$CONSTITUTION_ROOT"' '--commit "$_rel_checked" --canon "$PROJECT_ROOT"'
+    bind_mutant MB7-FALLBACK-PUSHES-ALL V_BIND11 'git push "$_rel_r" "$_rel_checked:refs/heads/$_rel_branch"' 'git push --all "$_rel_r"'
+    bind_mutant MB8-FALLBACK-PUSHES-ALL-TAGS V_BIND11 'git push "$_rel_r" "refs/tags/$TAG"' 'git push --tags "$_rel_r"'
 fi
 
 # ---- review findings: each fix carries a test that FAILS without it -------------------------
@@ -1135,7 +1195,7 @@ else ok "no tag is created when the upstream push fails"; fi
 
 # a JSON body written with print() ends with a newline, and GitVerse rejects that with a misleading
 # 422 "Request body must not be empty" (measured: identical JSON, only the trailing \n differs, 422 vs 201)
-if grep -q 'print(json.dumps(' scripts/release/release_all.sh; then
+if grep -q 'print(json.dumps(' "$SRC"; then
     bad "a payload generator still uses print() — a trailing newline makes GitVerse answer 422"
 else
     ok "no payload generator emits a trailing newline (GitVerse rejects one with a misleading 422)"
@@ -1267,6 +1327,10 @@ else
     bad "record mode reported success but wrote no evidence file"
 fi
 
+# CWD GUARD check (finding F7): no case ran a relative release script in the caller's directory
+if [ -e "$W/cwdguard.TRIPPED" ]; then bad "a case ran a release script in the caller's working directory (cwd guard tripped)"
+else ok "no case ran a release script in the caller's working directory (cwd guard intact)"; fi
+[ -x "$W/cwdguard/scripts/release.sh" ] && ok "cwd guard control: the tripwire is in place" || bad "cwd guard control: tripwire missing"
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

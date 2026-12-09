@@ -24,9 +24,12 @@
 # Exit: 0 the seam passed on the export; 1 the seam refused (any non-zero seam status); 2 could not run (bad
 # arguments, an object missing or not hashing to its id, not enough free space, the index could not be built);
 # 3 not applicable (a consumer commit with neither a digest pack nor the engine); 4 the seam is not a regular file in
-# the commit. The seam's own output passes through. Submodules whose objects are not stored locally are exported as
-# empty directories (as in a clone made without --recursive) and listed on standard error as
-# "seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED <path> <oid>".
+# the commit. A digest-pack or engine path below a committed symbolic link is exit 2 (applicability cannot be decided
+# from the commit), never 3. The seam's own output passes through. Submodules whose objects are not stored locally are
+# exported as empty directories (as in a clone made without --recursive) and listed on standard error as
+# "seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED <path> <oid>". A committed symbolic link whose target leaves the export
+# is written as a regular file holding the link text (commit_export.py, contain_links) and listed as
+# "seam_on_commit: NOTE SYMLINK-NEUTRALISED <path>"; callers forward every NOTE line to the operator.
 # Documentation: docs/scripts/seam_on_commit.md. Tests: tests/release/test_seam_on_commit.sh.
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
@@ -58,6 +61,14 @@ probe="$(python3 -I "$EXPORT_PY" probe --repo "$repo_p" --commit "$COMMIT" \
     --path "$PACK_REL" --path "$ENGINE_REL" --path "$SEAM_REL")" \
     || { echo "seam_on_commit: cannot read commit $COMMIT in $repo_p" >&2; exit 2; }
 kind() { awk -v p="$1" '$2 == p { print $1 }' <<<"$probe"; }
+# a pack or engine path below a committed symlink: the commit cannot say whether it exists, so applicability is not
+# decidable; refuse, never "not applicable" (round-1 review of the structural replacement, finding F4)
+for _p in "$PACK_REL" "$ENGINE_REL"; do
+    if [ "$(kind "$_p")" = symlink-parent ]; then
+        echo "seam_on_commit: $_p lies below a committed symbolic link in commit $COMMIT; applicability cannot be decided from the commit (make the directory a real directory)" >&2
+        exit 2
+    fi
+done
 if [ "$repo_p" != "$canon_p" ] && [ "$(kind "$PACK_REL")" = absent ] && [ "$(kind "$ENGINE_REL")" = absent ]; then
     echo "seam_on_commit: not applicable (commit $COMMIT holds neither a digest pack nor the propagation engine)"
     exit 3
@@ -79,7 +90,7 @@ avail="$(df -Pk -- "$base" 2>/dev/null | awk 'NR == 2 { printf "%d", $4 * 1024 }
 mkdir "$base/tree" || exit 2
 out="$(python3 -I "$EXPORT_PY" export --repo "$repo_p" --commit "$COMMIT" --dest "$base/tree" \
     --index-info "$base/index-info")" || { echo "seam_on_commit: cannot export commit $COMMIT" >&2; exit 2; }
-printf '%s\n' "$out" | awk '$1 == "SUBMODULE-NOT-EXPORTED" { print "seam_on_commit: NOTE " $0 }' >&2
+printf '%s\n' "$out" | awk '$1 == "SUBMODULE-NOT-EXPORTED" || $1 == "SYMLINK-NEUTRALISED" { print "seam_on_commit: NOTE " $0 }' >&2
 # the engine checks review files with `git ls-files --error-unmatch`: give the export an index of exactly the
 # hash-checked paths, in a git directory outside the export (no hooks, no global or system configuration)
 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q --template= --separate-git-dir="$base/gitdir" "$base/tree" \

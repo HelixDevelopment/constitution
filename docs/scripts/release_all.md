@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 22 |
+| Revision | 23 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T22:00:00Z |
+| Last modified | 2026-12-09T23:30:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -74,7 +74,7 @@ stopped.
 | 2 | `COMMIT pending work` | commits anything uncommitted so the tag is cut from a clean tree (a clean tree is a no-op, not an error) | a failing `git add`/`git commit` (1) |
 | 3 | `PREPARE release artifacts` | promotes the changelog's `## Unreleased` heading to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release` for `--production`) and appends a fresh `## Unreleased … development toward <next>` heading; bumps the revision header of every `docs/scripts/*.md` via `scripts/doc_revision_bump.sh`; then runs whichever of the project's tooling exists — `scripts/testing/sync_issues_docs.sh --skip-formats`, `scripts/testing/update_readme_doc_links.sh`, `scripts/run_full_suite.sh --generate-manifest --write`, `scripts/run_full_suite.sh --sync-guide`, one `scripts/testing/export_docs_formats.sh --root` pass (falling back to `sync_issues_docs.sh --skip-trackers`) — **then writes the release log document** `docs/changelogs/<tag>.md` (§11.4.41) from git history via `release_changelog.py --out-dir`, and finally `scripts/testing/update_readme_badges.sh`. The order is deliberate: every step that mutates a §11.4.60 document runs before the export pass, and the badge writer runs last because the twins badge counts fresh `.html`/`.pdf` siblings | nothing — a preparation step that fails prints `WARNING` with the last line of its log and the run continues (the release-log step included) |
 | 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite), which on success **records** `docs/qa/release-evidence/retest-latest.json` naming the retested commit. It also runs the reviewed-digest seam (`scripts/release/lib/require_independent_digests.sh`) on the **working tree**, as an early warning only: the run that binds the release is the one in phase 5. A `--production` run then additionally requires **both** evidence halves (see the `--production` row below) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log`; so does absent or stale FULL-release evidence |
-| 5 | `COMMIT + PUSH the prepared release` | commits the prepared work (and settles the badge row against it), records the release commit's id once, runs the reviewed-digest seam on an **export of that commit** through `scripts/release/lib/seam_on_commit.sh` ([guide](seam_on_commit.md); the working tree, its index flags, replace refs and the caller's environment are not read), then pushes that recorded id through `scripts/sync/push_all_upstreams.sh --apply --sha <id>` (falling back to `git push --all`) | a failing release commit (1); the helper missing beside this script, the seam missing from the release commit, refusing or unable to run (1, before any push or tag); a failing `push_all_upstreams.sh` (1) — a release whose commits are not on every upstream is not released (§11.4.299) |
+| 5 | `COMMIT + PUSH the prepared release` | commits the prepared work (and settles the badge row against it), records the release commit's id once, runs the reviewed-digest seam on an **export of that commit** through `scripts/release/lib/seam_on_commit.sh` ([guide](seam_on_commit.md); the working tree, its index flags, replace refs and the caller's environment are not read; every `NOTE` line of the helper is shown), then pushes that recorded id through `scripts/sync/push_all_upstreams.sh --apply --sha <id>` (without that script: `git push <remote> <id>:refs/heads/<current branch>` for every remote) | a failing release commit (1); the helper missing beside this script, the seam missing from the release commit, refusing or unable to run (1, before any push or tag); a failing `push_all_upstreams.sh` (1) — a release whose commits are not on every upstream is not released (§11.4.299) |
 | 6 | `TAG <tag>` | tags the commit id recorded in phase 5, never whatever HEAD is now: delegates to `scripts/release/tag_and_release.sh --tag <tag> --sha <id>` when present (which also refuses when HEAD is not that commit), else `git tag -a <tag> <id>` plus a push of the tag to `origin` | a dirty tree at tag time unless `--allow-dirty` (1); a failing tagger (1) |
 | 7 | `PUBLISH platform releases` | one `PASS`/`SKIP`/`UNCONFIRMED`/`FAIL` line per target, in config/remote order, filtered by `--platforms`. Every successful create is **read back** before it may be called `PASS` (see "Publish read-back" below) | nothing — a platform `FAIL` is recorded and the run continues, because the tag is already public |
 | 8 | `HANDOVER — open the next development cycle` | ensures the `## Unreleased … development toward <next>` heading exists, commits it, pushes it again | nothing — a failed handover push prints `WARNING` |
@@ -634,8 +634,9 @@ attempt. `--no-publish` prints `publishing disabled (--no-publish)` and publishe
   `curl --data-binary @file`, so quoting cannot be mangled.
 - **Pushing**: `scripts/sync/push_all_upstreams.sh --apply` is the sanctioned path and its failure
   aborts the run (§11.4.299: a release whose commits are not on every upstream is not released).
-  Without that script the fallback is `git push --all`, and a failure there is a `WARNING` rather
-  than an abort — verify upstreams manually in that case.
+  Without that script the fallback pushes exactly the checked release commit to the current branch of
+  every remote (`git push <remote> <id>:refs/heads/<branch>`, never `git push --all`), and a failure
+  there is a `WARNING` rather than an abort — verify upstreams manually in that case.
 - **Delegated steps are advisory except validation**: preparation warnings never stop a release;
   validation failures always do.
 - **No force-push anywhere**, and no history rewrite (§11.4.113).

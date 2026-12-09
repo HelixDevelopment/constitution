@@ -34,6 +34,13 @@
 #   F1-F7                 a review file absent, outside the repository, untracked, changed, without a GO line,
 #                         with a stale digest, or saying NO-GO                       -> rc 2 BLIND
 #   F8                    every row bound to a tracked review file holding its GO line -> rc 0 under the strict switch
+#   F13-F16, P7-P9        a review file that is an absolute link, a link to an ignored file, below a linked directory,
+#                         or indexed as a link; the pack, Constitution.md or a carrier as a link -> rc 2 BLIND
+#                         (round-1 review of the structural replacement, finding F1)
+#   R0                    the release seam's copy of the path rule is byte-identical to the engine's
+#   H5, H6                the release seam with a linked pack or a linked gate wrapper              -> rc 2 BLIND
+#   E1-E3                 end to end through seam_on_commit.sh on a committed sandbox: a bound regular review passes
+#                         (0); an absolute link and a link into an ignored file holding the correct bytes are refused (1)
 #   F9                    one row still producer-recorded, strict                   -> rc 1 REVIEWED-DIGESTS-NOT-INDEPENDENT
 #   F10                   a bound review, then a locked body changed               -> rc 1 REVIEWED-DIGEST-MISMATCH
 #   F11, F12              every row deleted and the pack name removed from the canonical block -> rc 1 (static
@@ -442,6 +449,43 @@ S2="$TMPD/f12"; cp -a "$S" "$S2"
 if plant '_CPE_DIGEST_FLOOR=" 11.4.305 "' '_CPE_DIGEST_FLOOR=" "' "$S2/scripts/gates/lib/covenant_propagation_engine.sh"; then
     run "$S2"; expect "F12 ENGINE-FLOOR-REMOVED" 0
 else fail=$((fail + 1)); echo "FAIL F12 (plant did not apply)"; fi
+# F13-F16, P7-P9 (round-1 review of the §11.4.305 structural replacement, finding F1): the digest step must read only
+# regular files inside the canon repository. Each review file below holds the CORRECT GO lines (the positive control is
+# F8: the same bytes as a regular tracked file are accepted), so only the path decides.
+# F13 the review file is an absolute symbolic link to a host file outside the repository
+S="$TMPD/f13"; build "$S"; H="$(review_file "$S" "../f13host.md" go)"; mkdir -p "$S/docs/reviews"
+ln -s "$TMPD/f13host.md" "$S/$REVF"; git_track "$S" "$REVF"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F13 REVIEW-FILE-ABSOLUTE-LINK" 2 "is a symbolic link"
+# F14 the review file is a tracked relative link to an ignored, untracked file in the working tree (the reviewer's demo)
+S="$TMPD/f14"; build "$S"; H="$(review_file "$S" "ignored/review.md" go)"; mkdir -p "$S/docs/reviews"
+ln -s ../../ignored/review.md "$S/$REVF"; git_track "$S" "$REVF"; printf 'ignored/\n' >>"$S/.git/info/exclude"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F14 REVIEW-FILE-LINK-TO-IGNORED" 2 "is a symbolic link"
+# F15 the review file lies below a symbolic link (docs/reviews links to a host directory)
+S="$TMPD/f15"; build "$S"; mkdir -p "$TMPD/f15host/reviews" "$S/docs"; ln -s "$TMPD/f15host/reviews" "$S/docs/reviews"
+H="$(review_file "$S" "$REVF" go)"; git -C "$S" init -q 2>/dev/null
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F15 REVIEW-FILE-BELOW-LINK" 2 "lies below one"
+# F16 the index records the review file as a symbolic link (mode 120000) while the working tree holds a regular file
+S="$TMPD/f16"; build "$S"; H="$(review_file "$S" "$REVF" go)"; cp "$S/$REVF" "$S/rev.keep"; rm -f -- "${S:?}/$REVF"
+ln -s elsewhere.md "$S/$REVF"; git_track "$S" "$REVF"; rm -f -- "${S:?}/$REVF"; mv "$S/rev.keep" "$S/$REVF"
+set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"; expect "F16 REVIEW-FILE-INDEX-MODE-LINK" 2 "recorded in the index as mode 120000"
+# P7 the data pack is a symbolic link to a copy outside the repository
+S="$TMPD/p7"; build "$S"; mv "$S/$DP" "$TMPD/p7pack.tsv"; ln -s "$TMPD/p7pack.tsv" "$S/$DP"; run "$S"
+expect "P7 PACK-IS-A-LINK" 2 "data pack is not a regular file"
+# P8 Constitution.md is a symbolic link to a copy outside the repository
+S="$TMPD/p8"; build "$S"; mv "$S/Constitution.md" "$TMPD/p8canon.md"; ln -s "$TMPD/p8canon.md" "$S/Constitution.md"; run "$S"
+expect "P8 CONSTITUTION-IS-A-LINK" 2 "Constitution.md is not a regular file"
+# P9 a carrier (CLAUDE.md) is a symbolic link to a copy outside the repository. Measured in round 2: carrier
+# discovery skips the link and its control needle refuses first (BLIND, "missing: CLAUDE.md"), before the locked-body
+# path rule is reached; the path rule is a second line of defence for root carriers. The case requires exit 2 and a
+# message naming the file, whichever of the two guards fires.
+S="$TMPD/p9"; build "$S"; mv "$S/CLAUDE.md" "$TMPD/p9claude.md"; ln -s "$TMPD/p9claude.md" "$S/CLAUDE.md"; run "$S"
+expect "P9 CARRIER-IS-A-LINK" 2 "CLAUDE.md"
+# R0 the release seam carries a byte-identical copy of the path rule
+fnbody() { awk '/^_cpe_contained_regular\(\) \{/{on=1} on{print} on&&/^\}/{exit}' "$1"; }
+RS="$REPO/scripts/release/lib/require_independent_digests.sh"
+if [ -n "$(fnbody "$HERE/lib/covenant_propagation_engine.sh")" ] && [ "$(fnbody "$HERE/lib/covenant_propagation_engine.sh")" = "$(fnbody "$RS")" ]; then
+    pass=$((pass + 1)); echo "PASS R0 PATH-RULE-COPIES-IDENTICAL"
+else fail=$((fail + 1)); echo "FAIL R0 PATH-RULE-COPIES-IDENTICAL (the two _cpe_contained_regular copies differ or are missing)"; fi
 # H1-H4: the release seam (scripts/release/lib/require_independent_digests.sh), run with --root on sandboxes
 SEAM="$REPO/scripts/release/lib/require_independent_digests.sh"
 if [ -f "$SEAM" ]; then
@@ -453,6 +497,32 @@ if [ -f "$SEAM" ]; then
     expect "H3 SEAM-PACK-ABSENT" 2 "digest pack not readable"
     S="$TMPD/h4"; build "$S"; rm -f -- "${S:?}/scripts/gates/cm_covenant_114_305_propagation.sh"; OUT="$(bash "$SEAM" --root "$S" 2>&1)"; RC=$?
     expect "H4 SEAM-WRAPPER-MISSING" 2 "gate wrapper missing"
+    # H5/H6 (finding F1): the release seam refuses a data pack or a gate wrapper that is a symbolic link
+    S="$TMPD/h5"; cp -a "$F8" "$S"; mv "$S/$DP" "$TMPD/h5pack.tsv"; ln -s "$TMPD/h5pack.tsv" "$S/$DP"
+    OUT="$(bash "$SEAM" --root "$S" 2>&1)"; RC=$?; expect "H5 SEAM-PACK-IS-A-LINK" 2 "is a symbolic link, lies below one"
+    S="$TMPD/h6"; cp -a "$F8" "$S"; W305="$S/scripts/gates/cm_covenant_114_305_propagation.sh"; mv "$W305" "$TMPD/h6wrap.sh"; ln -s "$TMPD/h6wrap.sh" "$W305"
+    OUT="$(bash "$SEAM" --root "$S" 2>&1)"; RC=$?; expect "H6 SEAM-WRAPPER-IS-A-LINK" 2 "gate wrapper for §11.4.305 is a symbolic link"
+    # E1-E3 end to end (finding F1): the F8 sandbox COMMITTED with the release seam, checked by seam_on_commit.sh on an
+    # export of the commit. E1 positive control (a bound regular review file): the seam passes (0). E2 the committed
+    # review file is an absolute link to a host file holding the correct bytes; E3 a link into an ignored working-tree
+    # file holding the correct bytes (the reviewer's demo): both refused (1), never a pass.
+    SOC="$REPO/scripts/release/lib/seam_on_commit.sh"
+    e_commit() { # $1 sandbox -> E_C (commit id)
+        mkdir -p "$1/scripts/release/lib"; cp "$SEAM" "$1/scripts/release/lib/"
+        git -C "$1" -c user.email=t@t -c user.name=t add -A >/dev/null 2>&1
+        git -C "$1" -c user.email=t@t -c user.name=t commit -qm sandbox >/dev/null 2>&1; E_C="$(git -C "$1" rev-parse HEAD)"
+    }
+    S="$TMPD/e1"; cp -a "$F8" "$S"; e_commit "$S"; OUT="$(bash "$SOC" --repo "$S" --commit "$E_C" --canon "$S" 2>&1)"; RC=$?
+    expect "E1 COMMITTED-BOUND-REVIEW-PASSES" 0 "the seam passed on an export"
+    S="$TMPD/e2"; cp -a "$F8" "$S"; cp "$S/$REVF" "$TMPD/e2host.md"; rm -f -- "${S:?}/$REVF"; ln -s "$TMPD/e2host.md" "$S/$REVF"; e_commit "$S"
+    OUT="$(bash "$SOC" --repo "$S" --commit "$E_C" --canon "$S" 2>&1)"; RC=$?
+    expect "E2 COMMITTED-ABSOLUTE-LINK-REFUSED" 1 "NOTE SYMLINK-NEUTRALISED $REVF"
+    S="$TMPD/e3"; cp -a "$F8" "$S"; mkdir -p "$S/ignored"; mv "$S/$REVF" "$S/ignored/review.md"; printf 'ignored/\n' >>"$S/.git/info/exclude"
+    ln -s ../../ignored/review.md "$S/$REVF"; e_commit "$S"
+    [ -z "$(git -C "$S" ls-files ignored)" ] && [ "$(sha256sum <"$S/$REVF" | cut -d' ' -f1)" = "$(sha256sum <"$F8/$REVF" | cut -d' ' -f1)" ] \
+        || { fail=$((fail + 1)); echo "FAIL E3 precondition (the ignored target is tracked or its bytes differ)"; }
+    OUT="$(bash "$SOC" --repo "$S" --commit "$E_C" --canon "$S" 2>&1)"; RC=$?
+    expect "E3 COMMITTED-LINK-TO-IGNORED-REFUSED" 1 "the seam refused"
 else fail=$((fail + 1)); echo "FAIL H1-H4 (the release seam script is missing: $SEAM)"; fi
 
 # V1-V7 and VM1-VM4: the release step itself. H5 used to grep release_all.sh for the seam's name, and the round-2

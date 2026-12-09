@@ -1100,6 +1100,68 @@ chk "C70 the seam moved HEAD (precondition)" "$([ "$MOVED" != "$REL" ] && git -C
 chk "C70 HEAD moved after the seam: exit 0" "$RC" 0
 chk "C70 r1 tag peels to the checked commit" "$(rtag r1)" "$REL"; chk "C70 r2 tag peels to the checked commit" "$(rtag r2)" "$REL"
 chk "C70 r1 main is the checked commit" "$(rmain r1)" "$REL"; chk "C70 r2 main is the checked commit" "$(rmain r2)" "$REL"
+# C71 (round-1 review of the §11.4.305 structural replacement, finding F2): the helper's NOTE lines reach the
+# operator. The release commit holds a gitlink with no local store and a committed link to a host file; the stub seam
+# passes, so the tag is created, and both NOTE lines are printed with an INFO prefix. C71m: the same with the NOTE
+# forwarding line removed from a copy of the script (the mutant must lose both lines).
+c71() { # $1 case
+  canon60 "$1" pass; printf 'host\n' >"$W/$1.host.txt"; ln -s "$W/$1.host.txt" "$D/w/hostlink"; mkdir -p "$D/w/sub"
+  ( cd "$D/w" && "${G[@]}" add hostlink && "${G[@]}" update-index --add --cacheinfo "160000,$(git rev-parse HEAD),sub" \
+      && "${G[@]}" commit -q -m "gitlink and link" ); REL="$(git -C "$D/w" rev-parse HEAD)"; run; S="$S60"
+}
+c71 c71
+chk "C71 a gitlink with no store and a host link: exit 0" "$RC" 0
+case "$OUT" in *"INFO seam_on_commit: NOTE SUBMODULE-NOT-EXPORTED sub"*) ok "C71 the SUBMODULE-NOT-EXPORTED note reaches the operator" ;;
+  *) bad "C71 the SUBMODULE-NOT-EXPORTED note is not shown" ;; esac
+case "$OUT" in *"INFO seam_on_commit: NOTE SYMLINK-NEUTRALISED hostlink"*) ok "C71 the SYMLINK-NEUTRALISED note reaches the operator" ;;
+  *) bad "C71 the SYMLINK-NEUTRALISED note is not shown" ;; esac
+c71m="$W/tag_and_release.c71m.sh"
+if python3 -I - "$S60" "$c71m" <<'PY71'
+import sys
+s, d = sys.argv[1:3]; t = open(s, encoding="utf-8").read()
+old = "     printf '%s\\n' \"$_tar_sout\" | grep -E '^seam_on_commit: NOTE ' | sed 's/^/INFO /' || true\n"
+if t.count(old) != 1: sys.exit(1)
+open(d, "w", encoding="utf-8").write(t.replace(old, ""))
+PY71
+then
+  _s60k="$S60"; S60="$c71m"; c71 c71m; S60="$_s60k"; S="$S60"
+  case "$OUT" in *"NOTE SUBMODULE-NOT-EXPORTED"*|*"NOTE SYMLINK-NEUTRALISED"*) bad "C71m mutant (NOTE forwarding removed) survives" ;;
+    *) ok "C71m mutant (NOTE forwarding removed) killed: no NOTE line reaches the operator" ;; esac
+else bad "C71m: the plant did not apply"; fi
+# C72 (round-1 review of the §11.4.305 structural replacement, F3: "not run: tag_and_release.sh with 0|2)"): a blob of
+# the release commit does not hash to its id, so the helper cannot export the commit and exits 2. The script must abort
+# with "could not run", tag nothing and push nothing. C72m: the same with the inner case widened to 0|2) in a copy of
+# the script (the exit-2 status read as a pass); the mutant must tag.
+c72() { # $1 case
+  canon60 "$1" pass
+  ( cd "$D/w" && printf 'rule v1\n' >rule.md && "${G[@]}" add rule.md && "${G[@]}" commit -q -m v1 ); REL="$(git -C "$D/w" rev-parse HEAD)"
+  local bo; bo="$(git -C "$D/w" rev-parse HEAD:rule.md)"
+  python3 -I - "$D/w/.git/objects/${bo:0:2}/${bo:2}" <<'PY72'
+import os, sys, zlib
+p = sys.argv[1]; data = b"rule v9\n"
+os.chmod(p, 0o644); open(p, "wb").write(zlib.compress(b"blob %d\0" % len(data) + data))
+PY72
+  run; S="$S60"
+}
+c72 c72
+chk "C72 an object of the release commit does not hash to its id: exit 1" "$RC" 1
+chk "C72 r1 has no tag" "$(rtag r1)" -; chk "C72 r1 main not pushed" "$(rmain r1)" "$BASE"
+case "$OUT" in *"ABORT independent-review digests: FAILED (the seam could not run on an export of $REL, exit 2)"*)
+  ok "C72 the abort says the seam could not run (exit 2)" ;; *) bad "C72 no 'could not run' abort" ;; esac
+c72m="$W/tag_and_release.c72m.sh"
+if python3 -I - "$S60" "$c72m" <<'PY72M'
+import sys
+s, d = sys.argv[1:3]; t = open(s, encoding="utf-8").read()
+old = "       0) printf 'INFO independent-review digests: ok (the seam passed on an export of %s)\\n' \"$SHA\" ;;\n"
+new = "       0|2) printf 'INFO independent-review digests: ok (the seam passed on an export of %s)\\n' \"$SHA\" ;;\n"
+if t.count(old) != 1: sys.exit(1)
+open(d, "w", encoding="utf-8").write(t.replace(old, new))
+PY72M
+then
+  _s60k="$S60"; S60="$c72m"; c72 c72m; S60="$_s60k"; S="$S60"
+  if [ "$RC" -ne 1 ] || [ "$(rtag r1)" != - ]; then ok "C72m mutant (exit 2 read as a pass) killed: rc $RC, r1 tag $(rtag r1)"
+  else bad "C72m mutant (exit 2 read as a pass) survives"; fi
+else bad "C72m: the plant did not apply"; fi
 # C53 (round 12, F1 of the round-11 review): the network-spawn gate (tests/release/channel_census.py netgate) over
 # this copy of the script and the helper library it loads: every network child goes through rc_net and every command
 # is classified by its syntax alone (an unclassified command word is a finding; round 13: not a proof of default
