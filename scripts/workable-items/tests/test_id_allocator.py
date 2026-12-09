@@ -460,18 +460,25 @@ class IdAllocatorTest(unittest.TestCase):
     # controls are test_sibling_worktree_uncommitted_db_counts and test_rv3_*.
 
     def test_member_stale_prunable_path_is_not_read(self):
-        # round-1 E8 / round-2 S2: a worktree removed without `git worktree prune`, an unrelated
-        # directory (other schema) recreated at that path: not a member, never opened.
+        # round-1 E8 / round-2 S2: a worktree removed without `git worktree prune` is never opened.
+        # Path gone: proven not a member (next 0). An unrelated directory (other schema) recreated
+        # at that path, no .git link: review round 4 N4, operator-pending conservative default
+        # (revision 5) -- CANNOT TELL (a `git worktree repair` could revive it), BLIND, never read.
         wt = os.path.join(self.fx.root, "wt2")
         self.g("worktree", "add", "-q", "-b", "v2", wt, "main")
         _rmtree(wt)
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
         os.makedirs(os.path.join(wt, "docs"))
         con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
         con.execute("create table items (id integer, name text)")
         con.commit()
         con.close()
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
         p = self.fx.tool("next")
-        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("no .git link", p.stderr)
+        self.assertNotIn("database copy", p.stderr)   # the foreign copy (no atm_id column) was never opened
 
     def test_member_requires_same_common_dir(self):
         # A registered, non-prunable path that now holds a DIFFERENT repository: not a member.
@@ -1099,6 +1106,338 @@ class Round4Test(unittest.TestCase):
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         after = run(["git", "cat-file", "-e", dbblob], cl, nolazy, check=False).returncode
         self.assertNotEqual(after, 0, "the tool fetched a missing object")
+
+
+class Round5Test(unittest.TestCase):
+    """Review round 4 (rv-idalloc-r4) -> round 5 (the last of R_max 5). One test per finding and
+    per enumerated member of the class 'content a source skips' (docs/findings/
+    id_allocator_convergence_round5.md): N1 every blob is read whatever its bytes (binary,
+    UTF-16/32, compressed containers, markup-split runs, PDF Flate streams), and a container that
+    cannot be expanded is CANNOT READ (partial, never 'free'); N2 the reviewer survivors RY5,
+    RY15 (ported), RY17, RY18, RY23, RY26 and the admitted-untested branches; N3 an empty --id;
+    N4 a registered path with no .git link is CANNOT TELL; N7 an argument a command does not take
+    is a usage error."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    add_sibling = IdAllocatorTest.add_sibling
+    _module = IdAllocatorTest._module
+    _with_env = IdAllocatorTest._with_env
+
+    def track(self, rel, data: bytes, msg="tracked"):
+        path = os.path.join(self.fx.repo, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", msg)
+
+    def assert_used(self, n, where=None):
+        p = self.fx.tool("check", f"CON-{n}")
+        self.assertEqual(p.returncode, 1, f"CON-{n}: " + p.stdout + p.stderr)
+        if where:
+            self.assertIn(where, p.stdout)
+
+    def assert_free(self, n):
+        p = self.fx.tool("check", f"CON-{n}")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, f"CON-{n}: free"), p.stderr)
+
+    # ---- N1: content a source skipped
+
+    def test_r5_tracked_sqlite_copy_at_other_path_is_read(self):
+        # N1 live shape: a tracked SQLite file at a path other than --db-path (docs/custody.db)
+        x = os.path.join(self.fx.repo, "docs", "backup.db")
+        write_db(x, [("CON-900", "only in a backup copy", "b")])
+        with open(x, "rb") as fh:
+            self.assertIn(b"\0", fh.read(8000))  # precondition: binary by git's rule
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "a backup copy")
+        self.assert_used(900, "tree:docs/backup.db")
+        self.assert_free(908)   # negative control
+
+    def test_r5_binary_window_mention_is_read(self):
+        # RY15 witness: a mention, then a NUL at byte 112 (binary by git's 8000-byte rule)
+        self.track("f.bin", b"see CON-444\n" + b"x" * 100 + b"\0" + b"y" * 10)
+        self.assert_used(444)
+        # a mention AFTER the NUL as well
+        self.track("g.bin", b"\0" * 9000 + b" CON-445 ")
+        self.assert_used(445)
+
+    def test_r5_wide_encodings_are_read(self):
+        for n, enc in ((901, "utf-16"), (902, "utf-16-be"), (903, "utf-16-le"), (909, "utf-32"),
+                       (910, "utf-32-be")):
+            with self.subTest(enc=enc):
+                self.track(f"w{n}.txt", f"wide text CON-{n} here\n".encode(enc))
+                self.assert_used(n)
+        self.assert_free(904)   # negative control
+
+    def test_r5_wide_mention_at_end_of_blob_is_read(self):
+        # found by the round-5 class enumeration: big-endian text whose LAST character is the
+        # last digit; read one byte on, the final code unit is incomplete and must be padded
+        for n, enc in ((922, "utf-16-be"), (923, "utf-32-be"), (924, "utf-16-le"), (925, "utf-32-le")):
+            with self.subTest(enc=enc):
+                self.track(f"e{n}.txt", f"x CON-{n}".encode(enc))
+                self.assert_used(n)
+
+    def test_r5_compressed_containers_are_read(self):
+        import bz2
+        import gzip
+        import io
+        import lzma
+        import zipfile
+        pad = b"filler text " * 64   # so every compressor really compresses (xz stores short text raw)
+        for rel, data, needle in (("c.gz", gzip.compress(pad + b"gz text CON-911\n"), b"CON-911"),
+                                  ("c.bz2", bz2.compress(pad + b"bz2 text CON-912\n"), b"CON-912"),
+                                  ("c.xz", lzma.compress(pad + b"xz text CON-913\n"), b"CON-913")):
+            self.assertNotIn(needle, data)   # precondition: the raw bytes do not hold the id
+            self.track(rel, data)
+        z = io.BytesIO()
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+            # a .docx shape: XML in a zip, the id split across two text runs
+            zf.writestr("word/document.xml",
+                        "<w:p><w:r><w:t>see CON-9</w:t></w:r><w:r><w:t>14</w:t></w:r></w:p>")
+        self.track("c.docx", z.getvalue())
+        inner = io.BytesIO()
+        with zipfile.ZipFile(inner, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("n.txt", "nested CON-915\n")
+        self.track("c.zip.gz", gzip.compress(inner.getvalue()))   # a zip inside a gzip
+        for n in (911, 912, 913, 914, 915):
+            with self.subTest(n=n):
+                self.assert_used(n)
+        self.assert_free(916)   # negative control
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_r5_zstd_container_is_read(self):
+        try:
+            from compression import zstd
+        except ImportError:
+            self.skipTest("this Python has no compression.zstd (a zstd blob is CANNOT READ there)")
+        # the pad repeats both halves of the id, so the compressor writes the id as back-references
+        # and the raw bytes do not hold it (checked below)
+        data = zstd.compress(b"filler text CON-9x 17y " * 64 + b"zstd text CON-917\n")
+        self.assertNotIn(b"CON-917", data)   # precondition: the raw bytes do not hold the id
+        self.track("c.zst", data)
+        self.assert_used(917)
+        self.assert_free(918)   # negative control
+
+    def test_r5_pdf_flate_stream_is_read(self):
+        import zlib
+        body = zlib.compress(b"BT /F1 12 Tf (CON-917) Tj ET")
+        pdf = (b"%PDF-1.4\n1 0 obj\n<< /Length " + str(len(body)).encode() +
+               b" /Filter /FlateDecode >>\nstream\n" + body + b"\nendstream\nendobj\n%%EOF\n")
+        self.track("d.pdf", pdf)
+        self.assert_used(917)
+
+    def test_r5_markup_split_mention_is_read(self):
+        self.track("p.html", b"<p>item CON-9<span>18</span> and <b>CON-919</b></p>\n")
+        self.assert_used(918)
+        self.assert_used(919)
+
+    def test_r5_unreadable_container_is_partial(self):
+        # a gzip header with a body that cannot be expanded: its content is CANNOT READ
+        self.track("bad.gz", b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\x03 CON-951 not a deflate stream")
+        self.assert_used(951)                                   # the raw bytes are still read
+        p = self.fx.tool("check", "CON-950")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)  # not found: UNKNOWN, never free
+        self.assertIn("UNKNOWN", p.stdout)
+        self.assertIn("bad.gz", p.stderr)
+        p = self.fx.tool("next", "--json")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertEqual(self.fx.tool("reserve").returncode, 2)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+        p = self.fx.tool("check", "CON-950", "--json")
+        j = json.loads(p.stdout)
+        self.assertTrue(j["partial"])
+        self.assertEqual([u["path"] for u in j["contents_unreadable"]], ["tree:bad.gz"])
+        self.assertEqual(self.fx.tool("audit").returncode, 1)   # a collision is still found
+        self.g("branch", "-D", "vehicle/a")
+        self.assertEqual(self.fx.tool("audit").returncode, 2)   # none found: UNKNOWN
+
+    def test_r5_unsupported_archive_is_partial(self):
+        self.track("a.7z", b"7z\xbc\xaf\x27\x1c\x00\x04 some 7z bytes")
+        self.assertEqual(self.fx.tool("next").returncode, 2)
+
+    def test_r5_expansion_budget(self):
+        import gzip
+        mod = self._module()
+        mod.MAX_EXPANDED = 1000
+        with self.assertRaises(mod.Unreadable):
+            list(mod.texts(gzip.compress(b"a" * 5000)))
+        mod.MAX_EXPANDED = 10000
+        self.assertTrue(any(b"a" * 5000 in t for t in mod.texts(gzip.compress(b"a" * 5000))))
+
+    def test_r5_expansion_depth(self):
+        import gzip
+        mod = self._module()
+        data = b"deep CON-920"
+        for _ in range(mod.MAX_DEPTH):
+            data = gzip.compress(data)
+        self.assertTrue(any(b"CON-920" in t for t in mod.texts(data)))
+        with self.assertRaises(mod.Unreadable):           # one level more than the tool expands
+            list(mod.texts(gzip.compress(data)))
+
+    def test_r5_wide_commit_message_is_read(self):
+        tree = self.g("rev-parse", "HEAD^{tree}")
+        head = self.g("rev-parse", "HEAD")
+        hdr = (f"tree {tree}\nparent {head}\nauthor t <t@example.invalid> 0 +0000\n"
+               f"committer t <t@example.invalid> 0 +0000\n\n").encode()
+        body = hdr + "wide CON-921 subject\n".encode("utf-16-le")
+        p = subprocess.run(["git", "hash-object", "-t", "commit", "--literally", "-w", "--stdin"],
+                           cwd=self.fx.repo, env=self.fx.env, input=body, stdout=subprocess.PIPE)
+        self.g("update-ref", "refs/heads/wide", p.stdout.decode().strip())
+        self.assert_used(921, "commit:")
+
+    # ---- N2: reviewer survivors of round 4 (RY5, RY17, RY18, RY23, RY26) and their witnesses
+
+    def test_r5_ry26_unreadable_registrations_is_blind(self):
+        wt = self.add_sibling("wt2", "v2", rows=(("CON-612", "wt only", "x"),))
+        adm = os.path.join(self.fx.repo, ".git", "worktrees")
+        os.chmod(adm, 0)
+        try:
+            p = self.fx.tool("check", "CON-612")
+            q = self.fx.tool("next")
+        finally:
+            os.chmod(adm, 0o755)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("cannot be listed", p.stderr)
+        self.assertEqual((q.returncode, q.stdout), (2, ""), q.stderr)
+        self.assertTrue(os.path.isdir(wt))
+
+    def test_r5_ry2_twenty_digit_given_id_is_usage(self):
+        # RY2 (length bound plus one): 10^19 has 20 digits, one more than 2^63-1
+        mod = self._module()
+        self.assertIsNone(mod.parse_digits("1" + "0" * 19))
+        for args in (("check", "CON-1" + "0" * 19), ("reserve", "--id", "CON-1" + "0" * 19)):
+            with self.subTest(args=args):
+                p = self.fx.tool(*args)
+                self.assertEqual((p.returncode, p.stdout), (64, ""), p.stderr)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+
+    def test_r5_ry23_id_zero_is_usage(self):
+        for args in (("check", "CON-0"), ("check", "CON-000"), ("reserve", "--id", "CON-0")):
+            with self.subTest(args=args):
+                p = self.fx.tool(*args)
+                self.assertEqual((p.returncode, p.stdout), (64, ""), p.stderr)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+        self.assertEqual(self.fx.tool("check", "CON-1").returncode, 1)   # the lower bound itself
+
+    def test_r5_ry18_stash_index_commit_is_read(self):
+        f = os.path.join(self.fx.repo, "s.txt")
+        with open(f, "w") as fh:
+            fh.write("plain\n")
+        self.g("add", "s.txt")
+        self.g("commit", "-q", "-m", "s")
+        with open(f, "w") as fh:
+            fh.write("staged CON-321\n")
+        self.g("add", "s.txt")
+        with open(f, "w") as fh:
+            fh.write("working without it\n")
+        self.g("stash", "-q")
+        self.assert_used(321, "tree:s.txt")
+
+    def test_r5_ry17_unborn_worktree_head_is_not_a_tip(self):
+        orph = os.path.join(self.fx.root, "orph")
+        self.g("worktree", "add", "-q", "--orphan", "-b", "orph", orph)
+        self.assertIn("HEAD " + "0" * 40, self.g("worktree", "list", "--porcelain"))  # precondition
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_r5_ry5_reserve_takes_the_bound_itself(self):
+        b = self.g("hash-object", "-w", "--stdin", input="r")
+        self.g("update-ref", f"refs/workable-items/reserved/CON-{2**63 - 2}", b)
+        p = self.fx.tool("reserve")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, f"CON-{2**63 - 1}"), p.stderr)
+        p = self.fx.tool("reserve")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)   # nothing left
+
+    # ---- N2: admitted-untested branches
+
+    def test_r5_no_top_level_is_blind(self):
+        wt = self.add_sibling("wt2", "v2", rows=(("CON-640", "bare-config worktree", "b"),))
+        self.g("config", "extensions.worktreeConfig", "true")
+        self.g("config", "--worktree", "core.bare", "true", cwd=wt)
+        rc = run(["git", "-C", wt, "rev-parse", "--show-toplevel"], self.fx.root, self.fx.env,
+                 check=False).returncode
+        self.assertNotEqual(rc, 0)   # precondition: git reports no top level there
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"))
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("no top level", p.stderr)
+
+    def test_r5_internal_error_is_blind(self):
+        mod = self._module()
+        def boom(*a, **k):
+            raise RuntimeError("synthetic")
+        mod.scan_repo = boom
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = mod.main(["next", "--repo", self.fx.repo])
+        self.assertEqual((rc, out.getvalue()), (2, ""))
+        self.assertIn("internal error", err.getvalue())
+
+    def test_r5_half_written_registration(self):
+        adm = os.path.join(self.fx.repo, ".git", "worktrees", "half")
+        os.makedirs(adm)
+        half = os.path.join(self.fx.root, "half")
+        with open(os.path.join(adm, "gitdir"), "w") as fh:
+            fh.write(os.path.join(half, ".git") + "\n")
+        # only the gitdir file, its path absent: git lists it prunable; proven not a member
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        # the path and its .git link present, no HEAD yet: git fails there -> cannot tell
+        os.makedirs(half)
+        with open(os.path.join(half, ".git"), "w") as fh:
+            fh.write("gitdir: " + adm + "\n")
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("half", p.stderr)
+
+    def test_r5_stray_file_in_registrations_is_ignored(self):
+        self.add_sibling("wt2", "v2")
+        with open(os.path.join(self.fx.repo, ".git", "worktrees", "stray"), "w") as fh:
+            fh.write("x")
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-031"), p.stderr)
+
+    def test_r5_huge_digit_reservation_names_on_reftable(self):
+        rt = os.path.join(self.fx.root, "rt")
+        run(["git", "clone", "-q", "--ref-format=reftable", self.fx.repo, rt], self.fx.root,
+            self.fx.env)
+        g = lambda *a, i=None: run(["git", *a], rt, self.fx.env, input=i).stdout.strip()   # noqa: E731
+        self.assertEqual(g("rev-parse", "--show-ref-format"), "reftable")  # precondition
+        b = g("hash-object", "-w", "--stdin", i="r")
+        g("update-ref", "refs/workable-items/reserved/CON-" + "0" * 400 + "7", b)
+        p = run([sys.executable, TOOL, "check", "CON-7"], rt, self.fx.env, check=False)
+        self.assertEqual((p.returncode, p.stdout.strip()), (1, "CON-007: USED (reserved)"), p.stderr)
+        g("update-ref", "refs/workable-items/reserved/CON-" + "9" * 400, b)
+        p = run([sys.executable, TOOL, "next"], rt, self.fx.env, check=False)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("above 2^63-1", p.stderr)
+
+    # ---- N3 and N7: arguments
+
+    def test_r5_empty_id_is_usage(self):
+        for args in (("reserve", "--id", ""), ("reserve", "--id="), ("check", ""), ("check", "--id", "")):
+            with self.subTest(args=args):
+                p = self.fx.tool(*args)
+                self.assertEqual((p.returncode, p.stdout), (64, ""), p.stderr)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+
+    def test_r5_argument_a_command_does_not_take_is_usage(self):
+        for args in (("next", "CON-999"), ("audit", "CON-5"), ("reserve", "CON-50"),
+                     ("next", "--id", "CON-50"), ("audit", "--id", "CON-50"),
+                     ("next", "--purpose", "x"), ("check", "CON-50", "--purpose", "x")):
+            with self.subTest(args=args):
+                p = self.fx.tool(*args)
+                self.assertEqual((p.returncode, p.stdout), (64, ""), p.stderr)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+        # controls: the forms the commands do take
+        self.assertEqual(self.fx.tool("check", "--id", "CON-50").returncode, 0)
+        self.assertEqual(self.fx.tool("reserve", "--id", "CON-50", "--purpose", "x").returncode, 0)
 
 
 if __name__ == "__main__":

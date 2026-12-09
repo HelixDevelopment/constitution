@@ -1,6 +1,6 @@
 # Findings — index
 
-**Revision:** 8
+**Revision:** 9
 **Last modified:** 2026-12-09T12:21:07Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**15 documents.**
+**16 documents.**
 
 | Document | What it holds |
 | --- | --- |
@@ -17,6 +17,7 @@ nothing here is invented (§11.4.6).
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
 | [Id allocator review convergence: round 3 (structural round)](id_allocator_convergence_round3.md) | Round-1 E8 and round-2 S2 are one class (membership of the database-copy source set) and F5 reappeared; revision 3 closes both class-wide. |
 | [Id allocator review convergence: round 4 (structural round)](id_allocator_convergence_round4.md) | Classes (a) membership and (b) the int64 id domain reappeared for the third time; revision 4 replaces them with a three-outcome membership predicate, one bounded digit parser and NUL- or length-framed git output. |
+| [Id allocator review convergence: round 5 (last round of the budget)](id_allocator_convergence_round5.md) | N1 is the first member of the class "content a source skips"; revision 5 reads every blob in every view it can decode, an unexpandable container is CANNOT READ, and the class is enumerated member by member. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
 | [Generated-artefact churn — causal chains and the single-writer gate](generated_artifacts_churn_2026-12-08.md) | Which of the audit's "generated" files really have a writer, the export-twin churn the audit missed, and the decidable gate that enforces cause-in-the-same-commit. |

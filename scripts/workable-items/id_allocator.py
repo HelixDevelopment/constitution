@@ -29,8 +29,16 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
     worktree and of every MEMBER worktree; plus every --db given (explicit, by design).
   - commit objects (message AND headers, read raw through git cat-file --batch, so no byte of a
     message ends a record early) of every commit reachable from a tip.
-  - tracked text of every tip tree and of every tip that names a blob (each distinct blob read
-    once; a blob with a NUL byte in its first 8000 bytes is binary and skipped).
+  - EVERY blob of every tip tree and every tip that names a blob, whatever its bytes (each
+    distinct blob read once). A mention only ever BLOCKS a number, so reading more never makes an
+    answer wrong; nothing is skipped as binary. Views read per blob (texts()): the raw bytes
+    (binary files and SQLite copies at any path included); with a NUL byte, the UTF-16 and UTF-32
+    text at every alignment; with markup, the text with tags removed (an id split across XML or
+    HTML runs); and, for a container, all of this for its expanded content: gzip, bzip2, xz,
+    zstd (Python 3.14), zip (.docx/.xlsx/.odt/.jar), PDF Flate streams, up to MAX_DEPTH nested
+    levels and MAX_EXPANDED bytes per blob. A container that cannot be expanded (damaged, 7z,
+    encrypted, too large or too deep) is CANNOT READ (see below). Commit and tag texts get the
+    same views.
   - annotated tag messages (every tag object reachable from a ref, tag chains followed).
   - ref names (every ref, including names under refs/workable-items/reserved/ that are not
     exactly <PREFIX>-<N>, such as CON-0540.bak).
@@ -39,14 +47,18 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
 MEMBERSHIP (three outcomes for every OTHER registered worktree; see member_worktrees)
   member       git, run inside the listed path, reports this repository's common directory and
                that path as its top level: its working-tree database copy is read.
-  not a member PROVEN: a bare entry; a prunable entry whose path is absent or holds no .git link;
-               a path where git reports another common directory or another top level.
+  not a member PROVEN: a bare entry; a prunable entry whose path is absent; a path where git
+               reports another common directory or another top level.
   cannot tell  everything else: a registered, not prunable path that is absent (a locked worktree
                on a drive that is not mounted), a path that cannot be examined (permissions),
-               git failing inside the path (dubious ownership, unreadable .git link), and a
-               registration that `git worktree list` does not list (unreadable or removed gitdir
-               file). `next` and `reserve` are BLIND (exit 2); `check` and `audit` give a found
-               result (exit 1) and otherwise UNKNOWN (exit 2). Never "free".
+               a prunable path that is present but holds no .git link (`git worktree repair`
+               could revive it: a conservative default of revision 5, reversible, awaiting
+               operator confirmation), git failing inside the path (dubious ownership,
+               unreadable .git link, no top level), and a registration that `git worktree list`
+               does not list (unreadable or removed gitdir file). `next` and `reserve` are BLIND
+               (exit 2); `check` and `audit` give a found result (exit 1) and otherwise UNKNOWN
+               (exit 2). Never "free". CANNOT READ (a container whose content cannot be
+               expanded) has the same three answers.
 
 ID DOMAIN  Ids are numbers 1 .. 2^63-1 (the engine's nextID uses int64). Every digit run is bounded
   by parse_digits BEFORE int() (leading zeros dropped, more than 19 significant digits is above
@@ -73,8 +85,10 @@ RESERVATION
 USAGE
   id_allocator.py next    [--repo DIR] [--prefix CON] [--db-path REL] [--db FILE ...] [--json]
   id_allocator.py reserve [same] [--purpose TEXT] [--id ID]
-  id_allocator.py check   ID [same]
+  id_allocator.py check   ID [same]       (or check --id ID)
   id_allocator.py audit   [same]          ids that name two different items across database copies
+  An argument a command does not take (a positional ID on next/audit/reserve, --id on next/audit,
+  --purpose on anything but reserve) is a usage error, never ignored. An empty ID is a usage error.
 
 `next` does NOT reserve: its answer is advisory and another allocator may take the number
 first. Only `reserve` makes a number yours.
@@ -86,11 +100,15 @@ EXIT  0 ok (next/reserve printed an id; check: the id is free; audit: no collisi
         partial clone, a database copy that cannot be read or has no items.atm_id column, a
         database path that is a symbolic link or cannot be examined, an id above 2^63-1 in a
         database or reservation, no free id left in the domain, reserve lost MAX_RACE_RETRIES
-        reservation races in total, a worktree that cannot be told member or not, an internal
-        error; check/audit with nothing found while a source was not read: --no-tree-scan or a
-        worktree that cannot be told). 2 is never a pass.
-      64 usage error (bad prefix, bad or out-of-domain given id, a --db-path that is empty,
-        absolute or has an empty, '.' or '..' part).
+        reservation races in total, a worktree that cannot be told member or not, a container
+        that cannot be expanded, an internal error; check with nothing found while a source was
+        not read: --no-tree-scan, a worktree that cannot be told or a container that cannot be
+        read; audit with no collision while a worktree cannot be told or a container cannot be
+        read. `audit --no-tree-scan` is NOT partial: audit reads only database copies, which
+        --no-tree-scan does not skip, so it gives 0 or 1). 2 is never a pass.
+      64 usage error (bad prefix, bad, empty or out-of-domain given id (1 .. 2^63-1), an argument
+        the command does not take, a --db-path that is empty, absolute or has an empty, '.' or
+        '..' part).
 
 No network: only local git objects are read. `git fetch` is the caller's choice.
 """
@@ -100,7 +118,11 @@ import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating 
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
 import argparse
+import bz2
+import gzip
+import io
 import json
+import lzma
 import os
 import re
 import sqlite3
@@ -109,6 +131,8 @@ import subprocess
 import sys
 import tempfile
 import threading
+import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -118,10 +142,25 @@ MAX_RACE_RETRIES = 50      # lost reservation races only; skipping a used number
 ID_MAX = 2**63 - 1         # the engine's nextID (crud.go) works in int64
 _ID_MAX_DIGITS = str(ID_MAX)
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+MAX_EXPANDED = 512 * 1024 * 1024   # bytes expanded from ONE blob, every container level together
+MAX_DEPTH = 3                      # containers inside containers (a .docx in a .zip in a .gz)
+_WIDE = (("utf-16-le", 0), ("utf-16-le", 1), ("utf-32-le", 0), ("utf-32-le", 1), ("utf-32-le", 2),
+         ("utf-32-le", 3))         # every alignment: UTF-16BE is UTF-16LE one byte on, and so on
+_TAG = re.compile(rb"<[^<>]{0,4096}>")
+_PDF_STREAM = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.S)
+try:  # Python 3.14+
+    from compression import zstd as _zstd  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - older Python: a zstd blob is CANNOT READ
+    _zstd = None
 
 
 class Blind(Exception):
     """A source could not be read; the answer cannot be determined (exit 2)."""
+
+
+class Unreadable(Exception):
+    """A blob is a container (compressed stream or archive) whose content cannot be expanded;
+    its raw bytes were read, its inner content was not (CANNOT READ: partial, never 'free')."""
 
 
 class UsageError(Exception):
@@ -138,6 +177,10 @@ class Scan:
     notes: list = field(default_factory=list)       # human-readable notes (stderr)
     heads: set = field(default_factory=set)         # HEAD of every registered worktree (tips)
     unknown: list = field(default_factory=list)     # worktrees that cannot be told member or not
+    unreadable: list = field(default_factory=list)  # containers whose content cannot be expanded
+
+    def incomplete(self) -> bool:
+        return bool(self.unknown or self.unreadable)
 
     def count(self, key: str, k: int = 1) -> None:
         self.sources[key] = self.sources.get(key, 0) + k
@@ -349,8 +392,7 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     tips += sorted({sha for sha, typ, name in refs if typ in ("tree", "blob")} - set(tips))
     peeled = peel(top, tips)
     for msg_sha, tag_text in tag_messages(top, [sha for sha, typ, name in refs if typ == "tag"]):
-        for m in rx.finditer(tag_text):
-            scan.note_mention(m.group(1), "tag:" + msg_sha[:8])
+        note_texts(tag_text, rx, scan, "tag:" + msg_sha[:8])
     stash = stash_commits(top, any(name == "refs/stash" for _, _, name in refs))
     scan.sources["stash_commits"] = len(stash)
     heads = sorted(scan.heads)
@@ -394,8 +436,7 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     commits = 0
     for h, body in cat_file_batch(top, commit_shas):
         commits += 1
-        for m in rx.finditer(body):
-            scan.note_mention(m.group(1), "commit:" + h[:8])
+        note_texts(body, rx, scan, "commit:" + h[:8])
     scan.sources["commit_messages"] = commits
 
     # tracked text of every tip tree, read once per distinct blob
@@ -510,7 +551,9 @@ def classify(p: str, rec: dict, mine: str) -> tuple[str, str]:
         try:
             os.lstat(os.path.join(p, ".git"))
         except (FileNotFoundError, NotADirectoryError):
-            return "not", "stale registration: the path holds no .git link"
+            # review round 4 N4: conservative default awaiting operator confirmation (reversible):
+            # `git worktree repair` can revive such a working copy, so it is not proof
+            return "unknown", "prunable: the path is present but holds no .git link (git worktree repair could revive it)"
         except OSError as e:
             return "unknown", f"prunable, and its .git link cannot be examined ({e.strerror})"
     else:
@@ -687,14 +730,114 @@ def cat_file_batch(top: str, shas: list[str]):
         proc.stderr.close()
 
 
+def _bounded(read, budget: list, what: str) -> bytes:
+    """Read a decompressing stream in chunks, charging the shared byte budget of one blob."""
+    out = []
+    while True:
+        chunk = read(1 << 20)
+        if not chunk:
+            return b"".join(out)
+        budget[0] -= len(chunk)
+        if budget[0] < 0:
+            raise Unreadable(f"{what}: expands to more than {MAX_EXPANDED} bytes")
+        out.append(chunk)
+
+
+def expand(data: bytes, budget: list) -> list[bytes] | None:
+    """The inner content of a container, or None when `data` is not one. A container that cannot
+    be expanded raises Unreadable. Recognised by magic bytes: gzip, bzip2, xz, zstd (Python 3.14),
+    zip (also .docx, .xlsx, .odt, .jar), PDF (Flate streams), 7z (no reader: Unreadable)."""
+    try:
+        if data[:2] == b"\x1f\x8b":
+            return [_bounded(gzip.GzipFile(fileobj=io.BytesIO(data)).read, budget, "gzip")]
+        if data[:3] == b"BZh" and data[4:10] == b"1AY&SY":
+            return [_bounded(bz2.BZ2File(io.BytesIO(data)).read, budget, "bzip2")]
+        if data[:6] == b"\xfd7zXZ\x00":
+            return [_bounded(lzma.LZMAFile(io.BytesIO(data)).read, budget, "xz")]
+        if data[:4] == b"\x28\xb5\x2f\xfd":
+            if _zstd is None:
+                raise Unreadable("zstd: this Python has no zstd reader")
+            return [_bounded(_zstd.ZstdFile(io.BytesIO(data)).read, budget, "zstd")]
+        if data[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
+            out = []
+            with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                for info in zf.infolist():
+                    if info.is_dir():
+                        continue
+                    with zf.open(info) as fh:
+                        out.append(_bounded(fh.read, budget, f"zip member {info.filename[:80]}"))
+            return out
+        if data[:6] == b"7z\xbc\xaf\x27\x1c":
+            raise Unreadable("7z: no reader for this archive format")
+        if data[:5] == b"%PDF-":
+            out = []
+            for m in _PDF_STREAM.finditer(data):
+                d = zlib.decompressobj()
+                try:
+                    inner = d.decompress(m.group(1), max(budget[0], 0) + 1)
+                except zlib.error:
+                    continue   # not a Flate stream (an image filter): the raw bytes were read
+                budget[0] -= len(inner)
+                if budget[0] < 0 or d.unconsumed_tail:
+                    raise Unreadable(f"PDF stream expands to more than {MAX_EXPANDED} bytes")
+                out.append(inner)
+            return out
+    except Unreadable:
+        raise
+    except (OSError, EOFError, ValueError, zlib.error, lzma.LZMAError, zipfile.BadZipFile,
+            RuntimeError, NotImplementedError) as e:   # RuntimeError: an encrypted zip member
+        raise Unreadable(f"the container cannot be expanded ({type(e).__name__}: {str(e)[:120]})") from e
+    return None
+
+
+def _wide(data: bytes, enc: str, off: int) -> bytes:
+    """`data` from byte `off` on, read as `enc`, as UTF-8. The tail is padded with NUL bytes to a
+    whole code unit, so big-endian text read one byte on keeps its LAST character (an id that
+    ends the blob)."""
+    unit = 4 if "32" in enc else 2
+    part = data[off:]
+    part += b"\0" * (-len(part) % unit)
+    return part.decode(enc, "replace").encode("utf-8", "replace")
+
+
+def texts(data: bytes, budget: list | None = None, depth: int = 0):
+    """Every view of one blob that a mention can hide in, raw bytes FIRST (a mention only ever
+    BLOCKS a number, so reading more never makes an answer wrong): the raw bytes; with a NUL byte,
+    the UTF-16 and UTF-32 text at every alignment; with markup, the text with tags removed (an id
+    split across XML runs); and, for a container, all of this again for its expanded content."""
+    if budget is None:
+        budget = [MAX_EXPANDED]
+    base = [data]
+    if b"\0" in data:
+        base += [_wide(data, enc, off) for enc, off in _WIDE]
+    for b in base:
+        yield b
+        if b"<" in b and b">" in b:
+            yield _TAG.sub(b"", b)
+    inner = expand(data, budget) if data[:1] in b"\x1f\x28BP7%\xfd" else None
+    if inner is not None:
+        if depth >= MAX_DEPTH:
+            raise Unreadable(f"containers nested deeper than {MAX_DEPTH} levels")
+        for x in inner:
+            yield from texts(x, budget, depth + 1)
+
+
+def note_texts(data: bytes, rx: re.Pattern, scan: Scan, where: str) -> None:
+    """Record every mention in every view of `data`; a container that cannot be expanded is
+    recorded in scan.unreadable (CANNOT READ) after its readable views were read."""
+    try:
+        for t in texts(data):
+            for m in rx.finditer(t):
+                scan.note_mention(m.group(1), where)
+    except Unreadable as e:
+        scan.unreadable.append({"path": where, "reason": str(e)})
+
+
 def scan_blobs(top: str, blob_path: dict, rx: re.Pattern, scan: Scan) -> None:
-    """Read every blob once through `git cat-file --batch`; binary blobs (a NUL byte in the
-    first 8000 bytes, the rule git grep -I uses) are skipped."""
+    """Read every blob once through `git cat-file --batch`, whatever its bytes: binary content
+    is read too (texts())."""
     for sha, data in cat_file_batch(top, sorted(blob_path)):
-        if b"\0" in data[:8000]:
-            continue
-        for m in rx.finditer(data):
-            scan.note_mention(m.group(1), "tree:" + blob_path[sha])
+        note_texts(data, rx, scan, "tree:" + blob_path[sha])
 
 
 def fmt(prefix: str, n: int) -> str:
@@ -821,7 +964,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--prefix", default="CON")
     ap.add_argument("--db-path", default="docs/workable_items.db")
     ap.add_argument("--db", action="append", default=[])
-    ap.add_argument("--purpose", default="")
+    ap.add_argument("--purpose", default=None)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--no-tree-scan", action="store_true",
                     help="skip tracked text (faster; then the answer is NOT collision-proof)")
@@ -829,19 +972,30 @@ def main(argv: list[str]) -> int:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return EXIT_USAGE if e.code else EXIT_OK
-    if a.id_opt:
-        if a.id and a.id != a.id_opt:
-            print("give the id once", file=sys.stderr)
+    # an argument a command does not take is a usage error, never silently ignored (review
+    # round 4 N7); an EMPTY id is given, so parse_id refuses it (64), never 'not given' (N3)
+    if a.id is not None and a.command != "check":
+        print(f"usage: {a.command} takes no positional ID (reserve takes --id ID)", file=sys.stderr)
+        return EXIT_USAGE
+    if a.id_opt is not None:
+        if a.command not in ("check", "reserve"):
+            print(f"usage: {a.command} takes no --id", file=sys.stderr)
+            return EXIT_USAGE
+        if a.id is not None and a.id != a.id_opt:
+            print("usage: give the id once", file=sys.stderr)
             return EXIT_USAGE
         a.id = a.id_opt
-    if a.command == "check" and not a.id:
+    if a.purpose is not None and a.command != "reserve":
+        print(f"usage: {a.command} takes no --purpose", file=sys.stderr)
+        return EXIT_USAGE
+    if a.command == "check" and a.id is None:
         print("check needs an ID", file=sys.stderr)
         return EXIT_USAGE
     try:
         check_prefix(a.prefix)
         check_db_path(a.db_path)
         want = None
-        if a.id:
+        if a.id is not None:
             want = parse_id(a.prefix, a.id)
         scan = scan_repo(a.repo, a.prefix, a.db_path, a.db, tree_scan=not a.no_tree_scan)
     except UsageError as e:
@@ -857,16 +1011,20 @@ def main(argv: list[str]) -> int:
         print(f"note: {note}", file=sys.stderr)
     for u in scan.unknown:
         print(f"CANNOT TELL: worktree {show(u['path'])}: {u['reason']}", file=sys.stderr)
+    for u in scan.unreadable:
+        print(f"CANNOT READ: {u['path']}: {u['reason']}", file=sys.stderr)
     partial = " (PARTIAL: --no-tree-scan)" if a.no_tree_scan else ""
     summary = {"sources": scan.sources, "max_database_or_reserved": scan.max_authoritative(),
                "distinct_numbers_mentioned": len(scan.mentioned), "tree_scan": not a.no_tree_scan,
-               "partial": a.no_tree_scan or bool(scan.unknown),
-               "worktrees_unknown": [{"path": show(u["path"]), "reason": u["reason"]} for u in scan.unknown]}
+               "partial": a.no_tree_scan or scan.incomplete(),
+               "worktrees_unknown": [{"path": show(u["path"]), "reason": u["reason"]} for u in scan.unknown],
+               "contents_unreadable": [{"path": u["path"], "reason": u["reason"]} for u in scan.unreadable]}
     blind_unknown = (f"BLIND: {len(scan.unknown)} registered worktree(s) cannot be told member or not "
-                     "(see CANNOT TELL above); their database copies may hold ids")
+                     f"and {len(scan.unreadable)} content(s) cannot be read (see CANNOT TELL / "
+                     "CANNOT READ above); they may hold ids")
 
     if a.command == "next":
-        if scan.unknown:
+        if scan.incomplete():
             print(blind_unknown, file=sys.stderr)
             return EXIT_BLIND
         try:
@@ -882,7 +1040,7 @@ def main(argv: list[str]) -> int:
     if a.command == "check":
         where = scan.used(want)
         # a number not found while a source was not read is UNKNOWN, never "free" (exit 2)
-        unknown_part = a.no_tree_scan or bool(scan.unknown)
+        unknown_part = a.no_tree_scan or scan.incomplete()
         verdict = f"USED ({where})" if where else ("not found in the scanned sources; UNKNOWN"
                                                    if unknown_part else "free")
         if a.json:
@@ -907,15 +1065,15 @@ def main(argv: list[str]) -> int:
             print(f"{len(cols)} id(s) name more than one item; {len(adv)} advisory")
         if cols:
             return EXIT_REFUSED
-        return EXIT_BLIND if scan.unknown else EXIT_OK
+        return EXIT_BLIND if scan.incomplete() else EXIT_OK
     if a.no_tree_scan:
         print("reserve refuses --no-tree-scan: a reservation must be collision-proof", file=sys.stderr)
         return EXIT_USAGE
-    if scan.unknown:
+    if scan.incomplete():
         print(blind_unknown, file=sys.stderr)
         return EXIT_BLIND
     try:
-        n, info = reserve(a.repo, scan, a.purpose, want)
+        n, info = reserve(a.repo, scan, a.purpose or "", want)
     except Blind as e:
         print(f"BLIND: {e}", file=sys.stderr)
         return EXIT_BLIND

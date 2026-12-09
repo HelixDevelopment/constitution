@@ -4,8 +4,9 @@
 # Documentation (§11.4.18): docs/guides/id_allocator_guide.md, section "Tests".
 # The mutants are data in id_allocator_mutants.py (name, find, replace, tests): the author's M1-M8,
 # the reviewer mutants RM1-RM6 (review round 1), RV1-RV6 (review round 2) and RX1-RX4 (review
-# round 3; RX2 ported), and the author's R2-* / R3-* / R4-* for tool revisions 2, 3 and 4 (labels
-# and ports explained in id_allocator_mutants.py).
+# round 3; RX2 ported), RY1/RY2/RY4/RY5/RY16/RY17/RY18/RY23/RY26 (review round 4, verbatim; RY15
+# ported, RY7 inverted as R5-no-link-is-proof), and the author's R2-* / R3-* / R4-* / R5-* for
+# tool revisions 2 to 5 (labels and ports explained in id_allocator_mutants.py).
 # For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
 # must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require
 # at least one FAIL. The unmutated tool must pass the same tests first.
