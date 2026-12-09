@@ -21,12 +21,19 @@
 #       (precondition not reached, §11.4.199), never a PASS;
 #     * RLIMIT_FSIZE (`ulimit -f`), so the kernel refuses the write with EFBIG: a real
 #       write failure, used to test the failure paths.
-#   Two checks use a condition made by the test, not by the kernel, and say so: W39, where the
-#   same hook file raises OSError at the temp file's first fsetxattr (FMW_FAULT_EVENT), and W42,
-#   where it sets the attribute user.stray on the temp file at its fchmod (FMW_STRAY_FLAG), so
-#   the copy completes without an error and only the equality check can see the difference;
-#   because on this host every property a user can give the target can also be given to the
-#   temp file.
+#   Some checks use a condition made by the test, not by the kernel, and say so in their lines.
+#   The same hook file (sitecustomize.py, each hook enabled only by its own variable) can, at a
+#   named audit event inside the real module: raise OSError at the temp file's first call of an
+#   event (FMW_FAULT_EVENT: W39, W43, W44 column F); set the attribute user.stray on the temp file
+#   when the equality check reads the target's attribute list (FMW_STRAY_FLAG: W42); record the
+#   temp file's mode and size at every event (FMW_WATCH_DIR: W47); append a line to the document
+#   at the Nth event after the read (FMW_EDIT_NTH: W48); raise KeyboardInterrupt (FMW_RAISE_EVENT:
+#   W49); kill the process with SIGKILL (FMW_KILL_EVENT: W51); chmod the document at the rename
+#   (FMW_CHMOD_AT_RENAME: W52). Every one records that it fired; a check whose hook did not fire
+#   is a FAIL (precondition not reached, §11.4.199). W53 is UNIT-CLASS (§11.4.289(C)(1)): it
+#   replaces os functions inside the test process to give the writer inputs this user cannot make
+#   (another user's file, a group the user is not in, file capabilities, a mode that cannot be
+#   set back); it proves the writer's decision, not the kernel's behaviour.
 #
 #   Checks (each prints PASS, FAIL or SKIP with its reason):
 #     W1..W42  library: byte-exact splice (CR LF, bare-LF-free output, invalid UTF-8 kept,
@@ -37,12 +44,26 @@
 #              attribute, ACL, directory default ACL (W31) and inode flag (W33) kept while the
 #              replace is still atomic (new inode), the metadata comparison itself (W40), the
 #              in-place fallback for a read-only directory (W38) and for metadata that cannot
-#              be made equal (W39, a fault injected by the audit hook below; W42, a stray
-#              attribute the hook adds after the copy), an inode flag the temp file inherits
-#              from its directory and the target lacks is removed (W41), temp file removed
-#              on failure, cross-file-system TMPDIR, in-place failure restores the old bytes,
-#              fsync of the file and of the directory (strace, control-needled), the atomic
-#              replace of a single-link file, and the byte writer's --commit command line.
+#              be made equal (W39 a fault; W42 a stray attribute added after the copy), an inode
+#              flag the temp file inherits from its directory and the target lacks is removed
+#              (W41), temp file removed on failure, cross-file-system TMPDIR, in-place failure
+#              restores the old bytes, the atomic replace of a single-link file, and the byte
+#              writer's --commit command line.
+#     W23..W24d the durability ORDER read from strace (control-needled): the temp file fsynced
+#              before the rename and the directory after it (W23); the document fsynced after its
+#              last ftruncate on the in-place path (W24), after a failed write's restore (W24b),
+#              and after the mode is set back on success (W24c) and after a failed write (W24d).
+#     W43      a copy error with a temp file that is already equal still means in place.
+#     W44R/H/D/F/E every promised property (modes with special bits, group, xattr, ACL, user
+#              inode flags) on every write path: replace, hard link, read-only directory, failed
+#              metadata copy, failed write; what this user cannot make is SKIP with the reason.
+#     W45/W46  the target's layout flags differ from the temp file's / are kept on the replace.
+#     W47      the temp file is never more open than 0600 while it holds the new bytes.
+#     W48/W48w/W48i/W48t a concurrent edit at each point of each path: refused before the last
+#              comparison, lost after it (the stated windows, characterized).
+#     W49/W49b a KeyboardInterrupt in the middle of each path.
+#     W51/W52  the stated limits: SIGKILL leaves one 0600 temp file; a chmod at the rename is undone.
+#     W53a..f  UNIT-CLASS: the in-place special-bit refusals and the mode restore's own check.
 #     WEND     the library battery ran to its end (a traceback would drop later checks).
 #     T1..T11  tools: the same properties through backfill --apply, scaffold --apply and the
 #              bump, plus the reviewer's N7 (indented ToC in frontmatter), N14 (exit
@@ -51,7 +72,8 @@
 #              the bump run through a symlink (T11).
 #     X*       paired mutations (§1.1): an identity control (an unmutated copy) must pass every
 #              battery first; then every mutant MUST be killed by a FAIL of the checks its row
-#              names (`expect`), or is recorded with its reason (`equivalent`).
+#              names (`expect`), or is recorded with its reason (`equivalent`); a mutant whose
+#              killers all printed SKIP here is reported UNTESTED (killer skipped), not killed.
 #
 # Usage
 #   bash tests/testing/test_pi_frontmatter_writer.sh [--quiet] [--no-mutants]
@@ -65,10 +87,12 @@
 #   outside it is written. HOME is not changed.
 #
 # Dependencies
-#   bash, python3 (>= 3.8 for audit hooks), git, awk; optional: strace (W23/W24),
-#   setfacl/getfacl (W17, W31, T10), chattr/lsattr (W33, W40, W41), a second group of the current user that chown accepts
-#   (W15, W32, the W40 group case; in a user namespace an unmapped group fails with EINVAL: SKIP), /dev/shm on another
-#   file system (W20). A missing optional tool gives SKIP with the reason, never PASS.
+#   bash, python3 (>= 3.8 for audit hooks), git, awk; optional: strace (W23, W24..W24d),
+#   setfacl/getfacl (W17, W31, W43, T10), chattr/lsattr (W33, W40, W41, W44 flags, W45, W46), a
+#   second group of the current user that chown accepts (W15, W32, the W40 group case, W44 group
+#   rows; in a user namespace an unmapped group fails with EINVAL: SKIP), /dev/shm on another file
+#   system (W20), ext4 (the extents flag: W45, W46). A missing optional tool gives SKIP with the
+#   reason, never PASS; a mutant whose only killer printed SKIP is reported UNTESTED.
 #
 # Cross-references
 #   scripts/testing/pi_frontmatter.py, docs/scripts/pi_frontmatter.md,
@@ -134,10 +158,36 @@ if _target:
 
     sys.addaudithook(_hook)
 
-# Fault injection for ONE branch (W39): at the first audit event FMW_FAULT_EVENT whose first
-# argument is a file descriptor (the temp file; the target is never changed through an fd), the
-# hook raises OSError(EPERM), so that call fails inside the real module. The failure is made by
-# the test, not by the kernel; W39 says so in its line.
+# The hooks below act on one file through its descriptor. Since round 4 the writer also changes
+# the TARGET through a descriptor (the in-place path sets the mode back), so a hook that means
+# "the temp file" checks what the descriptor points at (/proc/self/fd), never just "an int".
+# _busy keeps a hook's own calls (which raise audit events too) from re-entering the hooks.
+import signal, stat
+_busy = [False]
+
+
+def _fdpath(fd):
+    try:
+        return os.readlink("/proc/self/fd/%d" % fd)
+    except OSError:
+        return ""
+
+
+def _is_temp_fd(arg):
+    return isinstance(arg, int) and os.path.basename(_fdpath(arg)).startswith(".pi_frontmatter.")
+
+
+def _mark(path, line="x"):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    os.write(fd, (line + "\n").encode())
+    os.close(fd)
+
+
+# Fault injection (W39, W43, the forced-fallback column of W44): at the first audit event
+# FMW_FAULT_EVENT whose first argument is the TEMP file's descriptor, raise OSError(EPERM), so that
+# call fails inside the real module. A `fmw.rearm` event (raised by the multi-file child between
+# files) arms it again. Each firing appends the temp file's directory to FMW_FAULT_FLAG. The
+# failure is made by the test, not by the kernel; the checks say so in their lines.
 _fault = os.environ.get("FMW_FAULT_EVENT")
 if _fault:
     import errno as _errno
@@ -145,38 +195,173 @@ if _fault:
     _fstate = {"done": False}
 
     def _fhook(event, args):
+        if _busy[0]:
+            return
+        if event == "fmw.rearm":
+            _fstate["done"] = False
+            return
         if event != _fault or _fstate["done"] or not args or not isinstance(args[0], int):
             return
-        _fstate["done"] = True
-        fd = os.open(_fflag, os.O_WRONLY | os.O_CREAT, 0o600)
-        os.close(fd)
-        raise OSError(_errno.EPERM, "fault injected by the test hook at " + event)
+        _busy[0] = True
+        try:
+            temp = _is_temp_fd(args[0])
+            if temp:
+                _fstate["done"] = True
+                _mark(_fflag, os.path.dirname(_fdpath(args[0])))
+        finally:
+            _busy[0] = False
+        if temp:
+            raise OSError(_errno.EPERM, "fault injected by the test hook at " + event)
 
     sys.addaudithook(_fhook)
 
-# Stray attribute for ONE branch (W42): at the first `os.chmod` audit event whose first argument
-# is a file descriptor (the writer's fchmod of the temp file; the target is never changed through
-# an fd), the hook sets the extended attribute user.stray on that descriptor. The copy itself then
-# completes without an error, but the temp file now carries an attribute the target does not
-# have, so only the equality check can see it. Made by the test, not by the kernel; W42 says so.
+# Stray attribute (W42), placed by WHAT the code does, not by the order of the copy's calls (review
+# round 3, R3M8): when the equality check reads the TARGET's attribute list through a descriptor,
+# the hook sets user.stray on the temp file (found through /proc/self/fd) and records "set"; when
+# the temp file's list is read after that, it records "seen". W42pre requires both: the comparison
+# read the target and then a temp file that carried the stray attribute. Made by the test.
 _stray = os.environ.get("FMW_STRAY_FLAG")
 if _stray:
-    _sstate = {"done": False}
+    _starget = os.environ["FMW_STRAY_PATH"]
+    _sstate = {"set": False, "seen": False}
 
     def _shook(event, args):
-        if event != "os.chmod" or _sstate["done"] or not args or not isinstance(args[0], int):
+        if _busy[0] or event != "os.listxattr" or not args or not isinstance(args[0], int):
             return
-        _sstate["done"] = True
-        os.setxattr(args[0], "user.stray", b"x")
-        fd = os.open(_stray, os.O_WRONLY | os.O_CREAT, 0o600)
-        os.close(fd)
+        _busy[0] = True
+        try:
+            path = _fdpath(args[0])
+            if not _sstate["set"] and path == _starget:
+                for name in os.listdir("/proc/self/fd"):
+                    if _is_temp_fd(int(name)):
+                        os.setxattr(int(name), "user.stray", b"x")
+                        _sstate["set"] = True
+                        _mark(_stray, "set")
+                        break
+            elif _sstate["set"] and not _sstate["seen"] and os.path.basename(path).startswith(".pi_frontmatter."):
+                _sstate["seen"] = True
+                _mark(_stray, "seen")
+        finally:
+            _busy[0] = False
 
     sys.addaudithook(_shook)
+
+# Temp-file watcher (W47): at EVERY audit event, record the mode and size of each temp file in
+# FMW_WATCH_DIR, so the check sees the temp file's mode at each step of the write (the mode while
+# it holds the new bytes, not only the final mode).
+_wdir = os.environ.get("FMW_WATCH_DIR")
+if _wdir:
+    _wlog = os.environ["FMW_WATCH_LOG"]
+
+    def _whook(event, args):
+        if _busy[0]:
+            return
+        _busy[0] = True
+        try:
+            for name in os.listdir(_wdir):
+                if name.startswith(".pi_frontmatter."):
+                    try:
+                        st = os.lstat(os.path.join(_wdir, name))
+                    except OSError:
+                        continue
+                    _mark(_wlog, "%s %o %d" % (event, stat.S_IMODE(st.st_mode), st.st_size))
+        except OSError:
+            pass
+        finally:
+            _busy[0] = False
+
+    sys.addaudithook(_whook)
+
+# Edit sweep (W48): after the child raises `fmw.begin` (its read is done, the write starts), the
+# Nth audit event appends a line to FMW_EDIT_PATH: a real concurrent edit at each point of the
+# write in turn. FMW_EDIT_LOG gets the event's name and whether its first argument is an int.
+_enth = os.environ.get("FMW_EDIT_NTH")
+if _enth:
+    _epath, _elog = os.environ["FMW_EDIT_PATH"], os.environ["FMW_EDIT_LOG"]
+    _estate = {"on": False, "n": 0, "done": False}
+
+    def _ehook(event, args):
+        if _busy[0] or _estate["done"]:
+            return
+        if event == "fmw.begin":
+            _estate["on"] = True
+            return
+        if not _estate["on"]:
+            return
+        _estate["n"] += 1
+        if _estate["n"] != int(_enth):
+            return
+        _busy[0] = True
+        try:
+            _estate["done"] = True
+            fd = os.open(_epath, os.O_WRONLY | os.O_APPEND)
+            os.write(fd, b"concurrent edit\n")
+            os.close(fd)
+            _mark(_elog, event)
+        finally:
+            _busy[0] = False
+
+    sys.addaudithook(_ehook)
+
+# KeyboardInterrupt (W49): raised by the hook at the first audit event FMW_RAISE_EVENT, inside the
+# real write, so the restore / clean-up for a BaseException that is not an Exception is exercised.
+_rev = os.environ.get("FMW_RAISE_EVENT")
+if _rev:
+    _rflag = os.environ["FMW_RAISE_FLAG"]
+    _rstate = {"done": False}
+
+    def _rhook(event, args):
+        if _busy[0] or _rstate["done"] or event != _rev:
+            return
+        _rstate["done"] = True
+        _busy[0] = True
+        try:
+            _mark(_rflag)
+        finally:
+            _busy[0] = False
+        raise KeyboardInterrupt("raised by the test hook at " + event)
+
+    sys.addaudithook(_rhook)
+
+# SIGKILL (W51): the process kills itself at the first audit event FMW_KILL_EVENT whose first
+# argument is the temp file's descriptor (no clean-up code can run: what a crash leaves behind).
+_kev = os.environ.get("FMW_KILL_EVENT")
+if _kev:
+    _kflag = os.environ["FMW_KILL_FLAG"]
+
+    def _khook(event, args):
+        if _busy[0] or event != _kev or not args or not _is_temp_fd(args[0]):
+            return
+        _busy[0] = True
+        _mark(_kflag)
+        os.kill(os.getpid(), signal.SIGKILL)
+
+    sys.addaudithook(_khook)
+
+# A concurrent chmod of the target at the replace (W52): at the `os.rename` audit event (just before
+# the rename) the hook sets the target's mode to 0600.
+_cat = os.environ.get("FMW_CHMOD_AT_RENAME")
+if _cat:
+    _cflag = os.environ["FMW_CHMOD_FLAG"]
+    _cstate = {"done": False}
+
+    def _chook(event, args):
+        if _busy[0] or _cstate["done"] or event != "os.rename":
+            return
+        _cstate["done"] = True
+        _busy[0] = True
+        try:
+            os.chmod(_cat, 0o600)
+            _mark(_cflag)
+        finally:
+            _busy[0] = False
+
+    sys.addaudithook(_chook)
 PY
 
 # ---- library battery ----------------------------------------------------------------------
 cat > "$SANDBOX/lib.py" <<'PY'
-import importlib.util, os, shutil, stat, subprocess, sys, tempfile
+import errno, importlib.util, os, shutil, stat, struct, subprocess, sys, tempfile
 
 tooldir, work, hookdir = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(work, exist_ok=True)
@@ -274,8 +459,9 @@ with open(p, "ab") as fh:
     fh.write(b"edited by someone else\n")
 other = rb(p)
 r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
-emit(r is not None and r.startswith("GuardError") and rb(p) == other,
-     "W8 a concurrent edit after the read is refused and kept, not reverted (%s)" % r)
+emit(r is not None and r.startswith("GuardError") and rb(p) == other and os.listdir(d) == ["doc.md"],
+     "W8 a concurrent edit after the read is refused and kept, not reverted, no temp file left (%s, %s)"
+     % (r, sorted(os.listdir(d))))
 
 # W9 a snapshot of another file (same frontmatter) is refused: the writer checks the disk bytes.
 d, p = fresh(FM)
@@ -562,8 +748,10 @@ for tag, linked in (("W35 replace path", False), ("W36 in-place path", True)):
         fh.write(FM.replace(b"body", b"BODY"))
     other = rb(p)
     r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
-    emit(len(other) == len(FM) and other != FM and r is not None and r.startswith("GuardError") and rb(p) == other,
-         "%s: a same-length concurrent edit is refused and kept (%s)" % (tag, r))
+    left = sorted(os.listdir(d))
+    emit(len(other) == len(FM) and other != FM and r is not None and r.startswith("GuardError") and rb(p) == other
+         and left == (["doc.md", "second.md"] if linked else ["doc.md"]),
+         "%s: a same-length concurrent edit is refused and kept, no temp file left (%s, %s)" % (tag, r, left))
 
 # W37 (review F-I2, RV6) the in-place path writes a SHORTER content: exact bytes, no stale tail.
 LONG = b"---\nname: x\n---\n# T\n\nline one\nline two\nline three\n"
@@ -685,6 +873,7 @@ pf = importlib.util.module_from_spec(spec); spec.loader.exec_module(pf)
 s = pf.read_doc(p)
 if limit:
     resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+sys.audit("fmw.begin")  # the read is done: the edit-sweep hook (W48) counts events from here
 try:
     pf.write_guarded(p, s, s.text.replace("# T\n", "# T\n" + "**Revision:** 1\n" * 50, 1))
     print("WROTE")
@@ -692,6 +881,32 @@ except pf.GuardError as exc:
     print("GUARD", exc)
 except OSError as exc:
     print("OSERROR", exc.errno)
+except KeyboardInterrupt:
+    print("KBINT")
+'''
+
+
+# Several documents in ONE process (the W44 F and E columns): each is read first, then each is
+# written in turn; a `fmw.rearm` audit event before each write arms the fault hook again.
+MULTI = r'''
+import importlib.util, os, resource, sys
+tooldir, limit, paths = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("pi_frontmatter", os.path.join(tooldir, "pi_frontmatter.py"))
+pf = importlib.util.module_from_spec(spec); spec.loader.exec_module(pf)
+snaps = [pf.read_doc(p) for p in paths]
+if limit:
+    resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+for p, s in zip(paths, snaps):
+    sys.audit("fmw.rearm")
+    try:
+        pf.write_guarded(p, s, s.text.replace("# T\n", "# T\n" + "**Revision:** 1\n" * 50, 1))
+        r = "WROTE"
+    except pf.GuardError as exc:
+        r = "GUARD %s" % exc
+    except OSError as exc:
+        r = "OSERROR %d" % exc.errno
+    print("%s\t%s" % (p, r))
 '''
 
 
@@ -742,10 +957,13 @@ else:
              " no temp file (%s, %r, %s)" % (out, got, sorted(os.listdir(d))))
 
 # W42 (review round 2, R2-1) the metadata copy COMPLETES without an error but leaves the temp file
-# unequal: the test hook sets user.stray on the temp file at its fchmod (see the header; made by
-# the test, not by the kernel). Only the equality check can see it, so the writer must fall back
-# to the in-place write: same inode, the target has no user.stray, no temp file. The hook's flag
-# proves that the stray attribute was set (§11.4.199).
+# unequal: the test hook sets user.stray on the temp file when the equality check reads the
+# TARGET's attribute list (see the header; made by the test, not by the kernel). Only the equality
+# check can see it, so the writer must fall back to the in-place write: same inode, the target has
+# no user.stray, no temp file. W42pre (§11.4.199, review round 3, R3M8): the hook's marks prove
+# that the comparison read the target and THEN a temp file carrying the stray attribute; the hook
+# keys on what the code reads, not on the order of the copy's calls, so a reordered copy (R3M8)
+# meets the same condition.
 d, p = fresh(BIG)
 try:
     os.setxattr(p, "user.fmw", b"probe")
@@ -758,10 +976,14 @@ if not has_xattr:
 else:
     ino = ino_of(p)
     flag = os.path.join(work, "stray.%d" % n[0])
-    out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_STRAY_FLAG=flag))
+    out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_STRAY_FLAG=flag, FMW_STRAY_PATH=os.path.realpath(p)))
     names = os.listxattr(p)
-    if not os.path.exists(flag):
-        emit(False, "W42 stray attribute after the copy: the hook never fired (precondition not reached) (%s)" % out)
+    marks = open(flag).read().split() if os.path.exists(flag) else []
+    pre = marks == ["set", "seen"]
+    emit(pre, "W42pre the equality check read the target's attribute list, then a temp file carrying the stray"
+              " attribute (hook marks %s)" % marks)
+    if not pre:
+        emit(False, "W42 stray attribute after the copy: precondition not reached (see W42pre) (%s)" % out)
     else:
         emit(out == "WROTE" and ino_of(p) == ino and "user.stray" not in names and os.listdir(d) == ["doc.md"]
              and b"**Revision:** 1" in rb(p),
@@ -781,27 +1003,580 @@ d, p = fresh(CRLF)
 s = read_doc(p)
 emit(s.text == CRLF.decode().replace("\r\n", "\n") and s.raw == CRLF, "W22 read_doc: raw bytes kept, text read with universal newlines")
 
-# W23/W24 fsync: strace counts fsync calls of one write (control needle: a plain os.fsync is seen).
+# W23/W24 durability order, read from the system calls (strace -y names the file behind every
+# descriptor), not from a count (review round 3, R3M2, R3M3): a count stays the same when an fsync
+# moves to the wrong file or the wrong point. Control needle: strace shows the path of a file a
+# probe fsyncs, so "<path>" in a line can be relied on.
+TRACED = "fsync,fdatasync,ftruncate,fchmod,rename,renameat,renameat2"
+
+
+def trace_calls(path, limit="0"):
+    """The successful traced calls of one child write: (name, path of the first descriptor, line)."""
+    tr = os.path.dirname(path) + ".strace"
+    subprocess.run(["strace", "-f", "-y", "-qq", "-e", "trace=" + TRACED, "-o", tr, sys.executable, "-c", CHILD,
+                    tooldir, path, limit], capture_output=True)
+    calls = []
+    for line in (open(tr).read().splitlines() if os.path.exists(tr) else []):
+        body = line.split(None, 1)[1] if line[:1].isdigit() else line
+        name = body.split("(", 1)[0]
+        if " = " not in body or body.rsplit(" = ", 1)[1].split()[0].startswith("-"):
+            continue  # a failed call
+        arg = body.split("(", 1)[1]
+        fpath = arg.split("<", 1)[1].split(">", 1)[0] if "<" in arg.split(",", 1)[0] else ""
+        calls.append((name, fpath, body))
+    return calls
+
+
+def order_of(calls):
+    return " ".join("%s(%s)" % (c[0], os.path.basename(c[1]) or "-") for c in calls)
+
+
 if shutil.which("strace") is None:
-    skip("W23/W24 fsync: strace not installed")
+    skip("W23 fsync order: strace not installed")
+    skip("W24 fsync order: strace not installed")
+    for _t in ("W24b", "W24c", "W24d"):
+        skip("%s fsync order: strace not installed" % _t)
 else:
+    ctl_d, ctl_p = fresh(BIG)
     tr = os.path.join(work, "strace.ctl")
-    ctl = subprocess.run(["strace", "-f", "-qq", "-e", "trace=fsync,fdatasync", "-o", tr, sys.executable, "-c",
-                          "import os; fd = os.open('.', os.O_RDONLY); os.fsync(fd)"], capture_output=True)
-    seen = open(tr).read().count("fsync(") if os.path.exists(tr) else 0
-    if ctl.returncode != 0 or seen < 1:
-        skip("W23/W24 fsync: strace cannot trace here (control needle not seen, rc=%d)" % ctl.returncode)
+    ctl = subprocess.run(["strace", "-f", "-y", "-qq", "-e", "trace=fsync", "-o", tr, sys.executable, "-c",
+                          "import os, sys; fd = os.open(sys.argv[1], os.O_RDONLY); os.fsync(fd)", ctl_p], capture_output=True)
+    seen = open(tr).read() if os.path.exists(tr) else ""
+    if ctl.returncode != 0 or ("<%s>" % os.path.realpath(ctl_p)) not in seen:
+        skip("W23 fsync order: strace cannot name the traced file here (control needle not seen, rc=%d)" % ctl.returncode)
+        for _t in ("W24", "W24b", "W24c", "W24d"):
+            skip("%s fsync order: strace cannot name the traced file here (control needle not seen)" % _t)
     else:
-        for tag, linked in (("W23 replace path", False), ("W24 in-place path", True)):
-            d, p = fresh(BIG)
-            if linked:
-                os.link(p, os.path.join(d, "second.md"))
-            tr = os.path.join(d, "..", os.path.basename(d) + ".strace")
-            subprocess.run(["strace", "-f", "-qq", "-e", "trace=fsync,fdatasync", "-o", tr, sys.executable, "-c",
-                            CHILD, tooldir, p, "0"], capture_output=True)
-            calls = open(tr).read().count("sync(") if os.path.exists(tr) else 0
-            want = 1 if linked else 2
-            emit(calls >= want, "%s: %d fsync call(s), want >= %d (file%s)" % (tag, calls, want, "" if linked else " and directory"))
+        # W23 replace path: the temp file is fsynced BEFORE the rename, the directory AFTER it.
+        d, p = fresh(BIG)
+        calls = trace_calls(p)
+        ren = [i for i, c in enumerate(calls) if c[0].startswith("rename") and ".pi_frontmatter." in c[2]]
+        rd = os.path.realpath(d)
+        tmp_before = ren and any(c[0] == "fsync" and os.path.basename(c[1]).startswith(".pi_frontmatter.")
+                                 for c in calls[:ren[0]])
+        dir_after = ren and any(c[0] == "fsync" and c[1] == rd for c in calls[ren[0] + 1:])
+        emit(bool(ren) and bool(tmp_before) and bool(dir_after),
+             "W23 replace path: the temp file is fsynced before the rename and the directory after it (%s)"
+             % order_of(calls))
+        # W24 in-place path (hard link): an fsync of the document after its last ftruncate.
+        rp_calls = {}
+        for tag, mode, limit in (("W24", 0o640, "0"), ("W24b", 0o640, str(len(BIG) + 10)), ("W24c", 0o4755, "0"),
+                                 ("W24d", 0o4755, str(len(BIG) + 10))):
+            d, p = fresh(BIG, mode=mode)
+            os.link(p, os.path.join(d, "second.md"))
+            rp = os.path.realpath(p)
+            calls = [c for c in trace_calls(p, limit) if c[1] == rp]
+            trunc = [i for i, c in enumerate(calls) if c[0] == "ftruncate"]
+            after = calls[trunc[-1] + 1:] if trunc else []
+            names = [c[0] for c in after]
+            if tag == "W24":
+                emit(bool(trunc) and "fsync" in names,
+                     "W24 in-place path: the document is fsynced after its last ftruncate (%s)" % order_of(calls))
+            elif tag == "W24b":
+                emit(bool(trunc) and "fsync" in names and rb(p) == BIG,
+                     "W24b in-place path, the write fails (EFBIG): the restored old bytes are fsynced after the restore's"
+                     " ftruncate (%s)" % order_of(calls))
+            elif tag == "W24d":
+                # the write fails (EFBIG) after it cleared set-user-ID: the old bytes and then the mode
+                # are put back, and an fsync follows the mode's restore
+                chm = [i for i, x in enumerate(names) if x == "fchmod"]
+                emit(bool(chm) and "fsync" in names[chm[-1]:] and rb(p) == BIG
+                     and stat.S_IMODE(os.stat(p).st_mode) == 0o4755,
+                     "W24d in-place path, mode 4755, the write fails (EFBIG): old bytes and mode put back, an fsync"
+                     " after the mode's restore; mode now %o (%s)" % (stat.S_IMODE(os.stat(p).st_mode), order_of(calls)))
+            else:
+                # the mode is set back BEFORE the fsync, so one fsync makes the bytes and the mode durable
+                first = [x for x in names if x in ("fchmod", "fsync")][:1]
+                emit(bool(trunc) and first == ["fchmod"] and "fsync" in names[names.index("fchmod"):]
+                     and stat.S_IMODE(os.stat(p).st_mode) == 0o4755,
+                     "W24c in-place path, mode 4755: after the last ftruncate the mode is set back (fchmod), then the"
+                     " document is fsynced; mode now %o (%s)" % (stat.S_IMODE(os.stat(p).st_mode), order_of(calls)))
+
+# W43 (review round 3, F3: RM8 is NOT equivalent) "any error in the metadata copy -> in place" is the
+# stated rule, also when the temp file would happen to be equal anyway: the target is made the way
+# the writer makes its temp file (mkstemp, mode 0600) in a directory with a default ACL, so it
+# carries the same inherited access ACL as a fresh temp file (control needle). The temp file's
+# first fsetxattr then fails (fault injected by the test hook, not by the kernel). Same inode, ACL
+# unchanged, no temp file. A copy that swallows the error would find the temp file equal and replace.
+n[0] += 1
+d = os.path.join(work, "c%03d" % n[0])
+os.makedirs(d)
+if shutil.which("setfacl") is None or shutil.which("getfacl") is None:
+    skip("W43 copy error with an already-equal temp file: setfacl/getfacl not installed")
+elif subprocess.run(["setfacl", "-d", "-m", "u:65534:rwx", d], capture_output=True).returncode != 0:
+    skip("W43 copy error with an already-equal temp file: setfacl -d refused on this file system")
+else:
+    fd, p = tempfile.mkstemp(dir=d, prefix="doc.", suffix=".md")
+    os.write(fd, BIG)
+    os.close(fd)
+    probe = probe_file(d)
+    try:
+        same = os.getxattr(p, "system.posix_acl_access") == os.getxattr(probe, "system.posix_acl_access")
+    except OSError:
+        same = False
+    os.unlink(probe)
+    if not same:
+        emit(False, "W43 copy error with an already-equal temp file: precondition not reached (the target and a new"
+                    " temp file do not carry the same inherited access ACL)")
+    else:
+        acl0, ino = getfacl(p), ino_of(p)
+        flag = os.path.join(work, "fault.%d" % n[0])
+        out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_FAULT_EVENT="os.setxattr", FMW_FAULT_FLAG=flag))
+        if not os.path.exists(flag):
+            emit(False, "W43 copy error with an already-equal temp file: the injected fault never fired (precondition"
+                        " not reached) (%s)" % out)
+        else:
+            emit(out == "WROTE" and ino_of(p) == ino and getfacl(p) == acl0 and os.listdir(d) == [os.path.basename(p)]
+                 and b"**Revision:** 1" in rb(p),
+                 "W43 a failed fsetxattr (fault injected by the test hook) with a temp file that is already equal:"
+                 " in place anyway, same inode %s, ACL unchanged %s, no temp file (%s, %s)"
+                 % (ino_of(p) == ino, getfacl(p) == acl0, out, sorted(os.listdir(d))))
+
+
+# W44 (review round 3, F1 and its class) every property the writer promises to keep, on EVERY write
+# path: R replace (single link: new inode), H hard link (in place), D read-only directory (no temp
+# file: in place), F the metadata copy fails (fault injected by the test hook at the temp file's
+# fchmod, one process re-armed per file: in place), E hard link and the write fails (EFBIG from
+# RLIMIT_FSIZE: the old bytes are put back). The oracle reads mode, owner, group and every listed
+# extended attribute with stat/os.getxattr and the inode flags with lsattr (not with the writer's
+# _metadata), and compares ALL of them before and after, so a side effect on another property is
+# seen too. Each property is first made on a probe file (control needle): what this user cannot
+# make here is a SKIP with the measured reason, never a PASS.
+HAVE_LS = shutil.which("chattr") is not None and shutil.which("lsattr") is not None
+LAYOUT_LETTERS = "eINh"  # extents, directory index, inline data, huge file: set by the file system
+
+
+def all_xattrs(path):
+    try:
+        names = sorted(os.listxattr(path))
+    except OSError:
+        return []
+    out = []
+    for x in names:
+        try:
+            out.append((x, os.getxattr(path, x)))
+        except OSError as exc:
+            out.append((x, "unreadable: %s" % os.strerror(exc.errno)))
+    return out
+
+
+def meta_of(path):
+    st = os.stat(path)
+    return (stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid, all_xattrs(path))
+
+
+def lsattr_many(paths):
+    if not HAVE_LS or not paths:
+        return {}
+    cp = subprocess.run(["lsattr", "-d"] + paths, capture_output=True, text=True)
+    got = {}
+    for line in cp.stdout.splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2:
+            got[parts[1]] = parts[0]
+    return got
+
+
+def letters(attrs, strip_layout):
+    if attrs is None:
+        return None
+    return "".join(sorted(set(c for c in attrs if c != "-" and not (strip_layout and c in LAYOUT_LETTERS))))
+
+
+def set_mode(m):
+    def f(path):
+        os.chmod(path, m)
+        got = stat.S_IMODE(os.stat(path).st_mode)
+        return None if got == m else "chmod %04o reads back as %04o here" % (m, got)
+    return f
+
+
+def set_group(path):
+    return chown_alt_group(path)[1]
+
+
+def set_group_sgid(path):
+    g, why = chown_alt_group(path)
+    if g is None:
+        return why
+    os.chmod(path, 0o2670)
+    got = stat.S_IMODE(os.stat(path).st_mode)
+    return None if got == 0o2670 else "chmod 2670 with group %d reads back as %04o here" % (g, got)
+
+
+def set_xattr(path):
+    try:
+        os.setxattr(path, "user.fmw", b"keep")
+        return None
+    except OSError as exc:
+        return "user xattrs not supported here (%s)" % os.strerror(exc.errno)
+
+
+def set_acl(path):
+    if shutil.which("setfacl") is None:
+        return "setfacl not installed"
+    cp = subprocess.run(["setfacl", "-m", "u:%d:r--" % os.getuid(), path], capture_output=True, text=True)
+    if cp.returncode != 0:
+        return "setfacl refused here (%s)" % cp.stderr.strip()
+    try:
+        os.getxattr(path, "system.posix_acl_access")
+        return None
+    except OSError as exc:
+        return "setfacl left no system.posix_acl_access (%s)" % os.strerror(exc.errno)
+
+
+def set_flag(letter):
+    def f(path):
+        if not HAVE_LS:
+            return "chattr/lsattr not installed"
+        cp = subprocess.run(["chattr", "+" + letter, path], capture_output=True, text=True)
+        if cp.returncode != 0:
+            return "chattr +%s refused here (%s)" % (letter, cp.stderr.strip().rsplit(": ", 1)[-1])
+        attrs = lsattr(path) or ""
+        return None if letter in attrs else "chattr +%s accepted but lsattr shows %s" % (letter, attrs)
+    return f
+
+
+CAP_BLOB = struct.pack("<5I", 0x02000000, 1 << 13, 0, 0, 0)  # VFS_CAP_REVISION_2, CAP_NET_RAW permitted
+
+
+def set_cap(path):
+    try:
+        os.setxattr(path, "security.capability", CAP_BLOB)
+        return None
+    except OSError as exc:
+        return "security.capability cannot be set by this user (%s)" % os.strerror(exc.errno)
+
+
+PROPS = [("mode 0604", set_mode(0o604)), ("mode 4755 (set-user-ID)", set_mode(0o4755)),
+         ("mode 2775 (set-group-ID, group x)", set_mode(0o2775)), ("mode 2640 (set-group-ID, no group x)", set_mode(0o2640)),
+         ("mode 1644 (sticky)", set_mode(0o1644)), ("another group of this user", set_group),
+         ("mode 2670 with another group", set_group_sgid), ("user xattr", set_xattr), ("access ACL", set_acl)]
+PROPS += [("inode flag +%s" % c, set_flag(c)) for c in "AsSutxcd"]
+# Not makeable by an unprivileged user (measured each run): SKIP with the reason. If one IS makeable
+# here (a privileged run), this matrix states no expectation for it: SKIP, NOT covered.
+PRIV = [("inode flag +%s" % c, set_flag(c)) for c in "iaj"] + [("file capabilities", set_cap)]
+for name, setup in PRIV:
+    pd, pp = fresh(FM)
+    why = setup(pp)
+    if why:
+        skip("W44 property %s: %s (cannot be made by this user here; not covered by the matrix)" % (name, why))
+    else:
+        subprocess.run(["chattr", "-iaj", pp], capture_output=True)
+        skip("W44 property %s: makeable here (a privileged run?); the matrix states no expectation for it: NOT covered"
+             % name)
+
+COLS = ("R", "H", "D", "F", "E")
+cases = dict((c, []) for c in COLS)
+for name, setup in PROPS:
+    pd, pp = fresh(FM)
+    why = setup(pp)  # control needle: the property can be made and reads back here
+    if why:
+        skip("W44 property %s: %s" % (name, why))
+        continue
+    for col in COLS:
+        d, p = fresh(BIG)
+        if col in ("H", "E"):
+            os.link(p, os.path.join(d, "second.md"))
+        why = setup(p)
+        cases[col].append({"name": name, "d": d, "p": p, "why": why, "ino": ino_of(p)})
+
+ro_probe_d, _ = fresh(FM)
+os.chmod(ro_probe_d, 0o555)
+try:
+    os.unlink(probe_file(ro_probe_d))
+    ro_dir_works = False
+except OSError:
+    ro_dir_works = True
+finally:
+    os.chmod(ro_probe_d, 0o755)
+TITLE = {"R": "replace (single link, new inode)", "H": "hard link (in place)", "D": "read-only directory (in place)",
+         "F": "metadata copy fails, fault injected by the test hook at the temp file's fchmod (in place)",
+         "E": "hard link and the write fails with EFBIG (old bytes put back)"}
+for col in COLS:
+    rows = [c for c in cases[col] if not c["why"]]
+    problems = ["%s: setup failed after the control needle passed (%s)" % (c["name"], c["why"]) for c in cases[col] if c["why"]]
+    if col == "D" and not ro_dir_works:
+        skip("W44D %s: a 0555 directory is writable for this user" % TITLE[col])
+        continue
+    for c in rows:
+        c["before"] = meta_of(c["p"])
+    fl0 = lsattr_many([c["p"] for c in rows])
+    outs = {}
+    fired = ""
+    if col in ("R", "H", "D"):
+        for c in rows:
+            s = read_doc(c["p"])
+            if col == "D":
+                os.chmod(c["d"], 0o555)
+            try:
+                outs[c["p"]] = guarded(c["p"], s, s.text.replace("# T\n", "# T\n" + "**Revision:** 1\n" * 50, 1)) or "WROTE"
+            finally:
+                if col == "D":
+                    os.chmod(c["d"], 0o755)
+    elif rows:
+        env, limit = dict(os.environ), "0"
+        flag = os.path.join(work, "w44f.%d" % n[0])
+        if col == "F":
+            env.update(PYTHONPATH=hookdir, FMW_FAULT_EVENT="os.chmod", FMW_FAULT_FLAG=flag)
+        else:
+            limit = str(len(BIG) + 10)
+        cp = subprocess.run([sys.executable, "-c", MULTI, tooldir, limit] + [c["p"] for c in rows],
+                            capture_output=True, text=True, env=env)
+        for line in cp.stdout.splitlines():
+            k, _, v = line.partition("\t")
+            outs[k] = v
+        if cp.returncode != 0:
+            problems.append("the writer process failed (rc %d: %s)" % (cp.returncode, cp.stderr.strip()[-300:]))
+        fired = open(flag).read() if os.path.exists(flag) else ""
+    fl1 = lsattr_many([c["p"] for c in rows])
+    for c in rows:
+        p, out = c["p"], outs.get(c["p"], "no result")
+        got = rb(p)
+        want_out = "OSERROR %d" % errno.EFBIG if col == "E" else "WROTE"
+        content_ok = got == BIG if col == "E" else b"**Revision:** 1" in got
+        same_ino = ino_of(p) == c["ino"]
+        want_left = ["doc.md", "second.md"] if col in ("H", "E") else ["doc.md"]
+        after = meta_of(p)
+        f0, f1 = letters(fl0.get(p), col == "R"), letters(fl1.get(p), col == "R")
+        bad_ = []
+        if not out.startswith(want_out):
+            bad_.append("result %s (want %s)" % (out, want_out))
+        if not content_ok:
+            bad_.append("content %s" % ("not the old bytes" if col == "E" else "without the new header"))
+        if same_ino != (col != "R"):
+            bad_.append("inode %s" % ("kept (no atomic replace)" if same_ino else "changed (not in place)"))
+        if after != c["before"]:
+            bad_.append("metadata %s -> %s" % (c["before"], after))
+        if f0 != f1:
+            bad_.append("inode flags %s -> %s" % (f0, f1))
+        if sorted(os.listdir(c["d"])) != want_left:
+            bad_.append("directory %s" % sorted(os.listdir(c["d"])))
+        if col == "F" and os.path.realpath(c["d"]) not in fired.split("\n"):
+            bad_.append("the injected fault did not fire for this file (precondition not reached)")
+        if bad_:
+            problems.append("%s: %s" % (c["name"], "; ".join(bad_)))
+    emit(not problems and bool(rows), "W44%s %s: %d properties kept, each read with stat/getxattr/lsattr before and after"
+         " (%s)" % (col, TITLE[col], len(rows), " | ".join(problems) or ", ".join(c["name"] for c in rows)))
+
+
+# W45 (review round 3, F3/F4: RM7 is not equivalent) the target's LAYOUT flags differ from the temp
+# file's: `chattr -e` gives the target a block map instead of an extent tree (ext4), while a new
+# file in the same directory has extents (control needle). The user flags are equal, so the writer
+# must still replace atomically (new inode) with the user flags unchanged; comparing the raw flags,
+# layout included, would make the copy look unequal and fall back to in place.
+# The target is fsynced before `chattr -e`: without it the conversion failed with EOPNOTSUPP on
+# 10 of 40 fresh files under IO load on ext4 (and 0 of 40 with it; measured 2026-12-09), which
+# made W45 SKIP in two mutant runs and left RM7 UNTESTED. The likely cause is an extent that is
+# still unwritten while its writeback runs (UNCONFIRMED; the measured toggle is the fsync).
+d, p = fresh(FM)
+with open(p, "rb") as fh:
+    os.fsync(fh.fileno())
+probe = probe_file(d)
+probe_attrs = lsattr(probe) if HAVE_LS else None
+os.unlink(probe)
+if not HAVE_LS:
+    skip("W45 layout flags differ: chattr/lsattr not installed")
+elif "e" not in (probe_attrs or ""):
+    skip("W45 layout flags differ: a new file here has no extents flag (lsattr %s): no layout flags to differ" % probe_attrs)
+elif subprocess.run(["chattr", "-e", p], capture_output=True).returncode != 0 or "e" in (lsattr(p) or ""):
+    skip("W45 layout flags differ: chattr -e is not possible here (lsattr %s)" % lsattr(p))
+else:
+    before, ino = lsattr(p), ino_of(p)
+    s = read_doc(p)
+    r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+    emit(r is None and ino_of(p) != ino and letters(lsattr(p), True) == letters(before, True)
+         and os.listdir(d) == ["doc.md"],
+         "W45 target without extents (chattr -e), temp file with: replaced atomically, user flags unchanged"
+         " (%s, %s -> %s, new inode %s)" % (r, before, lsattr(p), ino_of(p) != ino))
+
+# W46 (review round 3, R3M7) the flag copy keeps the temp file's layout flags: the target carries
+# +d and extents, a new file here has extents (control needle); after the replace the document
+# still has both (a copy that sets only the user flags clears the extents flag of the temp file).
+d, p = fresh(FM)
+probe = probe_file(d)
+probe_attrs = lsattr(probe) if HAVE_LS else None
+os.unlink(probe)
+if not HAVE_LS:
+    skip("W46 layout flags kept: chattr/lsattr not installed")
+elif "e" not in (probe_attrs or ""):
+    skip("W46 layout flags kept: a new file here has no extents flag (lsattr %s): no layout flag to keep" % probe_attrs)
+elif subprocess.run(["chattr", "+d", p], capture_output=True).returncode != 0 or "d" not in (lsattr(p) or "") \
+        or "e" not in (lsattr(p) or ""):
+    skip("W46 layout flags kept: the target cannot carry +d and extents here (lsattr %s)" % lsattr(p))
+else:
+    before, ino = lsattr(p), ino_of(p)
+    s = read_doc(p)
+    r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+    emit(r is None and ino_of(p) != ino and lsattr(p) == before,
+         "W46 +d and extents: replaced atomically, every flag letter unchanged, extents kept (%s, %s -> %s)"
+         % (r, before, lsattr(p)))
+
+# W47 (review round 3, R3M6) the temp file is never more open than 0600 while it holds the new
+# bytes: the test hook records the temp file's mode and size at EVERY audit event of the write
+# (the target is 0600, so 0600 is also its final mode). Control needle: at least one record shows
+# the temp file holding all the new bytes.
+d, p = fresh(BIG, mode=0o600)
+wlog = os.path.join(work, "watch.%d" % n[0])
+out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_WATCH_DIR=d, FMW_WATCH_LOG=wlog))
+obs = [line.split() for line in open(wlog).read().splitlines()] if os.path.exists(wlog) else []
+want_size = len(BIG) + 50 * len("**Revision:** 1\n")
+full = [o for o in obs if len(o) == 3 and int(o[2]) == want_size]
+wide = sorted(set("%s %s" % (o[0], o[1]) for o in obs if len(o) == 3 and int(o[1], 8) & ~0o600))
+if not full:
+    emit(False, "W47 temp file mode: precondition not reached (no record of the temp file holding the new bytes; %d"
+                " records) (%s)" % (len(obs), out))
+else:
+    emit(out == "WROTE" and not wide,
+         "W47 the temp file is never more open than 0600 (%d records, %d with all the new bytes; wider: %s) (%s)"
+         % (len(obs), len(full), wide or "none", out))
+
+
+# W48 (review round 3, R3M9) a concurrent edit at EVERY point of the replace path, one run per point:
+# the test hook appends a line to the document at the Nth audit event after the read. An edit at any
+# point before the rename must be refused and kept: GuardError, the edit on disk, no header, no
+# temp file. Control needle (§11.4.199): the sweep's refused points include the metadata copy's
+# fchmod (`os.chmod`) and the sweep reaches the rename. W48w (the stated window, characterization):
+# an edit made at the rename itself, after the last comparison, is lost.
+def sweep(linked):
+    refused, problems, at = [], [], {}
+    for nth in range(1, 200):
+        d, p = fresh(BIG)
+        if linked:
+            os.link(p, os.path.join(d, "second.md"))
+        else:
+            try:
+                os.setxattr(p, "user.fmw", b"x")  # so the copy has an fsetxattr point too
+            except OSError:
+                pass
+        elog = os.path.join(work, "edit.%d" % n[0])
+        out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_EDIT_NTH=str(nth), FMW_EDIT_PATH=p, FMW_EDIT_LOG=elog))
+        ev = open(elog).read().strip() if os.path.exists(elog) else ""
+        if not ev:
+            break
+        got = rb(p)
+        kept = got == BIG + b"concurrent edit\n"
+        left = sorted(os.listdir(d))
+        at[ev] = at.get(ev, []) + [(nth, out, kept, got.endswith(b"concurrent edit\n"), left)]
+        if not linked and ev == "os.rename":
+            break
+        if out.startswith("GUARD") and kept and left == (["doc.md", "second.md"] if linked else ["doc.md"]):
+            refused.append(ev)
+        else:
+            problems.append("point %d (%s): %s, edit kept %s, %s" % (nth, ev, out, kept, left))
+    return refused, problems, at
+
+
+refused, problems, at = sweep(False)
+emit(not problems and "os.chmod" in refused and "os.rename" in at,
+     "W48 replace path: a concurrent edit at each of %d points before the rename is refused and kept (refused at %s)%s"
+     % (len(refused), " ".join(refused), (" | " + " | ".join(problems)) if problems else ""))
+w = at.get("os.rename", [])
+emit(bool(w) and w[0][1] == "WROTE" and not w[0][3],
+     "W48w replace path (stated window, characterization): an edit made at the rename, after the last comparison,"
+     " is lost (%s)" % (repr(w[0][1:]) if w else "the sweep did not reach the rename"))
+refused, problems, at = sweep(True)
+before_cmp = at.get("os.listxattr", [])
+emit(bool(before_cmp) and all(x[1].startswith("GUARD") and x[2] for x in before_cmp),
+     "W48i in-place path: an edit made at the special-bit check (its attribute read, before the byte comparison) is"
+     " refused and kept (%s; all points: %s)" % (repr(before_cmp) if before_cmp else "no os.listxattr point on the in-place path",
+                                                 " ".join("%s=%s" % (k, (v[0][1].split() or ["(no output)"])[0])
+                                                          for k, v in sorted(at.items()))))
+t = at.get("os.truncate", [])
+emit(bool(t) and t[0][1] == "WROTE" and not t[0][3],
+     "W48t in-place path (stated limit, characterization): an edit made after the comparison, at the ftruncate, is"
+     " lost (%s)" % (repr(t[0][1:]) if t else "no os.truncate point"))
+
+# W49 (review round 3, R3M10) a KeyboardInterrupt (a BaseException, not an Exception) in the middle
+# of the in-place write: the test hook raises it at the ftruncate, after the new bytes are written.
+# The old bytes must be back, same inode. W49b: the same at the rename of the replace path: the
+# document unchanged and no temp file left.
+for tag, linked, ev in (("W49", True, "os.truncate"), ("W49b", False, "os.rename")):
+    d, p = fresh(BIG)
+    if linked:
+        os.link(p, os.path.join(d, "second.md"))
+    ino = ino_of(p)
+    flag = os.path.join(work, "kbint.%d" % n[0])
+    out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_RAISE_EVENT=ev, FMW_RAISE_FLAG=flag))
+    left = sorted(os.listdir(d))
+    if not os.path.exists(flag):
+        emit(False, "%s KeyboardInterrupt at %s: the hook never fired (precondition not reached) (%s)" % (tag, ev, out))
+    else:
+        emit(out == "KBINT" and rb(p) == BIG and ino_of(p) == ino
+             and left == (["doc.md", "second.md"] if linked else ["doc.md"]),
+             "%s KeyboardInterrupt raised by the test hook at %s (%s path): old bytes kept, same inode, no temp file (%s, %s)"
+             % (tag, ev, "in-place" if linked else "replace", out, left))
+
+# W51 (review round 3, F7, characterization of the stated limit) the writer is killed (SIGKILL, by
+# the test hook at the temp file's fchmod): the document is unchanged and ONE temp file is left
+# behind, mode 0600 (no clean-up code can run). The guide states this; the temp file is removed here.
+d, p = fresh(BIG)
+flag = os.path.join(work, "kill.%d" % n[0])
+cp = subprocess.run([sys.executable, "-c", CHILD, tooldir, p, "0"], capture_output=True, text=True,
+                    env=dict(os.environ, PYTHONPATH=hookdir, FMW_KILL_EVENT="os.chmod", FMW_KILL_FLAG=flag))
+left = [x for x in os.listdir(d) if x.startswith(".pi_frontmatter.") and x.endswith(".tmp")]
+modes = [stat.S_IMODE(os.stat(os.path.join(d, x)).st_mode) for x in left]
+emit(os.path.exists(flag) and cp.returncode == -9 and rb(p) == BIG and len(left) == 1 and modes == [0o600],
+     "W51 (stated limit) the writer killed by SIGKILL (test hook, at the temp file's fchmod): document unchanged, one"
+     " temp file left, mode 0600 (rc %s, left %s, modes %s)" % (cp.returncode, left, ["%o" % m for m in modes]))
+for x in left:
+    os.unlink(os.path.join(d, x))
+
+# W52 (review round 3, F6, characterization of the stated metadata race) a chmod of the document made
+# after the metadata copy (by the test hook, at the rename) is undone by the replace: the document
+# ends with the mode it had when the copy read it (0640), not the 0600 set meanwhile.
+d, p = fresh(BIG)
+flag = os.path.join(work, "chmod.%d" % n[0])
+out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_CHMOD_AT_RENAME=p, FMW_CHMOD_FLAG=flag))
+emit(os.path.exists(flag) and out == "WROTE" and stat.S_IMODE(os.stat(p).st_mode) == 0o640,
+     "W52 (stated metadata race) a chmod 0600 made at the rename is undone: mode now %o (%s)"
+     % (stat.S_IMODE(os.stat(p).st_mode), out))
+
+
+# W53 UNIT-CLASS (§11.4.289(C)(1)): the in-place refusals for what this user cannot make here (a
+# file of another user, a group this user is not in, file capabilities) and the mode restore's own
+# check, proven by replacing os functions INSIDE this process (put back afterwards). They prove the
+# writer's DECISION on a given input, not the kernel's behaviour (that is W44, on real files).
+def unit_case(mode, patches):
+    d, p = fresh(FM, mode=mode)
+    os.link(p, os.path.join(d, "second.md"))
+    s = read_doc(p)
+    saved = dict((k, getattr(os, k)) for k in patches)
+    try:
+        for k, v in patches.items():
+            setattr(os, k, v)
+        r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+    finally:
+        for k, v in saved.items():
+            setattr(os, k, v)
+    return r, p
+
+
+uid, egid = os.geteuid(), os.getegid()
+real_listxattr = os.listxattr
+for tag, mode, patches, refuse, what in (
+        ("W53a", 0o4755, {"geteuid": lambda: uid + 1}, "GuardError",
+         "another user's 4755 file: refused (set-user-ID could not be set back)"),
+        ("W53b", 0o644, {"geteuid": lambda: uid + 1}, None,
+         "another user's 0644 file: written (no special bit: no refusal)"),
+        ("W53c", 0o2640, {"getegid": lambda: egid + 1, "getgroups": lambda: []}, "GuardError",
+         "a 2640 file of a group this user is not in: refused (set-group-ID could not be set back)"),
+        ("W53d", 0o2640, {"getegid": lambda: egid + 1, "getgroups": lambda: [egid]}, None,
+         "a 2640 file of a SUPPLEMENTARY group of this user: written"),
+        ("W53e", 0o640, {"listxattr": lambda *a, **k: list(real_listxattr(*a, **k)) + ["security.capability"]},
+         "GuardError", "a file with file capabilities: refused (the write would remove them)"),
+        ("W53f", 0o4755, {"fchmod": lambda fd, m: None}, "OSError",
+         "4755 file whose mode cannot be set back (fchmod does nothing): OSError, old bytes put back")):
+    r, p = unit_case(mode, patches)
+    m = stat.S_IMODE(os.stat(p).st_mode)
+    if refuse is None:
+        good = r is None and HDR.encode() in rb(p) and m == mode
+    elif refuse == "GuardError":
+        good = r is not None and r.startswith("GuardError") and rb(p) == FM and m == mode
+    else:  # an OSError or a subclass: OSError(errno.EPERM, ...) is raised as PermissionError
+        good = (r is not None and r.split(":")[0] in {c.__name__ for c in (OSError,) + tuple(OSError.__subclasses__())}
+                and rb(p) == FM)
+    emit(good, "%s UNIT-CLASS (os functions replaced in this process) %s (%s, mode now %o)" % (tag, what, r, m))
 PY
 
 # A library battery that stops early (a traceback) would drop every later check silently, so its
@@ -1068,7 +1843,7 @@ s = s.replace(old, new) if len(sys.argv) > 5 else s.replace(old, new, 1)
 open(out, "w", encoding="utf-8").write(s)
 PY
 }
-KILLED=0; SURVIVED=0; UNBUILT=0; RECORDED=0; EXPECT=""; EQUIV=""
+KILLED=0; SURVIVED=0; UNBUILT=0; RECORDED=0; UNTESTED=0; EXPECT=""; EQUIV=""
 copy_tools() { # copy_tools DIR: the four tools, as every mutant and the identity control get them
     local f
     mkdir -p "$1"
@@ -1083,7 +1858,7 @@ expect() { EXPECT="$1"; EQUIV=""; }
 # it must NOT be killed (a kill means the recorded reason is wrong and is reported as FAIL).
 equivalent() { EQUIV="$1"; EXPECT=""; }
 kill_mutant() { # kill_mutant NAME FILE OLD NEW [all]   (preceded by expect IDS or equivalent REASON)
-    local name="$1" file="$2" old="$3" new="$4" mode="${5:-}" md="$SANDBOX/mut.$RANDOM.$RANDOM" out want="$EXPECT" eqv="$EQUIV" ids hit
+    local name="$1" file="$2" old="$3" new="$4" mode="${5:-}" md="$SANDBOX/mut.$RANDOM.$RANDOM" out want="$EXPECT" eqv="$EQUIV" ids hit ran skipped
     EXPECT=""; EQUIV=""
     if [[ -z "$want" && -z "$eqv" ]]; then
         UNBUILT=$((UNBUILT+1)); bad "X mutant has no 'expect IDS' or 'equivalent REASON' line before it: $name"; return
@@ -1100,7 +1875,13 @@ kill_mutant() { # kill_mutant NAME FILE OLD NEW [all]   (preceded by expect IDS 
         return
     fi
     hit="$(awk -v re="^($want)\$" '$1=="FAIL" && $2 ~ re {print; exit}' <<<"$out")"
+    # A killer that printed SKIP (and no expected id printed PASS or FAIL) did not run here: the
+    # mutant is UNTESTED, never counted as killed and never as survived (review round 3, F11).
+    ran="$(awk -v re="^($want)\$" '($1=="PASS" || $1=="FAIL") && $2 ~ re {print; exit}' <<<"$out")"
+    skipped="$(awk -v re="^($want)\$" '$1=="SKIP" && $2 ~ re {print; exit}' <<<"$out")"
     if [[ -n "$hit" ]]; then KILLED=$((KILLED+1)); ok "X mutant killed: $name [by ${hit#FAIL  }]"
+    elif [[ -z "$ran" && -n "$skipped" ]]; then UNTESTED=$((UNTESTED+1)); skip "X mutant UNTESTED (killer skipped): $name [${skipped#SKIP  }]"
+    elif [[ -z "$ran" ]]; then SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; the killer printed nothing: it did not run; failed only: ${ids:-none}): $name"
     elif [[ -n "$ids" ]]; then SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; failed only: $ids): $name"
     else SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; no check failed): $name"; fi
 }
@@ -1120,7 +1901,7 @@ if [[ $MUTANTS -eq 1 ]]; then
         # shellcheck disable=SC1090
         source "$SCRIPT_DIR/test_pi_frontmatter_writer.mutants"
     fi
-    printf 'mutants: killed %d  survived %d  unbuilt %d  recorded-equivalent %d\n' "$KILLED" "$SURVIVED" "$UNBUILT" "$RECORDED"
+    printf 'mutants: killed %d  survived %d  unbuilt %d  recorded-equivalent %d  untested %d\n' "$KILLED" "$SURVIVED" "$UNBUILT" "$RECORDED" "$UNTESTED"
 fi
 
 printf '\npassed: %d  failed: %d  skipped: %d\n' "$PASS" "$FAIL" "$SKIP"

@@ -19,6 +19,8 @@
 #       99aeeb05 and 814684c8, whose message names the range "C23-C33"); what they were meant
 #       for, if anything, is UNKNOWN (no surviving record). They stay unused and are not reused.
 # R2-RM* the independent reviewer's mutants of review round 2 (at the end of this file).
+# R3M*  the independent reviewer's mutants of review round 3 (verbatim, after the R2-RM rows).
+# C34+  round 4: the special bits on the in-place path (set back after the write, or refused).
 #
 # Format: expect IDS | equivalent REASON
 #         kill_mutant NAME FILE OLD NEW [all]   (FILE is $M, $B, $SC or $BU)
@@ -74,9 +76,11 @@ kill_mutant "C2 no fsync of the directory after the replace" $M \
     '    _fsync_dir(directory)
     return True' '    return True'
 expect 'W24'
-kill_mutant "C3 no fsync after the in-place write" $M \
-    '            os.ftruncate(fd, len(new_raw))
-            os.fsync(fd)' '            os.ftruncate(fd, len(new_raw))'
+kill_mutant "C3 no fsync after the in-place write (round 4: re-targeted, the fsync now follows the mode's restore)" $M \
+    '            _restore_mode(fd, mode)
+            os.fsync(fd)
+        except BaseException:' '            _restore_mode(fd, mode)
+        except BaseException:'
 expect 'W16|W17'
 kill_mutant "C4 extended attributes (and ACLs) not copied" $M \
     '            os.setxattr(fd, name, os.getxattr(src, name))' '            pass'
@@ -271,17 +275,21 @@ kill_mutant "C33 the temp file is left behind when its metadata cannot be made e
 # RM2, RM9 survived because no check gave the temp file an inode flag the target lacks: W41.
 # RM3, RM4, RM5 survived because no check made the copy COMPLETE and still leave the temp file
 # unequal (W39 makes the copy raise, which the except branch handles without the comparison): W42.
-# RM7, RM8 are recorded as equivalent with the reason on their row.
+# RM7, RM8 were recorded as equivalent in round 2; review round 3 (F3) showed both reasons wrong.
+# RM7: a target whose layout flags differ from a new file's CAN be made here (`chattr -e` on ext4):
+# W45. RM8: a swallowed copy error with a temp file that is already equal replaces where the stated
+# rule says "in place": W43. Both are now expected to be killed. RM3/RM4/RM5: W42 or its
+# precondition check W42pre (a comparison that never reads the target leaves the hook unfired).
 expect 'W41'
 kill_mutant "RM2 flags copy only ADDS the target's flags (inherited flags kept)" $M \
     '(_raw_flags(fd) & _LAYOUT_FLAGS) | want' '_raw_flags(fd) | want'
-expect 'W42'
+expect 'W42|W42pre'
 kill_mutant "RM3 equality check compares the temp file with itself (backstop gone)" $M \
     '    return _metadata(src_fd) == _metadata(fd)' '    return _metadata(fd) == _metadata(fd)'
-expect 'W42'
+expect 'W42|W42pre'
 kill_mutant "RM4 equality check compares mode/owner/group only" $M \
     '    return _metadata(src_fd) == _metadata(fd)' '    return _metadata(src_fd)[:3] == _metadata(fd)[:3]'
-expect 'W42'
+expect 'W42|W42pre'
 kill_mutant "RM5 flags only added AND no equality backstop (directory-inherited inode flag widens the document)" $M \
     '    return _metadata(src_fd) == _metadata(fd)' '    return True'
 expect 'W41'
@@ -303,10 +311,10 @@ def _copy_flags(src_fd, fd):
         return
     buf = bytearray(_FLAGS_SIZE)
     struct.pack_into("i", buf, 0, _raw_flags(fd) | want)'
-equivalent "layout flags (extents, inline data, index, verity, EA inode) are set by the file system, not by a user; the temp file and the target are made by the same file system in the same directory, so on this host their layout flags agree and comparing the raw flags gives the same answer as comparing the masked ones; a target whose layout flags differ (for example one made before a file-system feature was enabled) cannot be made here without root (agent's reading of RM7; the reviewer's own reason text was not in the material handed over: UNCONFIRMED that it matches)"
+expect 'W45'
 kill_mutant "RM7 _user_flags not masked (layout flags compared)" $M \
     '    return None if raw is None else raw & ~_LAYOUT_FLAGS' '    return raw'
-equivalent "a swallowed setxattr error leaves the attribute missing on the temp file; the equality check that follows then compares unequal and the writer falls back to the in-place write, exactly as the unmutated code does when the error is raised, so no observable behaviour differs (W39 still passes: its injected fault is swallowed and the comparison catches it) (agent's reading of RM8; the reviewer's own reason text was not in the material handed over: UNCONFIRMED that it matches)"
+expect 'W43'
 kill_mutant "RM8 a metadata-copy error is swallowed per xattr (comparison decides)" $M \
     '        for name in names:
             os.setxattr(fd, name, os.getxattr(src, name))' '        for name in names:
@@ -314,3 +322,166 @@ kill_mutant "RM8 a metadata-copy error is swallowed per xattr (comparison decide
                 os.setxattr(fd, name, os.getxattr(src, name))
             except OSError:
                 pass'
+
+# ---- R3M*: the independent reviewer's mutants of review round 3 (verbatim) ----
+# Adopted: the ones no check of round 3 killed by the property written for them. R3M1, R3M4,
+# R3M5, R3M13, R3M14, R3M17 and R3M19 were killed by existing checks (round-3 review log) and are
+# run in discovery mode with the reviewer's own file, not repeated here. R3M0 (the reviewer's
+# identity row) matched the in-place success lines that round 4 changed; the identity control of
+# this harness (an unmutated copy) takes its place. The reviewer's file has no rows R3M12, R3M15,
+# R3M16 or R3M18 (those numbers were not given to a mutant there; checked in probes/rv3.mutants).
+expect 'W23'
+kill_mutant "R3M2 crash order: temp file NOT fsynced before the rename; the target is fsynced after it (same fsync count)" $M \
+    '            os.fsync(fd)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if _read_bytes(target) != old_raw:
+            raise GuardError("the document changed on disk since it was read; nothing written")
+        os.replace(tmp, target)' '            pass
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if _read_bytes(target) != old_raw:
+            raise GuardError("the document changed on disk since it was read; nothing written")
+        os.replace(tmp, target)
+        _f = os.open(target, os.O_RDONLY)
+        os.fsync(_f)
+        os.close(_f)'
+expect 'W24b'
+kill_mutant "R3M3 partial-write crash: the in-place restore is not fsynced" $M \
+    '            os.ftruncate(fd, len(old_raw))
+            os.fsync(fd)
+            raise' '            os.ftruncate(fd, len(old_raw))
+            raise'
+expect 'W47'
+kill_mutant "R3M6 permission exposure: the temp file is world-readable/writable (0666) while the new bytes are written" $M \
+    '        try:
+            _write_all(fd, new_raw)
+            if not _copy_metadata(st, target, fd):' '        try:
+            os.chmod(tmp, 0o666)
+            _write_all(fd, new_raw)
+            if not _copy_metadata(st, target, fd):'
+expect 'W46'
+kill_mutant "R3M7 flags copy drops the temp file's layout flags (sets want only)" $M \
+    '(_raw_flags(fd) & _LAYOUT_FLAGS) | want' 'want'
+equivalent "the mode is set before the attribute copy: setting an access ACL rewrites the group-class bits from its mask (the target's mode and mask agree) and clears set-group-ID only for a caller not in the file's group, and the temp file's group is always one this user is in (its fchown succeeded); so the final metadata are the same, and the equality check compares the final metadata (a difference would mean in place, never a lost property). Run, not assumed: W42pre/W42 (the hook keys on what is read, not on the order of the copy) and every W44 column must pass with it"
+kill_mutant "R3M8 order: mode set BEFORE the xattr strip/copy" $M \
+    '        for name in _xattr_names(fd):
+            if name not in names:
+                os.removexattr(fd, name)
+        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))
+        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))' '        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))
+        for name in _xattr_names(fd):
+            if name not in names:
+                os.removexattr(fd, name)
+        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))'
+expect 'W48'
+kill_mutant "R3M9 concurrent write: the byte re-check moves BEFORE the metadata copy (an edit during the copy is reverted)" $M \
+    '            _write_all(fd, new_raw)
+            if not _copy_metadata(st, target, fd):
+                os.close(fd)
+                fd = -1
+                os.unlink(tmp)
+                return False
+            os.fsync(fd)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if _read_bytes(target) != old_raw:
+            raise GuardError("the document changed on disk since it was read; nothing written")
+        os.replace(tmp, target)' '            _write_all(fd, new_raw)
+            if _read_bytes(target) != old_raw:
+                raise GuardError("the document changed on disk since it was read; nothing written")
+            if not _copy_metadata(st, target, fd):
+                os.close(fd)
+                fd = -1
+                os.unlink(tmp)
+                return False
+            os.fsync(fd)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        os.replace(tmp, target)'
+expect 'W49'
+kill_mutant "R3M10 partial-write crash: in-place restore runs only for Exception (KeyboardInterrupt/SystemExit leave a half-written file)" $M \
+    '        except BaseException:
+            os.lseek(fd, 0, os.SEEK_SET)' '        except Exception:
+            os.lseek(fd, 0, os.SEEK_SET)'
+expect 'W8|W35|W49b'
+kill_mutant "R3M11 temp cleanup only for OSError (a GuardError refusal leaves the temp file)" $M \
+    '        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)' '        os.replace(tmp, target)
+    except OSError:
+        try:
+            os.unlink(tmp)'
+
+# ---- C34..C45: round 4, the special bits on the in-place path (review round 3, F1) ----
+expect 'W24c'
+kill_mutant "C34 the success path does not set the mode back before its fsync (only the finally does, after it)" $M \
+    '            _restore_mode(fd, mode)
+            os.fsync(fd)
+        except BaseException:' '            os.fsync(fd)
+        except BaseException:'
+expect 'W44E|W24d'
+kill_mutant "C35 a failed in-place write does not set the mode back (the finally restore is gone)" $M \
+    '        finally:
+            _restore_mode(fd, mode, sync=True)' '        finally:
+            pass'
+expect 'W53a|W53c|W53e'
+kill_mutant "C36 the in-place path does not check what the write would remove" $M \
+    '        _check_in_place_keeps(fd, st)
+' ''
+expect 'W53a'
+kill_mutant "C37 another user's file with set-user-ID is written (the owner check is gone)" $M \
+    '        if st.st_uid != os.geteuid():' '        if False:'
+expect 'W53c'
+kill_mutant "C38 a set-group-ID file of a group this user is not in is written (the group check is gone)" $M \
+    '        if lost & stat.S_ISGID and not _in_group(st.st_gid):' '        if False:'
+expect 'W53e'
+kill_mutant "C39 a file with file capabilities is written (the capability check is gone)" $M \
+    '    if "security.capability" in _xattr_names(fd):' '    if False:'
+expect 'W48i'
+kill_mutant "C40 the in-place check runs after the byte comparison (an edit made during it is lost)" $M \
+    '        _check_in_place_keeps(fd, st)
+        now = b""
+        while True:
+            chunk = os.read(fd, 1 << 20)
+            if not chunk:
+                break
+            now += chunk
+        if now != old_raw:
+            raise GuardError("the document changed on disk since it was read; nothing written")' '        now = b""
+        while True:
+            chunk = os.read(fd, 1 << 20)
+            if not chunk:
+                break
+            now += chunk
+        if now != old_raw:
+            raise GuardError("the document changed on disk since it was read; nothing written")
+        _check_in_place_keeps(fd, st)'
+expect 'W49b'
+kill_mutant "C41 the replace path removes its temp file only for an Exception (a KeyboardInterrupt leaves it)" $M \
+    '        os.replace(tmp, target)
+    except BaseException:' '        os.replace(tmp, target)
+    except Exception:'
+expect 'W53f'
+kill_mutant "C42 the mode restore does not check that the mode was set back" $M \
+    '    if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
+        raise OSError' '    if False:
+        raise OSError'
+expect 'W53a'
+kill_mutant "C43 set-user-ID is not counted as a bit the write removes" $M \
+    '    lost = mode & stat.S_ISUID' '    lost = 0'
+expect 'W53d|W44H'
+kill_mutant "C44 only the primary group counts as 'in the file's group' (a supplementary group is refused)" $M \
+    '    return gid == os.getegid() or gid in os.getgroups()' '    return gid == os.getegid()'
+expect 'W24d'
+kill_mutant "C45 the restore after a failed write is not fsynced" $M \
+    '    if sync:
+        os.fsync(fd)' '    if False:
+        os.fsync(fd)'

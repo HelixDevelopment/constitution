@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T12:00:00Z |
+| Last modified | 2026-12-09T13:36:17Z |
 | Status | active |
 
 ## Table of contents
@@ -12,6 +12,7 @@
 - [Why this item exists](#why-this-item-exists)
 - [In scope (this vehicle)](#in-scope-this-vehicle)
 - [Round 2 of the structural item](#round-2-of-the-structural-item)
+- [Round 4 of the structural item](#round-4-of-the-structural-item)
 - [Re-scoped out of this item (minor, still open)](#re-scoped-out-of-this-item-minor-still-open)
 - [Pre-existing, to be filed (§11.4.302)](#pre-existing-to-be-filed-114302)
 
@@ -74,6 +75,24 @@ writes in place. Members found by the review and now closed:
 Members of the class this item does NOT close, stated: `trusted.*` and other unlistable
 attributes; files a user cannot create here (another owner, immutable, append-only); the
 concurrency window and the in-place crash window above.
+
+## Round 4 of the structural item
+
+Review round 3 (commit `fc76c8a9`) returned NO-GO. Its findings fall in two classes, each closed
+as a class in this round (the structural round of §11.4.276(E)); the members, the instrument that
+enumerated them and the check that now pins each are in
+[the convergence assessment](../findings/skill_frontmatter_convergence_round4.md):
+
+- **a write path changes a property it promises to keep**: the in-place path cleared set-user-ID
+  and set-group-ID. It now sets the mode back after the write (also after a failed one), or
+  refuses before writing when that cannot be done (another user's file, a set-group-ID group the
+  writer is not in, file capabilities). Enumerated as a property-by-path matrix (W44);
+- **a stated guarantee no check observes**: the fsync, chmod, truncate and rename ORDER, the temp
+  file's mode while it holds the new bytes, the byte re-check after the metadata copy, the restore
+  on a `KeyboardInterrupt`, and two mutants of round 2 wrongly recorded as equivalent (RM7, RM8).
+
+Members still not closed, stated: files this user cannot make here (covered unit-class only for
+the refusals), the `CAP_FSETID` branch, fs-verity, project ids and labels (UNCONFIRMED).
 
 ## Re-scoped out of this item (minor, still open)
 

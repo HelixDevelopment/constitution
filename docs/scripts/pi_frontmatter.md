@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T10:06:23Z |
+| Last modified | 2026-12-09T13:36:24Z |
 | Status | active |
 
 ## Table of contents
@@ -116,52 +116,95 @@ a tool is not loaded: the tools use the directory of their real path.
 
 ## What the writer guarantees
 
-Measured by `tests/testing/test_pi_frontmatter_writer.sh` on this host (Linux, ext4):
+Measured by `tests/testing/test_pi_frontmatter_writer.sh` on this host (Linux 7.0, ext4 and
+tmpfs, an unprivileged user); the check that pins each statement is named in brackets.
 
 - outside the edited span, every byte is kept: CR LF line ends, invalid UTF-8 bytes, the BOM and
   the frontmatter bytes;
 - the file is written at its real path (a symlink stays a symlink);
 - just before it writes, the writer reads the file again and refuses (`GuardError`, nothing
-  written) when it no longer equals the snapshot, so an edit made after the tool read the file
-  is not reverted;
-- a file with one link and owned by the user is replaced atomically by a temporary file in the
-  same directory, but only when that temporary file's metadata is then EQUAL to the target's.
-  The writer sets the group first (an unprivileged chown that changes the group clears
-  set-group-ID), then removes every extended attribute the temporary file got when it was
+  written) when it no longer equals the snapshot, so an edit made before that comparison is not
+  reverted. On the replace path the comparison comes AFTER the metadata copy, so an edit made at
+  any point of the copy is refused [W48]; on the in-place path it comes after the special-bit
+  check below [W48i];
+- **replace path** (a file with one link, owned by the user): a temporary file in the same
+  directory, created with mode 0600 and never more open than that while it holds the new bytes
+  [W47], is given EXACTLY the target's metadata, and the replace is taken only when that is then
+  checked EQUAL. The writer sets the group first (an unprivileged chown that changes the group
+  clears set-group-ID), then removes every extended attribute the temporary file got when it was
   created and the target does not have (for example the access ACL a directory's default ACL
   gives every new file, which would otherwise add permissions to the document), copies every
   extended attribute the target has (ACLs are the `system.posix_acl_*` attributes), sets the
   mode with its set-user-ID, set-group-ID and sticky bits, and copies the user inode flags
-  (`chattr`, for example `d` nodump). It then compares the two files: mode with special bits,
-  owner, group, every extended attribute it can list (names in both directions and values), and
-  the inode flags other than those the file system sets from layout (extents, inline data, huge
-  file, an attribute inode, a directory index). Only when they are equal is the temporary file
-  fsynced, renamed over the target, and the directory fsynced;
-- a file with more than one hard link, a file owned by someone else, a case where no temporary
-  file can be made beside it (for example a read-only directory), or a case where the metadata
-  cannot be made equal is written in place (same inode, so the links, owner and attributes stay);
-  the old bytes are put back when that write fails, then fsynced;
-- no temporary file is left behind when a write fails or the metadata cannot be made equal.
+  (`chattr`), keeping the temporary file's layout flags [W46]. It then compares the two files:
+  mode with special bits, owner, group, every extended attribute it can list (names in both
+  directions and values), and the inode flags other than the layout flags the file system sets
+  itself (0x1000 directory index, 0x40000 huge file, 0x80000 extents, 0x200000 an attribute
+  inode, 0x10000000 inline data; a target without extents is still replaced [W45]). Only when
+  they are equal is the temporary file fsynced, renamed over the target, and the directory
+  fsynced, in that order [W23]. ANY error in the copy, and any difference the comparison finds,
+  means the in-place write instead, also when the temporary file would happen to be equal
+  anyway [W39, W42, W43];
+- **in-place path** (more than one hard link, another owner, no temporary file possible beside
+  it, for example in a read-only directory, or metadata that cannot be made equal): the same
+  inode is overwritten, so the links, owner, group, extended attributes, ACLs and inode flags
+  stay. The kernel clears set-user-ID on such a write, and set-group-ID when the group may
+  execute the file or the writer is not in the file's group; the writer sets the mode back
+  after the write and before its fsync [W24c], and also after a failed write [W24d]. It
+  refuses BEFORE writing (`GuardError`, nothing written) when that could not be done: another
+  user's file with such a bit (only the owner may chmod), set-group-ID of a group the user is not
+  in (chmod drops it silently), or a file with file capabilities (`security.capability`, which
+  the kernel removes on every write) [W53a, W53c, W53e, unit-class; see below]; a mode that does
+  not read back after the restore is an `OSError` (raised as `PermissionError`) with the old bytes
+  put back and the special bit still cleared [W53f, unit-class]; raised while another exception
+  is being handled, that `OSError` replaces it (the original stays chained as its context). The
+  document is fsynced after its last truncate [W24]. When the write fails, for any reason
+  including a `KeyboardInterrupt`, the old bytes are put back and fsynced [W21, W24b, W49];
+- every listed property (mode 0604, set-user-ID, set-group-ID with and without group execute,
+  sticky, another group of the user, set-group-ID with another group, a user extended attribute,
+  an access ACL, inode flags `A s S u t x c d` where this host lets a user set them) is checked
+  before and after on each path: replace, hard link, read-only directory, failed metadata copy,
+  failed write [W44R, W44H, W44D, W44F, W44E];
+- no temporary file is left behind when a write fails, is refused, is interrupted by a
+  `KeyboardInterrupt`, or the metadata cannot be made equal [W8, W19, W35, W49b].
 
 What it does NOT guarantee (stated, not hidden):
 
 - the re-read narrows the race with a concurrent writer but does not close it: an edit that
-  lands between the last comparison and the rename (or the in-place write) is lost;
+  lands between the last comparison and the rename is lost [W48w, characterized], and on the
+  in-place path one that lands between the comparison and the end of the write is lost [W48t];
+- a metadata change made to the document after the replace path's copy read it and before the
+  rename (a `chmod`, `chown`, `setfacl`, `chattr`) is undone by the replace: the document ends
+  with the metadata the copy read [W52, characterized with a chmod];
+- a writer killed by `SIGKILL` (or a crash) during the replace path leaves its temporary file,
+  `.pi_frontmatter.<random>.tmp` with mode 0600, beside the document; nothing removes it later,
+  so it must be deleted by hand. The document itself is unchanged [W51];
 - the in-place path is not atomic against a crash: a crash during that write can leave a partly
   written file (the restore runs only when the write raises);
-- the owner-other-than-the-user branch and the "file system does not support extended
-  attributes" fallback are not exercised by the tests (they need root or another file system);
-  their reviewer mutants (RV8, RV9) are recorded as not killable on this host;
+- files this user cannot make here are not exercised on real files: another user's file, a
+  set-group-ID file of a group the user is not in, a file with file capabilities, an immutable
+  (`i`), append-only (`a`) or data-journalled (`j`) file. The in-place refusals for the first
+  three are tested UNIT-CLASS only (W53: os functions replaced inside the test process, which
+  proves the writer's decision, not the kernel's behaviour); whether an immutable or append-only
+  target is refused by the writability check or fails in the write is UNCONFIRMED. A process with
+  `CAP_FSETID` (root) keeps the special bits on a write; that branch is not tested;
 - extended attributes this process cannot list (for example `trusted.*` for a user without
   `CAP_SYS_ADMIN`) are neither copied nor compared, so a replace can drop them; the writer cannot
-  see that they exist. Inode flags a user cannot set (for example `i` immutable, `a`
-  append-only) are compared, so the replace path cannot drop them; whether such a target is
-  refused by the writability check or fails in the in-place write is UNCONFIRMED (setting those
-  flags needs root, so no test makes such a file);
+  see that they exist. A SELinux or Smack label is an ordinary listable `security.*` attribute
+  and is copied and compared, but no host with such a label was tested (UNCONFIRMED);
+- not kept or not compared, by design or unmeasured: the timestamps (both paths change the
+  modification and change times; the replace path also gives a new birth time and a new inode
+  number), the project id and project-inherit state of an XFS or ext4 project quota (not
+  compared; UNCONFIRMED what a replace does to it), locks held on the old inode (a replace makes
+  a new inode; the writer takes no lock), and fs-verity (a verity file cannot be opened for
+  writing, so the write fails with an `OSError`; UNCONFIRMED, fs-verity is not available on the
+  test host);
+- the "file system does not support extended attributes" branch is not exercised by the tests;
+  its reviewer mutant RV9 is recorded as not killable on this host, as is RV8 (another owner);
 - the "metadata cannot be made equal" fallback is tested with conditions the test makes (an
-  audit hook makes the temporary file's first `fsetxattr` fail, W39, or sets a stray extended
-  attribute on it after the copy, W42), because on this host
-  every property a user can give the target can also be given to the temporary file;
+  audit hook makes the temporary file's first `fsetxattr` or `fchmod` fail, W39, W43, W44F, or
+  sets a stray extended attribute on it after the copy, W42), because on this host every
+  property a user can give the target can also be given to the temporary file;
 - a document in a read-only directory is written in place (not atomic, see above). Before this
   writer, `doc_revision_bump.sh` refused such a document; it now bumps it;
 - `doc_revision_bump.sh` copies each document's bytes into `$TMPDIR` (mode 0600 files named
@@ -198,25 +241,30 @@ What it does NOT guarantee (stated, not hidden):
 
 `tests/testing/test_pi_frontmatter_writer.sh` (the byte-exact writer, on real files): CR LF and
 mixed line ends, valid multibyte UTF-8 before and after the edit (W34), invalid UTF-8, a
-concurrent edit (made by an audit hook inside the real tool run, at the moment the tool opens
-the file) including a same-length edit on both write paths (W35, W36), hard links, a shorter
-in-place write (W37), symlinks, mode, set-group-ID with another group (W32), group, extended
-attributes, ACLs, a directory default ACL (W31, and through the scaffold and the bump, T10), an
-inode flag (W33), an inode flag the temporary file inherits from its directory and the
-document lacks, which the flag copy must remove (W41), read-only files, a read-only directory
-(W38), the metadata comparison function `_metadata()` on real files (W40; it does not exercise
-the call that compares the temporary file with the target), the fallback when a metadata copy
-raises (W39, the exception path) and when the copy completes but the comparison of the temporary
-file with the target finds a difference (W42, the equality-check path), a write that fails with `EFBIG` (`ulimit -f`), the fsync calls
-(counted with `strace`), the `--commit` command line, the bump run through a symlink (T11), and
-each of the three tools run end to end. A library battery that stops early fails `WEND`. Its
-paired mutants are in `tests/testing/test_pi_frontmatter_writer.mutants`; each row names the
-checks that must catch it (`expect`), a kill counts only when one of them fails and only after an
-unmutated copy (the identity control) passed every battery, and the mutants this host cannot
-kill (RV8, RV9, RM7, RM8) are recorded with their reason (`equivalent`). A group check (W15,
-W32, the W40 group case) is SKIP, with the reason, when no second group of the user can be given
-to a file, as in a user namespace where an unmapped group shows as 65534 and `chown` to it fails
-with `EINVAL`.
+concurrent edit (made by an audit hook inside the real tool run) including a same-length edit on
+both write paths (W35, W36) and an edit at each point of each path in turn (W48, W48i, with the
+lost-edit windows characterized as W48w, W48t), hard links, a shorter in-place write (W37),
+symlinks, every promised metadata property on every write path (W44, plus W14 to W17, W31 to
+W33, W41), the layout flags (W45, W46), the temporary file's mode while it holds the new bytes
+(W47), a directory default ACL (W31, and through the scaffold and the bump, T10), read-only
+files, a read-only directory (W38), the metadata comparison function `_metadata()` on real files
+(W40), the fallback when a metadata copy raises (W39, W43) and when the copy completes but the
+comparison finds a difference (W42), a write that fails with `EFBIG` (`ulimit -f`), a
+`KeyboardInterrupt` in the middle of each path (W49, W49b), a `SIGKILL` (W51), a chmod at the
+rename (W52), the in-place special-bit refusals (W53, unit-class), the ORDER of the fsync, chmod,
+truncate and rename calls read with `strace -y` (W23 to W24d, control-needled), the `--commit`
+command line, the bump run through a symlink (T11), and each of the three tools run end to end. A
+library battery that stops early fails `WEND`. Its paired mutants are in
+`tests/testing/test_pi_frontmatter_writer.mutants`; each row names the checks that must catch it
+(`expect`), a kill counts only when one of them fails and only after an unmutated copy (the
+identity control) passed every battery, a mutant whose killers all print SKIP on a host is
+reported `UNTESTED (killer skipped)` (for example R3M7 on tmpfs, which has no extents flag), and
+the mutants this host cannot kill (RV8, RV9) or that are equivalent (R3M8, the order of the mode
+and attribute copies) are recorded with their reason (`equivalent`). RM7 and RM8, recorded as
+equivalent in round 2, were shown killable by review round 3 and are now killed by W45 and W43.
+A group check (W15, W32, the W40 group case, the W44 group rows) is SKIP, with the reason, when
+no second group of the user can be given to a file, as in a user namespace where an unmapped
+group shows as 65534 and `chown` to it fails with `EINVAL`.
 
 ## Related scripts
 

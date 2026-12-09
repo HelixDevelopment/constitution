@@ -286,10 +286,13 @@ def _write_all(fd, data):
 
 # Inode flags (chattr, lsattr) are read and set with FS_IOC_GETFLAGS / FS_IOC_SETFLAGS
 # (_IOR/_IOW('f', 1/2, long); the kernel reads and writes an int). The layout flags are set by the
-# file system from a file's size, content or directory (extents, inline data, huge file, an
-# extended attribute inode, a directory index), never by a user, so two files that carry the same
-# user flags may still differ in them; they are left out of the comparison and kept as the
-# file system set them on the temp file.
+# file system from a file's size, content or directory (0x1000 directory index, 0x40000 huge file,
+# 0x80000 extents, 0x200000 an extended attribute inode, 0x10000000 inline data), never by a user,
+# so two files that carry the same user flags may still differ in them (a file made before
+# extents, or one converted with `chattr -e`); they are left out of the comparison and kept as the
+# file system set them on the temp file. The verity flag (0x100000) is NOT in this set: a verity
+# file cannot be opened for writing, so the writer never reaches the flag copy for one (stated,
+# not tested: fs-verity is not available on the test host).
 _FLAGS_SIZE = struct.calcsize("l")
 _FS_IOC_GETFLAGS = (2 << 30) | (_FLAGS_SIZE << 16) | (ord("f") << 8) | 1
 _FS_IOC_SETFLAGS = (1 << 30) | (_FLAGS_SIZE << 16) | (ord("f") << 8) | 2
@@ -381,6 +384,53 @@ def _copy_metadata(src_st, src, fd):
         os.close(sfd)
 
 
+def _in_group(gid):
+    """Whether this process is in group `gid` (its effective group or a supplementary one)."""
+    return gid == os.getegid() or gid in os.getgroups()
+
+
+def _special_bits_lost(st):
+    """The special mode bits an unprivileged write to the file `st` makes the kernel clear
+    (file_remove_privs): set-user-ID always; set-group-ID when the group may execute the file or
+    the writer is not in the file's group. A process with CAP_FSETID keeps both (not tested)."""
+    mode = st.st_mode
+    lost = mode & stat.S_ISUID
+    if mode & stat.S_ISGID and (mode & stat.S_IXGRP or not _in_group(st.st_gid)):
+        lost |= stat.S_ISGID
+    return lost
+
+
+def _check_in_place_keeps(fd, st):
+    """GuardError (nothing written) when an in-place write would remove something that cannot be
+    put back afterwards: a special mode bit of a file this user may not chmod (another user's
+    file), set-group-ID of a group this user is not in (chmod silently drops it), or file
+    capabilities (the kernel removes security.capability on every write). Called before the byte
+    comparison, so an edit made while it runs is still seen."""
+    lost = _special_bits_lost(st)
+    if lost and os.geteuid() != 0:
+        if st.st_uid != os.geteuid():
+            raise GuardError("an in-place write would clear the set-user-ID/set-group-ID bit of another "
+                             "user's file, which cannot be set back; nothing written")
+        if lost & stat.S_ISGID and not _in_group(st.st_gid):
+            raise GuardError("an in-place write would clear set-group-ID, which cannot be set back "
+                             "(not in the file's group); nothing written")
+    if "security.capability" in _xattr_names(fd):
+        raise GuardError("an in-place write would remove the file capabilities (security.capability); "
+                         "nothing written")
+
+
+def _restore_mode(fd, mode, sync=False):
+    """Set the mode of `fd` back to `mode` when a write cleared a special bit; OSError when it does
+    not read back as `mode`. With `sync`, fsync after a change (the failure path's last step)."""
+    if stat.S_IMODE(os.fstat(fd).st_mode) == mode:
+        return
+    os.fchmod(fd, mode)
+    if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
+        raise OSError(errno.EPERM, "the mode %04o could not be set back after the write" % mode)
+    if sync:
+        os.fsync(fd)
+
+
 def _fsync_dir(directory):
     fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     try:
@@ -390,10 +440,16 @@ def _fsync_dir(directory):
 
 
 def _write_in_place(target, old_raw, new_raw):
-    """Overwrite the target's own inode (keeps hard links, owner, group, mode, ACL, xattrs).
-    Not atomic: on a failed write it puts the old bytes back and re-raises."""
+    """Overwrite the target's own inode (keeps hard links, owner, group, ACL, xattrs, inode flags).
+    The kernel clears set-user-ID (and set-group-ID when the group may execute the file) on such a
+    write; the mode is set back after it, before the fsync, and also after a failed write, or the
+    write is refused before it starts when that is not possible (_check_in_place_keeps). Not
+    atomic: on a failed write (any BaseException) it puts the old bytes back and re-raises."""
     fd = os.open(target, os.O_RDWR)
     try:
+        st = os.fstat(fd)
+        mode = stat.S_IMODE(st.st_mode)
+        _check_in_place_keeps(fd, st)
         now = b""
         while True:
             chunk = os.read(fd, 1 << 20)
@@ -406,6 +462,7 @@ def _write_in_place(target, old_raw, new_raw):
             os.lseek(fd, 0, os.SEEK_SET)
             _write_all(fd, new_raw)
             os.ftruncate(fd, len(new_raw))
+            _restore_mode(fd, mode)
             os.fsync(fd)
         except BaseException:
             os.lseek(fd, 0, os.SEEK_SET)
@@ -413,6 +470,8 @@ def _write_in_place(target, old_raw, new_raw):
             os.ftruncate(fd, len(old_raw))
             os.fsync(fd)
             raise
+        finally:
+            _restore_mode(fd, mode, sync=True)
     finally:
         os.close(fd)
 
@@ -462,9 +521,14 @@ def commit_bytes(path, old_raw, new_raw):
     after the copy, EQUALS the target's (_metadata: mode with special bits, owner, group, every
     listable extended attribute both ways, user inode flags); any other file (hard links, another
     owner, metadata that cannot be made equal, or no temp file possible beside it) is overwritten
-    in place, which keeps all of it but is not atomic (a failed write puts the old bytes back).
-    Each path compares the disk bytes with
-    `old_raw` immediately before it writes; an edit made after that comparison is not seen.
+    in place, which keeps the inode and its links, owner, group, attributes and flags but is not
+    atomic (a failed write puts the old bytes back). An in-place write makes the kernel clear
+    set-user-ID (and set-group-ID when the group may execute the file); the writer sets the mode
+    back after the write, and refuses BEFORE writing when it could not: another user's file with
+    such a bit, set-group-ID of a group this user is not in, or a file with file capabilities
+    (removed by any write). Each path compares the disk bytes with `old_raw` immediately before it
+    writes; an edit made after that comparison is not seen, and a metadata change made after the
+    replace path's copy (for example a chmod) is undone by the replace.
     GuardError: refused, nothing written. OSError: the write failed (nothing written, or the old
     bytes put back)."""
     if not isinstance(old_raw, bytes) or not isinstance(new_raw, bytes):

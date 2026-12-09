@@ -157,8 +157,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-PI_JS="${PI_FRONTMATTER_JS:-$(printf '%s\n' "$HOME"/.pi/agent/install/releases/*/node_modules/@earendil-works/pi-coding-agent/dist/utils/frontmatter.js | sort -V | tail -1)}"
+# pi's real parser: PI_FRONTMATTER_JS when given, else the newest install under $HOME. HOME may be
+# unset (env -i): under `set -u` a bare "$HOME" aborts the lookup with "unbound variable", and the
+# SKIP lines below then blamed a missing pi (review round 3 of the structural item, F8). pi_why
+# prints what is actually missing.
+PI_WHY=""
+if [[ -n "${PI_FRONTMATTER_JS:-}" ]]; then
+    PI_JS="$PI_FRONTMATTER_JS"
+elif [[ -n "${HOME:-}" ]]; then
+    PI_JS="$(printf '%s\n' "$HOME"/.pi/agent/install/releases/*/node_modules/@earendil-works/pi-coding-agent/dist/utils/frontmatter.js | sort -V | tail -1)"
+else
+    PI_JS=""; PI_WHY="HOME is unset and PI_FRONTMATTER_JS is not given, so no pi install was looked for"
+fi
 have_pi() { [[ -n "$PI_JS" && -f "$PI_JS" ]] && command -v node >/dev/null 2>&1; }
+pi_why() { # the true reason have_pi is false
+    if [[ -n "$PI_WHY" ]]; then echo "$PI_WHY"
+    elif [[ ! -f "$PI_JS" ]]; then echo "pi's frontmatter.js not found (looked at: ${PI_JS:-nothing})"
+    elif ! command -v node >/dev/null 2>&1; then echo "node is not on PATH"
+    else echo "pi present (have_pi is true)"; fi
+}
 
 # ORACLE (pi's rule, written at the TEXT level from pi 1.8.0's extractFrontmatter string
 # operations: stripBom, newline normalisation, startsWith('---'), indexOf('\n---', 3),
@@ -1480,7 +1497,7 @@ JS
             else bad "F8c pi parseFrontmatter failures:"$'\n'"$OUT"; fi
         else skip "F8c no tracked frontmatter docs (or not a git tree)"; fi
     else
-        skip "F8a pi parser: no installed pi frontmatter.js (or no node) — reason: pi absent"
+        skip "F8a pi parser not run — reason: $(pi_why)"
     fi
     if python3 -c "import yaml" 2>/dev/null; then
         ran=$((ran+1))
@@ -1602,7 +1619,7 @@ JS
         ok "F14 pi's REAL parser: parsed frontmatter identical before/after on every fixture"
     else bad "F14 pi's real parser disagrees:"$'\n'"$OUT"; fi
 else
-    skip "F30pi / F14 pi's real parser — reason: pi/node absent (the fm.py oracle still ran)"
+    skip "F30pi / F14 pi's real parser not run — reason: $(pi_why) (the fm.py oracle still ran)"
 fi
 
 # ---- F31: one implementation -----------------------------------------------------
