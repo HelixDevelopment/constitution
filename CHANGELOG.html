@@ -180,8 +180,173 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h2
-id="unreleased-2026-12-09-development-after-helixconstitution-v74-pre-1">Unreleased
-— 2026-12-09 — development after helixconstitution-v74-pre-1</h2>
+id="helixconstitution-v74-pre-2-2026-12-09-provisional-pre-release">helixconstitution-v74-pre-2
+— 2026-12-09 — PROVISIONAL pre-release</h2>
+<p><strong>Status of this entry: PROVISIONAL pre-release (§11.4.290(G)),
+cut under the operator order of 2026-12-09. Nothing in it is
+VERIFIED-DONE. It adds two pull requests to
+<code>helixconstitution-v74-pre-1</code>; each holds an independent
+review verdict of GO-with-follow-ups (§11.4.276(G)), not a zero-finding
+GO, and their follow-ups are open. Every item carried from
+<code>helixconstitution-v74-pre-1</code> keeps the status that entry
+gives it. Evidence class: gate-logic and host-only (§11.4.289(C)(2)).
+The release made no live model call and ran no agent CLI.</strong></p>
+<p>This pre-release was cut by the same manual path as
+<code>helixconstitution-v74-pre-1</code> (release notes through a pull
+request merged as a merge commit, an annotated tag on the merge commit,
+the tag pushed to each upstream, Release objects created per forge), not
+by <code>scripts/release.sh</code>: the release engine does not yet
+accept the <code>-pre-&lt;N&gt;</code> id form, and that engine change
+is still under review. The Constitution no longer has a Codeberg mirror
+(PR #64), so this tag is not pushed to Codeberg.</p>
+<h3 id="verified">VERIFIED</h3>
+<ul>
+<li>None.</li>
+</ul>
+<h3 id="provisional">PROVISIONAL</h3>
+<p>New in this pre-release:</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>PR</th>
+<th>Change</th>
+<th>Integrated head</th>
+<th>Merge commit</th>
+<th>Last independent verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/64">#64</a></td>
+<td>Codeberg removed from the Constitution’s own mirror set; Codeberg
+support kept for consuming projects</td>
+<td><code>d1f15904</code></td>
+<td><code>7d2677ed</code></td>
+<td>GO-with-follow-ups (delta review of the round-1 follow-up
+commit)</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/65">#65</a></td>
+<td>release tests: 15 failures fixed at root cause (stale digest-seam
+fixture; a pty case that drove the real repository)</td>
+<td><code>6184f63a</code></td>
+<td><code>5cb2370a</code></td>
+<td>GO-with-follow-ups (round 1)</td>
+</tr>
+</tbody>
+</table>
+<p>Carried from <code>helixconstitution-v74-pre-1</code>, unchanged in
+this pre-release: pull requests #52 to #63, with the verdicts and open
+findings listed in that entry below. No follow-up pull request for any
+of them has landed.</p>
+<p>Open findings of the new pull requests:</p>
+<ul>
+<li>#64: the follow-up vehicle <code>task/nocodeberg-followups</code> is
+not in this release; its round-3 review was NO-GO. The own-mirror gate
+<code>CM-OWN-MIRROR-SET-EXCLUDES</code> reads a recipe file’s last
+assignment while four shipped readers take the first, so the gate can
+report PASS for a recipe that pushes to Codeberg; earlier rounds found
+URL shapes (for example
+<code>https://codeberg.org#@github.com/...</code>, a scheme-less
+<code>host:x@codeberg.org</code>) that the gate passes while git or curl
+connect to codeberg.org. The reviewer reported that no current recipe is
+affected. A checkout configured before PR #64 still carries a
+<code>codeberg</code> remote and a Codeberg push URL on
+<code>origin</code> until the operator removes them.</li>
+<li>#65: follow-ups F3 to F8 of the review are owed as tracked items;
+findings F-A (the release engine refuses a <code>-pre-&lt;N&gt;</code>
+tag) and F-B (validation does not run on an export of the tagged commit)
+are separate engine items, not fixed here.</li>
+</ul>
+<h3 id="reopened">REOPENED</h3>
+<ul>
+<li>CON-255, CON-257 and CON-651: still <code>Reopened</code> in
+<code>docs/Issues.md</code> at this tag (see the
+<code>helixconstitution-v74-pre-1</code> entry for their
+descriptions).</li>
+</ul>
+<h3 id="overdue">OVERDUE</h3>
+<ul>
+<li>Not computed: no verification-job ledger was read for this
+pre-release (UNCONFIRMED, §11.4.6).</li>
+</ul>
+<h3 id="open-hardening-work-not-in-this-pre-release">Open hardening work
+NOT in this pre-release</h3>
+<p>None of the following has landed on <code>main</code>; each is in a
+fixer or review round under its own budget (§11.4.276), and its state
+here is the conductor’s status at the time of the cut:</p>
+<ul>
+<li>the release engine accepting
+<code>&lt;release&gt;-pre-&lt;N&gt;</code> ids (vehicle
+<code>task/release-accept-pre-n</code>, in review);</li>
+<li>the workable-item id allocator (NO-GO at round 3; later rounds
+running);</li>
+<li>dynamic, cgroup-aware host limits and the CodeGraph writer limits
+(NO-GO at round 1; a fixer tip awaits review);</li>
+<li>Jev calibration (NO-GO at round 1, including host-safety findings;
+fixer running);</li>
+<li>the §11.4.185 manual-QA catalogue (NO-GO at round 1; fixer
+running);</li>
+<li>the no-Codeberg follow-ups (round 3 NO-GO, see #64 above);</li>
+<li>the git-environment census, the documentation-path masking, the
+SKILL.md frontmatter writer (structural replacement after a round-5
+NO-GO), the third-party fork register, the §11.4.305 anchor and the Pi
+walk-up structural replacements;</li>
+<li>the follow-up fixes of the vehicles merged in
+<code>helixconstitution-v74-pre-1</code>: Claude, Pi, Kimi and OpenCode
+live matrices, the live call harness, the Lumen writer-wait and
+freshness gate;</li>
+<li>the gates already failing on <code>main</code> (full-suite manifest,
+scripts index, README entry-point, script-docs ratchet and others listed
+in the <code>helixconstitution-v74-pre-1</code> entry).</li>
+</ul>
+<h3 id="checks-run-for-this-pre-release">Checks run for this
+pre-release</h3>
+<ul>
+<li>Release-notes commit: only <code>CHANGELOG.md</code> and its two
+generated twins change; <code>CHANGELOG.html</code> regenerated with the
+recipe of <code>scripts/testing/export_docs_formats.sh</code>
+(<code>pandoc --standalone -f markdown-yaml_metadata_block -t html5 --metadata title=CHANGELOG</code>,
+then <code>scripts/testing/escape_unknown_html_tags.py</code>; the same
+recipe reproduces the previous HTML byte for byte, and the plain
+<code>pandoc</code> command used for
+<code>helixconstitution-v74-pre-1</code> no longer does),
+<code>CHANGELOG.pdf</code> with <code>weasyprint</code>; a
+regular-expression credential scan of the diff.</li>
+<li>The tag and every Release object are read back per upstream with
+<code>git ls-remote --tags</code> and the forge APIs (§11.4.299); the
+per-forge results are in the release report, not in this entry.</li>
+</ul>
+<h3 id="honest-limits">Honest limits</h3>
+<ul>
+<li>No test suite, gate sweep or §11.4.40 retest was run for this cut;
+the test evidence of the new pull requests is the evidence recorded in
+their descriptions.</li>
+<li>The review status of #64 and #65 comes from the conductor’s records
+of the reviews; the review files are in session scratch space, not in
+the repository.</li>
+<li>The development note below was written before its reviews; its
+review status is the one stated in this entry.</li>
+</ul>
+<h3 id="owed">Owed</h3>
+<ul>
+<li>Everything owed by the <code>helixconstitution-v74-pre-1</code>
+entry.</li>
+<li>The follow-ups of #64 and #65 named above, each through its own
+reviewed pull request.</li>
+<li>The production release <code>helixconstitution-v74</code>: every
+open review to GO, the §11.4.40 full retest and the operator’s §11.4.185
+manual QA.</li>
+</ul>
 <h4
 id="codeberg-removed-from-the-constitutions-own-mirror-set-operator-decision-2026-12-09">Codeberg
 removed from the Constitution’s OWN mirror set (operator decision
@@ -252,11 +417,11 @@ describe its changes in more detail. Seven of them were already present
 in the changelog of <code>helixconstitution-v73.8</code> and are not new
 in this release: “Jev activation documentation — 2026-12-02” and the six
 “Post-v73.4 amendment” notes dated 2026-11-24 and 2026-11-25.</p>
-<h3 id="verified">VERIFIED</h3>
+<h3 id="verified-1">VERIFIED</h3>
 <ul>
 <li>None.</li>
 </ul>
-<h3 id="provisional">PROVISIONAL</h3>
+<h3 id="provisional-1">PROVISIONAL</h3>
 <table>
 <colgroup>
 <col style="width: 20%" />
@@ -415,7 +580,7 @@ merged vehicles add test files with no manifest row and it now reports
 (Unix socket path limit). Each cause was reproduced; none is a merge
 defect.</li>
 </ul>
-<h3 id="reopened">REOPENED</h3>
+<h3 id="reopened-1">REOPENED</h3>
 <ul>
 <li>CON-255 (Bug): <code>fc_timer_run</code> keeps a caller’s ignored
 INT/QUIT only for the <code>SIGINT</code> spelling of
@@ -426,7 +591,7 @@ R2-F1).</li>
 <li>CON-651 (Bug): the tracker exporter drops the §11.4.44 revision
 header from the generated summaries.</li>
 </ul>
-<h3 id="overdue">OVERDUE</h3>
+<h3 id="overdue-1">OVERDUE</h3>
 <ul>
 <li>Not computed by this integration: no verification-job ledger was
 read (UNCONFIRMED, §11.4.6).</li>
@@ -447,7 +612,7 @@ above.</li>
 <code>scripts/testing/sync_issues_docs.sh --check</code> after the
 database union of the register vehicle.</li>
 </ul>
-<h3 id="honest-limits">Honest limits</h3>
+<h3 id="honest-limits-1">Honest limits</h3>
 <ul>
 <li>Pre-existing failure, not introduced here:
 <code>scripts/gen_scripts_docs_index.py --check</code> FAILs on every
@@ -483,7 +648,7 @@ the anchor vehicle was not tested on top of that <code>main</code>.</li>
 <code>Claude Opus 5.5</code> co-author trailer because the integration
 ran on Opus 5.5.</li>
 </ul>
-<h3 id="owed">Owed</h3>
+<h3 id="owed-1">Owed</h3>
 <ul>
 <li>An independent Opus <code>xhigh</code> review to GO for every
 vehicle above, within its round budget (§11.4.276), and follow-up pull
@@ -7228,9 +7393,9 @@ while their own review verdict was NO-GO or still in review (their
 titles on the platform say so: #17, #18, #19, #20, #21, #22, #23 NO-GO
 or HELD; #14, #15, #16 in review). Each is counted as done for planning
 only and promotes nothing to VERIFIED-DONE.</p>
-<h4 id="reopened-1">REOPENED</h4>
+<h4 id="reopened-2">REOPENED</h4>
 <p>(none recorded in the tracker)</p>
-<h4 id="overdue-1">OVERDUE</h4>
+<h4 id="overdue-2">OVERDUE</h4>
 <p>CON-513 CON-514 CON-515 (no due date or a past one), plus the v73.2
 and v73.3 PROVISIONAL lists, which are still waiting on a PASS-FULL
 §11.4.40 retest, tracked as CON-381.</p>
@@ -7680,11 +7845,11 @@ review findings carried as follow-ups (all minor, not fixed here)</h4>
 <li>v73.2 findings F1-F9 (listed in the v73.2 entry) remain open.</li>
 <li>containers: Cancel test. llmctl: K6c and L4.</li>
 </ul>
-<h4 id="reopened-2">REOPENED</h4>
+<h4 id="reopened-3">REOPENED</h4>
 <ul>
 <li>None known.</li>
 </ul>
-<h4 id="overdue-2">OVERDUE</h4>
+<h4 id="overdue-3">OVERDUE</h4>
 <ul>
 <li>Verification jobs for the PROVISIONAL list above, due with the
 §11.4.40 retest.</li>
@@ -7863,11 +8028,11 @@ decorators.</li>
 <li>F9: stale counts in <code>docs/design/known_failures_v73.md</code>
 row 9.</li>
 </ul>
-<h4 id="reopened-3">REOPENED</h4>
+<h4 id="reopened-4">REOPENED</h4>
 <ul>
 <li>None known.</li>
 </ul>
-<h4 id="overdue-3">OVERDUE</h4>
+<h4 id="overdue-4">OVERDUE</h4>
 <ul>
 <li>None.</li>
 </ul>
@@ -10267,7 +10432,7 @@ and <code>groups/</code> regenerated (298 anchors in 12 groups),
 186; it was stale at 184 since §11.4.287), README revision 10 (group
 table re-read from the index).</li>
 </ul>
-<h3 id="owed-1">Owed</h3>
+<h3 id="owed-2">Owed</h3>
 <ul>
 <li>(Done in the fix round below: the in-place edits of §11.4.230(D.1)
 and §11.4.191.) Earlier owed text: in-place edits of §11.4.230(D.1) and
