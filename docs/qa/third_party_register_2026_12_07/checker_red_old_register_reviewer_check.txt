@@ -1,0 +1,28 @@
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL repo-positive  got=True want=True ok
+CONTROL repo-negative  got=False want=False ok
+TP-01 evidence docs/findings/kimi-region-hardcoded-wrong.md                 RESOLVED
+TP-01 evidence matrix_kimi.md                                               UNRESOLVED
+TP-01 upstream github.com/Sarrius/pi-multi-account EXISTS
+TP-02 evidence docs/findings/msub-identity-defect.md                        RESOLVED
+TP-02 evidence anthropic-identity-impossible.md                             RESOLVED
+TP-03 evidence docs/jev/troubleshooting.md:~185-211                         RESOLVED
+TP-03 evidence lumen_eof.err                                                UNRESOLVED
+TP-03 evidence startup_bugs.md                                              UNRESOLVED
+TP-03 upstream github.com/ory/lumen EXISTS
+TP-04 evidence docs/jev/troubleshooting.md:151-170                          RESOLVED
+TP-04 upstream github.com/jnsahaj/lumen EXISTS
+TP-05 evidence scripts/codegraph/runner_patches/*.py                        RESOLVED
+TP-05 evidence docs/scripts/codegraph_guard.md                              RESOLVED
+TP-05 upstream github.com/colbymchenry/codegraph EXISTS
+TP-06 evidence agent_opencode.md                                            UNRESOLVED
+TP-06 evidence docs/qa/stack_conflict_audit_2026_12_05/AUDIT.md:321         RESOLVED
+TP-06 upstream github.com/anomalyco/opencode EXISTS
+TP-07 evidence pi_required_packages.tsv:103                                 RESOLVED
+TP-07 upstream github.com/earendil-works/pi EXISTS
+TP-08 evidence agent_pi.md                                                  UNRESOLVED
+TP-09 evidence agent_kimi.md                                                UNRESOLVED
+TP-09 upstream github.com/MoonshotAI/kimi-cli EXISTS
+VERDICT: FAIL (9 rows, 6 unresolved tokens)
+rc=1

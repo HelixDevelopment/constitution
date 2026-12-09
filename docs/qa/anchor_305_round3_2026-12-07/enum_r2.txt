@@ -1,0 +1,59 @@
+NEEDLE: vocabularies parsed from constitution_c5242a16.md match the r2 encoding (12 lifecycle, 9 contribution, 3 channel); fabricated state absent
+ruleset r2: 360 cells = 60 live + 84 terminal + 216 scoped-out; 57 live cell(s) FAIL
+  FAIL blocked-cla            none              fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL blocked-cla            none              mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL blocked-cla            none              review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL fixed-upstream-differently changes-requested fork-pull-request  TRAP at ('fixed-upstream-differently', 'changes-requested', 'fork-pull-request', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently changes-requested mailing-list-patch TRAP at ('fixed-upstream-differently', 'changes-requested', 'mailing-list-patch', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently changes-requested review-ref         TRAP at ('fixed-upstream-differently', 'changes-requested', 'review-ref', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently closed-unmerged   fork-pull-request  EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently closed-unmerged   mailing-list-patch EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently closed-unmerged   review-ref         EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently merged            fork-pull-request  EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently merged            mailing-list-patch EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently merged            review-ref         EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently none              fork-pull-request  TRAP at ('fixed-upstream-differently', 'none', 'fork-pull-request', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently none              mailing-list-patch TRAP at ('fixed-upstream-differently', 'none', 'mailing-list-patch', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently none              review-ref         TRAP at ('fixed-upstream-differently', 'none', 'review-ref', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently open              fork-pull-request  TRAP at ('fixed-upstream-differently', 'open', 'fork-pull-request', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently patch-posted      mailing-list-patch TRAP at ('fixed-upstream-differently', 'patch-posted', 'mailing-list-patch', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently review-open       review-ref         TRAP at ('fixed-upstream-differently', 'review-open', 'review-ref', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently stale             fork-pull-request  TRAP at ('fixed-upstream-differently', 'stale', 'fork-pull-request', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently stale             mailing-list-patch TRAP at ('fixed-upstream-differently', 'stale', 'mailing-list-patch', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently stale             review-ref         TRAP at ('fixed-upstream-differently', 'stale', 'review-ref', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently superseded        fork-pull-request  EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently superseded        mailing-list-patch EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently superseded        review-ref         EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently unreadable        fork-pull-request  TRAP at ('fixed-upstream-differently', 'unreadable', 'fork-pull-request', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently unreadable        mailing-list-patch TRAP at ('fixed-upstream-differently', 'unreadable', 'mailing-list-patch', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fixed-upstream-differently unreadable        review-ref         TRAP at ('fixed-upstream-differently', 'unreadable', 'review-ref', 'none', False, False); EXPECTED-PATH-BLOCKED: r2 state with no defined exit
+  FAIL fork-pinned            none              fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL fork-pinned            none              mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL fork-pinned            none              review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL forked                 none              fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL forked                 none              mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL forked                 none              review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL security-private       none              fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL security-private       none              mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL security-private       none              review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL upstream-pr-open       changes-requested fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL upstream-pr-open       changes-requested mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL upstream-pr-open       changes-requested review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL upstream-pr-open       closed-unmerged   fork-pull-request  EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       closed-unmerged   mailing-list-patch EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       closed-unmerged   review-ref         EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       open              fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL upstream-pr-open       patch-posted      mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL upstream-pr-open       review-open       review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL upstream-pr-open       stale             fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       stale             mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       stale             review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       superseded        fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL upstream-pr-open       superseded        mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL upstream-pr-open       superseded        review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL upstream-pr-open       unreadable        fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL upstream-pr-open       unreadable        mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL upstream-pr-open       unreadable        review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)
+  FAIL upstream-pr-prepared   none              fork-pull-request  TRAP at ('upstream-pr-open', 'stale', 'fork-pull-request', 'none', False, False)
+  FAIL upstream-pr-prepared   none              mailing-list-patch TRAP at ('upstream-pr-open', 'stale', 'mailing-list-patch', 'none', False, False)
+  FAIL upstream-pr-prepared   none              review-ref         TRAP at ('upstream-pr-open', 'stale', 'review-ref', 'none', False, False)

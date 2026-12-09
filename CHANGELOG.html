@@ -179,6 +179,766 @@
 </header>
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
+<h2
+id="unreleased-2026-12-09-development-after-helixconstitution-v74-pre-1">Unreleased
+— 2026-12-09 — development after helixconstitution-v74-pre-1</h2>
+<h4
+id="codeberg-removed-from-the-constitutions-own-mirror-set-operator-decision-2026-12-09">Codeberg
+removed from the Constitution’s OWN mirror set (operator decision
+2026-12-09)</h4>
+<p><strong>Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290),
+not VERIFIED-DONE; evidence class gate-logic and host-only
+(§11.4.289(C)(2)); not yet independently reviewed
+(§11.4.142).</strong></p>
+<ul>
+<li>The Constitution project itself has NO Codeberg mirror; Codeberg
+support remains for projects that incorporate the Constitution. See
+<code>docs/forges_and_mirrors.md</code>.</li>
+<li>Own set: <code>upstreams/codeberg.sh</code> removed (seven declared
+upstreams remain); <code>config/release.conf</code> drops
+<code>codeberg</code> from <code>PUSH_REMOTES</code> and its
+<code>TARGET</code> row (seven targets);
+<code>scripts/security/forge_branch_protect.sh</code> drops the built-in
+<code>codeberg</code> target and its apply-allowlist entry.</li>
+<li>Kept for consumers: the recipe moved to the opt-in template
+<code>templates/upstreams/codeberg.sh.example</code>; the release
+engine’s <code>codeberg</code> platform, the Gitea/Forgejo forge
+adapter, the Gitea release publisher, the issue-sync Gitea adapter,
+<code>config/forge/hosts.tsv</code> and their tests are unchanged.</li>
+<li>New DATA <code>config/own_mirror_policy.conf</code> and gate
+<code>CM-OWN-MIRROR-SET-EXCLUDES</code>
+(<code>scripts/gates/cm_own_mirror_set_excludes.sh</code>, exit 0/1/2/3)
+with the paired test
+<code>cm_own_mirror_set_excludes_mutation_test.sh</code> (25 cases,
+including the consumer recipe through the real
+<code>install_upstreams.sh</code>). After review r1 the gate reads the
+own set the way its consumers do: each recipe is sourced as
+<code>install_upstreams.sh</code> sources it (a second assignment or a
+computed host counts), <code>config/release.conf</code> is parsed with
+the release engine’s rules (leading blanks, <code>KEY = value</code>, an
+empty api-base resolved to the platform default), and a missing
+<code>config/release.conf</code> or <code>PUSH_REMOTES</code> fails (the
+engine would then use every git remote); a gate mutant whose anchor text
+is missing now fails the paired test instead of counting as caught. RED
+before the change:
+<code>docs/qa/no_codeberg_own_mirror_2026-12-09/red_gate_before_fix.txt</code>.</li>
+<li>A checkout configured before this change still carries a
+<code>codeberg</code> remote and a Codeberg push URL on
+<code>origin</code>; remove both with
+<code>git remote remove codeberg</code> and
+<code>git remote set-url --delete --push origin 'ssh://git@codeberg.org/HelixDevelopment/constitution.git'</code>
+(the existing repository on codeberg.org is not touched by this
+change).</li>
+</ul>
+<h2
+id="helixconstitution-v74-pre-1-2026-12-09-provisional-pre-release">helixconstitution-v74-pre-1
+— 2026-12-09 — PROVISIONAL pre-release</h2>
+<p><strong>Status of this entry: PROVISIONAL pre-release (§11.4.290(G)),
+cut under the operator order of 2026-12-09. Nothing in it is
+VERIFIED-DONE. No vehicle merged for this release holds an independent
+Opus review GO (§11.4.209): the last independent verdict of every
+vehicle was NO-GO, or the review was still being written, and the open
+findings are listed below. Evidence class: gate-logic and host-only
+(§11.4.289(C)(2)). The integration made no live model call and ran no
+agent CLI.</strong></p>
+<p>Every change reached <code>main</code> through a pull request on
+<code>HelixDevelopment/constitution</code>, merged as a merge commit (no
+squash, no rebase), after checking that the merge commit’s parents were
+the previous <code>main</code> and the reviewed head and that its tree
+equalled the tree <code>git merge-tree</code> computed before the
+merge.</p>
+<p>The <code>####</code> development notes that follow this entry
+describe its changes in more detail. Seven of them were already present
+in the changelog of <code>helixconstitution-v73.8</code> and are not new
+in this release: “Jev activation documentation — 2026-12-02” and the six
+“Post-v73.4 amendment” notes dated 2026-11-24 and 2026-11-25.</p>
+<h3 id="verified">VERIFIED</h3>
+<ul>
+<li>None.</li>
+</ul>
+<h3 id="provisional">PROVISIONAL</h3>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>PR</th>
+<th>Change</th>
+<th>Integrated head</th>
+<th>Merge commit</th>
+<th>Last independent verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/52">#52</a></td>
+<td>local <code>main</code> live-window findings (6 commits)</td>
+<td><code>bdc162a4</code></td>
+<td><code>3b7bfbe0</code></td>
+<td>no review</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/53">#53</a></td>
+<td>§11.4.305 upstream fork-fix-contribute-return anchor</td>
+<td><code>1674ec54</code></td>
+<td><code>fe26ea49</code></td>
+<td>NO-GO (round 2); the round-3 tip is unreviewed</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/54">#54</a></td>
+<td>third-party upstream fork register and checker (CON-2012)</td>
+<td><code>f3b8e5f0</code> (tip <code>8e09c468</code> + main)</td>
+<td><code>a0766483</code></td>
+<td>NO-GO (round 4); the round-5 tip is unreviewed</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/55">#55</a></td>
+<td>pi frontmatter writer and backfill</td>
+<td><code>ce3ce016</code> (tip <code>99aeeb05</code> + main)</td>
+<td><code>e89e9e86</code></td>
+<td>NO-GO (structural round 1b, this tip)</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/56">#56</a></td>
+<td>guarded live call harness and model matrix</td>
+<td><code>0feaa8af</code> (tip <code>8f533277</code> + main)</td>
+<td><code>2d736d95</code></td>
+<td>round-4 report not finished; findings recorded so far are not
+minor-class</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/57">#57</a></td>
+<td>pi live matrix, sandboxed logic suite</td>
+<td><code>105e67d3</code> (tip <code>4d5c24f9</code> + main)</td>
+<td><code>15b54fba</code></td>
+<td>NO-GO (structural round 1, this tip)</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/58">#58</a></td>
+<td>Kimi sandboxed zero-call matrix (v74 task 2.3)</td>
+<td><code>ac9936e3</code> (tip <code>a2860915</code> + main)</td>
+<td><code>5cd26fba</code></td>
+<td>NO-GO (round 4, this tip)</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/59">#59</a></td>
+<td>OpenCode matrix, hermetic suite (v74 task 2.4)</td>
+<td><code>840898ac</code> (tip <code>77064801</code> + main)</td>
+<td><code>15a4f56d</code></td>
+<td>NO-GO (round 2, this tip)</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/60">#60</a></td>
+<td>Claude live matrix v2: D20 jail, verifier, multitrack roster (v74
+task 2.2)</td>
+<td><code>eab0486b</code> (tip <code>bcec4ad0</code> + main)</td>
+<td><code>ead8ba16</code></td>
+<td>NO-GO (round 3); six later commits unreviewed</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/61">#61</a></td>
+<td>Lumen MCP wrapper waits for a live writer</td>
+<td><code>910134ee</code> (tip <code>c214a98b</code> + main)</td>
+<td><code>94bfecaa</code></td>
+<td>NO-GO (round 3); one later commit unreviewed</td>
+</tr>
+<tr>
+<td><a
+href="https://github.com/HelixDevelopment/constitution/pull/62">#62</a></td>
+<td>pi constitution walk-up asks git which repository owns a
+binding</td>
+<td><code>b60de5b7</code> (tip <code>1a88353f</code> + main + census
+regeneration)</td>
+<td><code>7e7e5a7a</code></td>
+<td>NO-GO (round 5 of 5); two later fix commits unreviewed</td>
+</tr>
+</tbody>
+</table>
+<p>Open findings per vehicle (from its last independent review; the full
+lists are in each pull request description):</p>
+<ul>
+<li>#52: the live model matrix script landed here runs live calls
+without the guards #56 adds (live-harness review N14); its matrix
+records are PROVISIONAL evidence only.</li>
+<li>#53: R2-1 and R2-2 (important, proof of batch), R2-3 to R2-5
+(minor), R2-6 to R2-8 (process), R2-9 (nit); CON-679 to CON-682
+open.</li>
+<li>#54: F1 (10 of 14 reviewer mutants survive), F2, F3 to F5 (minor),
+F6/F7 (process), F8 (nit).</li>
+<li>#55: F-S1 (important, the replace path can add permissions through a
+default ACL), F-C1 and F-I1 (important), F-S2/F-S3, F-I2/F-I3, F-D1
+(minor).</li>
+<li>#56: Q1 (important, executed-program identity not proven), Q2 and Q4
+(minor), Q3 (minor, security: redaction runs on serialised JSON); P4, N7
+and N13 open from earlier rounds.</li>
+<li>#57: 11 of 13 reviewer mutants survive; F3 (host safety: a timed-out
+run is not stopped); F1, F2, F4, F5, F6 to F12.</li>
+<li>#58: F4-A (important, third appearance of the K7 verdict-truth
+class), F4-D (important, security: a code path by which a host secret
+could reach committed evidence; the integration’s scan found no leaked
+value), F4-B, F4-C, F4-E, F4-F, F4-G.</li>
+<li>#59: G1 (important, data safety), G2 (important, proof of batch), N1
+to N5 (nits); pgid reuse, pidfd race and A-m7 owed.</li>
+<li>#60: F-A, F-B, F-C (important), F-G (C8 cannot pass under the v2
+jail on this host), F-F, F-H (minor), F-D, F-E, F-I (nits).</li>
+<li>#61: R3-1 (important, a test switch in the production wrapper; the
+later commit that removes it is unreviewed), R3-2 (all 13 reviewer
+mutants survived at the reviewed head), R3-3 to R3-6 and R3-9 (minor),
+nits.</li>
+<li>#62: NEW-A (important, host safety: detection could make git run a
+command named in repository config; its fix is unreviewed), NEW-B to
+NEW-E, TI-1 and F11 (minor).</li>
+<li>New, found by the integration: the full-suite manifest check
+(<code>bash scripts/run_full_suite.sh --verify-manifest</code>) already
+failed on <code>main</code> before the integration (5 problems); the
+merged vehicles add test files with no manifest row and it now reports
+34. Two test-environment weaknesses were also found:
+<code>test_backfill_frontmatter.sh</code> control F34d fails when
+<code>PYTHONDONTWRITEBYTECODE=1</code> is set, and
+<code>test_kimi_matrix_cli.py</code>
+<code>test_socket_hook_log_is_blind</code> errors when TMPDIR is long
+(Unix socket path limit). Each cause was reproduced; none is a merge
+defect.</li>
+</ul>
+<h3 id="reopened">REOPENED</h3>
+<ul>
+<li>CON-255 (Bug): <code>fc_timer_run</code> keeps a caller’s ignored
+INT/QUIT only for the <code>SIGINT</code> spelling of
+<code>trap -p</code>; posix mode prints <code>INT</code> (review
+R2-F1).</li>
+<li>CON-257 (Bug): review_record suites that skip proof legs print
+<code>NOTE SKIPPED</code> and exit 0, read as PASS (review R2-F3).</li>
+<li>CON-651 (Bug): the tracker exporter drops the §11.4.44 revision
+header from the generated summaries.</li>
+</ul>
+<h3 id="overdue">OVERDUE</h3>
+<ul>
+<li>Not computed by this integration: no verification-job ledger was
+read (UNCONFIRMED, §11.4.6).</li>
+</ul>
+<h3 id="checks-the-integration-ran-on-each-merged-tree">Checks the
+integration ran on each merged tree</h3>
+<ul>
+<li>Parse checks of the changed scripts (<code>bash -n</code>, Python
+<code>ast.parse</code>, <code>node --check</code>).</li>
+<li>Every <code>scripts/gates/cm_covenant_114_*_propagation.sh</code>
+gate: all passed on each merged tree (115 on the first, 116 after the
+anchor vehicle added one).</li>
+<li>The vehicle’s fast hermetic suites, run with a PATH that cannot
+reach the <code>claude</code>, <code>pi</code>, <code>kimi</code> or
+<code>opencode</code> binaries; results per pull request in the table
+above.</li>
+<li>The tracker database: <code>workable-items validate</code> and
+<code>scripts/testing/sync_issues_docs.sh --check</code> after the
+database union of the register vehicle.</li>
+</ul>
+<h3 id="honest-limits">Honest limits</h3>
+<ul>
+<li>Pre-existing failure, not introduced here:
+<code>scripts/gen_scripts_docs_index.py --check</code> FAILs on every
+side, including <code>main</code> before the integration.</li>
+<li>The <code>.docx</code> twins of the trackers were not regenerated
+(no tool on the sync path exports them); they are <code>main</code>’s
+copies.</li>
+<li>The Issues.md header revision is not stored in the database, which
+exports Revision 1 (the CON-680 class).</li>
+<li>The credential scan of every diff was a regular-expression scan; it
+found only documented placeholders and test-fixture strings, and its
+coverage is limited to the shapes it searched.</li>
+<li>The OpenCode suite’s live legs default to the real binary and were
+not run; the Kimi live-matrix shell suite was not run.</li>
+<li>Mutation runs were not completed: the frontmatter backfill mutation
+phase was stopped at 17 of 83 mutants (17 killed, 0 survived); the
+walk-up <code>detect_mutation.test.mjs</code> run timed out after 78
+mutants (78 killed, 0 survived); the mutation runners of the live
+harness, pi, Kimi, OpenCode, Claude and Lumen vehicles were not run by
+the integration.</li>
+<li>Some suites cannot run inside the hermetic sandbox (no nested
+<code>bwrap</code>, <code>strace</code> blind, <code>HOME</code>
+dropped): the Claude D20 jail suites, <code>test_guard_bypasses</code>
+and the Lumen <code>bwrap</code> suites were run on the host with a PATH
+that cannot reach any agent CLI; <code>test_lumen_mcp.sh</code> was not
+run against the real Lumen binary.</li>
+<li>PR #53’s head did not contain the <code>main</code> tip at the time
+it was merged (a deviation from §11.4.297(A)); its merge commit’s tree
+equals the tree computed before the merge, so no change was lost, but
+the anchor vehicle was not tested on top of that <code>main</code>.</li>
+<li>PR #53 names no Roadmap item (UNFILED).</li>
+<li>Commits written by the integration carry a
+<code>Claude Opus 5.5</code> co-author trailer because the integration
+ran on Opus 5.5.</li>
+</ul>
+<h3 id="owed">Owed</h3>
+<ul>
+<li>An independent Opus <code>xhigh</code> review to GO for every
+vehicle above, within its round budget (§11.4.276), and follow-up pull
+requests for every fixer commit made after the integrated tip.</li>
+<li>Retirement of the merged vehicles, their task branches and
+worktrees: not done, separate operator approval needed
+(§11.4.288(B)(4)).</li>
+<li>Every open finding listed above stays open until fixed
+(§11.4.302).</li>
+<li>Full-suite manifest rows for the test files the merged vehicles add
+(the manifest check reports 34 problems, all ‘census file without
+manifest row’), plus the 5 problems that predate the integration.</li>
+<li>The Kimi vehicle moved to <code>67f1e934</code> after the release
+order was given; that commit is not in this release and is owed as a
+follow-up pull request.</li>
+<li>The three test-environment weaknesses named above (control F34d, the
+Kimi socket path length, the sandbox <code>HOME</code>).</li>
+<li>Completed mutation runs for every merged vehicle.</li>
+<li>Scratch left by the integration, not deleted (deletion needs
+approval): the short TMPDIR <code>/mnt/DATA7TB/claude-tmp/k8t</code> and
+the export directories under the integration scratchpad.</li>
+</ul>
+<h4
+id="third-structural-round-2026-12-09-not-a-release-round-2-review-no-go-r2-1-to-r2-9-fixed-vehicle-anchor2">§11.4.305
+third structural round — 2026-12-09 (not a release): round-2 review
+NO-GO (R2-1 to R2-9) fixed (vehicle anchor2)</h4>
+<ul>
+<li><strong>The release seam no longer skips a missing digest pack
+(R2-1):</strong> in the canonical repository step 4/8 VALIDATE of
+<code>scripts/release/release_all.sh</code> runs
+<code>require_independent_digests.sh</code> unconditionally, so a
+deleted pack or a missing seam fails the step; only a consumer root with
+neither the pack nor the propagation engine reports “not applicable”.
+The old H5 case (a grep of the script) is replaced by cases V1 to V7,
+which extract step 4 from the script and run it, and mutants VM1 to VM4,
+among them the round-2 reviewer’s MR2-6 verbatim.</li>
+<li><strong>Every transition rule binds its consequence (R2-2):</strong>
+each non-prose row of
+<code>scripts/gates/upstream_fork_transitions.tsv</code> now quotes its
+clause through its terminator (check BOUND) and, for a <code>to</code>
+that is not a list of states, the words of its consequence from a fixed
+vocabulary in the checker (check CONSEQUENCE); a row that fails either
+is not in force, so an invariant fails. The reviewer mutants MR2-1,
+MR2-2 and MR2-5 are adopted verbatim and killed (TEXT, TEXT, BOUND). The
+table, checker docstring and canonical gate paragraph no longer claim
+more than the checker proves. The table has 61 rows (T15 and T16
+added).</li>
+<li><strong>Text fixes:</strong> decision (3) closes every open or
+<code>operator-retained-fork</code> row of the dependency, carried or
+not, matching OWED-GATE-211 (R2-3); clause (F) lists the transition into
+<code>blocked-cla</code> from <code>upstream-pr-prepared</code> and
+<code>upstream-pr-open</code> (R2-4); the compact excerpts start at the
+clause headers and no longer say “as above” (R2-5); the stale round-5
+note in the digest pack is corrected (R2-9).</li>
+<li><strong>Tracked:</strong> CON-681 (land §11.4.305 after an
+independent GO; the commit trailer <code>Roadmap-Item: CON-681</code>,
+R2-7) and CON-682 (a size budget for the compact block, now 23,201 bytes
+per carrier, R2-6). The ids may collide with ids minted elsewhere (the
+known DS-6 caveat).</li>
+<li><strong>Digests:</strong> the canonical and compact block digests
+are re-recorded with the <code>producer:</code> role only; the release
+seam refuses them until an independent review binds them.</li>
+<li><strong>Not fixed here, pre-existing (§11.4.302), the complete list
+(R2-8):</strong> <code>CM-README-DOC-ENTRYPOINT-COMPLETE</code> (59
+orphans against a baseline of 18), the script-docs ratchet (158 against
+a ceiling of 19), the scripts index (212 guides unlinked), the
+full-suite manifest (5 problems), the mirror lockstep of §11.4.230 in
+<code>CLAUDE.md</code>, the gate-ledger ratchet (2 unimplemented; 12
+fails = 11 vanished names plus the ratchet line), and the stale export
+twins; each equals the <code>bdc162a4</code> baseline (evidence in
+<code>docs/qa/anchor_305_round3_2026-12-09/</code>).</li>
+</ul>
+<h4
+id="second-structural-round-2026-12-08-not-a-release-independent-review-no-go-f1-f14-fixed-vehicle-anchor2">§11.4.305
+second structural round — 2026-12-08 (not a release): independent review
+NO-GO (F1-F14) fixed (vehicle anchor2)</h4>
+<ul>
+<li><strong>No fork pin outlives its obligation (F1):</strong> a fork
+pin is JUSTIFIED while its pin set holds a row in an open lifecycle
+state or in <code>operator-retained-fork</code>; an UNJUSTIFIED pin (all
+rows terminal otherwise, or no row) returns at once under the new clause
+(D)(6), through the normal re-run steps. A terminal row keeps its state
+and carries no expiry.</li>
+<li><strong>A fix leaves the fork’s <code>main</code> without a history
+rewrite (F2, F3):</strong> a REVERT COMMIT (<code>git revert</code>) is
+recorded on the row when a clause (E) decision or the (D)(3) integrity
+rule takes that fix out of the component, and carriage is computed from
+fix and revert commits. A pin that still carries an
+<code>operator-replaced-dependency</code> or
+<code>operator-workaround</code> row is an integrity defect resolved by
+moving the pin to a fork commit holding the revert (the old
+“contradiction” refusal had no exit). Decision (3) is taken per
+dependency; decision (4) needs a GREEN re-run of the original
+reproduction with the workaround. A RED re-run of a
+<code>returned-to-mainstream</code> row reopens it in
+<code>fork-pinned</code> with a new expiry and a recurrence-linked item
+(§11.4.214).</li>
+<li><strong>Row transitions as a closed list (F8, F14):</strong> clause
+(F) lists every legal change of a row’s state, with entry and exit rules
+for <code>upstream-pr-open</code>, <code>upstream-merged</code> and
+<code>blocked-cla</code> (which leaves when the operator signs); a
+<code>security-private</code> row is written in that state and its
+propagation-exclusions row is written at the disclosure point, so no
+private checkout is named in a public file before then.</li>
+<li><strong>The rules are a machine-read table, checked against the text
+(F4):</strong> <code>scripts/gates/upstream_fork_transitions.tsv</code>
+(59 rules, each quoting the canonical words it records) and
+<code>scripts/gates/upstream_fork_transitions_check.py</code> build the
+state machine from the rules in force in the canonical block and check
+reachability, exits, the expiry and all-terminal paths and the (E)
+triggers; a rule whose quotation is not in the text is out of force. RED
+from the checker itself on the text of <code>45550003</code> (exit 1, 65
+failures), GREEN on this text. Paired test
+<code>upstream_fork_transitions_mutation_test.sh</code>: reviewer
+mutants RM1-RM4 and 22 own mutants killed, three runs identical. The
+hand-written <code>pinset_model.py</code> of the first round is
+superseded, not deleted.</li>
+<li><strong>Digest labels bound to a review file and a seam
+(F5):</strong> an <code>independent-review:</code> row must name a
+tracked review file and its sha256, and that file must hold
+<code>REVIEWED-DIGEST &lt;anchor&gt; &lt;body&gt; &lt;digest&gt; GO</code>;
+a bare label is BLIND. <code>release_all.sh</code> (step VALIDATE) runs
+every digest-locked gate with
+<code>CPE_REQUIRE_INDEPENDENT_DIGESTS=1</code> through
+<code>scripts/release/lib/require_independent_digests.sh</code>, so a
+release refuses while any locked digest is
+<code>producer:</code>-recorded. The engine carries a static digest
+floor (<code>_CPE_DIGEST_FLOOR</code>), so deleting the pack rows FAILs.
+The §11.4.305 digests are re-recorded <code>producer:</code> only; the
+independent review must re-record them.</li>
+<li><strong>Compact excerpts are whole sentences rebuilt by one program
+(F6, F7):</strong> <code>scripts/gates/lib/compact_excerpts.awk</code>
+splits the canonical block into sentences by one fixed rule and rebuilds
+the compact line from 18 selection rows (place, length, first words);
+any reordered, dropped, duplicated, cut, injected or pointer-only line
+FAILs, an invalid selection FAILs, and a static excerpt floor makes
+deleting the rows FAIL.
+<code>scripts/gates/print_compact_excerpts.sh</code> writes the
+carriers. The selection now carries clause (B) in order, the (C)(1)
+exception, (C)(6), (I) and the Canonical-authority pointer; it no longer
+carries clause (G) or every (D)/(E) sentence, which stay pinned in the
+canonical text. The compact block grew from about 12 KB to about 22
+KB.</li>
+<li><strong>Smaller fixes:</strong> the OWED-GATE-209 to 212 contracts
+no longer splice an assertion into the blocker text and match the
+canonical gate paragraph (F9); the §11.4.288 note’s fallback sentence
+says what a too-old base really does (F10); the commit trailer uses the
+<code>Roadmap-Item:</code> key (F11); the pre-existing
+<code>CM-README-DOC-ENTRYPOINT-COMPLETE</code> failure is listed (F12);
+<code>CHANGELOG.html</code>/<code>.pdf</code> and
+<code>README.html</code>/<code>.pdf</code> regenerated with the
+sanctioned exporter (F13).</li>
+<li><strong>Pins and tests:</strong> the clause pack has 67 rows (18
+added, 12 removed against <code>45550003</code>; the 6 removed
+compact-scope rows each keep a canonical-scope row); the clause test
+runs 220 gate cases, the excerpt test 32, the digest test 57, the
+transitions test 29, each three times with identical results. The
+INT/TERM traps of the four §11.4.305 tests now exit instead of resuming
+after cleanup; the same non-exiting trap pattern exists in other tracked
+scripts and is not changed here.</li>
+<li><strong>Not fixed here, pre-existing (§11.4.302; incomplete, see the
+third-round entry for the full list):</strong>
+<code>CM-README-DOC-ENTRYPOINT-COMPLETE</code> (59 orphans against a
+baseline of 18, identical at base), the script-docs ratchet (158 at base
+and here), the full-suite manifest (4 census rows missing and a stale
+guide census block, as at base), the scripts index (212 unlinked guides
+at base and here), the stale governance twins of
+<code>Constitution</code>, <code>CLAUDE</code>, <code>AGENTS</code>,
+<code>GEMINI</code> and <code>QWEN</code>.</li>
+</ul>
+<h4
+id="structural-re-scope-2026-12-08-not-a-release-r_max-no-go-re-scoped-with-a-fresh-budget-vehicle-anchor2">§11.4.305
+structural re-scope — 2026-12-08 (not a release): R_max NO-GO re-scoped
+with a fresh budget (vehicle anchor2)</h4>
+<ul>
+<li><strong>Compact block is canonical text (class C1, structural,
+§11.4.276(E)(2) / §11.4.250):</strong> the compact §11.4.305 block in
+CLAUDE.md, AGENTS.md, GEMINI.md and QWEN.md is now the canonical title
+plus 37 verbatim canonical sentences joined by <code>[…]</code>. A new
+engine step (<code>_cpe_compact_excerpts</code>, data pack
+<code>scripts/gates/covenant_compact_excerpt_anchors.tsv</code>) checks
+every excerpt byte for byte, with a row floor. Paired test
+<code>covenant_compact_excerpts_mutation_test.sh</code> (15 cases): RED
+9/6 on the 4a941797 text, GREEN 15/0.</li>
+<li><strong>One pin set over every state (classes C2, C3):</strong> the
+pin set is every carried row in any state; rows record their FIX COMMITS
+and carriage is computed from them (ancestor or
+<code>git cherry</code>). A carried
+<code>operator-replaced-dependency</code> row is an integrity error; a
+RED on a <code>returned-to-mainstream</code> row opens a recurrence item
+(§11.4.214); a retained row needs an operator release decision
+(§11.4.66). Only open rows close as <code>returned-to-mainstream</code>;
+terminal rows keep their state.</li>
+<li><strong>Two machines (class C4):</strong> the row lifecycle and the
+contribution state are separate machines; expiry applies to open rows
+only; escalating a terminal row’s contribution touches the branch only;
+the stale and expiry triggers are separate.</li>
+<li><strong>§11.4.288 note:</strong> at retirement, when no fetch of the
+upstream succeeds, the last fetched tracking ref is used, else the
+recorded cut base (a too-old base only enlarges the bundle).</li>
+<li><strong>Digest lock hardened:</strong> the review field starts with
+<code>producer:</code> or <code>independent-review:</code>; an anchor
+with rows must keep both block rows (row floor);
+<code>CPE_REQUIRE_INDEPENDENT_DIGESTS=1</code> refuses a
+producer-recorded digest. The three §11.4.305 digests are recorded
+<code>producer:</code> and need an independent review.</li>
+<li><strong>Pins:</strong> 22 clause literals moved to the canonical
+wording, 11 rows added (61 rows, none deleted). Deferral contracts
+OWED-GATE-209 to 211 amended; no new CM name.</li>
+<li><strong>Evidence:</strong>
+<code>docs/qa/anchor_305_structural_2026-12-08/</code> — path model
+<code>pinset_model.py</code> (40,656 + 242 cases, 0 violations on the
+new text, every old-text and planted variant killed), RED/GREEN runs of
+the three paired tests, engine mutants OM1-OM9 all killed.</li>
+<li><strong>Not fixed here, pre-existing (§11.4.302):</strong> the
+full-suite manifest lacks rows for 4 census files and its guide census
+block is stale (the same 5 problems as at 4a941797).</li>
+</ul>
+<h4
+id="review-round-5-2026-12-08-not-a-release-independent-review-no-go-fixed-structural-round">§11.4.305
+review round 5 — 2026-12-08 (not a release): independent review NO-GO
+fixed, structural round</h4>
+<ul>
+<li><strong>One register row per fix (B2):</strong> the fork register
+keeps one row per fix, not per fork; the rows of one fork pin share the
+dependency, the fork and the pinned commit (the PIN SET). A new fork
+commit carries every fix of the pin set (B)(6), and the return re-runs
+the reproduction and guard of EVERY row of the pin set (D)(3): RED for
+any row refuses the return, and the rows close together (D)(5). Before
+this, a return triggered by one fix could drop a second fix still
+missing from mainstream (4 unsafe returns in the enumeration of the
+round-3 text).</li>
+<li><strong>The <code>unreadable</code> end (B1):</strong> an
+<code>unreadable</code> contribution no longer holds the return; a
+tracked item owns its branch until the contribution ends. Clause (E)
+adds a declared unreadable window U and an escalation when the upstream
+is read back as gone; the decision may record the contribution
+<code>abandoned-unreadable</code>, after which its branch retires with
+every <code>+</code> commit kept in a verified bundle first (§9.2).
+Clause (F) lists <code>abandoned-unreadable</code> and
+<code>superseded</code> as states the project records, never reads back.
+The §11.4.288 amendment note counts <code>abandoned-unreadable</code> as
+an end and recomputes the contribution base at retirement, after a
+fetch.</li>
+<li><strong>Follow-up and expiry (B3, B4):</strong> a RED re-run on an
+<code>upstream-merged</code> row opens a follow-up contribution on the
+same row (§11.4.214); every register row carries an expiry from
+<code>forked</code> on, and a fork retired before any pin has its fix
+commits bundled first.</li>
+<li><strong>Reviewed-digest lock (B5, structural, §11.4.250 /
+§11.4.276(E)(2)):</strong> the propagation engine gained a step that
+compares the sha256 of the §11.4.305 canonical block, the compact block
+and the two 2026-12-07 amendment-note lines with the digests in the new
+data pack <code>scripts/gates/covenant_reviewed_digests.tsv</code>; any
+change FAILs the gate until a new digest is recorded after a new review.
+The digests in this change were recorded by the author of the text,
+before any review, and their review field says so. Paired test
+<code>covenant_reviewed_digests_mutation_test.sh</code> (30 cases: a
+baseline, the ten round-4 reviewer mutations NM1 to NM10 adopted
+verbatim, a §11.4.302-note edit, three no-false-refusal cases, five
+missing-or-malformed-pack cases, an engine mutant, one case plus a
+row-deleted twin per locked body, and a check that the tracked files are
+untouched). RED first: 27 of 30 cases failed on the tree of
+<code>4403d5b2</code>. The pinned-literal pack grew from 23 to 50 rows;
+its test now covers 144 gate cases.</li>
+<li><strong>Wording (B6, B7):</strong> the compact clause (G) no longer
+says more than the canonical one; the deferral contracts OWED-GATE-209
+to 212 match the round-5 text; clause (E) says which decisions close a
+row; the round-3 QA README carries a dated erratum (its “0 live cells
+FAIL” held only for the one-fix model). The (D)(1) INTERPRETATION is
+still owed to the operator: tracked as CON-679.</li>
+<li><strong>Spotted, tracked, not fixed here (§11.4.302):</strong>
+CON-651 reopened as a recurrence (the configured
+<code>sync_command</code> again drops the summaries’ §11.4.44 header);
+CON-680 new (the export never bumps the table-form header of
+<code>docs/Issues.md</code> and <code>docs/Fixed.md</code>).</li>
+<li><strong>Evidence:</strong>
+<code>docs/qa/anchor_305_round5_2026-12-07/</code> — the round-5
+enumeration (<code>enum_paths_r5.py</code>, three model variants and
+three drop-rule controls) is GREEN on the round-5 text and RED on the
+round-3 text (27 trapped cells with a permanently unreadable
+contribution, 3 with a fix abandoned before any pin, 4 unsafe multi-fix
+returns).</li>
+<li><strong>Index count corrected:</strong>
+<code>docs/qa/README.md</code> stated 332 documents; the tree of
+<code>4403d5b2</code> held 361 (362 with this change).</li>
+</ul>
+<h4
+id="review-round-3-2026-12-07-not-a-release-independent-review-no-go-fixed">§11.4.305
+review round 3 — 2026-12-07 (not a release): independent review NO-GO
+fixed</h4>
+<ul>
+<li><strong>Contribution-branch retirement (A1):</strong> the §11.4.288
+amendment note now runs
+<code>git cherry &lt;fork&gt;/main &lt;contribution-branch&gt; &lt;base&gt;</code>
+with the recorded contribution base as the limit; without it the newer
+upstream commits are listed as <code>+</code> and a merged branch never
+retires (measured,
+<code>docs/qa/anchor_305_round3_2026-12-07/cherry_exp.txt</code>). A
+<code>+</code> commit, which <code>git cherry</code> cannot tell apart
+from lost work, is first kept in a verified <code>git bundle</code>
+(§9.2). The branch now also retires on a GREEN (D)(3) re-run after a
+<code>closed-unmerged</code> contribution, on a <code>stale</code>
+contribution with an (E) decision, and on a never-opened contribution
+(<code>upstream-pr-prepared</code>, <code>blocked-cla</code>) with a
+GREEN re-run or an (E) decision. An open, <code>changes-requested</code>
+or <code>stale</code> contribution is withdrawn and read back
+<code>closed-unmerged</code> before the row closes, and an (E) decision
+says what happens to a still-open contribution.</li>
+<li><strong><code>fixed-upstream-differently</code> is a return basis
+only (A6):</strong> it is no longer listed as a lifecycle state; a row
+with a GREEN re-run and a failing ancestry check closes
+<code>returned-to-mainstream</code> with that basis. A contribution
+closed, or still open, because upstream fixed the defect another way
+goes to clause (D), not (E).</li>
+<li><strong>Path inventory (§11.4.276(C)):</strong> every lifecycle
+state × contribution state × channel cell was enumerated with a
+control-needled instrument
+(<code>docs/qa/anchor_305_round3_2026-12-07/</code>): 330 cells, 36
+live, 84 terminal, 210 scoped out with the clause that rules each out, 0
+live cells failing; the same model of the round-2 text fails 57 of 60
+live cells.</li>
+<li><strong>Closed lists (A4, A5):</strong> clause (H) now names
+§11.4.288(B)(1) to (4), §11.4.297 where the delivery mode is
+<code>pr</code>, and §11.4.302(A) to (D) (§11.4.302(E) does not bind the
+fork). Clauses (A)(2) and (B)(6) say which parts of §11.4.270 apply: (A)
+to (C) and (E), not (D).</li>
+<li><strong>Clause-assertion gate (A2, A3):</strong> 23 pinned literals
+instead of 8, covering the Terms and clauses (A), (C), (D), (F), (G),
+(H) and (I). The verdict is renamed <code>CLAUSE-LITERALS-PRESENT</code>
+(it was <code>CLAUSE-CONSISTENT</code>, which claimed more than the
+check proves). The paired test adopts the reviewer’s mutations RM1 to
+RM8 verbatim and has one case per data-pack row with a twin that deletes
+the row, so every row is shown to fail on its own: 85 gate cases, RED
+first (84 of 85 failed against the engine without the step).</li>
+<li><strong>Deferred gates aligned (A7):</strong> the OWED-GATE-210,
+-211 and -212 contracts now match the canonical gate paragraph; -212
+uses contribution states, not lifecycle states.</li>
+<li><strong>Smaller fixes:</strong> channel-specific supersede wording
+(a <code>review-ref</code> change gets a new patch set and nothing is
+closed); a clearer compact §11.4.270 phrase;
+<code>helix-deps.yaml</code> only for submodule pins; §9.2 for fork
+deletion; §9.2 and §11.4.184 in the Composes list; the (D)(1) operator
+question recorded as owed, not asked; one set of RED counts; the
+manifest row in alphabetical order; the round-2 CHANGELOG wording above
+made non-circular.</li>
+</ul>
+<h4
+id="review-round-2-2026-12-07-not-a-release-independent-review-no-go-fixed">§11.4.305
+review round 2 — 2026-12-07 (not a release): independent review NO-GO
+fixed</h4>
+<ul>
+<li><strong>Mandate quote restored (§11.4.6):</strong> the canonical and
+compact text now quote the complete operator message exactly as typed,
+with the typos marked [sic] and a normalised reading, at
+<code>2026-12-07T18:47:39Z</code> (UTC, 19:47:39 CET); checked byte for
+byte against the Pi transcript. The request is in
+<code>docs/requests/history.md</code> as
+<code>R-2026-12-07T18-47-39Z</code>.</li>
+<li><strong>Compact copy now consistent with the canonical clauses (A)
+and (D):</strong> the compact clause (A) no longer applies only “when
+upstream already has the report or pull request”; like the canonical
+text, it says an existing upstream report or pull request is linked and
+contributed to rather than duplicated, and that a report with no fix
+does not stop the fork. It also no longer decides the return by
+merge-commit ancestry. (D) now returns as soon as a mainstream release
+or upstream <code>main</code> contains the fix, whichever comes first;
+the deciding evidence is the re-run of the original reproduction on the
+mainstream pin; ancestry is a supporting signal, and a GREEN re-run with
+a failing ancestry check is <code>fixed-upstream-differently</code>. The
+narrowing for dependencies that cannot pin a commit is labelled
+INTERPRETATION (UNCONFIRMED).</li>
+<li><strong>Gate strengthened, RED first:</strong> the propagation
+engine gained a compact-vs-canonical clause-assertion step driven by the
+new data pack <code>scripts/gates/covenant_clause_assertions.tsv</code>
+(8 pinned literals for §11.4.305; an anchor with no row is unaffected).
+Its paired test <code>covenant_clause_assertions_mutation_test.sh</code>
+failed in 10 of its 11 cases before the step existed (only C7 passed;
+this count was given as “9 of 10” until the round-3 correction) and
+passes all 11 cases after it. On an export of commit
+<code>31c5cb2c</code> the strengthened gate prints 33 CLAUSE-DIVERGENT
+lines and exits 1.</li>
+<li><strong>Fork scope closed (§11.4.227):</strong> forks live in a
+declared fork namespace that is NOT on the own-org list, carry
+<code>third_party: true</code> in <code>helix-deps.yaml</code>
+(resolving the §11.4.31(B) own-org conflict) and a
+<code>vendored-third-party</code> propagation exclusion; clause (H)
+lists the only rules that bind a fork, so upstream
+<code>AGENTS.md</code>/<code>CLAUDE.md</code> in a fork are not
+governance carriers.</li>
+<li><strong>New clauses:</strong> (I) coordinated disclosure for
+security fixes (nothing public before the disclosure point; a fork of a
+public repository counts as public unless read back
+<code>PRIVATE</code>); non-PR contribution channels
+(<code>review-ref</code>, <code>mailing-list-patch</code>) as declared
+DATA; a requested rebase becomes a new contribution branch and a new
+linked contribution, never a force-push; prepared-but-unopened
+contributions listed in every progress report; a §11.4.270 row at every
+fork pin; every register state reachable.</li>
+<li><strong>Dated amendment notes:</strong> §11.4.288 (a contribution
+branch is a vehicle with necessity “upstream contribution head”; it
+retires on <code>git cherry</code> plus the upstream read-back, because
+an upstream squash or rebase gives our commits new identities) and
+§11.4.302 (the contribution’s pull request lives on the upstream; a fork
+is outside the own-org set, and on a fork the existing
+<code>--exempt</code> mechanism of
+<code>verify_unmerged_have_prs.sh</code> records the branch). The
+upstream read-back itself is deferral <code>OWED-GATE-212</code>
+(<code>CM-UPSTREAM-CONTRIBUTION-READBACK</code>), not claimed
+implemented; <code>OWED-GATE-210</code>’s contract now makes the re-run
+the deciding evidence. The four §11.4.305 deferrals moved out of the v74
+/ P4 list into their own section of
+<code>docs/owed_gate_implementations.md</code>.</li>
+<li><strong>Counts qualified:</strong> the sweep registry note and the
+gate docs now say which tree each carrier count was measured on.</li>
+</ul>
+<h4
+id="upstream-fork-fix-contribute-return-2026-12-07-not-a-release-11.4.305">Upstream
+fork-fix-contribute-return — 2026-12-07 (not a release): §11.4.305</h4>
+<ul>
+<li><strong>§11.4.305 (new anchor, operator mandate of 2026-12-07 18:47,
+quoted in the anchor):</strong> a defect root-caused to a third-party
+component’s own code is fixed in a fork the project owns, the dependency
+is pinned to a recorded fork commit with a fork-register row and an
+expiry, the fix is live-verified (§11.4.292(E) RED on the mainstream
+pin, GREEN on the fork pin), contributed upstream as an official pull
+request from a contribution branch carrying only the fix commits,
+tracked by platform read-back, and the pin returns to the mainstream
+release (or upstream <code>main</code>) only after the merge commit is
+proven contained and the regression guard re-runs GREEN on mainstream.
+No push to the upstream itself, no pull request from an undeclared
+account, no CLA signed by an agent, no secrets in public, no force-push;
+a fork past its expiry or with a rejected or stale pull request needs a
+recorded operator decision, never a silent permanent fork. Closed
+vocabularies for lifecycle state, pull-request state and return
+trigger.</li>
+<li><strong>Number:</strong> §11.4.305 was free
+(<code>grep -c '§11.4.305' Constitution.md</code> returned 0 at base
+<code>bdc162a4</code>; the highest block-start was §11.4.304).</li>
+<li><strong>Gates:</strong> <code>CM-COVENANT-114-305-PROPAGATION</code>
+(generated wrapper) with its paired mutation test; mechanism gates
+<code>CM-UPSTREAM-FORK-REGISTER-COMPLETE</code>,
+<code>CM-UPSTREAM-FORK-RETURN-PROVEN</code> and
+<code>CM-UPSTREAM-FORK-NO-SILENT-PERMANENT</code> registered as
+deferrals <code>OWED-GATE-209</code> to <code>OWED-GATE-211</code>, not
+claimed implemented.</li>
+<li><strong>Regenerated, not hand-merged (§11.4.77):</strong>
+<code>constitution_index.yaml</code>, <code>groups/*.md</code>,
+<code>progressive/catalog.json</code>,
+<code>progressive/rules_manifest.json</code>,
+<code>progressive/rules/11.4.305.md</code>, the README badge row; README
+fact rows edited for the new counts. The
+<code>.html</code>/<code>.pdf</code> twins of the edited governance
+files were NOT regenerated in this change.</li>
+</ul>
 <h4
 id="sensitive-data-lives-only-in-a-private-nested-git-submodule-2026-11-30-not-a-release-11.4.303">Sensitive
 data lives only in a PRIVATE nested git submodule — 2026-11-30 (not a
@@ -6468,9 +7228,9 @@ while their own review verdict was NO-GO or still in review (their
 titles on the platform say so: #17, #18, #19, #20, #21, #22, #23 NO-GO
 or HELD; #14, #15, #16 in review). Each is counted as done for planning
 only and promotes nothing to VERIFIED-DONE.</p>
-<h4 id="reopened">REOPENED</h4>
+<h4 id="reopened-1">REOPENED</h4>
 <p>(none recorded in the tracker)</p>
-<h4 id="overdue">OVERDUE</h4>
+<h4 id="overdue-1">OVERDUE</h4>
 <p>CON-513 CON-514 CON-515 (no due date or a past one), plus the v73.2
 and v73.3 PROVISIONAL lists, which are still waiting on a PASS-FULL
 §11.4.40 retest, tracked as CON-381.</p>
@@ -6920,11 +7680,11 @@ review findings carried as follow-ups (all minor, not fixed here)</h4>
 <li>v73.2 findings F1-F9 (listed in the v73.2 entry) remain open.</li>
 <li>containers: Cancel test. llmctl: K6c and L4.</li>
 </ul>
-<h4 id="reopened-1">REOPENED</h4>
+<h4 id="reopened-2">REOPENED</h4>
 <ul>
 <li>None known.</li>
 </ul>
-<h4 id="overdue-1">OVERDUE</h4>
+<h4 id="overdue-2">OVERDUE</h4>
 <ul>
 <li>Verification jobs for the PROVISIONAL list above, due with the
 §11.4.40 retest.</li>
@@ -7103,11 +7863,11 @@ decorators.</li>
 <li>F9: stale counts in <code>docs/design/known_failures_v73.md</code>
 row 9.</li>
 </ul>
-<h4 id="reopened-2">REOPENED</h4>
+<h4 id="reopened-3">REOPENED</h4>
 <ul>
 <li>None known.</li>
 </ul>
-<h4 id="overdue-2">OVERDUE</h4>
+<h4 id="overdue-3">OVERDUE</h4>
 <ul>
 <li>None.</li>
 </ul>
@@ -9507,7 +10267,7 @@ and <code>groups/</code> regenerated (298 anchors in 12 groups),
 186; it was stale at 184 since §11.4.287), README revision 10 (group
 table re-read from the index).</li>
 </ul>
-<h3 id="owed">Owed</h3>
+<h3 id="owed-1">Owed</h3>
 <ul>
 <li>(Done in the fix round below: the in-place edits of §11.4.230(D.1)
 and §11.4.191.) Earlier owed text: in-place edits of §11.4.230(D.1) and

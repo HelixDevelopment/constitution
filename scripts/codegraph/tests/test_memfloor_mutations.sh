@@ -27,7 +27,7 @@ CG_DIR="$(cd "$HERE/.." && pwd)"
 . "$HERE/lib_test.sh"
 W="$(t_workdir memfloor_mut)"
 echo "workdir $W"
-ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63"
+ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63,U66,U67,U68,U69,U70"
 
 make_copy() {
     # make_copy <dir> — the whole tooling dir (small), minus caches
@@ -38,6 +38,7 @@ make_copy() {
     local _dir="${1:-}"
     rm -rf "${_dir:?make_copy requires a target dir}"; mkdir -p "$_dir"
     cp -r "$CG_DIR"/. "$_dir/"
+    mkdir -p "$(dirname "$_dir")/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$(dirname "$_dir")/lib/"   # codegraph_safe.sh sources ../lib/host_capacity.sh
     rm -rf "$_dir/__pycache__" "$_dir/tests/__pycache__"
 }
 

@@ -6,7 +6,7 @@
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
 | Status | active |
-**Version:** 1.0.0 · **Audience:** operators and developers diagnosing pi-constitution issues
+**Version:** 1.1.0 (unreleased, not tagged) · **Audience:** operators and developers diagnosing pi-constitution issues
 
 Common problems, their causes, and remediation steps.
 
@@ -115,7 +115,7 @@ A bash command touching `submodules/constitution` runs without the peer-gate con
 | Cause | Fix |
 | --- | --- |
 | Command string doesn't match any pattern | The guard intercepts commands containing `submodules/constitution`, `Constitution.md`, `CLAUDE.md`, `AGENTS.md`, or `pi-constitution`. If your command uses a different path or variable, it won't be intercepted |
-| Submodule is present | The guard only activates when `test -d submodules/constitution` fails; if the submodule exists, no gate is needed |
+| Constitution is bound | The guard only activates when detection ([SPEC.md section 5.3](./SPEC.md#53-root-resolution-contract)) reports `missing` for `ctx.cwd`; for `self` or a bound `submodule`/`legacy` path no gate is needed |
 | Non-bash tool | The guard only handles `bash` tool calls; `read`, `edit`, `write` are not intercepted |
 
 ### Verification
@@ -135,7 +135,7 @@ Every Constitution-relevant command is blocked by the peer-gate dialog.
 
 ### Cause
 
-The submodule is missing or the `test -d` check fails.
+Detection reports `missing` for `ctx.cwd`: the submodule is absent, or the binding is not owned by the repository (see "Running from wrong directory" below).
 
 ### Fix
 
@@ -147,11 +147,11 @@ git submodule update --init submodules/constitution
 
 Then verify:
 ```sh
-test -d submodules/constitution && echo "present"
+git submodule status submodules/constitution   # no leading '-': initialised
 pi-constitution-doctor   # should be all green
 ```text
 
-The guard will stop blocking once the submodule exists.
+The guard stops blocking once detection reports the binding (the doctor shows its state).
 
 ---
 
@@ -246,7 +246,7 @@ The mandate section is not referenced in `Constitution.md`, `CLAUDE.md`, or `AGE
 
 | Cause | Fix |
 | --- | --- |
-| Running from wrong directory | `ctx.cwd` is the Pi session's cwd; ensure you're in the project root that contains `submodules/constitution` |
+| Running from wrong directory | The project root is resolved from `ctx.cwd` as specified in [SPEC.md section 5.3 "Root resolution contract"](./SPEC.md#53-root-resolution-contract) (not restated here). Its declared limits (decisions D4, D5, D8, D9, the declared safe divergences in 5.3.3 and the out-of-scope list in 5.3.1) say when a layout reports `missing`; the usual fixes are to start Pi at the project root, `git init` a non-git project, or register the constitution clone as a real submodule (`git submodule add`, so that the index holds a gitlink and `git submodule status <path>` lists it: a `.gitmodules` entry alone, or a `.gitmodules` file git rejects, registers nothing). A cwd git itself refuses (inside a `.git` directory, below an embedded bare repository, in a repository git distrusts, a regular file) always reports `missing` (evidence `cwdRefused`). A cwd that no longer exists, or a dangling symlink, cannot be resolved and reports `missing` with evidence `cwdUnresolved`. A cwd spelled through a symlink is followed to its physical path (decision G3), so the root shown is the physical one; start Pi in the physical project directory if a symlinked spelling surprises you. |
 | Submodule not initialized | `git submodule update --init submodules/constitution` |
 | File permissions | Ensure the governance files are readable: `ls -la submodules/constitution/Constitution.md` |
 | Stale submodule pointer | The parent's gitlink points to an old HEAD; run `git submodule update --remote submodules/constitution` |

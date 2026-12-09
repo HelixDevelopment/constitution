@@ -1,0 +1,47 @@
+{
+  "verdicts": {
+    "OC-01": "PASS",
+    "OC-02": "PASS",
+    "OC-02F": "SKIP",
+    "OC-02C": "FAIL",
+    "OC-03": "SKIP",
+    "OC-04": "SKIP",
+    "OC-05": "SKIP",
+    "OC-06": "SKIP",
+    "OC-07": "PASS",
+    "OC-08": "PASS",
+    "OC-09": "SKIP",
+    "OC-10": "PASS",
+    "OC-11": "PASS",
+    "OC-12": "PASS"
+  },
+  "run": {
+    "argv": [
+      "scripts/testing/opencode_live_matrix.py"
+    ],
+    "cwd": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+    "overrides": {},
+    "unknown_overrides": [],
+    "target_redirects": [],
+    "live_evidence": true,
+    "ambient_env": {
+      "HOME": "/home/milosvasic"
+    },
+    "ambient_opencode_env_names": [
+      "OPENCODE_AGENT_SKILLS_SUPERPOWERS_MODE"
+    ],
+    "paths": {
+      "driver": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/scripts/testing/opencode_live_matrix.py",
+      "root": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+      "home": "/home/milosvasic",
+      "config": "/home/milosvasic/.config/opencode/opencode.json",
+      "plugin_cache": "/home/milosvasic/.cache/opencode/npm",
+      "skills_src": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/skills",
+      "skills_wired": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/.opencode/skills",
+      "ext_fixture": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/tests/extensions/fixtures/hello-fixture",
+      "proc_root": "/proc",
+      "opencode_bin": "/home/milosvasic/.opencode/bin/opencode"
+    },
+    "expect_version": "2.3.2"
+  }
+}

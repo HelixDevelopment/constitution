@@ -1,0 +1,82 @@
+{
+  "ambient_anthropic_api_key_present": false,
+  "ambient_claude_config_dir_class": "unset",
+  "child_claude_config_dir_class": "scratch",
+  "child_env_policy": "allowlist (PATH HOME LANG LANGUAGE TERM TMPDIR USER LOGNAME SHELL TZ LC_* XDG_* LUMEN_* OLLAMA_* CODEGRAPH_); native-valued vars dropped",
+  "d20": "no claude1-5, no model calls (measured per record)",
+  "env_dropped_native_valued_names": [],
+  "harness_path": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/testing/live_claude_matrix.py",
+  "harness_repo_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "harness_sha256": "305cd3626c2616682db104f996f38cc04c314ed0625ea8539eb069b9a8937d82",
+  "n_iter": 3,
+  "native_touch_total": {
+    "child_cfg_classes": {
+      "scratch": 48
+    },
+    "cmds_naming_native": 0,
+    "commands": 48,
+    "executed_naming_native": 0,
+    "real_claude_runs": 6,
+    "real_claude_runs_beyond_version": 0,
+    "refused_attempts": 0,
+    "shim_claude_attempts": 0,
+    "shim_native_alias_attempts": 0,
+    "shim_native_config_dir_seen": 0
+  },
+  "project_dirty_paths": 9,
+  "project_dirty_sample": [
+    "M docs/guides/full_suite_runner_guide.md",
+    " M docs/manuals/multitrack_manual.md",
+    " M scripts/multitrack/multitrack_alias_orchestrator.sh",
+    " M scripts/multitrack/test_multitrack_default_roster_no_native.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile_rc.sh",
+    " M scripts/testing/live_claude_matrix.py",
+    " M scripts/testing/test_live_claude_matrix.py"
+  ],
+  "project_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "project_root": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix",
+  "records": [
+    {
+      "id": "C1",
+      "sha256": "40bdedd820ac055b7b8a81e91f67068dc3be4d83809cb689c00e55bfea5d4a1d",
+      "verdict": "PASS"
+    },
+    {
+      "id": "C2",
+      "sha256": "05d6d7610badeae777a923ebcea4449f6055b79613b2ad158ba01977f0b939ce",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "id": "C3",
+      "sha256": "1e3464afd30fb9960da0a1d7d46b185bcce923d48659ca9fab6d1ddcdbb816c2",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "id": "C4",
+      "sha256": "cfab7ffc81a69ed7fe279e85c1549501cc192ec9bfd5d6a82d9c6aab9dbef537",
+      "verdict": "SKIP(needs_operator_approval)"
+    },
+    {
+      "id": "C5",
+      "sha256": "32db2c5a71da1e0c48c97e6ebf95a27fca6f7bf994119cfdd3ac59ebf3539646",
+      "verdict": "FAIL"
+    },
+    {
+      "id": "C6",
+      "sha256": "a1cfeeda56aee5c6e197501effaa072bcf2c0f32ff9e01a524552832d48d4650",
+      "verdict": "FAIL"
+    },
+    {
+      "id": "C7",
+      "sha256": "2ce1933e5a25da2ae4327328e9c212c571595c48965f9ac50160d8d7552d3c65",
+      "verdict": "PASS"
+    },
+    {
+      "id": "C8",
+      "sha256": "517a1e14aaa576820bf7f4f1712ddaa4752092f9a346571f61d145a5ae9d81a9",
+      "verdict": "PASS"
+    }
+  ],
+  "utc": "20261207T213730Z"
+}

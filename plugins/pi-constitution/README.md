@@ -1,6 +1,6 @@
 # pi-constitution — Pi extension for the Helix Constitution
 
-**Status:** active · **Version:** 1.0.0 · **Schema:** `pi.extension.v1` · **Owner:** HelixDevelopment / Constitution submodule
+**Status:** active · **Version:** 1.1.0 (unreleased, not tagged) · **Schema:** `pi.extension.v1` · **Owner:** HelixDevelopment / Constitution submodule
 
 Binds the Helix Constitution governance layer (Constitution.md / CLAUDE.md /
 AGENTS.md, consumed via the Constitution git submodule) into the Pi coding
@@ -146,7 +146,7 @@ If the consuming project tracks a Pi integration manifest, add:
 ```json
 {
   "integration": "pi",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "files": {
     "submodules/constitution/plugins/pi-constitution/plugin.json": "...",
     "submodules/constitution/plugins/pi-constitution/pi-constitution.ts": "..."
@@ -216,7 +216,7 @@ The tool returns a structured result:
 | Field | Meaning |
 | --- | --- |
 | `plugin` | `pi-constitution` |
-| `version` | `1.0.0` |
+| `version` | `1.1.0` |
 | `submodulePresent` | boolean |
 | `submoduleHead` | short SHA or null |
 | `errorCount` | number of issues |
@@ -265,10 +265,10 @@ Answer `SUFFICIENT` to proceed, `NEEDS_FIX` to abort.
 
 The handler receives Pi's `SessionStartEvent` (`{ type: "session_start", reason }`) and `ExtensionContext` (`{ cwd, ui, ... }`). It:
 
-1. Computes `cPath = <cwd>/submodules/constitution`
-2. Runs `test -d <cPath>` — if absent, records `constitution_submodule_missing`
-3. Runs `git -C <cPath> rev-parse HEAD` — records submodule HEAD
-4. `cat`s each of `Constitution.md`, `CLAUDE.md`, `AGENTS.md` — records presence
+1. Resolves the project root from `ctx.cwd` as specified in [SPEC.md section 5.3 "Root resolution contract"](./SPEC.md#53-root-resolution-contract) (that section is the single source; it is not restated here). It then detects the state (`self`, `submodule:<path>`, `legacy:<path>` or `missing`) from that root with `node:fs` probes and git asked through one seam (SPEC 5.3.3, "How git is asked"), `expectedSubmodule = <root>/submodules/constitution`
+2. If the state is `missing`, records `constitution_submodule_missing` (a `self` or `legacy` binding is accepted; `detection.path` is the bound location)
+3. Asks git, through the same seam, for `HEAD^{commit}` of the bound location — records its HEAD
+4. Reads each of `Constitution.md`, `CLAUDE.md`, `AGENTS.md` under the bound location — records presence
 5. Scans each governance file for the four mandate sections — records coverage
 6. Calls `ctx.ui.setStatus("constitution", ...)` with validated data
 7. Sends a `pi-constitution.audit` custom message to the session transcript
@@ -380,6 +380,10 @@ plugins/pi-constitution/
 ---
 
 ## Changelog
+
+### v1.1.0 (unreleased, not tagged)
+
+See [CHANGELOG.md](./CHANGELOG.md) (entry 1.1.0).
 
 ### v1.0.0 (2026-11-25)
 

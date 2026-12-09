@@ -1,0 +1,22 @@
+PASS: [B1] MT_CONFIG=plain.yaml -> 'native:gamma,provider:zeta'
+PASS: [B2] MT_CONFIG=d20.yaml -> 'provider:zeta'
+PASS: [B3] MT_CONFIG=d20.yaml MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 -> 'native:claude3,provider:zeta'
+PASS: [B4] MT_CONFIG=dup.yaml -> ''
+PASS: [B5] MT_BALANCE_OPERABLE=claude9 -> ''
+PASS: [B6] MT_BALANCE_OPERABLE=native:claude9 -> 'native:claude9'
+PASS: [B7] MT_BALANCE_OPERABLE=zeta,big -> 'provider:zeta,big'
+PASS: [B8] MT_BALANCE_OPERABLE=native:claude2 -> ''
+PASS: [B9] MT_BALANCE_OPERABLE=native:claude2 MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 -> 'native:claude2'
+PASS: [B10] MT_BALANCE_OPERABLE=bogus:x -> ''
+PASS: [B11] MT_BALANCE_OPERABLE=native:gamma|claude9 -> 'native:gamma'
+PASS: [B12] MT_BALANCE_OPERABLE=claude4,x -> ''
+PASS: [B13] MT_BALANCE_OPERABLE=native:claude2 MT_ALLOW_NATIVE_CLAUDE_ALIASES=01X -> ''
+PASS: [C1] operable.cache bare 'claude9' rejected, tagged provider kept
+PASS: mutant MB1 bare word back to native (NEW-2) killed by B5 (failed ids: B5 B11)
+PASS: mutant MB2 D20 filter removed from the env source killed by B8 (failed ids: B8 B12 B13)
+PASS: mutant MB3 config fallback back to the dead mt_config_aliases call (NEW-1) killed by B1 (failed ids: B1 B2 B3 B4)
+PASS: mutant MB4 rejected config read as empty without a stderr line killed by B4 (failed ids: B4)
+PASS: mutant MB5 unknown kind tag taken as native killed by B10 (failed ids: B10)
+PASS: mutant MB6 D20 check on the native tier only killed by B12 (failed ids: B12)
+PASS: mutant MB7 opt-in accepted as any non-empty value killed by B13 (failed ids: B13)
+RESULT: pass=21 fail=0

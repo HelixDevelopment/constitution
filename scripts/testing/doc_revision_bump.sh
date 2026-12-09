@@ -64,7 +64,10 @@
 #
 #   DECISION — FAIL CLOSED. A file with no recognisable header, a Revision that is not a
 #   positive integer, a missing last-modified line, an unreadable file or an absent path is an
-#   ERROR: non-zero exit and the file is left untouched. The script never assumes revision 1,
+#   ERROR: non-zero exit and the file is left untouched. So is a file holding a carriage return
+#   not followed by a line feed (a bare CR, or mixed line ends): pi reads that CR as a line break
+#   and this script's awk does not, so the frontmatter end could be misread (see pi_bare_cr).
+#   The script never assumes revision 1,
 #   never creates a header in a file that has none, and never guesses a timestamp shape. A wrong
 #   bump writes a lie into a document's own head, so an unresolvable header is reported, not
 #   repaired (§11.4.201(4): refuse on an unresolvable signal).
@@ -106,16 +109,21 @@
 #     2  usage error: no paths, or an unknown flag / bad --window — nothing was read or written
 #
 # Side-effects
-#   Rewrites the `Revision` and last-modified VALUES of each processed document, in place and
-#   atomically (temp file in the same directory, permission bits copied from the original, one
-#   rename), so a reader never sees a half-written file. No other byte changes: the test suite
-#   compares whole files against expected text and checks the line count and final-newline state
-#   before replacing. Refused and failed files are never opened for write. Creates and removes
-#   one buffer plus one temp file per processed document. No network, no git, no lock.
+#   Rewrites the `Revision` and last-modified VALUES of each processed document. The document is
+#   copied to a snapshot first; every read and the new bytes come from that snapshot (temp files
+#   under $TMPDIR, removed on exit), and the write is done by `pi_frontmatter.py --commit`, the
+#   one byte writer of the header tools: it writes only if the document still holds the
+#   snapshot's bytes (an edit made meanwhile is refused, never reverted), refuses a frontmatter
+#   change, and keeps the file's inode metadata (hard links, mode, group, ACL, xattrs) by an
+#   atomic replace or, when that cannot keep it, an in-place write; docs/scripts/pi_frontmatter.md
+#   states what it guarantees and what not. No other byte changes: the test suite compares whole
+#   files against expected text and checks the line count and final-newline state before
+#   writing. Refused and failed files are never opened for write. No network, no git, no lock.
 #
 # Dependencies
 #   bash >= 4 (BASH_REMATCH, parameter expansion), awk, sed, date (GNU `date -d` for the window),
-#   mktemp, readlink, chmod, mv, head, wc. All present on this host (measured 2026-12-03).
+#   mktemp, readlink, cat, head, wc, tail; python3 and scripts/testing/pi_frontmatter.py beside
+#   this script's real path (the writer; a missing writer is an ERROR, nothing written).
 #
 # Cross-references
 #   docs/scripts/doc_revision_bump.md         (external user guide, §11.4.18)
@@ -132,8 +140,41 @@ QUIET=0
 WINDOW="${DOC_REVISION_BUMP_WINDOW:-5}"
 # The header sits immediately under (or near) the H1. A 40-line window is deliberately generous
 # — measured: the first Revision line is at line 6 at worst across all 277 documents — while
-# still refusing to bump a `**Revision:**` line quoted in the BODY of a long report.
+# still refusing to bump a `**Revision:**` line quoted in the BODY of a long report. The window
+# starts BELOW a leading YAML frontmatter block (see the fm_end scan in the bump function).
 HEADER_WINDOW=40
+# The one byte writer of the header tools (pi_frontmatter.py --commit), beside this script's REAL
+# path. The bump computes its new bytes from a snapshot of the document and hands snapshot and
+# new bytes to that writer, which refuses a frontmatter change and an edit made since the
+# snapshot, and keeps the file's inode metadata (tests/testing/test_pi_frontmatter_writer.sh).
+PF_WRITER="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/pi_frontmatter.py"
+
+# >>> PI_FM_AWK
+# The frontmatter boundary, in awk because this tool has no Python dependency. It is the rule
+# implemented once for the Python tools in scripts/testing/pi_frontmatter.py (pi 1.8.0's
+# extractFrontmatter): one leading BOM stripped; the file has frontmatter when its first line
+# STARTS WITH `---`; it closes at the first later line that STARTS WITH `---`; no closer means
+# no frontmatter. Prints the 1-based closing line number, or 0. awk splits on `\n` only, as pi
+# does; a `\r\n` line still starts with `---`.
+# Step 2 of pi's rule (`\r\n` and a bare `\r` become `\n`) is NOT implemented here. A CR that
+# is not followed by a LF is a line break to pi and an ordinary character to awk, so the two
+# would see different lines (the frontmatter end, the header window). pi_bare_cr finds such a
+# CR anywhere in the file (also at its very end, and in a file that mixes line ends); the bump
+# then refuses the file without writing (fail closed). A trailing `\r` before a `\n` moves no
+# line start and is accepted. tests/testing/test_backfill_frontmatter.sh runs this block over
+# the seeded corpus (F30) and the whole bump over the same corpus (F32).
+PI_FM_AWK='
+    NR == 1 { sub(/^\357\273\277/, ""); if ($0 !~ /^---/) exit }
+    NR > 1 && /^---/ { print NR; found = 1; exit }
+    END { if (!found) print 0 }
+'
+# pi_bare_cr FILE: status 0 when FILE holds a CR not followed by a LF, or cannot be read.
+pi_bare_cr() {
+    [ "$(LC_ALL=C tail -c 1 -- "$1" | od -An -c | tr -d ' ')" = '\r' ] && return 0
+    LC_ALL=C awk 'index(substr($0, 1, length($0) - 1), "\r") { f = 1; exit } END { exit !f }' "$1"
+    [ $? -ne 1 ]
+}
+# <<< PI_FM_AWK
 
 say()   { [ "$QUIET" -eq 1 ] || printf 'doc_revision_bump: %s\n' "$*"; }
 shout() { printf 'doc_revision_bump: %s\n' "$*" >&2; }
@@ -197,12 +238,13 @@ split_bold() {
     SPLIT_POST="$trail"
 }
 
-# split_row <line>  -> SPLIT_PRE ('| Label |'), SPLIT_LEAD (blanks after the second pipe),
+# split_row <line>  -> SPLIT_PRE (indentation + '| Label |'), SPLIT_LEAD (blanks after the second pipe),
 #                      SPLIT_VAL (trimmed), SPLIT_TRAIL (blanks before the final pipe),
 #                      SPLIT_POST ('|' + trailing blanks). Reassembles byte-exactly.
 # Caller guarantees the row has exactly two pipes.
 split_row() {
-    local line="$1" left after_first label_cell cell lead core trail
+    local line="$1" left indent after_first label_cell cell lead core trail
+    indent="${line%%|*}"                    # blanks before the first pipe (kept, review round 4 M4)
     left="${line%|*}"                       # line minus its final pipe
     SPLIT_POST="|${line#"$left"|}"          # final pipe + any trailing blanks
     after_first="${left#*|}"                # everything after the first pipe
@@ -211,7 +253,7 @@ split_row() {
     lead="${cell%%[![:space:]]*}"
     core="${cell#"$lead"}"
     trail="${core##*[![:space:]]}"
-    SPLIT_PRE="|${label_cell}|"
+    SPLIT_PRE="${indent}|${label_cell}|"
     SPLIT_LEAD="$lead"
     SPLIT_VAL="$(trim "$cell")"
     SPLIT_TRAIL="$trail"
@@ -314,9 +356,32 @@ bump_one() {
     # --- pass 1: locate the two header lines inside the window -------------------------------
     # A table row is matched only when it has exactly two pipes, so a wider table whose first
     # cell happens to read "Revision" is not mistaken for the header row.
+    # The window is counted from the first BODY line: a document that opens with YAML frontmatter
+    # (boundary: the PI_FM_AWK block at the top of this file) has its header below it, and an
+    # absolute window would never reach a header under a long frontmatter. Frontmatter lines are
+    # never header lines.
+    # --- snapshot: every read below is of this copy, and the write is committed against it ------
+    local src
+    src="$(mktemp "${TMPDIR:-/tmp}/.doc_revision_bump.snap.XXXXXX")" || {
+        shout "ERROR $base: cannot create a snapshot buffer — nothing written"
+        n_error=$((n_error+1)); return
+    }
+    TMP_FILES+=("$src")
+    if ! cat -- "$target" >"$src"; then
+        shout "ERROR $base: cannot read the document into a snapshot — nothing written"
+        n_error=$((n_error+1)); return
+    fi
+    if pi_bare_cr "$src"; then
+        shout "ERROR $base: a carriage return not followed by a line feed (bare CR or mixed line ends) — nothing written (pi reads it as a line break, this tool's awk does not, so the frontmatter end and the header window cannot be located the way pi sees them)"
+        n_error=$((n_error+1)); return
+    fi
+    local fm_end
+    fm_end="$(awk "$PI_FM_AWK" "$src" 2>/dev/null)" || fm_end=0
+    case "${fm_end:-x}" in ''|*[!0-9]*) fm_end=0 ;; esac
     local scan
-    scan="$(awk -v win="$HEADER_WINDOW" '
-        NR > win { next }
+    scan="$(awk -v win="$HEADER_WINDOW" -v off="$fm_end" '
+        NR <= off { next }
+        NR > off + win { next }
         {
             line = $0
             sub(/\r$/, "", line)
@@ -327,7 +392,7 @@ bump_one() {
                                                                               nmod++; modln = NR; modbold = 0; next }
         }
         END { printf "%d %d %d %d %d %d\n", nrev+0, revln+0, revbold+0, nmod+0, modln+0, modbold+0 }
-    ' "$target" 2>/dev/null)" || scan=""
+    ' "$src" 2>/dev/null)" || scan=""
     if [ -z "$scan" ]; then
         shout "ERROR $base: header scan failed (awk could not read the file) — nothing written"
         n_error=$((n_error+1)); return
@@ -355,15 +420,22 @@ bump_one() {
         n_error=$((n_error+1)); return
     fi
 
+    # The writer's own guard: neither replaced line may lie inside pi's frontmatter, whatever the
+    # scan above returned (the write-path counterpart of pi_frontmatter.write_guarded).
+    if [ "$revln" -le "$fm_end" ] || [ "$modln" -le "$fm_end" ]; then
+        shout "ERROR $base: a header line ${revln}/${modln} lies inside the frontmatter (ends at line ${fm_end}) — nothing written"
+        n_error=$((n_error+1)); return
+    fi
+
     local rev_line mod_line
-    rev_line="$(sed -n "${revln}p" "$target")"
-    mod_line="$(sed -n "${modln}p" "$target")"
+    rev_line="$(sed -n "${revln}p" "$src")"
+    mod_line="$(sed -n "${modln}p" "$src")"
 
     # --- Revision --------------------------------------------------------------------------
     local rev_pre rev_val rev_post new_rev_line
     if [ "$revbold" = "1" ]; then
         split_bold "$rev_line" '**Revision:**'
-        rev_pre="$SPLIT_PRE"; rev_val="$SPLIT_VAL"
+        rev_pre="$SPLIT_PRE"; rev_val="$SPLIT_VAL"; rev_post="$SPLIT_POST"
     else
         split_row "$rev_line"
         rev_pre="${SPLIT_PRE}${SPLIT_LEAD}"; rev_val="$SPLIT_VAL"; rev_post="${SPLIT_TRAIL}${SPLIT_POST}"
@@ -378,11 +450,9 @@ bump_one() {
         n_error=$((n_error+1)); return
     fi
     local new_rev=$((rev_val + 1))
-    if [ "$revbold" = "1" ]; then
-        new_rev_line="${rev_pre}${new_rev}"
-    else
-        new_rev_line="${rev_pre}${new_rev}${rev_post}"
-    fi
+    # rev_post keeps what follows the value: trailing blanks and, in a CRLF file, the CR (the bold
+    # form lost it before review round 4, M4; F27j / F27l pin both forms).
+    new_rev_line="${rev_pre}${new_rev}${rev_post}"
 
     # --- last modified ---------------------------------------------------------------------
     local mod_pre mod_val mod_post new_mod_line old_prefix tail shape new_prefix new_val
@@ -424,19 +494,25 @@ bump_one() {
     fi
 
     # --- write: exactly two lines replaced, every other byte identical ----------------------
-    local dir repl out old_lines new_lines nonl
-    dir="$(dirname -- "$target")"
-    if [ ! -w "$dir" ]; then
-        shout "ERROR $base: directory '${dir}' is not writable — nothing written"
+    # The new bytes are built in temp files (TMPDIR) from the snapshot; pi_frontmatter.py --commit
+    # writes them to the document only if it still holds the snapshot's bytes.
+    local repl out old_lines new_lines nonl commit_err
+    # The writer would refuse a read-only document anyway; say so before doing any work.
+    if [ ! -w "$target" ]; then
+        shout "ERROR $base: the document is not writable — nothing written"
         n_error=$((n_error+1)); return
     fi
-    repl="$(mktemp "${dir}/.doc_revision_bump.repl.XXXXXX")" || {
+    if [ ! -f "$PF_WRITER" ]; then
+        shout "ERROR $base: the writer ${PF_WRITER} is missing — nothing written"
+        n_error=$((n_error+1)); return
+    fi
+    repl="$(mktemp "${TMPDIR:-/tmp}/.doc_revision_bump.repl.XXXXXX")" || {
         shout "ERROR $base: cannot create a replacement buffer — nothing written"
         n_error=$((n_error+1)); return
     }
     TMP_FILES+=("$repl")
-    out="$(mktemp "${dir}/.doc_revision_bump.out.XXXXXX")" || {
-        shout "ERROR $base: cannot create a temp file beside the document — nothing written"
+    out="$(mktemp "${TMPDIR:-/tmp}/.doc_revision_bump.out.XXXXXX")" || {
+        shout "ERROR $base: cannot create an output buffer — nothing written"
         n_error=$((n_error+1)); return
     }
     TMP_FILES+=("$out")
@@ -447,7 +523,7 @@ bump_one() {
     # A document whose last line has no terminating newline keeps that shape: awk cannot tell,
     # so the caller measures it and asks for the last record to be printed without a newline.
     nonl=0
-    if [ -n "$(tail -c 1 -- "$target" 2>/dev/null)" ]; then nonl=1; fi
+    if [ -n "$(tail -c 1 -- "$src" 2>/dev/null)" ]; then nonl=1; fi
     if ! awk -v rl="$revln" -v ml="$modln" -v nonl="$nonl" '
             NR == FNR { repl[FNR] = $0; next }
             { line[FNR] = $0; n = FNR }
@@ -460,19 +536,18 @@ bump_one() {
                     else                     print s
                 }
             }
-        ' "$repl" "$target" >"$out"; then
+        ' "$repl" "$src" >"$out"; then
         shout "ERROR $base: rewrite failed — original left untouched"
         n_error=$((n_error+1)); return
     fi
-    old_lines="$(wc -l <"$target")"
+    old_lines="$(wc -l <"$src")"
     new_lines="$(wc -l <"$out")"
     if [ "$old_lines" != "$new_lines" ]; then
         shout "ERROR $base: the rewrite would change the line count (${old_lines} -> ${new_lines}) — original left untouched"
         n_error=$((n_error+1)); return
     fi
-    chmod --reference="$target" "$out" 2>/dev/null || true
-    if ! mv -f -- "$out" "$target"; then
-        shout "ERROR $base: cannot replace the document atomically — original left untouched"
+    if ! commit_err="$(python3 "$PF_WRITER" --commit "$target" "$src" "$out" 2>&1)"; then
+        shout "ERROR $base: ${commit_err#pi_frontmatter --commit: } — original left untouched"
         n_error=$((n_error+1)); return
     fi
     say "BUMP $base: revision ${rev_val} -> ${new_rev}; last modified '${mod_val}' -> '${new_val}'"

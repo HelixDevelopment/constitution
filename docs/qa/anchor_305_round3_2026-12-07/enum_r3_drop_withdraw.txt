@@ -1,0 +1,5 @@
+NEEDLE: vocabularies parsed from <worktree>/Constitution.md match the r3 encoding (11 lifecycle, 9 contribution, 3 channel); fabricated state absent
+ruleset r3 (dropped rule: withdraw): 330 cells = 36 live + 84 terminal + 210 scoped-out; 3 live cell(s) FAIL
+  FAIL upstream-pr-open       stale             fork-pull-request  EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       stale             mailing-list-patch EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours
+  FAIL upstream-pr-open       stale             review-ref         EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is ours

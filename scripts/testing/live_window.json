@@ -1,0 +1,97 @@
+{
+  "_note": "Tracked DATA for the operator-approved live window of 2026-12-08 (20:50 to 00:50 CET, USD 20 TOTAL, cheap tier only). Read by scripts/testing/live_guard.py WindowConfig. The harness and the matrix share ONE ledger, derived as <evidence_base>/spend.jsonl; neither takes a ledger path argument. Values here may only NARROW the hard bounds in live_guard.py (window, USD 20.00). Provider names, endpoint hosts and approved ids are UNCONFIRMED against the real agent configs and providers: no real CLI or network was used to write them. registered_proxies_sha256 is empty: no loopback proxy is accepted as a provider endpoint.",
+  "window_id": "op-window-2026-12-08",
+  "start_utc": "2026-12-08T19:50:00+00:00",
+  "end_utc": "2026-12-08T23:50:00+00:00",
+  "cap_usd": 20.0,
+  "evidence_base": "/mnt/DATA7TB/live-window-2026-12-08",
+  "agent_caps_usd": {
+    "pi": 4.0,
+    "opencode": 4.0,
+    "kimi": 6.0,
+    "claude": 4.0
+  },
+  "agent_max_calls": {
+    "pi": 3,
+    "opencode": 3,
+    "kimi": 1,
+    "claude": 3
+  },
+  "approved_models": {
+    "pi": [
+      "deepseek-v4-flash"
+    ],
+    "opencode": [
+      "deepseek-v4-flash"
+    ],
+    "kimi": [
+      "kimi-for-coding-highspeed"
+    ],
+    "claude": [
+      "claude-haiku-4-5"
+    ]
+  },
+  "allowed_providers": {
+    "pi": [
+      "deepseek"
+    ],
+    "opencode": [
+      "deepseek"
+    ],
+    "kimi": [
+      "kimi"
+    ],
+    "claude": [
+      "anthropic"
+    ]
+  },
+  "provider_endpoints": {
+    "deepseek": [
+      "api.deepseek.com"
+    ],
+    "kimi": [
+      "api.kimi.ai",
+      "api.kimi.com",
+      "api.moonshot.ai",
+      "api.moonshot.cn"
+    ],
+    "anthropic": [
+      "api.anthropic.com"
+    ]
+  },
+  "registered_proxies_sha256": [],
+  "_note_binaries": "agent_binaries: the ONLY source of a live agent binary (never PATH, HOME or an environment variable). Paths starting ~/ are the PASSWD home of the running uid, not $HOME. Paths are what this host showed when the file was written (read-only `ls`, no binary executed); they are UNCONFIRMED for any other host. Every sha256 is null = UNPINNED: a run with an unpinned binary is at most PROVISIONAL, never PASS. The operator pins each value (sha256sum of the realpath) and the attested_exes that hold the provider socket (pi is a #!/bin/sh wrapper that execs node: node's realpath and sha256 must be attested). claude.path is null: the Claude leg stays SKIP/BLOCKED. child_path is the PATH every agent child gets; child_credential_env names the ONLY environment variables passed to each child (empty = none; whether a CLI needs one is UNCONFIRMED). The anchor registry is fixed at <passwd home>/.local/state/helix-live-harness in live mode.",
+  "agent_binaries": {
+    "pi": {
+      "path": "~/.pi/agent/bin/pi",
+      "sha256": null,
+      "attested_exes": []
+    },
+    "opencode": {
+      "path": "~/.opencode/bin/opencode",
+      "sha256": null,
+      "attested_exes": []
+    },
+    "kimi": {
+      "path": "~/.kimi-code/bin/kimi",
+      "sha256": null,
+      "attested_exes": []
+    },
+    "claude": {
+      "path": null,
+      "sha256": null,
+      "attested_exes": []
+    }
+  },
+  "child_path": [
+    "/usr/local/bin",
+    "/usr/bin",
+    "/bin"
+  ],
+  "child_credential_env": {
+    "pi": [],
+    "opencode": [],
+    "kimi": [],
+    "claude": []
+  }
+}
