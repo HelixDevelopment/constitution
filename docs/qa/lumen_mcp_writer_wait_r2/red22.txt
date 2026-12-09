@@ -1,0 +1,24 @@
+W01 PASS no writer: served at once, stderr empty, stdout exact
+W02 FAIL lumen-exe 'index <root>' without the lock, and a quoting carrier, are not writers: rc=0 el=59 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: waited 59s; the 'lumen index' writer (pid 3059112) on <tmp>/lumen_ww.kTncMj/proj finished; serving the rewritten index]
+W03 PASS an unlocked project lock file is not a writer
+W04 FAIL rc=0 el=0 lines=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W05 FAIL rc=0 el=0 lines=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W06 FAIL rc=0 el=0 lines=0 err=[]
+W07 FAIL  WAIT='08'->0 WAIT='010'->0 WAIT='007'->0 WAIT='00'->0 WAIT='99999999999999999999'->0 WAIT='3601'->0 POLL='01'->0 POLL='61'->0
+W08 PASS a shared holder of the project lock is not a writer
+W09 PASS an exclusive holder of another project's lock is not a writer
+W10 FAIL exclusive collection lock (lumen clean) of this project's collection is a writer: rc=0 el=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W11 PASS exclusive collection lock of an unrelated collection is not a writer
+W12 FAIL exclusive project lock in a second collection is a writer: rc=0 el=1 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W13 PASS a blocked exclusive waiter is not a writer
+W14 FAIL rc=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W15 FAIL default=[{"ok": true, "project": "<tmp>/lumen_ww.kTncMj/proj", "lumen": "<tmp>/lumen_ww.kTncMj/bin/lumen", "data_home": "<tmp>/lumen_ww.kTncMj/xdg/lumen", "writer": "none"}] override=[{"ok": true, "project": "<tmp>/lumen_ww.kTncMj/proj", "lumen": "<tmp>/lumen_ww.kTncMj/bin/lumen", "data_home": "<tmp>/lumen_ww.kTncMj/xdg/lumen", "writer": "none"}]
+W16 FAIL rc=0 el=0 err=[]
+W17 FAIL control needle: the waiting wrapper has no child to orphan
+W18 FAIL rc=0 el=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W19 PASS no exit-5 refusal path in the wrapper
+W20 FAIL a lock named after a registered symlink spelling of the root is a writer: rc=0 el=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W21 FAIL rc=0 el=0 lines=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[] dry=[{"ok": true, "project": "<tmp>/lumen_ww.kTncMj/proj", "lumen": "<tmp>/lumen_ww.kTncMj/bin/lumen", "data_home": "<tmp>/lumen_ww.kTncMj/xdg/lumen", "writer": "none"}]
+W22 FAIL rc=0 el=0 lines=0 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+cases=22 failed=15
+rc=1

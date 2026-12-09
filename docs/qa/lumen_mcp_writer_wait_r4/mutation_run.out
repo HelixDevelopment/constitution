@@ -1,0 +1,67 @@
+TMPDIR=/mnt/DATA7TB/claude-tmp work=/mnt/DATA7TB/claude-tmp/lumen_mut.9CtHfo device:fs=ext2/ext3 dev=801 logs=/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r4/mut_logs
+control-before PASS (cases=40 failed=0 skipped=0)
+RM01 N/A drop the " (deleted)" exe strip — argv/exe detection removed in round 2
+RM02 N/A exe identity by LUMEN_BIN equality only — argv/exe detection removed in round 2
+RM03 N/A exe identity by basename only — argv/exe detection removed in round 2
+RM07 N/A no root check on argv writers — replaced by the per-project lock name (see M03, M07)
+RM08 N/A relative root resolved against the wrapper cwd — argv roots are no longer read
+RM09 N/A unreadable cwd skipped — argv roots are no longer read
+RM10 N/A 'index' sub-command word not checked — argv is no longer read (W02 is the carrier guard)
+RV09 N/A waiter skip removed — equivalent mutant: a "->" line has "ADVISORY" in field 3, never "WRITE"
+M20 N/A test seam: non-regular file no longer refused — the seam was removed in round 4 (R3-1); the FIFO class is W35, killed by RV3-02/RV3-03
+M21 N/A test seam: no TEST SEAM label on stderr — the seam was removed in round 4 (R3-1); W29 proves no variable redirects the read
+M24 N/A dry-run lock_table always reports /proc/locks — the lock_table field was removed with the seam in round 4
+RV3-04 N/A bash fence lets a symlink through — the bash fence was removed with the seam in round 4 (R3-1); the target string no longer exists; the FIFO and symlink-to-FIFO class is the python fstat check, mutated by RV3-02
+RM04 KILLED extra echo to stdout before exec [W01 W02 W03 W04 W05 W06 W08 W09 W10 W11 W12 W13 W14 W16 W18 W20 W21 W22 W24 W25 W26 W27 W28 W29 W30 W31 W32 W33 W34 W35 W36 W37 W39 W40 ]
+RM05 KILLED default WAIT changed (2 -> 5) [W15 W18 W38 ]
+RM06 KILLED no clamp of the last sleep to the time left [W16 ]
+M01 KILLED shared (READ) holders counted as writers [W08 W13 ]
+M02 KILLED blocked waiters ("->") counted as holders [W13 ]
+M03 KILLED wrong hash input for the project lock name [W04 W05 W06 W12 W14 W16 W17 W18 W20 W22 W23 W24 W25 W28 W29 W30 W31 W32 W37 W39 W40 ]
+M04 KILLED project lock checked only in collections that register the project [W12 ]
+M05 KILLED collection lock (lumen clean) never checked [W10 W27 W34 ]
+M06 KILLED collection lock checked for every collection [W11 ]
+M07 KILLED any project's lock in the collection counted [W09 ]
+M08 KILLED no TERM trap (sleep child orphaned) [W17 ]
+M09 KILLED leading zeros accepted [W07 ]
+M10 KILLED no upper cap on WAIT [W07 ]
+M11 KILLED bypass ignored [W06 W32 ]
+M12 KILLED lock file EXISTENCE counted as a writer (stale file) [W03 W04 W05 W07 W08 W09 W10 W11 W12 W13 W20 W22 W25 W27 W29 W30 W31 W32 W33 W34 W36 W37 W39 W40 ]
+M13 KILLED warning written to stdout instead of stderr [W04 W10 W12 W14 W16 W18 W20 W24 W25 W27 W28 W29 W30 W34 W37 W39 W40 ]
+M14 KILLED default POLL changed (1 -> 2) [W15 W38 ]
+M15 KILLED no wait at all (serve on first scan) [W04 W05 W17 W22 W23 W25 W31 ]
+M16 KILLED decimal device numbers in the /proc/locks key [W40 ]
+M17 KILLED registered symlink spellings not hashed (realpath only) [W20 ]
+M18 KILLED unreadable lock table read as no writer [W21 W22 W35 ]
+M19 KILLED lock table lost during the wait reported as finished [W22 ]
+M22 KILLED inode-only fallback removed (overlayfs/btrfs writer read as none) [W30 W31 W32 W34 ]
+M23 KILLED inode-only match not labelled in the notice [W30 W31 W32 W34 ]
+M25 KILLED crashed scan reported as an unreadable lock table [W26 W37 ]
+M26 KILLED unreadable registry with no writer read as "none" [W37 ]
+M27 KILLED collection lock of an unreadable registry not checked [W37 ]
+M28 KILLED scan crash prints a multi-line traceback (one-notice contract) [W26 ]
+M29 KILLED --dry-run JSON built by hand (paths not escaped) [W38 ]
+M30 KILLED inode label keyed on the path text, not the match-kind field [W39 ]
+RV01 KILLED INT trap removed (sleep child orphaned on SIGINT) [W23 ]
+RV02 KILLED wait-loop bound -lt -> -le (overruns WAIT, sleep 0 busy loop) [W24 ]
+RV03 KILLED TERM trap exits 0 instead of 143 [W17 ]
+RV04 KILLED WARNING names the first-seen pid, not the current holder [W25 ]
+RV05 KILLED only scan exit 3 is "unknown"; a crashed scan (exit 1) reads as "none" [W26 W37 ]
+RV06 KILLED collection registration by exact string, not realpath [W27 ]
+RV07 KILLED bypass on any value other than "0" [W28 ]
+RV08 KILLED scan stderr python crash: a traceback in the scan is silently ignored (rc forced 0) [W21 W22 W26 W35 W37 ]
+RV3-01 KILLED old seam LUMEN_MCP_PROC_LOCKS silently honoured again [W29 ]
+RV3-02 KILLED python regular-file (fstat) refusal removed [W35 ]
+RV3-03 KILLED O_NONBLOCK dropped from the table open [W35 ]
+RV3-05 KILLED "finished" notice loses the inode-only label [W31 ]
+RV3-06 KILLED bypass notice loses the inode-only label [W32 ]
+RV3-07 KILLED dry-run writer field says none while a writer is alive [W04 W29 W30 ]
+RV3-08 KILLED dry-run writer field says none after the writer finished [W31 ]
+RV3-09 KILLED dry-run writer field says none on bypass [W32 ]
+RV3-10 KILLED notice reports WAIT instead of the measured wait [W22 W31 ]
+RV3-11 KILLED inode-only path counts cross-device SHARED (READ) holders as writers [W33 ]
+RV3-12 KILLED inode-only fallback only for project locks (lumen clean on overlay missed) [W34 ]
+RV3-13 KILLED scan python loses -I (imports from the launch cwd) [W36 ]
+control-after PASS (cases=40 failed=0 skipped=0)
+control=PASS killed=50 survived=0 flaky=0 not_applied=0 na=12 logs=/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r4/mut_logs
+rc=0
