@@ -3,11 +3,14 @@
 #
 # Documentation (§11.4.18): docs/guides/id_allocator_guide.md, section "Tests".
 # The mutants are data in id_allocator_mutants.py (name, find, replace, tests): the author's M1-M8,
-# the reviewer mutants RM1-RM6 (review round 1) and RV1-RV6 (review round 2) verbatim, and the
-# author's R2-* / R3-* for tool revisions 2 and 3 (labels explained in id_allocator_mutants.py).
+# the reviewer mutants RM1-RM6 (review round 1), RV1-RV6 (review round 2) and RX1-RX4 (review
+# round 3; RX2 ported), and the author's R2-* / R3-* / R4-* for tool revisions 2, 3 and 4 (labels
+# and ports explained in id_allocator_mutants.py).
 # For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
 # must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require
 # at least one FAIL. The unmutated tool must pass the same tests first.
+# --full: run the WHOLE suite against every mutant instead of its named tests (slower; the mode
+# the independent reviewer uses). Usage: test_id_allocator_mutation.sh [--full]
 # Exit 0: baseline green and every mutant killed. Exit 1: a mutant survived or the baseline failed.
 # Exit 2: the sandbox or a mutation could not be applied.
 # HOME is never changed. Cleanup uses safe_rm_rf first. safe_rm_rf fails closed when HOME is
@@ -19,6 +22,12 @@
 # place with a warning, never deleted.
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
+full=0
+case "${1:-}" in
+  --full) full=1 ;;
+  "") ;;
+  *) echo "usage: $0 [--full]" >&2; exit 2 ;;
+esac
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tool="$here/../id_allocator.py"
 tests="$here/test_id_allocator.py"
@@ -45,10 +54,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-run_tests() { # $1 tool, rest: test names
+run_tests() { # $1 tool, rest: test names (ignored with --full: the whole suite runs)
   local t="$1"; shift
   local ks=() k
-  for k in "$@"; do ks+=(-k "$k"); done
+  if [ "$full" -eq 0 ]; then
+    for k in "$@"; do ks+=(-k "$k"); done
+  fi
   ID_ALLOCATOR="$t" python3 "$tests" "${ks[@]}" >"$sandbox/last.log" 2>&1
 }
 
@@ -62,7 +73,11 @@ all_tests="$(cut -f2 "$sandbox/list.tsv" | tr ',' '\n' | sort -u)"
 if ! run_tests "$tool" $all_tests; then
   echo "FAIL baseline: unmutated tool fails the selected tests"; cat "$sandbox/last.log"; exit 1
 fi
-echo "baseline: green on $(echo "$all_tests" | wc -l) tests"
+if [ "$full" -eq 1 ]; then
+  echo "baseline: full suite green ($(grep -E '^Ran ' "$sandbox/last.log"))"
+else
+  echo "baseline: green on $(echo "$all_tests" | wc -l) tests"
+fi
 
 killed=0 survived=0
 while IFS=$'\t' read -r name tlist; do
@@ -70,7 +85,8 @@ while IFS=$'\t' read -r name tlist; do
   if run_tests "$sandbox/$name.py" $(echo "$tlist" | tr ',' ' '); then
     echo "SURVIVED $name"; survived=$((survived + 1))
   else
-    echo "KILLED   $name"; killed=$((killed + 1))
+    echo "KILLED   $name by: $(grep -E '^(FAIL|ERROR):' "$sandbox/last.log" | sed 's/ (__main__.*//' | sort -u | tr '\n' ' ')"
+    killed=$((killed + 1))
   fi
 done <"$sandbox/list.tsv"
 echo "mutants: killed=$killed survived=$survived"

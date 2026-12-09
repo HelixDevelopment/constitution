@@ -687,5 +687,419 @@ class IdAllocatorTest(unittest.TestCase):
         self.assertEqual(self.fx.tool("next", "--db", extra + ".missing").returncode, 2)
 
 
+def run_b(cmd, cwd, env, input=None):
+    """run() in bytes mode, for paths and output that are not UTF-8."""
+    return subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          input=input)
+
+
+class Round4Test(unittest.TestCase):
+    """Review round 3 (rv-idalloc-r3) -> structural round 4. One test per enumerated class member
+    (docs/findings/id_allocator_convergence_round4.md): F1 worktree membership is three-valued
+    (member / not a member / cannot tell, and cannot tell is BLIND), F1b worktree HEADs are tips,
+    F2 digit runs are bounded before int(), F3 git output is NUL- or length-framed, F4 the three
+    reviewer survivors RX1-RX3, and the presence of a database file is decided strictly."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    add_sibling = IdAllocatorTest.add_sibling
+    _module = IdAllocatorTest._module
+    _with_env = IdAllocatorTest._with_env
+
+    def wt_admin(self, name):
+        return os.path.join(self.fx.repo, ".git", "worktrees", name)
+
+    def unknown_setup(self):
+        """A locked sibling whose path is absent (a removable drive not mounted): cannot tell."""
+        wt = self.add_sibling("wt2", "v2")
+        self.g("worktree", "lock", "--reason", "on a removable drive", wt)
+        os.rename(wt, wt + ".unmounted")
+        return wt
+
+    # ---- F1: membership, three outcomes
+
+    def test_r4_locked_absent_worktree_is_blind(self):
+        self.unknown_setup()
+        p = self.fx.tool("next")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("wt2", p.stderr)
+        self.assertEqual(p.stdout, "")
+
+    def test_r4_cannot_tell_semantics_per_command(self):
+        wt = self.unknown_setup()
+        self.assertEqual(self.fx.tool("check", "CON-005").returncode, 1)   # found: a positive
+        p = self.fx.tool("check", "CON-900", "--json")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)            # not found: UNKNOWN
+        j = json.loads(p.stdout)
+        self.assertTrue(j["partial"])
+        self.assertEqual([os.path.realpath(u["path"]) for u in j["worktrees_unknown"]],
+                         [os.path.realpath(wt)])
+        self.assertEqual(self.fx.tool("audit").returncode, 1)             # a collision is found
+        self.g("branch", "-D", "vehicle/a")
+        self.assertEqual(self.fx.tool("audit").returncode, 2)             # none found: UNKNOWN
+        p = self.fx.tool("reserve")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+
+    def test_r4_git_refusing_inside_worktree_is_blind(self):
+        wt = self.add_sibling("wt2", "v2")
+        link = os.path.join(wt, ".git")
+        os.chmod(link, 0)
+        try:
+            self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
+            p = self.fx.tool("next")
+        finally:
+            os.chmod(link, 0o644)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("wt2", p.stderr)
+
+    def test_r4_dubious_ownership_worktree_is_blind(self):
+        self.add_sibling("wt2", "v2")
+        with open(self.fx.env["GIT_CONFIG_GLOBAL"], "a") as fh:
+            fh.write(f"[safe]\n\tdirectory = {os.path.realpath(self.fx.repo)}\n")
+        env = dict(self.fx.env, GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
+        self.assertEqual(run(["git", "rev-parse", "HEAD"], self.fx.repo, env).returncode, 0)  # control
+        p = run([sys.executable, TOOL, "next"], self.fx.repo, env, check=False)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("wt2", p.stderr)
+
+    def test_r4_newline_in_worktree_path_is_read(self):
+        self.add_sibling("wt\nnl", "vn", rows=(("CON-501", "newline path", "n"),))
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-502"), p.stderr)
+
+    def test_r4_non_utf8_worktree_path_is_read(self):
+        wt = os.path.join(self.fx.root, os.fsdecode(b"wt\xff"))
+        self.g("worktree", "add", "-q", "-b", "vu", wt, "main")
+        con = sqlite3.connect(os.fsencode(os.path.join(wt, "docs", "workable_items.db")))
+        con.execute("INSERT INTO items VALUES ('CON-505','non-utf8 path','u','Issues')")
+        con.commit()
+        con.close()
+        p = run_b([sys.executable, TOOL, "next"], self.fx.repo, self.fx.env)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, b"CON-506"), p.stderr)
+        # the label of that copy holds the non-UTF-8 path: printed escaped, never a crash. Python
+        # escapes stdout by itself under C/POSIX/C.UTF-8 locales; a UTF-8 locale such as
+        # en_US.UTF-8 makes stdout strict, which PYTHONIOENCODING reproduces here.
+        strict = dict(self.fx.env, PYTHONIOENCODING="utf-8:strict")
+        p = run_b([sys.executable, TOOL, "check", "CON-505"], self.fx.repo, strict)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn(b"CON-505: USED (database:worktree:", p.stdout)
+
+    def test_r4_prunable_unreadable_path_is_blind(self):
+        # git marks a worktree whose directory it cannot enter as prunable; the directory exists
+        wt = self.add_sibling("wt2", "v2")
+        os.chmod(wt, 0)
+        try:
+            self.assertIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
+            p = self.fx.tool("next")
+        finally:
+            os.chmod(wt, 0o755)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("wt2", p.stderr)
+
+    def test_r4_unsearchable_parent_is_blind(self):
+        # the worktree's PARENT cannot be searched, so the path itself cannot be examined (EACCES):
+        # git lists it as prunable, or (locked) as locked and not prunable; both are cannot tell
+        for locked in (False, True):
+            with self.subTest(locked=locked):
+                par = os.path.join(self.fx.root, f"par{int(locked)}")
+                os.makedirs(par)
+                wt = os.path.join(par, "wt")
+                self.g("worktree", "add", "-q", "-b", f"vp{int(locked)}", wt, "main")
+                if locked:
+                    self.g("worktree", "lock", wt)
+                os.chmod(par, 0)
+                try:
+                    lst = self.g("worktree", "list", "--porcelain")
+                    p = self.fx.tool("next")
+                finally:
+                    os.chmod(par, 0o755)
+                rec = lst.split(wt, 1)[1].split("\n\n", 1)[0]
+                if locked:   # preconditions: which branch of classify() is reached
+                    self.assertIn("locked", rec)
+                    self.assertNotIn("prunable", rec)
+                else:
+                    self.assertIn("prunable", rec)
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn(f"par{int(locked)}", p.stderr)
+                self.assertIn("cannot be examined", p.stderr)
+                if locked:
+                    self.g("worktree", "unlock", wt)
+                self.g("worktree", "remove", "--force", wt)
+
+    def test_r4_unlisted_registration_is_blind(self):
+        # `git worktree list` omits a registration whose gitdir file it cannot read
+        for how in ("unreadable", "removed"):
+            with self.subTest(how=how):
+                name = "wt-" + how
+                wt = self.add_sibling(name, "v-" + how)
+                gitdir = os.path.join(self.wt_admin(name), "gitdir")
+                if how == "unreadable":
+                    os.chmod(gitdir, 0)
+                else:
+                    os.unlink(gitdir)
+                try:
+                    self.assertNotIn(name, self.g("worktree", "list", "--porcelain"))  # precondition
+                    p = self.fx.tool("next")
+                finally:
+                    if how == "unreadable":
+                        os.chmod(gitdir, 0o644)
+                    else:
+                        with open(gitdir, "w") as fh:
+                            fh.write(os.path.join(wt, ".git") + "\n")
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn(name, p.stderr)
+
+    def test_r4_relative_gitdir_registration_is_read(self):
+        # positive control for matching registrations to listed entries
+        wt = os.path.join(self.fx.root, "wrel")
+        self.g("-c", "worktree.useRelativePaths=true", "worktree", "add", "-q", "-b", "vr", wt, "main")
+        with open(os.path.join(self.wt_admin("wrel"), "gitdir")) as fh:
+            self.assertFalse(os.path.isabs(fh.read().strip()))  # precondition: a relative gitdir
+        con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES ('CON-030','relative','r','Issues')")
+        con.commit()
+        con.close()
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-031"), p.stderr)
+
+    # ---- F1b: worktree HEADs are tips (detached HEADs are on no ref)
+
+    def test_r4_current_detached_head_db_counts(self):
+        self.g("checkout", "-q", "--detach")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("INSERT INTO items VALUES ('CON-520','detached only','d','Issues')")
+        con.commit()
+        con.close()
+        self.g("commit", "-q", "-am", "detached head database")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("DELETE FROM items WHERE atm_id='CON-520'")  # only the HEAD commit holds it
+        con.commit()
+        con.close()
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-521"), p.stderr)
+
+    def test_r4_prunable_worktree_head_db_counts(self):
+        wt = self.add_sibling("wt2", "v2", rows=())
+        self.g("checkout", "-q", "--detach", cwd=wt)
+        con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES ('CON-522','prunable head','p','Issues')")
+        con.commit()
+        con.close()
+        self.g("commit", "-q", "-am", "sibling detached database", cwd=wt)
+        _rmtree(wt)
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-523"), p.stderr)
+
+    # ---- strict presence of a working-copy database file
+
+    def test_r4_unreadable_db_directory_is_blind(self):
+        docs = os.path.dirname(self.fx.db)
+        os.chmod(docs, 0)
+        try:
+            p = self.fx.tool("next")
+        finally:
+            os.chmod(docs, 0o755)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+
+    def test_r4_dangling_symlink_db_is_blind(self):
+        wt = self.add_sibling("wt2", "v2")
+        for path in (self.fx.db, os.path.join(wt, "docs", "workable_items.db")):
+            with self.subTest(path=path):
+                saved = path + ".saved"
+                os.rename(path, saved)
+                os.symlink(os.path.join(self.fx.root, "nowhere.db"), path)
+                try:
+                    p = self.fx.tool("next")
+                finally:
+                    os.unlink(path)
+                    os.rename(saved, path)
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn("symbolic link to a file that does not exist", p.stderr)
+
+    def test_r4_db_path_directory_is_blind(self):
+        saved = self.fx.db + ".saved"
+        os.rename(self.fx.db, saved)
+        os.makedirs(self.fx.db)
+        try:
+            p = self.fx.tool("next")
+        finally:
+            os.rmdir(self.fx.db)
+            os.rename(saved, self.fx.db)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("not a regular file", p.stderr)
+
+    # ---- F2: digit runs are bounded before int()
+
+    def test_r4_long_digit_runs_are_counted_not_usage(self):
+        d = "1" * 5000
+        self.g("commit", "-q", "--allow-empty", "-m", "huge CON-" + d)
+        self.g("tag", "-a", "hugetag", "HEAD", "-m", "tag text CON-" + d)
+        blob = self.g("hash-object", "-w", "--stdin", input="text CON-" + d + "\n")
+        self.g("tag", "hugeblob", blob)
+        p = self.fx.tool("next", "--json")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        j = json.loads(p.stdout)
+        self.assertEqual(j["next"], "CON-008")
+        self.assertGreaterEqual(j["sources"]["mentions_out_of_range"], 4)  # fixture + 3
+
+    def test_r4_long_digit_db_row_is_blind_not_usage(self):
+        x = os.path.join(self.fx.root, "long.db")
+        write_db(x, [("CON-" + "1" * 5000, "long", "l")])
+        p = self.fx.tool("next", "--db", x)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("long.db", p.stderr)
+
+    def test_r4_zero_padded_run_is_one_number_everywhere(self):
+        z9 = "CON-" + "0" * 4400 + "9"
+        self.g("commit", "-q", "--allow-empty", "-m", "padded " + z9)
+        p = self.fx.tool("check", "CON-009")
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)         # message: 9
+        self.assertEqual(self.fx.tool("check", z9).returncode, 1)      # given id: 9
+        self.assertEqual(self.fx.tool("reserve", "--id", z9).returncode, 1)
+        p = self.fx.tool("check", "CON-" + "0" * 4400 + "8")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008: free"), p.stderr)
+        x = os.path.join(self.fx.root, "padded.db")
+        write_db(x, [("CON-" + "0" * 4400 + "12", "padded", "p")])
+        p = self.fx.tool("next", "--db", x)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-013"), p.stderr)  # database: 12
+
+    def test_r4_long_given_id_is_usage(self):
+        for args in (("check", "CON-" + "1" * 5000), ("reserve", "--id", "CON-" + "1" * 5000)):
+            self.assertEqual(self.fx.tool(*args).returncode, 64, args[0])
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+
+    def test_r4_digit_parser_bounds(self):
+        mod = self._module()
+        self.assertEqual(mod.parse_digits("0" * 4400 + "9"), 9)
+        self.assertEqual(mod.parse_digits(b"9223372036854775807"), 2**63 - 1)
+        self.assertIsNone(mod.parse_digits("9223372036854775808"))
+        self.assertIsNone(mod.parse_digits("1" * 5000))
+        self.assertIsNone(mod.parse_digits("0" * 5000 + "9223372036854775808"))
+        self.assertEqual(mod.parse_digits("0"), 0)
+
+    # ---- F3: framing and decoding of git output
+
+    def test_r4_non_utf8_ref_name_is_read(self):
+        head = self.g("rev-parse", "HEAD")
+        self.g("update-ref", os.fsdecode(b"refs/heads/CON-0623-\xff"), head)
+        p = run_b([sys.executable, TOOL, "check", "CON-623"], self.fx.repo, self.fx.env)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn(b"CON-623: USED (ref:refs/heads/CON-0623-\\xff)", p.stdout)  # not a crash
+        self.assertEqual(self.fx.tool("next").stdout.strip(), "CON-008")
+
+    def test_r4_soh_in_commit_message_is_read(self):
+        self.g("commit", "-q", "--allow-empty", "-m", "subject\n\nbody \x01 then CON-0624")
+        self.assertEqual(self.fx.tool("check", "CON-624").returncode, 1)
+        self.assertEqual(self.fx.tool("check", "CON-625").returncode, 0)   # control
+
+    def test_r4_nul_in_commit_message_is_read(self):
+        tree = self.g("rev-parse", "HEAD^{tree}")
+        head = self.g("rev-parse", "HEAD")
+        body = (f"tree {tree}\nparent {head}\nauthor t <t@example.invalid> 0 +0000\n"
+                f"committer t <t@example.invalid> 0 +0000\n\nsubject\n\nbefore\0 after CON-0626\n")
+        sha = self.g("hash-object", "-t", "commit", "--literally", "-w", "--stdin", input=body)
+        self.g("update-ref", "refs/heads/nul", sha)
+        self.assertEqual(self.fx.tool("check", "CON-626").returncode, 1)
+
+    # ---- F4: the reviewer survivors of round 3
+
+    def test_r4_stash_untracked_commit_is_read(self):
+        # RX1: `git stash -u` keeps untracked files only in the stash entry's THIRD parent
+        with open(os.path.join(self.fx.repo, "untracked.txt"), "w") as fh:
+            fh.write("only untracked CON-0627\n")
+        self.g("stash", "-u")
+        self.assertFalse(os.path.exists(os.path.join(self.fx.repo, "untracked.txt")))
+        self.assertEqual(self.fx.tool("check", "CON-627").returncode, 1)
+
+    def test_r4_older_stash_message_is_read(self):
+        # RX2: an older stash entry is reachable only through the stash reflog
+        fx = os.path.join(self.fx.repo, "tests", "fixture.txt")
+        for msg in ("CON-0628 older stash", "plain newer stash"):
+            with open(fx, "a") as fh:
+                fh.write("x\n")
+            self.g("stash", "push", "-m", msg)
+        self.assertEqual(self.fx.tool("check", "CON-628").returncode, 1)
+        self.assertEqual(self.fx.tool("check", "CON-629").returncode, 0)   # control
+
+    def test_r4_db_without_atm_id_column_is_blind(self):
+        # RX3: a copy whose items table has no atm_id column must not count as an empty copy
+        for ddl in ("CREATE TABLE items (id TEXT, title TEXT)", "CREATE TABLE other (x TEXT)"):
+            with self.subTest(ddl=ddl):
+                x = os.path.join(self.fx.root, "noid.db")
+                if os.path.exists(x):
+                    os.unlink(x)
+                con = sqlite3.connect(x)
+                con.execute(ddl)
+                con.commit()
+                con.close()
+                p = self.fx.tool("next", "--db", x)
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn("noid.db", p.stderr)
+
+    def test_r4_blob_atm_id_is_counted(self):
+        x = os.path.join(self.fx.root, "blob.db")
+        write_db(x, [])
+        con = sqlite3.connect(x)
+        con.execute("INSERT INTO items VALUES (?,?,?,'Issues')", (b"CON-0630", "blob id", "b"))
+        con.commit()
+        con.close()
+        p = self.fx.tool("next", "--db", x)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-631"), p.stderr)
+
+    # ---- sources: a database in a tree named only by a tag; malformed reservation names
+
+    def test_r4_tag_on_tree_db_copy_counts(self):
+        x = os.path.join(self.fx.root, "tree.db")
+        write_db(x, [("CON-530", "only in a tagged tree", "t")])
+        blob = self.g("hash-object", "-w", x)
+        docs = self.g("mktree", input=f"100644 blob {blob}\tworkable_items.db\n")
+        root = self.g("mktree", input=f"040000 tree {docs}\tdocs\n")
+        self.g("tag", "-a", "dbtree", root, "-m", "a database in a tree")
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-531"), p.stderr)
+
+    def test_r4_db_symlink_in_tree_is_blind(self):
+        self.g("checkout", "-q", "-b", "sym")
+        os.unlink(self.fx.db)
+        os.symlink("elsewhere.db", self.fx.db)
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "database path is a symlink")
+        self.g("checkout", "-q", "main")
+        p = self.fx.tool("next")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("is a symbolic link", p.stderr)
+
+    def test_r4_malformed_reservation_ref_is_text(self):
+        sha = self.g("hash-object", "-w", "--stdin", input="r")
+        self.g("update-ref", "refs/workable-items/reserved/CON-0540.bak", sha)
+        self.assertEqual(self.fx.tool("check", "CON-540").returncode, 1)
+        self.assertEqual(self.fx.tool("check", "CON-541").returncode, 0)   # control
+
+    def test_r4_db_path_must_be_relative_inside(self):
+        for bad in ("../x.db", os.path.join(self.fx.root, "abs.db"), "", "docs/../../x.db"):
+            with self.subTest(db_path=bad):
+                self.assertEqual(self.fx.tool("next", "--db-path", bad).returncode, 64)
+        self.assertEqual(self.fx.tool("next", "--db-path", "docs/workable_items.db").returncode, 0)
+
+    # ---- partial clones: no lazy fetch, BLIND
+
+    def test_r4_partial_clone_is_blind_without_fetch(self):
+        self.g("config", "uploadpack.allowFilter", "true")
+        dbblob = self.g("rev-parse", "vehicle/a:docs/workable_items.db")
+        cl = os.path.join(self.fx.root, "clone")
+        run(["git", "clone", "-q", "--filter=blob:none", "file://" + self.fx.repo, cl],
+            self.fx.root, self.fx.env)
+        nolazy = dict(self.fx.env, GIT_NO_LAZY_FETCH="1")
+        missing = run(["git", "cat-file", "-e", dbblob], cl, nolazy, check=False).returncode
+        self.assertNotEqual(missing, 0)  # precondition: the blob is not in the clone
+        p = run([sys.executable, TOOL, "next"], cl, self.fx.env, check=False)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        after = run(["git", "cat-file", "-e", dbblob], cl, nolazy, check=False).returncode
+        self.assertNotEqual(after, 0, "the tool fetched a missing object")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

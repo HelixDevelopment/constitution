@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-09 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -39,15 +39,22 @@ while candidate is MENTIONED anywhere: candidate += 1
 ```
 
 Tips: the object of every ref (branches, remote-tracking refs, tags, notes; each tip is peeled, so
-an annotated tag counts, and a ref or tag that names a tree or a blob is read as text) and every
-stash entry (the whole `refs/stash` reflog, with each entry's index and untracked commits).
-Database copies: `docs/workable_items.db` (or `--db-path`) at every commit tip, plus the
-working-tree copy of every MEMBER worktree (see [Membership](#membership-and-id-domain), so another
-vehicle's uncommitted items count), plus every `--db FILE` (explicit, read by design wherever it
-is). Mentions: every database id, every `CON-N` in a commit message reachable from a ref or a
-stash entry, every `CON-N` in tracked text of a tip tree (each distinct blob read once; binary
-blobs skipped), every `CON-N` in an annotated tag object (tag chains followed), every `CON-N` in a
-ref name (`feat/CON-0611-x` blocks 611), every reservation. A number is
+an annotated tag counts, and a ref or tag that names a tree or a blob is read as text), every
+stash entry (the whole `refs/stash` reflog, with each entry's index and untracked commits), and
+the HEAD of every registered worktree, this one included, also when the worktree is `prunable` or
+`locked` (a detached HEAD is on no ref; revision 4, review round 3 F1b).
+Database copies: `docs/workable_items.db` (or `--db-path`) in the tree of every tip that names a
+commit or a tree (an annotated tag on a tree counts), plus the working-tree copy of this worktree
+and of every MEMBER worktree (see [Membership](#membership-and-id-domain), so another vehicle's
+uncommitted items count), plus every `--db FILE` (explicit, read by design wherever it is). The
+database path in a tree is looked up with `git ls-tree` for the exact path: a symbolic link there
+is BLIND, a directory or submodule there is not a database. Mentions: every database id, every
+`CON-N` in a commit object (message and headers, read raw, so a NUL byte or `\x01` in a message
+does not end it) reachable from a tip, every `CON-N` in tracked text of a tip tree (each distinct
+blob read once; binary blobs skipped), every `CON-N` in an annotated tag object (tag chains
+followed), every `CON-N` in a ref name (`feat/CON-0611-x` blocks 611; a name under
+`refs/workable-items/reserved/` that is not exactly `<PREFIX>-<N>`, such as `CON-0540.bak`, is
+read as a ref name too), every reservation. A number is
 matched only when it is not preceded by a letter, digit or `_` and not followed by a digit, so
 `XCON-500` is not `CON-500`; a letter suffix (`CON-5000x`) counts as the number (the engine
 tolerates suffixes such as `CON-014b`), which only blocks more numbers.
@@ -64,14 +71,32 @@ id_allocator.py audit   [same]
 `next` does NOT reserve: its answer is advisory, and another allocator may take the number before
 you use it. Only `reserve` makes a number yours.
 
-Exit codes: 0 ok; 1 refused (`check`: the id is used or reserved; `reserve --id`: used; `audit`:
-a collision); 2 cannot determine (not a git repository, a git command failed, a database copy that
-cannot be read, an id above 2^63-1 in a database copy or a reservation ref, no free id left below
-2^63-1, `reserve` lost 50 races in a row) and 2 is never a pass; 64 usage (including a given id
-outside 1 .. 2^63-1). `--no-tree-scan` skips tracked text: `next`
-labels its answer `PARTIAL` (`"partial": true` in `--json`), `reserve` refuses it, and `check` of a
-number that the partial scan did not find answers `UNKNOWN ... (PARTIAL: --no-tree-scan)` with exit
-2, never `free` with exit 0 (a number found in a scanned source is still `USED`, exit 1).
+Exit codes, by command:
+
+| Exit | `next` | `reserve` | `check ID` | `audit` |
+| --- | --- | --- | --- | --- |
+| 0 | an id printed | an id reserved and printed | the id is free and every source was read | no collision and every source was read |
+| 1 | (never) | `--id`: the id is used, or its ref exists | the id is used or reserved | a collision |
+| 2 | cannot determine (below) | cannot determine (below) | not found, but a source was not read (`--no-tree-scan`, or a worktree that cannot be told) | no collision found, but a worktree cannot be told |
+| 64 | usage | usage, or `--no-tree-scan` | usage | usage |
+
+Cannot determine (exit 2, never a pass): not a git repository; a git command failed; an object
+missing in a partial clone (nothing is fetched); a database copy that cannot be read or has no
+`items.atm_id` column; a working-tree database path that is a dangling symbolic link, a directory
+or cannot be examined (permissions); a database path in a tree that is a symbolic link; an id
+above 2^63-1 in a database copy or a reservation ref; no free id left below 2^63-1; `reserve`
+lost 50 reservation races in total; a registered worktree that cannot be told member or not (see
+[Membership](#membership-and-id-domain)); any other failure while reading (`BLIND: internal
+error`). Usage (exit 64): a bad prefix; a given id that is not `<PREFIX>-<digits>` or is outside
+1 .. 2^63-1 (a run of any length is decided, leading zeros dropped); a `--db-path` that is empty,
+absolute, or has an empty, `.` or `..` part. A digit run in a commit message, file, tag or ref
+name is never a usage error, whatever its length.
+
+`--no-tree-scan` skips tracked text: `next` labels its answer `PARTIAL` (`"partial": true` in
+`--json`), `reserve` refuses it, and `check` of a number that the partial scan did not find answers
+`UNKNOWN ... (PARTIAL: --no-tree-scan)` with exit 2, never `free` with exit 0 (a number found in a
+scanned source is still `USED`, exit 1). `"partial"` is also true when a worktree cannot be told,
+and `"worktrees_unknown"` lists each such worktree with its reason.
 
 Every git command runs with the caller's repository-locating variables cleared (`GIT_DIR`,
 `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of `CL_GIT_SCRUB_VARS`), so under a git hook the
@@ -92,8 +117,8 @@ when the ref exists, so two allocators that pick one number cannot both win; the
 the next number and never overwrites the winner's ref. Only a LOST RACE spends the retry budget
 (50); skipping a number that is already used or mentioned costs nothing (review round 2, S6: a
 lost race followed by a run of mentioned numbers used to exhaust the budget). Running out of the
-budget is contention, exit 2 (`BLIND: contention: lost 50 reservation races in a row`), not a
-refusal. Refs live in the repository's common
+budget is contention, exit 2 (`BLIND: contention: lost 50 reservation races; nothing reserved`;
+the count is the total of lost races in one run, not consecutive ones), not a refusal. Refs live in the repository's common
 directory, so every worktree of one repository sees every reservation. Reservations are never
 released (ids are never reused, §11.4.54).
 
@@ -119,17 +144,28 @@ whether any such pair exists).
 
 ## Membership and id domain
 
-Membership (one predicate for every working-tree copy): an entry of
-`git worktree list --porcelain` is read only when it is not marked `prunable` (nothing is run or
-opened at a stale path) and git, run inside it, reports the SAME common directory as this
-repository AND that path as its top level. A bare entry has no top level; a registered path that
-now holds another repository has another common directory; an entry whose per-worktree
-`core.worktree` points elsewhere has another top level; none of them is opened. The current
-worktree and `--db` files are members by definition. Non-members are counted in
-`sources.worktrees_not_members` and named on stderr.
+Membership has THREE outcomes (revision 4, review round 3 F1). For every entry of
+`git worktree list --porcelain -z` other than this worktree (paths are read NUL-separated and
+decoded with `os.fsdecode`, so a path may hold a newline or bytes that are not UTF-8):
 
-Id domain: ids are 1 .. 2^63-1, the engine's `nextID` range (int64). One bound is applied at every
-input and output: a database row or a reservation ref above it is BLIND naming the source; an id
+| Outcome | When | What the tool does |
+| --- | --- | --- |
+| member | git, run inside the listed path, reports this repository's common directory AND that path as its top level | its working-tree database copy is read |
+| not a member (proven) | a bare entry; a `prunable` entry whose path is absent or holds no `.git` link; git there reports another common directory (the path now holds another repository) or another top level (per-worktree `core.worktree` points elsewhere) | counted in `sources.worktrees_not_members`, named on stderr (`note: worktree ... is not a member`), never opened |
+| cannot tell | a registered, not `prunable` entry whose path is absent (a `locked` worktree on a drive that is not mounted); a path or its `.git` link that cannot be examined (permissions; git also marks a directory it cannot enter `prunable`, so `prunable` alone is no proof); git failing inside the path (dubious ownership, an unreadable `.git` link); a registration directory `<common>/worktrees/<id>` that `git worktree list` does not list (its `gitdir` file cannot be read or is gone) | counted in `sources.worktrees_unknown`, named on stderr (`CANNOT TELL: worktree ...: reason`) and in `"worktrees_unknown"` |
+
+A worktree that cannot be told may hold a database copy with ids, so it is never treated as free:
+`next` and `reserve` exit 2; `check` exits 1 when the id is found anyway and 2 otherwise; `audit`
+exits 1 when it finds a collision anyway and 2 otherwise. The current worktree and `--db` files are
+members by definition. A relative `gitdir` (`worktree.useRelativePaths`) is resolved against its
+registration directory.
+
+Id domain: ids are 1 .. 2^63-1, the engine's `nextID` range (int64). Every digit run is bounded
+by `parse_digits()` BEFORE it is converted (leading zeros dropped, then more than 19 significant
+digits is above the bound), so a run of any length is decided without reaching Python's
+4300-digit `int()` limit, and `CON-<4400 zeros>9` is 9 in a message, a given id and a database row
+alike (revision 4, review round 3 F2). One bound is applied at every input and output: a database
+row or a reservation ref above it is BLIND naming the source; an id
 given to `check` or `reserve --id` above it is a usage error; a free-text mention above it (tracked
 fixtures such as `CON-99999999999999999999`) cannot collide with an issuable id, so it is dropped
 and counted in `sources.mentions_out_of_range`; `next` and `reserve` never print or reserve an id
@@ -144,6 +180,11 @@ file-leaving-free: opening a database that is in WAL mode (this repository's is)
 and `-shm` files next to it, including in another worktree (measured by the round-2 reviewer,
 sqlite 3.46.1). `immutable=1` is deliberately not used, because it would hide rows that are still
 only in the WAL file of a live writer.
+
+Every git command runs with `GIT_NO_LAZY_FETCH=1` (git 2.44 or later): in a partial clone an object
+that is not present is BLIND, never fetched from the promisor remote. A database row whose
+`atm_id` is stored as a BLOB is decoded and counted like a text id; a row whose `atm_id` is NULL
+or has another prefix is counted in `sources.database_rows_without_id`.
 
 ## Departures from the D-27 text
 
@@ -177,9 +218,12 @@ only in the WAL file of a live writer.
   database (BLIND) and usage errors. HOME is never changed; git global and system config are off.
 - `scripts/workable-items/tests/test_id_allocator_mutation.sh`: paired mutations (§1.1) listed in
   `scripts/workable-items/tests/id_allocator_mutants.py`, each must make a named test fail: the
-  author's M1-M8 (revision 1), R2-* (revision 2, the answer to review round 1) and R3-*
-  (revision 3, the answer to review round 2); the reviewer mutants RM1-RM6 (review round 1) and
-  RV1-RV6 (review round 2), verbatim. Remote-tracking refs are covered by a hermetic bare-remote test, not by the real-refs run.
+  author's M1-M8 (revision 1), R2-* (revision 2, the answer to review round 1), R3-*
+  (revision 3, the answer to review round 2) and R4-* (revision 4, the answer to review round 3);
+  the reviewer mutants RM1-RM6 (review round 1), RV1-RV6 (review round 2) and RX1-RX4 (review
+  round 3; RX2 ported because its site no longer exists, see `id_allocator_mutants.py`).
+  `--full` runs the WHOLE suite against every mutant instead of its named tests.
+  Remote-tracking refs are covered by a hermetic bare-remote test, not by the real-refs run.
 - `scripts/workable-items/tests/test_id_allocator_real.sh`: read-only run over this repository's
   real refs, checked with independent instruments and control needles.
 
@@ -187,12 +231,26 @@ only in the WAL file of a live writer.
 
 Shapes still NOT read (an id that lives only there can be issued again):
 
-- text in a tree that is in no tip (a file deleted before the current tips; older blobs of a file);
+- text or a database in a tree that is in no tip (a file deleted before the current tips; older
+  blobs of a file);
 - commits reachable only from a reflog other than `refs/stash` (for example a reset branch);
 - unreachable (dangling) objects;
-- a database copy that is in no tip commit, in no member worktree and not passed with `--db`
-  (for example in a separate clone), and reservations of another clone (not pushed or fetched);
+- a database copy that is in no tip, in no member worktree and not passed with `--db` (for example
+  in a separate clone), and reservations of another clone (not pushed or fetched);
 - ids written only in uncommitted text files.
+
+Decisions that err on the side of BLIND (they stop allocation until a human looks):
+
+- a registration that `git worktree add` is still creating is a registration git may not list
+  yet, so it can read as "cannot tell" for that moment (UNCONFIRMED: not measured);
+- any worktree that cannot be told stops `next` and `reserve` for every vehicle of the repository
+  until it is mounted, repaired, or pruned with `git worktree prune`.
+
+Branches with no behavioural test: `git` reporting no top level inside a path whose common
+directory matched (no fixture that reaches it was found; it answers "cannot tell"); the catch-all
+`BLIND: internal error` (no input that reaches it is known after revision 4); a reservation ref
+whose name holds a digit run longer than a file name allows (refs are files, so such a ref cannot
+be created; `parse_digits` is tested directly).
 
 Measured figures: the round-2 reviewer re-measured revision 2 on this repository on 2026-12-09:
 298 refs, 2973 commits, 99 distinct tip trees, 46 worktrees, 50 database copies, about 15.6 s of
@@ -201,5 +259,8 @@ were from another state of the repository). Revision 3 was NOT re-measured on th
 repository: opening the other worktrees' WAL databases leaves side files in them (above), and the
 round-3 work was not allowed to touch other worktrees; the re-measurement is owed.
 
-The review convergence record for revision 3 is
-[`docs/findings/id_allocator_convergence_round3.md`](../findings/id_allocator_convergence_round3.md).
+The review convergence records are
+[`docs/findings/id_allocator_convergence_round3.md`](../findings/id_allocator_convergence_round3.md)
+(revision 3) and
+[`docs/findings/id_allocator_convergence_round4.md`](../findings/id_allocator_convergence_round4.md)
+(revision 4).

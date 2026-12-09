@@ -11,39 +11,57 @@ WHY   The engine's own allocator (`workable-items add --prefix`, nextID in crud.
       already live, and reserves it atomically so two vehicles of one repository cannot take it.
 
 RULE  candidate = 1 + max(ids of every item in every database copy, reserved ids), then the
-      candidate is raised past every number that is already MENTIONED anywhere (commit messages
-      of every ref, tracked text of every ref tip, every database copy, every reservation), so a
-      number already used for something is never issued again. A mention in free text does not
-      raise the maximum (free text holds test fixtures such as CON-99999999999999999999 and
-      examples such as CON-2100), it only blocks that exact number. See the guide, "Departures".
+      candidate is raised past every number that is already MENTIONED anywhere (commit objects,
+      tracked text of every tip, tag messages, ref names, every database copy, every
+      reservation), so a number already used for something is never issued again. A mention in
+      free text does not raise the maximum (free text holds test fixtures such as
+      CON-99999999999999999999 and examples such as CON-2100), it only blocks that exact number.
+      See the guide, "Departures".
+
+TIPS  every ref (git for-each-ref: branches, remote-tracking refs, tags, notes; each peeled to
+      the object it finally names), every stash entry (the refs/stash reflog, with its index and
+      untracked commits) and the HEAD of every registered worktree (this one, members, and also
+      prunable and locked ones: a detached HEAD is on no ref).
 
 SOURCES (no row is written; see READ SIDE EFFECTS)
-  - database copies: the database path (default docs/workable_items.db) at every TIP: the object
-    of every ref (git for-each-ref: branches, remote-tracking refs, tags, notes, peeled) and every
-    stash entry (the stash reflog, with its index and untracked commits); plus the working-tree
-    copy of every MEMBER worktree (see MEMBERSHIP); plus every --db given (explicit, by design).
-  - commit messages of every commit reachable from any ref or stash entry.
-  - tracked text of every tip tree (each distinct blob read once through git cat-file --batch).
+  - database copies: the database path (default docs/workable_items.db) in the tree of every tip
+    that names a commit or a tree (a tag may name a tree); plus the working-tree copy of this
+    worktree and of every MEMBER worktree; plus every --db given (explicit, by design).
+  - commit objects (message AND headers, read raw through git cat-file --batch, so no byte of a
+    message ends a record early) of every commit reachable from a tip.
+  - tracked text of every tip tree and of every tip that names a blob (each distinct blob read
+    once; a blob with a NUL byte in its first 8000 bytes is binary and skipped).
   - annotated tag messages (every tag object reachable from a ref, tag chains followed).
-  - ref names (every ref outside refs/workable-items/reserved/).
-  - reservations: refs under refs/workable-items/reserved/.
+  - ref names (every ref, including names under refs/workable-items/reserved/ that are not
+    exactly <PREFIX>-<N>, such as CON-0540.bak).
+  - reservations: refs named exactly refs/workable-items/reserved/<PREFIX>-<N>.
 
-MEMBERSHIP (one predicate for every working-tree database copy)
-  A worktree listed by `git worktree list --porcelain` is a member when it is not marked
-  prunable and git, run inside it, reports the SAME common directory as this repository AND that
-  path as its top level. A bare entry (no top level), a stale registration and a path that now
-  holds another repository are not members and no file in them is opened.
+MEMBERSHIP (three outcomes for every OTHER registered worktree; see member_worktrees)
+  member       git, run inside the listed path, reports this repository's common directory and
+               that path as its top level: its working-tree database copy is read.
+  not a member PROVEN: a bare entry; a prunable entry whose path is absent or holds no .git link;
+               a path where git reports another common directory or another top level.
+  cannot tell  everything else: a registered, not prunable path that is absent (a locked worktree
+               on a drive that is not mounted), a path that cannot be examined (permissions),
+               git failing inside the path (dubious ownership, unreadable .git link), and a
+               registration that `git worktree list` does not list (unreadable or removed gitdir
+               file). `next` and `reserve` are BLIND (exit 2); `check` and `audit` give a found
+               result (exit 1) and otherwise UNKNOWN (exit 2). Never "free".
 
-ID DOMAIN  Ids are numbers 1 .. 2^63-1 (the engine's nextID uses int64). A database row or a
-  reservation ref above the bound is BLIND naming its source; a given id above it is a usage
-  error; a free-text mention above it can never collide with an issuable id, so it is dropped and
-  counted (sources.mentions_out_of_range); no id above the bound is ever printed or reserved.
+ID DOMAIN  Ids are numbers 1 .. 2^63-1 (the engine's nextID uses int64). Every digit run is bounded
+  by parse_digits BEFORE int() (leading zeros dropped, more than 19 significant digits is above
+  the bound), so a run of any length is decided without Python's 4300-digit int() limit and
+  CON-<4400 zeros>9 is 9 everywhere. A database row or a reservation ref above the bound is BLIND
+  naming its source; a given id above it is a usage error; a free-text mention above it can never
+  collide with an issuable id, so it is dropped and counted (sources.mentions_out_of_range); no
+  id above the bound is ever printed or reserved.
 
 READ SIDE EFFECTS  sqlite opens every database read-only (URI built with pathlib, so '#', '?' and
   '%' in paths are quoted), but opening a copy that is in WAL mode can create '-wal' and '-shm'
   files next to it (measured 2026-12-09, sqlite 3.46.1). A read of another worktree's copy is
   therefore not file-leaving-free. immutable=1 is deliberately NOT used: it would hide rows that
-  are still only in the WAL file of a live writer.
+  are still only in the WAL file of a live writer. Every git call runs with GIT_NO_LAZY_FETCH=1:
+  in a partial clone a missing object is BLIND, never fetched.
 
 RESERVATION
   `reserve` writes a small JSON note as a git blob and creates
@@ -62,12 +80,17 @@ USAGE
 first. Only `reserve` makes a number yours.
 
 EXIT  0 ok (next/reserve printed an id; check: the id is free; audit: no collision)
-      1 refused (check: the id is used or reserved; reserve: --id is used; audit: collisions)
-      2 cannot determine (not a git repository, a git command failed, a database copy that cannot
-        be read, an id above 2^63-1 in a database or reservation, no free id left in the domain,
-        reserve lost MAX_RACE_RETRIES races in a row; check --no-tree-scan of a number not found:
-        tracked text was not read). 2 is never a pass.
-      64 usage error (including a given id above 2^63-1).
+      1 refused or found (check: the id is used or reserved; reserve --id: the id is used or its
+        ref exists; audit: collisions)
+      2 cannot determine (not a git repository, a git command failed, a missing object in a
+        partial clone, a database copy that cannot be read or has no items.atm_id column, a
+        database path that is a symbolic link or cannot be examined, an id above 2^63-1 in a
+        database or reservation, no free id left in the domain, reserve lost MAX_RACE_RETRIES
+        reservation races in total, a worktree that cannot be told member or not, an internal
+        error; check/audit with nothing found while a source was not read: --no-tree-scan or a
+        worktree that cannot be told). 2 is never a pass.
+      64 usage error (bad prefix, bad or out-of-domain given id, a --db-path that is empty,
+        absolute or has an empty, '.' or '..' part).
 
 No network: only local git objects are read. `git fetch` is the caller's choice.
 """
@@ -81,6 +104,7 @@ import json
 import os
 import re
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -92,10 +116,16 @@ EXIT_OK, EXIT_REFUSED, EXIT_BLIND, EXIT_USAGE = 0, 1, 2, 64
 RESERVED_NS = "refs/workable-items/reserved/"
 MAX_RACE_RETRIES = 50      # lost reservation races only; skipping a used number costs nothing
 ID_MAX = 2**63 - 1         # the engine's nextID (crud.go) works in int64
+_ID_MAX_DIGITS = str(ID_MAX)
+_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
 class Blind(Exception):
     """A source could not be read; the answer cannot be determined (exit 2)."""
+
+
+class UsageError(Exception):
+    """The command line is wrong (exit 64). Only this exception maps to 64."""
 
 
 @dataclass
@@ -106,12 +136,15 @@ class Scan:
     mentioned: dict = field(default_factory=dict)   # number -> first source label
     sources: dict = field(default_factory=dict)     # counts per source kind
     notes: list = field(default_factory=list)       # human-readable notes (stderr)
+    heads: set = field(default_factory=set)         # HEAD of every registered worktree (tips)
+    unknown: list = field(default_factory=list)     # worktrees that cannot be told member or not
 
     def count(self, key: str, k: int = 1) -> None:
         self.sources[key] = self.sources.get(key, 0) + k
 
-    def note_mention(self, n: int, where: str) -> None:
-        if n > ID_MAX:  # cannot collide with an issuable id; never raises the maximum
+    def note_mention(self, digits, where: str) -> None:
+        n = digits if isinstance(digits, int) else parse_digits(digits)
+        if n is None:  # above 2^63-1: cannot collide with an issuable id; never raises the maximum
             self.count("mentions_out_of_range")
             return
         self.mentioned.setdefault(n, where)
@@ -138,29 +171,87 @@ class Scan:
         return n
 
 
+def git_env() -> dict:
+    """The environment of every git call: a read never fetches a missing object of a partial clone
+    (GIT_NO_LAZY_FETCH, git >= 2.44), and a path argument is never a pathspec pattern."""
+    env = dict(os.environ)
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_LITERAL_PATHSPECS="1")
+    return env
+
+
 def git(repo: str, *args: str, input_bytes: bytes | None = None, check: bool = True) -> bytes:
     proc = subprocess.run(["git", "-C", repo, *args], input=input_bytes,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
     if check and proc.returncode != 0:
         raise Blind(f"git {' '.join(args[:3])} failed ({proc.returncode}): "
                     f"{proc.stderr.decode(errors='replace').strip()[:300]}")
     return proc.stdout
 
 
+def show(text: str) -> str:
+    """A path or ref name for a message: bytes that are not UTF-8 are shown as \\xNN."""
+    return os.fsencode(text).decode("utf-8", "backslashreplace")
+
+
+def one_path(out: bytes, what: str) -> str:
+    """git prints one path and one newline. The path itself may hold a newline or end in a space,
+    so exactly the final newline is removed (never .strip() or .splitlines())."""
+    if len(out) < 2 or not out.endswith(b"\n"):
+        raise Blind(f"{what}: unexpected output {out[:80]!r}")
+    return os.fsdecode(out[:-1])
+
+
 def id_regex(prefix: str) -> re.Pattern:
     return re.compile(rb"(?<![A-Za-z0-9_])" + re.escape(prefix.encode()) + rb"-([0-9]+)(?![0-9])")
 
 
-def check_domain(n: int, source: str) -> int:
+def parse_digits(digits) -> int | None:
+    """A run of ASCII digits as a number, or None when it is above 2^63-1. Leading zeros are
+    dropped and the length is compared BEFORE int(), so a run of any length is decided without
+    reaching Python's 4300-digit int() limit, and CON-<4400 zeros>9 is 9."""
+    s = digits.decode("ascii") if isinstance(digits, bytes) else digits
+    if not s or not s.isascii() or not s.isdigit():
+        raise ValueError(f"not a digit run: {s[:40]!r}")
+    t = s.lstrip("0") or "0"
+    if len(t) > len(_ID_MAX_DIGITS) or (len(t) == len(_ID_MAX_DIGITS) and t > _ID_MAX_DIGITS):
+        return None
+    return int(t)
+
+
+def check_domain(digits, source: str) -> int:
     """One bound for every authoritative input: an id above 2^63-1 is BLIND naming its source."""
-    if n > ID_MAX:
-        raise Blind(f"{source} holds an id above 2^63-1 ({n}); the engine cannot store it")
+    n = parse_digits(digits)
+    if n is None:
+        shown = digits.decode("ascii") if isinstance(digits, bytes) else digits
+        raise Blind(f"{source} holds an id above 2^63-1 ({shown[:24]}..., {len(shown)} digits); "
+                    "the engine cannot store it")
     return n
+
+
+def check_prefix(prefix: str) -> None:
+    if not re.fullmatch(r"[A-Z][A-Z0-9]{1,15}", prefix):
+        raise UsageError(f"prefix {prefix!r} is not an id prefix (A-Z then A-Z0-9, 2-16 chars)")
+
+
+def check_db_path(db_path: str) -> None:
+    """The database path is a path inside the repository: relative, not empty, and no part of it
+    is empty, '.' or '..'."""
+    if not db_path or db_path.startswith("/") or any(p in ("", ".", "..") for p in db_path.split("/")):
+        raise UsageError(f"--db-path {db_path!r} must be a relative path inside the repository "
+                         "(no empty, '.' or '..' part)")
 
 
 def ro_uri(path: str) -> str:
     """sqlite read-only URI; pathlib percent-encodes '#', '?', '%' and spaces."""
     return Path(path).resolve().as_uri() + "?mode=ro"
+
+
+def _text(v) -> str | None:
+    if v is None or isinstance(v, str):
+        return v
+    if isinstance(v, bytes):
+        return v.decode("utf-8", "replace")
+    return str(v)
 
 
 def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
@@ -177,41 +268,81 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
     except sqlite3.Error as e:
         raise Blind(f"database copy {label} cannot be read: {e}") from e
     want = prefix + "-"
+    not_ids = 0
     for atm_id, title, created in rows:
+        atm_id = _text(atm_id)  # a BLOB id is still an id: sqlite stores what it is given
         if not isinstance(atm_id, str) or not atm_id.startswith(want):
+            not_ids += 1        # NULL or another prefix: not an id of this prefix
             continue
         m = re.match(r"[0-9]+", atm_id[len(want):])
         if not m:
+            not_ids += 1
             continue
-        n = check_domain(int(m.group(0)), f"database copy {label} ({atm_id[:40]})")
-        scan.db_ids.setdefault(n, []).append((label, atm_id, title or "", created))
+        n = check_domain(m.group(0), f"database copy {label} ({atm_id[:40]})")
+        scan.db_ids.setdefault(n, []).append((label, atm_id, _text(title) or "", _text(created)))
     scan.count("database_copies")
+    if not_ids:
+        scan.count("database_rows_without_id", not_ids)
+
+
+def db_present(path: str, label: str) -> bool:
+    """Strict presence of a working-copy database file. Absent ONLY when the path (or a parent of
+    it) does not exist. A dangling symbolic link, a path that cannot be examined (permissions) or
+    something that is not a regular file is BLIND, never 'absent'."""
+    try:
+        st = os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        try:
+            os.lstat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError as e:
+            raise Blind(f"{label}: the path cannot be examined ({e.strerror})") from e
+        raise Blind(f"{label}: a symbolic link to a file that does not exist")
+    except OSError as e:
+        raise Blind(f"{label}: the database file cannot be examined ({e.strerror})") from e
+    if not stat.S_ISREG(st.st_mode):
+        raise Blind(f"{label}: not a regular file")
+    return True
+
+
+def for_each_ref(top: str) -> list[tuple[str, str, str]]:
+    """(object, type, name) of every ref. NUL-terminated records, names decoded with
+    os.fsdecode (a ref name need not be UTF-8)."""
+    out = git(top, "for-each-ref", "--format=%(objectname) %(objecttype) %(refname)%00")
+    refs = []
+    for rec in out.split(b"\0\n"):
+        if not rec:
+            continue
+        parts = rec.split(b" ", 2)
+        if len(parts) != 3 or not _SHA.fullmatch(parts[0].decode("ascii", "replace")):
+            raise Blind(f"git for-each-ref: unexpected record {rec[:80]!r}")
+        refs.append((parts[0].decode("ascii"), parts[1].decode("ascii"), os.fsdecode(parts[2])))
+    return refs
 
 
 def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
               tree_scan: bool = True) -> Scan:
-    if not re.fullmatch(r"[A-Z][A-Z0-9]{1,15}", prefix):
-        raise ValueError(f"prefix {prefix!r} is not an id prefix (A-Z then A-Z0-9, 2-16 chars)")
-    top = git(repo, "rev-parse", "--show-toplevel").decode().strip()
+    check_prefix(prefix)
+    check_db_path(db_path)
+    top = one_path(git(repo, "rev-parse", "--show-toplevel"), "git rev-parse --show-toplevel")
     scan = Scan(prefix=prefix)
     rx = id_regex(prefix)
+    members = member_worktrees(top, scan)   # also scan.heads and scan.unknown
 
-    refs = []
-    for line in git(top, "for-each-ref", "--format=%(objectname) %(objecttype) %(refname)").decode().splitlines():
-        sha, typ, name = line.split(" ", 2)
-        refs.append((sha, typ, name))
+    refs = for_each_ref(top)
     scan.sources["refs"] = len(refs)
 
-    # reservations; every other ref name is text that may mention an id
+    # reservations; every other ref name (and a malformed reservation name) is text
     for sha, typ, name in refs:
         if name.startswith(RESERVED_NS):
             tail = name[len(RESERVED_NS):]
             m = re.fullmatch(re.escape(prefix) + r"-([0-9]+)", tail)
             if m:
-                scan.reserved.add(check_domain(int(m.group(1)), f"reservation ref {name}"))
-            continue
-        for m in rx.finditer(name.encode()):
-            scan.note_mention(int(m.group(1)), "ref:" + name)
+                scan.reserved.add(check_domain(m.group(1), f"reservation ref {show(name)}"))
+                continue
+        for m in rx.finditer(os.fsencode(name)):
+            scan.note_mention(m.group(1), "ref:" + show(name))
 
     # every tip peeled to the object it finally names (a tag may name a commit, a tree or a blob)
     tips = sorted({sha for sha, typ, name in refs if typ in ("commit", "tag")})
@@ -219,18 +350,20 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     peeled = peel(top, tips)
     for msg_sha, tag_text in tag_messages(top, [sha for sha, typ, name in refs if typ == "tag"]):
         for m in rx.finditer(tag_text):
-            scan.note_mention(int(m.group(1)), "tag:" + msg_sha[:8])
+            scan.note_mention(m.group(1), "tag:" + msg_sha[:8])
     stash = stash_commits(top, any(name == "refs/stash" for _, _, name in refs))
     scan.sources["stash_commits"] = len(stash)
+    heads = sorted(scan.heads)
+    scan.sources["worktree_heads"] = len(heads)
     commit_tips = sorted({sha for sha in tips if peeled[sha][1] == "commit"})
-    commit_tips = sorted(set(commit_tips) | set(stash))   # a stash entry is a tip too
-    # database copies at every commit tip (dedup by blob)
+    commit_tips = sorted(set(commit_tips) | set(stash) | set(heads))   # stash entries and worktree HEADs are tips too
+    tree_tips = sorted({obj for obj, typ in peeled.values() if typ == "tree"})
+    # database copies in the tree of every tip that names a commit or a tree (dedup by blob)
     blobs: dict[str, str] = {}
-    for sha in commit_tips:
-        out = subprocess.run(["git", "-C", top, "rev-parse", "-q", "--verify", f"{sha}^{{commit}}:{db_path}"],
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        if out.returncode == 0:
-            blobs.setdefault(out.stdout.decode().strip(), sha)
+    for tip in commit_tips + tree_tips:
+        blob = db_blob_at(top, tip, db_path)
+        if blob is not None:
+            blobs.setdefault(blob, tip)
     with tempfile.TemporaryDirectory(prefix="idalloc-") as tmp:
         for i, (blob, tip) in enumerate(sorted(blobs.items())):
             dest = os.path.join(tmp, f"{i}.db")
@@ -238,37 +371,38 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
                 fh.write(git(top, "cat-file", "blob", blob))
             read_db(dest, f"{tip[:8]}:{db_path}", prefix, scan)
     work_db = os.path.join(top, db_path)
-    if os.path.exists(work_db):
+    if db_present(work_db, f"worktree:{db_path}"):
         read_db(work_db, f"worktree:{db_path}", prefix, scan)
-    for wt in member_worktrees(top, scan):
+    for wt in members:
         sib_db = os.path.join(wt, db_path)
-        if os.path.isfile(sib_db):
+        if db_present(sib_db, f"worktree:{show(wt)}:{db_path}"):
             read_db(sib_db, f"worktree:{wt}:{db_path}", prefix, scan)
     for extra in extra_dbs:
-        if not os.path.isfile(extra):
+        if not db_present(extra, f"--db {extra}"):
             raise Blind(f"--db {extra} does not exist")
         read_db(extra, f"file:{extra}", prefix, scan)
 
     for n, rows in scan.db_ids.items():
         scan.note_mention(n, "database:" + rows[0][0])
 
-    # commit messages of every commit reachable from a ref or a stash entry
-    msgs = git(top, "log", "--all", *stash, "--format=%H%x00%B%x01")
+    # commit objects of every commit reachable from a ref, a stash entry or a worktree HEAD, read
+    # RAW through cat-file --batch (length-framed: no byte of a message, not NUL, not \x01, can
+    # end a record early; headers such as mergetag are read too)
+    walk = sorted(set(stash) | set(heads))
+    revs = git(top, "rev-list", "--all", "--stdin", input_bytes="".join(f"{s}\n" for s in walk).encode())
+    commit_shas = revs.decode("ascii").split()
     commits = 0
-    for chunk in msgs.split(b"\x01"):
-        if b"\x00" not in chunk:
-            continue
+    for h, body in cat_file_batch(top, commit_shas):
         commits += 1
-        h, body = chunk.split(b"\x00", 1)
         for m in rx.finditer(body):
-            scan.note_mention(int(m.group(1)), "commit:" + h.decode().strip()[:8])
+            scan.note_mention(m.group(1), "commit:" + h[:8])
     scan.sources["commit_messages"] = commits
 
     # tracked text of every tip tree, read once per distinct blob
-    if tree_scan and tips:
+    if tree_scan:
         tree_set = {obj for obj, typ in peeled.values() if typ == "tree"}
         if commit_tips:
-            tree_set |= set(git(top, "rev-parse", *[f"{s}^{{tree}}" for s in commit_tips]).decode().split())
+            tree_set |= set(git(top, "rev-parse", *[f"{s}^{{tree}}" for s in commit_tips]).decode("ascii").split())
         trees = sorted(tree_set)
         scan.sources["tip_trees"] = len(trees)
         blob_path: dict[str, str] = {obj: "tag:" + obj[:8] for obj, typ in peeled.values() if typ == "blob"}
@@ -279,7 +413,7 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
                 meta, path = ent.split(b"\t", 1)
                 mode, typ, sha = meta.split(b" ")
                 if typ == b"blob":
-                    blob_path.setdefault(sha.decode(), path.decode(errors="replace"))
+                    blob_path.setdefault(sha.decode("ascii"), path.decode(errors="backslashreplace"))
         scan.sources["distinct_blobs"] = len(blob_path)
         scan_blobs(top, blob_path, rx, scan)
     else:
@@ -287,12 +421,33 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     return scan
 
 
+def db_blob_at(top: str, tip: str, db_path: str) -> str | None:
+    """The blob of the database path in the tree of `tip`, or None when that tree has no file
+    there. git ls-tree, not rev-parse: rev-parse answers 1 both for 'no such path' and for 'the
+    tree cannot be read' (a partial clone); ls-tree exits 0 with no entry only for 'no such
+    path' and fails otherwise (BLIND). A symbolic link at the path is BLIND; a directory or a
+    submodule at the path is not a database file (None)."""
+    out = git(top, "ls-tree", "-z", "--full-tree", tip, "--", db_path)
+    want = os.fsencode(db_path)
+    for ent in out.split(b"\0"):
+        meta, tab, path = ent.partition(b"\t")
+        if not tab or path != want:
+            continue
+        mode, typ, sha = meta.split(b" ")
+        if typ != b"blob":
+            return None
+        if mode == b"120000":
+            raise Blind(f"{db_path} at {tip[:8]} is a symbolic link; the database cannot be read")
+        return sha.decode("ascii")
+    return None
+
+
 def peel(top: str, tips: list[str]) -> dict[str, tuple[str, str]]:
     """tip sha -> (object it finally names, type), via one `git cat-file --batch-check`."""
     if not tips:
         return {}
     out = git(top, "cat-file", "--batch-check", input_bytes="".join(f"{t}^{{}}\n" for t in tips).encode())
-    lines = out.decode().splitlines()
+    lines = out.decode("ascii", "replace").splitlines()
     if len(lines) != len(tips):
         raise Blind(f"git cat-file --batch-check: {len(lines)} answers for {len(tips)} tips")
     res = {}
@@ -304,51 +459,152 @@ def peel(top: str, tips: list[str]) -> dict[str, tuple[str, str]]:
     return res
 
 
-def common_dir(path: str) -> tuple[str, str] | None:
-    """(resolved common dir, resolved top level) as git reports them inside `path`, or None."""
-    proc = subprocess.run(["git", "-C", path, "rev-parse", "--path-format=absolute",
-                           "--git-common-dir", "--show-toplevel"],
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    lines = proc.stdout.decode(errors="replace").splitlines()
-    if proc.returncode != 0 or len(lines) != 2:
-        return None
-    return os.path.realpath(lines[0]), os.path.realpath(lines[1])
+def rev_parse_path(path: str, flag: str) -> tuple[str | None, str]:
+    """(realpath of the one path git, run inside `path`, reports for `flag`, '') or (None, git's
+    error) when git fails there: not a repository, permission denied, dubious ownership, a .git
+    link that cannot be read. One flag per call: the path may hold a newline."""
+    proc = subprocess.run(["git", "-C", path, "rev-parse", "--path-format=absolute", flag],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
+    err = proc.stderr.decode(errors="replace").strip().splitlines()
+    if proc.returncode != 0 or len(proc.stdout) < 2 or not proc.stdout.endswith(b"\n"):
+        return None, (err[0] if err else f"exit {proc.returncode}")[:200]
+    return os.path.realpath(os.fsdecode(proc.stdout[:-1])), ""
+
+
+def worktree_records(top: str) -> list[dict]:
+    """`git worktree list --porcelain -z`: NUL-terminated attributes, an empty attribute ends a
+    record; values are bytes (a path may hold a newline or bytes that are not UTF-8)."""
+    out = git(top, "worktree", "list", "--porcelain", "-z")
+    if not out.endswith(b"\0\0"):
+        raise Blind(f"git worktree list: unterminated output {out[-80:]!r}")
+    records, cur = [], {}
+    for attr in out.split(b"\0"):
+        if not attr:
+            if cur:
+                records.append(cur)
+            cur = {}
+            continue
+        key, _, val = attr.partition(b" ")
+        if not cur and key != b"worktree":
+            raise Blind(f"git worktree list: a record starts with {attr[:60]!r}")
+        cur[key.decode("ascii", "replace")] = val
+    if not records:
+        raise Blind("git worktree list: no worktree listed")
+    return records
+
+
+def classify(p: str, rec: dict, mine: str) -> tuple[str, str]:
+    """MEMBERSHIP of one listed worktree other than this one: ('member' | 'not' | 'unknown', why).
+    'not' needs proof; everything that is not proof either way is 'unknown' (cannot tell)."""
+    if "bare" in rec:
+        return "not", "a bare repository entry has no working tree"
+    if "prunable" in rec:
+        # git also prints 'prunable' when it cannot ENTER the directory (EACCES, measured
+        # 2026-12-09, git 2.53.0): prunable is proof only together with an absent path or link.
+        try:
+            os.lstat(p)
+        except (FileNotFoundError, NotADirectoryError):
+            return "not", "stale registration: the path is gone"
+        except OSError as e:
+            return "unknown", f"prunable, and the path cannot be examined ({e.strerror})"
+        try:
+            os.lstat(os.path.join(p, ".git"))
+        except (FileNotFoundError, NotADirectoryError):
+            return "not", "stale registration: the path holds no .git link"
+        except OSError as e:
+            return "unknown", f"prunable, and its .git link cannot be examined ({e.strerror})"
+    else:
+        try:
+            os.lstat(p)
+        except (FileNotFoundError, NotADirectoryError):
+            kind = "locked" if "locked" in rec else "registered, not prunable,"
+            return "unknown", f"{kind} worktree whose path is absent (a drive that is not mounted?)"
+        except OSError as e:
+            return "unknown", f"the path cannot be examined ({e.strerror})"
+    theirs, err = rev_parse_path(p, "--git-common-dir")
+    if theirs is None:
+        return "unknown", f"git cannot run there: {err}"
+    if theirs != mine:
+        return "not", "git there reports another repository"
+    their_top, err = rev_parse_path(p, "--show-toplevel")
+    if their_top is None:
+        return "unknown", f"git reports no top level there: {err}"
+    if their_top != os.path.realpath(p):
+        return "not", "its top level is elsewhere (core.worktree)"
+    return "member", ""
+
+
+def unlisted_registrations(common: str, listed: set) -> list[dict]:
+    """`git worktree list` silently OMITS a registration whose gitdir file it cannot read
+    (measured 2026-12-09, git 2.53.0: an unreadable or a removed <common>/worktrees/<id>/gitdir).
+    Its working copy may still exist and hold ids, so every registration directory is checked
+    against the listed paths, and one that git did not list is 'cannot tell'."""
+    adm = os.path.join(common, "worktrees")
+    try:
+        with os.scandir(adm) as it:
+            entries = sorted(it, key=lambda e: e.name)
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        return [{"path": adm, "reason": f"the worktree registrations cannot be listed ({e.strerror})"}]
+    out = []
+    for ent in entries:
+        try:
+            if not ent.is_dir(follow_symlinks=False):
+                continue
+        except OSError as e:
+            out.append({"path": ent.path, "reason": f"registration cannot be examined ({e.strerror})"})
+            continue
+        try:
+            with open(os.path.join(ent.path, "gitdir"), "rb") as fh:
+                raw = fh.read()
+        except OSError as e:
+            out.append({"path": ent.path, "reason": f"registration {show(ent.name)}: its gitdir file "
+                        f"cannot be read ({e.strerror}); git worktree list does not list it"})
+            continue
+        target = os.fsdecode(raw[:-1] if raw.endswith(b"\n") else raw)
+        if not os.path.isabs(target):  # worktree.useRelativePaths: relative to the registration
+            target = os.path.join(ent.path, target)
+        target = os.path.normpath(target)
+        wt = os.path.dirname(target)
+        if os.path.basename(target) != ".git" or (wt not in listed and os.path.realpath(wt) not in listed):
+            out.append({"path": wt, "reason": f"registration {show(ent.name)} is not listed by git worktree list"})
+    return out
 
 
 def member_worktrees(top: str, scan: Scan) -> list[str]:
-    """MEMBERSHIP: every OTHER worktree whose working copy belongs to this repository. A porcelain
-    block marked prunable is skipped without running anything in it; every other entry is a member
-    only when git, run inside it, reports this repository's common directory and that very path
-    as its top level (a bare entry has no top level; a path now holding another repository has
-    another common directory; an entry whose per-worktree core.worktree points elsewhere has
-    another top level). Non-members are counted, never opened."""
-    mine = common_dir(top)
+    """MEMBERSHIP (three outcomes, see the module docstring and classify): returns the member
+    worktrees; records the HEAD of EVERY listed worktree in scan.heads (a detached HEAD is on no
+    ref, and a prunable or locked worktree's HEAD may hold the only copy of a database) and every
+    'cannot tell' worktree in scan.unknown. Non-members are counted and noted, never opened."""
+    mine, err = rev_parse_path(top, "--git-common-dir")
     if mine is None:
-        raise Blind(f"cannot resolve the common directory of {top}")
+        raise Blind(f"cannot resolve the common directory of {show(top)}: {err}")
     me = os.path.realpath(top)
-    blocks, cur = [], {}
-    for line in git(top, "worktree", "list", "--porcelain").decode().splitlines() + [""]:
-        if not line:
-            if cur:
-                blocks.append(cur)
-            cur = {}
-            continue
-        key, _, val = line.partition(" ")
-        cur[key] = val
+    listed: set = set()
     members = []
-    for b in blocks:
-        p = b.get("worktree", "")
-        if "prunable" in b:  # stale registration: nothing is run or opened at that path
-            scan.count("worktrees_not_members")
-            continue
-        if os.path.realpath(p) != me and os.path.isdir(p):
-            theirs = common_dir(p)
-            if theirs is None or theirs[0] != mine[0] or theirs[1] != os.path.realpath(p):
-                scan.count("worktrees_not_members")
-                scan.notes.append(f"worktree {p} is not a member of this repository; not read")
-                continue
+    for rec in worktree_records(top):
+        p = os.fsdecode(rec["worktree"])
+        listed.update((os.path.normpath(p), os.path.realpath(p)))
+        if "HEAD" in rec:
+            head = rec["HEAD"].decode("ascii", "replace")
+            if not _SHA.fullmatch(head):
+                raise Blind(f"git worktree list: HEAD {head[:80]!r} of {show(p)} is not an object name")
+            if head.strip("0"):   # an unborn branch has the all-zero HEAD
+                scan.heads.add(head)
+        if os.path.realpath(p) == me:
+            continue              # this worktree: its copy is read as worktree:<db_path>
+        verdict, why = classify(p, rec, mine)
+        if verdict == "member":
             members.append(p)
+        elif verdict == "not":
+            scan.count("worktrees_not_members")
+            scan.notes.append(f"worktree {show(p)} is not a member of this repository ({why}); not read")
+        else:
+            scan.unknown.append({"path": p, "reason": why})
+    scan.unknown.extend(unlisted_registrations(mine, listed))
     scan.sources["worktree_members"] = len(members)
+    scan.sources["worktrees_unknown"] = len(scan.unknown)
     return sorted(members)
 
 
@@ -375,38 +631,44 @@ def stash_commits(top: str, has_stash: bool) -> list[str]:
     """Every stash entry (the refs/stash reflog) with its index and untracked commits."""
     if not has_stash:
         return []
-    entries = git(top, "log", "-g", "--format=%H", "refs/stash").decode().split()
+    entries = git(top, "log", "-g", "--format=%H", "refs/stash").decode("ascii").split()
     out = set(entries)
     for e in entries:
         for k in (2, 3):
             p = subprocess.run(["git", "-C", top, "rev-parse", "-q", "--verify", f"{e}^{k}"],
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=git_env())
             if p.returncode == 0:
-                out.add(p.stdout.decode().strip())
+                out.add(p.stdout.decode("ascii").strip())
     return sorted(out)
 
 
 def cat_file_batch(top: str, shas: list[str]):
-    """Yield (sha, content) for each object through one `git cat-file --batch`."""
+    """Yield (sha, content) for each object through one `git cat-file --batch` (length-framed)."""
     if not shas:
         return
     proc = subprocess.Popen(["git", "-C", top, "cat-file", "--batch"], stdin=subprocess.PIPE,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
     def feed():
         try:
             for sha in shas:
                 proc.stdin.write(sha.encode() + b"\n")
+        except BrokenPipeError:
+            pass
         finally:
-            proc.stdin.close()
+            try:
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
     t = threading.Thread(target=feed, daemon=True)
     t.start()
     out = proc.stdout
     try:
         for sha in shas:
             header = out.readline().split()
-            if len(header) != 3:
+            if len(header) != 3 or header[0] != sha.encode() or not header[2].isdigit():
                 proc.kill()
-                raise Blind(f"git cat-file --batch: unexpected header {header!r} for {sha}")
+                raise Blind(f"git cat-file --batch: unexpected header {header!r} for {sha} "
+                            "(a missing object: a partial clone or a damaged repository)")
             size = int(header[2])
             data = out.read(size)
             out.read(1)
@@ -432,7 +694,7 @@ def scan_blobs(top: str, blob_path: dict, rx: re.Pattern, scan: Scan) -> None:
         if b"\0" in data[:8000]:
             continue
         for m in rx.finditer(data):
-            scan.note_mention(int(m.group(1)), "tree:" + blob_path[sha])
+            scan.note_mention(m.group(1), "tree:" + blob_path[sha])
 
 
 def fmt(prefix: str, n: int) -> str:
@@ -442,15 +704,15 @@ def fmt(prefix: str, n: int) -> str:
 def parse_id(prefix: str, text: str) -> int:
     m = re.fullmatch(re.escape(prefix) + r"-([0-9]+)", text.strip())
     if not m:
-        raise ValueError(f"{text!r} is not a {prefix}-<number> id")
-    n = int(m.group(1))
-    if not 1 <= n <= ID_MAX:
-        raise ValueError(f"{text!r} is outside the id domain 1 .. 2^63-1")
+        raise UsageError(f"{text[:60]!r} is not a {prefix}-<number> id")
+    n = parse_digits(m.group(1))
+    if n is None or n < 1:
+        raise UsageError(f"{text[:60]!r} is outside the id domain 1 .. 2^63-1")
     return n
 
 
 def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int | None, str]:
-    top = git(repo, "rev-parse", "--show-toplevel").decode().strip()
+    top = one_path(git(repo, "rev-parse", "--show-toplevel"), "git rev-parse --show-toplevel")
     n = want if want is not None else scan.next_free()
     lost = 0
     while True:
@@ -464,11 +726,11 @@ def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int 
             raise Blind(f"no free id left: the next candidate {scan.prefix}-{n} is above 2^63-1")
         note = json.dumps({"id": fmt(scan.prefix, n), "purpose": purpose,
                            "tool": "scripts/workable-items/id_allocator.py"}, sort_keys=True).encode()
-        blob = git(top, "hash-object", "-w", "--stdin", input_bytes=note).decode().strip()
+        blob = git(top, "hash-object", "-w", "--stdin", input_bytes=note).decode("ascii").strip()
         ref = RESERVED_NS + fmt(scan.prefix, n)
         proc = subprocess.run(["git", "-C", top, "update-ref", "--stdin"],
                               input=f"create {ref} {blob}\n".encode(),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
         if proc.returncode == 0:
             return n, ref
         # lost a race (or the ref appeared): never overwrite, move on
@@ -477,7 +739,7 @@ def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int 
             return None, f"{ref} already exists: {proc.stderr.decode(errors='replace').strip()[:200]}"
         lost += 1
         if lost >= MAX_RACE_RETRIES:
-            raise Blind(f"contention: lost {lost} reservation races in a row; nothing reserved")
+            raise Blind(f"contention: lost {lost} reservation races; nothing reserved")
 
 
 _TRAILING_PAREN = re.compile(r"\s*\([^()]*\)\s*$")
@@ -547,6 +809,10 @@ def audit(scan: Scan) -> tuple[list[dict], list[dict]]:
 
 
 def main(argv: list[str]) -> int:
+    try:  # a path or ref name that is not UTF-8 is printed as \xNN, never a crash
+        sys.stdout.reconfigure(errors="backslashreplace")
+    except (AttributeError, ValueError):
+        pass
     ap = argparse.ArgumentParser(prog="id_allocator.py", add_help=True)
     ap.add_argument("command", choices=["next", "reserve", "check", "audit"])
     ap.add_argument("id", nargs="?")
@@ -572,24 +838,37 @@ def main(argv: list[str]) -> int:
         print("check needs an ID", file=sys.stderr)
         return EXIT_USAGE
     try:
+        check_prefix(a.prefix)
+        check_db_path(a.db_path)
         want = None
         if a.id:
             want = parse_id(a.prefix, a.id)
         scan = scan_repo(a.repo, a.prefix, a.db_path, a.db, tree_scan=not a.no_tree_scan)
-    except ValueError as e:
+    except UsageError as e:
         print(f"usage: {e}", file=sys.stderr)
         return EXIT_USAGE
     except Blind as e:
         print(f"BLIND: {e}", file=sys.stderr)
         return EXIT_BLIND
+    except Exception as e:  # noqa: BLE001 - an unexpected failure while reading is never an answer
+        print(f"BLIND: internal error while scanning: {type(e).__name__}: {str(e)[:300]}", file=sys.stderr)
+        return EXIT_BLIND
     for note in scan.notes:
         print(f"note: {note}", file=sys.stderr)
+    for u in scan.unknown:
+        print(f"CANNOT TELL: worktree {show(u['path'])}: {u['reason']}", file=sys.stderr)
     partial = " (PARTIAL: --no-tree-scan)" if a.no_tree_scan else ""
     summary = {"sources": scan.sources, "max_database_or_reserved": scan.max_authoritative(),
                "distinct_numbers_mentioned": len(scan.mentioned), "tree_scan": not a.no_tree_scan,
-               "partial": a.no_tree_scan}
+               "partial": a.no_tree_scan or bool(scan.unknown),
+               "worktrees_unknown": [{"path": show(u["path"]), "reason": u["reason"]} for u in scan.unknown]}
+    blind_unknown = (f"BLIND: {len(scan.unknown)} registered worktree(s) cannot be told member or not "
+                     "(see CANNOT TELL above); their database copies may hold ids")
 
     if a.command == "next":
+        if scan.unknown:
+            print(blind_unknown, file=sys.stderr)
+            return EXIT_BLIND
         try:
             n = scan.next_free()
         except Blind as e:
@@ -602,9 +881,10 @@ def main(argv: list[str]) -> int:
         return EXIT_OK
     if a.command == "check":
         where = scan.used(want)
-        # a number not found while tracked text was skipped is UNKNOWN, never "free" (exit 2)
+        # a number not found while a source was not read is UNKNOWN, never "free" (exit 2)
+        unknown_part = a.no_tree_scan or bool(scan.unknown)
         verdict = f"USED ({where})" if where else ("not found in the scanned sources; UNKNOWN"
-                                                   if a.no_tree_scan else "free")
+                                                   if unknown_part else "free")
         if a.json:
             print(json.dumps({"id": fmt(a.prefix, want), "used": where, "verdict": verdict, **summary},
                              sort_keys=True))
@@ -612,7 +892,7 @@ def main(argv: list[str]) -> int:
             print(f"{fmt(a.prefix, want)}: {verdict}{partial}")
         if where:
             return EXIT_REFUSED
-        return EXIT_BLIND if a.no_tree_scan else EXIT_OK
+        return EXIT_BLIND if unknown_part else EXIT_OK
     if a.command == "audit":
         cols, adv = audit(scan)
         if a.json:
@@ -625,10 +905,15 @@ def main(argv: list[str]) -> int:
                 print(f"ADVISORY {d['id']}: one item only by an equal created_at: " + " | ".join(
                     f"{m['titles'][0][:40]!r} ~ {m['titles'][1][:40]!r}" for m in d["merged_by_created_at_only"]))
             print(f"{len(cols)} id(s) name more than one item; {len(adv)} advisory")
-        return EXIT_REFUSED if cols else EXIT_OK
+        if cols:
+            return EXIT_REFUSED
+        return EXIT_BLIND if scan.unknown else EXIT_OK
     if a.no_tree_scan:
         print("reserve refuses --no-tree-scan: a reservation must be collision-proof", file=sys.stderr)
         return EXIT_USAGE
+    if scan.unknown:
+        print(blind_unknown, file=sys.stderr)
+        return EXIT_BLIND
     try:
         n, info = reserve(a.repo, scan, a.purpose, want)
     except Blind as e:
