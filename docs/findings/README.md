@@ -1,19 +1,21 @@
 # Findings — index
 
-**Revision:** 6
-**Last modified:** 2026-12-07T17:09:02Z
+**Revision:** 7
+**Last modified:** 2026-12-09T16:06:52Z
 
-Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
+Index of the Markdown documents under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
 is linked from here (§11.4.212 — no document may be unreachable from the README). Link text and the
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**13 documents.**
+**14 documents listed.** 13 further documents in this directory are not yet listed here; those of them
+that no link path from the README reaches are part of CON-2017.
 
 | Document | What it holds |
 | --- | --- |
 | [`cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test](agent_type_label_gate_hang.md) | The gate blocks on an orphaned pipe read: not slow, CANNOT finish. |
+| [CON-584 round 3 — convergence assessment (§11.4.276(E))](con584_round3_convergence.md) | The round-3 fixer's record for CON-584 (masking the local account name, gate `CM-NO-LOCAL-USER-PATHS`): what was measured, with no verdict. |
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |

@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 23
-**Last modified:** 2026-12-09T01:56:38Z
+**Revision:** 24
+**Last modified:** 2026-12-09T16:06:52Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,11 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**367 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 124 are such README.md
-files, leaving 243 content documents. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
+**376 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 127 are such README.md
+files, leaving 249 content documents. 2026-12-09 (CON-584 round 3): +1 for `multitrack/lane_2026-12-06/README.md`;
+the tree of commit `247e567b` already held 375 `.md` files and 126 README.md files, so the 367 / 124 stated here
+were 8 / 2 low; control needles: `claim_reality_ledger.md` counted 1, a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
 the skill-frontmatter vehicle): re-measured with the rule above on the merged tree; main held 366 `.md` / 124
 README.md (the 365 stated here was 1 low after the third-party register merge), the vehicle adds
 `skill_frontmatter_structural_scope_note.md`; control needles: that file counted 1, a fabricated name counted 0.
@@ -55,6 +57,10 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 ## `anchor_305_round2_2026-12-08/`
 
 - [§11.4.305 second structural round — review findings F1-F14 fixed: fork-pin justification, revert commits, a machine-read transition table, review-bound digests and whole-sentence excerpts](anchor_305_round2_2026-12-08/README.md)
+
+## `multitrack/lane_2026-12-06/`
+
+- [Multitrack lane evidence of 2026-12-06 (tracked copy)](multitrack/lane_2026-12-06/README.md)
 
 ## `anchor_305_round3_2026-12-09/`
 

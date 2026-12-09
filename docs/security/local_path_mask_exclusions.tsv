@@ -229,3 +229,5 @@ docs/qa/tracker_intake_2026_11_14_v6/runs/remint_mutations.txt	hash-recorded evi
 docs/custody.db	machine-written custody verdicts (section 11.4.115(F)): verdicts.target_identity is the recorded target identity, never edited by hand	CON-2021
 scripts/fastcycle/tests/fixtures/core_ondemand/baseline_lines_sorted.txt	frozen capture fixture of another project's files, compared by multiset sha256 (baseline_lines_sorted.sha256); masking changes the captured substance	CON-2021
 scripts/workable-items/bin/workable-items	compiled Go binary: build-host source paths embedded by the compiler; fixed by a -trimpath rebuild, not by text masking	CON-2020
+docs/research/quality/complaints.tsv	hash-recorded evidence: its sha256 is recorded in progressive/evidence/PREFLIGHT_MANIFEST.json; masking would break the recorded integrity	CON-2021
+scripts/fastcycle/tests/test_io_trace_build_map_r5_regression.sh	hash-recorded evidence: its sha256 is recorded in progressive/evidence/PREFLIGHT_MANIFEST.json; masking would break the recorded integrity	CON-2021

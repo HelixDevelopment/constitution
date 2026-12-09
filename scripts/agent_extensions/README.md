@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-05T00:00:00Z |
+| Last modified | 2026-12-09T16:06:52Z |
 | Status | active |
 | Status summary | Installer + data tables land here. Wiring is verified at FILE level (each symlink resolves to its canonical source); platform RUNTIME load is not probed for any platform, so every catalogue cell stays CONFIG-ONLY, never SUPPORTED. |
 | Authority | §11.4.228 (A)-(D) / §11.4.280 / §11.4.272 / §11.4.201 / §11.4.289 / §11.4.177 |

@@ -122,8 +122,8 @@ ok [R12WALK-rootsticky] _walk: root's sticky TMPDIR chain -> trusted (want trust
 ok [R12WALK-mylink] _walk: a symlink of ours to a dir of ours -> trusted (want trusted)
 ok [R12WALK-dotdot] _walk: '..' in the path -> trusted (want trusted)
 ok [R12WALK-own777] _walk: ours 0777 (no sticky) -> refused: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9 (want refused)
-ok [R12PARENT-needle] control: a dead-owner state directory under a trusted parent IS collected: (1, ['', 'home', 'milosvasic', '.cache', 'claude-tmp', 'claude-1000', '-home-USER-Projects-con
-ok [R12PARENT-own777] gc under a tmp-parent of ours writable by others WITHOUT the sticky bit -> nothing collected, the state directory never opened: (0, ['', 'home', 'milosvasic', '.cache', 'claude-tmp', 'claude-1000', '-home-USER-Projects-constitution', '013b6b9
+ok [R12PARENT-needle] control: a dead-owner state directory under a trusted parent IS collected: (1, ['', 'home', 'USER', '.cache', 'claude-tmp', 'claude-1000', '-home-USER-Projects-con
+ok [R12PARENT-own777] gc under a tmp-parent of ours writable by others WITHOUT the sticky bit -> nothing collected, the state directory never opened: (0, ['', 'home', 'USER', '.cache', 'claude-tmp', 'claude-1000', '-home-USER-Projects-constitution', '013b6b9
 SKIP [R12PARENT-foreign777] no foreign uid (namespace root cannot act as another uid (chown: Operation not permitted; setpriv: setresuid failed: Operation not permitted); subuid entry present; kernel.apparmor_restrict_unprivileged_userns=1) -- not counted [reason=topology_unsupported]
 SKIP [R12PARENT-foreign1777] no foreign uid (namespace root cannot act as another uid (chown: Operation not permitted; setpriv: setresuid failed: Operation not permitted); subuid entry present; kernel.apparmor_restrict_unprivileged_userns=1) -- not counted [reason=topology_unsupported]
 ok [R12FD-gc] gc walks the tmp-parent ONCE from '/' and acts on both state directories only through fds held from that walk -- (removed, walks from '/', path-based calls) = (2, 1, [])

@@ -1,0 +1,9 @@
+qa-results/multitrack/lane_2026-12-06/con138_probe2.sh: 11: cannot open /proc/745692/cmdline: No such file
+qa-results/multitrack/lane_2026-12-06/con138_probe2.sh: 11: cannot open /proc/746587/cmdline: No such file
+CTRL_TERM removed=0 daemon=no sleep_child=gone(sleep_pid=745786 ppid_now=none)
+MUT_TERM removed=1 daemon=no sleep_child=ALIVE_ORPHAN(sleep_pid=746665 ppid_now=2549)
+CTRL_INT removed=0 daemon=no sleep_child=gone(sleep_pid=747610 ppid_now=none)
+MUT_INT removed=1 daemon=no sleep_child=ALIVE_ORPHAN(sleep_pid=748197 ppid_now=2549)
+CTRL_HUP removed=0 daemon=no sleep_child=gone(sleep_pid=748914 ppid_now=none)
+MUT_HUP removed=1 daemon=no sleep_child=ALIVE_ORPHAN(sleep_pid=749288 ppid_now=2549)
+SCRATCH=/tmp/con138b.PIzGpr

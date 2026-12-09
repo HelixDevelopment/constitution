@@ -5,33 +5,55 @@ Purpose
     Finds, and optionally masks, the local operator account name where it
     appears inside a PATH-SHAPED string in tracked content (section 11.4.10,
     section 11.4.303, item CON-584). The same FORMS table drives both the
-    masking pass (`mask-files`, `mask-db`) and the regression gate
+    masking pass (`mask-files`) and the regression gate
     (scripts/gates/cm_no_local_user_paths.sh), so the two can never disagree
     about what a leak is (section 11.4.276(C) class-wide closure).
 
-Forms (each one is a member of the class; the self-test needles every one)
-    exact        home/<user>            (also /home/<user>, home/<user>/...)
-    prefix       home/<first k chars>   (k >= 5; a truncated account on another
-                                         host, e.g. a shorter login)
-    encoded      -home-<user>-          (per-project directory encoding)
-    run_media    media/<user>           (/run/media/<user>, /media/<user>)
-    enc_run_media -run-media-<user>-
-    macos        Users/<user>
-    json_escaped \\/home\\/<user>
-    url_encoded  %2Fhome%2F<user>
-    tilde        ~<user>
-    user_at      <user>@                (ssh login, user@host)
-    utf16        any form above, stored as UTF-16LE text
-    Bare mentions that are not path-shaped (a public forge handle such as
+Declared forms (each one is a member of the class; the self-test needles
+every one; the list is closed, and anything not on it is out of scope)
+    exact          home/<user>              (also /home/<user>, /var/home/<user>)
+    prefix         home/<first k chars>     (k >= 5; a truncated account)
+    encoded        -home-<user>-            (per-project directory encoding)
+    systemd_unit   home-<user>-...          (systemd unit escaping, no dash)
+    underscore     home_<user>_...          (file names built from a path)
+    run_media      media/<user>             (/run/media/<user>, /media/<user>)
+    enc_run_media  -run-media-<user>-
+    macos          Users/<user>
+    windows        Users\\<user>            (C:\\Users\\<user>, one or two \\)
+    tmp_dir        tmp/<user>               (/tmp/<user>, /var/tmp/<user>)
+    mnt_volume     mnt/<user>, mnt/<vol>/<user>
+    shell_var      $VAR/<user>, ${VAR}/<user>
+    json_escaped   \\/home\\/<user>
+    url_encoded    %2Fhome%2F<user>, also %252F (any depth of %25)
+    html_entity    &#47;home&#47;<user>, &#x2F;, &sol;
+    split_list     'home', '<user>'         (a path split into a list)
+    tilde          ~<user>
+    user_at        <user>@                  (ssh login, user@host)
+Declared layers (the same forms, read through an encoding or a container)
+    raw, wrapped (line breaks inside a path joined), utf16 (LE and BE),
+    utf32 (LE and BE), base64 and hex of "home/<user>" (needle search, no
+    masking), zip members (docx, xlsx, ...), gzip, xz, bzip2 (every level),
+    zstd, SQLite text cells, PDF text layer and PDF Flate streams; the
+    symlink layer: a symlink's target text (git publishes it as the link's
+    blob; the file behind the link is never read), labelled
+    <path>!symlink-target; and the path layer: the tracked file path itself
+    (`git ls-files` publishes it), which an exclusion row never covers.
+    A 7z, lz4 or rar container cannot be opened and makes the scan BLIND.
+Out of scope by design (see docs/security/local_path_mask_exclusions.md)
+    Bare mentions that are not path-shaped: a public forge handle such as
     <handle>/<repo>, a Java package segment, an OS-user field such as
-    `user:<name>`, a waiver authoriser name) are OUT of scope by design; they
-    are not local paths (see docs/security/local_path_mask_exclusions.md).
+    `user:<name>`, the owner and group columns of `ls -l`, the user name in an
+    sshd log line, a waiver authoriser name. A path composed at run time from
+    separate pieces (`H=/ho; P="${H}me/<user>"`) is undecidable statically and
+    is also out of scope; the shell_var form covers the common `$VAR/<user>`.
 
 The account name
-    Read at run time from HELIX_LOCAL_USER (a test seam) or from the OS
-    (getpass.getuser()). It is NEVER printed: every context line replaces it
-    with <USER>. A name shorter than 3 characters, or one equal to the mask
-    placeholder, cannot be scanned honestly and yields BLIND (exit 2).
+    Read from HELIX_LOCAL_USER (the gate sets it; a test seam) or else from
+    the OS password database for the running uid (pwd.getpwuid), never from
+    the LOGNAME or USER environment. It is NEVER printed: every context line
+    and every label replaces it with <USER>. A name shorter than 3 characters,
+    or one equal to the mask placeholder, cannot be scanned honestly and
+    yields BLIND (exit 2).
 
 Usage
     local_user_path_scan.py selftest
@@ -42,29 +64,38 @@ Usage
     local_user_path_scan.py mask-db DB [--skip TABLE.COLUMN ...]
 
 Exit codes
-    0 PASS (no hit outside the exclusions; self-test needles all behaved)
-    1 FAIL (at least one hit outside the exclusions)
+    0 PASS (no hit outside the exclusions, no stale exclusion row)
+    1 FAIL (a hit outside the exclusions, or a stale exclusion row)
     2 BLIND (account name unresolvable, a control needle misbehaved, a
-            required extractor such as pdftotext is missing for a PDF, or an
-            unreadable file) - never a pass
+            required extractor such as pdftotext is missing for a PDF, an
+            unreadable file or container, or any unexpected error) - never
+            a pass
     64 usage error
 
 Side effects
     scan and selftest are read-only. mask-files rewrites the named text files
-    in place; mask-db rewrites text cells of the named SQLite database in one
-    transaction. Neither touches a path listed in the exclusions file.
+    in place; it never writes through a link: a symlink is reported
+    SKIP-SYMLINK (its target text is fixed by hand) and a file whose real path
+    leaves the root (a linked parent directory) SKIP-OUTSIDE-ROOT. mask-db rewrites text cells of a plain SQLite database in one
+    transaction, and REFUSES (exit 2) a workable-items database, whose
+    history rows are append-only and are written only by the engine
+    (scripts/workable-items/bin/workable-items). Neither touches a path
+    listed in the exclusions file.
 
 Dependencies
-    python3 (stdlib); pdftotext (poppler) only when a PDF is scanned.
+    python3 >= 3.14 (stdlib; compression.zstd for zstd streams); pdftotext
+    (poppler) only when a PDF is scanned.
 """
+import base64
+import bisect
 import bz2
 import fnmatch
-import getpass
 import gzip
 import io
 import json
 import lzma
 import os
+import pwd
 import re
 import shutil
 import sqlite3
@@ -74,30 +105,59 @@ import tempfile
 import zipfile
 import zlib
 
+try:
+    from compression import zstd as _zstd
+except ImportError:  # older Python: a zstd stream then makes the scan BLIND
+    _zstd = None
+
 PLACEHOLDER = "USER"
 PREFIX_MIN = 5
 WORDCH = "A-Za-z0-9_"
+# a slash written as an HTML character reference
+ENT_SLASH = r"(?:&#0*47;|&#[xX]0*2[Ff];|&sol;)"
 
 # (form name, regex template). {N} = the needle alternation (full name, and for
-# path forms its truncated prefixes). Group "u" is the part that masking
-# replaces with the placeholder. Ordered: the most specific forms first so a
-# hit is classified once.
+# path forms its truncated prefixes); {F} = the full name only; {P} = the
+# truncated prefixes only. Group "u" is the part that masking replaces with
+# the placeholder. Ordered: the most specific forms first so a hit is
+# classified once.
 FORMS = [
     ("json_escaped", r"\\/home\\/(?P<u>{N})(?![" + WORDCH + r"])"),
-    ("url_encoded", r"%2[Ff]home%2[Ff](?P<u>{N})(?![" + WORDCH + r"])"),
+    ("url_encoded", r"%(?:25)*2[Ff]home%(?:25)*2[Ff](?P<u>{N})(?![" + WORDCH + r"])"),
+    ("html_entity", ENT_SLASH + r"home" + ENT_SLASH + r"(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("split_list", r"""['"](?:home|Users|media)['"]\s*,\s*['"](?P<u>{N})['"]"""),
     ("enc_run_media", r"-run-media-(?P<u>{N})(?![" + WORDCH + r"])"),
     ("encoded", r"-home-(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("systemd_unit", r"(?<![" + WORDCH + r"-])home-(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("underscore", r"(?<![A-Za-z0-9])home_(?P<u>{F})(?![A-Za-z0-9])"),
     ("run_media", r"(?<![" + WORDCH + r"])media/(?P<u>{N})(?![" + WORDCH + r"])"),
     ("macos", r"(?<![" + WORDCH + r"])Users/(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("windows", r"(?<![" + WORDCH + r"])Users\\{1,2}(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("tmp_dir", r"(?<![" + WORDCH + r"])tmp/(?P<u>{F})(?![" + WORDCH + r"])"),
+    ("mnt_volume", r"(?<![" + WORDCH + r"])mnt/(?:[^/\\\s]{1,64}/)?(?P<u>{F})(?![" + WORDCH + r"])"),
+    ("shell_var", r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[/\\](?P<u>{F})(?![" + WORDCH + r"])"),
     ("exact", r"(?<![" + WORDCH + r"])home/(?P<u>{F})(?![" + WORDCH + r"])"),
     ("prefix", r"(?<![" + WORDCH + r"])home/(?P<u>{P})(?![" + WORDCH + r"])"),
     ("tilde", r"~(?P<u>{F})(?![" + WORDCH + r"])"),
     ("user_at", r"(?<![" + WORDCH + r".@-])(?P<u>{F})@"),
 ]
-FORM_NAMES = [f[0] for f in FORMS] + ["utf16"]
+LAYER_FORMS = ["utf16", "utf32", "base64", "hex", "wrapped"]
+FORM_NAMES = [f[0] for f in FORMS] + LAYER_FORMS
+
+# a line break, with the blanks around it, that may split a path
+WRAP_RX = re.compile(r"[ \t]*\r?\n[ \t]*")
+# bzip2 header byte 4 is the block size, 1..9; level 9 is listed inline
+BZ2_LOWER_LEVELS = tuple((b"BZh%d" % i, bz2.decompress) for i in range(1, 9))
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
+UNOPENABLE = ((b"7z\xbc\xaf\x27\x1c", "7z"), (b"\x04\x22\x4d\x18", "lz4"),
+              (b"Rar!\x1a\x07", "rar"))
 
 
 class Blind(Exception):
+    pass
+
+
+class Usage(Exception):
     pass
 
 
@@ -105,8 +165,8 @@ def resolve_user():
     u = os.environ.get("HELIX_LOCAL_USER") or ""
     if not u:
         try:
-            u = getpass.getuser()
-        except Exception:
+            u = pwd.getpwuid(os.getuid()).pw_name
+        except KeyError:
             u = ""
     if len(u) < 3 or u.lower() == PLACEHOLDER.lower() or not re.fullmatch(r"[A-Za-z0-9._-]+", u):
         raise Blind("account name unresolvable or unscannable")
@@ -125,15 +185,37 @@ def compile_forms(user):
     return out
 
 
+def b64_needles(needle):
+    """Base64 cores of `needle` at the three byte alignments, standard and
+    URL-safe alphabets. A core keeps only characters fixed by needle bytes."""
+    out = set()
+    start = {0: 0, 1: 2, 2: 3}
+    for k in (0, 1, 2):
+        enc = base64.b64encode(b"\0" * k + needle)
+        core = enc[start[k]:((k + len(needle)) // 3) * 4]
+        if len(core) >= 8:
+            out.add(core)
+            out.add(core.translate(bytes.maketrans(b"+/", b"-_")))
+    return sorted(out)
+
+
 class Scanner:
     def __init__(self, user):
         self.user = user
         self.forms = compile_forms(user)
-        self.u16 = user.lower().encode("utf-16-le")
+        self.pre = user[:PREFIX_MIN].lower()
+        low = user.lower()
+        self.u16 = low.encode("utf-16-le")
+        self.u32 = low.encode("utf-32-le")
+        needle = ("home/" + low).encode()
+        self.b64 = b64_needles(needle)
+        self.hexn = sorted({needle.hex().encode(), needle.hex().upper().encode()})
         self.mask_rx = re.compile(re.escape(user), re.I)
 
     # ---- text layer -------------------------------------------------------
     def hits_text(self, text):
+        if self.pre not in text.lower():
+            return []
         found = []
         taken = []
         for name, rx in self.forms:
@@ -145,6 +227,39 @@ class Scanner:
                 found.append((name, s, e))
         return found
 
+    def wrapped_hits(self, text):
+        """Hits that exist only once line breaks inside a path are joined.
+        Spans are mapped back to the raw text."""
+        if "\n" not in text:
+            return []
+        segs = []
+        parts = []
+        j = r = 0
+        for m in WRAP_RX.finditer(text):
+            segs.append((j, r))
+            parts.append(text[r:m.start()])
+            j += m.start() - r
+            r = m.end()
+        segs.append((j, r))
+        parts.append(text[r:])
+        joined = "".join(parts)
+        starts = [s[0] for s in segs]
+
+        def raw(pos):
+            k = bisect.bisect_right(starts, pos) - 1
+            return segs[k][1] + (pos - segs[k][0])
+        return [(name, raw(s), raw(e - 1) + 1) for name, s, e in self.hits_text(joined)]
+
+    def text_hits(self, text):
+        """(layer, form, start, end) for the raw text and the wrapped layer;
+        a wrapped hit that overlaps a raw hit is not reported twice."""
+        raw = self.hits_text(text)
+        out = [("raw", n, s, e) for n, s, e in raw]
+        for n, s, e in self.wrapped_hits(text):
+            if not any(s < b and a < e for _, a, b in raw):
+                out.append(("wrapped", n, s, e))
+        return out
+
     def masked_ctx(self, text, s, e):
         # the hit span itself (full name or a truncated prefix) is replaced,
         # then any other full-name occurrence in the window: nothing of the
@@ -154,8 +269,20 @@ class Scanner:
         c = self.mask_text(c)[0]
         return self.mask_rx.sub("<USER>", c).replace("\n", "\\n")
 
+    def safe(self, label):
+        return self.mask_rx.sub("<USER>", label)
+
+    def mask_spans(self, text):
+        merged = []
+        for s, e in sorted((s, e) for _, _, s, e in self.text_hits(text)):
+            if merged and s < merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+            else:
+                merged.append((s, e))
+        return sorted(merged, reverse=True)
+
     def mask_text(self, text):
-        spans = sorted(((s, e) for _, s, e in self.hits_text(text)), reverse=True)
+        spans = self.mask_spans(text)
         for s, e in spans:
             text = text[:s] + PLACEHOLDER + text[e:]
         return text, len(spans)
@@ -163,14 +290,25 @@ class Scanner:
     # ---- byte layers ------------------------------------------------------
     def scan_bytes(self, label, buf, report, path=None):
         text = buf.decode("utf-8", "replace")
-        for name, s, e in self.hits_text(text):
-            report(label, "raw", name, self.masked_ctx(text, s, e))
+        for layer, name, s, e in self.text_hits(text):
+            report(label, layer, name, self.masked_ctx(text, s, e))
         low = buf.lower()
+        # a little-endian needle also sits inside big-endian text one byte
+        # (UTF-16) or three bytes (UTF-32) later, so the shifted decodes below
+        # read both byte orders
         if self.u16 in low:
             for off in (0, 1):
                 t16 = buf[off:].decode("utf-16-le", "ignore")
                 for name, s, e in self.hits_text(t16):
                     report(label, "utf16", "utf16:" + name, "<utf16 hit>")
+        if self.u32 in low:
+            for off in range(4):
+                t32 = buf[off:].decode("utf-32-le", "ignore")
+                for name, s, e in self.hits_text(t32):
+                    report(label, "utf32", "utf32:" + name, "<utf32 hit>")
+        for kind, needles in (("base64", self.b64), ("hex", self.hexn)):
+            if any(n in buf for n in needles):
+                report(label, kind, kind, "<%s of home/<USER> >" % kind)
         self.containers(label, buf, report, path)
 
     def containers(self, label, buf, report, path):
@@ -179,15 +317,29 @@ class Scanner:
                 with zipfile.ZipFile(io.BytesIO(buf)) as z:
                     for n in z.namelist():
                         self.scan_bytes(label + "!" + n, z.read(n), report)
+            except Blind:
+                raise
             except Exception as ex:
-                raise Blind("zip unreadable: %s (%s)" % (label, type(ex).__name__))
+                raise Blind("zip unreadable: %s (%s)" % (self.safe(label), type(ex).__name__))
         for magic, fn in ((b"\x1f\x8b", gzip.decompress), (b"\xfd7zXZ\x00", lzma.decompress),
-                          (b"BZh9", bz2.decompress)):
+                          (b"BZh9", bz2.decompress)) + BZ2_LOWER_LEVELS:
             if buf.startswith(magic):
                 try:
-                    self.scan_bytes(label + "!decompressed", fn(buf), report)
+                    data = fn(buf)
                 except Exception as ex:
-                    raise Blind("archive unreadable: %s (%s)" % (label, type(ex).__name__))
+                    raise Blind("archive unreadable: %s (%s)" % (self.safe(label), type(ex).__name__))
+                self.scan_bytes(label + "!decompressed", data, report)
+        if buf.startswith(ZSTD_MAGIC):
+            if _zstd is None:
+                raise Blind("zstd stream but no zstd module: " + self.safe(label))
+            try:
+                data = _zstd.decompress(buf)
+            except Exception as ex:
+                raise Blind("zstd unreadable: %s (%s)" % (self.safe(label), type(ex).__name__))
+            self.scan_bytes(label + "!decompressed", data, report)
+        for magic, kind in UNOPENABLE:
+            if buf.startswith(magic):
+                raise Blind("container not opened: %s (%s)" % (self.safe(label), kind))
         if buf.startswith(b"SQLite format 3\x00"):
             self.scan_sqlite(label, buf, path, report)
         if buf.startswith(b"%PDF"):
@@ -196,13 +348,13 @@ class Scanner:
     def scan_pdf(self, label, buf, path, report):
         exe = shutil.which("pdftotext")
         if not exe:
-            raise Blind("pdftotext missing; cannot read the text layer of " + label)
+            raise Blind("pdftotext missing; cannot read the text layer of " + self.safe(label))
         with tempfile.NamedTemporaryFile(suffix=".pdf") as tf:
             tf.write(buf)
             tf.flush()
             r = subprocess.run([exe, "-q", tf.name, "-"], capture_output=True, timeout=300)
         if r.returncode != 0:
-            raise Blind("pdftotext failed on " + label)
+            raise Blind("pdftotext failed on " + self.safe(label))
         t = r.stdout.decode("utf-8", "replace")
         for layer, tt in (("pdftotext", t), ("pdftotext-joined", re.sub(r"[\s\x0c]+", "", t))):
             for name, s, e in self.hits_text(tt):
@@ -231,17 +383,18 @@ class Scanner:
                     try:
                         rows = con.execute(q).fetchall()
                     except sqlite3.OperationalError:
-                        rows = con.execute('select NULL, "%s" from "%s"' % (c, t)).fetchall()
+                        rows = con.execute('select NULL, "%s" from "%s"' % (
+                            c.replace('"', '""'), t.replace('"', '""'))).fetchall()
                     for rid, v in rows:
                         if v is None:
                             continue
                         s = v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v)
-                        for name, a, b in self.hits_text(s):
+                        for layer, name, a, b in self.text_hits(s):
                             report("%s!%s.%s#%s" % (label, t, c, rid), "sqlite", name,
                                    self.masked_ctx(s, a, b))
             con.close()
         except sqlite3.DatabaseError as ex:
-            raise Blind("sqlite unreadable: %s (%s)" % (label, type(ex).__name__))
+            raise Blind("sqlite unreadable: %s (%s)" % (self.safe(label), type(ex).__name__))
         finally:
             shutil.rmtree(tmpd, ignore_errors=True)
 
@@ -271,22 +424,48 @@ def excluded(rel, globs):
 
 
 # ---- self-test (control needles) -------------------------------------------
-def selftest(sc):
-    u = sc.user
-    p = u[:PREFIX_MIN] if len(u) > PREFIX_MIN else None
-    positives = {
+def positive_texts(u, p):
+    """One positive text per text form."""
+    t = {
         "exact": "see /home/%s/Projects/x" % u,
         "encoded": "dir -home-%s-Projects-c/01" % u,
+        "systemd_unit": "unit home-%s-Projects.mount" % u,
+        "underscore": "db home_%s_Projects_c.sqlite" % u,
         "run_media": "mount /run/media/%s/DISK" % u,
         "enc_run_media": "x -run-media-%s-DISK-y" % u,
         "macos": "path /Users/%s/Library" % u,
+        "windows": "C:\\Users\\%s\\AppData" % u,
+        "tmp_dir": "scratch /tmp/%s/work" % u,
+        "mnt_volume": "disk /mnt/DATA/%s/x" % u,
+        "shell_var": 'P="$H/%s/x"' % u,
         "json_escaped": '{"p":"\\/home\\/%s\\/a"}' % u,
-        "url_encoded": "file=%%2Fhome%%2F%s%%2Fa" % u,
+        "url_encoded": "file=%%252Fhome%%252F%s%%252Fa" % u,
+        "html_entity": "<p>&#x2F;home&#47;%s&#47;x</p>" % u,
+        "split_list": "(1, ['', 'home', '%s', '.cache'])" % u,
         "tilde": "cd ~%s/work" % u,
         "user_at": "ssh %s@host.example" % u,
     }
     if p:
-        positives["prefix"] = "on that host /home/%s/Factory/x" % p
+        t["prefix"] = "on that host /home/%s/Factory/x" % p
+    return t
+
+
+def positive_blobs(u):
+    """One positive byte blob per byte layer: layer -> bytes."""
+    needle = ("x /home/%s/y" % u)
+    return {
+        "utf16": needle.encode("utf-16-le"),
+        "utf32": needle.encode("utf-32-be"),
+        "base64": b"cfg=" + base64.b64encode(("q/home/%s/y" % u).encode()),
+        "hex": b"blob " + ("/home/%s/y" % u).encode().hex().encode(),
+        "wrapped": ("path /home/\n  %s/Projects/x\n" % u).encode(),
+    }
+
+
+def selftest(sc):
+    u = sc.user
+    p = u[:PREFIX_MIN] if len(u) > PREFIX_MIN else None
+    positives = positive_texts(u, p)
     bad = []
     for form, text in positives.items():
         names = [h[0] for h in sc.hits_text(text)]
@@ -295,29 +474,54 @@ def selftest(sc):
         masked, n = sc.mask_text(text)
         if n < 1 or sc.hits_text(masked):
             bad.append("mask did not clear form " + form)
-    u16 = ("x /home/%s/y" % u).encode("utf-16-le")
-    got = []
-    sc.scan_bytes("selftest.bin", u16, lambda *a: got.append(a))
-    if not any(g[1] == "utf16" for g in got):
-        bad.append("positive needle missed form utf16")
+    two = "a /home/%s/x and b /home/%s/y" % (u, u)
+    masked, n = sc.mask_text(two)
+    if n != 2 or sc.hits_text(masked) or sc.mask_rx.search(masked):
+        bad.append("mask did not clear every occurrence")
+    blobs = positive_blobs(u)
+    other_order = [("utf16", ("x /home/%s/y" % u).encode("utf-16-be")),
+                   ("utf32", ("x /home/%s/y" % u).encode("utf-32-le"))]
+    for layer, blob in list(blobs.items()) + other_order:
+        got = []
+        sc.scan_bytes("selftest.bin", blob, lambda *a: got.append(a))
+        if not any(g[1] == layer for g in got):
+            bad.append("positive needle missed layer " + layer)
+    wrapped, n = sc.mask_text(blobs["wrapped"].decode())
+    if n < 1 or sc.text_hits(wrapped):
+        bad.append("mask did not clear layer wrapped")
     # negative needle: the same text with a fabricated account name
     fake = Scanner("zqxnobodyq" if u.lower() != "zqxnobodyq" else "qzynobodyr")
     for form, text in positives.items():
         if fake.hits_text(text):
             bad.append("negative needle fired on form " + form)
+    for layer, blob in blobs.items():
+        got = []
+        fake.scan_bytes("selftest.bin", blob, lambda *a: got.append(a))
+        if got:
+            bad.append("negative needle fired on layer " + layer)
     # golden-FALSE: the mask placeholder and non-path mentions never fire
     golden_false = [
         "/home/USER/Projects/x", "-home-USER-Projects", "~USER/x", "USER@host",
         "%s/vasic is a forge handle" % u, "package net.%s.factory" % u,
         "user:%s, kernel" % u, "/home/%sx/y" % u, "/homeless/%s" % u,
+        "build%s@ci" % u, "x.%s@y" % u, "ci-%s@z" % u, "/tmp/%sx" % u,
+        "home_%sx" % u, "nohome-%s" % u, "C:\\Users\\%sx" % u,
+        "Accepted publickey for %s from 10.0.0.2" % u,
+        "-rw-r--r-- 1 %s %s 10 Dec 1 x" % (u, u), "['', 'opt', '%s']" % u,
     ]
     for t in golden_false:
-        if sc.hits_text(t):
+        if sc.hits_text(t) or sc.text_hits(t):
             bad.append("golden-FALSE text fired")
     return bad
 
 
 # ---- commands --------------------------------------------------------------
+def value(args, i):
+    if i + 1 >= len(args) or not args[i + 1]:
+        raise Usage("%s needs a value" % args[i])
+    return args[i + 1]
+
+
 def cmd_scan(args, sc):
     root = "."
     excl = None
@@ -328,13 +532,15 @@ def cmd_scan(args, sc):
     while i < len(args):
         a = args[i]
         if a == "--root":
-            root = args[i + 1]; i += 2
+            root = value(args, i); i += 2
         elif a == "--exclusions":
-            excl = args[i + 1]; i += 2
+            excl = value(args, i); i += 2
         elif a == "--json":
-            jout = args[i + 1]; i += 2
+            jout = value(args, i); i += 2
         elif a == "--files-from":
-            ff = args[i + 1]; i += 2
+            ff = value(args, i); i += 2
+        elif a.startswith("--"):
+            raise Usage("unknown option " + a)
         else:
             files.append(a); i += 1
     if ff:
@@ -349,28 +555,51 @@ def cmd_scan(args, sc):
         for g in globs:
             if fnmatch.fnmatchcase(rel, g):
                 used.add(g)
+        # the tracked path itself (`git ls-files` publishes it); an exclusion
+        # row covers content only, never the name of the file
+        for name, s, e in sc.hits_text(rel):
+            hits.append({"file": sc.safe(rel), "layer": "path", "form": name,
+                         "ctx": sc.masked_ctx(rel, s, e)})
         p = os.path.join(root, rel)
-        if os.path.islink(p) or not os.path.isfile(p):
+        if os.path.islink(p):
+            # git publishes a symlink as a blob holding its target text: scan
+            # that text, never the file the link points at
+            try:
+                buf = os.fsencode(os.readlink(p))
+            except OSError as ex:
+                raise Blind("unreadable symlink: %s (%s)" % (sc.safe(rel), type(ex).__name__))
+            rel_lab = rel + "!symlink-target"
+        elif os.path.isfile(p):
+            try:
+                with open(p, "rb") as f:
+                    buf = f.read()
+            except OSError as ex:
+                raise Blind("unreadable file: %s (%s)" % (sc.safe(rel), type(ex).__name__))
+            rel_lab = rel
+        else:
             continue
-        with open(p, "rb") as f:
-            buf = f.read()
         scanned += 1
+        # a symlink's bytes are its target text: no file path is handed on, so
+        # no layer can ever open the file behind the link
+        fp = None if rel_lab != rel else p
         if excluded(rel, globs):
             n0 = []
-            sc.scan_bytes(rel, buf, lambda *a: n0.append(a), p)
+            sc.scan_bytes(rel_lab, buf, lambda *a: n0.append(a), fp)
             if n0:
-                skipped.append({"file": rel, "hits": len(n0)})
+                skipped.append({"file": sc.safe(rel), "hits": len(n0)})
             continue
-        sc.scan_bytes(rel, buf, lambda lab, lay, form, ctx: hits.append(
-            {"file": lab, "layer": lay, "form": form, "ctx": ctx}), p)
+        sc.scan_bytes(rel_lab, buf, lambda lab, lay, form, ctx: hits.append(
+            {"file": sc.safe(lab), "layer": lay, "form": form, "ctx": ctx}), fp)
+    stale = [g for g in globs if g not in used]
     summary = {"files_scanned": scanned, "hits": len(hits),
                "files_with_hits": len({h["file"].split("!")[0] for h in hits}),
                "excluded_files_with_hits": len(skipped),
-               "excluded_hits": sum(s["hits"] for s in skipped)}
+               "excluded_hits": sum(s["hits"] for s in skipped),
+               "stale_exclusions": len(stale)}
     if jout:
         with open(jout, "w", encoding="utf-8") as f:
-            json.dump({"summary": summary, "hits": hits, "excluded": skipped}, f, indent=1)
-    stale = [g for g in globs if g not in used]
+            json.dump({"summary": summary, "hits": hits, "excluded": skipped,
+                       "stale": stale}, f, indent=1)
     for g in stale:
         print("STALE-EXCLUSION %s (matches no scanned file; a stale row can hide a future leak)" % g)
     for h in hits:
@@ -381,66 +610,81 @@ def cmd_scan(args, sc):
     return 1 if (hits or stale) else 0
 
 
+def write_pdf(path, objs):
+    """objs: list of PDF object bodies (bytes). Writes a minimal valid PDF."""
+    out = b"%PDF-1.4\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offs)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+    with open(path, "wb") as f:
+        f.write(out)
+
+
 def cmd_fixtures(args, sc):
-    """Write one positive control file per form (and per container) into
-    DIR/pos and a golden-FALSE file into DIR/neg. Used by the gate as its
-    real-path control needle; the files live only in a temporary directory."""
+    """Write one positive control file per form, per byte layer and per
+    container into DIR/pos and a golden-FALSE file into DIR/neg. Used by the
+    gate as its real-path control needle; the files live only in a temporary
+    directory."""
     if len(args) != 1:
-        return 64
+        raise Usage("fixtures needs exactly one directory")
     d = args[0]
     u = sc.user
     pos = os.path.join(d, "pos")
     neg = os.path.join(d, "neg")
     os.makedirs(pos)
     os.makedirs(neg)
-    p5 = u[:PREFIX_MIN]
-    texts = {
-        "exact.md": "see /home/%s/Projects/x\n" % u,
-        "prefix.md": "on that host /home/%s/Factory\n" % p5,
-        "encoded.txt": "dir -home-%s-Projects-c\n" % u,
-        "run_media.txt": "mount /run/media/%s/DISK\n" % u,
-        "enc_run_media.tsv": "a\t-run-media-%s-DISK\n" % u,
-        "macos.md": "/Users/%s/Library\n" % u,
-        "json_escaped.json": '{"p":"\\/home\\/%s\\/a"}\n' % u,
-        "url_encoded.txt": "f=%%2Fhome%%2F%s%%2Fa\n" % u,
-        "tilde.sh": "# cd ~%s/work\n" % u,
-        "user_at.txt": "ssh %s@host.example\n" % u,
-    }
-    for n, t in texts.items():
-        with open(os.path.join(pos, n), "w", encoding="utf-8") as f:
-            f.write(t)
-    with open(os.path.join(pos, "utf16.bin"), "wb") as f:
-        f.write(("x /home/%s/y" % u).encode("utf-16-le"))
-    with zipfile.ZipFile(os.path.join(pos, "doc.docx"), "w") as z:
+    # no prefix.txt for a name of PREFIX_MIN characters or fewer: such a name
+    # has no truncated prefix; the gate then does not require the form
+    p = u[:PREFIX_MIN] if len(u) > PREFIX_MIN else None
+    for form, text in positive_texts(u, p).items():
+        with open(os.path.join(pos, form + ".txt"), "w", encoding="utf-8") as f:
+            f.write(text + "\n")
+    for layer, blob in positive_blobs(u).items():
+        with open(os.path.join(pos, layer + ".bin"), "wb") as f:
+            f.write(blob)
+    # the path layer: the name is only in the file name, never in its content
+    with open(os.path.join(pos, "home-%s-Projects.txt" % u), "w", encoding="utf-8") as f:
+        f.write("no account name in this content\n")
+    # the symlink layer: the name only in a link's target text (the link dangles)
+    os.symlink("/home/%s/lnk" % u, os.path.join(pos, "link.lnk"))
+    with zipfile.ZipFile(os.path.join(pos, "doc.docx"), "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("word/document.xml", "<w:t>/home/%s/a</w:t>" % u)
-    with open(os.path.join(pos, "log.gz"), "wb") as f:
-        f.write(gzip.compress(("/home/%s/b\n" % u).encode()))
+    data = ("/home/%s/b\n" % u).encode() * 4
+    for name, blob in (("log.gz", gzip.compress(data)), ("log.xz", lzma.compress(data)),
+                       ("log9.bz2", bz2.compress(data, 9)), ("log1.bz2", bz2.compress(data, 1)),
+                       ("log.zst", _zstd.compress(data) if _zstd else b"")):
+        with open(os.path.join(pos, name), "wb") as f:
+            f.write(blob)
     con = sqlite3.connect(os.path.join(pos, "t.db"))
     con.execute("create table t (v text)")
     con.execute("insert into t values (?)", ("/home/%s/c" % u,))
     con.commit()
     con.close()
-    body = "BT /F1 12 Tf 10 50 Td (/home/%s/pdfpath) Tj ET" % u
-    objs = ["<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 100] /Contents 4 0 R "
-            "/Resources << /Font << /F1 5 0 R >> >> >>",
-            "<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body),
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"]
-    out = "%PDF-1.4\n"
-    offs = []
-    for i, o in enumerate(objs, 1):
-        offs.append(len(out))
-        out += "%d 0 obj\n%s\nendobj\n" % (i, o)
-    x = len(out)
-    out += "xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
-    out += "".join("%010d 00000 n \n" % o for o in offs)
-    out += "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
-    with open(os.path.join(pos, "doc.pdf"), "w", encoding="latin-1") as f:
-        f.write(out)
+    font = b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"
+    page = (b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 100] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>")
+    body = ("BT /F1 12 Tf 10 50 Td (/home/%s/pdfpath) Tj ET" % u).encode()
+    write_pdf(os.path.join(pos, "doc.pdf"), [
+        b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>", page,
+        b"<< /Length %d >>\nstream\n" % len(body) + body + b"\nendstream", font])
+    # the name only inside a Flate stream that no page draws: only the
+    # pdf-inflated layer can see it
+    hidden = zlib.compress(("<x:path>/home/%s/meta</x:path>" % u).encode(), 9)
+    clean = b"BT /F1 12 Tf 10 50 Td (nothing here) Tj ET"
+    write_pdf(os.path.join(pos, "meta.pdf"), [
+        b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>", page,
+        b"<< /Length %d >>\nstream\n" % len(clean) + clean + b"\nendstream", font,
+        b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(hidden) + hidden + b"\nendstream"])
     with open(os.path.join(neg, "golden_false.md"), "w", encoding="utf-8") as f:
         f.write("/home/USER/Projects/x -home-USER-P ~USER/x USER@host\n"
-                "%s/vasic forge handle; package net.%s.factory; user:%s\n" % (u, u, u))
+                "%s/vasic forge handle; package net.%s.factory; user:%s\n"
+                "Accepted publickey for %s from 10.0.0.2 port 22\n"
+                "-rw-r--r-- 1 %s %s 10 Dec 1 x\n" % (u, u, u, u, u, u))
     print("FIXTURES pos=%d neg=1" % len(os.listdir(pos)))
     return 0
 
@@ -452,64 +696,85 @@ def cmd_mask_files(args, sc):
     i = 0
     while i < len(args):
         if args[i] == "--root":
-            root = args[i + 1]; i += 2
+            root = value(args, i); i += 2
         elif args[i] == "--exclusions":
-            excl = args[i + 1]; i += 2
+            excl = value(args, i); i += 2
+        elif args[i].startswith("--"):
+            raise Usage("unknown option " + args[i])
         else:
             files.append(args[i]); i += 1
     globs = load_exclusions(excl)
     total = 0
+    top = os.path.realpath(root)
     for rel in files:
         if excluded(rel, globs):
-            print("SKIP-EXCLUDED " + rel)
+            print("SKIP-EXCLUDED " + sc.safe(rel))
             continue
         p = os.path.join(root, rel)
+        # a symlink's blob is its target text (fix it by hand), and a linked
+        # parent directory leads out of the tree
+        if os.path.islink(p):  # never write through a link
+            print("SKIP-SYMLINK " + sc.safe(rel))
+            continue
+        real = os.path.realpath(p)
+        if real != top and not real.startswith(top.rstrip(os.sep) + os.sep):
+            print("SKIP-OUTSIDE-ROOT " + sc.safe(rel))
+            continue
         with open(p, "rb") as f:
             buf = f.read()
         try:
             text = buf.decode("utf-8")
         except UnicodeDecodeError:
-            print("SKIP-NOT-UTF8 " + rel)
+            print("SKIP-NOT-UTF8 " + sc.safe(rel))
             continue
         new, n = sc.mask_text(text)
         if n:
-            with open(p, "wb") as f:
+            # O_NOFOLLOW: a link swapped in after the check above is refused
+            # (ELOOP), never written through
+            fd = os.open(p, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
+            with os.fdopen(fd, "wb") as f:
                 f.write(new.encode("utf-8"))
             total += n
-            print("MASKED %d %s" % (n, rel))
+            print("MASKED %d %s" % (n, sc.safe(rel)))
     print("TOTAL-MASKED %d" % total)
     return 0
 
 
 def cmd_mask_db(args, sc):
-    if not args:
-        return 64
+    if not args or args[0].startswith("--"):
+        raise Usage("mask-db needs a database path")
     db = args[0]
     skip = set()
     i = 1
     while i < len(args):
         if args[i] == "--skip":
-            skip.add(args[i + 1]); i += 2
+            skip.add(value(args, i)); i += 2
         else:
-            return 64
+            raise Usage("unknown option " + args[i])
     con = sqlite3.connect(db)
+    tabs = {r[0] for r in con.execute("select name from sqlite_master where type='table'")}
+    if {"items", "item_history"} <= tabs:
+        con.close()
+        raise Blind("refusing a workable-items database: its history rows are append-only "
+                    "and only the engine writes it (use workable-items correct-history-evidence "
+                    "or update)")
     con.isolation_level = None
     con.execute("BEGIN")
     total = 0
     try:
-        tabs = [r[0] for r in con.execute(
-            "select name from sqlite_master where type='table' and name not like 'sqlite_%'")]
-        for t in tabs:
-            cols = [r[1] for r in con.execute('pragma table_info("%s")' % t)]
+        for t in sorted(x for x in tabs if not x.startswith("sqlite_")):
+            cols = [r[1] for r in con.execute('pragma table_info("%s")' % t.replace('"', '""'))]
             for c in cols:
                 if "%s.%s" % (t, c) in skip:
                     continue
-                for rid, v in con.execute('select rowid, "%s" from "%s"' % (c, t)).fetchall():
+                q = 'select rowid, "%s" from "%s"' % (c.replace('"', '""'), t.replace('"', '""'))
+                for rid, v in con.execute(q).fetchall():
                     if not isinstance(v, str):
                         continue
                     new, n = sc.mask_text(v)
                     if n:
-                        con.execute('update "%s" set "%s"=? where rowid=?' % (t, c), (new, rid))
+                        con.execute('update "%s" set "%s"=? where rowid=?' % (
+                            t.replace('"', '""'), c.replace('"', '""')), (new, rid))
                         total += n
                         print("MASKED %d %s.%s rowid=%s" % (n, t, c, rid))
         con.execute("COMMIT")
@@ -523,9 +788,9 @@ def cmd_mask_db(args, sc):
 
 
 def main(argv):
-    if not argv:
+    if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
-        return 64
+        return 64 if not argv else 0
     cmd, rest = argv[0], argv[1:]
     try:
         sc = Scanner(resolve_user())
@@ -534,8 +799,8 @@ def main(argv):
             for b in bad:
                 print("NEEDLE-FAIL " + b, file=sys.stderr)
             raise Blind("control needles misbehaved")
-        print("NEEDLES PASS forms=%d (positive per form, negative fake-name, golden-FALSE)"
-              % len(FORM_NAMES))
+        print("NEEDLES PASS forms=%d (positive per form and layer, negative fake-name, "
+              "golden-FALSE)" % len(FORM_NAMES))
         if cmd == "selftest":
             return 0
         if cmd == "scan":
@@ -546,10 +811,15 @@ def main(argv):
             return cmd_mask_files(rest, sc)
         if cmd == "mask-db":
             return cmd_mask_db(rest, sc)
-        print("usage: see --help", file=sys.stderr)
+        raise Usage("unknown command " + cmd)
+    except Usage as u:
+        print("USAGE " + str(u) + " (see --help)", file=sys.stderr)
         return 64
     except Blind as b:
         print("BLIND " + str(b), file=sys.stderr)
+        return 2
+    except Exception as ex:  # an unexpected error is never a verdict
+        print("BLIND unexpected %s" % type(ex).__name__, file=sys.stderr)
         return 2
 
 

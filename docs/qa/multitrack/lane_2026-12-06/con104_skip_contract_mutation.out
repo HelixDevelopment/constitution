@@ -1,0 +1,9 @@
+mutant written: 497 bytes replaced by 77
+=== fixed subject (expect 77 + SKIP reason=...) ===
+fixed: rc=77 last=[SKIP reason=topology_unsupported]
+=== mutant subject, FATAL 91 restored (expect 91) ===
+mutant: rc=91 last=[FATAL: RB-05 mock not found: /tmp/con104mut.GQoyld/fakeproj/scripts/multitrack/rb05_fixtures/mock_claude.sh]
+=== the REAL runner judge() on both ===
+judge(fixed  rc=77 ) -> SKIP reason=topology_unsupported via=exit-code
+judge(mutant rc=91 ) -> FAIL reason=rc_91 via=exit-code
+SCRATCH=/tmp/con104mut.GQoyld
