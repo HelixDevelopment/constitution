@@ -9,13 +9,17 @@ links) with the other non-link carriers and the other CommonMark link forms.
 What counts as a link (each form is a case in the paired mutation test):
   * inline links `[t](dest)`, with an optional title in "...", '...' or (...),
     and the angle-bracket destination `[t](<dest with spaces>)`;
-  * reference definitions `[label]: dest` (up to 3 leading spaces);
-  * HTML anchors `<a href="dest">` (any case, either quote, or unquoted).
+  * reference definitions `[label]: dest` (up to 3 leading spaces), counted
+    only when the label is used as [text][label], [label][] or [label];
+  * HTML anchors `<a href="dest">` (any case, either quote, or unquoted; the
+    attribute must be `href` itself, so `data-href` is not read).
 What is NOT a link (carriers, §11.4.201(7)(a)):
   * anything inside a fenced code block (``` or ~~~, closed by the same
     character with at least the opening length);
   * anything inside an HTML comment `<!-- ... -->` (may span lines);
-  * anything inside an inline code span (`...`).
+  * anything inside an inline code span (`...`); a span never crosses a blank
+    line, so a lone backtick cannot hide a later paragraph;
+  * a footnote definition `[^n]: dest` and an unused reference definition.
 Target normalisation: the fragment (#...) and query (?...) are dropped, the
 destination is percent-decoded, an external scheme (`x:`) or a pure in-page
 anchor is skipped, a leading `/` means repository-root relative.
@@ -23,7 +27,9 @@ anchor is skipped, a leading `/` means repository-root relative.
 Known limits (stated, not hidden, §11.4.6): indented (4-space) code blocks are
 not stripped, because list continuation lines use the same indent; a
 destination containing a balanced `(...)` pair is not read; a reference
-definition whose destination is on the next line is not read.
+definition whose destination is on the next line is not read; a shortcut
+reference is matched by label text alone, so a bracketed word equal to a
+defined label (for example inline link text) counts as a use.
 
 API:
   targets(text) -> list[str]            raw targets, carriers stripped
@@ -40,13 +46,16 @@ import urllib.parse
 
 _FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
-_CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)", re.S)
+# a code span never crosses a blank line (it lives in one paragraph)
+_CODE_SPAN = re.compile(r"(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)", re.S)  # MUT:codespan-para
 _INLINE = re.compile(
     r"\]\(\s*(<[^<>\n]*>|[^\s()<>]+)"
     r"(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^()\n]*\)))?\s*\)"
 )
-_REFDEF = re.compile(r"^ {0,3}\[[^\]\n]+\]:[ \t]*(<[^<>\n]*>|\S+)", re.M)
-_HREF = re.compile(r"<a\s[^>]*?\bhref\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
+# a footnote definition `[^1]: ...` is not a link definition
+_REFDEF = re.compile(r"^ {0,3}\[(?!\^)([^\]\n]+)\]:[ \t]*(<[^<>\n]*>|\S+)", re.M)  # MUT:footnote
+_BRACKET = re.compile(r"\[([^\[\]\n]+)\]")
+_HREF = re.compile(r"<a\s[^>]*?(?<=\s)href\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)  # MUT:href-ws
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 
 
@@ -73,11 +82,19 @@ def strip_carriers(text):
     return text
 
 
+def _label(s):
+    return " ".join(s.split()).lower()
+
+
 def targets(text):
     text = strip_carriers(text)
     found = [m.group(1) for m in _INLINE.finditer(text)]  # MUT:dotslash
+    # a definition renders a link only where its label is used ([t][label],
+    # [label][] or [label]); labels match case-insensitively, whitespace folded
+    used = {_label(m.group(1)) for m in _BRACKET.finditer(_REFDEF.sub("", text))}
     for m in _REFDEF.finditer(text):
-        found.append(m.group(1))  # MUT:refdef
+        if _label(m.group(1)) not in used: continue  # MUT:refdef-used
+        found.append(m.group(2))  # MUT:refdef
     for m in _HREF.finditer(text):
         found.append(m.group(1).strip("\"'"))
     return found
@@ -107,10 +124,12 @@ def dir_readme(path):
 
 _SAMPLE = (
     "[a](a.md) [b](./b.md \"t\") [c](<c d.md>) [e](e%20f.md#x)\n"
-    "[ref]: g.md\n<a href='h.md'>h</a> [ext](https://x.invalid/y.md)\n"
+    "See [ref].\n\n[ref]: g.md\n<a href='h.md'>h</a> [ext](https://x.invalid/y.md)\n"
+    "[unused]: u.md\n[^1]: n.md\n<a data-href='dh.md'>x</a>\n"
+    "lone ` tick\n\n[k](k.md) and ` later\n"
     "```\n[no](fence.md)\n```\n<!-- [no](comment.md) -->\n`[no](span.md)`\n"
 )
-_SAMPLE_WANT = {"a.md", "b.md", "c d.md", "e f.md", "g.md", "h.md"}
+_SAMPLE_WANT = {"a.md", "b.md", "c d.md", "e f.md", "g.md", "h.md", "k.md"}
 
 
 def self_test():

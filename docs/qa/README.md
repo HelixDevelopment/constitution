@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 24
-**Last modified:** 2026-12-09T14:28:16Z
+**Revision:** 25
+**Last modified:** 2026-12-09T16:30:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**375 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**376 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 126 are such README.md
-files, leaving 249 content documents. 2026-12-09 (doc-links round 2): re-measured on the tree of commit
+files, leaving 250 content documents (2026-12-09 doc-links round 3: +1, the follow-ups list below). 2026-12-09 (doc-links round 2): re-measured on the tree of commit
 `6582df3e` with the rule above, 375 `.md` / 126 README.md; the 367 / 124 stated before were stale; control
 needle: a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
 the skill-frontmatter vehicle): re-measured with the rule above on the merged tree; main held 366 `.md` / 124
@@ -901,6 +901,10 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [CodeGraph/Lumen wiring audit and measurements](codegraph_lumen_2026-12-05/README.md)
 - [Apply steps](codegraph_lumen_2026-12-05/APPLY.md)
 - [Measurements](codegraph_lumen_2026-12-05/MEASUREMENTS.md)
+
+## Doc-links vehicle follow-ups
+
+- [Doc-links vehicle: follow-ups to file (review rounds 1 and 2)](doclinks_followups_2026_12_09.md)
 
 ## Documents not reached from this index before 2026-12-09
 

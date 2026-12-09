@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T14:29:24Z |
+| Last modified | 2026-12-09T16:30:00Z |
 | Status | active |
 
 ## Overview
@@ -15,8 +15,13 @@ blocks, HTML comments and inline code spans, and resolves a target to a reposito
 ## Forms read
 
 - inline links `[t](dest)` with an optional title, and `[t](<dest with spaces>)`;
-- reference definitions `[label]: dest`;
-- HTML anchors `<a href="dest">`.
+- reference definitions `[label]: dest`, only when the label is used as `[text][label]`, `[label][]` or
+  `[label]` (case-insensitive); an unused definition and a footnote definition `[^n]: dest` render no link
+  and are not read;
+- HTML anchors `<a href="dest">` (the attribute must be `href` itself: `data-href` is not read).
+
+Carriers: fenced code (closed only by a fence of the same character and at least the opening length),
+HTML comments, and inline code spans; a code span never crosses a blank line.
 
 Fragments and queries are dropped, the target is percent-decoded, external schemes and in-page anchors are
 skipped, and a leading `/` means repository-root relative.
@@ -24,7 +29,10 @@ skipped, and a leading `/` means repository-root relative.
 ## Known limits
 
 Indented (4-space) code blocks are not stripped; a destination containing a balanced `(...)` pair is not
-read; a reference definition whose destination is on the next line is not read.
+read; a reference definition whose destination is on the next line is not read; a shortcut reference is
+matched by label text alone, so a bracketed text equal to a defined label (for example the text of an
+inline link) counts as a use. A census of the real `docs/` tree on 2026-12-09 (review round 2) found 0
+instances of the first three forms, each zero backed by a control needle.
 
 ## Control needle
 

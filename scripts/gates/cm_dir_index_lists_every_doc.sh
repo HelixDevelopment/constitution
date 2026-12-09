@@ -15,8 +15,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # case) in the subtree, symbolic links included (a dangling one is reported as
 # DIRINDEX-DANGLING and counted). Directory symlinks are not descended.
 # Links are read by scripts/lib/md_links.py (inline links with titles, angle
-# brackets, reference definitions, HTML <a href>, percent-encoding; fenced
-# code, HTML comments and code spans are not links).
+# brackets, used reference definitions, HTML <a href>, percent-encoding;
+# fenced code, HTML comments, code spans, unused and footnote definitions are
+# not links). --quiet keeps the orphan lines when the verdict is BLIND.
 #
 # Usage: cm_dir_index_lists_every_doc.sh [--root <dir>] [--quiet] [-h|--help]
 # Output: `DIRINDEX-ORPHAN<TAB><index><TAB><doc>` per unreached member,
@@ -39,7 +40,7 @@ while [ $# -gt 0 ]; do
     --root) [ $# -ge 2 ] && [ -n "$2" ] || usage  # MUT:arity
             root="$2"; root_set=1; shift 2 ;;
     --quiet) quiet=1; shift ;;
-    -h|--help) sed -n '3,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "CM-DIR-INDEX-LISTS-EVERY-DOC: unknown argument '$1'" >&2; usage ;;
   esac
 done
