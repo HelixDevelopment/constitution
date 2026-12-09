@@ -19,6 +19,8 @@ Types: `Added`, `Changed`, `Fixed`, `Removed`, `Security`
 ### Security
 
 - Every git process of the detection region runs with `-c safe.bareRepository=explicit -c core.fsmonitor=false` and an environment that keeps only `GIT_CEILING_DIRECTORIES` and `GIT_DISCOVERY_ACROSS_FILESYSTEM` of the `GIT_*` variables (SPEC 5.3.3, "How git is asked"). The audit's bound HEAD is read through the same seam (`HEAD^{commit}`), so a bare repository planted at the binding or an exported `GIT_DIR` can no longer forge the reported HEAD (review r3 F1).
+- The git environment also sets `GIT_NO_LAZY_FETCH=1`: in a partial clone, reading the HEAD commit or a sparse index no longer fetches a missing object from the promisor remote, which ran the command the repository's configuration names (`remote.<name>.uploadpack`). Needs git 2.44 or later; an older git ignores the variable (review r5 NEW-A).
+- A vendored binding is not owned when the anchor's index holds a gitlink at its path or at a parent directory (an uninitialised submodule slot), and a gitlink's path is read exactly (everything after the entry's first tab); before, a plain triad planted in a submodule slot, or a gitlink whose path ended in a tab and the binding path, could bind (review r5 NEW-B, NEW-C). An anchor index git cannot read now makes a vendored binding `missing` (SPEC 5.3.3, known limits).
 
 ---
 
