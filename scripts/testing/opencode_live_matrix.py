@@ -10,14 +10,17 @@ fail); flow-based tests (OC-08, OC-10) also run a live negative control per iter
 Records carry §11.4.289(D) identity: realpath + sha256 of the binary, version output, the pid + /proc exe
 realpath/sha256 of the answering process, AND the producing command + every OC_* override + resolved paths
 (identity.run_context). live_evidence is DERIVED FROM THE RESOLVED TARGET (class A): the child environment is BUILT from an
-allowlist (PATH, LANG, LC_*, TERM, COLORTERM, NO_COLOR, TZ, USER, LOGNAME, SHELL, TMPDIR, XDG_*); every other ambient name
-(OPENCODE_*, LD_*, NODE_*, BUN_*, proxies, SSL_*, ...) is DROPPED and recorded by name. HOME is always set (passwd home, or the
-fixture under OC_HOME, which also pins every XDG_*_HOME). live_evidence is false when ANY of these holds: an OC_* target knob is
+allowlist (PATH, LANG, LC_*, TERM, COLORTERM, NO_COLOR, TZ, USER, LOGNAME, SHELL, TMPDIR, the four XDG_*_HOME, XDG_RUNTIME_DIR);
+every other ambient name (OPENCODE_*, LD_*, NODE_*, BUN_*, proxies, SSL_*, XDG_CONFIG_DIRS, XDG_DATA_DIRS, ...) is DROPPED and
+recorded by name. HOME is always set (passwd home, or the fixture under OC_HOME, which also pins every XDG_*_HOME and drops
+XDG_RUNTIME_DIR). live_evidence is false when ANY of these holds: an OC_* target knob is
 present (an empty value too; the five knobs without a default fallback refuse an empty value), the child HOME is not the passwd
-home, an XDG_* is not the account default, an OPENCODE_* reached the child env, a driver-side input is present (LD_*, OPENSSL_*,
+home, an XDG_*_HOME or XDG_RUNTIME_DIR is not the account default (an EMPTY value counts as not default: fail-closed, how the
+binary reads an empty value is UNCONFIRMED), an OPENCODE_* reached the child env, a driver-side input is present (LD_*, OPENSSL_*,
 SSL_CERT_FILE/DIR, SSLKEYLOGFILE, HOSTALIASES, RES_OPTIONS, LOCALDOMAIN, GCONV_PATH, PYTHON* unless -I), or OC-02C's host is a
 static /etc/hosts entry (that record only). PATH passes and is recorded as a sha256 + entry count. A project config
-(opencode.json / opencode.jsonc / .opencode) in the private child working directory or any ancestor REFUSES the run (exit 4).
+(opencode.json / opencode.jsonc / .opencode) in the private child working directory or any ancestor REFUSES the run (exit 4);
+the same check runs again after every iteration, and a config that appeared makes that record BLIND (project_config_appeared).
 Evidence: <OC_EVID_DIR | docs/qa/opencode_live/<UTC>>/<id>.json, <id>.iterN.raw, SHA256SUMS, summary.json ({verdicts, run})
 
 Env, TARGET-redirecting (recorded, live_evidence=false): OC_BIN OC_EXPECT_VERSION OC_HOME OC_API_PATH OC_ROOT OC_SKILLS_SRC
@@ -83,8 +86,9 @@ EXPECT_VER = os.environ.get("OC_EXPECT_VERSION", "2.3.2")
 HOME = pathlib.Path(os.environ.get("OC_HOME") or REAL_HOME)
 XDG_DEFAULTS = {"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share", "XDG_CACHE_HOME": ".cache", "XDG_STATE_HOME": ".local/state"}
 # Class A, decided input table (F2). The child environment is BUILT from this allowlist; every other ambient name is DROPPED
-# (recorded by name only). Allowlisted names either cannot move the target (ENV_PASS) or are target inputs checked against the
-# account default (XDG_*: redirect when not default). HOME is always set by the driver. Nothing named OPENCODE_* passes.
+# (recorded by name only). Allowlisted names either cannot move the target (ENV_PASS, LC_*) or are target inputs checked against
+# the account default (the four XDG_*_HOME and XDG_RUNTIME_DIR: redirect when not default; every other XDG_* name, e.g.
+# XDG_CONFIG_DIRS / XDG_DATA_DIRS, is dropped). HOME is always set by the driver. Nothing named OPENCODE_* passes.
 ENV_PASS = frozenset({"PATH", "LANG", "LANGUAGE", "TERM", "COLORTERM", "NO_COLOR", "TZ", "USER", "LOGNAME", "SHELL", "TMPDIR"})
 ENV_PASS_PREFIXES = ("LC_",)
 ENV_XDG = tuple(XDG_DEFAULTS) + ("XDG_RUNTIME_DIR",)
@@ -97,13 +101,15 @@ _OC_HOME_SET = "OC_HOME" in os.environ
 
 def child_env_base(environ=None) -> dict:
     """The allowlisted part of the child environment (no token, no extras). With OC_HOME every XDG_*_HOME is pinned to the
-    fixture HOME's defaults (F11), so no ambient XDG value reaches a fixture run."""
+    fixture HOME's defaults (F11) and the ambient XDG_RUNTIME_DIR is DROPPED (G6: the operator's /run/user/<uid> is never
+    shared with a fixture run; it is then listed in dropped_names), so no ambient XDG value reaches a fixture run."""
     src = os.environ if environ is None else environ
     env = {k: v for k, v in src.items() if k in ENV_PASS or k.startswith(ENV_PASS_PREFIXES) or k in ENV_XDG}
     env["HOME"] = str(HOME)
     if _OC_HOME_SET:
         for k, d in XDG_DEFAULTS.items():
             env[k] = str(HOME / d)
+        env.pop("XDG_RUNTIME_DIR", None)
     return env
 
 
@@ -125,13 +131,26 @@ ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # F4: ONE credential-shape table. clean() redacts every match; has_credential() (the MCP command-line detector) is True when
 # ANY shape matches. Both read this table, so nothing the detector flags can pass clean() unredacted (and vice versa).
 # Each entry: (name, regex). Group 1, when present, is the kept prefix; the rest of the match is replaced.
+# G1 (round 3): every rule of the previous redactor (5e4c41c2 / 3b639a65: `password\s+\S+`, `bearer\s+\S+`,
+# `(api-key|token|secret|authorization)[=:]\S+`, URL userinfo, sk-/ghp_/xox and 40-char tokens) is a SUBSET of a row here; the units
+# check it with that redactor embedded verbatim (characterization corpus, §11.4.243).
 _KEYS = r"(?:passw(?:or)?d|passwd|pass|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credentials?|auth(?:orization)?)"
+# the value after a kept prefix: up to the closing quote when the prefix ended with a quote, else every non-space character
+# (the old `\S+`, so a value holding `,` `}` `'` is removed whole)
+_VAL = r"(?:(?<=\")[^\"\r\n]+|(?<=')[^'\r\n]+|[^\s\"']\S*)"
+# key word, whitespace, value (no `=`/`:`, no leading dash): `password X` anywhere in a word (the old rule had no boundary),
+# the shorter words only at a word start with optional `xx_` / `xx-` / `xx.` segments (DB_PASS, client_secret, x-api-key)
+_SPACE_KEYS = (r"(?:passw(?:or)?d|(?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_.-])*"
+               r"(?:pass|pwd|secret|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credentials?))")
 CRED_SHAPES = (
     ("pem_private_key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
-    ("url_userinfo", r"(://[^/\s:@]*:)[^@\s/]+(?=@)"),
+    ("url_userinfo", r"(://[^/\s:@]*:)[^@\s]+(?=@)"),
     ("auth_scheme", r"((?:authorization|proxy-authorization)\s*[=:]\s*[\"']?\s*(?:basic|bearer|digest|token|negotiate)?\s*)[^\s\"',}]+"),
-    ("scheme_value", r"(\b(?:basic|bearer|digest|negotiate)\s+)[A-Za-z0-9._~+/=-]{4,}"),
-    ("key_assign", r"([A-Za-z0-9_.-]*" + _KEYS + r"[\"']?\s*[=:]\s*[\"']?)[^\s\"',}]+"),
+    ("scheme_value", r"(\b(?:basic|digest|negotiate)\s+)[A-Za-z0-9._~+/=-]{4,}"),
+    ("bearer_value", r"(bearer\s+[\"']?)" + _VAL),
+    ("key_space_value", r"(" + _SPACE_KEYS + r"\s+[\"']?)(?![=:])" + _VAL),     # `secret = x` is key_assign's: `=` is never the value
+    ("identified_by", r"(\bidentified\s+by\s+[\"']?)" + _VAL),
+    ("key_assign", r"([A-Za-z0-9_.-]*" + _KEYS + r"[\"']?\s*[=:]\s*[\"']?)" + _VAL),
     ("key_flag_value", r"((?<![A-Za-z0-9])--?[A-Za-z0-9_-]*" + _KEYS + r"\s+)(?!-)[^\s\"',}]+"),
     ("short_p_attached", r"((?<!\S)-p)(?=[^\s-])\S+"),
     ("known_token", r"\b(?:sk-|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[a-z]-|AIza)[A-Za-z0-9_-]{16,}"),
@@ -1204,6 +1223,10 @@ def execute(tid, evid, ident, ctx):
                     v, obs, detail = BLIND, "cleanup_failed", f"{EXTRA['cleanup']['remaining']} process(es) carrying this iteration's token survived TERM+KILL: " + detail
                 elif not control:
                     v, obs, detail = BLIND, "cleanup_instrument_blind", "the token scan did not see the control canary carrying this iteration's token: " + detail
+                appeared = cwd_project_configs(CWD) if CWD else []     # N5: the F9 ancestor check, re-run after EVERY iteration
+                if appeared:
+                    EXTRA["project_configs_appeared"] = appeared
+                    v, obs, detail = BLIND, "project_config_appeared", "a project config became reachable from the child cwd during this iteration: " + detail
                 obs = clean(obs)
                 raw = evid / f"{tid}.iter{i}.raw"; raw.write_text(obs + "\n")
                 h = hashlib.sha256(obs.encode()).hexdigest()

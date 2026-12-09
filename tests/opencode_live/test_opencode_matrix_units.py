@@ -20,10 +20,11 @@ Processes spawned here are our own short `sleep` / python children; the cleanup 
 the random token this file generated.
 """
 from __future__ import annotations
-import ast, importlib.util, io, json, os, pathlib, pwd, signal, subprocess, sys, tempfile, time
+import ast, hashlib, http.server, importlib.util, io, json, os, pathlib, pwd, re, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
-FENCE = HERE / "fixtures/fence.py"
+FENCE = pathlib.Path(os.environ.get("OCM_FENCE") or HERE / "fixtures/fence.py")   # OCM_FENCE: a mutated fence copy (unit_mutants)
 DRV = pathlib.Path(os.environ.get("OCM_DRV") or (sys.argv[1] if len(sys.argv) > 1 else HERE.parents[1] / "scripts/testing/opencode_live_matrix.py"))
 RESULTS: list = []
 SCRATCH = pathlib.Path(tempfile.mkdtemp(prefix="ocu-scratch."))
@@ -370,7 +371,10 @@ SHAPE_SAMPLES = {                                            # each sample leaks
     "pem_private_key": f"-----BEGIN RSA PRIVATE KEY-----\nMIIE{S}body\n-----END RSA PRIVATE KEY-----",
     "url_userinfo": f"redis://:{S}@h:6379/0",
     "auth_scheme": f"Authorization: Token {S}",
-    "scheme_value": f"X-Upstream: Bearer {S}",
+    "scheme_value": f"X-Upstream: Basic {S}",
+    "bearer_value": f"X-Upstream: Bearer {S}",
+    "key_space_value": f"DB_PASSWORD {S}",
+    "identified_by": f"CREATE USER u IDENTIFIED BY '{S}'",
     "key_assign": f"PGPASSWORD={S}",
     "key_flag_value": f"--token {S}",
     "short_p_attached": f"mysql -p{S}",
@@ -380,9 +384,14 @@ SHAPE_SAMPLES = {                                            # each sample leaks
     "long_token": S + "b" * 38,
 }
 MORE_POS = [f"--password={S}", f'{{"password": "{S}"}}', f"passwd={S}", f"DB_PASS={S}", f"--db-password={S}", f"postgresql://u:{S}@h/db",
-            f"Authorization: Basic {S}==", "sk-" + S + "a" * 30, f"api_key: {S}", f"-p{S}"]
+            f"Authorization: Basic {S}==", "sk-" + S + "a" * 30, f"api_key: {S}", f"-p{S}",
+            # G1 (round-2 review samples): the old `password\s+\S+` rule and its siblings
+            f"password {S}", f"Password {S}", f"using password {S}", f"DB_PASSWORD {S}", f"mypassword {S}", f"pass {S}", f"pwd {S}",
+            f"client_secret = {S}", f"secret = {S}", f"API_KEY = {S}", f"x-api-key: {S}", f"x-api-key {S}", f"IDENTIFIED BY {S}",
+            f"identified by '{S}'", f"bearer {S}", f"token : {S}"]
 NEG = ["python3 server.py --port 8080 --verbose", "npx -y @modelcontextprotocol/server-filesystem /tmp/data", "opencode v2.3.2",
-       "--max-tokens 100", "mysql -p 3306 -h db", "https://example.com/path?x=1", "token count 5"]
+       "--max-tokens 100", "mysql -p 3306 -h db", "https://example.com/path?x=1", "token count 5",
+       "the bypass is closed", "passed 12 checks", "a passwordless login", "compass 3 points"]
 
 
 def has(s):
@@ -397,6 +406,72 @@ for i, s in enumerate(MORE_POS):
 guarded("F4_R16_long_sk_token_redacted", lambda: "a" * 20 not in D.clean("key sk-" + "a" * 40) and has("sk-" + "a" * 40))
 guarded("F4_benign_negative_control", lambda: all(D.clean(s) == s and not has(s) for s in NEG))
 guarded("F4_detector_equals_redactor", lambda: all(has(s) == (D.clean(s) != s) for s in list(SHAPE_SAMPLES.values()) + MORE_POS + NEG))
+
+# ---- G1 (round 3): characterization corpus (§11.4.243). The PREVIOUS redactor (3b639a65 lines 75-77) is embedded VERBATIM
+# below; every generated text whose value it fully removed must be fully removed by the new table. Removal is TRACKED per
+# character (each output cell keeps the index of the input character it came from), so a value surviving anywhere in the output,
+# whole or in part, is a failure. Values are fake (zz...).
+OLD_REDACT = [re.compile(p, re.I) for p in (r"(password\s+)\S+", r"(bearer\s+)\S+", r"((?:api[_-]?key|token|secret|authorization)\s*[=:]\s*)\S+",
+                                              r"(://[^/\s:@]+:)[^@\s]+(?=@)")]
+OLD_LONGTOK = re.compile(r"\b(?:sk-|ghp_|xox[a-z]-)[A-Za-z0-9_-]{16,}\b|\b[A-Za-z0-9_-]{40,}\b")
+OLD_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def old_clean(s):
+    s = OLD_ANSI.sub("", s)
+    for r in OLD_REDACT:
+        s = r.sub(r"\1[REDACTED]", s)
+    return OLD_LONGTOK.sub("[REDACTED]", s)
+
+
+def _track(text, steps):
+    """Apply (regex, keep_group1, insert) steps like re.sub, keeping every output character's origin (None = inserted)."""
+    cells = [(c, i) for i, c in enumerate(text)]
+    for rx, keep, ins in steps:
+        s, out, pos = "".join(c for c, _ in cells), [], 0
+        for m in rx.finditer(s):
+            out += cells[pos:m.start()]
+            if keep and rx.groups >= 1 and m.group(1) is not None:
+                out += cells[m.start(1):m.end(1)]
+            out += [(c, None) for c in ins]; pos = m.end()
+        cells = out + cells[pos:]
+    return cells
+
+
+def _removed(text, secret, steps):
+    i = text.index(secret)
+    return not (set(range(i, i + len(secret))) & {o for _, o in _track(text, steps) if o is not None})
+
+
+OLD_STEPS = [(OLD_ANSI, False, "")] + [(r, True, "[REDACTED]") for r in OLD_REDACT] + [(OLD_LONGTOK, False, "[REDACTED]")]
+G1_PRE = ["password ", "Password\t", "PASSWORD  ", "using password ", "DB_PASSWORD ", "mypassword ", "--password ", "bearer ", "Bearer\t",
+          "myBearer ", "X-Upstream: bearer ", "Authorization: Bearer ", "token=", "token : ", "Secret:", "api-key=", "API_KEY = ", "apikey:",
+          "authorization=", "?token=", "x_secret=", "{\"token\":", "secret = ", "password = ", "client_secret = ", "DB_PASS : ", "Secret :",
+          "pwd=", "--api-key ", "-token ", "PRIVATE_KEY=", "access-key: ", "SECRET\t=\t", "Token: ", "bearer\t\t", "--password=", "API-KEY:",
+          "secret= ", "authorization : ", "Authorization:", "x-api-key=", "TOKEN = "]
+G1_VAL = ["zzV1", "zz,V}2", 'zz"V3', "zz'V4", "-zzV5", "zz/V6@x", "zzV7;rm", "zz)V8(", "zz=V9", "zz:V0", "zz\\Va"]
+G1_N = 363                                                   # pinned: a shrinking corpus (or an edited old redactor) is a failure
+
+
+def _g1_corpus():
+    new_steps = [(D.ANSI, False, "")] + [(rx, True, "[REDACTED]") for _, rx in D.CRED_RES]
+    n = bad = 0
+    for p in G1_PRE:
+        for v in G1_VAL:
+            t = p + v + " tail"
+            if t.count(v) != 1 or not _removed(t, v, OLD_STEPS):
+                continue
+            n += 1
+            ok = (_removed(t, v, new_steps) and "".join(c for c, _ in _track(t, new_steps)) == D.clean(t)
+                  and "".join(c for c, _ in _track(t, OLD_STEPS)) == old_clean(t))
+            bad += not ok
+    print(f"INFO G1 corpus: {n} old-redacted texts, {bad} not removed by the new table")
+    return n == G1_N and bad == 0
+
+
+guarded("G1_old_redactor_subset_of_new_table_corpus", _g1_corpus)
+guarded("G1_tracker_positive_control_sees_survivor", lambda: not _removed("hello zzFAKEzz tail", "zzFAKEzz", OLD_STEPS)
+        and not _removed("x zzAB tail", "zzAB", [(re.compile("AB"), False, "")]) and _removed("password zzFAKEzz tail", "zzFAKEzz", OLD_STEPS))
 
 # ======================= class B: protocol responses parsed, not substring-matched =======================
 INIT = {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {}}}
@@ -429,6 +504,23 @@ guarded("B_R14_byte_bound_stops_before_late_result", lambda: (lambda r: r[0] is 
     IM("text/event-stream", sse(*([BIG] * 520), f"data: {json.dumps(INIT)}\n\n"), time.time() + 60, max_bytes=1 << 20, max_events=10 ** 6)))
 guarded("B_F5_single_huge_line_bounded", lambda: (lambda r: r[0] is None and r[1]["bytes"] <= (1 << 20) + 1)(
     IM("text/event-stream", io.BytesIO(b"data: " + b"z" * (8 << 20)), time.time() + 60, max_bytes=1 << 20)))
+
+
+def _line_of(n):
+    """One SSE data line carrying INIT, padded to EXACTLY n bytes including its newline."""
+    base = "data: " + json.dumps(dict(INIT, pad="")) + "\n"
+    return ("data: " + json.dumps(dict(INIT, pad="p" * (n - len(base)))) + "\n").encode()
+
+
+# G7 (round 3): the two byte-bound sites are NOT equivalent (the round-2 R14 note was wrong). The loop guard stops reading once
+# max_bytes bytes were read; the per-line bound alone would still read ONE more line (up to max_bytes + 1 bytes in total). An
+# event whose data line ends exactly at max_bytes is therefore never dispatched (its terminating blank line is byte max_bytes+1);
+# the same event one byte shorter is (boundary negative control). RM3 (loop guard without the byte condition) dispatches it.
+_MB = 4096
+guarded("B_G7_event_within_max_bytes_dispatched", lambda: len(_line_of(_MB - 1) + b"\n") == _MB and IM(
+    "text/event-stream", io.BytesIO(_line_of(_MB - 1) + b"\n"), time.time() + 5, max_bytes=_MB)[0] is not None)
+guarded("B_G7_loop_guard_stops_at_max_bytes", lambda: len(_line_of(_MB)) == _MB and (lambda r: r[0] is None and r[1]["bytes"] == _MB)(IM(
+    "text/event-stream", io.BytesIO(_line_of(_MB) + b"\n"), time.time() + 5, max_bytes=_MB)))
 
 
 class _StallAfter:
@@ -630,13 +722,13 @@ D.TESTS["ZZ-FAKE"] = ("fake test (units)", _fake_test)
 OK_START = {"ok": True, "remaining": 0}
 
 
-def _exec(start=OK_START, **patch):
+def _exec(start=OK_START, tid="ZZ-FAKE", **patch):
     saved = {k: getattr(D, k) for k in patch}
     for k, v in patch.items():
         setattr(D, k, v)
     try:
         CALLS.clear()
-        return D.execute("ZZ-FAKE", EVID, {}, {"live_evidence": True, "startup_cleanup": dict(start)})
+        return D.execute(tid, EVID, {}, {"live_evidence": True, "startup_cleanup": dict(start)})
     finally:
         for k, v in saved.items():
             setattr(D, k, v)
@@ -670,6 +762,303 @@ def _startup_cleanup():
 
 
 guarded("C_F7_startup_cleanup_has_positive_control", _startup_cleanup)
+
+# ======================= ROUND 3: one killing check per claimed property (G2-G6, N5, N8) =======================
+
+
+class _Init(http.server.BaseHTTPRequestHandler):
+    """Loopback MCP fixture (gate logic, §11.4.289(C)(2)): POST -> the initialize result as JSON; GET -> 200 {}."""
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("content-length") or 0))
+        self._send(json.dumps(INIT).encode())
+
+    def do_GET(self):
+        self._send(b"{}")
+
+    def _send(self, body):
+        self.send_response(200); self.send_header("content-type", "application/json"); self.send_header("content-length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+def _serve(tls=None):
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Init)
+    if tls is not None:
+        srv.socket = tls.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def _stop(srv):
+    srv.shutdown(); srv.server_close()
+
+
+# G2: the /etc/hosts resolver input reaches the record (RM5) and a test redirect makes the record non-live (RM4)
+HFN = D.hosts_file_names                                       # the real parser, pointed at fixture hosts files
+HOSTS_BAD = SCRATCH / "hosts.redirect"; HOSTS_BAD.write_text("127.0.0.1 other.example\n192.0.2.10 localhost  # fixture\n")
+HOSTS_OK = SCRATCH / "hosts.clean"; HOSTS_OK.write_text("127.0.0.1 other.example\n# 192.0.2.10 localhost\n")
+guarded("G2_hosts_parser", lambda: HFN("localhost", HOSTS_BAD) and HFN("LOCALHOST.", HOSTS_BAD) and not HFN("localhost", HOSTS_OK)
+        and not HFN("local", HOSTS_BAD) and not HFN("192.0.2.10", HOSTS_BAD) and not HFN("x", SCRATCH / "no-hosts"))
+
+
+def _t02c_rec(hosts):
+    srv = _serve()
+    try:
+        url = f"http://localhost:{srv.server_address[1]}/mcp"
+        return _exec(tid="OC-02C", declared_server=lambda n: ({"url": url}, "fixture"), hosts_file_names=lambda h, path=None: HFN(h, hosts))
+    finally:
+        _stop(srv)
+
+
+guarded("G2_hosts_entry_makes_record_not_live", lambda: (lambda r: r["verdict"] == D.PASS and r["live_evidence"] is False
+        and r.get("test_redirects") == ["RESOLVER:/etc/hosts"])(_t02c_rec(HOSTS_BAD)))
+guarded("G2_hosts_negative_control_stays_live", lambda: (lambda r: r["verdict"] == D.PASS and r["live_evidence"] is True
+        and "test_redirects" not in r)(_t02c_rec(HOSTS_OK)))
+
+
+def _redir_test():
+    D.EXTRA.setdefault("test_redirects", []).append("ZZ:fixture-redirect")
+    return D.PASS, "redirected ok", "fake"
+
+
+D.TESTS["ZZ-REDIR"] = ("fake redirecting test (units)", _redir_test)
+guarded("G2_any_test_redirect_makes_record_not_live", lambda: (lambda r: r["verdict"] == D.PASS and r["live_evidence"] is False
+        and r["test_redirects"] == ["ZZ:fixture-redirect"])(_exec(tid="ZZ-REDIR")))
+# N5: the F9 ancestor check is re-run after every iteration; a config that appears mid-run makes the record BLIND
+guarded("N5_config_appearing_mid_run_is_BLIND", lambda: (lambda r: r["verdict"] == D.BLIND and _obs(r) == "project_config_appeared"
+        and r["identity"]["project_configs_appeared"] == ["/zz-ocu/opencode.json"])(_exec(cwd_project_configs=lambda d: ["/zz-ocu/opencode.json"])))
+
+# G3 (RM6): driver_env_inputs() WITHOUT ignore_env reads sys.flags; run in fresh interpreters with and without -I (under the fence)
+RM6_PROBE = SCRATCH / "rm6_probe.py"
+RM6_PROBE.write_text("import importlib.util, json, os, sys\nos.environ['OC_HOME'] = sys.argv[2]\n"
+                     "s = importlib.util.spec_from_file_location('d', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+                     "print(json.dumps(m.driver_env_inputs({'PYTHONPATH': '/zz-ocu'})))\n")
+RM6_LOG = SCRATCH / "rm6.fence.log"
+
+
+def _driver_inputs_default(flags):
+    r = subprocess.run([sys.executable, *flags, str(FENCE), str(RM6_PROBE), str(DRV), FIXHOME], capture_output=True, text=True, timeout=120,
+                       env={"PATH": "/usr/bin:/bin", "OCM_FENCE_LOG": str(RM6_LOG)}, cwd=SCRATCH)
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+_NOISO = ["-s"] + (["-P"] if sys.version_info >= (3, 11) else [])
+guarded("G3_RM6_python_env_named_when_not_isolated", lambda: _driver_inputs_default(_NOISO) == ["PYTHONPATH"])
+guarded("G3_RM6_python_env_ignored_under_I", lambda: _driver_inputs_default(["-I"]) == [] and not (RM6_LOG.exists() and RM6_LOG.read_text()))
+
+
+# G3 (RM9): the TLS peer certificate digest is recorded (loopback TLS fixture, throwaway self-signed certificate)
+def _tls_peer_digest():
+    key, crt = SCRATCH / "tls.key", SCRATCH / "tls.crt"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", str(key),
+                    "-out", str(crt), "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"],
+                   check=True, capture_output=True, timeout=60, env={"PATH": "/usr/bin:/bin"})
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); tls.load_cert_chain(crt, key)
+    want = hashlib.sha256(ssl.PEM_cert_to_DER_cert(crt.read_text())).hexdigest()
+    got = {}
+    for scheme, srv in (("https", _serve(tls)), ("http", _serve())):
+        saved, old = D.declared_server, os.environ.get("SSL_CERT_FILE")
+        try:
+            os.environ["SSL_CERT_FILE"] = str(crt)
+            D.declared_server = lambda n, u=f"{scheme}://127.0.0.1:{srv.server_address[1]}/mcp": ({"url": u}, "fixture")
+            D.EXTRA.clear()
+            got[scheme] = (D.t02c()[0], D.EXTRA.get("tls_peer_cert_sha256"))
+        finally:
+            D.declared_server = saved; _stop(srv)
+            if old is None:
+                os.environ.pop("SSL_CERT_FILE", None)
+            else:
+                os.environ["SSL_CERT_FILE"] = old
+    D.EXTRA.clear()
+    return got == {"https": (D.PASS, want), "http": (D.PASS, "none (plain http)")}
+
+
+guarded("G3_RM9_tls_peer_digest_recorded", _tls_peer_digest)
+
+
+# G4 (RM8): the loopback probe never goes through an ambient proxy (a dead proxy: honouring it fails; control: urllib's default does)
+def _closed_port():
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close()
+    return p
+
+
+def _proxy_bypassed():
+    keys = ("http_proxy", "HTTP_PROXY", "no_proxy", "NO_PROXY", "all_proxy", "ALL_PROXY")
+    saved = {k: os.environ.get(k) for k in keys}
+    srv = _serve()
+    try:
+        for k in keys:
+            os.environ.pop(k, None)
+        os.environ["http_proxy"] = os.environ["HTTP_PROXY"] = f"http://127.0.0.1:{_closed_port()}"
+        m = load()                                              # the probe opener is built at import, under the ambient proxy
+        status = m.http_get(srv.server_address[1], "/x")[0]
+        try:
+            urllib.request.build_opener().open(f"http://127.0.0.1:{srv.server_address[1]}/x", timeout=4).close(); control = "reached"
+        except OSError:
+            control = "proxied"
+    finally:
+        _stop(srv)
+        for k, v in saved.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+    return status == 200 and control == "proxied"
+
+
+guarded("G4_RM8_loopback_probe_bypasses_ambient_proxy", _proxy_bypassed)
+
+# G6: under OC_HOME the operator's XDG_RUNTIME_DIR never reaches the child (dropped and named); default runs still pass it
+RT = {"XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}", "PATH": "/bin"}
+guarded("G6_runtime_dir_dropped_under_oc_home", lambda: "XDG_RUNTIME_DIR" not in D.child_env_base(dict(RT))
+        and "XDG_RUNTIME_DIR" in D.run_context(environ=dict(RT), cfg=NOFILE, project_configs=NOCFG)["child_env"]["dropped_names"])
+guarded("G6_negative_control_default_run_passes_runtime_dir",
+        lambda: load(oc_home=False).child_env_base(dict(RT)).get("XDG_RUNTIME_DIR") == RT["XDG_RUNTIME_DIR"])
+# N8 (kept conservative on purpose): an EMPTY XDG value is a redirect (false non-live, never a false live)
+guarded("N8_empty_xdg_is_a_redirect", lambda: D.target_redirects_env(dict(BASE_ENV, XDG_CONFIG_HOME=""), REAL_HOME) == ["XDG_CONFIG_HOME"]
+        and D.target_redirects_env(dict(BASE_ENV, XDG_RUNTIME_DIR=""), REAL_HOME) == ["XDG_RUNTIME_DIR"])
+
+# ======================= G5: a positive control for EVERY fence branch (probes are side-effect free even with the fence off) ======
+PROBE_LOG = SCRATCH / "fence.probes.log"
+EMPTY = SCRATCH / "empty-path"; EMPTY.mkdir()
+
+
+def _probe_lines():
+    return PROBE_LOG.read_text().splitlines() if PROBE_LOG.exists() else []
+
+
+def _refused(fn, kind):
+    """fn() raises PermissionError AND the fence logs exactly one `kind` line (to the probe log, never the main log)."""
+    n0, saved = len(_probe_lines()), os.environ["OCM_FENCE_LOG"]
+    os.environ["OCM_FENCE_LOG"] = str(PROBE_LOG)
+    try:
+        fn(); raised = False
+    except PermissionError:
+        raised = True
+    except OSError:                                          # e.g. FileNotFoundError: the call got past the fence
+        raised = False
+    finally:
+        os.environ["OCM_FENCE_LOG"] = saved
+    lines = _probe_lines()
+    return raised and len(lines) == n0 + 1 and lines[-1].split("\t", 1)[0] == kind
+
+
+def _popen(argv, **kw):                                      # PATH and cwd are an EMPTY dir: nothing can be found or started
+    subprocess.Popen(argv, env={"PATH": str(EMPTY)}, cwd=EMPTY, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw).wait(10)
+
+
+def _closed(kind=socket.SOCK_STREAM, fam=socket.AF_INET):  # a CLOSED socket: connect/send fail with EBADF if the fence lets them by
+    s = socket.socket(fam, kind); s.close()
+    return s
+
+
+def _system(cmd):                                           # os.system ON PURPOSE: it probes the fence's os.system branch (fixed literal)
+    old = os.environ.get("PATH"); os.environ["PATH"] = str(EMPTY)
+    try:
+        os.system(cmd)
+    finally:
+        os.environ.pop("PATH", None)
+        if old is not None:
+            os.environ["PATH"] = old
+
+
+FH = REAL_HOME
+PROBES = [(f"open_state_dir_{i}", (lambda d=d: open(os.path.join(d, "zz-ocu-probe"))), "open") for i, d in enumerate(fence._DIRS)]
+PROBES += [(f"listdir_state_dir_{i}", (lambda d=d: os.listdir(os.path.join(d, "zz-ocu-noexist"))), "os.listdir") for i, d in enumerate(fence._DIRS)]
+PROBES += [
+    ("scandir_state_dir", lambda: os.scandir(os.path.join(fence._DIRS[-1], "zz-ocu-noexist")), "os.scandir"),
+    ("open_claude_prefix_dir", lambda: open(os.path.join(FH, ".claude-zz-ocu-noexist", "x")), "open"),
+    ("open_claude_prefix_file", lambda: open(os.path.join(FH, ".claude.zz-ocu-noexist.json")), "open"),
+    ("popen_opencode", lambda: _popen(["opencode", "--version"]), "subprocess.Popen"),
+    ("popen_claude_star", lambda: _popen(["claude-zz"]), "subprocess.Popen"),
+    ("popen_pi", lambda: _popen(["pi"]), "subprocess.Popen"),
+    ("popen_under_dot_opencode", lambda: _popen([os.path.join(FH, ".opencode/bin/zz-ocu-noexist")]), "subprocess.Popen"),
+    ("popen_wrapper_env", lambda: _popen(["env", "opencode"]), "subprocess.Popen"),
+    ("popen_wrapper_timeout", lambda: _popen(["timeout", "5", "pi"]), "subprocess.Popen"),
+    ("popen_shell_c", lambda: _popen(["sh", "-c", "claude --zz"]), "subprocess.Popen"),
+    ("popen_shell_true", lambda: _popen("pi --zz", shell=True), "subprocess.Popen"),
+    ("popen_shell_lc_cluster", lambda: _popen(["bash", "-lc", "pi --zz"]), "subprocess.Popen"),
+    ("popen_shell_script_under_dot_opencode", lambda: _popen(["sh", os.path.join(FH, ".opencode/bin/zz-ocu-noexist")]), "subprocess.Popen"),
+    ("popen_shell_opt_value_then_script", lambda: _popen(["bash", "-o", "pipefail", os.path.join(FH, ".opencode/bin/zz-ocu-noexist")]),
+     "subprocess.Popen"),
+    ("popen_busybox_applet", lambda: _popen(["busybox", "opencode"]), "subprocess.Popen"),
+    ("posix_spawn_prog", lambda: os.posix_spawn("/nonexistent/zz-ocu/pi", ["pi"], {}), "os.posix_spawn"),
+    ("posix_spawn_wrapped", lambda: os.posix_spawn("/nonexistent/zz-ocu/env", ["env", "opencode"], {}), "os.posix_spawn"),
+    ("execv_prog", lambda: os.execv("/nonexistent/zz-ocu/claude", ["claude"]), "os.exec"),
+    ("os_system", lambda: _system("pi --zz"), "os.system"),
+    ("connect_non_loopback", lambda: _closed().connect(("192.0.2.1", 9)), "socket.connect"),
+    ("connect_ex_non_loopback", lambda: _closed().connect_ex(("192.0.2.1", 9)), "socket.connect"),
+    ("connect_v6_non_loopback", lambda: _closed(fam=socket.AF_INET6).connect(("2001:db8::1", 9, 0, 0)), "socket.connect"),
+    ("sendto_non_loopback", lambda: _closed(socket.SOCK_DGRAM).sendto(b"x", ("192.0.2.1", 9)), "socket.sendto"),
+    ("sendmsg_non_loopback", lambda: _closed(socket.SOCK_DGRAM).sendmsg([b"x"], [], 0, ("192.0.2.1", 9)), "socket.sendmsg"),
+    ("getaddrinfo_name", lambda: socket.getaddrinfo("zz-ocu.invalid", None, flags=socket.AI_NUMERICHOST), "socket.getaddrinfo"),
+    ("getaddrinfo_loopback_lookalike", lambda: fence._hook("socket.getaddrinfo", ("127.evil.example", 80, 0, 0, 0, 0)), "socket.getaddrinfo"),
+    ("gethostbyname", lambda: socket.gethostbyname("192.0.2.1"), "socket.gethostbyname"),
+    ("gethostbyaddr", lambda: fence._hook("socket.gethostbyaddr", ("192.0.2.1",)), "socket.gethostbyaddr"),
+    ("getnameinfo", lambda: socket.getnameinfo(("192.0.2.1", 9), socket.NI_NUMERICHOST | socket.NI_NUMERICSERV), "socket.getnameinfo"),
+]
+for _n, _fn, _kind in PROBES:
+    guarded(f"G5_fence_refuses_{_n}", lambda f=_fn, k=_kind: _refused(f, k))
+
+
+def _fence_allows():
+    """Negative controls: loopback literals, `localhost`, ordinary programs and carriers that only MENTION a name pass, unlogged."""
+    n0, s = len(_probe_lines()), _closed()
+    for ev, a in (("socket.getaddrinfo", ("localhost", 80, 0, 0, 0, 0)), ("socket.getaddrinfo", ("127.0.0.1", 80, 0, 0, 0, 0)),
+                  ("socket.getaddrinfo", ("::1", 80, 0, 0, 0, 0)), ("socket.connect", (s, ("127.0.0.2", 9))),
+                  ("socket.connect", (s, ("::ffff:127.0.0.1", 9, 0, 0))), ("socket.sendto", (s, None)),
+                  ("subprocess.Popen", ("/bin/sh", ["sh", "-c", "pip install x && echo opencode-free"], None, None)),
+                  ("subprocess.Popen", (None, ["python3", "-c", "pass"], None, None)), ("open", (str(SCRATCH / "x"), "r", 0)),
+                  # a shell running a SCRIPT whose DATA arguments name opencode (the OC-10 engine call shape) is not a start of opencode
+                  ("subprocess.Popen", (None, ["bash", str(SCRATCH / "engine.sh"), "--root", "/r", "wire", "--agent", "opencode"], None, None))):
+        fence._hook(ev, a)
+    return len(_probe_lines()) == n0
+
+
+guarded("G5_fence_negative_controls_allowed", _fence_allows)
+
+
+def _guard_is_per_thread():
+    """A hook busy in one thread never lets ANOTHER thread's forbidden open through."""
+    out, saved = [], os.environ["OCM_FENCE_LOG"]
+
+    def other():
+        try:
+            open(os.path.join(fence._DIRS[1], "zz-ocu-thread")); out.append("opened")
+        except PermissionError:
+            out.append("refused")
+        except OSError:
+            out.append("opened")
+    os.environ["OCM_FENCE_LOG"] = str(PROBE_LOG)
+    fence._state.busy = True
+    try:
+        t = threading.Thread(target=other); t.start(); t.join(10)
+    finally:
+        fence._state.busy = False; os.environ["OCM_FENCE_LOG"] = saved
+    return out == ["refused"]
+
+
+guarded("G5_fence_guard_is_per_thread", _guard_is_per_thread)
+
+
+def _symlinked_state_dir():
+    """A state dir under a symlinked parent (~/.config -> elsewhere) and a ~/.claude* path under a symlinked HOME are refused by
+    their resolved paths: a fence COPY is loaded with the passwd home pointed at a fixture link (the operator's home is not touched)."""
+    fh, el, hl = SCRATCH / "fakehome", SCRATCH / "elsewhere", SCRATCH / "homelink"
+    (el / "opencode").mkdir(parents=True); fh.mkdir(); (fh / ".config").symlink_to(el); hl.symlink_to(fh)
+    real = pwd.getpwuid
+    pwd.getpwuid = lambda uid: type("P", (), {"pw_dir": str(hl)})()
+    try:
+        sp = importlib.util.spec_from_file_location("ocm_fence_copy", FENCE)
+        f2 = importlib.util.module_from_spec(sp); sp.loader.exec_module(f2)
+    finally:
+        pwd.getpwuid = real
+    return (f2.forbidden_path(str(hl / ".config/opencode/x")) and f2.forbidden_path(str(el / "opencode/x"))
+            and f2.forbidden_path(str(fh / ".claude-zz/x")) and not f2.forbidden_path(str(el / "other")) and not f2.forbidden_path(str(fh / "notes")))
+
+
+guarded("G5_fence_symlinked_state_dir_refused", _symlinked_state_dir)
 
 # ======================= class D: the fence log (nothing but the needle was refused) =======================
 

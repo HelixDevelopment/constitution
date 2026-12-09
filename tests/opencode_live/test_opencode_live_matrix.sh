@@ -2,9 +2,12 @@
 # Paired-mutation + control-needle test for scripts/testing/opencode_live_matrix.py (§1.1/§11.4.201/§11.4.273).
 # HERMETIC BY DEFAULT: every drive uses a STUB opencode (DEFSTUB unless the case passes its own OC_BIN), loopback fixture endpoints
 # (a known-closed loopback port where an unreachable endpoint is wanted) and fixture HOMEs; the real opencode binary is never
-# executed. Every hermetic driver process runs under the in-process I/O fence (fixtures/fence.py): any open of the operator's
-# OpenCode/Claude/Pi state, any start of a program named opencode/claude*/pi, and any non-loopback connect or name lookup is
-# REFUSED and logged; the suite asserts the log is empty and that the fence refuses a needle (positive control). Stubs/fixtures test the gate's own logic
+# executed. Every hermetic driver process runs under the in-process I/O fence (fixtures/fence.py), which refuses and logs, IN
+# THAT PYTHON PROCESS ONLY: an open/listdir/scandir of the operator's OpenCode/Claude/Pi state, a start of a program named
+# opencode/claude*/pi (also behind a known wrapper or in a shell command string), and a non-loopback connect/send or name
+# lookup. It does NOT see processes the driver starts (stubs, shells, scripts), dir_fd-relative opens, already-open descriptors
+# or native code (G9; the full
+# list is in fence.py and ROUND5_RESCOPE.md). The suite asserts the log is empty and that the fence refuses a needle. Stubs/fixtures test the gate's own logic
 # only (§11.4.289(C)(2)) and are never evidence about opencode. The legs that execute the REAL binary (it reads its config and may
 # reach the network) run only with OCMT_REAL_BINARY=1 and are reported as NOT RUN otherwise.
 # Also runs the in-process unit tests (test_opencode_matrix_units.py). Zero model calls. Never touches the operator's daemon:
@@ -66,9 +69,9 @@ ok oc12_redirect_recorded yes "$(rec $T/m12c/OC-12.json "'yes' if d['live_eviden
 ok summary_has_run_context yes "$(rec $T/m12c/summary.json "'yes' if d['run']['live_evidence'] is False and d['verdicts']['OC-12']=='PASS' and d['run']['argv'] else 'no'")"
 rm -rf "${H1:?}/.cache/opencode/npm"/*; drive m12d OC-12 OC_HOME="$H1"; ok oc12_absent FAIL "$(verd $T/m12d/OC-12.json)"
 H2=$(mkhome b); drive m12e OC-12 OC_HOME="$H2"; ok oc12_no_config_blind BLIND "$(verd $T/m12e/OC-12.json)"
-# OC-02C: DNS failure => BLIND (M3)
+# OC-02C: unreachable endpoint (a known-closed loopback port, no name lookup) => BLIND (M3; N4 rename: it never tested DNS)
 H4=$(mkhome d); cfg "$H4" '{"mcp":{"cloudflare-docs":{"type":"remote","url":"https://127.0.0.1:'"$CLOSED"'/sse"}}}'
-drive m02c OC-02C OC_HOME="$H4"; ok M3_dns_blind BLIND "$(verd $T/m02c/OC-02C.json)"
+drive m02c OC-02C OC_HOME="$H4"; ok M3_closed_port_blind BLIND "$(verd $T/m02c/OC-02C.json)"
 
 # ---------- fake /proc for OC-02F (never the operator's real daemon)
 FP="$T/fproc"; mkdir -p "$FP/4242"
@@ -148,6 +151,7 @@ HB=$(mklive live2 '{"mcp":{"jev":{"type":"local","command":["/nonexistent-cmd-oc
 drive_real l2 OC-02 OC_BIN="$REALBIN" OC_HOME="$HB" OC_MCP_BOUND=60 OC_TIMEOUT=20; ok oc02_real_binary_failed_server_fail FAIL "$(verd $T/l2/OC-02.json)"
 HE=$(mklive live3 '{}'); drive_real l3 OC-02 OC_BIN="$REALBIN" OC_HOME="$HE" OC_MCP_BOUND=8 OC_TIMEOUT=20; ok oc02_real_binary_no_servers_blind BLIND "$(verd $T/l3/OC-02.json)"
 # no leftover serve / fixture MCP process from our private serves (positive control: a planted marker process IS seen)
+# N3 (owed, gated legs only): the pattern is the fixture PATH, not run-unique; a parallel real-binary run would be counted too.
 ok oc02_no_leftover_processes 0 "$(leftover "$FIX/mcp_probe.py")"
 drive_real base_real OC-01,OC-07,OC-08 OC_BIN="$REALBIN" OC_HOME=
 ok real_oc01 PASS "$(verd $T/base_real/OC-01.json)"; ok real_oc07 PASS "$(verd $T/base_real/OC-07.json)"; ok real_oc08 PASS "$(verd $T/base_real/OC-08.json)"

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Paired §1.1 mutation runner for the OpenCode matrix driver UNIT checks (classes A/B/C + the owed credential item).
 
-Each mutant rewrites ONE anchored span of a COPY of the driver (anchor must occur exactly once), runs the unit suite against the
-copy through OCM_DRV, and counts the mutant KILLED when the suite exits non-zero. A pristine run first must exit 0 (control).
-Hermetic: no network, no model call, the real opencode binary is never executed. Writes only under a private mkdtemp dir.
+Each mutant rewrites anchored spans of COPIES of the driver and/or the fence (every anchor must occur exactly once), runs the unit
+suite against the copies through OCM_DRV / OCM_FENCE, and counts the mutant KILLED when the suite exits non-zero. A pristine run
+first must exit 0 (control). Hermetic: no network, no model call, the real opencode binary is never executed. Writes only under
+a private mkdtemp dir. OCM_ONLY_MUTANTS=a,b runs only the named mutants (diagnosis; a full run sets nothing).
 Run: python3 -I tests/opencode_live/unit_mutants.py     -> one line per mutant, then `killed=K survived=S anchor_errors=E`.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 DRV = HERE.parents[1] / "scripts/testing/opencode_live_matrix.py"
+FENCE = HERE / "fixtures/fence.py"
 UNITS = HERE / "test_opencode_matrix_units.py"
 
 MUTANTS = [
@@ -54,8 +56,9 @@ MUTANTS = [
     ("B6_json_read_timeout_escapes", '        except (TimeoutError, socket.timeout):\n            st["read_timeout"] = True\n            return None, st',
      "        except ZeroDivisionError:\n            return None, st"),
     ("R8_sse_event_bound_off", ' and st["events"] < max_events:', ":"),
-    # R14: the byte bound has two sites since F5 (loop guard + bounded readline); either alone caps the total at max_bytes+1,
-    # so removing one is an equivalent mutant. R14 removes the whole bound; F5 below removes only the per-line bound.
+    # R14: the byte bound has two sites since F5 (loop guard + bounded readline). They are NOT equivalent (the round-2 note said
+    # so and was wrong): the loop guard stops at max_bytes, the per-line bound alone admits one more line (max_bytes + 1 in
+    # total). R14 removes both; F5 removes only the per-line bound; RM3 (below) removes only the loop guard (G7 boundary check).
     ("R14_sse_byte_bound_off", 'st["bytes"] < max_bytes and st["events"] < max_events:\n        try:\n            line = stream.readline(max_bytes - st["bytes"] + 1)',
      'st["events"] < max_events:\n        try:\n            line = stream.readline()'),
     ("F5_readline_unbounded", 'line = stream.readline(max_bytes - st["bytes"] + 1)', "line = stream.readline()"),
@@ -81,9 +84,62 @@ MUTANTS = [
     ("F7b_startup_no_control", 'res["ok"] = bool(control) and res["remaining"] == 0', 'res["ok"] = res["remaining"] == 0'),
     # owed item: credential on an MCP command line, names only
     ("S1_cred_names_dropped", "            out.append(name)\n    return sorted(out)", "            out.append(name)\n    return []"),
+    # round 3 (own): G6 runtime dir, N5 per-iteration recheck
+    ("G6_runtime_dir_not_dropped", '        env.pop("XDG_RUNTIME_DIR", None)\n', ""),
+    ("N5_recheck_off", '                if appeared:\n                    EXTRA["project_configs_appeared"]',
+     '                if False:\n                    EXTRA["project_configs_appeared"]'),
 ]
-SHAPES = ("pem_private_key", "url_userinfo", "auth_scheme", "scheme_value", "key_assign", "key_flag_value", "short_p_attached",
-          "known_token", "aws_key_id", "jwt", "long_token")
+# Reviewer-authored mutants of round 2 (§11.4.194(6)(d)), adopted VERBATIM from rm_apply.py: a list of (target, old, new) edits,
+# applied in order, each anchor exactly once. F = the fence, D = the driver.
+F, D = "F", "D"
+REVIEWER_MUTANTS = {
+    "RM1_fence_network_off": [(F, 'elif event == "socket.connect" and len(args) >= 2:', 'elif False:'),
+                              (F, 'elif event == "socket.getaddrinfo" and args and not _loopback(args[0]):', 'elif False:')],
+    "RM2_fence_spawn_off": [(F, 'elif event == "subprocess.Popen":', 'elif False:'),
+                            (F, 'elif event in ("os.exec", "os.posix_spawn") and args and forbidden_prog(args[0]):', 'elif False:')],
+    "RM3_r14_loop_guard_only": [(D, 'while time.time() < deadline and st["bytes"] < max_bytes and st["events"] < max_events:',
+                                 'while time.time() < deadline and st["events"] < max_events:')],
+    "RM4_test_redirects_ignored": [(D, '            if test_redirects:\n                rec["live_evidence"] = False', '            if False:\n                rec["live_evidence"] = False')],
+    "RM5_hosts_resolver_unwired": [(D, '    if hosts_file_names(u.hostname):', '    if False:')],
+    "RM6_python_default_isolated": [(D, 'ignore_env = sys.flags.ignore_environment if ignore_env is None else ignore_env', 'ignore_env = True if ignore_env is None else ignore_env')],
+    "RM7_fence_claude_prefix_off": [(F, '    return any(p.startswith(x) for x in _PREFIX_NAMES)', '    return False')],
+    "RM8_driver_proxy_honoured": [(D, '_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))', '_NO_PROXY = urllib.request.build_opener()')],
+    "RM9_tls_peer_not_recorded": [(D, 'EXTRA["tls_peer_cert_sha256"] = hashlib.sha256(peer).hexdigest() if peer else', 'EXTRA["tls_peer_cert_sha256"] = "unavailable" if peer else')],
+    "RM10_refuse_empty_member_dropped": [(D, '"OC_CTL_PATH", "OC_ENDPOINT_SERVER")', '"OC_CTL_PATH")')],
+    "RM11_xdg_pin_one_member": [(D, '        for k, d in XDG_DEFAULTS.items():\n            env[k] = str(HOME / d)',
+                                 '        for k, d in XDG_DEFAULTS.items():\n            if k != "XDG_STATE_HOME": env[k] = str(HOME / d)')],
+    "RM12_fence_needle_branch_only": [(F, 'p = os.path.realpath(os.path.abspath(str(p)))\n    for d in _DIRS + _needles():',
+                                       'p = os.path.realpath(os.path.abspath(str(p)))\n    for d in [_DIRS[0]] + _needles():')],
+}
+# Round 3 (own): one mutant per fence branch the reviewer set does not already remove (G5 positive controls must kill each).
+FENCE_MUTANTS = {
+    "FN_open_off": [(F, 'if event in ("open", "os.listdir", "os.scandir") and args', 'if event in ("os.listdir", "os.scandir") and args')],
+    "FN_listdir_off": [(F, 'if event in ("open", "os.listdir", "os.scandir") and args', 'if event in ("open", "os.scandir") and args')],
+    "FN_scandir_off": [(F, 'if event in ("open", "os.listdir", "os.scandir") and args', 'if event in ("open", "os.listdir") and args')],
+    "FN_popen_wrapped_off": [(F, 'if forbidden_prog(prog) or wrapped_forbidden(prog, argv):', 'if forbidden_prog(prog):')],
+    "FN_exec_wrapped_off": [(F, 'elif event in ("os.exec", "os.posix_spawn") and len(args) >= 2 and wrapped_forbidden(args[0], args[1]):', 'elif False:')],
+    "FN_shells_not_wrappers": [(F, 'if base in _WRAPPERS or (base in _SHELLS and _shell_command_mode(rest)):', 'if base in _WRAPPERS:')],
+    "FN_shell_script_args_checked": [(F, 'if base in _WRAPPERS or (base in _SHELLS and _shell_command_mode(rest)):',
+                                      'if base in _WRAPPERS or base in _SHELLS:')],
+    "FN_shell_script_path_unchecked": [(F, 'return forbidden_prog(_shell_script(rest))', 'return False')],
+    "FN_shell_opt_value_not_skipped": [(F, 'if a in ("-o", "+o", "-O", "+O"):\n            next(it, None)\n        elif',
+                                        'if False:\n            next(it, None)\n        elif')],
+    "FN_shell_c_cluster_missed": [(F, 'and "c" in a[1:] for a in', 'and a == "-c" for a in')],
+    "FN_wrapper_timeout_dropped": [(F, '"env", "timeout", "nice"', '"env", "nice"')],
+    "FN_system_off": [(F, 'elif event == "os.system" and args and any(forbidden_prog(w) for w in _words(args[0])):', 'elif False:')],
+    "FN_gethostby_off": [(F, 'elif event in ("socket.gethostbyname", "socket.gethostbyaddr") and args and not _loopback(args[0]):', 'elif False:')],
+    "FN_getnameinfo_off": [(F, 'elif event == "socket.getnameinfo" and args and not _loopback(_addr_host(args[0])):', 'elif False:')],
+    "FN_sendto_off": [(F, 'elif event in ("socket.sendto", "socket.sendmsg") and len(args) >= 2', 'elif False and len(args) >= 2')],
+    "FN_name_trusted_by_spelling": [(F, '        return False                                     # a name is never trusted',
+                                     '        return h.startswith("127.")                      # a name is never trusted')],
+    "FN_guard_global_not_per_thread": [(F, '_state = threading.local()', '_state = type("S", (), {})()')],
+    "FN_symlinked_state_dir_unresolved": [(F, '_DIRS += [r for r in map(os.path.realpath, list(_DIRS)) if r not in _DIRS]', '_DIRS += []')],
+    "FN_symlinked_home_prefix_unresolved": [(F, '_PREFIX_NAMES += [x for x in [os.path.join(os.path.realpath(_HOME), ".claude")] if x not in _PREFIX_NAMES]',
+                                             '_PREFIX_NAMES += []')],
+    "FN_progs_pi_dropped": [(F, '_PROGS = ("opencode", "pi")', '_PROGS = ("opencode",)')],
+}
+SHAPES = ("pem_private_key", "url_userinfo", "auth_scheme", "scheme_value", "bearer_value", "key_space_value", "identified_by",
+          "key_assign", "key_flag_value", "short_p_attached", "known_token", "aws_key_id", "jwt", "long_token")
 
 
 def shape_mutants(src: str) -> list:
@@ -95,25 +151,40 @@ def shape_mutants(src: str) -> list:
     return out
 
 
-def run_units(drv: pathlib.Path, work: pathlib.Path) -> int:
+def run_units(drv: pathlib.Path, fence: pathlib.Path, work: pathlib.Path) -> int:
     env = {k: v for k, v in os.environ.items() if not k.startswith("OC_")}
-    env.update(OCM_DRV=str(drv), TMPDIR=str(work))
+    env.update(OCM_DRV=str(drv), OCM_FENCE=str(fence), TMPDIR=str(work))
     return subprocess.run([sys.executable, "-I", str(UNITS)], env=env, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL, timeout=600).returncode
+                          stderr=subprocess.DEVNULL, timeout=900).returncode
+
+
+def all_mutants(src: str) -> list:
+    """Every mutant as (name, [(target, old, new), ...])."""
+    out = [(n, [(D, o, w)]) for n, o, w in MUTANTS + shape_mutants(src)]
+    return out + list(REVIEWER_MUTANTS.items()) + list(FENCE_MUTANTS.items())
 
 
 def main() -> int:
-    src = DRV.read_text()
+    src = {D: DRV.read_text(), F: FENCE.read_text()}
     work = pathlib.Path(tempfile.mkdtemp(prefix="ocm-umut."))
     try:
-        if run_units(DRV, work) != 0:
+        if run_units(DRV, FENCE, work) != 0:
             print("CONTROL_FAIL pristine units did not pass; no mutant result is meaningful"); return 2
         killed = survived = errors = 0
-        for name, old, new in MUTANTS + shape_mutants(src):
-            if src.count(old) != 1:
-                errors += 1; print(f"ANCHOR_ERROR {name} (count={src.count(old)})"); continue
-            m = work / f"{name}.py"; m.write_text(src.replace(old, new))
-            rc = run_units(m, work)
+        only = set(filter(None, os.environ.get("OCM_ONLY_MUTANTS", "").split(",")))
+        for name, edits in all_mutants(src[D]):
+            if only and name not in only:
+                continue
+            cur, bad = dict(src), None
+            for tgt, old, new in edits:
+                if cur[tgt].count(old) != 1:
+                    bad = f"{tgt} count={cur[tgt].count(old)}"; break
+                cur[tgt] = cur[tgt].replace(old, new)
+            if bad:
+                errors += 1; print(f"ANCHOR_ERROR {name} ({bad})"); continue
+            m, mf = work / f"{name}.py", work / f"{name}.fence.py"
+            m.write_text(cur[D]); mf.write_text(cur[F])
+            rc = run_units(m, mf, work)
             if rc != 0:
                 killed += 1; print(f"KILLED {name}")
             else:
