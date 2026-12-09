@@ -18,8 +18,9 @@ ever happen is an operator decision; K4, K5 (quota) and K9 (credential expiry) a
 
 Checks: K0 binary identity; K1 doctor; K2 provider list; K3 region (PROVISIONAL: precedence read from source);
 K6 hook engine and K7 MCP loading proven with zero calls (SessionStart hook canary + MCP canary, control needles);
-K8 ACP initialize; K10 sibling kimi homes (names only). K7 decides whether an unloaded server could have started by
-resolving its tokens INSIDE the same sandbox (canary tokens as the control needle), never by listing hidden roots. A PASS is only claimable for a kimi version the check's
+K8 ACP initialize; K10 sibling kimi homes (counted, never named). K7 FAILs only for host config it can decide (the
+dead [mcp_servers] key, or a server registered nowhere kimi loads); a server in mcp.json that kimi did not list is
+BLIND, its in-sandbox token resolution recorded only as the reason (F4-A). A PASS is only claimable for a kimi version the check's
 shapes were captured from (oracles.SHAPES_VALIDATED), else PROVISIONAL. Static checks and K6/K7 run 3 times on a
 fresh snapshot each time; any disagreement is FAIL. A failed sandbox probe makes everything BLIND.
 EXIT: 1 any FAIL > 2 any BLIND > 4 any BLOCKED_* > 0 all PASS > 5 otherwise; 3 refused (nothing ran).
@@ -209,10 +210,11 @@ def unsafe_class(e):
 
 
 def close_evidence(checks):
-    """F-B: a kimi-derived check whose record holds anything outside the closed evidence schema is not reported as
-    measured: it becomes BLIND, carrying no value of the offending record."""
+    """F-B / F4-D: a check whose record holds anything outside the closed evidence schema is not reported as
+    measured: it becomes BLIND, carrying no value of the offending record. Every check K0..K10 is walked: the
+    kimi-fed ones (O.KIMI_CHECKS) and the host-derived or not-run ones (O.HOST_CHECKS)."""
     out = dict(checks)
-    for k in O.KIMI_CHECKS:
+    for k in O.KIMI_CHECKS + O.HOST_CHECKS:
         if k in out and O.evidence_violations(out[k]):
             out[k] = O.V("BLIND", "the check's evidence held a value outside the closed schema: not reported",
                          closed_set_violation=True)
@@ -347,13 +349,20 @@ def relabel_k4(old_path, sid, kh):
         text = C.read_beneath(str(kh), f"sessions/{wd}/{sid}/agents/main/wire.jsonl")
         if text is not None:
             files.append(text)
-    events = O.wire_events(files[0]) if len(files) == 1 else []
-    rescore = O.k4_turn(1, None, cap if isinstance(cap, str) else "", events, sid)
+    common = dict(original_verdict=old.get("verdict"), wires_found=O.bucket(len(files)),
+                  source_sha256=sha_file(old_path), session_id=sid, model_calls_by_this_command=0)
+    if len(files) != 1:  # F4-E: nothing read (or an ambiguous identity) relabels nothing
+        what = "no wire was found for this session id" if not files else \
+            "more than one wire was found for this session id: identity ambiguous"
+        return O.V("BLIND", f"older K4 record NOT relabelled: {what}", offline_rescore="BLIND", **common)
+    rescore = O.k4_turn(1, None, cap if isinstance(cap, str) else "", O.wire_events(files[0]), sid)
+    common.update(offline_rescore=rescore["verdict"], offline_rescore_reason=rescore["reason"],
+                  wire_fields=rescore["evidence"])
+    if rescore["verdict"] not in ("PASS", "PROVISIONAL"):  # F4-E: never above the rescore (§11.4.290(D) contrary evidence)
+        return O.V(rescore["verdict"], "older K4 record rescored offline from kimi's own wire; the rescore is the "
+                   "verdict, whatever the older record said", **common)
     return O.V("PROVISIONAL", "older K4 record relabelled from kimi's own wire (offline, no model call); not VERIFIED "
-               "until K4 is re-run on a harness the operator has approved for live turns",
-               original_verdict=old.get("verdict"), offline_rescore=rescore["verdict"], offline_rescore_reason=rescore["reason"],
-               wire_fields=rescore["evidence"], wires_found=len(files), source_sha256=sha_file(old_path),
-               session_id=sid, model_calls_by_this_command=0)
+               "until K4 is re-run on a harness the operator has approved for live turns", **common)
 
 
 def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_base=None):

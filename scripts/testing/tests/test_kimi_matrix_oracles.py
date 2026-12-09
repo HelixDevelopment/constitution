@@ -1,5 +1,6 @@
 """Tier A: pure oracle tests over REAL captured kimi shapes (fixtures/kimi_matrix). Gate-logic tests only
 (§11.4.289(C)(2)): they prove the oracles decide correctly on real shapes; they are not live evidence."""
+import itertools
 import json
 import pathlib
 import sys
@@ -200,6 +201,49 @@ class K3(unittest.TestCase):
     def test_unrelated_env_ignored(self):
         self.assertEqual(sd(O.k3_region(cfg(), "global", True, ["KIMI_DISABLE_TELEMETRY"])), "PASS")
 
+    def base(self, url, marker="global"):
+        c = cfg()
+        c["providers"]["managed:kimi-code"]["base_url"] = url
+        return O.k3_region(c, marker, True, [])
+
+    def test_base_url_userinfo_query_fragment_never_copied(self):  # F4-D: a credential sink, FAKE needles only
+        for url, want in (("https://kmuser:KMNEEDLE-k3-user@api.kimi.ai/coding/v1", "PASS"),
+                          ("https://api.kimi.ai/coding/v1?token=KMNEEDLE-k3-query", "PASS"),
+                          ("https://api.kimi.ai/coding/v1#KMNEEDLE-k3-frag", "PASS"),
+                          ("https://api.kimi.ai:8443/v1;KMNEEDLE-k3-param", "PASS"),
+                          ("https://kmuser:KMNEEDLE-k3-fail@api.kimi.com/coding/v1?t=KMNEEDLE-k3-fq", "FAIL")):
+            with self.subTest(url=url):
+                r = self.base(url)
+                self.assertEqual(sd(r), want)
+                self.assertNotIn("KMNEEDLE", json.dumps(r))
+                self.assertNotIn("kmuser", json.dumps(r))
+                self.assertEqual(O.evidence_violations(r), [])
+
+    def test_base_url_host_is_a_closed_class(self):  # F4-D: no host text in evidence or reason
+        for url, cls, want in (("https://API.Kimi.AI/coding/v1", "expected", "PASS"),
+                               ("https://api.kimi.com/coding/v1", "other_kimi_region", "FAIL"),
+                               ("https://api.evilkimi.ai/coding/v1", "not_kimi", "FAIL"),
+                               ("https://kmhost-needle.example/v1", "not_kimi", "FAIL")):
+            with self.subTest(url=url):
+                r = self.base(url)
+                self.assertEqual((sd(r), r["evidence"]["base_url_host_class"]), (want, cls))
+                self.assertNotIn("base_url_host", [k for k in r["evidence"] if k != "base_url_host_class"])
+                self.assertNotIn("evilkimi", json.dumps(r))
+                self.assertNotIn("kmhost-needle", json.dumps(r))
+
+    def test_base_url_not_http_or_unparseable_is_blind(self):
+        for url in ("ftp://api.kimi.ai/x", "https://[::1/x", "api.kimi.ai/coding", "https:///path", "", "https://@/x"):
+            with self.subTest(url=url):
+                self.assertEqual(sd(self.base(url)), "BLIND")
+
+    def test_every_k3_record_is_schema_clean(self):  # F4-D: K3 is walked by the closed schema too
+        recs = [O.k3_region(cfg(), m, li, env) for m in ("global", "mainland-cn", "", "junk")
+                for li in (True, False, None) for env in ([], ["KIMI_OAUTH_HOST", "PATH"])]
+        recs += [O.k3_region(None, "", True, []), self.base("https://api.kimi.com/v1"), self.base("x")]
+        for r in recs:
+            self.assertEqual(O.evidence_violations(r), [], r)
+            self.assertEqual(list(open_values(r)), [], r)
+
     def test_unreadable_and_unknown_login(self):
         self.assertEqual(sd(O.k3_region(None, "", True, [])), "BLIND")
         self.assertEqual(sd(O.k3_region(cfg(), "", None, [])), "BLIND")
@@ -222,6 +266,11 @@ class Wires(unittest.TestCase):  # R5-I4 / V3, R3-I1
     def test_regex_metachar_in_name(self):
         rows = [("sessions/wd_runXab_0c/session_1/agents/main/wire.jsonl", 5)]
         self.assertEqual(O.own_wires(rows, "run.ab", 0), [])
+
+    def test_deeply_nested_line_is_unparseable_not_a_crash(self):  # O-1: RecursionError is not a ValueError
+        deep = "[" * 200000 + "]" * 200000
+        self.assertEqual(O.wire_events(deep + "\n" + '{"type":"metadata"}'), [{"type": "metadata"}])
+        self.assertEqual(O.stream_events(deep + "\n" + '{"id":1}'), [{"id": 1}])
 
     def test_real_wire_parses(self):
         ev = O.wire_events(fx("v291_wire_zero_call_host_snapshot.jsonl"))
@@ -279,11 +328,31 @@ class K7(unittest.TestCase):
                         self.ev("kmcanary") + [{"type": "mcp.server_failed", "serverName": "jev", "error": "boom"}],
                         "kmcanary", **args)
 
-    def test_in_mcp_json_not_loaded_fails(self):  # every gate open: jev does not work for the user (kimi or the server; the run cannot tell which)
+    def test_in_mcp_json_not_loaded_is_blind(self):  # F4-A: registered, copied, resolved, not listed -> BLIND
         r = self.not_loaded()
-        self.assertEqual(r["verdict"], "FAIL")
+        self.assertEqual(r["verdict"], "BLIND")
+        self.assertIn("not decidable here", r["reason"])
         self.assertNotIn("dead_key", r["reason"])
         self.assertEqual((r["evidence"]["resolution"], r["evidence"]["server_failed_count"]), (["lit"], "1"))
+
+    def test_registered_server_never_fails(self):  # F4-A, the whole class at once: once jev is registered in
+        # mcp.json, no snapshot status, no canary resolution, no resolution of any shape (all classes, any length up
+        # to 3, broken instruments) and no dead key alongside it can make K7 FAIL. FAIL stays only for the two
+        # decidable host-config cases (dead [mcp_servers] key alone; not registered anywhere).
+        classes = list(O.RESOLUTION_CLASSES) + ["arg", None]
+        resolutions = [None, [], "lit"] + [list(x) for n in (1, 2, 3) for x in itertools.product(classes, repeat=n)]
+        seen = set()
+        for st in ("complete", "reduced", "dropped", None):
+            for cr in (list(O.CANARY_RESOLUTION), None, ["lit", "flag", "no"]):
+                for dead in (False, True):
+                    c = cfg() if dead else cfg(mcp_servers=None)
+                    doc = "Unknown top-level key ignored by the v2 engine: mcp_servers\n" if dead else ""
+                    for res in resolutions:
+                        r = O.k7_mcp(c, doc, self.MJ, self.ev("kmcanary"), "kmcanary", snapshot_status=st,
+                                     resolution=res, canary_resolution=cr)
+                        seen.add(r["verdict"])
+        self.assertEqual(seen, {"BLIND"})
+        self.assertGreater(len(resolutions), 500)  # the grid really ran
 
     def test_wrong_mcp_json_key_not_counted(self):  # R3-I5
         for mj in ({"servers": {"jev": {}}}, {"mcp_servers": {"jev": {}}}, {"jev": {}}, [1]):
@@ -296,10 +365,13 @@ class K7(unittest.TestCase):
             r = self.not_loaded(resolution=cls)
             self.assertEqual(r["verdict"], "BLIND", cls)
             self.assertEqual(r["evidence"]["resolution"], cls)
+            self.assertIn("does not resolve literally", r["reason"], cls)  # the cause reported is the true one
 
-    def test_flags_and_existing_paths_still_fail(self):  # the dual of F-A: FAIL stays reachable
+    def test_resolved_shapes_are_blind_with_their_cause(self):  # F4-A: resolution is diagnostic, never a FAIL basis
         for res in (["lit", "flag", "lit"], ["lit", "flag"], ["lit"], ["lit", "lit"]):
-            self.assertEqual(self.not_loaded(resolution=res)["verdict"], "FAIL", res)
+            r = self.not_loaded(resolution=res)
+            self.assertEqual(r["verdict"], "BLIND", res)
+            self.assertIn("not decidable here", r["reason"], res)
 
     def test_bare_arguments_are_blind(self):  # F-A (round 3): a bare argument is never resolved without a check
         # python3 -m mod, python3 server.py, uvx pkg, npx -y pkg, node --port 8080: each needs something the sandbox
@@ -308,14 +380,19 @@ class K7(unittest.TestCase):
                     ["lit", "flag", "bare", "flag", "bare"]):
             r = self.not_loaded(resolution=res)
             self.assertEqual(r["verdict"], "BLIND", res)
+            self.assertIn("does not resolve literally", r["reason"], res)
 
     def test_class_outside_the_closed_set_is_blind(self):  # the retired "arg" class, or anything else, is BLIND
         for res in (["lit", "arg"], ["lit", "maybe"], [None]):
-            self.assertEqual(self.not_loaded(resolution=res)["verdict"], "BLIND", res)
+            r = self.not_loaded(resolution=res)
+            self.assertEqual(r["verdict"], "BLIND", res)
+            self.assertIn("outside the closed set", r["reason"], res)
 
     def test_resolver_failure_is_blind(self):
         for res in (None, [], "lit"):
-            self.assertEqual(self.not_loaded(resolution=res)["verdict"], "BLIND", res)
+            r = self.not_loaded(resolution=res)
+            self.assertEqual(r["verdict"], "BLIND", res)
+            self.assertIn("could not be resolved inside the sandbox", r["reason"], res)
 
     def test_canary_resolution_is_the_control_needle(self):
         for cr in (None, [], ["no", "flag", "lit"], ["lit", "flag", "no"], ["lit", "arg", "lit"], ["lit", "bare", "lit"]):
@@ -327,6 +404,11 @@ class K7(unittest.TestCase):
         for st in ("reduced", "dropped", None):
             r = self.not_loaded(snapshot_status=st)
             self.assertEqual(r["verdict"], "BLIND", st)
+            # round 5 (O35): every later K7 branch is BLIND too, so the verdict alone no longer shows WHICH guard
+            # fired; the reason must name the changed entry and never claim the entry was copied unchanged
+            self.assertIn("did not reach the sandbox unchanged", r["reason"], st)
+            self.assertNotIn("copied unchanged", r["reason"], st)
+            self.assertEqual(r["evidence"]["snapshot_status"], st or "unknown")
 
     def test_no_host_path_in_k7_evidence(self):  # evidence is closed vocabulary only
         r = self.not_loaded()
@@ -374,6 +456,13 @@ class K8(unittest.TestCase):
     def test_error_reply_fails(self):
         out = json.dumps({"jsonrpc": "2.0", "id": 1, "error": {"code": -1}, "result": {"protocolVersion": 1, "agentInfo": {"name": "K"}}})
         self.assertEqual(O.k8_acp(0, out)["verdict"], "FAIL")
+
+    def test_error_message_text_never_copied(self):  # F4-B (RV4M14): kimi-chosen TEXT never reaches a record
+        out = json.dumps({"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": "KMTEXTNEEDLE please",
+                                                                "data": "KMTEXTNEEDLE"}})
+        r = O.k8_acp(0, out)
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertNotIn("KMTEXTNEEDLE", json.dumps(r))
 
     def test_wrong_id_fails(self):
         out = json.dumps({"jsonrpc": "2.0", "id": 2, "result": {"protocolVersion": 1, "agentInfo": {"name": "K"}}})
@@ -435,11 +524,14 @@ class K10(unittest.TestCase):
     def test_none_skip(self):
         self.assertEqual(O.k10_accounts([])["verdict"], "SKIP")
 
-    def test_siblings_listed_by_name_only(self):  # F4: sibling credentials are never read
-        r = O.k10_accounts([".kimi-code-kimi1", ".kimi-code-kimi2"])
-        self.assertEqual(r["verdict"], "SKIP")
-        self.assertEqual(r["evidence"]["siblings"], [".kimi-code-kimi1", ".kimi-code-kimi2"])
-        self.assertIn("not read", r["reason"])
+    def test_siblings_counted_never_named(self):  # F4: sibling credentials are never read; F4-D: no host names
+        for names, want in (([".kimi-code-kimi1"], "1"), ([".kimi-code-kmname1", ".kimi-code-kmname2"], "2+")):
+            r = O.k10_accounts(names)
+            self.assertEqual(r["verdict"], "SKIP")
+            self.assertEqual(r["evidence"], {"sibling_count": want})
+            self.assertNotIn("kimi-code-", json.dumps(r))
+            self.assertIn("not read", r["reason"])
+            self.assertEqual(O.evidence_violations(r), [])
 
 
 class K4(unittest.TestCase):  # wire-first; stderr never decides (R5-I2 / V2 cannot exist)
@@ -679,11 +771,55 @@ class EvidenceClosed(unittest.TestCase):  # F-B: every number kimi can choose re
             "digits in unvalidated reason": O.V("PROVISIONAL", "", unvalidated_verdict="FAIL", unvalidated_reason="exit 987654"),
             "bad iterations": dict(O.V("PASS"), iterations=["PASS", "987654"]),
             "bad digest": O.V("BLIND", "", sha256="not-a-digest"),
+            "int in a boolean field": O.V("PASS", "", canary_fired=1),  # RV4M6
+            "int 0 in a boolean field": O.V("PASS", "", in_user_mcp_json=0),
+            "list in a scalar field": O.V("BLIND", "", rc=["zero"]),  # RV4M7
+            "list in a scalar bucket": O.V("BLIND", "", wires=["1"]),
+            "unknown verdict": {"verdict": "MAYBE", "reason": "", "evidence": {}},  # RV4M8
+            "missing verdict value": {"verdict": None, "reason": "", "evidence": {}},
+            "non-dict evidence": {"verdict": "PASS", "reason": "", "evidence": ["x"]},
+            "host text in K3": O.V("PROVISIONAL", "", base_url_host="api.kimi.ai"),
+            "host class outside its set": O.V("PROVISIONAL", "", base_url_host_class="api.kimi.ai"),
+            "env name outside its set": O.V("BLIND", "", env_names=["HOME"]),
+            "env names not a list": O.V("BLIND", "", env_names="KIMI_OAUTH_HOST"),
+            "sibling name": O.V("SKIP", "", siblings=[".kimi-code-x"]),
+            "not a record": ["PASS"],
         }
         for name, rec in bad.items():
             with self.subTest(name):
                 self.assertNotEqual(O.evidence_violations(rec), [], rec)
         self.assertEqual(O.evidence_violations(O.V("PASS", "", sha256="0" * 64, version="2.9.1")), [])  # golden-good
+        for good in (O.V("PASS", "", canary_fired=True, in_user_mcp_json=False), O.V("BLIND", "", rc="zero", wires="1"),
+                     O.V("BLIND", "", env_names=["KIMI_OAUTH_HOST", "KIMI_CODE_BASE_URL"]),
+                     O.V("PROVISIONAL", "", base_url_host_class="other_kimi_region", sibling_count="2+")):
+            self.assertEqual(O.evidence_violations(good), [], good)  # golden-good: the false-positive guard
+
+    def test_no_kimi_text_in_any_kimi_check(self):  # F4-B: TEXT kimi chooses never reaches a record (not only digits)
+        n = "KMTEXTNEEDLE"
+        acp_err = json.dumps({"jsonrpc": "2.0", "id": 1, "error": {"code": n, "message": n, "data": {"m": n}}})
+        acp_ok = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": 1,
+                             "agentInfo": {"name": n, "version": n, "title": n}, n: n}})
+        k7ev = ([{"type": "metadata", n: n}, {"type": "mcp.tools_discovered", "serverName": "kmcanary"},
+                 {"type": "mcp.tools_discovered", "serverName": n},
+                 {"type": "mcp.server_failed", "serverName": "jev", "error": n, "message": n}])
+        gate = dict(snapshot_status="complete", resolution=["lit"], canary_resolution=list(O.CANARY_RESOLUTION))
+        recs = {
+            "K0": O.binary_identity("0" * 64, n),
+            "K1 fail": O.k1_doctor(1, f"FAIL config.toml {n}\n{n}\n"),
+            "K1 skip": O.k1_doctor(0, f"SKIP config.toml {n}\n"),
+            "K1 no needle": O.k1_doctor(0, n),
+            "K2": O.k2_providers(1, f"{n}\n"),
+            "K2 row": O.k2_providers(0, f"managed:kimi-code {n}\n"),
+            "K7 not loaded": O.k7_mcp(cfg(mcp_servers=None), n, {"mcpServers": {"jev": {}}}, k7ev, "kmcanary", **gate),
+            "K7 dead": O.k7_mcp(cfg(), f"Unknown top-level key ignored by the v2 engine: mcp_servers {n}\n", None, k7ev, "kmcanary"),
+            "K8 error": O.k8_acp(0, acp_err),
+            "K8 ok": O.k8_acp(0, acp_ok),
+        }
+        for name, rec in recs.items():
+            with self.subTest(name):
+                self.assertNotIn(n, json.dumps(rec))
+                self.assertEqual(O.evidence_violations(rec), [], rec)
+        self.assertEqual(recs["K8 error"]["verdict"], "FAIL")  # positive control: the needle reached the oracle
 
     def test_violation_paths_never_carry_values(self):
         out = O.evidence_violations(O.V("PASS", "", rc=987654, leak="KIMI_EXFIL_9f3a"))

@@ -375,18 +375,32 @@ def sandbox_probe(plan, runner=subprocess.run):
             "err": (cap.err or "")[:300]}
 
 
-# F-C (round 3): what the sandbox still lets kimi read, stated, not claimed safe. Each entry names its decision owner.
-# The only path from a read to the host is the evidence the harness writes; every number kimi can influence there
-# is a closed-set value (oracles.evidence_violations, F-B), so none of these can be copied out verbatim through it.
+# F-C (round 3) / F4-C (round 4): what the sandbox still lets kimi read, stated, not claimed safe. Each entry names
+# its decision owner. The only path from a read to the host is the evidence the harness writes; every value kimi can
+# influence there is a closed-set value (oracles.evidence_violations, F-B), so nothing is copied out VERBATIM. That
+# is not "nothing leaves": WHICH closed value kimi produces is itself a channel (closed_value_channel below).
 RESIDUALS = {
     "time_namespace": "shared (bwrap 0.11.1 has no time-namespace option): uptime and the monotonic/boot clocks are "
                       "the host's. Decision owner: operator (accept, or require a bwrap with --unshare-time).",
-    "host_identifiers": "readable inside the sandbox: /etc/hostname, /etc/machine-id (the /etc bind), "
-                        "/proc/sys/kernel/random/boot_id, uptime, and the root field of /proc/self/mountinfo. "
-                        "Not exported: evidence carries closed-set values only. Decision owner: operator (accept, or "
-                        "require these masked before a live run).",
-    "etc_passwd_names": "readable (the /etc bind); account names are not exported (closed-set evidence). Decision "
-                        "owner: operator.",
+    "host_identifiers": "readable inside the sandbox and equal to the host's (the /etc and /proc binds): "
+                        "/etc/hostname, /etc/machine-id, /proc/sys/kernel/random/boot_id, uptime, the root field of "
+                        "/proc/self/mountinfo, the ssh host public keys /etc/ssh/ssh_host_ed25519_key.pub, "
+                        "/etc/ssh/ssh_host_rsa_key.pub and /etc/ssh/ssh_host_ecdsa_key.pub (stable cryptographic host "
+                        "identities), /etc/hosts, /etc/fstab and /proc/cmdline (on typical hosts these carry disk and "
+                        "root-filesystem UUIDs; UNCONFIRMED for this host, contents not read), and /proc/self/cgroup "
+                        "(per process; its path can name the user session). This list is what review round 4 measured; "
+                        "it is not claimed complete. Not copied verbatim into evidence (closed-set values only); see "
+                        "closed_value_channel. Decision owner: operator (accept, or require /etc reduced to the files "
+                        "kimi needs and these masked before a live run).",
+    "etc_passwd_names": "readable (the /etc bind); account names are not copied verbatim into evidence (closed-set "
+                        "values only; see closed_value_channel). Decision owner: operator.",
+    "closed_value_channel": "closed values still carry information through which value kimi chooses: measured lower "
+                            "bound 3.46 bits per run for K8 alone (review round 4: 11 distinct schema-clean merged "
+                            "records over N = 3 from five output shapes); with K1, K2, K6 and K7 also choosable, about "
+                            "15 bits per run across checks (estimate, not measured), so a 128-bit identifier such as "
+                            "/etc/machine-id would take on the order of ten runs to leave through the evidence. "
+                            "Decision owner: operator (accept, or require the identifiers above masked before any run "
+                            "whose evidence is published).",
 }
 
 
@@ -413,8 +427,8 @@ RESOLUTION_CLASSES = ("lit", "flag", "bare", "exp", "no", "rel")
 
 def resolve_in_sandbox(plan, tokens, runner=subprocess.run):
     """Decide, INSIDE the same sandbox kimi runs in, whether a server command and its path arguments resolve.
-    Classes: lit (exists literally / the first token is an absolute executable on the child PATH; a shell builtin is
-    not), flag (an argument starting with '-'), bare (any other argument without a '/': it may name a module or a
+    Classes: lit (an absolute token that exists there, first or not, executability NOT checked; or a slashless first
+    token that `command -v` finds as an absolute executable on the child PATH; a shell builtin is not), flag (an argument starting with '-'), bare (any other argument without a '/': it may name a module or a
     file kimi resolves later, so it is NOT counted as resolved, F-A), exp (exists only after a ~/ or $HOME
     expansion), no (does not exist there), rel (relative or key=value path: not decidable).
     Returns the class list, or None when the instrument itself failed. Never enumerates hidden host roots."""

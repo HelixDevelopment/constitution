@@ -280,7 +280,8 @@ class TierADefaultRun(Env):
         self.assertEqual(ch["K5"]["verdict"], "NEEDS_OPERATOR")
         self.assertEqual(ch["K6"]["verdict"], "BLIND")  # the recorder writes no wire
         self.assertEqual(ch["K9"]["verdict"], "NEEDS_OPERATOR")  # credential content is operator-only
-        self.assertEqual(ch["K10"]["evidence"]["siblings"], [".kimi-code-kimi1"])
+        self.assertEqual(ch["K10"]["evidence"], {"sibling_count": "1"})
+        self.assertNotIn(".kimi-code-kimi1", (self.ev / "K10.json").read_text())
         self.assertEqual(self.rc, 2)
         for k, v in ch.items():
             self.assertEqual(json.loads((self.ev / f"{k}.json").read_text()), v)
@@ -294,6 +295,16 @@ class TierADefaultRun(Env):
 
     def test_binary_identity_conditional_flag(self):  # reviewer R07
         self.assertIs(self.summary()["binary_identity_conditional"], True)
+
+    def test_kimi_checks_pinned_to_kimi_captures(self):  # F4-B: every check fed by a Run.kimi() capture is walked
+        ids = set()
+        for inv in self.summary()["invocations"]:
+            if "sandbox probe" not in inv["purpose"]:
+                ids.update(re.findall(r"K[0-9]+", inv["purpose"].split(" ")[0]))
+        self.assertEqual(ids, {"K0", "K1", "K2", "K6", "K7", "K8"})  # control: the purposes really name these
+        self.assertEqual(set(O.KIMI_CHECKS), ids)
+        self.assertEqual(set(O.KIMI_CHECKS + O.HOST_CHECKS), set(self.summary()["checks"]) - {"TRIP"})
+        self.assertFalse(set(O.KIMI_CHECKS) & set(O.HOST_CHECKS))
 
     def test_static_iterations_recorded(self):
         s = self.summary()
@@ -339,10 +350,11 @@ class TierASiblings(Env):
         (kh / "credentials").mkdir(parents=True)
         (kh / "config.toml").write_text(HOSTCFG)
         (other / ".kimi-code-x").mkdir()
+        (other / ".kimi-code-y").mkdir()  # 2 siblings here vs 1 beside the account home: the count tells them apart
         ev = self.t / "e"
         self.main("--kimi-home", str(kh), "--evid-dir", str(ev))
         k10 = json.loads((ev / "K10.json").read_text())
-        self.assertEqual(k10["evidence"]["siblings"], [".kimi-code-x"])
+        self.assertEqual(k10["evidence"], {"sibling_count": "2+"})
 
 
 class TierANondeterminism(Env):
@@ -507,8 +519,11 @@ class TierAGuards(Env):
             self.assertEqual(s["checks"][k]["verdict"], "BLIND", k)
             self.assertEqual(s["checks"][k]["evidence"]["refused"], "symlink", k)
 
-    def k7_with_resolution(self, jev_classes):
-        (self.acct / ".kimi-code" / "mcp.json").write_text(json.dumps({"mcpServers": {"jev": {"command": "/opt/jev/jevsrv"}}}))
+    def k7_with_resolution(self, jev_classes, args=(), evid="e"):
+        srv = {"command": "/opt/jev/jevsrv"}
+        if args:
+            srv["args"] = list(args)
+        (self.acct / ".kimi-code" / "mcp.json").write_text(json.dumps({"mcpServers": {"jev": srv}}))
         base = Recorder(resolve=lambda a: (jev_classes if a[a.index(C.RESOLVE_MARK) + 1] == "/opt/jev/jevsrv" else None))
 
         def runner(argv, **kw):
@@ -516,7 +531,7 @@ class TierAGuards(Env):
                 self.wire(fixture_of(argv) / ".kimi-code", run_name_of(argv), "a",
                           json.dumps({"type": "mcp.tools_discovered", "serverName": C.CANARY_MCP}) + "\n")
             return base(argv, **kw)
-        ev = self.t / "e"
+        ev = self.t / evid
         self.main("--evid-dir", str(ev), runner=runner)
         return json.loads((ev / "K7.json").read_text())
 
@@ -524,9 +539,12 @@ class TierAGuards(Env):
         k7 = self.k7_with_resolution(["no"])
         self.assertEqual((O.effective_verdict(k7), k7["evidence"]["resolution"]), ("BLIND", ["no"]))
 
-    def test_k7_resolved_in_sandbox_but_not_loaded_is_fail(self):  # the dual: FAIL stays reachable
-        k7 = self.k7_with_resolution(["lit"])  # unvalidated binary: the FAIL is shape-gated to PROVISIONAL
-        self.assertEqual((O.effective_verdict(k7), k7["evidence"]["resolution"]), ("FAIL", ["lit"]))
+    def test_k7_resolved_in_sandbox_but_not_loaded_is_blind(self):  # F4-A: never a FAIL about the host
+        for i, (res, args) in enumerate(((["lit"], ()), (["lit", "flag"], ("-x",)),
+                                         (["lit", "flag", "lit"], ("-x", "/opt/jev/a")))):
+            k7 = self.k7_with_resolution(res, args, f"e{i}")
+            self.assertEqual((k7["verdict"], k7["evidence"]["resolution"]), ("BLIND", res))
+            self.assertIn("not decidable here", k7["reason"])
 
     def test_run_refuses_kimi_before_probe_and_tainted_fixtures(self):  # R2-03 at the API seam
         r = cli.Run(cli.parse(["--evid-dir", str(self.t / "e")]), Recorder(), str(self.acct), str(self.t))
@@ -684,6 +702,31 @@ class TierAHostileNumbers(Env):  # F-B end to end: numbers kimi chooses never re
         k8 = json.loads((ev / "K8.json").read_text())
         self.assertIs(k8["evidence"]["protocol_version_is_requested"], False)
 
+    def test_close_evidence_walks_every_check(self):  # F4-B/F4-D: K0..K10, kimi-fed and host-derived alike
+        for k in ["K%d" % i for i in range(11)]:
+            with self.subTest(k):
+                for bad in (O.V("PASS", "", rc=173), O.V("PROVISIONAL", "", base_url_host="kmuser:KMNEEDLE@api.kimi.ai"),
+                            O.V("SKIP", "", siblings=[".kimi-code-kmname"])):
+                    out = cli.close_evidence({k: bad, "TRIP": O.V("PASS")})
+                    self.assertEqual((out[k]["verdict"], out[k]["evidence"]), ("BLIND", {"closed_set_violation": True}))
+                    self.assertNotIn("KMNEEDLE", json.dumps(out))
+                    self.assertNotIn("kmname", json.dumps(out))
+                good = O.V("PASS", "", rc="zero")
+                self.assertEqual(cli.close_evidence({k: good})[k], good)  # golden-good: a clean record is kept
+
+    def test_k3_base_url_secret_never_reaches_evidence(self):  # F4-D end to end, FAKE needles only
+        cfgp = self.acct / ".kimi-code" / "config.toml"
+        cfgp.write_text(cfgp.read_text().replace('base_url = "https://api.kimi.ai/coding/v1"',
+                        'base_url = "https://kmuser:KMNEEDLE-cli-1@api.kimi.com/coding/v1?t=KMNEEDLE-cli-2#KMNEEDLE-cli-3"'))
+        self.assertIn("KMNEEDLE-cli-1", cfgp.read_text())  # control: the needle is really in the host config
+        ev = self.t / "e"
+        self.main("--evid-dir", str(ev), runner=Recorder())
+        k3 = json.loads((ev / "K3.json").read_text())
+        self.assertEqual((k3["evidence"]["source_derived"], k3["evidence"]["base_url_host_class"]), ("FAIL", "other_kimi_region"))
+        for f in ev.iterdir():
+            self.assertNotIn("KMNEEDLE", f.read_text(), f.name)
+            self.assertNotIn("kmuser", f.read_text(), f.name)
+
     def test_open_value_is_closed_to_blind(self):  # the CLI closure step: an oracle that leaks is overruled
         real = O.k8_acp
         try:
@@ -721,8 +764,41 @@ class TierARelabel(unittest.TestCase):  # F12: offline, explicit --kimi-home, te
             rc = cli.main(["relabel-k4", "--kimi-home", str(self.kh), str(self.old), self.sid], acct=str(self.t / "nope"))
         r = json.loads(out.read_text())
         self.assertEqual(rc, 0)
-        self.assertEqual((r["verdict"], r["evidence"]["offline_rescore"], r["evidence"]["wires_found"]), ("PROVISIONAL", "PASS", 1))
+        self.assertEqual((r["verdict"], r["evidence"]["offline_rescore"], r["evidence"]["wires_found"]), ("PROVISIONAL", "PASS", "1"))
         self.assertEqual(r["evidence"]["model_calls_by_this_command"], 0)
+
+    def relabel(self, sid=None):
+        out = self.t / "o"
+        with open(out, "w") as f, contextlib.redirect_stdout(f):
+            rc = cli.main(["relabel-k4", "--kimi-home", str(self.kh), str(self.old), sid or self.sid], acct=str(self.t / "nope"))
+        return rc, json.loads(out.read_text())
+
+    def test_bad_session_id_is_a_refusal_exit_3(self):  # F4-F (RV4M12): a ValueError is a refusal, not exit 2
+        for sid in ("..", "a/b", "", "x" * 200):
+            self.assertEqual(self.run_quiet(["relabel-k4", "--kimi-home", str(self.kh), str(self.old), sid]), 3, sid)
+        self.assertIn("ValueError", (self.t / "err").read_text())
+
+    def test_zero_wires_is_blind_not_relabelled(self):  # F4-E: nothing read -> nothing relabelled
+        self.old.write_text(json.dumps({"verdict": "FAIL", "evidence": {}}))
+        rc, r = self.relabel("session_other")
+        self.assertEqual((rc, r["verdict"], r["evidence"]["wires_found"]), (0, "BLIND", "0"))
+        self.assertEqual(r["evidence"]["original_verdict"], "FAIL")
+        self.assertNotIn("relabelled from kimi's own wire", r["reason"])
+
+    def test_two_wires_is_blind(self):  # F4-E: identity ambiguous
+        d = self.kh / "sessions" / "wd_y_cd" / self.sid / "agents" / "main"
+        d.mkdir(parents=True)
+        shutil.copy2(FX / "real_wire_completed_turn_r3c1.jsonl", d / "wire.jsonl")
+        rc, r = self.relabel()
+        self.assertEqual((rc, r["verdict"], r["evidence"]["wires_found"]), (0, "BLIND", "2+"))
+        self.assertIn("more than one", r["reason"])
+
+    def test_never_above_the_offline_rescore(self):  # F4-E: a FAIL rescore is not raised to PROVISIONAL
+        wire = self.kh / "sessions" / "wd_x_ab" / self.sid / "agents" / "main" / "wire.jsonl"
+        wire.write_text(json.dumps({"type": "metadata"}) + "\n" + json.dumps({"type": "turn.ended", "reason": "cancelled"}) + "\n")
+        rc, r = self.relabel()
+        self.assertEqual((rc, r["evidence"]["offline_rescore"], r["verdict"]), (0, "FAIL", "FAIL"))
+        self.assertEqual(r["evidence"]["wires_found"], "1")
 
     def run_quiet(self, argv):
         err = self.t / "err"
@@ -742,7 +818,8 @@ class TierARelabel(unittest.TestCase):  # F12: offline, explicit --kimi-home, te
         out = self.t / "o"
         with open(out, "w") as f, contextlib.redirect_stdout(f):
             cli.main(["relabel-k4", "--kimi-home", str(self.kh), str(self.old), "session_other"], acct=str(self.t))
-        self.assertEqual(json.loads(out.read_text())["evidence"]["offline_rescore"], "BLIND")
+        r = json.loads(out.read_text())
+        self.assertEqual((r["evidence"]["offline_rescore"], r["verdict"]), ("BLIND", "BLIND"))
 
 
 FAKE = r"""#!/usr/bin/python3 -I
@@ -809,7 +886,7 @@ class TierBEndToEnd(unittest.TestCase):
         self.assertEqual(s["checks"]["K6"]["verdict"], "PROVISIONAL")
         self.assertEqual((s["checks"]["K7"]["verdict"], O.effective_verdict(s["checks"]["K7"])), ("PROVISIONAL", "FAIL"))
         self.assertIn("dead_key_mcp_servers", s["checks"]["K7"]["evidence"]["unvalidated_reason"])
-        self.assertEqual(s["checks"]["K10"]["evidence"]["siblings"], [".kimi-code-kimi1"])
+        self.assertEqual(s["checks"]["K10"]["evidence"], {"sibling_count": "1"})
         for k in ("K1", "K2", "K8"):
             self.assertEqual(s["checks"][k]["evidence"]["unvalidated_verdict"], "PASS", k)
         self.assertEqual(rc, 2)  # K0 BLIND (a fake is not a validated kimi); the shape-gated K7 FAIL is not claimed

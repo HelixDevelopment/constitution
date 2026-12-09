@@ -326,12 +326,22 @@ class TierAProbeVerdict(Base):
 
     def test_residuals_are_recorded_not_claimed(self):
         r = self.probe()
-        self.assertEqual(sorted(r["residuals"]), ["etc_passwd_names", "host_identifiers", "time_namespace"])
+        self.assertEqual(sorted(r["residuals"]), ["closed_value_channel", "etc_passwd_names", "host_identifiers",
+                                                  "time_namespace"])
         self.assertTrue(all(r["side_channels"].values()))
         text = json.dumps(r["residuals"])
-        for ident in ("/etc/hostname", "/etc/machine-id", "boot_id", "uptime", "mountinfo"):  # F-C: every one named
+        for ident in ("/etc/hostname", "/etc/machine-id", "boot_id", "uptime", "mountinfo",  # F-C: every one named
+                      "/etc/ssh/ssh_host_ed25519_key.pub", "/etc/ssh/ssh_host_rsa_key.pub",  # F4-C: round 4's list
+                      "/etc/ssh/ssh_host_ecdsa_key.pub", "/etc/hosts", "/etc/fstab", "/proc/cmdline",
+                      "/proc/self/cgroup"):
             self.assertIn(ident, text)
         self.assertNotIn("no exfiltration path", text)  # the claim the round-3 review refuted (F-B)
+        self.assertNotIn("Not exported", text)  # F4-C: closed values still carry information
+        self.assertNotIn("not exported", text)
+        self.assertIn("closed_value_channel", r["residuals"])
+        ch = r["residuals"]["closed_value_channel"]
+        for s in ("3.46 bits per run", "measured", "15 bits per run", "estimate, not measured", "ten runs", "Decision owner"):
+            self.assertIn(s, ch)
 
     def test_nested_userns_needle_is_a_closed_set(self):  # R3M4 + D-1: only the denial errnos count as denied
         base = dict(l.split("=", 1) for l in GOOD_SIDE.splitlines())
@@ -420,6 +430,106 @@ class TierAResolverScript(unittest.TestCase):
         self.assertEqual(set(C.RESOLUTION_CLASSES), set(O.RESOLUTION_CLASSES))
         self.assertNotIn("arg", C.RESOLUTION_CLASSES)
         self.assertIn("bare", O.UNRESOLVED)
+
+
+class TierAK7ClassMembers(unittest.TestCase):
+    """F4-A, the class enumerated (review round 4, §11.4.276(C)). For every member the in-sandbox resolver says the
+    tokens resolve and the snapshot says the entry was copied unchanged, yet the process the HOST starts is not the
+    process the SANDBOX starts. Each test first shows that difference with a real /usr/bin/python3 run (no kimi, no
+    network; a gate-logic test, §11.4.289(C)(2)), then proves k7_mcp answers BLIND, never FAIL, for that shape."""
+    PY = "/usr/bin/python3"
+
+    def setUp(self):
+        self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmk7_"))
+        self.home = self.t / "home"
+        self.home.mkdir()
+
+    def tearDown(self):
+        shutil.rmtree(self.t)
+
+    def sandbox_env(self):  # what collect.child_env gives a process started inside the sandbox (minus kimi's own)
+        return {"PATH": C.HOST_PATH, "HOME": str(self.home), "LANG": "C.UTF-8"}
+
+    def resolve(self, tokens, env=None):  # the real resolver script, run by /bin/sh with the sandbox's PATH
+        r = subprocess.run(["/bin/sh", "-c", C._RESOLVE, C.RESOLVE_MARK, *tokens], capture_output=True, text=True,
+                           env=env or self.sandbox_env(), timeout=30, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kv = dict(l.split("=", 1) for l in r.stdout.splitlines())
+        return [kv[f"R{i}"] for i in range(len(tokens))]
+
+    def starts(self, argv, env):
+        r = subprocess.run(argv, env=env, capture_output=True, stdin=subprocess.DEVNULL, timeout=30, check=False,
+                           cwd=str(self.t))
+        return r.returncode == 0
+
+    def k7_of(self, spec, resolution):
+        copied, st = C.mcp_server_spec(spec)
+        self.assertEqual((st, copied), ("complete", spec))  # precondition: kimi sees exactly the host's entry
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+        from kimi_matrix import oracles as O
+        ev = [{"type": "metadata"}, {"type": "mcp.tools_discovered", "serverName": "kmcanary"},
+              {"type": "mcp.server_failed", "serverName": "jev"}]
+        r = O.k7_mcp({"providers": {}}, "", {"mcpServers": {"jev": spec}}, ev, "kmcanary", snapshot_status=st,
+                     resolution=resolution, canary_resolution=list(O.CANARY_RESOLUTION))
+        self.assertEqual(r["verdict"], "BLIND", (spec, resolution, r["reason"]))
+        self.assertIn("not decidable here", r["reason"])
+        return r
+
+    def hidden_module(self, name):  # a module only the host's environment can see (user site-packages and the like)
+        root = self.t / "hidden_root"
+        root.mkdir(exist_ok=True)
+        (root / f"{name}.py").write_text("print('ok')\n")
+        return root
+
+    def test_member_a_payload_flags(self):  # -m<mod>, -Im<mod>: measured in round 4's real sandbox
+        root = self.hidden_module("kmhidmod")
+        host_env = dict(self.sandbox_env(), PYTHONPATH=str(root))
+        for flag in ("-mkmhidmod", "-Imkmhidmod"):
+            argv = [self.PY, flag]
+            with self.subTest(flag):
+                if flag == "-mkmhidmod":  # -I ignores PYTHONPATH, so only the plain -m form is shown to differ here
+                    self.assertTrue(self.starts(argv, host_env))
+                self.assertFalse(self.starts(argv, self.sandbox_env()))
+                self.assertEqual(self.resolve(argv), ["lit", "flag"])  # the old K7 read this as "resolved"
+                self.k7_of({"command": self.PY, "args": [flag]}, self.resolve(argv))
+
+    def test_member_a_code_payload(self):  # -c<code>: the code is never checked, only the token's shape
+        argv = [self.PY, "-cimport_kmhidc"]  # a payload with no space survives the snapshot unchanged
+        self.assertEqual(self.resolve(argv), ["lit", "flag"])  # "resolved" ...
+        self.assertFalse(self.starts(argv, self.sandbox_env()))  # ... and still does not run (NameError)
+        self.k7_of({"command": self.PY, "args": ["-cimport_kmhidc"]}, self.resolve(argv))
+
+    def test_member_b_path_divergence(self):  # a bare first token: the host's PATH may find another interpreter first
+        shim = self.t / "hostbin"
+        shim.mkdir()
+        (shim / "python3").write_text("#!/bin/sh\nexit 0\n")
+        (shim / "python3").chmod(0o755)
+        host_env = dict(self.sandbox_env(), PATH=f"{shim}:{C.HOST_PATH}")
+        argv = ["python3", "-mkmhidmod_absent"]
+        self.assertTrue(self.starts(argv, host_env))  # the host's python3 is the shim: it starts
+        self.assertFalse(self.starts(argv, self.sandbox_env()))  # the sandbox's python3 is /usr/bin/python3: it does not
+        self.assertEqual(self.resolve(argv), ["lit", "flag"])
+        self.k7_of({"command": "python3", "args": ["-mkmhidmod_absent"]}, self.resolve(argv))
+
+    def test_member_c_hidden_runtime_root(self):  # a lit script whose import lives under a root the sandbox hides
+        root = self.hidden_module("kmhidlib")
+        srv = self.t / "srv.py"
+        srv.write_text("import kmhidlib\n")
+        argv = [self.PY, str(srv)]
+        self.assertTrue(self.starts(argv, dict(self.sandbox_env(), PYTHONPATH=str(root))))
+        self.assertFalse(self.starts(argv, self.sandbox_env()))
+        self.assertEqual(self.resolve(argv), ["lit", "lit"])  # every token resolves literally, still not decidable
+        self.k7_of({"command": self.PY, "args": [str(srv)]}, self.resolve(argv))
+
+    def test_member_d_environment_and_cwd(self):  # start-time env the sandbox clears, or a working directory
+        srv = self.t / "envsrv.py"
+        srv.write_text("import os, sys\nsys.exit(0 if os.environ.get('KM_JEV_CFG') and os.path.exists('cfg') else 3)\n")
+        (self.t / "cfg").write_text("x\n")
+        argv = [self.PY, str(srv)]
+        self.assertTrue(self.starts(argv, dict(self.sandbox_env(), KM_JEV_CFG="1")))
+        self.assertFalse(self.starts(argv, self.sandbox_env()))
+        self.assertEqual(self.resolve(argv), ["lit", "lit"])
+        self.k7_of({"command": self.PY, "args": [str(srv)]}, self.resolve(argv))
 
 
 # Reviewer R2 redaction probe shapes (fake needles, prefix RVNEEDLE): every one must be absent after the snapshot.

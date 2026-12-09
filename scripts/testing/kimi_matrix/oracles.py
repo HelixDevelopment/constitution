@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import urllib.parse
 
 # Closed verdict vocabulary. Only PASS counts as a pass. Exit codes: see exit_code().
 VERDICTS = (
@@ -149,7 +150,7 @@ def stream_events(stdout):
     for line in (stdout or "").splitlines():
         try:
             j = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):  # O-1: a deeply nested line is unparseable, not fatal
             continue
         if isinstance(j, dict):
             ev.append(j)
@@ -197,6 +198,22 @@ def k2_providers(rc, out):
 REGION_HOST = {"global": "kimi.ai", "mainland-cn": "kimi.com"}
 OAUTH_REGION = {"https://auth.kimi.ai": "global", "https://auth.kimi.com": "mainland-cn"}
 REGION_ENV = ("KIMI_CODE_OAUTH_HOST", "KIMI_OAUTH_HOST", "KIMI_CODE_REGION_MARKER", "KIMI_CODE_BASE_URL")
+K3_SOURCES = ("region marker (logged out)", "configured oauth_host", "configured oauth key oauth/kimi-code",
+              "region marker", "default")
+BASE_URL_HOST_CLASSES = ("expected", "other_kimi_region", "not_kimi")
+
+
+def _base_url_host(base):
+    """F4-D: the lowercase host of an http(s) base_url, or None. urlsplit drops userinfo, port, path, query and
+    fragment; nothing but this host is ever compared, and the host itself is never recorded (only its class)."""
+    if not isinstance(base, str):
+        return None
+    try:
+        u = urllib.parse.urlsplit(base.strip())
+        host = u.hostname
+    except ValueError:
+        return None
+    return host if u.scheme in ("http", "https") and host else None
 
 
 def k3_region(cfg, marker_text, logged_in, ambient_env_names):
@@ -218,10 +235,9 @@ def _k3_source_derived(cfg, marker_text, logged_in, ambient_env_names):
     if env:
         return V("BLIND", "ambient environment changes kimi's region resolution; not modelled", env_names=env)
     prov = managed_provider(cfg)
-    base = prov.get("base_url")
-    m = re.match(r"https?://([^/]+)", base if isinstance(base, str) else "")
-    if not m:
-        return V("BLIND", f"no base_url in [providers.\"{MANAGED}\"]")
+    host = _base_url_host(prov.get("base_url"))
+    if host is None:
+        return V("BLIND", f"no http(s) base_url host in [providers.\"{MANAGED}\"]")
     if logged_in is None:
         return V("BLIND", "login state unknown")
     marker = (marker_text or "").strip()
@@ -240,10 +256,13 @@ def _k3_source_derived(cfg, marker_text, logged_in, ambient_env_names):
         eff, src = marker, "region marker"
     else:
         eff, src = "mainland-cn", "default"
-    host, want = m.group(1), REGION_HOST[eff]
-    ev = {"effective_region": eff, "source": src, "base_url_host": host, "marker": marker or "absent-or-invalid"}
+    want = REGION_HOST[eff]
+    ev = {"effective_region": eff, "source": src, "base_url_host_class": "expected", "marker": marker or "absent-or-invalid"}
     if not (host == want or host.endswith("." + want)):
-        return V("FAIL", f"effective region {eff} (via {src}) expects *.{want} but base_url host is {host}", **ev)
+        other = any(host == h or host.endswith("." + h) for h in REGION_HOST.values() if h != want)
+        ev["base_url_host_class"] = "other_kimi_region" if other else "not_kimi"
+        return V("FAIL", f"effective region {eff} (via {src}) expects *.{want} but the base_url host is "
+                 f"{ev['base_url_host_class']} (the host text is not recorded)", **ev)
     if marker and marker != eff:
         return V("FAIL", "region_marker_stale: the marker names a different region than the logged-in resolution; "
                  "kimi falls back to the marker when logged out", **ev)
@@ -267,7 +286,7 @@ def wire_events(text):
     for line in (text or "").splitlines():
         try:
             j = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):  # O-1: a deeply nested line is unparseable, not fatal
             continue
         if isinstance(j, dict) and isinstance(j.get("type"), str):
             ev.append(j)
@@ -315,9 +334,16 @@ def k7_mcp(cfg, doctor_out, user_mcp, events, canary, server="jev", snapshot_sta
            canary_resolution=None):
     """MCP loading, zero model calls. snapshot_status: how the server's mcp.json entry reached the fixture
     ('complete' | 'reduced' | 'dropped' | None). resolution / canary_resolution: in-sandbox classes from
-    collect.resolve_in_sandbox for the server's tokens and for the canary's (control needle). A server kimi did not
-    load counts as FAIL only when it is copied unchanged AND every token resolves literally inside the SAME sandbox;
-    anything else says nothing about the host and is BLIND (R2-04). Evidence is closed vocabulary only."""
+    collect.resolve_in_sandbox for the server's tokens and for the canary's (control needle).
+
+    FAIL only for the two cases decidable from host-written config alone: the server registered only under the
+    dead config.toml [mcp_servers] key (kimi doctor says the v2 engine ignores it), or registered nowhere kimi
+    loads. A server that IS in mcp.json but was not listed is never a FAIL here (F4-A, review round 4): the sandbox
+    need not start the process the host starts (payload-carrying flags such as -m<mod>, a different interpreter
+    first on the host's PATH, runtime roots the sandbox hides, start-time environment or working directory), so the
+    token resolution below only explains WHY it is BLIND; it never decides a FAIL. A differential probe that starts
+    the copied command in the same sandbox before kimi is the owed way to a FAIL (STRUCTURAL_R5.md). Evidence is
+    closed vocabulary only."""
     if cfg is None:
         return V("BLIND", "config.toml unreadable or not TOML")
     if not wire_readable(events):
@@ -356,7 +382,9 @@ def k7_mcp(cfg, doctor_out, user_mcp, events, canary, server="jev", snapshot_sta
         return V("BLIND", f"{server}'s command or a path argument does not resolve literally inside the sandbox "
                  "(absent there, only after ~/$HOME expansion, or relative): whether it loads on the host is not "
                  "observable here", **ev)
-    return V("FAIL", f"{server} is in mcp.json, copied unchanged, resolves inside the sandbox, but kimi did not list it as a discovered server (not loaded, or the command does not answer as an MCP server; this run cannot tell which)", **ev)
+    return V("BLIND", f"{server} is in mcp.json, copied unchanged and its tokens resolve inside the sandbox, but kimi "
+             "did not list it; the sandbox need not start the process the host starts (interpreter flags, PATH, "
+             "hidden runtime roots, environment), so whether it loads on the host is not decidable here", **ev)
 
 
 # ------------------------------------------------------------------ K8 ACP
@@ -424,7 +452,7 @@ def k10_accounts(siblings):
     if not siblings:
         return V("SKIP", "no_second_account: no sibling kimi home found")
     return V("SKIP", "second-account rerun is operator-scheduled; sibling credentials are not read by the harness",
-             siblings=sorted(siblings))
+             sibling_count=bucket(len(siblings)))
 
 
 # ------------------------------------------------------------------ K4 / K5 model turn
@@ -525,8 +553,11 @@ def k5_quota(k4):
 
 
 # ------------------------------------------------------------------ evidence schema walker (F-B)
-# Checks whose evidence carries values kimi could choose. K3 reads host-written config only; K4/K5 are not run.
+# Checks whose evidence carries values kimi could choose (each is fed by a Run.kimi() capture; a CLI test pins this).
 KIMI_CHECKS = ("K0", "K1", "K2", "K6", "K7", "K8")
+# Checks fed by host-written state (config, directory names) or not run by this harness (K4/K5/K9 are
+# NEEDS_OPERATOR). The CLI walks these too, so a host secret can no more reach evidence than a kimi value (F4-D).
+HOST_CHECKS = ("K3", "K4", "K5", "K9", "K10")
 _VERSIONS = tuple(VALIDATED_BINARIES.values()) + (UNRECOGNISED,)
 UNSAFE_CLASSES = ("symlink", "not_a_regular_file", "not_a_directory_or_file", "oversized", "too_many_entries",
                   "unreadable")
@@ -537,11 +568,15 @@ _CLOSED = {
     "refused": UNSAFE_CLASSES + ("refused",), "unvalidated_verdict": VERDICTS, "iterations": VERDICTS,
     "discovered_known": ("kmcanary", "jev"), "resolution": RESOLUTION_CLASSES + (UNRECOGNISED,),
     "canary_resolution": RESOLUTION_CLASSES + (UNRECOGNISED,),
+    "effective_region": tuple(REGION_HOST), "marker": tuple(REGION_HOST) + ("absent-or-invalid",),
+    "source": K3_SOURCES, "base_url_host_class": BASE_URL_HOST_CLASSES, "source_derived": VERDICTS,
+    "sibling_count": BUCKETS,
 }
+_CLOSED_LISTS = {"env_names": REGION_ENV}  # non-empty lists whose every item is in the set
 _HEX64 = ("sha256", "sealed_sha256")
 _BOOLS = ("canary_fired", "agent_name_present", "protocol_version_is_requested", "in_user_mcp_json",
           "in_config_mcp_servers", "probe_ok", "closed_set_violation")
-_TEXT = ("reason", "unvalidated_reason")
+_TEXT = ("reason", "unvalidated_reason", "source_derived_reason")
 
 
 def evidence_violations(rec):
@@ -558,6 +593,9 @@ def evidence_violations(rec):
                 out.append(path)
         elif key in _TEXT:
             if not isinstance(v, str) or re.search(r"[0-9]{3,}", v):
+                out.append(path)
+        elif key in _CLOSED_LISTS:
+            if not (isinstance(v, list) and v and all(isinstance(x, str) and x in _CLOSED_LISTS[key] for x in v)):
                 out.append(path)
         elif key in _CLOSED:
             items = v if isinstance(v, list) and key in ("iterations", "discovered_known", "resolution",
