@@ -175,6 +175,54 @@ DECLARED_EXTRAS = frozenset({"io_uring_setup", "io_uring_enter", "io_uring_regis
 # Excluded from the live probe: handled before seccomp (measured SIGILL), so the call would RUN.
 PROBE_EXCLUDE = frozenset({"uretprobe", "uprobe"})
 
+# ---- path-resolution STATE TRANSITIONS (round 5, R4-2): calls that change how a LATER path string resolves (the cwd,
+#      the root, the mount table, cwd sharing).  Derived mechanically as a LOWER BOUND from the kernel's own prototypes
+#      and names (state_candidates: a clone/unshare/namespace flags parameter, or a name about the cwd, the root or a
+#      mount), then every candidate is classified here; d20_verifier.STATE must equal the "transition" kind (test I4).
+STATE_CLASSIFY: dict[str, tuple[str, str]] = {
+    "chdir": ("transition", "moves the cwd (modelled)"),
+    "fchdir": ("transition", "moves the cwd to an fd's dir (modelled through the -y decoration)"),
+    "chroot": ("transition", "moves the root (BLIND outside the launcher)"),
+    "pivot_root": ("transition", "moves the root and the old root (BLIND outside the launcher)"),
+    "clone": ("transition", "CLONE_FS shares the cwd (modelled); CLONE_NEWNS a new mount ns (BLIND)"),
+    "clone3": ("transition", "as clone, flags inside clone_args"),
+    "fork": ("transition", "a copy of the cwd (modelled)"),
+    "vfork": ("transition", "a copy of the cwd (modelled)"),
+    "unshare": ("transition", "CLONE_FS unshares the cwd (modelled); CLONE_NEWNS a new mount ns (BLIND)"),
+    "setns": ("transition", "a mount namespace moves the root and the cwd (BLIND unless a decoded non-mount ns)"),
+    "mount": ("transition", "the mount table (BLIND outside the launcher)"),
+    "umount": ("transition", "the mount table (BLIND outside the launcher)"),
+    "umount2": ("transition", "the mount table (BLIND outside the launcher)"),
+    "move_mount": ("transition", "attaches a mount (BLIND outside the launcher)"),
+    "mount_setattr": ("transition", "changes mount attributes (BLIND outside the launcher)"),
+    "fsmount": ("transition", "creates a mount object a later openat can resolve under (BLIND outside the launcher)"),
+    "statmount": ("query", "reads mount information, changes nothing"),
+    "listmount": ("query", "reads mount information, changes nothing"),
+}
+STATE_TRANSITION = frozenset(n for n, (k, _w) in STATE_CLASSIFY.items() if k == "transition")
+# classified transitions the mechanical rule cannot find, declared with the reason: fork and vfork have no parameter
+# at all; clone's prototype is arch-specific and absent from the headers read here (CLASSIFY lists it as noptr).
+STATE_DECLARED = frozenset({"fork", "vfork", "clone"})
+STATE_PROTO_RE = re.compile(r"\b(clone_flags|unshare_flags|nstype)\b|clone_args __user")
+STATE_NAME_RE = re.compile(r"mount|chdir|chroot|pivot_root")
+
+
+def state_candidates(tables=None, protos=None) -> dict[str, set[str]]:
+    """-> {name: {why}}: the mechanical lower bound of the state-transition class (every kernel syscall whose prototype
+    has a clone / unshare / namespace flags parameter, or whose name is about the cwd, the root or a mount)."""
+    tables = tables or kernel_tables()
+    protos = protos or kernel_prototypes()
+    out: dict[str, set[str]] = {}
+    for arch, t in tables.items():
+        for _nr, (name, entry) in t.items():
+            p = protos.get(entry, "")
+            if STATE_PROTO_RE.search(p):
+                out.setdefault(name, set()).add(f"{arch}:prototype")
+            if STATE_NAME_RE.search(name):
+                out.setdefault(name, set()).add(f"{arch}:name")
+    return out
+
+
 _PROBE_CHILD = r'''
 import ctypes, json, struct, sys
 spec = json.loads(sys.argv[1])

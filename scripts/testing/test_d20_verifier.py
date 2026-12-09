@@ -68,6 +68,23 @@ for k in (srv, cli, dg, tx): k.close()
 os.unlink("ss"); os.unlink("ds"); os.chdir(".."); os.rmdir(".claude2")   # the jail refuses a native-named scratch child
 """
 L9_CALLS = frozenset({"bind", "connect", "sendto", "sendmsg"})
+# L10 program (round 5, R4-2, the reviewer's live bypass): a thread unshares its fs_struct (CLONE_FS) and chdirs into an
+# allowed dir; the leader's cwd does NOT move, so the leader's relative exec runs the scratch copy.  __UNSHARE__ False is
+# the control (a shared fs: the thread's chdir DOES move the leader).
+L10_PY = r"""
+import os, ctypes, threading, shutil
+S = "__S__"
+for d in ("evil", "evil2"):
+    os.makedirs(S + "/" + d, exist_ok=True); shutil.copy("/usr/bin/dash", S + "/" + d + "/x")
+libc = ctypes.CDLL(None, use_errno=True)
+os.chdir(S + "/evil")
+def thr():
+    if __UNSHARE__:
+        assert libc.unshare(0x00000200) == 0, ctypes.get_errno()
+    os.chdir(__TARGET__)
+t = threading.Thread(target=thr); t.start(); t.join()
+os.execv("./x", ["x", "-c", "echo D20-L10"])
+"""
 
 # Syscalls with no path argument that python may make after the chdir (excluded from the census by name; any OTHER
 # successful syscall after the chdir is counted, so a path syscall missing from the verifier's table is caught).
@@ -406,6 +423,76 @@ def fixtures(real_file: Path, real_sha: str, real_size: int) -> list[tuple]:
             'FSCONFIG_SET_PATH, "source", "/x", AT_FDCWD) = 0\n'}, {}, "blind"),
         ("U1 a syscall strace does not know (syscall_0x...) is BLIND", {100: sh + '1.000003 syscall_0x1d7(0x1, 0x2, '
             '0x3, 0x4, 0x5, 0x6) = 0\n'}, {}, "blind"),
+        # ---- round 5 (R4-1): "may have taken effect" = success OR unknown outcome, for indirect carriers and the cwd
+        ("Q4 a bpf pathname with outcome = ? is BLIND", {100: sh + '1.000003 bpf(BPF_OBJ_PIN, {pathname="/sys/fs/bpf/x", '
+            'bpf_fd=3, file_flags=0}, 16) = ?\n'}, {}, "blind"),
+        ("Q5 an fsconfig SET_PATH with outcome = ? is BLIND", {100: sh + '1.000003 fsconfig(3<anon_inode:[fscontext]>, '
+            'FSCONFIG_SET_PATH, "source", "/x", AT_FDCWD) = ?\n'}, {}, "blind"),
+        ("Q6 a perf_event_open of a dynamic PMU with outcome = ? is BLIND", {100: sh + '1.000003 perf_event_open({'
+            'type=0x9 /* PERF_TYPE_??? */, size=0x88, config=0, ...}, 0, -1, -1, 0) = ?\n'}, {}, "blind"),
+        ("Q7 an io_uring_enter with outcome = ? is BLIND", {100: sh + '1.000003 io_uring_enter(3<anon_inode:[io_uring]>, '
+            '1, 0, 0, NULL, 8) = ?\n'}, {}, "blind"),
+        ("Q8 a CLONE_FS thread's chdir with outcome = ? makes the shared cwd unknown: a relative exec is B4",
+         {100: sh + '1.000002 chdir("/tmp") = 0\n' + thr + X("./true", '["./true"]', ts="1.000009"),
+          101: '1.000005 chdir("/usr/bin") = ?\n'}, {}, "B4"),
+        ("Q9 an fchdir with outcome = ? makes the cwd unknown: a relative exec is B4",
+         {100: sh + '1.000002 chdir("/tmp") = 0\n1.000003 fchdir(4</usr/bin>) = ?\n' + X("./true", '["./true"]',
+                                                                                          ts="1.000009")}, {}, "B4"),
+        # ---- round 5 (R4-3): the reviewer's discriminating inputs for RVW1b and RVW2b
+        ("R28 a native name only in the RETURNED fd decoration is B3 (RVW1b)",
+         {100: sh + f'1.000003 openat(AT_FDCWD, "/etc/link", O_RDONLY) = 3<{H}/.claude1/settings.json>\n'}, {}, "B3"),
+        ("R29 an fchdir by a CLONE_FS thread moves the SHARED cwd: the leader's relative exec is clean (RVW2b)",
+         {100: sh + '1.000002 chdir("/tmp/evil") = 0\n' + thr + X("./true", '["true"]', ts="1.000009"),
+          101: '1.000005 fchdir(4</usr/bin>) = 0\n'}, {}, "clean"),
+        # ---- round 5 (R4-2): the path-resolution state-transition class
+        ("ST1 a thread's unshare(CLONE_FS) then chdir does not move the leader: its relative exec is B1",
+         {100: sh + '1.000002 chdir("/tmp/evil") = 0\n' + thr + X("./x", '["x"]', ts="1.000009"),
+          101: '1.000004 unshare(CLONE_FS) = 0\n1.000005 chdir("/usr/bin") = 0\n'}, {}, "B1"),
+        ("ST2 the leader's unshare(CLONE_FS) then chdir does not move an earlier CLONE_FS child: clean",
+         {100: sh + '1.000002 chdir("/usr/bin") = 0\n1.000003 clone(child_stack=0x1, flags=CLONE_FS|SIGCHLD) = 101\n'
+               '1.000004 unshare(CLONE_FS) = 0\n1.000005 chdir("/tmp/evil") = 0\n',
+          101: X("./true", '["true"]', ts="1.000009")}, {}, "clean"),
+        ("ST3 unshare(CLONE_NEWNS) outside the launcher is BLIND", {100: sh + '1.000003 unshare(CLONE_NEWNS) = 0\n'},
+         {}, "blind"),
+        ("ST4 chroot outside the launcher is BLIND", {100: sh + '1.000003 chroot("/tmp/r") = 0\n'}, {}, "blind"),
+        ("ST5 pivot_root outside the launcher is BLIND", {100: sh + '1.000003 pivot_root(".", ".") = 0\n'}, {}, "blind"),
+        ("ST6 setns into a mount namespace is BLIND", {100: sh + '1.000003 setns(3</proc/1/ns/mnt>, CLONE_NEWNS) = 0\n'},
+         {}, "blind"),
+        ("ST6b setns into a network namespace is clean", {100: sh + '1.000003 setns(3</proc/1/ns/net>, CLONE_NEWNET) = '
+            '0\n'}, {}, "clean"),
+        ("ST6c setns with nstype 0 (any namespace) is BLIND", {100: sh + '1.000003 setns(3</proc/1/ns/mnt>, 0) = 0\n'},
+         {}, "blind"),
+        ("ST7 mount outside the launcher is BLIND", {100: sh + '1.000003 mount("none", "/tmp/m", "tmpfs", 0, NULL) = 0\n'},
+         {}, "blind"),
+        ("ST8 clone(CLONE_NEWNS) outside the launcher is BLIND", {100: sh + '1.000003 clone(child_stack=NULL, '
+            'flags=CLONE_NEWNS|SIGCHLD) = 101\n', 101: X("/usr/bin/true", '["true"]', ts="1.000004")}, {}, "blind"),
+        ("ST11 umount2 outside the launcher is BLIND", {100: sh + '1.000003 umount2("/tmp/m", MNT_DETACH) = 0\n'}, {},
+         "blind"),
+        ("ST11b move_mount outside the launcher is BLIND", {100: sh + '1.000003 move_mount(3<anon_inode:[fsmount]>, "", '
+            'AT_FDCWD, "/tmp/m", MOVE_MOUNT_F_EMPTY_PATH) = 0\n'}, {}, "blind"),
+        ("ST11c fsmount outside the launcher is BLIND", {100: sh + '1.000003 fsmount(3<anon_inode:[fscontext]>, '
+            'FSMOUNT_CLOEXEC, 0) = 4<anon_inode:[fsmount]>\n'}, {}, "blind"),
+        ("ST13 a chroot whose outcome is unknown (= ?) is BLIND", {100: sh + '1.000003 chroot("/tmp/r") = ?\n'}, {},
+         "blind"),
+        ("ST14 unshare with undecoded flags is BLIND", {100: sh + '1.000003 unshare(0x80000000) = 0\n'}, {}, "blind"),
+        ("ST10 an unshare(CLONE_FS) whose outcome is unknown makes the cwd unknown: a relative exec is B4",
+         {100: sh + '1.000002 chdir("/usr/bin") = 0\n1.000003 unshare(CLONE_FS) = ?\n' + X("./true", '["true"]',
+                                                                                         ts="1.000009")}, {}, "B4"),
+        ("ST12 a FAILED unshare(CLONE_NEWNS) is clean", {100: sh + '1.000003 unshare(CLONE_NEWNS) = -1 EPERM '
+            '(Operation not permitted)\n'}, {}, "clean"),
+        ("ST9 the jail launcher (root and its children before their exec) builds the jail: clean",
+         {100: '1.000001 execve("/usr/bin/bwrap", ["bwrap"], 0x1 /* 3 vars */) = 0\n1.000002 clone(child_stack=NULL, '
+               'flags=CLONE_NEWNS|CLONE_NEWUSER|CLONE_NEWPID|SIGCHLD) = 101\n',
+          101: '1.000003 mount("tmpfs", "/newroot", "tmpfs", 0, NULL) = 0\n1.000004 chdir("/newroot") = 0\n'
+               '1.000005 pivot_root(".", ".") = 0\n1.000006 umount2(".", MNT_DETACH) = 0\n'
+               '1.000007 unshare(CLONE_NEWUSER) = 0\n1.000008 chdir("/usr/bin") = 0\n'
+               '1.000009 clone(child_stack=NULL, flags=SIGCHLD) = 102\n',
+          102: X("./true", '["true"]', ts="1.000010")}, {"root": "/usr/bin/bwrap"}, "clean"),
+        ("ST9b after its first exec a launcher child is jailed code: its mount is BLIND",
+         {100: '1.000001 execve("/usr/bin/bwrap", ["bwrap"], 0x1 /* 3 vars */) = 0\n1.000002 clone(child_stack=NULL, '
+               'flags=CLONE_NEWNS|SIGCHLD) = 101\n',
+          101: X("/usr/bin/true", '["true"]', ts="1.000003") + '1.000004 mount("none", "/tmp/m", "tmpfs", 0, NULL) = 0\n'},
+         {"root": "/usr/bin/bwrap"}, "blind"),
     ]
 
 
@@ -499,7 +586,7 @@ def evaluate(V, fx, td: Path) -> dict[str, bool]:
 
 
 # ---- round 4 (F-A): structural checks, run on the unmutated verifier AND on every mutant (ids I1..I3, A1).
-STRUCT_IDS = ("I1", "I2", "I3", "A1")
+STRUCT_IDS = ("I1", "I2", "I3", "I4", "A1")
 
 
 def _probe(inv, expr: str, cache: dict) -> dict:
@@ -592,6 +679,23 @@ def structural(V, inv, cache: dict, base: Path) -> dict:
     except Exception as exc:  # noqa: BLE001
         out["I3"] = (False, f"BLIND {type(exc).__name__}: {exc}")
     try:
+        # I4 (round 5, R4-2): the path-resolution state-transition class, derived mechanically from the kernel's own
+        # prototypes and names (a LOWER bound), classified in full, equal to the verifier's STATE in both directions,
+        # every member in the verifier's tables and printed LIVE by strace under the verifier's trace expression.
+        mech = set(inv.state_candidates())
+        cls = set(inv.STATE_CLASSIFY)
+        ex = V.STRACE_ARGS[V.STRACE_ARGS.index("-e") + 1]
+        T = {n for n in _probe(inv, ex.split("=", 1)[1], cache) if not n.startswith("syscall_0x")}
+        st = set(getattr(V, "STATE", ()))
+        ctl = "chdir" in mech and "unshare" in mech and "getpid" not in mech and "openat" not in mech
+        good = (mech <= cls and cls <= mech | set(inv.STATE_DECLARED) and st == set(inv.STATE_TRANSITION)
+                and st <= set(V.table_names()) and st <= T and ctl)
+        out["I4"] = (good, f"unclassified={sorted(mech - cls)} undeclared={sorted(cls - mech - set(inv.STATE_DECLARED))} "
+                           f"state-diff={sorted(st ^ set(inv.STATE_TRANSITION))} not-in-table={sorted(st - set(V.table_names()))} "
+                           f"not-traced={sorted(st - T)} controls={ctl}")
+    except Exception as exc:  # noqa: BLE001
+        out["I4"] = (False, f"BLIND {type(exc).__name__}: {exc}")
+    try:
         out["A1"] = attach_append(V, base)
     except Exception as exc:  # noqa: BLE001
         out["A1"] = (False, f"BLIND {type(exc).__name__}: {exc}")
@@ -669,14 +773,14 @@ MUTANTS = [
      '        v.execs.setdefault(target_clean, "")\n        is_real',
      '        os.path.exists(target_clean)\n        v.execs.setdefault(target_clean, "")\n        is_real', "F22 "),
     ("RX1 fchdir timeline dropped", "reviewer",
-     "            chdirs.setdefault(fs_owner(pid), []).append((ts, fd_path(args[0])))  # undecorated fd: unknown",
+     "            chdirs.setdefault(fsid_at(pid, ts), []).append((ts, fd_path(args[0]) if known else None))  # undecorated fd: unknown",
      "            pass", "F6b "),
     ("RX3 relative execveat with unknown cwd resolved against /", "reviewer",
      '                    v.breaches.append(Breach("B4", pid, f"relative execveat with unknown cwd: {p}")); continue',
      '                    base = "/"', "F6c "),
     ("RX4 relative chdir ignored (cwd unchanged)", "reviewer",
-     "            chdirs.setdefault(fs_owner(pid), []).append((ts, newd))   # None: unknown from here on (fail closed)",
-     "            chdirs.setdefault(fs_owner(pid), []).append((ts, newd)) if p is None or p.startswith('/') else None",
+     "            chdirs.setdefault(fsid_at(pid, ts), []).append((ts, newd if known else None))   # None: unknown (fail closed)",
+     "            chdirs.setdefault(fsid_at(pid, ts), []).append((ts, newd if known else None)) if p is None or p.startswith('/') else None",
      "F6d "),
     ("RX4b relative chdir turned into an unknown cwd", "reviewer",
      "            if p is not None and (p.startswith(\"/\") or base):",
@@ -764,7 +868,7 @@ MUTANTS = [
      "        if c == '\"':\n            i = _skip_string(rest, i); continue\n        m = _DECOR_START_RE",
      "        m = _DECOR_START_RE", "D1 "),
     ("RW6 getcwd's output not judged", "own", "        if name in OUTPUT_ARGS and ok_ret:", "        if False:", "S9 "),
-    ("RW7 a successful indirect carrier not BLIND", "own", "        if name in INDIRECT and ok_ret:",
+    ("RW7 a successful indirect carrier not BLIND", "own", "        if name in INDIRECT and may_effect(ret):",
      "        if False:", "N1 "),
     ("RW8 a bpf pathname not BLIND", "own", '            elif name == "bpf" and "pathname=" in argstr:',
      "            elif False:", "N2 "),
@@ -786,6 +890,52 @@ MUTANTS = [
      "I3 "),
     ("RW16 an unresolvable path with an unknown outcome not BLIND", "own", "        if unknown_ret and (why or is_exec):",
      "        if unknown_ret and is_exec:", "Q3 "),
+    # ---- round 5: the reviewer's round-4 mutants adopted VERBATIM in effect (anchors on the new fs-object code)
+    ("RVW1b the native rule judges the decorations of the ARGUMENTS only (not the returned fd)", "reviewer",
+     "        judged = paths + decorations(rest)", "        judged = paths + decorations(argstr)", "R28 "),
+    ("RVW2b an fchdir recorded on the calling pid, not on the shared fs object", "reviewer",
+     "            chdirs.setdefault(fsid_at(pid, ts), []).append((ts, fd_path(args[0]) if known else None))",
+     "            chdirs.setdefault((pid, None), []).append((ts, fd_path(args[0]) if known else None))", "R29 "),
+    # ---- round 5 own mechanisms (R4-1, R4-2), one row each
+    ("RZ1 an indirect carrier judged on success only (= ? clean)", "own",
+     "        if name in INDIRECT and may_effect(ret):", "        if name in INDIRECT and ok_ret:", "Q4 "),
+    ("RZ2 a chdir with outcome = ? ignored by the cwd timeline", "own",
+     '        if not m or not may_effect(m.group("ret")):', '        if not m or m.group("ret") != "0":', "Q8 "),
+    ("RZ2b an fchdir with outcome = ? taken as having moved to its fd", "own",
+     "(ts, fd_path(args[0]) if known else None))", "(ts, fd_path(args[0])))", "Q9 "),
+    ("RZ3 unshare(CLONE_FS) not modelled (the static owner of round 4)", "own",
+     "        us = [t for t, _k in unshares.get(pid, ()) if t < ts or (t == ts and not strict)]", "        us = []",
+     "ST1 "),
+    ("RZ3b a CLONE_FS child follows the parent's CURRENT fs object, not the one at the clone", "own",
+     "            return fsid_at(pp, cts, depth=depth + 1)", "            return fsid_at(pp, ts, depth=depth + 1)",
+     "ST2 "),
+    ("RZ3c an unshare(CLONE_FS) with an unknown outcome copies the cwd", "own",
+     "            if not dict(unshares.get(p0, ())).get(t0, False):", "            if False:", "ST10 "),
+    ("RZ4 the state-transition rule dropped", "own",
+     "        if st_why:\n", "        if False:\n", "ST4 "),
+    ("RZ4b the mount-table names not transitions", "own",
+     "    if name in MOUNT_STATE:\n        return", "    if False:\n        return", "ST7 "),
+    ("RZ5 the launcher phase dropped (the jail build is BLIND)", "own",
+     "        if pid == root_launch[0]:\n            return True", "        if False:\n            return True", "ST9 "),
+    ("RZ5b the launcher phase never ends (an exec'd child keeps the exemption)", "own",
+     "        if root_launch is None or depth > 4096 or ts >= first_exec.get(pid, float(\"inf\")):",
+     "        if root_launch is None or depth > 4096:", "ST9b "),
+    ("RZ6 setns judged safe for any namespace", "own",
+     "        return None if SETNS_SAFE_RE.fullmatch(nst) else", "        return None if True else", "ST6 "),
+    ("RZ6b setns BLIND for every namespace", "own",
+     "        return None if SETNS_SAFE_RE.fullmatch(nst) else", "        return None if False else", "ST6b "),
+    ("RZ7 a failed state transition made BLIND", "own",
+     "        st_why = state_change(name, args_l) if may_effect(ret) and not in_launcher(pid, ts) else None",
+     "        st_why = state_change(name, args_l) if not in_launcher(pid, ts) else None", "ST12 "),
+    ("RZ8 undecoded unshare flags accepted", "own",
+     '            return f"undecoded unshare flags {f[:40]!r}"', "            return None", "ST14 "),
+    ("RZ9 clone(CLONE_NEWNS) not a transition", "own",
+     '        return "a new mount namespace" if re.search(r"\\bCLONE_NEWNS\\b", ",".join(args)) else None',
+     "        return None", "ST8 "),
+    ("RZ10 setns dropped from the verifier's STATE (the class is derived, I4)", "own",
+     '"unshare", "setns",\n                   "mount"', '"unshare",\n                   "mount"', "I4 "),
+    ("RZ11 unshare not traced (the trace set loses a state transition)", "own",
+     '"sendmsg", "sendto", "setns", "unshare", "vfork")', '"sendmsg", "sendto", "setns", "vfork")', "I4 "),
 ]
 NOT_APPLICABLE = [
     ("VM4 real binary recognised by path only (no sha)", "retired by review round 1 of the v2 vehicle (F2/F3): the "
@@ -903,6 +1053,35 @@ def live(V, J, base: Path) -> None:
             good = want in rules
         (ok if good else bad)(f"{lid}: want {want}; got rules={sorted(rules)} execs={v.exec_count} files={len(files)} "
                               f"blind={v.blind[:1]}")
+    # L10 (round 5, R4-2): the reviewer's live unshare(CLONE_FS) bypass, judged with the scratch NOT exec-allowed: the
+    # leader's exec of ./x must be B1 naming the copy the KERNEL ran (scratch/evil/x, proven by the trace's own exec
+    # line), never the /usr/bin/x the round-4 static owner computed.  L10c is the control (shared fs: evil2).
+    for lid, uns, tgt, want_dir in (("L10 thread unshare(CLONE_FS) + chdir /usr/bin; leader execs ./x", "True",
+                                     '"/usr/bin"', "evil"),
+                                    ("L10c control: shared fs, thread chdir into evil2; leader execs ./x", "False",
+                                     'S + "/evil2"', "evil2")):
+        tr = trs / f"tr-{want_dir}"
+        tr.mkdir()
+        s10 = base / f"live10-{want_dir}"   # a fresh scratch: L8/L9 left native-named dirs in `s` (the builder refuses it)
+        s10.mkdir()
+        prog = L10_PY.replace("__S__", str(s10)).replace("__UNSHARE__", uns).replace("__TARGET__", tgt)
+        fd = J.seccomp_memfd()
+        try:
+            jail = J.build_jail_argv(s10, PROJECT, real_claude=standin, seccomp_fd=fd)
+            p = subprocess.run([strace, *V.STRACE_ARGS, "-o", f"{tr}/t", "--", *jail, "python3", "-I", "-c", prog],
+                               capture_output=True, timeout=120, close_fds=True, pass_fds=(fd,),
+                               env={"PATH": "/usr/bin:/bin"})
+        finally:
+            os.close(fd)
+        raw = "".join(f.read_text(errors="replace") for f in sorted(tr.iterdir()))
+        ran = f"{s10}/{want_dir}/x"
+        out = p.stdout + p.stderr
+        b1 = [b.detail for b in V.parse_trace(tr, exec_allow=["/usr/", "/bin/"], real=real, start_cwd=str(PROJECT),
+                                              root_exec=jail[0]).breaches if b.rule == "B1"]
+        good = (b"D20-L10" in out and 'execve("./x"' in raw and bool(re.search(r"unshare\(CLONE_FS\)\s+= 0", raw)) if uns == "True"
+                else b"D20-L10" in out and 'execve("./x"' in raw) and any(d.endswith(ran) for d in b1)
+        (ok if good else bad)(f"{lid}: want B1 {ran}; got B1={b1[:2]} rc={p.returncode} out={out[-120:]!r} "
+                              f"unshare={[ln[18:80] for ln in raw.splitlines() if 'unshare(CLONE_FS' in ln][:2]}")
 
 
 def main() -> int:

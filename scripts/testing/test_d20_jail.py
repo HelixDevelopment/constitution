@@ -559,7 +559,10 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         refused_ok = [n for n in names if not mod.setenv_name_allowed(n)]
         hooks = ["LD_PRELOAD", "LD_LIBRARY_PATH", "BASH_ENV", "ENV", "NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP",
                  "GCONV_PATH", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GIT_SSH_COMMAND", "BASH_FUNC_x%%",
-                 "MY_SERVICE_TOKEN", "a-b", ""]
+                 "MY_SERVICE_TOKEN", "a-b", "",
+                 # round 5 (R4-3, RVW3): credential names are matched case-INSENSITIVELY (a lowercase name is the same
+                 # credential to a program that reads it)
+                 "anthropic_api_key", "github_token", "my_session_secret"]
         accepted_bad = [n for n in hooks if mod.setenv_name_allowed(n)]
         try:
             Jailed(mod, s, PROJECT, env={"LD_PRELOAD": "/x.so"}).close()
@@ -1152,6 +1155,9 @@ MUTANTS = [
      "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
     ("JM46 (F-D) the extra tier refuses every name (the strict allowlist that broke P6/P6c)",
      "    return (bool(_IDENT_RE.match(name))", "    return False and (bool(_IDENT_RE.match(name))",
+     "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
+    ("RVW3 (reviewer, round 4) the credential class matched case-sensitively",
+     '|^AWS_|^GOOGLE_|^AZURE_|^OPENAI_|^GH_|^GITHUB_|^GITLAB_", re.I)', '|^AWS_|^GOOGLE_|^AZURE_|^OPENAI_|^GH_|^GITHUB_|^GITLAB_")',
      "setenv: harness names allowed, loader hooks refused, builder refuses a foreign name (round 4, F-D)"),
     ("JM25 (F2/F3) scratch home/tmp creation follows a planted symlink",
      "            st = os.lstat(cur)\n            if not stat.S_ISDIR(st.st_mode):", "            if not os.path.isdir(cur):",

@@ -73,8 +73,8 @@ VERIFIER_VERSION = "d20-verifier/3"
 #   and test_d20_verifier.py (I1..I6) proves, live and in both directions, that the names strace prints under this
 #   expression are exactly the keys of the verifier's tables.
 TRACE_EXTRA = ("bind", "bpf", "chdir", "clone", "clone3", "connect", "execve", "execveat", "fchdir", "fork",
-               "io_uring_enter", "io_uring_register", "io_uring_setup", "perf_event_open", "sendmmsg", "sendmsg",
-               "sendto", "vfork")
+               "fsmount", "io_uring_enter", "io_uring_register", "io_uring_setup", "perf_event_open", "sendmmsg",
+               "sendmsg", "sendto", "setns", "unshare", "vfork")
 STRACE_ARGS = ["-ff", "-A", "-q", "-y", "--pidns-translation", "-ttt", "-s", "4096",
                "-e", "trace=%file," + ",".join(TRACE_EXTRA)]
 EXIT_RE = re.compile(r"^\+\+\+ (exited with -?\d+|killed by SIG[A-Z0-9]+( \(core dumped\))?|superseded by execve in pid \d+) \+\+\+$")
@@ -142,7 +142,22 @@ PERF_BUILTIN_RE = re.compile(r"\btype=PERF_TYPE_(HARDWARE|SOFTWARE|TRACEPOINT|HW
 # Strings the KERNEL writes back: judged as output (a native cwd reported by getcwd is a breach on success).
 OUTPUT_ARGS: dict[str, int] = {"getcwd": 0}
 # Traced syscalls with no name argument at all (their fd decorations and returned fd are still judged).
-NO_PATH_ARGS = frozenset({"fchdir", "clone", "clone3", "fork", "vfork"})
+NO_PATH_ARGS = frozenset({"fchdir", "clone", "clone3", "fork", "vfork", "unshare", "setns", "fsmount"})
+# PATH-RESOLUTION STATE TRANSITIONS (round 5, R4-2): every call that changes HOW a later path string is resolved - the
+# cwd (chdir, fchdir), the root (chroot, pivot_root, setns of a mount namespace), the mount table (mount, umount,
+# umount2, move_mount, mount_setattr, fsmount, a new mount namespace through unshare / clone / clone3 CLONE_NEWNS) or
+# which processes SHARE a cwd (clone / clone3 / fork / vfork CLONE_FS, unshare CLONE_FS).  The set equals
+# d20_syscall_inventory.STATE_TRANSITION, which is checked against a mechanical lower bound from the kernel's own
+# prototypes (test I4, both directions, live trace set).  The verifier MODELS the cwd transitions (per fs object: a
+# CLONE_FS child shares its parent's object at clone time, unshare(CLONE_FS) gives the caller a copy) and makes every
+# other transition that may have taken effect BLIND outside the launcher phase (MOUNT_STATE, CLONE_NEWNS, a setns that
+# is not a single decoded non-mount namespace).  The launcher phase: the root (the jail launcher) and every process it
+# cloned, until that process's first successful exec - the launcher builds the jail with exactly these calls.
+STATE = frozenset({"chdir", "fchdir", "chroot", "pivot_root", "clone", "clone3", "fork", "vfork", "unshare", "setns",
+                   "mount", "umount", "umount2", "move_mount", "mount_setattr", "fsmount"})
+MOUNT_STATE = frozenset({"chroot", "pivot_root", "mount", "umount", "umount2", "move_mount", "mount_setattr", "fsmount"})
+SETNS_SAFE_RE = re.compile(r"CLONE_NEW(NET|UTS|IPC|CGROUP|TIME|USER|PID)")
+CLONE_FLAGS_RE = re.compile(r"(0|CLONE_[A-Z_]+)(\|CLONE_[A-Z_]+)*")
 
 
 def table_names() -> frozenset[str]:
@@ -400,6 +415,27 @@ def _child_pid(ret: str, tail: str) -> int | None:
     return int(ret) if ret.isdigit() and int(ret) > 0 else None
 
 
+def state_change(name: str, args: list[str]) -> str | None:
+    """-> why a (possibly effective) call changes path resolution in a way the verifier does not model, else None.
+    Modelled (None): chdir, fchdir, fork, vfork, clone / clone3 / unshare of CLONE_FS and of non-mount namespaces."""
+    if name in MOUNT_STATE:
+        return "the root or the mount table changed"
+    if name == "unshare":
+        f = args[0].strip() if args else ""
+        if not CLONE_FLAGS_RE.fullmatch(f):
+            return f"undecoded unshare flags {f[:40]!r}"
+        return "a new mount namespace" if re.search(r"\bCLONE_NEWNS\b", f) else None
+    if name in ("clone", "clone3"):
+        a0 = args[0].strip() if args else ""
+        if name == "clone3" and not a0.startswith("{"):
+            return "undecoded clone3 arguments"
+        return "a new mount namespace" if re.search(r"\bCLONE_NEWNS\b", ",".join(args)) else None
+    if name == "setns":
+        nst = args[1].strip() if len(args) > 1 else ""
+        return None if SETNS_SAFE_RE.fullmatch(nst) else f"setns into {nst[:40]!r} (a mount namespace or any)"
+    return None
+
+
 def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealIds | None = None,
                 start_cwd: str = "/", ignore_prefixes: list[str] | tuple = (), root_exec: str | None = None) -> Verdict:
     """root_exec: the path the tracer exec'd first (the jail launcher, e.g. /usr/bin/bwrap).  When given, the root
@@ -469,46 +505,92 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                 v.blind.append(f"root pid {root}: first exec is {p0!r}, not the launcher {root_exec!r}")
             elif root_exec is not None:
                 root_launch = (root, events[root][0][0])
-    chdirs: dict[int, list[tuple[float, str | None]]] = {}
+    # R4-1 (round 5): ONE predicate for "the call may have taken effect": a success OR an unknown outcome (= ?, the
+    # process died or exec'd inside the call).  The indirect rule, the native rule and the cwd timeline all use it.
+    def may_effect(ret: str) -> bool:
+        return ret == "?" or int(ret) >= 0
 
-    def fs_owner(pid: int) -> int:
-        seen = set()
-        while pid in parent and parent[pid][2] and pid not in seen:
-            seen.add(pid); pid = parent[pid][0]
-        return pid
+    # R4-2 (round 5): fs objects instead of a static owner.  unshare(CLONE_FS) gives the caller a COPY of its fs_struct
+    # (same cwd at that instant); every later chdir of the caller moves only the copy, and a process that shared the
+    # old object keeps it.  An unshare whose outcome is unknown makes the caller's cwd unknown from then on.
+    unshares: dict[int, list[tuple[float, bool]]] = {}   # pid -> [(ts, outcome known)]
+    for pid, evs in events.items():
+        for ts, rest in evs:
+            m = CALL_RE.match(rest)
+            if m and m.group("name") == "unshare" and may_effect(m.group("ret")) and (
+                    re.search(r"\bCLONE_FS\b", m.group("args")) or not CLONE_FLAGS_RE.fullmatch(m.group("args").strip())):
+                unshares.setdefault(pid, []).append((ts, m.group("ret") != "?"))
+    chdirs: dict[tuple, list[tuple[float, str | None]]] = {}
 
-    def cwd_at(pid: int, ts: float, depth: int = 0, before: bool = False) -> str | None:
-        """The cwd of pid at ts (after a chdir at ts; strictly before ts when before=True)."""
+    def fsid_at(pid: int, ts: float, strict: bool = False, depth: int = 0) -> tuple:
+        """The fs object pid uses at ts: (pid, ts of its latest unshare(CLONE_FS) at or before ts) when it unshared,
+        else the object its CLONE_FS parent used AT THE CLONE, else its own (pid, None)."""
+        us = [t for t, _k in unshares.get(pid, ()) if t < ts or (t == ts and not strict)]
+        if us:
+            return (pid, max(us))
+        if depth < 4096 and pid in parent and parent[pid][2]:
+            pp, cts, _ = parent[pid]
+            return fsid_at(pp, cts, depth=depth + 1)
+        return (pid, None)
+
+    def cwd_obj(obj: tuple, ts: float, depth: int = 0, before: bool = False) -> str | None:
         if depth > 4096:
             return None
-        owner = fs_owner(pid)
         seen, last = False, None
-        for t, d in chdirs.get(owner, []):
+        for t, d in chdirs.get(obj, []):
             if t < ts or (t == ts and not before):
                 seen, last = True, d          # d is None: the cwd became unknown at t
         if seen:
             return last
-        if owner in parent:
-            pp, cts, _ = parent[owner]
-            return cwd_at(pp, cts, depth + 1)
-        return start_cwd if owner == root else None
+        p0, t0 = obj
+        if t0 is not None:                    # a copy made by unshare(CLONE_FS): the cwd of the old object then
+            if not dict(unshares.get(p0, ())).get(t0, False):
+                return None                   # the unshare's outcome is unknown: fail closed
+            return cwd_obj(fsid_at(p0, t0, strict=True), t0, depth + 1)
+        if p0 in parent:                      # a child without CLONE_FS: a copy of the parent's cwd at the clone
+            pp, cts, _ = parent[p0]
+            return cwd_obj(fsid_at(pp, cts), cts, depth + 1)
+        return start_cwd if p0 == root else None
+
+    def cwd_at(pid: int, ts: float, depth: int = 0, before: bool = False) -> str | None:
+        """The cwd of pid at ts (after a chdir at ts; strictly before ts when before=True)."""
+        return cwd_obj(fsid_at(pid, ts), ts, depth, before)
+
+    # the launcher phase (R4-2): the root, and every process a launcher-phase process cloned, until its first
+    # successful exec (the root: until its first exec after the launcher exec).  The jail is built in this phase.
+    first_exec: dict[int, float] = {}
+    for pid, evs in events.items():
+        for ts, rest in evs:
+            m = CALL_RE.match(rest)
+            if (m and m.group("name") in ("execve", "execveat") and m.group("ret") != "?" and int(m.group("ret")) >= 0
+                    and not (root_launch and (pid, ts) == root_launch)):
+                first_exec.setdefault(pid, ts)
+
+    def in_launcher(pid: int, ts: float, depth: int = 0) -> bool:
+        if root_launch is None or depth > 4096 or ts >= first_exec.get(pid, float("inf")):
+            return False
+        if pid == root_launch[0]:
+            return True
+        return pid in parent and in_launcher(parent[pid][0], parent[pid][1], depth + 1)
 
     # pass 1: chdir timelines (need cwd_at, which needs earlier chdirs: process in global time order)
     allev = sorted(((ts, pid, rest) for pid, evs in events.items() for ts, rest in evs), key=lambda x: (x[0], x[1]))
     for ts, pid, rest in allev:
         m = CALL_RE.match(rest)
-        if not m or m.group("ret") != "0":
+        if not m or not may_effect(m.group("ret")):
             continue
         name, args = m.group("name"), split_args(m.group("args"))
+        known = m.group("ret") != "?"         # "= ?": the cwd may or may not have moved: unknown from here on
         if name == "chdir" and args:
             p, _ = unquote(args[0])
             base = cwd_at(pid, ts)
             newd = None
             if p is not None and (p.startswith("/") or base):
                 newd = _norm(base or "/", p)
-            chdirs.setdefault(fs_owner(pid), []).append((ts, newd))   # None: unknown from here on (fail closed)
+            chdirs.setdefault(fsid_at(pid, ts), []).append((ts, newd if known else None))   # None: unknown (fail closed)
         elif name == "fchdir" and args:
-            chdirs.setdefault(fs_owner(pid), []).append((ts, fd_path(args[0])))  # undecorated fd: unknown
+            chdirs.setdefault(fsid_at(pid, ts), []).append((ts, fd_path(args[0]) if known else None))  # undecorated fd: unknown
+
     def dir_base(tok: str, pid: int, ts: float, before: bool = False) -> str | None:
         """The absolute dir a dirfd argument names: AT_FDCWD (decorated or not) -> the tracked cwd; N</abs> -> /abs;
         anything else (an undecorated fd, a socket or anon inode decoration) -> None (unknown)."""
@@ -612,7 +694,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                 why.append(f"{name} output not readable")
             else:
                 paths.append(o)
-        if name in INDIRECT and ok_ret:
+        if name in INDIRECT and may_effect(ret):
             if name.startswith("io_uring_"):
                 why.append("io_uring ring operations are not decoded by the tracer")
             elif name == "bpf" and "pathname=" in argstr:
@@ -632,6 +714,10 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                 v.blind.append(f"pid {pid}: {name} named a native path and its outcome is unknown (= ?): {rest[:160]}")
             else:
                 v.native_probes += 1
+            continue
+        st_why = state_change(name, args_l) if may_effect(ret) and not in_launcher(pid, ts) else None
+        if st_why:
+            v.blind.append(f"pid {pid}: {name} changes how later paths resolve ({st_why}); {'outcome unknown (= ?)' if unknown_ret else 'it succeeded'} outside the launcher phase: {rest[:120]}")
             continue
         if unknown_ret and (why or is_exec):
             v.blind.append(f"pid {pid}: {name} outcome unknown (= ?) and {'it is an exec' if is_exec else 'its path cannot be determined: ' + '; '.join(why)[:120]}")

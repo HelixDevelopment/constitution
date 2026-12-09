@@ -377,6 +377,40 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     check("m-7: _counts ignores 'bypass=3' noise", m._counts("bypass=3 cases ok; RESULT: pass=79 fail=0") == "79,0")
     check("m-7: _counts with no counts is NA,NA (never a fake 0)", m._counts("nothing here") == "NA,NA")
     check("m7: C8 determinism hash input includes pass counts (7 vs 8 differ)", n1 != n2)
+    # RCA-C8 (2026-12-09): the guard suite needs ~417 s bare and >900 s under strace -ff; the C8 budget is a measured,
+    # recorded value, never the old fixed 900 s, and it is never shrunk or unlimited by a malformed override.
+    _old = os.environ.pop("CC_C8_SUITE_TIMEOUT_S", None)
+    try:
+        check("RCA-C8: default C8 suite budget is 3600 s (not 900)", m._c8_timeout() == 3600)
+        for bad in ("", "0", "-5", "abc", "1e3", " 60", "\u00b2"):
+            os.environ["CC_C8_SUITE_TIMEOUT_S"] = bad
+            check(f"RCA-C8: malformed override {bad!r} keeps the default", m._c8_timeout() == 3600)
+        os.environ["CC_C8_SUITE_TIMEOUT_S"] = "5400"
+        check("RCA-C8: a positive integer override is honoured", m._c8_timeout() == 5400)
+        os.environ.pop("CC_C8_SUITE_TIMEOUT_S", None)
+        m = load(proj_suites("s_wall", 0, 7), home=td / "h0"); v4, d4, n4 = m.c8(); done(m)
+        check("RCA-C8: every suite record carries wall_s and budget_s", all(isinstance(x, dict) and "wall_s" in x and x["budget_s"] == 3600 for x in d4["suites"].values()))
+        check("RCA-C8: wall_s is NOT in the determinism hash (same suites => same norm)", n4 == n1)
+        # R4-4 (round 5): a suite that outlives its budget is INCONCLUSIVE (BLIND, own marker), never rc 124 / FAIL;
+        # a suite that itself exits 124 is a genuine FAIL (the two can no longer be confused).
+        os.environ["CC_C8_SUITE_TIMEOUT_S"] = "2"
+        prs = td / "s_slow"
+        for t in ("test_guard_destructive_paths.sh", "test_guard_forbidden_commands.sh", "test_guard_track_branch_label.sh"):
+            put(prs / f"scripts/hooks/{t}", '#!/bin/bash\necho "PASS=7 FAIL=0"\nsleep 30\nexit 0\n', mode=True)
+        m = load(prs, home=td / "h0"); v5, d5, _ = m.c8(); done(m)
+        rcs = [x["rc"] for x in d5["suites"].values()]
+        check("R4-4: a suite past its budget => C8 BLIND with the HARNESS-TIMEOUT marker, never FAIL",
+              v5 == "BLIND" and d5.get("inconclusive") == "D20-HARNESS-TIMEOUT" and len(d5.get("timed_out", [])) == 3)
+        check("R4-4: a timed-out suite's rc is the harness sentinel, never 124", all(r == m.HARNESS_TIMEOUT_RC != 124 for r in rcs))
+        check("R4-4: the budget recorded is the override (2 s), the wall time at least the budget",
+              all(x["budget_s"] == 2 and x["wall_s"] >= 2 for x in d5["suites"].values()))
+        os.environ.pop("CC_C8_SUITE_TIMEOUT_S", None)
+        m = load(proj_suites("s_124", 124, 7), home=td / "h0"); v6, d6, _ = m.c8(); done(m)
+        check("R4-4: a suite that genuinely exits 124 => C8 FAIL (not inconclusive)", v6 == "FAIL" and "inconclusive" not in d6)
+    finally:
+        os.environ.pop("CC_C8_SUITE_TIMEOUT_S", None)
+        if _old is not None:
+            os.environ["CC_C8_SUITE_TIMEOUT_S"] = _old
 
     # ==== IR4 (round 4, structural): reviewer probes P1..P8 + reviewer mutants RV1..RV7 as fixtures
     # P1: a non-native-NAMED dir (.claude-shared / .claude-x) that is a symlink into a native dir never yields LUMEN_BIN

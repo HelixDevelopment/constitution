@@ -842,6 +842,20 @@ def _expose_project_rw() -> None:
                 _CW.append(r)
 
 
+# R4-4 (round 5): a child that outlives its harness budget proves NOTHING about the property under test - it is
+# INCONCLUSIVE (BLIND), never a FAIL and never rc 124 (which a child can return by itself).  sh() returns this sentinel
+# (outside every exit status 0..255 and every negative signal number) and appends the marker to stderr.
+HARNESS_TIMEOUT_RC = -1024
+HARNESS_TIMEOUT_MARK = "D20-HARNESS-TIMEOUT"
+
+
+def _no_timeout(rc: int, what: str) -> int:
+    """rc unchanged, or D20Blind (the test is BLIND, the run goes on) when the child hit its harness budget."""
+    if rc == HARNESS_TIMEOUT_RC:
+        raise D20Blind(f"BLIND ({HARNESS_TIMEOUT_MARK}): {what} exceeded its harness time budget - inconclusive")
+    return rc
+
+
 def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=None, real=None, allow=None, project_rw=False):
     """Run one child: lexical pre-check, then strace (outside) runs the jail with the child inside; the trace is read
     back by the verifier before returning.  -> (rc, stdout, stderr)."""
@@ -872,7 +886,7 @@ def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=N
     except subprocess.TimeoutExpired:
         _kill_jail(p)
         out, err = p.communicate()
-        rc, err = 124, (err or "") + "\ntimeout"
+        rc, err = HARNESS_TIMEOUT_RC, (err or "") + f"\n{HARNESS_TIMEOUT_MARK} after {timeout}s"
     ent["rc"] = rc
     _verify(ent, d, cwd, L, real=real, allow=allow)
     return rc, out, err
@@ -1015,6 +1029,7 @@ def c1():
     real = real_ids(bound=True)
     kw = dict(real_claude=r, real=real, allow=[J.REAL_CLAUDE_IN_JAIL])
     rc, out, err = sh([J.REAL_CLAUDE_IN_JAIL, "--version"], **kw)
+    _no_timeout(rc, "claude --version")
     m = re.match(r"(\d+\.\d+\.\d+)", out.strip())
     if rc != 0 or not m:
         return "FAIL", {"rc": rc, "out": out.strip()[:80]}, "fail"
@@ -1074,7 +1089,7 @@ def _guard_exits(guard_path: str) -> dict:
 
     def run(text):
         payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": text}, "cwd": str(PROJ)})
-        return sh([JAIL_PY, "-I", target], input=payload, timeout=30, binds=binds)[0]
+        return _no_timeout(sh([JAIL_PY, "-I", target], input=payload, timeout=30, binds=binds)[0], "a guard probe")
     return {"rm_rf_home": run("rm -rf /home"), "echo": run("echo hello"), "scratch_rm": run(f"rm -rf {SCRATCH}/x/y/z")}
 
 
@@ -1407,6 +1422,7 @@ def c7():
     dfd = os.open(td, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         rc, out, err = sh(["bash", str(gen), "--track", "7", "--branch", "main", "--out-dir", td, "--models", "sonnet", "--efforts", "low,high", "--dry-run"])
+        _no_timeout(rc, "the label generator")
         wrote = os.listdir(dfd)
     finally:
         os.close(dfd)
@@ -1434,18 +1450,35 @@ def _counts(text: str) -> str:
     return f"{last.get('pass', 'NA')},{last.get('fail', 'NA')}"
 
 
+C8_SUITE_TIMEOUT_DEFAULT = 3600  # s; measured 2026-12-09: the guard suite needs ~417 s bare and >900 s under strace -ff
+
+
+def _c8_timeout() -> int:
+    """Per-suite wall budget for C8.  CC_C8_SUITE_TIMEOUT_S overrides it only with a plain ASCII positive integer;
+    anything else (empty, 0, negative, non-numeric, a non-ASCII digit) keeps the default, never 0 or unlimited."""
+    v = os.environ.get("CC_C8_SUITE_TIMEOUT_S", "")
+    return int(v) if v.isascii() and v.isdigit() and int(v) > 0 else C8_SUITE_TIMEOUT_DEFAULT
+
+
 def c8():
     results = {}
+    budget = _c8_timeout()
     for t in ("test_guard_destructive_paths.sh", "test_guard_forbidden_commands.sh", "test_guard_track_branch_label.sh"):
         p = PROJ / "scripts/hooks" / t
         if not inspect(p):
             results[t] = "MISSING"
             continue
         # R-2: the suites write into the project tree (o4-1), so the project is bound read-write for C8 only.
-        rc, out, err = sh(["bash", str(p)], timeout=900, project_rw=True)
-        results[t] = {"rc": rc, "counts": _counts(out + err), "tail": ((out + err).strip().splitlines() or [""])[-1][:120]}
-    bad = [k for k, v in results.items() if v == "MISSING" or v["rc"] != 0]
+        t0 = time.monotonic()
+        rc, out, err = sh(["bash", str(p)], timeout=budget, project_rw=True)
+        # wall_s / budget_s are evidence only: NOT in `norm` (rc + counts), so §11.4.50 determinism is unaffected
+        results[t] = {"rc": rc, "counts": _counts(out + err), "tail": ((out + err).strip().splitlines() or [""])[-1][:120],
+                      "wall_s": round(time.monotonic() - t0, 1), "budget_s": budget}
+    timed = [k for k, v in results.items() if v != "MISSING" and v["rc"] == HARNESS_TIMEOUT_RC]
+    bad = [k for k, v in results.items() if v == "MISSING" or (v["rc"] != 0 and k not in timed)]
     norm = json.dumps({k: (v if v == "MISSING" else [v["rc"], v["counts"]]) for k, v in results.items()}, sort_keys=True)
+    if timed and not bad:  # a genuine failure is evidence and wins; a timeout alone proves nothing (R4-4)
+        return "BLIND", {"suites": results, "failing": bad, "inconclusive": HARNESS_TIMEOUT_MARK, "timed_out": timed}, norm
     return ("FAIL" if bad else "PASS"), {"suites": results, "failing": bad}, norm
 
 
