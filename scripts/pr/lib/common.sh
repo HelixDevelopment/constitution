@@ -175,10 +175,13 @@ pr_have() { command -v "$1" >/dev/null 2>&1; }
 # ---- git (read-only unless the caller explicitly asks for a write) --------------------------------------
 # Every git call clears the caller's repository-locating variables so a run can never be redirected at a
 # different repository by the environment it inherits (the repo's git-env-hermetic rule).
+# CON-653: the earlier `env -u` form cleared 8 of the 14 names (GIT_SHALLOW_FILE .. GIT_INTERNAL_SUPER_PREFIX
+# were inherited); the subshell below clears the full canonical list, the form the census recognises.
 pr_git() {
-  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX -u GIT_COMMON_DIR \
-      -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_NAMESPACE \
-      git "$@"
+  (
+    for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: subshell-scoped (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+    exec git "$@"
+  )
 }
 pr_git_out() { pr_git "$@" 2>/dev/null; }
 

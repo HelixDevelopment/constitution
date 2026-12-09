@@ -5,6 +5,9 @@ Run: python3 -I tests/sync/test_unit.py   (exit 0 all pass, 1 a failure). SYNC_E
 engine file (used by the mutation harness). No git repository is created here; the git-backed layers are
 covered by tests/sync/test_integration.sh and the other suites.
 """
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
 
 import importlib.util
 import json

@@ -1,7 +1,25 @@
-# CON-653 — git-env class scrub, `scripts/gates/` slice (attempt 3)
+# CON-653 — git-env class scrub (attempt 3: `scripts/gates/`; attempt 4: whole remaining class)
 
-**Revision:** 1
-**Last modified:** 2026-12-07T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-09T00:00:00Z
+
+## Attempt 4 (2026-12-09, base `7d2677ed`)
+
+Census `python3 scripts/validation/git_env_class_census.py` reproduced at the base: **258 unscrubbed** (members=1210, hermetic=753, exempt=199). After this change: **1 unscrubbed** (members=1214, hermetic=992, exempt=221). Per-member classification and the after-status of each of the 258: [`docs/qa/con653_scope_2026_12_09/classification.tsv`](../qa/con653_scope_2026_12_09/classification.tsv).
+
+Structural fix, not new machinery: the shared single source already exists (`CL_GIT_SCRUB_VARS` / `cl_scrub_git_env` / `cl__git` in `scripts/lib/constitution_layout.sh`, and the canonical one-line scrub whose list the census checks word for word against it). A second helper would duplicate it, so none was added. What was missing was a tool to apply the canonical form mechanically: `scripts/validation/git_env_scrub_migrate.py` (list read from `CL_GIT_SCRUB_VARS`, never typed), with `tests/test_git_env_scrub_migrate.sh` (census as the oracle, sentinel-repository behaviour check with a control needle, idempotence, four paired mutations).
+
+Real defects found beyond "no scrub":
+
+- `scripts/pr/lib/common.sh` `pr_git` cleared 8 of the 14 names (`env -u`); `GIT_SHALLOW_FILE`, `GIT_GRAFT_FILE`, `GIT_REPLACE_REF_BASE`, `GIT_NO_REPLACE_OBJECTS`, `GIT_QUARANTINE_PATH`, `GIT_INTERNAL_SUPER_PREFIX` reached git. Now a canonical subshell wrapper.
+- `scripts/jev/lib_decide.sh` `jev_constitution_sha` and `scripts/custody/guards/lib/guard_paths.sh` (`guard_repo_root`, `guard_git_tag`) ran read-only git in the caller's shell: under an ambient `GIT_DIR` they reported the other repository's sha and tag (measured with a sentinel repository). Now `jd__git` / `gp__git` subshell wrappers; the libraries stay row-exempt (`sourced-library`) so the callers' own variables are not cleared.
+- Several members carried a partial scrub (8 names) or a canonical-shaped line with a different list; the canonical line was added and any extra names the file cleared (for example `GIT_CONFIG_*`, identity variables) are kept in a `_gx_v` loop.
+
+Instrument false positives handled without weakening the census: `scripts/lib/storage_budget.sh` (the write detector matched the message text `git worktree`; it never runs git — message reworded to "linked worktree", row `no-git-execution`); `tests/update/test_unit.sh` (literal ESC/BEL bytes the census fails closed on, replaced by `$'\e'`/`$'\a'`, the same bytes); two files whose canonical line sat behind a preamble line with `§` (canonical line now first).
+
+Not fixed (tracked): `plugins/pi-constitution/pi-constitution.ts` runs read-only `git rev-parse` and the census has no TypeScript scrub form; no exemption reason fits honestly, so it stays UNSCRUBBED. The census also still exits 1 for 112 tracked files whose extension is in no closed list (`.policy`, `.http`, `.meta`, ...); that is a separate, pre-existing closed-world failure, not this class.
+
+## Attempt 3 (revision 1, 2026-12-07)
 
 Census `python3 scripts/validation/git_env_class_census.py`: **324 unscrubbed** before (task brief said 328; 324 measured at HEAD `50d373fa0c2a`).
 
@@ -13,6 +31,4 @@ Census after: **220 unscrubbed**. Delta **104** — exactly the directory's coun
 
 Three files are deliberately inserted at line 2 (after the shebang) because their pre-existing scrub spanned backslash-continued lines, which the census rejects as not a single whole preamble line; the original lines were left in place, so the unset is simply performed twice.
 
-The remaining **220** unscrubbed files outside this directory are **tracked, not fixed** — CON-653 stays open. Next-largest directories: `scripts/custody/` 53, `scripts/issue_sync/` 24, `scripts/testing/` 11.
-
-Not mine, left untouched: 17 modified files under `docs/` (incl. `docs/Fixed_Summary.html`, `docs/Issues_Summary.html`), `README.pdf` and `docs/qa/con653_scope_2026_12_07` were already dirty in the working tree from earlier attempts.
+The remaining **220** unscrubbed files outside this directory were **tracked, not fixed** at that revision. Next-largest directories: `scripts/custody/` 53, `scripts/issue_sync/` 24, `scripts/testing/` 11.

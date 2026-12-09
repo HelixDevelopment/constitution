@@ -1,0 +1,260 @@
+# CON-653 classification of the 258 UNSCRUBBED members at 7d2677ed (census rerun after the fix gives after_status)
+# path	lang	before_detail_class	classification	action	after_status
+.specify/scripts/bash/common.sh	sh	mention-no-scrub	text-only mention; never runs git	row no-git-execution	EXEMPT
+.specify/scripts/bash/create-new-feature.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/findings/evidence/gitverse_415_2026-12-06/probe.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/findings/evidence/gitverse_415_2026-12-06/probe2.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/mission/v74/p2_anchor_enforcement_audit.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/mission/v74/p4_bench_harness.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/mission/v74/p4_custody_pair.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+docs/qa/anchor_305_round3_2026-12-07/cherry_exp.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+docs/qa/con046_repro_2026_12_06/repro.sh	sh	write-detected	pinned-evidence (sha recorded in SHA256SUMS)	row pinned-fixture	EXEMPT
+docs/qa/con669_retest_producibility_2026_12_07/measure.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/qa/docs_lane_2026_12_06/check.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/qa/docs_lane_2026_12_06/mutate.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py	py	mention-no-scrub	pinned-evidence (sha recorded in SHA256SUMS)	row pinned-fixture	EXEMPT
+docs/qa/third_party_register_2026_12_07/tools/id_census.py	py	mention-no-scrub	pinned-evidence (sha recorded in SHA256SUMS)	row pinned-fixture	EXEMPT
+docs/qa/third_party_register_2026_12_07/tools/red_cm_on_checker.py	py	mention-no-scrub	pinned-evidence (sha recorded in SHA256SUMS)	row pinned-fixture	EXEMPT
+docs/qa/third_party_register_2026_12_07/tools/register_data_mutations.py	py	write-detected	pinned-evidence (sha recorded in SHA256SUMS)	row pinned-fixture	EXEMPT
+docs/qa/third_party_register_2026_12_07/tools/reviewer_check_tp_register.py	py	mention-no-scrub	pinned-evidence (sha recorded in SHA256SUMS)	row pinned-fixture	EXEMPT
+docs/qa/third_party_register_2026_12_07/tools/row_mutations.py	py	mention-no-scrub	pinned-evidence (sha recorded in SHA256SUMS)	row pinned-fixture	EXEMPT
+plugins/pi-constitution/pi-constitution.ts	other:ts	no-scrub-form-language	REAL (read-only git rev-parse); no TS scrub form in census	OWED: not fixed	UNSCRUBBED
+plugins/pi-jev-gate/decision.test.mjs	js	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+plugins/pi-jev-gate/pi-jev-gate.ts	other:ts	no-scrub-form-language	text-only mention; never runs git	row no-git-execution	EXEMPT
+scripts/agent_extensions/install_agent_extensions.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/agent_extensions/install_pi_required_packages.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/agent_extensions/pi-msub/index.ts	other:ts	no-scrub-form-language	text-only mention; never runs git	row no-git-execution	EXEMPT
+scripts/audit/zero_findings_sweep.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/codegraph/codegraph_mcp.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/codegraph/codegraph_mcp_health.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/codegraph/codegraph_mcp_serve.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/codegraph/codegraph_scope_guard.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/codegraph/scope_render.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/codegraph/tests/test_mcp_project_resolution.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/codegraph/tests/test_mcpro1_shape.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/constitution_ext/wiring_ledger.py	py	ineffective-python-scrub	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+scripts/custody/apply_custody_schema.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/custody_sweep.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/custody_sweep_mutation_test.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con011_safepath_census_bash_identity_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con015_census_jq_indirection_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con018_codegraph_guard_variable_subcommand_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con035_census_shell_child_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con037_replica_for_symlink_escape_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con038_wiring_ledger_rollback_dir_preflight_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con041_backup_refusal_leaves_no_state_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con043_oracle_exclusions_nonregular_live.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con044_oracle_basis_line_claim_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con054_head_red_builder_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con066_census_jq_env_dump_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con078_carrier_immune_block_honest_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con100_env_gap_skip_not_fail_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con104_balance_autoselect_mock_override_live.sh	sh	reader-of-unwrapped-lib	REAL defect: sources a lib that runs git unwrapped	canonical line (tool)	HERMETIC
+scripts/custody/guards/con111_faq_item10_states_shipped_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con118_persistent_launch_user_bus_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con119_unix_socket_path_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con120_select_sample_unparseable_tristate_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con122_skill_session_liveness_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con128_supervisor_watch_orphan_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con144_env_census_blk_read_order_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con146_stash_patch_canonical_live.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con147_dash_nproc_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con149_dash_echo_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con170_fkidx1_list_opener_count_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con216_host_report_ps_failure_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con235_excl_lock_symlink_live.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con269_doc_reachability_index_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con272_readme_fixed_cell_revisions_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con300_release_facts_shallow_refusal_live.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con312_installer_sigpipe_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con411_manifest_rows_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con428_secscan_readme_red_note_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con436_fetched_ref_collision_live.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con437_shallow_history_blind_live.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con438_caller_config_redirect_live.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/con488_consumer_section_counter_owned_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con513_render_placeholder_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con514_render_verdict_vocab_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con515_gitea_token_binding_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/con631_env_census_ambient_read_live.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/guards/lib/guard_paths.sh	sh	mention-no-scrub	REAL defect: unwrapped read git in sourced lib follows ambient GIT_DIR	scrubbing wrapper + row sourced-library	EXEMPT
+scripts/custody/guards/lib/test_guard_paths.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/custody/guards/lib/test_guard_paths_mutations.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/probes/con020_live_target.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/probes/con020_pretrap_window_probe.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/probes/live_artifact_probe.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/probes/live_artifact_target.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/record_custody_pairs.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/custody/record_custody_pairs_evidence_class_test.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/deepwiki/deepwiki.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/deepwiki/test_deepwiki.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/extensions/validate_bridge_mutation_test.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/fastcycle/tests/check_deps.sh	sh	preamble-unmodelled-char	instrument fail-closed; canonical line sat behind an unmodelled preamble line	canonical line moved first (tool)	HERMETIC
+scripts/fastcycle/tests/test_consumer_required_mutations.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/full_suite/run_full_suite.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/full_suite/run_full_suite_guarded.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/gates/covenant_clause_assertions_mutation_test.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/gates/covenant_compact_excerpts_mutation_test.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/gates/covenant_reviewed_digests_mutation_test.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/gates/upstream_fork_transitions_mutation_test.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/hooks/guard-destructive-paths.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/hooks/issue_sync_post_merge.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/hooks/issue_sync_pre_commit.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/hooks/test_issue_sync_hooks.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/install.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/adapters/__init__.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/adapters/base.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/adapters/gitea.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/adapters/gitflic.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/adapters/github.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/adapters/gitlab.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/adapters/gitverse.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/cli.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/engine.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/prove_failure.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/prove_pipeline.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/redact.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/registry.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests/test_adapters.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests/test_config.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests/test_engine_cli.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests/test_redact.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests/test_review_fixes.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests/test_status.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests/test_visibility.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests_pipeline/test_pipeline.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests_support.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/issue_sync/tests_support_inbound.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/issue_sync/visibility.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/jev/jev-report.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/jev/jev-token-proof.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/jev/lib_decide.sh	sh	mention-no-scrub	REAL defect: unwrapped read git in sourced lib follows ambient GIT_DIR	scrubbing wrapper + row sourced-library	EXEMPT
+scripts/label-sync/render/tests/a4_precondition.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/lib/storage_budget.sh	sh	write-detected	instrument false positive (write detector matched message text); never runs git	row no-git-execution + message reworded	EXEMPT
+scripts/lumen/lumen_mcp.sh	sh	preamble-unmodelled-char	instrument fail-closed; canonical line sat behind an unmodelled preamble line	canonical line moved first (tool)	HERMETIC
+scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/lumen/tests/test_lumen_mcp_writer_wait.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/multitrack/test_multitrack_default_roster_no_native.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/multitrack/test_multitrack_roster_module.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/multitrack/test_multitrack_supervisor_watch_orphan.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/net/capability_matrix.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/net/lib_encoding.sh	sh	mention-no-scrub	text-only mention; never runs git	row no-git-execution	EXEMPT
+scripts/net/py_encoding.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/pr/lib/common.sh	sh	write-detected	REAL defect: pr_git cleared 8 of 14 names	pr_git -> canonical subshell wrapper + row sourced-library	EXEMPT
+scripts/pr/lib/config.sh	sh	mention-no-scrub	sourced lib; git only via pr_git	row sourced-library	EXEMPT
+scripts/pr/lib/preflight.sh	sh	mention-no-scrub	sourced lib; git only via pr_git	row sourced-library	EXEMPT
+scripts/pr/lib/provider.sh	sh	mention-no-scrub	sourced lib; git only via pr_git	row sourced-library	EXEMPT
+scripts/pr/lib/provider_github.sh	sh	mention-no-scrub	sourced lib; git only via pr_git	row sourced-library	EXEMPT
+scripts/pr/lib/provider_rest.sh	sh	mention-no-scrub	sourced lib; git only via pr_git	row sourced-library	EXEMPT
+scripts/pr/lib/steps.sh	sh	mention-no-scrub	sourced lib; git only via pr_git	row sourced-library	EXEMPT
+scripts/pr/pr_deliver.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/pr/selftest.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/pr/selftest_mutations.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/release/lib/require_independent_digests.sh	sh	mention-no-scrub	text-only mention; never runs git	row no-git-execution	EXEMPT
+scripts/release/release_all.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/release/release_changelog.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/sync/push_all_upstreams.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/sync/verify_constitution_latest.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/sync/verify_unmerged_have_prs.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/sync/verify_upstream_parity.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/testing/backfill_md_metadata.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/d20_jail.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/doc_header_scaffold.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/doc_reachability_report.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/doc_revision_bump.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/export_docs_formats.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/gen_scripts_docs_index.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/kimi_matrix/cli.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/kimi_matrix/collect.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/live_agent_harness.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/live_claude_matrix.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/live_guard.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/opencode_live_matrix.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/testing/recent_work_validate.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/recent_work_validate.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/test_d20_jail.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/tests/test_doc_header_scaffold.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/tests/test_kimi_matrix_collect.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/verify_readme_badge_images.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/testing/verify_readme_logo.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/toon/toon_payload.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/update.sh	sh	partial-or-superset-list	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+scripts/upstream_forks/check_upstream_fork_register.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/upstream_forks/render_register.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/upstream_forks/tests/test_check_upstream_fork_register.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/upstream_forks/tests/test_real_row_judged.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+scripts/upstream_forks/tests/test_real_upstream_fork_register.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/upstream_forks/tests/test_render_register.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/validation/run_verification.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/verify-all-constitution-rules.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/workable-items/intake_lint.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/workable-items/remint_ids.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/agent_stack/test_post_update_wiring_defect.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/agents/pi/pi_live_matrix.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/agents/pi/test_pi_live_matrix_logic.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/agents/pi/test_pi_live_matrix_mutations.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/audit/test_zero_findings_sweep.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/challenges/test_challenges.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/challenges/test_challenges_mutations.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/constitution/test_verify_all_constitution_rules.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/deepwiki/test_deepwiki_hook_wiring.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/extensions/test_guard_hooks_registration.sh	sh	partial-or-superset-list	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/extensions/test_link_authority.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/extensions/test_pi_render_budget.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/extensions/test_pi_required_packages.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/helixqa/test_helixqa.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/install/test_setup_script.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/jev/test_jev_calibrate_skeleton.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/jev/test_pi_gate_calibration_sample.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/jev_live/lib.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/lib/test_agent_wiring_verdict.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/lib/test_helix_work_dir.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/lib/test_storage_budget.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/lib/test_tmp_no_leak.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/net/test_py_encoding.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/pi-constitution/test_security.sh	sh	partial-or-superset-list	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/pr/fixtures/prfixture.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/pr/lib.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/pr/test_pr_config.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/pr/test_pr_edge_cases.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/pr/test_pr_independence.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/pr/test_pr_lifecycle.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/pr/test_pr_mutations.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/pr/test_pr_preflight.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/pr/test_pr_recovery.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/release/channel_census.py	py	ineffective-python-scrub	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/release/env_census.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/release/test_ensure_release_shim.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/release/test_partial_providers.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/release/test_release_all.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/release/test_release_changelog.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/release/test_release_template_delivery_paragraph.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/replace_targets/test_replace_targets_mutations.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/security/test_history_secret_scan_caller_config.sh	sh	partial-or-superset-list	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/security/test_history_secret_scan_ref_collision.sh	sh	partial-or-superset-list	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/security/test_history_secret_scan_shallow.sh	sh	partial-or-superset-list	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/security/test_no_sigpipe_grep_check.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/stress/test_stress_mutations.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/sync/test_mutations.py	py	ineffective-python-scrub	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/sync/test_unit.py	py	ineffective-python-scrub	REAL defect: existing scrub not the full canonical list/form	canonical line (tool); extras kept in _gx_v loop	HERMETIC
+tests/test_type_coverage.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/testing/live_testkit.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/testing/run_live_harness_mutants.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/testing/test_backfill_md_metadata.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/testing/test_compute_badges.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/testing/test_doc_revision_bump.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/testing/test_gen_scripts_docs_index.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/testing/test_live_agent_harness.py	py	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/testing/test_recent_work_validate.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/testing/test_verify_readme_badge_images.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/toon/test_unit.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/update/reads_keys.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/update/run_all.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/update/scenarios.inc	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/update/test_mutations.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
+tests/update/test_unit.sh	sh	preamble-unmodelled-char	instrument fail-closed on literal ESC/BEL bytes	bytes -> $'\e' $'\a' (same value) + canonical line	HERMETIC
+tests/ux/test_ux.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+tests/wizard_ui/test_setup_integration.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC

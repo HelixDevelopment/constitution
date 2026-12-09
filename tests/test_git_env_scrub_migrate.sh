@@ -38,6 +38,10 @@ mk_fixture() {  # $1 = root
   printf '#!/usr/bin/env python3\n"""doc\nstring."""\nfrom __future__ import annotations\nimport subprocess\nsubprocess.run(["git", "status"])\n' > "$r/x/p1.py"
   printf '# -*- coding: utf-8 -*-\nimport subprocess\nsubprocess.run(["git", "init", "q"])\n' > "$r/x/p2.py"
   printf 'import os\nfor _ge_v in ["GIT_DIR"]:\n    os.environ.pop(_ge_v, None)\nos.system("git status")\n' > "$r/x/p3.py"
+  printf 'import os as _ge_os\nfor _ge_v in ["GIT_DIR", "GIT_WORK_TREE"]:\n    _ge_os.environ.pop(_ge_v, None)\nos_ = _ge_os\nos_.system("git status")\n' > "$r/x/p4.py"
+  printf '#!/usr/bin/env bash\nset -u  # trailing \xc2\xa7 note\nfor _ge_v in %s; do unset "$_ge_v"; done; unset _ge_v\ngit status\n' "$(sed -n 's/^CL_GIT_SCRUB_VARS="\(.*\)"$/\1/p' "$r/scripts/lib/constitution_layout.sh")" > "$r/x/late.sh"
+  printf '# shellcheck shell=bash\nlibfn() { git -C "$1" init -q; }\n' > "$r/x/lib.sh"
+  printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034  # file-wide only while it precedes every command\n# header\nUNUSED=1\ngit status\n' > "$r/x/hdr.sh"
   printf "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['status']);\n" > "$r/x/j.mjs"
   ( cd "$r" && git init -q . && git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm fixture ) || return 1
 }
@@ -45,12 +49,12 @@ census() {  # $1 = root -> prints status counts line, returns census rc
   python3 "$CENSUS" --root "${1:?}" --exemptions "$1/config/git_env_class_exemptions.tsv" 2>&1 | tail -1
   return "${PIPESTATUS[0]}"
 }
-paths="x/w.sh x/posix.sh x/superset.sh x/subset.sh x/p1.py x/p2.py x/p3.py x/j.mjs"
+paths="x/w.sh x/posix.sh x/superset.sh x/subset.sh x/p1.py x/p2.py x/p3.py x/p4.py x/late.sh x/lib.sh x/hdr.sh x/j.mjs"
 
 # 1. RED baseline: the fixture is UNSCRUBBED
 R="$SB/red"; mk_fixture "$R" || { echo "setup failed"; exit 2; }
 out="$(census "$R")"; rc=$?
-[ "$rc" = 1 ] && echo "$out" | grep -q 'unscrubbed=8' && ok "RED: census reports 8 unscrubbed before migration ($out)" || no "RED baseline (rc=$rc: $out)"
+[ "$rc" = 1 ] && echo "$out" | grep -q 'unscrubbed=12' && ok "RED: census reports 12 unscrubbed before migration ($out)" || no "RED baseline (rc=$rc: $out)"
 
 # 2. GREEN: migrate, census reports every member HERMETIC
 G="$SB/green"; mk_fixture "$G" || exit 2
@@ -59,6 +63,9 @@ G="$SB/green"; mk_fixture "$G" || exit 2
 ( cd "$G" && git add -A )
 out="$(census "$G")"; rc=$?
 [ "$rc" = 0 ] && echo "$out" | grep -q 'unscrubbed=0' && ok "GREEN: census exit 0 after migration ($out)" || no "GREEN (rc=$rc: $out)"
+[ "$(head -1 "$G/x/lib.sh")" = '# shellcheck shell=bash' ] && ok "lib.sh: shellcheck shell directive stays line 1" || no "lib.sh: shell directive displaced"
+d="$(grep -n '^# shellcheck disable' "$G/x/hdr.sh" | cut -d: -f1)"; c="$(grep -n '^for _ge_v in ' "$G/x/hdr.sh" | cut -d: -f1)"
+[ -n "$d" ] && [ -n "$c" ] && [ "$d" -lt "$c" ] && ok "hdr.sh: file-wide shellcheck directive still precedes the first command" || no "hdr.sh: directive pushed behind the scrub (d=$d c=$c)"
 # extras of a superset list are kept, outside the canonical shape
 grep -q '^for _gx_v in GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do unset "\$_gx_v"; done; unset _gx_v' "$G/x/superset.sh" \
   && ok "superset list: extra variables kept in a _gx_v loop" || no "superset extras lost"

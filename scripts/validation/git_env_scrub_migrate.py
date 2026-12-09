@@ -5,8 +5,8 @@ Purpose
   Mechanical half of the git-env class fix. For each file named on the command line it inserts the canonical
   file-level scrub that scripts/validation/git_env_class_census.py recognises as HERMETIC, with the list read from
   CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh (one source of truth; never typed here):
-    shell       `for _ge_v in <list>; do unset "$_ge_v"; done; unset _ge_v` at column 0, directly after the
-                shebang (line 1 when there is none), so nothing but the shebang precedes it;
+    shell       `for _ge_v in <list>; do unset "$_ge_v"; done; unset _ge_v` at column 0, after the shebang and
+                the file's leading comment block (shellcheck file-wide directives must precede every command), so only comments precede it;
     python      `import os as _ge_os` + `for _ge_v in "<list>".split(): _ge_os.environ.pop(_ge_v, None)`
                 after the module docstring and any `from __future__` imports;
     javascript  `for (const _ge_v of "<list>".split(" ")) delete process.env[_ge_v];` at the top.
@@ -75,14 +75,22 @@ def migrate_sh(text, words):
     canon_line = "for _ge_v in " + " ".join(words) + '; do unset "$_ge_v"; done; unset _ge_v  # ' + TRAILER
     lines = text.split("\n")
     changed = False
-    has_canon = False
+    # after the shebang AND the leading block of comment / blank lines: a shellcheck directive is file-wide only
+    # while it precedes every command, and the census allows comments before the canonical line
+    at = None
+    if SHELL_INSERT_AFTER_SHEBANG:
+        at = 1 if lines and lines[0].startswith("#!") else 0
+        while at < len(lines) - 1 and (lines[at].strip() == "" or lines[at].lstrip().startswith("#")):
+            at += 1
+    # idempotence key: the canonical line directly after the shebang. A canonical line further down is kept, but
+    # it may sit behind a preamble line the census does not model (CON-450 r4), so the early line is still added.
+    has_canon = at is not None and at < len(lines) and lines[at] == canon_line
     for i, ln in enumerate(lines):
         m = CANON_SHAPE.match(ln)
         if not m:
             continue
         have = m.group(1).split()
         if have == words:
-            has_canon = True
             continue
         extras = [w for w in dict.fromkeys(have) if w not in words]
         if extras:
@@ -94,9 +102,7 @@ def migrate_sh(text, words):
     if has_canon and not changed:
         return text, False
     if not has_canon:
-        if SHELL_INSERT_AFTER_SHEBANG:
-            at = 1 if lines and lines[0].startswith("#!") else 0
-        else:
+        if at is None:
             at = len(lines) - 1 if lines and lines[-1] == "" else len(lines)
         lines.insert(at, canon_line)
     return "\n".join(lines), True
@@ -104,10 +110,13 @@ def migrate_sh(text, words):
 
 def migrate_py(text, words):
     tree = ast.parse(text)
-    for node in tree.body:
-        if isinstance(node, ast.Import) and any(a.name == "os" and a.asname == "_ge_os" for a in node.names):
-            return text, False   # already carries the alias form; the census judges whether it is effective
+    block = ["import os as _ge_os  # " + TRAILER,
+             "for _ge_v in \"" + " ".join(words) + "\".split():  # noqa: SIM905 -- the census detects this exact form",
+             "    _ge_os.environ.pop(_ge_v, None)"]
     lines = text.split("\n")
+    for i in range(len(lines) - 2):
+        if lines[i:i + 3] == block:
+            return text, False   # idempotence key: this tool's own block; an older, ineffective form is kept
     at = 0
     while at < len(lines) and at < 2 and lines[at].startswith("#"):
         at += 1           # shebang / coding line
@@ -123,9 +132,6 @@ def migrate_py(text, words):
             k += 1
     else:
         at = len(lines) - 1 if lines and lines[-1] == "" else len(lines)
-    block = ["import os as _ge_os  # " + TRAILER,
-             "for _ge_v in \"" + " ".join(words) + "\".split():  # noqa: SIM905 -- the census detects this exact form",
-             "    _ge_os.environ.pop(_ge_v, None)"]
     lines[at:at] = block
     return "\n".join(lines), True
 

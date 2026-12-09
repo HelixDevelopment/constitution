@@ -101,6 +101,15 @@ jev_detection_file() { jev_abs "${JEV_DETECTION_FILE:-$(jev_evidence_dir)/jev-de
 jev_thresholds_candidates() { printf '%s\n' "$(jev_config_dir)/jev-thresholds.json" "$(jev_evidence_dir)/jev-thresholds.json"; }
 jev_decisions_file() { printf '%s/decisions.jsonl' "$(jev_state_dir)"; }
 
+# jd__git: git with the caller's repository-locating variables cleared in a subshell (CON-653): the fingerprint
+# names THIS constitution checkout, never a repository an ambient GIT_DIR points at.
+jd__git() {
+  (
+    for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: subshell-scoped (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+    exec git "$@"
+  )
+}
+
 # ---- jev_inputs_fingerprint: WHAT a calibration was earned against (§11.4.285) --------------------------------
 # §11.4.285 makes a constitution update and a decision-model version change TRIGGERS for recalibration: thresholds
 # tuned against one model build are not evidence about another, and a changed governance corpus can change what a
@@ -111,7 +120,7 @@ jev_decisions_file() { printf '%s/decisions.jsonl' "$(jev_state_dir)"; }
 jev_constitution_sha() {
   local d
   d="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)" || { printf 'nogit'; return 0; }
-  git -C "$d" rev-parse --short=12 HEAD 2>/dev/null || printf 'nogit'
+  jd__git -C "$d" rev-parse --short=12 HEAD 2>/dev/null || printf 'nogit'
 }
 jev_decision_model_id() {
   local f m=""

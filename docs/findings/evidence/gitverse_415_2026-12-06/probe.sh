@@ -2,6 +2,7 @@
 # GitVerse 415 discriminating matrix. Read-only: GET repo + POST releases with '{}'
 # (GitVerse always answers 422 TagName Required to '{}', so no release is ever created).
 # No 2>/dev/null anywhere (rule D52); each curl's stderr goes to its own file.
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 D="${D:?D must be set}"
 . "$HOME/api_keys.sh" >/dev/null 2>&1 || true
