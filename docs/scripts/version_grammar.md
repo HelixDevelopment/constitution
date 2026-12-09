@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
-| Created | 2026-12-10 |
-| Last modified | 2026-12-10T00:00:00Z |
+| Revision | 2 |
+| Created | 2026-12-09 |
+| Last modified | 2026-12-09T20:40:00Z |
 | Status | active |
 
 ## Table of contents
@@ -22,6 +22,13 @@ The single implementation of the release version-id grammar, ordering and arithm
 project prefix: `REL`, `REL-dev-GROUP` or `REL-pre-N`. A pre-release orders before its release;
 `git tag --sort=-v:refname` does not know that, which is why this tool exists. The `code` subcommand (a derived,
 strictly monotone integer) has no caller in the engine; it is for consumers that need a version code.
+
+Version-code domain: a release id of 1 to 4 components, each 0..999; a dev group of 1 to 3 components, each
+0..99; a pre-release number 1..999999. Trailing zero components are dropped first, so `74.0.0.0.0` gets the code
+of `74`. Order inside one release: every `-dev-` id < every `-pre-` id < the release. Anything outside the domain
+is exit 3, never wrapped or truncated. `tests/release/version_code_boundaries.py` generates the whole boundary
+table (every position at 0, 1, max-1 and max; every length at and past its limit) and checks order, collisions,
+spellings and refusals against its own statement of this domain.
 
 ## Usage examples
 
@@ -45,15 +52,25 @@ git tag -l 'helixconstitution-v[0-9]*' | python3 scripts/release/version_grammar
 
 ## Edge cases
 
-- `74` and `74.0`, or `-dev-0.1` and `-dev-0.1.0`, are two spellings of one id: refused.
+- `74` and `74.0`, `-dev-0.1` and `-dev-0.1.0`, or `74-pre-1` and `74.0-pre-1`, are two spellings of one id:
+  refused by `newest`/`sort` (exit 1), and an explicit second spelling is refused by `check-explicit` as the same
+  id. `-dev-` and `-pre-` ids of one release are refused even when they spell the release differently
+  (`74-dev-0.0.3` with `74.0-pre-1`).
 - One release carrying both `-dev-` and `-pre-` ids is refused (order undecided). Today the refusal covers the
   whole tag history, even for old ids that cannot affect the newest one; there is no recovery other than
   tagging nothing further under that release line. Narrowing it is an owed follow-up (review finding F2).
-- A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored and printed. An explicit `--tag` inside the
-  prefix that is outside the grammar is REFUSED by the engine (exit 2); the earlier engine accepted any explicit
-  tag. Consumers with another scheme under the same prefix lose that release path.
-- `N` restarts at 1 for each release. The next id after `REL-pre-N` is `REL`: both are INTERPRETATION, awaiting
-  operator confirmation.
+- A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored and printed when it is read.
+- An explicit tag that BEGINS with the prefix is inside the release line and must be a grammar id:
+  `helixconstitution-v74-rc1`, `helixconstitution-vnext` and `helixconstitution-v-pre-1` are all refused by
+  `check-explicit` (exit 1; the engine exits 2). The reason: the engine reads back only `<prefix>[0-9]*` tags,
+  so a tag such as `helixconstitution-vnext` would be created and then never seen again. A tag that does not
+  begin with the prefix (`other-line-1.0`) is foreign and is not checked. The earlier engine accepted any
+  explicit tag; consumers with another scheme under the same prefix lose that release path.
+- `N` restarts at 1 for each release: PENDING operator decision (tracked as CON-2026). §11.4.230(F.1) forbids
+  the `-dev-` counter to restart at a release boundary and §11.4.151 says "never reset"; that the release
+  component orders first is true of both counters, so it does not justify restarting one and not the other.
+  The next id after `REL-pre-N` being `REL` is INTERPRETATION too (CON-2027; a relayed conductor note of
+  2026-12-09, "tag helixconstitution-v74, next cycle v75", may already confirm it: UNCONFIRMED).
 
 ## Related scripts
 

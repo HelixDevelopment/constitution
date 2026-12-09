@@ -188,11 +188,11 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>4</td>
+<td>5</td>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-09T01:49:23Z</td>
+<td>2026-12-09T20:16:28Z</td>
 </tr>
 </tbody>
 </table>
@@ -18287,6 +18287,85 @@ read here.</p>
 <p><strong>Affected scope / file-scope manifest:</strong>
 scripts/workable-items/cmd/workable-items/export_revision.go;
 docs/Issues.md; docs/Fixed.md</p>
+<h2
+id="con-2021-release-engine-refused-a-newest--pre--tag-tags-must-be-ordered-by-the-version-grammar">CON-2021
+— Release engine refused a newest &lt;release&gt;-pre-&lt;N&gt; tag; tags must be
+ordered by the version grammar</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> High</p>
+<p>scripts/release/release_all.sh stopped with ‘does not carry the
+prefix’ (exit 2) when the newest tag was helixconstitution-v74-pre-1,
+which blocks the helixconstitution-v74 cut. Fix:
+scripts/release/version_grammar.py orders REL, REL-dev-GROUP and
+REL-pre-N ids; vehicle task/release-accept-pre-n; review rounds R1, R2
+NO-GO, R3 structural. Evidence
+docs/qa/release_pre_grammar_2026-12-09/.</p>
+<h2
+id="con-2022-version-grammar-narrow-the-ambiguity-refusals-to-ids-that-can-affect-the-newest-tag-review-f2">CON-2022
+— Version grammar: narrow the ambiguity refusals to ids that can affect
+the newest tag (review F2)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Low</p>
+<p>version_grammar.py refuses a tag set holding two spellings of one id
+or -dev- and -pre- ids of one release anywhere in the history, even for
+old ids that cannot affect the newest one; there is no recovery other
+than tagging nothing further on that release line. Owed follow-up of
+CON-2021 (review finding F2).</p>
+<h2
+id="con-2023-release-engine-without-a-config-guessed-the-release-line-by-tag-date-notes-fallback-unscoped-review-f1-o-1">CON-2023
+— Release engine without a config guessed the release line by tag date;
+notes fallback unscoped (review F1, O-1)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>release_all.sh without TAG_PREFIX took the prefix of the newest
+dotted tag of any prefix by creator date, so a later foreign
+helixcode-v1.1.1 made it derive helixcode-v1.1.2; line 622 used git tag
+–sort=-v:refname unscoped. Round 3 of CON-2021: multi-prefix refusal and
+a grammar-ordered prefix-scoped previous release (tests B16, N1, N2;
+mutants M29, M30). Linked to CON-2021.</p>
+<h2
+id="con-2024-cm_release_tag_carry.sh-accepts--pre-01--dev-01-and-v074-review-o-2-11.4.235e.5">CON-2024
+— cm_release_tag_carry.sh accepts -pre-01, -dev-01 and v074 (review O-2,
+§11.4.235(E.5))</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Low</p>
+<p>The carry gate PASSes tags with a leading zero in the leftmost
+position or in a single-position owned group
+(helixconstitution-v74-pre-01, -dev-01, v074); it does not check
+§11.4.235(E.5)(i) and (iii). Found by the round-2 review of CON-2021;
+out of that vehicle’s scope (§11.4.302).</p>
+<h2
+id="con-2025-release_changelog.py-previous_tag-is-not-scoped-to-the-release-prefix-review-o-3">CON-2025
+— release_changelog.py previous_tag is not scoped to the release prefix
+(review O-3)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Low</p>
+<p>previous_tag runs git describe –abbrev=0 –tags with no –match, so any
+nearer ancestor tag (backup/*, another prefix) would be named Previous
+release in the notes. Found by the round-2 review of CON-2021; out of
+that vehicle’s scope (§11.4.302).</p>
+<h2
+id="con-2026-operator-decision-owed-may-the--pre-n-counter-restart-at-1-for-each-release-11.4.230f.1-11.4.151">CON-2026
+— Operator decision owed: may the -pre-N counter restart at 1 for each
+release? (§11.4.230(F.1), §11.4.151)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Medium</p>
+<p>The engine restarts N at 1 per release. §11.4.230(F.1) forbids the
+-dev- counter to restart at a release boundary and §11.4.151 says never
+reset; the round-2 justification (the release component orders first)
+holds for both counters and was withdrawn (review R2-7). Needs a
+§11.4.66 operator decision before any v75-pre-N id.</p>
+<h2
+id="con-2027-operator-confirmation-owed-the-next-id-after-rel-pre-n-is-rel-not-rel-pre-n1">CON-2027
+— Operator confirmation owed: the next id after REL-pre-N is REL (not
+REL-pre-N+1)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Low</p>
+<p>version_grammar.py next derives REL from REL-pre-N. This is
+INTERPRETATION; a relayed conductor note of 2026-12-09 (tag
+helixconstitution-v74, next cycle v75, engine behaviour kept) may
+already confirm it, UNCONFIRMED. Owed operator confirmation for
+CON-2021.</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document"
 role="doc-endnotes">
 <hr />

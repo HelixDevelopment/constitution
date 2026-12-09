@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 23 |
+| Revision | 24 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T18:00:00Z |
+| Last modified | 2026-12-09T20:40:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -410,17 +410,23 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
    `scripts/release/version_grammar.py` (never `git tag --sort=-v:refname`, which orders `v74-pre-1`
    after `v74`). No match is exit 2.
 3. **The remainder must be a version id** of the grammar `REL`, `REL-dev-GROUP` (§11.4.230(F.1)) or
-   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release and the next id after `REL-pre-N` being `REL` are INTERPRETATION, awaiting operator confirmation), where every component is `0` or has no leading zero and
+   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release is a PENDING operator decision, CON-2026, and the next id after `REL-pre-N` being `REL` is INTERPRETATION awaiting confirmation, CON-2027), where every component is `0` or has no leading zero and
    `N` is `1, 2, 3 ...`. A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored for the
    derivation and printed as `ignored (not the version grammar): <tag>` on stderr, `--quiet` included.
-   Two spellings of one id (`v74`, `v74.0`), or one release carrying both `-dev-` and `-pre-` ids, is
-   exit 2 — the engine does not guess an order.
+   Two spellings of one id (`v74`, `v74.0`; `v74-pre-1`, `v74.0-pre-1`), or one release carrying both
+   `-dev-` and `-pre-` ids (under any spelling of the release), is exit 2 — the engine does not guess an order.
    Order: `REL-pre-1 < REL-pre-2 < ... < REL`, `REL-dev-G1 < REL-dev-G2 < ... < REL`, releases
    numerically.
-   Behaviour change: an explicit `--tag` inside the prefix that is outside the grammar (`v74-rc1`, `v2026.05`)
-   is now refused (exit 2); the earlier engine accepted any explicit tag. Known limits (owed, UNFILED, no tracker
-   id exists yet): the no-config prefix discovery and the release-notes fallback (`git tag --sort=-v:refname`)
-   still use their own tag logic, and the ambiguity refusals cover the whole tag history.
+   Behaviour change: an explicit `--tag` that BEGINS with the prefix and is not a grammar id
+   (`helixconstitution-v74-rc1`, `helixconstitution-vnext`, `helixconstitution-v-pre-1`) is now refused
+   (exit 2): the engine reads back only `<prefix>[0-9]*` tags, so it would never see such a tag again. A tag that
+   does not begin with the prefix is foreign and is passed through as before. The earlier engine accepted any
+   explicit tag.
+   Without a config, the prefix is taken from the newest version-looking tag; when those tags carry MORE THAN
+   ONE prefix (`helixconstitution-v`, `helixcode-v`) the run is refused (exit 2) and asks for `TAG_PREFIX`,
+   instead of guessing the line by date (review finding F1, round 3). The release-notes fallback (used only when
+   the notes generator and the changelog give nothing) names the previous release of THIS line in grammar order.
+   Known limit (CON-2022): the ambiguity refusals cover the whole tag history.
 4. **`NEXT_VER`**: from `REL` the decimal carry bump (every position except the leftmost is a single
    digit `0..9`; adding 1 to the last position carries left through any `9`); from `REL-dev-G` the
    carry of the owned group; from `REL-pre-N` the release `REL` itself.

@@ -23,10 +23,10 @@ run_mutant() { # id file old new
     local id="$1" file="$2" old="$3" new="$4" d="$W/$1"
     mkdir -p "$d/scripts"; cp -a "$REPO/scripts/release" "$d/scripts/release"
     if [ -n "$file" ]; then
-        OLD="$old" NEW="$new" F="$d/scripts/release/$file" python3 - <<'EOF' || { printf 'BROKEN %s (pattern not found)\n' "$id"; SURV=$((SURV+1)); return; }
+        OLD="$old" NEW="$new" F="$d/scripts/release/$file" python3 - <<'EOF' || { printf 'BROKEN %s (anchor not found exactly once)\n' "$id"; SURV=$((SURV+1)); return; }
 import os, sys
 p = os.environ["F"]; s = open(p).read(); o = os.environ["OLD"]
-if s.count(o) < 1: sys.exit(1)
+if s.count(o) != 1: sys.exit(1)      # the anchor must occur exactly once (else the mutant is ambiguous)
 open(p, "w").write(s.replace(o, os.environ["NEW"], 1))
 EOF
     fi
@@ -92,5 +92,32 @@ run_mutant M20 version_grammar.py 'any(c > 99 for c in sub)' 'False'
 # engine: the HOME guard reverted (needs HOME set); only a run with HOME unset can see it
 run_mutant M21 release_all.sh 'if [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh" ]; then' 'if [ -f "$HOME/api_keys.sh" ]; then'
 
+# --- reviewer-authored mutants of round 2 (RA..RG), adopted as M22..M28 -----------------------------------
+# M22 (RA) version-code domain: a 5-component release admitted (its 5th component dropped from the code)
+run_mutant M22 version_grammar.py '    if len(rel) > 4 or any(c > 999 for c in rel):' '    if len(rel) > 5 or any(c > 999 for c in rel):'
+# M23 (RB) version-code ordering: the 4th release position weighted 100 instead of 1000
+run_mutant M23 version_grammar.py ' * 1000 + r[3]' ' * 100 + r[3]'
+# M24 (RC) version-code domain: a 4-component dev group admitted (its 4th component dropped)
+run_mutant M24 version_grammar.py '        if len(sub) > 3 or any(c > 99 for c in sub):' '        if len(sub) > 4 or any(c > 99 for c in sub):'
+# M25 (RD) the -dev-/-pre- mix grouped by the SPELLING of the release (74 vs 74.0) instead of the id
+run_mutant M25 version_grammar.py '            lines.setdefault(_strip(rel), set()).add((phase, t))' '            lines.setdefault(rel, set()).add((phase, t))'
+# M26 (RE) two spellings of one PRE id (74-pre-1, 74.0-pre-1) no longer one id
+run_mutant M26 version_grammar.py '    return (_strip(rel), phase, s)' '    return (_strip(rel) if phase != PHASE_PRE else tuple(rel), phase, s)'
+# M27 (RF, INVERTED): round 3 adopted RF's behaviour as the fix (a tag that begins with the prefix must be a
+#     grammar id), so RF's edit is now the source; the mutant restores the round-2 digit guard that let
+#     `helixconstitution-vnext` through as "foreign"
+run_mutant M27 version_grammar.py '    if not tag.startswith(prefix):
+        return  # a foreign tag (another prefix)' '    if not tag.startswith(prefix) or not tag[len(prefix):][:1].isdigit():
+        return  # a foreign tag (another prefix)'
+# M28 (RG) HOME guard, positive half: the token file is never sourced even when HOME is set
+run_mutant M28 release_all.sh 'if [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh" ]; then' 'if false && [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh" ]; then'
+# --- round 3 (this round's own changes) ---------------------------------------------------------------------
+# M29 the release-notes fallback back to the unscoped text sort (F1)
+run_mutant M29 release_all.sh 'local prev; prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg sort "$TAG_PREFIX" 2>/dev/null | grep -vxF -- "$TAG" | tail -1)"' "local prev; prev=\"\$(git tag --sort=-v:refname | sed -n '2p')\""
+# M30 the no-config multi-prefix refusal dropped (the newest line by date is guessed again; F1 / O-1)
+run_mutant M30 release_all.sh 'if [ "$(printf '"'"'%s\n'"'"' "$_vpfx" | grep -c .)" -gt 1 ]; then' 'if false; then'
+# M31 the code's trailing-zero stripping dropped (74.0.0.0.0 refused again, two spellings get two answers)
+run_mutant M31 version_grammar.py '    rel = _strip(rel)                       # `74.0.0.0.0` is the id `74`: one id, one code' '    pass'
+
 printf '\nmutants: KILLED=%d SURVIVED_OR_BROKEN=%d\n' "$KILLED" "$SURV"
-[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 21 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
+[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 31 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

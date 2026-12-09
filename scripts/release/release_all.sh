@@ -174,9 +174,17 @@ fi
 # which then bumps into nonsense (`v0.0.1`). Both are fixed by scoping first and validating the remainder.
 if [ -z "$TAG_PREFIX" ]; then
     # no config: take the newest version-looking tag by COMMIT DATE and derive its prefix from it
-    newest="$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags 2>/dev/null               | grep -E 'v[0-9]+\.[0-9]+' | head -1)"
+    _vtags="$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags 2>/dev/null | grep -E 'v[0-9]+\.[0-9]+')"
+    newest="$(printf '%s\n' "$_vtags" | head -1)"
     [ -n "$newest" ] || die 2 "no version tag (v<major>.<minor>) exists — cannot derive the next version; create one or pass --tag"
     TAG_PREFIX="$(printf '%s' "$newest" | sed -E 's/(.*v)[0-9][0-9.]*(-(dev|pre)-[0-9.]+)?$/\1/')"
+    # Never guess between release lines (review finding F1 / O-1, round 3): when the version-looking tags carry
+    # more than one prefix, the newest by date may belong to another line (a later `helixcode-v1.1.1` made the
+    # engine derive `helixcode-v1.1.2` for this project). Refuse and ask for TAG_PREFIX instead (§11.4.6).
+    _vpfx="$(printf '%s\n' "$_vtags" | sed -nE 's/^(.*v)[0-9][0-9.]*(-(dev|pre)-[0-9.]+)?$/\1/p' | sort -u)"
+    if [ "$(printf '%s\n' "$_vpfx" | grep -c .)" -gt 1 ]; then
+        die 2 "no TAG_PREFIX is configured and the version tags carry more than one prefix ($(printf '%s\n' "$_vpfx" | tr '\n' ' ' | sed 's/ $//')) — set TAG_PREFIX in config/release.conf; refusing to guess which line this release belongs to"
+    fi
 fi
 [ -n "$TAG_PREFIX" ] || die 2 "no TAG_PREFIX could be derived — set TAG_PREFIX in the release config"
 # The version ids are ordered by ONE tool that knows the grammar (scripts/release/version_grammar.py):
@@ -619,7 +627,9 @@ PY
 )" || body=""
     fi
     if [ -z "$body" ]; then
-        local prev; prev="$(git tag --sort=-v:refname | sed -n '2p')"
+        # the previous release of THIS line, in the version grammar's order (review finding F1, round 3):
+        # `git tag --sort=-v:refname` was not scoped to the prefix and ordered `v74-pre-1` after `v74`
+        local prev; prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg sort "$TAG_PREFIX" 2>/dev/null | grep -vxF -- "$TAG" | tail -1)"
         body="### Changes"
         body="$body
 $( [ -n "$prev" ] && git log --pretty='- %s' "$prev..HEAD" 2>/dev/null || git log --pretty='- %s' -20 2>/dev/null )"

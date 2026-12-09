@@ -30,12 +30,25 @@ W="$(mktemp -d "${TMPDIR:-/tmp}/release-pre-test.XXXXXX")" || exit 1
 case "$W" in "${TMPDIR:-/tmp}"/release-pre-test.*) ;; *) printf 'FATAL: unexpected scratch %s\n' "$W"; exit 1 ;; esac
 trap 'rm -rf "${W:?}"' EXIT
 for _tv in GITHUB_TOKEN_PR_WRITE GITHUB_TOKEN GH_TOKEN GITLAB_TOKEN CODEBERG_GITEA_TOKEN M3W_GITEA_TOKEN M3W_TOKEN GITFLIC_TOKEN GITVERSE_TOKEN; do unset "$_tv"; done; unset _tv
+# R2-9 (review round 2): no ambient credential reaches a fixture run, and no real ~/api_keys.sh is ever read.
+# HOME is UNSET for this process (never assigned); the one case that needs a home (H) builds a fixture home
+# inside the mktemp scratch and passes it through `env -i` to that single run only.
+while IFS= read -r _v; do
+    case "$_v" in *TOKEN*|*SECRET*|*PASSWORD*|*API_KEY*|*_KEY|*_PAT) unset "$_v" ;; esac
+done < <(compgen -e); unset _v
+unset HOME
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS+1)); printf 'PASS %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf 'FAIL %s\n' "$1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$3], got [$2])"; fi; }
+# refused NAME OUTPUT RC REASON: exit 2 AND the engine names the reason (R2-11: the pre-fix engine also exits 2
+# on several of these fixtures, so an exit code alone does not tell the cases apart)
+refused() {
+    if [ "$3" = 2 ] && printf '%s\n' "$2" | grep -qF -- "$4"; then ok "$1"
+    else bad "$1 (expected exit 2 naming [$4], got rc=$3: $(printf '%s\n' "$2" | grep -iE 'refus|cannot' | head -1 | cut -c1-160))"; fi
+}
 vg() { python3 "$VG" "$@"; }
 
 # fixture: a repo the engine accepts, with an explicit TAG_PREFIX and the given tags (oldest first)
@@ -109,16 +122,18 @@ FB="$W/fb"; mkfix "$FB" helixconstitution-v73.8 helixconstitution-v74-pre-1
 outB2="$(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-pre-3 2>&1)"; rcB2=$?
 check "B2 --tag v74-pre-3 (skips 2) refused, exit 2" "$rcB2" "2"
 check "B2b the refusal names the next number" "$(printf '%s' "$outB2" | grep -c -- 'next for this release is -pre-2')" "1"
-(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-pre-01 >/dev/null 2>&1); check "B3 --tag v74-pre-01 (leading zero) refused" "$?" "2"
-(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-pre-0 >/dev/null 2>&1); check "B4 --tag v74-pre-0 refused" "$?" "2"
-(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v73.9-pre-1 >/dev/null 2>&1); check "B5 a pre-release ordering before the newest tag refused" "$?" "2"
-(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-dev-0.0.1 >/dev/null 2>&1); check "B6 mixing -dev- into a -pre- line refused" "$?" "2"
+o="$(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-pre-01 2>&1)"; refused "B3 --tag v74-pre-01 (leading zero) refused as not a version id" "$o" "$?" "'74-pre-01' is not a version id"
+o="$(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-pre-0 2>&1)"; refused "B4 --tag v74-pre-0 refused as not a version id" "$o" "$?" "'74-pre-0' is not a version id"
+o="$(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v73.9-pre-1 2>&1)"; refused "B5 a pre-release ordering before the newest tag refused" "$o" "$?" "does not order after the newest tag 'helixconstitution-v74-pre-1'"
+o="$(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-dev-0.0.1 2>&1)"; refused "B6 a -dev- id into a -pre- line refused (a -dev- id orders before every -pre- id of its release)" "$o" "$?" "does not order after the newest tag 'helixconstitution-v74-pre-1'"
 (cd "$FB" && bash scripts/release.sh --tag helixconstitution-v75-pre-1 >/dev/null 2>&1); check "B7 --tag v75-pre-1 (a new line starts at 1) accepted" "$?" "0"
-(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v75-pre-2 >/dev/null 2>&1); check "B8 --tag v75-pre-2 (no pre-1 yet) refused" "$?" "2"
+o="$(cd "$FB" && bash scripts/release.sh --tag helixconstitution-v75-pre-2 2>&1)"; refused "B8 --tag v75-pre-2 (no pre-1 yet) refused, naming -pre-1" "$o" "$?" "the next for this release is -pre-1"
 # B6b (F5, review r1): the mixed-kind rule in the OTHER direction: a -pre- id into a line whose newest is a -dev- id
 # of the same release. Accepting it would leave a tag set no later run can read (newest refuses), permanently.
 FB6b="$W/fb6b"; mkfix "$FB6b" helixconstitution-v73.8 helixconstitution-v74-dev-0.0.3
-(cd "$FB6b" && bash scripts/release.sh --tag helixconstitution-v74-pre-1 >/dev/null 2>&1); check "B6b mixing -pre- into a -dev- line refused, exit 2" "$?" "2"
+o="$(cd "$FB6b" && bash scripts/release.sh --tag helixconstitution-v74-pre-1 2>&1)"; refused "B6b mixing -pre- into a -dev- line refused" "$o" "$?" "release 74 carries both -dev- and -pre- ids"
+# B6d (RD, review r2): the same mix across two SPELLINGS of the release (74 vs 74.0) is still one release
+o="$(cd "$FB6b" && bash scripts/release.sh --tag helixconstitution-v74.0-pre-1 2>&1)"; refused "B6d mixing -pre- into a -dev- line under another spelling of the release refused" "$o" "$?" "carries both -dev- and -pre- ids"
 check "B6c the refused id was not created" "$(cd "$FB6b" && git rev-parse -q --verify refs/tags/helixconstitution-v74-pre-1 >/dev/null && echo yes || echo no)" "no"
 FB7="$W/fb7"; mkfix "$FB7" helixconstitution-v73.8 helixconstitution-v74-pre-1
 (cd "$FB7" && bash scripts/release.sh --release --yes --no-publish --tag helixconstitution-v74-pre-2 >/dev/null 2>&1); rcB9=$?
@@ -129,11 +144,17 @@ if grep -q '^## helixconstitution-v74-pre-2' "$FB7/CHANGELOG.md" && grep -qE 'de
 else bad "B9b handover after v74-pre-2 does not name v74 ($(grep -m1 'development toward' "$FB7/CHANGELOG.md"))"; fi
 check "B9c after v74-pre-2 the derived next is v74" "$(next_tag "$FB7")" "helixconstitution-v74"
 FB2="$W/fb2"; mkfix "$FB2" helixconstitution-v74-pre-1 helixconstitution-v74
-(cd "$FB2" && bash scripts/release.sh --tag helixconstitution-v74-pre-2 >/dev/null 2>&1); check "B10 a pre-release after its release is refused" "$?" "2"
+o="$(cd "$FB2" && bash scripts/release.sh --tag helixconstitution-v74-pre-2 2>&1)"; refused "B10 a pre-release after its release is refused" "$o" "$?" "does not order after the newest tag 'helixconstitution-v74'"
 FB3="$W/fb3"; mkfix "$FB3" helixconstitution-v74-pre-1 helixconstitution-v74-dev-0.0.1
-(cd "$FB3" && bash scripts/release.sh >/dev/null 2>&1); check "B11 a repo with -dev- and -pre- ids of one release is refused (never guessed)" "$?" "2"
+o="$(cd "$FB3" && bash scripts/release.sh 2>&1)"; refused "B11 a repo with -dev- and -pre- ids of one release is refused (never guessed)" "$o" "$?" "release 74 carries both -dev- and -pre- ids"
 FB4="$W/fb4"; mkfix "$FB4" helixconstitution-v74 helixconstitution-v74.0
-(cd "$FB4" && bash scripts/release.sh >/dev/null 2>&1); check "B12 two spellings of one id (v74, v74.0) refused" "$?" "2"
+o="$(cd "$FB4" && bash scripts/release.sh 2>&1)"; refused "B12 two spellings of one id (v74, v74.0) refused" "$o" "$?" "name the same version id"
+# B12b (RE, review r2): two spellings of one PRE id are one id too
+FB4p="$W/fb4p"; mkfix "$FB4p" helixconstitution-v73.8 helixconstitution-v74-pre-1 helixconstitution-v74.0-pre-1
+o="$(cd "$FB4p" && bash scripts/release.sh 2>&1)"; refused "B12b two spellings of one pre id (v74-pre-1, v74.0-pre-1) refused" "$o" "$?" "name the same version id"
+# B12c: an explicit second spelling of an existing pre id is refused for being that id (not for its number)
+FB4q="$W/fb4q"; mkfix "$FB4q" helixconstitution-v73.8 helixconstitution-v74-pre-1
+o="$(cd "$FB4q" && bash scripts/release.sh --tag helixconstitution-v74.0-pre-1 2>&1)"; refused "B12c --tag v74.0-pre-1 over v74-pre-1 refused as the same id" "$o" "$?" "names the same version id as the existing tag 'helixconstitution-v74-pre-1'"
 # a prefixed tag outside the grammar is ignored for the derivation AND printed (review finding F-A), never
 # silently dropped and never used as the current tag; --quiet does not hide the notice
 FB5="$W/fb5"; mkfix "$FB5" helixconstitution-v73.8 helixconstitution-v74-rc1 helixconstitution-v74.01
@@ -151,6 +172,46 @@ check "B14 -dev- arithmetic unchanged (0.0.9 -> 0.1.0)" "$(next_tag "$FB6")" "he
 FB8="$W/fb8"; mkfix "$FB8" helixconstitution-v74.1-pre-1
 (cd "$FB8" && rm config/release.conf && git remote add gh git@github.com:o/r.git && git commit -qam noconf)
 check "B15 no config: prefix derived past a -pre- suffix, next is v74.1" "$(next_tag "$FB8")" "helixconstitution-v74.1"
+# B16 (F1 / O-1, round 3): without a config, version tags of two lines are never guessed between (a later
+# foreign `helixcode-v1.1.1` made the engine derive `helixcode-v1.1.2` for this project)
+FB9="$W/fb9"; mkfix "$FB9" helixconstitution-v74.1-pre-1
+(cd "$FB9" && rm config/release.conf && git commit -qam noconf && git commit -q --allow-empty -m later && git tag -a helixcode-v1.1.1 -m x)
+o="$(cd "$FB9" && bash scripts/release.sh 2>&1)"; refused "B16 no config + two version-tag prefixes: refused, never guessed" "$o" "$?" "carry more than one prefix (helixcode-v helixconstitution-v)"
+
+# --- G. explicit tag scope: a tag that begins with the prefix is inside the release line (R2-3) ----------
+FG="$W/fg"; mkfix "$FG" helixconstitution-v73.8
+o="$(cd "$FG" && bash scripts/release.sh --tag helixconstitution-vnext 2>&1)"; refused "G1 --tag inside the prefix but not a version id (vnext) refused" "$o" "$?" "begins with the prefix 'helixconstitution-v' but 'next' is not a version id"
+o="$(cd "$FG" && bash scripts/release.sh --tag helixconstitution-v-pre-1 2>&1)"; refused "G2 --tag helixconstitution-v-pre-1 refused" "$o" "$?" "but '-pre-1' is not a version id"
+(cd "$FG" && bash scripts/release.sh --tag other-line-1.0 >/dev/null 2>&1); check "G3 a foreign --tag (another prefix) is accepted as before" "$?" "0"
+printf 'p-73.8\n' | vg check-explicit p- p-next >/dev/null 2>&1; check "G4 tool: check-explicit refuses p-next (exit 1)" "$?" "1"
+printf 'p-73.8\n' | vg check-explicit p- q-1.0 >/dev/null 2>&1; check "G5 tool: check-explicit leaves a foreign q-1.0 alone (exit 0)" "$?" "0"
+
+# --- H. the key-file guard, positive half (R2-4): a fixture home holding api_keys.sh IS read ---------------
+FH="$W/fakehome"; mkdir -p "$FH"
+printf 'export RELEASE_PRE_TEST_NOT_A_TOKEN=1\n' >"$FH/api_keys.sh"
+o="$(cd "$FA" && env -i PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" LANG=C.UTF-8 HOME="$FH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null bash scripts/release.sh 2>&1)"; rcH=$?
+check "H1 dry run with a fixture home completes" "$rcH" "0"
+check "H2 a fixture home's api_keys.sh is sourced (by name)" "$(printf '%s\n' "$o" | grep -c 'tokens sourced from ~/api_keys.sh by name')" "1"
+FH2="$W/emptyhome"; mkdir -p "$FH2"
+o="$(cd "$FA" && env -i PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" LANG=C.UTF-8 HOME="$FH2" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null bash scripts/release.sh 2>&1)"
+check "H3 a fixture home without api_keys.sh reports it absent" "$(printf '%s\n' "$o" | grep -c 'api_keys.sh absent')" "1"
+
+# --- N. the release-notes fallback (F1, round 3): the previous release is this line's, in grammar order ----
+# Reached only when the notes generator is absent and there is no changelog: a scratch copy of the engine
+# without release_changelog.py, a fixture without CHANGELOG.md, a stub `gh` that keeps the notes it was given.
+SN="$W/src-nogen"; mkdir -p "$SN"; cp -a "$(dirname "$SRC")/." "$SN/"; rm -f "${SN:?}/release_changelog.py"
+FN="$W/fn"; mkfix "$FN" helixconstitution-v73.8 helixconstitution-v74-pre-1
+(cd "$FN" && ln -sfn "$SN/release_all.sh" scripts/release.sh && git rm -q CHANGELOG.md \
+    && printf 'TAG_PREFIX=helixconstitution-v\nTARGET=github|https://api.stub.invalid|acme/thing|RELEASE_PRE_STUB_GH\n' >config/release.conf \
+    && git add -A && git commit -qm 'fix: the line between pre-1 and v74' && git tag -a helixconstitution-v74 -m v74 \
+    && git commit -q --allow-empty -m later && git tag -a zzz-v98 -m foreign && git tag -a zzz-v99 -m foreign)
+# the old fallback (`git tag --sort=-v:refname | sed -n 2p`) picks the foreign zzz-v98 here, so its list is empty
+mkdir -p "$W/stubbin" "$W/stubstate"
+printf '#!/usr/bin/env bash\nprev=""\nfor a in "$@"; do [ "$prev" = --notes-file ] && cat "$a" >"%s/notes"; prev="$a"; done\nexit 0\n' "$W/stubstate" >"$W/stubbin/gh"
+printf '#!/usr/bin/env bash\nexit 7\n' >"$W/stubbin/curl"; chmod +x "$W/stubbin/gh" "$W/stubbin/curl"
+(cd "$FN" && PATH="$W/stubbin:$PATH" RELEASE_PRE_STUB_GH=stub bash scripts/release.sh --publish-only --tag helixconstitution-v74 --yes >/dev/null 2>&1)
+check "N1 the notes fallback was reached (a body was handed to the stub)" "$(grep -c '^### Changes' "$W/stubstate/notes" 2>/dev/null)" "1"
+check "N2 the notes list the change since v74-pre-1 (the previous release of this line)" "$(grep -c '^- fix: the line between pre-1 and v74' "$W/stubstate/notes" 2>/dev/null)" "1"
 
 # --- C. the version tool, ordering and code ---------------------------------------------------------
 check "C1 parse pre" "$(vg parse 74-pre-1)" "pre"
@@ -184,6 +245,24 @@ printf 'p-74-dev-0.1\n' | vg check-explicit p- p-74-dev-0.1.0 >/dev/null 2>&1; c
 printf 'p-74-dev-0.1\np-74-dev-0.1.0\n' | vg newest p- >/dev/null 2>&1; check "C17b both spellings in one tag set: newest refuses" "$?" "1"
 # a never-skipped, never-reset chain: walking `next` from a pre id never lands on another pre id
 check "C14 the derived next of every pre id is the bare release" "$(for n in 1 2 3 9 10 99; do vg next "5.2-pre-$n"; done | sort -u)" "5.2"
+
+vg code 1.2.3.4.5 >/dev/null 2>&1; check "C18 code refuses a 5th release component (exit 3, no collision with 1.2.3.4)" "$?" "3"
+vg code 74-dev-0.0.1.5 >/dev/null 2>&1; check "C19 code refuses a 4th dev component (exit 3, no collision with 0.0.1)" "$?" "3"
+check "C20 a trailing-zero spelling gets the id's code (74.0.0.0.0 = 74)" "$(vg code 74.0.0.0.0 2>&1)" "$(vg code 74)"
+printf 'p-74-dev-0.0.3\np-74.0-pre-1\n' | vg newest p- >/dev/null 2>"$W/c21.err"; rcC21=$?
+check "C21 newest refuses -dev- and -pre- of one release under two spellings (exit 1, mixed-kind reason)" "$rcC21:$(grep -c 'carries both -dev- and -pre- ids' "$W/c21.err")" "1:1"
+printf 'p-74-pre-1\np-74.0-pre-1\n' | vg newest p- >/dev/null 2>"$W/c22.err"; rcC22=$?
+check "C22 newest refuses two spellings of one pre id (exit 1, same-id reason)" "$rcC22:$(grep -c 'name the same version id' "$W/c22.err")" "1:1"
+
+# --- E. the version-code domain and ordering, table-driven from the documented domain (R2-1) --------------
+# tests/release/version_code_boundaries.py generates every boundary (each release and dev position at 0, 1,
+# max-1, max; lengths at and past the limit; the dev and pre domains of six releases) and checks order,
+# collisions, spellings and refusals in one table. Its PASS/FAIL lines are counted here one by one.
+eout="$(python3 -I "$REPO/tests/release/version_code_boundaries.py" "$VG" 2>&1)"; erc=$?
+while IFS= read -r eline; do
+    case "$eline" in "PASS "*) ok "${eline#PASS }" ;; "FAIL "*) bad "${eline#FAIL }" ;; esac
+done <<<"$eout"
+check "E0 the boundary table ran to its end (exit 0, a summary line)" "$erc:$(printf '%s\n' "$eout" | grep -c '^boundaries: PASS=[0-9]* FAIL=0$')" "0:1"
 
 # --- D. class-exhaustive: every tag shape in this repository (control-needled, §11.4.273) -----------
 all_tags="$(git -C "$REPO" tag -l)"

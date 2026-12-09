@@ -30,8 +30,9 @@ Next id (what the engine derives when no --tag is given):
     from R-dev-G    -> R-dev-carry(G)      (unchanged)
     from R-pre-N    -> R                   (the pre-releases were candidates of R; the next id is R itself;
                                             awaiting operator confirmation: the alternative is R-pre-(N+1))
-N restarts at 1 for each new release; that is not a reset of the §11.4.230(F.1) kind, because the release
-component orders first, so full ids and the derived code still strictly increase across releases.
+N restarts at 1 for each new release. Whether that is allowed is a PENDING operator decision (§11.4.66): the
+§11.4.230(F.1) `-dev-` counter is forbidden to restart at a release boundary and §11.4.151 says "never reset",
+and the release component ordering first does not distinguish the two cases. The tool restarts N today.
 An explicit `R-pre-K` is accepted only when K is the next number for R (1 when R has none, max+1 otherwise),
 R has not been released, and the id orders after the newest existing id: never skipped, never reset,
 never equal to or before an existing id.
@@ -39,7 +40,13 @@ never equal to or before an existing id.
 Version code (a derived integer, strictly monotone with the ordering above):
     release padded to 4 components (each 0..999), phase dev=0 pre=1 release=2,
     sub = N (pre, 1..999999) or the group padded to 3 components each 0..99 (dev), 0 for a release.
-    An id outside that domain is REFUSED (exit 3), never wrapped or truncated (§11.4.235(E.5)).
+    Trailing zero components are dropped first (two spellings of one id get one code), then
+    an id outside that domain is REFUSED (exit 3), never wrapped or truncated (§11.4.235(E.5)).
+
+Explicit ids (check-explicit): a tag that begins with PREFIX is inside the release line and MUST be a grammar
+id; anything else after the prefix (`helixconstitution-vnext`, `helixconstitution-v-pre-1`) is REFUSED, because
+the engine reads only `PREFIX[0-9]*` tags back and would never see such a tag again. A tag that does not begin
+with PREFIX is foreign and is not checked here.
 
 Usage:   version_grammar.py parse VER
          version_grammar.py next VER
@@ -118,6 +125,9 @@ def next_of(ver):
 
 def code(ver):
     rel, phase, sub = parse(ver)
+    rel = _strip(rel)                       # `74.0.0.0.0` is the id `74`: one id, one code
+    if phase == PHASE_DEV:
+        sub = _strip(sub)
     if len(rel) > 4 or any(c > 999 for c in rel):
         raise OverflowError("release '%s' is outside the code domain (at most 4 components, each 0..999)" % ver)
     r = list(rel) + [0] * (4 - len(rel))
@@ -174,9 +184,14 @@ def versions_of(prefix, tags):
 
 
 def check_explicit(prefix, tag, tags):
-    if not tag.startswith(prefix) or not tag[len(prefix):][:1].isdigit():
-        return  # a foreign tag: outside this grammar, the engine handles it as before
+    if not tag.startswith(prefix):
+        return  # a foreign tag (another prefix): outside this grammar, the engine handles it as before
     ver = tag[len(prefix):]
+    if not VER_RE.match(ver):
+        # inside the prefix but not a version id: the engine lists only PREFIX[0-9]* tags, so a tag created
+        # here would never be read back. Refused, never created (review round 2, R2-3).
+        raise Refused("'%s' begins with the prefix '%s' but '%s' is not a version id (REL, REL-dev-GROUP or "
+                      "REL-pre-N)" % (tag, prefix, ver))
     rel, phase, sub = parse(ver)
     existing = versions_of(prefix, tags)
     k = key(ver)

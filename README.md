@@ -742,8 +742,8 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 
 | Document | Last modified | Revision | Markdown | HTML | PDF |
 |---|---|---|---|---|---|
-| Issues | 2026-12-09T01:49:23Z | 4 | [md](docs/Issues.md) | [html](docs/Issues.html) | [pdf](docs/Issues.pdf) |
-| Issues_Summary | 2026-12-09T01:49:25Z | 9 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
+| Issues | 2026-12-09T20:16:28Z | 5 | [md](docs/Issues.md) | [html](docs/Issues.html) | [pdf](docs/Issues.pdf) |
+| Issues_Summary | 2026-12-09T20:13:17Z | 10 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
 | Fixed | 2026-12-09T01:49:23Z | 3 | [md](docs/Fixed.md) | [html](docs/Fixed.html) | [pdf](docs/Fixed.pdf) |
 | Fixed_Summary | 2026-12-09T01:49:26Z | 5 | [md](docs/Fixed_Summary.md) | [html](docs/Fixed_Summary.html) | [pdf](docs/Fixed_Summary.pdf) |
 | CONTINUATION | 2026-12-07T18:32:40Z | 21 | [md](docs/CONTINUATION.md) | [html](docs/CONTINUATION.html) | [pdf](docs/CONTINUATION.pdf) |
