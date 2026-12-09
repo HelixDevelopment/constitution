@@ -1,8 +1,7 @@
 # Manuals — index
 
-**Revision:** 4
-**Last modified:** 2026-12-05T01:06:29Z
-**Last modified:** 2026-12-05T02:00:33Z
+**Revision:** 5
+**Last modified:** 2026-12-09T00:00:00Z
 
 Index of every Markdown document under `docs/manuals/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -11,8 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator manuals for a specific subsystem.
 
-**34 documents.**
-**32 documents.**
+**39 documents.** (Counted 2026-12-09: every direct-child `.md` of the directory except this index; each is linked below.)
 
 - [Agent Extensions Manual — installed Pi extensions, management classes, capability x platform matrix](agent_extensions_manual.md)
 - [Agent-Stack Posture Manual — `scripts/agent_stack/` (fail-open defaults, duplicate authority, unbounded hooks)](agent_stack_policy_manual.md)
@@ -48,3 +46,8 @@ Operator manuals for a specific subsystem.
 - [Translation Pipeline Manual — `scripts/translation/` (engine wiring, modes, exit codes, evidence)](translation_pipeline_manual.md)
 - [Validation Harness Manual — `scripts/validation/` (verification run, paired mutation, PVL checker)](validation_harness_manual.md)
 - [Workable-Item Tracker — User Manual](workable_items_manual.md)
+- [Audit Manual — `scripts/audit/` (zero-findings sweep + sourced-shell-library resolver)](audit_manual.md)
+- [Custody Manual — `scripts/custody/` (§11.4.146(D3) Seam B status-custody sweep)](custody_manual.md)
+- [Fastcycle Manual — `scripts/fastcycle/` (review records, token telemetry, gate reuse, cycle supervision)](fastcycle_manual.md)
+- [Label-Sync Manual — `scripts/label-sync/` (§11.4.182 labels + real-time sync)](label_sync_manual.md)
+- [pi-msub user manual](msub_manual.md)

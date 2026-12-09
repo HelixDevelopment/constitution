@@ -1,8 +1,7 @@
 # FAQ — index
 
-**Revision:** 4
-**Last modified:** 2026-12-05T01:03:59Z
-**Last modified:** 2026-12-05T02:00:34Z
+**Revision:** 5
+**Last modified:** 2026-12-09T00:00:00Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -16,7 +15,7 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**33 documents.**
+**39 documents.** (Counted 2026-12-09: every direct-child `.md` of the directory except this index; each is linked below.)
 
 - [Agent Extensions FAQ — installed Pi extensions, management class, duplicates](agent_extensions_faq.md)
 - [Agent-Stack FAQ — safe defaults, the exit-3 wiring defect, and what the checker does not prove](agent_stack_faq.md)
@@ -52,6 +51,8 @@ areas the root `README.md` does not link reachable.
 - [Translation Pipeline FAQ — engine missing, exit 3 in article mode, `ERROR` from the reviewer, and why a green exit is not a translation](translation_pipeline_faq.md)
 - [Validation FAQ — questions real users ask about the verification harness](validation_faq.md)
 - [Workable-Item Tracker — FAQ](workable_items_faq.md)
+- [Guard-hook registration FAQ](guard_hook_registration_faq.md)
+- [pi-msub FAQ](msub_faq.md)
 
 ## Agent extension wiring
 - [Agent extensions wiring FAQ](../faq/agent_extensions_wiring_faq.md)
