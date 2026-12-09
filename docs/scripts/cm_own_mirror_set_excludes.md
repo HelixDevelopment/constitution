@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T12:00:00Z |
+| Last modified | 2026-12-09T12:42:11Z |
 | Status | active |
 
 ## Table of contents
@@ -49,13 +49,26 @@ project), 64 usage error. 2 and 3 are never a pass.
 - A policy file with no `EXCLUDED_HOST` row: BLIND.
 - A recipe directory, release config or target list that parses to zero rows:
   BLIND, never a clean pass.
+- No `config/release.conf`, no `PUSH_REMOTES` assignment, or an empty one:
+  FAIL. The release engine then derives targets from, or pushes to, every git
+  remote, which the gate cannot see.
+- A recipe that exits non-zero when sourced: FAIL (`install_upstreams.sh`
+  refuses it too).
 - An unknown policy line: usage error, exit 64.
 
 ## Internal behaviour
 
-C1 upstream recipe hosts, C2 `config/release.conf` TARGET hosts and
-`PUSH_REMOTES` names, C3 built-in branch-protection target names and hosts, C4
-the documentation page names every excluded host and carries the statement.
+C1 upstream recipe hosts: each recipe is sourced the way
+`install_upstreams.sh` sources it (a subshell under `env -i`, the final
+`UPSTREAMABLE_REPOSITORY` captured by an EXIT trap), so a second assignment or
+a computed host is judged as the installer would use it. C2
+`config/release.conf`, parsed with the release engine's own line rules (`#`
+comment, trimmed line, blanks removed from the key, trimmed value): every
+TARGET host, an empty api-base resolved to the platform's default host as the
+engine does (`codeberg` to codeberg.org), and every name of every
+`PUSH_REMOTES` assignment. C3 built-in branch-protection target names and
+hosts. C4 the documentation page names every excluded host and carries the
+statement.
 Before any verdict the host extractor is certified on three known URLs and the
 matcher on one fabricated host (control needles, §11.4.273).
 
@@ -68,4 +81,7 @@ matcher on one fabricated host (control needles, §11.4.273).
 ## Honest boundary
 
 The gate checks what the tree declares. It does not read local git remotes,
-contact a forge, or touch the existing repository on codeberg.org.
+contact a forge, or touch the existing repository on codeberg.org. Recipes are
+sourced with an empty environment, so a recipe that picks its URL from the
+caller's environment is judged as it behaves with none. Host matching is exact:
+a subdomain of an excluded host is not matched.

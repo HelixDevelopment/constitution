@@ -18,11 +18,29 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   M4 a codeberg built-in branch-protection target     -> exit 1
 #   M5 the docs statement removed                       -> exit 1
 #   M6 release.conf with zero TARGET rows               -> exit 2 (BLIND)
+#   M7 a built-in branch-protection target NOT named codeberg but on
+#      codeberg.org (`cb_mirror`)                        -> exit 1
+# Re-add shapes the real consumers honour (review r1 TB1-TB6, F-1):
+#   TB1 codeberg TARGET with an EMPTY api-base (the release engine defaults
+#       it to https://codeberg.org)                     -> exit 1
+#   TB2 codeberg TARGET line with leading spaces         -> exit 1
+#   TB3 `PUSH_REMOTES = ... codeberg` (spaces round =)   -> exit 1
+#   TB4 a second UPSTREAMABLE_REPOSITORY assignment in a recipe (the
+#       installer sources the recipe; the LAST value wins) -> exit 1
+#   TB5 the PUSH_REMOTES line deleted (the engine then pushes to EVERY git
+#       remote)                                          -> exit 1
+#   TB5b config/release.conf deleted (same fallback)     -> exit 1
+#   TB6 a recipe whose host is computed (`H=codeberg.org; ...@${H}/...`)
+#                                                        -> exit 1
 # Gate mutants (one-place mutant COPIES of the gate):
 #   GM0 identity copy                 -> passes G1, fails M1
 #   GM1 matcher never matches         -> must PASS M1 (so M1 is load-bearing)
 #   GM2 host extractor broken         -> must report BLIND on G1 (needles)
 #   GM3 SKIP promoted to PASS         -> must exit 0 on G2 (so G2 is load-bearing)
+#   OM1 reviewer mutant (r1, verbatim): the C3 HOST check deleted, the C3 name
+#       check kept                    -> must PASS M7 (so M7 is load-bearing)
+#   A gate mutant whose anchor text is not found in the gate is a FAIL of this
+#   test (the mutant was never built), never a caught mutant (review r1 F-3).
 # Consumer support:
 #   K1 templates/upstreams/codeberg.sh.example copied into a scratch repo's
 #      upstreams/ and run through the REAL install_upstreams.sh -> a remote
@@ -88,9 +106,35 @@ expect "M5 docs statement removed" 1 "$GATE" "$F"
 F="$(mkfix m6)"; sed -i '/^TARGET=/d' "$F/config/release.conf"
 expect "M6 release.conf with zero TARGET rows" 2 "$GATE" "$F"
 
+M7F="$(mkfix m7)"; sed -i 's#^TARGETS=(#TARGETS=(\n  "cb_mirror|gitea|https://codeberg.org/api/v1|HelixDevelopment|constitution|CODEBERG_GITEA_TOKEN"#' "$M7F/scripts/security/forge_branch_protect.sh"
+grep -q '"cb_mirror|gitea' "$M7F/scripts/security/forge_branch_protect.sh" || bad "M7 fixture: the mutation did not apply"
+expect "M7 built-in target cb_mirror on codeberg.org" 1 "$GATE" "$M7F"
+
+# ── re-add shapes the real consumers honour (review r1 TB1-TB6) ─────────────
+F="$(mkfix tb1)"; echo 'TARGET=codeberg||HelixDevelopment/constitution|CODEBERG_GITEA_TOKEN' >> "$F/config/release.conf"
+expect "TB1 codeberg TARGET with an empty api-base" 1 "$GATE" "$F"
+F="$(mkfix tb2)"; echo '  TARGET=codeberg|https://codeberg.org|HelixDevelopment/constitution|CODEBERG_GITEA_TOKEN' >> "$F/config/release.conf"
+expect "TB2 codeberg TARGET with leading spaces" 1 "$GATE" "$F"
+F="$(mkfix tb3)"; sed -i 's/^PUSH_REMOTES=\(.*\)$/PUSH_REMOTES = \1 codeberg/' "$F/config/release.conf"
+grep -q '^PUSH_REMOTES = .* codeberg$' "$F/config/release.conf" || bad "TB3 fixture: the mutation did not apply"
+expect "TB3 'PUSH_REMOTES = ... codeberg'" 1 "$GATE" "$F"
+F="$(mkfix tb4)"; printf 'export UPSTREAMABLE_REPOSITORY="%s"\n' "$CB_URL" >> "$F/upstreams/m3w.sh"
+expect "TB4 second UPSTREAMABLE_REPOSITORY assignment in m3w.sh" 1 "$GATE" "$F"
+F="$(mkfix tb5)"; sed -i '/^PUSH_REMOTES=/d' "$F/config/release.conf"
+grep -q 'PUSH_REMOTES=' "$F/config/release.conf" && bad "TB5 fixture: the mutation did not apply"
+expect "TB5 PUSH_REMOTES line deleted (engine falls back to every remote)" 1 "$GATE" "$F"
+F="$(mkfix tb5b)"; mv -- "$F/config/release.conf" "$F/release.conf.moved"
+expect "TB5b config/release.conf absent (engine derives from every remote)" 1 "$GATE" "$F"
+F="$(mkfix tb6)"; printf 'H=codeberg.org\nexport UPSTREAMABLE_REPOSITORY="ssh://git@${H}/HelixDevelopment/constitution.git"\n' > "$F/upstreams/zz.sh"
+expect "TB6 computed host in a recipe" 1 "$GATE" "$F"
+
 # ── gate mutants ────────────────────────────────────────────────────────────
+# mutant NAME FROM TO -> prints the mutant's path; prints nothing and returns
+# non-zero (no file written) when FROM is not in the gate. Callers check with
+# `built`, so a mutant that was never built is a FAIL of this test, never a
+# caught mutant (review r1 F-3: rc 127 from a missing file used to count).
 mutant(){ local n="$1" from="$2" to="$3" m="$TMP/gate_$1.sh"
-    python3 -I - "$GATE" "$m" "$from" "$to" <<'PY'
+    python3 -I - "$GATE" "$m" "$from" "$to" <<'PY' || return 1
 import sys
 src, dst, a, b = sys.argv[1:5]
 s = open(src).read()
@@ -98,20 +142,36 @@ if a not in s: sys.exit("mutation anchor not found: " + a)
 open(dst, "w").write(s.replace(a, b, 1))
 PY
     printf '%s' "$m"; }
+built(){ [ -n "$2" ] && [ -f "$2" ] && return 0; bad "$1: mutation anchor not found in the gate (mutant not built)"; return 1; }
 M1F="$TMP/m1"
 GM="$(mutant gm0 'ROOT=""' 'ROOT=""')"
-expect "GM0 identity copy passes G1" 0 "$GM" "$REPO"
-expect "GM0 identity copy fails M1" 1 "$GM" "$M1F"
+if built GM0 "$GM"; then
+    expect "GM0 identity copy passes G1" 0 "$GM" "$REPO"
+    expect "GM0 identity copy fails M1" 1 "$GM" "$M1F"
+fi
 GM="$(mutant gm1 'is_ex_host(){ local h;' 'is_ex_host(){ return 1; local h;')"
-bash "$GM" --root "$M1F" >"$TMP/out" 2>&1; rc=$?
-[ "$rc" != 1 ] && ok "GM1 matcher neutered -> M1 no longer caught (rc $rc): M1 is load-bearing" || bad "GM1 matcher neutered still failed M1 (decorative check)"
+if built GM1 "$GM"; then
+    bash "$GM" --root "$M1F" >"$TMP/out" 2>&1; rc=$?
+    [ "$rc" = 0 ] && ok "GM1 matcher neutered -> M1 reads PASS (rc $rc): M1 is load-bearing" || bad "GM1 matcher neutered: rc $rc on M1, want 0 (decorative check, or the mutant broke the gate)"
+fi
 GM="$(mutant gm2 'h="${h%%[:/]*}"' 'h="${h%%[/]*}"')"
-expect "GM2 host extractor broken -> BLIND" 2 "$GM" "$REPO"
+built GM2 "$GM" && expect "GM2 host extractor broken -> BLIND" 2 "$GM" "$REPO"
 GM="$(mutant gm3 'echo "RESULT: SKIP"
     exit 3' 'echo "RESULT: PASS"
     exit 0')"
-bash "$GM" --root "$D" >"$TMP/out" 2>&1; rc=$?
-[ "$rc" = 0 ] && ok "GM3 SKIP promoted -> G2 reads as PASS: G2 is load-bearing" || bad "GM3 mutant rc $rc (mutation did not take)"
+if built GM3 "$GM"; then
+    bash "$GM" --root "$D" >"$TMP/out" 2>&1; rc=$?
+    [ "$rc" = 0 ] && ok "GM3 SKIP promoted -> G2 reads as PASS: G2 is load-bearing" || bad "GM3 mutant rc $rc, want 0"
+fi
+# OM1: the reviewer's mutant (review r1), verbatim: delete the C3 HOST check,
+# keep the C3 name check. M7 must kill it.
+GM="$(mutant om1 '        is_ex_host "$h" && fail "C3 forge_branch_protect built-in target $name on excluded host $h"
+' '')"
+if built OM1 "$GM"; then
+    bash "$GM" --root "$M7F" >"$TMP/out" 2>&1; rc=$?
+    [ "$rc" = 0 ] && ok "OM1 C3 host check deleted -> M7 reads PASS (rc $rc): M7 kills OM1" || bad "OM1 mutant rc $rc on M7, want 0 (M7 does not discriminate the host check)"
+    expect "OM1 still passes G1 (the mutant is otherwise intact)" 0 "$GM" "$REPO"
+fi
 
 # ── consumer support: the real installer with the opt-in recipe ─────────────
 K="$TMP/consumer_repo"; mkdir -p "$K/upstreams"

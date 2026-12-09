@@ -495,7 +495,7 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-09T12:00:00Z</td>
+<td>2026-12-09T12:42:11Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -507,8 +507,10 @@ triage</a>.</p>
 Constitution’s OWN mirror set (operator decision 2026-12-09; Remotes
 row, Multi-upstream topology and <a
 href="docs/forges_and_mirrors.md">forges and mirrors</a>); Codeberg
-support for consuming projects kept; R26 2026-12-08 (unreleased): the
-Decisions, findings, research row links the third-party <a
+support for consuming projects kept; the <code>origin</code> fan-out
+sentences now say they hold after <code>install_upstreams.sh</code>
+(review r1 F-9); R26 2026-12-08 (unreleased): the Decisions, findings,
+research row links the third-party <a
 href="docs/third_party/upstream_fork_register.md">upstream fork
 register</a> (CON-2012; it lands after §11.4.305); R25 2026-11-25
 (unreleased): the highest anchor, indexed-anchor, per-group and
@@ -1862,7 +1864,7 @@ directory:</p>
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> constitution</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> install_upstreams.sh</span></code></pre></div>
 <p>This reads every <code>upstreams/*.sh</code> declaration and
-configures matching git remotes locally, so a single
+configures matching git remotes locally; after it, a single
 <code>git push origin</code> reaches every provider.</p>
 <h3 id="verify-inheritance-with-an-automated-test">5. Verify inheritance
 with an automated test</h3>
@@ -1881,10 +1883,17 @@ this repository’s <code>HEAD</code>.</p>
 <h2 id="multi-upstream-topology">Multi-upstream topology</h2>
 <p>This repository declares seven upstreams in
 <code>upstreams/*.sh</code> (the file is the source of truth;
-<code>bash install_upstreams.sh</code> turns it into remotes).
-<code>origin</code> is configured with one fetch URL (GitHub) and one
-push URL per declared upstream, so
-<code>git push origin &lt;branch&gt;</code> fans out to all of them.</p>
+<code>bash install_upstreams.sh</code> turns it into remotes). After
+<code>bash install_upstreams.sh</code>, <code>origin</code> has one
+fetch URL (GitHub) and one push URL per declared upstream, so
+<code>git push origin &lt;branch&gt;</code> fans out to all of them. A
+checkout whose remotes were set up another way (for example one named
+remote per upstream and no <code>origin</code>) does not fan out through
+<code>origin</code>; push it with
+<code>scripts/sync/push_all_upstreams.sh --repo . --sha &lt;sha&gt; --apply</code>,
+which fast-forward pushes the commit to every push URL of every remote
+and of every <code>upstreams/*.sh</code> recipe that lacks it (dry run
+without <code>--apply</code>).</p>
 <table>
 <colgroup>
 <col style="width: 50%" />

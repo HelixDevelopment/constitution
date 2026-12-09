@@ -209,14 +209,26 @@ adapter, the Gitea release publisher, the issue-sync Gitea adapter,
 <code>CM-OWN-MIRROR-SET-EXCLUDES</code>
 (<code>scripts/gates/cm_own_mirror_set_excludes.sh</code>, exit 0/1/2/3)
 with the paired test
-<code>cm_own_mirror_set_excludes_mutation_test.sh</code> (15 cases,
+<code>cm_own_mirror_set_excludes_mutation_test.sh</code> (25 cases,
 including the consumer recipe through the real
-<code>install_upstreams.sh</code>). RED before the change:
+<code>install_upstreams.sh</code>). After review r1 the gate reads the
+own set the way its consumers do: each recipe is sourced as
+<code>install_upstreams.sh</code> sources it (a second assignment or a
+computed host counts), <code>config/release.conf</code> is parsed with
+the release engine’s rules (leading blanks, <code>KEY = value</code>, an
+empty api-base resolved to the platform default), and a missing
+<code>config/release.conf</code> or <code>PUSH_REMOTES</code> fails (the
+engine would then use every git remote); a gate mutant whose anchor text
+is missing now fails the paired test instead of counting as caught. RED
+before the change:
 <code>docs/qa/no_codeberg_own_mirror_2026-12-09/red_gate_before_fix.txt</code>.</li>
 <li>A checkout configured before this change still carries a
-<code>codeberg</code> remote; remove it with
-<code>git remote remove codeberg</code> (the existing repository on
-codeberg.org is not touched by this change).</li>
+<code>codeberg</code> remote and a Codeberg push URL on
+<code>origin</code>; remove both with
+<code>git remote remove codeberg</code> and
+<code>git remote set-url --delete --push origin 'ssh://git@codeberg.org/HelixDevelopment/constitution.git'</code>
+(the existing repository on codeberg.org is not touched by this
+change).</li>
 </ul>
 <h2
 id="helixconstitution-v74-pre-1-2026-12-09-provisional-pre-release">helixconstitution-v74-pre-1
@@ -5335,7 +5347,7 @@ this-track file allowed, other-track file BLOCKED, the refusal names
 <code>track 'track-&lt;N&gt;'</code>, the resolver text inside the
 refusal carries
 <code>but the change is on track 'track-&lt;N&gt;'</code>, a cwd reached
-through a symlink that lives outside the mount (physical = track-<N>)
+through a symlink that lives outside the mount (physical = track-&lt;N&gt;)
 BLOCKED, and a cwd reached through a symlink that lives inside the mount
 and points outside (physical = outside) allowed. The oracle is the
 hook’s own exit code and refusal text. Every ALLOW case checks that its

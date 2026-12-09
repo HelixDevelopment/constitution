@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T12:00:00Z |
+| Last modified | 2026-12-09T12:42:11Z |
 | Status | active |
 
 ## Table of contents
@@ -76,8 +76,11 @@ Nothing in a consuming project's Codeberg support changed:
 `scripts/gates/cm_own_mirror_set_excludes.sh` (gate
 `CM-OWN-MIRROR-SET-EXCLUDES`) reads `config/own_mirror_policy.conf` and fails
 when an excluded host or remote appears in `upstreams/*.sh`,
-`config/release.conf` or the built-in branch-protection targets, or when this
-page stops naming the excluded host. A project with no policy file (every
+`config/release.conf` or the built-in branch-protection targets, when
+`config/release.conf` or its `PUSH_REMOTES` is missing (the release engine
+would then use every git remote), or when this page stops naming the excluded
+host. Recipes are read by sourcing them as `install_upstreams.sh` does, and
+`config/release.conf` with the release engine's own line rules. A project with no policy file (every
 consuming project) gets SKIP (exit 3), never PASS and never FAIL. Exit codes:
 0 PASS, 1 FAIL, 2 BLIND, 3 SKIP, 64 usage.
 

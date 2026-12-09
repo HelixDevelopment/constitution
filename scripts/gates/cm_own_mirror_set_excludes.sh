@@ -9,9 +9,19 @@
 # gate asserts that none of the places where this repository DECLARES its own
 # mirror set names an excluded host or remote:
 #   C1 `upstreams/*.sh` recipes (the set install_upstreams.sh installs): the host
-#      of every declared UPSTREAMABLE_REPOSITORY URL;
-#   C2 `config/release.conf` (if present): the host of every TARGET api-base and
-#      every name in PUSH_REMOTES;
+#      of the UPSTREAMABLE_REPOSITORY value each recipe leaves behind. Each recipe
+#      is SOURCED the way install_upstreams.sh sources it (a subshell, the final
+#      value captured by an EXIT trap), so a second assignment or a computed host
+#      is judged exactly as the installer would use it. The subshell runs under
+#      `env -i` with a minimal PATH; recipes are this repository's own data files;
+#   C2 `config/release.conf`: parsed with the release engine's own rules
+#      (scripts/release/release_all.sh: `#` comment, trimmed line, key with every
+#      blank removed, trimmed value, so `  TARGET=` and `PUSH_REMOTES = ` count);
+#      the host of every TARGET api-base, an EMPTY api-base resolved to the
+#      platform's default (`codeberg` -> codeberg.org, as the engine does), and
+#      every name in every PUSH_REMOTES assignment. A missing file, a missing
+#      PUSH_REMOTES or an empty one is a FAIL: the engine then pushes to, or
+#      derives targets from, EVERY git remote, which the gate cannot see;
 #   C3 `scripts/security/forge_branch_protect.sh --list` (if present): the name
 #      and API host of every BUILT-IN target;
 #   C4 `docs/forges_and_mirrors.md` names every excluded host (the decision is
@@ -29,8 +39,12 @@
 # This proves the DECLARED own mirror set excludes the policy's hosts. It does
 # not inspect a developer's local `git remote` configuration (a checkout made
 # before the change can still carry an old remote; remove it with
-# `git remote remove codeberg`), does not contact any forge, and does not
-# restrict consumer projects (no policy file there ⇒ SKIP).
+# `git remote remove codeberg` and drop its URL from origin's push URLs), does
+# not contact any forge, and does not restrict consumer projects (no policy
+# file there ⇒ SKIP). A recipe is sourced with an empty environment; a recipe
+# that chooses its URL from the caller's environment is judged as it behaves
+# with none. Host matching is exact (a subdomain of an excluded host is not
+# matched).
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_own_mirror_set_excludes.sh [--root <repo-root>] [--quiet]
@@ -100,13 +114,22 @@ is_ex_remote(){ local r; for r in "${EX_REMOTES[@]}"; do [ "$1" = "$r" ] && retu
 is_ex_host "no-such-host.invalid" && blind "matcher reports a fabricated host as excluded"
 
 # ── C1 upstream recipes ─────────────────────────────────────────────────────
+# recipe_url FILE -> the UPSTREAMABLE_REPOSITORY the recipe leaves behind, read
+# the way install_upstreams.sh reads it (sourced in a subshell, EXIT-trap
+# capture). Returns the recipe's own exit status.
+recipe_url(){
+    env -i PATH=/usr/bin:/bin HOME=/nonexistent bash -c \
+        'unset UPSTREAMABLE_REPOSITORY; trap '\''printf "%s" "${UPSTREAMABLE_REPOSITORY:-}"'\'' EXIT; . "$1" >/dev/null 2>&1' \
+        recipe "$1"
+}
 f0=$fails
 UPD="$ROOT/upstreams"; [ -d "$UPD" ] || UPD="$ROOT/Upstreams"
 if [ -d "$UPD" ]; then
     n=0
     shopt -s nullglob
     for f in "$UPD"/*.sh; do
-        url="$(sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?UPSTREAMABLE_REPOSITORY=["'\'']?([^"'\'' ]+)["'\'']?.*$/\2/p' "$f" | head -n1)"
+        url="$(recipe_url "$f")"; rrc=$?
+        [ "$rrc" -eq 0 ] || { fail "C1 $(basename "$f") exits $rrc when sourced (install_upstreams.sh refuses it)"; continue; }
         [ -n "$url" ] || { fail "C1 $(basename "$f") declares no UPSTREAMABLE_REPOSITORY"; continue; }
         n=$((n+1))
         h="$(host_of "$url")"
@@ -120,29 +143,55 @@ else
 fi
 
 # ── C2 release configuration ────────────────────────────────────────────────
+# The release engine's own line rules (release_all.sh, configuration section).
+trim(){ local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"; printf '%s' "$v"; }
+# Where the engine sends a TARGET whose api-base is empty: its derive table.
+default_base(){
+    case "$1" in
+        github) echo https://api.github.com ;; gitlab) echo https://gitlab.com ;;
+        codeberg) echo https://codeberg.org ;; m3w) echo https://git.m3w.org ;;
+        gitflic) echo https://api.gitflic.ru ;; gitverse) echo https://api.gitverse.ru ;;
+        bitbucket) echo https://api.bitbucket.org/2.0 ;; gitee) echo https://gitee.com/api/v5 ;;
+        azuredevops) echo https://dev.azure.com ;; codecommit) echo aws ;;
+        *) return 1 ;;
+    esac
+}
 f0=$fails
 RC="$ROOT/config/release.conf"
 if [ -f "$RC" ]; then
-    t=0
-    while IFS= read -r line; do
-        case "$line" in
-            TARGET=*)
+    t=0; push_set=0; push_val=""
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%%#*}"; line="$(trim "$line")"
+        [ -n "$line" ] || continue
+        key="${line%%=*}"; val="${line#*=}"
+        key="${key//[[:space:]]/}"; val="$(trim "$val")"
+        case "$key" in
+            TARGET)
                 t=$((t+1))
-                row="${line#TARGET=}"; plat="${row%%|*}"; rest="${row#*|}"; base="${rest%%|*}"
+                IFS='|' read -r plat base _slot _var <<< "$val"
+                if [ -z "$base" ]; then
+                    base="$(default_base "$plat")" || { fail "C2 release.conf TARGET $plat has an empty api-base and no known default host"; continue; }
+                fi
                 h="$(host_of "$base")"
                 is_ex_host "$h" && fail "C2 release.conf TARGET $plat on excluded host $h"
                 ;;
-            PUSH_REMOTES=*)
-                for r in ${line#PUSH_REMOTES=}; do
+            PUSH_REMOTES)
+                push_set=1; push_val="$val"
+                for r in $val; do
                     is_ex_remote "$r" && fail "C2 release.conf PUSH_REMOTES names excluded remote $r"
                 done
                 ;;
         esac
     done < "$RC"
     [ "$t" -gt 0 ] || blind "C2 config/release.conf parsed to zero TARGET rows"
-    [ "$fails" -gt "$f0" ] || pass "C2 release.conf: $t target(s) checked, none excluded"
+    if [ "$push_set" = 0 ]; then
+        fail "C2 release.conf has no PUSH_REMOTES (the release engine then pushes to every git remote)"
+    elif [ -z "$push_val" ]; then
+        fail "C2 release.conf PUSH_REMOTES is empty (the release engine then pushes to every git remote)"
+    fi
+    [ "$fails" -gt "$f0" ] || pass "C2 release.conf: $t target(s) checked, none excluded; PUSH_REMOTES declared"
 else
-    pass "C2 no config/release.conf"
+    fail "C2 config/release.conf is missing (the release engine then derives targets and push remotes from every git remote)"
 fi
 
 # ── C3 branch-protection built-in targets ───────────────────────────────────
