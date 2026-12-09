@@ -1,0 +1,24 @@
+# reviewer repro scripts (rv.xQIzRq/repro) on local clones of 3f7bc1e2, bwrap --unshare-net
+== revert2
+step1 HEAD=c27c27bd seam_clean_rc=0
+step2 HEAD=4897ac2e seam_clean_rc=1
+step3 working tree: M  Constitution.md; waiver_in_worktree=0 waiver_in_HEAD=1
+independent-review digests: FAILED (the working tree differs from HEAD, so the checked text would not be the tagged text; commit or remove the changes; no tag created)
+release_tag_rc=1
+NO TAG
+rc=0
+== dirty
+HEAD=3f7bc1e23cf0b007942d858ce41576b67a39dc6e dirty_lines_before=0 producer_rows_at_HEAD=4
+working-tree pack now: producer_rows=0 independent_rows=4; status: A  docs/qa/rv_forged_review.md; M scripts/gates/covenant_reviewed_digests.tsv;
+seam_on_worktree_rc=0
+independent-review digests: FAILED (the working tree differs from HEAD, so the checked text would not be the tagged text; commit or remove the changes; no tag created)
+release_tag_rc=1
+NO TAG created
+rc=0
+== clean
+HEAD=3f7bc1e23cf0b007942d858ce41576b67a39dc6e dirty_lines_before=0 producer_rows_at_HEAD=4
+seam_on_worktree_rc=1
+independent-review digests: FAILED (the seam refused; no tag created)
+release_tag_rc=1
+NO TAG created
+rc=0

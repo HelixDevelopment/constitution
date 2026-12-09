@@ -1,0 +1,4 @@
+❌ §11.4.305: propagation gate rc 1 with CPE_REQUIRE_INDEPENDENT_DIGESTS=1
+      ❌ REVIEWED-DIGESTS-NOT-INDEPENDENT §11.4.305 — 4 of 4 digest(s) recorded by the producer, not by an independent review (§11.4.240); refused because CPE_REQUIRE_INDEPENDENT_DIGESTS=1
+      ❌ CM-COVENANT-114-305-PROPAGATION: FAIL — reviewed-digest lock violated for §11.4.305 (a locked body changed after its recorded digest, a block row is missing, or CPE_REQUIRE_INDEPENDENT_DIGESTS=1 found a producer-recorded digest; the line above names which)
+❌ REQUIRE-INDEPENDENT-DIGESTS: refused — at least one of 1 gate(s) failed under the independent-review switch

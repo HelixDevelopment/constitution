@@ -1,0 +1,27 @@
+# Every suite run twice, sequentially, under bwrap --unshare-net, on 1a4d4352 plus the uncommitted edits of the final
+# commit (a comment in tests/release/test_release_all.sh, README, CHANGELOG; no code). normsha = sha256 of the output with
+# temp paths replaced. seam_strict rc=1 is expected: every digest is producer-recorded. release_all keeps the pre-existing
+# failure 'no prompt was shown even with a terminal' (PASS=138 FAIL=1 in both runs). tar differs between runs only in stderr
+# lines '/proc/<pid>/cmdline: No such file or directory' (processes that ended during a scan); pass=542 fail=0 in both.
+checker run1 rc=0 normsha=23dba89d2c123d43 last=✅ UPSTREAM-FORK-TRANSITIONS: 215 table rows, each quoting the canonical text; every invariant holds
+transitions run1 rc=0 normsha=290839bbd098bad5 last=── upstream_fork_transitions_mutation_test: 63 passed, 0 failed, 0 skipped
+compact run1 rc=0 normsha=6db0405580f0cf68 last=covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+clause run1 rc=0 normsha=d227f1dacd9676d4 last=PASS: pinned-literal clause assertions — every case as expected
+digests run1 rc=0 normsha=de81ec1f13acf6b8 last=covenant_reviewed_digests_mutation_test: 72 pass, 0 fail
+prop305 run1 rc=0 normsha=f4dabfccf52e97e1 last=✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+seam_strict run1 rc=1 normsha=8358634481fdc432 last=❌ REQUIRE-INDEPENDENT-DIGESTS: refused — at least one of 1 gate(s) failed under the independent-review switch
+tagseam run1 rc=0 normsha=0c3a0a8fd5a8b43a last=test_release_tag_digest_seam: 14 pass, 0 fail
+census run1 rc=0 normsha=da387c433429a101 last=RESULT: pass=100 fail=0
+release_all run1 rc=1 normsha=908a9db14c150cd9 last=RESULT: FAIL
+tar run1 rc=0 normsha=0b62861374430432 last=RESULT: pass=542 fail=0
+checker run2 rc=0 normsha=23dba89d2c123d43 last=✅ UPSTREAM-FORK-TRANSITIONS: 215 table rows, each quoting the canonical text; every invariant holds
+transitions run2 rc=0 normsha=290839bbd098bad5 last=── upstream_fork_transitions_mutation_test: 63 passed, 0 failed, 0 skipped
+compact run2 rc=0 normsha=6db0405580f0cf68 last=covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+clause run2 rc=0 normsha=d227f1dacd9676d4 last=PASS: pinned-literal clause assertions — every case as expected
+digests run2 rc=0 normsha=de81ec1f13acf6b8 last=covenant_reviewed_digests_mutation_test: 72 pass, 0 fail
+prop305 run2 rc=0 normsha=f4dabfccf52e97e1 last=✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+seam_strict run2 rc=1 normsha=8358634481fdc432 last=❌ REQUIRE-INDEPENDENT-DIGESTS: refused — at least one of 1 gate(s) failed under the independent-review switch
+tagseam run2 rc=0 normsha=0c3a0a8fd5a8b43a last=test_release_tag_digest_seam: 14 pass, 0 fail
+census run2 rc=0 normsha=da387c433429a101 last=RESULT: pass=100 fail=0
+release_all run2 rc=1 normsha=908a9db14c150cd9 last=RESULT: FAIL
+tar run2 rc=0 normsha=70eca8f7bdea81ff last=RESULT: pass=542 fail=0

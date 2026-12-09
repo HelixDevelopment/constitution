@@ -1,0 +1,8 @@
+# Reviewer mutants RV6-RV9 (round-4 review specs, applied verbatim with harness/edits.py) on local clones, no network
+# RV6, RV7, RV8 and the first RV9 run: clone of 3f7bc1e2. Second RV9 run and BASE9 (no mutant): clone of 1a4d4352 (adds FS3).
+RV8 test_release_tag_digest_seam.sh: rc=1; FAIL T8 consumer root with a pack and a seam (M4 plant cannot apply to an already-mutated file) -> killed by T8
+RV6 test_release_all.sh: RV6 rc=1 RESULT: FAIL; FAIL seam missing: step 4/8 does not name the missing seam;FAIL seam exits 1: step 4/8 does not report the digest refusal; -> killed by FS1/FS2
+RV7 test_tag_and_release.sh: RV7 rc=1 RESULT: pass=537 fail=5; FAIL C65 consumer root with a digest pack and a seam: exit 0 (got '1', want '0');FAIL C65 r1 tag peels to release (got '-', want '5928a4d0f8342707182df01bfcbfa9d8d3c5cc59');FAIL C65 no 'ok' line; -> killed by C65 (C53 also fails: the edit changes a pinned netgate line)
+RV9 on 3f7bc1e2 test_release_all.sh: RV9 rc=1 RESULT: FAIL; only the pre-existing 'no prompt' failure -> SURVIVED (RED for FS3)
+RV9 on 1a4d4352 test_release_all.sh: total: PASS=137 FAIL=2; FAIL FS3: step 4/8 did not report 'ok' for the consumer's root (seam run on another root?) -> killed by FS3
+BASE9 (no mutant) on 1a4d4352: total: PASS=138 FAIL=1; only FAIL: no prompt was shown even with a terminal

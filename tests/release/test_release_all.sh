@@ -69,7 +69,8 @@ mkfix() { # dir [tag]
     # says so. The seam itself is tested by covenant_reviewed_digests_mutation_test.sh; the refusal paths of the
     # step (seam missing, seam exits 1) are tested below (section "reviewed-digest seam").
     # The stub refuses unless it receives exactly "--root <this fixture's physical path>" (round-4 review finding
-    # R4-4), so a seam run on the wrong root (reviewer mutant RV9's shape) fails the completed-release cases.
+    # R4-4). In these self-contained fixtures the Constitution root IS the project root, so a seam run on the
+    # Constitution root (reviewer mutant RV9) is equivalent here; case FS3 (a linked consumer) is what kills RV9.
     mkdir -p "$d/scripts/release/lib"
     { printf '#!/usr/bin/env bash\nwant=%q\n' "$(cd -P "$d" && pwd)"
       printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$2" = "$want" ] || { echo "fixture stub: wrong root: $*"; exit 1; }\n'
