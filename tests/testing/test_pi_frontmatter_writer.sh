@@ -21,20 +21,32 @@
 #       (precondition not reached, §11.4.199), never a PASS;
 #     * RLIMIT_FSIZE (`ulimit -f`), so the kernel refuses the write with EFBIG: a real
 #       write failure, used to test the failure paths.
+#   One check uses a failure made by the test, not by the kernel, and says so: W39, where the
+#   same hook file raises OSError at the temp file's first fsetxattr (FMW_FAULT_EVENT), because
+#   on this host every property a user can give the target can also be given to the temp file.
 #
 #   Checks (each prints PASS, FAIL or SKIP with its reason):
-#     W1..W30  library: byte-exact splice (CR LF, bare-LF-free output, invalid UTF-8 kept),
-#              frontmatter-change refusal, concurrent edit refused, snapshot forgery refused,
-#              read-back mismatch refused, hard link and inode kept, symlink kept, mode,
-#              group, extended attribute and ACL kept, temp file removed on failure,
-#              cross-file-system TMPDIR, in-place failure restores the old bytes, fsync of
-#              the file and of the directory (strace, control-needled), the atomic replace
-#              of a single-link file, and the byte writer's --commit command line.
-#     T1..T9   tools: the same properties through backfill --apply, scaffold --apply and the
+#     W1..W40  library: byte-exact splice (CR LF, bare-LF-free output, invalid UTF-8 kept,
+#              multibyte UTF-8 W34), frontmatter-change refusal, concurrent edit refused (also
+#              a same-length edit on both paths, W35/W36), snapshot forgery refused, read-back
+#              mismatch refused, hard link and inode kept, shorter in-place write (W37),
+#              symlink kept, mode, set-group-ID with another group (W32), group, extended
+#              attribute, ACL, directory default ACL (W31) and inode flag (W33) kept while the
+#              replace is still atomic (new inode), the metadata comparison itself (W40), the
+#              in-place fallback for a read-only directory (W38) and for metadata that cannot
+#              be made equal (W39, a fault injected by the audit hook below), temp file removed
+#              on failure, cross-file-system TMPDIR, in-place failure restores the old bytes,
+#              fsync of the file and of the directory (strace, control-needled), the atomic
+#              replace of a single-link file, and the byte writer's --commit command line.
+#     WEND     the library battery ran to its end (a traceback would drop later checks).
+#     T1..T11  tools: the same properties through backfill --apply, scaffold --apply and the
 #              bump, plus the reviewer's N7 (indented ToC in frontmatter), N14 (exit
-#              precedence), N15/N16 (an OSError write failure is reported, not a traceback)
-#              and a concurrent edit during a real tool run.
-#     X*       paired mutations (§1.1): every mutant MUST be killed by the batteries above.
+#              precedence), N15/N16 (an OSError write failure is reported, not a traceback),
+#              a concurrent edit during a real tool run, a directory default ACL (T10) and
+#              the bump run through a symlink (T11).
+#     X*       paired mutations (§1.1): an identity control (an unmutated copy) must pass every
+#              battery first; then every mutant MUST be killed by a FAIL of the checks its row
+#              names (`expect`), or is recorded with its reason (`equivalent`).
 #
 # Usage
 #   bash tests/testing/test_pi_frontmatter_writer.sh [--quiet] [--no-mutants]
@@ -49,7 +61,7 @@
 #
 # Dependencies
 #   bash, python3 (>= 3.8 for audit hooks), git, awk; optional: strace (W23/W24),
-#   setfacl/getfacl (W17), a second group of the current user (W15), /dev/shm on another
+#   setfacl/getfacl (W17, W31, T10), chattr/lsattr (W33, W40), a second group of the current user (W15), /dev/shm on another
 #   file system (W20). A missing optional tool gives SKIP with the reason, never PASS.
 #
 # Cross-references
@@ -115,13 +127,33 @@ if _target:
             os.close(fd)
 
     sys.addaudithook(_hook)
+
+# Fault injection for ONE branch (W39): at the first audit event FMW_FAULT_EVENT whose first
+# argument is a file descriptor (the temp file; the target is never changed through an fd), the
+# hook raises OSError(EPERM), so that call fails inside the real module. The failure is made by
+# the test, not by the kernel; W39 says so in its line.
+_fault = os.environ.get("FMW_FAULT_EVENT")
+if _fault:
+    import errno as _errno
+    _fflag = os.environ["FMW_FAULT_FLAG"]
+    _fstate = {"done": False}
+
+    def _fhook(event, args):
+        if event != _fault or _fstate["done"] or not args or not isinstance(args[0], int):
+            return
+        _fstate["done"] = True
+        fd = os.open(_fflag, os.O_WRONLY | os.O_CREAT, 0o600)
+        os.close(fd)
+        raise OSError(_errno.EPERM, "fault injected by the test hook at " + event)
+
+    sys.addaudithook(_fhook)
 PY
 
 # ---- library battery ----------------------------------------------------------------------
 cat > "$SANDBOX/lib.py" <<'PY'
-import importlib.util, os, shutil, stat, subprocess, sys
+import importlib.util, os, shutil, stat, subprocess, sys, tempfile
 
-tooldir, work = sys.argv[1], sys.argv[2]
+tooldir, work, hookdir = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(work, exist_ok=True)
 
 
@@ -258,11 +290,20 @@ s = read_doc(lnk)
 r = guarded(lnk, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
 emit(r is None and os.path.islink(lnk) and HDR.encode() in rb(real), "W13 a symlinked document stays a symlink, the real file is written (%s)" % r)
 
+# W14..W17, W31..W33: each property is kept AND the atomic replace was still taken (a new inode):
+# the replace path copies the property; the in-place fallback (which keeps it trivially) is only
+# for what cannot be made equal, and is tested on its own (W38, W39).
+def ino_of(path):
+    return os.stat(path).st_ino
+
+
 # W14 mode bits kept.
 d, p = fresh(FM, mode=0o604)
+ino = ino_of(p)
 s = read_doc(p)
 r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
-emit(r is None and stat.S_IMODE(os.stat(p).st_mode) == 0o604, "W14 mode 0604 kept (%s, mode %o)" % (r, stat.S_IMODE(os.stat(p).st_mode)))
+emit(r is None and stat.S_IMODE(os.stat(p).st_mode) == 0o604 and ino_of(p) != ino,
+     "W14 mode 0604 kept, replaced atomically (%s, mode %o, new inode %s)" % (r, stat.S_IMODE(os.stat(p).st_mode), ino_of(p) != ino))
 
 # W15 group kept (needs a second group of this user).
 d, p = fresh(FM)
@@ -271,9 +312,11 @@ if not alt:
     skip("W15 group kept: this user has no second group")
 else:
     os.chown(p, -1, alt[0])
+    ino = ino_of(p)
     s = read_doc(p)
     r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
-    emit(r is None and os.stat(p).st_gid == alt[0], "W15 group %d kept (%s, now %d)" % (alt[0], r, os.stat(p).st_gid))
+    emit(r is None and os.stat(p).st_gid == alt[0] and ino_of(p) != ino,
+         "W15 group %d kept, replaced atomically (%s, now %d, new inode %s)" % (alt[0], r, os.stat(p).st_gid, ino_of(p) != ino))
 
 # W16 extended attribute kept.
 d, p = fresh(FM)
@@ -282,13 +325,15 @@ try:
 except OSError as exc:
     skip("W16 xattr kept: user xattrs not supported here (%s)" % exc)
 else:
+    ino = ino_of(p)
     s = read_doc(p)
     r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
     try:
         got = os.getxattr(p, "user.fmw")
     except OSError:
         got = None
-    emit(r is None and got == b"keep", "W16 user xattr kept (%s, %r)" % (r, got))
+    emit(r is None and got == b"keep" and ino_of(p) != ino,
+         "W16 user xattr kept, replaced atomically (%s, %r, new inode %s)" % (r, got, ino_of(p) != ino))
 
 # W17 ACL kept.
 d, p = fresh(FM)
@@ -299,10 +344,12 @@ elif subprocess.run(["setfacl", "-m", "u:%s:r--" % uid, p], capture_output=True)
     skip("W17 ACL kept: setfacl refused on this file system")
 else:
     before = subprocess.run(["getfacl", "-n", "-p", p], capture_output=True, text=True).stdout
+    ino = ino_of(p)
     s = read_doc(p)
     r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
     after = subprocess.run(["getfacl", "-n", "-p", p], capture_output=True, text=True).stdout
-    emit(r is None and ("user:%s:r--" % uid) in after and after == before, "W17 ACL entry kept (%s)" % r)
+    emit(r is None and ("user:%s:r--" % uid) in after and after == before and ino_of(p) != ino,
+         "W17 ACL entry kept, replaced atomically (%s, new inode %s)" % (r, ino_of(p) != ino))
 
 # W18 a read-only target is refused.
 d, p = fresh(FM, mode=0o444)
@@ -369,6 +416,190 @@ except Exception as exc:
     r = "%s: %s" % (type(exc).__name__, exc)
 emit(r is not None and r.startswith("GuardError") and rb(p) == FM, "W30 commit_bytes refuses a str snapshot (%s)" % r)
 
+def getfacl(path):
+    return subprocess.run(["getfacl", "-n", "-p", "--omit-header", path], capture_output=True, text=True).stdout
+
+
+def lsattr(path):
+    cp = subprocess.run(["lsattr", "-d", path], capture_output=True, text=True)
+    return cp.stdout.split()[0] if cp.returncode == 0 and cp.stdout.split() else None
+
+
+def probe_file(directory):
+    """A new file made in `directory` the way the writer makes its temp file (control needle)."""
+    fd, probe = tempfile.mkstemp(dir=directory, prefix=".probe.")
+    os.close(fd)
+    return probe
+
+
+# W31 (review F-S1) a directory default ACL: the temp file inherits an access ACL naming another
+# user; the replace must REMOVE it, so the document keeps exactly its own permissions. Control
+# needle (§11.4.199): a new file made in that directory does carry the inherited entry.
+d, p = fresh(FM, mode=0o640)
+if shutil.which("setfacl") is None or shutil.which("getfacl") is None:
+    skip("W31 directory default ACL: setfacl/getfacl not installed")
+elif subprocess.run(["setfacl", "-d", "-m", "u:65534:rwx", d], capture_output=True).returncode != 0:
+    skip("W31 directory default ACL: setfacl -d refused on this file system")
+else:
+    probe = probe_file(d)
+    needle = "user:65534:" in getfacl(probe)
+    os.unlink(probe)
+    if not needle:
+        emit(False, "W31 directory default ACL: precondition not reached (a new file in the directory did not inherit the entry)")
+    else:
+        before = getfacl(p)
+        ino = ino_of(p)
+        s = read_doc(p)
+        r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+        after = getfacl(p)
+        emit(r is None and after == before and "65534" not in after and ino_of(p) != ino and os.listdir(d) == ["doc.md"],
+             "W31 directory default ACL: no inherited entry added, ACL unchanged, replaced atomically (%s, after %r)"
+             % (r, after.replace("\n", ";")))
+
+# W32 (review F-S2) set-group-ID with another group: an unprivileged chown that changes the group
+# clears set-group-ID, so the mode must be set after the group.
+d, p = fresh(FM)
+alt = [g for g in os.getgroups() if g != os.stat(p).st_gid]
+if not alt:
+    skip("W32 set-group-ID with another group: this user has no second group")
+else:
+    os.chown(p, -1, alt[0])
+    os.chmod(p, 0o2670)
+    if stat.S_IMODE(os.stat(p).st_mode) != 0o2670:
+        skip("W32 set-group-ID: the file system did not keep mode 2670 on the fixture")
+    else:
+        ino = ino_of(p)
+        s = read_doc(p)
+        r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+        m = stat.S_IMODE(os.stat(p).st_mode)
+        emit(r is None and m == 0o2670 and os.stat(p).st_gid == alt[0] and ino_of(p) != ino,
+             "W32 mode 2670 and group %d kept, replaced atomically (%s, mode %o, gid %d, new inode %s)"
+             % (alt[0], r, m, os.stat(p).st_gid, ino_of(p) != ino))
+
+# W33 (review F-S3) an inode flag (chattr +d, nodump) is kept. Control needle: a new file in the
+# directory does not get the flag, so the writer, not inheritance, must carry it.
+d, p = fresh(FM)
+if shutil.which("chattr") is None or shutil.which("lsattr") is None:
+    skip("W33 inode flag: chattr/lsattr not installed")
+elif subprocess.run(["chattr", "+d", p], capture_output=True).returncode != 0 or "d" not in (lsattr(p) or ""):
+    skip("W33 inode flag: chattr +d not supported on this file system")
+else:
+    probe = probe_file(d)
+    inherited = "d" in (lsattr(probe) or "")
+    os.unlink(probe)
+    before = lsattr(p)
+    ino = ino_of(p)
+    s = read_doc(p)
+    r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+    emit(not inherited and r is None and lsattr(p) == before and ino_of(p) != ino,
+         "W33 inode flag nodump kept, replaced atomically (%s, %s -> %s, inherited by a new file: %s)"
+         % (r, before, lsattr(p), inherited))
+
+# W34 (review F-I1) valid multibyte UTF-8 before and after the edit (2-, 3- and 4-byte characters,
+# with LF and with CR LF): every byte outside the inserted line is unchanged.
+for tag, nl in (("W34 LF", b"\n"), ("W34b CR LF", b"\r\n")):
+    MB = nl.join([b"---", "name: café §".encode(), b"---",
+                  "# Tîtle § — ü \U0001F600".encode(), b"",
+                  "pre ¶ € 中".encode(), b"# T", "after é—\U0001F600 end".encode(), b""])
+    d, p = fresh(MB)
+    s = read_doc(p)
+    r = guarded(p, s, s.text.replace("\n# T\n", "\n# T\n" + HDR, 1))
+    want = MB.replace(nl + b"# T" + nl, nl + b"# T" + nl + b"**Revision:** 1" + nl, 1)
+    emit(r is None and rb(p) == want and want != MB,
+         "%s: multibyte UTF-8 before and after the edit, every other byte unchanged (%s)" % (tag, r))
+
+# W35/W36 (review F-I2, RV2/RV3) a SAME-LENGTH concurrent edit is refused and kept, on the replace
+# path (one link) and on the in-place path (hard link).
+for tag, linked in (("W35 replace path", False), ("W36 in-place path", True)):
+    d, p = fresh(FM)
+    if linked:
+        os.link(p, os.path.join(d, "second.md"))
+    s = read_doc(p)
+    with open(p, "r+b") as fh:  # same length, same inode: only the content differs
+        fh.write(FM.replace(b"body", b"BODY"))
+    other = rb(p)
+    r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+    emit(len(other) == len(FM) and other != FM and r is not None and r.startswith("GuardError") and rb(p) == other,
+         "%s: a same-length concurrent edit is refused and kept (%s)" % (tag, r))
+
+# W37 (review F-I2, RV6) the in-place path writes a SHORTER content: exact bytes, no stale tail.
+LONG = b"---\nname: x\n---\n# T\n\nline one\nline two\nline three\n"
+d, p = fresh(LONG)
+os.link(p, os.path.join(d, "second.md"))
+s = read_doc(p)
+r = guarded(p, s, s.text.replace("line two\nline three\n", ""))
+emit(r is None and rb(p) == b"---\nname: x\n---\n# T\n\nline one\n",
+     "W37 in-place path, shorter content: exact bytes, no stale tail (%s, %r)" % (r, rb(p)))
+
+# W38 (review F-I2, RV7) a read-only directory: no temp file is possible, so the writer falls back
+# to the in-place write (same inode) instead of failing. Control needle: a new file there fails.
+d, p = fresh(FM)
+ino = ino_of(p)
+os.chmod(d, 0o555)
+try:
+    try:
+        os.unlink(probe_file(d))
+        writable_dir = True
+    except OSError:
+        writable_dir = False
+    if writable_dir:
+        skip("W38 read-only directory: a 0555 directory is writable for this user")
+    else:
+        s = read_doc(p)
+        r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+        emit(r is None and ino_of(p) == ino and HDR.encode() in rb(p) and os.listdir(d) == ["doc.md"],
+             "W38 read-only directory: written in place, same inode (%s)" % r)
+finally:
+    os.chmod(d, 0o755)
+
+
+# W40 the metadata comparison (pf._metadata) on real files: each single difference is detected,
+# and two equal files compare equal (the control).
+def meta(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        return pf._metadata(fd)
+    finally:
+        os.close(fd)
+
+
+def reset(path):
+    os.chmod(path, 0o640)
+    os.chown(path, -1, os.getgid())
+    for x in os.listxattr(path):
+        if x.startswith("user."):
+            os.removexattr(path, x)
+    if shutil.which("chattr"):
+        subprocess.run(["chattr", "-d", path], capture_output=True)
+
+
+d, a = fresh(FM, mode=0o640, name="a.md")
+b = os.path.join(d, "b.md")
+shutil.copyfile(a, b)
+alt = [g for g in os.getgroups() if g != os.getgid()]
+cases = [("equal files (control)", lambda: None, True),
+         ("set-group-ID bit", lambda: os.chmod(b, 0o2640), False),
+         ("permission bits", lambda: os.chmod(b, 0o600), False),
+         ("extra xattr", lambda: os.setxattr(b, "user.fmw", b"x"), False),
+         ("xattr value", lambda: (os.setxattr(a, "user.fmw", b"x"), os.setxattr(b, "user.fmw", b"y")), False)]
+if alt:
+    cases.append(("group", lambda: os.chown(b, -1, alt[0]), False))
+if shutil.which("chattr"):
+    cases.append(("inode flag", lambda: subprocess.run(["chattr", "+d", b], capture_output=True, check=True), False))
+problems = []
+for name, change, want_equal in cases:
+    reset(a)
+    reset(b)
+    try:
+        change()
+    except (OSError, subprocess.CalledProcessError) as exc:
+        problems.append("%s: could not set up (%s)" % (name, exc))
+        continue
+    if (meta(a) == meta(b)) != want_equal:
+        problems.append("%s: compared %s" % (name, "unequal" if want_equal else "EQUAL"))
+emit(not problems, "W40 _metadata detects each single difference and passes the equal control (%d cases) (%s)"
+     % (len(cases), "; ".join(problems) or "ok"))
+
 # Child runs: a fresh interpreter with a resource limit or a different TMPDIR.
 CHILD = r'''
 import importlib.util, os, resource, sys
@@ -411,6 +642,30 @@ else:
     out = child(p, env=env)
     emit(out == "WROTE" and b"**Revision:** 1" in rb(p), "W20 TMPDIR on another file system: written (%s)" % out)
 
+# W39 the temp file's metadata cannot be made equal (its first fsetxattr fails; the failure is
+# injected by the test hook, see the header, not made by the kernel): the writer falls back to the
+# in-place write, keeps the attribute and the inode, and leaves no temp file. The hook's flag
+# proves that the failure happened (§11.4.199).
+d, p = fresh(BIG)
+try:
+    os.setxattr(p, "user.fmw", b"keep")
+    has_xattr = True
+except OSError:
+    has_xattr = False
+if not has_xattr:
+    skip("W39 metadata copy fails: user xattrs not supported here")
+else:
+    ino = ino_of(p)
+    flag = os.path.join(work, "fault.%d" % n[0])
+    out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_FAULT_EVENT="os.setxattr", FMW_FAULT_FLAG=flag))
+    got = os.getxattr(p, "user.fmw") if "user.fmw" in os.listxattr(p) else None
+    if not os.path.exists(flag):
+        emit(False, "W39 metadata copy fails: the injected fault never fired (precondition not reached) (%s)" % out)
+    else:
+        emit(out == "WROTE" and ino_of(p) == ino and got == b"keep" and os.listdir(d) == ["doc.md"],
+             "W39 metadata copy fails (fault injected by the test hook): in-place fallback, inode and xattr kept,"
+             " no temp file (%s, %r, %s)" % (out, got, sorted(os.listdir(d))))
+
 # W21 in-place path (hard-linked document) restores the old bytes when the write fails.
 d, p = fresh(BIG)
 os.link(p, os.path.join(d, "second.md"))
@@ -446,7 +701,14 @@ else:
             emit(calls >= want, "%s: %d fsync call(s), want >= %d (file%s)" % (tag, calls, want, "" if linked else " and directory"))
 PY
 
-lib_run() { python3 "$SANDBOX/lib.py" "$1" "$SANDBOX/lib.$RANDOM.$RANDOM"; }
+# A library battery that stops early (a traceback) would drop every later check silently, so its
+# exit status is a check of its own: WEND.
+lib_run() {
+    local rc
+    python3 "$SANDBOX/lib.py" "$1" "$SANDBOX/lib.$RANDOM.$RANDOM" "$SANDBOX/hook"; rc=$?
+    if [[ $rc -eq 0 ]]; then echo "PASS  WEND library battery ran to its end"
+    else echo "FAIL  WEND library battery stopped early (exit $rc): the checks after the last line above did not run"; fi
+}
 
 # ---- tool battery ---------------------------------------------------------------------------
 cat > "$SANDBOX/mk.py" <<'PY'
@@ -636,6 +898,43 @@ tool_run() {
     if [[ $rc -eq 1 ]] && cmp -s "$SANDBOX/b8.orig.$$" "$d/b.md" && [[ "$(ls -A "$d")" == "b.md" ]] && [[ "$out" != *Traceback* ]]; then
         echo "PASS  T8 bump: a write failure (EFBIG) leaves the document unchanged, no temp file, exit 1"
     else echo "FAIL  T8 bump write failure: rc=$rc, dir [$(ls -A "$d" | tr '\n' ' ')] ($(head -c 300 <<<"$out"))"; fi
+    # ---- T10 (review F-S1) a directory default ACL naming another user adds nothing to the document ----
+    if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+        d="$SANDBOX/t10.$RANDOM.$RANDOM"; mkdir -p "$d/docs" && ( cd "$d" && git init -q . ) || return 1
+        printf -- '# Sc doc\n\nbody\n' > "$d/docs/sc.md"
+        printf -- '# Bu doc\n\n**Revision:** 3\n**Last modified:** 2020-01-01T00:00:00Z\n\nbody\n' > "$d/docs/bu.md"
+        chmod 0640 "$d/docs/sc.md" "$d/docs/bu.md"
+        if ! setfacl -d -m u:65534:rwx "$d/docs" 2>/dev/null; then
+            echo "SKIP  T10 directory default ACL: setfacl -d refused on this file system"
+        else
+            : > "$d/docs/.needle"
+            if ! getfacl -n -p --omit-header "$d/docs/.needle" 2>/dev/null | grep -q '^user:65534:'; then
+                echo "FAIL  T10 directory default ACL: precondition not reached (a new file did not inherit the entry)"
+            else
+                rm -f -- "$d/docs/.needle"
+                local acl_sc acl_bu
+                acl_sc="$(getfacl -n -p --omit-header "$d/docs/sc.md")"; acl_bu="$(getfacl -n -p --omit-header "$d/docs/bu.md")"
+                out="$(bash "$dir/doc_revision_bump.sh" --force "$d/docs/bu.md" 2>&1)"; rc=$?
+                if [[ $rc -eq 0 ]] && grep -q 'Revision:\*\* 4' "$d/docs/bu.md" && [[ "$(getfacl -n -p --omit-header "$d/docs/bu.md")" == "$acl_bu" ]]; then
+                    echo "PASS  T10b bump in a directory with a default ACL: the document's ACL is unchanged"
+                else echo "FAIL  T10b bump in a default-ACL directory: rc=$rc, ACL now [$(getfacl -n -p --omit-header "$d/docs/bu.md" | tr '\n' ';')] ($out)"; fi
+                out="$(python3 "$dir/doc_header_scaffold.py" --root "$d" --exemptions /nonexistent/none.tsv --apply --quiet --timestamp 2026-12-08T00:00:00Z 2>&1)"; rc=$?
+                if [[ $rc -eq 0 ]] && grep -q 'Revision:\*\* 1' "$d/docs/sc.md" && [[ "$(getfacl -n -p --omit-header "$d/docs/sc.md")" == "$acl_sc" ]]; then
+                    echo "PASS  T10a scaffold --apply in a directory with a default ACL: the document's ACL is unchanged"
+                else echo "FAIL  T10a scaffold in a default-ACL directory: rc=$rc, ACL now [$(getfacl -n -p --omit-header "$d/docs/sc.md" | tr '\n' ';')] ($out)"; fi
+            fi
+        fi
+    else
+        echo "SKIP  T10 directory default ACL: setfacl/getfacl not installed"
+    fi
+    # ---- T11 (review RV12) the bump run through a symlink in another directory finds its writer ----
+    d="$SANDBOX/t11.$RANDOM.$RANDOM"; mkdir -p "$d/bin"
+    ln -s -- "$dir/doc_revision_bump.sh" "$d/bin/doc_revision_bump.sh"
+    printf -- '# Ln doc\n\n**Revision:** 3\n**Last modified:** 2020-01-01T00:00:00Z\n\nbody\n' > "$d/ln.md"
+    out="$(bash "$d/bin/doc_revision_bump.sh" --force "$d/ln.md" 2>&1)"; rc=$?
+    if [[ ! -e "$d/bin/pi_frontmatter.py" && $rc -eq 0 ]] && grep -q 'Revision:\*\* 4' "$d/ln.md"; then
+        echo "PASS  T11 bump invoked through a symlink in another directory: the writer is found by the real path, document bumped"
+    else echo "FAIL  T11 bump through a symlink: rc=$rc ($(head -c 300 <<<"$out"))"; fi
 }
 
 run_all() { lib_run "$1"; tool_run "$1"; }
@@ -666,24 +965,59 @@ s = s.replace(old, new) if len(sys.argv) > 5 else s.replace(old, new, 1)
 open(out, "w", encoding="utf-8").write(s)
 PY
 }
-KILLED=0; SURVIVED=0; UNBUILT=0
-kill_mutant() { # kill_mutant NAME FILE OLD NEW [all]
-    local name="$1" file="$2" old="$3" new="$4" mode="${5:-}" md="$SANDBOX/mut.$RANDOM.$RANDOM" out f
-    mkdir -p "$md"
-    for f in pi_frontmatter.py backfill_md_metadata.py doc_header_scaffold.py doc_revision_bump.sh; do cp -p -- "$TOOLDIR/$f" "$md/$f"; done
+KILLED=0; SURVIVED=0; UNBUILT=0; RECORDED=0; EXPECT=""; EQUIV=""
+copy_tools() { # copy_tools DIR: the four tools, as every mutant and the identity control get them
+    local f
+    mkdir -p "$1"
+    for f in pi_frontmatter.py backfill_md_metadata.py doc_header_scaffold.py doc_revision_bump.sh; do cp -p -- "$TOOLDIR/$f" "$1/$f"; done
+}
+# expect IDS: the check ids (an ERE alternation, for example 'W35|W36') of which at least one
+# MUST print FAIL for the NEXT kill_mutant to count as killed. A FAIL of any other check does not
+# count: a mutant that breaks something unrelated has not been shown to be caught by the check
+# written for it.
+expect() { EXPECT="$1"; EQUIV=""; }
+# equivalent REASON: the NEXT kill_mutant is recorded as an equivalent (or untestable here) mutant;
+# it must NOT be killed (a kill means the recorded reason is wrong and is reported as FAIL).
+equivalent() { EQUIV="$1"; EXPECT=""; }
+kill_mutant() { # kill_mutant NAME FILE OLD NEW [all]   (preceded by expect IDS or equivalent REASON)
+    local name="$1" file="$2" old="$3" new="$4" mode="${5:-}" md="$SANDBOX/mut.$RANDOM.$RANDOM" out want="$EXPECT" eqv="$EQUIV" ids hit
+    EXPECT=""; EQUIV=""
+    if [[ -z "$want" && -z "$eqv" ]]; then
+        UNBUILT=$((UNBUILT+1)); bad "X mutant has no 'expect IDS' or 'equivalent REASON' line before it: $name"; return
+    fi
+    copy_tools "$md"
     if ! mutate "$TOOLDIR/$file" "$md/$file" "$old" "$new" $mode 2>"$SANDBOX/mut.err"; then
         UNBUILT=$((UNBUILT+1)); bad "X mutant could not be built: $name ($(cat "$SANDBOX/mut.err"))"; return
     fi
     out="$(run_all "$md" 2>&1)"
-    if grep -q '^FAIL' <<<"$out"; then KILLED=$((KILLED+1)); ok "X mutant killed: $name"
-    else SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED: $name"; fi
+    ids="$(awk '$1=="FAIL"{print $2}' <<<"$out" | sort -u | tr '\n' ' ')"
+    if [[ -n "$eqv" ]]; then
+        if [[ -z "$ids" ]]; then RECORDED=$((RECORDED+1)); ok "X mutant recorded as equivalent, survives as stated: $name ($eqv)"
+        else bad "X mutant recorded as equivalent was KILLED (failing: $ids): the recorded reason is wrong: $name"; fi
+        return
+    fi
+    hit="$(awk -v re="^($want)\$" '$1=="FAIL" && $2 ~ re {print; exit}' <<<"$out")"
+    if [[ -n "$hit" ]]; then KILLED=$((KILLED+1)); ok "X mutant killed: $name [by ${hit#FAIL  }]"
+    elif [[ -n "$ids" ]]; then SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; failed only: $ids): $name"
+    else SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; no check failed): $name"; fi
 }
 
 if [[ $MUTANTS -eq 1 ]]; then
     M=pi_frontmatter.py; B=backfill_md_metadata.py; SC=doc_header_scaffold.py; BU=doc_revision_bump.sh
-    # shellcheck disable=SC1090
-    source "$SCRIPT_DIR/test_pi_frontmatter_writer.mutants"
-    printf 'mutants: killed %d  survived %d  unbuilt %d\n' "$KILLED" "$SURVIVED" "$UNBUILT"
+    # Identity control (§1.1): an UNMUTATED copy, made exactly as each mutant's copy is, must pass
+    # every battery and reach the end of the library battery (WEND). Without it a copy that breaks
+    # on its own (a missing file, a path that only resolves in the repository) would make every
+    # mutant look killed. Mutants are run only when this control passes.
+    IDC="$SANDBOX/identity.$RANDOM.$RANDOM"; copy_tools "$IDC"
+    idc_out="$(run_all "$IDC" 2>&1)"
+    if grep -q '^FAIL' <<<"$idc_out" || ! grep -q '^PASS  WEND ' <<<"$idc_out"; then
+        bad "X identity control: an unmutated copy fails the batteries; no mutant is counted ($(grep -m 3 '^FAIL' <<<"$idc_out" | tr '\n' ' '))"
+    else
+        ok "X identity control: an unmutated copy passes every battery (mutant kills count)"
+        # shellcheck disable=SC1090
+        source "$SCRIPT_DIR/test_pi_frontmatter_writer.mutants"
+    fi
+    printf 'mutants: killed %d  survived %d  unbuilt %d  recorded-equivalent %d\n' "$KILLED" "$SURVIVED" "$UNBUILT" "$RECORDED"
 fi
 
 printf '\npassed: %d  failed: %d  skipped: %d\n' "$PASS" "$FAIL" "$SKIP"

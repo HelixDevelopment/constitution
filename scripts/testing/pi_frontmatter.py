@@ -71,9 +71,11 @@
 """pi 1.8.0 frontmatter boundary, shared by the Python doc tools. See the block above."""
 
 import errno
+import fcntl
 import os
 import re
 import stat
+import struct
 import sys
 import tempfile
 
@@ -282,12 +284,81 @@ def _write_all(fd, data):
         view = view[done:]
 
 
-def _copy_metadata(src_st, src, fd):
-    """Give the temp file `fd` the target's mode, group and extended attributes (ACLs are
-    extended attributes). False when any of them cannot be copied: the caller then writes in
-    place instead, which keeps them all."""
+# Inode flags (chattr, lsattr) are read and set with FS_IOC_GETFLAGS / FS_IOC_SETFLAGS
+# (_IOR/_IOW('f', 1/2, long); the kernel reads and writes an int). The layout flags are set by the
+# file system from a file's size, content or directory (extents, inline data, huge file, an
+# extended attribute inode, a directory index), never by a user, so two files that carry the same
+# user flags may still differ in them; they are left out of the comparison and kept as the
+# file system set them on the temp file.
+_FLAGS_SIZE = struct.calcsize("l")
+_FS_IOC_GETFLAGS = (2 << 30) | (_FLAGS_SIZE << 16) | (ord("f") << 8) | 1
+_FS_IOC_SETFLAGS = (1 << 30) | (_FLAGS_SIZE << 16) | (ord("f") << 8) | 2
+_LAYOUT_FLAGS = 0x00001000 | 0x00040000 | 0x00080000 | 0x00200000 | 0x10000000
+_NO_FLAGS_ERRNOS = (errno.ENOTTY, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EINVAL, errno.ENOSYS)
+
+
+def _raw_flags(fd):
+    """The inode flags of `fd`, or None when the file system has none."""
+    buf = bytearray(_FLAGS_SIZE)
     try:
-        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))
+        fcntl.ioctl(fd, _FS_IOC_GETFLAGS, buf, True)
+    except OSError as exc:
+        if exc.errno in _NO_FLAGS_ERRNOS:
+            return None
+        raise
+    return struct.unpack_from("i", buf)[0]
+
+
+def _user_flags(fd):
+    raw = _raw_flags(fd)
+    return None if raw is None else raw & ~_LAYOUT_FLAGS
+
+
+def _xattr_names(fd):
+    try:
+        return os.listxattr(fd)
+    except OSError as exc:
+        if exc.errno in (errno.ENOTSUP, errno.EOPNOTSUPP):
+            return []
+        raise
+
+
+def _metadata(fd):
+    """What a replace must keep, as one comparable value: the mode with its special bits, the
+    owner, the group, every extended attribute this process can list (name AND value; POSIX ACLs
+    are the system.posix_acl_* attributes) and the user inode flags. OSError when unreadable."""
+    st = os.fstat(fd)
+    xattrs = sorted((name, os.getxattr(fd, name)) for name in _xattr_names(fd))
+    return (stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid, xattrs, _user_flags(fd))
+
+
+def _same_metadata(src_fd, fd):
+    return _metadata(src_fd) == _metadata(fd)
+
+
+def _copy_flags(src_fd, fd):
+    want = _user_flags(src_fd)
+    if want is None or _user_flags(fd) == want:
+        return
+    buf = bytearray(_FLAGS_SIZE)
+    struct.pack_into("i", buf, 0, (_raw_flags(fd) & _LAYOUT_FLAGS) | want)
+    fcntl.ioctl(fd, _FS_IOC_SETFLAGS, buf, True)
+
+
+def _copy_metadata(src_st, src, fd):
+    """Make the temp file `fd` carry EXACTLY the target's metadata (_metadata): True only when
+    the two are then equal, checked after copying; False otherwise (or on any error), and the
+    caller writes in place instead, which keeps all of it. The order matters: the group first
+    (an unprivileged chown that changes the group clears set-group-ID, so the mode comes after
+    it); then the extended attributes, removing every one the temp file got at creation and the
+    target does not have (for example the access ACL inherited from a directory's default ACL,
+    which would otherwise ADD permissions to the document) and copying every one the target has;
+    then the mode; then the inode flags."""
+    try:
+        sfd = os.open(src, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
         if os.fstat(fd).st_gid != src_st.st_gid:
             os.fchown(fd, -1, src_st.st_gid)
         try:
@@ -296,11 +367,18 @@ def _copy_metadata(src_st, src, fd):
             if exc.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP):
                 return False
             names = []
+        for name in _xattr_names(fd):
+            if name not in names:
+                os.removexattr(fd, name)
         for name in names:
             os.setxattr(fd, name, os.getxattr(src, name))
-        return True
+        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))
+        _copy_flags(sfd, fd)
+        return _same_metadata(sfd, fd)
     except OSError:
         return False
+    finally:
+        os.close(sfd)
 
 
 def _fsync_dir(directory):
@@ -340,8 +418,9 @@ def _write_in_place(target, old_raw, new_raw):
 
 
 def _write_replace(target, st, old_raw, new_raw):
-    """Write a temp file beside the target, copy the target's metadata onto it, fsync, replace,
-    fsync the directory. False (nothing changed) when the metadata cannot all be copied."""
+    """Write a temp file beside the target, make its metadata equal the target's, fsync, replace,
+    fsync the directory. False (nothing changed, no temp file left) when the metadata cannot be
+    made equal or no temp file can be made."""
     directory = os.path.dirname(target)
     try:
         fd, tmp = tempfile.mkstemp(dir=directory, prefix=".pi_frontmatter.", suffix=".tmp")
@@ -379,9 +458,12 @@ def commit_bytes(path, old_raw, new_raw):
     file. Writes the file's real path (a symlink stays a symlink). The file keeps its inode
     metadata: a file with one link owned by this user is replaced atomically by a temp file in
     the same directory that carries its mode, group and extended attributes (ACLs included),
-    fsync'ed, then the directory is fsync'ed; any other file (hard links, another owner,
-    metadata that cannot be copied, or no temp file possible beside it) is overwritten in
-    place, which keeps all of it but is not atomic (a failed write puts the old bytes back). Each path compares the disk bytes with
+    fsync'ed, then the directory is fsync'ed, but only when the temp file's metadata, checked
+    after the copy, EQUALS the target's (_metadata: mode with special bits, owner, group, every
+    listable extended attribute both ways, user inode flags); any other file (hard links, another
+    owner, metadata that cannot be made equal, or no temp file possible beside it) is overwritten
+    in place, which keeps all of it but is not atomic (a failed write puts the old bytes back).
+    Each path compares the disk bytes with
     `old_raw` immediately before it writes; an edit made after that comparison is not seen.
     GuardError: refused, nothing written. OSError: the write failed (nothing written, or the old
     bytes put back)."""

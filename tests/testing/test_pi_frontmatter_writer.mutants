@@ -1,5 +1,9 @@
 # Paired mutations for tests/testing/test_pi_frontmatter_writer.sh (sourced by it; §1.1).
-# Every mutant MUST be killed: the batteries print at least one FAIL line for it.
+# Every mutant MUST be killed BY THE CHECK WRITTEN FOR IT: the line before each row names those
+# checks (`expect IDS`, an ERE alternation of check ids) and a kill counts only when one of them
+# prints FAIL, and only after the identity control (an unmutated copy) passed every battery. A row
+# preceded by `equivalent REASON` is recorded, with its reason, as a mutant that this host cannot
+# kill; it is run, and a kill of it is reported as a FAIL (the recorded reason would be wrong).
 #
 # R5-*  the nine reviewer mutants of review round 5 that survived (N2, N3, N4, N7, N11, N12, N14,
 #       N15, N16) and N20. N7, N14, N15 and N16 are verbatim (their code is unchanged). N2, N3,
@@ -8,10 +12,17 @@
 # C*    the byte-exact-writer class: line ends, invalid UTF-8, concurrency, metadata, fsync,
 #       failure restore, and the bump's use of the writer.
 #
-# Format: kill_mutant NAME FILE OLD NEW [all]   (FILE is $M, $B, $SC or $BU)
+# RV*   the independent reviewer's mutants of round 1 of the structural item (verbatim).
+# C23+  the metadata-equality replace path of round 2 (strip inherited attributes, chown before
+#       chmod, inode flags, the equality check, the fallback).
+#
+# Format: expect IDS | equivalent REASON
+#         kill_mutant NAME FILE OLD NEW [all]   (FILE is $M, $B, $SC or $BU)
 
+expect 'W13'
 kill_mutant "R5-N2 (re-targeted) the writer writes the given path, not its real path (a symlink is replaced)" $M \
     '    target = os.path.realpath(path)' '    target = path'
+expect 'W19|T6a|T6b|T8'
 kill_mutant "R5-N3 (re-targeted) the temp file is left behind when the write fails" $M \
     '        try:
             os.unlink(tmp)
@@ -22,73 +33,231 @@ kill_mutant "R5-N3 (re-targeted) the temp file is left behind when the write fai
         except OSError:
             pass
         raise'
+expect 'W20'
 kill_mutant "R5-N4 (re-targeted) the temp file is made in TMPDIR (not beside the target)" $M \
     'tempfile.mkstemp(dir=directory,' 'tempfile.mkstemp(dir=None,'
+expect 'T4a|T4b'
 kill_mutant "R5-N7 (verbatim) corrupt_frontmatter misses an indented ToC heading" $M \
     '        if text.lower() == TOC_HEADING.lower():' '        if line.rstrip("\r\n").lower() == TOC_HEADING.lower():'
+expect 'T7a'
 kill_mutant "R5-N11 (re-targeted) backfill re-reads the document just before the write (its own read is no longer the reference)" $B \
     '_pf.write_guarded(os.path.join(root, rel), seen[0], new_text)' '_pf.write_guarded(os.path.join(root, rel), _pf.read_doc(os.path.join(root, rel)), new_text)'
+expect 'T7b'
 kill_mutant "R5-N12 (re-targeted) scaffold re-reads the document just before the write" $SC \
     '_pf.write_guarded(doc.path, doc.snap, new_text)' '_pf.write_guarded(doc.path, _pf.read_doc(doc.path), new_text)'
+expect 'T5'
 kill_mutant "R5-N14 (verbatim) backfill exit precedence swapped (write error beats corrupt)" $B \
     '    return 3 if corrupt else (1 if write_errors else 0)' '    return 1 if write_errors else (3 if corrupt else 0)'
+expect 'T6a'
 kill_mutant "R5-N15 (verbatim) backfill catches GuardError only (an OSError crashes the run)" $B \
     '                except (_pf.GuardError, OSError) as exc:' '                except _pf.GuardError as exc:'
+expect 'T6b'
 kill_mutant "R5-N16 (verbatim) scaffold catches GuardError only (an OSError crashes the run)" $SC \
     '    except (_pf.GuardError, OSError) as exc:
         return str(exc)' '    except _pf.GuardError as exc:
         return str(exc)'
+expect 'W14'
 kill_mutant "R5-N20 (re-targeted) the writer no longer copies the mode (and the group) onto the temp file" $M \
     '        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))' '        pass'
 
+expect 'W23'
 kill_mutant "C1 no fsync of the temp file" $M \
     '            os.fsync(fd)
         finally:' '            pass
         finally:'
+expect 'W23'
 kill_mutant "C2 no fsync of the directory after the replace" $M \
     '    _fsync_dir(directory)
     return True' '    return True'
+expect 'W24'
 kill_mutant "C3 no fsync after the in-place write" $M \
     '            os.ftruncate(fd, len(new_raw))
             os.fsync(fd)' '            os.ftruncate(fd, len(new_raw))'
+expect 'W16|W17'
 kill_mutant "C4 extended attributes (and ACLs) not copied" $M \
     '            os.setxattr(fd, name, os.getxattr(src, name))' '            pass'
+expect 'W15|W32'
 kill_mutant "C5 group not copied" $M \
     '            os.fchown(fd, -1, src_st.st_gid)' '            pass'
+expect 'W12|W37|T1b|T2c|T3a'
 kill_mutant "C6 a hard-linked file is replaced (the link is split)" $M \
     'st.st_nlink == 1 and st.st_uid' 'True and st.st_uid'
+expect 'W8|W35'
 kill_mutant "C7 the replace path does not compare the disk with the snapshot" $M \
     '        if _read_bytes(target) != old_raw:' '        if False:'
+expect 'W26|W36'
 kill_mutant "C8 the in-place path does not compare the disk with the snapshot" $M \
     '        if now != old_raw:' '        if False:'
+expect 'W11'
 kill_mutant "C9 the splice does not check that its bytes read back as the new text" $M \
     '    if _decode(raw)[0] != new_text:' '    if False:'
+expect 'W1|W2|W34b|T1a|T2a|T3b'
 kill_mutant "C10 inserted text always LF (the file's CR LF is not used)" $M \
     '.replace("\n", _line_end(snap.raw))' '.replace("\n", "\n")'
+expect 'W4|W5|W27|T2b'
 kill_mutant "C11 the read replaces invalid UTF-8 (U+FFFD) instead of keeping the byte" $M \
     '    text = raw.decode("utf-8", "surrogateescape")
     try:' '    text = raw.decode("utf-8", "replace")
     try:'
+expect 'W27'
 kill_mutant "C12 the splice encodes without surrogateescape (an invalid byte in the edited span)" $M \
     'middle.encode("utf-8", "surrogateescape")' 'middle.encode("utf-8", "replace")'
+expect 'W1|W34b'
 kill_mutant "C13 a CR LF pair counted as one byte in the offset map" $M \
     '            b += 2' '            b += 1'
+expect 'W21'
 kill_mutant "C14 a failed in-place write does not put the old bytes back" $M \
     '            _write_all(fd, old_raw)
             os.ftruncate(fd, len(old_raw))' '            pass'
+expect 'W6|W7|W28|W29'
 kill_mutant "C15 the byte writer does not check the frontmatter bytes" $M \
     '    if a != b or old_raw[:a] != new_raw[:b]:' '    if False:'
+expect 'W18|T5'
 kill_mutant "C16 the writability check is gone (a read-only file is replaced)" $M \
     '    if not os.access(target, os.W_OK):' '    if False:'
+expect 'W10'
 kill_mutant "C17 write_guarded accepts a text instead of a snapshot" $M \
     '    if not isinstance(snap, Snapshot) or not isinstance(new_text, str):' '    if False:'
+expect 'W30'
 kill_mutant "C18 commit_bytes accepts a str" $M \
     '    if not isinstance(old_raw, bytes) or not isinstance(new_raw, bytes):' '    if False:'
+expect 'W25'
 kill_mutant "C19 a single-link file is always written in place (not atomic)" $M \
     'st.st_nlink == 1 and st.st_uid == os.geteuid() and _write_replace' 'False and _write_replace'
+expect 'T9'
 kill_mutant "C20 backfill no longer skips a document that is not valid UTF-8" $B \
     '    if snap.undecodable:' '    if False:'
+expect 'T7c'
 kill_mutant "C21 the bump commits against the document itself, not its snapshot" $BU \
     '--commit "$target" "$src" "$out"' '--commit "$target" "$target" "$out"'
+expect 'T7c|T3a|T8'
 kill_mutant "C22 the bump writes the document itself, bypassing the writer" $BU \
     'if ! commit_err="$(python3 "$PF_WRITER" --commit "$target" "$src" "$out" 2>&1)"; then' 'if ! commit_err="$(cat -- "$out" >"$target" 2>&1)"; then'
+
+# ---- RV1..RV14: the reviewer's mutants of round 1 (structural item), verbatim ----
+expect 'W34|W34b'
+kill_mutant "RV1 offsets: every non-surrogate character counted as one byte (multibyte UTF-8 before the edit)" $M \
+    '        b += 1 if "\udc80" <= ch <= "\udcff" else len(ch.encode("utf-8"))' '        b += 1'
+expect 'W36'
+kill_mutant "RV2 in-place path: concurrent edit detected by length only (same-length edit reverted)" $M \
+    '        if now != old_raw:' '        if len(now) != len(old_raw):'
+expect 'W35'
+kill_mutant "RV3 replace path: concurrent edit detected by length only (same-length edit reverted)" $M \
+    '        if _read_bytes(target) != old_raw:' '        if len(_read_bytes(target)) != len(old_raw):'
+expect 'W23|W25'
+kill_mutant "RV4 replace path: the directory fsync is done on the file instead" $M \
+    '    _fsync_dir(directory)
+    return True' '    _fsync_dir(target)
+    return True'
+expect 'W12|W24|W37'
+kill_mutant "RV5 in-place path: no seek to 0 before writing the new bytes (new bytes appended)" $M \
+    '            os.lseek(fd, 0, os.SEEK_SET)
+            _write_all(fd, new_raw)' '            _write_all(fd, new_raw)'
+expect 'W37'
+kill_mutant "RV6 in-place path: no truncate after a shorter new content (stale tail kept)" $M \
+    '            _write_all(fd, new_raw)
+            os.ftruncate(fd, len(new_raw))' '            _write_all(fd, new_raw)'
+expect 'W38'
+kill_mutant "RV7 no temp file possible (read-only dir): raise instead of falling back to in-place" $M \
+    '        return False  # no temp file possible' '        raise  # no temp file possible'
+equivalent "a file owned by another user cannot be made without root here (stated limit); and since round 2 the owner is part of the metadata-equality check, so a foreign file whose uid check is gone still falls back to the in-place write"
+kill_mutant "RV8 another owner's file is replaced (uid check gone)" $M \
+    'st.st_nlink == 1 and st.st_uid == os.geteuid() and' 'st.st_nlink == 1 and'
+equivalent "a listxattr error other than ENOTSUP cannot be produced here (stated limit); and since round 2 the equality check lists the target's attributes again, raises the same error and falls back to the in-place write"
+kill_mutant "RV9 listxattr failure of any kind treated as 'no xattrs' (metadata silently dropped)" $M \
+    '            if exc.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP):
+                return False' '            if False:
+                return False'
+expect 'W3'
+kill_mutant "RV10 mixed line ends: inserted text uses CR LF whenever the file has any CR LF" $M \
+    '    return kinds[0] if len(kinds) == 1 else "\n"' '    return "\r\n" if crlf else "\n"'
+expect 'W11|W37'
+kill_mutant "RV11 the splice suffix may overlap the prefix" $M \
+    '    while s < limit - p and' '    while s < limit and'
+expect 'T11'
+kill_mutant "RV12 the bump resolves the writer beside the invoked path, not the real path" $BU \
+    'PF_WRITER="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/pi_frontmatter.py"' 'PF_WRITER="$(dirname -- "${BASH_SOURCE[0]}")/pi_frontmatter.py"'
+expect 'W28|W29|T7c|T8'
+kill_mutant "RV13 --commit reports success on a refusal" $M \
+    '            sys.stderr.write("pi_frontmatter --commit: %s\n" % exc)
+            return 1' '            sys.stderr.write("pi_frontmatter --commit: %s\n" % exc)
+            return 0'
+expect 'W11|W22'
+kill_mutant "RV14 universal newlines: a bare CR not translated by the read" $M \
+    'return text.replace("\r\n", "\n").replace("\r", "\n"), undecodable' 'return text.replace("\r\n", "\n"), undecodable'
+
+# ---- C23..C33: the metadata-equality replace path (round 2) ----
+expect 'W31'
+kill_mutant "C23 the attributes the temp file inherited are not removed (the equality check must then refuse the replace)" $M \
+    '        for name in _xattr_names(fd):
+            if name not in names:
+                os.removexattr(fd, name)
+' ''
+expect 'W33'
+kill_mutant "C24 the inode flags are not copied" $M \
+    '        _copy_flags(sfd, fd)' '        pass'
+expect 'W31|T10a|T10b'
+kill_mutant "C25 inherited attributes not removed AND the equality check gone (an inherited default ACL widens the document)" $M \
+    '        for name in _xattr_names(fd):
+            if name not in names:
+                os.removexattr(fd, name)
+        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))
+        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))
+        _copy_flags(sfd, fd)
+        return _same_metadata(sfd, fd)' '        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))
+        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))
+        _copy_flags(sfd, fd)
+        return True'
+expect 'W39'
+kill_mutant "C26 a failed metadata copy reports success (the replace goes ahead without the attribute)" $M \
+    '    except OSError:
+        return False
+    finally:
+        os.close(sfd)' '    except OSError:
+        return True
+    finally:
+        os.close(sfd)'
+expect 'W40'
+kill_mutant "C27 the equality check ignores extended attributes" $M \
+    '    xattrs = sorted((name, os.getxattr(fd, name)) for name in _xattr_names(fd))' '    xattrs = []'
+expect 'W40'
+kill_mutant "C28 the equality check ignores the inode flags" $M \
+    'st.st_gid, xattrs, _user_flags(fd))' 'st.st_gid, xattrs, None)'
+expect 'W40'
+kill_mutant "C29 the equality check ignores the special mode bits" $M \
+    'return (stat.S_IMODE(st.st_mode), st.st_uid' 'return (st.st_mode & 0o777, st.st_uid'
+expect 'W32'
+kill_mutant "C30 the mode is set before the group (an unprivileged chown then clears set-group-ID)" $M \
+    '        if os.fstat(fd).st_gid != src_st.st_gid:
+            os.fchown(fd, -1, src_st.st_gid)
+        try:
+            names = os.listxattr(src)
+        except OSError as exc:
+            if exc.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP):
+                return False
+            names = []
+        for name in _xattr_names(fd):
+            if name not in names:
+                os.removexattr(fd, name)
+        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))
+        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))' '        os.fchmod(fd, stat.S_IMODE(src_st.st_mode))
+        if os.fstat(fd).st_gid != src_st.st_gid:
+            os.fchown(fd, -1, src_st.st_gid)
+        try:
+            names = os.listxattr(src)
+        except OSError as exc:
+            if exc.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP):
+                return False
+            names = []
+        for name in _xattr_names(fd):
+            if name not in names:
+                os.removexattr(fd, name)
+        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))'
+expect 'W39'
+kill_mutant "C33 the temp file is left behind when its metadata cannot be made equal" $M \
+    '                os.unlink(tmp)
+                return False' '                return False'

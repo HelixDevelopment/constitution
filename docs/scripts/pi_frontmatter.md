@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T18:33:09Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -109,7 +109,7 @@ spec.loader.exec_module(mod)
 Both Python tools stop with exit 2 and an `ERROR: shared frontmatter rule not loadable` line
 when the file is missing, does not load (for example a `SyntaxError` or `NameError`), or lacks
 the interface (`split_lines`, `frontmatter_end`, `body_start`, `header_window`,
-`corrupt_frontmatter`, `write_guarded`, the `GuardError` class, and a positive integer
+`corrupt_frontmatter`, `read_doc`, `write_guarded`, the `GuardError` class, and a positive integer
 `HEADER_WINDOW`, never `0`, a negative number or `True`). There is no fallback copy. The tools set
 `sys.dont_write_bytecode` before loading it, so no `__pycache__` appears beside the source. A file of the same name planted beside a symlink to
 a tool is not loaded: the tools use the directory of their real path.
@@ -124,13 +124,24 @@ Measured by `tests/testing/test_pi_frontmatter_writer.sh` on this host (Linux, e
 - just before it writes, the writer reads the file again and refuses (`GuardError`, nothing
   written) when it no longer equals the snapshot, so an edit made after the tool read the file
   is not reverted;
-- a file with one link and owned by the user is replaced atomically: a temporary file in the
-  same directory gets the mode, the group and every extended attribute (ACLs included), is
-  fsynced, renamed over the target, and the directory is fsynced;
-- a file with more than one hard link, a file owned by someone else, or a case where the
-  temporary file or its metadata cannot be made is written in place (same inode, so the links,
-  owner and attributes stay); the old bytes are put back when that write fails, then fsynced;
-- no temporary file is left behind when a write fails.
+- a file with one link and owned by the user is replaced atomically by a temporary file in the
+  same directory, but only when that temporary file's metadata is then EQUAL to the target's.
+  The writer sets the group first (an unprivileged chown that changes the group clears
+  set-group-ID), then removes every extended attribute the temporary file got when it was
+  created and the target does not have (for example the access ACL a directory's default ACL
+  gives every new file, which would otherwise add permissions to the document), copies every
+  extended attribute the target has (ACLs are the `system.posix_acl_*` attributes), sets the
+  mode with its set-user-ID, set-group-ID and sticky bits, and copies the user inode flags
+  (`chattr`, for example `d` nodump). It then compares the two files: mode with special bits,
+  owner, group, every extended attribute it can list (names in both directions and values), and
+  the inode flags other than those the file system sets from layout (extents, inline data, huge
+  file, an attribute inode, a directory index). Only when they are equal is the temporary file
+  fsynced, renamed over the target, and the directory fsynced;
+- a file with more than one hard link, a file owned by someone else, a case where no temporary
+  file can be made beside it (for example a read-only directory), or a case where the metadata
+  cannot be made equal is written in place (same inode, so the links, owner and attributes stay);
+  the old bytes are put back when that write fails, then fsynced;
+- no temporary file is left behind when a write fails or the metadata cannot be made equal.
 
 What it does NOT guarantee (stated, not hidden):
 
@@ -139,7 +150,22 @@ What it does NOT guarantee (stated, not hidden):
 - the in-place path is not atomic against a crash: a crash during that write can leave a partly
   written file (the restore runs only when the write raises);
 - the owner-other-than-the-user branch and the "file system does not support extended
-  attributes" fallback are not exercised by the tests (they need root or another file system).
+  attributes" fallback are not exercised by the tests (they need root or another file system);
+  their reviewer mutants (RV8, RV9) are recorded as not killable on this host;
+- extended attributes this process cannot list (for example `trusted.*` for a user without
+  `CAP_SYS_ADMIN`) are neither copied nor compared, so a replace can drop them; the writer cannot
+  see that they exist. Inode flags a user cannot set (for example `i` immutable, `a`
+  append-only) are compared, so the replace path cannot drop them; whether such a target is
+  refused by the writability check or fails in the in-place write is UNCONFIRMED (setting those
+  flags needs root, so no test makes such a file);
+- the "metadata cannot be made equal" fallback is tested with a failure the test injects (an
+  audit hook makes the temporary file's first `fsetxattr` fail, W39), because on this host
+  every property a user can give the target can also be given to the temporary file;
+- a document in a read-only directory is written in place (not atomic, see above). Before this
+  writer, `doc_revision_bump.sh` refused such a document; it now bumps it;
+- `doc_revision_bump.sh` copies each document's bytes into `$TMPDIR` (mode 0600 files named
+  `.doc_revision_bump.snap.*`, `.repl.*`, `.out.*`) and removes them in its EXIT trap; a run
+  killed with SIGKILL leaves those copies in `$TMPDIR`, outside the repository.
 
 ## What it does not do
 
@@ -170,12 +196,19 @@ What it does NOT guarantee (stated, not hidden):
 - F9: paired mutations, including the independent reviewers' mutants.
 
 `tests/testing/test_pi_frontmatter_writer.sh` (the byte-exact writer, on real files): CR LF and
-mixed line ends, invalid UTF-8, a concurrent edit (made by an audit hook inside the real tool
-run, at the moment the tool opens the file), hard links, symlinks, mode, group, extended
-attributes, ACLs, read-only files, a write that fails with `EFBIG` (`ulimit -f`), the fsync calls
-(counted with `strace`), the `--commit` command line, and each of the three tools run end to end;
-its paired mutants are in `tests/testing/test_pi_frontmatter_writer.mutants` (the nine
-round-5 reviewer survivors plus the writer class).
+mixed line ends, valid multibyte UTF-8 before and after the edit (W34), invalid UTF-8, a
+concurrent edit (made by an audit hook inside the real tool run, at the moment the tool opens
+the file) including a same-length edit on both write paths (W35, W36), hard links, a shorter
+in-place write (W37), symlinks, mode, set-group-ID with another group (W32), group, extended
+attributes, ACLs, a directory default ACL (W31, and through the scaffold and the bump, T10), an
+inode flag (W33), read-only files, a read-only directory (W38), the equal-metadata check itself
+(W40) and its fallback (W39), a write that fails with `EFBIG` (`ulimit -f`), the fsync calls
+(counted with `strace`), the `--commit` command line, the bump run through a symlink (T11), and
+each of the three tools run end to end. A library battery that stops early fails `WEND`. Its
+paired mutants are in `tests/testing/test_pi_frontmatter_writer.mutants`; each row names the
+checks that must catch it (`expect`), a kill counts only when one of them fails and only after an
+unmutated copy (the identity control) passed every battery, and the two mutants this host cannot
+kill are recorded with their reason (`equivalent`).
 
 ## Related scripts
 
