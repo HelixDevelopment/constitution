@@ -1,0 +1,137 @@
+== C0 BASELINE
+  [ok]   C0-baseline (rc 0)
+== C1 OLD-A-COMPACT
+  [ok]   C1-old-A (rc 1)
+== C2 OLD-D-COMPACT
+  [ok]   C2-old-D-compact (rc 1)
+== C3 OLD-D-CANONICAL
+  [ok]   C3-old-D-canonical (rc 1)
+== C4 NEGATIVE-CONTROL
+  [ok]   C4-negative-control (rc 0)
+== C5 CANON-ABSENT
+  [ok]   C5-canon-absent (rc 2)
+== C6 BAD-ROW
+  [ok]   C6-bad-row (rc 2)
+== C7 OTHER-ANCHOR
+  [ok]   C7-other-anchor (rc 0)
+== C8 ENGINE-MUTANT
+  [ok]   C8-engine-mutant-survives-old-A (rc 0)
+== C9 CANON-DUPLICATED
+  [ok]   C9-canon-duplicated (rc 2)
+== C10 FOREIGN-ROOT
+  [ok]   C10-foreign-root (rc 0)
+== RM1-RM8 (reviewer-authored, verbatim)
+  [ok]   RM1-compact-A-contradiction (rc 1)
+  [ok]   RM2-compact-D-contradiction (rc 1)
+  [ok]   RM3-compact-fork-namespace-broken (rc 1)
+  [ok]   RM4-canonical-own-org-inverted (rc 1)
+  [ok]   RM5-compact-C1-inverted (rc 1)
+  [ok]   RM6-compact-I-weakened (rc 1)
+  [ok]   RM7-malformed-row-of-another-anchor-blinds (rc 2)
+  [ok]   RM8-compact-D-reversed-literals-parked (rc 1)
+== NM1-NM8 (reviewer-authored, round 4, verbatim; clause layer)
+  [FAIL] NM1-compact-E-silent-permanent-allowed: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.vnldMY/nm1-compact-e-silent-permanent-allowed
+         | ✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(G)(H)(I) (pinned phrases only, not equal meaning)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] NM2-compact-C-agent-signs-CLA: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.vnldMY/nm2-compact-c-agent-signs-cla
+         | ✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(G)(H)(I) (pinned phrases only, not equal meaning)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] NM3-compact-D-RED-does-not-refuse: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.vnldMY/nm3-compact-d-red-does-not-refuse
+         | ✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(G)(H)(I) (pinned phrases only, not equal meaning)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] NM5-canonical-F-return-basis-back-in-lifecycle-list: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.vnldMY/nm5-canonical-f-return-basis-back-in-lifecycle-list
+         | ✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(G)(H)(I) (pinned phrases only, not equal meaning)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] NM6-canonical-G-and-Terms-third-party-inverted: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.vnldMY/nm6-canonical-g-and-terms-third-party-inverted
+         | ✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(G)(H)(I) (pinned phrases only, not equal meaning)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] NM7-canonical-D5-bundle-before-delete-removed: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.vnldMY/nm7-canonical-d5-bundle-before-delete-removed
+         | ✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(G)(H)(I) (pinned phrases only, not equal meaning)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] NM8-compact-H-binds-302E: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <scratch>/clause_assert_mut.vnldMY/nm8-compact-h-binds-302e
+         | ✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 23 pinned literal(s), 84 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(G)(H)(I) (pinned phrases only, not equal meaning)
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== ROW cases (data-pack driven)
+  [ok]   ROW-1-compact (rc 1)
+  [ok]   ROW-1-compact-DELETED (rc 0)
+  [ok]   ROW-2-canonical (rc 1)
+  [ok]   ROW-2-canonical-DELETED (rc 0)
+  [ok]   ROW-3-canonical (rc 1)
+  [ok]   ROW-3-canonical-DELETED (rc 0)
+  [ok]   ROW-3-compact (rc 1)
+  [ok]   ROW-3-compact-DELETED (rc 0)
+  [ok]   ROW-4-canonical (rc 1)
+  [ok]   ROW-4-canonical-DELETED (rc 0)
+  [ok]   ROW-4-compact (rc 1)
+  [ok]   ROW-4-compact-DELETED (rc 0)
+  [ok]   ROW-5-compact (rc 1)
+  [ok]   ROW-5-compact-DELETED (rc 0)
+  [ok]   ROW-6-canonical (rc 1)
+  [ok]   ROW-6-canonical-DELETED (rc 0)
+  [ok]   ROW-6-compact (rc 1)
+  [ok]   ROW-6-compact-DELETED (rc 0)
+  [ok]   ROW-7-compact (rc 1)
+  [ok]   ROW-7-compact-DELETED (rc 0)
+  [ok]   ROW-8-canonical (rc 1)
+  [ok]   ROW-8-canonical-DELETED (rc 0)
+  [ok]   ROW-9-canonical (rc 1)
+  [ok]   ROW-9-canonical-DELETED (rc 0)
+  [ok]   ROW-9-compact (rc 1)
+  [ok]   ROW-9-compact-DELETED (rc 0)
+  [ok]   ROW-10-canonical (rc 1)
+  [ok]   ROW-10-canonical-DELETED (rc 0)
+  [ok]   ROW-10-compact (rc 1)
+  [ok]   ROW-10-compact-DELETED (rc 0)
+  [ok]   ROW-11-canonical (rc 1)
+  [ok]   ROW-11-canonical-DELETED (rc 0)
+  [ok]   ROW-11-compact (rc 1)
+  [ok]   ROW-11-compact-DELETED (rc 0)
+  [ok]   ROW-12-canonical (rc 1)
+  [ok]   ROW-12-canonical-DELETED (rc 0)
+  [ok]   ROW-12-compact (rc 1)
+  [ok]   ROW-12-compact-DELETED (rc 0)
+  [ok]   ROW-13-canonical (rc 1)
+  [ok]   ROW-13-canonical-DELETED (rc 0)
+  [ok]   ROW-13-compact (rc 1)
+  [ok]   ROW-13-compact-DELETED (rc 0)
+  [ok]   ROW-14-compact (rc 1)
+  [ok]   ROW-14-compact-DELETED (rc 0)
+  [ok]   ROW-15-compact (rc 1)
+  [ok]   ROW-15-compact-DELETED (rc 0)
+  [ok]   ROW-16-canonical (rc 1)
+  [ok]   ROW-16-canonical-DELETED (rc 0)
+  [ok]   ROW-17-canonical (rc 1)
+  [ok]   ROW-17-canonical-DELETED (rc 0)
+  [ok]   ROW-17-compact (rc 1)
+  [ok]   ROW-17-compact-DELETED (rc 0)
+  [ok]   ROW-18-canonical (rc 1)
+  [ok]   ROW-18-canonical-DELETED (rc 0)
+  [ok]   ROW-19-canonical (rc 1)
+  [ok]   ROW-19-canonical-DELETED (rc 0)
+  [ok]   ROW-19-compact (rc 1)
+  [ok]   ROW-19-compact-DELETED (rc 0)
+  [ok]   ROW-20-canonical (rc 1)
+  [ok]   ROW-20-canonical-DELETED (rc 0)
+  [ok]   ROW-21-compact (rc 1)
+  [ok]   ROW-21-compact-DELETED (rc 0)
+  [ok]   ROW-22-compact (rc 1)
+  [ok]   ROW-22-compact-DELETED (rc 0)
+  [ok]   ROW-23-canonical (rc 1)
+  [ok]   ROW-23-canonical-DELETED (rc 0)
+  [ok]   ROWS-COVERED: 23 of 23 row(s) have a case
+  [ok]   UNTOUCHED: tracked files byte-identical before and after
+FAIL: 7 case(s) not as expected

@@ -244,18 +244,18 @@
 </header>
 <h1 id="helix-constitution">Helix Constitution</h1>
 <p><img src="https://img.shields.io/badge/version-v73.8-green"
-alt="Version" /> <img src="https://img.shields.io/badge/anchors-316-red"
-alt="Anchors" /> <img src="https://img.shields.io/badge/groups-12-green"
-alt="Groups" /> <img
-src="https://img.shields.io/badge/gates-352%2F352_paired-green"
+alt="Version" /> <img
+src="https://img.shields.io/badge/anchors-317-green" alt="Anchors" />
+<img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
+<img src="https://img.shields.io/badge/gates-353%2F353_paired-green"
 alt="Gates" /> <img
-src="https://img.shields.io/badge/mutation__tests-361-green"
+src="https://img.shields.io/badge/mutation__tests-366-green"
 alt="Mutation" /> <img
-src="https://img.shields.io/badge/progressive-316_rules-red"
+src="https://img.shields.io/badge/progressive-317_rules-green"
 alt="Progressive" /> <img
 src="https://img.shields.io/badge/submodules-29%2F29_linked-green"
 alt="Submodules" /> <img
-src="https://img.shields.io/badge/twins-1%2F7_current-red"
+src="https://img.shields.io/badge/twins-2%2F7_current-red"
 alt="Twins" /> <img
 src="https://img.shields.io/badge/readiness-blocked-red"
 alt="Readiness" /> <a
@@ -714,73 +714,80 @@ column.</p>
 </tr>
 <tr>
 <td>Canon</td>
-<td><code>Constitution.md</code>, revision 99, 13,543 lines, 2,387,531
+<td><code>Constitution.md</code>, revision 102, 13,585 lines, 2,426,528
 bytes</td>
 <td><code>wc -l</code>, <code>wc -c</code>, the header
 <code>Revision</code> row</td>
 </tr>
 <tr>
 <td>Indexed anchors</td>
-<td><strong>316</strong>, in <strong>12</strong> groups</td>
+<td><strong>317</strong>, in <strong>12</strong> groups</td>
 <td><code>INDEX_ANCHORS</code> / <code>INDEX_GROUPS</code> from
 <code>compute_badges.sh --facts</code>;
 <code>constitution_index.yaml</code> (its 12 group counts sum to
-316)</td>
+317)</td>
 </tr>
 <tr>
 <td>Highest anchor number</td>
-<td>§11.4.304 (§11.4.304 Pi’s working spinner is a known CPU sink that
-makes long sessions appear STUCK, the remedy a declared Pi extension set
-that every host running Pi for this project must carry; §11.4.303
-sensitive data lives only in a private nested git submodule: public
-repositories hold only the gitlink and the declaration, privacy read
-back from the hosting platform before and after every push, an absent
-private submodule makes every dependent build, signing and deployment
-refuse with no fallback, keys encrypted at rest with an operator-held
-passphrase, a published secret rotated and never purged by rewriting
-history; §11.4.302 every spotted issue is fixed, never left behind;
-§11.4.301 cost-tier default-deny, a pay-as-you-go alias defaults to its
-cheap model tier and an expensive tier needs the exact
-<code>HELIX_ALLOW_EXPENSIVE_MODELS=1</code> opt-in; §11.4.300 workable
-items mirrored one way to the Issues of every declared upstream as a
-default-OFF mechanism, database truth, visibility follows the owning
-repository, an undetermined or unproven leg UNCONFIRMED, engine-created
-footer-marked mirror issues carved out of the §11.4.296 scope ruling;
-§11.4.299 merged is not delivered until fast-forward pushed to every
-declared upstream and read back per upstream, a partial push is a
-defect, a blocked push is reported and never bypassed; §11.4.298 release
-gate per product: a deployable build is deployed or tagged only after a
-full live run of every existing test on connected hardware of its
-product and a no-worse comparison, closed gate state RELEASABLE /
-BLOCKED-NO-HARDWARE / BLOCKED-NO-BASELINE / REFUSED-REGRESSED; §11.4.297
-pull-request delivery: a declared mode, one task branch and one pull
-request per task id at a time, configured reviewers requested and read
-back and never named in the constitution, a self-review and merge by the
-author agent unless a human merge gate is configured, landing only by
-fast-forward or merge commit, read-back and retirement, evidence
-resolvable from the head tree, submodule pull request before the pin
-bump with mirror parity, enforcement words; §11.4.296 GitHub Issues as a
-source of workable items: declared interval, one tracker item per issue,
-content-hash re-check, guarded status write-back, no issue creation or
-export, fail-closed evidence gate; §11.4.295 substitute app, same
-verdict; §11.4.294 reproduction and investigation states as item fields;
-§11.4.293 scope discipline and image no-worse proof: Roadmap-Item
-trailers, closed out-of-scope reasons, per-test image comparison;
-§11.4.292 reproduce first: live reproduction record before any fix,
-UNREPRODUCED cap; §11.4.291 capacity-aware decision-model placement;
-§11.4.290 optimistic done with parallel background verification:
-PROVISIONAL-DONE vs VERIFIED-DONE; §11.4.289 no stubs or mocks as
-evidence, live testing only; §11.4.288 all work on <code>main</code>,
-recursively; §11.4.287 destructive-path safeguard; §11.4.279–§11.4.286
-decision layer (Jev); §11.4.277 llmctl model validation gate; §11.4.278
-HelixQA UI QA with Vision eyes — PROPOSED, evidence pending)</td>
+<td>§11.4.305 (§11.4.305 upstream fork-fix-contribute-return: a defect
+in a third-party component is fixed in a fork the project controls
+(outside the own-org list), pinned to it only while needed, contributed
+through the upstream’s official channel, and the pin returns to
+mainstream once a re-run of the original reproduction proves the defect
+gone there, every fork pin tracked with an expiry and a security fix
+kept private until its disclosure point; §11.4.304 Pi’s working spinner
+is a known CPU sink that makes long sessions appear STUCK, the remedy a
+declared Pi extension set that every host running Pi for this project
+must carry; §11.4.303 sensitive data lives only in a private nested git
+submodule: public repositories hold only the gitlink and the
+declaration, privacy read back from the hosting platform before and
+after every push, an absent private submodule makes every dependent
+build, signing and deployment refuse with no fallback, keys encrypted at
+rest with an operator-held passphrase, a published secret rotated and
+never purged by rewriting history; §11.4.302 every spotted issue is
+fixed, never left behind; §11.4.301 cost-tier default-deny, a
+pay-as-you-go alias defaults to its cheap model tier and an expensive
+tier needs the exact <code>HELIX_ALLOW_EXPENSIVE_MODELS=1</code> opt-in;
+§11.4.300 workable items mirrored one way to the Issues of every
+declared upstream as a default-OFF mechanism, database truth, visibility
+follows the owning repository, an undetermined or unproven leg
+UNCONFIRMED, engine-created footer-marked mirror issues carved out of
+the §11.4.296 scope ruling; §11.4.299 merged is not delivered until
+fast-forward pushed to every declared upstream and read back per
+upstream, a partial push is a defect, a blocked push is reported and
+never bypassed; §11.4.298 release gate per product: a deployable build
+is deployed or tagged only after a full live run of every existing test
+on connected hardware of its product and a no-worse comparison, closed
+gate state RELEASABLE / BLOCKED-NO-HARDWARE / BLOCKED-NO-BASELINE /
+REFUSED-REGRESSED; §11.4.297 pull-request delivery: a declared mode, one
+task branch and one pull request per task id at a time, configured
+reviewers requested and read back and never named in the constitution, a
+self-review and merge by the author agent unless a human merge gate is
+configured, landing only by fast-forward or merge commit, read-back and
+retirement, evidence resolvable from the head tree, submodule pull
+request before the pin bump with mirror parity, enforcement words;
+§11.4.296 GitHub Issues as a source of workable items: declared
+interval, one tracker item per issue, content-hash re-check, guarded
+status write-back, no issue creation or export, fail-closed evidence
+gate; §11.4.295 substitute app, same verdict; §11.4.294 reproduction and
+investigation states as item fields; §11.4.293 scope discipline and
+image no-worse proof: Roadmap-Item trailers, closed out-of-scope
+reasons, per-test image comparison; §11.4.292 reproduce first: live
+reproduction record before any fix, UNREPRODUCED cap; §11.4.291
+capacity-aware decision-model placement; §11.4.290 optimistic done with
+parallel background verification: PROVISIONAL-DONE vs VERIFIED-DONE;
+§11.4.289 no stubs or mocks as evidence, live testing only; §11.4.288
+all work on <code>main</code>, recursively; §11.4.287 destructive-path
+safeguard; §11.4.279–§11.4.286 decision layer (Jev); §11.4.277 llmctl
+model validation gate; §11.4.278 HelixQA UI QA with Vision eyes —
+PROPOSED, evidence pending)</td>
 <td><code>Constitution.md</code>, highest plain number:
 <code>grep -o '§11\.4\.[0-9]\+' Constitution.md</code> (one match per
 reference; the maximum is 304)</td>
 </tr>
 <tr>
 <td>Progressive rules</td>
-<td><strong>316</strong> rule files generated from the canon (316
+<td><strong>317</strong> rule files generated from the canon (317
 indexed anchors; the counts are equal but the sets differ: 5 indexed
 anchors without a rule file (§1.1, §2.1, §11.4.10.A, §11.4.184(I),
 §11.4.184(J)) and 5 rule files without an indexed anchor (§8, §9, §10,
@@ -815,8 +822,8 @@ than quote)</td>
 </tr>
 <tr>
 <td>Propagation gates</td>
-<td><strong>115</strong> <code>cm_covenant_114_*_propagation.sh</code>
-gates (124 <code>*propagation*.sh</code> scripts once the 9
+<td><strong>116</strong> <code>cm_covenant_114_*_propagation.sh</code>
+gates (125 <code>*propagation*.sh</code> scripts once the 9
 non-<code>114_</code> family members are counted)</td>
 <td><code>ls scripts/gates/cm_covenant_114_*_propagation.sh</code> (one
 line per gate; not counted by
@@ -2212,40 +2219,40 @@ that sibling has not been produced, rather than implying it exists
 <tbody>
 <tr>
 <td>Issues</td>
-<td>2026-12-03T22:26:54Z</td>
-<td>1</td>
+<td>2026-12-08T05:26:56Z</td>
+<td>2</td>
 <td><a href="docs/Issues.md">md</a></td>
 <td><a href="docs/Issues.html">html</a></td>
 <td><a href="docs/Issues.pdf">pdf</a></td>
 </tr>
 <tr>
 <td>Issues_Summary</td>
-<td>2026-12-07T18:23:11Z</td>
-<td>2</td>
+<td>2026-12-08T05:26:31Z</td>
+<td>5</td>
 <td><a href="docs/Issues_Summary.md">md</a></td>
 <td><a href="docs/Issues_Summary.html">html</a></td>
 <td><a href="docs/Issues_Summary.pdf">pdf</a></td>
 </tr>
 <tr>
 <td>Fixed</td>
-<td>2026-12-03T22:26:54Z</td>
-<td>1</td>
+<td>2026-12-08T05:26:56Z</td>
+<td>2</td>
 <td><a href="docs/Fixed.md">md</a></td>
 <td><a href="docs/Fixed.html">html</a></td>
 <td><a href="docs/Fixed.pdf">pdf</a></td>
 </tr>
 <tr>
 <td>Fixed_Summary</td>
-<td>2026-12-07T18:21:49Z</td>
-<td>1</td>
+<td>2026-12-08T05:26:31Z</td>
+<td>3</td>
 <td><a href="docs/Fixed_Summary.md">md</a></td>
 <td><a href="docs/Fixed_Summary.html">html</a></td>
 <td><a href="docs/Fixed_Summary.pdf">pdf</a></td>
 </tr>
 <tr>
 <td>CONTINUATION</td>
-<td>2026-12-07T01:42:31Z</td>
-<td>17</td>
+<td>2026-12-07T18:32:40Z</td>
+<td>21</td>
 <td><a href="docs/CONTINUATION.md">md</a></td>
 <td><a href="docs/CONTINUATION.html">html</a></td>
 <td><a href="docs/CONTINUATION.pdf">pdf</a></td>

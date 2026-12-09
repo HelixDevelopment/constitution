@@ -1,0 +1,2 @@
+✅ UPSTREAM-FORK-TRANSITIONS: 59 table rows, each quoting the canonical text; every invariant holds
+rc=0
