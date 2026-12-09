@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T18:00:00Z |
-| Status | active (PROVISIONAL: round 5, structural, after review NO-GO rounds 1 to 4; not yet re-reviewed) |
+| Last modified | 2026-12-09T23:00:00Z |
+| Status | active (PROVISIONAL: round 6, structural replacement after the round-5 NO-GO; not yet re-reviewed) |
 
 ## Table of contents
 
@@ -110,15 +110,20 @@ a startup refusal `3`.
   is an interpreter (`node`, `python*`, `bash`, `sh`, `perl`, `ruby`, `deno`, `bun`, ...), the SCRIPT it runs (first
   non-option argument, resolved against the holder's cwd) must also be pinned: the pinned agent binary itself, or an
   `agent_binaries.<agent>.attested_scripts` entry `{path, sha256}`. An inline program (`-c`, `-e`, `--eval`, ...) or
-  an unpinned script is not attested. Only a fixed list of argument-free flags (`-I`, `-B`, `-s`, `-S`, `-u`, `-q`,
-  `-O`, `-OO`, `--no-warnings`, `--no-deprecation`, `--enable-source-maps`) and `--` may precede the script; any
-  other option (`--require=...`, `-r`, `--import`, a glued `-cCODE`) makes the holder unattested (fail closed). An
-  attested executable that is neither the agent's own pinned binary nor a recognised interpreter is not attested.
+  an unpinned script is not attested. Only `--` and a fixed list of argument-free flags PER INTERPRETER FAMILY may
+  precede the script (round 6, F-6): python `-I`, `-B`, `-s`, `-S`, `-u`, `-q`, `-O`, `-OO`; node `--no-warnings`,
+  `--no-deprecation`, `--enable-source-maps`; every other family (bash, sh, perl, ruby, deno, bun, ...) none, because
+  `-s` / `-S` there read the program from stdin or search `PATH`. Any other option (`--require=...`, `-r`,
+  `--import`, a glued `-cCODE`) makes the holder unattested (fail closed). An attested executable that is neither the
+  agent's own pinned binary nor a recognised interpreter is not attested, and an interpreter is never the agent's
+  own native binary even when its path is the pinned one (round 6, F-7): it must then run a pinned script.
 - Option A (operator decision, round 5): `PASS` needs the process holding the provider socket to BE the agent's own
   pinned binary (same realpath, sha256 read after the call equal to the pin). A socket held by an attested
   interpreter running a pinned entry script (pi under node), or by a registered loopback proxy, satisfies the
   identity check but caps the verdict at `PROVISIONAL`, because the modules the interpreter loads (for pi, its
-  `node_modules` tree) are not pinned. This holds until a release-tree manifest pin exists (owed).
+  `node_modules` tree) are not pinned. This holds until a release-tree manifest pin exists (owed). Honest scope
+  (round 6, F-10): option A pins the FILE of the natively pinned binary only; plugins, extensions, configuration
+  files and any other code that binary loads in-process at run time are outside the pin and are not proven.
 - A responder that reports an unapproved or non-cheap model ends the agent with `FAIL_COST_TIER`; quota and auth
   refusals end it with `BLOCKED_QUOTA` / `BLOCKED_AUTH`; nothing is retried.
 - Every call charges max(reported usage cost summed over all usage records, projection); usage that is absent or
@@ -142,14 +147,38 @@ a startup refusal `3`.
   undecodable or unreadable ledger into a refusal.
 - Live mode refuses a `timeout`, `git`, `curl` or `timedatectl` that is not root-owned or is group/other-writable (P9).
   Both the given path (the link itself, by `lstat`) and its realpath are checked.
-- Redaction (round 5, Q3): JSON evidence is redacted as an OBJECT: every string value is redacted, numbers,
-  booleans and keys are never rewritten, a key that contains a credential value refuses the write. The redacted object
-  is then serialised, parsed back and re-checked: if any decoded string still contains a credential value the write is
-  refused (fail closed). Agent stdout is redacted line by line, structurally for a line that parses as JSON. Free text
-  is redacted in every spelling a secret can take in JSON (raw, and escaped with and without `ensure_ascii`).
-- `child_credential_env.<agent>` accepts only credential-shaped names (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`,
-  `PASSWD`, `CREDENTIAL`, `AUTH`, `COOKIE`, `SESSION`); `NODE_OPTIONS`, `PYTHONPATH`, `HTTPS_PROXY` and similar are
-  refused.
+- Post-call envelope (round 6, F-1): the call record exists before the call. Every exception after the ledger
+  reservation (a decode fault, a read fault such as a directory where kimi's wire log should be, an evaluation or
+  redaction fault) is recorded as `post_call_error` and makes the call `BLIND`; the settle and the call record are
+  written in a `finally` block, so a reserved call is never left unsettled or unrecorded. Agent output is decoded as
+  UTF-8 with replacement. A fault in one agent never stops the next agent; a `summary.json` that cannot be written
+  makes the exit code `2`. The matrix applies the same envelope per probe (a non-string reported model is BLIND).
+  Round 6b (author findings while finishing the replacement, not reviewer findings): the call record is built BEFORE
+  the ledger reservation, so nothing that can fault sits between the reservation and the envelope; the settle
+  preamble itself never raises (a call identity that is not a mapping settles at the reservation and is BLIND); in
+  the matrix every provider-controlled field later hashed, joined or used as an id (`error_type`, `response_id`,
+  `text`, `reported_model`) must be a string, else the probe is BLIND and the poisoned value is replaced by a
+  `<non-string TYPE>` marker so nothing downstream (the determinism set, matrix.json) can fault on it. The invariant
+  tested: every `reserve` row of the ledger has its `settle` row.
+- Redaction (round 6, F-1/F-2/F-8): redaction never raises. JSON evidence is redacted as an OBJECT: string values
+  are redacted, numbers and booleans are never rewritten, a non-finite number becomes its name as a string, and a
+  KEY that holds a credential value is replaced by a unique `<REDACTED:key:N>` marker (no value is dropped). One
+  case-insensitive matcher per secret set covers the raw value, its JSON-escaped forms (ASCII and non-ASCII, one and
+  two levels), per-character `\u` / `\x` / `%HH` / hex / HTML-entity spellings, base64 and URL-safe base64 at
+  every byte alignment, and a line break (real or `\n`) between any two characters. A secret split across string
+  leaves, across NDJSON events (also with other fields interleaved) or between a text line and a JSON line is found
+  on the concatenation and every covered part is replaced. The serialised result is re-checked; a document that
+  still leaks, or cannot be serialised, is replaced by a `{"_redaction_failed": ...}` document (fail closed).
+  Honest limits: base64 fragments shorter than 8 characters, and up to 2 bytes at each end of a base64-encoded
+  secret (encoded together with their neighbours), are not matched. Desktop-session and socket-path variables
+  (`XDG_SESSION_*`, `DESKTOP_SESSION`, `DBUS_SESSION_BUS_ADDRESS`, `XAUTHORITY`, `SSH_AUTH_SOCK`, ...) are not
+  treated as credentials.
+- `child_credential_env.<agent>` (round 6, F-3) accepts only names that END in a credential suffix
+  (`_API_KEY`, `_KEY`, `_TOKEN`, `_ACCESS_TOKEN`, `_AUTH_TOKEN`, `_SECRET`, `_SECRET_KEY`, `_PASSWORD`, `_PASSWD`,
+  `_CREDENTIAL(S)`) and do not start with a behaviour-changing prefix (`LD_`, `NODE_`, `NPM_`, `SSL`, `SSH_`,
+  `DBUS_`, `XDG_`, `XAUTH`, `PYTHON`, `GIT_`, `GPG`, `HTTP`, `KRB5`, ...). `NODE_TLS_REJECT_UNAUTHORIZED`,
+  `SSLKEYLOGFILE`, `SSH_AUTH_SOCK`, `DBUS_SESSION_BUS_ADDRESS`, `XAUTHORITY`, `NODE_AUTH_TOKEN`, `NODE_OPTIONS`,
+  `PYTHONPATH` and `HTTPS_PROXY` are refused.
 - Pi / OpenCode may only use an allowed provider (deepseek); any Anthropic / Claude route is refused there. The
   child environment is built from an allowlist (passwd HOME/USER/LOGNAME, `LANG`/`LC_ALL` `C.UTF-8`, `TERM=dumb`,
   `PATH` from `child_path`, and only the credential names in `child_credential_env.<agent>`, all empty in the
@@ -185,14 +214,20 @@ first test that failed against it (machine-generated from the mutation runner's 
 `tests/testing/run_live_harness_mutants.py`; ids and descriptions are the runner's own). R01..R20, X.. and RV.. are
 independent reviewers' mutants; A.., B.., C.., D.. and V.. are the author's (V.. re-express round-2 reviewer
 survivors). RV12..RV14 are the round-4 reviewer's controls. V06b is no longer listed as equivalent: it is killed by
-`test_untrusted_timedatectl_is_never_run`. Two mutants are recorded EQUIVALENT with their argument in the runner
-(R14, B24; both accepted by the round-4 review).
+`test_untrusted_timedatectl_is_never_run`. Three mutants are recorded EQUIVALENT with their argument in the runner
+(R14, B24, both accepted by the round-4 review; RW02, round 6, argued with a 3000-case check and a control needle,
+not yet reviewed). E.. are the author's round-6 mutants, RW.. the round-5 reviewer's, S<file><line> the generated
+per-guard-site mutants (file G = live_guard.py, H = live_agent_harness.py, M = live_model_matrix.py).
 
-Not in this table (honest gaps, minor-class follow-ups): guards that have no paired mutant. The round-4 review's
-reachability census found 52 guard statements no test reached; round 5 added tests that reach the live-only safety
-gates, the ledger/anchor refusals and the classifier BLIND path (`tests/testing/test_live_round5.py`,
-`LiveInitTests`, `LedgerGuardTests`), but most of those tests have no paired mutant yet, and the window-config /
-price-schema / "other" census groups (about 30 sites) are still unreached. The census was not re-run in round 5.
+Round 6 (F-4/F-5): the reviewer's census method (one recorder before every guard statement plus a negative-control
+recorder nobody calls) was re-run on the round-6 tree with the site pattern widened to `TierRefused` and
+`ProviderRefused`: 174 guard sites, 153 reached, 21 unreached, negative control not hit. The 21 got one test each
+(`CensusGuardUnitTests`, `CensusLiveInitTests`, `CensusRunTests` in `tests/testing/test_live_round6.py`).
+`tests/testing/gen_guard_site_mutants.py` writes one mutant per guard site (raise/refuse disabled with
+`if False:`, `return False,` turned into `return True,`, a downgrading verdict turned into `"PASS"`); the runner
+takes them with `--extra`. The 21 site mutants of the formerly unreached sites were all KILLED (see Last verified).
+The site mutants of the other 153 sites have NOT been run (owed; see Owed items); those sites are reached by a test,
+which is necessary but not sufficient for a kill.
 
 | Mutant | File | Guard (its negation) | Killed by (first test) | Status |
 | --- | --- | --- | --- | --- |
@@ -357,6 +392,29 @@ price-schema / "other" census groups (about 30 sites) are still unreached. The c
   guard groups of the round-4 census that no test reaches, N7 (Kimi `default_model` key UNCONFIRMED), N13, and the
   enumerated (not whole-home) masks of `hermetic_sandbox.sh`.
 - The Claude leg waits for the D20 GO.
+- Mutation-runner measurement (round 6b, author finding, §11.4.273): until round 6 the runner counted every
+  non-zero suite exit as KILLED. Measured 2026-12-09 on this host under saturated disk I/O (PSI io full avg10
+  about 50): a full suite run took 4863 s and 18 tests errored only with their own 180 s `TimeoutExpired`; the
+  same 19 tests passed alone in 78 s. Such a run would have reported a surviving mutant as KILLED. `classify()`
+  now needs at least one non-timeout test failure for KILLED; a timeout-only run, a run that never printed
+  `Ran N tests` (sandbox refusal, import crash, a wrapper exiting 0), and a run over `SUITE_WALL_S` (7200 s) are
+  INCONCLUSIVE and make the runner exit 1. A baseline is GREEN only with `Ran N tests` and an `OK` line.
+  A timeout-only INCONCLUSIVE mutant is settled by `--confirm RESULTS.json`: it re-runs only the timed-out
+  tests (`-k` filters from `killed_by`) in the order control, mutant, control, mutant from the same frozen tree;
+  `confirm_decision()` gives KILLED only when both controls are GREEN and both mutant runs fail (a failure or
+  a timeout), SURVIVED when any mutant run passes, and INCONCLUSIVE otherwise (a control hit by load, a run
+  that never ran).
+  Tests: `tests/testing/test_mutation_runner_classify.py` (16 pure unit tests; 4 paired mutants of `classify`
+  and `baseline_status` and 6 of the confirmation logic all KILLED, see Last verified). The suites' 180 s per-subprocess limit is itself
+  load-sensitive: on a saturated host a full suite run can go RED by timeouts alone (owed: a load-scaled limit).
+- Round 6 owed (honest gaps, not done in this round): the generated site mutants of the 153 guard sites the census
+  reached were not run (only the 21 formerly unreached ones were); no fresh census was run after the 23 census tests
+  were added (the 21 kills show each of those sites is now executed); the fake agent holds its socket 1.5 s so the
+  0.1 s holder sampler sees it under heavy host load (a timing assumption, not a proof); F-10 (option A scope) is a
+  documentation note only; base64 redaction covers the three alignments of fragments of at least 8 characters, so a
+  shorter base64 fragment of a secret is not found; three post-call fault paths have no paired mutant: the
+  never-raising `except` of `redact`, the `_kill_current()` in the `finally` of `call`, and the failed summary write
+  (exit 2).
 
 ## Related scripts
 
@@ -364,7 +422,9 @@ price-schema / "other" census groups (about 30 sites) are still unreached. The c
 - `scripts/testing/live_model_matrix.py` — HTTP-level availability matrix (default: the single Kimi call, no Claude).
 - Tests (hermetic, fake CLIs and a fake curl only, PATH-jail canary; §11.4.289(C)(2)):
   `tests/testing/test_live_guard.py`, `tests/testing/test_live_agent_harness.py`,
-  `tests/testing/test_live_model_matrix_guarded.py`, `tests/testing/test_live_round5.py`; mutation runner `tests/testing/run_live_harness_mutants.py`
+  `tests/testing/test_live_model_matrix_guarded.py`, `tests/testing/test_live_round5.py`, `tests/testing/test_live_round6.py`;
+  mutation runner `tests/testing/run_live_harness_mutants.py` (`--extra`, `--suites`, `--failfast`) with the
+  per-guard-site generator `tests/testing/gen_guard_site_mutants.py`
   (refuses to run without `--sandbox`); sandbox `tests/testing/hermetic_sandbox.sh` (bwrap `--unshare-net`, tmpfs
   over the real evidence base, the anchor registry directory and every agent home, canaries over curl, ssh and the
   agent binaries, `env -i`; it self-checks the masks before running anything).

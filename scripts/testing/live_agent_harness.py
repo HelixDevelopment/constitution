@@ -479,7 +479,7 @@ class Run:
         argv = [x.replace("{bin}", b) for x in spec["help_argv"]]
         try:
             r = subprocess.run([self.timeout_bin, "-k", "5", str(HELP_TIMEOUT_S), *argv], capture_output=True,
-                               text=True, timeout=HELP_TIMEOUT_S + 10, stdin=subprocess.DEVNULL,
+                               text=True, encoding="utf-8", errors="replace", timeout=HELP_TIMEOUT_S + 10, stdin=subprocess.DEVNULL,
                                env=G.child_env(self.cfg, self.cur_agent, self.hermetic), check=False,
                                start_new_session=True)
         except (OSError, subprocess.SubprocessError) as e:
@@ -521,15 +521,25 @@ class Run:
         return scratch
 
     # ---- one call
-    def call(self, name, spec, i, b, argv, model, scratch):
+    def base_record(self, name, spec, i, argv, model, scratch):
+        """Round 6 (F-1): the call record exists BEFORE the call, owned by the caller, so that whatever happens
+        after the provider call (a decode fault, a read fault, a redaction fault) the record, the settle and the
+        verdict are still written: see agent()."""
+        bound = str(math.ceil(self.timeout) + 2)
+        return {"agent": name, "call": i, "model": model, "argv": argv, "cwd": str(scratch),
+                "kill_bound": {"wrapper": self.timeout_bin, "seconds": bound, "kill_after_s": 10},
+                "binary": dict(self.pins.get(name) or {}),
+                "turn_bound": spec.get("turn_bound") or "NONE: cost bounded only by the call timeout and the prompt",
+                "evidence_class": self.evidence_class(), "started_utc": G.iso(G.utcnow()), "outcome": "NOT_STARTED",
+                "identity": {"answer": None, "models": [], "ids": [], "usage_tokens": None, "usage_records": 0,
+                             "errors": [], "is_error": False}}
+
+    def call(self, name, spec, i, b, argv, model, scratch, rec):
+        """Runs one agent call, filling the caller-owned `rec`; returns the agent's stderr. May raise after the
+        provider call: the caller's envelope turns that into BLIND and still settles and records (F-1)."""
         khome = kimi_home(self.hermetic) if name == "kimi" else None
         wires_before = kimi_wires(khome, scratch.name) if khome else set()
-        bound = str(math.ceil(self.timeout) + 2)
-        rec = {"agent": name, "call": i, "model": model, "argv": argv, "cwd": str(scratch),
-               "kill_bound": {"wrapper": self.timeout_bin, "seconds": bound, "kill_after_s": 10},
-               "binary": dict(self.pins.get(name) or {}),
-               "turn_bound": spec.get("turn_bound") or "NONE: cost bounded only by the call timeout and the prompt",
-               "evidence_class": self.evidence_class(), "started_utc": G.iso(G.utcnow())}
+        bound = rec["kill_bound"]["seconds"]
         env = G.child_env(self.cfg, name, self.hermetic)
         rec["child_env_names"] = sorted(env)
         if self.cancelled:  # P8: a stop that arrived after the reservation starts nothing
@@ -537,11 +547,11 @@ class Run:
                         "sampler_samples": 0, "stderr_excerpt": "",
                         "identity": {"answer": None, "models": [], "ids": [], "usage_tokens": None,
                                      "usage_records": 0, "errors": [], "is_error": False}})
-            return rec, ""
+            return ""
         # N8: a kernel-held bound (coreutils timeout, SIGKILL 10 s after TERM) outlives a SIGKILLed harness
         p = subprocess.Popen([self.timeout_bin, "-k", "10", bound, *argv], cwd=scratch, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
-                             start_new_session=True)
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                             errors="replace", env=env, start_new_session=True)  # F-1: agent bytes never raise
         self.current = p
         smp = G.ConnSampler(p.pid, interval=0.1)
         smp.start()
@@ -562,8 +572,14 @@ class Run:
                 p.wait(timeout=10)
                 outcome = "TIMEOUT_PIPES_HELD"
         finally:
+            self._kill_current()  # F-1: whatever raised, the process group never outlives the call
             self.current = None
             smp.stop()
+        rec["outcome"] = outcome
+        # the raw (redacted) streams are kept FIRST, before any parsing that could fault
+        G.write_private(self.run_dir / f"{name}_call_{i}.stdout.txt", G.redact_ndjson(out or ""))
+        G.write_private(self.run_dir / f"{name}_call_{i}.stderr.txt", G.redact(err or ""))
+        rec["stderr_excerpt"] = G.redact(err or "")[-600:]
         if self.cancelled:
             outcome = "CANCELLED"
         fpin = self.file_pins.get(name)
@@ -604,10 +620,7 @@ class Run:
                     if ev.get("role") == "assistant":
                         ident["answer"] = _text_of(ev.get("content"))
         rec["identity"] = ident
-        G.write_private(self.run_dir / f"{name}_call_{i}.stdout.txt", G.redact_ndjson(out or ""))
-        G.write_private(self.run_dir / f"{name}_call_{i}.stderr.txt", G.redact(err or ""))
-        rec["stderr_excerpt"] = G.redact(err or "")[-600:]
-        return rec, err or ""
+        return err or ""
 
     def evaluate(self, name, rec, err, expected_ips):
         ident = rec["identity"]
@@ -725,6 +738,8 @@ class Run:
                     break
                 scratch = self.scratch_dir(name, i)
                 cid = f"{self.run_dir.name}:{name}:{i}"
+                # F-1: the record is built BEFORE the reservation, so nothing that can fault sits between them
+                rec = self.base_record(name, spec, i, argv, model, scratch)
                 try:
                     self.ledger.reserve(cid, name, model, proj, pst)
                 except G.StopRequested as e:
@@ -733,23 +748,11 @@ class Run:
                 except G.SpendRefused as e:
                     res["stopped"] = f"spend: {e}"
                     break
-                rec, err = self.call(name, spec, i, b, argv, model, scratch)
-                u = rec["identity"]["usage_tokens"]
-                st = G.settle_usage(self.ledger, self.prices, cid, model, u)  # P2: the one never-raising path
-                if st["cost_error"]:
-                    rec["cost_error"] = st["cost_error"]
-                rec["cost"] = {"projected_usd": round(proj, 6),
-                               "actual_usd": None if st["actual_usd"] is None else round(st["actual_usd"], 6),
-                               "charged_usd": None if st["charged_usd"] is None else round(st["charged_usd"], 6),
-                               "basis": st["basis"], "settled": st["settled"], "usage_tokens": u,
-                               "price_status": pst}
-                v, why = self.evaluate(name, rec, err, expected_ips)
-                rec["verdict"], rec["reason"] = v, why
-                self.write(f"{name}_call_{i}.json", rec)
+                v, why = self.envelope(name, spec, i, b, argv, model, scratch, rec, cid, proj, pst, expected_ips)
                 res["calls"].append({"call": i, "verdict": v, "reason": why})
                 res["repeats_done"] = i
                 verdicts.append(v)
-                if v in ("FAIL_COST_TIER", "BLIND", "BLOCKED_QUOTA", "BLOCKED_AUTH", "CANCELLED") or rec["outcome"].startswith("TIMEOUT"):
+                if v in ("FAIL_COST_TIER", "BLIND", "BLOCKED_QUOTA", "BLOCKED_AUTH", "CANCELLED") or str(rec.get("outcome")).startswith("TIMEOUT"):
                     res["stopped"] = f"after call {i}: {v}"
                     break
             v, why = self.aggregate(name, verdicts, res)
@@ -757,6 +760,45 @@ class Run:
         except _Verdict as e:
             res["verdict"], res["reason"] = e.v, e.why
         return res
+
+    def envelope(self, name, spec, i, b, argv, model, scratch, rec, cid, proj, pst, expected_ips):
+        """Round 6 (F-1), the ONE post-reservation envelope: any exception after the reservation maps to BLIND;
+        the settle and the call record are written in `finally`, so a reserved (possibly spent) call is never left
+        unsettled and never left without a record. Returns (verdict, reason)."""
+        err, v, why = "", "BLIND", "post-call envelope did not complete"
+        try:
+            err = self.call(name, spec, i, b, argv, model, scratch, rec)
+        except Exception as e:  # noqa: BLE001 — every post-call fault is BLIND, never a crash
+            rec["post_call_error"] = f"{type(e).__name__}: {G.redact(str(e))[:300]}"
+            self._kill_current()
+        finally:
+            try:  # F-1: the settle preamble never raises; a malformed identity settles at the reservation
+                u = (rec.get("identity") or {}).get("usage_tokens")
+            except Exception as e:  # noqa: BLE001
+                u = None
+                rec.setdefault("post_call_error", f"{type(e).__name__}: call identity is not a mapping")
+            st = G.settle_usage(self.ledger, self.prices, cid, model, u)  # P2: the one never-raising path
+            if st["cost_error"]:
+                rec["cost_error"] = st["cost_error"]
+            rec["cost"] = {"projected_usd": round(proj, 6),
+                           "actual_usd": None if st["actual_usd"] is None else round(st["actual_usd"], 6),
+                           "charged_usd": None if st["charged_usd"] is None else round(st["charged_usd"], 6),
+                           "basis": st["basis"], "settled": st["settled"], "usage_tokens": u,
+                           "price_status": pst}
+            try:
+                if rec.get("post_call_error"):
+                    v, why = "BLIND", f"post-call fault ({rec['post_call_error']}); call settled and recorded"
+                else:
+                    v, why = self.evaluate(name, rec, err, expected_ips)
+            except Exception as e:  # noqa: BLE001
+                rec["post_call_error"] = f"{type(e).__name__} in evaluation: {G.redact(str(e))[:300]}"
+                v, why = "BLIND", f"evaluation fault ({rec['post_call_error']}); call settled and recorded"
+            rec["verdict"], rec["reason"] = v, why
+            try:
+                self.write(f"{name}_call_{i}.json", rec)
+            except Exception as e:  # noqa: BLE001 — the record could not be written: BLIND, never silent
+                v, why = "BLIND", f"call record could not be written ({type(e).__name__}); call settled"
+        return v, why
 
     @staticmethod
     def aggregate(name, vs, res):
@@ -786,7 +828,12 @@ class Run:
                 results[x] = {"agent": x, "verdict": "CANCELLED", "reason": f"stopped by {self.cancelled}",
                               "calls": [], "repeats_done": 0}
                 continue
-            results[x] = self.agent(x)
+            try:
+                results[x] = self.agent(x)
+            except Exception as e:  # noqa: BLE001 — F-1: one agent's fault never stops the next agent
+                self._kill_current()
+                results[x] = {"agent": x, "verdict": "BLIND", "calls": [], "repeats_done": 0,
+                              "reason": f"harness fault outside a call ({type(e).__name__}: {G.redact(str(e))[:200]})"}
         cum = (self.ledger.cumulative() if self.ledger else
                round(sum(c["usd"] for c in G.readonly_cumulative(self.cfg).values()), 6))
         summary = {"evidence_class": self.evidence_class(), "dry_run": self.a.dry_run, "prompt": PROMPT,
@@ -797,7 +844,12 @@ class Run:
                    "cumulative_usd": round(cum, 6), "dry_run_planned_usd": round(self.planned, 6),
                    "cancelled_by": self.cancelled, "agents": results, "harness_sha256": G.sha256_file(__file__),
                    "guard_sha256": G.sha256_file(G.__file__), "finished_utc": G.iso(G.utcnow())}
-        self.write("summary.json", summary)
+        summary_ok = True
+        try:
+            self.write("summary.json", summary)
+        except Exception as e:  # noqa: BLE001
+            summary_ok = False
+            print(f"live_agent_harness: summary.json could not be written ({type(e).__name__}): BLIND", file=sys.stderr)
         lines = [f"{G.sha256_file(p)}  {p.name}" for p in sorted(self.run_dir.glob("*"))
                  if p.is_file() and p.name != "SHA256SUMS"]
         G.write_private(self.run_dir / "SHA256SUMS", "\n".join(lines) + "\n")
@@ -814,8 +866,8 @@ class Run:
         if self.a.dry_run:  # N12: a dry-run with a BLIND row is not a clean plan
             if self.cancelled:
                 return 3
-            return 2 if any(r["verdict"] == "BLIND" for r in results.values()) else 0
-        code = "0"
+            return 2 if (not summary_ok or any(r["verdict"] == "BLIND" for r in results.values())) else 0
+        code = "0" if summary_ok else "2"
         for r in results.values():
             c = VERDICT_EXIT.get(r["verdict"], "2")
             if EXIT_RANK[c] > EXIT_RANK[code]:

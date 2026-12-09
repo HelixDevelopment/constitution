@@ -4,19 +4,29 @@
 PURPOSE   Each mutant is applied to a fresh copy of the tree (exact-once needle replace: a needle that does not
           occur exactly once is reported INVALID, never "survived"), then the three hermetic suites run in that copy.
           KILLED = at least one test fails or errors. Every mutant here MUST be KILLED.
-USAGE     run_live_harness_mutants.py --workdir DIR [--sandbox CMD] [--out FILE] [--jobs N] [MID ...]
+USAGE     run_live_harness_mutants.py --workdir DIR [--sandbox CMD] [--out FILE] [--jobs N] [--extra FILE]
+                                        [--suites M1,M2] [--failfast] [MID ...]
             --workdir  scratch directory OUTSIDE the repository for the mutant copies (required)
             --sandbox  command prefix for each suite run (REQUIRED, P3): tests/testing/hermetic_sandbox.sh ... --
+            --extra    a JSON list of further mutants [id, file, needle, replacement, description, orig] (round 6:
+                       the generated one-per-guard-site mutants, tests/testing/gen_guard_site_mutants.py)
+            --failfast stop each mutant run at its first failure (a kill needs only one); baselines always run in full
+            --suites   run only these test modules (baselines and mutants alike; a kill then means "killed by
+                       these modules" and is reported with the module list)
 INPUTS    the current tree (this file's repository); no network, no credentials, no real agent binary.
 OUTPUTS   one JSON object per mutant on stdout; --out writes the whole result map.
           A baseline run of the UNMUTATED copy is made before and after the mutants; a kill counts only between two
           GREEN baselines (N2), otherwise the runner refuses to report.
-EXIT      0 all KILLED · 1 a SURVIVED or INVALID mutant · 2 a baseline RED · 64 usage.
+EXIT      0 all KILLED · 1 a SURVIVED, INCONCLUSIVE or INVALID mutant · 2 a baseline RED · 64 usage.
+          Round 6b: KILLED needs a non-timeout test failure (classify()); a run that only timed out, never ran
+          or exceeded SUITE_WALL_S is INCONCLUSIVE and must be re-run on a quieter host, never counted.
 ORIGIN    R01..R20 are the independent reviewer's mutants of round 1 (needles re-targeted to the round-2 code where the
           code under them changed; the original needle is kept in `orig`). A01.. are the author's own mutants of round
           2; V.. are the reviewer's round-2 survivors (N6); B.. are the author's mutants of the round-3 guards; X.. are
           the round-3 reviewer's mutants (verbatim); C.. are the author's mutants of the round-4 structural guards;
-          RV.. are the round-4 reviewer's mutants (verbatim, RV12..RV14 controls); D.. are the author's round-5 mutants.
+          RV.. are the round-4 reviewer's mutants (verbatim, RV12..RV14 controls); D.. are the author's round-5 mutants;
+          RW.. are the round-5 reviewer's mutants (verbatim where the code under them is unchanged, else re-targeted
+          with the reviewer's needle kept in `orig`); E.. are the author's round-6 (structural) mutants.
 """
 from __future__ import annotations
 
@@ -35,7 +45,8 @@ G, H, M = "scripts/testing/live_guard.py", "scripts/testing/live_agent_harness.p
 COPY = ["scripts/testing", "scripts/lib", "tests/testing"]  # the code under test, its policy lib and the suites
 COPY_FILES = ["docs/scripts/live_agent_harness.md"]  # N2: the docs the suites may read
 SUITES = ["tests.testing.test_live_guard", "tests.testing.test_live_agent_harness",
-          "tests.testing.test_live_model_matrix_guarded", "tests.testing.test_live_round5"]
+          "tests.testing.test_live_model_matrix_guarded", "tests.testing.test_live_round5",
+          "tests.testing.test_live_round6"]
 
 # (id, file, needle, replacement, description, original round-1 needle or "")
 MUT = [
@@ -180,8 +191,10 @@ MUT = [
      "    except ZeroDivisionError as e:\n        out[\"cost_error\"] = str(e)\n",
      "settle: an unpriceable usage raises out of settle_usage (N8 / P2)",
      "                except G.GuardRefused as e:  # N8: an unpriceable"),
-    ("B22", H, "            return 2 if any(r[\"verdict\"] == \"BLIND\" for r in results.values()) else 0\n",
-     "            return 0\n", "harness: dry-run with a BLIND row exits 0 (N12)", ""),
+    ("B22", H, ("            return 2 if (not summary_ok or any(r[\"verdict\"] == \"BLIND\" for r in results.values()))"
+                " else 0\n"),
+     "            return 0\n", "harness: dry-run with a BLIND row exits 0 (N12)",
+     "            return 2 if any(r[\"verdict\"] == \"BLIND\" for r in results.values()) else 0\n"),
     ("B23", G, "            os.mkdir(d, 0o700)\n", "            os.mkdir(d, 0o777)\n", "files: evidence directories world-readable (N12)", ""),
     ("B24", G, "    fd = os.open(path, flags | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)\n",
      "    fd = os.open(path, flags | os.O_CLOEXEC | os.O_NOFOLLOW, 0o644)\n", "files: evidence files world-readable (N12)", ""),
@@ -232,7 +245,7 @@ MUT = [
     ("C12", G, "\"strength\": ANCHOR_STRENGTH},", "\"strength_absent\": 1},", "P6: anchor strength not declared", ""),
     ("C13", H, "            scr[pin[\"realpath\"]] = pin[\"sha256\"]\n", "            pass\n",
      "P1: the pinned binary is not accepted as the script it is", ""),
-    ("C14", G, "            if x in SAFE_INTERPRETER_FLAGS:\n                continue\n",
+    ("C14", G, "            if x in safe:\n                continue\n",
      "            if False:\n                continue\n",
      "P1: an interpreter option before the script hides the script",
      "            return None\n        if x.startswith(\"-\"):\n            continue\n"),
@@ -278,8 +291,9 @@ MUT = [
     ("D05", G, "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return False, (",
      "    if not INTERPRETER_RX.match(os.path.basename(real)):\n        return True, (",
      "Q1(c): an attested non-interpreter non-native exe accepted on its hash alone", ""),
-    ("D06", G, "                if not _CRED_NAME.search(x):  # R5", "                if False:  # R5",
-     "Q1(e): a non-credential name (NODE_OPTIONS) passes as a credential", ""),
+    ("D06", G, "                if not CHILD_CRED_NAME.fullmatch(x) or x.startswith(CHILD_CRED_DENY):\n",
+     "                if False:\n",
+     "Q1(e): a non-credential name (NODE_OPTIONS) passes as a credential", "                if not _CRED_NAME.search(x):  # R5"),
     ("D07", H, '            native[pin["realpath"]] = pin["sha256"]\n', "            pass\n",
      "Q1: the pinned binary is never native (option A never PASS)", ""),
     ("D08", G, ('    except OSError as e:  # R5/Q2: lock, open, write or fsync of the ledger failed\n'
@@ -293,10 +307,13 @@ MUT = [
     ("D11", G, "    except UnicodeError as e:\n        raise GuardRefused(f\"{what}: not valid UTF-8",
      "    except KeyError as e:\n        raise GuardRefused(f\"{what}: not valid UTF-8",
      "Q2: the chained reader lets a decode fault escape", ""),
-    ("D12", G, "    if any(v in leaf for leaf in _string_leaves(back) for v in vals):\n", "    if False:\n",
-     "Q3: the post-serialisation re-check is skipped", ""),
-    ("D13", G, "        if isinstance(o, str):\n            return redact(o, env)\n",
-     "        if isinstance(o, str):\n            return o\n", "Q3: string leaves not redacted", ""),
+    ("D12", G, "        if rx is not None and (any(rx.search(leaf) for leaf in _string_leaves(back))\n",
+     "        if False and (any(rx.search(leaf) for leaf in _string_leaves(back))\n",
+     "Q3: the post-serialisation re-check is skipped",
+     "    if any(v in leaf for leaf in _string_leaves(back) for v in vals):\n"),
+    ("D13", G, "            if isinstance(o, str):\n                return redact(o, env)\n",
+     "            if isinstance(o, str):\n                return o\n", "Q3: string leaves not redacted",
+     "        if isinstance(o, str):\n            return redact(o, env)\n"),
     ("D14", H, '            G.write_private(p, G.dumps_redacted(safe, indent=2, sort_keys=True) + "\\n")\n',
      '            G.write_private(p, G.redact(json.dumps(safe, indent=2, sort_keys=True)) + "\\n")\n',
      "Q3: harness evidence redacted as serialised text", ""),
@@ -311,6 +328,106 @@ MUT = [
      "Q3: NDJSON stdout redacted as text", ""),
     ("D20", G, "        bad_mode = (st.st_mode & 0o022) and not stat.S_ISLNK(st.st_mode)\n",
      "        bad_mode = st.st_mode & 0o022\n", "RV03 fix: a symlink's own 0777 mode refuses a safe tool (false refusal)", ""),
+    # ---- round 5: the independent reviewer's mutants (rw_mutants.py), adopted; RW03 and RW07 re-targeted (orig kept)
+    ("RW02", G, "        forms.add(json.dumps(v, ensure_ascii=False)[1:-1])\n", "",
+     "Q3: the ensure_ascii=False escaped spelling of a secret is not redacted", ""),
+    ("RW03", G, "            if isinstance(obj, (dict, list)):\n                out.append(dumps_redacted(obj, env))\n",
+     "            if isinstance(obj, dict):\n                out.append(dumps_redacted(obj, env))\n",
+     "Q3: an NDJSON line that is a JSON list is redacted as text",
+     "        if isinstance(obj, (dict, list)):\n            out.append(dumps_redacted(obj, env))\n"),
+    ("RW05", G, "        st = os.lstat(q)  # R5", "        st = os.stat(q)  # R5",
+     "P9: the link itself is not checked (stat follows it): a user-owned symlink to a root tool is trusted", ""),
+    ("RW07", M, '                     G.redact(str(iters[0].get("text") or ""))[:24]))',
+     '                     G.redact(str(iters[0].get("text") or "")[:24])))',
+     "Q3 (matrix): matrix.tsv text cell truncated BEFORE redaction",
+     '                     G.redact(iters[0]["text"] or "")[:24]))'),
+    ("RW08", H, '        rec["stderr_excerpt"] = G.redact(err or "")[-600:]\n',
+     '        rec["stderr_excerpt"] = G.redact((err or "")[-600:])\n',
+     "Q3 (harness): stderr excerpt cut BEFORE redaction", ""),
+    ("RW09", G, "        except OSError:\n            continue\n    return False, NATIVE_HOLDER_REASON",
+     "        except OSError:\n            return True, 'unreadable'\n    return False, NATIVE_HOLDER_REASON",
+     "option A: an unreadable native holder counts as native", ""),
+    ("RW13", G, '        return False, f"socket holder {real} unreadable"\n',
+     '        return True, f"socket holder {real} unreadable"\n',
+     "an unreadable attested socket holder is accepted (fail-open)", ""),
+    ("RW14", G, '        return False, f"script {script} of socket holder {real} unreadable"\n',
+     '        return True, f"script {script} of socket holder {real} unreadable"\n',
+     "an unreadable pinned interpreter script is accepted (fail-open)", ""),
+    # ---- round 6: the author's mutants of the structural replacement (F-1 envelope, F-2 matcher, F-3, F-6..F-9)
+    ("E01", H, "            st = G.settle_usage(self.ledger, self.prices, cid, model, u)  # P2: the one never-raising path\n",
+     '            st = {"actual_usd": None, "charged_usd": None, "basis": None, "cost_error": None, "settled": False}\n',
+     "F-1 harness: the envelope never settles", ""),
+    ("E02", H, "        except Exception as e:  # noqa: BLE001 — every post-call fault is BLIND, never a crash\n",
+     "        except G.GuardRefused as e:  # noqa: BLE001 — every post-call fault is BLIND, never a crash\n",
+     "F-1 harness: a non-guard post-call fault escapes the envelope", ""),
+    ("E03", H, '                if rec.get("post_call_error"):\n                    v, why = "BLIND"',
+     '                if False:\n                    v, why = "BLIND"',
+     "F-1 harness: a post-call fault is evaluated as if the call completed", ""),
+    ("E04", H, "            except Exception as e:  # noqa: BLE001 — F-1: one agent's fault never stops the next agent\n",
+     "            except G.GuardRefused as e:  # noqa: BLE001 — F-1: one agent's fault never stops the next agent\n",
+     "F-1 harness: a fault outside a call stops the remaining agents", ""),
+    ("E05", H, 'errors="replace", env=env, start_new_session=True)  # F-1: agent bytes never raise',
+     'env=env, start_new_session=True)  # F-1: agent bytes never raise',
+     "F-1 harness: invalid UTF-8 from the agent is a decode fault", ""),
+    ("E06", M, "                st = G.settle_usage(ledger, prices, cid, model, u)  # P2: the one never-raising settle path\n",
+     '                st = {"charged_usd": None, "basis": None, "settled": False, "cost_error": None}\n',
+     "F-1 matrix: the envelope never settles", ""),
+    ("E07", M, "                if rm is not None and not isinstance(rm, str):\n", "                if False:\n",
+     "F-1 matrix: a non-string reported model is not a post-call fault", ""),
+    ("E08", M, '        if any(i.get("post_call_error") for i in iters):\n', "        if False:\n",
+     "F-1 matrix: a post-call fault is not BLIND", ""),
+    ("E09", G, "                    if rk != k:\n", "                    if False:\n",
+     "F-1 redaction: a key holding a secret is not replaced by a unique marker (keys merge, values drop)", ""),
+    ("E10", G, "        return _redact_split(red, rx) if rx is not None else red\n", "        return red\n",
+     "F-2 redaction: a secret split across JSON leaves is not found", ""),
+    ("E11", G, "        forms |= _base64_fragments(v)\n", "",
+     "F-2 redaction: base64 spellings of a secret are not matched", ""),
+    ("E12", G, '_BREAK = r"(?:\\r?\\n|\\\\r?\\\\n|\\\\n)?"', '_BREAK = r""',
+     "F-2 redaction: a secret wrapped across lines is not matched", ""),
+    ("E13", G, '        _MATCHER_CACHE[key] = re.compile("|".join(sorted(parts, key=len, reverse=True)), re.IGNORECASE)\n',
+     '        _MATCHER_CACHE[key] = re.compile("|".join(sorted(parts, key=len, reverse=True)))\n',
+     "F-2 redaction: case-folded spellings are not matched", ""),
+    ("E14", G, " and k not in NON_SECRET_ENV and v and len(v) >= 6}", " and v and len(v) >= 6}",
+     "F-8 redaction: desktop-session values are treated as credentials", ""),
+    ("E15", G, '            return _unproven(kw, "a credential value survived redaction; the document was not written")\n',
+     "            return txt\n", "F-1/F-2: a document that still leaks is written", ""),
+    ("E16", G, "    except Exception as e:  # noqa: BLE001 — round 6 (F-9): settle never raises, whatever the fault\n",
+     "    except ArithmeticError as e:  # noqa: BLE001 — round 6 (F-9): settle never raises, whatever the fault\n",
+     "F-9: settle_usage lets an unexpected fault escape", ""),
+    ("E17", G, "    safe = SAFE_INTERPRETER_FLAGS.get(interpreter_family(e.get(\"exe\") or (argv[0] if argv else \"\")), frozenset())\n",
+     "    safe = SAFE_INTERPRETER_FLAGS[\"python\"] | SAFE_INTERPRETER_FLAGS[\"node\"]\n",
+     "F-6: one safe-flag set for every interpreter family (bash -s / perl -S skipped)", ""),
+    ("E18", G, "    if native and real in native and not INTERPRETER_RX.match(os.path.basename(real)):  # F-7: never an interpreter\n",
+     "    if native and real in native:  # F-7: never an interpreter\n",
+     "F-7: attest_holder accepts a pinned interpreter as native", ""),
+    ("E19", G, "        if real not in native or INTERPRETER_RX.match(os.path.basename(real)):  # F-7: an interpreter is never native\n",
+     "        if real not in native:  # F-7: an interpreter is never native\n",
+     "F-7: native_holder accepts a pinned interpreter as native", ""),
+    ("E20", G, " or x.startswith(CHILD_CRED_DENY):\n", ":\n",
+     "F-3: a credential-suffixed but behaviour-changing name (NODE_AUTH_TOKEN) passes to the child", ""),
+    ("E21", G, "    if not isinstance(model, str):  # round 6: a non-string reported model is refused, never an AttributeError\n",
+     "    if False:  # round 6: a non-string reported model is refused, never an AttributeError\n",
+     "tier: a non-string model id is not refused", ""),
+    ("E22", G, "        return o if math.isfinite(o) else repr(o)\n", "        return o\n",
+     "F-1: a non-finite number makes the whole document unwritable", ""),
+    ("E23", G, "        if len(paths) >= 2:\n            o = _redact_split_once(o, rx, set(paths))\n",
+     "        if len(paths) >= 2:\n            pass\n",
+     "F-2: a split between same-key leaves with other fields interleaved (NDJSON deltas) is not found", ""),
+    # ---- round 6b: the author's envelope-gap guards (record before reservation, settle preamble, provider types)
+    ("E24", H, "                rec = self.base_record(name, spec, i, argv, model, scratch)\n                try:\n"
+               "                    self.ledger.reserve(cid, name, model, proj, pst)\n",
+     "                try:\n                    self.ledger.reserve(cid, name, model, proj, pst)\n"
+     "                    rec = self.base_record(name, spec, i, argv, model, scratch)\n",
+     "F-1: the call record is built after the reservation (a fault there leaves it unsettled)", ""),
+    ("E25", H, "            except Exception as e:  # noqa: BLE001\n                u = None\n",
+     "            except ValueError as e:  # noqa: BLE001\n                u = None\n",
+     "F-1: the settle preamble raises on a malformed identity (settle never runs)", ""),
+    ("E26", M, "                    if fv is not None and not isinstance(fv, str):\n                        raise TypeError(",
+     "                    if False:\n                        raise TypeError(",
+     "F-1: a non-string provider field (error type, response id, text) is accepted", ""),
+    ("E27", M, "                        it[fk] = f\"<non-string {type(fv).__name__}>\"\n",
+     "                        pass\n",
+     "F-1: a poisoned provider field is left in the iteration after the fault is recorded", ""),
 ]
 
 def _copy_tree(d: pathlib.Path) -> None:
@@ -325,23 +442,93 @@ def _copy_tree(d: pathlib.Path) -> None:
     (d / "docs/qa").mkdir(parents=True, exist_ok=True)  # the evidence-inside-repo tests target docs/qa
 
 
-def _suite(d: pathlib.Path, sandbox: list[str]) -> dict:
+FAILFAST = False  # round 6: --failfast stops a MUTANT run at its first failure (baselines always run in full)
+
+
+SUITE_WALL_S = 7200  # round 6b: one suite run may take > 1800 s on a loaded host; a wall timeout is INCONCLUSIVE
+_BLOCK_SEP = "=" * 70 + "\n"
+
+
+def classify(rc, stderr: str) -> tuple[str, str]:
+    """Round 6b (§11.4.273): what a mutant's suite run proves. KILLED needs at least one FAIL/ERROR block whose
+    traceback is not a timeout (a test's own subprocess limit firing under host load proves nothing about the
+    mutant). A run that never reached "Ran N tests" (sandbox refusal, import crash, wall timeout), a non-zero exit
+    with no failure block, or rc 0 with a failure block is INCONCLUSIVE, never KILLED and never SURVIVED."""
+    if rc is None:
+        return "INCONCLUSIVE", f"suite wall timeout ({SUITE_WALL_S} s)"
+    ran = any(ln.startswith("Ran ") for ln in stderr.splitlines())
+    if not ran:
+        return "INCONCLUSIVE", f"suite did not run (rc {rc}, no 'Ran N tests' line)"
+    blocks = [b for b in stderr.split(_BLOCK_SEP) if b.startswith(("FAIL: ", "ERROR: "))]
+    real = [b for b in blocks if "TimeoutExpired" not in b]
+    if rc == 0:
+        return ("SURVIVED", "suite green") if not blocks else ("INCONCLUSIVE", "rc 0 with a failure block")
+    if real:
+        return "KILLED", f"{len(real)} non-timeout failure(s)"
+    if blocks:
+        return "INCONCLUSIVE", f"only timeout failures ({len(blocks)}): host load, not the mutant"
+    return "INCONCLUSIVE", f"rc {rc} with no failure block"
+
+
+def run_outcome(o: dict) -> str:
+    """One suite result as KILLED / TIMEOUT / SURVIVED / NORUN for the timeout confirmation (round 6b)."""
+    if o["class"] in ("KILLED", "SURVIVED"):
+        return o["class"]
+    return "TIMEOUT" if o["class_why"].startswith("only timeout failures") else "NORUN"
+
+
+def confirm_decision(mutant: list, control: list) -> tuple[str, str]:
+    """Round 6b: a hang-type mutant is observable only as a timeout. Re-running just the timed-out tests,
+    interleaved control, mutant, control, mutant: KILLED only if the mutant failed (KILLED or TIMEOUT) both times
+    AND the unmutated control was GREEN both times; a mutant that passes once is SURVIVED; anything else
+    (a control hit by load, a run that never ran) stays INCONCLUSIVE."""
+    if len(mutant) != 2 or len(control) != 2:
+        return "INCONCLUSIVE", f"confirmation needs 2 mutant and 2 control runs, got {len(mutant)}/{len(control)}"
+    if "SURVIVED" in mutant:
+        return "SURVIVED", "the mutant passed the timed-out tests on a confirmation run"
+    if "NORUN" in mutant:
+        return "INCONCLUSIVE", "a confirmation run of the mutant never ran"
+    if control != ["GREEN", "GREEN"]:
+        return "INCONCLUSIVE", f"unmutated control not green in the same window: {control}"
+    return "KILLED", f"timeout kill confirmed: mutant {mutant}, unmutated control {control}"
+
+
+def baseline_status(rc, stderr: str) -> str:
+    """GREEN only when the suite ran to its end and printed OK (round 6b)."""
+    lines = [ln.strip() for ln in stderr.splitlines()]
+    ok = any(ln == "OK" or ln.startswith("OK (") for ln in lines)
+    return "GREEN" if rc == 0 and any(ln.startswith("Ran ") for ln in lines) and ok else "RED"
+
+
+def _suite(d: pathlib.Path, sandbox: list[str], select=()) -> dict:
     t0 = time.time()
+    sel = [x for t in select for x in ("-k", t)]  # round 6b: confirmation re-runs only the named tests
     # N2/N12: umask 022 so a mode mutant (0o777 / 0o644) is observable; the code under test must set modes itself
-    r = subprocess.run([*sandbox, "env", "PYTHONDONTWRITEBYTECODE=1", sys.executable, "-W", "ignore",
-                        "-m", "unittest", *SUITES], cwd=d, capture_output=True, text=True, timeout=1800,
-                       check=False, umask=0o022)
-    failed = [ln.split(" (")[0].split(": ", 1)[-1] for ln in r.stderr.splitlines() if ln.startswith(("FAIL:", "ERROR:"))]
-    ran = next((ln for ln in r.stderr.splitlines() if ln.startswith("Ran ")), "Ran ?")
-    return {"rc": r.returncode, "failed": failed, "ran": ran, "tail": (r.stderr.strip().splitlines() or ["?"])[-1],
-            "secs": round(time.time() - t0, 1)}
+    try:
+        r = subprocess.run([*sandbox, "env", "PYTHONDONTWRITEBYTECODE=1", sys.executable, "-W", "ignore",
+                            "-m", "unittest", *(["-f"] if FAILFAST and not select else []), *sel, *SUITES], cwd=d, capture_output=True,
+                           text=True, timeout=SUITE_WALL_S, check=False, umask=0o022)
+        rc, err = r.returncode, r.stderr
+    except subprocess.TimeoutExpired as e:  # round 6b: never abort the whole run; this run is INCONCLUSIVE
+        rc, err = None, (e.stderr or b"").decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
+    failed = [ln.split(" (")[0].split(": ", 1)[-1] for ln in err.splitlines() if ln.startswith(("FAIL:", "ERROR:"))]
+    ran = next((ln for ln in err.splitlines() if ln.startswith("Ran ")), "Ran ?")
+    status, why = classify(rc, err)
+    return {"rc": rc, "failed": failed, "ran": ran, "tail": (err.strip().splitlines() or ["?"])[-1],
+            "secs": round(time.time() - t0, 1), "class": status, "class_why": why,
+            "green": baseline_status(rc, err) == "GREEN"}
 
 
 def baseline(workdir: pathlib.Path, sandbox: list[str], tag: str) -> dict:
+    global FAILFAST
     d = workdir / f"baseline_{tag}"
     _copy_tree(d)
-    out = _suite(d, sandbox)
-    out["status"] = "GREEN" if out["rc"] == 0 else "RED"
+    ff, FAILFAST = FAILFAST, False  # a baseline is never cut short: GREEN means every test ran and passed
+    try:
+        out = _suite(d, sandbox)
+    finally:
+        FAILFAST = ff
+    out["status"] = "GREEN" if out["green"] else "RED"
     shutil.rmtree(d, ignore_errors=True)
     print(f"BASELINE_{tag}", json.dumps(out), flush=True)
     return out
@@ -350,6 +537,13 @@ def baseline(workdir: pathlib.Path, sandbox: list[str], tag: str) -> dict:
 # Mutants argued EQUIVALENT (the mutated program behaves the same for every input the tools accept). A survivor
 # listed here is reported "EQUIVALENT", never counted as killed and never hidden; a listed mutant that dies is KILLED.
 EQUIVALENT = {
+    "RW02": ("json.dumps(v, ensure_ascii=False) escapes only the quote, the backslash and the control characters "
+             "(U+0000..U+001F, as \\b \\f \\n \\r \\t or \\u00XX) and leaves every other character as is; each of those "
+             "spellings is already a per-character alternative of the matcher (_JSON_ESC, \\uXXXX, the raw character; "
+             "IGNORECASE), so the whole-string form is matched without the removed line. Round 6 check: 3000 random "
+             "secrets over control characters, quote, backslash, slash, non-ASCII, astral and U+2028 characters, "
+             "0 misses with the line removed; control needle: with the per-character alternatives cut to the raw "
+             "character the same check misses (the instrument can see a miss)"),
     "R14": ("live_env_refusals() refuses LH_FAKE_NOW_UTC in live mode before the `fake and not hermetic` branch "
             "can be reached, so the inner check is unreachable in live mode; the outer layer is mutant B11 (killed)"),
     "B24": ("_private_fd() fchmods any group/other bits away right after os.open and before anything is written, so "
@@ -372,7 +566,7 @@ def one(workdir: pathlib.Path, sandbox: list[str], m) -> tuple[str, dict]:
     else:
         p.write_text(src.replace(old, new))
         o = _suite(d, sandbox)
-        res = {"desc": desc, "status": "KILLED" if o["rc"] != 0 else "SURVIVED", "tail": o["tail"],
+        res = {"desc": desc, "status": o["class"], "why": o["class_why"], "tail": o["tail"],
                "killed_by": o["failed"][:6], "secs": o["secs"]}
         if res["status"] == "SURVIVED" and mid in EQUIVALENT:
             res["status"] = "EQUIVALENT"
@@ -384,8 +578,33 @@ def one(workdir: pathlib.Path, sandbox: list[str], m) -> tuple[str, dict]:
     return mid, res
 
 
-def run(workdir: pathlib.Path, sandbox: list[str], only: set[str], jobs: int) -> dict:
-    todo = [m for m in MUT if not only or m[0] in only]
+def confirm_one(workdir: pathlib.Path, sandbox: list[str], m, tests) -> tuple[str, dict]:
+    """Round 6b: interleaved control, mutant, control, mutant runs of only `tests`; see confirm_decision()."""
+    mid, f, old, new, desc, _orig = m
+    ctl, mut = workdir / f"c_{mid}_control", workdir / f"c_{mid}_mutant"
+    _copy_tree(ctl)
+    _copy_tree(mut)
+    p = mut / f
+    src = p.read_text()
+    if src.count(old) != 1:
+        return mid, {"desc": desc, "status": f"INVALID (needle count {src.count(old)})"}
+    p.write_text(src.replace(old, new))
+    runs = []
+    for d in (ctl, mut, ctl, mut):
+        runs.append(_suite(d, sandbox, select=tests))
+    control = ["GREEN" if r["green"] else "RED" for r in runs[0::2]]  # a selection matching 0 tests is RED (rc 5)
+    mutant = [run_outcome(r) for r in runs[1::2]]
+    st, why = confirm_decision(mutant, control)
+    for d in (ctl, mut):
+        shutil.rmtree(d, ignore_errors=True)
+    res = {"desc": desc, "status": st, "why": why, "confirm_tests": list(tests),
+           "confirm_runs": [{k: r[k] for k in ("class", "class_why", "ran", "secs", "failed")} for r in runs]}
+    print(mid, json.dumps(res), flush=True)
+    return mid, res
+
+
+def run(workdir: pathlib.Path, sandbox: list[str], only: set[str], jobs: int, extra=()) -> dict:
+    todo = [m for m in [*MUT, *extra] if not only or m[0] in only]
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
         return dict(ex.map(lambda m: one(workdir, sandbox, m), todo))
 
@@ -396,8 +615,23 @@ def main() -> int:
     ap.add_argument("--sandbox", default="")
     ap.add_argument("--out")
     ap.add_argument("--jobs", type=int, default=1, help="mutants run in parallel (each in its own copy)")
+    ap.add_argument("--extra", help="JSON list of further mutants")
+    ap.add_argument("--suites", help="comma list of test modules (default: all live-harness suites)")
+    ap.add_argument("--failfast", action="store_true",
+                    help="stop each MUTANT run at its first failure (a kill needs one failure; baselines run in full)")
+    ap.add_argument("--confirm", help="round 6b: results JSON of an earlier run; re-run only its timeout-only "
+                                      "INCONCLUSIVE mutants against an interleaved unmutated control")
     ap.add_argument("ids", nargs="*")
     a = ap.parse_args()
+    extra = [tuple(m) for m in json.loads(pathlib.Path(a.extra).read_text())] if a.extra else []
+    ids = [m[0] for m in [*MUT, *extra]]
+    if len(set(ids)) != len(ids):
+        print("refused: duplicate mutant ids", file=sys.stderr)
+        return 64
+    global FAILFAST
+    FAILFAST = a.failfast
+    if a.suites:
+        SUITES[:] = [x for x in a.suites.split(",") if x]
     wd = pathlib.Path(a.workdir).resolve()
     if wd == REPO or REPO in wd.parents:
         print("refused: --workdir must be outside the repository", file=sys.stderr)
@@ -413,9 +647,18 @@ def main() -> int:
     if before["status"] != "GREEN":
         print("refused: the baseline before the mutants is RED; no mutant result is meaningful", file=sys.stderr)
         return 2
-    res = run(wd, sb, set(a.ids), a.jobs)
+    if a.confirm:
+        prev = json.loads(pathlib.Path(a.confirm).read_text())["mutants"]
+        defs = {m[0]: m for m in [*MUT, *extra]}
+        todo = [(defs[k], v["killed_by"]) for k, v in prev.items()
+                if v.get("status") == "INCONCLUSIVE" and str(v.get("why", "")).startswith("only timeout failures")
+                and k in defs and (not a.ids or k in a.ids)]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+            res = dict(ex.map(lambda mt: confirm_one(wd, sb, *mt), todo))
+    else:
+        res = run(wd, sb, set(a.ids), a.jobs, extra)
     after = baseline(wd, sb, "after")
-    out = {"baseline_before": before, "baseline_after": after, "mutants": res}
+    out = {"suites": list(SUITES), "failfast": FAILFAST, "baseline_before": before, "baseline_after": after, "mutants": res}
     if a.out:
         pathlib.Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
     if after["status"] != "GREEN":

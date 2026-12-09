@@ -105,6 +105,10 @@ def _curl_quote(v: str) -> str:
     return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+# F-1 (round 6): the provider-controlled iteration fields that are later hashed, joined or used as evidence ids
+PROVIDER_STR_FIELDS = ("error_type", "response_id", "text")
+
+
 def probe(curl: str, url: str, model: str, headers: dict, timeout: float, env: dict) -> dict:
     body = json.dumps({"model": model, "max_tokens": PROJECTED_OUT, "messages": [{"role": "user", "content": "Say OK"}]})
     # N9: -q FIRST, so ~/.curlrc / CURL_HOME (proxies, extra headers, trace files with the token) never apply
@@ -115,7 +119,7 @@ def probe(curl: str, url: str, model: str, headers: dict, timeout: float, env: d
     t0, started = time.time(), G.iso(G.utcnow())
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                             start_new_session=True, env=env)
+                             encoding="utf-8", errors="replace", start_new_session=True, env=env)
         STATE["current"] = p
         try:
             raw, err = p.communicate(input=cfg, timeout=timeout + 10)
@@ -266,32 +270,51 @@ def run() -> int:
                 stopped.add(agent)
                 stop_reason = str(e)
                 break
-            it = probe(s["curl"], url, model, hdrs, timeout, s["env"])
-            if not G.pin_unchanged(s["curl_pin"]):
-                it["curl_changed"] = True
+            # Round 6 (F-1): the ONE post-reservation envelope. Any fault after the reservation is recorded on the
+            # iteration as post_call_error (verdict BLIND); the settle runs in `finally`, exactly once.
+            it = {"http": "000", "error_type": None, "text": None, "remote": None}
+            u = None
             try:
-                u = G.usage_tokens(it.get("usage"))
-            except G.GuardRefused as e:
-                u, it["cost_error"] = None, str(e)
-            st = G.settle_usage(ledger, prices, cid, model, u)  # P2: the one never-raising settle path
-            it["charged_usd"], it["settle_basis"], it["settled"] = st["charged_usd"], st["basis"], st["settled"]
-            if st["cost_error"]:
-                it["cost_error"] = st["cost_error"]
-            if STATE["cancelled"]:
-                it["cancelled"] = STATE["cancelled"]
-            iters.append(it)
-            rm = it.get("reported_model")
-            if rm:
+                it = probe(s["curl"], url, model, hdrs, timeout, s["env"])
+                if not G.pin_unchanged(s["curl_pin"]):
+                    it["curl_changed"] = True
+                rm = it.get("reported_model")
+                if rm is not None and not isinstance(rm, str):
+                    raise TypeError(f"reported model is a {type(rm).__name__}, not a string")
+                for fk in PROVIDER_STR_FIELDS:  # F-1: every provider-controlled field later hashed/joined is a str
+                    fv = it.get(fk)
+                    if fv is not None and not isinstance(fv, str):
+                        raise TypeError(f"provider field {fk} is a {type(fv).__name__}, not a string")
                 try:
-                    G.require_cheap(rm, cfg.approved[agent])
-                except G.GuardRefused:
-                    stopped.add(agent)
-                    it["cost_tier_violation"] = rm
+                    u = G.usage_tokens(it.get("usage"))
+                except G.GuardRefused as e:
+                    u, it["cost_error"] = None, str(e)
+                if rm:
+                    try:
+                        G.require_cheap(rm, cfg.approved[agent])
+                    except G.GuardRefused:
+                        stopped.add(agent)
+                        it["cost_tier_violation"] = rm
+            except Exception as e:  # noqa: BLE001 — never a crash between a sent call and its settle
+                it["post_call_error"] = f"{type(e).__name__}: {G.redact(str(e))[:300]}"
+                stopped.add(agent)
+                for fk in PROVIDER_STR_FIELDS + ("reported_model",):  # F-1: never leave a poisoned value behind
+                    fv = it.get(fk)
+                    if fv is not None and not isinstance(fv, str):
+                        it[fk] = f"<non-string {type(fv).__name__}>"
+            finally:
+                st = G.settle_usage(ledger, prices, cid, model, u)  # P2: the one never-raising settle path
+                it["charged_usd"], it["settle_basis"], it["settled"] = st["charged_usd"], st["basis"], st["settled"]
+                if st["cost_error"]:
+                    it["cost_error"] = st["cost_error"]
+                if STATE["cancelled"]:
+                    it["cancelled"] = STATE["cancelled"]
+                iters.append(it)
         if not iters:
             refused.append({"provider": agent, "model": model, "verdict": "REFUSED", "reason": stop_reason or "no request"})
             continue
-        codes = [i["http"] for i in iters]
-        errs = [i["error_type"] for i in iters]
+        codes = [str(i.get("http")) for i in iters]
+        errs = [i.get("error_type") for i in iters]
         deterministic = len(set(codes)) == 1 and len(set(errs)) == 1
 
         def ident_ok(it, expected=expected):
@@ -303,7 +326,9 @@ def run() -> int:
             return bool(proxy_ident and ip.startswith("127.") and proxy_ident.get("exe_sha256") in cfg.registered_proxies)
 
         identity = all(ident_ok(i) for i in iters)
-        if any(i.get("cost_tier_violation") for i in iters):
+        if any(i.get("post_call_error") for i in iters):
+            verdict = "BLIND"  # F-1: a fault after a sent call; settled and recorded, never a crash
+        elif any(i.get("cost_tier_violation") for i in iters):
             verdict = "FAIL_COST_TIER"
         elif any(i.get("cancelled") for i in iters):
             verdict = "CANCELLED"
@@ -321,12 +346,12 @@ def run() -> int:
             verdict = "FAIL"
         rec = {"provider": agent, "model": model, "url": url, "n": len(iters), "planned_n": planned_n,
                "codes": codes, "deterministic": deterministic, "verdict": verdict, "stop_reason": stop_reason,
-               "error_type": iters[0]["error_type"], "text": iters[0]["text"], "iterations": iters,
+               "error_type": iters[0].get("error_type"), "text": iters[0].get("text"), "iterations": iters,
                "expected_endpoint_ips": sorted(expected), "identity_ok": identity,
                "proxy_listener": proxy_ident if agent == "claude" else None}
         records.append(rec)
-        rows.append((agent, model, verdict, "/".join(codes), str(deterministic), iters[0]["error_type"] or "-",
-                     G.redact(iters[0]["text"] or "")[:24]))  # R5/Q3: redact BEFORE truncating
+        rows.append((agent, model, verdict, "/".join(codes), str(deterministic), str(iters[0].get("error_type") or "-"),
+                     G.redact(str(iters[0].get("text") or ""))[:24]))  # R5/Q3: redact BEFORE truncating
         print(f"  {agent:8s} {model:30s} {verdict:14s} codes={'/'.join(codes):12s} remote={iters[0].get('remote')}")
     for r in refused:
         print(f"  {r['provider']:8s} {r.get('model', '-'):30s} {r['verdict']:17s} {r['reason']}")
@@ -345,7 +370,7 @@ def run() -> int:
     vs = [r[2] for r in rows]
     if any(v.startswith("FAIL") for v in vs):
         return 1
-    if any(r["verdict"] == "BLIND" for r in refused):
+    if any(v == "BLIND" for v in vs) or any(r["verdict"] == "BLIND" for r in refused):
         return 2
     if STATE["cancelled"] or not vs or any(r["verdict"] in ("REFUSED", "CANCELLED") for r in refused) \
             or any(v != "PASS" for v in vs):

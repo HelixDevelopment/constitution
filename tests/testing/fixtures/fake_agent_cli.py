@@ -6,10 +6,13 @@ Nothing produced by it is evidence that any real agent, provider or model works.
 the only socket it opens is to a loopback listener the test itself created (FAKE_CONNECT_PORT).
 
 Env: FAKE_AGENT (pi|opencode|kimi|claude), FAKE_MODE (good|wrong|quota|expensive|noident|nomodel|sleep|leak|nohelp|
-bigusage|hugeusage), FAKE_MODEL, FAKE_MARKER (file appended one line per invocation, with the NAMES of the environment
+bigusage|hugeusage|badutf8|wiredir), FAKE_MODEL, FAKE_MARKER (file appended one line per invocation, with the NAMES of the environment
 variables it received), FAKE_CONNECT_PORT, FAKE_KIMI_HOME, FAKE_HELP_SLEEP, FAKE_LEAK_API_KEY, FAKE_CLOCK_FILE with
 FAKE_ADVANCE_S / FAKE_HELP_ADVANCE_S (seconds appended to the harness's deterministic fake clock by a call / by the
-help preflight; P10: no test depends on real elapsed time).
+help preflight; P10: no test depends on real elapsed time). Round 6: FAKE_MODE=badutf8 writes an invalid UTF-8
+byte to stdout; FAKE_MODE=wiredir (kimi) leaves a DIRECTORY where the wire log file is expected (a real read fault
+after the call); FAKE_STDERR_PAD appends that many 'y' characters to stderr after the leak line; FAKE_PI_TEXT replaces
+pi's answer text.
 """
 import json
 import os
@@ -48,7 +51,9 @@ port = os.environ.get("FAKE_CONNECT_PORT")
 sock = socket.create_connection(("127.0.0.1", int(port))) if port else None
 if mode == "sleep":
     time.sleep(30)
-time.sleep(0.4 + float(os.environ.get("FAKE_SLEEP", "0")))  # keep the socket open for the sampler
+# keep the socket open long enough for the harness's 0.1 s /proc sampler. Round 6: 0.4 s was missed under a host
+# load of ~70 on 16 cores (two baseline failures at f22ce7d3, "no observed endpoint"); 1.5 s when a socket is held.
+time.sleep((1.5 if sock else 0.4) + float(os.environ.get("FAKE_SLEEP", "0")))
 advance_clock("FAKE_ADVANCE_S")
 
 answer = "43" if mode == "wrong" else "42"
@@ -58,6 +63,13 @@ usage = {"input_tokens": big or 1200, "output_tokens": 3}
 ident = mode != "noident"
 if mode == "leak":
     print("debug token " + os.environ.get("FAKE_LEAK_API_KEY", ""), file=sys.stderr)
+    pad = int(os.environ.get("FAKE_STDERR_PAD", "0"))
+    if pad:
+        sys.stderr.write("y" * pad)
+if mode == "badutf8":
+    sys.stdout.flush()
+    sys.stdout.buffer.write(b"\xff\xfe not utf-8\n")
+    sys.stdout.buffer.flush()
 
 
 def out(o):
@@ -80,7 +92,10 @@ if agent == "kimi":
     lines.append({"type": "turn.ended", "requestId": "req-k1" if ident else None, "reason": "end_turn"})
     if not ident:
         lines = [{"type": "turn.ended", "reason": "end_turn"}]
-    (wd / "wire.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    if mode == "wiredir":
+        (wd / "wire.jsonl").mkdir()
+    else:
+        (wd / "wire.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n")
     out({"role": "assistant", "content": answer})
 elif agent == "claude":
     out({"type": "system", "subtype": "init", "session_id": "s1", "model": rmodel,
@@ -94,7 +109,7 @@ elif agent == "opencode":
     out({"type": "step_finish", "part": {"type": "step-finish", "tokens": {"input": 900, "output": 2},
                                          "modelID": rmodel if ident else None, "id": "prt_1" if ident else None}})
 else:  # pi
-    msg = {"role": "assistant", "content": [{"type": "text", "text": answer}],
+    msg = {"role": "assistant", "content": [{"type": "text", "text": os.environ.get("FAKE_PI_TEXT", answer)}],
            "usage": {"input": big or 1000, "output": 2}}
     if ident:
         msg.update({"model": rmodel, "provider": "fakeprov", "responseId": "resp_1"})

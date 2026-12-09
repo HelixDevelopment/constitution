@@ -341,10 +341,12 @@ class RedactionClassTests(unittest.TestCase):
         doc = {"usage": 92000000000123}
         self.assertEqual(json.loads(self.dump(doc, {"AUTH_FIXTURE": "2000000000"})), doc)
 
-    def test_key_never_rewritten(self):
+    def test_key_holding_a_secret_is_replaced_never_refused(self):  # round 6 (F-1): the contract changed
         doc = {"verdict": "FAIL", "verdict_x": 1}
-        with self.assertRaises(G.GuardRefused):  # refusing is the contract; renaming/merging keys is not
-            self.dump(doc, {"SESSION_FIELD": "verdict"})
+        out = json.loads(self.dump(doc, {"SESSION_FIELD": "verdict"}))
+        self.assertNotIn("_redaction_failed", out)
+        self.assertFalse(any("verdict" in k for k in out), out)  # no key spells the secret
+        self.assertEqual(sorted(out.values(), key=str), sorted(["FAIL", 1], key=str))  # values kept, keys distinct
 
     def test_shape_rule_never_touches_non_strings(self):
         for doc in ({"max_token": 4096}, {"access": True, "secret": None}, {"refresh": [1, 2]}):
@@ -382,9 +384,10 @@ class RedactionClassTests(unittest.TestCase):
         self.assertNotIn("needleSecretValue123", out["stderr"])
 
     def test_a_secret_surviving_serialisation_fails_closed(self):  # the post-serialisation re-check is load-bearing
-        with mock.patch.object(G, "redact_obj", lambda o, env=None: o):
-            with self.assertRaises(G.GuardRefused):
-                self.dump({"stderr": "key needleSecretValue123"}, {"X_API_KEY": "needleSecretValue123"})
+        with mock.patch.object(G, "redact_obj", lambda o, env=None: o):  # round 6: fail closed WITHOUT raising
+            out = self.dump({"stderr": "key needleSecretValue123"}, {"X_API_KEY": "needleSecretValue123"})
+        self.assertNotIn("needleSecretValue123", out)
+        self.assertIn("_redaction_failed", json.loads(out))
 
     def test_every_credential_name_class_is_redacted(self):  # RV08: not only *KEY*
         for name in ("A_KEY", "A_TOKEN", "A_SECRET", "A_PASSWORD", "A_PASSWD", "A_CREDENTIAL", "A_AUTH",

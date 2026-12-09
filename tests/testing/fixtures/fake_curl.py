@@ -8,7 +8,9 @@ Env: FAKE_MARKER (jsonl file), FAKE_REPORT_MODEL, FAKE_PORT (printed as the remo
 (default 127.0.0.1), FAKE_SLEEP (seconds before answering), FAKE_NO_USAGE (1 = no usage object), FAKE_IN_TOK_COUNT,
 FAKE_CLOCK_FILE + FAKE_ADVANCE_S (seconds appended to the matrix's deterministic fake clock per request, P10),
 FAKE_TOUCH_SELF=1 (R5/RV07: change this file's metadata during the request and restore its mtime, so only the
-inode change time differs: the matrix must see the executed curl as changed).
+inode change time differs: the matrix must see the executed curl as changed). Round 6: FAKE_TEXT replaces the
+answer text; FAKE_REPORT_MODEL_JSON (a JSON value) replaces the reported model with a non-string value;
+FAKE_BODY_PATCH_JSON (a JSON object) is merged over the answer body (provider-controlled field types).
 """
 import json
 import os
@@ -30,7 +32,11 @@ if os.environ.get("FAKE_TOUCH_SELF") == "1":
     os.utime(__file__, ns=(_st.st_atime_ns, _st.st_mtime_ns + 1_000_000_000))
     os.utime(__file__, ns=(_st.st_atime_ns, _st.st_mtime_ns))  # content and mtime as before; ctime moved
 rm = os.environ.get("FAKE_REPORT_MODEL") or body["model"]
-out = {"id": "msg_fake1", "model": rm, "content": [{"type": "text", "text": "OK"}]}
+if os.environ.get("FAKE_REPORT_MODEL_JSON"):
+    rm = json.loads(os.environ["FAKE_REPORT_MODEL_JSON"])
+out = {"id": "msg_fake1", "model": rm, "content": [{"type": "text", "text": os.environ.get("FAKE_TEXT", "OK")}]}
+if os.environ.get("FAKE_BODY_PATCH_JSON"):
+    out.update(json.loads(os.environ["FAKE_BODY_PATCH_JSON"]))
 if os.environ.get("FAKE_NO_USAGE") != "1":
     out["usage"] = {"input_tokens": int(os.environ.get("FAKE_IN_TOK_COUNT", "10")), "output_tokens": 1}
 print(json.dumps(out))

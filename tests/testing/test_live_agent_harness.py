@@ -601,7 +601,8 @@ class Round3Tests(HarnessCase):
                 return p
             H.subprocess.Popen = popen_then_signal
             t0 = time.time()
-            rec, _ = run.call("pi", spec, 1, b, argv, "fake-model-flash", sd)
+            rec = run.base_record("pi", spec, 1, argv, "fake-model-flash", sd)  # round 6 (F-1): record built first
+            run.call("pi", spec, 1, b, argv, "fake-model-flash", sd, rec)
             return rec, time.time() - t0, run
         rec, elapsed, run = self._inproc(self.env(FAKE_AGENT="pi", FAKE_MODE="sleep", LH_CALL_TIMEOUT="30"), body)
         self.assertEqual(rec["outcome"], "CANCELLED")
@@ -616,7 +617,8 @@ class Round3Tests(HarnessCase):
             started = []
             H.subprocess.Popen = lambda *a, **kw: started.append(a) or (_ for _ in ()).throw(AssertionError("Popen"))
             run.cancelled = "SIGTERM"
-            rec, _ = run.call("pi", spec, 1, b, argv, "fake-model-flash", sd)
+            rec = run.base_record("pi", spec, 1, argv, "fake-model-flash", sd)  # round 6 (F-1): record built first
+            run.call("pi", spec, 1, b, argv, "fake-model-flash", sd, rec)
             return rec, started
         rec, started = self._inproc(self.env(FAKE_AGENT="pi"), body)
         self.assertEqual(rec["outcome"], "CANCELLED")
@@ -650,7 +652,9 @@ class Round3Tests(HarnessCase):
         def body(H, run):
             spec, b, argv = self._prep(run)
             run.file_pins["pi"] = dict(run.file_pins["pi"], sha256="0" * 64)  # simulate a swap after hashing
-            rec, err = run.call("pi", spec, 1, b, argv, "fake-model-flash", run.scratch_dir("pi", 1))
+            sd = run.scratch_dir("pi", 1)
+            rec = run.base_record("pi", spec, 1, argv, "fake-model-flash", sd)  # round 6 (F-1)
+            err = run.call("pi", spec, 1, b, argv, "fake-model-flash", sd, rec)
             return rec, run.evaluate("pi", rec, err, {"127.0.0.1"})
         rec, (v, why) = self._inproc(self.env(FAKE_AGENT="pi"), body)
         self.assertIn("changed", rec.get("binary_changed", ""))

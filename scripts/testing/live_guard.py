@@ -49,6 +49,7 @@ Classification: universal (§11.4.17); window, caps, prices, providers are consu
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import decimal
 import fcntl
@@ -66,6 +67,7 @@ import stat
 import subprocess
 import threading
 import time
+import urllib.parse
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 POLICY_LIB = REPO / "scripts/lib/model_cost_policy.sh"
@@ -96,8 +98,20 @@ INTERPRETER_RX = re.compile(r"^(node|nodejs|python[0-9.]*|bash|sh|dash|zsh|perl|
 # R5 (class-wide, fail closed): the ONLY interpreter options skipped while looking for the script. Each takes no
 # argument and cannot change WHICH file runs. Any other option before the script (it may take an argument that
 # is a file, preload a module, or change the program) makes the script unidentifiable: the holder is refused.
-SAFE_INTERPRETER_FLAGS = frozenset({"-I", "-B", "-s", "-S", "-u", "-q", "-O", "-OO", "--no-warnings",
-                                    "--no-deprecation", "--enable-source-maps"})
+# Round 6 (F-6): the safe set is PER INTERPRETER FAMILY. `-s`/`-S` are harmless to python but make bash/sh read
+# the program from stdin and perl/ruby search PATH for the script; a family with no entry skips no option at all.
+SAFE_INTERPRETER_FLAGS = {"python": frozenset({"-I", "-B", "-s", "-S", "-u", "-q", "-O", "-OO"}),
+                          "node": frozenset({"--no-warnings", "--no-deprecation", "--enable-source-maps"})}
+
+
+def interpreter_family(exe) -> str:
+    """'python' for python*, 'node' for node/nodejs, else the basename itself (a family with no safe flags)."""
+    base = os.path.basename(os.path.realpath(exe)) if exe else ""
+    if re.fullmatch(r"python[0-9.]*", base):
+        return "python"
+    if base in ("node", "nodejs"):
+        return "node"
+    return base
 # Operator decision (option A, round 5): PASS only when the process holding the provider socket is the agent's
 # OWN pinned binary. An interpreter-held agent (pi runs under node) is capped at PROVISIONAL until a release-tree
 # manifest pin exists (owed): an attested interpreter running a pinned entry script does not prove the modules it
@@ -363,9 +377,13 @@ class WindowConfig:
                     raise GuardRefused(f"window config: child_credential_env.{a} may not pass {x}")
                 if a != "claude" and (x.startswith("ANTHROPIC_") or x.startswith("CLAUDE")):
                     raise GuardRefused(f"window config: child_credential_env.{a} may not pass {x} (Claude route)")
-                if not _CRED_NAME.search(x):  # R5: an allowlist of CREDENTIAL names, never a general env pass-through
-                    raise GuardRefused(f"window config: child_credential_env.{a} entry {x} is not a credential-"
-                                       "shaped name (KEY/TOKEN/SECRET/PASSWORD/CREDENTIAL/AUTH/...)")
+                if not CHILD_CRED_NAME.fullmatch(x) or x.startswith(CHILD_CRED_DENY):
+                    # round 6 (F-3): an allowlist of names that END in a credential suffix, minus every prefix that
+                    # changes what the child runs or trusts (NODE_TLS_REJECT_UNAUTHORIZED, SSLKEYLOGFILE,
+                    # SSH_AUTH_SOCK, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY all matched the round-5 substring test)
+                    raise GuardRefused(f"window config: child_credential_env.{a} entry {x} is not a credential "
+                                       "name (<SERVICE>_API_KEY / _TOKEN / _SECRET / _PASSWORD ...; behaviour-"
+                                       "changing prefixes are refused)")
             self.child_credential_env[a] = list(names)
         ad = d.get("anchor_dir")
         if hermetic:
@@ -860,6 +878,8 @@ def require_cheap(model: str, approved, policy_lib=POLICY_LIB) -> str:
         raise TierRefused("HELIX_ALLOW_EXPENSIVE_MODELS=1 is set; this window is cheap-tier only: unset it")
     if not model:
         raise TierRefused("empty model id")
+    if not isinstance(model, str):  # round 6: a non-string reported model is refused, never an AttributeError
+        raise TierRefused(f"model id is a {type(model).__name__}, not a string")
     if "fable" in model.lower():
         raise TierRefused(f"model {model!r}: fable is never permitted (§11.4.209/§11.4.231/§11.4.301)")
     if not approved_match(model, approved):
@@ -903,6 +923,12 @@ def claude_gate(env=None):
 
 
 HERMETIC_CHILD_PREFIXES = ("FAKE_",)
+# round 6 (F-3): the ONLY shape of a variable the window config may pass to a child
+CHILD_CRED_NAME = re.compile(r"[A-Z][A-Z0-9_]*_(API_KEY|KEY|TOKEN|ACCESS_TOKEN|AUTH_TOKEN|SECRET|SECRET_KEY|"
+                             r"PASSWORD|PASSWD|CREDENTIALS?)")
+CHILD_CRED_DENY = ("LD_", "NODE_", "NPM_", "SSL", "SSH_", "DBUS_", "XDG_", "XAUTH", "PYTHON", "PERL", "RUBY", "GIT_",
+                   "GPG", "GNUPG", "HTTP", "ALL_PROXY", "NO_PROXY", "CURL", "WGET", "BASH", "ENV", "LH_", "LM_",
+                   "LIVE_", "HELIX_", "FAKE_", "KRB5", "DOCKER_", "KUBE", "AWS_PROFILE", "AWS_CONFIG", "OPENSSL")
 HERMETIC_CHILD_NAMES = ("LIVE_CANARY_FILE",)
 
 
@@ -1043,13 +1069,14 @@ def holder_script_detail(e) -> tuple:
     cannot be identified: no cmdline, an inline program (`-c`/`-e`/`-m`/`--eval`/`-p`/`--print`/`-E`), an option
     that is not a known no-argument flag (fail closed), or no file argument."""
     argv = e.get("cmdline") or []
+    safe = SAFE_INTERPRETER_FLAGS.get(interpreter_family(e.get("exe") or (argv[0] if argv else "")), frozenset())
     for x in argv[1:]:
         if x in ("-c", "-e", "-m", "--eval", "-p", "--print", "-E"):
             return None, f"runs an inline program ({x})"
         if x == "--":
             continue
         if x.startswith("-"):
-            if x in SAFE_INTERPRETER_FLAGS:
+            if x in safe:
                 continue
             return None, f"has the unrecognised interpreter option {x} before its script (fail closed)"
         base = e.get("cwd") or "/"
@@ -1080,7 +1107,7 @@ def attest_holder(e, attested: dict, scripts=None, native=None) -> tuple[bool, s
         return False, f"socket holder {real} unreadable"
     if got != attested[real]:
         return False, f"socket holder {real} sha256 {got[:12]} differs from the pinned {attested[real][:12]}"
-    if native and real in native:
+    if native and real in native and not INTERPRETER_RX.match(os.path.basename(real)):  # F-7: never an interpreter
         if native[real] != got:
             return False, f"socket holder {real} sha256 {got[:12]} differs from the agent pin {native[real][:12]}"
         return True, f"socket holder {real} attested: the agent's own pinned binary"
@@ -1109,7 +1136,7 @@ def native_holder(endpoints, expected_ips: set, native) -> tuple[bool, str]:
         if endpoint_ip(e["remote"]) not in expected_ips or not e.get("exe") or not native:
             continue
         real = os.path.realpath(e["exe"])
-        if real not in native:
+        if real not in native or INTERPRETER_RX.match(os.path.basename(real)):  # F-7: an interpreter is never native
             continue
         try:
             if sha256_file(real) == native[real]:
@@ -1174,14 +1201,34 @@ def comparator_self_check(compare_fn=compare, expected="42"):
     return (not bad), {"cases": len(got), "mismatches": [{"input": s, "want": w, "got": g} for s, w, g in bad]}
 
 
-# ---------------------------------------------------------------- redaction (§11.4.10, F17)
+# ---------------------------------------------------------------- redaction (§11.4.10, F17; structural round 6)
+# Round 6 (structural replacement of the round-5 Q3 design, review F-1/F-2/F-8):
+#   * redaction NEVER raises. A dict key holding a secret is REPLACED by a unique marker; a document that cannot be
+#     proven clean after redaction is REPLACED by a marker document; free text that cannot be processed becomes a
+#     marker. Nothing half-safe is written and nothing raises between a sent call and its settle/record (F-1).
+#   * ONE matcher per secret set covers every spelling the evidence can hold (F-2): raw, JSON-escaped (ASCII and
+#     non-ASCII, one and two levels), \u / \x / %HH / hex / HTML-entity spellings per character, case-folded
+#     (IGNORECASE), base64 / URL-safe base64 at every byte alignment, with an optional line break between any two
+#     characters (a wrapped or split secret). A secret split across JSON leaves or NDJSON events is found on the
+#     concatenation of the string leaves, in document order.
+#   * desktop-session and socket-path variables are not credentials (F-8).
 _CRED_NAME = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION)", re.IGNORECASE)
+NON_SECRET_ENV = frozenset({"XDG_SESSION_TYPE", "XDG_SESSION_DESKTOP", "XDG_SESSION_CLASS", "XDG_SESSION_ID",
+                            "XDG_SESSION_PATH", "DESKTOP_SESSION", "GDMSESSION", "SESSION_MANAGER",
+                            "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY", "SSH_AUTH_SOCK", "GNOME_KEYRING_CONTROL",
+                            "KRB5CCNAME"})
 _SHAPES = [re.compile(p) for p in (
     r"sk-[A-Za-z0-9_\-]{8,}", r"(?i)bearer\s+[A-Za-z0-9._~+/=\-]+",
     r"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+",
     (r"(?i)(authorization|x-api-key|api[_-]?key|password|secret|token|access|refresh|access_token|refresh_token)"
      r"(\"?\s*[:=]\s*\"?)[^\s\",}]+"))]
 _REGISTERED: set = set()
+REDACTED_VALUE = "<REDACTED:value>"
+B64_MIN_FRAGMENT = 8   # a base64 fragment shorter than this is not matched (too many false hits)
+_BREAK = r"(?:\r?\n|\\r?\\n|\\n)?"  # an optional (real or JSON-escaped) line break between two characters
+_HTML_NAMED = {"&": ("&amp;",), "<": ("&lt;",), ">": ("&gt;",), '"': ("&quot;",), "'": ("&#39;", "&apos;")}
+_JSON_ESC = {'"': ('\\"', '\\\\\\"'), "\\": ("\\\\", "\\\\\\\\"), "/": ("\\/",), "\b": ("\\b",), "\f": ("\\f",),
+             "\n": ("\\n",), "\r": ("\\r",), "\t": ("\\t",)}
 
 
 def register_secret(value):
@@ -1191,59 +1238,220 @@ def register_secret(value):
 
 
 def _secret_values(env=None) -> set:
-    """The credential VALUES to remove: env values of credential-named variables, plus registered file secrets."""
+    """The credential VALUES to remove: env values of credential-named variables (minus NON_SECRET_ENV), plus
+    registered file secrets."""
     env = os.environ if env is None else env
-    return {v for k, v in env.items() if _CRED_NAME.search(k) and v and len(v) >= 6} | _REGISTERED
+    return {v for k, v in env.items()
+            if _CRED_NAME.search(k) and k not in NON_SECRET_ENV and v and len(v) >= 6} | _REGISTERED
+
+
+def _utf8(v: str) -> bytes:
+    for errors in ("surrogateescape", "surrogatepass", "replace"):
+        try:
+            return v.encode("utf-8", errors)
+        except UnicodeError:
+            continue
+    return b""
+
+
+def _char_alternatives(ch: str) -> list:
+    """Every spelling of ONE character that our evidence can hold (as regex alternatives)."""
+    cp = ord(ch)
+    b = _utf8(ch)
+    alts = {re.escape(ch), re.escape("".join(f"{x:02x}" for x in b)), re.escape("".join(f"%{x:02x}" for x in b)),
+            re.escape("".join(f"\\x{x:02x}" for x in b)), rf"&#0*{cp};", rf"&#x0*{cp:x};"}
+    if cp <= 0xFFFF:
+        alts.add(re.escape(f"\\u{cp:04x}"))
+    else:
+        hi, lo = 0xD800 + ((cp - 0x10000) >> 10), 0xDC00 + ((cp - 0x10000) & 0x3FF)
+        alts.add(re.escape(f"\\u{hi:04x}\\u{lo:04x}"))
+    alts |= {re.escape(x) for x in _HTML_NAMED.get(ch, ())}
+    alts |= {re.escape(x) for x in _JSON_ESC.get(ch, ())}
+    if ch == " ":
+        alts.add(re.escape("+"))
+    return sorted(alts, key=len, reverse=True)
+
+
+def _base64_fragments(v: str) -> set:
+    """The base64 text that MUST appear when v is base64-encoded inside any larger blob: for each of the 3 byte
+    alignments, the encoding of the longest 3-byte-aligned run of v (standard and URL-safe alphabets). Up to 2 bytes
+    at each end of v are encoded together with their neighbours and are NOT covered (honest limit)."""
+    b, out = _utf8(v), set()
+    for k in range(3):
+        seg = b[k:]
+        seg = seg[: len(seg) - len(seg) % 3]
+        e = base64.b64encode(seg).decode()
+        if len(e) >= B64_MIN_FRAGMENT:
+            out.add(e)
+            out.add(e.translate(str.maketrans("+/", "-_")))
+    return out
 
 
 def _secret_forms(vals) -> list:
-    """Each secret in every spelling it can take in our evidence: raw, and JSON-escaped with and without
-    ensure_ascii (a quote, backslash or non-ASCII character is escaped by json.dumps, so the raw form is absent
-    from serialised text while the secret is fully recoverable from it). Longest first."""
+    """Each secret's whole-string spellings: raw, JSON-escaped with and without ensure_ascii (one and two levels:
+    a quote, backslash or non-ASCII character is escaped by json.dumps, so the raw form is absent from serialised
+    text while the secret is fully recoverable from it), and its base64 fragments. Longest first."""
     forms = set()
     for v in vals:
         forms.add(v)
         forms.add(json.dumps(v)[1:-1])
         forms.add(json.dumps(v, ensure_ascii=False)[1:-1])
+        forms.add(json.dumps(json.dumps(v))[1:-1])
+        forms.add(json.dumps(json.dumps(v, ensure_ascii=False), ensure_ascii=False)[1:-1])
+        forms |= _base64_fragments(v)
     return sorted(forms, key=len, reverse=True)
+
+
+_MATCHER_CACHE: dict = {}
+
+
+def _secret_matcher(vals):
+    """ONE compiled, case-insensitive regex matching every spelling of every secret in `vals`, or None."""
+    key = frozenset(vals)
+    if not key:
+        return None
+    if key not in _MATCHER_CACHE:
+        parts = [_BREAK.join(re.escape(c) for c in f) for f in _secret_forms(key)]
+        parts += [_BREAK.join("(?:" + "|".join(_char_alternatives(c)) + ")" for c in v) for v in key]
+        _MATCHER_CACHE[key] = re.compile("|".join(sorted(parts, key=len, reverse=True)), re.IGNORECASE)
+    return _MATCHER_CACHE[key]
 
 
 def redact(text: str, env=None) -> str:
     """Redacts FREE TEXT (logs, stderr, a TSV cell). Structured data goes through redact_obj / dumps_redacted and
     NEVER through this function after serialisation: a substitution in serialised text can hit a number, a key,
-    a boolean or a list (R5/Q3: the round-4 FAKE_IN_TOKENS=2000000000 defect rewrote a number in matrix.json)."""
-    if not text:
+    a boolean or a list (R5/Q3). Never raises: text that cannot be processed is replaced by a marker."""
+    try:
+        if not text:
+            return text
+        if not isinstance(text, str):
+            text = text.decode("utf-8", "replace") if isinstance(text, (bytes, bytearray)) else str(text)
+        rx = _secret_matcher(_secret_values(env))
+        if rx is not None:
+            text = rx.sub(REDACTED_VALUE, text)
+        for shape in _SHAPES:
+            if shape.groups >= 2:
+                text = shape.sub(lambda m: m.group(1) + m.group(2) + "<REDACTED:shape>", text)
+            else:
+                text = shape.sub("<REDACTED:shape>", text)
         return text
-    for v in _secret_forms(_secret_values(env)):
-        text = text.replace(v, "<REDACTED:value>")
-    for rx in _SHAPES:
-        if rx.groups >= 2:
-            text = rx.sub(lambda m: m.group(1) + m.group(2) + "<REDACTED:shape>", text)
-        else:
-            text = rx.sub("<REDACTED:shape>", text)
-    return text
+    except Exception as e:  # noqa: BLE001 — F-1: redaction never raises; nothing unprocessed is returned
+        return f"<REDACTED:unredactable text ({type(e).__name__})>"
+
+
+def _jsonable(o):
+    """Normalise to plain JSON: str keys, finite numbers (a non-finite float becomes its name as a string), lists
+    for tuples/sets, str() for any other object. Never raises."""
+    if o is None or isinstance(o, (bool, int, str)):
+        return o
+    if isinstance(o, float):
+        return o if math.isfinite(o) else repr(o)
+    if isinstance(o, dict):
+        return {(k if isinstance(k, str) else str(k)): _jsonable(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple, set, frozenset)):
+        return [_jsonable(x) for x in (sorted(o, key=repr) if isinstance(o, (set, frozenset)) else o)]
+    if isinstance(o, (bytes, bytearray)):
+        return bytes(o).decode("utf-8", "replace")
+    return str(o)
+
+
+def _leaf_paths(o, path=()):
+    """(path, value) of every str VALUE leaf, in document order."""
+    if isinstance(o, str):
+        yield path, o
+    elif isinstance(o, dict):
+        for k, v in o.items():
+            yield from _leaf_paths(v, path + (k,))
+    elif isinstance(o, list):
+        for i, x in enumerate(o):
+            yield from _leaf_paths(x, path + (i,))
+
+
+def _set_path(o, path, value):
+    if not path:
+        return value
+    cur = o
+    for p in path[:-1]:
+        cur = cur[p]
+    cur[path[-1]] = value
+    return o
+
+
+def _redact_split(o, rx):
+    """A secret split across several string leaves (streamed deltas, NDJSON events): match on the concatenation of
+    the leaves in document order, and again on the concatenation of each group of leaves that share one key path
+    (list indices ignored: every event's "text"), so that interleaved fields ("type": "delta") cannot hide a split;
+    replace the covered part of every leaf a match spans."""
+    groups: dict = {}
+    for p, _s in _leaf_paths(o):
+        groups.setdefault(tuple(x for x in p if not isinstance(x, int)), []).append(p)
+    o = _redact_split_once(o, rx, None)
+    for paths in groups.values():
+        if len(paths) >= 2:
+            o = _redact_split_once(o, rx, set(paths))
+    return o
+
+
+def _redact_split_once(o, rx, only):
+    leaves = [(p, s) for p, s in _leaf_paths(o) if only is None or p in only]
+    if len(leaves) < 2:
+        return o
+    joined, starts, pos = [], [], 0
+    for _p, s in leaves:
+        starts.append(pos)
+        joined.append(s)
+        pos += len(s)
+    text = "".join(joined)
+    cuts: dict = {}
+    for m in rx.finditer(text):
+        for i, (_p, s) in enumerate(leaves):
+            a, b = max(m.start(), starts[i]), min(m.end(), starts[i] + len(s))
+            if a < b:
+                cuts.setdefault(i, []).append((a - starts[i], b - starts[i]))
+    for i, spans in cuts.items():
+        p, s = leaves[i]
+        out, last = [], 0
+        for a, b in sorted(spans):
+            if a >= last:
+                out.append(s[last:a] + "<REDACTED:split>")
+                last = b
+            else:
+                last = max(last, b)
+        out.append(s[last:])
+        o = _set_path(o, p, "".join(out))
+    return o
 
 
 def redact_obj(obj, env=None):
-    """R5/Q3 structure-aware redaction: only str leaves are redacted; numbers, booleans, None and the shape of the
-    document are never touched. A dict KEY that contains a secret is a refusal, not a rewrite (rewriting keys can
-    merge two keys into one and silently drop data)."""
-    vals = _secret_values(env)
+    """R5/Q3 + round 6: structure-aware redaction. Only str leaves (and keys) are redacted; numbers, booleans, None
+    and the shape of the document are never touched. A dict KEY that holds a secret is REPLACED by a unique marker
+    (`<REDACTED:key:N>`): no value is dropped and nothing raises (F-1). Never raises."""
+    try:
+        vals = _secret_values(env)
+        rx = _secret_matcher(vals)
 
-    def walk(o):
-        if isinstance(o, str):
-            return redact(o, env)
-        if isinstance(o, dict):
-            out = {}
-            for k, v in o.items():
-                if isinstance(k, str) and any(x in k for x in vals):
-                    raise GuardRefused("a JSON key contains a credential value; refusing to write the document")
-                out[k] = walk(v)
-            return out
-        if isinstance(o, (list, tuple)):
-            return [walk(x) for x in o]
-        return o
-    return walk(obj)
+        def walk(o):
+            if isinstance(o, str):
+                return redact(o, env)
+            if isinstance(o, dict):
+                out, n = {}, 0
+                for k, v in o.items():
+                    rk = redact(k, env)
+                    if rk != k:
+                        n += 1
+                        rk = f"<REDACTED:key:{n}>"
+                        while rk in o or rk in out:
+                            n += 1
+                            rk = f"<REDACTED:key:{n}>"
+                    out[rk] = walk(v)
+                return out
+            if isinstance(o, list):
+                return [walk(x) for x in o]
+            return o
+        red = walk(_jsonable(obj))
+        return _redact_split(red, rx) if rx is not None else red
+    except Exception as e:  # noqa: BLE001 — never raises
+        return {"_redaction_failed": f"{type(e).__name__}: the object could not be redacted and was not kept"}
 
 
 def _string_leaves(o):
@@ -1258,52 +1466,90 @@ def _string_leaves(o):
             yield from _string_leaves(x)
 
 
+def _unproven(kw, why: str) -> str:
+    safe = {k: v for k, v in kw.items() if k in ("indent", "sort_keys")}
+    return json.dumps({"_redaction_failed": why}, **safe)
+
+
 def dumps_redacted(obj, env=None, **kw) -> str:
-    """R5/Q3: redact the OBJECT, serialise it, then prove the result: it parses back to the redacted object, and no
-    secret appears in any DECODED string leaf or key (an escaped secret is still found; a number that merely equals
-    a credential-named value is not a leak). Any failure raises (fail closed, §11.4.252): a document is never
-    written half-safe."""
-    red = redact_obj(obj, env)
-    txt = json.dumps(red, **kw)
-    back = json.loads(txt)
-    if back != json.loads(json.dumps(red)):
-        raise GuardRefused("redacted document does not round-trip")
-    vals = _secret_values(env)
-    if any(v in leaf for leaf in _string_leaves(back) for v in vals):
-        raise GuardRefused("a credential value survived redaction; refusing to write the document")
-    return txt
+    """R5/Q3 + round 6: redact the OBJECT, serialise it, then prove the result: no spelling of any secret survives
+    in any DECODED string leaf or key, nor across the concatenation of the leaves. Never raises (F-1): a document
+    that cannot be proven clean is REPLACED by a marker document (fail closed, §11.4.252; nothing half-safe is
+    written)."""
+    try:
+        red = redact_obj(obj, env)
+        txt = json.dumps(red, allow_nan=False, **kw)
+        back = json.loads(txt)
+        rx = _secret_matcher(_secret_values(env))
+        if rx is not None and (any(rx.search(leaf) for leaf in _string_leaves(back))
+                               or rx.search("".join(s for _p, s in _leaf_paths(back)))):
+            return _unproven(kw, "a credential value survived redaction; the document was not written")
+        return txt
+    except Exception as e:  # noqa: BLE001 — never raises
+        return _unproven(kw, f"{type(e).__name__}: the document could not be serialised safely and was not written")
 
 
 def redact_ndjson(text: str, env=None) -> str:
     """Agent stdout is often a JSON-per-line stream: a line that parses to an object or list is redacted as a
-    structure (so it still parses afterwards); any other line is redacted as free text."""
-    out = []
-    for line in (text or "").split("\n"):
+    structure (so it still parses afterwards); any other line is redacted as free text. A secret split across
+    events is then found on the concatenation of all lines' string leaves (round 6). Never raises."""
+    try:
+        out = []
+        for line in (text or "").split("\n"):
+            try:
+                obj = json.loads(line) if line.strip() else None
+            except ValueError:
+                obj = None
+            if isinstance(obj, (dict, list)):
+                out.append(dumps_redacted(obj, env))
+            else:
+                out.append(redact(line, env))
+        return _redact_split_lines(out, env)
+    except Exception as e:  # noqa: BLE001 — never raises
+        return f"<REDACTED:unredactable stream ({type(e).__name__})>"
+
+
+def _redact_split_lines(lines: list, env) -> str:
+    """Cross-line pass of redact_ndjson: JSON lines contribute their string leaves, text lines themselves."""
+    rx = _secret_matcher(_secret_values(env))
+    if rx is None:
+        return "\n".join(lines)
+    units = []
+    for ln in lines:
         try:
-            obj = json.loads(line) if line.strip() else None
+            obj = json.loads(ln) if ln.strip() else None
         except ValueError:
             obj = None
-        if isinstance(obj, (dict, list)):
-            out.append(dumps_redacted(obj, env))
-        else:
-            out.append(redact(line, env))
-    return "\n".join(out)
+        units.append(["j", obj] if isinstance(obj, (dict, list)) else ["t", ln])
+    doc = [u[1] for u in units]
+    fixed = _redact_split(doc, rx)
+    res = []
+    for u, v in zip(units, fixed):
+        res.append(dumps_redacted(v, env) if u[0] == "j" else v)
+    return "\n".join(res)
 
 
 def redaction_self_check():
-    env = {"X_API_KEY": "needleSecretValue123", "FAKE_IN_TOKENS": "2000000000", "PATH": "/usr/bin"}
+    """Golden-good / golden-bad / control needles of the whole redaction path (§11.4.107(10)): every spelling is
+    removed, numbers and ordinary words are kept, a key holding a secret is replaced and nothing raises."""
+    sec = "needleSecretValue123"
+    env = {"X_API_KEY": sec, "FAKE_IN_TOKENS": "2000000000", "XDG_SESSION_TYPE": "wayland", "PATH": "/usr/bin"}
     s = ("a needleSecretValue123 b sk-ant-needle00000 c Bearer abc.def+/= d access=QWxhZGRpbjpvcGVu e "
-         "answer 42 /usr/bin")
+         "answer 42 /usr/bin wayland f " + base64.b64encode(b"zz" + sec.encode()).decode() + " g "
+         + urllib.parse.quote(sec.upper()) + " h " + sec[:9] + "\n" + sec[9:])
     out = redact(s, env)
-    ok = ("needleSecretValue123" not in out and "sk-ant-needle00000" not in out and "abc.def" not in out
-          and "QWxhZGRpbjpvcGVu" not in out and "answer 42" in out and "/usr/bin" in out)
+    ok = (sec not in out and sec.upper() not in out and "sk-ant-needle00000" not in out and "abc.def" not in out
+          and "QWxhZGRpbjpvcGVu" not in out and "answer 42" in out and "/usr/bin" in out and "wayland" in out
+          and sec[9:] not in out and base64.b64encode(sec.encode()[1:-1]).decode()[:8] not in out)
     # R5/Q3 structured control needles: a number equal to a credential-named value is untouched, a secret in a
-    # string leaf is removed, and the result still parses to the same shape
-    doc = {"tokens": 2000000000, "stderr": "key=needleSecretValue123", "ok": True}
+    # string leaf, in a key or split across leaves is removed, and the result still parses to the same shape
+    doc = {"tokens": 2000000000, "stderr": "key=needleSecretValue123", "ok": True, sec: 1,
+           "parts": [sec[:7], sec[7:]]}
     try:
         back = json.loads(dumps_redacted(doc, env))
-        sok = (back["tokens"] == 2000000000 and back["ok"] is True and "needleSecretValue123" not in back["stderr"])
-    except (GuardRefused, KeyError, ValueError):
+        sok = (back["tokens"] == 2000000000 and back["ok"] is True and sec not in back["stderr"]
+               and 1 in back.values() and sec not in "".join(back["parts"]) and not any(sec in k for k in back))
+    except (KeyError, ValueError, TypeError):
         sok = False
     return ok and sok, {"output": out, "structured_ok": sok}
 
@@ -1389,6 +1635,8 @@ def settle_usage(ledger, prices, call_id: str, model: str, usage) -> dict:
         out["cost_error"] = f"ledger I/O failed ({type(e).__name__})"
     except (TypeError, ValueError, IndexError) as e:
         out["cost_error"] = f"usage report malformed ({type(e).__name__})"
+    except Exception as e:  # noqa: BLE001 — round 6 (F-9): settle never raises, whatever the fault
+        out["cost_error"] = f"settle fault ({type(e).__name__})"
     out["basis"] = "usage_unparseable_projection_charged"
     try:
         out["charged_usd"] = ledger.settle(call_id, None, out["basis"])
@@ -1396,6 +1644,8 @@ def settle_usage(ledger, prices, call_id: str, model: str, usage) -> dict:
     except GuardRefused as e:
         out["cost_error"] += f"; settle failed: {e}"
     except (OSError, UnicodeError) as e:  # R5/Q2: never raises; the reservation stays charged at its projection
+        out["cost_error"] += f"; settle failed ({type(e).__name__})"
+    except Exception as e:  # noqa: BLE001 — round 6 (F-9)
         out["cost_error"] += f"; settle failed ({type(e).__name__})"
     return out
 
