@@ -29,7 +29,7 @@ for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) del
 // repository, dubious ownership) must be reported missing by the shipped code.
 // Run: node plugins/pi-constitution/root_resolution_differential.test.mjs
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFile, spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -69,6 +69,25 @@ assert.ok(region.includes("function detectConstitution"), "control needle missin
 // region lacks one, every case that needs it FAILs as ABSENT (so a RED run is counted).
 const NEW_API = ["detectConfigEntries", "detectSubmodulePathMap"]
 const { detectConstitution, detectConfigEntries, detectSubmodulePathMap } = new Function(`${region}\nreturn { detectConstitution, ${NEW_API.map((n) => `${n}: typeof ${n} === "function" ? ${n} : null`).join(", ")} }`)()
+// The SHIPPED io adapter (constitutionIo, outside the detection region), cut from the shipped
+// source and type-stripped by node, as detect.test.mjs does (review r7 R7-3/R7-4: a suite's own
+// spawnSync mirror of the adapter hid adapter defects). Every row's git runs through it. A
+// node without module.stripTypeScriptTypes cannot load it: the suite stops BLIND (exit 2).
+async function loadShippedIo() {
+  const mod = await import("node:module")
+  if (typeof mod.stripTypeScriptTypes !== "function") {
+    console.log("FAIL setup/shipped-adapter :: BLIND: this node has no module.stripTypeScriptTypes, so the shipped io adapter cannot be loaded")
+    process.exit(2)
+  }
+  const src = fs.readFileSync(SHIPPED, "utf8")
+  const s = src.indexOf("function constitutionIo(): DetectionIO {")
+  assert.ok(s >= 0, "constitutionIo not found in the shipped source")
+  const e = src.indexOf("\n}\n", s)
+  assert.ok(e > s, "end of constitutionIo not found")
+  const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
+  return new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, spawn, fs.readFileSync, fs.realpathSync, fs.statSync)
+}
+const SHIPPED_IO = await loadShippedIo()
 const io = {
   fileExists: async (p) => { try { return fs.statSync(p).isFile() } catch { return false } },
   countMatchedLines: async () => 0,
@@ -76,20 +95,14 @@ const io = {
   // realpath(3), as the shipped adapter (detect.test.mjs k15): `..` after a symlink is taken on the target
   realPath: async (p) => { try { return fs.realpathSync.native(p) } catch { return null } },
   envValue: async (name) => process.env[name],
-  // git as the shipped adapter runs it. GIT_TEST_ASSUME_DIFFERENT_OWNER is the test seam that
-  // stands in for a repository owned by another user (the suite cannot chown); the shipped
-  // environment scrub drops every GIT_* variable but the discovery ones, so it is put back.
-  // A whole answer keeps the shipped 1 MiB buffer; a head read (review r6 NEW-F) returns
-  // exactly the first `head` bytes as { code: null, stopped: true } when git printed more
-  // (k23 runs the shipped adapter itself).
-  runGit: async (argv, env, head) => {
+  // git runs through the SHIPPED adapter (loadShippedIo above). GIT_TEST_ASSUME_DIFFERENT_OWNER
+  // is the test seam that stands in for a repository owned by another user (the suite cannot
+  // chown); the shipped environment scrub drops every GIT_* variable but the discovery ones,
+  // so it is put back.
+  runGit: (argv, env, ...rest) => {
     const e = { ...env }
     if (process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER !== undefined) e.GIT_TEST_ASSUME_DIFFERENT_OWNER = process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER
-    const r = spawnSync("git", argv, { env: e, timeout: 5000, maxBuffer: head === undefined ? 1 << 20 : 1 << 30 })
-    if (r.error && (r.error.code === "ENOENT" || r.error.code === "EACCES")) return null
-    if (r.error || r.status === null) return { code: null, stdout: "", stderr: "" }
-    if (head !== undefined && r.stdout.length > head) return { code: null, stopped: true, stdout: r.stdout.subarray(0, head).toString("utf8"), stderr: r.stderr.subarray(0, head).toString("utf8") }
-    return { code: r.status, stdout: r.stdout.toString("utf8"), stderr: r.stderr.toString("utf8") }
+    return SHIPPED_IO.runGit(argv, e, ...rest)
   },
   environ: async () => ({ ...process.env }),
 }

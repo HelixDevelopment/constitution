@@ -21,7 +21,7 @@ for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) del
 // unset, empty, and with TMPDIR inside a git repository, and requires identical rows.
 // Run: node plugins/pi-constitution/root_resolution.test.mjs
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -65,24 +65,36 @@ function loadPredicate() {
   return new Function(`${region}\nreturn { detectConstitution, findDetectRoot }`)()
 }
 
+// The SHIPPED io adapter (constitutionIo, outside the detection region), cut from the shipped
+// source and type-stripped by node, as detect.test.mjs does (review r7 R7-3/R7-4: a suite's own
+// spawnSync mirror of the adapter hid adapter defects). Every row's git runs through it. A
+// node without module.stripTypeScriptTypes cannot load it: the suite stops BLIND (exit 2).
+async function loadShippedIo() {
+  const mod = await import("node:module")
+  if (typeof mod.stripTypeScriptTypes !== "function") {
+    console.log("FAIL setup/shipped-adapter :: BLIND: this node has no module.stripTypeScriptTypes, so the shipped io adapter cannot be loaded")
+    process.exit(2)
+  }
+  const src = fs.readFileSync(SHIPPED, "utf8")
+  const s = src.indexOf("function constitutionIo(): DetectionIO {")
+  assert.ok(s >= 0, "constitutionIo not found in the shipped source")
+  const e = src.indexOf("\n}\n", s)
+  assert.ok(e > s, "end of constitutionIo not found")
+  const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
+  return new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, spawn, fs.readFileSync, fs.realpathSync, fs.statSync)
+}
+const SHIPPED_IO = await loadShippedIo()
+
 function realIo() {
   return {
     fileExists: async (p) => { try { return fs.statSync(p).isFile() } catch { return false } },
-    // The shipped adapter's contract (pi-constitution.ts constitutionIo.runGit): null when
-    // git cannot be started, { code: null } when it was killed or timed out. One test seam:
+    // git runs through the SHIPPED adapter (loadShippedIo above). One test seam:
     // GIT_TEST_ASSUME_DIFFERENT_OWNER stands in for a repository owned by another user (the
     // suite cannot chown), so it is passed through the shipped scrub.
-    // A whole answer keeps the shipped 1 MiB buffer; a head read (review r6 NEW-F) returns
-    // exactly the first `head` bytes as { code: null, stopped: true } when git printed more
-    // (k23 runs the shipped adapter itself).
-    runGit: async (argv, env, head) => {
+    runGit: (argv, env, ...rest) => {
       const e = { ...env }
       if (process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER !== undefined) e.GIT_TEST_ASSUME_DIFFERENT_OWNER = process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER
-      const r = spawnSync("git", argv, { env: e, timeout: 5000, maxBuffer: head === undefined ? 1 << 20 : 1 << 30 })
-      if (r.error && (r.error.code === "ENOENT" || r.error.code === "EACCES")) return null
-      if (r.error || r.status === null) return { code: null, stdout: "", stderr: "" }
-      if (head !== undefined && r.stdout.length > head) return { code: null, stopped: true, stdout: r.stdout.subarray(0, head).toString("utf8"), stderr: r.stderr.subarray(0, head).toString("utf8") }
-      return { code: r.status, stdout: r.stdout.toString("utf8"), stderr: r.stderr.toString("utf8") }
+      return SHIPPED_IO.runGit(argv, e, ...rest)
     },
     environ: async () => ({ ...process.env }),
     countMatchedLines: async (p, needle) => {
@@ -115,7 +127,7 @@ async function withEnv(vars, fn) {
 }
 
 // ---- oracle: root_resolution_oracle.mjs (git decides anchor, registration and ownership) ----
-const { oracle, gitEnv } = await import("./root_resolution_oracle.mjs")
+const { oracle, gitEnv, oracleInSubmoduleSlot } = await import("./root_resolution_oracle.mjs")
 const TRIAD = ["Constitution.md", "CLAUDE.md", "AGENTS.md"]
 const exists = (p) => { try { fs.lstatSync(p); return true } catch { return false } }
 
@@ -259,6 +271,66 @@ await record("O2/out-of-scope: an unnormalised absolute cwd is normalised before
   const u = built.find((x) => x.row.id === "R19")
   assert.equal(await findDetectRoot(`${u.cwd}/./`, io), u.cwd, "no-anchor fallback must return the NORMALISED cwd")
   return "R04 and R19 cwd with //, ., .., trailing /"
+})
+
+// TI-C (review r6/r7): the oracle's slot question has a closed answer set. git's `add --dry-run`
+// says "is in submodule '<slot>'" (true), or adds, ignores or skips the path (false); every other
+// answer (an index git cannot read, a repository git refuses, git not started) is no answer, and
+// the oracle must throw instead of reading it as "no slot" (that read is a false owned).
+await record("O3/oracle-slot-closed: the oracle's slot question reads git's answer or throws, never a default (TI-C)", async () => {
+  const LINK = "0123456789abcdef0123456789abcdef01234567"
+  const g = (dir, args) => execFileSync("git", ["-C", dir, ...args], { stdio: ["ignore", "pipe", "pipe"], env: gitEnv() })
+  const repo = (name) => { const d = path.join(W, "O3", name); fs.mkdirSync(d, { recursive: true }); g(d, ["init", "-q"]); return d }
+  const file = (d, rel) => { fs.mkdirSync(path.join(d, rel), { recursive: true }); fs.writeFileSync(path.join(d, rel, "Constitution.md"), "x\n") }
+  const cases = []
+  // slot answers (true)
+  let d = repo("at"); g(d, ["update-index", "--add", "--cacheinfo", `160000,${LINK},constitution`]); cases.push(["gitlink at the binding", d, "constitution", true])
+  d = repo("above"); g(d, ["update-index", "--add", "--cacheinfo", `160000,${LINK},a`]); cases.push(["gitlink above the binding", d, "a/constitution", true])
+  d = repo("ignored-slot"); g(d, ["update-index", "--add", "--cacheinfo", `160000,${LINK},constitution`]); fs.writeFileSync(path.join(d, ".gitignore"), "constitution\n"); cases.push(["gitlink at an ignored path", d, "constitution", true])
+  // no-slot answers (false)
+  d = repo("new"); file(d, "constitution"); cases.push(["untracked file", d, "constitution", false])
+  d = repo("tracked"); file(d, "constitution"); g(d, ["add", "constitution/Constitution.md"]); cases.push(["tracked file", d, "constitution", false])
+  d = repo("absent"); cases.push(["file absent (no slot)", d, "constitution", false])
+  d = repo("ignored"); file(d, "constitution"); fs.writeFileSync(path.join(d, ".gitignore"), "constitution\n"); cases.push(["ignored file", d, "constitution", false])
+  d = repo("sparse"); file(d, "constitution"); file(d, "keep"); g(d, ["add", "."]); g(d, ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "i"]); g(d, ["sparse-checkout", "set", "keep"]); file(d, "constitution")
+  cases.push(["file outside the sparse-checkout cone", d, "constitution", false])
+  // a sparse INDEX: the directory outside the cone is one `040000 ... deep/` entry, and git prints
+  // advice lines ("hint: The sparse index is expanding ...") before its answer (probe_hint.txt)
+  d = repo("sparse-index"); file(d, "deep/constitution"); file(d, "keep"); g(d, ["add", "."]); g(d, ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "i"]); g(d, ["sparse-checkout", "init", "--cone", "--sparse-index"]); g(d, ["sparse-checkout", "set", "keep"])
+  assert.ok(/^040000 [0-9a-f]+ 0\tdeep\/$/m.test(g(d, ["ls-files", "--sparse", "--stage"]).toString()), "control needle: the sparse index holds deep/ as one tree entry")
+  file(d, "deep/constitution")
+  cases.push(["file outside a sparse-index cone (advice lines first)", d, "deep/constitution", false])
+  // no answer (throws)
+  d = repo("corrupt"); file(d, "constitution"); g(d, ["add", "constitution/Constitution.md"]); fs.writeFileSync(path.join(d, ".git", "index"), "garbage"); cases.push(["index git cannot read", d, "constitution", "throw"])
+  const nr = path.join(W, "O3", "norepo"); fs.mkdirSync(nr, { recursive: true }); file(nr, "constitution")
+  const out = []
+  for (const [label, dir, rel, want] of cases) {
+    let got
+    try { got = oracleInSubmoduleSlot(dir, rel) } catch { got = "throw" }
+    out.push(`${label}=${got}`)
+    assert.equal(got, want, `${label}: oracle read ${got}, git's answer is ${want}`)
+  }
+  // a repository git refuses (dubious ownership seam) and a directory with no repository: no answer
+  for (const [label, dir, env] of [["dubious ownership", path.join(W, "O3", "tracked"), { GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" }], ["no repository", nr, {}]]) {
+    const got = await withEnv(env, async () => { try { return oracleInSubmoduleSlot(dir, "constitution") } catch { return "throw" } })
+    out.push(`${label}=${got}`)
+    assert.equal(got, "throw", `${label}: oracle read ${got}, git gave no answer`)
+  }
+  // Gate-logic row (unit-class, §11.4.289(C)(2)): an exit 1 OUTSIDE the two closed messages must
+  // throw, never read as "no slot". No real git answer of that shape is known (probed with git
+  // 2.53.0: an unreadable directory exits 0, an unreadable file 128, a path beyond a symlink 128),
+  // so a PATH wrapper stands in for the one `add` call; every other git call runs the real git.
+  const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8", env: gitEnv() }).trim()
+  assert.ok(realGit.startsWith("/"), `control needle: the real git resolves to an absolute path (${realGit})`)
+  const wdir = path.join(W, "O3", "wrap")
+  const mark = path.join(wdir, "ran")
+  fs.mkdirSync(wdir, { recursive: true })
+  fs.writeFileSync(path.join(wdir, "git"), `#!/bin/sh\nfor a in "$@"; do if [ "$a" = add ]; then : > "${mark}"; echo "error: an answer outside the closed set" >&2; exit 1; fi; done\nexec "${realGit}" "$@"\n`, { mode: 0o755 })
+  const other = await withEnv({ PATH: `${wdir}:${process.env.PATH}` }, async () => { try { return oracleInSubmoduleSlot(path.join(W, "O3", "tracked"), "constitution") } catch { return "throw" } })
+  assert.ok(fs.existsSync(mark), "control needle: the wrapper answered the add call")
+  out.push(`exit 1 outside the closed set=${other}`)
+  assert.equal(other, "throw", `exit 1 outside the closed set: oracle read ${other}, git gave no answer it knows`)
+  return out.join(", ")
 })
 
 // T3 meta: the suite result does not depend on the parent environment.

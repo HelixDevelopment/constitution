@@ -83,9 +83,22 @@ export function oracleRegistered(G, rel) {
 // or at a directory above it, checked out or not)? Asked the way `git add` asks it: the
 // dry run dies with "is in submodule '<slot>'" (review r5 NEW-C). The shipped code asks
 // `ls-files --stage` instead; this is a different question to git about the same fact.
+// The answer set is closed (TI-C, review r6/r7; probed with git 2.53.0): git checks the
+// submodule slots before anything else, so exit 128 with "Pathspec '<spec>' is in submodule"
+// is a slot (true); exit 0 (the path would be added, is already tracked, or is absent: hence
+// --ignore-missing) and exit 1 with the ignored-file or outside-the-sparse-checkout message are
+// no slot (false). Every other answer (an index git cannot read, a repository git refuses, no
+// repository, git not started) is no answer and THROWS: reading it as "no slot" would make the
+// oracle report a false owned. git may print advice lines ("hint: ...", for example when it
+// expands a sparse index) BEFORE its answer; they are skipped, never read as the answer.
 export function oracleInSubmoduleSlot(G, rel) {
-  const r = run(G, ["add", "--dry-run", "--", `:(literal)${rel}/Constitution.md`])
-  return /is in submodule '/.test(r.stderr || "")
+  const spec = `:(literal)${rel}/Constitution.md`
+  const r = run(G, ["add", "--dry-run", "--ignore-missing", "--", spec])
+  const err = (r.stderr || "").replace(/^(?:hint: [^\n]*\n|hint:\n)+/, "")
+  if (r.status === 128 && err.startsWith(`fatal: Pathspec '${spec}' is in submodule '`)) return true
+  if (r.status === 0) return false
+  if (r.status === 1 && (err.startsWith("The following paths are ignored by one of your .gitignore files:\n") || err.startsWith("The following paths and/or pathspecs matched paths that exist\noutside of your sparse-checkout definition"))) return false
+  throw new Error(`oracleInSubmoduleSlot: git gave no answer for ${JSON.stringify(rel)} in ${G} (status ${r.status}): ${err.split("\n")[0]}`)
 }
 
 // git's answer for `dir`: { top, gitDir } | { top: null } (no repository) |

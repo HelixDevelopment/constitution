@@ -27,6 +27,7 @@ for (const _ge_v of "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_
 for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) delete process.env[_ge_k]
 import assert from "node:assert/strict"
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process"
+import crypto from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -76,9 +77,30 @@ function loadPredicate() {
   // Round-4 functions are looked up with typeof, so the suite still RUNS against a region
   // that lacks them (the RED baseline): every row that needs one then fails as ABSENT.
   const opt = (n) => `${n}: typeof ${n} === "function" ? ${n} : null`
-  const factory = new Function(`${region}\nreturn { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, DETECT_ANCHOR_MIN, ${["detectBoundHead", "detectGitEnv", "detectGitRepo", "detectSubmodulePathMap", "detectConfigEntries"].map(opt).join(", ")} }`)
+  const factory = new Function(`${region}\nreturn { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, DETECT_ANCHOR_MIN, ${["detectBoundHead", "detectGitEnv", "detectGitRepo", "detectSubmodulePathMap", "detectConfigEntries", "detectGitOutcome", "detectStageScan", "detectStageRecord"].map(opt).join(", ")} }`)
   return factory()
 }
+
+// The SHIPPED io adapter (constitutionIo, outside the detection region), cut from the shipped
+// source and type-stripped by node, as k15 does. Every row's git runs through it (review r7:
+// the suites' own spawnSync mirror of the adapter hid adapter defects, R7-3/R7-4), so a row
+// proves the shipped seam end to end. A node without module.stripTypeScriptTypes cannot load
+// it: the suite then stops BLIND (exit 2), never falls back to a mirror.
+async function loadShippedIo() {
+  const mod = await import("node:module")
+  if (typeof mod.stripTypeScriptTypes !== "function") {
+    console.log("FAIL setup/shipped-adapter :: BLIND: this node has no module.stripTypeScriptTypes, so the shipped io adapter cannot be loaded")
+    process.exit(2)
+  }
+  const src = fs.readFileSync(SHIPPED, "utf8")
+  const s = src.indexOf("function constitutionIo(): DetectionIO {")
+  assert.ok(s >= 0, "constitutionIo not found in the shipped source")
+  const e = src.indexOf("\n}\n", s)
+  assert.ok(e > s, "end of constitutionIo not found")
+  const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
+  return new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, spawn, fs.readFileSync, fs.realpathSync, fs.statSync)
+}
+let SHIPPED_IO = null
 
 // Real-filesystem io adapter (no mocks: every probe hits the real OS).
 function realIo() {
@@ -90,25 +112,16 @@ function realIo() {
         return false
       }
     },
-    // The shipped adapter's contract (pi-constitution.ts constitutionIo.runGit): null when
-    // git cannot be started, { code: null } when it was killed or timed out, otherwise the
-    // exit code and output. The shipped region builds argv and env itself (detectGit /
-    // detectGitEnv); this adapter only runs it. One test seam: GIT_TEST_ASSUME_DIFFERENT_OWNER
-    // stands in for a repository owned by another user (the suite cannot chown), so it is
-    // passed through the shipped scrub. F2: GIT_CEILING_DIRECTORIES is pinned at suite
-    // level (above) and survives the scrub, so git never discovers a repository above the
-    // sandbox.
-    // A whole answer keeps the shipped 1 MiB buffer; a head read (review r6 NEW-F) returns
-    // exactly the first `head` bytes as { code: null, stopped: true } when git printed more
-    // (k23 runs the shipped adapter itself).
-    runGit: async (argv, env, head) => {
+    // git runs through the SHIPPED adapter (loadShippedIo above), with every argument the
+    // region passes. The shipped region builds argv and env itself (detectGit /
+    // detectGitEnv). One test seam: GIT_TEST_ASSUME_DIFFERENT_OWNER stands in for a
+    // repository owned by another user (the suite cannot chown), so it is passed through the
+    // shipped scrub. F2: GIT_CEILING_DIRECTORIES is pinned at suite level (above) and
+    // survives the scrub, so git never discovers a repository above the sandbox.
+    runGit: (argv, env, ...rest) => {
       const e = { ...env }
       if (process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER !== undefined) e.GIT_TEST_ASSUME_DIFFERENT_OWNER = process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER
-      const r = spawnSync("git", argv, { env: e, timeout: 5000, maxBuffer: head === undefined ? 1 << 20 : 1 << 30 })
-      if (r.error && (r.error.code === "ENOENT" || r.error.code === "EACCES")) return null
-      if (r.error || r.status === null) return { code: null, stdout: "", stderr: "" }
-      if (head !== undefined && r.stdout.length > head) return { code: null, stopped: true, stdout: r.stdout.subarray(0, head).toString("utf8"), stderr: r.stderr.subarray(0, head).toString("utf8") }
-      return { code: r.status, stdout: r.stdout.toString("utf8"), stderr: r.stderr.toString("utf8") }
+      return SHIPPED_IO.runGit(argv, e, ...rest)
     },
     environ: async () => ({ ...process.env }),
     countMatchedLines: async (p, needle) => {
@@ -159,6 +172,136 @@ function gitInit(dir) {
   execFileSync("git", ["-C", dir, "config", "user.name", "t"], { stdio: "ignore" })
 }
 
+// The adapter contract (review r7 R7-3/R7-4, SPEC 5.3.3): io.runGit(argv, env, onStdout)
+// never rejects; it resolves with the FACTS of one run (spawnError, code, signal, timedOut,
+// stdoutStream, readError, stderr) and hands stdout to onStdout in pieces, never returning
+// it. RUN_OK is a clean exit 0. fakeRun answers with chosen facts and stdout: a unit-class
+// double (§11.4.289(C)(1)) that proves how the region READS facts, nothing about git.
+const RUN_OK = Object.freeze({ spawnError: null, code: 0, signal: null, timedOut: false, stdoutStream: true, readError: false, stderr: "" })
+function fakeRun(facts, stdout = "") {
+  return async (argv, env, onStdout) => {
+    if (stdout !== "" && typeof onStdout === "function") onStdout(stdout)
+    return { ...facts }
+  }
+}
+// A PATH on which no `git` exists: the shipped adapter's spawn then really fails with ENOENT
+// (a real "git cannot be started", not an injected null).
+function noGitPath() {
+  const d = path.join(TMP_BASE, "no-git-on-path")
+  fs.mkdirSync(d, { recursive: true })
+  return d
+}
+function noGitIo(base) {
+  return { ...base, runGit: (argv, env, ...rest) => base.runGit(argv, { ...env, PATH: noGitPath() }, ...rest) }
+}
+// A git index (version 2) with the entries in the GIVEN order (review r7 R7-2: git reads an
+// unsorted index; only fsck refuses it). rows: [octal mode, hex object name, path], stage 0.
+function writeIndexV2(A, rows) {
+  const parts = []
+  const head = Buffer.alloc(12)
+  head.write("DIRC", 0, "latin1")
+  head.writeUInt32BE(2, 4)
+  head.writeUInt32BE(rows.length, 8)
+  parts.push(head)
+  for (const [mode, sha, p] of rows) {
+    const pb = Buffer.from(p, "utf8")
+    const fixed = Buffer.alloc(62)
+    fixed.writeUInt32BE(Number.parseInt(mode, 8), 24)
+    Buffer.from(sha, "hex").copy(fixed, 40)
+    fixed.writeUInt16BE(Math.min(pb.length, 0xfff), 60)
+    parts.push(fixed, pb, Buffer.alloc(8 - ((62 + pb.length) % 8)))
+  }
+  const body = Buffer.concat(parts)
+  fs.writeFileSync(path.join(A, ".git", "index"), Buffer.concat([body, crypto.createHash("sha1").update(body).digest()]))
+}
+// A spawn made exactly as the adapter makes it, to show (control needle) what node itself
+// reports under the current resource limit.
+function rawSpawnProbe() {
+  return new Promise((resolve) => {
+    let child
+    try {
+      child = spawn("true", [], { stdio: ["ignore", "pipe", "pipe"] })
+    } catch (e) {
+      return resolve({ threw: e?.code ?? String(e) })
+    }
+    const stdout = child.stdout === undefined ? "undefined" : child.stdout === null ? "null" : "stream"
+    child.on("error", (e) => resolve({ stdout, error: e.code }))
+    child.on("close", (code) => resolve({ stdout, error: null, code }))
+  })
+}
+// One line protocol for the k24d probe child: print `msg`, wait for the line `expect`.
+function probeLines() {
+  let buf = ""
+  const lines = []
+  const waiters = []
+  process.stdin.setEncoding("utf8")
+  process.stdin.on("data", (s) => {
+    buf += s
+    for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
+      lines.push(buf.slice(0, i))
+      buf = buf.slice(i + 1)
+    }
+    while (waiters.length > 0 && lines.length > 0) waiters.shift()(lines.shift())
+  })
+  return (msg) =>
+    new Promise((resolve) => {
+      process.stdout.write(`${msg}\n`)
+      if (lines.length > 0) resolve(lines.shift())
+      else waiters.push(resolve)
+    })
+}
+// k24c / k24d probe child: build shape L (a vendored legacy binding), read the control
+// state, then run the detection again with the slot query made under the real limit.
+async function runProbe(kind) {
+  const base = fs.mkdtempSync(path.join(TMP_BASE, `probe-${kind}-`))
+  const A = path.join(base, "L")
+  fs.mkdirSync(A, { recursive: true })
+  gitInit(A)
+  writeTriad(path.join(A, "constitution"))
+  commitAll(A)
+  const out = { kind, A, asked: 0 }
+  out.control = (await detectConstitution(A, io)).state
+  await new Promise((r) => fs.stat("/", r)) // the libuv thread pool exists before any limit
+  const ask = kind === "eagain" ? probeLines() : null
+  const inj = {
+    ...io,
+    runGit: async (argv, env, ...rest) => {
+      if (!argv.includes("ls-files")) return io.runGit(argv, env, ...rest)
+      out.asked += 1
+      const fds = []
+      try {
+        if (kind === "emfile") {
+          try {
+            for (;;) fds.push(fs.openSync("/dev/null", "r"))
+          } catch (e) {
+            out.under = e.code
+          }
+          fs.closeSync(fds.pop())
+          fs.closeSync(fds.pop())
+        } else {
+          out.lowered = await ask(`LOWER ${process.pid}`)
+        }
+        out.raw = await rawSpawnProbe()
+        const r = await io.runGit(argv, env, ...rest)
+        out.facts = r
+        return r
+      } catch (e) {
+        out.facts = { rejected: String(e?.message ?? e) }
+        throw e
+      } finally {
+        for (const fd of fds) fs.closeSync(fd)
+        if (ask !== null) out.raised = await ask("RAISE")
+      }
+    },
+  }
+  try {
+    out.state = (await detectConstitution(A, inj)).state
+  } catch (e) {
+    out.state = `REJECTED: ${e?.message ?? e}`
+  }
+  process.stdout.write(`RESULT ${JSON.stringify(out)}\n`)
+}
+
 const results = []
 function record(name, fn) {
   return (async () => {
@@ -174,7 +317,7 @@ function record(name, fn) {
   })()
 }
 
-const { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, detectBoundHead, detectGitEnv, detectGitRepo, detectSubmodulePathMap } = loadPredicate()
+const { detectConstitution, constitutionSummary, constitutionDiagnosisLine, findDetectRoot, detectNormalizePath, detectBoundHead, detectGitEnv, detectGitRepo, detectSubmodulePathMap, detectGitOutcome, detectStageScan, detectStageRecord } = loadPredicate()
 const need = (fn, name) => {
   assert.equal(typeof fn, "function", `ABSENT: ${name} is not defined in the shipped detection region`)
   return fn
@@ -187,6 +330,15 @@ process.on("exit", () => {
     if (path.basename(tmp).startsWith("pi-constitution-detect-")) fs.rmSync(tmp, { recursive: true, force: true })
   } catch {}
 })
+SHIPPED_IO = await loadShippedIo()
+
+// Probe children (review r7 R7-3/R7-4): a resource limit set on a whole test process would
+// starve the suite, so k24c (EMFILE) and k24d (EAGAIN) run this file again as a child that
+// builds ONE shape, runs the detection under the real limit and prints one RESULT line.
+if (process.env.PI_CONSTITUTION_PROBE) {
+  await runProbe(process.env.PI_CONSTITUTION_PROBE)
+  process.exit(0)
+}
 
 // (a) The Constitution repository itself => self, no warning.
 await record("a/self: repo root detects as self and emits no warning", async () => {
@@ -347,10 +499,11 @@ await record("i/self-with-broken-git-probe: .git entry rescues self detection", 
   const proj = path.join(tmp, "repo-broken-git")
   writeTriad(proj)
   gitInit(proj)
-  const brokenIo = {
-    ...io,
-    runGit: async () => null, // git cannot be started (permission gate, not installed)
-  }
+  // git really cannot be started: no `git` on the PATH the shipped adapter spawns with
+  // (review r7: a real ENOENT through the shipped seam, not an injected null).
+  const nogit = spawnSync("git", ["version"], { env: { ...process.env, PATH: noGitPath() } })
+  assert.equal(nogit.error?.code, "ENOENT", "control needle: git cannot be started on that PATH")
+  const brokenIo = noGitIo(io)
   const d = await detectConstitution(proj, brokenIo)
   assert.equal(d.state, "self", "self was lost when the git subprocess failed")
   assert.equal(d.evidence.gitRootSource, ".git-entry", "fallback provenance not recorded")
@@ -414,7 +567,7 @@ await record("j22/walkup-root-boundary: an empty filesystem walks to / and falls
   // what sits above $TMPDIR, so it also kills the root-boundary mutant when j5 SKIPs.
   // The empty world: every directory exists, holds nothing and is no symlink, so realPath
   // names any directory as it is spelled (normalised) and no .git entry resolves.
-  const empty = { ...io, fileExists: async () => false, runGit: async () => null, realPath: async (p) => (p.split("/").includes(".git") ? null : detectNormalizePath(p)) }
+  const empty = { ...noGitIo(io), fileExists: async () => false, realPath: async (p) => (p.split("/").includes(".git") ? null : detectNormalizePath(p)) }
   const d = await detectConstitution("/q/r//s/./t", empty)
   assert.equal(d.state, "missing")
   assert.equal(d.root, "/q/r/s/t", "fallback is the normalised start, never a popped ancestor")
@@ -678,7 +831,7 @@ await record("j20/submodules-named-dir: a submodule-layout binder inside a direc
 //   dimension 3 (j25): every kind of directory NAME around `submodules`
 // Env-independent (empty-world io) wherever the filesystem above $TMPDIR could matter.
 // ============================================================================
-const emptyWorld = { ...io, fileExists: async () => false, runGit: async () => null }
+const emptyWorld = { ...noGitIo(io), fileExists: async () => false }
 void emptyWorld
 
 
@@ -789,12 +942,28 @@ await record("k1/bound-head: detectBoundHead returns git's HEAD commit, never a 
   assert.equal(gitOut(tr, ["rev-parse", "HEAD"]), tree, "control needle: plain HEAD names the tree")
   assert.equal(await bound(tr, io), null, "a HEAD naming a tree was reported as a commit")
   // the answer is read strictly: one full hexadecimal object name and one newline
-  const fake = (r) => ({ ...io, runGit: async () => r })
-  for (const [label, r] of [["git unavailable", null], ["killed", { code: null, stdout: `${head}\n`, stderr: "" }], ["exit 1", { code: 1, stdout: `${head}\n`, stderr: "" }], ["garbage", { code: 0, stdout: "not-a-sha\n", stderr: "" }], ["two lines", { code: 0, stdout: `${head}\n${head}\n`, stderr: "" }], ["no newline", { code: 0, stdout: head, stderr: "" }], ["short", { code: 0, stdout: `${head.slice(0, 12)}\n`, stderr: "" }]]) {
-    assert.equal(await bound(real, fake(r)), null, `${label}: read as a HEAD`)
-  }
-  assert.equal(await bound(real, fake({ code: 0, stdout: `${head}\n`, stderr: "" })), head, "control needle: a well-formed answer is read")
-  return `real=${head.slice(0, 12)} forged-refused unborn tree strict-read`
+  // unit-class (fakeRun, §11.4.289(C)(1)): every fact that is not a clean exit 0 voids the
+  // answer, whatever stdout was delivered with it
+  const fake = (facts, out) => ({ ...io, runGit: fakeRun(facts, out) })
+  const H = `${head}\n`
+  const table = [
+    ["git unavailable", { ...RUN_OK, spawnError: "ENOENT", code: null, stdoutStream: false }, ""],
+    ["no process slot", { ...RUN_OK, spawnError: "EAGAIN", code: null }, H],
+    ["killed", { ...RUN_OK, code: null, signal: "SIGKILL" }, H],
+    ["timed out", { ...RUN_OK, code: null, signal: "SIGKILL", timedOut: true }, H],
+    ["timed out with exit 0", { ...RUN_OK, timedOut: true }, H],
+    ["read error", { ...RUN_OK, readError: true }, H],
+    ["no stdout stream", { ...RUN_OK, stdoutStream: false }, H],
+    ["exit 1", { ...RUN_OK, code: 1 }, H],
+    ["garbage", RUN_OK, "not-a-sha\n"],
+    ["two lines", RUN_OK, `${head}\n${head}\n`],
+    ["no newline", RUN_OK, head],
+    ["short", RUN_OK, `${head.slice(0, 12)}\n`],
+  ]
+  for (const [label, facts, out] of table) assert.equal(await bound(real, fake(facts, out)), null, `${label}: read as a HEAD`)
+  assert.equal(await bound(real, { ...io, runGit: async () => { throw new Error("k1 reject") } }), null, "a rejected run was read as a HEAD")
+  assert.equal(await bound(real, fake(RUN_OK, H)), head, "control needle: a well-formed answer is read")
+  return `real=${head.slice(0, 12)} forged-refused unborn tree strict-read(${table.length + 1})`
 })
 
 // k2: the audit reads the bound HEAD through the same git seam (no raw `rev-parse HEAD`).
@@ -1252,6 +1421,38 @@ await record("k21/sparse-dir-missing-tree: a sparse directory covering the bindi
   return "covering sparse dir: missing; sparse sibling: bound"
 })
 
+// k21b (review r7 R7-5, rows S1/S1b): the DECLARED transient false missing (SPEC 5.3.3,
+//     divergence `sparse-directory-not-expanded`). A vendored binding outside a sparse-index
+//     cone, its tree object PRESENT and its files on disk: the index holds deep/ as one
+//     unexpanded sparse directory, so the slot question counts it as a slot and the binding
+//     reads missing, although git (after expanding the index) owns it. Once git expands the
+//     directory (git status), the same binding binds. This row pins that the declared false
+//     missing is real, safe in direction, and transient.
+await record("k21b/sparse-dir-tree-present: a vendored binding under an unexpanded sparse directory reads missing until git expands it (R7-5, declared)", async () => {
+  const A = path.join(tmp, "k21b")
+  fs.mkdirSync(path.join(A, "keep"), { recursive: true })
+  gitInit(A)
+  const b = path.join(A, "deep", "constitution")
+  writeTriad(b)
+  fs.writeFileSync(path.join(A, "keep", "f"), "k\n")
+  commitAll(A)
+  execFileSync("git", ["-C", A, "sparse-checkout", "init", "--cone", "--sparse-index"], { stdio: "ignore" })
+  execFileSync("git", ["-C", A, "sparse-checkout", "set", "keep"], { stdio: "ignore" })
+  const sd = gitOut(A, ["ls-files", "--sparse", "--stage"]).split("\n").find((l) => l.endsWith("\tdeep/"))
+  assert.ok(sd && /^040000 /.test(sd), `control needle: the sparse index holds deep/ as one tree entry (${sd})`)
+  const cat = spawnSync("git", ["-C", A, "cat-file", "-t", sd.split(/\s+/)[1]], { encoding: "utf8" })
+  assert.equal(cat.stdout, "tree\n", "control needle: the sparse directory's tree object is present")
+  writeTriad(b)
+  const d = await detectConstitution(path.join(A, "deep"), io)
+  assert.equal(d.state, "missing", `the declared false missing did not occur (got ${d.state}); update SPEC 5.3.3 if git's answer changed`)
+  execFileSync("git", ["-C", A, "status", "--porcelain"], { stdio: "ignore" })
+  const after = gitOut(A, ["ls-files", "--sparse", "--stage"]).split("\n").find((l) => l.endsWith("\tdeep/"))
+  assert.equal(after, undefined, "control needle: git status expanded deep/")
+  const d2 = await detectConstitution(path.join(A, "deep"), io)
+  assert.equal(d2.state, `legacy:${b}`, `after git expanded the directory the vendored binding must bind (got ${d2.state})`)
+  return "unexpanded sparse dir: missing (declared); after git status: legacy"
+})
+
 // k22 (review r6 NEW-H): rows that pin the slot check against reviewer mutants R6-LITERAL
 //     (H1), R6-SLOT-CODENULL-OPEN (H2), R6-SLOT-NULL-OPEN (H3) and R6-STAGE0 (H4), plus a
 //     stopped read that decided nothing (H2b) and an unterminated whole answer (H5). Each slot
@@ -1275,7 +1476,18 @@ await record("k22/slot-pins: pathspec-magic binder, code-null, null and unmerged
     }
   }
   got.push("H1")
-  for (const [id, answer] of [["H2 code null (killed, timed out, overflowed)", { code: null, stdout: "", stderr: "" }], ["H3 null (git cannot be started)", null], ["H2b stopped before any record", { code: null, stdout: "", stderr: "", stopped: true }], ["H5 a whole answer without its final NUL", { code: 0, stdout: "160000 1111111111111111111111111111111111111111 0\tconstitution", stderr: "" }]]) {
+  // unit-class answers (fakeRun) in the adapter's contract: facts + stdout pieces
+  const H2 = [
+    ["H2 ended by a signal", { ...RUN_OK, code: null, signal: "SIGKILL" }, ""],
+    ["H2c no exit code and no signal", { ...RUN_OK, code: null }, ""],
+    ["H3 git cannot be started", { ...RUN_OK, code: null, spawnError: "ENOENT", stdoutStream: false }, ""],
+    ["H2b timed out after a partial record", { ...RUN_OK, code: null, signal: "SIGKILL", timedOut: true }, "160000 111"],
+    ["H5 a whole answer without its final NUL", RUN_OK, "160000 1111111111111111111111111111111111111111 0\tconstitution"],
+    ["H6 no file descriptor (EMFILE)", { ...RUN_OK, code: null, spawnError: "EMFILE", stdoutStream: false }, ""],
+    ["H7 a read error after a clean answer", { ...RUN_OK, readError: true }, "100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0\tconstitution/AGENTS.md\0"],
+  ]
+  for (const [id, facts, out] of H2) {
+    const answer = fakeRun(facts, out)
     for (const link of [true, false]) {
       const A = path.join(tmp, `k22-${id.split(" ")[0]}-${link ? "link" : "plain"}`)
       const b = path.join(A, "constitution")
@@ -1287,13 +1499,13 @@ await record("k22/slot-pins: pathspec-magic binder, code-null, null and unmerged
       const ctl = await detectConstitution(b, io)
       assert.equal(ctl.state, link ? "missing" : `legacy:${b}`, `control needle: the real answer (${id}, ${link}) gives ${ctl.state}`)
       let asked = 0
-      const inj = { ...io, runGit: async (argv, env, head) => (argv.includes("ls-files") ? (asked++, answer) : io.runGit(argv, env, head)) }
+      const inj = { ...io, runGit: async (argv, env, ...rest) => (argv.includes("ls-files") ? (asked++, answer(argv, env, ...rest)) : io.runGit(argv, env, ...rest)) }
       const d = await detectConstitution(b, inj)
       assert.ok(asked > 0, `control needle: the slot query was asked (${id})`)
       assert.equal(d.state, "missing", `${id}: an unanswered slot query bound the binding (${link ? "real slot" : "plain"}, got ${d.state})`)
     }
   }
-  got.push("H2", "H3", "H2b", "H5")
+  got.push(...H2.map(([id]) => id.split(" ")[0]))
   {
     const A = path.join(tmp, "k22-h4")
     const b = path.join(A, "constitution")
@@ -1310,19 +1522,18 @@ await record("k22/slot-pins: pathspec-magic binder, code-null, null and unmerged
   return got.join(" ")
 })
 
-// k23 (review r6 TI-A): the SHIPPED adapter's runGit (constitutionIo, outside the detection
-//     region), cut from the shipped source like k15 and run on the real git: its exit-code
-//     mapping, its 1 MiB buffer for a whole answer, its bounded (head) read, and detection
-//     end to end through it on the k20 shapes. The suites' own adapters mirror it.
-await record("k23/adapter-rungit: the shipped adapter's runGit maps answers, keeps 1 MiB whole and reads a head bounded", async () => {
-  const mod = await import("node:module")
-  if (typeof mod.stripTypeScriptTypes !== "function") return "SKIP: this node has no module.stripTypeScriptTypes"
-  const src = fs.readFileSync(SHIPPED, "utf8")
-  const s = src.indexOf("function constitutionIo(): DetectionIO {")
-  assert.ok(s >= 0, "constitutionIo not found in the shipped source")
-  const e = src.indexOf("\n}\n", s)
-  const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
-  const adapter = new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, spawn, fs.readFileSync, fs.realpathSync, fs.statSync)
+// k23 (review r6 TI-A; r7 R7-3): the SHIPPED adapter's runGit (constitutionIo, outside the
+//     detection region), run on the real git. Its contract since review r7: it never
+//     rejects, resolves with the FACTS of the run and hands stdout to the caller in pieces,
+//     at any size (the adapter keeps no stdout; the region bounds what it keeps). A git error
+//     keeps its exit code; UTF-8 split across pieces decodes intact; a sink that throws is a
+//     read error, never a rejection.
+await record("k23/adapter-stream: the shipped adapter hands stdout over whole and in pieces at any size, and keeps exit codes", async () => {
+  const run = async (argv, env) => {
+    const chunks = []
+    const r = await SHIPPED_IO.runGit(argv, env, (s) => chunks.push(s))
+    return { r, out: chunks.join(""), n: chunks.length }
+  }
   const env = { ...process.env }
   const A = path.join(tmp, "k23")
   fs.mkdirSync(A, { recursive: true })
@@ -1331,33 +1542,569 @@ await record("k23/adapter-rungit: the shipped adapter's runGit maps answers, kee
   const ls = ["-C", A, "ls-files", "--stage", "-z"]
   const full = spawnSync("git", ls, { encoding: "utf8" }).stdout
   assert.ok(full.length > 4096 && full.length < 1 << 20, `control needle: a mid-size answer (${full.length} bytes)`)
-  const r1 = await adapter.runGit(ls, env)
-  assert.deepEqual([r1?.code, r1?.stdout], [0, full], "a mid-size answer is returned whole with exit 0")
-  const r2 = await adapter.runGit(["-C", A, "ls-files", "--no-such-option"], env)
-  assert.ok(r2 !== null && typeof r2.code === "number" && r2.code !== 0, `a git error keeps its exit code (got ${JSON.stringify(r2)})`)
+  const a = await run(ls, env)
+  assert.deepEqual([a.r?.spawnError, a.r?.code, a.r?.signal, a.r?.timedOut, a.r?.stdoutStream, a.r?.readError], [null, 0, null, false, true, false], `facts of a clean run (${JSON.stringify(a.r)})`)
+  assert.equal(a.out, full, "a mid-size answer reaches the caller whole")
+  const e = await run(["-C", A, "ls-files", "--no-such-option"], env)
+  assert.ok(Number.isInteger(e.r?.code) && e.r.code !== 0 && e.r.signal === null && /no-such-option|unknown option/.test(e.r.stderr), `a git error keeps its exit code and stderr (${JSON.stringify(e.r)})`)
   r6IndexRows(A, r6Big("big", 20000))
-  const bigLen = spawnSync("git", ls, { maxBuffer: 1 << 30 }).stdout.length
-  assert.ok(bigLen > 1 << 20, `control needle: the large answer is over 1 MiB (${bigLen})`)
-  const r3 = await adapter.runGit(ls, env)
-  assert.deepEqual([r3?.code, r3?.stdout, r3?.stopped], [null, "", undefined], "a whole answer over 1 MiB is { code: null } (never a truncated answer)")
-  const r4 = await adapter.runGit(ls, env, 65536)
-  assert.equal(r4?.stopped, true, "a head read of a large answer is marked stopped")
-  assert.equal(r4.code, null, "a stopped read carries no exit code")
-  const prefix = spawnSync("git", ls, { maxBuffer: 1 << 30 }).stdout.subarray(0, 65536).toString("utf8")
-  assert.ok(r4.stdout.length > 0 && r4.stdout === prefix, "a stopped read returns exactly the first head bytes of git's answer")
-  const r5 = await adapter.runGit(ls, env, 1 << 30)
-  assert.deepEqual([r5?.code, r5?.stopped, r5?.stdout.length], [0, undefined, bigLen], "a head read that fits returns the whole answer with exit 0")
-  const r6 = await adapter.runGit(["version"], { ...env, PATH: path.join(tmp, "k23-no-such-dir") })
-  assert.equal(r6, null, "git that cannot be started is null")
-  const r7 = await adapter.runGit(["version"], { ...env, PATH: path.join(tmp, "k23-no-such-dir") }, 65536)
-  assert.equal(r7, null, "git that cannot be started is null (head read)")
-  // end to end through the shipped adapter, on the k20 (a) and (c) shapes
-  const prod = { ...io, runGit: adapter.runGit }
-  const da = await detectConstitution(path.join(tmp, "k20a"), prod)
-  assert.equal(da.state, `legacy:${path.join(tmp, "k20a", "constitution")}`, `k20(a) through the shipped adapter (got ${da.state})`)
-  const dc = await detectConstitution(path.join(tmp, "k20c"), prod)
-  assert.equal(dc.state, "missing", `k20(c) through the shipped adapter (got ${dc.state})`)
-  return "whole <=1 MiB, code null above, head stopped, null unstartable, k20 a/c end to end"
+  const bigFull = spawnSync("git", ls, { encoding: "utf8", maxBuffer: 1 << 30 }).stdout
+  assert.ok(bigFull.length > 1 << 20, `control needle: the large answer is over 1 MiB (${bigFull.length})`)
+  const b = await run(ls, env)
+  assert.equal(b.r?.code, 0, `a large answer exits 0 (${JSON.stringify(b.r)})`)
+  assert.ok(b.n > 1, `control needle: the large answer came in pieces (${b.n})`)
+  assert.equal(b.out, bigFull, "an answer over 1 MiB reaches the caller whole (no buffer limit, no truncation)")
+  const U = path.join(tmp, "k23-utf8")
+  fs.mkdirSync(U, { recursive: true })
+  gitInit(U)
+  r6IndexRows(U, Array.from({ length: 3000 }, (_, i) => `100644 ${R6_BLOB} 0\tdir/日本語-é-${String(i).padStart(5, "0")}-😀.txt`))
+  const uFull = spawnSync("git", ["-C", U, "ls-files", "--stage", "-z"], { encoding: "utf8", maxBuffer: 1 << 30 }).stdout
+  assert.ok(uFull.includes("😀") && uFull.length > 65536, "control needle: a multi-byte answer larger than one pipe read")
+  const u = await run(["-C", U, "ls-files", "--stage", "-z"], env)
+  assert.equal(u.out, uFull, "multi-byte paths decode intact across pieces")
+  assert.ok(!u.out.includes("�"), "a replacement character appeared")
+  let calls = 0
+  const t = await SHIPPED_IO.runGit(ls, env, () => {
+    calls += 1
+    throw new Error("k23 sink")
+  }).then((r) => r, (err) => ({ rejected: String(err?.message ?? err) }))
+  assert.equal(t.rejected, undefined, `a throwing sink rejected the run (${t.rejected})`)
+  assert.equal(t.readError, true, `a throwing sink is a read error (${JSON.stringify(t)})`)
+  assert.ok(calls >= 1, "control needle: the sink was called")
+  const da = await detectConstitution(path.join(tmp, "k20a"), io)
+  assert.equal(da.state, `legacy:${path.join(tmp, "k20a", "constitution")}`, `k20(a) (got ${da.state})`)
+  const dc = await detectConstitution(path.join(tmp, "k20c"), io)
+  assert.equal(dc.state, "missing", `k20(c) (got ${dc.state})`)
+  return `mid ${full.length} B whole; large ${bigFull.length} B in ${b.n} pieces whole; utf8 intact; exit code kept; throwing sink = read error; k20 a/c end to end`
+})
+
+// ---- k24: the class "an adapter outcome other than a clean exit" (review r7 R7-3, R7-4) ----
+// Members, enumerated from node's spawn and the kernel (control-needled per row below):
+//   success | non-zero exit | ended by a signal (after a whole answer, before any output) |
+//   timeout (git hangs) | stdout held open after git exits (a child keeps the pipe) |
+//   git not found (ENOENT) | git not executable (EACCES) | spawn throws (invalid argument) |
+//   no file descriptor (EMFILE, real `ulimit -n`, k24c) | no process slot (EAGAIN, real
+//   RLIMIT_NPROC, k24d) | no file in the system table (ENFILE: unit-class only, k24e; a real
+//   one would exhaust the host's file table, §12) | child.stdout undefined (EMFILE/ENFILE) |
+//   a sink that throws (read error, k23) | an answer that is not text git would print (k25b) |
+//   a piece that is not text at all (k25b scanner, k12 text sink) | an injected adapter that
+//   rejects, throws or resolves no facts (unit-class, k12 and k24e; the shipped one never does).
+// Every member, on every query that can bind (the vendored slot query, the submodule
+// gitlink query), must read missing; success must still bind.
+function k24Which(cmd) {
+  const r = spawnSync("bash", ["-c", `command -v ${cmd}`], { encoding: "utf8" })
+  const p = r.stdout.trim()
+  assert.ok(p.startsWith("/"), `control needle: ${cmd} resolves to an absolute path (${p})`)
+  return p
+}
+function k24KillOurSleep(pidfile) {
+  let pid = Number.NaN
+  try {
+    pid = Number.parseInt(fs.readFileSync(pidfile, "utf8"), 10)
+  } catch {
+    return "no pidfile"
+  }
+  if (!Number.isInteger(pid) || pid <= 1) return `bad pid ${pid}`
+  let cmd = ""
+  let uid = ""
+  try {
+    cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8")
+    uid = (/^Uid:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${pid}/status`, "utf8")) || [])[1]
+  } catch {
+    return "gone"
+  }
+  if (!/sleep\0(30|31)\0$/.test(cmd) || uid !== String(process.getuid())) return `not ours: ${JSON.stringify(cmd)} uid=${uid}`
+  try {
+    process.kill(pid, "SIGKILL")
+    return "killed"
+  } catch (err) {
+    return `kill failed ${err.code}`
+  }
+}
+function k24Shapes() {
+  const L = path.join(tmp, "k24-L")
+  fs.mkdirSync(L, { recursive: true })
+  gitInit(L)
+  writeTriad(path.join(L, "constitution"))
+  commitAll(L)
+  const S = path.join(tmp, "k24-S")
+  fs.mkdirSync(S, { recursive: true })
+  gitInit(S)
+  commitAll(S)
+  r6Gitlink(S, "constitution")
+  r6Map(S, "constitution")
+  writeTriad(path.join(S, "constitution"))
+  assert.equal(r6GitSlot(S, "constitution"), true, "control needle: git says slot (S)")
+  const M = registeredLayout(path.join(tmp, "k24-M"), "p", Buffer.from("p/constitution"))
+  assert.equal(M.mapped, true, "control needle: git maps the registered path (M)")
+  return [
+    ["L", L, `legacy:${L}/constitution`],
+    ["S", S, "missing"],
+    ["M", M.dir, `legacy:${M.b}`],
+  ]
+}
+const k24Settle = (p) => p.then((d) => d.state, (err) => `REJECTED: ${err?.message ?? err}`)
+
+await record("k24/adapter-outcomes-e2e: every way the slot or gitlink query can fail reads missing, end to end through the shipped adapter (R7-3/R7-4)", async () => {
+  const REALGIT = k24Which("git")
+  const SLEEP = k24Which("sleep")
+  const W = path.join(tmp, "k24-wrap")
+  const mark = path.join(tmp, "k24-MARK")
+  const wrap = (name, body, mode = 0o755) => {
+    const d = path.join(W, name)
+    fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, "git"), `#!/bin/bash\n${body}\n`, { mode })
+    return d
+  }
+  const eacces = wrap("eacces", `exec "${REALGIT}" "$@"`, 0o644)
+  const faults = [
+    ["non-zero exit", { PATH: wrap("nonzero", `echo nonzero >> "${mark}"\nexec "${REALGIT}" --no-such-global-option-k24 "$@"`) }],
+    ["signal after a whole answer", { PATH: wrap("sigafter", `echo sigafter >> "${mark}"\n"${REALGIT}" "$@"\nkill -KILL $$`) }],
+    ["signal before any output", { PATH: wrap("sigbefore", `echo sigbefore >> "${mark}"\nkill -TERM $$`) }],
+    ["git not found (ENOENT)", { PATH: noGitPath() }],
+    ["git not executable (EACCES)", { PATH: eacces }],
+    ["spawn throws (NUL in the environment)", { K24_NUL: "a\0b" }],
+  ]
+  // control needles: each fault is real, measured without the detection
+  assert.equal(spawnSync("git", ["version"], { env: { ...process.env, PATH: noGitPath() } }).error?.code, "ENOENT", "control needle: ENOENT")
+  assert.equal(spawnSync("git", ["version"], { env: { ...process.env, PATH: eacces } }).error?.code, "EACCES", "control needle: EACCES")
+  assert.throws(() => spawnSync("git", ["version"], { env: { ...process.env, K24_NUL: "a\0b" } }), { code: "ERR_INVALID_ARG_VALUE" }, "control needle: the spawn throws")
+  const shapes = k24Shapes()
+  const faultIo = (extra) => ({ ...io, runGit: (argv, env, ...rest) => (argv.includes("ls-files") ? io.runGit(argv, { ...env, ...extra }, ...rest) : io.runGit(argv, env, ...rest)) })
+  const bad = []
+  let cells = 0
+  for (const [sid, dir, want] of shapes) {
+    const got = await k24Settle(detectConstitution(dir, io))
+    cells += 1
+    if (got !== want) bad.push(`${sid}/success: ${got}`)
+    for (const [fid, extra] of faults) {
+      const g = await k24Settle(detectConstitution(dir, faultIo(extra)))
+      cells += 1
+      if (g !== "missing") bad.push(`${sid}/${fid}: ${g}`)
+    }
+  }
+  const fired = fs.existsSync(mark) ? fs.readFileSync(mark, "utf8") : ""
+  for (const w of ["nonzero", "sigafter", "sigbefore"]) assert.ok(fired.includes(w), `control needle: the ${w} wrapper ran`)
+  // a hanging git (shape L): the adapter must end it on time; HEAD-NOTIMEOUT would hang here
+  const pidfile = path.join(tmp, "k24-hang.pid")
+  const hang = { PATH: wrap("hang", `echo $$ > "${pidfile}"\nexec "${SLEEP}" 30`) }
+  const t0 = Date.now()
+  let to
+  const raced = await Promise.race([k24Settle(detectConstitution(shapes[0][1], faultIo(hang))), new Promise((r) => { to = setTimeout(() => r("HUNG"), 20_000) })])
+  clearTimeout(to)
+  const ms = Date.now() - t0
+  assert.ok(fs.existsSync(pidfile), "control needle: the hanging wrapper ran")
+  if (raced === "HUNG") bad.push(`L/timeout: HUNG after ${ms} ms (${k24KillOurSleep(pidfile)})`)
+  else if (raced !== "missing") bad.push(`L/timeout: ${raced}`)
+  cells += 1
+  assert.deepEqual(bad, [], `outcomes that did not read missing (or success that did not bind): ${bad.join(" | ")}`)
+  return `${cells} cells (3 shapes x success + 6 faults, + timeout ${ms} ms)`
+})
+
+await record("k24b/adapter-facts: the shipped adapter resolves with the facts of every run, never rejects, and ends a hung run on time", async () => {
+  const SLEEP = k24Which("sleep")
+  const W = path.join(tmp, "k24b-wrap")
+  const wrap = (name, body) => {
+    const d = path.join(W, name)
+    fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, "git"), `#!/bin/bash\n${body}\n`, { mode: 0o755 })
+    return d
+  }
+  const timed = async (argv, env, limit) => {
+    const t0 = Date.now()
+    let to
+    const r = await Promise.race([
+      SHIPPED_IO.runGit(argv, env, () => {}).then((x) => x, (err) => ({ rejected: String(err?.message ?? err) })),
+      new Promise((res) => { to = setTimeout(() => res({ hung: true }), limit) }),
+    ])
+    clearTimeout(to)
+    return { r, ms: Date.now() - t0 }
+  }
+  const env = { ...process.env }
+  const facts = (r) => JSON.stringify(r)
+  const ok = await timed(["version"], env, 15_000)
+  assert.deepEqual([ok.r.spawnError, ok.r.code, ok.r.signal, ok.r.timedOut, ok.r.stdoutStream, ok.r.readError], [null, 0, null, false, true, false], `success (${facts(ok.r)})`)
+  const nz = await timed(["--no-such-global-option-k24b"], env, 15_000)
+  assert.ok(Number.isInteger(nz.r.code) && nz.r.code !== 0 && nz.r.spawnError === null && nz.r.signal === null, `non-zero exit (${facts(nz.r)})`)
+  const sg = await timed(["version"], { ...env, PATH: wrap("sig", "kill -TERM $$") }, 15_000)
+  assert.deepEqual([sg.r.code, sg.r.signal, sg.r.timedOut], [null, "SIGTERM", false], `signal (${facts(sg.r)})`)
+  const hangPid = path.join(tmp, "k24b-hang.pid")
+  const hg = await timed(["version"], { ...env, PATH: wrap("hang", `echo $$ > "${hangPid}"\nexec "${SLEEP}" 30`) }, 15_000)
+  const hgClean = k24KillOurSleep(hangPid)
+  assert.equal(hg.r.timedOut, true, `a hanging git is timed out (${facts(hg.r)}, ${hg.ms} ms, cleanup ${hgClean})`)
+  assert.ok(hg.ms >= 4500 && hg.ms <= 7000, `the timeout is about 5 s (${hg.ms} ms)`)
+  assert.equal(hgClean, "gone", `the adapter ended the hanging git (cleanup found it ${hgClean})`)
+  const heldPid = path.join(tmp, "k24b-held.pid")
+  const hd = await timed(["version"], { ...env, PATH: wrap("held", `"${SLEEP}" 31 &\necho $! > "${heldPid}"\nexit 0`) }, 15_000)
+  const hdClean = k24KillOurSleep(heldPid)
+  assert.ok(hd.r.hung !== true && hd.ms <= 7000, `stdout held open by a child of git: the run resolves on time (${hd.ms} ms, ${facts(hd.r)}, cleanup ${hdClean})`)
+  assert.equal(hd.r.timedOut, true, `an answer whose pipe never closed is incomplete (${facts(hd.r)})`)
+  const ne = await timed(["version"], { ...env, PATH: noGitPath() }, 15_000)
+  assert.deepEqual([ne.r.spawnError, ne.r.code, ne.r.stdoutStream], ["ENOENT", null, false], `ENOENT (${facts(ne.r)})`)
+  const eaDir = path.join(W, "eacces")
+  fs.mkdirSync(eaDir, { recursive: true })
+  fs.writeFileSync(path.join(eaDir, "git"), "#!/bin/bash\n", { mode: 0o644 })
+  const ea = await timed(["version"], { ...env, PATH: eaDir }, 15_000)
+  assert.deepEqual([ea.r.spawnError, ea.r.code], ["EACCES", null], `EACCES (${facts(ea.r)})`)
+  const th = await timed(["version"], { ...env, K24B_NUL: "a\0b" }, 15_000)
+  assert.equal(th.r.rejected, undefined, `a spawn that throws rejected the run (${th.r.rejected})`)
+  assert.deepEqual([th.r.spawnError, th.r.code], ["ERR_INVALID_ARG_VALUE", null], `spawn throws (${facts(th.r)})`)
+  return `success, exit ${nz.r.code}, SIGTERM, timeout ${hg.ms} ms, held pipe ${hd.ms} ms, ENOENT, EACCES, throw`
+})
+
+// k24c / k24d: real resource limits, in a probe child (this file again, PI_CONSTITUTION_PROBE),
+// detached in its own process group. The child prints one RESULT line.
+function k24ProbeChild(kind, shellPrefix) {
+  const self = fileURLToPath(import.meta.url)
+  const env = { ...process.env, PI_CONSTITUTION_PROBE: kind, PI_CONSTITUTION_TEST_TMP: TMP_BASE }
+  const [cmd, args] = shellPrefix ? ["bash", ["-c", `${shellPrefix} && exec "$0" "$@"`, process.execPath, self]] : [process.execPath, [self]]
+  return spawn(cmd, args, { env, stdio: ["pipe", "pipe", "pipe"], detached: true })
+}
+function k24Collect(child, limitMs, onLine) {
+  return new Promise((resolve) => {
+    let buf = ""
+    let err = ""
+    let result = null
+    let done = false
+    let chain = Promise.resolve()
+    const finish = (x) => {
+      if (done) return
+      done = true
+      clearTimeout(to)
+      resolve(x)
+    }
+    const to = setTimeout(() => {
+      if (typeof child.pid === "number" && child.pid > 1 && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+      finish({ hung: true, err })
+    }, limitMs)
+    child.stderr.setEncoding("utf8")
+    child.stderr.on("data", (s) => { err += s })
+    child.stdout.setEncoding("utf8")
+    child.stdout.on("data", (s) => {
+      buf += s
+      for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
+        const line = buf.slice(0, i)
+        buf = buf.slice(i + 1)
+        if (line.startsWith("RESULT ")) result = JSON.parse(line.slice(7))
+        else if (onLine) chain = chain.then(() => onLine(line))
+      }
+    })
+    child.on("error", (e) => finish({ spawnError: e.code, err }))
+    child.on("close", (code, signal) => chain.then(() => finish({ result, code, signal, err })))
+  })
+}
+
+await record("k24c/emfile-real: under a real file-descriptor limit (ulimit -n) the slot query reads missing and never rejects (R7-3)", async () => {
+  const child = k24ProbeChild("emfile", "ulimit -n 256")
+  const got = await k24Collect(child, 120_000)
+  assert.ok(got.result !== null && got.result !== undefined, `the probe child printed no result (${JSON.stringify({ code: got.code, signal: got.signal, hung: got.hung, err: String(got.err).slice(0, 400) })})`)
+  const r = got.result
+  assert.equal(r.control, `legacy:${r.A}/constitution`, `control needle: without the limit the binding binds (${r.control})`)
+  assert.equal(r.under, "EMFILE", `control needle: the descriptor table was filled to EMFILE (${r.under})`)
+  assert.deepEqual([r.raw?.stdout, r.raw?.error], ["undefined", "EMFILE"], `control needle: node's own spawn under the limit (${JSON.stringify(r.raw)})`)
+  assert.ok(r.asked >= 1, "control needle: the slot query was asked under the limit")
+  assert.equal(r.state, "missing", `under EMFILE the detection gave ${r.state} (facts ${JSON.stringify(r.facts)})`)
+  assert.deepEqual([r.facts?.spawnError, r.facts?.stdoutStream], ["EMFILE", false], `the adapter's facts under EMFILE (${JSON.stringify(r.facts)})`)
+  return `control=${r.control.replace(r.A, "A")} raw=${JSON.stringify(r.raw)} state=${r.state}`
+})
+
+await record("k24d/eagain-real: under a real process limit (RLIMIT_NPROC=1, prlimit) the slot query reads missing and never rejects (R7-3)", async () => {
+  const PRLIMIT = k24Which("prlimit")
+  const child = k24ProbeChild("eagain", null)
+  const log = []
+  let orig = null
+  const onLine = async (line) => {
+    const m = /^LOWER (\d+)$/.exec(line)
+    if (m) {
+      const pid = Number(m[1])
+      if (pid !== child.pid || !(pid > 1)) {
+        log.push(`pid mismatch ${pid} vs ${child.pid}`)
+        child.stdin.write("REFUSED\n")
+        return
+      }
+      const lim = fs.readFileSync(`/proc/${pid}/limits`, "utf8").split("\n").find((l) => l.startsWith("Max processes"))
+      orig = lim.trim().split(/\s{2,}/)[1]
+      const r = spawnSync(PRLIMIT, ["--pid", String(pid), "--nproc=1:"], { encoding: "utf8" })
+      log.push(`lowered status=${r.status} orig=${orig}`)
+      child.stdin.write(r.status === 0 ? "LOWERED\n" : `NOT-LOWERED ${r.status}\n`)
+      return
+    }
+    if (line === "RAISE") {
+      const r = orig === null ? { status: -1 } : spawnSync(PRLIMIT, ["--pid", String(child.pid), `--nproc=${orig}:`], { encoding: "utf8" })
+      log.push(`raised status=${r.status}`)
+      child.stdin.write(r.status === 0 ? "RAISED\n" : "NOT-RAISED\n")
+    }
+  }
+  const got = await k24Collect(child, 120_000, onLine)
+  assert.ok(got.result !== null && got.result !== undefined, `the probe child printed no result (${JSON.stringify({ code: got.code, signal: got.signal, hung: got.hung, log, err: String(got.err).slice(0, 400) })})`)
+  const r = got.result
+  assert.equal(r.control, `legacy:${r.A}/constitution`, `control needle: without the limit the binding binds (${r.control})`)
+  assert.deepEqual([r.lowered, r.raised], ["LOWERED", "RAISED"], `control needle: the limit was lowered and restored (${log.join("; ")})`)
+  assert.equal(r.raw?.error, "EAGAIN", `control needle: node's own spawn under the limit fails with EAGAIN (${JSON.stringify(r.raw)})`)
+  assert.equal(r.state, "missing", `under EAGAIN the detection gave ${r.state} (facts ${JSON.stringify(r.facts)})`)
+  assert.equal(r.facts?.spawnError, "EAGAIN", `the adapter's facts under EAGAIN (${JSON.stringify(r.facts)})`)
+  return `control=${r.control.replace(r.A, "A")} raw=${JSON.stringify(r.raw)} state=${r.state} (${log.join("; ")})`
+})
+
+// k24e (unit-class, §11.4.289(C)(1)): the ONE mapping function, detectGitOutcome, over every
+//     member of the class, and every non-clean outcome injected on the real queries of the
+//     k24 shapes with git's real answer still delivered (the facts, not the text, decide).
+await record("k24e/outcome-mapping: detectGitOutcome maps every adapter outcome to exactly one kind; every non-clean outcome reads missing (unit-class)", async () => {
+  const outcome = need(detectGitOutcome, "detectGitOutcome")
+  const off = { ...RUN_OK, code: null, stdoutStream: false }
+  const table = [
+    ["null", null, "unanswered"],
+    ["undefined", undefined, "unanswered"],
+    ["a string", "0", "unanswered"],
+    ["a number", 0, "unanswered"],
+    ["clean exit 0", RUN_OK, "exit", 0],
+    ["exit 1", { ...RUN_OK, code: 1 }, "exit", 1],
+    ["exit 129 with stderr", { ...RUN_OK, code: 129, stderr: "usage" }, "exit", 129],
+    ["ENOENT", { ...off, spawnError: "ENOENT" }, "unavailable"],
+    ["EACCES", { ...off, spawnError: "EACCES" }, "unavailable"],
+    ["ENOENT with exit 0 (spawn error decides)", { ...RUN_OK, spawnError: "ENOENT" }, "unavailable"],
+    ["EAGAIN", { ...off, spawnError: "EAGAIN" }, "unanswered"],
+    ["EMFILE", { ...off, spawnError: "EMFILE" }, "unanswered"],
+    ["ENFILE", { ...off, spawnError: "ENFILE" }, "unanswered"],
+    ["ESPAWN", { ...off, spawnError: "ESPAWN" }, "unanswered"],
+    ["ERR_INVALID_ARG_VALUE", { ...off, spawnError: "ERR_INVALID_ARG_VALUE" }, "unanswered"],
+    ["timed out", { ...RUN_OK, code: null, signal: "SIGKILL", timedOut: true }, "unanswered"],
+    ["timed out with exit 0", { ...RUN_OK, timedOut: true }, "unanswered"],
+    ["signal", { ...RUN_OK, code: null, signal: "SIGTERM" }, "unanswered"],
+    ["signal with exit 0", { ...RUN_OK, signal: "SIGKILL" }, "unanswered"],
+    ["code null", { ...RUN_OK, code: null }, "unanswered"],
+    ["code -1", { ...RUN_OK, code: -1 }, "unanswered"],
+    ["code 1.5", { ...RUN_OK, code: 1.5 }, "unanswered"],
+    ["code '0'", { ...RUN_OK, code: "0" }, "unanswered"],
+    ["no stdout stream", { ...RUN_OK, stdoutStream: false }, "unanswered"],
+    ["read error", { ...RUN_OK, readError: true }, "unanswered"],
+    ["fields missing", { code: 0 }, "unanswered"],
+    ["timedOut missing", { ...RUN_OK, timedOut: undefined }, "unanswered"],
+    ["signal missing", { ...RUN_OK, signal: undefined }, "unanswered"],
+    ["stdoutStream 1", { ...RUN_OK, stdoutStream: 1 }, "unanswered"],
+    ["readError missing", { ...RUN_OK, readError: undefined }, "unanswered"],
+  ]
+  for (const [label, run, kind, code] of table) {
+    const o = outcome(run)
+    assert.equal(o?.kind, kind, `${label}: ${JSON.stringify(o)}`)
+    if (kind === "exit") assert.equal(o.code, code, `${label}: code`)
+  }
+  assert.equal(outcome({ ...RUN_OK, stderr: 7 }).stderr, "", "a non-text stderr reads as empty")
+  // every non-clean outcome on the real queries of the k24 shapes (built by k24)
+  const shapes = [["L", path.join(tmp, "k24-L")], ["S", path.join(tmp, "k24-S")], ["M", path.join(tmp, "k24-M", "p")]]
+  for (const [, d] of shapes) assert.ok(fs.existsSync(d), `control needle: the k24 shape ${d} exists`)
+  const overrides = [
+    ["ENFILE", { spawnError: "ENFILE", code: null, stdoutStream: false }],
+    ["EMFILE", { spawnError: "EMFILE", code: null, stdoutStream: false }],
+    ["EAGAIN", { spawnError: "EAGAIN", code: null }],
+    ["ESPAWN", { spawnError: "ESPAWN", code: null }],
+    ["timed out", { timedOut: true }],
+    ["signal", { signal: "SIGKILL", code: null }],
+    ["code null", { code: null }],
+    ["read error", { readError: true }],
+    ["no stdout stream", { stdoutStream: false }],
+    ["exit 1", { code: 1 }],
+  ]
+  const bad = []
+  for (const [sid, d] of shapes) {
+    for (const [oid, over] of overrides) {
+      let asked = 0
+      const inj = {
+        ...io,
+        runGit: async (argv, env, ...rest) => {
+          const r = await io.runGit(argv, env, ...rest)
+          if (!argv.includes("ls-files")) return r
+          asked += 1
+          return { ...r, ...over }
+        },
+      }
+      const g = await k24Settle(detectConstitution(d, inj))
+      if (asked === 0) bad.push(`${sid}/${oid}: query not asked`)
+      else if (g !== "missing") bad.push(`${sid}/${oid}: ${g}`)
+    }
+  }
+  // the adapter itself fails on the query (rejects, throws, resolves no facts): detectGit
+  // maps that to unanswered too, never to a clean, empty exit 0 (which reads "no slot")
+  const failing = [
+    ["the adapter rejects", async () => { throw new Error("k24e reject") }],
+    ["the adapter throws synchronously", () => { throw new Error("k24e throw") }],
+    ["the adapter resolves null", async () => null],
+  ]
+  for (const [sid, d] of shapes) {
+    for (const [fid, f] of failing) {
+      let asked = 0
+      const inj = {
+        ...io,
+        runGit: (argv, env, ...rest) => {
+          if (!argv.includes("ls-files")) return io.runGit(argv, env, ...rest)
+          asked += 1
+          return f()
+        },
+      }
+      const g = await k24Settle(detectConstitution(d, inj))
+      if (asked === 0) bad.push(`${sid}/${fid}: query not asked`)
+      else if (g !== "missing") bad.push(`${sid}/${fid}: ${g}`)
+    }
+  }
+  assert.deepEqual(bad, [], bad.join(" | "))
+  return `${table.length} outcomes mapped; ${shapes.length * (overrides.length + failing.length)} injected outcomes read missing`
+})
+
+// k25 (review r7 R7-1 / R7-2): the record path is everything after the FIRST tab, and the
+//     answer is read whole, in any order. Real repositories; git's own answer (control
+//     needle: `git add --dry-run` says "is in submodule") on every row.
+await record("k25/slot-order-and-tab: an unsorted index, duplicate entries and a TAB in a binder name are read as git reads them (R7-1/R7-2)", async () => {
+  const LINK = "1111111111111111111111111111111111111111"
+  const below = Array.from({ length: 1000 }, (_, i) => ["100644", R6_BLOB, `submodules/constitution/f${String(i).padStart(5, "0")}-padding-to-a-realistic-length.txt`])
+  const triadRows = ["constitution_index.yaml", "Constitution.md", "CLAUDE.md", "AGENTS.md"].map((f) => ["100644", R6_BLOB, `submodules/constitution/${f}`])
+  const mk = (id, rows) => {
+    const A = path.join(tmp, `k25-${id}`)
+    fs.mkdirSync(A, { recursive: true })
+    gitInit(A)
+    execFileSync("git", ["-C", A, "hash-object", "-w", "--stdin"], { input: "", stdio: ["pipe", "ignore", "ignore"] })
+    writeIndexV2(A, rows)
+    writeTriad(path.join(A, "submodules", "constitution"))
+    return A
+  }
+  const rows = [
+    ["U0 unsorted, no gitlink", [["100644", R6_BLOB, "zz.txt"], ...triadRows, ["100644", R6_BLOB, "README.md"], ...below.slice(0, 50).reverse()], false],
+    ["U1 unsorted: the gitlink after 1000 entries below it", [...below, ["160000", LINK, "submodules/constitution"]], true],
+    ["U2 sorted control: the gitlink first", [["160000", LINK, "submodules/constitution"], ...below], true],
+    ["U3 1200 duplicate entries at the slot, then the gitlink", [...Array.from({ length: 1200 }, () => ["100644", R6_BLOB, "submodules/constitution"]), ["160000", LINK, "submodules/constitution"]], true],
+    ["U4 unsorted: the holder gitlink after entries below it", [...below, ["160000", LINK, "submodules"]], true],
+    // git ls-files narrows a pathspec that holds a '/' by a binary search of the index, which
+    // assumes it is sorted: here the search lands past the gitlink and git prints NOTHING,
+    // exit 0 (measured, git 2.53.0); `git add` scans every entry and says slot
+    ["U5 unsorted: the gitlink, then an entry that sorts before it", [["160000", LINK, "submodules/constitution"], ["100644", R6_BLOB, "a"]], true],
+  ]
+  const got = []
+  const bad = []
+  for (const [id, r, slot] of rows) {
+    const A = mk(id.split(" ")[0], r)
+    const ls = spawnSync("git", ["-C", A, "ls-files", "--stage", "-z"], { encoding: "utf8", maxBuffer: 1 << 30 })
+    assert.equal(ls.status, 0, `control needle: git reads the index (${id}): ${ls.stderr}`)
+    assert.equal(ls.stdout.split("\0").length - 1, r.length, `control needle: git lists every entry in index order (${id})`)
+    assert.equal(r6GitSlot(A, "submodules/constitution"), slot, `control needle: git ${slot ? "says slot" : "says no slot"} (${id})`)
+    if (id.startsWith("U5")) {
+      const narrowed = spawnSync("git", ["-C", A, "ls-files", "--stage", "-z", "--", ":(literal)submodules/constitution"], { encoding: "utf8" })
+      assert.deepEqual([narrowed.status, narrowed.stdout], [0, ""], `control needle: git's narrowed ls-files omits the gitlink on this index (${id}): ${JSON.stringify([narrowed.status, narrowed.stdout, narrowed.stderr])}`)
+    }
+    const d = await k24Settle(detectConstitution(A, io))
+    const want = slot ? "missing" : `submodule:${A}/submodules/constitution`
+    if (d !== want) bad.push(`${id}: got ${d.replace(A, "A")}`)
+    got.push(id.split(" ")[0])
+  }
+  // TAB in a binder name (the record path is everything after the FIRST tab)
+  const tabRows = [
+    ["C11 binder 'a<TAB>b', uninitialised slot at the binding", "a\tb", "a\tb/constitution", true],
+    ["C12 binder 'a<TAB>b' is itself an uninitialised slot", "a\tb", "a\tb", true],
+    ["C13 binder 'a<TAB>b', vendored (control)", "a\tb", null, false],
+    ["C14 binder 'c/x<TAB>c', uninitialised slot at the binding", "c/x\tc", "c/x\tc/constitution", true],
+  ]
+  for (const [id, binder, link, slot] of tabRows) {
+    const A = path.join(tmp, `k25-${id.split(" ")[0]}`)
+    fs.mkdirSync(path.join(A, binder, "src"), { recursive: true })
+    gitInit(A)
+    writeTriad(path.join(A, binder, "constitution"))
+    if (link !== null) r6Gitlink(A, link)
+    else {
+      fs.writeFileSync(path.join(A, binder, "src", "f"), "x\n")
+      commitAll(A)
+    }
+    assert.equal(r6GitSlot(A, `${binder}/constitution`), slot, `control needle: git ${slot ? "says slot" : "says no slot"} (${id})`)
+    const d = await k24Settle(detectConstitution(path.join(A, binder, "src"), io))
+    const want = slot ? "missing" : `legacy:${A}/${binder}/constitution`
+    if (d !== want) bad.push(`${id}: got ${JSON.stringify(d.replace(A, "A"))}`)
+    got.push(id.split(" ")[0])
+  }
+  assert.deepEqual(bad, [], `rows that did not read as git reads them: ${bad.join(" | ")}`)
+  return got.join(" ")
+})
+
+// k25b (unit-class): the record scanner. It keeps at most `cap` characters of a record (the
+//     longest path it compares, plus the fixed fields) whatever the answer's size, reads the
+//     same result at every split of the answer, and refuses (bad) what git would not print.
+await record("k25b/stage-scan: the record scanner reads any answer in constant memory, at any split, and refuses what it cannot read (unit-class)", async () => {
+  const scan = need(detectStageScan, "detectStageScan")
+  const parse = need(detectStageRecord, "detectStageRecord")
+  const SHA = "1".repeat(40)
+  const SHA256 = "2".repeat(64)
+  const rec = (mode, p, stage = "0", sha = SHA) => `${mode} ${sha} ${stage}\t${p}\0`
+  const feed = (scope, want, pieces) => {
+    const s = scan(scope, want)
+    for (const p of pieces) s.write(p)
+    return s.end()
+  }
+  const pieces = (text, size) => Array.from({ length: Math.ceil(text.length / size) }, (_, i) => text.slice(i * size, (i + 1) * size))
+  // the record parser: the path is everything after the FIRST tab
+  assert.deepEqual(parse(`160000 ${SHA} 0\ta\tb`), { mode: "160000", object: SHA, stage: "0", path: "a\tb" }, "first tab")
+  assert.equal(parse(`160000 ${SHA256} 3\tx`)?.path, "x", "an object name of 64 hex digits")
+  for (const [label, text] of [["stage 4", `160000 ${SHA} 4\tx`], ["mode digit 8", `100648 ${SHA} 0\tx`], ["mode of 7 digits", `1600000 ${SHA} 0\tx`], ["object of 39 digits", `160000 ${SHA.slice(1)} 0\tx`], ["object of 41 digits", `160000 ${SHA}1 0\tx`], ["no tab", `160000 ${SHA} 0 x`], ["empty path", `160000 ${SHA} 0\t`], ["upper-case object", `160000 ${SHA.toUpperCase().replace(/1/g, "A")} 0\tx`]]) {
+    assert.equal(parse(text), null, `${label} parsed`)
+  }
+  const want = ["submodules", "submodules/", "submodules/constitution", "submodules/constitution/"]
+  const answer = rec("100644", "submodules/constitution/AGENTS.md") + rec("160000", "submodules/constitution") + rec("100644", "submodules/x") + rec("040000", "submodules/", "0")
+  const whole = feed("submodules", want, [answer])
+  assert.equal(whole.bad, false, "a clean answer is not bad")
+  assert.deepEqual([...(whole.seen.get("submodules/constitution") ?? [])], ["160000"], "the gitlink at a wanted path is seen")
+  assert.deepEqual([...(whole.seen.get("submodules/") ?? [])], ["040000"], "the sparse directory at a wanted path is seen")
+  assert.equal(whole.seen.has("submodules/x"), false, "a path that is not wanted is not kept")
+  for (let i = 0; i <= answer.length; i += 1) {
+    const r = feed("submodules", want, [answer.slice(0, i), answer.slice(i)])
+    assert.equal(r.bad, false, `split at ${i}: bad`)
+    assert.deepEqual([...(r.seen.get("submodules/constitution") ?? [])], ["160000"], `split at ${i}: gitlink lost`)
+  }
+  const ones = feed("submodules", want, answer.split(""))
+  assert.deepEqual([...(ones.seen.get("submodules/constitution") ?? [])], ["160000"], "one character at a time")
+  assert.equal(feed("submodules", want, []).bad, false, "an empty answer is not bad")
+  assert.equal(feed("submodules", want, []).seen.size, 0, "an empty answer sees nothing")
+  for (const [label, text] of [
+    ["out of scope", rec("100644", "other/x")],
+    ["a name merely starting with the scope", rec("100644", "submodulesX/y")],
+    ["a malformed record", "160000 xyz 0\tsubmodules/constitution\0"],
+    ["stage 4", rec("160000", "submodules/constitution", "4")],
+    ["a trailing piece without its NUL", rec("100644", "submodules/a") + rec("160000", "submodules/constitution").slice(0, -1)],
+    ["an empty record", "\0"],
+  ]) {
+    assert.equal(feed("submodules", want, [text]).bad, true, `${label}: not bad`)
+  }
+  // a piece that is not text: the shipped adapter decodes git's stdout as UTF-8, so anything
+  // else handed to the scanner is not git's answer and is refused (it is never skipped)
+  for (const [label, ps] of [
+    ["a Buffer piece holding a gitlink record", [Buffer.from(rec("160000", "submodules/constitution"))]],
+    ["a Buffer piece after a clean record", [rec("100644", "submodules/a"), Buffer.from(rec("100644", "submodules/b"))]],
+    ["a number piece", [7]],
+    ["a null piece", [null]],
+  ]) {
+    assert.equal(feed("submodules", want, ps).bad, true, `${label}: not bad`)
+  }
+  assert.equal(feed("submodules", want, [rec("100644", "submodules")]).bad, false, "the scope itself is in scope")
+  // constant memory: an 8 MiB record and a million records, in 64 KiB pieces
+  const huge = rec("100644", `submodules/${"x".repeat(8 << 20)}`) + rec("160000", "submodules/constitution")
+  const h = feed("submodules", want, pieces(huge, 65536))
+  assert.equal(h.bad, false, "an 8 MiB record in scope is not bad")
+  assert.ok(h.peak <= h.cap && h.cap < 4096, `an 8 MiB record kept at most cap characters (peak ${h.peak}, cap ${h.cap})`)
+  assert.deepEqual([...(h.seen.get("submodules/constitution") ?? [])], ["160000"], "the gitlink after an 8 MiB record is seen")
+  const parts = []
+  for (let i = 0; i < 1_000_000; i += 1) {
+    if (i === 500_000) parts.push(rec("160000", "submodules/constitution"))
+    parts.push(rec("100644", `submodules/big/f${String(i).padStart(7, "0")}-padding-to-a-realistic-length.txt`))
+  }
+  const million = parts.join("")
+  const t0 = Date.now()
+  const m = feed("submodules", want, pieces(million, 65536))
+  const ms = Date.now() - t0
+  assert.equal(m.bad, false, "a million clean records are not bad")
+  assert.ok(m.peak <= m.cap, `a million records kept at most cap characters (peak ${m.peak}, cap ${m.cap})`)
+  assert.deepEqual([...(m.seen.get("submodules/constitution") ?? [])], ["160000"], "the gitlink in the middle of a million records is seen")
+  // a multi-byte wanted path, split at every point of the string
+  const mbWant = ["d", "d/", "d/é😀/constitution"]
+  const mb = rec("100644", "d/é😀/constitution/AGENTS.md") + rec("160000", "d/é😀/constitution")
+  for (let i = 0; i <= mb.length; i += 1) {
+    const r = feed("d", mbWant, [mb.slice(0, i), mb.slice(i)])
+    assert.deepEqual([...(r.seen.get("d/é😀/constitution") ?? [])], ["160000"], `multi-byte split at ${i}`)
+  }
+  return `parser 10 cases; ${answer.length + 1} splits; 8 MiB record peak ${h.peak}/${h.cap}; 1,000,000 records in ${ms} ms peak ${m.peak}`
 })
 
 // k10 (round-4 differential B/binder-bare): git, run in the session cwd itself, may refuse
@@ -1446,22 +2193,37 @@ await record("k11/hand-rules: a refused .git at a no-anchor binding and a .git p
 //      git skips, inside another repository, is not self (git names the OUTER root).
 await record("k12/git-answer: detectGitRepo's closed answer set, and self needs git to name THIS root", async () => {
   const gr = need(detectGitRepo, "detectGitRepo")
-  const fake = (r) => ({ ...io, runGit: async () => r })
+  // unit-class (fakeRun): the facts of the run decide first, then git's answer
+  const fake = (facts, out = "") => ({ ...io, runGit: fakeRun(facts, out) })
   const none = "fatal: not a git repository (or any of the parent directories): .git\n"
+  const off = { ...RUN_OK, code: null, stdoutStream: false }
   const table = [
-    ["git unavailable", null, null],
-    ["killed", { code: null, stdout: "", stderr: "" }, "refused"],
-    ["no repository", { code: 128, stdout: "", stderr: none }, "none"],
-    ["refused gitfile", { code: 128, stdout: "", stderr: "fatal: not a git repository: /x\n" }, "refused"],
-    ["bare", { code: 128, stdout: "", stderr: "fatal: cannot use bare repository '/x'\n" }, "refused"],
-    ["one line", { code: 0, stdout: "/top\n", stderr: "" }, "refused"],
-    ["no final newline", { code: 0, stdout: "/top\n/top/.git", stderr: "" }, "refused"],
-    ["empty top", { code: 0, stdout: "\n/top/.git\n", stderr: "" }, "refused"],
-    ["empty git dir", { code: 0, stdout: "/top\n\n", stderr: "" }, "refused"],
-    ["three lines", { code: 0, stdout: "/top\n/top/.git\n/x\n", stderr: "" }, "refused"],
+    ["git unavailable (ENOENT)", fake({ ...off, spawnError: "ENOENT" }), null],
+    ["git not executable (EACCES)", fake({ ...off, spawnError: "EACCES" }), null],
+    ["no process slot (EAGAIN)", fake({ ...off, spawnError: "EAGAIN" }), "refused"],
+    ["no file descriptor (EMFILE)", fake({ ...off, spawnError: "EMFILE" }), "refused"],
+    ["spawn threw", fake({ ...off, spawnError: "ERR_INVALID_ARG_VALUE" }), "refused"],
+    ["killed", fake({ ...RUN_OK, code: null, signal: "SIGKILL" }, "/top\n/top/.git\n"), "refused"],
+    ["timed out", fake({ ...RUN_OK, code: null, signal: "SIGKILL", timedOut: true }, "/top\n/top/.git\n"), "refused"],
+    ["read error", fake({ ...RUN_OK, readError: true }, "/top\n/top/.git\n"), "refused"],
+    ["rejected", { ...io, runGit: async () => { throw new Error("k12 reject") } }, "refused"],
+    ["null (contract violation)", { ...io, runGit: async () => null }, "refused"],
+    ["answer over the text cap", fake(RUN_OK, `/${"t".repeat(1 << 20)}\n/top/.git\n`), "refused"],
+    // a piece that is not text is not git's answer (the shipped adapter decodes UTF-8)
+    ["a well-formed answer handed over as a Buffer", fake(RUN_OK, Buffer.from("/top\n/top/.git\n")), "refused"],
+    ["text, then a piece that is not text", { ...io, runGit: async (argv, env, onStdout) => { onStdout("/top\n"); onStdout(Buffer.from("/top/.git\n")); return { ...RUN_OK } } }, "refused"],
+    ["no repository", fake({ ...RUN_OK, code: 128, stderr: none }), "none"],
+    ["no repository, but killed", fake({ ...RUN_OK, code: null, signal: "SIGKILL", stderr: none }), "refused"],
+    ["refused gitfile", fake({ ...RUN_OK, code: 128, stderr: "fatal: not a git repository: /x\n" }), "refused"],
+    ["bare", fake({ ...RUN_OK, code: 128, stderr: "fatal: cannot use bare repository '/x'\n" }), "refused"],
+    ["one line", fake(RUN_OK, "/top\n"), "refused"],
+    ["no final newline", fake(RUN_OK, "/top\n/top/.git"), "refused"],
+    ["empty top", fake(RUN_OK, "\n/top/.git\n"), "refused"],
+    ["empty git dir", fake(RUN_OK, "/top\n\n"), "refused"],
+    ["three lines", fake(RUN_OK, "/top\n/top/.git\n/x\n"), "refused"],
   ]
-  for (const [label, answer, want] of table) assert.deepEqual(await gr("/any", fake(answer)), want, label)
-  assert.deepEqual(await gr("/any", fake({ code: 0, stdout: "/top\n/top/.git\n", stderr: "" })), { top: "/top", gitDir: "/top/.git" }, "control needle: a well-formed answer is read")
+  for (const [label, fio, want] of table) assert.deepEqual(await gr("/any", fio), want, label)
+  assert.deepEqual(await gr("/any", fake(RUN_OK, "/top\n/top/.git\n")), { top: "/top", gitDir: "/top/.git" }, "control needle: a well-formed answer is read")
   // a canon tree with an empty .git directory (git skips it) inside another repository
   const outer = path.join(tmp, "k12-outer")
   const C = path.join(outer, "canon")

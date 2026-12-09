@@ -12,7 +12,7 @@
 // - pi.sendMessage for session messages
 // - pi.on("session_start") / pi.on("tool_call") lifecycle hooks
 // Outside that API, by design: node:fs for the detection probes and
-// node:child_process execFile for git (detection and the bound HEAD), because the
+// node:child_process spawn for git (detection and the bound HEAD), because the
 // detection region sets git's whole environment, which pi.exec cannot.
 //
 // Failures are reported via validated data (ctx.ui.setStatus + sendMessage),
@@ -21,7 +21,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "@sinclair/typebox"
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent"
-import { execFile, spawn } from "node:child_process"
+import { spawn } from "node:child_process"
+import type { ChildProcess } from "node:child_process"
 import { readFileSync, realpathSync, statSync } from "node:fs"
 
 const PLUGIN_NAME = "pi-constitution"
@@ -166,28 +167,72 @@ function detectGitEnv(env) {
   return out
 }
 
-// Run git in `dir`. safe.bareRepository=explicit: a bare repository planted inside a work
-// tree is never used (review r3 F1); core.fsmonitor=false: `git ls-files` would otherwise
-// run the hook command the repository's config names. io.runGit returns null when git
-// cannot be started, else { code, stdout, stderr } (code null: killed, timed out or a
-// whole answer over the adapter's buffer). With `head` (bytes), the adapter reads at most
-// that much of the answer: when git prints more it stops reading, ends git and returns
-// { code: null, stopped: true, stdout } with exactly the first `head` bytes (review r6
-// NEW-F: a stopped read is the answer's beginning, never an unanswered question).
-async function detectGit(dir, args, io, head) {
-  const argv = ["-c", "safe.bareRepository=explicit", "-c", "core.fsmonitor=false", "-C", dir, ...args]
-  const env = detectGitEnv(await io.environ())
-  return head === undefined ? io.runGit(argv, env) : io.runGit(argv, env, head)
+// Run git in `dir` (SPEC 5.3.3). safe.bareRepository=explicit: a bare repository planted
+// inside a work tree is never used (review r3 F1); core.fsmonitor=false: `git ls-files`
+// would otherwise run the hook command the repository's config names.
+// The adapter contract (review r7 R7-3/R7-4): io.runGit(argv, env, onStdout) resolves with
+// the FACTS of one run ({ spawnError, code, signal, timedOut, stdoutStream, readError,
+// stderr }) and hands stdout to onStdout in decoded pieces; it keeps no stdout itself.
+// Whatever happens here (the adapter rejects, the environment cannot be read, the answer is
+// not facts at all), the run goes through detectGitOutcome, the ONE place where the facts of
+// a run become an answer.
+async function detectGit(dir, args, io, onStdout) {
+  let run = null
+  try {
+    const argv = ["-c", "safe.bareRepository=explicit", "-c", "core.fsmonitor=false", "-C", dir, ...args]
+    const env = detectGitEnv(await io.environ())
+    run = await io.runGit(argv, env, typeof onStdout === "function" ? onStdout : () => {})
+  } catch {
+    run = null
+  }
+  return detectGitOutcome(run)
+}
+
+// The facts of one run, mapped to exactly one answer (closed set, review r7 R7-3/R7-4):
+//   { kind: "unavailable" }  git cannot be started (spawn error ENOENT or EACCES): "git
+//                            unavailable", which never binds (the self check's .git-entry
+//                            fallback reads it);
+//   { kind: "unanswered" }   any other way the run did not end in a clean exit: any other
+//                            spawn error (EAGAIN, EMFILE, ENFILE, an invalid argument), a
+//                            signal, a timeout (a hung git, or a pipe a child of git held
+//                            open), a read error, no stdout stream, an exit code that is not
+//                            a non-negative integer, or anything that is not facts;
+//   { kind: "exit", code, stderr }  git ran to its end and its whole stdout was delivered.
+// Each field must hold its exact clean value; a missing field is not clean (fail closed).
+function detectGitOutcome(run) {
+  if (run === null || typeof run !== "object") return { kind: "unanswered" }
+  if (run.spawnError !== null) return run.spawnError === "ENOENT" || run.spawnError === "EACCES" ? { kind: "unavailable" } : { kind: "unanswered" }
+  if (run.timedOut !== false || run.signal !== null || run.stdoutStream !== true || run.readError !== false) return { kind: "unanswered" }
+  if (!Number.isInteger(run.code) || run.code < 0) return { kind: "unanswered" }
+  return { kind: "exit", code: run.code, stderr: typeof run.stderr === "string" ? run.stderr : "" }
+}
+
+// git's whole stdout as text, for the small answers (rev-parse). At most DETECT_TEXT_CAP
+// characters are kept; a longer answer (or a piece that is not text) is no answer.
+const DETECT_TEXT_CAP = 1 << 20
+async function detectGitText(dir, args, io) {
+  let text = ""
+  let over = false
+  const o = await detectGit(dir, args, io, (piece) => {
+    if (over) return
+    if (typeof piece !== "string" || text.length + piece.length > DETECT_TEXT_CAP) {
+      over = true
+      text = ""
+    } else text += piece
+  })
+  if (o.kind !== "exit") return o
+  return over ? { kind: "unanswered" } : { kind: "exit", code: o.code, stderr: o.stderr, stdout: text }
 }
 
 // git's answer for `dir`, closed set: null (git unavailable) | "none" (git finds no
 // repository) | "refused" (git found one and will not use it: a dangling or invalid
-// gitfile, a bare repository, dubious ownership, a .git directory itself, an unreadable
-// answer) | { top, gitDir } (physical work-tree root and absolute git directory).
+// gitfile, a bare repository, dubious ownership, a .git directory itself; or the question
+// got no answer) | { top, gitDir } (physical work-tree root and absolute git directory).
 async function detectGitRepo(dir, io) {
-  const r = await detectGit(dir, ["rev-parse", "--show-toplevel", "--absolute-git-dir"], io)
-  if (r === null) return null
-  if (r.code !== 0) return /not a git repository \(or any/.test(r.stderr || "") ? "none" : "refused"
+  const r = await detectGitText(dir, ["rev-parse", "--show-toplevel", "--absolute-git-dir"], io)
+  if (r.kind === "unavailable") return null
+  if (r.kind !== "exit") return "refused"
+  if (r.code !== 0) return /not a git repository \(or any/.test(r.stderr) ? "none" : "refused"
   const lines = r.stdout.split("\n")
   if (lines.length !== 3 || lines[2] !== "" || lines[0] === "" || lines[1] === "") return "refused"
   return { top: lines[0], gitDir: lines[1] }
@@ -199,10 +244,10 @@ function detectIsRepo(r) {
 
 // The commit HEAD names in `dir`, as git resolves it through the same seam (no planted
 // bare repository, no exported GIT_DIR): one full object name, else null (unborn HEAD,
-// HEAD naming a non-commit, git refusing or unavailable, an unreadable answer).
+// HEAD naming a non-commit, git refusing, unavailable or unanswered, an unreadable answer).
 async function detectBoundHead(dir, io) {
-  const r = await detectGit(dir, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], io)
-  return r !== null && r.code === 0 && /^(?:[0-9a-f]{40}|[0-9a-f]{64})\n$/.test(r.stdout) ? r.stdout.slice(0, -1) : null
+  const r = await detectGitText(dir, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], io)
+  return r.kind === "exit" && r.code === 0 && /^(?:[0-9a-f]{40}|[0-9a-f]{64})\n$/.test(r.stdout) ? r.stdout.slice(0, -1) : null
 }
 
 // git's config parser, for a .gitmodules text: every key=value entry in file order, as
@@ -402,30 +447,89 @@ function detectBelow(real, base) {
 // binding, must answer with a repository R:
 //   vendored  : R's root is the anchor and R's git directory is Hg (the same top with
 //               another git directory is a repository whose core.worktree points at
-//               the anchor: not owned), and the anchor's index holds no gitlink at the
-//               binding's path or at a directory between the anchor and the binding
-//               (detectInGitlinkSlot: git treats such a path as a submodule slot);
+//               the anchor: not owned), and the anchor's index holds no gitlink and no
+//               sparse directory at the binding's path or at a directory between the
+//               anchor and the binding (detectInGitlinkSlot: git treats such a path as a
+//               submodule slot);
 //   submodule : R's root is the binding itself, git run in the binding's PARENT names the
 //               anchor with Hg (no repository in between), the anchor's index holds a
-//               gitlink (mode 160000) at exactly the binding's path (detectGitlinkPaths),
+//               gitlink (mode 160000) at exactly the binding's path (detectHasGitlinkAt),
 //               and git's submodule code maps that path (detectSubmodulePathMap of the
 //               work-tree .gitmodules).
 // Anything else is not owned: another repository holds it (a nested clone, or a
 // registered submodule that vendors a copy: D9), git says "no repository" or refuses, or
-// git is unavailable (fail toward missing). With no anchor there is no work tree: owned
-// only when the binding lies inside its binder directory and git finds no repository.
+// git is unavailable or unanswered (fail toward missing). With no anchor there is no work
+// tree: owned only when the binding lies inside its binder directory and git finds no
+// repository.
 
-// The paths of the gitlinks (mode 160000) in `git ls-files --stage -z` output. An entry
-// is "<mode> <object> <stage>\t<path>" and only the path can hold a TAB, so the path is
-// everything after the FIRST tab (review r5 NEW-B: a suffix test let a gitlink at
-// "constitution/x\tconstitution" count as a gitlink at "constitution").
-function detectGitlinkPaths(stdout) {
-  const out = []
-  for (const e of stdout.split("\0")) {
-    const tab = e.indexOf("\t")
-    if (e.indexOf("160000 ") === 0 && tab >= 0) out.push(e.slice(tab + 1))
+// One record of `git ls-files --stage -z`: "<mode> <object> <stage>\t<path>". Only the path
+// can hold a TAB, so the path is everything after the FIRST tab (review r5 NEW-B, r7 R7-1).
+// The ONE parser of a record: { mode, object, stage, path }, else null (not a record git
+// prints: a mode that is not six octal digits, an object name that is not 40 or 64
+// lower-case hex digits, a stage outside 0..3, no tab, an empty path).
+const DETECT_STAGE_RECORD = /^([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) ([0-3])\t([\s\S]+)$/
+function detectStageRecord(text) {
+  const m = DETECT_STAGE_RECORD.exec(text)
+  return m === null ? null : { mode: m[1], object: m[2], stage: m[3], path: m[4] }
+}
+
+// The record scanner (review r7 R7-2): reads a WHOLE `ls-files --stage -z` answer, handed
+// over in pieces of any size, in any order, in constant memory. `scope` is the path the
+// query named; `want` the paths whose modes count. It keeps at most `cap` characters of a
+// record: the fixed fields (74 at most: a six-digit mode, a space, a 64-digit object name, a
+// space, the stage, the tab) plus the longest path it ever compares (a wanted path, or the
+// scope and its '/'). A longer record is still checked for its scope from the kept
+// beginning, and is never a wanted path. Nothing is assumed about the order of the records:
+// git prints them in INDEX order, and git reads an index that is not sorted (only fsck
+// refuses one). end() returns { bad, seen, peak, cap }: bad when the answer holds anything
+// git would not print for the query (a record that does not parse, a path outside the scope,
+// an empty record, a last piece without its NUL, a piece that is not text); seen maps each
+// wanted path to the set of modes recorded at it (any stage).
+function detectStageScan(scope, want) {
+  const wanted = new Set(want)
+  let longest = scope.length + 1
+  for (const w of wanted) if (w.length > longest) longest = w.length
+  const cap = 74 + longest
+  const seen = new Map()
+  let bad = false
+  let buf = ""
+  let len = 0
+  let peak = 0
+  const take = (piece) => {
+    if (buf.length < cap) buf += piece.length > cap - buf.length ? piece.slice(0, cap - buf.length) : piece
+    len += piece.length
+    if (buf.length > peak) peak = buf.length
   }
-  return out
+  const close = () => {
+    const rec = detectStageRecord(buf)
+    if (len === 0 || rec === null) bad = true
+    else if (rec.path !== scope && rec.path.indexOf(`${scope}/`) !== 0) bad = true
+    else if (len <= cap && wanted.has(rec.path)) {
+      if (!seen.has(rec.path)) seen.set(rec.path, new Set())
+      seen.get(rec.path).add(rec.mode)
+    }
+    buf = ""
+    len = 0
+  }
+  return {
+    write(piece) {
+      if (typeof piece !== "string") {
+        bad = true
+        return
+      }
+      let i = 0
+      for (let j = piece.indexOf("\0"); j >= 0; j = piece.indexOf("\0", i)) {
+        take(piece.slice(i, j))
+        close()
+        i = j + 1
+      }
+      take(piece.slice(i))
+    },
+    end() {
+      if (len > 0) bad = true
+      return { bad, seen, peak, cap }
+    },
+  }
 }
 
 // Review r5 NEW-C: git treats a path at or below a gitlink of the anchor's index as a
@@ -433,51 +537,46 @@ function detectGitlinkPaths(stdout) {
 // nothing checked out there, git run in the binding still names the anchor, so the
 // vendored test also asks the index: a gitlink at the binding's path or at a directory
 // between the anchor and the binding (an uninitialised holder: D9) means the files are
-// not the anchor's content (a pathspec below the slot alone is not enough: git does not
-// check its parents then). An answer git cannot give counts as a slot (fail toward
-// missing).
-// Review r6 NEW-F: one question per slot path, read bounded (DETECT_SLOT_HEAD). Every
-// entry `ls-files` prints for `:(literal)<slot>` is the slot itself or lies below it, and
-// the index is sorted, so the slot's own entries (a gitlink, its unmerged stages 1..3, or
-// a sparse directory `<slot>/`) come before every entry below it. Reading only the
-// beginning of the answer therefore decides the slot, however many files lie below it.
-// Review r6 NEW-G: --sparse with sparse.expectFilesOutsideOfPatterns=true keeps a sparse
-// directory as one `040000 ... <dir>/` entry instead of expanding it (expanding needs the
-// tree object; with the tree absent git printed nothing and exited 0). A sparse
-// directory at a slot path covers the binding: git cannot say what is inside it, so it
-// counts as a slot. git older than 2.35 rejects --sparse: that is a non-zero exit, so
-// every vendored binding reads missing there (SPEC 5.3.3, known limits).
-const DETECT_SLOT_HEAD = 1 << 16
+// not the anchor's content. Review r6 NEW-G: --sparse with
+// sparse.expectFilesOutsideOfPatterns=true keeps a sparse directory as one `040000 ...
+// <dir>/` entry instead of expanding it (expanding needs the tree object; with the tree
+// absent git printed nothing and exited 0); a sparse directory at a slot path covers the
+// binding, so it counts as a slot. git older than 2.35 rejects --sparse: a non-zero exit,
+// so every vendored binding reads missing there (SPEC 5.3.3, known limits).
+// Review r7 R7-2: ONE question, at the TOP slot (the binding's first path segment), read
+// WHOLE through the record scanner, in any order; only the adapter's time limit bounds it.
+// The top slot holds no '/', so git does not narrow the index by a binary search (which
+// assumes a sorted index: with a '/' in the pathspec git may print nothing, exit 0, while
+// `git add` says slot, k25 U5) but tests every entry. Every slot is the top slot or lies
+// below it, so the one answer holds every slot's own entries. Any answer that is not a whole,
+// clean exit 0 counts as a slot (fail toward missing).
 async function detectInGitlinkSlot(anchor, below, io) {
   const segs = below.split("/")
-  const slots = segs.map((_, i) => segs.slice(0, i + 1).join("/"))
-  for (const slot of slots) if (await detectSlotHeld(anchor, slot, io)) return true
+  const want = []
+  for (let i = 0; i < segs.length; i += 1) {
+    const slot = segs.slice(0, i + 1).join("/")
+    want.push(slot, `${slot}/`)
+  }
+  const scan = detectStageScan(segs[0], want)
+  const o = await detectGit(anchor, ["-c", "sparse.expectFilesOutsideOfPatterns=true", "ls-files", "--sparse", "--stage", "-z", "--full-name", "--", `:(literal)${segs[0]}`], io, (piece) => scan.write(piece))
+  const r = scan.end()
+  if (o.kind !== "exit" || o.code !== 0 || r.bad) return true
+  for (const w of want) {
+    const modes = r.seen.get(w)
+    if (modes !== undefined && (modes.has("160000") || modes.has("040000"))) return true
+  }
   return false
 }
 
-// Is `slot` (a path below the anchor) a gitlink, an unmerged gitlink or a sparse
-// directory in the anchor's index? true also when the question has no answer.
-async function detectSlotHeld(anchor, slot, io) {
-  const r = await detectGit(anchor, ["-c", "sparse.expectFilesOutsideOfPatterns=true", "ls-files", "--sparse", "--stage", "-z", "--full-name", "--", `:(literal)${slot}`], io, DETECT_SLOT_HEAD)
-  if (r !== null && r.stopped === true) return detectSlotEntries(r.stdout, slot, true)
-  if (r === null || r.code !== 0) return true
-  return detectSlotEntries(r.stdout, slot, false)
-}
-
-// Decide a slot from `ls-files --sparse --stage -z` records. Only whole records count:
-// the text after the last NUL is empty for a whole answer and a cut record for a stopped
-// read (a whole answer that does not end in NUL is unreadable: a slot). In a stopped
-// read the slot is decided "not held" only once a record below the slot has been read,
-// because the slot's own entries sort before it; otherwise the read stopped too early to
-// tell (a slot).
-function detectSlotEntries(stdout, slot, stopped) {
-  const recs = stdout.split("\0")
-  if (recs.pop() !== "" && !stopped) return true
-  const pathOf = (e) => e.slice(e.indexOf("\t") + 1)
-  const at = recs.filter((e) => pathOf(e) === slot || pathOf(e) === `${slot}/`)
-  if (detectGitlinkPaths(at.join("\0")).some((p) => p === slot)) return true
-  if (at.some((e) => e.indexOf("040000 ") === 0)) return true
-  return stopped && at.length === recs.length
+// Does the anchor's index hold a gitlink (mode 160000, any stage) at exactly `below`? Read
+// whole through the record scanner; any answer that is not a whole, clean exit 0 is "no".
+async function detectHasGitlinkAt(anchor, below, io) {
+  const scan = detectStageScan(below, [below])
+  const o = await detectGit(anchor, ["ls-files", "--stage", "-z", "--full-name", "--", `:(literal)${below}`], io, (piece) => scan.write(piece))
+  const r = scan.end()
+  if (o.kind !== "exit" || o.code !== 0 || r.bad) return false
+  const modes = r.seen.get(below)
+  return modes !== undefined && modes.has("160000")
 }
 
 async function detectOwned(binding, anchor, io) {
@@ -499,8 +598,7 @@ async function detectOwned(binding, anchor, io) {
   if (own.top !== real) return false
   const par = await detectGitRepo(detectParent(real), io)
   if (!detectIsRepo(par) || par.top !== anchor || par.gitDir !== host.gitDir) return false
-  const ls = await detectGit(anchor, ["ls-files", "--stage", "-z", "--full-name", "--", `:(literal)${below}`], io)
-  if (ls === null || ls.code !== 0 || !detectGitlinkPaths(ls.stdout).includes(below)) return false
+  if (!(await detectHasGitlinkAt(anchor, below, io))) return false
   const map = detectSubmodulePathMap(await io.readText(detectJoin(anchor, ".gitmodules")))
   return map !== null && map.has(below)
 }
@@ -668,7 +766,22 @@ function constitutionSummary(d) {
 }
 // <<< pi-constitution:detection END
 
-type GitRun = { code: number | null; stdout: string; stderr: string; stopped?: true }
+// The facts of one git run (review r7 R7-3/R7-4; the detection region's detectGitOutcome is
+// the one place that reads them). spawnError: the error code when git could not be started
+// (ENOENT, EACCES, EAGAIN, EMFILE, ENFILE, or the code of a spawn that threw), else null;
+// code / signal: how git ended (null when it did not end on its own); timedOut: the run was
+// ended by the adapter's time limit; stdoutStream: stdout was a stream and was read to its
+// end; readError: reading stdout or stderr failed, or the stdout consumer threw; stderr: the
+// first CONSTITUTION_GIT_STDERR_MAX characters git wrote there.
+type GitRun = {
+  spawnError: string | null
+  code: number | null
+  signal: string | null
+  timedOut: boolean
+  stdoutStream: boolean
+  readError: boolean
+  stderr: string
+}
 
 type DetectionIO = {
   fileExists: (path: string) => Promise<boolean>
@@ -676,7 +789,7 @@ type DetectionIO = {
   readText: (path: string) => Promise<string | null>
   realPath: (path: string) => Promise<string | null>
   envValue: (name: string) => Promise<string | undefined>
-  runGit: (argv: string[], env: Record<string, string | undefined>, head?: number) => Promise<GitRun | null>
+  runGit: (argv: string[], env: Record<string, string | undefined>, onStdout: (piece: string) => void) => Promise<GitRun>
   environ: () => Promise<Record<string, string | undefined>>
 }
 
@@ -690,50 +803,116 @@ type ConstitutionDetection = {
 }
 
 function constitutionIo(): DetectionIO {
-  // The bounded (head) read of runGit. Byte-exact: stdout is collected as Buffers and cut
-  // at `head` bytes before decoding, so a stopped answer is exactly the beginning git
-  // printed; stderr is kept to `head` bytes as well.
-  function constitutionGitHead(argv: string[], env: Record<string, string | undefined>, head: number, resolve: (r: GitRun | null) => void) {
-    let done = false
-    const finish = (r: GitRun | null) => {
-      if (done) return
-      done = true
-      clearTimeout(timer)
-      resolve(r)
-    }
-    const out: Buffer[] = []
-    const err: Buffer[] = []
-    let outLen = 0
-    let errLen = 0
-    let stopped = false
-    let timedOut = false
-    const child = spawn("git", argv, { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true })
-    const timer = setTimeout(() => {
-      timedOut = true
-      child.kill("SIGKILL")
-    }, 5_000)
-    child.on("error", (e: NodeJS.ErrnoException) => {
-      if (e.code === "ENOENT" || e.code === "EACCES") return finish(null)
-      finish({ code: null, stdout: "", stderr: "" })
-    })
-    child.stdout.on("data", (b: Buffer) => {
-      if (stopped) return
-      out.push(b)
-      outLen += b.length
-      if (outLen > head) {
-        stopped = true
-        child.kill("SIGKILL")
+  // runGit (review r7 R7-3/R7-4): one git run, read to its end. It never rejects and never
+  // throws: every way a run can end is reported as facts (GitRun). stdout is decoded as UTF-8
+  // (a character split across pipe reads is joined) and handed to onStdout piece by piece;
+  // nothing of it is kept here, so an answer of any size costs the adapter constant memory.
+  // After 5 s the run is ended as timed out: git is killed (its own pid, and only while it
+  // still runs) and the run resolves once git has exited (at most 1 s later), also when git
+  // has exited but a child of git still holds the stdout pipe open (the answer is then
+  // incomplete; that child is not git and is not signalled).
+  const CONSTITUTION_GIT_STDERR_MAX = 1 << 16
+  function constitutionRunGit(argv: string[], env: Record<string, string | undefined>, onStdout: (piece: string) => void): Promise<GitRun> {
+    return new Promise<GitRun>((resolve) => {
+      const facts: GitRun = { spawnError: null, code: null, signal: null, timedOut: false, stdoutStream: false, readError: false, stderr: "" }
+      let done = false
+      let stopping = false
+      let child: ChildProcess | null = null
+      let timer: ReturnType<typeof setTimeout> | null = null
+      let grace: ReturnType<typeof setTimeout> | null = null
+      // End git: SIGKILL to the child's own pid, never to a process group, and only when the
+      // spawn gave a real pid (> 1) and the child has not ended yet (§11.4.263).
+      const end = () => {
+        const c = child
+        if (c !== null && typeof c.pid === "number" && c.pid > 1 && c.exitCode === null && c.signalCode === null) {
+          try {
+            c.kill("SIGKILL")
+          } catch {
+            // the child ended in between
+          }
+        }
       }
-    })
-    child.stderr.on("data", (b: Buffer) => {
-      if (errLen < head) err.push(b)
-      errLen += b.length
-    })
-    child.on("close", (code: number | null, signal: string | null) => {
-      const stderr = Buffer.concat(err).subarray(0, head).toString("utf8")
-      if (stopped && !timedOut) return finish({ code: null, stopped: true, stdout: Buffer.concat(out).subarray(0, head).toString("utf8"), stderr })
-      if (timedOut || signal !== null || code === null) return finish({ code: null, stdout: "", stderr: "" })
-      finish({ code, stdout: Buffer.concat(out).toString("utf8"), stderr })
+      const finish = () => {
+        if (done) return
+        done = true
+        if (timer !== null) clearTimeout(timer)
+        if (grace !== null) clearTimeout(grace)
+        const c = child
+        if (c !== null) {
+          c.stdout?.destroy()
+          c.stderr?.destroy()
+        }
+        resolve(facts)
+      }
+      // Stop the run early (time limit, spawn error, read error): end git, then resolve once git
+      // has exited (so no git of this run outlives the answer), at most 1 s later.
+      const stop = () => {
+        if (done || stopping) return
+        stopping = true
+        end()
+        const c = child
+        if (c === null || typeof c.pid !== "number" || c.pid <= 1 || c.exitCode !== null || c.signalCode !== null) return finish()
+        c.once("exit", finish)
+        grace = setTimeout(finish, 1_000)
+      }
+      const fail = () => {
+        if (done || stopping) return
+        facts.readError = true
+        stop()
+      }
+      try {
+        child = spawn("git", argv, { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true })
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException)?.code
+        facts.spawnError = typeof code === "string" ? code : "ESPAWN"
+        return finish()
+      }
+      try {
+        timer = setTimeout(() => {
+          if (done || stopping) return
+          facts.timedOut = true
+          stop()
+        }, 5_000)
+        child.on("error", (e: NodeJS.ErrnoException) => {
+          if (done || stopping) return
+          facts.spawnError = typeof e?.code === "string" ? e.code : "ESPAWN"
+          stop()
+        })
+        child.on("close", (code: number | null, signal: NodeJS.Signals | null) => {
+          if (done) return
+          facts.code = typeof code === "number" ? code : null
+          facts.signal = typeof signal === "string" ? signal : null
+          finish()
+        })
+        // child.stdout / child.stderr are undefined when node could not even make the pipes
+        // (EMFILE, ENFILE): the 'error' event then reports the spawn error.
+        const out = child.stdout
+        if (out) {
+          out.setEncoding("utf8")
+          out.on("data", (piece: string) => {
+            if (done || stopping) return
+            try {
+              onStdout(piece)
+            } catch {
+              fail()
+            }
+          })
+          out.on("end", () => {
+            if (!done && !stopping) facts.stdoutStream = true
+          })
+          out.on("error", fail)
+        }
+        const err = child.stderr
+        if (err) {
+          err.setEncoding("utf8")
+          err.on("data", (piece: string) => {
+            if (!done && !stopping && facts.stderr.length < CONSTITUTION_GIT_STDERR_MAX) facts.stderr = (facts.stderr + piece).slice(0, CONSTITUTION_GIT_STDERR_MAX)
+          })
+          err.on("error", fail)
+        }
+      } catch {
+        fail()
+      }
     })
   }
 
@@ -743,9 +922,9 @@ function constitutionIo(): DetectionIO {
   // failed probe made `rootTriad` false, so the canon reported "missing" and the
   // operator was prompted "Proceed anyway (risking governance drift)?" INSIDE the
   // canon itself. Filesystem facts must not depend on a spawnable process.
-  // git itself runs through node:child_process execFile, not pi.exec: the detection
-  // region sets git's whole environment (detectGitEnv drops GIT_DIR, GIT_WORK_TREE,
-  // GIT_CONFIG_* and the rest), which pi.exec cannot do.
+  // git itself runs through node:child_process spawn, not pi.exec: the detection region
+  // sets git's whole environment (detectGitEnv drops GIT_DIR, GIT_WORK_TREE, GIT_CONFIG_*
+  // and the rest), which pi.exec cannot do.
   return {
     fileExists: async (path: string) => {
       try {
@@ -754,22 +933,8 @@ function constitutionIo(): DetectionIO {
         return false
       }
     },
-    // null: git cannot be started (not installed, not executable); { code: null }: killed,
-    // timed out or the output overflowed; otherwise git's exit code and output.
-    // With `head`: stdout is read up to `head` bytes; when git prints more, reading stops,
-    // git is ended (SIGKILL to that one child) and the first `head` bytes come back as
-    // { code: null, stopped: true }. A timeout or a signal from elsewhere stays { code: null }.
-    runGit: (argv: string[], env: Record<string, string | undefined>, head?: number) =>
-      new Promise<GitRun | null>((resolve) => {
-        if (head !== undefined) return constitutionGitHead(argv, env, head, resolve)
-        execFile("git", argv, { env, timeout: 5_000, maxBuffer: 1 << 20, encoding: "utf8", windowsHide: true }, (err, stdout, stderr) => {
-          if (err === null) return resolve({ code: 0, stdout, stderr })
-          const e = err as { code?: unknown; killed?: boolean; signal?: unknown }
-          if (e.code === "ENOENT" || e.code === "EACCES") return resolve(null)
-          if (typeof e.code === "number" && !e.killed && !e.signal) return resolve({ code: e.code, stdout, stderr })
-          resolve({ code: null, stdout: "", stderr: "" })
-        })
-      }),
+    // The facts of one git run; stdout goes to onStdout (constitutionRunGit above).
+    runGit: (argv: string[], env: Record<string, string | undefined>, onStdout: (piece: string) => void) => constitutionRunGit(argv, env, onStdout),
     environ: async () => ({ ...process.env }),
     countMatchedLines: async (path: string, needle: string) => {
       let text: string

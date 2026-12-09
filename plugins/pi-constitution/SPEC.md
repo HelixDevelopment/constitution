@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-11-26 |
-| Last modified | 2026-11-26T00:16:13Z |
+| Last modified | 2026-12-09T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -343,8 +343,8 @@ Paths are relative to `node_modules/@earendil-works/pi-coding-agent/dist/` of Pi
 4. If nothing owns a binding, the root is `G` (DEFAULT, adjustable: decision D3).
 5. Ownership is ASKED of git about the binding's physical path `R` (symlinks resolved), never derived from its spelling or from `.git` entries. An unresolvable `R` is not owned.
    - With an anchor, two hand rules come first (they are git's own rules, which git does not report): `R` lies strictly below `G` (a physical path, item 1), and no path segment between them is named `.git` (git never treats the inside of a `.git` directory as work-tree content). Then git, run in `G`, must answer with a repository whose work-tree root is `G` (its git directory is `Hg`), and git, run in `R`, must answer with a repository `X`. The binding is owned in exactly two cases:
-     - vendored: `X`'s work-tree root is `G` and `X`'s git directory is `Hg` (the same root with another git directory is a repository whose `core.worktree` points at the anchor: not owned, row `CW`; rows `CW2` and `CW3` hold no gitlink at its path, so only the git directory tells it apart), and the anchor's index holds no gitlink at the path of `R` relative to `G` or at any directory between `G` and `R`. git treats a path at or below a gitlink as a submodule slot ("is in submodule") whether or not the submodule is checked out; with nothing checked out there, git run in `R` still names `G`, so the index is asked too (review r5 NEW-C: rows `SLOT1`..`SLOT7`, and `ABS1`, `ABS2` for an anchor whose git directory sets `core.worktree`). Only an exact path counts as a slot: a gitlink below the binding is not one (rows `SLOT7`, `TAB3`). An index git cannot read counts as a slot (fail toward `missing`: test `k18`). The index is asked once per slot path (the path of `R` and every directory between `G` and `R`), and each answer is read bounded (review r6 NEW-F): the index is sorted, so the entries of the slot path itself (a gitlink, its unmerged stages 1 to 3, or a sparse directory) come before every entry below it, and the first 64 KiB of the answer decide the slot however many files lie below it (test `k20`: 20,000 tracked entries under the binding, a 20,000-entry sibling, and the real canon vendored as a plain directory all bind; a real uninitialised slot next to a 20,000-entry sibling reads `missing`). A read that stopped before any entry below the slot path was seen counts as a slot. An unmerged gitlink (stages 1 to 3) at a slot path is a slot (test `k22`, H4). The question is asked with `ls-files --sparse` and `-c sparse.expectFilesOutsideOfPatterns=true`, so a sparse-index directory stays one `040000 ... <dir>/` entry instead of being expanded; a sparse directory at a slot path covers the binding and counts as a slot, because git cannot say what lies inside it (review r6 NEW-G, test `k21`: with its tree object absent, a plain `ls-files` printed nothing and exited 0, and `git add --dry-run` cannot answer either). A sparse directory beside the slot path that does not cover the binding changes nothing (test `k21`, control);
-     - submodule: `X`'s work-tree root is `R` itself; git, run in the parent directory of `R`, names `G` with `Hg` (no repository lies between the binding and the anchor; a repository in the parent whose `core.worktree` points at the anchor names `G` with another git directory: not owned, row `CWP`); the anchor's index holds a gitlink (mode `160000`) at the path of `R` relative to `G` (row `F8`; an index entry of any other mode at that path is not a gitlink, rows `GLM1` and `GLM2`; only the mode field makes a gitlink, row `GLM3`; an entry's path is everything after its first tab and is compared exactly, so a gitlink at `constitution/x<TAB>constitution` is no gitlink at `constitution`: review r5 NEW-B, rows `TAB1`, `TAB2`); and git's submodule configuration, read from `G/.gitmodules` as described below, maps exactly that path (a mapped prefix, a mapped parent directory or the path in another case maps nothing: rows `PFX1`, `PFX2`, `CASE1`).
+     - vendored: `X`'s work-tree root is `G` and `X`'s git directory is `Hg` (the same root with another git directory is a repository whose `core.worktree` points at the anchor: not owned, row `CW`; rows `CW2` and `CW3` hold no gitlink at its path, so only the git directory tells it apart), and the anchor's index holds no gitlink at the path of `R` relative to `G` or at any directory between `G` and `R`. git treats a path at or below a gitlink as a submodule slot ("is in submodule") whether or not the submodule is checked out; with nothing checked out there, git run in `R` still names `G`, so the index is asked too (review r5 NEW-C: rows `SLOT1`..`SLOT7`, and `ABS1`, `ABS2` for an anchor whose git directory sets `core.worktree`). Only an exact path counts as a slot: a gitlink below the binding is not one (rows `SLOT7`, `TAB3`). An index git cannot read counts as a slot (fail toward `missing`: test `k18`). The slot paths are the path of `R` relative to `G` and every directory between `G` and `R`. The index is asked ONE question, at the TOP slot path (the first path segment of `R` relative to `G`), and its whole answer is read (review r7 R7-2): `ls-files --sparse --stage -z --full-name -- :(literal)<top>`. The top slot path holds no `/`, so git tests every index entry against it instead of narrowing the index by a binary search; that search assumes a sorted index, and git reads an index that is not sorted (only `git fsck` refuses one): with a `/` in the pathspec, an unsorted index made git print nothing and exit 0 where `git add --dry-run` said "is in submodule" (test `k25`, row U5). Every slot path is the top slot path or lies below it, so this one answer holds the entries of every slot path. Nothing is assumed about the order of the answer: its records are read in any order, in pieces of any size, in constant memory, and the read is bounded only by the adapter's 5 s time limit, with no byte cap and no stopped read (test `k20`: 20,000 tracked entries under the binding, a 20,000-entry sibling, and the real canon vendored as a plain directory all bind, and a real uninitialised slot next to a 20,000-entry sibling reads `missing`; test `k25`, rows U0..U5: an unsorted index, 1,200 duplicate entries at the slot path, a gitlink after 1,000 entries below it, a holder gitlink after entries below it; test `k25b`: every split of an answer). Each record is read by ONE parser (mode, object name, stage, path), and the path is everything after the record's FIRST tab, as only the path can hold a tab (review r7 R7-1: test `k25`, rows C11..C14, a binder directory whose name holds a tab). For each slot path the read keeps only the set of modes recorded there, in any stage. A gitlink (mode `160000`, any stage: an unmerged gitlink in stages 1 to 3 is a slot, test `k22`, H4) or a sparse directory (mode `040000`, recorded as `<slot path>/`) at any slot path makes the binding a slot. Any answer that is not a whole, clean exit 0 counts as a slot (fail toward `missing`): every outcome other than `exit` (the outcome mapping under "How git is asked"), a non-zero exit, a record that does not parse, a record whose path is not the top slot path or below it, an empty record, a last record without its terminating NUL, or a piece that is not text (tests `k18`, `k22`, `k24`, `k24b`..`k24e`, `k25b`). The question is asked with `-c sparse.expectFilesOutsideOfPatterns=true`, so a sparse-index directory stays one `040000 ... <dir>/` entry instead of being expanded. A sparse directory at a slot path counts as a slot because the question does not expand it, so the entries inside it are never read (review r7 R7-5). With its tree object absent git cannot expand it either (review r6 NEW-G, test `k21`: a plain `ls-files` printed nothing and exited 0, and `git add --dry-run` cannot answer). With its tree object present git can: then a vendored binding inside it reads `missing` although git owns it, a declared false `missing` that lasts until git expands the directory, for example on `git status` (divergence `sparse-directory-not-expanded` below; review r7 rows S1, S1b; test `k21b`). A sparse directory beside the slot path that does not cover the binding changes nothing (test `k21`, control);
+     - submodule: `X`'s work-tree root is `R` itself; git, run in the parent directory of `R`, names `G` with `Hg` (no repository lies between the binding and the anchor; a repository in the parent whose `core.worktree` points at the anchor names `G` with another git directory: not owned, row `CWP`); the anchor's index holds a gitlink (mode `160000`) at the path of `R` relative to `G` (row `F8`; an index entry of any other mode at that path is not a gitlink, rows `GLM1` and `GLM2`; only the mode field makes a gitlink, row `GLM3`; an entry's path is everything after its first tab and is compared exactly, so a gitlink at `constitution/x<TAB>constitution` is no gitlink at `constitution`: review r5 NEW-B, rows `TAB1`, `TAB2`; the index is asked `ls-files --stage -z --full-name -- :(literal)<path>` and the whole answer is read by the same parser and the same record read as the slot question, and any answer that is not a whole, clean exit 0 holds no gitlink, so the binding is not owned; this pathspec can hold a `/`, so on an index that is not sorted git can leave the gitlink out of its answer, which gives a false `missing` only); and git's submodule configuration, read from `G/.gitmodules` as described below, maps exactly that path (a mapped prefix, a mapped parent directory or the path in another case maps nothing: rows `PFX1`, `PFX2`, `CASE1`).
    - Anything else is not owned: another repository holds the binding (a nested clone, a clone reached through a symlink, an embedded bare repository, a binding vendored inside a registered submodule: decision D9; the parent asked is the parent of the physical `R`, so a binding symlinked into a nested repository is not owned: row `PHY1`), git answers "no repository" or refuses, git cannot be started, the binding lies outside the work tree or inside a `.git` directory, or its registration is absent, unreadable or rejected. Registration alone never makes a binding owned.
    - With no anchor there is no work tree: the binding is owned only when `R` lies strictly below its binder directory (a prefix of the physical cwd, item 1) and git, run in `R`, answers "no repository".
 6. git, run in the physical cwd, must not refuse it. When it refuses (a bare repository between the cwd and the anchor, a cwd inside a `.git` directory, a repository git distrusts, an invalid gitfile on the way, a cwd that is a regular file: test `k13`), the state is `missing` with evidence `cwdRefused: true`, whatever the walk found: the walk passes a directory with no `.git` entry, so the anchor survives while git gives the cwd no work tree at all. A "no repository" answer (an anchor git skips: divergence `pi-anchor-not-git-anchor`) and an unavailable git do not change the result here. A cwd that does not exist is handled by item 1 before git runs.
@@ -360,19 +360,47 @@ redirect discovery: review r2 G8), drops `LANGUAGE`, sets `LC_ALL=C`, and sets
 `GIT_NO_LAZY_FETCH=1`: in a partial clone, git would otherwise fetch a missing object
 (the HEAD commit, or a tree it needs to expand a sparse index for `ls-files`) from the
 promisor remote, and that fetch runs the command the repository's configuration names
-(`remote.<name>.uploadpack`; review r5 NEW-A, tests `k16` and `k17`). The io adapter
-runs git with a 5 s timeout; a whole answer is kept up to 1 MiB, and a longer one is no
-answer (`{ code: null }`). The slot question is read bounded instead: the adapter reads
-at most the first 64 KiB of git's output, then stops reading and ends that git process,
-and returns exactly those bytes marked as stopped; only whole records of a stopped read
-are used (review r6 NEW-F and TI-A, test `k23` runs the shipped adapter). The answer
-of `git rev-parse --show-toplevel --absolute-git-dir` is read as a closed set:
+(`remote.<name>.uploadpack`; review r5 NEW-A, tests `k16` and `k17`).
+
+The io adapter runs one git process per question and never rejects (review r7 R7-3,
+R7-4). It resolves with the facts of the run: the error code when git could not be
+started, the exit code, the signal, whether its 5 s time limit ended the run, whether
+stdout was a stream that was read to its end, whether reading stdout or stderr failed
+(or the caller's stdout consumer threw), and the first 64 KiB of stderr. It hands stdout
+to the caller in UTF-8 pieces (a character split across two reads is joined) and keeps
+none of it, so an answer of any size costs it constant memory. At the time limit it ends
+git with SIGKILL sent to git's own pid only, while git still runs and only when that pid is
+greater than 1 (§11.4.263), and resolves once git has exited, at most 1 s later; it also
+resolves then when git has exited but a child of git still holds the stdout pipe open
+(that child is not git and is not signalled; the run counts as timed out). ONE function
+maps the facts of every run to exactly one outcome; a field that is missing or does not
+hold its exact clean value is not clean (test `k24e` is its table; `k24b` pins the
+adapter's facts):
+
+| Facts of the run | Outcome |
+| --- | --- |
+| git could not be started: `ENOENT` or `EACCES` | unavailable |
+| any other spawn error (`EAGAIN`, `EMFILE`, `ENFILE`, an invalid argument, a spawn that threw), a signal, the time limit, a read error, no stdout stream, an exit code that is not a non-negative integer, or the adapter rejecting or resolving with something that is not facts | unanswered |
+| git exited by itself and its whole stdout was delivered | exit (code and stderr) |
+
+Every question reads `unanswered` toward `missing`: the slot question counts it as a slot,
+the gitlink question as no gitlink, the repository question below as refused, and the bound
+HEAD as no HEAD. A whole text answer (`rev-parse`) is kept up to 1 MiB; a longer one, or a
+piece that is not text, is unanswered. Test `k23` runs the shipped adapter on answers of
+every size; test `k24` runs every way the slot and gitlink questions can fail end to end
+through it; test `k24c` runs it under a real file-descriptor limit (`ulimit -n`, the spawn
+fails with `EMFILE`) and test `k24d` under a real process limit (`RLIMIT_NPROC=1` set with
+`prlimit`, the spawn fails with `EAGAIN`). `ENFILE` (the system-wide file table is full) is
+covered by the mapping table only (unit-class, §11.4.289(C)): it cannot be produced on a
+shared host without affecting every other process on it.
+
+The answer of `git rev-parse --show-toplevel --absolute-git-dir` is read as a closed set:
 
 | Answer | Meaning |
 | --- | --- |
-| git cannot be started | unavailable |
+| git cannot be started (`unavailable`) | unavailable |
 | non-zero exit with `not a git repository (or any` on stderr | no repository |
-| any other non-zero exit, or an output that is not exactly two non-empty lines | refused (an invalid or dangling gitfile, a bare repository, dubious ownership, a `.git` directory itself, an unreadable answer) |
+| any other non-zero exit, an `unanswered` run, or an output that is not exactly two non-empty lines | refused (an invalid or dangling gitfile, a bare repository, dubious ownership, a `.git` directory itself, an unreadable answer) |
 | two non-empty lines | a repository: its physical work-tree root and its absolute git directory |
 
 The bound HEAD of the audit (5.1) is asked through the same seam
@@ -413,6 +441,9 @@ the shipped code reports a binding (or a mapped path) git does not.
 | `no-anchor-containment` | with no anchor git sees no work tree and says nothing about ownership; the contract owns a binding only when it lies inside its binder directory | false `missing` only (row `R76` shows the owned case) |
 | `gitmodules-not-in-work-tree` | git reads `.gitmodules` from the index or `HEAD` when the work-tree file is absent; the contract reads the work-tree file only | false `missing` only (row `IDX`) |
 | `stricter-accepted-values` | the port accepts fewer `shallow` / `fetchRecurseSubmodules` spellings than git (plain decimals of up to nine digits and the boolean words only; no hex, octal, sign or `k`/`m`/`g` unit); a file using one registers nothing | false `missing` only (corpus A2) |
+| `sparse-directory-not-expanded` | the slot question keeps a sparse-index directory unexpanded and counts a sparse directory at a slot path as a slot without reading inside it. When the directory's tree object is present, git (which expands the index for `git add`) owns a vendored binding inside it, and the contract reads `missing` | false `missing` only, and transient: it ends when git expands the directory, for example on `git status` (review r7 rows S1, S1b; test `k21b`) |
+| `slot-answer-timeout` | a slot answer that takes longer than the adapter's 5 s time limit counts as a slot; git, given the time, would answer | false `missing` only (known limits) |
+| `gitlink-question-narrowed` | the gitlink question of the submodule case uses a pathspec that can hold a `/`, so on an index that is not sorted git can leave the gitlink out of its answer (shown for a pathspec with a `/` by test `k25`, row U5; not measured for this question, UNCONFIRMED); the contract then finds no gitlink | false `missing` only |
 
 The class `empty-git-dir-is-a-holder` of round 3 is withdrawn: it claimed a false
 `missing` only, and review r3 F2 refuted that (an empty `.git` at the anchor made a
@@ -433,7 +464,9 @@ Known limits (stated, not fixed):
 - When git cannot be started, nothing below an anchor is owned and every binding reads `missing` (fail toward `missing`).
 - Which git versions honour `GIT_NO_LAZY_FETCH` is UNCONFIRMED. Measured: git 2.53.0 and a git 2.43.0 build on the authoring host both honour it (review r6 DOC-1; whether that 2.43.0 build is a distribution or patched build is UNKNOWN). A git that ignores it can run the promisor remote's configured command when an object is missing in a partial clone.
 - The slot question uses `ls-files --sparse` and `sparse.expectFilesOutsideOfPatterns`. Both are reported to appear in later git versions (`--sparse` around 2.35, the setting around 2.37); measured only on 2.53.0, so the floor is UNCONFIRMED. A git that rejects `--sparse` exits non-zero, so every vendored binding reads `missing` (fail toward `missing`). A git that accepts `--sparse` but ignores the setting expands a sparse directory when its files are on disk; with that directory's tree object absent it would print nothing and exit 0, so a binding inside it would bind (the review r6 NEW-G case; no natural path to a missing tree was found, row reproduced by deleting the object by hand).
-- Each slot question runs one git process (one per directory between the anchor and the binding, plus the binding's own path). An answer that takes longer than the adapter's 5 s timeout counts as a slot (`missing`); the index size at which that happens is UNCONFIRMED.
+- The slot question runs one git process per binding and reads its whole answer. An answer that takes longer than the adapter's 5 s time limit counts as a slot (`missing`, divergence `slot-answer-timeout`); the index size at which that happens is UNCONFIRMED. One data point, measured by review r7 on the parent of this change (not on this code): an index of 1,000,000 entries (about 120 MB) answered in about 2.2 s on a 16-core host at load about 40.
+- The slot question reads paths as UTF-8. A path that is not valid UTF-8 decodes to U+FFFD on both sides of the comparison; whether that can make two different paths compare equal in a way that matters here is UNCONFIRMED (not measured).
+- Whether the adapter's SIGKILL reaches git when Node's `ChildProcess.kill` is called right after git exited is not covered by a run: Node signals through its own process handle, so the guard (pid greater than 1, not yet exited) is defence in depth (UNCONFIRMED by a run).
 - An anchor index git cannot read (for example a corrupt index file) makes every vendored binding read `missing` (fail toward `missing`: test `k18`). Before review r5 the vendored case did not read the index.
 
 #### 5.3.4 Decisions (DEFAULT, adjustable; an operator decision may change any of them)
@@ -464,6 +497,17 @@ stays derived by hand is stated: Pi's anchor (item 2, kept for Pi parity; where 
 disagrees the divergence `pi-anchor-not-git-anchor` is a false `missing`), the two
 hand rules of item 5, and the work-tree-only `.gitmodules` read. Every remaining
 disagreement with git is a false `missing`.
+
+Decision record, structural replacement after review r7 (§11.4.276(E)(2) and (E)(3); the
+operator decision of 2026-12-09, relayed by the conductor, turns a NO-GO at the round limit
+into a structural replacement item with a fresh 5-round budget). Review r7 named one class
+that had returned in rounds 5, 6 and 7: "a false bound from the vendored-binding slot
+query". Its members were the record parse (R7-1), the order of git's answer (R7-2), and the
+adapter's failure outcomes (R7-3, R7-4). This round REPLACES the three places where each
+member lived instead of adding a rule per member: ONE parser of an index record, ONE read of
+the whole slot answer that assumes nothing about its order (asked at a pathspec git cannot
+narrow by a binary search), and ONE function that maps the facts of every git run to an
+outcome. The bounded first-64-KiB read of round 6, and its stopped-read branch, are removed.
 
 Known limit: a vendored `constitution/` copy that is not really a binding (for
 example a documentation snapshot) inside a repository still counts as owned.
