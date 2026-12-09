@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 4 |
-| Last modified | 2026-12-09T01:49:23Z |
+| Revision | 5 |
+| Last modified | 2026-12-09T14:18:29Z |
 
 ## CON-001 — speckit F-A: assert the REDUCED label in the PASS verdict line
 
@@ -7381,7 +7381,7 @@ The operator's answer is recorded (§11.4.66) with date and wording; (D)(1) and 
 
 **Status:** Reopened
 **Type:** Bug
-**Reopened-Details:** By: AI On: 2026-12-08T05:25:16Z Reason: captured-evidence-contradicts Evidence: docs/qa/anchor_305_round5_2026-12-07/spotted_con651_recurrence_summary_header_dropped.txt
+**Reopened-Details:** By: AI On: 2026-12-08 Reason: captured-evidence-contradicts Evidence: docs/qa/anchor_305_round5_2026-12-07/spotted_con651_recurrence_summary_header_dropped.txt
 **Evidence:** docs/mission/v77/evidence/CON-651-closeable-measurement.txt
 **Severity:** Medium
 **Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/mission/v77/evidence/CON-651-closeable-measurement.txt` — red-command `git show 58200c70^:docs/Issues_Summary.md | grep -c '^\*\*Revision:\*\*'` — green-command `grep -c '^\*\*Revision:\*\*' docs/Issues_Summary.md` — env `host git, repository tree at HEAD 7b1b6669` — signature `docs/Issues_Summary.md carries no **Revision:** header line` — updated 2026-12-07T13:33:47Z — by `AI-agent`

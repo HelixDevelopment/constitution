@@ -1,0 +1,8 @@
+CM-GATE-MUTATION-CLASS: RATCHET metric=artefact actual=4 ceiling=4
+CM-GATE-MUTATION-CLASS: RATCHET metric=unknown actual=50 ceiling=45
+CM-GATE-MUTATION-CLASS: RATCHET_EXCEEDED metric=unknown actual=50 ceiling=45 — unknown may only decrease; reduce it by READING and declaring more gates, never by inference
+CM-GATE-MUTATION-CLASS: RATCHET metric=none actual=0 ceiling=1
+CM-GATE-MUTATION-CLASS: DISTRIBUTION condition=300 artefact=4 none=0 unknown=50 total=354 declared_rows=304
+CM-GATE-MUTATION-CLASS: HINT-CROSSCHECK corroborated=41 silent=263 disagrees=0 declared=304 — a silent row is one the parser could NOT corroborate, never one it acquitted; a disagreeing row is a re-read candidate
+CM-GATE-MUTATION-CLASS: PROVENANCE coverage=/mnt/DATA7TB/claude-tmp/wt-gates-main/scripts/gates/gate_mutation_class_coverage.tsv sha256=1608ee4be8502ecfd3d5ebf658d06639318ceace2fb52e1920559f08965390e5 rows=304 ratchet=/mnt/DATA7TB/claude-tmp/wt-gates-main/scripts/gates/gate_mutation_class_ratchet.tsv ratchet_rows=4 command='cm_gate_mutation_class.sh --root /mnt/DATA7TB/claude-tmp/wt-gates-main'
+CM-GATE-MUTATION-CLASS: FAIL findings=1 (11.4.249)

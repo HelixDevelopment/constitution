@@ -1,0 +1,21 @@
+ok      — G0 golden-FALSE: the real repository PASSes (rc=0)
+ok      — M1 canonical-only edit FAILs (rc=1)
+ok      — M1b the FAIL line NAMES the anchor (a verdict with no diagnosis is not a finding)
+ok      — M2 mirrors-edited-consistently FAILs (rc=1) — golden-BAD fixture (ii) is caught
+ok      — M3 a duplicated block-start in a mirror FAILs (rc=1)
+ok      — M4 a mirror that lost its block-start FAILs (rc=1)
+ok      — M4b a present-but-replaced mirror body FAILs (rc=1)
+ok      — M5 a pointer declared compact that carries a full block FAILs (rc=1)
+ok      — M6 a comparison-deleted MUTANT is caught by the needle → BLIND (rc=2), never PASS
+ok      — M6c with BOTH the comparison and the needle removed the mutant returns 0 on M2's tree, so the equality check is the load-bearing line
+ok      — M6b the REAL gate FAILs that same tree (the suite discriminates)
+ok      — M7 an empty scope reports BLIND (rc=2), never PASS
+ok      — M8 an absent declared mirror reports BLIND (rc=2), never PASS
+ok      — M9 a malformed config row reports BLIND (rc=2)
+ok      — M10 an always-MATCH comparison is caught by the needle → BLIND (rc=2)
+ok      — M11 a non-existent --repo reports BLIND (rc=2), never PASS
+ok      — M12 --help exits 0
+
+SUMMARY passed=17 failed=0
+MUTATION-TEST: PASS
+rc=0

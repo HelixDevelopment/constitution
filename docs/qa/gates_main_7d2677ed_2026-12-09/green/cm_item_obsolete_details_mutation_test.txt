@@ -1,0 +1,9 @@
+✅ M0 consumer trackers: gate PASSes (needle checker reachable)
+✅ M1 golden-FALSE: clean scratch tracker ⇒ exit 0 (no false refusal)
+✅ M2 MUTATION: the details field deleted from an obsolete item ⇒ exit 1
+✅ M3 MUTATION: a present but EMPTY details field ⇒ exit 1
+✅ M4 absent subject: zero obsolete items ⇒ exit 3 (SKIP, never PASS)
+✅ M5 absent subject: no tracker at all ⇒ exit 3 (SKIP, never PASS)
+── cm_item_obsolete_details_mutation_test: 0 misbehaving case(s)
+✅ §1.1 mutation verdict: CM-ITEM-OBSOLETE-DETAILS fails on every planted violation and passes a clean tracker
+rc=0

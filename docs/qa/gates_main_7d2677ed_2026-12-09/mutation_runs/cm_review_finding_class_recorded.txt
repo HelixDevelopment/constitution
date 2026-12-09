@@ -1,0 +1,8 @@
+PASS: G1 real writer untouched -> exit 0
+PASS: G2 benign edit -> exit 0
+PASS: M1 vocabulary member renamed away -> exit 1
+PASS: M2 rejection path removed -> exit 1
+PASS: M3 conservative default removed -> exit 1
+PASS: M4 per-slice validation removed -> exit 1
+PASS: M5 writer absent is SKIP, never PASS -> exit 3
+SUMMARY pass=7 fail=0

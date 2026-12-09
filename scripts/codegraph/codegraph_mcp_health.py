@@ -149,8 +149,32 @@ def load_server(mcp_json):
     return srv, ""
 
 
-def effective_cmd(srv):
-    return [str(srv["command"])] + [str(a) for a in (srv.get("args") or [])]
+_MCP_VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
+
+
+def _expand_mcp(text, project):
+    """Expand ${VAR} and ${VAR:-default} the way the MCP client does before it launches a server.
+
+    CLAUDE_PROJECT_DIR is the project under test (the client launching THIS project's .mcp.json sets it to that
+    project), never whatever the caller's environment happens to hold. A ${VAR} that is unset and has no default is
+    refused with ValueError: the client cannot launch it either, and an empty string would point the checks at a
+    different path than the one the client uses.
+    """
+    def sub(m):
+        name, default = m.group(1), m.group(2)
+        val = project if name == "CLAUDE_PROJECT_DIR" else os.environ.get(name)
+        if val:
+            return val
+        if default is not None:
+            return default
+        raise ValueError(f"unexpandable: ${{{name}}} is unset and has no default in {text!r}")
+    return _MCP_VAR.sub(sub, text)
+
+
+def effective_cmd(srv, project):
+    """The argv the MCP client launches for this entry, with ${VAR}/${VAR:-default} expanded (since 91f5d341 the
+    project .mcp.json declares the wrapper as "${CLAUDE_PROJECT_DIR:-.}/scripts/codegraph/codegraph_mcp.sh")."""
+    return [_expand_mcp(str(srv["command"]), project)] + [_expand_mcp(str(a), project) for a in (srv.get("args") or [])]
 
 
 def run(cmd, cwd=None, timeout=60, env=None):
@@ -674,8 +698,12 @@ def main():
             say("H1", "FAIL", why)
             cmd = None
         else:
-            cmd = effective_cmd(srv)
-            say("H1", "PASS", "declared server: {}".format(" ".join(cmd)))
+            try:
+                cmd = effective_cmd(srv, project)
+                say("H1", "PASS", "declared server: {}".format(" ".join(cmd)))
+            except ValueError as e:
+                say("H1", "FAIL", f"declared server cannot be expanded the way the client expands it: {e}")
+                cmd = None
         check_version(project, a.expect_version, a.pin)
         runner = check_runner(cmd, project, heal, hlog) if cmd else "fail"
         check_state(project, heal, hlog, a.wedge_s)

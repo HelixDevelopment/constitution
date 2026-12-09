@@ -1,0 +1,7 @@
+CHECK C1-C3-C8 PASS all three platform configs declare codegraph+lumen via the sanctioned wrappers
+CHECK C4 PASS docs/guides/TIERED_CODE_RETRIEVAL_POLICY.md carries all tier markers
+CHECK C5 PASS skills/tiered-code-retrieval/SKILL.md carries all tier markers
+CHECK C6 FAIL scripts/codegraph/codegraph_mcp.sh FAIL(codegraph_status absent from )
+CHECK C7 FAIL scripts/lumen/lumen_mcp.sh FAIL(semantic_search absent from )
+CHECK C6b FAIL codegraph FAIL(codegraph_explore absent from )
+VERDICT: FAIL CM-CODE-RETRIEVAL-POLICY project=<base-worktree> failures=3

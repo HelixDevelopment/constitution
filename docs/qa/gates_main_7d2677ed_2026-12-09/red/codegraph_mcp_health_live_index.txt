@@ -1,0 +1,12 @@
+HEALTH H1 PASS declared server: bash ${CLAUDE_PROJECT_DIR:-.}/scripts/codegraph/codegraph_mcp.sh serve --mcp --no-watch
+HEALTH H2 PASS installed 1.6.4 (<home>/.local/bin/codegraph); no pin declared (WARN-free, but a pin makes drift a FAIL)
+HEALTH H3 FAIL wrapper path in .mcp.json does not exist: <live-checkout>/${CLAUDE_PROJECT_DIR:-.}/scripts/codegraph/codegraph_mcp.sh
+HEALTH H4 PASS no lock / writer.pid / daemon.pid / daemon.sock present
+HEALTH H5 PASS WAL 0 MiB (warn >= 1024 MiB, fail >= 20 GiB), db 2.3 GiB
+HEALTH H6 PASS 0 daemon watchdog kill(s) in the last 24h
+HEALTH H6 PASS 0 kernel OOM kill(s) of a node/codegraph process in the last 24h
+HEALTH H7 WARN user-scope stock codegraph server(s) (spawn a writer + daemon, no read-only guarantee): <home>/.claude.json [user/codegraph]: codegraph serve --mcp
+HEALTH H8 FAIL server exited rc=127 before answering initialize (the client sees `-32000 Connection closed`); stderr: bash: ${CLAUDE_PROJECT_DIR:-.}/scripts/codegraph/codegraph_mcp.sh: No such file or directory
+HEALTH H9 PASS index_state=complete; synthesis_pending=0; db schema v16; installed schema v16
+SUMMARY fail=2 warn=1
+rc=1

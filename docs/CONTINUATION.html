@@ -1845,7 +1845,8 @@ OLD in-memory module and still shows the false “Constitution submodule
 missing … Proceed anyway (risking governance drift)?” prompt.
 <strong>Restart Pi; the correct line afterwards is
 <code>Constitution: self (canonical root at /home/milosvasic/Projects/constitution)</code>
-with no prompt.</strong> Evidence:
+with no prompt.</strong> Evidence (as of 2026-12-03; the suite has 33
+cases after the 2026-12-07 walk-up fix):
 <code>plugins/pi-constitution/detect.test.mjs</code> = 11/11 PASS,
 including case <code>i</code> that reproduces the exact production
 failure (git probe returns null → state must stay <code>self</code>,

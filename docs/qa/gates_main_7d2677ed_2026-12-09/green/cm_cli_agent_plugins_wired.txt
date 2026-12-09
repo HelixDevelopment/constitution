@@ -1,0 +1,12 @@
+== CM-CLI-AGENT-PLUGINS-WIRED (root: <worktree>) ==
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 1/marketplace: valid JSON; plugin 'helix' → './plugins/helix' (dir exists)
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 2/plugin: valid JSON; name == "helix"
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 3/commands: all 13 action(s) have BOTH <name>.md and default-<name>.md (non-empty)
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 5/conflict: all 1 colliding action(s) carry the CONFLICT note
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 4/frontmatter: all 26 command file(s) have frontmatter with a non-empty description
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 6/skills: all 12 SKILL.md skill(s) have name+description frontmatter and an executable register.sh
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 7/scripts: generator + installer present, executable, bash -n clean
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 8/drift: committed commands + plugin README + actions/generated are byte-identical to a fresh generation from the registry
+  PASS  [CM-CLI-AGENT-PLUGINS-WIRED] 9/autoload: post_update_hook.sh install_action_plugins() calls install_cli_agent_plugins.sh AND is invoked from main()
+== CM-CLI-AGENT-PLUGINS-WIRED: PASS (9/9 invariants) ==
+rc=0

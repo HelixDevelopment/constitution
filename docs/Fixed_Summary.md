@@ -1,7 +1,7 @@
 # Fixed_Summary
 
-**Revision:** 5
-**Last modified:** 2026-12-09T01:49:26Z
+**Revision:** 6
+**Last modified:** 2026-12-09T14:19:57Z
 
 Closed workable items (current_location = Fixed), regenerated from the SQLite single-source-of-truth (§11.4.53).
 
@@ -68,7 +68,7 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | 46 | Low | Fixed (→ Fixed.md) | Bug | — | CON-171 — fk_index_patch.py REUSED path removes <dst>.partial without a lock; a concurrent --force build of the same key could lose its .partial (review I1-3) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | 47 | Low | Obsolete (→ Fixed.md) | Task | — | CON-172 — Operator question: should the codegraph_safe.sh writer default (fkidx1,resolve1) follow the CON-147 Option A runner default (fkidx1,resolve1,resolve2)? (review I6-2) | UNSET | UNSET |
 | 48 | Low | Completed (→ Fixed.md) | Task | — | CON-176 — fastcycle tests: patch-machinery whole-tree manifest does not pin the launcher bin/codegraph content (reviewer mutant RP3 survives) | UNSET | UNSET |
-| 49 | Medium | Obsolete (→ Fixed.md) | Bug | — | CON-2009 — The candidate said Pi 1.8.0 used or defaulted to a Fable model. Measured: ~/.pi/agent/settings.json sets defaultProvider fcm-openrouter and defaultModel nvidia/nemotron-3.5-super-vl:free and has 0 'fable' hits (positive control defaultModel 1 hit, fabricated needle 0); ~/.pi/agent/models.json has 0 'fable' hits; `pi --list-models fable` lists catalog entries (anthropic claude-fable-5, -5-1, -5-2 and OpenRouter ids), which are catalog data, not a selection. No defect. Candidate TP-08 of docs/third_party/upstream_fork_register.md.  **Affected scope / file-scope manifest:** host Pi 1.8.0 configuration  **Register row:** TP-08 in `docs/third_party/upstream_fork_register.md` | not-reproducible-with-evidence — UNREPRODUCED | closed-no-defect |
+| 49 | Medium | Obsolete (→ Fixed.md) | Bug | — | CON-2009 — Candidate refuted: Pi does not default to a Fable model; the fable ids are only entries of Pi's built-in model catalog | not-reproducible-with-evidence — UNREPRODUCED | closed-no-defect |
 | 50 | Low | Completed (→ Fixed.md) | Task | — | CON-212 — test_unit_safe.sh U59 fails when TMPDIR is long: r1 matches the untruncated limits-file path text while codegraph_safe.sh echoes it through san (cut -c1-200) | UNSET | UNSET |
 | 51 | Low | Completed (→ Fixed.md) | Task | — | CON-213 — Link CON-172 to CON-211 (same review question I6-2) and close CON-172 once the operator decision record is confirmed (cg117 review M1) | UNSET | UNSET |
 | 52 | Low | Fixed (→ Fixed.md) | Bug | — | CON-216 — CON-161 follow-up: pin reason=unmeasured when FC_GUARD_THREADS is unset and ps fails (reviewer mutant RD survives) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |

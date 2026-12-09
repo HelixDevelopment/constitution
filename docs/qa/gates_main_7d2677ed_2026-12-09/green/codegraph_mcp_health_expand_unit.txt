@@ -1,0 +1,10 @@
+RESULT E1 PASS the declared project form resolves to THIS project's wrapper
+RESULT E2 PASS CLAUDE_PROJECT_DIR is the project under test, not the caller's environment
+RESULT E3 PASS plain ${VAR} expands from the environment
+RESULT E4 PASS ${VAR:-default} takes the default when VAR is unset
+RESULT E5 PASS ${VAR:-default} takes the default when VAR is empty
+RESULT E6 PASS an unset ${VAR} with no default is refused, never expanded to an empty string
+RESULT E7 PASS golden-FALSE: an argument with no reference passes through byte-identical
+RESULT E8 PASS the command field is expanded too
+SUMMARY cases=8 failed=0
+rc=0

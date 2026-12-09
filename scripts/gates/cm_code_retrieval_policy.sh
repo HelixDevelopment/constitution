@@ -166,7 +166,7 @@ probe() { # probe <ignored-id> <wrapper-rel> <required-tool>
                      printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
                      sleep 3 ) | timeout "$TMO" bash "$w" 2>/dev/null | python3 -c '
 import json, sys
-names = []
+names, answered = [], False
 for line in sys.stdin:
     line = line.strip()
     if not line.startswith("{"):
@@ -176,8 +176,12 @@ for line in sys.stdin:
     except ValueError:
         continue
     if d.get("id") == 2:
+        answered = True
         names = [t.get("name") for t in (d.get("result") or {}).get("tools") or []]
-print("TOOLS:" + ",".join(n for n in names if n))' )"
+# No tools/list response at all (the wrapper exited, e.g. rc 3 "no index") is BLIND, not an empty tool list:
+# before 2026-12-09 this printed "TOOLS:" unconditionally, so the BLIND branch below was dead code and a server
+# that never answered was reported as "FAIL(<tool> absent from )" (§11.4.201(6) false-null read as data).
+print("TOOLS:" + ",".join(n for n in names if n) if answered else "NORESP")' )"
     case "$out" in
         TOOLS:*) ;;
         *) echo "BLIND"; return 0 ;;
