@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-04T16:22:02Z |
+| Last modified | 2026-12-09T15:30:00Z |
 | Status | active |
 | Owner | `scripts/jev/jev-calibrate.sh` (producer); `scripts/jev/jev-status.sh` (the only reader of the raw file) |
 | Contract test | `tests/jev/test_jev_calibration_contract.sh` (real producer, no hand-written consumer fixture, paired mutations) |
@@ -33,10 +33,12 @@ non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema ve
 | `result` | string | `calibrated`, `nothing-calibratable` or `no-decisions` |
 | `floor`, `min_sample` | number, int | the promotion floor and minimum labelled sample used |
 | `rows` | object | `total`, `calibratable`, `skipped_uncalibratable` |
-| `per_type` | object | `<type>` -> `{n, agreement, promoted, mode, reason}` (`n` labelled rows, `agreement` 0..1, `promoted` bool, `mode` `shadow` or `enforce`) |
+| `per_type` | object | `<type>` -> `{n, agreement, promoted, mode, reason, label_errors, label_error_classes, not_attempted}` (`n` labelled rows, `agreement` 0..1, `promoted` bool, `mode` `shadow` or `enforce`; `label_errors` calls that produced no comparable label, split in `label_error_classes` `{timeout, cmd_failed, unparseable, invalid_label}`; `not_attempted` sampled rows the run budget or the fail-fast stop left unlabelled. Errors and unattempted rows are never counted as agreement or as disagreement) |
 | `demoted` | array of string | types that were promoted by the previous run and are now back in shadow |
 | `samples_watermark_ts` | number | newest calibratable sample ts seen; the sample-size trigger counts rows newer than this |
 | `next_due_ts`, `trigger_n` | number, int | advisory schedule values |
+| `inputs_fingerprint` | string | constitution revision and decision-model id the calibration was earned against |
+| `labeller` | object or null | how the labeller behaved (added 2026-12-09): `kind`, `timeout_s` (start of run), `timeout_final_s`, `timeout_source` (`env:...` fixed, or `adaptive:...`), `timeout_min_s`/`timeout_max_s`/`timeout_factor`, `measured_calls`, `latency_p50_s`/`latency_p90_s` (a timed-out call counts as its timeout, a lower bound; fast `cmd_failed` calls are excluded), `parallelism` and `parallelism_inputs`, `budget_s`, `budget_exhausted`, `fail_fast`. A run that labels nothing carries the previous latency values over, so the next run's adaptive timeout keeps its history |
 
 ## What consumers read (`jev-status.sh --json`)
 

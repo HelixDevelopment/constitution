@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-10-23 |
-| Last modified | 2026-11-17T03:25:18Z |
+| Last modified | 2026-12-09T15:30:00Z |
 | Status | active |
 | Status summary | Symptom, cause, action, and the command that shows which it is. |
 | Authority | Constitution §11.4.279–§11.4.286. The canonical anchor texts and the scripts govern where this document and they disagree. |
@@ -78,7 +78,9 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 | --- | --- | --- |
 | "nothing calibratable" (rc 1) | Rows lack question, criteria and state text | Needs a logging schema that records them (governance guide, limitations). |
 | rc 2 "no label command" | No `JEV_CALIBRATE_ALIAS_CMD` and no toolkit alias file | Set the command, or install the toolkit aliases. |
-| Many `label_errors` | The labeling reply was not JSON `{"label": …}` | Counted, never guessed; use a command that emits bare JSON. UNCONFIRMED how a given alias formats replies. |
+| Many `label_errors` | Read `per_type.<t>.label_error_classes` in `jev-thresholds.json`: `timeout` (the call outlived its timeout), `cmd_failed` (non-zero exit, no label: quota, auth, missing tool), `unparseable` (no `{"label": …}` object), `invalid_label` (a label that is not one of the question's criteria keys) | `timeout`: the adaptive timeout grows from the measured latency (`labeller.latency_p90_s` in the status file); raise `JEV_CALIBRATE_LABEL_TIMEOUT_MAX` if p90 sits at the ceiling. `cmd_failed`: fix the labeller (quota, login); `labeller_unavailable: true` means the run stopped after `JEV_CALIBRATE_FAIL_FAST` consecutive failures. `unparseable`/`invalid_label`: use a command that emits bare JSON with a criteria key. Errors are never counted as agreement or disagreement. |
+| `not_attempted` > 0, `labeller.budget_exhausted: true` | The run hit `JEV_CALIBRATE_RUN_BUDGET_S` (default 3300 s, under the units' 3600 s) | Allow parallel labelling (memory/thread headroom permitting, `labeller.parallelism_inputs`), lower `--sample`, or raise the budget together with `TimeoutStartSec`. |
+| Calibration never runs; `calibration-schedule.log` shows only `host-busy` | The host stays above the load gate | After `JEV_CALIBRATE_MAX_BUSY_SKIPS` (default 16) busy windows that had work, the next window runs anyway as `starvation-bound(...) low-priority serial` (nice 19, idle IO, P=1). Memory PSI above `JEV_CALIBRATE_HARD_MEM_PSI` (default 20) is never overridden; the counter is in `calibration-schedule.state.json`. |
 | Type stays shadow with `insufficient-sample` | Fewer labeled rows than `JEV_CALIBRATE_MIN_SAMPLE` | Collect more shadow decisions. |
 | A type was DEMOTED | It was promoted before and now misses the floor | Intended; it reverts to shadow. The previous file is `jev-thresholds.<epoch>.json`. |
 | Banner/report says `Calibration: UNREADABLE SCHEMA` | `jev-calibration-status.json` lacks `last_run_ts` / `per_type` (written by another tool, or a producer/consumer drift) | Re-run `jev-calibrate.sh --now`; schema and the drift check: `docs/jev/calibration-state-schema.md`. |

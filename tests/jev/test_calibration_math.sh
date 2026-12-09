@@ -82,7 +82,10 @@ assert_contains "$T/cal.out" "insufficient-sample" "tiny reason reported"
 CANON='walk(if type=="number" then .+0 else . end)'
 # 2026-11-12: the document gained two ADDITIVE keys (per_endpoint, main_llm_alias), checked on their own below; the exact
 # per_type document is still compared byte for byte
-jq -S "del(.per_endpoint, .main_llm_alias) | $CANON" "$THR" > "$T/actual.canon.json"
+# 2026-12-09: per_type entries gained three ADDITIVE keys (label_error_classes, not_attempted, labeller_unavailable);
+# they are asserted on their own below and excluded here, so the original per_type document still compares byte for byte
+jq -S "del(.per_endpoint, .main_llm_alias) | .per_type |= map_values(del(.label_error_classes, .not_attempted, .labeller_unavailable)) | $CANON" "$THR" > "$T/actual.canon.json"
+assert_eq "0 0 0 0 2" "$(jq -r '[.per_type.gate.not_attempted, .per_type.edge.not_attempted, (.per_type.gate.label_error_classes | add), (.per_type.edge.label_error_classes | add), (.per_type.route.label_error_classes | add)] | map(tostring) | join(" ")' "$THR")" "additive per_type keys: not_attempted 0, error classes sum to label_errors"
 assert_eq "40 30 38 10" "$(jq -r '[.per_endpoint["unknown|unknown"] | .gate.n, .edge.n, .route.n, .tiny.n] | map(tostring) | join(" ")' "$THR")" "per_endpoint: rows without endpoint/model grouped as unknown|unknown with the per-type n"
 assert_eq "claude default" "$(jq -r '.main_llm_alias | "\(.name) \(.source)"' "$THR")" "main_llm_alias recorded (default)"
 cat > "$T/expected.json" <<'JSON'
@@ -141,7 +144,10 @@ JEV_CALIBRATE_FLOOR=0.80 bash "$REPO/scripts/jev/jev-calibrate.sh" --now --quest
 assert_eq "true" "$(jq -r '.per_type.near.promoted' "$THR")" "NEG: lowering floor to 0.80 promotes the 0.8667 type (floor is honoured)"
 # unlabelable alias => zero labeled, never guessed
 JEV_CALIBRATE_ALIAS_CMD="false" bash "$REPO/scripts/jev/jev-calibrate.sh" --now --question-type bad >/dev/null 2>&1
-assert_eq "40" "$(jq -r '.per_type.bad.label_errors' "$THR")" "NEG: failing labeler => every row counted as label_error, none guessed"
+# 2026-12-09: the run now gives up after JEV_CALIBRATE_FAIL_FAST consecutive cmd_failed calls; every row is still
+# accounted for (label_errors + not_attempted = 40) and none is labelled or guessed
+assert_eq "40 0" "$(jq -r '.per_type.bad | "\(.label_errors + .not_attempted) \(.n)"' "$THR")" "NEG: failing labeler => every row is a label_error or not_attempted, none labelled or guessed"
+assert_eq "true" "$(jq -r '.per_type.bad.labeller_unavailable' "$THR")" "NEG: failing labeler recorded as unavailable"
 assert_eq "false" "$(jq -r '.per_type.bad.promoted' "$THR")" "NEG: failing labeler never promotes"
 # no decisions at all => nonzero, no thresholds file
 make_fixture_env calibrate_empty

@@ -22,6 +22,10 @@
 # > JEV_CALIBRATE_MAX_CPU_PSI (default 10), memory PSI some avg10 > JEV_CALIBRATE_MAX_MEM_PSI (default 5) or the 1-min
 # load average > JEV_CALIBRATE_MAX_LOAD_PER_CPU (default 0.7) x nproc. An unreadable signal does not block (a missing PSI
 # file means no PSI on this kernel); the gate reports what it read.
+# Starvation bound: a busy window that HAD work (trigger over threshold, stale inputs, daily/weekly) increments busy_skips in
+# $JEV_STATE_DIR/calibration-schedule.state.json; at JEV_CALIBRATE_MAX_BUSY_SKIPS (default 16, integer >= 1) the window runs
+# anyway, low priority (nice 19, idle IO, JEV_CALIBRATE_PARALLEL=1). Memory PSI above JEV_CALIBRATE_HARD_MEM_PSI (default 20)
+# is never overridden. Any run resets the counter.
 # Env (names only): JEV_STATE_DIR, JEV_SYSTEMD_USER_DIR (default ${XDG_CONFIG_HOME:-~/.config}/systemd/user),
 #   JEV_SYSTEMCTL (default systemctl), JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE (default /proc/...), JEV_NPROC.
 set -euo pipefail
@@ -69,10 +73,24 @@ new_samples() { # count of calibratable sample rows newer than the status waterm
   jev_cal_new_count "$f" "${wm:-0}"
 }
 
+# Starvation bound (2026-12-09). Forensic FACT: on a host whose load stays above the gate all day the scheduler skipped every
+# window (03:00-14:20 continuous host-busy skips) and calibration starved forever. Busy windows THAT HAD WORK are counted in
+# $STATE/calibration-schedule.state.json; after JEV_CALIBRATE_MAX_BUSY_SKIPS (consumer DATA, default 16 = 4 h of 15-min
+# trigger windows) the next busy window runs anyway as a LOW-PRIORITY run: serial labelling (JEV_CALIBRATE_PARALLEL=1),
+# nice 19 and the idle IO class, on top of the units' own CPUSchedulingPolicy=idle. CPU contention is harmless to an
+# idle-class job; MEMORY pressure is not: memory PSI some avg10 above JEV_CALIBRATE_HARD_MEM_PSI (default 20) is a hard
+# ceiling that no starvation count overrides (§12.6). Any run resets the counter.
+SCHED_STATE="$STATE/calibration-schedule.state.json"
+skips_get() { jq -r '.busy_skips // 0' "$SCHED_STATE" 2>/dev/null | grep -E '^[0-9]+$' || echo 0; }
+skips_put() { mkdir -p "$STATE"; jq -cn --argjson n "$1" --argjson ts "$(date +%s)" '{version:1, busy_skips:$n, updated_ts:$ts}' | jev_write_atomic "$SCHED_STATE"; }
+
 do_run() {
-  local kind="$1" reason n cur rec trig="${JEV_CALIBRATE_TRIGGER_N:-200}" args=(--now)
+  local kind="$1" reason n cur rec trig="${JEV_CALIBRATE_TRIGGER_N:-200}" args=(--now) stale_note="" forced=0 hard cnt mem
   case "$kind" in daily|weekly|trigger|stale) ;; *) echo "jev-calibrate-schedule: unknown run kind: $kind" >&2; exit 2 ;; esac
-  if reason="$(host_busy)"; then log "skip kind=$kind reason=host-busy($reason)"; echo "jev-calibrate-schedule: skipped ($reason)"; exit 0; fi
+  local MAX_SKIPS="${JEV_CALIBRATE_MAX_BUSY_SKIPS:-16}" HARD_MEM="${JEV_CALIBRATE_HARD_MEM_PSI:-20}"
+  case "$MAX_SKIPS" in ''|*[!0-9]*|0) echo "jev-calibrate-schedule: JEV_CALIBRATE_MAX_BUSY_SKIPS must be an integer >= 1 (a starvation bound must exist)" >&2; exit 2 ;; esac
+  case "$HARD_MEM" in ''|*[!0-9.]*) echo "jev-calibrate-schedule: JEV_CALIBRATE_HARD_MEM_PSI must be a number" >&2; exit 2 ;; esac
+  # WORK-CHECK-BEFORE-BUSY: decide whether there is anything to do first, so only a busy window that HAD work counts
   if [ "$kind" = trigger ]; then
     n="$(new_samples)"
     if [ "${n:-0}" -lt "$trig" ]; then log "skip kind=trigger reason=below-threshold(new=$n<$trig)"; echo "jev-calibrate-schedule: $n new samples < $trig"; exit 0; fi
@@ -89,12 +107,33 @@ do_run() {
       echo "jev-calibrate-schedule: inputs-unchanged ($cur); no recalibration needed"
       exit 0
     fi
-    log "run kind=stale reason=inputs-changed(was=${rec:-none} now=$cur)"
+    stale_note="inputs-changed(was=${rec:-none} now=$cur)"
   fi
+  if reason="$(host_busy)"; then
+    hard=0; mem="$(psi_avg10 "${JEV_PSI_MEM_FILE:-/proc/pressure/memory}")"
+    if [ -n "$mem" ] && over "$mem" "$HARD_MEM"; then hard=1; fi
+    cnt=$(( $(skips_get) + 1 )); skips_put "$cnt"
+    if [ "$hard" = 1 ]; then
+      log "skip kind=$kind reason=host-busy($reason) hard-mem-ceiling(mem-psi-avg10=$mem>$HARD_MEM) busy_skips=$cnt/$MAX_SKIPS"
+      echo "jev-calibrate-schedule: skipped ($reason; memory pressure above the hard ceiling $HARD_MEM is never overridden)"; exit 0
+    fi
+    if [ "$cnt" -ge "$MAX_SKIPS" ]; then
+      forced=1; log "run kind=$kind reason=starvation-bound(busy_skips=$cnt>=$MAX_SKIPS; $reason) low-priority serial"
+    else
+      log "skip kind=$kind reason=host-busy($reason) busy_skips=$cnt/$MAX_SKIPS"; echo "jev-calibrate-schedule: skipped ($reason; busy window $cnt of $MAX_SKIPS before a forced low-priority run)"; exit 0
+    fi
+  fi
+  [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"
   [ "$kind" != weekly ] || args+=(--sample "${JEV_CALIBRATE_WEEKLY_SAMPLE:-200}")
   log "run kind=$kind"
   local rc=0
-  bash "$HERE/jev-calibrate.sh" "${args[@]}" || rc=$?
+  skips_put 0
+  if [ "$forced" = 1 ]; then
+    local lowprio=(nice -n 19); command -v ionice >/dev/null 2>&1 && lowprio+=(ionice -c3)
+    JEV_CALIBRATE_PARALLEL=1 "${lowprio[@]}" bash "$HERE/jev-calibrate.sh" "${args[@]}" || rc=$?
+  else
+    bash "$HERE/jev-calibrate.sh" "${args[@]}" || rc=$?
+  fi
   log "done kind=$kind rc=$rc"
   # rc 1 = nothing calibratable: an honest outcome, not a failed unit
   [ "$rc" -eq 1 ] && exit 0

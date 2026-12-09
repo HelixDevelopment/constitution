@@ -108,7 +108,7 @@ PY
     assert_nonzero "$rcm" "M $1: mutant is KILLED by this suite (child rc $rcm; failing lines: $(grep -c '^FAIL' "$T/child.out"))"
   }
   m producer-last_run_ts-renamed    jev-calibrate.sh 'last_run_ts:$now' 'last_run_at:$now'
-  m producer-promoted-renamed       jev-calibrate.sh 'map_values({n, agreement, promoted, mode, reason})' 'map_values({n, agreement, is_promoted:promoted, mode, reason})'
+  m producer-promoted-renamed       jev-calibrate.sh 'map_values({n, agreement, promoted, mode, reason, label_errors, label_error_classes, not_attempted})' 'map_values({n, agreement, is_promoted:promoted, mode, reason, label_errors, label_error_classes, not_attempted})'
   m producer-per_type-flattened     jev-calibrate.sh 'per_type:$pt,' 'types:$pt,'
   m banner-reads-raw-status         jev-banner.sh '.calibration_summary' '.calibration_status'
   m report-reads-raw-status         jev-report.sh '.calibration_summary' '.calibration_status'

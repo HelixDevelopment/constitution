@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-10-23 |
-| Last modified | 2026-12-02T00:00:00Z |
+| Last modified | 2026-12-09T15:30:00Z |
 | Status | active |
 | Status summary | Task-oriented operating manual: set up, run, read status, calibrate, switch endpoints, turn it off. |
 | Authority | Constitution §11.4.279–§11.4.286. The canonical anchor texts and the scripts govern where this document and they disagree. |
@@ -150,6 +150,8 @@ bash scripts/jev/jev-calibrate.sh --now --alias <alias>
 Scheduled calibration (J-04): `bash scripts/jev/jev-calibrate-schedule.sh` is a DRY-RUN that prints three systemd user timers: daily (`jev-calibrate.timer`), weekly full (`jev-calibrate-weekly.timer`, sample `JEV_CALIBRATE_WEEKLY_SAMPLE`, default 200) and a 15-minute trigger that runs only when at least `JEV_CALIBRATE_TRIGGER_N` (default 200) new calibratable rows exist. Each run is skipped under host load (cpu PSI, memory PSI, load per CPU). `--apply` installs and enables them; `--status` shows whether they exist; `--uninstall --apply` removes only ours. NOT applied on this host (no jev timers listed by `systemctl --user list-timers`, 2026-12-02): applying waits for review. Manual `jev-calibrate.sh --now` is independent. The gate feeds `calibration-samples.jsonl` (1 in `JEV_CALIBRATION_SAMPLE_N`, default 10, structural skeleton, 0600, rows older than 7 days pruned).
 
 Output: per question type and per (endpoint, model) (`per_endpoint`), `n`, agreement, recommended threshold, promoted or not, with the reason. Thresholds are written atomically to `~/.config/jev/jev-thresholds.json` (mirrored to the evidence dir, `~/.local/state/jev/evidence` by default); the previous file is kept as `jev-thresholds.<epoch>.json`. Rows that lack question text, criteria and state text are counted as skipped and never labeled blind. Today's gate rows lack them; see the limitation in the governance guide. The labeling command can be replaced with `JEV_CALIBRATE_ALIAS_CMD`.
+
+Labeller behaviour (2026-12-09): the per-label timeout is ADAPTIVE from the latency the previous run measured (`clamp(ceil(p90 x 1.5), 30, 600)` seconds, no history = 600, grown in-run after a timeout; `JEV_CALIBRATE_LABEL_TIMEOUT` fixes it). Calls run in waves of up to `JEV_CALIBRATE_PARALLEL_MAX` (default 4), capped by memory headroom (the run keeps the host under 60% of RAM) and thread headroom; results are folded in sample order, so parallelism never changes the outcome. The native labeller defaults to `sonnet` (`JEV_CALIBRATE_MODEL=opus` allowed; `haiku` only with `JEV_CALIBRATE_ALLOW_HAIKU=1`; `fable` refused) and runs in an empty scratch directory so no project `CLAUDE.md` is loaded per call. Label errors are split into `timeout`, `cmd_failed`, `unparseable` and `invalid_label` and are never counted as agreement or disagreement. The scheduler forces a low-priority serial run after `JEV_CALIBRATE_MAX_BUSY_SKIPS` (default 16) busy windows, except under memory pressure above `JEV_CALIBRATE_HARD_MEM_PSI` (default 20). See the troubleshooting calibration table.
 
 ## 8. Routing and voting across several endpoints
 
