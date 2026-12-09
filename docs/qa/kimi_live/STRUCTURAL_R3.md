@@ -30,7 +30,7 @@ were layered on a design that trusted those three surfaces; round 3 replaces the
 | --- | --- | --- | --- |
 | R2-01 host follows sandbox-written symlinks | source-defect | closed by replacement (table above) | tier A `TierASafeReads` (a symlink at every component of every read path, 0 inotify opens of the target with a positive control of 1); tier A `TierAGuards.test_planted_symlinks_never_followed` (fake kimi plants a link at a host secret for the wire and the hook log: K6/K7 BLIND `refused=symlink`, witness 0 opens after control 1); tier B `test_planted_symlinks_are_never_followed_by_the_host` (real bwrap); mutants C33, C34, C35, C36, L20 |
 | R2-02 denylist leaves 16 secret shapes | source-defect | closed by replacement (allowlist); the first allowlist dropped two things kimi needs, found by the real-kimi run and fixed (section below) | tier A `TierASnapshotAllowlist` (the reviewer's shapes as fake `RVNEEDLE` values, quotes, backslashes and non-ASCII, plus a false-positive guard; the scoped `oauth.key` and the `default_model` entry survive; typed leaves refuse wrong types and secret items); mutants C19 to C25, C40 to C48 |
-| R2-03 probe does not gate K0 | source-defect | closed | `assert_nothing_ran`: no kimi call, no resolver call, K0..K10 BLIND with "kimi was not run", for a failed stage-1 and a failed stage-2 probe; `Run.kimi()` refuses before the probe and refuses a tainted fixture; the old test that asserted `["--version"]` ran is inverted; mutants L08, L18, L21 |
+| R2-03 probe does not gate K0 | source-defect | closed | `assert_nothing_ran`: no kimi call, no resolver call, K0..K10 BLIND with "kimi was not run", for a failed stage-1 and a failed stage-2 probe; `Run.kimi()` refuses before the probe and marks its fixture tainted, and `Run.plan()` refuses a tainted fixture (corrected in round 4, review finding F-I: `Run.kimi()` itself does not refuse a tainted fixture); the old test that asserted `["--version"]` ran is inverted; mutants L08, L18, L21 |
 | R2-04 K7 false FAIL outside the account home | source-defect | closed by replacement (in-sandbox resolver) | tier B `test_resolution_is_decided_inside_the_sandbox` (`/opt`, `/snap`, `/var`, `/mnt`, another home, `/run`, bare names, `~/`, `$HOME/`, `${HOME}/`, relative, key=value); K7 oracle tests for every class; mutants O31, O32, O36, C38, C39, L15 |
 | R2-05 side channels | source-defect | closed for keyring, UTS, cgroup, nested userns, seccomp; two decided residuals (below) | probe stage 2 needles; tier B `test_side_channels_closed_on_real_sandbox`; `bpf_eval` tests of the filter; mutants C26 to C32 |
 | R2-06 surviving reviewer mutants | test-instrumentation | N01, N09, N11, N13 adopted verbatim | killing tests: `test_seal_refuses_a_symlinked_source`, the region bare-word test, `test_two_own_wires_are_blind`, the `remove_tree` sibling test |
@@ -136,6 +136,11 @@ GREEN on this tree and the mutant KILLED on a fresh copy.
 C18 (bind host `/` into the sandbox) is KILLED only by the 900 s timeout, so its trap count is UNKNOWN (the
 runner was killed before it wrote the count). The sweep therefore reports it under "nonzero traps". Whether a
 host-root sandbox ran the trap kimi before hanging is not measured; recorded for the reviewer.
+
+Correction (round 4, review finding F-F): the statement above is wrong. Measured by the round-3 reviewer, tier A
+alone kills C18 in about 1.2 s (`test_minimal_root_never_binds_host_root_or_run`). The 900 s timeout came from
+the runner, which continued into tier B after tier A had failed, and tier B with the host root bound hangs. Round 4
+stops the runner after a tier-A failure; see STRUCTURAL_R4.md.
 
 ## Owed
 

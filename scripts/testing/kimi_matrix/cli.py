@@ -200,12 +200,23 @@ def static_iteration(r, i, version):
     return {k: O.shape_gate(k, v, version) for k, v in raw.items()}, doc.out
 
 
-UNSAFE_CLASSES = ("symlink", "not_a_regular_file", "not_a_directory_or_file", "oversized", "too_many_entries")
+UNSAFE_CLASSES = O.UNSAFE_CLASSES  # one closed set, owned by the oracles' evidence schema (F-D)
 
 
 def unsafe_class(e):
     c = str(e).split(":", 1)[0]
     return c if c in UNSAFE_CLASSES else "refused"
+
+
+def close_evidence(checks):
+    """F-B: a kimi-derived check whose record holds anything outside the closed evidence schema is not reported as
+    measured: it becomes BLIND, carrying no value of the offending record."""
+    out = dict(checks)
+    for k in O.KIMI_CHECKS:
+        if k in out and O.evidence_violations(out[k]):
+            out[k] = O.V("BLIND", "the check's evidence held a value outside the closed schema: not reported",
+                         closed_set_violation=True)
+    return out
 
 
 def server_tokens(info, server="jev"):
@@ -234,14 +245,14 @@ def zero_call_iteration(r, i, doctor_out, version):
         events = O.wire_events(C.read_beneath(fh, ".kimi-code/" + wires[-1])) if len(wires) == 1 else []
         fired = "CANARY_SessionStart" in (C.read_beneath(fh, C.CANARY_HOOK_LOG) or "")
     except C.Unsafe as e:
-        v = O.V("BLIND", "a sandbox-written path was refused (symlink, non-regular or oversized): not read",
+        v = O.V("BLIND", "a sandbox-written path was refused (symlink, non-regular, oversized or unreadable): not read",
                 refused=unsafe_class(e))
         return {"K6": v, "K7": v}
     k6 = O.k6_hooks(cfg, O.wire_readable(events), fired)
     k7 = O.k7_mcp(cfg, doctor_out, user_mcp, events, C.CANARY_MCP, snapshot_status=info["mcp_servers"].get("jev"),
                   resolution=jev_res, canary_resolution=canary_res)
     if len(wires) > 1:
-        k6 = k7 = O.V("BLIND", "more than one own session wire for one probe: identity ambiguous", wires=len(wires))
+        k6 = k7 = O.V("BLIND", "more than one own session wire for one probe: identity ambiguous", wires=O.bucket(len(wires)))
     return {"K6": O.shape_gate("K6", k6, version), "K7": O.shape_gate("K7", k7, version)}
 
 
@@ -346,6 +357,15 @@ def relabel_k4(old_path, sid, kh):
 
 
 def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_base=None):
+    """F-E: every path, relabel-k4 included, ends in a closed exit code; an unexpected error is 2, never 1 (FAIL)."""
+    try:
+        return _main(argv, runner, acct, repo_root, scratch_base)
+    except Exception as e:  # R2-08: an unexpected error is BLINDNESS (exit 2), never a traceback read as a result
+        print(f"ERROR: harness failed: {type(e).__name__}; no verdict is claimed", file=sys.stderr)
+        return 2
+
+
+def _main(argv, runner, acct, repo_root, scratch_base):
     argv = list(sys.argv[1:] if argv is None else argv)
     acct = acct or C.account_home()
     repo_root = pathlib.Path(repo_root or SELF.parents[3])
@@ -370,11 +390,7 @@ def main(argv=None, runner=subprocess.run, acct=None, repo_root=None, scratch_ba
         datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_structural")
     if evid.exists():
         return refuse(f"evidence dir already exists: {evid}")
-    try:
-        return _run_matrix(a, runner, acct, repo_root, scratch_base, docs_qa, evid)
-    except Exception as e:  # R2-08: an unexpected error is BLINDNESS (exit 2), never a traceback read as a result
-        print(f"ERROR: harness failed: {type(e).__name__}; no verdict is claimed", file=sys.stderr)
-        return 2
+    return _run_matrix(a, runner, acct, repo_root, scratch_base, docs_qa, evid)
 
 
 def _run_matrix(a, runner, acct, repo_root, scratch_base, docs_qa, evid):
@@ -393,7 +409,7 @@ def _run_matrix(a, runner, acct, repo_root, scratch_base, docs_qa, evid):
         checks = {}
         if not r.isolation_proven:
             for k in ("K0", "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"):
-                checks[k] = O.V("BLIND", "sandbox probe failed: isolation not proven; kimi was not run", probe=probe)
+                checks[k] = O.V("BLIND", "sandbox probe failed: isolation not proven; kimi was not run", probe_ok=False)
         else:
             ver = r.kimi(r.plan(r.fixture("k0")), ["--version"], "K0 version")
             checks["K0"] = O.binary_identity(r.sealed.sha256, ver.out)
@@ -414,7 +430,7 @@ def _run_matrix(a, runner, acct, repo_root, scratch_base, docs_qa, evid):
     finally:
         r.cleanup()
     trip_after = tripwire(r.kh)
-    checks = {k: checks[k] for k in sorted(checks, key=lambda k: int(k[1:]))}
+    checks = close_evidence({k: checks[k] for k in sorted(checks, key=lambda k: int(k[1:]))})
     summary = {
         "captured_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "harness_sha256": sha_file(SELF), "oracles_sha256": sha_file(SELF.parent / "oracles.py"),

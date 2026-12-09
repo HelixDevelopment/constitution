@@ -283,7 +283,7 @@ class K7(unittest.TestCase):
         r = self.not_loaded()
         self.assertEqual(r["verdict"], "FAIL")
         self.assertNotIn("dead_key", r["reason"])
-        self.assertEqual((r["evidence"]["resolution"], r["evidence"]["server_failed_count"]), (["lit"], 1))
+        self.assertEqual((r["evidence"]["resolution"], r["evidence"]["server_failed_count"]), (["lit"], "1"))
 
     def test_wrong_mcp_json_key_not_counted(self):  # R3-I5
         for mj in ({"servers": {"jev": {}}}, {"mcp_servers": {"jev": {}}}, {"jev": {}}, [1]):
@@ -297,15 +297,28 @@ class K7(unittest.TestCase):
             self.assertEqual(r["verdict"], "BLIND", cls)
             self.assertEqual(r["evidence"]["resolution"], cls)
 
-    def test_resolved_args_still_fail(self):  # "arg" is a plain argument: resolvable
-        self.assertEqual(self.not_loaded(resolution=["lit", "arg", "lit"])["verdict"], "FAIL")
+    def test_flags_and_existing_paths_still_fail(self):  # the dual of F-A: FAIL stays reachable
+        for res in (["lit", "flag", "lit"], ["lit", "flag"], ["lit"], ["lit", "lit"]):
+            self.assertEqual(self.not_loaded(resolution=res)["verdict"], "FAIL", res)
+
+    def test_bare_arguments_are_blind(self):  # F-A (round 3): a bare argument is never resolved without a check
+        # python3 -m mod, python3 server.py, uvx pkg, npx -y pkg, node --port 8080: each needs something the sandbox
+        # may lack (site-packages, the server's cwd, network, a cache), so kimi not listing it says nothing.
+        for res in (["lit", "flag", "bare"], ["lit", "bare"], ["lit", "flag", "bare", "flag"], ["lit", "bare", "lit"],
+                    ["lit", "flag", "bare", "flag", "bare"]):
+            r = self.not_loaded(resolution=res)
+            self.assertEqual(r["verdict"], "BLIND", res)
+
+    def test_class_outside_the_closed_set_is_blind(self):  # the retired "arg" class, or anything else, is BLIND
+        for res in (["lit", "arg"], ["lit", "maybe"], [None]):
+            self.assertEqual(self.not_loaded(resolution=res)["verdict"], "BLIND", res)
 
     def test_resolver_failure_is_blind(self):
         for res in (None, [], "lit"):
             self.assertEqual(self.not_loaded(resolution=res)["verdict"], "BLIND", res)
 
     def test_canary_resolution_is_the_control_needle(self):
-        for cr in (None, [], ["no", "arg", "lit"], ["lit", "arg", "no"]):
+        for cr in (None, [], ["no", "flag", "lit"], ["lit", "flag", "no"], ["lit", "arg", "lit"], ["lit", "bare", "lit"]):
             r = self.not_loaded(canary_resolution=cr)
             self.assertEqual(r["verdict"], "BLIND", cr)
             self.assertIn("canary", r["reason"])
@@ -322,7 +335,7 @@ class K7(unittest.TestCase):
     def test_other_server_names_counted_not_copied(self):
         r = O.k7_mcp(cfg(mcp_servers=None), "", {"mcpServers": {"jev": {}}},
                      self.ev("kmcanary", "jev", "KIMI_EXFIL_9f3a"), "kmcanary")
-        self.assertEqual(r["evidence"]["discovered_other_count"], 1)
+        self.assertEqual(r["evidence"]["discovered_other_count"], "1")
         self.assertNotIn("KIMI_EXFIL", json.dumps(r))
 
     def test_dead_key_needs_doctor_word(self):
@@ -582,6 +595,101 @@ class K5(unittest.TestCase):  # V13
         r = O.k5_quota(O.V("BLIND"))
         self.assertEqual(r["verdict"], "BLIND")
         self.assertNotIn("did not hit", r["reason"])
+
+
+# ------------------------------------------------------------------ round 4 (F-B): kimi-chosen numbers are closed
+HEX64 = __import__("re").compile(r"[0-9a-f]{64}")
+DIGITS3 = __import__("re").compile(r"[0-9]{3,}")
+
+
+def open_values(o, path=()):
+    """Independent of O.evidence_violations: every int/float, and every string carrying a run of 3+ digits (other
+    than a 64-hex digest), anywhere in a record. A closed vocabulary needs neither."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from open_values(v, path + (k,))
+    elif isinstance(o, (list, tuple)):
+        for x in o:
+            yield from open_values(x, path)
+    elif isinstance(o, bool) or o is None:
+        return
+    elif isinstance(o, (int, float)):
+        yield path, o
+    elif isinstance(o, str) and DIGITS3.search(o) and not HEX64.fullmatch(o):
+        yield path, o
+
+
+def hostile_records():
+    """Every kimi-derived oracle fed values kimi chooses (rc, protocolVersion, counts of listed servers)."""
+    jev = [{"event": "PreToolUse", "command": "bash /x/jev-gate.sh"}] * 7
+    k7ev = ([{"type": "metadata"}] + [{"type": "mcp.tools_discovered", "serverName": n} for n in ["kmcanary"] + [f"s{i}" for i in range(300)]]
+            + [{"type": "mcp.server_failed", "serverName": "jev"}] * 420)
+    gate = dict(snapshot_status="complete", resolution=["lit"], canary_resolution=list(O.CANARY_RESOLUTION))
+    acp = lambda pv, rid=1: json.dumps({"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": pv, "agentInfo": {"name": "K", "version": "2.9.1"}}})  # noqa: E731
+    recs = {
+        "K0 unknown": O.binary_identity("0" * 64, "987654"),
+        "K0 mismatch": O.binary_identity("238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee", "2.9.0"),
+        "K1 rc 173": O.k1_doctor(173, "FAIL config.toml x\n"),
+        "K1 rc -9": O.k1_doctor(-9, "OK config.toml x\n"),
+        "K1 status": O.k1_doctor(0, "SKIP config.toml x\n"),
+        "K2 rc 203": O.k2_providers(203, ""),
+        "K2 no row": O.k2_providers(0, "x\n"),
+        "K6 7 gates": O.k6_hooks(cfg(hooks=jev), True, True),
+        "K7 not loaded": O.k7_mcp(cfg(mcp_servers=None), "", {"mcpServers": {"jev": {}}}, k7ev, "kmcanary", **gate),
+        "K7 dead key": O.k7_mcp(cfg(), "Unknown top-level key ignored by the v2 engine: mcp_servers\n", None, k7ev, "kmcanary"),
+        "K8 pv 987654": O.k8_acp(201, acp(987654)),
+        "K8 pv -7": O.k8_acp(0, acp(-7)),
+        "K8 error": O.k8_acp(250, json.dumps({"id": 1, "error": {"code": -32000}})),
+    }
+    recs.update({f"{k} gated": O.shape_gate(k.split()[0], v, None) for k, v in list(recs.items())})
+    return recs
+
+
+class EvidenceClosed(unittest.TestCase):  # F-B: every number kimi can choose reaches evidence only as a closed value
+    def test_no_open_value_in_any_kimi_check(self):
+        for name, rec in hostile_records().items():
+            with self.subTest(name):
+                self.assertEqual(list(open_values(rec)), [], rec)
+                self.assertEqual(O.evidence_violations(rec), [], rec)
+
+    def test_hostile_values_still_decide(self):  # positive control: the hostile inputs really reached the oracles
+        r = hostile_records()
+        self.assertEqual((r["K1 rc 173"]["verdict"], r["K1 rc 173"]["evidence"]["rc"]), ("FAIL", "nonzero"))
+        self.assertEqual(r["K1 rc -9"]["evidence"]["rc"], "signal")
+        self.assertEqual(r["K8 pv 987654"]["verdict"], "PASS")
+        self.assertFalse(r["K8 pv 987654"]["evidence"]["protocol_version_is_requested"])
+        self.assertTrue(O.k8_acp(0, fx("v291_acp_initialize.out"))["evidence"]["protocol_version_is_requested"])
+        self.assertEqual(r["K7 not loaded"]["evidence"]["discovered_other_count"], "2+")
+        self.assertEqual(r["K7 not loaded"]["evidence"]["server_failed_count"], "2+")
+        self.assertEqual(r["K6 7 gates"]["evidence"]["jev_gate_hooks"], "2+")
+
+    def test_closed_helpers(self):
+        self.assertEqual([O.rc_class(x) for x in (None, 0, 1, 255, -9)], ["none", "zero", "nonzero", "nonzero", "signal"])
+        self.assertEqual([O.bucket(x) for x in (0, 1, 2, 10**9)], ["0", "1", "2+", "2+"])
+
+    def test_walker_flags_open_values(self):  # golden-bad: the walker the CLI relies on must see every member
+        bad = {
+            "int": O.V("PASS", "", rc=173),
+            "float": O.V("PASS", "", rc=1.5),
+            "nested int": O.V("PASS", "", x={"rc": 7}),
+            "int in list": O.V("BLIND", "", resolution=["lit", 4]),
+            "unknown key": O.V("PASS", "", leak="KIMI_EXFIL"),
+            "value outside its set": O.V("PASS", "", rc="173"),
+            "digits in reason": O.V("FAIL", "doctor exited 173"),
+            "digits in unvalidated reason": O.V("PROVISIONAL", "", unvalidated_verdict="FAIL", unvalidated_reason="exit 987654"),
+            "bad iterations": dict(O.V("PASS"), iterations=["PASS", "987654"]),
+            "bad digest": O.V("BLIND", "", sha256="not-a-digest"),
+        }
+        for name, rec in bad.items():
+            with self.subTest(name):
+                self.assertNotEqual(O.evidence_violations(rec), [], rec)
+        self.assertEqual(O.evidence_violations(O.V("PASS", "", sha256="0" * 64, version="2.9.1")), [])  # golden-good
+
+    def test_violation_paths_never_carry_values(self):
+        out = O.evidence_violations(O.V("PASS", "", rc=987654, leak="KIMI_EXFIL_9f3a"))
+        self.assertTrue(out)
+        self.assertNotIn("987654", json.dumps(out))
+        self.assertNotIn("KIMI_EXFIL", json.dumps(out))
 
 
 if __name__ == "__main__":

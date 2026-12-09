@@ -57,7 +57,9 @@ echo "   trap invocations other than the needle: $TRAPS"
 [ "$TRAPS" = 0 ] || { echo "FAIL: a test reached the account kimi path"; RC=1; }
 [ "$RC" = 0 ] || grep -E '^(FAIL|ERROR):' "$T/tierA.out" | head -20
 
-if [ "${KM_SKIP_TIER_B:-0}" != 1 ]; then
+if [ "$RC" != 0 ]; then
+  echo "== tier B skipped: tier A failed (a failed run is never extended into the real sandbox)"
+elif [ "${KM_SKIP_TIER_B:-0}" != 1 ]; then
   # F11: tier B runs twice, under the inherited TMPDIR and under TMPDIR=/tmp, so no test depends on where the
   # scratch lives (a fixture under /tmp must still be reachable inside the sandbox, which mounts its own /tmp).
   # The host-socket needle needs a directory outside /tmp (the sandbox mounts its own /tmp); it is a mktemp

@@ -71,7 +71,8 @@ GOOD_SIDE = ("HOST=kmsandbox\nGETPID=OK\nKEYCTL=EPERM\nADDKEY=EPERM\nUSERNS=ENOS
 def resolve_out(argv, classes=None):
     toks = argv[argv.index(C.RESOLVE_MARK) + 1:]
     if classes is None:
-        classes = ["lit" if i == 0 or t.startswith("/") else "arg" for i, t in enumerate(toks)]
+        classes = ["lit" if i == 0 or t.startswith("/") else "flag" if t.startswith("-") else "bare"
+                   for i, t in enumerate(toks)]
     return "".join(f"R{i}={c}\n" for i, c in enumerate(classes))
 
 
@@ -386,6 +387,12 @@ class TierAGuards(Env):
         self.assertEqual([a for a, _ in base.calls if C.RESOLVE_MARK in a], [])
         self.assertEqual(s["kimi_version"], O.UNRECOGNISED)
 
+    def test_failed_probe_evidence_is_closed(self):  # F-B: the probe dict stays in the summary, not in checks
+        rc, s, base = self.failed_probe(edit_sh=lambda o: o.replace("SOCKS=", "SOCKS=/run/user/1000/bus,"))
+        for k in ("K0", "K1", "K2", "K6", "K7", "K8"):
+            self.assertEqual(s["checks"][k]["evidence"], {"probe_ok": False}, k)
+        self.assertIn("ok", s["sandbox_probe"])
+
     def test_failed_sandbox_probe_runs_no_kimi_call(self):
         self.assert_nothing_ran(*self.failed_probe(edit_sh=lambda o: o.replace("SOCKS=", "SOCKS=/run/user/1000/bus,")))
 
@@ -435,6 +442,36 @@ class TierAGuards(Env):
         d.mkdir(parents=True)
         (d / "wire.jsonl").write_text(json.dumps({"type": "metadata", "created_at": 4000000000000}) + "\n" + extra)
         return d / "wire.jsonl"
+
+    def test_unreadable_session_tree_is_blind_and_cleaned(self):  # F-D: EACCES is a refusal, cleanup still runs
+        locked = []
+
+        def plant(kh, rn):
+            self.wire(kh, rn, "a")
+            d = kh / "sessions"
+            os.chmod(d, 0)
+            locked.append(d)
+        s = self.wire_writer(plant)
+        self.assertTrue(locked)
+        for k in ("K6", "K7"):
+            self.assertEqual(s["checks"][k]["verdict"], "BLIND", k)
+            self.assertEqual(s["checks"][k]["evidence"]["refused"], "unreadable", k)
+        self.assertEqual(sorted(p.name for p in self.t.glob("kmrun_*")), [])  # the mode-000 tree was removed
+
+    def test_socket_hook_log_is_blind(self):  # F-D: a socket where a file is expected is refused, not a crash
+        import socket
+
+        def plant(kh, rn):
+            self.wire(kh, rn, "a")
+            log = kh.parent / C.CANARY_HOOK_LOG
+            log.unlink(missing_ok=True)
+            sk = socket.socket(socket.AF_UNIX)
+            sk.bind(str(log))
+            sk.close()
+        s = self.wire_writer(plant)
+        for k in ("K6", "K7"):
+            self.assertEqual((s["checks"][k]["verdict"], s["checks"][k]["evidence"]["refused"]), ("BLIND", "not_a_regular_file"), k)
+        self.assertEqual(sorted(p.name for p in self.t.glob("kmrun_*")), [])
 
     def test_two_own_wires_are_blind(self):  # kills N11
         s = self.wire_writer(lambda kh, rn: (self.wire(kh, rn, "a"), self.wire(kh, rn, "b")))
@@ -597,6 +634,69 @@ class TierASourceAudit(unittest.TestCase):
             self.assertEqual(self.scan(text), [], f)
 
 
+def ints_and_needles(o, needles, path=()):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from ints_and_needles(v, needles, path + (k,))
+    elif isinstance(o, list):
+        for x in o:
+            yield from ints_and_needles(x, needles, path)
+    elif isinstance(o, bool) or o is None:
+        return
+    elif isinstance(o, (int, float)):
+        yield path, "number"
+    elif isinstance(o, str) and any(n in o for n in needles):
+        yield path, "needle"
+
+
+class TierAHostileNumbers(Env):  # F-B end to end: numbers kimi chooses never reach a check's evidence file
+    NEEDLES = ("173", "203", "987654")
+
+    def run_hostile(self):
+        base = Recorder()
+
+        def runner(argv, **kw):
+            r = base(argv, **kw)
+            if not is_kimi(argv):
+                return r
+            if "doctor" in argv:
+                return subprocess.CompletedProcess(argv, 173, r.stdout, "")
+            if "provider" in argv:
+                return subprocess.CompletedProcess(argv, 203, r.stdout, "")
+            if "acp" in argv:
+                return subprocess.CompletedProcess(argv, 0, r.stdout.replace('"protocolVersion":1', '"protocolVersion":987654'), "")
+            return r
+        ev = self.t / "e"
+        rc = self.main("--evid-dir", str(ev), runner=runner)
+        return rc, ev
+
+    def test_no_number_in_any_check_file(self):
+        rc, ev = self.run_hostile()
+        files = sorted(ev / f"{k}.json" for k in O.KIMI_CHECKS)  # K3/K10 are host-derived (config, dir names)
+        self.assertTrue(files)
+        for f in files:
+            rec = json.loads(f.read_text())
+            with self.subTest(f.name):
+                self.assertEqual(list(ints_and_needles(rec, self.NEEDLES)), [])
+                self.assertEqual(O.evidence_violations(rec), [])
+        k1 = json.loads((ev / "K1.json").read_text())
+        self.assertEqual((O.effective_verdict(k1), k1["evidence"]["rc"]), ("FAIL", "nonzero"))  # positive control
+        k8 = json.loads((ev / "K8.json").read_text())
+        self.assertIs(k8["evidence"]["protocol_version_is_requested"], False)
+
+    def test_open_value_is_closed_to_blind(self):  # the CLI closure step: an oracle that leaks is overruled
+        real = O.k8_acp
+        try:
+            O.k8_acp = lambda *a, **k: O.V("PASS", "", rc=173)
+            ev = self.t / "e"
+            self.main("--evid-dir", str(ev), runner=Recorder())
+        finally:
+            O.k8_acp = real
+        k8 = json.loads((ev / "K8.json").read_text())
+        self.assertEqual((k8["verdict"], k8["evidence"].get("closed_set_violation")), ("BLIND", True))
+        self.assertNotIn("173", (ev / "K8.json").read_text())
+
+
 class TierARelabel(unittest.TestCase):  # F12: offline, explicit --kimi-home, tested on fixtures
     def setUp(self):
         self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmrel_"))
@@ -623,6 +723,20 @@ class TierARelabel(unittest.TestCase):  # F12: offline, explicit --kimi-home, te
         self.assertEqual(rc, 0)
         self.assertEqual((r["verdict"], r["evidence"]["offline_rescore"], r["evidence"]["wires_found"]), ("PROVISIONAL", "PASS", 1))
         self.assertEqual(r["evidence"]["model_calls_by_this_command"], 0)
+
+    def run_quiet(self, argv):
+        err = self.t / "err"
+        with open(err, "w") as f, contextlib.redirect_stderr(f), contextlib.redirect_stdout(f):
+            return cli.main(argv, acct=str(self.t / "nope"))
+
+    def test_missing_kimi_home_is_not_a_fail(self):  # F-E: an operator error never exits 1 (FAIL)
+        rc = self.run_quiet(["relabel-k4", "--kimi-home", str(self.t / "absent"), str(self.old), self.sid])
+        self.assertIn(rc, (2, 3))
+
+    def test_missing_record_is_exit_2(self):  # F-E
+        rc = self.run_quiet(["relabel-k4", "--kimi-home", str(self.kh), str(self.t / "absent.json"), self.sid])
+        self.assertEqual(rc, 2)
+        self.assertIn("no verdict is claimed", (self.t / "err").read_text())
 
     def test_missing_wire_is_blind_rescore(self):
         out = self.t / "o"

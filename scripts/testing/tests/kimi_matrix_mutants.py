@@ -46,7 +46,7 @@ MUTANTS = [
     ("O23", "R5-I2/V2: quota by error name", O, 'e.get("name") == "APIProviderQuotaExhaustedError" or ', "", "A"),
     ("O24", "V12: exact OK", O, '        if said != ["OK"]:', "        if not said:", "A"),
     ("O25", "H: stdout session id must match", O, "sid and sid == session_dir_name)", "sid)", "A"),
-    ("O26", "auth refusal is not FAIL/quota", O, '    if ev["error"]["status_code"] == 401 or', '    if False and', "A"),
+    ("O26", "auth refusal is not FAIL/quota", O, '    if ev["error"]["status_code"] == "unauthorized" or', '    if False and', "A"),
     ("O27", "V13: K5 derived from K4", O, '    if v.startswith("BLOCKED_QUOTA"):', "    if False:", "A"),
     ("O28", "P1: budget 0 means no turn", O, "    if budget < 1:", "    if budget < 0:", "A"),
     ("C01", "P1/S: --unshare-net", C, '    a.append("--unshare-net")', "    pass", "A"),
@@ -135,6 +135,42 @@ MUTANTS = [
     ("L20", "R2-01: refused read makes K6/K7 BLIND", L, "    except C.Unsafe as e:\n        v = O.V(", "    except ZeroDivisionError as e:\n        v = O.V(", "A"),
     ("L21", "R2-03: a tainted fixture is never prepared again", L, "        if str(fh) in self.tainted:", "        if False:", "A"),
     ("L22", "R2-11: source/sealed sha mismatch makes K0 BLIND", L, "            if r.source_sha != r.sealed.sha256:", "            if False:", "A"),
+    # ---- round 4: reviewer-authored mutants R3M1..R3M7 (review round 3, F-G), adopted verbatim
+    # R3M1 retargeted (round 4, F-B): the clamped integer it guarded no longer exists; the evidence is now a closed
+    # boolean. The mutant keeps the reviewer's intent verbatim: put kimi's raw protocolVersion into the evidence.
+    ("R3M1", "K8 protocolVersion clamp (exfiltration bound)", O,
+     "protocol_version_is_requested=pv == ACP_PROTOCOL_VERSION", "protocol_version_is_requested=pv", "A"),
+    ("R3M2", "mcp.json arg path: '..' component refused", C,
+     '(ARG_PATH.fullmatch(a) and ".." not in a.split("/"))', "ARG_PATH.fullmatch(a)", "A"),
+    ("R3M3", "seccomp: foreign arch jumps to KILL", C,
+     "ins(jeq, 0, 4 + len(nrs), AUDIT_ARCH_X86_64)", "ins(jeq, 0, 0, AUDIT_ARCH_X86_64)", "A"),
+    ("R3M4", "nested userns needle: only a closed set of errnos counts as denied", C,
+     '"nested_userns_denied": kv.get("USERNS") in USERNS_DENIED,', '"nested_userns_denied": kv.get("USERNS") != "created",', "A"),
+    ("R3M5", "iterations compared by effective (unvalidated) verdict", L,
+     "vs = [O.effective_verdict(x[k]) for x in runs]", 'vs = [x[k]["verdict"] for x in runs]', "A"),
+    ("R3M6", "mount allowlist: path-component boundary", C,
+     'return any(m == p or m.startswith(p + "/") for p in ("/dev", "/proc") + ROOT_RO_BINDS)',
+     'return any(m == p or m.startswith(p) for p in ("/dev", "/proc") + ROOT_RO_BINDS)', "A"),
+    ("R3M7", "Run.kimi taints the fixture it runs in", L,
+     "        self.tainted.add(p.fixture_home)\n        self.invocations.append",
+     "        self.invocations.append", "A"),
+    # ---- round 4: own mutants for the round-4 fixes (F-A .. F-E, D-1)
+    ("O41", "F-A: a bare argument is unresolved", O, 'UNRESOLVED = ("no", "exp", "rel", "bare")', 'UNRESOLVED = ("no", "exp", "rel")', "A"),
+    ("O45", "F-A: a class outside the closed set is BLIND", O, "    if any(c not in RESOLUTION_CLASSES for c in resolution):\n        return V(\"BLIND\"", "    if False:\n        return V(\"BLIND\"", "A"),
+    ("C49", "F-A: resolver says bare, not resolved", C, "       else r=bare; fi ;;", "       else r=flag; fi ;;", "A"),
+    ("C50", "F-A: first token must be an absolute executable (no builtin)", C, 'case "$p" in /*) if [ -x "$p" ]; then r=lit; else r=no; fi ;; *) r=no ;; esac', 'if [ -n "$p" ]; then r=lit; else r=no; fi', "A"),
+    ("O42", "F-B: rc reaches evidence as a closed class", O, '    return "zero" if rc == 0 else "signal" if rc < 0 else "nonzero"', "    return rc", "A"),
+    ("O44", "F-B: counts reach evidence as buckets", O, '    return "0" if n == 0 else "1" if n == 1 else "2+"', "    return n", "A"),
+    ("O43", "F-B: walker rejects values outside a field's set", O, "            if not all(isinstance(x, str) and not isinstance(x, bool) and x in _CLOSED[key] for x in items):", "            if False:", "A"),
+    ("O46", "F-B: no kimi number in a reason", O, 'f"doctor exited {rc_class(rc)}"', 'f"doctor exited {rc}"', "A"),
+    ("L24", "F-B: CLI closes a leaking check to BLIND", L, "        if k in out and O.evidence_violations(out[k]):", "        if False:", "A"),
+    ("L25", "F-B: failed-probe evidence is closed", L, 'kimi was not run", probe_ok=False)', 'kimi was not run", probe=probe)', "A"),
+    ("C51", "F-D: every open failure is a refusal", C, '    return Unsafe(f"unreadable:{name}")\n\n\ndef _refusing', "    return e\n\n\ndef _refusing", "A"),
+    ("C53", "F-D: OSError while reading is a refusal", C, "@_refusing\ndef read_beneath", "def read_beneath", "A"),
+    ("C54", "F-D: OSError while listing is a refusal", C, "@_refusing\ndef _subdirs", "def _subdirs", "A"),
+    ("C52", "F-D: cleanup unlocks mode-000 directories", C, "    _unlock_tree(p)\n    shutil.rmtree(p)", "    shutil.rmtree(p)", "A"),
+    ("C55", "D-1: EINVAL is not a userns denial", C, 'USERNS_DENIED = ("ENOSPC", "EPERM")', 'USERNS_DENIED = ("ENOSPC", "EPERM", "EINVAL")', "A"),
+    ("C56", "D-1: add_key needle uses the thread keyring", C, 'b"x", 1, -1)))', 'b"x", 1, -3)))', "A"),
     ("L23", "R2-08: unexpected error is exit 2", L, '        print(f"ERROR: harness failed: {type(e).__name__}; no verdict is claimed", file=sys.stderr)\n        return 2', '        raise', "A"),
 ]
 
@@ -163,10 +199,17 @@ def run_suite(tree, tier, scratch):
         # A suite that never finishes is not a pass: the mutant is detected (KILLED, by timeout).
         # The runner was started in its own session, so its group id is its own pid; never signal a
         # group id <= 1 (§11.4.263).
+        # TERM first so the runner's EXIT trap removes its scratch roots; KILL only if it does not stop.
         pgid = os.getpgid(proc.pid)
         if isinstance(pgid, int) and pgid > 1 and pgid == proc.pid:
-            os.killpg(pgid, signal.SIGKILL)
-        stdout, _ = proc.communicate()
+            os.killpg(pgid, signal.SIGTERM)
+            try:
+                stdout, _ = proc.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                os.killpg(pgid, signal.SIGKILL)
+                stdout, _ = proc.communicate()
+        else:
+            stdout, _ = proc.communicate()
         rc = "timeout"
     traps = pathlib.Path(scratch, "traps").read_text().strip() if pathlib.Path(scratch, "traps").exists() else "UNKNOWN"
     return rc, traps, (stdout or "")[-600:]

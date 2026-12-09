@@ -326,8 +326,28 @@ class TierAProbeVerdict(Base):
 
     def test_residuals_are_recorded_not_claimed(self):
         r = self.probe()
-        self.assertEqual(sorted(r["residuals"]), ["etc_passwd_names", "time_namespace"])
+        self.assertEqual(sorted(r["residuals"]), ["etc_passwd_names", "host_identifiers", "time_namespace"])
         self.assertTrue(all(r["side_channels"].values()))
+        text = json.dumps(r["residuals"])
+        for ident in ("/etc/hostname", "/etc/machine-id", "boot_id", "uptime", "mountinfo"):  # F-C: every one named
+            self.assertIn(ident, text)
+        self.assertNotIn("no exfiltration path", text)  # the claim the round-3 review refuted (F-B)
+
+    def test_nested_userns_needle_is_a_closed_set(self):  # R3M4 + D-1: only the denial errnos count as denied
+        base = dict(l.split("=", 1) for l in GOOD_SIDE.splitlines())
+        for v, want in (("ENOSPC", True), ("EPERM", True), ("EINVAL", False), ("E?", False), ("ENOENT", False),
+                        ("", False), ("created", False)):
+            self.assertEqual(C.side_channel_verdict(dict(base, USERNS=v))["nested_userns_denied"], want, v)
+
+    def test_add_key_needle_targets_the_thread_keyring(self):  # D-1: a failed run leaves no key in a shared keyring
+        line = [l for l in C.PY_PROBE.splitlines() if l.startswith('print("ADDKEY=')][0]
+        self.assertTrue(line.rstrip().endswith('b"x", 1, -1)))'), line)
+
+    def test_mount_allowlist_is_component_bounded(self):  # R3M6: '/usrx' is not under '/usr'
+        for m in ("/usrx", "/etcetera", "/devx", "/procx", "/usr2/lib"):
+            self.assertFalse(C._mount_allowed(m, ACCT), m)
+        for m in ("/usr", "/usr/lib", "/etc/ssl", "/dev/pts", "/proc", "/", "/tmp", ACCT):
+            self.assertTrue(C._mount_allowed(m, ACCT), m)
 
 
 class TierAResolver(Base):  # R2-04: parsing of the in-sandbox resolver; its decisions are proven in tier B
@@ -340,19 +360,66 @@ class TierAResolver(Base):  # R2-04: parsing of the in-sandbox resolver; its dec
         return C.resolve_in_sandbox(self.plan(fixture_home=str(self.t / "fh")), list(tokens), runner=runner), seen
 
     def test_classes_parsed_and_tokens_passed_as_positional_args(self):
-        r, seen = self.res("R0=lit\nR1=arg\n")
-        self.assertEqual(r, ["lit", "arg"])
+        r, seen = self.res("R0=lit\nR1=flag\n")
+        self.assertEqual(r, ["lit", "flag"])
         av = seen[0]
         i = av.index(C.RESOLVE_MARK)
         self.assertEqual(av[i - 3:i + 3], ["/bin/sh", "-c", C._RESOLVE, C.RESOLVE_MARK, "a", "b"])
 
     def test_instrument_failure_is_none_never_a_class(self):
-        for out, rc in (("R0=lit\n", 0), ("R0=lit\nR1=maybe\n", 0), ("R0=lit\nR1=arg\n", 1), ("", 0)):
+        for out, rc in (("R0=lit\n", 0), ("R0=lit\nR1=maybe\n", 0), ("R0=lit\nR1=flag\n", 1), ("", 0)):
             self.assertIsNone(self.res(out, rc)[0], (out, rc))
 
     def test_no_tokens_no_call(self):
         r, seen = self.res("", tokens=())
         self.assertEqual((r, seen), ([], []))
+
+    def test_retired_arg_class_is_an_instrument_failure(self):  # F-A: "arg" no longer exists
+        self.assertIsNone(self.res("R0=lit\nR1=arg\n")[0])
+        self.assertEqual(self.res("R0=lit\nR1=bare\n")[0], ["lit", "bare"])
+
+
+class TierAResolverScript(unittest.TestCase):
+    """F-A (round 3): the resolver script's classification, run by /bin/sh directly (no sandbox): a bare argument is
+    never counted as resolved; a first token resolves only to an absolute executable (a shell builtin is not one).
+    Tier B proves the same script inside the real sandbox."""
+    def setUp(self):
+        self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmres_"))
+        (self.t / "here.py").write_text("x\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.t)
+
+    def classes(self, *tokens):
+        r = subprocess.run(["/bin/sh", "-c", C._RESOLVE, C.RESOLVE_MARK, *tokens], capture_output=True, text=True,
+                           env={"PATH": "/usr/bin:/bin", "HOME": str(self.t)}, timeout=30, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kv = dict(l.split("=", 1) for l in r.stdout.splitlines())
+        return [kv[f"R{i}"] for i in range(len(tokens))]
+
+    def test_classes(self):
+        py = "/usr/bin/python3"
+        cases = [
+            ((py, "-I", str(self.t / "here.py")), ["lit", "flag", "lit"]),  # the canary shape
+            (("python3", "-m", "jev_mod"), ["lit", "flag", "bare"]),
+            ((py, "server.py"), ["lit", "bare"]),
+            ((py, "-I", "--port", "8080"), ["lit", "flag", "flag", "bare"]),
+            (("cd",), ["no"]), (("exit",), ["no"]), (("km-not-on-path-xyz",), ["no"]),  # builtins are not executables
+            (("-x",), ["no"]), (("/km/absent",), ["no"]), ((py, "/km/absent.py"), ["lit", "no"]),
+            (("bin/jev",), ["rel"]), ((py, "--cfg=a/b"), ["lit", "rel"]), ((py, "K=v"), ["lit", "rel"]),
+            (("~/here.py",), ["exp"]), (("$HOME/here.py",), ["exp"]), (("${HOME}/here.py",), ["exp"]),
+            (("~/missing",), ["no"]),
+        ]
+        for tokens, want in cases:
+            with self.subTest(tokens=tokens):
+                self.assertEqual(self.classes(*tokens), want)
+
+    def test_every_class_is_in_both_closed_sets(self):
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+        from kimi_matrix import oracles as O
+        self.assertEqual(set(C.RESOLUTION_CLASSES), set(O.RESOLUTION_CLASSES))
+        self.assertNotIn("arg", C.RESOLUTION_CLASSES)
+        self.assertIn("bare", O.UNRESOLVED)
 
 
 # Reviewer R2 redaction probe shapes (fake needles, prefix RVNEEDLE): every one must be absent after the snapshot.
@@ -401,6 +468,15 @@ SNAP_CFG = (
     'command = "bash /x/jev-gate.sh --auth eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjF9.sig"\n'
     '[deep.a.b]\n'
     'access_token = "ghp-TOKENVALUE987654321"\n')
+
+
+class TierAMcpArgDotDot(unittest.TestCase):  # R3M2: a path arg with a '..' component is never copied
+    def test_dotdot_arg_reduced(self):
+        for a in ("/usr/lib/../bin/x", "~/../other/x", "/a/.."):
+            out, st = C.mcp_server_spec({"command": "/usr/bin/python3", "args": ["-I", a]})
+            self.assertEqual((st, out["args"]), ("reduced", ["-I"]), a)
+        out, st = C.mcp_server_spec({"command": "/usr/bin/python3", "args": ["-I", "/usr/lib/x.py"]})
+        self.assertEqual((st, out["args"]), ("complete", ["-I", "/usr/lib/x.py"]))  # control: a plain path is kept
 
 
 class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi needs, in a closed shape
@@ -702,6 +778,74 @@ class TierASafeReads(unittest.TestCase):
             C.walk_wires(self.fh)
 
 
+class TierAUnsafeInodes(unittest.TestCase):
+    """F-D (round 3): every OSError from a sandbox-written path is a refusal (Unsafe), never a crash."""
+    def setUp(self):
+        self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmino_"))
+        self.fh = self.t / "fh"
+        self.locked = []
+
+    def tearDown(self):
+        for p in self.locked:
+            os.chmod(p, 0o700)
+        shutil.rmtree(self.t)
+
+    def lock(self, p, mode=0):
+        os.chmod(p, mode)
+        self.locked.append(p)
+
+    def wire(self):
+        d = self.fh / ".kimi-code/sessions/wd_run_x_ab/session_1/agents/main"
+        d.mkdir(parents=True)
+        (d / "wire.jsonl").write_text('{"type":"metadata","created_at":5}\n')
+        return d
+
+    def refused(self, fn, *a):
+        with self.assertRaises(C.Unsafe) as cm:
+            fn(*a)
+        return str(cm.exception).split(":", 1)[0]
+
+    def test_socket_leaf_refused(self):
+        self.fh.mkdir()
+        os.mknod(self.fh / "hook_canary.log", stat.S_IFSOCK | 0o600)
+        self.assertEqual(self.refused(C.read_beneath, self.fh, "hook_canary.log"), "not_a_regular_file")
+
+    def test_unreadable_leaf_refused(self):
+        self.fh.mkdir()
+        (self.fh / "hook_canary.log").write_text("CANARY_SessionStart\n")
+        self.lock(self.fh / "hook_canary.log", 0)
+        self.assertEqual(self.refused(C.read_beneath, self.fh, "hook_canary.log"), "unreadable")
+
+    def test_mode_000_directory_on_the_wire_path_refused(self):
+        for level in ("sessions", "sessions/wd_run_x_ab", "sessions/wd_run_x_ab/session_1",
+                      "sessions/wd_run_x_ab/session_1/agents"):
+            with self.subTest(level):
+                if self.fh.exists():
+                    for p in self.locked:
+                        os.chmod(p, 0o700)
+                    self.locked.clear()
+                    shutil.rmtree(self.fh)
+                self.wire()
+                self.lock(self.fh / ".kimi-code" / level)
+                self.assertEqual(self.refused(C.walk_wires, self.fh), "unreadable")
+
+    def test_mode_000_fixture_root_refused(self):
+        self.wire()
+        self.lock(self.fh)
+        self.assertEqual(self.refused(C.walk_wires, self.fh), "unreadable")
+        self.assertEqual(self.refused(C.read_beneath, self.fh, "hook_canary.log"), "unreadable")
+
+    def test_unwrapped_open_dir_also_refuses(self):  # the inner primitive refuses on its own, not only via _refusing
+        self.wire()
+        self.lock(self.fh / ".kimi-code" / "sessions")
+        self.assertEqual(self.refused(C._open_dir, str(self.fh), [".kimi-code", "sessions", "wd_run_x_ab"]), "unreadable")
+
+    def test_classes_are_in_the_closed_set(self):
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+        from kimi_matrix import oracles as O
+        self.assertIn("unreadable", O.UNSAFE_CLASSES)
+
+
 class TierARemoveTree(unittest.TestCase):
     def setUp(self):
         self.t = pathlib.Path(tempfile.mkdtemp(prefix="kmrm_"))
@@ -734,6 +878,41 @@ class TierARemoveTree(unittest.TestCase):
         C.remove_tree(run, self.t / "scr")
         self.assertFalse(run.exists())
         self.assertTrue((outside / "precious").is_file())
+
+    def test_removes_mode_000_dirs_sockets_and_fifos_without_touching_outside(self):  # F-D: guaranteed cleanup
+        outside = self.t / "outside"
+        (outside / "inner").mkdir(parents=True)
+        (outside / "inner" / "precious").write_text("x")
+        os.chmod(outside / "inner", 0o500)
+        run = self.t / "scr" / "run"
+        deep = run / "a" / "b" / "c"
+        deep.mkdir(parents=True)
+        (deep / "f").write_text("x")
+        os.chmod(deep / "f", 0)
+        os.mknod(run / "a" / "sock", stat.S_IFSOCK | 0o600)
+        os.mkfifo(run / "a" / "fifo")
+        (run / "a" / "link_out").symlink_to(outside / "inner")
+        for d in (deep, run / "a" / "b", run / "a", run):  # innermost first, the tree root last
+            os.chmod(d, 0)
+        try:
+            C.remove_tree(run, self.t / "scr")
+        finally:
+            os.chmod(outside / "inner", 0o700)
+        self.assertFalse(os.path.lexists(run))
+        self.assertTrue((outside / "inner" / "precious").is_file())
+
+    def test_unlock_never_chmods_through_a_symlink(self):
+        outside = self.t / "outside"
+        outside.mkdir()
+        os.chmod(outside, 0o500)
+        run = self.t / "scr" / "run"
+        run.mkdir(parents=True)
+        (run / "link").symlink_to(outside)
+        try:
+            C.remove_tree(run, self.t / "scr")
+            self.assertEqual(stat.S_IMODE(os.stat(outside).st_mode), 0o500)
+        finally:
+            os.chmod(outside, 0o700)
 
     def test_refuses_when_rmtree_may_follow_symlinks(self):
         (self.t / "scr" / "run").mkdir(parents=True)
@@ -834,11 +1013,14 @@ class TierBRealSandbox(unittest.TestCase):
         (self.fh / ".kmc.py").write_text("print(1)\n")
         a = self.acct
         cases = [
-            (["/usr/bin/python3", "-I", f"{a}/.kmc.py"], ["lit", "arg", "lit"]),  # the canary control needle
+            (["/usr/bin/python3", "-I", f"{a}/.kmc.py"], ["lit", "flag", "lit"]),  # the canary control needle
             (["/opt/jev/bin/server"], ["no"]), (["/snap/bin/jev"], ["no"]), (["/var/lib/jev/run"], ["no"]),
             (["/mnt/data/jev"], ["no"]), (["/home/other_user/bin/jev"], ["no"]), (["/run/user/1000/jev"], ["no"]),
             (["km-not-on-path-xyz"], ["no"]), (["sh"], ["lit"]),
-            (["python3", "-m", "jev_mod"], ["lit", "arg", "arg"]),
+            (["python3", "-m", "jev_mod"], ["lit", "flag", "bare"]),  # F-A: a bare module is never "resolved"
+            (["/usr/bin/python3", "-m", "km_r4_absent_module_zz"], ["lit", "flag", "bare"]),
+            (["/usr/bin/python3", "km_r4_absent_script.py"], ["lit", "bare"]),
+            (["cd"], ["no"]),  # a shell builtin is not an executable kimi could spawn
             (["~/.kmc.py"], ["exp"]), (["$HOME/.kmc.py"], ["exp"]), (["${HOME}/.kmc.py"], ["exp"]),
             (["~/bin/missing"], ["no"]), (["bin/jev"], ["rel"]), (["/usr/bin/python3", "--cfg=a/b"], ["lit", "rel"]),
             (["/usr/bin/python3", f"{a}/missing.py"], ["lit", "no"]),
