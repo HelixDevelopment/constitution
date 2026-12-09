@@ -1,0 +1,19 @@
+# Reviewer harness r5_mutants.py part 'data' run against the structural checker at 22905019 (detached snapshot <rr>/dm; anchor = the same Constitution.anchor.md the round-5 RED used)
+# harness sha256: 81caae0b3c3d41448e02ae7752cf5b1877b2bb029453fc88c18218c77bdbff33
+$ python3 -I r5_mutants.py <rr> data
+CONTROL unmutated (data): exit=3 VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub reposito
+N1 TP row with Cyrillic homoglyph id, second table         CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 71 holds U+0422, outside LF, printable ASCII and U+00A7
+N2 TP row with U+2212 minus id, second table               CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 71 holds U+2212, outside LF, printable ASCII and U+00A7
+N3 TP id in the second column of a second table            CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 69: is a table line outside the metadata header and the generated blocks
+N4 TP row in a blockquoted table                           CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 67: is a table line outside the metadata header and the generated blocks
+N5 fabricated bare evidence file name in prose             CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: lumen_stdio_eof_repro_rerun2.txt is not a tracked path, a known repository or a declared external name
+N6 fabricated item id in prose ('Related fixed item')      CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | block register-table differs from its rendering, first at register line 42
+N7 fabricated https GitHub issue URL in prose              CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: word https://github.com/zz-fab/zz-fabricated/issues/1 is a citation outside a code span
+N8 fabricated github.com/owner/repo path in prose          CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 118: word github.com/zz-fab/zz-fabricated is a citation outside a code span
+N9 ancestor SUMS, wrong hash, name with a '.' segment      CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/SHA256SUMS verified by sha256sum --check --strict (exit 1): third_party_register_2026_12_07/./lumen_stdi
+N10 ancestor SUMS, wrong hash, name with '//'              CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/SHA256SUMS verified by sha256sum --check --strict (exit 1): third_party_register_2026_12_07//lumen_stdio
+N11 ancestor SUMS, wrong hash, plain name (control)        CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/SHA256SUMS verified by sha256sum --check --strict (exit 1): third_party_register_2026_12_07/lumen_stdio_
+N12 local SUMS: extra wrong-hash line for a cited file     CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | docs/qa/third_party_register_2026_12_07/SHA256SUMS verified by sha256sum --check --strict (exit 1): lumen_stdio_
+N13 Cyrillic homoglyph id inside the register table        CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 47 holds U+0422, outside LF, printable ASCII and U+00A7
+N14 TP row after the table, past a blank line (control)    CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV ro | line 65: is a table line outside the metadata header and the generated blocks
+CONTROL after restore: exit=3

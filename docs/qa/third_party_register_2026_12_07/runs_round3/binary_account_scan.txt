@@ -1,0 +1,16 @@
+command: env -u V python3 -I docs/qa/third_party_register_2026_12_07/tools/binary_account_scan.py  (V unset: the gh viewer login needs the network or ~/.config, both out of bounds for this run; only the config/delivery.conf accounts are scanned)
+2026-12-08T07:04:39Z
+independent scan of the 9 binary files CM-PR-DELIVERY-ACCOUNT-NAME-FREE reports BLIND on (it cannot read NUL-holding files)
+accounts: values of pr_reviewers, pr_assignees, pr_approvers in config/delivery.conf plus the gh viewer login; names are never printed
+account count=1
+README.pdf                 chars=70136   positive_control=38   negative_control=0 account_hits=0 ok
+docs/Issues.pdf            chars=966330  positive_control=3233 negative_control=0 account_hits=1 HIT near item heading(s) CON-574
+docs/Issues.docx           chars=1038000 positive_control=3193 negative_control=0 account_hits=1 HIT near item heading(s) CON-574
+docs/Issues_Summary.pdf    chars=105109  positive_control=652  negative_control=0 account_hits=0 ok
+docs/Issues_Summary.docx   chars=134338  positive_control=618  negative_control=0 account_hits=0 ok
+docs/Fixed.pdf             chars=293843  positive_control=852  negative_control=0 account_hits=0 ok
+docs/Fixed.docx            chars=330659  positive_control=852  negative_control=0 account_hits=0 ok
+docs/Fixed_Summary.pdf     chars=18693   positive_control=135  negative_control=0 account_hits=0 ok
+docs/Fixed_Summary.docx    chars=35303   positive_control=137  negative_control=0 account_hits=0 ok
+VERDICT: FAIL (raw whole-word scan only; the gate's normalised and skeleton forms are not applied)
+exit=0

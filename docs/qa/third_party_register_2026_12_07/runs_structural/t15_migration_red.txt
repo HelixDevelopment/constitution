@@ -1,0 +1,405 @@
+# Migration RED (T15): the new checker on the round-5 register document (worktree, before the rewrite)
+$ python3 -I scripts/upstream_forks/check_upstream_fork_register.py --repo . --offline
+INPUT   db=docs/workable_items.db anchor=Constitution.md
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL db-positive    got=True want=True ok
+CONTROL db-negative    got=False want=False ok
+CONTROL sums-right     got=True want=True ok
+CONTROL sums-wrong     got=True want=True ok
+CONTROL anchor         UNAVAILABLE: section 11.4.305 is not in Constitution.md; this register lands after that anchor
+TOOL    sha256sum sha256sum (uutils coreutils) 0.10.0 (<abs>/sha256sum)
+ok      source licence docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+ok      source licence docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+ok      source patch-probe-a docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+ok      source patch-probe-b docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+FAIL    line 89 holds U+2192, outside LF, printable ASCII and U+00A7
+FAIL    metadata keys ['Revision', 'Created', 'Last modified', 'Status', 'Status summary', 'Authority', 'Landing order', 'Scope', 'Issues', 'Fork pins', 'Licence sources', 'External names', 'Item ids', 'Issues summary', 'Fixed', 'Fixed summary', 'Continuation'] differ from the closed ordered list ['Revision', 'Created', 'Last modified', 'Status', 'Status summary', 'Authority', 'Landing order', 'Scope', 'Issues', 'Item ids', 'Issues summary', 'Fixed', 'Fixed summary', 'Continuation']
+FAIL    block register-table is missing
+FAIL    block bindings is missing
+FAIL    block tp05-patches is missing
+FAIL    block id-mapping is missing
+ok      line 9: TP token 'TP-01.' is a register row
+ok      line 9: TP token 'TP-09)' is a register row
+ok      line 9: TP token 'TP-05 ' is a register row
+ok      line 11: input scripts/upstream_forks/check_upstream_fork_register.py is tracked
+ok      line 11: input Constitution.md is tracked
+ok      line 12: input docs/dependencies/upstream_forks.tsv is tracked
+FAIL    line 15: word docs/qa/third_party_register_2026_12_07/upstream_licences.tsv is a citation outside a code span
+FAIL    line 15: word docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt is a citation outside a code span
+FAIL    line 16: word ory/lumen is a citation outside a code span
+FAIL    line 16: word jnsahaj/lumen is a citation outside a code span
+FAIL    line 16: word MoonshotAI/kimi-code is a citation outside a code span
+FAIL    line 16: word MoonshotAI/kimi-cli is a citation outside a code span
+FAIL    line 16: word nexu-io/open-design is a citation outside a code span
+FAIL    line 16: word WangX0111/superspec is a citation outside a code span
+FAIL    line 16: word ArcBlock/agent-skills is a citation outside a code span
+FAIL    line 16: word @earendil-works/pi-coding-agent is a citation outside a code span
+FAIL    line 16: word @pi-plugins/no-spinner is a citation outside a code span
+FAIL    line 16: word cmd/stdio.go:1561 is a citation outside a code span
+FAIL    line 16: word cmd/root.go:31-33 is a citation outside a code span
+FAIL    line 16: word .github/CONTRIBUTING.md is a citation outside a code span
+FAIL    line 16: word <abs>/mcp is a citation outside a code span
+ok      line 18: input docs/workable_items.db is tracked
+ok      line 21: TP token 'TP-03 ' is a register row
+ok      line 25: link #1-candidate-register-tp-01tp-09 names a heading
+ok      line 25: TP token 'TP-01.' is a register row
+ok      line 25: TP token 'TP-09]' is a register row
+ok      line 26: link #2-upstream-verification-tp-01-and-tp-02-pi-multi-account names a heading
+ok      line 26: TP token 'TP-01 ' is a register row
+ok      line 26: TP token 'TP-02 ' is a register row
+ok      line 27: link #3-upstream-verification-tp-03-orylumen names a heading
+FAIL    line 27: word ory/lumen is a citation outside a code span
+ok      line 27: TP token 'TP-03 ' is a register row
+ok      line 28: link #4-tp-05-codegraph-per-patch-status-mainstream-check-prior-contribution names a heading
+ok      line 28: TP token 'TP-05 ' is a register row
+ok      line 29: link #5-recommendation names a heading
+ok      line 30: link #6-honest-gaps-unknown--unconfirmed names a heading
+FAIL    line 30: word / is a citation outside a code span
+ok      line 31: link #7-how-this-register-is-checked names a heading
+ok      line 32: link #8-item-id-mapping-round-3 names a heading
+ok      line 34: TP token 'TP-01.' is a register row
+ok      line 34: TP token 'TP-09' is a register row
+ok      line 36: link ../qa/third_party_register_2026_12_07/README.md resolves to docs/qa/third_party_register_2026_12_07/README.md
+ok      line 36: input docs/workable_items.db is tracked
+ok      line 36: citation docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+ok      line 36: citation docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      line 36: directory docs/qa/third_party_register_2026_12_07/ is tracked
+FAIL    line 38: is a table line outside the metadata header and the generated blocks
+FAIL    line 38: holds '|' outside a code span
+FAIL    line 39: is a table line outside the metadata header and the generated blocks
+FAIL    line 39: holds '|' outside a code span
+FAIL    line 40: is a table line outside the metadata header and the generated blocks
+FAIL    line 40: holds '|' outside a code span
+FAIL    line 40: word github.com/Sarrius/pi-multi-account is a citation outside a code span
+FAIL    line 40: word index.ts:3102 is a citation outside a code span
+FAIL    line 40: word docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt is a citation outside a code span
+FAIL    line 40: word docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt is a citation outside a code span
+FAIL    line 40: word docs/findings/kimi-quota-exhausted-not-region.md:22-29 is a citation outside a code span
+FAIL    line 40: URL https://api.kimi.com/coding is not a declared url
+ok      line 40: TP token 'TP-01 ' is a register row
+FAIL    line 41: is a table line outside the metadata header and the generated blocks
+FAIL    line 41: holds '|' outside a code span
+FAIL    line 41: word github.com/Sarrius/pi-multi-account is a citation outside a code span
+FAIL    line 41: word index.ts:2432 is a citation outside a code span
+FAIL    line 41: word docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt is a citation outside a code span
+FAIL    line 41: word docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt is a citation outside a code span
+FAIL    line 41: word docs/findings/msub-identity-defect.md is a citation outside a code span
+FAIL    line 41: word docs/findings/anthropic-identity-impossible.md is a citation outside a code span
+ok      line 41: TP token 'TP-02 ' is a register row
+FAIL    line 42: is a table line outside the metadata header and the generated blocks
+FAIL    line 42: holds '|' outside a code span
+FAIL    line 42: word ory/lumen is a citation outside a code span
+FAIL    line 42: word github.com/ory/lumen is a citation outside a code span
+FAIL    line 42: word docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt is a citation outside a code span
+FAIL    line 42: word docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt is a citation outside a code span
+FAIL    line 42: word docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh is a citation outside a code span
+FAIL    line 42: word docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt is a citation outside a code span
+FAIL    line 42: word docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt is a citation outside a code span
+FAIL    line 42: word docs/jev/troubleshooting.md:198-213 is a citation outside a code span
+ok      line 42: TP token 'TP-03 ' is a register row
+FAIL    line 43: is a table line outside the metadata header and the generated blocks
+FAIL    line 43: holds '|' outside a code span
+FAIL    line 43: word github.com/jnsahaj/lumen is a citation outside a code span
+FAIL    line 43: word jnsahaj/lumen is a citation outside a code span
+FAIL    line 43: word ory/lumen is a citation outside a code span
+FAIL    line 43: word docs/jev/troubleshooting.md:151-180 is a citation outside a code span
+FAIL    line 43: word docs/qa/third_party_register_2026_12_07/npm_package_meta.txt is a citation outside a code span
+ok      line 43: TP token 'TP-04 ' is a register row
+FAIL    line 44: is a table line outside the metadata header and the generated blocks
+FAIL    line 44: holds '|' outside a code span
+FAIL    line 44: word github.com/colbymchenry/codegraph is a citation outside a code span
+FAIL    line 44: word / is a citation outside a code span
+FAIL    line 44: word docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt is a citation outside a code span
+FAIL    line 44: word docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt is a citation outside a code span
+FAIL    line 44: word docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt is a citation outside a code span
+FAIL    line 44: word docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt is a citation outside a code span
+FAIL    line 44: word scripts/codegraph/runner_patches/datafrag1.py is a citation outside a code span
+FAIL    line 44: word scripts/codegraph/runner_patches/fkidx1.py is a citation outside a code span
+FAIL    line 44: word scripts/codegraph/runner_patches/lockfix1.py is a citation outside a code span
+FAIL    line 44: word scripts/codegraph/runner_patches/mcpro1.py is a citation outside a code span
+FAIL    line 44: word scripts/codegraph/runner_patches/resolve1.py is a citation outside a code span
+FAIL    line 44: word scripts/codegraph/runner_patches/resolve2.py is a citation outside a code span
+ok      line 44: TP token 'TP-05 ' is a register row
+FAIL    line 45: is a table line outside the metadata header and the generated blocks
+FAIL    line 45: holds '|' outside a code span
+FAIL    line 45: word github.com/anomalyco/opencode is a citation outside a code span
+FAIL    line 45: word docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt is a citation outside a code span
+FAIL    line 45: word docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt is a citation outside a code span
+FAIL    line 45: word docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt is a citation outside a code span
+FAIL    line 45: word docs/qa/third_party_register_2026_12_07/opencode_upstream.txt is a citation outside a code span
+FAIL    line 45: URL https://docs.mcp.cloudflare.com/sse is not a declared url
+FAIL    line 45: citation '<abs>/mcp' is not a path, github.com/OWNER/REPO or a declared name
+ok      line 45: TP token 'TP-06 ' is a register row
+FAIL    line 46: is a table line outside the metadata header and the generated blocks
+FAIL    line 46: holds '|' outside a code span
+FAIL    line 46: word @earendil-works/pi-coding-agent is a citation outside a code span
+FAIL    line 46: word github.com/earendil-works/pi is a citation outside a code span
+FAIL    line 46: word @pi-plugins/no-spinner is a citation outside a code span
+FAIL    line 46: word scripts/agent_extensions/pi_required_packages.tsv:103 is a citation outside a code span
+FAIL    line 46: word docs/qa/third_party_register_2026_12_07/npm_package_meta.txt is a citation outside a code span
+ok      line 46: TP token 'TP-07 ' is a register row
+FAIL    line 47: is a table line outside the metadata header and the generated blocks
+FAIL    line 47: holds '|' outside a code span
+FAIL    line 47: word github.com/earendil-works/pi is a citation outside a code span
+FAIL    line 47: word docs/qa/third_party_register_2026_12_07/pi_default_model.txt is a citation outside a code span
+ok      line 47: TP token 'TP-08 ' is a register row
+FAIL    line 48: is a table line outside the metadata header and the generated blocks
+FAIL    line 48: holds '|' outside a code span
+FAIL    line 48: word github.com/MoonshotAI/kimi-code is a citation outside a code span
+FAIL    line 48: word MoonshotAI/kimi-code is a citation outside a code span
+FAIL    line 48: word MoonshotAI/kimi-cli is a citation outside a code span
+FAIL    line 48: word docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt is a citation outside a code span
+FAIL    line 48: word docs/findings/kimi-quota-exhausted-not-region.md is a citation outside a code span
+FAIL    line 48: config.toml is not a tracked path, a known repository or a declared external name
+FAIL    line 48: URL base_url = https://api.kimi.ai is not a declared url
+ok      line 48: TP token 'TP-09 ' is a register row
+FAIL    line 50: word models.json is a citation outside a code span
+FAIL    line 50: word nexu-io/open-design is a citation outside a code span
+FAIL    line 50: word WangX0111/superspec is a citation outside a code span
+FAIL    line 50: word ArcBlock/agent-skills is a citation outside a code span
+ok      line 52: TP token 'TP-01 ' is a register row
+ok      line 52: TP token 'TP-02 ' is a register row
+FAIL    line 54: word index.ts is a citation outside a code span
+ok      line 54: citation docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      line 54: citation docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+FAIL    line 56: word index.ts:1097 is a citation outside a code span
+FAIL    line 58: word index.ts:3102 is a citation outside a code span
+ok      line 58: TP token 'TP-01:' is a register row
+FAIL    line 59: word index.ts:2432 is a citation outside a code span
+ok      line 59: TP token 'TP-02:' is a register row
+ok      line 60: citation docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+FAIL    line 61: word CONTRIBUTING.md is a citation outside a code span
+ok      line 61: citation CHANGELOG.md
+FAIL    line 63: word ory/lumen is a citation outside a code span
+ok      line 63: TP token 'TP-03 ' is a register row
+ok      line 65: citation docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+ok      line 65: citation docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+FAIL    line 69: word cmd/stdio.go:1561 is a citation outside a code span
+FAIL    line 69: word cmd/root.go:31-33 is a citation outside a code span
+FAIL    line 69: word stdio.go is a citation outside a code span
+ok      line 69: citation docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+FAIL    line 72: CONTRIBUTING.md is not a tracked path, a known repository or a declared external name
+FAIL    line 72: .github/CONTRIBUTING.md is not a tracked path, a known repository or a declared external name
+ok      line 72: citation docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      line 74: TP token 'TP-05 ' is a register row
+ok      line 76: citation docs/qa/third_party_register_2026_12_07/tools/probe_patches.py
+ok      line 76: citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+ok      line 76: citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+FAIL    line 78: is a table line outside the metadata header and the generated blocks
+FAIL    line 78: holds '|' outside a code span
+FAIL    line 79: is a table line outside the metadata header and the generated blocks
+FAIL    line 79: holds '|' outside a code span
+FAIL    line 80: is a table line outside the metadata header and the generated blocks
+FAIL    line 80: holds '|' outside a code span
+FAIL    line 81: is a table line outside the metadata header and the generated blocks
+FAIL    line 81: holds '|' outside a code span
+FAIL    line 82: is a table line outside the metadata header and the generated blocks
+FAIL    line 82: holds '|' outside a code span
+FAIL    line 83: is a table line outside the metadata header and the generated blocks
+FAIL    line 83: holds '|' outside a code span
+FAIL    line 84: is a table line outside the metadata header and the generated blocks
+FAIL    line 84: holds '|' outside a code span
+FAIL    line 85: is a table line outside the metadata header and the generated blocks
+FAIL    line 85: holds '|' outside a code span
+ok      line 87: citation docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      line 89: citation docs/qa/third_party_register_2026_12_07/fork_codegraph.json
+ok      line 89: citation docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt
+ok      line 97: citation docs/jev/troubleshooting.md
+ok      line 97: TP token 'TP-03 ' is a register row
+ok      line 98: TP token 'TP-05 ' is a register row
+ok      line 99: TP token 'TP-01 ' is a register row
+ok      line 99: TP token 'TP-02 ' is a register row
+ok      line 99: TP token 'TP-04,' is a register row
+ok      line 99: TP token 'TP-06,' is a register row
+ok      line 99: TP token 'TP-08 ' is a register row
+ok      line 99: TP token 'TP-09 ' is a register row
+ok      line 99: TP token 'TP-07 ' is a register row
+FAIL    line 101: word / is a citation outside a code span
+ok      line 105: TP token 'TP-06:' is a register row
+ok      line 106: TP token 'TP-07:' is a register row
+ok      line 112: input scripts/upstream_forks/check_upstream_fork_register.py is tracked
+ok      line 112: input docs/dependencies/upstream_forks.tsv is tracked
+FAIL    line 114: holds '<' outside a marker line
+FAIL    line 115: holds '<' outside a marker line
+FAIL    line 115: citation '/' is not a path, github.com/OWNER/REPO or a declared name
+FAIL    line 116: citation '/' is not a path, github.com/OWNER/REPO or a declared name
+FAIL    line 116: github.com/OWNER/REPO is not a known github.com/OWNER/REPO
+FAIL    line 116: ./ is not a tracked path, a known repository or a declared external name
+FAIL    line 116: ../ is not a tracked path, a known repository or a declared external name
+ok      line 117: input docs/third_party/upstream_fork_register.sha256 is tracked
+FAIL    line 117: ./ is not a tracked path, a known repository or a declared external name
+FAIL    line 118: citation 'Register row: TP-NN in docs/third_party/upstream_fork_register.md' is not a path, github.com/OWNER/REPO or a declared name
+FAIL    line 119: word github.com is a citation outside a code span
+FAIL    line 119: github.com/OWNER/REPO is not a known github.com/OWNER/REPO
+FAIL    line 120: URL https://github.com/OWNER/REPO is not a declared url
+ok      line 124: link ../scripts/check_upstream_fork_register.md resolves to docs/scripts/check_upstream_fork_register.md
+FAIL    line 124: word docs/scripts/check_upstream_fork_register.md is a citation outside a code span
+ok      line 124: directory docs/findings/ is tracked
+ok      line 130: citation docs/qa/third_party_register_2026_12_07/runs_round4/id_census.txt
+ok      line 130: directory docs/qa/land_vehicle_r5_2026_11_13/ is tracked
+FAIL    line 130: item id CON-424242 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-999 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1000 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1005 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1050 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1217 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1234 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-2100 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1051 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1999 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-424242 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-2000 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-2099 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1051 is not in the database or id_mapping.tsv
+FAIL    line 130: item id CON-1999 is not in the database or id_mapping.tsv
+FAIL    line 132: item id CON-2000 is not in the database or id_mapping.tsv
+FAIL    line 134: is a table line outside the metadata header and the generated blocks
+FAIL    line 134: holds '|' outside a code span
+FAIL    line 135: is a table line outside the metadata header and the generated blocks
+FAIL    line 135: holds '|' outside a code span
+FAIL    line 136: is a table line outside the metadata header and the generated blocks
+FAIL    line 136: holds '|' outside a code span
+FAIL    line 137: is a table line outside the metadata header and the generated blocks
+FAIL    line 137: holds '|' outside a code span
+FAIL    line 138: is a table line outside the metadata header and the generated blocks
+FAIL    line 138: holds '|' outside a code span
+FAIL    line 139: is a table line outside the metadata header and the generated blocks
+FAIL    line 139: holds '|' outside a code span
+FAIL    line 140: is a table line outside the metadata header and the generated blocks
+FAIL    line 140: holds '|' outside a code span
+FAIL    line 141: is a table line outside the metadata header and the generated blocks
+FAIL    line 141: holds '|' outside a code span
+FAIL    line 142: is a table line outside the metadata header and the generated blocks
+FAIL    line 142: holds '|' outside a code span
+FAIL    line 143: is a table line outside the metadata header and the generated blocks
+FAIL    line 143: holds '|' outside a code span
+ok      item CON-2002 description holds its binding line exactly once
+ok      item CON-2003 description holds its binding line exactly once
+ok      item CON-2004 description holds its binding line exactly once
+ok      item CON-2005 description holds its binding line exactly once
+ok      item CON-2006 description holds its binding line exactly once
+ok      item CON-2007 description holds its binding line exactly once
+ok      item CON-2008 description holds its binding line exactly once
+ok      item CON-2009 description holds its binding line exactly once
+ok      item CON-2010 description holds its binding line exactly once
+FAIL    item CON-2012 names a row of this register but is not a register row's item
+ok      TSV field line for dependency is unique
+ok      TSV field line for pin_mechanism is unique
+ok      TSV field line for upstream_url is unique
+ok      TSV field line for upstream_base_commit is unique
+ok      TSV field line for contribution_channel is unique
+ok      TSV field line for contribution_base_commit is unique
+ok      TSV field line for fork_url is unique
+ok      TSV field line for pinned_fork_commit is unique
+ok      TSV field line for item_id is unique
+ok      TSV field line for upstream_ref is unique
+ok      TSV field line for lifecycle_state is unique
+ok      TSV field line for contribution_state is unique
+ok      TSV field line for contribution_state_readback_at is unique
+ok      TSV field line for expiry is unique
+ok      TSV field line for return_trigger is unique
+ok      TSV field line for return_basis is unique
+ok      TSV field line for evidence_path is unique
+ok      TSV field line for evidence_sha256 is unique
+ok      TSV header columns are unique
+ok      TSV column dependency has a field line
+ok      TSV column pin_mechanism has a field line
+ok      TSV column upstream_url has a field line
+ok      TSV column upstream_base_commit has a field line
+ok      TSV column contribution_channel has a field line
+ok      TSV column contribution_base_commit has a field line
+ok      TSV column fork_url has a field line
+ok      TSV column pinned_fork_commit has a field line
+ok      TSV column item_id has a field line
+ok      TSV column upstream_ref has a field line
+ok      TSV column lifecycle_state has a field line
+ok      TSV column contribution_state has a field line
+ok      TSV column contribution_state_readback_at has a field line
+ok      TSV column expiry has a field line
+ok      TSV column return_trigger has a field line
+ok      TSV column return_basis has a field line
+ok      TSV column evidence_path has a field line
+ok      TSV column evidence_sha256 has a field line
+ok      TSV field line dependency names a header column
+ok      TSV field line pin_mechanism names a header column
+ok      TSV field line upstream_url names a header column
+ok      TSV field line upstream_base_commit names a header column
+ok      TSV field line contribution_channel names a header column
+ok      TSV field line contribution_base_commit names a header column
+ok      TSV field line fork_url names a header column
+ok      TSV field line pinned_fork_commit names a header column
+ok      TSV field line item_id names a header column
+ok      TSV field line upstream_ref names a header column
+ok      TSV field line lifecycle_state names a header column
+ok      TSV field line contribution_state names a header column
+ok      TSV field line contribution_state_readback_at names a header column
+ok      TSV field line expiry names a header column
+ok      TSV field line return_trigger names a header column
+ok      TSV field line return_basis names a header column
+ok      TSV field line evidence_path names a header column
+ok      TSV field line evidence_sha256 names a header column
+ok      docs/qa/third_party_register_2026_12_07/SHA256SUMS verified by sha256sum --check --strict (exit 0)
+ok      docs/qa/third_party_register_2026_12_07/runs_round4/SHA256SUMS verified by sha256sum --check --strict (exit 0)
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph.json is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/npm_package_meta.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/runs_round4/id_census.txt is listed by docs/qa/third_party_register_2026_12_07/runs_round4/SHA256SUMS, docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv is listed by docs/qa/third_party_register_2026_12_07/SHA256SUMS
+ok      citation manifest docs/third_party/upstream_fork_register.sha256 is tracked
+FAIL    CHANGELOG.md has no citation manifest entry
+ok      docs/jev/troubleshooting.md sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph.json sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/npm_package_meta.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/runs_round4/id_census.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+FAIL    citation manifest entry docs/findings/anthropic-identity-impossible.md is not cited by the register
+FAIL    citation manifest entry docs/findings/kimi-quota-exhausted-not-region.md is not cited by the register
+FAIL    citation manifest entry docs/findings/kimi-quota-exhausted-not-region.md:22-29 is not cited by the register
+FAIL    citation manifest entry docs/findings/msub-identity-defect.md is not cited by the register
+FAIL    citation manifest entry docs/jev/troubleshooting.md:151-180 is not cited by the register
+FAIL    citation manifest entry docs/jev/troubleshooting.md:198-213 is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/opencode_upstream.txt is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/pi_default_model.txt is not cited by the register
+FAIL    citation manifest entry docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh is not cited by the register
+FAIL    citation manifest entry docs/scripts/check_upstream_fork_register.md is not cited by the register
+FAIL    citation manifest entry scripts/agent_extensions/pi_required_packages.tsv:103 is not cited by the register
+FAIL    citation manifest entry scripts/codegraph/runner_patches/datafrag1.py is not cited by the register
+FAIL    citation manifest entry scripts/codegraph/runner_patches/fkidx1.py is not cited by the register
+FAIL    citation manifest entry scripts/codegraph/runner_patches/lockfix1.py is not cited by the register
+FAIL    citation manifest entry scripts/codegraph/runner_patches/mcpro1.py is not cited by the register
+FAIL    citation manifest entry scripts/codegraph/runner_patches/resolve1.py is not cited by the register
+FAIL    citation manifest entry scripts/codegraph/runner_patches/resolve2.py is not cited by the register
+skip    github.com/MoonshotAI/kimi-code (offline)
+skip    github.com/Sarrius/pi-multi-account (offline)
+skip    github.com/anomalyco/opencode (offline)
+skip    github.com/colbymchenry/codegraph (offline)
+skip    github.com/earendil-works/pi (offline)
+skip    github.com/jnsahaj/lumen (offline)
+skip    github.com/ory/lumen (offline)
+VERDICT: FAIL (9 register rows, 0 TSV rows, 7 GitHub repositories, 208 failed checks)
+exit=1

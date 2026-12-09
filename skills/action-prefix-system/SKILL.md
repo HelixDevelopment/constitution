@@ -5,24 +5,6 @@ version: 1.0.0
 
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
-| Field | Value |
-| --- | --- |
-| Revision | 1 |
-| Created | 2026-07-15 |
-| Last modified | 2026-12-05T19:10:37Z |
-| Status | active |
-
-## Table of contents
-
-- [The six equivalent forms](#the-six-equivalent-forms)
-  - [Form 6 is REGISTERED-ACTION-ONLY by construction](#form-6-is-registered-action-only-by-construction)
-- [Grammar (all of these hold)](#grammar-all-of-these-hold)
-- [The conflict rule — never silently shadow a host command](#the-conflict-rule-never-silently-shadow-a-host-command)
-- [The iron rule for unknown tokens (§11.4.6)](#the-iron-rule-for-unknown-tokens-1146)
-- [Sub-system shortcuts](#sub-system-shortcuts)
-- [Adding a new action](#adding-a-new-action)
-- [Reference](#reference)
-
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 
 # completion-prompt loader (markdown_skills.go). Claude Code's own native
@@ -46,6 +28,24 @@ requires_isolation: false
 ---
 
 # Action Prefix System (§11.4.140)
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-07-15 |
+| Last modified | 2026-12-05T19:10:37Z |
+| Status | active |
+
+## Table of contents
+
+- [The six equivalent forms](#the-six-equivalent-forms)
+  - [Form 6 is REGISTERED-ACTION-ONLY by construction](#form-6-is-registered-action-only-by-construction)
+- [Grammar (all of these hold)](#grammar-all-of-these-hold)
+- [The conflict rule — never silently shadow a host command](#the-conflict-rule-never-silently-shadow-a-host-command)
+- [The iron rule for unknown tokens (§11.4.6)](#the-iron-rule-for-unknown-tokens-1146)
+- [Sub-system shortcuts](#sub-system-shortcuts)
+- [Adding a new action](#adding-a-new-action)
+- [Reference](#reference)
 
 A prompt whose **first non-blank line** starts with a registered action token is
 not an ordinary prompt: the token is **replaced** by that action's registered

@@ -1,0 +1,7 @@
+patch	hazard	status_a	status_b	outcome
+lockfix1	lock taken over by age, regardless of a live holder	NOT-NEEDED	NOT-NEEDED	fixed in mainstream (at least since 1.6.4): no fork, no contribution
+datafrag1	data-fragment and binary files parsed to timeout	APPLIES	APPLIES	still present; candidate for an upstream report
+resolve1	resolve context rebuilds the file list per call	APPLIES	APPLIES	still present; candidate
+mcpro1	`serve --mcp` is not read-only	APPLIES	APPLIES	still present; candidate
+fkidx1	bulk index drops FK child indexes	APPLIES	REFUSE (FK child `object_members.owner` has no index candidate)	UNCONFIRMED on 1.6.7: re-derive the patch before deciding
+resolve2	Swift and Objective-C map materialises every method node	APPLIES	REFUSE (`iterateNodesByKind` shape changed)	UNCONFIRMED on 1.6.7: re-derive the patch before deciding
