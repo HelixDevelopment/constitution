@@ -1,0 +1,6 @@
+2026-12-08T05:07:24Z
+plugin_run_sha256=362563799d15bc0edd8b5efd80f500f82cd9daadfca2ca8c30c78658c8efca41
+eof_run_1 exit=1 stdout_bytes=0 stderr=Error: server is closing: EOF Usage:   lumen stdio [flags]  Flags:   -h, --help   help for stdio  
+eof_run_2 exit=1 stdout_bytes=0 stderr=Error: server is closing: EOF Usage:   lumen stdio [flags]  Flags:   -h, --help   help for stdio  
+eof_run_3 exit=1 stdout_bytes=0 stderr=Error: server is closing: EOF Usage:   lumen stdio [flags]  Flags:   -h, --help   help for stdio  
+open_then_close exit=0 stdout_bytes=248 stderr=

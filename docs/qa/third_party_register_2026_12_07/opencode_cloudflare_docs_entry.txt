@@ -1,0 +1,1 @@
+cloudflare-docs keys=['type', 'url'] type=remote url=https://docs.mcp.cloudflare.com/sse enabled=None

@@ -1,0 +1,30 @@
+command: python3 -B r1_reg2_codemut.py <vehicle>/scripts/upstream_forks <work> <vehicle> all (reviewer harness, round 1)
+MC1_range_off_by_one               CAUGHT   checker-suite rc=1 SUMMARY: passed 190 failed 1 skipped 0
+      | B2 range ending one past the last line fails (kills MC1): exit 3 want 1,
+MC2_sums_sibling_prefix            CAUGHT   checker-suite rc=1 SUMMARY: passed 190 failed 1 skipped 0
+      | B5 SUMS name resolving into a prefix-sibling directory fails (kills MC2)
+MC3_range_start_zero_ok            CAUGHT   checker-suite rc=1 SUMMARY: passed 190 failed 1 skipped 0
+      | B3 range starting at line 0 fails (kills MC3): exit 3 want 1, needle 'st
+MC4_tsv_security_private_ok        CAUGHT   checker-suite rc=1 SUMMARY: passed 189 failed 2 skipped 0
+      | TS3 security-private lifecycle fails (kills MC4): exit 3 want 1, needle 
+      | TS3b security-private in a free cell fails (kills MC4): exit 3 want 1, n
+MC5_tsv_enum_any                   CAUGHT   checker-suite rc=1 SUMMARY: passed 189 failed 2 skipped 0
+      | TS1 enum value outside its clause (F) set fails (kills MC5): exit 3 want
+      | TS2 empty lifecycle_state fails: exit 3 want 1, needle "lifecycle_state=
+MC6_tsv_item_not_in_register_ok    CAUGHT   checker-suite rc=1 SUMMARY: passed 190 failed 1 skipped 0
+      | TS5 item that is no register row's item fails (kills MC6): exit 3 want 1
+MR1_splice_dup_ok                  CAUGHT   checker-suite rc=0 SUMMARY: passed 191 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    splice refuses a duplicate block: accepted
+MR2_cell_spaces_ok                 CAUGHT   checker-suite rc=0 SUMMARY: passed 191 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    refuse a leading space: rendered without refusal
+MR3_gh_dotgit_ok                   CAUGHT   checker-suite rc=1 SUMMARY: passed 190 failed 1 skipped 0 | render-test rc=1 SUMMARY: 60 passed, 2 failed
+      | T8u parse_github_repo('github.com/o/r.git', 'bare') -> None: got ('o', '
+      | FAIL    github parser bare 'github.com/a/b.git' -> None: ('a', 'b.git')
+      | FAIL    github parser tsv 'https://github.com/a/b.git/pull/1' -> None: ('a', 'b.
+MR4_licence_disagree_ok            CAUGHT   checker-suite rc=0 SUMMARY: passed 191 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    refuse upstreams with different licences: rendered without refusal
+MR5_idmap_dup_old_ok               CAUGHT   checker-suite rc=0 SUMMARY: passed 191 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    refuse an old id mapped twice (kills MR5): rendered without refusal
+MR6_security_substring_exact       CAUGHT   checker-suite rc=0 SUMMARY: passed 191 failed 0 skipped 0 | render-test rc=1 SUMMARY: 61 passed, 1 failed
+      | FAIL    refuse a cell that holds security-private with more text (kills MR6): re
+rc=0

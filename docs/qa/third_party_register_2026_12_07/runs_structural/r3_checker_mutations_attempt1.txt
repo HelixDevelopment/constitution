@@ -1,0 +1,110 @@
+UTC start: 2026-12-08T21:56:11Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: (none beyond TMPDIR)
+command: python3 -I -B docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py -j 4
+----
+scripts/upstream_forks/check_upstream_fork_register.py sha256=9b26da53429b82031f01457b9245e1d2eed4e4ed091c52d3c14620501b418ce5
+scripts/upstream_forks/render_register.py sha256=97da9454a7e3ba366b02dfaf8ff9e7b4f06ac592937b307b2dea2541ad39fc48
+scripts/upstream_forks/tests/test_check_upstream_fork_register.py sha256=ca79fc89c9b32f0159024fefd9d43c8f49642fb8606f2cb038bc31f3c579f2bf
+scripts/upstream_forks/tests/test_render_register.py sha256=c211910d6c4136254639c16dd81db624b0da57ea4a4976907b85b15c6679fcaa
+mutant author    cmp_skip                               CAUGHT        targeted run -k 'T3a': SUMMARY: passed 0 failed 1 skipped 0; failing: T3a edited cell inside the register-table block
+mutant author    cmp_whitespace_blind                   CAUGHT        targeted run -k 'T3a': SUMMARY: passed 0 failed 1 skipped 0; failing: T3a edited cell inside the register-table block
+mutant author    cmp_first_200_bytes                    CAUGHT        targeted run -k 'T3d': SUMMARY: passed 0 failed 1 skipped 0; failing: T3d a line appended inside a block
+mutant author    missing_block_ok                       CAUGHT        targeted run -k 'T3e': SUMMARY: passed 0 failed 1 skipped 0; failing: T3e a whole block removed (BEGIN, body and END)
+mutant author    duplicate_block_ok                     CAUGHT        targeted run -k 'T3c': SUMMARY: passed 0 failed 1 skipped 0; failing: T3c a block present twice
+mutant author    allow_cyrillic_te                      CAUGHT        targeted run -k 'T4p': SUMMARY: passed 0 failed 1 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates)
+mutant author    allow_minus_sign                       CAUGHT        targeted run -k 'T4p': SUMMARY: passed 0 failed 1 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates)
+mutant author    allow_nbsp                             CAUGHT        targeted run -k 'T4p': SUMMARY: passed 0 failed 1 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates)
+mutant author    allow_cr                               CAUGHT        targeted run -k 'T4p': SUMMARY: passed 0 failed 1 skipped 0; failing: T4p charset property over U+0000..U+FFFF (no surrogates)
+mutant author    skip_headings                          CAUGHT        targeted run -k 'T4e': SUMMARY: passed 0 failed 1 skipped 0; failing: T4e no-break space in a heading line
+mutant author    second_table_ok                        CAUGHT        targeted run -k 'N3': SUMMARY: passed 0 failed 1 skipped 0; failing: N3 TP id in the second column of a second table
+mutant author    blockquote_table_ok                    CAUGHT        targeted run -k 'N4': SUMMARY: passed 0 failed 1 skipped 0; failing: N4 TP row in a blockquoted table
+mutant author    pipe_in_prose_ok                       CAUGHT        targeted run -k 'T5a': SUMMARY: passed 0 failed 1 skipped 0; failing: T5a pipe outside a code span
+mutant author    lt_allowed                             CAUGHT        targeted run -k 'T5j': SUMMARY: passed 0 failed 1 skipped 0; failing: T5j '<' with no '/' on the line
+mutant author    bad_link_ok                            CAUGHT        targeted run -k 'T5f': SUMMARY: passed 0 failed 1 skipped 0; failing: T5f reference use
+mutant author    unmatched_backtick_ok                  SURVIVED      SUMMARY: passed 295 failed 0 skipped 0
+mutant author    metadata_any_order                     CAUGHT        targeted run -k 'T6c': SUMMARY: passed 0 failed 1 skipped 0; failing: T6c two metadata rows swapped (keys all present, order wrong)
+mutant author    tp_no_lookahead                        CAUGHT        targeted run -k 'T7g': SUMMARY: passed 0 failed 1 skipped 0; failing: T7g TP id with a trailing letter
+mutant author    tp_no_existence                        CAUGHT        targeted run -k 'T7d': SUMMARY: passed 0 failed 1 skipped 0; failing: T7d TP id not in candidates.tsv
+mutant author    tp_trigger_digits_only                 CAUGHT        targeted run -k 'T7c': SUMMARY: passed 0 failed 1 skipped 0; failing: T7c TP token with letter O
+mutant author    item_no_existence                      CAUGHT        targeted run -k 'N6': SUMMARY: passed 0 failed 1 skipped 0; failing: N6 fabricated item id in prose
+mutant author    unresolved_path_ok                     CAUGHT        targeted run -k 'T9a': SUMMARY: passed 0 failed 1 skipped 0; failing: T9a fabricated path in a code span
+mutant author    spans_are_literals                     CAUGHT        targeted run -k 'G0': SUMMARY: passed 0 failed 1 skipped 0; failing: G0 golden offline is PASS-OFFLINE
+mutant author    undeclared_url_ok                      CAUGHT        targeted run -k 'N7': SUMMARY: passed 0 failed 1 skipped 0; failing: N7 fabricated https GitHub issue URL in prose
+mutant author    unused_external_name_ok                CAUGHT        whole suite exit 1: SUMMARY: passed 294 failed 1 skipped 0; failing: Z56 an upstream-path equal to a root file, used bare, is unused (the b
+mutant author    word_outside_span_ok                   CAUGHT        targeted run -k 'T8a': SUMMARY: passed 0 failed 1 skipped 0; failing: T8a bare github path outside a code span
+mutant author    dotdot_segment_ok                      CAUGHT        targeted run -k 'T9h': SUMMARY: passed 0 failed 1 skipped 0; failing: T9h '..' segment in a citation
+mutant author    sums_lax                               CAUGHT        targeted run -k 'T11u': SUMMARY: passed 1 failed 1 skipped 0; failing: T11u an improperly formatted line fails under --strict
+mutant author    sums_exit_ignored                      CAUGHT        targeted run -k 'N11': SUMMARY: passed 0 failed 1 skipped 0; failing: N11 ancestor SUMS, wrong hash, plain name
+mutant author    sums_lexical_names                     CAUGHT        targeted run -k 'T11k': SUMMARY: passed 0 failed 1 skipped 0; failing: T11k SUMS name that is a symlink resolving outside its directory
+mutant author    sums_tool_absent_pass                  CAUGHT        targeted run -k 'T11g': SUMMARY: passed 0 failed 1 skipped 0; failing: T11g sha256sum absent is BLIND
+mutant author    sums_unlisted_ok                       CAUGHT        targeted run -k 'T11e': SUMMARY: passed 0 failed 1 skipped 0; failing: T11e cited file not listed by its SUMS
+mutant author    sums_grammar_ok                        CAUGHT        targeted run -k 'T11j': SUMMARY: passed 0 failed 1 skipped 0; failing: T11j BSD tag line with the correct hash (sha256sum accepts it; the gra
+mutant author    sink_passthrough                       CAUGHT        targeted run -k 'T12u': SUMMARY: passed 3 failed 6 skipped 0; failing: T12u redact 'db=/x/<acct>/zz.db' -> 'db=<abs>/zz.db'; T12u redact 'anchor; T12u redact '(/x/<acct>/zz.txt)' -> '(<abs>/zz.txt)'; T12u redact "'/x/<acct>/zz.txt'" -> "'<abs>/zz.txt'" (+2 more)
+mutant author    sink_drop_rule3                        CAUGHT        targeted run -k 'T12u': SUMMARY: passed 5 failed 4 skipped 0; failing: T12u redact 'db=/x/<acct>/zz.db' -> 'db=<abs>/zz.db'; T12u redact 'anchor; T12u redact '(/x/<acct>/zz.txt)' -> '(<abs>/zz.txt)'; T12u redact "'/x/<acct>/zz.txt'" -> "'<abs>/zz.txt'"
+mutant author    sink_drop_excepthook                   CAUGHT        targeted run -k 'T12d': SUMMARY: passed 0 failed 1 skipped 0; failing: T12d forced exception
+mutant author    gh_dot_names_ok                        CAUGHT        targeted run -k 'T8u': SUMMARY: passed 6 failed 3 skipped 0; failing: T8u parse_github_repo('github.com/o/..', 'bare') -> None; T8u parse_github_repo('github.com/o/.', 'bare') -> None; T8u parse_github_repo('github.com/o/a..b', 'bare') -> None
+mutant author    gh_host_suffix_ok                      CAUGHT        targeted run -k 'T8u': SUMMARY: passed 7 failed 2 skipped 0; failing: T8u parse_github_repo('xgithub.com/o/r', 'bare') -> None; T8u parse_github_repo('evil.github.com/o/r', 'bare') -> None
+mutant author    binding_not_once                       CAUGHT        targeted run -k 'T13b': SUMMARY: passed 0 failed 1 skipped 0; failing: T13b binding line duplicated
+mutant author    unbound_item_ok                        CAUGHT        targeted run -k 'T13c': SUMMARY: passed 0 failed 1 skipped 0; failing: T13c a register-row line in an unbound item
+mutant author    manifest_hash_ignored                  CAUGHT        targeted run -k 'T9i': SUMMARY: passed 0 failed 1 skipped 0; failing: T9i manifest hash changed
+mutant author    manifest_unused_ok                     CAUGHT        targeted run -k 'T9j': SUMMARY: passed 0 failed 1 skipped 0; failing: T9j manifest entry not cited
+mutant author    unreadable_as_fail                     CAUGHT        targeted run -k 'T12c': SUMMARY: passed 0 failed 1 skipped 0; failing: T12c unreadable cited file message is redacted
+mutant author    offline_as_pass                        CAUGHT        targeted run -k 'G0': SUMMARY: passed 0 failed 1 skipped 0; failing: G0 golden offline is PASS-OFFLINE
+mutant author    anchor_blind_as_pass                   CAUGHT        targeted run -k 'G1': SUMMARY: passed 0 failed 1 skipped 0; failing: G1 anchor section absent (the real pre-landing state) is BLIND, never 
+mutant author    timeout_as_not_found                   CAUGHT        targeted run -k 'T10c': SUMMARY: passed 0 failed 1 skipped 0; failing: T10c probe timeout is BLIND
+mutant author    controls_ignored                       CAUGHT        targeted run -k 'T10d': SUMMARY: passed 0 failed 1 skipped 0; failing: T10d positive repo control missing online is BLIND
+mutant reviewer  MD1_amp_at_ok                          CAUGHT        targeted run -k 'Y1': SUMMARY: passed 0 failed 1 skipped 0; failing: Y1 '&#84;&#80;-10' is refused ('&' outside a code span)
+mutant reviewer  MD2_lower_id_ok                        CAUGHT        targeted run -k 'Y7': SUMMARY: passed 0 failed 1 skipped 0; failing: Y7 lower-case item id 'con-424242' is refused
+mutant reviewer  MD3_binding_no_underscore              NEEDLE-ABSENT mutation text found 0 times
+mutant reviewer  MD4_binding_match_at_start             NEEDLE-ABSENT mutation text found 0 times
+mutant reviewer  MD5_prose_grammar_off                  CAUGHT        targeted run -k 'Y5': SUMMARY: passed 0 failed 1 skipped 0; failing: Y5 bare 'x.txt#L4' is refused (prose word grammar)
+mutant reviewer  MD6_codeterm_dotless_ok                NEEDLE-ABSENT mutation text found 0 times
+mutant reviewer  MD7_codeterm_slash_ok                  NEEDLE-ABSENT mutation text found 0 times
+mutant reviewer  MD8_item_ids_not_in_code_spans         CAUGHT        targeted run -k 'E8': SUMMARY: passed 0 failed 1 skipped 0; failing: E8 item id in a code span `CON-424242` fails (kills MD8)
+mutant reviewer  MD9_tp_not_in_code_spans               NEEDLE-ABSENT mutation text found 0 times
+mutant reviewer  MD10_codeterm_may_name_repo_top        NEEDLE-ABSENT mutation text found 0 times
+mutant reviewer  MD11_version_tail_any_word             NEEDLE-ABSENT mutation text found 0 times
+mutant reviewer  MD12_dotted_words_skipped              CAUGHT        targeted run -k 'D9': SUMMARY: passed 1 failed 1 skipped 0; failing: D9 a prose word that names a tracked file fails
+mutant reviewer  MD13_checker_excepthook_bypasses_sink  CAUGHT        targeted run -k 'T12d': SUMMARY: passed 0 failed 1 skipped 0; failing: T12d forced exception
+mutant reviewer  MR7_open_ro_unquoted                   CAUGHT        targeted run -k 'F7': SUMMARY: passed 0 failed 3 skipped 0; failing: F7 --db path with a hash is opened as that file (no stray file); F7 --db path with a question mark is opened as that file (no stray fil; F7 --db path with a percent is opened as that file (no stray file)
+mutant reviewer  MR8_sink_ignored                       CAUGHT        whole suite exit 1: SUMMARY: passed 293 failed 2 skipped 0; failing: U3 unknown option carrying an absolute path is redacted; U4 bad --timeout value carrying an absolute path is redacted
+mutant reviewer  MR9_parser_no_redact                   CAUGHT        renderer suite exit 1: SUMMARY: 61 passed, 1 failed; failing: cli
+mutant reviewer  MR10_excepthook_no_redact              CAUGHT        renderer suite exit 1: SUMMARY: 61 passed, 1 failed; failing: cli
+mutant reviewer  MR11_excepthook_exit0                  CAUGHT        renderer suite exit 1: SUMMARY: 61 passed, 1 failed; failing: cli
+mutant port      MD3p_binding_scan_canonical_only       CAUGHT        targeted run -k 'W4b': SUMMARY: passed 0 failed 1 skipped 0; failing: W4b Z74 'REGISTER ROW
+mutant port      MD4p_binding_scan_line_start_only      CAUGHT        targeted run -k 'W1': SUMMARY: passed 0 failed 1 skipped 0; failing: W1 Z70 'Row TP-01 of the register' in an unlisted item fails
+mutant port      MD6p_codeterm_dotless_ok               CAUGHT        targeted run -k 'C2': SUMMARY: passed 0 failed 1 skipped 0; failing: C2 code-term without a dot is refused (Z55, kills MD6 and its port)
+mutant port      MD7p_codeterm_slash_ok                 CAUGHT        targeted run -k 'C1': SUMMARY: passed 0 failed 1 skipped 0; failing: C1 code-term holding '/' is refused (kills MD7 and its port)
+mutant port      MD9p_tp_not_in_code_spans              CAUGHT        targeted run -k 'E9': SUMMARY: passed 0 failed 1 skipped 0; failing: E9 TP id in a code span `TP-10` fails (kills MD9 and its port)
+mutant port      MD10p_codeterm_may_name_repo_dir       CAUGHT        targeted run -k 'C3': SUMMARY: passed 0 failed 1 skipped 0; failing: C3 code-term equal to a nested tracked directory name is refused (kill
+mutant port      MD11p_version_tail_any_word            CAUGHT        targeted run -k 'Y5g': SUMMARY: passed 0 failed 1 skipped 0; failing: Y5g bare dotted name 'e.g.x' is refused (prose word grammar)
+mutant author-r3 r3_quoted_check_off                    CAUGHT        targeted run -k 'C7': SUMMARY: passed 0 failed 1 skipped 0; failing: C7 a declared code-term quoted only inside a longer name is not quoted
+mutant author-r3 r3_quote_edges_off                     CAUGHT        targeted run -k 'C7': SUMMARY: passed 0 failed 1 skipped 0; failing: C7 a declared code-term quoted only inside a longer name is not quoted
+mutant author-r3 r3_prose_repo_name_ok                  CAUGHT        targeted run -k 'D9': SUMMARY: passed 1 failed 1 skipped 0; failing: D9 a prose word that names a tracked file fails
+mutant author-r3 r3_section_check_off                   CAUGHT        targeted run -k 'Z32': SUMMARY: passed 0 failed 1 skipped 0; failing: Z32 section number with no heading in the anchor file fails
+mutant author-r3 r3_hash_check_off                      CAUGHT        targeted run -k 'Z31': SUMMARY: passed 0 failed 1 skipped 0; failing: Z31 issue number '#999999' not quoted in any cited file fails
+mutant author-r3 r3_hash_prefix_ok                      CAUGHT        targeted run -k 'D2b': SUMMARY: passed 0 failed 1 skipped 0; failing: D2b '#15' (a prefix of a quoted '#1567') fails
+mutant author-r3 r3_range_existence_off                 CAUGHT        targeted run -k 'Z34': SUMMARY: passed 0 failed 1 skipped 0; failing: Z34 range 'TP-01..TP-99' naming rows that do not exist fails
+mutant author-r3 r3_range_unbounded                     CAUGHT        targeted run -k 'D4c': SUMMARY: passed 0 failed 1 skipped 0; failing: D4c range of more than 200 ids fails
+mutant author-r3 r3_lookalike_off                       CAUGHT        targeted run -k 'Z40': SUMMARY: passed 0 failed 1 skipped 0; failing: Z40 'CON-424242a' (an id look-alike) fails
+mutant author-r3 r3_lookalike_case_sensitive            CAUGHT        targeted run -k 'Z42b': SUMMARY: passed 0 failed 1 skipped 0; failing: Z42b 'tp_01' (an id look-alike) fails
+mutant author-r3 r3_detached_off                        CAUGHT        targeted run -k 'Z30': SUMMARY: passed 0 failed 1 skipped 0; failing: Z30 detached '
+mutant author-r3 r3_detached_lines_unchecked            CAUGHT        targeted run -k 'D1': SUMMARY: passed 0 failed 1 skipped 0; failing: D1 detached '
+mutant author-r3 r3_hash_part_ok                        CAUGHT        targeted run -k 'Z50e': SUMMARY: passed 0 failed 1 skipped 0; failing: Z50e the citation `Constitution.md#L5` (a '#' part on a repository fil
+mutant author-r3 r3_qualified_owner_unchecked           CAUGHT        targeted run -k 'Z56c': SUMMARY: passed 0 failed 1 skipped 0; failing: Z56c the qualified form under another repository fails
+mutant author-r3 r3_span_lower_id_ok                    CAUGHT        targeted run -k 'Z43': SUMMARY: passed 0 failed 1 skipped 0; failing: Z43 lower-case item id in a code span `con-424242` fails
+mutant author-r3 r3_span_tp_existence_off               CAUGHT        targeted run -k 'E9': SUMMARY: passed 0 failed 1 skipped 0; failing: E9 TP id in a code span `TP-10` fails (kills MD9 and its port)
+mutant author-r3 r3_mentions_entry_unchecked            CAUGHT        targeted run -k 'W8': SUMMARY: passed 0 failed 1 skipped 0; failing: W8 a tp_mentions.tsv entry for a missing item fails
+mutant author-r3 r3_mentions_untracked_ok               CAUGHT        targeted run -k 'W12': SUMMARY: passed 0 failed 1 skipped 0; failing: W12 tp_mentions.tsv untracked fails
+mutant author-r3 r3_bound_names_any_row                 CAUGHT        targeted run -k 'W5': SUMMARY: passed 0 failed 1 skipped 0; failing: W5 a bound item naming another row fails
+mutant author-r3 r3_listed_binding_line_ok              CAUGHT        targeted run -k 'W7': SUMMARY: passed 0 failed 1 skipped 0; failing: W7 a listed item holding a binding line fails
+mutant author-r3 r3_unlisted_item_ok                    CAUGHT        targeted run -k 'W1': SUMMARY: passed 0 failed 1 skipped 0; failing: W1 Z70 'Row TP-01 of the register' in an unlisted item fails
+mutant author-r3 r3_upstream_path_before_repo_path      CAUGHT        targeted run -k 'Z50d': SUMMARY: passed 0 failed 1 skipped 0; failing: Z50d a declared upstream-path never hides a repository file with a ran
+unmutated: suite exit=0 SUMMARY: passed 295 failed 0 skipped 0 | renderer suite exit=0 SUMMARY: 62 passed, 0 failed
+repository files unchanged by the run: yes
+RESULT: caught 86 of 87 applied; needle-absent 7 (every one ported: yes); stale 0 (control exit 0, renderer control exit 0)
+----
+exit: 1
+UTC end: 2026-12-08T22:15:15Z

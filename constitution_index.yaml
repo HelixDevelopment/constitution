@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-07T14:56:50.528304+00:00'
+generated_at: '2026-12-09T00:20:26.465977+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 4c3113a3acd67b7ac5b2fa8090ab7d45e7d515e8
-  source_sha256: cff332035aa828d838a1d5190a016b196ac114a78200387b9d01e82c92908b1a
+  commit: 48a65047f8eeffa073f161b382fe3106e91e3f8f
+  source_sha256: 8ed59d04f0163a011934ce30472d5b6a90798fed0c4a793f997ea2789f23ab69
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -19,7 +19,7 @@ groups:
   anchor_count: 27
 - name: git-and-data-safety
   path: constitution/groups/git-and-data-safety.md
-  anchor_count: 27
+  anchor_count: 28
 - name: governance-and-constitution-meta
   path: constitution/groups/governance-and-constitution-meta.md
   anchor_count: 41
@@ -7680,6 +7680,7 @@ anchors:
   - 11.4.287
   - 11.4.288
   - 11.4.297
+  - 11.4.305
   - 11.4.31
   - 11.4.33
   - 11.4.35
@@ -8290,6 +8291,7 @@ anchors:
   - 11.4.297
   - 11.4.299
   - 11.4.302
+  - 11.4.305
   - 11.4.6
   - 11.4.66
   - 11.4.67
@@ -8373,6 +8375,66 @@ anchors:
   - 11.4.35
   - 11.4.6
   - 11.4.96
+- id: 11.4.305
+  title: '— Upstream fork-fix-contribute-return: a defect found in a third-party component
+    is root-caused, fixed in a fork the project controls, pinned to that fork at a
+    recorded commit only for as long as it is needed, contributed back through the
+    upstream''s official contribution channel (a pull request, or the review ref or
+    patch list the upstream documents), and the pin returns to the mainstream release
+    or upstream `main` once a re-run of the original reproduction proves the defect
+    gone there; every fork pin is a tracked item with an expiry, a security fix stays
+    private until its disclosure point, and a fork never becomes permanent without
+    a recorded operator decision (User mandate, 2026-12-07)'
+  group: git-and-data-safety
+  location: constitution/groups/git-and-data-safety.md
+  classification: universal
+  propagation_gate: CM-COVENANT-114-305-PROPAGATION
+  binds_principle: []
+  cross_references:
+  - '1.1'
+  - 11.4.10
+  - 11.4.102
+  - 11.4.113
+  - 11.4.118
+  - 11.4.135
+  - 11.4.142
+  - 11.4.156
+  - 11.4.157
+  - 11.4.17
+  - 11.4.184
+  - 11.4.208
+  - 11.4.209
+  - 11.4.214
+  - 11.4.224
+  - 11.4.227
+  - 11.4.233
+  - 11.4.240
+  - 11.4.257
+  - 11.4.259
+  - 11.4.261
+  - 11.4.262
+  - 11.4.267
+  - 11.4.270
+  - 11.4.271
+  - 11.4.28
+  - 11.4.287
+  - 11.4.288
+  - 11.4.289
+  - 11.4.29
+  - 11.4.292
+  - 11.4.294
+  - 11.4.297
+  - 11.4.299
+  - 11.4.302
+  - 11.4.303
+  - 11.4.305
+  - 11.4.31
+  - 11.4.35
+  - 11.4.6
+  - 11.4.66
+  - 11.4.79
+  - 11.4.97
+  - '9.2'
 - id: '12.1'
   title: Forbidden operations — directly OR indirectly
   group: host-and-resource-safety

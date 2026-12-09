@@ -1,0 +1,44 @@
+# covenant_reviewed_digests.tsv — DATA PACK: reviewed-digest lock of governance text (CM-COVENANT-114-<N>-PROPAGATION)
+#
+# The propagation engine (lib/covenant_propagation_engine.sh, function _cpe_reviewed_digests) hashes every LOCKED
+# BODY listed here and FAILs the anchor's propagation gate when a body differs from its recorded sha256. It exists
+# because rounds 2 to 4 of the independent review of §11.4.305 each found the text changed in meaning while every
+# gate stayed green: lockstep compares the carriers with each other, and the pinned literals of
+# covenant_clause_assertions.tsv guard only the sentences that carry a pinned phrase.
+#
+# Format (tab-separated, exactly five fields):
+#   <anchor>\t<body>\t<locator>\t<sha256>\t<review>
+#     anchor   the anchor number, e.g. 11.4.305
+#     body     canonical-block | compact-block | note
+#                canonical-block  the anchor's block in Constitution.md
+#                compact-block    the anchor's block in every carrier (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md)
+#                note             the one line, in Constitution.md and in every carrier, that starts with the locator
+#     locator  '-' for the two block kinds; the note line's leading literal for a note
+#     sha256   64 lower-case hex digits of the body (as printed by the gate on a mismatch)
+#     review   the recorder role from the closed set {producer: | independent-review: }; any other start makes the
+#              gate BLIND.
+#                producer: <free text>   who recorded the digest and when. A producer-recorded digest is a lock, not
+#                  a review: the gate reports it as REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED, and
+#                  CPE_REQUIRE_INDEPENDENT_DIGESTS=1 refuses it (REVIEWED-DIGESTS-NOT-INDEPENDENT).
+#                independent-review: <review-file> <sha256>[ <free text>]   the review file is a repository-relative
+#                  path of a file TRACKED in this repository whose sha256 is the one given, and which holds the exact
+#                  line «REVIEWED-DIGEST <anchor> <body> <digest> GO» for this row. A bare label, a file that is
+#                  absent, outside the repository, untracked, changed since it was named, without that GO line, or
+#                  whose line names another digest makes the gate BLIND (second structural round 2026-12-08, review
+#                  finding F5). Only an independent review writes such a file and such a row (§11.4.209, §11.4.240);
+#                  the binding is instance-tier at best on a single-uid host (§11.4.240(F)).
+#              The release seam scripts/release/lib/require_independent_digests.sh (run by release_all.sh step
+#              VALIDATE) runs every gate that has rows here with CPE_REQUIRE_INDEPENDENT_DIGESTS=1.
+# Lines beginning with '#' and blank lines are ignored. A malformed or duplicated row of ANY anchor makes every
+# CM-COVENANT-114-<N>-PROPAGATION gate BLIND (exit 2). The lock applies only in the canon repository itself; an absent
+# pack there is BLIND, never "no lock". Changing a locked body is legal only together with a new digest recorded
+# after a new independent review (§11.4.142, §11.4.209); the review field must say which. The lock proves the text is
+# the one recorded, not that it is right (§11.4.6). Row floor: when an anchor is in the engine's static list
+# _CPE_DIGEST_FLOOR (11.4.305), or its canonical block names this file, the pack must hold at least one canonical-block
+# row and one compact-block row for it, or the gate FAILs (REVIEWED-DIGESTS-ROWS-MISSING), so neither deleting the rows
+# nor deleting them together with the file name from the canonical text switches the lock off. Paired test:
+# covenant_reviewed_digests_mutation_test.sh.
+11.4.305	canonical-block	-	cb2f99f29e89d8788d1d38979ef496bbd5944c438e904209fe42fb9784d7d6cd	producer: recorded by the round-3 fixer subagent (Claude Opus 5.5) on 2026-12-09 from the round-3 text (vehicle anchor2, third structural round), with the values the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, and the independent review (§11.4.209) must re-record it as independent-review: bound to its tracked review file
+11.4.305	compact-block	-	945f60e929ed0663a3a908bb1aed1b5e9b8ca99d23411c52d8a1e82e7c0c0340	producer: recorded by the round-3 fixer subagent (Claude Opus 5.5) on 2026-12-09 from the round-3 text (vehicle anchor2, third structural round), with the values the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, and the independent review (§11.4.209) must re-record it as independent-review: bound to its tracked review file
+11.4.305	note	**Amendment note (2026-12-07, §11.4.305 forks and upstream contribution branches).**	6d21d715174b7128b1247cebae0b3fd94f5b488f6b4207ce5c0ee16cf3fadaca	producer: recorded by the round-2 fixer subagent (Claude Opus 5.5) on 2026-12-08 from the round-2 text (vehicle anchor2), with the values the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, and the independent review (§11.4.209) must re-record it as independent-review: <tracked review file> <its sha256>
+11.4.305	note	**Amendment note (2026-12-07, §11.4.305 upstream contributions).**	119ebed572885e179e1e8334ff0e30d5198b80d7a6d4db4358c3487bc7abb4cc	producer: recorded by the round-5 fixer subagent on 2026-12-08 from the round-5 text; the note is unchanged since, and its round-5 review was superseded by the structural re-scope of 2026-12-08 and its second and third rounds, none of which has reviewed it to GO; the next independent review (§11.4.209) must re-record or confirm it
