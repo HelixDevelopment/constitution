@@ -14,7 +14,7 @@ Purpose
   mutant is CAUGHT when that case fails. That is sound because the control passes every case of the
   whole suite, so a case that fails on the mutant fails because of the mutation. When the targeted run
   does not fail, the whole suite is run. The output says which run caught the mutant.
-  Four mutant sets, each named in the output:
+  Seven mutant sets, each named in the output:
     author    the structural round's set (comparison, character set, tables, TP rule, citations,
               SHA256SUMS, sink, GitHub parser, bindings, manifest, verdicts, read errors); four needles
               were rewritten in round 3 because the code they named was replaced
@@ -24,7 +24,13 @@ Purpose
               in round 3) and must have a port;
     port      one semantic port per NEEDLE-ABSENT reviewer mutant: the same defect, written against
               the replacing code;
-    author-r3 round 3's own set, written by the author after the code and the suite.
+    author-r3 round 3's own set, written by the author after the code and the suite;
+    reviewer-r4 the round-4 reviewer's mutants RM2-RM5, RM7, RM9, RM10, RM12-RM14, copied verbatim
+              (NEEDLE-ABSENT ones have a port, as for the round-2 set);
+    author-r5 round 5's own set (fold, tokenizer, clause and shape branches);
+    generated one mutant per entry of each closed list the grammar and the tokenizer are built from
+              (prose alternatives, closed words, confusables, shape alternatives, separators, suffixes):
+              the entry is removed and a named suite case must fail.
   These are the author's sets plus the reviewer's: NECESSARY but not sufficient (section
   11.4.194(6)(d)); the next independent reviewer adds its own.
 Usage
@@ -45,6 +51,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -191,9 +198,19 @@ PORTS = [
      '(name in tree.fileset):'),
     # MD11 let a version tail hold letters; port: the same on the replacing version part
     ("MD11p_version_tail_any_word", CHK, "(?:\\.[0-9]+){0,2}(?:'s)?\"", "(?:\\.[0-9A-Za-z]+){0,2}(?:'s)?\""),
+    # round 5: MD2 refused lower-case ids in prose words; port: the tokenizer's lower-case branch is off
+    ("MD2p_lower_id_ok", CHK, "                    if p != p.upper():", "                    if False:"),
+    # RM5 let a single separator character through; port: the look-alike space separator takes one space
+    ("RM5p_lookalike_single_space", CHK, '    ("space", r"[ \\t]+"),', '    ("space", r"[ \\t]"),'),
+    # RM12 scanned prose only; port: the tokenizer's look-alike branch reads prose units only
+    ("RM12p_lookalike_prose_only", CHK, '                elif k == "idlike":',
+     '                elif k == "idlike" and unit == "prose":'),
+    # RM14 refused a letter suffix but not an underscore one; port: the suffix may start with '.' only
+    ("RM14p_lookalike_no_underscore_suffix", CHK, '    ("dot-or-underscore", r"[._][A-Za-z0-9_]+"),',
+     '    ("dot-or-underscore", r"[.][A-Za-z0-9_]+"),'),
 ]
 PORT_OF = {"MD3": "MD3p", "MD4": "MD4p", "MD6": "MD6p", "MD7": "MD7p", "MD9": "MD9p", "MD10": "MD10p",
-           "MD11": "MD11p"}
+           "MD11": "MD11p", "MD2": "MD2p", "RM5": "RM5p", "RM12": "RM12p", "RM14": "RM14p"}
 
 # round 3's own mutants, written after the code and the suite
 AUTHOR_R3 = [
@@ -211,15 +228,13 @@ AUTHOR_R3 = [
     ("r3_range_existence_off", "C", "ok = p1 == p2 and lo < hi and len(b1) >= len(a1) and ids and not missing",
      "ok = p1 == p2 and lo < hi"),
     ("r3_range_unbounded", "C", "RANGE_MAX = 200\n", "RANGE_MAX = 10 ** 6\n"),
-    ("r3_lookalike_off", "C", "for m in lookalike.finditer(scan):", "for m in lookalike.finditer(\"\"):"),
-    ("r3_lookalike_case_sensitive", "C", '% "|".join(re.escape(p) for p in sorted(prefixes)), re.I)',
-     '% "|".join(re.escape(p) for p in sorted(prefixes)), 0)'),
-    ("r3_detached_off", "C", "for m in DETACHED_LINE.finditer(masked):", "for m in DETACHED_LINE.finditer(\"\"):"),
+    ("r3_lookalike_off", "C", '                elif k == "idlike":', '                elif False:'),
+    ("r3_lookalike_case_sensitive", "C", '"(?i:%s)" % pre', '"(?:%s)" % pre'),
+    ("r3_detached_off", "C", '                elif k == "line":', '                elif False:'),
     ("r3_detached_lines_unchecked", "C", "                ok = 1 <= a <= b <= n\n", "                ok = True\n"),
     ("r3_hash_part_ok", "C", '        if "#" in c:\n            report(False,', '        if False:\n            report(False,'),
     ("r3_qualified_owner_unchecked", "C", 'upstreams.get(rest, "").lower() == "/".join(segs[:3]).lower()', "True"),
-    ("r3_span_lower_id_ok", "C", "if lid and not lid.group(1).isupper() and lid.group(1).upper() in prefixes:",
-     "if False:"),
+    ("r3_span_lower_id_ok", "C", "                    if p != p.upper():", "                    if False:"),
     ("r3_span_tp_existence_off", "C", "                ok = canon is not None and canon.group(0) in tps\n",
      "                ok = canon is not None\n"),
     ("r3_mentions_entry_unchecked", "C", 'report(why is None, "tp mentions: item %s %s"',
@@ -235,7 +250,110 @@ AUTHOR_R3 = [
      'if names.get(base) != "upstream-path" and (base.split("/", 1)[0] in tree.tops or base in tree.fileset):'),
 ]
 
+# the round-4 reviewer's code mutants that SURVIVED its run (RM2-RM5, RM7, RM9, RM10, RM12-RM14), copied verbatim
+# from its harness r4_codemut.py; RM1, RM6, RM8 and RM11 were caught there and are not repeated
+REVIEWER_R4 = [
+    ("RM2_detached_zero_line", CHK, "                ok = 1 <= a <= b <= n", "                ok = a <= b <= n"),
+    ("RM3_quote_edge_dot", CHK, 'QUOTE_EDGE = (r"(?<![A-Za-z0-9_$])", r"(?![A-Za-z0-9_$]|\\.[A-Za-z0-9])")',
+     'QUOTE_EDGE = (r"(?<![A-Za-z0-9_$])", r"(?![A-Za-z0-9_$])")'),
+    ("RM4_section_self_prefix", CHK, "        if n == SECTION_SELF:", "        if n.startswith(SECTION_SELF):"),
+    ("RM5_lookalike_single_sep", CHK, '(?:[_ ]+[0-9]+|-[0-9]+[A-Za-z_][A-Za-z0-9_]*)',
+     '(?:[_ ][0-9]+|-[0-9]+[A-Za-z_][A-Za-z0-9_]*)'),
+    ("RM7_binding_substring", CHK, "            got = sum(1 for l in lines if l.strip() == want)",
+     "            got = sum(1 for l in lines if want in l)"),
+    ("RM9_npm_range_ok", CHK, '                (lo is None or names[path] == "upstream-path"):', '                True:'),
+    ("RM10_repo_range_ok", CHK, '                ok = lo is None and (o.lower(), n.lower()) in known_l',
+     '                ok = (o.lower(), n.lower()) in known_l'),
+    ("RM12_lookalike_prose_only", CHK, "        for m in lookalike.finditer(scan):", "        for m in lookalike.finditer(masked):"),
+    ("RM13_hash_amp_ok", CHK, '    pat = re.compile(r"(?<![A-Za-z0-9&])" + re.escape(w) + r"(?![0-9])")',
+     '    pat = re.compile(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![0-9])")'),
+    ("RM14_lookalike_underscore_suffix", CHK, '(?:[_ ]+[0-9]+|-[0-9]+[A-Za-z_][A-Za-z0-9_]*)',
+     '(?:[_ ]+[0-9]+|-[0-9]+[A-Za-z][A-Za-z0-9_]*)'),
+]
+
+# round 5's own mutants, written after the code and the suite
+AUTHOR_R5 = [
+    ("r5_fold_nfkc_off", "C", '        n = unicodedata.normalize("NFKC", c)\n', "        n = c\n"),
+    ("r5_fold_map_off", "C", "        out.append(CONFUSABLES.get(n, n))", "        out.append(n)"),
+    ("r5_bindings_unfolded", "C", '        lines = fold(desc or "").split("\\n")', '        lines = (desc or "").split("\\n")'),
+    ("r5_spans_not_tokenized", "C", '[(a + 1, fold(c), "span") for a, b, c in spans]', "[]"),
+    ("r5_clause_check_off", "C", '            ok = "(%s)" % p in bodies[n]', "            ok = True"),
+    ("r5_clauses_not_read", "C", 'm.group("clauses"))))', '""))))'),
+    ("r5_self_clauses_skipped", "C", "            if not anchor_ok:\n", "            if True:\n"),
+    ("r5_ipv4_ok", "C", '                    report(False, "%s %r is an IPv4 address', '                    report(True, "%s %r is an IPv4 address'),
+    ("r5_bare_half_ok", "C", '                        report(False, "%s range %r has a bare second half',
+     '                        report(True, "%s range %r has a bare second half'),
+    ("r5_odd_separator_ok", "C", '                    elif sep != "-" or suf is not None:', '                    elif suf is not None:'),
+    ("r5_suffix_ok", "C", '                    elif sep != "-" or suf is not None:', '                    elif sep != "-":'),
+    ("r5_span_refs_end_column", "C", "refs.append((a + 1 + tm.start(),", "refs.append((b,"),
+    ("r5_span_range_cited_as_path", "C", "                    continue  # an id range is a claim",
+     "                    pass  # an id range is a claim"),
+]
+
+
+def generated():
+    """One mutant per line of each closed list the checker builds its grammar and tokenizer from: the entry is
+    removed, so the suite must hold a case that only that alternative, word or confusable admits or refuses.
+    Returns (mutant, hint) pairs; the hint names the suite case written for that entry."""
+    text = open(FILES["C"]).read()
+    out = []
+    for block, opener in (("prose", "PROSE_ALTS = ["), ("closed", "PROSE_CLOSED_WORDS = ["),
+                          ("conf", "CONFUSABLES = {"), ("shape", "SHAPE_ALTS = ["), ("sep", "LOOKALIKE_SEPS = ["),
+                          ("suf", "LOOKALIKE_SUFFIXES = [")):
+        start = text.index(opener) + len(opener) + 1
+        end = text.index("\n]" if opener.endswith("[") else "\n}", start)
+        entries, entry = [], []
+        for line in text[start:end + 1].split("\n"):
+            if line.startswith("    ") and not line.startswith("     ") and entry:
+                entries.append(entry)
+                entry = []
+            if line.strip():
+                entry.append(line)
+        if entry:
+            entries.append(entry)
+        for e in entries:
+            old = "\n".join(e) + "\n"
+            key = re.search(r'"([^"]*)"', e[0]).group(1)
+            hint = GEN_HINTS.get((block, key)) or GEN_HINTS[block]
+            if block == "conf":
+                hint = "H%04X" % ord(key.encode().decode("unicode_escape"))
+            out.append((("gen_%s_%s" % (block, re.sub(r"[^A-Za-z0-9]+", "-", key.replace("+", "p").replace("#", "s"))), "C", old, ""), hint))
+    return out
+
+
+GEN_HINTS = {"prose": "GA", "closed": "GA", "conf": "H", "shape": "A", "sep": "A", "suf": "A",
+             ("shape", "section"): "A3", ("shape", "range"): "A10", ("shape", "ipv4"): "A5", ("shape", "hash"): "A4",
+             ("shape", "line"): "A6", ("shape", "idlike"): "A1", ("sep", "mark"): "A1", ("sep", "space"): "RM5",
+             ("suf", "dot-or-underscore"): "A11", ("suf", "letters"): "A26"}
+GENERATED = generated()
+
 HINTS = {
+    'RM2': 'RM2',
+    'RM3': 'RM3',
+    'RM4': 'RM4',
+    'RM5': 'RM5',
+    'RM7': 'RM7',
+    'RM9': 'RM9',
+    'RM10': 'RM10',
+    'RM12': 'RM12',
+    'RM13': 'RM13',
+    'RM14': 'RM14',
+    'MD2p': 'Y7',
+    'RM5p': 'RM5',
+    'RM12p': 'RM12',
+    'RM14p': 'RM14',
+    'r5_fold_nfkc_off': 'A15',
+    'r5_fold_map_off': 'H0422',
+    'r5_bindings_unfolded': 'A14',
+    'r5_spans_not_tokenized': 'A3',
+    'r5_clause_check_off': 'A8',
+    'r5_clauses_not_read': 'A8',
+    'r5_ipv4_ok': 'A5',
+    'r5_bare_half_ok': 'A10',
+    'r5_odd_separator_ok': 'A1',
+    'r5_suffix_ok': 'A11',
+    'r5_span_refs_end_column': 'A7',
+    'r5_self_clauses_skipped': 'A8',
     'cmp_skip': 'T3a',
     'cmp_whitespace_blind': 'T3a',
     'cmp_first_200_bytes': 'T3d',
@@ -363,10 +481,12 @@ def one(parent, use_hints, kind, name, which, old, new):
         p = os.path.join(tdir, os.path.basename(FILES[which]))
         text = open(p).read()
         if text.count(old) != 1:
-            return kind, name, "NEEDLE-ABSENT" if kind == "reviewer" and text.count(old) == 0 else "STALE", \
+            return kind, name, "NEEDLE-ABSENT" if kind.startswith("reviewer") and text.count(old) == 0 else "STALE", \
                 "mutation text found %d times" % text.count(old)
         open(p, "w").write(text.replace(old, new))
-        hint = HINTS.get(name.split("_", 1)[0] if kind in ("reviewer", "port") else name)
+        hint = HINTS.get(name.split("_", 1)[0] if kind.startswith("reviewer") or kind == "port" else name)
+        if kind == "generated":
+            hint = dict((m[0], h) for m, h in GENERATED)[name]
         if use_hints and hint:
             rc, fails, summary = suite(tdir, parent, hint + " ")
             if rc != 0 and fails:
@@ -401,7 +521,9 @@ def main():
     for p, h in before.items():
         print("%s sha256=%s" % (os.path.relpath(p, REPO), h))
     todo = [("author",) + m for m in AUTHOR] + [("reviewer",) + m for m in REVIEWER] + \
-        [("port",) + m for m in PORTS] + [("author-r3",) + m for m in AUTHOR_R3]
+        [("port",) + m for m in PORTS] + [("author-r3",) + m for m in AUTHOR_R3] + \
+        [("reviewer-r4",) + m for m in REVIEWER_R4] + [("author-r5",) + m for m in AUTHOR_R5] + \
+        [("generated",) + m for m, _ in GENERATED]
     todo = [m for m in todo if a.k in m[1]]
     with tempfile.TemporaryDirectory(prefix="tp_register_mutations_") as parent:
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.j)) as ex:

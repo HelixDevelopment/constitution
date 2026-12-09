@@ -16,6 +16,7 @@
 # field contribution_base_commit = contribution base commit
 # field fork_url = fork URL
 # field pinned_fork_commit = pinned fork commit
+# field fix_commits = fix commits
 # field item_id = tracked item id
 # field upstream_ref = upstream issue, pull-request, review or patch URL (or `prepared`)
 # field lifecycle_state = lifecycle state
@@ -26,4 +27,4 @@
 # field return_basis = return basis
 # field evidence_path = the evidence path
 # field evidence_sha256 = its sha256 for clauses (B)(7) and (D)(3)
-dependency	pin_mechanism	upstream_url	upstream_base_commit	contribution_channel	contribution_base_commit	fork_url	pinned_fork_commit	item_id	upstream_ref	lifecycle_state	contribution_state	contribution_state_readback_at	expiry	return_trigger	return_basis	evidence_path	evidence_sha256
+dependency	pin_mechanism	upstream_url	upstream_base_commit	contribution_channel	contribution_base_commit	fork_url	pinned_fork_commit	fix_commits	item_id	upstream_ref	lifecycle_state	contribution_state	contribution_state_readback_at	expiry	return_trigger	return_basis	evidence_path	evidence_sha256

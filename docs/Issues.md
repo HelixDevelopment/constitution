@@ -7393,6 +7393,8 @@ An operator decision is recorded: either an upstream offer of an env/config over
 
 **Register row:** TP-01 in `docs/third_party/upstream_fork_register.md`
 
+Correction (2026-12-09, review finding F7): the statement above that the file has 5 process.env reads, none for the base URL, is UNCONFIRMED: the five read sites were not recorded with their lines, so that no environment read sets the base URL is not shown. The hardcoded value at index.ts:3102 stands as recorded.
+
 ## CON-2003 — pi-multi-account rejectDuplicateLogin keys Anthropic and Kimi logins by a hash of the access token, so one subscription logged in twice is not detected
 
 **Status:** Queued
@@ -7405,6 +7407,8 @@ Sarrius/pi-multi-account v1.29.0 builds the duplicate-login identity as tok:hash
 Sarrius/pi-multi-account (MIT); project side: the pi-msub extension
 
 **Register row:** TP-02 in `docs/third_party/upstream_fork_register.md`
+
+Correction (2026-12-09, review finding F7): rejectDuplicateLogin is defined at index.ts:2459; that it compares the tok:hash12 identity built at index.ts:2432 is UNCONFIRMED (the call path between the two lines was not recorded). The title states that reading and carries the same caveat.
 
 ## CON-2004 — ory/lumen `lumen stdio` exits 1 with 'server is closing: EOF' when stdin reaches EOF before the initialize reply, so Claude Code shows 'lumen exited with status 1'
 

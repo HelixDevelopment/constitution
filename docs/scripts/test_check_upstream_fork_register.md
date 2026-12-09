@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T22:37:00Z |
+| Last modified | 2026-12-09T03:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,7 +43,7 @@ bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh -k T11 --
 
 ## Cases
 
-About 295 results (whole-suite run), in groups:
+352 results (whole-suite run, round 5), in groups:
 
 - G: the golden copy is PASS-OFFLINE (exit 3, never 0); the anchor section absent, or `--anchor` naming a
   missing file, is BLIND; a new real citation passes with a regenerated manifest and fails without one.
@@ -122,6 +122,15 @@ About 295 results (whole-suite run), in groups:
   line range and a detached `:N` after an upstream-path pass unchecked; an unknown lower-case prefix
   passes; a row number in words passes; by design a TP look-alike, `e.g.` and `HTTP/2` inside a code span
   are refused.
+- R5 (round 5, the structural tokenizer): RM2-RM14 one witness case per round-4 reviewer mutant;
+  A1-A27 the round-4 attacks written as cases (ranges, sections with clauses, look-alikes with odd
+  separators and suffixes, IPv4, `#N`, detached `:N`, all in prose and in code spans); one H case per
+  folded confusable (Cyrillic and fullwidth letters) and H0, a golden-FALSE for a correct canonical id;
+  GA, one golden-FALSE paragraph holding every admitted prose shape; G5, G8-G11 golden-FALSE controls
+  (`C#`, `TCP/IP`, existing clauses, an existing range and section in code spans, a possessive id);
+  Y20 a slash pair outside the closed word list fails. The anchor fixture's rule paragraph carries the
+  clauses (A)(2), (A)(3), (B) and (E) the clause check reads, and the fork TSV fixture carries the
+  `fix_commits` column.
 - F7: a `--db` directory name holding `#`, `?` or `%41` opens that file and creates no stray file.
 - U: an unknown option and a removed option are usage errors (64); an unknown option or a bad value
   carrying an absolute path is printed through the sink.
@@ -138,6 +147,8 @@ About 295 results (whole-suite run), in groups:
 - Paired mutation run: `docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py` (each checker
   or renderer mutant must make this suite fail; an equivalent mutant is replaced, never counted; it holds
   the author's sets, the round-2 reviewer's MD1-MD13 and MR7-MR11 verbatim, and a port for every reviewer
-  needle the round-3 replacement removed).
+  needle the round-3 replacement removed; round 5 adds the round-4 reviewer's RM2-RM5, RM7, RM9, RM10,
+  RM12-RM14 verbatim with ports for the absent needles, the author's round-5 set and one generated
+  mutant per entry of each closed list the tokenizer and the prose grammar are built from).
 - RED and GREEN records: `docs/qa/third_party_register_2026_12_07/runs_structural/` (each names the suite
   and checker sha256 it was taken with).

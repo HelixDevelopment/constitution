@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T22:37:00Z |
+| Last modified | 2026-12-09T00:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -84,22 +84,35 @@ the current directory).
    `tp.x1` and `tpl.Execute` are legal there. Every other `ABC-123` token, in prose and in code spans,
    must be an item of the database or an old id of `id_mapping.tsv`. A lower-case token with one of those
    prefixes (`tp-01`, `con-424242`) fails in prose and in a code span, and an id look-alike of a known
-   prefix (`CON-424242a`, `CON_424242`, `CON 424242`, `tp_01`, any case) fails.
+   prefix fails in prose and in a code span: any case, a separator of `-`, `_`, `.` or `'` with optional
+   spaces around it or spaces alone, and an optional suffix of `.` or `_` and word characters or of
+   letters (`CON-424242a`, `CON_424242`, `CON 424242`, `CON.424242`, `CON - 424242`, `CON-2002.1`,
+   `CON-2002_x`, `tp_01`).
+   One claim tokenizer reads every free-text claim: section numbers with their clauses, id ranges, IPv4
+   addresses, `#N`, detached `:N` and id look-alikes are one regular expression, applied identically to
+   the prose of a line and to the content of each code span, after folding (NFKC one character at a time,
+   then the Cyrillic and Greek look-alikes of `T`, `P`, `O`, `I` and `l`). Item descriptions are folded
+   the same way before the TP binding check.
 6. Prose words (default deny): on every line outside code spans and link targets, the lines of the
    generated blocks included, `&` and `@` fail, and every word must fully match a closed grammar: a plain
    or hyphenated word or a version of at most three parts (`round-1`, `v1.6.7`, `Apache-2.0`,
    `v1.6.7-rc1`), an id range `X..Y`, `#N`, `:N` or `:N-M`, `~N%`, an ISO timestamp, a clock time, a
    section number, an `--option`, a heading or list marker, a table rule, a number with thousands commas
    or a factor (`1,231`, `3.5x`), a fraction (`1/2`), `HTTP/<digit>`, an abbreviation of single letters
-   (`e.g.`, `i.e.`), or one of `and/or`, `Node.js`, `ASP.NET`, `C++`. Anything else (a path, URL, host
+   (`e.g.`, `i.e.`), or one of the closed words `and/or`, `TCP/IP`, `I/O`, `read/write`, `input/output`,
+   `client/server`, `Node.js`, `ASP.NET`, `C++`, `C#`. Each alternative and each closed word is one source
+   line, proven by a generated mutant. Anything else (a path, URL, host
    name, IPv4 address, file name, HTML character reference, symbol, a `~` word) fails and belongs in a
    code span. A prose word with `.` or `/` that names a tracked file or a path segment of this repository
    fails: cite it in a code span.
    Free-text claims (closed grammar): an id range names two ids of one prefix, ascending, at most 200
    apart, every one existing; a detached `:N` or `:N-M` must follow, on the same line, a citation of one
    repository file and lie within its lines (after an upstream file it is accepted and not checked); a
-   `#N` must be quoted (not followed by a digit) in a file the register cites; a section number must
-   name a heading of the anchor file (§11.4.305 itself excepted: its absence is the anchor BLIND).
+   `#N` must be quoted (not followed by a digit, not preceded by a letter, a digit or `&`) in a file the
+   register cites; a section number must name a heading of the anchor file (§11.4.305 itself excepted: its
+   absence is the anchor BLIND), and each clause written after it (`(A)(2)`) must occur in the text of
+   that section (for §11.4.305 only when its clause (F) was read); a range whose second id has no prefix
+   (`TP-01..99`) and an IPv4 address fail.
    Citations: a code span word holding `://` or a path shape (`/`, `@`, `github.com`, a dot before a
    letter) is a citation (a span with spaces is a list of tokens). A name that is a path of this
    repository once any `:N`, `:N-M` or `#...` part is removed is always judged as that path: a tracked
@@ -160,11 +173,15 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
   github-repo names online); that it is quoted in a cited file proves only that the name occurs there. A
   link fragment into another file is not checked. A code span word without a path shape (`runStdio`,
   `EOF`) is not a citation and is not checked.
-- Named limits, each pinned by a test (L1-L5b): an upstream-path's line range and a detached `:N` after
+- Named limits, each pinned by a test (L1-L8): an upstream-path's line range and a detached `:N` after
   an upstream-path are not checked (L1, L1b); an id with an unknown lower-case prefix (`zzq-424242`)
-  passes (L2); a row number spelled out in words passes (L3). By design, a TP look-alike inside a code
-  span is refused (L4), and `e.g.` and `HTTP/2` written inside a code span are refused (L5, L5b): write
-  them in prose, where they are legal.
+  passes (L2); a row number spelled out in words passes (L3); an id look-alike with no separator
+  (`CON424242`) passes (L6); a clause is checked by the literal presence of `(X)` in its section's text,
+  so `(A)(2)` is not proven to be clause (2) of clause (A) (L7); only the listed confusables are folded
+  (L8). By design, a TP look-alike inside a code span is refused (L4), and `e.g.` and `HTTP/2` written
+  inside a code span are refused (L5, L5b): write them in prose, where they are legal.
+- The fork TSV maps `fix_commits` to the anchor phrase "fix commits"; an anchor text without that phrase
+  (an earlier §11.4.305 draft) fails the mapping. The TSV follows the anchor it lands with.
 - Output written by the Python interpreter itself before the script starts (for example a syntax error
   in the script) does not pass through the sink.
 - The redaction sink rewrites absolute paths by a character class; a path holding spaces is cut at the
@@ -172,6 +189,18 @@ the home directory becomes `<HOME>`, and any other absolute path becomes `<abs>/
   of path names.
 - The database is opened read-only (SQLite URI `mode=ro`, the path percent-encoded so `#`, `?` and `%`
   in a directory name cannot change the URI).
+
+## Changed claims (revision 7)
+
+- One claim tokenizer replaces the separate look-alike, detached `:N`, range, `#N` and section readers;
+  it runs on code spans as well as prose, so `§11.4.999`, `#999999`, `10.9.8.7`, `TP-01..99` and
+  `` `file :99999` `` inside a code span now fail.
+- Look-alikes with `.`, `'`, a spaced `-`, or a `.N` or `_x` suffix fail (`CON.424242`, `CON'424242`,
+  `CON - 424242`, `CON-2002.1`, `CON-2002_x`).
+- Clauses after a section number are checked against the text of that section.
+- Item descriptions are folded (NFKC and Cyrillic or Greek look-alikes) before the binding check.
+- New legal prose words: `TCP/IP`, `I/O`, `read/write`, `input/output`, `client/server`, `C#`.
+- The fork TSV gains the column `fix_commits` (anchor phrase "fix commits").
 
 ## Changed claims (revision 6)
 

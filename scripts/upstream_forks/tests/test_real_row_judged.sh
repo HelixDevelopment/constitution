@@ -119,8 +119,8 @@ def build(name, anchor="present", checker_double=None):
         para = "Section 11.4.305 is cited here: §11.4.305 lands later.\n\n" + para
     suite.copy_slice(SOURCE, g)
     if anchor != "missing":
-        w(g, "Constitution.md", "# Fixture\n\n%s%s\n\n**(A) Rule.** text\n\n%s\n\n### §11.4.306 — next\n"
-          % (others, head, para))
+        w(g, "Constitution.md", "# Fixture\n\n%s%s\n\n%s\n\n%s\n\n### §11.4.306 — next\n"
+          % (others, head, suite.RULE_A, para))
     os.makedirs(os.path.join(g, "scripts/upstream_forks/tests"), exist_ok=True)
     shutil.copy2(CHECKER, os.path.join(g, "scripts/upstream_forks/check_upstream_fork_register.py"))
     shutil.copy2(os.path.join(os.path.dirname(os.path.abspath(CHECKER)), "render_register.py"),

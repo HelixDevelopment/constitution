@@ -74,14 +74,18 @@ ANCHOR_F = (
     "Return trigger: `upstream-main-contains-fix` / `mainstream-release-contains-fix`. Return basis: "
     "`our-change-merged` / `fixed-upstream-differently`. Fork-register row fields, at minimum: dependency name, "
     "pin mechanism, upstream URL, upstream base commit, contribution channel, contribution base commit, fork URL, "
-    "pinned fork commit, tracked item id, upstream issue, pull-request, review or patch URL "
+    "pinned fork commit, fix commits, tracked item id, upstream issue, pull-request, review or patch URL "
     "(or `prepared`), lifecycle state, contribution state with its read-back time, expiry, return trigger, return basis, "
     "and the evidence path with its sha256 for clauses (B)(7) and (D)(3).")
 # headings of the other sections the register names (the checker resolves every section number it reads)
-OTHER_HEADS = "".join("### §11.4.%s — fixture heading\n\ntext\n\n" % n for n in ("35", "66", "270", "292", "294", "302"))
+# each body carries clause (B), which the register names for 11.4.292 and 11.4.302 (the checker reads every
+# '(X)' after a section number in that section's text)
+OTHER_HEADS = "".join("### §11.4.%s — fixture heading\n\ntext (B)\n\n" % n for n in ("35", "66", "270", "292", "294", "302"))
+# clause (A) of the fixture anchor names the clauses (2), (3), (B) and (E) the register cites for 11.4.305
+RULE_A = "**(A) Rule.** text (2) (3); (B) text; (E) text"
 ANCHOR = ("# Fixture constitution\n\n" + OTHER_HEADS + "### §11.4.304 — previous anchor\n\ntext\n\n"
           "### §11.4.305 — fixture anchor\n\n"
-          "**(A) Rule.** text\n\n" + ANCHOR_F + "\n\n**(G) Next.** text\n\n### §11.4.306 — next\n")
+          + RULE_A + "\n\n" + ANCHOR_F + "\n\n**(G) Next.** text\n\n### §11.4.306 — next\n")
 FORBIDDEN_GIT = ("fetch", "pull", "clone", "push")
 
 
@@ -459,6 +463,7 @@ def cases(s):
 
     cases_r2(s, P, R)
     cases_r3(s, P)
+    cases_r5(s, P)
 
     # usage
     s.case("U1 unknown option is a usage error", None, 64, args=("--zz-unknown",))
@@ -480,7 +485,7 @@ RENDERER = os.path.join(os.path.dirname(CHECKER), "render_register.py")
 TSV_ROW = dict(dependency="pi-multi-account", pin_mechanism="git-submodule",
                upstream_url="https://github.com/Sarrius/pi-multi-account", upstream_base_commit="abc",
                contribution_channel="fork-pull-request", contribution_base_commit="abc", fork_url="-",
-               pinned_fork_commit="abc", item_id="CON-2002", upstream_ref="prepared", lifecycle_state="forked",
+               pinned_fork_commit="abc", fix_commits="abc", item_id="CON-2002", upstream_ref="prepared", lifecycle_state="forked",
                contribution_state="open", contribution_state_readback_at="2026-12-08", expiry="-", return_trigger="-",
                return_basis="-", evidence_path="-", evidence_sha256="-")
 
@@ -1066,6 +1071,130 @@ def sums_units(s):
     open(os.path.join(d, mod.SUMS), "w").write(good + "zz this is not a checksum line\n")
     rc1, _ = mod.run_sums(exe, d, 20)
     s.result("T11u an improperly formatted line fails under --strict", rc1 != 0, "exit %d" % rc1)
+
+
+
+
+# ---- review round 4 of the structural vehicle: the reviewer's surviving code mutants (RM2-RM14), its attack
+# inputs (A1-A20), its golden-FALSE inputs (G5, G8) and the round-5 structural tokenizer ----------------------
+# Each RM case is the witness input of the reviewer's r4_equiv.py (tip FAIL, mutant PASS), adopted verbatim.
+CONFUSABLE_CASES = (  # (code point, role): the character stands in for that letter of a TP token
+    ("Т", "T"), ("т", "t"), ("Τ", "T"), ("τ", "t"),
+    ("Р", "P"), ("р", "p"), ("Ρ", "P"), ("ρ", "p"),
+    ("О", "O"), ("о", "O"), ("Ο", "O"), ("ο", "O"),
+    ("І", "O"), ("Ι", "O"), ("Ӏ", "O"), ("ӏ", "O"),
+)
+
+
+def cases_r5(s, P):
+    def declare(*rows):
+        return lambda d: s.append(d, EXTN, "".join("\t".join(r) + "\n" for r in rows))
+
+    def both(*fs):
+        def f(d):
+            for g in fs:
+                g(d)
+        return f
+
+    def probe(text):
+        def f(d):
+            open(os.path.join(d, PROBE), "w").write(text)
+            s.prose(d, "Probe evidence: `%s`." % PROBE)
+            sh("git", "add", "-A", cwd=d)
+            s.remanifest(d)
+        return f
+
+    def desc_add(item, line):
+        return lambda d: s.db(d, "update items set description = description || ? where atm_id=?", "\n" + line, item)
+
+    big = EV + "/pi_multi_account_upstream.txt"
+
+    def embed_binding(d):  # the reviewer's RM7 input: the binding line kept, but after 'Note: ' on its line
+        c = sqlite3.connect(os.path.join(d, DB))
+        want = "**Register row:** TP-01 in `%s`" % REG
+        desc = c.execute("select description from items where atm_id='CON-2002'").fetchone()[0]
+        c.execute("update items set description=? where atm_id='CON-2002'", (desc.replace(want, "Note: " + want),))
+        c.commit()
+        c.close()
+
+    # RM survivors of review round 4, each with its witness input
+    s.case("RM2 detached ':0' after a repository file citation fails", P("See `%s` (also :0)." % big), 1,
+           "is not a range 1 <= a <= b")
+    s.case("RM3 a code-term quoted only as the prefix of a dotted name is not quoted",
+           both(declare(("tpl.Exec", "code-term", LUMEN)), P("It calls `tpl.Exec`."), probe("tpl.Exec.Run\n")), 1,
+           "not quoted in any file the register cites")
+    s.case("RM4 section '§11.4.3050' (the anchor's own number as a prefix) fails", P("Required by §11.4.3050 here."),
+           1, "section 11.4.3050 names no heading")
+    s.case("RM5 look-alike with two spaces 'CON  424242' fails", P("Related item CON  424242 here."), 1,
+           "looks like an item or TP id")
+    s.case("RM7 a binding line that is not a whole line of the description fails", embed_binding, 1,
+           "holds its binding line exactly once (found it 0 times)")
+    s.case("RM9 an npm-package with a line range `@pi-plugins/no-spinner:5` fails",
+           P("See `@pi-plugins/no-spinner:5` here."), 1, "is not a tracked path, a known repository")
+    s.case("RM10 a known repository with a line range `github.com/ory/lumen:5` fails",
+           P("See `github.com/ory/lumen:5` here."), 1, "is not a known github.com/OWNER/REPO")
+    s.case("RM12 look-alike inside a code span `CON 424242` fails", P("Related item `CON 424242` here."), 1,
+           "looks like an item or TP id")
+    s.case("RM13 '#999999' quoted only inside a character reference '&#999999;' is not quoted",
+           both(P("Fixed upstream by #999999 here."), probe("entity &#999999; only\n")), 1, "#999999 is not quoted")
+    s.case("RM14 look-alike with an underscore suffix 'CON-2002_x' fails", P("Related item CON-2002_x here."), 1,
+           "looks like an item or TP id")
+
+    # the reviewer's attack inputs (r4_attack.py), each a refusal now; one claim tokenizer for prose and spans
+    for name, text, needle in (
+            ("A1 'CON.424242'", "Related item CON.424242 here.", "looks like an item or TP id"),
+            ("A2 \"CON'424242\"", "Related item CON'424242 here.", "looks like an item or TP id"),
+            ("A3 `§11.4.999` in a code span", "Required by `§11.4.999` here.", "section 11.4.999 names no heading"),
+            ("A4 `#999999` in a code span", "Fixed upstream by `#999999` here.", "#999999 is not quoted"),
+            ("A5 `10.9.8.7` in a code span", "The host `10.9.8.7` answered.", "is an IPv4 address"),
+            ("A6 detached `:99999` as its own code span", "See `%s` `:99999` here." % big, "is not a range 1 <= a <= b"),
+            ("A7 detached ':99999' inside the citation's code span", "See `%s :99999` here." % big,
+             "is not a range 1 <= a <= b"),
+            ("A8 clause §11.4.305(Z) of the anchor", "Required by §11.4.305(Z) here.", "clause (Z)"),
+            ("A9 clause §11.4.66(ZZ) of another section", "Required by §11.4.66(ZZ) here.", "clause (ZZ)"),
+            ("A10 `TP-01..99` in a code span", "Rows `TP-01..99` are open.", "bare second half"),
+            ("A11 'CON-2002.1'", "See item CON-2002.1 here.", "looks like an item or TP id"),
+            ("A12 'TP-01.5'", "See row TP-01.5 here.", "looks like an item or TP id"),
+            ("A19 'CON - 424242'", "Related item CON - 424242 here.", "looks like an item or TP id"),
+            ("A20 'con.424242'", "Related item con.424242 here.", "looks like an item or TP id"),
+            ("A21 `con.424242` in a code span", "Related item `con.424242` here.", "looks like an item or TP id"),
+            ("A22 range `CON-2002..CON-999999` in a code span", "Items `CON-2002..CON-2099` are open.",
+             "range CON-2002..CON-2099"),
+            ("A23 lower-case range in a code span", "Items `con-2002..con-2005` are open.", "range con-2002..con-2005"),
+            ("A24 detached ':0' in a code span", "See `%s` `:0` here." % big, "is not a range 1 <= a <= b"),
+            ("A26 'CON-2002abc' (letter suffix)", "See item CON-2002abc here.", "looks like an item or TP id"),
+            ("A27 'CON_424242' (underscore separator)", "Related item CON_424242 here.", "looks like an item or TP id"),
+            ("A25 '#999999' in link text", "See [#999999](#5-recommendation) here.", "#999999 is not quoted")):
+        s.case(name + " fails", P(text), 1, needle)
+    for name, line in (("A14 Cyrillic 'ТР-01'", "Row ТР-01 of the register."),
+                       ("A15 fullwidth 'ＴＰ-01'", "Row ＴＰ-01 of the register.")):
+        s.case(name + " in an unlisted item fails", desc_add("CON-2013", line), 1, "names a row of this register")
+    # one case per confusable entry of the checker: the character alone makes the token a TP token
+    for cp, role in CONFUSABLE_CASES:
+        token = {"T": cp + "P-01", "t": cp + "p-01", "P": "T" + cp + "-01", "p": "t" + cp + "-01",
+                 "O": "TP" + cp + "x"}[role]
+        s.case("H%04X confusable U+%04X in an unlisted item fails" % (ord(cp), ord(cp)),
+               desc_add("CON-2013", "Row %s of the register." % token), 1, "names a row of this register")
+    s.case("H0 golden-FALSE: an unlisted item with a non-confusable non-ASCII word passes",
+           desc_add("CON-2013", "Row ЖЖ-01 of the register."), 3, "VERDICT: PASS-OFFLINE")
+
+    # golden-FALSE: every prose alternative and every closed word, in one paragraph (each alternative's
+    # removal by the generated mutants makes this case fail)
+    s.case("GA golden-FALSE: one word of every prose alternative passes",
+           P("Words v1.6.7's, ## --, ranges TP-02..TP-04, issue #1567, after `%s` at :2, ~40%%, 12.5%%, "
+             "2026-12-08T22:30:00Z, §11.4.35, --offline, 2 + 2 - 1, e.g. this, 1/2, HTTP/2, 1,231, 3.5x, 12:30, "
+             "v1.6.7-rc1, and/or, TCP/IP, I/O, read/write, input/output, client/server, Node.js, ASP.NET, "
+             "C++ and C# all pass." % big), 3, "VERDICT: PASS-OFFLINE")
+    s.case("G5 golden-FALSE: 'C#' in prose passes", P("The C# client is unrelated."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("G8 golden-FALSE: 'TCP/IP' in prose passes", P("The TCP/IP stack is fine."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("G9 golden-FALSE: clauses §11.4.305(A)(3) and §11.4.66(B) that exist pass",
+           P("See §11.4.305(A)(3) and §11.4.66(B) here."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("G10 golden-FALSE: an existing range and section in code spans pass",
+           P("Rows `TP-02..TP-04` under `§11.4.35` hold."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("G11 golden-FALSE: `CON-2002's` and 'CON-2002.' at a sentence end pass",
+           P("The `CON-2002` item is CON-2002."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("Y20 a slash pair outside the closed list fails ('docs/zz' in prose)", P("See docs/zz here."), 1,
+           "prose word grammar")
 
 
 def main():

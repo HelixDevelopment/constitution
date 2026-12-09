@@ -26,14 +26,25 @@ Purpose
     * item ids: every [A-Z][A-Z0-9]+-<digits> token, in prose and in code spans, is a TP id, an item of
       the database, or an old id in id_mapping.tsv; a lower-case token whose upper-case prefix is one of
       those prefixes (tp-01, con-424242) FAILs in prose and in a code span; an id look-alike of a known
-      prefix (CON-424242a, CON_424242, CON 424242, tp_01; any case) FAILs;
+      prefix (any case; a separator of '-', '_', '.', "'" with optional spaces around it, or spaces
+      alone; an optional suffix of '.' or '_' and word characters, or of letters), such as CON-424242a,
+      CON_424242, CON 424242, CON.424242, CON - 424242, CON-2002.1, CON-2002_x and tp_01, FAILs in
+      prose and in a code span;
+    * one claim tokenizer: the shapes below (SHAPE_ALTS: section number with its clauses, id range,
+      IPv4 address, #N, detached :N, id look-alike) are read by ONE regular expression, applied
+      identically to the prose of a line (code spans and link targets blanked) and to the content of each
+      code span, after fold(): NFKC one character at a time, then a map of the Cyrillic and Greek
+      look-alikes of T, P, O, I and l (CONFUSABLES). Item descriptions are folded the same way before
+      the TP binding check, so a Cyrillic or fullwidth TP is a TP;
     * prose words (default deny): on every line outside code spans and link targets, the lines of the
       generated blocks included, '&' and '@' FAIL, and every word must fully match the closed prose word
       grammar: a plain or hyphenated word or a version of at most three parts (round-1, v1.6.7,
       Apache-2.0, v1.6.7-rc1), an id range X..Y, #N, :N or :N-M, ~N%, an ISO timestamp, a clock time, a
       section number (section-sign form), an --option, a heading or list marker, a table rule, a number
       with thousands commas or a factor (1,231, 3.5x), a fraction (1/2), HTTP/<digit>, an abbreviation of
-      single letters (e.g, i.e) or one of and/or, Node.js, ASP.NET, C++. Anything else (a path, URL, host
+      single letters (e.g, i.e) or one of the closed words and/or, TCP/IP, I/O, read/write,
+      input/output, client/server, Node.js, ASP.NET, C++, C#. Each alternative (PROSE_ALTS) and each closed
+      word is one line of the source, proven by a generated mutant. Anything else (a path, URL, host
       name, IPv4 address, file name, character reference, symbol, '~' word) FAILs and belongs in a code
       span. A prose word with '.' or '/' that names a tracked file or a path segment of this repository
       FAILs (cite it in a code span);
@@ -41,8 +52,11 @@ Purpose
       apart, every id existing; a detached :N or :N-M names a line range 1 <= a <= b <= lines of the
       nearest citation earlier on the same line, which must be one repository file (no citation, or any
       other citation there, FAILs; a declared upstream file there is accepted, its lines unchecked); a #N
-      is quoted, as #N not followed by a digit, in a file the register cites; a section number names a
-      heading of the anchor file (section 11.4.305 itself excepted: its absence is the anchor BLIND);
+      is quoted, as #N not followed by a digit and not preceded by a letter, digit or '&', in a file the
+      register cites; a section number names a heading of the anchor file (section 11.4.305 itself
+      excepted: its absence is the anchor BLIND), and each clause written after it, (A)(2) and the like,
+      occurs as '(A)' and '(2)' in the text of that section (for 11.4.305 only when its clause (F) was
+      read); an id range in which the second id has no prefix (TP-01..99) and an IPv4 address FAIL;
     * citations: a code span word holding '://' or a path shape ('/', '@', 'github.com', a dot before a
       letter) is a citation. A name that is a path of this repository once any :N, :N-M or #... part is
       removed is always judged as that path: a tracked file, a tracked directory ending '/', or a glob,
@@ -106,9 +120,16 @@ Limits (stated, not closed; each pinned by a test of the suite)
   names online); its quoting in a cited file proves only that the name occurs there. A link fragment
   into another file is not checked. L1: an upstream-path's line range, and a detached :N after an
   upstream-path, are not checked (its lines are not in this repository). L2: an id with an unknown
-  lower-case prefix (zzq-424242) passes. L3: a row number spelled out in words passes. By design
-  (refusals, not limits): L4 a TP look-alike inside a code span is refused, and L5 'e.g.' and 'HTTP/2'
-  written inside a code span are refused (write them in prose).
+  lower-case prefix (zzq-424242) passes. L3: a row number spelled out in words passes. L6: an id
+  look-alike with no separator at all (CON424242) passes. L7: a clause is checked by the literal
+  presence of '(X)' anywhere in the text of its section, so a nested clause ((A)(2)) is not proven to be
+  clause (2) of clause (A). L8: fold() maps only the listed confusables; another script's look-alike of
+  T or P (and every look-alike of other letters) is not folded. By design (refusals, not limits): L4 a
+  TP look-alike inside a code span is refused, L5 'e.g.' written inside a code span is refused and L5b
+  'HTTP/2' written inside a code span is refused (write them in prose).
+  The fork TSV maps one column to each phrase of the clause (F) row-field list, fix_commits to 'fix
+  commits' included; an anchor whose list lacks a phrase the TSV maps (an earlier text without 'fix
+  commits') FAILs that mapping: the TSV follows the anchor text it lands with.
 
 Side-effects
   none: reads files, the database (read-only URI), `git ls-files`, runs sha256sum in a temporary
@@ -135,6 +156,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_register as rr  # noqa: E402
@@ -191,26 +213,125 @@ FIELD_LINE = re.compile(r"^#\s*field\s+([a-z0-9_]+)\s*=\s*(.+?)\s*$")
 TP_SPAN = re.compile(r"(?<![A-Za-z0-9_$])(?:T[^A-Za-z0-9\n]*P[^A-Za-z0-9\n]*[0-9OoIl|]"
                      r"|[Tt][^A-Za-z0-9\s]*[Pp][^A-Za-z0-9\s]*-[^A-Za-z0-9\s]*[0-9OoIl|])")
 # the prose word grammar (default-deny): outside code spans and link targets every word, after removing
-# ( ) [ ] " * and stripping a leading ' _ and trailing . , ; : ! ? ' _, must be one of these shapes
-PROSE_WORD = re.compile(
-    r"(?:[A-Za-z0-9]+(?:[-'_][A-Za-z0-9]+)*(?:\.[0-9]+){0,2}(?:'s)?"  # word, hyphenated word, version
-    # 'v1.6.7', 'Apache-2.0', possessive 'v1.6.7's'; at most three numeric parts, so '10.9.8.7' is refused
-    r"|[A-Z][A-Z0-9]+-[0-9]+\.\.[A-Z][A-Z0-9]+-[0-9]+"  # id range 'TP-01..TP-09' (every id must exist)
-    r"|#[0-9]+|:[0-9]+(?:-[0-9]+)?|~?[0-9]+(?:\.[0-9]+)?%"  # '#1567' (quoted in a cited file), ':2459'
-    # (after a file citation on the same line), '40%', '~40%'
-    r"|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"  # timestamp
-    r"|§[0-9]+(?:\.[0-9]+)*[A-Z0-9]*"  # section mark '§11.4.305(A)(3)' (parentheses removed), resolved
-    r"|--[a-z][a-z0-9-]*|#{1,6}|[-+]|[|:-]+"  # option '--mcp', heading marks, list marks, table rules
-    r"|[a-z](?:\.[a-z])+|[0-9]+/[0-9]+|HTTP/[0-9](?:\.[0-9])?|[0-9]{1,3}(?:,[0-9]{3})+"  # 'e.g', '1/2', 'HTTP/2', '1,231'
-    r"|[0-9]+(?:\.[0-9]+)?x|(?:[01]?[0-9]|2[0-3]):[0-5][0-9]"  # '3.5x', '12:30'
-    r"|v[0-9]+(?:\.[0-9]+){1,2}-(?:rc|alpha|beta|pre)[0-9]*"  # 'v1.6.7-rc1'
-    r"|and/or|Node\.js|ASP\.NET|C\+\+)")  # the closed list of plain words with '/', '.' or '+'
+# ( ) [ ] " * and stripping a leading ' _ and trailing . , ; : ! ? ' _, must fully match one of these named
+# alternatives. Each alternative is on its own line: the paired mutation run removes each line in turn and
+# the suite must fail (a case depends on every alternative); the same holds for each closed word.
+PROSE_CLOSED_WORDS = [
+    "and/or",
+    "TCP/IP",
+    "I/O",
+    "read/write",
+    "input/output",
+    "client/server",
+    "Node.js",
+    "ASP.NET",
+    "C++",
+    "C#",
+]
+PROSE_ALTS = [
+    ("word", r"[A-Za-z0-9]+(?:[-'_][A-Za-z0-9]+)*(?:\.[0-9]+){0,2}(?:'s)?"),  # word, version 'v1.6.7', "v1.6.7's"
+    ("id-range", r"[A-Z][A-Z0-9]+-[0-9]+\.\.[A-Z][A-Z0-9]+-[0-9]+"),  # 'TP-01..TP-09' (every id must exist)
+    ("issue", r"#[0-9]+"),  # '#1567' (quoted in a cited file)
+    ("line", r":[0-9]+(?:-[0-9]+)?"),  # ':2459' (after a file citation on the same line)
+    ("percent", r"~?[0-9]+(?:\.[0-9]+)?%"),  # '40%', '~40%', '12.5%'
+    ("timestamp", r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"),
+    ("section", r"§[0-9]+(?:\.[0-9]+)*[A-Z0-9]*"),  # '§11.4.305(A)(3)' (parentheses removed), resolved
+    ("option", r"--[a-z][a-z0-9-]*"),  # '--mcp'
+    ("heading-mark", r"#{1,6}"),
+    ("list-mark", r"[-+]"),
+    ("table-rule", r"[|:-]+"),
+    ("abbreviation", r"[a-z](?:\.[a-z])+"),  # 'e.g', 'i.e'
+    ("fraction", r"[0-9]+/[0-9]+"),  # '1/2'
+    ("http-version", r"HTTP/[0-9](?:\.[0-9])?"),  # 'HTTP/2'
+    ("thousands", r"[0-9]{1,3}(?:,[0-9]{3})+"),  # '1,231'
+    ("factor", r"[0-9]+(?:\.[0-9]+)?x"),  # '3.5x'
+    ("clock", r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9]"),  # '12:30'
+    ("pre-release", r"v[0-9]+(?:\.[0-9]+){1,2}-(?:rc|alpha|beta|pre)[0-9]*"),  # 'v1.6.7-rc1'
+    ("closed-word", "|".join(re.escape(w) for w in PROSE_CLOSED_WORDS)),  # the closed list above
+]
+PROSE_WORD = re.compile("(?:" + "|".join(p for _, p in PROSE_ALTS) + ")")
 # a code-span token is path-shaped (so it must resolve) when it holds '/', '@', 'github.com' or a dotted name
 PATH_SHAPED = re.compile(r"/|@|github\.com|(?:^|[^A-Za-z0-9])\.[A-Za-z]|[A-Za-z0-9_)\]}]\.[A-Za-z]", re.I)
-ID_SHAPE = re.compile(r"^([A-Za-z][A-Za-z0-9]*)-[0-9]+$")
-ID_RANGE = re.compile(r"^([A-Z][A-Z0-9]+)-([0-9]+)\.\.([A-Z][A-Z0-9]+)-([0-9]+)$")
-DETACHED_LINE = re.compile(r"(?<![A-Za-z0-9_`])(:([0-9]+)(?:-([0-9]+))?)(?![0-9])")
 EMPTY = "-"
+
+
+# confusable folding, one character in and one out (so columns stay put): NFKC first (fullwidth and
+# mathematical letters and digits become ASCII), then this map of look-alikes of the letters and digits
+# the TP rules read (T, P, O, I, l and their lower-case forms). One entry per line: each is proven by a
+# mutant and a suite case. The register itself is printable ASCII (the character-set check), so folding
+# changes nothing there; it matters for item descriptions, which are free text.
+CONFUSABLES = {
+    "\u0422": "T",  # CYRILLIC CAPITAL LETTER TE
+    "\u0442": "t",  # CYRILLIC SMALL LETTER TE
+    "\u03a4": "T",  # GREEK CAPITAL LETTER TAU
+    "\u03c4": "t",  # GREEK SMALL LETTER TAU
+    "\u0420": "P",  # CYRILLIC CAPITAL LETTER ER
+    "\u0440": "p",  # CYRILLIC SMALL LETTER ER
+    "\u03a1": "P",  # GREEK CAPITAL LETTER RHO
+    "\u03c1": "p",  # GREEK SMALL LETTER RHO
+    "\u041e": "O",  # CYRILLIC CAPITAL LETTER O
+    "\u043e": "o",  # CYRILLIC SMALL LETTER O
+    "\u039f": "O",  # GREEK CAPITAL LETTER OMICRON
+    "\u03bf": "o",  # GREEK SMALL LETTER OMICRON
+    "\u0406": "I",  # CYRILLIC CAPITAL LETTER BYELORUSSIAN-UKRAINIAN I
+    "\u0399": "I",  # GREEK CAPITAL LETTER IOTA
+    "\u04c0": "I",  # CYRILLIC LETTER PALOCHKA
+    "\u04cf": "l",  # CYRILLIC SMALL LETTER PALOCHKA
+}
+
+
+def fold(text):
+    """NFKC, then CONFUSABLES, one character at a time; a character whose NFKC form is longer than one
+    character is kept (then mapped), so every column of the input is a column of the output."""
+    out = []
+    for c in text:
+        if c < "\x80":
+            out.append(c)
+            continue
+        n = unicodedata.normalize("NFKC", c)
+        if len(n) != 1:
+            n = c
+        out.append(CONFUSABLES.get(n, n))
+    return "".join(out)
+
+
+# the claim tokenizer: ONE ordered list of shapes, applied identically, after fold(), to the prose of a line
+# (code spans and link targets blanked) and to the content of each code span. A free-text claim is judged by
+# its shape wherever it is written; each alternative is on its own line and proven by a mutant.
+SHAPE_ALTS = [
+    ("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>(?:\([A-Za-z0-9]+\))*)"),
+    ("range", r"(?<![A-Za-z0-9_$])(?P<rp>[A-Za-z][A-Za-z0-9]*)-(?P<ra>[0-9]+)\.\.(?:(?P<rq>[A-Za-z][A-Za-z0-9]*)-)?"
+              r"(?P<rb>[0-9]+)(?![A-Za-z0-9])"),
+    ("ipv4", r"(?<![A-Za-z0-9_$.])[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?![A-Za-z0-9_$]|\.[0-9])"),
+    ("hash", r"(?<![A-Za-z0-9_$&#])#(?P<hn>[0-9]+)(?![A-Za-z0-9_])"),
+    ("line", r"(?<![A-Za-z0-9_$.:])(?P<line>:(?P<la>[0-9]+)(?:-(?P<lb>[0-9]+))?)(?![A-Za-z0-9_])"),
+    ("idlike", r"(?<![A-Za-z0-9_$])(?P<ip>{prefixes})(?P<isep>{seps})(?P<inum>[0-9]+)(?:{suffixes})?(?![A-Za-z0-9])"),
+]
+# an id look-alike is a known prefix (any case), a separator, digits and an optional suffix; the canonical
+# form (upper-case prefix, '-', digits, no suffix) is the only one that is not a look-alike
+LOOKALIKE_SEPS = [
+    ("mark", r"[ \t]*[-_.'][ \t]*"),
+    ("space", r"[ \t]+"),
+]
+LOOKALIKE_SUFFIXES = [
+    ("dot-or-underscore", r"[._][A-Za-z0-9_]+"),
+    ("letters", r"[A-Za-z][A-Za-z0-9_]*"),
+]
+
+
+def shape_regex(prefixes):
+    seps = "|".join(p for _, p in LOOKALIKE_SEPS)
+    sufs = "|".join(p for _, p in LOOKALIKE_SUFFIXES)
+    pre = "|".join(re.escape(p) for p in sorted(prefixes, key=lambda x: (-len(x), x)))
+    alts = []
+    for kind, pat in SHAPE_ALTS:
+        if kind == "idlike":
+            pat = pat.replace("{prefixes}", "(?i:%s)" % pre).replace("{seps}", "(?:%s)" % seps) \
+                .replace("{suffixes}", "(?P<isuf>%s)" % sufs)
+        alts.append("(?P<k_%s>%s)" % (kind.replace("-", "_"), pat))
+    return re.compile("|".join(alts))
+
+
 SUMS_RIGHT = "abc\n"
 
 
@@ -599,8 +720,7 @@ def check_document(args, tree, data, conn, report, cited, post):
     items_cache = {}
     prefixes = {"TP"} | {r[0].split("-", 1)[0] for r in conn.execute("select atm_id from items") if r[0]} | \
         {o.split("-", 1)[0] for o in olds}
-    lookalike = re.compile(r"(?<![A-Za-z0-9_$])(?:%s)(?:[_ ]+[0-9]+|-[0-9]+[A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9])"
-                           % "|".join(re.escape(p) for p in sorted(prefixes)), re.I)
+    shapes = shape_regex(prefixes)
     post.update(names=names, upstreams=upstreams, hashes=[], sections=[])
 
     def item_exists(i):
@@ -751,54 +871,71 @@ def check_document(args, tree, data, conn, report, cited, post):
             if ("." in w or "/" in w) and (w in tree.segments or w in tree.fileset):
                 report(False, "%s word %r names a file or directory of this repository (cite it in a code "
                        "span)" % (where, w))
-            idm = ID_SHAPE.match(w)
-            if idm and idm.group(1) != idm.group(1).upper() and idm.group(1).upper() in prefixes:
-                report(False, "%s word %r is a lower-case item or TP id (ids are written in upper case)" % (where, w))
-            rng = ID_RANGE.match(w)
-            if rng:
-                p1, a1, p2, b1 = rng.groups()
-                lo, hi = int(a1), int(b1)
-                ids = ["%s-%0*d" % (p1, len(a1), n) for n in range(lo, hi + 1)] if hi - lo <= RANGE_MAX else []
-                missing = [x for x in ids if not id_exists(x)]
-                ok = p1 == p2 and lo < hi and len(b1) >= len(a1) and ids and not missing
-                report(ok, "%s range %s %s" % (where, w, "names existing ids only" if ok else
-                                               "is not two ids of one prefix, ascending, at most %d apart, every id "
-                                               "existing (missing: %s)" % (RANGE_MAX, " ".join(missing[:5]) or "-")))
-            if w.startswith("#") and w[1:].isdigit():
-                post["hashes"].append((where, w))
-            if w.startswith("§"):
-                post["sections"].append((where, re.match(r"§([0-9]+(?:\.[0-9]+)*)", w).group(1)))
-        for m in lookalike.finditer(scan):
-            report(False, "%s %r looks like an item or TP id but is not one (write PREFIX-<digits>)"
-                   % (where, m.group(0)))
-        refs = []  # (end column, what the citation names) for the detached ':N' rule
+        refs = []  # (column, what the citation names) for the detached ':N' rule
         for a, b, c in spans:
-            for tok in c.split():  # a span with spaces is a list of tokens; each is judged alone
+            for tm in re.finditer(r"\S+", c):  # a span with spaces is a list of tokens; each is judged alone
+                tok = tm.group(0)
                 tok = tok.strip("`*_~").rstrip(".,;:!?").strip("`*_~") if len(c.split()) > 1 else tok
+                fm = shapes.fullmatch(fold(tok))
+                if fm is not None and fm.group("k_range") is not None:
+                    continue  # an id range is a claim the tokenizer below judges, not a path citation
                 if "://" in tok or PATH_SHAPED.search(tok):
-                    refs.append((b, cite(tok, where) or ("other", tok)))
-                lid = ID_SHAPE.match(tok)  # a lower-case id is refused in a code span too (it renders the same)
-                if lid and not lid.group(1).isupper() and lid.group(1).upper() in prefixes:
-                    report(False, "%s code span %r is a lower-case item or TP id (ids are written in upper "
-                           "case)" % (where, tok))
+                    refs.append((a + 1 + tm.start(), cite(tok, where) or ("other", tok)))
             for m in TP_SPAN.finditer(c):
                 canon = TP_CANON.match(c, m.start())
                 ok = canon is not None and canon.group(0) in tps
                 report(ok, "%s TP token %r in a code span %s" % (where, c[m.start():m.end() + 2], "is a register row"
                                                                  if ok else "is not exactly TP-<digits> naming a row"))
-        for m in DETACHED_LINE.finditer(masked):
-            before = [r for end, r in refs if end <= m.start()]
-            ref = before[-1] if before else None
-            if ref is None or ref[0] == "other":
-                report(False, "%s detached %s does not follow a file citation on the same line" % (where, m.group(1)))
-            elif ref[0] == "file":
-                a, b = int(m.group(2)), int(m.group(3) or m.group(2))
-                n = read_bytes(args.repo, ref[1]).count(b"\n")
-                ok = 1 <= a <= b <= n
-                report(ok, "%s detached %s on %s %s" % (where, m.group(1), ref[1], "is within its %d lines" % n
-                                                        if ok else "is not a range 1 <= a <= b <= %d" % n))
-            else:  # an upstream file: its lines are not in this repository (a stated limit)
-                report(True, "%s detached %s refers to upstream %s (line not checked)" % (where, m.group(1), ref[1]))
+        # the claim tokenizer: the same shapes, after fold(), on the prose of the line and on each code span
+        units = [(0, fold(masked), "prose")] + [(a + 1, fold(c), "span") for a, b, c in spans]
+        for base, text, unit in units:
+            for m in shapes.finditer(text):
+                k = next(g[2:] for g, v in m.groupdict().items() if g.startswith("k_") and v is not None)
+                pos, w = base + m.start(), m.group(0)
+                if k == "section":
+                    post["sections"].append((where, m.group("sec"), re.findall(r"\(([A-Za-z0-9]+)\)",
+                                                                               m.group("clauses"))))
+                elif k == "hash":
+                    post["hashes"].append((where, "#" + m.group("hn")))
+                elif k == "ipv4":
+                    report(False, "%s %r is an IPv4 address (an address is not a citation)" % (where, w))
+                elif k == "range":
+                    if m.group("rq") is None:
+                        report(False, "%s range %r has a bare second half (write PREFIX-a..PREFIX-b)" % (where, w))
+                        continue
+                    p1, a1, p2, b1 = m.group("rp", "ra", "rq", "rb")
+                    lo, hi = int(a1), int(b1)
+                    ids = ["%s-%0*d" % (p1, len(a1), n) for n in range(lo, hi + 1)] if hi - lo <= RANGE_MAX else []
+                    missing = [x for x in ids if not id_exists(x)]
+                    ok = p1 == p2 and lo < hi and len(b1) >= len(a1) and ids and not missing
+                    report(ok, "%s range %s %s" % (where, w, "names existing ids only" if ok else
+                                                   "is not two ids of one prefix, ascending, at most %d apart, every "
+                                                   "id existing (missing: %s)" % (RANGE_MAX, " ".join(missing[:5]) or
+                                                                                  "-")))
+                elif k == "line":
+                    before = [r for end, r in refs if end <= pos]
+                    ref = before[-1] if before else None
+                    if ref is None or ref[0] == "other":
+                        report(False, "%s detached %s does not follow a file citation on the same line"
+                               % (where, m.group("line")))
+                    elif ref[0] == "file":
+                        a, b = int(m.group("la")), int(m.group("lb") or m.group("la"))
+                        n = read_bytes(args.repo, ref[1]).count(b"\n")
+                        ok = 1 <= a <= b <= n
+                        report(ok, "%s detached %s on %s %s" % (where, m.group("line"), ref[1], "is within its %d "
+                                                                "lines" % n if ok else
+                                                                "is not a range 1 <= a <= b <= %d" % n))
+                    else:  # an upstream file: its lines are not in this repository (a stated limit)
+                        report(True, "%s detached %s refers to upstream %s (line not checked)"
+                               % (where, m.group("line"), ref[1]))
+                elif k == "idlike":
+                    p, sep, suf = m.group("ip", "isep", "isuf")
+                    if p != p.upper():
+                        report(False, "%s %r looks like an item or TP id but is lower-case (ids are written in upper case "
+                               "as PREFIX-<digits>)" % (where, w))
+                    elif sep != "-" or suf is not None:
+                        report(False, "%s %r looks like an item or TP id but is not one (write PREFIX-<digits>)"
+                               % (where, w))
         prose_scan = scan
         for a, b, _ in spans:
             prose_scan = blank(prose_scan, a, b)
@@ -822,7 +959,7 @@ def check_document(args, tree, data, conn, report, cited, post):
     return known | github
 
 
-def check_quoted(args, tree, cited, post, anchor_text, report):
+def check_quoted(args, tree, cited, post, anchor_text, report, anchor_ok=True):
     """The claims that need every cited file: each declared npm-package, upstream-path, url and code-term is
     quoted in a cited file; each '#N' is quoted in a cited file; each section number names a heading of the
     anchor file (skipped when the anchor file cannot be read: the verdict is then BLIND)."""
@@ -845,12 +982,24 @@ def check_quoted(args, tree, cited, post, anchor_text, report):
                                                  "not quoted in any file the register cites"))
     if anchor_text is None:
         return
-    heads = set(SECTION_HEAD.findall(anchor_text))
-    for where, n in post["sections"]:
+    at = [(m.start(), m.group(1)) for m in SECTION_HEAD.finditer(anchor_text)]
+    heads = {n for _, n in at}
+    bodies = {}
+    for j, (s, n) in enumerate(at):
+        bodies.setdefault(n, anchor_text[s:at[j + 1][0] if j + 1 < len(at) else len(anchor_text)])
+    for where, n, clauses in post["sections"]:
         if n == SECTION_SELF:
+            if not anchor_ok:
+                continue  # its clause (F) did not parse: the anchor control is UNAVAILABLE, the verdict BLIND
+        else:
+            report(n in heads, "%s section %s %s" % (where, n, "names a heading of the anchor file" if n in heads
+                                                     else "names no heading of the anchor file"))
+        if n not in heads:
             continue
-        report(n in heads, "%s section %s %s" % (where, n, "names a heading of the anchor file" if n in heads
-                                                 else "names no heading of the anchor file"))
+        for p in clauses:
+            ok = "(%s)" % p in bodies[n]
+            report(ok, "%s section %s clause (%s) %s" % (where, n, p, "occurs in that section of the anchor file"
+                                                         if ok else "does not occur in that section of the anchor file"))
 
 
 # ---- bindings ---------------------------------------------------------------------------------------
@@ -886,7 +1035,7 @@ def check_bindings(args, tree, data, conn, report):
     binding_lines = {rr.binding_line(t, rr.REGISTER) for t in rows_by_tp}
     seen = set()
     for atm_id, desc in conn.execute("select atm_id, description from items order by atm_id"):
-        lines = (desc or "").split("\n")
+        lines = fold(desc or "").split("\n")
         hits = [(n, l[m.start():m.end() + 2], TP_CANON.match(l, m.start()))
                 for n, l in enumerate(lines) for m in TP_TRIGGER.finditer(l)]
         if atm_id in bound:
@@ -1227,7 +1376,7 @@ def main(argv=None):
             anchor_text = open(args.anchor, encoding="utf-8").read()
         except (OSError, UnicodeDecodeError):
             anchor_text = None  # the anchor control is already UNAVAILABLE, so the verdict is at best BLIND
-        check_quoted(args, tree, cited, post, anchor_text, report)
+        check_quoted(args, tree, cited, post, anchor_text, report, vocab is not None)
         if quiet:
             for key, (p, lo, hi) in sorted(cited.items()):
                 OUT.line("%s  %s" % (tree.content_sha(p, lo, hi), key))
