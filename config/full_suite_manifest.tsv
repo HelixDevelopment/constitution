@@ -1399,11 +1399,13 @@ tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
+tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
 tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto
 tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
+tests/testing/test_pi_frontmatter_writer.sh	sh	entry	heavy	bash	-	auto: new 2026-12-08 (byte-exact frontmatter writer + 32 paired mutants, measured about 7 min, one run)
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto

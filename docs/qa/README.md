@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 22
-**Last modified:** 2026-12-09T02:30:00Z
+**Revision:** 23
+**Last modified:** 2026-12-09T01:56:38Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,13 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**365 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 122 are such README.md
-files, leaving 242 content documents. 2026-12-09: +1 for `anchor_305_round3_2026-12-09/README.md` (the tree of
+**367 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 124 are such README.md
+files, leaving 243 content documents. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
+the skill-frontmatter vehicle): re-measured with the rule above on the merged tree; main held 366 `.md` / 124
+README.md (the 365 stated here was 1 low after the third-party register merge), the vehicle adds
+`skill_frontmatter_structural_scope_note.md`; control needles: that file counted 1, a fabricated name counted 0.
+The vehicle side had stated 333 / 104 against its own older tree. 2026-12-09: +1 for `anchor_305_round3_2026-12-09/README.md` (the tree of
 commit `48a65047` held 364 `.md` files and 122 README.md files; control needles: the round-2 README counted 1, a
 fabricated name counted 0; 123 README.md files with this one). 2026-12-09: +1 for `anchor_305_round2_2026-12-08/README.md` (the tree of
 commit `45550003` held 363 `.md` files and 121 README.md files, measured with the rule above; control needles: the
@@ -22,6 +26,7 @@ files, so the 332 / 104 previously stated here were stale by 29 / 15 before this
 measurement: a known file counted 1, a fabricated name counted 0.)
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
+- [Scope note — SKILL.md frontmatter fix, structural item (round-5 re-scope)](skill_frontmatter_structural_scope_note.md)
 - [Mandated-artefact audit, 2026-12-05 (section 11.4.227 — existence, wiring and freshness of every mandated artefact; CON-671)](mandated_artefact_audit_2026-12-05/AUDIT.md)
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)
 - [Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)](escape_ratchet_baseline_decision.md)
