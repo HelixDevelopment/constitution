@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 21
-**Last modified:** 2026-12-08T06:53:22Z
+**Revision:** 25
+**Last modified:** 2026-12-09T01:49:27Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -71,6 +71,8 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [cm_covenant_114_302_propagation_mutation_test](cm_covenant_114_302_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-302-PROPAGATION`. |
 | [cm_covenant_114_304_propagation](cm_covenant_114_304_propagation.md) | The §11.4.304 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.304 (Pi spinner + required extension surface) block. |
 | [cm_covenant_114_304_propagation_mutation_test](cm_covenant_114_304_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-304-PROPAGATION`. |
+| [cm_covenant_114_305_propagation](cm_covenant_114_305_propagation.md) | The §11.4.305 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.305 (upstream fork-fix-contribute-return) block. |
+| [cm_covenant_114_305_propagation_mutation_test](cm_covenant_114_305_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-305-PROPAGATION`. |
 | [cm_covenant_12_9_propagation](cm_covenant_12_9_propagation.md) | Enforces that the DISK axis of §12 travels whole into the governance carriers (`CM-COVENANT-12-9-PROPAGATION`). |
 | [cm_pi_required_extensions_present](cm_pi_required_extensions_present.md) | The §11.4.304 gate: every Pi extension this project declares must be genuinely installed, verified by re-reading BOTH settings.json and `pi list` rather than trusting an installer's exit status. |
 | [cm_readme_badges_match_computed](cm_readme_badges_match_computed.md) | The §11.4.259 gate: the README badge row must equal what `compute_badges.sh` computes, so a stale or hand-edited badge — including a false `readiness: ready` — cannot pass silently. |
@@ -907,6 +909,10 @@ NOT follow the `4 = SKIP` convention.
 | [lib_claim_ledger](lib_claim_ledger.md) | A library, not a gate. |
 | [lib_control_needle](lib_control_needle.md) | The E4 control-result evaluator: judges whether a RECORDED needle certification actually certifies the zero it is attached to, returning SIGHTED or BLIND. |
 | [lib_covenant_propagation_engine](lib_covenant_propagation_engine.md) | The single §11.4.227(B) anchor-block-integrity check behind all 110 `CM-COVENANT-114-<N>-PROPAGATION` wrappers: block-starts (never bare literals) exactly once per carrier, full-block sha256 lockstep across carriers. |
+| [compact_excerpts](compact_excerpts.md) | A library (awk), not a gate: splits a canonical anchor block into whole sentences and rebuilds or checks the compact carrier line from the excerpt selection rows; used by the propagation engine's excerpt step. |
+| [print_compact_excerpts](print_compact_excerpts.md) | Prints the compact carrier line of an excerpt-form anchor, rebuilt from the canonical block and its selection rows with the engine's own program, so a carrier edit is generated, never hand-typed. |
+| [require_independent_digests](require_independent_digests.md) | Release-seam library: runs every digest-locked propagation gate with `CPE_REQUIRE_INDEPENDENT_DIGESTS=1`, so a release refuses while any locked digest is only `producer:`-recorded. |
+| [upstream_fork_transitions_check](upstream_fork_transitions_check.md) | Builds the §11.4.305 fork-register state machine from a rule table whose every row quotes the canonical text, and checks reachability, exits and the all-terminal / expiry paths; exit 0 pass, 1 fail, 2 BLIND. |
 | [cm_wizard_ui_block_consistent](cm_wizard_ui_block_consistent.md) | Pre-build gate refusing a tree in which `scripts/setup.sh`'s inline copy of the ASCII banner block drifts from the canonical convention. |
 | [gen_logo_ascii](gen_logo_ascii.md) | Build-time generator that turns the project's transparent logo into the ASCII art the banners embed. |
 | [sync_wizard_ui_block.sh](sync_wizard_ui_block.sh.md) | Keeps the embedded convention honest: `scripts/setup.sh` is piped straight from curl, so its banner block is synced, never hand-edited. |
@@ -1167,6 +1173,10 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_version_increment_on_deploy_mutation_test](cm_version_increment_on_deploy_mutation_test.md) | The widest exit contract in the directory: gate verdicts PASS/FAIL/ERROR/UNDECLARED/SKIP on 0/1/2/3/4, plus the positional-digit carry grammar. |
 | [cm_zero_findings_audit_sweep_mutation_test](cm_zero_findings_audit_sweep_mutation_test.md) | Eleven sub-cases whose T11 records the gate's honest boundary: a class named only in a comment still counts as covering it. |
 | [cm_zero_findings_monotone_ratchet_mutation_test](cm_zero_findings_monotone_ratchet_mutation_test.md) | The invariant is <=, not <: a live count exactly equal to its ceiling must pass, and a deleted snapshot is a FAIL, never BLIND. |
+| [covenant_clause_assertions_mutation_test](covenant_clause_assertions_mutation_test.md) | Paired §1.1 test of the compact-vs-canonical clause-assertion step of the propagation engine (data pack `covenant_clause_assertions.tsv`): the old §11.4.305 (A)/(D) contradictions must FAIL, a foreign root must be NOT-APPLICABLE, a malformed row or absent canon must be BLIND. |
+| [covenant_compact_excerpts_mutation_test](covenant_compact_excerpts_mutation_test.md) | Paired §1.1 test of the compact-excerpt step of the propagation engine (data pack `covenant_compact_excerpt_anchors.tsv`): a changed word, a reordered, dropped or duplicated run, a mid-sentence cut, an out-of-context sentence, a changed title, a pointer line and the old paraphrase must FAIL; deleting the pack rows must FAIL by the engine's static floor; a malformed pack must be BLIND, a foreign root NOT-APPLICABLE. |
+| [covenant_reviewed_digests_mutation_test](covenant_reviewed_digests_mutation_test.md) | Paired §1.1 test of the reviewed-digest lock of the propagation engine (data pack `covenant_reviewed_digests.tsv`): the round-4 reviewer mutations NM1-NM10 and a §11.4.302-note edit must FAIL, a forged `independent-review:` label, or a review file that is absent, untracked, changed, stale, NO-GO or without its GO line, must be BLIND; a `producer:` digest must FAIL under the release seam's switch; deleting the pack rows must FAIL by the static floor. |
+| [upstream_fork_transitions_mutation_test](upstream_fork_transitions_mutation_test.md) | Paired §1.1 test of the §11.4.305 fork-register rule table and its checker: the round-1 canonical text of `45550003`, the reviewer mutants RM1-RM4 and 22 own mutants (table rows removed or changed, canonical sentences removed or reworded, fabricated quotations) must FAIL; a malformed row, a duplicated canonical block and a broken sentence splitter must be BLIND. |
 | [covenant_propagation_engine_compact_mutation_test](covenant_propagation_engine_compact_mutation_test.md) | Seven engine mutants (ME1-ME7) against the compact-index PASS path and the level-two block boundary, plus a negative control that must flip nothing. |
 | [covenant_propagation_suite_accounting_mutation_test](covenant_propagation_suite_accounting_mutation_test.md) | The archetypal two-mutation false PASS: RM1 alone is invisible, RM1+ME1 printed 0 non-zero with rc 0 while the engine self-test failed. |
 | [scanner_gate_false_positive_repairs_mutation_test](scanner_gate_false_positive_repairs_mutation_test.md) | Each repaired false positive is re-introduced in a private copy and the repair suite must fail, with an unmutated golden-TRUE control. |

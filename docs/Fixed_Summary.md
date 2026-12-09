@@ -1,7 +1,7 @@
 # Fixed_Summary
 
-**Revision:** 4
-**Last modified:** 2026-12-08T07:03:16Z
+**Revision:** 5
+**Last modified:** 2026-12-09T01:49:26Z
 
 Closed workable items (current_location = Fixed), regenerated from the SQLite single-source-of-truth (§11.4.53).
 
@@ -9,12 +9,12 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 
 | Type | Status | Count |
 |---|---|---|
-| Bug | Fixed (→ Fixed.md) | 59 |
+| Bug | Fixed (→ Fixed.md) | 58 |
 | Bug | Obsolete (→ Fixed.md) | 2 |
 | Feature | Implemented (→ Fixed.md) | 4 |
 | Task | Completed (→ Fixed.md) | 44 |
 | Task | Obsolete (→ Fixed.md) | 7 |
-| **TOTAL** | | **116** |
+| **TOTAL** | | **115** |
 
 ## Items
 
@@ -130,9 +130,8 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | 108 | High | Obsolete (→ Fixed.md) | Task | — | CON-644 — A fresh checkout has 0 of 27 submodules initialised and no gate reports which capabilities that removes | UNSET | UNSET |
 | 109 | Medium | Completed (→ Fixed.md) | Task | — | CON-647 — The readiness badge is a composite of the other badges, not the 11.4.260 invariant set, and no machine gate reads the component x invariant ledger | UNSET | UNSET |
 | 110 | High | Obsolete (→ Fixed.md) | Task | — | CON-648 — No machine check binds the four mandated status documents to reality: an absent SLSA record, capability matrix, readiness tracker or request ledger was invisible | UNSET | UNSET |
-| 111 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-651 — The tracker exporter drops the 11.4.44 revision header from the generated summaries | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 112 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-652 — full-suite tree_ident: the submodule foreach command became TWO argv entries in a lint change, so every checkout with an initialised submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10, never a 11.4.40 retest) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 113 | high | Obsolete (→ Fixed.md) | Task | — | CON-669 — The §11.4.40 retest blocker was mis-diagnosed: not the working tree (rotation cursor relocated, artefacts exist on clean trees, --snapshot freezes the certified tree) but the recent-work verdict FAIL; premise refuted, residual re-attributed to CON-642 | UNSET | UNSET |
-| 114 | — | Fixed (→ Fixed.md) | Bug | — | CON-673 — Route verdict-steering ambient env reads through cm_gate_env_set (gate was BLIND 2026-12-05..07) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
-| 115 | critical | Fixed (→ Fixed.md) | Bug | — | CON-674 — Destructive-path guard: class H does not fire on the 2026-10-23 incident shape when the delete uses ${HOME:?} | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| 116 | high | Fixed (→ Fixed.md) | Bug | — | CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| 111 | Medium | Fixed (→ Fixed.md) | Bug | — | CON-652 — full-suite tree_ident: the submodule foreach command became TWO argv entries in a lint change, so every checkout with an initialised submodule reports dirty=unknown (PARTIAL-DIRTY-TREE rc 10, never a 11.4.40 retest) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 112 | high | Obsolete (→ Fixed.md) | Task | — | CON-669 — The §11.4.40 retest blocker was mis-diagnosed: not the working tree (rotation cursor relocated, artefacts exist on clean trees, --snapshot freezes the certified tree) but the recent-work verdict FAIL; premise refuted, residual re-attributed to CON-642 | UNSET | UNSET |
+| 113 | — | Fixed (→ Fixed.md) | Bug | — | CON-673 — Route verdict-steering ambient env reads through cm_gate_env_set (gate was BLIND 2026-12-05..07) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| 114 | critical | Fixed (→ Fixed.md) | Bug | — | CON-674 — Destructive-path guard: class H does not fire on the 2026-10-23 incident shape when the delete uses ${HOME:?} | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| 115 | high | Fixed (→ Fixed.md) | Bug | — | CON-675 — Destructive-path guard allows a shell whose script word names the stdin stream (sh /dev/stdin, P08) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |

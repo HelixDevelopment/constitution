@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-03T22:26:54Z |
+| Revision | 4 |
+| Last modified | 2026-12-09T01:49:23Z |
 
 ## CON-001 — speckit F-A: assert the REDUCED label in the PASS verdict line
 
@@ -7354,6 +7354,74 @@ SCOPE: tests/bench/test_retrieval_benchmark.sh (the control's index dependency a
 **Created-By:** Claude
 
 WHAT: the full-suite self-test now reports 5 FAIL assertions, all in the SNAPSHOT block, and all from ONE test-instrument defect: the section 12.9 floor case at tests/test_run_full_suite.sh:2513 exports FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999 and never restores the block's own documented precondition (1 MiB, set at line 2461), so the two CONCURRENT WRITERS cases (s2 at 2527, s3 at 2549) inherit an impossible floor and are refused with exit 2 instead of completing with exit 0. The two exit-code assertions fail directly and three further assertions then fail as consequences because no freeze root exists to inspect. SCOPE: tests/test_run_full_suite.sh only; the runner scripts/run_full_suite.sh is NOT implicated - the same s2 fixture reproduced standalone in a scratch tree exits 0 with 'SNAPSHOT ... files=12' and a correct commit-only freeze, which is the measured control that isolates the cause to the test's own environment handling. REPRODUCTION (measured 2026-12-07): bash tests/test_run_full_suite.sh -> exit 1, 'passed=1259 failed=5'; the five FAIL lines are 'a concurrent writer that only STAGES a file does not refuse the freeze (want 0 got 2)', 'the staged file is not in the freeze (want commit-only got index-frozen)', 'a commit landing mid-freeze does not change the run outcome (want 0 got 2)', 'the run labels the freeze with the head it CAPTURED (no SNAPSHOT source_head=a6fb0a8b97c9 snapshot_head= ...)', 'the freeze holds the CAPTURED commit (want captured got moved-head)'. ACCEPTANCE: restore the 1 MiB precondition after the floor case (one line, or a scoped subshell/env-prefix for the floor case) so the floor case still asserts its refusal AND the two concurrent-writer cases run under the documented precondition; RED observed before, GREEN after; §11.4.50 determinism over 3 runs; the five assertions must PASS on their own merit, never by weakening the concurrent-writer checks or by deleting the floor case. Owed by CON-668 clause (a) ('give each its own tracker item'). Same defect SHAPE as CON-655 (stale/drifted runner anchors) but a DIFFERENT instrument: distinct, linked, not a duplicate.
+
+## CON-679 — §11.4.305(D)(1): ask the operator (§11.4.66) whether a dependency consumed by release may return to an upstream main commit when its pin mechanism cannot reference a commit
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** round-5 fixer subagent (§11.4.305 review round 5)
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-08T05:23:07Z
+**Reported-By:** round-5 fixer subagent (§11.4.305 review round 5)
+
+**What (the report, verbatim):**
+Round-4 independent review of §11.4.305 (finding B7f): clause (D)(1) carries an INTERPRETATION (UNCONFIRMED) that a dependency whose pin mechanism can only name a release returns only to a mainstream release, never to an upstream main commit. The text says the §11.4.66 question to the operator is owed and not yet asked. Round 5 (2026-12-08) did not answer it. Until the operator answers, the interpretation stays labelled UNCONFIRMED and no gate may rely on it.
+
+**Affected scope / file-scope manifest:**
+Constitution.md §11.4.305 clause (D)(1) INTERPRETATION (UNCONFIRMED); compact carriers CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md
+
+**Reproduction / context:**
+Read Constitution.md §11.4.305 (D)(1): the sentence starting INTERPRETATION (UNCONFIRMED) and the note that the §11.4.66 question is owed.
+
+**Acceptance criteria:**
+The operator's answer is recorded (§11.4.66) with date and wording; (D)(1) and the four compact carriers are amended to match it (the INTERPRETATION label removed or kept with the decision cited); the reviewed-digest rows of 11.4.305 are re-recorded after an independent review; the change passes CM-COVENANT-114-305-PROPAGATION.
+
+## CON-651 — The tracker exporter drops the 11.4.44 revision header from the generated summaries
+
+**Status:** Reopened
+**Type:** Bug
+**Reopened-Details:** By: AI On: 2026-12-08T05:25:16Z Reason: captured-evidence-contradicts Evidence: docs/qa/anchor_305_round5_2026-12-07/spotted_con651_recurrence_summary_header_dropped.txt
+**Evidence:** docs/mission/v77/evidence/CON-651-closeable-measurement.txt
+**Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/mission/v77/evidence/CON-651-closeable-measurement.txt` — red-command `git show 58200c70^:docs/Issues_Summary.md | grep -c '^\*\*Revision:\*\*'` — green-command `grep -c '^\*\*Revision:\*\*' docs/Issues_Summary.md` — env `host git, repository tree at HEAD 7b1b6669` — signature `docs/Issues_Summary.md carries no **Revision:** header line` — updated 2026-12-07T13:33:47Z — by `AI-agent`
+**Investigation:** root-cause-unconfirmed — root-cause `UNCONFIRMED: the CON-651 closure added scripts/testing/generate_summaries.sh, which restores the header, but the configured sync_command of .helix/reporting.yaml (used by scripts/reporting/report_item.sh, §11.4.202) still runs the raw 'workable-items export', which writes both summaries without the header; the export itself was never changed, so its own acceptance ('the export, run twice, leaves both summaries with a header') does not hold` — evidence `docs/qa/anchor_305_round5_2026-12-07/spotted_con651_recurrence_summary_header_dropped.txt` — updated 2026-12-08T05:26:00Z — by `AI-agent`
+
+Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the canonical document-sync engine (scripts/reporting/report_item.sh, which invokes the configured sync_command 'scripts/workable-items/bin/workable-items export --db docs/workable_items.db --out-dir docs --no-formats') regenerated docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44 header: the committed versions began '# Issues_Summary' then '**Revision:** 23' and '**Last modified:** 2026-12-04T21:39:08Z' (and '# Fixed_Summary' with Revision 17), and after the export those two lines were gone (git diff HEAD~1 -- docs/Fixed_Summary.md shows exactly '-**Revision:** 17 / -**Last modified:** ...' as the only removals). docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is specific to the two SUMMARY generators, not to the exporter as a whole. Consequences: §11.4.44 requires every IN-scope tracked Markdown document to carry the header, and §11.4.53/§11.4.19 make these summaries mandatory companions regenerated on every change — so the canonical, mandated path (regenerate from the DB) produces a document that violates a pre-build gate, and the only way to keep the gate green is to hand-author a header the generator will strip again on the next run. scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED with 'no §11.4.44 Revision header within the first 40 lines — nothing written (this script never creates a header)'. Fix: make the summary generation emit the header (revision carried forward and incremented, timestamp set at generation), so that regeneration is idempotent with respect to §11.4.44; add a paired regression test that runs the export twice and asserts the header survives with a rising revision; and add the header assertion to the summary generator's own gate rather than relying on a downstream check. Acceptance: the export, run twice on the same tree, leaves both summaries with a §11.4.44 header and a strictly increasing Revision, and no human hand-edit is needed to keep the pre-build sweep green.
+
+**Affected scope / file-scope manifest:**
+scripts/workable-items (export/summary generator); docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test; the summary gate
+
+## CON-680 — workable-items export never bumps the §11.4.44 header of docs/Issues.md and docs/Fixed.md: the reconciler matches only the bold header form, the trackers use the table form
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/anchor_305_round5_2026-12-07/spotted_tracker_table_header_never_bumped.txt` — red-command `scripts/workable-items/bin/workable-items export --db docs/workable_items.db --out-dir docs --no-formats && sed -n 3,6p docs/Issues.md` — env `host, §11.4.305 round-5 worktree, base 4403d5b2` — signature `docs/Issues.md body changed by the export while its '| Revision |' row is unchanged` — updated 2026-12-08T05:26:30Z — by `AI-agent`
+**Investigation:** root-cause-unconfirmed — root-cause `UNCONFIRMED: export_revision.go revisionLineRe/lastModifiedLineRe match only the bold header form; the trackers use the table form (read from the source, no toggle experiment run yet)` — evidence `docs/qa/anchor_305_round5_2026-12-07/spotted_tracker_table_header_never_bumped.txt` — updated 2026-12-08T05:26:30Z — by `AI-agent`
+
+Measured 2026-12-08 on the §11.4.305 round-5 worktree (base 4403d5b2). report_item.sh created CON-679 and its configured sync_command ('workable-items export') appended 22 body lines to docs/Issues.md, but the table-form header stayed '| Revision | 1 |' and '| Last modified | 2026-12-03T22:26:54Z |' (unchanged since 2026-12-03 although the file changed in many later commits). Cause read from the source: reconcileRevisionHeader in export_revision.go recognises only the bold form '**Revision:** N' / '**Last modified:**' (revisionLineRe, line 41); docs/Issues.md and docs/Fixed.md carry the table form, so extractRevision returns 0 and the ReplaceAllString calls change nothing: a real content change never bumps the header, which §11.4.44 requires. Control needle: the regex matches its own form (1) and not the table form (0). Distinct from CON-651 (summaries lose the header; this is the trackers keeping a stale one). Not fixed in the round-5 change (out of its scope); the round-5 change bumps docs/Issues.md with scripts/doc_revision_bump.sh instead.
+
+**Affected scope / file-scope manifest:**
+scripts/workable-items/cmd/workable-items/export_revision.go (revisionLineRe, lastModifiedLineRe, reconcileRevisionHeader) and its tests; docs/Issues.md; docs/Fixed.md
+
+## CON-681 — §11.4.305 upstream fork-fix-contribute-return: land vehicle anchor-upstream-fork-structural after an independent review GO
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** Medium
+**Created-By:** round-3 fixer subagent (§11.4.305 third structural round)
+
+Deliver §11.4.305 (canonical block, compact carriers, the transitions checker and table, the reviewed-digest lock and its release seam, the clause and excerpt packs, OWED-GATE-209..212) from vehicle/anchor-upstream-fork-structural onto main. Acceptance: an independent §11.4.209 review returns GO; the four locked digests are re-recorded independent-review: bound to the tracked review file; the four §11.4.305 paired tests pass three times identically; landing waits for the DS-6 id allocator so ids minted on the vehicle do not collide with main.
+
+## CON-682 — §11.4.305 compact carrier block size budget (round-2 review finding R2-6)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** round-3 fixer subagent (§11.4.305 third structural round)
+
+The §11.4.305 compact block in CLAUDE.md, AGENTS.md, GEMINI.md and QWEN.md is 23,201 bytes after round 3 (22,507 in round 2), about 2.4 times the next largest compact block (§11.4.224, 9,561 bytes), loaded every turn (§11.4.141). Acceptance: a size budget for this block is recorded as data and checked, and the 18-run selection is trimmed to meet it without reintroducing dangling references (R2-5), with the reviewed-digest rows re-recorded after an independent review.
 
 ## CON-2001 — Item ids are used in commit trailers, branch names and evidence without being minted in docs/workable_items.db, so the next free id collides
 
