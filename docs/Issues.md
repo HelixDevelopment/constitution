@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
-| Last modified | 2026-12-08T05:26:56Z |
+| Revision | 3 |
+| Last modified | 2026-12-09T00:25:26Z |
 
 ## CON-001 — speckit F-A: assert the REDUCED label in the PASS verdict line
 
@@ -7404,4 +7404,22 @@ Measured 2026-12-08 on the §11.4.305 round-5 worktree (base 4403d5b2). report_i
 
 **Affected scope / file-scope manifest:**
 scripts/workable-items/cmd/workable-items/export_revision.go (revisionLineRe, lastModifiedLineRe, reconcileRevisionHeader) and its tests; docs/Issues.md; docs/Fixed.md
+
+## CON-681 — §11.4.305 upstream fork-fix-contribute-return: land vehicle anchor-upstream-fork-structural after an independent review GO
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** Medium
+**Created-By:** round-3 fixer subagent (§11.4.305 third structural round)
+
+Deliver §11.4.305 (canonical block, compact carriers, the transitions checker and table, the reviewed-digest lock and its release seam, the clause and excerpt packs, OWED-GATE-209..212) from vehicle/anchor-upstream-fork-structural onto main. Acceptance: an independent §11.4.209 review returns GO; the four locked digests are re-recorded independent-review: bound to the tracked review file; the four §11.4.305 paired tests pass three times identically; landing waits for the DS-6 id allocator so ids minted on the vehicle do not collide with main.
+
+## CON-682 — §11.4.305 compact carrier block size budget (round-2 review finding R2-6)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** round-3 fixer subagent (§11.4.305 third structural round)
+
+The §11.4.305 compact block in CLAUDE.md, AGENTS.md, GEMINI.md and QWEN.md is 23,201 bytes after round 3 (22,507 in round 2), about 2.4 times the next largest compact block (§11.4.224, 9,561 bytes), loaded every turn (§11.4.141). Acceptance: a size budget for this block is recorded as data and checked, and the 18-run selection is trimmed to meet it without reintroducing dangling references (R2-5), with the reviewed-digest rows re-recorded after an independent review.
 

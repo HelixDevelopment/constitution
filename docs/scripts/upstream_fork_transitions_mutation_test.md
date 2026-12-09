@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-09T01:40:00Z |
 | Status | active |
 
 ## Table of contents
@@ -33,11 +33,13 @@ requires the named check to refuse. The tracked inputs are never edited; a sha25
 | --- | --- | --- |
 | T0 BASELINE | nothing | exit 0 |
 | T1 RED-ON-45550003 | the checker on the canonical text of the reviewed tip `45550003` | exit 1, with NO-SILENT and CARRIED-OUT among the failures (SKIP, never a pass, when the commit is absent) |
-| RM1 | a RED re-run of an `operator-workaround` row proceeds (reviewer mutant, written as a table edit) | exit 1, RED-ANY |
+| RM1 | a RED re-run of an `operator-workaround` row proceeds (reviewer mutant, written as a table edit) | exit 1, CONSEQUENCE (the row quotes no proceed consequence) |
 | RM2 | a RED re-run of an `operator-retained-fork` row asks for a release (reviewer mutant) | exit 1, RED-ANY |
 | RM3 | the closed-unmerged trigger of clause (E) dropped (reviewer mutant) | exit 1, ESCALATE |
 | RM4 | the branch-only escalation of an `unreadable` contribution of a terminal row dropped (reviewer mutant) | exit 1, BRANCH |
 | O1 to O22 | own mutants: the JUSTIFY definition, the decision-(4) revert, the integrity resolution, the reopen of a returned row, two progress rows, an unrecorded state sentence, a canonical sentence removed, a canonical word changed, a fabricated quotation, a new state sentence, a mistranscribed state, the open-state count, the fixed-differently trigger, GREEN asking, the pin rules removed, decision (2) removed, a malformed row (BLIND), a duplicated canonical block (BLIND), a sentence-splitter mutant of the checker (BLIND by its control needles), the expiry trigger removed, the Terms heading lost | exit 1 with the named check, or 2 where stated |
+| MR2-1, MR2-2, MR2-5 | round-2 reviewer mutants, verbatim canonical edits: the escalation of an unproven clause (B) row dropped; the integrity resolution dropped; clause (J) broadened by a disjunct after the quoted clause | exit 1, TEXT, TEXT, BOUND |
+| O23 to O26 | a quotation without its consequence; an unknown consequence kind; a quotation cut before its terminator; a RED row that proceeds while quoting a proceed sentence (keeps RED-ANY load-bearing) | exit 1, CONSEQUENCE, CONSEQUENCE, BOUND, RED-ANY |
 | UNTOUCHED | sha256 of the tracked inputs before and after | unchanged |
 
 The reviewer mutants RM1 to RM4 were Python edits of the hand-written model `pinset_model.py` in the round-1 review
@@ -86,5 +88,7 @@ checker's guide).
 
 ## Last verified
 
+2026-12-09 (third structural round): 36 passed, 0 failed; RED of the new cases against the round-2 checker
+(`docs/qa/anchor_305_round3_2026-12-09/red_transitions_round2_checker.txt`); three-run evidence in the same folder.
 2026-12-08: 29 passed, 0 failed, 0 skipped, three runs with identical output
 (`docs/qa/anchor_305_round2_2026-12-08/`).

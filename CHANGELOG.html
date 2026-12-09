@@ -180,6 +180,56 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="third-structural-round-2026-12-09-not-a-release-round-2-review-no-go-r2-1-to-r2-9-fixed-vehicle-anchor2">§11.4.305
+third structural round — 2026-12-09 (not a release): round-2 review
+NO-GO (R2-1 to R2-9) fixed (vehicle anchor2)</h4>
+<ul>
+<li><strong>The release seam no longer skips a missing digest pack
+(R2-1):</strong> in the canonical repository step 4/8 VALIDATE of
+<code>scripts/release/release_all.sh</code> runs
+<code>require_independent_digests.sh</code> unconditionally, so a
+deleted pack or a missing seam fails the step; only a consumer root with
+neither the pack nor the propagation engine reports “not applicable”.
+The old H5 case (a grep of the script) is replaced by cases V1 to V7,
+which extract step 4 from the script and run it, and mutants VM1 to VM4,
+among them the round-2 reviewer’s MR2-6 verbatim.</li>
+<li><strong>Every transition rule binds its consequence (R2-2):</strong>
+each non-prose row of
+<code>scripts/gates/upstream_fork_transitions.tsv</code> now quotes its
+clause through its terminator (check BOUND) and, for a <code>to</code>
+that is not a list of states, the words of its consequence from a fixed
+vocabulary in the checker (check CONSEQUENCE); a row that fails either
+is not in force, so an invariant fails. The reviewer mutants MR2-1,
+MR2-2 and MR2-5 are adopted verbatim and killed (TEXT, TEXT, BOUND). The
+table, checker docstring and canonical gate paragraph no longer claim
+more than the checker proves. The table has 61 rows (T15 and T16
+added).</li>
+<li><strong>Text fixes:</strong> decision (3) closes every open or
+<code>operator-retained-fork</code> row of the dependency, carried or
+not, matching OWED-GATE-211 (R2-3); clause (F) lists the transition into
+<code>blocked-cla</code> from <code>upstream-pr-prepared</code> and
+<code>upstream-pr-open</code> (R2-4); the compact excerpts start at the
+clause headers and no longer say “as above” (R2-5); the stale round-5
+note in the digest pack is corrected (R2-9).</li>
+<li><strong>Tracked:</strong> CON-681 (land §11.4.305 after an
+independent GO; the commit trailer <code>Roadmap-Item: CON-681</code>,
+R2-7) and CON-682 (a size budget for the compact block, now 23,201 bytes
+per carrier, R2-6). The ids may collide with ids minted elsewhere (the
+known DS-6 caveat).</li>
+<li><strong>Digests:</strong> the canonical and compact block digests
+are re-recorded with the <code>producer:</code> role only; the release
+seam refuses them until an independent review binds them.</li>
+<li><strong>Not fixed here, pre-existing (§11.4.302), the complete list
+(R2-8):</strong> <code>CM-README-DOC-ENTRYPOINT-COMPLETE</code> (59
+orphans against a baseline of 18), the script-docs ratchet (158 against
+a ceiling of 19), the scripts index (212 guides unlinked), the
+full-suite manifest (5 problems), the mirror lockstep of §11.4.230 in
+<code>CLAUDE.md</code>, the gate-ledger ratchet (2 unimplemented; 12
+fails = 11 vanished names plus the ratchet line), and the stale export
+twins; each equals the <code>bdc162a4</code> baseline (evidence in
+<code>docs/qa/anchor_305_round3_2026-12-09/</code>).</li>
+</ul>
+<h4
 id="second-structural-round-2026-12-08-not-a-release-independent-review-no-go-f1-f14-fixed-vehicle-anchor2">§11.4.305
 second structural round — 2026-12-08 (not a release): independent review
 NO-GO (F1-F14) fixed (vehicle anchor2)</h4>
@@ -267,7 +317,8 @@ transitions test 29, each three times with identical results. The
 INT/TERM traps of the four §11.4.305 tests now exit instead of resuming
 after cleanup; the same non-exiting trap pattern exists in other tracked
 scripts and is not changed here.</li>
-<li><strong>Not fixed here, pre-existing (§11.4.302):</strong>
+<li><strong>Not fixed here, pre-existing (§11.4.302; incomplete, see the
+third-round entry for the full list):</strong>
 <code>CM-README-DOC-ENTRYPOINT-COMPLETE</code> (59 orphans against a
 baseline of 18, identical at base), the script-docs ratchet (158 at base
 and here), the full-suite manifest (4 census rows missing and a stale
@@ -4969,7 +5020,7 @@ this-track file allowed, other-track file BLOCKED, the refusal names
 <code>track 'track-&lt;N&gt;'</code>, the resolver text inside the
 refusal carries
 <code>but the change is on track 'track-&lt;N&gt;'</code>, a cwd reached
-through a symlink that lives outside the mount (physical = track-&lt;N&gt;)
+through a symlink that lives outside the mount (physical = track-<N>)
 BLOCKED, and a cwd reached through a symlink that lives inside the mount
 and points outside (physical = outside) allowed. The oracle is the
 hook’s own exit code and refusal text. Every ALLOW case checks that its

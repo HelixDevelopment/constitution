@@ -38,9 +38,13 @@
 #   F10                   a bound review, then a locked body changed               -> rc 1 REVIEWED-DIGEST-MISMATCH
 #   F11, F12              every row deleted and the pack name removed from the canonical block -> rc 1 (static
 #                         floor); the same with the floor emptied in the engine copy -> rc 0 (the floor is load-bearing)
-#   H1-H5                 the release seam scripts/release/lib/require_independent_digests.sh: refuses producer
-#                         digests (1), accepts bound reviews (0), BLIND on an absent pack or wrapper (2), wired in
-#                         release_all.sh step VALIDATE
+#   H1-H4                 the release seam scripts/release/lib/require_independent_digests.sh: refuses producer
+#                         digests (1), accepts bound reviews (0), BLIND on an absent pack or wrapper (2)
+#   V1-V7, VM1-VM4        step 4 (VALIDATE) of release_all.sh, RUN from the file on sandbox roots: refuses a canonical
+#                         root with the pack deleted, with producer digests, without the seam, and a consumer root
+#                         that has a pack, and a canonical root with pack and engine deleted (V7); passes bound reviews; prints "not
+#                         applicable" for a bare consumer root; four mutants of the step (MR2-6 verbatim, the round-2 pack
+#                         guard, the failure not counted, the canonical condition dropped) each let V1 or V7 through
 #   UNTOUCHED             the tracked files are unchanged after the run
 #
 # RED first, measured 2026-12-08 against the text and engine of 4403d5b2 (no digest step, no data pack): 27 of the
@@ -65,6 +69,12 @@
 # independent-review: label; with the binding in place it went RED (rc 2, «a bare label proves nothing»), which is the
 # reviewer's M9b; it is replaced by F8, which uses a real tracked review file. The F and H cases use a local `git init`
 # in the sandbox (index only: no commit, no remote). RED and GREEN: docs/qa/anchor_305_round2_2026-12-08/.
+#
+# Third structural round, 2026-12-09 (review finding R2-1): H5 (a grep of release_all.sh) is replaced by V1-V7 and
+# VM1-VM4, which run step 4 of release_all.sh. RED, measured on the round-2 release_all.sh with the first draft of these
+# cases: V1 (pack deleted, canonical root) let the tag through and V4 printed nothing (red_digest_test_round2_release_all.txt;
+# V7 and the wrap mutants were added after that run); GREEN after the step was made unconditional. Evidence:
+# docs/qa/anchor_305_round3_2026-12-09/.
 #
 # Usage: covenant_reviewed_digests_mutation_test.sh
 # Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
@@ -443,11 +453,81 @@ if [ -f "$SEAM" ]; then
     expect "H3 SEAM-PACK-ABSENT" 2 "digest pack not readable"
     S="$TMPD/h4"; build "$S"; rm -f -- "${S:?}/scripts/gates/cm_covenant_114_305_propagation.sh"; OUT="$(bash "$SEAM" --root "$S" 2>&1)"; RC=$?
     expect "H4 SEAM-WRAPPER-MISSING" 2 "gate wrapper missing"
-    # H5: the release step wires the seam (a reading of release_all.sh, backed by H1/H2 above for the behaviour)
-    if grep -q 'require_independent_digests.sh' "$REPO/scripts/release/release_all.sh"; then ok_h5=1; else ok_h5=0; fi
-    if [ "$ok_h5" -eq 1 ]; then pass=$((pass + 1)); echo "PASS H5 SEAM-WIRED-IN-RELEASE-VALIDATE"
-    else fail=$((fail + 1)); echo "FAIL H5 SEAM-WIRED-IN-RELEASE-VALIDATE (release_all.sh does not call the seam)"; fi
-else fail=$((fail + 1)); echo "FAIL H1-H5 (the release seam script is missing: $SEAM)"; fi
+else fail=$((fail + 1)); echo "FAIL H1-H4 (the release seam script is missing: $SEAM)"; fi
+
+# V1-V7 and VM1-VM4: the release step itself. H5 used to grep release_all.sh for the seam's name, and the round-2
+# review of the second structural round (finding R2-1) showed that a VALIDATE step that never calls the seam passed it
+# (reviewer mutant MR2-6; a deleted digest pack skipped the step). These cases RUN the code of step 4 (VALIDATE) of
+# release_all.sh, taken from the file between its «log "4/8 VALIDATE"» and «log "5/8» lines, on a sandbox root, with
+# say/log/die as small stand-ins and no badge or suite script in the sandbox (those steps are skipped by their own -x
+# guards). STEP4-PASSED means the step let the tag through; DIE 1 means it refused it.
+RELEASE_ALL="$REPO/scripts/release/release_all.sh"
+step4() { # $1 root  $2 is_constitution  [$3 release_all.sh file] -> OUT, RC (RC 97: the region was not found)
+    local root="$1" isc="$2" file="${3:-$RELEASE_ALL}" region
+    region="$(awk '/^ *log "4\/8 VALIDATE"/ {on=1} /^ *log "5\/8 / {on=0} on' "$file")"
+    if [ -z "$region" ]; then OUT="no step-4 region in $file"; RC=97; return; fi
+    OUT="$( PROJECT_ROOT="$root" IS_CONSTITUTION="$isc" DO_IT=1 WITH_RETEST=0 CLASS=prerelease QUIET=0 \
+        RUN_TMP="$(mktemp -d "$TMPD/runtmp.XXXXXX")" REGION="$region" bash -c '
+            say() { printf "  %s\n" "$*"; }; log() { printf "=== %s\n" "$*"; }
+            die() { printf "DIE %s: %s\n" "$1" "$2"; exit "$1"; }
+            record_retest_pass() { :; }; require_full_release_evidence() { :; }
+            eval "$REGION"; echo STEP4-PASSED' 2>&1 )"; RC=$?
+}
+seamcopy() { mkdir -p "$1/scripts/release/lib"; cp "$SEAM" "$1/scripts/release/lib/"; chmod +x "$1/scripts/release/lib/require_independent_digests.sh"; }
+if [ -f "$SEAM" ] && [ -f "$RELEASE_ALL" ]; then
+    S="$TMPD/v1"; build "$S"; seamcopy "$S"; rm -f -- "${S:?}/$DP"; step4 "$S" 1
+    expect "V1 VALIDATE-CANON-PACK-ABSENT-REFUSES" 1 "independent-review digests: FAILED"
+    S="$TMPD/v2"; build "$S"; seamcopy "$S"; step4 "$S" 1
+    expect "V2 VALIDATE-PRODUCER-DIGESTS-REFUSE" 1 "independent-review digests: FAILED"
+    seamcopy "$F8"; step4 "$F8" 1
+    expect "V3 VALIDATE-BOUND-REVIEWS-PASS" 0 "independent-review digests: ok"
+    S="$TMPD/v4"; mkdir -p "$S"; step4 "$S" 0
+    expect "V4 VALIDATE-CONSUMER-NOT-APPLICABLE" 0 "independent-review digests: not applicable"
+    S="$TMPD/v5"; build "$S"; step4 "$S" 1
+    expect "V5 VALIDATE-SEAM-MISSING-REFUSES" 1 "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing"
+    S="$TMPD/v6"; build "$S"; seamcopy "$S"; step4 "$S" 0
+    expect "V6 VALIDATE-CONSUMER-WITH-PACK-REFUSES" 1 "independent-review digests: FAILED"
+    # Mutants of the step, each run on the V1 root (pack deleted, canonical repository); each must change the verdict.
+    S="$TMPD/v1"
+    vmut() { # $1 name  $2 old  $3 new — plant into a copy of release_all.sh, run step 4 on V1, the refusal must vanish
+        local m="$TMPD/release_all.$1.sh"; cp "$RELEASE_ALL" "$m"
+        if plant "$2" "$3" "$m" >/dev/null; then
+            step4 "$S" 1 "$m"
+            if [ "$RC" -eq 0 ] && grep -q STEP4-PASSED <<<"$OUT"; then pass=$((pass + 1)); echo "PASS $1 (killed: the mutant lets the tag through, so V1 refuses only because of the step)"
+            else fail=$((fail + 1)); echo "FAIL $1 (rc $RC: the mutant did not change step 4)"; fi
+        else fail=$((fail + 1)); echo "FAIL $1 (plant did not apply)"; fi
+    }
+    # VM1, VM2 wrap the whole digest step in a file guard, the shape the step had in round 2 (two plants: the guard
+    # opens before the step and closes before the heavy-retest step). VM1 is reviewer mutant MR2-6 adopted verbatim: the
+    # guard names a file that never exists. VM2 is the round-2 guard itself (the pack file); V1 deletes the pack.
+    open_old='        if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \'
+    close_old='        if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then'
+    vwrap() { # $1 name  $2 guarded file — wrap the step in «if [ -f <file> ]; then … fi», run step 4 on V1
+        local m="$TMPD/release_all.$1.sh"; cp "$RELEASE_ALL" "$m"
+        if plant "$open_old" "        if [ -f \"$2\" ]; then
+$open_old" "$m" >/dev/null && plant "$close_old" "        fi
+$close_old" "$m" >/dev/null; then
+            step4 "$S" 1 "$m"
+            if [ "$RC" -eq 0 ] && grep -q STEP4-PASSED <<<"$OUT"; then pass=$((pass + 1)); echo "PASS $1 (killed: the mutant lets the tag through, so V1 refuses only because of the step)"
+            else fail=$((fail + 1)); echo "FAIL $1 (rc $RC: the mutant did not change step 4)"; fi
+        else fail=$((fail + 1)); echo "FAIL $1 (plant did not apply)"; fi
+    }
+    vwrap VM1-MR2-6-SEAM-NEVER-RUNS '$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv.never'
+    vwrap VM2-ROUND2-PACK-GUARD '$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv'
+    # VM4: the canonical-repository condition dropped (only a pack or engine makes the step apply); V1-like root with the
+    # engine and the pack deleted must still refuse in the canonical repository.
+    S4="$TMPD/v1e"; build "$S4"; seamcopy "$S4"; rm -f -- "${S4:?}/$DP" "${S4:?}/scripts/gates/lib/covenant_propagation_engine.sh"
+    step4 "$S4" 1
+    expect "V7 VALIDATE-CANON-PACK-AND-ENGINE-ABSENT-REFUSES" 1 "independent-review digests: FAILED"
+    m="$TMPD/release_all.VM4.sh"; cp "$RELEASE_ALL" "$m"
+    if plant 'if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e' 'if [ ! -e' "$m" >/dev/null; then
+        step4 "$S4" 1 "$m"
+        if [ "$RC" -eq 0 ] && grep -q "not applicable" <<<"$OUT"; then pass=$((pass + 1)); echo "PASS VM4-CANON-CONDITION-DROPPED (killed by V7)"
+        else fail=$((fail + 1)); echo "FAIL VM4-CANON-CONDITION-DROPPED (rc $RC: the mutant did not change step 4)"; fi
+    else fail=$((fail + 1)); echo "FAIL VM4-CANON-CONDITION-DROPPED (plant did not apply)"; fi
+    # VM3: the seam's failure not counted.
+    vmut VM3-FAILURE-NOT-COUNTED 'val_digests.log 2>/dev/null | sed '"'"'s/^/      /'"'"'; validate_fail=1; }' 'val_digests.log 2>/dev/null | sed '"'"'s/^/      /'"'"'; }'
+else fail=$((fail + 1)); echo "FAIL V1-V7 (the release seam or release_all.sh is missing)"; fi
 
 SUM_AFTER="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" ${DPACK:+"$DPACK"} 2>/dev/null | sha256sum | cut -d' ' -f1)"
 if [ "$SUM_BEFORE" = "$SUM_AFTER" ]; then pass=$((pass + 1)); echo "PASS UNTOUCHED (tracked files unchanged)"

@@ -5,13 +5,26 @@ invariants. Added 2026-12-08 (second structural round of §11.4.305, review find
 Why: the round-1 review of the structural re-scope found that the path model used as proof (pinset_model.py) was
 transcribed by hand, so it diverged from the text (reviewer mutants RM1-RM3 survived) and its "RED on the base" came
 from rules typed into the model, not from the text. This checker reads the rules from a table whose every row QUOTES
-the canonical words it records (upstream_fork_transitions.tsv). A row whose quotation is not in the canonical block is
-not in force, so running the checker on an older text (for example the base of a review) builds the model from what
-that text says, and the fixed invariants below decide. The invariants are code, not data: a table edit cannot relax
-them.
+the canonical words it records (upstream_fork_transitions.tsv). A row is in force only while its quotation is in the
+canonical block, ends at a clause terminator (BOUND) and holds the words of its consequence (CONSEQUENCE), so running
+the checker on an older or edited text builds the model from the rules whose quoted trigger AND consequence that text
+still states, and the fixed invariants below decide. The invariants and the consequence vocabulary are code, not data:
+a table edit cannot relax them. What it does not see (§11.4.6): a change to canonical text that no row quotes, and a
+wrong `from` or `to` attached to correct words (TEXT-STATES narrows that for lifecycle states only); the table stays
+review territory for those. The round-2 review of the second structural round (finding R2-2) showed the gap BOUND and
+CONSEQUENCE close: nine rows quoted their trigger only, and edits that dropped the escalation of clause (E), dropped the
+resolution of the (D)(3) integrity rule, or broadened the JUSTIFIED definition passed (reviewer mutants MR2-1, MR2-2,
+MR2-5).
 
 Checks (exit 1 on any failure):
   TEXT        every row's quotation occurs byte for byte in the canonical §11.4.305 block;
+  BOUND       every non-prose, non-vocabulary row's quotation ends at a clause terminator: its last character is
+              `.`, `;` or `:`, or every occurrence in the block is followed by a line end, the block end, or `.`, `;`
+              or `:` followed by a space or a line end (so a disjunct added after the quoted clause takes the row out
+              of force; the `.` inside «§11.4.66» does not end a clause);
+  CONSEQUENCE every non-prose, non-vocabulary row whose `to` is not a list of lifecycle states holds, in its quotation,
+              one phrase of the fixed vocabulary for that `to` (CONSEQUENCES below); a `to` with no vocabulary fails;
+              a `justify` row holds "is JUSTIFIED while";
   TEXT-STATES every lifecycle state a transition row names in its from or to field is named, in backticks, in the
               row's own quotation (so a row cannot attach a quotation to states the quotation does not mention);
   COVERAGE    every sentence of the Terms and of clauses (A) to (I) that names a lifecycle state in backticks contains
@@ -56,6 +69,24 @@ BRANCH_TRIGGERS = ["stale-N", "unreadable-U", "gone"]
 NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
            "ten": 10, "eleven": 11, "twelve": 12}
 RETAINED = "operator-retained-fork"
+# The words a row's quotation must hold for its consequence (`to`), per kind of consequence. Code, not data (R2-2).
+CONSEQUENCES = {
+    "decide": ["is escalated to a recorded operator decision"],
+    "branch-only": ["a decision about that contribution and its branch only"],
+    "refuse": ["the return is refused"],
+    "proceed": ["the return proceeds"],
+    "ask-release": ["the operator is asked at once for a release decision"],
+    "clause-D": ["it goes to clause (D)"],
+    "return": ["returns to mainstream", "returns at once", "returns under clause (D)(6)"],
+    "computed": ["carriage is computed from commits"],
+    "uncarried": ["the replacement removes every pin of the dependency",
+                  "every fork pin that carries the row moves to a fork commit that contains that revert"],
+    "keep-open": ["with a new expiry"],
+    "refuse-resolve:move-pin-to-revert": ["the item is resolved by moving the pin to a fork commit that contains a "
+                                          "revert commit of the row"],
+}
+JUSTIFY_WORDS = "is JUSTIFIED while"
+TERMINATORS = ".;:"
 
 
 def blind(msg):
@@ -162,6 +193,61 @@ def main(argv):
 
     def rows_of(kind):
         return [r for r in live if r["kind"] == kind]
+
+    # BOUND and CONSEQUENCE (the rows that fail them leave the set in force)
+    def ends_clause(j):
+        """True when block[j:] starts with a clause end: `.`, `;` or `:` followed by a space, a line end or the
+        block end (so the `.` inside «§11.4.66» is not one), or a line end, or the block end."""
+        if j >= len(block) or block[j] == "\n":
+            return True
+        return block[j] in TERMINATORS and (j + 1 >= len(block) or block[j + 1] in " \n")
+
+    def bounded(q):
+        if q[-1] in TERMINATORS:
+            return True
+        i, ok = block.find(q), True
+        while i >= 0:
+            if not ends_clause(i + len(q)):
+                ok = False
+            i = block.find(q, i + 1)
+        return ok
+
+    def is_state_list(to, states_known):
+        names = targets(to)
+        return bool(names) and all(re.fullmatch(r"[a-z-]+", n) and n in states_known for n in names)
+
+    voc_states = set()
+    for r in live:
+        if r["kind"] == "vocab":
+            mm = re.search(r"Lifecycle state of a fork-register row: (.*?);", r["text"])
+            if mm:
+                voc_states |= set(re.findall(r"`([a-z-]+)`", mm.group(1)))
+    kept = []
+    for r in live:
+        if r["kind"] in ("prose", "vocab", "terminal"):
+            kept.append(r)
+            continue
+        ok = True
+        if not bounded(r["text"]):
+            fail("BOUND", "row %s quotes a clause without its terminator (the block continues the clause after «…%s»)"
+                 % (r["id"], r["text"][-60:]))
+            ok = False
+        if r["kind"] == "justify":
+            if JUSTIFY_WORDS not in r["text"]:
+                fail("CONSEQUENCE", "row %s (justify) does not quote «%s»" % (r["id"], JUSTIFY_WORDS))
+                ok = False
+        elif not r["to"].startswith("*") and not is_state_list(r["to"], voc_states):
+            words = CONSEQUENCES.get(r["to"])
+            if words is None:
+                fail("CONSEQUENCE", "row %s has consequence «%s», which has no vocabulary in the checker" % (r["id"], r["to"]))
+                ok = False
+            elif not any(w in r["text"] for w in words):
+                fail("CONSEQUENCE", "row %s (to %s) does not quote its consequence: none of %s"
+                     % (r["id"], r["to"], " / ".join("«%s»" % w for w in words)))
+                ok = False
+        if ok:
+            kept.append(r)
+    live = kept
 
     # VOCAB
     voc = rows_of("vocab")

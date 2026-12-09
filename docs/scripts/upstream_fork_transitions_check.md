@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-09T01:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -52,6 +52,8 @@ can tell "covered" from "forgotten". The full format is in the file's header.
 | Check | What it requires |
 | --- | --- |
 | TEXT | every row's quotation occurs byte for byte in the canonical block |
+| BOUND | a non-prose row's quotation runs to the end of its clause: it ends at `.`, `;` or `:`, or each occurrence is followed by one (then a space or a line end), a line end or the block end; a row that fails is not in force |
+| CONSEQUENCE | a non-prose row whose `to` is not a list of states quotes the words of that consequence from a fixed vocabulary in the checker's code (for example `decide` needs "is escalated to a recorded operator decision"); a `to` with no vocabulary fails; a `justify` row quotes "is JUSTIFIED while"; a row that fails is not in force |
 | TEXT-STATES | every state a transition row names is named, in backticks, in its own quotation |
 | COVERAGE | every Terms and clause (A) to (I) sentence that names a state in backticks holds the quotation of some row |
 | VOCAB | the states and terminal states are read from the quoted (F) sentence; "the other seven" matches |
@@ -101,9 +103,13 @@ python3 scripts/gates/upstream_fork_transitions_check.py --canon /path/to/old.md
 
 ## Honest boundary
 
-The checker proves that the table quotes the text and that the quoted rules satisfy the listed invariants. It does
-not prove that a row reads its quotation correctly: a row could attach a wrong `from` or `to` to correct words, which
-TEXT-STATES narrows but does not close, so the table stays review territory. Part of the RED on the text of
+The checker proves that the table quotes the text, that each non-prose quotation runs from its trigger through its
+consequence to the end of its clause (BOUND, CONSEQUENCE), and that the quoted rules satisfy the listed invariants.
+So an edit that changes a quoted trigger or consequence, or adds a disjunct after a quoted clause, takes the row out of
+force and an invariant then fails (the round-2 review's mutants MR2-1, MR2-2 and MR2-5 are killed this way). It does
+not see a change to canonical text that no row quotes, and it does not prove that a row reads its quotation correctly:
+a row could attach a wrong `from` or `to` to correct words, which TEXT-STATES narrows for lifecycle states only, so the
+table stays review territory for both. BOUND checks where a quotation ends, not where it starts. Part of the RED on the text of
 `45550003` comes from `prose` rows and from rows whose words that text did not yet hold, not from a broken invariant.
 The invariants are the ones listed; a property not listed is not checked.
 
@@ -116,5 +122,9 @@ The invariants are the ones listed; a property not listed is not checked.
 
 ## Last verified
 
+2026-12-09 (third structural round): exit 0 on the vehicle text, 61 table rows; exit 1 with 67 failures on the text of
+`45550003` (31 of 61 rows in force); exit 1 on the round-2 text of `48a65047` with 3 TEXT failures (the rows of the
+round-3 text changes), every invariant holding there
+(`docs/qa/anchor_305_round3_2026-12-09/red_transitions_45550003.txt`, `transitions_on_48a65047_text.txt`).
 2026-12-08: exit 0 on the vehicle text, 59 table rows; exit 1 with 65 failures on the text of `45550003`
 (`docs/qa/anchor_305_round2_2026-12-08/green_transitions_check.txt`, `red_transitions_45550003.txt`).

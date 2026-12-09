@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-09T01:40:00Z |
 | Status | active |
 
 ## Table of contents
@@ -97,7 +97,9 @@ switch).
 | F9 | one row still producer-recorded, strict switch | exit 1 NOT-INDEPENDENT |
 | F10 | rows bound, then a locked body changed (NM1) | exit 1 MISMATCH |
 | F11, F12 | every row deleted and the pack name removed from the canonical text; the same with `_CPE_DIGEST_FLOOR` emptied in the engine copy | exit 1 (static floor); exit 0 (proves the floor is load-bearing) |
-| H1 to H5 | the release seam: refuses producer digests; accepts the F8 sandbox; BLIND with the pack absent or a gate wrapper missing; `release_all.sh` calls it | exit 1, 0, 2, 2, wired |
+| H1 to H4 | the release seam: refuses producer digests; accepts the F8 sandbox; BLIND with the pack absent or a gate wrapper missing | exit 1, 0, 2, 2 |
+| V1 to V7 | step 4/8 VALIDATE of `release_all.sh`, extracted from the script and run with stubbed helpers: canonical root with the pack deleted; producer digests; bound reviews; a bare consumer root; the seam missing; a consumer root with a pack; a canonical root with pack and engine deleted | refused, refused, ok, not applicable, refused, refused, refused |
+| VM1 to VM4 | mutants of step 4: the step never runs (the round-2 reviewer's MR2-6, verbatim); the round-2 pack-file guard; the seam's failure not counted; the canonical-repository condition dropped | each killed |
 | UNTOUCHED | sha256 of the tracked texts, engine and packs before and after | unchanged |
 
 RED first, measured on 2026-12-08 against the text and engine of commit `4403d5b2`, with no digest step and no
@@ -184,3 +186,9 @@ covers the bodies listed in the pack and nothing else.
 
 2026-12-08 (second structural round): 57 of 57 cases passed (exit 0), three runs
 (`docs/qa/anchor_305_round2_2026-12-08/`). Earlier: structural re-scope, 39 of 39; round 5, 30 of 30.
+
+Third structural round, 2026-12-09 (review finding R2-1): step 4 VALIDATE skipped the seam when the digest pack file
+was missing, and the old H5 only grepped the release script for the call. In the canonical repository the step now
+runs the seam unconditionally, and H5 is replaced by V1 to V7, which run the step itself. RED: the V cases against the
+round-2 `release_all.sh` failed V1 and V4
+(`docs/qa/anchor_305_round3_2026-12-09/red_digest_test_round2_release_all.txt`).

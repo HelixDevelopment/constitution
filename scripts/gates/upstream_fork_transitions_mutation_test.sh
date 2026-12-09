@@ -15,15 +15,25 @@
 #   RM1-RM4                  the reviewer-authored model mutants of the round-1 review of the structural re-scope
 #                            (2026-12-08), adopted in meaning: the dossier's mutants were Python edits of pinset_model.py
 #                            rules; here each is the same rule change written as a table edit:
-#     RM1  a RED re-run of an `operator-workaround` row is ignored (proceeds)          -> rc 1, RED-ANY
+#     RM1  a RED re-run of an `operator-workaround` row is ignored (proceeds)          -> rc 1, CONSEQUENCE since
+#          round 3 (the quoted words do not state that consequence; was RED-ANY); O26 keeps RED-ANY load-bearing
 #     RM2  a RED re-run of an `operator-retained-fork` row asks for a release instead  -> rc 1, RED-ANY
 #     RM3  the closed-unmerged trigger of clause (E) is dropped for open rows          -> rc 1, ESCALATE
 #     RM4  the branch-only escalation of an `unreadable` contribution of a terminal row is dropped -> rc 1, BRANCH
-#   O1-O22                   own mutants (one invariant or one text check each; listed in the case table below)
+#   MR2-1, MR2-2, MR2-5      the reviewer-authored text mutants of the round-2 review of the second structural round
+#                            (2026-12-09), adopted verbatim: the escalation of clause (E) dropped, the resolution of the
+#                            (D)(3) integrity rule dropped, the JUSTIFIED definition broadened -> rc 1 (TEXT, TEXT, BOUND)
+#   O1-O26                   own mutants (one invariant or one text check each; listed in the case table below)
 #   UNTOUCHED                the tracked tree is byte-identical after the run
 #
 # RED first: T1 is the RED. Measured 2026-12-08 on the vehicle: the checker on the text of 45550003 exits 1 with 65
 # failures (docs/qa/anchor_305_round2_2026-12-08/red_transitions_45550003.txt).
+#
+# Third structural round, 2026-12-09 (finding R2-2): the checker gained BOUND (a quotation ends at a clause terminator)
+# and CONSEQUENCE (a row's quotation holds the words of its consequence, from a fixed vocabulary in code). RED, measured
+# before the change: MR2-1, MR2-2, MR2-5, O23 and O25 rc 0 on the round-2 checker and table, and O24 rc 1 from ESCALATE
+# without a CONSEQUENCE line (O26 was added after that run)
+# (docs/qa/anchor_305_round3_2026-12-09/red_transitions_round2_checker.txt).
 #
 # Usage: upstream_fork_transitions_mutation_test.sh
 # Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
@@ -123,10 +133,18 @@ else
 fi
 
 # ── reviewer mutants (round-1 review of the structural re-scope) ─────────────
-run_case RM1-WORKAROUND-RED-IGNORED 1 RED-ANY -- "add:RM1|red|operator-workaround|rerun|proceed|$(quote I1)"
+# RM1 is refused by CONSEQUENCE since round 3 (its quotation does not say the return proceeds); O26 keeps RED-ANY tested.
+run_case RM1-WORKAROUND-RED-IGNORED 1 CONSEQUENCE -- "add:RM1|red|operator-workaround|rerun|proceed|$(quote I1)"
 run_case RM2-RETAINED-RED-ASKS 1 RED-ANY -- "add:RM2|red|operator-retained-fork|rerun|ask-release|$(quote G2)"
 run_case RM3-NO-CLOSED-UNMERGED-ESCALATION 1 ESCALATE -- del:X2
 run_case RM4-NO-UNREADABLE-BRANCH-ESCALATION 1 BRANCH -- del:X9
+
+# ── reviewer mutants of the round-2 review of the second structural round (2026-12-09), adopted verbatim ────
+# Each edits only the canonical TEXT (the table is unchanged). In round 2 all three passed the checker (rc 0), because
+# the rows they touch quoted their trigger but not their consequence (finding R2-2).
+run_case MR2-1-ESCALATION-DROPPED 1 TEXT -- "canon:the item is escalated to a recorded operator decision (§11.4.66, §11.4.267(D)) choosing one of=>the item stays open and is not escalated; a recorded operator decision (§11.4.66, §11.4.267(D)) may later choose one of"
+run_case MR2-2-RESOLUTION-DROPPED 1 TEXT -- "canon:, a tracked item names the pin, and the item is resolved by moving the pin to a fork commit that contains a revert commit of the row (one is landed on the fork's \`main\` and recorded on the row when the row records none), after which the return is decided again=>"
+run_case MR2-5-J1-BROADENED 1 BOUND -- "canon:or in state \`operator-retained-fork\`; a fork pin that is not justified=>or in state \`operator-retained-fork\`, or while any of its rows has ever been pinned; a fork pin that is not justified"
 
 # ── own mutants ──────────────────────────────────────────────────────────────
 run_case O1-NO-JUSTIFY-DEFINITION 1 JUSTIFY -- del:J1
@@ -153,6 +171,10 @@ if cmp -s "$CHK" "$TMPD/checker_splitter_mutant.py"; then echo "❌ O20: splitte
 else run_case O20-SPLITTER-NEEDLES 2 "" --checker "$TMPD/checker_splitter_mutant.py" --; fi
 run_case O21-NO-EXPIRY-TRIGGER 1 ESCALATE -- del:X1
 run_case O22-TERMS-HEADING-LOST 1 COVERAGE -- "canon:**Terms (named once).**=>**Terms.**"
+run_case O23-QUOTE-WITHOUT-CONSEQUENCE 1 CONSEQUENCE -- "set:X1:text:When the expiry passes"
+run_case O24-UNKNOWN-CONSEQUENCE-KIND 1 CONSEQUENCE -- set:X7:to:clause-Z
+run_case O26-RED-PROCEEDS 1 RED-ANY -- del:R1 "add:O26|red|*|rerun|proceed|$(quote G1)"
+run_case O25-QUOTE-CUT-BEFORE-TERMINATOR 1 BOUND -- "set:D2:text:(2) keep the fork as a maintained component (state \`operator-retained-fork\`)"
 
 SUM_AFTER="$(cat "$REPO/Constitution.md" "$CHK" "$TAB" | sha256sum | cut -d' ' -f1)"
 if [ "$SUM_BEFORE" = "$SUM_AFTER" ]; then echo "✅ UNTOUCHED: tracked inputs byte-identical"; pass=$((pass+1));

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-09T01:40:00Z |
 | Status | active |
 
 ## Table of contents
@@ -71,12 +71,21 @@ review records its own; that is the intended state, not a defect.
 
 ## Related scripts
 
-- `scripts/release/release_all.sh` — calls the seam in step 4/8 VALIDATE.
+- `scripts/release/release_all.sh` — calls the seam in step 4/8 VALIDATE. In the canonical repository the call is
+  unconditional: a missing digest pack or a missing seam fails the step. Only a consumer root that has neither the
+  digest pack nor the propagation engine reports "not applicable".
 - `scripts/gates/lib/covenant_propagation_engine.sh` — `_cpe_reviewed_digests`.
-- `scripts/gates/covenant_reviewed_digests_mutation_test.sh` — cases H1 to H5 test this seam
+- `scripts/gates/covenant_reviewed_digests_mutation_test.sh` — cases H1 to H4 and V1 to V7 (with mutants VM1 to VM4) test this seam;
+  the V cases run step 4 of `release_all.sh` itself, extracted from the script
   ([guide](covenant_reviewed_digests_mutation_test.md)).
 
 ## Last verified
 
+2026-12-09 (third structural round): H1 to H4 passed; V1 (canonical root, pack deleted: refused), V2 (producer
+digests: refused), V3 (bound reviews: ok), V4 (bare consumer root: not applicable), V5 (seam missing: refused), V6
+(consumer root with a pack: refused) and V7 (canonical root, pack and engine deleted: refused) passed; mutants VM1 (the
+round-2 reviewer's MR2-6, step never runs), VM2 (the round-2 pack-file guard), VM3 (failure not counted) and VM4
+(canonical condition dropped) were killed (`docs/qa/anchor_305_round3_2026-12-09/`). The former H5 was a grep of the
+release script and is replaced by the V cases.
 2026-12-08: H1 (refuses producer digests, exit 1), H2 (accepts bound reviews, exit 0), H3 and H4 (BLIND, exit 2) and
 H5 (wired) passed (`docs/qa/anchor_305_round2_2026-12-08/`).
