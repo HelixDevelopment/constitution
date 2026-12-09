@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+# test_git_env_scrub_migrate.sh - tests for scripts/validation/git_env_scrub_migrate.py (CON-653).
+#
+# Purpose: prove the migration tool turns UNSCRUBBED members of the git-env class into HERMETIC ones as judged
+#   by the census itself (scripts/validation/git_env_class_census.py, the oracle; never the tool's own report),
+#   that a migrated script really stops following an ambient GIT_DIR (sentinel repository left untouched), that a
+#   second run changes nothing, and that the oracle is load-bearing: paired mutations of the tool (a short list,
+#   a late insertion point) and of a migrated file (canonical line removed) MUST make the census FAIL.
+# Usage: tests/test_git_env_scrub_migrate.sh   (no arguments; no network; writes only under a mktemp sandbox)
+# Exit: 0 all checks pass, 1 a check failed, 2 setup could not run.
+# Dependencies: bash, python3, git, coreutils. Classification: universal (§11.4.17).
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/.." && pwd)"
+TOOL="$REPO/scripts/validation/git_env_scrub_migrate.py"
+CENSUS="$REPO/scripts/validation/git_env_class_census.py"
+SB="$(mktemp -d "${TMPDIR:-/tmp}/gesm.XXXXXX")" || exit 2
+SB="${SB:?mktemp returned nothing}"
+case "$SB" in "${TMPDIR:-/tmp}"/gesm.*) ;; *) echo "refusing odd sandbox $SB"; exit 2 ;; esac
+trap 'rm -rf -- "${SB:?}"' EXIT
+pass=0; fail=0
+ok() { pass=$((pass+1)); echo "PASS $1"; }
+no() { fail=$((fail+1)); echo "FAIL $1"; }
+
+[ -f "$TOOL" ] || { no "tool exists at scripts/validation/git_env_scrub_migrate.py"; echo "pass=$pass fail=$fail"; exit 1; }
+
+# build a fixture repository: the census reads the canonical list from <root>/scripts/lib/constitution_layout.sh
+mk_fixture() {  # $1 = root
+  local r="${1:?}"
+  mkdir -p "$r/scripts/lib" "$r/config" "$r/x" || return 1
+  cp "$REPO/scripts/lib/constitution_layout.sh" "$r/scripts/lib/" || return 1
+  printf '# empty exemptions\n' > "$r/config/git_env_class_exemptions.tsv"
+  printf '#!/usr/bin/env bash\n# a comment with \xc2\xa7 in it\nset -eu\nmkdir -p "$1" && cd "$1" && git init -q . && git -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m probe\n' > "$r/x/w.sh"
+  printf '#!/bin/sh\nset -e\ngit rev-parse --show-toplevel\n' > "$r/x/posix.sh"
+  printf '#!/usr/bin/env bash\nset -u\nfor _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do unset "$_ge_v"; done; unset _ge_v\ngit status >/dev/null\n' > "$r/x/superset.sh"
+  printf '#!/usr/bin/env bash\nfor _ge_v in GIT_DIR GIT_WORK_TREE; do unset "$_ge_v"; done; unset _ge_v\ngit log -1 >/dev/null\n' > "$r/x/subset.sh"
+  printf '#!/usr/bin/env python3\n"""doc\nstring."""\nfrom __future__ import annotations\nimport subprocess\nsubprocess.run(["git", "status"])\n' > "$r/x/p1.py"
+  printf '# -*- coding: utf-8 -*-\nimport subprocess\nsubprocess.run(["git", "init", "q"])\n' > "$r/x/p2.py"
+  printf 'import os\nfor _ge_v in ["GIT_DIR"]:\n    os.environ.pop(_ge_v, None)\nos.system("git status")\n' > "$r/x/p3.py"
+  printf "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['status']);\n" > "$r/x/j.mjs"
+  ( cd "$r" && git init -q . && git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm fixture ) || return 1
+}
+census() {  # $1 = root -> prints status counts line, returns census rc
+  python3 "$CENSUS" --root "${1:?}" --exemptions "$1/config/git_env_class_exemptions.tsv" 2>&1 | tail -1
+  return "${PIPESTATUS[0]}"
+}
+paths="x/w.sh x/posix.sh x/superset.sh x/subset.sh x/p1.py x/p2.py x/p3.py x/j.mjs"
+
+# 1. RED baseline: the fixture is UNSCRUBBED
+R="$SB/red"; mk_fixture "$R" || { echo "setup failed"; exit 2; }
+out="$(census "$R")"; rc=$?
+[ "$rc" = 1 ] && echo "$out" | grep -q 'unscrubbed=8' && ok "RED: census reports 8 unscrubbed before migration ($out)" || no "RED baseline (rc=$rc: $out)"
+
+# 2. GREEN: migrate, census reports every member HERMETIC
+G="$SB/green"; mk_fixture "$G" || exit 2
+( cd "$G" && python3 "$TOOL" --root "$G" --apply $paths ) >"$SB/apply.out" 2>&1; arc=$?
+[ "$arc" = 0 ] && ok "tool --apply exits 0" || { no "tool --apply rc=$arc"; cat "$SB/apply.out"; }
+( cd "$G" && git add -A )
+out="$(census "$G")"; rc=$?
+[ "$rc" = 0 ] && echo "$out" | grep -q 'unscrubbed=0' && ok "GREEN: census exit 0 after migration ($out)" || no "GREEN (rc=$rc: $out)"
+# extras of a superset list are kept, outside the canonical shape
+grep -q '^for _gx_v in GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do unset "\$_gx_v"; done; unset _gx_v' "$G/x/superset.sh" \
+  && ok "superset list: extra variables kept in a _gx_v loop" || no "superset extras lost"
+python3 - "$G/x/p1.py" <<'PY' && ok "p1.py: __future__ import still first statement after docstring" || no "p1.py __future__ placement"
+import ast, sys
+t = ast.parse(open(sys.argv[1]).read())
+assert isinstance(t.body[1], ast.ImportFrom) and t.body[1].module == "__future__"
+PY
+for f in $paths; do case "$f" in *.sh) bash -n "$G/$f" || no "bash -n $f";; *.py) python3 -m py_compile "$G/$f" || no "py_compile $f";; esac; done
+ok "migrated files parse"
+
+# 3. idempotence: a second run changes nothing
+sum1="$(cd "$G" && cat $paths | sha256sum)"
+( cd "$G" && python3 "$TOOL" --root "$G" --apply $paths ) >/dev/null 2>&1
+sum2="$(cd "$G" && cat $paths | sha256sum)"
+[ "$sum1" = "$sum2" ] && ok "second run is byte-identical" || no "second run changed files"
+
+# 4. behaviour: an ambient GIT_DIR no longer redirects the migrated script's git init
+S2="$SB/sentinel"; mkdir -p "$S2" && git -C "$S2" init -q . || exit 2
+before="$(find "$S2/.git" -type f | sort | xargs sha256sum | sha256sum)"
+GIT_DIR="$S2/.git" bash "$G/x/w.sh" "$SB/target" >/dev/null 2>&1
+after="$(find "$S2/.git" -type f | sort | xargs sha256sum | sha256sum)"
+[ "$before" = "$after" ] && [ -d "$SB/target/.git" ] && ok "migrated w.sh: sentinel untouched, target repo created" \
+  || no "migrated w.sh followed ambient GIT_DIR"
+# control: the UNmigrated copy DOES write into the sentinel (proves the probe can see the defect)
+S3="$SB/sentinel3"; mkdir -p "$S3" && git -C "$S3" init -q . || exit 2
+b3="$(find "$S3/.git" -type f | sort | xargs sha256sum | sha256sum)"
+GIT_DIR="$S3/.git" bash "$R/x/w.sh" "$SB/target3" >/dev/null 2>&1
+a3="$(find "$S3/.git" -type f | sort | xargs sha256sum | sha256sum)"
+[ "$b3" != "$a3" ] && [ ! -d "$SB/target3/.git" ] && ok "control needle: unmigrated w.sh DOES follow ambient GIT_DIR" \
+  || no "control needle: unmigrated copy did not reproduce the defect"
+
+# 5. paired mutations: each MUST make the census FAIL
+mut() {  # $1 name, $2 sed expression applied to a copy of the tool
+  local M="$SB/m_$1"; mk_fixture "$M" || exit 2
+  sed "$2" "$TOOL" > "$SB/tool_$1.py"
+  cmp -s "$TOOL" "$SB/tool_$1.py" && { no "mutation $1 did not change the tool"; return; }
+  ( cd "$M" && python3 "$SB/tool_$1.py" --root "$M" --apply $paths ) >/dev/null 2>&1
+  ( cd "$M" && git add -A )
+  local o; o="$(census "$M")"; local r=$?
+  [ "$r" != 0 ] && ok "mutation $1 killed (census rc=$r)" || no "mutation $1 SURVIVED ($o)"
+}
+mut shortlist 's/return m.group(1).split()$/return m.group(1).split()[:-1]/'
+mut lateshell 's/^SHELL_INSERT_AFTER_SHEBANG = True/SHELL_INSERT_AFTER_SHEBANG = False/'
+mut latepy 's/^PY_INSERT_EARLY = True/PY_INSERT_EARLY = False/'
+# mutation of a migrated FILE: remove the canonical line from one member
+M="$SB/m_rmline"; mk_fixture "$M" || exit 2
+( cd "$M" && python3 "$TOOL" --root "$M" --apply $paths ) >/dev/null 2>&1
+sed -i '/^for _ge_v in /d' "$M/x/posix.sh"; ( cd "$M" && git add -A )
+o="$(census "$M")"; r=$?
+[ "$r" != 0 ] && ok "removing the line from one migrated file is caught (rc=$r)" || no "line removal SURVIVED ($o)"
+
+echo "pass=$pass fail=$fail"
+[ "$fail" = 0 ]
