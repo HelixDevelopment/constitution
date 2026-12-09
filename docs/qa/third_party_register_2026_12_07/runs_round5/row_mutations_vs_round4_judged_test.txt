@@ -1,0 +1,23 @@
+row sha256=5454011e9e9b792e644abef42892e7c050bbd042d6d2929e48e39bbbcdd4370c
+test sha256=e67502c25e69d7f069bd73b90a2adf16dd594e344816b1f89dd559241cdcb35d
+mutant RM1_heading_always_present: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM2_summary_line_dropped: test exit=1 CAUGHT; failing cases: anchor present, register clean
+mutant RM3_skip_exits_0: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM4_skip_code_outside_set: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM5_blind_accepted_with_heading: test exit=0 SURVIVED; failing cases: none
+mutant RM6_checker_lines_unprefixed: test exit=1 CAUGHT; failing cases: anchor present, register clean
+mutant RM7_fail_lines_ignored: test exit=0 SURVIVED; failing cases: none
+mutant RM8_controls_ignored: test exit=0 SURVIVED; failing cases: none
+mutant RM9_closed_set_emptied: test exit=1 CAUGHT; failing cases: the row's closed SKIP code set equals scripts/run_full_suite.sh's (7 vs 7 codes)
+mutant RM10_missing_constitution_ignored: test exit=0 SURVIVED; failing cases: none
+mutant RM11_skip_reason_dropped: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM12_fail_row_exits_0: test exit=1 CAUGHT; failing cases: anchor present, cited file changed; anchor absent, cited file changed; Constitution.md missing; anchor heading present, clause (F) renamed; a tracked file equal to the path-negative needle
+mutant RN1_heading_grep_unanchored: test exit=0 SURVIVED; failing cases: none
+mutant RN2_heading_grep_prefix: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RN3_absent_branch_drops_every_other_check: test exit=0 SURVIVED; failing cases: none
+mutant RN4_absent_branch_accepts_rc_ge_2: test exit=0 SURVIVED; failing cases: none
+mutant RN5_first_verdict_line: test exit=0 SURVIVED; failing cases: none
+mutant RN6_fail_pattern_never_matches: test exit=0 SURVIVED; failing cases: none
+mutant RN7_checker_stderr_dropped: test exit=0 SURVIVED; failing cases: none
+unmutated: test exit=0 SUMMARY: 8 passed, 0 failed
+RESULT: FAIL

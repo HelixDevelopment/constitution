@@ -1,0 +1,13 @@
+{
+  "evidence": {
+    "rc": 0,
+    "status": "OK"
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "",
+  "verdict": "PASS"
+}

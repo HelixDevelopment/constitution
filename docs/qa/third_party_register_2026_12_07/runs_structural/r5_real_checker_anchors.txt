@@ -1,0 +1,91 @@
+UTC start: 2026-12-09T01:10:07Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+command: python3 -I -B scripts/upstream_forks/check_upstream_fork_register.py --offline
+----
+INPUT   db=docs/workable_items.db anchor=Constitution.md
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL db-positive    got=True want=True ok
+CONTROL db-negative    got=False want=False ok
+CONTROL sums-right     got=True want=True ok
+CONTROL sums-wrong     got=True want=True ok
+CONTROL anchor         UNAVAILABLE: section 11.4.305 is not in Constitution.md; this register lands after that anchor
+TOOL    sha256sum sha256sum (uutils coreutils) 0.10.0 (<abs>/sha256sum)
+skip    github.com/ArcBlock/agent-skills (offline)
+skip    github.com/MoonshotAI/kimi-cli (offline)
+skip    github.com/MoonshotAI/kimi-code (offline)
+skip    github.com/Sarrius/pi-multi-account (offline)
+skip    github.com/WangX0111/superspec (offline)
+skip    github.com/anomalyco/opencode (offline)
+skip    github.com/colbymchenry/codegraph (offline)
+skip    github.com/earendil-works/pi (offline)
+skip    github.com/jnsahaj/lumen (offline)
+skip    github.com/nexu-io/open-design (offline)
+skip    github.com/ory/lumen (offline)
+VERDICT: BLIND (anchor unavailable: section 11.4.305 is not in Constitution.md; this register lands after that anchor; every other check passed (offline: upstream reachability NOT checked): 9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks)
+----
+exit: 2
+UTC end: 2026-12-09T01:10:07Z
+
+UTC start: 2026-12-09T01:10:07Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+command: python3 -I -B scripts/upstream_forks/check_upstream_fork_register.py --offline --anchor <scratch>/anchor_45550003.md
+----
+INPUT   db=docs/workable_items.db anchor=<abs>/anchor_45550003.md
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL db-positive    got=True want=True ok
+CONTROL db-negative    got=False want=False ok
+CONTROL sums-right     got=True want=True ok
+CONTROL sums-wrong     got=True want=True ok
+CONTROL anchor         ok
+TOOL    sha256sum sha256sum (uutils coreutils) 0.10.0 (<abs>/sha256sum)
+skip    github.com/ArcBlock/agent-skills (offline)
+skip    github.com/MoonshotAI/kimi-cli (offline)
+skip    github.com/MoonshotAI/kimi-code (offline)
+skip    github.com/Sarrius/pi-multi-account (offline)
+skip    github.com/WangX0111/superspec (offline)
+skip    github.com/anomalyco/opencode (offline)
+skip    github.com/colbymchenry/codegraph (offline)
+skip    github.com/earendil-works/pi (offline)
+skip    github.com/jnsahaj/lumen (offline)
+skip    github.com/nexu-io/open-design (offline)
+skip    github.com/ory/lumen (offline)
+VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+----
+exit: 3
+UTC end: 2026-12-09T01:10:07Z
+
+UTC start: 2026-12-09T01:10:07Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+command: python3 -I -B scripts/upstream_forks/check_upstream_fork_register.py --offline --anchor <scratch>/anchor_4a941797.md
+----
+INPUT   db=docs/workable_items.db anchor=<abs>/anchor_4a941797.md
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL db-positive    got=True want=True ok
+CONTROL db-negative    got=False want=False ok
+CONTROL sums-right     got=True want=True ok
+CONTROL sums-wrong     got=True want=True ok
+CONTROL anchor         ok
+TOOL    sha256sum sha256sum (uutils coreutils) 0.10.0 (<abs>/sha256sum)
+FAIL    TSV column fix_commits maps to clause (F) phrase 'fix commits'
+skip    github.com/ArcBlock/agent-skills (offline)
+skip    github.com/MoonshotAI/kimi-cli (offline)
+skip    github.com/MoonshotAI/kimi-code (offline)
+skip    github.com/Sarrius/pi-multi-account (offline)
+skip    github.com/WangX0111/superspec (offline)
+skip    github.com/anomalyco/opencode (offline)
+skip    github.com/colbymchenry/codegraph (offline)
+skip    github.com/earendil-works/pi (offline)
+skip    github.com/jnsahaj/lumen (offline)
+skip    github.com/nexu-io/open-design (offline)
+skip    github.com/ory/lumen (offline)
+VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+----
+exit: 1
+UTC end: 2026-12-09T01:10:08Z
+

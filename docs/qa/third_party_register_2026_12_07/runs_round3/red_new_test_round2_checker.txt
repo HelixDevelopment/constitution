@@ -1,0 +1,1759 @@
+command: CHECKER_UNDER_TEST=<round-2 checker, git show 23bd2059:scripts/upstream_forks/check_upstream_fork_register.py> bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
+2026-12-08T06:59:15Z
+ok      golden fixture passes offline (3, never 0) (exit 3)
+ok      golden: path control ran (exit 3)
+ok      golden: anchor control ran (exit 3)
+ok      reviewer mutant: fabricated row (item) (exit 1)
+ok      reviewer mutant: fabricated evidence path (exit 1)
+ok      bare file name is not accepted (exit 1)
+ok      line range beyond the file (exit 1)
+FAIL    evidence differs from its SHA256SUMS (exit 1, want 1, needle 'differs from docs/qa/fx/SHA256SUMS')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | FAIL    TP-01 evidence docs/qa/fx/ev.txt UNRESOLVED: sha256 differs from SHA256SUMS
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | FAIL    TSV row 1 evidence docs/qa/fx/ev.txt UNRESOLVED: sha256 differs from SHA256SUMS
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: FAIL (3 register rows, 1 TSV rows, 2 failed checks)
+ok      evidence file present but not tracked (exit 1)
+ok      C11 Investigation cell differs from the database (exit 1)
+ok      C12 Reproduction cell differs from the database (exit 1)
+ok      a row naming two items (exit 1)
+ok      TSV column without a field line (exit 1)
+ok      anchor field not mapped by the TSV (exit 1)
+ok      lifecycle value outside the anchor set (exit 1)
+ok      security-private row in a public register (exit 1)
+ok      TSV evidence sha256 wrong (exit 1)
+FAIL    anchor absent, everything else clean: BLIND (exit 2, want 2, needle 'every other check passed')
+        | VERDICT: BLIND (section 11.4.305 is not in <scratch>/m_anchor_absent/Constitution.md; this register lands after that anchor)
+FAIL    anchor absent and a local defect: FAIL, not BLIND (exit 2, want 1, needle 'beyond the file')
+        | VERDICT: BLIND (section 11.4.305 is not in <scratch>/m_anchor_absent_fail/Constitution.md; this register lands after that anchor)
+ok      anchor vocabulary in an unknown grammar gives BLIND (exit 2)
+ok      value of a later anchor version refused by this anchor (exit 1)
+ok      second state group and labelled field list (round-5 shape) accepted (exit 3)
+ok      missing database gives BLIND (exit 2)
+FAIL    D1 two rows swap their items (exit 3, want 1, needle 'is bound to TP-03')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-3 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-2 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D2 a row names an item bound to no row (exit 3, want 1, needle 'FIX-4 names no register row')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-4 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D3 Reproduction surface differs from the database (exit 3, want 1, needle 'Reproduction cell')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D4 a cited file in a subdirectory changed (exit 3, want 1, needle 'docs/qa/fx/tools/t.sh sha256 differs from the citation manifest')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D5 file tampered and its SHA256SUMS line dropped (exit 1, want 1, needle 'docs/qa/fx/ev.txt sha256 differs from the citation manifest')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | FAIL    TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: FAIL (3 register rows, 1 TSV rows, 1 failed checks)
+FAIL    D6 a TSV row the register does not declare (exit 3, want 1, needle 'declares 1 fork pins, the TSV has 2')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | ok      TSV row 2 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 2 lifecycle_state='fork-pinned' in clause (F) set
+        | ok      TSV row 2 contribution_state='-' in clause (F) set
+        | ok      TSV row 2 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 2 return_basis='-' in clause (F) set
+        | ok      TSV row 2 item FIX-2 in database
+        | ok      TSV row 2 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 2 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 2 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D7 a register row deleted (exit 3, want 1, needle 'TP-03 is missing')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | VERDICT: PASS-OFFLINE (2 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D8 a cited line range moved (exit 3, want 1, needle 'docs/findings/note.md:1-1 has no citation manifest entry')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-1
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D9 licence cell differs from the licence source (exit 3, want 1, needle 'licence 'GPL-3.0'')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    D10 a reversed line range (exit 3, want 1, needle 'start after end')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:2-1
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+ok      D11 a glob that matches no file (C3) (exit 1)
+FAIL    D12 a path with a dot-dot segment (exit 1, want 1, needle 'not a normalised path')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | FAIL    TP-01 evidence docs/qa/zz_fab/../fx/ev.txt UNRESOLVED: not a tracked file
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: FAIL (3 register rows, 1 TSV rows, 1 failed checks)
+ok      C1 two rows share one item (exit 1)
+ok      C2 a duplicate row id (exit 1)
+ok      C4 a TSV item that is not in the database (exit 1)
+FAIL    C4b a TSV item in the database but bound to no register row (exit 3, want 1, needle 'item FIX-4 is an item of a register row')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-4 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+ok      C5 a field line naming no header column (exit 1)
+ok      C6 an empty lifecycle state (exit 1)
+ok      C7 path-negative control sees a planted needle: BLIND (exit 2)
+ok      C8 db-negative control sees a planted needle: BLIND (exit 2)
+ok      C9 a duplicate TSV header column (exit 1)
+ok      C10 a register row with an extra cell (exit 1)
+FAIL    a manifest entry no row cites (exit 3, want 1, needle 'docs/qa/fx/old.txt is not cited')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    a duplicate manifest entry (exit 3, want 1, needle 'listed more than once')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    no citation manifest (exit 3, want 1, needle 'citation manifest not found')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    a row whose upstream has no licence source (exit 3, want 1, needle 'no licence source names example/three')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/three (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    register does not declare its fork-pin count (exit 3, want 1, needle 'does not declare 'Fork pins'')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    a second register table header (exit 3, want 1, needle 'register table header appears 2 times')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+FAIL    an approximate line range (exit 3, want 1, needle 'not a normalised path')
+        | CONTROL path-positive  got=True want=True ok
+        | CONTROL path-negative  got=False want=False ok
+        | CONTROL db-positive    got=True want=True ok
+        | CONTROL db-negative    got=False want=False ok
+        | CONTROL anchor         got=True want=True ok
+        | ANCHOR  vocabularies: contribution channel=2; contribution state=3; lifecycle state=5; return basis=2; return trigger=2
+        | ok      TP-01 id unique
+        | ok      TP-01 item FIX-1 not shared with another row
+        | ok      TP-01 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+        | ok      TP-01 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+        | ok      TP-01 evidence docs/qa/fx/ev.txt
+        | ok      TP-01 evidence docs/findings/note.md:~1-2
+        | ok      TP-01 evidence docs/qa/fx/tools/t.sh
+        | ok      TP-02 id unique
+        | ok      TP-02 item FIX-2 not shared with another row
+        | ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-02 evidence docs/qa/fx/*.txt
+        | ok      TP-03 id unique
+        | ok      TP-03 item FIX-3 not shared with another row
+        | ok      TP-03 Reproduction cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 Investigation cell 'UNSET' == database 'UNSET'
+        | ok      TP-03 evidence docs/findings/note.md
+        | ok      TSV field line for dependency is unique
+        | ok      TSV field line for upstream_url is unique
+        | ok      TSV field line for contribution_channel is unique
+        | ok      TSV field line for item_id is unique
+        | ok      TSV field line for upstream_ref is unique
+        | ok      TSV field line for lifecycle_state is unique
+        | ok      TSV field line for contribution_state is unique
+        | ok      TSV field line for contribution_state_readback_at is unique
+        | ok      TSV field line for return_trigger is unique
+        | ok      TSV field line for return_basis is unique
+        | ok      TSV field line for evidence_path is unique
+        | ok      TSV field line for evidence_sha256 is unique
+        | ok      TSV header columns are unique
+        | ok      TSV column dependency has a field line
+        | ok      TSV column upstream_url has a field line
+        | ok      TSV column contribution_channel has a field line
+        | ok      TSV column item_id has a field line
+        | ok      TSV column upstream_ref has a field line
+        | ok      TSV column lifecycle_state has a field line
+        | ok      TSV column contribution_state has a field line
+        | ok      TSV column contribution_state_readback_at has a field line
+        | ok      TSV column return_trigger has a field line
+        | ok      TSV column return_basis has a field line
+        | ok      TSV column evidence_path has a field line
+        | ok      TSV column evidence_sha256 has a field line
+        | ok      TSV field line dependency names a header column
+        | ok      TSV field line upstream_url names a header column
+        | ok      TSV field line contribution_channel names a header column
+        | ok      TSV field line item_id names a header column
+        | ok      TSV field line upstream_ref names a header column
+        | ok      TSV field line lifecycle_state names a header column
+        | ok      TSV field line contribution_state names a header column
+        | ok      TSV field line contribution_state_readback_at names a header column
+        | ok      TSV field line return_trigger names a header column
+        | ok      TSV field line return_basis names a header column
+        | ok      TSV field line evidence_path names a header column
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+        | ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+        | ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+        | ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+        | ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+        | ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+        | ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+        | ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+        | ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+        | ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+        | ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+        | ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      TSV row 1 contribution_channel='fork-pull-request' in clause (F) set
+        | ok      TSV row 1 lifecycle_state='forked' in clause (F) set
+        | ok      TSV row 1 contribution_state='-' in clause (F) set
+        | ok      TSV row 1 return_trigger='upstream-main-contains-fix' in clause (F) set
+        | ok      TSV row 1 return_basis='-' in clause (F) set
+        | ok      TSV row 1 item FIX-1 in database
+        | ok      TSV row 1 evidence docs/qa/fx/ev.txt
+        | ok      TSV row 1 evidence sha256 matches the file
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | skip    TP-02 upstream github.com/example/two (offline)
+        | skip    TP-03 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (3 register rows, 1 TSV rows, 0 failed checks; upstream reachability NOT checked)
+SUMMARY: 30 passed, 22 failed
+exit=1

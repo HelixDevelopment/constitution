@@ -1,0 +1,36 @@
+FAIL X0 BASELINE (rc 1, want 0, needle «COMPACT-EXCERPTS-VERBATIM»)
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 AGENTS.md — excerpt 1 is not in the canonical block: «Compact summary: verbatim operator mandate (2026-12-07T18:47:39Z, UTC, which is 19:47:39 C…»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 CLAUDE.md — excerpt 1 is not in the canonical block: «Compact summary: verbatim operator mandate (2026-12-07T18:47:39Z, UTC, which is 19:47:39 C…»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 GEMINI.md — excerpt 1 is not in the canonical block: «Compact summary: verbatim operator mandate (2026-12-07T18:47:39Z, UTC, which is 19:47:39 C…»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 QWEN.md — excerpt 1 is not in the canonical block: «Compact summary: verbatim operator mandate (2026-12-07T18:47:39Z, UTC, which is 19:47:39 C…»
+PASS X1 WORD-CHANGED (rc 1)
+PASS X2 SHORT-EXCERPT (rc 1)
+Traceback (most recent call last):
+  File "<stdin>", line 13, in <module>
+  File "<string>", line 1, in <module>
+IndexError: list index out of range
+FAIL X3 ENDS-MID-SENTENCE (edit did not apply)
+Traceback (most recent call last):
+  File "<stdin>", line 13, in <module>
+  File "<string>", line 1, in <module>
+IndexError: list index out of range
+FAIL X4 STARTS-MID-SENTENCE (edit did not apply)
+PASS X5 TITLE-CHANGED (rc 1)
+PASS X6 POINTER-FORM (rc 1)
+PASS X13 TRAILING-TEXT (rc 1)
+FAIL X7 ROWS-MISSING (rc 0, want 1, needle «COMPACT-EXCERPT-ROWS-MISSING»)
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL X8 PACK-MALFORMED (rc 1, want 2)
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 canonical-block Constitution.md — recorded 4acd0ef280488ce14085cd38e729e51b7ff08aca76c93556b6f08d2c010f491f, computed e26c5543d46dd055048e1120d0e3923ada1d1fc1b9a8eb28ad788e66efffa372
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 compact-block AGENTS.md — recorded ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7, computed 4a44bf45196383e4f824375e825735a8e1e06938e611ba45135fe5f414deaaae
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 compact-block CLAUDE.md — recorded ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7, computed 4a44bf45196383e4f824375e825735a8e1e06938e611ba45135fe5f414deaaae
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 compact-block GEMINI.md — recorded ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7, computed 4a44bf45196383e4f824375e825735a8e1e06938e611ba45135fe5f414deaaae
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 compact-block QWEN.md — recorded ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7, computed 4a44bf45196383e4f824375e825735a8e1e06938e611ba45135fe5f414deaaae
+PASS X9 FOREIGN-ROOT (rc 0)
+PASS X10 ENGINE-MUTANT (rc 0)
+FAIL X11 OLD-PARAPHRASE (old text not readable from git: control needle failed)
+PASS X12 OTHER-ANCHOR (rc 0, no excerpt line)
+PASS UNTOUCHED (tracked files unchanged)
+covenant_compact_excerpts_mutation_test: 9 pass, 6 fail
