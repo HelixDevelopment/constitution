@@ -1,0 +1,28 @@
+== checker base (f7edcf6baeae) -k R7g25 
+ok      R7g25 '§11.4.66 (fork-fix-contribute-return)' (a title in parentheses, as in the real register) passes (golden-FALSE)
+SUMMARY: passed 1 failed 0 skipped 0
+== checker base (f7edcf6baeae) -k R7g26 
+ok      R7g26 "CON-2002's" (an id with a possessive trailer) passes (golden-FALSE)
+SUMMARY: passed 1 failed 0 skipped 0
+== checker base (f7edcf6baeae) -k R7g10 
+FAIL    R7g10 C7 prose ASP.NET's (possessive) passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | FAIL    line 118: word "ASP.NET's" is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+SUMMARY: passed 0 failed 1 skipped 0
+== checker pre (6cd745ee48b8) -k R7g25 
+FAIL    R7g25 '§11.4.66 (fork-fix-contribute-return)' (a title in parentheses, as in the real register) passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | FAIL    line 10: word '§11.4.305' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+        | FAIL    line 10: '§11.4.305 (fork-' has a clause written apart from its section number (write §N(X))
+        | FAIL    line 118: word '§11.4.66' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+        | FAIL    line 118: '§11.4.66 (fork-' has a clause written apart from its section number (write §N(X))
+SUMMARY: passed 0 failed 1 skipped 0
+== checker pre (6cd745ee48b8) -k R7g26 
+FAIL    R7g26 "CON-2002's" (an id with a possessive trailer) passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | FAIL    line 10: word '§11.4.305' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+        | FAIL    line 10: '§11.4.305 (fork-' has a clause written apart from its section number (write §N(X))
+SUMMARY: passed 0 failed 1 skipped 0
+== checker pre (6cd745ee48b8) -k R7g10 
+FAIL    R7g10 C7 prose ASP.NET's (possessive) passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | FAIL    line 10: word '§11.4.305' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+        | FAIL    line 10: '§11.4.305 (fork-' has a clause written apart from its section number (write §N(X))
+        | FAIL    line 118: word "ASP.NET's" is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+SUMMARY: passed 0 failed 1 skipped 0

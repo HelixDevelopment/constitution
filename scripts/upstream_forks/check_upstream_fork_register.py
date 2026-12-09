@@ -45,8 +45,8 @@ Purpose
       section number (section-sign form), an --option, a heading or list marker, a table rule, a number
       with thousands commas or a factor (1,231, 3.5x), a fraction (1/2), HTTP/<digit>, an abbreviation of
       single letters (e.g, i.e) or one of the closed words and/or, TCP/IP, I/O, read/write,
-      input/output, client/server, Node.js, ASP.NET, C++, C#, F#, .NET (a closed word is also legal as
-      a code-span token and is never a citation there). Each alternative (PROSE_ALTS) and each closed
+      input/output, client/server, Node.js, ASP.NET, C++, C#, F#, .NET, each also with "'s" in prose
+      (a closed word is also legal as a code-span token and is never a citation there). Each alternative (PROSE_ALTS) and each closed
       word is one line of the source, proven by a generated mutant. Anything else (a path, URL, host
       name, IPv4 address, file name, character reference, symbol, '~' word) FAILs and belongs in a code
       span. A prose word with '.' or '/' that names a tracked file or a path segment of this repository
@@ -130,12 +130,19 @@ Limits (stated, not closed; each pinned by a test of the suite)
   lower-case prefix (zzq-424242) passes. L3: a row number spelled out in words passes. L6: an id
   look-alike with no separator at all (CON424242) passes. L7: a clause is checked by the literal
   presence of '(X)' anywhere in the text of its section, so a nested clause ((A)(2)) is not proven to be
-  clause (2) of clause (A). L9: a clause written as a list continuation after other words
-  (§11.4.66(B) and (Z)) is not read. L10: a detached :N glued to a '.' or ':' (.:5, ::5) is not read, so
+  clause (2) of clause (A). L9 (closed in round 2 of the structural item): every clause run after a
+  section number is read, lists joined by ',', '-', 'and' or 'or' inside one parenthesis or between
+  parentheses included, and a run that cannot be read fails. L11: a line number written in words after a
+  citation ('line 5') is not read. L12: an id whose prefix is spelled with separators inside it (C-O-N-5)
+  is not read. L13: a section or id list continued across a line break after its connector ('§N and' then
+  'M' on the next line) is not read; a section word ('section', 'sec.', '§§') or an upper-case id prefix
+  that ends one line is joined to a number that starts the next. L10: a detached :N glued to a '.' or ':' (.:5, ::5) is not read, so
   an address such as ::1 stays literal. L8: fold() maps only the listed confusables; another script's look-alike of
   T or P (and every look-alike of other letters) is not folded. By design (refusals, not limits): L4 a
   TP look-alike inside a code span is refused, L5 'e.g.' written inside a code span is refused and L5b
-  'HTTP/2' written inside a code span is refused (write them in prose).
+  'HTTP/2' written inside a code span is refused (write them in prose); L14 a bare dotted number of one of
+  the anchor's heading families (11.4.N, 12.N) is a section claim, so a version of that shape is written with
+  'v'; L15 an upper-case id prefix followed by punctuation and digits ('TP: 9') is refused as a look-alike.
   The fork TSV maps one column to each phrase of the clause (F) row-field list, fix_commits to 'fix
   commits' included; an anchor whose list lacks a phrase the TSV maps (an earlier text without 'fix
   commits') FAILs that mapping: the TSV follows the anchor text it lands with.
@@ -246,7 +253,6 @@ PROSE_ALTS = [
     ("line", r":[0-9]+(?:-[0-9]+)?"),  # ':2459' (after a file citation on the same line)
     ("percent", r"~?[0-9]+(?:\.[0-9]+)?%"),  # '40%', '~40%', '12.5%'
     ("timestamp", r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"),
-    ("section", r"§[0-9]+(?:\.[0-9]+)*[A-Z0-9]*"),  # '§11.4.305(A)(3)' (parentheses removed), resolved
     ("option", r"--[a-z][a-z0-9-]*"),  # '--mcp'
     ("heading-mark", r"#{1,6}"),
     ("list-mark", r"[-+]"),
@@ -258,7 +264,7 @@ PROSE_ALTS = [
     ("factor", r"[0-9]+(?:\.[0-9]+)?x"),  # '3.5x'
     ("clock", r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9]"),  # '12:30'
     ("pre-release", r"v[0-9]+(?:\.[0-9]+){1,2}-(?:rc|alpha|beta|pre)[0-9]*"),  # 'v1.6.7-rc1'
-    ("closed-word", "|".join(re.escape(w) for w in PROSE_CLOSED_WORDS)),  # the closed list above
+    ("closed-word", "(?:%s)(?:'s)?" % "|".join(re.escape(w) for w in PROSE_CLOSED_WORDS)),  # the list above, "ASP.NET's"
 ]
 PROSE_WORD = re.compile("(?:" + "|".join(p for _, p in PROSE_ALTS) + ")")
 # a code-span token is path-shaped (so it must resolve) when it holds '/', '@', 'github.com' or a dotted name
@@ -310,39 +316,136 @@ def fold(text):
 # (code spans and link targets blanked) and to the content of each code span. A free-text claim is judged by
 # its shape wherever it is written; each alternative is on its own line and proven by a mutant.
 SHAPE_ALTS = [
-    ("section", r"§(?P<sec>[0-9]+(?:\.[0-9]+)*)(?P<clauses>(?:\([A-Za-z0-9]+\))*)"),
-    ("section-sign-bare", r"§(?![0-9])"),
-    ("section-word", r"(?<![A-Za-z0-9_$])(?i:section)[ \t]+(?P<swn>[0-9]+(?:\.[0-9]+)+)(?![0-9])"),
+    ("section", r"§(?:§[ \t]*)?(?P<sec>[0-9]+(?:\.[0-9]+)*)"),
+    ("section-sign-bare", r"§(?![0-9§])"),
+    ("section-word", r"(?<![A-Za-z0-9_$])(?i:(?:sub)?sections?[ \t]+|secs?(?:\.[ \t]*|[ \t]+))(?P<swn>[0-9]+(?:\.[0-9]+)+)(?![0-9])"),
+    ("clause-word", r"(?<![A-Za-z0-9_$])(?i:clauses?)[ \t]*[(\[][A-Za-z0-9]"),
     ("range", r"(?<![A-Za-z0-9_$])(?P<rp>[A-Za-z][A-Za-z0-9]*)-(?P<ra>[0-9]+)\.\.(?:(?P<rq>[A-Za-z][A-Za-z0-9]*)-)?"
               r"(?P<rb>[0-9]+)(?![A-Za-z0-9])"),
     ("ipv4", r"(?<![A-Za-z0-9_$.])[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?![A-Za-z0-9_$]|\.[0-9])"),
+    ("section-bare", r"(?<![A-Za-z0-9_$.§/@#:'-])(?P<sbn>[0-9]+(?:\.[0-9]+)+)(?![0-9A-Za-z_%])"),
     ("hash", r"(?<![A-Za-z0-9_$&#])#(?P<hn>[0-9]+)(?![A-Za-z0-9_])"),
     ("line", r"(?<![A-Za-z0-9_$.:])(?P<line>:(?P<la>[0-9]+)(?:-(?P<lb>[0-9]+))?)(?![A-Za-z0-9_])"),
-    ("idlike", r"(?<![A-Za-z0-9_$])(?P<ip>{prefixes})(?P<isep>{seps})(?P<inum>[0-9]+)(?:{suffixes})?(?![A-Za-z0-9])"),
+    ("idlike", r"(?<![A-Za-z0-9_$])(?P<ip>{prefixes})(?P<isep>{seps})(?P<inum>[0-9]+)(?![0-9])"),
 ]
-# an id look-alike is a known prefix (any case), a separator, digits and an optional suffix; the canonical
-# form (upper-case prefix, '-', digits, no suffix) is the only one that is not a look-alike
+# an id look-alike is a known prefix, a separator and digits. An upper-case prefix with any separator but '-'
+# is a look-alike; a lower-case or mixed-case one is a look-alike only when its separator holds no blank: in
+# prose any such separator (con.2, con:2, con-2 fail; 'con: 2' and 'con, 2' are words), in a code span only
+# '-' and '_' (`con.2`, `tp(1)`, `tp[0]` and `con = 2` are code). Whatever follows the digits up to the next blank is part
+# of the id: it must be one of ID_TRAILERS (in this order), else the id is a look-alike (CON-2002-1, CON-2002:1,
+# CON-2002x); and a bare number joined to a canonical id by a connector (CON-2002 and 2099) fails.
 LOOKALIKE_SEPS = [
     ("non-alnum-run", r"[^A-Za-z0-9\n]+"),
 ]
-LOOKALIKE_SUFFIXES = [
-    ("dot-or-underscore", r"[._][A-Za-z0-9_]+"),
-    ("letters", r"[A-Za-z][A-Za-z0-9_]*"),
-    ("hyphen-number", r"-[0-9][A-Za-z0-9_]*"),
+LOWER_LOOKALIKE_SEP = {"prose": r"[^A-Za-z0-9\s]+", "span": r"[-_]+"}
+ID_TRAILERS = [
+    ("possessive", r"(?:'s)?"),
+    ("closing", r"[.,;:!?)\]}'\"*_~]*"),
 ]
 
 
 def shape_regex(prefixes):
     seps = "|".join(p for _, p in LOOKALIKE_SEPS)
-    sufs = "|".join(p for _, p in LOOKALIKE_SUFFIXES)
     pre = "|".join(re.escape(p) for p in sorted(prefixes, key=lambda x: (-len(x), x)))
     alts = []
     for kind, pat in SHAPE_ALTS:
         if kind == "idlike":
-            pat = pat.replace("{prefixes}", "(?i:%s)" % pre).replace("{seps}", "(?:%s)" % seps) \
-                .replace("{suffixes}", "(?P<isuf>%s)" % sufs)
+            pat = pat.replace("{prefixes}", "(?i:%s)" % pre).replace("{seps}", "(?:%s)" % seps)
         alts.append("(?P<k_%s>%s)" % (kind.replace("-", "_"), pat))
     return re.compile("|".join(alts))
+
+
+# a section claim: its number, then every clause run, then every number joined by a list connector, each with
+# its own clause run. A run is groups '(X)' or '[X]' (X a list of clause tokens joined by ',', '-', 'and' or
+# 'or'), joined directly or by the same connectors. What follows the claim decides: a letter or digit runs
+# into it, '(' or '[' starts a run that cannot be read, and a clause group after a blank, a comma or the word
+# 'clause' is written apart; each fails.
+CLAUSE_TOK = r"[A-Za-z0-9]+"
+CLAUSE_SEP = r"(?:[ \t]*[,-][ \t]*|[ \t]+(?:and|or)[ \t]+)"
+CLAUSE_GROUP = r"(?:\({t}(?:{s}{t})*\)|\[{t}(?:{s}{t})*\])".format(t=CLAUSE_TOK, s=CLAUSE_SEP)
+CLAUSE_RUN = re.compile(r"{g}(?:{s}?{g})*".format(g=CLAUSE_GROUP, s=CLAUSE_SEP))
+SECTION_CONT = re.compile(r"(?:[ \t]*[,-][ \t]*|[ \t]+(?:and|or|to|through)[ \t]+)(?P<n>[0-9]+(?:\.[0-9]+)+)(?![0-9])")
+CLAUSE_APART_TOK = r"[A-Za-z0-9]{1,3}"  # a clause label written apart is short (A, 9, zz); '(fork-fix)' is a title
+CLAUSE_APART = re.compile(r"[ \t]*,?[ \t]*(?i:clauses?[ \t]*)?[(\[][ \t]*{t}(?:{s}{t})*[ \t]*[)\]]".format(
+    t=CLAUSE_APART_TOK, s=CLAUSE_SEP))
+CARRIED_SECTION = re.compile(r"(?:(?<![A-Za-z0-9_$])(?i:(?:sub)?sections?|secs?\.?)|§§)[ \t]*$")
+CARRIED_NUMBER = re.compile(r"[ \t>]*(?P<n>[0-9]+(?:\.[0-9]+)+)(?![0-9])")
+ID_TRAILER = re.compile("".join(p for _, p in ID_TRAILERS))
+ID_CONTINUATION = re.compile(r"(?:[ \t]*[,/-][ \t]*|[ \t]+(?:and|or|to|through)[ \t]+)[0-9]+(?![0-9A-Za-z:/-]|\.[0-9])")
+
+
+def read_section(text, end, sec):
+    """Read the clause runs and list continuation of a section claim whose number ends at end.
+    Returns ([(number, [clause, ...]), ...], stop, problem); problem is None, 'runs-into', 'unparsable' or
+    'apart'."""
+    claims, n = [], sec
+    while True:
+        clauses = []
+        r = CLAUSE_RUN.match(text, end)
+        if r is not None:
+            for g in re.findall(r"[(\[]([^()\[\]]*)[)\]]", r.group(0)):
+                clauses += [c for c in re.findall(CLAUSE_TOK, g) if c not in ("and", "or")]
+            end = r.end()
+        claims.append((n, clauses))
+        c = SECTION_CONT.match(text, end)
+        if c is None:
+            break
+        n, end = c.group("n"), c.end()
+    after = text[end:]
+    if re.match(r"[A-Za-z0-9]", after):
+        return claims, end, "runs-into"
+    if after[:1] in ("(", "["):
+        return claims, end, "unparsable"
+    if CLAUSE_APART.match(after):
+        return claims, end, "apart"
+    return claims, end, None
+
+
+def id_trailer(text, end):
+    """What follows an id's digits up to the next blank, when it is not one of ID_TRAILERS (closing punctuation
+    removed from its end), else None."""
+    run = re.match(r"\S*", text[end:]).group(0)
+    if ID_TRAILER.fullmatch(run):
+        return None
+    return re.sub(r"[.,;:!?)\]}'\"*_~]+$", "", run)
+
+
+def id_continuation(text, end):
+    """A bare number joined to the id ending at end by a list connector ('and 2099', ', 2099', 'to 99')."""
+    return ID_CONTINUATION.match(text, end)
+
+
+def tracked_prefix(tok, fileset):
+    """The longest tracked path that a code-span token begins with, followed by the token's end or by a
+    character that cannot continue a name (so 'NOTICE#L5', 'NOTICE:5:1' and 'NOTICE.' cite NOTICE), else None."""
+    for k in range(len(tok), 0, -1):
+        if tok[:k] in fileset and (k == len(tok) or not re.match(r"[A-Za-z0-9_]", tok[k])):
+            return tok[:k]
+    return None
+
+
+def scan_claims(text, shapes, carry=False):
+    """The claim tokenizer's events on one unit: (kind, start, end, match, info). A section claim with its
+    clause runs and list continuation is one event (info = (claims, problem, conditional, number start));
+    matches inside it are skipped. carry: the previous line ended with a section word, so a dotted number that
+    starts this unit is a section claim."""
+    events, stop = [], 0
+    c = CARRIED_NUMBER.match(text) if carry else None
+    if c is not None:
+        claims, stop, problem = read_section(text, c.end("n"), c.group("n"))
+        events.append(("section_word", c.start("n"), stop, None, (claims, problem, False, c.start("n"))))
+    for m in shapes.finditer(text):
+        if m.start() < stop:
+            continue
+        k = next(g[2:] for g, v in m.groupdict().items() if g.startswith("k_") and v is not None)
+        if k in ("section", "section_word", "section_bare"):
+            g = {"section": "sec", "section_word": "swn", "section_bare": "sbn"}[k]
+            claims, stop, problem = read_section(text, m.end(g), m.group(g))
+            events.append((k, m.start(), stop, m, (claims, problem, k == "section_bare",
+                                                   m.start() if k == "section" else m.start(g))))
+        else:
+            events.append((k, m.start(), m.end(), m, None))
+    return events
 
 
 SUMS_RIGHT = "abc\n"
@@ -734,7 +837,10 @@ def check_document(args, tree, data, conn, report, cited, post):
     prefixes = {"TP"} | {r[0].split("-", 1)[0] for r in conn.execute("select atm_id from items") if r[0]} | \
         {o.split("-", 1)[0] for o in olds}
     shapes = shape_regex(prefixes)
+    upper = "|".join(re.escape(x) for x in sorted(prefixes, key=lambda x: (-len(x), x)))
+    carried_id = re.compile(r"(?<![A-Za-z0-9_$])(?:%s)[^A-Za-z0-9]*$" % upper)
     post.update(names=names, upstreams=upstreams, hashes=[], sections=[])
+    carry_sec = carry_id = False  # the previous line ended with a section word or an upper-case id prefix
 
     def item_exists(i):
         if i not in items_cache:
@@ -817,6 +923,8 @@ def check_document(args, tree, data, conn, report, cited, post):
         return None
 
     for i, line in enumerate(lines):
+        cs, ci = carry_sec, carry_id
+        carry_sec = carry_id = False
         if i in marker_lines:
             continue
         where = "line %d:" % (i + 1)
@@ -873,7 +981,21 @@ def check_document(args, tree, data, conn, report, cited, post):
         for ch in "&@":
             if ch in masked:
                 report(False, "%s holds %r outside a code span" % (where, ch))
-        for w in re.split(r"[\s|]+", masked):
+        # the claim tokenizer's events, after fold(), on the prose of the line and on each code span; a section
+        # claim that reads cleanly is a claim, not a word, so it is blanked before the word grammar
+        prose_text = fold(masked)
+        units = [(0, prose_text, "prose", scan_claims(prose_text, shapes, cs))] + \
+            [(a + 1, fold(c), "span", scan_claims(fold(c), shapes)) for a, b, c in spans]
+        words = masked
+        for k, st, en, m, info in units[0][3]:
+            if info is not None and info[1] is None and not info[2]:
+                words = blank(words, info[3], en)
+        carry_sec = CARRIED_SECTION.search(prose_text) is not None
+        carry_id = carried_id.search(prose_text) is not None
+        if ci and re.match(r"[^A-Za-z0-9\n]*[0-9]", prose_text):
+            report(False, "%s a number starting this line after an id prefix ending the previous line looks like "
+                   "an item or TP id (write PREFIX-<digits> on one line)" % where)
+        for w in re.split(r"[\s|]+", words):
             w = re.sub(r"[()\[\]\"*]", "", w).lstrip("'_").rstrip(".,;:!?'_")
             if not w or "&" in w or "@" in w:
                 continue
@@ -894,7 +1016,7 @@ def check_document(args, tree, data, conn, report, cited, post):
                     continue  # an id range is a claim the tokenizer below judges, not a path citation
                 if tok in PROSE_CLOSED_WORDS:
                     continue  # a closed word (.NET, Node.js, TCP/IP) names no file, in a span as in prose
-                bare = re.sub(r":[0-9]+(?:-[0-9]+)?$", "", tok)
+                bare = tracked_prefix(tok, tree.fileset)
                 if "://" in tok or PATH_SHAPED.search(tok) or bare in tree.fileset:
                     refs.append((a + 1 + tm.start(), cite(tok, where) or ("other", tok)))
             for m in TP_SPAN.finditer(c):
@@ -903,22 +1025,27 @@ def check_document(args, tree, data, conn, report, cited, post):
                 report(ok, "%s TP token %r in a code span %s" % (where, c[m.start():m.end() + 2], "is a register row"
                                                                  if ok else "is not exactly TP-<digits> naming a row"))
         # the claim tokenizer: the same shapes, after fold(), on the prose of the line and on each code span
-        units = [(0, fold(masked), "prose")] + [(a + 1, fold(c), "span") for a, b, c in spans]
-        for base, text, unit in units:
-            for m in shapes.finditer(text):
-                k = next(g[2:] for g, v in m.groupdict().items() if g.startswith("k_") and v is not None)
-                pos, w = base + m.start(), m.group(0)
-                if k == "section":
-                    post["sections"].append((where, m.group("sec"), re.findall(r"\(([A-Za-z0-9]+)\)",
-                                                                               m.group("clauses"))))
-                    after = text[m.end():]
-                    if re.match(r"[A-Za-z0-9]", after):
-                        report(False, "%s section number %r runs into %r (write §N or §N(X))" % (where, w, after[:1]))
-                    elif re.match(r"[ \t]+\([A-Za-z0-9]+\)", after):
-                        report(False, "%s %r has a clause written apart from its section number (write §N(X))"
-                               % (where, w + after[:after.index(")") + 1]))
-                elif k == "section_word":
-                    post["sections"].append((where, m.group("swn"), []))
+        for base, text, unit, events in units:
+            for k, st, en, m, info in events:
+                pos, w = base + st, text[st:en]
+                if k in ("section", "section_word", "section_bare"):
+                    claims, problem, cond, nst = info
+                    msg = None
+                    if problem == "runs-into":
+                        msg = "%s section number %r runs into %r (write §N or §N(X))" % (where, w, text[en:en + 1])
+                    elif problem == "unparsable":
+                        msg = ("%s %r is followed by a clause list that cannot be read (write §N(X), §N(X)(Y) or "
+                               "§N(X, Y))" % (where, w + text[en:en + 6]))
+                    elif problem == "apart":
+                        msg = "%s %r has a clause written apart from its section number (write §N(X))" % (
+                            where, w + CLAUSE_APART.match(text, en).group(0))
+                    for j, (n, clauses) in enumerate(claims):
+                        post["sections"].append((where, n, clauses, cond, msg if j == len(claims) - 1 else None))
+                    if msg is not None and not cond:
+                        report(False, msg)
+                elif k == "clause_word":
+                    report(False, "%s %r: a clause must be written attached to its section number (write §N(X))"
+                           % (where, text[st:st + 12]))
                 elif k == "section_sign_bare":
                     report(False, "%s a section sign must be followed directly by a section number" % where)
                 elif k == "hash":
@@ -955,13 +1082,18 @@ def check_document(args, tree, data, conn, report, cited, post):
                         report(True, "%s detached %s refers to upstream %s (line not checked)"
                                % (where, m.group("line"), ref[1]))
                 elif k == "idlike":
-                    p, sep, suf = m.group("ip", "isep", "isuf")
+                    p, sep = m.group("ip", "isep")
+                    suf = id_trailer(text, en)
                     if p != p.upper():
-                        report(False, "%s %r looks like an item or TP id but is lower-case (ids are written in upper case "
-                               "as PREFIX-<digits>)" % (where, w))
+                        if re.fullmatch(LOWER_LOOKALIKE_SEP[unit], sep):
+                            report(False, "%s %r looks like an item or TP id but is lower-case (ids are written in "
+                                   "upper case as PREFIX-<digits>)" % (where, w))
                     elif sep != "-" or suf is not None:
                         report(False, "%s %r looks like an item or TP id but is not one (write PREFIX-<digits>)"
-                               % (where, w))
+                               % (where, w + (suf or "")))
+                    elif id_continuation(text, en) is not None:
+                        report(False, "%s %r: a bare number continues the id %s (write each id in full, "
+                               "PREFIX-<digits>)" % (where, w + id_continuation(text, en).group(0), w))
         prose_scan = scan
         for a, b, _ in spans:
             prose_scan = blank(prose_scan, a, b)
@@ -1013,7 +1145,13 @@ def check_quoted(args, tree, cited, post, anchor_text, report, anchor_ok=True):
     bodies = {}
     for j, (s, n) in enumerate(at):
         bodies.setdefault(n, anchor_text[s:at[j + 1][0] if j + 1 < len(at) else len(anchor_text)])
-    for where, n, clauses in post["sections"]:
+    families = {(h.rsplit(".", 1)[0], h.count(".")) for h in heads if "." in h}
+    for where, n, clauses, cond, problem in post["sections"]:
+        if cond:  # a bare dotted number is a section claim when it has the shape of a heading family
+            if "." not in n or (n.rsplit(".", 1)[0], n.count(".")) not in families:
+                continue
+            if problem is not None:
+                report(False, problem)
         if n == SECTION_SELF:
             if not anchor_ok:
                 continue  # its clause (F) did not parse: the anchor control is UNAVAILABLE, the verdict BLIND

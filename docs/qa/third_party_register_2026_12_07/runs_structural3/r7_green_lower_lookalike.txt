@@ -1,0 +1,25 @@
+CHECKER 1a83588f13ac63b506b8230c0575502da4da9e52f62349dd72d09727a1d98cae
+ok      R7x1 prose 'con:424242' (lower case, a separator with no blank) fails
+ok      R7x2 prose 'tp(1)' (lower case, a separator with no blank) fails
+ok      R7x3 span `con-424242` (lower case, '-' in a code span) fails
+ok      R7x4 span `con_424242` (lower case, '_' in a code span) fails
+ok      R7x7 prose 'items CON-2002 and 2099' fails
+ok      R7x8 span `TP-01:2` fails
+ok      R7x9 prose 'TP-01 and 99' fails
+SUMMARY: passed 7 failed 0 skipped 0
+CHECKER 1a83588f13ac63b506b8230c0575502da4da9e52f62349dd72d09727a1d98cae
+ok      R7g2 FR6 prose 'pros and con, 2 votes' passes (golden-FALSE)
+ok      R7g20 'CON-2002).' closing punctuation passes (golden-FALSE)
+ok      R7g21 `NOTICE:2` with its manifest line (M7 port) passes (golden-FALSE)
+ok      R7g22 `NOTICE` with its manifest line (M8 port) passes (golden-FALSE)
+ok      R7g23 a prefix word at a line end before a word passes (golden-FALSE)
+ok      R7g24 '12.5%' and '3.5x' are not section claims passes (golden-FALSE)
+ok      R7g25 '§11.4.66 (fork-fix-contribute-return)' (a title in parentheses, as in the real register) passes (golden-FALSE)
+ok      R7g26 "CON-2002's" (an id with a possessive trailer) passes (golden-FALSE)
+ok      R7g27 A21 reversed by R6-6 FR8: `con.424242` in a code span is code passes (golden-FALSE)
+FAIL    R7g28 prose 'con:	2' (a separator holding a tab is words) passes (golden-FALSE): exit 1 want 3, needle 'VERDICT: PASS-OFFLINE'
+        | FAIL    line 118 holds U+0009, outside LF, printable ASCII and U+00A7
+SUMMARY: passed 9 failed 1 skipped 0
+CHECKER 1a83588f13ac63b506b8230c0575502da4da9e52f62349dd72d09727a1d98cae
+ok      A20 'con.424242' fails
+SUMMARY: passed 1 failed 0 skipped 0

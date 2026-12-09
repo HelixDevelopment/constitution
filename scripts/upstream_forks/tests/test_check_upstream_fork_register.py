@@ -46,6 +46,7 @@ Dependencies
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -465,6 +466,7 @@ def cases(s):
     cases_r3(s, P)
     cases_r5(s, P)
     cases_r6(s, P)
+    cases_r7(s, P)
 
     # usage
     s.case("U1 unknown option is a usage error", None, 64, args=("--zz-unknown",))
@@ -1158,7 +1160,6 @@ def cases_r5(s, P):
             ("A12 'TP-01.5'", "See row TP-01.5 here.", "looks like an item or TP id"),
             ("A19 'CON - 424242'", "Related item CON - 424242 here.", "looks like an item or TP id"),
             ("A20 'con.424242'", "Related item con.424242 here.", "looks like an item or TP id"),
-            ("A21 `con.424242` in a code span", "Related item `con.424242` here.", "looks like an item or TP id"),
             ("A22 range `CON-2002..CON-999999` in a code span", "Items `CON-2002..CON-2099` are open.",
              "range CON-2002..CON-2099"),
             ("A23 lower-case range in a code span", "Items `con-2002..con-2005` are open.", "range con-2002..con-2005"),
@@ -1290,10 +1291,345 @@ def cases_r6(s, P):
                        ("Q35 a clock and a dotted version in spans", "At `12:30` with `v1.2.3.4` it ran.")):
         s.case(name + " passes (golden-FALSE)", P(text), 3, "VERDICT: PASS-OFFLINE")
     # declared limits, pinned in the stated direction (accepted, so a change of behaviour is seen)
-    s.case("Q40 limit L9: a clause written as a list continuation '§11.4.66(B) and (Z)' is not read",
-           P("Required by §11.4.66(B) and (Z) here."), 3, "VERDICT: PASS-OFFLINE")
+    s.case("Q40 (was limit L9, closed in round 2) a clause list continuation '§11.4.66(B) and (Z)' is read",
+           P("Required by §11.4.66(B) and (Z) here."), 1, "clause (Z) does not occur")
     s.case("Q41 limit L10: a detached ':N' glued to '.' or ':' is not read",
            P("See `%s` and `.:99999` or `::99999` here." % big), 3, "VERDICT: PASS-OFFLINE")
+
+
+# ---- round 2 of the structural replacement (review r6, findings R6-1 to R6-9) ------------------------------
+# R7m*: the reviewer's eleven code mutants M1-M11 (harness r6_witness.py), each witness adopted verbatim, plus a
+# port witness (R7p*) for the mutants whose code was replaced. R7s* / R7i* / R7d* / R7w* / R7x* / R7v* / R7l* /
+# R7c*: the reviewer's probe forms (r6_probe.py, r6_witness.py --probes2 and --probes3), verbatim, with the
+# verdict this round's rules give. R7g*: golden-FALSE (R6-6 false refusals and the new rules' carriers).
+# R7k*: the declared limits, pinned in the stated direction.
+def cases_r7(s, P):
+    big = EV + "/pi_multi_account_upstream.txt"
+    F = big
+
+    def TRACKED(name, text, remanifest=False):  # verbatim from the reviewer's harness, manifest optional
+        def f(d):
+            with open(os.path.join(d, name), "w") as fh:
+                fh.write("one\ntwo\nthree\n")
+            sh("git", "add", name, cwd=d)
+            s.prose(d, text)
+            if remanifest:
+                sh("git", "add", "-A", cwd=d)
+                s.remanifest(d)
+        return f
+
+    look = "looks like an item or TP id"
+    nohead = "names no heading"
+    fail = [  # (name, mutation, needle or None)
+        # the reviewer's eleven mutants: witnesses verbatim
+        ("R7m1 M1 two blanks 'section  11.4.999'", P("Required by section  11.4.999 here."), nohead),
+        ("R7m2 M2 'section 12.99'", P("Required by section 12.99 here."), "section 12.99 names no heading"),
+        ("R7m4 M4 'section 11.4.999.' at sentence end", P("Required by section 11.4.999."), nohead),
+        ("R7m5 M5 '§11.4.66  (Z)' two blanks", P("Required by §11.4.66  (Z) here."), "apart from its section"),
+        ("R7m6 M6 '§11.4.66(B)9'", P("Required by §11.4.66(B)9 here."), "runs into"),
+        ("R7m11 M11 span `§11.4.66 (z)`", P("Required by `§11.4.66 (z)` here."), "apart from its section"),
+        ("R7m7 M7 span `NOTICE:2-99999` (tracked dotless)", TRACKED("NOTICE", "See `NOTICE:2-99999` here."),
+         "UNRESOLVED"),
+        ("R7m8 M8 span `NOTICE` (tracked dotless, no manifest line)", TRACKED("NOTICE", "See `NOTICE` here."),
+         "has no citation manifest entry"),
+        ("R7m9 M9 span `CON___424242`", P("Related item `CON___424242` here."), look),
+        ("R7m10 M10 span `CON-2002-1a`", P("Related item `CON-2002-1a` here."), look),
+        ("R7x1 prose 'con:424242' (lower case, a separator with no blank)", P("Related item con:424242 here."), look),
+        ("R7x2 prose 'tp(1)' (lower case, a separator with no blank)", P("See row tp(1) here."), look),
+        ("R7x3 span `con-424242` (lower case, '-' in a code span)", P("Related item `con-424242` here."), look),
+        ("R7x4 span `con_424242` (lower case, '_' in a code span)", P("Related item `con_424242` here."), look),
+        # port witnesses: the same defects on numbers outside the anchor's heading families (so only the word
+        # form makes them a claim)
+        ("R7p1 two blanks 'section  4.9'", P("Required by section  4.9 here."), "section 4.9 names no heading"),
+        ("R7p3 'subsection 4.9'", P("Required by subsection 4.9 here."), "section 4.9 names no heading"),
+        ("R7p4 'section 4.9.' at sentence end", P("Required by section 4.9."), "section 4.9 names no heading"),
+        ("R7p7 span `NOTICE:99999-99999`", TRACKED("NOTICE", "See `NOTICE:99999-99999` here."), "UNRESOLVED"),
+        # probes (r6_probe.py), verbatim
+        ("R7s3 prose plural 'sections 11.4.999 and 11.4.66'", P("Required by sections 11.4.999 and 11.4.66 here."),
+         nohead),
+        ("R7s4 prose 'Sections 11.4.999'", P("Required by Sections 11.4.999 here."), nohead),
+        ("R7s5 prose 'section' wrapped before 11.4.999", P("Required by section\n11.4.999 here."), nohead),
+        ("R7s5b prose 'section' wrapped before 4.9", P("Required by section\n4.9 here."), "section 4.9 names no"),
+        ("R7s8 prose 'section 11.4.66(9)' (clause 9 absent)", P("Required by section 11.4.66(9) here."),
+         "clause (9) does not occur"),
+        ("R7s8b prose 'section 11.4.305(9)' (clause 9 absent)", P("Required by section 11.4.305(9) here."),
+         "clause (9) does not occur"),
+        ("R7s9 span `section 11.4.66(Z)`", P("Required by `section 11.4.66(Z)` here."), "clause (Z) does not occur"),
+        ("R7s10 prose §11.4.66(B, Z) (comma list in one paren)", P("Required by §11.4.66(B, Z) here."),
+         "clause (Z) does not occur"),
+        ("R7s10b prose §11.4.305(A, Z)", P("Required by §11.4.305(A, Z) here."), "clause (Z) does not occur"),
+        ("R7s11 span `§11.4.66(B)-(Z)`", P("Required by `§11.4.66(B)-(Z)` here."), "clause (Z) does not occur"),
+        ("R7s11b prose §11.4.66(B)-(Z)", P("Required by §11.4.66(B)-(Z) here."), "clause (Z) does not occur"),
+        ("R7s11c span `§11.4.66(B),(Z)`", P("Required by `§11.4.66(B),(Z)` here."), "clause (Z) does not occur"),
+        ("R7s13 prose §11.4.66(B) and (Z) (was limit L9)", P("Required by §11.4.66(B) and (Z) here."),
+         "clause (Z) does not occur"),
+        ("R7s16 prose 'anchor 11.4.999' (a number of the anchor's heading family)",
+         P("Required by anchor 11.4.999 here."), nohead),
+        ("R7s18 prose 'subsection 11.4.999'", P("Required by subsection 11.4.999 here."), nohead),
+        ("R7s21 prose 'section 11.4.66 (9)' word form, clause apart", P("Required by section 11.4.66 (9) here."),
+         "apart from its section"),
+        ("R7s23 prose 'section 11.4.66, (Z)'", P("Required by §11.4.66, (Z) here."), "apart from its section"),
+        ("R7i4 span `CON-2002:1` (sub-id ':')", P("Related item `CON-2002:1` here."), look),
+        ("R7i5 span `CON-2002#1` (sub-id '#')", P("Related item `CON-2002#1` here."), look),
+        ("R7i6 span `CON-2002+1` (sub-id '+')", P("Related item `CON-2002+1` here."), look),
+        ("R7i7 span `CON-2002~1` (sub-id '~')", P("Related item `CON-2002~1` here."), look),
+        ("R7i8 span `CON-2002=1` (sub-id '=')", P("Related item `CON-2002=1` here."), look),
+        ("R7i8b span `CON-2002--1` (sub-id '--')", P("Related item `CON-2002--1` here."), look),
+        ("R7i8c span `CON-2002_-1`", P("Related item `CON-2002_-1` here."), look),
+        ("R7i9 span `CON-2002,2099` (bare second id)", P("Related items `CON-2002,2099` here."), look),
+        ("R7i13 prose CON wrapped before 424242", P("See item CON\n424242 here."), look),
+        ("R7i14 prose 'TP-01 to 99' (range in words, bare end)", P("See rows TP-01 to 99 here."),
+         "a bare number continues"),
+        ("R7i16 prose 'CON-2002 through 2099'", P("See items CON-2002 through 2099 here."),
+         "a bare number continues"),
+        ("R7i19 prose CON-2002-x (letter after '-')", P("See item CON-2002-x here."), look),
+        ("R7l5 span `NOTICE#L99999`", TRACKED("NOTICE", "See `NOTICE#L99999` here."), "with a '#' part"),
+        ("R7l12 span `NOTICE:99999:1`", TRACKED("NOTICE", "See `NOTICE:99999:1` here."), "NOTICE:99999:1"),
+        # probes2, verbatim
+        ("R7d3 span `NOTICE#L99999` (dotless, '#' part)", TRACKED("NOTICE", "See `NOTICE#L99999` here."),
+         "with a '#' part"),
+        ("R7d4 span `NOTICE:99999:1` (dotless, line:column)", TRACKED("NOTICE", "See `NOTICE:99999:1` here."),
+         "NOTICE:99999:1"),
+        ("R7d5 span `NOTICE:99999.` (single token, trailing dot)", TRACKED("NOTICE", "See `NOTICE:99999.` here."),
+         "NOTICE:99999."),
+        ("R7w3 prose 'section 11.4.66(B)(Z)' word form two clauses", P("Required by section 11.4.66(B)(Z) here."),
+         "clause (Z) does not occur"),
+        ("R7w4 prose 'sec. 11.4.999'", P("Required by sec. 11.4.999 here."), nohead),
+        ("R7w4b prose 'sec. 4.9'", P("Required by sec. 4.9 here."), "section 4.9 names no"),
+        ("R7w5 prose '§§ 11.4.999' (plural sign)", P("Required by §§ 11.4.999 here."), nohead),
+        ("R7w6 prose '§§11.4.999'", P("Required by §§11.4.999 here."), nohead),
+        ("R7w7 prose '§11.4.66(B/Z)'", P("Required by §11.4.66(B/Z) here."), "cannot be read"),
+        ("R7w8 prose '§11.4.66(B;Z)'", P("Required by §11.4.66(B;Z) here."), "cannot be read"),
+        ("R7w9 prose '§11.4.66(B-Z)'", P("Required by §11.4.66(B-Z) here."), "clause (Z) does not occur"),
+        ("R7w10 prose '§11.4.66((Z))'", P("Required by §11.4.66((Z)) here."), "cannot be read"),
+        ("R7w11 prose '§11.4.66[Z]'", P("Required by §11.4.66[Z] here."), "clause (Z) does not occur"),
+        ("R7w13 prose 'section 11.4.66, clause (Z)'", P("Required by section 11.4.66, clause (Z) here."),
+         "apart from its section"),
+        ("R7w14 prose 'clause (Z) of §11.4.66'", P("Required by clause (Z) of §11.4.66 here."),
+         "a clause must be written attached"),
+        ("R7x7 prose 'items CON-2002 and 2099'", P("Related items CON-2002 and 2099 here."),
+         "a bare number continues"),
+        ("R7x8 span `TP-01:2`", P("Row `TP-01:2` here."), look),
+        ("R7x9 prose 'TP-01 and 99'", P("Rows TP-01 and 99 here."), "a bare number continues"),
+        # probes3, verbatim
+        ("R7v1 span `section 11.4.66Z` (word form runs into a letter)", P("Required by `section 11.4.66Z` here."),
+         "runs into"),
+        ("R7v3 span `Section 11.4.66 (Z)` (word form, clause apart)", P("Required by `Section 11.4.66 (Z)` here."),
+         "apart from its section"),
+        ("R7v9 span `sec.11.4.999`", P("Required by `sec.11.4.999` here."), nohead),
+        ("R7v11 prose '§11.4.66-11.4.999' (section range)", P("Required by §11.4.66-11.4.999 here."), nohead),
+        ("R7v12 span `§11.4.66-11.4.999` (section range)", P("Required by `§11.4.66-11.4.999` here."), nohead),
+        ("R7v13 span `§11.4.66,11.4.999`", P("Required by `§11.4.66,11.4.999` here."), nohead),
+        ("R7v14 prose '§11.4.66 and 11.4.999' (bare second section)", P("Required by §11.4.66 and 11.4.999 here."),
+         nohead),
+        ("R7v14b prose '§11.4.66 and 4.9' (second section outside the families)",
+         P("Required by §11.4.66 and 4.9 here."), "section 4.9 names no"),
+        ("R7v15 prose '§11.4.66 or 11.4.999.'", P("Required by §11.4.66 or 11.4.999."), nohead),
+        ("R7v16 prose 'sections 11.4.66 and 11.4.999'", P("Required by sections 11.4.66 and 11.4.999 here."), nohead),
+        ("R7v16b prose 'sections 11.4.66 to 4.9'", P("Required by sections 11.4.66 to 4.9 here."),
+         "section 4.9 names no"),
+        ("R7v16c prose 'sections 11.4.66 through 4.9'", P("Required by sections 11.4.66 through 4.9 here."),
+         "section 4.9 names no"),
+        ("R7v16d prose 'sections 11.4.66, 4.9'", P("Required by sections 11.4.66, 4.9 here."), "section 4.9 names no"),
+        ("R7v16e prose 'sections 11.4.66 or 4.9'", P("Required by sections 11.4.66 or 4.9 here."),
+         "section 4.9 names no"),
+        ("R7v16f prose 'sections 11.4.66 - 4.9'", P("Required by sections 11.4.66 - 4.9 here."),
+         "section 4.9 names no"),
+        ("R7v16g prose 'secs 4.9'", P("Required by secs 4.9 here."), "section 4.9 names no"),
+        ("R7v16h prose 'SECS. 4.9'", P("Required by SECS. 4.9 here."), "section 4.9 names no"),
+        ("R7v16i prose 'subsections 4.9'", P("Required by subsections 4.9 here."), "section 4.9 names no"),
+        ("R7v16j bare family number with an absent clause '11.4.66(Z)'", P("Required by 11.4.66(Z) here."),
+         "clause (Z) does not occur"),
+        ("R7v16k bare family number running into a clause digit '11.4.66(B)9'", P("Required by 11.4.66(B)9 here."),
+         "runs into"),
+        ("R7v16l 'clauses (B, Z)' of nothing", P("Required by clauses (B, Z) here."), "a clause must be written"),
+        ("R7v16m clause apart with a tab", P("Required by §11.4.66\t(Z) here."), "apart from its section"),
+        ("R7v16n clause apart in brackets", P("Required by §11.4.66 [Z] here."), "apart from its section"),
+        ("R7v16o clause apart after ', clauses'", P("Required by §11.4.66, clauses (Z, Y) here."),
+         "apart from its section"),
+        ("R7v16p clause list '(B and Z)'", P("Required by §11.4.66(B and Z) here."), "clause (Z) does not occur"),
+        ("R7v16q clause list '(B or Z)'", P("Required by §11.4.66(B or Z) here."), "clause (Z) does not occur"),
+        ("R7v16r clause list '(B) or (Z)'", P("Required by §11.4.66(B) or (Z) here."), "clause (Z) does not occur"),
+        ("R7v16s clause in brackets after a group '(B)[Z]'", P("Required by §11.4.66(B)[Z] here."),
+         "clause (Z) does not occur"),
+        ("R7v16t multi-character clause '(Bz9)'", P("Required by §11.4.66(Bz9) here."), "clause (Bz9) does not"),
+        ("R7v16u a clause list with a blank inside '( Z)'", P("Required by §11.4.66( Z) here."), "cannot be read"),
+        ("R7v16v §§ with two blanks", P("Required by §§  11.4.999 here."), nohead),
+        ("R7v16w id continuation '-'", P("See items CON-2002 - 2099 here."), "a bare number continues"),
+        ("R7v16x id continuation ','", P("See items CON-2002, 2099 here."), "a bare number continues"),
+        ("R7v16y id continuation 'or'", P("See items CON-2002 or 2099 here."), "a bare number continues"),
+        ("R7v16z id continuation '/'", P("See items CON-2002 / 2099 here."), "a bare number continues"),
+        ("R7v17a id trailer \"CON-2002's\" then letters", P("See item CON-2002'sx here."), look),
+        ("R7v17b lower-case id with '_' `con_424242`", P("Related item `con_424242` here."), "lower-case"),
+        ("R7v17c lower-case id with '-_'", P("Related item con-_424242 here."), "lower-case"),
+        ("R7v17d span `NOTICE-2` (tracked dotless, '-' after)", TRACKED("NOTICE", "See `NOTICE-2` here."),
+         "NOTICE-2"),
+        ("R7v17e span `NOTICE.` (tracked dotless, trailing dot)", TRACKED("NOTICE", "See `NOTICE.` here."),
+         "NOTICE."),
+    ]
+    for name, mut, needle in fail:
+        s.case(name + " fails", mut, 1, needle)
+    passing = [
+        # R6-6: false refusals measured by the reviewer (golden-FALSE)
+        ("R7g1 FR5 prose 'pros and con: 2 votes'", P("Pros and con: 2 votes here.")),
+        ("R7g2 FR6 prose 'pros and con, 2 votes'", P("Pros and con, 2 votes were counted.")),
+        ("R7g3 FR8 span `con.2` (a code identifier)", P("The `con.2` field is unrelated.")),
+        ("R7g4 V17 span `tp[0]` (code)", P("The `tp[0]` value is unrelated.")),
+        ("R7g5 V18 span `con = 2` (code)", P("The `con = 2` line is unrelated.")),
+        ("R7g6 V19 span `tp(1)` (code)", P("The `tp(1)` call is unrelated.")),
+        ("R7g7 FR7 span `icon-2`", P("The `icon-2` file is unrelated.")),
+        ("R7g8 FR9 span `TP_TIMEOUT=30`", P("The `TP_TIMEOUT=30` value is unrelated.")),
+        ("R7g9 V4 prose 'section 11.4.66(B)' (B exists)", P("Required by section 11.4.66(B) here.")),
+        ("R7g10 C7 prose ASP.NET's (possessive)", P("The ASP.NET's runtime is used here.")),
+        # carriers of the new rules that must stay accepted
+        ("R7g11 'intersection 4.9' is not a section claim (M3 port)", P("At the intersection 4.9 meters away.")),
+        ("R7g12 'anchor 4.9' outside the heading families", P("Required by anchor 4.9 here.")),
+        ("R7g13 versions are not section claims", P("Versions 1.29.0, v11.4.999 and Apache-2.0 are used.")),
+        ("R7g14 '§11.4.66(B), and more' (a comma after the run)", P("Required by §11.4.66(B), and more here.")),
+        ("R7g15 '§11.4.66 (the fixture heading)' (a parenthesis that is no clause)",
+         P("Required by §11.4.66 (the fixture heading) here.")),
+        ("R7g16 '§11.4.66(B) and (B)' (a clause list, every clause present)", P("Required by §11.4.66(B) and (B).")),
+        ("R7g17 'sections 11.4.66 and 11.4.35'", P("Required by sections 11.4.66 and 11.4.35 here.")),
+        ("R7g18 'section 4 and 5' (no dotted number)", P("Required by section 4 and 5 here.")),
+        ("R7g19 'CON-2002 and 2026-12-09' (a date, not a bare id number)", P("See item CON-2002 and 2026-12-09 here.")),
+        ("R7g20 'CON-2002).' closing punctuation", P("See (item CON-2002).")),
+        ("R7g21 `NOTICE:2` with its manifest line (M7 port)",
+         TRACKED("NOTICE", "See `NOTICE:2` here.", remanifest=True)),
+        ("R7g22 `NOTICE` with its manifest line (M8 port)", TRACKED("NOTICE", "See `NOTICE` here.", remanifest=True)),
+        ("R7g23 a prefix word at a line end before a word", P("Rows of the TP\nregister are listed.")),
+        ("R7g24 '12.5%' and '3.5x' are not section claims", P("It grew 12.5% and 3.5x here.")),
+        ("R7g25 '§11.4.66 (fork-fix-contribute-return)' (a title in parentheses, as in the real register)",
+         P("Required by §11.4.66 (fork-fix-contribute-return) here.")),
+        ("R7g26 \"CON-2002's\" (an id with a possessive trailer)", P("See item CON-2002's notes here.")),
+        ("R7g27 A21 reversed by R6-6 FR8: `con.424242` in a code span is code", P("The `con.424242` field is unrelated.")),
+        ("R7g28 prose 'con :  2' (a separator holding blanks on both sides is words)", P("Pros and con :  2 votes here.")),
+    ]
+    for name, mut in passing:
+        s.case(name + " passes (golden-FALSE)", mut, 3, "VERDICT: PASS-OFFLINE")
+    # declared limits, pinned in the stated direction (accepted, so a change of behaviour is seen)
+    s.case("R7k1 limit L11: 'line N' written in words after a citation is not read",
+           P("See `%s` line 99999 here." % F), 3, "VERDICT: PASS-OFFLINE")
+    s.case("R7k2 limit L12: an id spelled with separators inside its prefix `C-O-N-424242` is not read",
+           P("Related item `C-O-N-424242` here."), 3, "VERDICT: PASS-OFFLINE")
+
+
+def r7_units(s):
+    """R7u boundary cases on the tokenizer pieces, one per quantifier and character class of the round-2 rules:
+    shape_regex (section sign, word form, bare family number, look-alike separator), read_section (clause run,
+    list continuation, runs-into, unparsable, apart), id_trailer and id_continuation, tracked_prefix."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cut7", CHECKER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    shapes = mod.shape_regex({"TP", "CON"})
+
+    def first(text):
+        for m in shapes.finditer(text):
+            k = next(g[2:] for g, v in m.groupdict().items() if g.startswith("k_") and v is not None)
+            num = next((m.group(g) for g in ("sec", "swn", "sbn") if m.groupdict().get(g)), None)
+            return k, num
+        return None, None
+
+    shape_table = [
+        ("§1", ("section", "1")), ("§11.4.66", ("section", "11.4.66")), ("§§11.4.66", ("section", "11.4.66")),
+        ("§§ 11.4.66", ("section", "11.4.66")), ("§§  11.4.66", ("section", "11.4.66")),
+        ("§§\t11.4.66", ("section", "11.4.66")), ("§ 11", ("section_sign_bare", None)),
+        ("section 4.9", ("section_word", "4.9")), ("section\t4.9", ("section_word", "4.9")),
+        ("section  4.9", ("section_word", "4.9")), ("sections 4.9", ("section_word", "4.9")),
+        ("subsection 4.9", ("section_word", "4.9")), ("subsections 4.9", ("section_word", "4.9")),
+        ("Section 4.9", ("section_word", "4.9")), ("SECTION 4.9", ("section_word", "4.9")),
+        ("sec 4.9", ("section_word", "4.9")), ("secs 4.9", ("section_word", "4.9")),
+        ("sec. 4.9", ("section_word", "4.9")), ("sec.4.9", ("section_word", "4.9")),
+        ("secs.4.9", ("section_word", "4.9")), ("sec.  4.9", ("section_word", "4.9")),
+        ("section 4.9.1", ("section_word", "4.9.1")), ("section 4.95", ("section_word", "4.95")),
+        ("section 4", (None, None)), ("section4.9", (None, None)), ("intersection 4.9", ("section_bare", "4.9")),
+        ("_section 4.9", ("section_bare", "4.9")), ("$section 4.9", ("section_bare", "4.9")), ("9section 4.9", ("section_bare", "4.9")),
+        ("11.4.66", ("section_bare", "11.4.66")), ("1.2 ", ("section_bare", "1.2")),
+        ("1.2.", ("section_bare", "1.2")), ("1.2(B)", ("section_bare", "1.2")),
+        ("v11.4.66", (None, None)), ("-2.0", (None, None)), ("_1.6.4", (None, None)), ("@1.2.3", (None, None)),
+        ("/1.2", (None, None)), (":1.2", ("line", None)), ("'1.2", (None, None)), ("#1.2", ("hash", None)),
+        ("12.5%", (None, None)), ("3.5x", (None, None)), ("1.2_", (None, None)), ("1.2a", (None, None)),
+        ("x1.2", (None, None)), ("$1.2", (None, None)),
+        ("clause (Z)", ("clause_word", None)), ("clauses (Z)", ("clause_word", None)),
+        ("Clause(Z)", ("clause_word", None)), ("clause [Z]", ("clause_word", None)),
+        ("clause  (Z)", ("clause_word", None)), ("clause (the x)", ("clause_word", None)),
+        ("subclause (Z)", (None, None)), ("clause Z", (None, None)), ("clause ()", (None, None)),
+        ("CON-1", ("idlike", None)), ("CON_1", ("idlike", None)), ("CON___1", ("idlike", None)),
+        ("CON: 1", ("idlike", None)), ("con.2", ("idlike", None)), ("CON\t1", ("idlike", None)),
+        ("ICON-1", (None, None)), ("CON1", (None, None)),
+    ]
+    for text, want in shape_table:
+        got = first(mod.fold(text))
+        s.result("R7u shape %r -> %r" % (text, want), got == want, "got %r" % (got,))
+
+    def rs(text):
+        m = re.match(r"§?([0-9]+(?:\.[0-9]+)*)", text)
+        claims, stop, problem = mod.read_section(text, m.end(), m.group(1))
+        return claims, problem
+
+    sec_table = [
+        ("§1(B)", [("1", ["B"])], None), ("§1[B]", [("1", ["B"])], None), ("§1(B)(C)", [("1", ["B", "C"])], None),
+        ("§1(B)[C]", [("1", ["B", "C"])], None), ("§1(B, C)", [("1", ["B", "C"])], None),
+        ("§1(B,C)", [("1", ["B", "C"])], None), ("§1(B ,  C)", [("1", ["B", "C"])], None),
+        ("§1(B-C)", [("1", ["B", "C"])], None), ("§1(B - C)", [("1", ["B", "C"])], None),
+        ("§1(B and C)", [("1", ["B", "C"])], None), ("§1(B or C)", [("1", ["B", "C"])], None),
+        ("§1(B)-(C)", [("1", ["B", "C"])], None), ("§1(B), (C)", [("1", ["B", "C"])], None),
+        ("§1(B),(C)", [("1", ["B", "C"])], None), ("§1(B) and (C)", [("1", ["B", "C"])], None),
+        ("§1(B) or (C)", [("1", ["B", "C"])], None), ("§1(Bc9)", [("1", ["Bc9"])], None),
+        ("§1(b)", [("1", ["b"])], None), ("§1(9)", [("1", ["9"])], None), ("§1(B)(C)(D)", [("1", ["B", "C", "D"])], None),
+        ("§1(B), and more", [("1", ["B"])], None), ("§1 (the x)", [("1", [])], None),
+        ("§1(B/C)", [("1", [])], "unparsable"), ("§1((B))", [("1", [])], "unparsable"),
+        ("§1(B;C)", [("1", [])], "unparsable"), ("§1( B)", [("1", [])], "unparsable"),
+        ("§1(B andC)", [("1", [])], "unparsable"), ("§1(B)(C/D)", [("1", ["B"])], "unparsable"),
+        ("§1Z", [("1", [])], "runs-into"), ("§1(B)9", [("1", ["B"])], "runs-into"), ("§1(B)z", [("1", ["B"])], "runs-into"),
+        ("§1 (Z)", [("1", [])], "apart"), ("§1  (Z)", [("1", [])], "apart"), ("§1\t(Z)", [("1", [])], "apart"),
+        ("§1, (Z)", [("1", [])], "apart"), ("§1,(Z)", [("1", [])], "apart"), ("§1 clause (Z)", [("1", [])], "apart"),
+        ("§1, clause (Z)", [("1", [])], "apart"), ("§1 clauses (Z, Y)", [("1", [])], "apart"),
+        ("§1 [Z]", [("1", [])], "apart"), ("§1 (z)", [("1", [])], "apart"), ("§1 (9)", [("1", [])], "apart"),
+        ("§1 Clause (Z)", [("1", [])], "apart"), ("§1 (Zzz)", [("1", [])], "apart"),
+        ("§1 (Zzzz)", [("1", [])], None), ("§1 (B, Z)", [("1", [])], "apart"), ("§1 ( Z )", [("1", [])], "apart"),
+        ("§1 (fork-fix-contribute-return)", [("1", [])], None), ("§1 (item states)", [("1", [])], None),
+        ("§1 (Z", [("1", [])], None),
+        ("§1-2.3", [("1", []), ("2.3", [])], None), ("§1 - 2.3", [("1", []), ("2.3", [])], None),
+        ("§1, 2.3", [("1", []), ("2.3", [])], None), ("§1,2.3", [("1", []), ("2.3", [])], None),
+        ("§1 and 2.3", [("1", []), ("2.3", [])], None), ("§1 or 2.3", [("1", []), ("2.3", [])], None),
+        ("§1 to 2.3", [("1", []), ("2.3", [])], None), ("§1 through 2.3", [("1", []), ("2.3", [])], None),
+        ("§1  and  2.3", [("1", []), ("2.3", [])], None), ("§1(B) and 2.3(C)", [("1", ["B"]), ("2.3", ["C"])], None),
+        ("§1 and 2.3 and 4.5", [("1", []), ("2.3", []), ("4.5", [])], None),
+        ("§1 and 2", [("1", [])], None), ("§1 and 2.3x", [("1", []), ("2.3", [])], "runs-into"),
+    ]
+    for text, want_claims, want_problem in sec_table:
+        got = rs(text)
+        s.result("R7u read_section %r -> %r %r" % (text, want_claims, want_problem), got == (want_claims, want_problem),
+                 "got %r" % (got,))
+    trailer_table = [("CON-1", None), ("CON-1.", None), ("CON-1).", None), ("CON-1's", None), ("CON-1'", None),
+                     ("CON-1,", None), ("CON-1;", None), ("CON-1:", None), ("CON-1!", None), ("CON-1?", None),
+                     ("CON-1]", None), ("CON-1}", None), ('CON-1"', None), ("CON-1*", None), ("CON-1_", None),
+                     ("CON-1~", None), ("CON-1's.", None), ("CON-1 x", None),
+                     ("CON-1x", "x"), ("CON-1-2", "-2"), ("CON-1:2", ":2"), ("CON-1/2", "/2"), ("CON-1.2", ".2"),
+                     ("CON-1,2", ",2"), ("CON-1'sx", "'sx"), ("CON-1#2", "#2"), ("CON-1=2", "=2"),
+                     ("CON-1--1", "--1"), ("CON-1.x.", ".x")]
+    for text, want in trailer_table:
+        got = mod.id_trailer(text, 5)
+        s.result("R7u id_trailer %r -> %r" % (text, want), got == want, "got %r" % (got,))
+    cont_table = [("CON-1 and 2", True), ("CON-1, 2", True), ("CON-1 to 2", True), ("CON-1 through 2", True),
+                  ("CON-1 - 2", True), ("CON-1 or 2", True), ("CON-1 / 2", True), ("CON-1  and  2", True),
+                  ("CON-1\tand 2", True), ("CON-1 and 2.", True), ("CON-1 and 22", True),
+                  ("CON-1 and 2026-12-09", False), ("CON-1 and CON-2", False), ("CON-1 and 2x", False),
+                  ("CON-1 and 2.5", False), ("CON-1 and 2:30", False), ("CON-1 and 2/3", False),
+                  ("CON-1 andx 2", False), ("CON-1 band 2", False), ("CON-1 rows", False)]
+    for text, want in cont_table:
+        got = mod.id_continuation(text, 5) is not None
+        s.result("R7u id_continuation %r -> %r" % (text, want), got == want, "got %r" % (got,))
+    files = {"NOTICE", "docs/a.md"}
+    tp_table = [("NOTICE", "NOTICE"), ("NOTICE:2", "NOTICE"), ("NOTICE:2-3", "NOTICE"), ("NOTICE#L2", "NOTICE"),
+                ("NOTICE:2:1", "NOTICE"), ("NOTICE.", "NOTICE"), ("NOTICE-2", "NOTICE"), ("NOTICE)", "NOTICE"),
+                ("docs/a.md:3", "docs/a.md"), ("docs/a.md#x", "docs/a.md"),
+                ("NOTICEX", None), ("NOTICE_x", None), ("NOTICE9", None), ("xNOTICE", None), ("docs/a.mdx", None),
+                ("NOTIC", None), ("", None)]
+    for tok, want in tp_table:
+        got = mod.tracked_prefix(tok, files)
+        s.result("R7u tracked_prefix %r -> %r" % (tok, want), got == want, "got %r" % (got,))
 
 
 def main():
@@ -1312,7 +1648,7 @@ def main():
         s.build()
         print("CHECKER %s" % hashlib.sha256(open(CHECKER, "rb").read()).hexdigest())
         for key, fn in (("T4p", charset_property), ("T12u", redact_units), ("T8u", github_units),
-                        ("T11u", sums_units), ("T11d", sums_differential_units)):
+                        ("T11u", sums_units), ("T11d", sums_differential_units), ("R7u", r7_units)):
             if not s.filter or key in s.filter:
                 try:
                     fn(s)

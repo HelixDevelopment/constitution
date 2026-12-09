@@ -27,7 +27,9 @@ Dependencies
   python3, markdown-it-py (oracle only), git (real case only)
 """
 import importlib.util
+import inspect
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -52,7 +54,6 @@ except ImportError:
     sys.exit(2)
 
 PASS, FAIL, SKIP = [0], [0], [0]
-REAL_CASES = 2  # the case() calls of real_case(): skipped together when commit 4b9cd97f is absent
 
 
 def case(name, ok, detail=""):
@@ -312,11 +313,20 @@ def cli_cases(tmp):
              "%s; stray %r" % (why, stray))
 
 
+def real_cases():
+    """The number of case() calls on real_case()'s success path (its top-level statements), read from its own
+    source, so the skip count follows the function when a case is added or removed."""
+    n = len(re.findall(r"^    case\(", inspect.getsource(real_case), re.M))
+    if n == 0:
+        raise SystemExit("setup: real_case() holds no top-level case() call (the skip count cannot be derived)")
+    return n
+
+
 def real_case():
     old = subprocess.run(["git", "-C", REPO, "show", "4b9cd97f:" + rr.REGISTER], capture_output=True)
     if old.returncode != 0:
-        print("skip    real round trip (%d cases): commit 4b9cd97f is not in the object store" % REAL_CASES)
-        SKIP[0] += REAL_CASES
+        print("skip    real round trip (%d cases): commit 4b9cd97f is not in the object store" % real_cases())
+        SKIP[0] += real_cases()
         return
     old_rows = table_cells(old.stdout.decode("utf-8"))
     old_rows = [r for r in old_rows if r and r[0].startswith("TP-")]
