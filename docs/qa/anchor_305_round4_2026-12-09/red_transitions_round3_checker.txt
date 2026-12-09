@@ -1,0 +1,65 @@
+# RED: the round-4 paired test run against the round-3 checker and table (git show 1674ec54:...), Constitution.md of the vehicle
+# date: 2026-12-09T09:45:53+01:00
+✅ T0-BASELINE: rc 0
+⏭  T1-RED-ON-45550003: SKIP (commit 45550003 not in this clone; never counted as a pass)
+✅ RM1-WORKAROUND-RED-IGNORED: rc 1 (CONSEQUENCE)
+✅ RM2-RETAINED-RED-ASKS: rc 1 (RED-ANY)
+✅ RM3-NO-CLOSED-UNMERGED-ESCALATION: rc 1 (ESCALATE)
+✅ RM4-NO-UNREADABLE-BRANCH-ESCALATION: rc 1 (BRANCH)
+✅ MR2-1-ESCALATION-DROPPED: rc 1 (TEXT)
+✅ MR2-2-RESOLUTION-DROPPED: rc 1 (TEXT)
+✅ MR2-5-J1-BROADENED: rc 1 (BOUND)
+✅ O1-NO-JUSTIFY-DEFINITION: rc 1 (JUSTIFY)
+✅ O2-NO-DECISION4-REVERT: rc 1 (CARRIED-OUT)
+✅ O3-INTEGRITY-WITHOUT-RESOLVE: rc 1 (CARRIED-OUT)
+✅ O4-NO-REOPEN-OF-RETURNED-ROW: rc 1 (RE-OPEN)
+✅ O5-NO-PR-OPEN-TO-MERGED: rc 1 (PROGRESS)
+✅ O6-NO-BLOCKED-CLA-EXIT: rc 1 (PROGRESS)
+✅ O7-UNRECORDED-STATE-SENTENCE: rc 1 (COVERAGE)
+✅ O8-CANON-SENTENCE-REMOVED: rc 1 (TEXT)
+✅ O9-CANON-WORD-CHANGED: rc 1 (TEXT)
+✅ O10-FABRICATED-QUOTATION: rc 1 (TEXT)
+✅ O11-NEW-STATE-SENTENCE: rc 1 (COVERAGE)
+✅ O12-MISTRANSCRIBED-STATE: rc 1 (TEXT-STATES)
+✅ O13-OPEN-COUNT-WRONG: rc 1 (VOCAB)
+✅ O14-NO-FIXED-DIFFERENTLY: rc 1 (ESCALATE)
+✅ O15-GREEN-ASKS: rc 1 (GREEN)
+✅ O16-NO-PIN-RULE: rc 1 (NO-SILENT)
+✅ O17-NO-DECISION-2: rc 1 (DECISIONS)
+✅ O18-MALFORMED-ROW: rc 2
+✅ O19-CANON-DUPLICATED: rc 2
+✅ O20-SPLITTER-NEEDLES: rc 2
+✅ O21-NO-EXPIRY-TRIGGER: rc 1 (ESCALATE)
+✅ O22-TERMS-HEADING-LOST: rc 1 (COVERAGE)
+✅ O23-QUOTE-WITHOUT-CONSEQUENCE: rc 1 (CONSEQUENCE)
+✅ O24-UNKNOWN-CONSEQUENCE-KIND: rc 1 (CONSEQUENCE)
+✅ O26-RED-PROCEEDS: rc 1 (RED-ANY)
+✅ O25-QUOTE-CUT-BEFORE-TERMINATOR: rc 1 (BOUND)
+❌ N1-P1-PREFIX-CONDITION: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ N2b-F1-RESTORED-NO-START-MOVE: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ N3-RED-OVERRIDABLE-PREFIX: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ N4-ESCALATION-SCOPED-PREFIX: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ N5-GREEN-GATED-PREFIX: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ N6b-NEW-SENTENCE-WAIVES-RED: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ N8-C4R-REVERT-PREFIX: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ O27-SENTENCE-ROW-DELETED: mutation could not be applied: AssertionError: del: no row S050
+❌ O28-SENTENCE-ROW-DUPLICATED: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ O29-SENTENCE-CLASS-FLIPPED: mutation could not be applied: AssertionError: set: no row 
+❌ O30-QUOTE-ACROSS-SENTENCES: rc 1 as expected, but no ANCHORED failure in the output
+      ❌ TEXT: row O30 quotes words that are not in the canonical block: «is never unbounded. When the expiry passes»
+      ❌ UPSTREAM-FORK-TRANSITIONS: 1 failure(s); 61 of 62 table rows in force
+❌ O31-SENTENCE-ROW-PARTIAL: mutation could not be applied: AssertionError: set: no row S050
+❌ O33-HONEST-BOUNDARY-SENTENCE-ADDED: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+❌ O32: exactly-one mutation did not apply
+✅ UNTOUCHED: tracked inputs byte-identical
+── upstream_fork_transitions_mutation_test: 35 passed, 14 failed, 1 skipped
+exit=1

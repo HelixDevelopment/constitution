@@ -37,15 +37,13 @@
 11.4.305	4	4	**(A) WHEN THIS LIFECYCLE APPLIES
 11.4.305	5	12	**(B) LIFECYCLE, IN ORDER.
 11.4.305	6	9	**(C) CONTRIBUTION CONSTRAINTS.
-11.4.305	7	2	**(D) RETURN TO MAINSTREAM.
-11.4.305	8	8	(3) DECIDE — the return moves the whole fork pin
-11.4.305	9	1	(6) UNJUSTIFIED PIN — a fork pin
-11.4.305	10	5	**(E) EXPIRY AND NO SILENT
-11.4.305	11	3	Decisions (2) to (4) close the register row
-11.4.305	12	1	A register row in an open lifecycle state that is past
-11.4.305	13	4	**(F) CLOSED VOCABULARIES.
-11.4.305	14	1	A row in state `security-private` is never written
-11.4.305	15	2	**(H) WHICH RULES BIND THE FORK
-11.4.305	16	6	**(I) SECURITY FIXES FOLLOW
-11.4.305	17	1	A fork pin is debt with an expiry
-11.4.305	18	1	**Canonical authority:**
+11.4.305	7	21	**(D) RETURN TO MAINSTREAM.
+11.4.305	8	5	**(E) EXPIRY AND NO SILENT
+11.4.305	9	4	Every decision also records
+11.4.305	10	1	A register row in an open lifecycle state that is past
+11.4.305	11	4	**(F) CLOSED VOCABULARIES.
+11.4.305	12	1	A row in state `security-private` is never written
+11.4.305	13	2	**(H) WHICH RULES BIND THE FORK
+11.4.305	14	6	**(I) SECURITY FIXES FOLLOW
+11.4.305	15	1	A fork pin is debt with an expiry
+11.4.305	16	1	**Canonical authority:**

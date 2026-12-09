@@ -1,0 +1,31 @@
+checker run1 rc=0 sha=442256ede724eee72454e3a0bbf6a960b3d0cadde44f4f5f3d264c4d3bc8612a ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+upstream_fork_transitions run1 rc=0 sha=17f0dcc14c008143578870cbb477b9ac13cead0a7be2880de73681199c3d57eb ── upstream_fork_transitions_mutation_test: 50 passed, 0 failed, 0 skipped
+covenant_compact_excerpts run1 rc=0 sha=6db0405580f0cf68d069575e0baa80a0beb7577ed2f0f49a4897fa3ef32dc4a2 covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+covenant_clause_assertions run1 rc=0 sha=d227f1dacd9676d42372c646a06ce5962e7d61c4a12aec29cd9ec261da572fbb PASS: pinned-literal clause assertions — every case as expected
+covenant_reviewed_digests run1 rc=0 sha=de81ec1f13acf6b8e729f30edd4ab57847a67cbd2976672620b23fcfa9d2e1d7 covenant_reviewed_digests_mutation_test: 72 pass, 0 fail
+propagation_305 run1 rc=0 sha=cd0c329cef564cb24c2a06ee3151f3093ca2d5448a3fe10b56a3ca46ba028f9c ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+release_tag_digest_seam run1 rc=0 sha=e6a76537f0254424f2fb12692838d103b7a59a97a4b30094529e35bf21a245ea test_release_tag_digest_seam: 7 pass, 0 fail
+channel_census run1 rc=0 sha=9e74f2ded06339399ce0b33e682443b363da6c506eff67a037c9fcd23a3dc36a RESULT: pass=100 fail=0
+release_all run1 rc=1 sha=1b9582adad9cb0fc8362571d26e4b5e9488aa7a436fa5cb5499d0107efbf16e4 RESULT: FAIL
+tag_and_release run1 rc=0 sha=4e9d95fe5511c0b5494d9bf4f8ecbd552169d2ff52220bad32537bff2a37362f RESULT: pass=539 fail=0
+checker run2 rc=0 sha=442256ede724eee72454e3a0bbf6a960b3d0cadde44f4f5f3d264c4d3bc8612a ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+upstream_fork_transitions run2 rc=0 sha=17f0dcc14c008143578870cbb477b9ac13cead0a7be2880de73681199c3d57eb ── upstream_fork_transitions_mutation_test: 50 passed, 0 failed, 0 skipped
+covenant_compact_excerpts run2 rc=0 sha=6db0405580f0cf68d069575e0baa80a0beb7577ed2f0f49a4897fa3ef32dc4a2 covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+covenant_clause_assertions run2 rc=0 sha=d227f1dacd9676d42372c646a06ce5962e7d61c4a12aec29cd9ec261da572fbb PASS: pinned-literal clause assertions — every case as expected
+covenant_reviewed_digests run2 rc=0 sha=de81ec1f13acf6b8e729f30edd4ab57847a67cbd2976672620b23fcfa9d2e1d7 covenant_reviewed_digests_mutation_test: 72 pass, 0 fail
+propagation_305 run2 rc=0 sha=cd0c329cef564cb24c2a06ee3151f3093ca2d5448a3fe10b56a3ca46ba028f9c ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+release_tag_digest_seam run2 rc=0 sha=e6a76537f0254424f2fb12692838d103b7a59a97a4b30094529e35bf21a245ea test_release_tag_digest_seam: 7 pass, 0 fail
+channel_census run2 rc=0 sha=9e74f2ded06339399ce0b33e682443b363da6c506eff67a037c9fcd23a3dc36a RESULT: pass=100 fail=0
+release_all run2 rc=1 sha=1b9582adad9cb0fc8362571d26e4b5e9488aa7a436fa5cb5499d0107efbf16e4 RESULT: FAIL
+tag_and_release run2 rc=0 sha=b0fbd2b1d87ff4e052245651a2fb57a604468e66b47abd23c46cca7a1501ff18 RESULT: pass=539 fail=0
+checker run3 rc=0 sha=442256ede724eee72454e3a0bbf6a960b3d0cadde44f4f5f3d264c4d3bc8612a ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+upstream_fork_transitions run3 rc=0 sha=17f0dcc14c008143578870cbb477b9ac13cead0a7be2880de73681199c3d57eb ── upstream_fork_transitions_mutation_test: 50 passed, 0 failed, 0 skipped
+covenant_compact_excerpts run3 rc=0 sha=6db0405580f0cf68d069575e0baa80a0beb7577ed2f0f49a4897fa3ef32dc4a2 covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+covenant_clause_assertions run3 rc=0 sha=d227f1dacd9676d42372c646a06ce5962e7d61c4a12aec29cd9ec261da572fbb PASS: pinned-literal clause assertions — every case as expected
+covenant_reviewed_digests run3 rc=0 sha=de81ec1f13acf6b8e729f30edd4ab57847a67cbd2976672620b23fcfa9d2e1d7 covenant_reviewed_digests_mutation_test: 72 pass, 0 fail
+propagation_305 run3 rc=0 sha=cd0c329cef564cb24c2a06ee3151f3093ca2d5448a3fe10b56a3ca46ba028f9c ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+release_tag_digest_seam run3 rc=0 sha=e6a76537f0254424f2fb12692838d103b7a59a97a4b30094529e35bf21a245ea test_release_tag_digest_seam: 7 pass, 0 fail
+channel_census run3 rc=0 sha=9e74f2ded06339399ce0b33e682443b363da6c506eff67a037c9fcd23a3dc36a RESULT: pass=100 fail=0
+release_all run3 rc=1 sha=1b9582adad9cb0fc8362571d26e4b5e9488aa7a436fa5cb5499d0107efbf16e4 RESULT: FAIL
+tag_and_release run3 rc=0 sha=3063a33fcc98c0057273cb90de78fa61328f31e1bf359c159a4998930ff76769 RESULT: pass=539 fail=0
+DONE

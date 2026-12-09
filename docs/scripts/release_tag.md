@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T17:48:16Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -81,7 +81,7 @@ Note the second line is a **printed instruction**, not an action — this script
 | Code | Meaning |
 | --- | --- |
 | `0` | Tag created |
-| `1` | No `<version>` argument — the `${1:?…}` expansion fires before any git command |
+| `1` | No `<version>` argument — the `${1:?…}` expansion fires before any git command; or the reviewed-digest seam refused, or is missing where it applies (no tag created) |
 | other non-zero | `git tag` failed (`set -euo pipefail`, so a failing git propagates its status) |
 
 Verified behaviour with no argument (nothing is tagged, because the expansion fails on line 11 before `git tag`):
@@ -110,6 +110,16 @@ $ echo $?
 - **The prefix is whatever `release_prefix.sh` says.** In a worktree whose directory name is not a project name, the
   fallback produces a directory-derived prefix — see `docs/scripts/release_prefix.md` before assuming a tag name.
 
+- **Reviewed-digest seam (since 2026-12-09, §11.4.305 fourth structural round, review finding R3-6).** In the
+  repository this script lives in, and in any repository holding a digest pack
+  (`scripts/gates/covenant_reviewed_digests.tsv`) or the propagation engine, the script runs
+  `scripts/release/lib/require_independent_digests.sh --root <top level>` before `git tag`; a refusal or a missing
+  seam exits `1` with no tag. A consumer repository with neither prints "not applicable" and tags as before. This is
+  the same decision as step 4/8 VALIDATE of `release_all.sh`. Tested by `tests/release/test_release_tag_digest_seam.sh`
+  (T1 seam passes; T2 seam missing; T3 seam refuses; T4 consumer, not applicable; T5 consumer with a pack and no seam;
+  mutants M1, the canonical condition replaced by `true`, and M2, the refusal ignored, both killed). RED: the same
+  test against the round-3 script, 0 pass, 7 fail (`docs/qa/anchor_305_round4_2026-12-09/red_release_tag_seam_round3.txt`).
+
 ## Internal behaviour
 
 1. Unset the inherited repository-locating `GIT_*` variables (`git-env-hermetic`).
@@ -118,8 +128,9 @@ $ echo $?
 4. Read `version` from `$1` — error out (`1`) when absent.
 5. `prefix="$("$here/release_prefix.sh")"` — the only source of the prefix.
 6. `tag="${prefix}-${version}"`.
-7. `git tag -a "$tag" -m "Release $tag"`.
-8. Print the created tag and the `git push origin` fan-out hint.
+7. The reviewed-digest seam decision (see Edge cases); a refusal exits `1`.
+8. `git tag -a "$tag" -m "Release $tag"`.
+9. Print the created tag and the `git push origin` fan-out hint.
 
 ## Related scripts
 

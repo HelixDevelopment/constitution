@@ -391,6 +391,11 @@ ALLOW_EXEC = {
     ),
     (
         "tag_and_release.sh",
+        "rc_net",
+        ("bash", "scripts/release/lib/require_independent_digests.sh", "--root", '"$_tar_proot"'),
+    ),  # §11.4.305 round-4 R3-6: the reviewed-digest seam, a repository-relative path run from the top level
+    (
+        "tag_and_release.sh",
         "",
         ("bash", "scripts/release_publish_gitea.sh", "--token-var", '"$tv"', '"$@"'),
     ),  # B-M2

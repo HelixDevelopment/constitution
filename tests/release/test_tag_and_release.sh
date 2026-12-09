@@ -1001,6 +1001,41 @@ mkdir -p "$c56t/config/forge"; cp -- "$ROOT/config/forge/hosts.tsv" "$c56t/confi
 mk56 c56j; run --release "$GSPEC" --dry-run
 chk "C56 control: the copy with the real host table, dry run: no usage error (landing merge: the CON-423 dry-run gitea probe now sets 1 or 5 by token shape)" "$([ "$RC" -ne 2 ] && echo not-usage || echo "usage $RC")" not-usage
 S="$S56"
+# C60-C64 (round-3 review of the §11.4.305 third structural round, finding R3-6): the reviewed-digest seam step, the
+# same decision as step 4/8 VALIDATE of release_all.sh. A consumer root (the script lives elsewhere, no pack, no
+# engine) prints "not applicable"; in the repository the script lives in, the seam runs and a missing or refusing seam
+# aborts before any write. The seams are STUBS (an honest no-op or an honest refusal); the real seam is tested by
+# scripts/gates/covenant_reviewed_digests_mutation_test.sh.
+S60="$S"
+canon60() { # $1 case  $2 seam: pass|refuse|none — the script and its library copied into the work repository
+  mk "$1"; mkdir -p "$D/w/scripts/release/lib"
+  cp -- "$S60" "$D/w/scripts/release/tag_and_release.sh"; cp -- "$(dirname "$S60")/redact_cut.sh" "$D/w/scripts/release/redact_cut.sh"
+  case "$2" in
+    pass)   printf '#!/usr/bin/env bash\necho "stub seam: pass"\nexit 0\n' >"$D/w/scripts/release/lib/require_independent_digests.sh" ;;
+    refuse) printf '#!/usr/bin/env bash\necho "stub seam: refuse"\nexit 1\n' >"$D/w/scripts/release/lib/require_independent_digests.sh" ;;
+  esac
+  chmod +x "$D"/w/scripts/release/*.sh "$D"/w/scripts/release/lib/*.sh 2>/dev/null
+  ( cd "$D/w" && "${G[@]}" add -A && "${G[@]}" commit -q -m "release scripts" ); REL="$(git -C "$D/w" rev-parse HEAD)"
+  S="$D/w/scripts/release/tag_and_release.sh"
+}
+mk c60; run
+chk "C60 consumer root without pack or engine: exit 0" "$RC" 0
+case "$OUT" in *"INFO independent-review digests: not applicable"*) ok "C60 consumer root: the step says 'not applicable'" ;;
+  *) bad "C60 consumer root: no 'not applicable' line" ;; esac
+canon60 c61 pass; run; S="$S60"
+chk "C61 canonical repository, seam passes: exit 0" "$RC" 0; chk "C61 r1 tag peels to release" "$(rtag r1)" "$REL"
+case "$OUT" in *"INFO independent-review digests: ok"*) ok "C61 canonical repository: the step says 'ok'" ;; *) bad "C61 no 'ok' line" ;; esac
+canon60 c62 none; run; S="$S60"
+chk "C62 canonical repository, seam missing: exit 1" "$RC" 1; chk "C62 r1 has no tag" "$(rtag r1)" -
+case "$OUT" in *"ABORT independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing"*)
+  ok "C62 the abort names the missing seam" ;; *) bad "C62 the abort does not name the missing seam" ;; esac
+canon60 c63 refuse; run; S="$S60"
+chk "C63 canonical repository, seam refuses: exit 1" "$RC" 1; chk "C63 r2 has no tag" "$(rtag r2)" -
+case "$OUT" in *"ABORT independent-review digests: FAILED"*) ok "C63 the abort names the refusal" ;; *) bad "C63 no refusal line" ;; esac
+mk c64; mkdir -p "$D/w/scripts/gates"; printf '# pack\n' >"$D/w/scripts/gates/covenant_reviewed_digests.tsv"
+( cd "$D/w" && "${G[@]}" add -A && "${G[@]}" commit -q -m pack ); REL="$(git -C "$D/w" rev-parse HEAD)"; run
+chk "C64 consumer root with a digest pack and no seam: exit 1" "$RC" 1; chk "C64 r1 has no tag" "$(rtag r1)" -
+S="$S60"
 # C53 (round 12, F1 of the round-11 review): the network-spawn gate (tests/release/channel_census.py netgate) over
 # this copy of the script and the helper library it loads: every network child goes through rc_net and every command
 # is classified by its syntax alone (an unclassified command word is a finding; round 13: not a proof of default

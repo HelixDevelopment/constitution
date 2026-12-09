@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 22
-**Last modified:** 2026-12-09T02:30:00Z
+**Revision:** 23
+**Last modified:** 2026-12-09T12:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,11 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**365 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**366 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 122 are such README.md
-files, leaving 242 content documents. 2026-12-09: +1 for `anchor_305_round3_2026-12-09/README.md` (the tree of
+files, leaving 242 content documents. 2026-12-09: +1 for `anchor_305_round4_2026-12-09/README.md` (the tree of
+commit `1674ec54` held 365 `.md` files and 123 README.md files; control needles: the round-3 README counted 1, a
+fabricated name counted 0; 124 README.md files with this one). 2026-12-09: +1 for `anchor_305_round3_2026-12-09/README.md` (the tree of
 commit `48a65047` held 364 `.md` files and 122 README.md files; control needles: the round-2 README counted 1, a
 fabricated name counted 0; 123 README.md files with this one). 2026-12-09: +1 for `anchor_305_round2_2026-12-08/README.md` (the tree of
 commit `45550003` held 363 `.md` files and 121 README.md files, measured with the rule above; control needles: the
@@ -54,6 +56,10 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 ## `anchor_305_round3_2026-12-09/`
 
 - [§11.4.305 third structural round — round-2 findings R2-1 to R2-9 fixed: an unconditional release digest seam, consequence-bound transition rules, and text fixes](anchor_305_round3_2026-12-09/README.md)
+
+## `anchor_305_round4_2026-12-09/`
+
+- [§11.4.305 fourth structural round — round-3 findings R3-1 to R3-6: sentence-level rule binding, the digest seam in both tag scripts, and complete excerpts](anchor_305_round4_2026-12-09/README.md)
 
 ## `bug-audit-2026-12-03/`
 

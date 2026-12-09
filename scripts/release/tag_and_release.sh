@@ -119,6 +119,7 @@ RELEASES=()
 # shellcheck source=scripts/release/redact_cut.sh
 _rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
 . "$(cd "$_rc_d" && pwd)/redact_cut.sh" || { printf 'tag_and_release: cannot load redact_cut.sh\n' >&2; exit 2; }
+_tar_canon="$(cd -P "$_rc_d/../.." 2>/dev/null && pwd)"   # the repository this script lives in (builtins only)
 # B-M2: the token variables named by the gitea specs (fifth field) are carried over (as shell variables no child
 # receives); the arguments are read the way the loop below reads them. A name that is not an upper-case variable
 # name, or that bash gives a meaning of its own, is not carried and is refused by the spec check below.
@@ -357,6 +358,25 @@ fi
 if [ "$BADGE_CHECK" -eq 1 ]; then
   [ -f scripts/badges/compute_badges.sh ] || abort "scripts/badges/compute_badges.sh absent (use --no-badge-check only where the repository has no badge computer)"
   rc_net bash scripts/badges/compute_badges.sh --check >/dev/null 2>&1 || abort "compute_badges.sh --check fails at $SHA"
+fi
+
+# Reviewed-digest seam (§11.4.305 gate paragraph, §11.4.240): the same decision as step 4/8 VALIDATE of
+# release_all.sh (round-3 review of the §11.4.305 third structural round, finding R3-6). In the repository this script
+# lives in (the canonical one), and wherever a digest pack or the propagation engine exists, the seam runs and a
+# refusal, or a missing seam, aborts before any write; only a consumer root with neither prints "not applicable".
+# Tested by tests/release/test_tag_and_release.sh, cases C60-C64.
+_tar_proot="$(rc_net git rev-parse --show-toplevel 2>/dev/null)" || abort "cannot read the repository top level"
+_tar_proot="$(cd -P "$_tar_proot" 2>/dev/null && pwd)" || abort "cannot resolve the repository top level"
+if [ "$_tar_proot" != "$_tar_canon" ] && [ ! -e "$_tar_proot/scripts/gates/covenant_reviewed_digests.tsv" ] \
+    && [ ! -e "$_tar_proot/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
+  printf 'INFO independent-review digests: not applicable (a consumer root with no digest pack and no propagation engine)\n'
+elif [ -f "$_tar_proot/scripts/release/lib/require_independent_digests.sh" ]; then
+  [ "$(pwd -P)" = "$_tar_proot" ] || abort "independent-review digests: run this script from the repository top level ($_tar_proot)"
+  rc_net bash scripts/release/lib/require_independent_digests.sh --root "$_tar_proot" >/dev/null 2>&1 \
+    || abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh refused at $SHA)"
+  printf 'INFO independent-review digests: ok\n'
+else
+  abort "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing)"
 fi
 
 # Local tag: reuse when it peels to SHA (resume), stop when it points elsewhere.

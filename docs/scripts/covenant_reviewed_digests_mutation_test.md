@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T01:40:00Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -100,6 +100,8 @@ switch).
 | H1 to H4 | the release seam: refuses producer digests; accepts the F8 sandbox; BLIND with the pack absent or a gate wrapper missing | exit 1, 0, 2, 2 |
 | V1 to V7 | step 4/8 VALIDATE of `release_all.sh`, extracted from the script and run with stubbed helpers: canonical root with the pack deleted; producer digests; bound reviews; a bare consumer root; the seam missing; a consumer root with a pack; a canonical root with pack and engine deleted | refused, refused, ok, not applicable, refused, refused, refused |
 | VM1 to VM4 | mutants of step 4: the step never runs (the round-2 reviewer's MR2-6, verbatim); the round-2 pack-file guard; the seam's failure not counted; the canonical-repository condition dropped | each killed |
+| IC1 to IC4 | the two lines of `release_all.sh` that derive `IS_CONSTITUTION`, extracted and run: equal roots; a project root reached through a symlinked constitution root; different roots; the derived value fed into step 4 on the V7 root | 1, 1, 0, refused |
+| ICM1 | the round-3 reviewer's RN11, verbatim: `&& IS_CONSTITUTION=1` planted as `=0` | killed (step 4 says "not applicable" on the V7 root) |
 | UNTOUCHED | sha256 of the tracked texts, engine and packs before and after | unchanged |
 
 RED first, measured on 2026-12-08 against the text and engine of commit `4403d5b2`, with no digest step and no
@@ -184,6 +186,10 @@ covers the bodies listed in the pack and nothing else.
 
 ## Last verified
 
+2026-12-09 (fourth structural round, review finding R3-3): 72 of 72 cases passed (exit 0), three runs
+(`docs/qa/anchor_305_round4_2026-12-09/runs/`). RED: with RN11 planted in `release_all.sh`, IC1, IC2 and IC4 fail
+(68 pass, 4 fail; ICM1's plant cannot apply to an already-mutated file)
+(`docs/qa/anchor_305_round4_2026-12-09/red_is_constitution_rn11.txt`).
 2026-12-08 (second structural round): 57 of 57 cases passed (exit 0), three runs
 (`docs/qa/anchor_305_round2_2026-12-08/`). Earlier: structural re-scope, 39 of 39; round 5, 30 of 30.
 

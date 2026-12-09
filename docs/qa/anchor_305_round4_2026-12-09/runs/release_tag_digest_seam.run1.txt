@@ -1,0 +1,8 @@
+PASS T1 canonical repository, seam passes: tag created, 'ok' printed
+PASS T2 canonical repository, seam missing: refused, no tag
+PASS T3 canonical repository, seam refuses: refused, no tag
+PASS T4 consumer root without pack or engine: 'not applicable', tag created
+PASS T5 consumer root with a pack and no seam: refused, no tag
+PASS M1-CANON-CONDITION-NEVER (killed by T2)
+PASS M2-SEAM-REFUSAL-IGNORED (killed by T3)
+test_release_tag_digest_seam: 7 pass, 0 fail

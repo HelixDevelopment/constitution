@@ -22,9 +22,9 @@
 #   Reviewer mutants (dossier review_anchor2_r1.md, table of section 3):
 #   M1  POINTER-AS-EXCERPT     the body replaced by the canonical pointer sentence           -> rc 1 COMPACT-NOT-SELECTION
 #   M2  REVERSED               the runs in reverse order                                     -> rc 1 COMPACT-NOT-SELECTION
-#   M3  DROPPED                runs 14 and 17 dropped                                        -> rc 1 COMPACT-NOT-SELECTION
+#   M3  DROPPED                runs 12 and 15 dropped (runs 14 and 17 before round 4)        -> rc 1 COMPACT-NOT-SELECTION
 #   M4  CUT-AT-267D            the run holding «§11.4.267(D))» cut there                     -> rc 1 COMPACT-NOT-SELECTION
-#   M5  DUPLICATED             run 17 repeated at the end                                    -> rc 1 COMPACT-NOT-SELECTION
+#   M5  DUPLICATED             run 15 repeated at the end (run 17 before round 4)            -> rc 1 COMPACT-NOT-SELECTION
 #   M6  OUT-OF-CONTEXT         the verbatim fragment «(2) keep the fork as a maintained …» added -> rc 1
 #   M7  CUT-AT-B2              the first run holding «(B)(2)» cut there                      -> rc 1 COMPACT-NOT-SELECTION
 #   M8  CUT-AT-SECTION-DOT     the first run holding «(§11.» cut there                       -> rc 1 COMPACT-NOT-SELECTION
@@ -201,11 +201,13 @@ M10_CARR='head + ".** " + SEP.join(segs + ["A fork may stay permanent without an
 S="$TMPD/x0"; build "$S"; run "$S"; expect "X0 BASELINE" 0 "COMPACT-EXCERPTS-MATCH-SELECTION"
 
 # ── Reviewer mutants M1-M8, M10 ──
+# Round 4 (finding R3-5) merged the runs of clause (D) and re-led run 11, so the selection has 16 runs instead of 18;
+# M3 and M5 keep their meaning (the security-private run and the debt run) under the new numbers.
 case_edit "M1 POINTER-AS-EXCERPT" 1 COMPACT-NOT-SELECTION "head + '.** ' + '$CA'"
 case_edit "M2 REVERSED" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join(list(reversed(segs)))'
-case_edit "M3 DROPPED" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join([s for i,s in enumerate(segs,1) if i not in (14,17)])'
+case_edit "M3 DROPPED" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join([s for i,s in enumerate(segs,1) if i not in (12,15)])'
 case_edit "M4 CUT-AT-267D" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join(cut(segs, "§11.4.267(D))"))'
-case_edit "M5 DUPLICATED" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join(segs + [segs[16]])'
+case_edit "M5 DUPLICATED" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join(segs + [segs[14]])'
 case_edit "M6 OUT-OF-CONTEXT" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join(segs[:23] + ["(2) keep the fork as a maintained component (state `operator-retained-fork`)"] + segs[23:])'
 case_edit "M7 CUT-AT-B2" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join(cut(segs, "(B)(2)"))'
 case_edit "M8 CUT-AT-SECTION-DOT" 1 COMPACT-NOT-SELECTION 'head + ".** " + SEP.join(cut(segs, "(§11."))'

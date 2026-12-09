@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T01:40:00Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -74,6 +74,11 @@ review records its own; that is the intended state, not a defect.
 - `scripts/release/release_all.sh` — calls the seam in step 4/8 VALIDATE. In the canonical repository the call is
   unconditional: a missing digest pack or a missing seam fails the step. Only a consumer root that has neither the
   digest pack nor the propagation engine reports "not applicable".
+- `scripts/release/tag_and_release.sh` and `scripts/release_tag.sh` — since the fourth structural round (review
+  finding R3-6) both run the same decision before they create a tag: in the repository the script lives in, or where a
+  digest pack or the propagation engine exists, the seam runs and a refusal or a missing seam stops the tag; a
+  consumer root with neither prints "not applicable". Tested by `tests/release/test_tag_and_release.sh` (C60 to C64)
+  and `tests/release/test_release_tag_digest_seam.sh` (T1 to T5, mutants M1 and M2).
 - `scripts/gates/lib/covenant_propagation_engine.sh` — `_cpe_reviewed_digests`.
 - `scripts/gates/covenant_reviewed_digests_mutation_test.sh` — cases H1 to H4 and V1 to V7 (with mutants VM1 to VM4) test this seam;
   the V cases run step 4 of `release_all.sh` itself, extracted from the script
@@ -81,6 +86,10 @@ review records its own; that is the intended state, not a defect.
 
 ## Last verified
 
+2026-12-09 (fourth structural round): the derivation of `IS_CONSTITUTION` is now run by IC1 to IC4 (RN11 killed);
+`test_release_all.sh` installs a no-op seam in its fixtures and adds FS1 (seam missing: no tag) and FS2 (seam exits
+1: no tag); the two tag scripts call the seam (C60 to C64; T1 to T5)
+(`docs/qa/anchor_305_round4_2026-12-09/`).
 2026-12-09 (third structural round): H1 to H4 passed; V1 (canonical root, pack deleted: refused), V2 (producer
 digests: refused), V3 (bound reviews: ok), V4 (bare consumer root: not applicable), V5 (seam missing: refused), V6
 (consumer root with a pack: refused) and V7 (canonical root, pack and engine deleted: refused) passed; mutants VM1 (the

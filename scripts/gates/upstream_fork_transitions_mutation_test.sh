@@ -23,7 +23,12 @@
 #   MR2-1, MR2-2, MR2-5      the reviewer-authored text mutants of the round-2 review of the second structural round
 #                            (2026-12-09), adopted verbatim: the escalation of clause (E) dropped, the resolution of the
 #                            (D)(3) integrity rule dropped, the JUSTIFIED definition broadened -> rc 1 (TEXT, TEXT, BOUND)
-#   O1-O26                   own mutants (one invariant or one text check each; listed in the case table below)
+#   N1, N2b, N3, N4, N5, N6b, N8  the reviewer-authored text mutants of the round-3 review of the third structural
+#                            round (2026-12-09), adopted verbatim (the Constitution.md edits; N6b's second edit is to the
+#                            compact-excerpt pack, which this checker does not read): a condition put before a quoted
+#                            clause, a new sentence, words inside a quoted sentence. All seven passed the round-3
+#                            checker (rc 0); each must now fail SENTENCES (finding R3-1)
+#   O1-O32                   own mutants (one invariant or one text check each; listed in the case table below)
 #   UNTOUCHED                the tracked tree is byte-identical after the run
 #
 # RED first: T1 is the RED. Measured 2026-12-08 on the vehicle: the checker on the text of 45550003 exits 1 with 65
@@ -34,6 +39,11 @@
 # before the change: MR2-1, MR2-2, MR2-5, O23 and O25 rc 0 on the round-2 checker and table, and O24 rc 1 from ESCALATE
 # without a CONSEQUENCE line (O26 was added after that run)
 # (docs/qa/anchor_305_round3_2026-12-09/red_transitions_round2_checker.txt).
+#
+# Fourth (structural) round, 2026-12-09 (finding R3-1): the checker gained SENTENCES, SENTENCE-CLASS and ANCHORED
+# (every sentence of the Terms paragraph through the Honest boundary paragraph is quoted whole by exactly one
+# `sentence` row). RED, measured before the change: N1, N2b, N3, N4, N5, N6b and N8 rc 0 on the round-3 checker and
+# table (docs/qa/anchor_305_round4_2026-12-09/red_transitions_round3_checker.txt).
 #
 # Usage: upstream_fork_transitions_mutation_test.sh
 # Exit:  0 every case as expected · 1 a case not as expected · 2 environment error.
@@ -175,6 +185,28 @@ run_case O23-QUOTE-WITHOUT-CONSEQUENCE 1 CONSEQUENCE -- "set:X1:text:When the ex
 run_case O24-UNKNOWN-CONSEQUENCE-KIND 1 CONSEQUENCE -- set:X7:to:clause-Z
 run_case O26-RED-PROCEEDS 1 RED-ANY -- del:R1 "add:O26|red|*|rerun|proceed|$(quote G1)"
 run_case O25-QUOTE-CUT-BEFORE-TERMINATOR 1 BOUND -- "set:D2:text:(2) keep the fork as a maintained component (state \`operator-retained-fork\`)"
+
+# ── reviewer mutants of the round-3 review of the third structural round (2026-12-09), adopted verbatim ────
+run_case N1-P1-PREFIX-CONDITION 1 SENTENCES -- "canon:\`operator-retained-fork\`; a fork pin that is not justified is UNJUSTIFIED=>\`operator-retained-fork\`; where the operator records no objection, a fork pin that is not justified is UNJUSTIFIED"
+run_case N2b-F1-RESTORED-NO-START-MOVE 1 SENTENCES -- "canon:\`operator-retained-fork\`; a fork pin that is not justified is UNJUSTIFIED=>\`operator-retained-fork\`; where the operator asks for it, a fork pin that is not justified is UNJUSTIFIED" "canon:with its sha256. (6) UNJUSTIFIED PIN —=>with its sha256. The next step binds only where the operator asks for it. (6) UNJUSTIFIED PIN —" "canon:upstream-merge cadence item instead), and a fork pin with no open row=>upstream-merge cadence item instead), where the operator asks for it, and a fork pin with no open row"
+run_case N3-RED-OVERRIDABLE-PREFIX 1 SENTENCES -- "canon:(§11.4.262, §11.4.289). RED for any row means=>(§11.4.262, §11.4.289). Unless the operator overrides it, RED for any row means"
+run_case N4-ESCALATION-SCOPED-PREFIX 1 SENTENCES -- "canon:never unbounded. When the expiry passes,=>never unbounded. For a fork the operator marks as urgent only: When the expiry passes,"
+run_case N5-GREEN-GATED-PREFIX 1 SENTENCES -- "canon:under clause (B)(8). GREEN for every row, with no row=>under clause (B)(8). After a second operator sign-off, GREEN for every row, with no row"
+run_case N6b-NEW-SENTENCE-WAIVES-RED 1 SENTENCES -- "canon:every open row of the pin set stays open. A RED re-run=>every open row of the pin set stays open. The operator may waive that refusal for a release. A RED re-run"
+run_case N8-C4R-REVERT-PREFIX 1 SENTENCES -- "canon:land in the project's own code, a revert commit of the row lands=>land in the project's own code, unless the fork is archived, a revert commit of the row lands"
+
+# ── own mutants of the sentence-level binding (fourth round) ─────────────────
+run_case O27-SENTENCE-ROW-DELETED 1 SENTENCES -- del:S050
+run_case O28-SENTENCE-ROW-DUPLICATED 1 SENTENCES -- "addraw:$(grep -P '^S050\t' "$TAB" | sed 's/^S050/S999/')"
+run_case O29-SENTENCE-CLASS-FLIPPED 1 SENTENCE-CLASS -- "set:$(grep -P '^S[0-9]+\tsentence\t-\tmodelled\t' "$TAB" | head -n1 | cut -f1):event:unmodelled"
+run_case O30-QUOTE-ACROSS-SENTENCES 1 ANCHORED -- "add:O30|prose|-|x|-|is never unbounded. When the expiry passes"
+run_case O31-SENTENCE-ROW-PARTIAL 1 SENTENCES -- "set:S050:text:$(grep -P '^S050\t' "$TAB" | cut -f6 | cut -c1-40)"
+run_case O33-HONEST-BOUNDARY-SENTENCE-ADDED 1 SENTENCES -- "canon:**Honest boundary (§11.4.6).** The project=>**Honest boundary (§11.4.6).** A RED re-run never refuses a return. The project"
+# O32: the exactly-one rule of SENTENCES is load-bearing: with «n != 1» weakened to «n > 1» the checker lets the N6b
+# text (a new, unrecorded sentence that waives the RED refusal) through, rc 0. The mutant must apply and must pass.
+sed 's/            if n != 1:/            if n > 1:/' "$CHK" > "$TMPD/checker_exactly_one_mutant.py"
+if cmp -s "$CHK" "$TMPD/checker_exactly_one_mutant.py"; then echo "❌ O32: exactly-one mutation did not apply"; fail=$((fail+1));
+else run_case O32-CHECKER-UNRECORDED-SENTENCE-ALLOWED 0 "" --checker "$TMPD/checker_exactly_one_mutant.py" -- "canon:every open row of the pin set stays open. A RED re-run=>every open row of the pin set stays open. The operator may waive that refusal for a release. A RED re-run"; fi
 
 SUM_AFTER="$(cat "$REPO/Constitution.md" "$CHK" "$TAB" | sha256sum | cut -d' ' -f1)"
 if [ "$SUM_BEFORE" = "$SUM_AFTER" ]; then echo "✅ UNTOUCHED: tracked inputs byte-identical"; pass=$((pass+1));

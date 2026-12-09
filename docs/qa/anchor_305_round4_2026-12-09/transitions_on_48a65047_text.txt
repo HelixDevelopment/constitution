@@ -1,0 +1,17 @@
+# upstream_fork_transitions_check.py (round 4, 174 rows) --canon <git show 48a65047:Constitution.md>
+❌ TEXT: row T15 quotes words that are not in the canonical block: «`upstream-pr-prepared` or `upstream-pr-open` becomes `blocked-cla` when the upstream is found to req»
+❌ TEXT: row T16 quotes words that are not in the canonical block: «`upstream-pr-prepared` or `upstream-pr-open` becomes `blocked-cla` when the upstream is found to req»
+❌ TEXT: row D3b quotes words that are not in the canonical block: «Decision (3) is taken for the dependency, never for one row: every register row of that dependency t»
+❌ TEXT: row S070 quotes words that are not in the canonical block: «Decision (3) is taken for the dependency, never for one row: every register row of that dependency t»
+❌ TEXT: row S076 quotes words that are not in the canonical block: «An escalation that concerns only the upstream contribution of a row already in a terminal state (sta»
+❌ TEXT: row S081 quotes words that are not in the canonical block: «Row transitions, a closed list (every other change of a row's state is a defect): a row is written i»
+❌ SENTENCES: a sentence of the scope is recorded by 0 sentence rows instead of exactly one: «Decision (3) is taken for the dependency, never for one row: every row of every fork pin of that dependency th…»
+❌ SENTENCES: a sentence of the scope is recorded by 0 sentence rows instead of exactly one: «An escalation that concerns only the upstream contribution of a row already in a terminal state (stale for N d…»
+❌ SENTENCES: a sentence of the scope is recorded by 0 sentence rows instead of exactly one: «Row transitions, a closed list (every other change of a row's state is a defect): a row is written in state `f…»
+❌ SENTENCES: sentence row S070 is not a whole sentence of the scope: «Decision (3) is taken for the dependency, never for one row: every register row of that dependency that is in …»
+❌ SENTENCES: sentence row S076 is not a whole sentence of the scope: «An escalation that concerns only the upstream contribution of a row already in a terminal state (stale for N d…»
+❌ SENTENCES: sentence row S081 is not a whole sentence of the scope: «Row transitions, a closed list (every other change of a row's state is a defect): a row is written in state `f…»
+❌ ANCHORED: row T15 quotes words that lie in no single sentence of the scope
+❌ ANCHORED: row T16 quotes words that lie in no single sentence of the scope
+❌ ANCHORED: row D3b quotes words that lie in no single sentence of the scope
+❌ UPSTREAM-FORK-TRANSITIONS: 15 failure(s); 168 of 174 table rows in force

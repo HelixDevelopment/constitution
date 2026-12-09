@@ -13,7 +13,26 @@ prefix="$("$here/release_prefix.sh")"          # decoupled resolution
 tag="${prefix}-${version}"
 
 # Preconditions enforced by caller/CI BEFORE this runs: §11.4.40 full-suite GREEN
-# + §11.4.113 merged onto latest main. This script only does naming + tag create.
+# + §11.4.113 merged onto latest main. This script does naming, the reviewed-digest seam below, and tag create.
+# Reviewed-digest seam (§11.4.305 gate paragraph, §11.4.240): the same decision as step 4/8 VALIDATE of
+# scripts/release/release_all.sh (round-3 review of the §11.4.305 third structural round, finding R3-6). In the
+# repository this script lives in, and wherever a digest pack or the propagation engine exists, the seam runs and a
+# refusal or a missing seam stops before the tag; only a consumer root with neither prints "not applicable".
+# Tested by tests/release/test_release_tag_digest_seam.sh.
+canon="$(cd -P "$here/.." && pwd)"
+proot="$(git rev-parse --show-toplevel)"; proot="$(cd -P "$proot" && pwd)"
+seam="$proot/scripts/release/lib/require_independent_digests.sh"
+if [ "$proot" != "$canon" ] && [ ! -e "$proot/scripts/gates/covenant_reviewed_digests.tsv" ] \
+    && [ ! -e "$proot/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
+  printf 'independent-review digests: not applicable (a consumer root with no digest pack and no propagation engine)\n'
+elif [ -x "$seam" ]; then
+  bash "$seam" --root "$proot" >/dev/null 2>&1 \
+    || { printf 'independent-review digests: FAILED (the seam refused; no tag created)\n' >&2; exit 1; }
+  printf 'independent-review digests: ok\n'
+else
+  printf 'independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing or not executable; no tag created)\n' >&2
+  exit 1
+fi
 git tag -a "$tag" -m "Release $tag"
 printf 'created tag: %s\n' "$tag"
 printf 'fan-out (§2.1): git push origin "%s"   # origin pushes to every upstream\n' "$tag"

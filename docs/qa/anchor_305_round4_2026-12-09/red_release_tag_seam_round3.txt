@@ -1,0 +1,10 @@
+# RED: tests/release/test_release_tag_digest_seam.sh against the HEAD (round-3) scripts/release_tag.sh (RELEASE_TAG_SCRIPT=<copy of git show 1674ec54:scripts/release_tag.sh>)
+FAIL T1 canonical repository, seam passes
+FAIL T2 canonical repository, seam missing
+FAIL T3 canonical repository, seam refuses
+FAIL T4 consumer root without pack or engine
+FAIL T5 consumer root with a pack and no seam
+FAIL M1-CANON-CONDITION-NEVER (plant did not apply)
+FAIL M2-SEAM-REFUSAL-IGNORED (plant did not apply)
+test_release_tag_digest_seam: 0 pass, 7 fail
+rc=1

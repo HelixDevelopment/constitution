@@ -9,9 +9,16 @@ the canonical words it records (upstream_fork_transitions.tsv). A row is in forc
 canonical block, ends at a clause terminator (BOUND) and holds the words of its consequence (CONSEQUENCE), so running
 the checker on an older or edited text builds the model from the rules whose quoted trigger AND consequence that text
 still states, and the fixed invariants below decide. The invariants and the consequence vocabulary are code, not data:
-a table edit cannot relax them. What it does not see (§11.4.6): a change to canonical text that no row quotes, and a
-wrong `from` or `to` attached to correct words (TEXT-STATES narrows that for lifecycle states only); the table stays
-review territory for those. The round-2 review of the second structural round (finding R2-2) showed the gap BOUND and
+a table edit cannot relax them. The round-3 review of the third structural round (finding R3-1) showed that binding a
+row only where its quotation ends left the start of a clause and the rest of a sentence free: seven reviewer mutants
+(N1, N2b, N3, N4, N5, N6b, N8) added a condition before a quoted clause or a new sentence beside it and passed. Since
+round 4 the binding is at SENTENCE level as well: every sentence of the scope (from the "Terms (named once)" paragraph
+through the "Honest boundary" paragraph) is quoted WHOLE by exactly one `sentence` row, so any added, removed or
+changed sentence of the scope fails SENTENCES; each sentence row is classified `modelled` (a rule row quotes inside it)
+or `unmodelled` (SENTENCE-CLASS), and every other row lies inside one sentence (ANCHORED). What it still does not see
+(§11.4.6): a co-edit of the canonical text AND the table (a new sentence with a new `unmodelled` row), whether an
+`unmodelled` sentence really carries no rule, and a wrong `from` or `to` attached to correct words (TEXT-STATES narrows
+that for lifecycle states only); those stay review territory. The round-2 review of the second structural round (finding R2-2) showed the gap BOUND and
 CONSEQUENCE close: nine rows quoted their trigger only, and edits that dropped the escalation of clause (E), dropped the
 resolution of the (D)(3) integrity rule, or broadened the JUSTIFIED definition passed (reviewer mutants MR2-1, MR2-2,
 MR2-5).
@@ -27,6 +34,10 @@ Checks (exit 1 on any failure):
               a `justify` row holds "is JUSTIFIED while";
   TEXT-STATES every lifecycle state a transition row names in its from or to field is named, in backticks, in the
               row's own quotation (so a row cannot attach a quotation to states the quotation does not mention);
+  SENTENCES   every distinct sentence of the scope (Terms through Honest boundary, by the fixed sentence rule) has
+              exactly one `sentence` row whose quotation equals it, and every `sentence` row is a whole scope sentence;
+  SENTENCE-CLASS a `sentence` row is `modelled` exactly when a rule row (not prose, not sentence) quotes inside it;
+  ANCHORED    every row that is not a `sentence` row quotes words inside one scope sentence;
   COVERAGE    every sentence of the Terms and of clauses (A) to (I) that names a lifecycle state in backticks contains
               the quotation of at least one row (a `prose` row records a sentence that carries no rule);
   then, over the rows in force only:
@@ -62,7 +73,8 @@ import sys
 ANCHOR = "11.4.305"
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = {"vocab", "terminal", "entry", "row", "return", "red", "green", "escalate", "decide", "carriage",
-         "integrity", "justify", "pin", "prose"}
+         "integrity", "justify", "pin", "prose", "sentence"}
+SENTENCE_CLASSES = {"modelled", "unmodelled"}
 STATEFUL = {"entry", "row", "return", "red", "green", "decide", "integrity"}
 OPEN_TRIGGERS = ["expiry", "closed-unmerged", "rejected", "stale-N", "unreadable-U", "gone"]
 BRANCH_TRIGGERS = ["stale-N", "unreadable-U", "gone"]
@@ -140,6 +152,8 @@ def load_table(path):
         f = l.split("\t")
         if len(f) != 6 or not all(f) or f[1] not in KINDS or f[0] in ids:
             blind("%s:%d: malformed row (6 non-empty tab-separated fields, a known kind, a unique id)" % (path, ln))
+        if f[1] == "sentence" and (f[2] != "-" or f[3] not in SENTENCE_CLASSES or f[4] != "-"):
+            blind("%s:%d: malformed sentence row (from and to `-`, event `modelled` or `unmodelled`)" % (path, ln))
         ids.add(f[0])
         rows.append(dict(id=f[0], kind=f[1], frm=f[2], event=f[3], to=f[4], text=f[5]))
     if not rows:
@@ -224,7 +238,7 @@ def main(argv):
                 voc_states |= set(re.findall(r"`([a-z-]+)`", mm.group(1)))
     kept = []
     for r in live:
-        if r["kind"] in ("prose", "vocab", "terminal"):
+        if r["kind"] in ("prose", "vocab", "terminal", "sentence"):
             kept.append(r)
             continue
         ok = True
@@ -295,6 +309,41 @@ def main(argv):
             if x not in named:
                 fail("TEXT-STATES", "row %s records state `%s`, which its quotation does not name" % (r["id"], x))
 
+    # SENTENCES, SENTENCE-CLASS, ANCHORED (third structural round, finding R3-1): sentence-level binding
+    s_scope, s_lines = False, []
+    for l in block.split("\n"):
+        if l.startswith("**Terms (named once).**"):
+            s_scope = True
+        if s_scope and l.strip():
+            s_lines.append(l)
+        if l.startswith("**Honest boundary"):
+            break
+    scope_sents = [s for l in s_lines for s in sentences(l)]
+    srows = [r for r in rows if r["kind"] == "sentence"]
+    if not scope_sents or not any(l.startswith("**Honest boundary") for l in s_lines):
+        fail("SENTENCES", "the scope (from the Terms paragraph through the Honest boundary paragraph) was not found")
+    elif not srows:
+        fail("SENTENCES", "the table records no sentence row")
+    else:
+        for s in sorted(set(scope_sents), key=scope_sents.index):
+            n = sum(1 for r in srows if r["text"] == s)
+            if n != 1:
+                fail("SENTENCES", "a sentence of the scope is recorded by %d sentence rows instead of exactly one: «%s…»"
+                     % (n, s[:110]))
+        sset = set(scope_sents)
+        for r in srows:
+            if r["text"] not in sset:
+                fail("SENTENCES", "sentence row %s is not a whole sentence of the scope: «%s…»" % (r["id"], r["text"][:110]))
+            ruled = [q["id"] for q in rows if q["kind"] not in ("sentence", "prose") and q["text"] in r["text"]]
+            if r["event"] == "modelled" and not ruled:
+                fail("SENTENCE-CLASS", "sentence row %s is marked modelled but no rule row quotes inside it" % r["id"])
+            if r["event"] == "unmodelled" and ruled:
+                fail("SENTENCE-CLASS", "sentence row %s is marked unmodelled but rule row(s) %s quote inside it"
+                     % (r["id"], ", ".join(ruled)))
+        for q in rows:
+            if q["kind"] != "sentence" and not any(q["text"] in s for s in sset):
+                fail("ANCHORED", "row %s quotes words that lie in no single sentence of the scope" % q["id"])
+
     # COVERAGE
     in_scope, scope_lines = False, []
     for l in block.split("\n"):
@@ -306,7 +355,7 @@ def main(argv):
             scope_lines.append(l)
     if not scope_lines:
         fail("COVERAGE", "no Terms paragraph found, so no sentence could be checked")
-    quotes = [r["text"] for r in live]
+    quotes = [r["text"] for r in live if r["kind"] != "sentence"]   # a sentence row quotes everything; not a rule
     for l in scope_lines:
         for s in sentences(l):
             named = sorted({x for x in re.findall(r"`([a-z-]+)`", s) if x in stateset})

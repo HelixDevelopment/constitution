@@ -1,0 +1,30 @@
+CM-COVENANT-114-305-PROPAGATION: consumer exclusions applied (17) from <TMP>:
+    ⊘ EXCLUDED  */submodules/llmctl/.specify/extensions/superspec/examples/*  [non-shipping-fixtures]
+    ⊘ EXCLUDED  */submodules/agentic-validation/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/claude-video/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/donespec/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/repo-proof/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/skill-doctor/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/verfix/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/verify/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/watch-skill/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/claude_toolkit/.specify/extensions/superspec/examples/*  [non-shipping-fixtures]
+    ⊘ EXCLUDED  */submodules/superspec/examples/*  [non-shipping-fixtures]
+    ⊘ EXCLUDED  */submodules/open_design/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/verification/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/claude_toolkit/submodules/ccusage/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/claude_toolkit/submodules/go/*  [vendored-third-party]
+    ⊘ EXCLUDED  */submodules/llmctl/submodules/llama.cpp/*  [vendored-third-party]
+    ⊘ EXCLUDED  */.specify/extensions/superspec/examples/*  [non-shipping-fixtures]
+✅ PRESENT     AGENTS.md  — exactly one 11.4.305 block (lines 2092-2092)
+✅ PRESENT     CLAUDE.md  — exactly one 11.4.305 block (lines 854-854)
+✅ PRESENT     GEMINI.md  — exactly one 11.4.305 block (lines 833-833)
+✅ PRESENT     QWEN.md  — exactly one 11.4.305 block (lines 758-758)
+⏭ POINTER-INHERITANCE-SKIP submodules/clickup_sync/AGENTS.md  — §11.4.35 pointer consumer (engine-rules-only mirror; zero 11.4.305 blocks expected, not a violation)
+⏭ POINTER-INHERITANCE-SKIP submodules/clickup_sync/CLAUDE.md  — §11.4.35 pointer consumer (engine-rules-only mirror; zero 11.4.305 blocks expected, not a violation)
+----------------------------------------------------------------------
+CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 2 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <TMP>
+✅ CLAUSE-LITERALS-PRESENT §11.4.305 — 67 pinned literal(s), 226 check(s), canonical + 4 compact block(s), clauses (Terms)(A)(C)(D)(F)(H)(I)(G)(E)(B) (pinned phrases only, not equal meaning)
+✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the round-3 fixer subagent (Claude Opus 5.5) on 2026-12-09 from the round-3 text (vehicle anchor2, third structural round), with the values the gate computed and a separate python recomputation agreeing; no independent review of this text exists yet, and the independent review (§11.4.209) must re-record it as independent-review: bound to its tracked review file
+✅ COMPACT-EXCERPTS-MATCH-SELECTION §11.4.305 — 4 carrier block(s) equal the line rebuilt from 16 selected run(s) of whole canonical sentences (selection fairness is review territory, §11.4.227(C))
+✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block

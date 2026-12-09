@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T01:30:00Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,9 +43,13 @@ and no longer run.
 
 `scripts/gates/upstream_fork_transitions.tsv`, six tab-separated fields per row: `id`, `kind`, `from`, `event`, `to`,
 `text`. `kind` is one of `vocab`, `terminal`, `entry`, `row`, `return`, `red`, `green`, `escalate`, `decide`,
-`carriage`, `integrity`, `justify`, `pin`, `prose`; `text` is the canonical quotation the row records, byte for byte.
+`carriage`, `integrity`, `justify`, `pin`, `prose`, `sentence`; `text` is the canonical quotation the row records, byte for byte.
 A `prose` row records a sentence that names a lifecycle state but carries no transition, so that the coverage check
-can tell "covered" from "forgotten". The full format is in the file's header.
+can tell "covered" from "forgotten". A `sentence` row (round 4) quotes one whole sentence of the scope (the Terms
+paragraph through the Honest boundary paragraph), with `from` and `to` set to `-` and `event` set to `modelled` when a
+rule row quotes inside that sentence or `unmodelled` when none does; there is exactly one per distinct sentence (113
+rows, 20 of them `modelled`). They were generated once from the text and reviewed; a later text change is recorded by
+editing the affected rows by hand, never by regenerating them blindly. The full format is in the file's header.
 
 ## The checks
 
@@ -55,6 +59,9 @@ can tell "covered" from "forgotten". The full format is in the file's header.
 | BOUND | a non-prose row's quotation runs to the end of its clause: it ends at `.`, `;` or `:`, or each occurrence is followed by one (then a space or a line end), a line end or the block end; a row that fails is not in force |
 | CONSEQUENCE | a non-prose row whose `to` is not a list of states quotes the words of that consequence from a fixed vocabulary in the checker's code (for example `decide` needs "is escalated to a recorded operator decision"); a `to` with no vocabulary fails; a `justify` row quotes "is JUSTIFIED while"; a row that fails is not in force |
 | TEXT-STATES | every state a transition row names is named, in backticks, in its own quotation |
+| SENTENCES | every distinct sentence of the scope has exactly one `sentence` row equal to it, and every `sentence` row is a whole scope sentence: an added, removed or changed sentence fails |
+| SENTENCE-CLASS | a `sentence` row is `modelled` exactly when a rule row quotes inside it |
+| ANCHORED | every row that is not a `sentence` row quotes words inside one scope sentence |
 | COVERAGE | every Terms and clause (A) to (I) sentence that names a state in backticks holds the quotation of some row |
 | VOCAB | the states and terminal states are read from the quoted (F) sentence; "the other seven" matches |
 | REACHABLE | every state is entered from an entry state |
@@ -109,7 +116,12 @@ So an edit that changes a quoted trigger or consequence, or adds a disjunct afte
 force and an invariant then fails (the round-2 review's mutants MR2-1, MR2-2 and MR2-5 are killed this way). It does
 not see a change to canonical text that no row quotes, and it does not prove that a row reads its quotation correctly:
 a row could attach a wrong `from` or `to` to correct words, which TEXT-STATES narrows for lifecycle states only, so the
-table stays review territory for both. BOUND checks where a quotation ends, not where it starts. Part of the RED on the text of
+table stays review territory for both. BOUND checks where a quotation ends, not where it starts; the round-3 review
+(finding R3-1) showed that a condition added before a quoted clause, or a new sentence beside it, passed (reviewer
+mutants N1, N2b, N3, N4, N5, N6b, N8). Since round 4 SENTENCES binds every sentence of the scope whole, so each of
+those edits fails. What remains review territory: a co-edit of the text AND the table (a new sentence recorded with a
+new `unmodelled` row), and whether an `unmodelled` sentence really carries no rule (the class is a recorded judgement,
+not a proof). Part of the RED on the text of
 `45550003` comes from `prose` rows and from rows whose words that text did not yet hold, not from a broken invariant.
 The invariants are the ones listed; a property not listed is not checked.
 
@@ -122,6 +134,10 @@ The invariants are the ones listed; a property not listed is not checked.
 
 ## Last verified
 
+2026-12-09 (fourth structural round): exit 0 on the vehicle text, 174 table rows (61 rule and prose rows, 113
+sentence rows); exit 1 with 135 failures on the text of `45550003` (129 of 174 rows in force); exit 1 with 15 failures
+on the round-2 text of `48a65047` (6 TEXT, 6 SENTENCES, 3 ANCHORED: the sentences round 3 changed)
+(`docs/qa/anchor_305_round4_2026-12-09/transitions_on_45550003_text.txt`, `transitions_on_48a65047_text.txt`).
 2026-12-09 (third structural round): exit 0 on the vehicle text, 61 table rows; exit 1 with 67 failures on the text of
 `45550003` (31 of 61 rows in force); exit 1 on the round-2 text of `48a65047` with 3 TEXT failures (the rows of the
 round-3 text changes), every invariant holding there

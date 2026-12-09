@@ -63,6 +63,15 @@ mkfix() { # dir [tag]
     cp "$REPO/scripts/doc_revision_bump.sh" "$d/scripts/" 2>/dev/null || true
     cp "$REPO/scripts/testing/doc_revision_bump.sh" "$d/scripts/testing/" 2>/dev/null || true
     printf '#!/usr/bin/env bash\nexit 0\n' >"$d/scripts/run_full_suite.sh"
+    # The reviewed-digest seam (§11.4.305 gate paragraph): the fixture is the canonical repository for the script
+    # (its release_all.sh lives in it), so step 4/8 runs the seam unconditionally and refuses when it is absent.
+    # The fixture carries no digest pack, so the real seam would refuse BLIND; this stub is an honest no-op that
+    # says so. The seam itself is tested by covenant_reviewed_digests_mutation_test.sh; the refusal paths of the
+    # step (seam missing, seam exits 1) are tested below (section "reviewed-digest seam").
+    mkdir -p "$d/scripts/release/lib"
+    printf '#!/usr/bin/env bash\necho "fixture stub: reviewed-digest seam is a no-op here"\nexit 0\n' \
+        >"$d/scripts/release/lib/require_independent_digests.sh"
+    chmod +x "$d/scripts/release/lib/require_independent_digests.sh"
     cp "$REPO/scripts/gates/cm_gate_ledger_ratchet.sh" "$d/scripts/" 2>/dev/null || true
     chmod +x "$d"/scripts/*.sh "$d"/scripts/*/*.sh 2>/dev/null
     { printf '# Changelog\n\n'
@@ -858,6 +867,38 @@ if ( cd "$F9" && git log --oneline -1 --grep='open the helixconstitution-v73.7 c
 else bad "the handover was written but never committed"; fi
 # the release commit must exist and the tree must be clean afterwards
 check "the tree is clean after a completed release" "$(cd "$F9" && git status --porcelain | wc -l | tr -d ' ')" "0"
+
+# ---- reviewed-digest seam (§11.4.305 gate paragraph; round-3 review finding R3-2) ------------------------------
+# The fixture is the canonical repository for its own release_all.sh, so step 4/8 must refuse the tag when the
+# seam is missing and when the seam refuses; F9 above proves the no-op seam lets the release through.
+FS1="$W/fseam_missing"; mkfix "$FS1" "helixconstitution-v73.5"
+rm -f "${FS1:?}/scripts/release/lib/require_independent_digests.sh"
+( cd "$FS1" && git add -A && git commit -qm "drop seam" ) >/dev/null 2>&1
+outs1="$(cd "$FS1" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rcs1=$?
+awk -v r="$rcs1" 'BEGIN{exit !(r!=0)}' && ok "seam missing: the release refuses (non-zero exit)" \
+    || bad "seam missing: the release exited 0"
+case "$outs1" in
+    *"independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing"*)
+        ok "seam missing: the refusal names the missing seam" ;;
+    *) bad "seam missing: the refusal does not name the missing seam" ;;
+esac
+if ( cd "$FS1" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
+    bad "seam missing: a tag was created"
+else ok "seam missing: no tag was created"; fi
+FS2="$W/fseam_refuses"; mkfix "$FS2" "helixconstitution-v73.5"
+printf '#!/usr/bin/env bash\necho "fixture stub: seam refuses"\nexit 1\n' \
+    >"$FS2/scripts/release/lib/require_independent_digests.sh"
+( cd "$FS2" && git add -A && git commit -qm "refusing seam" ) >/dev/null 2>&1
+outs2="$(cd "$FS2" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rcs2=$?
+awk -v r="$rcs2" 'BEGIN{exit !(r!=0)}' && ok "seam exits 1: the release refuses (non-zero exit)" \
+    || bad "seam exits 1: the release exited 0"
+case "$outs2" in
+    *"independent-review digests: FAILED"*) ok "seam exits 1: step 4/8 reports the digest refusal" ;;
+    *) bad "seam exits 1: step 4/8 does not report the digest refusal" ;;
+esac
+if ( cd "$FS2" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
+    bad "seam exits 1: a tag was created"
+else ok "seam exits 1: no tag was created"; fi
 
 
 # ---- review findings: each fix carries a test that FAILS without it -------------------------

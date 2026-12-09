@@ -527,6 +527,33 @@ $close_old" "$m" >/dev/null; then
     else fail=$((fail + 1)); echo "FAIL VM4-CANON-CONDITION-DROPPED (plant did not apply)"; fi
     # VM3: the seam's failure not counted.
     vmut VM3-FAILURE-NOT-COUNTED 'val_digests.log 2>/dev/null | sed '"'"'s/^/      /'"'"'; validate_fail=1; }' 'val_digests.log 2>/dev/null | sed '"'"'s/^/      /'"'"'; }'
+    # IC1-IC4 and ICM1 (round-3 review of the third structural round, finding R3-3; round-4 fix): V1-V7 feed
+    # IS_CONSTITUTION in by hand, so a derivation that never says "this is the canonical repository" (reviewer mutant
+    # RN11: «&& IS_CONSTITUTION=1» planted as «=0») passed them. These cases RUN the two lines of release_all.sh that
+    # derive it (from «IS_CONSTITUTION=0» to the line after it), with PROJECT_ROOT and CONSTITUTION_ROOT set, and IC4
+    # feeds the derived value into step 4 on the V7 root (canonical, pack and engine absent), which must refuse.
+    derive_isc() { # $1 project root  $2 constitution root  [$3 release_all.sh] -> ISC (empty: lines not found)
+        local file="${3:-$RELEASE_ALL}" lines
+        lines="$(awk '/^IS_CONSTITUTION=0$/ {print; getline; print; exit}' "$file")"
+        if [ -z "$lines" ]; then ISC=""; return; fi
+        ISC="$(PROJECT_ROOT="$1" CONSTITUTION_ROOT="$2" LINES="$lines" bash -c 'eval "$LINES"; printf %s "$IS_CONSTITUTION"')"
+    }
+    ic() { # $1 name  $2 expected  $3 actual
+        if [ "$3" = "$2" ]; then pass=$((pass + 1)); echo "PASS $1 (IS_CONSTITUTION=$3)"
+        else fail=$((fail + 1)); echo "FAIL $1 (IS_CONSTITUTION='$3', expected $2)"; fi
+    }
+    ICR="$TMPD/icroot"; mkdir -p "$ICR/canon" "$ICR/other"; ln -s "$ICR/canon" "$ICR/canon.link"
+    derive_isc "$ICR/canon" "$ICR/canon"; ic "IC1 IS-CONSTITUTION-EQUAL-ROOTS" 1 "$ISC"
+    derive_isc "$ICR/canon" "$ICR/canon.link"; ic "IC2 IS-CONSTITUTION-SYMLINKED-ROOT" 1 "$ISC"
+    derive_isc "$ICR/other" "$ICR/canon"; ic "IC3 IS-CONSTITUTION-DIFFERENT-ROOTS" 0 "$ISC"
+    derive_isc "$S4" "$S4"; step4 "$S4" "${ISC:-unset}"
+    expect "IC4 DERIVED-IS-CONSTITUTION-REFUSES-ON-V7-ROOT" 1 "independent-review digests: FAILED"
+    m="$TMPD/release_all.ICM1.sh"; cp "$RELEASE_ALL" "$m"
+    if plant '&& pwd)" ] && IS_CONSTITUTION=1' '&& pwd)" ] && IS_CONSTITUTION=0' "$m" >/dev/null; then
+        derive_isc "$S4" "$S4" "$m"; step4 "$S4" "${ISC:-unset}" "$m"
+        if [ "$RC" -eq 0 ] && grep -q "not applicable" <<<"$OUT"; then pass=$((pass + 1)); echo "PASS ICM1-RN11-IS-CONSTITUTION-NEVER (killed by IC1, IC2 and IC4)"
+        else fail=$((fail + 1)); echo "FAIL ICM1-RN11-IS-CONSTITUTION-NEVER (rc $RC: the mutant did not change the derived step)"; fi
+    else fail=$((fail + 1)); echo "FAIL ICM1-RN11-IS-CONSTITUTION-NEVER (plant did not apply)"; fi
 else fail=$((fail + 1)); echo "FAIL V1-V7 (the release seam or release_all.sh is missing)"; fi
 
 SUM_AFTER="$(cat "$REPO/Constitution.md" "$REPO"/{CLAUDE,AGENTS,GEMINI,QWEN}.md "$HERE/lib/covenant_propagation_engine.sh" "$HERE/covenant_clause_assertions.tsv" ${DPACK:+"$DPACK"} 2>/dev/null | sha256sum | cut -d' ' -f1)"
