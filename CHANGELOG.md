@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### `release_all.sh --record-retest-evidence` accepts the 12-character head the full-suite log prints — 2026-12-09 (not a release): CON-2022
+
+- **Defect (§11.4.302, found by the QA-catalogue review as S1):** `run_full_suite.py` writes `identity: head=<first 12 hex>` (`head_s[:12]`), while `--record-retest-evidence` compared that value for equality with the 40-character `git rev-parse HEAD`, so every genuine log was refused and the §11.4.40 retest could not be recorded. The earlier test fed a 40-character id, so it never exercised the real format.
+- **Fix:** the printed head is accepted only as a lowercase-hex PREFIX of the full HEAD of at least 12 characters (the printed length); a shorter, longer-than-HEAD, uppercase, empty, suffix-only or differing value is refused, and HEAD itself must be a full hex id.
+- **Evidence:** section P of `tests/release/test_release_all.sh` (format-faithful log lines; RED observed before the fix) plus reviewer-style mutants of the comparison.
+
 #### Sensitive data lives only in a PRIVATE nested git submodule — 2026-11-30 (not a release): §11.4.303
 
 - **§11.4.303 (new anchor, operator mandate of 2026-11-30, quoted in the anchor):** sensitive data kept under version control is committed only to a private own-org submodule; the visibility of every declared upstream is read back from its platform before the first add and before and after every push; a step that needs the data refuses when the submodule is absent and never falls back; keys are encrypted at rest and decrypted material lives only in memory or a 0600 tmpfs file removed after the step; a value that reached a remote not read back `PRIVATE` is rotated, never purged by rewriting that remote's history; a value only in local never-pushed commits is removed before the push after a §9.2 backup (§11.4.113 is absolute for pushed history). The anchor PUBLISHES the private submodule's location, name, commit identifiers, change cadence and declaration — only the data is kept out — and it does not claim a clone without access can build.

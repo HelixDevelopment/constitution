@@ -381,6 +381,8 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 #
 # A change under any of these paths is a change to the CODE the retest covered; it voids the evidence.
 GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+# CON-2022: shortest head abbreviation accepted from a log (= the length run_full_suite.py prints).
+RETEST_HEAD_MIN_LEN=12
 head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
 # non_generated_changes SINCE_COMMIT -> prints the changed paths that are NOT generated docs
@@ -480,7 +482,9 @@ EOF
 # a record is only as good as the artefact behind it.
 if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     [ -f "$RECORD_EVIDENCE_FROM" ] || die 2 "--record-retest-evidence: no such log: $RECORD_EVIDENCE_FROM"
-    log_head="$(sed -n 's/.*identity: head=\([0-9a-f]\{7,40\}\).*/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    # CON-2022: the log prints an ABBREVIATED head (run_full_suite.py: head_s[:12]); capture the whole hex run so
+    # an over-long or non-hex value is judged, not silently truncated into a match.
+    log_head="$(sed -n 's/.*identity: head=\([0-9a-f]*\)\([^0-9a-f].*\)\{0,1\}$/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
     log_verdict="$(grep -E '^RESULT:' "$RECORD_EVIDENCE_FROM" | tail -1)"
     now_head="$(head_commit)"
     case "$log_verdict" in
@@ -489,7 +493,16 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
         *) die 1 "--record-retest-evidence: the log's verdict is not PASS: $log_verdict" ;;
     esac
     [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no 'identity: head=' line), so it cannot be tied to a tree"
-    if [ "$log_head" != "$now_head" ]; then
+    # Prefix match, never equality (the log carries an abbreviation) and never a shorter prefix than the printed
+    # length: 12 hex characters of a 40/64-hex id. HEAD itself must be a full id, else nothing can be compared.
+    case "$now_head" in
+        *[!0-9a-f]*|"") die 1 "--record-retest-evidence: HEAD is not a full hexadecimal commit id ($now_head), so the log cannot be tied to it" ;;
+    esac
+    [ "${#now_head}" -ge 40 ] || die 1 "--record-retest-evidence: HEAD is not a full commit id ($now_head)"
+    if [ "${#log_head}" -lt "$RETEST_HEAD_MIN_LEN" ]; then
+        die 1 "--record-retest-evidence: the log records head=$log_head (${#log_head} characters); at least $RETEST_HEAD_MIN_LEN are required to tie it to a commit, and a shorter abbreviation is ambiguous"
+    fi
+    if [ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]; then
         die 1 "--record-retest-evidence: the log ran against $log_head but HEAD is $now_head — recording it would assert a retest of code that was not retested"
     fi
     if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null)" ]; then

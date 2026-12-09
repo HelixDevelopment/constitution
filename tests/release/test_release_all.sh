@@ -1096,5 +1096,29 @@ pb="$(p_battery "$SRC")"
 if [ -z "$pb" ]; then ok "CON-2022: the 12-char printed head is accepted as a prefix; short/wrong/suffix/uppercase/longer are refused"
 else bad "CON-2022 battery violations: $pb"; fi
 
+# --- P2. reviewer-style mutants of the comparison: each must make the P battery report a violation -------
+# A mutant that is NOT detected means the battery cannot see that defect (a decoration, §1.1).
+p_mutant() { # NAME  FROM  TO  -- a literal substring replaced once in a scratch copy of the engine
+    local name="$1" from="$2" to="$3" mut="$W/pm_$1.sh" res
+    python3 - "$SRC" "$mut" "$from" "$to" <<'PYEOF'
+import sys
+src, dst, a, b = sys.argv[1:5]
+t = open(src).read()
+if a not in t:
+    sys.exit(3)
+open(dst, "w").write(t.replace(a, b, 1))
+PYEOF
+    [ "$?" = 0 ] || { bad "CON-2022 mutant $name: the mutation target text is gone (the mutant no longer applies)"; return; }
+    res="$(p_battery "$mut")"
+    if [ -n "$res" ]; then ok "CON-2022 mutant $name is killed ($res)"; else bad "CON-2022 mutant $name SURVIVED the battery"; fi
+}
+p_mutant min-len-off-by-one-low 'RETEST_HEAD_MIN_LEN=12' 'RETEST_HEAD_MIN_LEN=11'
+p_mutant min-len-off-by-one-high 'RETEST_HEAD_MIN_LEN=12' 'RETEST_HEAD_MIN_LEN=13'
+p_mutant suffix-instead-of-prefix '"${now_head#"$log_head"}" = "$now_head"' '"${now_head%"$log_head"}" = "$now_head"'
+p_mutant equality-restored '[ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]' '[ "$log_head" != "$now_head" ]'
+p_mutant length-floor-removed 'if [ "${#log_head}" -lt "$RETEST_HEAD_MIN_LEN" ]; then' 'if false; then'
+p_mutant compare-only-first-11 '[ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]' '[ "${now_head:0:11}" != "${log_head:0:11}" ]'
+p_mutant longer-than-head-allowed '[ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]' '[ "${now_head#"$log_head"}" = "$now_head" ]'
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
