@@ -614,7 +614,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         try:
             return fn()[0]
         except Exception as e:  # noqa: BLE001 - D20Blind by class name
-            return "BLIND(raised)" if type(e).__name__ == "D20Blind" else f"RAISED {type(e).__name__}"
+            return f"BLIND(raised: {str(e)[:200]})" if type(e).__name__ == "D20Blind" else f"RAISED {type(e).__name__}: {str(e)[:120]}"
 
     # -- C1 (probe c1_timeout_probe.py / harness_probe.py): a timed-out --version or negative control is BLIND
     os.environ["CC_ALLOW_REAL_CLAUDE_VERSION"] = "1"
@@ -633,7 +633,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
             s = {None: [TO], "neg": [V, TO], "ok": [V, (2, "", "error: unknown option\n")]}[seq]
             scripted(m, s)
             got = verdict_of(m.c1)
-            check(f"F5-3/RH3: C1 {label} => {want} (got {got})", got.startswith(want))
+            check(f"F5-3/RH3: C1 {label} => {want} (got {got})", got.startswith(want) and (want != "BLIND" or "D20-HARNESS-TIMEOUT" in got))
             done(m)
     finally:
         os.environ.pop("CC_ALLOW_REAL_CLAUDE_VERSION", None)
@@ -648,8 +648,8 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         try:
             ex = m._guard_exits(str(gg)); got = f"exits={ex}"
         except Exception as e:  # noqa: BLE001
-            got = "BLIND(raised)" if type(e).__name__ == "D20Blind" else f"RAISED {type(e).__name__}"
-        check(f"RH4: C5 {label} => {want} (got {got[:60]})", got.startswith(want))
+            got = f"BLIND(raised: {str(e)[:200]})" if type(e).__name__ == "D20Blind" else f"RAISED {type(e).__name__}"
+        check(f"RH4: C5 {label} => {want} (got {got[:120]})", got.startswith(want) and (want != "BLIND" or "D20-HARNESS-TIMEOUT" in got))
         done(m)
 
     # -- C7 label generator (probe c7_timeout_probe.py, RH2)
@@ -661,16 +661,18 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         r = (m.HARNESS_TIMEOUT_RC, "", f"\n{m.HARNESS_TIMEOUT_MARK} after 60s") if ret == "TO" else ret
         m.sh = lambda args, _r=r, **kw: _r
         got = verdict_of(m.c7)
-        check(f"RH2: C7 {label} => {want} (got {got})", got.startswith(want))
+        check(f"RH2: C7 {label} => {want} (got {got})", got.startswith(want) and (want != "BLIND" or "D20-HARNESS-TIMEOUT" in got))
         done(m)
 
-    # -- sh() itself (real jail, real timeout): BLIND by default; the sentinel only for an explicit opt-in (C8)
+    # -- sh() itself (real jail, real timeout): BLIND by default; the sentinel only for an explicit opt-in (C8).
+    #    Budgets are 5 s / 8 s, not 1 s / 2 s: on a loaded host (load ~40, measured 2026-12-09) the 1 s / 2 s
+    #    budgets failed once in the mutation baseline (UNCONFIRMED cause: the jail start outran the budget).
     m = load(REAL_ROOT, home=td / "h0")
-    e_def = raises(lambda: m.sh(["sleep", "20"], timeout=1))
-    check("F5-3: sh() past its budget raises D20Blind with the HARNESS-TIMEOUT marker by default (real jail)",
+    e_def = raises(lambda: m.sh(["sleep", "60"], timeout=5))
+    check(f"F5-3: sh() past its budget raises D20Blind with the HARNESS-TIMEOUT marker by default (real jail) (got {str(e_def)[:160]!r})",
           bool(e_def) and e_def.startswith("D20Blind") and "D20-HARNESS-TIMEOUT" in e_def)
     try:
-        rc_opt = m.sh(["sleep", "20"], timeout=1, on_timeout="sentinel")[0]
+        rc_opt = m.sh(["sleep", "60"], timeout=5, on_timeout="sentinel")[0]
     except Exception as e:  # noqa: BLE001
         rc_opt = f"RAISED {type(e).__name__}: {str(e)[:60]}"
     check(f"F5-3: sh(on_timeout='sentinel') returns the harness sentinel instead (got {rc_opt})", rc_opt == m.HARNESS_TIMEOUT_RC)
@@ -686,11 +688,11 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     done(m)
 
     # -- C8 (probe c8_probe.py T1..T4, RH5): a genuine failure wins over timeouts; timeouts alone are BLIND
-    SLOW = 'echo "PASS=7 FAIL=0"; sleep 30; exit 0'
-    os.environ["CC_C8_SUITE_TIMEOUT_S"] = "2"
+    SLOW = 'echo "PASS=7 FAIL=0"; sleep 120; exit 0'
+    os.environ["CC_C8_SUITE_TIMEOUT_S"] = "8"
     try:
         for cid, bodies, want in (
-                ("T1 all three suites outlive the budget (2 s)", [SLOW] * 3, "BLIND"),
+                ("T1 all three suites outlive the budget (8 s)", [SLOW] * 3, "BLIND"),
                 ("T2 all three suites genuinely exit 124", ['echo "PASS=7 FAIL=0"; exit 124'] * 3, "FAIL"),
                 ("T3 one genuine failure (exit 1) + two timeouts", ['echo "PASS=6 FAIL=1"; exit 1', SLOW, SLOW], "FAIL"),
                 ("T4 all pass", ['echo "PASS=7 FAIL=0"; exit 0'] * 3, "PASS")):
