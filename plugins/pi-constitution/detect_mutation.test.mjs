@@ -32,10 +32,14 @@ process.on("exit", () => { if (path.basename(work).startsWith("pi-constitution-m
 // Each mutation is [name, [[from, to], ...]]; every edit must match exactly once.
 // Suites run in order (detect.test.mjs, root_resolution.test.mjs,
 // root_resolution_differential.test.mjs) until one kills the mutant: exit non-zero with
-// at least one FAIL line. A suite that hits the 300 s timeout records TIMEOUT/<code> as a
-// FAIL line and its exit status is null (non-zero), so a mutant that hangs a suite counts
-// as killed (the hang is the detected defect). The control run must finish all three
-// suites inside the timeout or the run aborts, so a timeout never counts for the control.
+// at least one FAIL line. TIMEOUT (review walkup3 r1 F9) is its own outcome, never a kill:
+// a suite run that exceeds its budget is re-run once with twice the budget, and a second
+// timeout reports the mutant TIMEOUT (neither killed nor survived; the run then exits
+// non-zero). The budget is not a fixed host limit: the control run (no time limit; every
+// suite bounds its own waits) measures each suite's wall time and the host load, and a
+// mutant run gets 3x that suite's control time, scaled up by the current load per CPU over
+// the control's. PI_CONSTITUTION_MUT_ONLY=<regex> runs only the matching mutants (and no
+// scrub section): a FILTERED run never exits 0.
 const r = String.raw
 const MUTATIONS = [
   // --- retained from earlier rounds (edit target still exists, verbatim) ---
@@ -213,6 +217,20 @@ const MUTATIONS = [
   ["ADAPTER-END-ALWAYS stdout counts as read to its end without its 'end' event", [['      const facts: GitRun = { spawnError: null, code: null, signal: null, timedOut: false, stdoutStream: false,', '      const facts: GitRun = { spawnError: null, code: null, signal: null, timedOut: false, stdoutStream: true,']]],
   ["ADAPTER-THROW-REJECTS a spawn that throws rejects the promise", [["        facts.spawnError = typeof code === \"string\" ? code : \"ESPAWN\"\n        return finish()\n", "        throw e\n"]]],
   ["TEXT-SINK-NONTEXT-OK detectGitText keeps a piece that is not text", [['    if (typeof piece !== "string" || text.length + piece.length > DETECT_TEXT_CAP) {', '    if (text.length + String(piece).length > DETECT_TEXT_CAP) {'], ["    } else text += piece\n", "    } else text += String(piece)\n"]]],
+  // --- review walkup3 r1: reviewer mutants RM1..RM8, adopted verbatim (edit strings as in the
+  //     reviewer's generator rev3probe/mkmut.mjs); RM6 is the same edit as ADAPTER-NO-EXIT-WAIT ---
+  ["RM1-CAP50 (reviewer walkup3 r1, verbatim) the kept bound uses a 50-character fixed part (SHA-1 only; F1)", [["  const cap = 74 + longest\n", "  const cap = 50 + longest\n"]]],
+  ["RM2-SPAWNERR-LOOSE (reviewer walkup3 r1, verbatim) a missing spawnError reads as clean (F2)", [["  if (run.spawnError !== null) return", "  if (run.spawnError != null) return"]]],
+  ["RM3-SIGTERM (reviewer walkup3 r1, verbatim) the hung git is sent TERM, not KILL (F3)", [['            c.kill("SIGKILL")\n', '            c.kill("SIGTERM")\n']]],
+  ["RM4-NO-GRACE (reviewer walkup3 r1, verbatim) no grace after the kill (F4)", [["        grace = setTimeout(finish, 1_000)\n", ""]]],
+  ["RM5-GITLINKAT-NO-LITERAL (reviewer walkup3 r1, verbatim) the gitlink pathspec is not literal (F5)", [['"--full-name", "--", `:(literal)${below}`]', '"--full-name", "--", below]']]],
+  ["RM6-STOP-NO-WAIT (reviewer walkup3 r1, verbatim) the stop resolves at once", [['        c.once("exit", finish)\n        grace = setTimeout(finish, 1_000)\n', "        finish()\n"]]],
+  ["RM7-SCOPE-NO-SLASH (reviewer walkup3 r1, verbatim) a name merely starting with the scope is in scope", [["    else if (rec.path !== scope && rec.path.indexOf(`${scope}/`) !== 0) bad = true\n", "    else if (rec.path.indexOf(scope) !== 0) bad = true\n"]]],
+  ["RM8-NO-DESTROY (reviewer walkup3 r1, verbatim) the pipes are not released when the run resolves (F6)", [["          c.stdout?.destroy()\n          c.stderr?.destroy()\n", ""]]],
+  // --- round 2 own mutants: the same bound, one character off, and its record test ---
+  ["R2-CAP-OFF-BY-ONE the kept bound is one character short (73 + longest)", [["  const cap = 74 + longest\n", "  const cap = 73 + longest\n"]]],
+  ["R2-CAP-LT a record that fills the bound exactly is not recorded (len < cap)", [["    else if (len <= cap && wanted.has(rec.path)) {", "    else if (len < cap && wanted.has(rec.path)) {"]]],
+  ["R2-CAP-CHECK-OFF a record longer than the bound, cut to a wanted path, is recorded (F7; safe direction only)", [["    else if (len <= cap && wanted.has(rec.path)) {", "    else if (wanted.has(rec.path)) {"]]],
 ]
 
 // Retired mutants: their edit target was removed by a rewrite; each defect class is
@@ -256,49 +274,90 @@ const EQUIVALENT = {
   "the self check's own 'refused' handling (a refusal at the root reads as not self)": "since k10 a refusal at the cwd returns first, and the root is the anchor or a binding root on the cwd's path to the anchor, where git's discovery meets the same .git; SELF-ANY-REPO and SELF-*-FALLBACK pin the rest of the self check",
   "the kill guard in the adapter's end() (pid > 1, exitCode and signalCode null)": "Node's ChildProcess.kill signals only through the child's own process handle, which is null once the child has exited or when the spawn gave no pid, and it never addresses a process group; the guard keeps §11.4.263 explicit and is not observable from a test (code reading of the Node behaviour; UNCONFIRMED by a run)",
   "detectGitText's 1 MiB cap": "rev-parse answers are two paths or one object name, far below 1 MiB; the cap bounds memory against a git that prints more than it should, which no real git does (TEXT-SINK-NONTEXT-OK pins the non-text half of the same guard)",
-  "the scanner's len <= cap test before a wanted path is recorded": "a record longer than cap can only be truncated to a wanted path when its object name has 64 digits and its path continues the wanted path; it then records a mode at that path in the SAFE direction only (a slot or gitlink seen where git has a longer path); no false bound is possible, so the guard is precision only (not run)",
 }
 
-function runOne(testPath, srcPath) {
+// Not equivalent, safe direction only (review walkup3 r1 F7): the mutant changes answers, but
+// only toward `missing`. Each is RUN above all the same; the note records its direction.
+const SAFE_DIRECTION = {
+  "R2-CAP-CHECK-OFF (the scanner's len <= cap test before a wanted path is recorded)": "a record longer than cap is cut to a wanted path only when its object name has 64 digits and its path continues that wanted path (for example a gitlink below the binding); it then records a mode where git has a longer path, so the slot question sees a slot that is not there (a false missing). The gitlink question's wanted path is shorter than the cut by one character, so it cannot be hit. No false bound; killed by the k26 gitlink-below rows and the k25b edge row",
+}
+
+// One suite run. budgetMs 0 = no time limit (the control run). timedOut is reported apart
+// from the exit status and is never read as a kill.
+function runOne(testPath, srcPath, budgetMs) {
+  const t0 = Date.now()
   const r = spawnSync(process.execPath, [testPath], {
     env: { ...process.env, HOME: emptyHome, PI_CONSTITUTION_SRC: srcPath, PI_CONSTITUTION_TEST_CHILD: "1" /* detect.test.mjs and root_resolution.test.mjs re-run themselves; skipped here so mutants are not "killed" by a recursive failure */, TMPDIR: work, PI_CONSTITUTION_TEST_TMP: work },
     encoding: "utf8",
-    timeout: 300000,
+    maxBuffer: 1 << 28,
+    ...(budgetMs > 0 ? { timeout: budgetMs } : {}),
   })
+  const timedOut = r.error?.code === "ETIMEDOUT"
   const failed = (r.stdout || "").split("\n").filter((l) => l.startsWith("FAIL ")).map((l) => l.split(" ")[1])
-  if (r.error) failed.push(`TIMEOUT/${r.error.code}`)
-  return { status: r.status, failed, tally: ((r.stdout || "").match(/\d+ passed, \d+ skipped, \d+ failed/) || ["?"])[0] }
+  return { status: r.status, failed, timedOut, error: r.error && !timedOut ? String(r.error.code ?? r.error) : null, ms: Date.now() - t0, tally: ((r.stdout || "").match(/\d+ passed, \d+ skipped, \d+ failed/) || ["?"])[0] }
 }
 const TEST3 = path.join(HERE, "root_resolution_differential.test.mjs")
-// all: run every suite (control); otherwise stop at the first suite that kills.
+const SUITES = [["detect", TEST], ["rootres", TEST2], ["diff", TEST3]]
+const NCPU = typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length
+const loadPerCpu = () => os.loadavg()[0] / NCPU
+const CONTROL = { ms: {}, load: 0 }
+// A mutant's budget for one suite: 3x the control's wall time for that suite, scaled up by the
+// load per CPU now over the load per CPU during the control (never scaled down).
+function budget(label) {
+  const scale = Math.max(1, (loadPerCpu() + 0.1) / (CONTROL.load + 0.1))
+  return Math.ceil(CONTROL.ms[label] * 3 * scale)
+}
+// all: run every suite (control, no time limit); otherwise stop at the first suite that kills.
+// Outcome: KILLED (a suite exits non-zero with a FAIL line), TIMEOUT (a suite exceeded its
+// budget twice, before any suite killed), SURVIVED, or ERROR (a suite could not be run).
 function run(srcPath, all = false) {
   const tallies = []
   const failed = []
   let status = 0
-  for (const [label, t] of [["detect", TEST], ["rootres", TEST2], ["diff", TEST3]]) {
-    const r = runOne(t, srcPath)
-    tallies.push(`${label} ${r.tally === "?" && t === TEST3 ? (r.status === 0 ? "green" : "red") : r.tally}`)
+  let outcome = "SURVIVED"
+  for (const [label, t] of SUITES) {
+    let r
+    if (all) {
+      const l0 = loadPerCpu()
+      r = runOne(t, srcPath, 0)
+      CONTROL.ms[label] = r.ms
+      CONTROL.load = Math.max(CONTROL.load, (l0 + loadPerCpu()) / 2)
+    } else {
+      const b = budget(label)
+      r = runOne(t, srcPath, b)
+      if (r.timedOut) {
+        tallies.push(`${label} TIMEOUT after ${r.ms} ms (budget ${b} ms), re-run`)
+        const b2 = budget(label) * 2
+        r = runOne(t, srcPath, b2)
+        if (r.timedOut) {
+          tallies.push(`${label} TIMEOUT after ${r.ms} ms (budget ${b2} ms)`)
+          outcome = "TIMEOUT"
+          break
+        }
+      }
+    }
+    tallies.push(`${label} ${r.tally === "?" && t === TEST3 ? (r.status === 0 ? "green" : "red") : r.tally} ${Math.round(r.ms / 1000)}s`)
+    if (r.error !== null) {
+      tallies.push(`${label} ERROR ${r.error}`)
+      outcome = "ERROR"
+      break
+    }
     failed.push(...r.failed)
     if (r.status !== 0 && status === 0) status = r.status === null ? 1 : r.status
-    if (!all && r.status !== 0 && r.failed.length > 0) break
+    if (!all && r.status !== 0 && r.failed.length > 0) {
+      outcome = "KILLED"
+      break
+    }
   }
-  return { status, failed, tally: tallies.join(" | ") }
+  return { status, failed, tally: tallies.join(" | "), outcome }
 }
 
 for (const [k, v] of Object.entries(RETIRED)) console.log(`RETIRED  ${k} :: ${v}`)
 for (const [k, v] of Object.entries(EQUIVALENT)) console.log(`EQUIV    ${k} :: ${v}`)
-const ctl = path.join(work, "control.ts")
-fs.writeFileSync(ctl, src)
-const c = run(ctl, true)
-console.log(`CONTROL (unmutated copy): exit=${c.status} ${c.tally} failed=[${c.failed}]`)
-if (c.status !== 0 || c.failed.length > 0) {
-  console.log("ABORT: control run is not green")
-  process.exit(2)
-}
-let survivors = 0
-let total = 0
+for (const [k, v] of Object.entries(SAFE_DIRECTION)) console.log(`SAFEDIR  ${k} :: ${v}`)
+const ONLY = process.env.PI_CONSTITUTION_MUT_ONLY ? new RegExp(process.env.PI_CONSTITUTION_MUT_ONLY) : null
+// every edit of every mutation must match exactly once, checked before any run
 for (const [name, edits] of MUTATIONS) {
-  total++
   let mutated = src
   for (const [from, to] of edits) {
     const n = mutated.split(from).length - 1
@@ -308,12 +367,35 @@ for (const [name, edits] of MUTATIONS) {
     }
     mutated = mutated.replace(from, () => to)
   }
+}
+const ctl = path.join(work, "control.ts")
+fs.writeFileSync(ctl, src)
+const c = run(ctl, true)
+console.log(`CONTROL (unmutated copy, no time limit): exit=${c.status} ${c.tally} failed=[${c.failed}] load/cpu=${CONTROL.load.toFixed(2)} cpus=${NCPU}`)
+if (c.status !== 0 || c.failed.length > 0 || c.outcome === "ERROR") {
+  console.log("ABORT: control run is not green")
+  process.exit(2)
+}
+let survivors = 0
+let timeouts = 0
+let errors = 0
+let total = 0
+for (const [name, edits] of MUTATIONS) {
+  if (ONLY !== null && !ONLY.test(name)) continue
+  total++
+  let mutated = src
+  for (const [from, to] of edits) mutated = mutated.replace(from, () => to)
   const f = path.join(work, "mut.ts")
   fs.writeFileSync(f, mutated)
   const r = run(f)
-  const killed = r.status !== 0 && r.failed.length > 0
-  if (!killed) survivors++
-  console.log(`${killed ? "KILLED  " : "SURVIVED"} ${name} :: exit=${r.status} ${r.tally} failed=[${r.failed}]`)
+  if (r.outcome === "SURVIVED") survivors++
+  if (r.outcome === "TIMEOUT") timeouts++
+  if (r.outcome === "ERROR") errors++
+  console.log(`${r.outcome.padEnd(8)} ${name} :: exit=${r.status} ${r.tally} failed=[${r.failed}]`)
+}
+if (ONLY !== null) {
+  console.log(`\nFILTERED (${ONLY}): ${total - survivors - timeouts - errors}/${total} killed, ${survivors} survived, ${timeouts} timeout, ${errors} error; scrub section not run`)
+  process.exit(survivors === 0 && timeouts === 0 && errors === 0 ? 3 : 1)
 }
 
 // ---- scrub section (I-3): mutants of the TEST FILE's own git-env scrub -------------
@@ -379,5 +461,5 @@ for (const [name, text] of SCRUB_MUTANTS) {
   console.log(`${killed ? "KILLED  " : "SURVIVED"} ${name} :: exit=${r.status} failed=[${r.failed.filter((x, i, a) => a.indexOf(x) === i)}]`)
 }
 
-console.log(`\n${total - survivors}/${total} mutations killed`)
-process.exit(survivors === 0 ? 0 : 1)
+console.log(`\n${total - survivors - timeouts - errors}/${total} mutations killed, ${survivors} survived, ${timeouts} timeout, ${errors} error`)
+process.exit(survivors === 0 && timeouts === 0 && errors === 0 ? 0 : 1)

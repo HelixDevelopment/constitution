@@ -28,9 +28,11 @@ for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) del
 import assert from "node:assert/strict"
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process"
 import crypto from "node:crypto"
+import { EventEmitter } from "node:events"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { PassThrough } from "node:stream"
 import { fileURLToPath } from "node:url"
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -98,9 +100,15 @@ async function loadShippedIo() {
   const e = src.indexOf("\n}\n", s)
   assert.ok(e > s, "end of constitutionIo not found")
   const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
+  SHIPPED_IO_BODY = body
   return new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, spawn, fs.readFileSync, fs.realpathSync, fs.statSync)
 }
 let SHIPPED_IO = null
+let SHIPPED_IO_BODY = null
+// The same shipped adapter body with another `spawn` (k24f): an observing wrapper around the
+// real spawn, or a unit-class child double (§11.4.289(C)(1)) that proves how the adapter ends
+// a run, nothing about git.
+const shippedIoWithSpawn = (sp) => new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${SHIPPED_IO_BODY}\nreturn constitutionIo()`)(execFile, sp, fs.readFileSync, fs.realpathSync, fs.statSync)
 
 // Real-filesystem io adapter (no mocks: every probe hits the real OS).
 function realIo() {
@@ -1597,7 +1605,7 @@ function k24Which(cmd) {
   assert.ok(p.startsWith("/"), `control needle: ${cmd} resolves to an absolute path (${p})`)
   return p
 }
-function k24KillOurSleep(pidfile) {
+function k24KillOurSleep(pidfile, sig = "SIGKILL") {
   let pid = Number.NaN
   try {
     pid = Number.parseInt(fs.readFileSync(pidfile, "utf8"), 10)
@@ -1615,7 +1623,7 @@ function k24KillOurSleep(pidfile) {
   }
   if (!/sleep\0(30|31)\0$/.test(cmd) || uid !== String(process.getuid())) return `not ours: ${JSON.stringify(cmd)} uid=${uid}`
   try {
-    process.kill(pid, "SIGKILL")
+    process.kill(pid, sig)
     return "killed"
   } catch (err) {
     return `kill failed ${err.code}`
@@ -1687,14 +1695,16 @@ await record("k24/adapter-outcomes-e2e: every way the slot or gitlink query can 
   for (const w of ["nonzero", "sigafter", "sigbefore"]) assert.ok(fired.includes(w), `control needle: the ${w} wrapper ran`)
   // a hanging git (shape L): the adapter must end it on time; HEAD-NOTIMEOUT would hang here
   const pidfile = path.join(tmp, "k24-hang.pid")
-  const hang = { PATH: wrap("hang", `echo $$ > "${pidfile}"\nexec "${SLEEP}" 30`) }
+  // review walkup3 r1 F3: TERM is ignored (an ignored signal survives exec), so only KILL ends it
+  const hang = { PATH: wrap("hang", `trap '' TERM\necho $$ > "${pidfile}"\nexec "${SLEEP}" 30`) }
   const t0 = Date.now()
   let to
   const raced = await Promise.race([k24Settle(detectConstitution(shapes[0][1], faultIo(hang))), new Promise((r) => { to = setTimeout(() => r("HUNG"), 20_000) })])
   clearTimeout(to)
   const ms = Date.now() - t0
   assert.ok(fs.existsSync(pidfile), "control needle: the hanging wrapper ran")
-  if (raced === "HUNG") bad.push(`L/timeout: HUNG after ${ms} ms (${k24KillOurSleep(pidfile)})`)
+  const hangLeft = k24KillOurSleep(pidfile) // no stray sleep outlives the row ("gone" when the adapter ended it)
+  if (raced === "HUNG") bad.push(`L/timeout: HUNG after ${ms} ms (${hangLeft})`)
   else if (raced !== "missing") bad.push(`L/timeout: ${raced}`)
   cells += 1
   assert.deepEqual(bad, [], `outcomes that did not read missing (or success that did not bind): ${bad.join(" | ")}`)
@@ -1728,8 +1738,30 @@ await record("k24b/adapter-facts: the shipped adapter resolves with the facts of
   assert.ok(Number.isInteger(nz.r.code) && nz.r.code !== 0 && nz.r.spawnError === null && nz.r.signal === null, `non-zero exit (${facts(nz.r)})`)
   const sg = await timed(["version"], { ...env, PATH: wrap("sig", "kill -TERM $$") }, 15_000)
   assert.deepEqual([sg.r.code, sg.r.signal, sg.r.timedOut], [null, "SIGTERM", false], `signal (${facts(sg.r)})`)
+  // review walkup3 r1 F3: the hung git ignores TERM (an ignored signal survives exec), so
+  // only SIGKILL ends it: an adapter that sent TERM leaves it running and the cleanup below
+  // finds it alive. Control needle: the same wrapper, run directly, outlives a real TERM.
+  const hangBody = (pf) => `trap '' TERM\necho $$ > "${pf}"\nexec "${SLEEP}" 30`
+  const hangDir = wrap("hang", hangBody(path.join(tmp, "k24b-hang.pid")))
+  {
+    const ctlPid = path.join(tmp, "k24b-termctl.pid")
+    const ctl = spawn("bash", [path.join(wrap("termctl", hangBody(ctlPid)), "git")], { stdio: "ignore" })
+    const t0 = Date.now()
+    while (!fs.existsSync(ctlPid) || fs.readFileSync(ctlPid, "utf8").trim() === "") {
+      assert.ok(Date.now() - t0 < 60_000, "control needle: the TERM-ignoring wrapper wrote its pid")
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    let cmd = ""
+    for (const t1 = Date.now(); !/sleep\0/.test(cmd) && Date.now() - t1 < 60_000; await new Promise((r) => setTimeout(r, 50))) {
+      try { cmd = fs.readFileSync(`/proc/${fs.readFileSync(ctlPid, "utf8").trim()}/cmdline`, "utf8") } catch { cmd = "" }
+    }
+    assert.equal(k24KillOurSleep(ctlPid, "SIGTERM"), "killed", "control needle: TERM was sent to our sleep")
+    await new Promise((r) => setTimeout(r, 500))
+    assert.equal(ctl.exitCode, null, "control needle: the wrapper ignored TERM (it still runs)")
+    assert.equal(k24KillOurSleep(ctlPid), "killed", "control needle: KILL ends the TERM-ignoring wrapper")
+  }
   const hangPid = path.join(tmp, "k24b-hang.pid")
-  const hg = await timed(["version"], { ...env, PATH: wrap("hang", `echo $$ > "${hangPid}"\nexec "${SLEEP}" 30`) }, 15_000)
+  const hg = await timed(["version"], { ...env, PATH: hangDir }, 15_000)
   const hgClean = k24KillOurSleep(hangPid)
   assert.equal(hg.r.timedOut, true, `a hanging git is timed out (${facts(hg.r)}, ${hg.ms} ms, cleanup ${hgClean})`)
   assert.ok(hg.ms >= 4500 && hg.ms <= 7000, `the timeout is about 5 s (${hg.ms} ms)`)
@@ -1750,6 +1782,69 @@ await record("k24b/adapter-facts: the shipped adapter resolves with the facts of
   assert.equal(th.r.rejected, undefined, `a spawn that throws rejected the run (${th.r.rejected})`)
   assert.deepEqual([th.r.spawnError, th.r.code], ["ERR_INVALID_ARG_VALUE", null], `spawn throws (${facts(th.r)})`)
   return `success, exit ${nz.r.code}, SIGTERM, timeout ${hg.ms} ms, held pipe ${hd.ms} ms, ENOENT, EACCES, throw`
+})
+
+// k24f (review walkup3 r1 F4, F6): how the adapter ENDS a run. (a) A git that does not emit
+//     'exit' after the kill (for example a git in uninterruptible sleep on a hung network or
+//     FUSE file system) cannot be built on this host, so the adapter's own spawn seam is given
+//     a unit-class child double (§11.4.289(C)(1)) that never exits and records the signal it
+//     is sent: the run must still resolve, by the 1 s grace after the 5 s limit, timed out,
+//     with SIGKILL sent once and both pipes released. (b) The real held pipe (a child of git
+//     keeps stdout open after git exited), on the real git spawn wrapped only to OBSERVE the
+//     ChildProcess the adapter made: when the run resolves its stdout and stderr are destroyed.
+await record("k24f/adapter-stop: a killed git that never exits still resolves by the grace, SIGKILL is the signal, and the pipes are released (F4/F6)", async () => {
+  const LIMIT = 60_000 // hang detector only: the run must resolve long before it
+  const race = async (p) => {
+    const t0 = Date.now()
+    let to
+    const r = await Promise.race([p.then((x) => x, (err) => ({ rejected: String(err?.message ?? err) })), new Promise((res) => { to = setTimeout(() => res({ hung: true }), LIMIT) })])
+    clearTimeout(to)
+    return { r, ms: Date.now() - t0 }
+  }
+  // (a) the child double: a pid above 1 that names no process (its kill only records)
+  const sent = []
+  let made = null
+  const neverExits = () => {
+    const c = new EventEmitter()
+    c.pid = 2147480000
+    c.exitCode = null
+    c.signalCode = null
+    c.stdout = new PassThrough()
+    c.stderr = new PassThrough()
+    c.kill = (sig) => { sent.push(sig); return true }
+    made = c
+    return c
+  }
+  const a = await race(shippedIoWithSpawn(neverExits).runGit(["version"], { ...process.env }, () => {}))
+  assert.ok(made !== null, "control needle: the adapter spawned through the seam")
+  assert.notEqual(a.r.hung, true, `a killed child that never exits hung the run past ${LIMIT} ms (no grace)`)
+  assert.equal(a.r.rejected, undefined, `the run rejected (${a.r.rejected})`)
+  assert.equal(a.r.timedOut, true, `the run is timed out (${JSON.stringify(a.r)})`)
+  assert.deepEqual(sent, ["SIGKILL"], `the signal sent to the hung git (${JSON.stringify(sent)})`)
+  assert.ok(a.ms >= 5_900, `the run waited for the grace after the kill (${a.ms} ms; a stop that does not wait resolves at about 5 s)`)
+  assert.equal(made.stdout.destroyed && made.stderr.destroyed, true, `the pipes of the child double were released (stdout ${made.stdout.destroyed}, stderr ${made.stderr.destroyed})`)
+  // (b) the real held pipe, observed
+  const SLEEP = k24Which("sleep")
+  const d = path.join(tmp, "k24f-wrap", "held")
+  fs.mkdirSync(d, { recursive: true })
+  const heldPid = path.join(tmp, "k24f-held.pid")
+  fs.writeFileSync(path.join(d, "git"), `#!/bin/bash\n"${SLEEP}" 31 &\necho $! > "${heldPid}"\nexit 0\n`, { mode: 0o755 })
+  const kids = []
+  const observe = (...args) => {
+    const c = spawn(...args)
+    kids.push(c)
+    return c
+  }
+  const b = await race(shippedIoWithSpawn(observe).runGit(["version"], { ...process.env, PATH: d }, () => {}))
+  const beforeClean = kids.length === 1 ? [kids[0].stdout.destroyed, kids[0].stderr.destroyed] : null
+  const bClean = k24KillOurSleep(heldPid)
+  assert.equal(kids.length, 1, "control needle: the adapter spawned one git through the observer")
+  assert.notEqual(b.r.hung, true, `the held pipe hung the run (${bClean})`)
+  assert.equal(b.r.timedOut, true, `an answer whose pipe never closed is incomplete (${JSON.stringify(b.r)})`)
+  assert.equal(kids[0].exitCode, 0, "control needle: git (the wrapper) itself exited 0")
+  assert.equal(bClean, "killed", "control needle: the child of git still held the pipe when the run resolved")
+  assert.deepEqual(beforeClean, [true, true], `the held pipes were not released when the run resolved (stdout, stderr destroyed: ${JSON.stringify(beforeClean)})`)
+  return `never-exits: ${a.ms} ms, ${sent.join(",")}, pipes released; held pipe: ${b.ms} ms, pipes released`
 })
 
 // k24c / k24d: real resource limits, in a probe child (this file again, PI_CONSTITUTION_PROBE),
@@ -1879,6 +1974,8 @@ await record("k24e/outcome-mapping: detectGitOutcome maps every adapter outcome 
     ["no stdout stream", { ...RUN_OK, stdoutStream: false }, "unanswered"],
     ["read error", { ...RUN_OK, readError: true }, "unanswered"],
     ["fields missing", { code: 0 }, "unanswered"],
+    // review walkup3 r1 F2: the fifth field, absent, is not clean either
+    ["spawnError missing", { ...RUN_OK, spawnError: undefined }, "unanswered"],
     ["timedOut missing", { ...RUN_OK, timedOut: undefined }, "unanswered"],
     ["signal missing", { ...RUN_OK, signal: undefined }, "unanswered"],
     ["stdoutStream 1", { ...RUN_OK, stdoutStream: 1 }, "unanswered"],
@@ -2097,6 +2194,25 @@ await record("k25b/stage-scan: the record scanner reads any answer in constant m
   assert.equal(m.bad, false, "a million clean records are not bad")
   assert.ok(m.peak <= m.cap, `a million records kept at most cap characters (peak ${m.peak}, cap ${m.cap})`)
   assert.deepEqual([...(m.seen.get("submodules/constitution") ?? [])], ["160000"], "the gitlink in the middle of a million records is seen")
+  // review walkup3 r1 F1: the kept-characters bound at its exact edge, for a 64-digit
+  // (SHA-256) object name. The fixed part of a record is 74 characters, so a record whose
+  // path is the longest wanted path fills exactly cap and must be recorded; a record one
+  // character longer, cut to cap, reads as that same wanted path and must NOT be recorded
+  // (git printed a longer path). Every row also at every split point.
+  for (const [label, text, recorded] of [
+    ["a sparse directory filling cap exactly", rec("040000", "ab/", "0", SHA256), true],
+    ["a gitlink one character past cap", rec("160000", "ab/x", "0", SHA256), false],
+  ]) {
+    for (let i = 0; i <= text.length; i += 1) {
+      const r = feed("ab", ["ab/"], [text.slice(0, i), text.slice(i)])
+      // control needle, independent of the code under test: the record against the 74 + 3 bound
+      assert.equal(text.length - 1 - (74 + "ab/".length), recorded ? 0 : 1, `control needle (${label}): the record's length against 74 + longest`)
+      // behaviour first, so a wrong bound is caught by what it records, not only by its value
+      assert.equal(r.bad, false, `${label}, split at ${i}: bad`)
+      assert.deepEqual([...(r.seen.get("ab/") ?? [])], recorded ? [text.slice(0, 6)] : [], `${label}, split at ${i}: recorded ${JSON.stringify([...(r.seen.get("ab/") ?? [])])}`)
+      assert.equal(r.cap, 74 + "ab/".length, `${label}: cap is the 74-character fixed part plus the longest wanted path (${r.cap})`)
+    }
+  }
   // a multi-byte wanted path, split at every point of the string
   const mbWant = ["d", "d/", "d/é😀/constitution"]
   const mb = rec("100644", "d/é😀/constitution/AGENTS.md") + rec("160000", "d/é😀/constitution")
@@ -2105,6 +2221,155 @@ await record("k25b/stage-scan: the record scanner reads any answer in constant m
     assert.deepEqual([...(r.seen.get("d/é😀/constitution") ?? [])], ["160000"], `multi-byte split at ${i}`)
   }
   return `parser 10 cases; ${answer.length + 1} splits; 8 MiB record peak ${h.peak}/${h.cap}; 1,000,000 records in ${ms} ms peak ${m.peak}`
+})
+
+// k26 (review walkup3 r1 F1, F5): repositories whose object format is SHA-256. A record's
+//     fixed part is then 74 characters, not 50, so the scanner's kept-characters bound (74 +
+//     the longest wanted path) is reached by real answers only here; with SHA-1 records alone a
+//     bound of 50 + longest is never reached and passed every suite (reviewer mutant RM1).
+//     Real repositories; git's own answer is the oracle on every row (`git add --dry-run`
+//     says "is in submodule" for a slot; exit 0 for no slot). The slot question (vendored
+//     binding): slot and no-slot rows for a long and a short binder, the version-4 / split
+//     index, a gitlink BELOW the binding (git: no slot; a record that the kept bound cuts to
+//     a wanted path must not count), and the exact edge: a sparse directory at the binding's
+//     own path, whose record fills the bound exactly. The gitlink question (a binding that is
+//     its own repository): a registered submodule at both layouts binds, an unregistered
+//     nested repository does not; F5: a binder holding `*` or `[n]` next to a decoy gitlink the
+//     glob would also match still binds (the gitlink pathspec is literal).
+const K26_OID = "3".repeat(64)
+function k26Repo(id, fmt) {
+  const A = path.join(tmp, id)
+  fs.mkdirSync(A, { recursive: true })
+  execFileSync("git", ["-C", A, "init", "-q", `--object-format=${fmt}`], { stdio: "ignore" })
+  execFileSync("git", ["-C", A, "config", "user.email", "t@t"], { stdio: "ignore" })
+  execFileSync("git", ["-C", A, "config", "user.name", "t"], { stdio: "ignore" })
+  fs.writeFileSync(path.join(A, "README"), "x\n")
+  commitAll(A)
+  assert.equal(gitOut(A, ["rev-parse", "--show-object-format"]), fmt, `control needle: ${id} is a ${fmt} repository`)
+  return A
+}
+// git's answer for the binding <rel>/Constitution.md: "slot", "noslot", or what else git said
+function k26Oracle(A, rel) {
+  const r = spawnSync("git", ["-C", A, "add", "--dry-run", "--ignore-missing", "--", `:(literal)${rel}/Constitution.md`], { encoding: "utf8" })
+  if (r.status === 128 && /is in submodule '/.test(r.stderr)) return "slot"
+  if (r.status === 0) return "noslot"
+  return `other(${r.status})`
+}
+// the 160000 records the index holds at exactly `rel` (literal), as git prints them
+const k26Gitlinks = (A, rel) => gitOut(A, ["ls-files", "--stage", "--", `:(literal)${rel}`]).split("\n").filter((l) => /^160000 /.test(l))
+function k26Submodule(id, fmt, rel, decoy) {
+  const C = k26Repo(`${id}-src`, fmt)
+  writeTriad(C)
+  commitAll(C)
+  const A = k26Repo(id, fmt)
+  execFileSync("git", ["-C", A, "-c", "protocol.file.allow=always", "submodule", "add", "-q", C, rel], { stdio: "ignore" })
+  commitAll(A)
+  if (decoy) execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${fmt === "sha256" ? K26_OID : "3".repeat(40)},${decoy}`], { stdio: "ignore" })
+  return A
+}
+await record("k26/sha256-and-literal: SHA-256 repositories at the scanner's kept-characters bound, and glob binders next to a decoy gitlink, read as git reads them (F1/F5)", async () => {
+  const bad = []
+  let rows = 0
+  const LONG = "vendor/aaaaaaaaaaaa"
+  const SHORT = "v"
+  // --- the slot question (vendored binding), SHA-256 ---
+  for (const [bn, binder] of [["long", LONG], ["short", SHORT]]) {
+    for (const kind of ["vendored", "holder-gitlink", "gitlink-at-binding", "vendored-v4-split", "holder-gitlink-v4-split", "gitlink-below"]) {
+      const id = `k26-s-${bn}-${kind}`
+      const A = k26Repo(id, "sha256")
+      const B = path.join(A, ...binder.split("/"))
+      const rel = `${binder}/constitution`
+      writeTriad(path.join(B, "constitution"))
+      if (kind.startsWith("vendored") || kind === "gitlink-below") commitAll(A)
+      if (kind.startsWith("holder-gitlink")) execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${K26_OID},${binder}`], { stdio: "ignore" })
+      if (kind === "gitlink-at-binding") execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${K26_OID},${rel}`], { stdio: "ignore" })
+      if (kind === "gitlink-below") execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${K26_OID},${rel}/sub`], { stdio: "ignore" })
+      if (kind.endsWith("v4-split")) {
+        execFileSync("git", ["-C", A, "update-index", "--index-version", "4"], { stdio: "ignore" })
+        execFileSync("git", ["-C", A, "update-index", "--split-index"], { stdio: "ignore" })
+        assert.notEqual(gitOut(A, ["rev-parse", "--shared-index-path"]), "", `control needle: ${id} has a split index`)
+      }
+      const designed = kind.startsWith("vendored") || kind === "gitlink-below" ? "noslot" : "slot"
+      const oracle = k26Oracle(A, rel)
+      assert.equal(oracle, designed, `control needle: git's answer for ${id}`)
+      const want = oracle === "slot" ? "missing" : `legacy:${B}/constitution`
+      const got = (await detectConstitution(B, io)).state
+      rows += 1
+      if (got !== want) bad.push(`${id}: git ${oracle}, got ${got}`)
+    }
+  }
+  // --- the exact edge: a sparse directory at the binding's own path, SHA-256 ---
+  {
+    const A = k26Repo("k26-edge", "sha256")
+    const B = path.join(A, "vendor", "x")
+    const rel = "vendor/x/constitution"
+    writeTriad(path.join(B, "constitution"))
+    fs.mkdirSync(path.join(B, "keep"), { recursive: true })
+    fs.writeFileSync(path.join(B, "keep", "f"), "k\n")
+    commitAll(A)
+    execFileSync("git", ["-C", A, "sparse-checkout", "init", "--cone", "--sparse-index"], { stdio: "ignore" })
+    execFileSync("git", ["-C", A, "sparse-checkout", "set", "vendor/x/keep"], { stdio: "ignore" })
+    const sd = gitOut(A, ["ls-files", "--sparse", "--stage"]).split("\n").find((l) => l.endsWith(`\t${rel}/`))
+    assert.ok(sd && /^040000 [0-9a-f]{64} 0\t/.test(sd), `control needle: the sparse index holds ${rel}/ as one SHA-256 tree entry (${sd})`)
+    // the edge: the record fills the scanner's bound for this question exactly
+    const segs = rel.split("/")
+    const wantKeys = segs.flatMap((_, i) => [segs.slice(0, i + 1).join("/"), `${segs.slice(0, i + 1).join("/")}/`])
+    // the bound computed here, not read from the code under test: 74 + the longest wanted path
+    const cap = 74 + Math.max(segs[0].length + 1, ...wantKeys.map((k) => k.length))
+    assert.equal(sd.length, cap, `control needle: the sparse-directory record is exactly 74 + longest characters long (${sd.length} vs ${cap})`)
+    writeTriad(path.join(B, "constitution"))
+    removeObject(A, sd.split(/\s+/)[1])
+    const d = await detectConstitution(B, io)
+    const add = spawnSync("git", ["-C", A, "add", "--dry-run", "--ignore-missing", "--", `:(literal)${rel}/Constitution.md`], { encoding: "utf8" })
+    assert.notEqual(add.status, 0, "control needle: git itself cannot answer for the binding (its tree is gone)")
+    rows += 1
+    if (d.state !== "missing") bad.push(`edge sparse directory at the binding (record = cap): got ${d.state}`)
+  }
+  // --- the gitlink question (the binding is its own repository), SHA-256 ---
+  for (const [id, rel, cwdRel, wantKind] of [
+    ["k26-g-submodules", "submodules/constitution", "", "submodule"],
+    ["k26-g-legacy-long", `${LONG}/constitution`, LONG, "legacy"],
+  ]) {
+    const A = k26Submodule(id, "sha256", rel)
+    const links = k26Gitlinks(A, rel)
+    assert.ok(links.length === 1 && /^160000 [0-9a-f]{64} 0\t/.test(links[0]), `control needle: ${id} holds one SHA-256 gitlink at ${rel} (${links})`)
+    assert.equal(k26Oracle(A, rel), "slot", `control needle: git says slot for ${id}`)
+    const cwd = cwdRel === "" ? A : path.join(A, ...cwdRel.split("/"))
+    const want = `${wantKind}:${path.join(A, ...rel.split("/"))}`
+    const got = (await detectConstitution(cwd, io)).state
+    rows += 1
+    if (got !== want) bad.push(`${id}: got ${got}, want ${want}`)
+  }
+  {
+    // no-gitlink control: the nested repository is mapped in .gitmodules but its gitlink is
+    // not in the index (git answers the gitlink question with nothing): not owned
+    const A = k26Submodule("k26-g-nolink", "sha256", "submodules/constitution")
+    execFileSync("git", ["-C", A, "rm", "-q", "--cached", "--", "submodules/constitution"], { stdio: "ignore" })
+    assert.deepEqual(k26Gitlinks(A, "submodules/constitution"), [], "control needle: no gitlink at the path")
+    if (!/\.path submodules\/constitution$/m.test(spawnSync("git", ["-C", A, "config", "-f", ".gitmodules", "--get-regexp", "path"], { encoding: "utf8" }).stdout)) r6Map(A, "submodules/constitution")
+    assert.match(spawnSync("git", ["-C", A, "config", "-f", ".gitmodules", "--get-regexp", "path"], { encoding: "utf8" }).stdout, /\.path submodules\/constitution$/m, "control needle: the path is mapped in .gitmodules")
+    assert.ok(fs.existsSync(path.join(A, "submodules", "constitution", ".git")), "control needle: the nested repository is there")
+    const got = (await detectConstitution(A, io)).state
+    rows += 1
+    if (got !== "missing") bad.push(`k26-g-nolink: got ${got}`)
+  }
+  // --- F5: a glob binder next to a decoy gitlink the glob would also match (SHA-1) ---
+  for (const [id, binder, decoy] of [
+    ["k26-d-star", "ve*ndor/x", "vexyndor/x/constitution"],
+    ["k26-d-brack", "ve[n]dor/x", "vendor/x/constitution"],
+  ]) {
+    const rel = `${binder}/constitution`
+    const A = k26Submodule(id, "sha1", rel, decoy)
+    assert.equal(k26Gitlinks(A, rel).length, 1, `control needle: ${id} holds one gitlink at the literal path`)
+    const globbed = gitOut(A, ["ls-files", "--stage", "--", rel]).split("\n").filter((l) => /^160000 /.test(l))
+    assert.equal(globbed.length, 2, `control needle: without :(literal) the pathspec also matches the decoy (${globbed})`)
+    const B = path.join(A, ...binder.split("/"))
+    const got = (await detectConstitution(B, io)).state
+    rows += 1
+    if (got !== `legacy:${B}/constitution`) bad.push(`${id}: got ${got}`)
+  }
+  assert.deepEqual(bad, [], bad.join(" | "))
+  return `${rows} rows (SHA-256 slot 12 + edge 1, gitlink 3; decoy 2)`
 })
 
 // k10 (round-4 differential B/binder-bare): git, run in the session cwd itself, may refuse
