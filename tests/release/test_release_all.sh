@@ -153,14 +153,16 @@ check "derivation parses an ssh URL with a port (m3w on :2222)" "$(printf '%s' "
 
 # --- 6. paired mutation (§1.1): break the carry, the arithmetic case must fail ---
 FM="$W/fm"; mkfix "$FM" "helixconstitution-v9.9.9"
-mut="$FM/scripts/release/release_all.sh"
+# the carry lives in the ONE version tool since 2026-12-09 (scripts/release/version_grammar.py), so the
+# mutant breaks it there
+mut="$FM/scripts/release/version_grammar.py"
 MUT_RC=0
 python3 - "$mut" <<'PY' || MUT_RC=$?
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = "while (i>1 && d[i]>=10) { d[i]=0; i--; d[i]++ }"
-new = "{}"
+old = "    while i > 0 and d[i] >= 10:"
+new = "    while False:"
 if old not in s: sys.exit(9)
 open(p, 'w').write(s.replace(old, new, 1))
 PY

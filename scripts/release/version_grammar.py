@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Release version-id grammar, ordering and arithmetic for scripts/release/release_all.sh.
+
+Purpose:  ONE implementation of the version ids a release line may carry (§11.4.151, §11.4.230(F.1),
+          §11.4.235(E.5)), so the engine never sorts tags with a tool that does not know the grammar.
+          `git tag --sort=-v:refname` orders `v74-pre-1` AFTER `v74` (a longer string with the same
+          prefix sorts higher), so after `v74` is released the engine would still read the pre-release
+          as the newest tag. That is the defect this module exists to remove.
+
+Grammar (every id is the part of a tag after the project's TAG_PREFIX):
+    VER   := REL | REL "-dev-" GROUP | REL "-pre-" N
+    REL   := COMP ("." COMP)*          a release id, e.g. 74, 73.8, 1.0.0
+    GROUP := COMP ("." COMP)*          the owned pre-release group of §11.4.230(F.1), e.g. 0.0.4
+    COMP  := "0" | [1-9][0-9]*         no leading zeros (so two spellings never name one id)
+    N     := [1-9][0-9]*               the pre-release number: 1, 2, 3 ... (operator decision 2026-12-09)
+
+Ordering (strict, total over ids that parse):
+    within one release R:   R-pre-1 < R-pre-2 < ... < R           (a pre-release orders BEFORE its release)
+                            R-dev-G1 < R-dev-G2 < ... < R         (§11.4.230(F.1), unchanged)
+    across releases:        by the release components, numerically, trailing zeros ignored
+    `74` and `74.0` are the SAME release id: a repository carrying both is ambiguous and is refused.
+    A prefixed tag that is not in this grammar (`v74-rc1`, `v74.01`) is ignored and printed, never used.
+    One release line carrying both a -dev- and a -pre- id is refused: their relative order was never
+    decided (§11.4.6), so the engine does not guess one.
+
+Next id (what the engine derives when no --tag is given):
+    from R          -> carry(R)            (the §11.4.235(E.5) decimal carry, unchanged)
+    from R-dev-G    -> R-dev-carry(G)      (unchanged)
+    from R-pre-N    -> R                   (the pre-releases were candidates of R; the next id is R itself)
+An explicit `R-pre-K` is accepted only when K is the next number for R (1 when R has none, max+1 otherwise),
+R has not been released, and the id orders after the newest existing id: never skipped, never reset,
+never equal to or before an existing id.
+
+Version code (a derived integer, strictly monotone with the ordering above):
+    release padded to 4 components (each 0..999), phase dev=0 pre=1 release=2,
+    sub = N (pre, 1..999999) or the group padded to 3 components each 0..99 (dev), 0 for a release.
+    An id outside that domain is REFUSED (exit 3), never wrapped or truncated (§11.4.235(E.5)).
+
+Usage:   version_grammar.py parse VER
+         version_grammar.py next VER
+         version_grammar.py code VER
+         version_grammar.py newest PREFIX            (tag names on stdin, one per line)
+         version_grammar.py check-explicit PREFIX TAG (existing tag names on stdin)
+         version_grammar.py sort PREFIX              (tag names on stdin; prints them oldest first)
+Exit:    0 ok (ignored tags are listed on stderr) · 1 refused (a rule says no; the reason is on stderr) · 2 usage · 3 outside the code domain
+Cross-references: scripts/release/release_all.sh, tests/release/test_release_pre_grammar.sh,
+          docs/scripts/release_all.md, §11.4.151, §11.4.230(F.1), §11.4.235(E.5), §11.4.6
+"""
+import re
+import sys
+
+COMP = r"(?:0|[1-9][0-9]*)"
+DOTTED = COMP + r"(?:\." + COMP + r")*"
+VER_RE = re.compile(r"^(" + DOTTED + r")(?:-(dev)-(" + DOTTED + r")|-(pre)-([1-9][0-9]*))?$")
+
+PHASE_DEV, PHASE_PRE, PHASE_REL = 0, 1, 2
+IGNORED = []
+
+
+class Refused(Exception):
+    pass
+
+
+def parse(ver):
+    m = VER_RE.match(ver)
+    if not m:
+        raise Refused("'%s' is not a version id (REL, REL-dev-GROUP or REL-pre-N)" % ver)
+    rel = tuple(int(x) for x in m.group(1).split("."))
+    if m.group(2):
+        return rel, PHASE_DEV, tuple(int(x) for x in m.group(3).split("."))
+    if m.group(4):
+        return rel, PHASE_PRE, int(m.group(5))
+    return rel, PHASE_REL, None
+
+
+def _strip(t):
+    t = list(t)
+    while len(t) > 1 and t[-1] == 0:
+        t.pop()
+    return tuple(t)
+
+
+def key(ver):
+    rel, phase, sub = parse(ver)
+    if phase == PHASE_DEV:
+        s = _strip(sub)
+    elif phase == PHASE_PRE:
+        s = (sub,)
+    else:
+        s = ()
+    return (_strip(rel), phase, s)
+
+
+def carry(t):
+    d = list(t)
+    i = len(d) - 1
+    d[i] += 1
+    while i > 0 and d[i] >= 10:
+        d[i] = 0
+        i -= 1
+        d[i] += 1
+    return ".".join(str(x) for x in d)
+
+
+def next_of(ver):
+    rel, phase, sub = parse(ver)
+    rels = ".".join(str(x) for x in rel)
+    if phase == PHASE_DEV:
+        return "%s-dev-%s" % (rels, carry(sub))
+    if phase == PHASE_PRE:
+        return rels
+    return carry(rel)
+
+
+def code(ver):
+    rel, phase, sub = parse(ver)
+    if len(rel) > 4 or any(c > 999 for c in rel):
+        raise OverflowError("release '%s' is outside the code domain (at most 4 components, each 0..999)" % ver)
+    r = list(rel) + [0] * (4 - len(rel))
+    rel_num = ((r[0] * 1000 + r[1]) * 1000 + r[2]) * 1000 + r[3]
+    if phase == PHASE_PRE:
+        if sub > 999999:
+            raise OverflowError("pre-release number of '%s' is outside the code domain (1..999999)" % ver)
+        s = sub
+    elif phase == PHASE_DEV:
+        if len(sub) > 3 or any(c > 99 for c in sub):
+            raise OverflowError("dev group of '%s' is outside the code domain (at most 3 components, each 0..99)" % ver)
+        g = list(sub) + [0] * (3 - len(sub))
+        s = (g[0] * 100 + g[1]) * 100 + g[2]
+    else:
+        s = 0
+    return (rel_num * 3 + phase) * 1000000 + s
+
+
+def versions_of(prefix, tags):
+    """prefix-scoped tag names -> list of (tag, ver). A prefixed tag that does not parse is IGNORED and
+    printed on stderr as `ignored (not the version grammar): <tag>` — never silently (review of the release
+    tests, finding F-A, 2026-12-09: derive the current tag only from grammar tags, print every other)."""
+    out = []
+    for t in tags:
+        t = t.strip()
+        if not t or not t.startswith(prefix):
+            continue
+        ver = t[len(prefix):]
+        if not ver[:1].isdigit():
+            continue          # a different prefix that merely shares ours (e.g. `v` vs `vendor-`)
+        if not VER_RE.match(ver):
+            IGNORED.append(t)
+            print("ignored (not the version grammar): %s" % t, file=sys.stderr)
+            continue
+        out.append((t, ver))
+    seen = {}
+    for t, ver in out:
+        k = key(ver)
+        if k in seen:
+            raise Refused("tags '%s' and '%s' name the same version id; refusing to choose" % (seen[k], t))
+        seen[k] = t
+    lines = {}
+    for t, ver in out:
+        rel, phase, _ = parse(ver)
+        if phase != PHASE_REL:
+            lines.setdefault(_strip(rel), set()).add((phase, t))
+    for rel, items in lines.items():
+        phases = {p for p, _ in items}
+        if PHASE_DEV in phases and PHASE_PRE in phases:
+            names = sorted(t for _, t in items)
+            raise Refused("release %s carries both -dev- and -pre- ids (%s); their order is undecided"
+                          % (".".join(map(str, rel)), ", ".join(names)))
+    out.sort(key=lambda tv: key(tv[1]))
+    return out
+
+
+def check_explicit(prefix, tag, tags):
+    if not tag.startswith(prefix) or not tag[len(prefix):][:1].isdigit():
+        return  # a foreign tag: outside this grammar, the engine handles it as before
+    ver = tag[len(prefix):]
+    rel, phase, sub = parse(ver)
+    existing = versions_of(prefix, tags)
+    k = key(ver)
+    for t, v in existing:
+        if key(v) == k:
+            raise Refused("'%s' names the same version id as the existing tag '%s'" % (tag, t))
+    if existing:
+        nt, nv = existing[-1]
+        if not key(ver) > key(nv):
+            raise Refused("'%s' does not order after the newest tag '%s'; ids are never reused or moved back"
+                          % (tag, nt))
+    if phase == PHASE_PRE:
+        pres = [parse(v)[2] for _, v in existing
+                if parse(v)[1] == PHASE_PRE and _strip(parse(v)[0]) == _strip(rel)]
+        want = (max(pres) + 1) if pres else 1
+        if sub != want:
+            raise Refused("'%s' skips or reuses a pre-release number: the next for this release is -pre-%d"
+                          % (tag, want))
+    if phase != PHASE_REL:
+        versions_of(prefix, [t for t, _ in existing] + [tag])  # the mixed-kind rule, with the new id
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__.split("\nUsage:")[1].split("\nExit:")[0], file=sys.stderr)
+        return 2
+    cmd, args = argv[1], argv[2:]
+    try:
+        if cmd == "parse" and len(args) == 1:
+            rel, phase, sub = parse(args[0])
+            print({PHASE_DEV: "dev", PHASE_PRE: "pre", PHASE_REL: "release"}[phase])
+        elif cmd == "next" and len(args) == 1:
+            print(next_of(args[0]))
+        elif cmd == "code" and len(args) == 1:
+            print(code(args[0]))
+        elif cmd == "newest" and len(args) == 1:
+            vs = versions_of(args[0], sys.stdin.read().splitlines())
+            if not vs:
+                raise Refused("no tag matches prefix '%s<version>'" % args[0])
+            print(vs[-1][0])
+        elif cmd == "sort" and len(args) == 1:
+            for t, _ in versions_of(args[0], sys.stdin.read().splitlines()):
+                print(t)
+        elif cmd == "check-explicit" and len(args) == 2:
+            check_explicit(args[0], args[1], sys.stdin.read().splitlines())
+        else:
+            print("usage: version_grammar.py parse|next|code VER | newest|sort PREFIX | check-explicit PREFIX TAG",
+                  file=sys.stderr)
+            return 2
+    except Refused as e:
+        print("refused: %s" % e, file=sys.stderr)
+        return 1
+    except OverflowError as e:
+        print("refused: %s" % e, file=sys.stderr)
+        return 3
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

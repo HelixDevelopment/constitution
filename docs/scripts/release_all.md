@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 22 |
+| Revision | 23 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T12:41:10Z |
+| Last modified | 2026-12-09T18:00:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -406,13 +406,24 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
    taken and its prefix (everything up to and including the final `v` before the digits) is used.
    With no such tag the run is an environment error (exit 2): the script will not invent a starting
    version.
-2. **`CUR_TAG`** is the highest tag matching `<prefix>[0-9]*` by version sort. No match is exit 2.
-3. **The remainder must be a version.** `<prefix>` is stripped; the remainder must consist only of
-   digits and dots, otherwise exit 2 — `refusing to guess a version`.
-4. **`NEXT_VER`** is the decimal carry bump of `CUR_VER`: every position except the leftmost is a
-   single digit `0..9`; adding 1 to the last position carries left through any `9`.
+2. **`CUR_TAG`** is the newest tag matching `<prefix>[0-9]*` in the order of the version tool
+   `scripts/release/version_grammar.py` (never `git tag --sort=-v:refname`, which orders `v74-pre-1`
+   after `v74`). No match is exit 2.
+3. **The remainder must be a version id** of the grammar `REL`, `REL-dev-GROUP` (§11.4.230(F.1)) or
+   `REL-pre-N` (operator decision 2026-12-09), where every component is `0` or has no leading zero and
+   `N` is `1, 2, 3 ...`. A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored for the
+   derivation and printed as `ignored (not the version grammar): <tag>` on stderr, `--quiet` included.
+   Two spellings of one id (`v74`, `v74.0`), or one release carrying both `-dev-` and `-pre-` ids, is
+   exit 2 — the engine does not guess an order.
+   Order: `REL-pre-1 < REL-pre-2 < ... < REL`, `REL-dev-G1 < REL-dev-G2 < ... < REL`, releases
+   numerically.
+4. **`NEXT_VER`**: from `REL` the decimal carry bump (every position except the leftmost is a single
+   digit `0..9`; adding 1 to the last position carries left through any `9`); from `REL-dev-G` the
+   carry of the owned group; from `REL-pre-N` the release `REL` itself.
 5. **`TAG`** is `--tag` when given, else `NEXT_TAG = <prefix><NEXT_VER>`. An existing tag is refused
-   with exit 1 — `tag <tag> already exists — refusing to reuse a version` (§11.4.151).
+   with exit 1 — `tag <tag> already exists — refusing to reuse a version` (§11.4.151). An explicit tag
+   inside the prefix must order after the newest tag, and a `REL-pre-K` must use the next number for
+   `REL` (1, or the highest existing plus 1) on a release not yet tagged; otherwise exit 2.
 6. **`--publish-only`** skips 4–5: `TAG` defaults to `CUR_TAG` and must exist locally.
 
 Worked carry examples (§11.4.151):
@@ -423,6 +434,8 @@ Worked carry examples (§11.4.151):
 | `v73.9` | `v74.0` |
 | `v9.9.9` | `v10.0.0` |
 | `v0.9.9` | `v1.0.0` |
+| `v74-pre-1` | `v74` |
+| `v73.9-dev-0.0.9` | `v73.9-dev-0.1.0` |
 
 A rollover is a carry, not a reset and not a skip: `0.0.9 → 0.1.0` is the immediate successor.
 

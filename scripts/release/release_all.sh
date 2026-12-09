@@ -176,40 +176,28 @@ if [ -z "$TAG_PREFIX" ]; then
     # no config: take the newest version-looking tag by COMMIT DATE and derive its prefix from it
     newest="$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags 2>/dev/null               | grep -E 'v[0-9]+\.[0-9]+' | head -1)"
     [ -n "$newest" ] || die 2 "no version tag (v<major>.<minor>) exists — cannot derive the next version; create one or pass --tag"
-    TAG_PREFIX="$(printf '%s' "$newest" | sed -E 's/(.*v)[0-9][0-9.]*$/\1/')"
+    TAG_PREFIX="$(printf '%s' "$newest" | sed -E 's/(.*v)[0-9][0-9.]*(-(dev|pre)-[0-9.]+)?$/\1/')"
 fi
 [ -n "$TAG_PREFIX" ] || die 2 "no TAG_PREFIX could be derived — set TAG_PREFIX in the release config"
-CUR_TAG="$(git tag -l "${TAG_PREFIX}[0-9]*" --sort=-v:refname 2>/dev/null | head -1)"
+# The version ids are ordered by ONE tool that knows the grammar (scripts/release/version_grammar.py):
+# REL, REL-dev-GROUP (§11.4.230(F.1)) and REL-pre-N (operator decision 2026-12-09). `git tag
+# --sort=-v:refname` cannot be used: it orders `v74-pre-1` AFTER `v74` (a longer string with the same prefix
+# sorts higher), so once v74 existed the pre-release would still read as the newest tag. Before this, a
+# newest `-pre-1` tag stopped every release with "does not carry the prefix" (exit 2) — the RED of
+# tests/release/test_release_pre_grammar.sh. A prefixed tag outside the grammar is IGNORED and every such
+# tag is printed (review finding F-A, 2026-12-09); grammar tags whose order is undecided (two spellings of
+# one id, -dev- and -pre- ids in one release) are still refused, never guessed (§11.4.6).
+VG_TOOL="$SCRIPT_DIR/version_grammar.py"
+[ -f "$VG_TOOL" ] || die 2 "the version tool $VG_TOOL is missing — refusing to order version ids without it"
+vg() { python3 "$VG_TOOL" "$@"; }
+_vg_err="$RUN_TMP/version_grammar.err"
+CUR_TAG="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg newest "$TAG_PREFIX" 2>"$_vg_err")" \
+    || die 2 "cannot derive the next version for prefix '${TAG_PREFIX}': $(sed -n 's/^refused: //p' "$_vg_err" | head -1)"
+while IFS= read -r _ign; do printf '  %s\n' "$_ign" >&2; done < <(grep '^ignored (not the version grammar): ' "$_vg_err")
 [ -n "$CUR_TAG" ] || die 2 "no tag matches prefix '${TAG_PREFIX}<version>' — cannot derive the next version"
 CUR_VER="${CUR_TAG#"$TAG_PREFIX"}"
-# A version may carry an owned pre-release group (§11.4.230(F.1)): `<release>-dev-<group>`. Rejecting that
-# shape with "does not carry the prefix" was a misleading cause — it DOES carry it; the suffix is the
-# difference — and bumping the whole string mangled it (`73.5-dev-0.0.3` -> `73.5.0.4`). Split, validate
-# each half, increment the owned half.
-VER_RELEASE="${CUR_VER%%-dev-*}"
-case "$CUR_VER" in *-dev-*) VER_DEV="${CUR_VER#*-dev-}" ;; *) VER_DEV="" ;; esac
-case "$VER_RELEASE" in
-    ''|*[!0-9.]*) die 2 "tag '$CUR_TAG' does not carry the prefix '$TAG_PREFIX<version>' — refusing to guess a version" ;;
-esac
-case "$VER_DEV" in
-    *[!0-9.]*) die 2 "tag '$CUR_TAG' has a -dev- group that is not dotted digits ('$VER_DEV') — refusing to guess a version" ;;
-esac
-
-# decimal carry: every position right of the first is a single digit; 9 carries left (§11.4.151)
-bump_version() {
-    printf '%s' "$1" | awk -F. '
-        { n=NF; for(i=1;i<=n;i++) d[i]=$i+0
-          i=n; d[i]++
-          while (i>1 && d[i]>=10) { d[i]=0; i--; d[i]++ }
-          out=d[1]; for(j=2;j<=n;j++) out=out "." d[j]
-          printf "%s", out }'
-}
-next_version_of() { # a version, with or without an owned -dev- group -> the next one
-    local ver="$1" rel dev
-    rel="${ver%%-dev-*}"
-    case "$ver" in *-dev-*) dev="${ver#*-dev-}" ;; *) dev="" ;; esac
-    if [ -n "$dev" ]; then printf '%s' "$rel-dev-$(bump_version "$dev")"
-    else printf '%s' "$(bump_version "$rel")"; fi
+next_version_of() { # a version id -> the next one (REL -> carry, REL-dev-G -> REL-dev-carry(G), REL-pre-N -> REL)
+    vg next "$1" 2>/dev/null
 }
 NEXT_VER="$(next_version_of "$CUR_VER")"
 [ -n "$NEXT_VER" ] || die 2 "could not compute the next version from '$CUR_VER'"
@@ -223,16 +211,21 @@ if [ "$PUBLISH_ONLY" -eq 1 ]; then
 else
     [ -z "$TAG" ] && TAG="$NEXT_TAG"
     git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die 1 "tag $TAG already exists — refusing to reuse a version (§11.4.151)"
+    # an explicit id inside this prefix must obey the grammar: never reused, never moved back, a pre-release
+    # number never skipped or reset, no -dev-/-pre- mix in one release line (version_grammar.py check-explicit)
+    git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg check-explicit "$TAG_PREFIX" "$TAG" 2>"$_vg_err" \
+        || die 2 "--tag $TAG refused: $(sed -n 's/^refused: //p' "$_vg_err" | head -1)"
 fi
 
 # The cycle opened after this release is the version AFTER the released one. Using NEXT_TAG here was a
 # real bug: when the released tag IS the derived next tag, the "development toward" line named the version
 # just released, and the handover phase then found that heading and did nothing.
 TAG_VER="${TAG#"$TAG_PREFIX"}"
-case "$TAG_VER" in
-    ''|*[!0-9.-]*) HANDOVER_VER="$NEXT_VER" ;;   # an explicit foreign tag: fall back to the derived next
-    *)              HANDOVER_VER="$(next_version_of "$TAG_VER")" ;;
-esac
+if [ "$TAG" != "$TAG_VER" ] && vg parse "$TAG_VER" >/dev/null 2>&1; then
+    HANDOVER_VER="$(next_version_of "$TAG_VER")"
+else
+    HANDOVER_VER="$NEXT_VER"   # an explicit foreign tag: fall back to the derived next
+fi
 HANDOVER_TAG="$TAG_PREFIX$HANDOVER_VER"
 
 # ---------------------------------------------------------------- targets
@@ -317,7 +310,7 @@ fi
 [ "${#T_SLOT[@]}" -gt 0 ] || die 2 "no release targets: no config TARGET rows and no remotes on a supported platform"
 
 # ---------------------------------------------------------------- tokens (§11.4.10 — names only)
-if [ -f "$HOME/api_keys.sh" ]; then
+if [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh" ]; then   # an unset HOME means no key file, never a crash
     set -a; . "$HOME/api_keys.sh" >/dev/null 2>&1 || true; set +a
     say "tokens sourced from ~/api_keys.sh by name"
 else
