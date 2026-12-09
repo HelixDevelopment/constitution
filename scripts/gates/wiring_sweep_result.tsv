@@ -6,7 +6,720 @@
 # satisfy a later one — that is the FR-021 staleness guarantee, and it is
 # the whole reason the value is recorded here rather than assumed.
 # Schema: <kind>\t<a>\t<b>\t<c>
-sweep-verdict	REFUSE	2026-12-07T17:29:04Z	unbound=65
-tree-fingerprint		gates=709	seams=0
-summary	seam-literal=17	data-dispatch=389	paired=236;deferred=2;retired=0
+sweep-verdict	REFUSE	2026-12-09T17:16:40Z	unbound=65
+tree-fingerprint	c468da7f41758392c34ba8210d02711e06dfb105bffce2aaf297eadb52a79693	gates=713	seams=11
+summary	seam-literal=17	data-dispatch=392	paired=237;deferred=2;retired=0
 # gate-token	gate-file	disposition	basis
+gate	CM-ACTION-PREFIX-SYSTEM-MUTATION-TEST	cm_action_prefix_system_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_action_prefix_system.sh
+gate	CM-ACTION-PREFIX-SYSTEM	cm_action_prefix_system.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-AF-INTEGRATION-STATUS-DOCS-MUTATION-TEST	cm_af_integration_status_docs_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_af_integration_status_docs.sh
+gate	CM-AF-INTEGRATION-STATUS-DOCS	cm_af_integration_status_docs.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-AGENT-EXTENSION-SURFACE-COMPLETE-MUTATION-TEST	cm_agent_extension_surface_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_agent_extension_surface_complete.sh
+gate	CM-AGENT-EXTENSION-SURFACE-COMPLETE	cm_agent_extension_surface_complete.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-AGENT-STACK-NO-FAIL-OPEN-MUTATION-TEST	cm_agent_stack_no_fail_open_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_agent_stack_no_fail_open.sh
+gate	CM-AGENT-STACK-NO-FAIL-OPEN	cm_agent_stack_no_fail_open.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-AGENT-TYPE-LABEL-MUTATION-TEST	cm_agent_type_label_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_agent_type_label.sh
+gate	CM-AGENT-TYPE-LABEL	cm_agent_type_label.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ANCHOR-BLOCK-INTEGRITY-MUTATION-TEST	cm_anchor_block_integrity_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_anchor_block_integrity.sh
+gate	CM-ANCHOR-BLOCK-INTEGRITY	cm_anchor_block_integrity.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANCHOR-DETECTS-TAIL-TRUNCATION-MUTATION-TEST	cm_anchor_detects_tail_truncation_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_anchor_detects_tail_truncation.sh
+gate	CM-ANCHOR-DETECTS-TAIL-TRUNCATION	cm_anchor_detects_tail_truncation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANCHOR-RECORD-COMPLETE-MUTATION-TEST	cm_anchor_record_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_anchor_record_complete.sh
+gate	CM-ANCHOR-RECORD-COMPLETE	cm_anchor_record_complete.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ANCHOR-SEAM-COVERAGE-MUTATION-TEST	cm_anchor_seam_coverage_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_anchor_seam_coverage.sh
+gate	CM-ANCHOR-SEAM-COVERAGE	cm_anchor_seam_coverage.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANTIMESS-CONTROL-DATA-PLANE-SPLIT-MUTATION-TEST	cm_antimess_control_data_plane_split_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_antimess_control_data_plane_split.sh
+gate	CM-ANTIMESS-CONTROL-DATA-PLANE-SPLIT	cm_antimess_control_data_plane_split.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANTIMESS-INVARIANT-CATALOGUE-MUTATION-TEST	cm_antimess_invariant_catalogue_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_antimess_invariant_catalogue.sh
+gate	CM-ANTIMESS-INVARIANT-CATALOGUE	cm_antimess_invariant_catalogue.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANTIMESS-LEVEL-TRIGGERED-LOOP-MUTATION-TEST	cm_antimess_level_triggered_loop_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_antimess_level_triggered_loop.sh
+gate	CM-ANTIMESS-LEVEL-TRIGGERED-LOOP	cm_antimess_level_triggered_loop.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANTIMESS-LOOP-IS-A-GUARD-MUTATION-TEST	cm_antimess_loop_is_a_guard_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_antimess_loop_is_a_guard.sh
+gate	CM-ANTIMESS-LOOP-IS-A-GUARD	cm_antimess_loop_is_a_guard.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANTIMESS-RECONCILE-OR-REFUSE-MUTATION-TEST	cm_antimess_reconcile_or_refuse_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_antimess_reconcile_or_refuse.sh
+gate	CM-ANTIMESS-RECONCILE-OR-REFUSE	cm_antimess_reconcile_or_refuse.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ANTIMESS-SAGA-FORWARD-NO-LOSS-MUTATION-TEST	cm_antimess_saga_forward_no_loss_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_antimess_saga_forward_no_loss.sh
+gate	CM-ANTIMESS-SAGA-FORWARD-NO-LOSS	cm_antimess_saga_forward_no_loss.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE-MUTATION-TEST	cm_architecture_diagram_present_accurate_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_architecture_diagram_present_accurate.sh
+gate	CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE	cm_architecture_diagram_present_accurate.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-BADGE-CLOSED-COLOR-VOCABULARY-MUTATION-TEST	cm_badge_closed_color_vocabulary_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_badge_closed_color_vocabulary.sh
+gate	CM-BADGE-CLOSED-COLOR-VOCABULARY	cm_badge_closed_color_vocabulary.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-BADGE-MACHINE-DERIVED-SOURCE-MUTATION-TEST	cm_badge_machine_derived_source_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_badge_machine_derived_source.sh
+gate	CM-BADGE-MACHINE-DERIVED-SOURCE	cm_badge_machine_derived_source.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-BADGE-SELF-VALIDATED-MUTATION-TEST	cm_badge_self_validated_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_badge_self_validated.sh
+gate	CM-BADGE-SELF-VALIDATED	cm_badge_self_validated.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-BINDING-DOC-IN-REPO-MUTATION-TEST	cm_binding_doc_in_repo_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_binding_doc_in_repo.sh
+gate	CM-BINDING-DOC-IN-REPO	cm_binding_doc_in_repo.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-BLOCKED-UNBLOCK-CHOICES-MUTATION-TEST	cm_blocked_unblock_choices_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_blocked_unblock_choices.sh
+gate	CM-BLOCKED-UNBLOCK-CHOICES	cm_blocked_unblock_choices.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-BRIDGE-LAYER-PRESENCE-MUTATION-TEST	cm_bridge_layer_presence_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_bridge_layer_presence.sh
+gate	CM-BRIDGE-LAYER-PRESENCE	cm_bridge_layer_presence.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-BUILD-ON-SOURCE-PROVEN-NOT-TEST-SIDE-MUTATION-TEST	cm_build_on_source_proven_not_test_side_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_build_on_source_proven_not_test_side.sh
+gate	CM-BUILD-ON-SOURCE-PROVEN-NOT-TEST-SIDE	cm_build_on_source_proven_not_test_side.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CANONICAL-MIRROR-BODY-LOCKSTEP-MUTATION-TEST	cm_canonical_mirror_body_lockstep_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_canonical_mirror_body_lockstep.sh
+gate	CM-CANONICAL-MIRROR-BODY-LOCKSTEP	cm_canonical_mirror_body_lockstep.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CANONICAL-ROOT-CLARITY-MUTATION-TEST	cm_canonical_root_clarity_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_canonical_root_clarity.sh
+gate	CM-CANONICAL-ROOT-CLARITY	cm_canonical_root_clarity.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CAPABILITY-MATRIX-PRESENT-AND-IN-SYNC-MUTATION-TEST	cm_capability_matrix_present_and_in_sync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_capability_matrix_present_and_in_sync.sh
+gate	CM-CAPABILITY-MATRIX-PRESENT-AND-IN-SYNC	cm_capability_matrix_present_and_in_sync.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CHAIN-ENTRY-UNION-RULE-MUTATION-TEST	cm_chain_entry_union_rule_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_chain_entry_union_rule.sh
+gate	CM-CHAIN-ENTRY-UNION-RULE	cm_chain_entry_union_rule.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CHAIN-INTEGRITY-DETECTS-ALTERATION-MUTATION-TEST	cm_chain_integrity_detects_alteration_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_chain_integrity_detects_alteration.sh
+gate	CM-CHAIN-INTEGRITY-DETECTS-ALTERATION	cm_chain_integrity_detects_alteration.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CLAIM-REALITY-LEDGER-COMPLETE-MUTATION-TEST	cm_claim_reality_ledger_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_claim_reality_ledger_complete.sh
+gate	CM-CLAIM-REALITY-LEDGER-COMPLETE	cm_claim_reality_ledger_complete.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CLI-AGENT-PLUGINS-WIRED-MUTATION-TEST	cm_cli_agent_plugins_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_cli_agent_plugins_wired.sh
+gate	CM-CLI-AGENT-PLUGINS-WIRED	cm_cli_agent_plugins_wired.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CLOSURE-MUTATION-TEST	cm_closure_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_closure.sh
+gate	CM-CLOSURE	cm_closure.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CLOSURE-VOCAB-TYPE-AWARE-MUTATION-TEST	cm_closure_vocab_type_aware_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_closure_vocab_type_aware.sh
+gate	CM-CLOSURE-VOCAB-TYPE-AWARE	cm_closure_vocab_type_aware.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CODEGRAPH-BULK-BY-BACKLOG-MUTATION-TEST	cm_codegraph_bulk_by_backlog_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_codegraph_bulk_by_backlog.sh
+gate	CM-CODEGRAPH-BULK-BY-BACKLOG	cm_codegraph_bulk_by_backlog.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CODEGRAPH-MCP-HEALTH-MUTATION-TEST	cm_codegraph_mcp_health_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_codegraph_mcp_health.sh
+gate	CM-CODEGRAPH-MCP-HEALTH	cm_codegraph_mcp_health.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CODEGRAPH-SINGLE-WRITER-MUTATION-TEST	cm_codegraph_single_writer_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_codegraph_single_writer.sh
+gate	CM-CODEGRAPH-SINGLE-WRITER	cm_codegraph_single_writer.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CODEGRAPH-WIRED-MUTATION-TEST	cm_codegraph_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_codegraph_wired.sh
+gate	CM-CODEGRAPH-WIRED	cm_codegraph_wired.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CODE-INDEX-AGENT-ACCESSIBLE-MUTATION-TEST	cm_code_index_agent_accessible_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_code_index_agent_accessible.sh
+gate	CM-CODE-INDEX-AGENT-ACCESSIBLE	cm_code_index_agent_accessible.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CODE-INDEX-COMPLETE-BEFORE-READY-MUTATION-TEST	cm_code_index_complete_before_ready_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_code_index_complete_before_ready.sh
+gate	CM-CODE-INDEX-COMPLETE-BEFORE-READY	cm_code_index_complete_before_ready.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CODE-RETRIEVAL-POLICY-MUTATION-TEST	cm_code_retrieval_policy_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_code_retrieval_policy.sh
+gate	CM-CODE-RETRIEVAL-POLICY	cm_code_retrieval_policy.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-COMMIT-DOCS-EXISTS-MUTATION-TEST	cm_commit_docs_exists_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_commit_docs_exists.sh
+gate	CM-COMMIT-DOCS-EXISTS	cm_commit_docs_exists.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COMMIT-PUSH-ALWAYS-UNBLOCKED-MUTATION-TEST	cm_commit_push_always_unblocked_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_commit_push_always_unblocked.sh
+gate	CM-COMMIT-PUSH-ALWAYS-UNBLOCKED	cm_commit_push_always_unblocked.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CONSTITUTION-AUTO-PROPAGATION-MUTATION-TEST	cm_constitution_auto_propagation_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_constitution_auto_propagation.sh
+gate	CM-CONSTITUTION-AUTO-PROPAGATION	cm_constitution_auto_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CONSTITUTION-EXTENSIONS-AUTO-WIRED-MUTATION-TEST	cm_constitution_extensions_auto_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_constitution_extensions_auto_wired.sh
+gate	CM-CONSTITUTION-EXTENSIONS-AUTO-WIRED	cm_constitution_extensions_auto_wired.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CONSTITUTION-INDEX-FRESH-MUTATION-TEST	cm_constitution_index_fresh_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_constitution_index_fresh.sh
+gate	CM-CONSTITUTION-INDEX-FRESH	cm_constitution_index_fresh.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CONSTITUTION-NEVER-ENABLES-LLMCTL-MUTATION-TEST	cm_constitution_never_enables_llmctl_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_constitution_never_enables_llmctl.sh
+gate	CM-CONSTITUTION-NEVER-ENABLES-LLMCTL	cm_constitution_never_enables_llmctl.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CONTINUATION-DOC-INSYNC-MUTATION-TEST	cm_continuation_doc_insync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_continuation_doc_insync.sh
+gate	CM-CONTINUATION-DOC-INSYNC	cm_continuation_doc_insync.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CONTINUUM-RESUME-ENGINE-PRESENT-MUTATION-TEST	cm_continuum_resume_engine_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_continuum_resume_engine_present.sh
+gate	CM-CONTINUUM-RESUME-ENGINE-PRESENT	cm_continuum_resume_engine_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CONTROL-NEEDLE-REQUIRED-MUTATION-TEST	cm_control_needle_required_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_control_needle_required.sh
+gate	CM-CONTROL-NEEDLE-REQUIRED	cm_control_needle_required.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CORE-SCRIPTS-PROJECT-LITERAL-FREE-MUTATION-TEST	cm_core_scripts_project_literal_free_mutation_test.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES-MUTATION-TEST	cm_correlation_id_threaded_across_boundaries_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_correlation_id_threaded_across_boundaries.sh
+gate	CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES	cm_correlation_id_threaded_across_boundaries.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-162-PROPAGATION-MUTATION-TEST	cm_covenant_114_162_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-162-PROPAGATION	cm_covenant_114_162_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-167-PROPAGATION-MUTATION-TEST	cm_covenant_114_167_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-167-PROPAGATION	cm_covenant_114_167_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-176-PROPAGATION-MUTATION-TEST	cm_covenant_114_176_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-176-PROPAGATION	cm_covenant_114_176_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-187-PROPAGATION-MUTATION-TEST	cm_covenant_114_187_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-187-PROPAGATION	cm_covenant_114_187_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-190-PROPAGATION-MUTATION-TEST	cm_covenant_114_190_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-190-PROPAGATION	cm_covenant_114_190_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-191-PROPAGATION-MUTATION-TEST	cm_covenant_114_191_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-191-PROPAGATION	cm_covenant_114_191_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-192-PROPAGATION-MUTATION-TEST	cm_covenant_114_192_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-192-PROPAGATION	cm_covenant_114_192_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-193-PROPAGATION-MUTATION-TEST	cm_covenant_114_193_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-193-PROPAGATION	cm_covenant_114_193_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-195-PROPAGATION-MUTATION-TEST	cm_covenant_114_195_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-195-PROPAGATION	cm_covenant_114_195_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-196-PROPAGATION-MUTATION-TEST	cm_covenant_114_196_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-196-PROPAGATION	cm_covenant_114_196_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-197-PROPAGATION-MUTATION-TEST	cm_covenant_114_197_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-197-PROPAGATION	cm_covenant_114_197_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-198-PROPAGATION-MUTATION-TEST	cm_covenant_114_198_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-198-PROPAGATION	cm_covenant_114_198_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-199-PROPAGATION-MUTATION-TEST	cm_covenant_114_199_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-199-PROPAGATION	cm_covenant_114_199_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-200-PROPAGATION-MUTATION-TEST	cm_covenant_114_200_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-200-PROPAGATION	cm_covenant_114_200_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-201-PROPAGATION-MUTATION-TEST	cm_covenant_114_201_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-201-PROPAGATION	cm_covenant_114_201_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-202-PROPAGATION-MUTATION-TEST	cm_covenant_114_202_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-202-PROPAGATION	cm_covenant_114_202_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-207-PROPAGATION-MUTATION-TEST	cm_covenant_114_207_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-207-PROPAGATION	cm_covenant_114_207_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-208-PROPAGATION-MUTATION-TEST	cm_covenant_114_208_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-208-PROPAGATION	cm_covenant_114_208_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-209-PROPAGATION-MUTATION-TEST	cm_covenant_114_209_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-209-PROPAGATION	cm_covenant_114_209_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-210-PROPAGATION-MUTATION-TEST	cm_covenant_114_210_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-210-PROPAGATION	cm_covenant_114_210_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-211-PROPAGATION-MUTATION-TEST	cm_covenant_114_211_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-211-PROPAGATION	cm_covenant_114_211_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-212-PROPAGATION-MUTATION-TEST	cm_covenant_114_212_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-212-PROPAGATION	cm_covenant_114_212_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-213-PROPAGATION-MUTATION-TEST	cm_covenant_114_213_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-213-PROPAGATION	cm_covenant_114_213_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-214-PROPAGATION-MUTATION-TEST	cm_covenant_114_214_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-214-PROPAGATION	cm_covenant_114_214_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-215-PROPAGATION-MUTATION-TEST	cm_covenant_114_215_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-215-PROPAGATION	cm_covenant_114_215_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-216-PROPAGATION-MUTATION-TEST	cm_covenant_114_216_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-216-PROPAGATION	cm_covenant_114_216_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-217-PROPAGATION-MUTATION-TEST	cm_covenant_114_217_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-217-PROPAGATION	cm_covenant_114_217_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-218-PROPAGATION-MUTATION-TEST	cm_covenant_114_218_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-218-PROPAGATION	cm_covenant_114_218_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-219-PROPAGATION-MUTATION-TEST	cm_covenant_114_219_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-219-PROPAGATION	cm_covenant_114_219_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-220-PROPAGATION-MUTATION-TEST	cm_covenant_114_220_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-220-PROPAGATION	cm_covenant_114_220_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-221-PROPAGATION-MUTATION-TEST	cm_covenant_114_221_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-221-PROPAGATION	cm_covenant_114_221_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-222-PROPAGATION-MUTATION-TEST	cm_covenant_114_222_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-222-PROPAGATION	cm_covenant_114_222_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-223-PROPAGATION-MUTATION-TEST	cm_covenant_114_223_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-223-PROPAGATION	cm_covenant_114_223_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-224-PROPAGATION-MUTATION-TEST	cm_covenant_114_224_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-224-PROPAGATION	cm_covenant_114_224_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-225-PROPAGATION-MUTATION-TEST	cm_covenant_114_225_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-225-PROPAGATION	cm_covenant_114_225_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-226-PROPAGATION-MUTATION-TEST	cm_covenant_114_226_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-226-PROPAGATION	cm_covenant_114_226_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-227-PROPAGATION-MUTATION-TEST	cm_covenant_114_227_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-227-PROPAGATION	cm_covenant_114_227_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-228-PROPAGATION-MUTATION-TEST	cm_covenant_114_228_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-228-PROPAGATION	cm_covenant_114_228_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-229-PROPAGATION-MUTATION-TEST	cm_covenant_114_229_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-229-PROPAGATION	cm_covenant_114_229_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-230-PROPAGATION-MUTATION-TEST	cm_covenant_114_230_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-230-PROPAGATION	cm_covenant_114_230_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-231-PROPAGATION-MUTATION-TEST	cm_covenant_114_231_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-231-PROPAGATION	cm_covenant_114_231_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-232-PROPAGATION-MUTATION-TEST	cm_covenant_114_232_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-232-PROPAGATION	cm_covenant_114_232_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-233-PROPAGATION-MUTATION-TEST	cm_covenant_114_233_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-233-PROPAGATION	cm_covenant_114_233_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-234-PROPAGATION-MUTATION-TEST	cm_covenant_114_234_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-234-PROPAGATION	cm_covenant_114_234_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-235-PROPAGATION-MUTATION-TEST	cm_covenant_114_235_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-235-PROPAGATION	cm_covenant_114_235_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-236-PROPAGATION-MUTATION-TEST	cm_covenant_114_236_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-236-PROPAGATION	cm_covenant_114_236_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-237-PROPAGATION-MUTATION-TEST	cm_covenant_114_237_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-237-PROPAGATION	cm_covenant_114_237_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-238-PROPAGATION-MUTATION-TEST	cm_covenant_114_238_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-238-PROPAGATION	cm_covenant_114_238_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-239-PROPAGATION-MUTATION-TEST	cm_covenant_114_239_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-239-PROPAGATION	cm_covenant_114_239_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-240-PROPAGATION-MUTATION-TEST	cm_covenant_114_240_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-240-PROPAGATION	cm_covenant_114_240_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-241-PROPAGATION-MUTATION-TEST	cm_covenant_114_241_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-241-PROPAGATION	cm_covenant_114_241_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-242-PROPAGATION-MUTATION-TEST	cm_covenant_114_242_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-242-PROPAGATION	cm_covenant_114_242_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-243-PROPAGATION-MUTATION-TEST	cm_covenant_114_243_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-243-PROPAGATION	cm_covenant_114_243_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-244-PROPAGATION-MUTATION-TEST	cm_covenant_114_244_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-244-PROPAGATION	cm_covenant_114_244_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-245-PROPAGATION-MUTATION-TEST	cm_covenant_114_245_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-245-PROPAGATION	cm_covenant_114_245_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-246-PROPAGATION-MUTATION-TEST	cm_covenant_114_246_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-246-PROPAGATION	cm_covenant_114_246_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-247-PROPAGATION-MUTATION-TEST	cm_covenant_114_247_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-247-PROPAGATION	cm_covenant_114_247_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-248-PROPAGATION-MUTATION-TEST	cm_covenant_114_248_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-248-PROPAGATION	cm_covenant_114_248_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-249-PROPAGATION-MUTATION-TEST	cm_covenant_114_249_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-249-PROPAGATION	cm_covenant_114_249_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-250-PROPAGATION-MUTATION-TEST	cm_covenant_114_250_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-250-PROPAGATION	cm_covenant_114_250_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-251-PROPAGATION-MUTATION-TEST	cm_covenant_114_251_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-251-PROPAGATION	cm_covenant_114_251_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-252-PROPAGATION-MUTATION-TEST	cm_covenant_114_252_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-252-PROPAGATION	cm_covenant_114_252_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-253-PROPAGATION-MUTATION-TEST	cm_covenant_114_253_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-253-PROPAGATION	cm_covenant_114_253_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-254-PROPAGATION-MUTATION-TEST	cm_covenant_114_254_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-254-PROPAGATION	cm_covenant_114_254_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-255-PROPAGATION-MUTATION-TEST	cm_covenant_114_255_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-255-PROPAGATION	cm_covenant_114_255_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-256-PROPAGATION-MUTATION-TEST	cm_covenant_114_256_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-256-PROPAGATION	cm_covenant_114_256_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-257-PROPAGATION-MUTATION-TEST	cm_covenant_114_257_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-257-PROPAGATION	cm_covenant_114_257_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-258-PROPAGATION-MUTATION-TEST	cm_covenant_114_258_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-258-PROPAGATION	cm_covenant_114_258_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-259-PROPAGATION-MUTATION-TEST	cm_covenant_114_259_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-259-PROPAGATION	cm_covenant_114_259_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-260-PROPAGATION-MUTATION-TEST	cm_covenant_114_260_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-260-PROPAGATION	cm_covenant_114_260_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-261-PROPAGATION-MUTATION-TEST	cm_covenant_114_261_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-261-PROPAGATION	cm_covenant_114_261_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-262-PROPAGATION-MUTATION-TEST	cm_covenant_114_262_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-262-PROPAGATION	cm_covenant_114_262_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-263-PROPAGATION-MUTATION-TEST	cm_covenant_114_263_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-263-PROPAGATION	cm_covenant_114_263_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-264-PROPAGATION-MUTATION-TEST	cm_covenant_114_264_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-264-PROPAGATION	cm_covenant_114_264_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-265-PROPAGATION-MUTATION-TEST	cm_covenant_114_265_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-265-PROPAGATION	cm_covenant_114_265_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-266-PROPAGATION-MUTATION-TEST	cm_covenant_114_266_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-266-PROPAGATION	cm_covenant_114_266_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-267-PROPAGATION-MUTATION-TEST	cm_covenant_114_267_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-267-PROPAGATION	cm_covenant_114_267_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-268-PROPAGATION-MUTATION-TEST	cm_covenant_114_268_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-268-PROPAGATION	cm_covenant_114_268_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-269-PROPAGATION-MUTATION-TEST	cm_covenant_114_269_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-269-PROPAGATION	cm_covenant_114_269_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-270-PROPAGATION-MUTATION-TEST	cm_covenant_114_270_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-270-PROPAGATION	cm_covenant_114_270_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-271-PROPAGATION-MUTATION-TEST	cm_covenant_114_271_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-271-PROPAGATION	cm_covenant_114_271_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-272-PROPAGATION-MUTATION-TEST	cm_covenant_114_272_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-272-PROPAGATION	cm_covenant_114_272_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-273-PROPAGATION-MUTATION-TEST	cm_covenant_114_273_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-273-PROPAGATION	cm_covenant_114_273_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-274-PROPAGATION-MUTATION-TEST	cm_covenant_114_274_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-274-PROPAGATION	cm_covenant_114_274_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-275-PROPAGATION-MUTATION-TEST	cm_covenant_114_275_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-275-PROPAGATION	cm_covenant_114_275_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-276-PROPAGATION-MUTATION-TEST	cm_covenant_114_276_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-276-PROPAGATION	cm_covenant_114_276_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-277-PROPAGATION-MUTATION-TEST	cm_covenant_114_277_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-277-PROPAGATION	cm_covenant_114_277_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-278-PROPAGATION-MUTATION-TEST	cm_covenant_114_278_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-278-PROPAGATION	cm_covenant_114_278_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-279-PROPAGATION-MUTATION-TEST	cm_covenant_114_279_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-279-PROPAGATION	cm_covenant_114_279_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-27-PROPAGATION-MUTATION-TEST	cm_covenant_114_27_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-27-PROPAGATION	cm_covenant_114_27_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-280-PROPAGATION-MUTATION-TEST	cm_covenant_114_280_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-280-PROPAGATION	cm_covenant_114_280_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-281-PROPAGATION-MUTATION-TEST	cm_covenant_114_281_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-281-PROPAGATION	cm_covenant_114_281_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-282-PROPAGATION-MUTATION-TEST	cm_covenant_114_282_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-282-PROPAGATION	cm_covenant_114_282_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-283-PROPAGATION-MUTATION-TEST	cm_covenant_114_283_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-283-PROPAGATION	cm_covenant_114_283_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-284-PROPAGATION-MUTATION-TEST	cm_covenant_114_284_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-284-PROPAGATION	cm_covenant_114_284_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-285-PROPAGATION-MUTATION-TEST	cm_covenant_114_285_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-285-PROPAGATION	cm_covenant_114_285_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-286-PROPAGATION-MUTATION-TEST	cm_covenant_114_286_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-286-PROPAGATION	cm_covenant_114_286_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-287-PROPAGATION-MUTATION-TEST	cm_covenant_114_287_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-287-PROPAGATION	cm_covenant_114_287_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-288-PROPAGATION-MUTATION-TEST	cm_covenant_114_288_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-288-PROPAGATION	cm_covenant_114_288_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-289-PROPAGATION-MUTATION-TEST	cm_covenant_114_289_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-289-PROPAGATION	cm_covenant_114_289_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-290-PROPAGATION-MUTATION-TEST	cm_covenant_114_290_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-290-PROPAGATION	cm_covenant_114_290_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-291-PROPAGATION-MUTATION-TEST	cm_covenant_114_291_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-291-PROPAGATION	cm_covenant_114_291_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-292-PROPAGATION-MUTATION-TEST	cm_covenant_114_292_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-292-PROPAGATION	cm_covenant_114_292_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-293-PROPAGATION-MUTATION-TEST	cm_covenant_114_293_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-293-PROPAGATION	cm_covenant_114_293_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-294-PROPAGATION-MUTATION-TEST	cm_covenant_114_294_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-294-PROPAGATION	cm_covenant_114_294_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-295-PROPAGATION-MUTATION-TEST	cm_covenant_114_295_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-295-PROPAGATION	cm_covenant_114_295_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-296-PROPAGATION-MUTATION-TEST	cm_covenant_114_296_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-296-PROPAGATION	cm_covenant_114_296_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-297-PROPAGATION-MUTATION-TEST	cm_covenant_114_297_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-297-PROPAGATION	cm_covenant_114_297_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-298-PROPAGATION-MUTATION-TEST	cm_covenant_114_298_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-298-PROPAGATION	cm_covenant_114_298_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-299-PROPAGATION-MUTATION-TEST	cm_covenant_114_299_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-299-PROPAGATION	cm_covenant_114_299_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-300-PROPAGATION-MUTATION-TEST	cm_covenant_114_300_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-300-PROPAGATION	cm_covenant_114_300_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-301-PROPAGATION-MUTATION-TEST	cm_covenant_114_301_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-301-PROPAGATION	cm_covenant_114_301_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-302-PROPAGATION-MUTATION-TEST	cm_covenant_114_302_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-302-PROPAGATION	cm_covenant_114_302_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-303-PROPAGATION-MUTATION-TEST	cm_covenant_114_303_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-303-PROPAGATION	cm_covenant_114_303_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-304-PROPAGATION-MUTATION-TEST	cm_covenant_114_304_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-304-PROPAGATION	cm_covenant_114_304_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-305-PROPAGATION-MUTATION-TEST	cm_covenant_114_305_propagation_mutation_test.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-114-305-PROPAGATION	cm_covenant_114_305_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-COVENANT-12-9-PROPAGATION-MUTATION-TEST	cm_covenant_12_9_propagation_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_covenant_12_9_propagation.sh
+gate	CM-COVENANT-12-9-PROPAGATION	cm_covenant_12_9_propagation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CRASH-FREE-RELEASE-GATE-MUTATION-TEST	cm_crash_free_release_gate_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_crash_free_release_gate.sh
+gate	CM-CRASH-FREE-RELEASE-GATE	cm_crash_free_release_gate.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-CUTTING-EDGE-POSTURE-ALWAYS-ON-MUTATION-TEST	cm_cutting_edge_posture_always_on_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_cutting_edge_posture_always_on.sh
+gate	CM-CUTTING-EDGE-POSTURE-ALWAYS-ON	cm_cutting_edge_posture_always_on.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DANGEROUS-COMBINATION-FAIL-CLOSED-MUTATION-TEST	cm_dangerous_combination_fail_closed_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_dangerous_combination_fail_closed.sh
+gate	CM-DANGEROUS-COMBINATION-FAIL-CLOSED	cm_dangerous_combination_fail_closed.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-DATAFLOW-DIAGRAM-PER-SERVICE-MUTATION-TEST	cm_dataflow_diagram_per_service_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_dataflow_diagram_per_service.sh
+gate	CM-DATAFLOW-DIAGRAM-PER-SERVICE	cm_dataflow_diagram_per_service.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DECISIONS-OVERRIDE-VALID-MUTATION-TEST	cm_decisions_override_valid_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_decisions_override_valid.sh
+gate	CM-DECISIONS-OVERRIDE-VALID	cm_decisions_override_valid.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-DECISIONS-WIZARD-SAFETY-MUTATION-TEST	cm_decisions_wizard_safety_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_decisions_wizard_safety.sh
+gate	CM-DECISIONS-WIZARD-SAFETY	cm_decisions_wizard_safety.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DEDICATED-HOOK-VALIDATION-SCRIPT-MUTATION-TEST	cm_dedicated_hook_validation_script_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_dedicated_hook_validation_script.sh
+gate	CM-DEDICATED-HOOK-VALIDATION-SCRIPT	cm_dedicated_hook_validation_script.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DEPENDENCY-ADOPTION-ADMITTED-MUTATION-TEST	cm_dependency_adoption_admitted_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_dependency_adoption_admitted.sh
+gate	CM-DEPENDENCY-ADOPTION-ADMITTED	cm_dependency_adoption_admitted.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DEPENDENCY-POINTER-PREFLIGHT-FAIL-CLOSED-MUTATION-TEST	cm_dependency_pointer_preflight_fail_closed_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_dependency_pointer_preflight_fail_closed.sh
+gate	CM-DEPENDENCY-POINTER-PREFLIGHT-FAIL-CLOSED	cm_dependency_pointer_preflight_fail_closed.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DEPENDENCY-REGISTER-VERDICTS-MUTATION-TEST	cm_dependency_register_verdicts_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_dependency_register_verdicts.sh
+gate	CM-DEPENDENCY-REGISTER-VERDICTS	cm_dependency_register_verdicts.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-DESIGN-DOC-PROVENANCE-MARKERS-MUTATION-TEST	cm_design_doc_provenance_markers_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_design_doc_provenance_markers.sh
+gate	CM-DESIGN-DOC-PROVENANCE-MARKERS	cm_design_doc_provenance_markers.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DEVICE-LOCK-DEADLOCK-FREE-MUTATION-TEST	cm_device_lock_deadlock_free_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_device_lock_deadlock_free.sh
+gate	CM-DEVICE-LOCK-DEADLOCK-FREE	cm_device_lock_deadlock_free.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DIAGRAM-EMBEDDED-NOT-ORPHAN-MUTATION-TEST	cm_diagram_embedded_not_orphan_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_diagram_embedded_not_orphan.sh
+gate	CM-DIAGRAM-EMBEDDED-NOT-ORPHAN	cm_diagram_embedded_not_orphan.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-DISCOVERY-CHANNEL-RECORD-COMPLETE-MUTATION-TEST	cm_discovery_channel_record_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_discovery_channel_record_complete.sh
+gate	CM-DISCOVERY-CHANNEL-RECORD-COMPLETE	cm_discovery_channel_record_complete.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DOC-COLOR-GROUPING-DISCIPLINE-MUTATION-TEST	cm_doc_color_grouping_discipline_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_doc_color_grouping_discipline.sh
+gate	CM-DOC-COLOR-GROUPING-DISCIPLINE	cm_doc_color_grouping_discipline.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DOC-INTEGRITY-VALIDATION-MUTATION-TEST	cm_doc_integrity_validation_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_doc_integrity_validation.sh
+gate	CM-DOC-INTEGRITY-VALIDATION	cm_doc_integrity_validation.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DOC-REACHABILITY-MUTATION-TEST	cm_doc_reachability_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_doc_reachability.sh
+gate	CM-DOC-REACHABILITY	cm_doc_reachability.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-DOC-REVISION-HEADER-PRESENT-MUTATION-TEST	cm_doc_revision_header_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_doc_revision_header_present.sh
+gate	CM-DOC-REVISION-HEADER-PRESENT	cm_doc_revision_header_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-DOCS-COMPOSITE-SYNC-MUTATION-TEST	cm_docs_composite_sync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_docs_composite_sync.sh
+gate	CM-DOCS-COMPOSITE-SYNC	cm_docs_composite_sync.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ESCAPE-RATCHET-MUTATION-TEST	cm_escape_ratchet_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_escape_ratchet.sh
+gate	CM-ESCAPE-RATCHET-SELFTEST	cm_escape_ratchet_selftest.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ESCAPE-RATCHET	cm_escape_ratchet.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-EVERY-FINDING-CLOSED-OR-TRACKED-MUTATION-TEST	cm_every_finding_closed_or_tracked_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_every_finding_closed_or_tracked.sh
+gate	CM-EVERY-FINDING-CLOSED-OR-TRACKED	cm_every_finding_closed_or_tracked.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-EVIDENCE-ANALYZER-SELF-VALIDATED-MUTATION-TEST	cm_evidence_analyzer_self_validated_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_evidence_analyzer_self_validated.sh
+gate	CM-EVIDENCE-ANALYZER-SELF-VALIDATED	cm_evidence_analyzer_self_validated.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-EVIDENCE-RECORDER-RECONCILED-MUTATION-TEST	cm_evidence_recorder_reconciled_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_evidence_recorder_reconciled.sh
+gate	CM-EVIDENCE-RECORDER-RECONCILED	cm_evidence_recorder_reconciled.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-EVIDENCE-RECORD-FIELD-SET-COMPLETE-MUTATION-TEST	cm_evidence_record_field_set_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_evidence_record_field_set_complete.sh
+gate	CM-EVIDENCE-RECORD-FIELD-SET-COMPLETE	cm_evidence_record_field_set_complete.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-EXPORTED-DOC-VISUALLY-VALIDATED-MUTATION-TEST	cm_exported_doc_visually_validated_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_exported_doc_visually_validated.sh
+gate	CM-EXPORTED-DOC-VISUALLY-VALIDATED	cm_exported_doc_visually_validated.sh	DEFERRED-REGISTERED	registered owed debt in gate_ledger_deferrals.tsv
+gate	CM-EXTENSION-CATALOG-DOCUMENTED-MUTATION-TEST	cm_extension_catalog_documented_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_extension_catalog_documented.sh
+gate	CM-EXTENSION-CATALOG-DOCUMENTED	cm_extension_catalog_documented.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-EXTENSION-DECLARATION-COMPLETE-MUTATION-TEST	cm_extension_declaration_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_extension_declaration_complete.sh
+gate	CM-EXTENSION-DECLARATION-COMPLETE	cm_extension_declaration_complete.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-EXTRACTED-TOOL-DOCUMENTED-AND-TESTED-MUTATION-TEST	cm_extracted_tool_documented_and_tested_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_extracted_tool_documented_and_tested.sh
+gate	CM-EXTRACTED-TOOL-DOCUMENTED-AND-TESTED	cm_extracted_tool_documented_and_tested.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-FAQ-FROM-REAL-QUESTIONS-MUTATION-TEST	cm_faq_from_real_questions_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_faq_from_real_questions.sh
+gate	CM-FAQ-FROM-REAL-QUESTIONS	cm_faq_from_real_questions.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-FEATURE-DIRECTIVE-MUTATION-TEST	cm_feature_directive_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_feature_directive.sh
+gate	CM-FEATURE-DIRECTIVE	cm_feature_directive.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-FIREBASE-REVIEW-CADENCE-MUTATION-TEST	cm_firebase_review_cadence_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_firebase_review_cadence.sh
+gate	CM-FIREBASE-REVIEW-CADENCE	cm_firebase_review_cadence.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-FIRST-REFUSAL-OBSERVED-MUTATION-TEST	cm_first_refusal_observed_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_first_refusal_observed.sh
+gate	CM-FIRST-REFUSAL-OBSERVED	cm_first_refusal_observed.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-FIXED-COLUMN-ALIGNMENT-MUTATION-TEST	cm_fixed_column_alignment_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_fixed_column_alignment.sh
+gate	CM-FIXED-COLUMN-ALIGNMENT	cm_fixed_column_alignment.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-FIXED-SUMMARY-SYNC-MUTATION-TEST	cm_fixed_summary_sync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_fixed_summary_sync.sh
+gate	CM-FIXED-SUMMARY-SYNC	cm_fixed_summary_sync.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-FLAKY-TEST-QUARANTINE-WIRED-MUTATION-TEST	cm_flaky_test_quarantine_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_flaky_test_quarantine_wired.sh
+gate	CM-FLAKY-TEST-QUARANTINE-WIRED	cm_flaky_test_quarantine_wired.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-FULL-SUITE-MANIFEST-COMPLETE-MUTATION-TEST	cm_full_suite_manifest_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_full_suite_manifest_complete.sh
+gate	CM-FULL-SUITE-MANIFEST-COMPLETE	cm_full_suite_manifest_complete.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-GATE-ENV-READS-ALLOWLISTED-MUTATION-TEST	cm_gate_env_reads_allowlisted_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_gate_env_reads_allowlisted.sh
+gate	CM-GATE-ENV-READS-ALLOWLISTED	cm_gate_env_reads_allowlisted.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-GATE-LEDGER-RATCHET-MUTATION-TEST	cm_gate_ledger_ratchet_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_gate_ledger_ratchet.sh
+gate	CM-GATE-LEDGER-RATCHET	cm_gate_ledger_ratchet.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-GATE-MUTATION-CLASS-MUTATION-TEST	cm_gate_mutation_class_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_gate_mutation_class.sh
+gate	CM-GATE-MUTATION-CLASS	cm_gate_mutation_class.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-GATE-RECONCILED-NOT-FAKE-PASSED-MUTATION-TEST	cm_gate_reconciled_not_fake_passed_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_gate_reconciled_not_fake_passed.sh
+gate	CM-GATE-RECONCILED-NOT-FAKE-PASSED	cm_gate_reconciled_not_fake_passed.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GEMINI-MD-LOCKSTEP-MUTATION-TEST	cm_gemini_md_lockstep_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_gemini_md_lockstep.sh
+gate	CM-GEMINI-MD-LOCKSTEP	cm_gemini_md_lockstep.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GENERATED-ARTIFACTS-SINGLE-WRITER-MUTATION-TEST	cm_generated_artifacts_single_writer_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_generated_artifacts_single_writer.sh
+gate	CM-GENERATED-ARTIFACTS-SINGLE-WRITER	cm_generated_artifacts_single_writer.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GEO-SUBSTITUTE-ANCHOR-WIRED-MUTATION-TEST	cm_geo_substitute_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_geo_substitute_anchor_wired.sh
+gate	CM-GEO-SUBSTITUTE-ANCHOR-WIRED	cm_geo_substitute_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-GIT-HOOKS-INSTALLED-MUTATION-TEST	cm_git_hooks_installed_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_git_hooks_installed.sh
+gate	CM-GIT-HOOKS-INSTALLED	cm_git_hooks_installed.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-GIT-HOOKS-INSTALL-SCRIPT-MUTATION-TEST	cm_git_hooks_install_script_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_git_hooks_install_script.sh
+gate	CM-GIT-HOOKS-INSTALL-SCRIPT	cm_git_hooks_install_script.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GIT-HOOKS-SOURCE-DIR-MUTATION-TEST	cm_git_hooks_source_dir_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_git_hooks_source_dir.sh
+gate	CM-GIT-HOOKS-SOURCE-DIR	cm_git_hooks_source_dir.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED-MUTATION-TEST	cm_github_issues_source_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_github_issues_source_anchor_wired.sh
+gate	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED	cm_github_issues_source_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-GITIGNORE-PRECOMMIT-AUDIT-MUTATION-TEST	cm_gitignore_precommit_audit_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_gitignore_precommit_audit.sh
+gate	CM-GITIGNORE-PRECOMMIT-AUDIT	cm_gitignore_precommit_audit.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GITLINK-ON-REMOTE-MUTATION-TEST	cm_gitlink_on_remote_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_gitlink_on_remote.sh
+gate	CM-GITLINK-ON-REMOTE	cm_gitlink_on_remote.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GUARD-CLASS-P-NOT-OVERRIDABLE-MUTATION-TEST	cm_guard_class_p_not_overridable_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_guard_class_p_not_overridable.sh
+gate	CM-GUARD-CLASS-P-NOT-OVERRIDABLE	cm_guard_class_p_not_overridable.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GUARD-VERDICT-MACHINE-WRITTEN-MUTATION-TEST	cm_guard_verdict_machine_written_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_guard_verdict_machine_written.sh
+gate	CM-GUARD-VERDICT-MACHINE-WRITTEN	cm_guard_verdict_machine_written.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-GUIDE-PER-USER-WORKFLOW-MUTATION-TEST	cm_guide_per_user_workflow_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_guide_per_user_workflow.sh
+gate	CM-GUIDE-PER-USER-WORKFLOW	cm_guide_per_user_workflow.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-HANDOFF-RESUMPTION-PROMPT-PRESENT-MUTATION-TEST	cm_handoff_resumption_prompt_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_handoff_resumption_prompt_present.sh
+gate	CM-HANDOFF-RESUMPTION-PROMPT-PRESENT	cm_handoff_resumption_prompt_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-HEALTHCHECK-COVERS-SERVED-PORTS-MUTATION-TEST	cm_healthcheck_covers_served_ports_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_healthcheck_covers_served_ports.sh
+gate	CM-HEALTHCHECK-COVERS-SERVED-PORTS	cm_healthcheck_covers_served_ports.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-HELIX-DEPS-MANIFEST-PRESENT-MUTATION-TEST	cm_helix_deps_manifest_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_helix_deps_manifest_present.sh
+gate	CM-HELIX-DEPS-MANIFEST-PRESENT	cm_helix_deps_manifest_present.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-HELIX-DEPS-REF-MATCHES-GITLINK-MUTATION-TEST	cm_helix_deps_ref_matches_gitlink_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_helix_deps_ref_matches_gitlink.sh
+gate	CM-HELIX-DEPS-REF-MATCHES-GITLINK	cm_helix_deps_ref_matches_gitlink.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-HOOKS-NEVER-BLOCK-PUSH-MUTATION-TEST	cm_hooks_never_block_push_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_hooks_never_block_push.sh
+gate	CM-HOOKS-NEVER-BLOCK-PUSH	cm_hooks_never_block_push.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-HUB-ENGINE-NO-OWNORG-NESTING-MUTATION-TEST	cm_hub_engine_no_ownorg_nesting_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_hub_engine_no_ownorg_nesting.sh
+gate	CM-HUB-ENGINE-NO-OWNORG-NESTING	cm_hub_engine_no_ownorg_nesting.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-HUMAN-READABLE-DESCRIPTION-MUTATION-TEST	cm_human_readable_description_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_human_readable_description.sh
+gate	CM-HUMAN-READABLE-DESCRIPTION	cm_human_readable_description.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-IDEMPOTENCY-DB-LEVEL-UNIQUE-GUARD-MUTATION-TEST	cm_idempotency_db_level_unique_guard_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_idempotency_db_level_unique_guard.sh
+gate	CM-IDEMPOTENCY-DB-LEVEL-UNIQUE-GUARD	cm_idempotency_db_level_unique_guard.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-INSTALLER-NO-PUSH-NO-FORCE-MUTATION-TEST	cm_installer_no_push_no_force_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_installer_no_push_no_force.sh
+gate	CM-INSTALLER-NO-PUSH-NO-FORCE	cm_installer_no_push_no_force.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-INSTALLER-SCRIPT-MODES-MUTATION-TEST	cm_installer_script_modes_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_installer_script_modes.sh
+gate	CM-INSTALLER-SCRIPT-MODES	cm_installer_script_modes.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-INSTALLER-SNIPPETS-CONSISTENT-MUTATION-TEST	cm_installer_snippets_consistent_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_installer_snippets_consistent.sh
+gate	CM-INSTALLER-SNIPPETS-CONSISTENT	cm_installer_snippets_consistent.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-INSTALLER-TRUNCATION-SAFE-MUTATION-TEST	cm_installer_truncation_safe_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_installer_truncation_safe.sh
+gate	CM-INSTALLER-TRUNCATION-SAFE	cm_installer_truncation_safe.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-INSTALL-UPSTREAMS-ON-CLONE-MUTATION-TEST	cm_install_upstreams_on_clone_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_install_upstreams_on_clone.sh
+gate	CM-INSTALL-UPSTREAMS-ON-CLONE	cm_install_upstreams_on_clone.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-INSTRUMENT-TRAP-SCAN-MUTATION-TEST	cm_instrument_trap_scan_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_instrument_trap_scan.sh
+gate	CM-INSTRUMENT-TRAP-SCAN	cm_instrument_trap_scan.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ISSUES-SUMMARY-SYNC-MUTATION-TEST	cm_issues_summary_sync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_issues_summary_sync.sh
+gate	CM-ISSUES-SUMMARY-SYNC	cm_issues_summary_sync.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ISSUES-SYNC-PIPELINE-PROOF-MUTATION-TEST	cm_issues_sync_pipeline_proof_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_issues_sync_pipeline_proof.sh
+gate	CM-ISSUES-SYNC-PIPELINE-PROOF	cm_issues_sync_pipeline_proof.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ISSUE-SYNC-TEMPLATE-DEFAULT-OFF-MUTATION-TEST	cm_issue_sync_template_default_off_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_issue_sync_template_default_off.sh
+gate	CM-ISSUE-SYNC-TEMPLATE-DEFAULT-OFF	cm_issue_sync_template_default_off.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ISSUE-SYNC-VERIFIER-PROOF-MUTATION-TEST	cm_issue_sync_verifier_proof_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_issue_sync_verifier_proof.sh
+gate	CM-ISSUE-SYNC-VERIFIER-PROOF	cm_issue_sync_verifier_proof.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ITEM-INTEGRITY-STATUS-TYPE-ID-MUTATION-TEST	cm_item_integrity_status_type_id_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_item_integrity_status_type_id.sh
+gate	CM-ITEM-INTEGRITY-STATUS-TYPE-ID	cm_item_integrity_status_type_id.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ITEM-OBSOLETE-DETAILS-MUTATION-TEST	cm_item_obsolete_details_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_item_obsolete_details.sh
+gate	CM-ITEM-OBSOLETE-DETAILS	cm_item_obsolete_details.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ITEM-OPERATOR-BLOCKED-DETAILS-MUTATION-TEST	cm_item_operator_blocked_details_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_item_operator_blocked_details.sh
+gate	CM-ITEM-OPERATOR-BLOCKED-DETAILS	cm_item_operator_blocked_details.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ITEM-REOPENED-DETAILS-MUTATION-TEST	cm_item_reopened_details_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_item_reopened_details.sh
+gate	CM-ITEM-REOPENED-DETAILS	cm_item_reopened_details.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ITEM-TYPE-TRACKING-MUTATION-TEST	cm_item_type_tracking_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_item_type_tracking.sh
+gate	CM-ITEM-TYPE-TRACKING	cm_item_type_tracking.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-JEV-BOOTSTRAP-IDEMPOTENT-MUTATION-TEST	cm_jev_bootstrap_idempotent_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_jev_bootstrap_idempotent.sh
+gate	CM-JEV-BOOTSTRAP-IDEMPOTENT	cm_jev_bootstrap_idempotent.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-JEV-DETECTION-MUTATION-TEST	cm_jev_detection_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_jev_detection.sh
+gate	CM-JEV-DETECTION	cm_jev_detection.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-JEV-TOKEN-REDUCTION-MUTATION-TEST	cm_jev_token_reduction_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_jev_token_reduction.sh
+gate	CM-JEV-TOKEN-REDUCTION	cm_jev_token_reduction.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-JEV-WIRING-MUTATION-TEST	cm_jev_wiring_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_jev_wiring.sh
+gate	CM-JEV-WIRING	cm_jev_wiring.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-KILLPG-PGID-GUARD-MUTATION-TEST	cm_killpg_pgid_guard_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_killpg_pgid_guard.sh
+gate	CM-KILLPG-PGID-GUARD-SCOPE-SELFTEST	cm_killpg_pgid_guard_scope_selftest.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-KILLPG-PGID-GUARD	cm_killpg_pgid_guard.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-LABEL-SYNC-ADAPTERS-MUTATION-TEST	cm_label_sync_adapters_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_label_sync_adapters.sh
+gate	CM-LABEL-SYNC-ADAPTERS	cm_label_sync_adapters.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-LABEL-SYNC-CORE-MUTATION-TEST	cm_label_sync_core_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_label_sync_core.sh
+gate	CM-LABEL-SYNC-CORE	cm_label_sync_core.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-LABEL-SYNC-HOOKS-MUTATION-TEST	cm_label_sync_hooks_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_label_sync_hooks.sh
+gate	CM-LABEL-SYNC-HOOKS	cm_label_sync_hooks.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-LABEL-SYNC-MCP-MUTATION-TEST	cm_label_sync_mcp_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_label_sync_mcp.sh
+gate	CM-LABEL-SYNC-MCP	cm_label_sync_mcp.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-LABEL-SYNC-RENDER-MUTATION-TEST	cm_label_sync_render_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_label_sync_render.sh
+gate	CM-LABEL-SYNC-RENDER	cm_label_sync_render.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-LEDGER-ROW-TYPED-FROM-CLOSED-VOCABULARY-MUTATION-TEST	cm_ledger_row_typed_from_closed_vocabulary_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_ledger_row_typed_from_closed_vocabulary.sh
+gate	CM-LEDGER-ROW-TYPED-FROM-CLOSED-VOCABULARY	cm_ledger_row_typed_from_closed_vocabulary.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-LIVE-EVIDENCE-HAS-REAL-TARGET-FIELDS-MUTATION-TEST	cm_live_evidence_has_real_target_fields_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_live_evidence_has_real_target_fields.sh
+gate	CM-LIVE-EVIDENCE-HAS-REAL-TARGET-FIELDS	cm_live_evidence_has_real_target_fields.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-LLMCTL-ONLY-ACQUISITION-MUTATION-TEST	cm_llmctl_only_acquisition_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_llmctl_only_acquisition.sh
+gate	CM-LLMCTL-ONLY-ACQUISITION	cm_llmctl_only_acquisition.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-LLMCTL-SUBMODULE-NONRECURSIVE-MUTATION-TEST	cm_llmctl_submodule_nonrecursive_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_llmctl_submodule_nonrecursive.sh
+gate	CM-LLMCTL-SUBMODULE-NONRECURSIVE	cm_llmctl_submodule_nonrecursive.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-LUMEN-SCOPED-FRESH-MUTATION-TEST	cm_lumen_scoped_fresh_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_lumen_scoped_fresh.sh
+gate	CM-LUMEN-SCOPED-FRESH	cm_lumen_scoped_fresh.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MACHINE-EVIDENCE-AT-EVERY-GATE-MUTATION-TEST	cm_machine_evidence_at_every_gate_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_machine_evidence_at_every_gate.sh
+gate	CM-MACHINE-EVIDENCE-AT-EVERY-GATE	cm_machine_evidence_at_every_gate.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MANDATORY-HELIXTRANSLATE-PIPELINE-MUTATION-TEST	cm_mandatory_helixtranslate_pipeline_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_mandatory_helixtranslate_pipeline.sh
+gate	CM-MANDATORY-HELIXTRANSLATE-PIPELINE	cm_mandatory_helixtranslate_pipeline.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MANDATORY-TRANSLATION-REVIEW-MUTATION-TEST	cm_mandatory_translation_review_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_mandatory_translation_review.sh
+gate	CM-MANDATORY-TRANSLATION-REVIEW	cm_mandatory_translation_review.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MECHANISM-OBSERVED-REFUSING-MUTATION-TEST	cm_mechanism_observed_refusing_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_mechanism_observed_refusing.sh
+gate	CM-MECHANISM-OBSERVED-REFUSING	cm_mechanism_observed_refusing.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-MERMAID-RENDERS-MUTATION-TEST	cm_mermaid_renders_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_mermaid_renders.sh
+gate	CM-MERMAID-RENDERS	cm_mermaid_renders.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-MULTITRACK-AUTOINSTALL-WIRED-MUTATION-TEST	cm_multitrack_autoinstall_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_multitrack_autoinstall_wired.sh
+gate	CM-MULTITRACK-AUTOINSTALL-WIRED	cm_multitrack_autoinstall_wired.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MULTITRACK-BIND-ON-START-MUTATION-TEST	cm_multitrack_bind_on_start_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_multitrack_bind_on_start.sh
+gate	CM-MULTITRACK-BIND-ON-START	cm_multitrack_bind_on_start.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MULTITRACK-BOOTSTRAP-IDEMPOTENT-MUTATION-TEST	cm_multitrack_bootstrap_idempotent_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_multitrack_bootstrap_idempotent.sh
+gate	CM-MULTITRACK-BOOTSTRAP-IDEMPOTENT	cm_multitrack_bootstrap_idempotent.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MULTITRACK-ENGINE-IN-CONSTITUTION-MUTATION-TEST	cm_multitrack_engine_in_constitution_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_multitrack_engine_in_constitution.sh
+gate	CM-MULTITRACK-ENGINE-IN-CONSTITUTION	cm_multitrack_engine_in_constitution.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MULTITRACK-FALLBACK-MONITOR-MUTATION-TEST	cm_multitrack_fallback_monitor_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_multitrack_fallback_monitor.sh
+gate	CM-MULTITRACK-FALLBACK-MONITOR	cm_multitrack_fallback_monitor.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MULTITRACK-HEADLESS-SPAWN-MUTATION-TEST	cm_multitrack_headless_spawn_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_multitrack_headless_spawn.sh
+gate	CM-MULTITRACK-HEADLESS-SPAWN	cm_multitrack_headless_spawn.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MULTITRACK-RULER-SUPERVISOR-MUTATION-TEST	cm_multitrack_ruler_supervisor_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_multitrack_ruler_supervisor.sh
+gate	CM-MULTITRACK-RULER-SUPERVISOR	cm_multitrack_ruler_supervisor.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-MUTATION-SCORE-ON-DIFF-MUTATION-TEST	cm_mutation_score_on_diff_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_mutation_score_on_diff.sh
+gate	CM-MUTATION-SCORE-ON-DIFF	cm_mutation_score_on_diff.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-NO-ACTIVE-CI-MUTATION-TEST	cm_no_active_ci_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_no_active_ci.sh
+gate	CM-NO-ACTIVE-CI	cm_no_active_ci.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-NO-BYTE-IDENTICAL-FORK-MUTATION-TEST	cm_no_byte_identical_fork_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_no_byte_identical_fork.sh
+gate	CM-NO-BYTE-IDENTICAL-FORK	cm_no_byte_identical_fork.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-NO-FORCE-PUSH-ABSOLUTE-MUTATION-TEST	cm_no_force_push_absolute_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_no_force_push_absolute.sh
+gate	CM-NO-FORCE-PUSH-ABSOLUTE	cm_no_force_push_absolute.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-NO-GATE-LOST-ON-HOOK-DISCONNECT-MUTATION-TEST	cm_no_gate_lost_on_hook_disconnect_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_no_gate_lost_on_hook_disconnect.sh
+gate	CM-NO-GATE-LOST-ON-HOOK-DISCONNECT	cm_no_gate_lost_on_hook_disconnect.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-NO-NARRATIVE-ONLY-PASS-MUTATION-TEST	cm_no_narrative_only_pass_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_no_narrative_only_pass.sh
+gate	CM-NO-NARRATIVE-ONLY-PASS	cm_no_narrative_only_pass.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-NO-NESTED-MARKDOWN-FENCE-LEAK-MUTATION-TEST	cm_no_nested_markdown_fence_leak_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_no_nested_markdown_fence_leak.sh
+gate	CM-NO-NESTED-MARKDOWN-FENCE-LEAK	cm_no_nested_markdown_fence_leak.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-OPENDESIGN-UI-SYSTEM-MUTATION-TEST	cm_opendesign_ui_system_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_opendesign_ui_system.sh
+gate	CM-OPENDESIGN-UI-SYSTEM	cm_opendesign_ui_system.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT-MUTATION-TEST	cm_oracle_strategy_named_and_independent_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_oracle_strategy_named_and_independent.sh
+gate	CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT	cm_oracle_strategy_named_and_independent.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-OWNED-SUBMODULE-LAYOUT-MUTATION-TEST	cm_owned_submodule_layout_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_owned_submodule_layout.sh
+gate	CM-OWNED-SUBMODULE-LAYOUT	cm_owned_submodule_layout.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-OWN-MIRROR-SET-EXCLUDES-MUTATION-TEST	cm_own_mirror_set_excludes_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_own_mirror_set_excludes.sh
+gate	CM-OWN-MIRROR-SET-EXCLUDES	cm_own_mirror_set_excludes.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-PAYG-DEFAULT-CHEAP-TIER-MUTATION-TEST	cm_payg_default_cheap_tier_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_payg_default_cheap_tier.sh
+gate	CM-PAYG-DEFAULT-CHEAP-TIER	cm_payg_default_cheap_tier.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-PI-REQUIRED-EXTENSIONS-PRESENT-MUTATION-TEST	cm_pi_required_extensions_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_pi_required_extensions_present.sh
+gate	CM-PI-REQUIRED-EXTENSIONS-PRESENT	cm_pi_required_extensions_present.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-PR-DELIVERY-ACCOUNT-NAME-FREE-MUTATION-TEST	cm_pr_delivery_account_name_free_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_pr_delivery_account_name_free.sh
+gate	CM-PR-DELIVERY-ACCOUNT-NAME-FREE	cm_pr_delivery_account_name_free.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-PR-DELIVERY-ANCHOR-WIRED-MUTATION-TEST	cm_pr_delivery_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_pr_delivery_anchor_wired.sh
+gate	CM-PR-DELIVERY-ANCHOR-WIRED	cm_pr_delivery_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-PROCEDURES-DOCS-PRESENT-MUTATION-TEST	cm_procedures_docs_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_procedures_docs_present.sh
+gate	CM-PROCEDURES-DOCS-PRESENT	cm_procedures_docs_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-PROCESS-OWNERSHIP-VERIFIED-MUTATION-TEST	cm_process_ownership_verified_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_process_ownership_verified.sh
+gate	CM-PROCESS-OWNERSHIP-VERIFIED	cm_process_ownership_verified.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-PRODUCTION-READINESS-GAUGE-MUTATION-TEST	cm_production_readiness_gauge_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_production_readiness_gauge.sh
+gate	CM-PRODUCTION-READINESS-GAUGE	cm_production_readiness_gauge.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-PRODUCTION-READINESS-TRACKER-PRESENT-MUTATION-TEST	cm_production_readiness_tracker_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_production_readiness_tracker_present.sh
+gate	CM-PRODUCTION-READINESS-TRACKER-PRESENT	cm_production_readiness_tracker_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-PROTECTED-REGRESSION-SPEC-GATE-MUTATION-TEST	cm_protected_regression_spec_gate_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_protected_regression_spec_gate.sh
+gate	CM-PROTECTED-REGRESSION-SPEC-GATE	cm_protected_regression_spec_gate.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-PROVISIONAL-DONE-ANCHOR-WIRED-MUTATION-TEST	cm_provisional_done_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_provisional_done_anchor_wired.sh
+gate	CM-PROVISIONAL-DONE-ANCHOR-WIRED	cm_provisional_done_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-PYTHON-LINT-RATCHET-MUTATION-TEST	cm_python_lint_ratchet_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_python_lint_ratchet.sh
+gate	CM-PYTHON-LINT-RATCHET	cm_python_lint_ratchet.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-QA-BUILD-CADENCE-DECLARED-MUTATION-TEST	cm_qa_build_cadence_declared_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_qa_build_cadence_declared.sh
+gate	CM-QA-BUILD-CADENCE-DECLARED	cm_qa_build_cadence_declared.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-QA-EVIDENCE-PRESENT-NONEMPTY-MUTATION-TEST	cm_qa_evidence_present_nonempty_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_qa_evidence_present_nonempty.sh
+gate	CM-QA-EVIDENCE-PRESENT-NONEMPTY	cm_qa_evidence_present_nonempty.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-README-BADGE-ROW-AT-TOP-MUTATION-TEST	cm_readme_badge_row_at_top_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_readme_badge_row_at_top.sh
+gate	CM-README-BADGE-ROW-AT-TOP	cm_readme_badge_row_at_top.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-README-BADGES-MATCH-COMPUTED-MUTATION-TEST	cm_readme_badges_match_computed_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_readme_badges_match_computed.sh
+gate	CM-README-BADGES-MATCH-COMPUTED	cm_readme_badges_match_computed.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-README-DOC-ENTRYPOINT-COMPLETE-MUTATION-TEST	cm_readme_doc_entrypoint_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_readme_doc_entrypoint_complete.sh
+gate	CM-README-DOC-ENTRYPOINT-COMPLETE	cm_readme_doc_entrypoint_complete.sh	DEFERRED-REGISTERED	registered owed debt in gate_ledger_deferrals.tsv
+gate	CM-README-DOC-LINK-FRESHNESS-MUTATION-TEST	cm_readme_doc_link_freshness_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_readme_doc_link_freshness.sh
+gate	CM-README-DOC-LINK-FRESHNESS	cm_readme_doc_link_freshness.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-README-DOC-LINK-ROWS-COMPLETE-MUTATION-TEST	cm_readme_doc_link_rows_complete_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_readme_doc_link_rows_complete.sh
+gate	CM-README-DOC-LINK-ROWS-COMPLETE	cm_readme_doc_link_rows_complete.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-README-DOC-LINK-SECTION-PRESENT-MUTATION-TEST	cm_readme_doc_link_section_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_readme_doc_link_section_present.sh
+gate	CM-README-DOC-LINK-SECTION-PRESENT	cm_readme_doc_link_section_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-README-EXPORT-SYNC-MUTATION-TEST	cm_readme_export_sync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_readme_export_sync.sh
+gate	CM-README-EXPORT-SYNC	cm_readme_export_sync.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-REGRESSION-GUARD-REGISTERED-MUTATION-TEST	cm_regression_guard_registered_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_regression_guard_registered.sh
+gate	CM-REGRESSION-GUARD-REGISTERED	cm_regression_guard_registered.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-RELEASE-BADGE-SETTLE-MUTATION-TEST	cm_release_badge_settle_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_release_badge_settle.sh
+gate	CM-RELEASE-BADGE-SETTLE	cm_release_badge_settle.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-RELEASE-GATE-ANCHOR-WIRED-MUTATION-TEST	cm_release_gate_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_release_gate_anchor_wired.sh
+gate	CM-RELEASE-GATE-ANCHOR-WIRED	cm_release_gate_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-RELEASE-TAG-CARRY-MUTATION-TEST	cm_release_tag_carry_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_release_tag_carry.sh
+gate	CM-RELEASE-TAG-CARRY	cm_release_tag_carry.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-RELEASE-TOGGLE-TRACKED-EXPIRY-MUTATION-TEST	cm_release_toggle_tracked_expiry_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_release_toggle_tracked_expiry.sh
+gate	CM-RELEASE-TOGGLE-TRACKED-EXPIRY	cm_release_toggle_tracked_expiry.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO-MUTATION-TEST	cm_reopens_doc_exists_when_count_gt_zero_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_reopens_doc_exists_when_count_gt_zero.sh
+gate	CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO	cm_reopens_doc_exists_when_count_gt_zero.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-REPORTING-DIRECTIVES-MUTATION-TEST	cm_reporting_directives_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_reporting_directives.sh
+gate	CM-REPORTING-DIRECTIVES	cm_reporting_directives.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-REPRODUCTION-RECORD-BEFORE-FIX-MUTATION-TEST	cm_reproduction_record_before_fix_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_reproduction_record_before_fix.sh
+gate	CM-REPRODUCTION-RECORD-BEFORE-FIX	cm_reproduction_record_before_fix.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-REPRO-FIRST-ANCHOR-WIRED-MUTATION-TEST	cm_repro_first_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_repro_first_anchor_wired.sh
+gate	CM-REPRO-FIRST-ANCHOR-WIRED	cm_repro_first_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-REQUEST-CAPTURE-HOOK-WIRED-MUTATION-TEST	cm_request_capture_hook_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_request_capture_hook_wired.sh
+gate	CM-REQUEST-CAPTURE-HOOK-WIRED	cm_request_capture_hook_wired.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-REQUEST-HISTORY-DOC-PRESENT-MUTATION-TEST	cm_request_history_doc_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_request_history_doc_present.sh
+gate	CM-REQUEST-HISTORY-DOC-PRESENT	cm_request_history_doc_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-RESOLVE-BY-NAME-NOT-INDEX-MUTATION-TEST	cm_resolve_by_name_not_index_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_resolve_by_name_not_index.sh
+gate	CM-RESOLVE-BY-NAME-NOT-INDEX	cm_resolve_by_name_not_index.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-REVIEW-FINDING-CLASS-RECORDED-MUTATION-TEST	cm_review_finding_class_recorded_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_review_finding_class_recorded.sh
+gate	CM-REVIEW-FINDING-CLASS-RECORDED	cm_review_finding_class_recorded.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-RULE-BINDS-TO-SEAM-MUTATION-TEST	cm_rule_binds_to_seam_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_rule_binds_to_seam.sh
+gate	CM-RULE-BINDS-TO-SEAM	cm_rule_binds_to_seam.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-SAFE-RM-PROTECTED-LIST-EQUALS-GUARD-MUTATION-TEST	cm_safe_rm_protected_list_equals_guard_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_safe_rm_protected_list_equals_guard.sh
+gate	CM-SAFE-RM-PROTECTED-LIST-EQUALS-GUARD	cm_safe_rm_protected_list_equals_guard.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED-MUTATION-TEST	cm_scope_and_image_noworse_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_scope_and_image_noworse_anchor_wired.sh
+gate	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED	cm_scope_and_image_noworse_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-SCRIPT-DOCS-RATCHET-MUTATION-TEST	cm_script_docs_ratchet_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_script_docs_ratchet.sh
+gate	CM-SCRIPT-DOCS-RATCHET	cm_script_docs_ratchet.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-SCRIPT-TARGET-SHELL-PARSEABLE-MUTATION-TEST	cm_script_target_shell_parseable_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_script_target_shell_parseable.sh
+gate	CM-SCRIPT-TARGET-SHELL-PARSEABLE	cm_script_target_shell_parseable.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SEQUENCE-DIAGRAM-PER-CRITICAL-WORKFLOW-MUTATION-TEST	cm_sequence_diagram_per_critical_workflow_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_sequence_diagram_per_critical_workflow.sh
+gate	CM-SEQUENCE-DIAGRAM-PER-CRITICAL-WORKFLOW	cm_sequence_diagram_per_critical_workflow.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SESSION-RESUMPTION-FILE-PRESENT-MUTATION-TEST	cm_session_resumption_file_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_session_resumption_file_present.sh
+gate	CM-SESSION-RESUMPTION-FILE-PRESENT	cm_session_resumption_file_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SETUP-PROMPT-LATEST-PRESENT-MUTATION-TEST	cm_setup_prompt_latest_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_setup_prompt_latest_present.sh
+gate	CM-SETUP-PROMPT-LATEST-PRESENT	cm_setup_prompt_latest_present.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-SHELL-EXEC-REDIRECTION-SCOPED-MUTATION-TEST	cm_shell_exec_redirection_scoped_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_shell_exec_redirection_scoped.sh
+gate	CM-SHELL-EXEC-REDIRECTION-SCOPED	cm_shell_exec_redirection_scoped.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SKILL-NAME-GRAMMAR	cm_skill_name_grammar.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-STATE-FIELDS-ANCHOR-WIRED-MUTATION-TEST	cm_state_fields_anchor_wired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_state_fields_anchor_wired.sh
+gate	CM-STATE-FIELDS-ANCHOR-WIRED	cm_state_fields_anchor_wired.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-STATEMACHINE-DIAGRAM-PER-STATEFUL-ENTITY-MUTATION-TEST	cm_statemachine_diagram_per_stateful_entity_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_statemachine_diagram_per_stateful_entity.sh
+gate	CM-STATEMACHINE-DIAGRAM-PER-STATEFUL-ENTITY	cm_statemachine_diagram_per_stateful_entity.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-STATE-TRACKER-MIRROR-MUTATION-TEST	cm_state_tracker_mirror_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_state_tracker_mirror.sh
+gate	CM-STATE-TRACKER-MIRROR	cm_state_tracker_mirror.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-STATUS-CUSTODY-SWEEP-MUTATION-TEST	cm_status_custody_sweep_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_status_custody_sweep.sh
+gate	CM-STATUS-CUSTODY-SWEEP	cm_status_custody_sweep.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS-MUTATION-TEST	cm_status_summary_exists_for_every_status_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_status_summary_exists_for_every_status.sh
+gate	CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS	cm_status_summary_exists_for_every_status.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-STATUS-SUMMARY-REVISION-HEADER-MUTATION-TEST	cm_status_summary_revision_header_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_status_summary_revision_header.sh
+gate	CM-STATUS-SUMMARY-REVISION-HEADER	cm_status_summary_revision_header.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-STATUS-SUMMARY-TWO-AUDIENCE-MUTATION-TEST	cm_status_summary_two_audience_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_status_summary_two_audience.sh
+gate	CM-STATUS-SUMMARY-TWO-AUDIENCE	cm_status_summary_two_audience.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET-MUTATION-TEST	cm_storage_floor_and_scratch_budget_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_storage_floor_and_scratch_budget.sh
+gate	CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET	cm_storage_floor_and_scratch_budget.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SUBMODULE-PIN-NOT-DOWNGRADED-MUTATION-TEST	cm_submodule_pin_not_downgraded_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_submodule_pin_not_downgraded.sh
+gate	CM-SUBMODULE-PIN-NOT-DOWNGRADED	cm_submodule_pin_not_downgraded.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-SUBSYSTEM-SHORTCUTS-MUTATION-TEST	cm_subsystem_shortcuts_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_subsystem_shortcuts.sh
+gate	CM-SUBSYSTEM-SHORTCUTS	cm_subsystem_shortcuts.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SUMMARY-CLARITY-DESCRIPTIONS-MUTATION-TEST	cm_summary_clarity_descriptions_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_summary_clarity_descriptions.sh
+gate	CM-SUMMARY-CLARITY-DESCRIPTIONS	cm_summary_clarity_descriptions.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-SYNC-UPSTREAMS-FF-ONLY-MUTATION-TEST	cm_sync_upstreams_ff_only_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_sync_upstreams_ff_only.sh
+gate	CM-SYNC-UPSTREAMS-FF-ONLY	cm_sync_upstreams_ff_only.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-TEST-MOCK-PID-EXPLICIT-INT-MUTATION-TEST	cm_test_mock_pid_explicit_int_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_test_mock_pid_explicit_int.sh
+gate	CM-TEST-MOCK-PID-EXPLICIT-INT	cm_test_mock_pid_explicit_int.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-TRACK-BRANCH-LABEL-MUTATION-TEST	cm_track_branch_label_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_track_branch_label.sh
+gate	CM-TRACK-BRANCH-LABEL	cm_track_branch_label.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-TRACKED-SYMLINK-NOT-ABSOLUTE-MUTATION-TEST	cm_tracked_symlink_not_absolute_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_tracked_symlink_not_absolute.sh
+gate	CM-TRACKED-SYMLINK-NOT-ABSOLUTE	cm_tracked_symlink_not_absolute.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-TRACKER-SYNC-IDEMPOTENT-MUTATION-TEST	cm_tracker_sync_idempotent_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_tracker_sync_idempotent.sh
+gate	CM-TRACKER-SYNC-IDEMPOTENT	cm_tracker_sync_idempotent.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-UNCHALLENGED-CAPABILITY-BLOCKS-RELEASE-MUTATION-TEST	cm_unchallenged_capability_blocks_release_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_unchallenged_capability_blocks_release.sh
+gate	CM-UNCHALLENGED-CAPABILITY-BLOCKS-RELEASE	cm_unchallenged_capability_blocks_release.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-UNCHECKED-THROWING-CALL-RATCHET-MUTATION-TEST	cm_unchecked_throwing_call_ratchet_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_unchecked_throwing_call_ratchet.sh
+gate	CM-UNCHECKED-THROWING-CALL-RATCHET	cm_unchecked_throwing_call_ratchet.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC-MUTATION-TEST	cm_universal_markdown_export_sync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_universal_markdown_export_sync.sh
+gate	CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC	cm_universal_markdown_export_sync.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-UNMERGED-HAVE-PRS-MUTATION-TEST	cm_unmerged_have_prs_mutation_test.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-UNREFERENCED-GATE-BOUND-OR-RETIRED-MUTATION-TEST	cm_unreferenced_gate_bound_or_retired_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_unreferenced_gate_bound_or_retired.sh
+gate	CM-UNREFERENCED-GATE-BOUND-OR-RETIRED	cm_unreferenced_gate_bound_or_retired.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-UPSTREAM-PARITY-MUTATION-TEST	cm_upstream_parity_mutation_test.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-USER-MANUAL-PER-COMPONENT-MUTATION-TEST	cm_user_manual_per_component_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_user_manual_per_component.sh
+gate	CM-USER-MANUAL-PER-COMPONENT	cm_user_manual_per_component.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-VERSION-INCREMENT-ON-DEPLOY-MUTATION-TEST	cm_version_increment_on_deploy_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_version_increment_on_deploy.sh
+gate	CM-VERSION-INCREMENT-ON-DEPLOY	cm_version_increment_on_deploy.sh	UNBOUND	no seam reference, no data-dispatch rule, no deferral row, no retirement row
+gate	CM-WAIVER-ROSTERED-EXPIRY-TRACKED-MUTATION-TEST	cm_waiver_rostered_expiry_tracked_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_waiver_rostered_expiry_tracked.sh
+gate	CM-WAIVER-ROSTERED-EXPIRY-TRACKED	cm_waiver_rostered_expiry_tracked.sh	BOUND-SEAM-LITERAL	basename on a non-comment line of a declared seam file
+gate	CM-WIZARD-UI-BLOCK-CONSISTENT-MUTATION-TEST	cm_wizard_ui_block_consistent_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_wizard_ui_block_consistent.sh
+gate	CM-WIZARD-UI-BLOCK-CONSISTENT	cm_wizard_ui_block_consistent.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-WORKABLE-ITEMS-DB-PRESENT-MUTATION-TEST	cm_workable_items_db_present_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_workable_items_db_present.sh
+gate	CM-WORKABLE-ITEMS-DB-PRESENT	cm_workable_items_db_present.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-WORKABLE-ITEMS-DB-TRACKED-MUTATION-TEST	cm_workable_items_db_tracked_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_workable_items_db_tracked.sh
+gate	CM-WORKABLE-ITEMS-DB-TRACKED	cm_workable_items_db_tracked.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-WORKABLE-ITEMS-MD-DB-IN-SYNC-MUTATION-TEST	cm_workable_items_md_db_in_sync_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_workable_items_md_db_in_sync.sh
+gate	CM-WORKABLE-ITEMS-MD-DB-IN-SYNC	cm_workable_items_md_db_in_sync.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-WORK-DIVISION-EXCLUSIVE-CLAIM-MUTATION-TEST	cm_work_division_exclusive_claim_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_work_division_exclusive_claim.sh
+gate	CM-WORK-DIVISION-EXCLUSIVE-CLAIM	cm_work_division_exclusive_claim.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED-MUTATION-TEST	cm_work_track_binding_hook_main_default_tested_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_work_track_binding_hook_main_default_tested.sh
+gate	CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED	cm_work_track_binding_hook_main_default_tested.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-WRAPPER-STALE-LOCK-AUTO-REAP-MUTATION-TEST	cm_wrapper_stale_lock_auto_reap_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_wrapper_stale_lock_auto_reap.sh
+gate	CM-WRAPPER-STALE-LOCK-AUTO-REAP	cm_wrapper_stale_lock_auto_reap.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ZERO-FINDINGS-AUDIT-SWEEP-MUTATION-TEST	cm_zero_findings_audit_sweep_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_zero_findings_audit_sweep.sh
+gate	CM-ZERO-FINDINGS-AUDIT-SWEEP	cm_zero_findings_audit_sweep.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ZERO-FINDINGS-MONOTONE-RATCHET-MUTATION-TEST	cm_zero_findings_monotone_ratchet_mutation_test.sh	BOUND-PAIRED-MUTATION	paired gate present: cm_zero_findings_monotone_ratchet.sh
+gate	CM-ZERO-FINDINGS-MONOTONE-RATCHET	cm_zero_findings_monotone_ratchet.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
+gate	CM-ZERO-FINDINGS-SWEEP-SELFTEST	cm_zero_findings_sweep_selftest.sh	BOUND-DATA-DISPATCH	filename reproduced from a real data-pack row via a declared dispatcher rule
