@@ -138,7 +138,8 @@ check "B14 -dev- arithmetic unchanged (0.0.9 -> 0.1.0)" "$(next_tag "$FB6")" "he
 
 # without a release config the prefix is derived from the newest version-looking tag; a pre-release suffix
 # must be stripped from it, or the whole tag becomes the "prefix" and nothing matches
-FB8="$W/fb8"; mkfix "$FB8" helixconstitution-v73.8 helixconstitution-v74.1-pre-1
+# ONE tag only: with a second tag of the same second the creator-date pick is a tie and could hide the defect
+FB8="$W/fb8"; mkfix "$FB8" helixconstitution-v74.1-pre-1
 (cd "$FB8" && rm config/release.conf && git remote add gh git@github.com:o/r.git && git commit -qam noconf)
 check "B15 no config: prefix derived past a -pre- suffix, next is v74.1" "$(next_tag "$FB8")" "helixconstitution-v74.1"
 

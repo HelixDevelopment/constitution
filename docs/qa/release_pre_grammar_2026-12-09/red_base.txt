@@ -1,0 +1,91 @@
+FAIL A1 dry run accepts a newest -pre-1 tag (exit 0) (expected [0], got [2])
+FAIL A2 current tag is the pre-release (expected [helixconstitution-v74-pre-1], got [])
+FAIL A3 next id derived from v74-pre-1 is v74 (expected [helixconstitution-v74], got [])
+FAIL A4 a real (no-publish) release from the -pre-1 line completes (expected [0], got [2])
+FAIL A5 v74 was not tagged (rc=2: release: tag 'helixconstitution-v74-pre-1' does not carry the prefix 'helixconstitution-v<version>' — refusing to guess a version|)
+PASS A6 the -pre-1 tag is untouched
+FAIL A7 after v74 exists, the newest tag is v74 (not the longer -pre-1 string) (expected [helixconstitution-v74], got [])
+FAIL A8 next after v74 is v75 (decimal carry unchanged) (expected [helixconstitution-v75], got [])
+FAIL A9 handover after v74 does not name v75
+FAIL AX1 --release --tag helixconstitution-v74 completes with the pre tag present (expected [0], got [2])
+FAIL AX2 helixconstitution-v74 was created (expected [yes], got [])
+PASS AX3 the published pre tag still points where it did
+FAIL AX4 the NEXT release after v74 also completes (the pre tag no longer outranks v74) (expected [0], got [2])
+FAIL AX5 that later release is helixconstitution-v75 (expected [yes], got [])
+FAIL B1 --tag v74-pre-2 accepted (expected [0], got [2])
+PASS B2 --tag v74-pre-3 (skips 2) refused, exit 2
+FAIL B2b the refusal names the next number (expected [1], got [0])
+PASS B3 --tag v74-pre-01 (leading zero) refused
+PASS B4 --tag v74-pre-0 refused
+PASS B5 a pre-release ordering before the newest tag refused
+PASS B6 mixing -dev- into a -pre- line refused
+FAIL B7 --tag v75-pre-1 (a new line starts at 1) accepted (expected [0], got [2])
+PASS B8 --tag v75-pre-2 (no pre-1 yet) refused
+FAIL B9 a real (no-publish) release of an explicit v74-pre-2 completes (expected [0], got [2])
+PASS B9b handover after v74-pre-2 opens the v74 cycle
+FAIL B9c after v74-pre-2 the derived next is v74 (expected [helixconstitution-v74], got [])
+PASS B10 a pre-release after its release is refused
+PASS B11 a repo with -dev- and -pre- ids of one release is refused (never guessed)
+FAIL B12 two spellings of one id (v74, v74.0) refused (expected [2], got [1])
+FAIL B13 a non-grammar prefixed tag does not stop the dry run (expected [0], got [1])
+FAIL B13b the non-grammar tag is printed as ignored (even with --quiet) (expected [1], got [0])
+FAIL B13c a leading-zero spelling is printed as ignored (expected [1], got [0])
+FAIL B13d the next id derives from the newest GRAMMAR tag (v73.8 -> v73.9) (expected [helixconstitution-v73.9], got [])
+FAIL B14 -dev- arithmetic unchanged (0.0.9 -> 0.1.0) (expected [helixconstitution-v73.9-dev-0.1.0], got [])
+FAIL B15 no config: prefix derived past a -pre- suffix, next is v74.1 (expected [helixconstitution-v74.1], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C1 parse pre (expected [pre], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C2 parse release (expected [release], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C3 parse dev (expected [dev], got [])
+FAIL C4 parse refuses '74-pre-0' (expected [1], got [2])
+FAIL C4 parse refuses '74-pre-01' (expected [1], got [2])
+FAIL C4 parse refuses '74-pre-' (expected [1], got [2])
+FAIL C4 parse refuses '74-pre-1.1' (expected [1], got [2])
+FAIL C4 parse refuses '74-PRE-1' (expected [1], got [2])
+FAIL C4 parse refuses '74_pre_1' (expected [1], got [2])
+FAIL C4 parse refuses '74-pre-1-pre-2' (expected [1], got [2])
+FAIL C4 parse refuses '074' (expected [1], got [2])
+FAIL C4 parse refuses '74.01' (expected [1], got [2])
+FAIL C4 parse refuses '' (expected [1], got [2])
+FAIL C4 parse refuses '74-pre-x' (expected [1], got [2])
+FAIL C4 parse refuses '74-dev-' (expected [1], got [2])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C5 next from 74-pre-7 is 74 (expected [74], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C6 next from 73.9 is 74.0 (expected [74.0], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C7 next from 9.9.9 is 10.0.0 (expected [10.0.0], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C8 next from 1.0-dev-0.9.9 is 1.0-dev-1.0.0 (expected [1.0-dev-1.0.0], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C9 sort orders pre-1 < pre-2 < pre-10 < release (numeric, not text) (expected [p-73.8 p-74-pre-1 p-74-pre-2 p-74-pre-10 p-74 p-74.0.1-pre-1 p-74.0.1 p-75-dev-0.0.1 p-75-dev-0.1.0 p-75 ], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C10 derived version code strictly increases along the ordering (expected [1], got [0])
+FAIL C11 code refuses an out-of-domain release (never wraps) (expected [3], got [2])
+FAIL C12 code refuses an out-of-domain pre number (expected [3], got [2])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C13 code of pre-1 differs from code of its release (never equal) (expected [y], got [])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL C14 the derived next of every pre id is the bare release (expected [5.2], got [])
+PASS D0a positive needle: the real -pre-1 tag is seen
+PASS D0b negative needle: a fabricated tag is not seen
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL D1 every helixconstitution-v tag of this repo parses and sorts (17 of 29 tags) (expected [0], got [2])
+FAIL D2 sort kept every prefixed tag (expected [17], got [0])
+FAIL D3 the real -pre-1 orders after v73.8 and is newest today (expected [helixconstitution-v73.8 helixconstitution-v74-pre-1 ], got [ ])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL D4 adding v74 to the real set makes v74 newest (expected [helixconstitution-v74], got [])
+FAIL D5 foreign tags (backup/, helixcode-, helix_translate-, v*) are outside the prefix and not refused (expected [0], got [1])
+python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+FAIL D6 the real ids' version codes increase strictly in order (expected [1], got [0])
+
+total: PASS=13 FAIL=55
+RESULT: FAIL

@@ -1,0 +1,71 @@
+PASS A1 dry run accepts a newest -pre-1 tag (exit 0)
+PASS A2 current tag is the pre-release
+PASS A3 next id derived from v74-pre-1 is v74
+PASS A4 a real (no-publish) release from the -pre-1 line completes
+PASS A5 v74 was tagged
+PASS A6 the -pre-1 tag is untouched
+PASS A7 after v74 exists, the newest tag is v74 (not the longer -pre-1 string)
+PASS A8 next after v74 is v75 (decimal carry unchanged)
+PASS A9 handover after v74 opens the v75 cycle
+PASS AX1 --release --tag helixconstitution-v74 completes with the pre tag present
+PASS AX2 helixconstitution-v74 was created
+PASS AX3 the published pre tag still points where it did
+PASS AX4 the NEXT release after v74 also completes (the pre tag no longer outranks v74)
+PASS AX5 that later release is helixconstitution-v75
+PASS B1 --tag v74-pre-2 accepted
+PASS B2 --tag v74-pre-3 (skips 2) refused, exit 2
+PASS B2b the refusal names the next number
+PASS B3 --tag v74-pre-01 (leading zero) refused
+PASS B4 --tag v74-pre-0 refused
+PASS B5 a pre-release ordering before the newest tag refused
+PASS B6 mixing -dev- into a -pre- line refused
+PASS B7 --tag v75-pre-1 (a new line starts at 1) accepted
+PASS B8 --tag v75-pre-2 (no pre-1 yet) refused
+PASS B9 a real (no-publish) release of an explicit v74-pre-2 completes
+PASS B9b handover after v74-pre-2 opens the v74 cycle
+PASS B9c after v74-pre-2 the derived next is v74
+PASS B10 a pre-release after its release is refused
+PASS B11 a repo with -dev- and -pre- ids of one release is refused (never guessed)
+PASS B12 two spellings of one id (v74, v74.0) refused
+PASS B13 a non-grammar prefixed tag does not stop the dry run
+PASS B13b the non-grammar tag is printed as ignored (even with --quiet)
+PASS B13c a leading-zero spelling is printed as ignored
+PASS B13d the next id derives from the newest GRAMMAR tag (v73.8 -> v73.9)
+PASS B14 -dev- arithmetic unchanged (0.0.9 -> 0.1.0)
+PASS B15 no config: prefix derived past a -pre- suffix, next is v74.1
+PASS C1 parse pre
+PASS C2 parse release
+PASS C3 parse dev
+PASS C4 parse refuses '74-pre-0'
+PASS C4 parse refuses '74-pre-01'
+PASS C4 parse refuses '74-pre-'
+PASS C4 parse refuses '74-pre-1.1'
+PASS C4 parse refuses '74-PRE-1'
+PASS C4 parse refuses '74_pre_1'
+PASS C4 parse refuses '74-pre-1-pre-2'
+PASS C4 parse refuses '074'
+PASS C4 parse refuses '74.01'
+PASS C4 parse refuses ''
+PASS C4 parse refuses '74-pre-x'
+PASS C4 parse refuses '74-dev-'
+PASS C5 next from 74-pre-7 is 74
+PASS C6 next from 73.9 is 74.0
+PASS C7 next from 9.9.9 is 10.0.0
+PASS C8 next from 1.0-dev-0.9.9 is 1.0-dev-1.0.0
+PASS C9 sort orders pre-1 < pre-2 < pre-10 < release (numeric, not text)
+PASS C10 derived version code strictly increases along the ordering
+PASS C11 code refuses an out-of-domain release (never wraps)
+PASS C12 code refuses an out-of-domain pre number
+PASS C13 code of pre-1 differs from code of its release (never equal)
+PASS C14 the derived next of every pre id is the bare release
+PASS D0a positive needle: the real -pre-1 tag is seen
+PASS D0b negative needle: a fabricated tag is not seen
+PASS D1 every helixconstitution-v tag of this repo parses and sorts (17 of 29 tags)
+PASS D2 sort kept every prefixed tag
+PASS D3 the real -pre-1 orders after v73.8 and is newest today
+PASS D4 adding v74 to the real set makes v74 newest
+PASS D5 foreign tags (backup/, helixcode-, helix_translate-, v*) are outside the prefix and not refused
+PASS D6 the real ids' version codes increase strictly in order
+
+total: PASS=68 FAIL=0
+RESULT: PASS
