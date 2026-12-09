@@ -188,11 +188,11 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>3</td>
+<td>4</td>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-09T01:49:23Z</td>
+<td>2026-12-09T13:16:58Z</td>
 </tr>
 </tbody>
 </table>
@@ -5490,5 +5490,30 @@ docs/third_party/upstream_fork_register.md.</p>
 configuration</p>
 <p><strong>Register row:</strong> TP-08 in
 <code>docs/third_party/upstream_fork_register.md</code></p>
+<h2
+id="con-322-codeberg-force-push-blocking-cannot-be-read-back-forgejo-17.0.0-has-no-enable_force_push-field">CON-322
+— Codeberg: force-push blocking cannot be read back (Forgejo 17.0.0 has
+no enable_force_push field)</h2>
+<p><strong>Status:</strong> Obsolete (→ Fixed.md) <strong>Type:</strong>
+Task <strong>Evidence:</strong>
+docs/qa/no_codeberg_own_mirror_2026-12-09/con322_obsolete_evidence.md
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> Claude
+Opus 5.5 (filing subagent) <strong>Obsolete-Details:</strong> Since:
+2026-12-09; Reason: feature-removed; Superseding-item: none;
+Triple-check evidence:
+docs/qa/no_codeberg_own_mirror_2026-12-09/con322_obsolete_evidence.md</p>
+<p>What: the security apply could not read back whether force pushes are
+blocked on Codeberg: the Forgejo 17.0.0 branch-protection API returns no
+enable_force_push field, so the setting is UNCONFIRMED. Scope: the
+Codeberg mirror of the constitution (and any own-org Codeberg repository
+the apply covers). Reproduction: UNKNOWN: a read-back path other than
+the API field has not been tried. Acceptance: either a second read-back
+that shows force pushes are refused (for example a refused force push to
+a throw-away protected branch, without touching main), or the gap
+recorded as an accepted honest limit per section 11.4.6. Source:
+session-74ce2b36 scratchpad (outside the
+repository)/security_apply_report.md sha256
+e819623b215642534db606cec057fdf066665597d9917341f286819727cf8571.
+Approved list FU-07; severity raised to important by the operator.</p>
 </body>
 </html>

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T19:32:07Z |
+| Last modified | 2026-12-09T13:10:52Z |
 | Status | active |
 | Anchor | §11.4.260 (cutting-edge enterprise quality + production-deployment readiness: a per-component tracker for a closed invariant set) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, `2026-12-05` |
@@ -126,7 +126,7 @@ cannot run here. Where a row is amber *only* for these two, it is stated once he
 | issue-sync **R**, **S** | G | `tests/test_transport_chaos.py` runs 19 cases against a **real** loopback TLS stub with a paired mutation suite (6/6 mutants killed, unmutated control passes) — genuine chaos + security evidence (TLS, redirect refusal, ambiguous-write handling) | — |
 | issue-sync **F**, **T** | Amber | `prove_pipeline.py` / `prove_failure.py` exist and a live probe is implemented; writing to a real tracker requires credentials and a recorded write-back mode | a live run with a token |
 | release engine **T** | **Red** | `--production` is refused without `docs/qa/release-evidence/retest-latest.json` and `manual-qa-latest.confirmed`; neither exists, so the engine's own production gate cannot pass on this tree. Four consecutive PROVISIONAL pre-releases (v73.3, v73.4, v73.5 "retest not green", v73.6) document the shape | `CON-642` |
-| release engine **S**, **P**, **M** | Amber | Tokens are read by name only and never printed; eight remotes and eight platform targets are read-back verified; but the publish leg needs network and forge tokens whose presence is unverified here, and no runtime budget is recorded | a recorded dry run with token presence reported |
+| release engine **S**, **P**, **M** | Amber | Tokens are read by name only and never printed; eight remotes and eight platform targets were read-back verified when measured on `2cf6ae35776c` (since 2026-12-09 `config/release.conf` declares seven of each: Codeberg was removed from the own set, [forges and mirrors](forges_and_mirrors.md); the seven-target read-back is not re-measured here); but the publish leg needs network and forge tokens whose presence is unverified here, and no runtime budget is recorded | a recorded dry run with token presence reported |
 | release engine **O** | Amber | Rich per-run records (`RUN_TMP`, per-slot `rec`, read-back logs) but no correlation id or metrics (`CON-646`) | as above |
 | document export **F**, **S**, **P**, **T** | Amber | Exports work and the switch is explicit (`docs/context/doc_export.policy`, `formats_export=false` default, fail-closed on a missing/unparsable value); renderer versions are unpinned (`CON-649`) and remote badge images are a non-hermetic input | `CON-649` |
 | badge computer **T** | G | `--selftest` is the §11.4.107(10) golden-good/golden-bad/negative-control validation; `--check` asserts the README row equals the computed row; a missing source yields exit 2 BLIND and **no row**, never a green badge | — |

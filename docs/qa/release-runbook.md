@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-04T21:38:39Z |
+| Last modified | 2026-12-09T13:10:52Z |
 | Status | active |
 | Applies to | every release of this repository; last released tag `helixconstitution-v73.6` (tag object `94be1545`, commit `553e82cc`), open candidate `helixconstitution-v73.7` |
 | Corrects | Revision 2, which told the operator the full suite was blocked by an excluded-set act. It is not. |
@@ -144,12 +144,14 @@ bash scripts/sync/push_all_upstreams.sh --repo . --sha "$SHA" --branch main --ap
 # 2. inspect, then re-run without --dry-run
 bash scripts/release/tag_and_release.sh \
   --tag <tag> --sha "$SHA" \
-  --remotes "codeberg gitflic github github_helixdevelopment github_vasic_digital gitlab_helixdevelopment1 gitlab_vasic_digital gitverse m3w" \
+  --remotes "gitflic github github_helixdevelopment github_vasic_digital gitlab_helixdevelopment1 gitlab_vasic_digital gitverse m3w" \
   --prerelease --dry-run
 ```
 
-The remote list above is the one recorded in revision 2 and matches what `git remote -v` prints at HEAD for push
-URLs; the engine derives an equivalent `PUSH_REMOTES` set itself, one entry per distinct repository, because a URL
+The remote list above is the one recorded in revision 2 without `codeberg`: revision 5 (2026-12-09) removed it,
+because the Constitution project itself has NO Codeberg mirror ([forges and mirrors](../forges_and_mirrors.md); a
+checkout made before that date removes its old `codeberg` remote with the steps in that page's "Existing checkouts"
+section). The list is the push-remote set of a checkout with named remotes, not a value read from `config/release.conf`; the engine derives an equivalent `PUSH_REMOTES` set itself, one entry per distinct repository, because a URL
 comparison cannot detect a GitHub rename.
 
 ## 4. What is honestly NOT proven at the time of writing

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 3 |
-| Last modified | 2026-12-09T01:49:23Z |
+| Revision | 4 |
+| Last modified | 2026-12-09T13:16:58Z |
 
 ## CON-083 — parse_mutation.py had no test; its full-suite excluded note named the wrong importer and a test that does not cover it
 
@@ -1857,4 +1857,15 @@ The candidate said Pi 1.8.0 used or defaulted to a Fable model. Measured: ~/.pi/
 host Pi 1.8.0 configuration
 
 **Register row:** TP-08 in `docs/third_party/upstream_fork_register.md`
+
+## CON-322 — Codeberg: force-push blocking cannot be read back (Forgejo 17.0.0 has no enable_force_push field)
+
+**Status:** Obsolete (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/qa/no_codeberg_own_mirror_2026-12-09/con322_obsolete_evidence.md
+**Severity:** Medium
+**Created-By:** Claude Opus 5.5 (filing subagent)
+**Obsolete-Details:** Since: 2026-12-09; Reason: feature-removed; Superseding-item: none; Triple-check evidence: docs/qa/no_codeberg_own_mirror_2026-12-09/con322_obsolete_evidence.md
+
+What: the security apply could not read back whether force pushes are blocked on Codeberg: the Forgejo 17.0.0 branch-protection API returns no enable_force_push field, so the setting is UNCONFIRMED. Scope: the Codeberg mirror of the constitution (and any own-org Codeberg repository the apply covers). Reproduction: UNKNOWN: a read-back path other than the API field has not been tried. Acceptance: either a second read-back that shows force pushes are refused (for example a refused force push to a throw-away protected branch, without touching main), or the gap recorded as an accepted honest limit per section 11.4.6. Source: session-74ce2b36 scratchpad (outside the repository)/security_apply_report.md sha256 e819623b215642534db606cec057fdf066665597d9917341f286819727cf8571. Approved list FU-07; severity raised to important by the operator.
 

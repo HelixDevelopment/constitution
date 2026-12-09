@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:28:20Z |
+| Last modified | 2026-12-09T13:10:52Z |
 | Status | active |
 | Anchor | §11.4.246 (reproducible + hermetic builds + supply-chain integrity at SLSA Build Level 2 as the fleet-wide minimum) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, host tools probed at `2026-12-05T09:23:34+01:00` |
@@ -154,7 +154,7 @@ the single highest-severity supply-chain gap found in this assessment, tracked a
 | Third-party submodules nested inside own-org engines | `submodules/llmctl` nests only `llama.cpp` + `colibri`; `submodules/claude_toolkit` nests only `submodules/go` | `[VERIFIED]` per `helix-deps.yaml`'s own measured note, 2026-10-22 |
 | Go modules | Lockfiles present for 4 of 5 modules; no `vendor/`; no provenance attestation of the module zip | §3.2 |
 | Host toolchain (`go`, `node`, `pandoc`, `weasyprint`, `jq`, `sqlite3`, `flock`) | Version unpinned and unrecorded per run | `CON-649` |
-| Release credentials | 8 forge targets, token **names** only in `config/release.conf`, values read by name from `~/api_keys.sh` (§11.4.10) | `[VERIFIED]` `config/release.conf` |
+| Release credentials | 7 forge targets (8 when measured on `2cf6ae35776c`; Codeberg removed from the own set on 2026-12-09, [forges and mirrors](../forges_and_mirrors.md)), token **names** only in `config/release.conf`, values read by name from `~/api_keys.sh` (§11.4.10) | `[VERIFIED]` `config/release.conf` |
 
 **No SBOM of any kind exists** for any release. `[VERIFIED]`
 

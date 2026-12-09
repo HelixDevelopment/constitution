@@ -222,13 +222,32 @@ engine would then use every git remote); a gate mutant whose anchor text
 is missing now fails the paired test instead of counting as caught. RED
 before the change:
 <code>docs/qa/no_codeberg_own_mirror_2026-12-09/red_gate_before_fix.txt</code>.</li>
-<li>A checkout configured before this change still carries a
-<code>codeberg</code> remote and a Codeberg push URL on
-<code>origin</code>; remove both with
-<code>git remote remove codeberg</code> and
-<code>git remote set-url --delete --push origin 'ssh://git@codeberg.org/HelixDevelopment/constitution.git'</code>
-(the existing repository on codeberg.org is not touched by this
-change).</li>
+<li>A checkout configured before this change can still carry a
+<code>codeberg</code> remote and, when it was set up with
+<code>install_upstreams.sh</code>, a Codeberg push URL on
+<code>origin</code>. Remove them from the checkout’s root with
+<code>git remote remove codeberg 2&gt;/dev/null</code> followed by
+<code>if git remote get-url --all --push origin 2&gt;/dev/null | grep -q 'codeberg\.org'; then</code>
+/ <code>git remote set-url --delete --push origin 'codeberg\.org'</code>
+/ <code>fi</code>; the second step runs only when <code>origin</code>
+exists and still lists a Codeberg push URL, so the commands exit 0 on a
+checkout with named remotes and no <code>origin</code> too (the full
+block is in <code>docs/forges_and_mirrors.md</code>). The existing
+repository on codeberg.org is not touched by this change.</li>
+<li>Review r2 follow-ups (CON-322 closed as Obsolete): the gate now
+reads every URL with <code>install_upstreams.sh</code>’s own
+<code>url_host</code> and <code>base_name_for_host</code>, loaded from
+the installer, so a trailing-dot host, a subdomain, an <code>@</code> in
+the path or the userinfo, and any host the installer would name
+<code>codeberg</code> are refused; a recipe is sourced under
+<code>set -uo pipefail</code> as the installer does; the recipe runner
+and the matcher are certified on control needles before any verdict (a
+runner that cannot start is BLIND, not a recipe FAIL); an unknown policy
+line is BLIND; the documentation statement is built from the policy. The
+paired test grows to 54 cases (new: B1-B7, R1-R3, P1-P2, the removal
+block on three layouts, mutants OM3, OM4, OM7-OM12). RED and GREEN:
+<code>docs/qa/no_codeberg_own_mirror_2026-12-09/red_r2_followups.txt</code>,
+<code>green_r2_followups.txt</code>.</li>
 </ul>
 <h2
 id="helixconstitution-v74-pre-1-2026-12-09-provisional-pre-release">helixconstitution-v74-pre-1

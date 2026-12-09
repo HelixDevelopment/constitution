@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 4 |
-| Last modified | 2026-12-09T01:49:23Z |
+| Revision | 5 |
+| Last modified | 2026-12-09T13:16:58Z |
 
 ## CON-001 — speckit F-A: assert the REDUCED label in the PASS verdict line
 
@@ -3206,15 +3206,6 @@ What: the round-3 mutant part 1 was run on an earlier tree; the review asks for 
 **Created-By:** Claude Opus 5.5 (filing subagent)
 
 What: the applied forge settings were read back once; the apply report leaves open a second evidence leg that is only observable on the next ordinary push (the push is accepted or refused as the settings say). Scope: own-org forge settings applied by the security apply; evidence dir of that apply. Reproduction: not applicable (evidence leg). Acceptance: after the next ordinary push, the observed outcome per forge is recorded next to the first read-back, with sha256. Source: session-74ce2b36 scratchpad (outside the repository)/security_apply_report.md sha256 e819623b215642534db606cec057fdf066665597d9917341f286819727cf8571. Approved list FU-06; same family as FU-07..09.
-
-## CON-322 — Codeberg: force-push blocking cannot be read back (Forgejo 17.0.0 has no enable_force_push field)
-
-**Status:** Queued
-**Type:** Task
-**Severity:** Medium
-**Created-By:** Claude Opus 5.5 (filing subagent)
-
-What: the security apply could not read back whether force pushes are blocked on Codeberg: the Forgejo 17.0.0 branch-protection API returns no enable_force_push field, so the setting is UNCONFIRMED. Scope: the Codeberg mirror of the constitution (and any own-org Codeberg repository the apply covers). Reproduction: UNKNOWN: a read-back path other than the API field has not been tried. Acceptance: either a second read-back that shows force pushes are refused (for example a refused force push to a throw-away protected branch, without touching main), or the gap recorded as an accepted honest limit per section 11.4.6. Source: session-74ce2b36 scratchpad (outside the repository)/security_apply_report.md sha256 e819623b215642534db606cec057fdf066665597d9917341f286819727cf8571. Approved list FU-07; severity raised to important by the operator.
 
 ## CON-323 — Terminator: verify the GitHub Actions disable leg and that Dependabot runs stop
 

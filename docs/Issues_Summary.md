@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 9
-**Last modified:** 2026-12-09T01:49:25Z
+**Revision:** 10
+**Last modified:** 2026-12-09T13:17:06Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -17,9 +17,9 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Feature | Queued | 20 |
 | Task | In progress | 18 |
 | Task | Operator-blocked | 5 |
-| Task | Queued | 353 |
+| Task | Queued | 352 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **551** |
+| **TOTAL** | | **550** |
 
 ## Items
 
@@ -259,7 +259,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-319 | Task | Queued | Low | Security scripts R4-4: mutant V15 is probably equivalent; record the equivalence proof or add a killing test | UNSET | UNSET |
 | CON-320 | Task | Queued | Low | Security scripts R4-5: re-run part 1 of the round-3 mutant set on the final tree | UNSET | UNSET |
 | CON-321 | Task | Queued | Low | Security apply: record the second evidence leg on the next ordinary push | UNSET | UNSET |
-| CON-322 | Task | Queued | Medium | Codeberg: force-push blocking cannot be read back (Forgejo 17.0.0 has no enable_force_push field) | UNSET | UNSET |
 | CON-323 | Task | Queued | Low | Terminator: verify the GitHub Actions disable leg and that Dependabot runs stop | UNSET | UNSET |
 | CON-324 | Task | Queued | Low | Terminator Dependabot change: mint a real id for the placeholder trailer CON-PENDING-TERMINATOR-DEPENDABOT (commits 347db45, 19fe5a7) | UNSET | UNSET |
 | CON-325 | Bug | Queued | Medium | Host tmux scope hits pids.max=6000 repeatedly (pids.events max 285 to 380); uutils sort/comm fail with EAGAIN | none — UNREPRODUCED | not-started |

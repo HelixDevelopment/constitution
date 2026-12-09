@@ -1,0 +1,75 @@
+# GREEN: review r2 follow-ups on branch task/nocodeberg-followups (base main 7d2677ed), working tree before commit
+# date: 2026-12-09T13:21:29Z  base: 7d2677ed36271415522d7555138bf3d2396fb7a5
+## gate
+✅ PASS C1 7 upstream recipe(s), none on an excluded host
+✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+RESULT: PASS
+exit=0
+## paired test (same file as red_r2_followups.txt)
+ok   G1 real repository (rc 0)
+ok   G2 consumer project with a codeberg recipe, no policy (rc 3)
+ok   M1 codeberg recipe restored (rc 1)
+ok   M2 codeberg in PUSH_REMOTES (rc 1)
+ok   M3 codeberg TARGET row (rc 1)
+ok   M4 codeberg built-in branch-protection target (rc 1)
+ok   M5 docs statement removed (rc 1)
+ok   M6 release.conf with zero TARGET rows (rc 2)
+ok   M7 built-in target cb_mirror on codeberg.org (rc 1)
+ok   TB1 codeberg TARGET with an empty api-base (rc 1)
+ok   TB2 codeberg TARGET with leading spaces (rc 1)
+ok   TB3 'PUSH_REMOTES = ... codeberg' (rc 1)
+ok   TB4 second UPSTREAMABLE_REPOSITORY assignment in m3w.sh (rc 1)
+ok   TB5 PUSH_REMOTES line deleted (engine falls back to every remote) (rc 1)
+ok   TB5b config/release.conf absent (engine derives from every remote) (rc 1)
+ok   TB6 computed host in a recipe (rc 1)
+ok   B1 '@' in the URL path (rc 1)
+ok   B2 '@' inside the userinfo (rc 1)
+ok   B3 trailing-dot host (rc 1)
+ok   B4 subdomain of the excluded host (rc 1)
+ok   B6 a host the installer names 'codeberg' (EXCLUDED_REMOTE) (rc 1)
+ok   B3h trailing-dot host, policy without EXCLUDED_REMOTE (rc 1)
+ok   B4h subdomain, policy without EXCLUDED_REMOTE (rc 1)
+ok   B5 a different host ending in the excluded name (no dot) stays PASS (rc 0)
+ok   B7 installer absent: host parsing cannot be reused -> BLIND (rc 2)
+ok   R1 a recipe that exits non-zero when sourced (rc 1)
+ok   R2 PUSH_REMOTES= (empty) (rc 1)
+ok   R3 a recipe reading an unset variable (the installer runs set -u) (rc 1)
+ok   P1 an unknown policy line -> BLIND (rc 2)
+ok   P2 policy excludes a host the own set uses (gitverse.ru) (rc 1)
+ok   GM0 identity copy passes G1 (rc 0)
+ok   GM0 identity copy fails M1 (rc 1)
+ok   GM1 matcher neutered -> M1 reads PASS (rc 0): M1 is load-bearing
+ok   GM2 host extractor broken -> BLIND (rc 2)
+ok   GM3 SKIP promoted -> G2 reads as PASS: G2 is load-bearing
+ok   OM1 C3 host check deleted -> M7 reads PASS (rc 0): M7 kills OM1
+ok   OM1 still passes G1 (the mutant is otherwise intact) (rc 0)
+ok   OM3 recipe exit-status check removed (R1) killed (mutant rc 0, real gate rc 1)
+ok   OM4 empty PUSH_REMOTES branch removed (R2) killed (mutant rc 0, real gate rc 1)
+ok   OM7 first-'@' extraction (needles) killed (mutant rc 2, real gate rc 1)
+ok   OM7b first-'@' extraction, no '@' needles (B1) killed (mutant rc 0, real gate rc 1)
+ok   OM7b first-'@' extraction, no '@' needles (B2) killed (mutant rc 0, real gate rc 1)
+ok   OM8 trailing dot kept (B3h) killed (mutant rc 2, real gate rc 1)
+ok   OM9 suffix match removed (B4h) killed (mutant rc 2, real gate rc 1)
+ok   OM10 installer remote-name check removed (B6) killed (mutant rc 0, real gate rc 1)
+ok   OM11 recipe sourced without set -u (R3) killed (mutant rc 0, real gate rc 1)
+ok   OM12 no bash for the recipe runner -> BLIND naming the runner (rc 2)
+ok   K1 consumer recipe installs remote codeberg -> ssh://git@codeberg.org/acme/widget.git
+ok   K1 origin pushes to the consumer Codeberg URL
+ok   D1 documented removal on layout L1: rc 0, no Codeberg remote or URL left
+ok   D1 layout L1 keeps origin's GitHub push URL
+ok   D1 documented removal on layout L2: rc 0, no Codeberg remote or URL left
+ok   D1 documented removal on layout L3: rc 0, no Codeberg remote or URL left
+ok   D2 CHANGELOG.md carries the conditional removal form
+SUMMARY pass=54 fail=0
+exit=0
+## determinism: three earlier runs of the paired test on this tree each gave SUMMARY pass=54 fail=0, rc 0
+## other suites (summary lines)
+tests/security/test_forge_branch_protect.sh: RESULT: 169/169 passed
+scripts/gates/cm_install_upstreams_on_clone_mutation_test.sh: SUMMARY pass=11 fail=0
+tests/release/test_publish_gitea.sh: RESULT pass=241 fail=0
+tests/forge/test_forge_gitea.sh: SUMMARY: 95 passed, 0 failed
+scripts/badges/compute_badges.sh --check: README badge row matches the computed row, rc 0
+workable-items diff: diff: DB and Markdown are in sync (compared 666 Markdown item(s) against 666 DB item(s); read docs/Issues.md, docs/Fixed.md)
+workable-items validate: validate: OK — 666 items, all invariants satisfied

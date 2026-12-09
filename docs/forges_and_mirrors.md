@@ -79,26 +79,43 @@ when an excluded host or remote appears in `upstreams/*.sh`,
 `config/release.conf` or the built-in branch-protection targets, when
 `config/release.conf` or its `PUSH_REMOTES` is missing (the release engine
 would then use every git remote), or when this page stops naming the excluded
-host. Recipes are read by sourcing them as `install_upstreams.sh` does, and
-`config/release.conf` with the release engine's own line rules. A project with no policy file (every
-consuming project) gets SKIP (exit 3), never PASS and never FAIL. Exit codes:
-0 PASS, 1 FAIL, 2 BLIND, 3 SKIP, 64 usage.
+host. Recipes are read by sourcing them as `install_upstreams.sh` does (a
+subshell under `set -uo pipefail`; the gate also clears the environment), and
+`config/release.conf` with the release engine's own line rules. The host of
+every URL is read with the installer's own `url_host` and `base_name_for_host`,
+loaded from `install_upstreams.sh`, so any URL the installer would turn into a
+`codeberg` remote is refused: a trailing dot (`codeberg.org.`), a subdomain
+(`www.codeberg.org`), an `@` in the path or in the userinfo, and any host the
+installer names `codeberg`. A project with no policy file (every consuming
+project) gets SKIP (exit 3), never PASS and never FAIL. Exit codes: 0 PASS,
+1 FAIL, 2 BLIND, 3 SKIP, 64 usage.
 
 The paired test `scripts/gates/cm_own_mirror_set_excludes_mutation_test.sh`
 proves the gate fails when a Codeberg recipe, release target, push remote or
-branch-protection target is put back, and proves the consumer recipe still
-installs a `codeberg` remote through the real `install_upstreams.sh`.
+branch-protection target is put back (in every URL shape above), runs the
+removal block of the next section on three checkout layouts, and proves the
+consumer recipe still installs a `codeberg` remote through the real
+`install_upstreams.sh`.
 
 ## Existing checkouts
 
 A checkout configured before 2026-12-09 can still carry a `codeberg` remote
-and a Codeberg push URL on `origin`. Running `bash install_upstreams.sh` adds
-nothing for Codeberg any more; remove the old configuration by hand:
+and, when it was set up with `install_upstreams.sh`, a Codeberg push URL on
+`origin`. Running `bash install_upstreams.sh` adds nothing for Codeberg any
+more; remove the old configuration by hand, from the checkout's root:
 
 ```bash
-git remote remove codeberg
-git remote set-url --delete --push origin 'ssh://git@codeberg.org/HelixDevelopment/constitution.git'
+git remote remove codeberg 2>/dev/null
+if git remote get-url --all --push origin 2>/dev/null | grep -q 'codeberg\.org'; then
+  git remote set-url --delete --push origin 'codeberg\.org'
+fi
 ```
+
+The second step runs only when `origin` exists and still lists a Codeberg push
+URL, so the block exits 0 on every layout: a checkout with `origin` set up by
+`install_upstreams.sh`, a checkout with named remotes and no `origin`, and a
+checkout whose `origin` has no Codeberg push URL. The paired test runs this
+block verbatim on all three layouts.
 
 ## Honest boundary
 

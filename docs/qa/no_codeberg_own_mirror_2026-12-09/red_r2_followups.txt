@@ -1,0 +1,110 @@
+# RED: paired test with the review r2 follow-up cases, run on the UNCHANGED gate and docs of main 7d2677ed
+# date: 2026-12-09T13:07:06Z  head: 7d2677ed36271415522d7555138bf3d2396fb7a5
+ok   G1 real repository (rc 0)
+ok   G2 consumer project with a codeberg recipe, no policy (rc 3)
+ok   M1 codeberg recipe restored (rc 1)
+ok   M2 codeberg in PUSH_REMOTES (rc 1)
+ok   M3 codeberg TARGET row (rc 1)
+ok   M4 codeberg built-in branch-protection target (rc 1)
+ok   M5 docs statement removed (rc 1)
+ok   M6 release.conf with zero TARGET rows (rc 2)
+ok   M7 built-in target cb_mirror on codeberg.org (rc 1)
+ok   TB1 codeberg TARGET with an empty api-base (rc 1)
+ok   TB2 codeberg TARGET with leading spaces (rc 1)
+ok   TB3 'PUSH_REMOTES = ... codeberg' (rc 1)
+ok   TB4 second UPSTREAMABLE_REPOSITORY assignment in m3w.sh (rc 1)
+ok   TB5 PUSH_REMOTES line deleted (engine falls back to every remote) (rc 1)
+ok   TB5b config/release.conf absent (engine derives from every remote) (rc 1)
+ok   TB6 computed host in a recipe (rc 1)
+FAIL B1 '@' in the URL path: rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL B2 '@' inside the userinfo: rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL B3 trailing-dot host: rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL B4 subdomain of the excluded host: rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL B6 a host the installer names 'codeberg' (EXCLUDED_REMOTE): rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL B3h trailing-dot host, policy without EXCLUDED_REMOTE: rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL B4h subdomain, policy without EXCLUDED_REMOTE: rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+ok   B5 a different host ending in the excluded name (no dot) stays PASS (rc 0)
+FAIL B7 installer absent: host parsing cannot be reused -> BLIND: rc 1, want 2
+     | ❌ FAIL C1 upstream recipe zz.sh declares excluded host codeberg.org
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: FAIL (1)
+ok   R1 a recipe that exits non-zero when sourced (rc 1)
+ok   R2 PUSH_REMOTES= (empty) (rc 1)
+FAIL R3 a recipe reading an unset variable (the installer runs set -u): rc 0, want 1
+     | ✅ PASS C1 8 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 7 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL P1 an unknown policy line -> BLIND: rc 64, want 2
+     | usage: unknown policy line: EXCLUDE_HOST=typo.example
+ok   P2 policy excludes a host the own set uses (gitverse.ru) (rc 1)
+ok   GM0 identity copy passes G1 (rc 0)
+ok   GM0 identity copy fails M1 (rc 1)
+ok   GM1 matcher neutered -> M1 reads PASS (rc 0): M1 is load-bearing
+ok   GM2 host extractor broken -> BLIND (rc 2)
+ok   GM3 SKIP promoted -> G2 reads as PASS: G2 is load-bearing
+ok   OM1 C3 host check deleted -> M7 reads PASS (rc 0): M7 kills OM1
+ok   OM1 still passes G1 (the mutant is otherwise intact) (rc 0)
+ok   OM3 recipe exit-status check removed (R1) killed (mutant rc 0, real gate rc 1)
+ok   OM4 empty PUSH_REMOTES branch removed (R2) killed (mutant rc 0, real gate rc 1)
+mutation anchor not found: raw="$(url_host "$1")"
+FAIL OM7: mutation anchor not found in the gate (mutant not built)
+mutation anchor not found: h="${raw%.}"
+FAIL OM8: mutation anchor not found in the gate (mutant not built)
+mutation anchor not found: [[ "$h" == *".$x" ]] && return 0
+FAIL OM9: mutation anchor not found in the gate (mutant not built)
+mutation anchor not found: is_ex_remote "$(remote_base_for_host "$raw")" && return 0
+FAIL OM10: mutation anchor not found in the gate (mutant not built)
+mutation anchor not found: set -uo pipefail; unset UPSTREAMABLE_REPOSITORY;
+FAIL OM11: mutation anchor not found in the gate (mutant not built)
+mutation anchor not found: RECIPE_PATH=/usr/bin:/bin
+FAIL OM12: mutation anchor not found in the gate (mutant not built)
+ok   K1 consumer recipe installs remote codeberg -> ssh://git@codeberg.org/acme/widget.git
+ok   K1 origin pushes to the consumer Codeberg URL
+ok   D1 documented removal on layout L1: rc 0, no Codeberg remote or URL left
+ok   D1 layout L1 keeps origin's GitHub push URL
+FAIL D1 documented removal on layout L2: rc 2, Codeberg rows left 0
+     | error: No such remote 'origin'
+FAIL D1 documented removal on layout L3: rc 128, Codeberg rows left 0
+     | fatal: could not unset 'remote.origin.pushurl'
+FAIL D2 CHANGELOG.md lacks the conditional removal form of docs/forges_and_mirrors.md
+SUMMARY pass=33 fail=19
+exit=1
