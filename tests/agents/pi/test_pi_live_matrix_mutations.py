@@ -8,9 +8,11 @@ fails, SURVIVED otherwise. Mutations run in a small parallel pool (default 4 wor
 Each run gets its own private temp root (TMPDIR, prefix pi_mutrun_); anything left in it is reported as leaked by that run,
 then the root is removed. A CONTROL run of the unmutated copy goes first: it must pass every case and leak nothing.
 
-Three groups: R* = the reviewer's mutants from the round-1 independent review (adopted verbatim in intent, anchors ported to
-the rebuilt harness); A*..G* = the author's earlier mutants (ported); O* = new author mutants of structural round 2 (one per new
-mechanism).
+Groups: R* = the mutants of the first independent review of this matrix (adopted in intent, anchors ported to the rebuilt
+harness); RV* = the mutants of the first independent review of the rebuilt harness (adopted verbatim: same anchor, same
+replacement); A*..G* = the author's earlier mutants (ported); O* = author mutants of the rebuilt sandbox mechanisms; O2* = author
+mutants of the process lifecycle (bwrap's child pid, pidfd kill, proof of death, signals), the namespace proof, the PI_* value
+allowlist, the tagged helper result and the iteration rules (one per new mechanism).
 usage: test_pi_live_matrix_mutations.py [--only NAME ...] [--workers N] [--list]
 Exit: 0 every mutation killed | 1 a mutation survived | 2 the CONTROL run failed or leaked (BLIND), a mutation did not apply
 (its anchor text is missing or ambiguous: the list is stale), or the tracked harness changed during the run.
@@ -22,11 +24,16 @@ H = HERE / "pi_live_matrix.py"
 SUITE = HERE / "test_pi_live_matrix_logic.py"
 SKIP_CASES = ["H_no_auth_hash_evidence_in_branch"]
 F = "    if False:\n"
-# RETIRED (not run, reported): R13 mutated the ':free'/nemotron startup-model rule; that rule cited an untracked plan file and
-# was removed (review finding P4, §11.4.215), so there is no code left to mutate. Re-adding it needs a tracked policy.
-RETIRED = [("R13_free_model_allowed", "rule removed with finding P4: it cited an untracked plan (§11.4.215)")]
+# RETIRED (not run, reported), each with the reason its anchor is gone and, where the property remains, its successor:
+# R13 mutated the ':free'/nemotron startup-model rule; that rule cited an untracked plan file and was removed (§11.4.215), so there
+# is no code left to mutate. Re-adding it needs a tracked policy.
+# RV11 turned off the redaction of PI_* values whose NAME looks like a credential; redaction by name is gone because PI_* values
+# are now recorded only for the allowlisted path and mode variables (every other PI_* variable: name only). Successor:
+# O2_pi_env_allowlist_ignored (records every PI_* value), killed by G_identity_on_every_record (a canary value must not appear).
+RETIRED = [("R13_free_model_allowed", "rule removed: it cited an untracked plan (§11.4.215)"),
+           ("RV11_pi_env_values_unredacted", "anchor removed: PI_* values are allowlist-only now; successor O2_pi_env_allowlist_ignored")]
 MUTATIONS = [
-    # ---- reviewer, round-1 independent review, anchors ported
+    # ---- reviewer, first independent review of this matrix, anchors ported
     ("R1_net_check_dropped", '        if ifs != ["lo"]:\n', '        if False:\n'),
     ("R2_root_ro_check_dropped", '    if not root_row or "ro" not in root_row["mopts"]:\n', F),
     ("R3_nonce_check_dropped", '            if pathlib.Path(where, nname).read_text() != nonce:\n', '            if False:\n'),
@@ -42,7 +49,30 @@ MUTATIONS = [
     ("R14_fable_allowed", '    if "fable" in ident:\n', F),
     ("R15_p12_multi_root_blind_dropped", '    if len(roots) > 1:\n', F),
     ("R16_no_model_pass", '    if not model:\n', F),
-    # ---- author, earlier rounds (ported)
+    # ---- reviewer, first independent review of the rebuilt harness (verbatim; RV11 retired above)
+    ("RV1_channel_takes_last_bundle_line",
+     '    lines = (stdout or b"").decode("utf-8", "replace").splitlines()\n',
+     '    lines = [l for l in (stdout or b"").decode("utf-8", "replace").splitlines() if l.startswith(BUNDLE_TAG + " ")][-1:]\n'),
+    ("RV2_unshare_ipc_dropped", '"--as-pid-1", "--unshare-ipc", "--unshare-uts",', '"--as-pid-1", "--unshare-uts",'),
+    ("RV3_unshare_uts_dropped", '"--unshare-ipc", "--unshare-uts", "--die-with-parent",', '"--unshare-ipc", "--die-with-parent",'),
+    ("RV4_new_session_dropped", '"--die-with-parent", "--new-session",', '"--die-with-parent",'),
+    ("RV5_die_with_parent_dropped", '"--unshare-uts", "--die-with-parent", "--new-session",', '"--unshare-uts", "--new-session",'),
+    ("RV6_record_verdict_set_unchecked",
+     ' and (r["verdict"] in VERDICTS or r["verdict"].startswith("SKIP("))', ''),
+    ("RV7_verify_binds_first_iteration_only",
+     '        last = recs.get("iter_%s" % s.get("iterations")) or {}\n', '        last = recs.get("iter_1") or {}\n'),
+    ("RV8_determinism_rule_ignored",
+     '        final[tid] = (last[tid]["verdict"], last[tid]["reason"]) if det[tid]["identical"] else',
+     '        final[tid] = (last[tid]["verdict"], last[tid]["reason"]) if True else'),
+    ("RV9_foreign_rw_overlay_exempt",
+     '        if "rw" not in r["mopts"] or r["id"] in ours:\n',
+     '        if "rw" not in r["mopts"] or r["id"] in ours or r["fstype"] == "overlay":\n'),
+    ("RV10_timeout_treated_as_exit",
+     '            except subprocess.TimeoutExpired:\n                p = None\n',
+     '            except subprocess.TimeoutExpired as e:\n                p = subprocess.CompletedProcess(cmd, 0, e.stdout or b"", None)\n'),
+    ("RV12_rm_sandbox_no_mode_fix", 'walk_nofollow(fd, fix_modes=True)', 'walk_nofollow(fd, fix_modes=False)'),
+    ("RV13_startup_cache_kept_across_iterations", '        _STARTUP.clear()\n', '        pass\n'),
+    # ---- author, earlier mutants (ported)
     ("A_home_check_dropped", '    if _anc_or_eq(out, home):\n', F),
     ("A_protected_dirs_dropped", '    for p in protected:\n', '    for p in []:\n'),
     ("A_repo_root_allowed", '    if _anc_or_eq(out, repo):\n', F),
@@ -60,7 +90,7 @@ MUTATIONS = [
     ("G_identity_not_on_records", "pi_bin=PI, repo=str(REPO), identity=ident)", "pi_bin=PI, repo=str(REPO))"),
     ("G_P01_package_version_unchecked", "    if pv != v:\n", F),
     ("E_malformed_map_accepted", "    if not isinstance(m, dict) or not all(", "    if m is None or not all("),
-    # ---- author, round 3: one per new mechanism
+    # ---- author, rebuilt sandbox mechanisms: one per mechanism
     ("O_proof_tmp_check_dropped", '    if not tmp_row or tmp_row["fstype"] != "tmpfs" or tmp_row["mp"] != "/tmp" or "rw" not in tmp_row["mopts"]:\n', F),
     ("O_proof_pid1_check_dropped", '    if os.getpid() != 1:\n', F),
     ("O_proof_rw_allowlist_dropped", '        if r["fstype"] not in RW_ALLOWED.get(r["mp"], ()):\n', '        if False:\n'),
@@ -92,6 +122,32 @@ MUTATIONS = [
     ("O_auth_env_names_dropped", '    return {"auth_env_names_set": sorted(k for k in os.environ if k in AUTH_ENV_NAMES or AUTH_ENV_RX.search(k)),\n',
      '    return {"auth_env_names_set": [],\n'),
     ("O_config_writes_agent_overlay_missed", '            return p[6:] in CONFIG_FILES\n', '            return False\n'),
+    # ---- author: process lifecycle, namespace proof, PI_* values, helper results, iterations
+    ("O2_pi_env_allowlist_ignored", '{k: os.environ[k] for k in names if k in PI_ENV_VALUE_ALLOWLIST}', '{k: os.environ[k] for k in names}'),
+    ("O2_info_fd_dropped", '        full = [cmd[0], "--info-fd", str(info_w)] + cmd[1:]\n', '        full = list(cmd)\n'),
+    ("O2_verified_kill_dropped", '    if L["cstate"] == "verified" and not pidfd_exited(L["cfd"], 0) and _send_kill(L["cfd"]):\n', F),
+    ("O2_pin_checks_ignored", '        fails += [k for k, ok in checks.items() if not ok]\n', '        fails += []\n'),
+    ("O2_rm_gate_ignores_death", '        if base is not None and L["dead"]:\n', '        if base is not None:\n'),
+    ("O2_death_proof_assumed", '    L["dead"] = proc is None or (L["cstate"] == "verified" and pidfd_exited(L["cfd"], DEATH_WAIT_S))\n',
+     '    L["dead"] = True\n'),
+    ("O2_mkdtemp_dir_dropped", 'tempfile.mkdtemp(prefix=prefix, dir=str(tmp))', 'tempfile.mkdtemp(prefix=prefix)'),
+    ("O2_signal_handlers_not_installed", '            signal.signal(sg, _on_signal)\n', '            pass\n'),
+    ("O2_signal_kill_not_called", '    if k:\n        k()\n', '    if False:\n        k()\n'),
+    ("O2_signal_kill_not_armed", '    _SIG["kill"] = lambda: _kill_now(L)\n', '    pass\n'),
+    ("O2_pid_guard_dropped", '    if isinstance(child, bool) or not isinstance(child, int) or child <= 1:\n', F),
+    ("O2_ipc_check_dropped", '    for n in ("ipc", "uts"):\n        if not outer_ns', '    for n in ("uts",):\n        if not outer_ns'),
+    ("O2_uts_check_dropped", '    for n in ("ipc", "uts"):\n        if not outer_ns', '    for n in ("ipc",):\n        if not outer_ns'),
+    ("O2_session_check_dropped", '    if os.getsid(0) != os.getpid():\n', F),
+    ("O2_pdeathsig_set_dropped", '        set_parent_death_signal()  # first:', '        pass  # first:'),
+    ("O2_pdeathsig_check_dropped", '    if parent_death_signal() != signal.SIGKILL:\n', F),
+    ("O2_result_reads_last_line", '    hits = [l for l in r["out"].splitlines() if l.startswith(want)]\n',
+     '    hits = [l for l in r["out"].splitlines()[-1:] if l.startswith(want)]\n'),
+    ("O2_got_refusal_dropped", '        if got is not None:\n', '        if False:\n'),
+    ("O2_spacing_dropped", '        if k > 1 and a.spacing:\n', '        if False:\n'),
+    ("O2_evidence_from_first_iteration", 'records["iter_%d" % a.iterations][t]', 'records["iter_1"][t]'),
+    ("O2_skip_not_excluded", 'for k, v in det.items() if not last[k]["verdict"].startswith("SKIP("))', 'for k, v in det.items())'),
+    ("O2_last_from_first_iteration", '    last = per_iter[-1]\n', '    last = per_iter[0]\n'),
+    ("O2_lifecycle_problems_ignored", '        if payload is None or life:\n', '        if payload is None:\n'),
 ]
 
 

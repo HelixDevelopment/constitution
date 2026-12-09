@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Hermetic logic suite for tests/agents/pi/pi_live_matrix.py (review pi2 r1 findings RC1-RC10, H). UNIT-CLASS: no real pi,
-no model call, no network.
+"""Hermetic logic suite for tests/agents/pi/pi_live_matrix.py: its sandbox self-proof, verdict channel, write boundary, process
+lifecycle (timeout, SIGTERM, SIGHUP, a SIGKILLed outer), multi-iteration rules, helper-result channel and the evidence
+history of this branch. UNIT-CLASS: no real pi, no model call, no network.
 
 Most cases run the harness as a subprocess through its REAL entry point and its REAL bubblewrap sandbox, with test doubles
 (tests/agents/pi/hermetic/: a fake pi CLI, a fake pi startup helper, a fake MCP resolver, a fake package dir) standing in for
@@ -14,13 +15,19 @@ by this suite (PERTURB_BWRAP): it edits the namespace arguments, then executes t
 Pure functions of the harness (check_out, verify_bundle, safety_problems, write_files, rm_sandbox) are also tested in-process
 on a module loaded from the harness under test.
 
-Never sets HOME, never reads ~/.pi or ~/.config. Fixtures live under the temp root; two cases name a path inside the home
-directory that must NEVER exist on the real disk (a would-be agent dir, a would-be symlink): the harness's home overlay keeps
-them out, and the cases FAIL (and do not delete anything in home) if they ever appear.
+Never sets HOME, never reads ~/.pi or ~/.config. Fixtures live under the temp root; some cases name a path inside the home
+directory that must NEVER exist on the real disk (a would-be agent dir, a would-be symlink, a would-be mount point): the
+harness's home overlay keeps them out, and the cases FAIL (and do not delete anything in home) if they ever appear.
+Every case gets its own temp root for the harness (TMPDIR = <case dir>/tmp): after the case, a sandbox base left there FAILs
+the case unless the case expects one and asserts it. Cases that start a sleeper put a token in its command line, and every
+--out the case makes is a token too (the outer, bwrap and the inner carry it); a process of this uid still carrying a token
+after the case FAILs it, and is then killed through a pidfd after its uid and command line are read again (§11.4.263: one
+checked pid > 1, never a process group). A token is only a fresh random string or a path inside the case's own dir, so the
+cleanup cannot reach a process outside the case.
 usage: test_pi_live_matrix_logic.py [--harness <pi_live_matrix.py>] [--only NAME ...] [--skip NAME ...] [--failfast] [--list]
 Exit: 0 every selected case passed | 1 a case failed | 2 the suite could not set up.
 """
-import argparse, base64, hashlib, hmac, importlib.util, json, os, pathlib, pwd, re, secrets, shutil, stat, subprocess, sys, tempfile, time, types
+import argparse, base64, contextlib, hashlib, hmac, importlib.util, io, json, os, pathlib, pwd, re, secrets, shutil, signal, stat, subprocess, sys, tempfile, time, types
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -49,7 +56,7 @@ def expect(cond, msg):
 PERTURB_BWRAP = r'''#!%(py)s -I
 # Test fixture of tests/agents/pi/test_pi_live_matrix_logic.py: edits the harness's bwrap arguments (env PI_LOGIC_PERTURB,
 # comma-separated ops), then runs the real bwrap. Never used outside the hermetic suite.
-import os, shutil, sys
+import json, os, shutil, subprocess, sys
 REAL = %(bwrap)r
 ops = [o for o in os.environ.pop("PI_LOGIC_PERTURB", "").split(",") if o]
 args = sys.argv[1:]
@@ -82,6 +89,20 @@ for op in ops:
     elif op == "extra_bind_home":
         home = ns[ns.index("--overlay") + 3]
         ns += ["--bind", os.environ["PI_LOGIC_SCRATCH"], os.path.join(home, ".pi_matrix_logic_mnt_" + os.environ["PI_LOGIC_TAG"])]
+    elif op == "extra_overlay":  # a foreign copy-on-write overlay inside home: read-write, not one of the outer's
+        home = ns[ns.index("--overlay") + 3]
+        sc = os.environ["PI_LOGIC_SCRATCH"]
+        for d in ("src", "up", "wk"):
+            os.makedirs(os.path.join(sc, d), exist_ok=True)
+        ns += ["--overlay-src", os.path.join(sc, "src"), "--overlay", os.path.join(sc, "up"), os.path.join(sc, "wk"),
+               os.path.join(home, ".pi_matrix_logic_ov_" + os.environ["PI_LOGIC_TAG"])]
+    elif op == "fake_info":  # report a process that is NOT the sandboxed one as bwrap's child-pid (a sleeper of our own)
+        i = ns.index("--info-fd")
+        fd = int(ns[i + 1]); del ns[i:i + 2]
+        sl = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(600)", os.environ["PI_LOGIC_TAG"]],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                              start_new_session=True)
+        os.write(fd, json.dumps({"child-pid": sl.pid}).encode()); os.close(fd)
     elif op == "agent_bind":
         i = overlays()[1]
         target = ns[i + 3]
@@ -123,14 +144,62 @@ os.execv(REAL, [REAL] + ns + cmd)
 class Ctx:
     def __init__(self, harness, base):
         self.h, self.base = harness, base
+        self.tmp = base / "tmp"; self.tmp.mkdir()  # the harness's temp root for this case (TMPDIR): its sandbox base goes here
         self.agent = base / "agent"; self.agent.mkdir()
         self.cwd = base / "cwd"; self.cwd.mkdir()
         self.n = 0
         self.last_log = ""
+        self.allow_left = False  # set by a case that expects (and asserts) a sandbox base left in self.tmp
+        self.tokens, self.procs = [], []
 
     def fresh(self, stem):
+        """A new path under the harness's temp root (an --out must be a strict descendant of it)."""
         self.n += 1
-        return self.base / ("%s_%d" % (stem, self.n))
+        return self.tmp / ("%s_%d" % (stem, self.n))
+
+    def leftover(self):
+        return sorted(n for n in os.listdir(self.tmp) if n.startswith("pi_matrix_sbx_"))
+
+    def token(self, needle=None):
+        """A command-line token watched after the case: any process of this uid still carrying it FAILs the case and is killed.
+        Only a fresh random token or a path inside this case's own base dir is accepted, so a cleanup can never match a process
+        of another case or of the host (an --out of '/' or of the home directory is a test INPUT, never a token)."""
+        t = needle or "pi_logic_tok_" + secrets.token_hex(8)
+        if not (re.fullmatch(r"pi_logic_tok_[0-9a-f]{16}", t) or t.startswith(str(self.base) + os.sep)):
+            raise ValueError("refusing a cleanup token outside this case: %r" % t)
+        self.tokens.append(t)
+        return t
+
+    def track_out(self, out):
+        """Watch an --out the case made with fresh() (a direct child of the case's temp root); any other --out is left alone."""
+        if os.path.dirname(str(out)) == str(self.tmp):
+            self.token(str(out))
+
+    def start(self, args, world, out=None, **kw):
+        """The harness started in the background (stdout+stderr to a log file); returns (Popen, out, log path). The --out path
+        is a token: the outer, bwrap and the inner carry it, so a sandboxed run that outlives the case FAILs it and is killed."""
+        out = pathlib.Path(out) if out else self.fresh("out")
+        self.track_out(out)
+        log = self.fresh("log").with_suffix(".txt")
+        with open(log, "wb") as lf:
+            p = subprocess.Popen([sys.executable, "-I", str(self.h), "--out", str(out), "--iterations", "1", "--spacing", "0", *args],
+                                 stdin=subprocess.DEVNULL, stdout=lf, stderr=lf, env=self.env(world, **kw))
+        self.procs.append(p)
+        return p, out, log
+
+    def cleanup(self):
+        """Kills what the case left running: processes this suite started (it is their parent, so the pid cannot be recycled
+        before it reaps them) and any process of this uid still carrying a token (kill_checked). Each through a pidfd."""
+        for p in self.procs:
+            if p.poll() is None:
+                try:
+                    signal_child(p, signal.SIGKILL)
+                except OSError:
+                    pass
+                p.wait(timeout=60)
+        for t in self.tokens:
+            for pid in procs_with(t):
+                kill_checked(pid, t)
 
     def pkg(self, version="1.8.0"):
         k = self.fresh("pkg_" + version); (k / "dist/core").mkdir(parents=True)
@@ -161,7 +230,7 @@ class Ctx:
         env = {k: v for k, v in os.environ.items() if k not in CLEAN_ENV and not SECRET_RX.search(k)}
         env.update(PI_MATRIX_PI_BIN=str(FAKE / "fake_pi.py"), PI_PACKAGE_DIR=str(self.pkg(version)), PI_AGENT_DIR=str(agent or self.agent),
                    PI_MATRIX_CWD=str(self.cwd), PI_MATRIX_STARTUP_HELPER=str(FAKE / "fake_pi_startup.mjs"),
-                   PI_MATRIX_MCP_HELPER=str(FAKE / "fake_mcp_resolve.mjs"), PI_FAKE_WORLD=str(world))
+                   PI_MATRIX_MCP_HELPER=str(FAKE / "fake_mcp_resolve.mjs"), PI_FAKE_WORLD=str(world), TMPDIR=str(self.tmp))
         if path is not None:
             env["PATH"] = str(path)
         env.update(env_extra or {})
@@ -169,6 +238,7 @@ class Ctx:
 
     def run(self, args, world, out=None, stdin=None, **kw):
         out = pathlib.Path(out) if out else self.fresh("out")
+        self.track_out(out)  # as in start(): no process may still carry this run's --out after the case
         p = subprocess.run([sys.executable, "-I", str(self.h), "--out", str(out), "--iterations", "1", "--spacing", "0", *args],
                            capture_output=True, text=True, env=self.env(world, **kw), timeout=900, input=stdin)
         self.last_log = p.stdout + p.stderr
@@ -188,6 +258,87 @@ def read_json(p):
 
 def files_of(out):
     return sorted(str(x.relative_to(out)) for x in pathlib.Path(out).rglob("*")) if pathlib.Path(out).exists() else None
+
+
+# ------------------------------------------------------------------ processes of a case (found by a token in the command line)
+def _uid_ok(pid):
+    try:
+        with open("/proc/%d/status" % pid) as f:
+            for l in f:
+                if l.startswith("Uid:"):
+                    return l.split()[1:5] == [str(os.getuid())] * 4
+    except OSError:
+        pass
+    return False
+
+
+def _cmdline(pid):
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            return f.read().split(b"\0")
+    except OSError:
+        return []
+
+
+def procs_with(needle):
+    """Pids (> 1, not this process) of this uid with a command-line argument containing `needle` (a zombie has none)."""
+    nb, me, hits = needle.encode(), os.getpid(), []
+    for e in os.listdir("/proc"):
+        if not e.isdigit() or int(e) <= 1 or int(e) == me:
+            continue
+        if any(nb in a for a in _cmdline(int(e))) and _uid_ok(int(e)):
+            hits.append(int(e))
+    return hits
+
+
+def wait_for(pred, limit, step=0.2):
+    end = time.monotonic() + limit
+    while True:
+        v = pred()
+        if v or time.monotonic() >= end:
+            return v
+        time.sleep(step)
+
+
+def survivors(needles, limit):
+    """{needle: pids} still carried by a process after waiting up to `limit` s for all of them to end ({} = none left)."""
+    def left():
+        return {n: pids for n in needles for pids in [procs_with(n)] if pids}
+    wait_for(lambda: not left(), limit)
+    return left()
+
+
+def kill_checked(pid, needle):
+    """SIGKILL one pid > 1 through a pidfd (§11.4.263): the uid and the needle are read again AFTER the pidfd is held, so a
+    recycled pid is never signalled (a pidfd on an exited process only returns ESRCH). Never a process group."""
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
+        return False
+    try:
+        fd = os.pidfd_open(pid)
+    except OSError:
+        return False
+    try:
+        if _uid_ok(pid) and any(needle.encode() in a for a in _cmdline(pid)):
+            signal.pidfd_send_signal(fd, signal.SIGKILL)
+            return True
+        return False
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
+def signal_child(p, sig):
+    """A signal to a process this suite started and has not reaped (its pid cannot be recycled), through a pidfd."""
+    fd = os.pidfd_open(p.pid)
+    try:
+        signal.pidfd_send_signal(fd, sig)
+    finally:
+        os.close(fd)
+
+
+def refusal(out):
+    return read_json(pathlib.Path(out) / "outer_refusal.json") or {}
 
 
 def load_mod(c):
@@ -210,7 +361,7 @@ def refused_with(c, perturb, needle, world=None, only="P01"):
     return probs
 
 
-# ------------------------------------------------------------------ sandbox, happy path and the --out boundary (A, B, RC1)
+# ------------------------------------------------------------------ sandbox, happy path and the --out boundary
 @case("SX_ok_real_bwrap_proof")
 def _(c):
     rc, s, out, log = c.run(["--only", "P01"], c.world())
@@ -304,7 +455,7 @@ def _(c):
     # the real temp root CONTAINS the fixture home here, so it is not a write root (a root may never be an ancestor of home)
     _, why = mod.check_out(c.base / "scratch_out")
     expect(why and "not a strict descendant" in why, "a temp root that contains the home was accepted as a write root: %r" % why)
-    # P2: a temp root inside the home directory is never a write root (the temp root is faked inside the fixture home)
+    # a temp root inside the home directory is never a write root (the temp root is faked inside the fixture home)
     mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(fh / "tmp"))
     _, why = mod.check_out(fh / "tmp" / "x")
     expect(why and "not a strict descendant" in why, "a temp root inside home was accepted as a write root: %r" % why)
@@ -327,9 +478,16 @@ def _(c):
     expect(rc == 2 and not out.exists(), "rc %s (want 2, --out not created) with the re-entry marker set" % rc)
 
 
+def base_kept(c, why):
+    """A refused run whose sandboxed process was never verified (so never proven dead) keeps exactly one base."""
+    expect(len(c.leftover()) == 1, "%s: want exactly one sandbox base kept, got %s" % (why, c.leftover()))
+    c.allow_left = True
+
+
 @case("SX2b_no_namespace_fails_closed")
 def _(c):
     refused_with(c, c.perturbed(["exec_no_ns"]), "inner sandbox proof failed")
+    base_kept(c, "no bwrap child-pid")
 
 
 @case("SX2c_forged_bundle_refused")
@@ -337,6 +495,7 @@ def _(c):
     rc, s, out, log = c.run(["--only", "P01"], c.world(), **c.perturbed(["forge_bundle"]))
     probs = (read_json(out / "outer_refusal.json") or {}).get("problems") or []
     expect(rc == 2 and s is None and any("authentication failed" in p for p in probs), "rc %s problems %s" % (rc, probs))
+    base_kept(c, "no bwrap child-pid")
 
 
 @case("SX2d_reentry_guard")
@@ -346,6 +505,7 @@ def _(c):
     expect(rc == 2 and s is None, "rc %s (want 2)" % rc)
     expect("re-entered the outer" in log, "the re-entered outer did not stop at its depth guard: %s" % log[-400:])
     expect(cnt.read_text() == "1", "the bwrap stand-in ran %s times (the guard must stop at the first re-entry)" % cnt.read_text())
+    base_kept(c, "no bwrap child-pid")
 
 
 @case("SX2e_inner_flag_without_namespace")
@@ -379,7 +539,7 @@ def _(c):
     expect(not pathlib.Path(a.out).exists(), "--out was created before the temp-root check")
 
 
-# ------------------------------------------------------------------ the inner self-proof, one golden-TRUE per element (RC2, R1-R3, R12)
+# ------------------------------------------------------------------ the inner self-proof, one golden-TRUE per element
 @case("PR_network_namespace")
 def _(c):
     refused_with(c, c.perturbed(["drop:--unshare-net"]), "network namespace not private")
@@ -420,6 +580,39 @@ def _(c):
     refused_with(c, c.perturbed(["drop_tmpfs"]), "/tmp is not a private")
 
 
+@case("PR_ipc_namespace")
+def _(c):
+    refused_with(c, c.perturbed(["drop:--unshare-ipc"]), "ipc namespace not private")
+
+
+@case("PR_uts_namespace")
+def _(c):
+    refused_with(c, c.perturbed(["drop:--unshare-uts"]), "uts namespace not private")
+
+
+@case("PR_new_session")
+def _(c):
+    refused_with(c, c.perturbed(["drop:--new-session"]), "not a new session")
+
+
+@case("PR_parent_death_signal_unit")
+def _(c):
+    # the proof element alone, in a fresh process: without prctl(PR_SET_PDEATHSIG) the proof names it; with it, it does not
+    code = ("import importlib.util, json, sys\n"
+            "s = importlib.util.spec_from_file_location('pm', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+            "if sys.argv[2] == 'set':\n    m.set_parent_death_signal()\n"
+            "p = m.sandbox_proof({'upper': '/nonexistent_pi_logic_u', 'nonce': 'n', 'nonce_name': '.pi_matrix_nonce_x', 'upper_agent': None,"
+            " 'agent_overlay': None, 'outer_ns': m.ns_ids()})\n"
+            "print(json.dumps({'pdeathsig': m.parent_death_signal(), 'problems': p['problems']}))\n")
+    need, got = "parent-death signal is not SIGKILL", {}
+    for mode in ("set", "unset"):
+        r = subprocess.run([sys.executable, "-I", "-c", code, str(c.h), mode], capture_output=True, text=True, timeout=120, env=c.env(c.world()))
+        expect(r.returncode == 0, "probe %s rc %s: %s" % (mode, r.returncode, r.stderr[-300:]))
+        got[mode] = json.loads(r.stdout.strip().splitlines()[-1])
+    expect(got["set"]["pdeathsig"] == signal.SIGKILL and not any(need in p for p in got["set"]["problems"]), "set: %s" % got["set"])
+    expect(got["unset"]["pdeathsig"] == 0 and any(need in p for p in got["unset"]["problems"]), "unset: %s" % got["unset"])
+
+
 @case("PR_rw_allowlist")
 def _(c):
     sc = c.fresh("scratch_mnt"); sc.mkdir()
@@ -427,6 +620,16 @@ def _(c):
     refused_with(c, c.perturbed(["extra_bind_home"], PI_LOGIC_SCRATCH=str(sc), PI_LOGIC_TAG=tag),
                  "read-write mount not allowed: %s/.pi_matrix_logic_mnt_%s" % (REAL_HOME, tag))
     expect(not (REAL_HOME / (".pi_matrix_logic_mnt_" + tag)).exists(), "the mount point reached the real home")
+
+
+@case("PR_rw_allowlist_foreign_overlay")
+def _(c):
+    # a copy-on-write overlay that is not one of the outer's two is still a read-write mount, so the allowlist refuses it
+    sc = c.fresh("scratch_ov"); sc.mkdir()
+    tag = secrets.token_hex(4)
+    refused_with(c, c.perturbed(["extra_overlay"], PI_LOGIC_SCRATCH=str(sc), PI_LOGIC_TAG=tag),
+                 "read-write mount not allowed: %s/.pi_matrix_logic_ov_%s (overlay)" % (REAL_HOME, tag))
+    expect(not (REAL_HOME / (".pi_matrix_logic_ov_" + tag)).exists(), "the mount point reached the real home")
 
 
 @case("PR_agent_overlay_not_bind")
@@ -440,7 +643,7 @@ def _(c):
     refused_with(c, c.perturbed(["exit:7"]), "inner exit status 7 differs from the bundle rc 0")
 
 
-# ------------------------------------------------------------------ outer host/data safety (R4-R6, P3)
+# ------------------------------------------------------------------ outer host/data safety
 def _safe_refusal(c, rc, s, needle):
     expect(rc == 2, "rc %s (want 2): %s" % (rc, c.last_log[-500:]))
     probs = (s or {}).get("sandbox", {}).get("safety_problems") or []
@@ -526,7 +729,7 @@ def _(c):
     expect(PLACEHOLDER not in blob and '"size"' not in json.dumps(rac), "a credential-file value or size reached the evidence")
 
 
-# ------------------------------------------------------------------ verdict channel and evidence writes (RC3, RC4, RC6)
+# ------------------------------------------------------------------ verdict channel and evidence writes
 @case("CH_stdout_injection_blocked")
 def _(c):
     rc, s, out, log = c.run(["--only", "P01"], c.world(inject_stdout=True))
@@ -603,8 +806,23 @@ def _(c):
     chk(line(mut(t_inner_start=11.5)), "timestamps are outside this run")
     bad_rec = json.dumps({"id": "P01", "iteration": 1, "verdict": "FAIL", "reason": "", "observed": {}}, sort_keys=True)
     chk(line(mut(records={"iter_1": {"P01": bad_rec}})), "does not match the summary digest")
-    odd = json.dumps({"id": "P01", "iteration": 1, "verdict": "MAYBE"}, sort_keys=True)
-    chk(line(mut(records={"iter_1": {"P01": rec, "P02": odd}})), "record iter_1/P02 is malformed")
+    def extra(**kw):  # an extra record under P02: well-formed except for the ONE field given
+        r = {"id": "P02", "iteration": 1, "verdict": "PASS", "reason": "", "observed": {}}
+        r.update(kw)
+        return json.dumps(r, sort_keys=True)
+    for one in (extra(id="P03"), extra(iteration=2), extra(verdict="MAYBE"), "not json", json.dumps({"id": "P02", "iteration": 1})):
+        chk(line(mut(records={"iter_1": {"P01": rec, "P02": one}})), "record iter_1/P02 is malformed")
+    for fine in (extra(), extra(verdict="SKIP(operator_attended)"), extra(verdict="BLIND")):
+        chk(line(mut(records={"iter_1": {"P01": rec, "P02": fine}})), None)
+    rk = {"iter_%d" % k: {"P01": json.dumps({"id": "P01", "iteration": k, "verdict": "PASS", "reason": "", "observed": {}}, sort_keys=True)}
+          for k in (1, 2, 3)}
+    dg = {k: hashlib.sha256(v["P01"].encode()).hexdigest() for k, v in rk.items()}
+    g3 = mut(records=rk, summary={"iterations": 3, "tests": [{"id": "P01", "verdict": "PASS", "evidence_sha256": dg["iter_3"]}]})
+    chk(line(g3), None)
+    b3 = json.loads(json.dumps(g3)); b3["summary"]["tests"][0]["evidence_sha256"] = dg["iter_1"]
+    chk(line(b3), "does not match the summary digest")
+    w3 = json.loads(json.dumps(g3)); w3["records"]["iter_2"]["P01"] = rk["iter_1"]["P01"]
+    chk(line(w3), "record iter_2/P01 is malformed")
     fs = mut(rc=0); fs["summary"]["tests"][0]["verdict"] = "FAIL"
     chk(line(fs), "differs from the rc its verdicts give")
     chk(line(good), "inner exit status 3 differs", inner_rc=3)
@@ -647,7 +865,7 @@ def _(c):
     try:
         # (1) a dir under c.base (not a direct child of the temp root) and (2) a direct child without the prefix: both refused
         direct = pathlib.Path(tempfile.mkdtemp(prefix="pi_logic_rmwrong_", dir=tmp)); made.append(direct)  # registered at creation
-        for wrong in (c.fresh("pi_matrix_sbx_nested"), direct):
+        for wrong in (c.base / "pi_matrix_sbx_nested", direct):
             wrong.mkdir(exist_ok=True); (wrong / "keep").write_text("k")
             try:
                 mod.rm_sandbox(str(wrong), "pi_matrix_sbx_"); refused = False
@@ -689,10 +907,293 @@ def _(c):
                 print("cleanup: %s: %s" % (type(e).__name__, e), file=sys.stderr)
 
 
-# ------------------------------------------------------------------ identity (G, RC7), version consistency
+# ------------------------------------------------------------------ process lifecycle (bwrap's child pid, pidfd kill, proof of death)
+HANG = 600  # seconds the hanging fake pi would sleep: far longer than any case waits
+
+
+def _lifecycle(ref):
+    return ((ref.get("sandbox") or {}).get("lifecycle")) or {}
+
+
+def _stopped_cleanly(c, ref, out, tok, what):
+    lc = _lifecycle(ref)
+    expect(lc.get("child_state") == "verified" and lc.get("killed") == ["sandboxed process"] and lc.get("dead") is True
+           and lc.get("base_removed") is True and ref.get("problems") == [], "%s: lifecycle %s problems %s" % (what, lc, ref.get("problems")))
+    left = survivors([tok, str(out)], 15)
+    expect(not left, "%s: processes survived: %s" % (what, left))
+
+
+@case("LC_timeout_kills_the_sandbox_then_cleans")
+def _(c):
+    tok = c.token()
+    p, out, log = c.start(["--only", "P01", "--timeout", "15"], c.world(sleep={"secs": HANG, "token": tok}))
+    expect(wait_for(lambda: procs_with(tok), 90), "control needle: the hanging pi never started: %s" % log.read_text()[-300:])
+    rc = p.wait(timeout=180)
+    ref = refusal(out)
+    expect(rc == 2 and (ref.get("refused") or "").startswith("the sandboxed run timed out after 15"), "rc %s refusal %s" % (rc, ref.get("refused")))
+    _stopped_cleanly(c, ref, out, tok, "timeout")
+
+
+def _signalled(c, sig):
+    tok = c.token()
+    p, out, log = c.start(["--only", "P01", "--timeout", "600"], c.world(sleep={"secs": HANG, "token": tok}))
+    expect(wait_for(lambda: procs_with(tok), 90), "control needle: the hanging pi never started: %s" % log.read_text()[-300:])
+    signal_child(p, sig)
+    try:
+        rc = p.wait(timeout=45)
+    except subprocess.TimeoutExpired:
+        raise AssertionError("the outer did not stop within 45 s of signal %d (the cleanup kills it)" % sig)
+    ref = refusal(out)
+    expect(rc == 2 and ("the outer received signal %d" % sig) in (ref.get("refused") or ""), "rc %s refusal %s" % (rc, ref.get("refused")))
+    _stopped_cleanly(c, ref, out, tok, "signal %d" % sig)
+
+
+@case("LC_sigterm_kills_the_sandbox_then_cleans")
+def _(c):
+    _signalled(c, signal.SIGTERM)
+
+
+@case("LC_sighup_kills_the_sandbox_then_cleans")
+def _(c):
+    _signalled(c, signal.SIGHUP)
+
+
+@case("LC_sigkill_outer_leaves_no_process")
+def _(c):
+    # the outer cannot clean up after SIGKILL: bwrap --die-with-parent ends bwrap, the inner's own PR_SET_PDEATHSIG ends the
+    # inner, and the pid namespace ends with its pid 1. The base stays (no reaper yet: owed).
+    tok = c.token()
+    out = c.fresh("out")
+    p, out, log = c.start(["--only", "P01", "--timeout", "600"], c.world(sleep={"secs": HANG, "token": tok}), out=out)
+    expect(wait_for(lambda: procs_with(tok), 90), "control needle: the hanging pi never started: %s" % log.read_text()[-300:])
+    carriers = procs_with(str(out))
+    expect(len(carriers) >= 3, "control needle: the outer, bwrap and the inner should carry the --out path: %s" % carriers)
+    signal_child(p, signal.SIGKILL)
+    p.wait(timeout=30)
+    left = survivors([tok, str(out)], 30)
+    expect(not left, "processes survived the SIGKILLed outer: %s" % left)
+    base_kept(c, "SIGKILLed outer")
+
+
+@case("LC_symlinked_tmpdir_base_under_real_root")
+def _(c):
+    link = c.base / "tmp_link"; link.symlink_to(c.tmp)
+    rc, s, out, log = c.run(["--only", "P01"], c.world(), env_extra={"TMPDIR": str(link)})
+    expect(rc == 0 and s is not None, "rc %s with a symlinked TMPDIR: %s" % (rc, log[-400:]))
+    expect(s["sandbox"]["lifecycle"]["base_removed"] is True, "the base was not removed: %s" % s["sandbox"]["lifecycle"])
+
+
+@case("LC_unverified_child_never_signalled_base_kept")
+def _(c):
+    tok = c.token()
+    rc, s, out, log = c.run(["--only", "P01"], c.world(), **c.perturbed(["fake_info"], PI_LOGIC_TAG=tok))
+    ref = refusal(out)
+    lc = _lifecycle(ref)
+    alive = procs_with(tok)
+    try:
+        expect(rc == 2 and ref.get("refused") == "the run's process lifecycle was not proven", "rc %s refusal %s" % (rc, ref.get("refused")))
+        expect(any("the sandboxed process could not be verified" in p for p in ref.get("problems") or []), "problems %s" % ref.get("problems"))
+        expect(lc.get("child_state") == "unverified" and lc.get("killed") == [] and lc.get("dead") is False and lc.get("base_removed") is False,
+               "lifecycle %s" % lc)
+        expect(alive == [lc.get("child_pid")], "the reported process was signalled or is not the one reported: alive %s, reported %s" % (alive, lc.get("child_pid")))
+        base_kept(c, "unverified child")
+    finally:
+        for pid in alive:
+            kill_checked(pid, tok)
+
+
+def start_bwrap_sleeper(c, mod, tok, rfd="7"):
+    """A real bwrap (new pid namespace, a sleeper as its pid 1) whose sleeper's command line looks like this run's inner."""
+    info_r, info_w = os.pipe()
+    cmd = [shutil.which("bwrap"), "--info-fd", str(info_w), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+           "--unshare-pid", "--as-pid-1", "--die-with-parent", "--", sys.executable, "-I", "-c", "import time; time.sleep(%d)" % HANG,
+           "--sandbox-inner", rfd, str(c.h), tok]
+    try:
+        p = subprocess.Popen(cmd, pass_fds=(info_w,), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        c.procs.append(p)
+        os.close(info_w); info_w = None
+        ppfd = os.pidfd_open(p.pid)
+        info, _ = mod.read_bwrap_info(info_r, p.stdout.fileno(), ppfd, 30)
+    finally:
+        os.close(info_r)
+        if info_w is not None:
+            os.close(info_w)
+    child = (info or {}).get("child-pid")
+    expect(isinstance(child, int) and child > 1, "control: bwrap reported no child-pid: %s" % info)
+    return p, ppfd, child
+
+
+@case("LC_pin_child_unit")
+def _(c):
+    mod = load_mod(c)
+    tok = c.token()
+    p, ppfd, child = start_bwrap_sleeper(c, mod, tok)
+    other = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(%d)" % HANG, tok], stdin=subprocess.DEVNULL)
+    c.procs.append(other)
+    pfd = None
+
+    def why(*args):
+        f, st, w = mod.pin_child(*args)
+        if f is not None:
+            os.close(f)
+        return st, w or ""
+    try:
+        h = str(c.h)
+        st, w = why(child, p.pid, 7, h)
+        expect(st == "verified" and w == "", "the real sandboxed process was not verified: %s" % w)
+        for args, only in (((child, other.pid, 7, h), "a descendant of the started process"),
+                           ((child, p.pid, 8, h), "the inner flag with this run's message fd"),
+                           ((child, p.pid, 7, h + ".other"), "this harness")):
+            st, w = why(*args)
+            expect(st == "unverified" and w == "pid %d failed: %s" % (child, only), "pin_child%s = %s %r, want only %r" % (args[1:], st, w, only))
+        st, w = why(other.pid, os.getpid(), 7, h)
+        expect(st == "unverified" and "pid 1 of a nested pid namespace" in w, "a plain process passed as the sandboxed one: %r" % w)
+        for bad in (1, True, "5", 0, -3, None):
+            st, w = why(bad, p.pid, 7, h)
+            expect(st == "unverified" and "is not a pid > 1" in w, "child-pid %r: %s %r" % (bad, st, w))
+        pid_max = int(open("/proc/sys/kernel/pid_max").read())
+        st, w = why(pid_max, p.pid, 7, h)
+        expect(st == "unverified" and w.startswith("no process with pid %d" % pid_max), "pid_max: %r" % w)
+        pfd, st, w = mod.pin_child(child, p.pid, 7, h)
+        expect(st == "verified" and mod._send_kill(pfd), "the verified sandboxed process could not be killed through its pidfd")
+        expect(mod.pidfd_exited(pfd, 15) and p.wait(timeout=30) is not None, "the sandboxed process did not end")
+    finally:
+        if pfd is not None:
+            os.close(pfd)
+        os.close(ppfd)
+        p.stdout.close()
+        if other.poll() is None:
+            signal_child(other, signal.SIGKILL)
+        other.wait(timeout=30)
+
+
+@case("LC_stop_sandbox_unit")
+def _(c):
+    mod = load_mod(c)
+    # (a) the sandboxed process could not be verified: nothing is signalled and it is not proven dead (the base stays)
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL)
+    c.procs.append(q)
+    L = mod.new_life(); L.update(proc=q, proc_pfd=os.pidfd_open(q.pid), cstate="unverified", why="x")
+    probs = mod.stop_sandbox(L)
+    expect(probs == ["the sandboxed process could not be verified: x", "the sandboxed process was not proven dead"]
+           and L["dead"] is False and L["killed"] == [], "unverified: %s %s" % (probs, L))
+    # (b) nothing was started: nothing to prove
+    L = mod.new_life(); probs = mod.stop_sandbox(L)
+    expect(probs == [] and L["dead"] is True, "nothing started: %s %s" % (probs, L))
+    # (c) a verified sandboxed process that still runs: SIGKILLed through its pidfd, then proven dead
+    tok = c.token()
+    p, ppfd, child = start_bwrap_sleeper(c, mod, tok)
+    pfd, st, w = mod.pin_child(child, p.pid, 7, str(c.h))
+    expect(st == "verified", "control: the sandboxed process was not verified: %s" % w)
+    L = mod.new_life(); L.update(proc=p, proc_pfd=ppfd, cfd=pfd, cstate="verified", child_pid=child)
+    t0 = time.monotonic()
+    probs = mod.stop_sandbox(L)
+    expect(probs == [] and L["dead"] is True and L["killed"] == ["sandboxed process"], "verified: %s %s" % (probs, L))
+    expect(time.monotonic() - t0 < mod.REAP_WAIT_S, "stop_sandbox waited for the started process instead of killing the sandboxed one")
+    left = survivors([tok], 10)
+    expect(not left, "processes survived stop_sandbox: %s" % left)
+
+
+@case("T_cleanup_tokens_stay_inside_the_case")
+def _(c):
+    # the suite SIGKILLs every process carrying a token after a case: a token outside the case would reach other processes
+    for bad in ("/", str(REAL_HOME), str(c.base), "pi_logic_tok_", "pi_logic_tok_" + "0" * 15, "x" + c.token()):
+        try:
+            c.token(bad)
+        except ValueError:
+            continue
+        raise AssertionError("a cleanup token outside the case was accepted: %r" % bad)
+    c.token(str(c.base / "inside")); c.token()  # control: a path inside the case and a fresh random token are accepted
+    n = len(c.tokens)
+    c.track_out("/"); c.track_out(c.base / "not_fresh")
+    expect(len(c.tokens) == n, "an --out that is not a fresh case path became a token: %s" % c.tokens[n:])
+    c.track_out(c.fresh("out"))
+    expect(len(c.tokens) == n + 1, "a fresh --out was not tracked")
+
+
+# ------------------------------------------------------------------ several iterations (determinism) and the helper-result channel
+@case("F1_three_iterations_bound_to_the_last")
+def _(c):
+    rc, s, out, log = c.run(["--only", "P01", "--iterations", "3"], c.world())
+    expect(rc == 0 and s and s["iterations"] == 3, "rc %s: %s" % (rc, log[-400:]))
+    dg = {k: hashlib.sha256((out / ("iter_%d/P01.json" % k)).read_bytes()).hexdigest() for k in (1, 2, 3)}
+    expect(s["tests"][0]["evidence_sha256"] == dg[3] and dg[3] != dg[1], "the summary digest is not the last iteration's record")
+
+
+@case("F1_startup_change_between_iterations_fails")
+def _(c):
+    diag = {"type": "warning", "message": "x", "path": "/s", "collision": None}
+    rc, s, out, log = c.run(["--only", "P04", "--iterations", "2"], c.world(real_seq=[{"skill_diagnostics": [diag]}, {"skill_diagnostics": []}]))
+    t = ((s or {}).get("tests") or [{}])[0]
+    r1, r2 = read_json(out / "iter_1/P04.json") or {}, read_json(out / "iter_2/P04.json") or {}
+    expect(r1.get("verdict") == "FAIL" and r2.get("verdict") == "PASS", "control: the two iterations did not see the two startups: %s %s"
+           % (r1.get("verdict"), r2.get("verdict")))
+    expect(rc == 1 and t.get("verdict") == "FAIL" and (t.get("reason") or "").startswith("non-deterministic"), "final %s" % t)
+    expect(t.get("last_iteration_verdict") == "PASS" and s["all_deterministic"] is False, "summary %s" % t)
+
+
+@case("F1_run_tests_iteration_rules_unit")
+def _(c):
+    mod = load_mod(c)
+
+    def go(tests, iterations, spacing):
+        sleeps = []
+        mod.TESTS = tests
+        mod.identity = lambda argv: {"fixture": True}
+        mod.time = types.SimpleNamespace(sleep=sleeps.append, time=time.time, monotonic=time.monotonic)
+        with contextlib.redirect_stderr(io.StringIO()):  # run_tests' per-test progress lines
+            rc, records, summary = mod.run_tests(types.SimpleNamespace(only=None, iterations=iterations, spacing=spacing), [], {"ok": True})
+        return rc, records, {t["id"]: t for t in summary["tests"]}, summary, sleeps
+    seen, vs, rs = [], iter(["PASS", "FAIL", "PASS"]), iter(["r1", "r2", "r3"])
+
+    def p01():  # reads the startup cache size, then fills it: every iteration must start with an empty cache
+        seen.append(len(mod._STARTUP)); mod._STARTUP[("fixture", len(seen))] = None
+        return mod.res(next(vs), "same")
+    rc, records, T, summary, sleeps = go([("P01", p01), ("P02", lambda: mod.res("PASS", next(rs)))], 3, 2.5)
+    expect(seen == [0, 0, 0], "the startup cache was carried across iterations: sizes seen %s" % seen)
+    expect(T["P01"]["verdict"] == "FAIL" and T["P01"]["reason"].startswith("non-deterministic") and T["P01"]["last_iteration_verdict"] == "PASS",
+           "PASS/FAIL/PASS: %s" % T["P01"])
+    expect(T["P02"]["verdict"] == "PASS" and T["P02"]["reason"] == "r3", "the final verdict is not the last iteration's: %s" % T["P02"])
+    expect(T["P02"]["evidence_sha256"] == mod.sha(records["iter_3"]["P02"].encode()) != mod.sha(records["iter_1"]["P02"].encode()),
+           "the summary digest is not bound to the last iteration's record")
+    expect(sleeps == [2.5, 2.5] and rc == 1 and summary["all_deterministic"] is False, "sleeps %s rc %s" % (sleeps, rc))
+    sk = iter(["SKIP(operator_attended)", "SKIP(hardware_not_present)", "SKIP(operator_attended)"])
+    rc, records, T, summary, sleeps = go([("P02", lambda: mod.res("PASS", "")), ("P03", lambda: mod.res(next(sk), ""))], 3, 0)
+    expect(summary["all_deterministic"] is True and summary["non_skip_tests_determinism_checked"] == 1 and sleeps == [],
+           "a SKIP that varies counted in all_deterministic: %s" % {k: summary[k] for k in ("all_deterministic", "non_skip_tests_determinism_checked")})
+    rc, records, T, summary, sleeps = go([("P02", lambda: mod.res("PASS", ""))], 1, 2.5)
+    expect(sleeps == [] and list(records) == ["iter_1"], "one iteration: sleeps %s records %s" % (sleeps, list(records)))
+
+
+@case("F10_helper_result_is_the_tagged_line")
+def _(c):
+    # the fake startup helper prints an extension-like line before its result and a forged untagged result after it
+    diag = {"type": "warning", "message": "x", "path": "/s", "collision": None}
+    _, _, bad, _ = c.verdict("P04", c.world(real={"skill_diagnostics": [diag]}, trailing_stdout=True))
+    _, _, ok, _ = c.verdict("P04", c.world(real={"skill_diagnostics": []}, trailing_stdout=True))
+    expect(ok and ok["verdict"] == "PASS", "control: a clean startup with extra stdout lines: %s" % (ok and ok["reason"]))
+    expect(bad and bad["verdict"] == "FAIL", "a line other than the tagged result decided P04: %s" % (bad and bad["reason"]))
+
+
+@case("F10_tagged_result_unit")
+def _(c):
+    mod = load_mod(c)
+    tag = secrets.token_hex(16)
+    good = 'PI_MATRIX_RESULT %s {"a": 1}' % tag
+    for out, rc, want in (("x\n" + good + "\n{\"a\": 2}\n", 0, {"a": 1}), (good, 1, None), (good + "\n" + good, 0, None),
+                          ('PI_MATRIX_RESULT %s {"a": 1}' % secrets.token_hex(16), 0, None), ("PI_MATRIX_RESULT %s [1]" % tag, 0, None),
+                          ("PI_MATRIX_RESULT %s not json" % tag, 0, None), ('{"a": 1}', 0, None)):
+        got = mod.tagged_result({"rc": rc, "out": out}, tag)
+        expect(got == want, "tagged_result(%r, rc %s) = %r, want %r" % (out[-60:], rc, got, want))
+
+
+# ------------------------------------------------------------------ identity, version consistency
 @case("G_identity_on_every_record")
 def _(c):
-    rc, s, rec, log = c.verdict("P01", c.world(), env_extra={"ANTHROPIC_API_KEY": PLACEHOLDER, "NODE_PATH": "/nonexistent_pi_logic"})
+    canary = "pi-logic-canary-" + secrets.token_hex(8)
+    rc, s, out, log = c.run(["--only", "P01"], c.world(), env_extra={"ANTHROPIC_API_KEY": PLACEHOLDER, "NODE_PATH": "/nonexistent_pi_logic",
+                                                                     "PI_LOGIC_CANARY_AUTH": canary})
+    rec = read_json(out / "iter_1" / "P01.json")
     i = (rec or {}).get("identity") or {}
     need = ("pi_version", "pi_bin", "pi_package_dir", "pi_package_version", "pi_package_digest_sha256", "harness_git_head", "harness_code_sha256",
             "argv", "pi_env", "helper_overridden", "mcp_helper", "mcp_helper_overridden", "node", "auth_env_names_set", "node_env_names_set")
@@ -702,6 +1203,12 @@ def _(c):
     expect("ANTHROPIC_API_KEY" in i["auth_env_names_set"] and "NODE_PATH" in i["node_env_names_set"], "env names not recorded: %s %s" % (i["auth_env_names_set"], i["node_env_names_set"]))
     expect(i["node"]["path"] and i["node"]["version"] and i["node"]["version"].startswith("v"), "node identity %s" % i["node"])
     expect(PLACEHOLDER not in json.dumps(rec) and PLACEHOLDER not in json.dumps(s), "an auth env VALUE reached the evidence")
+    pe = i.get("pi_env") or {}
+    expect(pe.get("values", {}).get("PI_MATRIX_CWD") == str(c.cwd), "control needle: an allowlisted PI_* path value is not recorded: %s" % pe)
+    expect("PI_LOGIC_CANARY_AUTH" in pe.get("other_names_set", []) and "PI_LOGIC_CANARY_AUTH" not in pe.get("values", {}),
+           "a PI_* variable off the allowlist was not recorded by name only: %s" % pe)
+    blob = "".join(p.read_text() for p in out.rglob("*") if p.is_file())
+    expect(canary not in blob, "the value of a PI_* variable off the allowlist reached the evidence")
 
 
 @case("G_P01_binary_vs_package_mismatch")
@@ -710,7 +1217,7 @@ def _(c):
     expect(rec and rec["verdict"] == "FAIL" and "binary reports" in rec["reason"], "P01 did not FAIL on a binary/package version mismatch: %s" % (rec and rec["reason"]))
 
 
-# ------------------------------------------------------------------ class P: startup model (C, R13, R14, R16)
+# ------------------------------------------------------------------ pi decisions: startup model
 REAL_MODEL = {"configured": "anthropic/claude-sonnet-4-6", "via": "scoped:first", "provider": "anthropic", "id": "claude-haiku-4-5",
               "baseUrl": "https://api.anthropic.com", "api": "anthropic-messages", "has_configured_auth": True, "enabled_models": ["anthropic/claude-haiku-4-5"]}
 
@@ -749,12 +1256,12 @@ def _(c):
 
 @case("NP5_untracked_plan_rule_not_enforced")
 def _(c):
-    # P4 / §11.4.215: the ':free'/nemotron rule cited an untracked plan and is removed; such a model reaches the ordinary checks
+    # §11.4.215: the ':free'/nemotron rule cited an untracked plan and is removed; such a model reaches the ordinary checks
     rc, s, rec, log = c.verdict("P07", c.world(real={"model": dict(REAL_MODEL, id="nemotron-free")}))
     expect(rec and "plan Task" not in rec["reason"] and rec["reason"].startswith("unproven: no operator declaration"), "got %s" % (rec and rec["reason"]))
 
 
-# ------------------------------------------------------------------ class P: skills (P04), extension load (P11)
+# ------------------------------------------------------------------ pi decisions: skills (P04), extension load (P11)
 @case("P04_pass_and_fail_on_startup_diagnostics")
 def _(c):
     _, _, r1, _ = c.verdict("P04", c.world(real={"skill_diagnostics": []}))
@@ -795,7 +1302,7 @@ def _(c):
     expect(r and r["verdict"] == "BLIND", "got %s" % (r and r["reason"]))
 
 
-# ------------------------------------------------------------------ class P: MCP adapter (P12, D, F, RC8, R15)
+# ------------------------------------------------------------------ pi decisions: MCP adapter (P12)
 AD = {"path": "/x/node_modules/pi-mcp-adapter/dist/index.js", "packageRoot": "/x/node_modules/pi-mcp-adapter", "packageName": "pi-mcp-adapter", "packageVersion": "7.0.1"}
 GOOD_SERVERS = {"jev": {"disabled": False, "blocked": None}, "codegraph": {"disabled": False, "blocked": None}}
 
@@ -859,7 +1366,7 @@ def _(c):
     expect(ok and ok["verdict"] == "PASS" and ok["observed"]["project_trusted"] is True, "pass: %s" % (ok and ok["reason"]))
 
 
-# ------------------------------------------------------------------ class P: spinner remedy (P13, D)
+# ------------------------------------------------------------------ pi decisions: spinner remedy (P13)
 @case("NL_P13_loaded_not_resolved")
 def _(c):
     root = "/x/npm/node_modules/@pi-plugins/no-spinner"
@@ -877,7 +1384,7 @@ def _(c):
     expect(r and r["verdict"] == "BLIND", "got %s" % (r and r["reason"]))
 
 
-# ------------------------------------------------------------------ process-doc (E, J), census (P, RC8), evidence history (H)
+# ------------------------------------------------------------------ provider map, dead code, decision census, evidence history
 @case("E_provider_map_malformed_is_blind_not_exception")
 def _(c):
     mod = load_mod(c)
@@ -895,12 +1402,12 @@ def _(c):
     src = pathlib.Path(c.h).read_text()
     expect("def t_p05d" in src, "control needle: harness source not readable")
     expect("def count_skill_warnings" not in src and "EXPECTED_CASES =" not in src, "dead code still present")
-    expect(not (HERE / "helpers/pi_trust.mjs").exists(), "the second trust source helpers/pi_trust.mjs is still present (RC8)")
+    expect(not (HERE / "helpers/pi_trust.mjs").exists(), "the second trust source helpers/pi_trust.mjs is still present")
 
 
 @case("P_census_zero_undocumented_members")
 def _(c):
-    r = subprocess.run([sys.executable, "-I", str(HERE / "pi_decision_census.py"), str(pathlib.Path(c.h).parent)], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-I", str(HERE / "pi_decision_census.py"), str(c.h)], capture_output=True, text=True)
     expect(r.returncode == 0, "census rc %s: %s" % (r.returncode, r.stdout[-600:]))
 
 
@@ -908,29 +1415,72 @@ def _git(*a, cwd, env=None):
     return subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True, env=env)
 
 
+BRANCH_BASE = "bdc162a4"  # the main commit this branch starts from
+# the four live-run directories that published auth-file digests, each with the commit that added it (never on this branch)
+OLD_RUNS = {"20261207T192547Z": "3acaa71f", "20261207T195201Z": "9701002d", "20261207T201815Z": "843803d3", "20261207T205059Z": "b684e53c"}
+# POSIX ERE (git grep -E, git log -G): a 64-hex digest keyed by auth.json. Only this SHAPE is searched, never a digest value.
+SHAPE_RX = '"auth\\.json"[[:space:]]*:[[:space:]]*"[0-9a-f]{64}"'
+QA = "docs/qa/pi_live"
+
+
+def history_findings(repo, env, runs, base):
+    """{instrument: what it saw} for auth-file digest evidence in `repo`: the tracked tree, the index, the path history of the
+    evidence directory and of each old run directory, whether each old run commit is an ancestor, and the history of this branch
+    (`base`..HEAD). {} = none. Paths, commit counts and return codes only: no file content and no digest value is reported.
+    A git failure is a finding too (an instrument that cannot answer is never read as clean)."""
+    needle = "pi_config_" + "sha256"  # assembled so this file is not itself a carrier of the needle (§11.4.201(7)(a))
+    f = {}
+
+    def g(*a):
+        return _git(*a, cwd=repo, env=env)
+    ls = g("ls-files", "--", QA)
+    extra = [l for l in ls.stdout.splitlines() if l != QA + "/README.md"]
+    if ls.returncode != 0 or extra:
+        f["ls-files"] = "rc %d, %d tracked files besides the README %s" % (ls.returncode, len(extra), extra[:2])
+    ph = g("log", "--format=", "--name-only", "HEAD", "--", QA)
+    extra = sorted({l for l in ph.stdout.splitlines() if l and l != QA + "/README.md"})
+    if ph.returncode != 0 or extra:
+        f["path-history"] = "rc %d, %d other paths in the history of %s %s" % (ph.returncode, len(extra), QA, extra[:2])
+    for d, commit in sorted(runs.items()):
+        dh = g("log", "--format=%H", "HEAD", "--", "%s/%s" % (QA, d))
+        if dh.returncode != 0 or dh.stdout.strip():
+            f["dir-history:" + d] = "rc %d, %d commits" % (dh.returncode, len(dh.stdout.split()))
+        if g("merge-base", "--is-ancestor", commit, "HEAD").returncode == 0:
+            f["ancestor:" + d] = "the commit %s that added %s is an ancestor of HEAD" % (commit, d)
+    for name, args in (("index-needle", ("-l", needle)), ("index-shape", ("-E", "-l", SHAPE_RX))):
+        r = g("grep", "--cached", *args)
+        if r.returncode != 1:
+            f[name] = "rc %d, %d files" % (r.returncode, len(r.stdout.split()))
+    for name, rng in (("branch-shape", ("%s..HEAD" % base,)), ("path-shape", ("HEAD", "--", QA))):
+        r = g("log", "-G", SHAPE_RX, "--format=%H", *rng)
+        if r.returncode != 0 or r.stdout.strip():
+            f[name] = "rc %d, %d commits" % (r.returncode, len(r.stdout.split()))
+    return f
+
+
 @case("H_no_auth_hash_evidence_in_branch")
 def _(c):
-    needle = "pi_config_" + "sha256"  # assembled so this file is not itself a carrier of the needle (§11.4.201(7)(a))
-    gone = "docs/qa/pi_live/20261207T205059Z"
-    # control needle on a throw-away repo built here (H-test): the SAME git grep / git log calls must see a planted needle
+    # control needle: a throw-away repo with a README commit, then a planted run directory carrying a fresh random 64-hex value
+    # under the auth.json key. Every instrument must see the plant, or a clean answer from the real repo says nothing.
     tr = c.base / "hrepo"
     genv = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0")
     for k in [k for k in genv if k.startswith("GIT_") and k not in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_OPTIONAL_LOCKS")]:
         del genv[k]
+    commit = ("-c", "user.name=pi-logic", "-c", "user.email=pi-logic@invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m")
     _git("init", "-q", str(tr), cwd=c.base, env=genv)
-    (tr / gone).mkdir(parents=True); (tr / gone / "summary.json").write_text('{"%s_before": {"x": "0"}}' % needle)
-    _git("add", "-A", cwd=tr, env=genv)
-    _git("-c", "user.name=pi-logic", "-c", "user.email=pi-logic@invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "plant", cwd=tr, env=genv)
-    ctl_grep = _git("grep", "-l", needle, "HEAD", "--", "docs/qa/pi_live", cwd=tr, env=genv)
-    ctl_log = _git("log", "--format=%H", "HEAD", "--", gone, cwd=tr, env=genv)
-    expect(ctl_grep.returncode == 0 and ctl_grep.stdout.strip() and ctl_log.stdout.strip(), "control needle: the instrument cannot see a planted needle")
-    renv = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
-    ls = _git("ls-files", "--", "docs/qa/pi_live", cwd=REPO, env=renv)
-    gg = _git("grep", "--cached", "-l", needle, cwd=REPO, env=renv)
-    lg = _git("log", "--format=%H", "HEAD", "--", gone, cwd=REPO, env=renv)
-    expect(ls.returncode == 0 and not [l for l in ls.stdout.splitlines() if "20261207T205059Z" in l], "the auth-hash evidence directory is tracked")
-    expect(gg.returncode == 1 and not gg.stdout.strip(), "the needle is in the index: %s" % gg.stdout.strip())
-    expect(lg.returncode == 0 and not lg.stdout.strip(), "a commit of this branch carries %s: %s" % (gone, lg.stdout.split()[:3]))
+    (tr / QA).mkdir(parents=True); (tr / QA / "README.md").write_text("readme\n")
+    _git("add", "-A", cwd=tr, env=genv); _git(*commit, "base", cwd=tr, env=genv)
+    base = _git("rev-parse", "HEAD", cwd=tr, env=genv).stdout.strip()
+    d = sorted(OLD_RUNS)[0]
+    (tr / QA / d).mkdir()
+    (tr / QA / d / "summary.json").write_text(json.dumps({"pi_config_" + "sha256_before": {"auth.json": secrets.token_hex(32)}}, indent=2))
+    _git("add", "-A", cwd=tr, env=genv); _git(*commit, "plant", cwd=tr, env=genv)
+    plant = _git("rev-parse", "HEAD", cwd=tr, env=genv).stdout.strip()
+    want = {"ls-files", "path-history", "dir-history:" + d, "ancestor:" + d, "index-needle", "index-shape", "branch-shape", "path-shape"}
+    ctl = history_findings(tr, genv, {d: plant}, base)
+    expect(set(ctl) == want, "control needle: instruments that did not see the plant: %s (saw %s)" % (sorted(want - set(ctl)), sorted(ctl)))
+    real = history_findings(REPO, dict(os.environ, GIT_OPTIONAL_LOCKS="0"), OLD_RUNS, BRANCH_BASE)
+    expect(not real, "auth-file digest evidence is reachable from this branch: %s" % real)
 
 
 def rm_tmp_child(base, prefix="pi_logic_"):
@@ -946,6 +1496,14 @@ def rm_tmp_child(base, prefix="pi_logic_"):
             if not os.path.islink(p):
                 os.chmod(p, 0o755)
     shutil.rmtree(base_r)
+
+
+def after_case(c):
+    """What a case leaves behind FAILs it: a sandbox base it did not assert (base_kept) or a process still carrying one of its tokens."""
+    left = c.leftover()
+    expect(not left or c.allow_left, "sandbox base(s) left in the temp root: %s" % left)
+    alive = survivors(c.tokens, 10)
+    expect(not alive, "processes of the case still run: %s" % alive)
 
 
 def main():
@@ -970,12 +1528,26 @@ def main():
     t0 = time.time()
     for name, fn in sel:
         base = pathlib.Path(tempfile.mkdtemp(prefix="pi_logic_"))
+        c, err = None, None
         try:
-            fn(Ctx(pathlib.Path(a.harness).resolve(), base)); print("PASS  %s" % name, flush=True)
-        except Exception as e:
-            fails += 1; print("FAIL  %s  %s: %s" % (name, type(e).__name__, str(e)[:400]), flush=True)
+            try:
+                c = Ctx(pathlib.Path(a.harness).resolve(), base)
+                fn(c)
+                after_case(c)
+            except Exception as e:
+                err = e
         finally:
-            rm_tmp_child(base)
+            try:
+                if c is not None:
+                    c.cleanup()
+            except Exception as e:
+                err = err or e
+            finally:
+                rm_tmp_child(base)
+        if err is None:
+            print("PASS  %s" % name, flush=True)
+        else:
+            fails += 1; print("FAIL  %s  %s: %s" % (name, type(err).__name__, str(err)[:400]), flush=True)
         if fails and a.failfast:
             break
     print("total=%d passed=%d failed=%d secs=%.0f harness=%s" % (len(sel), len(sel) - fails, fails, time.time() - t0, a.harness))

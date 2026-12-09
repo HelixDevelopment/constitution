@@ -1,7 +1,7 @@
 // STATUS: PROVISIONAL (§11.4.290). This helper has never been executed against the real pi: the hermetic suite runs a
 // test double (hermetic/fake_pi_startup.mjs) in its place, and pi exists on this host only under ~/.pi, which the harness
-// author may not touch. The round-5 closures that rest on it (C: startup model, D: loaded not resolved, F: the MCP flag)
-// are PROVISIONAL until an operator-approved live window runs it and its needles pass. Known differences from pi's
+// author may not touch. The verdicts that rest on it (the startup model, extensions loaded rather than merely resolved,
+// the MCP-enable flag) are PROVISIONAL until an operator-approved live window runs it and its needles pass. Known differences from pi's
 // main.js, carried as open items, not fixed here: (1) MIRROR 2 below matches the saved default in scope by provider + id,
 // while pi's modelsAreEqual also compares the model type; (2) main.js runMigrations(cwd) is not modelled, so a pending
 // migration can change what the real pi starts with.
@@ -26,9 +26,21 @@
 // this process, never a value. The trust store runs on a scratch COPY of trust.json, so a handler's `remember`
 // cannot write the agent dir.
 // usage: node pi_startup.mjs <piPackageDir> <cwd> <agentDir>
-import { existsSync, copyFileSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { existsSync, copyFileSync, mkdtempSync, rmSync, readFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// The decision leaves this process as ONE stdout line `PI_MATRIX_RESULT <tag> <json>` (tag: PI_MATRIX_RESULT_TAG, fresh per
+// call), written synchronously, then the process exits 0 at once; any other stdout line is ignored by the harness.
+const TAG = process.env.PI_MATRIX_RESULT_TAG ?? "";
+if (!/^[0-9a-f]{32}$/.test(TAG)) { console.error("PI_MATRIX_RESULT_TAG missing or malformed"); process.exit(64); }
+function emitResult(o) {
+  const buf = Buffer.from("PI_MATRIX_RESULT " + TAG + " " + JSON.stringify(o) + "\n");
+  let off = 0;
+  while (off < buf.length) {
+    try { off += writeSync(1, buf, off, buf.length - off); } catch (e) { if (e.code !== "EAGAIN") throw e; }
+  }
+  process.exit(0);
+}
 process.env.PI_OFFLINE = "1";
 const [pk, cwd, agentDir] = process.argv.slice(2);
 const d = pk + "/dist";
@@ -43,6 +55,7 @@ const L = await import(d + "/core/extensions/loader.js");
 const { createEventBus } = await import(d + "/core/event-bus.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "pi_startup_trust_"));
+let result;
 try {
   if (existsSync(join(agentDir, "trust.json"))) copyFileSync(join(agentDir, "trust.json"), join(scratch, "trust.json"));
   const trustStore = new ProjectTrustStore(scratch);
@@ -92,7 +105,7 @@ try {
   // the adapter computes piSupportsMcp(pi) = typeof pi.registerMcpServer === "function"; read it on pi's real API object
   let mcpFlag = null;
   await L.loadExtensionFromFactory((pi) => { mcpFlag = typeof pi.registerMcpServer === "function"; }, cwd, createEventBus(), L.createExtensionRuntime());
-  console.log(JSON.stringify({
+  result = {
     mode: "print", trusted: sm.isProjectTrusted ? sm.isProjectTrusted() : null, trust_resolved_via: resolvedVia,
     defaultProjectTrust: startupSettingsManager.getDefaultProjectTrust() ?? null, trust_diagnostics: trustDiag,
     builtins: builtInExtensions.map((e) => e.name),
@@ -104,7 +117,8 @@ try {
     scope_diagnostics: (scope.diagnostics ?? []).map((x) => String(x.message ?? x).split("\n")[0]),
     services_diagnostics: services.diagnostics.map((x) => ({ type: x.type, message: String(x.message).split("\n")[0].slice(0, 200) })),
     mcp_enabled_flag: mcpFlag,
-  }));
+  };
 } finally {
   if (scratch.startsWith(join(tmpdir(), "pi_startup_trust_"))) rmSync(scratch, { recursive: true, force: true });
 }
+emitResult(result);

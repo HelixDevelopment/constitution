@@ -10,6 +10,8 @@ tries to break out of the sandbox or forge the verdict channel; the suite assert
                                must fail, the inner is not dumpable
   plant_symlink: {link, target} create a symlink at <link> (inside the home overlay) pointing at <target>: the outer's
                                listing and removal must never follow it
+  sleep: {secs, token}         replace this process by a sleeper whose command line carries <token>: a run that hangs; the
+                               outer's --timeout and its SIGTERM/SIGHUP path must stop it, and no process may survive
 """
 import json, os, sys
 
@@ -41,6 +43,9 @@ if a[:1] == ["--version"]:
             os.symlink(w["plant_symlink"]["target"], w["plant_symlink"]["link"])
         except OSError as e:
             print("fake pi: plant_symlink failed: %s" % e, file=sys.stderr)
+    if w.get("sleep"):
+        sl = w["sleep"]
+        os.execv(sys.executable, [sys.executable, "-I", "-c", "import time; time.sleep(%d)" % int(sl["secs"]), str(sl["token"])])
     print(w.get("pi_version", "1.8.0")); sys.exit(0)
 if a[:1] == ["list"]:
     print("User packages:")

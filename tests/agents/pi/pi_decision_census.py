@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Census of the round-5 finding class "the harness evaluates part of a pi decision (a proxy) instead of pi's decision".
+"""Census of the finding class "the harness evaluates part of a pi decision (a proxy) instead of pi's decision".
 
-Usage: pi_decision_census.py <dir containing pi_live_matrix.py and helpers/>   (default: this directory)
+Usage: pi_decision_census.py [<harness file> | <dir containing pi_live_matrix.py>]   (default: this directory)
+A harness FILE is scanned together with the helpers/ dir next to it (so a mutated copy of the harness is censused, not
+the tracked one); a directory means <dir>/pi_live_matrix.py and <dir>/helpers/*.mjs.
 Prints one line per member (marker, file:line, text) and a JSON summary on the last line.
 Exit: 0 no undocumented member | 1 members found | 2 the instrument is blind (a control needle failed).
 
 A member is a line that decides a verdict input from something other than pi's own startup decision:
   configured-default  getDefaultProvider()/getDefaultModel() read as "the model pi uses" (pi starts with the scoped
-                      model or findInitialModel's choice, which can differ; R5-C)
-  resolved-not-loaded DefaultPackageManager.resolve() enablement used as "active" without the loader (R5-D)
-  flag-string-search  a pi source file searched for a string to decide a pi flag (R5-F)
+                      model or findInitialModel's choice, which can differ)
+  resolved-not-loaded DefaultPackageManager.resolve() enablement used as "active" without the loader
+  flag-string-search  a pi source file searched for a string to decide a pi flag
   no-extensions       a pi loader run with noExtensions: true (extension-contributed resources missed)
   in-memory-auth      AuthStorage.inMemory(): pi's real credential presence is not consulted
   stderr-load-text    an extension load decided from stderr text, not pi's load result
   second-trust-source a project-trust decision computed outside pi's startup evaluation (helpers/pi_startup.mjs), or one
                       computed without the extension set (extensionsResult: undefined skips extension project_trust
-                      handlers); every verdict must read the ONE trust pi's startup resolved (review pi2 r1 finding RC8)
+                      handlers); every verdict must read the ONE trust pi's startup resolved
 A line carrying the word MIRROR (a documented mirror of a non-exported pi branch) is reported as documented, not counted.
 Control needles (§11.4.273): every marker is run against a built-in positive sample that MUST match, look-alike carriers
 (pathlib .resolve(), prose) that MUST NOT match, and a fabricated
@@ -54,7 +56,9 @@ FABRICATED = re.compile(r"__pi_census_fabricated_marker_9f3c__")
 
 def scan(root):
     root = pathlib.Path(root)
-    files = [root / "pi_live_matrix.py"] + sorted((root / "helpers").glob("*.mjs"))
+    harness = root if root.is_file() else root / "pi_live_matrix.py"
+    root = harness.parent
+    files = [harness] + sorted((root / "helpers").glob("*.mjs"))
     files = [f for f in files if f.is_file()]
     members, documented, lines_seen = [], [], 0
     fabricated_hits = 0

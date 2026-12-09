@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pi LIVE deterministic test matrix, P01-P13. Structural round 2 of 2026-12-08 (review pi2 r1 findings RC1-RC10, H).
+"""Pi LIVE deterministic test matrix, P01-P13.
 
 Drives the REAL pi CLI and pi's OWN startup code on the REAL host. No model call is made. Tests that need a model call record
 SKIP(operator_attended); they never stand in for it. Verdicts (closed set): PASS | FAIL | BLOCKED_QUOTA | SKIP(<reason>) | BLIND.
@@ -7,16 +7,22 @@ Every null/absence is control-needled (§11.4.273): a needle on the SAME path pr
 
 ONE source for every startup decision: helpers/pi_startup.mjs calls pi 1.8.0's own startup path (SettingsManager, trust,
 createAgentSessionServices -> package resolve + extension LOAD + skills, the startup model, and the MCP-enable flag read on pi's
-real extension API object). P04, P07, P11, P12 and P13 read that one evaluation, cached per (cwd, agent dir); P12 hands the
-startup trust to the adapter helper and goes BLIND when the helper does not echo it (RC8). Two non-exported branches of pi's
-main.js are MIRRORED there (marked MIRROR): the trust pre-value and the scoped-model choice. Known differences, not modelled:
-MIRROR 2 matches the saved default by provider and id (pi uses modelsAreEqual from @earendil-works/pi-ai); main.js
-runMigrations(cwd); --model/--provider/--models CLI flags (a plain `pi` start is modelled); session restore; interactive prompts
-(every decision is evaluated in PRINT mode); builtin:mcp's own server config path (P12 is BLIND, never PASS, when only
-builtin:mcp could serve). A pi version other than the pinned one invalidates the mirrors: P01 FAILs.
+real extension API object). P04, P07, P11, P12 and P13 read that one evaluation, cached per (cwd, agent dir) within one
+iteration and re-evaluated in every iteration; P12 hands the startup trust to the adapter helper and goes BLIND when the
+helper does not echo it (one trust source). Two non-exported branches of pi's main.js are MIRRORED there (marked MIRROR): the
+trust pre-value and the scoped-model choice. Known differences, not modelled: MIRROR 2 matches the saved default by provider
+and id (pi uses modelsAreEqual from @earendil-works/pi-ai); main.js runMigrations(cwd); --model/--provider/--models CLI flags
+(a plain `pi` start is modelled); session restore; interactive prompts (every decision is evaluated in PRINT mode);
+builtin:mcp's own server config path (P12 is BLIND, never PASS, when only builtin:mcp could serve). A pi version other than the
+pinned one invalidates the mirrors: P01 FAILs.
+Helper results: every helper (pi_startup.mjs, pi_decide.mjs, mcp_resolve.mjs) is called with a fresh per-call tag in
+PI_MATRIX_RESULT_TAG, writes its decision as ONE line `PI_MATRIX_RESULT <tag> <json>` and exits 0 at once. The harness accepts
+exactly one such line from a helper that exited 0; other stdout lines (an extension printing before or at exit) are ignored.
+Honest boundary: code running in the helper's own node process can read the tag and forge a line; the tag defeats stray
+output, not a hostile extension.
 PROVISIONAL (§11.4.290): helpers/pi_startup.mjs has never been executed against a real pi in this repository's evidence (the
-only pi install on the host lives under ~/.pi, which the authoring session may not read). Every closure that rests on it
-(round-5 findings C, D, F: the startup model, loaded-not-resolved extensions, the MCP flag) stays PROVISIONAL until the owed
+only pi install on the host lives under ~/.pi, which the authoring session may not read). Every verdict that rests on it (the
+startup model, extensions loaded rather than merely resolved, the MCP-enable flag) stays PROVISIONAL until the owed
 operator-approved live window runs this harness against the real pi.
 P07 TRUST BOUNDARY: which credential backs a pi provider cannot be decided from pi's code. tests/agents/pi/pi_matrix_provider_map.json
 is the operator's declaration that pi provider X uses the account of matrix provider Y; a provider with no entry is FAIL
@@ -28,36 +34,50 @@ PI_CODING_AGENT_DIR), PI_MATRIX_CWD (project cwd; default = this repo), PI_PACKA
 PI_MATRIX_STARTUP_HELPER and PI_MATRIX_MCP_HELPER (overrides of helpers/pi_startup.mjs and helpers/mcp_resolve.mjs; hermetic
 tests only; recorded as helper_overridden / mcp_helper_overridden in the identity).
 Every record and the summary carry an identity block: pi --version, pi binary path, package dir + version + a sha256 digest of
-package.json and dist/, harness git HEAD + dirty flag + sha256 of the harness and helpers, argv, PI_* environment, the NAMES
-(never values) of the provider-auth environment variables pi 1.8.0 reads that are set, node path + version, the names of the
-NODE_* variables that are set (RC7).
+package.json and dist/, harness git HEAD + dirty flag + sha256 of the harness and helpers, argv, node path + version, and
+environment NAMES: the provider-auth variables pi 1.8.0 reads that are set, the NODE_* variables that are set, and every
+PI_* variable. A PI_* VALUE is recorded only for the path and mode variables on PI_ENV_VALUE_ALLOWLIST; every other PI_*
+variable is recorded by name only (a credential-shaped name is never a reason to publish, nor its absence a reason to trust).
 
 Write boundary: `--out` must be a strict descendant of <repo>/docs/qa/pi_live or of the temp root, never the home directory or
 an ancestor of it, never equal to / inside / an ancestor of ~/.pi, ~/.config or the agent dir, never the repo or an ancestor of
-it, and it must not exist or be an EMPTY real directory: a stale or foreign result is never re-used (RC1). All of this runs
+it, and it must not exist or be an EMPTY real directory: a stale or foreign result is never re-used. All of this runs
 BEFORE anything is created (exit 64); a temp root inside the home directory is refused first (exit 2).
 Sandbox: the harness re-executes itself inside bubblewrap: read-only root, private /tmp, network, pid, ipc and uts namespaces,
-the home directory a copy-on-write overlay whose upper dir is a fresh temp dir outside home, and an agent dir outside home a
-second overlay (RC5). NOTHING is bound read-write: `--out` is not visible writable inside the namespace (RC3, RC6). The inner
-process is selected by `--sandbox-inner <fd>`; it reads a run message (a fresh HMAC key, a nonce, the upper dirs, the run id)
-from a private pipe fd, closes it, PROVES the sandbox (/proc/self/mountinfo: our overlay on home and on the agent dir, a
-read-only root, every reachable read-write mount on an allowlist (RC2), /tmp a private read-write tmpfs, only `lo` in
-/proc/net/dev, this process = pid 1 (bwrap --as-pid-1, so no other process in the namespace holds the channel), the nonce
-visible through each overlay), makes itself non-dumpable (children cannot open its stdout through /proc),
-runs the tests, and prints ONE authenticated bundle line on its stdout; children run with their own pipes and stdin =
-/dev/null. The outer accepts the bundle only when the HMAC, the run id, the nonce echo, the proof bound to this run's upper
-dirs, the timestamps inside this run, the record digests and the exit status (inner exit == bundle rc == rc of its verdicts)
-all agree (RC1, R9); it then writes the evidence itself with O_NOFOLLOW|O_CREAT|O_EXCL under a directory fd it created
-before the run. A refused bundle writes only outer_refusal.json. The outer records the agent-dir config files by stat only
-(content never read; published as present/unchanged booleans) before the run, after it and after its own writes, lists
-pi's sandbox writes without following symlinks, and removes the sandbox without following symlinks (RC4).
+a new session, the home directory a copy-on-write overlay whose upper dir is a fresh temp dir outside home, and an agent dir
+outside home a second overlay. NOTHING is bound read-write: `--out` is not visible writable inside the namespace. The
+inner process is selected by `--sandbox-inner <fd>`; it first sets its own parent-death signal (SIGKILL), then reads a run
+message (a fresh HMAC key, a nonce, the upper dirs, the run id, the outer's ipc and uts namespace ids) from a private pipe fd,
+closes it, PROVES the sandbox (/proc/self/mountinfo: our overlay on home and on the agent dir, a read-only root, every
+reachable read-write mount on an allowlist, overlays included; /tmp a private read-write tmpfs; only `lo` in /proc/net/dev;
+this process = pid 1 (bwrap --as-pid-1, so no other process in the namespace holds the channel); ipc and uts namespace ids
+different from the outer's; the inner leads its own session; its parent-death signal is SIGKILL; the nonce visible through
+each overlay), makes itself non-dumpable (children cannot open its stdout through /proc), runs the tests, and prints ONE
+authenticated bundle line on its stdout; children run with their own pipes and stdin = /dev/null. The outer accepts the
+bundle only when the HMAC, the run id, the nonce echo, the proof bound to this run's upper dirs, the timestamps inside this
+run, the record digests (bound to the last iteration), every record's id, iteration and closed-set verdict, and the exit
+status (inner exit == bundle rc == rc of its verdicts) all agree; it then writes the evidence itself with
+O_NOFOLLOW|O_CREAT|O_EXCL under a directory fd it created before the run. A refused bundle writes only outer_refusal.json.
+Process lifecycle: bwrap reports the sandboxed process's host pid on --info-fd; the outer checks it (our uid, pid 1 of a nested
+pid namespace, a descendant of the bwrap it started, a command line carrying the inner flag, this run's message fd and this
+harness) and pins it with a pidfd. On every exit path the outer survives (normal end, --timeout, SIGTERM, SIGHUP) it kills
+that pid 1 through the pidfd (the kernel then kills every process of the namespace; §11.4.263: one checked pid > 1, never a
+process group), reaps bwrap, and removes the sandbox base only once the inner is proven dead; when that cannot be proven the
+base is left in place and the run is refused. A SIGKILL of the outer cannot be caught: bwrap --die-with-parent then kills
+bwrap, and the inner dies by its own parent-death signal (bwrap's flag alone did not reach the inner on the measured host,
+bubblewrap 0.11.1 with --as-pid-1; cause UNCONFIRMED); the base is then left behind (no reaper yet, owed).
+The base is created under the REAL temp root (a symlinked TMPDIR is resolved first), so the guarded remover never refuses it.
+The outer records the agent-dir config files by stat only (content never read; published as present/unchanged booleans) before
+the run, after it and after its own writes, lists pi's sandbox writes without following symlinks, and removes the sandbox
+without following symlinks.
 Secrets: the harness never reads auth.json or models.json content and never hashes them; pi's own code reads them in the sandbox.
 Exit codes: 0 no FAIL/BLIND, >=1 non-SKIP | 1 any FAIL (iterations differing count as FAIL) | 2 BLIND, sandbox missing,
-unproven or refused, a changed agent-dir config, a shrunk failover log, pi writing agent-dir config in the sandbox |
-4 BLOCKED_QUOTA | 3 unknown/empty selection or all SKIP | 64 bad arguments (--iterations < 1, a refused --out).
+unproven or refused, a timeout, a SIGTERM/SIGHUP to the outer, a changed agent-dir config, a shrunk failover log, pi writing
+agent-dir config in the sandbox | 4 BLOCKED_QUOTA | 3 unknown/empty selection or all SKIP | 64 bad arguments (--iterations < 1,
+a refused --out).
 SKIP reasons use the §11.4.69 closed set; model-call tests use `operator_attended` (detail: needs_operator_approval).
 """
-import argparse, base64, ctypes, datetime, hashlib, hmac, json, os, pathlib, pwd, re, secrets, shutil, stat, subprocess, sys, tempfile, time
+import argparse, base64, ctypes, datetime, hashlib, hmac, json, os, pathlib, pwd, re, secrets, select, shutil, signal, stat, subprocess, sys, tempfile, time
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 PI = os.environ.get("PI_MATRIX_PI_BIN") or "pi"
@@ -163,7 +183,7 @@ def pkg_json(root):
         return None
 
 
-# ---------------------------------------------------------------- identity (findings G, RC7)
+# ---------------------------------------------------------------- identity: what produced each record
 _IDENTITY = None
 
 
@@ -180,6 +200,20 @@ def tree_digest(root, rels):
     for f in sorted(files, key=lambda x: str(x.relative_to(root))):
         h.update(str(f.relative_to(root)).encode() + b"\0" + hashlib.sha256(f.read_bytes()).hexdigest().encode() + b"\n"); n += 1
     return h.hexdigest(), n
+
+
+# PI_* variables whose VALUE is published: paths and modes only. Every other PI_* variable is recorded by NAME only, whatever
+# its name looks like (a denylist of credential-shaped names would publish PI_AUTH, PI_BEARER, PI_COOKIE, ...).
+PI_ENV_VALUE_ALLOWLIST = frozenset(("PI_AGENT_DIR", "PI_CODING_AGENT_DIR", "PI_PACKAGE_DIR", "PI_OFFLINE", "PI_EXPECT_VERSION",
+                                    "PI_EXPECT_ADAPTER_VERSION", "PI_MATRIX_PI_BIN", "PI_MATRIX_CWD", "PI_MATRIX_STARTUP_HELPER",
+                                    "PI_MATRIX_MCP_HELPER", "PI_MATRIX_OUTER_DEPTH"))
+
+
+def pi_env():
+    """PI_* environment: values of the allowlisted path/mode variables, names of every other one."""
+    names = sorted(k for k in os.environ if k.startswith("PI_"))
+    return {"values": {k: os.environ[k] for k in names if k in PI_ENV_VALUE_ALLOWLIST},
+            "other_names_set": [k for k in names if k not in PI_ENV_VALUE_ALLOWLIST]}
 
 
 def env_names():
@@ -199,7 +233,7 @@ def identity(argv):
     head = git("rev-parse", "HEAD")
     dirty = git("status", "--porcelain", "--", "tests/agents/pi")
     code = [pathlib.Path(__file__).resolve()] + sorted(HELPERS.glob("*.mjs")) + [pathlib.Path(STARTUP_HELPER).resolve(), pathlib.Path(MCP_HELPER).resolve()]
-    env = {k: ("<redacted>" if re.search(r"KEY|TOKEN|SECRET|PASS", k) else v_) for k, v_ in sorted(os.environ.items()) if k.startswith("PI_")}
+    env = pi_env()
     node = shutil.which("node")
     nv = run(["node", "--version"], timeout=30)
     _IDENTITY = {"pi_version": v, "pi_bin": shutil.which(PI) or PI, "pi_package_dir": pk, "pi_package_version": (pj or {}).get("version"),
@@ -211,6 +245,33 @@ def identity(argv):
                  "node": {"path": node, "realpath": os.path.realpath(node) if node else None, "version": nv["out"].strip() or None},
                  "argv": list(argv), "pi_env": env, **env_names()}
     return _IDENTITY
+
+
+# ---------------------------------------------------------------- helper results: one tagged line, never the last line
+RESULT_TAG_ENV, RESULT_PREFIX = "PI_MATRIX_RESULT_TAG", "PI_MATRIX_RESULT"
+
+
+def tagged_result(r, tag):
+    """The helper's decision: the ONE stdout line `PI_MATRIX_RESULT <tag> <json object>` of a helper that exited 0; None
+    otherwise. Other lines (an extension printing before or after the result) never decide anything."""
+    if r["rc"] != 0:
+        return None
+    want = "%s %s " % (RESULT_PREFIX, tag)
+    hits = [l for l in r["out"].splitlines() if l.startswith(want)]
+    if len(hits) != 1:
+        return None
+    try:
+        d = json.loads(hits[0][len(want):])
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def helper_result(args, timeout, cwd=None, env=None):
+    """Runs a node helper with a fresh per-call result tag in its environment and returns its tagged decision (or None)."""
+    tag = secrets.token_hex(16)
+    env = dict(os.environ if env is None else env, **{RESULT_TAG_ENV: tag})
+    return tagged_result(run(args, timeout=timeout, cwd=cwd, env=env), tag)
 
 
 # ---------------------------------------------------------------- pi's startup evaluation (one source)
@@ -226,11 +287,7 @@ def startup(cwd, agent_dir):
     out = None
     if pk:
         env = dict(os.environ, PI_CODING_AGENT_DIR=str(agent_dir))
-        r = run(["node", STARTUP_HELPER, pk, str(cwd), str(agent_dir)], timeout=180, cwd=str(cwd), env=env)
-        try:
-            out = json.loads(r["out"].strip().splitlines()[-1])
-        except Exception:
-            out = None
+        out = helper_result(["node", STARTUP_HELPER, pk, str(cwd), str(agent_dir)], timeout=180, cwd=str(cwd), env=env)
     _STARTUP[key] = out
     return out
 
@@ -239,11 +296,7 @@ def pi_decide(cmd, *args, timeout=120):
     pk = pi_package_dir()
     if not pk:
         return None
-    r = run(["node", str(HELPERS / "pi_decide.mjs"), cmd, pk, *map(str, args)], timeout=timeout)
-    try:
-        return json.loads(r["out"].strip().splitlines()[-1])
-    except Exception:
-        return None
+    return helper_result(["node", str(HELPERS / "pi_decide.mjs"), cmd, pk, *map(str, args)], timeout=timeout)
 
 
 
@@ -450,7 +503,7 @@ def load_provider_map():
 
 
 def t_p07():
-    # the model pi STARTS with (finding C), not the configured default
+    # the model pi STARTS with, not the configured default
     s = startup(CWD, AGENT)
     if s is None:
         return res("BLIND", "pi's startup path produced no result")
@@ -563,7 +616,7 @@ def _real(p):
 
 
 def t_p11():
-    # extension load from pi's load result (finding P: no stderr text); needle on the SAME path: one good, one broken extension
+    # extension load from pi's load result (never from stderr text); needle on the SAME path: one good, one broken extension
     with tempfile.TemporaryDirectory(prefix="pi_p11_needle_") as nd:
         ag = _agent(nd, "ext"); (ag / "extensions").mkdir()
         (ag / "extensions/good.js").write_text("export default function (pi) {}\n")
@@ -598,13 +651,9 @@ def t_p11():
 
 def mcp_resolve(ad, cwd, flag, trusted, agent_dir=None):
     """The adapter's own resolution + trust gate (helpers/mcp_resolve.mjs) on the adapter install `ad` pi loaded, with the
-    project trust pi's startup resolved (ONE trust source, finding RC8); the helper echoes the trust it applied."""
+    project trust pi's startup resolved (ONE trust source); the helper echoes the trust it applied."""
     env = dict(os.environ, PI_CODING_AGENT_DIR=str(agent_dir or AGENT))
-    r = run(["node", MCP_HELPER, str(ad), str(cwd), "true" if flag else "false", "true" if trusted else "false"], timeout=60, env=env)
-    try:
-        return json.loads(r["out"].strip().splitlines()[-1])
-    except Exception:
-        return None
+    return helper_result(["node", MCP_HELPER, str(ad), str(cwd), "true" if flag else "false", "true" if trusted else "false"], timeout=60, env=env)
 
 
 EXPECT_ADAPTER = os.environ.get("PI_EXPECT_ADAPTER_VERSION", "7.0.1")
@@ -612,7 +661,7 @@ ADAPTER_NAME = "pi-mcp-adapter"
 
 
 def t_p12():
-    # which MCP implementation pi LOADS (finding D): the loaded extensions of pi's startup, not resolve() enablement
+    # which MCP implementation pi LOADS: the loaded extensions of pi's startup, not resolve() enablement
     s = startup(CWD, AGENT)
     if s is None:
         return res("BLIND", "pi's startup path produced no result")
@@ -696,7 +745,7 @@ def t_p13():
     if not grp:
         return res("BLIND", "working-indicator group not parsed")
     names = {g[len("npm:"):] if g.startswith("npm:") else g for g in grp}
-    # needles on the SAME startup path (finding D: LOADED, not resolved): unfiltered loads, exclude-all loads 0, a throwing copy errors
+    # needles on the SAME startup path (LOADED, not merely resolved): unfiltered loads, exclude-all loads 0, a throwing copy errors
     with tempfile.TemporaryDirectory(prefix="pi_p13_needle_") as nd:
         nd = pathlib.Path(nd); proj = nd / "proj"; proj.mkdir()
         ok, th = _needle_pkg(nd, False), _needle_pkg(nd, True)
@@ -725,7 +774,7 @@ TESTS = [("P01", t_p01), ("P02", t_p02), ("P03", t_p03), ("P04", t_p04), ("P05",
 
 
 
-# ---------------------------------------------------------------- write boundary (findings A, B, RC1)
+# ---------------------------------------------------------------- write boundary: where --out may be, and that it is fresh
 def _anc_or_eq(a, b):
     """a == b or a is an ancestor of b (both resolved pathlib paths)."""
     return a == b or a in b.parents
@@ -742,7 +791,7 @@ def check_out(path):
     tmp = pathlib.Path(os.path.realpath(tempfile.gettempdir()))
     roots = [r for r in (ev, tmp) if not _anc_or_eq(r, home) and not any(_anc_or_eq(r, p) for p in home_dirs)]
     if _anc_or_eq(home, tmp) and tmp in roots:
-        roots.remove(tmp)  # a temp root inside the home directory is never a write root (P2)
+        roots.remove(tmp)  # a temp root inside the home directory is never a write root
     if _anc_or_eq(out, home):
         return out, "--out %s is the home directory or an ancestor of it" % out
     for p in protected:
@@ -758,7 +807,7 @@ def check_out(path):
 
 
 def out_fresh(out):
-    """None when --out does not exist or is an empty real directory; else the refusal reason (RC1: never re-use a result)."""
+    """None when --out does not exist or is an empty real directory; else the refusal reason (a result is never re-used)."""
     try:
         st = os.lstat(out)
     except FileNotFoundError:
@@ -852,8 +901,36 @@ def visible_mount_id(mp):
     return None
 
 
+def ns_ids():
+    """This process's ipc and uts namespace ids (readlink of /proc/self/ns/<name>); None when unreadable."""
+    ids = {}
+    for n in ("ipc", "uts"):
+        try:
+            ids[n] = os.readlink("/proc/self/ns/" + n)
+        except OSError:
+            ids[n] = None
+    return ids
+
+
+def set_parent_death_signal():
+    """prctl(PR_SET_PDEATHSIG, SIGKILL): the inner dies when its parent (bwrap) dies, also when the outer was SIGKILLed and
+    bwrap --die-with-parent ended bwrap (that flag alone did not reach the inner on the measured host)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(1, int(signal.SIGKILL), 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_PDEATHSIG) failed")
+
+
+def parent_death_signal():
+    """prctl(PR_GET_PDEATHSIG): the signal this process gets when its parent dies (0 = none); None when unreadable."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    v = ctypes.c_int(-1)
+    if libc.prctl(2, ctypes.byref(v), 0, 0, 0) != 0:
+        return None
+    return v.value
+
+
 def sandbox_proof(msg):
-    """Inner proof that THIS process runs in the namespace the outer built for THIS run (RC1, RC2). Read-only."""
+    """Inner proof that THIS process runs in the namespace the outer built for THIS run. Read-only."""
     upper, upper2, nonce, nname, agent = (msg.get(k) for k in ("upper", "upper_agent", "nonce", "nonce_name", "agent_overlay"))
     if not (isinstance(upper, str) and upper and isinstance(nonce, str) and nonce and isinstance(nname, str) and nname.startswith(".pi_matrix_nonce_")):
         return {"ok": False, "problems": ["sandbox message incomplete"], "upper": upper, "upper_agent": upper2}
@@ -906,6 +983,14 @@ def sandbox_proof(msg):
         probs.append("/proc/net/dev unreadable")
     if os.getpid() != 1:
         probs.append("pid namespace not private (this process is not pid 1)")
+    outer_ns, mine = msg.get("outer_ns") or {}, ns_ids()
+    for n in ("ipc", "uts"):
+        if not outer_ns.get(n) or not mine.get(n) or outer_ns[n] == mine[n]:
+            probs.append("%s namespace not private (outer %s, inner %s)" % (n, outer_ns.get(n), mine.get(n)))
+    if os.getsid(0) != os.getpid():
+        probs.append("not a new session (session id %s, pid %s)" % (os.getsid(0), os.getpid()))
+    if parent_death_signal() != signal.SIGKILL:
+        probs.append("parent-death signal is not SIGKILL")
     for r in sorted(rows.values(), key=lambda x: int(x["id"])):
         if "rw" not in r["mopts"] or r["id"] in ours:
             continue
@@ -1018,7 +1103,7 @@ def real_state():
 
 
 def published_state(before, after):
-    """Booleans only (P3): a byte size or time of a credential file is never published."""
+    """Booleans only: a byte size or time of a credential file is never published."""
     return {n: {"present": before["config"][n] is not None, "unchanged": before["config"][n] == after["config"][n]} for n in CONFIG_FILES}
 
 
@@ -1081,7 +1166,7 @@ def _open_dir_nofollow(dir_fd, name, st, fix_modes):
 
 
 def walk_nofollow(dir_fd, rel="", rows=None, skip_names=(), fix_modes=False):
-    """lstat walk under an open directory fd; symlinks are listed, never followed or changed (RC4)."""
+    """lstat walk under an open directory fd; symlinks are listed, never followed or changed."""
     rows = [] if rows is None else rows
     for name in sorted(os.listdir(dir_fd)):
         p = os.path.join(rel, name) if rel else name
@@ -1134,6 +1219,218 @@ def stable(r):
     return {"verdict": r["verdict"], "observed": r["observed"]}
 
 
+# ---------------------------------------------------------------- outer: process lifecycle (bwrap child pid, pidfd, proof of death)
+OUTER_SIGNALS = (signal.SIGTERM, signal.SIGHUP)
+INFO_WAIT_S, REAP_WAIT_S, DEATH_WAIT_S = 30.0, 10.0, 15.0
+_SIG = {"got": None, "kill": None}
+
+
+def _on_signal(signum, frame):
+    """SIGTERM/SIGHUP to the outer: remember it and stop the sandboxed run now (the outer then cleans up and refuses)."""
+    _SIG["got"] = signum
+    k = _SIG["kill"]
+    if k:
+        k()
+
+
+def pidfd_exited(pfd, timeout):
+    """True once the process behind the pidfd has exited (the pidfd polls readable); False if it still runs after `timeout` s."""
+    po = select.poll()
+    po.register(pfd, select.POLLIN)
+    return bool(po.poll(max(0, int(timeout * 1000))))
+
+
+def parse_info(buf):
+    try:
+        d = json.loads(buf.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def read_bwrap_info(info_r, out_fd, proc_pfd, limit):
+    """(info, pre): bwrap's --info-fd JSON (None if absent or not JSON) and the inner's stdout read meanwhile. Stops at a
+    complete JSON object, EOF on the info fd, the exit of the started process, or after `limit` seconds."""
+    buf, pre, end = b"", b"", time.monotonic() + limit
+    po = select.poll()
+    for fd in (info_r, out_fd):
+        po.register(fd, select.POLLIN | select.POLLHUP)
+    po.register(proc_pfd, select.POLLIN)
+    info_open, proc_gone = True, False
+    while info_open and not proc_gone and parse_info(buf) is None:
+        left = end - time.monotonic()
+        if left <= 0:
+            break
+        for fd, _ in po.poll(int(left * 1000) + 1):
+            if fd == proc_pfd:
+                proc_gone = True
+                continue
+            ch = os.read(fd, 65536)
+            if fd == info_r:
+                buf += ch
+                if not ch:
+                    info_open = False
+                    po.unregister(info_r)
+            elif ch:
+                pre += ch
+            else:
+                po.unregister(out_fd)
+    if info_open:
+        os.set_blocking(info_r, False)
+        try:
+            while True:
+                ch = os.read(info_r, 65536)
+                if not ch:
+                    break
+                buf += ch
+        except BlockingIOError:
+            pass
+    return parse_info(buf), pre
+
+
+def _proc_status(pid):
+    rows = {}
+    with open("/proc/%d/status" % pid) as f:
+        for line in f:
+            k, _, v = line.partition(":")
+            rows[k] = v.split()
+    return rows
+
+
+def _descends_from(pid, top, depth=8):
+    """True when `top` is the parent, grandparent, ... (up to `depth` levels) of `pid`."""
+    for _ in range(depth):
+        try:
+            ppid = int(_proc_status(pid)["PPid"][0])
+        except (OSError, KeyError, IndexError, ValueError):
+            return False
+        if ppid == top:
+            return True
+        if ppid <= 1:
+            return False
+        pid = ppid
+    return False
+
+
+def pin_child(child, top, rfd, harness):
+    """(pidfd, state, why) for the pid bwrap reported for the sandboxed process. state 'verified': a pidfd on a process proven
+    to be this run's inner (our uid, pid 1 of a nested pid namespace, a descendant of the started process `top`, a command line
+    carrying the inner flag with this run's message fd and naming this harness; the pidfd was taken BEFORE /proc was read and
+    shows the process still running after it). Otherwise 'unverified' with the failed checks; the pid is never signalled.
+    §11.4.263: only an int > 1 is ever considered."""
+    if isinstance(child, bool) or not isinstance(child, int) or child <= 1:
+        return None, "unverified", "bwrap's child-pid %r is not a pid > 1" % (child,)
+    try:
+        pfd = os.pidfd_open(child)
+    except OSError as e:
+        return None, "unverified", "no process with pid %d (%s)" % (child, e.strerror)
+    fails = []
+    try:
+        st = _proc_status(child)
+        cl = open("/proc/%d/cmdline" % child, "rb").read().split(b"\0")
+        seq = [INNER_FLAG.encode(), str(rfd).encode()]
+        checks = {"our uid": st.get("Uid", [])[:4] == [str(os.getuid())] * 4,
+                  "pid 1 of a nested pid namespace": len(st.get("NSpid", [])) >= 2 and st["NSpid"][-1] == "1",
+                  "a descendant of the started process": _descends_from(child, top),
+                  "the inner flag with this run's message fd": any(cl[i:i + 2] == seq for i in range(len(cl))),
+                  "this harness": os.fsencode(harness) in cl}
+        fails += [k for k, ok in checks.items() if not ok]
+    except OSError as e:
+        fails.append("/proc/%d unreadable (%s)" % (child, e.strerror))
+    if pidfd_exited(pfd, 0):
+        fails.append("exited before it could be verified")
+    if fails:
+        os.close(pfd)
+        return None, "unverified", "pid %d failed: %s" % (child, "; ".join(fails))
+    return pfd, "verified", None
+
+
+def _send_kill(pfd):
+    try:
+        signal.pidfd_send_signal(pfd, signal.SIGKILL)
+        return True
+    except OSError:
+        return False
+
+
+def _killed(L, what):
+    if what not in L["killed"]:
+        L["killed"].append(what)
+
+
+def _kill_now(L):
+    """SIGKILL the verified sandboxed process through its pidfd: it is pid 1 of its namespace, so the kernel kills every
+    process of the namespace (one checked pid, never a process group). Without a verified one: the started process."""
+    if L["cstate"] == "verified":
+        if not pidfd_exited(L["cfd"], 0) and _send_kill(L["cfd"]):
+            _killed(L, "sandboxed process")
+    elif L["proc_pfd"] is not None and not pidfd_exited(L["proc_pfd"], 0) and _send_kill(L["proc_pfd"]):
+        _killed(L, "started process")
+
+
+def new_life():
+    return {"proc": None, "proc_pfd": None, "cfd": None, "cstate": "none", "why": None, "child_pid": None, "killed": [],
+            "dead": False, "base_removed": False}
+
+
+def start_sandbox(L, cmd, env, rfd, harness):
+    """Starts bwrap with --info-fd, reads the sandboxed process's host pid from it and pins it (pin_child); then arms the signal
+    path. Returns the inner's stdout read meanwhile. Nothing starts once a stop signal has arrived."""
+    if _SIG["got"] is not None:
+        return b""
+    info_r, info_w = os.pipe()
+    try:
+        full = [cmd[0], "--info-fd", str(info_w)] + cmd[1:]
+        proc = subprocess.Popen(full, env=env, pass_fds=(rfd, info_w), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        L["proc"], L["proc_pfd"] = proc, os.pidfd_open(proc.pid)
+        os.close(info_w)
+        info_w = None
+        info, pre = read_bwrap_info(info_r, proc.stdout.fileno(), L["proc_pfd"], INFO_WAIT_S)
+    finally:
+        os.close(info_r)
+        if info_w is not None:
+            os.close(info_w)
+    L["child_pid"] = (info or {}).get("child-pid")
+    if L["child_pid"] is None:
+        L["why"] = "bwrap reported no child-pid"
+    else:
+        L["cfd"], L["cstate"], L["why"] = pin_child(L["child_pid"], proc.pid, rfd, harness)
+    _SIG["kill"] = lambda: _kill_now(L)
+    if _SIG["got"] is not None:
+        _kill_now(L)
+    return pre
+
+
+def stop_sandbox(L):
+    """Every exit path: SIGKILL the verified sandboxed process if it still runs, reap the started process (SIGKILL through its
+    pidfd if it does not end), then PROVE the sandboxed process dead through its pidfd. Sets L['dead']; returns problems."""
+    probs, proc = [], L["proc"]
+    if L["cstate"] == "verified" and not pidfd_exited(L["cfd"], 0) and _send_kill(L["cfd"]):
+        _killed(L, "sandboxed process")
+    if proc is not None:
+        try:
+            proc.wait(timeout=REAP_WAIT_S)
+        except subprocess.TimeoutExpired:
+            if _send_kill(L["proc_pfd"]):
+                _killed(L, "started process")
+            try:
+                proc.wait(timeout=REAP_WAIT_S)
+            except subprocess.TimeoutExpired:
+                probs.append("the started process (pid %d) was not reaped" % proc.pid)
+        if proc.stdout and not proc.stdout.closed:
+            proc.stdout.close()
+        if L["cstate"] != "verified":
+            probs.append("the sandboxed process could not be verified: %s" % L["why"])
+    L["dead"] = proc is None or (L["cstate"] == "verified" and pidfd_exited(L["cfd"], DEATH_WAIT_S))
+    for k in ("cfd", "proc_pfd"):
+        if L[k] is not None:
+            os.close(L[k])
+            L[k] = None
+    if not L["dead"]:
+        probs.append("the sandboxed process was not proven dead")
+    return probs
+
+
 # ---------------------------------------------------------------- outer
 def refuse(out_fd, why, **detail):
     print("refused: %s" % why, file=sys.stderr)
@@ -1159,66 +1456,93 @@ def outer(a, argv):
     if out_fd is None:
         print("refused: --out %s changed between the check and its creation" % out, file=sys.stderr); return 64
     prefix = "pi_matrix_sbx_"
-    base = tempfile.mkdtemp(prefix=prefix)
-    home = pathlib.Path(os.path.realpath(REAL_HOME))
-    ag = pathlib.Path(os.path.realpath(AGENT))
-    agent_ov = str(ag) if not _anc_or_eq(home, ag) and os.path.isdir(ag) else None
-    upper, work = os.path.join(base, "u"), os.path.join(base, "w")
-    upper2, work2 = (os.path.join(base, "u2"), os.path.join(base, "w2")) if agent_ov else (None, None)
-    nonce, nname, key = secrets.token_hex(16), ".pi_matrix_nonce_" + secrets.token_hex(6), secrets.token_bytes(32)
-    msg = {"key": key.hex(), "nonce": nonce, "nonce_name": nname, "upper": upper, "upper_agent": upper2, "agent_overlay": agent_ov,
-           "run_id": secrets.token_hex(8)}
-    p = None
+    old_handlers = {sg: signal.getsignal(sg) for sg in OUTER_SIGNALS}
+    _SIG.update(got=None, kill=None)
+    L, base, harness = new_life(), None, os.path.abspath(__file__)
     try:
-        for d in (upper, work, upper2, work2):
-            if d:
-                os.mkdir(d, 0o700)
-        for d in (upper, upper2):
-            if d:
-                dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-                try:
-                    _write_new(dfd, nname, nonce.encode())
-                finally:
-                    os.close(dfd)
-        before = real_state()
-        rfd, wfd = os.pipe()
+        for sg in OUTER_SIGNALS:
+            signal.signal(sg, _on_signal)
+        base = tempfile.mkdtemp(prefix=prefix, dir=str(tmp))  # under the REAL temp root: the guarded remover accepts it
+        home = pathlib.Path(os.path.realpath(REAL_HOME))
+        ag = pathlib.Path(os.path.realpath(AGENT))
+        agent_ov = str(ag) if not _anc_or_eq(home, ag) and os.path.isdir(ag) else None
+        upper, work = os.path.join(base, "u"), os.path.join(base, "w")
+        upper2, work2 = (os.path.join(base, "u2"), os.path.join(base, "w2")) if agent_ov else (None, None)
+        nonce, nname, key = secrets.token_hex(16), ".pi_matrix_nonce_" + secrets.token_hex(6), secrets.token_bytes(32)
+        msg = {"key": key.hex(), "nonce": nonce, "nonce_name": nname, "upper": upper, "upper_agent": upper2, "agent_overlay": agent_ov,
+               "run_id": secrets.token_hex(8), "outer_ns": ns_ids()}
+        p, rfd = None, None
         try:
+            for d in (upper, work, upper2, work2):
+                if d:
+                    os.mkdir(d, 0o700)
+            for d in (upper, upper2):
+                if d:
+                    dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                    try:
+                        _write_new(dfd, nname, nonce.encode())
+                    finally:
+                        os.close(dfd)
+            before = real_state()
+            rfd, wfd = os.pipe()
             os.write(wfd, json.dumps(msg).encode())
             os.close(wfd)
             cmd = namespace_args(bw, upper, work, agent_ov, upper2, work2) + ["--chdir", os.getcwd(), "--", sys.executable, "-I",
-                                                                            os.path.abspath(__file__), INNER_FLAG, str(rfd), *argv]
+                                                                            harness, INNER_FLAG, str(rfd), *argv]
             env = dict(os.environ, TMPDIR="/tmp", **{OUTER_DEPTH_ENV: "1"})
             t0 = time.time()
+            pre = start_sandbox(L, cmd, env, rfd, harness)
+            proc = L["proc"]
             try:
-                p = subprocess.run(cmd, env=env, pass_fds=(rfd,), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=a.timeout)
+                rest = proc.communicate(timeout=max(0.0, a.timeout - (time.time() - t0)))[0] if proc else None
+                p = None if proc is None else subprocess.CompletedProcess(cmd, proc.returncode, pre + (rest or b""), None)
             except subprocess.TimeoutExpired:
                 p = None
             t1 = time.time()
         finally:
-            os.close(rfd)
+            if rfd is not None:
+                os.close(rfd)
+            life = stop_sandbox(L)  # the sandboxed process is killed and proven dead BEFORE anything of the base is touched
         after = real_state()
         skip = (nname,)
         writes = listing(upper, skip) + ([dict(w, path="agent:" + w["path"]) for w in listing(upper2, skip)] if upper2 else [])
     finally:
-        rm_sandbox(base, prefix)
+        for sg, h in old_handlers.items():
+            signal.signal(sg, h)
+        _SIG["kill"] = None
+        if base is not None and L["dead"]:
+            rm_sandbox(base, prefix)
+            L["base_removed"] = True
+    if not L["dead"]:
+        life.append("the sandbox base %s is left in place (its users are not proven dead)" % base)
+    got = _SIG["got"]
     agent_rel = os.path.relpath(ag, home) if _anc_or_eq(home, ag) and ag != home else None
     safety = safety_problems(before, after, writes, agent_rel)
     pi_wrote_config = config_writes(writes, agent_rel)
     bv = run([bw, "--version"], timeout=30)
-    sandbox = {"mechanism": "bwrap: ro root, private /tmp, net, pid, ipc and uts namespaces, copy-on-write overlay on %s%s, nothing bound "
-                            "read-write (uppers removed after the run)" % (REAL_HOME, " and on " + agent_ov if agent_ov else ""),
+    checked = ["read-only root", "private /tmp", "network namespace", "pid namespace (inner is pid 1)", "ipc namespace", "uts namespace",
+               "new session", "parent-death signal SIGKILL", "copy-on-write overlay on %s" % REAL_HOME] + \
+              (["copy-on-write overlay on %s" % agent_ov] if agent_ov else []) + ["every reachable read-write mount on an allowlist"]
+    sandbox = {"mechanism": {"tool": "bwrap", "checked_by_inner": checked, "bound_read_write": [],
+                             "requested_not_checked_in_run": ["--die-with-parent (covered by the hermetic suite's outer-SIGKILL case)"],
+                             "uppers_removed_after_run": L["base_removed"]},
                "bwrap": {"path": bw, "realpath": os.path.realpath(bw), "version": bv["out"].strip() or None},
+               "lifecycle": {k: L[k] for k in ("child_pid", "killed", "dead", "base_removed")} | {"child_state": L["cstate"], "why": L["why"]},
                "inner_rc": None if p is None else p.returncode, "agent_layout": "own-overlay" if agent_ov else ("home-overlay" if agent_rel else "read-only-root"),
                "safety_problems": safety, "real_agent_config": published_state(before, after),
                "sandbox_writes": writes, "pi_wrote_agent_config_in_sandbox": pi_wrote_config}
     try:
         if os.readlink("/proc/self/fd/%d" % out_fd) != str(out) or os.listdir(out_fd):
             print("refused: --out %s was changed by another process during the run" % out, file=sys.stderr); return 2
+        if got is not None:
+            return refuse(out_fd, "the outer received signal %d; the sandboxed run was stopped and nothing it produced is used" % got,
+                          problems=life, sandbox=sandbox)
         if p is None:
-            return refuse(out_fd, "the sandboxed run timed out after %ss" % a.timeout, sandbox=sandbox)
+            return refuse(out_fd, "the sandboxed run timed out after %ss" % a.timeout, problems=life, sandbox=sandbox)
         payload, probs = verify_bundle(p.stdout, key, msg, p.returncode, t0, t1)
-        if payload is None:
-            return refuse(out_fd, "the inner bundle was not accepted", problems=probs, sandbox=sandbox)
+        if payload is None or life:
+            return refuse(out_fd, "the inner bundle was not accepted" if payload is None else "the run's process lifecycle was not proven",
+                          problems=probs + life, sandbox=sandbox)
         summary = payload["summary"]
         summary["sandbox"] = sandbox
         files = []
@@ -1285,6 +1609,10 @@ def run_tests(a, argv, proof):
 
 def inner(a, argv):
     t_start = time.time()
+    try:
+        set_parent_death_signal()  # first: from here on the inner cannot outlive bwrap (the proof checks it)
+    except OSError:
+        pass
     try:
         fd, raw = int(a.sandbox_inner), b""
         while True:
