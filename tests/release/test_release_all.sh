@@ -1054,5 +1054,47 @@ else
 fi
 
 
+# --- P. CON-2022 (S1): the log prints a 12-character abbreviation of HEAD, never the 40-character id ------
+# run_full_suite.py writes `identity: head=<12 hex> subs=.. dirty=.. ign=..` (head_s[:12]); section O above fed
+# the 40-character id, so it never exercised the real format and every genuine log was refused. Format-faithful
+# lines are used here. Rule: the printed value is accepted only as a PREFIX of the full HEAD, of at least the
+# printed length (12), lowercase hex; everything else is refused.
+p_line() { printf 'identity: head=%s subs=none dirty=clean ign=0:0000000000000000\nRESULT: PASS\n' "$1"; }
+p_flip() { # flip the last hex digit of $1 to a different one
+    local v="$1" last="${1: -1}" new=0; [ "$last" = 0 ] && new=1
+    printf '%s%s' "${v%?}" "$new"
+}
+# p_battery SRC_FILE -> prints one line per expectation violated ("" when the engine behaves)
+p_battery() {
+    local src="$1" fx="$W/pfx_$RANDOM" h12 h40 h11 h7 wrong out rc bad_list=""
+    mkfix "$fx" helixconstitution-v73.9; cp "$src" "$fx/scripts/release/release_all.sh"
+    h40="$(cd "$fx" && git rev-parse HEAD)"; h12="${h40:0:12}"; h11="${h40:0:11}"; h7="${h40:0:7}"
+    # p_try NAME EXPECTED_RC HEADVALUE
+    p_try() {
+        p_line "$3" >"$W/p_log.txt"
+        out="$(cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/p_log.txt" 2>&1)"; rc=$?
+        rm -f "$fx/docs/qa/release-evidence/retest-latest.json"
+        [ "$rc" = "$2" ] || bad_list="$bad_list|$1(rc=$rc want $2)"
+    }
+    p_try accept-12-prefix 0 "$h12"
+    p_try accept-13-prefix 0 "${h40:0:13}"
+    p_try accept-full-40 0 "$h40"
+    p_try refuse-11-too-short 1 "$h11"
+    p_try refuse-7-abbrev 1 "$h7"
+    p_try refuse-12-wrong-last-digit 1 "$(p_flip "$h12")"
+    p_try refuse-40-wrong-last-digit 1 "$(p_flip "$h40")"
+    p_try refuse-suffix-not-prefix 1 "${h40:28:12}"
+    p_try refuse-uppercase 1 "$(printf '%s' "$h12" | tr 'a-f' 'A-F' | sed 's/^\([0-9]*\)$/\1X/')"
+    p_try refuse-13-last-wrong 1 "$(p_flip "${h40:0:13}")"
+    p_try refuse-41-longer-than-head 1 "${h40}0"
+    printf 'identity: head= subs=none dirty=clean\nRESULT: PASS\n' >"$W/p_log.txt"
+    out="$(cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/p_log.txt" 2>&1)"; rc=$?
+    [ "$rc" = 1 ] || bad_list="$bad_list|refuse-empty(rc=$rc)"
+    printf '%s' "$bad_list"
+}
+pb="$(p_battery "$SRC")"
+if [ -z "$pb" ]; then ok "CON-2022: the 12-char printed head is accepted as a prefix; short/wrong/suffix/uppercase/longer are refused"
+else bad "CON-2022 battery violations: $pb"; fi
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
