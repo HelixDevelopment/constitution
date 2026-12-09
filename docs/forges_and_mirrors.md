@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T18:00:00Z |
+| Last modified | 2026-12-09T17:03:24Z |
 | Status | active |
 
 ## Table of contents
@@ -83,8 +83,14 @@ host. Recipes are read by sourcing them as `install_upstreams.sh` does (a
 subshell under `set -uo pipefail`; the gate also clears the environment), and
 `config/release.conf` with the release engine's own line rules.
 
-Every URL (recipe, `TARGET` api-base, branch-protection api-base) must first
-match an allowlist grammar, because git, curl and ssh are what connect and they
+Every URL must first match an allowlist grammar, and which program reads the
+URL is part of the grammar. A recipe URL is read by git and ssh; a `TARGET`
+api-base and a branch-protection api-base are read by curl, which reads a
+scheme-less `git.m3w.org:x@codeberg.org` as user `git.m3w.org:x` on host
+`codeberg.org`, where git would read the scp host `git.m3w.org`. So an
+api-base has its own grammar: `http(s)://host[:port][/path]`, no `@` anywhere,
+no scheme-less or scp form, and the character and host rules below. A recipe
+URL must match the git grammar, because git, curl and ssh are what connect and they
 do not read a URL the way a simple parser does: `https://codeberg.org#@github.com/x`
 and `https://codeberg%2eorg/x` reach codeberg.org, while a lexical parser reads
 `github.com` and `codeberg%2eorg`. The grammar is `scheme://[user@]host[:port][/path]`
@@ -104,15 +110,17 @@ gets SKIP (exit 3), never PASS and never FAIL. Exit codes: 0 PASS, 1 FAIL,
 2 BLIND, 3 SKIP, 64 usage.
 
 The class census `docs/qa/no_codeberg_own_mirror_2026-12-09/url_host_census.py`
-runs 81 URL shapes in 17 families (15 shape families plus positive and negative controls) through git, curl and ssh in a no-network
-sandbox and checks that the gate never passes a URL a transport would send to
-codeberg.org, and never passes a URL whose host the transports and the
-installer read differently.
+runs 92 URL shapes in 18 families (16 shape families plus positive and negative
+controls) through git, curl and ssh in a no-network sandbox. Each URL is judged
+twice: as a recipe (git and ssh read it) and as a `TARGET` api-base (curl reads
+`<api-base>/api/v1/...`, whatever the shape). The census checks that the gate
+never passes a URL a program would send to codeberg.org, and never passes a URL
+whose host that program and the gate's own reading for that use disagree on.
 
 The paired test `scripts/gates/cm_own_mirror_set_excludes_mutation_test.sh`
 proves the gate fails when a Codeberg recipe, release target, push remote or
 branch-protection target is put back (in every URL shape above), runs the
-removal block of the next section on eight checkout layouts under `bash` and
+removal block of the next section on twelve checkout layouts under `bash` and
 `bash -e`, and proves the
 consumer recipe still installs a `codeberg` remote through the real
 `install_upstreams.sh`.
@@ -128,25 +136,35 @@ more; remove the old configuration by hand, from the checkout's root:
 ```bash
 cb='^([a-z][a-z0-9+.-]*://)?([^/@]*@)?([a-z0-9-]+\.)*codeberg\.org\.?([:/]|$)'
 for r in $(git remote); do
-  if git remote get-url "$r" | grep -qiE "$cb"; then git remote remove "$r"; fi
-done
-for r in $(git remote); do
-  for u in $(git remote get-url --all --push "$r" | grep -iE "$cb" || true); do
-    git remote set-url --delete --push "$r" "^$(printf '%s' "$u" | sed 's/[][\.*^$+?(){}|]/\\&/g')\$"
+  for k in url pushurl; do
+    for u in $(git config --get-all "remote.$r.$k" | grep -iE "$cb" || true); do
+      git config --unset-all --fixed-value "remote.$r.$k" "$u"
+    done
   done
+  if [ -z "$(git config --get-all "remote.$r.url" || true)" ]; then
+    p="$(git config --get-all "remote.$r.pushurl" | head -n 1 || true)"
+    if [ -n "$p" ]; then git config "remote.$r.url" "$p"; else git remote remove "$r"; fi
+  fi
 done
 ```
 
 The pattern matches the HOST of a URL, in any case: `codeberg.org` or a
 subdomain of it after an optional scheme and user, never `codeberg.org` in a
-path. The first loop removes every remote whose fetch URL is on Codeberg,
-whatever its name; the second deletes, by its exact text, every Codeberg push
-URL left on any other remote. The block exits 0 under `bash` and under
-`bash -e` on every layout the paired test runs (eight: an installer `origin`,
-named remotes and no `origin`, `origin` without a Codeberg push URL, `origin`
-whose only push URL is Codeberg, an upper-case `CODEBERG.ORG` push URL, a
-GitHub URL with `codeberg.org` in its path, which is kept, a `www.codeberg.org`
-push URL, and a remote named `codeberg_helixdevelopment`).
+path. For every remote, whatever its name, the block deletes by its exact text
+(`--fixed-value`, git 2.30 or later) every Codeberg fetch URL and every
+Codeberg push URL. A remote left with no fetch URL then gets its first
+remaining push URL as fetch URL, or is removed when it has none. So a remote
+whose only URL was on Codeberg disappears, a second Codeberg fetch URL on
+`origin` is dropped while its GitHub URL stays, and a remote that fetched from
+Codeberg but pushed to GitLab keeps pointing at GitLab. The block exits 0 under
+`bash` and under `bash -e` on every layout the paired test runs (twelve: an
+installer `origin`, named remotes and no `origin`, `origin` without a Codeberg
+push URL, `origin` whose only push URL is Codeberg, an upper-case
+`CODEBERG.ORG` push URL, a GitHub URL with `codeberg.org` in its path, which is
+kept, a `www.codeberg.org` push URL, a remote named
+`codeberg_helixdevelopment`, a Codeberg fetch URL with a GitLab push URL, a
+second fetch URL on Codeberg, a mixed-case scp URL, and a trailing-dot
+Codeberg host).
 
 ## Honest boundary
 

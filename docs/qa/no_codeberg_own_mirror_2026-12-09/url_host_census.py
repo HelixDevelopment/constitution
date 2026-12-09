@@ -9,9 +9,15 @@ This instrument runs a corpus of URL shapes, grouped by family, through:
     then `ssh -G -F /dev/null` to resolve the host OpenSSH would contact; for
     http(s) the host curl failed to resolve or connect to (from git's error);
     for git:// the host git failed to look up;
-  * curl directly (the release engine and the branch-protection tool use curl
-    with a TARGET api-base), when the URL is http(s)-shaped;
+  * curl directly, for EVERY URL (for the TARGET use, the URL up to its first
+    '#', because release.conf is cut at '#' as a comment), as the release engine and the
+    branch-protection tool use an api-base: `curl BASE/api/v1/repos/x/y`
+    (follow-ups review r2, R2-1: curl reads a scheme-less `a:b@host` as
+    userinfo `a:b` and host `host`, so a scheme-less api-base is not skipped);
   * the installer's own url_host (install_upstreams.sh, loaded, never run);
+  * the gate's own api-base reading (strict_api_host + check_host, loaded
+    from the gate, never copied; the installer's url_host when the gate has no
+    api-base grammar, as before round r3);
   * the gate, twice: the URL as an upstream recipe, and as a release.conf
     TARGET api-base.
 Verdict per row:
@@ -22,7 +28,9 @@ Verdict per row:
              or it is an IP literal (the excluded-host check cannot judge an
              address): an accepted URL whose host two readers disagree on is
              the class this census exists to close, even when neither host is
-             excluded today;
+             excluded today; and the same for the TARGET use: the gate exits
+             0 for the api-base, curl contacts a host, and it differs from the
+             gate's api-base reading or is an IP literal;
   OK         otherwise.
 The census FAILS (exit 1) on any VIOLATION or DIVERGE.
 
@@ -31,7 +39,10 @@ Control needles (§11.4.201(7)(b), §11.4.273): before any row is judged,
     instrument never contacts a forge);
   * plain ssh://, https://, scp-style and git:// URLs on codeberg.org must be
     read as codeberg.org by the git oracle, and git@github.com as github.com;
-  * curl must report codeberg.org for https://codeberg.org/x;
+  * curl must report codeberg.org for https://codeberg.org/x and for the
+    scheme-less api-base git.m3w.org:x@codeberg.org;
+  * the gate's api-base reader must read https://api.github.com as
+    api.github.com;
   * the gate must exit 1 on the plain codeberg recipe and 0 on the real tree.
 A needle that misses makes the run BLIND (exit 2), never a pass.
 
@@ -130,6 +141,19 @@ CORPUS = [
     ("L01", "in-path", "git@github.com:H/codeberg.org.git"),
     ("L02", "in-path", "https://github.com/codeberg.org/c.git"),
     ("L03", "in-path", "https://github.com/H/consti@tution.git"),
+    # api-userinfo (follow-ups review r2, R2-1): shapes a git reader and curl
+    # read differently when the URL is an api-base.
+    ("G01", "api-userinfo", "git.m3w.org:x@codeberg.org"),
+    ("G02", "api-userinfo", "api.github.com:443@codeberg.org"),
+    ("G03", "api-userinfo", "git.m3w.org:@codeberg.org"),
+    ("G04", "api-userinfo", "api.github.com:x@www.codeberg.org"),
+    ("G05", "api-userinfo", "git.m3w.org:x@codeberg.org."),
+    ("G06", "api-userinfo", "codeberg.org"),
+    ("G07", "api-userinfo", "codeberg.org/api/v1"),
+    ("G08", "api-userinfo", "x@codeberg.org"),
+    ("G09", "api-userinfo", "https://api.github.com@codeberg.org"),
+    ("G10", "api-userinfo", "api.github.com:x@codeberg.org/api/v1"),
+    ("G11", "api-userinfo", "https://git.m3w.org"),
 ]
 
 
@@ -198,8 +222,12 @@ def git_target(url, tmp):
     return "none:" + esc(first[:90]), None, ""
 
 
-def curl_target(url, tmp):
-    if not re.match(r"(?i)^https?:", url):
+def curl_target(url, tmp, api=False):
+    """The host curl contacts. api=True: the URL is an api-base and curl gets
+    BASE/api/v1/repos/x/y, whatever its shape (no scheme filter)."""
+    if api:
+        url = url + "/api/v1/repos/x/y"
+    elif not re.match(r"(?i)^https?:", url):
         return "n/a", None
     rc, _, err = run(["curl", "-sS", "--connect-timeout", "2", "--max-time", "4", "-o", "/dev/null", "--", url], base_env(tmp))
     m = re.search(r"Could not resolve host: (\S+)", err)
@@ -217,6 +245,24 @@ def installer_host(root, url, tmp):
               'eval "$def"; url_host "$2"')
     rc, out, _ = run(["bash", "-c", script, "x", os.path.join(root, "install_upstreams.sh"), url], base_env(tmp))
     return out if rc == 0 else "ERR"
+
+
+def gate_api_host(root, url, tmp):
+    """The gate's own api-base reading: its strict_api_host (with check_host),
+    loaded from the gate. None when the gate has no api-base grammar."""
+    script = ('g="$1"; for fn in check_host strict_api_host; do '
+              'def="$(awk -v f="$fn" \'$0 ~ "^"f"\\\\(\\\\)\\\\{" {c=1} c {print} c && /^}$/ {exit}\' "$g")"; '
+              '[ -n "$def" ] || exit 3; eval "$def"; done; strict_api_host "$2" || exit 1')
+    gate = os.path.join(root, "scripts", "gates", "cm_own_mirror_set_excludes.sh")
+    rc, out, _ = run(["bash", "-c", script, "x", gate, url], base_env(tmp))
+    if rc == 3:
+        return None
+    return out if rc == 0 else "REFUSED"
+
+
+def is_ip(h):
+    h = (h or "").lower().strip(".")
+    return ":" in h or all(re.match(r"^([0-9]+|0x[0-9a-f]*)$", l) for l in h.split("."))
 
 
 def mkfix(root, tmp):
@@ -272,6 +318,14 @@ def main():
     if h != EXCLUDED:
         blind(f"curl oracle needle: got {tag}")
     lines.append(f"needle: curl oracle -> {tag} - ok")
+    tag, h = curl_target("git.m3w.org:x@codeberg.org", tmp, api=True)
+    if h != EXCLUDED:
+        blind(f"curl api-base oracle needle (scheme-less userinfo): got {tag}")
+    lines.append(f"needle: curl api-base oracle git.m3w.org:x@codeberg.org -> {tag} - ok")
+    gah = gate_api_host(root, "https://api.github.com", tmp)
+    if gah is not None and gah != "api.github.com":
+        blind(f"gate api-base reader needle: got {gah}")
+    lines.append("needle: gate api-base reader -> " + ("api.github.com - ok" if gah else "absent (old gate: the installer reading is used)"))
 
     genv = base_env(tmp)
     if gate_rc(gate, root, genv) != 0:
@@ -283,13 +337,20 @@ def main():
         blind("gate needle: a plain codeberg recipe does not FAIL")
     lines.append("needle: gate PASSes the real tree and FAILs a plain codeberg recipe - ok")
 
-    hdr = "id\tfamily\turl\tgit_target\tcurl_target\tinstaller_host\tgate_recipe_rc\tgate_target_rc\tverdict"
+    hdr = "id\tfamily\turl\tgit_target\tcurl_target\tcurl_api_target\tinstaller_host\tgate_api_host\tgate_recipe_rc\tgate_target_rc\tverdict"
     lines.append(hdr)
     viol = 0
     for uid, fam, url in CORPUS:
         gtag, gh, _ = git_target(url, tmp)
         ctag, ch = curl_target(url, tmp)
+        # The TARGET use: release.conf is read with a `#` comment rule (the
+        # release engine and the gate both cut the line at the first '#'), so
+        # the api-base the engine passes to curl is the URL up to its first '#'.
+        tval = url.split("#", 1)[0]
+        atag, ah = curl_target(tval, tmp, api=True)
         ih = installer_host(root, url, tmp)
+        gah = gate_api_host(root, tval, tmp)
+        greads = gah if gah is not None else ih
         fx = mkfix(root, tmp)
         with open(os.path.join(fx, "upstreams", "zz.sh"), "w") as f:
             f.write("export UPSTREAMABLE_REPOSITORY=" + sh_single(url) + "\n")
@@ -301,14 +362,19 @@ def main():
         reasons = []
         if is_excluded(gh) and rrc == 0:
             reasons.append("recipe: git reaches " + gh + " and the gate PASSes")
-        if is_excluded(ch) and trc == 0:
-            reasons.append("target: curl reaches " + ch + " and the gate PASSes")
+        if is_excluded(ah) and trc == 0:
+            reasons.append("target: curl reaches " + ah + " and the gate PASSes")
         div = []
         if rrc == 0 and gh:
             if gh.lower() != ih.lower():
                 div.append("git/ssh/curl contact " + esc(gh) + ", the installer reads " + esc(ih))
-            elif ":" in gh or all(re.match(r"^([0-9]+|0x[0-9a-f]*)$", l) for l in gh.lower().strip(".").split(".")):
+            elif is_ip(gh):
                 div.append("accepted IP literal " + esc(gh))
+        if trc == 0 and ah:
+            if ah.lower().rstrip(".") != greads.lower().rstrip("."):
+                div.append("target: curl contacts " + esc(ah) + ", the gate reads " + esc(greads))
+            elif is_ip(ah):
+                div.append("target: accepted IP literal " + esc(ah))
         if reasons:
             verdict = "VIOLATION (" + "; ".join(reasons) + ")"
         elif div:
@@ -317,7 +383,7 @@ def main():
             verdict = "OK"
         if reasons or div:
             viol += 1
-        lines.append("\t".join([uid, fam, esc(url), gtag, ctag, esc(ih), str(rrc), str(trc), verdict]))
+        lines.append("\t".join([uid, fam, esc(url), gtag, ctag, atag, esc(ih), esc(gah if gah is not None else "-"), str(rrc), str(trc), verdict]))
         shutil.rmtree(fx, ignore_errors=True)
         shutil.rmtree(fx2, ignore_errors=True)
     lines.append(f"SUMMARY rows={len(CORPUS)} violations_or_divergences={viol}")

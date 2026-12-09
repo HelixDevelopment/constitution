@@ -51,6 +51,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   PUSH_REMOTES · N3 a built-in target named `Codeberg_hd` on git.m3w.org
 #                                                             -> exit 1
 #   C3L forge_branch_protect --list exits non-zero            -> exit 2
+#   C3P --list prints a listing and exits 1 (NM10 witness)   -> exit 2
 # Reviewer mutants RM1..RM13 (follow-ups review r1, verbatim), each run on a
 # witness fixture with the real gate's exact expected rc:
 #   RM1 C3 name check removed (N0: target named codeberg on git.m3w.org, 1)
@@ -90,13 +91,27 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #      URLs. No network: install_upstreams.sh only edits local git config.
 # Documented removal commands (review r2 NEW-3):
 #   D1 the bash block under "## Existing checkouts" in docs/forges_and_mirrors.md
-#      run verbatim, under `bash` and under `bash -e`, on eight layouts: L1
+#      run verbatim, under `bash` and under `bash -e`, on twelve layouts: L1
 #      installer origin, L2 named remotes and no origin (scp URL), L3 origin
 #      without a Codeberg push URL, L4 origin whose only push URL is Codeberg,
 #      L5 an upper-case CODEBERG.ORG push URL, L6 a GitHub URL with codeberg.org
 #      in its PATH (must be KEPT), L7 a www.codeberg.org subdomain, L8 a remote
-#      named codeberg_helixdevelopment -> rc 0, no Codeberg remote or URL left,
-#      every non-Codeberg URL kept
+#      named codeberg_helixdevelopment, L9 a Codeberg fetch URL with a GitLab
+#      push URL (the push URL is kept and promoted), L10 a second fetch URL on
+#      Codeberg (review r2 R2-3: rc 128 before), L11 a mixed-case scp URL,
+#      L12 a trailing-dot Codeberg host -> rc 0, no Codeberg remote or URL
+#      left, every non-Codeberg URL kept
+# API-base grammar (follow-ups review r2, R2-1): a release.conf TARGET api-base
+# is read by curl, not git; a scheme-less or userinfo base makes curl connect to
+# the host after the '@'. tcase2 T8..T16 -> exit 1, TG1 a mixed-case https base
+# with a port -> 0, CC1 codecommit on codeberg.org -> 1, CC2 codecommit `aws`
+# -> 0. DR1: the installer patched to read another host than the grammar
+# (drift) -> 1. Recipe cases U16..U20 (hex IP, empty port, `..` host, file
+# scheme, user:password userinfo) -> 1.
+# Reviewer mutants NM1..NM12 (follow-ups review r2, verbatim from rv/nmutants.py)
+# and AM1 (C2 back on the git grammar), each killed on its witness; NM4's anchor
+# was removed with the unreachable empty-host line (witness T8), NM12 is
+# equivalent (a host containing '/' never passes the DNS-label rule).
 #   D2 CHANGELOG.md carries the same block verbatim
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
@@ -249,6 +264,34 @@ tcase t4 $'https://codeberg\xe3\x80\x82org/api/v1'          "ideographic full st
 tcase t5 'https://217.197.91.145/api/v1'                    "IPv4 literal"
 tcase t6 'https://codeberg.org#@api.github.com'             "'#' (the engine strips it as a comment: codeberg.org)"
 tcase t7 'codeberg.org'                                     "no scheme"
+# An api-base is handed to curl, not git (follow-ups review r2, R2-1): curl reads
+# a scheme-less 'a:b@host' as userinfo a:b and host 'host', so the scp form the
+# recipe grammar accepts must never be accepted as an api-base.
+tcase2(){ local id="$1" plat="$2" base="$3" var="$4" desc="$5" want="${6:-1}" F; F="$(mkfix "$id")"; printf 'TARGET=%s|%s|x/y|%s\n' "$plat" "$base" "$var" >> "$F/config/release.conf"; expect "${id^^} TARGET $desc" "$want" "$GATE" "$F"; }
+tcase2 t8  m3w    '/srv/api'                          M3W_GITEA_TOKEN       "an absolute path, no host (NM4 witness)"
+tcase2 t9  m3w    'https://0xd9.0xc55b91'             M3W_GITEA_TOKEN       "a two-part hex IP literal (NM3 witness)"
+tcase2 t10 m3w    'git.m3w.org:x@codeberg.org'        M3W_GITEA_TOKEN       "scp shape: curl reads userinfo git.m3w.org:x, host codeberg.org"
+tcase2 t11 github 'api.github.com:443@codeberg.org'   GITHUB_TOKEN_PR_WRITE "scp shape with a port-like userinfo"
+tcase2 t12 m3w    'git.m3w.org:@codeberg.org'         M3W_GITEA_TOKEN       "scp shape with an empty password"
+tcase2 t13 github 'api.github.com:x@www.codeberg.org' GITHUB_TOKEN_PR_WRITE "scp shape to a Codeberg subdomain"
+tcase2 t14 m3w    'git.m3w.org:x@codeberg.org.'       M3W_GITEA_TOKEN       "scp shape to a trailing-dot Codeberg host"
+tcase2 t15 m3w    'https://git.m3w.org@codeberg.org'  M3W_GITEA_TOKEN       "userinfo in an https api-base"
+tcase2 t16 m3w    'git.m3w.org'                       M3W_GITEA_TOKEN       "no scheme on an own host (curl guesses http)"
+tcase2 tg1 m3w    'HTTPS://Git.M3W.org:443/api'       M3W_GITEA_TOKEN       "upper-case scheme and host, a port and a path (golden-good)" 0
+tcase2 cc1 codecommit 'https://codeberg.org'          AWS_PROFILE           "codecommit with an explicit Codeberg api-base (NM5 witness)"
+tcase2 cc2 codecommit 'aws'                           AWS_PROFILE           "codecommit with the engine's own 'aws' api-base (golden-good)" 0
+# Recipe witnesses for the reviewer mutants NM3, NM6-NM9 (follow-ups review r2).
+ucase u16 'https://0xd9.0xc55b91/H/c.git'                   "a two-part hex IP literal host (NM3 witness)"
+ucase u17 'ssh://git@github.com:/H/c.git'                   "an empty port (NM9 witness)"
+ucase u18 'ssh://git@github.com../H/c.git'                  "two trailing dots (NM6 witness)"
+ucase u19 'file://github.com/H/c.git'                       "a file:// URL (NM7 witness)"
+ucase u20 'https://user:pw@github.com/H/c.git'              "a password in the userinfo (NM8 witness)"
+# DR1: the installer's url_host drifts (it reads another host for one URL); the
+# gate must refuse the URL instead of judging a host the installer will not use.
+F="$(mkfix dr1)"; sed -i '/^url_host() {$/a\    case "${1:-}" in *drift.example.net*) printf %s other.example.net; return 0 ;; esac' "$F/install_upstreams.sh"
+grep -q 'other.example.net' "$F/install_upstreams.sh" || bad "DR1 fixture: the mutation did not apply"
+sq_recipe "$F" 'https://drift.example.net/H/c.git'
+DR1F="$F"; expect "DR1 the installer reads another host than the grammar (drift)" 1 "$GATE" "$F"
 # EXCLUDED_REMOTE names without case and in the installer's collision form
 # (follow-ups review r1, R1-3).
 F="$(mkfix n1)"; sed -i 's/^PUSH_REMOTES=\(.*\)$/PUSH_REMOTES=\1 Codeberg/' "$F/config/release.conf"
@@ -263,6 +306,11 @@ grep -q '"codeberg|gitea|https://git.m3w.org' "$F/scripts/security/forge_branch_
 N0F="$F"; expect "N0 built-in target named codeberg on git.m3w.org" 1 "$GATE" "$F"
 F="$(mkfix c3l)"; sed -i 's#^TARGETS=(#TARGETS=(\n  "zz|gitea|https://git.example.net/api/v1|Helix|constitution2|M3W_GITEA_TOKEN"#' "$F/scripts/security/forge_branch_protect.sh"
 expect "C3L forge_branch_protect --list refuses a built-in target (exit non-zero) -> BLIND" 2 "$GATE" "$F"
+# C3P (NM10 witness): a --list that PRINTS a valid listing and still exits
+# non-zero. The listing is a gate-logic fixture (§11.4.289(C)(2)); with no
+# exit-status check the gate would judge the printed rows and PASS.
+F="$(mkfix c3p)"; printf '%s\n' '#!/usr/bin/env bash' 'echo "github_hd|github|https://api.github.com|HelixDevelopment|constitution|-"' 'exit 1' > "$F/scripts/security/forge_branch_protect.sh"
+expect "C3P --list prints a listing but exits 1 -> BLIND" 2 "$GATE" "$F"
 
 # ── policy file and documentation statement (review r1 F-4) ────────────────
 F="$(mkfix p1)"; echo 'EXCLUDE_HOST=typo.example' >> "$F/config/own_mirror_policy.conf"
@@ -407,6 +455,39 @@ GM="$(mutant rm13 '                is_ex_url_host "$h" && fail "C2 release.conf 
 F="$(mkfix rm13w)"; echo 'TARGET=gitea|https://codeberg.org/api/v1|x/y|X_TOKEN' >> "$F/config/release.conf"
 built RM13 "$GM" && killed "RM13 C2 TARGET host check removed (gitea TARGET on codeberg.org)" "$GM" "$F" 1
 
+# ── reviewer mutants NM1..NM12 (follow-ups review r2, R2-2), verbatim ──────
+# NM4's anchor (the C2 empty-host check) no longer exists: the api-base grammar
+# never yields an empty host, so the check was unreachable and was removed; its
+# witness is T8. NM12 ('/' allowed in the scp host) is equivalent: a host
+# containing '/' can never match the DNS-label rule that follows it.
+GM="$(mutant nm1 '[ "$ih" = "$h" ] || {' 'true || {')"
+built NM1 "$GM" && killed "NM1 installer/grammar agreement check removed (DR1)" "$GM" "$DR1F" 1
+GM="$(mutant nm2 '[ "$allnum" = 0 ] || {' 'true || {')"
+built NM2 "$GM" && killed "NM2 IP-literal refusal disabled (U10)" "$GM" "$TMP/u10" 1
+GM="$(mutant nm3 '[[ "$lab" =~ ^([0-9]+|0x[0-9a-f]*)$ ]] || allnum=0' '[[ "$lab" =~ ^[0-9]+$ ]] || allnum=0')"
+built NM3 "$GM" && killed "NM3 hex labels not numeric (U16)" "$GM" "$TMP/u16" 1
+built NM3 "$GM" && killed "NM3 hex labels not numeric (T9)" "$GM" "$TMP/t9" 1
+GM="$(mutant nm5 '                if [ -z "$base" ]; then
+                    base="$(default_base' '                [ "$plat" = codecommit ] && continue
+                if [ -z "$base" ]; then
+                    base="$(default_base')"
+built NM5 "$GM" && killed "NM5 codecommit skip widened to any api-base (CC1)" "$GM" "$TMP/cc1" 1
+GM="$(mutant nm6 '(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\.?$ ]]' '(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\.*$ ]]')"
+built NM6 "$GM" && killed "NM6 any number of trailing dots (U18)" "$GM" "$TMP/u18" 1
+GM="$(mutant nm7 'ssh|git+ssh|ssh+git|git|http|https) ;;' 'ssh|git+ssh|ssh+git|git|http|https|file) ;;')"
+built NM7 "$GM" && killed "NM7 scheme allowlist adds file (U19)" "$GM" "$TMP/u19" 1
+GM="$(mutant nm8 '[[ "$auth" =~ ^([A-Za-z0-9._~-]+@)?' '[[ "$auth" =~ ^([A-Za-z0-9._~:-]+@)?')"
+built NM8 "$GM" && killed "NM8 ':' allowed in the userinfo (U20)" "$GM" "$TMP/u20" 1
+GM="$(mutant nm9 '(:([0-9]{1,5}))?$ ]]' '(:([0-9]*))?$ ]]')"
+built NM9 "$GM" && killed "NM9 port length unbounded (U17)" "$GM" "$TMP/u17" 1
+GM="$(mutant nm10 '[ "$lrc" -eq 0 ] || blind' 'true || blind')"
+built NM10 "$GM" && killed "NM10 C3 --list exit-status BLIND removed (C3P)" "$GM" "$TMP/c3p" 2
+GM="$(mutant nm11 '[[ "$n" == "$r"_* ]] && return 0;' '')"
+built NM11 "$GM" && killed "NM11 is_ex_remote collision form removed (N2)" "$GM" "$TMP/n2" 1
+# AM1 (own): C2 judged with the recipe grammar instead of the api-base grammar.
+GM="$(mutant am1 'h="$(api_checked_host "$base")" || { fail "C2' 'h="$(url_checked_host "$base")" || { fail "C2')"
+built AM1 "$GM" && killed "AM1 C2 api-base read with the recipe grammar (T10)" "$GM" "$TMP/t10" 1
+
 # ── consumer support: the real installer with the opt-in recipe ─────────────
 K="$TMP/consumer_repo"; mkdir -p "$K/upstreams"
 cp "$REPO/install_upstreams.sh" "$K/"
@@ -445,10 +526,14 @@ layout(){ # dir layout
         L6) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GH"; git -C "$r" remote set-url --add --push origin 'git@github.com:HelixDevelopment/codeberg.org.git' ;;
         L7) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GL"; git -C "$r" remote set-url --add --push origin 'https://www.codeberg.org/HelixDevelopment/constitution.git' ;;
         L8) git -C "$r" remote add codeberg_helixdevelopment "$CB"; git -C "$r" remote add github "$GH" ;;
+        L9) git -C "$r" remote add mirror "$CB"; git -C "$r" remote set-url --add --push mirror "$GL" ;;
+        L10) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add origin "$CB" ;;
+        L11) git -C "$r" remote add cb2 'git@CodeBerg.Org:HelixDevelopment/constitution.git'; git -C "$r" remote add github "$GH" ;;
+        L12) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GH"; git -C "$r" remote set-url --add --push origin 'ssh://git@codeberg.org./HelixDevelopment/constitution.git' ;;
     esac; }
 urls(){ local r="$1" n; for n in $(git -C "$r" remote); do git -C "$r" remote get-url --all "$n"; git -C "$r" remote get-url --all --push "$n"; done | sort -u; }
 for shell in bash 'bash -e'; do
-    for lay in L1 L2 L3 L4 L5 L6 L7 L8; do
+    for lay in L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 L11 L12; do
         r="$TMP/remove_${lay}_${shell// /}"; layout "$r" "$lay"
         keep="$(urls "$r" | grep -viE "$CBHOST")"
         ( cd "$r" && $shell -c "$blk" ) >"$TMP/out" 2>&1; rc=$?

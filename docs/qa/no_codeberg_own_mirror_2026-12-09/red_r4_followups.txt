@@ -1,0 +1,184 @@
+# RED: committed paired test of this round on the previous gate (cm_own_mirror_set_excludes.sh and docs at 42e16d39, before this round's fix)
+# date: 2026-12-09T17:02:40Z
+# tree: git archive 42e16d39, new mutation test copied in
+# run: no-network bwrap sandbox (--unshare-net, cleared env, tmpfs /home); git 2.53.0, curl 8.18.0
+
+ok   G1 real repository (rc 0)
+ok   G2 consumer project with a codeberg recipe, no policy (rc 3)
+ok   M1 codeberg recipe restored (rc 1)
+ok   M2 codeberg in PUSH_REMOTES (rc 1)
+ok   M3 codeberg TARGET row (rc 1)
+ok   M4 codeberg built-in branch-protection target (rc 1)
+ok   M5 docs statement removed (rc 1)
+ok   M6 release.conf with zero TARGET rows (rc 2)
+ok   M7 built-in target cb_mirror on codeberg.org (rc 1)
+ok   TB1 codeberg TARGET with an empty api-base (rc 1)
+ok   TB2 codeberg TARGET with leading spaces (rc 1)
+ok   TB3 'PUSH_REMOTES = ... codeberg' (rc 1)
+ok   TB4 second UPSTREAMABLE_REPOSITORY assignment in m3w.sh (rc 1)
+ok   TB5 PUSH_REMOTES line deleted (engine falls back to every remote) (rc 1)
+ok   TB5b config/release.conf absent (engine derives from every remote) (rc 1)
+ok   TB6 computed host in a recipe (rc 1)
+ok   B1 '@' in the URL path (rc 1)
+ok   B2 '@' inside the userinfo (rc 1)
+ok   B3 trailing-dot host (rc 1)
+ok   B4 subdomain of the excluded host (rc 1)
+ok   B6 a host the installer names 'codeberg' (EXCLUDED_REMOTE) (rc 1)
+ok   B3h trailing-dot host, policy without EXCLUDED_REMOTE (rc 1)
+ok   B4h subdomain, policy without EXCLUDED_REMOTE (rc 1)
+ok   B5 a different host ending in the excluded name (no dot) stays PASS (rc 0)
+ok   B7 installer absent: host parsing cannot be reused -> BLIND (rc 2)
+ok   R1 a recipe that exits non-zero when sourced (rc 1)
+ok   R2 PUSH_REMOTES= (empty) (rc 1)
+ok   R3 a recipe reading an unset variable (the installer runs set -u) (rc 1)
+ok   U1 '#' before the authority (curl goes to codeberg.org) (rc 1)
+ok   U2 '?' before the authority (curl goes to codeberg.org) (rc 1)
+ok   U3 percent-encoded dot in an https host (rc 1)
+ok   U4 percent-encoded dot in an ssh host (rc 1)
+ok   U5 percent-encoded letter in an ssh host (rc 1)
+ok   U6 backslash in the authority (rc 1)
+ok   U7 a tab in the URL (rc 1)
+ok   U8 an ideographic full stop (non-ASCII) in the host (rc 1)
+ok   U9 two '@' in the authority (rc 1)
+ok   U10 an IPv4 literal host (rc 1)
+ok   U11 a hex IP literal host (rc 1)
+ok   U12 a single-label host (an ssh or hosts alias) (rc 1)
+ok   U13 a bracketed host (rc 1)
+ok   U14 a git transport helper ('::') (rc 1)
+ok   U15 a scheme outside the allowlist (rc 1)
+ok   GG1 '@' in the path of a github.com URL stays PASS (golden-good) (rc 0)
+ok   T1 TARGET percent-encoded host (rc 1)
+ok   T2 TARGET '?' before the authority (rc 1)
+ok   T3 TARGET backslash in the authority (rc 1)
+ok   T4 TARGET ideographic full stop (rc 1)
+ok   T5 TARGET IPv4 literal (rc 1)
+ok   T6 TARGET '#' (the engine strips it as a comment: codeberg.org) (rc 1)
+ok   T7 TARGET no scheme (rc 1)
+ok   T8 TARGET an absolute path, no host (NM4 witness) (rc 1)
+ok   T9 TARGET a two-part hex IP literal (NM3 witness) (rc 1)
+FAIL T10 TARGET scp shape: curl reads userinfo git.m3w.org:x, host codeberg.org: rc 0, want 1
+     | ✅ PASS C1 7 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 8 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL T11 TARGET scp shape with a port-like userinfo: rc 0, want 1
+     | ✅ PASS C1 7 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 8 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL T12 TARGET scp shape with an empty password: rc 0, want 1
+     | ✅ PASS C1 7 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 8 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL T13 TARGET scp shape to a Codeberg subdomain: rc 0, want 1
+     | ✅ PASS C1 7 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 8 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+FAIL T14 TARGET scp shape to a trailing-dot Codeberg host: rc 0, want 1
+     | ✅ PASS C1 7 upstream recipe(s), none on an excluded host
+     | ✅ PASS C2 release.conf: 8 target(s) checked, none excluded; PUSH_REMOTES declared
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: PASS
+ok   T15 TARGET userinfo in an https api-base (rc 1)
+ok   T16 TARGET no scheme on an own host (curl guesses http) (rc 1)
+ok   TG1 TARGET upper-case scheme and host, a port and a path (golden-good) (rc 0)
+ok   CC1 TARGET codecommit with an explicit Codeberg api-base (NM5 witness) (rc 1)
+FAIL CC2 TARGET codecommit with the engine's own 'aws' api-base (golden-good): rc 1, want 0
+     | ✅ PASS C1 7 upstream recipe(s), none on an excluded host
+     | ❌ FAIL C2 release.conf TARGET codecommit api-base: refused by the URL grammar: not an allowed URL shape (scheme://, scp-style or /absolute)
+     | ✅ PASS C3 forge_branch_protect: 7 built-in target(s) checked, none excluded
+     | ✅ PASS C4 policy documented in docs/forges_and_mirrors.md
+     | RESULT: FAIL (1)
+ok   U16 a two-part hex IP literal host (NM3 witness) (rc 1)
+ok   U17 an empty port (NM9 witness) (rc 1)
+ok   U18 two trailing dots (NM6 witness) (rc 1)
+ok   U19 a file:// URL (NM7 witness) (rc 1)
+ok   U20 a password in the userinfo (NM8 witness) (rc 1)
+ok   DR1 the installer reads another host than the grammar (drift) (rc 1)
+ok   N1 'Codeberg' (upper case) in PUSH_REMOTES (rc 1)
+ok   N2 'codeberg_helixdevelopment' (installer collision form) in PUSH_REMOTES (rc 1)
+ok   N3 built-in target named codeberg_hd on git.m3w.org (rc 1)
+ok   N0 built-in target named codeberg on git.m3w.org (rc 1)
+ok   C3L forge_branch_protect --list refuses a built-in target (exit non-zero) -> BLIND (rc 2)
+ok   C3P --list prints a listing but exits 1 -> BLIND (rc 2)
+ok   P1 an unknown policy line -> BLIND (rc 2)
+ok   P2 policy excludes a host the own set uses (gitverse.ru) (rc 1)
+ok   GM0 identity copy passes G1 (rc 0)
+ok   GM0 identity copy fails M1 (rc 1)
+ok   GM1 matcher neutered -> M1 reads PASS (rc 0): M1 is load-bearing
+ok   GM2 host extractor broken -> BLIND (rc 2)
+ok   GM3 SKIP promoted -> G2 reads as PASS: G2 is load-bearing
+ok   OM1 C3 host check deleted -> M7 reads PASS (rc 0): M7 kills OM1
+ok   OM1 still passes G1 (the mutant is otherwise intact) (rc 0)
+ok   OM3 recipe exit-status check removed (R1) killed (mutant rc 0, real gate rc 1)
+ok   OM4 empty PUSH_REMOTES branch removed (R2) killed (mutant rc 0, real gate rc 1)
+ok   OM7 first-'@' extraction (needles) killed (mutant rc 2, real gate rc 1)
+ok   OM7b first-'@' extraction, no '@' needles (GG1, installer/grammar agreement) killed (mutant rc 1, real gate rc 0)
+ok   OM8 trailing dot kept (B3h) killed (mutant rc 2, real gate rc 1)
+ok   OM9 suffix match removed (B4h) killed (mutant rc 2, real gate rc 1)
+ok   OM10 installer remote-name check removed (B6) killed (mutant rc 0, real gate rc 1)
+ok   OM11 recipe sourced without set -u (R3) killed (mutant rc 0, real gate rc 1)
+ok   OM12 no bash for the recipe runner -> BLIND naming the runner (rc 2)
+ok   RM1 C3 name check removed (N0) killed (mutant rc 0, real gate rc 1)
+ok   RM2 matcher always matches (G1) killed (mutant rc 2, real gate rc 0)
+ok   RM3 C2 key blank-removal dropped ('PUSH_REMOTES = ...', golden-good) killed (mutant rc 1, real gate rc 0)
+ok   RM4 unknown platform with an empty api-base skipped killed (mutant rc 0, real gate rc 1)
+ok   RM5 recipe with no UPSTREAMABLE_REPOSITORY skipped killed (mutant rc 0, real gate rc 1)
+ok   RM6 zero-recipe BLIND removed (BLIND must not become PASS) killed (mutant rc 0, real gate rc 2)
+ok   RM7 policy host not lower-cased killed (mutant rc 2, real gate rc 1)
+ok   RM8 C4 host-name grep removed killed (mutant rc 0, real gate rc 1)
+ok   RM9 C2 comment stripping removed (trailing comment names codeberg, golden-good) killed (mutant rc 1, real gate rc 0)
+ok   RM10 suffix match without the dot (B5, golden-good) killed (mutant rc 1, real gate rc 0)
+ok   RM11 C3 zero-target BLIND removed (BLIND must not become PASS) killed (mutant rc 0, real gate rc 2)
+ok   RM12 legacy Upstreams/ fallback dropped killed (mutant rc 0, real gate rc 1)
+ok   RM13 C2 TARGET host check removed (gitea TARGET on codeberg.org) killed (mutant rc 0, real gate rc 1)
+ok   NM1 installer/grammar agreement check removed (DR1) killed (mutant rc 0, real gate rc 1)
+ok   NM2 IP-literal refusal disabled (U10) killed (mutant rc 2, real gate rc 1)
+ok   NM3 hex labels not numeric (U16) killed (mutant rc 0, real gate rc 1)
+ok   NM3 hex labels not numeric (T9) killed (mutant rc 0, real gate rc 1)
+ok   NM5 codecommit skip widened to any api-base (CC1) killed (mutant rc 0, real gate rc 1)
+ok   NM6 any number of trailing dots (U18) killed (mutant rc 0, real gate rc 1)
+ok   NM7 scheme allowlist adds file (U19) killed (mutant rc 0, real gate rc 1)
+ok   NM8 ':' allowed in the userinfo (U20) killed (mutant rc 0, real gate rc 1)
+ok   NM9 port length unbounded (U17) killed (mutant rc 0, real gate rc 1)
+ok   NM10 C3 --list exit-status BLIND removed (C3P) killed (mutant rc 0, real gate rc 2)
+ok   NM11 is_ex_remote collision form removed (N2) killed (mutant rc 0, real gate rc 1)
+mutation anchor not found: h="$(api_checked_host "$base")" || { fail "C2
+FAIL AM1: mutation anchor not found in the gate (mutant not built)
+ok   K1 consumer recipe installs remote codeberg -> ssh://git@codeberg.org/acme/widget.git
+ok   K1 origin pushes to the consumer Codeberg URL
+ok   D1 documented removal (bash) on layout L1: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L2: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L3: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L4: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L5: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L6: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L7: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L8: rc 0, no Codeberg URL left, every other URL kept
+FAIL D1 documented removal (bash) on layout L9: rc 0, Codeberg URLs left 0, lost: git@gitlab.com:helixdevelopment1/helixconstitution.git
+FAIL D1 documented removal (bash) on layout L10: rc 128, Codeberg URLs left 1, lost: none
+     | fatal: could not unset 'remote.origin.pushurl'
+ok   D1 documented removal (bash) on layout L11: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash) on layout L12: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L1: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L2: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L3: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L4: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L5: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L6: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L7: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L8: rc 0, no Codeberg URL left, every other URL kept
+FAIL D1 documented removal (bash -e) on layout L9: rc 0, Codeberg URLs left 0, lost: git@gitlab.com:helixdevelopment1/helixconstitution.git
+FAIL D1 documented removal (bash -e) on layout L10: rc 128, Codeberg URLs left 1, lost: none
+     | fatal: could not unset 'remote.origin.pushurl'
+ok   D1 documented removal (bash -e) on layout L11: rc 0, no Codeberg URL left, every other URL kept
+ok   D1 documented removal (bash -e) on layout L12: rc 0, no Codeberg URL left, every other URL kept
+ok   D2 CHANGELOG.md carries the removal block verbatim
+SUMMARY pass=134 fail=11

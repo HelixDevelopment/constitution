@@ -1,0 +1,110 @@
+# GREEN census: url_host_census.py (committed copy, sha256 prefix 42070e04191a1394) on this round's gate
+# date: 2026-12-09T17:02:40Z
+# tree: working tree of this round on top of 42e16d39
+# run: no-network bwrap sandbox (--unshare-net, cleared env, tmpfs /home); git 2.53.0, curl 8.18.0
+
+needle: network absent (codeberg.org does not resolve) - ok
+needle: git oracle C01 -> ssh:codeberg.org - ok
+needle: git oracle C02 -> curl:codeberg.org - ok
+needle: git oracle C03 -> ssh:codeberg.org - ok
+needle: git oracle C04 -> git:codeberg.org - ok
+needle: git oracle C05 -> ssh:github.com - ok
+needle: curl oracle -> curl:codeberg.org - ok
+needle: curl api-base oracle git.m3w.org:x@codeberg.org -> curl:codeberg.org - ok
+needle: gate api-base reader -> api.github.com - ok
+needle: gate PASSes the real tree and FAILs a plain codeberg recipe - ok
+id	family	url	git_target	curl_target	curl_api_target	installer_host	gate_api_host	gate_recipe_rc	gate_target_rc	verdict
+C01	control	ssh://git@codeberg.org/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org	REFUSED	1	1	OK
+C02	control	https://codeberg.org/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	codeberg.org	1	1	OK
+C03	control	git@codeberg.org:H/c.git	ssh:codeberg.org	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg.org	REFUSED	1	1	OK
+C04	control	git://codeberg.org/H/c.git	git:codeberg.org	n/a	none:curl: (1) Protocol "git" not supported	codeberg.org	REFUSED	1	1	OK
+C05	control-neg	git@github.com:H/c.git	ssh:github.com	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	github.com	REFUSED	0	1	OK
+C06	control-neg	https://github.com/H/c.git	curl:github.com	curl:github.com	curl:github.com	github.com	github.com	0	0	OK
+F01	fragment	https://codeberg.org#@github.com/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	github.com	codeberg.org	1	1	OK
+F02	fragment	ssh://git@codeberg.org#@github.com/H/c.git	ssh:github.com	n/a	none:curl: (1) Protocol "ssh" not supported	github.com	REFUSED	1	1	OK
+F03	fragment	https://github.com/H/c.git#codeberg.org	curl:github.com	curl:github.com	curl:github.com	github.com	github.com	1	0	OK
+Q01	query	https://codeberg.org?@github.com/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	github.com	REFUSED	1	1	OK
+Q02	query	ssh://git@codeberg.org?@github.com/H/c.git	ssh:github.com	n/a	none:curl: (1) Protocol "ssh" not supported	github.com	REFUSED	1	1	OK
+Q03	query	https://codeberg.org/H/c.git?x=1	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	REFUSED	1	1	OK
+P01	percent	https://codeberg%2eorg/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg%2eorg	REFUSED	1	1	OK
+P02	percent	ssh://git@codeberg%2eorg/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg%2eorg	REFUSED	1	1	OK
+P03	percent	ssh://git@code%62erg.org/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh" not supported	code%62erg.org	REFUSED	1	1	OK
+P04	percent	https://%63odeberg.org/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	%63odeberg.org	REFUSED	1	1	OK
+P05	percent	https://git%40github.com@codeberg.org/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	REFUSED	1	1	OK
+P06	percent	https://codeberg.org%2f@github.com/H/c.git	curl:github.com	curl:github.com	curl:github.com	github.com	REFUSED	1	1	OK
+P07	percent	git@codeberg%2eorg:H/c.git	ssh:codeberg%2eorg	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg%2eorg	REFUSED	1	1	OK
+P08	percent	ssh://git@codeberg.org%2e/H/c.git	ssh:codeberg.org.	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org%2e	REFUSED	1	1	OK
+S01	backslash	https://github.com\\@codeberg.org/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	REFUSED	1	1	OK
+S02	backslash	https://codeberg.org\\@github.com/H/c.git	curl:github.com	curl:github.com	curl:github.com	github.com	REFUSED	1	1	OK
+S03	backslash	https:\\\\codeberg.org/H/c.git	ssh:https	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	https	REFUSED	1	1	OK
+W01	whitespace	https://codeberg.org\t/H/c.git	none:fatal: unable to access 'https://codeberg.org\t/H/c.git/': URL rejected: Malformed input to	none:curl: (3) URL rejected: Malformed input to a URL function	none:curl: (3) URL rejected: Malformed input to a URL function	codeberg.org\t	REFUSED	1	1	OK
+W02	whitespace	https://codeberg.org /H/c.git	none:fatal: unable to access 'https://codeberg.org /H/c.git/': URL rejected: Malformed input to	none:curl: (3) URL rejected: Malformed input to a URL function	none:curl: (3) URL rejected: Malformed input to a URL function	codeberg.org 	REFUSED	1	1	OK
+W03	whitespace	 ssh://git@codeberg.org/H/c.git	none:fatal: protocol ' ssh' is not supported	n/a	none:curl: (3) URL rejected: Malformed input to a URL function	codeberg.org	REFUSED	1	1	OK
+N01	non-ascii	https://codeberg\u3002org/H/c.git	curl:codeberg。org	curl:codeberg。org	curl:codeberg。org	codeberg\u3002org	REFUSED	1	1	OK
+N02	non-ascii	https://\uff43\uff4f\uff44\uff45\uff42\uff45\uff52\uff47.org/H/c.git	curl:ｃｏｄｅｂｅｒｇ.org	curl:ｃｏｄｅｂｅｒｇ.org	curl:ｃｏｄｅｂｅｒｇ.org	\uff43\uff4f\uff44\uff45\uff42\uff45\uff52\uff47.org	REFUSED	1	1	OK
+N03	non-ascii	https://code\xadberg.org/H/c.git	curl:code­berg.org	curl:code­berg.org	curl:code­berg.org	code\xadberg.org	REFUSED	1	1	OK
+N04	non-ascii	https://codeberg\uff0eorg/H/c.git	curl:codeberg．org	curl:codeberg．org	curl:codeberg．org	codeberg\uff0eorg	REFUSED	1	1	OK
+N05	non-ascii	https://\u0441odeberg.org/H/c.git	curl:сodeberg.org	curl:сodeberg.org	curl:сodeberg.org	\u0441odeberg.org	REFUSED	1	1	OK
+N06	non-ascii	ssh://git@codeberg\u3002org/H/c.git	ssh:codeberg。org	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg\u3002org	REFUSED	1	1	OK
+A01	multi-at	ssh://a@b@codeberg.org/H/c.git	ssh:codeberg.org	n/a	none:curl: (3) URL rejected: Bad hostname	codeberg.org	REFUSED	1	1	OK
+A02	multi-at	https://a@b@codeberg.org/H/c.git	none:fatal: unable to access 'https://b@codeberg.org/H/c.git/': URL rejected: Bad hostname	none:curl: (3) URL rejected: Bad hostname	none:curl: (3) URL rejected: Bad hostname	codeberg.org	REFUSED	1	1	OK
+A03	multi-at	git@github.com@codeberg.org:H/c.git	ssh:codeberg.org	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg.org	REFUSED	1	1	OK
+A04	multi-at	git@codeberg.org@github.com:H/c.git	ssh:github.com	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	github.com	REFUSED	1	1	OK
+A05	multi-at	https://codeberg.org@github.com/H/c.git	curl:github.com	curl:github.com	curl:github.com	github.com	REFUSED	0	1	OK
+A06	multi-at	https://github.com:443@codeberg.org/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	REFUSED	1	1	OK
+A07	multi-at	https://codeberg.org:@github.com/H/c.git	curl:github.com	curl:github.com	curl:github.com	github.com	REFUSED	1	1	OK
+B01	bracket	ssh://git@[codeberg.org]/H/c.git	ssh:codeberg.org	n/a	none:curl: (3) bad range in URL position 12:	[codeberg.org]	REFUSED	1	1	OK
+B02	bracket	git@[codeberg.org]:H/c.git	ssh:codeberg.org	n/a	none:curl: (3) bad range in URL position 6:	[codeberg.org]	REFUSED	1	1	OK
+B03	bracket	[codeberg.org]:H/c.git	ssh:codeberg.org	n/a	none:curl: (3) bad range in URL position 2:	[codeberg.org]	REFUSED	1	1	OK
+B04	bracket	https://[::ffff:d9c5:5b91]/H/c.git	curl-connect:::ffff:d9c5:5b91	curl-connect:::ffff:d9c5:5b91	curl-connect:::ffff:d9c5:5b91	[	REFUSED	1	1	OK
+B05	bracket	ssh://git@[::ffff:217.197.91.145]/H/c.git	ssh:::ffff:217.197.91.145	n/a	none:curl: (1) Protocol "ssh" not supported	[	REFUSED	1	1	OK
+I01	ip-literal	ssh://git@217.197.91.145/H/c.git	ssh:217.197.91.145	n/a	none:curl: (1) Protocol "ssh" not supported	217.197.91.145	REFUSED	1	1	OK
+I02	ip-literal	https://217.197.91.145/H/c.git	curl-connect:217.197.91.145	curl-connect:217.197.91.145	curl-connect:217.197.91.145	217.197.91.145	REFUSED	1	1	OK
+I03	ip-literal	https://3653589905/H/c.git	curl-connect:217.197.91.145	curl-connect:217.197.91.145	curl-connect:217.197.91.145	3653589905	REFUSED	1	1	OK
+I04	ip-literal	https://0xd9c55b91/H/c.git	curl-connect:217.197.91.145	curl-connect:217.197.91.145	curl-connect:217.197.91.145	0xd9c55b91	REFUSED	1	1	OK
+I05	ip-literal	https://0331.0305.0133.0221/H/c.git	curl-connect:217.197.91.145	curl-connect:217.197.91.145	curl-connect:217.197.91.145	0331.0305.0133.0221	REFUSED	1	1	OK
+D01	dot-case	ssh://git@CODEBERG.ORG/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org	REFUSED	1	1	OK
+D02	dot-case	ssh://git@codeberg.org./H/c.git	ssh:codeberg.org.	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org.	REFUSED	1	1	OK
+D03	dot-case	ssh://git@codeberg.org../H/c.git	ssh:codeberg.org..	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org..	REFUSED	1	1	OK
+D04	dot-case	https://codeberg.org./H/c.git	curl:codeberg.org.	curl:codeberg.org.	curl:codeberg.org.	codeberg.org.	codeberg.org.	1	1	OK
+D05	dot-case	https://.codeberg.org/H/c.git	curl:.codeberg.org	curl:.codeberg.org	curl:.codeberg.org	.codeberg.org	REFUSED	1	1	OK
+D06	dot-case	https://codeberg..org/H/c.git	curl:codeberg..org	curl:codeberg..org	curl:codeberg..org	codeberg..org	REFUSED	1	1	OK
+D07	dot-case	https://www.codeberg.org/H/c.git	curl:www.codeberg.org	curl:www.codeberg.org	curl:www.codeberg.org	www.codeberg.org	www.codeberg.org	1	1	OK
+D08	dot-case	https://codeberg.org.evil.example/H/c.git	curl:codeberg.org.evil.example	curl:codeberg.org.evil.example	curl:codeberg.org.evil.example	codeberg.org.evil.example	codeberg.org.evil.example	1	1	OK
+U01	userinfo-port	https://codeberg.org:443/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	codeberg.org	1	1	OK
+U02	userinfo-port	https://user:pw@codeberg.org/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	REFUSED	1	1	OK
+U03	userinfo-port	ssh://git@codeberg.org:/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org	REFUSED	1	1	OK
+U04	userinfo-port	ssh://git:pw@codeberg.org/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org	REFUSED	1	1	OK
+U05	userinfo-port	ssh://git@codeberg.org:2222/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org	REFUSED	1	1	OK
+K01	scheme	git+ssh://git@codeberg.org/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "git+ssh" not supported	codeberg.org	REFUSED	1	1	OK
+K02	scheme	ssh+git://git@codeberg.org/H/c.git	ssh:codeberg.org	n/a	none:curl: (1) Protocol "ssh+git" not supported	codeberg.org	REFUSED	1	1	OK
+K03	scheme	SSH://git@codeberg.org/H/c.git	none:git: 'remote-SSH' is not a git command. See 'git --help'.	n/a	none:curl: (1) Protocol "ssh" not supported	codeberg.org	REFUSED	1	1	OK
+K04	scheme	HTTPS://codeberg.org/H/c.git	none:git: 'remote-HTTPS' is not a git command. See 'git --help'.	curl:codeberg.org	curl:codeberg.org	codeberg.org	codeberg.org	1	1	OK
+K05	scheme	file://codeberg.org/H/c.git	none:fatal: '/H/c.git' does not appear to be a git repository	n/a	none:curl: (3) URL rejected: Bad file:// URL	codeberg.org	REFUSED	1	1	OK
+K06	scheme	//codeberg.org/H/c.git	none:fatal: '//codeberg.org/H/c.git' does not appear to be a git repository	n/a	none:curl: (3) URL rejected: No host part in the URL		REFUSED	0	1	OK
+K07	scheme	ftp://codeberg.org/H/c.git	curl:codeberg.org	n/a	curl:codeberg.org	codeberg.org	REFUSED	1	1	OK
+K08	scheme	http://codeberg.org/H/c.git	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	codeberg.org	1	1	OK
+T01	transport-helper	ext::ssh%20git@codeberg.org%20%S%20H/c.git	none:fatal: transport 'ext' not allowed	n/a	none:curl: (3) URL rejected: Bad hostname	ext	REFUSED	1	1	OK
+T02	transport-helper	foo::https://codeberg.org/H/c.git	none:git: 'remote-foo' is not a git command. See 'git --help'.	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg.org	REFUSED	1	1	OK
+T03	transport-helper	https::https://codeberg.org/H/c.git	curl:codeberg.org	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg.org	REFUSED	1	1	OK
+R01	scp	codeberg.org:H/c.git	ssh:codeberg.org	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg.org	REFUSED	1	1	OK
+R02	scp	git@codeberg.org:/H/c.git	ssh:codeberg.org	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg.org	REFUSED	1	1	OK
+R03	scp	git@codeberg.org:~/H/c.git	ssh:codeberg.org	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	codeberg.org	REFUSED	1	1	OK
+R04	scp	-oProxyCommand=x:H/c.git	none:fatal: strange hostname '-oProxyCommand=x' blocked	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	-oproxycommand=x	REFUSED	1	1	OK
+R05	scp	cb:H/c.git	ssh:cb	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	cb	REFUSED	1	1	OK
+L01	in-path	git@github.com:H/codeberg.org.git	ssh:github.com	n/a	none:curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535	github.com	REFUSED	0	1	OK
+L02	in-path	https://github.com/codeberg.org/c.git	curl:github.com	curl:github.com	curl:github.com	github.com	github.com	0	0	OK
+L03	in-path	https://github.com/H/consti@tution.git	curl:github.com	curl:github.com	curl:github.com	github.com	REFUSED	0	1	OK
+G01	api-userinfo	git.m3w.org:x@codeberg.org	ssh:git.m3w.org	n/a	curl:codeberg.org	git.m3w.org	REFUSED	0	1	OK
+G02	api-userinfo	api.github.com:443@codeberg.org	ssh:api.github.com	n/a	curl:codeberg.org	api.github.com	REFUSED	0	1	OK
+G03	api-userinfo	git.m3w.org:@codeberg.org	ssh:git.m3w.org	n/a	curl:codeberg.org	git.m3w.org	REFUSED	0	1	OK
+G04	api-userinfo	api.github.com:x@www.codeberg.org	ssh:api.github.com	n/a	curl:www.codeberg.org	api.github.com	REFUSED	0	1	OK
+G05	api-userinfo	git.m3w.org:x@codeberg.org.	ssh:git.m3w.org	n/a	curl:codeberg.org.	git.m3w.org	REFUSED	0	1	OK
+G06	api-userinfo	codeberg.org	none:fatal: 'codeberg.org' does not appear to be a git repository	n/a	curl:codeberg.org		REFUSED	1	1	OK
+G07	api-userinfo	codeberg.org/api/v1	none:fatal: 'codeberg.org/api/v1' does not appear to be a git repository	n/a	curl:codeberg.org		REFUSED	1	1	OK
+G08	api-userinfo	x@codeberg.org	none:fatal: 'x@codeberg.org' does not appear to be a git repository	n/a	curl:codeberg.org		REFUSED	1	1	OK
+G09	api-userinfo	https://api.github.com@codeberg.org	curl:codeberg.org	curl:codeberg.org	curl:codeberg.org	codeberg.org	REFUSED	1	1	OK
+G10	api-userinfo	api.github.com:x@codeberg.org/api/v1	ssh:api.github.com	n/a	curl:codeberg.org	api.github.com	REFUSED	0	1	OK
+G11	api-userinfo	https://git.m3w.org	curl:git.m3w.org	curl:git.m3w.org	curl:git.m3w.org	git.m3w.org	git.m3w.org	0	0	OK
+SUMMARY rows=92 violations_or_divergences=0
+RESULT: PASS

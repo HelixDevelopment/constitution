@@ -19,13 +19,15 @@
 #   C2 `config/release.conf`: parsed with the release engine's own rules
 #      (scripts/release/release_all.sh: `#` comment, trimmed line, key with every
 #      blank removed, trimmed value, so `  TARGET=` and `PUSH_REMOTES = ` count);
-#      the host of every TARGET api-base, an EMPTY api-base resolved to the
-#      platform's default (`codeberg` -> codeberg.org, as the engine does), and
+#      the host of every TARGET api-base read with the API-BASE grammar (curl
+#      consumes it; see below), an EMPTY api-base resolved to the platform's
+#      default (`codeberg` -> codeberg.org, as the engine does; a codecommit
+#      row whose api-base is the engine's own marker `aws` has no URL host), and
 #      every name in every PUSH_REMOTES assignment. A missing file, a missing
 #      PUSH_REMOTES or an empty one is a FAIL: the engine then pushes to, or
 #      derives targets from, EVERY git remote, which the gate cannot see;
 #   C3 `scripts/security/forge_branch_protect.sh --list` (if present): the name
-#      and API host of every BUILT-IN target;
+#      and API host of every BUILT-IN target (API-base grammar);
 #   C4 `docs/forges_and_mirrors.md` names every excluded host and states
 #      "has NO <name> mirror" for each, <name> being the remote name the
 #      installer gives that host (the decision is documented, not only enforced).
@@ -44,12 +46,18 @@
 # EXCLUDED_REMOTE (for example a host `codeberg.<anything>` becomes `codeberg`).
 # A remote or target NAME is excluded when it equals an EXCLUDED_REMOTE without
 # case, or is the installer's collision form `<EXCLUDED_REMOTE>_<suffix>`.
+# WHO CONSUMES a URL is part of the grammar (follow-ups review r2, R2-1): a
+# recipe URL is read by git (scp form allowed), an api-base (C2, C3) is read by
+# curl, which reads a scheme-less `a:b@host/...` as userinfo `a:b` and host
+# `host`. So an api-base must be `http(s)://host[:port][/path]` with no '@'
+# anywhere and no scheme-less form (strict_api_host).
 #
 # ── Control needles (§11.4.201(6)/(7)(b), §11.4.273) ─────────────────────────
 # Before any verdict the loaded host extractor is certified on known inputs (an
 # ssh:// URL, an scp-style URL, an https URL with a path, an '@' in the path and
 # an '@' in the userinfo); the URL grammar must read six known-good URLs with
-# their host and refuse one member of every refused class; every EXCLUDED_HOST
+# their host and refuse one member of every refused class, and the api-base
+# grammar three known-good bases and seven refused ones; every EXCLUDED_HOST
 # MUST be matched, also with a
 # trailing dot and as a subdomain, and a fabricated host MUST NOT be. The recipe
 # runner is certified on a needle recipe before any real recipe is judged, so a
@@ -73,7 +81,12 @@
 # `insteadOf` rule or an ssh `Host` alias in a user's configuration is not
 # seen (IP literals and single-label hosts are refused for that reason).
 # The class census docs/qa/no_codeberg_own_mirror_2026-12-09/url_host_census.py
-# checks the grammar against what git, curl and ssh really contact.
+# checks both grammars against what really connects: git and ssh for a recipe
+# URL, curl for an api-base (its TARGET column), and reports a DIVERGE row when
+# the gate's reading differs from the program's for either use. A codecommit
+# TARGET is published through the aws CLI, which never contacts the api-base;
+# a codecommit row naming an excluded host is still a FAIL, because the gate
+# judges what the configuration DECLARES.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_own_mirror_set_excludes.sh [--root <repo-root>] [--quiet]
@@ -166,7 +179,7 @@ url_host_of(){ url_host "$1"; }
 # a port that is not 1-5 digits. strict_url_host prints the host (lower-cased,
 # trailing dot kept) and returns 0, or prints the reason and returns 1.
 strict_url_host(){
-    local u="$1" t s auth h port lab allnum=1
+    local u="$1" t s auth h port
     [ -n "$u" ] || { printf 'empty URL'; return 1; }
     t="$(printf '%s' "$u" | LC_ALL=C tr -d '\041-\176')"
     [ -z "$t" ] || { printf 'contains a blank, a control byte or a non-ASCII byte'; return 1; }
@@ -191,12 +204,53 @@ strict_url_host(){
     else
         printf 'not an allowed URL shape (scheme://, scp-style or /absolute)'; return 1
     fi
-    h="${h,,}"
+    : "${port:=}"
+    check_host "${h,,}"
+}
+# check_host HOST (lower-cased) -> prints HOST and returns 0 when it is two or
+# more DNS labels and not an IP literal in any notation; otherwise prints the
+# reason and returns 1. Shared by the recipe grammar and the api-base grammar.
+check_host(){
+    local h="$1" lab allnum=1
     [[ "$h" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\.?$ ]] \
         || { printf 'host %s is not two or more DNS labels' "$h"; return 1; }
     for lab in ${h//./ }; do [[ "$lab" =~ ^([0-9]+|0x[0-9a-f]*)$ ]] || allnum=0; done
     [ "$allnum" = 0 ] || { printf 'host %s is an IP literal (the excluded-host check cannot judge it)' "$h"; return 1; }
-    : "${port:=}"
+    printf '%s' "$h"; return 0
+}
+# ── api-base grammar (follow-ups review r2, R2-1) ───────────────────────────
+# A release.conf TARGET api-base and a forge_branch_protect target api-base are
+# read by curl, not by git: curl reads a scheme-less `a:b@host/...` as userinfo
+# `a:b` and host `host`, where the git grammar above reads the scp host `a`. So
+# which program consumes a URL is part of the grammar. An api-base must be
+#   http(s)://host[:port][/path]          (scheme in any case)
+# with no userinfo (no '@' anywhere), no scheme-less or scp form, and the same
+# character rules and host rules as above. strict_api_host prints the host
+# (lower-cased, trailing dot kept) and returns 0, or prints the reason and
+# returns 1.
+strict_api_host(){
+    local u="$1" t h
+    [ -n "$u" ] || { printf 'empty api-base'; return 1; }
+    t="$(printf '%s' "$u" | LC_ALL=C tr -d '\041-\176')"
+    [ -z "$t" ] || { printf 'contains a blank, a control byte or a non-ASCII byte'; return 1; }
+    case "$u" in
+        *'#'*) printf "contains '#'"; return 1 ;;
+        *'?'*) printf "contains '?'"; return 1 ;;
+        *'%'*) printf "contains '%%' (percent-encoding)"; return 1 ;;
+        *'\'*) printf "contains a backslash"; return 1 ;;
+        *'@'*) printf "contains '@' (curl would read a userinfo and connect to the host after it)"; return 1 ;;
+        *'::'*) printf "contains '::'"; return 1 ;;
+    esac
+    [[ "$u" =~ ^[Hh][Tt][Tt][Pp][Ss]?://([^/:]+)(:[0-9]{1,5})?(/.*)?$ ]] \
+        || { printf 'not http(s)://host[:port][/path] (curl guesses a scheme for anything else)'; return 1; }
+    h="${BASH_REMATCH[1]}"
+    check_host "${h,,}"
+}
+# api_checked_host BASE -> prints the host and returns 0 when BASE matches the
+# api-base grammar; otherwise prints the reason and returns 1.
+api_checked_host(){
+    local h
+    h="$(strict_api_host "$1")" || { printf 'refused by the api-base grammar: %s' "$h"; return 1; }
     printf '%s' "$h"; return 0
 }
 # url_checked_host URL -> prints the host and returns 0 when the URL matches the
@@ -248,6 +302,16 @@ for ng in 'https://codeberg.org#@github.com/a' 'https://codeberg.org?@github.com
           'ssh://a@b@codeberg.org/a' 'ssh://git@217.197.91.145/a' 'https://0xd9c55b91/a' 'git@cb:a/b.git' \
           'ssh://git@[codeberg.org]/a' 'foo::https://codeberg.org/a' 'ftp://codeberg.org/a' '-oProxyCommand=x:a'; do
     strict_url_host "$ng" >/dev/null && blind "URL grammar needle: $ng was accepted"
+done
+# The api-base grammar (curl reads these): known-good bases with their host,
+# and one member of every refused class refused.
+for ng in 'https://api.github.com|api.github.com' 'https://git.m3w.org/api/v1|git.m3w.org' \
+          'HTTPS://GitLab.com:443/api/v4|gitlab.com'; do
+    got="$(strict_api_host "${ng%|*}")" && [ "$got" = "${ng##*|}" ] || blind "api-base grammar needle: ${ng%|*} read as '$got', want '${ng##*|}'"
+done
+for ng in 'git.m3w.org:x@codeberg.org' 'codeberg.org' 'https://a@codeberg.org' 'ssh://git@github.com/x' \
+          '/srv/api' 'https://0xd9.0xc55b91' 'https://codeberg.org#x'; do
+    strict_api_host "$ng" >/dev/null && blind "api-base grammar needle: $ng was accepted"
 done
 
 # ── C1 upstream recipes ─────────────────────────────────────────────────────
@@ -316,10 +380,13 @@ if [ -f "$RC" ]; then
                 IFS='|' read -r plat base _slot _var <<< "$val"
                 if [ -z "$base" ]; then
                     base="$(default_base "$plat")" || { fail "C2 release.conf TARGET $plat has an empty api-base and no known default host"; continue; }
-                    [ "$plat" = codecommit ] && [ "$base" = aws ] && continue   # an AWS region endpoint, no URL host
                 fi
-                h="$(url_checked_host "$base")" || { fail "C2 release.conf TARGET $plat api-base: $h"; continue; }
-                [ -n "$h" ] || { fail "C2 release.conf TARGET $plat api-base $base has no host"; continue; }
+                # CodeCommit: the engine's own marker `aws` (an AWS region endpoint
+                # through the aws CLI, no URL host). Only that exact value is
+                # skipped; any other api-base on a codecommit row is judged.
+                [ "$plat" = codecommit ] && [ "$base" = aws ] && continue
+                # An api-base is consumed by curl: the api-base grammar, not the git one.
+                h="$(api_checked_host "$base")" || { fail "C2 release.conf TARGET $plat api-base: $h"; continue; }
                 is_ex_url_host "$h" && fail "C2 release.conf TARGET $plat on excluded host $h"
                 ;;
             PUSH_REMOTES)
@@ -351,7 +418,7 @@ if [ -f "$FBP" ]; then
     while IFS='|' read -r name _prov base _o _r _tok; do
         [ -n "$name" ] || continue
         t=$((t+1))
-        h="$(url_checked_host "$base")" || { fail "C3 forge_branch_protect built-in target $name api-base: $h"; continue; }
+        h="$(api_checked_host "$base")" || { fail "C3 forge_branch_protect built-in target $name api-base: $h"; continue; }
         is_ex_url_host "$h" && fail "C3 forge_branch_protect built-in target $name on excluded host $h"
         is_ex_remote "$name" && fail "C3 forge_branch_protect built-in target named $name"
     done <<< "$out"

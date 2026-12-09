@@ -294,22 +294,26 @@ and, when it was set up with <code>install_upstreams.sh</code>, a
 Codeberg push URL on <code>origin</code>. Remove them from the
 checkout’s root with the block below (the same block as in
 <code>docs/forges_and_mirrors.md</code>). It matches the HOST of a URL
-in any case, never a path, removes every remote whose fetch URL is on
-Codeberg, deletes every Codeberg push URL left on any other remote by
-its exact text, and exits 0 under <code>bash</code> and
-<code>bash -e</code>. The existing repository on codeberg.org is not
-touched by this change.</li>
+in any case, never a path, deletes every Codeberg fetch and push URL of
+every remote by its exact text (git 2.30 or later), gives a remote left
+without a fetch URL its first remaining push URL or removes it when it
+has none, and exits 0 under <code>bash</code> and <code>bash -e</code>.
+The existing repository on codeberg.org is not touched by this
+change.</li>
 </ul>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">cb</span><span class="op">=</span><span class="st">&#39;^([a-z][a-z0-9+.-]*://)?([^/@]*@)?([a-z0-9-]+\.)*codeberg\.org\.?([:/]|$)&#39;</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> r <span class="kw">in</span> <span class="va">$(</span><span class="fu">git</span> remote<span class="va">)</span><span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="fu">git</span> remote get-url <span class="st">&quot;</span><span class="va">$r</span><span class="st">&quot;</span> <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-qiE</span> <span class="st">&quot;</span><span class="va">$cb</span><span class="st">&quot;</span><span class="kw">;</span> <span class="cf">then</span> <span class="fu">git</span> remote remove <span class="st">&quot;</span><span class="va">$r</span><span class="st">&quot;</span><span class="kw">;</span> <span class="cf">fi</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> r <span class="kw">in</span> <span class="va">$(</span><span class="fu">git</span> remote<span class="va">)</span><span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> u <span class="kw">in</span> <span class="va">$(</span><span class="fu">git</span> remote get-url <span class="at">--all</span> <span class="at">--push</span> <span class="st">&quot;</span><span class="va">$r</span><span class="st">&quot;</span> <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-iE</span> <span class="st">&quot;</span><span class="va">$cb</span><span class="st">&quot;</span> <span class="kw">||</span> <span class="fu">true</span><span class="va">)</span><span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">git</span> remote set-url <span class="at">--delete</span> <span class="at">--push</span> <span class="st">&quot;</span><span class="va">$r</span><span class="st">&quot;</span> <span class="st">&quot;^</span><span class="va">$(</span><span class="bu">printf</span> <span class="st">&#39;%s&#39;</span> <span class="st">&quot;</span><span class="va">$u</span><span class="st">&quot;</span> <span class="kw">|</span> <span class="fu">sed</span> <span class="st">&#39;s/[][\.*^$+?(){}|]/\\&amp;/g&#39;</span><span class="va">)</span><span class="dt">\$</span><span class="st">&quot;</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="cf">done</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span></code></pre></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> k <span class="kw">in</span> url pushurl<span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> u <span class="kw">in</span> <span class="va">$(</span><span class="fu">git</span> config <span class="at">--get-all</span> <span class="st">&quot;remote.</span><span class="va">$r</span><span class="st">.</span><span class="va">$k</span><span class="st">&quot;</span> <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-iE</span> <span class="st">&quot;</span><span class="va">$cb</span><span class="st">&quot;</span> <span class="kw">||</span> <span class="fu">true</span><span class="va">)</span><span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">git</span> config <span class="at">--unset-all</span> <span class="at">--fixed-value</span> <span class="st">&quot;remote.</span><span class="va">$r</span><span class="st">.</span><span class="va">$k</span><span class="st">&quot;</span> <span class="st">&quot;</span><span class="va">$u</span><span class="st">&quot;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">done</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="cf">done</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="bu">[</span> <span class="ot">-z</span> <span class="st">&quot;</span><span class="va">$(</span><span class="fu">git</span> config <span class="at">--get-all</span> <span class="st">&quot;remote.</span><span class="va">$r</span><span class="st">.url&quot;</span> <span class="kw">||</span> <span class="fu">true</span><span class="va">)</span><span class="st">&quot;</span> <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">p</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$(</span><span class="fu">git</span> config <span class="at">--get-all</span> <span class="st">&quot;remote.</span><span class="va">$r</span><span class="st">.pushurl&quot;</span> <span class="kw">|</span> <span class="fu">head</span> <span class="at">-n</span> 1 <span class="kw">||</span> <span class="fu">true</span><span class="va">)</span><span class="st">&quot;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">[</span> <span class="ot">-n</span> <span class="st">&quot;</span><span class="va">$p</span><span class="st">&quot;</span> <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span> <span class="fu">git</span> config <span class="st">&quot;remote.</span><span class="va">$r</span><span class="st">.url&quot;</span> <span class="st">&quot;</span><span class="va">$p</span><span class="st">&quot;</span><span class="kw">;</span> <span class="cf">else</span> <span class="fu">git</span> remote remove <span class="st">&quot;</span><span class="va">$r</span><span class="st">&quot;</span><span class="kw">;</span> <span class="cf">fi</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="cf">fi</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span></code></pre></div>
 <ul>
 <li>Review r2 follow-ups (CON-322 closed as Obsolete): the gate now
 reads every URL with <code>install_upstreams.sh</code>’s own
@@ -327,10 +331,12 @@ block on three layouts, mutants OM3, OM4, OM7-OM12). RED and GREEN:
 <code>green_r2_followups.txt</code>.</li>
 <li>Follow-ups review r1 (structural round, NO-GO on R1-1): every URL
 the gate reads (recipe, <code>TARGET</code> api-base, branch-protection
-api-base) must now match an allowlist grammar before its host is judged.
-A URL with <code>#</code>, <code>?</code>, <code>%</code>, a backslash,
-a blank, a non-ASCII byte, more than one <code>@</code>,
-<code>::</code>, a leading <code>-</code>, a scheme outside
+api-base) must now match an allowlist grammar before its host is judged
+(review r2 found this wrong for api-bases, which curl reads differently;
+corrected in the next entry). A URL with <code>#</code>, <code>?</code>,
+<code>%</code>, a backslash, a blank, a non-ASCII byte, more than one
+<code>@</code>, <code>::</code>, a leading <code>-</code>, a scheme
+outside
 <code>ssh</code>/<code>git+ssh</code>/<code>ssh+git</code>/<code>git</code>/<code>http</code>/<code>https</code>,
 an IP literal in any notation or a single-label host is a FAIL; the host
 of an accepted URL must equal the installer’s own reading. Before this,
@@ -364,6 +370,33 @@ GREEN: <code>red_r3_followups.txt</code>,
 <code>green_r3_followups.txt</code>,
 <code>census_red_oldgate.txt</code>,
 <code>census_green_newgate.txt</code> in the same directory.</li>
+<li>Follow-ups review r2 (NO-GO on R2-1): who reads a URL is now part of
+the grammar. A <code>TARGET</code> api-base and a branch-protection
+api-base are read by curl, which reads a scheme-less
+<code>git.m3w.org:x@codeberg.org</code> as user
+<code>git.m3w.org:x</code> on host <code>codeberg.org</code>; the git
+grammar read the scp host <code>git.m3w.org</code> and passed it.
+Api-bases now have their own grammar,
+<code>http(s)://host[:port][/path]</code> with no <code>@</code> and no
+scheme-less form, sharing the host rules (DNS labels, no IP literal)
+with the recipe grammar; a codecommit row is skipped only for the
+engine’s own marker <code>aws</code>. The census adds an api-userinfo
+family (92 shapes, 18 families), runs curl on
+<code>&lt;api-base&gt;/api/v1/...</code> for every shape, and checks the
+TARGET use for divergence too: 6 violations on the previous gate
+(<code>42e16d39</code>; G01-G05 and G10, all curl reaching
+codeberg.org), 0 on the new one; every control needle passed in both
+runs. The paired test adopts the reviewer’s mutants NM1-NM11 verbatim
+with a witness for each (NM4’s line was unreachable and is removed,
+witness T8; NM12 is equivalent, a host containing <code>/</code> never
+passes the DNS-label rule) plus AM1, and runs the removal block on
+twelve layouts. The removal block above replaces the round-r1 one, which
+failed (rc 128) on a second Codeberg fetch URL and removed a remote that
+fetched from Codeberg but pushed to GitLab together with its GitLab URL.
+RED: <code>red_r4_followups.txt</code> (11 FAIL on
+<code>42e16d39</code>), <code>census_red_r4.txt</code>; GREEN:
+<code>green_r4_followups.txt</code>, <code>census_green_r4.txt</code>,
+in the same directory.</li>
 </ul>
 <h2
 id="helixconstitution-v74-pre-1-2026-12-09-provisional-pre-release">helixconstitution-v74-pre-1
