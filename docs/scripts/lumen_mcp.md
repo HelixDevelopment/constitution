@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-09T08:38:50Z |
+| Last modified | 2026-12-09T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -35,7 +35,12 @@ This wrapper removes the ambiguity.
   `PATH`, else `LUMEN_BIN`;
 * the project must already be **indexed** (`lumen index <dir>`), with the embedding backend
   reachable (Ollama or LM Studio). An unindexed root is refused with exit 3 — serving an index-less
-  root answers every query with nothing, which reads as "absent" (§11.4.273);
+  root answers every query with nothing, which reads as "absent" (§11.4.273). When the wrapper
+  cannot tell (the registry enumeration itself failed, or a registry could not be read after its
+  retries), it still exits 3 but says so: `cannot tell whether <dir> is indexed by Lumen: the
+  registry enumeration failed (exit N: <error>)` or `... the Lumen registry <path> could not be read
+  (after retries), so it may be registered there` — never the false "not indexed" (round 6, test
+  W46). The same applies when no `--project` was given and a candidate must be picked;
 * `python3` (stdlib only).
 
 ## Usage
@@ -178,9 +183,26 @@ that client's timeout is known. No registration file was changed by this change.
   after 0.05, 0.1 and 0.2 s, before it counts the registry as unreadable. A registry that is really
   corrupt or unreadable therefore costs 0.35 s per read, read twice per start (root enumeration and
   scan): measured 839–861 ms for a `--dry-run` start with one corrupt registry, against 123–147 ms on
-  the round-4 wrapper (five runs each). Tests W44 (the root enumeration) and W45
-  (the scan) make the first read fail and the second succeed with an inotify fixture that swaps the
-  file when it is opened. How often a real Lumen index tears a read is UNKNOWN (no real index was
+  the round-4 wrapper (five runs each). Tests W44 and W47 (the root enumeration) and W45 and W48
+  (the scan) make chosen reads fail with ordered opens: a test hook makes each open of the registry
+  wait for a watcher that swaps the file before that open, so which read is torn is fixed, not raced
+  (round 6). W49 shows that a registry held under an exclusive rollback-mode lock is still read at
+  once (`immutable=1` takes no lock), with no retry.
+* **Root membership is checked without a pipeline** (round 6). Before round 6 the wrapper asked
+  `printf '%s\n' "$ROOTS" | grep -Fxq -- "$PROJECT"` with `set -o pipefail`. When `grep -q` exits
+  before `printf` has written, `printf` gets SIGPIPE and the pipeline returns 141: measured 3 times in
+  3000 on this host (0 in 3000 without pipefail). The wrapper then said "project is not indexed"
+  (exit 3) for an indexed project, on about one start in a thousand; the round-6 GREEN runs hit it
+  twice (W37, W07). The check is now a bash `case` on the root list (`in_roots`); test W53 forbids the
+  whole class (a pipeline ending in an early-exit reader while pipefail is set).
+* **The registry path is percent-encoded in the SQLite URI** (round 6). The reader opens
+  `file:<path>?mode=ro&immutable=1`; before round 6 the path was put in unquoted. A data path holding
+  `?` was cut there, the rest (with `#`) became query and fragment, `mode=ro&immutable=1` was lost,
+  and SQLite opened the prefix in its default read-write-create mode: the round-6 RED run on the
+  round-5 wrapper made an empty file at that prefix and reported the project "not indexed". A `%41`
+  in the path was decoded to `A`, so another path was read (the same RED run: "not indexed"). The path is now quoted with
+  `urllib.parse.quote` (test W50: data paths holding `?`, `#` and `%41` are served and no stray file is
+  made). How often a real Lumen index tears a read is UNKNOWN (no real index was
   used).
 * **The plugin's SessionStart hook** starts its indexer as `exec.Command(os.Executable(), "index",
   projectPath)` with `Setsid` (lumen v0.0.42 `cmd/hook_spawn_unix.go`); that indexer takes the same
@@ -231,3 +253,8 @@ runs, mutation table and SHA256SUMS in `docs/qa/lumen_mcp_writer_wait_r3/`.
 `cases=45 failed=0 skipped=0`; RED run against the round-4 wrapper (W36, W44, W45 fail), mutation
 table (round-4 reviewer mutants RV4-01..11 adopted) and SHA256SUMS in
 `docs/qa/lumen_mcp_writer_wait_r5/`.
+
+2026-12-09 (round 6, structural replacement) — the registry URI is percent-encoded (F4); a failing root
+enumeration or an unreadable registry is reported as "cannot tell", not "not indexed" (F6); the test
+suite's timing assertions were replaced (no absolute wall-clock bound); evidence in
+`docs/qa/lumen_mcp_writer_wait_r6/`.

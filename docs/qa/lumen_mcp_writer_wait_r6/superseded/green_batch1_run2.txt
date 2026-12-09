@@ -1,0 +1,56 @@
+start load=67.11 67.82 71.99 nproc=16 wrapper_sha256=e40b945269e986ad13ce11dc6711b21515f9d2383a28731299274d1d00e6eded suite_sha256=a3d9d23090c677ac533e8edbec631c7755cecd18519237e619fc5fac3e962211
+    calibration: B0=821 ms, SAFETY=50 s, load=68.55 68.15 71.96
+W01 PASS no writer: served at once, stderr empty, stdout exact
+W02 PASS lumen-exe 'index <root>' without the lock, and a quoting carrier, are not writers
+W03 PASS an unlocked project lock file is not a writer
+W04 PASS waited by its own count 3s (WAIT=3), sleeps [1 1 ], 3117 ms (B=878 ms), one warning naming pid 1222163, exact match, dry-run alive
+W05 PASS the holder released while the wrapper waited (1s by its own count): served, one 'finished' notice
+W06 PASS bypass with WAIT=30: served in 1243 ms with no sleep at all, one notice
+W07 PASS invalid/out-of-cap WAIT and POLL exit 2; 0, empty and caps accepted
+W08 PASS a shared holder of the project lock is not a writer
+W09 PASS an exclusive holder of another project's lock is not a writer
+W10 PASS exclusive collection lock (lumen clean) of this project's collection is a writer
+W11 PASS exclusive collection lock of an unrelated collection is not a writer
+W12 PASS exclusive project lock in a second collection is a writer
+W13 PASS a blocked exclusive waiter is not a writer
+W14 PASS stdout is exactly the server output while the notice goes to stderr
+W15 PASS dry-run reports default wait 2 s / poll 1 s and honours overrides
+W16 PASS WAIT=2 POLL=5: sleeps [2 ] (clamped to the time left), warning after 2s by its own count
+W17 PASS SIGTERM: exit 143, the wrapper signalled its sleep (TERM 60), no child survives (children were: 1296632 )
+W18 PASS default wait: WAIT=2, sleeps [1 1 ], served after 3s by its own count
+W19 PASS no exit-5 refusal path in the wrapper
+W20 PASS a lock named after a registered symlink spelling of the root is a writer
+W21 PASS unreadable lock table: served at once, one notice naming the error, dry-run writer unknown
+W22 PASS lock table lost during the wait: served, one notice naming pid 1316939 and the measured wait 1s (< WAIT/2); dry-run writer unknown
+W23 PASS SIGINT: exit 130, the wrapper signalled its sleep (TERM 60), no child survives (children were: 1328563 )
+W24 PASS WAIT=0 with a writer: no sleep, warning says 'after 0s', served in 1076 ms (B=1522 ms)
+W25 PASS holder changed 1342819 -> 1343629 during the wait; the warning names 1343629
+W26 PASS a crashed scan reads as unknown: exactly one stderr line, exit 1 and the error named, served at once
+W27 PASS collection lock of a collection registering only the symlink spelling is a writer
+W28 PASS LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true waited (no bypass)
+W29 PASS former switches and look-alikes ignored (holder still found, dry-run alive); census OK 43 names, all allowlisted
+W30 PASS live overlayfs holder (device differs, inode equal): a writer, warning says 'matched by inode only', dry-run alive
+W31 PASS overlay holder released while the wrapper waited (1s by its own count): one 'finished' notice with the inode-only label, dry-run finished
+W32 PASS overlay bypass: one notice with the inode-only label, dry-run bypass
+W33 PASS overlay shared holders of the collection and project locks are not writers
+W34 PASS overlay exclusive collection-lock holder (lumen clean): a writer, labelled inode only
+W35 PASS FIFO lock table: never blocks, served in 1716 ms (< WAIT/2 with WAIT=30, no sleep), one notice, dry-run unknown
+W36 PASS hashlib.py, glob.py, sqlite3.py, json.py and urllib.py planted in the launch directory are imported by no python3 call (start and --dry-run)
+W37 FAIL  holder(index.db.project-605e37ba557dd379.lock):rc=3 err=[lumen_mcp: cannot tell whether <scratch>/tmp.wxrBpI/lumen_ww.ekLIbF/proj is indexed by Lumen: the Lumen registry <scratch>/tmp.wxrBpI/lumen_ww.ekLIbF/xdg/lumen/c9/index.db could not be read (after retries), so it may be registered there]
+W38 PASS dry-run JSON is valid for a project path holding a double quote and a backslash
+W39 PASS exact match under a path containing ' inode ': no inode-only label
+W40 PASS exact match on device aa (hex != decimal): a writer, no inode-only label
+W41 PASS inode-only holder plus an unreadable registry: a writer (alive, labelled), not unknown
+W42 PASS exact holder line then inode-only line: the notice is labelled inode only
+W43 PASS --help prints header lines 2..53 exactly
+W44 PASS root enumeration: first read torn, retried once (pause 0.05), served; watcher log [open1 renamed valid.stage open1 moved open2 kept open3 kept ], pauses [0.05] (attempt 1)
+W45 PASS lock scan: first read torn, retried once (pause 0.05), writer none, no unknown line; watcher log [open1 renamed torn.stage open1 moved open2 renamed valid.stage open2 moved open3 kept ], pauses [0.05] (attempt 1)
+W47 PASS root enumeration: torn on reads 1-3, valid on read 4: pauses 0.05 0.1 0.2, served; watcher log [open1 kept open2 kept open3 renamed valid.stage open3 moved open4 kept open5 kept ], pauses [0.05 0.1 0.2] (attempt 1)
+W48 PASS lock scan: torn on all 4 attempts: unknown naming the registry, 5 opens in all; watcher log [open1 renamed torn.stage open1 moved open2 kept open3 kept open4 kept open5 kept ], pauses [0.05 0.1 0.2] (attempt 1)
+W46 PASS enumeration failure -> 'cannot tell' (exit 3); unregistered + unreadable registry -> names it; c0 unreadable before c1 -> still served; all readable -> 'not indexed'
+W49 PASS registry under BEGIN EXCLUSIVE (a locking read fails 'database is locked'): read without a lock, served at once, no pause, dry-run none
+W50 PASS data paths holding '?', '#' and '%41': the registry is read (served, writer none), no stray file is created
+W52 PASS a root registered as '<dir>/./projn/../projn' is found as <scratch>/tmp.wxrBpI/lumen_ww.ekLIbF/projn
+W51 PASS census: OK 45 timing sites declared, 45 hit, 0 exempt (skip/pnb), 0 findings
+cases=52 failed=1 skipped=0 pnb=0
+rc=1 end load=65.27 66.59 70.26

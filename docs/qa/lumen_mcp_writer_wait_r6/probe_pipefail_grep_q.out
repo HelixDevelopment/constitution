@@ -1,0 +1,8 @@
+st=141 0
+st=141 0
+st=141 0
+fails=3/3000
+no-pipefail fails=0/3000
+GNU bash, version 5.3.9(1)-release (x86_64-pc-linux-gnu)
+
+[exited with code 0]

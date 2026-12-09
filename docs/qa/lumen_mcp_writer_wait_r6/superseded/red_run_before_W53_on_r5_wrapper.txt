@@ -1,0 +1,56 @@
+start load=74.39 73.49 75.78 nproc=16 wrapper_sha256=2e36433ffb0f7c4e1087d034f1696e9ad83dd491f867cbc77e8bbd4e6a3b20ec suite_sha256=cdbad906c63a0802610cd58e1104f5da5d8e7f17a01f755de486fd7b1a933b97
+    calibration: B0=430 ms, SAFETY=26 s, load=77.68 74.49 76.04
+W01 PASS no writer: served at once, stderr empty, stdout exact
+W02 PASS lumen-exe 'index <root>' without the lock, and a quoting carrier, are not writers
+W03 PASS an unlocked project lock file is not a writer
+W04 PASS waited by its own count 3s (WAIT=3), sleeps [1 1 ], 4479 ms (B=1803 ms), one warning naming pid 308175, exact match, dry-run alive
+W05 PASS the holder released while the wrapper waited (1s by its own count): served, one 'finished' notice
+W06 PASS bypass with WAIT=30: served in 2021 ms with no sleep at all, one notice
+W07 PASS invalid/out-of-cap WAIT and POLL exit 2; 0, empty and caps accepted
+W08 PASS a shared holder of the project lock is not a writer
+W09 PASS an exclusive holder of another project's lock is not a writer
+W10 PASS exclusive collection lock (lumen clean) of this project's collection is a writer
+W11 PASS exclusive collection lock of an unrelated collection is not a writer
+W12 PASS exclusive project lock in a second collection is a writer
+W13 PASS a blocked exclusive waiter is not a writer
+W14 PASS stdout is exactly the server output while the notice goes to stderr
+W15 PASS dry-run reports default wait 2 s / poll 1 s and honours overrides
+W16 PASS WAIT=2 POLL=5: sleeps [2 ] (clamped to the time left), warning after 2s by its own count
+W17 PASS SIGTERM: exit 143, the wrapper signalled its sleep (TERM 60), no child survives (children were: 412679 )
+W18 PASS default wait: WAIT=2, sleeps [1 ], served after 2s by its own count
+W19 PASS no exit-5 refusal path in the wrapper
+W20 PASS a lock named after a registered symlink spelling of the root is a writer
+W21 FAIL rc=0 ms=774 lines=1 dry=<invalid> out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: writer check unknown: the lock table /proc/locks could not be read (PermissionError: [Errno 13] Permission denied: '/proc/locks'); serving <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/proj without knowing whether a 'lumen index' writer is running]
+W22 PASS lock table lost during the wait: served, one notice naming pid 426160 and the measured wait 1s (< WAIT/2); dry-run writer unknown
+W23 PASS SIGINT: exit 130, the wrapper signalled its sleep (TERM 60), no child survives (children were: 435142 )
+W24 PASS WAIT=0 with a writer: no sleep, warning says 'after 0s', served in 639 ms (B=529 ms)
+W25 PASS holder changed 442941 -> 443401 during the wait; the warning names 443401
+W26 PASS a crashed scan reads as unknown: exactly one stderr line, exit 1 and the error named, served at once
+W27 PASS collection lock of a collection registering only the symlink spelling is a writer
+W28 PASS LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true waited (no bypass)
+W29 PASS former switches and look-alikes ignored (holder still found, dry-run alive); census OK 40 names, all allowlisted
+W30 PASS live overlayfs holder (device differs, inode equal): a writer, warning says 'matched by inode only', dry-run alive
+W31 PASS overlay holder released while the wrapper waited (2s by its own count): one 'finished' notice with the inode-only label, dry-run finished
+W32 PASS overlay bypass: one notice with the inode-only label, dry-run bypass
+W33 PASS overlay shared holders of the collection and project locks are not writers
+W34 PASS overlay exclusive collection-lock holder (lumen clean): a writer, labelled inode only
+W35 PASS FIFO lock table: never blocks, served in 1083 ms (< WAIT/2 with WAIT=30, no sleep), one notice, dry-run unknown
+W36 PASS hashlib.py, glob.py, sqlite3.py, json.py and urllib.py planted in the launch directory are imported by no python3 call (start and --dry-run)
+W37 PASS unreadable registry: unknown with one notice naming it when no writer (also with no lock file anywhere, and for a dangling-symlink index.db); writers still found; its collection lock counts
+W38 PASS dry-run JSON is valid for a project path holding a double quote and a backslash
+W39 PASS exact match under a path containing ' inode ': no inode-only label
+W40 PASS exact match on device 10001c (hex != decimal): a writer, no inode-only label
+W41 PASS inode-only holder plus an unreadable registry: a writer (alive, labelled), not unknown
+W42 PASS exact holder line then inode-only line: the notice is labelled inode only
+W43 PASS --help prints header lines 2..53 exactly
+W44 PASS root enumeration: first read torn, retried once (pause 0.05), served; watcher log [open1 renamed valid.stage open1 moved open2 kept open3 kept ], pauses [0.05] (attempt 1)
+W45 PASS lock scan: first read torn, retried once (pause 0.05), writer none, no unknown line; watcher log [open1 renamed torn.stage open1 moved open2 renamed valid.stage open2 moved open3 kept ], pauses [0.05] (attempt 1)
+W47 PASS root enumeration: torn on reads 1-3, valid on read 4: pauses 0.05 0.1 0.2, served; watcher log [open1 kept open2 kept open3 renamed valid.stage open3 moved open4 kept open5 kept ], pauses [0.05 0.1 0.2] (attempt 1)
+W48 PASS lock scan: torn on all 4 attempts: unknown naming the registry, 5 opens in all; watcher log [open1 renamed torn.stage open1 moved open2 kept open3 kept open4 kept open5 kept ], pauses [0.05 0.1 0.2] (attempt 1)
+W46 FAIL  (a)enumeration-fails:rc=3 out=[lumen_mcp: project is not indexed by Lumen: <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/proj (run 'lumen index <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/proj'; a server that serves an unindexed root answers every query with nothing, which reads as 'absent' — §11.4.273)] (b)unreadable-registry:rc=3 out=[lumen_mcp: project is not indexed by Lumen: <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/unreg (run 'lumen index <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/unreg'; a server that serves an unindexed root answers every query with nothing, which reads as 'absent' — §11.4.273)]
+W49 PASS registry under BEGIN EXCLUSIVE (a locking read fails 'database is locked'): read without a lock, served at once, no pause, dry-run none
+W50 FAIL  [u?v#w: rc=3 writer=<invalid> stray=<scratch>/tmp.xaosSh/lumen_ww.AMmV0I/u  out=lumen_mcp: project is not indexed by Lumen: <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/proj (run 'lumen index <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/proj'; a server that serves an unindexed root ans] [p%41: rc=3 writer=<invalid> stray=<scratch>/tmp.xaosSh/lumen_ww.AMmV0I/u  out=lumen_mcp: project is not indexed by Lumen: <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/proj (run 'lumen index <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/proj'; a server that serves an unindexed root ans]
+W52 PASS a root registered as '<dir>/./projn/../projn' is found as <scratch>/tmp.xaosSh/lumen_ww.AMmV0I/projn
+W51 PASS census: OK 45 timing sites declared, 45 hit, 0 exempt (skip/pnb), 0 findings
+cases=52 failed=3 skipped=0 pnb=0
+rc=1 end load=65.93 73.21 75.51

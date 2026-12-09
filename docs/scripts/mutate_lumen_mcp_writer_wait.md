@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T08:40:15Z |
+| Last modified | 2026-12-09T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -23,7 +23,7 @@
 `scripts/lumen/lumen_mcp.sh`, runs `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh` against the
 copy (`WRAP=<copy>`), and reports `KILLED` (the suite failed) or `SURVIVED`. The unmutated wrapper
 is the baseline: it runs before the mutants and again after them, and both runs must report
-`failed=0 skipped=0`; without a passing, skip-free baseline the run is refused and no kill is
+`failed=0 skipped=0 pnb=0`; without a passing, skip-free baseline in which every precondition was built the run is refused and no kill is
 counted. Each mutant must apply exactly once and change the file; otherwise it is reported
 `NOT-APPLIED` and the run fails, so a mutant that did nothing can never count as killed (§1.1,
 §11.4.273). Each kill is confirmed by running the same mutant a second time: it counts as `KILLED`
@@ -62,6 +62,21 @@ run fails.
   registry read (RV5-01), a registry that keeps failing read as empty (RV5-02), the root enumeration
   without `-I` (RV5-03), and the lock scan (RV5-04) or the root enumeration (RV5-05) reading the
   registry without the retrying reader.
+* `RV5R-01`–`RV5R-10` — the round-5 reviewer's mutants, adopted verbatim in round 6 (strings from the
+  reviewer's `mkmut.py`; the descriptions are ours): only `OperationalError` retried (RV5R-01), one
+  retry only (RV5R-02), 1/2/4 s pauses (RV5R-03), the registry read with a lock (RV5R-04) or in
+  read-write-create mode (RV5R-05), the root enumeration aborting on the first unreadable registry
+  (RV5R-06), an extra sleep after the warning (RV5R-07) or the bypass notice (RV5R-08), the raw root
+  printed without `abspath` (RV5R-09), and a read that succeeds on a retry returning no roots
+  (RV5R-10). Each is killed by a causal assertion that does not depend on wall-clock time: the
+  watcher's event log and the pause log (W44, W47, W48, W37), the locked-registry read (W49), the
+  served-with-a-corrupt-neighbour case (W46), the sleep ledger (W18, W06) and the normalised root
+  (W52).
+* `RV6-01` — the round-6 fixer's mutant: root membership checked again with `printf | grep -Fxq`
+  under pipefail (the defect fixed in round 6); W53 kills it statically.
+* A mutant run whose output has no `FAIL` line (for example a suite that stopped early, or one that
+  only reported PRECONDITION-NOT-BUILT) is reported `INCONCLUSIVE` and counted as a failure of the
+  run, never as a kill.
 * `M01`–`M30` — the author's own mutants of the lock logic, validation, signal trap, bypass, output
   channel, inode-only fallback and its label, the scan-failure wording, the unreadable-registry
   handling (M26, M27), the one-line crash report (M28), the JSON escaping (M29) and the label keyed
@@ -81,6 +96,7 @@ bwrap the suite SKIPs its [bwrap] cases, the baseline is not skip-free, and the 
 bash scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh
 KEEP=/path/for/logs bash scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh   # keep logs there
 ONLY=M03 bash scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh             # one mutant
+ONLY="RV5R-01 RV5R-02" bash scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh   # several, space-separated
 ```
 
 Output: first the `TMPDIR` used, the filesystem type and device of the scratch directory, the log

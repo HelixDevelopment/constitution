@@ -1,0 +1,7 @@
+start load=12.28 7.26 3.73 16/1128 65232
+TMPDIR=<scratch>/tmp work=<scratch>/lumen_mut.rsBzqM device:fs=ext2/ext3 dev=801 logs=<scratch>/logs
+wrapper sha256=483ea6be9ccdea29b90fb1b9d557c1a85f7d7acee3e4e69afa0c1f8de6e1c744 suite sha256=bdf7d23b4347db044210b62b7290990cb4b4066a976815cc94d9ba8f867b2948
+control-before FAIL rc=1 (cases=53 failed=1 skipped=0 pnb=0) — see <scratch>/logs/control-before.log
+control=FAIL killed=0 survived=0 flaky=0 not_applied=0 na=0 logs=<scratch>/logs
+refused: no kill is counted without a passing, skip-free baseline
+rc=1 end load=38.25 23.34 10.67 10/1202 168714

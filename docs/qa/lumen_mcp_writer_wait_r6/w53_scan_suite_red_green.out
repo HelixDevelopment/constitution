@@ -1,0 +1,4 @@
+# W53 scanner (round-6 final) on the round-6 wrapper and on the suite before its pipeline-class conversion
+BAD real={'suite.before_pipeclass.sh': [368, 369, 370, 374, 425, 445, 627, 758, 759, 880, 903, 995, 1052, 1100, 1200, 1209, 1217, 1245, 1246, 1252, 1253, 1262, 1305, 1311, 1322, 1324]} plant=[2, 3, 11]
+# same scanner on the committed wrapper and committed suite
+OK

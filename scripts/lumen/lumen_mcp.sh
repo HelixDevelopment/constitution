@@ -84,10 +84,11 @@ DATA="${XDG_DATA_HOME:-$HOME/.local/share}/lumen"
 # main file and fail ("database disk image is malformed"; the round-4 review measured about 1 to 2 such
 # reads per thousand under a synthetic writer). A failed read is therefore retried three times, after
 # 0.05, 0.1 and 0.2 s; only then does it count as unreadable (and a registry that is really corrupt or
-# unreadable costs 0.35 s per read). Tests W44 (indexed_roots) and W45 (the scan).
+# unreadable costs 0.35 s per read). Tests W44 to W48 (ordered torn reads), W37 (pauses) and W49 (a locked registry).
 REGISTRY_PY="$(cat <<'PY'
-import sqlite3 as _sq, time as _t
+import sqlite3 as _sq, time as _t, urllib.parse as _up
 def read_registry(db):  # registered root strings of one Lumen registry; raises when it cannot be read
+    db = _up.quote(db)  # a file: URI: '?', '#' and '%' in the path must not end or alter it (round 6, F4)
     for pause in (0.05, 0.1, 0.2, None):
         try:
             c = _sq.connect("file:%s?mode=ro&immutable=1" % db, uri=True)
@@ -102,9 +103,25 @@ def read_registry(db):  # registered root strings of one Lumen registry; raises 
 PY
 )"
 readonly REGISTRY_PY
-indexed_roots() { # prints one absolute project root per line (python3 -I: nothing is imported from the cwd)
+# indexed_roots: one absolute project root per line (python3 -I: nothing is imported from the cwd).
+# It never hides its own failure (round 6, F6): a registry that stays unreadable after the retries is
+# reported as a "#UNREADABLE <db>: <error>" line, and an unexpected error as one "#CRASH" line (exit 1);
+# roots always start with "/", so the two kinds of line cannot be confused. The caller then says
+# "cannot tell" instead of "not indexed" when the project is not among the roots it could read.
+indexed_roots() {
     { printf '%s\n' "$REGISTRY_PY"; cat <<'PY'; } | python3 -I - "$DATA" 2>/dev/null
 import glob, os, sys
+def _crash(kind, value, tb):
+    print("#CRASH %s: %s" % (kind.__name__, " ".join(str(value).split())[:200]))
+    sys.stdout.flush()
+sys.excepthook = _crash
+_read_registry = read_registry
+def read_registry(db):  # the shared reader, plus a record of a registry that could not be read
+    try:
+        return _read_registry(db)
+    except Exception as e:
+        print("#UNREADABLE %s: %s: %s" % (db, type(e).__name__, " ".join(str(e).split())[:200]))
+        raise
 for p in sorted(glob.glob(os.path.join(sys.argv[1], "*", "index.db"))):
     try:
         roots = read_registry(p)
@@ -114,7 +131,22 @@ for p in sorted(glob.glob(os.path.join(sys.argv[1], "*", "index.db"))):
         print(os.path.abspath(root))
 PY
 }
-ROOTS="$(indexed_roots)"
+ROOTS_OUT="$(indexed_roots)"; ROOTS_RC=$?
+ROOTS="$(printf '%s\n' "$ROOTS_OUT" | grep '^/')"
+ROOTS_BAD="$(printf '%s\n' "$ROOTS_OUT" | sed -n 's/^#UNREADABLE \([^:]*\): .*/\1/p' | tr '\n' ' ')"
+# in_roots DIR: is DIR one of the roots read? Pure bash, no pipeline: under pipefail,
+# `printf ... | grep -q` returns 141 when grep exits before printf has written (measured 3 in 3000),
+# which read as "not indexed" on about one start in a thousand (round 6, test W53).
+in_roots() { case $'\n'"$ROOTS"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
+roots_unsure() { # why "not among the roots" may be false; empty when every registry was read
+    local why
+    if [ "$ROOTS_RC" -ne 0 ]; then
+        why="$(printf '%s\n' "$ROOTS_OUT" | grep -v '^/' | tail -1)"
+        printf 'the registry enumeration failed (exit %s: %s)' "$ROOTS_RC" "${why:-no output}"
+    elif [ -n "$ROOTS_BAD" ]; then
+        printf 'the Lumen registry %scould not be read (after retries), so it may be registered there' "$ROOTS_BAD"
+    fi
+}
 
 # ---- project resolution: explicit first, then client declarations, then this script's own location
 _root_of() { local d="$1" sp; sp="$(git -C "$d" rev-parse --show-superproject-working-tree 2>/dev/null)"; if [ -n "$sp" ]; then printf '%s' "$sp"; return 0; fi; git -C "$d" rev-parse --show-toplevel 2>/dev/null; }
@@ -127,15 +159,19 @@ if [ -z "$PROJECT" ]; then
     for c in "${cands[@]}"; do
         a="$(cd "$c" 2>/dev/null && pwd -P)" || continue
         tried="$tried $a"
-        if printf '%s\n' "$ROOTS" | grep -Fxq -- "$a"; then PROJECT="$a"; break; fi
+        if in_roots "$a"; then PROJECT="$a"; break; fi
     done
     unset cands c a sroot
     if [ -z "$PROJECT" ]; then
+        [ -z "$(roots_unsure)" ] || die 3 "cannot tell which of the candidates$tried is Lumen-indexed: $(roots_unsure) (indexed roots read: $(printf '%s' "$ROOTS" | tr '\n' ' '))"
         die 3 "no Lumen-indexed project among candidates:$tried (run 'lumen index <dir>' for the project, or pass --project DIR; indexed roots: $(printf '%s' "$ROOTS" | tr '\n' ' '))"
     fi
 fi
 PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || die 3 "project directory not found: $PROJECT"
-printf '%s\n' "$ROOTS" | grep -Fxq -- "$PROJECT" || die 3 "project is not indexed by Lumen: $PROJECT (run 'lumen index $PROJECT'; a server that serves an unindexed root answers every query with nothing, which reads as 'absent' — §11.4.273)"
+if ! in_roots "$PROJECT" && [ -n "$(roots_unsure)" ]; then
+    die 3 "cannot tell whether $PROJECT is indexed by Lumen: $(roots_unsure) (indexed roots read: $(printf '%s' "$ROOTS" | tr '\n' ' '))"
+fi
+in_roots "$PROJECT" || die 3 "project is not indexed by Lumen: $PROJECT (run 'lumen index $PROJECT'; a server that serves an unindexed root answers every query with nothing, which reads as 'absent' — §11.4.273)"
 
 # ---- wait (bounded) while Lumen's own writer lock on this project is held -----------------------
 # The signal is Lumen's OWN advisory flock, read from /proc/locks (reading takes no lock, so it can

@@ -11,7 +11,8 @@
 # target still exists; reported N/A where a later round removed that code). RVnn are the reviewer's
 # round-2 mutants, RV3-nn its round-3 mutants and RV4-nn its round-4 mutants, copied verbatim (same id,
 # description, old and new strings). RV5-nn are the round-5 fixer's mutants of the code added in round 5
-# (the shared retrying registry reader and the root enumeration's -I). Mnn are the author's; where a round rewrote the code an Mnn targets, its old/new strings
+# (the shared retrying registry reader and the root enumeration's -I). RV5R-nn are the independent
+# reviewer's round-5 mutants, copied verbatim (old and new strings as in its mkmut.py). Mnn are the author's; where a round rewrote the code an Mnn targets, its old/new strings
 # were rewritten to keep the same fault and the change is visible in git history.
 # Baseline before counting (R3-6): the unmutated wrapper is run TWICE, before and after the mutants;
 # both runs must report "failed=0 skipped=0" (a skip is never a pass), otherwise the run is refused
@@ -21,6 +22,7 @@
 # ── Usage ───────────────────────────────────────────────────────────────
 #   mutate_lumen_mcp_writer_wait.sh            # exit 0 iff control passes and every mutant is KILLED
 #   ONLY=M03 mutate_lumen_mcp_writer_wait.sh   # run one mutant
+#   ONLY="RV5R-01 RV5R-02" mutate_lumen_mcp_writer_wait.sh   # run several (space-separated ids)
 #   KEEP=/some/dir mutate_lumen_mcp_writer_wait.sh   # where the per-mutant logs are kept (default: a new mktemp -d)
 # ── Outputs ── the TMPDIR used, the device/filesystem of the scratch dir, and the sha256 of the source
 #    wrapper and of the suite; one "<id> KILLED|SURVIVED|FLAKY|NOT-APPLIED|N/A <description>" line per
@@ -107,6 +109,17 @@ RV5-02	registry read that keeps failing reads as an empty registry	'            
 RV5-03	root enumeration python loses -I (imports from the launch cwd)	'} | python3 -I - "$DATA" 2>/dev/null'	'} | python3 - "$DATA" 2>/dev/null'
 RV5-04	lock scan reads the registry without the retrying reader	'        registered[d] = read_registry(os.path.join(d, "index.db"))'	'        c = _sq.connect("file:%s?mode=ro&immutable=1" % os.path.join(d, "index.db"), uri=True)\n        registered[d] = [r for (r,) in c.execute("select path from projects") if r]'
 RV5-05	root enumeration reads the registry without the retrying reader	'        roots = read_registry(p)'	'        c = _sq.connect("file:%s?mode=ro&immutable=1" % p, uri=True)\n        roots = [r for (r,) in c.execute("select path from projects") if r]'
+RV5R-01	torn read raises DatabaseError, only OperationalError retried	'        except _sq.DatabaseError:'	'        except _sq.OperationalError:'
+RV5R-02	registry read retried once only	'for pause in (0.05, 0.1, 0.2, None):'	'for pause in (0.05, None):'
+RV5R-03	retry pauses 1, 2, 4 s (7 s per unreadable registry)	'for pause in (0.05, 0.1, 0.2, None):'	'for pause in (1.0, 2.0, 4.0, None):'
+RV5R-04	registry read takes a lock (mode=ro without immutable=1)	'"file:%s?mode=ro&immutable=1" % db'	'"file:%s?mode=ro" % db'
+RV5R-05	registry read in default read-write-create mode	'"file:%s?mode=ro&immutable=1" % db'	'"file:%s" % db'
+RV5R-06	root enumeration aborts on the first unreadable registry	'        roots = read_registry(p)\n    except Exception:\n        continue'	'        roots = read_registry(p)\n    except Exception:\n        sys.exit(1)'
+RV5R-07	extra sleep 2 after the WARNING	'so a \'not found\' may be false" >&2'	'so a \'not found\' may be false" >&2; sleep 2'
+RV5R-08	extra sleep 1 after the bypass notice	'results may be partial" >&2'	'results may be partial" >&2; sleep 1'
+RV5R-09	root enumeration prints the raw root (no abspath)	'        print(os.path.abspath(root))'	'        print(root)'
+RV5R-10	a read that succeeds on a retry returns no roots	'return [r for (r,) in c.execute("select path from projects") if r]'	'return [r for (r,) in c.execute("select path from projects") if r] if pause == 0.05 else []'
+RV6-01	root membership through printf | grep -Fxq under pipefail (the round-6 defect)	'in_roots "$PROJECT" || die 3'	'printf "%s\\n" "$ROOTS" | grep -Fxq -- "$PROJECT" || die 3'
 EOF
 )
 NA=$(cat <<'EOF'
@@ -132,7 +145,7 @@ run_suite() { WRAP="$1" bash "$SUITE" >"$2" 2>&1; }   # $1 wrapper copy, $2 log 
 baseline() { # $1 label: the unmutated wrapper must pass with nothing skipped
     cp "$SRC" "$WORK/control.sh"
     run_suite "$WORK/control.sh" "$KEEP/control-$1.log"; local rc=$?
-    if [ "$rc" -eq 0 ] && grep -Eq '^cases=[0-9]+ failed=0 skipped=0$' "$KEEP/control-$1.log"; then
+    if [ "$rc" -eq 0 ] && grep -Eq '^cases=[0-9]+ failed=0 skipped=0 pnb=0$' "$KEEP/control-$1.log"; then
         echo "control-$1 PASS ($(tail -1 "$KEEP/control-$1.log"))"; return 0
     fi
     echo "control-$1 FAIL rc=$rc ($(tail -1 "$KEEP/control-$1.log")) — see $KEEP/control-$1.log"; return 1
@@ -146,12 +159,12 @@ fi
 K=0; S=0; F=0; X=0; N=0
 while IFS=$'\t' read -r id desc; do
     [ -n "$id" ] || continue
-    [ -z "${ONLY:-}" ] || [ "$ONLY" = "$id" ] || continue
+    [ -z "${ONLY:-}" ] || case " $ONLY " in *" $id "*) ;; *) continue ;; esac
     echo "$id N/A $desc"; N=$((N + 1))
 done <<<"$NA"
 while IFS=$'\t' read -r id desc old new; do
     [ -n "$id" ] || continue
-    [ -z "${ONLY:-}" ] || [ "$ONLY" = "$id" ] || continue
+    [ -z "${ONLY:-}" ] || case " $ONLY " in *" $id "*) ;; *) continue ;; esac
     m="$WORK/$id.sh"
     if ! python3 -I - "$SRC" "$m" "$old" "$new" <<'PY'
 import ast, sys
@@ -170,6 +183,7 @@ PY
         echo "$id SURVIVED $desc $msha"; S=$((S + 1)); continue
     fi
     f1="$(failset "$KEEP/$id.1.log")"
+    if [ -z "$f1" ]; then echo "$id INCONCLUSIVE $desc [no case FAILED: $(tail -1 "$KEEP/$id.1.log")] $msha"; F=$((F + 1)); continue; fi
     run_suite "$m" "$KEEP/$id.2.log"; f2="$(failset "$KEEP/$id.2.log")"
     common=""; for c in $f1; do case " $f2 " in *" $c "*) common="$common$c " ;; esac; done
     if [ -n "$common" ]; then echo "$id KILLED $desc [$common] $msha"; K=$((K + 1))
