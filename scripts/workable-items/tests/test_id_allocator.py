@@ -11,8 +11,12 @@ The tool under test may be overridden with ID_ALLOCATOR (used by the mutation ru
 """
 from __future__ import annotations
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+    _ge_os.environ.pop(_ge_v, None)
 import concurrent.futures
 import importlib.util
+import json
 import os
 import sqlite3
 import subprocess
@@ -63,25 +67,30 @@ class Fixture:
         self.env = make_env(root)
         self.repo = os.path.join(root, "repo")
         os.makedirs(os.path.join(self.repo, "docs"))
-        g = lambda *a, **k: run(["git", *a], self.repo, self.env, **k)
+        def g(*a, **k):
+            return run(["git", *a], self.repo, self.env, **k)
         g("init", "-q")
         self.db = os.path.join(self.repo, "docs", "workable_items.db")
         base = [("CON-001", "one", "t1"), ("CON-002", "two", "t2"), ("CON-003", "three", "t3")]
         write_db(self.db, base)
-        g("add", "-A"); g("commit", "-q", "-m", "base: CON-002 fixed")
+        g("add", "-A")
+        g("commit", "-q", "-m", "base: CON-002 fixed")
         g("checkout", "-q", "-b", "vehicle/a")
         write_db(self.db, base + [("CON-004", "vehicle thing", "tv")])
-        g("add", "-A"); g("commit", "-q", "-m", "vehicle mints CON-004")
+        g("add", "-A")
+        g("commit", "-q", "-m", "vehicle mints CON-004")
         g("checkout", "-q", "main")
         write_db(self.db, base + [("CON-004", "main thing", "tm"), ("CON-005", "five", "t5")])
         os.makedirs(os.path.join(self.repo, "tests"))
         with open(os.path.join(self.repo, "tests", "fixture.txt"), "w") as fh:
             fh.write("overflow CON-99999999999999999999 and example CON-007 and XCON-500 CON-5000x\n")
-        g("add", "-A"); g("commit", "-q", "-m", "main mints CON-004 and CON-005")
+        g("add", "-A")
+        g("commit", "-q", "-m", "main mints CON-004 and CON-005")
         g("checkout", "-q", "-b", "other")
         with open(os.path.join(self.repo, "note.txt"), "w") as fh:
             fh.write("note\n")
-        g("add", "-A"); g("commit", "-q", "-m", "talks about CON-006")
+        g("add", "-A")
+        g("commit", "-q", "-m", "talks about CON-006")
         g("checkout", "-q", "main")
 
     def tool(self, *args, cwd=None, check=False):
@@ -139,13 +148,16 @@ class IdAllocatorTest(unittest.TestCase):
         # A copy whose title only gained a trailing "(implemented, PROVISIONAL-DONE)" note and a
         # different created_at is the same item (measured shape: CON-015/016/043 on real refs).
         run(["git", "branch", "-D", "vehicle/a"], self.fx.repo, self.fx.env)
-        g = lambda *a: run(["git", *a], self.fx.repo, self.fx.env)
+        def g(*a):
+            return run(["git", *a], self.fx.repo, self.fx.env)
         g("checkout", "-q", "-b", "noted")
         con = sqlite3.connect(self.fx.db)
         con.execute("UPDATE items SET title=title||' (implemented, PROVISIONAL-DONE)', created_at='z' "
                     "WHERE atm_id='CON-002'")
-        con.commit(); con.close()
-        g("add", "-A"); g("commit", "-q", "-m", "note")
+        con.commit()
+        con.close()
+        g("add", "-A")
+        g("commit", "-q", "-m", "note")
         g("checkout", "-q", "main")
         p = self.fx.tool("audit")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -198,7 +210,8 @@ class IdAllocatorTest(unittest.TestCase):
         try:
             n, info = mod.reserve(self.fx.repo, stale, "race", None)
         finally:
-            os.environ.clear(); os.environ.update(env_saved)
+            os.environ.clear()
+            os.environ.update(env_saved)
         self.assertEqual(n, 9, info)
         after = run(["git", "rev-parse", "refs/workable-items/reserved/CON-008"], self.fx.repo, self.fx.env).stdout.strip()
         self.assertEqual(after, sha, "the race winner's reservation was overwritten")
@@ -215,11 +228,13 @@ class IdAllocatorTest(unittest.TestCase):
         self.assertEqual(self.fx.tool("reserve", "--no-tree-scan").returncode, 64)
 
     def test_unreadable_db_copy_is_blind(self):
-        g = lambda *a: run(["git", *a], self.fx.repo, self.fx.env)
+        def g(*a):
+            return run(["git", *a], self.fx.repo, self.fx.env)
         g("checkout", "-q", "-b", "broken")
         with open(self.fx.db, "wb") as fh:
             fh.write(b"not a database at all" * 100)
-        g("add", "-A"); g("commit", "-q", "-m", "broken db")
+        g("add", "-A")
+        g("commit", "-q", "-m", "broken db")
         g("checkout", "-q", "main")
         p = self.fx.tool("next")
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
@@ -235,6 +250,149 @@ class IdAllocatorTest(unittest.TestCase):
         self.assertEqual(self.fx.tool("check").returncode, 64)
         self.assertEqual(self.fx.tool("check", "ABC-1").returncode, 64)
         self.assertEqual(self.fx.tool("next", "--prefix", "con").returncode, 64)
+
+    # ---- review round 1 (rv-idalloc-r1): tests that kill reviewer mutants RM1-RM6 and cover
+    # F3 (partial check), E3 (tag on a blob), E5 (audit order) and E8 (sibling worktree copy).
+
+    def test_reservation_raises_max(self):
+        # RM1: a reservation is authoritative, so it raises the maximum, not only its own number.
+        p = self.fx.tool("reserve", "--id", "CON-050")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.fx.tool("next").stdout.strip(), "CON-051")
+
+    def test_working_tree_db_copy_counts(self):
+        # RM3: an uncommitted item in the working-tree database raises the maximum.
+        con = sqlite3.connect(self.fx.db)
+        con.execute("INSERT INTO items VALUES ('CON-030','uncommitted','u30','Issues')")
+        con.commit()
+        con.close()
+        self.assertEqual(self.fx.tool("next").stdout.strip(), "CON-031")
+
+    def test_reserve_id_refuses_mentioned_only_id(self):
+        # RM5: an id that is only mentioned (commit message CON-006, tracked text CON-007) is used.
+        for used in ("CON-006", "CON-007"):
+            p = self.fx.tool("reserve", "--id", used)
+            self.assertEqual(p.returncode, 1, used + p.stdout + p.stderr)
+        refs = run(["git", "for-each-ref", "refs/workable-items/reserved/"], self.fx.repo, self.fx.env).stdout
+        self.assertEqual(refs.strip(), "")
+
+    def test_annotated_tag_db_copy_counts(self):
+        # RM6: a database copy reachable only from an annotated tag is read.
+        def g(*a):
+            return run(["git", *a], self.fx.repo, self.fx.env)
+        g("checkout", "-q", "-b", "tagged")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("INSERT INTO items VALUES ('CON-060','tag only','t60','Issues')")
+        con.commit()
+        con.close()
+        g("add", "-A")
+        g("commit", "-q", "-m", "tag-only item")
+        g("tag", "-a", "only-a-tag", "-m", "tag")
+        g("checkout", "-q", "main")
+        g("branch", "-D", "tagged")
+        self.assertEqual(self.fx.tool("next").stdout.strip(), "CON-061")
+
+    def test_remote_tracking_ref_db_copy_counts(self):
+        # RM2: a database copy that only a remote-tracking ref holds (hermetic bare remote).
+        bare = os.path.join(self.fx.root, "remote.git")
+        run(["git", "init", "-q", "--bare", bare], self.fx.root, self.fx.env)
+        def g(*a):
+            return run(["git", *a], self.fx.repo, self.fx.env)
+        g("remote", "add", "origin", bare)
+        g("checkout", "-q", "-b", "remote-only")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("INSERT INTO items VALUES ('CON-070','remote only','t70','Issues')")
+        con.commit()
+        con.close()
+        g("add", "-A")
+        g("commit", "-q", "-m", "remote-only item")
+        g("push", "-q", "origin", "remote-only")
+        g("fetch", "-q", "origin")
+        g("checkout", "-q", "main")
+        g("branch", "-D", "remote-only")
+        refs = g("for-each-ref", "--format=%(refname)").stdout
+        self.assertIn("refs/remotes/origin/remote-only", refs)
+        self.assertNotIn("refs/heads/remote-only", refs)
+        self.assertEqual(self.fx.tool("next").stdout.strip(), "CON-071")
+
+    def test_audit_same_created_at_is_same_item(self):
+        # RM4: rows with one created_at are one item even when the title was rewritten.
+        run(["git", "branch", "-D", "vehicle/a"], self.fx.repo, self.fx.env)
+        def g(*a):
+            return run(["git", *a], self.fx.repo, self.fx.env)
+        g("checkout", "-q", "-b", "renamed")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("UPDATE items SET title='completely new wording' WHERE atm_id='CON-002'")
+        con.commit()
+        con.close()
+        g("add", "-A")
+        g("commit", "-q", "-m", "rename")
+        g("checkout", "-q", "main")
+        p = self.fx.tool("audit")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_check_partial_free_is_not_a_pass(self):
+        # F3: with --no-tree-scan a number not found is UNKNOWN (exit 2), never "free" (exit 0).
+        p = self.fx.tool("check", "CON-007", "--no-tree-scan")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("PARTIAL", p.stdout)
+        self.assertNotIn("free", p.stdout)
+        pj = self.fx.tool("check", "CON-007", "--no-tree-scan", "--json")
+        self.assertEqual(pj.returncode, 2)
+        self.assertIs(json.loads(pj.stdout)["partial"], True)
+        # a number found in a scanned source is still definitively used
+        self.assertEqual(self.fx.tool("check", "CON-006", "--no-tree-scan").returncode, 1)
+        nj = self.fx.tool("next", "--no-tree-scan", "--json")
+        self.assertIs(json.loads(nj.stdout)["partial"], True)
+
+    def test_sibling_worktree_uncommitted_db_counts(self):
+        # E8: another worktree's uncommitted database copy is read (git worktree list).
+        wt = os.path.join(self.fx.root, "wt2")
+        run(["git", "worktree", "add", "-q", "-b", "vehicle/b", wt, "main"], self.fx.repo, self.fx.env)
+        con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES ('CON-030','wt2 uncommitted','w30','Issues')")
+        con.commit()
+        con.close()
+        self.assertEqual(self.fx.tool("next").stdout.strip(), "CON-031")
+        p = self.fx.tool("reserve")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-031"), p.stderr)
+
+    def test_tag_on_blob_is_read_not_blind(self):
+        # E3: an annotated tag that points at a blob is not a scan failure; its text is read.
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env,
+                  input="blob text mentions CON-090\n").stdout.strip()
+        run(["git", "tag", "-a", "blobtag", sha, "-m", "a tag on a blob"], self.fx.repo, self.fx.env)
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        self.assertEqual(self.fx.tool("check", "CON-090").returncode, 1)
+
+    def test_audit_is_order_independent(self):
+        # E5: the same three copies in any order give one verdict (identity is transitive).
+        X, Y, Z = (os.path.join(self.fx.root, n + ".db") for n in "XYZ")
+        write_db(X, [("CON-001", "a", "1")])
+        write_db(Y, [("CON-001", "b (note)", "2")])
+        write_db(Z, [("CON-001", "b", "1")])
+        rcs = set()
+        for order in ((X, Y, Z), (Z, X, Y), (Y, Z, X)):
+            args = ["audit", "--db-path", "nope.db"]
+            for o in order:
+                args += ["--db", o]
+            rcs.add(self.fx.tool(*args).returncode)
+        self.assertEqual(rcs, {0})
+
+    def test_inherited_git_dir_is_ignored(self):
+        # F1: under a git hook GIT_DIR names another repository; the tool must not write there.
+        outer = os.path.join(self.fx.root, "outer")
+        os.makedirs(outer)
+        run(["git", "init", "-q"], outer, self.fx.env)
+        env = dict(self.fx.env, GIT_DIR=os.path.join(outer, ".git"), GIT_WORK_TREE=outer)
+        p = run([sys.executable, TOOL, "reserve"], self.fx.repo, env, check=False)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        clean = {k: v for k, v in self.fx.env.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
+        outer_refs = run(["git", "for-each-ref"], outer, clean).stdout
+        self.assertEqual(outer_refs.strip(), "", "the tool wrote into the inherited GIT_DIR")
+        inner = run(["git", "for-each-ref", "refs/workable-items/"], self.fx.repo, clean).stdout
+        self.assertIn("reserved/CON-008", inner)
 
     def test_extra_db_file_counts(self):
         extra = os.path.join(self.fx.root, "uncommitted.db")

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-09 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -36,8 +36,11 @@ candidate = 1 + max( ids of every item in every database copy , reserved ids )
 while candidate is MENTIONED anywhere: candidate += 1
 ```
 
-Database copies: `docs/workable_items.db` (or `--db-path`) at the tip of every ref, local and
-remote, plus the working-tree copy, plus every `--db FILE`. Mentions: every database id, every
+Database copies: `docs/workable_items.db` (or `--db-path`) at the tip of every ref (branches,
+remote-tracking refs and tags; each tip is peeled, so an annotated tag counts, and a tag that names
+a tree or a blob is read as text instead of failing), plus the working-tree copy of EVERY worktree
+of the repository (`git worktree list`, so another vehicle's uncommitted items count), plus every
+`--db FILE`. Mentions: every database id, every
 `CON-N` in a commit message reachable from any ref, every `CON-N` in tracked text of any ref tip
 (each distinct blob is read once; binary blobs are skipped), every reservation. A number is
 matched only when it is not preceded by a letter, digit or `_` and not followed by a digit, so
@@ -56,7 +59,13 @@ id_allocator.py audit   [same]
 Exit codes: 0 ok; 1 refused (`check`: the id is used or reserved; `reserve --id`: used; `audit`:
 a collision); 2 cannot determine (not a git repository, a git command failed, a database copy that
 cannot be read) and 2 is never a pass; 64 usage. `--no-tree-scan` skips tracked text: `next`
-labels its answer `PARTIAL` and `reserve` refuses it.
+labels its answer `PARTIAL` (`"partial": true` in `--json`), `reserve` refuses it, and `check` of a
+number that the partial scan did not find answers `UNKNOWN ... (PARTIAL: --no-tree-scan)` with exit
+2, never `free` with exit 0 (a number found in a scanned source is still `USED`, exit 1).
+
+Every git command runs with the caller's repository-locating variables cleared (`GIT_DIR`,
+`GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of `CL_GIT_SCRUB_VARS`), so under a git hook the
+tool reads and reserves in `--repo`, never in the repository the hook belongs to.
 
 Typical vehicle use:
 
@@ -78,8 +87,9 @@ released (ids are never reused, §11.4.54).
 
 `audit` groups the rows of one id across every database copy. Two rows are the same item when
 their `created_at` is equal, or their titles are equal after removing trailing parenthesised notes
-(for example `(implemented, PROVISIONAL-DONE)`) and folding whitespace. More than one group is a
-collision, exit 1. This identity rule is a heuristic: a genuinely different item that happens to
+(for example `(implemented, PROVISIONAL-DONE)`) and folding whitespace. The relation is closed
+transitively (union-find), so the verdict does not depend on the order of the copies. More than one
+group is a collision, exit 1. This identity rule is a heuristic: a genuinely different item that happens to
 share a title is reported as the same item (UNCONFIRMED whether any such pair exists).
 
 ## Departures from the D-27 text
@@ -96,7 +106,15 @@ share a title is reported as the same item (UNCONFIRMED whether any such pair ex
    call `reserve` itself.
 3. Reservations are local to one repository's refs. Sharing them across clones needs the
    `refs/workable-items/reserved/*` refs pushed and fetched; that is owed and was not done.
-4. The gate "fails any id used for two items" is `audit`; it is not yet registered as a CM gate.
+4. D-27 asks for a gate that "fails any id used for two items". `audit` covers only part of it:
+   it compares database copies, with a heuristic identity rule (above); an id reused in commit
+   messages or text for another item is not detected; and it is a command, not a registered CM
+   gate. The gate is owed.
+5. `scripts/workable-items/remint_ids.py` (line 1260 at the time of writing) still picks new ids
+   as `max over the target database + 1`. That rule can hand out a number this tool would refuse
+   (one reserved, or mentioned in a commit message or another ref's database). Until re-minting
+   takes its numbers from `id_allocator.py reserve`, a re-mint can reintroduce the collision this
+   tool prevents. The integration is owed.
 
 ## Tests
 
@@ -104,14 +122,17 @@ share a title is reported as the same item (UNCONFIRMED whether any such pair ex
   that reproduces the vehicle-and-main collision, including the old rule's collision
   (characterisation), concurrent reservations, a race loser, a second worktree, an unreadable
   database (BLIND) and usage errors. HOME is never changed; git global and system config are off.
-- `scripts/workable-items/tests/test_id_allocator_mutation.sh`: eight paired mutations (§1.1),
-  each must make a named test fail.
+- `scripts/workable-items/tests/test_id_allocator_mutation.sh`: paired mutations (§1.1) listed in
+  `scripts/workable-items/tests/id_allocator_mutants.py`, each must make a named test fail: the
+  author's M1-M8, the review-round-1 reviewer mutants RM1-RM6 (verbatim) and R2-* for the round-2
+  fixes. Remote-tracking refs are covered by a hermetic bare-remote test, not by the real-refs run.
 - `scripts/workable-items/tests/test_id_allocator_real.sh`: read-only run over this repository's
   real refs, checked with independent instruments and control needles.
 
 ## Limits
 
-- A vehicle's database that is in no commit and not passed with `--db` is invisible.
+- A database copy that is in no commit, not in a worktree of this repository and not passed with
+  `--db` (for example in a separate clone) is invisible.
 - Ids written only in uncommitted text are invisible.
 - A full scan of this repository on 2026-12-09 (669 refs, 2970 commits, 157 tip trees, 25
   database copies) took about 17 s of wall time with each distinct blob read once (it took about

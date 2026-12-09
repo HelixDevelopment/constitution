@@ -19,7 +19,8 @@ RULE  candidate = 1 + max(ids of every item in every database copy, reserved ids
 
 SOURCES (read-only)
   - database copies: the database path (default docs/workable_items.db) at the tip of every ref
-    (git for-each-ref, local and remote), plus the working-tree copy, plus every --db given.
+    (git for-each-ref: branches, remote-tracking refs and tags, peeled), plus the working-tree
+    copy of EVERY worktree of the repository (git worktree list), plus every --db given.
   - commit messages of every commit reachable from any ref (git log --all).
   - tracked text of every ref tip tree (git grep -I over the de-duplicated tip trees).
   - reservations: refs under refs/workable-items/reserved/.
@@ -40,13 +41,17 @@ USAGE
 EXIT  0 ok (next/reserve printed an id; check: the id is free; audit: no collision)
       1 refused (check: the id is used or reserved; reserve: --id is used; audit: collisions)
       2 cannot determine (not a git repository, a git command failed, a database copy that cannot
-        be read). 2 is never a pass.
+        be read; check --no-tree-scan of a number not found: tracked text was not read). 2 is
+        never a pass.
       64 usage error.
 
 No network: only local git objects are read. `git fetch` is the caller's choice.
 """
 from __future__ import annotations
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+    _ge_os.environ.pop(_ge_v, None)
 import argparse
 import json
 import os
@@ -158,10 +163,14 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
             if m:
                 scan.reserved.add(int(m.group(1)))
 
-    # database copies at every commit/tag tip (dedup by blob)
+    # every tip peeled to the object it finally names (a tag may name a commit, a tree or a blob)
     tips = sorted({sha for sha, typ, name in refs if typ in ("commit", "tag")})
+    tips += sorted({sha for sha, typ, name in refs if typ in ("tree", "blob")} - set(tips))
+    peeled = peel(top, tips)
+    commit_tips = sorted({sha for sha in tips if peeled[sha][1] == "commit"})
+    # database copies at every commit tip (dedup by blob)
     blobs: dict[str, str] = {}
-    for sha in tips:
+    for sha in commit_tips:
         out = subprocess.run(["git", "-C", top, "rev-parse", "-q", "--verify", f"{sha}^{{commit}}:{db_path}"],
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if out.returncode == 0:
@@ -175,6 +184,10 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     work_db = os.path.join(top, db_path)
     if os.path.exists(work_db):
         read_db(work_db, f"worktree:{db_path}", prefix, scan)
+    for wt in sibling_worktrees(top):
+        sib_db = os.path.join(wt, db_path)
+        if os.path.isfile(sib_db):
+            read_db(sib_db, f"worktree:{wt}:{db_path}", prefix, scan)
     for extra in extra_dbs:
         if not os.path.isfile(extra):
             raise Blind(f"--db {extra} does not exist")
@@ -197,9 +210,12 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
 
     # tracked text of every tip tree, read once per distinct blob
     if tree_scan and tips:
-        trees = sorted({t for t in git(top, "rev-parse", *[f"{s}^{{tree}}" for s in tips]).decode().split()})
+        tree_set = {obj for obj, typ in peeled.values() if typ == "tree"}
+        if commit_tips:
+            tree_set |= set(git(top, "rev-parse", *[f"{s}^{{tree}}" for s in commit_tips]).decode().split())
+        trees = sorted(tree_set)
         scan.sources["tip_trees"] = len(trees)
-        blob_path: dict[str, str] = {}
+        blob_path: dict[str, str] = {obj: "tag:" + obj[:8] for obj, typ in peeled.values() if typ == "blob"}
         for tree in trees:
             for ent in git(top, "ls-tree", "-r", "-z", tree).split(b"\0"):
                 if not ent:
@@ -213,6 +229,36 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     else:
         scan.sources["tip_trees"] = 0
     return scan
+
+
+def peel(top: str, tips: list[str]) -> dict[str, tuple[str, str]]:
+    """tip sha -> (object it finally names, type), via one `git cat-file --batch-check`."""
+    if not tips:
+        return {}
+    out = git(top, "cat-file", "--batch-check", input_bytes="".join(f"{t}^{{}}\n" for t in tips).encode())
+    lines = out.decode().splitlines()
+    if len(lines) != len(tips):
+        raise Blind(f"git cat-file --batch-check: {len(lines)} answers for {len(tips)} tips")
+    res = {}
+    for tip, line in zip(tips, lines, strict=True):
+        parts = line.split()
+        if len(parts) != 3 or parts[1] not in ("commit", "tree", "blob", "tag"):
+            raise Blind(f"git cat-file --batch-check: cannot peel {tip}: {line!r}")
+        res[tip] = (parts[0], parts[1])
+    return res
+
+
+def sibling_worktrees(top: str) -> list[str]:
+    """Every OTHER worktree path of the repository (`git worktree list --porcelain`); a bare entry
+    is skipped, a worktree whose directory is gone (prunable) has no working copy to read."""
+    me = os.path.realpath(top)
+    paths = []
+    for line in git(top, "worktree", "list", "--porcelain").decode().splitlines():
+        if line.startswith("worktree "):
+            p = line[len("worktree "):]
+            if os.path.realpath(p) != me and os.path.isdir(p):
+                paths.append(p)
+    return sorted(paths)
 
 
 def scan_blobs(top: str, blob_path: dict, rx: re.Pattern, scan: Scan) -> None:
@@ -307,16 +353,22 @@ def audit(scan: Scan) -> list[dict]:
     out = []
     for n in sorted(scan.db_ids):
         rows = scan.db_ids[n]
-        groups: list[list] = []
-        for row in rows:
-            _, _, title, created = row
-            for g in groups:
-                _, _, t0, c0 = g[0]
+        parent = list(range(len(rows)))  # union-find: identity is transitive, so order never matters
+
+        def find(i: int) -> int:
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for i, (_, _, title, created) in enumerate(rows):
+            for j in range(i):
+                _, _, t0, c0 = rows[j]
                 if (created and c0 and created == c0) or title_key(title) == title_key(t0):
-                    g.append(row)
-                    break
-            else:
-                groups.append([row])
+                    parent[find(i)] = find(j)
+        by_root: dict[int, list] = {}
+        for i, row in enumerate(rows):
+            by_root.setdefault(find(i), []).append(row)
+        groups = sorted(by_root.values(), key=lambda g: (g[0][0], g[0][2]))
         if len(groups) > 1:
             out.append({"id": fmt(scan.prefix, n), "items": [
                 {"title": g[0][2][:120], "created_at": g[0][3],
@@ -362,7 +414,8 @@ def main(argv: list[str]) -> int:
         return EXIT_BLIND
     partial = " (PARTIAL: --no-tree-scan)" if a.no_tree_scan else ""
     summary = {"sources": scan.sources, "max_database_or_reserved": scan.max_authoritative(),
-               "distinct_numbers_mentioned": len(scan.mentioned), "tree_scan": not a.no_tree_scan}
+               "distinct_numbers_mentioned": len(scan.mentioned), "tree_scan": not a.no_tree_scan,
+               "partial": a.no_tree_scan}
 
     if a.command == "next":
         n = scan.next_free()
@@ -373,11 +426,17 @@ def main(argv: list[str]) -> int:
         return EXIT_OK
     if a.command == "check":
         where = scan.used(want)
+        # a number not found while tracked text was skipped is UNKNOWN, never "free" (exit 2)
+        verdict = f"USED ({where})" if where else ("not found in the scanned sources; UNKNOWN"
+                                                   if a.no_tree_scan else "free")
         if a.json:
-            print(json.dumps({"id": fmt(a.prefix, want), "used": where, **summary}, sort_keys=True))
+            print(json.dumps({"id": fmt(a.prefix, want), "used": where, "verdict": verdict, **summary},
+                             sort_keys=True))
         else:
-            print(f"{fmt(a.prefix, want)}: " + (f"USED ({where})" if where else "free") + partial)
-        return EXIT_REFUSED if where else EXIT_OK
+            print(f"{fmt(a.prefix, want)}: {verdict}{partial}")
+        if where:
+            return EXIT_REFUSED
+        return EXIT_BLIND if a.no_tree_scan else EXIT_OK
     if a.command == "audit":
         cols = audit(scan)
         if a.json:

@@ -2,11 +2,17 @@
 # test_id_allocator_mutation.sh -- paired mutation proof (§1.1) for scripts/workable-items/id_allocator.py.
 #
 # Documentation (§11.4.18): docs/guides/id_allocator_guide.md, section "Tests".
-# For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation, check the
-# mutation really changed the file, run the named tests against the mutant (ID_ALLOCATOR=...),
-# and require at least one FAIL. The unmutated tool must pass the same tests first.
+# The mutants are data in id_allocator_mutants.py (name, find, replace, tests): the author's M1-M8,
+# the review-round-1 reviewer mutants RM1-RM6 verbatim, and R2-* for the round-2 fixes.
+# For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
+# must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require
+# at least one FAIL. The unmutated tool must pass the same tests first.
 # Exit 0: baseline green and every mutant killed. Exit 1: a mutant survived or the baseline failed.
 # Exit 2: the sandbox or a mutation could not be applied.
+# HOME is never changed. Cleanup uses safe_rm_rf; when that refuses (for example HOME unset, which
+# safe_rm_rf treats as a config error) the sandbox is removed only if it is still the directory
+# this script created under its recorded base, so the sandbox never leaks.
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tool="$here/../id_allocator.py"
@@ -14,30 +20,32 @@ tests="$here/test_id_allocator.py"
 # shellcheck source=../../lib/safe_rm.sh
 . "$here/../../lib/safe_rm.sh"
 
-sandbox="$(mktemp -d)"
+sandbox_base="${TMPDIR:-/tmp}"
+sandbox_base="${sandbox_base%/}"
+sandbox="$(mktemp -d "$sandbox_base/idalloc-mut.XXXXXXXX")"
 [ -n "${sandbox:-}" ] && [ -d "$sandbox" ] || { echo "BLIND: mktemp -d failed" >&2; exit 2; }
-trap 'safe_rm_rf "${sandbox:?}"' EXIT
+cleanup() {
+  safe_rm_rf "${sandbox:?}" 2>/dev/null && return 0
+  case "${sandbox:?}" in
+    "${sandbox_base:?}"/idalloc-mut.*) [ ! -d "${sandbox:?}" ] || rm -rf -- "${sandbox:?}" ;;
+    *) echo "WARN: sandbox ${sandbox:?} left in place (unexpected path)" >&2 ;;
+  esac
+}
+trap cleanup EXIT
 
-run_tests() { # $1 tool, rest: -k patterns
+run_tests() { # $1 tool, rest: test names
   local t="$1"; shift
   local ks=() k
   for k in "$@"; do ks+=(-k "$k"); done
   ID_ALLOCATOR="$t" python3 "$tests" "${ks[@]}" >"$sandbox/last.log" 2>&1
 }
 
-# name | python find | python replace | tests (comma separated)
-mutants=(
-  "M1-no-db-on-other-refs|blobs.setdefault(out.stdout.decode().strip(), sha)|pass|test_next_skips_every_mention_and_db_on_other_refs,test_audit_reports_collision"
-  "M2-no-mention-skip|while self.used(n) is not None:|while False:|test_next_skips_every_mention_and_db_on_other_refs"
-  "M3-overwrite-on-race|\"create {ref}|\"update {ref}|test_create_only_refuses_existing_ref_from_race,test_race_loser_after_scan_never_overwrites"
-  "M4-unreadable-db-silent|raise Blind(f\"database copy {label} cannot be read: {e}\") from e|return|test_unreadable_db_copy_is_blind"
-  "M5-audit-blind|if len(groups) > 1:|if len(groups) > 2:|test_audit_reports_collision"
-  "M6-no-commit-scan|for m in rx.finditer(body):|for m in []:|test_next_skips_every_mention_and_db_on_other_refs"
-  "M7-no-prefix-boundary|rb\"(?<![A-Za-z0-9_])\" + |b\"\" + |test_check_used_and_free"
-  "M8-title-key-off|or title_key(title) == title_key(t0)|or title == t0|test_audit_status_note_is_same_item"
-)
+# apply every mutant into $sandbox/<name>.py; list.tsv = name<TAB>tests(comma)
+if ! python3 "$here/id_allocator_mutants.py" "$tool" "$sandbox" >"$sandbox/list.tsv"; then
+  echo "BLIND: mutants could not be applied"; exit 2
+fi
 
-all_tests="$(printf '%s\n' "${mutants[@]}" | cut -d'|' -f4 | tr ',' '\n' | sort -u)"
+all_tests="$(cut -f2 "$sandbox/list.tsv" | tr ',' '\n' | sort -u)"
 # shellcheck disable=SC2086
 if ! run_tests "$tool" $all_tests; then
   echo "FAIL baseline: unmutated tool fails the selected tests"; cat "$sandbox/last.log"; exit 1
@@ -45,25 +53,13 @@ fi
 echo "baseline: green on $(echo "$all_tests" | wc -l) tests"
 
 killed=0 survived=0
-for m in "${mutants[@]}"; do
-  IFS='|' read -r name find repl tlist <<<"$m"
-  mut="$sandbox/$name.py"
-  if ! FIND="$find" REPL="$repl" python3 -c '
-import os, sys
-s = open(sys.argv[1]).read()
-f, r = os.environ["FIND"], os.environ["REPL"]
-if s.count(f) != 1:
-    sys.exit(f"mutation site found {s.count(f)} times")
-open(sys.argv[2], "w").write(s.replace(f, r))
-' "$tool" "$mut"; then
-    echo "BLIND: $name could not be applied"; exit 2
-  fi
+while IFS=$'\t' read -r name tlist; do
   # shellcheck disable=SC2046
-  if run_tests "$mut" $(echo "$tlist" | tr ',' ' '); then
+  if run_tests "$sandbox/$name.py" $(echo "$tlist" | tr ',' ' '); then
     echo "SURVIVED $name"; survived=$((survived + 1))
   else
     echo "KILLED   $name"; killed=$((killed + 1))
   fi
-done
+done <"$sandbox/list.tsv"
 echo "mutants: killed=$killed survived=$survived"
-[ "$survived" -eq 0 ]
+[ "$survived" -eq 0 ] && [ "$killed" -gt 0 ]
