@@ -1,0 +1,7 @@
+{"created_at": 1796723040024, "min_protocol_version": "1.5", "protocol_version": "1.5", "type": "metadata"}
+{"agentId": "main", "enabledNames": ["canary_tool"], "hash":"SCRUBBED", "serverName": "canary", "time": 1796723040147, "type": "mcp.tools_discovered"}
+{"agentId": "main", "input": [{"text": "OK", "type": "text"}], "origin": {"kind": "user"}, "promptId":"SCRUBBED_promptId", "time": 1796723040438, "trigger": "normal", "turnId": 0, "type": "turn.prompt"}
+{"agentId": "main", "content": null, "time": 1796723040452, "type": "plugin.session_start"}
+{"agentId": "main", "reason": "user_cancelled", "target": "active", "time": 1796723128728, "turnId": 0, "type": "turn.cancel"}
+{"agentId": "main", "continuation": "none", "durationMs": 88296, "modelSteps": [{"isKfc": false, "model": "m", "provider": "openai", "role": "step", "step": 1}], "reason": "cancelled", "time": 1796723128737, "turnId": 0, "type": "turn.ended"}
+{"abortedAt": "2026-12-08T09:45:28.741Z", "agentId": "main", "promptId":"SCRUBBED_promptId", "time": 1796723128741, "type": "prompt.aborted"}

@@ -1,0 +1,10 @@
+{
+  "evidence": {
+    "siblings": {
+      ".kimi-code-kimi1": "PROVISIONAL: access token expired; refresh token unexpired by exp; a refresh was not exercised",
+      ".kimi-code-kimi2": "PROVISIONAL: access token expired; refresh token unexpired by exp; a refresh was not exercised"
+    }
+  },
+  "reason": "second-account rerun is operator-scheduled",
+  "verdict": "SKIP"
+}
