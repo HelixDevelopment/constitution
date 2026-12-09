@@ -14,7 +14,11 @@
 #
 # RV*   the independent reviewer's mutants of round 1 of the structural item (verbatim).
 # C23+  the metadata-equality replace path of round 2 (strip inherited attributes, chown before
-#       chmod, inode flags, the equality check, the fallback).
+#       chmod, inode flags, the equality check, the fallback). There are no rows C31 and C32:
+#       those two numbers were never given to a mutant in any commit of this file (checked in
+#       99aeeb05 and 814684c8, whose message names the range "C23-C33"); what they were meant
+#       for, if anything, is UNKNOWN (no surviving record). They stay unused and are not reused.
+# R2-RM* the independent reviewer's mutants of review round 2 (at the end of this file).
 #
 # Format: expect IDS | equivalent REASON
 #         kill_mutant NAME FILE OLD NEW [all]   (FILE is $M, $B, $SC or $BU)
@@ -261,3 +265,52 @@ expect 'W39'
 kill_mutant "C33 the temp file is left behind when its metadata cannot be made equal" $M \
     '                os.unlink(tmp)
                 return False' '                return False'
+
+# ---- R2-RM*: the independent reviewer's mutants of review round 2 (verbatim, RM1..RM9) ----
+# RM1 and RM6 were killed by the existing checks (round-2 review log) and are not repeated here.
+# RM2, RM9 survived because no check gave the temp file an inode flag the target lacks: W41.
+# RM3, RM4, RM5 survived because no check made the copy COMPLETE and still leave the temp file
+# unequal (W39 makes the copy raise, which the except branch handles without the comparison): W42.
+# RM7, RM8 are recorded as equivalent with the reason on their row.
+expect 'W41'
+kill_mutant "RM2 flags copy only ADDS the target's flags (inherited flags kept)" $M \
+    '(_raw_flags(fd) & _LAYOUT_FLAGS) | want' '_raw_flags(fd) | want'
+expect 'W42'
+kill_mutant "RM3 equality check compares the temp file with itself (backstop gone)" $M \
+    '    return _metadata(src_fd) == _metadata(fd)' '    return _metadata(fd) == _metadata(fd)'
+expect 'W42'
+kill_mutant "RM4 equality check compares mode/owner/group only" $M \
+    '    return _metadata(src_fd) == _metadata(fd)' '    return _metadata(src_fd)[:3] == _metadata(fd)[:3]'
+expect 'W42'
+kill_mutant "RM5 flags only added AND no equality backstop (directory-inherited inode flag widens the document)" $M \
+    '    return _metadata(src_fd) == _metadata(fd)' '    return True'
+expect 'W41'
+kill_mutant "RM9 flags only added AND equality backstop gone (combined)" $M \
+    '    return _metadata(src_fd) == _metadata(fd)
+
+
+def _copy_flags(src_fd, fd):
+    want = _user_flags(src_fd)
+    if want is None or _user_flags(fd) == want:
+        return
+    buf = bytearray(_FLAGS_SIZE)
+    struct.pack_into("i", buf, 0, (_raw_flags(fd) & _LAYOUT_FLAGS) | want)' '    return True
+
+
+def _copy_flags(src_fd, fd):
+    want = _user_flags(src_fd)
+    if want is None or _user_flags(fd) == want:
+        return
+    buf = bytearray(_FLAGS_SIZE)
+    struct.pack_into("i", buf, 0, _raw_flags(fd) | want)'
+equivalent "layout flags (extents, inline data, index, verity, EA inode) are set by the file system, not by a user; the temp file and the target are made by the same file system in the same directory, so on this host their layout flags agree and comparing the raw flags gives the same answer as comparing the masked ones; a target whose layout flags differ (for example one made before a file-system feature was enabled) cannot be made here without root (agent's reading of RM7; the reviewer's own reason text was not in the material handed over: UNCONFIRMED that it matches)"
+kill_mutant "RM7 _user_flags not masked (layout flags compared)" $M \
+    '    return None if raw is None else raw & ~_LAYOUT_FLAGS' '    return raw'
+equivalent "a swallowed setxattr error leaves the attribute missing on the temp file; the equality check that follows then compares unequal and the writer falls back to the in-place write, exactly as the unmutated code does when the error is raised, so no observable behaviour differs (W39 still passes: its injected fault is swallowed and the comparison catches it) (agent's reading of RM8; the reviewer's own reason text was not in the material handed over: UNCONFIRMED that it matches)"
+kill_mutant "RM8 a metadata-copy error is swallowed per xattr (comparison decides)" $M \
+    '        for name in names:
+            os.setxattr(fd, name, os.getxattr(src, name))' '        for name in names:
+            try:
+                os.setxattr(fd, name, os.getxattr(src, name))
+            except OSError:
+                pass'

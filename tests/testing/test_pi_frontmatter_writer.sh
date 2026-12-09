@@ -21,12 +21,15 @@
 #       (precondition not reached, §11.4.199), never a PASS;
 #     * RLIMIT_FSIZE (`ulimit -f`), so the kernel refuses the write with EFBIG: a real
 #       write failure, used to test the failure paths.
-#   One check uses a failure made by the test, not by the kernel, and says so: W39, where the
-#   same hook file raises OSError at the temp file's first fsetxattr (FMW_FAULT_EVENT), because
-#   on this host every property a user can give the target can also be given to the temp file.
+#   Two checks use a condition made by the test, not by the kernel, and say so: W39, where the
+#   same hook file raises OSError at the temp file's first fsetxattr (FMW_FAULT_EVENT), and W42,
+#   where it sets the attribute user.stray on the temp file at its fchmod (FMW_STRAY_FLAG), so
+#   the copy completes without an error and only the equality check can see the difference;
+#   because on this host every property a user can give the target can also be given to the
+#   temp file.
 #
 #   Checks (each prints PASS, FAIL or SKIP with its reason):
-#     W1..W40  library: byte-exact splice (CR LF, bare-LF-free output, invalid UTF-8 kept,
+#     W1..W42  library: byte-exact splice (CR LF, bare-LF-free output, invalid UTF-8 kept,
 #              multibyte UTF-8 W34), frontmatter-change refusal, concurrent edit refused (also
 #              a same-length edit on both paths, W35/W36), snapshot forgery refused, read-back
 #              mismatch refused, hard link and inode kept, shorter in-place write (W37),
@@ -34,7 +37,9 @@
 #              attribute, ACL, directory default ACL (W31) and inode flag (W33) kept while the
 #              replace is still atomic (new inode), the metadata comparison itself (W40), the
 #              in-place fallback for a read-only directory (W38) and for metadata that cannot
-#              be made equal (W39, a fault injected by the audit hook below), temp file removed
+#              be made equal (W39, a fault injected by the audit hook below; W42, a stray
+#              attribute the hook adds after the copy), an inode flag the temp file inherits
+#              from its directory and the target lacks is removed (W41), temp file removed
 #              on failure, cross-file-system TMPDIR, in-place failure restores the old bytes,
 #              fsync of the file and of the directory (strace, control-needled), the atomic
 #              replace of a single-link file, and the byte writer's --commit command line.
@@ -61,7 +66,8 @@
 #
 # Dependencies
 #   bash, python3 (>= 3.8 for audit hooks), git, awk; optional: strace (W23/W24),
-#   setfacl/getfacl (W17, W31, T10), chattr/lsattr (W33, W40), a second group of the current user (W15), /dev/shm on another
+#   setfacl/getfacl (W17, W31, T10), chattr/lsattr (W33, W40, W41), a second group of the current user that chown accepts
+#   (W15, W32, the W40 group case; in a user namespace an unmapped group fails with EINVAL: SKIP), /dev/shm on another
 #   file system (W20). A missing optional tool gives SKIP with the reason, never PASS.
 #
 # Cross-references
@@ -147,6 +153,25 @@ if _fault:
         raise OSError(_errno.EPERM, "fault injected by the test hook at " + event)
 
     sys.addaudithook(_fhook)
+
+# Stray attribute for ONE branch (W42): at the first `os.chmod` audit event whose first argument
+# is a file descriptor (the writer's fchmod of the temp file; the target is never changed through
+# an fd), the hook sets the extended attribute user.stray on that descriptor. The copy itself then
+# completes without an error, but the temp file now carries an attribute the target does not
+# have, so only the equality check can see it. Made by the test, not by the kernel; W42 says so.
+_stray = os.environ.get("FMW_STRAY_FLAG")
+if _stray:
+    _sstate = {"done": False}
+
+    def _shook(event, args):
+        if event != "os.chmod" or _sstate["done"] or not args or not isinstance(args[0], int):
+            return
+        _sstate["done"] = True
+        os.setxattr(args[0], "user.stray", b"x")
+        fd = os.open(_stray, os.O_WRONLY | os.O_CREAT, 0o600)
+        os.close(fd)
+
+    sys.addaudithook(_shook)
 PY
 
 # ---- library battery ----------------------------------------------------------------------
@@ -305,18 +330,36 @@ r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
 emit(r is None and stat.S_IMODE(os.stat(p).st_mode) == 0o604 and ino_of(p) != ino,
      "W14 mode 0604 kept, replaced atomically (%s, mode %o, new inode %s)" % (r, stat.S_IMODE(os.stat(p).st_mode), ino_of(p) != ino))
 
-# W15 group kept (needs a second group of this user).
+def chown_alt_group(path):
+    """Give `path` a group of this user other than its own: (gid, None) on success, or
+    (None, reason) when no such group exists or the kernel refuses every one. In a user namespace
+    a supplementary group that is not mapped shows as the overflow group (65534) and chown to it
+    fails with EINVAL (review round 2, N1): that is a host limit, reported as SKIP, not a crash."""
+    own = os.stat(path).st_gid
+    alt = sorted(set(g for g in os.getgroups() if g != own))
+    if not alt:
+        return None, "this user has no second group"
+    errors = []
+    for g in alt:
+        try:
+            os.chown(path, -1, g)
+            return g, None
+        except OSError as exc:
+            errors.append("chown to group %d: %s" % (g, os.strerror(exc.errno)))
+    return None, "no second group can be given to a file here (%s)" % "; ".join(errors)
+
+
+# W15 group kept (needs a second group of this user that chown accepts).
 d, p = fresh(FM)
-alt = [g for g in os.getgroups() if g != os.stat(p).st_gid]
-if not alt:
-    skip("W15 group kept: this user has no second group")
+g, why = chown_alt_group(p)
+if g is None:
+    skip("W15 group kept: %s" % why)
 else:
-    os.chown(p, -1, alt[0])
     ino = ino_of(p)
     s = read_doc(p)
     r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
-    emit(r is None and os.stat(p).st_gid == alt[0] and ino_of(p) != ino,
-         "W15 group %d kept, replaced atomically (%s, now %d, new inode %s)" % (alt[0], r, os.stat(p).st_gid, ino_of(p) != ino))
+    emit(r is None and os.stat(p).st_gid == g and ino_of(p) != ino,
+         "W15 group %d kept, replaced atomically (%s, now %d, new inode %s)" % (g, r, os.stat(p).st_gid, ino_of(p) != ino))
 
 # W16 extended attribute kept.
 d, p = fresh(FM)
@@ -459,11 +502,11 @@ else:
 # W32 (review F-S2) set-group-ID with another group: an unprivileged chown that changes the group
 # clears set-group-ID, so the mode must be set after the group.
 d, p = fresh(FM)
-alt = [g for g in os.getgroups() if g != os.stat(p).st_gid]
-if not alt:
-    skip("W32 set-group-ID with another group: this user has no second group")
+g, why = chown_alt_group(p)
+if g is None:
+    skip("W32 set-group-ID with another group: %s" % why)
 else:
-    os.chown(p, -1, alt[0])
+    alt = [g]
     os.chmod(p, 0o2670)
     if stat.S_IMODE(os.stat(p).st_mode) != 0o2670:
         skip("W32 set-group-ID: the file system did not keep mode 2670 on the fixture")
@@ -576,7 +619,11 @@ def reset(path):
 d, a = fresh(FM, mode=0o640, name="a.md")
 b = os.path.join(d, "b.md")
 shutil.copyfile(a, b)
-alt = [g for g in os.getgroups() if g != os.getgid()]
+g40, why40 = chown_alt_group(b)
+os.chown(b, -1, os.getgid())
+alt = [] if g40 is None else [g40]
+if g40 is None:
+    skip("W40 group case: %s (the other W40 cases still run)" % why40)
 cases = [("equal files (control)", lambda: None, True),
          ("set-group-ID bit", lambda: os.chmod(b, 0o2640), False),
          ("permission bits", lambda: os.chmod(b, 0o600), False),
@@ -599,6 +646,34 @@ for name, change, want_equal in cases:
         problems.append("%s: compared %s" % (name, "unequal" if want_equal else "EQUAL"))
 emit(not problems, "W40 _metadata detects each single difference and passes the equal control (%d cases) (%s)"
      % (len(cases), "; ".join(problems) or "ok"))
+
+# W41 (review round 2, R2-1) an inode flag the temp file INHERITS from its directory and the target
+# does not have (chattr +d on the directory, not on the document): the flag copy must REMOVE it, so
+# the document is replaced atomically without the flag. Control needle (§11.4.199): a new file made
+# in that directory does carry the flag. A copy that only adds the target's flags leaves it on the
+# temp file; with the equality check the writer then falls back to in place (same inode, so this
+# check fails on the inode), without it the document gains the flag.
+d, p = fresh(FM)
+if shutil.which("chattr") is None or shutil.which("lsattr") is None:
+    skip("W41 inherited inode flag: chattr/lsattr not installed")
+elif subprocess.run(["chattr", "+d", d], capture_output=True).returncode != 0 or "d" not in (lsattr(d) or ""):
+    skip("W41 inherited inode flag: chattr +d on a directory not supported on this file system")
+else:
+    probe = probe_file(d)
+    inherited = "d" in (lsattr(probe) or "")
+    os.unlink(probe)
+    before = lsattr(p)
+    if not inherited:
+        emit(False, "W41 inherited inode flag: precondition not reached (a new file in the +d directory did not get the flag)")
+    elif "d" in (before or ""):
+        emit(False, "W41 inherited inode flag: precondition not reached (the target already carries the flag: %s)" % before)
+    else:
+        ino = ino_of(p)
+        s = read_doc(p)
+        r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+        emit(r is None and lsattr(p) == before and ino_of(p) != ino and os.listdir(d) == ["doc.md"],
+             "W41 directory flag nodump inherited by the temp file is removed: flags unchanged, replaced atomically"
+             " (%s, %s -> %s, new inode %s)" % (r, before, lsattr(p), ino_of(p) != ino))
 
 # Child runs: a fresh interpreter with a resource limit or a different TMPDIR.
 CHILD = r'''
@@ -665,6 +740,34 @@ else:
         emit(out == "WROTE" and ino_of(p) == ino and got == b"keep" and os.listdir(d) == ["doc.md"],
              "W39 metadata copy fails (fault injected by the test hook): in-place fallback, inode and xattr kept,"
              " no temp file (%s, %r, %s)" % (out, got, sorted(os.listdir(d))))
+
+# W42 (review round 2, R2-1) the metadata copy COMPLETES without an error but leaves the temp file
+# unequal: the test hook sets user.stray on the temp file at its fchmod (see the header; made by
+# the test, not by the kernel). Only the equality check can see it, so the writer must fall back
+# to the in-place write: same inode, the target has no user.stray, no temp file. The hook's flag
+# proves that the stray attribute was set (§11.4.199).
+d, p = fresh(BIG)
+try:
+    os.setxattr(p, "user.fmw", b"probe")
+    os.removexattr(p, "user.fmw")
+    has_xattr = True
+except OSError:
+    has_xattr = False
+if not has_xattr:
+    skip("W42 stray attribute after the copy: user xattrs not supported here")
+else:
+    ino = ino_of(p)
+    flag = os.path.join(work, "stray.%d" % n[0])
+    out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_STRAY_FLAG=flag))
+    names = os.listxattr(p)
+    if not os.path.exists(flag):
+        emit(False, "W42 stray attribute after the copy: the hook never fired (precondition not reached) (%s)" % out)
+    else:
+        emit(out == "WROTE" and ino_of(p) == ino and "user.stray" not in names and os.listdir(d) == ["doc.md"]
+             and b"**Revision:** 1" in rb(p),
+             "W42 temp file unequal after a complete copy (stray xattr set by the test hook): in-place fallback,"
+             " same inode, no stray attribute, no temp file (%s, same inode %s, xattrs %s, %s)"
+             % (out, ino_of(p) == ino, names, sorted(os.listdir(d))))
 
 # W21 in-place path (hard-linked document) restores the old bytes when the write fails.
 d, p = fresh(BIG)

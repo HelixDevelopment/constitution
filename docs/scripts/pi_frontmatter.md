@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T12:00:00Z |
+| Last modified | 2026-12-09T10:06:23Z |
 | Status | active |
 
 ## Table of contents
@@ -158,8 +158,9 @@ What it does NOT guarantee (stated, not hidden):
   append-only) are compared, so the replace path cannot drop them; whether such a target is
   refused by the writability check or fails in the in-place write is UNCONFIRMED (setting those
   flags needs root, so no test makes such a file);
-- the "metadata cannot be made equal" fallback is tested with a failure the test injects (an
-  audit hook makes the temporary file's first `fsetxattr` fail, W39), because on this host
+- the "metadata cannot be made equal" fallback is tested with conditions the test makes (an
+  audit hook makes the temporary file's first `fsetxattr` fail, W39, or sets a stray extended
+  attribute on it after the copy, W42), because on this host
   every property a user can give the target can also be given to the temporary file;
 - a document in a read-only directory is written in place (not atomic, see above). Before this
   writer, `doc_revision_bump.sh` refused such a document; it now bumps it;
@@ -201,14 +202,21 @@ concurrent edit (made by an audit hook inside the real tool run, at the moment t
 the file) including a same-length edit on both write paths (W35, W36), hard links, a shorter
 in-place write (W37), symlinks, mode, set-group-ID with another group (W32), group, extended
 attributes, ACLs, a directory default ACL (W31, and through the scaffold and the bump, T10), an
-inode flag (W33), read-only files, a read-only directory (W38), the equal-metadata check itself
-(W40) and its fallback (W39), a write that fails with `EFBIG` (`ulimit -f`), the fsync calls
+inode flag (W33), an inode flag the temporary file inherits from its directory and the
+document lacks, which the flag copy must remove (W41), read-only files, a read-only directory
+(W38), the metadata comparison function `_metadata()` on real files (W40; it does not exercise
+the call that compares the temporary file with the target), the fallback when a metadata copy
+raises (W39, the exception path) and when the copy completes but the comparison of the temporary
+file with the target finds a difference (W42, the equality-check path), a write that fails with `EFBIG` (`ulimit -f`), the fsync calls
 (counted with `strace`), the `--commit` command line, the bump run through a symlink (T11), and
 each of the three tools run end to end. A library battery that stops early fails `WEND`. Its
 paired mutants are in `tests/testing/test_pi_frontmatter_writer.mutants`; each row names the
 checks that must catch it (`expect`), a kill counts only when one of them fails and only after an
-unmutated copy (the identity control) passed every battery, and the two mutants this host cannot
-kill are recorded with their reason (`equivalent`).
+unmutated copy (the identity control) passed every battery, and the mutants this host cannot
+kill (RV8, RV9, RM7, RM8) are recorded with their reason (`equivalent`). A group check (W15,
+W32, the W40 group case) is SKIP, with the reason, when no second group of the user can be given
+to a file, as in a user namespace where an unmapped group shows as 65534 and `chown` to it fails
+with `EINVAL`.
 
 ## Related scripts
 
