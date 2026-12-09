@@ -633,6 +633,7 @@ export const ROWS = [
     ["DIE4", "an invalid shallow value fails git's whole read", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tshallow = zz\n', "missing"],
     ["DIE5", "an invalid fetchRecurseSubmodules value fails git's whole read", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tfetchRecurseSubmodules = zz\n', "missing"],
     ["IGN", "an unknown ignore value is only a git warning: the path still maps", '[submodule "c"]\n\tpath = constitution\n\turl = x\n\tignore = zz\n', "legacy"],
+    ["CASE2", "quoted subsection names are case-sensitive: \"a\" and \"A\" are two submodules, so A's path does not move a's (reviewer mutant RV4, probe p8)", '[submodule "a"]\n\tpath = constitution\n\turl = x\n[submodule "A"]\n\tpath = y\n\turl = x\n', "legacy"],
   ].map(([id, why, raw, kind]) => ({
     id, why, oracle: "git",
     build: (B) => { repo(B); checkout(B, "constitution"); writeTriad(`${B}/constitution`, { index: false }); register(B, [{ raw }]); return { cwd: B } },
@@ -650,6 +651,17 @@ export const ROWS = [
     build: (B) => { repo(B); checkout(B, "constitution", "c"); writeTriad(`${B}/constitution`, { index: false }); register(B, ["constitution"]); git(["-C", `${B}/constitution`, "config", "core.worktree", B]); return { cwd: B } },
     expect: { kind: "missing", root: "." },
   },
+  // The same with NO gitlink at the binding's path (review r5: since NEW-C the gitlink of CW
+  // alone makes a slot, so CW no longer shows that the git-directory compare is needed; these
+  // rows keep mutant OW-GITDIR killed): only the git directory tells the two apart.
+  ...[
+    ["CW2", true, "a checkout with no gitlink, mapped in .gitmodules, whose core.worktree points at the anchor is not owned: same top, another git directory, no submodule slot (mutant OW-GITDIR)"],
+    ["CW3", false, "an unregistered repository whose core.worktree points at the anchor is not owned: same top, another git directory, no submodule slot (mutant OW-GITDIR)"],
+  ].map(([id, mapped, why]) => ({
+    id, why, oracle: "git",
+    build: (B) => { repo(B); checkout(B, "constitution", "c", { gitlink: false }); writeTriad(`${B}/constitution`, { index: false }); if (mapped) register(B, ["constitution"]); git(["-C", `${B}/constitution`, "config", "core.worktree", B]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  })),
   // core.worktree in the binding's parent: git names the anchor's work tree from there, but
   // through another git directory, so the anchor repository does not register the binding.
   {
@@ -667,6 +679,90 @@ export const ROWS = [
     build: (B) => { repo(B); checkout(B, "constitution", "c", { gitlink: false }); writeTriad(`${B}/constitution`, { index: false }); register(B, ["constitution"]); fs.writeFileSync(`${B}/blob`, "x\n"); const sha = git(["-C", B, "hash-object", "-w", "blob"]).trim(); fs.unlinkSync(`${B}/blob`); git(["-C", B, "update-index", "--add", "--cacheinfo", `${mode},${sha},constitution`]); return { cwd: B } },
     expect: { kind: "missing", root: "." },
   })),
+  // Only the MODE field makes a gitlink: a regular-file entry whose PATH holds the text
+  // "160000 " is no gitlink (reviewer mutant RV11, `160000 ` accepted anywhere in the entry).
+  {
+    id: "GLM3", why: "a regular-file index entry at the registered path '160000 x/constitution' is not a gitlink although the entry holds '160000 ' (reviewer mutant RV11)", oracle: "git",
+    build: (B) => { const rel = "160000 x/constitution"; repo(B); checkout(B, rel, "c", { gitlink: false }); writeTriad(`${B}/${rel}`, { index: false }); register(B, [rel]); fs.writeFileSync(`${B}/blob`, "x\n"); const sha = git(["-C", B, "hash-object", "-w", "blob"]).trim(); fs.unlinkSync(`${B}/blob`); git(["-C", B, "update-index", "--add", "--cacheinfo", `100644,${sha},${rel}`]); return { cwd: `${B}/160000 x` } },
+    expect: { kind: "missing", root: "." },
+  },
+  // review r5 NEW-B (probe p1): an index entry's path is everything after its FIRST tab and is
+  // compared exactly. A gitlink at "<rel>/x<TAB><rel>" ends in a tab and the binding path but
+  // is no gitlink at <rel>; .gitmodules maps both paths. Reviewer mutants RV1 (the tab and
+  // path anywhere in the entry) and the original `endsWith` both bind here.
+  ...[
+    ["TAB1", "constitution"],
+    ["TAB2", "submodules/constitution"],
+  ].map(([id, rel]) => ({
+    id, why: `a nested clone at ${rel} with a gitlink only at '${rel}/x<TAB>${rel}' is not registered (review r5 NEW-B, p1; reviewer mutant RV1)`, oracle: "git",
+    build: (B) => { repo(B); checkout(B, rel, "c", { gitlink: false }); writeTriad(`${B}/${rel}`, { index: false }); gitlinkOnly(B, `${rel}/x\t${rel}`); register(B, [{ raw: `[submodule "c"]\n\tpath = ${rel}\n\turl = x\n[submodule "d"]\n\tpath = "${rel}/x\\t${rel}"\n\turl = y\n` }]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  })),
+  {
+    id: "TAB3", why: "a vendored constitution/ with a gitlink at 'constitution/x<TAB>constitution' below it: that gitlink is no submodule slot at constitution/, the binding is the anchor's content (review r5 NEW-B with NEW-C)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); gitlinkOnly(B, "constitution/x\tconstitution"); register(B, [{ raw: '[submodule "d"]\n\tpath = "constitution/x\\tconstitution"\n\turl = y\n' }]); return { cwd: B } },
+    expect: { kind: "legacy", root: "." },
+  },
+  // review r5 NEW-C (probes p9, p9b): a gitlink in the anchor's index at the binding path or
+  // at a directory between the anchor and the binding makes that path a submodule slot for
+  // git ("is in submodule '<slot>'"), checked out or not. A plain triad planted there is not
+  // the anchor's content. With the slot checked out (R64, D9) the binding was already refused.
+  ...[
+    ["SLOT1", "constitution", false],
+    ["SLOT2", "constitution", true],
+    ["SLOT3", "submodules/constitution", false],
+    ["SLOT4", "submodules/constitution", true],
+  ].map(([id, rel, mapped]) => ({
+    id, why: `a plain triad at ${rel} where the anchor's index holds a gitlink (an uninitialised submodule slot${mapped ? ", mapped in .gitmodules" : ", no mapping"}) is not owned (review r5 NEW-C, p9)`, oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/${rel}`, { index: false }); gitlinkOnly(B, rel); if (mapped) register(B, [rel]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  })),
+  {
+    id: "SLOT5", why: "D9 with the holder NOT checked out: submodules/ is a gitlink + mapping only and a triad is planted at submodules/constitution: not owned (review r5 NEW-C, p9b; checked-out control R64)", oracle: "git",
+    build: (B) => { repo(B); gitlinkOnly(B, "submodules"); register(B, ["submodules"]); writeTriad(`${B}/submodules/constitution`, { index: false }); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "SLOT6", why: "the binder app/ is itself an uninitialised submodule slot (gitlink + mapping): app/submodules/constitution is not owned, two levels below the slot (review r5 NEW-C)", oracle: "git",
+    build: (B) => { repo(B); gitlinkOnly(B, "app"); register(B, ["app"]); writeTriad(`${B}/app/submodules/constitution`, { index: false }); mk(`${B}/app/src`); return { cwd: `${B}/app/src` } },
+    expect: { kind: "missing", root: "." },
+  },
+  {
+    id: "SLOT7", why: "a gitlink BELOW a vendored constitution/ (constitution/inner) is no slot at constitution/: the binding is the anchor's content (review r5 NEW-C, exact slot compare)", oracle: "git",
+    build: (B) => { repo(B); writeTriad(`${B}/constitution`, { index: false }); gitlinkOnly(B, "constitution/inner"); register(B, ["constitution/inner"]); return { cwd: B } },
+    expect: { kind: "legacy", root: "." },
+  },
+  // review r5 NEW-C, absorbed anchor: the anchor is a submodule-style checkout whose git
+  // directory sets core.worktree to it. A binding whose .git (a gitfile, or a symlink) names
+  // that same git directory gets git's answer "top = the anchor, same git directory" from
+  // inside it, so only the slot check tells it from vendored content.
+  ...[
+    ["ABS1", "gitfile"],
+    ["ABS2", "symlink"],
+  ].map(([id, form]) => ({
+    id, why: `absorbed anchor; constitution/.git is a ${form} naming the anchor's git directory; gitlink + mapping at constitution: inside a submodule slot, not owned (review r5 NEW-C)`, oracle: "git",
+    build: (B) => {
+      mk(B)
+      git(["init", "-q", "--separate-git-dir", `${B}-gd`, B])
+      git(["--git-dir", `${B}-gd`, "config", "core.worktree", B])
+      writeTriad(`${B}/constitution`, { index: false })
+      if (form === "gitfile") fs.writeFileSync(`${B}/constitution/.git`, `gitdir: ${B}-gd\n`)
+      else fs.symlinkSync(`${B}-gd`, `${B}/constitution/.git`)
+      gitlinkOnly(B, "constitution")
+      register(B, ["constitution"])
+      return { cwd: B }
+    },
+    expect: { kind: "missing", root: "." },
+  })),
+  // review r5 NEW-E (probe p11): ownership asks git about the binding's PHYSICAL parent. Here
+  // constitution/ -> inner/x, inner/ is a nested repository and inner/x a clone the anchor's
+  // index holds a crafted gitlink (+ mapping) for. The physical parent inner/ is another
+  // repository, so nothing is owned; the spelled parent would be the anchor (reviewer mutant RV3).
+  {
+    id: "PHY1", why: "a binding symlinked to a clone inside a NESTED repository is not owned even with a crafted gitlink + mapping at its physical path (review r5 NEW-E, p11; reviewer mutant RV3)", oracle: "git",
+    build: (B) => { repo(B); repo(`${B}/inner`); repo(`${B}/inner/x`); writeTriad(`${B}/inner/x`, { index: false }); fs.symlinkSync("inner/x", `${B}/constitution`); gitlinkOnly(B, "inner/x"); register(B, ["inner/x"]); return { cwd: B } },
+    expect: { kind: "missing", root: "." },
+  },
   // A mapping counts only for the exact path: a mapped path that is a string prefix of the
   // binding path, its parent directory, or the path in another case registers nothing at the
   // binding (case: git init leaves core.ignorecase unset, so false, on a case-sensitive file

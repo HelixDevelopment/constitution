@@ -67,15 +67,25 @@ export function gitConfigPaths(file) {
 
 // Does G's index hold a gitlink at `rel`, and does git's submodule code map `rel` to a
 // submodule? Both are git facts; neither is the text of .gitmodules alone (review r3 F8).
+// The entry's path is everything after its FIRST tab and is compared exactly: a gitlink at
+// "rel/x<TAB>rel" is not a gitlink at "rel" (review r5 NEW-B).
 export function oracleGitlink(G, rel) {
   const ls = run(G, ["ls-files", "--stage", "-z", "--", `:(literal)${rel}`])
-  return ls.status === 0 && (ls.stdout || "").split("\0").some((e) => e.startsWith("160000 ") && e.endsWith(`\t${rel}`))
+  return ls.status === 0 && (ls.stdout || "").split("\0").some((e) => e.startsWith("160000 ") && e.includes("\t") && e.slice(e.indexOf("\t") + 1) === rel)
 }
 export function oracleMapped(G, rel) {
   return run(G, ["submodule--helper", "status", "--", `:(literal)${rel}`]).status === 0
 }
 export function oracleRegistered(G, rel) {
   return oracleGitlink(G, rel) && oracleMapped(G, rel)
+}
+// Does git treat `rel` as lying in a submodule slot of G (a gitlink of G's index at `rel`
+// or at a directory above it, checked out or not)? Asked the way `git add` asks it: the
+// dry run dies with "is in submodule '<slot>'" (review r5 NEW-C). The shipped code asks
+// `ls-files --stage` instead; this is a different question to git about the same fact.
+export function oracleInSubmoduleSlot(G, rel) {
+  const r = run(G, ["add", "--dry-run", "--", `:(literal)${rel}/Constitution.md`])
+  return /is in submodule '/.test(r.stderr || "")
 }
 
 // git's answer for `dir`: { top, gitDir } | { top: null } (no repository) |
@@ -97,8 +107,9 @@ export function gitTop(dir) { return gitRepo(dir) }
 // Ownership, asked of git (review r3 class: "the code's idea of which repository holds a
 // path, and of what that repository registers, differs from git's facts"):
 //   - git, inside the binding, names G with G's own git directory: part of G's work tree,
-//     owned (vendored). The same top with ANOTHER git directory is a repository whose
-//     core.worktree points at G: not owned;
+//     owned (vendored), unless `git add` says the path is in a submodule slot of G
+//     (oracleInSubmoduleSlot: a gitlink at or above it, review r5 NEW-C). The same top with
+//     ANOTHER git directory is a repository whose core.worktree points at G: not owned;
 //   - git names the binding itself: a repository of its own. Owned only when git, from
 //     the binding's PHYSICAL parent, names G with G's own git directory (no other
 //     repository in between) AND G registers the binding's physical path (gitlink +
@@ -123,7 +134,7 @@ export function oracleOwned(binding, G) {
   if (t.inGitDir || t.refused) return false
   if (G === null) return t.top === null
   const gGitDir = gitRepo(G).gitDir
-  if (t.top === G) return t.gitDir === gGitDir
+  if (t.top === G) return t.gitDir === gGitDir && !oracleInSubmoduleSlot(G, path.relative(G, real))
   if (t.top !== real) return false
   const par = gitRepo(path.dirname(real))
   if (par.top !== G || par.gitDir !== gGitDir) return false

@@ -264,12 +264,27 @@ fs.mkdirSync(W)
 const lexists = (p) => { try { fs.lstatSync(p); return true } catch { return false } }
 const realOrNull = (p) => { try { return fs.realpathSync(p) } catch { return null } }
 const FORMS = Object.keys(INVALID_GIT)
-const KINDS = ["vendored", "own-registered", "own-registered-nogitlink", "own-registered-badname", "own-registered-nulname", "own-unregistered", "own-bare", "own-core-worktree", "sym-inside", "sym-outside", "sym-gitdir", "sym-bare", "sym-registered", "sym-unregistered-repo", "sym-registered-lexical", "triad-dir-member", "self-canon"]
-const NEEDS_REPO = new Set(["own-registered", "own-registered-nogitlink", "own-registered-badname", "own-registered-nulname", "own-core-worktree", "sym-gitdir", "sym-registered", "sym-registered-lexical"])
+// review r5: tab-gitlink (NEW-B, p1: a gitlink only at "<rel>/x<TAB><rel>"), uninit-slot and
+// gitlink-below (NEW-C, p9: a gitlink at the binding with nothing checked out, or below it),
+// gitfile-to-anchor / dotgit-symlink-to-anchor (NEW-C: the binding's .git names the anchor's
+// own git directory; only under an absorbed anchor, see ABSORBED_KINDS).
+const KINDS = ["vendored", "own-registered", "own-registered-nogitlink", "own-registered-badname", "own-registered-nulname", "own-unregistered", "own-bare", "own-core-worktree", "sym-inside", "sym-outside", "sym-gitdir", "sym-bare", "sym-registered", "sym-unregistered-repo", "sym-registered-lexical", "triad-dir-member", "self-canon", "tab-gitlink", "uninit-slot", "gitlink-below"]
+const NEEDS_REPO = new Set(["own-registered", "own-registered-nogitlink", "own-registered-badname", "own-registered-nulname", "own-core-worktree", "sym-gitdir", "sym-registered", "sym-registered-lexical", "tab-gitlink", "uninit-slot", "gitlink-below", "gitfile-to-anchor", "dotgit-symlink-to-anchor"])
+// kinds that write a gitlink at or below the binding: git cannot hold one inside another
+// gitlink, so they never go below a registered or uninitialised submodules/ slot
+const GITLINK_KINDS = new Set(["tab-gitlink", "uninit-slot", "gitlink-below", "gitfile-to-anchor", "dotgit-symlink-to-anchor"])
+// absorbed anchor (review r5 NEW-C): the anchor's .git is a gitfile to a git directory whose
+// core.worktree names the anchor, as `git submodule absorbgitdirs` leaves a checkout. The
+// checkout() helper writes into <anchor>/.git/modules, so only these kinds are built there.
+const ABSORBED_KINDS = ["vendored", "tab-gitlink", "uninit-slot", "gitlink-below", "gitfile-to-anchor", "dotgit-symlink-to-anchor"]
+const ABSORBED_ONLY = new Set(["gitfile-to-anchor", "dotgit-symlink-to-anchor"])
+const isRepoAnchor = (a) => a === "repo" || a === "absorbed"
 // cwd-* wrappers spell the cwd through a symlink (G3, operator decision 2026-12-08: the walk
 // starts at the physical cwd): an alias of the anchor, a link from a directory outside any
 // repository, and `..` after a link (taken on the link's target, as chdir takes it).
-const CORE_WRAPPERS = ["none", "submodules-repo", "submodules-registered", "submodules-bare", "ceiling-at-anchor", "cwd-via-anchor-symlink", "cwd-link-from-outside", "cwd-dotdot-after-link", "binder-symlink", "binder-bare", "dubious", "env-gitdir"]
+// submodules-uninit (review r5 NEW-C, p9b): submodules/ is a gitlink + mapping with nothing
+// checked out (D9 with the holder not initialised).
+const CORE_WRAPPERS = ["none", "submodules-repo", "submodules-registered", "submodules-uninit", "submodules-bare", "ceiling-at-anchor", "cwd-via-anchor-symlink", "cwd-link-from-outside", "cwd-dotdot-after-link", "binder-symlink", "binder-bare", "dubious", "env-gitdir"]
 const POSITIONS = ["binding", "cwd", "binder", "submodules"]
 
 function buildLayout(B, { anchor, nested, layout, kind, wrapper }) {
@@ -277,6 +292,10 @@ function buildLayout(B, { anchor, nested, layout, kind, wrapper }) {
   fs.mkdirSync(scratch, { recursive: true })
   if (anchor === "repo") repo(B)
   else fs.mkdirSync(B, { recursive: true })
+  if (anchor === "absorbed") {
+    fixtureGit(["init", "-q", "--separate-git-dir", `${B}-gd`, B])
+    fixtureGit(["--git-dir", `${B}-gd`, "config", "core.worktree", B])
+  }
   const binderRel = nested ? "app" : ""
   if (wrapper === "binder-symlink") { fs.mkdirSync(path.join(B, "realapp")); fs.symlinkSync("realapp", path.join(B, "app")) }
   if (wrapper === "binder-bare") bare(path.join(B, "app"))
@@ -291,10 +310,12 @@ function buildLayout(B, { anchor, nested, layout, kind, wrapper }) {
   if (wrapper === "submodules-bare") bare(path.join(binder, "submodules"))
   const regs = []
   if (wrapper === "submodules-registered") { checkout(B, path.join(binderRel, "submodules"), "wrap"); regs.push(path.join(binderRel, "submodules")) }
+  if (wrapper === "submodules-uninit") { gitlinkOnly(B, path.join(binderRel, "submodules")); regs.push(path.join(binderRel, "submodules")) }
   fs.mkdirSync(path.dirname(binding), { recursive: true })
   const target = (dir) => fs.symlinkSync(dir, binding)
-  // git cannot hold a gitlink inside another gitlink: below a registered submodules/ checkout
-  const gitlink = wrapper !== "submodules-registered"
+  // git cannot hold a gitlink inside another gitlink: below a registered submodules/ slot
+  const gitlink = wrapper !== "submodules-registered" && wrapper !== "submodules-uninit"
+  const anchorGitDir = () => fixtureGit(["-C", B, "rev-parse", "--absolute-git-dir"]).trim()
   switch (kind) {
     case "vendored": writeTriad(binding, { index: false }); break
     case "own-registered": checkout(B, physFromB, "own", { gitlink }); writeTriad(binding, { index: false }); regs.push(physFromB); break
@@ -313,6 +334,11 @@ function buildLayout(B, { anchor, nested, layout, kind, wrapper }) {
     case "sym-registered-lexical": checkout(B, "vendor/canon", "vc"); writeTriad(path.join(B, "vendor/canon"), { index: false }); regs.push(fromB); target(path.join(B, "vendor/canon")); break
     case "triad-dir-member": fs.mkdirSync(path.join(binding, "CLAUDE.md"), { recursive: true }); fs.writeFileSync(path.join(binding, "Constitution.md"), "x\n"); fs.writeFileSync(path.join(binding, "AGENTS.md"), "x\n"); break
     case "self-canon": writeTriad(B, { index: true }); break
+    case "tab-gitlink": repo(binding); writeTriad(binding, { index: false }); gitlinkOnly(B, `${physFromB}/x\t${physFromB}`); regs.push({ raw: `[submodule "c"]\n\tpath = ${physFromB}\n\turl = x\n[submodule "d"]\n\tpath = "${physFromB}/x\\t${physFromB}"\n\turl = y\n` }); break
+    case "uninit-slot": writeTriad(binding, { index: false }); gitlinkOnly(B, physFromB); regs.push(physFromB); break
+    case "gitlink-below": writeTriad(binding, { index: false }); gitlinkOnly(B, path.join(physFromB, "inner")); regs.push(path.join(physFromB, "inner")); break
+    case "gitfile-to-anchor": writeTriad(binding, { index: false }); fs.writeFileSync(path.join(binding, ".git"), `gitdir: ${anchorGitDir()}\n`); gitlinkOnly(B, physFromB); regs.push(physFromB); break
+    case "dotgit-symlink-to-anchor": writeTriad(binding, { index: false }); fs.symlinkSync(anchorGitDir(), path.join(binding, ".git")); gitlinkOnly(B, physFromB); regs.push(physFromB); break
   }
   if (regs.length > 0) register(B, regs)
   if (kind === "own-core-worktree") fixtureGit(["-C", binding, "config", "core.worktree", B])
@@ -347,7 +373,10 @@ function declaredClass(c) {
 // where a full product would multiply the run time (each case builds real repositories).
 const cases = []
 const fits = (c) => {
-  if (c.anchor !== "repo" && NEEDS_REPO.has(c.kind)) return false
+  if (!isRepoAnchor(c.anchor) && NEEDS_REPO.has(c.kind)) return false
+  if (c.anchor === "absorbed" && (!ABSORBED_KINDS.includes(c.kind) || c.wrapper !== "none")) return false
+  if (c.anchor !== "absorbed" && ABSORBED_ONLY.has(c.kind)) return false
+  if (GITLINK_KINDS.has(c.kind) && (c.wrapper === "submodules-registered" || c.wrapper === "submodules-uninit")) return false
   if (c.layout === "legacy" && /^submodules-/.test(c.wrapper)) return false
   if (!c.nested && /^binder-/.test(c.wrapper)) return false
   if (c.kind === "self-canon" && (c.layout === "submodule" || /^(submodules|binding)-/.test(c.wrapper))) return false
@@ -364,13 +393,15 @@ for (const kind of ["vendored", "own-registered", "own-unregistered", "sym-insid
   const d = draw({ anchor: "repo", kind, wrapper: `${pos}-invalid-${form}` })
   if (d) cases.push(d)
 }
+// absorbed anchor (review r5 NEW-C): every absorbed kind, every nested x layout
+for (const kind of ABSORBED_KINDS) for (const nested of [false, true]) for (const layout of ["submodule", "legacy"]) cases.push({ anchor: "absorbed", nested, layout, kind, wrapper: "none" })
 // no anchor repository: none, or an invalid .git at the anchor position (git skips or refuses it)
 for (const anchor of ["none", ...FORMS.map((f) => `invalid-${f}`)]) for (const kind of ["vendored", "own-unregistered", "own-bare", "sym-inside", "sym-outside", "triad-dir-member", "self-canon"]) for (const layout of ["submodule", "legacy"]) {
   const c = { anchor, nested: false, layout, kind, wrapper: "none" }
   if (fits(c)) cases.push(c)
 }
 
-const lstat = { cases: 0, agree: 0, declared: {}, bound: 0, refused: 0, relative: 0, viaLink: 0, viaLinkBound: 0 }
+const lstat = { cases: 0, agree: 0, declared: {}, bound: 0, refused: 0, relative: 0, viaLink: 0, viaLinkBound: 0, r5: {}, r5Bound: 0 }
 let n = 0
 for (const c of cases) {
   if (!fits(c)) continue
@@ -391,6 +422,8 @@ for (const c of cases) {
     for (const k of Object.keys(env)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] }
   }
   lstat.cases++
+  // review r5 axes: count the executed cases per new kind / wrapper / anchor (blindness check below)
+  for (const k of [GITLINK_KINDS.has(c.kind) ? c.kind : null, c.wrapper === "submodules-uninit" ? c.wrapper : null, c.anchor === "absorbed" ? c.anchor : null]) if (k) lstat.r5[k] = (lstat.r5[k] || 0) + 1
   // relative cwd (out of scope, SPEC 5.3.1): never resolved against the process cwd
   lstat.relative++
   if (dRel.state !== "missing" || dRel.root !== relCwd) fail(`B/RELATIVE-CWD ${id} :: ${relCwd} -> ${dRel.state} @ ${dRel.root}`)
@@ -402,7 +435,7 @@ for (const c of cases) {
     if (shippedKind !== "missing") fail(`B/FALSE-BOUND (git refuses) ${id} :: ${tag}: ${o.refused.split("\n")[0]}`)
     continue
   }
-  if (o.kind !== "missing") lstat.bound++
+  if (o.kind !== "missing") { lstat.bound++; if (GITLINK_KINDS.has(c.kind) || c.wrapper === "submodules-uninit" || c.anchor === "absorbed") lstat.r5Bound++ }
   if (shippedKind === o.kind && d.root === o.root) { lstat.agree++; continue }
   if (shippedKind !== "missing") { fail(`B/FALSE-BOUND ${id} :: ${tag}`); continue }
   const cls = declaredClass(c)
@@ -410,10 +443,15 @@ for (const c of cases) {
   lstat.declared[cls] = (lstat.declared[cls] || 0) + 1
   console.log(`SAFE ${id} :: ${cls} :: ${tag}`)
 }
+console.log(`B/review-r5 axes: ${JSON.stringify(lstat.r5)}, ${lstat.r5Bound} bound by git`)
 console.log(`B/layouts: ${lstat.cases} cases (${cases.length} generated), ${lstat.agree} agree, ${lstat.bound} bound by git, ${lstat.refused} refused by git, ${lstat.viaLink} cwd spelled through a link (${lstat.viaLinkBound} bound by git), ${lstat.relative} relative-cwd checks, declared safe ${JSON.stringify(lstat.declared)}`)
 assert.ok(lstat.bound > 50 && lstat.bound < lstat.cases - 50, `layout corpus blind: git binds ${lstat.bound}/${lstat.cases}`)
 assert.ok(lstat.refused > 10 && lstat.refused < lstat.cases / 2, `layout corpus blind to refusals: git refused ${lstat.refused}/${lstat.cases}`)
 assert.ok(lstat.viaLinkBound > 10 && lstat.viaLinkBound < lstat.viaLink, `G3 corpus blind: ${lstat.viaLinkBound}/${lstat.viaLink} link-spelled cwds bound by git`)
+// review r5: every new axis really ran, and the new kinds are not all one-sided (gitlink-below
+// binds, the slot and tab kinds do not)
+for (const k of [...GITLINK_KINDS, "submodules-uninit", "absorbed"]) assert.ok((lstat.r5[k] || 0) >= 4, `review r5 axis ${k} blind: ${lstat.r5[k] || 0} cases`)
+assert.ok(lstat.r5Bound > 4 && lstat.r5Bound < Object.values(lstat.r5).reduce((x, y) => x + y, 0) - 4, `review r5 axes one-sided: git binds ${lstat.r5Bound}`)
 for (const k of Object.keys(lstat.declared)) assert.ok(DECLARED[k], `undeclared class ${k}`)
 
 const total = a1.cases + a1f.cases + a2.cases + a2f.cases + lstat.cases

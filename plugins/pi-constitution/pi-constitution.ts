@@ -148,6 +148,11 @@ async function detectGitAnchor(origin, io) {
 // the two discovery inputs of the contract (SPEC 5.3.1) and drops every other GIT_*
 // variable (GIT_DIR, GIT_WORK_TREE, GIT_CONFIG_* and the rest would redirect discovery);
 // LC_ALL=C (and no LANGUAGE) pins the message the "no repository" test below reads.
+// GIT_NO_LAZY_FETCH=1 (review r5 NEW-A): on a partial clone, an object that
+// `rev-parse HEAD^{commit}` reads, or a tree `ls-files` needs to expand a sparse index,
+// would otherwise be fetched from the promisor remote, and that fetch runs the command
+// the repository's config names (remote.<name>.uploadpack and the like). git 2.44 and
+// later honour the variable; an older git ignores it (SPEC 5.3.3, known limits).
 const DETECT_GIT_ENV_KEEP = ["GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"]
 function detectGitEnv(env) {
   const out = {}
@@ -157,6 +162,7 @@ function detectGitEnv(env) {
     out[k] = env[k]
   }
   out.LC_ALL = "C"
+  out.GIT_NO_LAZY_FETCH = "1"
   return out
 }
 
@@ -390,15 +396,48 @@ function detectBelow(real, base) {
 // binding, must answer with a repository R:
 //   vendored  : R's root is the anchor and R's git directory is Hg (the same top with
 //               another git directory is a repository whose core.worktree points at
-//               the anchor: not owned);
+//               the anchor: not owned), and the anchor's index holds no gitlink at the
+//               binding's path or at a directory between the anchor and the binding
+//               (detectInGitlinkSlot: git treats such a path as a submodule slot);
 //   submodule : R's root is the binding itself, git run in the binding's PARENT names the
 //               anchor with Hg (no repository in between), the anchor's index holds a
-//               gitlink (mode 160000) at the binding's path, and git's submodule code maps
-//               that path (detectSubmodulePathMap of the work-tree .gitmodules).
+//               gitlink (mode 160000) at exactly the binding's path (detectGitlinkPaths),
+//               and git's submodule code maps that path (detectSubmodulePathMap of the
+//               work-tree .gitmodules).
 // Anything else is not owned: another repository holds it (a nested clone, or a
 // registered submodule that vendors a copy: D9), git says "no repository" or refuses, or
 // git is unavailable (fail toward missing). With no anchor there is no work tree: owned
 // only when the binding lies inside its binder directory and git finds no repository.
+
+// The paths of the gitlinks (mode 160000) in `git ls-files --stage -z` output. An entry
+// is "<mode> <object> <stage>\t<path>" and only the path can hold a TAB, so the path is
+// everything after the FIRST tab (review r5 NEW-B: a suffix test let a gitlink at
+// "constitution/x\tconstitution" count as a gitlink at "constitution").
+function detectGitlinkPaths(stdout) {
+  const out = []
+  for (const e of stdout.split("\0")) {
+    const tab = e.indexOf("\t")
+    if (e.indexOf("160000 ") === 0 && tab >= 0) out.push(e.slice(tab + 1))
+  }
+  return out
+}
+
+// Review r5 NEW-C: git treats a path at or below a gitlink of the anchor's index as a
+// submodule slot ("is in submodule"), whether the submodule is checked out or not. With
+// nothing checked out there, git run in the binding still names the anchor, so the
+// vendored test also asks the index: a gitlink at the binding's path or at a directory
+// between the anchor and the binding (an uninitialised holder: D9) means the files are
+// not the anchor's content. One `ls-files` over every such path, compared exactly (a
+// pathspec below the slot alone is not enough: git does not check its parents then).
+// An answer git cannot give counts as a slot (fail toward missing).
+async function detectInGitlinkSlot(anchor, below, io) {
+  const segs = below.split("/")
+  const slots = segs.map((_, i) => segs.slice(0, i + 1).join("/"))
+  const r = await detectGit(anchor, ["ls-files", "--stage", "-z", "--full-name", "--", ...slots.map((p) => `:(literal)${p}`)], io)
+  if (r === null || r.code !== 0) return true
+  return detectGitlinkPaths(r.stdout).some((p) => slots.includes(p))
+}
+
 async function detectOwned(binding, anchor, io) {
   const real = await io.realPath(binding)
   if (typeof real !== "string") return false
@@ -414,12 +453,12 @@ async function detectOwned(binding, anchor, io) {
   if (!detectIsRepo(host) || host.top !== anchor) return false
   const own = await detectGitRepo(real, io)
   if (!detectIsRepo(own)) return false
-  if (own.top === anchor) return own.gitDir === host.gitDir
+  if (own.top === anchor) return own.gitDir === host.gitDir && !(await detectInGitlinkSlot(anchor, below, io))
   if (own.top !== real) return false
   const par = await detectGitRepo(detectParent(real), io)
   if (!detectIsRepo(par) || par.top !== anchor || par.gitDir !== host.gitDir) return false
   const ls = await detectGit(anchor, ["ls-files", "--stage", "-z", "--full-name", "--", `:(literal)${below}`], io)
-  if (ls === null || ls.code !== 0 || !ls.stdout.split("\0").some((e) => e.indexOf("160000 ") === 0 && e.endsWith(`\t${below}`))) return false
+  if (ls === null || ls.code !== 0 || !detectGitlinkPaths(ls.stdout).includes(below)) return false
   const map = detectSubmodulePathMap(await io.readText(detectJoin(anchor, ".gitmodules")))
   return map !== null && map.has(below)
 }

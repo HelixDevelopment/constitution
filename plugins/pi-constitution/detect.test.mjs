@@ -805,23 +805,27 @@ await record("k2/audit-uses-bound-head: auditConstitution reads the bound HEAD o
 // k3: the environment git is run with. Every GIT_* variable could redirect discovery
 //     (GIT_DIR, GIT_WORK_TREE, GIT_CONFIG_*: review r3 G8); only the two discovery inputs
 //     of the contract survive. LC_ALL=C pins the messages the "no repository" test reads.
-await record("k3/git-env: detectGitEnv keeps only the two discovery GIT_* inputs, drops LANGUAGE, pins LC_ALL=C", async () => {
+//     GIT_NO_LAZY_FETCH=1 is set by the seam itself (review r5 NEW-A, k16/k17): an
+//     inherited value, "0" included, never survives.
+await record("k3/git-env: detectGitEnv keeps only the two discovery GIT_* inputs, drops LANGUAGE, pins LC_ALL=C and GIT_NO_LAZY_FETCH=1", async () => {
   const ge = need(detectGitEnv, "detectGitEnv")
   const input = {
     PATH: "/bin", HOME: "/h", LANG: "fr_FR.UTF-8", LC_ALL: "fr_FR.UTF-8", LANGUAGE: "fr",
     GIT_DIR: "/x/.git", GIT_WORK_TREE: "/x", GIT_INDEX_FILE: "/x/i", GIT_COMMON_DIR: "/x/.git",
     GIT_CONFIG_PARAMETERS: "'core.worktree=/x'", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.worktree", GIT_CONFIG_VALUE_0: "/x",
     GIT_CONFIG_GLOBAL: "/x/g", GIT_OPTIONAL_LOCKS: "0", GIT_TEST_ASSUME_DIFFERENT_OWNER: "1",
-    GIT_CEILING_DIRECTORIES: "/c", GIT_DISCOVERY_ACROSS_FILESYSTEM: "1",
+    GIT_CEILING_DIRECTORIES: "/c", GIT_DISCOVERY_ACROSS_FILESYSTEM: "1", GIT_NO_LAZY_FETCH: "0",
   }
   const out = ge(input)
-  assert.deepEqual(Object.keys(out).sort(), ["GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM", "HOME", "LANG", "LC_ALL", "PATH"])
+  assert.deepEqual(Object.keys(out).sort(), ["GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM", "GIT_NO_LAZY_FETCH", "HOME", "LANG", "LC_ALL", "PATH"])
   assert.equal(out.LC_ALL, "C")
+  assert.equal(out.GIT_NO_LAZY_FETCH, "1", "an inherited GIT_NO_LAZY_FETCH=0 survived")
   assert.equal(out.GIT_CEILING_DIRECTORIES, "/c")
   assert.equal(out.PATH, "/bin")
   assert.equal(input.GIT_DIR, "/x/.git", "the input object was modified")
-  assert.deepEqual(ge(undefined), { LC_ALL: "C" })
-  assert.deepEqual(ge(null), { LC_ALL: "C" })
+  assert.equal(input.GIT_NO_LAZY_FETCH, "0", "the input object was modified")
+  assert.deepEqual(ge(undefined), { LC_ALL: "C", GIT_NO_LAZY_FETCH: "1" })
+  assert.deepEqual(ge(null), { LC_ALL: "C", GIT_NO_LAZY_FETCH: "1" })
 })
 
 // k4 (review r3 F6): a relative cwd is out of scope. No walk and no probe: the state is
@@ -975,6 +979,118 @@ await record("k9/no-config-command: detection never runs the anchor's core.fsmon
   const d = await detectConstitution(A, io)
   assert.equal(d.state, `legacy:${b}`, `control needle: the registered binding binds (got ${d.state})`)
   assert.equal(fs.existsSync(mark), false, "detection ran the repository's core.fsmonitor hook")
+})
+
+// k16/k17 (review r5 NEW-A, probes p5 and p6): on a partial clone, an object git needs and
+//     does not have is fetched from the promisor remote, and that fetch runs the command the
+//     repository's config names (remote.<name>.uploadpack). The seam sets GIT_NO_LAZY_FETCH=1.
+//     The remote is a nonexistent LOCAL path and the command a local stub that only writes a
+//     marker and exits 1: no network. Each row first shows (control needle) that the same git
+//     question asked without the variable DOES run the stub.
+const promisorRemote = (A, id) => {
+  const mark = path.join(tmp, `${id}-MARK`)
+  const stub = path.join(tmp, `${id}-uploadpack.sh`)
+  fs.writeFileSync(stub, `#!/bin/sh\necho ran >> "${mark}"\nexit 1\n`, { mode: 0o755 })
+  for (const [k, v] of [["remote.origin.url", path.join(tmp, `${id}-no-such-remote`)], ["remote.origin.promisor", "true"], ["remote.origin.uploadpack", stub], ["extensions.partialClone", "origin"]]) {
+    execFileSync("git", ["-C", A, "config", k, v], { stdio: "ignore" })
+  }
+  return mark
+}
+const lazyEnv = () => { const e = { ...process.env }; delete e.GIT_NO_LAZY_FETCH; return e }
+const removeObject = (A, sha) => fs.rmSync(path.join(A, ".git", "objects", sha.slice(0, 2), sha.slice(2)))
+
+await record("k16/no-lazy-fetch-head: detectBoundHead never runs a promisor remote's configured command (p5)", async () => {
+  const bound = need(detectBoundHead, "detectBoundHead")
+  const A = path.join(tmp, "k16-anchor")
+  const b = path.join(A, "constitution")
+  fs.mkdirSync(A, { recursive: true })
+  gitInit(A)
+  writeTriad(b)
+  commitAll(A)
+  const mark = promisorRemote(A, "k16")
+  removeObject(A, gitOut(A, ["rev-parse", "HEAD"]))
+  spawnSync("git", ["-C", b, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { stdio: "ignore", env: lazyEnv() })
+  assert.equal(fs.existsSync(mark), true, "control needle: a lazy fetch of the missing HEAD commit runs the configured uploadpack")
+  fs.rmSync(mark)
+  const d = await detectConstitution(A, io)
+  assert.equal(d.state, `legacy:${b}`, `control needle: the vendored binding binds (got ${d.state})`)
+  assert.equal(fs.existsSync(mark), false, "detectConstitution ran the promisor remote's uploadpack")
+  assert.equal(await bound(b, io), null, "a HEAD commit that is not in the object store is no bound HEAD")
+  assert.equal(fs.existsSync(mark), false, "detectBoundHead ran the promisor remote's uploadpack")
+})
+
+await record("k17/no-lazy-fetch-sparse: the gitlink and slot checks never run a promisor remote's configured command (p6)", async () => {
+  const notes = []
+  for (const kind of ["registered", "vendored"]) {
+    const A = path.join(tmp, `k17-${kind}`)
+    const b = path.join(A, "constitution")
+    fs.mkdirSync(A, { recursive: true })
+    gitInit(A)
+    writeTriad(b)
+    if (kind === "registered") {
+      gitInit(b)
+      commitAll(b)
+      execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${gitOut(b, ["rev-parse", "HEAD"])},constitution`], { stdio: "ignore" })
+      fs.writeFileSync(path.join(A, ".gitmodules"), '[submodule "constitution"]\n\tpath = constitution\n\turl = ./constitution\n')
+    }
+    for (const d of ["other", "src"]) { fs.mkdirSync(path.join(A, d)); fs.writeFileSync(path.join(A, d, "f"), `${d}\n`) }
+    commitAll(A)
+    execFileSync("git", ["-C", A, "sparse-checkout", "init", "--cone", "--sparse-index"], { stdio: "ignore" })
+    execFileSync("git", ["-C", A, "sparse-checkout", "set", "src", ...(kind === "vendored" ? ["constitution"] : [])], { stdio: "ignore" })
+    const mark = promisorRemote(A, `k17-${kind}`)
+    const sparseDir = gitOut(A, ["ls-files", "--stage", "--sparse"]).split("\n").find((l) => l.endsWith("\tother/"))
+    assert.ok(sparseDir && /^040000 /.test(sparseDir), `control needle: the sparse index holds other/ as one tree entry (${kind}: ${sparseDir})`)
+    removeObject(A, sparseDir.split(/\s+/)[1])
+    spawnSync("git", ["-C", A, "ls-files", "--stage", "-z", "--", ":(literal)constitution"], { stdio: "ignore", env: lazyEnv() })
+    assert.equal(fs.existsSync(mark), true, `control needle: expanding the sparse index lazily fetches the missing tree and runs the configured uploadpack (${kind})`)
+    fs.rmSync(mark)
+    const d = await detectConstitution(path.join(A, "src"), io)
+    assert.equal(fs.existsSync(mark), false, `detection ran the promisor remote's uploadpack (${kind})`)
+    assert.equal(d.state, `legacy:${b}`, `the ${kind} binding still binds (got ${d.state})`)
+    notes.push(kind)
+  }
+  return notes.join(", ")
+})
+
+// k18 (review r5 NEW-C, fail closed): the vendored rule now asks the anchor's index whether
+//     the binding lies in a submodule slot. An index git cannot read gives no answer, so the
+//     binding is not owned (missing), never bound on an unanswered question (SPEC 5.3.3,
+//     known limits). Control: the same tree with its index intact binds.
+await record("k18/slot-check-fails-closed: an anchor index git cannot read leaves a vendored binding unowned", async () => {
+  const A = path.join(tmp, "k18-anchor")
+  const b = path.join(A, "constitution")
+  fs.mkdirSync(A, { recursive: true })
+  gitInit(A)
+  writeTriad(b)
+  commitAll(A)
+  const before = await detectConstitution(A, io)
+  assert.equal(before.state, `legacy:${b}`, `control needle: the vendored binding binds with a readable index (got ${before.state})`)
+  fs.writeFileSync(path.join(A, ".git", "index"), "not an index\n")
+  const ls = spawnSync("git", ["-C", A, "ls-files", "--stage"], { encoding: "utf8" })
+  assert.notEqual(ls.status, 0, "control needle: git cannot read the damaged index")
+  assert.equal(spawnSync("git", ["-C", b, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).stdout.trim(), A, "control needle: git still names the anchor from inside the binding")
+  const d = await detectConstitution(A, io)
+  assert.equal(d.state, "missing", `an unreadable anchor index bound the vendored binding (got ${d.state})`)
+})
+
+// k19 (review r5 TI-1, reviewer mutant RV8): a consumer git root holding its own root triad
+//     (no constitution_index.yaml) is self only when at least 500 lines of Constitution.md
+//     cite a `§11.4.` anchor (the canonical corpus of SPEC 5.3.3 item 7). The literal 500 is
+//     pinned here, not DETECT_ANCHOR_MIN: a test that reads the constant moves with it.
+await record("k19/canon-corpus-threshold: 1, 12 or 499 anchor lines without an index are not self, 500 are", async () => {
+  const got = []
+  for (const n of [1, 12, 499, 500]) {
+    const C = path.join(tmp, `k19-${n}`)
+    fs.mkdirSync(C, { recursive: true })
+    gitInit(C)
+    fs.writeFileSync(path.join(C, "Constitution.md"), `# Consumer project\n${Array.from({ length: n }, (_, i) => `- see §11.4.${i + 1}\n`).join("")}`)
+    for (const f of ["CLAUDE.md", "AGENTS.md"]) fs.writeFileSync(path.join(C, f), `# ${f}\n`)
+    assert.equal(await io.countMatchedLines(path.join(C, "Constitution.md"), "§11.4."), n, `control needle: the counter sees ${n} anchor lines`)
+    const d = await detectConstitution(C, io)
+    got.push(`${n}=${d.state}`)
+    assert.equal(d.state, n >= 500 ? "self" : "missing", `${n} anchor lines without an index`)
+  }
+  return got.join(" ")
 })
 
 // k10 (round-4 differential B/binder-bare): git, run in the session cwd itself, may refuse
