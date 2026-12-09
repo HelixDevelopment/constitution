@@ -645,7 +645,7 @@ def launch_prefix(tdir: pathlib.Path, cwd: str, env: dict, binds=(), real_claude
             or not J._same_file(str(jail[0]), bw)):
         _close_fd(fd)
         raise D20Blind("BLIND: the jail builder returned no jail: nothing launched (m5-4)")
-    probs = J.check_argv(jail, tb, rc_src is not None, scratch=SCRATCH, project=PROJ)
+    probs = J.check_argv(jail, tb, rc_src, scratch=SCRATCH, project=PROJ)
     if probs:
         _close_fd(fd)
         raise D20Blind("BLIND: the jail argv fails the structural check: " + "; ".join(probs)[:300])
@@ -860,15 +860,17 @@ KILL_DRAIN_S = 15.0
 HARNESS_DRAIN_MARK = "D20-HARNESS-DRAIN-TIMEOUT"
 
 
-def _drain_after_kill(p, grace: float = KILL_DRAIN_S) -> tuple[str, str]:
-    """Kill the jail (_kill_jail) and drain its pipes within `grace` seconds.  -> (stdout, stderr); when the pipes do not
-    close in time: ("", text carrying HARNESS_DRAIN_MARK) - the output is lost, never waited for without bound."""
+def _drain_after_kill(p, grace: float = KILL_DRAIN_S) -> tuple[str, str, bool]:
+    """Kill the jail (_kill_jail) and drain its pipes within `grace` seconds.  -> (stdout, stderr, lost); when the pipes
+    do not close in time: ("", text carrying HARNESS_DRAIN_MARK, True) - the output is lost, never waited for without
+    bound.  Structural round 3 (F-F): `lost` is a STRUCTURED flag the caller reads; the marker text is for humans only
+    (a child can print it on its own stderr, so it is never parsed back)."""
     _kill_jail(p, grace)
     try:
         out, err = p.communicate(timeout=grace)
-        return out or "", err or ""
+        return out or "", err or "", False
     except subprocess.TimeoutExpired:
-        return "", f"\n{HARNESS_DRAIN_MARK}: the pipes stayed open {grace}s after the kill - output lost"
+        return "", f"\n{HARNESS_DRAIN_MARK}: the pipes stayed open {grace}s after the kill - output lost", True
 
 
 def _no_timeout(rc: int, what: str) -> int:
@@ -909,16 +911,21 @@ def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=N
         shutil.rmtree(d, ignore_errors=True)
         raise D20Blind(f"BLIND: the launch failed: {type(e).__name__}: {e}") from None
     L.close()
+    drain_lost = False
     try:
         out, err = p.communicate(input=input, timeout=timeout)
         rc = p.returncode
     except subprocess.TimeoutExpired:
-        out, err = _drain_after_kill(p)
-        if HARNESS_DRAIN_MARK in err:
-            ent["drain_timeout"] = True
+        out, err, drain_lost = _drain_after_kill(p)
         rc, err = HARNESS_TIMEOUT_RC, (err or "") + f"\n{HARNESS_TIMEOUT_MARK} after {timeout}s"
+    # structural round 3 (F-F / F-J): the drain outcome is the harness's own structured flag, recorded in the command
+    # log and READ here: lost output makes the run BLIND in every on_timeout mode (the sentinel mode included).
+    ent["drain_timeout"] = drain_lost
     ent["rc"] = rc
     _verify(ent, d, cwd, L, real=real, allow=allow)
+    if drain_lost:
+        raise D20Blind(f"BLIND ({HARNESS_DRAIN_MARK}): the child's pipes stayed open after the kill - its output was "
+                       "lost, inconclusive")
     if on_timeout == "blind":
         _no_timeout(rc, f"the child {str(args[0])[:60]!r}" if args else "the child")
     return rc, out, err

@@ -85,8 +85,17 @@ PIDNS_RE = re.compile(r"/\* (\d+) in strace's PID NS \*/")
 NATIVE_DIR_RE = re.compile(r"(^|/)\.claude(-claude[1-5]|[1-5])(?=[/\"'>\s]|$)")
 NATIVE_ALIAS_RE = re.compile(r"(^|/)claude[1-5]$")
 LINE_RE = re.compile(r"^(?P<ts>\d+\.\d+) (?P<rest>.*)$")
-CALL_RE = re.compile(r"^(?P<name>[a-z_0-9]+)\((?P<args>.*)\)\s+= (?P<ret>-?\d+|\?)(?P<tail>.*)$")
-FD_DECOR_RE = re.compile(r"^(-?\d+|AT_FDCWD)<(.*)>$")
+# Structural round 3 (review of 0cace7c8, F-A/F-B/F-C): the strace text grammar is read by ONE scanner (_scan below)
+# and nothing else - no regex across a line, no second hand-written scanner.  These two regexes only match SINGLE
+# tokens the scanner has already delimited (the call name before "(", the return tail after the return value).
+CALL_NAME_RE = re.compile(r"[a-z_0-9]+")
+RET_RE = re.compile(r"-?\d+(?!x)|0x[0-9a-f]+|\?")
+# the return tail strace 6.19 prints after the value (and after a returned fd's decoration): nothing, an errno with its
+# text, the pid-namespace comment of a clone return.  Anything else is not this grammar: the line is BLIND.
+TAIL_RE = re.compile(r"(?: [A-Z][A-Z0-9_]*(?: \([^()<>\"]*\))?)?(?: /\* \d+ in strace's PID NS \*/)?")
+# strace prints the interrupted call's NAME, or the literal "system call" when it cannot name it (measured on
+# this host: "restart_syscall(<... resuming interrupted system call ...>)" in the inventory probe).
+RESTART_RE = re.compile(r"restart_syscall\(<\.\.\. resuming interrupted (?:[a-z_0-9]+|system call) \.\.\.>\)")
 PIDCHANGE_RE = re.compile(r"^(?P<head>(execve|execveat)\(.*?)\s*<pid changed to (?P<leader>\d+) \.\.\.>$")
 SUPERSEDED_RE = re.compile(r"^\+\+\+ superseded by execve in pid (\d+) \+\+\+$")
 
@@ -200,9 +209,27 @@ def clone_flags(name: str, args: list[str]) -> frozenset[str] | None:
     flags= field, an undecoded clone3 struct, or any token that is not a CLONE_ name, a signal name or 0."""
     if name == "clone3":
         a0 = args[0].strip() if args else ""
-        if not (a0.startswith("{") and a0.endswith("}")):
+        # strace 6.19: `{entering struct}` or `{entering struct} => {exiting values}` (re-measured, round 3).  The
+        # entering struct is the text up to the brace that closes the FIRST one, found on THE scanner's skeleton
+        # (strings / decorations masked); anything else is undecoded (None), never guessed.
+        try:
+            sk = _scan(a0).skeleton
+        except TraceSyntaxError:
             return None
-        fields = split_args(a0[1:-1])
+        sk0 = sk[0] if len(sk) == 1 else ""
+        if not sk0.startswith("{"):
+            return None
+        depth, end = 0, -1
+        for k, ch in enumerate(sk0):
+            depth += ch in "{[(" ; depth -= ch in "}])"
+            if depth == 0:
+                end = k; break
+        if end < 0 or (sk0[end + 1:] and not re.fullmatch(r" => \{.*\}", sk0[end + 1:])):
+            return None
+        try:
+            fields = split_args(sk0[1:end])
+        except TraceSyntaxError:
+            return None
     else:
         fields = args
     vals = [a.strip()[6:] for a in fields if a.strip().startswith("flags=")]
@@ -253,42 +280,204 @@ class Verdict:
         return not self.breaches and not self.blind
 
 
-def split_args(s: str) -> list[str]:
-    """Split a strace argument list at top-level commas (quotes, [], {}, fd<path> decorations, /* */ comments)."""
-    out, cur, depth, i, n = [], [], 0, 0, len(s)
+class TraceSyntaxError(ValueError):
+    """strace text that has no single reading under the strace 6.19 grammar the verifier models.  Every caller turns
+    it into BLIND: an ambiguous line is never guessed (structural round 3)."""
+
+
+@dataclass(frozen=True)
+class Decor:
+    """One -y fd decoration.  raw: the text between "<" and ">" as strace printed it (escaped); value: the decoded path;
+    deleted: strace's "(deleted)" marker printed AFTER ">" (strace 6.19, a deleted file or dir); cwd: an AT_FDCWD<...>
+    decoration (strace reads it from /proc/PID/cwd, so the kernel's own " (deleted)" suffix sits INSIDE the value and
+    cannot be told from a directory with that name - see cwd_ambiguous)."""
+    raw: str
+    value: str
+    deleted: bool
+    cwd: bool
+
+    @property
+    def cwd_ambiguous(self) -> bool:
+        return self.cwd and self.value.endswith(" (deleted)")
+
+
+_OPENERS = {"(": ")", "[": "]", "{": "}"}
+STR_MARK = "\x00"     # a quoted string in a skeleton
+OPAQUE_MARK = "\x02"  # a decoration or a comment in a skeleton
+_FD_TOKEN_RE = re.compile(r"-?\d+|AT_FDCWD")
+_WORD_BREAK = set(",([{=| \t")
+DELETED_MARK = "(deleted)"
+
+
+def _unescape(raw: str) -> str:
+    """Decode strace's C escapes (\\", \\\\, \\n, \\t, octal \\74 / \\76, \\xHH) of a string body or a decoration."""
+    try:
+        return raw.encode("latin-1", "backslashreplace").decode("unicode_escape").encode("latin-1").decode("utf-8", "replace")
+    except (UnicodeDecodeError, UnicodeEncodeError):
+        raise TraceSyntaxError(f"undecodable escapes: {raw[:60]!r}") from None
+
+
+def _skip_string(s: str, i: int) -> int:
+    """i is at an opening quote: -> the index just past the closing quote (backslash escapes honoured).  An
+    unterminated string is a TraceSyntaxError (it used to run silently to the end of the text)."""
+    j, n = i + 1, len(s)
+    while j < n and s[j] != '"':
+        j += 2 if s[j] == "\\" else 1
+    if j >= n:
+        raise TraceSyntaxError(f"unterminated string at {i}: {s[i:i + 60]!r}")
+    return j + 1
+
+
+def _decoration_at(s: str, i: int, cwd: bool) -> tuple[Decor, int]:
+    """s[i] is the "<" that opens a decoration: -> (Decor, index past it).  strace 6.19 prints "<" and ">" INSIDE a
+    decoration as \\74 and \\76, so the decoration ends at the FIRST ">"; a raw "<" before it, a missing ">", or text
+    glued after it (other than strace's "(deleted)" marker) is not this grammar."""
+    k = s.find(">", i + 1)
+    if k < 0:
+        raise TraceSyntaxError(f"unterminated decoration at {i}: {s[i:i + 60]!r}")
+    raw = s[i + 1:k]
+    if "<" in raw:
+        raise TraceSyntaxError(f"raw '<' inside a decoration (strace escapes it): {s[i:k + 1][:80]!r}")
+    k += 1
+    deleted = s.startswith(DELETED_MARK, k)
+    if deleted:
+        k += len(DELETED_MARK)
+    if k < len(s) and s[k] not in ",)]} \t":
+        raise TraceSyntaxError(f"text glued after a decoration: {s[i:k + 20][:80]!r}")
+    return Decor(raw, _unescape(raw), deleted, cwd), k
+
+
+@dataclass
+class _Scan:
+    args: list[str]            # the top-level arguments, raw text (strings, decorations and comments kept verbatim)
+    decors: list[Decor]        # every decoration found at ANY depth (never inside a string or a comment)
+    skeleton: list[str]        # per argument: the text, each string as STR_MARK, each decoration / comment OPAQUE_MARK
+    strings: list[list[str]]   # per argument: the raw string tokens (with quotes and any "..." suffix), in order
+    end: int                   # index just past the scanned text (past the closing ")" when close=")")
+
+
+def _scan(s: str, i: int = 0, close: str | None = None) -> _Scan:
+    """THE scanner of the strace argument grammar (structural round 3).  Strings, /* */ comments and -y decorations
+    are OPAQUE: no character inside them is ever read as syntax.  A decoration starts at "<" only right after a token
+    that is a whole decimal fd or AT_FDCWD.  Brackets must balance and match; a "<" or ">" anywhere else, an
+    unterminated string / comment / decoration, or an unbalanced bracket is a TraceSyntaxError.  close=")" scans an
+    argument list up to its own closing ")" (the call's), else the whole text."""
+    out, decors, skel, strs = [], [], [], []
+    cur, cur_sk, cur_str, stack = [], [], [], []
+    n, wstart = len(s), i
+
+    def flush():
+        out.append("".join(cur).strip()); skel.append("".join(cur_sk).strip()); strs.append(list(cur_str))
+        cur.clear(); cur_sk.clear(); cur_str.clear()
     while i < n:
         c = s[i]
         if c == '"':
-            j = i + 1
-            while j < n and s[j] != '"':
-                j += 2 if s[j] == "\\" else 1
-            cur.append(s[i:j + 1]); i = j + 1
-            while s.startswith("...", i):
-                cur.append("..."); i += 3
-            continue
+            j = _skip_string(s, i)
+            while s.startswith("...", j):
+                j += 3
+            cur.append(s[i:j]); cur_sk.append(STR_MARK); cur_str.append(s[i:j]); i = j; wstart = i; continue
         if s.startswith("/*", i):
-            j = s.find("*/", i)
-            j = n if j < 0 else j + 2
-            cur.append(s[i:j]); i = j; continue
-        if c == "<" and cur and re.search(r"\d$", "".join(cur)):
-            j = s.find(">", i)
-            # a path decoration may itself contain ">"; take up to the last ">" before the next top-level ", " or end
-            k = i + 1; d2 = 1
-            while k < n and d2:
-                if s[k] == "<": d2 += 1
-                elif s[k] == ">": d2 -= 1
-                k += 1
-            cur.append(s[i:k]); i = k; continue
-        if c in "[{(":
-            depth += 1
-        elif c in "]})":
-            depth -= 1
-        if c == "," and depth == 0:
-            out.append("".join(cur).strip()); cur = []; i += 1; continue
-        cur.append(c); i += 1
+            j = s.find("*/", i + 2)
+            if j < 0:
+                raise TraceSyntaxError(f"unterminated comment at {i}")
+            cur.append(s[i:j + 2]); cur_sk.append(OPAQUE_MARK); i = j + 2; wstart = i; continue
+        if s.startswith("<<", i):
+            # strace's shift notation in a decoded flag (`21<<MAP_HUGE_SHIFT`, re-measured): a decoration never starts
+            # with a raw "<" (strace prints it \\74), so "<<" is always the operator
+            cur.append("<<"); cur_sk.append("<<"); i += 2; wstart = i; continue
+        if c == "<":
+            word = s[wstart:i]
+            if not _FD_TOKEN_RE.fullmatch(word):
+                raise TraceSyntaxError(f"'<' not after an fd token at {i}: {s[max(0, i - 20):i + 20]!r}")
+            d, j = _decoration_at(s, i, word == "AT_FDCWD")
+            decors.append(d); cur.append(s[i:j]); cur_sk.append(OPAQUE_MARK); i = j; wstart = i; continue
+        if c == ">" and not (i > 0 and s[i - 1] == "=" and cur and cur[-1] == "="):
+            raise TraceSyntaxError(f"'>' outside a decoration at {i}: {s[max(0, i - 20):i + 20]!r}")
+        if c in _OPENERS:
+            stack.append(_OPENERS[c])
+        elif c in ")]}":
+            if not stack:
+                if c == close:
+                    flush()
+                    if out == [""]:
+                        out.clear(); skel.clear(); strs.clear()
+                    return _Scan(out, decors, skel, strs, i + 1)
+                raise TraceSyntaxError(f"unbalanced {c!r} at {i}: {s[max(0, i - 20):i + 20]!r}")
+            if stack.pop() != c:
+                raise TraceSyntaxError(f"mismatched {c!r} at {i}: {s[max(0, i - 20):i + 20]!r}")
+        if c == "," and not stack:
+            flush(); i += 1; wstart = i; continue
+        cur.append(c); cur_sk.append(c); i += 1
+        if c in _WORD_BREAK or c in ")]}":
+            wstart = i
+    if close is not None:
+        raise TraceSyntaxError(f"argument list not closed by {close!r}")
+    if stack:
+        raise TraceSyntaxError(f"unclosed {stack[-1]!r} at end of text")
     if cur or out:
-        out.append("".join(cur).strip())
-    return out
+        flush()
+    return _Scan(out, decors, skel, strs, i)
+
+
+@dataclass
+class Call:
+    """One parsed syscall record.  group() keeps the interface of the regex match it replaced (name, args, ret,
+    tail) so the rules read the same fields; every field comes from _scan."""
+    name: str
+    argstr: str
+    ret: str
+    tail: str
+    scan: _Scan
+    ret_decor: Decor | None
+
+    def group(self, k: str) -> str:
+        return {"name": self.name, "args": self.argstr, "ret": self.ret, "tail": self.tail}[k]
+
+    @property
+    def decors(self) -> list[Decor]:
+        return self.scan.decors + ([self.ret_decor] if self.ret_decor else [])
+
+
+def parse_call(rest: str) -> Call:
+    """`name(args) = ret[<returned fd>][tail]` -> Call, or TraceSyntaxError when the text has no single reading."""
+    j = rest.find("(")
+    if j <= 0 or not CALL_NAME_RE.fullmatch(rest[:j]):
+        raise TraceSyntaxError(f"no call name: {rest[:60]!r}")
+    mrs = RESTART_RE.match(rest)
+    # restart_syscall prints a fixed resume marker as its argument list (re-measured on strace 6.19): the one place a
+    # "<" opens no decoration.  Matched as a whole fixed form, never by relaxing the scanner.
+    sc = _Scan([], [], [], [], mrs.end()) if mrs else _scan(rest, j + 1, close=")")
+    k = sc.end
+    m = re.compile(r"\s+= ").match(rest, k)
+    if not m:
+        raise TraceSyntaxError(f"no ' = ' after the argument list: {rest[k:k + 40]!r}")
+    k = m.end()
+    mr = RET_RE.match(rest, k)
+    if not mr:
+        raise TraceSyntaxError(f"no return value: {rest[k:k + 40]!r}")
+    ret, k = mr.group(0), mr.end()
+    ret_decor = None
+    if rest.startswith("<", k):
+        if not ret.isdigit():
+            raise TraceSyntaxError(f"a decoration after a non-fd return {ret!r}")
+        ret_decor, k = _decoration_at(rest, k, False)
+    tail = rest[k:]
+    if not TAIL_RE.fullmatch(tail):
+        raise TraceSyntaxError(f"return tail is not strace grammar: {tail[:60]!r}")
+    return Call(rest[:j], rest[j + 1:sc.end - 1], ret, tail, sc, ret_decor)
+
+
+def try_call(rest: str) -> Call | None:
+    """parse_call, or None when the line has no single reading (the caller reports it BLIND)."""
+    try:
+        return parse_call(rest)
+    except TraceSyntaxError:
+        return None
+
+
+def split_args(s: str) -> list[str]:
+    """Split a strace argument list at top-level commas, through THE scanner (raises TraceSyntaxError)."""
+    return _scan(s).args
 
 
 def unquote(tok: str) -> tuple[str | None, bool]:
@@ -299,12 +488,10 @@ def unquote(tok: str) -> tuple[str | None, bool]:
         tok = tok[:-3]
     if len(tok) < 2 or tok[0] != '"' or tok[-1] != '"':
         return None, trunc
-    raw = tok[1:-1]
     try:
-        val = raw.encode("latin-1", "backslashreplace").decode("unicode_escape").encode("latin-1").decode("utf-8", "replace")
-    except (UnicodeDecodeError, UnicodeEncodeError):
-        val = raw
-    return val, trunc
+        return _unescape(tok[1:-1]), trunc
+    except TraceSyntaxError:
+        return None, trunc
 
 
 def parse_argv(tok: str) -> tuple[list[str], bool]:
@@ -324,69 +511,67 @@ def parse_argv(tok: str) -> tuple[list[str], bool]:
     return items, trunc
 
 
+def decor_of(tok: str) -> Decor | None:
+    """The decoration when the token is exactly one decorated fd (N<...> or AT_FDCWD<...>, with strace's (deleted)
+    marker allowed after it), else None.  Read through THE scanner."""
+    t = tok.strip()
+    m = _FD_TOKEN_RE.match(t)
+    if not m or not t.startswith("<", m.end()):
+        return None
+    try:
+        d, k = _decoration_at(t, m.end(), m.group(0) == "AT_FDCWD")
+    except TraceSyntaxError:
+        return None
+    return d if k == len(t) else None
+
+
 def fd_path(tok: str) -> str | None:
-    m = FD_DECOR_RE.match(tok.strip())
-    return m.group(2) if m else None
+    """The decoded path of a decorated fd token; None when the token is undecorated, or when the decoration does not
+    name a dir the verifier can resolve against: a DELETED fd (its name is the path it HAD) and an AT_FDCWD decoration
+    ending " (deleted)" (a deleted cwd and a dir with that name print the same: ambiguous)."""
+    d = decor_of(tok)
+    if d is None or d.deleted or d.cwd_ambiguous:
+        return None
+    return d.value
 
 
-def _skip_string(s: str, i: int) -> int:
-    """i is at an opening quote: -> the index just past the closing quote (backslash escapes honoured)."""
-    j, n = i + 1, len(s)
-    while j < n and s[j] != '"':
-        j += 2 if s[j] == "\\" else 1
-    return j + 1
-
-
-_DECOR_START_RE = re.compile(r"(?<![\w])(-?\d+|AT_FDCWD)<")
-
-
-def decorations(rest: str) -> list[str]:
-    """Every -y fd decoration N<...> / AT_FDCWD<...> in a trace line, OUTSIDE quoted strings (argv, xattr values and
-    data buffers are never scanned): the dirfd and fd arguments and the returned fd.  Nested <> are balanced."""
-    out, i, n = [], 0, len(rest)
-    while i < n:
-        c = rest[i]
-        if c == '"':
-            i = _skip_string(rest, i); continue
-        m = _DECOR_START_RE.match(rest, i) if (c.isdigit() or c in "-A") and (i == 0 or not rest[i - 1].isalnum()) else None
-        if m:
-            k, d = m.end(), 1
-            while k < n and d:
-                if rest[k] == "<":
-                    d += 1
-                elif rest[k] == ">":
-                    d -= 1
-                k += 1
-            out.append(rest[m.end():k - 1] if d == 0 else rest[m.end():])
-            i = k; continue
-        i += 1
-    return out
+def decorations(text: str) -> list[str]:
+    """The decoded value of every -y fd decoration in a call line (or in an argument list), never from inside a quoted
+    string or a comment: the dirfd and fd arguments and the returned fd.  Raises TraceSyntaxError."""
+    c = try_call(text) if CALL_NAME_RE.match(text) and "(" in text else None
+    ds = c.decors if c is not None else _scan(text).decors
+    return [d.value for d in ds]
 
 
 def sun_paths(tok: str) -> tuple[list[tuple[str, bool]], bool]:
     """-> ([(sun_path, truncated)], undecoded) for the socket-address token of bind/connect/sendto or the msghdr /
     mmsghdr token of sendmsg/sendmmsg.  Abstract names (sun_path=@"...") are not file system paths and are skipped.
     undecoded: the address is a bare pointer strace could not read (sockaddr 0x..., msg_name=0x...) or the token is
-    cut short; scanned OUTSIDE quoted strings, so a data buffer that spells sun_path= is never read as an address."""
+    cut short.  Read through THE scanner's skeleton (structural round 3): a field name inside a quoted data buffer, a
+    decoration or a comment is never read as a field."""
     t = tok.strip()
     undecoded = bool(re.fullmatch(r"0x[0-9a-f]+", t)) or t.endswith("...]") or t.endswith("...}")
-    out, i, n = [], 0, len(t)
+    sc = _scan(t)
+    sk = STR_MARK.join(sc.skeleton) if len(sc.skeleton) > 1 else (sc.skeleton[0] if sc.skeleton else "")
+    strs = [x for a in sc.strings for x in a]
+    out, si, i, n = [], 0, 0, len(sk)
     while i < n:
-        if t[i] == '"':
-            i = _skip_string(t, i); continue
-        if t.startswith("msg_name=0x", i):
+        if sk[i] == STR_MARK:
+            si += 1; i += 1; continue
+        if sk.startswith("msg_name=0x", i):
             undecoded = True
-        if t.startswith("sun_path=", i):
+        if sk.startswith("sun_path=", i):
             j = i + len("sun_path=")
-            if j < n and t[j] == '"':
-                k = _skip_string(t, j)
-                v, trunc = unquote(t[j:k] + ("..." if t.startswith("...", k) else ""))
+            if j < n and sk[j] == STR_MARK:
+                v, trunc = unquote(strs[si])
                 if v is not None:
                     out.append((v, trunc))
-                i = k; continue
+                else:
+                    undecoded = True
+                si += 1; i = j + 1; continue
             # sun_path=@"..." (abstract) or something strace could not print as a string: not a file system name
             # unless it is not the abstract form
-            if not t.startswith("@", j):
+            if not sk.startswith("@", j):
                 undecoded = True
         i += 1
     return out, undecoded
@@ -500,6 +685,18 @@ def state_change(name: str, args: list[str], launcher: bool = False) -> str | No
 
 def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealIds | None = None,
                 start_cwd: str = "/", ignore_prefixes: list[str] | tuple = (), root_exec: str | None = None) -> Verdict:
+    """Fail closed (structural round 3): a trace text with no single reading under the strace grammar, wherever it
+    is met, makes the whole verdict BLIND; it never escapes as a crash and is never skipped."""
+    try:
+        return _parse_trace(trace_dir, exec_allow, real, start_cwd, ignore_prefixes, root_exec)
+    except TraceSyntaxError as exc:
+        v = Verdict()
+        v.blind.append(f"trace text with no single reading under the strace grammar: {exc}")
+        return v
+
+
+def _parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealIds | None = None,
+                 start_cwd: str = "/", ignore_prefixes: list[str] | tuple = (), root_exec: str | None = None) -> Verdict:
     """root_exec: the path the tracer exec'd first (the jail launcher, e.g. /usr/bin/bwrap).  When given, the root
     trace must start with exactly that successful exec; it is the launcher, judged by no exec rule.  Without it, the
     root trace must start with some successful exec (fixtures)."""
@@ -541,7 +738,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
     parent: dict[int, tuple[int, float, bool]] = {}   # child -> (parent, clone ts, CLONE_FS)
     for pid, evs in events.items():
         for ts, rest in evs:
-            m = CALL_RE.match(rest)
+            m = try_call(rest)
             if m and m.group("name") in ("clone", "clone3", "fork", "vfork") and m.group("ret").isdigit():
                 child = _child_pid(m.group("ret"), m.group("tail"))
                 if child:
@@ -554,7 +751,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                     if m.group("name") in ("fork", "vfork"):
                         shares_fs = False
                     else:
-                        fl = flags_of(m.group("name"), split_args(m.group("args")))
+                        fl = flags_of(m.group("name"), m.scan.args)
                         shares_fs = fl is None or "CLONE_FS" in fl
                     parent[child] = (pid, ts, shares_fs)
     # completeness (F1 of review round 1): every cloned pid has a file, and there is exactly one root
@@ -567,11 +764,11 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
     root = min(roots, key=lambda p: events[p][0][0] if events[p] else float("inf")) if roots else None
     root_launch = None   # (pid, ts) of the launcher exec, judged by no exec rule
     if root is not None:
-        first = CALL_RE.match(events[root][0][1]) if events[root] else None
+        first = try_call(events[root][0][1]) if events[root] else None
         if not first or first.group("name") != "execve" or first.group("ret") != "0":
             v.blind.append(f"root pid {root}: the trace does not start with a successful exec (its start is missing)")
         else:
-            p0, _ = unquote(split_args(first.group("args"))[0]) if first.group("args") else (None, False)
+            p0, _ = unquote(first.scan.args[0]) if first.scan.args else (None, False)
             if root_exec is not None and p0 != root_exec:
                 v.blind.append(f"root pid {root}: first exec is {p0!r}, not the launcher {root_exec!r}")
             elif root_exec is not None:
@@ -579,7 +776,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
     # R4-1 (round 5): ONE predicate for "the call may have taken effect": a success OR an unknown outcome (= ?, the
     # process died or exec'd inside the call).  The indirect rule, the native rule and the cwd timeline all use it.
     def may_effect(ret: str) -> bool:
-        return ret == "?" or int(ret) >= 0
+        return ret == "?" or int(ret, 0) >= 0
 
     # R4-2 (round 5): fs objects instead of a static owner.  unshare(CLONE_FS) gives the caller a COPY of its fs_struct
     # (same cwd at that instant); every later chdir of the caller moves only the copy, and a process that shared the
@@ -587,9 +784,9 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
     unshares: dict[int, list[tuple[float, bool]]] = {}   # pid -> [(ts, outcome known)]
     for pid, evs in events.items():
         for ts, rest in evs:
-            m = CALL_RE.match(rest)
+            m = try_call(rest)
             if m and m.group("name") == "unshare" and may_effect(m.group("ret")):
-                fl = unshare_flags(split_args(m.group("args")))
+                fl = unshare_flags(m.scan.args)
                 if fl is not None and not (fl & FS_SPLIT_FLAGS):
                     continue
                 unshares.setdefault(pid, []).append((ts, m.group("ret") != "?"))
@@ -634,7 +831,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
     first_exec: dict[int, float] = {}
     for pid, evs in events.items():
         for ts, rest in evs:
-            m = CALL_RE.match(rest)
+            m = try_call(rest)
             if (m and m.group("name") in ("execve", "execveat") and m.group("ret") != "?" and int(m.group("ret")) >= 0
                     and not (root_launch and (pid, ts) == root_launch)):
                 first_exec.setdefault(pid, ts)
@@ -649,10 +846,10 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
     # pass 1: chdir timelines (need cwd_at, which needs earlier chdirs: process in global time order)
     allev = sorted(((ts, pid, rest) for pid, evs in events.items() for ts, rest in evs), key=lambda x: (x[0], x[1]))
     for ts, pid, rest in allev:
-        m = CALL_RE.match(rest)
+        m = try_call(rest)
         if not m or not may_effect(m.group("ret")):
             continue
-        name, args = m.group("name"), split_args(m.group("args"))
+        name, args = m.group("name"), m.scan.args
         known = m.group("ret") != "?"         # "= ?": the cwd may or may not have moved: unknown from here on
         if name == "chdir" and args:
             p, _ = unquote(args[0])
@@ -721,22 +918,25 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
             # are unknown.  Every such record is BLIND (the thread-exec layout was paired above).
             v.blind.append(f"pid {pid}: unpaired record (unknown outcome or arguments): {rest[9:120]}")
             continue
-        m = CALL_RE.match(rest)
-        if not m:
-            if re.match(r"^(execve|execveat)\(", rest):
-                v.blind.append(f"pid {pid}: unparsable exec line: {rest[:120]}")
-            elif re.match(r"^[a-z_0-9]+\(", rest):
-                v.blind.append(f"pid {pid}: unparsable syscall line: {rest[:120]}")
+        try:
+            m = parse_call(rest)
+        except TraceSyntaxError as exc:
+            # structural round 3: a line with no single reading under the strace grammar is BLIND, whatever it is
+            # (an exec line keeps its own message); it is never guessed and never skipped.
+            kind = ("exec" if re.match(r"^(execve|execveat)\(", rest)
+                    else "syscall" if re.match(r"^[a-z_0-9]+\(", rest) else "trace")
+            v.blind.append(f"pid {pid}: unparsable {kind} line: {rest[:120]} (no single reading under the strace grammar: {exc})")
             continue
         name, ret, argstr = m.group("name"), m.group("ret"), m.group("args")
         # F-C (round 4): "= ?" means the call never returned (the process died or exec'd in it); its outcome is unknown
         # and is neither a success nor a failure.
         unknown_ret = ret == "?"
-        ok_ret = ret != "?" and int(ret) >= 0
+        ok_ret = ret != "?" and int(ret, 0) >= 0
         if name not in table_names():
             v.blind.append(f"pid {pid}: traced syscall {name!r} is not in the path table (unenumerated)")
             continue
-        args_l = split_args(argstr)
+        args_l = m.scan.args
+        skel = ",".join(m.scan.skeleton)  # the argument text with strings/decorations/comments blanked
         # F-B (round 4): ONE native-name rule for every traced call, exec included, applied to the RESOLVED name
         # arguments (raw join AND lexical normalisation), the -y fd decorations (outside quoted strings) and AF_UNIX
         # socket paths.  Argument data that is not a name (argv, xattr values, buffers) is never judged.
@@ -770,11 +970,11 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
         if name in INDIRECT and may_effect(ret):
             if name.startswith("io_uring_"):
                 why.append("io_uring ring operations are not decoded by the tracer")
-            elif name == "bpf" and "pathname=" in argstr:
+            elif name == "bpf" and "pathname=" in skel:
                 why.append("bpf object path inside bpf_attr is not resolved")
-            elif name == "perf_event_open" and not PERF_BUILTIN_RE.search(argstr):
+            elif name == "perf_event_open" and not PERF_BUILTIN_RE.search(skel):
                 why.append("perf_event_open of a dynamic PMU (a uprobe takes a file path in config1)")
-            elif name == "fsconfig" and re.search(r"\bFSCONFIG_SET_(PATH|PATH_EMPTY|STRING)\b", argstr):
+            elif name == "fsconfig" and re.search(r"\bFSCONFIG_SET_(PATH|PATH_EMPTY|STRING)\b", skel):
                 why.append("fsconfig value may name a path or a mount source")
         is_exec = name in ("execve", "execveat")
         judged = paths + decorations(rest)
@@ -804,7 +1004,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
             if p0 is not None and NATIVE_ALIAS_RE.search(p0):
                 v.native_probes += 1
             continue
-        args = split_args(argstr)
+        args = args_l
         if name == "execve":
             p, _ = unquote(args[0]) if args else (None, False)
             argv, trunc = parse_argv(args[1]) if len(args) > 1 else ([], True)
@@ -820,12 +1020,13 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
             argv, trunc = parse_argv(args[2]) if len(args) > 2 else ([], True)
             flags = args[4] if len(args) > 4 else ""
             dpath = fd_path(dfd)
+            dd = decor_of(dfd)
             if p is None:
                 v.blind.append(f"pid {pid}: execveat path not a string"); continue
             if p == "" and "AT_EMPTY_PATH" in flags:
-                if dpath is None:
+                if dd is None or dd.cwd:
                     v.breaches.append(Breach("B4", pid, f"execveat(AT_EMPTY_PATH) on an undecorated fd: {dfd}")); continue
-                target = dpath
+                target = dd.value   # a DELETED file ran: judged by the path it had (strace's marker is dd.deleted)
             elif p.startswith("/"):
                 target = os.path.normpath(p)
             elif dfd.strip() == "AT_FDCWD":
@@ -835,9 +1036,15 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
                 target = _norm(base, p)
             elif dpath:
                 target = _norm(dpath, p)
+            elif dd is not None:
+                v.breaches.append(Breach("B4", pid, f"execveat relative to a deleted or ambiguous dir: {dfd} {p}")); continue
             else:
                 v.breaches.append(Breach("B4", pid, f"execveat relative to an undecorated fd: {dfd} {p}")); continue
-        target_clean = target.replace(" (deleted)", "")
+        # structural round 3 (F-C): the exec path is judged EXACTLY as the kernel received it - " (deleted)" is never
+        # removed (a child can name a directory "x (deleted)"; strace 6.19 prints a deleted fd's marker OUTSIDE the
+        # decoration, Decor.deleted).  Only the alias rule also judges the name without such a trailing suffix: more
+        # readings judged can add a breach, never remove one.
+        target_clean = target
         if root_launch and (pid, ts) == root_launch:
             continue   # the jail launcher itself (checked above as the root's first record), outside the jail
         v.exec_count += 1   # the launcher is not counted: a trace in which only the launcher ran is BLIND
@@ -850,7 +1057,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
         v.execs.setdefault(target_clean, "")
         is_real = target_clean in real.paths
         # a native DIR in the exec path was judged by the unified rule above; here only the claude1..5 alias names
-        if NATIVE_ALIAS_RE.search(target_clean):
+        if any(NATIVE_ALIAS_RE.search(t) for t in (target_clean, target_clean.removesuffix(" (deleted)"))):
             v.breaches.append(Breach("B3", pid, f"exec of a native alias: {target_clean}"))
             continue
         if is_real:

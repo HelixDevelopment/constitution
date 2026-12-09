@@ -7,7 +7,7 @@ Usage:
   summarize_matrix_run.py --parse-only FILE...        parse already-captured outputs (used by the self-test)
 
 Parsed lines: 'SELFTEST: pass=N fail=M', 'RESULT: pass=N fail=M [anchor_drift=K] [mode=..]' (an anchor drift > 0 is a
-failure), 'MUTANTS: total=.. not_applicable=..',
+failure, and so is a suite exiting non-zero whatever its summary line says), 'MUTANTS: total=.. not_applicable=..',
 'MUTANTS-KILLED: K/T (by assertion A, by crash C, by timeout O)'.  A missing line is reported as MISSING, never as 0.
 Runs no model and never launches claude: the suites it runs are the harness self-tests (fake binaries only)."""
 import pathlib, re, subprocess, sys
@@ -31,9 +31,10 @@ def parse_suite(text):
 
 
 def suite_bad(r) -> bool:
-    """A suite is bad when its summary is missing, it failed, or its mutant table drifted (a stale anchor is a failure,
-    never a pass)."""
-    return r is None or bool(r["fail"]) or bool(r.get("anchor_drift"))
+    """A suite is bad when its summary is missing, it failed, its mutant table drifted (a stale anchor is a failure,
+    never a pass), or (structural round 3, F-G) it exited non-zero: a clean summary line followed by a crash, or a
+    refused precondition (exit 2 = BLIND), is never a pass."""
+    return r is None or bool(r["fail"]) or bool(r.get("anchor_drift")) or r.get("rc", 0) != 0
 
 
 def parse_mutations(text):
@@ -49,7 +50,8 @@ def render(suites, muts):
     out = []
     for name, r in suites.items():
         out.append(f"{name}: " + ("MISSING (no summary line)" if r is None
-                                    else f"pass={r['pass']} fail={r['fail']} anchor_drift={r.get('anchor_drift', 0)}"))
+                                    else f"pass={r['pass']} fail={r['fail']} anchor_drift={r.get('anchor_drift', 0)}"
+                                    + (f" rc={r['rc']}" if "rc" in r else "")))
     if muts is None:
         out.append("mutants: MISSING (no mutation output given)")
     else:
@@ -74,6 +76,8 @@ def main(argv):
     for s in SUITES:
         r = subprocess.run([sys.executable, "-I", str(HERE / s)], capture_output=True, text=True, timeout=1800)
         suites[s] = parse_suite(r.stdout)
+        if suites[s] is not None:
+            suites[s]["rc"] = r.returncode
     print(render(suites, parse_mutations(mut_text) if mut_text else None))
     bad = any(suite_bad(v) for v in suites.values())
     return 1 if bad else 0

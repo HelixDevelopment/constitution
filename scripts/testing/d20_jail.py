@@ -448,7 +448,7 @@ _ARITY = {**{f: 0 for f in HARDENING_FLAGS}, "--unshare-net": 0, "--clearenv": 0
           "--dev": 1, "--tmpfs": 1, "--symlink": 2, "--ro-bind": 2, "--bind": 2, "--setenv": 2, "--chdir": 1}
 
 
-def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False, scratch: Path | None = None,
+def check_argv(argv: list[str], tool_binds=(), real_claude=None, scratch: Path | None = None,
                project: Path | None = None) -> list[str]:
     """Problems of a built jail argv (empty list = none): a WHOLE-ARGV ALLOWLIST (round 3, N3).  Independent of the
     builder's code paths.  argv[0] must be the real bwrap (bwrap_path(), same file by dev+inode); every option must be
@@ -457,7 +457,10 @@ def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False, 
     scratch (same path; read-write only those two), the DECLARED tool binds and (when requested) the real claude; after
     --clearenv only --setenv (no native value) and one --chdir (inside the project or the scratch), then "--".
     scratch/project are the caller's paths (walked here, never stat-ed through a native dir); without them no bind of
-    theirs can be validated and that is reported."""
+    theirs can be validated and that is reported.
+    real_claude: None/False = not requested; else the DECLARED source path (structural round 3, F-D): the bind at
+    REAL_CLAUDE_IN_JAIL must come from exactly that file (walked like a tool source).  A bare True names no source
+    and is reported (fail closed), so the check can never accept "any source"."""
     probs: list[str] = []
     if not argv or argv[-1] != "--":
         return ["argv does not end with --"]
@@ -480,6 +483,14 @@ def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False, 
     links = {ln: os.readlink(ln) for ln in SYSTEM_LINKS if os.path.islink(ln)}
     counts: dict[tuple, int] = {}
     seen_tool, seen_real, seen_proj, seen_scratch, seen_chdir = set(), 0, 0, 0, 0
+    real_claude_bound = real_claude is not None and real_claude is not False
+    real_src = None
+    if real_claude is True:
+        probs.append("real claude requested but its source was not declared: its bind cannot be validated")
+    elif real_claude_bound:
+        real_src = _walk_or_none(Path(real_claude))
+        if real_src is None:
+            probs.append(f"real claude source {real_claude} cannot be resolved (or names a native dir)")
     after = False
     i, end = 1, len(argv) - 1
     while i < end:
@@ -555,6 +566,8 @@ def check_argv(argv: list[str], tool_binds=(), real_claude_bound: bool = False, 
                 pass
             elif dest == REAL_CLAUDE_IN_JAIL:
                 seen_real += 1
+                if real_src is None or src != real_src:
+                    probs.append(f"real claude bind source {src!r} is not the declared source")
             elif dest in tools:
                 if tools[dest] is None or src != tools[dest]:
                     probs.append(f"tool bind {dest} source {src!r} is not the declared source")
@@ -788,7 +801,7 @@ def jail_selfcheck(scratch: Path, project: Path, tool_binds=(), real_claude: Pat
         except (JailError, OSError) as exc:
             chk.reasons.append(f"jail not built: {exc}")
             return chk
-        chk.reasons += [f"argv: {p}" for p in check_argv(argv, tool_binds, real_claude is not None,
+        chk.reasons += [f"argv: {p}" for p in check_argv(argv, tool_binds, real_claude,
                                                          scratch=Path(scratch), project=Path(project))]
         invisible = [str(x) for x in invisible]
         for i, x in enumerate(invisible):

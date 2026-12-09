@@ -339,7 +339,7 @@ def strace_probe(trace_expr: str, spec: dict | None = None, strace: str | None =
     """Run the probe child under `strace -f -e trace=<expr>` and return {printed name: {top-level argument indexes
     holding a probe string}} for every line that ended in ENOSYS (the call never ran).  Raises InventoryBlind when the
     probe itself failed or a control is absent."""
-    from d20_verifier import split_args  # noqa: E402  (same directory; the verifier's own tokenizer)
+    from d20_verifier import parse_call, TraceSyntaxError  # noqa: E402  (same directory; THE strace scanner)
     strace = strace or shutil.which("strace")
     if not strace:
         raise InventoryBlind("strace not on PATH")
@@ -356,11 +356,19 @@ def strace_probe(trace_expr: str, spec: dict | None = None, strace: str | None =
             raise InventoryBlind(f"probe calls that did not fail with ENOSYS (they may have run): {res['bad'][:8]}")
         names: dict[str, set[int]] = {}
         for line in out.read_text(errors="replace").splitlines():
-            m = re.match(r"^(?:\d+\s+)?([a-z_0-9]+)\((.*)\)\s+= -1 ENOSYS", line)
-            if not m:
+            # structural round 3: the line is read by the verifier's ONE strace scanner (parse_call), never by a
+            # second regex; a line that names ENOSYS but has no single reading is a blind probe, not a skip
+            rest = re.sub(r"^\d+\s+", "", line, count=1)
+            if "ENOSYS" not in rest or rest.startswith(("+++", "---")):
                 continue
-            pos = names.setdefault(m.group(1), set())
-            for i, tok in enumerate(split_args(m.group(2))):
+            try:
+                m = parse_call(rest)
+            except TraceSyntaxError as exc:
+                raise InventoryBlind(f"probe trace line has no single reading ({exc}): {line[:200]}") from None
+            if m.ret != "-1" or not m.tail.startswith(" ENOSYS"):
+                continue
+            pos = names.setdefault(m.name, set())
+            for i, tok in enumerate(m.scan.args):
                 if re.fullmatch(r'"D20A[0-5]"(\.\.\.)?', tok.strip()):
                     pos.add(i)
         return names

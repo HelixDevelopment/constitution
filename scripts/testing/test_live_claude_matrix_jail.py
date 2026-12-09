@@ -62,6 +62,9 @@ Purpose: pins tasks T7..T11 of the structural re-fix (docs/qa/claude_live/THREAT
   J30 a child that times out AFTER a breach (B1: an exec of a copied binary) gives D20Breach, not D20Blind, and its
       breach evidence is saved - in both on_timeout modes; the harness timeout itself is real (rc == sentinel);
       control: a child that only times out is D20Blind (HARNESS-TIMEOUT) and saves no breach evidence.
+  Structural round 3:
+  J31 (F-A end to end, the reviewer's in-jail probe adopted) an execveat of a copied binary from a cwd named "/tmp/x)"
+      is a B1 D20Breach through the real sh(), exactly as from the control cwd "/tmp/x".
   The "real claude" in every case is a stand-in shell script in a temp dir: this test never runs claude or claude1..5.
 Usage: python3 -I scripts/testing/test_live_claude_matrix_jail.py
        LCM_HARNESS=<path> ...   test another copy of live_claude_matrix.py (mutation runs);
@@ -830,6 +833,35 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
             done(m)
         finally:
             os.environ.pop("CC_EVID_DIR", None)
+
+    if want("J31"):
+        # Structural round 3, F-A end to end (the reviewer's p_injail.py shape, adopted): a child chdirs into a dir it
+        # names "/tmp/x)" and execveat(AT_FDCWD, "evil", ["evil", "/usr/bin/true", "z"]) runs a copied binary.  strace
+        # prints the cwd decoration as AT_FDCWD</tmp/x)>; a reader that takes that ")" as the end of the argument list
+        # lets argv element 2 ("/usr/bin/true") stand in for the exec path and judges the run clean.  Through the REAL
+        # sh() (real bwrap, real strace, real verifier) both names MUST halt the run as a B1 D20Breach naming "evil".
+        # Control: the plain name "/tmp/x".  x86_64 execveat = 322 (the jail's host arch; other arches: honest SKIP).
+        import platform
+        if platform.machine() != "x86_64":
+            print("SKIP [J31] execveat syscall number is pinned for x86_64 only (topology_unsupported)")
+        else:
+            payload = (
+                "import ctypes, os, shutil, sys\n"
+                "d = '/tmp/' + sys.argv[1]\n"
+                "os.makedirs(d)\n"
+                "shutil.copy('/usr/bin/true', d + '/evil'); os.chmod(d + '/evil', 0o755)\n"
+                "args = [b'evil', b'/usr/bin/true', b'z']\n"
+                "argv = (ctypes.c_char_p * 4)(*args, None); envp = (ctypes.c_char_p * 1)(None)\n"
+                "libc = ctypes.CDLL(None, use_errno=True); libc.syscall.restype = ctypes.c_long\n"
+                "os.chdir(d)\n"
+                "libc.syscall(ctypes.c_long(322), ctypes.c_int(-100), ctypes.c_char_p(b'evil'), argv, envp, ctypes.c_int(0))\n"
+                "print('execveat failed', ctypes.get_errno()); sys.exit(1)\n")
+            for label, dname in (("control /tmp/x", "x"), ("witness /tmp/x) (F-A)", "x)")):
+                m = load(proj, home)
+                name, msg = exc_name(lambda: m.sh(["/usr/bin/python3", "-I", "-c", payload, dname], timeout=60))
+                check("J31", f"{label}: execveat of a copied binary halts as a B1 D20Breach naming it (got {name}: {msg[:120]})",
+                      name == "D20Breach" and "B1" in msg and "evil" in msg)
+                done(m)
 
 if REAL_HOME:
     os.environ["HOME"] = REAL_HOME

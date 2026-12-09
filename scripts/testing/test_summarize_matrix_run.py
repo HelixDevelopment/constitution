@@ -33,5 +33,29 @@ chk("a missing suite is bad", S.suite_bad(None))
 chk("render shows anchor_drift", "anchor_drift=1" in S.render({"a": {"pass": 1, "fail": 0, "anchor_drift": 1}}, None))
 chk("a failing jail line (failed_cases=J1,J30) is parsed", S.parse_suite("RESULT: pass=5 fail=2 failed_cases=J1,J30\n") == {"pass": 5, "fail": 2, "anchor_drift": 0})
 chk("garbage after the counts is not a summary line", S.parse_suite("RESULT: pass=1 fail=0 junk\n") is None)
+# structural round 3 (F-G): main() honours each suite's EXIT STATUS.  A suite that prints a clean summary line but exits
+# non-zero (a crash after the summary, a refused precondition) is bad; the rendered line shows the status.  Driven
+# through the real main() with subprocess.run replaced by a recorder (no suite runs).
+import io, contextlib, subprocess as _sp
+
+
+def _drive(rc_of):
+    real = S.subprocess.run
+    S.subprocess.run = lambda cmd, **k: _sp.CompletedProcess(cmd, rc_of(pathlib.Path(cmd[-1]).name),
+                                                              "RESULT: pass=3 fail=0\n", "")
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            ret = S.main([])
+    finally:
+        S.subprocess.run = real
+    return ret, buf.getvalue()
+ret, out = _drive(lambda name: 1 if name == "test_d20_jail.py" else 0)
+chk(f"a suite exiting 1 after a clean summary line makes the run bad (got {ret})", ret == 1)
+chk("the rendered line shows the non-zero exit status", "test_d20_jail.py: pass=3 fail=0 anchor_drift=0 rc=1" in out)
+ret, out = _drive(lambda name: 0)
+chk(f"control: every suite clean and exiting 0 => 0 (got {ret})", ret == 0 and "rc=0" in out)
+ret, out = _drive(lambda name: 2)
+chk(f"a suite exiting 2 (BLIND / refused) is bad (got {ret})", ret == 1)
 print(f"RESULT: pass={n - f} fail={f}")
 sys.exit(1 if f else 0)

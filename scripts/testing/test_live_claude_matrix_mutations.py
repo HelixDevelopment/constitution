@@ -106,7 +106,13 @@ MUTS = {
     "K-nostrace2 a missing strace replaced by a PATH lookup (reviewer's variant)": ('    if not STRACE:\n        _close_fd(fd)\n        raise D20Blind("BLIND: kernel trace (strace) unavailable: nothing launched")\n    argv = [STRACE, ', '    argv = [STRACE or "strace", '),
     "HM12 the whole tool dir allowlisted (not the exact destinations)": ("    return base + ([t.dest for t in launch.tool_binds] if launch is not None else [])", "    return base + ([TOOLS_IN_JAIL] if launch is not None and launch.tool_binds else [])"),
     "HM13 (RX15) /tmp added to the exec allowlist": ('_proj_r() or str(PROJ), str(SCRATCH_REAL)]\n    return base', '_proj_r() or str(PROJ), str(SCRATCH_REAL), "/tmp"]\n    return base'),
-    "HM14 the structural jail-argv check ignored": ("    probs = J.check_argv(jail, tb, rc_src is not None, scratch=SCRATCH, project=PROJ)\n    if probs:", "    probs = J.check_argv(jail, tb, rc_src is not None, scratch=SCRATCH, project=PROJ)\n    if False:"),
+    # ---- structural round 3 (review of 0cace7c8): RV8 / RV9 re-anchored on the structured drain flag (the verbatim
+    #      anchors named the removed marker parse); RV8s re-adds that parse (a child's own stderr sets the flag)
+    "RV8 (reviewer r2, re-anchored) sh() drops the drain_timeout record": ('    ent["drain_timeout"] = drain_lost\n', "    pass\n"),
+    "RV8b (round 3, F-F) a lost drain not BLIND": ("    if drain_lost:\n        raise D20Blind(", "    if False:\n        raise D20Blind("),
+    "RV8s (round 3, F-F) the drain flag read back from the child's stderr": ('    ent["drain_timeout"] = drain_lost\n', '    ent["drain_timeout"] = drain_lost or HARNESS_DRAIN_MARK in (err or "")\n'),
+    "RV9 (reviewer r2, re-anchored) sh() drains without a bound (the round-1 fix reverted)": ("        out, err, drain_lost = _drain_after_kill(p)\n", "        _kill_jail(p); out, err = p.communicate(); drain_lost = False\n"),
+    "HM14 the structural jail-argv check ignored": ("    probs = J.check_argv(jail, tb, rc_src, scratch=SCRATCH, project=PROJ)\n    if probs:", "    probs = J.check_argv(jail, tb, rc_src, scratch=SCRATCH, project=PROJ)\n    if False:"),
     "HM15 (F6) breach evidence never saved": ("    if _EVID_FD[0] is None:\n        return False\n    sub", "    if True:\n        return False\n    sub"),
     "HM16 (F6) an unsaved breach trace not kept": ("            KEEP_TRACE[0] = True  # F6", "            pass  # F6"),
     "HM17 (F1) trace root inside the scratch": ('TRACE_DIR = pathlib.Path(os.path.realpath(tempfile.mkdtemp(prefix="cct.", dir=TMPBASE)))', 'TRACE_DIR = SCRATCH_REAL / "trace"'),

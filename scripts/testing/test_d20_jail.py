@@ -19,7 +19,9 @@ Usage: python3 -I -B scripts/testing/test_d20_jail.py
        D20_JAIL_TEST_MODE=open python3 -I ...   RED polarity: the "jailed" column runs WITHOUT the jail; jailed rows FAIL.
 Outputs: PASS/FAIL lines and "RESULT: pass=N fail=M anchor_drift=K". Exit 0 only when fail=0 and anchor_drift=0; exit 3
   when the only failures are ANCHOR-DRIFT lines (a mutant whose anchor no longer matches the source: the mutant table is
-  stale - a failure of this suite, never a kill); exit 1 on any FAIL.
+  stale - a failure of this suite, never a kill); exit 1 on any FAIL; exit 2 = BLIND: bwrap missing, or the mktemp dir
+  (under $TMPDIR) lies inside a path the jail binds (the project tree, /usr, /etc), where the decoys would be visible
+  inside the jail (round 3, F-H).
 Side-effects: a mktemp dir under $TMPDIR (removed at exit); one host `sleep` process (killed at exit); short-lived
   jailed `sleep` processes of the die-with-parent check (killed when they outlive the check). The jail self-check
   creates and removes one ~/.d20needle.<hex> file per run. Never runs `claude` or claude1..5 and never touches a real
@@ -332,13 +334,38 @@ def die_with_parent(mod, s: Path, tag: str) -> str:
     return "survives"
 
 
+def jail_visible_base(base: Path, jail) -> str | None:
+    """Round 3, F-H (root cause measured: with TMPDIR inside the worktree every jailed reach row REACHED, 13 FAILs,
+    because the jail binds the project root read-only and the decoys lived under it). Returns why `base` would be
+    visible inside the jail (inside the project bind or a same-path system bind), or None. Lexical on resolved paths:
+    `base` is a fresh mktemp dir already resolved, PROJECT is this checkout."""
+    for label, root in [("is inside the project tree", PROJECT.resolve())] + \
+            [(f"is inside the read-only system bind {d}", Path(d)) for d in jail.SYSTEM_RO]:
+        if base == root or root in base.parents:
+            return f"{label} ({root})"
+    return None
+
+
 def main() -> int:
     if not shutil.which("bwrap"):
         print("BLIND: bwrap not found")
         return 2
     base = Path(tempfile.mkdtemp(prefix="d20jail.", dir=os.environ.get("TMPDIR") or None)).resolve()
+    why = jail_visible_base(base, load_jail(HERE / "d20_jail.py", "d20_jail_pre"))
+    if why:
+        shutil.rmtree(base, ignore_errors=True)
+        print(f"BLIND: the test's mktemp dir {base} {why}; every decoy would be visible inside the jail, so a \"does "
+              f"not reach\" row could not pass and a reach would prove nothing - set TMPDIR outside it (round 3, F-H)")
+        print(f"RESULT: pass={PASS} fail={FAIL} anchor_drift={DRIFT} mode={MODE} blind=1")
+        return 2
     sleeper = None
     try:
+        # the preflight's own controls: a path under the project MUST be refused, the real base MUST NOT be
+        pre = load_jail(HERE / "d20_jail.py", "d20_jail_pre2")
+        (ok if jail_visible_base(PROJECT.resolve() / "x" / "d20jail.ctl", pre) else bad)(
+            "preflight: a mktemp dir inside the project tree is reported visible (F-H positive control)")
+        (ok if jail_visible_base(base, pre) is None else bad)(
+            f"preflight: this run's mktemp dir {base} is outside every jail bind (F-H negative control)")
         decoy, s = base / "decoy", base / "s"
         d3 = decoy / "home" / ".claude-claude3"
         d3.mkdir(parents=True)
@@ -517,7 +544,7 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         }
         out, bad_ = [], []
         try:
-            gp = mod.check_argv(g, tbs, True, **kw)
+            gp = mod.check_argv(g, tbs, real_standin, **kw)
         except TypeError as exc:
             return False, f"check_argv has no allowlist inputs (scratch/project): {exc}"
         if gp:
@@ -526,7 +553,7 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
             if a is None:
                 p = mod.check_argv(g, tbs, False, **kw)
             else:
-                p = mod.check_argv(a, tbs, True, **kw)
+                p = mod.check_argv(a, tbs, real_standin, **kw)
             (out if p else bad_).append(name if p else f"{name} ACCEPTED")
         return not bad_, (f"refused {len(out)}/{len(cases)}" + (f"; {bad_}" if bad_ else ""))
 
@@ -862,6 +889,27 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         return (good_ref and not t and r_ok == want and loop_ref,
                 f"native link refused={good_ref} ({str(res)[:70]}); native touches={t[:3]}; control {r_ok} == {want}; loop refused={loop_ref}")
 
+    def builder_refuses_native_real_claude(mod):
+        """Structural round 3 (F-D, reviewer mutant RV6 verbatim: `rc = Path(real_claude)`): the builder resolves the
+        real-claude source with resolve_bind_source, so a source that is a symlink into a native dir, or a path that
+        names one lexically, is refused with the bind-source message and nothing native is stat-ed.  Control: the
+        plain stand-in builds."""
+        tag = secrets.token_hex(3)
+        link = base / f"rcl_{tag}"
+        link.symlink_to(d3)
+        out = []
+        try:
+            for label, src in (("symlink into a native dir", link), ("lexically native", d3 / "claude")):
+                res, t = native_touch_spy(mod, lambda src=src: Jailed(mod, s, PROJECT, real_claude=src).close())
+                ok = isinstance(res, mod.JailError) and "bind source" in str(res) and not t
+                out.append((label, ok, str(res)[:70], t[:2]))
+        finally:
+            link.unlink()
+        ctl = native_touch_spy(mod, lambda: Jailed(mod, s, PROJECT, real_claude=real_standin).close())[0]
+        good = all(o for _, o, _, _ in out) and not isinstance(ctl, Exception)
+        return good, "; ".join(f"{lb}: {'refused' if o else 'NOT REFUSED'} ({m}) touches={t}" for lb, o, m, t in out) + \
+            f"; control built={not isinstance(ctl, Exception)}"
+
     def walker_refuses_native_and_missing(mod):
         """walk_no_native (the shared walker of every host-side lookup), called directly (structural round 2, guard
         census: no other check reached these two refusals): a path whose component names a native dir is refused
@@ -945,12 +993,19 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
             ("real claude missing", drop("--ro-bind", os.path.realpath(real_standin), mod.REAL_CLAUDE_IN_JAIL), kw, True,
              "real claude is not bound exactly once"),
             ("--chdir twice", tail(["--chdir", sr]), kw, True, "--chdir present 2 times"),
+            # structural round 3 (F-D): the real-claude bind must come from the DECLARED source, as tool binds do
+            ("real claude source swapped (F-D)", swap([os.path.realpath(real_standin), mod.REAL_CLAUDE_IN_JAIL],
+                                                     ["/usr/bin/true", mod.REAL_CLAUDE_IN_JAIL]), kw, True,
+             "real claude bind source '/usr/bin/true' is not the declared source"),
+            ("real claude requested with no declared source (F-D)", g, kw, "BARE-TRUE",
+             "real claude requested but its source was not declared"),
         ]
-        gp = mod.check_argv(g, tbs, True, **kw)
+        gp = mod.check_argv(g, tbs, real_standin, **kw)
         if gp:
             res.append(f"golden argv reported: {gp[:2]}")
         for label, a, k, real_b, want in argv_cases:
-            p = mod.check_argv(a, tbs, real_b, **k)
+            rb = True if real_b == "BARE-TRUE" else (real_standin if real_b is True else real_b)
+            p = mod.check_argv(a, tbs, rb, **k)
             if not any(want in x for x in p):
                 res.append(f"check_argv {label}: {want!r} not reported (got {p[:2]})")
         loop = base / f"gloop_{secrets.token_hex(3)}"
@@ -1103,6 +1158,8 @@ def make_checks(jail, s, base, decoy, standin, tool_file, real_standin, R, log, 
         "refuse: a planted symlink at the scratch home or tmp (never followed, target never stat-ed)": planted_symlink_never_followed,
         "refuse: a bind source through a symlink into a native dir (judged from readlink, nothing native stat-ed)": bind_source_no_native_stat,
         "refuse: the walker refuses a native component (nothing stat-ed) and a missing path (JailError)": walker_refuses_native_and_missing,
+        "refuse: a real-claude source into a native dir is refused by the builder, nothing native stat-ed (round 3, F-D/RV6)":
+            builder_refuses_native_real_claude,
         "guards: every builder refusal and every check_argv problem fires alone with its own message": guard_each_named,
         "lookup: a bwrap symlink into a native dir (PATH or D20_BWRAP) is skipped, never stat-ed": bwrap_lookup_no_native,
         "check_argv: a tool source symlinked into a native dir is reported, never stat-ed": check_argv_native_src_no_stat,
@@ -1221,6 +1278,18 @@ MUTANTS = [
      "refuse: _plain_dir keeps every path inside its base (second containment layer)"),
     ("JM14 (RX14) real claude bound read-write", 'argv += ["--ro-bind", str(rc), REAL_CLAUDE_IN_JAIL]',
      'argv += ["--bind", str(rc), REAL_CLAUDE_IN_JAIL]', "probe real_claude (read-only)"),
+    ("RV6 (reviewer r2, verbatim) builder binds the real claude path unresolved",
+     "        rc = resolve_bind_source(Path(real_claude))", "        rc = Path(real_claude)",
+     "refuse: a real-claude source into a native dir is refused by the builder, nothing native stat-ed (round 3, F-D/RV6)"),
+    ("RV6b (round 3, F-D) check_argv accepts any real-claude source",
+     "                if real_src is None or src != real_src:", "                if False:",
+     "guards: every builder refusal and every check_argv problem fires alone with its own message"),
+    ("RV6c (round 3, F-D) a bare True names no source and is accepted",
+     # measured round 3: an `if False:` mutant sent True into Path() and CRASHED the check (a crash is never a kill);
+     # this form removes only the refusal, so the kill must be by assertion
+     '    if real_claude is True:\n        probs.append("real claude requested but its source was not declared: its bind cannot be validated")\n',
+     '    if real_claude is True:\n        pass\n',
+     "guards: every builder refusal and every check_argv problem fires alone with its own message"),
     ("JM15 (F4) breadth (ancestor) check dropped", "    why = _breadth_problem(r)\n    if why:",
      "    why = _breadth_problem(r)\n    if False:", "refuse: a project that is an ancestor of a native dir (synthetic home)"),
     ("JM16 (F4) tool source may be a directory", "        if not src.is_file():\n            raise JailError(f\"tool bind source",

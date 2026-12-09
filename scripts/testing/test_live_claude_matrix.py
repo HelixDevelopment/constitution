@@ -776,8 +776,55 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
         except Exception as e:  # noqa: BLE001
             got = f"raised {type(e).__name__}: {str(e)[:60]}"
         el = time.monotonic() - t0
-        check(f"drain: the post-kill drain is bounded and marks the stuck pipes (got {str(got)[:90]!r}, {el:.1f}s)",
-              isinstance(got, tuple) and got[0] == "" and m.HARNESS_DRAIN_MARK in got[1] and el < 30)
+        check(f"drain: the post-kill drain is bounded and flags the stuck pipes (got {str(got)[:90]!r}, {el:.1f}s)",
+              isinstance(got, tuple) and len(got) == 3 and got[0] == "" and got[2] is True
+              and m.HARNESS_DRAIN_MARK in got[1] and el < 30)
+
+        # structural round 3 (F-F / F-J; reviewer mutants RV8 and RV9): the drain is driven through the REAL sh().
+        # Its collaborators that need a jail are replaced by recorders; Popen returns the stand-in.  Stuck pipes make
+        # sh() raise D20Blind in BOTH on_timeout modes and record drain_timeout=True; a child that merely PRINTS the
+        # marker on its stderr (Chatty) sets nothing and is not BLIND (the marker text is never parsed back).
+        class Chatty(Stuck):
+            returncode = 0
+
+            def communicate(self, input=None, timeout=None):
+                return "", f"{m.HARNESS_DRAIN_MARK}: printed by the child itself"
+
+        class FakeL:
+            argv, jail, tool_binds, fd = ["/nonexistent/launcher"], ["bwrap", "--"], [], -1
+
+            def close(self):
+                pass
+
+        def drive(standin, mode):
+            ents, saved = [], {}
+            for k, v in {"guard": lambda *a, **k: None, "_verify": lambda *a, **k: None,
+                         "_new_trace": lambda: pathlib.Path(tempfile.mkdtemp(dir=str(td))),
+                         "launch_prefix": lambda *a, **k: FakeL(),
+                         "_log": lambda *a, **k: ents.append(dict(k)) or ents[-1]}.items():
+                saved[k] = getattr(m, k); setattr(m, k, v)
+            real_popen = m.subprocess.Popen
+            m.subprocess.Popen = lambda *a, **k: standin
+            t0 = time.monotonic()
+            try:
+                try:
+                    r = m.sh(["true"], timeout=0.05, on_timeout=mode)
+                except Exception as e:  # noqa: BLE001
+                    r = e
+            finally:
+                m.subprocess.Popen = real_popen
+                for k, v in saved.items():
+                    setattr(m, k, v)
+            return r, (ents[-1] if ents else {}), time.monotonic() - t0
+        for mode in ("blind", "sentinel"):
+            r, ent, el = drive(Stuck(), mode)
+            check(f"drain via sh(on_timeout={mode}): stuck pipes raise D20Blind naming the drain and record "
+                  f"drain_timeout=True (RV8/RV9; got {type(r).__name__}: {str(r)[:70]!r}, ent={ent.get('drain_timeout')}, {el:.1f}s)",
+                  isinstance(r, m.D20Blind) and m.HARNESS_DRAIN_MARK in str(r) and ent.get("drain_timeout") is True
+                  and el < 60)
+        r, ent, _ = drive(Chatty(), "blind")
+        check(f"drain via sh(): a child printing the drain marker itself sets nothing (F-F; got {str(r)[:60]!r}, "
+              f"ent={ent.get('drain_timeout')})", isinstance(r, tuple) and ent.get("drain_timeout") is False)
     done(m)
 
     # ---- M5: determinism check is real

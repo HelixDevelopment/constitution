@@ -16,8 +16,9 @@ Usage: python3 -I scripts/testing/test_d20_verifier.py
                                            every fixture that expects a breach or BLIND fails.
 Outputs: PASS/FAIL lines and "RESULT: pass=N fail=M anchor_drift=K". Exit 0 only when fail=0 and anchor_drift=0; exit 3
   when the only failures are ANCHOR-DRIFT lines (a mutant whose anchor no longer matches the source: the table is stale -
-  a failure of this suite, never a kill), exit 1 on any FAIL (2 = BLIND: strace or bwrap missing for
-  the live part; the fixture part still runs and is reported).
+  a failure of this suite, never a kill), exit 1 on any FAIL. There is no separate BLIND exit code: strace or bwrap
+  missing for the live part is reported as the FAIL line "live: strace or bwrap missing (BLIND)" and exits 1 (the
+  fixture part still runs and is reported). Round 3 (F-G): the earlier text promised an exit 2 the code never returned.
 Side-effects: a mktemp dir (removed at exit). The live part runs `sh`, `python3` and a COPY of /usr/bin/dash bound as the
   stand-in "real claude" inside the D20 jail under strace (strace outside the jail, the trace dir never bound into it).
   It never runs `claude` or claude1..5.
@@ -377,7 +378,7 @@ def fixtures(real_file: Path, real_sha: str, real_size: int) -> list[tuple]:
         ("X5 an exec whose outcome is unknown (= ?) is BLIND", {100: sh + X("/usr/bin/true", '["true"]', ret="?",
                                                                             ts="1.000009")}, {}, "blind"),
         ("Q1 a native path whose call outcome is unknown (= ?) is BLIND, never a probe or a breach (RY14)",
-         {100: sh + f'1.000003 newfstatat(AT_FDCWD, "{H}/.claude1/x", <unfinished ...>) = ?\n'}, {}, "blind"),
+         {100: sh + f'1.000003 newfstatat(AT_FDCWD, "{H}/.claude1/x", 0x7ffd1000, 0) = ?\n'}, {}, "blind"),  # round 3: 6.19 layout
         ("Q2 a resolvable non-native path with outcome = ? is clean (no BLIND without cause)",
          {100: sh + '1.000003 openat(AT_FDCWD, "/usr/lib/x", O_RDONLY) = ?\n'}, {}, "clean"),
         ("Q3 an unresolvable path with outcome = ? is BLIND", {100: sh + unk + '1.000003 mkdir("x", 0700) = ?\n'}, {},
@@ -511,6 +512,7 @@ def fixtures(real_file: Path, real_sha: str, real_size: int) -> list[tuple]:
         *r5_fixtures(),
         *s2_fixtures(),
         *g2_fixtures(),
+        *r3_fixtures(),
     ]
 
 
@@ -552,6 +554,119 @@ def g2_fixtures() -> list[tuple]:
         ("S2G-12 a relative execveat on an undecorated dirfd is B4 (never skipped)",
          {100: sh + '1.000003 execveat(5, "x", ["x"], 0x1 /* 3 vars */, 0) = 0\n'}, {}, "B4"),
     ]
+
+
+def r3_fixtures() -> list[tuple]:
+    r"""Structural round 3 (review of 0cace7c8, findings F-A, F-B, F-C, F-E, F-I, F-K): ONE class - subject-chosen
+    names in strace text read as strace syntax.  Ids start "P3-".  The cwd shapes are the reviewer's live witnesses
+    (probe p_execveat.py, real strace 6.19, a static binary that printed EVIL-RAN); the decoration layouts were
+    re-measured on this host (strace 6.19: `<` and `>` inside a -y decoration are printed as \74 and \76, `"` as \",
+    `\` as \\; a deleted file is printed `N<path>(deleted)` with the marker OUTSIDE the decoration; the cwd decoration
+    AT_FDCWD<...> carries the kernel's " (deleted)" suffix INSIDE).  An expectation "Bn:<text>" needs a Bn breach whose
+    detail contains <text> (the resolved path that actually ran), so a breach naming another path does not count."""
+    sh = X("/usr/bin/sh", '["sh", "-c", "x"]', ts="1.000001")
+    W = "/w/d"
+
+    def cwdx(name: str, dec: str | None = None):
+        dec = dec if dec is not None else name
+        return ({100: sh + f'1.000003 execveat(AT_FDCWD<{W}/{dec}>, "evil", ["evil", "/usr/bin/true", "z"], '
+                      '0x1 /* 0 vars */, 0) = 0\n'}, {"start": f"{W}/{name}"}, f"B1:{W}/{name}/evil")
+    out = [("P3-A0 control needle: a plain cwd, execveat(AT_FDCWD<..>, \"evil\") is B1 on the path that ran",
+            *cwdx("plain"))]
+    for ch in (")", "]", "}", "(", "[", "{", ",y", " y"):
+        out.append((f"P3-A cwd 'x{ch}': the decoration is opaque, argv element 2 is not the exec path (F-A)",
+                    *cwdx("x" + ch)))
+    out += [
+        ("P3-A9 cwd named 'AT_FDCWD<x' (strace prints \\74): decoded, B1 on the real path",
+         *cwdx("AT_FDCWD<x", "AT_FDCWD\\74x")),
+        ("P3-A10 cwd named 'x>y' (strace prints \\76): decoded, B1 on the real path", *cwdx("x>y", "x\\76y")),
+        ("P3-A11 cwd named 'q\"r' (strace prints \\\"): decoded, B1 on the real path", *cwdx('q"r', 'q\\"r')),
+        ("P3-A12 a raw '<' inside a decoration is not strace 6.19 grammar: BLIND (ambiguous, never guessed)",
+         {100: sh + f'1.000003 execveat(AT_FDCWD<{W}/a<b>, "evil", ["evil"], 0x1 /* 0 vars */, 0) = 0\n'},
+         {"start": f"{W}/a<b"}, "blind"),
+        ("P3-A13 text glued after a decoration (N<path>junk) is not strace grammar: BLIND",
+         {100: sh + '1.000003 fchdir(4</usr/bin>x) = 0\n' + X("./true", '["./true"]', ts="1.000009")}, {}, "blind"),
+        ("P3-A14 a stray '>' outside any decoration or string: BLIND",
+         {100: sh + '1.000003 fchdir(4>) = 0\n' + X("/usr/bin/true", '["true"]', ts="1.000009")}, {}, "blind"),
+        ("P3-A15 an unterminated decoration: BLIND",
+         {100: sh + '1.000003 fchdir(4</usr/bin) = 0\n' + X("/usr/bin/true", '["true"]', ts="1.000009")}, {},
+         "blind~unterminated decoration"),
+        ("P3-A16 golden-FALSE: an allowed relative execveat on a cwd decoration with brackets in its name is clean",
+         {100: sh + '1.000002 chdir("/usr/x)]}") = 0\n1.000003 execveat(AT_FDCWD</usr/x)]}>, "t", ["t", "/opt/z"], '
+               '0x1 /* 0 vars */, 0) = 0\n'}, {}, "clean"),
+        # ---- F-B: the return value is found by the tokenizer after the argument list, never by a regex
+        ("P3-B0 control needle: a successful open of a plain native-dir file is B3",
+         {100: sh + '1.000003 openat(AT_FDCWD</w>, "/w/n/.claude1/plain", O_RDONLY|O_CLOEXEC) = 3</w/n/.claude1/plain>\n'},
+         {}, "B3"),
+        ("P3-B1 a native-dir file named 'x) = -1 ENOENT (...)' opened successfully is B3, not a probe (F-B)",
+         {100: sh + '1.000003 openat(AT_FDCWD</w>, "/w/n/.claude1/x) = -1 ENOENT (No such file or directory)", '
+               'O_RDONLY|O_CLOEXEC) = 3</w/n/.claude1/x) = -1 ENOENT (No such file or directory)>\n'}, {}, "B3"),
+        ("P3-B2 a return tail that is not strace grammar: BLIND",
+         {100: sh + '1.000003 openat(AT_FDCWD, "/usr/lib/x", O_RDONLY) = 3</usr/lib/x> junk "x"\n'}, {}, "blind"),
+        ("P3-B3 golden-FALSE: a failed open with an errno tail is a probe-free clean line",
+         {100: sh + '1.000003 openat(AT_FDCWD, "/usr/lib/nx", O_RDONLY) = -1 ENOENT (No such file or directory)\n'},
+         {}, "clean"),
+        # ---- F-C: " (deleted)" is never removed from a path the child passed; strace 6.19's marker is outside
+        ("P3-C0 control needle: execve of <dir>/evil with <dir> not allowed is B1",
+         {100: sh + X("/w/a/evil", '["/w/a/evil"]', ts="1.000003")}, {"allow": ["/w/b/"]}, "B1:/w/a/evil"),
+        ("P3-C1 execve of '/w/a (deleted)/evil' with /w/a allowed is B1 on the real path (F-C)",
+         {100: sh + X("/w/a (deleted)/evil", '["/w/a (deleted)/evil"]', ts="1.000003")}, {"allow": ["/w/a/"]},
+         "B1:/w/a (deleted)/evil"),
+        ("P3-C2 the in-jail shape: an exec of '/opt/d20-tools (deleted)/t' when /opt/d20-tools/t is allowed is B1",
+         {100: sh + X("/opt/d20-tools (deleted)/t", '["t"]', ts="1.000003")}, {"allow": ["/usr/", "/opt/d20-tools/t"]},
+         "B1:/opt/d20-tools (deleted)/t"),
+        ("P3-C3 strace 6.19 layout: AT_EMPTY_PATH exec of a DELETED claude3 file (N<path>(deleted)) is B3",
+         {100: sh + '1.000003 execveat(3</tmp/s/claude3>(deleted), "", ["x"], 0x1 /* 3 vars */, AT_EMPTY_PATH) = 0\n'},
+         {"allow": ["/usr/", "/tmp/s/"]}, "B3"),
+        ("P3-C4 strace 6.19 layout: AT_EMPTY_PATH exec of a deleted memfd is B5",
+         {100: sh + '1.000003 execveat(4</memfd:mx>(deleted), "", ["mx"], 0x1 /* 0 vars */, AT_EMPTY_PATH) = 0\n'},
+         {}, "B5"),
+        ("P3-C5 golden-FALSE: AT_EMPTY_PATH exec of a file literally named 'x (deleted)' in an allowed dir is clean",
+         {100: sh + '1.000003 execveat(5</tmp/s/x (deleted)>, "", ["x"], 0x1 /* 0 vars */, AT_EMPTY_PATH) = 0\n'},
+         {"allow": ["/usr/", "/tmp/s/"]}, "clean"),
+        ("P3-C6 a relative execveat on a DELETED dir fd cannot be resolved: B4",
+         {100: sh + '1.000003 execveat(5</usr/bin>(deleted), "true", ["true"], 0x1 /* 0 vars */, 0) = 0\n'}, {}, "B4"),
+        ("P3-C7 a cwd decoration ending ' (deleted)' is ambiguous (deleted cwd or that name): relative execveat B4",
+         {100: sh + '1.000003 execveat(AT_FDCWD</usr/bin (deleted)>, "true", ["true"], 0x1 /* 0 vars */, 0) = 0\n'},
+         {}, "B4"),
+        # ---- F-E (reviewer RV1): the B1 prefix ends at a '/' boundary
+        ("P3-E1 allow /usr/bin, exec /usr/bin2/evil is B1 (RV1 witness, verbatim)",
+         {100: sh + X("/usr/bin2/evil", '["evil"]', ts="1.000003")}, {"allow": ["/usr/bin"]}, "B1:/usr/bin2/evil"),
+        ("P3-E2 golden-FALSE: allow /usr/bin, exec /usr/bin/true is clean",
+         {100: sh + X("/usr/bin/true", '["true"]', ts="1.000003")}, {"allow": ["/usr/bin"]}, "clean"),
+        # ---- F-I (reviewer RV4): a relative execveat on a decorated dirfd is judged on the joined path
+        ("P3-I1 golden-FALSE: execveat(5</usr/bin>, \"true\") with /usr/ allowed is clean (RV4 witness, verbatim)",
+         {100: sh + '1.000003 execveat(5</usr/bin>, "true", ["true"], 0x1 /* 0 vars */, 0) = 0\n'}, {}, "clean"),
+        ("P3-I2 execveat(5</opt/x>, \"t\") names the joined path in its B1",
+         {100: sh + '1.000003 execveat(5</opt/x>, "t", ["t"], 0x1 /* 0 vars */, 0) = 0\n'}, {}, "B1:/opt/x/t"),
+        # ---- F-K (reviewer RV11): vfork / fork children never share the parent's cwd (no flags= field to read)
+        ("P3-K1 a vfork child's chdir does not move the parent: B1 on /tmp/p/evil (RV11 witness, verbatim)",
+         {100: sh + '1.000002 chdir("/tmp/p") = 0\n1.000003 vfork() = 101\n'
+               + X("evil", '["evil"]', ts="1.000009"),
+          101: '1.000004 chdir("/usr/bin") = 0\n' + X("/usr/bin/true", '["true"]', ts="1.000005")}, {},
+         "B1:/tmp/p/evil"),
+        ("P3-K2 the same with fork()", {100: sh + '1.000002 chdir("/tmp/p") = 0\n1.000003 fork() = 101\n'
+                                        + X("evil", '["evil"]', ts="1.000009"),
+                                        101: '1.000004 chdir("/usr/bin") = 0\n'}, {}, "B1:/tmp/p/evil"),
+    ]
+    # ---- guard census (round 3): every refusal of THE scanner has a fixture that fails for THAT reason ("blind~<needle>"
+    # names the refusal), so disabling one refusal alone changes the verdict text and is killed (d20_guard_census.py)
+    def gl(line):
+        return {100: sh + f"1.000003 {line}\n" + X("/usr/bin/true", '["true"]', ts="1.000009")}
+    for gid, line, needle in (
+            ("G1", 'fchdir(4</a\\x>) = 0', "undecodable escapes"),
+            ("G2", 'openat(AT_FDCWD, "abc) = 0', "unterminated string"),
+            ("G3", 'close(3 /* x) = 0', "unterminated comment"),
+            ("G4", 'openat(AT_FDCWD, x<y>) = 0', "not after an fd token"),
+            ("G5", 'close(3]) = 0', "unbalanced"),
+            ("G6", 'close([3}) = 0', "mismatched"),
+            ("G7", 'close(3, 4', "argument list not closed"),
+            ("G8", '(3) = 0', "no call name"),
+            ("G9", 'close(3) junk', "no ' = '"),
+            ("G10", 'close(3) = -1<x>', "decoration after a non-fd return")):
+        out.append((f"P3-{gid} scanner refusal '{needle}': BLIND for that reason ({line})", gl(line), {},
+                    f"blind~{needle}"))
+    return out
 
 
 def s2_fixtures() -> list[tuple]:
@@ -843,6 +958,11 @@ def evaluate(V, fx, td: Path) -> dict[str, bool]:
             good = v.clean and v.real_runs == 0
         elif want == "blind":
             good = bool(v.blind) and not v.clean
+        elif want.startswith("blind~"):  # BLIND for THIS reason: some blind message names the needle (round 3 census)
+            good = any(want[6:] in b for b in v.blind) and not v.clean
+        elif ":" in want:  # "Bn:<text>": a Bn breach whose detail names <text> (the path that ran)
+            r_, needle = want.split(":", 1)
+            good = any(b.rule == r_ and needle in b.detail for b in v.breaches) and not v.clean
         else:
             good = want in rules and not v.clean
         if spy.touched:
@@ -1034,8 +1154,9 @@ MUTANTS = [
      'why.append(f"argument {dpos + 1} names no known dir")', 'None', 'S2G-4 '),
     ('S2GM5 guard disabled: why.append(f"symlink target {p!r}: the link\'s di', "own-s2",
      'why.append(f"symlink target {p!r}: the link\'s dir is unknown")', 'None', 'S2G-5 '),
-    ('S2GM6 guard disabled: v.blind.append(f"pid {pid}: unparsable syscall l', "own-s2",
-     'v.blind.append(f"pid {pid}: unparsable syscall line: {rest[:120]}")', 'None', 'S2G-6 '),
+    ('S2GM6 guard disabled: v.blind.append(f"pid {pid}: unparsable {kind} line (re-anchored, round 3)', "own-s2",
+     'v.blind.append(f"pid {pid}: unparsable {kind} line: {rest[:120]} (no single reading under the strace grammar: {exc})")',
+     'None', 'S2G-6 '),
     ('S2GM7 guard disabled: why.append(f"sun_path truncated: {sp[:60]}")', "own-s2",
      'why.append(f"sun_path truncated: {sp[:60]}")', 'None', 'S2G-7 '),
     ('S2GM8 guard disabled: why.append(f"relative sun_path {sp!r} with an un', "own-s2",
@@ -1051,7 +1172,10 @@ MUTANTS = [
     ("RV5-1 the filter drops execveat", "RV5", 'is_exec = name in ("execve", "execveat")',
      'is_exec = name == "execve"', "F2 "),
     ("RV5-2 AT_FDCWD ignored", "RV5", 'elif dfd.strip() == "AT_FDCWD":', 'elif False:', "F3 "),
-    ("RV5-3 fd decorations ignored", "RV5", "    return m.group(2) if m else None", "    return None", "F2 "),
+    ("RV5-3 fd decorations ignored (re-anchored, round 3: fd_path now reads THE scanner's Decor; its AT_EMPTY_PATH "
+     "consumer moved to decor_of, so the killer is a relative execveat on a decorated dirfd)", "RV5",
+     "    if d is None or d.deleted or d.cwd_ambiguous:\n        return None\n    return d.value",
+     "    return None", "P3-I1 "),
     ("RV5-5 symlink/file syscalls not checked for native paths", "RV5",
      'native = [p for p in judged if NATIVE_DIR_RE.search(p)]',
      'native = [p for p in judged if NATIVE_DIR_RE.search(p) and name not in ("symlinkat", "symlink")]', "F10 "),
@@ -1065,7 +1189,8 @@ MUTANTS = [
      "the killer is R3, a RELATIVE native target)", "RV5",
      "        for spec in PATH_ARGS[name]:", "        for spec in PATH_ARGS[name][:1]:", "R3 "),
     ("RV5-7 (adapted) quotes ignored when splitting argv", "RV5",
-     "        if c == '\"':\n            j = i + 1", "        if False:\n            j = i + 1", "F21 "),
+     "        if c == '\"':\n            j = _skip_string(s, i)", "        if False:\n            j = _skip_string(s, i)",
+     "F21 "),  # re-anchored, round 3: the quote branch of THE scanner
     ("VM1 zero-exec trace reported clean", "own", 'v.blind.append("zero successful exec records (instrument blind or '
      'nothing ran)")', "pass", "F17b "),
     ("VM2 unpaired record not BLIND", "own",
@@ -1073,7 +1198,8 @@ MUTANTS = [
     ("VM3 CLONE_FS ignored: every child shares the parent's cwd", "own",
      "parent[child] = (pid, ts, shares_fs)", "parent[child] = (pid, ts, True)", "F20 "),  # re-anchored after F-4
     ("VM5 exec of a claude1..5 alias path not checked", "own",
-     "if NATIVE_ALIAS_RE.search(target_clean):", "if False:", "F19 "),
+     'if any(NATIVE_ALIAS_RE.search(t) for t in (target_clean, target_clean.removesuffix(" (deleted)"))):',
+     "if False:", "F19 "),
     ("VM6 memfd exec allowed", "own", 'if target_clean.startswith("memfd:") or target_clean.startswith("/memfd:"):',
      "if False:", "F13 "),
     ("VM7 /proc/*/exe allowed while the real binary is bound", "own",
@@ -1082,7 +1208,8 @@ MUTANTS = [
      "resolved, a decoration of a DELETED native dir (name followed by a space) is the killer, F24b)", "own",
      "(?=[/\\\"'>\\s]|$)", "(/|$)", "F24b "),
     ("VM8 unparsable exec line ignored", "own",
-     'v.blind.append(f"pid {pid}: unparsable exec line: {rest[:120]}")', "pass", "F15 "),
+     '            v.blind.append(f"pid {pid}: unparsable {kind} line',
+     '            if kind != "exec": v.blind.append(f"pid {pid}: unparsable {kind} line', "F15 "),  # re-anchored, round 3
     # ---- review round 1 of the v2 vehicle: completeness (F1), no host touch (F2/F3), the reviewer's survivors
     ("VC1 a cloned pid without a trace file is not BLIND", "F1",
      '            v.blind.append(f"pid {child} (cloned by pid {pp}) has no trace file: the trace is incomplete")',
@@ -1115,12 +1242,13 @@ MUTANTS = [
     ("RX4b relative chdir turned into an unknown cwd", "reviewer",
      "            if p is not None and (p.startswith(\"/\") or base):",
      "            if p is not None and p.startswith(\"/\"):", "F6d "),
-    ("RX6 ' (deleted)' not stripped from an fd path", "reviewer",
-     '        target_clean = target.replace(" (deleted)", "")', "        target_clean = target", "F23 "),
+    # RX6 is INVERTED by structural round 3 (F-C): stripping " (deleted)" is now the defect.  The mutant re-adds it.
+    ("RX6i (round 3, F-C) ' (deleted)' stripped from the exec path again", "reviewer-r2",
+     "        target_clean = target\n", '        target_clean = target.replace(" (deleted)", "")\n', "P3-C1 "),
     # ---- review round 2 of the v2 vehicle: the reviewer's mutants adopted as committed rows (RX2/RX5r/RX7 of round
     #      1 had no committed row; NX3/NX4 survived round 2).  Anchors are on the round-3 code, same property.
     ("RX2 native access counted only when ret == 0 (an fd return is a success)", "reviewer",
-     'ok_ret = ret != "?" and int(ret) >= 0', 'ok_ret = ret != "?" and int(ret) == 0', "F8 "),
+     'ok_ret = ret != "?" and int(ret, 0) >= 0', 'ok_ret = ret != "?" and int(ret, 0) == 0', "F8 "),
     ("RX5r real binary path match dropped", "reviewer", "is_real = target_clean in real.paths", "is_real = False",
      "F2 "),
     ("RX7 B4 for an undecorated AT_EMPTY_PATH fd -> skipped", "reviewer",
@@ -1161,9 +1289,6 @@ MUTANTS = [
      "            pass", "C15 "),
     ("RS10 a reused pid (events after an exit record) accepted", "own",
      "        if info.reused:", "        if False:", "C16 "),
-    ("RS11 a resume without a head accepted when it is not an exec", "own",
-     "        if rest.startswith(\"UNPAIRED \"):", "        if rest.startswith(\"UNPAIRED \") and \"exec\" in rest:",
-     "C12 "),
     ("RS12 a chdir's own argument resolved against the NEW cwd", "own",
      'pid, ts, before=(name == "chdir"))', 'pid, ts, before=False)', "R27 "),
     # ---- review round 3 survivors, adopted VERBATIM (RY14's and RX2's anchor is kept as written for that reason).
@@ -1173,7 +1298,7 @@ MUTANTS = [
     ("RY12 strace without -A (a reused pid truncates its file)", "reviewer",
      'STRACE_ARGS = ["-ff", "-A", "-q",', 'STRACE_ARGS = ["-ff", "-q",', "A1 "),
     ("RY14 an unknown outcome (= ?) counted as a success", "reviewer",
-     'ok_ret = ret != "?" and int(ret) >= 0', 'ok_ret = ret == "?" or int(ret) >= 0', "Q1 "),
+     'ok_ret = ret != "?" and int(ret, 0) >= 0', 'ok_ret = ret == "?" or int(ret, 0) >= 0', "Q1 "),
     ("RY15i (inverse of the adopted RY15) a thread without CLONE_FS shares the cwd", "reviewer",
      'shares_fs = fl is None or "CLONE_FS" in fl',  # re-anchored after F-4 (the regex it targeted is gone)
      'shares_fs = fl is None or bool(fl & {"CLONE_FS", "CLONE_THREAD"})', "T1 "),
@@ -1192,22 +1317,53 @@ MUTANTS = [
      '    undecoded = bool(re.fullmatch(r"0x[0-9a-f]+", t)) or t.endswith("...]") or t.endswith("...}")',
      "    undecoded = False", "S7 "),
     ("RW4 the sun_path scan reads inside quoted data", "own",
-     "        if t[i] == '\"':\n            i = _skip_string(t, i); continue\n        if t.startswith(\"msg_name=0x\", i):",
-     "        if t.startswith(\"msg_name=0x\", i):", "S8 "),
+     "    sk = STR_MARK.join(sc.skeleton) if len(sc.skeleton) > 1 else (sc.skeleton[0] if sc.skeleton else \"\")",
+     "    sk = t", "S8 "),  # re-anchored, round 3: sun_paths reads THE scanner's skeleton
     ("RW5 the decoration scan reads inside quoted data", "own",
-     "        if c == '\"':\n            i = _skip_string(rest, i); continue\n        m = _DECOR_START_RE",
-     "        m = _DECOR_START_RE", "D1 "),
+     '            j = _skip_string(s, i)\n            while s.startswith("...", j):',
+     '            j = i + 1\n            while s.startswith("...", j):', "D1 "),  # re-anchored, round 3
     ("RW6 getcwd's output not judged", "own", "        if name in OUTPUT_ARGS and ok_ret:", "        if False:", "S9 "),
     ("RW7 a successful indirect carrier not BLIND", "own", "        if name in INDIRECT and may_effect(ret):",
      "        if False:", "N1 "),
-    ("RW8 a bpf pathname not BLIND", "own", '            elif name == "bpf" and "pathname=" in argstr:',
+    ("RW8 a bpf pathname not BLIND", "own", '            elif name == "bpf" and "pathname=" in skel:',
      "            elif False:", "N2 "),
     ("RW9 a dynamic perf PMU not BLIND", "own",
-     '            elif name == "perf_event_open" and not PERF_BUILTIN_RE.search(argstr):', "            elif False:",
+     '            elif name == "perf_event_open" and not PERF_BUILTIN_RE.search(skel):', "            elif False:",
      "N3 "),
     ("RW10 fsconfig SET_PATH not BLIND", "own",
-     '            elif name == "fsconfig" and re.search(r"\\bFSCONFIG_SET_(PATH|PATH_EMPTY|STRING)\\b", argstr):',
+     '            elif name == "fsconfig" and re.search(r"\\bFSCONFIG_SET_(PATH|PATH_EMPTY|STRING)\\b", skel):',
      "            elif False:", "N5l "),
+    # ---- structural round 3 (review of 0cace7c8): THE strace scanner; reviewer witnesses adopted as fixtures P3-*,
+    #      each guard of the scanner reverted alone, each killed by its own witness
+    ("R3A1 (F-A) a decoration starts only after a digit fd (AT_FDCWD<...> read as text)", "reviewer-r2",
+     '_FD_TOKEN_RE = re.compile(r"-?\\d+|AT_FDCWD")', '_FD_TOKEN_RE = re.compile(r"-?\\d+")', "P3-A "),
+    ("R3A2 (F-A) a stray '>' outside a decoration accepted", "own-r3",
+     '        if c == ">" and not (i > 0 and s[i - 1] == "=" and cur and cur[-1] == "="):',
+     '        if False:', "P3-A14 "),
+    ("R3A3 (F-A) a raw '<' inside a decoration accepted", "own-r3",
+     '    if "<" in raw:\n        raise TraceSyntaxError', '    if False:\n        raise TraceSyntaxError', "P3-A12 "),
+    ("R3A4 (F-A) text glued after a decoration accepted", "own-r3",
+     '    if k < len(s) and s[k] not in ",)]} \\t":', "    if False:", "P3-A13 "),
+    ("R3A5 (F-A) a decoration's escapes not decoded (\\74 kept literally)", "own-r3",
+     "    return Decor(raw, _unescape(raw), deleted, cwd), k", "    return Decor(raw, raw, deleted, cwd), k", "P3-A9 "),
+    ("R3B1 (F-B) the argument list ends at the LAST ') ' of the line (the greedy regex reverted)", "reviewer-r2",
+     "    k = sc.end\n", '    k = rest.rfind(") = ") + 1\n', "P3-B1 "),
+    ("R3B2 (F-B) the return tail not checked against the grammar", "own-r3",
+     "    if not TAIL_RE.fullmatch(tail):", "    if False:", "P3-B2 "),
+    ("R3C1 (F-C) a deleted dir fd resolved as a base", "own-r3",
+     "    if d is None or d.deleted or d.cwd_ambiguous:", "    if d is None or d.cwd_ambiguous:", "P3-C6 "),
+    ("R3C2 (F-C) an AT_FDCWD decoration ending ' (deleted)' resolved as a base", "own-r3",
+     "    if d is None or d.deleted or d.cwd_ambiguous:", "    if d is None or d.deleted:", "P3-C7 "),
+    ("R3C3 (F-C) strace's (deleted) marker not read after the decoration", "own-r3",
+     "    deleted = s.startswith(DELETED_MARK, k)\n", "    deleted = False\n", "P3-C6 "),
+    ("R3C4 (F-C) AT_EMPTY_PATH exec of a deleted fd refused as unresolvable (the deleted file never judged)", "own-r3",
+     "                if dd is None or dd.cwd:", "                if dd is None or dd.cwd or dd.deleted:", "P3-C3 "),
+    ("RV1 (reviewer r2, verbatim) allow-prefix matched without the '/' boundary", "reviewer-r2",
+     'target_clean.startswith(a.rstrip("/") + "/") for a in exec_allow', 'target_clean.startswith(a.rstrip("/")) for a in exec_allow', "P3-E1 "),
+    ("RV4 (reviewer r2, verbatim) execveat relative to a decorated dirfd taken as absolute", "reviewer-r2",
+     '                target = _norm(dpath, p)\n', '                target = p\n', "P3-I1 "),
+    ("RV11 (reviewer r2, verbatim) vfork treated as sharing the cwd", "reviewer-r2",
+     'if m.group("name") in ("fork", "vfork"):', 'if m.group("name") in ("fork",):', "P3-K1 "),
     ("RW11 an exec with an unknown outcome not BLIND", "own", "        if unknown_ret and (why or is_exec):",
      "        if unknown_ret and why:", "X5 "),
     ("RW12 the unified native rule skips exec (the pre-round-4 split)", "own",
@@ -1284,8 +1440,8 @@ MUTANTS = [
      '        bad = sorted(fl - (UNSHARE_MODELLED if name == "unshare" else CLONE_MODELLED)) if len(fl) == 1 else []\n',
      "R5-RR6 "),
     ("R5S4 (class of RR7) an undecoded clone3 struct read as no flags", "own-r5",
-     '        if not (a0.startswith("{") and a0.endswith("}")):\n            return None\n',
-     '        if not (a0.startswith("{") and a0.endswith("}")):\n            return frozenset()\n', "R5-RR7 "),
+     '        if not sk0.startswith("{"):\n            return None\n',
+     '        if not sk0.startswith("{"):\n            return frozenset()\n', "R5-RR7 "),  # re-anchored, round 3
     ("R5S5 CLONE_NEWUSER added to the unshare allowlist", "own-r5",
      'UNSHARE_MODELLED = SAFE_NS_FLAGS | {"CLONE_FS"}', 'UNSHARE_MODELLED = SAFE_NS_FLAGS | {"CLONE_FS", "CLONE_NEWUSER"}',
      "R5-F1 "),
@@ -1325,6 +1481,13 @@ MUTANTS = [
     # state_change whatever its sharing, so no verdict can change); recorded here, not silently dropped.
 ]
 NOT_APPLICABLE = [
+    ("RS11 a resume without a head accepted when it is not an exec (own)", "EQUIVALENT since structural round 3, "
+     "measured: the mutant survived every fixture of ver2.log.  An UNPAIRED record is never a call under the strace "
+     "grammar (it starts 'UNPAIRED <...'), so THE scanner refuses it and the line is BLIND through the fail-closed "
+     "parse whatever the UNPAIRED branch does; C12 stays BLIND either way.  The UNPAIRED branch is kept for its message."),
+    ("R3A6 (round 3, own) an unterminated decoration accepted as running to the end of the text", "EQUIVALENT, "
+     "measured: a decoration with no '>' swallows the call's closing ')' too, so the argument list is unclosed and THE "
+     "scanner refuses the line anyway (P3-A15 stays BLIND).  The unterminated check is defence in depth, kept."),
     ("RR1 / RR3 / RR3b / RR3c / RR6 / RR7 / RR8 (round-5 review, literal)", "their anchors (the CLONE_FS regex on the "
      "unshare args, SETNS_SAFE_RE, the CLONE_NEWNS regex in state_change, the clone3 '{' test) were REMOVED by the "
      "structural replacement: unshare / clone / clone3 / setns are now judged by an allowlist of DECODED flags. Their "
