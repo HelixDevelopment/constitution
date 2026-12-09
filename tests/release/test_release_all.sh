@@ -923,6 +923,27 @@ if [ -s "$RV6_SRC" ]; then
     if printf '%s\n' "$outs6" | grep -Fxq -- "$STEP4_MISSING"; then bad "RV6 (late IS_CONSTITUTION=0) survives: step 4/8 still names the missing seam"
     else ok "RV6 (late IS_CONSTITUTION=0) killed: step 4/8 no longer names the missing seam"; fi
 else bad "RV6: the plant did not apply"; fi
+# FS3, consumer root (round-5 fix; kills the round-4 reviewer mutant RV9, which ran the seam with
+# --root "$CONSTITUTION_ROOT"): a consumer whose release_all.sh is a link to the Constitution's and which carries
+# a digest pack, so step 4/8 runs the seam. The fixture stub refuses unless its root is the consumer's, so the step
+# must print "ok"; with the seam pointed at the Constitution root it prints FAILED. The release outcome after step 4
+# is not asserted here.
+FS3="$W/fseam_consumer"; mkfix "$FS3" "proj-v1.0"
+rm -f "$FS3/scripts/release/release_all.sh"
+ln -sf "$SRC" "$FS3/scripts/release/release_all.sh"
+printf 'TAG_PREFIX=proj-v\nCHANGELOG=CHANGELOG.md\nTARGET=github|http://127.0.0.1:9|acme/thing|FIXTURE_TOKEN\n' \
+    >"$FS3/config/release.conf"
+mkdir -p "$FS3/scripts/gates"; printf '# fixture digest pack (content not read by the stub seam)\n' \
+    >"$FS3/scripts/gates/covenant_reviewed_digests.tsv"
+( cd "$FS3" && git add -A && git commit -qm "consumer with a digest pack" ) >/dev/null 2>&1
+outs3="$(cd "$FS3" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"
+case "$outs3" in
+    *"this project IS the Constitution"*) bad "FS3: the linked consumer was mistaken for the Constitution" ;;
+    *) ok "FS3: the linked consumer is not the Constitution" ;;
+esac
+if printf '%s\n' "$outs3" | grep -Fxq -- '  independent-review digests: ok'; then
+    ok "FS3: step 4/8 ran the seam on the consumer's root ('ok')"
+else bad "FS3: step 4/8 did not report 'ok' for the consumer's root (seam run on another root?)"; fi
 
 
 # ---- review findings: each fix carries a test that FAILS without it -------------------------
