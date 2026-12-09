@@ -31,15 +31,16 @@
 #              LUMEN_MCP_WRITER_POLL  seconds between lock checks while waiting (1..60, default 1)
 #              LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1  do not wait at all (still prints the notice); only
 #                                  the exact value 1 bypasses, any other value waits normally
-#              LUMEN_MCP_TEST_LOCK_TABLE  TEST ONLY: a REGULAR file read instead of /proc/locks. When set,
-#                                  every run prints a "TEST SEAM" line on stderr and --dry-run reports
-#                                  it as lock_table; a FIFO, device or directory is refused (exit 2).
-#                                  It exists for the hermetic suite; never set it for a real client.
+#              No other variable changes the writer check: it always reads the kernel's /proc/locks
+#              (the former test switches LUMEN_MCP_PROC_LOCKS and LUMEN_MCP_TEST_LOCK_TABLE were removed;
+#              the suite puts fixture tables over /proc/locks with bwrap instead).
 # Outputs      stdout: only the MCP JSON-RPC stream (or the --dry-run plan); refusals go to stderr.
 #              Exit: 0 ok / 2 usage / 3 project or index not found / 4 lumen binary missing.
 #              A held Lumen writer lock (index or clean) on the project never makes it exit: it waits
-#              up to LUMEN_MCP_WRITER_WAIT, then serves, with ONE stderr line saying which case happened.
-#              --dry-run JSON also reports writer, writer_wait_s, writer_poll_s and lock_table.
+#              up to LUMEN_MCP_WRITER_WAIT, then serves, with ONE stderr line saying which case happened
+#              (the scan's own diagnostics, an unexpected Python error included, are folded into it).
+#              --dry-run JSON (built with json.dumps, so any path is escaped) also reports writer
+#              (none|alive|finished|bypass|unknown), writer_wait_s and writer_poll_s.
 #              --dry-run runs the real wait (bounded by LUMEN_MCP_WRITER_WAIT) so that "writer" is true.
 #              (Exit 5, the former refusal, was removed: the MCP client saw CONNECTION_CLOSED.)
 # Side effects none — `lumen stdio` only reads (its own EnsureFresh is the query path's behaviour,
@@ -61,7 +62,7 @@ while [ $# -gt 0 ]; do
         --project) [ $# -ge 2 ] || die 2 "--project needs a directory"; PROJECT="$2"; shift 2 ;;
         --project=*) PROJECT="${1#--project=}"; shift ;;
         --dry-run) DRY=1; shift ;;
-        -h|--help) sed -n '2,52p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) awk 'NR > 1 && /^set -uo/ { exit } NR > 1' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) die 2 "refusing '$1': this entry point only serves MCP (indexing belongs to the operator's `lumen index`)" ;;
     esac
 done
@@ -137,32 +138,56 @@ printf '%s\n' "$ROOTS" | grep -Fxq -- "$PROJECT" || die 3 "project is not indexe
 # btrfs subvolumes the device number from stat() is not the one /proc/locks prints, and an exact-only
 # match would read a real writer as "none". The cost is a possible false match with a file of the
 # same inode number on another device, which costs at most the bounded wait.
-# Known misses (stated, not fixed): (1) a lumen running in ANOTHER pid namespace (container) is shown
-# with pid 0 or not at all in this namespace's /proc/locks; (2) a lock held on a lock file that was
-# then unlinked and re-created (another inode) is not matched; (3) an open-file-description lock
-# (F_OFD_SETLK) shows pid -1, so the notice names pid -1 (Lumen v0.0.42 uses flock, not OFD locks);
-# (4) seeding a NEW collection from a donor takes <db>.seed.lock while the served DB does not exist
-# yet (nothing to serve); (5) another user's lumen writes its own XDG directory and is ignored.
+# Known misses (stated, not fixed; each one is a silent "none"): (1) when THIS wrapper runs in a child
+# pid namespace with its own procfs, the kernel omits from /proc/locks every lock whose owner has no pid
+# in that namespace (measured: a host holder gives 0 lines inside, and the wrapper cannot tell that it
+# is blind). A wrapper on the host still sees a containerised writer's lock. (2) a lock still held on a
+# lock file that was unlinked and re-created (another inode) is not matched; `lumen clean` removes
+# collection directories (os.RemoveAll) of empty shared collections and stale indexes while it holds
+# <db>.lock. (3) an open-file-description lock (F_OFD_SETLK) shows pid -1, so the notice names pid -1
+# (Lumen v0.0.42 uses flock, not OFD locks). (4) seeding a NEW collection from a donor takes
+# <db>.seed.lock while the served DB does not exist yet (nothing to serve). (5) another user's lumen
+# writes its own XDG directory and is ignored. (6) a writer on ANOTHER host sharing $DATA over a
+# network filesystem holds its lock in that host's table, not this one (not measured: no network
+# filesystem here). A registry row that exists only in the SQLite WAL is not seen (immutable=1 reads
+# the main file only; UNCONFIRMED whether Lumen leaves rows there).
+# A registry index.db that EXISTS but cannot be read (corrupt, unreadable) hides which roots it holds:
+# its <db>.lock is then checked anyway (conservative), and when no writer is found the state is
+# "unknown", never "none", because a lock named after a symlink spelling registered there cannot be
+# hashed. A collection without an index.db is normal and is not "unknown".
 # If the scan fails, the writer state is "unknown": one stderr line saying WHY (lock table not
-# readable = scan exit 3; any other non-zero exit = the scan itself failed), then serve at once.
+# readable = scan exit 3; registry unreadable and no writer found = exit 4; any other non-zero exit =
+# the scan itself failed, with the scan's last output line), then serve at once.
 # Prior behaviour was exit 5 (refuse) — an MCP client then saw CONNECTION_CLOSED for as long as any
 # indexer ran. Now: wait up to LUMEN_MCP_WRITER_WAIT seconds, then serve, ALWAYS with one stderr line.
 # The default wait (2 s) is shorter than OpenCode's MCP request timeout (5000 ms, its config schema
 # default); the Claude Code and Pi start-up timeouts are UNKNOWN. Agents never see this stderr line;
 # what they see is Lumen's own `stale_warning` in tool output while the lock is held.
-find_writers() { # prints "<pid> exact|inode <lock file>" per exclusive holder; exit 3 when the table is unreadable
-    python3 -I - "$DATA" "$PROJECT" "$LOCK_TABLE" <<'PY'
-import glob, hashlib, os, sqlite3, stat, sys
+find_writers() { # stdout: "<pid> exact|inode <lock file>" per exclusive holder; on failure ONE reason line, exit 3|4|1
+    python3 -I - "$DATA" "$PROJECT" "$LOCK_TABLE" 2>&1 <<'PY'
+import sys, warnings
+warnings.simplefilter("ignore")
+def _one_line(kind, value, tb):  # an unexpected error is ONE line, never a traceback (one-notice contract)
+    print("scan crashed: %s: %s" % (kind.__name__, " ".join(str(value).split())[:200]))
+    sys.stdout.flush()
+sys.excepthook = _one_line  # the interpreter then exits with status 1
+import glob, hashlib, os, sqlite3, stat
 data, project, proc_locks = sys.argv[1], sys.argv[2], sys.argv[3]
 dirs = sorted(glob.glob(os.path.join(data, "*", "")))
 registered = {}  # collection dir -> registered root strings
+unreadable = []  # collection dirs whose index.db EXISTS but could not be read
 for d in dirs:
+    registered[d] = []
+    if not os.path.lexists(os.path.join(d, "index.db")):
+        continue  # no registry (yet): normal, nothing is registered there
     try:
         c = sqlite3.connect("file:%s?mode=ro&immutable=1" % os.path.join(d, "index.db"), uri=True)
-        registered[d] = [r for (r,) in c.execute("select path from projects") if r]
-        c.close()
+        try:
+            registered[d] = [r for (r,) in c.execute("select path from projects") if r]
+        finally:
+            c.close()
     except Exception:
-        registered[d] = []
+        unreadable.append(d)
 # Lumen hashes the root STRING it was given (git toplevel, else filepath.Abs, which keeps symlinks),
 # so hash the realpath AND every registered spelling that resolves to it.
 names = {project} | {r for rs in registered.values() for r in rs if os.path.realpath(r) == project}
@@ -173,6 +198,12 @@ for d in dirs:
     targets.extend(db + ".project-" + h + ".lock" for h in sorted(hashes))
     if any(os.path.realpath(r) == project for r in registered[d]):
         targets.append(db + ".lock")
+    elif d in unreadable:
+        targets.append(db + ".lock")  # cannot tell whether it registers this root: count `lumen clean` there
+def registry_unknown():
+    print("no writer found, but a Lumen registry could not be read: "
+          + ", ".join(os.path.join(d, "index.db") for d in unreadable))
+    sys.exit(4)
 keys = {}
 inodes = {}
 for path in targets:
@@ -183,6 +214,8 @@ for path in targets:
     keys["%02x:%02x:%d" % (os.major(st.st_dev), os.minor(st.st_dev), st.st_ino)] = path
     inodes[str(st.st_ino)] = path
 if not keys:
+    if unreadable:
+        registry_unknown()
     sys.exit(0)
 try:
     fd = os.open(proc_locks, os.O_RDONLY | os.O_NONBLOCK)  # never blocks, even on a FIFO
@@ -190,16 +223,20 @@ try:
         if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
             raise OSError("lock table is not a regular file")
         lines = fh.read().splitlines()
-except OSError:
+except OSError as e:
+    print("%s: %s" % (type(e).__name__, e))
     sys.exit(3)
+found = 0
 for line in lines:
     f = line.split()
     if len(f) < 6 or f[1] == "->":  # a blocked waiter holds nothing
         continue
     if f[3] == "WRITE" and f[5] in keys:
-        print("%s exact %s" % (f[4], keys[f[5]]))
+        print("%s exact %s" % (f[4], keys[f[5]])); found += 1
     elif f[3] == "WRITE" and f[5].rsplit(":", 1)[-1] in inodes:
-        print("%s inode %s" % (f[4], inodes[f[5].rsplit(":", 1)[-1]]))
+        print("%s inode %s" % (f[4], inodes[f[5].rsplit(":", 1)[-1]])); found += 1
+if not found and unreadable:
+    registry_unknown()
 PY
 }
 _secs() { # $1 value, $2 min, $3 max: a plain base-10 whole number (no sign, no leading zero), in range
@@ -210,20 +247,24 @@ WAIT_S="${LUMEN_MCP_WRITER_WAIT:-2}"; POLL_S="${LUMEN_MCP_WRITER_POLL:-1}"
 _secs "$WAIT_S" 0 3600 || die 2 "LUMEN_MCP_WRITER_WAIT must be a whole number of seconds 0..3600 without leading zeros, got '$WAIT_S'"
 _secs "$POLL_S" 1 60 || die 2 "LUMEN_MCP_WRITER_POLL must be a whole number of seconds 1..60 without leading zeros, got '$POLL_S'"
 LOCK_TABLE=/proc/locks
-if [ -n "${LUMEN_MCP_TEST_LOCK_TABLE:-}" ]; then
-    LOCK_TABLE="$LUMEN_MCP_TEST_LOCK_TABLE"
-    if [ -e "$LOCK_TABLE" ] && [ ! -f "$LOCK_TABLE" ]; then
-        die 2 "LUMEN_MCP_TEST_LOCK_TABLE must name a regular file (a FIFO, device or directory is refused): $LOCK_TABLE"
-    fi
-    echo "lumen_mcp: TEST SEAM: LUMEN_MCP_TEST_LOCK_TABLE is set; the writer check reads $LOCK_TABLE instead of /proc/locks and says nothing about real writers" >&2
-fi
-scan_why() { # why the last scan failed, for the one stderr line
-    if [ "$SCAN_RC" -eq 3 ]; then printf 'the lock table %s could not be read' "$LOCK_TABLE"
-    else printf 'the lock scan itself failed (exit %s)' "$SCAN_RC"; fi
+readonly LOCK_TABLE   # always the kernel's table; the suite puts fixtures over it in a bwrap mount namespace
+scan_why() { # why the last scan failed, for the one stderr line ($WRITERS then holds the scan's reason line)
+    local why="${WRITERS##*$'\n'}"
+    why="${why:0:300}"; [ -n "$why" ] || why="no output"
+    case "$SCAN_RC" in
+        3) printf 'the lock table %s could not be read (%s)' "$LOCK_TABLE" "$why" ;;
+        4) printf '%s' "$why" ;;
+        *) printf 'the lock scan itself failed (exit %s): %s' "$SCAN_RC" "$why" ;;
+    esac
 }
-inode_note() { # " (matched by inode only ...)" when any holder line matched by inode only
-    case "
-$1" in *" inode "*) printf ' (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match)' ;; esac
+inode_note() { # " (matched by inode only ...)" when the match-kind FIELD (2nd) of any holder line is "inode"
+    local _pid kind _path
+    while read -r _pid kind _path; do
+        if [ "$kind" = "inode" ]; then
+            printf ' (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match)'
+            return 0
+        fi
+    done <<<"$1"
 }
 scan() { WRITERS="$(find_writers)"; SCAN_RC=$?; }
 SLEEP_PID=""
@@ -263,7 +304,12 @@ fi
 trap - TERM INT
 
 if [ "$DRY" -eq 1 ]; then
-    printf '{"ok": true, "project": "%s", "lumen": "%s", "data_home": "%s", "writer": "%s", "writer_wait_s": %d, "writer_poll_s": %d, "lock_table": "%s"}\n' "$PROJECT" "$LUMEN_BIN" "$DATA" "$WRITER_STATE" "$((10#$WAIT_S))" "$((10#$POLL_S))" "$LOCK_TABLE"
+    python3 -I -c 'import json, sys
+a = sys.argv[1:]
+print(json.dumps({"ok": True, "project": a[0], "lumen": a[1], "data_home": a[2], "writer": a[3],
+                  "writer_wait_s": int(a[4]), "writer_poll_s": int(a[5])}))' \
+        "$PROJECT" "$LUMEN_BIN" "$DATA" "$WRITER_STATE" "$((10#$WAIT_S))" "$((10#$POLL_S))" \
+        || die 1 "cannot print the --dry-run JSON line"
     echo "EXEC $LUMEN_BIN stdio (cwd $PROJECT)"
     exit 0
 fi

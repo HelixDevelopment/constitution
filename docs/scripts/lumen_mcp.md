@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-08T00:00:00Z |
+| Last modified | 2026-12-08T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -63,15 +63,21 @@ Environment for the writer wait:
 | `LUMEN_MCP_WRITER_WAIT` | seconds to wait while Lumen's writer lock for the project is held, before serving anyway; `0..3600`, plain base-10, no leading zero (`0` = do not wait); empty means the default | `2` |
 | `LUMEN_MCP_WRITER_POLL` | seconds between lock checks while waiting; `1..60`, no leading zero | `1` |
 | `LUMEN_MCP_ALLOW_CONCURRENT_INDEX` | exactly `1` = serve at once, without waiting (still prints the notice); any other value (`true`, `yes`, `2`) waits normally | unset |
-| `LUMEN_MCP_TEST_LOCK_TABLE` | TEST ONLY: a **regular file** read instead of `/proc/locks`. When set, every run prints one `TEST SEAM` line on stderr and `--dry-run` reports it as `lock_table`; a FIFO, device or directory is refused with exit 2. Never set it in a client registration | unset (`/proc/locks`) |
+No other variable changes the writer check: it always reads the kernel's `/proc/locks`.
 
-`--dry-run` prints `writer`, `writer_wait_s`, `writer_poll_s` and `lock_table` in its JSON line.
+`--dry-run` prints `ok`, `project`, `lumen`, `data_home`, `writer`, `writer_wait_s` and
+`writer_poll_s` in its JSON line, built with `json.dumps`, so a path holding a double quote or a
+backslash still gives valid JSON (test W38).
 It runs the real wait (bounded by `LUMEN_MCP_WRITER_WAIT`) so that `writer` reports the real
 outcome; with a writer present it therefore takes up to that many seconds.
 
-The former test seam `LUMEN_MCP_PROC_LOCKS` was removed in round 3: it was honoured silently, so
-`/dev/null` hid a real writer and a FIFO hung the wrapper (reviewer probes P1, P2). It is now
-ignored.
+Both former test switches are gone from the production code: `LUMEN_MCP_PROC_LOCKS` (removed in
+round 3: it was honoured silently, so `/dev/null` hid a real writer and a FIFO hung the wrapper,
+reviewer probes P1, P2) and `LUMEN_MCP_TEST_LOCK_TABLE` (removed in round 4: an environment switch
+that makes production code read canned data is a test double under §11.4.289(F)). The test suite now
+puts its fixture tables over `/proc/locks` inside a `bwrap` mount namespace, so the code under test
+is the unchanged wrapper reading the path it always reads; test W29 proves that neither switch, nor a
+look-alike name, changes which table is read.
 
 **Keep the wait below every registered client's start-up timeout.** OpenCode's MCP request timeout
 defaults to 5000 ms (its config schema text: "Timeout in ms for MCP server requests. Defaults to 5000
@@ -121,20 +127,37 @@ that client's timeout is known. No registration file was changed by this change.
   at most the bounded wait.
 * **Conservative counting**: a held project lock in a collection of another model/profile is
   counted too (it costs at most the bounded wait; a false positive is possible; test W12 pins it).
-* **Known misses** (stated, not fixed):
-  (1) when the wrapper runs in a different **pid namespace** from the writer (one of them in a
-  container), the writer's lock can be missing from the wrapper's `/proc/locks`; the reviewer's probe
-  P5 measured a false "none" (served at once);
-  (2) a lock held on a lock file that was then **unlinked** and re-created (another inode) is not
-  matched (reviewer probe P6; Lumen v0.0.42 does not unlink its lock files);
+* **Known misses** (stated, not fixed; each one is a silent "none" unless said otherwise):
+  (1) when the **wrapper** runs in a child pid namespace with its own procfs (inside a container),
+  the kernel leaves out of its `/proc/locks` every lock whose owner has no pid in that namespace:
+  measured on this host, a host holder gave 0 lines inside such a namespace, and the wrapper cannot
+  tell that it is blind. The other direction works: a wrapper on the host sees a containerised
+  writer's lock (kernel probe Q7, `docs/qa/lumen_mcp_writer_wait_r4/probe_kernel.out`);
+  (2) a lock still held on a lock file that was then **unlinked** and re-created (another inode) is
+  not matched (probe Q4). Lumen does unlink: `lumen clean` removes collection directories
+  (`os.RemoveAll`) of empty shared collections and stale indexes while it holds `<db>.lock`
+  (round-3 reviewer, lumen v0.0.42 `cmd/clean.go`);
   (3) an **open-file-description lock** (`F_OFD_SETLK`) shows pid `-1`, so the notice names pid -1
-  (reviewer probe P4; Lumen uses `flock`, not OFD locks);
+  (probe Q3; Lumen uses `flock`, not OFD locks);
   (4) seeding a new collection from a donor takes `<db>.seed.lock` while the served database does
-  not exist yet; (5) another user's Lumen writes its own `XDG_DATA_HOME` and is ignored.
+  not exist yet; (5) another user's Lumen writes its own `XDG_DATA_HOME` and is ignored;
+  (6) a writer on **another host** sharing the data directory over a network filesystem holds its
+  lock in that host's lock table, not this one (not measured: no network filesystem here).
+  A registry row that exists only in the SQLite WAL is not seen (the registry is read with
+  `immutable=1`; UNCONFIRMED whether Lumen leaves rows there).
+* **A registry `index.db` exists but cannot be read** (corrupt, permission denied) → it hides which
+  roots it lists, so its `<db>.lock` is checked anyway, and when no writer is found the state is
+  `unknown` with one stderr line naming the registry, never `none` (test W37). A collection without
+  an `index.db` is normal and is not `unknown`.
 * **The writer check fails** → state `unknown`, one stderr line saying why, then serve:
-  `the lock table <path> could not be read` (scan exit 3; tests W21, W22) or
-  `the lock scan itself failed (exit N)` for any other non-zero exit, such as a Python traceback
-  (test W26). A failed scan is never read as "no writer".
+  `the lock table /proc/locks could not be read (<error>)` (scan exit 3; tests W21, W22, W35),
+  `no writer found, but a Lumen registry could not be read: <paths>` (exit 4; test W37), or
+  `the lock scan itself failed (exit N): <last scan line>` for any other non-zero exit. An unexpected
+  Python error is printed as one `scan crashed: <Type>: <message>` line, never a traceback, so the
+  one-stderr-line contract holds (test W26). A failed scan is never read as "no writer".
+  The lock table is opened non-blocking and must be a regular file, so a FIFO cannot hang the wrapper
+  (test W35). The scan runs `python3 -I`, so a module planted in the client's launch directory is
+  never imported (test W36).
 * **The plugin's SessionStart hook** starts its indexer as `exec.Command(os.Executable(), "index",
   projectPath)` with `Setsid` (lumen v0.0.42 `cmd/hook_spawn_unix.go`); that indexer takes the same
   project lock, so it is detected.
@@ -175,3 +198,7 @@ a real `lumen index` created; it was NOT run (it builds a real index, which need
 
 2026-12-08 (round 3) — `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh`: `cases=30 failed=0`;
 runs, mutation table and SHA256SUMS in `docs/qa/lumen_mcp_writer_wait_r3/`.
+
+2026-12-08 (round 4) — test seam removed; `cases=40 failed=0 skipped=0` (bwrap 0.11.1, kernel
+7.0.0-44); runs, RED run against the round-3 wrapper, kernel probe, mutation table and SHA256SUMS in
+`docs/qa/lumen_mcp_writer_wait_r4/`.
