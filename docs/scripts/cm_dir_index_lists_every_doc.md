@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T16:30:00Z |
+| Last modified | 2026-12-09T22:00:00Z |
 | Status | active |
 
 ## Overview
@@ -48,11 +48,16 @@ Exit 0 PASS, 1 FAIL, 2 BLIND, 3 SKIP (no claiming index), 64 usage error. `--qui
 
 ## How §1.1 proves it is not decoration
 
-`scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh` runs 44 condition cases (exit code, verdict line
-and named orphans; among them a link cycle under a 20 s timeout, nested fences, a `.markdown` sub-index,
-`--quiet` with BLIND), then 25 own code mutants of the gate and the link reader (nine with the reader's
-self-test switched off) and the 18 mutants RM1..RM18 of the round-2 independent review, adopted verbatim;
-each mutant must make a case fail.
+`scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh` runs 54 condition cases (exit code, verdict
+line and named orphans; among them a link cycle under a 20 s timeout, nested fences, a `.markdown`
+sub-index, `--quiet` with BLIND, a fence inside an HTML comment, an info-string line that does not close a
+fence, a sibling directory with the same prefix, a linked dangling symlink). Case D1 runs the static half
+of the reader's differential case set ([test_md_links_differential.py](test_md_links_differential.md),
+81 cases with the target sets of pandoc `-f gfm` and markdown-it) against the reader under test. Then come
+37 own code mutants of the gate and the link reader (most with the reader's self-test switched off), the 18
+mutants RM1..RM18 of the round-2 independent review and the 12 mutants V1..V12 of the round-3 review. Each
+mutant must make a named case fail. Reviewer mutants on the gate apply verbatim; those that targeted the
+reader replaced in round 4 are re-expressed with the same change, as the test file states per mutant.
 
 ## Related scripts
 

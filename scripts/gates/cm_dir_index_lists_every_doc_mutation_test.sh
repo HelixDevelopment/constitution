@@ -10,10 +10,14 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #     AND, where it matters, the exact set of named orphans. The cases cover
 #     every link form and member class the gate claims to handle: M1..M5 (the
 #     original cases), R0..R12 (the round-1 review witnesses, adopted in shape),
-#     X1..X12 (forms added for the round-2 fixes) and Y1..Y10 (the round-2
+#     X1..X12 (forms added for the round-2 fixes), Y1..Y10 (the round-2
 #     review witnesses W1..W11: link cycle, nested fence, .markdown sub-index,
 #     --quiet with BLIND, code spans across blank lines, unused and footnote
-#     definitions, data-href).
+#     definitions, data-href) and Z1..Z9 (the round-3 review witnesses of
+#     V1, V2, V5, V6, V8, V10, V12, W9a, W9b). Case D1 runs the static half of
+#     scripts/lib/test_md_links_differential.py (81 reader cases with the
+#     target sets of pandoc -f gfm and markdown-it) against the reader beside
+#     the gate under test.
 #
 #  2. CODE mutants. The gate and its link parser (scripts/lib/md_links.py) are
 #     copied into a scratch layout, one line is changed per mutant, and the
@@ -22,9 +26,12 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #     re-expressed against the new code; CM8..CM16 cover the round-2 additions,
 #     and the CMnb variants repeat a parser mutant with the reader's self-test
 #     neutralised, so a condition case (not only the BLIND needle) must kill it.
-#     RM1..RM18 are the round-2 reviewer mutants, applied verbatim as exact-text
-#     replacements (§11.4.276(D)). A surviving mutant means a case is missing:
-#     the test then FAILS.
+#     CM17..CM33 cover the round-4 single-pass reader. RM1..RM18 (round-2
+#     review) and V1..V12 (round-3 review) are the reviewer mutants, applied as
+#     exact-text replacements (§11.4.276(D)): verbatim where their target text
+#     still exists, re-expressed with the same change where it targeted the
+#     reader that round 4 replaced. A surviving mutant means a case is
+#     missing: the test then FAILS.
 #
 # Usage: bash scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh
 #        [--cases-only] [--gate <path>]
@@ -226,6 +233,47 @@ run_gate "$R"; expect "Y9 data-href is not a link" 1 "$(V FAIL 1 1)" "docs/x/b.m
 fresh; idx docs/x docs/x '- [A](a.md)' '- [the b][B-Ref] and [c][]' '' '[b-ref]: b.md' '[C]: c.md'; doc docs/x/a.md; doc docs/x/b.md; doc docs/x/c.md
 run_gate "$R"; expect "Y10 full and collapsed references" 0 "$(V PASS 1 0)" ""
 
+# ---------------- Z: round-4 cases (review round 3, witnesses V5..V12, W9a/W9b) ---
+# Z1 (V5): the subtree test needs the separator: docs/xy is not inside docs/x
+fresh; idx docs/x docs/x '- [A](a.md)' '- [H](../xy/hub.md)'; doc docs/x/a.md; doc docs/x/deep.md
+mkdir -p "$R/docs/xy"; printf '# hub\n\n[D](../x/deep.md)\n' > "$R/docs/xy/hub.md"
+run_gate "$R"; expect "Z1 a sibling with the same prefix is outside the subtree" 1 "$(V FAIL 1 1)" "docs/x/deep.md"
+# Z2 (V6): an index alone in its directory has nothing to reach and is not BLIND
+fresh; idx docs/x docs/x '- [ext](https://x.invalid/)'
+run_gate "$R"; expect "Z2 lone index is PASS, not BLIND" 0 "$(V PASS 1 0)" ""
+# Z3 (V8): a directory symlink in the subtree is not descended (documented limit)
+fresh; idx docs/x docs/x '- [A](a.md)'; doc docs/x/a.md; doc docs/other/o.md; ln -s ../other "$R/docs/x/lnk"
+run_gate "$R"; expect "Z3 directory symlink not descended" 0 "$(V PASS 1 0)" ""
+# Z4 (V10): a claim inside an HTML comment is not a claim
+fresh; mkdir -p "$R/docs/x"; printf '# I\n\n<!--\nIndex of every Markdown document under `docs/x/`.\n-->\n\n- [A](a.md)\n' > "$R/docs/x/README.md"; doc docs/x/a.md; doc docs/x/b.md
+run_gate "$R"; expect "Z4 claim inside an HTML comment is not a claim" 3 "$(V SKIP 0 0)" ""
+# Z5 (V12): a dangling symlink member stays an orphan even when it is linked
+fresh; idx docs/x docs/x '- [A](a.md)' '- [Z](z.md)'; doc docs/x/a.md; ln -s /nonexistent/z.md "$R/docs/x/z.md"
+run_gate "$R"; expect "Z5 linked dangling symlink is still reported" 1 "$(V FAIL 1 1)" "docs/x/z.md"
+# Z6 (F3, W9a): a fence opener inside an HTML comment does not hide the link after it
+fresh; idx docs/x docs/x '- [A](a.md)' '' '<!--' '```' '-->' '- [B](b.md)' '' '```'; doc docs/x/a.md; doc docs/x/b.md
+run_gate "$R"; expect "Z6 fence inside a comment, link after the comment" 0 "$(V PASS 1 0)" ""
+# Z7 (W9b): a fence after an unclosed inline comment opener still hides its content
+fresh; idx docs/x docs/x '- [A](a.md)' '' 'x <!--' '```' '-->' '[B](b.md)' '```'; doc docs/x/a.md; doc docs/x/b.md
+run_gate "$R"; expect "Z7 fence after an inline comment opener hides its link" 1 "$(V FAIL 1 1)" "docs/x/b.md"
+# Z8 (F1, V1): a fence line with an info string does not close the fence
+fresh; idx docs/x docs/x '- [A](a.md)' '' '```bash' 'x' '```bash' '[B](b.md)' '```'; doc docs/x/a.md; doc docs/x/b.md
+run_gate "$R"; expect "Z8 info-string line does not close a fence" 1 "$(V FAIL 1 1)" "docs/x/b.md"
+# Z9 (F1, V2b): a fence indented 2 spaces, with blank lines inside, still hides its link
+fresh; idx docs/x docs/x '- [A](a.md)' '' '  ```' '' '  [B](b.md)' '' '  ```'; doc docs/x/a.md; doc docs/x/b.md
+run_gate "$R"; expect "Z9 indented fence with blank lines hides its link" 1 "$(V FAIL 1 1)" "docs/x/b.md"
+# D1: the reader's differential case set (scripts/lib/test_md_links_differential.py),
+# static half, against the reader that sits beside the gate under test. It holds the
+# reference-renderer oracle for every form (§11.4.245 DERIVED).
+gate_lib="$(cd "$(dirname "$gate")" && pwd)/../lib/md_links.py"
+difft="$here/../lib/test_md_links_differential.py"
+if [ ! -f "$difft" ]; then echo "FAIL D1 differential test missing: $difft"; fail=1
+else
+  timeout 120 python3 -I "$difft" --lib "$gate_lib" --static-only >"$tmp/out" 2>"$tmp/err"; rc=$?
+  if [ "$rc" = 0 ] && grep -q '^DIFFERENTIAL PASS$' "$tmp/out"; then echo "PASS D1 differential static"
+  else bad "D1 differential static: rc=$rc $(grep '^FAIL' "$tmp/out" | head -3 | tr '\n' ';')"; fi
+fi
+
 if [ "$cases_only" = 1 ]; then
   [ "$fail" = 0 ] && echo "CASES ALL PASS" || echo "CASES SOME FAILED"
   exit "$fail"
@@ -265,48 +313,63 @@ PY
   if bash "$here/cm_dir_index_lists_every_doc_mutation_test.sh" --cases-only --gate "$m/scripts/gates/cm_dir_index_lists_every_doc.sh" >"$m/log" 2>&1; then
     echo "FAIL $id SURVIVED"; fail=1
   else
-    echo "PASS $id killed ($(grep -c '^FAIL' "$m/log") case(s) failed)"
+    echo "PASS $id killed ($(grep -c '^FAIL' "$m/log") case(s) failed: $(grep '^FAIL' "$m/log" | head -2 | cut -c6-60 | tr '\n' ';'))"
   fi
 }
 mutate CM1  lib  'MUT:dirlink'        'pass  # MUT:dirlink disabled'
 mutate CM2  gate 'MUT:members-filter' "if name.lower().startswith('m'): continue  # MUT:members-filter"
 mutate CM3  gate 'MUT:blind-cond'     'if False:  # MUT:blind-cond'
-mutate CM4  lib  'MUT:dotslash'       'found = [m.group(1) for m in _INLINE.finditer(text) if not m.group(1).startswith("./")]  # MUT:dotslash'
+mutate CM4  lib  'MUT:dotslash'       'mine.append((op["pos"], dest)) if not dest.startswith("./") else None  # MUT:dotslash'
 mutate CM5  gate 'MUT:claim-discovery' 'dirnames[:] = dirnames if dp == docs else []  # MUT:claim-discovery'
 mutate CM6  gate 'MUT:verdict-label'  'v = "PASS"  # MUT:verdict-label'
 mutate CM7  gate 'MUT:exit-code'      'code = 0  # MUT:exit-code'
-mutate CM8  lib  'MUT:fence'          'if False:  # MUT:fence'
-mutate CM9  lib  'MUT:comment'        'pass  # MUT:comment'
+mutate CM8  lib  'MUT:fence$'         'if False:  # MUT:fence'
+mutate CM9  lib  'MUT:comment'        'r"<!--(?!)"  # MUT:comment'
 mutate CM10 lib  'MUT:pct'            't = t  # MUT:pct'
 mutate CM11 gate 'MUT:recursive'      'dirnames[:] = []  # MUT:recursive'
 mutate CM12 gate 'MUT:arity'          ':  # MUT:arity'
-mutate CM13 lib  'MUT:refdef$'       'pass  # MUT:refdef'
+mutate CM13 lib  'MUT:refdef-first'   'pass  # MUT:refdef-first'
 mutate CM14 gate 'MUT:subtree-walk'   'pass  # MUT:subtree-walk'
 mutate CM15 gate 'MUT:claim-anchor'   'CLAIM = re.compile(r"Index of every Markdown document under")  # MUT:claim-anchor'
 mutate CM16 gate 'MUT:claim-carrier'  'if CLAIM.search(text): claiming.append(p)  # MUT:claim-carrier'
 # the same parser mutants with the reader's self-test neutralised: each must
 # still be killed by a condition case (the self-test is a second line, not the only one)
-mutate CM4b  lib 'MUT:dotslash' 'found = [m.group(1) for m in _INLINE.finditer(text) if not m.group(1).startswith("./")]  # MUT:dotslash' noselftest
-mutate CM8b  lib 'MUT:fence'    'if False:  # MUT:fence' noselftest
-mutate CM9b  lib 'MUT:comment'  'pass  # MUT:comment' noselftest
-mutate CM10b lib 'MUT:pct'      't = t  # MUT:pct' noselftest
-mutate CM13b lib 'MUT:refdef$'   'pass  # MUT:refdef' noselftest
-# round-3 parser rules, each with the self-test off so a Y case must kill it
-mutate CM17 lib 'MUT:codespan-para' '_CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)", re.S)  # MUT:codespan-para' noselftest
-mutate CM18 lib 'MUT:footnote'      '_REFDEF = re.compile(r"^ {0,3}\[([^\]\n]+)\]:[ \t]*(<[^<>\n]*>|\S+)", re.M)  # MUT:footnote' noselftest
-mutate CM19 lib 'MUT:refdef-used'   'pass  # MUT:refdef-used' noselftest
-mutate CM20 lib 'MUT:href-ws'       '_HREF = re.compile(r"<a\s[^>]*?\bhref\s*=\s*(\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|[^\s>]+)", re.I)  # MUT:href-ws' noselftest
+mutate CM4b  lib 'MUT:dotslash'     'mine.append((op["pos"], dest)) if not dest.startswith("./") else None  # MUT:dotslash' noselftest
+mutate CM8b  lib 'MUT:fence$'       'if False:  # MUT:fence' noselftest
+mutate CM9b  lib 'MUT:comment'      'r"<!--(?!)"  # MUT:comment' noselftest
+mutate CM10b lib 'MUT:pct'          't = t  # MUT:pct' noselftest
+mutate CM13b lib 'MUT:refdef-first' 'pass  # MUT:refdef-first' noselftest
+# round-4 reader rules (single-pass reader), each with the self-test off so a
+# named case must kill it. CM19 now inverts "first definition wins" (the old
+# CM19 "used definitions only" rule is structural in the new reader: a
+# definition yields a link only through a reference that resolves to it).
+mutate CM17 lib 'MUT:codespan'      'if True:  # MUT:codespan' noselftest
+mutate CM18 lib 'MUT:footnote'      'if False:  # MUT:footnote' noselftest
+mutate CM19 lib 'MUT:refdef-first'  'defs[_label(label)] = _decode(dest)  # MUT:refdef-first' noselftest
+mutate CM20 lib 'MUT:href-attr'     'if am.group(1).lower().endswith("href"):  # MUT:href-attr' noselftest
+mutate CM21 lib 'MUT:icode'         'if False:  # MUT:icode' noselftest
+mutate CM22 lib 'MUT:html-block'    'if False:  # MUT:html-block' noselftest
+mutate CM23 lib 'MUT:nested-link'   'for b in []:  # MUT:nested-link' noselftest
+mutate CM24 lib 'MUT:image'         'if False:  # MUT:image' noselftest
+mutate CM25 lib 'MUT:escape'        'if False:  # MUT:escape' noselftest
+mutate CM26 lib 'MUT:entity'        'out.append(m.group(0)); i = m.end(); continue  # MUT:entity' noselftest
+mutate CM27 lib 'MUT:dest-paren'    'return None  # MUT:dest-paren' noselftest
+mutate CM28 lib 'MUT:refdef-junk'   'if end is None:  # MUT:refdef-junk' noselftest
+mutate CM30 lib 'MUT:shortcut'      'pass  # MUT:shortcut' noselftest
+mutate CM31 lib 'MUT:rawhtml'       'if False:  # MUT:rawhtml' noselftest
+mutate CM32 lib 'MUT:dest-escape'   'if False:  # MUT:dest-escape' noselftest
+mutate CM33 lib 'MUT:href$'         'return v  # MUT:href' noselftest
 
-# ---------------- reviewer mutants, adopted verbatim (§11.4.276(D)) -----------
-# Source: review round 2, tools/rmut.sh (sha256 228caf95...). Each one is an
-# exact-text replacement that must apply exactly once and change the file.
+# ---------------- reviewer mutants (§11.4.276(D)) -----------------------------
+# Each one is an exact-text replacement that must apply exactly once and change
+# the file; the source of each set is named above it.
 mutate_exact(){
   local id="$1" which="$2" old="$3" new="$4" x="${5:-}" m="$tmp/rmut_$1"
   mkdir -p "$m/scripts/gates" "$m/scripts/lib"
   cp "$gate" "$m/scripts/gates/cm_dir_index_lists_every_doc.sh"; cp "$lib" "$m/scripts/lib/md_links.py"
   local tgt="$m/scripts/gates/cm_dir_index_lists_every_doc.sh"; [ "$which" = lib ] && tgt="$m/scripts/lib/md_links.py"
   if ! python3 -I -c 'import sys;p,o,n=sys.argv[1:4];t=open(p).read();c=t.count(o)
-if c!=1: print("APPLY-COUNT",c); sys.exit(1)
+if c!=1 or o==n: print("APPLY-COUNT",c); sys.exit(1)
 open(p,"w").write(t.replace(o,n))' "$tgt" "$old" "$new"; then echo "FAIL $id: mutant could not be applied"; fail=1; return; fi
   if [ "$x" = noselftest ]; then
     sed -i 's/^    problems = \[\]  # MUT:selftest$/    return []  # MUT:selftest/' "$m/scripts/lib/md_links.py"
@@ -318,24 +381,65 @@ open(p,"w").write(t.replace(o,n))' "$tgt" "$old" "$new"; then echo "FAIL $id: mu
     echo "PASS $id killed ($(grep -c '^FAIL' "$m/log") case(s) failed: $(grep '^FAIL' "$m/log" | head -2 | cut -c6-60 | tr '\n' ';'))"
   fi
 }
+# Round-2 reviewer mutants RM1..RM18 (review round 2, tools/rmut.sh, sha256
+# 228caf95...). Those on the gate and on resolve()/dir_readme() still apply
+# verbatim. The reader they targeted (RM5, RM6, RM10, RM11, RM12, RM16) was
+# replaced in round 4 by a single-pass reader; each of those is re-expressed
+# against the new code with the same semantic change, named in the comment.
 mutate_exact RM1 gate '--root) [ $# -ge 2 ] && [ -n "$2" ] || usage  # MUT:arity' '--root) :  # RM1'
 mutate_exact RM2 gate '            if p in seen: continue' '            pass  # RM2'
 mutate_exact RM3 gate '            if not (p == d or p.startswith(d + os.sep)): continue' '            pass  # RM3'
 mutate_exact RM4 gate '        if os.path.islink(m) and not os.path.exists(m):' '        if False:  # RM4'
-mutate_exact RM5 lib '    text = _CODE_SPAN.sub(" ", text)' '    pass  # RM5' noselftest
-mutate_exact RM6 lib '        found.append(m.group(1).strip("\"'"'"'"))' '        pass  # RM6' noselftest
+# RM5 (code spans are not carriers): only the opening backtick run is skipped
+mutate_exact RM5 lib $'            if close < 0:  # MUT:codespan\n                i = j; continue\n            spans.append(("code", i, close))\n            i = close; continue' '            i = j; continue  # RM5' noselftest
+# RM6 (<a href> no longer read): inline raw-HTML href dropped
+mutate_exact RM6 lib '                    mine.append((i, h))  # MUT:href-inline' '                    pass  # RM6' noselftest
 mutate_exact RM7 lib 't = t.split("#", 1)[0].split("?", 1)[0]' 't = t.split("#", 1)[0]  # RM7' noselftest
 mutate_exact RM8 lib 'base = os.path.join(root, t.lstrip("/")) if t.startswith("/") else os.path.join(doc_dir, t)' 'base = os.path.join(doc_dir, t)  # RM8' noselftest
 mutate_exact RM9 gate '            if is_md(p) and os.path.isfile(p): stack.append(p)  # MUT:subtree-walk' '            if p.endswith(".md") and os.path.isfile(p): stack.append(p)  # RM9'
-mutate_exact RM10 lib 'if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \' 'if m and m.group(1)[0] == fence[0] \' noselftest
-mutate_exact RM11 lib '_REFDEF = re.compile(r"^ {0,3}\[' '_REFDEF = re.compile(r"^\[' noselftest
-mutate_exact RM12 lib '    r"(?:\s+(?:\"[^\"\n]*\"|'"'"'[^'"'"'\n]*'"'"'|\([^()\n]*\)))?\s*\)"' '    r"\s*\)"' noselftest
+# RM10 (a shorter inner fence closes a longer outer one)
+mutate_exact RM10 lib 'if m and m.group(2)[0] == leaf["ch"] and len(m.group(2)) >= leaf["len"] \' 'if m and m.group(2)[0] == leaf["ch"] \' noselftest
+# RM11 (an indented definition is not read): the paragraph keeps its indent
+mutate_exact RM11 lib '"lines": [(ln, p + ind)]}  # MUT:para-indent' '"lines": [(ln, p)]}  # RM11' noselftest
+# RM12 (a link with a title is not read)
+mutate_exact RM12 lib '                        elif k2 > d[1] and k2 < n:  # MUT:title' '                        elif False:  # RM12' noselftest
 mutate_exact RM13 gate '    if not quiet or v == "BLIND":' '    if not quiet:  # RM13'
 mutate_exact RM14 gate '            out.append("DIRINDEX-DANGLING\t%s\t%s" % (rel(idx), rel(m)))' '            pass  # RM14'
 mutate_exact RM15 gate 'CLAIM = re.compile(r"^Index of every Markdown document under", re.M)' 'CLAIM = re.compile(r"^Index of every Markdown document under")'
-mutate_exact RM16 lib '_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")' '_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,})")' noselftest
+# RM16 (~~~ fences not recognised)
+mutate_exact RM16 lib '(`{3,}|~{3,})(.*)$")' '(`{3,})(.*)$")' noselftest
 mutate_exact RM17 lib '        if name.lower() == "readme.md":' '        if name == "README.md":'
 mutate_exact RM18 gate '    others = [m for m in members if m != idx]' '    others = members'
+# Round-3 reviewer mutants V1..V12 (review round 3, tools/rmut3.sh). V5, V6,
+# V8 and V12 apply verbatim to the gate. V1, V2, V3, V4, V7, V9 and V11
+# targeted the replaced reader and are re-expressed with the same semantic
+# change; V10 called md._strip_fences, which no longer exists, and is
+# re-expressed with the kinds= argument. The killing cases are named in the
+# differential test header and in the Z cases above.
+# V1 (a fence line with an info string closes the fence): Z8, v01_fence_close_info
+mutate_exact V1 lib '                            and not m.group(3).strip():  # MUT:fence-close' '                            and True:  # V1' noselftest
+# V2 (fences only at column 0): Z9, v02_fence_indent2, v02b_fence_indent2_blank
+mutate_exact V2 lib '_FENCE_OPEN = re.compile(r"^( {0,3})(' '_FENCE_OPEN = re.compile(r"^()(' noselftest
+# V3 (greedy HTML comment): v03b_two_inline_comments
+mutate_exact V3 lib '<!--[\s\S]*?-->"' '<!--[\s\S]*-->"' noselftest
+# V4 (labels not whitespace-folded): c29_label_fold, n09_refdef_multiline_label
+mutate_exact V4 lib '    return " ".join(s.split()).casefold()  # MUT:label-fold' '    return s.casefold()  # V4' noselftest
+# V5 (subtree test without the separator): Z1
+mutate_exact V5 gate '            if not (p == d or p.startswith(d + os.sep)): continue' '            if not p.startswith(d): continue'
+# V6 (a lone index is BLIND): Z2
+mutate_exact V6 gate '    if others and not any(m in seen for m in others):  # MUT:blind-cond' '    if not any(m in seen for m in others):  # V6'
+# V7 (unquoted href= not read): v07_href_unquoted
+mutate_exact V7 lib $'            if v is None:\n                return None\n            if v[:1]' $'            if v is None or v[:1] not in "\x22\x27":  # V7\n                return None\n            if v[:1]' noselftest
+# V8 (member walk follows directory symlinks): Z3
+mutate_exact V8 gate '    for dp, dirnames, files in os.walk(d):' '    for dp, dirnames, files in os.walk(d, followlinks=True):'
+# V9 (fence wins over an open HTML comment, the old strip order): Z6, v09a_fence_in_comment
+mutate_exact V9 lib 'and all_matched:  # MUT:verbatim-first' 'and all_matched and not (leaf["kind"] == "html" and _FENCE_OPEN.match(rest)):  # V9' noselftest
+# V10 (a claim in a comment or code span counts): Z4
+mutate_exact V10 gate '        if CLAIM.search(md.strip_carriers(text)): claiming.append(p)  # MUT:claim-carrier' '        if CLAIM.search(md.strip_carriers(text, kinds={"fence"})): claiming.append(p)  # V10'
+# V11 (angle-bracket destination not read): R4, v11_angle_dest
+mutate_exact V11 lib '    if i < n and s[i] == "<":  # MUT:angle' '    if False:  # V11' noselftest
+# V12 (a linked dangling symlink passes): Z5
+mutate_exact V12 gate '        if os.path.islink(m) and not os.path.exists(m):' '        if os.path.islink(m) and not os.path.exists(m) and m not in seen:'
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

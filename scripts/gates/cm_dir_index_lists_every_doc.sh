@@ -14,10 +14,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # that starts with the claim phrase (outside fenced code, comments, code spans). Members: every *.md / *.markdown file (any letter
 # case) in the subtree, symbolic links included (a dangling one is reported as
 # DIRINDEX-DANGLING and counted). Directory symlinks are not descended.
-# Links are read by scripts/lib/md_links.py (inline links with titles, angle
-# brackets, used reference definitions, HTML <a href>, percent-encoding;
-# fenced code, HTML comments, code spans, unused and footnote definitions are
-# not links). --quiet keeps the orphan lines when the verdict is BLIND.
+# Links are read by scripts/lib/md_links.py, a single-pass CommonMark/GFM
+# reader (inline and reference links, HTML <a href>; fenced and indented code,
+# HTML blocks and comments, code spans, images and footnotes are not links).
+# --quiet keeps the orphan lines when the verdict is BLIND.
 #
 # Usage: cm_dir_index_lists_every_doc.sh [--root <dir>] [--quiet] [-h|--help]
 # Output: `DIRINDEX-ORPHAN<TAB><index><TAB><doc>` per unreached member,
