@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 2 <strong>Last modified:</strong>
-2026-12-07T18:23:11Z</p>
+<p><strong>Revision:</strong> 9 <strong>Last modified:</strong>
+2026-12-09T01:49:25Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -200,7 +200,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>Queued</td>
-<td>110</td>
+<td>123</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -210,7 +210,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>Reopened</td>
-<td>2</td>
+<td>3</td>
 </tr>
 <tr>
 <td>Feature</td>
@@ -220,7 +220,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Feature</td>
 <td>Queued</td>
-<td>18</td>
+<td>20</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -235,7 +235,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Task</td>
 <td>Queued</td>
-<td>347</td>
+<td>353</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>529</strong></td>
+<td><strong>551</strong></td>
 </tr>
 </tbody>
 </table>
@@ -969,769 +969,653 @@ render_keys_ref.py against the render_keys key fixtures</td>
 <td>Medium</td>
 <td>CON-031 excluded FU-3 (review X1, X4): test_gen_lumenignore.sh
 prints SKIP but exits 2, cannot find lumen under the runner’s sandbox
-HOME, and deletes without ${W:?}</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-090</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>CON-031 excluded FU-4 (review X3): workable-items update records an
-evidence path but no sha256</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-091</td>
-<td>Task</td>
-<td>Operator-blocked</td>
-<td>Low</td>
-<td>CON-031 excluded X2: two orphan reference copies under
-scripts/fastcycle/lib/ diverge from the copies the test uses (awaiting
-operator decision O2)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-094</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Manifest-triage wording nits: 24 not 26 tests, census 844 not 843,
-row order (review F10)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-095</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Bisect escape probe: compute the ../ depth from TMPDIR and use a
-per-run victim file (review F11)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-098</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>Eleven fastcycle tests pass alone but fail in the batch (inventory
-class B)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-101</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_precheck_shellcheck_red.sh times out under load with an M11
-mutation-flip traceback (inventory class D2)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-102</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Fastcycle consumer-data helper test: directory case,
-absolute-path-with-space, pin
+HOME, and deletes without <span class="math inline">${W:?} |
+reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
+| CON-090 | Task | Queued | Low | CON-031 excluded FU-4 (review X3):
+workable-items update records an evidence path but no sha256 | UNSET |
+UNSET |
+| CON-091 | Task | Operator-blocked | Low | CON-031 excluded X2: two
+orphan reference copies under scripts/fastcycle/lib/ diverge from the
+copies the test uses (awaiting operator decision O2) | UNSET | UNSET |
+| CON-094 | Task | Queued | Low | Manifest-triage wording nits: 24 not
+26 tests, census 844 not 843, row order (review F10) | UNSET | UNSET |
+| CON-095 | Task | Queued | Low | Bisect escape probe: compute the ../
+depth from TMPDIR and use a per-run victim file (review F11) | UNSET |
+UNSET |
+| CON-098 | Bug | Queued | Medium | Eleven fastcycle tests pass alone
+but fail in the batch (inventory class B) | none — UNREPRODUCED |
+not-started |
+| CON-101 | Bug | Queued | Low | test_precheck_shellcheck_red.sh times
+out under load with an M11 mutation-flip traceback (inventory class D2)
+| none — UNREPRODUCED | not-started |
+| CON-102 | Task | Queued | Low | Fastcycle consumer-data helper test:
+directory case, absolute-path-with-space, pin
 commit_stage/prebuild_tsv/metatest_r4/monday effective paths (review
-R2-1, R2-2)</td>
+R2-1, R2-2) | UNSET | UNSET |
+| CON-103 | Task | Queued | Low | Superspec exclusion topology guard:
+add a blinded-gate layout and a missing-carrier failure layout (review
+R2-3) | UNSET | UNSET |
+| CON-105 | Task | Queued | Low | Map reason=rb05_mock_absent to a
+section 11.4.69 closed reason on main (review R2-6) | UNSET | UNSET |
+| CON-106 | Task | Queued | Low | Tracker hygiene for CON-092..CON-101:
+split the per-test bundles, correct created_by, parent links (review
+R2-7) | UNSET | UNSET |
+| CON-107 | Task | Queued | Low | Clear CDPATH in the consumer-data
+helper root cd (review R2-5); name more sourcing tests in its manifest
+note (R2-8) | UNSET | UNSET |
+| CON-108 | Bug | Queued | Medium | ownership F1: a byte copy of a
+checkout can remove the shared extension tree | UNSET | UNSET |
+| CON-109 | Task | Queued | Medium | WIT-C02 stays open: confirm the
+hermetic-suite remedy with an independent review and a full-suite run |
+UNSET | UNSET |
+| CON-110 | Task | Queued | Low | ownership wave 2 FU (round 4 N1): on
+budget expiry timeout --foreground signals only the engine, not its git
+children | UNSET | UNSET |
+| CON-112 | Bug | Queued | Low | ownership wave 2 FU (round 4 N8): gates
+run cm_label_sync_render hangs forever at a terminal under uutils
+timeout; structural terminal handling for every delegated route plus a
+class-wide pty probe | UNSET | UNSET |
+| CON-113 | Task | Queued | Low | ownership wave 2 FU (round 4 N10):
+adopt the reviewer's surviving mutants RV4-2, RV4-3, RV4-4, RV4-7, RV4-8
+as killing legs | UNSET | UNSET |
+| CON-114 | Task | Queued | Low | ownership wave 2 FU (round 4 N11):
+three documentation overclaims about the dispatcher budget and the pty
+test coverage | UNSET | UNSET |
+| CON-115 | Task | Queued | Low | ownership wave 2 FU (round 4 N5): make
+the C02 hermetic property hold by construction (the lint stays advisory)
+| UNSET | UNSET |
+| CON-123 | Bug | Queued | medium | label-sync opencode adapter is not
+loaded by opencode 2.x (plugin path must be a directory; serve needs
+auth) | reproduced-host-fixture — REPRODUCED |
+root-cause-found-with-evidence |
+| CON-124 | Bug | Queued | medium | test_run_all.sh signal cases fail
+when the test has no controlling terminal (full-suite units run in a new
+session) | reproduced-host-fixture — REPRODUCED | root-cause-unconfirmed
+|
+| CON-125 | Bug | Queued | medium | systemd user-bus callers do not find
+a live bus when XDG_RUNTIME_DIR is unset (clean environments, full-suite
+units) | reproduced-host-fixture — REPRODUCED |
+root-cause-found-with-evidence |
+| CON-126 | Bug | Queued | medium | test_precheck_pack_build_red.sh
+fails when run alone (not only in a batch), and it chmods real
+repository files during its run | reproduced-host-fixture — REPRODUCED |
+root-cause-unconfirmed |
+| CON-130 | Bug | Queued | low | test_adapters.sh 'no orphan sleep left'
+check is vacuous: pgrep -P of a dead parent, global 'sleep 30' token |
+none — UNREPRODUCED | root-cause-unconfirmed |
+| CON-131 | Bug | Queued | low | test_select_sample_r5_regression.sh S3,
+S5 and S6 report NOT ok in a clean clone (live tracker DB / live
+snapshot unavailable) | none — UNREPRODUCED | not-started |
+| CON-132 | Bug | Queued | low | SQLite readers opened with immutable=1
+are blind to rows still in the WAL (F121-1, F047-3, and two older
+codegraph readers) | none — UNREPRODUCED | not-started |
+| CON-133 | Bug | Queued | low | Env-read gate eval pin hashes the first
+physical line only, so a continuation line of an eval can change unseen
+(F113-2) | none — UNREPRODUCED | not-started |
+| CON-134 | Task | Queued | low | Env-read gate documents one row per
+eval but keys rows by (var, kind), so an identical copy shares a row
+(F113-3, N113-1) | none — UNREPRODUCED | not-started |
+| CON-135 | Task | Queued | low | Full-suite self-test lets two reviewer
+mutants survive: foreign-only tracked token and unreadable DB (F047-4) |
+none — UNREPRODUCED | not-started |
+| CON-136 | Task | Queued | low | user_bus_env.sh unit test lets two
+helper mutants survive (F117-1) | none — UNREPRODUCED | not-started |
+| CON-137 | Task | Queued | low | Ruler aggregator unstated-reason
+branch has no discriminating case (F109-4, N109-1) | none — UNREPRODUCED
+| not-started |
+| CON-138 | Task | Queued | low | Supervisor wiring test sends only
+SIGTERM, not SIGINT or SIGHUP (F120-1, N120-1..3) | none — UNREPRODUCED
+| not-started |
+| CON-139 | Bug | Queued | low | test_reopen_rate_red.sh falls back to
+the canon DB whenever the consumer DB is absent, without saying so
+(F121-2) | none — UNREPRODUCED | not-started |
+| CON-140 | Task | Queued | low | Slicer test C2a parse leg is still a
+carrier match: any FAIL evidence that contains "syntax error" satisfies
+it (F099-4, N099-5) | none — UNREPRODUCED | not-started |
+| CON-141 | Task | Queued | low | C2a mutants harness lets 7 of 8
+reviewer mutants survive and never proves its cases reached their
+precondition (F099-5, F099-6, N099-1, N099-3) | none — UNREPRODUCED |
+not-started |
+| CON-142 | Bug | Queued | low | C2a mutants harness leaks its temp tree
+on SIGTERM under dash because it traps EXIT only (F099-8, N099-2,
+N099-4) | none — UNREPRODUCED | not-started |
+| CON-143 | Task | Queued | low | Slicer test C2a FAIL message does not
+say BLIND and does not quote the shellcheck check verdict, files_linted
+or the pack error (F099-7) | none — UNREPRODUCED | not-started |
+| CON-145 | Task | Queued | low | Full-suite manifest auto note of
+scripts/fastcycle/tests/run_all.sh says 12 heavy members while 14 are
+listed (N099-7) | none — UNREPRODUCED | not-started |
+| CON-148 | Bug | Queued | Low | test_custody_sweep_r6: guard-viability
+pattern misses the Python 3.14 TypeError wording | reproduced-live —
+REPRODUCED | root-cause-found-with-evidence |
+| CON-150 | Bug | Queued | Low | handoff_i4, handoff_r9,
+custody_sweep_r17: prose with fail words after the summary line, runner
+reads ERROR | reproduced-live — REPRODUCED |
+root-cause-found-with-evidence |
+| CON-151 | Bug | Queued | Low | test_gate_shard_r3 B1: the M3c mutant
+copy cannot import fc_common, never plans, and is misread as not flipped
+| reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| CON-152 | Bug | Queued | Medium | test_foundational_mutations.sh spins
+one CPU after a process-group TERM and leaks its work dir (up to 334 MB)
+on KILL | UNSET | UNSET |
+| CON-153 | Bug | Queued | Low | triple harness fails standalone on the
+signal-window checks (postwait, postcanary), about 815 s at load about
+30 | UNSET | UNSET |
+| CON-154 | Bug | Queued | Low | test_foundational_mutations.sh 900 s
+bound is too tight on a loaded 16-CPU host | UNSET | UNSET |
+| CON-155 | Task | Queued | Low | test_host_guard_red.sh no-prlimit
+branch lowers the limit with sh -c 'ulimit -u', which dash rejects |
+UNSET | UNSET |
+| CON-156 | Task | Queued | Low | Census gate for test PASS branches
+that print fail words after the summary line | UNSET | UNSET |
+| CON-157 | Task | Queued | Low | custody_sweep stash_files_touched
+lists only the source path of a rename and misses C-quoted paths | UNSET
+| UNSET |
+| CON-158 | Bug | In progress | High | meta_test_verification.sh renamed
+a submodule and sed -i edited the tracked gate in place, and its
+mutation 2 was a syntax error | reproduced-live — REPRODUCED |
+root-cause-found-with-evidence |
+| CON-163 | Bug | Queued | Medium | fk_index_patch.py: REUSED could
+reuse a damaged runner (whole-tree + launcher check), duplicate list
+anchors were not refused, stale .partial kept, corrupt-receipt error did
+not name --force | UNSET | UNSET |
+| CON-164 | Task | In progress | Medium | CON-147 decided Option A:
+default runner patch set of fk_index_patch.py is the tested set
+fkidx1,resolve1,resolve2 (lockfix1, datafrag1 opt-in by name) | UNSET |
+UNSET |
+| CON-165 | Bug | Queued | Low | test_resolve1.sh: R5 probe used a cpp
+ref the 1.6.2 vue resolver rejects; helper exit statuses were discarded
+(P5 ran test_resolve1_dump.py / _fixture.py alone) | UNSET | UNSET |
+| CON-166 | Bug | Queued | Medium | test_unit_safe.sh U01-U46 read the
+host's real /proc/meminfo and df, so a busy or small host failed ~32
+cases | UNSET | UNSET |
+| CON-167 | Bug | Queued | Low | test_unit_safe.sh U28 and U35 fail
+intermittently under host load (newly visible once CON-149 removed the
+preflight failures) | UNSET | UNSET |
+| CON-168 | Bug | Queued | Low | test_unit_safe.sh U59 fails when TMPDIR
+is deep: the r1 check greps the full source path the tool truncates to
+200 characters | UNSET | UNSET |
+| CON-169 | Bug | Queued | Low | full-suite runner: a Go unit whose
+module dependency is not in the offline module cache was FAIL; now a
+named SKIP (closest reason code network_unreachable_external, flagged) |
+UNSET | UNSET |
+| CON-173 | Bug | Queued | Low | full-suite runner Go units are not
+fully offline: with GOPROXY=off and no GOSUMDB, a partial go.sum made Go
+contact sum.golang.org (review observation) | UNSET | UNSET |
+| CON-174 | Bug | Queued | Low | fastcycle tests: test_check_deps.sh
+signal race and cost; test_cycle_report_red/s12 FAIL in canon and give
+empty mutation kills on a red baseline | UNSET | UNSET |
+| CON-175 | Bug | Queued | Low | full-suite runner Go units: a go.sum
+with only the zip line plus an empty module cache hides the go.sum gap
+(SKIP where a full cache gives FAIL) | UNSET | UNSET |
+| CON-177 | Task | Queued | Low | fastcycle tests: U65 reads only the
+first logged df path, so a df on the target followed by a df on HOME
+survives (reviewer mutant N3c) | UNSET | UNSET |
+| CON-178 | Task | Queued | Low | fc_require_items residual nits:
+NULL-id rows count as items present, LIKE is case-insensitive, a foreign
+register with any ATM-* row runs the checks | UNSET | UNSET |
+| CON-179 | Task | Queued | Low | full-suite runner Go classifier nits:
+file paths with a space give a false FAIL; the mutation harness decodes
+anchors with unicode_escape and prints DeprecationWarning | UNSET |
+UNSET |
+| CON-180 | Task | Queued | Low | status of items fixed in the
+full-suite vehicle must be set at landing (CON-146, CON-149, CON-152 and
+others stay Queued) | UNSET | UNSET |
+| CON-181 | Task | Queued | Low | cycle_report s12 wrapper: the temp
+copy of stdout is not removed when the outer process is killed (no trap)
+| UNSET | UNSET |
+| CON-182 | Task | Queued | Low | full-suite vehicle merge messages must
+say how a census conflict was resolved | UNSET | UNSET |
+| CON-183 | Task | Ready for testing | Low | Mutation harness cannot see
+Part 4: test_consumer_required_helper.sh skips Part 4 when
+FC_HELPER_UNDER_TEST is set, so a mutant only Part 4 kills is reported
+survived (review round 8 R8-1) | reproduced-host-fixture — REPRODUCED |
+root-cause-found-with-evidence |
+| CON-184 | Task | Ready for testing | Low | fc_require_items id
+contract: a lowercase letter inside the prefix (AtM-5) is a usage error
+but no fixture asserts it; mutant M3 [[:alnum:]] survives (review round
+8 R8-3) | reproduced-host-fixture — REPRODUCED |
+root-cause-found-with-evidence |
+| CON-185 | Task | Ready for testing | Low | L29 calls bad, not
+SKIP-with-reason, on a host with no UTF-8 locale that classes A-umlaut
+as [:upper:] (review round 8 N8-1) | reproduced-host-fixture —
+REPRODUCED | root-cause-found-with-evidence |
+| CON-186 | Task | Ready for testing | Low | fixu landing review
+follow-ups M1, M2, M3: case 11c closure-by-location, runner guide
+acceptance wording, tracked resolve1 proposal | UNSET | UNSET |
+| CON-187 | Task | Queued | Low | CON-099 reached GO-with-follow-ups at
+round 3 with no section 11.4.276(E) convergence assessment recorded
+(fixu landing review M4) | UNSET | UNSET |
+| CON-188 | Task | Queued | Low | fixu landing review notes N1 and N2:
+no CHANGELOG entry for the landing; main red on the env-reads allowlist
+gate until CON-144 | UNSET | UNSET |
+| CON-189 | Task | Ready for testing | Low | Case 11c pins no
+unknown-id-only stale row: reviewer mutant Y3 (drop stale += 1 for an
+unknown id) survives (fixu follow-ups review F1, Y1 nit) | UNSET | UNSET
+|
+| CON-190 | Task | In progress | Low | Runner guide acceptance
+paragraph: per-commit relay wording, unsupported instance label, stale
+44-row opening, undersold enforcement (fixu follow-ups review F2, F3,
+N2) | UNSET | UNSET |
+| CON-191 | Task | In progress | Low | Tracked resolve1 proposal says
+not applied though e6b16598 applied it; CON-187 should cite the tracked
+round-3 inputs (fixu follow-ups review N3, N4) | UNSET | UNSET |
+| CON-192 | Task | Queued | Low | Census CLI gate_env_census.py crashes
+with a traceback on --help; reject unknown options with exit 64 and a
+test (CON-144 review F1) | UNSET | UNSET |
+| CON-193 | Task | Queued | Low | Guard test_con144_blk_read_order.sh
+mutant M1 re-checks the census rather than mutating the gate under test
+(CON-144 review F3) | UNSET | UNSET |
+| CON-2001 | Bug | Queued | High | Measured 2026-12-08 (read-only census
+of the main checkout of this repository: 608 refs, git log --all, the
+tree of every ref and the database of every worktree): the highest id in
+any tracked docs/workable_items.db is CON-678 on main (CON-680 on
+vehicle/anchor-upstream-fork, CON-694 on vehicle/third-party-register
+before this change), yet commit messages already use CON-679 to CON-715
+(Roadmap-Item trailers and subjects), branch names (for example
+feat/con-693-ruff-scripts-remainder,
+fix/con715-fastcycle-optional-access) and item text (CON-450's
+investigation_root_cause cites 'b28a6afb (CON-689 ruff UP031 batch)'),
+and none of those numbers is minted in any database. The engine mints
+the next free number of the database it is given (max + 1), so a vehicle
+minting from main's database reuses numbers that already name other
+work: vehicle/third-party-register minted CON-679..CON-694 and
+vehicle/anchor-upstream-fork minted CON-679..CON-680 (independent review
+R2-1 of 23bd2059). scripts/workable-items/remint_ids.py moves a
+vehicle's ids to the target database's next free number at landing, so a
+landing on main re-creates the collision unless the target's maximum is
+raised first. Nothing checks history, refs or another vehicle's database
+at mint time. This change works around it for one vehicle only: the
+sixteen vehicle items were re-minted to CON-2002..CON-2017 above a floor
+of CON-2001 (correction 2026-12-08, round 4, re-measured with controls
+in docs/qa/third_party_register_2026_12_07/runs_round4/id_census.txt: at
+base bdc162a4 tracked files hold CON-1000, CON-1005, CON-1050, CON-1217
+and CON-1234 and 910 distinct ids at CON-2100 and above (fixtures and QA
+evidence), and commit messages hold CON-1051 and CON-1999, so the floor
+is NOT above every CON number in use; the band CON-2000..CON-2099 was
+empty in tracked files and in the database, and that, not the floor, is
+why CON-2001..CON-2019 collide with nothing); the gap from CON-679 to
+CON-2000 is deliberate and is itself a departure from the no-gap reading
+of section 11.4.54. Root cause UNCONFIRMED: which process allocates the
+phantom numbers (another tracker, an agent convention or hand-picked
+numbers) is not established. Expected: one allocator, and a mint-time
+check that refuses a number already named in history, refs or another
+vehicle's database.  **Affected scope / file-scope manifest:**
+scripts/workable-items/cmd/workable-items (add: next free id);
+scripts/workable-items/remint_ids.py (next free number of the target);
+docs/workable_items.db  **Owed operator decision (UNCONFIRMED,
+2026-12-08):** whether the gap CON-679..CON-2000 stays reserved, and
+which floor future mints on main use, is an operator decision that has
+not been taken. No further re-mint is made on
+vehicle/third-party-register. | UNSET | UNSET |
+| CON-2002 | Feature | Queued | Low | **Reported-Via:** §11.4.202
+reporting directive `issue` on 2026-12-08T05:09:14Z **Reported-By:**
+subagent tp-register round 2 (claude-opus-5-5)  **What (the report,
+verbatim):** Sarrius/pi-multi-account v1.29.0 sets KIMI_BASE_URL to
+https://api.kimi.com/coding (index.ts:3102 on main 2f2c2c69, used at
+:3120 and :4160) and reads no environment or config override for it (0
+hits for PI_MULTI_ACCOUNT_KIMI; the file has 5 process.env reads, none
+for the base URL). This is a configurability enhancement, not a
+reproduced defect: docs/findings/kimi-quota-exhausted-not-region.md
+measured byte-identical HTTP 429 replies from api.kimi.com and
+api.kimi.ai with one fresh token, so the hardcoded host serves the
+subscription; the earlier 401 was an expired token. No upstream
+duplicate was found (issue and pull-request searches for region, kimi,
+baseUrl). Candidate TP-01 of
+docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** Sarrius/pi-multi-account (MIT), Pi extension;
+project side: the kimi-coding-global provider in ~/.pi
+models.json  **Reproduction / context:** None: no failure is attributed
+to the hardcoded host. Source evidence:
+docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt  **Acceptance
+criteria:** An operator decision is recorded: either an upstream offer
+of an env/config override with the default unchanged and a test (only
+from a declared contribution account), or this item closed as not
+pursued with the reason.  **Register row:** TP-01 in
+`docs/third_party/upstream_fork_register.md`  Correction (2026-12-09,
+review finding F7): the statement above that the file has 5 process.env
+reads, none for the base URL, is UNCONFIRMED: the five read sites were
+not recorded with their lines, so that no environment read sets the base
+URL is not shown. The hardcoded value at index.ts:3102 stands as
+recorded. | UNSET | UNSET |
+| CON-2003 | Bug | Queued | Medium | Sarrius/pi-multi-account v1.29.0
+builds the duplicate-login identity as tok:hash12(entry.access)
+(index.ts:2432, used by rejectDuplicateLogin at index.ts:2459), so two
+logins of one subscription with different tokens pass as two accounts,
+and the identity is derived from a secret. Source-cited only, not
+reproduced against upstream (docs/findings/msub-identity-defect.md,
+docs/findings/anthropic-identity-impossible.md). The project is not
+exposed: its own extension pi-msub uses a stable claim (the Kimi
+user_id) and an operator-declared label for Anthropic. Candidate TP-02
+of docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** Sarrius/pi-multi-account (MIT); project side: the
+pi-msub extension  **Register row:** TP-02 in
+`docs/third_party/upstream_fork_register.md`  Correction (2026-12-09,
+review finding F7): rejectDuplicateLogin is defined at index.ts:2459;
+that it compares the tok:hash12 identity built at index.ts:2432 is
+UNCONFIRMED (the call path between the two lines was not recorded). The
+title states that reading and carries the same caveat. | UNSET | UNSET |
+| CON-2004 | Bug | Queued | Medium | The Lumen MCP server (plugin
+0.0.42, ory/lumen v0.0.42) exits 1 with stderr 'Error: server is
+closing: EOF' and no reply when stdin reaches EOF right after an
+initialize request; with stdin held open 3 s it replies (248 bytes) and
+exits 0. Source: cmd/stdio.go runStdio returns server.Run(...) and
+Execute() calls os.Exit(1) on any returned error (cmd/root.go:31-33);
+which go-sdk line raises the EOF error is not read (UNCONFIRMED). Claude
+Code closes the server's stdin at session end, restart and compaction,
+so the warning is intermittent (docs/jev/troubleshooting.md). Upstream:
+19 open pull requests, last commit 2026-08-11, issue #189 'Is this
+project still maintained?' unanswered; no duplicate report found. A
+project-side wrapper exists on branch vehicle/lumen-stdio-eof-wrapper
+(68819405). Candidate TP-03 of
+docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** ory/lumen (Apache-2.0) cmd/stdio.go, cmd/root.go;
+the Claude Code Lumen plugin 0.0.42  **Register row:** TP-03 in
+`docs/third_party/upstream_fork_register.md` | reproduced-live —
+REPRODUCED | root-cause-unconfirmed |
+| CON-2005 | Task | Queued | Low | **Reported-Via:** §11.4.202 reporting
+directive `task` on 2026-12-08T05:09:16Z **Reported-By:** subagent
+tp-register round 2 (claude-opus-5-5)  **What (the report, verbatim):**
+lumen-pi-extension 0.3.0 (npm; repository jnsahaj/lumen) runs `lumen
+diff` and warns 'lumen exited with status 1'. On this host `lumen` is
+ory/lumen, the semantic index, which has no diff subcommand (measured
+2026-12-03, docs/jev/troubleshooting.md section on the two tools named
+lumen). This is a host name collision, not a defect in the extension's
+code; the extension was removed from ~/.pi/agent/settings.json. An
+optional upstream enhancement would check the binary's identity before
+spawning it. Licence note: the npm field says 'MIT OR Apache-2.0', the
+jnsahaj/lumen LICENSE file is MIT. Candidate TP-04 of
+docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** lumen-pi-extension 0.3.0, jnsahaj/lumen; host Pi
+settings  **Reproduction / context:** docs/jev/troubleshooting.md
+(measured 2026-12-03): `lumen diff` -&gt; 'unknown command "diff" for
+"lumen"'  **Acceptance criteria:** An operator decision: offer the
+identity-check enhancement upstream, or close as not
+pursued.  **Register row:** TP-04 in
+`docs/third_party/upstream_fork_register.md` | UNSET | UNSET |
+| CON-2006 | Task | Queued | Medium | **Reported-Via:** §11.4.202
+reporting directive `task` on 2026-12-08T05:09:16Z **Reported-By:**
+subagent tp-register round 2 (claude-opus-5-5)  **What (the report,
+verbatim):** The project carries six version-keyed runner patches for
+CodeGraph (scripts/codegraph/runner_patches: fkidx1, lockfix1,
+datafrag1, resolve1, resolve2, mcpro1). Read-only probe of each patch's
+plan() against the installed 1.6.4 and mainstream v1.6.7 (2026-11-30):
+lockfix1 NOT-NEEDED on both (fixed upstream; no fork); datafrag1,
+resolve1 and mcpro1 APPLY on 1.6.7 (hazard still present); fkidx1 and
+resolve2 REFUSE on 1.6.7 because the upstream shape changed (status
+UNCONFIRMED). Prior contribution found (search for earlier reports): a
+public fork of colbymchenry/codegraph owned by the operator's GitHub
+account (created 2026-08-18, 0 ahead / 1231 behind, outside any declared
+fork namespace) was the head of upstream PR #1568 (closed unmerged
+2026-10-28) for issue #1567 (closed not_planned 2026-10-22 after the
+owner's retest did not reproduce it). That is a different defect from
+the six patches; the fork's disposition (keep, archive, delete) is an
+operator question. Related: CON-637 (mcpro1 receipt stale). Candidate
+TP-05 of docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** colbymchenry/codegraph (MIT) v1.6.4 installed,
+v1.6.7 mainstream; scripts/codegraph/runner_patches/*.py  **Reproduction
+/ context:** python3
+docs/qa/third_party_register_2026_12_07/tools/probe_patches.py
+&lt;repo&gt; &lt;codegraph package dir&gt; -&gt;
+docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+and codegraph_patch_probe_1.6.7.txt  **Acceptance criteria:** Per patch:
+a recorded move (fixed in mainstream), an upstream report or
+contribution from a declared account, or a recorded operator decision;
+plus a recorded operator decision on the pre-existing fork.  **Register
+row:** TP-05 in `docs/third_party/upstream_fork_register.md` | UNSET |
+UNSET |
+| CON-2007 | Bug | Queued | Medium | ~/.config/opencode/opencode.json
+declares the remote MCP server cloudflare-docs with url
+https://docs.mcp.cloudflare.com/sse. A live GET returns 410 (Gone); /mcp
+returns 405 to a GET (the path exists); a fabricated path returns 404
+(control). The URL is in this host's opencode configuration, not an
+opencode default, so this is a project-side configuration defect, not an
+opencode defect. How the entry got into the file is UNCONFIRMED (the
+only other hits on the host are a plugin event log). Installed opencode
+v2.3.2; mainstream v2.4.5. Candidate TP-06 of
+docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** host opencode user configuration
+(~/.config/opencode/opencode.json); whatever generator wrote it
+(UNCONFIRMED)  **Update 2026-12-08 (round-2 fixer):** the opencode-level
+failure was NOT observed in this pass: `opencode mcp list` (v2.3.2, run
+in an empty directory) printed 'No MCP servers configured' although
+~/.config/opencode/opencode.json holds 21 `mcp` entries including
+cloudflare-docs
+(docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt). Whether
+opencode 2.3.2 loads this entry at all is UNCONFIRMED, so the item stays
+UNREPRODUCED; the 410 itself is reproduced
+(cloudflare_docs_probe_rerun.txt).  **Register row:** TP-06 in
+`docs/third_party/upstream_fork_register.md` | none — UNREPRODUCED |
+in-progress |
+| CON-2008 | Bug | Queued | Medium | Pi (earendil-works/pi,
+@earendil-works/pi-coding-agent 1.8.0) redraws the entire transcript
+once per spinner frame, about 40% of a core in fullscreen mode per the
+@pi-plugins/no-spinner 0.1.0 description; the operator observed 33-40%
+falling to 4-6% with the extension
+(scripts/agent_extensions/pi_required_packages.tsv). Not re-measured in
+this pass (UNREPRODUCED). The project-side mitigation is the declared
+no-spinner extension. The claim that upstream prefers extensions over
+core changes has no cited source (UNCONFIRMED). Candidate TP-07 of
+docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** earendil-works/pi (MIT) 1.8.0; project side:
+scripts/agent_extensions/pi_required_packages.tsv  **Register row:**
+TP-07 in `docs/third_party/upstream_fork_register.md` | UNSET | UNSET |
+| CON-2010 | Task | Queued | Low | **Reported-Via:** §11.4.202 reporting
+directive `task` on 2026-12-08T05:09:17Z **Reported-By:** subagent
+tp-register round 2 (claude-opus-5-5)  **What (the report, verbatim):**
+The installed CLI is Kimi Code CLI 2.9.0 (~/.kimi-code/bin/kimi).
+~/.kimi-code/region contains mainland-cn while ~/.kimi-code/config.toml
+sets base_url https://api.kimi.ai. Whether the mismatch changes
+behaviour is UNKNOWN: no failure is attributed to it
+(docs/findings/kimi-quota-exhausted-not-region.md). The earlier register
+named the archived MoonshotAI/kimi-cli as upstream; that repository is
+the legacy Python CLI and points to MoonshotAI/kimi-code (MIT, active).
+Candidate TP-09 of
+docs/third_party/upstream_fork_register.md.  **Affected scope /
+file-scope manifest:** host Kimi Code CLI configuration;
+MoonshotAI/kimi-code  **Reproduction / context:** None. Facts:
+docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt  **Acceptance
+criteria:** A test of the CLI with region set to match the base URL and
+without, recorded; then fix the host config or close.  **Register row:**
+TP-09 in `docs/third_party/upstream_fork_register.md` | UNSET | UNSET |
+| CON-2011 | Bug | Queued | Medium |
+docs/findings/kimi-region-hardcoded-wrong.md (commit ddc4c20b,
+2026-12-07T18:37:34Z) and
+docs/findings/kimi-quota-exhausted-not-region.md (commit 5fb6b843,
+2026-12-07T18:40:38Z) each carry two revision headers that disagree: a
+bold 'Last modified' of 2026-12-07T18:37:33Z / 18:40:37Z and a table
+'Last modified' 2026-12-08T00:00:00Z, later than the commit.
+scripts/agent_extensions/pi_required_packages.tsv:101 says 'registered
+and live on this host 2026-12-08' in commit 1aabae51
+(2026-12-07T15:22:59Z). These dates were not measured (§11.4.6,
+§11.4.44). Spotted by the round-1 review of the third-party
+register.  **Affected scope / file-scope manifest:**
+docs/findings/kimi-region-hardcoded-wrong.md,
+docs/findings/kimi-quota-exhausted-not-region.md,
+scripts/agent_extensions/pi_required_packages.tsv | UNSET | UNSET |
+| CON-2012 | Task | Queued | Medium | **Reported-Via:** §11.4.202
+reporting directive `task` on 2026-12-08T05:18:02Z **Reported-By:**
+subagent tp-register round 2 (claude-opus-5-5)  **What (the report,
+verbatim):** The project keeps a register of third-party defect
+candidates (docs/third_party/upstream_fork_register.md, rows
+TP-01..TP-09, one tracked item each: CON-2002..CON-2010) and a
+header-only machine fork register
+(docs/dependencies/upstream_forks.tsv), checked by
+scripts/upstream_forks/check_upstream_fork_register.py with its hermetic
+test scripts/upstream_forks/tests/test_check_upstream_fork_register.sh.
+Both documents cite §11.4.305, which is not on main yet: it lives on an
+unlanded anchor vehicle (fork-fix-contribute-return, operator mandate
+2026-12-07; its round-5 review fix was in progress on 2026-12-08).
+DEPENDENCY: this register work lands on main only after §11.4.305 has
+landed, otherwise its citations dangle; until then the checker run
+against this repository's Constitution.md reports BLIND (exit 2, anchor
+absent), by design. The checker reads the clause (F) vocabularies and
+row-field list from the anchor at run time, so a schema change in the
+anchor needs no edit here unless the TSV columns must follow
+it.  **Affected scope / file-scope manifest:**
+docs/third_party/upstream_fork_register.md;
+docs/dependencies/upstream_forks.tsv;
+docs/qa/third_party_register_2026_12_07/;
+scripts/upstream_forks/check_upstream_fork_register.py;
+scripts/upstream_forks/tests/test_check_upstream_fork_register.sh;
+scripts/upstream_forks/tests/test_real_upstream_fork_register.sh;
+scripts/upstream_forks/tests/test_real_row_judged.sh;
+docs/third_party/upstream_fork_register.sha256 (citation manifest);
+docs/scripts/check_upstream_fork_register.md;
+docs/scripts/test_check_upstream_fork_register.md;
+docs/scripts/test_real_upstream_fork_register.md;
+docs/scripts/test_real_row_judged.md; config/full_suite_manifest.tsv
+(four rows: the hermetic test, the real-register row, the row judged by
+the runner, and the paired mutation run); README.md (documentation-map
+link); docs/jev/troubleshooting.md (item reference for TP-03); items
+CON-2002..CON-2017 in docs/workable_items.db  **Reproduction /
+context:** python3 -I
+scripts/upstream_forks/check_upstream_fork_register.py --anchor
+&lt;Constitution.md that contains §11.4.305&gt;  **Acceptance
+criteria:** §11.4.305 is on main; this work is merged after it; the
+checker run against main's own Constitution.md exits 0 (PASS) with
+upstream probes; the hermetic test passes; the register is reachable
+from README.md; the full-suite row is judged PASS by the runner (it is
+SKIP artifact_not_yet_built while §11.4.305 is absent).  **Landing rule
+for item ids (round 4, 2026-12-08):** land WITHOUT re-minting:
+CON-2001..CON-2019 keep their numbers. If a re-mint becomes unavoidable,
+first raise main's id floor above the maximum CON number found over
+every ref, every commit message and every database, measured at landing
+time with a positive and a negative control; never re-mint to the
+database's next free number alone. | UNSET | UNSET |
+| CON-2013 | Bug | Queued | Medium | Measured 2026-12-08 in a worktree
+of main bdc162a4 with: bash scripts/run_full_suite.sh --verify-manifest.
+Census files without a row in config/full_suite_manifest.tsv:
+scripts/agent_extensions/pi-msub/msub_mutation_test.sh (added 9591781d),
+scripts/gates/cm_extension_declaration_complete_mutation_test.sh (added
+1aabae51), tests/security/test_no_sigpipe_grep_check.sh (added
+f2255467), tests/security/test_secret_scanner_fix_reverts.sh (added
+49afa888). The guide census block of
+docs/guides/full_suite_runner_guide.md reads total=1419 while the census
+of bdc162a4 is 1423 (derived: 1425 measured in the CON-2012 worktree
+minus the 2 census files that change adds). While the rows are missing,
+--verify-manifest ends MANIFEST-MISMATCH and the full-suite retest runs
+nothing, so CM-FULL-SUITE-MANIFEST-COMPLETE should fail on main.
+Candidate duplicate-class links (same defect class, different files):
+CON-086, CON-411. Spotted during the CON-2012 round-2 fix; not fixed
+there because the files are outside that change's scope (section
+11.4.293).  **Affected scope / file-scope manifest:**
+config/full_suite_manifest.tsv; docs/guides/full_suite_runner_guide.md
+(census block) | UNSET | UNSET |
+| CON-2014 | Bug | Queued | Medium | Measured 2026-12-08 with bash
+scripts/gates/cm_script_docs_ratchet.sh in the CON-2012 worktree (base
+bdc162a4 plus the CON-2012 change): SUMMARY current=158 baseline=19
+delta=139 failures=10; failing classes TOTAL, missing_insource
+(110&gt;19), missing_guide (70&gt;0), missing_both (22&gt;0),
+dir:agent_extensions (2&gt;0), dir:audit (1&gt;0), dir:custody
+(11&gt;0), dir:full_suite (1&gt;0), dir:gates (141&gt;5), dir:testing
+(2&gt;0). The CON-2012 change adds no class of its own to the output (no
+dir:upstream_forks line); the run on bdc162a4 alone was not made, so the
+exact base figure is UNCONFIRMED. Spotted during the CON-2012 round-2
+fix; outside that change's scope (section 11.4.293).  **Affected scope /
+file-scope manifest:** scripts/** in-source doc blocks;
+docs/scripts/*.md guides; docs/findings/script_docs_ratchet.tsv | UNSET
+| UNSET |
+| CON-2015 | Bug | Queued | Medium | Measured 2026-12-08: python3 -I
+scripts/testing/gen_scripts_docs_index.py --write in the CON-2012
+worktree (base bdc162a4) changed the generated table separator in
+docs/scripts/README.md from '\| --- \| --- \|' (normalised by commit
+c67a0d89 'normalise 2454 markdown table separators') back to
+'\|---\|---\|' (the literal at
+scripts/testing/gen_scripts_docs_index.py:254). Every regeneration
+therefore reverts the normalisation or must be hand-patched; the
+CON-2012 fixer hand-restored the normalised separator. The same --write
+also added 7 rows for guides of other changes that were never indexed
+(cm_code_index_complete_before_ready, cm_codegraph_bulk_by_backlog,
+cm_extension_declaration_complete,
+cm_extension_declaration_complete_mutation_test, cm_lumen_scoped_fresh,
+msub, msub_mutation_test). Outside the CON-2012 scope (section
+11.4.293).  **Affected scope / file-scope manifest:**
+scripts/testing/gen_scripts_docs_index.py; docs/scripts/README.md |
+UNSET | UNSET |
+| CON-2016 | Bug | Queued | Medium | Measured 2026-12-08 in the CON-2012
+worktree: a raw whole-word, case-insensitive scan for the gh viewer
+login (the name is not written here) finds 1 hit in docs/Issues.md at
+bdc162a4 and 1 in the worktree export, both inside the section of item
+CON-574; the same hit is in docs/Issues.pdf and docs/Issues.docx
+(runs/binary_account_scan.txt of
+docs/qa/third_party_register_2026_12_07). The gate itself ends BLIND on
+such a change because 9 changed export files hold NUL bytes (pdf, docx)
+and it does not read them, so the hit is not reported by the gate today.
+Section 11.4.297(D) keeps account names out of the constitution corpus.
+Outside the CON-2012 scope (section 11.4.293): CON-574's text was not
+edited.  **Affected scope / file-scope manifest:**
+docs/workable_items.db (item CON-574 text); docs/Issues.md and its
+html/pdf/docx siblings;
+scripts/gates/cm_pr_delivery_account_name_free.sh (binary corpus files)
+| UNSET | UNSET |
+| CON-2017 | Bug | Queued | Medium | Measured 2026-12-08 in the CON-2012
+worktree on top of bdc162a4: bash
+scripts/gates/cm_readme_doc_entrypoint_complete.sh ends 'ENTRY-VERDICT
+FAIL 51 18' (rc=1), listing 51 ENTRY-ORPHAN documents (docs/findings/*,
+docs/mission/v74 and v77/*, docs/multi_subscription/*,
+docs/manuals/{audit,custody,fastcycle,label_sync,msub}_manual.md,
+docs/guides/msub_user_guide.md, docs/faq/msub_faq.md, five
+docs/qa/*/README.md or MEASUREMENTS.md, and others). Output stored as
+docs/qa/third_party_register_2026_12_07/runs/gate_readme_doc_entrypoint.txt.
+Every one of the 51 files exists at bdc162a4 and none is added or
+changed by CON-2012 (comm of the orphan list with the staged file list:
+0 common, positive controls found on both sides). No open item covers
+the set: CON-269/CON-270 are closed and CON-366 names one installer
+evidence directory only. Section 11.4.212 requires a link path from
+README.md to every in-scope document. Outside the CON-2012 scope
+(section 11.4.293).  **Affected scope / file-scope manifest:** README.md
+and the index documents that should link the 51 orphans; the orphan list
+in the stored gate output;
+scripts/gates/cm_readme_doc_entrypoint_complete.sh (baseline 18) | UNSET
+| UNSET |
+| CON-2018 | Bug | Queued | Medium | Measured 2026-12-08 in the
+vehicle/third-party-register worktree: workable-items export --formats
+wrote docs/Issues.md naming 642 distinct item ids and docs/Issues.pdf
+naming 629 (pdftotext; CON-594..CON-598 and CON-601..CON-608 missing),
+docs/Issues_Summary.md naming 575 and docs/Issues_Summary.pdf naming 491
+(19 pages); Fixed.pdf and Fixed_Summary.pdf were complete. The HTML twin
+carries class="math inline" spans that start at a '$</span>’ in item
+text (for example ‘$local_main:…’ in docs/Issues_Summary.html), so
+pandoc’s markdown reader treats a pair of dollar signs as inline TeX
+math and the PDF renderer (pandoc –pdf-engine=weasyprint, export.go)
+loses the text between them. The defect predates this change (the base
+Markdown already holds the dollar signs); the round-2 commit 23bd2059
+shipped the truncated PDFs as regenerated output. Likely fix: read
+Markdown with -f markdown-tex_math_dollars (and the same for the diary
+exporter), then compare the id set of every PDF with its Markdown. Root
+cause UNCONFIRMED beyond the math spans: the fix is not tried here. The
+formats-export switch is OFF (config/formats_export.conf), so the
+siblings are not regenerated by default; this change keeps the committed
+siblings at their base content. <strong>Affected scope / file-scope
+manifest:</strong> scripts/workable-items/cmd/workable-items/export.go
+(runPandoc for PDF/HTML/DOCX);
+scripts/workable-items/cmd/workable-items/diary.go; docs/Issues.pdf;
+docs/Issues_Summary.pdf</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-103</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Superspec exclusion topology guard: add a blinded-gate layout and a
-missing-carrier failure layout (review R2-3)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-105</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Map reason=rb05_mock_absent to a section 11.4.69 closed reason on
-main (review R2-6)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-106</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Tracker hygiene for CON-092..CON-101: split the per-test bundles,
-correct created_by, parent links (review R2-7)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-107</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Clear CDPATH in the consumer-data helper root cd (review R2-5); name
-more sourcing tests in its manifest note (R2-8)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-108</td>
+<td>CON-2019</td>
 <td>Bug</td>
 <td>Queued</td>
-<td>Medium</td>
-<td>ownership F1: a byte copy of a checkout can remove the shared
-extension tree</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-109</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>WIT-C02 stays open: confirm the hermetic-suite remedy with an
-independent review and a full-suite run</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-110</td>
-<td>Task</td>
-<td>Queued</td>
 <td>Low</td>
-<td>ownership wave 2 FU (round 4 N1): on budget expiry timeout
-–foreground signals only the engine, not its git children</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-112</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>ownership wave 2 FU (round 4 N8): gates run cm_label_sync_render
-hangs forever at a terminal under uutils timeout; structural terminal
-handling for every delegated route plus a class-wide pty probe</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-113</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>ownership wave 2 FU (round 4 N10): adopt the reviewer’s surviving
-mutants RV4-2, RV4-3, RV4-4, RV4-7, RV4-8 as killing legs</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-114</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>ownership wave 2 FU (round 4 N11): three documentation overclaims
-about the dispatcher budget and the pty test coverage</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-115</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>ownership wave 2 FU (round 4 N5): make the C02 hermetic property
-hold by construction (the lint stays advisory)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-123</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>medium</td>
-<td>label-sync opencode adapter is not loaded by opencode 2.x (plugin
-path must be a directory; serve needs auth)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-124</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>medium</td>
-<td>test_run_all.sh signal cases fail when the test has no controlling
-terminal (full-suite units run in a new session)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-unconfirmed</td>
-</tr>
-<tr>
-<td>CON-125</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>medium</td>
-<td>systemd user-bus callers do not find a live bus when XDG_RUNTIME_DIR
-is unset (clean environments, full-suite units)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-126</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>medium</td>
-<td>test_precheck_pack_build_red.sh fails when run alone (not only in a
-batch), and it chmods real repository files during its run</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-unconfirmed</td>
-</tr>
-<tr>
-<td>CON-130</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>low</td>
-<td>test_adapters.sh ‘no orphan sleep left’ check is vacuous: pgrep -P
-of a dead parent, global ‘sleep 30’ token</td>
-<td>none — UNREPRODUCED</td>
-<td>root-cause-unconfirmed</td>
-</tr>
-<tr>
-<td>CON-131</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>low</td>
-<td>test_select_sample_r5_regression.sh S3, S5 and S6 report NOT ok in a
-clean clone (live tracker DB / live snapshot unavailable)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-132</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>low</td>
-<td>SQLite readers opened with immutable=1 are blind to rows still in
-the WAL (F121-1, F047-3, and two older codegraph readers)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-133</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>low</td>
-<td>Env-read gate eval pin hashes the first physical line only, so a
-continuation line of an eval can change unseen (F113-2)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-134</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>Env-read gate documents one row per eval but keys rows by (var,
-kind), so an identical copy shares a row (F113-3, N113-1)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-135</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>Full-suite self-test lets two reviewer mutants survive: foreign-only
-tracked token and unreadable DB (F047-4)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-136</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>user_bus_env.sh unit test lets two helper mutants survive
-(F117-1)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-137</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>Ruler aggregator unstated-reason branch has no discriminating case
-(F109-4, N109-1)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-138</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>Supervisor wiring test sends only SIGTERM, not SIGINT or SIGHUP
-(F120-1, N120-1..3)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-139</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>low</td>
-<td>test_reopen_rate_red.sh falls back to the canon DB whenever the
-consumer DB is absent, without saying so (F121-2)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-140</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>Slicer test C2a parse leg is still a carrier match: any FAIL
-evidence that contains “syntax error” satisfies it (F099-4, N099-5)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-141</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>C2a mutants harness lets 7 of 8 reviewer mutants survive and never
-proves its cases reached their precondition (F099-5, F099-6, N099-1,
-N099-3)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-142</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>low</td>
-<td>C2a mutants harness leaks its temp tree on SIGTERM under dash
-because it traps EXIT only (F099-8, N099-2, N099-4)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-143</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>Slicer test C2a FAIL message does not say BLIND and does not quote
-the shellcheck check verdict, files_linted or the pack error
-(F099-7)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-145</td>
-<td>Task</td>
-<td>Queued</td>
-<td>low</td>
-<td>Full-suite manifest auto note of scripts/fastcycle/tests/run_all.sh
-says 12 heavy members while 14 are listed (N099-7)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
-</tr>
-<tr>
-<td>CON-148</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_custody_sweep_r6: guard-viability pattern misses the Python
-3.14 TypeError wording</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-150</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>handoff_i4, handoff_r9, custody_sweep_r17: prose with fail words
-after the summary line, runner reads ERROR</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-151</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_gate_shard_r3 B1: the M3c mutant copy cannot import fc_common,
-never plans, and is misread as not flipped</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-152</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>test_foundational_mutations.sh spins one CPU after a process-group
-TERM and leaks its work dir (up to 334 MB) on KILL</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-153</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>triple harness fails standalone on the signal-window checks
-(postwait, postcanary), about 815 s at load about 30</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-154</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_foundational_mutations.sh 900 s bound is too tight on a loaded
-16-CPU host</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-155</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_host_guard_red.sh no-prlimit branch lowers the limit with sh -c
-‘ulimit -u’, which dash rejects</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-156</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Census gate for test PASS branches that print fail words after the
-summary line</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-157</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>custody_sweep stash_files_touched lists only the source path of a
-rename and misses C-quoted paths</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-158</td>
-<td>Bug</td>
-<td>In progress</td>
-<td>High</td>
-<td>meta_test_verification.sh renamed a submodule and sed -i edited the
-tracked gate in place, and its mutation 2 was a syntax error</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-163</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>fk_index_patch.py: REUSED could reuse a damaged runner (whole-tree +
-launcher check), duplicate list anchors were not refused, stale .partial
-kept, corrupt-receipt error did not name –force</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-164</td>
-<td>Task</td>
-<td>In progress</td>
-<td>Medium</td>
-<td>CON-147 decided Option A: default runner patch set of
-fk_index_patch.py is the tested set fkidx1,resolve1,resolve2 (lockfix1,
-datafrag1 opt-in by name)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-165</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_resolve1.sh: R5 probe used a cpp ref the 1.6.2 vue resolver
-rejects; helper exit statuses were discarded (P5 ran
-test_resolve1_dump.py / _fixture.py alone)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-166</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>test_unit_safe.sh U01-U46 read the host’s real /proc/meminfo and df,
-so a busy or small host failed ~32 cases</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-167</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_unit_safe.sh U28 and U35 fail intermittently under host load
-(newly visible once CON-149 removed the preflight failures)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-168</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>test_unit_safe.sh U59 fails when TMPDIR is deep: the r1 check greps
-the full source path the tool truncates to 200 characters</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-169</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>full-suite runner: a Go unit whose module dependency is not in the
-offline module cache was FAIL; now a named SKIP (closest reason code
-network_unreachable_external, flagged)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-173</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>full-suite runner Go units are not fully offline: with GOPROXY=off
-and no GOSUMDB, a partial go.sum made Go contact sum.golang.org (review
-observation)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-174</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fastcycle tests: test_check_deps.sh signal race and cost;
-test_cycle_report_red/s12 FAIL in canon and give empty mutation kills on
-a red baseline</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-175</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Low</td>
-<td>full-suite runner Go units: a go.sum with only the zip line plus an
-empty module cache hides the go.sum gap (SKIP where a full cache gives
-FAIL)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-177</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fastcycle tests: U65 reads only the first logged df path, so a df on
-the target followed by a df on HOME survives (reviewer mutant N3c)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-178</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fc_require_items residual nits: NULL-id rows count as items present,
-LIKE is case-insensitive, a foreign register with any ATM-* row runs the
-checks</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-179</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>full-suite runner Go classifier nits: file paths with a space give a
-false FAIL; the mutation harness decodes anchors with unicode_escape and
-prints DeprecationWarning</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-180</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>status of items fixed in the full-suite vehicle must be set at
-landing (CON-146, CON-149, CON-152 and others stay Queued)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-181</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>cycle_report s12 wrapper: the temp copy of stdout is not removed
-when the outer process is killed (no trap)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-182</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>full-suite vehicle merge messages must say how a census conflict was
-resolved</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-183</td>
-<td>Task</td>
-<td>Ready for testing</td>
-<td>Low</td>
-<td>Mutation harness cannot see Part 4: test_consumer_required_helper.sh
-skips Part 4 when FC_HELPER_UNDER_TEST is set, so a mutant only Part 4
-kills is reported survived (review round 8 R8-1)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-184</td>
-<td>Task</td>
-<td>Ready for testing</td>
-<td>Low</td>
-<td>fc_require_items id contract: a lowercase letter inside the prefix
-(AtM-5) is a usage error but no fixture asserts it; mutant M3
-[[:alnum:]] survives (review round 8 R8-3)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-185</td>
-<td>Task</td>
-<td>Ready for testing</td>
-<td>Low</td>
-<td>L29 calls bad, not SKIP-with-reason, on a host with no UTF-8 locale
-that classes A-umlaut as [:upper:] (review round 8 N8-1)</td>
-<td>reproduced-host-fixture — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
-<td>CON-186</td>
-<td>Task</td>
-<td>Ready for testing</td>
-<td>Low</td>
-<td>fixu landing review follow-ups M1, M2, M3: case 11c
-closure-by-location, runner guide acceptance wording, tracked resolve1
-proposal</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-187</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>CON-099 reached GO-with-follow-ups at round 3 with no section
-11.4.276(E) convergence assessment recorded (fixu landing review
-M4)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-188</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>fixu landing review notes N1 and N2: no CHANGELOG entry for the
-landing; main red on the env-reads allowlist gate until CON-144</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-189</td>
-<td>Task</td>
-<td>Ready for testing</td>
-<td>Low</td>
-<td>Case 11c pins no unknown-id-only stale row: reviewer mutant Y3 (drop
-stale += 1 for an unknown id) survives (fixu follow-ups review F1, Y1
-nit)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-190</td>
-<td>Task</td>
-<td>In progress</td>
-<td>Low</td>
-<td>Runner guide acceptance paragraph: per-commit relay wording,
-unsupported instance label, stale 44-row opening, undersold enforcement
-(fixu follow-ups review F2, F3, N2)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-191</td>
-<td>Task</td>
-<td>In progress</td>
-<td>Low</td>
-<td>Tracked resolve1 proposal says not applied though e6b16598 applied
-it; CON-187 should cite the tracked round-3 inputs (fixu follow-ups
-review N3, N4)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-192</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Census CLI gate_env_census.py crashes with a traceback on –help;
-reject unknown options with exit 64 and a test (CON-144 review F1)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-193</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Low</td>
-<td>Guard test_con144_blk_read_order.sh mutant M1 re-checks the census
-rather than mutating the gate under test (CON-144 review F3)</td>
+<td>Measured 2026-12-08 in the vehicle/third-party-register worktree:
+after workable-items sync db-to-md wrote docs/Issues.md with sixteen
+added items, its header still reads ‘| Revision | 1 |’ and ‘| Last
+modified | 2026-12-03T22:26:54Z |’ (docs/Fixed.md the same).
+export_revision.go reconciles only the bold form
+(<strong>Revision:</strong> / <strong>Last modified:</strong>, regexes
+revisionLineRe and lastModifiedLineRe), and the two trackers carry the
+table form, so a real content change never bumps them (section 11.4.44).
+The summaries carry the bold form and are bumped by
+scripts/testing/generate_summaries.sh (Issues_Summary 4 to 5,
+Fixed_Summary 2 to 3 in the same run). Spotted by the round-2 review of
+the third-party register (R2-8). Root cause UNCONFIRMED at the call
+level: whether sync db-to-md runs reconcileRevisionHeader at all is not
+read here. <strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items/cmd/workable-items/export_revision.go;
+docs/Issues.md; docs/Fixed.md</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -4415,18 +4299,6 @@ consent; hook on every pull)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-539</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>High</td>
-<td>tests/security: ‘! grep -v … | grep -q .’ under pipefail
-false-passes on SIGPIPE, so gh –hostname checks pass intermittently with
-the forbidden line present (mutant R3G1 survives; found while landing
-CON-453)</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
-</tr>
-<tr>
 <td>CON-540</td>
 <td>Task</td>
 <td>Queued</td>
@@ -4988,6 +4860,7 @@ the SYMREF_READ survivors (PR #22 review item 3)</td>
 | CON-646 | Task | Queued | Medium | 11.4.260(B)(2) observability mechanisms are absent: no correlation id across async boundaries and no crash-free release gate | UNSET | UNSET |
 | CON-649 | Task | Queued | Medium | Build toolchain versions are unpinned, so rendered artifacts are not reproducible across hosts | UNSET | UNSET |
 | CON-650 | Bug | Queued | Medium | install.sh downloads setup.sh from a raw URL and executes it with no digest pin | UNSET | UNSET |
+| CON-651 | Bug | Reopened | Medium | The tracker exporter drops the 11.4.44 revision header from the generated summaries | reproduced-host-fixture — REPRODUCED | root-cause-unconfirmed |
 | CON-653 | Bug | Queued | High | git-env census does not PASS on main: 171 tracked code files are UNSCRUBBED (160 added, 11 edited after the CON-402 landing) because no seam runs the census | reproduced-live — REPRODUCED | root-cause-unconfirmed |
 | CON-654 | Bug | Queued | medium | cm_oracle_strategy_named_and_independent.sh is permanently RED: 221 files are above the committed ratchet baseline at HEAD | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
 | CON-655 | Task | Queued | Medium | fastcycle r6 mutation runner cannot run: 13 of 420 anchors drifted, census fails fast before any mutant | UNSET | UNSET |
@@ -5114,9 +4987,11 @@ count was reported as 594 code findings</td>
 <td>Task</td>
 <td>Queued</td>
 <td>high</td>
-<td>Two of the 15 §11.4.27 test types stay PARTIAL: full-automation’s
-baseline is RED on 3 pre-existing unrelated failures, and HelixQA’s
-topology is absent (6 of 8 replace targets missing)</td>
+<td>Two of the 15 §11.4.27 test types stay PARTIAL (re-measured
+2026-12-07: full-automation’s baseline is RED on 5 assertions from ONE
+test-instrument env leak, NOT 3 unrelated failures — see CON-678;
+HelixQA’s topology is absent, 6 of 8 replace targets missing, CONFIRMED
+against go.mod)</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -5153,16 +5028,6 @@ answers 403 to</td>
 disproves under the same rule selection (5,174 citations, 0 ruff
 findings), and no in-repo baseline records it so every session
 re-litigates them</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-674</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>critical</td>
-<td>Destructive-path guard: class H does not fire on the 2026-10-23
-incident shape when the delete uses ${HOME:?}</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -5254,6 +5119,134 @@ tests/bench/test_retrieval_benchmark.sh (the control’s index dependency
 and golden freshness field) plus its golden manifest. The tier of
 tests/bench/test_benchmarking_mutations.sh stays default meanwhile
 (supervisor decision (c), 2026-12-06).</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-678</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>high</td>
+<td>WHAT: the full-suite self-test now reports 5 FAIL assertions, all in
+the SNAPSHOT block, and all from ONE test-instrument defect: the section
+12.9 floor case at tests/test_run_full_suite.sh:2513 exports
+FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999 and never restores the block’s
+own documented precondition (1 MiB, set at line 2461), so the two
+CONCURRENT WRITERS cases (s2 at 2527, s3 at 2549) inherit an impossible
+floor and are refused with exit 2 instead of completing with exit 0. The
+two exit-code assertions fail directly and three further assertions then
+fail as consequences because no freeze root exists to inspect. SCOPE:
+tests/test_run_full_suite.sh only; the runner scripts/run_full_suite.sh
+is NOT implicated - the same s2 fixture reproduced standalone in a
+scratch tree exits 0 with ‘SNAPSHOT … files=12’ and a correct
+commit-only freeze, which is the measured control that isolates the
+cause to the test’s own environment handling. REPRODUCTION (measured
+2026-12-07): bash tests/test_run_full_suite.sh -&gt; exit 1,
+‘passed=1259 failed=5’; the five FAIL lines are ‘a concurrent writer
+that only STAGES a file does not refuse the freeze (want 0 got 2)’, ‘the
+staged file is not in the freeze (want commit-only got index-frozen)’,
+‘a commit landing mid-freeze does not change the run outcome (want 0 got
+2)’, ‘the run labels the freeze with the head it CAPTURED (no SNAPSHOT
+source_head=a6fb0a8b97c9 snapshot_head= …)’, ‘the freeze holds the
+CAPTURED commit (want captured got moved-head)’. ACCEPTANCE: restore the
+1 MiB precondition after the floor case (one line, or a scoped
+subshell/env-prefix for the floor case) so the floor case still asserts
+its refusal AND the two concurrent-writer cases run under the documented
+precondition; RED observed before, GREEN after; §11.4.50 determinism
+over 3 runs; the five assertions must PASS on their own merit, never by
+weakening the concurrent-writer checks or by deleting the floor case.
+Owed by CON-668 clause (a) (‘give each its own tracker item’). Same
+defect SHAPE as CON-655 (stale/drifted runner anchors) but a DIFFERENT
+instrument: distinct, linked, not a duplicate.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-679</td>
+<td>Task</td>
+<td>Queued</td>
+<td>Low</td>
+<td><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-08T05:23:07Z <strong>Reported-By:</strong>
+round-5 fixer subagent (§11.4.305 review round 5) <strong>What (the
+report, verbatim):</strong> Round-4 independent review of §11.4.305
+(finding B7f): clause (D)(1) carries an INTERPRETATION (UNCONFIRMED)
+that a dependency whose pin mechanism can only name a release returns
+only to a mainstream release, never to an upstream main commit. The text
+says the §11.4.66 question to the operator is owed and not yet asked.
+Round 5 (2026-12-08) did not answer it. Until the operator answers, the
+interpretation stays labelled UNCONFIRMED and no gate may rely on it.
+<strong>Affected scope / file-scope manifest:</strong> Constitution.md
+§11.4.305 clause (D)(1) INTERPRETATION (UNCONFIRMED); compact carriers
+CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md <strong>Reproduction /
+context:</strong> Read Constitution.md §11.4.305 (D)(1): the sentence
+starting INTERPRETATION (UNCONFIRMED) and the note that the §11.4.66
+question is owed. <strong>Acceptance criteria:</strong> The operator’s
+answer is recorded (§11.4.66) with date and wording; (D)(1) and the four
+compact carriers are amended to match it (the INTERPRETATION label
+removed or kept with the decision cited); the reviewed-digest rows of
+11.4.305 are re-recorded after an independent review; the change passes
+CM-COVENANT-114-305-PROPAGATION.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-680</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>Medium</td>
+<td>Measured 2026-12-08 on the §11.4.305 round-5 worktree (base
+4403d5b2). report_item.sh created CON-679 and its configured
+sync_command (‘workable-items export’) appended 22 body lines to
+docs/Issues.md, but the table-form header stayed ‘| Revision | 1 |’ and
+‘| Last modified | 2026-12-03T22:26:54Z |’ (unchanged since 2026-12-03
+although the file changed in many later commits). Cause read from the
+source: reconcileRevisionHeader in export_revision.go recognises only
+the bold form ‘<strong>Revision:</strong> N’ / ‘<strong>Last
+modified:</strong>’ (revisionLineRe, line 41); docs/Issues.md and
+docs/Fixed.md carry the table form, so extractRevision returns 0 and the
+ReplaceAllString calls change nothing: a real content change never bumps
+the header, which §11.4.44 requires. Control needle: the regex matches
+its own form (1) and not the table form (0). Distinct from CON-651
+(summaries lose the header; this is the trackers keeping a stale one).
+Not fixed in the round-5 change (out of its scope); the round-5 change
+bumps docs/Issues.md with scripts/doc_revision_bump.sh instead.
+<strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items/cmd/workable-items/export_revision.go
+(revisionLineRe, lastModifiedLineRe, reconcileRevisionHeader) and its
+tests; docs/Issues.md; docs/Fixed.md</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-unconfirmed</td>
+</tr>
+<tr>
+<td>CON-681</td>
+<td>Feature</td>
+<td>Queued</td>
+<td>Medium</td>
+<td>Deliver §11.4.305 (canonical block, compact carriers, the
+transitions checker and table, the reviewed-digest lock and its release
+seam, the clause and excerpt packs, OWED-GATE-209..212) from
+vehicle/anchor-upstream-fork-structural onto main. Acceptance: an
+independent §11.4.209 review returns GO; the four locked digests are
+re-recorded independent-review: bound to the tracked review file; the
+four §11.4.305 paired tests pass three times identically; landing waits
+for the DS-6 id allocator so ids minted on the vehicle do not collide
+with main.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-682</td>
+<td>Task</td>
+<td>Queued</td>
+<td>Low</td>
+<td>The §11.4.305 compact block in CLAUDE.md, AGENTS.md, GEMINI.md and
+QWEN.md is 23,201 bytes after round 3 (22,507 in round 2), about 2.4
+times the next largest compact block (§11.4.224, 9,561 bytes), loaded
+every turn (§11.4.141). Acceptance: a size budget for this block is
+recorded as data and checked, and the 18-run selection is trimmed to
+meet it without reintroducing dangling references (R2-5), with the
+reviewed-digest rows re-recorded after an independent review.</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
