@@ -1545,6 +1545,22 @@ else
             bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --verify-manifest >"$RUN_TMP"/val_manifest.log 2>&1 \
                 && say "suite manifest: ok" || { say "suite manifest: FAILED"; tail -3 "$RUN_TMP"/val_manifest.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
         fi
+        # Reviewed-digest seam (§11.4.305 gate paragraph, §11.4.240): every locked governance body must carry a digest
+        # recorded by an independent review and bound to a tracked review file; a producer-recorded digest refuses the tag.
+        # It runs UNCONDITIONALLY in the canonical repository and wherever a digest pack or the propagation engine exists:
+        # the seam itself refuses (BLIND, rc 2) an absent or unreadable pack, so a deleted pack refuses the tag instead of
+        # skipping the step (round-2 review of the §11.4.305 second structural round, finding R2-1). Only a consumer root
+        # that has neither a pack nor the engine prints "not applicable"; that line is never silent.
+        # Tested by running this region of the file: covenant_reviewed_digests_mutation_test.sh, cases V1-V7 and VM1-VM4.
+        if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \
+            && [ ! -e "$PROJECT_ROOT/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
+            say "independent-review digests: not applicable (a consumer root with no digest pack and no propagation engine)"
+        elif [ -x "$PROJECT_ROOT/scripts/release/lib/require_independent_digests.sh" ]; then
+            bash "$PROJECT_ROOT/scripts/release/lib/require_independent_digests.sh" --root "$PROJECT_ROOT" >"$RUN_TMP"/val_digests.log 2>&1 \
+                && say "independent-review digests: ok" || { say "independent-review digests: FAILED"; tail -8 "$RUN_TMP"/val_digests.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
+        else
+            say "independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing or not executable)"; validate_fail=1
+        fi
         if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
             say "heavy retest (§11.4.40) — this takes hours"
             if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy >"$RUN_TMP"/val_retest.log 2>&1; then
@@ -1561,7 +1577,7 @@ else
             require_full_release_evidence
         fi
     else
-        say "[dry-run] badge --check, manifest --verify$( [ "$WITH_RETEST" -eq 1 ] && printf ', heavy retest' )"
+        say "[dry-run] badge --check, manifest --verify, independent-review digests$( [ "$WITH_RETEST" -eq 1 ] && printf ', heavy retest' )"
     fi
 
     log "5/8 COMMIT + PUSH the prepared release"

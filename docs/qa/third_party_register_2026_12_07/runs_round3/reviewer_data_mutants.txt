@@ -1,0 +1,13 @@
+CONTROL golden mini-repo: exit=3 VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 0 failed checks; upstream reachability NOT checked)
+D1 swapped TP-01/TP-02 items                   CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | TP-01 item CON-2003 is bound to TP-02
+D2 wrong CON id (CON-2011) for TP-01           CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-01 item CON-2011 names no register row (its description has no 'Register row: T
+D3 TP-03 surface claim differs from DB         CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-03 Reproduction cell 'reproduced-live (surface live-target)' == database 'repro
+D4 tamper cited tools/ file                    CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 diff
+D5 tamper evidence + drop its SHA256SUMS line  CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 differs f
+D6 TSV fork-pin row vs 'no fork pin'           CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 1 TSV rows, 1 failed checks) | register declares 0 fork pins, the TSV has 1
+D7 delete TP-09 row                            CAUGHT   exit=1 VERDICT: FAIL (8 register rows, 0 TSV rows, 2 failed checks) | TP-09 is missing from the register although CON-2010 is bound to it
+D8 line range moved to irrelevant lines        CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | docs/findings/kimi-quota-exhausted-not-region.md:1-2 has no citation manifest entr
+D9 fabricated licence                          CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-03 licence 'GPL-3.0' == licence source 'Apache-2.0' for ory/lumen
+D10 inverted line range                        CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | TP-03 evidence docs/jev/troubleshooting.md:217-198 UNRESOLVED: line range has its 
+D11 glob matching nothing                      CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 9 failed checks) | TP-05 evidence scripts/codegraph/runner_patches/zz_fab*.py UNRESOLVED: glob matche
+D12 '..' path through fabricated dir           CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | TP-05 evidence docs/qa/zz_fab/../third_party_register_2026_12_07/fork_codegraph_co
