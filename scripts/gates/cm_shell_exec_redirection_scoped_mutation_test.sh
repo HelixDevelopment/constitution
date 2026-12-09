@@ -16,6 +16,8 @@
 #   G4 brace-scoped control — the SAME fd open, correctly scoped        => 0
 #   G5 exec-with-command control — redirections belong to the new proc  => 0
 #   G6 empty tree — no shell file at all (BLIND, never a vacuous PASS)  => 2
+#   G7 carrier files — the form only in the gate's own 2 files       => 0
+#   G8 sibling copy — the same text at another path                 => 1
 #   L1 LIVE — the real repository                                    => 0
 #   M1 gate mutant — detector's stderr check deleted; G2 must stop failing
 #
@@ -134,6 +136,23 @@ R="$(make_tree g6)"
 rc="$(run_gate "$R")"
 [ "$rc" = 2 ] && ok "G6 empty tree: exit 2 (BLIND), never 0" \
     || bad "G6 empty tree: expected exit 2, got ${rc}"
+
+# ── G7 the gate's own carrier files are set aside (golden-FALSE) ─────────────
+R="$(make_tree g7)"; mkdir -p "$R/scripts/gates"
+for f in cm_shell_exec_redirection_scoped.sh cm_shell_exec_redirection_scoped_mutation_test.sh; do
+    printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/scripts/gates/$f"
+done
+printf '#!/usr/bin/env bash\nrun() { exec "$@" 2>/dev/null; }\n' >"$R/scripts/gates/other.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G7 golden-FALSE: the form only in the gate's own two carrier files => exit 0" \
+    || bad "G7 golden-FALSE: the gate's own carrier files exited ${rc}, expected 0 — self-match false refusal (§11.4.201(7)(a))"
+
+# ── G8 the carrier exclusion is exact, not a directory or prefix ─────────────
+R="$(make_tree g8)"; mkdir -p "$R/scripts/gates"
+printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/scripts/gates/cm_shell_exec_redirection_scoped_copy.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)" \
+    || bad "G8 mutation: a sibling copy of the form exited ${rc}, expected 1 — the carrier exclusion is too broad"
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0

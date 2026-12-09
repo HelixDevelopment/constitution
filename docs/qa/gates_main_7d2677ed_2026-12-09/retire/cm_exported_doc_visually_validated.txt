@@ -1,0 +1,11 @@
+CM-EXPORTED-DOC-VISUALLY-VALIDATED: measuring root=<worktree> (default: the tree that owns this gate)
+CM-EXPORTED-DOC-VISUALLY-VALIDATED: PDF twins in scope (pdftotext present)
+CM-EXPORTED-DOC-VISUALLY-VALIDATED: exclusion fence — */.git/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/docs/qa/*|*/.codegraph/*|*/.fc_worktrees/* (third-party and captured-evidence trees are not this project's documents)
+   ADVISORY: <worktree>/CLAUDE.html predates its source CLAUDE.md — mtime parity is §11.4.60's, owned by CM-DOCS-COMPOSITE-SYNC, not a FAIL here
+   ADVISORY: <worktree>/docs/codegraph/Status_Summary.html predates its source docs/codegraph/Status_Summary.md — mtime parity is §11.4.60's, owned by CM-DOCS-COMPOSITE-SYNC, not a FAIL here
+   ADVISORY: <worktree>/GEMINI.html predates its source GEMINI.md — mtime parity is §11.4.60's, owned by CM-DOCS-COMPOSITE-SYNC, not a FAIL here
+   ADVISORY: <worktree>/QWEN.html predates its source QWEN.md — mtime parity is §11.4.60's, owned by CM-DOCS-COMPOSITE-SYNC, not a FAIL here
+CM-EXPORTED-DOC-VISUALLY-VALIDATED: census — 15 exported pair(s) discovered of 2633 Markdown file(s) under root=<worktree>
+   needle: a planted source-H1 miss was detected — the extractor can see a violation
+✅ CM-EXPORTED-DOC-VISUALLY-VALIDATED: PASS — §11.4.168 satisfied across root=<worktree> — 15 exported pair(s) opened; every twin is non-degenerate and both the HTML and the PDF twin carries its source's H1 (mtime parity stays §11.4.60's, owned by the composite gate). Control needle: a planted H1 miss was reported, so this is a measurement and not a blind instrument.
+PASS CM-EXPORTED-DOC-VISUALLY-VALIDATED — §11.4.168 satisfied across root=<worktree> — 15 exported pair(s) opened; every twin is non-degenerate and both the HTML and the PDF twin carries its source's H1 (mtime parity stays §11.4.60's, owned by the composite gate). Control needle: a planted H1 miss was reported, so this is a measurement and not a blind instrument.

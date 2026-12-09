@@ -1,0 +1,36 @@
+# RED: tests/bench/test_retrieval_bench_run_pgid_guard.py against retrieval_bench.py as on main (HEAD)
+test_never_signals_own_group (__main__.T.test_never_signals_own_group) ... FAIL
+test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1) ... FAIL
+test_normal_exit (__main__.T.test_normal_exit) ... ok
+test_signals_real_child_group (__main__.T.test_signals_real_child_group) ... ok
+test_timeout_bound_with_grandchild (__main__.T.test_timeout_bound_with_grandchild) ... ok
+
+======================================================================
+FAIL: test_never_signals_own_group (__main__.T.test_never_signals_own_group)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>", line 18, in test_never_signals_own_group
+    rb.run(["true"], "/", 10); kp.assert_not_called()
+                               ~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 947, in assert_not_called
+    raise AssertionError(msg)
+AssertionError: Expected 'killpg' to not have been called. Called 1 times.
+Calls: [call(3132173, 9)].
+
+======================================================================
+FAIL: test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>", line 15, in test_never_signals_pgid_le_1
+    kp.assert_not_called()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 947, in assert_not_called
+    raise AssertionError(msg)
+AssertionError: Expected 'killpg' to not have been called. Called 1 times.
+Calls: [call(1, 9)].
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.039s
+
+FAILED (failures=2)
+exit=1

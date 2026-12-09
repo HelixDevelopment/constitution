@@ -1,0 +1,15 @@
+# RED: paired mutation test (with new G7/G8 cases) run against the gate as on main (HEAD), 2026-12-09T17:36:15Z
+  ✅ G1 golden-good: brace-scoped, exec-with-command and stdout-only forms => exit 0
+  ✅ G2 mutation: `exec 9>>file 2>/dev/null` => exit 1
+  ✅ G2 names the offending file (lib_bad.sh)
+  ✅ G3 mutation: a command-less `exec 2>/dev/null` => exit 1
+  ✅ G4 control: the brace-scoped form of the same fd open => exit 0 (the fix is accepted, not just the defect detected)
+  ✅ G5 control: `exec <command> 2>/dev/null` => exit 0 (the redirection belongs to the new process)
+  ✅ G6 empty tree: exit 2 (BLIND), never 0
+  ❌ G7 golden-FALSE: the gate's own carrier files exited 1, expected 0 — self-match false refusal (§11.4.201(7)(a))
+  ✅ G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)
+  ❌ L1 live: the real repository exited 1, expected 0
+  ✅ M1 gate mutant killed: deleting the stderr check trips the gate's own C0 control needle (exit 2 BLIND), so a broken instrument cannot report compliance
+----------------------------------------------------------------------
+SUMMARY FAIL pass=9 fail=2
+exit=1

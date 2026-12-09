@@ -1,0 +1,2 @@
+CODE_INDEX present SKIP no index database at <worktree>/.codegraph/codegraph.db — there is no index in scope to call ready (latent, §11.4.96); absence is not evidence the index was complete
+VERDICT: SKIP CM-CODE-INDEX-COMPLETE-BEFORE-READY — no code index in scope

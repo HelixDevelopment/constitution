@@ -223,13 +223,21 @@ case "$(printf '%s' "$needle_hits" | tr -d '[:space:]')" in
 esac
 
 # ── C1: enumerate the scanned set ──────────────────────────────────────────
+# The gate and its paired mutation test QUOTE the forbidden form as their
+# control needle and fixtures: they are carriers that mention the defect, not
+# sourced code that runs it (§11.4.201(7)(a)). Exactly those two paths are set
+# aside; every other file is still scanned, and C0 still proves the detector
+# sees the form.
+CARRIERS=" scripts/gates/cm_shell_exec_redirection_scoped.sh scripts/gates/cm_shell_exec_redirection_scoped_mutation_test.sh "
 FILES=()
+CARRIED=0
 while IFS= read -r rel; do
     [ -n "$rel" ] || continue
+    case "$CARRIERS" in *" $rel "*) CARRIED=$((CARRIED + 1)); continue ;; esac
     case "$rel" in *.sh|*.bash) FILES+=("$rel") ;; esac
 done < <(list_files "$ROOT")
 [ "${#FILES[@]}" -gt 0 ] || blind "no shell file was enumerated under ${ROOT} — zero scanned files is BLIND, never a clean tree"
-pass "C1 enumerated ${#FILES[@]} shell file(s) under ${ROOT}"
+pass "C1 enumerated ${#FILES[@]} shell file(s) under ${ROOT} (${CARRIED} carrier file(s) of this gate set aside)"
 
 # ── C2: scan them ──────────────────────────────────────────────────────────
 HITS="$(detector "$ROOT" "${FILES[@]}")"

@@ -1,0 +1,7 @@
+# GREEN: CM-KILLPG-PGID-GUARD after fix, 2026-12-09T17:37:24Z
+❌ CM-KILLPG-PGID-GUARD: FAIL — non-call reference to killpg (alias/indirect use) at <worktree>/docs/qa/docs_lane_2026_12_06/mutate.sh:65: run_mutant m8-killpg-limit-removed 'sed -i "/not recorded in \`.gitmodules\`/d; /Decision recorded (2026-12-06)/d" docs/scripts/cm_killpg_pgid_guard.md'
+   (an alias, getattr, import-as, dict value or default argument holding killpg cannot be proven guarded — §11.4.263(B); call it directly behind a '>1' guard or use fc_common.safe_killpg)
+======================================================================
+ℹ️  CM-KILLPG-PGID-GUARD: 18 call site(s) suppressed by the audited allow marker (listed above as ALLOWED)
+❌ CM-KILLPG-PGID-GUARD: FAIL — 26 unguarded process-group signal call site(s), 57 guarded (§11.4.263)
+exit=1

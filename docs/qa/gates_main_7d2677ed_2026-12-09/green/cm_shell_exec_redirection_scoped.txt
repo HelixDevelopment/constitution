@@ -1,0 +1,7 @@
+# GREEN: gate after fix, live repository, 2026-12-09T17:36:17Z
+✅ PASS  C0 control needle: the detector flags the bare stderr-discard exec (lib_bad.sh) and accepts the brace-scoped, exec-with-command and stdout-only forms (lib_good.sh)
+✅ PASS  C1 enumerated 2174 shell file(s) under <worktree> (2 carrier file(s) of this gate set aside)
+✅ PASS  C2 no command-less `exec` discards stderr in the scanned shell files (§11.4.67(6) brace-scope rule honoured)
+----------------------------------------------------------------------
+✅ CM-SHELL-EXEC-REDIRECTION-SCOPED: PASS — 2174 shell file(s) scanned, 0 permanent stderr discards
+exit=0

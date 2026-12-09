@@ -1,0 +1,7 @@
+# GREEN: gate after fix, live repository, 2026-12-09T17:36:00Z
+✅ PASS  C0 control needle: the detector flags the positional selection (bad_index.sh) and accepts the serial/grep-resolved and list-only forms (good_name.sh)
+✅ PASS  C1 enumerated 2739 shell/python file(s) under <worktree> (2 carrier file(s) of this gate set aside)
+✅ PASS  C2 no script selects a target by enumeration position (§11.4.111: targets are resolved by stable name)
+----------------------------------------------------------------------
+✅ CM-RESOLVE-BY-NAME-NOT-INDEX: PASS — 2739 file(s) scanned, 0 positional target selections
+exit=0

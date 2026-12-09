@@ -1,0 +1,20 @@
+MUTATION-TEST: T1 golden-TRUE (real tree, unmodified) PASSED as required
+MUTATION-TEST: T2 mutation (new unimplemented+undeferred gate CM-MUTATION-TEST-NEVER-IMPLEMENTED-4011385) correctly FAILED the ratchet
+MUTATION-TEST: T3 restore-by-deferral (CM-MUTATION-TEST-NEVER-IMPLEMENTED-4011385 now DEFERRED) correctly restored PASS
+MUTATION-TEST: T4 mutation (vanished gate CM-AB-PASS-WITH-EVIDENCE-EVERYWHERE, no citation) correctly FAILED
+MUTATION-TEST: T5 restore-by-removal-citation (CM-AB-PASS-WITH-EVIDENCE-EVERYWHERE cited as removed) correctly restored PASS
+MUTATION-TEST: T6 mutation (deleted real deferral row CM-UPSTREAM-CONTRIBUTION-READBACK, checked-in baseline) correctly FAILED
+MUTATION-TEST: T7 control (probe named only in the cell, no rotation yet) PASSED as required
+MUTATION-TEST: T7 golden-TRUE (cell rotated verbatim into its declared archive) correctly PASSED — relocation is ledger-neutral
+MUTATION-TEST: T7m mutation (archive read removed from the gate) correctly FAILED the rotated fixture — T7 discriminates the fix
+MUTATION-TEST: T8 mutation (archive exists but the cell does not declare it) correctly FAILED as a vanished name
+MUTATION-TEST: T9 mutation (pointer present, archive missing) correctly BLIND (exit 2)
+MUTATION-TEST: T10 mutation (name silently deleted from the ARCHIVE, no citation) correctly FAILED
+MUTATION-TEST: T11 restore-by-removal-citation (archive deletion cited) correctly restored PASS
+MUTATION-TEST: T12 mutation (unsafe/empty pointer '/etc/passwd') correctly BLIND (exit 2)
+MUTATION-TEST: T12 mutation (unsafe/empty pointer '../outside.md') correctly BLIND (exit 2)
+MUTATION-TEST: T12 mutation (unsafe/empty pointer 'docs/../../outside.md') correctly BLIND (exit 2)
+MUTATION-TEST: T12 mutation (unsafe/empty pointer '') correctly BLIND (exit 2)
+----------------------------------------------------------------------
+✅ CM-GATE-LEDGER-RATCHET mutation test: PASS — all sub-cases (T1-T6: golden-TRUE, unimplemented+undeferred-mutation-FAIL, deferral-restores-PASS, vanished-name-mutation-FAIL, removal-citation-restores-PASS, checked-in-baseline deleted-deferral-FAIL; T7-T12: status-summary rotation ledger-neutral, fix-reverted mutant FAIL, severed-pointer FAIL, missing-archive BLIND, archive-deletion FAIL + citation PASS, unsafe-pointer BLIND) behaved as required
+MUTATION-TEST-SUMMARY: pass=13 fail=0

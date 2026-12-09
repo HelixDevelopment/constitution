@@ -1,0 +1,13 @@
+MUTATION-TEST: OK   M1 real launcher wiring PASSes (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: OK   M2 stored-row discriminator (rc=1, cited 'incremental must be reachable ONLY')
+MUTATION-TEST: OK   M3 second incremental path (rc=1, cited 'may select incremental')
+MUTATION-TEST: OK   M4 pending probe removed (rc=1, cited 'does not invoke the probe as')
+MUTATION-TEST: OK   M5 incremental path removed (rc=1, cited 'no INCREMENTAL path')
+MUTATION-TEST: OK   M6 classification region absent (rc=1, cited 'region-not-found')
+MUTATION-TEST: OK   M7 no launcher in scope (rc=3, cited 'VERDICT: SKIP')
+MUTATION-TEST: OK   M8 doctored helper breaks the boundary (rc=1, cited 'threshold-boundary FAIL')
+MUTATION-TEST: OK   M9 stored rows drive the verdict (rc=1, cited 'stored-volume-independence FAIL')
+MUTATION-TEST: OK   M10 restore returns to PASS (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: OK   M11 real repository PASSes (rc=0)
+
+MUTATION-TEST: RESULT: every sub-case behaved as required — CM-CODEGRAPH-BULK-BY-BACKLOG is load-bearing

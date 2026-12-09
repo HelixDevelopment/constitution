@@ -15,6 +15,8 @@
 #   G4 positional awk  — `awk 'NR==2'` over the enumeration        => exit 1
 #   G5 python index    — `[1:2]` on a parsed device list            => exit 1
 #   G6 empty tree      — no scannable file (BLIND, never PASS)     => exit 2
+#   G7 carrier files   — pattern only in the gate's own 2 files   => exit 0
+#   G8 sibling copy    — same text at another path               => exit 1
 #   L1 LIVE            — the real repository                       => exit 0
 #   M1 gate mutant     — the selector pattern neutered; G2 must stop failing
 #
@@ -115,6 +117,25 @@ R="$WORK/g6"; mkdir -p "$R"
 rc="$(run_gate "$R")"
 [ "$rc" = 2 ] && ok "G6 empty tree: exit 2 (BLIND), never a vacuous PASS" \
     || bad "G6 empty tree: expected exit 2, got ${rc}"
+
+# ── G7 the gate's own carrier files are set aside (golden-FALSE) ─────────────
+# The gate and its paired test quote the forbidden pattern as needle/fixture
+# text; a copy at exactly those two paths must not fail the gate.
+R="$WORK/g7"; mkdir -p "$R/scripts/gates"
+for f in cm_resolve_by_name_not_index.sh cm_resolve_by_name_not_index_mutation_test.sh; do
+    printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/scripts/gates/$f"
+done
+printf '#!/usr/bin/env bash\nadb devices\n' >"$R/scripts/gates/other.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G7 golden-FALSE: the pattern only in the gate's own two carrier files => exit 0" \
+    || bad "G7 golden-FALSE: the gate's own carrier files exited ${rc}, expected 0 — self-match false refusal (§11.4.201(7)(a))"
+
+# ── G8 the carrier exclusion is exact, not a directory or prefix ─────────────
+R="$WORK/g8"; mkdir -p "$R/scripts/gates"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/scripts/gates/cm_resolve_by_name_not_index_copy.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)" \
+    || bad "G8 mutation: a sibling copy of the pattern exited ${rc}, expected 1 — the carrier exclusion is too broad"
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0

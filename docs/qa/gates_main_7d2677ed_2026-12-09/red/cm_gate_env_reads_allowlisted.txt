@@ -1,0 +1,20 @@
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_code_index_complete_before_ready.sh:119 CM_GATE_DB (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_codegraph_bulk_by_backlog.sh:207 CM_GATE_LAUNCHER (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_codegraph_bulk_by_backlog.sh:117 CM_MDB_DIR (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_codegraph_bulk_by_backlog.sh:117 CM_MDB_F (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_codegraph_bulk_by_backlog.sh:118 CM_MDB_IDX (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_codegraph_bulk_by_backlog.sh:117 CM_MDB_P (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_lumen_scoped_fresh.sh:220 XDG_DATA_HOME (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:255 ANCHOR (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:286 BLOCK_RE (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:694 CPE_REQUIRE_INDEPENDENT_DIGESTS (ambient): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:228 GATE (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:292 GENERIC_BLOCK_RE (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:589 _CPE_GRE (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:646 _CPE_LOC (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:589 _CPE_RE (env-api): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:304 block_cmp (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:446 block_raw (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:324 hash_owners (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/lib/covenant_propagation_engine.sh:269 root (read-before-assign): route it through cm_gate_env_set or add an allowlist row
+VERDICT: FAIL CM-GATE-ENV-READS-ALLOWLISTED: gates=354 reads=359 guarded=183 allowlisted=157 uncovered=19 stale=0 needle=ok

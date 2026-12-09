@@ -1,0 +1,8 @@
+FAIL W1 — ledger was:
+    CM-FOO-BAR	UNIMPLEMENTED	-
+FAIL W2 — ledger was:
+    CM-FOO-BAR	UNIMPLEMENTED	-
+PASS W3
+FAIL W4 — ledger was:
+    CM-FOO-BAR	UNIMPLEMENTED	-
+RESULT: FAIL (3 of 4)

@@ -406,7 +406,11 @@ extract_names() {
     # gate_ledger_deferrals.tsv instead of changing this function, so the phantoms survived and every
     # later run re-counted them. That is why the same debt kept reappearing -- §11.4.197 violated at
     # the instrument layer. This is the code change it should have been.
-    awk '/CM-[A-Z0-9][A-Z0-9-]*-$/ { printf "%s", $0; next } { print }' |
+    # The continuation line's leading indentation is dropped before it is appended: a name wrapped
+    # inside an indented list item ("`CM-AF-RELIABILITY-CHECK-" / "  WIRED`") otherwise joins as
+    # "CHECK-  WIRED", the token stops at the spaces, and a phantom stem is counted UNIMPLEMENTED
+    # (found 2026-12-09; regression test tests/gates/test_gate_ledger_wrapped_name.sh).
+    awk 'pend { sub(/^[ \t]+/, "") } /CM-[A-Z0-9][A-Z0-9-]*-$/ { printf "%s", $0; pend = 1; next } { print; pend = 0 }' |
     python3 -c '
 import re, sys
 
@@ -435,20 +439,32 @@ for line in sys.stdin:
     for t in TOKEN.findall(line):
         found.add(t)
 
-# A gate NAME always ends with a LETTER. "CM-COVENANT-114-239" (bare trailing digits) is an
-# ANCHOR REFERENCE, not a gate -- the real gate is CM-COVENANT-114-239-PROPAGATION. Range notation
-# in the archives ("239 through 254", "216...223") writes those numbers BARE, so expanding a range
-# cannot recover the suffix and only manufactures stems that no gate file declares. Three earlier
-# attempts chased the range forms one at a time and each surfaced another; this single invariant
-# covers every one of them at once.
+# A bare digit-ending token such as "CM-COVENANT-114-239" is usually an ANCHOR REFERENCE, not a
+# gate -- the real gate is CM-COVENANT-114-239-PROPAGATION -- and range notation in the archives
+# ("239 through 254") writes those numbers bare. Such a stem is ALWAYS a dash-prefix of its real
+# -PROPAGATION name in the corpus, so the prefix rule below already drops it. An earlier rule also
+# dropped EVERY digit-ending token unconditionally; that hid real debt: a brand-new gate whose name
+# ends in digits, with no implementation and no deferral, was silently ignored (the paired mutation T2 of the ratchet
+# caught it, 2026-12-09; tests/gates/test_gate_ledger_wrapped_name.sh P4). The
+# digit rule is therefore gone: a digit-ending name that is not a prefix of another name is counted
+# like any other name. If an archive ever writes a bare stem with no full name anywhere, the
+# ratchet reports it loudly as UNIMPLEMENTED -- a visible false positive, never a hidden gap.
 #
 # A name that is a strict DASH-PREFIX of another extracted name is itself an abbreviation, not a
 # gate: "CM-AF-UI-DRIVEN" is how prose refers to CM-AF-UI-DRIVEN-VIDEO-COVERAGE. Counting the
 # prefix separately reports the same mandate twice, once as a phantom.
-_sorted = sorted(found)
+#
+# The prefix rule is a HEURISTIC about prose with a real exception in the corpus: CM-CLOSURE is an
+# implemented gate that is also a dash-prefix of CM-CLOSURE-VOCAB-TYPE-AWARE. A token the rule
+# would drop is therefore printed with a leading "~" (a CANDIDATE), and generate keeps it only when
+# a gate site declares it or a deferral row registers it -- a declared or registered name is never
+# a phantom (found 2026-12-09; tests/gates/test_gate_ledger_wrapped_name.sh P1-P4).
+# Trailing punctuation is stripped BEFORE the prefix test, so "CM-X-" and "CM-X" are one token.
+_sorted = sorted({re.sub(r"[-.,:;)]+$", "", t) for t in found} - {""})
 _prefix_of = {a for a in _sorted if any(b != a and b.startswith(a + "-") for b in _sorted)}
 for t in _sorted:
-    if t[-1].isdigit() or t in _prefix_of:
+    if t in _prefix_of:
+        print("~" + t)
         continue
     print(t)
 ' |
@@ -489,6 +505,33 @@ generate)
 
     while IFS= read -r g; do
         [ -n "$g" ] || continue
+        # A "~" CANDIDATE (see extract_names) is kept only when declared or registered below.
+        case "$g" in
+        "~"*)
+            # A CANDIDATE needs STRONGER evidence than a token mention, because the heuristic that
+            # flagged it fires exactly on stems that carrier scripts quote in comments (gate_ledger.sh
+            # itself names them). It is kept only when a tracked gate file carries the canonical file
+            # name cm_<name, lowercase, dash -> underscore>.sh, or a deferral row registers it.
+            g="${g#\~}"
+            _cfile="cm_$(printf '%s' "${g#CM-}" | tr 'A-Z-' 'a-z_').sh"
+            _chit=""
+            while IFS= read -r _h; do
+                [ -n "$_h" ] || continue
+                is_nongate "$_h" && continue
+                is_tracked "$_h" || continue
+                _chit="$_h"; break
+            done <<EOF2
+$(find "$IMPL" -type f -name "$_cfile" 2>/dev/null | sort)
+EOF2
+            if [ -n "$_chit" ]; then
+                printf '%s\tIMPLEMENTED\t%s\n' "$g" "$_chit"
+            elif [ -s "$DEF" ] && cut -f1 "$DEF" | grep -qx -- "$g"; then
+                tracked="$(awk -F'\t' -v g="$g" '$1==g{print $2; exit}' "$DEF")"
+                printf '%s\tDEFERRED\t%s\n' "$g" "${tracked:-UNKNOWN-TRACKED-ITEM}"
+            fi
+            continue   # neither declared nor registered: a prose phantom, not a gate
+            ;;
+        esac
         # STRUCTURE match: options precede `--` (§11.4.201(7)(c)); real gate
         # sites are recursively discovered anywhere under IMPL (not confined
         # to a single subdirectory, per the ── Inputs ── note above).

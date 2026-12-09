@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# test_gate_ledger_wrapped_name.sh — regression test for the gate-ledger name extractor
+# (scripts/gates/gate_ledger.sh, extract_names), §11.4.227(A).
+#
+# Defect (found 2026-12-09, gates failing on main 7d2677ed): Constitution.md wraps a gate name
+# inside an indented list item, e.g.
+#       `anti_bluff.sh` via targeted sed → `CM-AF-RELIABILITY-CHECK-
+#       WIRED` MUST FAIL.
+# The line-wrap join appended the next line WITH its leading indentation, so the token stopped at
+# the spaces, the dangling dash was stripped after the prefix filter, and a phantom
+# CM-AF-RELIABILITY-CHECK was counted UNIMPLEMENTED (CM-GATE-LEDGER-RATCHET: unimplemented=2 > 0).
+#
+# Cases (each a fresh fixture git repository under a mktemp root; nothing outside it is written):
+#   W1  indented continuation line            -> the full name is IMPLEMENTED, no stem row at all
+#   W2  continuation with a tab               -> same
+#   W3  unwrapped name (golden-FALSE control) -> IMPLEMENTED, no stem row (must stay green)
+#   W4  a genuinely unimplemented wrapped name (no gate site) -> the FULL name is UNIMPLEMENTED,
+#       never silently dropped (the fix must not hide real debt)
+#   P1  a gate site declares a name that is a dash-prefix of another name -> still IMPLEMENTED
+#   P2  a registered deferral whose name ends in digits -> still DEFERRED
+#   P3  golden-FALSE: bare stems with no gate file and no deferral stay dropped as phantoms, even
+#       when a tracked carrier script mentions them in a comment (§11.4.201(7)(a))
+#   P4  a new digit-ending name with no gate file and no deferral -> UNIMPLEMENTED, never dropped
+# Usage: tests/gates/test_gate_ledger_wrapped_name.sh   (exit 0 all pass, 1 any fail, 2 setup error)
+set -u
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+engine="${GATE_LEDGER_ENGINE:-${here}/../../scripts/gates/gate_ledger.sh}"
+[ -r "$engine" ] || { echo "SETUP: engine not found: $engine" >&2; exit 2; }
+for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR; do unset "$_v"; done
+
+root="$(mktemp -d)" || exit 2
+cleanup() { [ -n "${root:-}" ] && case "$root" in /tmp/*|/mnt/*|/var/tmp/*) rm -rf -- "${root:?}";; esac; }
+trap cleanup EXIT
+
+fails=0; total=0
+# run_case <id> <corpus-text> <site-gate-or-empty> <deferral-gate-or-empty> <NAME=STATE>...
+#   STATE is IMPLEMENTED, DEFERRED, UNIMPLEMENTED, or ABSENT (no row at all).
+run_case() {
+    local id="$1" text="$2" site="$3" defer="$4"; shift 4
+    local d="${root:?}/${id}"
+    total=$((total + 1))
+    mkdir -p "$d/scripts/gates" || return 2
+    git -C "$d" init -q || return 2
+    # A carrier: a tracked script that only MENTIONS names in a comment (it declares no gate).
+    printf '#!/usr/bin/env bash\n# prose: CM-COVENANT-114-239 and CM-AF-UI-DRIVEN are stems, not gates\necho unrelated\n' > "$d/scripts/gates/unrelated.sh"
+    if [ -n "$site" ]; then
+        local fn; fn="cm_$(printf '%s' "${site#CM-}" | tr 'A-Z-' 'a-z_').sh"
+        printf '#!/usr/bin/env bash\nGATE="%s"\necho "$GATE"\n' "$site" > "$d/scripts/gates/${fn}"
+    fi
+    if [ -n "$defer" ]; then printf '%s\tOWED-GATE-999\tfixture\n' "$defer"; fi > "$d/scripts/gates/gate_ledger_deferrals.tsv"
+    printf '%b' "$text" > "$d/Constitution.md"
+    git -C "$d" add -A >/dev/null 2>&1 || return 2
+    local out ok=1 a name state
+    out="$(bash "$engine" generate "$d/scripts" "$d/scripts/gates/gate_ledger_deferrals.tsv" "$d/Constitution.md" 2>&1)"
+    for a in "$@"; do
+        name="${a%%=*}"; state="${a#*=}"
+        if [ "$state" = ABSENT ]; then
+            printf '%s\n' "$out" | grep -qP "^\Q${name}\E\t" && ok=0
+        else
+            printf '%s\n' "$out" | grep -qP "^\Q${name}\E\t${state}\t" || ok=0
+        fi
+    done
+    if [ "$ok" = 1 ]; then echo "PASS $id"; else echo "FAIL $id — expected $* — ledger was:"; printf '    %s\n' "$out"; fails=$((fails+1)); fi
+}
+
+W='- Rename it via sed → `CM-FOO-BAR-'
+run_case W1 "${W}\n  WIRED\` MUST FAIL.\n" CM-FOO-BAR-WIRED '' CM-FOO-BAR-WIRED=IMPLEMENTED CM-FOO-BAR=ABSENT
+run_case W2 "${W}\n\tWIRED\` MUST FAIL.\n" CM-FOO-BAR-WIRED '' CM-FOO-BAR-WIRED=IMPLEMENTED CM-FOO-BAR=ABSENT
+run_case W3 '- Rename it via sed → `CM-FOO-BAR-WIRED` MUST FAIL.\n' CM-FOO-BAR-WIRED '' CM-FOO-BAR-WIRED=IMPLEMENTED CM-FOO-BAR=ABSENT
+run_case W4 "${W}\n  WIRED\` MUST FAIL.\n" '' '' CM-FOO-BAR-WIRED=UNIMPLEMENTED CM-FOO-BAR=ABSENT
+# P1: a real gate whose name is a dash-prefix of ANOTHER gate name (CM-CLOSURE vs
+#     CM-CLOSURE-VOCAB-TYPE-AWARE) is still a gate when a gate site declares it.
+run_case P1 'Gate `CM-CLOSURE` exists. Also `CM-CLOSURE-VOCAB-TYPE-AWARE`.\n' CM-CLOSURE '' CM-CLOSURE=IMPLEMENTED CM-CLOSURE-VOCAB-TYPE-AWARE=UNIMPLEMENTED
+# P2: a registered deferral whose name ends in digits (CM-EVIDENCE-LAYER-MATCH-108) is a gate name.
+run_case P2 'Gates `CM-NO-NARRATIVE-ONLY-PASS` + `CM-EVIDENCE-LAYER-MATCH-108` + paired mutations.\n' '' CM-EVIDENCE-LAYER-MATCH-108 CM-EVIDENCE-LAYER-MATCH-108=DEFERRED
+# P3 (golden-FALSE for P1/P2): a bare stem with no gate file and no deferral stays a dropped
+#     phantom, although unrelated.sh (a carrier) mentions it.
+run_case P3 'Gates CM-COVENANT-114-239 through CM-COVENANT-114-254; `CM-COVENANT-114-239-PROPAGATION`, `CM-COVENANT-114-254-PROPAGATION`; `CM-AF-UI-DRIVEN-VIDEO-COVERAGE` and `CM-AF-UI-DRIVEN`.\n' '' '' CM-COVENANT-114-239=ABSENT CM-COVENANT-114-254=ABSENT CM-AF-UI-DRIVEN=ABSENT CM-AF-UI-DRIVEN-VIDEO-COVERAGE=UNIMPLEMENTED
+# P4: a NEW name ending in digits with no gate file and no deferral is real debt: it is counted
+#     UNIMPLEMENTED, never dropped as an "anchor reference" (the hole the ratchet's own paired
+#     mutation T2 exposed: its probe name ends in a pid and was silently ignored).
+run_case P4 'New gate `CM-BRAND-NEW-CHECK-2528217` is named here.\n' '' '' CM-BRAND-NEW-CHECK-2528217=UNIMPLEMENTED
+
+if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
+echo "RESULT: FAIL ($fails of ${total})"; exit 1

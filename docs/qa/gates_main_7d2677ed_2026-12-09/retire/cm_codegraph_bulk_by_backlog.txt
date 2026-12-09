@@ -1,0 +1,6 @@
+BULK_CLASS B1 stored-volume-independence PASS 5000 stored rows + 0 pending resolved BELOW threshold — stored rows do not decide (rc=0 PENDING verdict=BELOW counted=0 threshold=150000 table=unresolved_refs index=idx_unresolved_status bounded_count_limit=150001)
+BULK_CLASS B2 threshold-inclusive PASS pending == 150000 resolved AT_OR_ABOVE (supervised path)
+BULK_CLASS B2b threshold-boundary PASS pending == 149999 resolved BELOW (the boundary is exactly inclusive)
+BULK_CLASS B3 unknown-not-small PASS without idx_unresolved_status the probe returns UNKNOWN (3), never a small-backlog verdict
+BULK_CLASS B4 launcher-wiring PASS wiring the sole INCREMENTAL path is the pending probe's BELOW branch; every other outcome (forced, unreadable/absent DB, at-or-above threshold, UNKNOWN) keeps the supervised BULK default
+VERDICT: PASS CM-CODEGRAPH-BULK-BY-BACKLOG — classification is backlog-driven (runtime) and wired to the probe (source)

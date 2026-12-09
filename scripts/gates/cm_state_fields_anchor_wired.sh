@@ -403,12 +403,30 @@ if [ -f "$DEF" ]; then
     # Each deferred gate is read from the registry by its id, never written here as a literal:
     # a literal CM- token in a non-mutation-test .sh is counted by the §11.4.227(A) ledger as an
     # implementation site, which would turn the deferral into a phantom IMPLEMENTED.
+    # owed_accounted <OWED-id>: a deferred gate is accounted for EITHER by exactly one deferral row that
+    # names a CM-* gate the canon block names, OR (after a §11.4.227(A) retirement) by no row plus a
+    # retirement comment in the same ledger of the form "#   <CM-name> -> scripts/gates/<file>.sh (was <OWED-id>)",
+    # where the canon block names <CM-name>, the script and its paired _mutation_test.sh exist, and the
+    # script declares <CM-name>. Root cause of the 2026-12-09 fix: the 2026-12-07 retirements removed the
+    # rows this check required, so a correct retirement turned the wired gate RED (§11.4.120).
+    owed_accounted() {
+        local o="$1" n dg cm sc
+        n="$(awk -F '\t' -v o="$o" '$2 == o' "$DEF" | wc -l | tr -d ' ')"
+        if [ "$n" = 1 ]; then
+            dg="$(awk -F '\t' -v o="$o" '$2 == o { print $1; exit }' "$DEF")"
+            case "$dg" in CM-?*) grep -F -q -- "$dg" "$BLK"; return ;; *) return 1 ;; esac
+        fi
+        [ "$n" = 0 ] || return 1
+        while read -r cm sc; do
+            [ -n "$cm" ] && [ -n "$sc" ] || continue
+            grep -F -q -- "$cm" "$BLK" || continue
+            [ -f "$ROOT/$sc" ] && [ -f "$ROOT/${sc%.sh}_mutation_test.sh" ] || continue
+            grep -F -q -- "$cm" "$ROOT/$sc" && return 0
+        done < <(sed -n -E 's/^#[[:space:]]+(CM-[A-Z0-9][A-Z0-9-]*)[[:space:]]+->[[:space:]]+(scripts\/gates\/cm_[a-z0-9_]+\.sh)[[:space:]].*\(was '"$o"'\).*$/\1 \2/p' "$DEF")
+        return 1
+    }
     for owed in OWED-GATE-177 OWED-GATE-178 OWED-GATE-179; do
-        chk "seam: gate_ledger_deferrals.tsv has exactly one $owed row" \
-            [ "$(awk -F '\t' -v o="$owed" '$2 == o' "$DEF" | wc -l | tr -d ' ')" = 1 ]
-        DG="$(awk -F '\t' -v o="$owed" '$2 == o { print $1; exit }' "$DEF")"
-        chk "seam: the $owed deferral names a CM-* gate that the §11.4.$N block names" \
-            eval 'case "$DG" in CM-?*) grep -F -q -- "$DG" "$BLK" ;; *) false ;; esac'
+        chk "seam: $owed is accounted for: one deferral row naming a CM-* gate the §11.4.$N block names, or a retirement record (was $owed) to an implemented gate the block names" owed_accounted "$owed"
     done
 else
     fail "seam: scripts/gates/gate_ledger_deferrals.tsv missing"

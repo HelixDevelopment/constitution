@@ -2,13 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
-| Last modified | 2026-12-09T15:40:00Z |
+| Revision | 3 |
+| Last modified | 2026-12-09T21:00:00Z |
 
 Scope: the four gates named by the conductor (`cm_gate_mutation_class`, `cm_item_obsolete_details`,
 `cm_item_reopened_details`, `cm_reporting_directives`) plus a full sweep of every
 `scripts/gates/cm_*.sh` that is not a `*_mutation_test.sh` (population 357, enumerated from the tree,
-see `sweep/population.txt`). Every gate ran niced, sequentially, inside `bwrap --unshare-net`, with no
+the row count of `sweep/results.tsv`). Every gate ran niced, sequentially, inside `bwrap --unshare-net`, with no
 network. Paths are replaced by `<worktree>`, `<base-worktree>`, `<scratch>`, `<live-checkout>` and
 `<home>`.
 
@@ -114,9 +114,134 @@ Evidence: `red/cm_reporting_directives.txt` (a PASS on the base), `green/cm_repo
 * Fix: the probe prints `NORESP` when no id-2 response arrives, which takes the existing BLIND path.
   The exit code in an index-less worktree stays non-zero, by the gate's own design.
 
+## Second pass: the rest of the sweep
+
+Each entry: RED file, root cause, fix, GREEN file. Directory `retire/` holds the runs that justified the
+deferral retirements.
+
+### cm_gate_env_reads_allowlisted — FIXED (allow-list rows + stale mutant anchor)
+
+* RED: `red/cm_gate_env_reads_allowlisted.txt`. GREEN: `green/cm_gate_env_reads_allowlisted.txt`; negative
+  control (one new row removed, gate FAILs again): `green/cm_gate_env_reads_allowlisted_row_removed_negctrl.txt`.
+* Root cause: 19 reads in four gates were never classified. In the same paired test, the `sed` anchor of
+  mutant M9 named a line that a later reformat removed, so M9 changed nothing (a decoration mutant).
+* Fix: 19 rows, each with its closed-set kind and reason; M9 re-anchored on the line that now carries the
+  logic.
+
+### cm_repro_first_anchor_wired, cm_state_fields_anchor_wired — FIXED (fix broke its own gate, §11.4.120)
+
+* RED: `red/cm_repro_first_anchor_wired.txt`, `red/cm_state_fields_anchor_wired.txt`.
+* Root cause: both gates accepted only a deferral row. Retiring that row once the gate existed (§11.4.227(A))
+  turned them red.
+* Fix: an OWED id is accounted for by exactly one deferral row naming a gate the anchor block names, or by a
+  `RETIRED` record `(was OWED-…)` pointing at an implemented gate with its paired test. Both mutation tests
+  now kill mutants on both branches. GREEN: `green/cm_*_anchor_wired*.txt`.
+
+### cm_installer_script_modes — FIXED. Two test scripts were committed 100644; set to 100755.
+
+### cm_setup_prompt_latest_present — FIXED
+
+* Root cause: the follow-up loop read `README.md`, the index of the follow-up directory, as a follow-up.
+  The installer itself reads `[0-9]*_*.md` only.
+* Fix: same glob as the installer, plus a README-index fixture in the paired test
+  (`red/cm_setup_prompt_index_readme_fixture_old_vs_new.txt`).
+
+### cm_helix_deps_ref_matches_gitlink — DRIFT FIXED; BLIND here (no initialised submodules)
+
+### cm_reopens_doc_exists_when_count_gt_zero — FIXED
+
+CON-651 had a reopen in the DB and no `Reopens.md`; written from the DB history:
+[docs/issues/CON-651/Reopens.md](../../issues/CON-651/Reopens.md).
+
+### cm_resolve_by_name_not_index, cm_shell_exec_redirection_scoped — FIXED (carrier self-match)
+
+* RED: `red/cm_*_mutation_old_gate.txt` (new G7 fails, L1 live fails on the gate as on main).
+* Root cause: each gate scanned its own file and its own paired test, which quote the forbidden form as the
+  control needle and fixtures (§11.4.201(7)(a)).
+* Fix: exactly those two paths are skipped; C0 still certifies the detector; G7 (carrier only, PASS) and G8
+  (sibling copy, FAIL) pin the exclusion. GREEN: `green/cm_resolve_by_name_not_index*.txt`,
+  `green/cm_shell_exec_redirection_scoped*.txt`.
+
+### cm_killpg_pgid_guard — FIXED (§11.4.263 unguarded process-group kill)
+
+* RED: `red/cm_killpg_pgid_guard.txt`, `red/retrieval_bench_run_pgid_guard.txt`.
+* Root cause: `scripts/bench/retrieval_bench.py` `run()` called `os.killpg(os.getpgid(p.pid), 9)` with no
+  `pgid > 1` check.
+* Fix: pgid bound to a name; signalled only when it is an int > 1 and not our own group. New test
+  `tests/bench/test_retrieval_bench_run_pgid_guard.py` (timeout bound held with a grandchild; pgid 0/1/own
+  never signalled). GREEN: `green/cm_killpg_pgid_guard.txt`, `green/retrieval_bench_run_pgid_guard.txt`.
+
+### cm_gate_reconciled_not_fake_passed — FIXED (7 stale deferral rows retired)
+
+Each of the 7 gates and its paired test was run first (`retire/summary.tsv`); see the `RETIRED 2026-12-09`
+block in `scripts/gates/gate_ledger_deferrals.tsv`. GREEN: `green/cm_gate_reconciled_not_fake_passed.txt`.
+
+### cm_gate_reconciled_not_fake_passed — retirement block written (resume after host reset)
+
+The `RETIRED 2026-12-09` block named above was not in the tree when work resumed after the host reset
+(`grep "RETIRED 2026-12-09"` returned nothing; the gate still FAILed with `stale=7`). It is now written:
+7 rows removed by exact field-1 equality, each listed with its former OWED id. RED (resume state):
+`red/cm_gate_reconciled_not_fake_passed.txt` (fail=7); GREEN: `green/cm_gate_reconciled_not_fake_passed.txt`
+(fail=0), paired test `green/cm_gate_reconciled_not_fake_passed_mutation_test.txt` rc 0.
+
+### cm_gate_ledger_ratchet — FIXED (extractor dropped real names and kept a wrapped stem)
+
+* RED on the base worktree (main 7d2677ed): `red/cm_gate_ledger_ratchet.txt` — `LEDGER: unimplemented=2
+  baseline=0 fails=12` (two phantom UNIMPLEMENTED stems plus 11 prev-names "vanished" with no citation). The
+  base sweep had this gate as a timeout (exit 124), so it was not measured there.
+* Root causes, all in `scripts/gates/gate_ledger.sh` `extract_names`, introduced by 4656a920 / cbdb1669:
+  1. The line-wrap join appended the continuation line WITH its indentation, so a name wrapped inside an
+     indented list item (`CM-AF-RELIABILITY-CHECK-` / `  WIRED`, Constitution.md:4554) became a stem, and the
+     trailing dash was stripped only after the prefix filter ran. Two phantom UNIMPLEMENTED rows.
+  2. The two drop heuristics (a name ending in digits is an anchor reference; a dash-prefix of another name is
+     an abbreviation) also dropped REAL gates: `CM-CLOSURE` (implemented, `scripts/gates/cm_closure.sh`, a prefix
+     of `CM-CLOSURE-VOCAB-TYPE-AWARE`), `CM-EVIDENCE-LAYER-MATCH-108` (registered deferral OWED-GATE-023) and
+     `CM-UI-CATALOGUE-COVERAGE-100` (registered deferral OWED-GATE-132). Two of them then read as "vanished".
+  3. 4656a920 changed what the extractor emits without citing, in `gate_ledger_removals.tsv`, the 9 slash-group
+     and range stems (`CM-COVENANT-114-163` and so on) it stopped emitting (§11.4.120: the fix broke its own gate).
+* Fix: the join drops the continuation's leading whitespace; trailing punctuation is stripped before the prefix
+  test; a token either heuristic would drop is emitted as a `~` candidate and kept only when a tracked gate file
+  with the canonical name `cm_<name>.sh` exists or a deferral row registers it — a token mention in a carrier
+  script is not enough (gate_ledger.sh itself quotes the stems). The 9 stems are cited as `parse-artefact-stem`
+  removals with their git-log citation. No baseline was raised and no deferral was added.
+* Test-first: `tests/gates/test_gate_ledger_wrapped_name.sh` (7 cases, now 8). RED on the pre-fix engine:
+  `red/gate_ledger_wrapped_name_test.txt` (W1, W2, W4 fail), then `red/gate_ledger_dropped_real_names_test.txt`
+  (P1, P2 fail after the join fix; P3, the carrier golden-FALSE, failed against the first weak candidate rule and
+  forced the canonical-file-name rule). GREEN: `green/gate_ledger_wrapped_name_test.txt` 7/7;
+  `green/cm_gate_ledger_ratchet.txt` (`unimplemented=0 baseline=0 fails=0`); `gate_ledger.sh selfcheck` PASS.
+  The pre-fix engine IS the paired mutant of each case (revert the hunk, the named case fails).
+* Paired mutation test exposed a further hole (`scripts/gates/cm_gate_ledger_ratchet_mutation_test.sh` T2):
+  its probe gate name ends in a process id, and the unconditional "a name ending in digits is an anchor
+  reference" rule dropped it, so a brand-new gate with no implementation and no deferral was silently ignored.
+  Whether T2 also fails on the base is UNCONFIRMED (not run there). Fix: the digit rule is removed; bare
+  anchor stems are still dropped because each is a dash-prefix of its `-PROPAGATION` name (measured on the real
+  corpus: the only digit-ending non-prefix tokens are `CM-EVIDENCE-LAYER-MATCH-108` and
+  `CM-UI-CATALOGUE-COVERAGE-100`, both registered deferrals). Test-first: case P4 added; RED
+  `red/gate_ledger_digit_name_dropped_test.txt` (P4 fails), GREEN 8/8 in `green/gate_ledger_wrapped_name_test.txt`;
+  ratchet re-run PASS; mutation-test result in `green/cm_gate_ledger_ratchet_mutation_test.txt`.
+
+### Class check: other `*_anchor_wired` gates
+
+Only `cm_repro_first_anchor_wired` and `cm_state_fields_anchor_wired` failed for the retired-row cause. The
+other six (`pr_delivery`, `release_gate`, `github_issues_source`, `geo_substitute`, `scope_and_image_noworse`,
+`provisional_done`) PASS on main (sweep rows exit 0) because every OWED id they require (175, 176, 180–185, 193)
+still has exactly one deferral row (counted 2026-12-09). They will fail the same way the day those rows are
+retired. OWED: move `owed_accounted` into one shared library and call it from all eight gates (§11.4.251).
+
+### §11.4.230 mirror divergence on main — OWED item text
+
+On `main` 7d2677ed the §11.4.230 body in `CLAUDE.md`, `GEMINI.md` and `QWEN.md` still says `≤6` concurrent
+agents while `Constitution.md` and `AGENTS.md` say 30 (7b1b6669 edited only two of the five lockstep files).
+This vehicle (`a2dcc7f5`) aligns the three mirrors; main stays divergent until the vehicle lands.
+Proposed item: "Lockstep edit of a §11.4.157 mirror set is not enforced at commit time: 7b1b6669 changed
+§11.4.230 in 2 of 5 files and only the full gate sweep caught it. Make the commit seam run
+`cm_canonical_mirror_body_lockstep` for any staged change to a lockstep file." Roadmap item: UNFILED - owed.
+
 ## Sweep
 
-See `sweep/results.tsv` (gate, rc, seconds) and `sweep/CLASSIFICATION.md`.
+See `sweep/results.tsv` (gate, rc, seconds) and `sweep/CLASSIFICATION.md`. The `sweep/after/` re-run and
+`sweep/population.txt` named in earlier revisions are NOT in the tree: they were lost or never written before
+the host reset (UNCONFIRMED which). The re-run is owed; the population count (357) is the row count of `results.tsv`.
 
 ## UNCONFIRMED / owed
 

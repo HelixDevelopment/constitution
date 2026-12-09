@@ -457,20 +457,48 @@ fresh; rm -f "${W:?}/scripts/gates/cm_covenant_114_${N}_propagation_mutation_tes
 expect_red "generated propagation mutation test missing" "FAIL  seam: generated propagation mutation test exists"
 fresh; mut del-lines scripts/gates/rule_seam_bindings.tsv "^11\\.4\\.$N"$'\t'
 expect_red "seam binding row removed" "FAIL  seam: rule_seam_bindings.tsv binds 11.4.$N to a seam"
+# Each OWED id is either still deferred (one row) or retired (no row + a "(was <id>)" retirement record
+# to an implemented gate the canon block names); the mutants exercised follow the golden tree's state.
+owed_mutants() { # owed_mutants <CM-name> <OWED-id>
+    local dg="$1" ow="$2" L sc
+    L="FAIL  seam: $ow is accounted for: one deferral row naming a CM-* gate the §11.4.$N block names, or a retirement record (was $ow) to an implemented gate the block names"
+    if awk -F '\t' -v d="$dg" -v o="$ow" '$1 == d && $2 == o { f = 1 } END { exit !f }' "$BASE/scripts/gates/gate_ledger_deferrals.tsv"; then
+        fresh; mut del-lines scripts/gates/gate_ledger_deferrals.tsv "^$dg"$'\t'
+        expect_red "deferral row $ow removed with no retirement record" "$L"
+        fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "$dg"$'\t'"OWED-GATE-001"
+        expect_red "deferral row $ow carries the wrong id" "$L"
+        fresh; mut append scripts/gates/gate_ledger_deferrals.tsv "CM-DUPLICATE-ROW"$'\t'"$ow"$'\t'"duplicate"
+        expect_red "deferral id $ow registered twice" "$L"
+        fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "$dg-RENAMED"$'\t'"$ow"
+        expect_red "deferral row $ow names a gate the canon does not name" "$L"
+        fresh; mut block-sub Constitution.md "$N" "$dg" 'CM-SOMETHING-ELSE'
+        expect_red "canon block no longer names the $ow gate" "$L"
+        fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "not-a-gate"$'\t'"$ow"
+        expect_red "deferral row $ow names no CM-* gate" "$L"
+    else
+        sc="$(sed -n -E 's/^#[[:space:]]+'"$dg"'[[:space:]]+->[[:space:]]+(scripts\/gates\/cm_[a-z0-9_]+\.sh)[[:space:]].*\(was '"$ow"'\).*$/\1/p' "$BASE/scripts/gates/gate_ledger_deferrals.tsv" | head -1)"
+        [ -n "$sc" ] || { say "SETUP FAILURE: $ow has neither a deferral row nor a retirement record in the golden tree"; exit 2; }
+        fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "(was $ow)" ""
+        expect_red "retirement record for $ow loses its (was $ow) binding" "$L"
+        fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "(was $ow)" "(was OWED-GATE-001)"
+        expect_red "retirement record names another OWED id than $ow" "$L"
+        fresh; rm -f "${W:?}/$sc"
+        expect_red "retired $ow gate script deleted" "$L"
+        fresh; rm -f "${W:?}/${sc%.sh}_mutation_test.sh"
+        expect_red "retired $ow gate paired mutation test deleted" "$L"
+        fresh; mut file-sub "$sc" "$dg" 'CM-SOMETHING-ELSE'
+        expect_red "retired $ow gate script no longer declares $dg" "$L"
+        fresh; mut block-sub Constitution.md "$N" "$dg" 'CM-SOMETHING-ELSE'
+        expect_red "canon block no longer names the retired $ow gate" "$L"
+        fresh; mut append scripts/gates/gate_ledger_deferrals.tsv "CM-NOT-IN-CANON"$'\t'"$ow"$'\t'"stray"
+        expect_red "a stray row re-registers retired $ow under a gate the canon does not name" "$L"
+        fresh; mut append scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow"$'\t'"x"
+        mut append scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow"$'\t'"y"
+        expect_red "retired $ow registered twice" "$L"
+    fi
+}
 for pair in CM-STATE-FIELDS-LIFECYCLE:OWED-GATE-177 CM-STATE-PROPAGATION:OWED-GATE-178 CM-STATE-TRACKER-MIRROR:OWED-GATE-179; do
-    dg="${pair%%:*}"; ow="${pair##*:}"
-    fresh; mut del-lines scripts/gates/gate_ledger_deferrals.tsv "^$dg"$'\t'
-    expect_red "deferral row $ow removed" "FAIL  seam: gate_ledger_deferrals.tsv has exactly one $ow row"
-    fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "$dg"$'\t'"OWED-GATE-001"
-    expect_red "deferral row $ow carries the wrong id" "FAIL  seam: gate_ledger_deferrals.tsv has exactly one $ow row"
-    fresh; mut append scripts/gates/gate_ledger_deferrals.tsv "CM-DUPLICATE-ROW"$'\t'"$ow"$'\t'"duplicate"
-    expect_red "deferral id $ow registered twice" "FAIL  seam: gate_ledger_deferrals.tsv has exactly one $ow row"
-    fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "$dg-RENAMED"$'\t'"$ow"
-    expect_red "deferral row $ow names a gate the canon does not name" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
-    fresh; mut block-sub Constitution.md "$N" "$dg" 'CM-SOMETHING-ELSE'
-    expect_red "canon block no longer names the $ow gate" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
-    fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "not-a-gate"$'\t'"$ow"
-    expect_red "deferral row $ow names no CM-* gate" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
+    owed_mutants "${pair%%:*}" "${pair##*:}"
 done
 fresh; rm -f "${W:?}/scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh"
 expect_red "this gate's own mutation test missing" "FAIL  seam: this gate's paired mutation test exists"

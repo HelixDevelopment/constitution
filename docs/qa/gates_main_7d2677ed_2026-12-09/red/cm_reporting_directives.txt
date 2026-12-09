@@ -4,7 +4,7 @@
   PASS  [CM-REPORTING-DIRECTIVES] registry declares the action: TASK
   PASS  [CM-REPORTING-DIRECTIVES] grammar declares the §11.4.202 single-colon form
   PASS  [CM-REPORTING-DIRECTIVES] single-colon form is registered-action-only (prose never ASKs)
-  PASS  [CM-REPORTING-DIRECTIVES] engine present: /mnt/DATA7TB/claude-tmp/wt-gates-main/scripts/reporting/report_item.sh
+  PASS  [CM-REPORTING-DIRECTIVES] engine present: <worktree>/scripts/reporting/report_item.sh
   PASS  [CM-REPORTING-DIRECTIVES] engine is executable
   PASS  [CM-REPORTING-DIRECTIVES] engine parses under bash -n (§11.4.67)
   PASS  [CM-REPORTING-DIRECTIVES] engine parses under sh -n (§11.4.67)

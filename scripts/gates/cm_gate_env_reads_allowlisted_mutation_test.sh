@@ -122,7 +122,7 @@ mutant M5 "closed kind set not enforced" "$GS" 's/if p\[2\] not in KINDS:/if Fal
 mutant M6 "glob ignored" "$GS" 's/fnmatch.fnmatchcase(rel, a\[1\])/True/'
 mutant M7 "census drops plain ambient reads" "$CS" 's/add(name, "ambient", ln)/pass/'
 mutant M8 "unresolved source ignored" "$CS" 's/^    if unresolved:/    if False:/'
-mutant M9 "bare export treated as assignment" "$CS" 's/if has_val or kw == "local" or/if True or kw == "local" or/'
+mutant M9 "bare export treated as assignment" "$CS" 's/^\( *\)has_val$/\1True/'
 mutant M10 "source closure not followed" "$CS" 's/^        todo.extend(found)/        pass/'
 mutant M11 "python os.environ indirect dropped" "$CS" 's/add("os.environ", "indirect", ln)/pass/'
 mutant M12 "jq env indirect dropped" "$CS" 's/add("jq-env", "indirect", ln)/pass/'

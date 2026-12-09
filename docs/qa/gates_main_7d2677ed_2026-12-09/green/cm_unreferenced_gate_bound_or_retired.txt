@@ -1,0 +1,26 @@
+OK   inputs: 713 gate file(s); seam code 4979 non-comment line(s) from 11 file(s); needle "__wiring_sweep_control_needle_v1.sh" SEEN; negative control clean
+OK   dispositions: seam-literal=17 data-dispatch=392 paired-mutation=237 deferred=0 retired-cited=0 UNBOUND=67
+REFUSE: mechanism_NEVER_OBSERVED_REFUSING — 67 gate file(s) are UNBOUND: bound to no seam, dispatched by no declared rule, and carrying neither a registered deferral nor a cited retirement. A gate no seam reaches refuses nothing (FR-019). Resolved evidence (first 20):
+         cm_agent_type_label.sh                               no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_anchor_record_complete.sh                         no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_bridge_layer_presence.sh                          no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_canonical_root_clarity.sh                         no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_cli_agent_plugins_wired.sh                        no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_codegraph_mcp_health.sh                           no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_codegraph_single_writer.sh                        no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_code_retrieval_policy.sh                          no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_constitution_index_fresh.sh                       no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_constitution_never_enables_llmctl.sh              no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_control_needle_required.sh                        no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_core_scripts_project_literal_free_mutation_test.sh no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_dangerous_combination_fail_closed.sh              no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_decisions_override_valid.sh                       no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_dependency_register_verdicts.sh                   no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_diagram_embedded_not_orphan.sh                    no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_doc_reachability.sh                               no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_docs_composite_sync.sh                            no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_escape_ratchet_selftest.sh                        no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         cm_every_finding_closed_or_tracked.sh                no seam reference, no data-dispatch rule, no deferral row, no retirement row
+         ... and 47 more; the full per-gate disposition is in the result file
+OK   result written: <worktree>/scripts/gates/wiring_sweep_result.tsv (fingerprint 02acf1dc95522c42b241855e818d1735d5e7576471b85505767d21ed8c6dbc54)
+CM-UNREFERENCED-GATE-BOUND-OR-RETIRED: REFUSE — 67 of 713 gate(s) UNBOUND

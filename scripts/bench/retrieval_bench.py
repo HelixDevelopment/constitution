@@ -128,10 +128,15 @@ def run(cmd, cwd, timeout):
         except subprocess.TimeoutExpired:
             timed_out = True
             rc = -9
+        # Reap the whole group: a surviving grandchild holds the pipes.
+        # §11.4.263: never signal pgid <= 1 (killpg(1, sig) == kill(-1, sig)),
+        # and never our own group.
+        pgid = None
         with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(
-                os.getpgid(p.pid), 9
-            )  # reap the whole group: a surviving grandchild holds the pipes
+            pgid = os.getpgid(p.pid)
+        if isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp():
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(pgid, 9)
         if timed_out:
             p.wait()
         fo.seek(0)

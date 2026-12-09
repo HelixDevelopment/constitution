@@ -1,0 +1,7 @@
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: measuring root=<worktree> (default: the tree that owns this gate)
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: SSoT store=<worktree>/docs/workable_items.db ; per-item dir=<worktree>/docs/issues ; baseline=<worktree>/docs/findings/reopens_docs_ratchet.tsv
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: census — 1359 history row(s), 3 item(s) with reopen event 'Reopened', 2 identit(ies) in debt
+   needle: both polarities proven — a planted reopen without its document is reported, the same store with the document reports nothing
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: DISCLOSED — 2 pre-existing identit(ies) in debt, all in the baseline (monotone-decreasing; §11.4.135)
+✅ CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: PASS — §11.4.55 satisfied across root=<worktree> — 3 item(s) with reopen history; 2 in debt, all disclosed by the baseline, 0 NEW. Both needle polarities proven.
+PASS CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO — §11.4.55 satisfied across root=<worktree> — 3 item(s) with reopen history; 2 in debt, all disclosed by the baseline, 0 NEW. Both needle polarities proven.

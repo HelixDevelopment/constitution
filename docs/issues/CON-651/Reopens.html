@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>CON-651 — Reopens history</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">CON-651 — Reopens history</h1>
+</header>
+<h1 id="con-651-reopens-history">CON-651 — Reopens history</h1>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Revision</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Created</td>
+<td>2026-12-09</td>
+</tr>
+<tr>
+<td>Last modified</td>
+<td>2026-12-09T15:00:00Z</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>active</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Item:</strong> CON-651 — The tracker exporter drops the
+§11.4.44 revision header from the generated summaries (Type: Bug,
+Status: Reopened).</p>
+<p><strong>Reopen count:</strong> 1, derived from
+<code>item_history</code> rows with <code>event_type = 'Reopened'</code>
+in <code>docs/workable_items.db</code> (§11.4.55). This document
+restates those rows; the database is the source of truth.</p>
+<h2 id="reopen-1-2026-12-08">Reopen 1 — 2026-12-08</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>History row</td>
+<td>1310</td>
+</tr>
+<tr>
+<td>By</td>
+<td>AI</td>
+</tr>
+<tr>
+<td>On</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td>Reason</td>
+<td>captured-evidence-contradicts</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td><code>docs/qa/anchor_305_round5_2026-12-07/spotted_con651_recurrence_summary_header_dropped.txt</code></td>
+</tr>
+<tr>
+<td>Prior closure</td>
+<td><code>Fixed</code> on 2026-12-07 (history row 1253), evidence
+<code>docs/mission/v77/evidence/CON-651-closeable-measurement.txt</code></td>
+</tr>
+<tr>
+<td>Investigation after reopen</td>
+<td><code>root-cause-found-with-evidence</code> -&gt;
+<code>root-cause-unconfirmed</code> (history row 1311)</td>
+</tr>
+</tbody>
+</table>
+<p>Note (2026-12-09): the <code>On:</code> value of this reopen was
+first recorded as <code>2026-12-08T05:25:16Z</code>; it was normalised
+to the §11.4.34 <code>YYYY-MM-DD</code> form, with the original value
+kept verbatim in history row 1360.</p>
+<p>Related finding (2026-12-09, gate sweep of main 7d2677ed, UNCONFIRMED
+as the same root cause): <code>docs/codegraph/Status_Summary.md</code>
+lost its <code>**Revision:**</code> / <code>**Last modified:**</code>
+lines in commit 318e1ec5 (metadata backfill), so
+<code>CM-STATUS-SUMMARY-REVISION-HEADER</code> fails and
+<code>scripts/testing/generate_status_summary.py --check</code> reports
+the file STALE.</p>
+</body>
+</html>
