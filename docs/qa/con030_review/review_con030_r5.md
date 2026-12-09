@@ -23,7 +23,7 @@
 | Bundle | `con030_r5/con030_r5.bundle`, sha256 4af01eaaa976b317da8d9e30f0acc33a3b9da0b236172de9cac8faefb2180164 (checked), head dc12760730c3cd59eef9f2520d6748e0549425bc, range 2e8cfb90..dc127607 (21 commits) |
 | Round | 5. It runs past R_max because of the relayed operator decision recorded in the CON-030 description ("Keep running rounds until GO is reached!") |
 | Reviewer | independent subagent on Opus 5.5, not the author. The dispatch path does not report effort to the agent, so I claim no effort level (section 11.4.231(F.2)) |
-| Sandbox | my own scratchpad `74ce2b36-.../scratchpad/rev/`: a fresh clone, the bundle fetched into it, git isolated with `GIT_CONFIG_GLOBAL=<sandbox>/home/gitconfig GIT_CONFIG_NOSYSTEM=1`, `TMPDIR` inside the sandbox. HOME was not reassigned. `/home/milosvasic/Projects/constitution` was not touched, apart from reading its origin URL. Nothing was pushed or tagged |
+| Sandbox | my own scratchpad `74ce2b36-.../scratchpad/rev/`: a fresh clone, the bundle fetched into it, git isolated with `GIT_CONFIG_GLOBAL=<sandbox>/home/gitconfig GIT_CONFIG_NOSYSTEM=1`, `TMPDIR` inside the sandbox. HOME was not reassigned. `/home/USER/Projects/constitution` was not touched, apart from reading its origin URL. Nothing was pushed or tagged |
 | Verdict | **NO-GO**: 2 important, 3 minor, 6 nit (11 findings) |
 
 ## Verdict in one paragraph

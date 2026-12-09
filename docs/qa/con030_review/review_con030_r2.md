@@ -88,7 +88,7 @@ repository has none), which is why the fix is small, not why it can wait. Round 
   bogus gaps on main, describes swallowed on round 1, and whole paths with 0 gaps on round 2 (author's
   diff_fixture.txt, and my class fixture below).
 - **L4 (G7).** CON-070's text cites host-local paths (`scratchpad/review_con030.md`,
-  `/home/milosvasic/.cache/claude-tmp/c30r2.eVpCZG`). Those do not resolve in a clone (section 11.4.215). When it is
+  `/home/USER/.cache/claude-tmp/c30r2.eVpCZG`). Those do not resolve in a clone (section 11.4.215). When it is
   minted again in L1, cite tracked copies instead and set its parent to CON-030.
 
 ## Findings
@@ -223,7 +223,7 @@ Reviewer mutants written for this round (the author did not write them):
 
 ## Differential on the real repository (read-only)
 
-`/home/milosvasic/Projects/constitution`, 32 submodules, `GIT_OPTIONAL_LOCKS=0`. Main engine and head engine:
+`/home/USER/Projects/constitution`, 32 submodules, `GIT_OPTIONAL_LOCKS=0`. Main engine and head engine:
 sub_paths, topology (n=32, 0 gaps), submodule_paths (27), quick_ident fields: byte-identical (both sha256
 9a921bf6...d7dab9; `known` = 32 paths, 0.35 s). `--verify-manifest`: rc 3 and the same 25 problems on both, stdout
 and stderr byte-identical (086214c2...b8517d / 4790be15...fcf). The real index mtime did not change. The porcelain

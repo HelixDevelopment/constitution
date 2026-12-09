@@ -544,7 +544,7 @@ elsewhere in the log. So MASTER_TODO contributes no countable backlog; the live 
 ## RESUMPTION CHECKLIST — run these before acting on anything above
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 git fetch --all --prune                                   # §11.4.37: fetch before any edit
 git log --oneline HEAD..@{u}                              # empty = no upstream work to integrate
 git rev-parse HEAD && git branch --show-current
@@ -632,7 +632,7 @@ is all the evidence supports.
 ## HISTORY — Revision 7 body (2026-12-03 22:29 UTC; superseded)
 
 ### RESTART NOTE (read first)
-The Pi extension `~/.pi/agent/extensions/pi-constitution.ts` was FIXED on 2026-12-03 ~16:40 and is byte-identical to `plugins/pi-constitution/pi-constitution.ts` (md5 `77d0da36…`). A Pi session started BEFORE that time runs the OLD in-memory module and still shows the false "Constitution submodule missing … Proceed anyway (risking governance drift)?" prompt. **Restart Pi; the correct line afterwards is `Constitution: self (canonical root at /home/milosvasic/Projects/constitution)` with no prompt.** Evidence (as of 2026-12-03; the suite has 33 cases after the 2026-12-07 walk-up fix): `plugins/pi-constitution/detect.test.mjs` = 11/11 PASS, including case `i` that reproduces the exact production failure (git probe returns null → state must stay `self`, `gitRootSource=.git-entry`).
+The Pi extension `~/.pi/agent/extensions/pi-constitution.ts` was FIXED on 2026-12-03 ~16:40 and is byte-identical to `plugins/pi-constitution/pi-constitution.ts` (md5 `77d0da36…`). A Pi session started BEFORE that time runs the OLD in-memory module and still shows the false "Constitution submodule missing … Proceed anyway (risking governance drift)?" prompt. **Restart Pi; the correct line afterwards is `Constitution: self (canonical root at /home/USER/Projects/constitution)` with no prompt.** Evidence (as of 2026-12-03; the suite has 33 cases after the 2026-12-07 walk-up fix): `plugins/pi-constitution/detect.test.mjs` = 11/11 PASS, including case `i` that reproduces the exact production failure (git probe returns null → state must stay `self`, `gitRootSource=.git-entry`).
 
 ### OPERATOR CONSTRAINT IN FORCE
 **D20 (verbatim):** "Do not trigger or use any of Claude Toolkit claude native aliases (claude1, claude2, claude3, claude4, claude5) since we are using them now heavily on different project(s) !!!" — all such workers were terminated 16:04; `~/.cache/jev-safety/{run_worker,launch}.sh` are renamed `*.DISABLED-claude-aliases-forbidden`. Consequence: the mandatory independent Opus/Sonnet reviews (§11.4.209) CANNOT run until the operator lifts the ban or quota frees (claude1 was at 0.96 seven-day utilization, reset ≈ 2026-12-08 05:00 UTC). Items needing a review park as REVIEW-OWED — never reported done.
@@ -787,7 +787,7 @@ Landed in an isolated worktree (not the CURRENT STATE above; that stays the cond
 
 1. **Candidate fingerprint resolved to a non-repository.** `fc_timer.sh` took a FIXED four levels above
    its own directory as the default repo root — correct only for the VENDORED layout. Self-hosted (this
-   canon's own checkout) that is the PARENT of the repository (`/home/milosvasic/Projects`, not a git
+   canon's own checkout) that is the PARENT of the repository (`/home/USER/Projects`, not a git
    checkout), so every row carried `candidate_fingerprint=UNKNOWN` — rows the metatest V3-m6 guard
    refuses. Now resolved through the canon's ONE two-layout resolver (`scripts/lib/constitution_layout.sh`,
    `cl_owner_project_of`) + a `--show-superproject-working-tree` fallback, lazily so `FC_TIMING=0` stays a

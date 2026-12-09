@@ -8,7 +8,7 @@
 | Status | active |
 | Status summary | Read-only discovery of what documentation and materials SHOULD exist against §11.4.257 and §11.4.258. 33 material classes measured; 12 have a concrete missing artefact. |
 | Authority | §11.4.257 (manual/guide/FAQ per component), §11.4.258 (four diagram classes), §11.4.44 (revision header), §11.4.60/§11.4.65 (exports), §11.4.259 (badges), §11.4.6 (no guessing). |
-| Scope | This repository only (`/home/milosvasic/Projects/constitution`), read-only apart from this file and its `.tsv` sibling. |
+| Scope | This repository only (`/home/USER/Projects/constitution`), read-only apart from this file and its `.tsv` sibling. |
 | Issues | Six blocking findings; see "Findings" below. |
 
 Companion data: [`MATERIALS.tsv`](MATERIALS.tsv) — one row per material class, `kind<TAB>subject<TAB>expected<TAB>present<TAB>in_sync<TAB>evidence`.

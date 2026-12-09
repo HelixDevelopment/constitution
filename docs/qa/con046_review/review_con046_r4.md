@@ -22,7 +22,7 @@
 - [4. The author's suite, run by me](#4-the-authors-suite-run-by-me)
 - [5. What round 5 needs (all small)](#5-what-round-5-needs-all-small)
 - [6. Does the class still recur? (for the operator's 11.4.276(E)(3) view)](#6-does-the-class-still-recur-for-the-operators-114276e3-view)
-- [7. Evidence (all under R = /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r4.CjTUj5)](#7-evidence-all-under-r-homemilosvasiccacheclaude-tmpclaude-1000-home-milosvasic-projects-constitution013b6b97-2330-9750-4ee5-95de77324e46scratchpadrv046r4cjtuj5)
+- [7. Evidence (all under R = /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r4.CjTUj5)](#7-evidence-all-under-r-homeusercacheclaude-tmpclaude-1000-home-user-projects-constitution013b6b97-2330-9750-4ee5-95de77324e46scratchpadrv046r4cjtuj5)
 
 | Field | Value |
 | --- | --- |
@@ -200,7 +200,7 @@ The structural alternative that closes this is a landing-seam range check: `--ra
 
 The header already lists `--range` as a follow-up that is not built. I recommend keeping it as a tracked follow-up item rather than spending round 5 on it, because the residual harm is bounded (an authoriser-approved pin on the approved parent, with a visible WAIVED line).
 
-## 7. Evidence (all under R = /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r4.CjTUj5)
+## 7. Evidence (all under R = /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r4.CjTUj5)
 | Path | Contents |
 | --- | --- |
 | `full_suite.out` | the author's suite, my run (61/61, exit 0, 1882 s) |

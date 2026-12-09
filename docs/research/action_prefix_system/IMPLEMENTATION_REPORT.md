@@ -26,14 +26,14 @@
 
 | Path | Role | Layer |
 | --- | --- | --- |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/actions/registry.yaml` | single source of truth: action → expansion + grammar + rules | shared |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/actions/recognition_instruction.md` | the verbatim LAYER-1 recognition-instruction block (markered for embedding into the 4 carriers) | 1 |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/scripts/action_prefix_lib.sh` | shared pure expander library (`apx_*` API) | 2 + tests |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/scripts/hooks/action_prefix_expand.sh` | Claude Code `UserPromptSubmit` hook (LAYER 2 mechanical) | 2 |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/scripts/generate_agent_prefix_commands.sh` | per-agent slash-command generator (Gemini/Qwen TOML, Codex md) | 2 |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/scripts/install_action_prefix.sh` | idempotent installer — wires the hook by reference into `.claude/settings.json` + runs the generator | install seam |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/actions/generated/{gemini,qwen,codex}/background.{toml,md}` + `README.md` | generated slash-command artefacts (output of the generator) | 2 (generated) |
-| `/run/media/milosvasic/DATA4TB/Projects/Android_15/constitution/docs/research/action_prefix_system/IMPLEMENTATION_REPORT.md` | this report | doc |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/actions/registry.yaml` | single source of truth: action → expansion + grammar + rules | shared |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/actions/recognition_instruction.md` | the verbatim LAYER-1 recognition-instruction block (markered for embedding into the 4 carriers) | 1 |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/scripts/action_prefix_lib.sh` | shared pure expander library (`apx_*` API) | 2 + tests |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/scripts/hooks/action_prefix_expand.sh` | Claude Code `UserPromptSubmit` hook (LAYER 2 mechanical) | 2 |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/scripts/generate_agent_prefix_commands.sh` | per-agent slash-command generator (Gemini/Qwen TOML, Codex md) | 2 |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/scripts/install_action_prefix.sh` | idempotent installer — wires the hook by reference into `.claude/settings.json` + runs the generator | install seam |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/actions/generated/{gemini,qwen,codex}/background.{toml,md}` + `README.md` | generated slash-command artefacts (output of the generator) | 2 (generated) |
+| `/run/media/USER/DATA4TB/Projects/Android_15/constitution/docs/research/action_prefix_system/IMPLEMENTATION_REPORT.md` | this report | doc |
 
 All four scripts are `chmod +x`.
 

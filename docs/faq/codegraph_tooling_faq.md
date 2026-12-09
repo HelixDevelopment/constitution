@@ -283,7 +283,7 @@ at `codegraph_mcp.sh`, or remove the entry.
 Measured on this host 2026-12-04 — this is a real state, not a hypothetical:
 
 ```
-PREFLIGHT P7 FAIL /home/milosvasic/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')
+PREFLIGHT P7 FAIL /home/USER/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')
 ```
 
 ### Do P2/P3/P7 look at everything?

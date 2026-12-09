@@ -408,7 +408,7 @@ Verified run on this repository (real, unedited):
 ```
 PREFLIGHT P1 FAIL no .mcp.json at <project>/.mcp.json
 PREFLIGHT P2 FAIL no .mcp.json to inspect
-PREFLIGHT P7 FAIL /home/milosvasic/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')
+PREFLIGHT P7 FAIL /home/USER/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')
 PREFLIGHT P4 PASS wrapper resolves a receipt-valid mcpro1 runner (1.6.4-mcpro1)
 PREFLIGHT P5 PASS fixture query answered through the wrapper; server holds the database read-only
 PREFLIGHT P6 PASS index present, no live writer, runner valid — the server would start

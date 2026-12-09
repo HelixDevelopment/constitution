@@ -38,11 +38,11 @@
 | Reviewer | independent subagent, Opus; effort requested xhigh, not readable from inside the dispatch (§11.4.231(F.2)), so not claimed |
 | Date | 2026-11-06 |
 | Workspace | scratch clones under `scratchpad/rev_fixu2/` (retired at the end); evidence kept in `scratchpad/rev_fixu2/ev/`, reviewer scripts in `scratchpad/rev_fixu2/scripts/` |
-| Live checkout | `/home/milosvasic/Projects/constitution` was not modified; nothing was committed or pushed; a copy of its DB was read once (item 11) |
+| Live checkout | `/home/USER/Projects/constitution` was not modified; nothing was committed or pushed; a copy of its DB was read once (item 11) |
 | Clean environment used | `env -i PATH=/usr/bin:/bin HOME=<ev>/tmp TMPDIR=<ev>/tmp` unless stated |
 
 All paths below that start with `ev/` are under
-`/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rev_fixu2/ev/`.
+`/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rev_fixu2/ev/`.
 
 ## 1. Verdict per item
 

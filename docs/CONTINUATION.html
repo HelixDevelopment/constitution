@@ -1693,7 +1693,7 @@ one at a time.</li>
 id="resumption-checklist-run-these-before-acting-on-anything-above">RESUMPTION
 CHECKLIST — run these before acting on anything above</h2>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /home/milosvasic/Projects/constitution</span>
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /home/USER/Projects/constitution</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> fetch <span class="at">--all</span> <span class="at">--prune</span>                                   <span class="co"># §11.4.37: fetch before any edit</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> HEAD..@{u}                              <span class="co"># empty = no upstream work to integrate</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> rev-parse HEAD <span class="kw">&amp;&amp;</span> <span class="fu">git</span> branch <span class="at">--show-current</span></span>
@@ -1844,8 +1844,9 @@ supports.</p>
 OLD in-memory module and still shows the false “Constitution submodule
 missing … Proceed anyway (risking governance drift)?” prompt.
 <strong>Restart Pi; the correct line afterwards is
-<code>Constitution: self (canonical root at /home/milosvasic/Projects/constitution)</code>
-with no prompt.</strong> Evidence:
+<code>Constitution: self (canonical root at /home/USER/Projects/constitution)</code>
+with no prompt.</strong> Evidence (as of 2026-12-03; the suite has 33
+cases after the 2026-12-07 walk-up fix):
 <code>plugins/pi-constitution/detect.test.mjs</code> = 11/11 PASS,
 including case <code>i</code> that reproduces the exact production
 failure (git probe returns null → state must stay <code>self</code>,
@@ -2180,11 +2181,10 @@ stays the conductor’s).</p>
 <code>fc_timer.sh</code> took a FIXED four levels above its own
 directory as the default repo root — correct only for the VENDORED
 layout. Self-hosted (this canon’s own checkout) that is the PARENT of
-the repository (<code>/home/milosvasic/Projects</code>, not a git
-checkout), so every row carried
-<code>candidate_fingerprint=UNKNOWN</code> — rows the metatest V3-m6
-guard refuses. Now resolved through the canon’s ONE two-layout resolver
-(<code>scripts/lib/constitution_layout.sh</code>,
+the repository (<code>/home/USER/Projects</code>, not a git checkout),
+so every row carried <code>candidate_fingerprint=UNKNOWN</code> — rows
+the metatest V3-m6 guard refuses. Now resolved through the canon’s ONE
+two-layout resolver (<code>scripts/lib/constitution_layout.sh</code>,
 <code>cl_owner_project_of</code>) + a
 <code>--show-superproject-working-tree</code> fallback, lazily so
 <code>FC_TIMING=0</code> stays a pure no-op. The selftest’s own

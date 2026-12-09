@@ -42,7 +42,7 @@ Anchors in scope: §11.4.44 / §11.4.45 / §11.4.53 / §11.4.56 / §11.4.57 / §
 | `NOT-RUN` | no seam exists (deferred gate) or it was not executed. Never recorded as PASS |
 
 Measurement window: `2026-12-06T09:30Z`–`09:53Z`. Host: this clone,
-`/home/milosvasic/Projects/constitution`, HEAD `ed64d47d` at close.
+`/home/USER/Projects/constitution`, HEAD `ed64d47d` at close.
 
 **Concurrency disclosure (§11.4.6).** Other tracks committed into this clone while
 this run was in flight (`412ca933`, `8a34f1e3`, `564aeb5d`, `122074e1`, `481f95f0`,

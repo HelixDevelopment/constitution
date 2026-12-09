@@ -16,9 +16,9 @@
 - [5. Manifest](#5-manifest)
 - [Follow-ups (not done here)](#follow-ups-not-done-here)
 
-- Vehicle: branch `vehicle/redpin` from main `8e496db`, in clone `/home/milosvasic/.cache/claude-tmp/redpin.dbLTap/repo` (the real repo was not edited)
+- Vehicle: branch `vehicle/redpin` from main `8e496db`, in clone `/home/USER/.cache/claude-tmp/redpin.dbLTap/repo` (the real repo was not edited)
 - Head: `2ca4d1b47f0391888b02ff052e4c47d237a95672` (one commit on top of 8e496db)
-- Bundle: `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/redpin.bundle`, sha256 `cc4d30561be7ceb3b4d40358f0ea06f71a0100690819e6874fa40e901c714f59`, range `8e496db..vehicle/redpin`, head `refs/heads/vehicle/redpin`
+- Bundle: `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/redpin.bundle`, sha256 `cc4d30561be7ceb3b4d40358f0ea06f71a0100690819e6874fa40e901c714f59`, range `8e496db..vehicle/redpin`, head `refs/heads/vehicle/redpin`
 - Not pushed. No submodule drift (`git status --ignore-submodules=none` lists no submodule). Trailers: `Roadmap-Item: redpin-class (id pending registration)`, `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
 - Model: Opus 5.5 (claude-opus-5-5). Effort: not settable or readable from inside this run, so it is reported as `?`.
 
@@ -60,7 +60,7 @@ Fix (same pattern as CON-043 round 2):
 Per-test notes:
 - argparse: the RED oracle checks at run time whether the shell survives `shift 2`. dash aborts on the fatal `shift` with no guard message; bash loops until the timeout (rc 124).
 - pid_status and supervisor_wiring: when the RB-05 mock is not reachable they SKIP honestly with rc 77 and `reason=rb05_mock_absent`. `MT_TEST_MOCK_CLAUDE` overrides the lookup.
-- supervisor_wiring no longer resolves the project root as the bare parent directory. That old behaviour wrote evidence into `/home/milosvasic/Projects/qa-results`.
+- supervisor_wiring no longer resolves the project root as the bare parent directory. That old behaviour wrote evidence into `/home/USER/Projects/qa-results`.
 - pid_status: C3 sourcing is fixed under dash. A no-argument `shift` in sourced `multitrack_sessions.sh` is fatal there, so the test now sources with a `help` argument.
 
 GREEN on the committed vehicle tree, final run after the commit content was frozen:
@@ -131,6 +131,6 @@ Parse checks: `sh -n` and `bash -n` are clean on the 5 sh tests, and `bash -n` i
 3. Product defect: `scripts/multitrack/multitrack_sessions.sh` `main()` does `shift 2>/dev/null || true`. With no arguments, that aborts under dash (the `shift` special builtin is fatal), so usage is never printed. Needs a reproduction under §11.4.292 and then a fix.
 4. Vendor the RB-05 mock (`rb05_fixtures/mock_claude.sh`, which today lives only in the consumer project) into the constitution, so the two SKIP tests and two mutation legs run standalone.
 5. Same environment-dependency class, out of scope: `scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh` (rc 90, "no outer project root") and `scripts/multitrack/test_multitrack_monday_dryrun.sh` (rc 91, mock not found). Both should become honest SKIP 77.
-6. Clean up pollution from the old supervisor_wiring evidence path: `/home/milosvasic/Projects/qa-results` exists. I left it alone because it is outside the vehicle and deleting it needs the operator's decision.
+6. Clean up pollution from the old supervisor_wiring evidence path: `/home/USER/Projects/qa-results` exists. I left it alone because it is outside the vehicle and deleting it needs the operator's decision.
 7. Remove the PENDING entry for `tests/gates/test_oracle_ratchet_and_consumer_skips.sh` from the census guard once CON-043 lands. The guard will then fail if it is still a HEAD builder.
 8. Land on main with an ff-only merge after review, and retire `vehicle/redpin` (§11.4.288).

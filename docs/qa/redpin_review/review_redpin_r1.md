@@ -43,8 +43,8 @@
 | Bundle | `redpin.bundle`, sha256 `cc4d30561be7ceb3b4d40358f0ea06f71a0100690819e6874fa40e901c714f59` (checked), range `8e496db..` |
 | Anchors | §11.4.142 / §11.4.209 review, §11.4.276(G) round budget (round 1 of 5) |
 | Reviewer | independent subagent, model Opus (claude-opus-5-5); effort not settable or readable on this dispatch path, so none is claimed (§11.4.231(F.2)) |
-| Sandbox | throwaway root `/home/milosvasic/.cache/claude-tmp/rvredpin.UtACru` (mktemp -d, fresh HOME, removed after the review) |
-| Evidence | `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/review_redpin_evidence/` (61 files, `SHA256SUMS` inside) |
+| Sandbox | throwaway root `/home/USER/.cache/claude-tmp/rvredpin.UtACru` (mktemp -d, fresh HOME, removed after the review) |
+| Evidence | `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/review_redpin_evidence/` (61 files, `SHA256SUMS` inside) |
 
 ## Verdict: NO-GO
 
@@ -254,7 +254,7 @@ Reword the message, for example "a spawn through the RB-05 test double", and lab
 
 **Severity:** minor. **Layer:** process-doc (§11.4.6).
 
-The author's report attributes `/home/milosvasic/Projects/qa-results` pollution to supervisor_wiring. That directory holds `fastcycle/`, `hxc159/` and `us1_scenarios/`, and no `multitrack/` directory. At main, the test exits rc 91 before its `mkdir`. The `hxc159` entries come from `scripts/extensions/*` (for example `probe_bridge_layers.sh`).
+The author's report attributes `/home/USER/Projects/qa-results` pollution to supervisor_wiring. That directory holds `fastcycle/`, `hxc159/` and `us1_scenarios/`, and no `multitrack/` directory. At main, the test exits rc 91 before its `mkdir`. The `hxc159` entries come from `scripts/extensions/*` (for example `probe_bridge_layers.sh`).
 
 The code fix (V8) is right, but the claim of observed pollution is unsupported. Correct the report.
 

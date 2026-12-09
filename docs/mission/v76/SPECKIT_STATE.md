@@ -212,7 +212,7 @@ Gate order matters only in that `specify` precedes `plan` precedes `tasks` prece
 This is the route for the execution phase if it runs outside Claude Code. Verified end to end except for the steps that legitimately write files.
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 
 # 0 — prove the toolchain before touching anything
 specify check                      # exit 0 = ready

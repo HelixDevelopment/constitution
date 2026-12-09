@@ -67,12 +67,12 @@ Scope audited: `~/.claude`, `~/.claude.json`, `~/.pi`, `~/.config/opencode`, `~/
 | SC-02 | competing-writers / claim-vs-reality | **BLOCKER** | The live CodeGraph MCP server runs stock `codegraph serve --mcp` **with the file watcher**; the claimed read-only wrapper `codegraph_mcp_serve.sh` does not exist anywhere in the tree or history |
 | SC-03 | competing-writers | **BLOCKER** | `scripts/codegraph_sync.sh` is a second writer of the codegraph index, beside the sanctioned single-writer `codegraph_safe.sh` |
 | SC-04 | fail-open (security) | IMPORTANT | `enableAllProjectMcpServers: true` in Claude Code *and* Qwen auto-approves any cloned repo's `.mcp.json` server commands |
-| SC-05 | fail-open / host-safety | IMPORTANT | Qwen: `defaultPermissionMode: "dont_ask"` + `trustDirectories: ["/home/milosvasic"]` — every project under home auto-trusted, every tool auto-granted |
+| SC-05 | fail-open / host-safety | IMPORTANT | Qwen: `defaultPermissionMode: "dont_ask"` + `trustDirectories: ["/home/USER"]` — every project under home auto-trusted, every tool auto-granted |
 | SC-06 | config-conflict | IMPORTANT | opencode has two config files with **incompatible** MCP schemas, plus two Jev plugin implementations in `plugin/` and `plugins/` |
 | SC-07 | installed-but-unused / per-platform divergence | IMPORTANT | No single platform can reach all three of Lumen / CodeGraph / Jev; Lumen's only route (Pi) has its loader disabled |
 | SC-08 | invalid-metric (proxy signal) | IMPORTANT | `N_RELINKED` is a dead counter: initialised, printed twice, never incremented — `relinked=` is always 0 |
 | SC-09 | fail-open (pipeline) | IMPORTANT | The post-update hook cannot fail on an agent-wiring failure: installer failures (and BLIND) become WARNINGS, and the summary returns 1 only on ERRORS |
-| SC-10 | copy-vs-symlink-drift | IMPORTANT | 13 **tracked** `.pi/**` symlinks store absolute `/home/milosvasic/...` targets — machine-specific artefacts in a shared repository |
+| SC-10 | copy-vs-symlink-drift | IMPORTANT | 13 **tracked** `.pi/**` symlinks store absolute `/home/USER/...` targets — machine-specific artefacts in a shared repository |
 | SC-11 | competing-implementations | IMPORTANT | Two Pi subagent packages installed at once: `pi-subagents` 0.90.0 and `@tintinweb/pi-subagents` 0.26.3 |
 | SC-12 | config-conflict / dangling grant | IMPORTANT | Claude Code MCP state lives in four places; one grants `mcp__codegraph__*` and runs a `codegraph prompt-hook` while the repo declares no project MCP server at all |
 | SC-13 | secret-hygiene | MINOR | `~/.config/opencode/service.json` carries a plaintext password (0600, outside any repo — no git exposure found) |
@@ -127,7 +127,7 @@ $ git ls-files -s .pi | head -3
 120000 .pi/skills/action-prefix-system
 120000 .pi/skills/constitution
 $ git cat-file -p HEAD:.pi/skills/constitution
-/home/milosvasic/Projects/constitution/skills/constitution
+/home/USER/Projects/constitution/skills/constitution
 ```
 
 Mode `120000` is a symlink; the blob content is the authoring host's absolute path. `.pi` is **not**
@@ -176,7 +176,7 @@ stock, watching form.
 **Evidence.**
 
 ```json
-$ python3 -c "import json;print(json.load(open('/home/milosvasic/.claude.json'))['mcpServers']['codegraph'])"
+$ python3 -c "import json;print(json.load(open('/home/USER/.claude.json'))['mcpServers']['codegraph'])"
 {'type': 'stdio', 'command': 'codegraph', 'args': ['serve', '--mcp'], 'alwaysLoad': True}
                                   ^ stock CLI on PATH, NO --no-watch
 
@@ -262,7 +262,7 @@ spawning a second writer.
 $ cat ~/.claude/settings.local.json
 { "enabledMcpjsonServers": ["jev"], "enableAllProjectMcpServers": true }
 
-$ python3 -c "import json;q=json.load(open('/home/milosvasic/.qwen/settings.json'));print(q['mcp'])"
+$ python3 -c "import json;q=json.load(open('/home/USER/.qwen/settings.json'));print(q['mcp'])"
 {'enableAllProjectMcpServers': True}
 ```
 
@@ -289,17 +289,17 @@ enrol it in the explicit list.
 **Evidence.**
 
 ```text
-$ python3 -c "import json;q=json.load(open('/home/milosvasic/.qwen/settings.json'));print(q['general']);print(q['permissions'])"
+$ python3 -c "import json;q=json.load(open('/home/USER/.qwen/settings.json'));print(q['general']);print(q['permissions'])"
 {'defaultPermissionMode': 'dont_ask'}
-{'trustDirectories': ['/home/milosvasic']}
+{'trustDirectories': ['/home/USER']}
 ```
 
 `trustDirectories` lists the **entire home directory**, so every checkout under it — this repository, any
 consortium clone, any scratch experiment — is pre-trusted. `defaultPermissionMode: "dont_ask"` then
-grants tool use without a prompt. Combined, a Qwen session in any directory under `/home/milosvasic`
+grants tool use without a prompt. Combined, a Qwen session in any directory under `/home/USER`
 executes the destructive-command class with no confirmation and no path the operator sees.
 
-**Resolution.** `defaultPermissionMode: "ask"`; replace `["/home/milosvasic"]` with the specific project
+**Resolution.** `defaultPermissionMode: "ask"`; replace `["/home/USER"]` with the specific project
 roots that are actually worked in. Note the design asymmetry that should also be closed: Claude Code has
 `guard-destructive-paths.py` on `PreToolUse` (§11.4.287) and Qwen has no equivalent hook at all — either
 port the guard or record the gap honestly as an §11.4.280 coverage gap.
@@ -365,9 +365,9 @@ decision record in `decisions.jsonl`, not two.
 and the contradiction inside Pi's own config:
 
 ```text
-$ python3 -c "import json;d=json.load(open('/home/milosvasic/.pi/agent/mcp.json'));print(list(d['mcpServers']))"
+$ python3 -c "import json;d=json.load(open('/home/USER/.pi/agent/mcp.json'));print(list(d['mcpServers']))"
 ['ory-lumen']
-$ python3 -c "import json;d=json.load(open('/home/milosvasic/.pi/agent/settings.json'));print(d['extensions'])"
+$ python3 -c "import json;d=json.load(open('/home/USER/.pi/agent/settings.json'));print(d['extensions'])"
 ['-builtin:mcp']
 ```
 
@@ -467,9 +467,9 @@ and assert a non-zero exit with the reason named; then restore and assert exit 0
 
 ```text
 $ git cat-file -p HEAD:.pi/skills/constitution
-/home/milosvasic/Projects/constitution/skills/constitution
+/home/USER/Projects/constitution/skills/constitution
 $ git cat-file -p HEAD:.pi/extensions/pi-constitution.ts
-/home/milosvasic/Projects/constitution/plugins/pi-constitution/pi-constitution.ts
+/home/USER/Projects/constitution/plugins/pi-constitution/pi-constitution.ts
 ```
 
 Every one of those links dangles on any other host, which directly contradicts §11.4.228(A) reachability
@@ -496,10 +496,10 @@ a fresh worktree checkout shows `.pi/skills` either absent (untracked design) or
 **Evidence.**
 
 ```text
-$ ls -d /home/milosvasic/.pi/agent/npm/node_modules/*subagent* /home/milosvasic/.pi/agent/npm/node_modules/@tintinweb/*subagent*
-/home/milosvasic/.pi/agent/npm/node_modules/@tintinweb/pi-subagents
-/home/milosvasic/.pi/agent/npm/node_modules/pi-subagents
-$ python3 -c "import json;print([p for p in json.load(open('/home/milosvasic/.pi/agent/settings.json'))['packages'] if 'subagent' in p])"
+$ ls -d /home/USER/.pi/agent/npm/node_modules/*subagent* /home/USER/.pi/agent/npm/node_modules/@tintinweb/*subagent*
+/home/USER/.pi/agent/npm/node_modules/@tintinweb/pi-subagents
+/home/USER/.pi/agent/npm/node_modules/pi-subagents
+$ python3 -c "import json;print([p for p in json.load(open('/home/USER/.pi/agent/settings.json'))['packages'] if 'subagent' in p])"
 ['npm:@tintinweb/pi-subagents', 'npm:pi-subagents']
 ```
 

@@ -55,7 +55,7 @@ Frozen subject (`R/subject/`, R = `S/rv046r7.tMNcDq`), sha256:
 
 Static checks (`R/out/static.out`): `bash -n` rc 0 and `shellcheck -S warning` rc 0 on all three scripts; control needle (a file with an unused variable) rc 1, as it must be.
 
-Safety: every probe of mine runs in its own `mktemp -d` root under my TMPDIR, sets `GIT_CONFIG_GLOBAL` inside that root and never reassigns HOME, and cleans up with `rm -rf "${t:?}"`. The author's suite (run unmodified) sets `HOME="$tmp/home"` inside its own process after checking that `$tmp` is a non-empty directory from `mktemp -d`, and its EXIT trap is `rm -rf "${tmp:?}"`; that is the §11.4.287(C)(2) shape. Live checkout `/home/milosvasic/Projects/constitution`: clean, on `main` at `90efceb8`, no `core.hooksPath` (local or global), no non-sample hook. I modified and committed nothing there and installed the hook nowhere. Host: 16 CPUs, 30 GiB RAM, load 17 to 21 during the runs (mine at `nice` 10 to 15, at most 6 + 2 jobs).
+Safety: every probe of mine runs in its own `mktemp -d` root under my TMPDIR, sets `GIT_CONFIG_GLOBAL` inside that root and never reassigns HOME, and cleans up with `rm -rf "${t:?}"`. The author's suite (run unmodified) sets `HOME="$tmp/home"` inside its own process after checking that `$tmp` is a non-empty directory from `mktemp -d`, and its EXIT trap is `rm -rf "${tmp:?}"`; that is the §11.4.287(C)(2) shape. Live checkout `/home/USER/Projects/constitution`: clean, on `main` at `90efceb8`, no `core.hooksPath` (local or global), no non-sample hook. I modified and committed nothing there and installed the hook nowhere. Host: 16 CPUs, 30 GiB RAM, load 17 to 21 during the runs (mine at `nice` 10 to 15, at most 6 + 2 jobs).
 
 ## 2. RED / GREEN
 

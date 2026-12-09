@@ -37,8 +37,8 @@ provides, which path was taken, the before/after evidence, and what remains owed
 
 ```text
 $ for t in pandoc weasyprint wkhtmltopdf libreoffice md-to-pdf xelatex; do command -v $t; done
-pandoc           /home/milosvasic/.local/bin/pandoc      # 3.11 (+server +lua)
-weasyprint       /home/milosvasic/.local/bin/weasyprint  # WeasyPrint 69.0
+pandoc           /home/USER/.local/bin/pandoc      # 3.11 (+server +lua)
+weasyprint       /home/USER/.local/bin/weasyprint  # WeasyPrint 69.0
 wkhtmltopdf      MISSING
 libreoffice      /usr/bin/libreoffice
 md-to-pdf        MISSING

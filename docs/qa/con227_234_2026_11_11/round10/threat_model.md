@@ -114,12 +114,12 @@ the round-4 names Q1..Q12):
 | K5 | the static SendEnv class removed (the run-time patterns of this host's ssh_config still refuse some) | killed by its property (FAIL K10 R9-1 RELEASE_ENV_KEEP (SendEnv class) passes on: LANGX10) |
 | K6 | case-sensitive: lc_zz10 kept | killed by its property (FAIL K10 R9-1 static class (no run-time pattern) passes on: lc_zz10) |
 | K7 | the run-time SendEnv patterns not applied | killed by its property (FAIL K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SSH_COMMAND) passes on: ZZSENDA10_X) |
-| K8 | an unreadable configuration not refused (fail open) | killed by its property (FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/milosvasic/.cache/claude-tmp/rtm_test.WIpNUL/tmp.cu4nkC/k6.z8Chd) |
+| K8 | an unreadable configuration not refused (fail open) | killed by its property (FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/USER/.cache/claude-tmp/rtm_test.WIpNUL/tmp.cu4nkC/k6.z8Chd) |
 | K9 | Include lines not followed | killed by its property (FAIL K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SSH_COMMAND) passes on: ZZSENDC10) |
 | K10 | the -F file of GIT_SSH_COMMAND not read | killed by its property (FAIL K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SSH_COMMAND) passes on: ZZSENDE10) |
 | K11 | SendEnv on the GIT_SSH_COMMAND line not refused | killed by its property (FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -o SendEnv=ZZSENDF10) passes on: KEEPME) |
-| K12 | SendEnv in a git configuration file not refused | killed by its property (FAIL K10 R9-1 fail closed (GIT_CONFIG_GLOBAL /home/milosvasic/.cache/claude-tmp/rtm_test.WIpNUL/tmp.6IbVEb/k6.h4dU9d/g10) |
-| K13 | an unreadable SendEnv pattern dropped silently | killed by its property (FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/milosvasic/.cache/claude-tmp/rtm_test.WIpNUL/tmp.NgdhNl/k6.Tqb3k) |
+| K12 | SendEnv in a git configuration file not refused | killed by its property (FAIL K10 R9-1 fail closed (GIT_CONFIG_GLOBAL /home/USER/.cache/claude-tmp/rtm_test.WIpNUL/tmp.6IbVEb/k6.h4dU9d/g10) |
+| K13 | an unreadable SendEnv pattern dropped silently | killed by its property (FAIL K10 R9-1 fail closed (GIT_SSH_COMMAND ssh -F /home/USER/.cache/claude-tmp/rtm_test.WIpNUL/tmp.NgdhNl/k6.Tqb3k) |
 | K14 | the passwd home's ssh config not read | killed by its property (FAIL K10 R9-1 passwd home's ssh config not read (files:  /etc/ssh/ssh_config /etc/ssh/ssh_config.d/20-systemd-ssh-proxy.) |
 | K15 | /etc/ssh/ssh_config not read | killed by its property (FAIL K10 census: blind or unreadable: 0) |
 | L1 | x}" -le 64 ] && _rc_env_locale_ok "$x" ;;' '      [[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;'   # the round-9 locale class (a bare token kept) | killed by its property (FAIL K9 F8 not a locale: '0123456789abcdef0123456789abcdef01234567': LC_TIME (got 'keep', want 'drop')) |

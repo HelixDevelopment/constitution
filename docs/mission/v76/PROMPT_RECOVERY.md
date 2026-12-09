@@ -67,14 +67,14 @@ session** (`<skill name="systematic-debugging" …>` — turns 39, 64, 75, 185, 
 turn 240). Neither is an operator requirement.
 
 **Source legend for every row below.** `01a20fee:NNN` = line NNN of
-`~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-11-24T23-40-17-926Z_01a20fee-7e85-755f-9794-15eb638bdcf6.jsonl`;
+`~/.pi/agent/sessions/--home-USER-Projects-constitution--/2026-11-24T23-40-17-926Z_01a20fee-7e85-755f-9794-15eb638bdcf6.jsonl`;
 `01a23b90:NNN` = line NNN of `…/2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl`.
 
 ## 3. Sources searched, and what was NOT searched
 
 | Source | Result |
 | --- | --- |
-| Pi session transcripts, `--home-milosvasic-Projects-constitution--` | **75 files / 328 user turns; 249 operator-range turns; 83 substantive.** Fully extracted |
+| Pi session transcripts, `--home-USER-Projects-constitution--` | **75 files / 328 user turns; 249 operator-range turns; 83 substantive.** Fully extracted |
 | `docs/requests/history.md` (§11.4.208 ledger) | present; explicitly a **reconstruction written 2026-12-05**, records that no `UserPromptSubmit` writer existed before that date and that `CON-645` tracks the missing hook (§11.4.210) |
 | `docs/requests/constitution_requests.md` | present, 206 lines — consumer-side request backlog, used by v74 P1 |
 | `docs/requests/discovery_channel.jsonl` | present |
@@ -85,7 +85,7 @@ turn 240). Neither is an operator requirement.
 | Archived prompt files | none found outside the transcripts and the ledgers above |
 
 **NOT searched, and stated rather than silently skipped:** sessions of this repository recorded under other agent
-harnesses (`~/.claude/projects/-home-milosvasic-Projects-constitution/` was cited by v74 P1 but I did not re-read it in
+harnesses (`~/.claude/projects/-home-USER-Projects-constitution/` was cited by v74 P1 but I did not re-read it in
 this pass); operator turns given to *consuming* projects about this repository (recorded by those projects per
 §11.4.208's scope rule); and prompts given before 2026-11-24, for which no transcript exists on this host. Those are
 real gaps in the recovery, not evidence of no requirement.
@@ -132,7 +132,7 @@ prompt: continue" block at `01a23b90:9`, `:12`, `:14`; the overnight-mode direct
 | R-06 | "We have API tokens we need in api_keys.sh inside our home directory! Especially for Git services and Git service CLIs" | `01a20fee:125` | Canon §11.4.10 (runtime-load, by variable **name** only); `config/release.conf` stores token **names** (`TARGET platform|api-base|owner/repo|token-variable-name`); `scripts/jev/lib_keys.sh` |
 | R-07 | "There MUST BE no problems of any kind, no gaps or shortcomings, weak spots or danger zones introduced by our work! Everything … tested, validated and verified FULLY DETERMINISTICALLY against MACHINE-PRODUCED rock-solid evidence" | `01a20fee:35` | Canon §11.4.261 (zero-shortcomings invariant + ratchet), §11.4.262 (machine-created evidence at every gate), §11.4.50 (N-iteration determinism) |
 | R-08 | "Do not trigger or use any of Claude Toolkit claude native aliases (claude1, claude2, claude3, claude4, claude5)" | `01a23b90:340`, `:343` | `docs/jev/DECISIONS.md` **D20** (verbatim order recorded; workers terminated; `run_worker.sh` / `launch.sh` renamed `*.DISABLED-claude-aliases-forbidden`) |
-| R-09 | "We see repeatadly the following issue … ' Constitution submodule missing' … when we ARE in the Constitution, Constitution is not inside submodules/constitution but the current root!" | `01a23b90:307`, `:324`, `:357`, `:368` | `plugins/pi-constitution/pi-constitution.ts` closed state set `self \| submodule:<path> \| legacy:<path> \| missing` + `detect.test.mjs`; `docs/jev/DECISIONS.md` **D21**. **Verified live in this session**: the bootstrap audit printed `pi-constitution: state=self path=/home/milosvasic/Projects/constitution` |
+| R-09 | "We see repeatadly the following issue … ' Constitution submodule missing' … when we ARE in the Constitution, Constitution is not inside submodules/constitution but the current root!" | `01a23b90:307`, `:324`, `:357`, `:368` | `plugins/pi-constitution/pi-constitution.ts` closed state set `self \| submodule:<path> \| legacy:<path> \| missing` + `detect.test.mjs`; `docs/jev/DECISIONS.md` **D21**. **Verified live in this session**: the bootstrap audit printed `pi-constitution: state=self path=/home/USER/Projects/constitution` |
 | R-10 | "make sure we rely on /mnt/DATA7TB and create there proper directory … Make sure such location gets provided to our solution(s) via path configuratiom(s) which MUST BE supported!" | `01a23b90:88`, `:101` | `scripts/lib/helix_work_dir.sh` (resolves the work-data root, `DATA7TB`-aware); canon §12.9 storage-budget seam (`scripts/lib/storage_budget.sh`) |
 | R-11 | The autonomous-execution mandate, restated 166 times, e.g. "Do not pause, wait for user input, or throw blocking errors", "continuously spawn and fan out additional sub-agents", "Maintain a `MASTER_TODO.md` file", "Keep it up! Do not stop!" | `01a23b90:76`, `:278`, `:676`, `:856`, `:880`, `:1015`, `:6686` (+166 nudges) | Canon §11.4.20 / §11.4.70 (subagent-driven default), §11.4.183 (maximum useful parallelism), §11.4.230(C) (fan-out always), §11.4.126 (default autonomous loop), §11.4.101 (never idle); `docs/jev/MASTER_TODO.md` exists |
 | R-12 | "document your reasoning in a `DECISIONS.md` file" / "you must maintain a `WORK_LOG.md` file" | `01a23b90:676`, `:856` | `docs/jev/DECISIONS.md` (D14…D26+), `docs/jev/WORK_LOG.md` |

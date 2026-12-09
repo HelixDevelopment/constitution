@@ -27,9 +27,9 @@
 | --- | --- |
 | Reviewer | independent subagent, Claude Opus 5.5 (claude-opus-5-5); effort not settable or readable on this dispatch path, so no effort is claimed (11.4.231(F.2)) |
 | Date | 2026-11-05 |
-| Vehicle | /home/milosvasic/.cache/claude-tmp/censafe.3dfZ/c, branch vehicle/census-safe = remote wip/continue-20261105b/census-safe = dbe1b6540479a9e824c0c79d746c20412e80af6d (checked with git ls-remote) |
+| Vehicle | /home/USER/.cache/claude-tmp/censafe.3dfZ/c, branch vehicle/census-safe = remote wip/continue-20261105b/census-safe = dbe1b6540479a9e824c0c79d746c20412e80af6d (checked with git ls-remote) |
 | Commits | e37aa4b (census CON-015/016), 2ddece9 (jq-region tests), c73298a (2 allowlist rows), dbe1b65 (closure KNOWN-FAIL, CON-047, mutation-test rc rule) |
-| Mode | read-only on the vehicle; every run in a throwaway clone /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvcs.b2JY/c with HOME and TMPDIR set to fresh mktemp dirs |
+| Mode | read-only on the vehicle; every run in a throwaway clone /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvcs.b2JY/c with HOME and TMPDIR set to fresh mktemp dirs |
 | Verdict | **NO-GO** (2 important source-defect findings block; the rest are follow-ups) |
 
 ## 1. What was run (this session, throwaway copy)
@@ -120,7 +120,7 @@ item_history records CON-047 as `Opened | User` although an agent created it (th
 | RM12 | RE_OUT_FILE `>>?` -> `>>` | jq-region test | killed by Q6 |
 | RM14 | RE_OUT_FILE writer word `(?:cat\|printf\|echo)` -> `(?:cat\|printf\|echo\|[a-z_]+)` | jq-region test | survives: 38/0 (recorded with F2) |
 
-Probe scripts: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvcs.b2JY/probe.sh, probe2.sh, probe3.sh, probe4.sh (each takes a census path and a sandbox dir).
+Probe scripts: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvcs.b2JY/probe.sh, probe2.sh, probe3.sh, probe4.sh (each takes a census path and a sandbox dir).
 
 ## 5. Verdict
 

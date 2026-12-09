@@ -29,7 +29,7 @@
 - [Follow-up round 2026-11-03](#follow-up-round-2026-11-03)
 
 
-Evidence logs (all under `/home/milosvasic/.cache/claude-tmp/`): `dcfc_first_party.log`, `oracle_first_party.log`, `oracle_default.log`. "PROVEN" means measured in this session with the command shown. Anything else is marked UNCONFIRMED.
+Evidence logs (all under `/home/USER/.cache/claude-tmp/`): `dcfc_first_party.log`, `oracle_first_party.log`, `oracle_default.log`. "PROVEN" means measured in this session with the command shown. Anything else is marked UNCONFIRMED.
 
 ## 1. How the gates were scoped (no gate edited)
 

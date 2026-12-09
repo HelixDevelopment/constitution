@@ -18,7 +18,7 @@
 Reviewer: independent subagent, not the author (§11.4.142 / §11.4.209). Model: Opus 5.5 according to the harness.
 Effort: not reported to me and not verifiable (§11.4.231(F.2)).
 Method: fresh clone of `git@github.com:HelixDevelopment/HelixConstitution.git` (origin/main = 9cd7cacd) in my own
-scratchpad (`/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rv/repo`),
+scratchpad (`/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rv/repo`),
 bundle fetched (sha256 ae4b0b95...b9 matched; head 653835364f7a), detached worktrees for mutants, base and head DB.
 Nothing pushed or tagged; the live checkout was only read (`git remote -v`). Worktrees removed with `git worktree remove`.
 

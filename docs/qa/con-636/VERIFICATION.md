@@ -47,7 +47,7 @@ in-source note at lines 137–142 recording that upstream added `-t` in codegrap
 
 ## Commands run and verbatim output
 
-All commands were executed in `/home/milosvasic/Projects/constitution` at HEAD `d7ccdd60` on 2026-12-04.
+All commands were executed in `/home/USER/Projects/constitution` at HEAD `d7ccdd60` on 2026-12-04.
 The lines below are pasted from those runs, not reconstructed.
 
 ### 1. `bash scripts/codegraph/tests/test_codegraph_mcp.sh`
@@ -79,7 +79,7 @@ MUTANT X4 KILLED (expected FAIL: W1,W7)
 MUTANT X5 KILLED (expected FAIL: W8)
 MUTANT X6 KILLED (expected FAIL: W9)
 MUTANT X7 KILLED (expected FAIL: W6)
-SUMMARY mutants=7 killed=7 survivors=0 workdir=/home/milosvasic/.cache/claude-tmp/cg_mcpw_mut.6PtgUm
+SUMMARY mutants=7 killed=7 survivors=0 workdir=/home/USER/.cache/claude-tmp/cg_mcpw_mut.6PtgUm
 ```
 
 ### 3. `bash scripts/codegraph/tests/run_scope_tests.sh`

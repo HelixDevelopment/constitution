@@ -293,7 +293,7 @@ Their limit is breadth: one golden-bad per code, so SECRET (R2-3) and the 4-char
 ## Reproduction (paths under the scratchpad `rev_trackintake_v2.Q8Lr/`)
 
 ```
-E="env -i PATH=/usr/bin:/bin HOME=/home/milosvasic LANG=C.UTF-8 TMPDIR=$W/tmp XDG_RUNTIME_DIR=/run/user/1000"
+E="env -i PATH=/usr/bin:/bin HOME=/home/USER LANG=C.UTF-8 TMPDIR=$W/tmp XDG_RUNTIME_DIR=/run/user/1000"
 S="systemd-run --user --scope -q -p TasksMax=3000 nice -n 10"
 cd $W/constitution
 $E python3 -I scripts/workable-items/intake_lint.py --db docs/workable_items.db \

@@ -50,7 +50,7 @@ one that back-fills plausible values. `[VERIFIED]`
 Section §1's premise — "no prompt is captured anywhere" — is true for a `UserPromptSubmit` hook and
 **false for the harness**, and that distinction changes what this ledger can honestly claim. Measured
 on 2026-12-07: the runtime is **Pi**, not Claude Code, and Pi writes a full session transcript at
-`~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/` (the live file while these rows were
+`~/.pi/agent/sessions/--home-USER-Projects-constitution--/` (the live file while these rows were
 written: `2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl`, 50.4 MB, still being
 appended). Each line is a JSON envelope with a `timestamp` in **UTC** (`Z`) and a `type`, and three of
 those types are exactly the fields §11.4.208 asks for, measured rather than recollected: `[VERIFIED]`
@@ -160,7 +160,7 @@ Add a row at the **top** of §2, never rewrite an existing row, and fill it in t
    rather than from memory:
 
    ```bash
-   F=~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl
+   F=~/.pi/agent/sessions/--home-USER-Projects-constitution--/2026-12-03T11-00-41-750Z_01a23b90-4a95-7720-97c9-dc3f5b7f8fff.jsonl
    python3 - "$F" <<'PY'
    import json,sys
    m=t=None

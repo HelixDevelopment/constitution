@@ -18,9 +18,9 @@
 > Archived 2026-11-05 at the landing of vehicle/con031-excluded on main, copied unchanged from the session scratchpad except for bracketed corrections marked "corrected at landing". Local scratch paths in the text are not part of the repository. Item ids in this file are the vehicle ids; on main they are: CON-064/CON-070 -> CON-083, CON-065/CON-071 -> CON-084, CON-066/CON-072 -> CON-085, CON-067/CON-073 -> CON-086; follow-ups FU-1 -> CON-087, FU-2 -> CON-088, FU-3 -> CON-089, FU-4 -> CON-090, X2 -> CON-091.
 
 Investigator: AI (Claude Opus 5.5), read-only on the real repository. Work clones under
-`/home/milosvasic/.cache/claude-tmp/xa.snDMq2/` (`c` = clone of main 7f72395 for runs, `v` =
+`/home/USER/.cache/claude-tmp/xa.snDMq2/` (`c` = clone of main 7f72395 for runs, `v` =
 vehicle `vehicle/con031-excluded`, `w2` = copy of the wave-2 vehicle at 6eecc96). Evidence directory
-`E` = `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/xa_ev/`.
+`E` = `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/xa_ev/`.
 
 ## What was measured, and how
 

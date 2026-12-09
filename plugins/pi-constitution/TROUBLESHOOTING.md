@@ -37,7 +37,7 @@ Common problems, their causes, and remediation steps.
 
 `pi --help` or `pi list` shows:
 ```text
-Failed to load extension "/home/milosvasic/.pi/agent/extensions/pi-constitution.ts": <error>
+Failed to load extension "/home/USER/.pi/agent/extensions/pi-constitution.ts": <error>
 ```text
 
 ### Causes & fixes

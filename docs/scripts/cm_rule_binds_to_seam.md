@@ -75,7 +75,7 @@ sh scripts/gates/cm_rule_binds_to_seam.sh --selftest
 ## Edge cases
 - **Default corpus path resolution.** With no `--root`/`--corpus`, the default is derived from the script's own
   location. In an isolated git worktree this resolves to the *parent* directory, so the measured run was
-  `REFUSE: store_UNREADABLE — corpus not readable: /home/milosvasic/.cache/claude-tmp/constitution/Constitution.md`
+  `REFUSE: store_UNREADABLE — corpus not readable: /home/USER/.cache/claude-tmp/constitution/Constitution.md`
   (exit `2`). Pass `--root . --corpus Constitution.md` when running from a checkout root.
 - **A shared baseline with measured slack (read this before "fixing" anything).** The `--baseline` file is
   **shared** with the §11.4.227(A) gate-token ledger, whose integer counts *unimplemented gate tokens*. This gate

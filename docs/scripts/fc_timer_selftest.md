@@ -72,7 +72,7 @@ distinguish "BLIND" from "failed" here.
 - **Expected root is derived independently of the library** — `git -C "$CANON" rev-parse
   --show-superproject-working-tree` first, then `--show-toplevel`, then `$CANON`. An expectation computed by
   the code under test proves nothing (§11.4.240). `CON-583`: the pre-fix arithmetic resolved four levels up
-  to the *parent* of the repository (measured on this host as `/home/milosvasic/Projects`, not a git
+  to the *parent* of the repository (measured on this host as `/home/USER/Projects`, not a git
   repository), so the library's default root was not a checkout at all and the fingerprint degraded to
   `UNKNOWN`.
 - Counters `N`, `FAIL` and `SKIPPED` are reported through `chk` / `skip` helpers so a skip is visible

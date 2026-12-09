@@ -50,8 +50,8 @@
 | Main used | `7f72395` (the vehicle's merge base) and, after the coordinator's message, `ecfe4325dc449a0e0593d0d1afa177bfb7f63987` (census-safe landed), fetched read-only from the local canonical checkout |
 | Anchors | §11.4.142 / §11.4.209 review, §11.4.276(G) round budget (round 2 of 5), §11.4.235(D) per-slice verdict, §11.4.54 id uniqueness |
 | Reviewer | independent subagent, model Opus (claude-opus-5-5); effort cannot be set or read on this dispatch path, so none is claimed (§11.4.231(F.2)) |
-| Sandbox | throwaway root `/home/milosvasic/.cache/claude-tmp/rvr2.szvAmF` (mktemp -d, HOME and TMPDIR inside it, removed after the review with safe_rm_rf) |
-| Evidence | `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/review_redpin_r2_evidence/` (`SHA256SUMS` inside) |
+| Sandbox | throwaway root `/home/USER/.cache/claude-tmp/rvr2.szvAmF` (mktemp -d, HOME and TMPDIR inside it, removed after the review with safe_rm_rf) |
+| Evidence | `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/review_redpin_r2_evidence/` (`SHA256SUMS` inside) |
 
 ## Verdict
 

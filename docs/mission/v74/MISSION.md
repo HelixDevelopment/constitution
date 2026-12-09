@@ -45,7 +45,7 @@ My original P0 claims were partly WRONG. Each is now stated with what was actual
 2. **SpecKit bridge — the 0/7 was largely a MEASUREMENT DEFECT, not seven absences.**
    `validate_bridge.sh` derived its default root as a literal `../../..`, which assumes
    the submodule layout; on this standalone checkout that resolved to
-   `/home/milosvasic/Projects` — a directory with no `.git`, `.specify` or `.claude` —
+   `/home/USER/Projects` — a directory with no `.git`, `.specify` or `.claude` —
    so checks 2–5 failed for missing skills in a directory that has none. Against the
    real consumer the validator measured 4/7 all along. Four checks are now genuinely
    fixed (specify init + superspec registered from the pinned submodule). Three remain

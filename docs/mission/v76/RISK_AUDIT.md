@@ -557,7 +557,7 @@ has not been observed refusing.
 ## 7. Reproduction
 
 ```bash
-cd /home/milosvasic/Projects/constitution      # HEAD a1aaee5e
+cd /home/USER/Projects/constitution      # HEAD a1aaee5e
 
 # R-01 — tier distribution and the gate-mutation split
 awk -F'\t' '!/^#/ && NF>=6 {print $3"|"$4}' config/full_suite_manifest.tsv | sort | uniq -c

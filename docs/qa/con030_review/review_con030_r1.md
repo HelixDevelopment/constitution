@@ -33,7 +33,7 @@
 | Reviewed | vehicle/con030 head da9d4253c40a75ea1c4d2d2b8176933221616150 (parent ef18fea), from con030.bundle |
 | Integration check | merged onto real main 8e496db in a throwaway clone (merge 8a75800): clean; main did not touch the three files |
 | Reviewer | independent subagent, Opus 5.5 (effort not settable or readable on this dispatch path, so not claimed, section 11.4.231(F.2)) |
-| Mode | read-only; all work in throwaway clones under /home/milosvasic/.cache/claude-tmp/rv030.glpGPU, HOME and TMPDIR from mktemp |
+| Mode | read-only; all work in throwaway clones under /home/USER/.cache/claude-tmp/rv030.glpGPU, HOME and TMPDIR from mktemp |
 | Verdict | **NO-GO** (one important source-defect regression, F1) |
 
 ## What was verified (with this session's evidence)
@@ -182,7 +182,7 @@ The head's `tests/test_run_full_suite.sh` run against the PARENT engine (`FSR_RU
 
 ## Evidence (this session)
 
-Root of all scratch work: `/home/milosvasic/.cache/claude-tmp/rv030.glpGPU` (throwaway clones `parent`, `head`, `merged`; fixtures under `exp/`; driver scripts under `drv/`; logs under `logs/`). Input bundle `con030.bundle` sha256 `a33c05ca4464a9b6019cabece0f3ed47bbd3b403f93ebb1a9b0d1488958d95fe`.
+Root of all scratch work: `/home/USER/.cache/claude-tmp/rv030.glpGPU` (throwaway clones `parent`, `head`, `merged`; fixtures under `exp/`; driver scripts under `drv/`; logs under `logs/`). Input bundle `con030.bundle` sha256 `a33c05ca4464a9b6019cabece0f3ed47bbd3b403f93ebb1a9b0d1488958d95fe`.
 
 | file (under rv030.glpGPU/logs) | result | sha256 |
 | --- | --- | --- |

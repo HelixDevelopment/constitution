@@ -20,7 +20,7 @@
 | Scope | Spot-check of the round-4 commit only (1243455c..380ad64a), under the operator's §11.4.276(E)(3) decision (spot-check, then land) |
 | Reviewer | Independent subagent on Opus. The dispatch path did not report the effort level, so none is claimed. |
 | Artifact | `mf_r4_bundle.6mLoJd/multiforge_r4.bundle`, sha256 7e966d6273d953774ea5969cd9d4e5230fcce7a58ab361ab26ccb3b928289c83 (checked). HEAD is 380ad64a. |
-| Workspace | A fresh `--no-local` clone of `mf_r3.WCVq/constitution` with the bundle fetched into it, under `rev_mf_r4.N94d/`. `/home/milosvasic/Projects/constitution` was not touched. Nothing was written to a forge and nothing was pushed. |
+| Workspace | A fresh `--no-local` clone of `mf_r3.WCVq/constitution` with the bundle fetched into it, under `rev_mf_r4.N94d/`. `/home/USER/Projects/constitution` was not touched. Nothing was written to a forge and nothing was pushed. |
 | Verdict | **GO-with-follow-ups** |
 
 ## Runs (sequential, under nice 10, this session)

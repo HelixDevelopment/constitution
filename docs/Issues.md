@@ -18,7 +18,7 @@
 **What (the report, verbatim):**
 Reviewer mutant M3 survives: the text 'REDUCED ... NOT the full suite' in the PASS verdict line is not asserted. NET-LIVE's child PASSes in reduced mode, so asserting the label in netlive.out would kill M3. Severity nit, finding_layer test-instrumentation.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -44,7 +44,7 @@ Mutant M3 is KILLED; suite stays green.
 **What (the report, verbatim):**
 Reviewer mutant M7 (net_probe_state always down) survives, and the probe is not a decided signal: missing getent/timeout, or a leaked BRIDGE_NET_PROBE_HOST, reads as down instead of undetermined (section 11.4.201(4)). No test pins up on a networked host. Severity minor, test-instrumentation. Suggested fix: an undetermined state that FAILs, plus an up golden-TRUE assertion when the outside probe resolves.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -70,7 +70,7 @@ Probe reports undetermined (FAIL) rather than down in those cases; an up case is
 **What (the report, verbatim):**
 Reviewer mutant M8 (NET-LIVE child run without bwrap, so with network) survives. NET-LIVE checks that bwrap removes the network in a separate control, but not that the child under test ran without network; a child run with network passes identically. Severity minor, test-instrumentation. Suggested fix: have the reduced child record net_probe_state in its output and assert down there.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -96,7 +96,7 @@ M8 is KILLED because the child's recorded net_probe_state must be down.
 **What (the report, verbatim):**
 The N5 classifier greps the network signature in ANY step's output, not in the failing step's. When offline, a warning from a successful init plus an unrelated failure in ext/submodule/commit is classified network and SKIPped, which can hide a real build failure. The submodule-add and commit steps have no captured output at all. Severity minor, test-instrumentation. Fix: record which step failed in make_live_fixture and classify only on that step's output; capture output for submodule-add and commit.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -122,7 +122,7 @@ That case FAILs (not SKIP); only a network signature in the failing step's outpu
 **What (the report, verbatim):**
 The scp-shaped warning advises 'use ./%s', but ./u@h:p still matches *@*:*, so the advice does not work. Severity nit, finding_layer process-doc. Suggest advising an absolute path only.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -148,7 +148,7 @@ Warning advises an absolute path; the advised form is accepted.
 **What (the report, verbatim):**
 CONFIRMED as a class by the reviewer: the default ROOT=.../../.. (three levels up) is in all four scripts/extensions scripts, including the installer (install_speckit_superpowers_bridge.sh:113) and probe_bridge_layers.sh:78, and about 40 more scripts repo-wide (fastcycle, multitrack, some gates). In a vendored layout (constitution/scripts/x) three levels up is the consumer root, which is intended; in a standalone clone it is the clone's parent, so qa-results and other output are written outside the clone. Pre-existing, not introduced by the speckit change. Supporting evidence: scratchpad/qa-results/{fastcycle,multitrack,...} exists next to scratch clones. The author's specific claim (qa-results/hxc159 in the clone's parent) is UNCONFIRMED: the directory no longer exists. Needs its own item covering the whole class (section 11.4.276(C), 11.4.202). Severity minor.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_speckit_n1_n5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -174,7 +174,7 @@ Default ROOT resolves to the repository root (or a guarded consumer root) so no 
 **What (the report, verbatim):**
 Reviewer note N-1 (test-instrumentation) from the killpg review round 5: the reviewer's mutants ME/MA have no probe-level discriminator. Recommend confirming that glnamesrc/glreq cover the index-only name source (uncommitted git mv) and adding a fixture on the uncommitted-mv state.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_killpg_r5.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_killpg_r5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -200,7 +200,7 @@ A fixture on an uncommitted git mv exists and kills ME and MA.
 **What (the report, verbatim):**
 Review r4: with a 3 s hung check the group Ctrl-C stop is delayed 2.89 s (never lost, rc 130, no gate runs). Documented in the guide Limits; no host resource is held. Minor; keep tracked. Suggested fix: a bounded timeout -s KILL around caller-side checks.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -226,7 +226,7 @@ Stop latency is bounded by a declared timeout (-s KILL) and measured in a test; 
 **What (the report, verbatim):**
 Review r3 (N4/RW5) found the claim WRONG (an under-claim): RW5 (needle code if False and ...) IS killed, because [AC-needle] fails when the checker is mutated (the test copies the checker under test), contradicting the note 'observationally equivalent, not killed'. Minor process-doc. Carried as N9 in review r4. Correct the note and any guide text.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r3.md; review_atm1220_carry_r4.md; atm1220_followups_report.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r3.md; review_atm1220_carry_r4.md; atm1220_followups_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -252,7 +252,7 @@ The note states RW5 is killed by [AC-needle], with the mutation run as evidence.
 **What (the report, verbatim):**
 Review r4 follow-up 3: the RW6 and RW7 cases (unit [SKIP-counts] for RW7, v4r8 [R8SKIP] for RW6) exist as tests but are not registered as rows of the r6 mutation runner, so the r6 run does not exercise them. Register them as r6 rows.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md; atm1220_followups_report.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md; atm1220_followups_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -278,7 +278,7 @@ RW6 and RW7 are r6 rows and each is CAUGHT in a MUT_ONLY run.
 **What (the report, verbatim):**
 Review r4 and the carry reports state the full r6 run (about 100 minutes) was not repeated; only MUT_ONLY subsets were run. Run it once on a quiescent host under nice (section 11.4.89 background, 12.6 headroom), record the survivors and the closed-* cells that remain unobservable on this host.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md; atm1220_followups_report.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md; atm1220_followups_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -304,7 +304,7 @@ A full-run log with per-mutant verdicts is committed as evidence; survivors are 
 **What (the report, verbatim):**
 Runner canon-fixes review r1 (important, test-instrumentation; the most important follow-up of the batch). The narrowing of the env-census jq regions creates false negatives: jq run through a variable or ${X:-jq} default (RE_JQ_WORD's lookbehind rejects ':-jq'), the program in an array, in a function, or on a pipeline continued by a trailing '|' (only backslash continuations are joined). No real tree file uses these shapes today (census diff). Suggested direction: keep the default ARMED when ownership cannot be decided and disarm only for regions provably owned by awk/perl/python/sed; and the report's 'Known limit' must name A1-A5.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md; runner_canon_fixes_r2_fix_report.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md; runner_canon_fixes_r2_fix_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -340,7 +340,7 @@ Lander follow-up (2026-11-17, link only, PR #23 review M1): the new check line s
 **What (the report, verbatim):**
 Review r1 own mutants surviving the regions and closure suites: E1 drop yq|gojq from RE_JQ_WORD (31/0, 9/0 still green); E5 do not set the owner for a $'...' region (owner leaks from the previous region). Add a yq case and a $'..' case. Severity minor, test-instrumentation.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -376,7 +376,7 @@ Lander follow-up (2026-11-17, link only, PR #23 review M1): the new check line s
 **What (the report, verbatim):**
 Review r1 own mutants surviving U1-U6 of codegraph_update_and_resync.sh tests: A '-e .codegraph/codegraph.db' -> '-d .codegraph' (a .codegraph/ without a DB would sync instead of init); B skip commit/push on writer failure (owner decision (b) unpinned); C pwd instead of git toplevel (run from a subdirectory untested). Mutant D (127 -> 1) was closed in round 2 (U5 asserts exactly 127). Severity minor, test-instrumentation.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md; runner_canon_fixes_r2_fix_report.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md; runner_canon_fixes_r2_fix_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -402,7 +402,7 @@ Rows for a .codegraph/ without a DB, commit/push after writer failure, and a sub
 **What (the report, verbatim):**
 Review r1 own mutants surviving the 196-case suite: L1 remove the 127 fallback (rare path); L2 poll without kill -0 (would hang forever if readiness never arrives); L4 on_ready stops counting traps; L6 poll sleep 2 instead of 0.01 (adds up to 2 s to every start; no latency assertion). Killed: L3, L5. Severity minor, test-instrumentation.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md; runner_canon_fixes_r2_fix_report.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md; runner_canon_fixes_r2_fix_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -428,7 +428,7 @@ Latency and never-ready (hang) assertions added; L1, L2, L4, L6 killed.
 **What (the report, verbatim):**
 Review r2 R2-1 (minor, test-instrumentation): the lost-status branch (pid grep / non-empty stderr) of the wrapper has no test, only the reachable silent-127 side; mutants X1 and X2 survive. Unavoidable without a way to induce bash's loss; consider a stub wait via a function-injection seam in test mode.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes_r2.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes_r2.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -454,7 +454,7 @@ A test-mode seam induces the lost status; X1 and X2 are killed.
 **What (the report, verbatim):**
 From the runner canon-fixes author report and review r1/r2: the jvm test has a header cross-reference to a non-existent target, and its evidence directory is written under the PARENT toplevel's qa-results/ (observed by the reviewer too: rb02 wrote into rv_rcf/qa-results/). Same class as the default-ROOT item. Fix the cross-reference and put evidence under the repository's own root or a declared directory.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; runner_canon_fixes_r2_fix_report.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; runner_canon_fixes_r2_fix_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -480,7 +480,7 @@ Header references an existing file; evidence stays inside the clone.
 **What (the report, verbatim):**
 Review r5 R5-3 (minor, source-defect): ignored files, including ones excluded via .git/info/exclude, can change the code that runs (probe A4: a planted ignored package shadowed a committed module, PASS-FULL with dirty=clean and only tree= differing). Documented, but the ident claims 'identity of the code that ran'. Suggested fix: add ign=<hash of ignored non-pycache files> to ident, or treat local and global exclude rules as dirty.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -506,7 +506,7 @@ The ident changes or the run is dirty; test added.
 **What (the report, verbatim):**
 Review r5 R5-4 (minor, source-defect): a gitlink with no .gitmodules entry and no checkout makes git submodule status exit 0 with no output, so the result is submodules=0 gaps=0 and PASS-FULL (probe A5). Latent: the real repo has 27 gitlinks and 27 status lines. Fix: compare the ls-files -s 160000 entries with the paths in submodule status; any extra is a gap.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -532,7 +532,7 @@ The orphan gitlink is reported as a gap.
 **What (the report, verbatim):**
 Review r5 R5-5 (minor, source-defect): status-model residuals ('|| rc=$?; exit 0', 'x=$rc', 'case $?', 'rc=0' overwrite, 'while' condition). The guide's sentence 'conservative in one direction only' is inaccurate. Correct the sentence; optionally treat an assignment-only '||' right-hand side as absorbing unless the variable reaches exit/return/test-with-exit.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -558,7 +558,7 @@ Guide sentence corrected; residual shapes either handled or listed as limits.
 **What (the report, verbatim):**
 Review r5 R5-7 (minor, source-defect, documented limit): a forged, re-chained results.jsonl record is resumed without its log being re-judged (probe A8). Fix: on resume verify log_sha256 and recompute judge(rc, log); on mismatch report a results integrity error.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -584,7 +584,7 @@ Resume reports a results integrity error.
 **What (the report, verbatim):**
 Review r5 R5-8 (nit): the commit trailers name Sonnet on 46015f5 and d4dfe7b while both rounds ran on Opus. Record it in the review record; do NOT rewrite history (section 11.4.113).
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r5.md; full_suite_runner_report6.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -610,7 +610,7 @@ The review record states the correct model for both commits; no history rewrite.
 **What (the report, verbatim):**
 Review r6 own mutants that survive and are unpinned: Q2 drop the '?' in qid fail-closed; Q3 status part of quick_ident removed (only the early stop is unpinned); Q4 end-of-run full tree_ident compare removed (the only detector of an edit to an already-dirty tracked file per probe G; still caught by the tree_state hash); Q5 sub_paths without --recursive (nested dirt/moves still visible in root status). Add one self-test row each: Q2 git failure mid-run, Q3 untracked file written by a unit stops before the next unit, Q4 edit of an already-dirty file caught at the end, Q5 nested submodule move. Severity minor, test-instrumentation.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r6.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r6.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -633,7 +633,7 @@ Four rows added; each mutant killed.
 
 Review r6 follow-up 2: sub_paths splits the status line on whitespace, so a submodule path containing a space is truncated (probe E ended REFUSED-TOPOLOGY rc 9: fail-closed, cause not isolated). Latent: the real repository has none. Reproduce first (section 11.4.292), isolate the cause, then fix.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r6.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r6.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -662,7 +662,7 @@ Relayed operator decision, 2026-11-11 (record docs/operator_decisions/2026-11-11
 **What (the report, verbatim):**
 config/full_suite_operators.roster holds exactly one operator (i@mvasic.ru). A real run ends exit 11 until the operator reviews the excluded list and runs `--verify-manifest --accept-excluded-change i@mvasic.ru`; the lock currently has only the fsr-r4-author acceptance, which is not on the roster. Review r6 confirms it was NOT self-accepted. The author recategorised and accepted all 44 rows 'pending independent review' (report 4: each row needs a second look). This item is operator-blocked (section 11.4.21) and must not be done by an agent.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r6.md; full_suite_runner_report6.md; full_suite_runner_report4.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_full_suite_runner_r6.md; full_suite_runner_report6.md; full_suite_runner_report4.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -696,7 +696,7 @@ Id map, round 8 (§11.4.214): at the merge of main 27dcf518 into the full-suite 
 **What (the report, verbatim):**
 From the agentlabel round-8 fix report: scripts/post_update_hook.sh derives CONST_DIR, _pu_owner and the PROJECT_ROOT fallback with plain $(...), the same trailing-newline capture class fixed in the installer via exact_out; the installer re-canonicalises its input byte-exactly, but a stripped PROJECT_ROOT could still name the newline-less sibling project. Candidate tracked item per the author.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: agentlabel_fix_report8.md
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: agentlabel_fix_report8.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -722,7 +722,7 @@ Captures use an exact-output helper and refuse a path containing a newline; test
 **What (the report, verbatim):**
 Local ref atm1220_r9 (and wip/review-pending-20261014/atm1220_r9 on the upstreams) holds 13 commits not on origin/main, including 4b13814 'HELD (local only, DO NOT PUSH): snapshot of all uncommitted constitution work, 2026-10-12' (615 files). Per branch_analysis.md the merge needs an operator decision: merge with 535 export conflicts resolved as delete, or extract only b61583e + the V4 rounds onto main and drop the snapshot. Section 11.4.288(C.7)(5): merge to main then retire; never delete a ref with unique commits (9.2, 11.4.122). Operator-blocked: needs the operator's go-ahead.
 
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: branch_analysis.md; conf_atm1220_r9.txt
+Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: branch_analysis.md; conf_atm1220_r9.txt
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -1122,9 +1122,9 @@ The reported behaviour is resolved AND proven by captured physical evidence on a
 
 What: the env-read census (scripts/gates/lib/gate_env_census.py, gate CM-GATE-ENV-READS-ALLOWLISTED) gives a false positive on the closure test case "N3 negative: words in echo/jq argument/comment do not trigger" (tests/gates/test_gate_env_census_closure.sh). The case appends `echo "a command . b"; jq -e . "$0" >/dev/null; # eval ". x"` to scripts/gates/cm_killpg_pgid_guard.sh. Once that file runs jq, the census reports `UNCOVERED scripts/gates/cm_killpg_pgid_guard.sh:425 jq-env (indirect)`; line 425 is inside the awk classifier SHAWK (a quoted heredoc read at line 357, written to $SHAWKF at line 1110 and run as `awk -f "$SHAWKF"` at line 1237), not jq code. Measured 2026-11-05: with the census of main cb31e32 and the two allowlist rows of the census-safe landing this case gives PASS (rc 0); with the CON-015/CON-016 census change (keep the jq env check armed when region ownership is undecidable) it gives FAIL (rc 1). So the false positive is the cost of that fail-closed change, not a pre-existing defect of main's census. (On main cb31e32 the case also fails, for a different reason: the real tree itself is FAIL with uncovered=2 because two eval rows of the 11.4.294/295 anchor gates are not allowlisted.) In the census-safe landing the case is kept and marked KNOWN-FAIL pinned to this item (never counted as PASS); the closure test then exits 3 (known failure outstanding), not 0, and the allowlist mutation test counts only closure rc 1 as a kill.
 
-History: a disown rule for this shape (CON-017, commit 0e4b197) and a rewrite of it (commit 94a1d28) each got a NO-GO from an independent Opus review: review_census_delta3_opus.md and review_census_con017_fix.md in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/. Two consecutive NO-GO rounds on regex disown heuristics are a heuristic tower (section 11.4.250, 11.4.276(E)); neither commit was landed.
+History: a disown rule for this shape (CON-017, commit 0e4b197) and a rewrite of it (commit 94a1d28) each got a NO-GO from an independent Opus review: review_census_delta3_opus.md and review_census_con017_fix.md in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/. Two consecutive NO-GO rounds on regex disown heuristics are a heuristic tower (section 11.4.250, 11.4.276(E)); neither commit was landed.
 
-Structural direction: replace the regex-based disown with a parse of jq's own command line: judge only the program operand of a jq invocation (the first non-option argument, or the file named by -f/--from-file), never its data arguments and never text that belongs to another command (awk, sed, echo). Case corpus to preserve and reuse: commit 94a1d28 (branch fix/con017-class, +212/-32 in gate_env_census.py, +402 jq-region test lines), preserved 2026-11-05 as a self-contained git bundle with complete history (no --shared alternates): /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/con017_evidence_94a1d28.bundle, sha256 9814832c16f5b9fa40a7d53b6d91234d27ce7b8956df282e1ea3efcdd595cf7d (git bundle verify OK; a fresh clone of it has 94a1d28 at fix/con017-class and git fsck --full rc 0). Its review evidence directory rv4_opus_evidence is archived as /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/con017_rv4_opus_evidence.tar.gz, sha256 d417cbefdddd575ac61a48abdb3f42ee7fdadca0f183ad6253b4d35dabf49dec (94 entries). Durable locations (landing of vehicle/census-safe, 2026-11-05): the 94a1d28 bundle is pushed to the wip ref `wip/evidence-con017-94a1d28` on origin (fast-forward, new ref) and the archive con017_rv4_opus_evidence.tar.gz (sha256 above) stays host-local; the probe corpora and review rounds 1-3 are tracked under docs/qa/con047_probe_corpora/ (scripts carry a .txt suffix so no scanner or runner treats them as repository code; rename by dropping .txt to run).
+Structural direction: replace the regex-based disown with a parse of jq's own command line: judge only the program operand of a jq invocation (the first non-option argument, or the file named by -f/--from-file), never its data arguments and never text that belongs to another command (awk, sed, echo). Case corpus to preserve and reuse: commit 94a1d28 (branch fix/con017-class, +212/-32 in gate_env_census.py, +402 jq-region test lines), preserved 2026-11-05 as a self-contained git bundle with complete history (no --shared alternates): /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/con017_evidence_94a1d28.bundle, sha256 9814832c16f5b9fa40a7d53b6d91234d27ce7b8956df282e1ea3efcdd595cf7d (git bundle verify OK; a fresh clone of it has 94a1d28 at fix/con017-class and git fsck --full rc 0). Its review evidence directory rv4_opus_evidence is archived as /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/con017_rv4_opus_evidence.tar.gz, sha256 d417cbefdddd575ac61a48abdb3f42ee7fdadca0f183ad6253b4d35dabf49dec (94 entries). Durable locations (landing of vehicle/census-safe, 2026-11-05): the 94a1d28 bundle is pushed to the wip ref `wip/evidence-con017-94a1d28` on origin (fast-forward, new ref) and the archive con017_rv4_opus_evidence.tar.gz (sha256 above) stays host-local; the probe corpora and review rounds 1-3 are tracked under docs/qa/con047_probe_corpora/ (scripts carry a .txt suffix so no scanner or runner treats them as repository code; rename by dropping .txt to run).
 
 Residual shapes for the structural rewrite (review census_safe rounds 2 and 3, recorded on this item rather than as new ids, section 11.4.214): (1) KNOWN-FAIL corpus cases K1..K5 in tests/gates/test_gate_env_census_jq_regions.sh, each pinned to this item with a signature check: `awk -v re='^(sudo|env|time)$'`, `PAT='env|x' awk ...`, `env PAT='^(env|nice)$' sed ...`, `grep -E -e x='(env|sudo)' f` (the assignment owner rule reads an option argument or an environment prefix as a variable assignment) and `jq -n '.a' 'env'` (a data argument of jq, its own region since the round-3 separator); quiet is the wanted result. (2) Shapes quiet on main and on the census-safe head, not yet cases: the line is classified as a whole, not per simple command (`"${JQ:-jq}" -n '$ENV' | sed ...`, `x=$(grep -c f g); jq_run -n 'env | keys'` and their variable forms); a generated program file read by jq through a path, a default or another spelling (`/usr/bin/jq -f "$f"`, `"${JQ:-jq}" -f "$f"`, `jq -f "${f}"`); a herestring read not recognised as an assignment. Residual shapes added in round 3 (review_census_safe_r3.md): (3) the separator at the closing quote widens the false-positive class of K5: any quoted word that is or starts with `env`, belonging to ANY command on a jq line, is reported (for example `jq -r '.a' f | grep -v 'env'`, `jq '.a' f; echo 'env'`, `jq -r '.k' f | tr -d 'env'`, `jq -n '$x' --arg x 'env'`); zero real instances in the repository (1224 tracked shell files); it needs at least one more KNOWN-FAIL case beside K5, e.g. `jq -r '.a' f | grep -v 'env'`. (4) Still missed (quiet on main and on the head): F08, F09, F26 (`'env'` followed by another region on the line), F11 (`jq -n '$ENV' | jq '.PATH'` read as a named PATH read), F16 (`[env]`), F13 (double-quoted jq dump program, tracked separately). (5) RULE: a false positive of this class is NEVER cured with an allowlist row, because the census keeps one jq-env row per file and the allowlist matches (glob, VAR) for the whole file, so such a row would hide every later real jq dump in that file; the cure is a code change under this item. (6) Full-suite runner: rc 3 is FAIL `rc_3`; a known-failure row for the closure test or the jq-region test MUST use `reason:rc_3`, never a log-substring signature (a substring row also marks a log that carries a new real FAIL beside the known one as KNOWN). Probe sources are tracked under docs/qa/con047_probe_corpora/ (probe.sh.txt..probe5.sh.txt, probe_corpus*.py.txt, judge_probe, fuzz_mono, wide_diff, realtree, runwith, and review_census_safe.md, _r2, _r3).
 
@@ -2596,7 +2596,7 @@ Registered from the relayed operator decisions of 2026-11-11 (item 9a, record do
 **Type:** Task
 **Severity:** Low
 
-Registered from the relayed operator decisions of 2026-11-11 (item 9b, record docs/operator_decisions/2026-11-11_relayed_decisions.md). Source: independent review review_cgs6.md N6-2 in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/ (full-suite fix vehicle, helper scripts/fastcycle/tests/lib/consumer_required.sh). Reviewer text: 'L16 (NULL-only SKIP) is consistent with CON-131's text and is not a regression (helper unchanged since round 3; real schema NOT NULL).' What: case L16 pins a register whose id column holds only NULL values as SKIP. The real schema declares atm_id NOT NULL, so the input cannot occur in a real tracker. Affected scope: scripts/fastcycle/tests/lib/consumer_required.sh and its helper test. Acceptance: the SKIP direction for a NULL-only register is recorded as a reasoned direction (schema reason) on this item or in the helper's documentation, or changed to RUN test-first with a paired mutant. Status Queued; no change claimed (section 11.4.290).
+Registered from the relayed operator decisions of 2026-11-11 (item 9b, record docs/operator_decisions/2026-11-11_relayed_decisions.md). Source: independent review review_cgs6.md N6-2 in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/ (full-suite fix vehicle, helper scripts/fastcycle/tests/lib/consumer_required.sh). Reviewer text: 'L16 (NULL-only SKIP) is consistent with CON-131's text and is not a regression (helper unchanged since round 3; real schema NOT NULL).' What: case L16 pins a register whose id column holds only NULL values as SKIP. The real schema declares atm_id NOT NULL, so the input cannot occur in a real tracker. Affected scope: scripts/fastcycle/tests/lib/consumer_required.sh and its helper test. Acceptance: the SKIP direction for a NULL-only register is recorded as a reasoned direction (schema reason) on this item or in the helper's documentation, or changed to RUN test-first with a paired mutant. Status Queued; no change claimed (section 11.4.290).
 
 ## CON-239 — Consumer-required helper: L17 pins a leading-space id (' ATM-953') as SKIP, the non-conservative direction under section 11.4.201(4) (review cgs6 N6-2, CR6-2)
 
@@ -2604,7 +2604,7 @@ Registered from the relayed operator decisions of 2026-11-11 (item 9b, record do
 **Type:** Task
 **Severity:** Low
 
-Registered from the relayed operator decisions of 2026-11-11 (item 9c, record docs/operator_decisions/2026-11-11_relayed_decisions.md). Source: independent review review_cgs6.md N6-2 and CR6-2 in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/ (full-suite fix vehicle, helper scripts/fastcycle/tests/lib/consumer_required.sh). Reviewer text: 'L17 pins a leading-space id as SKIP (and ` ATM-953` also SKIPs on head) - the non-conservative direction under section 11.4.201(4) - but unlike L16 this direction is not registered with CON-131. Register it there as an open direction.' CR6-2: the recorded equivalent 'trim(k) in C2' is false; with raw key ' ATM-953' C3 is 0 but trim(k) IN makes C2 = 1, so head SKIPs and the mutant RV6-7 RUNs (probe p_lead953). Affected scope: scripts/fastcycle/tests/lib/consumer_required.sh and its helper test. Acceptance: the direction for a leading-space id is decided (SKIP with a recorded reason, or RUN as the conservative direction), pinned by a case with RV6-7 as its paired mutant, and the false equivalence claim is dropped. Status Queued; no change claimed (section 11.4.290).
+Registered from the relayed operator decisions of 2026-11-11 (item 9c, record docs/operator_decisions/2026-11-11_relayed_decisions.md). Source: independent review review_cgs6.md N6-2 and CR6-2 in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/ (full-suite fix vehicle, helper scripts/fastcycle/tests/lib/consumer_required.sh). Reviewer text: 'L17 pins a leading-space id as SKIP (and ` ATM-953` also SKIPs on head) - the non-conservative direction under section 11.4.201(4) - but unlike L16 this direction is not registered with CON-131. Register it there as an open direction.' CR6-2: the recorded equivalent 'trim(k) in C2' is false; with raw key ' ATM-953' C3 is 0 but trim(k) IN makes C2 = 1, so head SKIPs and the mutant RV6-7 RUNs (probe p_lead953). Affected scope: scripts/fastcycle/tests/lib/consumer_required.sh and its helper test. Acceptance: the direction for a leading-space id is decided (SKIP with a recorded reason, or RUN as the conservative direction), pinned by a case with RV6-7 as its paired mutant, and the false equivalence claim is dropped. Status Queued; no change claimed (section 11.4.290).
 
 ## CON-240 — Apply operator decision 'allow and log' for vendor/ trees of undecidable ownership (G4-1, relayed 2026-11-11): treat as third-party by default and record in evidence
 
@@ -4570,7 +4570,7 @@ What: operator decision 2026-11-16: the class D refs (work not on main) are park
 **Severity:** Medium
 **Created-By:** AI
 
-What: operator decisions 2026-11-14 and 2026-11-16: the guard vehicle case-alt (destructive-path guard) is parked for v73.5 (listed as a gap in the v73.4 changelog) and gets one tracked item. State: round 4 reviewed NO-GO; parked after three safety-classifier stops in a row. Bundle and evidence outside the repository: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/guard_casealt_r4.QJoy/guard_casealt_r4.bundle (review REVIEW_r4.md sha 5535bdb1). Related findings already tracked: CON-373, CON-374, CON-375. Scope: resume with a fresh fixer and reviewer to GO and land on main, or retire with a recorded operator decision; never drop the bundle. Reproduction: not applicable. Acceptance: landed or retired, decision recorded.
+What: operator decisions 2026-11-14 and 2026-11-16: the guard vehicle case-alt (destructive-path guard) is parked for v73.5 (listed as a gap in the v73.4 changelog) and gets one tracked item. State: round 4 reviewed NO-GO; parked after three safety-classifier stops in a row. Bundle and evidence outside the repository: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/guard_casealt_r4.QJoy/guard_casealt_r4.bundle (review REVIEW_r4.md sha 5535bdb1). Related findings already tracked: CON-373, CON-374, CON-375. Scope: resume with a fresh fixer and reviewer to GO and land on main, or retire with a recorded operator decision; never drop the bundle. Reproduction: not applicable. Acceptance: landed or retired, decision recorded.
 
 ## CON-477 — v73.5: resume or retire the parked guard vehicle PE+G1 (destructive-path guard)
 
@@ -4579,7 +4579,7 @@ What: operator decisions 2026-11-14 and 2026-11-16: the guard vehicle case-alt (
 **Severity:** Medium
 **Created-By:** AI
 
-What: operator decisions 2026-11-14 and 2026-11-16: the guard vehicle PE+G1 (destructive-path guard) is parked for v73.5 (listed as a gap in the v73.4 changelog) and gets one tracked item. State: round 3, not reviewed to GO. Bundle and evidence outside the repository: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/guard_pe_g1.4a3x/guard_pe_g1_r3.bundle. Related findings already tracked: none found by title search. Scope: resume with a fresh fixer and reviewer to GO and land on main, or retire with a recorded operator decision; never drop the bundle. Reproduction: not applicable. Acceptance: landed or retired, decision recorded.
+What: operator decisions 2026-11-14 and 2026-11-16: the guard vehicle PE+G1 (destructive-path guard) is parked for v73.5 (listed as a gap in the v73.4 changelog) and gets one tracked item. State: round 3, not reviewed to GO. Bundle and evidence outside the repository: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/guard_pe_g1.4a3x/guard_pe_g1_r3.bundle. Related findings already tracked: none found by title search. Scope: resume with a fresh fixer and reviewer to GO and land on main, or retire with a recorded operator decision; never drop the bundle. Reproduction: not applicable. Acceptance: landed or retired, decision recorded.
 
 ## CON-478 — v73.5: resume or retire the parked guard vehicle idguard (git identity guard) round 9
 
@@ -5829,7 +5829,7 @@ Origin: tracker-intake vehicle 2026-11-12 (sections 11.4.202, 11.4.210, 11.4.148
 
 **Status:** Operator-blocked
 **Type:** Task
-**Operator-Block-Details:** WHAT: rotate, per repository, the credentials reported in the 27 own-org repositories, starting with vasic-digital/sftp (991 of the 1000 jwt rows live there), and record the rotation per repository. Self-resolution audit (§11.4.21; each path tried and measured): (a) CLI/tooling available — `gh` IS authenticated as the operator's own account (milos85vasic) and `gh repo clone` works, so the scan side is agent-capable; what no CLI an agent may drive reaches is ROTATING a live credential, which happens in each issuing service, and §11.4.10 forbids an agent holding, printing or rotating a value; (b) subagent delegation — measured today: only 1 of the 27 repositories exists on this host (/home/milosvasic/Projects/catalogizer), so a delegated subagent would need the same 26 network clones and delegation changes who runs the scan, not the decision; (c) existing repo tooling — re-deriving the per-file report is PROVEN FEASIBLE, not theoretical: `python3 scripts/credscan/credscan.py scan --root /home/milosvasic/Projects/catalogizer --json` exited 0 on the one local repository with its own controls satisfied (positive_seen, negative_clean, file_path_seen) and reported 473 files with findings and 4551 findings, and `scripts/gitleaks/gitleaks_run_scan.sh` is the git-history alternative; the per-file report can therefore be produced BY AN AGENT for the 26 repositories that are not on this host, so the obstacle is the 26-clone cost, not agent capability; (d) captured fallback — the AGGREGATE report survives verbatim in this item's What (1082 unique repository/kind/path rows, 2216 hits, the 11-kind histogram, per-repository hits/rows for all 27, and the two repositories skipped as over 3 GB), so no repository, kind or count is lost; only the per-file detail was in a session scratchpad and it is gone, re-measured today with a control needle (a planted real_by_path.txt found 1, the real search over /tmp, /var/tmp and /home/milosvasic to depth 6 found 0). WHY: two facts no self-resolution path can move — rotating a live credential is the operator's act (§11.4.10), and the location of a per-file report copy is left UNCONFIRMED by this item's own acceptance criteria (§11.4.66); re-derivation is agent-feasible but costs 26 repository clones, which is the cost-and-scope decision this item reserves to the operator. Every agent-side obligation that COULD be met was met and measured: no secret value in the tracker or the database (control-needled grep, positive control 2/2, negative control 0, both real results 0), no scan artefact tracked in the repository, and the two skipped repositories recorded as skipped. UNBLOCK: any ONE recorded operator act (§11.4.66), each with an observable signal — [A] rotate per repository and record one row per repository: `workable-items diary list CON-574` then prints one PASS row per rotated repository and this item closes on those rows; [B] accept the aggregate report as final: a recorded operator decision naming this item, after which the per-file leg leaves the acceptance criteria; [C] order the re-scan: that decision plus 26 repository clones and a named archive location, after which the per-file paths are re-derived with the in-repo credscan and archived there; [D] declare the per-file paths permanently lost: a recorded decision, after which acceptance criterion 2 is waived in writing. WHO: operator — the item's own decision record docs/operator_decisions/2026-11-12_relayed_decisions.md decision 7, and docs/findings/queue_t005_con_574_con_624.md.
+**Operator-Block-Details:** WHAT: rotate, per repository, the credentials reported in the 27 own-org repositories, starting with vasic-digital/sftp (991 of the 1000 jwt rows live there), and record the rotation per repository. Self-resolution audit (§11.4.21; each path tried and measured): (a) CLI/tooling available — `gh` IS authenticated as the operator's own account (milos85vasic) and `gh repo clone` works, so the scan side is agent-capable; what no CLI an agent may drive reaches is ROTATING a live credential, which happens in each issuing service, and §11.4.10 forbids an agent holding, printing or rotating a value; (b) subagent delegation — measured today: only 1 of the 27 repositories exists on this host (/home/USER/Projects/catalogizer), so a delegated subagent would need the same 26 network clones and delegation changes who runs the scan, not the decision; (c) existing repo tooling — re-deriving the per-file report is PROVEN FEASIBLE, not theoretical: `python3 scripts/credscan/credscan.py scan --root /home/USER/Projects/catalogizer --json` exited 0 on the one local repository with its own controls satisfied (positive_seen, negative_clean, file_path_seen) and reported 473 files with findings and 4551 findings, and `scripts/gitleaks/gitleaks_run_scan.sh` is the git-history alternative; the per-file report can therefore be produced BY AN AGENT for the 26 repositories that are not on this host, so the obstacle is the 26-clone cost, not agent capability; (d) captured fallback — the AGGREGATE report survives verbatim in this item's What (1082 unique repository/kind/path rows, 2216 hits, the 11-kind histogram, per-repository hits/rows for all 27, and the two repositories skipped as over 3 GB), so no repository, kind or count is lost; only the per-file detail was in a session scratchpad and it is gone, re-measured today with a control needle (a planted real_by_path.txt found 1, the real search over /tmp, /var/tmp and /home/USER to depth 6 found 0). WHY: two facts no self-resolution path can move — rotating a live credential is the operator's act (§11.4.10), and the location of a per-file report copy is left UNCONFIRMED by this item's own acceptance criteria (§11.4.66); re-derivation is agent-feasible but costs 26 repository clones, which is the cost-and-scope decision this item reserves to the operator. Every agent-side obligation that COULD be met was met and measured: no secret value in the tracker or the database (control-needled grep, positive control 2/2, negative control 0, both real results 0), no scan artefact tracked in the repository, and the two skipped repositories recorded as skipped. UNBLOCK: any ONE recorded operator act (§11.4.66), each with an observable signal — [A] rotate per repository and record one row per repository: `workable-items diary list CON-574` then prints one PASS row per rotated repository and this item closes on those rows; [B] accept the aggregate report as final: a recorded operator decision naming this item, after which the per-file leg leaves the acceptance criteria; [C] order the re-scan: that decision plus 26 repository clones and a named archive location, after which the per-file paths are re-derived with the in-repo credscan and archived there; [D] declare the per-file paths permanently lost: a recorded decision, after which acceptance criterion 2 is waived in writing. WHO: operator — the item's own decision record docs/operator_decisions/2026-11-12_relayed_decisions.md decision 7, and docs/findings/queue_t005_con_574_con_624.md.
 **Severity:** High
 **Created-By:** Conductor
 
@@ -6936,7 +6936,7 @@ mcp/scheduled-work-mcp.json; scripts/scheduled-work-engine/; new scripts/schedul
 
 **Status:** Operator-blocked
 **Type:** Task
-**Operator-Block-Details:** WHAT: consent to arm the 11.4.210 operator-request capture ledger: set LABEL_SYNC_REQUEST_LEDGER=docs/requests/history.jsonl in .claude/settings.json (project scope, tracked) or in /home/milosvasic/.claude/settings.json (user scope). The hook that appends the ledger row already exists and is already registered WHY: (a) 11.4.287 requires the operator's consent before a hook is registered in a settings file, and this hook captures the operator's own prompts; (b) measured 2026-12-07 the report's premise has partly changed: .claude/settings.json now exists and already registers UserPromptSubmit -> scripts/label-sync/hooks/label-sync-prompt.sh, which does append a 11.4.208 ledger row and its md twin in docs/requests/history.md, but only when LABEL_SYNC_REQUEST_LEDGER is set -- and it is set in neither the project settings (no env block) nor the user settings (whose only UserPromptSubmit is codegraph prompt-hook); (c) the document gate scripts/gates/cm_request_history_doc_present.sh already PASSes, so the surviving defect is precisely the unarmed capture, not a missing document; (d) an agent may neither arm a capture of the operator's prompts nor choose the scope without consent UNBLOCK: [A] operator consents to project scope and the tracked .claude/settings.json is armed (recommended); [B] operator consents to user scope and /home/milosvasic/.claude/settings.json is armed; [C] operator declines with the reason recorded and the item closes as an accepted gap. Exact command and the observable result per option: docs/mission/v74/OPERATOR_ACTIONS.md section 4 WHO: Operator (consent per 11.4.287; docs/mission/v74/SCOPE_DECISION.md section 5)
+**Operator-Block-Details:** WHAT: consent to arm the 11.4.210 operator-request capture ledger: set LABEL_SYNC_REQUEST_LEDGER=docs/requests/history.jsonl in .claude/settings.json (project scope, tracked) or in /home/USER/.claude/settings.json (user scope). The hook that appends the ledger row already exists and is already registered WHY: (a) 11.4.287 requires the operator's consent before a hook is registered in a settings file, and this hook captures the operator's own prompts; (b) measured 2026-12-07 the report's premise has partly changed: .claude/settings.json now exists and already registers UserPromptSubmit -> scripts/label-sync/hooks/label-sync-prompt.sh, which does append a 11.4.208 ledger row and its md twin in docs/requests/history.md, but only when LABEL_SYNC_REQUEST_LEDGER is set -- and it is set in neither the project settings (no env block) nor the user settings (whose only UserPromptSubmit is codegraph prompt-hook); (c) the document gate scripts/gates/cm_request_history_doc_present.sh already PASSes, so the surviving defect is precisely the unarmed capture, not a missing document; (d) an agent may neither arm a capture of the operator's prompts nor choose the scope without consent UNBLOCK: [A] operator consents to project scope and the tracked .claude/settings.json is armed (recommended); [B] operator consents to user scope and /home/USER/.claude/settings.json is armed; [C] operator declines with the reason recorded and the item closes as an accepted gap. Exact command and the observable result per option: docs/mission/v74/OPERATOR_ACTIONS.md section 4 WHO: Operator (consent per 11.4.287; docs/mission/v74/SCOPE_DECISION.md section 5)
 **Severity:** High
 **Created-By:** Conductor
 
@@ -6988,7 +6988,7 @@ The reported behaviour is resolved AND proven by captured physical evidence on a
 **Reported-By:** Conductor
 
 **What (the report, verbatim):**
-Measured 2026-12-05 on 2cf6ae35. The document-export path normalises Markdown into .html and .pdf through scripts/testing/export_docs_formats.sh via scripts/formats_export_lib.sh, and nothing pins the renderer versions: grep for a version assertion (pandoc/weasyprint/node/python minimum or maximum, a require_version helper) across scripts/lib/*.sh and scripts/formats_export_lib.sh returns no hits. The host at measurement carried pandoc 3.11 and WeasyPrint 69.0 (/home/milosvasic/.local/bin), and node v26.8.1 through nvm; a different host with different pandoc renders different HTML and a different PDF from the same source, so the 'artifact' of a documentation release is host-dependent even though its source is byte-pinned. Second, the README badge row embeds remote images declared in config/static_badges.list and allowed by config/badge_image_hosts.list (shields.io and the DeepWiki badge), so the rendered README.html is not hermetic either: it depends on a third party's uptime at render time and on the image bytes that third party serves at that moment. Honest boundary: the .md sources ARE byte-pinned by git and the exports are declared derivative (formats_export switch resolution 'policy' via docs/context/doc_export.policy), so this is a reproducibility gap in the derivative, not in the source of truth. Fix: record the renderer versions as DATA and assert them at export time (refuse or warn on a mismatch), record the exact versions in each release's evidence, and either inline the badge images into the rendered artifacts or record the remote-image dependency as a declared non-hermetic input in docs/security/SLSA_LEVEL.md. Acceptance: exporting the same commit on two hosts with different pandoc versions is refused (or warns and records both versions), and the release evidence names the renderer versions used.
+Measured 2026-12-05 on 2cf6ae35. The document-export path normalises Markdown into .html and .pdf through scripts/testing/export_docs_formats.sh via scripts/formats_export_lib.sh, and nothing pins the renderer versions: grep for a version assertion (pandoc/weasyprint/node/python minimum or maximum, a require_version helper) across scripts/lib/*.sh and scripts/formats_export_lib.sh returns no hits. The host at measurement carried pandoc 3.11 and WeasyPrint 69.0 (/home/USER/.local/bin), and node v26.8.1 through nvm; a different host with different pandoc renders different HTML and a different PDF from the same source, so the 'artifact' of a documentation release is host-dependent even though its source is byte-pinned. Second, the README badge row embeds remote images declared in config/static_badges.list and allowed by config/badge_image_hosts.list (shields.io and the DeepWiki badge), so the rendered README.html is not hermetic either: it depends on a third party's uptime at render time and on the image bytes that third party serves at that moment. Honest boundary: the .md sources ARE byte-pinned by git and the exports are declared derivative (formats_export switch resolution 'policy' via docs/context/doc_export.policy), so this is a reproducibility gap in the derivative, not in the source of truth. Fix: record the renderer versions as DATA and assert them at export time (refuse or warn on a mismatch), record the exact versions in each release's evidence, and either inline the badge images into the rendered artifacts or record the remote-image dependency as a declared non-hermetic input in docs/security/SLSA_LEVEL.md. Acceptance: exporting the same commit on two hosts with different pandoc versions is refused (or warns and records both versions), and the release evidence names the renderer versions used.
 
 **Affected scope / file-scope manifest:**
 scripts/formats_export_lib.sh; scripts/testing/export_docs_formats.sh; config/static_badges.list; docs/security/SLSA_LEVEL.md

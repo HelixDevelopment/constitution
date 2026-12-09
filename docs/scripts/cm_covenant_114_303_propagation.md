@@ -69,7 +69,7 @@ Measured on this tree 2026-12-05:
 
 ```text
 CM-COVENANT-114-303-PROPAGATION: 4 single-block-PRESENT, 35 POINTER-INHERITANCE-SKIP,
-0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.303) under /home/milosvasic/Projects/constitution
+0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.303) under /home/USER/Projects/constitution
 ✅ … PASS — every owned carrier carries exactly one byte-identical §11.4.303 block
 ```
 

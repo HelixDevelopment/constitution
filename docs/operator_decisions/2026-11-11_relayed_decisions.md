@@ -120,7 +120,7 @@ Delivery stays direct, fast-forward only (§11.4.288). No `config/delivery.conf`
 | CON-240 | apply decision 7 (allow and log for `vendor/` of undecidable ownership) |
 
 Source text for CON-238 and CON-239: review_cgs6.md in
-`/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/`.
+`/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/`.
 The helper test of CON-237 is not on `main` at `24bdca78` (it lives on the full-suite fix vehicle).
 
 ## What this record does not do

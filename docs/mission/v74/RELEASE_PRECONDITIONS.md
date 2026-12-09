@@ -108,7 +108,7 @@ The official checker, run read-only:
 ```text
 $ bash scripts/testing/recent_work_validate.sh --check
 RECENT-WORK: MISSING -- no validation artefact at
-  /home/milosvasic/.cache/helix/recent_work/constitution-1cc641dc19a4/recent_work_validated.json.
+  /home/USER/.cache/helix/recent_work/constitution-1cc641dc19a4/recent_work_validated.json.
   Run scripts/testing/recent_work_validate.sh --write first (11.4.46).
 RECENT-WORK: MISSING
 ```

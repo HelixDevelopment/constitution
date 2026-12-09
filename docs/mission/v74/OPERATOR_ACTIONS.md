@@ -67,7 +67,7 @@ option **(b) amend §11.4.297**, and both halves have landed:
 **Verbatim command — verify the current recorded state before you decide:**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 grep -n 'author_only_reviewer_policy\|^decision_id=' config/delivery.conf
 grep -c 'AUTHOR-ONLY REVIEWER LIST (amendment of 2026-11-16)' Constitution.md
 grep -c 'author_only_reviewer_policy' config/delivery.conf
@@ -153,7 +153,7 @@ Skipped as over 3 GB and recorded as skipped: `vasic-digital/ATMOSphere-Android-
 **Measured 2026-12-07 — the per-file report is gone.** The item warned that the scan files
 (`real_by_path.txt`, `SKIPPED.tsv`, `CONTROLS.tsv`) lived in an ephemeral session
 scratchpad. They are no longer present anywhere an agent can read: a `find` over
-`/mnt/DATA1TB/claude-work`, `/tmp` and `/home/milosvasic/Projects` at depth 6 returns
+`/mnt/DATA1TB/claude-work`, `/tmp` and `/home/USER/Projects` at depth 6 returns
 nothing for any of the three names. The instrument was control-needled, so this is a real
 absence and not a blind scan: the same `find` at the same roots and depth finds
 `v74_scope.tsv` (positive control) and finds nothing for a fabricated name (negative
@@ -162,7 +162,7 @@ be targeted; the repository-kind table above is all that survives.
 
 The same conclusion was reached independently by a second queue pass over this item on the
 same day, with a second control-needled search over `/tmp`, `/var/tmp` and
-`/home/milosvasic` to depth 5 and a check that no such artefact is tracked in the
+`/home/USER` to depth 5 and a check that no such artefact is tracked in the
 repository — see `docs/findings/queue_t005_con_574_con_624.md` ("the per-file report is
 LOST"). Two independent measurements agree; the loss is not an artefact of one
 instrument.
@@ -193,7 +193,7 @@ instrument.
 only; this reads no credential value and no path):**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 # the 11 credential kinds and their row counts
 awk '/^## CON-574 —/{f=1;next} f&&/^## /{exit} f' docs/Issues.md \
   | grep -oE '(jwt|curl-auth-header|gcp-api-key|private-key|curl-auth-user|huggingface-access-token|kubernetes-secret-yaml|aws-access-token|rapidapi-access-token|github-pat|github-fine-grained-pat) [0-9]+' \
@@ -225,7 +225,7 @@ rapidapi-access-token 1
 writes the record, not the credential):
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 ./scripts/workable-items/workable-items diary add --id CON-574 --db docs/workable_items.db \
   --tested-by Operator --result PASS \
   --detail "rotated: <owner>/<repo> — kinds <kind-list> — all credentials reissued and old ones revoked" \
@@ -280,7 +280,7 @@ duplicate-`11.4.301` collision the item describes has therefore already been res
 **Verbatim command — verify the state before you decide:**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 gh pr list --state open --json number,title,mergeable
 gh pr view 48 --json number,state,mergeable,mergeStateStatus
 gh pr view 49 --json number,state,mergeable,mergeStateStatus
@@ -301,7 +301,7 @@ grep -c '^### §11.4.303' Constitution.md
 **Verbatim command — option [A], close as superseded:**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 gh pr close 48 --comment "Superseded: this pull request's §11.4.301 is already on main as §11.4.302 (identical rule body, 0 diff lines after normalising the anchor number) and every carrier file it touches is present at HEAD. Closing per CON-624, operator decision 2026-12-<dd>."
 gh pr close 49 --comment "Superseded: this pull request's §11.4.301 is already on main as §11.4.303 (identical rule body; only blank-line hunks differ) and every carrier file it touches is present at HEAD. Closing per CON-624, operator decision 2026-12-<dd>."
 ```
@@ -318,7 +318,7 @@ gh pr view 49 --json state --jq .state   # CLOSED
 **Verbatim command — option [B], merge after the agent has renumbered the anchor:**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 gh pr merge <48|49> --merge
 ```
 
@@ -349,7 +349,7 @@ there is one:
   **only when `LABEL_SYNC_REQUEST_LEDGER` names the ledger path**.
 - `LABEL_SYNC_REQUEST_LEDGER` is set in **neither** file: not in the project
   `.claude/settings.json` (which has no `env` block), and not in
-  `/home/milosvasic/.claude/settings.json` (whose only `UserPromptSubmit` hook is
+  `/home/USER/.claude/settings.json` (whose only `UserPromptSubmit` hook is
   `codegraph prompt-hook`).
 - The document gate already passes:
   `scripts/gates/cm_request_history_doc_present.sh` → `PASS` (present, tracked,
@@ -361,9 +361,9 @@ recorded mechanically, because the hook fires into a ledger path that nothing na
 **Verbatim command — see the gap yourself before you decide:**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 jq -r '.env.LABEL_SYNC_REQUEST_LEDGER // "ABSENT"' .claude/settings.json
-jq -r '.env.LABEL_SYNC_REQUEST_LEDGER // "ABSENT"' /home/milosvasic/.claude/settings.json
+jq -r '.env.LABEL_SYNC_REQUEST_LEDGER // "ABSENT"' /home/USER/.claude/settings.json
 ```
 
 **Observable result — this is the current, unarmed state (both lines print `ABSENT`):**
@@ -378,7 +378,7 @@ ABSENT
 - **[A] consent, project scope** — arm the ledger in the tracked
   `.claude/settings.json`. It applies to every session in this repository, is reviewed
   with the change, and is the scope the item's own fix describes. **Recommended.**
-- **[B] consent, user scope** — arm it in `/home/milosvasic/.claude/settings.json`, so
+- **[B] consent, user scope** — arm it in `/home/USER/.claude/settings.json`, so
   every project on this host captures. Operator-only, since it edits your personal
   settings.
 - **[C] decline**, with the reason recorded — the item then closes as an accepted gap
@@ -387,7 +387,7 @@ ABSENT
 **Verbatim command — option [A], dry run first (writes nothing, shows the diff):**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 scripts/label-sync/install_label_sync.sh --scope project --request-ledger docs/requests/history.jsonl
 ```
 
@@ -400,7 +400,7 @@ this must be a deliberate choice, not a surprise).
 **Verbatim command — option [A], apply:**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 scripts/label-sync/install_label_sync.sh --scope project --request-ledger docs/requests/history.jsonl --apply
 ```
 
@@ -409,7 +409,7 @@ fresh session's first prompt appears in `docs/requests/history.md` without any a
 action"):**
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 jq -r '.env.LABEL_SYNC_REQUEST_LEDGER' .claude/settings.json
 # must print: docs/requests/history.jsonl
 ls -l docs/requests/history.jsonl
@@ -422,11 +422,11 @@ grep -c '|' docs/requests/history.md
 
 ```bash
 scripts/label-sync/install_label_sync.sh --scope user --request-ledger \
-  /home/milosvasic/Projects/constitution/docs/requests/history.jsonl --apply
+  /home/USER/Projects/constitution/docs/requests/history.jsonl --apply
 ```
 
 **Observable result of option [B]:**
-`jq -r '.env.LABEL_SYNC_REQUEST_LEDGER' /home/milosvasic/.claude/settings.json` prints the
+`jq -r '.env.LABEL_SYNC_REQUEST_LEDGER' /home/USER/.claude/settings.json` prints the
 absolute ledger path, and a prompt in **any** project appends to this repository's ledger.
 
 **What remains after your consent, and is not yours to do:** the item also asks for a gate
@@ -469,5 +469,5 @@ reproducible with the commands listed. The measurements worth naming:
 | PR 49 is identical to `§11.4.303` | same method against `progressive/rules/11.4.303.md` → 39/39 lines, diff hunks only on blank lines |
 | PR 50 is already resolved | `gh pr view 50 --json state,mergedAt` → `MERGED`, `2026-12-05T21:22:16Z` |
 | Both open PRs are unmergeable as-is | `gh pr view 48/49 --json mergeable,mergeStateStatus` → `CONFLICTING` / `DIRTY` for both |
-| The per-file secret report is lost | `find` at depth 6 over `/mnt/DATA1TB/claude-work`, `/tmp`, `/home/milosvasic/Projects` for `real_by_path.txt`, `SKIPPED.tsv`, `CONTROLS.tsv` → nothing; **control-needled** per §11.4.201(7)(b): positive control `v74_scope.tsv` found, negative control (fabricated name) absent |
-| The capture ledger is unarmed | `.claude/settings.json` and `/home/milosvasic/.claude/settings.json` both lack `LABEL_SYNC_REQUEST_LEDGER`; `label-sync-prompt.sh` guards the append with `[ -n "${LABEL_SYNC_REQUEST_LEDGER:-}" ]`; `cm_request_history_doc_present.sh` → `PASS` |
+| The per-file secret report is lost | `find` at depth 6 over `/mnt/DATA1TB/claude-work`, `/tmp`, `/home/USER/Projects` for `real_by_path.txt`, `SKIPPED.tsv`, `CONTROLS.tsv` → nothing; **control-needled** per §11.4.201(7)(b): positive control `v74_scope.tsv` found, negative control (fabricated name) absent |
+| The capture ledger is unarmed | `.claude/settings.json` and `/home/USER/.claude/settings.json` both lack `LABEL_SYNC_REQUEST_LEDGER`; `label-sync-prompt.sh` guards the append with `[ -n "${LABEL_SYNC_REQUEST_LEDGER:-}" ]`; `cm_request_history_doc_present.sh` → `PASS` |

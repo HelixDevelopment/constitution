@@ -166,7 +166,7 @@ The gate on the production path is the one registered in `~/.claude/settings.jso
 
 ```
 JEV_BASE_URL=https://api.typesafe.ai JEV_KEY_VAR=TYPESAFE_API_KEY JEV_MODE=shadow JEV_MODEL=jev-latest
-JEV_AGENT=claude bash /home/milosvasic/Projects/claude_toolkit/scripts/jev-gate.sh
+JEV_AGENT=claude bash /home/USER/Projects/claude_toolkit/scripts/jev-gate.sh
 ```
 
 | Property | LIVE gate (`~/Projects/claude_toolkit`, sha256 `b2c6b253…`, HEAD `ac258e3`) | Vendored gate (`constitution/submodules/claude_toolkit`, sha256 `5fd60880…`) |

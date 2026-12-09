@@ -70,7 +70,7 @@ With C13/C14 removed from a copy of the same suite, both mutants exit 0 (they su
 ## Required gates at the end of this lane's work
 ```
 CM-PYTHON-LINT-RATCHET: PASS — TOTAL 371 <= ceiling 2980 (317 files; every dir: and rule: row within its ceiling)
-✅ CM-DOC-REACHABILITY: PASS — 2035 document(s) in scope, 2035 reached from README.md, 0 orphan(s) (permitted: 0), 4842 edge(s) resolved (root=/home/milosvasic/Projects/constitution). Control needle: non-empty corpus and a readable start document, so the zero is a measurement and not a blind instrument.
+✅ CM-DOC-REACHABILITY: PASS — 2035 document(s) in scope, 2035 reached from README.md, 0 orphan(s) (permitted: 0), 4842 edge(s) resolved (root=/home/USER/Projects/constitution). Control needle: non-empty corpus and a readable start document, so the zero is a measurement and not a blind instrument.
 ```
 
 ## Files this lane changed

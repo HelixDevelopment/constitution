@@ -83,4 +83,4 @@ The 18 older rows were attacked in round 7 with 16 fixtures each, and the helper
 
 ## Safety
 
-All work was done under my scratchpad (`r8`, `r8m4`, `mut/`, `sws/`, `probe.*`, `w26.*`). The one removal I did used a `${P:?}/${v:?}`-guarded path. No push, no tag, no write to `/home/milosvasic/Projects/constitution`.
+All work was done under my scratchpad (`r8`, `r8m4`, `mut/`, `sws/`, `probe.*`, `w26.*`). The one removal I did used a `${P:?}/${v:?}`-guarded path. No push, no tag, no write to `/home/USER/Projects/constitution`.

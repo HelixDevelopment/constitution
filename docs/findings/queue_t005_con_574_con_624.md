@@ -133,7 +133,7 @@ lost", and warned that they live in a session scratchpad. Control-needled search
 $ find /tmp/ctrlnest -name "real_by_path.txt" | wc -l                          → 1   (positive control)
 $ find /tmp /var/tmp -maxdepth 6 \( -name real_by_path.txt -o -name SKIPPED.tsv -o -name CONTROLS.tsv \) \
     -not -path "/tmp/ctrlnest/*" | wc -l                                       → 0
-$ find /home/milosvasic -maxdepth 5 -name "real_by_path.txt" -not -path "/tmp/ctrlnest2/*" | head -5
+$ find /home/USER -maxdepth 5 -name "real_by_path.txt" -not -path "/tmp/ctrlnest2/*" | head -5
                                                                                → (nothing)
 ```
 
@@ -251,7 +251,7 @@ was measured rather than assumed:
 # how many of the 27 reported repositories are on this host?
 $ for r in <the 27>; do [ -d ~/Projects/$r ] && …; done   → 1 of 27 (only catalogizer)
 # does the in-repo scanner actually emit per-file paths today?
-$ python3 scripts/credscan/credscan.py scan --root /home/milosvasic/Projects/catalogizer --json
+$ python3 scripts/credscan/credscan.py scan --root /home/USER/Projects/catalogizer --json
   → exit 0; 473 files with findings; 4551 findings
   → its own controls: positive_seen=true, negative_clean=true, file_path_seen=true
 ```
@@ -262,7 +262,7 @@ operator (§11.4.66). The report-loss claim was re-measured with a control needl
 
 ```text
 $ find /tmp /var/tmp -maxdepth 6 -name real_by_path.txt | wc -l        → 1  (planted positive control)
-$ find /tmp /var/tmp /home/milosvasic -maxdepth 6 \( -name real_by_path.txt -o -name SKIPPED.tsv \
+$ find /tmp /var/tmp /home/USER -maxdepth 6 \( -name real_by_path.txt -o -name SKIPPED.tsv \
       -o -name CONTROLS.tsv \) -not -path "/tmp/ctl_needle/*" | wc -l  → 0  (the report is gone)
 ```
 
@@ -316,7 +316,7 @@ the decision-record id drift.
 NOT measured or NOT claimed: whether any of the 1082 reported findings is a live credential (the
 report never classified them, and this session did not scan the 27 repositories); whether the
 per-file report exists on another host or in an operator archive (only `/tmp`, `/var/tmp` and
-`/home/milosvasic` to depth 6 were searched); whether the credential scan this session ran on the one
+`/home/USER` to depth 6 were searched); whether the credential scan this session ran on the one
 local repository uses the SAME rule set as the original 2026-11-12 scan (it is the in-repo
 `scripts/credscan` rules, so its 473 files / 4551 findings are evidence that the TOOL PATH works, not
 a re-derivation of the original 1082 rows); whether the GitHub branches behind 48 and 49 can be

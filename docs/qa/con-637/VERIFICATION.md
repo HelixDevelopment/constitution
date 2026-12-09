@@ -57,7 +57,7 @@ whole class stays closed whatever the construction site asks for, including opti
 
 ## Commands run and verbatim output
 
-All commands were executed in `/home/milosvasic/Projects/constitution` at HEAD `d7ccdd60` on 2026-12-04.
+All commands were executed in `/home/USER/Projects/constitution` at HEAD `d7ccdd60` on 2026-12-04.
 The lines below are pasted from those runs, not reconstructed.
 
 ### 1. `bash scripts/codegraph/tests/test_mcpro1_shape.sh`
@@ -94,7 +94,7 @@ intact after the fix. W8 proves the receipt correctly distinguishes a valid `mcp
 
 ```text
 MUTANT X3 KILLED (expected FAIL: W5)
-SUMMARY mutants=7 killed=7 survivors=0 workdir=/home/milosvasic/.cache/claude-tmp/cg_mcpw_mut.6PtgUm
+SUMMARY mutants=7 killed=7 survivors=0 workdir=/home/USER/.cache/claude-tmp/cg_mcpw_mut.6PtgUm
 ```
 
 X3 is the mutant that removes the no-PATH-fallback guarantee and it is killed — the fail-closed property is

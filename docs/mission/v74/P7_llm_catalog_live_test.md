@@ -333,8 +333,8 @@ submodules/constitution/docs/qa/proxy_eval_2026_12_05/inputs/P6_source_read_db.g
 - **Surfaced by:** the post-update hook during command 8.
 - **Output (verbatim):**
 ```
-PASS A1 all 4 entries of /home/milosvasic/.pi/agent/extensions are declared (managed or external)
-FAIL A2	pi-jev-gate.ts resolves to '/home/milosvasic/Projects/constitution/plugins/pi-jev-gate/pi-jev-gate.ts' whose CONTENT differs from the canonical source '/mnt/DATA1TB/projects/llm_catalog/submodules/constitution/plugins/pi-jev-gate/pi-jev-gate.ts' (hijacked, stale or a different extension)
+PASS A1 all 4 entries of /home/USER/.pi/agent/extensions are declared (managed or external)
+FAIL A2	pi-jev-gate.ts resolves to '/home/USER/Projects/constitution/plugins/pi-jev-gate/pi-jev-gate.ts' whose CONTENT differs from the canonical source '/mnt/DATA1TB/projects/llm_catalog/submodules/constitution/plugins/pi-jev-gate/pi-jev-gate.ts' (hijacked, stale or a different extension)
 VERDICT:FAIL (1 invariant violation(s))
 ```
 - **Classification:** **CONSTITUTION defect.** A host-global extension can point at exactly one checkout, so byte-equality against *every* consumer's submodule is unsatisfiable on a multi-project host; and a consumer must not fail because of an unrelated project's working-tree state. The message's own hypothesis ("hijacked") is wrong here: the differing content is simply newer unpushed constitution work (I7).

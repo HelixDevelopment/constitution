@@ -21,9 +21,9 @@
 
 **Mechanism under audit.** The Jev decision layer is a PreToolUse-class gate: `jev-gate.sh` (23,652 B, mode 775) posts `POST $JEV_BASE_URL/v1/systemone` and returns allow/ask/deny. Two sha256-identical copies are registered across trees; both are executable:
 
-- `/home/milosvasic/Projects/claude_toolkit/scripts/jev-gate.sh`
-- `/home/milosvasic/.local/share/claude-multi-account/jev/jev-gate.sh`
-- shared helper: `/home/milosvasic/.local/share/helix/claude_toolkit/scripts/jev_mcp.py` (30,513 B, 775)
+- `/home/USER/Projects/claude_toolkit/scripts/jev-gate.sh`
+- `/home/USER/.local/share/claude-multi-account/jev/jev-gate.sh`
+- shared helper: `/home/USER/.local/share/helix/claude_toolkit/scripts/jev_mcp.py` (30,513 B, 775)
 
 ---
 
@@ -35,7 +35,7 @@
 | **Claude Code shared / provider fleet** (`~/.claude-shared` + 75 sibling trees) | PreToolUse hook | **YES in 76 trees** — e.g. `~/.claude-shared/settings.json` matcher `Bash\|Agent\|Task` → `.../claude-multi-account/jev/jev-gate.sh` (no `JEV_AGENT`, no `JEV_BASE_URL`) | YES (775, identical sha256) | **FIRES** — 204,856 records `agent=unknown`, 2026-10-29 → **2026-12-04 17:44** (current traffic) | `shadow` | Yes, but **85 % fail-open** (see §2) |
 | **Claude Code MCP `jev`** | MCP server | YES — `~/.claude/.mcp.json` and `~/.claude-shared/.mcp.json`: `mcpServers.jev` = `python3 .../jev_mcp.py` | YES | Only when the model *chooses* to call the tool — **never a gate** | n/a | UNCONFIRMED (no per-tool call telemetry) |
 | **Pi** (`~/.pi/agent`) | Extension `pi.on("tool_call")` (proven live by `~/.pi/agent/extensions/pi-constitution.ts:464`) + MCP (`~/.pi/agent/mcp.json`) | **NO** — `settings.json` has no hooks block; `mcp.json` servers = `["ory-lumen"]` only; `extensions/` = `pi-constitution.ts`, `pi-model-customize.json`, `rtk.ts` — **zero jev references** | n/a | **WOULD NEVER FIRE** | none | **NO — zero records attributable to Pi** |
-| **OpenCode** | Plugin `tool.execute.before` + MCP | **YES** — `~/.config/opencode/opencode.json`: `plugin: ["file:///home/milosvasic/.config/opencode/plugins/jev-gate.js", ...]` and `mcp.jev` = `python3 ~/.local/share/helix/claude_toolkit/scripts/jev_mcp.py` | YES (plugin 15,400 B; exports `JevGate` / `"tool.execute.before"`) | **Ambiguous** — 1 record total (`agent=opencode`, 2026-10-26 16:39). Registered and loadable, but **1 hit in 6 weeks** | `shadow` twice over: `~/.config/jev/env` says shadow **and** hosted endpoints are clamped to shadow by design | **Effectively NO** |
+| **OpenCode** | Plugin `tool.execute.before` + MCP | **YES** — `~/.config/opencode/opencode.json`: `plugin: ["file:///home/USER/.config/opencode/plugins/jev-gate.js", ...]` and `mcp.jev` = `python3 ~/.local/share/helix/claude_toolkit/scripts/jev_mcp.py` | YES (plugin 15,400 B; exports `JevGate` / `"tool.execute.before"`) | **Ambiguous** — 1 record total (`agent=opencode`, 2026-10-26 16:39). Registered and loadable, but **1 hit in 6 weeks** | `shadow` twice over: `~/.config/jev/env` says shadow **and** hosted endpoints are clamped to shadow by design | **Effectively NO** |
 | **Kimi Code** | `config.toml [[hooks]]` | **NO today** — no `~/.kimi`, no `~/.config/kimi`; `kimi-config.lock` orphaned (2026-10-23) | n/a | Would not fire (absent) | n/a | Was: 3,639 records 2026-11-19 → 2026-11-23 |
 | **Codex** | MCP only (`~/.codex/config.toml`: `[mcp_servers.codegraph]`, `[mcp_servers.headroom]`) | **NO** (0 jev refs) | n/a | Would not fire | none | NO |
 | **Gemini CLI** | MCP only (`~/.gemini/settings.json` top keys = `["mcpServers"]`) | **NO** (0 jev refs) | n/a | Would not fire | none | NO |

@@ -29,7 +29,7 @@
 | Author report | `scratchpad/manifest_triage_fix_r2_report.md` |
 | Round-1 review | `scratchpad/review_manifest_triage_r1.md` (F1 to F13) |
 | Main used for the merge check | `1e0c9cbb` (CON-031 landed) |
-| Sandbox | `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvmt2.m7T4md` (fresh clones; HOME and TMPDIR inside it) |
+| Sandbox | `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvmt2.m7T4md` (fresh clones; HOME and TMPDIR inside it) |
 | Reviewer model | Opus (claude-opus-5-5). The effort is not reported on this dispatch path, so none is claimed |
 | Not done | I did not run `--accept-excluded-change`. I did not land, push or touch the real checkout. Every mutant and layout change was restored, and `git status` is clean in every sandbox clone I changed |
 

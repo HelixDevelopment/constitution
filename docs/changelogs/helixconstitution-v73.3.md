@@ -67,7 +67,7 @@
 - Merge vehicle/ptrbump: §11.4.288 landing (reviewed GO) (`a0ddbf03c6`)
 - Merge vehicle/killpg-scope: §11.4.288 landing (reviewed GO-with-follow-ups) (`3cb1ce116a`)
 - Merge vehicle/trust-lock: serialise stale-lock reclaimers (flock mutex), FIFO/non-regular mutex guard, cross-locker and no-flock tests (review r2 GO-with-follow-ups) (`72f914a7e3`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/killpg-scope (`7e1a36fbe9`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/killpg-scope (`7e1a36fbe9`)
 
 ## Full commit list (19 commits, newest first)
 
@@ -83,7 +83,7 @@
 | `72f914a7e3` | 2026-11-03 | Merge vehicle/trust-lock: serialise stale-lock reclaimers (flock mutex), FIFO/non-regular mutex guard, cross-locker and no-flock tests (review r2 GO-with-follow-ups) |
 | `8d5ec70b90` | 2026-11-03 | fix(gates): third_party prune honours only exact recorded gitlinks; non-own-org URL rule; fail closed without git |
 | `82a8ce8719` | 2026-11-03 | fix(hooks,tests): trust-lock round 2 - refuse non-regular reclaim mutex, name the real cause, no-flock coverage |
-| `7e1a36fbe9` | 2026-11-03 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/killpg-scope |
+| `7e1a36fbe9` | 2026-11-03 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/killpg-scope |
 | `73b05274f5` | 2026-11-03 | fix(gates): third_party prune honours only recorded submodules, prints pruned paths; braced -${name} kill target; scope tests (hostile manifest, prefix collision, braced) with paired mutations |
 | `541f43ef29` | 2026-11-03 | chore(deps): bump containers 22b4970 -> 1d8274c and llmctl a1bf949 -> 3877467 (v3.4.1-2); helix-deps.yaml refs follow the gitlinks |
 | `399bd67beb` | 2026-11-03 | fix(extensions): run every specify call in --root, guard the superb rm -rf behind a successful probe; foreign-cwd tests; live-fixture review nits |

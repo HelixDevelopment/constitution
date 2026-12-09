@@ -102,5 +102,5 @@ removes the hook block from a fixture agent home (must RED), inserts a decision 
 
 ```text
 CM-JEV-WIRING ok: clause 6: skipped (mode=shadow, enforce not active)
-CM-JEV-WIRING: GREEN (inputs: home=/home/milosvasic detection=/home/milosvasic/.local/state/jev/evidence/jev-detection.json)
+CM-JEV-WIRING: GREEN (inputs: home=/home/USER detection=/home/USER/.local/state/jev/evidence/jev-detection.json)
 ```

@@ -28,7 +28,7 @@
 | Authority | §11.4.6 (nothing invented), §11.4.262 (machine evidence), §11.4.292 (reproduce first), §11.4.273 (control-needled instruments), §11.4.201 (false-null vs false-match), §11.4.289 (live evidence) |
 | Subject | `lumen index .` in this repository reporting `Done. Indexed 0 files, 0 chunks` |
 | Measured at | `main` = `d24ed403`, 2026-12-06T09:28:05Z |
-| Instrument | `github.com/ory/lumen` **v0.0.42** (module cache `/home/milosvasic/go/pkg/mod/github.com/ory/lumen@v0.0.42`), binary `/home/milosvasic/go/bin/lumen` |
+| Instrument | `github.com/ory/lumen` **v0.0.42** (module cache `/home/USER/go/pkg/mod/github.com/ory/lumen@v0.0.42`), binary `/home/USER/go/bin/lumen` |
 
 ---
 
@@ -60,7 +60,7 @@ The previous worker's last note ("Control experiment PROVES Lumen skips `.sh` fi
 
 **Source of truth:** `internal/chunker/languages.go:35–54` — `var supportedExtensions = []string{...}`, exposed by `SupportedExtensions()` at `:55`. It is the *only* such list: `internal/index/index.go:39–45` builds the `supportedExts` set from it, and the walk uses it at `internal/index/index.go:186` via `merkle.MakeSkipWithExtra(projectDir, chunker.SupportedExtensions(), extraSkip)`, enforced by the final filter in `internal/merkle/ignore.go:180` (`return !isDir && !t.extSet[filepath.Ext(relPath)]`).
 
-**Provenance check (§11.4.6):** the installed binary reports `lumen version` = `dev`, so the source could have been the wrong tree. `go version -m /home/milosvasic/go/bin/lumen` prints `mod github.com/ory/lumen v0.0.42 h1:tb+lVRinGIHMET5YHwdVQdq6fcIHx4YXo96kxY/nKh8=`, so the module-cache source read here **is** the source the installed binary was built from. Verified, not assumed.
+**Provenance check (§11.4.6):** the installed binary reports `lumen version` = `dev`, so the source could have been the wrong tree. `go version -m /home/USER/go/bin/lumen` prints `mod github.com/ory/lumen v0.0.42 h1:tb+lVRinGIHMET5YHwdVQdq6fcIHx4YXo96kxY/nKh8=`, so the module-cache source read here **is** the source the installed binary was built from. Verified, not assumed.
 
 The complete set — **26 extensions**:
 
@@ -127,7 +127,7 @@ Reproduced live, on the current healthy index:
 
 ```
 $ lumen index .
-INFO: Indexing /home/milosvasic/Projects/constitution (model: ordis/jina-embeddings-v2-base-code, dims: 768)
+INFO: Indexing /home/USER/Projects/constitution (model: ordis/jina-embeddings-v2-base-code, dims: 768)
 Index is already up to date.
 Reason: already fresh
 Files: 0 added, 0 modified, 0 removed (0 total in project)
@@ -180,7 +180,7 @@ A run **terminated by SIGTERM/SIGINT** therefore prints a success-shaped line wi
 
 ### 4.3 The recorded incident — exact match
 
-`~/.local/share/lumen/debug.log` (JSON lines, 19 172 lines) for `project=/home/milosvasic/Projects/constitution`:
+`~/.local/share/lumen/debug.log` (JSON lines, 19 172 lines) for `project=/home/USER/Projects/constitution`:
 
 | When | Outcome | elapsed | indexed | chunks |
 | --- | --- | --- | --- | --- |
@@ -210,7 +210,7 @@ Note `scripts/setup.sh:1701` (`hs_run_index "lumen index" "$IDX_TO" lumen index 
 | Check | Result |
 | --- | --- |
 | Index directory | `~/.local/share/lumen/6275552ab2a13425/index.db` (644 112 384 bytes) |
-| Project row | `projects.id=1` → `/home/milosvasic/Projects/constitution`, `last_indexed_at 2026-12-06T09:26` |
+| Project row | `projects.id=1` → `/home/USER/Projects/constitution`, `last_indexed_at 2026-12-06T09:26` |
 | `project_files` for this project | **1512** |
 | `chunk_defs` for this project | **21,199** |
 | Incomplete revisions (`complete=0`) | **0** |

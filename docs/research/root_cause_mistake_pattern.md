@@ -262,7 +262,7 @@ null was not evidence until a control proved the parser could see a known row.
 where:
 - `bash -n` passed (syntactically valid),
 - the live sweep exited 2 with **0 findings** and a runtime error
-  `line 1602: /home/milosvasic/Projects/constitution: Is a directory`, and
+  `line 1602: /home/USER/Projects/constitution: Is a directory`, and
 - after a partial restore, the sweep ran but its **own `--selftest` FAILED**:
   `negative_control expected 0 findings, got 9`.
 

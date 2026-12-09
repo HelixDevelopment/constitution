@@ -48,13 +48,13 @@ Score: **0/7 → 4/7**. Nothing below claims a check passes that does not.
 
 `validate_bridge.sh` (and `probe_bridge_layers.sh`) derived the default root as a literal
 `$SELF_DIR/../../..`. That assumes the **submodule** layout (`<consumer>/constitution/scripts/...`).
-This repo is used **standalone**, so the literal resolved to `/home/milosvasic/Projects` — the
+This repo is used **standalone**, so the literal resolved to `/home/USER/Projects` — the
 workspace directory that *holds* the repository. Measured on that directory:
 
 ```
-$ git -C /home/milosvasic/Projects rev-parse --show-toplevel
+$ git -C /home/USER/Projects rev-parse --show-toplevel
 fatal: not a git repository (or any of the parent directories): .git
-$ ls -d /home/milosvasic/Projects/.claude /home/milosvasic/Projects/.specify
+$ ls -d /home/USER/Projects/.claude /home/USER/Projects/.specify
 ls: cannot access ...: No such file or directory
 ```
 
@@ -70,7 +70,7 @@ produced because the instrument could not see, reported as a finding.
 when the canon is a submodule, else the canon repository itself. Verified at both sites:
 
 ```
-standalone: /home/milosvasic/Projects/constitution
+standalone: /home/USER/Projects/constitution
 consumer:   /mnt/DATA1TB/projects/llm_catalog
 ```
 
@@ -132,7 +132,7 @@ come from **spec-kit core** (frontmatter `author: github-spec-kit`, `source: tem
 **BEFORE** — default invocation, `HEAD 3be2181c`, 2026-12-05T21:59:13Z:
 
 ```
-   root: /home/milosvasic/Projects
+   root: /home/USER/Projects
    [FAIL] check 2: speckit-specify extension loads — no consumer directory (.claude/skills, .kimi-code/skills) has a speckit-specify/SKILL.md
    [FAIL] check 3: speckit-plan extension loads — no consumer directory ... has a speckit-plan/SKILL.md
    [FAIL] check 4: speckit-tasks extension loads — no consumer directory ... has a speckit-tasks/SKILL.md
@@ -148,7 +148,7 @@ come from **spec-kit core** (frontmatter `author: github-spec-kit`, `source: tem
 **AFTER** — same command, no flags, 2026-12-05T22:09:13Z:
 
 ```
-   root: /home/milosvasic/Projects/constitution
+   root: /home/USER/Projects/constitution
    [PASS] check 2: speckit-specify extension loads — SKILL.md present + well-formed in: .claude/skills
    [PASS] check 3: speckit-plan extension loads — SKILL.md present + well-formed in: .claude/skills
    [PASS] check 4: speckit-tasks extension loads — SKILL.md present + well-formed in: .claude/skills
@@ -171,7 +171,7 @@ written test-first: the new case was observed failing before the fix, and the su
 
 **1. Default root measured a non-project.** New case `DEFAULT-ROOT` (run with no `--root` from a
 foreign cwd; asserts the resolved root carries VCS + project scaffolding). RED:
-`resolved root='/home/milosvasic/Projects', which has no .git and no project scaffolding`.
+`resolved root='/home/USER/Projects', which has no .git and no project scaffolding`.
 GREEN after the resolver change.
 
 **2. Check 8 could not see the binary it is about.** The llama.cpp this repo vendors is
@@ -342,7 +342,7 @@ build it, and I am not claiming otherwise.
 
 | What | Path | sha256 (16) |
 | --- | --- | --- |
-| BEFORE report (0/7, phantom root) | `/home/milosvasic/Projects/qa-results/hxc159/bridge_validate/20261205T215913Z/validate_report.json` | `82e69c4dda6c7400` |
+| BEFORE report (0/7, phantom root) | `/home/USER/Projects/qa-results/hxc159/bridge_validate/20261205T215913Z/validate_report.json` | `82e69c4dda6c7400` |
 | AFTER report (4/7, canon root) | `qa-results/hxc159/bridge_validate/20261205T220913Z/validate_report.json` | `594de1f37279154e` |
 | AFTER report (4/7, consumer root) | `/mnt/DATA1TB/projects/llm_catalog/qa-results/hxc159/bridge_validate/20261205T220913Z/validate_report.json` | `594de1f37279154e` |
 | Layer probe report (canon root, carries `repo_root`) | `qa-results/hxc159/bridge_layers/20261205T220913Z/report.json` | — |

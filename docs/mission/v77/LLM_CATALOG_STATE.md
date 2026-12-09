@@ -8,7 +8,7 @@
 | Status | active |
 | Phase | v77 Phase 1 — discovery (read-only) |
 | Subject repository | `/mnt/DATA1TB/projects/llm_catalog` (Go 1.26, module `llm-catalog`) |
-| Constitution checkout of record | `/home/milosvasic/Projects/constitution` @ `59b50c77` |
+| Constitution checkout of record | `/home/USER/Projects/constitution` @ `59b50c77` |
 | Constitution pin under test | index/worktree `6880453a`, committed gitlink `d24ed403` |
 | Wrote to the subject repository | **no** — every command below was a read or a gate invocation; the only file this pass created is this document |
 
@@ -100,7 +100,7 @@ Measured here against the codeberg/github tip published at the time of writing
 | `rev-list 6880453a..HEAD` (behind this checkout's HEAD `59b50c77`) | **125** | ancestor — a clean fast-forward |
 | `rev-list github/main..HEAD` (this checkout ahead of its own upstream) | **103** | **this checkout's `main` is unpublished** |
 
-The last row matters: the v77 work in `/home/milosvasic/Projects/constitution` is **103 commits
+The last row matters: the v77 work in `/home/USER/Projects/constitution` is **103 commits
 ahead of every upstream** and therefore cannot be pinned by any consumer. A consumer can only
 reach `a459d925`. Pinning to `59b50c77` would produce an unfetchable gitlink, which
 `update_constitution.sh` itself refuses (§11.4.288(D) / §11.4.233(G)).

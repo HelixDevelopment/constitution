@@ -22,8 +22,8 @@
 | Field | Value |
 | --- | --- |
 | Bundle | con033_r7.bundle, sha256 848dc279bcfa50995c35509aa8deb1a456344b2dfce2f1583c7e32f440e93727 (matches); ref `refs/heads/vehicle/con033` = f020d1ca (R6-N1 closed: the ref is named); prerequisites 2e8cfb90, 27dcf518, fc57ad0c present in my clone |
-| Reviewer tree | /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_con033_r7/constitution (worktree at f020d1ca of my round-6 clone; live checkout not touched) |
-| Logs | /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_con033_r7/logs/ (rv7.out, cap8.out, enum_sample.out, ss_head_consumer.log, mergetree.txt); runner rv7_runner.py beside it |
+| Reviewer tree | /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_con033_r7/constitution (worktree at f020d1ca of my round-6 clone; live checkout not touched) |
+| Logs | /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_con033_r7/logs/ (rv7.out, cap8.out, enum_sample.out, ss_head_consumer.log, mergetree.txt); runner rv7_runner.py beside it |
 | Model / effort | Opus 5.5 (harness-reported); effort not verifiable on this dispatch path |
 | Verdict | **GO, conditional on the kill-ledger regeneration** (below), with 3 minor/nit follow-ups (§11.4.276(G.2) minor class) |
 

@@ -29,7 +29,7 @@
 | Round | 3 of R_max 5 (11.4.276(G)); answers review_census_safe_r2.md (NO-GO, N1 blocking) and census_safe_r3_report.md |
 | Head | 2e5f35218ac54b367af66d75814055f16f393ba3 (c41b6c7 merge of main 8e496db, 7ed1fe7 tests + separator, 2e5f352 tracker) |
 | Bundle | census_safe_r3.bundle, sha256 2dc91810f7037317..., prerequisite cb31e32, verified |
-| Workspace | /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv3.pGSK (h = pristine clone of the head, cv = census variants, tools = probe and judge scripts, *.out = evidence) |
+| Workspace | /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv3.pGSK (h = pristine clone of the head, cv = census variants, tools = probe and judge scripts, *.out = evidence) |
 | Method | read only; every run in a throwaway copy with HOME=$(mktemp -d) and TMPDIR=$(mktemp -d); no clone of the author modified; no push |
 | Verdict | **GO-with-follow-ups** (section 11); landing is conditional on the recorded operator decision of section 9 |
 

@@ -408,4 +408,4 @@ See [CHANGELOG.md](./CHANGELOG.md) (entry 1.1.0).
 - [Constitution extensions catalogue](../docs/extensions/EXTENSIONS_CATALOG.md) — all shipped extensions
 - [Extensions guide](../docs/guides/extensions_guide.md) — installing and managing extensions
 - [Extensions manual](../docs/manuals/extensions_manual.md) — command reference and rules
-- [best-practices-pi-extension](/home/milosvasic/.pi/agent/skills/best-practices-pi-extension/SKILL.md) — Pi extension authoring rules
+- [best-practices-pi-extension](/home/USER/.pi/agent/skills/best-practices-pi-extension/SKILL.md) — Pi extension authoring rules

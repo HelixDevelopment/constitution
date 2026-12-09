@@ -6,7 +6,7 @@
 | Field | Value |
 | --- | --- |
 | Verified at | 2026-12-07 (session-local) |
-| Repo | `/home/milosvasic/Projects/constitution` |
+| Repo | `/home/USER/Projects/constitution` |
 | HEAD | `42b06fa4` |
 | Working tree | 3 modified files, unrelated to these claims (`docs/mission/v76/TEST_TYPE_AUDIT.md`, `scripts/full_suite/_apply_rotation_patch.py`, `scripts/full_suite/run_full_suite.py`) |
 | Scope | Verification only. No source was fixed or edited. This file is the only write. |
@@ -170,7 +170,7 @@ PASS benchmarking.table_complete the results table holds 21 row(s) = 7 question(
 PASS benchmarking.grep_ground_truth grep+read found the gold answer on all 7 question(s)
 PASS benchmarking.codegraph_floor CodeGraph answered 4 question(s) (floor 3)
 PASS benchmarking.lumen_reported the Lumen route reported a verdict for all 7 question(s) (blocked=7 — BLOCKED is a reported non-measurement, never a miss)
-# aggregates (from /home/milosvasic/Projects/constitution/docs/qa/codegraph_lumen_2026-12-05/golden_questions.json, n=3, lumen budget 20s):
+# aggregates (from /home/USER/Projects/constitution/docs/qa/codegraph_lumen_2026-12-05/golden_questions.json, n=3, lumen budget 20s):
 #   grep       questions=7 calls=14 bytes=5963745 est_tokens=1490936 hit=7 miss=0 empty=0 error=0 blocked=0
 #   codegraph  questions=7 calls=7 bytes=28550 est_tokens=7137 hit=4 miss=2 empty=1 error=0 blocked=0
 #   lumen      questions=7 calls=7 bytes=0 est_tokens=0 hit=0 miss=0 empty=0 error=0 blocked=7

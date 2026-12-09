@@ -40,11 +40,11 @@ expectation.
 
 ```text
 $ bash .specify/scripts/bash/check-prerequisites.sh --json --paths-only
-{"REPO_ROOT":"/home/milosvasic/Projects/constitution","BRANCH":"002-v77-efficiency-closure",
- "FEATURE_DIR":"/home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure",
- "FEATURE_SPEC":"/home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure/spec.md",
- "IMPL_PLAN":"/home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure/plan.md",
- "TASKS":"/home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure/tasks.md"}
+{"REPO_ROOT":"/home/USER/Projects/constitution","BRANCH":"002-v77-efficiency-closure",
+ "FEATURE_DIR":"/home/USER/Projects/constitution/specs/002-v77-efficiency-closure",
+ "FEATURE_SPEC":"/home/USER/Projects/constitution/specs/002-v77-efficiency-closure/spec.md",
+ "IMPL_PLAN":"/home/USER/Projects/constitution/specs/002-v77-efficiency-closure/plan.md",
+ "TASKS":"/home/USER/Projects/constitution/specs/002-v77-efficiency-closure/tasks.md"}
 $ echo $?
 0
 ```text
@@ -57,7 +57,7 @@ create .specify/feature.json.` (`SPECKIT_STATE.md` §10). That error is gone.
 
 ```text
 $ bash .specify/scripts/bash/setup-tasks.sh --json
-ERROR: plan.md not found in /home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure
+ERROR: plan.md not found in /home/USER/Projects/constitution/specs/002-v77-efficiency-closure
 Run /speckit-plan first to create the implementation plan.
 $ echo $?
 1
@@ -70,10 +70,10 @@ script now reaches the plan stage of its own ordering instead of stopping at pat
 
 ```text
 $ bash .specify/scripts/bash/create-new-feature.sh --dry-run --json --short-name "v77-efficiency-closure" "…"
-{"BRANCH_NAME":"002-v77-efficiency-closure","SPEC_FILE":"/home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure/spec.md","FEATURE_NUM":"002","DRY_RUN":true}
+{"BRANCH_NAME":"002-v77-efficiency-closure","SPEC_FILE":"/home/USER/Projects/constitution/specs/002-v77-efficiency-closure/spec.md","FEATURE_NUM":"002","DRY_RUN":true}
 
 $ bash .specify/scripts/bash/create-new-feature.sh --json --short-name "v77-efficiency-closure" "Mission v77: decidable delivery efficiency and open-backlog closure"
-{"BRANCH_NAME":"002-v77-efficiency-closure","SPEC_FILE":"/home/milosvasic/Projects/constitution/specs/002-v77-efficiency-closure/spec.md","FEATURE_NUM":"002"}
+{"BRANCH_NAME":"002-v77-efficiency-closure","SPEC_FILE":"/home/USER/Projects/constitution/specs/002-v77-efficiency-closure/spec.md","FEATURE_NUM":"002"}
 $ echo $?
 0
 
@@ -108,7 +108,7 @@ Run them **in this order, from the repository root**. Nothing about spec 002 nee
 exported any more — `.specify/feature.json` supplies it.
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 
 # ── 0. (one-time, once the conductor approves the commit) make the blocker fix durable for clones
 git add .specify/.gitignore .specify/feature.json

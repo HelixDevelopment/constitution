@@ -340,7 +340,7 @@ sed -n '1,45p' scripts/codegraph/runner_patches/__init__.py
 
 ```
 $ python3 scripts/codegraph/fk_index_patch.py --print-bin
-/home/milosvasic/.cache/helix/codegraph_runner/1.6.4-fkidx1-resolve1-resolve2/bin/codegraph
+/home/USER/.cache/helix/codegraph_runner/1.6.4-fkidx1-resolve1-resolve2/bin/codegraph
 ```
 
 Exit `3` means `NOT_NEEDED` (no patch applied to this source), and the receipt is not created.
@@ -381,7 +381,7 @@ The real project is only ever **STAT-ed** and passed to `codegraph_mcp.sh --dry-
 $ bash scripts/codegraph/codegraph_mcp_preflight.sh --project "$PWD" ; echo $?
 PREFLIGHT P1 FAIL no .mcp.json at <project>/.mcp.json
 PREFLIGHT P2 FAIL no .mcp.json to inspect
-PREFLIGHT P7 FAIL /home/milosvasic/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')
+PREFLIGHT P7 FAIL /home/USER/.claude.json: mcpServers server 'codegraph' launches the stock codegraph, which opens the index for writing (command word 'codegraph')
 PREFLIGHT P4 PASS wrapper resolves a receipt-valid mcpro1 runner (1.6.4-mcpro1)
 PREFLIGHT P5 PASS fixture query answered through the wrapper; server holds the database read-only
 PREFLIGHT P6 PASS index present, no live writer, runner valid — the server would start

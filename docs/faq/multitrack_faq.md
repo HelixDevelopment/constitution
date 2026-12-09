@@ -113,13 +113,13 @@ Because the scripts live at `constitution/scripts/multitrack/`, so their own `..
 Outside every consumer checkout. The engine's own README warns that a symlink from `~/.local/bin/` into one project's tree couples every project's tooling availability and version to that checkout. Measured on this host, the installed link is:
 
 ```text
-installed   : /home/milosvasic/.local/bin/claude-cwd-hook -> /home/milosvasic/Projects/boba/constitution/scripts/multitrack/multitrack_cwd_hook.sh
+installed   : /home/USER/.local/bin/claude-cwd-hook -> /home/USER/Projects/boba/constitution/scripts/multitrack/multitrack_cwd_hook.sh
 ```
 
 That is a consumer checkout — the exact shape the README warns against. It works today; it will drift the moment that checkout moves or changes version. Reinstall from a location outside every consumer (or use the toolkit's per-project `CMA_CWD_HOOK` seam). This is a host-configuration finding, not a code defect, and the engine's own bootstrap corroborates it — measured, `multitrack_bootstrap.sh --check` printed:
 
 ```text
-NOTE: /home/milosvasic/.local/bin/claude-cwd-hook -> /home/milosvasic/Projects/boba/constitution/scripts/multitrack/multitrack_cwd_hook.sh (points elsewhere — left as-is;
+NOTE: /home/USER/.local/bin/claude-cwd-hook -> /home/USER/Projects/boba/constitution/scripts/multitrack/multitrack_cwd_hook.sh (points elsewhere — left as-is;
       --install refuses to clobber a foreign symlink)
 ```
 

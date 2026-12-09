@@ -47,7 +47,7 @@ Path-field substring census (the path column carries the test-type token in this
 convention; a whole-word `note` match was used to confirm each non-zero count by hand):
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 M=config/full_suite_manifest.tsv
 census() { echo -n "$1: "; grep -v '^#' "$M" | awk -F'\t' -v ids="$2" \
   'BEGIN{n=split(ids,a," ");c=0} {p=tolower($1); for(i=1;i<=n;i++){ if (index(p,a[i])>0){c++; next} } } END{print c}'; }

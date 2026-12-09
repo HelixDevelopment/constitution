@@ -18,7 +18,7 @@ the host under load average ≈ 29 (which matters for every latency number here)
 | --- | --- | --- | --- |
 | **Claude Code** | `.mcp.json` (project) | **absent** — file did not exist, and `git log --all -- .mcp.json` is empty (never existed) | `ls .mcp.json` → not found; `git log --all -- .mcp.json` → no commits |
 | Claude Code (host) | user scope | a **user-scope** `codegraph` → stock `codegraph serve --mcp` existed and **shadowed** everything | `claude mcp get codegraph` → `Scope: User config … Command: codegraph Args: serve --mcp` |
-| **Pi** | `.pi/mcp.json` (project) | **absent**; only a user-scope `ory-lumen` → `/home/milosvasic/go/bin/lumen stdio` (cwd-dependent) | `pi mcp list` → only `ory-lumen: connected` |
+| **Pi** | `.pi/mcp.json` (project) | **absent**; only a user-scope `ory-lumen` → `/home/USER/go/bin/lumen stdio` (cwd-dependent) | `pi mcp list` → only `ory-lumen: connected` |
 | **OpenCode** | `opencode.json` (project) | **absent**; 22 user-scope servers, none of them codegraph/lumen | `python3` dump of `~/.config/opencode/opencode.json` |
 | **Any platform** | hook / rule enforcing tier order | **absent** — `grep -rl "codegraph\|lumen" scripts/hooks/ .claude/ .pi/ .opencode/` → **zero** matches; `AGENTS.md`/`CLAUDE.md` carry only the anchor *summaries*, never an instruction to prefer the tools | see `docs/guides/TIERED_CODE_RETRIEVAL_POLICY.md` §3 |
 | Index | `.codegraph/codegraph.db` | **present and current**: 726 files / 17 876 nodes, `index_state=complete`, `indexed_at_commit` == HEAD; indexes exactly the 726 tracked `.py/.go/.yaml/.js/.ts` files (the 53 `.toml` are not code) | `sqlite3 … select count(*) from files` |

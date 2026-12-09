@@ -468,7 +468,7 @@ mechanical, and batch well (one harness change often kills several).
 ## 9. Reproduction commands
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 
 # The number this inventory answers to (546, not 549)
 sqlite3 docs/workable_items.db "select count(*) from items
@@ -511,7 +511,7 @@ for cmd in ["rm -rf /home",                                   # control: must bl
     p=subprocess.run(['python3','scripts/hooks/guard-destructive-paths.py'],
         input=json.dumps({"hook_event_name":"PreToolUse","tool_name":"Bash",
                           "tool_input":{"command":cmd},
-                          "cwd":"/home/milosvasic/Projects/constitution"}),
+                          "cwd":"/home/USER/Projects/constitution"}),
         capture_output=True,text=True)
     print(p.returncode, cmd[:40])
 PY

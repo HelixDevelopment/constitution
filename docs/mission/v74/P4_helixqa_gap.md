@@ -68,7 +68,7 @@ So the gap was an **INCORPORATION** gap, not a missing/private upstream — exac
 
 ```text
 $ git submodule add git@github.com:HelixDevelopment/HelixQA.git submodules/helixqa
-Cloning into '/home/milosvasic/Projects/constitution/submodules/helixqa'...
+Cloning into '/home/USER/Projects/constitution/submodules/helixqa'...
 ---EXIT:0
 $ git ls-files -s submodules/helixqa
 160000 618b8b4dc1f4f3cc1198d649c72364ef848caeb6 0	submodules/helixqa
@@ -223,9 +223,9 @@ Because the submodule lives at `submodules/helixqa`, those `../<name>` paths res
 
 ```text
 $ cd submodules/helixqa && go build ./...
-cmd/helixqa/main.go:31:2: digital.vasic.challenges@v0.0.0 (replaced by ../challenges): reading ../challenges/go.mod: open /home/milosvasic/Projects/constitution/submodules/challenges/go.mod: no such file or directory
-pkg/autonomous/playwright_executor.go:13:2: digital.vasic.challenges@v0.0.0 (replaced by ../challenges): reading ../challenges/go.mod: open /home/milosvasic/Projects/constitution/submodules/challenges/go.mod: no such file or directory
-pkg/autonomous/coordinator.go:15:2: digital.vasic.challenges@v0.0.0 (replaced by ../challenges): reading ../challenges/go.mod: open /home/milosvasic/Projects/constitution/submodules/challenges/go.mod: no such file or directory
+cmd/helixqa/main.go:31:2: digital.vasic.challenges@v0.0.0 (replaced by ../challenges): reading ../challenges/go.mod: open /home/USER/Projects/constitution/submodules/challenges/go.mod: no such file or directory
+pkg/autonomous/playwright_executor.go:13:2: digital.vasic.challenges@v0.0.0 (replaced by ../challenges): reading ../challenges/go.mod: open /home/USER/Projects/constitution/submodules/challenges/go.mod: no such file or directory
+pkg/autonomous/coordinator.go:15:2: digital.vasic.challenges@v0.0.0 (replaced by ../challenges): reading ../challenges/go.mod: open /home/USER/Projects/constitution/submodules/challenges/go.mod: no such file or directory
 … 68 error lines in total, ALL naming ../challenges
 ---EXIT:1
 ```

@@ -60,7 +60,7 @@ A new version must be tested before it is added to `MDIT_TESTED`. The test is a 
 
 ## The second reader
 
-pandoc 3.11 (`/home/milosvasic/.local/bin/pandoc`, `-f commonmark` and `-f gfm`) renders
+pandoc 3.11 (`/home/USER/.local/bin/pandoc`, `-f commonmark` and `-f gfm`) renders
 every body the checker accepts, in `tests/release/pvl_blockstate.py` and
 `tests/release/pvl_lineend.py`. pandoc drops a lone CR, so it is blind to that member. A
 control needle proves the blindness, and bodies with a lone CR are judged by markdown-it-py

@@ -32,7 +32,7 @@ The SpecKit toolchain is **verified consistent and ready**: `specify` 1.0.7.dev0
 Every number below came from a live probe on this checkout at HEAD `59b50c778961f25ea44ec5d4e7ce68f6b5ec415f` (branch `main`, 1 untracked file `config/full_suite_mutation_cursor.json`), not from a document and not from memory. Nothing was written except this file.
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 
 specify --version                                  # 1.0.7.dev0
 specify check                                      # exit 0 ("Specify CLI is ready to use!")
@@ -307,7 +307,7 @@ The skill names above are the directories actually present in `.claude/skills` (
 ### Route B — CLI + scripts (harness-agnostic; **verified** for numbers, schemas and failure modes)
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 
 # ── 0. prove the toolchain (cheap; do it before anything writes)
 specify check                       # exit 0 = ready

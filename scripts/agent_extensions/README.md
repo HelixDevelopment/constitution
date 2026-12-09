@@ -103,7 +103,7 @@ which reads like an absent dependency. The measurement says otherwise:
 | --- | --- |
 | `pi list` | package registered, resolving to `~/.pi/agent/npm/node_modules/@henryqw/pi-codegraph` (v0.10.0) |
 | `codegraph --version` via Pi's own `execCommand` | `code=0 killed=false`, 164 ms, stdout `1.6.4` |
-| `codegraph` resolution on Pi's PATH | `/home/milosvasic/.local/bin/codegraph` -> `@colbymchenry/codegraph/npm-shim.js` |
+| `codegraph` resolution on Pi's PATH | `/home/USER/.local/bin/codegraph` -> `@colbymchenry/codegraph/npm-shim.js` |
 | 20-way concurrent burst of that call | 0 failures, max 561 ms |
 
 The warning is the extension's 10 s version probe being killed during a cold

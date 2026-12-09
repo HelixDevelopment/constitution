@@ -32,7 +32,7 @@ scaffold's PASS verdict, which is stated rather than faked.
 ## 2. Transcript shape — inspected before mass-parsing
 
 Measured on one file (`2026-12-03T11-59-02-819Z_01a23bc5-….jsonl`, 38 lines) before any bulk parse, then over all 75
-files in `~/.pi/agent/sessions/--home-milosvasic-Projects-constitution--/`:
+files in `~/.pi/agent/sessions/--home-USER-Projects-constitution--/`:
 
 - One JSON object per line; session format version 3.
 - `type` counts over all 75 files: `message` 16326, `custom_message` 779, `custom` 209, `thinking_level_change` 136,
@@ -61,7 +61,7 @@ Source legend: `01a20fee:NNN` / `01a23b90:NNN` = line NNN of that session's JSON
 
 | Source | Result |
 | --- | --- |
-| Pi transcripts, `--home-milosvasic-Projects-constitution--` | 75 files / 331 user turns → 254 operator-range → 57 distinct requirements. Fully extracted |
+| Pi transcripts, `--home-USER-Projects-constitution--` | 75 files / 331 user turns → 254 operator-range → 57 distinct requirements. Fully extracted |
 | `git log --all` | used for **evidence** (fix commits), not as a requirement source — commit messages here are agent-authored |
 | `docs/requests/history.md` | present; itself a **reconstruction** written 2026-12-05 (no `UserPromptSubmit` capture existed before then) |
 | `docs/requests/constitution_requests.md` | present, consumer-side backlog |

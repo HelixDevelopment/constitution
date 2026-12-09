@@ -46,7 +46,7 @@ The same DB, the same binary, two working directories — opposite verdicts:
 
 | cwd | verdict | exit |
 | --- | --- | --- |
-| `/home/milosvasic/Projects/constitution` (the DB's own tree) | `validate: OK — 616 items, all invariants satisfied` | 0 |
+| `/home/USER/Projects/constitution` (the DB's own tree) | `validate: OK — 616 items, all invariants satisfied` | 0 |
 | `/mnt/DATA1TB/projects/llm_catalog` (the consumer) | `validate: 173 violation(s):` | 1 |
 
 All 173 are the same class, and the message names the cause itself:

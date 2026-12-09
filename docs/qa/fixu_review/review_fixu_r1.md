@@ -35,7 +35,7 @@
 | Subject | `S/scratchpad/fixu/fixu.bundle` |
 | Bundle check | sha256 `875d64c5d4ccec75c6a104d25fc8c300f4acc085188f3bee74774336a0a82bbe` (match); head `270e4867deb171d3ae67a03fbe45a2d5528e3da3` (match); `git rev-list --count bdc3ac43..HEAD` = 12 (match) |
 | Clones | `S/scratchpad/rvx/constitution` (head), `rvb/constitution` (base bdc3ac43), `rvm/constitution` and `rvtmp/*` (mutants). Live checkout not touched, nothing pushed. All four are retired with `safe_rm_rf` after the last run; `rvev/` (evidence) and `rvscripts/` (reviewer scripts) are kept |
-| Evidence | `S/scratchpad/rvev/` (paths below are relative to it). `S` = `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46` |
+| Evidence | `S/scratchpad/rvev/` (paths below are relative to it). `S` = `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46` |
 | Host | `/bin/sh` is dash; GNU grep 3.12 in child shells (the interactive harness `grep` function, which routes to ugrep, is not exported to child shells, checked) |
 
 ## Verdicts

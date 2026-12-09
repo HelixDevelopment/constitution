@@ -40,7 +40,7 @@ Anchors in scope: §11.4.44 / §11.4.45 / §11.4.53 / §11.4.56 / §11.4.57 / §
 | `NOT-RUN` | no seam exists, or it was not executed. Never recorded as PASS |
 
 Measurement window: `2026-12-06T10:35Z`–`10:53Z`. Host: this clone,
-`/home/milosvasic/Projects/constitution`, HEAD `6880453a` at start.
+`/home/USER/Projects/constitution`, HEAD `6880453a` at start.
 
 **Concurrency disclosure (§11.4.6).** Another track wrote into this same clone while
 this run was in flight. Measured, not inferred: `docs/Fixed.md` gained a `CON-037`

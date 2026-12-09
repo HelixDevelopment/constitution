@@ -32,7 +32,7 @@
 
 ## 1. Setup and integrity
 
-All paths below are under `R=/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r5.FRc3WD` (it is also recorded in `scratchpad/.rv046r5_root`).
+All paths below are under `R=/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv046r5.FRc3WD` (it is also recorded in `scratchpad/.rv046r5_root`).
 - `R/repo` is a clone of the bundle at vehicle/con046. It holds my untracked harness copies in `scripts/gates/rv_*.sh`.
 - `R/repo_static` is a clean clone used for the static gates.
 - `R/r4/gate_r4.sh` is the round-4 gate, taken from 93de0fe.

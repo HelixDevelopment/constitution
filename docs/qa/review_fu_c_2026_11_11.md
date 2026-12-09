@@ -20,7 +20,7 @@
 Reviewer: a fresh independent subagent, not the author (§11.4.142 / §11.4.209 / §11.4.194(6)). Model: Opus 5.5, as the harness reports it. Effort: not reported to me, so I cannot verify it (§11.4.231(F.2)).
 
 How I worked: I cloned `git@github.com:HelixDevelopment/constitution.git` (origin/main = fc57ad0c) into
-`/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_fu_c/constitution`,
+`/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rev_fu_c/constitution`,
 fetched the bundle as branch `fu_c` and used detached worktrees for the RED run and the mutant runs. Both worktrees are now removed. Nothing was pushed, committed upstream or tagged. In the live checkout I only ran `git remote -v`. The host was busy with other agents' mutation runs; I left those alone.
 
 ## Overall verdict: GO-with-follow-ups

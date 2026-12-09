@@ -183,9 +183,9 @@ group, then re-run the gate (§9). Nothing here is applied by an agent.
 
 ```bash
 # llmctl-vision — point the profile at the local vision GGUF, exactly as llmctl-vision-pro does
-sed -i "s|^CMA_PROVIDER_MODEL=.*|CMA_PROVIDER_MODEL='/home/milosvasic/.local/share/llmctl/models/vision-pro/gemma-3-12b-it-Q4_K_M.gguf'|" \
+sed -i "s|^CMA_PROVIDER_MODEL=.*|CMA_PROVIDER_MODEL='/home/USER/.local/share/llmctl/models/vision-pro/gemma-3-12b-it-Q4_K_M.gguf'|" \
   "$HOME/.local/share/claude-multi-account/providers/llmctl-vision.env"
-sed -i "s|^CMA_PROVIDER_FAST_MODEL=.*|CMA_PROVIDER_FAST_MODEL='/home/milosvasic/.local/share/llmctl/models/vision-pro/gemma-3-12b-it-Q4_K_M.gguf'|" \
+sed -i "s|^CMA_PROVIDER_FAST_MODEL=.*|CMA_PROVIDER_FAST_MODEL='/home/USER/.local/share/llmctl/models/vision-pro/gemma-3-12b-it-Q4_K_M.gguf'|" \
   "$HOME/.local/share/claude-multi-account/providers/llmctl-vision.env"
 
 # opencode-zen1 — claude-fable-5 -> deepseek-v4-flash ($0.09/$0.18 per M, the cheap reference)

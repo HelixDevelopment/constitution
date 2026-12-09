@@ -6,7 +6,7 @@
 | Created | 2026-12-03 |
 | Last modified | 2026-12-03T00:00:00Z |
 | Status | active |
-| Repo | `/home/milosvasic/Projects/constitution` |
+| Repo | `/home/USER/Projects/constitution` |
 | HEAD at investigation | `f489be50f2d6585251f9d686b383c896c8200bce` |
 | HEAD at re-verification | `c1b82eac` (a parallel worker committed during the investigation; every core claim below re-confirmed identical at this HEAD) |
 | Investigation mode | read-only (no commit, no fix applied, no force-push) |
@@ -80,11 +80,11 @@ Consequence — the two runs audit **materially different fleets**:
 
 ```
 $ bash scripts/gates/cm_covenant_114_167_propagation.sh | tail -2
-CM-COVENANT-114-167-PROPAGATION: 4 PRESENT, 43 POINTER-INHERITANCE-SKIP, 51 MISSING (anchor 11.4.167) under /home/milosvasic/Projects/constitution
+CM-COVENANT-114-167-PROPAGATION: 4 PRESENT, 43 POINTER-INHERITANCE-SKIP, 51 MISSING (anchor 11.4.167) under /home/USER/Projects/constitution
 ❌ CM-COVENANT-114-167-PROPAGATION: FAIL — 51 owned carrier(s) missing §11.4.167 anchor
 
 $ bash scripts/gates/cm_covenant_114_231_propagation.sh | tail -2
-CM-COVENANT-114-231-PROPAGATION: 4 single-block-PRESENT, 43 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.231) under /home/milosvasic/Projects/constitution
+CM-COVENANT-114-231-PROPAGATION: 4 single-block-PRESENT, 43 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.231) under /home/USER/Projects/constitution
 ✅ CM-COVENANT-114-231-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.231 block
 ```
 
@@ -261,7 +261,7 @@ schedule: adopt the correct instrument first, then satisfy it.
 ## Reproduction (verbatim commands, all read-only)
 
 ```bash
-cd /home/milosvasic/Projects/constitution
+cd /home/USER/Projects/constitution
 
 # 1. The two gates named in the brief
 bash scripts/gates/cm_covenant_114_231_propagation.sh; echo "EXIT=$?"   # PASS,  EXIT=0

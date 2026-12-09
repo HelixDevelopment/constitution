@@ -30,7 +30,7 @@
 
 Phase: P7 LIVE (see `docs/mission/v74/MISSION.md`)
 Subject repository: `/mnt/DATA1TB/projects/llm_catalog` @ `c6f9223`
-Constitution checkout of record: `/home/milosvasic/Projects/constitution` @ `3be2181c`
+Constitution checkout of record: `/home/USER/Projects/constitution` @ `3be2181c`
 Author: worker subagent (P7 prep pass)
 Status: PREPARATION ONLY — **no git state in `llm_catalog` was modified by this pass**
 
@@ -199,7 +199,7 @@ integration is a local-only artifact. This is the true content of the P0 blocker
 ### Gap B — the hub pin is 94 commits stale
 
 Measured against the constitution checkout of record
-`/home/milosvasic/Projects/constitution`:
+`/home/USER/Projects/constitution`:
 
 - Pin in `llm_catalog` index: `52248269f22d` = `helixconstitution-v73.8-278-g52248269f`
 - Hub `github/main`: `8c65c8c5a879dd2f8c0f57492dd236838b1d27dc`

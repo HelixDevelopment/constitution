@@ -30,7 +30,7 @@
 
 ## 1. Setup and integrity
 
-- I cloned into my own scratch directory (`.../74ce2b36-.../scratchpad/rv8/base` and the worktree `rv8/head` at eca2f4f1). I fetched the prerequisite 2e8cfb90 read-only from the GitHub mirror, and its tip there is 2e8cfb90. Nothing was pushed or tagged, and `/home/milosvasic/Projects/constitution` was not touched.
+- I cloned into my own scratch directory (`.../74ce2b36-.../scratchpad/rv8/base` and the worktree `rv8/head` at eca2f4f1). I fetched the prerequisite 2e8cfb90 read-only from the GitHub mirror, and its tip there is 2e8cfb90. Nothing was pushed or tagged, and `/home/USER/Projects/constitution` was not touched.
 - `docs/qa/con046_review/r8_runs/SHA256SUMS`: every entry OK.
 - The author's runs 1-3 on 5834ce3d each report `mutants: 408 (killed 377, survived 0, equivalent-with-proof 30, inconclusive 0)` with lint findings 0. Commits 5834ce3d..eca2f4f1 change only docs, run evidence and the tracker db.
 - Host facts: git 2.53.0. The default `date` is uutils coreutils 0.8.0 (`/usr/bin/date -> ../lib/cargo/bin/coreutils/date`). GNU date 9.7 is at `/usr/bin/gnudate`.
@@ -116,7 +116,7 @@ The overall verdict is **NO-GO**, because important source-defect findings sit o
 
 ## 8. Evidence (sha256)
 
-All paths are under `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rv8/`.
+All paths are under `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/74ce2b36-bc1b-48fc-b31c-c523fed7b15e/scratchpad/rv8/`.
 
 | File | sha256 |
 | --- | --- |

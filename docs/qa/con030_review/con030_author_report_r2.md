@@ -17,12 +17,12 @@
 
 | Field | Value |
 | --- | --- |
-| Vehicle | vehicle/con030 head fc7e114f7f3441f9728c7daa2d25083623b3638f (clone /home/milosvasic/.cache/claude-tmp/con030v.xJXMAR/c) |
+| Vehicle | vehicle/con030 head fc7e114f7f3441f9728c7daa2d25083623b3638f (clone /home/USER/.cache/claude-tmp/con030v.xJXMAR/c) |
 | Base | origin/main ecfe432 (census-safe landed), merged into the vehicle (11c3c3d); main is an ancestor, so the landing can be fast-forward |
-| Bundle | /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/con030_r2.bundle, range origin/main..vehicle/con030 (7 commits), `git bundle verify` okay, sha256 2f4f0c2b8b5abc24864652b37d4958442db8498b37db8b4f98b3aacda9e16d71 |
+| Bundle | /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/con030_r2.bundle, range origin/main..vehicle/con030 (7 commits), `git bundle verify` okay, sha256 2f4f0c2b8b5abc24864652b37d4958442db8498b37db8b4f98b3aacda9e16d71 |
 | Author | subagent on Opus 5.5 (effort cannot be set or read on this dispatch path, so none is claimed, section 11.4.231(F.2)) |
 | Pushed | no |
-| Evidence root | /home/milosvasic/.cache/claude-tmp/c30r2.eVpCZG (fresh HOME and TMPDIR; logs under `logs/`) |
+| Evidence root | /home/USER/.cache/claude-tmp/c30r2.eVpCZG (fresh HOME and TMPDIR; logs under `logs/`) |
 | Independent review | owed (section 11.4.142 / 11.4.209); this is round 2 of at most 5 |
 
 ## Commits (origin/main..vehicle)
@@ -91,4 +91,4 @@ Mutation coverage: 19 mutants were run (M30a-M30n, RA, RB, RF, R2, I1), and all 
 
 ## Real repository
 
-Only read-only commands ran against /home/milosvasic/Projects/constitution (submodule status, ls-files, config, `--verify-manifest`). Its porcelain count flickered between 0 and 1 during the session from another agent's activity. It was 0 at the last check. None of my commands write there.
+Only read-only commands ran against /home/USER/Projects/constitution (submodule status, ls-files, config, `--verify-manifest`). Its porcelain count flickered between 0 and 1 during the session from another agent's activity. It was 0 at the last check. None of my commands write there.

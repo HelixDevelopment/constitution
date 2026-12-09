@@ -19,7 +19,7 @@
 | Field | Value |
 | --- | --- |
 | Item | CON-030 (full-suite runner), round 6; vehicle items CON-070, CON-192..CON-195 |
-| Bundle | `con030_r6/con030_r6.bundle`, sha256 3d04d890434214837fc7fd3c0af225bd942ab4d79b00e5ab52454ede38e6e3d4 (checked); `git bundle verify` OK once the prerequisite 64ac151d was fetched from the github remote (it was not in /home/milosvasic/Projects/constitution); head 10ad4e05bcb20ce1767ba66635b546aebcb35df9, 27 commits over main 64ac151d (ancestor checked) |
+| Bundle | `con030_r6/con030_r6.bundle`, sha256 3d04d890434214837fc7fd3c0af225bd942ab4d79b00e5ab52454ede38e6e3d4 (checked); `git bundle verify` OK once the prerequisite 64ac151d was fetched from the github remote (it was not in /home/USER/Projects/constitution); head 10ad4e05bcb20ce1767ba66635b546aebcb35df9, 27 commits over main 64ac151d (ancestor checked) |
 | Round | 6, past R_max under the standing operator decision recorded in CON-030 ("Keep running rounds until GO is reached!") |
 | Reviewer | a fresh independent subagent running on Opus 5.5 (claude-opus-5-5), not the author. The dispatch path does not report effort to me, so I claim no effort level (section 11.4.231(F.2)) |
 | Sandbox | `74ce2b36-.../scratchpad/rev_con030_r6/` (clone in `constitution/`), git isolated with `GIT_CONFIG_GLOBAL=<sandbox>/home/gitconfig GIT_CONFIG_NOSYSTEM=1`, `TMPDIR` inside the sandbox. HOME not reassigned. Nothing pushed, nothing outside the sandbox changed. No process I did not start was touched |

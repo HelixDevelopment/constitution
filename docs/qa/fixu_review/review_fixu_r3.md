@@ -37,7 +37,7 @@
 | Prior review | `S/review_fixu2.md` (F099-2 important, F099-3 minor) |
 | Evidence dir | `S/rev_fixu3/ev/` (kept); reviewer scripts `S/rev_fixu3/scripts/` (kept) |
 
-`S` = `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad`
+`S` = `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad`
 
 ## 1. Verdict
 

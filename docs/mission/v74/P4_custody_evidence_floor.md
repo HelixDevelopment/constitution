@@ -97,7 +97,7 @@ this session and the result it printed:
 
 | Item | Measured blocker |
 | --- | --- |
-| CON-096 | `sh scripts/multitrack/test_multitrack_supervisor_wiring.sh` exits **77**: "the RB-05 mock claude is not reachable (no outer project root above /home/milosvasic/Projects/constitution, no MT_TEST_MOCK_CLAUDE)" — the consumer fixture `scripts/multitrack/rb05_fixtures/mock_claude.sh` does not exist in this repository, and §11.4.289(B) forbids a double-served PASS as evidence outside unit tests |
+| CON-096 | `sh scripts/multitrack/test_multitrack_supervisor_wiring.sh` exits **77**: "the RB-05 mock claude is not reachable (no outer project root above /home/USER/Projects/constitution, no MT_TEST_MOCK_CLAUDE)" — the consumer fixture `scripts/multitrack/rb05_fixtures/mock_claude.sh` does not exist in this repository, and §11.4.289(B) forbids a double-served PASS as evidence outside unit tests |
 | CON-009 | `bash scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh` prints `SUMMARY pass=112 fail=1` and exits **1** after **3m03s**; a guard asserting GREEN cannot pass at HEAD, and one pair is 4 runs (about 15 minutes) |
 | CON-436 | its existing guard `con436_fetched_ref_collision_live.sh` exits **2**: "FAIL L2: SKIPPED-INSTRUMENT-BLIND — no gitleaks channel is available on this host" |
 | CON-313 | the schema gap recorded above: its guard is a Go test at mode 644 and the schema requires an executable `guard_path` |

@@ -29,8 +29,8 @@
 | Reviewer | independent subagent, Claude Opus 5.5 (claude-opus-5-5); effort not settable or readable on this dispatch path, so no effort is claimed (11.4.231(F.2)) |
 | Date | 2026-11-05 |
 | Round | 2 of R_max 5 (11.4.276(G)) |
-| Under review | bundle /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/census_safe_r2.bundle, head bc788b77569dc4f54a75dc9fd97696b5b23ee503 (fix commit bc788b7 on merge 2f04959 of main feacc50); bundle verifies, one head, prerequisite cb31e32 |
-| Mode | read-only; all runs in throwaway clones under /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC (`c` = head, `m` = head merged with main 8e496db), HOME and TMPDIR set to fresh mktemp dirs |
+| Under review | bundle /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/census_safe_r2.bundle, head bc788b77569dc4f54a75dc9fd97696b5b23ee503 (fix commit bc788b7 on merge 2f04959 of main feacc50); bundle verifies, one head, prerequisite cb31e32 |
+| Mode | read-only; all runs in throwaway clones under /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC (`c` = head, `m` = head merged with main 8e496db), HOME and TMPDIR set to fresh mktemp dirs |
 | Verdict | **NO-GO** (one important source-defect on the proof-of-batch surface: a reviewer mutation of the F1 fix survives the proving guard; the remedy is test-only, four cases, already drafted and measured) |
 
 ## 1. What was run (this session)
@@ -91,7 +91,7 @@ go quiet: the round-1 fail-open regression returns for `local`, `export`, `decla
 
 Related, minor (recorded here, not separately): RN7 (`\+?=` -> `=`) also survives; `P+='env | keys'; sed -n 1p f` then `jq -n "$P"` goes quiet (main fires it).
 
-Remedy (verified direction, not a reviewed fix): four `fire` cases, drafted at /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC/addcases/t.sh (the head's test file plus G6..G9):
+Remedy (verified direction, not a reviewed fix): four `fire` cases, drafted at /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC/addcases/t.sh (the head's test file plus G6..G9):
 
 ```
 case_ G6 fire "local P=...; awk on the assignment line"      # f() {\n  local P='env | keys'; awk 1 f\n  jq -n "$P"\n}
@@ -156,11 +156,11 @@ F5, F6, F7, N2 and the two author-admitted shapes (R2 `"${JQ:-jq}" -n '$ENV' | s
 | RM8 (round 1) | no word boundary after `_INTERP` | jq-region | killed by W1 |
 | RM14 (round 1) | any word before `>FILE` is a file writer | jq-region | killed by W2 |
 
-Mutant sources: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC/mutants (mk.py, mk2.py; each mutant tree has its census and output).
+Mutant sources: /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC/mutants (mk.py, mk2.py; each mutant tree has its census and output).
 
 ## 5. Probe matrix (47 shapes, real census CLI, every census rc 0)
 
-Round-1 probes (probe.sh..probe4.sh in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvcs.b2JY) and the new probe5.sh (/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC/probes/probe5.sh), each takes a census path and a sandbox dir.
+Round-1 probes (probe.sh..probe4.sh in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvcs.b2JY) and the new probe5.sh (/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rv2.DsqC/probes/probe5.sh), each takes a census path and a sandbox dir.
 
 - Fire on main, quiet on head: **none** of the 47 (no false-negative regression against main).
 - Fire on head, quiet on main: R7, R12, K1, FN10 (intended widening) and FP1..FP4 (N2).
@@ -177,7 +177,7 @@ Recommendation. Do not grow this vehicle into the rewrite: its scope (CON-015/01
 
 ## 7. CON-047 evidence, commit 94a1d28
 
-94a1d28 (`fix(gates): env census CON-017 disowns a program only when the whole class is proven non-jq ...`, parent d1b3b9b) is the second, NO-GO'd CON-017 rewrite: +212/-32 in gate_env_census.py and +402 lines of jq-region cases. It lives on branch fix/con017-class of /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/c017.upI4/c, a `--shared` clone whose objects come from /home/milosvasic/.cache/claude-tmp/tmp.EP8YhTHVJ2/c/.git/objects (alternates). It is **not** in census_safe_r2.bundle and **not** on any upstream. CON-047's text, which lands with this vehicle into docs/Issues.md, points at those scratch paths. Before landing: `git bundle create` the branch (or push it to a wip ref, no force) to a durable place and cite that place in CON-047 (11.4.197, 11.4.215). The author report acknowledges this but did not do it.
+94a1d28 (`fix(gates): env census CON-017 disowns a program only when the whole class is proven non-jq ...`, parent d1b3b9b) is the second, NO-GO'd CON-017 rewrite: +212/-32 in gate_env_census.py and +402 lines of jq-region cases. It lives on branch fix/con017-class of /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/c017.upI4/c, a `--shared` clone whose objects come from /home/USER/.cache/claude-tmp/tmp.EP8YhTHVJ2/c/.git/objects (alternates). It is **not** in census_safe_r2.bundle and **not** on any upstream. CON-047's text, which lands with this vehicle into docs/Issues.md, points at those scratch paths. Before landing: `git bundle create` the branch (or push it to a wip ref, no force) to a durable place and cite that place in CON-047 (11.4.197, 11.4.215). The author report acknowledges this but did not do it.
 
 ## 8. Merge with main 8e496db
 

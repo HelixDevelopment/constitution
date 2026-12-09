@@ -92,7 +92,7 @@ Two declaration facts this exposes:
   decision, not a measurement** (§11.4.66) — UNCONFIRMED. The hub's own `helix-deps.yaml` declares only
   `helixqa`; HelixQA's declares the HelixDevelopment form.
 - **Clean flat adds, no nesting hazard.** Each of the six has **no `.gitmodules`** and (measured from the
-  sibling reference copies at `/home/milosvasic/Projects/vasic/submodules/*`) no own-org nests, so
+  sibling reference copies at `/home/USER/Projects/vasic/submodules/*`) no own-org nests, so
   adding them satisfies §11.4.28(C) / `CM-HUB-ENGINE-NO-OWNORG-NESTING`. Each also **already carries a
   tracked `helix-deps.yaml`** and its own `upstreams/` + `install_upstreams.sh`, so §11.4.31 and
   §11.4.36 are satisfiable per repo.
@@ -261,7 +261,7 @@ command -v helixqa || echo 'no helixqa binary'
   and is not claimed. Expect `go mod tidy`-class work.
 - **UNCONFIRMED — canonical org.** Four repos resolve under both `HelixDevelopment` and `vasic-digital`;
   the pin authority for each is a declaration decision (§11.4.66), not a measurement.
-- **Not a template**: the sibling copies at `/home/milosvasic/Projects/vasic/submodules/*` are **plain
+- **Not a template**: the sibling copies at `/home/USER/Projects/vasic/submodules/*` are **plain
   source copies with no `.git`** — they evidence directory naming and module paths only, never a
   gitlink/ref to record.
 - **Latent, unfixed here** — the `-mod=mod` build invocation (`§5`). Until it is fixed, any work that

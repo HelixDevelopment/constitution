@@ -780,17 +780,17 @@
 - bootstrap: precheck gate round-5 (severity floor, memory-capped lint, committed-verifier provenance) — LOCAL ONLY pending independent review (`bc0953ecd7`)
 - Merge main ef18fea into vehicle/con044 (`310f5818f1`)
 - Merge main (feacc50) into vehicle/census-safe (`2f04959d20`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/manifest-triage (`cae930ac80`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/manifest-triage (`beab658c7a`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/manifest-triage (`cae930ac80`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/manifest-triage (`beab658c7a`)
 - Merge remote-tracking branch 'origin/main' into vehicle/ownership-wave2 (`4501fe34a4`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/ownership-wave1 (`f4bcb263d5`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/ownership-wave1 (`f4bcb263d5`)
 - Auto-commit 1793873707538 (`790f1ce967`)
 - Auto-commit 1793873414905 (`724d818f69`)
 - Merge constitution main (5884da5) into vehicle/oracle-wave-b2; baseline re-written (total 77), llmctl bumped (`e98e121ce0`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/oracle-wave-b1 (`5884da5880`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/atm1220-followups (`e78e29409c`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/oracle-wave-a1 (`db73f5486a`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution (`a1d553a367`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/oracle-wave-b1 (`5884da5880`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/atm1220-followups (`e78e29409c`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/oracle-wave-a1 (`db73f5486a`)
+- Merge branch 'main' of /home/USER/Projects/constitution (`a1d553a367`)
 - Merge remote-tracking branch 'origin/main' into vehicle/oracle-wave-a1 (`8921ef4b10`)
 - Merge remote-tracking branch 'gitflic/main' (`aa0be2e46d`)
 - cascade: feat(states): land schema v8 reproduction and investigation states: constitution pin to 11.4.294/295, tracker migrated, row pages read DB detail columns, one-spelling consumer fix (host evidence only, PROVISIONAL-DONE) (`0fdae50e22`)
@@ -806,7 +806,7 @@
 - agent-label: round-4 review fixes - realpath-free canonicalisation (R4-1), strict/exact/prefix probes (R4-2..R4-4), docs (R4-5), branch_pattern HEAD check (R3-5) (`fd34b84bb0`)
 - fastcycle: extract the collect_baseline / select_sample / build_deploy_qa_events sources and tests from the HELD snapshot 4b13814 (`f77a785119`)
 - agent-label: round-3 gate probes and meta mutants R14-R16, X3-X7 (X4 keyed at declaration, X5 ancestor-of-real-home probe) (`12a2e00277`)
-- Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/agentlabel (`1fe98248bb`)
+- Merge branch 'main' of /home/USER/Projects/constitution into vehicle/agentlabel (`1fe98248bb`)
 - agent-label: fix round-3 review R3-1..R3-3,R3-6 (root and system-dir refusal, mutant killers X3-X7, residuals documented) (`0e6628efc8`)
 - agent-label: fix round-2 review findings R2-1..R2-7 (symlinked/empty-HOME refusal, prune safety, gate probes, wording) (`25791ffe63`)
 - fastcycle V4 round 15 (ATM-1220 r9, STRUCTURAL §11.4.276(E)): close the round-8 review -- lock home from the password database, the census closes the assignment/emptying CLASS, every reviewer mutant caught (`61ebc3186c`)
@@ -1492,11 +1492,11 @@
 | `ef18feadcb` | 2026-11-05 | fix(tests): make the cm_jev_detection env-override matrix case hermetic (CON-023, section 11.4.292) |
 | `a3f7527773` | 2026-11-05 | docs(gates): CON-044 document that the '# basis:' line is not enforced by the oracle gate, pin it with mutation tests (section 11.4.245, 11.4.6) |
 | `8afca2f070` | 2026-11-05 | feat(gates): CM-SUBMODULE-PIN-NOT-DOWNGRADED gate + pre-commit hook + paired mutation test (CON-046, section 11.4.288(D)) |
-| `cae930ac80` | 2026-11-05 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/manifest-triage |
+| `cae930ac80` | 2026-11-05 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/manifest-triage |
 | `feacc5073e` | 2026-11-05 | docs(continuation): rev 2, reboot resume point with unlanded wip branches (section 12.10, 11.4.131) |
 | `dbe1b65404` | 2026-11-05 | test(gates): closure N3-negative is an honest KNOWN-FAIL (exit 3) pinned to new tracker item CON-047; mutation test counts only closure rc 1 as a kill |
 | `c1ac3a1061` | 2026-11-05 | test(full-suite): manifest rows for the wiring-ledger tests (census 841); MANIFEST-OK |
-| `beab658c7a` | 2026-11-05 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/manifest-triage |
+| `beab658c7a` | 2026-11-05 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/manifest-triage |
 | `b5b367887b` | 2026-11-05 | test(install): fixture upstream HEAD is main regardless of REPO checkout branch |
 | `c73298af0f` | 2026-11-05 | fix(config): allowlist the fixed-case eval rows of the 11.4.294/295 anchor gates (indirect-mechanism, same reason as sibling rows) |
 | `2ddece9967` | 2026-11-05 | test(gates): census jq-region cases killing reviewer mutants M3/M4/M6/M9 (11.4.224) |
@@ -1505,7 +1505,7 @@
 | `96574e3623` | 2026-11-05 | feat(ownership): wave 2 - E01 installed-by-this-checkout fact, L03 wiring --inventory/--check, rollback preflight hardening, C01/C02 evidence |
 | `1a39038538` | 2026-11-05 | test(anchors): test_link_check line-number assertion no longer depends on path length (80-char slice failed under long TMPDIR) |
 | `cb31e32a1a` | 2026-11-05 | docs(tracker): register 13 owed follow-ups as workable items CON-034..CON-046 (section 11.4.202, 11.4.93) |
-| `f4bcb263d5` | 2026-11-05 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/ownership-wave1 |
+| `f4bcb263d5` | 2026-11-05 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/ownership-wave1 |
 | `bb0c856e07` | 2026-11-05 | test(full-suite): add 23 missing manifest rows (census 816->839), guide census synced; MANIFEST-OK |
 | `84084a2094` | 2026-11-05 | fix(submodules): restore containers pin to 5ea870a (auto-commit 724d818 regressed it to 22b4970, an ancestor; section 11.4.288(D)) |
 | `790f1ce967` | 2026-11-05 | Auto-commit 1793873707538 |
@@ -1515,13 +1515,13 @@
 | `2ad4d66a17` | 2026-11-05 | fix(extensions): ownership wave 1 review fixes F1-F5 (rollback unlinks only ours rows and is atomic, backup dir ignored, usage errors, mutant killers) |
 | `e98e121ce0` | 2026-11-05 | Merge constitution main (5884da5) into vehicle/oracle-wave-b2; baseline re-written (total 77), llmctl bumped |
 | `f2f8665b86` | 2026-11-05 | chore(oracle): wave b2 llmctl oracle annotations, baseline 269 -> 167 |
-| `5884da5880` | 2026-11-05 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/oracle-wave-b1 |
+| `5884da5880` | 2026-11-05 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/oracle-wave-b1 |
 | `547f086b6a` | 2026-11-05 | chore(submodules): bump llmctl to wave b1 follow-ups tip |
 | `a57e07a163` | 2026-11-05 | chore(oracle-ratchet): wave b1 llmctl annotations (269 -> 179; golden_runner 39->0, jevbench_adapter 34->0, golden_stats 30->13) (section 11.4.245) |
-| `e78e29409c` | 2026-11-05 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/atm1220-followups |
+| `e78e29409c` | 2026-11-05 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/atm1220-followups |
 | `006da9fa9d` | 2026-11-05 | chore(submodules): bump containers to merged oracle wave a1 tip |
-| `db73f5486a` | 2026-11-05 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/oracle-wave-a1 |
-| `a1d553a367` | 2026-11-05 | Merge branch 'main' of /home/milosvasic/Projects/constitution |
+| `db73f5486a` | 2026-11-05 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/oracle-wave-a1 |
+| `a1d553a367` | 2026-11-05 | Merge branch 'main' of /home/USER/Projects/constitution |
 | `d717fc6c5b` | 2026-11-05 | test(fastcycle): ATM-1220 follow-ups CON-009/011/013 -- rows killing reviewer mutants A,C,G,H,I, RW6/RW7 registered as r6 rows, census refuses BASH rebinding + injected-BASH test |
 | `ac4a6840ef` | 2026-11-05 | chore(oracle-ratchet): drop alias_e2e_test.py from baseline (2 -> 0 after probe_* rename; total 271 -> 269) (section 11.4.245) |
 | `8921ef4b10` | 2026-11-05 | Merge remote-tracking branch 'origin/main' into vehicle/oracle-wave-a1 |
@@ -1571,7 +1571,7 @@
 | `fd34b84bb0` | 2026-11-03 | agent-label: round-4 review fixes - realpath-free canonicalisation (R4-1), strict/exact/prefix probes (R4-2..R4-4), docs (R4-5), branch_pattern HEAD check (R3-5) |
 | `f77a785119` | 2026-11-03 | fastcycle: extract the collect_baseline / select_sample / build_deploy_qa_events sources and tests from the HELD snapshot 4b13814 |
 | `12a2e00277` | 2026-11-03 | agent-label: round-3 gate probes and meta mutants R14-R16, X3-X7 (X4 keyed at declaration, X5 ancestor-of-real-home probe) |
-| `1fe98248bb` | 2026-11-03 | Merge branch 'main' of /home/milosvasic/Projects/constitution into vehicle/agentlabel |
+| `1fe98248bb` | 2026-11-03 | Merge branch 'main' of /home/USER/Projects/constitution into vehicle/agentlabel |
 | `0e6628efc8` | 2026-11-03 | agent-label: fix round-3 review R3-1..R3-3,R3-6 (root and system-dir refusal, mutant killers X3-X7, residuals documented) |
 | `25791ffe63` | 2026-11-03 | agent-label: fix round-2 review findings R2-1..R2-7 (symlinked/empty-HOME refusal, prune safety, gate probes, wording) |
 | `61ebc3186c` | 2026-10-14 | fastcycle V4 round 15 (ATM-1220 r9, STRUCTURAL §11.4.276(E)): close the round-8 review -- lock home from the password database, the census closes the assignment/emptying CLASS, every reviewer mutant caught |

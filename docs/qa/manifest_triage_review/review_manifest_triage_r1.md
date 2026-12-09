@@ -19,8 +19,8 @@
 | Field | Value |
 | --- | --- |
 | Range | `main..vehicle/manifest-triage`, main `ecfe4325`, head `0313ffd3dbeea09b917218045880ee882c6db1a9` (14 commits) |
-| Bundle | `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/manifest_triage.bundle` |
-| Reviewer clone | `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvmt1.TmLMNC/constitution` (sandbox HOME and TMPDIR under `rvmt1.TmLMNC`) |
+| Bundle | `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/manifest_triage.bundle` |
+| Reviewer clone | `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvmt1.TmLMNC/constitution` (sandbox HOME and TMPDIR under `rvmt1.TmLMNC`) |
 | Substrate | Opus (claude-opus-5-5); reasoning effort is not reported to the agent on this dispatch path, so no effort is claimed (§11.4.231(F.2)) |
 | Not touched | the real checkout and the author's clone `~/.cache/claude-tmp/mt.b8Df3W` (r8 left running, not read) |
 | Landed | nothing |
@@ -99,7 +99,7 @@ Follow-up items to register (§11.4.276(G.2)): F3 (per-section skips), F13 (nine
 
 Under §11.4.292 these are leads to reproduce, not findings. Results from my own runs are labelled as mine; the rest come from the author and are UNCONFIRMED.
 
-I ran each of the author's 33 UNCONFIRMED fastcycle tests alone, in the reviewer clone, with its own shebang interpreter, a 240 s timeout and `nice -n 10`. Host load was about 40. Results: 11 rc 0, 19 rc 1, 2 rc 2, 1 rc 124 (timeout). One row per test, with rc, time and the first failing line, is in `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvmt1.TmLMNC/unconf_results.tsv`; full logs are in `rvmt1.TmLMNC/tmp/unc_<test>.log`. The 33 fall into the classes below (11 + 9 + 11 + 1 + 1). Each class is my reading of the first failing line, and only the cause marked "verified" was checked in the test source.
+I ran each of the author's 33 UNCONFIRMED fastcycle tests alone, in the reviewer clone, with its own shebang interpreter, a 240 s timeout and `nice -n 10`. Host load was about 40. Results: 11 rc 0, 19 rc 1, 2 rc 2, 1 rc 124 (timeout). One row per test, with rc, time and the first failing line, is in `/home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/rvmt1.TmLMNC/unconf_results.tsv`; full logs are in `rvmt1.TmLMNC/tmp/unc_<test>.log`. The 33 fall into the classes below (11 + 9 + 11 + 1 + 1). Each class is my reading of the first failing line, and only the cause marked "verified" was checked in the test source.
 
 **A. Consumer-layout dependence, not converted (9 tests).** These are the same class as the 24 converted tests, but they were left out of the conversion.
 - The control needle needs `specs/004-fast-dev-cycles/contracts/`, and canon has no `specs/`: `test_backstop_red.sh`, `test_flake_ledger_red.sh`, `test_mutation_reuse_red.sh`.

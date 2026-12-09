@@ -94,15 +94,15 @@ personal statusLine. Pass --force-statusline to wire it anyway, or wire it per u
 followed by a unified diff against `.claude/settings.json`, opening:
 
 ```
---- /home/milosvasic/Projects/constitution/.claude/settings.json (current)
-+++ /home/milosvasic/Projects/constitution/.claude/settings.json (after)
+--- /home/USER/Projects/constitution/.claude/settings.json (current)
++++ /home/USER/Projects/constitution/.claude/settings.json (after)
 @@ -5,11 +5,82 @@
 ```
 
 **Read the diff before you `--apply`.** On this checkout the diff shows the installer would also
 **rewrite** the existing `UserPromptSubmit` command from the portable
 `bash "$CLAUDE_PROJECT_DIR/scripts/label-sync/hooks/label-sync-prompt.sh"` form to an absolute
-`bash "/home/milosvasic/Projects/constitution/..."` form, and add the `SessionStart`, `SubagentStart`,
+`bash "/home/USER/Projects/constitution/..."` form, and add the `SessionStart`, `SubagentStart`,
 `SubagentStop`, `Stop` and `SessionEnd` entries. A dry run is the only way to see that substitution
 before it lands.
 
@@ -164,7 +164,7 @@ bash scripts/label-sync/labelctl.sh --bin-dir
 Executed, exit code **0**:
 
 ```
-/home/milosvasic/.cache/constitution-label-sync/bin-4862bbb1
+/home/USER/.cache/constitution-label-sync/bin-4862bbb1
 ```
 
 The build cache is keyed by a hash of the source tree, which is why the path is not a fixed name: a

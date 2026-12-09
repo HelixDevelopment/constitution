@@ -34,7 +34,7 @@ Where complaints and tracker records disagree, the gap IS the finding.
   9,754 at depth ≤2; the deeper ones are 6,113 `subagents/*.jsonl`
   (agent-channel), `wf_*` workflow transcripts (SDK channel), and `archive/`
   real sessions (notably the pre-multi-track atmosphere path
-  `-run-media-milosvasic-DATA4TB-Projects-Android-15`).
+  `-run-media-USER-DATA4TB-Projects-Android-15`).
 - Event schema (verified empirically on real lines, not assumed):
   one JSON event per line; operator-relevant events have `type=="user"`,
   `.message.role=="user"`, `.message.content` string (typed prompt) or array
