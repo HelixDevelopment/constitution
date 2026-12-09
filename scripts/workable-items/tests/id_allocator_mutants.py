@@ -482,7 +482,8 @@ MUTANTS = [
     ("R5-no-zip-PORTED", '    if data[:4] in (b"PK\\x03\\x04", b"PK\\x05\\x06") or _find_eocd(data) >= 0:', "    if False:",
      ["test_r5_compressed_containers_are_read"]),
     ("R5-no-pdf-PORTED", '    if b"%PDF-" in data[:1024]:', "    if False:",
-     ["test_r5_pdf_flate_stream_is_read"]),
+     ["test_r5_pdf_flate_stream_is_read", "test_r6_pdf_image_filter_is_not_unreadable",
+      "test_r6_damaged_streams_are_unknown_decoded_part_kept"]),
     ("R5-7z-is-empty-PORTED", '            raise _Partial(b"", f"{name}: no reader for this format")',
      "            return iter(())",
      ["test_r5_unsupported_archive_is_partial"]),
@@ -639,10 +640,10 @@ MUTANTS = [
     ("R6-eocd-anywhere", "        if p + 22 <= len(data) and p + 22 + int.from_bytes(data[p + 20:p + 22], \"little\") == len(data):",
      "        if False:",
      ["test_r6_container_inside_a_wrapper_is_read"]),
-    ("R6-endstream-read-as-stream",
-     '_PDF_STREAM = re.compile(rb"(?<![A-Za-z])stream\\r?\\n")',
-     '_PDF_STREAM = re.compile(rb"stream\\r?\\n")',
-     ["test_r6_valid_multi_stream_pdf_is_not_unreadable", "test_r6_decoder_branch_census"]),
+    # R6-endstream-read-as-stream (drop the lookbehind of _PDF_STREAM) is EQUIVALENT and not listed:
+    # the text before an "endstream" match always ends in "end", so the dictionary-adjacency check
+    # (`dct.rstrip().endswith(b">>")`) already rejects it, and vice versa. Removing BOTH checks is
+    # the defect of the revision-6 draft; it is RED in r6_pdf_redgreen.log (evidence directory).
     ("R6-wide-views-eager",
      '        for enc, off in _WIDE:\n'
      '            n = (len(data) - off) // (4 if enc.startswith("utf-32") else 2)\n'

@@ -74,8 +74,10 @@ Found during revision 6 (not in review round 5): the PDF stream keyword also mat
 reading its first stream. Tests that assert USED did not see it (the id is found before the
 error); the decoder-branch census did. Fixed (`(?<![A-Za-z])stream` and a stream must follow its
 dictionary); RED on the draft and GREEN on the fix in `r6_pdf_redgreen.log`; new test
-`test_r6_valid_multi_stream_pdf_is_not_unreadable` asserts a FREE control; mutant
-`R6-endstream-read-as-stream`.
+`test_r6_valid_multi_stream_pdf_is_not_unreadable` asserts a FREE control. Each of the two
+checks alone closes the defect (the text before an `endstream` match always ends in `end`, so the
+dictionary-adjacency check rejects it), so a mutant removing either one is equivalent and is not
+listed; removing both is the draft, which is RED.
 
 ## Decoder-branch census
 
@@ -104,7 +106,28 @@ Evidence: `/mnt/DATA7TB/claude-tmp/r6-idalloc/out/` (not in the repository), sha
 
 ## RED and GREEN
 
-PENDING: not yet run or not yet recorded for this commit (UNCONFIRMED).
+GREEN: the whole suite (132 tests) at commit f64a7f13, from a `git archive` copy, under
+`bwrap --unshare-net --clearenv` (HOME unset, no network), `nice -n 10`, run twice: 132 ok,
+0 failed, both runs; outcome hash (sorted test name and result) identical,
+14e2a08a...5a6f. The first two runs at c6b05dab failed one test twice with an identical hash
+(54d097fe...e748): `test_r6_views_are_lazy`, whose 3x bound did not hold on random bytes (the
+quoted-printable and markup transforms fire) and did not separate lazy from eager views; the test
+was corrected (data no transform fires on, bound 3.5x: lazy measured 2.6x, eager 4.8x) and the
+eager mutant `R6-wide-views-eager` added.
+
+RED: the Round6 tests against revision 5 (`git show 25a3ad53`, `ID_ALLOCATOR=`), same sandbox:
+26 failures and 3 errors over the O1, O2, O3, O5 and O6 tests (each wide BE id before a
+character above U+00FF, every wrapper and transfer encoding, every PDF stream case, the budget
+and laziness tests, the census). The tests that pin the RZ survivors (RZ2, RZ4, RZ5, RZ6, RZ9,
+RZ13 witnesses, and the budget-shared test of RZ8) PASS on revision 5: the reviewer showed that
+revision 5 had those behaviours with no test pinning them, so they are not RED by design; they are
+shown to kill the reviewer's mutants verbatim against revision 5 (see [Mutants](#mutants)). The
+multi-stream PDF test passes on revision 5 as well: the `endstream` defect was introduced by the
+revision-6 draft, not inherited. The PDF `endstream` defect of the revision-6 draft is RED on
+the draft and GREEN on the fix (`r6_pdf_redgreen.log`).
+
+Evidence: `/mnt/DATA7TB/claude-tmp/r6-idalloc/out/` (`suite_run1.log`, `suite_run2.log`,
+`suite_outcome*.txt`, `suite_rc.txt`, `red_round6_on_rev5.log`), sha256 in `out/SHA256SUMS`.
 
 ## Mutants
 

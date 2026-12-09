@@ -1515,8 +1515,11 @@ class Round6Test(unittest.TestCase):
         self.assert_free(967)   # negative control
 
     def test_r6_utf32_le_at_alignment_2_is_read(self):
-        # RZ2 witness: only the UTF-32LE view at byte offset 2 holds the id
-        self.track("a2.bin", b"AB" + "x CON-942 y".encode("utf-32-le"))
+        # RZ2 witness: only the UTF-32LE view at byte offset 2 holds the id. The id is followed by
+        # U+0131 (low byte 0x31, '1'): for ASCII-only text the UTF-32BE view at offset 3 reads the
+        # same low bytes, but here it reads the 0x31 as a digit (CON-9421), so only the LE view at
+        # offset 2 gives CON-942 (revision 6 mutant search: RZ2-PORTED survived without it).
+        self.track("a2.bin", b"AB" + "x CON-942\u0131 y".encode("utf-32-le"))
         self.assert_used(942)
         self.assert_free(980)   # FREE control: a spurious CANNOT READ would give 2
 
@@ -1582,7 +1585,8 @@ class Round6Test(unittest.TestCase):
         # "endstream", so every well-formed PDF read as "a stream has no endstream" (CANNOT READ).
         # A USED answer hides that (the id is found before the error); a FREE answer does not.
         import zlib
-        one = b"1 0 obj\n<< /Length 1 >>\nstream\nA\nendstream\nendobj\n"
+        # the first body ends with ">>" (a body that looks like the end of a dictionary)
+        one = b"1 0 obj\n<< /Length 4 >>\nstream\nA >>\nendstream\nendobj\n"
         two = zlib.compress(b"(CON-978) Tj")
         pdf = (b"%PDF-1.4\n" + one + b"2 0 obj\n<< /Length " + str(len(two)).encode() +
                b" /Filter /FlateDecode >>\nstream\n" + two + b"\nendstream\nendobj\n%%EOF\n")
