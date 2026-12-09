@@ -1,0 +1,371 @@
+UTC start: 2026-12-09T00:55:37Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: (none beyond TMPDIR)
+command: python3 -I -B scripts/upstream_forks/tests/test_check_upstream_fork_register.py
+files:
+  9fdc8becf9af330a06ec7a7ec3f0e1d56fa21cd3de6d3449338103c90a1b5154  scripts/upstream_forks/check_upstream_fork_register.py
+  97da9454a7e3ba366b02dfaf8ff9e7b4f06ac592937b307b2dea2541ad39fc48  scripts/upstream_forks/render_register.py
+  8708bd9d74e0161d2e8e914fbda2bb69d45f654344049f84731484da5f8ac2a2  scripts/upstream_forks/tests/test_check_upstream_fork_register.py
+  c211910d6c4136254639c16dd81db624b0da57ea4a4976907b85b15c6679fcaa  scripts/upstream_forks/tests/test_render_register.py
+  60166b47dfed3cc3f5323548fe0bc10f165430377a74f7660802864d7a99278a  scripts/upstream_forks/tests/test_real_row_judged.sh
+----
+CHECKER 9fdc8becf9af330a06ec7a7ec3f0e1d56fa21cd3de6d3449338103c90a1b5154
+ok      T4p charset property over U+0000..U+FFFF (no surrogates)
+ok      T12u redact 'db=/x/<acct>/zz.db' -> 'db=<abs>/zz.db'
+ok      T12u redact 'anchor:/x/<acct>/zz.md' -> 'anchor:<abs>/zz.md'
+ok      T12u redact '(/x/<acct>/zz.txt)' -> '(<abs>/zz.txt)'
+ok      T12u redact "'/x/<acct>/zz.txt'" -> "'<abs>/zz.txt'"
+ok      T12u redact '/r/<acct>/repo/docs/a.md' -> 'docs/a.md'
+ok      T12u redact 'root /r/<acct>/repo here' -> 'root . here'
+ok      T12u redact 'https://github.com/o/r' -> 'https://github.com/o/r'
+ok      T12u redact 'docs/third_party/x.tsv' -> 'docs/third_party/x.tsv'
+ok      T12u redact '<abs>/zz.txt' -> '<abs>/zz.txt'
+ok      T8u parse_github_repo('github.com/o/r', 'bare') -> ('o', 'r')
+ok      T8u parse_github_repo('https://github.com/o/r.git', 'tsv') -> ('o', 'r')
+ok      T8u parse_github_repo('github.com/o/..', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/.', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/a..b', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/r.git', 'bare') -> None
+ok      T8u parse_github_repo('xgithub.com/o/r', 'bare') -> None
+ok      T8u parse_github_repo('evil.github.com/o/r', 'bare') -> None
+ok      T8u parse_github_repo('https://evil.github.com/o/r', 'tsv') -> None
+ok      T11u control: a valid SHA256SUMS verifies (exit 0)
+ok      T11u an improperly formatted line fails under --strict
+ok      T11d behaviour probe classifies getopt, clap and a silent tool as GNU, uutils, unknown (GNU, uutils, unknown)
+INFO    T11d sha256sum is uutils by behaviour
+INFO    T11d gnusha256sum is GNU by behaviour
+ok      T11d differential plain: uutils exit 0, GNU exit 0
+ok      T11d differential binary marker: uutils exit 0, GNU exit 0
+ok      T11d differential ./ prefix: uutils exit 0, GNU exit 0
+ok      T11d differential // inside: uutils exit 0, GNU exit 0
+ok      T11d differential /./ inside: uutils exit 0, GNU exit 0
+ok      T11d differential zz/.. inside: uutils exit 0, GNU exit 0
+ok      T11d differential CRLF line: uutils exit 0, GNU exit 0
+ok      T11d differential trailing blank line: uutils exit 0, GNU exit 0
+ok      T11d differential BSD tag: uutils exit 0, GNU exit 0
+ok      T11d differential wrong hash: uutils exit 1, GNU exit 1
+ok      T11d differential improper line: uutils exit 1, GNU exit 1
+ok      G0 golden offline is PASS-OFFLINE
+ok      G1 anchor section absent (the real pre-landing state) is BLIND, never a pass
+ok      G1b --anchor naming a missing file is BLIND
+ok      G2 golden-FALSE: a new real citation with a regenerated manifest passes
+ok      G3 a new real citation without a manifest line fails
+ok      T3a edited cell inside the register-table block
+ok      T3b END marker deleted
+ok      T3c a block present twice
+ok      T3d a line appended inside a block
+ok      T3e a whole block removed (BEGIN, body and END)
+ok      T4a no-break space in prose
+ok      T4b CR in prose
+ok      T4c tab in prose
+ok      T4d zero-width space in prose
+ok      T4e no-break space in a heading line
+ok      N1 TP row with Cyrillic homoglyph id, second table
+ok      N2 TP row with U+2212 minus id, second table
+ok      N13 Cyrillic homoglyph id inside the register table
+ok      N3 TP id in the second column of a second table
+ok      N4 TP row in a blockquoted table
+ok      N14 TP row after the table, past a blank line
+ok      T5a pipe outside a code span
+ok      T5b HTML tag
+ok      T5c backslash
+ok      T5d image
+ok      T5e reference definition
+ok      T5f reference use
+ok      T5g link to an absent heading
+ok      T5h link to an untracked path
+ok      T5i unmatched backtick run
+ok      T5j '<' with no '/' on the line
+ok      T6a unknown metadata key
+ok      T6b metadata key removed
+ok      T6c two metadata rows swapped (keys all present, order wrong)
+ok      T7a spaced TP token
+ok      T7b lowercase tp token
+ok      T7c TP token with letter O
+ok      T7g TP id with a trailing letter
+ok      T7d TP id not in candidates.tsv
+ok      T7e golden-FALSE: canonical existing TP id in prose
+ok      N6 fabricated item id in prose
+ok      T7f golden-FALSE: real database item id in prose
+ok      N8 fabricated github.com/owner/repo path in prose
+ok      N7 fabricated https GitHub issue URL in prose
+ok      T8a bare github path outside a code span
+ok      T8b malformed upstream cell in candidates.tsv
+ok      T8c golden-FALSE: known repository cited in prose
+ok      N5 fabricated bare evidence file name in prose
+ok      T9a fabricated path in a code span
+ok      T9b line range beyond the file
+ok      T9c line range start after end
+ok      T9d line range on a directory
+ok      T9e glob that matches nothing
+ok      T9f unused external name
+ok      T9g external name with a bad kind
+ok      T9h '..' segment in a citation
+ok      T9l '.' segment in a citation
+ok      T9m empty segment in a citation
+ok      T9i manifest hash changed
+ok      T9j manifest entry not cited
+ok      T9k cited file edited, manifest not
+ok      T10a golden online with every repository present is PASS
+ok      T10b one repository NOT-FOUND online
+ok      T10c probe timeout is BLIND
+ok      T10d positive repo control missing online is BLIND
+ok      N11 ancestor SUMS, wrong hash, plain name
+ok      N9 ancestor SUMS, wrong hash, name with a '.' segment
+ok      N10 ancestor SUMS, wrong hash, name with '//'
+ok      N12 local SUMS: extra wrong-hash line for a cited file
+ok      T11a BSD tag line
+ok      T11b escaped name
+ok      T11c absolute name
+ok      T11d name outside the directory
+ok      T11e cited file not listed by its SUMS
+ok      T11f golden-FALSE: CRLF SUMS line accepted
+ok      T11g sha256sum absent is BLIND
+ok      T11h sha256sum timeout is BLIND
+ok      T11i sha256sum that accepts everything fails its control: BLIND
+ok      T11j BSD tag line with the correct hash (sha256sum accepts it; the grammar refuses it)
+ok      T11k SUMS name that is a symlink resolving outside its directory
+ok      T12a absolute --db outside the repo is redacted
+ok      T12b absolute --anchor outside the repo is redacted
+ok      T12c unreadable cited file message is redacted
+ok      T12d forced exception: traceback through the sink, BLIND
+ok      T12e block diff output is redacted
+ok      T12f checkout root is printed as '.'
+ok      T12g positive control: sink bypassed shows the needle
+ok      T12h positive control: forced exception with sink bypassed shows the needle
+ok      T13a binding line removed from the item
+ok      T13b binding line duplicated
+ok      T13c a register-row line in an unbound item
+ok      T13d item state changed in the database (block differs)
+ok      T13e database absent is BLIND
+ok      T13f database without the items table is BLIND
+ok      B1 range ending on the last line passes
+ok      B2 range ending one past the last line fails (kills MC1)
+ok      B3 range starting at line 0 fails (kills MC3)
+ok      B4 one-line range at line 1 passes
+ok      B5 SUMS name resolving into a prefix-sibling directory fails (kills MC2)
+ok      Y1 '&#84;&#80;-10' is refused ('&' outside a code span)
+ok      Y1b 'TP&#45;10' is refused ('&' outside a code span)
+ok      Y1c 'TP&#x2D;10' is refused ('&' outside a code span)
+ok      Y1d 'TP&minus;10' is refused ('&' outside a code span)
+ok      Y1e '&#1058;&#1056;-10' is refused ('&' outside a code span)
+ok      Y2 'CON&#45;424242' is refused ('&' outside a code span)
+ok      Y3 'rerun2&#46;txt' is refused ('&' outside a code span)
+ok      Y4 'github&#46;com&#47;zz-fab&#47;zzrepo' is refused ('&' outside a code span)
+ok      Y4b link text with references is refused ('&' outside a code span)
+ok      Y4c bare ampersand is refused ('&' outside a code span)
+ok      Y10 metadata value with 'CON&#45;424242' is refused
+ok      Y7 lower-case item id 'con-424242' is refused
+ok      Y7b mixed-case item id 'Con-424242' is refused
+ok      Y7c lower-case TP id 'tp-01' is refused
+ok      Y0g golden-FALSE: 'round-1', 'v1.6.7', 'Apache-2.0' and a section mark pass
+ok      Y0h golden-FALSE: '&' inside a code span passes
+ok      Y5 bare 'x.txt#L4' is refused (prose word grammar)
+ok      Y5b bare 'x.txt:L4' is refused (prose word grammar)
+ok      Y5c bare 'x.log' is refused (prose word grammar)
+ok      Y5d bare 'x.txt}' is refused (prose word grammar)
+ok      Y5f bare 'x.jsonl' is refused (prose word grammar)
+ok      Y5g bare dotted name 'e.g.x' is refused (prose word grammar)
+ok      Y6 GFM www autolink is refused (prose word grammar)
+ok      Y6b GFM email autolink is refused
+ok      Y5e code span 'x.log' must resolve and does not
+ok      Y5h code span dotted code term must be declared
+ok      Y5i code span '@scope/name' that is not declared
+ok      Y8 'Register-row:' (hyphen) in an unbound item is refused
+ok      Y8b binding without the file name in an unbound item is refused
+ok      Y8c 'register_row TP 01' in an unbound item is refused
+ok      Y8d a file list naming the register's rows in an unlisted item is refused (R2-3)
+ok      Y8e a bound item's binding in the hyphen form fails
+ok      TS0 golden-FALSE: one valid TSV row passes
+ok      TS1 enum value outside its clause (F) set fails (kills MC5)
+ok      TS2 empty lifecycle_state fails
+ok      TS3 security-private lifecycle fails (kills MC4)
+ok      TS3b security-private in a free cell fails (kills MC4)
+ok      TS4 item not in the database fails
+ok      TS5 item that is no register row's item fails (kills MC6)
+ok      TS6 a row with a missing cell fails
+ok      TS7 upstream_url that differs from the register row's upstream fails
+ok      TS8 upstream_url on a host that is not github.com fails
+ok      TS9 fork_url with no evidence file cannot be bound
+ok      TS10 fork_url not named by its evidence file fails (reviewer P12)
+ok      TS11 golden-FALSE: fork_url named by its evidence file, matching sha256
+ok      TS11b golden-FALSE: fork_url named in the plain form by its evidence file
+ok      TS12 evidence glob fails
+ok      TS13 evidence with a line range fails
+ok      TS14 evidence sha256 that does not match the file fails
+ok      TS15 evidence path that is not tracked fails
+ok      TS16 duplicate field line fails
+ok      U3 unknown option carrying an absolute path is redacted
+ok      U4 bad --timeout value carrying an absolute path is redacted
+ok      F7 --db path with a hash is opened as that file (no stray file)
+ok      F7 --db path with a question mark is opened as that file (no stray file)
+ok      F7 --db path with a percent is opened as that file (no stray file)
+ok      C1 code-term holding '/' is refused (kills MD7 and its port)
+ok      C2 code-term without a dot is refused (Z55, kills MD6 and its port)
+ok      C3 code-term equal to a nested tracked directory name is refused (kills MD10 and its port)
+ok      C4 code-term equal to a tracked file base name is refused
+ok      C5 code-term whose upstream is not a known repository is refused
+ok      Z50 code-term `Constitution.md:99999` (a root file with a range) is refused
+ok      Z50c the citation `Constitution.md:99999` is judged as the repository file
+ok      Z50d a declared upstream-path never hides a repository file with a range
+ok      Z50e the citation `Constitution.md#L5` (a '#' part on a repository file) is refused
+ok      Z51 code-term shaped as a fabricated evidence file name is refused (not quoted in any cited file)
+ok      Z52 code-term shaped as a host name is refused
+ok      Z53 code-term holding a TP id `TP-99.x` is refused
+ok      Z54 code-term holding '://' is refused
+ok      Z58 code-term with a range-shaped suffix `os.Exit:99` is refused
+ok      Z56 an upstream-path equal to a root file, used bare, is unused (the bare name is the repository file)
+ok      Z56b golden-FALSE: the qualified form github.com/OWNER/REPO/<upstream-path> passes (R2-6)
+ok      Z56c the qualified form under another repository fails
+ok      Z56d the qualified form of an undeclared upstream file fails
+ok      C6 golden-FALSE: declared code-terms `tp.x1` and `tpl.Execute`, quoted in a cited file, pass (R2-6)
+ok      C7 a declared code-term quoted only inside a longer name is not quoted (token boundaries)
+ok      C8 a declared npm-package not quoted in any cited file fails
+ok      C8b golden-FALSE: the same npm-package quoted in a cited file passes
+ok      C9 a declared url not quoted in any cited file fails
+ok      E8 item id in a code span `CON-424242` fails (kills MD8)
+ok      E9 TP id in a code span `TP-10` fails (kills MD9 and its port)
+ok      E9b TP look-alike in a code span `TP.10` fails
+ok      E9c lower-case TP id with '-' in a code span `tp-10` fails
+ok      Z43 lower-case item id in a code span `con-424242` fails
+ok      Z62 lower-case item id in a code span in a generated block fails
+ok      F19 golden-FALSE: `tp1` in a code span passes (R2-6)
+ok      E10 golden-FALSE: an existing item id in a code span passes
+ok      W1 Z70 'Row TP-01 of the register' in an unlisted item fails
+ok      W2 Z71 "the register's row TP-01" in an unlisted item fails
+ok      W3 Z72 'Register entry: TP-01' in an unlisted item fails
+ok      W4 Z73 'register row number TP-01' in an unlisted item fails
+ok      W4b Z74 'REGISTER ROW: tp-01' in an unlisted item fails
+ok      W4c a bare 'see TP-01' in an unlisted item fails
+ok      W5 a bound item naming another row fails
+ok      W5b a bound item naming its own row in a non-canonical form fails
+ok      W5c golden-FALSE: a bound item naming its own row again passes
+ok      W6 a listed item naming a row in a non-canonical form fails
+ok      W6b a listed item naming a row that does not exist fails
+ok      W7 a listed item holding a binding line fails
+ok      W8 a tp_mentions.tsv entry for a missing item fails
+ok      W8b a tp_mentions.tsv entry for a register row's item fails
+ok      W8c a tp_mentions.tsv entry listed twice fails
+ok      W9 golden-FALSE: a listed item naming rows in the canonical form passes
+ok      W10 CON-2012 removed from tp_mentions.tsv: its row mentions fail
+ok      W11 tp_mentions.tsv absent is BLIND
+ok      W11b tp_mentions.tsv with a wrong header fails
+ok      W12 tp_mentions.tsv untracked fails
+ok      Z30 detached ':99999' with no citation before it on the line fails
+ok      D1 detached ':99999' after a repository file citation fails (beyond its lines)
+ok      D1b detached ':3-2' after a repository file citation fails
+ok      D1c golden-FALSE: detached ':2' after a repository file citation passes
+ok      D1d detached ':3' after a URL fails
+ok      D1e detached ':3' after a code-term fails
+ok      Z31 issue number '#999999' not quoted in any cited file fails
+ok      D2 golden-FALSE: issue number '#1567', quoted in a cited file, passes
+ok      D2b '#15' (a prefix of a quoted '#1567') fails
+ok      Z32 section number with no heading in the anchor file fails
+ok      D3 golden-FALSE: a section number with a heading passes
+ok      D3b a section number with a heading only as a prefix fails
+ok      Z33 range whose second half is bare 'TP-01..99' fails
+ok      Z34 range 'TP-01..TP-99' naming rows that do not exist fails
+ok      D4 range across two prefixes fails
+ok      D4b descending range fails
+ok      D4c range of more than 200 ids fails
+ok      D4d golden-FALSE: a range of exactly 200 existing ids passes
+ok      D5 golden-FALSE: ranges of existing ids pass
+ok      Z22 IPv4 address '10.9.8.7' fails
+ok      D6 golden-FALSE: a three-part version '1.29.0' passes
+ok      Z25 tilde word '~zz' fails ('~' is no longer stripped)
+ok      D7 golden-FALSE: '~40%' passes
+ok      Z40 'CON-424242a' (an id look-alike) fails
+ok      Z41 'CON_424242' (an id look-alike) fails
+ok      Z42 'CON 424242' (an id look-alike) fails
+ok      Z42b 'tp_01' (an id look-alike) fails
+ok      D8 golden-FALSE: possessive 'CON-2002's' passes (F12)
+ok      D9 a prose word that names a tracked file fails
+ok      F01 'e.g.' golden-FALSE passes in prose
+ok      F02 'i.e.' golden-FALSE passes in prose
+ok      F03 'and/or' golden-FALSE passes in prose
+ok      F04 '1,231' golden-FALSE passes in prose
+ok      F05 'Node.js' golden-FALSE passes in prose
+ok      F06 'v1.6.7-rc1' golden-FALSE passes in prose
+ok      F07 '12:30' golden-FALSE passes in prose
+ok      F08 'v1.6.7's' golden-FALSE passes in prose
+ok      F09 'C++' golden-FALSE passes in prose
+ok      F10 '3.5x' golden-FALSE passes in prose
+ok      F11 'a -- b' golden-FALSE passes in prose
+ok      F13 '1/2' golden-FALSE passes in prose
+ok      F14 'ASP.NET' golden-FALSE passes in prose
+ok      F14b 'HTTP/2' golden-FALSE passes in prose
+ok      F17 'TCP 1' golden-FALSE passes in prose
+ok      F18 'top 3' golden-FALSE passes in prose
+ok      L1 named limit: an upstream-path line range is not checked (Z57)
+ok      L1b named limit: a detached ':N' after an upstream-path is not checked
+ok      L2 named limit: an id with an unknown lower-case prefix passes (Z45b)
+ok      L3 named limit: a row number spelled out passes (Z4b)
+ok      L4 by design: a TP look-alike inside a code span is refused (Z17)
+ok      L5 by design: 'e.g.' in a code span must resolve (F15; the prose spelling passes)
+ok      L5b by design: 'HTTP/2' in a code span must resolve (F16; the prose spelling passes)
+ok      RM2 detached ':0' after a repository file citation fails
+ok      RM3 a code-term quoted only as the prefix of a dotted name is not quoted
+ok      RM4 section '§11.4.3050' (the anchor's own number as a prefix) fails
+ok      RM5 look-alike with two spaces 'CON  424242' fails
+ok      RM7 a binding line that is not a whole line of the description fails
+ok      RM9 an npm-package with a line range `@pi-plugins/no-spinner:5` fails
+ok      RM10 a known repository with a line range `github.com/ory/lumen:5` fails
+ok      RM12 look-alike inside a code span `CON 424242` fails
+ok      RM13 '#999999' quoted only inside a character reference '&#999999;' is not quoted
+ok      RM14 look-alike with an underscore suffix 'CON-2002_x' fails
+ok      A1 'CON.424242' fails
+ok      A2 "CON'424242" fails
+ok      A3 `§11.4.999` in a code span fails
+ok      A4 `#999999` in a code span fails
+ok      A5 `10.9.8.7` in a code span fails
+ok      A6 detached `:99999` as its own code span fails
+ok      A7 detached ':99999' inside the citation's code span fails
+ok      A8 clause §11.4.305(Z) of the anchor fails
+ok      A9 clause §11.4.66(ZZ) of another section fails
+ok      A10 `TP-01..99` in a code span fails
+ok      A11 'CON-2002.1' fails
+ok      A12 'TP-01.5' fails
+ok      A19 'CON - 424242' fails
+ok      A20 'con.424242' fails
+ok      A21 `con.424242` in a code span fails
+ok      A22 range `CON-2002..CON-999999` in a code span fails
+ok      A23 lower-case range in a code span fails
+ok      A24 detached ':0' in a code span fails
+ok      A26 'CON-2002abc' (letter suffix) fails
+ok      A27 'CON_424242' (underscore separator) fails
+ok      A25 '#999999' in link text fails
+ok      A14 Cyrillic 'ТР-01' in an unlisted item fails
+ok      A15 fullwidth 'ＴＰ-01' in an unlisted item fails
+ok      H0422 confusable U+0422 in an unlisted item fails
+ok      H0442 confusable U+0442 in an unlisted item fails
+ok      H03A4 confusable U+03A4 in an unlisted item fails
+ok      H03C4 confusable U+03C4 in an unlisted item fails
+ok      H0420 confusable U+0420 in an unlisted item fails
+ok      H0440 confusable U+0440 in an unlisted item fails
+ok      H03A1 confusable U+03A1 in an unlisted item fails
+ok      H03C1 confusable U+03C1 in an unlisted item fails
+ok      H041E confusable U+041E in an unlisted item fails
+ok      H043E confusable U+043E in an unlisted item fails
+ok      H039F confusable U+039F in an unlisted item fails
+ok      H03BF confusable U+03BF in an unlisted item fails
+ok      H0406 confusable U+0406 in an unlisted item fails
+ok      H0399 confusable U+0399 in an unlisted item fails
+ok      H04C0 confusable U+04C0 in an unlisted item fails
+ok      H04CF confusable U+04CF in an unlisted item fails
+ok      H0 golden-FALSE: an unlisted item with a non-confusable non-ASCII word passes
+ok      GA golden-FALSE: one word of every prose alternative passes
+ok      G5 golden-FALSE: 'C#' in prose passes
+ok      G8 golden-FALSE: 'TCP/IP' in prose passes
+ok      G9 golden-FALSE: clauses §11.4.305(A)(3) and §11.4.66(B) that exist pass
+ok      G10 golden-FALSE: an existing range and section in code spans pass
+ok      G11 golden-FALSE: `CON-2002's` and 'CON-2002.' at a sentence end pass
+ok      Y20 a slash pair outside the closed list fails ('docs/zz' in prose)
+ok      U1 unknown option is a usage error
+ok      U2 removed option --register is a usage error
+ok      X1 no git fetch/pull/clone/push was attempted
+ok      X2 the git double was really used (ls-remote seen online)
+SUMMARY: passed 352 failed 0 skipped 0
+----
+exit: 0
+UTC end: 2026-12-09T01:01:40Z

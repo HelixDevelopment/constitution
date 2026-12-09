@@ -1,0 +1,10 @@
+# GREEN (round 4, 2026-12-08): bash scripts/upstream_forks/tests/test_real_row_judged.sh
+ok      anchor present, register clean (row exit 0, judge PASS -; want 0 PASS)
+ok      anchor absent, register clean (row exit 77, judge SKIP artifact_not_yet_built; want 77 SKIP artifact_not_yet_built)
+ok      anchor present, cited file changed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      anchor absent, cited file changed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      Constitution.md missing (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      anchor heading present, clause (F) renamed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      a tracked file equal to the path-negative needle (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      the row's closed SKIP code set equals scripts/run_full_suite.sh's (7 vs 7 codes)
+SUMMARY: 8 passed, 0 failed

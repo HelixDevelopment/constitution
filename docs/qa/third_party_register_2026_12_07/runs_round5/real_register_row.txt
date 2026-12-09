@@ -1,0 +1,278 @@
+checker| CONTROL path-positive  got=True want=True ok
+checker| CONTROL path-negative  got=False want=False ok
+checker| CONTROL db-positive    got=True want=True ok
+checker| CONTROL db-negative    got=False want=False ok
+checker| CONTROL anchor         UNAVAILABLE: section 11.4.305 is not in Constitution.md; this register lands after that anchor
+checker| ok      register table header appears 1 times (needs 1)
+checker| ok      register table separator line 39 has 10 cells like the header
+checker| ok      register header columns are unique
+checker| ok      register declares 'Fork pins' as a number (got '0')
+checker| ok      register 'Fork pins' '0' is written in ASCII digits without leading zeros
+checker| ok      licence source docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+checker| ok      licence source docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+checker| ok      TP-01 id unique
+checker| ok      TP-01 item CON-2002 not shared with another row
+checker| ok      TP-01 Reproduction cell 'UNSET' == database 'UNSET'
+checker| ok      TP-01 Investigation cell 'UNSET' == database 'UNSET'
+checker| ok      TP-01 item CON-2002 is bound to TP-01
+checker| ok      TP-01 evidence docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+checker| ok      TP-01 evidence docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+checker| ok      TP-01 evidence docs/findings/kimi-quota-exhausted-not-region.md:22-29
+checker| ok      TP-01 licence 'MIT' == licence source 'MIT' for Sarrius/pi-multi-account
+checker| ok      TP-02 id unique
+checker| ok      TP-02 item CON-2003 not shared with another row
+checker| ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+checker| ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+checker| ok      TP-02 item CON-2003 is bound to TP-02
+checker| ok      TP-02 evidence docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+checker| ok      TP-02 evidence docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+checker| ok      TP-02 evidence docs/findings/msub-identity-defect.md
+checker| ok      TP-02 evidence docs/findings/anthropic-identity-impossible.md
+checker| ok      TP-02 licence 'MIT' == licence source 'MIT' for Sarrius/pi-multi-account
+checker| ok      TP-03 id unique
+checker| ok      TP-03 item CON-2004 not shared with another row
+checker| ok      TP-03 Reproduction cell 'reproduced-live (surface host-only)' == database 'reproduced-live (surface host-only)'
+checker| ok      TP-03 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+checker| ok      TP-03 item CON-2004 is bound to TP-03
+checker| ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt
+checker| ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt
+checker| ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh
+checker| ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+checker| ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+checker| ok      TP-03 evidence docs/jev/troubleshooting.md:198-213
+checker| ok      TP-03 licence 'Apache-2.0' == licence source 'Apache-2.0' for ory/lumen
+checker| ok      TP-04 id unique
+checker| ok      TP-04 item CON-2005 not shared with another row
+checker| ok      TP-04 Reproduction cell 'UNSET' == database 'UNSET'
+checker| ok      TP-04 Investigation cell 'UNSET' == database 'UNSET'
+checker| ok      TP-04 item CON-2005 is bound to TP-04
+checker| ok      TP-04 evidence docs/jev/troubleshooting.md:151-180
+checker| ok      TP-04 evidence docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+checker| ok      TP-04 licence 'MIT' == licence source 'MIT' for jnsahaj/lumen
+checker| ok      TP-05 id unique
+checker| ok      TP-05 item CON-2006 not shared with another row
+checker| ok      TP-05 Reproduction cell 'UNSET' == database 'UNSET'
+checker| ok      TP-05 Investigation cell 'UNSET' == database 'UNSET'
+checker| ok      TP-05 item CON-2006 is bound to TP-05
+checker| ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+checker| ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+checker| ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+checker| ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt
+checker| ok      TP-05 evidence scripts/codegraph/runner_patches/datafrag1.py
+checker| ok      TP-05 evidence scripts/codegraph/runner_patches/fkidx1.py
+checker| ok      TP-05 evidence scripts/codegraph/runner_patches/lockfix1.py
+checker| ok      TP-05 evidence scripts/codegraph/runner_patches/mcpro1.py
+checker| ok      TP-05 evidence scripts/codegraph/runner_patches/resolve1.py
+checker| ok      TP-05 evidence scripts/codegraph/runner_patches/resolve2.py
+checker| ok      TP-05 licence 'MIT' == licence source 'MIT' for colbymchenry/codegraph
+checker| ok      TP-06 id unique
+checker| ok      TP-06 item CON-2007 not shared with another row
+checker| ok      TP-06 Reproduction cell 'UNREPRODUCED' == database 'UNREPRODUCED'
+checker| ok      TP-06 Investigation cell 'in-progress' == database 'in-progress'
+checker| ok      TP-06 item CON-2007 is bound to TP-06
+checker| ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt
+checker| ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt
+checker| ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt
+checker| ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/opencode_upstream.txt
+checker| ok      TP-06 licence 'MIT' == licence source 'MIT' for anomalyco/opencode
+checker| ok      TP-07 id unique
+checker| ok      TP-07 item CON-2008 not shared with another row
+checker| ok      TP-07 Reproduction cell 'UNSET' == database 'UNSET'
+checker| ok      TP-07 Investigation cell 'UNSET' == database 'UNSET'
+checker| ok      TP-07 item CON-2008 is bound to TP-07
+checker| ok      TP-07 evidence scripts/agent_extensions/pi_required_packages.tsv:103
+checker| ok      TP-07 evidence docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+checker| ok      TP-07 licence 'MIT' == licence source 'MIT' for earendil-works/pi
+checker| ok      TP-08 id unique
+checker| ok      TP-08 item CON-2009 not shared with another row
+checker| ok      TP-08 Reproduction cell 'not-reproducible-with-evidence (surface host-only)' == database 'not-reproducible-with-evidence (surface host-only)'
+checker| ok      TP-08 Investigation cell 'closed-no-defect' == database 'closed-no-defect'
+checker| ok      TP-08 item CON-2009 is bound to TP-08
+checker| ok      TP-08 evidence docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+checker| ok      TP-08 licence 'MIT' == licence source 'MIT' for earendil-works/pi
+checker| ok      TP-09 id unique
+checker| ok      TP-09 item CON-2010 not shared with another row
+checker| ok      TP-09 Reproduction cell 'UNSET' == database 'UNSET'
+checker| ok      TP-09 Investigation cell 'UNSET' == database 'UNSET'
+checker| ok      TP-09 item CON-2010 is bound to TP-09
+checker| ok      TP-09 evidence docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+checker| ok      TP-09 evidence docs/findings/kimi-quota-exhausted-not-region.md
+checker| ok      TP-09 licence 'MIT' == licence source 'MIT' for MoonshotAI/kimi-code
+checker| ok      TP-01 is bound by exactly one item (CON-2002)
+checker| ok      TP-01 is missing from the register although CON-2002 is bound to it
+checker| ok      TP-02 is bound by exactly one item (CON-2003)
+checker| ok      TP-02 is missing from the register although CON-2003 is bound to it
+checker| ok      TP-03 is bound by exactly one item (CON-2004)
+checker| ok      TP-03 is missing from the register although CON-2004 is bound to it
+checker| ok      TP-04 is bound by exactly one item (CON-2005)
+checker| ok      TP-04 is missing from the register although CON-2005 is bound to it
+checker| ok      TP-05 is bound by exactly one item (CON-2006)
+checker| ok      TP-05 is missing from the register although CON-2006 is bound to it
+checker| ok      TP-06 is bound by exactly one item (CON-2007)
+checker| ok      TP-06 is missing from the register although CON-2007 is bound to it
+checker| ok      TP-07 is bound by exactly one item (CON-2008)
+checker| ok      TP-07 is missing from the register although CON-2008 is bound to it
+checker| ok      TP-08 is bound by exactly one item (CON-2009)
+checker| ok      TP-08 is missing from the register although CON-2009 is bound to it
+checker| ok      TP-09 is bound by exactly one item (CON-2010)
+checker| ok      TP-09 is missing from the register although CON-2010 is bound to it
+checker| ok      link #1-candidate-register-tp-01tp-09 names a heading
+checker| ok      link #2-upstream-verification-tp-01-and-tp-02-pi-multi-account names a heading
+checker| ok      link #3-upstream-verification-tp-03-orylumen names a heading
+checker| ok      link #4-tp-05-codegraph-per-patch-status-mainstream-check-prior-contribution names a heading
+checker| ok      link #5-recommendation names a heading
+checker| ok      link #6-honest-gaps-unknown--unconfirmed names a heading
+checker| ok      link #7-how-this-register-is-checked names a heading
+checker| ok      link #8-item-id-mapping-round-3 names a heading
+checker| ok      link ../qa/third_party_register_2026_12_07/README.md resolves to docs/qa/third_party_register_2026_12_07/README.md
+checker| ok      link ../scripts/check_upstream_fork_register.md resolves to docs/scripts/check_upstream_fork_register.md
+checker| ok      prose input scripts/upstream_forks/check_upstream_fork_register.py is tracked
+checker| ok      prose input docs/dependencies/upstream_forks.tsv is tracked
+checker| ok      prose input docs/workable_items.db is tracked
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+checker| ok      prose directory docs/qa/third_party_register_2026_12_07/ is tracked
+checker| ok      prose relative path ../qa/third_party_register_2026_12_07/README.md resolves to docs/qa/third_party_register_2026_12_07/README.md
+checker| ok      prose GitHub path github.com/Sarrius/pi-multi-account is github.com/<owner>/<repo>
+checker| ok      prose GitHub path github.com/ory/lumen is github.com/<owner>/<repo>
+checker| ok      prose GitHub path github.com/jnsahaj/lumen is github.com/<owner>/<repo>
+checker| ok      prose GitHub path github.com/colbymchenry/codegraph is github.com/<owner>/<repo>
+checker| ok      prose GitHub path github.com/anomalyco/opencode is github.com/<owner>/<repo>
+checker| ok      prose GitHub path github.com/earendil-works/pi is github.com/<owner>/<repo>
+checker| ok      prose GitHub path github.com/MoonshotAI/kimi-code is github.com/<owner>/<repo>
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/tools/probe_patches.py
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/fork_codegraph.json
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt
+checker| ok      prose citation docs/jev/troubleshooting.md
+checker| ok      prose GitHub path github.com/OWNER/REPO is github.com/<owner>/<repo>
+checker| ok      prose input docs/third_party/upstream_fork_register.sha256 is tracked
+checker| ok      prose input docs/third_party/upstream_fork_register.md is tracked
+checker| ok      prose directory docs/findings/ is tracked
+checker| ok      prose citation docs/scripts/check_upstream_fork_register.md
+checker| ok      prose relative path ../scripts/check_upstream_fork_register.md resolves to docs/scripts/check_upstream_fork_register.md
+checker| ok      prose citation docs/qa/third_party_register_2026_12_07/runs_round4/id_census.txt
+checker| ok      prose directory docs/qa/land_vehicle_r5_2026_11_13/ is tracked
+checker| ok      external name .github/CONTRIBUTING.md is used
+checker| ok      external name /mcp is used
+checker| ok      external name @earendil-works/pi-coding-agent is used
+checker| ok      external name @pi-plugins/no-spinner is used
+checker| ok      external name ArcBlock/agent-skills is used
+checker| ok      external name MoonshotAI/kimi-cli is used
+checker| ok      external name MoonshotAI/kimi-code is used
+checker| ok      external name WangX0111/superspec is used
+checker| ok      external name cmd/root.go:31-33 is used
+checker| ok      external name cmd/stdio.go:1561 is used
+checker| ok      external name jnsahaj/lumen is used
+checker| ok      external name nexu-io/open-design is used
+checker| ok      external name ory/lumen is used
+checker| ok      TSV field line for dependency is unique
+checker| ok      TSV field line for pin_mechanism is unique
+checker| ok      TSV field line for upstream_url is unique
+checker| ok      TSV field line for upstream_base_commit is unique
+checker| ok      TSV field line for contribution_channel is unique
+checker| ok      TSV field line for contribution_base_commit is unique
+checker| ok      TSV field line for fork_url is unique
+checker| ok      TSV field line for pinned_fork_commit is unique
+checker| ok      TSV field line for item_id is unique
+checker| ok      TSV field line for upstream_ref is unique
+checker| ok      TSV field line for lifecycle_state is unique
+checker| ok      TSV field line for contribution_state is unique
+checker| ok      TSV field line for contribution_state_readback_at is unique
+checker| ok      TSV field line for expiry is unique
+checker| ok      TSV field line for return_trigger is unique
+checker| ok      TSV field line for return_basis is unique
+checker| ok      TSV field line for evidence_path is unique
+checker| ok      TSV field line for evidence_sha256 is unique
+checker| ok      TSV header columns are unique
+checker| ok      TSV column dependency has a field line
+checker| ok      TSV column pin_mechanism has a field line
+checker| ok      TSV column upstream_url has a field line
+checker| ok      TSV column upstream_base_commit has a field line
+checker| ok      TSV column contribution_channel has a field line
+checker| ok      TSV column contribution_base_commit has a field line
+checker| ok      TSV column fork_url has a field line
+checker| ok      TSV column pinned_fork_commit has a field line
+checker| ok      TSV column item_id has a field line
+checker| ok      TSV column upstream_ref has a field line
+checker| ok      TSV column lifecycle_state has a field line
+checker| ok      TSV column contribution_state has a field line
+checker| ok      TSV column contribution_state_readback_at has a field line
+checker| ok      TSV column expiry has a field line
+checker| ok      TSV column return_trigger has a field line
+checker| ok      TSV column return_basis has a field line
+checker| ok      TSV column evidence_path has a field line
+checker| ok      TSV column evidence_sha256 has a field line
+checker| ok      TSV field line dependency names a header column
+checker| ok      TSV field line pin_mechanism names a header column
+checker| ok      TSV field line upstream_url names a header column
+checker| ok      TSV field line upstream_base_commit names a header column
+checker| ok      TSV field line contribution_channel names a header column
+checker| ok      TSV field line contribution_base_commit names a header column
+checker| ok      TSV field line fork_url names a header column
+checker| ok      TSV field line pinned_fork_commit names a header column
+checker| ok      TSV field line item_id names a header column
+checker| ok      TSV field line upstream_ref names a header column
+checker| ok      TSV field line lifecycle_state names a header column
+checker| ok      TSV field line contribution_state names a header column
+checker| ok      TSV field line contribution_state_readback_at names a header column
+checker| ok      TSV field line expiry names a header column
+checker| ok      TSV field line return_trigger names a header column
+checker| ok      TSV field line return_basis names a header column
+checker| ok      TSV field line evidence_path names a header column
+checker| ok      TSV field line evidence_sha256 names a header column
+checker| ok      citation manifest docs/third_party/upstream_fork_register.sha256 is tracked
+checker| ok      docs/findings/anthropic-identity-impossible.md sha256 matches the citation manifest
+checker| ok      docs/findings/kimi-quota-exhausted-not-region.md sha256 matches the citation manifest
+checker| ok      docs/findings/kimi-quota-exhausted-not-region.md:22-29 sha256 matches the citation manifest
+checker| ok      docs/findings/msub-identity-defect.md sha256 matches the citation manifest
+checker| ok      docs/jev/troubleshooting.md sha256 matches the citation manifest
+checker| ok      docs/jev/troubleshooting.md:151-180 sha256 matches the citation manifest
+checker| ok      docs/jev/troubleshooting.md:198-213 sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/fork_codegraph.json sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/npm_package_meta.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/opencode_upstream.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/pi_default_model.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/runs_round4/id_census.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt sha256 matches the citation manifest
+checker| ok      docs/qa/third_party_register_2026_12_07/upstream_licences.tsv sha256 matches the citation manifest
+checker| ok      docs/scripts/check_upstream_fork_register.md sha256 matches the citation manifest
+checker| ok      scripts/agent_extensions/pi_required_packages.tsv:103 sha256 matches the citation manifest
+checker| ok      scripts/codegraph/runner_patches/datafrag1.py sha256 matches the citation manifest
+checker| ok      scripts/codegraph/runner_patches/fkidx1.py sha256 matches the citation manifest
+checker| ok      scripts/codegraph/runner_patches/lockfix1.py sha256 matches the citation manifest
+checker| ok      scripts/codegraph/runner_patches/mcpro1.py sha256 matches the citation manifest
+checker| ok      scripts/codegraph/runner_patches/resolve1.py sha256 matches the citation manifest
+checker| ok      scripts/codegraph/runner_patches/resolve2.py sha256 matches the citation manifest
+checker| ok      register declares 0 fork pins, the TSV has 0
+checker| skip    TP-01, TP-02 github.com/Sarrius/pi-multi-account (offline)
+checker| skip    TP-03 github.com/ory/lumen (offline)
+checker| skip    TP-04 github.com/jnsahaj/lumen (offline)
+checker| skip    TP-05 github.com/colbymchenry/codegraph (offline)
+checker| skip    TP-06 github.com/anomalyco/opencode (offline)
+checker| skip    TP-07, TP-08 github.com/earendil-works/pi (offline)
+checker| skip    TP-09 github.com/MoonshotAI/kimi-code (offline)
+checker| VERDICT: BLIND (anchor unavailable: section 11.4.305 is not in Constitution.md; this register lands after that anchor; every other check passed (offline: upstream reachability NOT checked): 9 register rows, 0 TSV rows, 7 GitHub repositories, 0 failed checks)
+ok      real register: every offline check passed except the absent section 11.4.305 anchor (upstream reachability not checked)
+SKIP reason=artifact_not_yet_built
