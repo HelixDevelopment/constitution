@@ -1,0 +1,5 @@
+2e36433ffb0f7c4e1087d034f1696e9ad83dd491f867cbc77e8bbd4e6a3b20ec  scripts/lumen/lumen_mcp.sh
+71e07e19f575046114c4a99fba131a26261200a2125161e413eec0939a46b051  scripts/lumen/tests/test_lumen_mcp_writer_wait.sh
+run1 rc=0
+run2 rc=0
+run3 rc=0

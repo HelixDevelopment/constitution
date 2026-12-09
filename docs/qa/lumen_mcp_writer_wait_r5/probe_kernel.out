@@ -1,0 +1,12 @@
+kernel 7.0.0-44-generic; bwrap bubblewrap 0.11.1
+Q0 flock-ex stat 08:01:85938450 | ['45: FLOCK  ADVISORY  WRITE 1217568 08:01:85938450 0 EOF']
+Q1 flock-sh stat 08:01:85938451 | ['45: FLOCK  ADVISORY  READ 1217568 08:01:85938451 0 EOF']
+Q2 posix-w stat 08:01:85938452 | ['45: POSIX  ADVISORY  WRITE 1217568 08:01:85938452 0 EOF']
+Q3 ofd-w stat 08:01:85938453 | ['45: OFDLCK ADVISORY  WRITE -1 08:01:85938453 0 EOF']
+Q4 unlinked old-ino 85938454 new 08:01:85938455 | new-path lines: [] | old-ino lines: 1
+Q5 fork: locker pid 1217568 child 1217585 | ['46: FLOCK  ADVISORY  WRITE 1217568 08:01:85938454 0 EOF']
+Q6 tmpfs hex 00:87:2 dec 00:135:2 | lines: ['36: FLOCK  ADVISORY  WRITE 1217897 00:87:2 0 EOF']
+Q7 host view: 1 line(s) for pid 1217920
+Q7 child pid-ns view: 0 0 (count for pid, total lines)
+Q8 overlay stat 00:89:86250688 | lines: ['41: FLOCK  ADVISORY  WRITE 1218013 00:87:86250688 0 EOF']
+PROBE-DONE

@@ -1,0 +1,49 @@
+W01 PASS no writer: served at once, stderr empty, stdout exact
+W02 PASS lumen-exe 'index <root>' without the lock, and a quoting carrier, are not writers
+W03 PASS an unlocked project lock file is not a writer
+W04 PASS waited 3558 ms (WAIT=3; the wrapper's own count in the warning), served, one warning naming pid 2009841, exact match, dry-run writer=alive
+W05 PASS waited 2s for the holder to release, served, one notice
+W06 PASS bypass served in 0s with one notice
+W07 PASS invalid/out-of-cap WAIT and POLL exit 2; 0, empty and caps accepted
+W08 PASS a shared holder of the project lock is not a writer
+W09 PASS an exclusive holder of another project's lock is not a writer
+W10 PASS exclusive collection lock (lumen clean) of this project's collection is a writer
+W11 PASS exclusive collection lock of an unrelated collection is not a writer
+W12 PASS exclusive project lock in a second collection is a writer
+W13 PASS a blocked exclusive waiter is not a writer
+W14 PASS stdout is exactly the server output while the notice goes to stderr
+W15 PASS dry-run reports default wait 2 s / poll 1 s and honours overrides
+W16 PASS WAIT=2 POLL=5 served after 2s (clamped)
+W17 PASS SIGTERM: exit 143, no child survives (children were: 2015291 )
+W18 PASS default wait: served in 2s under a 5 s client timeout
+W19 PASS no exit-5 refusal path in the wrapper
+W20 PASS a lock named after a registered symlink spelling of the root is a writer
+W21 PASS unreadable lock table: served at once, one notice naming the error, dry-run writer unknown
+W22 PASS lock table lost during the wait: served after 2s, one notice naming pid 2017292 and the measured wait 2s; dry-run writer unknown
+W23 PASS SIGINT: exit 130, no child survives (children were: 2018455 )
+W24 PASS WAIT=0 with a writer: served in 153 ms, warning says 'after 0s'
+W25 PASS holder changed 2019131 -> 2019148 during the wait; the warning names 2019148
+W26 PASS a crashed scan reads as unknown: exactly one stderr line, exit 1 and the error named, served at once
+W27 PASS collection lock of a collection registering only the symlink spelling is a writer
+W28 PASS LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true waited (no bypass)
+W29 PASS former switches and look-alikes ignored (holder still found, dry-run alive); census OK 40 names, all allowlisted
+W30 PASS live overlayfs holder (device differs, inode equal): a writer, warning says 'matched by inode only', dry-run alive
+W31 PASS overlay holder released after 2s: one 'finished' notice with the inode-only label and the measured wait, dry-run finished
+W32 PASS overlay bypass: one notice with the inode-only label, dry-run bypass
+W33 PASS overlay shared holders of the collection and project locks are not writers
+W34 PASS overlay exclusive collection-lock holder (lumen clean): a writer, labelled inode only
+W35 PASS FIFO lock table: never blocks, served in 0s, one notice, dry-run unknown
+W36 PASS hashlib.py, glob.py, sqlite3.py and json.py planted in the launch directory are imported by no python3 call (start and --dry-run)
+W37 PASS unreadable registry: unknown with one notice naming it when no writer (also with no lock file anywhere, and for a dangling-symlink index.db); writers still found; its collection lock counts
+W38 PASS dry-run JSON is valid for a project path holding a double quote and a backslash
+W39 PASS exact match under a path containing ' inode ': no inode-only label
+W40 PASS exact match on device 100012 (hex != decimal): a writer, no inode-only label
+W41 PASS inode-only holder plus an unreadable registry: a writer (alive, labelled), not unknown
+W42 PASS exact holder line then inode-only line: the notice is labelled inode only
+W43 PASS --help prints header lines 2..53 exactly
+W44 PASS first registry read torn, retried: served in 153 ms, not exit 3
+    W45 attempt 1: precondition not built (watcher log: open1 renamed torn.stage open2 renamed valid.stage open3 raced), retrying
+    W45 attempt 2: precondition not built (watcher log: open1 renamed torn.stage open2 renamed valid.stage open3 raced), retrying
+    W45 attempt 3: precondition not built (watcher log: open1 renamed torn.stage open2 renamed valid.stage open3 raced), retrying
+W45 SKIP precondition could not be built: the watcher lost the race in all 3 attempts (§11.4.3)
+cases=45 failed=0 skipped=1

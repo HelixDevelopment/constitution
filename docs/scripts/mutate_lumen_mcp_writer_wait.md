@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-09T08:40:15Z |
 | Status | active |
 
 ## Table of contents
@@ -50,6 +50,18 @@ run fails.
   test switch, which round 4 removed together with the switch, so its old string no longer exists;
   the FIFO and symlink-to-FIFO class is the Python `fstat` check, mutated by `RV3-02` and killed by
   W35.
+* `RV4-01`–`RV4-11` — the independent reviewer's round-4 mutants, copied verbatim (same id,
+  description, old and new strings) from the reviewer's `rv4_mutants.tsv`: the lock-table seam re-added
+  under an unlisted shell name (RV4-01) and through `os.environ` in the scan (RV4-02), an unreadable
+  registry read as `none` when no lock file exists (RV4-03), a dangling-symlink `index.db` treated as
+  absent (RV4-04), an inode-only writer not counted (RV4-05), the `--dry-run` JSON python without `-I`
+  (RV4-06), the inode-only label looking at the first holder line only (RV4-07), `--help` truncated
+  (RV4-08), the `--dry-run` writer field `none` after a first-scan failure (RV4-09) or a scan failure
+  during the wait (RV4-10), and a failed scan not ending the wait (RV4-11).
+* `RV5-01`–`RV5-05` — the round-5 fixer's mutants of the code added in round 5: no retry of the
+  registry read (RV5-01), a registry that keeps failing read as empty (RV5-02), the root enumeration
+  without `-I` (RV5-03), and the lock scan (RV5-04) or the root enumeration (RV5-05) reading the
+  registry without the retrying reader.
 * `M01`–`M30` — the author's own mutants of the lock logic, validation, signal trap, bypass, output
   channel, inode-only fallback and its label, the scan-failure wording, the unreadable-registry
   handling (M26, M27), the one-line crash report (M28), the JSON escaping (M29) and the label keyed
@@ -71,15 +83,16 @@ KEEP=/path/for/logs bash scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh   #
 ONLY=M03 bash scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh             # one mutant
 ```
 
-Output: first the `TMPDIR` used, the filesystem type and device of the scratch directory and the log
-directory; `control-before PASS|FAIL`, one `<id> KILLED|SURVIVED|FLAKY|NOT-APPLIED|N/A <description>`
-line per mutant (killed lines list the cases that failed in both runs), `control-after PASS|FAIL`,
+Output: first the `TMPDIR` used, the filesystem type and device of the scratch directory, the log
+directory and the sha256 of the source wrapper and of the suite; `control-before PASS|FAIL`, one `<id> KILLED|SURVIVED|FLAKY|NOT-APPLIED|N/A <description>`
+line per mutant (killed lines list the cases that failed in both runs; every mutant that was run ends
+in `sha256=<the mutated copy's sha256>`), `control-after PASS|FAIL`,
 then `control=… killed=K survived=S flaky=F not_applied=X na=N logs=<dir>`. Exit 0 only when both
 baselines pass, nothing survives, nothing is flaky and every mutant applied. Every suite run's log is
 kept in the log directory (`control-before.log`, `<id>.1.log`, `<id>.2.log`, `control-after.log`),
-default a new `mktemp -d` directory whose path is printed. Runtime: one suite run is about 75 s
-(measured 2026-12-08, 40 cases); a full run is two baselines plus one or two runs per mutant, about
-two hours. Mutant copies are written under one `mktemp -d` directory, removed on exit.
+default a new `mktemp -d` directory whose path is printed. Runtime: one suite run is about 90 s
+(measured 2026-12-09, 45 cases); a full run is two baselines plus one or two runs per mutant, about
+three hours. Mutant copies are written under one `mktemp -d` directory, removed on exit.
 
 ## Edge cases
 
@@ -107,3 +120,9 @@ two hours. Mutant copies are written under one `mktemp -d` directory, removed on
 (rc=0; both baselines `cases=40 failed=0 skipped=0`; TMPDIR on ext4, device 8:1, so M16 was killed by
 W40 alone) (evidence
 `docs/qa/lumen_mcp_writer_wait_r4/mutation_run.out`, per-mutant logs in `mut_logs/`).
+
+2026-12-09 (round 5) — full run on the 45-case suite: `control=FAIL killed=66 survived=0 flaky=0 not_applied=0 na=12`
+(rc=1). `control-before` passed. `control-after` failed W04 and W06 on wall-clock bounds at load average
+68 to 80 on 16 CPUs, so by this script's rule the run is not accepted. A re-run of the unmutated suite right
+after passed (load 71). Evidence: `docs/qa/lumen_mcp_writer_wait_r5/mutation_run.out`, `mut_logs/` and the
+control re-run file next to them.

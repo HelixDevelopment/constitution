@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-09T08:38:50Z |
 | Status | active |
 
 ## Table of contents
@@ -121,7 +121,7 @@ that client's timeout is known. No registration file was changed by this change.
 * **Matching a lock-table line**: `/proc/locks` names the file as `<major>:<minor>:<inode>` (hex).
   An exact match is the normal case (test W04 asserts no "inode only" note there). When only the
   inode matches, the line still counts as a writer and the stderr line says
-  `matched by inode only` (test W30): on overlayfs and on btrfs subvolumes the device number from
+  `matched by inode only` when ANY holder line matched that way (tests W30, W42): on overlayfs and on btrfs subvolumes the device number from
   `stat()` is not the one `/proc/locks` prints (reviewer probe P9), so an exact-only match read a real
   writer as "none". The cost is a possible false match with a same-numbered inode on another device,
   at most the bounded wait.
@@ -143,11 +143,20 @@ that client's timeout is known. No registration file was changed by this change.
   not exist yet; (5) another user's Lumen writes its own `XDG_DATA_HOME` and is ignored;
   (6) a writer on **another host** sharing the data directory over a network filesystem holds its
   lock in that host's lock table, not this one (not measured: no network filesystem here).
-  A registry row that exists only in the SQLite WAL is not seen (the registry is read with
-  `immutable=1`; UNCONFIRMED whether Lumen leaves rows there).
-* **A registry `index.db` exists but cannot be read** (corrupt, permission denied) → it hides which
-  roots it lists, so its `<db>.lock` is checked anyway, and when no writer is found the state is
-  `unknown` with one stderr line naming the registry, never `none` (test W37). A collection without
+  (7) a registry row that exists only in the SQLite **WAL** is not seen. The registry is read with
+  `immutable=1`, which reads the main file only, and Lumen's `index.db` is in WAL mode with SQLite's
+  default auto-checkpoint (lumen v0.0.42 `internal/store/shared.go:63-70`, read by the round-5 fixer);
+  the `projects` row is inserted when an index starts (`shared.go:253`). So until the next
+  checkpoint a root indexed for the first time is "not indexed" (exit 3) and its collection lock is not
+  counted. Measured on a scratch WAL database (`docs/qa/lumen_mcp_writer_wait_r5/probe_wal_immutable.out`):
+  a `mode=ro` reader sees the WAL-only row, an `immutable=1` reader does not. Whether a real Lumen
+  registry is ever caught in that state is UNCONFIRMED (no live run). This is one member of the tracked
+  class CON-132 (immutable readers blind to WAL rows).
+* **A registry `index.db` exists but cannot be read** (corrupt, permission denied, or a dangling
+  symlink) → it hides which roots it lists, so its `<db>.lock` is checked anyway, and when no writer is
+  found the state is `unknown` with one stderr line naming the registry, never `none` (test W37, also
+  with no lock file anywhere under the data directory, and for a dangling symlink). An inode-only
+  writer together with an unreadable registry is still a writer, `alive` (test W41). A collection without
   an `index.db` is normal and is not `unknown`.
 * **The writer check fails** → state `unknown`, one stderr line saying why, then serve:
   `the lock table /proc/locks could not be read (<error>)` (scan exit 3; tests W21, W22, W35),
@@ -156,8 +165,23 @@ that client's timeout is known. No registration file was changed by this change.
   Python error is printed as one `scan crashed: <Type>: <message>` line, never a traceback, so the
   one-stderr-line contract holds (test W26). A failed scan is never read as "no writer".
   The lock table is opened non-blocking and must be a regular file, so a FIFO cannot hang the wrapper
-  (test W35). The scan runs `python3 -I`, so a module planted in the client's launch directory is
-  never imported (test W36).
+  (test W35). All three of the wrapper's `python3` calls (the registry read in `indexed_roots`, the
+  lock scan, and the `--dry-run` JSON line) run with `-I`, so a module planted in the client's launch
+  directory is never imported by any of them (test W36 plants `hashlib.py`, `glob.py`, `sqlite3.py`
+  and `json.py` and runs a normal start and `--dry-run`). Before round 5, `indexed_roots` ran
+  `python3 -` without `-I` and did import such a module (round-4 review, measured).
+* **A registry read can tear while Lumen writes it.** `immutable=1` takes no lock, but a read that
+  overlaps a checkpoint can see a half-rewritten main file and fail
+  (`database disk image is malformed`; the round-4 review measured about 1 to 2 per thousand reads
+  under a synthetic WAL writer, and 1 failed start in 1200 with exit 3 on the round-4 wrapper). One
+  shared reader, used by both `indexed_roots` and the lock scan, retries a failed read three times,
+  after 0.05, 0.1 and 0.2 s, before it counts the registry as unreadable. A registry that is really
+  corrupt or unreadable therefore costs 0.35 s per read, read twice per start (root enumeration and
+  scan): measured 839–861 ms for a `--dry-run` start with one corrupt registry, against 123–147 ms on
+  the round-4 wrapper (five runs each). Tests W44 (the root enumeration) and W45
+  (the scan) make the first read fail and the second succeed with an inotify fixture that swaps the
+  file when it is opened. How often a real Lumen index tears a read is UNKNOWN (no real index was
+  used).
 * **The plugin's SessionStart hook** starts its indexer as `exec.Command(os.Executable(), "index",
   projectPath)` with `Setsid` (lumen v0.0.42 `cmd/hook_spawn_unix.go`); that indexer takes the same
   project lock, so it is detected.
@@ -202,3 +226,8 @@ runs, mutation table and SHA256SUMS in `docs/qa/lumen_mcp_writer_wait_r3/`.
 2026-12-08 (round 4) — test seam removed; `cases=40 failed=0 skipped=0` (bwrap 0.11.1, kernel
 7.0.0-44); runs, RED run against the round-3 wrapper, kernel probe, mutation table and SHA256SUMS in
 `docs/qa/lumen_mcp_writer_wait_r4/`.
+
+2026-12-09 (round 5) — `indexed_roots` runs `python3 -I`; one shared registry reader retries a torn read;
+`cases=45 failed=0 skipped=0`; RED run against the round-4 wrapper (W36, W44, W45 fail), mutation
+table (round-4 reviewer mutants RV4-01..11 adopted) and SHA256SUMS in
+`docs/qa/lumen_mcp_writer_wait_r5/`.

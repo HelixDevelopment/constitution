@@ -9,8 +9,9 @@
 # the file, so a mutant that silently did nothing cannot be counted as killed.
 # Mutants RMnn are the independent reviewer's round-1 mutants (adopted verbatim where the code they
 # target still exists; reported N/A where a later round removed that code). RVnn are the reviewer's
-# round-2 mutants and RV3-nn its round-3 mutants, copied verbatim (same id, description, old and new
-# strings). Mnn are the author's; where a round rewrote the code an Mnn targets, its old/new strings
+# round-2 mutants, RV3-nn its round-3 mutants and RV4-nn its round-4 mutants, copied verbatim (same id,
+# description, old and new strings). RV5-nn are the round-5 fixer's mutants of the code added in round 5
+# (the shared retrying registry reader and the root enumeration's -I). Mnn are the author's; where a round rewrote the code an Mnn targets, its old/new strings
 # were rewritten to keep the same fault and the change is visible in git history.
 # Baseline before counting (R3-6): the unmutated wrapper is run TWICE, before and after the mutants;
 # both runs must report "failed=0 skipped=0" (a skip is never a pass), otherwise the run is refused
@@ -21,8 +22,9 @@
 #   mutate_lumen_mcp_writer_wait.sh            # exit 0 iff control passes and every mutant is KILLED
 #   ONLY=M03 mutate_lumen_mcp_writer_wait.sh   # run one mutant
 #   KEEP=/some/dir mutate_lumen_mcp_writer_wait.sh   # where the per-mutant logs are kept (default: a new mktemp -d)
-# ── Outputs ── the TMPDIR used and the device/filesystem of the scratch dir; one
-#    "<id> KILLED|SURVIVED|FLAKY|NOT-APPLIED|N/A <description>" line per mutant;
+# ── Outputs ── the TMPDIR used, the device/filesystem of the scratch dir, and the sha256 of the source
+#    wrapper and of the suite; one "<id> KILLED|SURVIVED|FLAKY|NOT-APPLIED|N/A <description>" line per
+#    mutant, ending in "sha256=<the mutated copy's sha256>" for every mutant that was run;
 #    then "control=PASS|FAIL killed=K survived=S flaky=F not_applied=X na=N logs=<dir>".
 # ── Notes ── M16 (decimal instead of hex device numbers) is killed by W40 on its own tmpfs mount
 #    (device minor >= 10 inside bwrap), whatever filesystem TMPDIR is on; without bwrap W40 SKIPs
@@ -89,6 +91,22 @@ RV3-10	notice reports WAIT instead of the measured wait	'        waited=$((SECON
 RV3-11	inode-only path counts cross-device SHARED (READ) holders as writers	'    elif f[3] == "WRITE" and f[5].rsplit(":", 1)[-1] in inodes:'	'    elif f[3] in ("WRITE", "READ") and f[5] not in keys and f[5].rsplit(":", 1)[-1] in inodes:'
 RV3-12	inode-only fallback only for project locks (lumen clean on overlay missed)	'    inodes[str(st.st_ino)] = path\n'	'    if ".project-" in path: inodes[str(st.st_ino)] = path\n'
 RV3-13	scan python loses -I (imports from the launch cwd)	'python3 -I - "$DATA" "$PROJECT" "$LOCK_TABLE"'	'python3 - "$DATA" "$PROJECT" "$LOCK_TABLE"'
+RV4-01	seam re-added under an unlisted shell name at the scan call site	'python3 -I - "$DATA" "$PROJECT" "$LOCK_TABLE" 2>&1'	'python3 -I - "$DATA" "$PROJECT" "${LUMEN_LOCKS_PATH:-$LOCK_TABLE}" 2>&1'
+RV4-02	seam re-added inside the scan python (os.environ)	'data, project, proc_locks = sys.argv[1], sys.argv[2], sys.argv[3]'	'data, project, proc_locks = sys.argv[1], sys.argv[2], os.environ.get("LUMEN_LOCKS", sys.argv[3])'
+RV4-03	unreadable registry with NO lock file present reads as none (no-keys path)	'if not keys:\n    if unreadable:\n        registry_unknown()\n    sys.exit(0)'	'if not keys:\n    sys.exit(0)'
+RV4-04	dangling-symlink index.db treated as no registry (lexists -> exists)	'    if not os.path.lexists(os.path.join(d, "index.db")):'	'    if not os.path.exists(os.path.join(d, "index.db")):'
+RV4-05	inode-only writer not counted, so an unreadable registry turns it into "no writer found"	'print("%s inode %s" % (f[4], inodes[f[5].rsplit(":", 1)[-1]])); found += 1'	'print("%s inode %s" % (f[4], inodes[f[5].rsplit(":", 1)[-1]]))'
+RV4-06	dry-run JSON python loses -I (planted json.py in the launch dir runs)	"    python3 -I -c 'import json, sys"	"    python3 -c 'import json, sys"
+RV4-07	inode-only label looks at the first holder line only	'            return 0\n        fi\n    done <<<"$1"'	'            return 0\n        fi\n        break\n    done <<<"$1"'
+RV4-08	--help truncated again (the R3 fix reverted to a fixed line range)	"-h|--help) awk 'NR > 1 && /^set -uo/ { exit } NR > 1' \"${BASH_SOURCE[0]}\"; exit 0 ;;"	"-h|--help) sed -n '2,40p' \"${BASH_SOURCE[0]}\"; exit 0 ;;"
+RV4-09	first-scan failure: dry-run writer field says none	'    WRITER_STATE="unknown"\n    echo "lumen_mcp: writer check unknown:'	'    WRITER_STATE="none"\n    echo "lumen_mcp: writer check unknown:'
+RV4-10	scan failure during the wait: dry-run writer field says none	'            WRITER_STATE="unknown"\n            echo "lumen_mcp: waited'	'            WRITER_STATE="none"\n            echo "lumen_mcp: waited'
+RV4-11	a failed scan does not end the wait (loop runs to WAIT)	'while [ -n "$WRITERS" ] && [ "$SCAN_RC" -eq 0 ] && '	'while [ -n "$WRITERS" ] && '
+RV5-01	registry read not retried (a torn read counts at once)	'    for pause in (0.05, 0.1, 0.2, None):'	'    for pause in (None,):'
+RV5-02	registry read that keeps failing reads as an empty registry	'            if pause is None:\n                raise'	'            if pause is None:\n                return []'
+RV5-03	root enumeration python loses -I (imports from the launch cwd)	'} | python3 -I - "$DATA" 2>/dev/null'	'} | python3 - "$DATA" 2>/dev/null'
+RV5-04	lock scan reads the registry without the retrying reader	'        registered[d] = read_registry(os.path.join(d, "index.db"))'	'        c = _sq.connect("file:%s?mode=ro&immutable=1" % os.path.join(d, "index.db"), uri=True)\n        registered[d] = [r for (r,) in c.execute("select path from projects") if r]'
+RV5-05	root enumeration reads the registry without the retrying reader	'        roots = read_registry(p)'	'        c = _sq.connect("file:%s?mode=ro&immutable=1" % p, uri=True)\n        roots = [r for (r,) in c.execute("select path from projects") if r]'
 EOF
 )
 NA=$(cat <<'EOF'
@@ -109,6 +127,7 @@ EOF
 
 KEEP="${KEEP:-$(mktemp -d "${TMPDIR:-/tmp}/lumen_mut_logs.XXXXXX")}"; : "${KEEP:?}"; mkdir -p -- "$KEEP"
 echo "TMPDIR=${TMPDIR:-<unset, /tmp>} work=$WORK device:fs=$(stat -f -c '%T' -- "$WORK") dev=$(stat -c '%D' -- "$WORK") logs=$KEEP"
+echo "wrapper sha256=$(sha256sum -- "$SRC" | cut -c1-64) suite sha256=$(sha256sum -- "$SUITE" | cut -c1-64)"
 run_suite() { WRAP="$1" bash "$SUITE" >"$2" 2>&1; }   # $1 wrapper copy, $2 log file
 baseline() { # $1 label: the unmutated wrapper must pass with nothing skipped
     cp "$SRC" "$WORK/control.sh"
@@ -146,14 +165,15 @@ if t == s:
 open(dst, "w").write(t)
 PY
     then echo "$id NOT-APPLIED $desc"; X=$((X + 1)); continue; fi
+    msha="sha256=$(sha256sum -- "$m" | cut -c1-64)"
     if run_suite "$m" "$KEEP/$id.1.log"; then
-        echo "$id SURVIVED $desc"; S=$((S + 1)); continue
+        echo "$id SURVIVED $desc $msha"; S=$((S + 1)); continue
     fi
     f1="$(failset "$KEEP/$id.1.log")"
     run_suite "$m" "$KEEP/$id.2.log"; f2="$(failset "$KEEP/$id.2.log")"
     common=""; for c in $f1; do case " $f2 " in *" $c "*) common="$common$c " ;; esac; done
-    if [ -n "$common" ]; then echo "$id KILLED $desc [$common]"; K=$((K + 1))
-    else echo "$id FLAKY $desc [run1: $f1| run2: $f2]"; F=$((F + 1)); fi
+    if [ -n "$common" ]; then echo "$id KILLED $desc [$common] $msha"; K=$((K + 1))
+    else echo "$id FLAKY $desc [run1: $f1| run2: $f2] $msha"; F=$((F + 1)); fi
 done <<<"$MUTANTS"
 baseline after || CONTROL=FAIL
 echo "control=$CONTROL killed=$K survived=$S flaky=$F not_applied=$X na=$N logs=$KEEP"

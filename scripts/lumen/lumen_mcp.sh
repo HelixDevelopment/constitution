@@ -77,18 +77,41 @@ fi
 
 # ---- which projects are actually indexed (read-only, from lumen's own registry) -------------------
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/lumen"
-indexed_roots() { # prints one absolute project root per line
-    python3 - "$DATA" <<'PY' 2>/dev/null
-import glob, os, sqlite3, sys
+# One registry reader, shared by indexed_roots and the lock scan (prepended to both Python programs).
+# immutable=1 takes no lock, so it can never block or slow a Lumen writer. But Lumen's index.db is in
+# WAL mode with SQLite's default auto-checkpoint (lumen v0.0.42 internal/store/shared.go:63-70, PASSIVE
+# checkpoint and incremental_vacuum at :968-970), so a read that overlaps a checkpoint can see a torn
+# main file and fail ("database disk image is malformed"; the round-4 review measured about 1 to 2 such
+# reads per thousand under a synthetic writer). A failed read is therefore retried three times, after
+# 0.05, 0.1 and 0.2 s; only then does it count as unreadable (and a registry that is really corrupt or
+# unreadable costs 0.35 s per read). Tests W44 (indexed_roots) and W45 (the scan).
+REGISTRY_PY="$(cat <<'PY'
+import sqlite3 as _sq, time as _t
+def read_registry(db):  # registered root strings of one Lumen registry; raises when it cannot be read
+    for pause in (0.05, 0.1, 0.2, None):
+        try:
+            c = _sq.connect("file:%s?mode=ro&immutable=1" % db, uri=True)
+            try:
+                return [r for (r,) in c.execute("select path from projects") if r]
+            finally:
+                c.close()
+        except _sq.DatabaseError:
+            if pause is None:
+                raise
+            _t.sleep(pause)
+PY
+)"
+readonly REGISTRY_PY
+indexed_roots() { # prints one absolute project root per line (python3 -I: nothing is imported from the cwd)
+    { printf '%s\n' "$REGISTRY_PY"; cat <<'PY'; } | python3 -I - "$DATA" 2>/dev/null
+import glob, os, sys
 for p in sorted(glob.glob(os.path.join(sys.argv[1], "*", "index.db"))):
     try:
-        c = sqlite3.connect("file:%s?mode=ro&immutable=1" % p, uri=True)
-        for (root,) in c.execute("select path from projects"):
-            if root:
-                print(os.path.abspath(root))
-        c.close()
+        roots = read_registry(p)
     except Exception:
         continue
+    for root in roots:
+        print(os.path.abspath(root))
 PY
 }
 ROOTS="$(indexed_roots)"
@@ -149,8 +172,10 @@ printf '%s\n' "$ROOTS" | grep -Fxq -- "$PROJECT" || die 3 "project is not indexe
 # <db>.seed.lock while the served DB does not exist yet (nothing to serve). (5) another user's lumen
 # writes its own XDG directory and is ignored. (6) a writer on ANOTHER host sharing $DATA over a
 # network filesystem holds its lock in that host's table, not this one (not measured: no network
-# filesystem here). A registry row that exists only in the SQLite WAL is not seen (immutable=1 reads
-# the main file only; UNCONFIRMED whether Lumen leaves rows there).
+# filesystem here). (7) a registry row that exists only in the SQLite WAL is not seen: immutable=1 reads
+# the main file only, and Lumen inserts the projects row at index start (shared.go:253) in WAL mode, so
+# until the next checkpoint a first-time-indexed root is "not indexed" (exit 3) and its collection lock
+# is not counted.
 # A registry index.db that EXISTS but cannot be read (corrupt, unreadable) hides which roots it holds:
 # its <db>.lock is then checked anyway (conservative), and when no writer is found the state is
 # "unknown", never "none", because a lock named after a symlink spelling registered there cannot be
@@ -164,14 +189,14 @@ printf '%s\n' "$ROOTS" | grep -Fxq -- "$PROJECT" || die 3 "project is not indexe
 # default); the Claude Code and Pi start-up timeouts are UNKNOWN. Agents never see this stderr line;
 # what they see is Lumen's own `stale_warning` in tool output while the lock is held.
 find_writers() { # stdout: "<pid> exact|inode <lock file>" per exclusive holder; on failure ONE reason line, exit 3|4|1
-    python3 -I - "$DATA" "$PROJECT" "$LOCK_TABLE" 2>&1 <<'PY'
+    { printf '%s\n' "$REGISTRY_PY"; cat <<'PY'; } | python3 -I - "$DATA" "$PROJECT" "$LOCK_TABLE" 2>&1
 import sys, warnings
 warnings.simplefilter("ignore")
 def _one_line(kind, value, tb):  # an unexpected error is ONE line, never a traceback (one-notice contract)
     print("scan crashed: %s: %s" % (kind.__name__, " ".join(str(value).split())[:200]))
     sys.stdout.flush()
 sys.excepthook = _one_line  # the interpreter then exits with status 1
-import glob, hashlib, os, sqlite3, stat
+import glob, hashlib, os, stat
 data, project, proc_locks = sys.argv[1], sys.argv[2], sys.argv[3]
 dirs = sorted(glob.glob(os.path.join(data, "*", "")))
 registered = {}  # collection dir -> registered root strings
@@ -181,11 +206,7 @@ for d in dirs:
     if not os.path.lexists(os.path.join(d, "index.db")):
         continue  # no registry (yet): normal, nothing is registered there
     try:
-        c = sqlite3.connect("file:%s?mode=ro&immutable=1" % os.path.join(d, "index.db"), uri=True)
-        try:
-            registered[d] = [r for (r,) in c.execute("select path from projects") if r]
-        finally:
-            c.close()
+        registered[d] = read_registry(os.path.join(d, "index.db"))
     except Exception:
         unreadable.append(d)
 # Lumen hashes the root STRING it was given (git toplevel, else filepath.Abs, which keeps symlinks),

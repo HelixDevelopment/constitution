@@ -1,0 +1,83 @@
+TMPDIR=/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad work=/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_mut.y9z95l device:fs=ext2/ext3 dev=801 logs=docs/qa/lumen_mcp_writer_wait_r5/mut_logs
+wrapper sha256=2e36433ffb0f7c4e1087d034f1696e9ad83dd491f867cbc77e8bbd4e6a3b20ec suite sha256=71e07e19f575046114c4a99fba131a26261200a2125161e413eec0939a46b051
+control-before PASS (cases=45 failed=0 skipped=0)
+RM01 N/A drop the " (deleted)" exe strip — argv/exe detection removed in round 2
+RM02 N/A exe identity by LUMEN_BIN equality only — argv/exe detection removed in round 2
+RM03 N/A exe identity by basename only — argv/exe detection removed in round 2
+RM07 N/A no root check on argv writers — replaced by the per-project lock name (see M03, M07)
+RM08 N/A relative root resolved against the wrapper cwd — argv roots are no longer read
+RM09 N/A unreadable cwd skipped — argv roots are no longer read
+RM10 N/A 'index' sub-command word not checked — argv is no longer read (W02 is the carrier guard)
+RV09 N/A waiter skip removed — equivalent mutant: a "->" line has "ADVISORY" in field 3, never "WRITE"
+M20 N/A test seam: non-regular file no longer refused — the seam was removed in round 4 (R3-1); the FIFO class is W35, killed by RV3-02/RV3-03
+M21 N/A test seam: no TEST SEAM label on stderr — the seam was removed in round 4 (R3-1); W29 proves no variable redirects the read
+M24 N/A dry-run lock_table always reports /proc/locks — the lock_table field was removed with the seam in round 4
+RV3-04 N/A bash fence lets a symlink through — the bash fence was removed with the seam in round 4 (R3-1); the target string no longer exists; the FIFO and symlink-to-FIFO class is the python fstat check, mutated by RV3-02
+RM04 KILLED extra echo to stdout before exec [W01 W02 W03 W04 W05 W06 W08 W09 W10 W11 W12 W13 W14 W16 W18 W20 W21 W22 W24 W25 W26 W27 W28 W29 W30 W31 W32 W33 W34 W35 W36 W37 W39 W40 W41 W42 ] sha256=c13bb4cf7bcfc4438d95c4f46bf14d9716fb6dabb72e61faa4255c4212de2c31
+RM05 KILLED default WAIT changed (2 -> 5) [W15 W18 W38 ] sha256=d5e2a17ab5293676ff4d7312a6dcd8963c4742be0cfe3a016e4777f27a0970fb
+RM06 KILLED no clamp of the last sleep to the time left [W16 ] sha256=a3104768e8dcaba33be548f6c3572614577992023bdc0f3b9a4f7221fce25e76
+M01 KILLED shared (READ) holders counted as writers [W08 W13 ] sha256=4a8a462b8b072697af6eda0d23c58365d478f1fd919770b86d425ca2491c053a
+M02 KILLED blocked waiters ("->") counted as holders [W13 ] sha256=7d64177e9fca9f84fd6ecda57dd9df47456b2a7291e779a23390bc968a50c433
+M03 KILLED wrong hash input for the project lock name [W04 W05 W06 W12 W14 W16 W17 W18 W20 W22 W23 W24 W25 W28 W29 W30 W31 W32 W37 W39 W40 W41 W42 ] sha256=30a38cb325fa2fbe935f8a86b1e7d0d4d24d6836aa9273f111c68e56d836450e
+M04 KILLED project lock checked only in collections that register the project [W12 ] sha256=b3c7e01a362ae28b4cddbfcf363cbefe04a157fc39fa6290d5c52a3c40921400
+M05 KILLED collection lock (lumen clean) never checked [W10 W27 W34 W42 ] sha256=a33788d91965ce15b637950095c263c7be54490c6c4186eb5494f7f689f71379
+M06 KILLED collection lock checked for every collection [W11 ] sha256=6bae87c648007e3c24b4e84e052b3677bbcdc89e461c77f82992810bdad3f214
+M07 KILLED any project's lock in the collection counted [W09 ] sha256=106499397d8df0d3f1648a31c3daad1895f829d1d52a32398aa502f932eb64e0
+M08 KILLED no TERM trap (sleep child orphaned) [W17 ] sha256=4bb18fac51b86a8c5808107a5c8713f25580540b8472f5d2792c79e292c06790
+M09 KILLED leading zeros accepted [W07 ] sha256=b225075abb42485bca82a2e1ab6a239009cecd8b8538b310b5523314f92d742b
+M10 KILLED no upper cap on WAIT [W07 ] sha256=47b76f8d9415911b62372e72efa3f8e6e5c4b8e337aae22d454f1678837465f8
+M11 KILLED bypass ignored [W06 W32 ] sha256=7e8274970cc104040379bbdc4d1a5159d003d3514bbb36c6a84eba5cb02db014
+M12 KILLED lock file EXISTENCE counted as a writer (stale file) [W03 W04 W05 W07 W08 W09 W10 W11 W12 W13 W20 W22 W25 W27 W29 W30 W31 W32 W33 W34 W36 W37 W39 W40 W41 W42 W45 ] sha256=97f68ba25ca3d1d8251245ac43889a998556621c9033dd74dee5cabfa8428b11
+M13 KILLED warning written to stdout instead of stderr [W04 W10 W12 W14 W16 W18 W20 W24 W25 W27 W28 W29 W30 W34 W37 W39 W40 W41 W42 ] sha256=a4ef6bae258ed8b0da33c1e5cf680faba9a2ade5f1faaf47ae761862f96d16c0
+M14 KILLED default POLL changed (1 -> 2) [W15 W38 ] sha256=9a4768fa6e7bb10a39e25d568952edefed67f58b28839021cfbedea5b67fac4a
+M15 KILLED no wait at all (serve on first scan) [W04 W05 W17 W22 W23 W25 W31 ] sha256=cc11bba4ec7354eb3e512cd69f30304104163b6ad13ea6eeae1caad4f8e06f3a
+M16 KILLED decimal device numbers in the /proc/locks key [W40 ] sha256=ab3362557e92922c27095e640bdca9b9a9f90beeac0f196aefe4971c91657e8e
+M17 KILLED registered symlink spellings not hashed (realpath only) [W20 ] sha256=329fee52901b2d2ed9ab4df2ca87fe6e82b16fa9c5d5e60e107cfd78aae34f3a
+M18 KILLED unreadable lock table read as no writer [W21 W22 W35 ] sha256=c1e3ed67c6a7bb0f90116a3c44ea582fb4ea934000882286e5ff0beff0607ab6
+M19 KILLED lock table lost during the wait reported as finished [W22 ] sha256=e57480b61b29f6c75dbf6876329fd3a356a8166c49d60e7f9968005506f21bae
+M22 KILLED inode-only fallback removed (overlayfs/btrfs writer read as none) [W30 W31 W32 W34 W41 W42 ] sha256=ebd17fd74d9d29d5a7722484703c0aca0cdd2fef37830b24f3d3b0dbd62bde33
+M23 KILLED inode-only match not labelled in the notice [W30 W31 W32 W34 W41 W42 ] sha256=b75235d6ebce3d96f32aabbeb59da212159b9544c43a4c59b85f5f3d3386d46e
+M25 KILLED crashed scan reported as an unreadable lock table [W26 W37 ] sha256=5f7e6de8e091ef700900dd0910a822bd4edf5cf9d44b628e6488ebe7495a40ea
+M26 KILLED unreadable registry with no writer read as "none" [W37 ] sha256=01c786f0f17fa73acf5eba8be57e26377a9687e74deff63d7214207ad7451bf2
+M27 KILLED collection lock of an unreadable registry not checked [W37 ] sha256=739d129f60a2bc7e9b9fac48464cbab5f8fe1c7e14909f6d68e7e2f6d520b34d
+M28 KILLED scan crash prints a multi-line traceback (one-notice contract) [W26 ] sha256=97a08cfe33289d034207b75c75b2923eea8d83f11c063994b64407ee483ac869
+M29 KILLED --dry-run JSON built by hand (paths not escaped) [W38 ] sha256=fae0f12bb99e8d13f35aa50413c56ad1097cad927f78502088673d8ffe6d29b2
+M30 KILLED inode label keyed on the path text, not the match-kind field [W29 W39 ] sha256=b16b1ce49ad7002f9ad30c0a20a68678e08c431a4ab6dc3230ae9330399904cf
+RV01 KILLED INT trap removed (sleep child orphaned on SIGINT) [W23 ] sha256=5c024d0880be21d9042a3cdaa0eecc3894cf48e29d886958b358801fea494981
+RV02 KILLED wait-loop bound -lt -> -le (overruns WAIT, sleep 0 busy loop) [W04 W24 ] sha256=61127ec2081a358685ab2bc832a2aa86ca468dee23c0888b7d7900475dc5ac78
+RV03 KILLED TERM trap exits 0 instead of 143 [W17 ] sha256=43b731dcbdfdeb399eeb08cd8b3cdb5e44462cc2750ce4be70d167a161b0ba9c
+RV04 KILLED WARNING names the first-seen pid, not the current holder [W25 ] sha256=8fa423d881c41a9c16541fda174e6751518fc859205a65d733dab1e159fd4009
+RV05 KILLED only scan exit 3 is "unknown"; a crashed scan (exit 1) reads as "none" [W26 W37 ] sha256=ab550422e574931cb938e33a0f4528725496f5e25aea70c98a3c5ee6aad2620d
+RV06 KILLED collection registration by exact string, not realpath [W27 ] sha256=04b757b7d2c26659443e26dc56410cf4d2a6b59265a47800b3846b8ce0af951f
+RV07 KILLED bypass on any value other than "0" [W28 ] sha256=94674d09e356e5d48a5c71805f9bb16f3cdb9c8adf7c82471bcc4033f80a2c5c
+RV08 KILLED scan stderr python crash: a traceback in the scan is silently ignored (rc forced 0) [W21 W22 W26 W35 W37 ] sha256=432dddef519db54ec5ed7a7ca28997967cc560a8e2d7210e3f10e6f952ace635
+RV3-01 KILLED old seam LUMEN_MCP_PROC_LOCKS silently honoured again [W29 ] sha256=c09e2ac3e7e66d26a5fe6236955a4ed0f156ba98b66bd3b397f92e507b8f030d
+RV3-02 KILLED python regular-file (fstat) refusal removed [W35 ] sha256=bbcb5874e3536a5891a371bccedcc5612ad6c028fa6cf9a21d089c80b53b66b7
+RV3-03 KILLED O_NONBLOCK dropped from the table open [W35 ] sha256=bd7ca4e8e1760203903f6c33b385281ad7f0fc3b271538d3f3505089b2ce6d97
+RV3-05 KILLED "finished" notice loses the inode-only label [W31 ] sha256=fbfb88706d55278e31178a4673e9e9990df81932822df76ab024258a037c9c45
+RV3-06 KILLED bypass notice loses the inode-only label [W32 ] sha256=2b351222e8354c56fd88fb1262445d35811d5db0622a8fc271f2a7f909c4cd24
+RV3-07 KILLED dry-run writer field says none while a writer is alive [W04 W29 W30 W41 ] sha256=def7d069bfe905bb1f72461bd9a6e4aafb6dfd75aa3f8431abd8011067514a7f
+RV3-08 KILLED dry-run writer field says none after the writer finished [W31 ] sha256=704a2bd90687e46ab1874d54b21c3f803551b3c28fbca56906b7cfb0b5c7522f
+RV3-09 KILLED dry-run writer field says none on bypass [W32 ] sha256=a0606e58f68bb5cbd943fad498b4f63a3885883711c8431ede6ffa305d4e85d4
+RV3-10 KILLED notice reports WAIT instead of the measured wait [W22 W31 ] sha256=39f4227ef3b6f448369737f46f41b9b6c01138f2419218fe84cbdb8fa2c1be8a
+RV3-11 KILLED inode-only path counts cross-device SHARED (READ) holders as writers [W33 ] sha256=7968c35052d0701d020649b626435df91b7a01d76448ae2e4b4a148f023f30d7
+RV3-12 KILLED inode-only fallback only for project locks (lumen clean on overlay missed) [W34 W42 ] sha256=083f3f160add59a94f9cd0d94555449e76216bf98fa64f33f41f75901a9e930b
+RV3-13 KILLED scan python loses -I (imports from the launch cwd) [W36 ] sha256=13ec5053a6c0ec8799c3919b9d087a834ed710803b68763cbd5b5ac459aac731
+RV4-01 KILLED seam re-added under an unlisted shell name at the scan call site [W29 ] sha256=73e328d4664b5cbfaab1c69e79f3f606d8106aafe323e369ffd5b4cadcc71e02
+RV4-02 KILLED seam re-added inside the scan python (os.environ) [W29 ] sha256=e435f92b07bacb5b544af0efa92832c0dbc8c1096b750b87e4835502e7f23366
+RV4-03 KILLED unreadable registry with NO lock file present reads as none (no-keys path) [W37 ] sha256=3ad4b24cc41382418857ce19b7fa41d6dd4578b38d374c7f47994493d20f1f47
+RV4-04 KILLED dangling-symlink index.db treated as no registry (lexists -> exists) [W37 ] sha256=6b1e843fd2f476a6edf015d58fa393623928f1e9233ec6945bf423bd7dc445a9
+RV4-05 KILLED inode-only writer not counted, so an unreadable registry turns it into "no writer found" [W41 ] sha256=2b9f0c962e46b56916e7304e49f9f55ea65f1cb934f18b80ab5b90f0628dec82
+RV4-06 KILLED dry-run JSON python loses -I (planted json.py in the launch dir runs) [W36 ] sha256=23cf11e73815b41f1814f190e9acb232f492521aaf983c6f5eb3fcd3f75b48ab
+RV4-07 KILLED inode-only label looks at the first holder line only [W42 ] sha256=54eeaac8b0b73b7243183fae5cd8b71e3a41064d08226e5d4aa63559dd21c297
+RV4-08 KILLED --help truncated again (the R3 fix reverted to a fixed line range) [W43 ] sha256=dde530513545a435fdcbe79ae34dc8e76222e713f89181a88b1b5c7b5af85c6f
+RV4-09 KILLED first-scan failure: dry-run writer field says none [W21 W26 W35 W37 ] sha256=b9baed91189e7681583ababfbdc519e477764ce7ca128bf12b9523d92631aa04
+RV4-10 KILLED scan failure during the wait: dry-run writer field says none [W22 ] sha256=567f7c44f60ad6833a673901c9eb3e5654f208e06841c986e3e4376acbbfab0d
+RV4-11 KILLED a failed scan does not end the wait (loop runs to WAIT) [W22 ] sha256=baf356a83503047d57a44ba0919427fc9c24e759792c56e5b6bccea1cabb23fb
+RV5-01 KILLED registry read not retried (a torn read counts at once) [W44 W45 ] sha256=7e7d01a77d1d17f6daacaf0f3f7dea746abdf38135a7a804904bc0645ea77439
+RV5-02 KILLED registry read that keeps failing reads as an empty registry [W37 ] sha256=f4ff59ce4c220afce55ced10596138547493a106907c2b94b4f182ec3e18c001
+RV5-03 KILLED root enumeration python loses -I (imports from the launch cwd) [W36 ] sha256=ea7c94365e0b9cb48271813a96c6b2ca2a5d65cd0c00f906c91875087b2bf095
+RV5-04 KILLED lock scan reads the registry without the retrying reader [W45 ] sha256=7a9a41d41ddbc05d9ed148e1e7ee901e293fd526bf18330d55a1b05b91e4ca8e
+RV5-05 KILLED root enumeration reads the registry without the retrying reader [W01 W16 W21 W26 W44 ] sha256=7f92deb79026ae5f34b031bd8ae5e268db2647f452017a599aff8905d98636e8
+control-after FAIL rc=1 (cases=45 failed=2 skipped=0) — see docs/qa/lumen_mcp_writer_wait_r5/mut_logs/control-after.log
+control=FAIL killed=66 survived=0 flaky=0 not_applied=0 na=12 logs=docs/qa/lumen_mcp_writer_wait_r5/mut_logs

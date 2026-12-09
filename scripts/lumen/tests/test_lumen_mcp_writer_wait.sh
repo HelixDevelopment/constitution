@@ -10,10 +10,11 @@
 #   W02 a lumen-named process `lumen index <root>` that holds NO lock, and a python carrier quoting
 #       the same words, are NOT writers
 #   W03 a stale (unlocked) project lock file is NOT a writer
-#   W04 an exclusive holder of the project lock that outlives WAIT=3: served after 2000..4499 ms on a
-#       millisecond clock (the wrapper counts whole bash SECONDS, so its wait is WAIT-1..WAIT s), ONE warning
-#       naming the holder pid, no "matched by inode only" note (exact device:inode match); --dry-run
-#       reports writer "alive"
+#   W04 an exclusive holder of the project lock that outlives WAIT=3: the wrapper's own measured wait
+#       ("after Ns" in the warning) is 2 or 3 s (it counts whole bash SECONDS, so WAIT-1..WAIT); on a
+#       millisecond clock at least 2000 ms and at most 5499 ms (WAIT + 2.5 s of start-up slack under
+#       load, §11.4.248); ONE warning naming the holder pid, no "matched by inode only" note (exact
+#       device:inode match); --dry-run reports writer "alive"
 #   W05 an exclusive holder that releases inside the wait: serves, ONE "finished" notice
 #   W06 LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1 serves at once, ONE notice
 #   W07 numeric validation: leading zeros, huge, negative, fractional, padded and out-of-cap values
@@ -39,10 +40,12 @@
 #       served at once, ONE "could not be read (PermissionError ...)" line, --dry-run writer "unknown"
 #   W22 [bwrap: the holder's real /proc/locks line over /proc/locks, chmod 000 after 1.5 s] the table
 #       becomes unreadable DURING the wait: served before WAIT ends, ONE "then the writer check failed"
-#       line naming the pid and the MEASURED wait (not WAIT)
+#       line naming the pid and the MEASURED wait (not WAIT); the same during --dry-run gives writer
+#       "unknown" (never "none")
 #   W23 SIGINT during the wait (SIGINT at its default disposition, as from a terminal): exit status
 #       130 and no orphan `sleep` child
-#   W24 WAIT=0 with a live writer: no wait at all, the warning says "after 0s"
+#   W24 WAIT=0 with a live writer: no wait at all, the warning says "after 0s" (exact, from the wrapper's
+#       own count); served within 2500 ms on a millisecond clock (start-up slack under load, §11.4.248)
 #   W25 the holder CHANGES during the wait (a blocked waiter takes the lock when the first holder
 #       dies): the warning names the CURRENT holder, not the first one
 #   W26 [bwrap: undecodable bytes over /proc/locks] the lock scan CRASHES: writer "unknown", exactly
@@ -53,8 +56,10 @@
 #   W28 LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true (anything but exactly 1) does NOT bypass: it waits
 #   W29 no environment variable changes which lock table is read: with a real holder and the former
 #       switches (LUMEN_MCP_PROC_LOCKS, LUMEN_MCP_TEST_LOCK_TABLE) and look-alikes pointing at an empty
-#       file, the holder is still found; static census: the only LUMEN_MCP_* names the wrapper reads
-#       are the four documented inputs, and LOCK_TABLE is assigned once, to /proc/locks
+#       file, the holder is still found. Static census, class-wide (not a name list): EVERY variable the
+#       wrapper's code expands ($NAME or ${NAME) is on an allowlist of the documented inputs and the
+#       wrapper's own locals; no indirect expansion ${!...}, no printenv; the embedded Python contains
+#       no "environ" and no "getenv"; LOCK_TABLE is assigned once, to /proc/locks
 #   W30 [bwrap overlay, live] a real holder on an overlayfs data dir (stat() device differs from the
 #       /proc/locks device, inode equal): IS a writer, the warning says "matched by inode only",
 #       --dry-run writer "alive"
@@ -67,15 +72,33 @@
 #       inode only, IS a writer
 #   W35 [bwrap: a FIFO over /proc/locks] a non-regular lock table: served at once (never blocks), ONE
 #       "could not be read (... not a regular file)" line, --dry-run writer "unknown"
-#   W36 a planted hashlib.py in the client's launch directory is NOT imported by the lock scan (-I)
+#   W36 modules planted in the client's launch directory (hashlib.py, glob.py, sqlite3.py, json.py) are
+#       NOT imported by any of the wrapper's three python3 calls (the registry read, the lock scan, the
+#       --dry-run JSON line), on a normal start and on --dry-run
 #   W37 a registry index.db that exists but cannot be read: with no writer, "unknown" (never "none"),
 #       ONE line naming the registry; with a writer elsewhere, still a WARNING; an exclusive holder of
-#       that collection's lock IS a writer (conservative); a collection without index.db is normal
+#       that collection's lock IS a writer (conservative); a collection without index.db is normal.
+#       Also: the same with NO lock file anywhere under the data dir (the no-keys path) is still
+#       "unknown"; an index.db that is a DANGLING symlink is unreadable, not absent ("unknown")
+#       The no-writer start is bounded at 2500 ms on a millisecond clock: the retrying registry reader
+#       spends about 0.7 s on a registry that stays unreadable (measured 839-861 ms vs 123-147 ms before
+#       round 5), plus start-up slack under load (§11.4.248); a whole-second bound flaked once at load 31.
 #   W38 --dry-run JSON is valid JSON when the project path contains '"' and '\', and its project field
 #       is that path
 #   W39 an exact match whose lock path contains the text " inode " is NOT labelled "matched by inode only"
 #   W40 [bwrap tmpfs] an exact match on a device whose numbers print differently in hex and decimal:
-#       IS a writer, no "inode only" label (the /proc/locks key is hex)
+#       IS a writer, no "inode only" label (the /proc/locks key is hex). SKIP (never FAIL) when the tmpfs
+#       device prints the same in hex and decimal (the precondition cannot be built, §11.4.3)
+#   W41 [bwrap overlay, live] an inode-only WRITE holder TOGETHER with an unreadable registry: still a
+#       writer ("alive", labelled inode only), never "unknown" or "none"
+#   W42 [bwrap: two fixture lines over /proc/locks] an exact holder line followed by an inode-only
+#       holder line: the notice IS labelled "matched by inode only" (every holder line is looked at)
+#   W43 --help prints the whole header: from line 2 to the line before `set -uo pipefail`
+#   W44 a registry read that fails ONCE (corrupt, replaced by the valid registry as soon as it is opened;
+#       inotify fixture, the torn-read class) is retried by the root enumeration: served, not exit 3
+#   W45 the same for the lock scan: a registry valid for the root enumeration and torn for the scan's
+#       first read is retried: writer "none", no "unknown" line. The precondition (the scan really read
+#       the torn file) is proven per attempt from the watcher's inotify event order; up to 3 attempts
 #
 # Cases marked [bwrap] run the UNCHANGED wrapper inside `bwrap --dev-bind / /` with one fixture mounted
 # over /proc/locks (or an overlayfs/tmpfs over a data directory). They are fixture INPUTS read through
@@ -276,11 +299,12 @@ in_bwrap() { # $1 case id, $2 case function, then extra bwrap mount options. Re-
     local id="$1" fn="$2" o rc v n; shift 2
     if [ -n "$BW_WHY" ]; then skip "$id" "bwrap unavailable: $BW_WHY"; return 0; fi
     o="$(timeout 180 bwrap --die-with-parent --dev-bind / / "$@" -- bash "$SELF" __inner "$fn" 2>"$SCRATCH/bw.err")"; rc=$?
-    n="$(printf '%s\n' "$o" | grep -cE "^W$id (PASS|FAIL) ")"
-    v="$(printf '%s\n' "$o" | grep -E "^W$id (PASS|FAIL) " | head -1)"
+    n="$(printf '%s\n' "$o" | grep -cE "^W$id (PASS|FAIL|SKIP) ")"
+    v="$(printf '%s\n' "$o" | grep -E "^W$id (PASS|FAIL|SKIP) " | head -1)"
     if [ "$n" -ne 1 ]; then
         bad "$id" "expected one verdict from inside bwrap, got $n (rc=$rc out=[$o] err=[$(head -c 400 "$SCRATCH/bw.err")])"
     elif [ "${v#W$id PASS }" != "$v" ]; then ok "$id" "${v#W$id PASS }"
+    elif [ "${v#W$id SKIP }" != "$v" ]; then skip "$id" "${v#W$id SKIP }"
     else bad "$id" "${v#W$id FAIL }"; fi
 }
 
@@ -299,10 +323,17 @@ case_w22() { # /proc/locks is the holder's real line; the fixture becomes unread
     local cp=$! w; PIDS+=("$cp")
     export LUMEN_MCP_WRITER_WAIT=6 LUMEN_MCP_WRITER_POLL=1
     run_wrap; wait "$cp" 2>/dev/null; w="$(waited_s)"
+    local dw
+    chmod 644 -- "$SCRATCH/locks-live"   # re-arm: the same loss during a --dry-run
+    if [ "$(cat /proc/locks 2>/dev/null)" = "$(cat "$SCRATCH/locks-live")" ]; then
+        ( sleep 1.5; chmod 000 -- "$SCRATCH/locks-live" ) &
+        cp=$!; PIDS+=("$cp")
+        dw="$(dry_writer)"; wait "$cp" 2>/dev/null
+    else dw="<control needle: the re-armed table does not read back>"; fi
     if served && [ "$(lines)" -eq 1 ] && has 'then the writer check failed: the lock table /proc/locks could not be read (PermissionError' \
-       && has "pid $HP" && [ "$EL" -lt 6 ] && [ -n "$w" ] && [ "$w" -ge 1 ] && [ "$w" -le 4 ]; then
-        ok 22 "lock table lost during the wait: served after ${EL}s, one notice naming pid $HP and the measured wait ${w}s"
-    else bad 22 "rc=$RC el=$EL waited=[$w] lines=$(lines) out=[$OUT] err=[$ERR]"; fi
+       && has "pid $HP" && [ "$EL" -lt 6 ] && [ -n "$w" ] && [ "$w" -ge 1 ] && [ "$w" -le 4 ] && [ "$dw" = unknown ]; then
+        ok 22 "lock table lost during the wait: served after ${EL}s, one notice naming pid $HP and the measured wait ${w}s; dry-run writer unknown"
+    else bad 22 "rc=$RC el=$EL waited=[$w] dry=$dw lines=$(lines) out=[$OUT] err=[$ERR]"; fi
 }
 case_w26() { # /proc/locks holds undecodable bytes
     LC_ALL=C grep -q $'\377' /proc/locks || { bad 26 "control needle: /proc/locks is not the undecodable fixture"; return; }
@@ -376,7 +407,7 @@ case_w40() { # a tmpfs at $L/ct: device numbers print differently in hex and dec
     python3 -I -c 'import os, sys
 s = os.stat(sys.argv[1])
 sys.exit(0 if "%02x:%02x" % (os.major(s.st_dev), os.minor(s.st_dev)) != "%02d:%02d" % (os.major(s.st_dev), os.minor(s.st_dev)) else 1)' "$lk" \
-        || { bad 40 "control needle: the tmpfs device prints the same in hex and decimal ($(stat -c %D "$lk"))"; return; }
+        || { skip 40 "precondition not buildable here: the tmpfs device prints the same in hex and decimal ($(stat -c %D "$lk"))"; return; }
     if start_holder "$lk" ex 60 && lock_seen "$lk" "$HP" WRITE holder exact; then
         export LUMEN_MCP_WRITER_WAIT=1 LUMEN_MCP_WRITER_POLL=1
         run_wrap
@@ -384,6 +415,25 @@ sys.exit(0 if "%02x:%02x" % (os.major(s.st_dev), os.minor(s.st_dev)) != "%02d:%0
             ok 40 "exact match on device $(stat -c %D "$lk") (hex != decimal): a writer, no inode-only label"
         else bad 40 "rc=$RC lines=$(lines) err=[$ERR]"; fi
     else bad 40 "control needle: tmpfs holder not seen with an exact device:inode key"; fi
+}
+case_w41() { # overlay: inode-only WRITE holder of the project lock + an unreadable registry (c9, lower layer)
+    [ -e "$L/c9/index.db" ] || { bad 41 "control needle: the corrupt registry c9 is not in the overlay"; return; }
+    if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder xdev; then
+        export LUMEN_MCP_WRITER_WAIT=1 LUMEN_MCP_WRITER_POLL=1
+        run_wrap; local dw; dw="$(dry_writer)"
+        if served && [ "$(lines)" -eq 1 ] && has "WARNING: pid $HP still holds" && has 'matched by inode only' \
+           && ! has 'could not be read' && [ "$dw" = alive ]; then
+            ok 41 "inode-only holder plus an unreadable registry: a writer (alive, labelled), not unknown"
+        else bad 41 "rc=$RC lines=$(lines) dry=$dw err=[$ERR]"; fi
+    else bad 41 "control needle: no overlay holder seen with the same inode and a different device"; fi
+}
+case_w42() { # /proc/locks = an exact holder line, then an inode-only holder line
+    [ "$(cat /proc/locks)" = "$(cat "$SCRATCH/locks-mixed")" ] || { bad 42 "control needle: /proc/locks is not the fixture"; return; }
+    export LUMEN_MCP_WRITER_WAIT=0
+    run_wrap
+    if served && [ "$(lines)" -eq 1 ] && has "WARNING: pid 4242 still holds" && has 'matched by inode only'; then
+        ok 42 "exact holder line then inode-only line: the notice is labelled inode only"
+    else bad 42 "rc=$RC lines=$(lines) err=[$ERR]"; fi
 }
 if [ -n "$INNER" ]; then
     case "$INNER" in case_w[0-9][0-9]) ;; *) echo "unknown inner case: $INNER" >&2; exit 2 ;; esac
@@ -415,8 +465,9 @@ if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
     export LUMEN_MCP_WRITER_WAIT=3 LUMEN_MCP_WRITER_POLL=1
     run_wrap; dw="$(dry_writer)"
     if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'WARNING' && printf '%s' "$ERR" | grep -Fq "pid $HP" \
-       && ! printf '%s' "$ERR" | grep -q 'inode only' && [ "$MS" -ge 2000 ] && [ "$MS" -lt 4500 ] && [ "$dw" = alive ]; then
-        ok 04 "waited ${MS} ms (WAIT=3), served, one warning naming pid $HP, exact match, dry-run writer=alive"
+       && ! printf '%s' "$ERR" | grep -q 'inode only' && [ "$MS" -ge 2000 ] && [ "$MS" -lt 5500 ] && [ "$dw" = alive ] \
+       && { has 'after 2s (LUMEN_MCP_WRITER_WAIT=3)' || has 'after 3s (LUMEN_MCP_WRITER_WAIT=3)'; }; then
+        ok 04 "waited ${MS} ms (WAIT=3; the wrapper's own count in the warning), served, one warning naming pid $HP, exact match, dry-run writer=alive"
     else bad 04 "rc=$RC ms=$MS dry=$dw lines=$(lines) out=[$OUT] err=[$ERR]"; fi
     unset LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
 else bad 04 "control needle: holder pid ${HP:-?} not seen as WRITE in /proc/locks"; fi
@@ -606,7 +657,7 @@ killpid "$HP"
 if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
     export LUMEN_MCP_WRITER_WAIT=0
     run_wrap
-    if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'WARNING' && printf '%s' "$ERR" | grep -Fq 'after 0s' && [ "$MS" -lt 1000 ]; then
+    if served && [ "$(lines)" -eq 1 ] && printf '%s' "$ERR" | grep -q 'WARNING' && printf '%s' "$ERR" | grep -Fq 'after 0s (LUMEN_MCP_WRITER_WAIT=0)' && [ "$MS" -lt 2500 ]; then
         ok 24 "WAIT=0 with a writer: served in ${MS} ms, warning says 'after 0s'"
     else bad 24 "rc=$RC ms=$MS lines=$(lines) err=[$ERR]"; fi
     unset LUMEN_MCP_WRITER_WAIT
@@ -660,36 +711,52 @@ killpid "$HP"
 # ---- W29 no environment variable changes which lock table is read ------------------------------------
 w29=""
 : > "$SCRATCH/empty-locks"
+# the wrapper's own variables (assigned by the wrapper before use; none is an input). Kept in step with
+# the census allowlist below; the census FAILs on any name outside INPUTS + SHELL + these.
+W29_LOCALS="DATA DRY HERE LOCK_TABLE POLL_S PROJECT REGISTRY_PY ROOTS SCAN_RC SLEEP_PID W0 WAIT_S WRITERS WRITER_STATE _ge_v a c cands d kind left rc sp sroot step tried waited why wpid"
+export W29_LOCALS
 if start_holder "$PLOCK1" ex 60 && lock_seen "$PLOCK1" "$HP" WRITE holder; then
     export LUMEN_MCP_WRITER_WAIT=1 LUMEN_MCP_WRITER_POLL=1
-    for v in LUMEN_MCP_PROC_LOCKS LUMEN_MCP_TEST_LOCK_TABLE LUMEN_MCP_LOCK_TABLE LOCK_TABLE PROC_LOCKS LUMEN_PROC_LOCKS; do export "$v=$SCRATCH/empty-locks"; done
-    run_wrap; dw="$(dry_writer)"
-    { served && [ "$(lines)" -eq 1 ] && has "WARNING: pid $HP still holds" && [ "$dw" = alive ]; } || w29="$w29 runtime:rc=$RC dry=$dw err=[$ERR]"
-    unset LUMEN_MCP_PROC_LOCKS LUMEN_MCP_TEST_LOCK_TABLE LUMEN_MCP_LOCK_TABLE LOCK_TABLE PROC_LOCKS LUMEN_PROC_LOCKS LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
+    # the former switches, look-alikes, and EVERY name the wrapper's code expands that is not a documented
+    # input or a shell/caller variable (so a seam re-added under any of the wrapper's own names, e.g.
+    # "${c:-$LOCK_TABLE}", reads this empty table and loses the holder)
+    W29_ENV="LUMEN_MCP_PROC_LOCKS LUMEN_MCP_TEST_LOCK_TABLE LUMEN_MCP_LOCK_TABLE LOCK_TABLE PROC_LOCKS LUMEN_PROC_LOCKS LUMEN_LOCKS LUMEN_LOCKS_PATH $W29_LOCALS"
+    # in a subshell, so the suite's own variables of the same names are not touched
+    w29="$w29$( for v in $W29_ENV; do export "$v=$SCRATCH/empty-locks"; done
+        run_wrap; dw="$(dry_writer)"
+        { served && [ "$(lines)" -eq 1 ] && has "WARNING: pid $HP still holds" && [ "$dw" = alive ]; } \
+            || printf ' runtime:rc=%s dry=%s err=[%s]' "$RC" "$dw" "$ERR" )"
+    unset LUMEN_MCP_WRITER_WAIT LUMEN_MCP_WRITER_POLL
 else w29="$w29 control-needle:holder-not-seen"; fi
 killpid "$HP"
-# static census of the wrapper (comment lines excluded): LUMEN_MCP_* names read, and LOCK_TABLE assignments
-census="$(python3 -I - "$WRAP" <<'PY'
+# static census of the wrapper (comment lines excluded), class-wide: every expanded name is allowlisted
+census="$(python3 -I - "$WRAP" "$W29_LOCALS" <<'PY'
 import re, sys
-ALLOWED = {"LUMEN_MCP_PROJECT", "LUMEN_MCP_WRITER_WAIT", "LUMEN_MCP_WRITER_POLL", "LUMEN_MCP_ALLOW_CONCURRENT_INDEX"}
+INPUTS = {"LUMEN_MCP_PROJECT", "LUMEN_MCP_WRITER_WAIT", "LUMEN_MCP_WRITER_POLL", "LUMEN_MCP_ALLOW_CONCURRENT_INDEX",
+          "LUMEN_BIN", "XDG_DATA_HOME", "CLAUDE_PROJECT_DIR"}
+SHELL = {"HOME", "PWD", "SECONDS", "BASH_SOURCE"}
+ALLOWED = INPUTS | SHELL | set(sys.argv[2].split())
+FORBIDDEN = ("environ", "getenv", "printenv", "${!")
 def census(text):
     code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
-    names = set(re.findall(r"\$\{?(LUMEN_MCP_[A-Z0-9_]+)", code))
+    names = set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", code))
+    bad_words = [w for w in FORBIDDEN if w in code]
     assigns = re.findall(r"^[ \t]*(?:readonly[ \t]+|local[ \t]+|export[ \t]+|declare[^\n=]*[ \t]+)?LOCK_TABLE=([^\n]*)$", code, re.M)
-    return names, assigns
+    return names, bad_words, assigns
 src = open(sys.argv[1]).read()
-names, assigns = census(src)
-# control needles: the instrument must see a known-present name and catch a planted extra one
-pos = "LUMEN_MCP_WRITER_WAIT" in names
-neg_names, neg_assigns = census(src + '\nX="${LUMEN_MCP_NO_SUCH_NAME:-}"\nLOCK_TABLE="$X"\n')
-neg = "LUMEN_MCP_NO_SUCH_NAME" in neg_names and len(neg_assigns) == len(assigns) + 1
+names, bad_words, assigns = census(src)
+# control needles: a known-present name is seen; planted RV4-01/RV4-02 shapes are caught
+pos = "WAIT_S" in names and "LUMEN_MCP_WRITER_WAIT" in names
+n1, b1, a1 = census(src + '\nX="${LUMEN_LOCKS_PATH:-$LOCK_TABLE}"\nLOCK_TABLE="$X"\n')
+n2, b2, _ = census(src + '\nproc_locks = os.environ.get("LUMEN_LOCKS", sys.argv[3])\n')
+neg = ("LUMEN_LOCKS_PATH" in n1 - ALLOWED) and len(a1) == len(assigns) + 1 and "environ" in b2
 extra = sorted(names - ALLOWED)
 if not (pos and neg):
     print("BLIND positive=%s negative=%s" % (pos, neg))
-elif extra or assigns != ["/proc/locks"]:
-    print("BAD extra=%s LOCK_TABLE-assignments=%s" % (extra, assigns))
+elif extra or bad_words or assigns != ["/proc/locks"]:
+    print("BAD unlisted-names=%s forbidden=%s LOCK_TABLE-assignments=%s" % (extra, bad_words, assigns))
 else:
-    print("OK names=%s" % sorted(names))
+    print("OK %d names, all allowlisted" % len(names))
 PY
 )"
 case "$census" in OK*) ;; *) w29="$w29 census:$census" ;; esac
@@ -708,16 +775,28 @@ touch -- "$PLOCK1"
 mkfifo "$SCRATCH/fifo-locks"
 in_bwrap 35 case_w35 --bind "$SCRATCH/fifo-locks" /proc/locks
 
-# ---- W36 the lock scan does not import modules from the client's launch directory --------------------
-mkdir -p "$SCRATCH/plant"; MARK="$SCRATCH/plant.marker"
-python3 -I -c 'import sys; open(sys.argv[1], "w").write("open(%r, \"w\").close()\n" % sys.argv[2])' "$SCRATCH/plant/hashlib.py" "$MARK"
-( cd "$SCRATCH/plant" && python3 - <<<'import hashlib' ) >/dev/null 2>&1
-if [ -e "$MARK" ]; then   # control needle: a plain `python3 -` in that directory does import the plant
-    rm -f -- "${MARK:?}"; touch -- "$PLOCK1"
+# ---- W36 no python3 call of the wrapper imports modules from the client's launch directory ------------
+# One plant per module the three calls import that a fresh interpreter has not already loaded: the
+# registry read (glob, sqlite3), the lock scan (hashlib, glob, sqlite3) and the --dry-run line (json).
+w36=""; mkdir -p "$SCRATCH/plant"; MARK="$SCRATCH/plant.marker"
+for mod in hashlib glob sqlite3 json; do
+    python3 -I -c 'import sys; open(sys.argv[1], "w").write("open(%r, \"a\").write(%r)\n" % (sys.argv[2], sys.argv[3] + "\n"))' \
+        "$SCRATCH/plant/$mod.py" "$MARK" "$mod"
+    ( cd "$SCRATCH/plant" && python3 - <<<"import $mod" ) >/dev/null 2>&1
+    grep -qx "$mod" "$MARK" 2>/dev/null || w36="$w36 control-needle:plain-python3-does-not-import-planted-$mod"
+    rm -f -- "${MARK:?}"
+done
+if [ -z "$w36" ]; then
+    touch -- "$PLOCK1"
     run_wrap 60 "$SCRATCH/plant"
-    if served && [ -z "$ERR" ] && [ ! -e "$MARK" ]; then ok 36 "a hashlib.py planted in the launch directory is not imported by the scan"
-    else bad 36 "rc=$RC marker=$([ -e "$MARK" ] && echo imported || echo absent) err=[$ERR]"; fi
-else bad 36 "control needle: the planted module is not imported even by a plain python3 -"; fi
+    { served && [ -z "$ERR" ] && [ ! -e "$MARK" ]; } || w36="$w36 start:rc=$RC marker=[$(tr '\n' ' ' < "$MARK" 2>/dev/null)] err=[$ERR]"
+    rm -f -- "${MARK:?}"
+    j36="$(cd "$SCRATCH/plant" && timeout "$DRY_T" bash "$WRAP" --project "$PROJ" --dry-run 2>"$SCRATCH/err36" | head -1)"
+    python3 -I -c 'import json, sys; d = json.loads(sys.argv[1]); sys.exit(0 if d["writer"] == "none" else 1)' "$j36" 2>/dev/null \
+        && [ ! -e "$MARK" ] || w36="$w36 dry-run:line=[$j36] marker=[$(tr '\n' ' ' < "$MARK" 2>/dev/null)] err=[$(head -c 300 "$SCRATCH/err36")]"
+fi
+if [ -z "$w36" ]; then ok 36 "hashlib.py, glob.py, sqlite3.py and json.py planted in the launch directory are imported by no python3 call (start and --dry-run)"
+else bad 36 "$w36"; fi
 rm -rf -- "${SCRATCH:?}/plant"; rm -f -- "${MARK:?}"
 
 # ---- W37 an existing but unreadable registry index.db ------------------------------------------------
@@ -730,7 +809,7 @@ c = sqlite3.connect("file:%s?mode=ro&immutable=1" % sys.argv[1], uri=True); c.ex
 else
     run_wrap; dw="$(dry_writer)"
     { served && [ "$(lines)" -eq 1 ] && has "writer check unknown: no writer found, but a Lumen registry could not be read: $L/c9/index.db" \
-      && [ "$EL" -lt 2 ] && [ "$dw" = unknown ]; } || w37="$w37 no-writer:rc=$RC el=$EL dry=$dw err=[$ERR]"
+      && [ "$MS" -lt 2500 ] && [ "$dw" = unknown ]; } || w37="$w37 no-writer:rc=$RC ms=$MS dry=$dw err=[$ERR]"
     for lk in "$PLOCK1" "$L/c9/index.db.lock"; do
         if start_holder "$lk" ex 60 && lock_seen "$lk" "$HP" WRITE holder; then
             export LUMEN_MCP_WRITER_WAIT=1 LUMEN_MCP_WRITER_POLL=1
@@ -741,8 +820,25 @@ else
         killpid "$HP"
     done
 fi
+# no lock file anywhere under the data dir: the scan has no table key at all (the no-keys path)
+find "${L:?}" -name '*.lock' -type f -delete
+if [ -n "$(find "$L" -name '*.lock' 2>/dev/null)" ]; then w37="$w37 control-needle:lock-files-remain"
+else
+    run_wrap; dw="$(dry_writer)"
+    { served && [ "$(lines)" -eq 1 ] && has "writer check unknown: no writer found, but a Lumen registry could not be read: $L/c9/index.db" \
+      && [ "$dw" = unknown ]; } || w37="$w37 no-lock-file:rc=$RC dry=$dw err=[$ERR]"
+fi
 rm -rf -- "${L:?}/c9"
-if [ -z "$w37" ]; then ok 37 "unreadable registry: unknown with one notice naming it when no writer; writers still found; its collection lock counts"
+# a dangling-symlink index.db is a registry that cannot be read, not "no registry"
+mkdir -p "$L/c8"; ln -s "$SCRATCH/no-such-registry.db" "$L/c8/index.db"
+if [ -e "$L/c8/index.db" ] || [ ! -L "$L/c8/index.db" ]; then w37="$w37 control-needle:c8-is-not-a-dangling-symlink"
+else
+    run_wrap; dw="$(dry_writer)"
+    { served && [ "$(lines)" -eq 1 ] && has "writer check unknown: no writer found, but a Lumen registry could not be read: $L/c8/index.db" \
+      && [ "$dw" = unknown ]; } || w37="$w37 dangling-symlink:rc=$RC dry=$dw err=[$ERR]"
+fi
+rm -rf -- "${L:?}/c8"
+if [ -z "$w37" ]; then ok 37 "unreadable registry: unknown with one notice naming it when no writer (also with no lock file anywhere, and for a dangling-symlink index.db); writers still found; its collection lock counts"
 else bad 37 "$w37"; fi
 
 # ---- W38 --dry-run JSON escapes the paths -------------------------------------------------------------
@@ -773,6 +869,163 @@ fi
 
 # ---- W40 exact match on a device whose numbers differ in hex and decimal (bwrap tmpfs) -----------------
 in_bwrap 40 case_w40 --tmpfs "$L/ct"
+
+# ---- W41 inode-only writer together with an unreadable registry (bwrap overlay) ----------------------
+touch -- "$PLOCK1" "$CLOCK1"
+mkdir -p "$L/c9"; printf 'not a sqlite database\n' > "$L/c9/index.db"
+in_bwrap 41 case_w41 --overlay-src "$L" --tmp-overlay "$L"
+rm -rf -- "${L:?}/c9"
+
+# ---- W42 the inode-only label looks at every holder line (bwrap: two fixture lines) ------------------
+touch -- "$PLOCK1" "$CLOCK1"
+python3 -I - "$PLOCK1" "$CLOCK1" "$SCRATCH/locks-mixed" <<'PY'
+import os, sys
+p, c, out = sys.argv[1:4]
+sp, sc = os.stat(p), os.stat(c)
+dev = "%02x:%02x" % (os.major(sp.st_dev), os.minor(sp.st_dev))
+fake = "00:99" if dev != "00:99" else "00:98"   # a device that is not the real one: inode-only match
+open(out, "w").write("1: FLOCK  ADVISORY  WRITE 4242 %s:%d 0 EOF\n2: FLOCK  ADVISORY  WRITE 4343 %s:%d 0 EOF\n"
+                     % (dev, sp.st_ino, fake, sc.st_ino))
+PY
+in_bwrap 42 case_w42 --ro-bind "$SCRATCH/locks-mixed" /proc/locks
+
+# ---- W43 --help prints the whole header --------------------------------------------------------------
+hl="$(grep -n '^set -uo pipefail' "$WRAP" | head -1 | cut -d: -f1)"
+if [ -z "$hl" ] || [ "$hl" -lt 3 ]; then bad 43 "control needle: no 'set -uo pipefail' line in the wrapper"
+else
+    want="$(sed -n "2,$((hl - 1))p" "$WRAP")"; got="$(bash "$WRAP" --help 2>&1)"; hrc=$?
+    if [ "$hrc" -eq 0 ] && [ "$got" = "$want" ]; then ok 43 "--help prints header lines 2..$((hl - 1)) exactly"
+    else bad 43 "rc=$hrc want $((hl - 2)) lines, got $(printf '%s\n' "$got" | wc -l); last=[$(printf '%s\n' "$got" | tail -1)]"; fi
+fi
+
+# ---- W44/W45 a registry read that fails once is retried (the torn-read class, S3) --------------------
+# Fixture: an inotify watcher (unprivileged) renames a prepared file over <collection>/index.db the
+# moment index.db is OPENED: an already-open descriptor keeps the old file, the next open sees the new
+# one. So the n-th read of index.db sees exactly the planned content. The watcher logs every open and
+# every rename; the case checks that log (control needle) before it trusts the verdict.
+SWAPPER='import ctypes, os, select, struct, sys, time
+# plan: staging files renamed over index.db on opens 1..n. After each rename the watcher waits for the
+# IN_MOVED_TO of index.db that its own rename queues: an IN_OPEN of index.db queued BEFORE that event
+# happened before the rename in kernel order, so the open did not see the swapped file. Such an open
+# is logged "openN raced" (the case precondition was not built; the case then retries its fixture).
+d, ready, log = sys.argv[1:4]; plan = sys.argv[4:]
+libc = ctypes.CDLL(None, use_errno=True)
+fd = libc.inotify_init1(0)
+if fd < 0 or libc.inotify_add_watch(fd, d.encode(), 0x20 | 0x80) < 0:   # IN_OPEN | IN_MOVED_TO
+    sys.exit("inotify unavailable: errno %d" % ctypes.get_errno())
+open(ready, "w").close()
+out = open(log, "w"); n = 0; pending = False; deadline = time.time() + 60
+while (plan or pending) and time.time() < deadline:
+    if not select.select([fd], [], [], 0.5)[0]:
+        continue
+    buf = os.read(fd, 65536); off = 0
+    while off < len(buf):
+        _, mask, _, ln = struct.unpack_from("iIII", buf, off)
+        name = buf[off + 16:off + 16 + ln].rstrip(b"\0").decode(); off += 16 + ln
+        if name != "index.db":
+            continue
+        if mask & 0x80:
+            pending = False
+            if os.environ.get("SWAP_GATE"):
+                open(os.environ["SWAP_GATE"], "w").close()   # the rename is confirmed in event order
+            continue
+        if not mask & 0x20:
+            continue
+        n += 1
+        if pending:
+            out.write("open%d raced\n" % n); out.flush()
+        elif plan:
+            nxt = plan.pop(0)
+            os.rename(os.path.join(d, nxt), os.path.join(d, "index.db")); pending = True
+            out.write("open%d renamed %s\n" % (n, nxt)); out.flush()'
+start_swapper() { # $1 collection dir, then staging file names -> sets SWP (waits until watching)
+    local d="$1" ready="$SCRATCH/swready.$RANDOM$RANDOM" i; shift
+    python3 -I -c "$SWAPPER" "$d" "$ready" "$SCRATCH/swap.log" "$@" >"$SCRATCH/swap.err" 2>&1 &
+    SWP=$!; PIDS+=("$SWP")
+    for i in $(seq 1 50); do [ -e "$ready" ] && return 0; sleep 0.1; done
+    return 1
+}
+mkreg() { # $1 db path, $2 root: a valid registry
+    python3 -I - "$1" "$2" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1]); c.execute("create table projects(path text)")
+c.execute("insert into projects values(?)", (sys.argv[2],)); c.commit(); c.close()
+PY
+}
+unreadable_db() { python3 -I -c 'import sqlite3, sys
+try:
+    c = sqlite3.connect("file:%s?mode=ro&immutable=1" % sys.argv[1], uri=True); c.execute("select path from projects"); sys.exit(1)
+except sqlite3.DatabaseError:
+    sys.exit(0)' "$1"; }
+# W44: the ONLY registry of root R is torn on its first read (the root enumeration's)
+mkdir -p "$SCRATCH/projr" "$L/c10"; PROJR="$(cd "$SCRATCH/projr" && pwd -P)"
+printf 'torn page\n' > "$L/c10/index.db"; mkreg "$L/c10/valid.stage" "$PROJR"
+if ! unreadable_db "$L/c10/index.db"; then bad 44 "control needle: the torn registry reads"
+elif ! start_swapper "$L/c10" valid.stage; then bad 44 "control needle: the inotify watcher did not start ($(head -c 200 "$SCRATCH/swap.err"))"
+else
+    m0="$(now_ms)"
+    o44="$(cd "$SCRATCH" && timeout 30 bash "$WRAP" --project "$PROJR" --dry-run 2>"$SCRATCH/err44")"; r44=$?
+    wait "$SWP" 2>/dev/null; ms44=$(( $(now_ms) - m0 ))
+    if [ "$(head -1 "$SCRATCH/swap.log" 2>/dev/null)" != "open1 renamed valid.stage" ] || [ "$(grep -c renamed "$SCRATCH/swap.log")" -ne 1 ]; then
+        bad 44 "control needle: watcher log [$(tr '\n' ' ' < "$SCRATCH/swap.log" 2>/dev/null)] (expected one rename, on the first open)"
+    elif [ "$r44" -eq 0 ] && [ -z "$(cat "$SCRATCH/err44")" ] && printf '%s' "$o44" | grep -Fq "\"project\": \"$PROJR\""; then
+        ok 44 "first registry read torn, retried: served in ${ms44} ms, not exit 3"
+    else bad 44 "rc=$r44 out=[$o44] err=[$(head -c 300 "$SCRATCH/err44")]"; fi
+fi
+killpid "$SWP"; rm -rf -- "${L:?}/c10" "${SCRATCH:?}/projr"; rm -f -- "$SCRATCH/swap.log"
+# W45: registry valid for the root enumeration, torn on the lock scan's first read, valid on its retry.
+# The precondition (the scan's first open sees the torn file) depends on the watcher renaming in time,
+# so it is PROVEN per attempt from the watcher's event order (no "raced" line) and the fixture is
+# rebuilt up to 3 times; an attempt that raced proves nothing either way and is not counted.
+# Timing fixture (round 5): a python3 shim first on the wrapper's PATH lets the first interpreter start
+# (the root enumeration, open 1) at once and holds every later start (the lock scan, open 2) until the
+# watcher has seen its own rename of torn.stage in event order (SWAP_GATE), bounded at 10 s, then execs
+# the real interpreter with the same arguments. It changes only WHEN the scan starts, never what runs;
+# measured before it: the two opens are 41 ms apart and the watcher lost that race 7 of 9 times at load 31.
+mkdir -p "$SCRATCH/w45bin"; W45_PY="$(command -v python3)"
+cat >"$SCRATCH/w45bin/python3" <<SH
+#!/bin/sh
+n=\$(cat "\$W45_COUNT" 2>/dev/null || echo 0); echo \$((n + 1)) >"\$W45_COUNT"
+if [ "\$n" -ge 1 ]; then i=0; while [ ! -e "\$W45_GATE" ] && [ \$i -lt 200 ]; do sleep 0.05; i=\$((i + 1)); done; fi
+exec "$W45_PY" "\$@"
+SH
+chmod 755 "$SCRATCH/w45bin/python3"
+w45v=""; w45a=0
+while [ "$w45a" -lt 3 ] && [ -z "$w45v" ]; do
+    w45a=$((w45a + 1))
+    mkdir -p "$L/c11"; mkreg "$L/c11/index.db" "$OTHER"; cp -- "$L/c11/index.db" "$L/c11/valid.stage"
+    printf 'torn page\n' > "$L/c11/torn.stage"
+    touch -- "$PLOCK1"
+    if ! unreadable_db "$L/c11/torn.stage"; then w45v="bad:control needle: the torn registry reads"
+    elif ! rm -f -- "$SCRATCH/w45gate" "$SCRATCH/w45count" || ! SWAP_GATE="$SCRATCH/w45gate" start_swapper "$L/c11" torn.stage valid.stage; then w45v="bad:control needle: the inotify watcher did not start ($(head -c 200 "$SCRATCH/swap.err"))"
+    else
+        o45="$(cd "$SCRATCH" && PATH="$SCRATCH/w45bin:$PATH" W45_GATE="$SCRATCH/w45gate" W45_COUNT="$SCRATCH/w45count" \
+            timeout 30 bash "$WRAP" --project "$PROJ" --dry-run 2>"$SCRATCH/err45")"; r45=$?
+        wait "$SWP" 2>/dev/null
+        w45="$(printf '%s\n' "$o45" | head -1 | python3 -I -c 'import json, sys
+try:
+    print(json.loads(sys.stdin.readline())["writer"])
+except Exception:
+    print("<invalid>")')"
+        sw45="$(cat "$SCRATCH/swap.log" 2>/dev/null)"; sw45h="$(printf '%s\n' "$sw45" | head -2)"
+        # Precondition = opens 1 and 2 only (open 1 read valid, the scan's open 2 read torn). An "open3
+        # raced" line is the scan's retry reading the torn file once more before the valid swap; it then
+        # retries again, so it is reported, not treated as a failed precondition.
+        if printf '%s\n' "$sw45h" | grep -q ' raced$'; then
+            echo "    W45 attempt $w45a: precondition not built (watcher log: $(printf '%s' "$sw45" | tr '\n' ' ')), retrying" >&2
+        elif [ "$sw45h" != "$(printf 'open1 renamed torn.stage\nopen2 renamed valid.stage')" ]; then
+            w45v="bad:control needle: watcher log [$(printf '%s' "$sw45" | tr '\n' ' ')] (expected torn on open 1, valid on open 2)"
+        elif [ "$r45" -eq 0 ] && [ -z "$(cat "$SCRATCH/err45")" ] && [ "$w45" = none ]; then
+            w45v="ok:lock scan's first registry read torn (proven by watcher event order), retried: writer none, no unknown line (attempt $w45a; watcher log: $(printf '%s' "$sw45" | tr '\n' ' '))"
+        else w45v="bad:rc=$r45 writer=$w45 err=[$(head -c 300 "$SCRATCH/err45")] (attempt $w45a)"; fi
+    fi
+    killpid "$SWP"; rm -rf -- "${L:?}/c11"; rm -f -- "$SCRATCH/swap.log"
+done
+case "$w45v" in
+    ok:*) ok 45 "${w45v#ok:}" ;;
+    bad:*) bad 45 "${w45v#bad:}" ;;
+    *) skip 45 "precondition could not be built: the watcher lost the race in all 3 attempts (§11.4.3)" ;;
+esac
 
 echo "cases=$CASES failed=$FAILED skipped=$SKIPPED"
 [ "$FAILED" -eq 0 ] || exit 1

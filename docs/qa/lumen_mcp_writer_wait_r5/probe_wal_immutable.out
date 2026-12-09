@@ -1,0 +1,5 @@
+journal_mode: wal
+checkpoint: (0, 0, 0)
+wal bytes: 4152
+mode=ro (normal reader): ['/row/checkpointed', '/row/wal-only']
+mode=ro&immutable=1    : ['/row/checkpointed']

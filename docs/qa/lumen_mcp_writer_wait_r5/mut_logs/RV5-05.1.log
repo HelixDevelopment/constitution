@@ -1,0 +1,46 @@
+W01 FAIL no writer: served at once, stderr empty, stdout exact: rc=0 el=2 out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W02 PASS lumen-exe 'index <root>' without the lock, and a quoting carrier, are not writers
+W03 PASS an unlocked project lock file is not a writer
+W04 PASS waited 4698 ms (WAIT=3; the wrapper's own count in the warning), served, one warning naming pid 358117, exact match, dry-run writer=alive
+W05 PASS waited 4s for the holder to release, served, one notice
+W06 FAIL rc=0 el=2 lines=1 err=[lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while pid 373249 holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/proj; results may be partial]
+W07 PASS invalid/out-of-cap WAIT and POLL exit 2; 0, empty and caps accepted
+W08 PASS a shared holder of the project lock is not a writer
+W09 PASS an exclusive holder of another project's lock is not a writer
+W10 PASS exclusive collection lock (lumen clean) of this project's collection is a writer
+W11 PASS exclusive collection lock of an unrelated collection is not a writer
+W12 PASS exclusive project lock in a second collection is a writer
+W13 PASS a blocked exclusive waiter is not a writer
+W14 PASS stdout is exactly the server output while the notice goes to stderr
+W15 PASS dry-run reports default wait 2 s / poll 1 s and honours overrides
+W16 FAIL rc=0 el=5 err=[lumen_mcp: WARNING: pid 403348 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/proj after 2s (LUMEN_MCP_WRITER_WAIT=2); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W17 PASS SIGTERM: exit 143, no child survives (children were: 414706 )
+W18 PASS default wait: served in 4s under a 5 s client timeout
+W19 PASS no exit-5 refusal path in the wrapper
+W20 PASS a lock named after a registered symlink spelling of the root is a writer
+W21 FAIL rc=0 el=2 lines=1 dry=unknown out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: writer check unknown: the lock table /proc/locks could not be read (PermissionError: [Errno 13] Permission denied: '/proc/locks'); serving /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/proj without knowing whether a 'lumen index' writer is running]
+W22 PASS lock table lost during the wait: served after 3s, one notice naming pid 434446 and the measured wait 2s; dry-run writer unknown
+W23 PASS SIGINT: exit 130, no child survives (children were: 446756 )
+W24 FAIL rc=0 ms=2782 lines=1 err=[lumen_mcp: WARNING: pid 449026 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/proj after 0s (LUMEN_MCP_WRITER_WAIT=0); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W25 PASS holder changed 452613 -> 452866 during the wait; the warning names 452866
+W26 FAIL rc=0 el=2 lines=1 dry=unknown out=[{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: writer check unknown: the lock scan itself failed (exit 1): scan crashed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 28: invalid start byte; serving /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/proj without knowing whether a 'lumen index' writer is running]
+W27 PASS collection lock of a collection registering only the symlink spelling is a writer
+W28 PASS LUMEN_MCP_ALLOW_CONCURRENT_INDEX=true waited (no bypass)
+W29 PASS former switches and look-alikes ignored (holder still found, dry-run alive); census OK 40 names, all allowlisted
+W30 PASS live overlayfs holder (device differs, inode equal): a writer, warning says 'matched by inode only', dry-run alive
+W31 PASS overlay holder released after 2s: one 'finished' notice with the inode-only label and the measured wait, dry-run finished
+W32 FAIL rc=0 el=8 lines=1 dry=bypass err=[lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while pid 555380 holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/proj (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match); results may be partial]
+W33 FAIL  [index.db.lock: rc=0 el=2 err=]
+W34 PASS overlay exclusive collection-lock holder (lumen clean): a writer, labelled inode only
+W35 PASS FIFO lock table: never blocks, served in 0s, one notice, dry-run unknown
+W36 PASS hashlib.py, glob.py, sqlite3.py and json.py planted in the launch directory are imported by no python3 call (start and --dry-run)
+W37 PASS unreadable registry: unknown with one notice naming it when no writer (also with no lock file anywhere, and for a dangling-symlink index.db); writers still found; its collection lock counts
+W38 PASS dry-run JSON is valid for a project path holding a double quote and a backslash
+W39 PASS exact match under a path containing ' inode ': no inode-only label
+W40 PASS exact match on device c0 (hex != decimal): a writer, no inode-only label
+W41 PASS inode-only holder plus an unreadable registry: a writer (alive, labelled), not unknown
+W42 PASS exact holder line then inode-only line: the notice is labelled inode only
+W43 PASS --help prints header lines 2..53 exactly
+W44 FAIL rc=3 out=[] err=[lumen_mcp: project is not indexed by Lumen: /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/projr (run 'lumen index /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/projr'; a server that serves an unindexed root answers every query with noth]
+W45 FAIL rc=0 writer=unknown err=[lumen_mcp: writer check unknown: no writer found, but a Lumen registry could not be read: /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/xdg/lumen/c11/index.db; serving /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.5DObvM/proj without knowing w] (attempt 1)
+cases=45 failed=10 skipped=0

@@ -1,0 +1,62 @@
+W01 FAIL no writer: served at once, stderr empty, stdout exact: rc=0 el=0 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W02 FAIL lumen-exe 'index <root>' without the lock, and a quoting carrier, are not writers: rc=0 el=0 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W03 FAIL an unlocked project lock file is not a writer: rc=0 el=0 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W04 FAIL rc=0 ms=3289 dry=alive lines=1 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: WARNING: pid 2320568 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 3s (LUMEN_MCP_WRITER_WAIT=3); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W05 FAIL rc=0 el=2 lines=1 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: waited 2s; the writer (pid 2322925) finished and released Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj; serving the rewritten index]
+W06 FAIL rc=0 el=0 lines=1 err=[lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while pid 2324047 holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj; results may be partial]
+W07 PASS invalid/out-of-cap WAIT and POLL exit 2; 0, empty and caps accepted
+W08 FAIL a shared holder of the project lock is not a writer: rc=0 el=1 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W09 FAIL an exclusive holder of another project's lock is not a writer: rc=0 el=0 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W10 FAIL exclusive collection lock (lumen clean) of this project's collection is a writer: rc=0 el=2 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: WARNING: pid 2324856 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W11 FAIL exclusive collection lock of an unrelated collection is not a writer: rc=0 el=0 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W12 FAIL exclusive project lock in a second collection is a writer: rc=0 el=1 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: WARNING: pid 2325335 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W13 FAIL a blocked exclusive waiter is not a writer: rc=0 el=1 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W14 FAIL rc=0 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: WARNING: pid 2325842 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W15 PASS dry-run reports default wait 2 s / poll 1 s and honours overrides
+W16 FAIL rc=0 el=2 err=[lumen_mcp: WARNING: pid 2326233 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 2s (LUMEN_MCP_WRITER_WAIT=2); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W17 PASS SIGTERM: exit 143, no child survives (children were: 2327124 )
+W18 FAIL rc=0 el=2 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: WARNING: pid 2327453 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 2s (LUMEN_MCP_WRITER_WAIT=2); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W19 PASS no exit-5 refusal path in the wrapper
+W20 FAIL a lock named after a registered symlink spelling of the root is a writer: rc=0 el=2 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: WARNING: pid 2328331 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W21 FAIL rc=0 el=0 lines=1 dry=unknown out=[extra
+W22 FAIL rc=0 el=2 waited=[2] dry=unknown lines=1 out=[extra
+W23 PASS SIGINT: exit 130, no child survives (children were: 2331011 )
+W24 FAIL rc=0 ms=158 lines=1 err=[lumen_mcp: WARNING: pid 2331499 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 0s (LUMEN_MCP_WRITER_WAIT=0); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W25 FAIL first=2331594 current=2331644 rc=0 lines=1 err=[lumen_mcp: WARNING: pid 2331644 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 4s (LUMEN_MCP_WRITER_WAIT=4); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W26 FAIL rc=0 el=0 lines=1 dry=unknown out=[extra
+W27 FAIL collection lock of a collection registering only the symlink spelling is a writer: rc=0 el=1 out=[extra
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[lumen_mcp: WARNING: pid 2333769 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W28 FAIL rc=0 el=1 lines=1 err=[lumen_mcp: WARNING: pid 2334235 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W29 FAIL  runtime:rc=0 dry=alive err=[lumen_mcp: WARNING: pid 2334851 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W30 FAIL rc=0 lines=1 dry=alive err=[lumen_mcp: WARNING: pid 2335906 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match) after 2s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W31 FAIL rc=0 waited=[2] lines=1 dry=finished err=[lumen_mcp: waited 2s; the writer (pid 2337625) finished and released Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match); serving the rewritten index]
+W32 FAIL rc=0 el=0 lines=1 dry=bypass err=[lumen_mcp: LUMEN_MCP_ALLOW_CONCURRENT_INDEX=1: serving now while pid 2339520 holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match); results may be partial]
+W33 FAIL  [index.db.lock: rc=0 el=0 err=] [index.db.project-1fc0eb547cd9a29b.lock: rc=0 el=0 err=]
+W34 FAIL rc=0 lines=1 err=[lumen_mcp: WARNING: pid 2340258 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match) after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W35 FAIL rc=0 el=0 lines=1 dry=unknown out=[extra
+/mnt/DATA7TB/claude-tmp/wt-lumen2/scripts/lumen/tests/test_lumen_mcp_writer_wait.sh: line 792: /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/plant.marker: No such file or directory
+W36 FAIL  start:rc=0 marker=[] err=[]
+W37 FAIL  no-writer:rc=0 ms=1158 dry=unknown err=[lumen_mcp: writer check unknown: no writer found, but a Lumen registry could not be read: /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/xdg/lumen/c9/index.db; serving /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj without knowing whether a 'lumen index' writer is running] holder(index.db.project-1fc0eb547cd9a29b.lock):rc=0 err=[lumen_mcp: WARNING: pid 2342462 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false] holder(index.db.lock):rc=0 err=[lumen_mcp: WARNING: pid 2343516 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 2s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false] no-lock-file:rc=0 dry=unknown err=[lumen_mcp: writer check unknown: no writer found, but a Lumen registry could not be read: /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/xdg/lumen/c9/index.db; serving /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj without knowing whether a 'lumen index' writer is running] dangling-symlink:rc=0 dry=unknown err=[lumen_mcp: writer check unknown: no writer found, but a Lumen registry could not be read: /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/xdg/lumen/c8/index.db; serving /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj without knowing whether a 'lumen index' writer is running]
+W38 PASS dry-run JSON is valid for a project path holding a double quote and a backslash
+W39 FAIL rc=0 lines=1 err=[lumen_mcp: WARNING: pid 2345845 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W40 FAIL rc=0 lines=1 err=[lumen_mcp: WARNING: pid 2346467 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W41 FAIL rc=0 lines=1 dry=alive err=[lumen_mcp: WARNING: pid 2347152 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match) after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W42 FAIL rc=0 lines=1 err=[lumen_mcp: WARNING: pid 4242 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/lumen_ww.OeZEl1/proj (matched by inode only: the device number in the lock table differs from stat(), as on overlayfs or btrfs; this can be a false match) after 0s (LUMEN_MCP_WRITER_WAIT=0); serving anyway — the index is partial or being rewritten, so a 'not found' may be false]
+W43 PASS --help prints header lines 2..53 exactly
+W44 PASS first registry read torn, retried: served in 179 ms, not exit 3
+W45 PASS lock scan's first registry read torn (proven by watcher event order), retried: writer none, no unknown line (attempt 1; watcher log: open1 renamed torn.stage open2 renamed valid.stage)
+cases=45 failed=36 skipped=0

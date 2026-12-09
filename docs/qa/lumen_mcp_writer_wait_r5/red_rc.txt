@@ -1,0 +1,4 @@
+55d141ea3b626356b10876ef2bbe79a2ec464c6aefa5bd630ac8ed69377bdbae  /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/r5/wrapper_c214a98b.sh
+71e07e19f575046114c4a99fba131a26261200a2125161e413eec0939a46b051  scripts/lumen/tests/test_lumen_mcp_writer_wait.sh
+red1 rc=1
+red2 rc=1

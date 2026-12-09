@@ -1,0 +1,2 @@
+55d141ea3b626356b10876ef2bbe79a2ec464c6aefa5bd630ac8ed69377bdbae  /mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/r5/wrapper_c214a98b.sh
+red rc=1
