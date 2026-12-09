@@ -170,11 +170,31 @@ const MUTATIONS = [
   ["R5-SLOT-SELF only the binding's own path is checked, not its parents", [['  const slots = segs.map((_, i) => segs.slice(0, i + 1).join("/"))\n', "  const slots = [below]\n"]]],
   ["R5-SLOT-PARENTS only the parents are checked, not the binding's own path", [['segs.map((_, i) => segs.slice(0, i + 1).join("/"))', 'segs.slice(0, -1).map((_, i) => segs.slice(0, i + 1).join("/"))']]],
   ["R5-SLOT-FAILOPEN an index git cannot read counts as no slot", [["  if (r === null || r.code !== 0) return true\n", "  if (r === null || r.code !== 0) return false\n"]]],
-  ["R5-SLOT-PREFIX a gitlink below a slot path counts as the slot", [["some((p) => slots.includes(p))", "some((p) => slots.some((q) => p.startsWith(q)))"]]],
-  ["R5-SLOT-ANY any gitlink in the answer counts as a slot", [[".some((p) => slots.includes(p))", ".length > 0"]]],
+  ["R5-SLOT-PREFIX' a gitlink below a slot path counts as the slot (r6: the slot's own entries are filtered first)", [["const at = recs.filter((e) => pathOf(e) === slot || pathOf(e) === `${slot}/`)", "const at = recs.filter((e) => pathOf(e).startsWith(slot))"]]],
+  ["R5-SLOT-ANY' any gitlink in the answer counts as a slot", [[r`detectGitlinkPaths(at.join("\0")).some((p) => p === slot)`, r`detectGitlinkPaths(recs.join("\0")).length > 0`]]],
   ["RV3 (reviewer r5) the parent is asked about the spelled binding, not the physical one (NEW-E, p11)", [["detectGitRepo(detectParent(real), io)", "detectGitRepo(detectParent(binding), io)"]]],
   ["RV4 (reviewer r5) a quoted subsection name is lowercased (p8)", [["            }\n            section += c\n          }\n", "            }\n            section += c.toLowerCase()\n          }\n"]]],
   ["RV8 (reviewer r5) the canonical-corpus threshold 500 lowered to 1 (p12)", [["const DETECT_ANCHOR_MIN = 500", "const DETECT_ANCHOR_MIN = 1"]]],
+  // --- review r6 (NEW-F, NEW-G, NEW-H, TI-A): reviewer mutants adopted (R6-*), own mutants (R7-*) ---
+  // R6-LITERAL is the reviewer's edit re-anchored: the slot pathspec is now built per slot
+  // (`:(literal)${slot}`), not by slots.map; the edit (drop the `:(literal)` magic) is the same.
+  ["R6-LITERAL (reviewer r6, H1) the slot query drops :(literal) (pathspec magic applies to the slot path)", [["`:(literal)${slot}`", "slot"]]],
+  ["R6-SLOT-CODENULL-OPEN (reviewer r6, H2) a killed/timed-out/overflowed answer (code null) counts as no slot", [["if (r === null || r.code !== 0) return true", "if (r === null || (r.code !== 0 && r.code !== null)) return true\n  if (r.code === null) return false"]]],
+  ["R6-SLOT-NULL-OPEN (reviewer r6, H3) a git that cannot be started (null answer) counts as no slot", [["if (r === null || r.code !== 0) return true", "if (r === null) return false\n  if (r.code !== 0) return true"]]],
+  ["R6-STAGE0 (reviewer r6, H4) only stage-0 index entries count as gitlinks", [['if (e.indexOf("160000 ") === 0 && tab >= 0) out.push(e.slice(tab + 1))', 'if (e.indexOf("160000 ") === 0 && tab >= 0 && e[tab - 1] === "0") out.push(e.slice(tab + 1))']]],
+  ["R6-ADAPTER-BUF (reviewer r6, TI-A) the shipped adapter's maxBuffer lowered from 1 MiB to 1 KiB", [["maxBuffer: 1 << 20", "maxBuffer: 1 << 10"]]],
+  ["R7-SINGLE-QUERY the slot paths asked in one whole (unbounded) query again (NEW-F)", [["  for (const slot of slots) if (await detectSlotHeld(anchor, slot, io)) return true\n  return false\n", "  const r = await detectGit(anchor, [\"ls-files\", \"--stage\", \"-z\", \"--full-name\", \"--\", ...slots.map((p) => `:(literal)${p}`)], io)\n  if (r === null || r.code !== 0) return true\n  return detectGitlinkPaths(r.stdout).some((p) => slots.includes(p))\n"]]],
+  ["R7-NO-HEAD the slot answer is read whole (no head bound; NEW-F)", [["], io, DETECT_SLOT_HEAD)", "], io)"]]],
+  ["R7-STOPPED-SLOT every stopped read counts as a slot (NEW-F)", [["if (r !== null && r.stopped === true) return detectSlotEntries(r.stdout, slot, true)", "if (r !== null && r.stopped === true) return true"]]],
+  ["R7-STOPPED-OPEN a stopped read that decided nothing counts as no slot (H2b)", [["return stopped && at.length === recs.length", "return false"]]],
+  ["R7-TAIL-OPEN a whole answer without its final NUL is read as whole records (H5)", [['if (recs.pop() !== "" && !stopped) return true', "recs.pop()"]]],
+  ["R7-SPARSE-OFF the slot query drops --sparse (a sparse directory is expanded; NEW-G)", [['"ls-files", "--sparse", "--stage"', '"ls-files", "--stage"']]],
+  ["R7-SPARSE-CFG-OFF sparse.expectFilesOutsideOfPatterns not set (files on disk expand the index; NEW-G)", [['"-c", "sparse.expectFilesOutsideOfPatterns=true", "ls-files"', '"ls-files"']]],
+  ["R7-SPARSE-DIR-OFF a sparse directory at a slot path is not a slot (NEW-G)", [['  if (at.some((e) => e.indexOf("040000 ") === 0)) return true\n', ""]]],
+  ["R7-SPARSE-ANY any sparse directory in the answer is a slot (a sparse sibling below the slot; k21 precision)", [["const at = recs.filter((e) => pathOf(e) === slot || pathOf(e) === `${slot}/`)\n", "const at = recs.filter((e) => pathOf(e) === slot || pathOf(e) === `${slot}/` || e.indexOf(\"040000 \") === 0)\n"]]],
+  ["R7-ADAPTER-UNCUT the adapter's stopped read returns more than head bytes", [["stdout: Buffer.concat(out).subarray(0, head).toString(\"utf8\")", "stdout: Buffer.concat(out).toString(\"utf8\")"]]],
+  ["R7-ADAPTER-STOP-ZERO the adapter reports a stopped read as exit 0", [["finish({ code: null, stopped: true,", "finish({ code: 0, stopped: true,"]]],
+  ["R7-ADAPTER-NOSTOP the adapter reads past head and returns the whole answer", [["      if (outLen > head) {\n        stopped = true\n        child.kill(\"SIGKILL\")\n      }\n", ""]]],
 ]
 
 // Retired mutants: their edit target was removed by a rewrite; each defect class is
@@ -197,6 +217,7 @@ const RETIRED = {
   "V8/SF1 (r4)": "the io adapter has no lstat probe (pathExists) any more: a mutant calling it dies on a TypeError, which proves nothing. The .git-entry probe that remains (detectHasGitEntry, realPath based) is pinned by O8'/O14'/R3-CEIL, the self fallback by SELF-NONE-FALLBACK/SELF-ANY-FALLBACK",
   "V4 (r4)": "the adapter has no pathExists; re-expressed as V4' (realPath also resolves a directory named CLAUDE.md)",
   "Q2'/O23'/Q14'/O24'/PX2 (r4)": "the paths.some(...) compare and the submodule.*.path key regex are replaced by the submodule-config.c port (a map lookup of git's own path values); re-pinned by P1'/P2' (map form), OW-MAP-NULL, R3-DOT', REG-TRAILSLASH, REG-NAME-FIRSTDOT, REG-EMPTYNAME and the A2 semantics differential",
+  "R5-SLOT-PREFIX/R5-SLOT-ANY (r6)": "the single slot query over every slot path (its .some((p) => slots.includes(p)) compare) is replaced by one bounded query per slot path (review r6 NEW-F); the same two defect classes are re-expressed on the per-slot record filter as R5-SLOT-PREFIX' and R5-SLOT-ANY'",
   "R3-EMPTYSUB/R3-HOLD (reviewer r3, r4)": "targets removed: git SKIPS an empty submodule name (measured), so the rule is now the inverse, pinned by REG-EMPTYNAME; the holder compare is gone (ownership asks git), pinned by OW-NESTED/H2'",
 }
 

@@ -79,13 +79,17 @@ const io = {
   // git as the shipped adapter runs it. GIT_TEST_ASSUME_DIFFERENT_OWNER is the test seam that
   // stands in for a repository owned by another user (the suite cannot chown); the shipped
   // environment scrub drops every GIT_* variable but the discovery ones, so it is put back.
-  runGit: async (argv, env) => {
+  // A whole answer keeps the shipped 1 MiB buffer; a head read (review r6 NEW-F) returns
+  // exactly the first `head` bytes as { code: null, stopped: true } when git printed more
+  // (k23 runs the shipped adapter itself).
+  runGit: async (argv, env, head) => {
     const e = { ...env }
     if (process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER !== undefined) e.GIT_TEST_ASSUME_DIFFERENT_OWNER = process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER
-    const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })
+    const r = spawnSync("git", argv, { env: e, timeout: 5000, maxBuffer: head === undefined ? 1 << 20 : 1 << 30 })
     if (r.error && (r.error.code === "ENOENT" || r.error.code === "EACCES")) return null
     if (r.error || r.status === null) return { code: null, stdout: "", stderr: "" }
-    return { code: r.status, stdout: r.stdout, stderr: r.stderr }
+    if (head !== undefined && r.stdout.length > head) return { code: null, stopped: true, stdout: r.stdout.subarray(0, head).toString("utf8"), stderr: r.stderr.subarray(0, head).toString("utf8") }
+    return { code: r.status, stdout: r.stdout.toString("utf8"), stderr: r.stderr.toString("utf8") }
   },
   environ: async () => ({ ...process.env }),
 }

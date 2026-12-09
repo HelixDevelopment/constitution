@@ -26,7 +26,7 @@ for (const _ge_v of "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_
 //   `git config` writes on their own).
 for (const _ge_k of Object.keys(process.env)) if (/^GIT_CONFIG/.test(_ge_k)) delete process.env[_ge_k]
 import assert from "node:assert/strict"
-import { execFile, execFileSync, spawnSync } from "node:child_process"
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -98,13 +98,17 @@ function realIo() {
     // passed through the shipped scrub. F2: GIT_CEILING_DIRECTORIES is pinned at suite
     // level (above) and survives the scrub, so git never discovers a repository above the
     // sandbox.
-    runGit: async (argv, env) => {
+    // A whole answer keeps the shipped 1 MiB buffer; a head read (review r6 NEW-F) returns
+    // exactly the first `head` bytes as { code: null, stopped: true } when git printed more
+    // (k23 runs the shipped adapter itself).
+    runGit: async (argv, env, head) => {
       const e = { ...env }
       if (process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER !== undefined) e.GIT_TEST_ASSUME_DIFFERENT_OWNER = process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER
-      const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })
+      const r = spawnSync("git", argv, { env: e, timeout: 5000, maxBuffer: head === undefined ? 1 << 20 : 1 << 30 })
       if (r.error && (r.error.code === "ENOENT" || r.error.code === "EACCES")) return null
       if (r.error || r.status === null) return { code: null, stdout: "", stderr: "" }
-      return { code: r.status, stdout: r.stdout, stderr: r.stderr }
+      if (head !== undefined && r.stdout.length > head) return { code: null, stopped: true, stdout: r.stdout.subarray(0, head).toString("utf8"), stderr: r.stderr.subarray(0, head).toString("utf8") }
+      return { code: r.status, stdout: r.stdout.toString("utf8"), stderr: r.stderr.toString("utf8") }
     },
     environ: async () => ({ ...process.env }),
     countMatchedLines: async (p, needle) => {
@@ -1093,6 +1097,269 @@ await record("k19/canon-corpus-threshold: 1, 12 or 499 anchor lines without an i
   return got.join(" ")
 })
 
+// ---- review r6 (NEW-F, NEW-G, NEW-H, TI-A) ----
+// The slot query reads only the anchor's index, so a large tracked tree is built as index
+// rows (git update-index -z --index-info), not as files on disk. r6IndexRows writes them;
+// r6SlotAnswerBytes measures what the round-5 single query (every slot at once, read to the
+// end) would print, the control needle that the row really is over the adapter's 1 MiB;
+// r6GitSlot asks git itself (the oracle): `is in submodule '` means the path is a slot.
+const R6_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" // the empty blob
+const r6IndexRows = (A, rows) => {
+  execFileSync("git", ["-C", A, "hash-object", "-w", "--stdin"], { input: "", stdio: ["pipe", "ignore", "ignore"] })
+  execFileSync("git", ["-C", A, "update-index", "-z", "--index-info"], { input: rows.map((r) => `${r}\0`).join(""), stdio: ["pipe", "ignore", "ignore"], maxBuffer: 1 << 30 })
+}
+const r6Big = (prefix, n) => Array.from({ length: n }, (_, i) => `100644 ${R6_BLOB} 0\t${prefix}/f${String(i).padStart(5, "0")}-padding-to-a-realistic-length.txt`)
+const r6SlotAnswerBytes = (A, rel) => {
+  const segs = rel.split("/")
+  const slots = segs.map((_, i) => segs.slice(0, i + 1).join("/"))
+  return spawnSync("git", ["-C", A, "ls-files", "--stage", "-z", "--full-name", "--", ...slots.map((s) => `:(literal)${s}`)], { maxBuffer: 1 << 30 }).stdout.length
+}
+const r6GitSlot = (A, rel) => /is in submodule '/.test(spawnSync("git", ["-C", A, "add", "--dry-run", "--ignore-missing", "--", `:(literal)${rel}/Constitution.md`], { encoding: "utf8" }).stderr)
+const r6Map = (A, rel) => fs.writeFileSync(path.join(A, ".gitmodules"), `[submodule "c"]\n\tpath = ${rel}\n\turl = ./x\n`)
+const r6Gitlink = (A, rel, sha = "1111111111111111111111111111111111111111") => execFileSync("git", ["-C", A, "update-index", "--add", "--cacheinfo", `160000,${sha},${rel}`], { stdio: "ignore" })
+
+// k20 (review r6 NEW-F): the slot answer is read in a bounded way. Round 5 listed every
+//     index entry under the binding's top-level directory in one answer, and once that
+//     passed the adapter's 1 MiB the binding read `missing` with wrong advice. A vendored
+//     binding with a large tracked tree, a plain submodules/constitution next to a large
+//     sibling, and the real canon vendored as a directory all bind; a real uninitialised
+//     slot next to a large sibling (review q8) still reads missing (git: slot).
+await record("k20/slot-answer-bounded: a large tracked tree never turns a vendored binding into missing (NEW-F)", async () => {
+  const got = []
+  // (a) legacy, 20,000 tracked entries under the binding
+  {
+    const A = path.join(tmp, "k20a")
+    const b = path.join(A, "constitution")
+    fs.mkdirSync(A, { recursive: true })
+    gitInit(A)
+    writeTriad(b)
+    commitAll(A)
+    r6IndexRows(A, r6Big("constitution/vendor", 20000))
+    assert.ok(r6SlotAnswerBytes(A, "constitution") > 1 << 20, "control needle: the round-5 slot answer is over 1 MiB")
+    assert.equal(r6GitSlot(A, "constitution"), false, "control needle: git says no slot")
+    const d = await detectConstitution(A, io)
+    assert.equal(d.state, `legacy:${b}`, `(a) legacy with 20,000 tracked entries (got ${d.state})`)
+    got.push("a=legacy")
+  }
+  // (b) plain directory at submodules/constitution, 20,000-entry sibling submodules/big
+  {
+    const A = path.join(tmp, "k20b")
+    const b = path.join(A, "submodules", "constitution")
+    fs.mkdirSync(A, { recursive: true })
+    gitInit(A)
+    writeTriad(b)
+    commitAll(A)
+    r6IndexRows(A, r6Big("submodules/big", 20000))
+    assert.ok(r6SlotAnswerBytes(A, "submodules/constitution") > 1 << 20, "control needle: the round-5 slot answer is over 1 MiB")
+    assert.equal(r6GitSlot(A, "submodules/constitution"), false, "control needle: git says no slot")
+    const d = await detectConstitution(A, io)
+    assert.equal(d.state, `submodule:${b}`, `(b) plain submodules/constitution next to a large sibling (got ${d.state})`)
+    got.push("b=submodule")
+  }
+  // (c) review q8: a real uninitialised gitlink slot next to the large sibling
+  {
+    const A = path.join(tmp, "k20c")
+    const b = path.join(A, "submodules", "constitution")
+    fs.mkdirSync(A, { recursive: true })
+    gitInit(A)
+    commitAll(A)
+    r6IndexRows(A, r6Big("submodules/big", 20000))
+    r6Gitlink(A, "submodules/constitution")
+    r6Map(A, "submodules/constitution")
+    writeTriad(b)
+    assert.ok(r6SlotAnswerBytes(A, "submodules/constitution") > 1 << 20, "control needle: the round-5 slot answer is over 1 MiB")
+    assert.equal(r6GitSlot(A, "submodules/constitution"), true, "control needle: git says slot")
+    const d = await detectConstitution(A, io)
+    assert.equal(d.state, "missing", `(c) a real slot next to a large sibling bound (got ${d.state})`)
+    got.push("c=missing")
+  }
+  // (d) the real canon vendored as a plain directory (every tracked path of this checkout)
+  {
+    const canon = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "--stage", "-z"], { encoding: "utf8", maxBuffer: 1 << 30 }).split("\0").filter((e) => e !== "")
+    // The mutation harness's scrub section runs this suite in a sandbox canon made by a bare
+    // `git init` with nothing tracked; the real canon is not there, so (d) cannot apply and
+    // says so. Any other count below 10,000 still fails the needle below.
+    if (canon.length === 0) { got.push("d=not applicable (REPO_ROOT tracks 0 paths: a sandbox canon, not the real canon)"); return got.join(" ") }
+    assert.ok(canon.length > 10000, `control needle: the canon tracks over 10,000 paths (${canon.length})`)
+    const A = path.join(tmp, "k20d")
+    const b = path.join(A, "constitution")
+    fs.mkdirSync(b, { recursive: true })
+    gitInit(A)
+    for (const f of [...TRIAD, "constitution_index.yaml"]) fs.copyFileSync(path.join(REPO_ROOT, f), path.join(b, f))
+    commitAll(A)
+    r6IndexRows(A, canon.map((e) => e.replace("\t", "\tconstitution/")))
+    assert.ok(r6SlotAnswerBytes(A, "constitution") > 1 << 20, "control needle: the round-5 slot answer is over 1 MiB")
+    const d = await detectConstitution(A, io)
+    assert.equal(d.state, `legacy:${b}`, `(d) the real canon vendored as a directory (got ${d.state})`)
+    fs.mkdirSync(path.join(b, "plugins"))
+    const d2 = await detectConstitution(path.join(b, "plugins"), io)
+    assert.equal(d2.state, `legacy:${b}`, `(d) cwd inside the vendored canon (got ${d2.state})`)
+    got.push(`d=legacy(${canon.length} paths)`)
+  }
+  return got.join(" ")
+})
+
+// k21 (review r6 NEW-G): a sparse-index directory that covers the binding, with its tree
+//     object absent. Plain `ls-files` expands the index, cannot read the tree, exits 0 and
+//     prints nothing; git itself cannot answer (`git add --dry-run` fails). The slot query
+//     must not read that as "no slot". Control (precision): a sparse SIBLING directory that
+//     does not cover the binding leaves a plain submodules/constitution bound.
+await record("k21/sparse-dir-missing-tree: a sparse directory covering the binding counts as a slot (NEW-G)", async () => {
+  const A = path.join(tmp, "k21")
+  fs.mkdirSync(path.join(A, "src"), { recursive: true })
+  fs.mkdirSync(path.join(A, "deep", "other"), { recursive: true })
+  gitInit(A)
+  fs.writeFileSync(path.join(A, "src", "f"), "s\n")
+  fs.writeFileSync(path.join(A, "deep", "other", "f"), "o\n")
+  commitAll(A)
+  execFileSync("git", ["-C", A, "branch", "plain"], { stdio: "ignore" })
+  execFileSync("git", ["-C", A, "checkout", "-q", "-b", "withlink"], { stdio: "ignore" })
+  r6Gitlink(A, "deep/submodules/constitution")
+  r6Map(A, "deep/submodules/constitution")
+  commitAll(A)
+  execFileSync("git", ["-C", A, "checkout", "-q", "plain"], { stdio: "ignore" })
+  execFileSync("git", ["-C", A, "sparse-checkout", "init", "--cone", "--sparse-index"], { stdio: "ignore" })
+  execFileSync("git", ["-C", A, "sparse-checkout", "set", "src"], { stdio: "ignore" })
+  execFileSync("git", ["-C", A, "checkout", "-q", "withlink"], { stdio: "ignore" })
+  const sd = gitOut(A, ["ls-files", "--sparse", "--stage"]).split("\n").find((l) => l.endsWith("\tdeep/"))
+  assert.ok(sd && /^040000 /.test(sd), `control needle: the sparse index holds deep/ as one tree entry (${sd})`)
+  const b = path.join(A, "deep", "submodules", "constitution")
+  writeTriad(b)
+  removeObject(A, sd.split(/\s+/)[1])
+  // detection first: the control needles below may rewrite the sparse index (review r6
+  // measured `git add --dry-run` dropping deep/), so they run after it
+  const d = await detectConstitution(path.join(A, "deep"), io)
+  const ls = spawnSync("git", ["-C", A, "ls-files", "--stage", "-z", "--", ":(literal)deep"], { encoding: "utf8" })
+  assert.equal(ls.status, 0, "control needle: plain ls-files exits 0")
+  assert.equal(ls.stdout, "", "control needle: plain ls-files prints nothing")
+  const add = spawnSync("git", ["-C", A, "add", "--dry-run", "--ignore-missing", "--", ":(literal)deep/submodules/constitution/Constitution.md"], { encoding: "utf8" })
+  assert.notEqual(add.status, 0, "control needle: git itself cannot answer for the binding")
+  assert.equal(d.state, "missing", `a sparse directory with a missing tree bound the binding (got ${d.state})`)
+  // precision control: sparse sibling submodules/big/ does not cover submodules/constitution
+  const C = path.join(tmp, "k21-sibling")
+  const cb = path.join(C, "submodules", "constitution")
+  fs.mkdirSync(path.join(C, "submodules", "big"), { recursive: true })
+  gitInit(C)
+  writeTriad(cb)
+  fs.writeFileSync(path.join(C, "submodules", "big", "f"), "b\n")
+  commitAll(C)
+  execFileSync("git", ["-C", C, "sparse-checkout", "init", "--cone", "--sparse-index"], { stdio: "ignore" })
+  execFileSync("git", ["-C", C, "sparse-checkout", "set", "submodules/constitution"], { stdio: "ignore" })
+  const sib = gitOut(C, ["ls-files", "--sparse", "--stage"]).split("\n").find((l) => l.endsWith("\tsubmodules/big/"))
+  assert.ok(sib && /^040000 /.test(sib), `control needle: the sparse index holds submodules/big/ as one tree entry (${sib})`)
+  const dc = await detectConstitution(C, io)
+  assert.equal(dc.state, `submodule:${cb}`, `a sparse sibling made a plain submodules/constitution unbound (got ${dc.state})`)
+  return "covering sparse dir: missing; sparse sibling: bound"
+})
+
+// k22 (review r6 NEW-H): rows that pin the slot check against reviewer mutants R6-LITERAL
+//     (H1), R6-SLOT-CODENULL-OPEN (H2), R6-SLOT-NULL-OPEN (H3) and R6-STAGE0 (H4), plus a
+//     stopped read that decided nothing (H2b) and an unterminated whole answer (H5). Each slot
+//     row is a real repository where git says "slot" (control needle) and the shipped code
+//     must read missing. H2/H3 inject the slot answer (a timed-out, killed or overflowed
+//     run is { code: null }; a git that cannot be started is null): unit-class rows
+//     (§11.4.289(C)) that prove the answer is read fail-closed, on a real tree.
+await record("k22/slot-pins: pathspec-magic binder, code-null, null and unmerged slot answers read missing (NEW-H)", async () => {
+  const got = []
+  for (const name of [":(top)y", ":(icase)Z"]) {
+    for (const link of [true, false]) {
+      const A = path.join(tmp, `k22-h1-${link ? "link" : "ctl"}-${name.replace(/[^a-zA-Z]/g, "")}`)
+      const b = path.join(A, name, "constitution")
+      fs.mkdirSync(A, { recursive: true })
+      gitInit(A)
+      writeTriad(b)
+      if (link) { r6Gitlink(A, name); r6Map(A, name) } else commitAll(A)
+      assert.equal(r6GitSlot(A, `${name}/constitution`), link, `control needle: git ${link ? "says slot" : "says no slot"} (${name})`)
+      const d = await detectConstitution(path.join(A, name), io)
+      assert.equal(d.state, link ? "missing" : `legacy:${b}`, `H1 binder ${JSON.stringify(name)} ${link ? "+ gitlink" : "control"} (got ${d.state})`)
+    }
+  }
+  got.push("H1")
+  for (const [id, answer] of [["H2 code null (killed, timed out, overflowed)", { code: null, stdout: "", stderr: "" }], ["H3 null (git cannot be started)", null], ["H2b stopped before any record", { code: null, stdout: "", stderr: "", stopped: true }], ["H5 a whole answer without its final NUL", { code: 0, stdout: "160000 1111111111111111111111111111111111111111 0\tconstitution", stderr: "" }]]) {
+    for (const link of [true, false]) {
+      const A = path.join(tmp, `k22-${id.split(" ")[0]}-${link ? "link" : "plain"}`)
+      const b = path.join(A, "constitution")
+      fs.mkdirSync(A, { recursive: true })
+      gitInit(A)
+      writeTriad(b)
+      if (link) { r6Gitlink(A, "constitution"); r6Map(A, "constitution") } else commitAll(A)
+      assert.equal(r6GitSlot(A, "constitution"), link, `control needle: git ${link ? "says slot" : "says no slot"}`)
+      const ctl = await detectConstitution(b, io)
+      assert.equal(ctl.state, link ? "missing" : `legacy:${b}`, `control needle: the real answer (${id}, ${link}) gives ${ctl.state}`)
+      let asked = 0
+      const inj = { ...io, runGit: async (argv, env, head) => (argv.includes("ls-files") ? (asked++, answer) : io.runGit(argv, env, head)) }
+      const d = await detectConstitution(b, inj)
+      assert.ok(asked > 0, `control needle: the slot query was asked (${id})`)
+      assert.equal(d.state, "missing", `${id}: an unanswered slot query bound the binding (${link ? "real slot" : "plain"}, got ${d.state})`)
+    }
+  }
+  got.push("H2", "H3", "H2b", "H5")
+  {
+    const A = path.join(tmp, "k22-h4")
+    const b = path.join(A, "constitution")
+    fs.mkdirSync(A, { recursive: true })
+    gitInit(A)
+    writeTriad(b)
+    execFileSync("git", ["-C", A, "update-index", "--index-info"], { input: [1, 2, 3].map((s) => `160000 ${String(s).repeat(40)} ${s}\tconstitution`).join("\n") + "\n", stdio: ["pipe", "ignore", "ignore"] })
+    assert.ok(/ 3\tconstitution/.test(gitOut(A, ["ls-files", "--stage"])), "control needle: the slot holds an unmerged gitlink (stages 1..3)")
+    assert.equal(r6GitSlot(A, "constitution"), true, "control needle: git says slot")
+    const d = await detectConstitution(b, io)
+    assert.equal(d.state, "missing", `H4 an unmerged gitlink at the slot bound the binding (got ${d.state})`)
+  }
+  got.push("H4")
+  return got.join(" ")
+})
+
+// k23 (review r6 TI-A): the SHIPPED adapter's runGit (constitutionIo, outside the detection
+//     region), cut from the shipped source like k15 and run on the real git: its exit-code
+//     mapping, its 1 MiB buffer for a whole answer, its bounded (head) read, and detection
+//     end to end through it on the k20 shapes. The suites' own adapters mirror it.
+await record("k23/adapter-rungit: the shipped adapter's runGit maps answers, keeps 1 MiB whole and reads a head bounded", async () => {
+  const mod = await import("node:module")
+  if (typeof mod.stripTypeScriptTypes !== "function") return "SKIP: this node has no module.stripTypeScriptTypes"
+  const src = fs.readFileSync(SHIPPED, "utf8")
+  const s = src.indexOf("function constitutionIo(): DetectionIO {")
+  assert.ok(s >= 0, "constitutionIo not found in the shipped source")
+  const e = src.indexOf("\n}\n", s)
+  const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
+  const adapter = new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, spawn, fs.readFileSync, fs.realpathSync, fs.statSync)
+  const env = { ...process.env }
+  const A = path.join(tmp, "k23")
+  fs.mkdirSync(A, { recursive: true })
+  gitInit(A)
+  r6IndexRows(A, r6Big("small", 100))
+  const ls = ["-C", A, "ls-files", "--stage", "-z"]
+  const full = spawnSync("git", ls, { encoding: "utf8" }).stdout
+  assert.ok(full.length > 4096 && full.length < 1 << 20, `control needle: a mid-size answer (${full.length} bytes)`)
+  const r1 = await adapter.runGit(ls, env)
+  assert.deepEqual([r1?.code, r1?.stdout], [0, full], "a mid-size answer is returned whole with exit 0")
+  const r2 = await adapter.runGit(["-C", A, "ls-files", "--no-such-option"], env)
+  assert.ok(r2 !== null && typeof r2.code === "number" && r2.code !== 0, `a git error keeps its exit code (got ${JSON.stringify(r2)})`)
+  r6IndexRows(A, r6Big("big", 20000))
+  const bigLen = spawnSync("git", ls, { maxBuffer: 1 << 30 }).stdout.length
+  assert.ok(bigLen > 1 << 20, `control needle: the large answer is over 1 MiB (${bigLen})`)
+  const r3 = await adapter.runGit(ls, env)
+  assert.deepEqual([r3?.code, r3?.stdout, r3?.stopped], [null, "", undefined], "a whole answer over 1 MiB is { code: null } (never a truncated answer)")
+  const r4 = await adapter.runGit(ls, env, 65536)
+  assert.equal(r4?.stopped, true, "a head read of a large answer is marked stopped")
+  assert.equal(r4.code, null, "a stopped read carries no exit code")
+  const prefix = spawnSync("git", ls, { maxBuffer: 1 << 30 }).stdout.subarray(0, 65536).toString("utf8")
+  assert.ok(r4.stdout.length > 0 && r4.stdout === prefix, "a stopped read returns exactly the first head bytes of git's answer")
+  const r5 = await adapter.runGit(ls, env, 1 << 30)
+  assert.deepEqual([r5?.code, r5?.stopped, r5?.stdout.length], [0, undefined, bigLen], "a head read that fits returns the whole answer with exit 0")
+  const r6 = await adapter.runGit(["version"], { ...env, PATH: path.join(tmp, "k23-no-such-dir") })
+  assert.equal(r6, null, "git that cannot be started is null")
+  const r7 = await adapter.runGit(["version"], { ...env, PATH: path.join(tmp, "k23-no-such-dir") }, 65536)
+  assert.equal(r7, null, "git that cannot be started is null (head read)")
+  // end to end through the shipped adapter, on the k20 (a) and (c) shapes
+  const prod = { ...io, runGit: adapter.runGit }
+  const da = await detectConstitution(path.join(tmp, "k20a"), prod)
+  assert.equal(da.state, `legacy:${path.join(tmp, "k20a", "constitution")}`, `k20(a) through the shipped adapter (got ${da.state})`)
+  const dc = await detectConstitution(path.join(tmp, "k20c"), prod)
+  assert.equal(dc.state, "missing", `k20(c) through the shipped adapter (got ${dc.state})`)
+  return "whole <=1 MiB, code null above, head stopped, null unstartable, k20 a/c end to end"
+})
+
 // k10 (round-4 differential B/binder-bare): git, run in the session cwd itself, may refuse
 //     although the lexical anchor is a good repository: a bare repository between the cwd
 //     and the anchor (it holds no .git entry, so the lexical walk passes it), or a cwd
@@ -1296,7 +1563,7 @@ await record("k15/adapter-realpath: the shipped adapter's realPath resolves '..'
   const e = src.indexOf("\n}\n", s)
   assert.ok(e > s, "end of constitutionIo not found")
   const body = mod.stripTypeScriptTypes(src.slice(s, e + 3))
-  const adapter = new Function("execFile", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, fs.readFileSync, fs.realpathSync, fs.statSync)
+  const adapter = new Function("execFile", "spawn", "readFileSync", "realpathSync", "statSync", `${body}\nreturn constitutionIo()`)(execFile, spawn, fs.readFileSync, fs.realpathSync, fs.statSync)
   const base = path.join(tmp, "k15")
   fs.mkdirSync(path.join(base, "x", "y", "target"), { recursive: true })
   fs.mkdirSync(path.join(base, "x", "y", "b"))
