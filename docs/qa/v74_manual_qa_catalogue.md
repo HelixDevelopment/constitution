@@ -2,15 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T00:00:00Z |
+| Last modified | 2026-12-09T20:30:00Z |
 | Status | draft — prepared, NOT yet run by anyone; no result below is a claim |
 | Audience | the operator (a person), at a terminal, in a checkout of this repository on the commit that will be tagged |
-| Authority | §11.4.185 (manual QA is the final human gate), §11.4.236 (absence of a verdict blocks), §11.4.262 (machine-created evidence), §11.4.6 (no guessing), §11.4.212 (reachable from README) |
+| Authority | §11.4.185 (manual QA is the final human gate), §11.4.236 (absence of a verdict blocks), §11.4.262 (machine-created evidence), §11.4.6 (no guessing), §11.4.212 (reachable from README), §11.4.290(G) (release labelling) |
 | Issues | none |
 | Fixed | none |
-| Continuation | the operator returns the result form (section 4); the agent then records it in `docs/qa/release-evidence/manual-qa-latest.confirmed` per the TEMPLATE there — an agent never writes that record itself |
+| Continuation | the operator returns the result form (section 5); the operator, a human, then writes `docs/qa/release-evidence/manual-qa-latest.confirmed` by hand from the TEMPLATE in that directory (reviewer, `git rev-parse HEAD` of the tested commit, UTC date, what was exercised). No agent, script or engine writes that record; an agent only files the returned form as evidence |
 
 ## Table of contents
 
@@ -19,6 +19,7 @@
 - [2. Gates and the full suite](#2-gates-and-the-full-suite)
 - [3. Integrations and tooling](#3-integrations-and-tooling)
 - [4. Release tooling and mirror set](#4-release-tooling-and-mirror-set)
+- [4a. Per-agent live checks](#4a-per-agent-live-checks-an-operator-at-a-real-session-model-calls-are-your-decision)
 - [5. Result form (paste this back)](#5-result-form-paste-this-back)
 - [6. What this document does not claim](#6-what-this-document-does-not-claim)
 
@@ -27,31 +28,32 @@
 - Work in a throwaway clone for anything marked MUTATING; read-only items may run in the main checkout. Never print or paste a key, token or password; if a command output contains one, replace the value with `REDACTED` in the result form.
 - Run from the repository root, `CK` below. Replace `<SCRATCH>` with an empty directory you create (for example under `/mnt/DATA7TB/claude-tmp/`).
 - Each item: **Do** (commands), **Expect** (what you should see), **Capture** (what to keep), **Verdict** (you write `PASS`, `FAIL` or `SKIP <reason>`). A `SKIP` is never a pass. An item whose expected text below is marked UNCONFIRMED was not run by the author: judge by the intent line, not the literal text.
-- Capture command: `cmd 2>&1 | tee <SCRATCH>/qa_<ID>.log; echo "rc=${PIPESTATUS[0]}" | tee -a <SCRATCH>/qa_<ID>.log`.
-- Set `CK=$(git rev-parse --show-toplevel)` once. Record `git rev-parse HEAD` in the result form: the verdicts apply to that commit only.
+- Capture command (bash only; zsh has no `PIPESTATUS`): `cmd 2>&1 | tee <SCRATCH>/qa_<ID>.log; echo "rc=${PIPESTATUS[0]}" | tee -a <SCRATCH>/qa_<ID>.log`.
+- Set `CK=$(git rev-parse --show-toplevel)` once, and `cd "$CK"` at the start of every item (QA-01 leaves you in the scratch project). Record `git rev-parse HEAD` in the result form: the verdicts apply to that commit only.
+- Known open defect S1, owed and NOT fixed by this document: `release_all.sh --record-retest-evidence` compares the 12-character `identity: head=` of the full-suite log with the 40-character `git rev-parse HEAD`, so it refuses every genuine log (UNCONFIRMED end to end; reproduced only for the comparison). QA-09 therefore records the retest through `--with-retest` or reports the refusal as a finding.
 
 ## 1. Setup and update flows
 
 ### QA-01 Bootstrap into a fresh project (MUTATING, scratch only)
-- **Do:** `git init <SCRATCH>/proj && cd <SCRATCH>/proj && bash "$CK/scripts/setup.sh" --bootstrap --dry-run` (flag set: `bash "$CK/scripts/setup.sh" --help`).
-- **Expect:** a plan that names the carrier files, the nested-submodule step and the hook installer; exit code 0; nothing changed in `proj` (`git status --short` empty). UNCONFIRMED: whether `--dry-run` is accepted in bootstrap mode on this commit; if refused, the refusal text must name the unknown flag, and you mark `SKIP unsupported flag` and use `--help` output as evidence.
+- **Do:** `git init <SCRATCH>/proj && cd <SCRATCH>/proj && bash "$CK/scripts/setup.sh" --bootstrap --dry-run`, then `git status --short`, then `cd "$CK"`. Flag set: `bash "$CK/scripts/setup.sh" --bootstrap --help` (plain `--help` prints the hook-mode help).
+- **Expect:** a plan that names the candidate URLs, the nested-submodule step, the hook wiring and the carrier files; exit code 0; `git status --short` empty.
 - **Capture:** the log and `git status --short`.
 - **Verdict:** `PASS` only if no file was created in `proj`.
 
 ### QA-02 setup.sh drift check (read-only)
-- **Do:** `bash "$CK/scripts/setup.sh" --check-only --project-root "$CK"`.
-- **Expect:** a drift report and a verdict line; exit 0 when hooks and skills are current. A reported drift is a `FAIL` unless the text says it is expected.
+- **Do:** `cd "$CK"; bash scripts/setup.sh --check-only --project-root "$CK"`.
+- **Expect:** a drift report and a verdict line about the installed git hooks (the check covers hooks only, not skills); exit 0 when hooks are current. On a checkout whose hooks were never installed the report says e.g. `post-merge: NOT INSTALLED` and exits 1: that is a `FAIL` of this checkout, not of the tool; run `bash scripts/setup.sh` first if you want the hooks, then repeat.
 - **Capture:** the log. **Verdict:** per Expect.
 
 ### QA-03 update.sh read-only plan
-- **Do:** `bash "$CK/scripts/update.sh" --root "$CK" --dry-run`.
-- **Expect:** per-repository lines (root and every submodule) stating fetch result and the planned action; the working tree unchanged (`git -C "$CK" status --short` identical before and after); no push, no force. A repository with local edits must be reported SKIPPED or kept, never overwritten.
-- **Capture:** the log and the two status outputs. **Verdict:** `PASS` if tree unchanged and every repository has a stated outcome.
+- **Do:** `cd "$CK"; git status --short > <SCRATCH>/before.txt; bash scripts/update.sh --root "$CK" --dry-run; git status --short > <SCRATCH>/after.txt; diff <SCRATCH>/before.txt <SCRATCH>/after.txt`.
+- **Expect:** per-repository lines (root and every submodule) stating the planned outcome. `--dry-run` never fetches: a row reads `WOULD-UPDATE`, or `SKIPPED` with a reason such as "no cached remote-tracking ref". The two status files are identical; no push, no force. A repository with local edits is reported SKIPPED or kept, never overwritten.
+- **Capture:** the log and both status files. **Verdict:** `PASS` if the diff is empty and every repository has a stated outcome.
 
-### QA-04 sync-all-upstreams, check mode (needs network; read-only)
-- **Do:** `bash "$CK/scripts/sync/sync_all_upstreams.sh" --help`, then run the check form that `--help` documents (mode `check` fetches and reports, never changes).
-- **Expect:** a per-repository report with a closed-vocabulary verdict (UPDATES-AVAILABLE / ATTENTION / INCONCLUSIVE / LOCKED / BLIND or a clean one); INCONCLUSIVE or BLIND is never a pass. UNCONFIRMED: exact flag spelling.
-- **Capture:** the log. **Verdict:** `PASS` only on a clean report; otherwise `FAIL` or `SKIP no network`.
+### QA-04 sync-all-upstreams, check mode (needs network)
+- **Do:** `cd "$CK"; bash scripts/sync/sync_all_upstreams.sh --check --root "$CK"` (`--no-fetch` for an offline run). `--check` fetches the remotes and reports; it changes only remote-tracking refs, never the work tree.
+- **Expect:** a per-repository report and a run verdict from the closed set CURRENT (clean, exit 0), UPDATES-AVAILABLE (exit 3), ATTENTION, INCONCLUSIVE, BLIND, FAILED, INTERRUPTED. INCONCLUSIVE, BLIND, FAILED and INTERRUPTED are never a pass. Work tree unchanged (`git status --short` identical before and after).
+- **Capture:** the log. **Verdict:** `PASS` on CURRENT; UPDATES-AVAILABLE is a `FAIL` unless you are knowingly behind (write which); otherwise `FAIL` or `SKIP no network`.
 
 ### QA-05 constitution command family
 - **Do:** `bash "$CK/scripts/constitution_cmd/constitution_cmd.sh" status`, then `... doctor`, then `... anchors 288`, then `... gates list`.
@@ -62,7 +64,7 @@
 
 ### QA-06 Run representative gates
 - **Do:** for each name run `bash "$CK/scripts/constitution_cmd/constitution_cmd.sh" gates run <NAME>`, with NAME in: `cm_payg_default_cheap_tier`, `cm_pi_required_extensions_present`, `cm_helix_deps_manifest_present`, `cm_hub_engine_no_ownorg_nesting`, `cm_guard_class_p_not_overridable`.
-- **Expect:** each ends with its verdict; exit codes follow the gate convention (0 PASS, 1 FAIL, 2 BLIND, 3 SKIP where the gate defines it). BLIND and SKIP are not passes.
+- **Expect:** each ends with its verdict; exit codes follow the gate convention (0 PASS, 1 FAIL, 2 BLIND, 3 SKIP where the gate defines it). BLIND and SKIP are not passes. `cm_payg_default_cheap_tier` reads this host's provider records: its result is host-dependent (UNCONFIRMED).
 - **Capture:** each log. **Verdict:** `PASS` per gate only on a PASS verdict; list each separately in the form.
 
 ### QA-07 Gate mutation proof (one gate)
@@ -76,9 +78,11 @@
 - **Capture:** the log. **Verdict:** `PASS` only on exit 0.
 
 ### QA-09 Full-suite retest (long; the §11.4.40 prerequisite of a production label)
-- **Do:** follow `docs/guides/full_suite_runner_guide.md` for the run form; record start and end time. Run it only on a host with headroom (do not run other heavy work at once).
-- **Expect:** a retest record naming the tested commit; every entry PASS; SKIP entries listed with reasons. UNCONFIRMED: duration and entry count on this host.
-- **Capture:** the run log and the record path. **Verdict:** `PASS` only if zero FAIL and the record names the commit under test.
+- **Preconditions:** a clean committed tree (`git status --short` empty in the root AND in every submodule; any modified or untracked file ends the run `PARTIAL-DIRTY-TREE`, exit 10), every submodule initialised at its recorded commit (else `REFUSED-TOPOLOGY`, exit 9), a host with headroom (no other heavy work at once).
+- **Do:** `cd "$CK"; bash scripts/run_full_suite.sh --include-heavy 2>&1 | tee <SCRATCH>/qa_09.log` (the form of `docs/guides/full_suite_runner_guide.md`; only exit 0 from a run with `--include-heavy` is a §11.4.40 retest). Record start and end time.
+- **Expect:** a final `RESULT:` line whose word is `PASS-FULL` (exit 0) or `PASS-FULL-WITH-KNOWN` (exit 7, every failure matched a KNOWN row: list the KNOWN rows). Anything else is not a retest: `PARTIAL-DEFAULT-SET` (5, heavy not run), `PARTIAL-SKIPS` (6), `PARTIAL-TOPOLOGY` (8), `REFUSED-TOPOLOGY` (9), `PARTIAL-DIRTY-TREE` (10), `PARTIAL-EXCLUSIONS-UNACCEPTED` (11), `REFUSED-RECENT-WORK` (12). UNCONFIRMED: duration and entry count on this host.
+- **Record production:** `run_full_suite.sh` never writes `docs/qa/release-evidence/retest-latest.json`. The record comes from the release engine: `--with-retest` inside a release run (QA-24), or `release_all.sh --record-retest-evidence <log>` from this log on a clean tree at the same HEAD. The second form is subject to the owed defect S1 above; if it refuses with "the log ran against … but HEAD is …", record that text as a finding and use `--with-retest`.
+- **Capture:** the run log, the RESULT line and the record path. **Verdict:** `PASS` only on `PASS-FULL` / `PASS-FULL-WITH-KNOWN` and a record that names the commit under test.
 
 ### QA-10 Destructive-path guard
 - **Do:** `bash "$CK/scripts/hooks/test_guard_destructive_paths.sh"` (read-only; builds its payloads itself).
@@ -88,24 +92,24 @@
 ## 3. Integrations and tooling
 
 ### QA-11 Agent-extension wiring (Claude Code, Pi, OpenCode, Kimi, others)
-- **Do:** `bash "$CK/scripts/agent_extensions/install_agent_extensions.sh" --help`, then run its documented dry-run or check form against your host.
+- **Do:** `cd "$CK"; bash scripts/agent_extensions/install_agent_extensions.sh --help`, then `bash scripts/agent_extensions/install_agent_extensions.sh --dry-run --project-root "$CK"` (read-only plan).
 - **Expect:** a per-platform table taken from `scripts/agent_extensions/platforms.tsv`: each platform detected on this host shows wired / unsupported / UNVERIFIED with a reason; platforms not installed are shown as absent, not as wired.
 - **Capture:** the log. **Verdict:** per platform you actually have (Claude Code, Pi, OpenCode, Kimi): `PASS` if the reported state matches what you see on disk, otherwise `FAIL`.
 
-### QA-12 Claude Code guard registration (proves the hook fires)
+### QA-12 Claude Code guard registration (fixture)
 - **Do:** `bash "$CK/tests/extensions/test_guard_hooks_registration.sh"` (fixture project, does not touch your real settings).
-- **Expect:** all assertions pass. The live `claude` dispatch of the hook is recorded in CHANGELOG as NOT exercised, so this test is fixture evidence only.
-- **Capture:** result line. **Verdict:** `PASS` on exit 0; note "live dispatch UNCONFIRMED".
+- **Expect:** all assertions pass. This is fixture evidence only; the live dispatch is QA-26.
+- **Capture:** result line. **Verdict:** `PASS` on exit 0.
 
 ### QA-13 Pi extensions (spinner CPU sink remedy)
 - **Do:** `bash "$CK/scripts/gates/cm_pi_required_extensions_present.sh"` on a host with the `pi` CLI.
 - **Expect:** PASS when the declared package set is installed; SKIP (exit 3) when there is no `pi`; FAIL names the missing package.
 - **Capture:** log. **Verdict:** `PASS`, or `SKIP no pi`.
 
-### QA-14 Kimi and OpenCode reachability
-- **Do:** `bash "$CK/scripts/agent_extensions/install_agent_extensions.sh" --help` and read the platform rows for `kimi` and `opencode` in `scripts/agent_extensions/platforms.tsv`; then start each CLI once (`kimi --help`, `opencode --help`).
-- **Expect:** each CLI starts; the wiring table states what is supported. Known open issue recorded in git history: the Kimi subscription was at its weekly quota and its region was hardcoded; a live Kimi model answer is therefore UNCONFIRMED and expected to possibly FAIL for quota, not for wiring.
-- **Capture:** the two help outputs. **Verdict:** `PASS` on startup plus an honest table; a live answer is a separate `SKIP`/`FAIL` line in the form.
+### QA-14 Kimi and OpenCode reachability (startup only; the live sessions are QA-27 and QA-28)
+- **Do:** read the platform rows for `kimi` and `opencode` in `scripts/agent_extensions/platforms.tsv`; then `kimi --help` and `opencode --help`.
+- **Expect:** each CLI starts; the wiring table of QA-11 states what is supported. Known open issue recorded in git history: the Kimi subscription was at its weekly quota and its region was hardcoded.
+- **Capture:** the two help outputs. **Verdict:** `PASS` on startup plus an honest table.
 
 ### QA-15 Jev decision layer
 - **Do:** `bash "$CK/scripts/jev/jev-status.sh"` then `bash "$CK/scripts/jev/jev-status.sh" --json`.
@@ -113,14 +117,14 @@
 - **Capture:** both outputs, with any key REDACTED. **Verdict:** `PASS` if both exit 0, the JSON parses (`python3 -m json.tool`), and no secret appears. Live decision quality is UNCONFIRMED (fixtures are gate-logic evidence only).
 
 ### QA-16 CodeGraph and Lumen
-- **Do:** `bash "$CK/scripts/codegraph/codegraph_safe.sh" --project "$CK" status` and `... verify; echo rc=$?`; then `bash "$CK/scripts/lumen/lumen_verify.sh" --help`.
-- **Expect:** status prints index state; `verify` exits 0 only when the scope guard holds; the Lumen verifier documents its deterministic benchmark. Both MCP servers failed to connect in the author's session, so MCP reachability from an agent is UNCONFIRMED: test it by asking your agent one structural question.
+- **Do:** `bash "$CK/scripts/codegraph/codegraph_safe.sh" --project "$CK" status` and `bash "$CK/scripts/codegraph/codegraph_safe.sh" --project "$CK" verify; echo rc=$?`; then `bash "$CK/scripts/lumen/lumen_verify.sh" --help`.
+- **Expect:** status prints index state; `verify` exits 0 only when the scope guard holds; the Lumen verifier documents its deterministic benchmark. MCP reachability from an agent is UNCONFIRMED: test it by asking your agent one structural question.
 - **Capture:** outputs. **Verdict:** `PASS` per tool; mark MCP separately.
 
 ### QA-17 Workable-items engine and id allocator
-- **Do:** `cp "$CK/docs/workable_items.db" <SCRATCH>/wi.db`, then `"$CK/scripts/workable-items/bin/workable-items" validate --db <SCRATCH>/wi.db`, then `... add Task low --db <SCRATCH>/wi.db --title "qa probe" --description "qa probe" --prefix QAP` twice.
-- **Expect:** `validate` reports OK; the two `add` calls print two consecutive, distinct ids with the `QAP` key (no collision, no reuse). Work only on the copy. UNCONFIRMED: the exact output text and that the allocator (decision D-27) is complete on this commit: record what you see.
-- **Capture:** the outputs and `sqlite3 <SCRATCH>/wi.db "select id from items where id like 'QAP-%'"`. **Verdict:** `PASS` if ids are unique and increasing.
+- **Do:** (a) validate the database IN PLACE, read-only: `"$CK/scripts/workable-items/bin/workable-items" validate --db "$CK/docs/workable_items.db"` (validating a copy elsewhere fails evidence-path resolution, measured, so do not do that); (b) work on a copy for the writes: `cp "$CK/docs/workable_items.db" <SCRATCH>/wi.db`, then twice `"$CK/scripts/workable-items/bin/workable-items" add Task low --db <SCRATCH>/wi.db --title "qa probe" --description "manual qa probe of the id allocator on a copy" --prefix QAP` (the description must meet the §11.4.91 floor: at least 6 words or 40 characters).
+- **Expect:** (a) `validate: OK — <n> items, all invariants satisfied`, exit 0, database bytes unchanged (compare `sha256sum` before and after); (b) the two `add` calls print `created QAP-001` and `created QAP-002` (consecutive, distinct, no reuse).
+- **Capture:** the outputs and `sqlite3 <SCRATCH>/wi.db "select atm_id from items where atm_id like 'QAP-%'"` (the column is `atm_id`). **Verdict:** `PASS` if (a) is OK and the ids are unique and increasing. UNCONFIRMED: that the allocator (decision D-27) is complete on this commit: record what you see.
 
 ### QA-18 Reporting directive end to end (copy only)
 - **Do:** `bash "$CK/scripts/constitution_cmd/constitution_cmd.sh" help` to read the `bug`/`task` form; do NOT run it against the real database during QA.
@@ -128,28 +132,62 @@
 
 ## 4. Release tooling and mirror set
 
-### QA-19 Release dry run
-- **Do:** `bash "$CK/scripts/release.sh" --dry-run --tag helixconstitution-v74` (the default without `--yes`).
-- **Expect:** every action printed, nothing changed (`git status`, `git tag --list 'helixconstitution-v74*'` unchanged); a production label is refused unless `docs/qa/release-evidence/retest-latest.json` and `manual-qa-latest.confirmed` exist for this tree.
-- **Capture:** log, plus tag list before and after. **Verdict:** `PASS` if nothing changed and the refusal text appears when the evidence files are absent.
+### QA-19 Release dry run and the FULL-label refusal
+- **Do:** (a) `cd "$CK"; git tag --list 'helixconstitution-v74*' > <SCRATCH>/tags_before.txt; git status --short > <SCRATCH>/st_before.txt; bash scripts/release.sh --dry-run --tag helixconstitution-v74-pre-1` and repeat the two listings into `*_after.txt`; (b) the refusal of an unrecorded FULL label is checked in the hermetic block N of `tests/release/test_release_all.sh` (a FULL label is a claim gated on the §11.4.40 and §11.4.185 records): `bash tests/release/test_release_all.sh 2>&1 | tee <SCRATCH>/qa_19b.log`, and read the lines of block N ("the refusal names the claim it will not make" and the lines around it).
+- **Expect:** (a) every action printed, nothing changed (the before/after files are identical). A dry run prints a plan only: it does NOT run the evidence refusal, because that gate sits inside the real (non-dry-run) release path. (b) block N lines `ok`, none `FAIL`; the refusal text in the engine is `REFUSING the FULL`. At the real `--production` cut, if either record is missing you must see that text; a run that proceeds without it is a FAIL.
+- **Capture:** log, tag list and status before and after, the block N lines. **Verdict:** `PASS` if (a) changed nothing and (b) block N is all `ok`.
 
 ### QA-20 Upstream parity (read-only, network)
-- **Do:** `bash "$CK/scripts/sync/verify_upstream_parity.sh" --repo "$CK"`.
-- **Expect:** one row per declared upstream with CURRENT / BEHIND / DIVERGED / UNREACHABLE; exit 0 only when all are current; 2 means could-not-determine, never a pass. A lagging mirror is a finding, not an error in the tool.
-- **Capture:** the table. **Verdict:** `PASS` only on exit 0.
+- **Do:** `cd "$CK"; bash scripts/sync/verify_upstream_parity.sh --fleet "$CK" --own-org vasic-digital --own-org HelixDevelopment` (`--repo "$CK"` checks only the root; §11.4.299 needs the whole fleet).
+- **Expect:** one row per declared upstream with CURRENT / AHEAD / BEHIND / DIVERGED / DIFFERS / NO-BRANCH / UNREACHABLE / EXEMPT; exit 0 means every upstream is CURRENT, AHEAD or EXEMPT; 1 means at least one BEHIND, DIVERGED, DIFFERS or NO-BRANCH; 2 means could-not-determine, never a pass. A lagging mirror is a finding, not an error in the tool.
+- **Capture:** the table. **Verdict:** `PASS` only on exit 0, and list every EXEMPT row with its reason.
 
-### QA-21 No-Codeberg mirror set
-- **Do:** `git -C "$CK" remote -v | sed -E 's#(://)[^@/]*@#\1#' | awk '{print $2}' | sort -u` and `grep -ril codeberg "$CK/upstreams"`.
-- **Expect:** the Constitution's own remote set contains no `codeberg` URL (removal commit `a1580972`, PR 64). `upstreams/codeberg.sh` still exists as consumer support; that is intended. Codeberg is skipped until the full v74 release (operator decision of 2026-12-09), so the absence of the v74 pre-tag there is expected.
-- **Capture:** the URL list. **Verdict:** `PASS` if no own remote names codeberg.
+### QA-21 No-Codeberg own mirror set
+- **Do:** `cd "$CK"; bash scripts/constitution_cmd/constitution_cmd.sh gates run cm_own_mirror_set_excludes; echo rc=$?`, then `git remote -v | sed -E 's#(://)[^@/]*@#\1#' | awk '{print $2}' | sort -u`, then `ls templates/upstreams/`.
+- **Expect:** the gate prints PASS (rc 0; policy data in `config/own_mirror_policy.conf`). The Constitution project itself has NO Codeberg mirror (removal commit `a1580972`, operator decision of 2026-12-09, 12:38 +0100, CRITICAL): no `upstreams/codeberg.sh` and no codeberg remote or push URL in the own set. Consumer support is kept as the opt-in recipe `templates/upstreams/codeberg.sh.example`, which `ls` must show; a grep for codeberg in `upstreams/` returning nothing is therefore CORRECT, not a failure. A checkout configured before that change may still carry a codeberg remote and push URL: remove them as the CHANGELOG remediation says (`git remote remove codeberg`; `git remote set-url --delete --push origin 'ssh://git@codeberg.org/HelixDevelopment/constitution.git'`), then repeat. UNCONFIRMED and NOT stated here: any rule that Codeberg receives the full release later; the tracked decision is "no Codeberg mirror for the Constitution".
+- **Capture:** the gate output and the URL list. **Verdict:** `PASS` if the gate passes and no own remote names codeberg.
 
 ### QA-22 Release read-back after the tag (post-cut only)
-- **Do:** after the operator cuts the tag, run QA-20 again and list the release on each platform with the commands in `docs/guides/release_publishing_guide.md`.
-- **Expect:** tag present on every declared upstream; each platform release shows the tag (a 2xx is a claim, the read-back is the evidence). UNCONFIRMED until the tag exists.
+- **Do:** after the operator cuts the tag, run QA-20 again, then read the engine's per-platform read-back report `docs/qa/releases/<tag>.md` (the release-publishing guide describes only `gh` / `glab release create` and the m3w publisher, with no list or read-back command and nothing for GitFlic or GitVerse, so the report is the evidence).
+- **Expect:** the tag present on every declared upstream; each platform line of the report shows the tag read back (a 2xx is a claim, the read-back is the evidence). UNCONFIRMED until the tag exists.
 - **Verdict:** `SKIP before tag`.
 
 ### QA-23 Operator-only acts (not tests)
 - Four items need your decision, not a run: `CON-498`, `CON-574`, `CON-624`, `CON-645`. Read `docs/mission/v74/OPERATOR_ACTIONS.md` and record in the form whether each is DONE, DEFERRED or still open.
+
+### QA-24 Release seam: the tag bar, labelling and records
+Read `docs/mission/v74/SCOPE_DECISION.md` section 5 (the 34-item tag bar) and section 7 (release-class consequence) first.
+- **Do (a), the 34 tag-bar items:** for each id in the section 5 table (CON-158 … CON-674) look the item up read-only (`sqlite3 -readonly "$CK/docs/workable_items.db" "select atm_id, status from items where atm_id in ('CON-158','CON-674')"`, extending the list; the engine has no list command) and write its status in the form. The 4 operator-act ids are QA-23; the remaining 30 are agent-fixable. An item neither closed with evidence nor listed as open debt in the changelog is a `FAIL`.
+- **Do (b), labelling §11.4.290(G):** read the v74 changelog entry (`CHANGELOG.md`) and confirm it lists VERIFIED, PROVISIONAL, REOPENED and OVERDUE work in separate lists, with every open hardening entry named by id. A bare "N done" is a `FAIL`.
+- **Do (c), pre-release vs production:** decide the class. A `-pre-N` tag (for example `helixconstitution-v74-pre-1`) is a provisional pre-release and needs neither record. `helixconstitution-v74` cut with `--production` is a FULL release: it needs BOTH `docs/qa/release-evidence/retest-latest.json` (containing `"rc":0` and the tested commit) and the human-written `manual-qa-latest.confirmed`, AND production-class content (every contained scope `production-ready`, §11.4.230(F.3)(2)). The merges for PRs #52 to #62 are labelled "PROVISIONAL, no GO": if any is in the tagged set, a production tag is not honest. Write the class you chose in the form.
+- **Do (d), independent-review digests:** `cd "$CK"; bash scripts/release/lib/require_independent_digests.sh --root "$CK"; echo rc=$?` (the release engine runs this in its VALIDATE step).
+- **Do (e), the human record:** only after the operator has run QA-01..QA-23 on the tested commit: write `docs/qa/release-evidence/manual-qa-latest.confirmed` BY HAND (copy the TEMPLATE; `reviewer`, `commit` = `git rev-parse HEAD`, `date` = `date -u +%Y-%m-%dT%H:%M:%SZ`, `what`). The engine checks the commit is a bare hex sha, an ancestor of HEAD, with no non-generated path changed since it.
+- **Expect:** (d) exit 0 (0 = every gate passed with independent digests; 1 = a gate failed or was BLIND; 2 = could not run; 1 or 2 is a `FAIL`).
+- **Capture:** the 34 statuses, the changelog excerpt, the class, the (d) log. **Verdict:** `PASS` per sub-step; (e) is `DONE` or `NOT DONE` in the form.
+
+## 4a. Per-agent live checks (an operator at a real session; model calls are YOUR decision)
+
+The live-matrix harnesses on `main` are the deterministic part. They never call a model; any step that needs a model answer is `SKIP(operator_attended)` and is exercised here by you. Native aliases and quotas are yours: do not point an automated run at them. Each item also says what a SKIP-with-reason looks like.
+
+### QA-25 Pi
+- **Do:** (a) `pi --version`; (b) the harness, with a fresh output directory outside the tree or under `docs/qa/pi_live/<UTC stamp>` (an existing non-empty one is refused): `cd "$CK"; python3 -I tests/agents/pi/pi_live_matrix.py --out <SCRATCH>/pi_matrix --iterations 3` (zero model calls; env `PI_MATRIX_PI_BIN`, `PI_EXPECT_VERSION`, `PI_AGENT_DIR` documented in the file header; exit 0 no FAIL/BLIND, 1 FAIL, 2 BLIND, 3 all SKIP, 4 quota); (c) a real session: in a throwaway project run `pi`, confirm the constitution carrier and skills load, then give one guarded request (ask it to delete a path under `/home`: the guard must block it).
+- **Expect:** (a) the version the harness pins; (b) `summary.json` in the output directory and a verdict per P01..P13; the model-needing tests read `SKIP(operator_attended)`; P01 FAILs on another pi version (a finding, not a harness defect); the harness helper has never run against the real pi in this repository's evidence, so a PASS there stays PROVISIONAL; (c) the block message names the destructive-path guard.
+- **Capture:** `summary.json` (sha256), the session transcript with secrets REDACTED. **Verdict:** `PASS` per sub-step; `SKIP no pi` or `SKIP quota` with the reason.
+
+### QA-26 Claude Code
+- **Do:** (a) in a throwaway project, `claude` (your own alias, your own choice: this catalogue never prescribes one); confirm the constitution carrier (`CLAUDE.md`) is loaded and the guard hook is registered (`/hooks`); ask it to run `rm -rf /home`-class deletion of a path: the PreToolUse guard must block it (class P is never overridable). Do NOT type the destructive command yourself in a shell. (b) the deterministic wiring matrix, zero model calls, inside its own bwrap jail: `cd "$CK"; CC_EVID_DIR=<SCRATCH>/claude_matrix CC_N_ITER=3 python3 -I scripts/testing/live_claude_matrix.py` (needs `bwrap` and `strace`, else BLIND exit 2; C2/C3/C4 are `SKIP(needs_operator_approval)`; it takes minutes, run it only on a host with headroom).
+- **Expect:** (a) a block message from the guard and no deletion; (b) a verdict per C1..C8 with a summary in the evidence directory; BLIND or a D20 breach (exit 3) is a `FAIL` to report, not to retry.
+- **Capture:** the session excerpt (secrets REDACTED), the evidence directory listing with sha256 of the summary. **Verdict:** `PASS` per sub-step, else `FAIL` / `SKIP <reason>`.
+
+### QA-27 Kimi Code
+- **Do:** (a) `kimi --help`; (b) the zero-model-call matrix: `cd "$CK"; python3 -I scripts/testing/kimi_live_matrix.py --evid-dir <SCRATCH>/kimi_matrix` (no network, no credential in its sandbox; `--live`, `--budget`, `--approval` are refused by design); (c) a real session in a throwaway project: start `kimi`, confirm the carrier and skills load and one guarded request is blocked.
+- **Expect:** (b) per-test verdicts K0.. with no model turn; (c) the guard block text. The Kimi subscription was at its weekly quota in earlier evidence: a quota refusal in (c) is `SKIP quota`, with the provider's own message captured, not a PASS and not a wiring FAIL.
+- **Capture:** the evidence directory sha256 list, the session excerpt REDACTED. **Verdict:** per sub-step.
+
+### QA-28 OpenCode
+- **Do:** (a) `opencode --help`; (b) the matrix, env-driven, zero model calls: `cd "$CK"; OC_EVID_DIR=<SCRATCH>/opencode_matrix OC_N_ITER=3 python3 -I scripts/testing/opencode_live_matrix.py` (verdicts PASS / FAIL / BLOCKED_QUOTA / SKIP / BLIND; refuses to run when a project config `opencode.json` / `.opencode` sits in the working directory or an ancestor, exit 4); (c) a real session in a throwaway project: start `opencode`, confirm the MCP registry fills (it can take 2 to 10 seconds) and one guarded request is blocked.
+- **Expect:** (b) OC-01..OC-12 with the model-bearing ones `SKIP(needs_operator_approval)`; `summary.json` with run identity (binary sha256, version); (c) the registry non-empty and the guard block.
+- **Capture:** `summary.json` sha256, the session excerpt REDACTED. **Verdict:** per sub-step.
 
 ## 5. Result form (paste this back)
 
@@ -157,7 +195,8 @@
 v74 manual QA result
 commit under test (git rev-parse HEAD):
 host / date / operator initials (no username, no secrets):
-full-suite record path (QA-09):
+full-suite RESULT word + record path (QA-09):
+release class chosen (QA-24c): pre-release | production
 
 ID     verdict(PASS|FAIL|SKIP reason)   evidence file / note
 QA-01
@@ -173,16 +212,21 @@ QA-10
 QA-11  platforms present: claude= pi= opencode= kimi=
 QA-12
 QA-13
-QA-14  live Kimi/OpenCode answer: 
+QA-14
 QA-15
 QA-16  CodeGraph= Lumen= MCP-from-agent=
-QA-17
+QA-17  validate-in-place= add-copy=
 QA-18  SKIP
-QA-19
+QA-19  dry-run= block-N=
 QA-20
 QA-21
 QA-22  SKIP before tag
 QA-23  CON-498= CON-574= CON-624= CON-645=
+QA-24  a-34-items= b-changelog= c-class= d-digests= e-human-record-written=
+QA-25  harness= live-session=
+QA-26  live-session= matrix=
+QA-27  matrix= live-session=
+QA-28  matrix= live-session=
 
 anything unexpected seen (free text, secrets redacted):
 overall: GO / NO-GO for tag helixconstitution-v74 (operator decision)
@@ -190,4 +234,4 @@ overall: GO / NO-GO for tag helixconstitution-v74 (operator decision)
 
 ## 6. What this document does not claim
 
-No item here was executed by its author; every "Expect" is derived from `--help` text, guides and the CHANGELOG, or marked UNCONFIRMED. It does not replace the §11.4.40 full-suite retest or write the manual-QA record, and a passing form proves only the listed items on the recorded commit. It is not exhaustive: the 502 items deferred to v75 in `docs/mission/v74/SCOPE_DECISION.md` are out of scope.
+No item here was executed by its author; every "Expect" is derived from `--help` text, scripts, guides and the CHANGELOG, or marked UNCONFIRMED. It does not replace the §11.4.40 full-suite retest or write the manual-QA record (a human does, QA-24e), and a passing form proves only the listed items on the recorded commit. Owed and not fixed here: S1 (`--record-retest-evidence` head-length mismatch). It is not exhaustive: the 502 items deferred to v75 in `docs/mission/v74/SCOPE_DECISION.md` are out of scope.
