@@ -45,7 +45,9 @@ ENV_CASES = ["SX_ok_real_bwrap_proof", "PR_exit_status_bound_to_bundle", "OS_rea
              "OS_pi_wrote_config_own_overlay", "OS_pi_wrote_config_home_layout", "OS_post_write_change_refused",
              "OS_published_booleans_only", "CH_stdout_injection_blocked", "CH_out_not_writable_in_namespace",
              "CH_symlink_in_upper_not_followed", "LC_timeout_kills_the_sandbox_then_cleans",
-             "LC_sigterm_kills_the_sandbox_then_cleans", "LC_sighup_kills_the_sandbox_then_cleans"]
+             "LC_sigterm_kills_the_sandbox_then_cleans", "LC_sighup_kills_the_sandbox_then_cleans",
+             "LC_sigkill_outer_leaves_no_process", "LC_symlinked_tmpdir_base_under_real_root",
+             "LC_unverified_child_never_signalled_base_kept"]
 F = "    if False:\n"
 # RETIRED (not run, reported), each with the reason its anchor is gone and, where the property remains, its successor:
 # R13 mutated the ':free'/nemotron startup-model rule; that rule cited an untracked plan file and was removed (§11.4.215), so there
