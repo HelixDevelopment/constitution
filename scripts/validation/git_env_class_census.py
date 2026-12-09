@@ -54,7 +54,8 @@ Purpose
                or clears a discovery LIMIT, or a row whose reason the file contradicts.
 
   Exemption reasons (closed set) and what the census checks for each:
-    no-git-execution   the git words are text; FAIL if the write detector sees a git write in the file;
+    no-git-execution   the git words are text; FAIL if the write detector sees a git write in the file, or (R3-D, shell
+                       files) a git command at command position (message lines that only print text do not count);
     sourced-library    a file `.`/`source`d into its caller's shell: a top-level scrub would clear the
                        caller's own variables, so any git it runs goes through a wrapper that scrubs in a
                        subshell, or it only reads; FAIL if a detected write is not inside a scrubbed wrapper;
@@ -137,15 +138,22 @@ Side effects: none; reads the tree through `git ls-files` run with the class cle
 Dependencies: python3 (3.8+), git. Classification: universal (§11.4.17).
 
 Guidance on the scrub's reach (CON-653 round 2, F1/F4/F5):
-  * A git HOOK is subject-follows-caller: git exports GIT_DIR (and GIT_WORK_TREE) to it and it must resolve the
-    repository from them, so a hook gets an exemption row, never a file-level scrub (tests/test_issue_sync_hook_git_env.sh).
+  * A git HOOK that must follow its caller (git exports GIT_DIR, and GIT_WORK_TREE for --git-dir/--work-tree runs, to it)
+    gets a subject-follows-caller exemption row, not a file-level scrub: a scrub made issue_sync_pre_commit.sh fail open
+    (tests/test_issue_sync_hook_git_env.sh). A hook that scrubs on purpose is legal when scrubbing is correct for it:
+    scripts/hooks/post-merge and scripts/hooks/constitution-submodule-post-checkout do (the latter locates its repository
+    by its own path). Whether post-merge is right in the bare-git-dir/work-tree-without-.git case is UNCONFIRMED (owed).
   * A scrub in an IMPORTABLE python module clears the importing process's os.environ for these names at import time
     (27 modules under scripts/issue_sync, scripts/net, scripts/workable-items, scripts/testing and others). A grep
     found no importer that reads these names; a new importer that needs an ambient GIT_* must pass it explicitly.
   * Sourced TEST libraries and drivers (tests/pr/lib.sh, tests/jev_live/lib.sh, tests/update/common.inc,
     scenarios.inc, a4_precondition.sh, check_deps.sh) carry a file-level scrub that clears the sourcing driver's
-    names too. Accepted: each caller is a test driver that never depends on an inherited GIT_*; a production
-    sourced library instead wraps git in a subshell (jd__git, gp__git, pr_git; tests/test_git_env_wrappers.sh)."""
+    names too. Accepted: each caller is a test driver that never depends on an inherited GIT_*.
+  * Production sourced libraries come in two shapes: git wrapped in a scrubbing subshell (jd__git, gp__git, pr_git, _cpe_git;
+    tests/test_git_env_wrappers.sh) and bare read-only calls whose stated reason is "callers scrub first" (most of the
+    rows that predate CON-653 round 2). The second shape is sound only while every reader is hermetic, which R4-2 checks
+    for every sourced-library row, read-only libraries included; R3-D checks that a no-git-execution row hides no real
+    git command (the row is a claim, the source decides)."""
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST (py_top_scrub requires a Call to .split() on a str constant); a list literal silently reads as an ineffective scrub
@@ -647,6 +655,26 @@ def unwrapped_git_calls(text, canon):
             continue
         if SH_GITCALL.search(line) or (vre is not None and vre.search(line)):
             out.append((i, line.strip()))
+    return out
+
+
+# R3-D (round 3): a `no-git-execution` row claims the git words are text. A git command at COMMAND POSITION (line start, or after
+# `;` `&&` `||` `|` `(` `$(` `` ` `` `!` `then` `do` `else`) followed by a subcommand is a real run, whatever the row says; echo/printf
+# message lines are text and do not count. (A real hit at round 3: scripts/gates/lib/covenant_propagation_engine.sh ran
+# `if ! git -C ... ls-files` as a bare read in the caller's shell under a row that said "runs no git".)
+GIT_CMDPOS = re.compile(r"(?:^|[;&|(`!]|\$\(|\b(?:then|do|else|if)\b)\s*!?\s*(?:/(?:[\w.-]+/)*)?git(?:\s+(?:-C\s+\S+|-c\s+\S+|--[\w-]+(?:=\S+)?))*\s+[a-z][a-z-]+\b")
+
+
+def command_position_git(text):
+    """[(line, src)] of shell code lines (comments and heredoc bodies blanked) that run git at command position, outside
+    echo/printf-only message lines."""
+    out = []
+    for i, line in enumerate(code_lines("sh", heredoc_blank(text)), 1):
+        st = line.strip()
+        if not st or ECHO_ONLY.match(st) or st.startswith(("fail ", "warn ", "die ", "log ")):
+            continue
+        if GIT_CMDPOS.search(line):
+            out.append((i, st))
     return out
 
 
@@ -1512,6 +1540,19 @@ def main(argv):
             elif r[0] != "UNSCRUBBED":
                 r[0], r[3], r[4] = "UNSCRUBBED", 1, msg
             break
+    # R3-D: a `no-git-execution` row on a shell file must not hide a real git command (the same premise as R4-2: the row is a claim
+    # about the source, and the source decides). Fails the row's file; its readers are then judged by R4-2 once the row is corrected.
+    for f, (reason, _j, _p) in sorted(exact.items()):
+        if reason == "no-git-execution" and f in texts:
+            hits = command_position_git(texts[f])
+            if hits:
+                r = status_of.get(f)
+                msg = f"row no-git-execution, but git runs at command position (line {hits[0][0]}: {hits[0][1][:80]}) (R3-D)"
+                if r is None:
+                    rows.append(["UNSCRUBBED", "sh", f, hits[0][0], msg])
+                    status_of[f] = rows[-1]
+                elif r[0] != "UNSCRUBBED":
+                    r[0], r[3], r[4] = "UNSCRUBBED", hits[0][0], msg
     universe = sum(langs.values())
     accounted = sum(v for k, v in inv.items() if k != "tracked")
     lang_counts = " ".join(f"{k}={v}" for k, v in sorted(langs.items()))

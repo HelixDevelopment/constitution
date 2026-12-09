@@ -1,0 +1,15 @@
+PASS jev_constitution_sha answers about its own repository under an ambient GIT_DIR
+PASS guard_git_tag answers about its own repository under an ambient GIT_DIR
+PASS guard_repo_root resolves the guard's own repository from a SUBDIRECTORY under an ambient GIT_DIR (the real caller shape)
+PASS guard_repo_root resolves the guard's own repository from a SUBDIRECTORY under an ambient GIT_WORK_TREE
+PASS jev_constitution_sha answers about its own repository under an ambient GIT_COMMON_DIR
+PASS the wrappers are subshell-scoped: a direct call leaves the caller's shell running
+PASS the caller's exported GIT_DIR is untouched (subshell-scoped)
+PASS mutation jev caught (sha cd_sha: BAD)
+PASS mutation gptag caught (tag: BAD)
+PASS mutation w4_root caught (top wt_top: BAD)
+PASS mutation w5_jdlist caught (cd_sha: BAD)
+PASS mutation w6_gplist caught (top: BAD)
+PASS mutation w3_jdbrace caught (alive gitdir: BAD)
+PASS mutation w7_gpbrace caught (alive gitdir: BAD)
+pass=14 fail=0

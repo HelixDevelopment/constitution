@@ -192,6 +192,15 @@ covenant_propagation_anchor_for() {
     ' "$pack"
 }
 
+# _cpe_git: git with the caller's repository-locating variables cleared in a subshell (CON-653 round 3), so a sourcing caller's
+# ambient GIT_DIR cannot change which repository answers "is this review file tracked" (an ambient GIT_DIR overrides `git -C`).
+_cpe_git() {
+  (
+    for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: subshell-scoped (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+    exec git "$@"
+  )
+}
+
 _cpe_sha256() {
     if command -v sha256sum >/dev/null 2>&1; then
         sha256sum | awk '{print $1}'
@@ -671,8 +680,8 @@ _cpe_reviewed_digests() {
         if [ ! -f "$rf" ] || [ ! -r "$rf" ]; then
             echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: the row is labelled independent-review: but its review file «${rp}» does not exist" >&2; return 2
         fi
-        if ! git -C "$engine_repo" ls-files --error-unmatch -- "$rp" >/dev/null 2>&1; then
-            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» is not tracked in the canon repository (or git is unavailable)" >&2; return 2
+        if ! _cpe_git -C "$engine_repo" ls-files --error-unmatch -- "$rp" >/dev/null 2>&1; then
+            echo "${GATE}: BLIND — §${ANCHOR} ${d_body[$i]}: review file «${rp}» is not tracked in the canon repository (or the tracked-file check is unavailable)" >&2; return 2
         fi
         rh="$(_cpe_sha256 < "$rf")"
         if [ "$rh" != "${d_irs[$i]}" ]; then

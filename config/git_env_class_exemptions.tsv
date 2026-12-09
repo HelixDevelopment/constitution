@@ -25,7 +25,7 @@ scripts/multitrack/multitrack_host_budget.sh	sourced-library	sourced; only `git 
 scripts/multitrack/multitrack_resolve_worktree.sh	sourced-library	sourced; only `git -C <wt> rev-parse` (read); callers scrub first
 scripts/release_prefix.sh	sourced-library	sourced; only `git -C <dir> rev-parse --show-superproject-working-tree/--show-toplevel` (read); callers scrub first
 scripts/action_prefix_lib.sh	no-git-execution	sourced; `.git`/`.gitmodules` appear only as path and URL text (a regex stripping `.git`)
-scripts/gates/lib/covenant_propagation_engine.sh	no-git-execution	sourced; `.git` appears only in find prune patterns and an existence test
+scripts/gates/lib/covenant_propagation_engine.sh	sourced-library	sourced; its one git call (the review-file tracked check) runs through _cpe_git, a subshell scrub wrapper; `.git` otherwise appears only in find prune patterns and an existence test
 scripts/gitleaks/gitleaks_lib.sh	no-git-execution	sourced; the only matches are the tool name gitleaks
 scripts/hawkscan/hawkscan_lib.sh	no-git-execution	sourced; the only match is the word gitignored in a comment
 scripts/hooks/credential_scan_lib.sh	no-git-execution	sourced; git words are scan patterns (git@ remotes, github_pat_) and messages; it runs no git

@@ -45,13 +45,14 @@ mk_fixture() {  # $1 = root
   printf '"""Module doc\nover two lines."""\nimport subprocess\nsubprocess.run(["git", "status"])\n' > "$r/x/p5.py"
   printf '#!/usr/bin/env bash\nset -u\ngit status\n' > "$r/x/noext"
   printf "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['status']);\n" > "$r/x/j.mjs"
+  printf "#!/usr/bin/env node\nimport { execFileSync } from 'node:child_process';\nexecFileSync('git', ['status']);\n" > "$r/x/j2.mjs"
   ( cd "$r" && git init -q . && git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm fixture ) || return 1
 }
 census() {  # $1 = root -> prints status counts line, returns census rc
   python3 "$CENSUS" --root "${1:?}" --exemptions "$1/config/git_env_class_exemptions.tsv" 2>&1 | tail -1
   return "${PIPESTATUS[0]}"
 }
-paths="x/w.sh x/posix.sh x/superset.sh x/subset.sh x/p1.py x/p2.py x/p3.py x/p4.py x/late.sh x/lib.sh x/hdr.sh x/j.mjs x/p5.py x/noext"
+paths="x/w.sh x/posix.sh x/superset.sh x/subset.sh x/p1.py x/p2.py x/p3.py x/p4.py x/late.sh x/lib.sh x/hdr.sh x/j.mjs x/j2.mjs x/p5.py x/noext"
 
 # 1. RED baseline: the fixture is UNSCRUBBED
 R="$SB/red"; mk_fixture "$R" || { echo "setup failed"; exit 2; }
@@ -83,6 +84,8 @@ import ast, sys
 t = ast.parse(open(sys.argv[1]).read())
 assert ast.get_docstring(t) == "Module doc\nover two lines." and t.body[1].lineno > t.body[0].end_lineno
 PY
+[ "$(head -1 "$G/x/j2.mjs")" = '#!/usr/bin/env node' ] && sed -n 2p "$G/x/j2.mjs" | grep -q '^for (const _ge_v of ' \
+  && ok "j2.mjs: JavaScript shebang stays line 1, the scrub block is line 2 (node can still run it)" || no "j2.mjs: shebang displaced"
 head -2 "$G/x/noext" | tail -1 | grep -q '^for _ge_v in ' && ok "noext: extensionless shebang file migrated as shell" || no "noext not migrated"
 # .inc is outside the census universe (unclassified extension), so it is judged by the tool's own output on an explicit path
 printf 'inc_fn() { git -C "$1" status; }\n' > "$SB/lib2.inc"; mkdir -p "$SB/incroot/scripts/lib"; cp "$REPO/scripts/lib/constitution_layout.sh" "$SB/incroot/scripts/lib/"; cp "$SB/lib2.inc" "$SB/incroot/lib2.inc"
@@ -134,6 +137,7 @@ mut lateshell 's/^SHELL_INSERT_AFTER_SHEBANG = True/SHELL_INSERT_AFTER_SHEBANG =
 mut latepy 's/^PY_INSERT_EARLY = True/PY_INSERT_EARLY = False/'
 mut noshebang 's/(first.startswith("#!") and re.search(r"\\b(ba|z|k|da)?sh\\b", first))/False/'
 mut docinside 's/at = body\[0\].end_lineno$/at = body[0].end_lineno - 1/'
+mut seenother 's/^    seen_other = False$/    seen_other = True/'   # reviewer mutant M4
 # mutations that the census cannot see: run the mutated tool and judge by observable behaviour
 mutb() {  # $1 name, $2 sed expression, $3 check-command evaluated in the mutated sandbox ($M); a PASS of the check = survived
   local M="$SB/mb_$1"; mk_fixture "$M" || exit 2
@@ -144,6 +148,16 @@ mutb() {  # $1 name, $2 sed expression, $3 check-command evaluated in the mutate
 mutb noinc 's/^SHELL_EXT = (".sh", ".bash", ".zsh", ".ksh", ".inc")/SHELL_EXT = (".sh", ".bash", ".zsh", ".ksh")/' \
   'cp "$SB/lib2.inc" "$M/lib2.inc"; ( cd "$M" && python3 "$SB/toolb_noinc.py" --root "$M" --apply lib2.inc ) >/dev/null 2>&1
    grep -q "^for _ge_v in " "$M/lib2.inc" && no "mutation noinc SURVIVED" || ok "mutation noinc killed (.inc no longer migrated)"'
+mutb jsshebang 's/^    at = 1 if lines and lines\[0\].startswith("#!") else 0$/    at = 0/' \
+  '( cd "$M" && python3 "$SB/toolb_jsshebang.py" --root "$M" --apply x/j2.mjs ) >/dev/null 2>&1
+   [ "$(head -1 "$M/x/j2.mjs")" = "#!/usr/bin/env node" ] && no "mutation jsshebang SURVIVED (reviewer mutant M7)" || ok "mutation jsshebang killed (reviewer mutant M7: block above the shebang)"'
+mutb dropextras 's/extras = \[w for w in dict.fromkeys(have) if w not in words\]/extras = []/' \
+  '( cd "$M" && python3 "$SB/toolb_dropextras.py" --root "$M" --apply x/superset.sh ) >/dev/null 2>&1
+   grep -q "^for _gx_v in GIT_CONFIG_PARAMETERS" "$M/x/superset.sh" && no "mutation dropextras SURVIVED (reviewer mutant M8)" || ok "mutation dropextras killed (reviewer mutant M8: superset extras lost)"'
+mutb pyidem 's/if lines\[i:i + 3\] == block:/if False:/' \
+  '( cd "$M" && python3 "$SB/toolb_pyidem.py" --root "$M" --apply x/p2.py ) >/dev/null 2>&1; h1="$(sha256sum < "$M/x/p2.py")"
+   ( cd "$M" && python3 "$SB/toolb_pyidem.py" --root "$M" --apply x/p2.py ) >/dev/null 2>&1; h2="$(sha256sum < "$M/x/p2.py")"
+   [ "$h1" != "$h2" ] && ok "mutation pyidem killed (reviewer mutant M3: a second run changed the file)" || no "mutation pyidem SURVIVED (reviewer mutant M3)"'
 mutb dryapply 's/^    apply = False$/    apply = True/' \
   'b="$(cd "$M" && cat $paths | sha256sum)"; ( cd "$M" && python3 "$SB/toolb_dryapply.py" --root "$M" $paths ) >/dev/null 2>&1
    a="$(cd "$M" && cat $paths | sha256sum)"; [ "$b" != "$a" ] && ok "mutation dryapply killed (dry run wrote files)" || no "mutation dryapply SURVIVED"'

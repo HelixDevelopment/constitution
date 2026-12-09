@@ -25,23 +25,26 @@ no() { fail=$((fail+1)); echo "FAIL $1"; }
 [ -f "$HOOK" ] || { echo "hook not found: $HOOK"; exit 2; }
 
 Y="$SB/work"; X="$SB/gitdir"; E="$SB/elsewhere"
-mkdir -p "$Y/scripts/issue_sync" "$Y/docs" "$E" "$X" || exit 2
+mkdir -p "$Y/scripts/issue_sync" "$Y/docs" "$E" || exit 2
 : > "$Y/.workable-items-sync.yaml"; : > "$Y/docs/workable_items.db"
-git init -q --separate-git-dir="$X/r" "$Y" || exit 2
-mkdir -p "$X/r/hooks"
-printf '#!/bin/sh\nexec bash "%s"\n' "$HOOK" > "$X/r/hooks/pre-commit"; chmod +x "$X/r/hooks/pre-commit"
+# the repository is a BARE git dir and the work tree has NO `.git` entry (R2-B): the only way a hook can find the repository is
+# through the GIT_DIR/GIT_WORK_TREE git exports to it. (A `git init --separate-git-dir` work tree keeps a `.git` gitfile that lets
+# even a defective, scrubbed hook find the repository from git's hook cwd, so it cannot discriminate.)
+git init -q --bare "$X" || exit 2
+[ ! -e "$Y/.git" ] || { echo "setup: unexpected .git entry in the work tree"; exit 2; }
+GW=(git --git-dir="$X" --work-tree="$Y" -c core.bare=false -c user.email=t@example.invalid -c user.name=t)
+printf '#!/bin/sh\nexec bash "%s"\n' "$HOOK" > "$X/hooks/pre-commit"; chmod +x "$X/hooks/pre-commit"
 echo hi > "$Y/f.txt"
-git --git-dir="$X/r" --work-tree="$Y" add f.txt || exit 2
+( cd "$E" && "${GW[@]}" add f.txt ) || exit 2
 
 # 1. the hook, run by git from a directory that is NOT inside the work tree, must resolve the repository
-err="$(cd "$E" && env -u ISSUE_SYNC_OWNER_REPO -u ISSUE_SYNC_HOME git --git-dir="$X/r" --work-tree="$Y" \
-  -c user.email=t@example.invalid -c user.name=t commit -q -m probe 2>&1 >/dev/null)"
+err="$(cd "$E" && env -u ISSUE_SYNC_OWNER_REPO -u ISSUE_SYNC_HOME "${GW[@]}" commit -q -m probe 2>&1 >/dev/null)"
 echo "$err" | grep -q 'pre-commit check SKIPPED: ISSUE_SYNC_OWNER_REPO undeclared' \
-  && ok "hook resolves the caller's repository through GIT_DIR/GIT_WORK_TREE (its own check ran)" \
+  && ok "hook resolves the caller's repository through GIT_DIR/GIT_WORK_TREE (work tree without a .git entry; its own check ran)" \
   || no "hook did not run its check under --git-dir/--work-tree (stderr: $err)"
 
 # 1b. the same through the environment git exports to a hook, from a directory outside the work tree
-err1b="$(cd "$E" && env -u ISSUE_SYNC_OWNER_REPO -u ISSUE_SYNC_HOME GIT_DIR="$X/r" GIT_WORK_TREE="$Y" bash "$HOOK" 2>&1 >/dev/null)"
+err1b="$(cd "$E" && env -u ISSUE_SYNC_OWNER_REPO -u ISSUE_SYNC_HOME GIT_DIR="$X" GIT_WORK_TREE="$Y" bash "$HOOK" 2>&1 >/dev/null)"
 echo "$err1b" | grep -q 'pre-commit check SKIPPED: ISSUE_SYNC_OWNER_REPO undeclared' \
   && ok "hook run with exported GIT_DIR/GIT_WORK_TREE from outside the work tree resolves the repository" \
   || no "hook ignored exported GIT_DIR/GIT_WORK_TREE (stderr: $err1b)"
@@ -52,13 +55,15 @@ err2="$(cd "$E" && env -u GIT_DIR -u GIT_WORK_TREE bash "$HOOK" 2>&1)"; rc=$?
 
 # 3. the post-merge hook resolves the same way: its log lands in the caller's git dir
 HOOK2="${HOOK2_UNDER_TEST:-$REPO/scripts/hooks/issue_sync_post_merge.sh}"
-printf 'mode: apply\n' > "$Y/.workable-items-sync.yaml"
-printf '#!/bin/sh\nexit 0\n' > "$Y/scripts/issue_sync.sh"; chmod +x "$Y/scripts/issue_sync.sh"
-( cd "$E" && env -u ISSUE_SYNC_TARGETS -u ISSUE_SYNC_OWNER_REPO -u ISSUE_SYNC_HOME \
-    GIT_DIR="$X/r" GIT_WORK_TREE="$Y" bash "$HOOK2" ) >/dev/null 2>&1
-{ [ -f "$X/r/issue-sync.log" ] && grep -q 'skipped' "$X/r/issue-sync.log"; } \
+printf 'enabled: true\nmode: apply\napply_decision: docs/decision.md\n' > "$Y/.workable-items-sync.yaml"
+[ -x "$REPO/scripts/issue_sync.sh" ] || { echo "setup: $REPO/scripts/issue_sync.sh not executable"; exit 2; }
+# ISSUE_SYNC_HOME points at the real engine so the hook's validator step succeeds and the hook reaches its
+# "targets undeclared" branch (the line asserted below); targets stay undeclared, so the engine itself never runs.
+( cd "$E" && env -u ISSUE_SYNC_TARGETS -u ISSUE_SYNC_OWNER_REPO ISSUE_SYNC_HOME="$REPO/scripts" \
+    GIT_DIR="$X" GIT_WORK_TREE="$Y" bash "$HOOK2" ) >/dev/null 2>&1
+{ [ -f "$X/issue-sync.log" ] && grep -q 'skipped: ISSUE_SYNC_TARGETS / ISSUE_SYNC_OWNER_REPO undeclared' "$X/issue-sync.log"; } \
   && ok "post-merge hook resolves the caller's repository (log written in GIT_DIR)" \
-  || no "post-merge hook did not follow GIT_DIR (no log under $X/r)"
+  || no "post-merge hook did not follow GIT_DIR (no matching log line under $X)"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]
