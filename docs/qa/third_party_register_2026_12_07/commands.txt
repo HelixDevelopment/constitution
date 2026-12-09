@@ -1,0 +1,152 @@
+# commands.txt -- the shell command that last wrote each evidence file of this directory, recovered from the
+# producing agent session's transcript (tool_use Bash inputs naming the file with '>' or 'tee'), cut at 1500
+# characters. Redacted: the gh viewer login as <viewer>, the home directory as ~, the worktree as <worktree>,
+# the session scratchpad as <scratch>. checker_test_mutations.txt was re-made later with the no-argument tool.
+===== checker_red_old_register_reviewer_check.txt 1
+set -u; cd <worktree>; E=/mnt/DATA7TB/claude-tmp/tp_r2_ev_yMYnVG; S=<scratch>; D=docs/qa/third_party_register_2026_12_07; mkdir -p "$D/tools"; for f in "$E"/*; do b=$(basename "$f"); sed -e 's/<viewer>/<viewer>/g' -e "s#~#~#g" "$f" > "$D/$b"; done; sed -e "s#~#~#g" "$S/tp_r2_red.out" > "$D/checker_red_old_register_reviewer_check.txt"; cp "$S/probe_patches.py" "$D/tools/probe_patches.py"; cp "$S/check_tp_register.py" "$D/tools/reviewer_check_tp_register.py"; ls "$D"; grep -rlic 'milos85' "$D" ; grep -rl "/home/" "$D"; echo "redaction-scan-done"
+===== checker_test_mutations.txt 3
+cd <worktree> && SP=<scratch> && M=$(ls -d "$SP"/tp_mut_* | tail -1) && { date -u +%Y-%m-%dT%H:%M:%SZ; echo 'command: python3 -I docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py "$PWD" <scratch>  (TMPDIR=<scratch>)'; sed "s#$M#<scratch>#g" "$SP/mut_out.txt"; echo "exit=0"; } > docs/qa/third_party_register_2026_12_07/checker_test_mutations.txt && cat docs/qa/third_party_register_2026_12_07/checker_test_mutations.txt | head -4
+===== cloudflare_docs_probe.txt 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); { date -u +%Y-%m-%dT%H:%M:%SZ; for u in https://docs.mcp.cloudflare.com/sse https://docs.mcp.cloudflare.com/mcp https://docs.mcp.cloudflare.com/zz-fabricated-needle-q9; do printf '%s ' "$u"; curl -sS -m 20 -o /dev/null -w '%{http_code}\n' -H 'Accept: text/event-stream' "$u" 2>&1; done; } | tee "${E:?}/cloudflare_docs_probe.txt"
+===== cloudflare_docs_probe_rerun.txt 2
+set -u; cd <worktree>; B=scripts/workable-items/bin/workable-items; DB=docs/workable_items.db; D=docs/qa/third_party_register_2026_12_07; BY="subagent tp-register round 2 (claude-opus-5-5)"; S=<scratch>
+python3 -I - "$DB" > "$S/con684_desc.txt" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+d = c.execute("select description from items where atm_id='CON-684'").fetchone()[0]
+sys.stdout.write(d.rstrip("\n") + "\n\n**Update 2026-12-08 (round-2 fixer):** the opencode-level failure was NOT observed in this pass: `opencode mcp list` (v2.3.2, run in an empty directory) printed 'No MCP servers configured' although ~/.config/opencode/opencode.json holds 21 `mcp` entries including cloudflare-docs (docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt). Whether opencode 2.3.2 loads this entry at all is UNCONFIRMED, so the item stays UNREPRODUCED; the 410 itself is reproduced (cloudflare_docs_probe_rerun.txt).\n")
+PY
+head -c 300 "$S/con684_desc.txt"; echo; $B update --id CON-684 --db $DB --description "$(cat "$S/con684_desc.txt")" --states-updated-by "$BY" --reproduction-state UNREPRODUCED --investigation-state in-progress --investigation-evidence "$D/opencode_mcp_list.txt"; echo rc=$?
+===== codegraph_anchor_counts.txt 1
+set -u; D=$(cat <scratch>/tp_r2_pkgdir.txt); E=$(cat <scratch>/tp_r2_evdir.txt); R=$(npm root -g)/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64
+{ for v in "1.6.4:$R" "1.6.7:${D:?}/x167/package"; do ver=${v%%:*}; s=${v#*:}; for pat in 'BULK_EDGE_INDEX_NAMES' 'BULK_REF_INDEX_NAMES' 'object_members' 'getNodesByKind' 'iterateNodesByKind' 'zz_fabricated_needle_q9'; do n=$(grep -rho -- "$pat" "$s/lib/dist/db/index.js" "$s/lib/dist/resolution/frameworks/swift-objc.js" "$s/lib/dist/resolution/index.js" "$s/lib/dist/db/schema.sql" 2>/dev/null | wc -l); echo "$ver $pat $n"; done; done; } | tee "${E:?}/codegraph_anchor_counts.txt"; ls "$R/lib/dist/db/" | head; 
+===== codegraph_patch_probe_1.6.4.txt 1
+set -u; D=$(cat <scratch>/tp_r2_pkgdir.txt); E=$(cat <scratch>/tp_r2_evdir.txt); P=<scratch>/probe_patches.py; W=<worktree>; R=$(npm root -g)/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64
+cd <scratch> && python3 -I "$P" "$W" "$R" | tee "${E:?}/codegraph_patch_probe_1.6.4.txt"; echo ---; python3 -I "$P" "$W" "${D:?}/x167/package" | tee "$E/codegraph_patch_probe_1.6.7.txt"
+===== codegraph_patch_probe_1.6.7.txt 1
+set -u; D=$(cat <scratch>/tp_r2_pkgdir.txt); E=$(cat <scratch>/tp_r2_evdir.txt); P=<scratch>/probe_patches.py; W=<worktree>; R=$(npm root -g)/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64
+cd <scratch> && python3 -I "$P" "$W" "$R" | tee "${E:?}/codegraph_patch_probe_1.6.4.txt"; echo ---; python3 -I "$P" "$W" "${D:?}/x167/package" | tee "$E/codegraph_patch_probe_1.6.7.txt"
+===== codegraph_prior_report_search.txt 1
+cd <worktree>/docs/qa/third_party_register_2026_12_07 && V=$(env -u GH_TOKEN -u GITHUB_TOKEN gh api user --jq .login 2>/dev/null) && [ -n "${V:?}" ] && { date -u +%Y-%m-%dT%H:%M:%SZ; echo "repo colbymchenry/codegraph, gh search issues (issues and PRs, all states), first 5 hits per query"; for q in "foreign key index" "stale lock" "FileLock" "getAllFiles" "getNodesByKind" "out of memory" "serve --mcp read-only" "parse timeout" "nested gitignore" "zz-fabricated-needle-q9"; do n=$(env -u GH_TOKEN -u GITHUB_TOKEN gh search issues --repo colbymchenry/codegraph --include-prs "$q" --limit 5 --json number,state,title --jq 'length' 2>&1); echo "query=\"$q\" hits=$n"; env -u GH_TOKEN -u GITHUB_TOKEN gh search issues --repo colbymchenry/codegraph --include-prs "$q" --limit 5 --json number,state,title,isPullRequest --jq '.[]|"  #\(.number) pr=\(.isPullRequest) \(.state) \(.title[0:100])"' 2>&1; sleep 2; done; } 2>&1 | sed "s#${V}#<viewer>#g" > codegraph_prior_report_search.txt; cat codegraph_prior_report_search.txt
+===== fork_codegraph.json 1
+set -u; E=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_r2_ev_XXXXXX); echo "$E" > <scratch>/tp_r2_evdir.txt; cd "$E"; date -u +%Y-%m-%dT%H:%M:%SZ > started_at.txt
+VIEWER=$(gh api user --jq .login 2>/dev/null); test -n "$VIEWER" || { echo "gh not authenticated"; exit 2; }
+gh api "repos/$VIEWER/codegraph" --jq '{fork:.fork,parent:.parent.full_name,private:.private,visibility:.visibility,created_at:.created_at,pushed_at:.pushed_at,default_branch:.default_branch}' > fork_codegraph.json 2>&1; echo "rc=$?"
+sed "s/$VIEWER/<viewer>/g" fork_codegraph.json
+gh api repos/colbymchenry/codegraph/pulls/1568 --jq '{number:.number,state:.state,merged:.merged,merged_at:.merged_at,closed_at:.closed_at,created_at:.created_at,title:.title,head_repo:.head.repo.full_name,head_ref:.head.ref,user:.user.login,base_sha:.base.sha}' > pr_1568.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" pr_1568.json
+gh api repos/colbymchenry/codegraph/issues/1567 --jq '{number:.number,state:.state,state_reason:.state_reason,created_at:.created_at,closed_at:.closed_at,title:.title,user:.user.login,comments:.comments}' > issue_1567.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" issue_1567.json
+gh api "repos/colbymchenry/codegraph/compare/main...$VIEWER:codegraph:main" --jq '{status:.status,ahead_by:.ahead_by,behind_by:.behind_by}' 2>&1 | sed "s/$VIEWER/<viewer>/g"
+===== fork_codegraph_branches.txt 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); cd "${E:?}"; VIEWER=$(gh api user --jq .login)
+gh api "repos/$VIEWER/codegraph/branches" --jq '.[].name' > fork_codegraph_branches.txt; echo "branches rc=$?"; sed "s/$VIEWER/<viewer>/g" fork_codegraph_branches.txt
+gh api repos/colbymchenry/codegraph/issues/1567/comments --jq '.[] | {user:.user.login, created_at:.created_at, author_association:.author_association, body:(.body|.[0:400])}' > issue_1567_comments.json; echo rc=$?; sed "s/$VIEWER/<viewer>/g" issue_1567_comments.json
+gh api repos/colbymchenry/codegraph --jq '{archived:.archived,fork:.fork,default_branch:.default_branch,license:.license.spdx_id,pushed_at:.pushed_at,has_issues:.has_issues,open_issues_count:.open_issues_count}' > upstream_codegraph_repo.json; cat upstream_codegraph_repo.json
+gh api repos/colbymchenry/codegraph/releases?per_page=5 --jq '.[] | {tag:.tag_name,published_at:.published_at,prerelease:.prerelease}' > upstream_codegraph_releases.json; cat upstream_codegraph_releases.json
+===== fork_codegraph_compare.txt 1
+cd <worktree>/docs/qa/third_party_register_2026_12_07 && V=$(env -u GH_TOKEN -u GITHUB_TOKEN gh api user --jq .login 2>/dev/null) && [ -n "${V:?}" ] && { date -u +%Y-%m-%dT%H:%M:%SZ; env -u GH_TOKEN -u GITHUB_TOKEN gh api "repos/colbymchenry/codegraph/compare/main...${V}:main" --jq '"compare colbymchenry/codegraph:main...<viewer>:main status=\(.status) ahead_by=\(.ahead_by) behind_by=\(.behind_by) merge_base=\(.merge_base_commit.sha[0:12])"'; echo "control: compare main...main"; env -u GH_TOKEN -u GITHUB_TOKEN gh api "repos/colbymchenry/codegraph/compare/main...main" --jq '"status=\(.status) ahead_by=\(.ahead_by) behind_by=\(.behind_by)"'; } 2>&1 | sed "s#${V}#<viewer>#g" > fork_codegraph_compare.txt; cat fork_codegraph_compare.txt; grep -c "$V" fork_codegraph_compare.txt
+===== issue_1567.json 1
+set -u; E=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_r2_ev_XXXXXX); echo "$E" > <scratch>/tp_r2_evdir.txt; cd "$E"; date -u +%Y-%m-%dT%H:%M:%SZ > started_at.txt
+VIEWER=$(gh api user --jq .login 2>/dev/null); test -n "$VIEWER" || { echo "gh not authenticated"; exit 2; }
+gh api "repos/$VIEWER/codegraph" --jq '{fork:.fork,parent:.parent.full_name,private:.private,visibility:.visibility,created_at:.created_at,pushed_at:.pushed_at,default_branch:.default_branch}' > fork_codegraph.json 2>&1; echo "rc=$?"
+sed "s/$VIEWER/<viewer>/g" fork_codegraph.json
+gh api repos/colbymchenry/codegraph/pulls/1568 --jq '{number:.number,state:.state,merged:.merged,merged_at:.merged_at,closed_at:.closed_at,created_at:.created_at,title:.title,head_repo:.head.repo.full_name,head_ref:.head.ref,user:.user.login,base_sha:.base.sha}' > pr_1568.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" pr_1568.json
+gh api repos/colbymchenry/codegraph/issues/1567 --jq '{number:.number,state:.state,state_reason:.state_reason,created_at:.created_at,closed_at:.closed_at,title:.title,user:.user.login,comments:.comments}' > issue_1567.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" issue_1567.json
+gh api "repos/colbymchenry/codegraph/compare/main...$VIEWER:codegraph:main" --jq '{status:.status,ahead_by:.ahead_by,behind_by:.behind_by}' 2>&1 | sed "s/$VIEWER/<viewer>/g"
+===== issue_1567_comments.json 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); cd "${E:?}"; VIEWER=$(gh api user --jq .login)
+gh api "repos/$VIEWER/codegraph/branches" --jq '.[].name' > fork_codegraph_branches.txt; echo "branches rc=$?"; sed "s/$VIEWER/<viewer>/g" fork_codegraph_branches.txt
+gh api repos/colbymchenry/codegraph/issues/1567/comments --jq '.[] | {user:.user.login, created_at:.created_at, author_association:.author_association, body:(.body|.[0:400])}' > issue_1567_comments.json; echo rc=$?; sed "s/$VIEWER/<viewer>/g" issue_1567_comments.json
+gh api repos/colbymchenry/codegraph --jq '{archived:.archived,fork:.fork,default_branch:.default_branch,license:.license.spdx_id,pushed_at:.pushed_at,has_issues:.has_issues,open_issues_count:.open_issues_count}' > upstream_codegraph_repo.json; cat upstream_codegraph_repo.json
+gh api repos/colbymchenry/codegraph/releases?per_page=5 --jq '.[] | {tag:.tag_name,published_at:.published_at,prerelease:.prerelease}' > upstream_codegraph_releases.json; cat upstream_codegraph_releases.json
+===== kimi_code_upstream.txt 2
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); { date -u +%Y-%m-%dT%H:%M:%SZ; gh api repos/MoonshotAI/kimi-cli --jq '"MoonshotAI/kimi-cli archived=\(.archived) description=\(.description)"'; gh api repos/MoonshotAI/kimi-code --jq '"MoonshotAI/kimi-code archived=\(.archived) fork=\(.fork) default_branch=\(.default_branch) license=\(.license.spdx_id // "none") pushed_at=\(.pushed_at)"' 2>&1; gh api 'repos/MoonshotAI/kimi-code/releases/latest' --jq '"latest_release=\(.tag_name) \(.published_at)"' 2>&1; echo "installed kimi --version: $(~/.kimi-code/bin/kimi --version 2>&1 | head -1)"; echo "~/.kimi-code/region: $(tr -cd '[:print:]' < ~/.kimi-code/region)"; grep -oE '(base_url|baseUrl)\s*=\s*"https?://[^/"]+' ~/.kimi-code/config.toml 2>/dev/null | sed -E 's#=\s*"#= #' | sort -u | sed 's/^/config.toml /'; } | tee "${E:?}/kimi_code_upstream.txt"
+===== lumen_stdio_eof_repro.txt 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); RUN=$(ls -d ~/.claude-shared/plugins/cache/claude-plugins-official/lumen/0.0.42/scripts/run 2>/dev/null); echo "run=$RUN"; test -x "$RUN" || exit 2; P=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_r2_lumenproj_XXXXXX); printf 'package x\n' > "${P:?}/x.go"; cd "$P"
+INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"tp-r2-probe","version":"0"}}}'
+{ date -u +%Y-%m-%dT%H:%M:%SZ; echo "plugin_run=$RUN"; sha256sum "$RUN" | cut -d' ' -f1 | sed 's/^/plugin_run_sha256=/';
+for i in 1 2 3; do printf '%s\n' "$INIT" | timeout 30 "$RUN" stdio > out_eof_$i.txt 2> err_eof_$i.txt; rc=$?; echo "eof_run_$i exit=$rc stdout_bytes=$(wc -c < out_eof_$i.txt) stderr=$(tr '\n' ' ' < err_eof_$i.txt | cut -c1-120)"; done
+( printf '%s\n' "$INIT"; sleep 3 ) | timeout 30 "$RUN" stdio > out_open.txt 2> err_open.txt; echo "open_then_close exit=$? stdout_bytes=$(wc -c < out_open.txt) stderr=$(tr '\n' ' ' < err_open.txt | cut -c1-120)"; } | tee "${E:?}/lumen_stdio_eof_repro.txt"; echo "projdir=$P"
+===== lumen_stdio_eof_repro_rerun.txt 1
+set -u; cd <worktree>/docs/qa/third_party_register_2026_12_07; chmod +x tools/*.sh; TMPDIR=/mnt/DATA7TB/claude-tmp bash tools/lumen_stdio_eof_repro.sh > lumen_stdio_eof_repro_rerun.txt 2>&1; echo "rc=$?"; cat lumen_stdio_eof_repro_rerun.txt; bash tools/cloudflare_docs_probe.sh > cloudflare_docs_probe_rerun.txt 2>&1; echo rc=$?; cat cloudflare_docs_probe_rerun.txt; ls /mnt/DATA7TB/claude-tmp | grep -c lumen_eof_
+===== npm_package_meta.txt 1
+cd <worktree>/docs/qa/third_party_register_2026_12_07 && { date -u +%Y-%m-%dT%H:%M:%SZ; for p in lumen-pi-extension @earendil-works/pi-coding-agent @pi-plugins/no-spinner pi-multi-account; do printf '%s ' "$p"; timeout 60 npm view "$p" version license repository.url --json 2>&1 | tr -d '\n' | tr -s ' '; echo; done; printf 'control zz-fabricated-needle-q9-pkg '; timeout 60 npm view zz-fabricated-needle-q9-pkg version 2>&1 | head -1; } > npm_package_meta.txt; cat npm_package_meta.txt
+===== opencode_cloudflare_docs_entry.txt 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); python3 -I - <<'PY' | tee "${E:?}/opencode_cloudflare_docs_entry.txt"
+import json, os
+p = os.path.expanduser("~/.config/opencode/opencode.json")
+d = json.load(open(p))
+e = (d.get("mcp") or {}).get("cloudflare-docs")
+if e is None:
+    print("cloudflare-docs: ABSENT")
+else:
+    url = e.get("url") or e.get("command")
+    print("cloudflare-docs keys=%s type=%s url=%s enabled=%s" % (sorted(e.keys()), e.get("type"), url if isinstance(url, str) else "<non-string>", e.get("enabled")))
+PY
+opencode --version 2>&1 | head -1
+===== opencode_mcp_list.txt 3
+set -u; cd <worktree>; B=scripts/workable-items/bin/workable-items; DB=docs/workable_items.db; D=docs/qa/third_party_register_2026_12_07; BY="subagent tp-register round 2 (claude-opus-5-5)"; S=<scratch>
+python3 -I - "$DB" > "$S/con684_desc.txt" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+d = c.execute("select description from items where atm_id='CON-684'").fetchone()[0]
+sys.stdout.write(d.rstrip("\n") + "\n\n**Update 2026-12-08 (round-2 fixer):** the opencode-level failure was NOT observed in this pass: `opencode mcp list` (v2.3.2, run in an empty directory) printed 'No MCP servers configured' although ~/.config/opencode/opencode.json holds 21 `mcp` entries including cloudflare-docs (docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt). Whether opencode 2.3.2 loads this entry at all is UNCONFIRMED, so the item stays UNREPRODUCED; the 410 itself is reproduced (cloudflare_docs_probe_rerun.txt).\n")
+PY
+head -c 300 "$S/con684_desc.txt"; echo; $B update --id CON-684 --db $DB --description "$(cat "$S/con684_desc.txt")" --states-updated-by "$BY" --reproduction-state UNREPRODUCED --investigation-state in-progress --investigation-evidence "$D/opencode_mcp_list.txt"; echo rc=$?
+===== opencode_upstream.txt 2
+grep -rlF 'docs.mcp.cloudflare.com/sse' ~/.claude-shared/plugins ~/.claude-claude5/plugins 2>/dev/null | sed "s#^$HOME#~#" | tee -a /mnt/DATA7TB/claude-tmp/tp_r2_ev_yMYnVG/opencode_upstream.txt
+===== ory_lumen_source_lines.txt 1
+cd <worktree>/docs/qa/third_party_register_2026_12_07 && T=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_src_XXXXXX) && trap 'rm -rf -- "${T:?}"' EXIT && G="env -u GH_TOKEN -u GITHUB_TOKEN gh" && { date -u +%Y-%m-%dT%H:%M:%SZ; ref=f60f9ecee417; for f in cmd/stdio.go cmd/root.go go.mod; do $G api -H 'Accept: application/vnd.github.raw' "repos/ory/lumen/contents/$f?ref=$ref" > "$T/$(basename $f)" 2>/dev/null; echo "ory/lumen@$ref $f sha256=$(sha256sum < "$T/$(basename $f)" | cut -d' ' -f1) lines=$(wc -l < "$T/$(basename $f)")"; done; echo "stdio.go grep -n 'server.Run(':"; grep -n 'server.Run(' "$T/stdio.go"; echo "stdio.go count pattern EOF: $(grep -c 'EOF' "$T/stdio.go")"; echo "stdio.go count pattern ^func  (positive control): $(grep -c '^func ' "$T/stdio.go")"; echo "stdio.go count pattern func: $(grep -c 'func' "$T/stdio.go")"; echo "stdio.go count zz-fabricated-needle-q9 (negative control): $(grep -c 'zz-fabricated-needle-q9' "$T/stdio.go")"; echo "root.go lines 28-35:"; sed -n '28,35p' "$T/root.go"; echo "go.mod modelcontextprotocol line:"; grep -n 'modelcontextprotocol' "$T/go.mod"; } > ory_lumen_source_lines.txt 2>&1; cat ory_lumen_source_lines.txt
+===== ory_lumen_upstream.txt 2
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); gh api 'search/issues?q=repo:ory/lumen+EOF' --jq '.items[] | "#\(.number) pr=\(.pull_request != null) state=\(.state) created=\(.created_at) title=\(.title)"' | tee -a "${E:?}/ory_lumen_upstream.txt"
+===== pi_default_model.txt 3
+set -u; cd <worktree>; B=scripts/workable-items/bin/workable-items; DB=docs/workable_items.db; D=docs/qa/third_party_register_2026_12_07; $B close CON-686 --db $DB --status obsolete --evidence "$D/pi_default_model.txt"; echo rc_close=$?; $B obsolete-details CON-686 --db $DB --since 2026-12-08 --reason not-reproducible --superseding none --evidence "$D/pi_default_model.txt"; echo rc_od=$?; $B validate --db $DB 2>&1 | tail -5
+===== pi_multi_account_upstream.txt 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); U=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_r2_up_XXXXXX); cd "${U:?}"; SHA=$(gh api repos/Sarrius/pi-multi-account/commits/main --jq .sha); gh api "repos/Sarrius/pi-multi-account/contents/index.ts?ref=$SHA" -H 'Accept: application/vnd.github.raw' > index.ts; { date -u +%Y-%m-%dT%H:%M:%SZ; echo "repo=Sarrius/pi-multi-account main=$SHA index.ts_sha256=$(sha256sum index.ts | cut -d' ' -f1) lines=$(wc -l < index.ts)"; grep -nE 'const KIMI_BASE_URL|KIMI_BASE_URL[^ =]|const VERSION =|function rejectDuplicateLogin|tok:\$\{hash12' index.ts | cut -c1-140; echo "count PI_MULTI_ACCOUNT_KIMI=$(grep -c PI_MULTI_ACCOUNT_KIMI index.ts) process.env=$(grep -c 'process\.env' index.ts) zz_fabricated_needle_q9=$(grep -c zz_fabricated_needle_q9 index.ts)"; gh api 'repos/Sarrius/pi-multi-account/releases/latest' --jq '"latest_release=" + .tag_name + " " + .published_at'; } | tee "${E:?}/pi_multi_account_upstream.txt"
+===== pr_1568.json 1
+set -u; E=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_r2_ev_XXXXXX); echo "$E" > <scratch>/tp_r2_evdir.txt; cd "$E"; date -u +%Y-%m-%dT%H:%M:%SZ > started_at.txt
+VIEWER=$(gh api user --jq .login 2>/dev/null); test -n "$VIEWER" || { echo "gh not authenticated"; exit 2; }
+gh api "repos/$VIEWER/codegraph" --jq '{fork:.fork,parent:.parent.full_name,private:.private,visibility:.visibility,created_at:.created_at,pushed_at:.pushed_at,default_branch:.default_branch}' > fork_codegraph.json 2>&1; echo "rc=$?"
+sed "s/$VIEWER/<viewer>/g" fork_codegraph.json
+gh api repos/colbymchenry/codegraph/pulls/1568 --jq '{number:.number,state:.state,merged:.merged,merged_at:.merged_at,closed_at:.closed_at,created_at:.created_at,title:.title,head_repo:.head.repo.full_name,head_ref:.head.ref,user:.user.login,base_sha:.base.sha}' > pr_1568.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" pr_1568.json
+gh api repos/colbymchenry/codegraph/issues/1567 --jq '{number:.number,state:.state,state_reason:.state_reason,created_at:.created_at,closed_at:.closed_at,title:.title,user:.user.login,comments:.comments}' > issue_1567.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" issue_1567.json
+gh api "repos/colbymchenry/codegraph/compare/main...$VIEWER:codegraph:main" --jq '{status:.status,ahead_by:.ahead_by,behind_by:.behind_by}' 2>&1 | sed "s/$VIEWER/<viewer>/g"
+===== started_at.txt 1
+set -u; E=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_r2_ev_XXXXXX); echo "$E" > <scratch>/tp_r2_evdir.txt; cd "$E"; date -u +%Y-%m-%dT%H:%M:%SZ > started_at.txt
+VIEWER=$(gh api user --jq .login 2>/dev/null); test -n "$VIEWER" || { echo "gh not authenticated"; exit 2; }
+gh api "repos/$VIEWER/codegraph" --jq '{fork:.fork,parent:.parent.full_name,private:.private,visibility:.visibility,created_at:.created_at,pushed_at:.pushed_at,default_branch:.default_branch}' > fork_codegraph.json 2>&1; echo "rc=$?"
+sed "s/$VIEWER/<viewer>/g" fork_codegraph.json
+gh api repos/colbymchenry/codegraph/pulls/1568 --jq '{number:.number,state:.state,merged:.merged,merged_at:.merged_at,closed_at:.closed_at,created_at:.created_at,title:.title,head_repo:.head.repo.full_name,head_ref:.head.ref,user:.user.login,base_sha:.base.sha}' > pr_1568.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" pr_1568.json
+gh api repos/colbymchenry/codegraph/issues/1567 --jq '{number:.number,state:.state,state_reason:.state_reason,created_at:.created_at,closed_at:.closed_at,title:.title,user:.user.login,comments:.comments}' > issue_1567.json; echo rc=$?
+sed "s/$VIEWER/<viewer>/g" issue_1567.json
+gh api "repos/colbymchenry/codegraph/compare/main...$VIEWER:codegraph:main" --jq '{status:.status,ahead_by:.ahead_by,behind_by:.behind_by}' 2>&1 | sed "s/$VIEWER/<viewer>/g"
+===== upstream_codegraph_releases.json 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); cd "${E:?}"; VIEWER=$(gh api user --jq .login)
+gh api "repos/$VIEWER/codegraph/branches" --jq '.[].name' > fork_codegraph_branches.txt; echo "branches rc=$?"; sed "s/$VIEWER/<viewer>/g" fork_codegraph_branches.txt
+gh api repos/colbymchenry/codegraph/issues/1567/comments --jq '.[] | {user:.user.login, created_at:.created_at, author_association:.author_association, body:(.body|.[0:400])}' > issue_1567_comments.json; echo rc=$?; sed "s/$VIEWER/<viewer>/g" issue_1567_comments.json
+gh api repos/colbymchenry/codegraph --jq '{archived:.archived,fork:.fork,default_branch:.default_branch,license:.license.spdx_id,pushed_at:.pushed_at,has_issues:.has_issues,open_issues_count:.open_issues_count}' > upstream_codegraph_repo.json; cat upstream_codegraph_repo.json
+gh api repos/colbymchenry/codegraph/releases?per_page=5 --jq '.[] | {tag:.tag_name,published_at:.published_at,prerelease:.prerelease}' > upstream_codegraph_releases.json; cat upstream_codegraph_releases.json
+===== upstream_codegraph_repo.json 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); cd "${E:?}"; VIEWER=$(gh api user --jq .login)
+gh api "repos/$VIEWER/codegraph/branches" --jq '.[].name' > fork_codegraph_branches.txt; echo "branches rc=$?"; sed "s/$VIEWER/<viewer>/g" fork_codegraph_branches.txt
+gh api repos/colbymchenry/codegraph/issues/1567/comments --jq '.[] | {user:.user.login, created_at:.created_at, author_association:.author_association, body:(.body|.[0:400])}' > issue_1567_comments.json; echo rc=$?; sed "s/$VIEWER/<viewer>/g" issue_1567_comments.json
+gh api repos/colbymchenry/codegraph --jq '{archived:.archived,fork:.fork,default_branch:.default_branch,license:.license.spdx_id,pushed_at:.pushed_at,has_issues:.has_issues,open_issues_count:.open_issues_count}' > upstream_codegraph_repo.json; cat upstream_codegraph_repo.json
+gh api repos/colbymchenry/codegraph/releases?per_page=5 --jq '.[] | {tag:.tag_name,published_at:.published_at,prerelease:.prerelease}' > upstream_codegraph_releases.json; cat upstream_codegraph_releases.json
+===== upstream_dup_search_and_contributing.txt 1
+cd <worktree>/docs/qa/third_party_register_2026_12_07 && T=$(mktemp -d /mnt/DATA7TB/claude-tmp/tp_src_XXXXXX) && trap 'rm -rf -- "${T:?}"' EXIT && G="env -u GH_TOKEN -u GITHUB_TOKEN gh" && { date -u +%Y-%m-%dT%H:%M:%SZ; echo "repo Sarrius/pi-multi-account, gh search issues (issues and PRs, all states), first 5 hits per query"; for q in region kimi baseUrl "base url" "duplicate login" rejectDuplicateLogin zz-fabricated-needle-q9; do echo "query=\"$q\" hits=$($G search issues --repo Sarrius/pi-multi-account --include-prs "$q" --limit 5 --json number --jq length 2>&1)"; $G search issues --repo Sarrius/pi-multi-account --include-prs "$q" --limit 5 --json number,state,title,isPullRequest --jq '.[]|"  #\(.number) pr=\(.isPullRequest) \(.state) \(.title[0:100])"' 2>&1; sleep 2; done; $G api -H 'Accept: application/vnd.github.raw' repos/Sarrius/pi-multi-account/contents/CONTRIBUTING.md > "$T/c.md" 2>/dev/null; echo "CONTRIBUTING.md@main sha256=$(sha256sum < "$T/c.md" | cut -d' ' -f1) lines=$(wc -l < "$T/c.md")"; echo "lines matching cla|contributor license|one concern|issue first|npm run|CHANGELOG (case-insensitive):"; grep -n -i -E 'cla\b|contributor license|one (concern|change)|issue first|discuss|npm run|changelog' "$T/c.md" | cut -c1-200; for r in ory/lumen; do printf '%s CONTRIBUTING.md: ' "$r"; $G api "repos/$r/contents/CONTRIBUTING.md" --jq .path 2>&1 | head -1; printf '%s .github/CONTRIBUTING.md: ' "$r"; $G api "repos/$r/contents/.github/CONTRIBUTI
+===== upstream_licences.tsv 1
+set -u; E=$(cat <scratch>/tp_r2_evdir.txt); cd "${E:?}"
+{ date -u +%Y-%m-%dT%H:%M:%SZ
+for r in Sarrius/pi-multi-account ory/lumen jnsahaj/lumen colbymchenry/codegraph anomalyco/opencode earendil-works/pi MoonshotAI/kimi-cli; do
+  meta=$(gh api "repos/$r" --jq '[.archived,.fork,.default_branch,(.license.spdx_id // "none")] | @tsv' 2>&1)
+  lic=$(gh api "repos/$r/license" --jq '[.path, .sha, (.license.spdx_id // "none")] | @tsv' 2>&1 | head -1)
+  path=$(printf '%s' "$lic" | cut -f1)
+  first=$(gh api "repos/$r/contents/$path" -H 'Accept: application/vnd.github.raw' 2>/dev/null | grep -m2 -vE '^\s*$' | tr '\n' ' ' | cut -c1-90)
+  printf '%s\tmeta=%s\tlicense_file=%s\tfirst_lines=%s\n' "$r" "$meta" "$lic" "$first"
+done; } | tee upstream_licences.tsv

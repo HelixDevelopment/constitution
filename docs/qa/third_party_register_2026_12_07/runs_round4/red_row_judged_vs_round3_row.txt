@@ -1,0 +1,42 @@
+# RED (round 4, 2026-12-08): ROW_UNDER_TEST=<round-3 row from commit 63ee41f7> bash scripts/upstream_forks/tests/test_real_row_judged.sh
+FAIL    anchor present, register clean (row exit 0, judge FAIL summary_word_FAIL; want 0 PASS)
+        | ok      every clause (F) row field is mapped (unmapped words: none)
+        | ok      citation manifest docs/third_party/upstream_fork_register.sha256 is tracked
+        | ok      docs/qa/x/ev.txt sha256 matches the citation manifest
+        | ok      docs/qa/x/licences.tsv sha256 matches the citation manifest
+        | ok      register declares 0 fork pins, the TSV has 0
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | VERDICT: PASS-OFFLINE (1 register rows, 0 TSV rows, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+        | ok      real register: PASS-OFFLINE (anchor present, 0 failed checks)
+FAIL    anchor absent, register clean (row exit 0, judge FAIL summary_word_FAIL; want 77 SKIP artifact_not_yet_built)
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      citation manifest docs/third_party/upstream_fork_register.sha256 is tracked
+        | ok      docs/qa/x/ev.txt sha256 matches the citation manifest
+        | ok      docs/qa/x/licences.tsv sha256 matches the citation manifest
+        | ok      register declares 0 fork pins, the TSV has 0
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | VERDICT: BLIND (anchor unavailable: section 11.4.305 is not in Constitution.md; this register lands after that anchor; every other check passed: 1 register rows, 0 TSV rows, 0 failed checks)
+        | ok      real register: BLIND only for the absent §11.4.305 anchor; every other check passed
+ok      anchor present, cited file changed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      anchor absent, cited file changed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+FAIL    Constitution.md missing (row exit 0, judge FAIL summary_word_FAIL; want 1 FAIL)
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      citation manifest docs/third_party/upstream_fork_register.sha256 is tracked
+        | ok      docs/qa/x/ev.txt sha256 matches the citation manifest
+        | ok      docs/qa/x/licences.tsv sha256 matches the citation manifest
+        | ok      register declares 0 fork pins, the TSV has 0
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | VERDICT: BLIND (anchor unavailable: anchor file not found: Constitution.md; every other check passed: 1 register rows, 0 TSV rows, 0 failed checks)
+        | ok      real register: BLIND only for the absent §11.4.305 anchor; every other check passed
+FAIL    anchor heading present, clause (F) renamed (row exit 0, judge FAIL summary_word_FAIL; want 1 FAIL)
+        | ok      TSV field line evidence_sha256 names a header column
+        | ok      citation manifest docs/third_party/upstream_fork_register.sha256 is tracked
+        | ok      docs/qa/x/ev.txt sha256 matches the citation manifest
+        | ok      docs/qa/x/licences.tsv sha256 matches the citation manifest
+        | ok      register declares 0 fork pins, the TSV has 0
+        | skip    TP-01 upstream github.com/example/one (offline)
+        | VERDICT: BLIND (anchor unavailable: clause (F) of section 11.4.305 not found; every other check passed: 1 register rows, 0 TSV rows, 0 failed checks)
+        | ok      real register: BLIND only for the absent §11.4.305 anchor; every other check passed
+ok      a tracked file equal to the path-negative needle (row exit 1, judge FAIL rc_1; want 1 FAIL)
+FAIL    the row's closed SKIP code set equals scripts/run_full_suite.sh's (0 vs 7 codes)
+SUMMARY: 3 passed, 5 failed

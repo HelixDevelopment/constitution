@@ -1,0 +1,8 @@
+2026-12-08T05:55:49Z
+command: python3 -I docs/qa/third_party_register_2026_12_07/tools/reviewer_check_tp_register.py <worktree> docs/third_party/upstream_fork_register.md
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL repo-positive  got=True want=True ok
+CONTROL repo-negative  got=False want=False ok
+VERDICT: PASS (9 rows, 0 unresolved tokens)
+exit=0

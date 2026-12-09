@@ -1,0 +1,34 @@
+2026-12-08T20:00:24Z
+command: bash scripts/gates/cm_script_docs_ratchet.sh
+CM-SCRIPT-DOCS-RATCHET: census root=<vehicle> needle=present:scripts/gates/cm_script_docs_ratchet.sh
+CM-SCRIPT-DOCS-RATCHET: population=1656 scripts | fully-documented=1498 | NOT fully documented=158 (9.5%)
+CM-SCRIPT-DOCS-RATCHET:   missing_insource=110  missing_guide=70  missing_both=22
+CM-SCRIPT-DOCS-RATCHET:   exclusions applied — E1 fixtures/golden=131 E2 generated=0 E3 third_party=0 E4 symlink-shim=2 E5 dot-prefixed-residue=0; instrument-silent(zero-byte)=0
+CM-SCRIPT-DOCS-RATCHET:   floors — in-source block >= 5 non-blank header lines; guide >= 15 non-blank lines + an H1 (1576 guide files on disk)
+CM-SCRIPT-DOCS-RATCHET: per-directory debt (TOTAL metric — sequence the work by this, biggest first):
+CM-SCRIPT-DOCS-RATCHET:     dir:gates                        141 of   755 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:custody                       11 of    59 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:testing                        2 of    24 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:agent_extensions               2 of     9 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:full_suite                     1 of     3 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:audit                          1 of     2 missing
+CM-SCRIPT-DOCS-RATCHET: FAIL class='TOTAL' reason=RATCHET_EXCEEDED (live=158 > ceiling=19) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='missing_insource' reason=RATCHET_EXCEEDED (live=110 > ceiling=19) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='missing_guide' reason=RATCHET_EXCEEDED (live=70 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='missing_both' reason=RATCHET_EXCEEDED (live=22 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:agent_extensions' reason=RATCHET_EXCEEDED (live=2 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:audit' reason=RATCHET_EXCEEDED (live=1 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:custody' reason=RATCHET_EXCEEDED (live=11 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:full_suite' reason=RATCHET_EXCEEDED (live=1 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:gates' reason=RATCHET_EXCEEDED (live=141 > ceiling=5) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:testing' reason=RATCHET_EXCEEDED (live=2 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:codegraph' live=0 <= ceiling=3 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:constitution_ext' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:credscan' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:fastcycle' live=0 <= ceiling=6 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:hooks' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:release' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:validation' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: SUMMARY current=158 baseline=19 delta=139 failures=10
+CM-SCRIPT-DOCS-RATCHET: FAIL — the §11.4.18 documentation debt grew beyond its checked-in ratchet. Either write the guide + in-source block for the new script(s) (the debt goes back DOWN), or raise the ceiling in <vehicle>/docs/findings/script_docs_ratchet.tsv in an explicit commit that states why — never a silent bump.
+rc=1

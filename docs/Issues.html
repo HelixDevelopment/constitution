@@ -188,11 +188,11 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>1</td>
+<td>4</td>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-03T22:26:54Z</td>
+<td>2026-12-09T01:49:23Z</td>
 </tr>
 </tbody>
 </table>
@@ -12811,64 +12811,6 @@ consent (golden-FALSE); docs updated. Source: review round 10 finding
 RV10-6; held out of round 11 by the conductor’s brief (default change
 not implemented this round).</p>
 <h2
-id="con-539-testssecurity-grep--v-grep--q-.-under-pipefail-false-passes-on-sigpipe-so-gh-hostname-checks-pass-intermittently-with-the-forbidden-line-present-mutant-r3g1-survives-found-while-landing-con-453">CON-539
-— tests/security: ‘! grep -v … | grep -q .’ under pipefail false-passes
-on SIGPIPE, so gh –hostname checks pass intermittently with the
-forbidden line present (mutant R3G1 survives; found while landing
-CON-453)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> High <strong>Created-By:</strong> AI
-<strong>Reproduction:</strong> reproduced-live — REPRODUCED — surface
-host-only — evidence
-<code>docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt</code>
-— red-command
-<code>env -i PATH=/usr/bin:/bin bash docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race.sh.txt docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/mutant_shaped_argv.log 300 (false PASS &gt; 0 of 300)</code>
-— green-command
-<code>env -i PATH=/usr/bin:/bin bash docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_fixed.sh.txt docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/mutant_shaped_argv.log 300 (0 of 300)</code>
-— env
-<code>host, GNU grep 3.12, bash with set -o pipefail and default SIGPIPE, git clone of origin main 3e5e7e7d</code>
-— signature
-<code>check '! grep -v ^api --hostname github.com LOG | grep -q .' PASSes with a log that has lines without --hostname; PIPESTATUS 141 0 on the large log</code>
-— updated 2026-11-17T00:10:23Z — by <code>AI</code>
-<strong>Investigation:</strong> root-cause-found-with-evidence —
-root-cause
-<code>SIGPIPE of grep -v after grep -q exits early, turned into a non-zero pipeline by pipefail and into a PASS by the leading !; toggling to the single-command form '! grep -qv' removes every false pass (0/300) and keeps the clean-log PASS (300/300)</code>
-— evidence
-<code>docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt</code>
-— updated 2026-11-17T00:10:23Z — by <code>AI</code></p>
-<p>What: four negative checks in tests/security
-(test_github_actions_inventory_disable.sh lines 195-196,
-test_forge_branch_protect.sh lines 424-425) have the shape ‘! grep -v
-PATTERN LOG | grep -q .’ under set -o pipefail. When grep -q matches on
-the first chunk and exits, grep -v can die of SIGPIPE on a later write
-(exit 141); pipefail makes the pipeline non-zero and the leading ! turns
-that into a PASS. The check then passes while the forbidden line is
-present: a false PASS, and an intermittent one. Measured 2026-11-17 with
-GNU grep 3.12
-(docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/race_result.txt):
-a mutant-shaped gh argv log of 5.7 KB (two writes, 4096 + 415 bytes,
-docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/grep_v_writes_strace.txt)
-false-passes the check 30 and 50 of 300 times; a 135 KB log false-passes
-300 of 300 times with grep -v exit 141; the clean log passes 300 of 300
-(negative control). Toggle: the single-command form ‘! grep -qv PATTERN
-LOG’ false-passes 0 of 300 on both mutant logs and still passes the
-clean log 300 of 300. Effect seen live: mutant R3G1 of
-tests/security/test_security_scripts_mutations.sh (gh api without
-–hostname github.com) survived the suite run and two of three direct
-runs of the real test, and was killed in the others
-(docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/).
-The files are byte-identical to origin main 3e5e7e7d; found while
-landing CON-453, not caused by it. Affected scope: the four sites listed
-in
-docs/qa/gitleaks_attributes_2026_11_16/followups/r3g1_intermittent/class_sites.txt;
-the wider shape (a negated pipeline ending in grep -q under pipefail) in
-other test trees is not yet censused. Acceptance: each site uses a form
-that cannot be flipped by SIGPIPE; R3G1 (and the forge sibling mutants)
-killed in at least 10 of 10 runs under load; the race harness shows 0
-false passes on the mutant logs and the clean log still passing; a
-census of the wider shape with a control needle. Id: placeholder
-CON-539, to be re-minted at landing (section 11.4.214).</p>
-<h2
 id="con-540-tracker-intake-wave-2026-11-12-umbrella-operator-request-review-follow-ups-and-operator-decisions-registered-in-one-pass">CON-540
 — Tracker intake wave 2026-11-12 (umbrella): operator request, review
 follow-ups and operator decisions registered in one pass</h2>
@@ -17177,13 +17119,19 @@ re-typed.</p>
 artefact-class ratchet); this item is the third adjustment in the same
 document’s §4.</p>
 <h2
-id="con-668-two-of-the-15-11.4.27-test-types-stay-partial-full-automations-baseline-is-red-on-3-pre-existing-unrelated-failures-and-helixqas-topology-is-absent-6-of-8-replace-targets-missing">CON-668
+id="con-668-two-of-the-15-11.4.27-test-types-stay-partial-full-automations-baseline-is-red-on-5-assertions-traced-to-one-test-instrument-env-leak-con-678-and-helixqas-topology-is-absent-6-of-8-replace-targets-missing">CON-668
 — Two of the 15 §11.4.27 test types stay PARTIAL: full-automation’s
-baseline is RED on 3 pre-existing unrelated failures, and HelixQA’s
-topology is absent (6 of 8 replace targets missing)</h2>
+baseline is RED on 5 assertions traced to ONE test-instrument env leak
+(CON-678), and HelixQA’s topology is absent (6 of 8 replace targets
+missing)</h2>
 <p><strong>Status:</strong> Queued <strong>Type:</strong> Task
 <strong>Severity:</strong> high <strong>Created-By:</strong> Claude
 (filing subagent)</p>
+<p>Two of the 15 §11.4.27 test types stay PARTIAL (re-measured
+2026-12-07: full-automation’s baseline is RED on 5 assertions from ONE
+test-instrument env leak, NOT 3 unrelated failures — see CON-678;
+HelixQA’s topology is absent, 6 of 8 replace targets missing, CONFIRMED
+against go.mod)</p>
 <p>Measured 2026-12-06. Source:
 docs/research/root_cause_mistake_pattern.md §5 (“2 test types PARTIAL
 (full-automation: baseline RED on 3 pre-existing unrelated failures;
@@ -17441,23 +17389,6 @@ instrument scope and does not claim to cover pyright or ast-grep.</p>
 handled per finding), CON-666 (the artefact-class ratchet - the same “an
 instrument reading a proxy” family).</p>
 <h2
-id="con-674-destructive-path-guard-class-h-does-not-fire-on-the-2026-10-23-incident-shape-when-the-delete-uses-home">CON-674
-— Destructive-path guard: class H does not fire on the 2026-10-23
-incident shape when the delete uses ${HOME:?}</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> critical</p>
-<p>The class-H exemption is decided by the guard on the expansion AT the
-delete site, so ${HOME:?} clears a finding that the tainted assignment
-created: ${VAR:?} proves the value is non-empty, never that it is safe.
-Measured at HEAD with the pristine guard: W=“<span
-class="math inline">$2"; export HOME="$</span>W/home”; rm -rf “<span
-class="math inline">${HOME:?}" returns rc=0 ALLOW while the same payload
-with rm -rf "$</span>HOME” returns rc=2 BLOCK.
-test_guard_destructive_paths.sh is therefore RED at HEAD (pass=61
-fail=4: incident replay bash, incident replay Write, incident via
-heredoc, taint layer H+V neutered). Evidence:
-docs/mission/v77/evidence/NEW-class-H-incident-shape-not-caught.txt</p>
-<h2
 id="con-676-con-653-remainder-resolve-the-324-remaining-unscrubbed-git-env-members-in-the-categorised-batches-5-resolved-in-the-t009-scoping-wave">CON-676
 — CON-653 remainder — resolve the 324 remaining unscrubbed git-env
 members in the categorised batches (5 resolved in the T009 scoping
@@ -17582,6 +17513,780 @@ able to redden for reasons unrelated to the change under test.</p>
 dependency and golden freshness field) plus its golden manifest. The
 tier of tests/bench/test_benchmarking_mutations.sh stays default
 meanwhile (supervisor decision (c), 2026-12-06).</p>
+<h2
+id="con-678-test_run_full_suite.sh-snapshot-concurrent-writer-cases-inherit-full_suite_snapshot_min_free_mb999999999-from-the-section-12.9-floor-case-so-5-assertions-fail-on-an-env-leak-not-on-a-product-defect">CON-678
+— test_run_full_suite.sh SNAPSHOT concurrent-writer cases inherit
+FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999 from the section 12.9 floor
+case, so 5 assertions fail on an env leak, not on a product defect</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> high <strong>Created-By:</strong> Claude</p>
+<p>WHAT: the full-suite self-test now reports 5 FAIL assertions, all in
+the SNAPSHOT block, and all from ONE test-instrument defect: the section
+12.9 floor case at tests/test_run_full_suite.sh:2513 exports
+FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999 and never restores the block’s
+own documented precondition (1 MiB, set at line 2461), so the two
+CONCURRENT WRITERS cases (s2 at 2527, s3 at 2549) inherit an impossible
+floor and are refused with exit 2 instead of completing with exit 0. The
+two exit-code assertions fail directly and three further assertions then
+fail as consequences because no freeze root exists to inspect. SCOPE:
+tests/test_run_full_suite.sh only; the runner scripts/run_full_suite.sh
+is NOT implicated - the same s2 fixture reproduced standalone in a
+scratch tree exits 0 with ‘SNAPSHOT … files=12’ and a correct
+commit-only freeze, which is the measured control that isolates the
+cause to the test’s own environment handling. REPRODUCTION (measured
+2026-12-07): bash tests/test_run_full_suite.sh -&gt; exit 1,
+‘passed=1259 failed=5’; the five FAIL lines are ‘a concurrent writer
+that only STAGES a file does not refuse the freeze (want 0 got 2)’, ‘the
+staged file is not in the freeze (want commit-only got index-frozen)’,
+‘a commit landing mid-freeze does not change the run outcome (want 0 got
+2)’, ‘the run labels the freeze with the head it CAPTURED (no SNAPSHOT
+source_head=a6fb0a8b97c9 snapshot_head= …)’, ‘the freeze holds the
+CAPTURED commit (want captured got moved-head)’. ACCEPTANCE: restore the
+1 MiB precondition after the floor case (one line, or a scoped
+subshell/env-prefix for the floor case) so the floor case still asserts
+its refusal AND the two concurrent-writer cases run under the documented
+precondition; RED observed before, GREEN after; §11.4.50 determinism
+over 3 runs; the five assertions must PASS on their own merit, never by
+weakening the concurrent-writer checks or by deleting the floor case.
+Owed by CON-668 clause (a) (‘give each its own tracker item’). Same
+defect SHAPE as CON-655 (stale/drifted runner anchors) but a DIFFERENT
+instrument: distinct, linked, not a duplicate.</p>
+<h2
+id="con-679-11.4.305d1-ask-the-operator-11.4.66-whether-a-dependency-consumed-by-release-may-return-to-an-upstream-main-commit-when-its-pin-mechanism-cannot-reference-a-commit">CON-679
+— §11.4.305(D)(1): ask the operator (§11.4.66) whether a dependency
+consumed by release may return to an upstream main commit when its pin
+mechanism cannot reference a commit</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Low <strong>Created-By:</strong> round-5
+fixer subagent (§11.4.305 review round 5)</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-08T05:23:07Z <strong>Reported-By:</strong>
+round-5 fixer subagent (§11.4.305 review round 5)</p>
+<p><strong>What (the report, verbatim):</strong> Round-4 independent
+review of §11.4.305 (finding B7f): clause (D)(1) carries an
+INTERPRETATION (UNCONFIRMED) that a dependency whose pin mechanism can
+only name a release returns only to a mainstream release, never to an
+upstream main commit. The text says the §11.4.66 question to the
+operator is owed and not yet asked. Round 5 (2026-12-08) did not answer
+it. Until the operator answers, the interpretation stays labelled
+UNCONFIRMED and no gate may rely on it.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+Constitution.md §11.4.305 clause (D)(1) INTERPRETATION (UNCONFIRMED);
+compact carriers CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md</p>
+<p><strong>Reproduction / context:</strong> Read Constitution.md
+§11.4.305 (D)(1): the sentence starting INTERPRETATION (UNCONFIRMED) and
+the note that the §11.4.66 question is owed.</p>
+<p><strong>Acceptance criteria:</strong> The operator’s answer is
+recorded (§11.4.66) with date and wording; (D)(1) and the four compact
+carriers are amended to match it (the INTERPRETATION label removed or
+kept with the decision cited); the reviewed-digest rows of 11.4.305 are
+re-recorded after an independent review; the change passes
+CM-COVENANT-114-305-PROPAGATION.</p>
+<h2
+id="con-651-the-tracker-exporter-drops-the-11.4.44-revision-header-from-the-generated-summaries">CON-651
+— The tracker exporter drops the 11.4.44 revision header from the
+generated summaries</h2>
+<p><strong>Status:</strong> Reopened <strong>Type:</strong> Bug
+<strong>Reopened-Details:</strong> By: AI On: 2026-12-08T05:25:16Z
+Reason: captured-evidence-contradicts Evidence:
+docs/qa/anchor_305_round5_2026-12-07/spotted_con651_recurrence_summary_header_dropped.txt
+<strong>Evidence:</strong>
+docs/mission/v77/evidence/CON-651-closeable-measurement.txt
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/mission/v77/evidence/CON-651-closeable-measurement.txt</code>
+— red-command
+<code>git show 58200c70^:docs/Issues_Summary.md | grep -c '^\*\*Revision:\*\*'</code>
+— green-command
+<code>grep -c '^\*\*Revision:\*\*' docs/Issues_Summary.md</code> — env
+<code>host git, repository tree at HEAD 7b1b6669</code> — signature
+<code>docs/Issues_Summary.md carries no **Revision:** header line</code>
+— updated 2026-12-07T13:33:47Z — by <code>AI-agent</code>
+<strong>Investigation:</strong> root-cause-unconfirmed — root-cause
+<code>UNCONFIRMED: the CON-651 closure added scripts/testing/generate_summaries.sh, which restores the header, but the configured sync_command of .helix/reporting.yaml (used by scripts/reporting/report_item.sh, §11.4.202) still runs the raw 'workable-items export', which writes both summaries without the header; the export itself was never changed, so its own acceptance ('the export, run twice, leaves both summaries with a header') does not hold</code>
+— evidence
+<code>docs/qa/anchor_305_round5_2026-12-07/spotted_con651_recurrence_summary_header_dropped.txt</code>
+— updated 2026-12-08T05:26:00Z — by <code>AI-agent</code></p>
+<p>Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the
+canonical document-sync engine (scripts/reporting/report_item.sh, which
+invokes the configured sync_command
+‘scripts/workable-items/bin/workable-items export –db
+docs/workable_items.db –out-dir docs –no-formats’) regenerated
+docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44
+header: the committed versions began ‘# Issues_Summary’ then
+‘<strong>Revision:</strong> 23’ and ‘<strong>Last modified:</strong>
+2026-12-04T21:39:08Z’ (and ‘# Fixed_Summary’ with Revision 17), and
+after the export those two lines were gone (git diff HEAD~1 –
+docs/Fixed_Summary.md shows exactly ‘-<strong>Revision:</strong> 17 /
+-<strong>Last modified:</strong> …’ as the only removals).
+docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is
+specific to the two SUMMARY generators, not to the exporter as a whole.
+Consequences: §11.4.44 requires every IN-scope tracked Markdown document
+to carry the header, and §11.4.53/§11.4.19 make these summaries
+mandatory companions regenerated on every change — so the canonical,
+mandated path (regenerate from the DB) produces a document that violates
+a pre-build gate, and the only way to keep the gate green is to
+hand-author a header the generator will strip again on the next run.
+scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED
+with ‘no §11.4.44 Revision header within the first 40 lines — nothing
+written (this script never creates a header)’. Fix: make the summary
+generation emit the header (revision carried forward and incremented,
+timestamp set at generation), so that regeneration is idempotent with
+respect to §11.4.44; add a paired regression test that runs the export
+twice and asserts the header survives with a rising revision; and add
+the header assertion to the summary generator’s own gate rather than
+relying on a downstream check. Acceptance: the export, run twice on the
+same tree, leaves both summaries with a §11.4.44 header and a strictly
+increasing Revision, and no human hand-edit is needed to keep the
+pre-build sweep green.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items (export/summary generator);
+docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test;
+the summary gate</p>
+<h2
+id="con-680-workable-items-export-never-bumps-the-11.4.44-header-of-docsissues.md-and-docsfixed.md-the-reconciler-matches-only-the-bold-header-form-the-trackers-use-the-table-form">CON-680
+— workable-items export never bumps the §11.4.44 header of
+docs/Issues.md and docs/Fixed.md: the reconciler matches only the bold
+header form, the trackers use the table form</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/anchor_305_round5_2026-12-07/spotted_tracker_table_header_never_bumped.txt</code>
+— red-command
+<code>scripts/workable-items/bin/workable-items export --db docs/workable_items.db --out-dir docs --no-formats &amp;&amp; sed -n 3,6p docs/Issues.md</code>
+— env <code>host, §11.4.305 round-5 worktree, base 4403d5b2</code> —
+signature
+<code>docs/Issues.md body changed by the export while its '| Revision |' row is unchanged</code>
+— updated 2026-12-08T05:26:30Z — by <code>AI-agent</code>
+<strong>Investigation:</strong> root-cause-unconfirmed — root-cause
+<code>UNCONFIRMED: export_revision.go revisionLineRe/lastModifiedLineRe match only the bold header form; the trackers use the table form (read from the source, no toggle experiment run yet)</code>
+— evidence
+<code>docs/qa/anchor_305_round5_2026-12-07/spotted_tracker_table_header_never_bumped.txt</code>
+— updated 2026-12-08T05:26:30Z — by <code>AI-agent</code></p>
+<p>Measured 2026-12-08 on the §11.4.305 round-5 worktree (base
+4403d5b2). report_item.sh created CON-679 and its configured
+sync_command (‘workable-items export’) appended 22 body lines to
+docs/Issues.md, but the table-form header stayed ‘| Revision | 1 |’ and
+‘| Last modified | 2026-12-03T22:26:54Z |’ (unchanged since 2026-12-03
+although the file changed in many later commits). Cause read from the
+source: reconcileRevisionHeader in export_revision.go recognises only
+the bold form ‘<strong>Revision:</strong> N’ / ‘<strong>Last
+modified:</strong>’ (revisionLineRe, line 41); docs/Issues.md and
+docs/Fixed.md carry the table form, so extractRevision returns 0 and the
+ReplaceAllString calls change nothing: a real content change never bumps
+the header, which §11.4.44 requires. Control needle: the regex matches
+its own form (1) and not the table form (0). Distinct from CON-651
+(summaries lose the header; this is the trackers keeping a stale one).
+Not fixed in the round-5 change (out of its scope); the round-5 change
+bumps docs/Issues.md with scripts/doc_revision_bump.sh instead.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items/cmd/workable-items/export_revision.go
+(revisionLineRe, lastModifiedLineRe, reconcileRevisionHeader) and its
+tests; docs/Issues.md; docs/Fixed.md</p>
+<h2
+id="con-681-11.4.305-upstream-fork-fix-contribute-return-land-vehicle-anchor-upstream-fork-structural-after-an-independent-review-go">CON-681
+— §11.4.305 upstream fork-fix-contribute-return: land vehicle
+anchor-upstream-fork-structural after an independent review GO</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Feature
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> round-3
+fixer subagent (§11.4.305 third structural round)</p>
+<p>Deliver §11.4.305 (canonical block, compact carriers, the transitions
+checker and table, the reviewed-digest lock and its release seam, the
+clause and excerpt packs, OWED-GATE-209..212) from
+vehicle/anchor-upstream-fork-structural onto main. Acceptance: an
+independent §11.4.209 review returns GO; the four locked digests are
+re-recorded independent-review: bound to the tracked review file; the
+four §11.4.305 paired tests pass three times identically; landing waits
+for the DS-6 id allocator so ids minted on the vehicle do not collide
+with main.</p>
+<h2
+id="con-682-11.4.305-compact-carrier-block-size-budget-round-2-review-finding-r2-6">CON-682
+— §11.4.305 compact carrier block size budget (round-2 review finding
+R2-6)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Low <strong>Created-By:</strong> round-3
+fixer subagent (§11.4.305 third structural round)</p>
+<p>The §11.4.305 compact block in CLAUDE.md, AGENTS.md, GEMINI.md and
+QWEN.md is 23,201 bytes after round 3 (22,507 in round 2), about 2.4
+times the next largest compact block (§11.4.224, 9,561 bytes), loaded
+every turn (§11.4.141). Acceptance: a size budget for this block is
+recorded as data and checked, and the 18-run selection is trimmed to
+meet it without reintroducing dangling references (R2-5), with the
+reviewed-digest rows re-recorded after an independent review.</p>
+<h2
+id="con-2001-item-ids-are-used-in-commit-trailers-branch-names-and-evidence-without-being-minted-in-docsworkable_items.db-so-the-next-free-id-collides">CON-2001
+— Item ids are used in commit trailers, branch names and evidence
+without being minted in docs/workable_items.db, so the next free id
+collides</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> High <strong>Created-By:</strong> subagent
+tp-register round 3 (claude-opus-5-5)</p>
+<p>Measured 2026-12-08 (read-only census of the main checkout of this
+repository: 608 refs, git log –all, the tree of every ref and the
+database of every worktree): the highest id in any tracked
+docs/workable_items.db is CON-678 on main (CON-680 on
+vehicle/anchor-upstream-fork, CON-694 on vehicle/third-party-register
+before this change), yet commit messages already use CON-679 to CON-715
+(Roadmap-Item trailers and subjects), branch names (for example
+feat/con-693-ruff-scripts-remainder,
+fix/con715-fastcycle-optional-access) and item text (CON-450’s
+investigation_root_cause cites ‘b28a6afb (CON-689 ruff UP031 batch)’),
+and none of those numbers is minted in any database. The engine mints
+the next free number of the database it is given (max + 1), so a vehicle
+minting from main’s database reuses numbers that already name other
+work: vehicle/third-party-register minted CON-679..CON-694 and
+vehicle/anchor-upstream-fork minted CON-679..CON-680 (independent review
+R2-1 of 23bd2059). scripts/workable-items/remint_ids.py moves a
+vehicle’s ids to the target database’s next free number at landing, so a
+landing on main re-creates the collision unless the target’s maximum is
+raised first. Nothing checks history, refs or another vehicle’s database
+at mint time. This change works around it for one vehicle only: the
+sixteen vehicle items were re-minted to CON-2002..CON-2017 above a floor
+of CON-2001 (correction 2026-12-08, round 4, re-measured with controls
+in docs/qa/third_party_register_2026_12_07/runs_round4/id_census.txt: at
+base bdc162a4 tracked files hold CON-1000, CON-1005, CON-1050, CON-1217
+and CON-1234 and 910 distinct ids at CON-2100 and above (fixtures and QA
+evidence), and commit messages hold CON-1051 and CON-1999, so the floor
+is NOT above every CON number in use; the band CON-2000..CON-2099 was
+empty in tracked files and in the database, and that, not the floor, is
+why CON-2001..CON-2019 collide with nothing); the gap from CON-679 to
+CON-2000 is deliberate and is itself a departure from the no-gap reading
+of section 11.4.54. Root cause UNCONFIRMED: which process allocates the
+phantom numbers (another tracker, an agent convention or hand-picked
+numbers) is not established. Expected: one allocator, and a mint-time
+check that refuses a number already named in history, refs or another
+vehicle’s database.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items/cmd/workable-items (add: next free id);
+scripts/workable-items/remint_ids.py (next free number of the target);
+docs/workable_items.db</p>
+<p><strong>Owed operator decision (UNCONFIRMED, 2026-12-08):</strong>
+whether the gap CON-679..CON-2000 stays reserved, and which floor future
+mints on main use, is an operator decision that has not been taken. No
+further re-mint is made on vehicle/third-party-register.</p>
+<h2
+id="con-2002-pi-multi-account-hardcodes-the-kimi-base-url-httpsapi.kimi.comcoding-with-no-override-enhancement-no-failure-observed">CON-2002
+— pi-multi-account hardcodes the Kimi base URL
+https://api.kimi.com/coding with no override (enhancement; no failure
+observed)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Feature
+<strong>Severity:</strong> Low <strong>Created-By:</strong> subagent
+tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>issue</code> on 2026-12-08T05:09:14Z <strong>Reported-By:</strong>
+subagent tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>What (the report, verbatim):</strong>
+Sarrius/pi-multi-account v1.29.0 sets KIMI_BASE_URL to
+https://api.kimi.com/coding (index.ts:3102 on main 2f2c2c69, used at
+:3120 and :4160) and reads no environment or config override for it (0
+hits for PI_MULTI_ACCOUNT_KIMI; the file has 5 process.env reads, none
+for the base URL). This is a configurability enhancement, not a
+reproduced defect: docs/findings/kimi-quota-exhausted-not-region.md
+measured byte-identical HTTP 429 replies from api.kimi.com and
+api.kimi.ai with one fresh token, so the hardcoded host serves the
+subscription; the earlier 401 was an expired token. No upstream
+duplicate was found (issue and pull-request searches for region, kimi,
+baseUrl). Candidate TP-01 of
+docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+Sarrius/pi-multi-account (MIT), Pi extension; project side: the
+kimi-coding-global provider in ~/.pi models.json</p>
+<p><strong>Reproduction / context:</strong> None: no failure is
+attributed to the hardcoded host. Source evidence:
+docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt</p>
+<p><strong>Acceptance criteria:</strong> An operator decision is
+recorded: either an upstream offer of an env/config override with the
+default unchanged and a test (only from a declared contribution
+account), or this item closed as not pursued with the reason.</p>
+<p><strong>Register row:</strong> TP-01 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<p>Correction (2026-12-09, review finding F7): the statement above that
+the file has 5 process.env reads, none for the base URL, is UNCONFIRMED:
+the five read sites were not recorded with their lines, so that no
+environment read sets the base URL is not shown. The hardcoded value at
+index.ts:3102 stands as recorded.</p>
+<h2
+id="con-2003-pi-multi-account-rejectduplicatelogin-keys-anthropic-and-kimi-logins-by-a-hash-of-the-access-token-so-one-subscription-logged-in-twice-is-not-detected">CON-2003
+— pi-multi-account rejectDuplicateLogin keys Anthropic and Kimi logins
+by a hash of the access token, so one subscription logged in twice is
+not detected</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>Sarrius/pi-multi-account v1.29.0 builds the duplicate-login identity
+as tok:hash12(entry.access) (index.ts:2432, used by rejectDuplicateLogin
+at index.ts:2459), so two logins of one subscription with different
+tokens pass as two accounts, and the identity is derived from a secret.
+Source-cited only, not reproduced against upstream
+(docs/findings/msub-identity-defect.md,
+docs/findings/anthropic-identity-impossible.md). The project is not
+exposed: its own extension pi-msub uses a stable claim (the Kimi
+user_id) and an operator-declared label for Anthropic. Candidate TP-02
+of docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+Sarrius/pi-multi-account (MIT); project side: the pi-msub extension</p>
+<p><strong>Register row:</strong> TP-02 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<p>Correction (2026-12-09, review finding F7): rejectDuplicateLogin is
+defined at index.ts:2459; that it compares the tok:hash12 identity built
+at index.ts:2432 is UNCONFIRMED (the call path between the two lines was
+not recorded). The title states that reading and carries the same
+caveat.</p>
+<h2
+id="con-2004-orylumen-lumen-stdio-exits-1-with-server-is-closing-eof-when-stdin-reaches-eof-before-the-initialize-reply-so-claude-code-shows-lumen-exited-with-status-1">CON-2004
+— ory/lumen <code>lumen stdio</code> exits 1 with ‘server is closing:
+EOF’ when stdin reaches EOF before the initialize reply, so Claude Code
+shows ‘lumen exited with status 1’</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-live — REPRODUCED — surface host-only — evidence
+<code>docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt</code>
+— red-command
+<code>bash docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh</code>
+— env
+<code>Lumen Claude Code plugin 0.0.42, launcher scripts/run sha256 362563799d15bc0edd8b5efd80f500f82cd9daadfca2ca8c30c78658c8efca41, this host</code>
+— signature
+<code>eof_run_N exit=1 stdout_bytes=0 with stderr 'Error: server is closing: EOF', while open_then_close exits 0 with a reply</code>
+— updated 2026-12-08T05:10:36Z — by
+<code>subagent tp-register round 2 (claude-opus-5-5)</code>
+<strong>Investigation:</strong> root-cause-unconfirmed — root-cause
+<code>UNCONFIRMED: stdin EOF that arrives while initialize is in flight makes server.Run return 'server is closing: EOF' and cmd/root.go Execute calls os.Exit(1) on any returned error; holding stdin open 3 s toggles the signature off; the go-sdk line that raises the EOF error is not read</code>
+— evidence
+<code>docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt</code>
+— updated 2026-12-08T05:10:36Z — by
+<code>subagent tp-register round 2 (claude-opus-5-5)</code></p>
+<p>The Lumen MCP server (plugin 0.0.42, ory/lumen v0.0.42) exits 1 with
+stderr ‘Error: server is closing: EOF’ and no reply when stdin reaches
+EOF right after an initialize request; with stdin held open 3 s it
+replies (248 bytes) and exits 0. Source: cmd/stdio.go runStdio returns
+server.Run(…) and Execute() calls os.Exit(1) on any returned error
+(cmd/root.go:31-33); which go-sdk line raises the EOF error is not read
+(UNCONFIRMED). Claude Code closes the server’s stdin at session end,
+restart and compaction, so the warning is intermittent
+(docs/jev/troubleshooting.md). Upstream: 19 open pull requests, last
+commit 2026-08-11, issue #189 ‘Is this project still maintained?’
+unanswered; no duplicate report found. A project-side wrapper exists on
+branch vehicle/lumen-stdio-eof-wrapper (68819405). Candidate TP-03 of
+docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> ory/lumen
+(Apache-2.0) cmd/stdio.go, cmd/root.go; the Claude Code Lumen plugin
+0.0.42</p>
+<p><strong>Register row:</strong> TP-03 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<h2
+id="con-2005-lumen-pi-extension-spawns-lumen-diff-but-lumen-on-path-is-orylumen-no-diff-subcommand-extension-removed-on-this-host-upstream-enhancement-optional">CON-2005
+— lumen-pi-extension spawns <code>lumen diff</code>, but
+<code>lumen</code> on PATH is ory/lumen (no diff subcommand); extension
+removed on this host, upstream enhancement optional</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Low <strong>Created-By:</strong> subagent
+tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-08T05:09:16Z <strong>Reported-By:</strong>
+subagent tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>What (the report, verbatim):</strong> lumen-pi-extension
+0.3.0 (npm; repository jnsahaj/lumen) runs <code>lumen diff</code> and
+warns ‘lumen exited with status 1’. On this host <code>lumen</code> is
+ory/lumen, the semantic index, which has no diff subcommand (measured
+2026-12-03, docs/jev/troubleshooting.md section on the two tools named
+lumen). This is a host name collision, not a defect in the extension’s
+code; the extension was removed from ~/.pi/agent/settings.json. An
+optional upstream enhancement would check the binary’s identity before
+spawning it. Licence note: the npm field says ‘MIT OR Apache-2.0’, the
+jnsahaj/lumen LICENSE file is MIT. Candidate TP-04 of
+docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+lumen-pi-extension 0.3.0, jnsahaj/lumen; host Pi settings</p>
+<p><strong>Reproduction / context:</strong> docs/jev/troubleshooting.md
+(measured 2026-12-03): <code>lumen diff</code> -&gt; ‘unknown command
+“diff” for “lumen”’</p>
+<p><strong>Acceptance criteria:</strong> An operator decision: offer the
+identity-check enhancement upstream, or close as not pursued.</p>
+<p><strong>Register row:</strong> TP-04 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<h2
+id="con-2006-codegraph-runner-patch-hazards-against-mainstream-v1.6.7-decide-upstream-contribution-or-move-per-patch-a-pre-existing-public-fork-of-colbymchenrycodegraph-needs-an-operator-disposition">CON-2006
+— CodeGraph runner-patch hazards against mainstream v1.6.7: decide
+upstream contribution or move per patch; a pre-existing public fork of
+colbymchenry/codegraph needs an operator disposition</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> subagent
+tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-08T05:09:16Z <strong>Reported-By:</strong>
+subagent tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>What (the report, verbatim):</strong> The project carries six
+version-keyed runner patches for CodeGraph
+(scripts/codegraph/runner_patches: fkidx1, lockfix1, datafrag1,
+resolve1, resolve2, mcpro1). Read-only probe of each patch’s plan()
+against the installed 1.6.4 and mainstream v1.6.7 (2026-11-30): lockfix1
+NOT-NEEDED on both (fixed upstream; no fork); datafrag1, resolve1 and
+mcpro1 APPLY on 1.6.7 (hazard still present); fkidx1 and resolve2 REFUSE
+on 1.6.7 because the upstream shape changed (status UNCONFIRMED). Prior
+contribution found (search for earlier reports): a public fork of
+colbymchenry/codegraph owned by the operator’s GitHub account (created
+2026-08-18, 0 ahead / 1231 behind, outside any declared fork namespace)
+was the head of upstream PR #1568 (closed unmerged 2026-10-28) for issue
+#1567 (closed not_planned 2026-10-22 after the owner’s retest did not
+reproduce it). That is a different defect from the six patches; the
+fork’s disposition (keep, archive, delete) is an operator question.
+Related: CON-637 (mcpro1 receipt stale). Candidate TP-05 of
+docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+colbymchenry/codegraph (MIT) v1.6.4 installed, v1.6.7 mainstream;
+scripts/codegraph/runner_patches/*.py</p>
+<p><strong>Reproduction / context:</strong> python3
+docs/qa/third_party_register_2026_12_07/tools/probe_patches.py &lt;repo&gt;
+&lt;codegraph package dir&gt; -&gt;
+docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+and codegraph_patch_probe_1.6.7.txt</p>
+<p><strong>Acceptance criteria:</strong> Per patch: a recorded move
+(fixed in mainstream), an upstream report or contribution from a
+declared account, or a recorded operator decision; plus a recorded
+operator decision on the pre-existing fork.</p>
+<p><strong>Register row:</strong> TP-05 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<h2
+id="con-2007-opencode-user-config-points-the-mcp-server-cloudflare-docs-at-httpsdocs.mcp.cloudflare.comsse-which-answers-http-410-gone">CON-2007
+— opencode user config points the MCP server
+<code>cloudflare-docs</code> at https://docs.mcp.cloudflare.com/sse,
+which answers HTTP 410 Gone</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong> none —
+UNREPRODUCED — updated 2026-12-08T05:10:43Z — by
+<code>subagent tp-register round 2 (claude-opus-5-5)</code>
+<strong>Investigation:</strong> in-progress — evidence
+<code>docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt</code>
+— updated 2026-12-08T05:10:43Z — by
+<code>subagent tp-register round 2 (claude-opus-5-5)</code></p>
+<p>~/.config/opencode/opencode.json declares the remote MCP server
+cloudflare-docs with url https://docs.mcp.cloudflare.com/sse. A live GET
+returns 410 (Gone); /mcp returns 405 to a GET (the path exists); a
+fabricated path returns 404 (control). The URL is in this host’s
+opencode configuration, not an opencode default, so this is a
+project-side configuration defect, not an opencode defect. How the entry
+got into the file is UNCONFIRMED (the only other hits on the host are a
+plugin event log). Installed opencode v2.3.2; mainstream v2.4.5.
+Candidate TP-06 of docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> host opencode
+user configuration (~/.config/opencode/opencode.json); whatever
+generator wrote it (UNCONFIRMED)</p>
+<p><strong>Update 2026-12-08 (round-2 fixer):</strong> the
+opencode-level failure was NOT observed in this pass:
+<code>opencode mcp list</code> (v2.3.2, run in an empty directory)
+printed ‘No MCP servers configured’ although
+~/.config/opencode/opencode.json holds 21 <code>mcp</code> entries
+including cloudflare-docs
+(docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt). Whether
+opencode 2.3.2 loads this entry at all is UNCONFIRMED, so the item stays
+UNREPRODUCED; the 410 itself is reproduced
+(cloudflare_docs_probe_rerun.txt).</p>
+<p><strong>Register row:</strong> TP-06 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<h2
+id="con-2008-pi-1.8.0-working-spinner-redraws-the-whole-transcript-12-times-a-second-upstream-plugins-measurement-mitigated-by-the-declared-no-spinner-extension">CON-2008
+— Pi 1.8.0 working spinner redraws the whole transcript 12 times a
+second (upstream plugin’s measurement); mitigated by the declared
+no-spinner extension</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>Pi (earendil-works/pi, <span class="citation"
+data-cites="earendil-works/pi-coding-agent">@earendil-works/pi-coding-agent</span>
+1.8.0) redraws the entire transcript once per spinner frame, about 40%
+of a core in fullscreen mode per the <span class="citation"
+data-cites="pi-plugins/no-spinner">@pi-plugins/no-spinner</span> 0.1.0
+description; the operator observed 33-40% falling to 4-6% with the
+extension (scripts/agent_extensions/pi_required_packages.tsv). Not
+re-measured in this pass (UNREPRODUCED). The project-side mitigation is
+the declared no-spinner extension. The claim that upstream prefers
+extensions over core changes has no cited source (UNCONFIRMED).
+Candidate TP-07 of docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+earendil-works/pi (MIT) 1.8.0; project side:
+scripts/agent_extensions/pi_required_packages.tsv</p>
+<p><strong>Register row:</strong> TP-07 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<h2
+id="con-2010-kimi-code-cli-2.9.0-region-file-says-mainland-cn-while-config.toml-base_url-is-httpsapi.kimi.ai-effect-unknown-upstream-is-moonshotaikimi-code-not-the-archived-kimi-cli">CON-2010
+— Kimi Code CLI 2.9.0: region file says mainland-cn while config.toml
+base_url is https://api.kimi.ai; effect unknown; upstream is
+MoonshotAI/kimi-code, not the archived kimi-cli</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Low <strong>Created-By:</strong> subagent
+tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-08T05:09:17Z <strong>Reported-By:</strong>
+subagent tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>What (the report, verbatim):</strong> The installed CLI is
+Kimi Code CLI 2.9.0 (~/.kimi-code/bin/kimi). ~/.kimi-code/region
+contains mainland-cn while ~/.kimi-code/config.toml sets base_url
+https://api.kimi.ai. Whether the mismatch changes behaviour is UNKNOWN:
+no failure is attributed to it
+(docs/findings/kimi-quota-exhausted-not-region.md). The earlier register
+named the archived MoonshotAI/kimi-cli as upstream; that repository is
+the legacy Python CLI and points to MoonshotAI/kimi-code (MIT, active).
+Candidate TP-09 of docs/third_party/upstream_fork_register.md.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> host Kimi Code
+CLI configuration; MoonshotAI/kimi-code</p>
+<p><strong>Reproduction / context:</strong> None. Facts:
+docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt</p>
+<p><strong>Acceptance criteria:</strong> A test of the CLI with region
+set to match the base URL and without, recorded; then fix the host
+config or close.</p>
+<p><strong>Register row:</strong> TP-09 in
+<code>docs/third_party/upstream_fork_register.md</code></p>
+<h2
+id="con-2011-revision-timestamps-written-before-the-time-they-state-two-kimi-findings-and-pi_required_packages.tsv101-carry-2026-12-08-in-commits-of-2026-12-07">CON-2011
+— Revision timestamps written before the time they state: two Kimi
+findings and pi_required_packages.tsv:101 carry 2026-12-08 in commits of
+2026-12-07</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>docs/findings/kimi-region-hardcoded-wrong.md (commit ddc4c20b,
+2026-12-07T18:37:34Z) and
+docs/findings/kimi-quota-exhausted-not-region.md (commit 5fb6b843,
+2026-12-07T18:40:38Z) each carry two revision headers that disagree: a
+bold ‘Last modified’ of 2026-12-07T18:37:33Z / 18:40:37Z and a table
+‘Last modified’ 2026-12-08T00:00:00Z, later than the commit.
+scripts/agent_extensions/pi_required_packages.tsv:101 says ‘registered
+and live on this host 2026-12-08’ in commit 1aabae51
+(2026-12-07T15:22:59Z). These dates were not measured (§11.4.6,
+§11.4.44). Spotted by the round-1 review of the third-party
+register.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+docs/findings/kimi-region-hardcoded-wrong.md,
+docs/findings/kimi-quota-exhausted-not-region.md,
+scripts/agent_extensions/pi_required_packages.tsv</p>
+<h2
+id="con-2012-land-the-third-party-upstream-fork-register-and-its-checker-after-the-11.4.305-anchor-lands">CON-2012
+— Land the third-party upstream fork register and its checker after the
+§11.4.305 anchor lands</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> subagent
+tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-08T05:18:02Z <strong>Reported-By:</strong>
+subagent tp-register round 2 (claude-opus-5-5)</p>
+<p><strong>What (the report, verbatim):</strong> The project keeps a
+register of third-party defect candidates
+(docs/third_party/upstream_fork_register.md, rows TP-01..TP-09, one
+tracked item each: CON-2002..CON-2010) and a header-only machine fork
+register (docs/dependencies/upstream_forks.tsv), checked by
+scripts/upstream_forks/check_upstream_fork_register.py with its hermetic
+test scripts/upstream_forks/tests/test_check_upstream_fork_register.sh.
+Both documents cite §11.4.305, which is not on main yet: it lives on an
+unlanded anchor vehicle (fork-fix-contribute-return, operator mandate
+2026-12-07; its round-5 review fix was in progress on 2026-12-08).
+DEPENDENCY: this register work lands on main only after §11.4.305 has
+landed, otherwise its citations dangle; until then the checker run
+against this repository’s Constitution.md reports BLIND (exit 2, anchor
+absent), by design. The checker reads the clause (F) vocabularies and
+row-field list from the anchor at run time, so a schema change in the
+anchor needs no edit here unless the TSV columns must follow it.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+docs/third_party/upstream_fork_register.md;
+docs/dependencies/upstream_forks.tsv;
+docs/qa/third_party_register_2026_12_07/;
+scripts/upstream_forks/check_upstream_fork_register.py;
+scripts/upstream_forks/tests/test_check_upstream_fork_register.sh;
+scripts/upstream_forks/tests/test_real_upstream_fork_register.sh;
+scripts/upstream_forks/tests/test_real_row_judged.sh;
+docs/third_party/upstream_fork_register.sha256 (citation manifest);
+docs/scripts/check_upstream_fork_register.md;
+docs/scripts/test_check_upstream_fork_register.md;
+docs/scripts/test_real_upstream_fork_register.md;
+docs/scripts/test_real_row_judged.md; config/full_suite_manifest.tsv
+(four rows: the hermetic test, the real-register row, the row judged by
+the runner, and the paired mutation run); README.md (documentation-map
+link); docs/jev/troubleshooting.md (item reference for TP-03); items
+CON-2002..CON-2017 in docs/workable_items.db</p>
+<p><strong>Reproduction / context:</strong> python3 -I
+scripts/upstream_forks/check_upstream_fork_register.py –anchor
+&lt;Constitution.md that contains §11.4.305&gt;</p>
+<p><strong>Acceptance criteria:</strong> §11.4.305 is on main; this work
+is merged after it; the checker run against main’s own Constitution.md
+exits 0 (PASS) with upstream probes; the hermetic test passes; the
+register is reachable from README.md; the full-suite row is judged PASS
+by the runner (it is SKIP artifact_not_yet_built while §11.4.305 is
+absent).</p>
+<p><strong>Landing rule for item ids (round 4, 2026-12-08):</strong>
+land WITHOUT re-minting: CON-2001..CON-2019 keep their numbers. If a
+re-mint becomes unavoidable, first raise main’s id floor above the
+maximum CON number found over every ref, every commit message and every
+database, measured at landing time with a positive and a negative
+control; never re-mint to the database’s next free number alone.</p>
+<h2
+id="con-2013-full-suite-manifest-lacks-rows-for-4-census-files-on-main-bdc162a4-verify-manifest-manifest-mismatch">CON-2013
+— Full-suite manifest lacks rows for 4 census files on main bdc162a4
+(verify-manifest MANIFEST-MISMATCH)</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>Measured 2026-12-08 in a worktree of main bdc162a4 with: bash
+scripts/run_full_suite.sh –verify-manifest. Census files without a row
+in config/full_suite_manifest.tsv:
+scripts/agent_extensions/pi-msub/msub_mutation_test.sh (added 9591781d),
+scripts/gates/cm_extension_declaration_complete_mutation_test.sh (added
+1aabae51), tests/security/test_no_sigpipe_grep_check.sh (added
+f2255467), tests/security/test_secret_scanner_fix_reverts.sh (added
+49afa888). The guide census block of
+docs/guides/full_suite_runner_guide.md reads total=1419 while the census
+of bdc162a4 is 1423 (derived: 1425 measured in the CON-2012 worktree
+minus the 2 census files that change adds). While the rows are missing,
+–verify-manifest ends MANIFEST-MISMATCH and the full-suite retest runs
+nothing, so CM-FULL-SUITE-MANIFEST-COMPLETE should fail on main.
+Candidate duplicate-class links (same defect class, different files):
+CON-086, CON-411. Spotted during the CON-2012 round-2 fix; not fixed
+there because the files are outside that change’s scope (section
+11.4.293).</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+config/full_suite_manifest.tsv; docs/guides/full_suite_runner_guide.md
+(census block)</p>
+<h2
+id="con-2014-cm-script-docs-ratchet-fails-with-10-classes-over-their-ceilings-total-live158-19-in-a-worktree-of-main-bdc162a4">CON-2014
+— CM-SCRIPT-DOCS-RATCHET fails with 10 classes over their ceilings
+(TOTAL live=158 &gt; 19) in a worktree of main bdc162a4</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>Measured 2026-12-08 with bash scripts/gates/cm_script_docs_ratchet.sh
+in the CON-2012 worktree (base bdc162a4 plus the CON-2012 change):
+SUMMARY current=158 baseline=19 delta=139 failures=10; failing classes
+TOTAL, missing_insource (110&gt;19), missing_guide (70&gt;0),
+missing_both (22&gt;0), dir:agent_extensions (2&gt;0), dir:audit
+(1&gt;0), dir:custody (11&gt;0), dir:full_suite (1&gt;0), dir:gates
+(141&gt;5), dir:testing (2&gt;0). The CON-2012 change adds no class of
+its own to the output (no dir:upstream_forks line); the run on bdc162a4
+alone was not made, so the exact base figure is UNCONFIRMED. Spotted
+during the CON-2012 round-2 fix; outside that change’s scope (section
+11.4.293).</p>
+<p><strong>Affected scope / file-scope manifest:</strong> scripts/**
+in-source doc blocks; docs/scripts/*.md guides;
+docs/findings/script_docs_ratchet.tsv</p>
+<h2
+id="con-2015-gen_scripts_docs_index.py-writes-table-separators-undoing-the-c67a0d89-normalisation-on-every-write">CON-2015
+— gen_scripts_docs_index.py writes ‘|—|—|’ table separators, undoing the
+c67a0d89 normalisation on every –write</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>Measured 2026-12-08: python3 -I
+scripts/testing/gen_scripts_docs_index.py –write in the CON-2012
+worktree (base bdc162a4) changed the generated table separator in
+docs/scripts/README.md from ‘| — | — |’ (normalised by commit c67a0d89
+‘normalise 2454 markdown table separators’) back to ‘|—|—|’ (the literal
+at scripts/testing/gen_scripts_docs_index.py:254). Every regeneration
+therefore reverts the normalisation or must be hand-patched; the
+CON-2012 fixer hand-restored the normalised separator. The same –write
+also added 7 rows for guides of other changes that were never indexed
+(cm_code_index_complete_before_ready, cm_codegraph_bulk_by_backlog,
+cm_extension_declaration_complete,
+cm_extension_declaration_complete_mutation_test, cm_lumen_scoped_fresh,
+msub, msub_mutation_test). Outside the CON-2012 scope (section
+11.4.293).</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/testing/gen_scripts_docs_index.py; docs/scripts/README.md</p>
+<h2
+id="con-2016-item-con-574s-text-holds-a-github-account-name-so-every-re-export-of-docsissues.md-md-html-pdf-docx-carries-it-and-cm-pr-delivery-account-name-free-cannot-pass-on-a-change-that-touches-the-tracker">CON-2016
+— Item CON-574’s text holds a GitHub account name, so every re-export of
+docs/Issues.md (md, html, pdf, docx) carries it and
+CM-PR-DELIVERY-ACCOUNT-NAME-FREE cannot pass on a change that touches
+the tracker</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>Measured 2026-12-08 in the CON-2012 worktree: a raw whole-word,
+case-insensitive scan for the gh viewer login (the name is not written
+here) finds 1 hit in docs/Issues.md at bdc162a4 and 1 in the worktree
+export, both inside the section of item CON-574; the same hit is in
+docs/Issues.pdf and docs/Issues.docx (runs/binary_account_scan.txt of
+docs/qa/third_party_register_2026_12_07). The gate itself ends BLIND on
+such a change because 9 changed export files hold NUL bytes (pdf, docx)
+and it does not read them, so the hit is not reported by the gate today.
+Section 11.4.297(D) keeps account names out of the constitution corpus.
+Outside the CON-2012 scope (section 11.4.293): CON-574’s text was not
+edited.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+docs/workable_items.db (item CON-574 text); docs/Issues.md and its
+html/pdf/docx siblings;
+scripts/gates/cm_pr_delivery_account_name_free.sh (binary corpus
+files)</p>
+<h2
+id="con-2017-cm-readme-doc-entrypoint-complete-fails-51-in-scope-documents-are-not-reachable-from-readme.md-33-over-the-accepted-baseline-of-18">CON-2017
+— CM-README-DOC-ENTRYPOINT-COMPLETE fails: 51 in-scope documents are not
+reachable from README.md, 33 over the accepted baseline of 18</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium</p>
+<p>Measured 2026-12-08 in the CON-2012 worktree on top of bdc162a4: bash
+scripts/gates/cm_readme_doc_entrypoint_complete.sh ends ‘ENTRY-VERDICT
+FAIL 51 18’ (rc=1), listing 51 ENTRY-ORPHAN documents
+(docs/findings/<em>, docs/mission/v74 and v77/</em>,
+docs/multi_subscription/*,
+docs/manuals/{audit,custody,fastcycle,label_sync,msub}_manual.md,
+docs/guides/msub_user_guide.md, docs/faq/msub_faq.md, five
+docs/qa/*/README.md or MEASUREMENTS.md, and others). Output stored as
+docs/qa/third_party_register_2026_12_07/runs/gate_readme_doc_entrypoint.txt.
+Every one of the 51 files exists at bdc162a4 and none is added or
+changed by CON-2012 (comm of the orphan list with the staged file list:
+0 common, positive controls found on both sides). No open item covers
+the set: CON-269/CON-270 are closed and CON-366 names one installer
+evidence directory only. Section 11.4.212 requires a link path from
+README.md to every in-scope document. Outside the CON-2012 scope
+(section 11.4.293).</p>
+<p><strong>Affected scope / file-scope manifest:</strong> README.md and
+the index documents that should link the 51 orphans; the orphan list in
+the stored gate output;
+scripts/gates/cm_readme_doc_entrypoint_complete.sh (baseline 18)</p>
+<h2
+id="con-2018-tracker-pdf-exports-drop-items-pandoc-reads-in-item-text-as-tex-math-so-docsissues.pdf-and-docsissues_summary.pdf-are-truncated">CON-2018
+— Tracker PDF exports drop items: pandoc reads ‘$’ in item text as TeX
+math, so docs/Issues.pdf and docs/Issues_Summary.pdf are truncated</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> subagent
+tp-register round 3 (claude-opus-5-5)</p>
+<p>Measured 2026-12-08 in the vehicle/third-party-register worktree:
+workable-items export –formats wrote docs/Issues.md naming 642 distinct
+item ids and docs/Issues.pdf naming 629 (pdftotext; CON-594..CON-598 and
+CON-601..CON-608 missing), docs/Issues_Summary.md naming 575 and
+docs/Issues_Summary.pdf naming 491 (19 pages); Fixed.pdf and
+Fixed_Summary.pdf were complete. The HTML twin carries class=“math
+inline” spans that start at a
+‘&lt;math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"&gt;&lt;semantics&gt;&lt;mrow&gt;&lt;mi&gt;′&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;n&lt;/mi&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;m&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;x&lt;/mi&gt;&lt;mi&gt;t&lt;/mi&gt;&lt;mo stretchy="false" form="prefix"&gt;(&lt;/mo&gt;&lt;mi&gt;f&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;r&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;x&lt;/mi&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;m&lt;/mi&gt;&lt;mi&gt;p&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;msup&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mo&gt;′&lt;/mo&gt;&lt;/msup&gt;&lt;/mrow&gt;&lt;annotation encoding="application/x-tex"&gt;&#39; in item text (for example &#39;&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;local_main:…’
+in docs/Issues_Summary.html), so pandoc’s markdown reader treats a pair
+of dollar signs as inline TeX math and the PDF renderer (pandoc
+–pdf-engine=weasyprint, export.go) loses the text between them. The
+defect predates this change (the base Markdown already holds the dollar
+signs); the round-2 commit 23bd2059 shipped the truncated PDFs as
+regenerated output. Likely fix: read Markdown with -f
+markdown-tex_math_dollars (and the same for the diary exporter), then
+compare the id set of every PDF with its Markdown. Root cause
+UNCONFIRMED beyond the math spans: the fix is not tried here. The
+formats-export switch is OFF (config/formats_export.conf), so the
+siblings are not regenerated by default; this change keeps the committed
+siblings at their base content.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items/cmd/workable-items/export.go (runPandoc for
+PDF/HTML/DOCX); scripts/workable-items/cmd/workable-items/diary.go;
+docs/Issues.pdf; docs/Issues_Summary.pdf</p>
+<h2
+id="con-2019-regenerating-docsissues.md-and-docsfixed.md-never-bumps-their-table-form-revision-and-last-modified-header">CON-2019
+— Regenerating docs/Issues.md and docs/Fixed.md never bumps their
+table-form Revision and Last modified header</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<strong>Severity:</strong> Low <strong>Created-By:</strong> subagent
+tp-register round 3 (claude-opus-5-5)</p>
+<p>Measured 2026-12-08 in the vehicle/third-party-register worktree:
+after workable-items sync db-to-md wrote docs/Issues.md with sixteen
+added items, its header still reads ‘| Revision | 1 |’ and ‘| Last
+modified | 2026-12-03T22:26:54Z |’ (docs/Fixed.md the same).
+export_revision.go reconciles only the bold form
+(<strong>Revision:</strong> / <strong>Last modified:</strong>, regexes
+revisionLineRe and lastModifiedLineRe), and the two trackers carry the
+table form, so a real content change never bumps them (section 11.4.44).
+The summaries carry the bold form and are bumped by
+scripts/testing/generate_summaries.sh (Issues_Summary 4 to 5,
+Fixed_Summary 2 to 3 in the same run). Spotted by the round-2 review of
+the third-party register (R2-8). Root cause UNCONFIRMED at the call
+level: whether sync db-to-md runs reconcileRevisionHeader at all is not
+read here.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/workable-items/cmd/workable-items/export_revision.go;
+docs/Issues.md; docs/Fixed.md</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document"
 role="doc-endnotes">
 <hr />

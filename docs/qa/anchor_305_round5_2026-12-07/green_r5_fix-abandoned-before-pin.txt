@@ -1,0 +1,4 @@
+NEEDLE: vocabularies parsed from <worktree>/Constitution.md match the r5 encoding (11 lifecycle, 10 contribution, 3 channel); fabricated state absent
+ruleset r5 variant fix-abandoned-before-pin: 363 cells = 36 live + 108 terminal + 219 scoped-out; 0 live cell(s) FAIL
+multi-fix (pin carries X and Y): 0 unsafe return(s)
+rc=0

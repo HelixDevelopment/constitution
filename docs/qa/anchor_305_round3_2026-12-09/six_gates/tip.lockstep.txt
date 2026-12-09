@@ -1,0 +1,8 @@
+CM-CANONICAL-MIRROR-BODY-LOCKSTEP: measuring repo=<ROOT>
+CM-CANONICAL-MIRROR-BODY-LOCKSTEP: declared scope=<ROOT>/config/canonical_mirror_lockstep.tsv
+ROW 11.4.230 CLAUDE.md full-block DIVERGED canonical=dccf09b60c3e mirror=868eb8c84c4d
+ROW 11.4.230 AGENTS.md full-block LOCKSTEP sha256=dccf09b60c3e
+FAIL: 11.4.230/CLAUDE.md: body diverges (canonical sha256 dccf09b60c3e, mirror 868eb8c84c4d)
+FAIL diverged
+❌ CM-CANONICAL-MIRROR-BODY-LOCKSTEP: FAIL — the declared mirror scope diverges from the canonical anchor body; see the named anchors above.
+FAIL CM-CANONICAL-MIRROR-BODY-LOCKSTEP — the declared mirror scope diverges from the canonical anchor body; see the named anchors above.

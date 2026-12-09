@@ -1,0 +1,15 @@
+2026-12-08T05:55:28Z
+command: V=<viewer> python3 -I docs/qa/third_party_register_2026_12_07/tools/binary_account_scan.py   (V = gh api user --jq .login, not printed; exit=0 always, read VERDICT)
+independent scan of the 9 binary files CM-PR-DELIVERY-ACCOUNT-NAME-FREE reports BLIND on (it cannot read NUL-holding files)
+accounts: values of pr_reviewers, pr_assignees, pr_approvers in config/delivery.conf plus the gh viewer login; names are never printed
+account count=1
+README.pdf                 chars=70134   positive_control=38   negative_control=0 account_hits=0 ok
+docs/Issues.pdf            chars=955932  positive_control=3237 negative_control=0 account_hits=1 HIT near item heading(s) CON-574
+docs/Issues.docx           chars=1064338 positive_control=3237 negative_control=0 account_hits=1 HIT near item heading(s) CON-574
+docs/Issues_Summary.pdf    chars=37003   positive_control=574  negative_control=0 account_hits=0 ok
+docs/Issues_Summary.docx   chars=159272  positive_control=662  negative_control=0 account_hits=0 ok
+docs/Fixed.pdf             chars=301266  positive_control=862  negative_control=0 account_hits=0 ok
+docs/Fixed.docx            chars=339427  positive_control=862  negative_control=0 account_hits=0 ok
+docs/Fixed_Summary.pdf     chars=19611   positive_control=139  negative_control=0 account_hits=0 ok
+docs/Fixed_Summary.docx    chars=36910   positive_control=141  negative_control=0 account_hits=0 ok
+VERDICT: FAIL (raw whole-word scan only; the gate's normalised and skeleton forms are not applied)

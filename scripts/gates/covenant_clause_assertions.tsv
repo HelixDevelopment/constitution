@@ -1,0 +1,105 @@
+# covenant_clause_assertions.tsv — DATA PACK: compact-vs-canonical clause assertions
+#
+# The CM-COVENANT-114-<N>-PROPAGATION engine (lib/covenant_propagation_engine.sh) proves that every
+# carrier holds exactly one byte-identical block for an anchor (§11.4.227(B)). It cannot prove that the
+# COMPACT carrier block says the same thing as the CANONICAL block in Constitution.md: semantic
+# equivalence of two different texts is not decidable by hashing (§11.4.227(C)). The decidable
+# projection is a set of pinned literals: a normative phrase that MUST appear (require) or MUST NOT
+# appear (forbid) in the canonical block, the compact block, or both. A row is added when a review
+# finds a compact text that contradicts its canonical text, or a clause a reviewer could invert without
+# any gate noticing. A forbid row blocks the old wording, exactly as written: the same contradiction
+# reworded passes. The check proves that the pinned phrases are present or absent, never that the two
+# texts mean the same thing; every sentence without a pinned phrase is unguarded by this file.
+#
+# Format (tab-separated, exactly five fields):
+#   <anchor>\t<clause>\t<scope>\t<kind>\t<literal>
+#     anchor   the anchor number, e.g. 11.4.305 (must equal the data-pack anchor of the gate)
+#     clause   the clause letter the literal belongs to, or Terms for the terms paragraph (reported in the verdict line)
+#     scope    canonical | compact | both
+#     kind     require | forbid
+#     literal  a fixed string (no tab), matched literally, never as a pattern
+# Lines beginning with '#' and blank lines are ignored. A malformed row makes the gate BLIND (exit 2):
+# a silently ignored assertion would let the gate pass on a text it never checked. The file is validated
+# as a whole before rows are filtered by anchor, so a malformed row of ANY anchor makes EVERY
+# CM-COVENANT-114-<N>-PROPAGATION gate BLIND (fail closed), not only the gate of that row's anchor.
+#
+# An anchor with no row here is unaffected: the engine prints nothing extra and behaves exactly as
+# before. Cross-references: §11.4.227(B)/(C), §11.4.201(1)/(7)(b), §11.4.251 (role-as-data-pack),
+# §11.4.305 (the anchor whose 2026-12-07 reviews found the contradictions and the reviewer mutations
+# RM1-RM8 the rows below kill; every row is exercised on its own by covenant_clause_assertions_mutation_test.sh).
+#
+# Round 5 (2026-12-08): the round-4 review showed that the row `third_party: true` (scope both) was satisfied by
+# either of two canonical occurrences, and that the forbid row of clause (F) blocks the return basis only in its
+# old slash-joined position; both are replaced or completed by the longer rows below, together with the pins that
+# the reviewer mutations NM1-NM8 of round 4 showed missing and the pins of the round-5 text (one row per fix, the
+# whole pin set re-run at the return, the unreadable window and `abandoned-unreadable`, an expiry for every row).
+# Since round 5 the engine also locks the whole §11.4.305 text by reviewed digest (covenant_reviewed_digests.tsv);
+# these rows stay as the reworded-contradiction layer and name the clause in the verdict line.
+11.4.305	Terms	compact	require	it MUST NOT be on the consumer's own-org list
+11.4.305	Terms	canonical	require	it MUST NOT be on the consumer's own-org list
+11.4.305	A	both	require	linked and contributed to rather than duplicated
+11.4.305	A	both	require	a report with no fix does not stop the fork
+11.4.305	A	compact	forbid	when upstream already has the report or pull request
+11.4.305	A	both	forbid	makes no fork
+11.4.305	C	compact	require	(1) NEVER push to the upstream repository
+11.4.305	C	canonical	require	(1) NEVER push to the upstream repository
+11.4.305	D	both	require	The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first
+11.4.305	D	both	require	the deciding evidence for the return is the re-run of the original reproduction
+11.4.305	D	both	require	ancestry is a supporting signal, never the deciding one
+11.4.305	D	both	forbid	contains its merge commit (`git merge-base --is-ancestor`)
+11.4.305	D	both	forbid	for a dependency consumed by upstream commit, upstream `main` contains it
+11.4.305	D	canonical	require	it is recorded as return basis `fixed-upstream-differently`
+11.4.305	D	canonical	require	(D) RETURN TO MAINSTREAM.** The return happens as soon as
+11.4.305	F	both	require	`fixed-upstream-differently` is a return basis, never a lifecycle state
+11.4.305	F	canonical	forbid	/ `fixed-upstream-differently` / `returned-to-mainstream`
+11.4.305	H	canonical	require	No other rule that binds an own repository binds the fork's upstream-authored content
+11.4.305	I	compact	require	are never pushed, committed, posted or logged to any repository
+11.4.305	I	canonical	require	are never pushed, committed, posted or logged to any repository
+# ── round 5 (2026-12-08) ──
+11.4.305	F	canonical	require	Lifecycle state of a fork-register row: `forked` / `fork-pinned` / `upstream-pr-prepared` / `upstream-pr-open` / `upstream-merged` / `returned-to-mainstream` / `security-private` / `blocked-cla` / `operator-retained-fork` / `operator-replaced-dependency` / `operator-workaround`;
+11.4.305	G	canonical	require	under the §11.4.31 schema unchanged: `third_party: true`, the upstream's `licence`
+11.4.305	Terms	canonical	require	keeps treating the fork's code as third-party code
+11.4.305	Terms	canonical	require	with one row per fix: a fork that carries more than one fix has one row for each
+11.4.305	Terms	compact	require	The PIN SET of a fork pin is every row the pin carries, whatever its lifecycle state
+11.4.305	D	canonical	require	before a fork is archived or deleted, every fix commit of ours that no other repository of the project holds
+11.4.305	D	canonical	require	the return moves the whole fork pin, so it is decided for every fix the pin carries
+11.4.305	D	compact	require	the return moves the whole fork pin, so it is decided for every fix the pin carries
+11.4.305	D	canonical	require	RED for any row means that defect is not gone from mainstream, the return is refused, the pin stays on the fork
+11.4.305	D	compact	require	RED for any row means that defect is not gone from mainstream, the return is refused, the pin stays on the fork
+11.4.305	D	canonical	require	opens a follow-up contribution recorded on the same row
+11.4.305	D	compact	require	opens a follow-up contribution recorded on the same row
+11.4.305	D	canonical	require	so it does not hold the return: a tracked item owns its contribution branch until the contribution reaches one of the ends
+11.4.305	C	canonical	require	a contributor licence agreement is the operator's to sign, never an agent's
+11.4.305	C	compact	require	a contributor licence agreement is the operator's to sign, never an agent's
+11.4.305	E	canonical	require	Every register row in an open lifecycle state carries an expiry date from the moment it is written in state `forked`
+11.4.305	E	compact	require	Every register row in an open lifecycle state carries an expiry date from the moment it is written in state `forked`
+11.4.305	E	canonical	require	has been read back `unreadable` for U days
+11.4.305	E	compact	require	has been read back `unreadable` for U days
+11.4.305	E	canonical	require	it is recorded `abandoned-unreadable` and its contribution branch retires
+11.4.305	E	canonical	require	A register row in an open lifecycle state that is past its expiry with no such decision is a defect, never a quiet default
+11.4.305	E	compact	require	A register row in an open lifecycle state that is past its expiry with no such decision is a defect, never a quiet default
+11.4.305	H	canonical	require	§11.4.302(E) does not bind the fork, which is outside the own-org set
+11.4.305	H	compact	require	§11.4.302(E) does not bind the fork, which is outside the own-org set
+11.4.305	Terms	both	require	The lifecycle state of a row and the state of its upstream contribution are two separate machines
+11.4.305	Terms	both	require	Each row records its FIX COMMITS, the fork commit ids that implement its fix
+11.4.305	D	both	require	whatever the lifecycle state of its row
+11.4.305	D	both	require	is an integrity defect, because that row's fix was taken out of the component by clause (E) and the pin still ships it: the return is refused
+11.4.305	D	both	require	is an upstream regression of a fix mainstream once held: the row is reopened in state `fork-pinned` with a new clause (E) expiry
+11.4.305	D	both	require	does not return automatically: the operator is asked at once for a release decision (§11.4.66)
+11.4.305	D	canonical	require	while a row already in a terminal state keeps its state
+11.4.305	E	both	require	A decision on one row of a shared fork pin changes only that row
+11.4.305	E	both	require	such an escalation never offers decisions (1) to (4) and never changes the row
+11.4.305	F	canonical	require	fork URL, pinned fork commit, fix commits, tracked item id
+11.4.305	D	both	forbid	a fork holding another open fix is kept
+11.4.305	Terms	both	require	and no revert commit recorded on the row is an ancestor of the pinned fork commit
+11.4.305	Terms	both	require	a fork pin that is not justified is UNJUSTIFIED and returns to mainstream under clause (D)(6)
+11.4.305	D	both	require	(6) UNJUSTIFIED PIN — a fork pin that becomes unjustified
+11.4.305	E	both	require	Decision (3) is taken for the dependency, never for one row
+11.4.305	E	both	require	the decision is complete only when the original reproduction of clause (B)(2) re-runs GREEN with the workaround on a pin that no longer carries the fix
+11.4.305	E	both	require	the pin itself moves only by clause (D), by decision (3) or by the revert of decision (4)
+11.4.305	F	both	require	Row transitions, a closed list (every other change of a row's state is a defect)
+11.4.305	F	both	require	`blocked-cla` becomes `upstream-pr-open` when the operator has signed the agreement
+11.4.305	F	both	forbid	every state is reachable, because the row is written at the fork
+11.4.305	I	both	require	so the propagation-exclusions row of clause (B)(4) is written at the disclosure point
+11.4.305	B	both	require	without that pair no contribution is opened and no "fixed" is claimed
+11.4.305	C	both	require	and to no other ref, never a branch, a tag or anything under `refs/heads/`

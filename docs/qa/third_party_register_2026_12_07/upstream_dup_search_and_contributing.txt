@@ -1,0 +1,32 @@
+2026-12-08T05:20:46Z
+repo Sarrius/pi-multi-account, gh search issues (issues and PRs, all states), first 5 hits per query
+query="region" hits=0
+query="kimi" hits=5
+  #123 pr=false closed Numbered Kimi slots freeze fallback model catalog: automatic failover downgrades k3.1-pro to k3
+  #122 pr=false closed Mid-compaction 429 is not re-routed and not recorded: compaction aborts on exhausted account
+  #124 pr=true merged Fix Kimi alias catalogs and native compaction backoff; retire client identity rewriting
+  #68 pr=false closed kimi-coding-account-2 is written into models.json for users with no Kimi credential
+  #91 pr=false closed modelQualityBand: grok-4.7 not classified as frontier, failover from Opus lands on grok-4.6
+query="baseUrl" hits=5
+  #123 pr=false closed Numbered Kimi slots freeze fallback model catalog: automatic failover downgrades k3.1-pro to k3
+  #128 pr=true closed build(deps-dev): bump @earendil-works/pi-ai from 1.6.0 to 1.8.0
+  #69 pr=true merged fix: keep numbered Codex aliases on the loopback route
+  #68 pr=false closed kimi-coding-account-2 is written into models.json for users with no Kimi credential
+  #111 pr=true closed build(deps-dev): bump @earendil-works/pi-ai from 1.1.0 to 1.4.0
+query="base url" hits=3
+  #83 pr=true closed fix: route Codex image requests through /codex
+  #68 pr=false closed kimi-coding-account-2 is written into models.json for users with no Kimi credential
+  #111 pr=true closed build(deps-dev): bump @earendil-works/pi-ai from 1.1.0 to 1.4.0
+query="duplicate login" hits=0
+query="rejectDuplicateLogin" hits=0
+query="zz-fabricated-needle-q9" hits=0
+CONTRIBUTING.md@main sha256=ff4764f3f410c24cdf4af635061dba0bcb6ed560fc454f2c0070605c300cb649 lines=61
+lines matching cla|contributor license|one concern|issue first|npm run|CHANGELOG (case-insensitive):
+14:- Discuss large or breaking changes in an issue first.
+29:npm run check        # TypeScript type-check (tsc --noEmit)
+30:npm run pack:check   # npm pack --dry-run — verify the published file set
+40:- Update `CHANGELOG.md` under a new version / `Unreleased` heading describing the
+50:   match — and add the `CHANGELOG.md` entry.
+ory/lumen CONTRIBUTING.md: {"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}gh: Not Found (HTTP 404)
+ory/lumen .github/CONTRIBUTING.md: {"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}gh: Not Found (HTTP 404)
+control Sarrius/pi-multi-account CONTRIBUTING.md path: CONTRIBUTING.md

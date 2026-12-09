@@ -1,0 +1,77 @@
+PASS D0 BASELINE (rc 0)
+PASS NM1 (rc 1)
+PASS NM2 (rc 1)
+PASS NM3 (rc 1)
+PASS NM4 (rc 1)
+PASS NM5 (rc 1)
+PASS NM6 (rc 1)
+PASS NM7 (rc 1)
+PASS NM8 (rc 1)
+PASS NM9 (rc 1)
+PASS NM10 (rc 1)
+PASS M302 (rc 1)
+PASS G1-OUTSIDE-LOCK (rc 0)
+PASS G2 FOREIGN-ROOT (rc 0)
+PASS G3 OTHER-ANCHOR (rc 0, no digest line)
+PASS P1 PACK-ABSENT (rc 2)
+PASS P2 ROW-4-FIELDS (rc 2)
+PASS P3 BAD-SHA (rc 2)
+PASS P4 BAD-BODY (rc 2)
+PASS P5 DUP-ROW (rc 2)
+PASS P6 ENGINE-MUTANT (rc 0)
+PASS ROW-compact-block (rc 1)
+PASS ROW-compact-block-DELETED (rc 1, row floor only, no digest mismatch)
+PASS ROW-canonical-block (rc 1)
+PASS ROW-canonical-block-DELETED (rc 1, row floor only, no digest mismatch)
+PASS ROW-note-288 (rc 1)
+PASS ROW-note-288-DELETED (rc 0)
+PASS ROW-note-302 (rc 1)
+PASS ROW-note-302-DELETED (rc 0)
+PASS EM1-NOTE-CARRIERS-ONLY (rc 1)
+PASS EM2-NOTE-DUPLICATED (rc 1)
+PASS EM3-CANONICAL-DUPLICATED (rc 2)
+PASS EM4-ROOT-VIA-SYMLINKED-PARENT (rc 1)
+PASS TM1-ANCHOR-ROWS-DELETED (rc 1)
+PASS ROLE-OUTSIDE-CLOSED-SET (rc 2)
+PASS ROLE-PRODUCER-REFUSED-WHEN-INDEPENDENT-REQUIRED (rc 1)
+PASS ROLE-PRODUCER-NAMED-NOT-REVIEWED (rc 0)
+FAIL M9b FORGED-LABEL-STRICT (rc 0, want 2, needle «a bare label proves nothing»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL M9c FORGED-LABEL-WITH-INJECTION-STRICT (rc 0, want 2, needle «a bare label proves nothing»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F1 REVIEW-FILE-ABSENT (rc 0, want 2, needle «does not exist»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: docs/reviews/absent.md 0000000000000000000000000000000000000000000000000000000000000000 forged
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F2 REVIEW-PATH-ESCAPES (rc 0, want 2, needle «plain repository-relative»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: ../outside.md 0000000000000000000000000000000000000000000000000000000000000000 forged
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F3 REVIEW-FILE-UNTRACKED (rc 0, want 2, needle «is not tracked»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: docs/reviews/review_fixture.md b1a677ef31af143e78d6d499f4a65540112854d69f0284d8e3ef5cf67c70af67 fixture
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F4 REVIEW-FILE-CHANGED (rc 0, want 2, needle «has sha256»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: docs/reviews/review_fixture.md b1a677ef31af143e78d6d499f4a65540112854d69f0284d8e3ef5cf67c70af67 fixture
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F5 REVIEW-FILE-NO-GO-LINE (rc 0, want 2, needle «holds no line»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: docs/reviews/review_fixture.md ca1f3921fef1adec93c70b1bfee4bce1dba82ead85ed4ae0c6144bd8889ebb0c fixture
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F6 REVIEW-FILE-STALE-DIGEST (rc 0, want 2, needle «holds no line»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: docs/reviews/review_fixture.md 888fb2a180b55947d1aeaf94a2296814e4456e3d5e295d9984878c1bf31b117b fixture
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F7 REVIEW-FILE-NO-GO (rc 0, want 2, needle «holds no line»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: docs/reviews/review_fixture.md 3b3eff4ab020796190e72ce0e036e562ee1777aaaff11eb183db2dd2a3bed6f5 fixture
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL F8 BOUND-REVIEW-ACCEPTED-STRICT (rc 0, want 0, needle «bound to a tracked review file holding a GO line»)
+    ✅ REVIEWED-DIGESTS-MATCH §11.4.305 — 4 locked bod(ies), 15 file check(s); record: independent-review: docs/reviews/review_fixture.md b1a677ef31af143e78d6d499f4a65540112854d69f0284d8e3ef5cf67c70af67 fixture
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+PASS F9 ONE-PRODUCER-ROW-STRICT (rc 1)
+PASS F10 BOUND-REVIEW-TEXT-CHANGED (rc 1)
+FAIL F11 STATIC-FLOOR (rc 0, want 1, needle «static digest floor»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+PLANT-FAIL '_CPE_DIGEST_FLOOR=" 11.4.305 "' x0 in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/reviewed_digest_mut.nhhfq7/f12/scripts/gates/lib/covenant_propagation_engine.sh
+FAIL F12 (plant did not apply)
+FAIL H1-H5 (the release seam script is missing: /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base45/scripts/release/lib/require_independent_digests.sh)
+PASS UNTOUCHED (tracked files unchanged)
+covenant_reviewed_digests_mutation_test: 40 pass, 13 fail
+rc=1
