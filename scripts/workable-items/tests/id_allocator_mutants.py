@@ -643,6 +643,19 @@ MUTANTS = [
      '_PDF_STREAM = re.compile(rb"(?<![A-Za-z])stream\\r?\\n")',
      '_PDF_STREAM = re.compile(rb"stream\\r?\\n")',
      ["test_r6_valid_multi_stream_pdf_is_not_unreadable", "test_r6_decoder_branch_census"]),
+    ("R6-wide-views-eager",
+     '        for enc, off in _WIDE:\n'
+     '            n = (len(data) - off) // (4 if enc.startswith("utf-32") else 2)\n'
+     '            budget.charge(max(n, 0), f"{enc} view at byte {off}")\n'
+     '            _hit("wide")\n'
+     '            v = project(data, enc, off)',
+     '        _eager = [project(data, e, o) for e, o in _WIDE]\n'
+     '        for (enc, off), v0 in zip(_WIDE, _eager):\n'
+     '            n = (len(data) - off) // (4 if enc.startswith("utf-32") else 2)\n'
+     '            budget.charge(max(n, 0), f"{enc} view at byte {off}")\n'
+     '            _hit("wide")\n'
+     '            v = v0',
+     ["test_r6_views_are_lazy"]),
 ]
 
 

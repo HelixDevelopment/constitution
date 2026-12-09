@@ -1668,7 +1668,11 @@ class Round6Test(unittest.TestCase):
     def test_r6_views_are_lazy(self):
         mod = self._module()
         mod.MAX_EXPANDED = 1 << 30
-        data = os.urandom(4 << 20) + b"\0"
+        # bytes 0x80-0xFF only (plus one NUL): no transform fires (no '<', '=', '(' or base64
+        # needle), so the peak is the wide views alone. Eager: all twelve views live at once,
+        # 4 x 2 MiB + 8 x 1 MiB = 16 MiB (4 x the blob, before temporaries). Lazy: one view plus
+        # its projection temporaries, measured 2.6 x the blob. The bound 3.5 x separates the two.
+        data = os.urandom(4 << 20).translate(bytes(b | 0x80 for b in range(256))) + b"\0"
         import tracemalloc
         tracemalloc.start()
         try:
@@ -1679,8 +1683,7 @@ class Round6Test(unittest.TestCase):
         finally:
             tracemalloc.stop()
         self.assertGreaterEqual(n, 13)
-        # all twelve wide views of 4 MiB hold 16 MiB; one at a time is below 3 x the blob
-        self.assertLess(peak, 3 * len(data), f"peak {peak}")
+        self.assertLess(peak, 3.5 * len(data), f"peak {peak}")
 
     def test_r6_budget_shared_across_nesting_levels(self):
         # RZ8 witness: four members each below the budget, together above it
