@@ -76,10 +76,10 @@ kill_mutant "C2 no fsync of the directory after the replace" $M \
     '    _fsync_dir(directory)
     return True' '    return True'
 expect 'W24'
-kill_mutant "C3 no fsync after the in-place write (round 4: re-targeted, the fsync now follows the mode's restore)" $M \
-    '            _restore_mode(fd, mode)
+kill_mutant "C3 no fsync after the in-place write (round 4: re-targeted, the fsync now follows the mode's restore; v3: the restore takes the lost bits)" $M \
+    '            _restore_mode(fd, mode, lost)
             os.fsync(fd)
-        except BaseException:' '            _restore_mode(fd, mode)
+        except BaseException:' '            _restore_mode(fd, mode, lost)
         except BaseException:'
 expect 'W16|W17'
 kill_mutant "C4 extended attributes (and ACLs) not copied" $M \
@@ -365,7 +365,7 @@ kill_mutant "R3M6 permission exposure: the temp file is world-readable/writable 
 expect 'W46'
 kill_mutant "R3M7 flags copy drops the temp file's layout flags (sets want only)" $M \
     '(_raw_flags(fd) & _LAYOUT_FLAGS) | want' 'want'
-equivalent "the mode is set before the attribute copy: setting an access ACL rewrites the group-class bits from its mask (the target's mode and mask agree) and clears set-group-ID only for a caller not in the file's group, and the temp file's group is always one this user is in (its fchown succeeded); so the final metadata are the same, and the equality check compares the final metadata (a difference would mean in place, never a lost property). Run, not assumed: W42pre/W42 (the hook keys on what is read, not on the order of the copy) and every W44 column must pass with it"
+expect 'W47b'
 kill_mutant "R3M8 order: mode set BEFORE the xattr strip/copy" $M \
     '        for name in _xattr_names(fd):
             if name not in names:
@@ -423,31 +423,31 @@ kill_mutant "R3M11 temp cleanup only for OSError (a GuardError refusal leaves th
 # ---- C34..C45: round 4, the special bits on the in-place path (review round 3, F1) ----
 expect 'W24c'
 kill_mutant "C34 the success path does not set the mode back before its fsync (only the finally does, after it)" $M \
-    '            _restore_mode(fd, mode)
+    '            _restore_mode(fd, mode, lost)
             os.fsync(fd)
         except BaseException:' '            os.fsync(fd)
         except BaseException:'
-expect 'W44E|W24d'
+expect 'W44E|W24d|W53i'
 kill_mutant "C35 a failed in-place write does not set the mode back (the finally restore is gone)" $M \
     '        finally:
-            _restore_mode(fd, mode, sync=True)' '        finally:
+            _restore_mode(fd, mode, lost, sync=True)' '        finally:
             pass'
-expect 'W53a|W53c|W53e'
+expect 'W53a|W53c|W53e|W55a|W55b|W55e'
 kill_mutant "C36 the in-place path does not check what the write would remove" $M \
-    '        _check_in_place_keeps(fd, st)
+    '        _check_in_place_keeps(fd, st, lost)
 ' ''
-expect 'W53a'
+expect 'W53a|W53g|W55a|W55c'
 kill_mutant "C37 another user's file with set-user-ID is written (the owner check is gone)" $M \
     '        if st.st_uid != os.geteuid():' '        if False:'
-expect 'W53c'
+expect 'W53c|W55b'
 kill_mutant "C38 a set-group-ID file of a group this user is not in is written (the group check is gone)" $M \
     '        if lost & stat.S_ISGID and not _in_group(st.st_gid):' '        if False:'
-expect 'W53e'
+expect 'W53e|W55e'
 kill_mutant "C39 a file with file capabilities is written (the capability check is gone)" $M \
     '    if "security.capability" in _xattr_names(fd):' '    if False:'
 expect 'W48i'
 kill_mutant "C40 the in-place check runs after the byte comparison (an edit made during it is lost)" $M \
-    '        _check_in_place_keeps(fd, st)
+    '        _check_in_place_keeps(fd, st, lost)
         now = b""
         while True:
             chunk = os.read(fd, 1 << 20)
@@ -463,18 +463,18 @@ kill_mutant "C40 the in-place check runs after the byte comparison (an edit made
             now += chunk
         if now != old_raw:
             raise GuardError("the document changed on disk since it was read; nothing written")
-        _check_in_place_keeps(fd, st)'
+        _check_in_place_keeps(fd, st, lost)'
 expect 'W49b'
 kill_mutant "C41 the replace path removes its temp file only for an Exception (a KeyboardInterrupt leaves it)" $M \
     '        os.replace(tmp, target)
     except BaseException:' '        os.replace(tmp, target)
     except Exception:'
 expect 'W53f'
-kill_mutant "C42 the mode restore does not check that the mode was set back" $M \
-    '    if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
+kill_mutant "C42 the mode restore does not check that the mode was set back (v3: it checks the lost bits)" $M \
+    '    if stat.S_IMODE(os.fstat(fd).st_mode) & want != want:
         raise OSError' '    if False:
         raise OSError'
-expect 'W53a'
+expect 'W53a|W55a|W55f'
 kill_mutant "C43 set-user-ID is not counted as a bit the write removes" $M \
     '    lost = mode & stat.S_ISUID' '    lost = 0'
 expect 'W53d|W44H'
@@ -485,3 +485,173 @@ kill_mutant "C45 the restore after a failed write is not fsynced" $M \
     '    if sync:
         os.fsync(fd)' '    if False:
         os.fsync(fd)'
+
+# ---- RX*: the reviewer mutants of review round 5 (F1, F5), adopted ---------------------------------
+# RX1, RX3, RX7 and RX9 are VERBATIM (their code is unchanged). RX2 and RX4 hit code that this change
+# replaced (_restore_mode now takes the bits the write cleared); each is re-targeted to the line that
+# now holds the same responsibility, and the name says so.
+expect 'W53g|W55c'
+kill_mutant "RX1 _special_bits_lost: group execute read from the OTHER x bit (S_IXOTH)" $M \
+    'if mode & stat.S_ISGID and (mode & stat.S_IXGRP or' 'if mode & stat.S_ISGID and (mode & stat.S_IXOTH or'
+expect 'W53b|W53h'
+kill_mutant "RX2 _restore_mode always calls fchmod (no early return when nothing was cleared) [re-targeted: v3 restore]" $M \
+    '    if current & want == want:
+        return
+    os.fchmod(fd, current | want)' '    os.fchmod(fd, current | want)'
+expect 'W53f|W53i'
+kill_mutant "RX3 a mode that does not read back raises EIO (guide: PermissionError)" $M \
+    'raise OSError(errno.EPERM, "the mode %04o could not' 'raise OSError(errno.EIO, "the mode %04o could not'
+expect 'W53i'
+kill_mutant "RX4 the finally restore swallows its OSError (the in-flight exception wins, the lost bit is not reported) [re-targeted: v3 restore]" $M \
+    '        finally:
+            _restore_mode(fd, mode, lost, sync=True)' '        finally:
+            try:
+                _restore_mode(fd, mode, lost, sync=True)
+            except OSError:
+                pass'
+expect 'W23b|W23c'
+kill_mutant "RX7 replace path: temp file fsynced BEFORE the metadata copy and the equality check" $M \
+    '            _write_all(fd, new_raw)
+            if not _copy_metadata(st, target, fd):
+                os.close(fd)
+                fd = -1
+                os.unlink(tmp)
+                return False
+            os.fsync(fd)' '            _write_all(fd, new_raw)
+            os.fsync(fd)
+            if not _copy_metadata(st, target, fd):
+                os.close(fd)
+                fd = -1
+                os.unlink(tmp)
+                return False'
+expect 'W53g|W55c'
+kill_mutant "RX9 another user's file refused only for set-USER-ID (set-group-ID with group execute written)" $M \
+    '        if st.st_uid != os.geteuid():' '        if lost & stat.S_ISUID and st.st_uid != os.geteuid():'
+
+# ---- V3-*: the structural replacement (v3): the privilege probe (review round 5, F6), the overflow ids,
+# the lost-bits-only restore (F2), and the statements the census found without a mutant -------------
+expect 'W56|W55f|W55g'
+kill_mutant "V3-P1 _in_init_userns: any map counts as the initial namespace" $M \
+    '        if text is None or text.split() != _FULL_ID_MAP:
+            return False' '        if False:
+            return False'
+expect 'W56'
+kill_mutant "V3-P2 _in_init_userns reads only uid_map (gid_map ignored)" $M \
+    '    for name in ("uid_map", "gid_map"):' '    for name in ("uid_map",):'
+expect 'W56'
+kill_mutant "V3-P3 _read_proc returns '' (not None) for an unreadable file" $M \
+    '    except (OSError, ValueError):
+        return None' '    except (OSError, ValueError):
+        return ""'
+expect 'W56|W55f|W55g'
+kill_mutant "V3-P4 _kernel_keeps_special_bits trusts CAP_FSETID in ANY user namespace (the F6 defect)" $M \
+    '    if not _in_init_userns():
+        return False
+    for line in' '    for line in'
+expect 'W56'
+kill_mutant "V3-P5 _kernel_keeps_special_bits reads capability bit 3 (CAP_FOWNER), not 4" $M \
+    '>> _CAP_FSETID & 1)' '>> (_CAP_FSETID - 1) & 1)'
+expect 'W56'
+kill_mutant "V3-P6 _kernel_keeps_special_bits reads CapPrm, not CapEff" $M \
+    'if line.startswith("CapEff:"):' 'if line.startswith("CapPrm:"):'
+expect 'W56'
+kill_mutant "V3-P7 a malformed CapEff counts as privileged" $M \
+    '            except ValueError:
+                return False
+    return False' '            except ValueError:
+                return True
+    return False'
+expect 'W56'
+kill_mutant "V3-P8 no CapEff line (status unreadable) counts as privileged" $M \
+    '                return False
+    return False
+' '                return False
+    return True
+'
+expect 'W56'
+kill_mutant "V3-P9 _aliased_id also in the initial namespace (65534 is a real id there)" $M \
+    '    if _in_init_userns():
+        return False
+    text = _read_proc(' '    text = _read_proc('
+expect 'W56'
+kill_mutant "V3-P10 the overflow id defaults to 0 when the file is unreadable" $M \
+    'int(text) if text is not None else 65534' 'int(text) if text is not None else 0'
+expect 'W56'
+kill_mutant "V3-P11 the overflow id defaults to 0 when the file is malformed" $M \
+    '    except ValueError:
+        overflow = 65534' '    except ValueError:
+        overflow = 0'
+expect 'W56|W53j|W53k|W55i|W55k'
+kill_mutant "V3-P12 _aliased_id never true (overflow ids alias real ones: the F6(b) defect)" $M \
+    '    return value == overflow' '    return False'
+expect 'W56'
+kill_mutant "V3-P13 _aliased_id reads the overflow GID for an owner too" $M \
+    '"/proc/sys/kernel/overflow" + kind' '"/proc/sys/kernel/overflowgid"'
+expect 'W53j|W55i'
+kill_mutant "V3-P14 _in_group: the overflow gid counts as a group of this user" $M \
+    '    if _aliased_id(gid, "gid"):
+        return False
+' ''
+expect 'W53a|W55a|W55f'
+kill_mutant "V3-P15a _special_bits_lost: always privileged (nothing ever lost)" $M \
+    '    if _kernel_keeps_special_bits():
+        return 0' '    if True:
+        return 0'
+expect 'W53m'
+kill_mutant "V3-P15b _special_bits_lost: CAP_FSETID ignored (a privileged writer still sets bits back)" $M \
+    '    if _kernel_keeps_special_bits():
+        return 0' '    if False:
+        return 0'
+expect 'W53c|W53g|W55b|W55c|W55g'
+kill_mutant "V3-P16 a cleared set-group-ID is not counted as lost" $M \
+    '        lost |= stat.S_ISGID' '        pass'
+expect 'W53b|W53h|W55d'
+kill_mutant "V3-P17 another user's file refused even when no special bit is lost" $M \
+    '    if lost:
+        if st.st_uid != os.geteuid():' '    if True:
+        if st.st_uid != os.geteuid():'
+expect 'W53k|W55k'
+kill_mutant "V3-P18 an owner that reads as the overflow uid is taken as this user (no refusal)" $M \
+    '        if _aliased_id(st.st_uid, "uid"):' '        if False:'
+expect 'W53a|W53c|W53e|W53k|W55a'
+kill_mutant "V3-P19 the in-place refusals raise OSError, not GuardError (all four)" $M \
+    'raise GuardError("an in-place write would' 'raise OSError("an in-place write would' all
+expect 'W54b'
+kill_mutant "V3-R1 the restore sets the WHOLE saved mode (a concurrent chmod is undone: the F2 defect)" $M \
+    '    os.fchmod(fd, current | want)' '    os.fchmod(fd, mode)'
+expect 'W54a|W53b|W53h'
+kill_mutant "V3-R2 the restore wants every bit of the saved mode, not only the cleared ones" $M \
+    '    want = mode & lost' '    want = mode'
+expect 'W54b'
+kill_mutant "V3-R3 the restore takes the saved mode as the current one" $M \
+    '    current = stat.S_IMODE(os.fstat(fd).st_mode)
+    if current & want' '    current = mode
+    if current & want'
+expect 'W53a|W55a|W55f|W44E|W24c'
+kill_mutant "V3-R4 the in-place path takes nothing as lost (no refusal, no restore)" $M \
+    '        lost = _special_bits_lost(st)' '        lost = 0'
+expect 'W57'
+kill_mutant "V3-W1 _write_all writes once (a short write is not continued)" $M \
+    '    while view:
+        done = os.write(fd, view)' '    if view:
+        done = os.write(fd, view)'
+expect 'W23'
+kill_mutant "V3-W2 _fsync_dir does not fsync the directory" $M \
+    '        os.fsync(fd)
+    finally:
+        os.close(fd)' '        pass
+    finally:
+        os.close(fd)'
+expect 'W6|W29'
+kill_mutant "V3-G1 commit_bytes does not check the frontmatter" $M \
+    '    _check_frontmatter(old_raw, new_raw)' '    pass'
+expect 'W30'
+kill_mutant "V3-G2 commit_bytes accepts a str" $M \
+    '    if not isinstance(old_raw, bytes) or not isinstance(new_raw, bytes):
+        raise GuardError("bytes expected; nothing written")' '    if False:
+        raise GuardError("bytes expected; nothing written")'
+expect 'W18'
+kill_mutant "V3-G3 commit_bytes does not refuse a file it may not write" $M \
+    '    if not os.access(target, os.W_OK):
+        raise GuardError("not writable; nothing written")' '    if False:
+        raise GuardError("not writable; nothing written")'

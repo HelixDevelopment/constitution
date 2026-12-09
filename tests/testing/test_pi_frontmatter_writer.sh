@@ -107,7 +107,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 TOOLDIR="$REPO_ROOT/scripts/testing"
 QUIET=0; MUTANTS=1
 for a in "$@"; do
-    case "$a" in --quiet) QUIET=1 ;; --no-mutants) MUTANTS=0 ;; *) echo "usage: $0 [--quiet] [--no-mutants]" >&2; exit 2 ;; esac
+    case "$a" in --quiet) QUIET=1 ;; --no-mutants) MUTANTS=0 ;; --census-only) MUTANTS=2 ;;
+        *) echo "usage: $0 [--quiet] [--no-mutants | --census-only]" >&2; exit 2 ;; esac
 done
 PASS=0; FAIL=0; SKIP=0
 ok()   { PASS=$((PASS+1)); [[ $QUIET -eq 0 ]] && printf 'PASS  %s\n' "$1"; return 0; }
@@ -118,6 +119,7 @@ GIT_ID=(-c user.email=t@example.invalid -c user.name=t)
 
 SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/fm-writer-test.XXXXXX")" || { echo "FATAL: no sandbox" >&2; exit 1; }
 cleanup() {
+    declare -F live_cleanup >/dev/null && live_cleanup
     chmod -R u+w -- "${SANDBOX:?}" 2>/dev/null
     case "$SANDBOX" in
         "${TMPDIR:-/tmp}"/fm-writer-test.?*) rm -rf -- "${SANDBOX:?}" ;;
@@ -246,12 +248,29 @@ if _stray:
 
     sys.addaudithook(_shook)
 
-# Temp-file watcher (W47): at EVERY audit event, record the mode and size of each temp file in
-# FMW_WATCH_DIR, so the check sees the temp file's mode at each step of the write (the mode while
-# it holds the new bytes, not only the final mode).
+# Temp-file watcher (W47, W47b): at EVERY audit event, record the mode and size of each temp file
+# in FMW_WATCH_DIR, so the check sees the temp file's mode at each step of the write (the mode
+# while it holds the new bytes, not only the final mode). With FMW_WATCH_ACL_UID it also records
+# the EFFECTIVE permission the temp file's access ACL gives that uid (its named-user entry AND the
+# mask; "-" when the ACL has no such entry): mode bits alone cannot show a reader an ACL adds
+# (review round 5, F3).
 _wdir = os.environ.get("FMW_WATCH_DIR")
 if _wdir:
+    import struct as _struct
     _wlog = os.environ["FMW_WATCH_LOG"]
+    _wuid = os.environ.get("FMW_WATCH_ACL_UID")
+
+    def _eff(path):
+        if _wuid is None:
+            return "-"
+        try:
+            raw = os.getxattr(path, "system.posix_acl_access")
+        except OSError:
+            return "-"
+        ents = [_struct.unpack_from("<HHI", raw, 4 + 8 * i) for i in range((len(raw) - 4) // 8)]
+        mask = [pm for tag, pm, _i in ents if tag == 0x10]
+        named = [pm for tag, pm, i in ents if tag == 0x02 and i == int(_wuid)]
+        return "-" if not named else "%d" % (named[0] & (mask[0] if mask else 7))
 
     def _whook(event, args):
         if _busy[0]:
@@ -260,11 +279,12 @@ if _wdir:
         try:
             for name in os.listdir(_wdir):
                 if name.startswith(".pi_frontmatter."):
+                    path = os.path.join(_wdir, name)
                     try:
-                        st = os.lstat(os.path.join(_wdir, name))
+                        st = os.lstat(path)
                     except OSError:
                         continue
-                    _mark(_wlog, "%s %o %d" % (event, stat.S_IMODE(st.st_mode), st.st_size))
+                    _mark(_wlog, "%s %o %d %s" % (event, stat.S_IMODE(st.st_mode), st.st_size, _eff(path)))
         except OSError:
             pass
         finally:
@@ -338,20 +358,24 @@ if _kev:
 
     sys.addaudithook(_khook)
 
-# A concurrent chmod of the target at the replace (W52): at the `os.rename` audit event (just before
-# the rename) the hook sets the target's mode to 0600.
+# A concurrent chmod of the target (W52, W54): at the first audit event FMW_CHMOD_EVENT (default
+# `os.rename`, just before the rename) the hook sets the mode of the document FMW_CHMOD_AT_RENAME
+# to FMW_CHMOD_TO (octal, default 600). W54 uses `os.truncate`: inside the in-place write, after
+# the new bytes are written and before the writer sets back a special bit.
 _cat = os.environ.get("FMW_CHMOD_AT_RENAME")
 if _cat:
     _cflag = os.environ["FMW_CHMOD_FLAG"]
+    _cev = os.environ.get("FMW_CHMOD_EVENT", "os.rename")
+    _cto = int(os.environ.get("FMW_CHMOD_TO", "600"), 8)
     _cstate = {"done": False}
 
     def _chook(event, args):
-        if _busy[0] or _cstate["done"] or event != "os.rename":
+        if _busy[0] or _cstate["done"] or event != _cev:
             return
         _cstate["done"] = True
         _busy[0] = True
         try:
-            os.chmod(_cat, 0o600)
+            os.chmod(_cat, _cto)
             _mark(_cflag)
         finally:
             _busy[0] = False
@@ -1007,14 +1031,14 @@ emit(s.text == CRLF.decode().replace("\r\n", "\n") and s.raw == CRLF, "W22 read_
 # descriptor), not from a count (review round 3, R3M2, R3M3): a count stays the same when an fsync
 # moves to the wrong file or the wrong point. Control needle: strace shows the path of a file a
 # probe fsyncs, so "<path>" in a line can be relied on.
-TRACED = "fsync,fdatasync,ftruncate,fchmod,rename,renameat,renameat2"
+TRACED = "fsync,fdatasync,ftruncate,fchmod,flistxattr,rename,renameat,renameat2"
 
 
-def trace_calls(path, limit="0"):
+def trace_calls(path, limit="0", env=None):
     """The successful traced calls of one child write: (name, path of the first descriptor, line)."""
     tr = os.path.dirname(path) + ".strace"
     subprocess.run(["strace", "-f", "-y", "-qq", "-e", "trace=" + TRACED, "-o", tr, sys.executable, "-c", CHILD,
-                    tooldir, path, limit], capture_output=True)
+                    tooldir, path, limit], capture_output=True, env=env)
     calls = []
     for line in (open(tr).read().splitlines() if os.path.exists(tr) else []):
         body = line.split(None, 1)[1] if line[:1].isdigit() else line
@@ -1034,7 +1058,7 @@ def order_of(calls):
 if shutil.which("strace") is None:
     skip("W23 fsync order: strace not installed")
     skip("W24 fsync order: strace not installed")
-    for _t in ("W24b", "W24c", "W24d"):
+    for _t in ("W23b", "W23c", "W24b", "W24c", "W24d"):
         skip("%s fsync order: strace not installed" % _t)
 else:
     ctl_d, ctl_p = fresh(BIG)
@@ -1044,7 +1068,7 @@ else:
     seen = open(tr).read() if os.path.exists(tr) else ""
     if ctl.returncode != 0 or ("<%s>" % os.path.realpath(ctl_p)) not in seen:
         skip("W23 fsync order: strace cannot name the traced file here (control needle not seen, rc=%d)" % ctl.returncode)
-        for _t in ("W24", "W24b", "W24c", "W24d"):
+        for _t in ("W23b", "W23c", "W24", "W24b", "W24c", "W24d"):
             skip("%s fsync order: strace cannot name the traced file here (control needle not seen)" % _t)
     else:
         # W23 replace path: the temp file is fsynced BEFORE the rename, the directory AFTER it.
@@ -1058,6 +1082,44 @@ else:
         emit(bool(ren) and bool(tmp_before) and bool(dir_after),
              "W23 replace path: the temp file is fsynced before the rename and the directory after it (%s)"
              % order_of(calls))
+        # W23b (review round 5, F5, RX7) "only when they are equal is the temporary file fsynced": the
+        # temp file's fsync comes AFTER its last fchmod (the metadata copy) and its last flistxattr
+        # (the equality check). Control needle: both calls are seen on the temp file.
+        tmp_ix = [i for i, c in enumerate(calls) if os.path.basename(c[1]).startswith(".pi_frontmatter.")]
+        t_sync = [i for i in tmp_ix if calls[i][0] == "fsync"]
+        t_chm = [i for i in tmp_ix if calls[i][0] == "fchmod"]
+        t_lx = [i for i in tmp_ix if calls[i][0] == "flistxattr"]
+        if not t_chm or not t_lx:
+            emit(False, "W23b precondition not reached: no fchmod or no flistxattr of the temp file seen (%s)"
+                        % order_of(calls))
+        else:
+            emit(bool(t_sync) and t_sync[0] > max(t_chm[-1], t_lx[-1]),
+                 "W23b replace path: the temp file is fsynced only after its metadata copy (last fchmod) and the"
+                 " equality check (last flistxattr) (%s)" % order_of(calls))
+        # W23c (review round 5, F5, RX7) the metadata cannot be made equal (the W42 stray attribute):
+        # the temp file is NEVER fsynced. Control needles: the hook marks the stray attribute as set
+        # and seen, and the document gets its in-place write (an ftruncate of the document).
+        d, p = fresh(BIG)
+        flag = os.path.join(work, "stray23c.%d" % n[0])
+        try:
+            os.setxattr(p, "user.fmw", b"probe")
+            os.removexattr(p, "user.fmw")
+            xa_ok = True
+        except OSError:
+            xa_ok = False
+        if not xa_ok:
+            skip("W23c no fsync of an unequal temp file: user xattrs not supported here")
+        else:
+            calls = trace_calls(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_STRAY_FLAG=flag,
+                                            FMW_STRAY_PATH=os.path.realpath(p)))
+            marks = open(flag).read().split() if os.path.exists(flag) else []
+            rp = os.path.realpath(p)
+            if marks != ["set", "seen"] or not any(c[0] == "ftruncate" and c[1] == rp for c in calls):
+                emit(False, "W23c precondition not reached (hook marks %s; %s)" % (marks, order_of(calls)))
+            else:
+                emit(not any(c[0] == "fsync" and os.path.basename(c[1]).startswith(".pi_frontmatter.")
+                             for c in calls),
+                     "W23c the temp file whose metadata cannot be made equal is never fsynced (%s)" % order_of(calls))
         # W24 in-place path (hard link): an fsync of the document after its last ftruncate.
         rp_calls = {}
         for tag, mode, limit in (("W24", 0o640, "0"), ("W24b", 0o640, str(len(BIG) + 10)), ("W24c", 0o4755, "0"),
@@ -1421,8 +1483,8 @@ wlog = os.path.join(work, "watch.%d" % n[0])
 out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_WATCH_DIR=d, FMW_WATCH_LOG=wlog))
 obs = [line.split() for line in open(wlog).read().splitlines()] if os.path.exists(wlog) else []
 want_size = len(BIG) + 50 * len("**Revision:** 1\n")
-full = [o for o in obs if len(o) == 3 and int(o[2]) == want_size]
-wide = sorted(set("%s %s" % (o[0], o[1]) for o in obs if len(o) == 3 and int(o[1], 8) & ~0o600))
+full = [o for o in obs if len(o) >= 3 and int(o[2]) == want_size]
+wide = sorted(set("%s %s" % (o[0], o[1]) for o in obs if len(o) >= 3 and int(o[1], 8) & ~0o600))
 if not full:
     emit(False, "W47 temp file mode: precondition not reached (no record of the temp file holding the new bytes; %d"
                 " records) (%s)" % (len(obs), out))
@@ -1430,6 +1492,32 @@ else:
     emit(out == "WROTE" and not wide,
          "W47 the temp file is never more open than 0600 (%d records, %d with all the new bytes; wider: %s) (%s)"
          % (len(obs), len(full), wide or "none", out))
+
+# W47b (review round 5, F3: R3M8 is NOT equivalent) the same guarantee for a reader an ACL adds: the
+# directory has a DEFAULT ACL naming uid 65534 (rwx), the target (0640) has no ACL, so the temp
+# file inherits an access ACL naming 65534. While the temp file holds the new bytes, that ACL must
+# never give 65534 any permission (its mask stays empty until the ACL is removed, then the mode is
+# set). Control needles: a record shows the inherited named entry (the effective value is not
+# "-"), and a record shows the temp file holding all the new bytes.
+d, p = fresh(BIG)
+if shutil.which("setfacl") is None or subprocess.run(["setfacl", "-d", "-m", "u:65534:rwx", d],
+                                                     capture_output=True).returncode != 0:
+    skip("W47b ACL reader on the temp file: no setfacl, or a default ACL is refused here")
+else:
+    wlog = os.path.join(work, "watchacl.%d" % n[0])
+    out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_WATCH_DIR=d, FMW_WATCH_LOG=wlog,
+                            FMW_WATCH_ACL_UID="65534"))
+    obs = [line.split() for line in open(wlog).read().splitlines()] if os.path.exists(wlog) else []
+    seen = [o for o in obs if len(o) == 4 and o[3] != "-"]
+    full = [o for o in obs if len(o) == 4 and int(o[2]) == want_size]
+    leak = sorted(set("%s eff=%s" % (o[0], o[3]) for o in full if o[3] not in ("-", "0")))
+    if not seen or not full:
+        emit(False, "W47b precondition not reached (%d records, %d with the inherited ACL entry, %d with all the new"
+                    " bytes) (%s)" % (len(obs), len(seen), len(full), out))
+    else:
+        emit(out == "WROTE" and not leak,
+             "W47b the inherited ACL never gives uid 65534 a permission while the temp file holds the new bytes"
+             " (%d records, %d with the ACL entry; leaks: %s) (%s)" % (len(obs), len(seen), leak or "none", out))
 
 
 # W48 (review round 3, R3M9) a concurrent edit at EVERY point of the replace path, one run per point:
@@ -1533,50 +1621,194 @@ emit(os.path.exists(flag) and out == "WROTE" and stat.S_IMODE(os.stat(p).st_mode
      % (stat.S_IMODE(os.stat(p).st_mode), out))
 
 
-# W53 UNIT-CLASS (§11.4.289(C)(1)): the in-place refusals for what this user cannot make here (a
-# file of another user, a group this user is not in, file capabilities) and the mode restore's own
-# check, proven by replacing os functions INSIDE this process (put back afterwards). They prove the
-# writer's DECISION on a given input, not the kernel's behaviour (that is W44, on real files).
-def unit_case(mode, patches):
-    d, p = fresh(FM, mode=mode)
+# W54 (review round 5, F2) a concurrent chmod of the document while the in-place write runs: the
+# test hook sets the mode at the ftruncate (`os.truncate`), after the new bytes are written and before
+# the writer sets back a cleared bit. The writer sets back ONLY the bits the write cleared; it never
+# undoes the other mode change. W54a: 0644 (no special bit), chmod 0600: the mode stays 0600.
+# W54b: 4755, chmod 0700 (which also drops set-user-ID): set-user-ID is set again (the bit the
+# write cleared) and the rest stays 0700, so 4700. Control needle: the hook's flag.
+for tag, mode, to, want, what in (
+        ("W54a", 0o644, "600", 0o600, "0644 file, chmod 0600 during the write: mode stays 0600"),
+        ("W54b", 0o4755, "700", 0o4700, "4755 file, chmod 0700 during the write: only set-user-ID set back, 4700")):
+    d, p = fresh(BIG, mode=mode)
     os.link(p, os.path.join(d, "second.md"))
+    flag = os.path.join(work, "chmod54.%d" % n[0])
+    out = child(p, env=dict(os.environ, PYTHONPATH=hookdir, FMW_CHMOD_AT_RENAME=p, FMW_CHMOD_FLAG=flag,
+                            FMW_CHMOD_EVENT="os.truncate", FMW_CHMOD_TO=to))
+    m = stat.S_IMODE(os.stat(p).st_mode)
+    if not os.path.exists(flag):
+        emit(False, "%s precondition not reached: the chmod hook never fired at os.truncate (%s)" % (tag, out))
+    else:
+        emit(out == "WROTE" and m == want and b"**Revision:** 1" in rb(p),
+             "%s %s (mode now %o, %s)" % (tag, what, m, out))
+
+
+# W53 UNIT-CLASS (§11.4.289(C)(1)): the writer's DECISION for inputs given by replacing functions INSIDE
+# this process (os functions and the module's own /proc reader, put back afterwards). They prove the
+# decision on a given input, not the kernel's behaviour: the live leg (W55, real files of other
+# users, real user namespaces) and W44 (real files) prove that. Each row names the exact outcome:
+# `None` written; "GuardError" refused before writing (bytes and mode unchanged); a tuple
+# (type, errno, context errno) for an exception that must be exactly of that type and errno, the
+# old bytes put back.
+def unit_case(mode, patches, linked=True):
+    d, p = fresh(FM, mode=mode)
+    if linked:
+        os.link(p, os.path.join(d, "second.md"))
     s = read_doc(p)
-    saved = dict((k, getattr(os, k)) for k in patches)
+    saved = []
+    for k, v in patches.items():
+        owner, attr = (pf, k[3:]) if k.startswith("pf.") else (os, k)
+        saved.append((owner, attr, getattr(owner, attr)))
+    exc = None
     try:
-        for k, v in patches.items():
-            setattr(os, k, v)
-        r = guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+        for owner, attr, _old in saved:
+            setattr(owner, attr, patches[("pf." if owner is pf else "") + attr])
+        write_guarded(p, s, s.text.replace("# T\n", "# T\n" + HDR, 1))
+    except Exception as e:  # the exception itself (type, errno, context) is under test
+        exc = e
     finally:
-        for k, v in saved.items():
-            setattr(os, k, v)
-    return r, p
+        for owner, attr, old in saved:
+            setattr(owner, attr, old)
+    return exc, p
+
+
+def proc_reader(uid_map="0 0 4294967295", gid_map="0 0 4294967295", capeff="0000000000000000",
+                overflowuid="65534", overflowgid="65534"):
+    """A replacement for pf._read_proc: the given /proc contents (None = unreadable)."""
+    table = {"/proc/self/uid_map": uid_map, "/proc/self/gid_map": gid_map,
+             "/proc/self/status": None if capeff is None else "Name:\tpython3\nCapEff:\t%s\n" % capeff,
+             "/proc/sys/kernel/overflowuid": overflowuid, "/proc/sys/kernel/overflowgid": overflowgid}
+    return lambda path: table.get(path)
 
 
 uid, egid = os.geteuid(), os.getegid()
-real_listxattr = os.listxattr
-for tag, mode, patches, refuse, what in (
+REAL_KEEPS = pf._kernel_keeps_special_bits()  # True only for a caller with CAP_FSETID in the initial namespace
+real_listxattr, real_ftruncate = os.listxattr, os.ftruncate
+NS = "0 1000 1\n1 100000 65536\n"  # a user namespace's map (not the initial namespace)
+fchmod_calls = []
+
+
+def eperm(*a):
+    raise PermissionError(errno.EPERM, "Operation not permitted (unit-class stand-in)")
+
+
+def efbig_once():
+    state = {"n": 0}
+
+    def ftr(fd, length):
+        state["n"] += 1
+        if state["n"] == 1:
+            raise OSError(errno.EFBIG, "File too large (unit-class stand-in)")
+        return real_ftruncate(fd, length)
+    return ftr
+
+
+def record_fchmod(fd, m):
+    fchmod_calls.append(m)
+
+
+for tag, mode, patches, want, what in (
         ("W53a", 0o4755, {"geteuid": lambda: uid + 1}, "GuardError",
          "another user's 4755 file: refused (set-user-ID could not be set back)"),
-        ("W53b", 0o644, {"geteuid": lambda: uid + 1}, None,
-         "another user's 0644 file: written (no special bit: no refusal)"),
+        ("W53b", 0o644, {"geteuid": lambda: uid + 1, "fchmod": eperm}, None,
+         "another user's 0644 file (fchmod not permitted): written, no fchmod attempted (no special bit)"),
         ("W53c", 0o2640, {"getegid": lambda: egid + 1, "getgroups": lambda: []}, "GuardError",
          "a 2640 file of a group this user is not in: refused (set-group-ID could not be set back)"),
         ("W53d", 0o2640, {"getegid": lambda: egid + 1, "getgroups": lambda: [egid]}, None,
          "a 2640 file of a SUPPLEMENTARY group of this user: written"),
         ("W53e", 0o640, {"listxattr": lambda *a, **k: list(real_listxattr(*a, **k)) + ["security.capability"]},
          "GuardError", "a file with file capabilities: refused (the write would remove them)"),
-        ("W53f", 0o4755, {"fchmod": lambda fd, m: None}, "OSError",
-         "4755 file whose mode cannot be set back (fchmod does nothing): OSError, old bytes put back")):
-    r, p = unit_case(mode, patches)
+        ("W53f", 0o4755, {"fchmod": lambda fd, m: None}, ("PermissionError", errno.EPERM, None),
+         "4755 file whose mode cannot be set back (fchmod does nothing): exactly PermissionError EPERM, old bytes"),
+        ("W53g", 0o2770, {"geteuid": lambda: uid + 1}, "GuardError",
+         "another user's 2770 file, this user in its group: refused (set-group-ID with group execute is cleared)"),
+        ("W53h", 0o664, {"geteuid": lambda: uid + 1, "fchmod": eperm}, None,
+         "another user's group-writable 0664 file (fchmod not permitted): written"),
+        ("W53i", 0o4755, {"ftruncate": efbig_once(), "fchmod": lambda fd, m: None},
+         ("PermissionError", errno.EPERM, errno.EFBIG),
+         "4755 file, the write fails (EFBIG) and the mode cannot be set back: the PermissionError replaces the EFBIG"
+         " (the lost bit is reported), old bytes put back"),
+        ("W53j", 0o2664, {"pf._read_proc": proc_reader(uid_map=NS, gid_map=NS, overflowgid=str(egid))}, "GuardError",
+         "a user namespace where the file's group is the overflow gid: refused (an unmapped group is never 'mine')"),
+        ("W53k", 0o4755, {"pf._read_proc": proc_reader(uid_map=NS, gid_map=NS, overflowuid=str(uid))}, "GuardError",
+         "a user namespace where the file's owner is the overflow uid: refused (an unmapped owner is never 'me')"),
+        ("W53l", 0o4755, {"pf._read_proc": proc_reader(uid_map=NS, gid_map=NS)}, None,
+         "a user namespace, overflow 65534, this user's own 4755 file: written, set-user-ID set back"),
+        ("W53m", 0o4755, {"geteuid": lambda: uid + 1, "fchmod": record_fchmod,
+                          "pf._read_proc": proc_reader(capeff="0000000000000010")}, None,
+         "initial namespace with CAP_FSETID (bit 4): another user's 4755 file written, no fchmod attempted")):
+    del fchmod_calls[:]
+    exc, p = unit_case(mode, patches)
     m = stat.S_IMODE(os.stat(p).st_mode)
-    if refuse is None:
-        good = r is None and HDR.encode() in rb(p) and m == mode
-    elif refuse == "GuardError":
-        good = r is not None and r.startswith("GuardError") and rb(p) == FM and m == mode
-    else:  # an OSError or a subclass: OSError(errno.EPERM, ...) is raised as PermissionError
-        good = (r is not None and r.split(":")[0] in {c.__name__ for c in (OSError,) + tuple(OSError.__subclasses__())}
-                and rb(p) == FM)
-    emit(good, "%s UNIT-CLASS (os functions replaced in this process) %s (%s, mode now %o)" % (tag, what, r, m))
+    r = None if exc is None else "%s: %s" % (type(exc).__name__, exc)
+    if want is None:
+        good = exc is None and HDR.encode() in rb(p)
+        if tag == "W53m":  # the real kernel cleared the bit; the writer trusted CAP_FSETID and did not set it back
+            good = good and not fchmod_calls and m == (0o4755 if REAL_KEEPS else 0o755)
+        else:
+            good = good and m == mode
+    elif want == "GuardError":
+        good = isinstance(exc, GuardError) and rb(p) == FM and m == mode
+    else:
+        cls, eno, ctx = want
+        good = (exc is not None and type(exc).__name__ == cls and getattr(exc, "errno", None) == eno and rb(p) == FM
+                and (ctx is None or getattr(exc.__context__, "errno", None) == ctx))
+        r = "%s (context %r)" % (r, exc.__context__ if exc is not None else None)
+    emit(good, "%s UNIT-CLASS (functions replaced in this process) %s (%s, mode now %o)" % (tag, what, r, m))
+
+
+# W56 UNIT-CLASS: the probe's decision table, on given /proc contents. Privileged (the kernel keeps the
+# special bits) ONLY in the initial user namespace (both maps the identity map) with CAP_FSETID
+# (bit 4) in CapEff; every unreadable or malformed input reads as NOT privileged. An id is aliased
+# ONLY outside the initial namespace and only when it equals the overflow id (65534 when the file
+# is unreadable or malformed). Control needle: the real probe on this host returns a bool.
+INIT = "         0          0 4294967295\n"
+rows = (
+    ("keeps", dict(capeff="0000000000000010"), True),
+    ("keeps", dict(uid_map=INIT, gid_map=INIT, capeff="000001ffffffffff"), True),
+    ("keeps", dict(capeff="0000000000000008"), False),
+    ("keeps", dict(capeff="00000000000000ef"), False),
+    ("keeps", dict(gid_map=NS, capeff="0000000000000010"), False),
+    ("keeps", dict(uid_map=NS, capeff="0000000000000010"), False),
+    ("keeps", dict(uid_map=None, capeff="0000000000000010"), False),
+    ("keeps", dict(gid_map=None, capeff="0000000000000010"), False),
+    ("keeps", dict(uid_map="0 0 4294967295 extra", capeff="0000000000000010"), False),
+    ("keeps", dict(capeff=None), False),
+    ("keeps", dict(capeff="zz"), False),
+    ("alias", dict(uid_map=NS, gid_map=NS), (65534, True)),
+    ("alias", dict(uid_map=NS, gid_map=NS), (65533, False)),
+    ("alias", dict(uid_map=NS, gid_map=NS, overflowgid="123"), (123, True)),
+    ("alias", dict(uid_map=NS, gid_map=NS, overflowgid="123"), (65534, False)),
+    ("alias", dict(uid_map=NS, gid_map=NS, overflowgid=None), (65534, True)),
+    ("alias", dict(uid_map=NS, gid_map=NS, overflowgid="x"), (65534, True)),
+    ("alias", dict(), (65534, False)),
+    ("alias", dict(gid_map=NS), (65534, True)),
+    ("ualias", dict(uid_map=NS, gid_map=NS, overflowuid="77", overflowgid="88"), (77, True)),
+    ("ualias", dict(uid_map=NS, gid_map=NS, overflowuid="77", overflowgid="88"), (88, False)),
+)
+bad_rows = []
+saved = pf._read_proc
+try:
+    for i, (kind, kw, expect_v) in enumerate(rows):
+        pf._read_proc = proc_reader(**kw)
+        if kind == "keeps":
+            got = pf._kernel_keeps_special_bits()
+            ok_ = got is expect_v
+        else:
+            value, want_b = expect_v
+            got = pf._aliased_id(value, "uid" if kind == "ualias" else "gid")
+            ok_ = got is want_b
+        if not ok_:
+            bad_rows.append("row %d %s %s -> %r" % (i, kind, kw, got))
+finally:
+    pf._read_proc = saved
+real = pf._kernel_keeps_special_bits()
+none_read = pf._read_proc(os.path.join(work, "no-such-file"))
+self_read = pf._read_proc("/proc/self/status")
+emit(not bad_rows and isinstance(real, bool) and none_read is None and "CapEff:" in (self_read or ""),
+     "W56 UNIT-CLASS probe decision table: %d rows (privileged only in the initial namespace with CAP_FSETID;"
+     " overflow aliasing only outside it); real probe here %r; unreadable file None%s"
+     % (len(rows), real, (" | " + " | ".join(bad_rows)) if bad_rows else ""))
 PY
 
 # A library battery that stops early (a traceback) would drop every later check silently, so its
@@ -1587,6 +1819,168 @@ lib_run() {
     if [[ $rc -eq 0 ]]; then echo "PASS  WEND library battery ran to its end"
     else echo "FAIL  WEND library battery stopped early (exit $rc): the checks after the last line above did not run"; fi
 }
+
+# ---- live battery: real files of other users, real user namespaces (W55; §11.4.289) ---------
+# `podman unshare` gives this (unprivileged) user a user namespace with a subordinate id range, so
+# the test can make, as real files on the real kernel, what the writer must refuse or keep: a file
+# of another user with set-user-ID or set-group-ID, a set-group-ID file of a group the writer is not
+# in, file capabilities, and a root (euid 0) WITHOUT CAP_FSETID in the initial namespace. Nested
+# `unshare --user` namespaces make an owner or group the namespace does not map (it reads as the
+# overflow id 65534). Each case has a control needle: the same identity writes the same bytes with
+# a bare os.write, and the kernel must clear the bit (or the capability) - this proves the case
+# reaches the condition the writer must handle. The base is under /tmp (FMW_LIVE_BASE): the
+# namespace's other users must traverse it, and the session scratch directories are 0700.
+cat > "$SANDBOX/live_case.py" <<'PY'
+# live_case.py MODULE TARGET plain|writer: one line "r=... mode=.... changed=0|1 cap=0|1|?"
+import importlib.util, os, stat, sys
+mod, p, how = sys.argv[1:4]
+old = open(p, "rb").read()
+new = old.replace(b"# T\n", b"# T\n**Revision:** 1\n", 1)
+try:
+    if how == "plain":
+        fd = os.open(p, os.O_WRONLY)
+        os.write(fd, new)
+        os.close(fd)
+    else:
+        spec = importlib.util.spec_from_file_location("pf", mod)
+        pf = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pf)
+        pf.commit_bytes(p, old, new)
+    r = "WROTE"
+except Exception as exc:
+    r = "GUARD" if type(exc).__name__ == "GuardError" else "ERR:%s" % type(exc).__name__
+try:
+    cap = "1" if "security.capability" in os.listxattr(p) else "0"
+except OSError:
+    cap = "?"
+print("r=%s mode=%04o changed=%d cap=%s" % (r, stat.S_IMODE(os.stat(p).st_mode), open(p, "rb").read() != old, cap))
+PY
+cat > "$SANDBOX/live.sh" <<'SH'
+# live.sh RUN: run as root of `podman unshare`. RUN holds pf.py and live_case.py (both 0644).
+set -u
+RUN="${1:?}"
+mk() { # mk NAME OWNER GROUP MODE [link] [cap]
+    local f="$RUN/$1"
+    printf -- '---\nname: x\n---\n# T\n\nbody\n' > "$f" && chown "$2:$3" "$f" && chmod "$4" "$f" || return 1
+    if [[ "${5:-}" == link ]]; then ln "$f" "$f.link" || return 1; fi
+    if [[ "${6:-}" == cap ]]; then setcap cap_net_raw+p "$f" 2>/dev/null || return 1; fi
+    return 0
+}
+# case_ TAG OWNER GROUP MODE LINK CAP RUNNER... : the RUNNER words (real executables only) are put in
+# front of the python3 command; the control (a bare os.write) and the writer each get a fresh file.
+case_() {
+    local tag="$1" o="$2" g="$3" m="$4" l="$5" c="$6"; shift 6
+    if ! mk "$tag.ctl" "$o" "$g" "$m" "$l" "$c" || ! mk "$tag" "$o" "$g" "$m" "$l" "$c"; then
+        echo "$tag setup FAILED"; return; fi
+    echo "$tag ctl $("$@" python3 -I "$RUN/live_case.py" "$RUN/pf.py" "$RUN/$tag.ctl" plain 2>&1 | tail -1)"
+    echo "$tag writer $("$@" python3 -I "$RUN/live_case.py" "$RUN/pf.py" "$RUN/$tag" writer 2>&1 | tail -1)"
+}
+U2=(setpriv --reuid=2 --regid=2 --clear-groups --)
+U2G7=(setpriv --reuid=2 --regid=2 --groups=7 --)
+NROOT=(unshare --user --map-root-user --)
+NCUR=(unshare --user --map-current-user --)
+echo "UIDMAP $(tr -s ' \n' ' ' < /proc/self/uid_map)"
+if unshare --user --map-root-user -- true 2>/dev/null; then echo "NESTED ok"; else echo "NESTED fail"; fi
+case_ a 1 1 4777 - -     "${U2[@]}"
+case_ b 2 5 2666 - -     "${U2[@]}"
+case_ c 1 7 2770 - -     "${U2G7[@]}"
+case_ d 1 7 0664 - -     "${U2G7[@]}"
+case_ e 0 0 0644 link cap env --
+case_ f 0 0 4755 link -  env --
+case_ g 0 0 2775 link -  env --
+case_ h 1 1 4777 - -     "${NROOT[@]}"
+case_ i 2 9 2664 - -     "${U2G7[@]}" "${NCUR[@]}"
+case_ j 1 1 4755 link -  env --
+case_ k 1 1 4777 - -     setpriv --reuid=65534 --regid=65534 --clear-groups -- "${NCUR[@]}"
+SH
+cat > "$SANDBOX/live_judge.py" <<'PY'
+# live_judge.py < live.sh output: PASS/FAIL/SKIP lines W55a..W55k (see the table below).
+import sys
+CASES = {  # tag: (writer result, writer mode, changed, cap, needle: ctl mode or "cap0", what)
+    "a": ("GUARD", "4777", "0", None, "0777", "another user's 4777 file, writer uid 2: refused, bit kept"),
+    "b": ("GUARD", "2666", "0", None, "0666", "own 2666 file of a group the writer is not in: refused, bit kept"),
+    "c": ("GUARD", "2770", "0", None, "0770", "another user's 2770 file, writer in its group: refused, bit kept"),
+    "d": ("WROTE", "0664", "1", None, None, "another user's 0664 file (no special bit), writer in its group: written"),
+    "e": ("GUARD", "0644", "0", "1", "cap0", "hard-linked file with file capabilities, namespace root: refused, kept"),
+    "f": ("WROTE", "4755", "1", None, "0755", "namespace root (no initial-namespace CAP_FSETID), own hard-linked"
+          " 4755: written, set-user-ID set back"),
+    "g": ("WROTE", "2775", "1", None, "0775", "namespace root, own hard-linked 2775: written, set-group-ID set back"),
+    "h": ("GUARD", "4777", "0", None, "0777", "nested namespace root, 4777 file of an UNMAPPED owner: refused, bit"
+          " kept"),
+    "i": ("GUARD", "2664", "0", None, "0664", "nested namespace, own 2664 file whose group and the writer's group"
+          " both read as the overflow gid: refused, bit kept"),
+    "j": ("GUARD", "4755", "0", None, "0755", "(stated limit) namespace root, another mapped user's hard-linked 4755"
+          " file: refused (namespace capabilities are not trusted)"),
+    "k": ("GUARD", "4777", "0", None, "0777", "nested namespace, writer uid 65534 = the overflow uid, 4777 file of an"
+          " unmapped owner (also reads 65534): refused, bit kept"),
+}
+lines = sys.stdin.read().splitlines()
+got = {}
+nested = None
+for line in lines:
+    parts = line.split(None, 2)
+    if parts[:1] == ["NESTED"]:
+        nested = parts[1] == "ok"
+    elif len(parts) == 3 and parts[0] in CASES:
+        kv = dict(x.split("=", 1) for x in parts[2].split() if "=" in x)
+        got.setdefault(parts[0], {})[parts[1]] = kv if kv else {"raw": parts[2]}
+for tag, (res, mode, changed, cap, needle, what) in sorted(CASES.items()):
+    cid = "W55" + tag
+    g = got.get(tag, {})
+    if tag in ("h", "i", "k") and nested is False:
+        print("SKIP  %s %s: a nested user namespace cannot be made here" % (cid, what))
+        continue
+    if "setup" in g:
+        if tag == "e":
+            print("SKIP  %s %s: setcap refused in this namespace" % (cid, what))
+        else:
+            print("FAIL  %s %s: setup failed (%s)" % (cid, what, g))
+        continue
+    w, c = g.get("writer", {}), g.get("ctl", {})
+    if needle is None:
+        pre = True
+    elif needle == "cap0":
+        pre = c.get("cap") == "0" and c.get("r") == "WROTE"
+    else:
+        pre = c.get("mode") == needle and c.get("r") == "WROTE"
+    if not pre:
+        print("FAIL  %s precondition not reached: the plain write did not clear the bit/capability (ctl %s)"
+              % (cid, c or "missing"))
+        continue
+    good = w.get("r") == res and w.get("mode") == mode and w.get("changed") == changed and (cap is None or w.get("cap") == cap)
+    print("%s  %s LIVE %s (writer %s; ctl %s)" % ("PASS" if good else "FAIL", cid, what, w or "missing", c or "-"))
+PY
+
+LIVE_SKIP=""; LIVE_ROOT=""
+live_probe() {
+    local t
+    for t in podman setpriv unshare setcap timeout; do
+        command -v "$t" >/dev/null 2>&1 || { LIVE_SKIP="$t not installed"; return; }
+    done
+    LIVE_ROOT="$(mktemp -d "${FMW_LIVE_BASE:-/tmp}/fm-writer-live.XXXXXX")" || { LIVE_SKIP="no live base directory"; LIVE_ROOT=""; return; }
+    chmod 0711 -- "$LIVE_ROOT"
+    if ! timeout 120 podman unshare true >/dev/null 2>&1; then LIVE_SKIP="podman unshare refused here (no user namespace)"; fi
+}
+live_cleanup() {
+    [[ -n "$LIVE_ROOT" ]] || return 0
+    case "$LIVE_ROOT" in
+        "${FMW_LIVE_BASE:-/tmp}"/fm-writer-live.?*) rm -rf -- "${LIVE_ROOT:?}" ;;
+        *) echo "WARN: refusing to remove unexpected path: $LIVE_ROOT" >&2 ;;
+    esac
+}
+live_run() { # live_run TOOLDIR
+    local run out
+    if [[ -n "$LIVE_SKIP" ]]; then
+        printf 'SKIP  W55 live battery (real files of other users, real user namespaces): %s\n' "$LIVE_SKIP"; return
+    fi
+    run="$LIVE_ROOT/r.$RANDOM.$RANDOM"
+    mkdir -m 0755 -- "$run" && cp -- "$1/pi_frontmatter.py" "$run/pf.py" && cp -- "$SANDBOX/live_case.py" "$run/live_case.py" \
+        && chmod 0644 -- "$run/pf.py" "$run/live_case.py" || { echo "FAIL  W55 live battery: run directory not made"; return; }
+    out="$(timeout 300 podman unshare bash "$SANDBOX/live.sh" "$run" 2>&1)"
+    python3 "$SANDBOX/live_judge.py" <<<"$out"
+    case "$run" in "$LIVE_ROOT"/r.?*) rm -rf -- "${run:?}" ;; esac
+}
+live_probe
 
 # ---- tool battery ---------------------------------------------------------------------------
 cat > "$SANDBOX/mk.py" <<'PY'
@@ -1815,7 +2209,17 @@ tool_run() {
     else echo "FAIL  T11 bump through a symlink: rc=$rc ($(head -c 300 <<<"$out"))"; fi
 }
 
-run_all() { lib_run "$1"; tool_run "$1"; }
+# run_all TOOLDIR: every battery, each run with its OWN TMPDIR inside the sandbox (review round 5,
+# F8: a mutant that makes its temp file in TMPDIR, killed before it cleans up, left one outside the
+# sandbox). WTMP: no writer temp file is left in that TMPDIR.
+run_all() {
+    local wt="$SANDBOX/tmp.$RANDOM.$RANDOM" left
+    mkdir -p -- "$wt"
+    TMPDIR="$wt" lib_run "$1"; TMPDIR="$wt" tool_run "$1"; live_run "$1"
+    left="$(find "$wt" -maxdepth 1 -name '.pi_frontmatter.*' -printf '%f ' 2>/dev/null)"
+    if [[ -z "$left" ]]; then echo "PASS  WTMP no writer temp file left in the batteries' TMPDIR"
+    else echo "FAIL  WTMP writer temp files left in the batteries' TMPDIR: $left"; fi
+}
 
 tally() { # tally PREFIX <<< output
     local line
@@ -1828,7 +2232,7 @@ tally() { # tally PREFIX <<< output
     done
 }
 
-tally "" <<<"$(run_all "$TOOLDIR")"
+if [[ $MUTANTS -ne 2 ]]; then tally "" <<<"$(run_all "$TOOLDIR")"; fi
 
 # ---- paired mutations (§1.1) ------------------------------------------------------------------
 mutate() { # mutate SRC OUT OLD NEW [all]
@@ -1857,35 +2261,154 @@ expect() { EXPECT="$1"; EQUIV=""; }
 # equivalent REASON: the NEXT kill_mutant is recorded as an equivalent (or untestable here) mutant;
 # it must NOT be killed (a kill means the recorded reason is wrong and is reported as FAIL).
 equivalent() { EQUIV="$1"; EXPECT=""; }
+# The driver is ENVIRONMENT-PROOF (review round 5, item 7): mutants run in batches of BATCH, and an
+# unmutated copy (the control) runs before and after each batch in the same environment. A kill
+# counts only when the killing check PASSED in both controls; a check that did not pass unmutated
+# says nothing about the mutant (UNTESTED). A closing control that fails voids its batch: a FAIL
+# line, and every mutant of the batch is UNTESTED. The opening control of a batch is the closing
+# control of the one before (the identity control for the first).
+BATCH="${FMW_MUTANT_BATCH:-12}"; QN=0; BATCH_NO=0; CTL_OPEN=""
+Q_NAME=(); Q_FILE=(); Q_OLD=(); Q_NEW=(); Q_MODE=(); Q_WANT=(); Q_EQV=(); M_OLDS=()
 kill_mutant() { # kill_mutant NAME FILE OLD NEW [all]   (preceded by expect IDS or equivalent REASON)
-    local name="$1" file="$2" old="$3" new="$4" mode="${5:-}" md="$SANDBOX/mut.$RANDOM.$RANDOM" out want="$EXPECT" eqv="$EQUIV" ids hit ran skipped
+    local want="$EXPECT" eqv="$EQUIV"
     EXPECT=""; EQUIV=""
     if [[ -z "$want" && -z "$eqv" ]]; then
-        UNBUILT=$((UNBUILT+1)); bad "X mutant has no 'expect IDS' or 'equivalent REASON' line before it: $name"; return
+        UNBUILT=$((UNBUILT+1)); bad "X mutant has no 'expect IDS' or 'equivalent REASON' line before it: $1"; return
     fi
-    copy_tools "$md"
-    if ! mutate "$TOOLDIR/$file" "$md/$file" "$old" "$new" $mode 2>"$SANDBOX/mut.err"; then
-        UNBUILT=$((UNBUILT+1)); bad "X mutant could not be built: $name ($(cat "$SANDBOX/mut.err"))"; return
+    [[ "$2" == "$M" ]] && M_OLDS+=("$3")
+    Q_NAME[QN]="$1"; Q_FILE[QN]="$2"; Q_OLD[QN]="$3"; Q_NEW[QN]="$4"; Q_MODE[QN]="${5:-}"; Q_WANT[QN]="$want"; Q_EQV[QN]="$eqv"
+    QN=$((QN+1))
+    if [[ $QN -ge $BATCH ]]; then flush_batch; fi
+}
+passed_in() { # passed_in OUTPUT ID: the check ID printed PASS in OUTPUT
+    awk -v id="$2" '$1=="PASS" && $2==id {f=1} END {exit !f}' <<<"$1"
+}
+flush_batch() {
+    local i md out ids hit ran skipped name want eqv envfail cand ctl_close void="" outs=()
+    [[ $QN -gt 0 ]] || return 0
+    BATCH_NO=$((BATCH_NO+1))
+    for ((i = 0; i < QN; i++)); do
+        md="$SANDBOX/mut.$RANDOM.$RANDOM"; copy_tools "$md"
+        if ! mutate "$TOOLDIR/${Q_FILE[i]}" "$md/${Q_FILE[i]}" "${Q_OLD[i]}" "${Q_NEW[i]}" ${Q_MODE[i]} 2>"$SANDBOX/mut.err"; then
+            outs[i]="UNBUILT $(cat "$SANDBOX/mut.err")"
+        else
+            outs[i]="$(run_all "$md" 2>&1)"
+        fi
+    done
+    ctl_close="$(run_all "$IDC" 2>&1)"
+    if grep -q '^FAIL' <<<"$ctl_close" || ! grep -q '^PASS  WEND ' <<<"$ctl_close"; then
+        void="$(grep -m 3 '^FAIL' <<<"$ctl_close" | tr '\n' ' ')"
+        bad "X batch $BATCH_NO voided: its closing control (unmutated copy) failed (${void:-no WEND}); its $QN mutants are UNTESTED"
     fi
-    out="$(run_all "$md" 2>&1)"
-    ids="$(awk '$1=="FAIL"{print $2}' <<<"$out" | sort -u | tr '\n' ' ')"
-    if [[ -n "$eqv" ]]; then
-        if [[ -z "$ids" ]]; then RECORDED=$((RECORDED+1)); ok "X mutant recorded as equivalent, survives as stated: $name ($eqv)"
-        else bad "X mutant recorded as equivalent was KILLED (failing: $ids): the recorded reason is wrong: $name"; fi
-        return
-    fi
-    hit="$(awk -v re="^($want)\$" '$1=="FAIL" && $2 ~ re {print; exit}' <<<"$out")"
-    # A killer that printed SKIP (and no expected id printed PASS or FAIL) did not run here: the
-    # mutant is UNTESTED, never counted as killed and never as survived (review round 3, F11).
-    ran="$(awk -v re="^($want)\$" '($1=="PASS" || $1=="FAIL") && $2 ~ re {print; exit}' <<<"$out")"
-    skipped="$(awk -v re="^($want)\$" '$1=="SKIP" && $2 ~ re {print; exit}' <<<"$out")"
-    if [[ -n "$hit" ]]; then KILLED=$((KILLED+1)); ok "X mutant killed: $name [by ${hit#FAIL  }]"
-    elif [[ -z "$ran" && -n "$skipped" ]]; then UNTESTED=$((UNTESTED+1)); skip "X mutant UNTESTED (killer skipped): $name [${skipped#SKIP  }]"
-    elif [[ -z "$ran" ]]; then SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; the killer printed nothing: it did not run; failed only: ${ids:-none}): $name"
-    elif [[ -n "$ids" ]]; then SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; failed only: $ids): $name"
-    else SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; no check failed): $name"; fi
+    for ((i = 0; i < QN; i++)); do
+        name="${Q_NAME[i]}"; want="${Q_WANT[i]}"; eqv="${Q_EQV[i]}"; out="${outs[i]}"
+        if [[ "$out" == UNBUILT* ]]; then UNBUILT=$((UNBUILT+1)); bad "X mutant could not be built: $name (${out#UNBUILT })"; continue; fi
+        if [[ -n "$void" ]]; then UNTESTED=$((UNTESTED+1)); skip "X mutant UNTESTED (batch $BATCH_NO voided): $name"; continue; fi
+        # ids that failed under the mutant AND passed in both controls: only these are the mutant's effect
+        ids=""; envfail=""
+        for cand in $(awk '$1=="FAIL"{print $2}' <<<"$out" | sort -u); do
+            if passed_in "$CTL_OPEN" "$cand" && passed_in "$ctl_close" "$cand"; then ids+="$cand "; else envfail+="$cand "; fi
+        done
+        if [[ -n "$eqv" ]]; then
+            if [[ -z "$ids" ]]; then RECORDED=$((RECORDED+1)); ok "X mutant recorded as equivalent, survives as stated: $name ($eqv)${envfail:+ [not counted, not PASS in a control: $envfail]}"
+            else bad "X mutant recorded as equivalent was KILLED (failing: $ids): the recorded reason is wrong: $name"; fi
+            continue
+        fi
+        hit=""
+        for cand in $ids; do
+            if [[ "$cand" =~ ^($want)$ ]]; then hit="$(awk -v id="$cand" '$1=="FAIL" && $2==id {print; exit}' <<<"$out")"; break; fi
+        done
+        # A killer that printed SKIP (and no expected id printed PASS or FAIL) did not run here: the
+        # mutant is UNTESTED, never counted as killed and never as survived (review round 3, F11).
+        ran="$(awk -v re="^($want)\$" '($1=="PASS" || $1=="FAIL") && $2 ~ re {print; exit}' <<<"$out")"
+        skipped="$(awk -v re="^($want)\$" '$1=="SKIP" && $2 ~ re {print; exit}' <<<"$out")"
+        if [[ -n "$hit" ]]; then KILLED=$((KILLED+1)); ok "X mutant killed: $name [by ${hit#FAIL  }]"
+        elif [[ -n "$(for cand in $envfail; do [[ "$cand" =~ ^($want)$ ]] && echo y; done)" ]]; then
+            UNTESTED=$((UNTESTED+1)); skip "X mutant UNTESTED (its killer failed, but did not PASS in both controls of batch $BATCH_NO: $envfail): $name"
+        elif [[ -z "$ran" && -n "$skipped" ]]; then UNTESTED=$((UNTESTED+1)); skip "X mutant UNTESTED (killer skipped): $name [${skipped#SKIP  }]"
+        elif [[ -z "$ran" ]]; then SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; the killer printed nothing: it did not run; failed only: ${ids:-none}): $name"
+        elif [[ -n "$ids" ]]; then SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; failed only: $ids): $name"
+        else SURVIVED=$((SURVIVED+1)); bad "X mutant SURVIVED (expected FAIL of $want; no check failed): $name"; fi
+    done
+    CTL_OPEN="$ctl_close"
+    if [[ -z "$void" ]]; then ok "X batch $BATCH_NO: $QN mutants between two passing controls"; fi
+    QN=0; Q_NAME=(); Q_FILE=(); Q_OLD=(); Q_NEW=(); Q_MODE=(); Q_WANT=(); Q_EQV=()
 }
 
+# Census (review round 5, item 7, §11.4.201(7)(b), §11.4.273): every statement of the writer's
+# functions (from _read_bytes up to _main) must lie inside the OLD text of at least one mutant, or be
+# listed in the census exemptions with its reason. Control needles: a synthetic function added to
+# the source must come out uncovered, and a statement known to be mutated (C43) must come out
+# covered; an exemption that matches no statement is stale and FAILs.
+census() {
+    local olds="$SANDBOX/census.olds" o
+    : > "$olds"
+    for o in "${M_OLDS[@]}"; do printf '%s\0' "$o" >> "$olds"; done
+    python3 - "$TOOLDIR/$M" "$olds" "$SCRIPT_DIR/test_pi_frontmatter_writer.census" <<'PY'
+import ast, sys
+src_path, olds_path, ex_path = sys.argv[1:4]
+real = open(src_path, encoding="utf-8").read()
+olds = [o for o in open(olds_path, encoding="utf-8").read().split("\0") if o]
+ex = {}
+for line in open(ex_path, encoding="utf-8").read().splitlines():
+    if line.strip() and not line.startswith("#"):
+        key, _, why = line.partition("\t#")
+        func, _, text = key.partition(": ")
+        ex[(func.strip(), text.strip())] = why.strip()
+NEEDLE = "def _census_needle():\n    census_needle_value = 1\n    return census_needle_value\n\n\n"
+
+
+def uncovered(src):
+    tree = ast.parse(src)
+    names = [n.name for n in tree.body if isinstance(n, ast.FunctionDef)]
+    start, stop = names.index("_read_bytes"), names.index("_main")
+    spans = []
+    for o in olds:
+        i = src.find(o)
+        while i >= 0:
+            a = src.count("\n", 0, i) + 1
+            spans.append((a, a + o.count("\n")))
+            i = src.find(o, i + 1)
+    lines = src.splitlines()
+    out, every = [], []
+    for f in tree.body:
+        if not isinstance(f, ast.FunctionDef) or f.name not in names[start:stop]:
+            continue
+        for node in ast.walk(f):
+            if not isinstance(node, ast.stmt) or node is f:
+                continue
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                continue
+            item = (f.name, lines[node.lineno - 1].strip())
+            every.append(item)
+            if not any(a <= node.lineno <= b for a, b in spans):
+                out.append(item)
+    return sorted(set(out)), set(every)
+
+
+unc, every = uncovered(real)
+needled, _ = uncovered(real.replace("def _main", NEEDLE + "def _main", 1))
+needle_ok = ("_census_needle", "census_needle_value = 1") in needled
+known_ok = ("_special_bits_lost", "lost = mode & stat.S_ISUID") in every and \
+    ("_special_bits_lost", "lost = mode & stat.S_ISUID") not in unc
+open_ = [u for u in unc if u not in ex]
+stale = [k for k in ex if k not in every]
+covered = len(every) - len(unc)
+good = needle_ok and known_ok and not open_ and not stale
+print("%s  XCENSUS writer statements: %d, inside a mutant's OLD text %d, exempted with a reason %d, uncovered and not"
+      " exempted %d, stale exemptions %d; needles: synthetic function uncovered %s, C43 line covered %s%s"
+      % ("PASS" if good else "FAIL", len(every), covered, len(unc) - len(open_), len(open_), len(stale), needle_ok,
+         known_ok, "".join(" | uncovered %s: %s" % u for u in open_) + "".join(" | stale %s: %s" % k for k in stale)))
+PY
+}
+
+if [[ $MUTANTS -eq 2 ]]; then  # --census-only: the census alone (no battery, no mutant is run)
+    M=pi_frontmatter.py; B=backfill_md_metadata.py; SC=doc_header_scaffold.py; BU=doc_revision_bump.sh
+    flush_batch() { QN=0; Q_NAME=(); Q_FILE=(); Q_OLD=(); Q_NEW=(); Q_MODE=(); Q_WANT=(); Q_EQV=(); }
+    # shellcheck disable=SC1090
+    source "$SCRIPT_DIR/test_pi_frontmatter_writer.mutants"
+    tally "" <<<"$(census)"
+fi
 if [[ $MUTANTS -eq 1 ]]; then
     M=pi_frontmatter.py; B=backfill_md_metadata.py; SC=doc_header_scaffold.py; BU=doc_revision_bump.sh
     # Identity control (§1.1): an UNMUTATED copy, made exactly as each mutant's copy is, must pass
@@ -1898,8 +2421,11 @@ if [[ $MUTANTS -eq 1 ]]; then
         bad "X identity control: an unmutated copy fails the batteries; no mutant is counted ($(grep -m 3 '^FAIL' <<<"$idc_out" | tr '\n' ' '))"
     else
         ok "X identity control: an unmutated copy passes every battery (mutant kills count)"
+        CTL_OPEN="$idc_out"
         # shellcheck disable=SC1090
         source "$SCRIPT_DIR/test_pi_frontmatter_writer.mutants"
+        flush_batch
+        tally "" <<<"$(census)"
     fi
     printf 'mutants: killed %d  survived %d  unbuilt %d  recorded-equivalent %d  untested %d\n' "$KILLED" "$SURVIVED" "$UNBUILT" "$RECORDED" "$UNTESTED"
 fi

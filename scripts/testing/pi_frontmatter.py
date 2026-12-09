@@ -384,15 +384,81 @@ def _copy_metadata(src_st, src, fd):
         os.close(sfd)
 
 
+_CAP_FSETID = 4  # linux/capability.h
+_FULL_ID_MAP = ["0", "0", "4294967295"]  # /proc/self/uid_map of the initial user namespace
+
+
+def _read_proc(path):
+    """The text of a /proc or /proc/sys file, or None when it cannot be read. The one place the
+    writer reads its process identity from; the unit-class checks (W53j..W53l, W56) replace it."""
+    try:
+        with open(path, encoding="ascii") as fh:
+            return fh.read()
+    except (OSError, ValueError):
+        return None
+
+
+def _in_init_userns():
+    """True only when BOTH /proc/self/uid_map and gid_map are the identity map of every id (the
+    initial user namespace). Unreadable or any other map: False (inside a user namespace an id
+    the namespace does not map shows as the overflow id, and a capability is not an
+    init-namespace capability)."""
+    for name in ("uid_map", "gid_map"):
+        text = _read_proc("/proc/self/" + name)
+        if text is None or text.split() != _FULL_ID_MAP:
+            return False
+    return True
+
+
+def _kernel_keeps_special_bits():
+    """Whether a write by this process leaves set-user-ID and set-group-ID in place: the kernel
+    keeps them only for a caller with CAP_FSETID in the INITIAL user namespace (capable() in
+    file_remove_privs). Euid 0 is not enough: the root of a user namespace (a rootless container)
+    has no init-namespace capability, and the kernel clears the bits for it as for any user.
+    Unreadable /proc: False (the bits are treated as cleared, the safe assumption)."""
+    if not _in_init_userns():
+        return False
+    for line in (_read_proc("/proc/self/status") or "").splitlines():
+        if line.startswith("CapEff:"):
+            try:
+                return bool(int(line.split(":", 1)[1].strip(), 16) >> _CAP_FSETID & 1)
+            except ValueError:
+                return False
+    return False
+
+
+def _aliased_id(value, kind):
+    """True when `value` (a file's uid or gid; `kind` is "uid" or "gid") may stand for an id this
+    user namespace does not map: outside the initial namespace every unmapped id reads as the
+    overflow id (/proc/sys/kernel/overflowuid / overflowgid, 65534 when unreadable), so such a
+    file's owner or group cannot be told apart from a mapped id of the same number."""
+    if _in_init_userns():
+        return False
+    text = _read_proc("/proc/sys/kernel/overflow" + kind)
+    try:
+        overflow = int(text) if text is not None else 65534
+    except ValueError:
+        overflow = 65534
+    return value == overflow
+
+
 def _in_group(gid):
-    """Whether this process is in group `gid` (its effective group or a supplementary one)."""
+    """Whether this process is in group `gid` (its effective group or a supplementary one). An
+    overflow gid outside the initial user namespace is never "in": an unmapped file group and an
+    unmapped supplementary group both read as that id (review round 5, F6)."""
+    if _aliased_id(gid, "gid"):
+        return False
     return gid == os.getegid() or gid in os.getgroups()
 
 
 def _special_bits_lost(st):
-    """The special mode bits an unprivileged write to the file `st` makes the kernel clear
-    (file_remove_privs): set-user-ID always; set-group-ID when the group may execute the file or
-    the writer is not in the file's group. A process with CAP_FSETID keeps both (not tested)."""
+    """The special mode bits a write by this process to the file `st` makes the kernel clear
+    (file_remove_privs): none for a caller with CAP_FSETID in the initial user namespace; else
+    set-user-ID always, and set-group-ID when the group may execute the file or the writer is not
+    in the file's group. Conservative inside a user namespace: a namespace capability that would
+    keep set-group-ID of a mapped group is not counted, so such a write may be refused."""
+    if _kernel_keeps_special_bits():
+        return 0
     mode = st.st_mode
     lost = mode & stat.S_ISUID
     if mode & stat.S_ISGID and (mode & stat.S_IXGRP or not _in_group(st.st_gid)):
@@ -400,17 +466,20 @@ def _special_bits_lost(st):
     return lost
 
 
-def _check_in_place_keeps(fd, st):
+def _check_in_place_keeps(fd, st, lost):
     """GuardError (nothing written) when an in-place write would remove something that cannot be
-    put back afterwards: a special mode bit of a file this user may not chmod (another user's
-    file), set-group-ID of a group this user is not in (chmod silently drops it), or file
-    capabilities (the kernel removes security.capability on every write). Called before the byte
-    comparison, so an edit made while it runs is still seen."""
-    lost = _special_bits_lost(st)
-    if lost and os.geteuid() != 0:
+    put back afterwards: a special mode bit (`lost`, from _special_bits_lost) of a file this user
+    may not chmod (another user's file, or one whose owner this user namespace does not map),
+    set-group-ID of a group this user is not in (chmod silently drops it), or file capabilities
+    (the kernel removes security.capability on every write). Called before the byte comparison,
+    so an edit made while it runs is still seen."""
+    if lost:
         if st.st_uid != os.geteuid():
             raise GuardError("an in-place write would clear the set-user-ID/set-group-ID bit of another "
                              "user's file, which cannot be set back; nothing written")
+        if _aliased_id(st.st_uid, "uid"):
+            raise GuardError("an in-place write would clear the set-user-ID/set-group-ID bit of a file whose "
+                             "owner this user namespace does not map, which cannot be set back; nothing written")
         if lost & stat.S_ISGID and not _in_group(st.st_gid):
             raise GuardError("an in-place write would clear set-group-ID, which cannot be set back "
                              "(not in the file's group); nothing written")
@@ -419,14 +488,20 @@ def _check_in_place_keeps(fd, st):
                          "nothing written")
 
 
-def _restore_mode(fd, mode, sync=False):
-    """Set the mode of `fd` back to `mode` when a write cleared a special bit; OSError when it does
-    not read back as `mode`. With `sync`, fsync after a change (the failure path's last step)."""
-    if stat.S_IMODE(os.fstat(fd).st_mode) == mode:
+def _restore_mode(fd, mode, lost, sync=False):
+    """Set back the special bits of `mode` that the write cleared (`lost`) and nothing else: the
+    new mode is the CURRENT mode plus those bits, so a chmod made by someone else during the write
+    keeps its permission bits (review round 5, F2). OSError(EPERM) when they do not read back.
+    With `sync`, fsync after a change (the failure path's last step). A special bit in `lost` that
+    a concurrent chmod removed is set again (the write cleared it too; the two cannot be told
+    apart)."""
+    want = mode & lost
+    current = stat.S_IMODE(os.fstat(fd).st_mode)
+    if current & want == want:
         return
-    os.fchmod(fd, mode)
-    if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
-        raise OSError(errno.EPERM, "the mode %04o could not be set back after the write" % mode)
+    os.fchmod(fd, current | want)
+    if stat.S_IMODE(os.fstat(fd).st_mode) & want != want:
+        raise OSError(errno.EPERM, "the mode %04o could not be set back after the write" % (current | want))
     if sync:
         os.fsync(fd)
 
@@ -441,15 +516,18 @@ def _fsync_dir(directory):
 
 def _write_in_place(target, old_raw, new_raw):
     """Overwrite the target's own inode (keeps hard links, owner, group, ACL, xattrs, inode flags).
-    The kernel clears set-user-ID (and set-group-ID when the group may execute the file) on such a
-    write; the mode is set back after it, before the fsync, and also after a failed write, or the
-    write is refused before it starts when that is not possible (_check_in_place_keeps). Not
-    atomic: on a failed write (any BaseException) it puts the old bytes back and re-raises."""
+    The kernel clears set-user-ID (and set-group-ID when the group may execute the file or the
+    writer is not in its group) on such a write, unless the writer has CAP_FSETID in the initial
+    user namespace; the bits it cleared are set back after the write, before the fsync, and also
+    after a failed write (only those bits: the rest of the current mode is kept), or the write is
+    refused before it starts when that is not possible (_check_in_place_keeps). Not atomic: on a
+    failed write (any BaseException) it puts the old bytes back and re-raises."""
     fd = os.open(target, os.O_RDWR)
     try:
         st = os.fstat(fd)
         mode = stat.S_IMODE(st.st_mode)
-        _check_in_place_keeps(fd, st)
+        lost = _special_bits_lost(st)
+        _check_in_place_keeps(fd, st, lost)
         now = b""
         while True:
             chunk = os.read(fd, 1 << 20)
@@ -462,7 +540,7 @@ def _write_in_place(target, old_raw, new_raw):
             os.lseek(fd, 0, os.SEEK_SET)
             _write_all(fd, new_raw)
             os.ftruncate(fd, len(new_raw))
-            _restore_mode(fd, mode)
+            _restore_mode(fd, mode, lost)
             os.fsync(fd)
         except BaseException:
             os.lseek(fd, 0, os.SEEK_SET)
@@ -471,7 +549,7 @@ def _write_in_place(target, old_raw, new_raw):
             os.fsync(fd)
             raise
         finally:
-            _restore_mode(fd, mode, sync=True)
+            _restore_mode(fd, mode, lost, sync=True)
     finally:
         os.close(fd)
 
@@ -523,10 +601,13 @@ def commit_bytes(path, old_raw, new_raw):
     owner, metadata that cannot be made equal, or no temp file possible beside it) is overwritten
     in place, which keeps the inode and its links, owner, group, attributes and flags but is not
     atomic (a failed write puts the old bytes back). An in-place write makes the kernel clear
-    set-user-ID (and set-group-ID when the group may execute the file); the writer sets the mode
-    back after the write, and refuses BEFORE writing when it could not: another user's file with
-    such a bit, set-group-ID of a group this user is not in, or a file with file capabilities
-    (removed by any write). Each path compares the disk bytes with `old_raw` immediately before it
+    set-user-ID (and set-group-ID when the group may execute the file or the writer is not in its
+    group) unless the writer has CAP_FSETID in the initial user namespace (euid 0 inside a user
+    namespace does not count); the writer sets back the bits it cleared, keeping the rest of the
+    current mode, and refuses BEFORE writing when it could not: another user's file with such a
+    bit, a file whose owner or group the user namespace does not map (it reads as the overflow
+    id), set-group-ID of a group this user is not in, or a file with file capabilities (removed by
+    any write). Each path compares the disk bytes with `old_raw` immediately before it
     writes; an edit made after that comparison is not seen, and a metadata change made after the
     replace path's copy (for example a chmod) is undone by the replace.
     GuardError: refused, nothing written. OSError: the write failed (nothing written, or the old
