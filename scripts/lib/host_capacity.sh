@@ -98,7 +98,7 @@ hc_measure_mem_avail_kb() (
 hc_measure_nproc_limit() (
   _v=$(awk '/^Max processes[ \t]/ && NF >= 4 {print $3; exit}' /proc/self/limits 2>/dev/null)
   # shellcheck disable=SC3045
-  [ -n "$_v" ] || _v=$(ulimit -u 2>/dev/null)
+  [ -n "$_v" ] || _v=$(ulimit -u 2>/dev/null)  # host-limit: derived measurement of RLIMIT_NPROC, not a limit
   case $_v in unlimited) printf 'unlimited\n' ;; *) _hc_isnum "$_v" || return 2; printf '%s\n' "$_v" ;; esac
 )
 # hc_measure_threads_used: threads owned by the real uid (§12.12 census).
@@ -109,7 +109,7 @@ hc_measure_threads_used() (
 )
 # hc_measure_load_x100: 1-minute load average x 100.
 hc_measure_load_x100() (
-  awk '{ printf "%d\n", $1 * 100 }' /proc/loadavg 2>/dev/null | grep -E '^[0-9]+$' || return 2
+  awk '{ printf "%d\n", $1 * 100 }' /proc/loadavg 2>/dev/null | grep -E '^[0-9]+$' || return 2  # host-limit: derived measurement of load
 )
 # hc_measure_disk_free_bytes <path> / hc_measure_disk_total_bytes <path>
 hc_measure_disk_free_bytes()  ( _d=$(df -B1 --output=avail "${1:-.}" 2>/dev/null | tail -n 1 | tr -d ' '); _hc_isnum "$_d" || return 2; printf '%s\n' "$_d"; )
@@ -119,7 +119,7 @@ hc_measure_disk_total_bytes() ( _d=$(df -B1 --output=size  "${1:-.}" 2>/dev/null
 # hc_derive_ceiling_kb <mem_total_kb>                         §12.6 60% ceiling
 hc_derive_ceiling_kb() (
   _hc_isnum "${1-}" || return 2; _t=$(_hc_norm "$1"); [ "$_t" -ge 1 ] || return 2
-  printf '%s\n' $(( _t * 60 / 100 ))
+  printf '%s\n' $(( _t * 60 / 100 ))  # host-limit: constant the §12.6 60% ceiling itself
 )
 # hc_derive_reserve_cores <cores>
 hc_derive_reserve_cores() (

@@ -328,7 +328,12 @@ if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
     # The claim is unchanged and still discriminating: a NON-detached launch would block for the full 12 s.
     t0=$(date +%s%3N); run_safe init; r1=$RC; dt=$(( $(date +%s%3N) - t0 ))
     pidf="$(ls "$P"/.codegraph/index_runs/run_*.pids 2>/dev/null | head -1)"
-    i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
+    # (iv) the wait for the detached child is a host-limit: a fixed 20 s let a 12 s stub outlive it at load 80
+    #     on 16 cores (verify REFUSED on the still-live lock). The bound is the 20 s base scaled by the measured
+    #     load and core count (scripts/lib/host_capacity.sh, x1..x10); HELIX_TIMEOUT_SCALE overrides it.
+    wmax="$( . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/lib/host_capacity.sh" && hc_timeout 20 )" || wmax=20
+    case "$wmax" in ''|*[!0-9]*) wmax=20 ;; esac
+    i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done
     run_safe verify; r2=$RC
     [ "$r1" -eq 0 ] && [ "$dt" -lt $((STUB_SLEEP_MS / 2)) ] && [ -n "$pidf" ] && [ "$r2" -eq 0 ]
     t_check U23 "detached launch returns at once with a pids record; later 'verify' PASSes" $? "r1=$r1 dt_ms=$dt pidf=$pidf r2=$r2 out=$(printf '%s' "$OUT" | tail -3 | tr '\n' ' ')"
@@ -994,8 +999,11 @@ if t_want U66; then setup u66; rich_setup
 fi
 if t_want U67; then setup u67; rich_setup
     rich_pf_host $((4 * GK)) $((3 * GK))
-    [ "$(pf_val min_mem_avail_kb)" = $((2 * GK)) ] && [ "$(pf_val heap_mb)" = 1536 ] && [ "$(pf_val heap_floor_mb)" = 1024 ] && [ "$RC" -eq 0 ]
-    t_check U67 "4 GiB host: floor 2 GiB, heap floor 1024 MiB (25% of MemTotal), heap 1536 (half of available) - PASS" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+    [ "$(pf_val min_mem_avail_kb)" = $((2 * GK)) ] && [ "$(pf_val heap_mb)" = 1536 ] && [ "$(pf_val heap_floor_mb)" = 1024 ] && [ "$RC" -eq 0 ]; r1=$?
+    o1="$OUT"; rich_pf_host $((1 * GK)) $((1 * GK))     # 1 GiB host: 25% = 256 MiB is clamped UP to the 512 MiB lower clamp
+    [ "$(pf_val heap_floor_mb)" = 512 ] && [ "$(pf_val min_mem_avail_kb)" = $((1 * GK)) ]; r2=$?
+    OUT="$o1$OUT"
+    t_check U67 "4 GiB host: floor 2 GiB, heap floor 1024 MiB (25% of MemTotal), heap 1536 (half of available) - PASS; 1 GiB host: heap floor clamped up to 512 MiB, floor 1 GiB" $((r1+r2)) "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
 fi
 if t_want U68; then setup u68; rich_setup
     rich_pf_host $((4 * GK)) $((1 * GK))

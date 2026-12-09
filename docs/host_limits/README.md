@@ -12,8 +12,8 @@ at run time (§12.11, §11.4.6), never a literal tuned to one host.
 ## Instrument
 
 `scripts/host_limits/scan_host_literals.py --tsv docs/host_limits/enumeration.tsv` over every tracked file in
-the owned trees (submodules excluded). Control needles: 9 positive, 3 negative, 0 failed. Corpus: 3145 files,
-2806 hits. Columns: `path:line kind value class code_or_comment direction text`.
+the owned trees (submodules excluded). Control needles: 9 positive, 3 negative, 0 failed. Corpus: 3151 files,
+2829 hits. Columns: `path:line kind value class code_or_comment direction text`.
 
 `direction` is `breaks-on-weaker` (timeouts, sleeps, floors: too tight on a slow or small host),
 `wastes-on-stronger` (job counts, batch sizes: too small on a large host) or `both`.
@@ -22,15 +22,15 @@ the owned trees (submodules excluded). Control needles: 9 positive, 3 negative, 
 
 | Class | Code, production | Code, test | Comment |
 | --- | ---: | ---: | ---: |
-| derived | 6 | 179 | 21 |
-| override (env / flag) | 40 | 58 | — |
-| annotated `host-limit:` | 3 | 0 | — |
-| literal | 546 | 1851 | 94 |
+| derived | 6 | 184 | 22 |
+| override (env / flag) | 40 | 59 | — |
+| annotated `host-limit:` | 6 | 8 | 1 |
+| literal | 552 | 1850 | 101 |
 
-Production literal-in-code by kind: timeout 358, sleep 103, memory 36, load-psi 15 (mostly false positives such as
+Production literal-in-code by kind: timeout 363, sleep 104, memory 36, load-psi 15 (mostly false positives such as
 `*_LOADED=1`), parallelism 13, retry 8, disk 4, batch 4, mem-fraction 3, threads 1, heap 1.
 
-All 2186 distinct literal-in-code keys are in the ratchet baseline `config/host_limits/baseline.tsv`; the gate
+All 2185 distinct literal-in-code keys are in the ratchet baseline `config/host_limits/baseline.tsv`; the gate
 `CM-HOST-LIMITS-DERIVED` (see `docs/scripts/cm_host_limits_derived.md`) fails on any new one.
 
 ## Classification of the reviewed production candidates
@@ -54,7 +54,7 @@ Doc/code mismatch found: the `host_guard.sh` header says "agent cap 30" while th
 
 ## Remaining (by blast radius)
 
-1. ~358 production timeouts and ~103 sleeps are still literal. The helper offers `hc_timeout <base>`; converting them
+1. ~363 production timeouts and ~104 sleeps are still literal. The helper offers `hc_timeout <base>`; converting them
    is mechanical batch work, still owed. Hits in files owned by in-flight vehicles (jev calibration, Pi harness reap,
    live harness and matrices, lumen wait, upstream-fork register, id allocator) were left untouched by instruction.
 2. mermaid job default, baseline_replay floors, sonarqube mem_limit (above).

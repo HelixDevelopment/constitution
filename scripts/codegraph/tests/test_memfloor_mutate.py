@@ -54,7 +54,7 @@ M = [
     ("R21", [('[ "${n:-0}" -eq 0 ] || { FLOOR_BAD="$FLOOR_KEY must be a top-level', 'true || { FLOOR_BAD="$FLOOR_KEY must be a top-level')], "U56", "indented/nested key accepted (S6)"),
     ("R22", [('elif [ -e "$P/$FLOOR_CONV_FILE" ] || [ -L "$P/$FLOOR_CONV_FILE" ]; then', 'elif false; then')], "U59", "convention-path discovery dropped (S9)"),
     ("R23", [('v="${v#"${v%%[!0]*}"}"; [ -n "$v" ] || v=0', ':'), ('FLOOR_KB=$((10#$gib * 1048576));', 'FLOOR_KB=$((gib * 1048576));')], "U53,U61", "octal parsing reintroduced (S1/S2)"),
-    ("R24", [('HEAP_FLOOR_MB=8192', 'HEAP_FLOOR_MB=4096')], "U54", "heap floor halved: derived lower bound shrinks, S3 invariant case catches it"),
+    ("R24", [('HEAP_FLOOR_MAX_MB=8192', 'HEAP_FLOOR_MAX_MB=4096')], "U54", "heap floor halved: derived lower bound shrinks, S3 invariant case catches it"),  # host-limit: test-fixture mutation text
     ("R26", [('elif [ -e "$P/$FLOOR_CONV_FILE" ] || [ -L "$P/$FLOOR_CONV_FILE" ]; then', 'elif [ -e "$P/$FLOOR_CONV_FILE" ]; then')], "U59", "dangling symlink at the convention path silently ignored (round-2 review V02/T-A)"),
     ("R27", [('[ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }', 'FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB";')], "U50", "env == base value relabels the source as env (V04/T-B)"),
     ("R28", [('| grep -c "^$FLOOR_KEY:")"', '| grep -c "^$FLOOR_KEY")"')], "U62", "duplicate-count anchor drops the colon: prefix keys counted as duplicates (V15/T-C)"),

@@ -10,7 +10,7 @@ lib="$here/host_capacity.sh"; test="$here/test_host_capacity.sh"
 sb="$(mktemp -d)"; [ -n "$sb" ] && [ -d "$sb" ] || { echo "no sandbox"; exit 1; }
 trap 'rm -rf "${sb:?}"' EXIT
 muts=(
-  "ceiling 60 -> 90|s#_t \* 60 / 100#_t * 90 / 100#"
+  "ceiling 60 -> 90|s#_t \* 60 / 100#_t * 90 / 100#"  # host-limit: test-fixture mutation text
   "drop cpu reserve|s#_j=\$(( _c - _rc ))#_j=\$(( _c ))#"
   "drop memory bound|s#_j=\$(_hc_min \"\$_j\" \"\$_mb\")#:#"
   "drop thread bound|s#_j=\$(_hc_min \"\$_j\" \"\$_tb\")#:#"

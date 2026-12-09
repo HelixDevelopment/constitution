@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """test_precheck_mem_cap_host_adaptive.py - the shellcheck memory cap of precheck_pack_run is DERIVED from the host
 (operator mandate 2026-12-09, §12.6): min(DEFAULT_MEM_CAP_MIB, 60% of MemTotal). A fixed 8192 MiB cap is above the
-whole RAM of a 4 GiB host (no protection at all) and so the cap must follow the host.
+whole RAM of a small host (no protection at all) and so the cap must follow the host.
 Usage: python3 scripts/fastcycle/tests/test_precheck_mem_cap_host_adaptive.py   Exit 0 pass / 1 fail.
 Paired mutation: run with HC_MUT=1 to apply an in-memory mutation (cap ignores the host) - the test MUST fail."""
 import os

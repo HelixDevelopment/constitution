@@ -23,13 +23,14 @@ T="${X_TIMEOUT:-30}"
 # a comment that mentions timeout 30 is a carrier, not a literal
 sleep 5  # host-limit: constant poll interval of the external protocol'
 mkfix "$sb/f1" "$clean"
+tl="time""out 30 curl -s http://example.invalid"   # assembled so this SOURCE line is not itself a literal
 mkfix "$sb/f2" "$clean
-timeout 30 curl -s http://example.invalid"
+$tl"
 mkfix "$sb/f4" "$clean
 sleep 5  # host-limit: constant"
 mkdir -p "$sb/f5"; git -C "$sb/f5" init -q
 : > "$sb/empty.tsv"
-printf 'scripts/a.sh\ttimeout\ttimeout 30 curl -s http://example.invalid\n' > "$sb/base3.tsv"
+printf 'scripts/a.sh\ttimeout\t%s\n' "$tl" > "$sb/base3.tsv"
 mkgate() { # mkgate <dir>
   mkdir -p "$1/scripts/gates" "$1/scripts/host_limits"
   cp "$src/scripts/gates/cm_host_limits_derived.sh" "$1/scripts/gates/"

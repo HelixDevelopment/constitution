@@ -66,7 +66,6 @@ scripts/codegraph/tests/test_memfloor_mutate.py	memory	("MF4", [('FLOOR_LOWER_KB
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R08", [('FLOOR_LOWER_KB=$((2 * h * 1024))', 'FLOOR_LOWER_KB=$((2 * 1048576))')], "U54", "lower bound 2 GiB"),
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R14", [('FLOOR_DEFAULT_MAX_KB=$((32 * 1048576))', 'FLOOR_DEFAULT_MAX_KB=$((16 * 1048576))')], "U47", "default floor upper clamp halved to 16 GiB"),
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R23", [('v="${v#"${v%%[!0]*}"}"; [ -n "$v" ] || v=0', ':'), ('FLOOR_KB=$((10#$gib * 1048576));', 'FLOOR_KB=$((gib * 1048576));')], "U53,U61", "octal parsing reintroduced (S1/S2)"),
-scripts/codegraph/tests/test_memfloor_mutate.py	heap	("R24", [('HEAP_FLOOR_MB=8192', 'HEAP_FLOOR_MB=4096')], "U54", "heap floor halved: derived lower bound shrinks, S3 invariant case catches it"),
 scripts/codegraph/tests/test_memfloor_mutate.py	mem-fraction	("H01", [('h=$(( t * 25 / 100 / 1024 ))', 'h=$(( t * 50 / 100 / 1024 ))')], "U67", "host-adaptive heap floor fraction 25% -> 50% (2026-12-09)"),
 scripts/codegraph/tests/test_memfloor_mutate.py	mem-fraction	("H02", [('d=$(( t * 50 / 100 ));', 'd=$(( t * 120 / 100 ));')], "U66,U67", "derived default floor fraction 50% -> 120% (above the host: never passable)"),
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("H05", [('[ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"', ':')], "U69", "upper clamp of the default floor removed (1 TiB host demands 512 GiB)"),
@@ -92,7 +91,7 @@ scripts/codegraph/tests/test_unit_safe.sh	sleep	if t_want U16; then setup u16; e
 scripts/codegraph/tests/test_unit_safe.sh	sleep	if t_want U17; then setup u17; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
 scripts/codegraph/tests/test_unit_safe.sh	disk	CG_FAKE_DF_AVAIL=$((200 * 1073741824)) run_safe --wait --tripwire-min-gib 400 init
 scripts/codegraph/tests/test_unit_safe.sh	sleep	if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
-scripts/codegraph/tests/test_unit_safe.sh	sleep	i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
+scripts/codegraph/tests/test_unit_safe.sh	sleep	i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done
 scripts/codegraph/tests/test_unit_safe.sh	sleep	( cd "$cwd" && STUB_PARK=1 STUB_SLEEP_MS=60000 exec node "$W/stub/lib/dist/bin/codegraph.js" "$@" ) >/dev/null 2>&1 &
 scripts/codegraph/tests/test_unit_safe.sh	sleep	flock -n "$P/.codegraph/.helix_index.flock" sleep 30 & fl=$!
 scripts/codegraph/tests/test_unit_safe.sh	memory	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((32 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
