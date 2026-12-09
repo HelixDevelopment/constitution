@@ -1221,7 +1221,33 @@ def stable(r):
 
 # ---------------------------------------------------------------- outer: process lifecycle (bwrap child pid, pidfd, proof of death)
 OUTER_SIGNALS = (signal.SIGTERM, signal.SIGHUP)
+# Bounds of the waits after a kill. MEASURED (docs/qa/pi_live/README.md, "Process lifecycle bounds"): with the overlay upper
+# and work dirs on tmpfs, the namespace's pid 1 is gone and bwrap reaped well under a second after the SIGKILL, also at a
+# load of about 2x the CPU count. With them on a busy disk file system the same kill took MORE than 120 s: the unmount of the
+# overlay syncs the upper file system (sync_filesystem; the dying process sat in D state in wb_wait_for_completion), so no
+# fixed bound is safe there. That is why the temp root must be tmpfs (outer refuses otherwise) and why these are bounds with a
+# wide margin, stretched by the run-queue load factor (wait_bounds), not expected durations.
 INFO_WAIT_S, REAP_WAIT_S, DEATH_WAIT_S = 30.0, 10.0, 15.0
+LOAD_FACTOR_MAX = 8.0
+
+
+def wait_bounds(base_reap=10.0, base_death=15.0):
+    """(reap, death) seconds: the base bounds times the run-queue load per CPU (1-minute load average / CPUs, at least 1,
+    at most LOAD_FACTOR_MAX), so a run on a loaded host waits longer before it reports a process as not reaped or not dead."""
+    try:
+        f = os.getloadavg()[0] / (os.cpu_count() or 1)
+    except OSError:
+        f = LOAD_FACTOR_MAX
+    f = min(LOAD_FACTOR_MAX, max(1.0, f))
+    return base_reap * f, base_death * f
+
+
+def temp_root_fstype(tmp):
+    """The file-system type of the mount the temp root resolves to in this namespace, or None when it cannot be read."""
+    try:
+        return mounts().get(visible_mount_id(str(tmp)), {}).get("fstype")
+    except (OSError, ValueError):
+        return None
 _SIG = {"got": None, "kill": None}
 
 
@@ -1317,6 +1343,8 @@ def pin_child(child, top, rfd, harness):
     to be this run's inner (our uid, pid 1 of a nested pid namespace, a descendant of the started process `top`, a command line
     carrying the inner flag with this run's message fd and naming this harness; the pidfd was taken BEFORE /proc was read and
     shows the process still running after it). Otherwise 'unverified' with the failed checks; the pid is never signalled.
+    The verified process is pid 1 of the namespace: with --as-pid-1 the inner itself; without it, bwrap's own init, whose command
+    line is bwrap's argv and so carries the same flag, fd and harness path. Killing either ends every process of the namespace.
     §11.4.263: only an int > 1 is ever considered."""
     if isinstance(child, bool) or not isinstance(child, int) or child <= 1:
         return None, "unverified", "bwrap's child-pid %r is not a pid > 1" % (child,)
@@ -1358,6 +1386,24 @@ def _killed(L, what):
         L["killed"].append(what)
 
 
+def _kill_started(L):
+    """SIGKILL the started process (bwrap): through its pidfd, or, when no pidfd could be taken, through the Popen handle of
+    this unreaped child of ours (its pid cannot be reused before we reap it; §11.4.263: one pid > 1, never a group)."""
+    if L["proc_pfd"] is not None:
+        ok = _send_kill(L["proc_pfd"])
+    elif L["proc"] is not None and L["proc"].returncode is None and L["proc"].pid > 1:
+        try:
+            L["proc"].send_signal(signal.SIGKILL)
+            ok = True
+        except OSError:
+            ok = False
+    else:
+        ok = False
+    if ok:
+        _killed(L, "started process")
+    return ok
+
+
 def _kill_now(L):
     """SIGKILL the verified sandboxed process through its pidfd: it is pid 1 of its namespace, so the kernel kills every
     process of the namespace (one checked pid, never a process group). Without a verified one: the started process."""
@@ -1382,7 +1428,13 @@ def start_sandbox(L, cmd, env, rfd, harness):
     try:
         full = [cmd[0], "--info-fd", str(info_w)] + cmd[1:]
         proc = subprocess.Popen(full, env=env, pass_fds=(rfd, info_w), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
-        L["proc"], L["proc_pfd"] = proc, os.pidfd_open(proc.pid)
+        L["proc"] = proc
+        try:
+            L["proc_pfd"] = os.pidfd_open(proc.pid)
+        except OSError as e:
+            L["why"] = "no pidfd on the started process (%s)" % e.strerror
+            _kill_started(L)
+            return b""
         os.close(info_w)
         info_w = None
         info, pre = read_bwrap_info(info_r, proc.stdout.fileno(), L["proc_pfd"], INFO_WAIT_S)
@@ -1404,6 +1456,7 @@ def start_sandbox(L, cmd, env, rfd, harness):
 def stop_sandbox(L):
     """Every exit path: SIGKILL the verified sandboxed process if it still runs, reap the started process (SIGKILL through its
     pidfd if it does not end), then PROVE the sandboxed process dead through its pidfd. Sets L['dead']; returns problems."""
+    _SIG["kill"] = None  # disarmed first: the fds below are closed, a later signal must not reach them
     probs, proc = [], L["proc"]
     if L["cstate"] == "verified" and not pidfd_exited(L["cfd"], 0) and _send_kill(L["cfd"]):
         _killed(L, "sandboxed process")
@@ -1411,8 +1464,7 @@ def stop_sandbox(L):
         try:
             proc.wait(timeout=REAP_WAIT_S)
         except subprocess.TimeoutExpired:
-            if _send_kill(L["proc_pfd"]):
-                _killed(L, "started process")
+            _kill_started(L)
             try:
                 proc.wait(timeout=REAP_WAIT_S)
             except subprocess.TimeoutExpired:
@@ -1445,6 +1497,14 @@ def outer(a, argv):
     tmp = pathlib.Path(os.path.realpath(tempfile.gettempdir()))
     if _anc_or_eq(pathlib.Path(os.path.realpath(REAL_HOME)), tmp):
         print("no sandbox: the temp root %s is inside the home directory; nothing created" % tmp, file=sys.stderr); return 2
+    fs = temp_root_fstype(tmp)
+    if fs != "tmpfs":
+        print("no sandbox: the temp root %s is on %s, not tmpfs: the sandbox's overlay upper dirs live there, and on a disk file "
+              "system the overlay's unmount syncs that whole file system, so a killed sandbox is not proven dead in any fixed bound "
+              "(measured: more than 120 s); nothing created (set TMPDIR to a tmpfs, e.g. /dev/shm)" % (tmp, fs or "an unreadable mount"),
+              file=sys.stderr); return 2
+    global REAP_WAIT_S, DEATH_WAIT_S
+    REAP_WAIT_S, DEATH_WAIT_S = wait_bounds()
     out, why = check_out(a.out)
     why = why or out_fresh(out)
     if why:

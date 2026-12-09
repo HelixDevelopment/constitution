@@ -12,17 +12,27 @@ Groups: R* = the mutants of the first independent review of this matrix (adopted
 harness); RV* = the mutants of the first independent review of the rebuilt harness (adopted verbatim: same anchor, same
 replacement); A*..G* = the author's earlier mutants (ported); O* = author mutants of the rebuilt sandbox mechanisms; O2* = author
 mutants of the process lifecycle (bwrap's child pid, pidfd kill, proof of death, signals), the namespace proof, the PI_* value
-allowlist, the tagged helper result and the iteration rules (one per new mechanism).
-usage: test_pi_live_matrix_mutations.py [--only NAME ...] [--workers N] [--list]
+allowlist, the tagged helper result and the iteration rules (one per new mechanism); RW* = the mutants of the second independent
+review of the rebuilt harness (adopted verbatim: same anchor, same replacement); O3* = author mutants of the round-3 fixes (tmpfs
+temp root, adaptive bounds, pidfd_open failure, disarm after stop); K* = DERIVED, one per branch atom of the lifecycle class as
+enumerated by tests/agents/pi/pi_lifecycle_census.py (a census that is not clean makes this run BLIND).
+Each run also gets its own private tmpfs root for the suite's per-case harness temp roots (PI_LOGIC_TMPFS, prefix pi_mutrun_,
+under PI_MUT_TMPFS, default /dev/shm), leak-checked and removed the same way.
+usage: test_pi_live_matrix_mutations.py [--only NAME ...] [--group PREFIX ...] [--workers N] [--list]
 Exit: 0 every mutation killed | 1 a mutation survived | 2 the CONTROL run failed or leaked (BLIND), a mutation did not apply
 (its anchor text is missing or ambiguous: the list is stale), or the tracked harness changed during the run.
 """
 import argparse, concurrent.futures, os, pathlib, secrets, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import pi_lifecycle_census  # noqa: E402  (the census lives next to this driver)
 H = HERE / "pi_live_matrix.py"
 SUITE = HERE / "test_pi_live_matrix_logic.py"
-SKIP_CASES = ["H_no_auth_hash_evidence_in_branch"]
+# U_lifecycle_census_clean checks the census INSTRUMENT against the tracked harness: it fails on ANY change to a census atom, so
+# in a mutant run it would "kill" every lifecycle mutant by text, not by behaviour. It is skipped here (and in the control run);
+# the plain suite runs it. A mutant must be killed by a case that exercises the code path.
+SKIP_CASES = ["H_no_auth_hash_evidence_in_branch", "U_lifecycle_census_clean"]
 F = "    if False:\n"
 # RETIRED (not run, reported), each with the reason its anchor is gone and, where the property remains, its successor:
 # R13 mutated the ':free'/nemotron startup-model rule; that rule cited an untracked plan file and was removed (§11.4.215), so there
@@ -148,6 +158,33 @@ MUTATIONS = [
     ("O2_skip_not_excluded", 'for k, v in det.items() if not last[k]["verdict"].startswith("SKIP("))', 'for k, v in det.items())'),
     ("O2_last_from_first_iteration", '    last = per_iter[-1]\n', '    last = per_iter[0]\n'),
     ("O2_lifecycle_problems_ignored", '        if payload is None or life:\n', '        if payload is None:\n'),
+    # ---- reviewer, second independent review of the rebuilt harness (verbatim: same anchor, same replacement; RW6-8 and RW14
+    # were killed in that review and are covered by O2*/RV* and the census)
+    ("RW12_lifecycle_dead_without_pidfd_proof",
+     '    L["dead"] = proc is None or (L["cstate"] == "verified" and pidfd_exited(L["cfd"], DEATH_WAIT_S))\n',
+     '    L["dead"] = proc is None or L["cstate"] == "verified"\n'),
+    ("RW1_pin_uid_check_true", '"our uid": st.get("Uid", [])[:4] == [str(os.getuid())] * 4,', '"our uid": True,'),
+    ("RW2_pin_exited_check_dropped", '    if pidfd_exited(pfd, 0):\n        fails.append("exited before it could be verified")\n',
+     '    if False:\n        fails.append("exited before it could be verified")\n'),
+    ("RW3_post_arm_kill_dropped", '    _SIG["kill"] = lambda: _kill_now(L)\n    if _SIG["got"] is not None:\n        _kill_now(L)\n',
+     '    _SIG["kill"] = lambda: _kill_now(L)\n    if False:\n        _kill_now(L)\n'),
+    ("RW4_prestart_signal_ignored", '    if _SIG["got"] is not None:\n        return b""\n', '    if False:\n        return b""\n'),
+    ("RW5_outer_ns_missing_accepted", '        if not outer_ns.get(n) or not mine.get(n) or outer_ns[n] == mine[n]:\n',
+     '        if outer_ns.get(n) and mine.get(n) and outer_ns[n] == mine[n]:\n'),
+    ("RW9_unverified_started_process_not_killed",
+     '    elif L["proc_pfd"] is not None and not pidfd_exited(L["proc_pfd"], 0) and _send_kill(L["proc_pfd"]):\n', '    elif False:\n'),
+    ("RW10_death_wait_zero", 'pidfd_exited(L["cfd"], DEATH_WAIT_S))', 'pidfd_exited(L["cfd"], 0))'),
+    ("RW11_pdeathsig_set_failure_ignored_and_check_sigterm", '    if parent_death_signal() != signal.SIGKILL:\n',
+     '    if parent_death_signal() == 0:\n'),
+    ("RW13_handlers_not_restored", '        for sg, h in old_handlers.items():\n            signal.signal(sg, h)\n',
+     '        for sg, h in old_handlers.items():\n            pass\n'),
+    # ---- author: the round-3 fixes
+    ("O3_tmpfs_check_dropped", '    if fs != "tmpfs":\n', F),
+    ("O3_bounds_not_from_load", '    REAP_WAIT_S, DEATH_WAIT_S = wait_bounds()\n', '    pass\n'),
+    ("O3_load_factor_unclamped", '    f = min(LOAD_FACTOR_MAX, max(1.0, f))\n', '    f = max(1.0, f)\n'),
+    ("O3_load_factor_below_one", '    f = min(LOAD_FACTOR_MAX, max(1.0, f))\n', '    f = min(LOAD_FACTOR_MAX, f)\n'),
+    ("O3_pidfd_failure_not_killed", '            _kill_started(L)\n            return b""\n', '            return b""\n'),
+    ("O3_disarm_after_stop_dropped", '    _SIG["kill"] = None  # disarmed first', '    pass  # disarmed first'),
 ]
 
 
@@ -170,18 +207,42 @@ def rm_root(root):
     shutil.rmtree(r)
 
 
+TMPFS = os.path.realpath(os.environ.get("PI_MUT_TMPFS", "/dev/shm"))
+
+
+def rm_tmpfs_root(root):
+    # guarded recursive delete (§11.4.287): only a mkdtemp dir of ours (prefix pi_mutrun_) directly under the tmpfs root
+    r = os.path.realpath(root)
+    if (os.path.dirname(r) != TMPFS or not os.path.basename(r).startswith(ROOT_PREFIX) or os.path.islink(root)
+            or not shutil.rmtree.avoids_symlink_attacks):
+        raise RuntimeError("refusing to remove %r" % root)
+    for dp, dn, _ in os.walk(r):
+        for d in dn:
+            p = os.path.join(dp, d)
+            if not os.path.islink(p):
+                os.chmod(p, 0o755)
+    shutil.rmtree(r)
+
+
 def run_one(name, old, new, src):
     """Runs the suite against a copy (mutated unless old is None) inside a private temp root, so every sandbox and fixture the
     run creates lands there. Returns (line, killed, leaked): leaked lists whatever the run left in its root."""
     m = HERE / (".mut_%s_%s.py" % (name, secrets.token_hex(3)))
     root = tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=TMP)
+    troot = None
     try:
+        troot = tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=TMPFS)
         m.write_text(src if old is None else src.replace(old, new))
         args = [sys.executable, "-I", str(SUITE), "--harness", str(m), "--failfast"]
         for c in SKIP_CASES:
             args += ["--skip", c]
-        r = subprocess.run(args, capture_output=True, text=True, timeout=3600, env=dict(os.environ, TMPDIR=root))
-        leaked = sorted(os.listdir(root))
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, timeout=3600, env=dict(os.environ, TMPDIR=root, PI_LOGIC_TMPFS=troot))
+        except subprocess.TimeoutExpired:
+            # the suite bounds each case (CaseTimeout), so this means the suite itself hung: never counted as a kill
+            leaked = sorted(os.listdir(root)) + ["tmpfs:" + n for n in sorted(os.listdir(troot))]
+            return "SURVIVED  %s  rc=timeout (the suite did not finish in 3600 s)  leaked=%s" % (name, leaked), False, leaked
+        leaked = sorted(os.listdir(root)) + ["tmpfs:" + n for n in sorted(os.listdir(troot))]
         tail = "  leaked=%s" % leaked if leaked else ""
         fails = [l.split()[1] for l in r.stdout.splitlines() if l.startswith("FAIL ")]
         if r.returncode == 1 and fails:
@@ -190,21 +251,33 @@ def run_one(name, old, new, src):
     finally:
         if m.exists() and m.parent == HERE and m.name.startswith(".mut_"):
             m.unlink()
-        rm_root(root)
+        try:
+            if troot is not None:
+                rm_tmpfs_root(troot)
+        finally:
+            rm_root(root)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", action="append")
+    ap.add_argument("--group", action="append", help="run only mutants whose name starts with this prefix")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
-    if a.list:
-        print("\n".join(n for n, _, _ in MUTATIONS)); return 0
     src = H.read_text()
+    try:
+        derived = pi_lifecycle_census.derived_mutants(src)
+    except RuntimeError as e:
+        print("BLIND: %s" % e); return 2
+    allm = MUTATIONS + derived
+    if a.list:
+        print("\n".join(n for n, _, _ in allm)); return 0
     todo, stale = [], 0
-    for name, old, new in MUTATIONS:
+    for name, old, new in allm:
         if a.only and name not in a.only:
+            continue
+        if a.group and not any(name.startswith(g) for g in a.group):
             continue
         if src.count(old) != 1:
             stale += 1; print("STALE     %s (anchor found %d times)" % (name, src.count(old)), flush=True); continue

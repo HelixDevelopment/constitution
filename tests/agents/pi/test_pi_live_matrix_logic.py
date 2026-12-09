@@ -18,7 +18,10 @@ on a module loaded from the harness under test.
 Never sets HOME, never reads ~/.pi or ~/.config. Fixtures live under the temp root; some cases name a path inside the home
 directory that must NEVER exist on the real disk (a would-be agent dir, a would-be symlink, a would-be mount point): the
 harness's home overlay keeps them out, and the cases FAIL (and do not delete anything in home) if they ever appear.
-Every case gets its own temp root for the harness (TMPDIR = <case dir>/tmp): after the case, a sandbox base left there FAILs
+Every case gets its own temp root for the harness on a tmpfs (TMPDIR = a fresh dir under PI_LOGIC_TMPFS, default /dev/shm; the
+harness refuses a temp root that is not tmpfs, see its wait_bounds note); the fixtures the sandbox reads (world, package dir, PATH
+dir) stay in the case's own dir on the suite's TMPDIR, because a host tmpfs such as /dev/shm is not visible inside the sandbox
+(it gets its own /dev and /tmp). After the case, a sandbox base left in the harness's temp root FAILs
 the case unless the case expects one and asserts it. Cases that start a sleeper put a token in its command line, and every
 --out the case makes is a token too (the outer, bwrap and the inner carry it); a process of this uid still carrying a token
 after the case FAILs it, and is then killed through a pidfd after its uid and command line are read again (§11.4.263: one
@@ -38,6 +41,8 @@ CLEAN_ENV = ("PI_MATRIX_OUTER_DEPTH", "PI_AGENT_DIR", "PI_CODING_AGENT_DIR", "PI
              "PI_EXPECT_ADAPTER_VERSION", "NODE_OPTIONS", "NODE_PATH")
 SECRET_RX = re.compile(r"API_KEY|_TOKEN|SECRET|ACCESS_KEY|^AWS_")  # ambient credentials never reach the harness or the doubles
 PLACEHOLDER = "pi-logic-placeholder-not-a-credential"
+TMPFS_ROOT = os.path.realpath(os.environ.get("PI_LOGIC_TMPFS", "/dev/shm"))
+TMPFS_PREFIX = "pi_logic_tmp_"
 CASES = []
 
 
@@ -141,10 +146,940 @@ os.execv(REAL, [REAL] + ns + cmd)
 '''
 
 
+# ------------------------------------------------------------------ lifecycle units (run first: fast, in-process; derived from the
+# round-3 census of the lifecycle class, tests/agents/pi/pi_lifecycle_census.py). Each names the mutant(s) it exists to kill.
+class _OsProxy:
+    """The os module with some names replaced (the harness module under test gets its own `os`; the real one is untouched)."""
+    def __init__(self, **over):
+        self.__dict__["_over"] = over
+
+    def __getattr__(self, n):
+        return self._over[n] if n in self._over else getattr(os, n)
+
+
+def _sleeper(c, secs=None):
+    """A plain sleeping child of the suite (watched by a token, killed by the cleanup) and a pidfd on it."""
+    tok = c.token()
+    p = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(%d)" % (secs or HANG), tok], stdin=subprocess.DEVNULL)
+    c.procs.append(p)
+    return p, os.pidfd_open(p.pid), tok
+
+
+def _sandbox_cmd(c, mod, tok, rfd):
+    return [shutil.which("bwrap"), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-pid", "--as-pid-1",
+            "--die-with-parent", "--", sys.executable, "-I", "-c", "import time; time.sleep(%d)" % HANG, mod.INNER_FLAG, str(rfd),
+            str(c.h), tok]
+
+
+@case("U_death_needs_the_pidfd_proof")
+def _(c):
+    # RW12 / O2_death_proof_assumed: a verified process that does NOT die is not proven dead, even though it was 'killed'
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL); c.procs.append(q)
+    mod._send_kill = lambda pfd: True  # claims the kill; the sleeper keeps running
+    mod.DEATH_WAIT_S = 1.0
+    L = mod.new_life(); L.update(proc=q, proc_pfd=os.pidfd_open(q.pid), cfd=sfd, cstate="verified", child_pid=s.pid)
+    try:
+        probs = mod.stop_sandbox(L)
+        expect(s.poll() is None, "control: the sleeper should still run")
+        expect(L["dead"] is False and "the sandboxed process was not proven dead" in probs, "a live process was reported dead: %s %s" % (L, probs))
+    finally:
+        signal_child(s, signal.SIGKILL); s.wait(timeout=60)
+
+
+@case("U_death_wait_is_a_real_bound")
+def _(c):
+    # RW10 / C_stop_sandbox_bound_3: the process dies 1 s after stop_sandbox starts; the death wait must wait for it
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    own = os.pidfd_open(s.pid)
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL); c.procs.append(q)
+    mod._send_kill = lambda pfd: False  # stop_sandbox's own kill does nothing; the timer below ends the process
+    mod.DEATH_WAIT_S = 60.0
+    import threading
+    t = threading.Timer(1.0, lambda: signal.pidfd_send_signal(own, signal.SIGKILL)); t.start()
+    try:
+        L = mod.new_life(); L.update(proc=q, proc_pfd=os.pidfd_open(q.pid), cfd=sfd, cstate="verified", child_pid=s.pid)
+        t0 = time.monotonic()
+        probs = mod.stop_sandbox(L)
+        expect(L["dead"] is True and probs == [], "a process that ended within the bound was not proven dead: %s %s" % (L, probs))
+        expect(time.monotonic() - t0 >= 0.5, "control: stop_sandbox returned before the process ended")
+    finally:
+        t.join(); os.close(own)
+
+
+@case("U_pin_child_each_check_alone")
+def _(c):
+    # RW1 (our uid), RW2 (exited before verification) and every pin_child check: each failing ALONE names exactly that check
+    mod = load_mod(c)
+    tok = c.token()
+    p, ppfd, child = start_bwrap_sleeper(c, mod, tok)
+    real_ps, real_pe = mod._proc_status, mod.pidfd_exited
+    try:
+        h = str(c.h)
+
+        def why(**patch):
+            mod._proc_status, mod.pidfd_exited = patch.get("ps", real_ps), patch.get("pe", real_pe)
+            try:
+                f, st, w = mod.pin_child(child, p.pid, 7, h)
+            finally:
+                mod._proc_status, mod.pidfd_exited = real_ps, real_pe
+            if f is not None:
+                os.close(f)
+            return st, w or ""
+        expect(why() == ("verified", ""), "control: the real sandboxed process was not verified: %s" % (why(),))
+
+        def ps_with(key, val):
+            def ps(pid):
+                r = real_ps(pid)
+                if pid == child:
+                    r[key] = val
+                return r
+            return ps
+        cases = [({"ps": ps_with("Uid", [str(os.getuid() + 1)] * 4)}, "our uid"),
+                 ({"ps": ps_with("Uid", [str(os.getuid())] * 3 + [str(os.getuid() + 1)])}, "our uid"),
+                 ({"ps": ps_with("NSpid", [str(child)])}, "pid 1 of a nested pid namespace"),
+                 ({"ps": ps_with("NSpid", [str(child), "2"])}, "pid 1 of a nested pid namespace"),
+                 ({"pe": lambda pfd, t: True if t == 0 else real_pe(pfd, t)}, "exited before it could be verified")]
+        for patch, only in cases:
+            st, w = why(**patch)
+            expect(st == "unverified" and w == "pid %d failed: %s" % (child, only), "want only %r, got %s %r" % (only, st, w))
+
+        def ps_raises(pid):
+            raise OSError(13, "Permission denied")
+        st, w = why(ps=ps_raises)
+        expect(st == "unverified" and w == "pid %d failed: /proc/%d unreadable (Permission denied)" % (child, child), "unreadable: %r" % w)
+    finally:
+        f, st, w = real_pin_child_kill(mod, child, p.pid, str(c.h))
+        os.close(ppfd)
+        if p.poll() is None:
+            signal_child(p, signal.SIGKILL)
+        p.wait(timeout=60); p.stdout.close()
+
+
+def real_pin_child_kill(mod, child, top, h):
+    """Kills the sandboxed sleeper (pid 1 of its namespace: killing bwrap alone would leave it running) through a verified pidfd."""
+    f, st, w = mod.pin_child(child, top, 7, h)
+    if f is not None:
+        mod._send_kill(f); mod.pidfd_exited(f, 30); os.close(f)
+    return f, st, w
+
+
+@case("U_signal_before_start_starts_nothing")
+def _(c):
+    # RW4 / C_start_sandbox_test_1: a stop signal that arrived before the start: nothing is started
+    mod = load_mod(c)
+    tok = c.token()
+    r, w = os.pipe()
+    L = mod.new_life()
+    mod._SIG.update(got=signal.SIGTERM, kill=None)
+    try:
+        pre = mod.start_sandbox(L, _sandbox_cmd(c, mod, tok, r), dict(os.environ), r, str(c.h))
+        expect(pre == b"" and L["proc"] is None and L["killed"] == [], "a run was started after the stop signal: %s" % L)
+    finally:
+        if L["proc"] is not None:
+            mod.stop_sandbox(L)
+        os.close(r); os.close(w)
+
+
+@case("U_signal_during_start_kills_at_arming")
+def _(c):
+    # RW3 / C_start_sandbox_test_4: a stop signal that arrives while start_sandbox runs (before the kill is armed) is acted on
+    # the moment the kill is armed: the verified sandboxed process is killed, then proven dead
+    mod = load_mod(c)
+    tok = c.token()
+    r, w = os.pipe()
+    L = mod.new_life()
+    mod._SIG.update(got=None, kill=None)
+    real_pin = mod.pin_child
+
+    def pin(*a):
+        res = real_pin(*a)
+        mod._SIG["got"] = signal.SIGTERM  # the signal arrives here, after the pin and before the arming
+        return res
+    mod.pin_child = pin
+    try:
+        mod.start_sandbox(L, _sandbox_cmd(c, mod, tok, r), dict(os.environ), r, str(c.h))
+        expect(L["cstate"] == "verified", "control: the sandboxed process was not verified: %s" % L["why"])
+        expect(L["killed"] == ["sandboxed process"], "the signal that came during the start was not acted on: %s" % L["killed"])
+    finally:
+        probs = mod.stop_sandbox(L)
+        os.close(r); os.close(w)
+    expect(L["dead"] is True and probs == [], "the sandboxed process was not proven dead: %s %s" % (L, probs))
+
+
+@case("U_signal_after_stop_is_harmless")
+def _(c):
+    # NEW-A / C_stop_sandbox_effect (disarm): a signal after stop_sandbox closed the pidfds must not reach them (was: TypeError)
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL); c.procs.append(q)
+    L = mod.new_life(); L.update(proc=q, proc_pfd=os.pidfd_open(q.pid), cfd=sfd, cstate="verified", child_pid=s.pid)
+    mod._SIG.update(got=None, kill=lambda: mod._kill_now(L))  # armed, as start_sandbox leaves it
+    probs = mod.stop_sandbox(L)
+    expect(L["dead"] is True and probs == [] and L["cfd"] is None, "control: %s %s" % (L, probs))
+    mod._on_signal(signal.SIGTERM, None)
+    expect(mod._SIG["kill"] is None and mod._SIG["got"] == signal.SIGTERM, "the kill was still armed after stop: %s" % mod._SIG)
+
+
+@case("U_pidfd_open_failure_fails_closed")
+def _(c):
+    # NEW-B / C_start_sandbox_except_1: no pidfd on the started bwrap: it is killed through its (unreaped) Popen handle and reaped,
+    # and NOT reported dead (its sandboxed process was never verified), so the base stays
+    mod = load_mod(c)
+    tok = c.token()
+    r, w = os.pipe()
+    calls, rd = [], c.fx("ready"); rd.mkdir()
+    cmd = _sandbox_cmd(c, mod, tok, r)
+    cut = cmd.index("--")
+    cmd[cut:cut] = ["--bind", str(rd), str(rd)]
+    cmd[cmd.index("-c") + 1] = ("import ctypes, time; assert ctypes.CDLL(None).prctl(1, 9, 0, 0, 0) == 0; open(%r, 'w').write('1'); "
+                                "time.sleep(%d)" % (str(rd / "ok"), HANG))
+
+    def pidfd_open(pid, *a):
+        calls.append(pid)
+        if len(calls) == 1:  # the started bwrap: wait until its sandboxed process runs with its parent-death signal, then fail
+            expect(wait_for(lambda: (rd / "ok").exists(), 90), "control: the sandboxed sleeper never became ready")
+            raise OSError(24, "Too many open files")
+        return os.pidfd_open(pid, *a)
+    mod.os = _OsProxy(pidfd_open=pidfd_open)
+    L = mod.new_life()
+    mod._SIG.update(got=None, kill=None)
+    try:
+        pre = mod.start_sandbox(L, cmd, dict(os.environ), r, str(c.h))
+        expect(pre == b"" and L["proc"] is not None and L["killed"] == ["started process"], "bwrap without a pidfd was not killed: %s" % L)
+        expect((L["why"] or "").startswith("no pidfd on the started process"), "why: %r" % L["why"])
+    finally:
+        probs = mod.stop_sandbox(L) if L["proc"] is not None else ["nothing started"]
+        os.close(r); os.close(w)
+    expect(L["proc"].returncode == -signal.SIGKILL, "bwrap was not reaped after its SIGKILL: rc %s" % L["proc"].returncode)
+    expect(L["dead"] is False and "the sandboxed process was not proven dead" in probs
+           and any(p.startswith("the sandboxed process could not be verified: no pidfd") for p in probs), "lifecycle %s %s" % (L, probs))
+    left = survivors([tok], 30)
+    expect(not left, "the sandboxed process outlived its killed bwrap: %s" % left)
+
+
+@case("U_kill_started_paths")
+def _(c):
+    # _kill_started (C_kill_started_*): through the pidfd; without one, through the unreaped Popen handle; never a reaped
+    # process, never pid <= 1, and an OSError is not a kill
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    L = mod.new_life(); L.update(proc_pfd=sfd)
+    expect(mod._kill_started(L) is True and L["killed"] == ["started process"] and mod.pidfd_exited(sfd, 30), "pidfd path: %s" % L)
+    os.close(sfd)
+    s2, sfd2, _ = _sleeper(c); os.close(sfd2)
+    L = mod.new_life(); L.update(proc=s2)
+    expect(mod._kill_started(L) is True and L["killed"] == ["started process"] and s2.wait(timeout=30) == -signal.SIGKILL, "Popen path: %s" % L)
+
+    class Fake:
+        def __init__(self, pid, rc=None, err=None):
+            self.pid, self.returncode, self.err, self.sent = pid, rc, err, []
+
+        def send_signal(self, sig):
+            if self.err:
+                raise self.err
+            self.sent.append(sig)
+    for f, what in ((Fake(4242, rc=0), "a reaped process"), (Fake(1), "pid 1"), (Fake(0), "pid 0"),
+                    (Fake(4242, err=ProcessLookupError(3, "No such process")), "an OSError")):
+        L = mod.new_life(); L.update(proc=f)
+        expect(mod._kill_started(L) is False and L["killed"] == [] and f.sent == [], "%s was signalled or counted: %s %s" % (what, L, f.sent))
+    L = mod.new_life()
+    expect(mod._kill_started(L) is False and L["killed"] == [], "nothing started, yet a kill was counted")
+    f = Fake(4242); L = mod.new_life(); L.update(proc=f)
+    expect(mod._kill_started(L) is True and f.sent == [signal.SIGKILL] and L["killed"] == ["started process"], "fake Popen: %s" % f.sent)
+    expect(mod._kill_started(L) is True and L["killed"] == ["started process"], "the kill was counted twice: %s" % L["killed"])
+
+
+@case("U_kill_now_unverified_kills_the_started_process")
+def _(c):
+    # RW9 / C_kill_now_*: without a verified sandboxed process the signal path kills the started process (bwrap) through its pidfd
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    L = mod.new_life(); L.update(proc=s, proc_pfd=sfd, cstate="unverified")
+    mod._kill_now(L)
+    expect(L["killed"] == ["started process"] and mod.pidfd_exited(sfd, 30), "the unverified run's bwrap was not killed: %s" % L)
+    mod._kill_now(L)
+    expect(L["killed"] == ["started process"], "an exited process was killed again: %s" % L["killed"])
+    v, vfd, _ = _sleeper(c)
+    L = mod.new_life(); L.update(proc=s, proc_pfd=sfd, cfd=vfd, cstate="verified")
+    mod._kill_now(L)
+    expect(L["killed"] == ["sandboxed process"] and mod.pidfd_exited(vfd, 30), "the verified process was not killed: %s" % L)
+    os.close(sfd); os.close(vfd)
+
+
+@case("U_wait_bounds_follow_the_load")
+def _(c):
+    # the reap and death bounds are stretched by the run-queue load per CPU, between x1 and x LOAD_FACTOR_MAX
+    mod = load_mod(c)
+    for load, cpus, want in ((0.0, 16, (10.0, 15.0)), (16.0, 16, (10.0, 15.0)), (64.0, 16, (40.0, 60.0)), (1e6, 16, (80.0, 120.0)),
+                             (8.0, None, (80.0, 120.0))):
+        mod.os = _OsProxy(getloadavg=lambda l=load: (l, l, l), cpu_count=lambda n=cpus: n)
+        got = mod.wait_bounds()
+        expect(got == want, "load %s cpus %s: %s, want %s" % (load, cpus, got, want))
+
+    def boom():
+        raise OSError(5, "no load")
+    mod.os = _OsProxy(getloadavg=boom, cpu_count=lambda: 16)
+    expect(mod.wait_bounds() == (80.0, 120.0), "an unreadable load did not give the widest bounds: %s" % (mod.wait_bounds(),))
+
+
+@case("U_temp_root_fstype")
+def _(c):
+    mod = load_mod(c)
+    expect(mod.temp_root_fstype(c.tmp) == "tmpfs", "control: the case's temp root %s is not seen as tmpfs" % c.tmp)
+    disk = mod.temp_root_fstype(c.base)
+    expect(disk not in (None, "tmpfs"), "control needle: the case dir %s must be on a disk file system (is %s)" % (c.base, disk))
+    for name in ("mounts", "visible_mount_id"):
+        real = getattr(mod, name)
+
+        def boom(*a):
+            raise OSError(5, "unreadable")
+        setattr(mod, name, boom)
+        expect(mod.temp_root_fstype(c.tmp) is None, "%s failing did not give None" % name)
+        setattr(mod, name, real)
+    mod.visible_mount_id = lambda p: "no-such-mount-id"
+    expect(mod.temp_root_fstype(c.tmp) is None, "an unknown mount id did not give None")
+
+
+@case("U_temp_root_not_tmpfs_refused")
+def _(c):
+    # R2-1 root cause: on a disk temp root a killed sandbox is not proven dead in any fixed bound (the overlay unmount syncs the
+    # disk; measured more than 120 s), so the outer refuses before it creates anything. Run in process with a stub start, so a
+    # mutant that drops the check is caught WITHOUT building a real disk sandbox (that would hang for minutes); the same run with
+    # the tmpfs temp root is the control and must reach the start
+    mod, fh, fake, ev = fake_home_mod(c)
+    for root, refused in ((c.base / "disk_tmp", True), (c.tmp, False)):
+        root.mkdir(exist_ok=True)
+        before = sorted(os.listdir(root))
+        mod.tempfile = types.SimpleNamespace(gettempdir=lambda r=root: str(r), mkdtemp=tempfile.mkdtemp)
+        calls = []
+
+        def stub(L, *a):
+            calls.append(1); raise RuntimeError("stub start")
+        mod.start_sandbox = stub
+        a = types.SimpleNamespace(out=str(ev / ("run_" + secrets.token_hex(3))), timeout=60, iterations=1, only=["P01"], spacing=0)
+        err = io.StringIO(); rc = None
+        with contextlib.redirect_stderr(err):
+            try:
+                rc = mod.outer(a, ["--out", a.out])
+            except RuntimeError:
+                rc = "started"
+        if refused:
+            expect(rc == 2 and "not tmpfs" in err.getvalue() and not calls and sorted(os.listdir(root)) == before,
+                   "a disk temp root was not refused first: rc %r calls %d %s" % (rc, len(calls), err.getvalue()[-300:]))
+        else:
+            expect(rc == "started" and calls, "control: the tmpfs temp root did not reach the start: rc %r %s" % (rc, err.getvalue()[-300:]))
+        expect(mod._SIG["kill"] is None, "kill armed after the run: %s" % mod._SIG)
+
+
+@case("U_outer_restores_handlers_and_sets_bounds")
+def _(c):
+    # RW13 / C_outer_effect (restore): whatever the run does, the outer puts back the signal handlers it found; and it takes its
+    # wait bounds from the load (wait_bounds) for this run
+    mod, fh, fake, ev = fake_home_mod(c)
+    mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(c.tmp), mkdtemp=tempfile.mkdtemp)
+    mod.os = _OsProxy(getloadavg=lambda: (48.0, 0, 0), cpu_count=lambda: 16)
+
+    def stub(L, *a):
+        raise RuntimeError("stub start")
+    mod.start_sandbox = stub
+    sentinels = {}
+    saved = {sg: signal.getsignal(sg) for sg in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        for sg in saved:
+            sentinels[sg] = (lambda n: (lambda *a: None))(sg)
+            signal.signal(sg, sentinels[sg])
+        a = types.SimpleNamespace(out=str(c.fresh("out")), timeout=60, iterations=1, only=["P01"], spacing=0)
+        try:
+            mod.outer(a, ["--out", a.out]); raised = False
+        except RuntimeError:
+            raised = True
+        expect(raised, "control: the stubbed start did not reach the outer")
+        now = {sg: signal.getsignal(sg) for sg in saved}
+        expect(all(now[sg] is sentinels[sg] for sg in saved), "the outer did not restore the signal handlers: %s" % now)
+        expect((mod.REAP_WAIT_S, mod.DEATH_WAIT_S) == (30.0, 45.0), "bounds not taken from the load: %s" % ((mod.REAP_WAIT_S, mod.DEATH_WAIT_S),))
+        expect(mod._SIG["kill"] is None and c.leftover() == [], "kill armed or base left: %s %s" % (mod._SIG, c.leftover()))
+    finally:
+        for sg, h in saved.items():
+            signal.signal(sg, h)
+
+
+@case("U_sandbox_proof_each_check_alone")
+def _(c):
+    # Census class 'sandbox_proof' (inner self-proof): each check of sandbox_proof, alone, in process, against a fabricated mount
+    # table. The baseline world must give ok with no problem (golden-TRUE: an rw overlay that is OURS, a shadowed rw mount, a
+    # read-only disk mount and an allowed /proc are not problems); every perturbation must give exactly its own problem
+    # (golden-FALSE). The end-to-end PR_* cases perturb the real bwrap; this case reaches the branches they cannot (a row with
+    # the wrong type, an option that only LOOKS like an upper dir, an unreadable /proc/net/dev, an unresolvable mount)
+    mod = load_mod(c)
+    real_ns_ids = mod.ns_ids
+    home, agent = c.base / "spf_home", c.base / "spf_agent"
+    for d in (home, agent):
+        d.mkdir(); (d / ".pi_matrix_nonce_t").write_text("N")
+    H, A = str(home), str(agent)
+
+    def world():
+        rows = {"1": {"id": "1", "mp": "/", "mopts": ["ro", "nosuid"], "fstype": "ext4", "sopts": ["rw"]},
+                "2": {"id": "2", "mp": "/tmp", "mopts": ["rw"], "fstype": "tmpfs", "sopts": ["rw"]},
+                "3": {"id": "3", "mp": H, "mopts": ["rw"], "fstype": "overlay", "sopts": ["rw", "lowerdir=/x", "upperdir=/U1", "workdir=/W1"]},
+                "4": {"id": "4", "mp": A, "mopts": ["rw"], "fstype": "overlay", "sopts": ["rw", "upperdir=/U2"]},
+                "5": {"id": "5", "mp": "/proc", "mopts": ["rw"], "fstype": "proc", "sopts": ["rw"]},
+                "6": {"id": "6", "mp": "/srv/shadowed", "mopts": ["rw"], "fstype": "ext4", "sopts": ["rw"]},
+                "7": {"id": "7", "mp": "/mnt/roext", "mopts": ["ro"], "fstype": "ext4", "sopts": ["rw"]}}
+        vis = {"/": "1", "/tmp": "2", H: "3", A: "4", "/proc": "5", "/srv/shadowed": "1", "/mnt/roext": "7"}
+        msg = {"upper": "/U1", "upper_agent": "/U2", "nonce": "N", "nonce_name": ".pi_matrix_nonce_t", "agent_overlay": A,
+               "outer_ns": {"ipc": "ipc:[1]", "uts": "uts:[2]"}}
+        return {"rows": rows, "vis": vis, "msg": msg, "net": "h1\nh2\n    lo: 0 0\neth9 no colon here\n", "pid": 1, "sid": 1,
+                "ns": {"ipc": "ipc:[9]", "uts": "uts:[8]"}, "pds": signal.SIGKILL, "mounts_err": None}
+
+    def run(w):
+        def mounts():
+            if w["mounts_err"]:
+                raise w["mounts_err"]
+            return w["rows"]
+
+        def vmid(p):
+            if w["vis"].get(p) == "raise":
+                raise OSError(13, "Permission denied")
+            if p not in w["vis"]:
+                raise OSError(2, "No such file or directory")
+            return w["vis"][p]
+
+        def fopen(p, *a, **k):
+            if p == "/proc/net/dev":
+                if w["net"] is None:
+                    raise OSError(13, "Permission denied")
+                return io.StringIO(w["net"])
+            return open(p, *a, **k)
+        mod.mounts, mod.visible_mount_id, mod.open = mounts, vmid, fopen
+        mod.REAL_HOME = home
+        mod.os = _OsProxy(getpid=lambda: w["pid"], getsid=lambda z: w["sid"])
+        mod.ns_ids = lambda: dict(w["ns"])
+        mod.parent_death_signal = lambda: w["pds"]
+        return mod.sandbox_proof(w["msg"])
+
+    r = run(world())
+    expect(r["ok"] is True and r["problems"] == [], "baseline world not ok: %s" % r["problems"])
+    w = world(); w["rows"]["3"]["sopts"][2] = "upperdir=/oldroot/U1"
+    r = run(w)
+    expect(r["ok"] is True, "an upper dir seen under /oldroot was not accepted: %s" % r["problems"])
+
+    def bad(name, edit, needle):
+        w = world(); edit(w)
+        try:
+            r = run(w)
+        except Exception as e:
+            raise AssertionError("%s: sandbox_proof raised %s: %s" % (name, type(e).__name__, e))
+        expect(r["ok"] is False and any(needle in p for p in r["problems"]), "%s: want a problem with %r, got %s" % (name, needle, r["problems"]))
+    inc = "sandbox message incomplete"
+    for k, v in (("upper", None), ("upper", ""), ("upper", 5), ("nonce", ""), ("nonce", 5), ("nonce_name", "x"), ("nonce_name", 5)):
+        bad("msg %s=%r" % (k, v), lambda w, k=k, v=v: w["msg"].__setitem__(k, v), inc)
+    bad("mountinfo unreadable", lambda w: w.__setitem__("mounts_err", ValueError("bad")), "mountinfo unreadable")
+    no_home = "no overlay with the outer's upper dir"
+    bad("home unresolvable", lambda w: w["vis"].__setitem__(H, "raise"), no_home)
+    bad("home row missing", lambda w: w["vis"].__setitem__(H, "99"), no_home)
+    bad("home not overlay", lambda w: w["rows"]["3"].__setitem__("fstype", "ext4"), no_home)
+    bad("home other upper", lambda w: w["rows"]["3"]["sopts"].__setitem__(2, "upperdir=/OTHER"), no_home)
+    bad("home upper only lookalike", lambda w: w["rows"]["3"]["sopts"].__setitem__(2, "XXXXXXXXX/U1"), no_home)
+    no_ag = "no overlay with the outer's agent upper dir"
+    bad("agent upper missing", lambda w: w["msg"].__setitem__("upper_agent", None), no_ag)
+    bad("agent row other upper", lambda w: w["rows"]["4"]["sopts"].__setitem__(1, "upperdir=/OTHER"), no_ag)
+    bad("agent nonce mismatch", lambda w: (agent / ".pi_matrix_nonce_t").write_text("M"), "nonce mismatch at %s" % A)
+    (agent / ".pi_matrix_nonce_t").write_text("N")
+    bad("home nonce mismatch", lambda w: (home / ".pi_matrix_nonce_t").write_text("M"), "nonce mismatch at %s" % H)
+    (home / ".pi_matrix_nonce_t").write_text("N")
+    bad("home nonce missing", lambda w: w["msg"].__setitem__("nonce_name", ".pi_matrix_nonce_absent"), "nonce not visible through the overlay at %s" % H)
+    bad("root unresolvable", lambda w: w["vis"].__setitem__("/", "raise"), "root is not mounted read-only")
+    bad("root read-write", lambda w: w["rows"]["1"].__setitem__("mopts", ["rw"]), "root is not mounted read-only")
+    tmpw = "/tmp is not a private tmpfs"
+    bad("tmp unresolvable", lambda w: w["vis"].__setitem__("/tmp", "raise"), tmpw)
+    bad("tmp not tmpfs", lambda w: w["rows"]["2"].__setitem__("fstype", "ext4"), tmpw)
+    bad("tmp other mount point", lambda w: w["rows"]["2"].__setitem__("mp", "/x"), tmpw)
+    bad("tmp read-only", lambda w: w["rows"]["2"].__setitem__("mopts", ["ro"]), tmpw)
+    bad("network", lambda w: w.__setitem__("net", "h1\nh2\n    lo: 0\n  eth0: 1\n"), "network namespace not private")
+    bad("net unreadable", lambda w: w.__setitem__("net", None), "/proc/net/dev unreadable")
+    bad("pid", lambda w: w.__setitem__("pid", 7), "pid namespace not private")
+    for n in ("ipc", "uts"):
+        bad("%s outer missing" % n, lambda w, n=n: w["msg"]["outer_ns"].pop(n), "%s namespace not private" % n)
+        bad("%s inner missing" % n, lambda w, n=n: w["ns"].__setitem__(n, None), "%s namespace not private" % n)
+        bad("%s equal" % n, lambda w, n=n: w["ns"].__setitem__(n, w["msg"]["outer_ns"][n]), "%s namespace not private" % n)
+    bad("session", lambda w: w.__setitem__("sid", 5), "not a new session")
+    bad("pdeathsig", lambda w: w.__setitem__("pds", 0), "parent-death signal is not SIGKILL")
+
+    def extra_rw(w, mp, vis):
+        w["rows"]["8"] = {"id": "8", "mp": mp, "mopts": ["rw"], "fstype": "ext4", "sopts": ["rw"]}
+        if vis:
+            w["vis"][mp] = vis
+    bad("rw mount", lambda w: extra_rw(w, "/data", "8"), "read-write mount not allowed: /data (ext4)")
+    bad("rw mount unresolvable", lambda w: extra_rw(w, "/gone", None), "read-write mount /gone (ext4) cannot be resolved")
+    bad("rw proc at another place", lambda w: extra_rw(w, "/proc2", "8"), "read-write mount not allowed: /proc2")
+    # ns_ids: an unreadable namespace link is None, never an exception; a readable one is its target
+    for ok in (True, False):
+        def rl(p, ok=ok):
+            if not ok:
+                raise OSError(13, "Permission denied")
+            return "t:" + p
+        mod.os = _OsProxy(readlink=rl)
+        got = real_ns_ids()
+        want = {"ipc": "t:/proc/self/ns/ipc", "uts": "t:/proc/self/ns/uts"} if ok else {"ipc": None, "uts": None}
+        expect(got == want, "ns_ids readable=%s: %s" % (ok, got))
+
+
+@case("U_rm_sandbox_refusals_and_fd")
+def _(c):
+    # Census class 'rm_sandbox': a platform whose rmtree is not symlink-safe is refused before anything is removed, and a
+    # successful removal leaves no file descriptor open (the guarded walk's directory fd is closed)
+    mod = load_mod(c)
+    mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(c.tmp), mkdtemp=tempfile.mkdtemp)
+    sb = pathlib.Path(tempfile.mkdtemp(prefix="pi_matrix_sbx_", dir=str(c.tmp)))
+    (sb / "a").mkdir(); (sb / "a/f").write_text("x")
+    calls = []
+
+    def fake_rmtree(p):
+        calls.append(p)
+    fake_rmtree.avoids_symlink_attacks = False
+    mod.shutil = types.SimpleNamespace(rmtree=fake_rmtree)
+    try:
+        mod.rm_sandbox(str(sb), "pi_matrix_sbx_"); refused = False
+    except RuntimeError as e:
+        refused = "not symlink-safe" in str(e)
+    expect(refused and not calls and (sb / "a/f").exists(), "a non-symlink-safe rmtree was not refused first (calls %s)" % calls)
+    mod.shutil = shutil
+    before = sorted(os.listdir("/proc/self/fd"))
+    mod.rm_sandbox(str(sb), "pi_matrix_sbx_")
+    after = sorted(os.listdir("/proc/self/fd"))
+    expect(not os.path.lexists(sb), "the sandbox was not removed")
+    expect(len(after) <= len(before), "rm_sandbox left a file descriptor open: before %d after %d" % (len(before), len(after)))
+
+
+@case("U_read_bwrap_info_paths")
+def _(c):
+    # Census class 'read_bwrap_info': each way the read ends, with real pipes and a real child: the info JSON in two parts with
+    # the inner's stdout before it; the started process exiting with the info fd still open; EOF on the info fd with no JSON;
+    # nothing at all until the limit. Each must end within its bound (a branch that loops on a readable fd, or polls without
+    # the process fd, would run to the limit or past it). Each read runs in a thread joined with a bound, so a hang is a
+    # FAIL, never a stuck suite
+    import threading
+    mod = load_mod(c)
+
+    def call(info_r, out_r, pfd, limit, bound):
+        box = {}
+
+        def go():
+            try:
+                box["r"] = mod.read_bwrap_info(info_r, out_r, pfd, limit)
+            except Exception as e:
+                box["e"] = e
+        t = threading.Thread(target=go, daemon=True); t0 = time.monotonic(); t.start(); t.join(bound)
+        return box, time.monotonic() - t0, t.is_alive()
+
+    def pipes():
+        i_r, i_w = os.pipe(); o_r, o_w = os.pipe()
+        return i_r, i_w, o_r, o_w
+    # (1) stdout, then the info JSON in two writes, process alive: info and stdout returned quickly
+    p, pfd, _ = _sleeper(c)
+    i_r, i_w, o_r, o_w = pipes()
+    os.write(o_w, b"early-out")
+    os.write(i_w, b'{"child-pid": ')
+
+    def later():
+        time.sleep(0.3); os.write(i_w, b'4242}')
+    threading.Thread(target=later, daemon=True).start()
+    box, took, alive = call(i_r, o_r, pfd, 20, 15)
+    expect(not alive and "e" not in box, "(1) read did not end: alive=%s %s" % (alive, box.get("e")))
+    expect(box["r"] == ({"child-pid": 4242}, b"early-out") and took < 10, "(1) got %r in %.1fs" % (box.get("r"), took))
+    for fd in (i_r, i_w, o_r, o_w):
+        os.close(fd)
+    # (2) the info fd stays open, the started process exits: the read ends at the exit, not at the limit
+    i_r, i_w, o_r, o_w = pipes()
+    signal_child(p, signal.SIGKILL); p.wait(30)
+    box, took, alive = call(i_r, o_r, pfd, 20, 15)
+    expect(not alive and "e" not in box and box["r"][0] is None and took < 10,
+           "(2) the exit of the started process did not end the read: alive=%s %r %s %.1fs" % (alive, box.get("r"), box.get("e"), took))
+    os.close(pfd)
+    for fd in (i_r, i_w, o_r, o_w):
+        os.close(fd)
+    # (3) EOF on the info fd with no JSON, process alive: the read ends at the EOF
+    p, pfd, _ = _sleeper(c)
+    i_r, i_w, o_r, o_w = pipes()
+    os.write(i_w, b"not json"); os.close(i_w)
+    box, took, alive = call(i_r, o_r, pfd, 20, 15)
+    expect(not alive and "e" not in box and box["r"] == (None, b"") and took < 10,
+           "(3) EOF on the info fd did not end the read: alive=%s %r %s %.1fs" % (alive, box.get("r"), box.get("e"), took))
+    # (4) nothing at all: the read ends at the limit (about 1 s), not later
+    i_r2, i_w2 = os.pipe()
+    box, took, alive = call(i_r2, o_r, pfd, 1.0, 15)
+    if alive:
+        os.write(i_w2, b"{}")  # release a read stuck past its limit, then fail
+    expect(not alive and "e" not in box and box["r"] == (None, b"") and took < 8,
+           "(4) the limit did not end the read: alive=%s %r %s %.1fs" % (alive, box.get("r"), box.get("e"), took))
+    # (5) the inner's stdout closes while the info is still pending: the read keeps waiting for the info and gets it
+    i_r3, i_w3 = os.pipe(); o_r3, o_w3 = os.pipe()
+    os.write(o_w3, b"bye"); os.close(o_w3)
+
+    def later2():
+        time.sleep(0.5); os.write(i_w3, b'{"child-pid": 7}')
+    threading.Thread(target=later2, daemon=True).start()
+    reads = []
+
+    def counting_read(fd, n):
+        reads.append(fd)
+        return os.read(fd, n)
+    mod.os = _OsProxy(read=counting_read)
+    box, took, alive = call(i_r3, o_r3, pfd, 20, 15)
+    mod.os = os
+    expect(not alive and "e" not in box and box["r"] == ({"child-pid": 7}, b"bye"),
+           "(5) stdout EOF before the info: alive=%s %r %s" % (alive, box.get("r"), box.get("e")))
+    # the closed stdout is read to its EOF once and then left alone (not re-read on every poll while the info is pending)
+    expect(reads.count(o_r3) <= 3, "(5) the closed stdout was read %d times while the info was pending" % reads.count(o_r3))
+    # (6) the limit is already over but the info is in the pipe (writer closed): the drain reads it to EOF and returns it;
+    # (7) the same with the writer still open: the drain stops when the pipe is empty
+    for closed in (True, False):
+        i_r4, i_w4 = os.pipe(); o_r4, o_w4 = os.pipe()
+        os.write(i_w4, b'{"child-pid": 9}')
+        if closed:
+            os.close(i_w4)
+        box, took, alive = call(i_r4, o_r4, pfd, 0, 15)
+        expect(not alive and "e" not in box and box["r"] == ({"child-pid": 9}, b""),
+               "(%d) info waiting in the pipe at the limit was not drained: alive=%s %r %s" % (6 if closed else 7, alive, box.get("r"), box.get("e")))
+        for fd in (i_r4, o_r4, o_w4) + (() if closed else (i_w4,)):
+            os.close(fd)
+    signal_child(p, signal.SIGKILL); p.wait(30); os.close(pfd)
+    for fd in (i_r, o_r, o_w, i_r2, i_w2, i_r3, i_w3, o_r3):
+        os.close(fd)
+
+
+def _fds():
+    return sorted(os.listdir("/proc/self/fd"))
+
+
+@case("U_descends_from_stops_at_init")
+def _(c):
+    # K_descends_from_test_2: the walk ends at init (ppid <= 1) and never reads pid 1's parent: pid 0 is no process, so it is
+    # never reported as an ancestor, and no /proc entry past init is read
+    mod = load_mod(c)
+    chain, reads = {50: "40", 40: "1", 1: "0"}, []
+
+    def status(pid):
+        reads.append(pid)
+        if pid not in chain:
+            raise OSError(2, "No such process")
+        return {"PPid": [chain[pid]]}
+    mod._proc_status = status
+    expect(mod._descends_from(50, 40) is True and reads == [50], "control: the direct parent: %s" % reads)
+    del reads[:]
+    expect(mod._descends_from(50, 0) is False, "pid 0 was reported an ancestor of 50 (the walk went past init)")
+    expect(reads == [50, 40], "the walk read past init: %s" % reads)
+    del reads[:]
+    expect(mod._descends_from(50, 999) is False and reads == [50, 40], "an absent top: %s" % reads)
+    # K_descends_from_except_1: an unreadable or malformed /proc status ends the walk as "not a descendant", never an exception
+    for bad in (77, 60, 61):
+        chain.update({60: None, 61: "x"})
+        mod._proc_status = (lambda pid, s=status: {"Name": ["n"]} if pid == 60 else s(pid))
+        expect(mod._descends_from(bad, 40) is False, "an unreadable /proc for %d was not 'not a descendant'" % bad)
+
+
+@case("U_pin_child_refusal_closes_its_pidfd")
+def _(c):
+    # K_pin_child_effect_3: a pid that fails a check is refused AND the pidfd taken on it is closed (no fd leaks per refusal)
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    os.close(sfd)
+    r, w = os.pipe()
+    try:
+        before = _fds()
+        for _ in range(3):
+            pfd, state, why = mod.pin_child(s.pid, os.getpid(), r, str(c.h))
+            expect(pfd is None and state == "unverified" and "failed" in (why or ""), "control: the sleeper was not refused: %s %s" % (state, why))
+        after = _fds()
+        expect(after == before, "refusals leaked fds: %s -> %s" % (before, after))
+    finally:
+        os.close(r); os.close(w)
+        signal_child(s, signal.SIGKILL); s.wait(timeout=60)
+
+
+@case("U_send_kill_error_is_not_a_kill")
+def _(c):
+    # K_send_kill_except_1: pidfd_send_signal raising (not a pidfd; a reaped process) is reported False, never raised
+    mod = load_mod(c)
+    nf = os.open("/dev/null", os.O_RDONLY)
+    try:
+        expect(mod._send_kill(nf) is False, "a non-pidfd was reported killed")
+    finally:
+        os.close(nf)
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL); c.procs.append(q)
+    qfd = os.pidfd_open(q.pid)
+    try:
+        q.wait(timeout=60)
+        expect(mod._send_kill(qfd) is False, "a reaped process was reported killed")
+    finally:
+        os.close(qfd)
+
+
+@case("U_kill_now_skips_an_exited_process")
+def _(c):
+    # K_kill_now_operand_1/3/4: an exited (zombie, still signalable) verified or started process is not killed again and not
+    # reported killed; without a pidfd on the started process nothing is polled or sent
+    mod = load_mod(c)
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL); c.procs.append(q)
+    qfd = os.pidfd_open(q.pid)
+    try:
+        expect(mod.pidfd_exited(qfd, 60), "control: the child never exited")
+        expect(mod._send_kill(qfd) is True, "control: a zombie child should still take a signal (else this case proves nothing)")
+        L = mod.new_life(); L.update(cfd=qfd, cstate="verified")
+        mod._kill_now(L)
+        expect(L["killed"] == [], "an exited verified process was reported killed: %s" % L["killed"])
+        L = mod.new_life(); L.update(proc_pfd=qfd, cstate="unverified")
+        mod._kill_now(L)
+        expect(L["killed"] == [], "an exited started process was reported killed: %s" % L["killed"])
+        L = mod.new_life(); L.update(cstate="unverified")
+        mod._kill_now(L)  # no pidfd at all: must not poll None
+        expect(L["killed"] == [], "nothing to kill, yet: %s" % L["killed"])
+    finally:
+        os.close(qfd)
+        q.wait(timeout=60)
+
+
+@case("U_start_sandbox_closes_its_pipe")
+def _(c):
+    # K_start_sandbox_effect_5/6, K_start_sandbox_test_2: both ends of the --info-fd pipe are closed on every path: a start that
+    # fails (no such program) and a start whose program reports a child-pid that is then refused
+    mod = load_mod(c)
+    mod._SIG.update(got=None, kill=None)
+    r, w = os.pipe()
+    fake = c.fx("fake_bwrap")
+    fake.write_text("#!%s -I\nimport os, sys\nos.write(int(sys.argv[2]), b'{\"child-pid\": 1}')\n" % sys.executable)
+    fake.chmod(0o700)
+    try:
+        before = _fds()
+        try:
+            mod.start_sandbox(mod.new_life(), [str(c.fx("no_such_program")), "x"], dict(os.environ), r, str(c.h))
+            expect(False, "control: a missing program started")
+        except OSError:
+            pass
+        expect(_fds() == before, "a failed start leaked fds: %s -> %s" % (before, _fds()))
+        L = mod.new_life()
+        pre = mod.start_sandbox(L, [str(fake), "x"], dict(os.environ), r, str(c.h))
+        expect(L["child_pid"] == 1 and L["cstate"] == "unverified", "control: the fake's child-pid: %s" % L)
+        probs = mod.stop_sandbox(L)
+        expect(L["proc"].returncode == 0 and L["dead"] is False, "lifecycle: %s %s" % (L, probs))
+        expect(_fds() == before, "a completed start and stop leaked fds: %s -> %s" % (before, _fds()))
+        # K_start_sandbox_test_3: no child-pid at all is named as such, not passed on to pin_child as a pid
+        fake.write_text("#!%s -I\nimport os, sys\nos.write(int(sys.argv[2]), b'{}')\n" % sys.executable)
+        L = mod.new_life()
+        mod.start_sandbox(L, [str(fake), "x"], dict(os.environ), r, str(c.h))
+        expect(L["child_pid"] is None and L["cstate"] == "none" and L["why"] == "bwrap reported no child-pid", "no child-pid: %s" % L)
+        mod.stop_sandbox(L)
+        expect(_fds() == before, "the no-child-pid path leaked fds: %s -> %s" % (before, _fds()))
+    finally:
+        mod._SIG.update(got=None, kill=None)
+        os.close(r); os.close(w)
+
+
+@case("U_stop_sandbox_reap_paths")
+def _(c):
+    # K_stop_sandbox_except_1, effect_4, effect_5: a started process that does not end within the reap wait is SIGKILLed through
+    # its pidfd and then reaped (no 'not reaped' problem); K_stop_sandbox_operand_2: an exited (zombie, still signalable)
+    # verified process is not killed again nor reported killed
+    mod = load_mod(c)
+    mod.REAP_WAIT_S, mod.DEATH_WAIT_S = 1.0, 1.0
+    s, sfd, tok = _sleeper(c)
+    L = mod.new_life(); L.update(proc=s, proc_pfd=sfd, cstate="unverified", why="test")
+    probs = mod.stop_sandbox(L)
+    expect(L["killed"] == ["started process"] and s.returncode == -signal.SIGKILL, "a hanging started process: %s rc=%s" % (L, s.returncode))
+    expect(not any("was not reaped" in p for p in probs) and L["proc_pfd"] is None, "reap: %s %s" % (probs, L))
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL); c.procs.append(q)
+    qfd = os.pidfd_open(q.pid)
+    try:
+        expect(mod.pidfd_exited(qfd, 60), "control: the child never exited")
+        L = mod.new_life(); L.update(cfd=qfd, cstate="verified")
+        probs = mod.stop_sandbox(L)
+        expect(L["killed"] == [] and L["dead"] is True and L["cfd"] is None and probs == [], "an exited verified process: %s %s" % (L, probs))
+    finally:
+        q.wait(timeout=60)
+
+
+@case("U_outer_lifecycle_paths")
+def _(c):
+    # K_outer_effect_3 / effect_5: the outer closes every fd it opens on the sandbox base (the upper dir fds, the message pipe's
+    # read end) even when the start fails; K_outer_test_6: a stop signal before the start leaves no started process, the outer
+    # refuses and removes the base; K_outer_test_10 / effect_10: a sandboxed process not proven dead leaves the base in place and
+    # the refusal says so
+    mod, fh, fake, ev = fake_home_mod(c)
+    mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(c.tmp), mkdtemp=tempfile.mkdtemp)
+    ev_log = []  # ordered ("open", fd, path) / ("pipe", r, w) / ("close", fd): fd numbers are reused, so order matters
+
+    def o_open(path, flags, *a, **k):
+        fd = os.open(path, flags, *a, **k)
+        ev_log.append(("open", fd, str(path)))
+        return fd
+
+    def o_close(fd):
+        ev_log.append(("close", fd))
+        return os.close(fd)
+
+    def o_pipe():
+        r, w = os.pipe(); ev_log.append(("pipe", r, w)); return r, w
+
+    def closed_after(i, fd):
+        return any(e == ("close", fd) for e in ev_log[i + 1:])
+    mod.os = _OsProxy(open=o_open, close=o_close, pipe=o_pipe)
+
+    def run_outer(stub):
+        mod.start_sandbox = stub
+        a = types.SimpleNamespace(out=str(ev / ("run_" + secrets.token_hex(3))), timeout=60, iterations=1, only=["P01"], spacing=0)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            try:
+                rc = mod.outer(a, ["--out", a.out])
+            except RuntimeError:
+                rc = "raised"
+        mod._SIG.update(got=None, kill=None)
+        return rc, err.getvalue(), pathlib.Path(a.out)
+
+    def bases():
+        return sorted(n for n in os.listdir(c.tmp) if n.startswith("pi_matrix_sbx_"))
+
+    def raising(L, *a):
+        raise RuntimeError("stub start")
+    rc, err, out = run_outer(raising)
+    expect(rc == "raised", "control: the stub start was not reached: %r %s" % (rc, err[-300:]))
+    uppers = [(i, e[1]) for i, e in enumerate(ev_log) if e[0] == "open" and "pi_matrix_sbx_" in e[2]]
+    pipes = [(i, e[1], e[2]) for i, e in enumerate(ev_log) if e[0] == "pipe"]
+    expect(uppers and pipes, "control: no upper dir fd or pipe was opened (this case proves nothing): %s" % ev_log)
+    expect(all(closed_after(i, fd) for i, fd in uppers), "upper dir fds left open: %s" % ev_log)
+    expect(all(closed_after(i, r) and closed_after(i, w) for i, r, w in pipes), "message pipe fds left open: %s" % ev_log)
+    expect(bases() == [], "the base of a failed start was left: %s" % bases())
+
+    def signalled(L, *a):
+        mod._SIG["got"] = signal.SIGTERM
+        return b""
+    rc, err, out = run_outer(signalled)
+    expect(rc == 2 and "received signal %d" % signal.SIGTERM in err, "a stop before the start: rc %r %s" % (rc, err[-300:]))
+    expect(bases() == [], "the base of an unstarted run was left: %s" % bases())
+
+    def undead(L, *a):
+        q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        c.procs.append(q); L["proc"] = q
+        mod._SIG["got"] = signal.SIGTERM
+        return b""
+    rc, err, out = run_outer(undead)
+    left = bases()
+    try:
+        refusal = [json.loads(p.read_text()) for p in out.rglob("outer_refusal.json")]
+        expect(rc == 2 and len(left) == 1 and refusal, "control: an unverified run: rc %r left %s refusal %s %s" % (rc, left, refusal, err[-300:]))
+        probs = refusal[0].get("problems") or []
+        expect(any("is left in place (its users are not proven dead)" in p for p in probs), "the left base is not reported: %s" % probs)
+    finally:
+        for n in left:
+            mod.rm_sandbox(str(c.tmp / n), "pi_matrix_sbx_")
+
+
+@case("U_stop_sandbox_unreapable_is_reported")
+def _(c):
+    # K_stop_sandbox_except_2 / effect_6: a started process that is not reaped even after its SIGKILL is reported as such (the
+    # second wait's timeout is caught, never raised) and nothing is reported dead
+    mod = load_mod(c)
+    mod.REAP_WAIT_S, mod.DEATH_WAIT_S = 0.1, 0.1
+
+    class Stuck:
+        pid, returncode, stdout = 4242, None, None
+
+        def __init__(self):
+            self.sent, self.waits = [], 0
+
+        def wait(self, timeout=None):
+            self.waits += 1
+            raise subprocess.TimeoutExpired("stuck", timeout)
+
+        def send_signal(self, sig):
+            self.sent.append(sig)
+    p = Stuck()
+    L = mod.new_life(); L.update(proc=p, cstate="unverified", why="test")
+    probs = mod.stop_sandbox(L)
+    expect(p.sent == [signal.SIGKILL] and p.waits == 2 and L["killed"] == ["started process"], "control: %s %s %s" % (p.sent, p.waits, L))
+    expect("the started process (pid 4242) was not reaped" in probs and L["dead"] is False, "an unreaped process: %s %s" % (probs, L))
+
+
+@case("U_outer_agent_overlay_and_fresh_signal_state")
+def _(c):
+    # K_outer_operand_1 / operand_2: the agent dir gets its own overlay only when it is outside the home AND is a directory;
+    # K_outer_effect_1: a signal recorded before this run does not reach it (the outer starts with no signal and no kill hook)
+    mod, fh, fake, ev = fake_home_mod(c)
+    mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(c.tmp), mkdtemp=tempfile.mkdtemp)
+    seen = []
+
+    def stub(L, cmd, *a):
+        seen.append((list(cmd), mod._SIG["got"], mod._SIG["kill"]))
+        raise RuntimeError("stub start")
+    mod.start_sandbox = stub
+    inside = fh / ".pi" / "agent"; inside.mkdir(parents=True, exist_ok=True)
+    outside_missing = c.base / ("no_agent_" + secrets.token_hex(3))
+    c.agent.mkdir(parents=True, exist_ok=True)
+    for agent, own in ((c.agent, True), (inside, False), (outside_missing, False)):
+        mod.AGENT = agent
+        mod._SIG.update(got=signal.SIGTERM, kill=None)  # a stale signal from before this run
+        a = types.SimpleNamespace(out=str(ev / ("run_" + secrets.token_hex(3))), timeout=60, iterations=1, only=["P01"], spacing=0)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            try:
+                mod.outer(a, ["--out", a.out])
+            except RuntimeError:
+                pass
+        mod._SIG.update(got=None, kill=None)
+        expect(seen, "control: the stub start was not reached for %s: %s" % (agent, err.getvalue()[-300:]))
+        cmd, got, kill = seen.pop()
+        has = str(os.path.realpath(agent)) in cmd and any(x.endswith("/u2") for x in cmd)
+        expect(has is own, "agent %s: own overlay %s, want %s (cmd %s)" % (agent, has, own, cmd))
+        expect(got is None and kill is None, "a stale signal state reached the run: got %r kill %r" % (got, kill))
+
+
+@case("U_lifecycle_census_clean")
+def _(c):
+    # the census of the lifecycle class (pi_lifecycle_census.py) sees every scope function of THIS harness, every derived mutant
+    # applies to it, and its control needles work: a missing scope function and a missing known atom make it BLIND, a stale
+    # EQUIVALENT entry is reported
+    spec = importlib.util.spec_from_file_location("census_%s" % secrets.token_hex(4), HERE / "pi_lifecycle_census.py")
+    cen = importlib.util.module_from_spec(spec); spec.loader.exec_module(cen)
+    src = pathlib.Path(c.h).read_text()
+    atoms, probs, blind = cen.census(src)
+    expect(not probs and not blind and len(atoms) > 100, "census of the harness not clean: %d atoms, %s %s" % (len(atoms), probs, blind))
+    kinds = {a["kind"] for a in atoms}
+    expect(kinds == {"test", "operand", "compif", "check", "except", "bound", "effect"}, "an atom kind was never seen: %s" % kinds)
+    _, _, b = cen.census(src, cen.SCOPE + ("no_such_function_pi_logic",), parse=False)
+    expect(any("no_such_function_pi_logic" in x for x in b), "control: a missing scope function did not make the census BLIND")
+    _, _, b = cen.census(src.replace("    if fails:\n        os.close(pfd)", "    if fails or 0:\n        os.close(pfd)"), parse=False)
+    expect(any("positive needle" in x for x in b), "control: a missing known atom did not make the census BLIND")
+    cen.EQUIVALENT = {"K_no_such_atom_test_1": "fixture"}
+    _, p2, _ = cen.census(src, parse=False)
+    expect(any("K_no_such_atom_test_1" in x for x in p2), "control: a stale EQUIVALENT entry was not reported")
+
+
+@case("U_ns_proof_needs_both_ids")
+def _(c):
+    # RW5 / C_sandbox_proof_operand: a namespace id missing on EITHER side is a problem, not a pass
+    mod = load_mod(c)
+    msg = {"upper": "/nonexistent_pi_logic_u", "nonce": "n", "nonce_name": ".pi_matrix_nonce_x", "upper_agent": None, "agent_overlay": None}
+    other = {"ipc": "ipc:[1]", "uts": "uts:[1]"}
+
+    def ns_probs(outer_ns, mine):
+        mod.ns_ids = lambda: mine
+        return sorted(p.split()[0] for p in mod.sandbox_proof(dict(msg, outer_ns=outer_ns))["problems"] if " namespace not private (outer" in p)
+    real = mod.ns_ids()
+    expect(ns_probs(other, real) == [], "control: distinct ids gave a problem")
+    expect(ns_probs({}, real) == ["ipc", "uts"], "outer ids missing: %s" % ns_probs({}, real))
+    expect(ns_probs({"uts": "uts:[1]"}, real) == ["ipc"], "outer ipc missing")
+    expect(ns_probs(other, {"ipc": None, "uts": real["uts"]}) == ["ipc"], "inner ipc missing")
+    expect(ns_probs(other, other) == ["ipc", "uts"], "equal ids passed")
+
+
 class Ctx:
     def __init__(self, harness, base):
         self.h, self.base = harness, base
-        self.tmp = base / "tmp"; self.tmp.mkdir()  # the harness's temp root for this case (TMPDIR): its sandbox base goes here
+        # the harness's temp root for this case (TMPDIR), on a tmpfs: its sandbox base goes here; removed by main (rm_tmpfs_child)
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix=TMPFS_PREFIX, dir=TMPFS_ROOT))
         self.agent = base / "agent"; self.agent.mkdir()
         self.cwd = base / "cwd"; self.cwd.mkdir()
         self.n = 0
@@ -157,6 +1092,11 @@ class Ctx:
         self.n += 1
         return self.tmp / ("%s_%d" % (stem, self.n))
 
+    def fx(self, stem):
+        """A new path in the case's own dir (on the suite's TMPDIR): for fixtures the sandboxed inner reads."""
+        self.n += 1
+        return self.base / ("%s_%d" % (stem, self.n))
+
     def leftover(self):
         return sorted(n for n in os.listdir(self.tmp) if n.startswith("pi_matrix_sbx_"))
 
@@ -165,7 +1105,7 @@ class Ctx:
         Only a fresh random token or a path inside this case's own base dir is accepted, so a cleanup can never match a process
         of another case or of the host (an --out of '/' or of the home directory is a test INPUT, never a token)."""
         t = needle or "pi_logic_tok_" + secrets.token_hex(8)
-        if not (re.fullmatch(r"pi_logic_tok_[0-9a-f]{16}", t) or t.startswith(str(self.base) + os.sep)):
+        if not (re.fullmatch(r"pi_logic_tok_[0-9a-f]{16}", t) or any(t.startswith(str(d) + os.sep) for d in (self.base, self.tmp))):
             raise ValueError("refusing a cleanup token outside this case: %r" % t)
         self.tokens.append(t)
         return t
@@ -202,18 +1142,18 @@ class Ctx:
                 kill_checked(pid, t)
 
     def pkg(self, version="1.8.0"):
-        k = self.fresh("pkg_" + version); (k / "dist/core").mkdir(parents=True)
+        k = self.fx("pkg_" + version); (k / "dist/core").mkdir(parents=True)
         (k / "package.json").write_text(json.dumps({"name": "@earendil-works/pi-coding-agent", "version": version}))
         shutil.copy(FAKE / "fake_auth_storage.mjs", k / "dist/core/auth-storage.js")
         return k
 
     def world(self, **w):
         w.setdefault("pi_version", "1.8.0"); w.setdefault("real_agent", str(self.agent))
-        p = self.fresh("world").with_suffix(".json"); p.write_text(json.dumps(w)); return p
+        p = self.fx("world").with_suffix(".json"); p.write_text(json.dumps(w)); return p
 
     def bin_dir(self, bwrap_src=None):
         """A PATH dir holding node, git and python3 (links to the real tools) and, optionally, a bwrap of our own."""
-        d = self.fresh("bin"); d.mkdir()
+        d = self.fx("bin"); d.mkdir()
         for t in ("node", "git", "python3"):
             (d / t).symlink_to(shutil.which(t))
         if bwrap_src:
@@ -533,9 +1473,15 @@ def _(c):
     def no_create(*a, **k):
         raise AssertionError("the outer tried to create a sandbox under a temp root inside home")
     mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(fh / "tmp"), mkdtemp=no_create)
+    # a home on tmpfs is real (a sandboxed home, a tmpfs /home): the home check must refuse on its own, not only because the fixture
+    # home is on disk and the later tmpfs check also refuses (that made R11 survive in round 3)
+    mod.temp_root_fstype = lambda t: "tmpfs"
     a = types.SimpleNamespace(out=str(c.fresh("out")), timeout=60, iterations=1, only=["P01"], spacing=0)
-    rc = mod.outer(a, ["--out", a.out])
-    expect(rc == 2, "rc %s (want 2): a temp root inside the home directory was not refused first" % rc)
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = mod.outer(a, ["--out", a.out])
+    expect(rc == 2 and "inside the home directory" in err.getvalue(),
+           "rc %s (want 2): a temp root inside the home directory was not refused first: %s" % (rc, err.getvalue()[-200:]))
     expect(not pathlib.Path(a.out).exists(), "--out was created before the temp-root check")
 
 
@@ -601,16 +1547,19 @@ def _(c):
     code = ("import importlib.util, json, sys\n"
             "s = importlib.util.spec_from_file_location('pm', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
             "if sys.argv[2] == 'set':\n    m.set_parent_death_signal()\n"
+            "if sys.argv[2] == 'sigterm':\n    import ctypes, signal\n    assert ctypes.CDLL(None).prctl(1, int(signal.SIGTERM), 0, 0, 0) == 0\n"
             "p = m.sandbox_proof({'upper': '/nonexistent_pi_logic_u', 'nonce': 'n', 'nonce_name': '.pi_matrix_nonce_x', 'upper_agent': None,"
             " 'agent_overlay': None, 'outer_ns': m.ns_ids()})\n"
             "print(json.dumps({'pdeathsig': m.parent_death_signal(), 'problems': p['problems']}))\n")
     need, got = "parent-death signal is not SIGKILL", {}
-    for mode in ("set", "unset"):
+    for mode in ("set", "unset", "sigterm"):
         r = subprocess.run([sys.executable, "-I", "-c", code, str(c.h), mode], capture_output=True, text=True, timeout=120, env=c.env(c.world()))
         expect(r.returncode == 0, "probe %s rc %s: %s" % (mode, r.returncode, r.stderr[-300:]))
         got[mode] = json.loads(r.stdout.strip().splitlines()[-1])
     expect(got["set"]["pdeathsig"] == signal.SIGKILL and not any(need in p for p in got["set"]["problems"]), "set: %s" % got["set"])
     expect(got["unset"]["pdeathsig"] == 0 and any(need in p for p in got["unset"]["problems"]), "unset: %s" % got["unset"])
+    # RW11: a parent-death signal that is set but is not SIGKILL is a problem too
+    expect(got["sigterm"]["pdeathsig"] == signal.SIGTERM and any(need in p for p in got["sigterm"]["problems"]), "sigterm: %s" % got["sigterm"])
 
 
 @case("PR_rw_allowlist")
@@ -1498,12 +2447,72 @@ def rm_tmp_child(base, prefix="pi_logic_"):
     shutil.rmtree(base_r)
 
 
+def rm_tmpfs_child(d):
+    # guarded recursive delete (§11.4.287): only a mkdtemp dir of ours (prefix pi_logic_tmp_) directly under the tmpfs root,
+    # never a symlink; owner write is restored on every dir first (overlay work dirs are mode 0); the walk never follows symlinks
+    r = os.path.realpath(d)
+    if (os.path.dirname(r) != TMPFS_ROOT or not os.path.basename(r).startswith(TMPFS_PREFIX) or os.path.islink(d)
+            or not shutil.rmtree.avoids_symlink_attacks):
+        raise RuntimeError("refusing to remove %r" % d)
+    for dp, dn, _ in os.walk(r):
+        for x in dn:
+            q = os.path.join(dp, x)
+            if not os.path.islink(q):
+                os.chmod(q, 0o755)
+    shutil.rmtree(r)
+
+
+def tmpfs_root_problem():
+    """None when PI_LOGIC_TMPFS is a writable tmpfs dir outside the home directory, else why not (the suite cannot set up)."""
+    try:
+        fd = os.open(TMPFS_ROOT, os.O_PATH | os.O_DIRECTORY)
+        try:
+            mid = [l.split()[1] for l in open("/proc/self/fdinfo/%d" % fd).read().splitlines() if l.startswith("mnt_id:")][0]
+        finally:
+            os.close(fd)
+        fstype = [l.split(" - ")[1].split()[0] for l in open("/proc/self/mountinfo").read().splitlines() if l.split()[0] == mid][0]
+    except (OSError, IndexError) as e:
+        return "PI_LOGIC_TMPFS %s cannot be read (%s)" % (TMPFS_ROOT, e)
+    if fstype != "tmpfs":
+        return "PI_LOGIC_TMPFS %s is on %s, not tmpfs" % (TMPFS_ROOT, fstype)
+    home = os.path.realpath(REAL_HOME)
+    if TMPFS_ROOT == home or TMPFS_ROOT.startswith(home + os.sep) or not os.access(TMPFS_ROOT, os.W_OK | os.X_OK):
+        return "PI_LOGIC_TMPFS %s is inside the home directory or not writable" % TMPFS_ROOT
+    return None
+
+
 def after_case(c):
     """What a case leaves behind FAILs it: a sandbox base it did not assert (base_kept) or a process still carrying one of its tokens."""
     left = c.leftover()
     expect(not left or c.allow_left, "sandbox base(s) left in the temp root: %s" % left)
     alive = survivors(c.tokens, 10)
     expect(not alive, "processes of the case still run: %s" % alive)
+
+
+class CaseTimeout(Exception):
+    pass
+
+
+# Per-case bound. MEASURED 2026-12-09 on the 16-CPU host at a 1-minute load of 66 to 98 (factor about 4 to 6): the slowest
+# case (LC_timeout_kills_the_sandbox_then_cleans) took 15 s, the whole suite 85 to 157 s. A case that runs past this bound
+# is a hang (a mutated loop that never ends, a wait that never returns) and FAILS with CaseTimeout, so its cleanup still runs.
+# The base of 60 s per load factor unit is about 17x the slowest measured case at the measured load.
+CASE_BOUND_BASE_S = 60.0
+
+
+def case_bound():
+    try:
+        f = os.getloadavg()[0] / (os.cpu_count() or 1)
+    except OSError:
+        f = 8.0
+    return int(CASE_BOUND_BASE_S * min(8.0, max(1.0, f)))
+
+
+def _on_alarm(signum, frame):
+    raise CaseTimeout("the case ran past its bound of %d s (a hang)" % _BOUND["s"])
+
+
+_BOUND = {"s": 0}
 
 
 def main():
@@ -1518,6 +2527,12 @@ def main():
         print("\n".join(n for n, _ in CASES)); return 0
     if not shutil.which("bwrap") or not shutil.which("node"):
         print("setup: bwrap and node are required"); return 2
+    why = tmpfs_root_problem()
+    st = os.path.realpath(tempfile.gettempdir())
+    if not why and any(st == d or st.startswith(d + os.sep) for d in ("/tmp", "/dev")):
+        why = "the suite's TMPDIR %s is under /tmp or /dev, which the sandbox does not see (its fixtures live there)" % st
+    if why:
+        print("setup: %s (set PI_LOGIC_TMPFS to a tmpfs dir, e.g. /dev/shm)" % why); return 2
     for k in CLEAN_ENV:
         os.environ.pop(k, None)
     sel = [x for x in CASES if (not a.only or x[0] in a.only) and not (a.skip and x[0] in a.skip)]
@@ -1532,8 +2547,14 @@ def main():
         try:
             try:
                 c = Ctx(pathlib.Path(a.harness).resolve(), base)
-                fn(c)
-                after_case(c)
+                _BOUND["s"] = case_bound()
+                signal.signal(signal.SIGALRM, _on_alarm)
+                signal.alarm(_BOUND["s"])
+                try:
+                    fn(c)
+                    after_case(c)
+                finally:
+                    signal.alarm(0)
             except Exception as e:
                 err = e
         finally:
@@ -1543,7 +2564,11 @@ def main():
             except Exception as e:
                 err = err or e
             finally:
-                rm_tmp_child(base)
+                try:
+                    if c is not None:
+                        rm_tmpfs_child(c.tmp)
+                finally:
+                    rm_tmp_child(base)
         if err is None:
             print("PASS  %s" % name, flush=True)
         else:

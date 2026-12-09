@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-08 |
 | Last modified | 2026-12-09 |
 | Status | no live evidence (owed to an operator-approved live window) |
@@ -55,3 +55,65 @@ window. The hermetic logic suite (`tests/agents/pi/test_pi_live_matrix_logic.py`
 harness's decision logic, its sandbox self-proof and its write boundary with test doubles, and is never evidence
 about pi (§11.4.289). The pi startup helper (`helpers/pi_startup.mjs`) has not been run against the real pi, so the
 closures that rest on it are PROVISIONAL (§11.4.290).
+
+## Temp root must be tmpfs (process lifecycle bounds)
+
+The outer refuses to run (exit 2, nothing created) when its temp root (`TMPDIR`, default `/tmp`) is not a tmpfs. Set
+`TMPDIR=/dev/shm` on a host whose `/tmp` is on disk.
+
+Why, measured on the development host (16 CPUs, 1-minute load 68 to 98) with `tests/agents/pi/pi_kill_death_probe.py`, which
+builds the harness's sandbox shape, writes one file through the home overlay, SIGKILLs the sandbox's pid 1 and times the end:
+
+| Overlay upper and work dirs on | Runs | Pid 1 gone after the kill | bwrap reaped after the kill |
+| --- | --- | --- | --- |
+| tmpfs (`/dev/shm`) | 20 | at most 0.011 s | at most 0.016 s |
+| a busy ext4 disk | 1 | not within 120 s | not within 240 s |
+
+On the disk, the dying process sat in uninterruptible sleep in `wb_wait_for_completion`: when the last process of the mount
+namespace exits, the overlay's unmount syncs the whole upper file system, and on a busy disk that waits for the disk's
+write-back. The pid-1 wait in the kernel then holds bwrap too. This is the cause of the earlier timeouts of the lifecycle cases
+and of the pid-namespace case that seemed to depend on its context: they depended on the disk's write-back load. tmpfs has no
+write-back, so the same kill ends in milliseconds.
+
+The waits after a kill (`REAP_WAIT_S` 10 s and `DEATH_WAIT_S` 15 s) are bounds with a margin of about a thousand times the
+measured tmpfs time, not expected durations. Each run stretches them by the run-queue load per CPU (`wait_bounds`: the 1-minute
+load average divided by the CPU count, at least 1, at most 8), so a run on a loaded host waits longer before it reports a
+process as not reaped or not proven dead. An unproven death keeps the sandbox base in place and refuses the run.
+
+## Hermetic suite: lifecycle census and mutants
+
+The hermetic suite (`tests/agents/pi/test_pi_live_matrix_logic.py`) gives each case a harness temp root on a tmpfs
+(`PI_LOGIC_TMPFS`, default `/dev/shm`); its fixtures stay on the suite's own `TMPDIR`, which must not be under `/tmp` or `/dev`,
+because the sandbox gets its own `/tmp` and `/dev` and would not see them.
+
+`tests/agents/pi/pi_lifecycle_census.py` enumerates every branch atom of the process lifecycle and the sandbox self-proof (tests,
+and/or operands, comprehension filters, the pin checks, except handlers, wait bounds and effect statements) and derives one
+mutant per atom. The mutation driver (`tests/agents/pi/test_pi_live_matrix_mutations.py`) runs every derived mutant (group `K`)
+with the hand-written ones through the whole suite; a census that is not clean makes the driver report BLIND.
+
+- An atom that no case can tell apart is listed in the census's `EQUIVALENT` table with the reason. There are five:
+  - `K_read_bwrap_info_effect_3`: its unregister runs only after the loop condition has already become false.
+  - `K_pin_child_operand_1`: a bool is 0 or 1, so the `child <= 1` check refuses it with the same result and message.
+  - `K_stop_sandbox_operand_5`: closing an already-closed file object does nothing.
+  - `K_outer_effect_7`: `stop_sandbox` always runs after the start and clears the kill hook first; the outer's clear is a second one.
+  - `K_outer_operand_3`: `L["dead"]` becomes true only in `stop_sandbox`, which runs only once the base exists.
+- A mutant killed only by chance (for example by a `/proc` entry that vanished during a walk) is not counted as covered: in the
+  round-3 final runs `K_descends_from_except_1` was killed in one run and survived the next, so it got its own case.
+- Fd hygiene is checked by order: a case records the opens, pipes and closes in order, because a freed fd number is reused at
+  once and a plain "was this number closed" test passes a leak.
+- The suite case `U_lifecycle_census_clean` checks the census itself against the tracked harness. It fails on any text change
+  to an atom, so the driver skips it in mutant runs. A mutant must be killed by a case that runs the code path, not by its text.
+- Each case has a time bound (`CASE_BOUND_BASE_S` x the load factor, 60 s to 480 s). A case that runs past it fails with
+  `CaseTimeout` and its cleanup still runs. So a mutant that hangs fails its case instead of stalling the run.
+  - Measured on 2026-12-09: the slowest case took 15 s and the whole suite 85 to 157 s, at a load of 66 to 98 on 16 CPUs.
+  - The driver counts its own 3600 s timeout as SURVIVED, never as a kill.
+
+## Roadmap item of this work (owed)
+
+This work has no tracker id yet. It is pull request #57 (Pi live matrix). The sibling live matrices are v74 Phase 2 Tasks 2.2 to 2.4. No plan task number for Pi was found in the repository, so none is claimed here.
+
+Filing a tracker item waits for the id allocator. The operator decision of 2026-12-09 is to build the allocator first, then mint new ids above the highest id seen. Until that item exists, every commit of this work carries `Roadmap-Item: UNFILED - owed`. That trailer is an honest placeholder, not an item id.
+
+Correction record. Commit `e25190dc` has the malformed key `Roadmap item:` (not `Roadmap-Item:`). That commit is already on the published `main`, so it is not rewritten (§11.4.113). This paragraph is the forward correction: read its key as `Roadmap-Item: UNFILED - owed`.
+
+When the item is filed, its id replaces the placeholder in new commits only.
