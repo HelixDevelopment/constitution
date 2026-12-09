@@ -843,8 +843,11 @@ def _expose_project_rw() -> None:
 
 
 # R4-4 (round 5): a child that outlives its harness budget proves NOTHING about the property under test - it is
-# INCONCLUSIVE (BLIND), never a FAIL and never rc 124 (which a child can return by itself).  sh() returns this sentinel
-# (outside every exit status 0..255 and every negative signal number) and appends the marker to stderr.
+# INCONCLUSIVE (BLIND), never a FAIL and never rc 124 (which a child can return by itself).  F5-3 (structural
+# replacement after the round-5 review): sh() FAILS CLOSED on a harness timeout by DEFAULT - it raises D20Blind after
+# the trace was verified, so no caller can forget the check.  Only a caller that must keep going past a timed-out child
+# (C8: three suites, a per-suite verdict) opts in with on_timeout="sentinel" and gets this sentinel (outside every exit
+# status 0..255 and every negative signal number); the marker is appended to stderr in both modes.
 HARNESS_TIMEOUT_RC = -1024
 HARNESS_TIMEOUT_MARK = "D20-HARNESS-TIMEOUT"
 
@@ -856,9 +859,16 @@ def _no_timeout(rc: int, what: str) -> int:
     return rc
 
 
-def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=None, real=None, allow=None, project_rw=False):
+SH_ON_TIMEOUT = ("blind", "sentinel")
+
+
+def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=None, real=None, allow=None, project_rw=False,
+       on_timeout="blind"):
     """Run one child: lexical pre-check, then strace (outside) runs the jail with the child inside; the trace is read
-    back by the verifier before returning.  -> (rc, stdout, stderr)."""
+    back by the verifier before returning.  -> (rc, stdout, stderr).  on_timeout="blind" (the default): a child past its
+    budget raises D20Blind after the trace check; "sentinel": rc is HARNESS_TIMEOUT_RC instead (C8 only)."""
+    if on_timeout not in SH_ON_TIMEOUT:
+        raise ValueError(f"sh(on_timeout={on_timeout!r}): not one of {SH_ON_TIMEOUT}")
     env = env or child_env()
     cwd = str(cwd) if cwd is not None else str(PROJ)
     guard(args, env, cwd)
@@ -889,6 +899,8 @@ def sh(args, cwd=None, env=None, input=None, timeout=60, binds=(), real_claude=N
         rc, err = HARNESS_TIMEOUT_RC, (err or "") + f"\n{HARNESS_TIMEOUT_MARK} after {timeout}s"
     ent["rc"] = rc
     _verify(ent, d, cwd, L, real=real, allow=allow)
+    if on_timeout == "blind":
+        _no_timeout(rc, f"the child {str(args[0])[:60]!r}" if args else "the child")
     return rc, out, err
 
 
@@ -1034,6 +1046,7 @@ def c1():
     if rc != 0 or not m:
         return "FAIL", {"rc": rc, "out": out.strip()[:80]}, "fail"
     rc2, out2, _ = sh([J.REAL_CLAUDE_IN_JAIL, "--version-nonexistent-flag"], **kw)
+    _no_timeout(rc2, "the C1 negative control")  # F5-3: a timed-out control proves nothing (belt and braces)
     ctrl = not re.match(r"\d+\.\d+\.\d+", out2.strip())
     return ("PASS" if ctrl else "BLIND"), {"version": m.group(1), "negative_control_ok": ctrl, "real_sha256": real_sha}, f"{m.group(1)}:{ctrl}"
 
@@ -1451,13 +1464,21 @@ def _counts(text: str) -> str:
 
 
 C8_SUITE_TIMEOUT_DEFAULT = 3600  # s; measured 2026-12-09: the guard suite needs ~417 s bare and >900 s under strace -ff
+C8_SUITE_TIMEOUT_MAX = 86400     # s; F5-4: one day - an override never exceeds it (subprocess / select overflow beyond)
 
 
 def _c8_timeout() -> int:
-    """Per-suite wall budget for C8.  CC_C8_SUITE_TIMEOUT_S overrides it only with a plain ASCII positive integer;
-    anything else (empty, 0, negative, non-numeric, a non-ASCII digit) keeps the default, never 0 or unlimited."""
+    """Per-suite wall budget for C8.  CC_C8_SUITE_TIMEOUT_S overrides it only with a plain ASCII positive integer,
+    capped at C8_SUITE_TIMEOUT_MAX (F5-4: a huge value overflowed the timeout machinery, OverflowError / ValueError);
+    anything else (empty, 0, negative, non-numeric, a non-ASCII digit) keeps the default, never 0 or unlimited.
+    Digit strings longer than 9 are capped without int() (Python refuses int() of more than 4300 digits)."""
     v = os.environ.get("CC_C8_SUITE_TIMEOUT_S", "")
-    return int(v) if v.isascii() and v.isdigit() and int(v) > 0 else C8_SUITE_TIMEOUT_DEFAULT
+    if not (v.isascii() and v.isdigit()):
+        return C8_SUITE_TIMEOUT_DEFAULT
+    if len(v.lstrip("0")) > 9:
+        return C8_SUITE_TIMEOUT_MAX
+    n = int(v)
+    return C8_SUITE_TIMEOUT_DEFAULT if n <= 0 else min(n, C8_SUITE_TIMEOUT_MAX)
 
 
 def c8():
@@ -1470,7 +1491,7 @@ def c8():
             continue
         # R-2: the suites write into the project tree (o4-1), so the project is bound read-write for C8 only.
         t0 = time.monotonic()
-        rc, out, err = sh(["bash", str(p)], timeout=budget, project_rw=True)
+        rc, out, err = sh(["bash", str(p)], timeout=budget, project_rw=True, on_timeout="sentinel")  # F5-3: C8 opts in
         # wall_s / budget_s are evidence only: NOT in `norm` (rc + counts), so §11.4.50 determinism is unaffected
         results[t] = {"rc": rc, "counts": _counts(out + err), "tail": ((out + err).strip().splitlines() or [""])[-1][:120],
                       "wall_s": round(time.monotonic() - t0, 1), "budget_s": budget}

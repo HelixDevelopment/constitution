@@ -175,51 +175,94 @@ DECLARED_EXTRAS = frozenset({"io_uring_setup", "io_uring_enter", "io_uring_regis
 # Excluded from the live probe: handled before seccomp (measured SIGILL), so the call would RUN.
 PROBE_EXCLUDE = frozenset({"uretprobe", "uprobe"})
 
-# ---- path-resolution STATE TRANSITIONS (round 5, R4-2): calls that change how a LATER path string resolves (the cwd,
-#      the root, the mount table, cwd sharing).  Derived mechanically as a LOWER BOUND from the kernel's own prototypes
-#      and names (state_candidates: a clone/unshare/namespace flags parameter, or a name about the cwd, the root or a
-#      mount), then every candidate is classified here; d20_verifier.STATE must equal the "transition" kind (test I4).
+# ---- path-resolution STATE TRANSITIONS (round 5, R4-2; structural replacement after the round-5 review, F5-2): calls
+#      that change how a LATER path string resolves (the cwd, the root, the mount table, a mount object, cwd sharing).
+#      Derived mechanically as a LOWER BOUND from the kernel's own sources, never from name regexes:
+#        - state_candidates: a clone / unshare / namespace flags parameter in the prototype, PLUS the mount API;
+#        - mount_api_candidates: every syscall the uapi mount.h block comments name as `name()` (the header documents
+#          the whole mount API there: sys_mount, open_tree, move_mount, fsopen, fspick, fsconfig, fsmount,
+#          mount_setattr, statmount) and every syscall whose prototype takes a mount-API object (struct mount_attr,
+#          struct mnt_id_req, an fs context fd `int fs_fd`).
+#      Every candidate is then classified here; d20_verifier.STATE must equal the "transition" kind (test I4).
 STATE_CLASSIFY: dict[str, tuple[str, str]] = {
     "chdir": ("transition", "moves the cwd (modelled)"),
     "fchdir": ("transition", "moves the cwd to an fd's dir (modelled through the -y decoration)"),
     "chroot": ("transition", "moves the root (BLIND outside the launcher)"),
     "pivot_root": ("transition", "moves the root and the old root (BLIND outside the launcher)"),
-    "clone": ("transition", "CLONE_FS shares the cwd (modelled); CLONE_NEWNS a new mount ns (BLIND)"),
+    "clone": ("transition", "CLONE_FS shares the cwd (modelled); flags outside the allowlist BLIND"),
     "clone3": ("transition", "as clone, flags inside clone_args"),
     "fork": ("transition", "a copy of the cwd (modelled)"),
     "vfork": ("transition", "a copy of the cwd (modelled)"),
-    "unshare": ("transition", "CLONE_FS unshares the cwd (modelled); CLONE_NEWNS a new mount ns (BLIND)"),
-    "setns": ("transition", "a mount namespace moves the root and the cwd (BLIND unless a decoded non-mount ns)"),
+    "unshare": ("transition", "CLONE_FS unshares the cwd (modelled); flags outside the allowlist BLIND"),
+    "setns": ("transition", "a mount namespace moves the root and the cwd (BLIND unless one decoded safe ns)"),
     "mount": ("transition", "the mount table (BLIND outside the launcher)"),
     "umount": ("transition", "the mount table (BLIND outside the launcher)"),
     "umount2": ("transition", "the mount table (BLIND outside the launcher)"),
     "move_mount": ("transition", "attaches a mount (BLIND outside the launcher)"),
     "mount_setattr": ("transition", "changes mount attributes (BLIND outside the launcher)"),
     "fsmount": ("transition", "creates a mount object a later openat can resolve under (BLIND outside the launcher)"),
+    "open_tree": ("transition", "OPEN_TREE_CLONE creates a detached mount a later *at call resolves under (BLIND)"),
+    "open_tree_attr": ("transition", "as open_tree, and sets mount attributes (BLIND outside the launcher)"),
+    "fsopen": ("transition", "creates a filesystem context that fsmount turns into a mount (BLIND outside the launcher)"),
+    "fspick": ("transition", "opens a context to reconfigure an existing mount (BLIND outside the launcher)"),
+    "fsconfig": ("transition", "configures or creates / reconfigures a superblock (BLIND outside the launcher)"),
     "statmount": ("query", "reads mount information, changes nothing"),
     "listmount": ("query", "reads mount information, changes nothing"),
 }
 STATE_TRANSITION = frozenset(n for n, (k, _w) in STATE_CLASSIFY.items() if k == "transition")
 # classified transitions the mechanical rule cannot find, declared with the reason: fork and vfork have no parameter
-# at all; clone's prototype is arch-specific and absent from the headers read here (CLASSIFY lists it as noptr).
-STATE_DECLARED = frozenset({"fork", "vfork", "clone"})
+# at all; clone's prototype is arch-specific and absent from the headers read here; chdir, fchdir, chroot and
+# pivot_root change the cwd or the root and take only a path or an fd; umount and umount2 are documented in
+# include/linux/fs.h, not in the uapi mount.h, and take only a path and flags.
+STATE_DECLARED = frozenset({"fork", "vfork", "clone", "chdir", "fchdir", "chroot", "pivot_root", "umount", "umount2"})
 STATE_PROTO_RE = re.compile(r"\b(clone_flags|unshare_flags|nstype)\b|clone_args __user")
-STATE_NAME_RE = re.compile(r"mount|chdir|chroot|pivot_root")
+MOUNT_API_PROTO_RE = re.compile(r"mount_attr __user|mnt_id_req __user|\bint fs_fd\b")
+MOUNT_API_DOC = "include/uapi/linux/mount.h"
 
 
-def state_candidates(tables=None, protos=None) -> dict[str, set[str]]:
+def mount_api_candidates(root: Path | None = None, protos=None, tables=None) -> set[str]:
+    """-> the syscalls of the mount API: named `name()` in a block-comment line of the uapi mount.h (a `* ...` line,
+    not an inline comment on a #define - that is where execve() appears), plus every syscall whose prototype takes a
+    mount-API object.  Only names of real syscalls (in the kernel tables) are kept; sys_mount is the syscall mount."""
+    root = root or headers_root()
+    tables = tables or kernel_tables(root)
+    protos = protos or kernel_prototypes(root)
+    real = {name for t in tables.values() for (name, _e) in t.values()}
+    try:
+        doc = (root / MOUNT_API_DOC).read_text()
+    except OSError as e:
+        raise InventoryBlind(f"{MOUNT_API_DOC} not readable: {e}") from e
+    out: set[str] = set()
+    for line in doc.splitlines():
+        if re.match(r"\s*\*(?!/)", line):
+            for m in re.finditer(r"\b(\w+)\(\)", line):
+                n = m.group(1)
+                n = n[4:] if n.startswith("sys_") else n
+                if n in real:
+                    out.add(n)
+    for t in tables.values():
+        for (name, entry) in t.values():
+            if MOUNT_API_PROTO_RE.search(protos.get(entry, "")):
+                out.add(name)
+    # control needles: the doc must name the classic and the new API, and nothing that is plainly not a mount call
+    if not {"mount", "open_tree", "fsopen", "move_mount"} <= out or out & {"execve", "openat", "getpid"}:
+        raise InventoryBlind(f"mount API derivation failed its control needles: {sorted(out)}")
+    return out
+
+
+def state_candidates(tables=None, protos=None, root: Path | None = None) -> dict[str, set[str]]:
     """-> {name: {why}}: the mechanical lower bound of the state-transition class (every kernel syscall whose prototype
-    has a clone / unshare / namespace flags parameter, or whose name is about the cwd, the root or a mount)."""
-    tables = tables or kernel_tables()
-    protos = protos or kernel_prototypes()
+    has a clone / unshare / namespace flags parameter, and the mount API of mount_api_candidates)."""
+    root = root or (None if tables and protos else headers_root())
+    tables = tables or kernel_tables(root)
+    protos = protos or kernel_prototypes(root)
     out: dict[str, set[str]] = {}
     for arch, t in tables.items():
         for _nr, (name, entry) in t.items():
-            p = protos.get(entry, "")
-            if STATE_PROTO_RE.search(p):
+            if STATE_PROTO_RE.search(protos.get(entry, "")):
                 out.setdefault(name, set()).add(f"{arch}:prototype")
-            if STATE_NAME_RE.search(name):
-                out.setdefault(name, set()).add(f"{arch}:name")
+    for name in mount_api_candidates(root or headers_root(), protos, tables):
+        out.setdefault(name, set()).add("mount-api")
     return out
 
 

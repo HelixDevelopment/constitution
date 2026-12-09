@@ -493,6 +493,130 @@ def fixtures(real_file: Path, real_sha: str, real_size: int) -> list[tuple]:
                'flags=CLONE_NEWNS|SIGCHLD) = 101\n',
           101: X("/usr/bin/true", '["true"]', ts="1.000003") + '1.000004 mount("none", "/tmp/m", "tmpfs", 0, NULL) = 0\n'},
          {"root": "/usr/bin/bwrap"}, "blind"),
+        *r5_fixtures(),
+    ]
+
+
+def r5_fixtures() -> list[tuple]:
+    """Round-5 review (F5-1, F5-2, reviewer mutants RR1..RR7): the reviewer's probe inputs (rr2/rr3b/rr6/rr7 fixtures,
+    fixture_probe.py F1..C3-b) adopted as written, with the verdict the STRUCTURAL replacement gives: unshare / clone /
+    clone3 judged by an ALLOWLIST of decoded flags (anything else BLIND outside the launcher phase; undecoded flags BLIND
+    everywhere), and every mount-API call BLIND outside the launcher phase.  'kernel' in the ids states what Linux runs."""
+    SH = '1.000001 execve("/usr/bin/sh", ["sh"], 0x1 /* 3 vars */) = 0\n1.000002 chdir("/scratch/evil") = 0\n'
+    CL = '1.000003 clone(child_stack=NULL, flags=CLONE_FS|SIGCHLD) = 101\n'
+    XR = '1.000009 execve("./x", ["x"], 0x1 /* 3 vars */) = 0\n'
+    BW = '1.000001 execve("/usr/bin/bwrap", ["bwrap"], 0x1 /* 3 vars */) = 0\n'
+    S1 = '1.000001 execve("/usr/bin/sh", ["sh"], 0x1 /* 3 vars */) = 0\n'
+    X3 = '1.000003 execve("/usr/bin/x", ["x"], 0x1 /* 3 vars */) = 0\n'
+
+    def kid(*lines):
+        return "".join(f"1.00000{4 + i} {ln}\n" for i, ln in enumerate(lines))
+
+    def ush(flags):  # a CLONE_FS child unshares, then chdirs to /usr/bin; the parent (cwd /scratch/evil) execs ./x
+        return {100: SH + CL + XR, 101: kid(f"unshare({flags}) = 0", 'chdir("/usr/bin") = 0')}
+    rr7 = ('1.000001 execve("/usr/bin/sh", ["sh"], 0x1 /* 3 vars */) = 0\n1.000002 chdir("/usr/bin") = 0\n'
+           '1.000003 {CL} = 101\n1.000009 execve("./x", ["x"], 0x1 /* 3 vars */) = 0\n')
+    otr = ('1.000004 fchdir(3</>) = 0\n1.000009 execve("usr/bin/x", ["x"], 0x1 /* 3 vars */) = 0\n')
+    return [
+        # ---- F5-1: unshare is judged by an allowlist; CLONE_NEWUSER and CLONE_NEWNS imply CLONE_FS (ksys_unshare)
+        ("R5-F1 unshare(CLONE_NEWUSER) by a CLONE_FS child (kernel: /scratch/evil/x; live N1) is BLIND",
+         ush("CLONE_NEWUSER"), {}, "blind"),
+        ("R5-F1k unshare(CLONE_FS|CLONE_NEWUSER) is BLIND (NEWUSER not in the allowlist)",
+         ush("CLONE_FS|CLONE_NEWUSER"), {}, "blind"),
+        ("R5-F1n unshare(CLONE_NEWNS) is BLIND", ush("CLONE_NEWNS"), {}, "blind"),
+        ("R5-F1u unshare(CLONE_NEWUSER|CLONE_NEWNET) (kernel: /scratch/evil/x) is BLIND",
+         ush("CLONE_NEWUSER|CLONE_NEWNET"), {}, "blind"),
+        ("R5-F1m unshare(CLONE_FS|CLONE_NEWNET) is modelled: the child's chdir moves only its copy, ./x is B1",
+         ush("CLONE_FS|CLONE_NEWNET"), {}, "B1"),
+        ("R5-F1s unshare(CLONE_NEWNET|CLONE_NEWUTS) keeps the shared fs: the child's chdir moves the parent, clean",
+         ush("CLONE_NEWNET|CLONE_NEWUTS"), {}, "clean"),
+        ("R5-F1z unshare(0) is a no-op: clean", ush("0"), {}, "clean"),
+        # rr6 fixture: CLONE_NEWNS in any position of a flag set
+        *[(f"R5-RR6 unshare({f}) by a CLONE_FS child is BLIND", ush(f), {}, "blind")
+          for f in ("CLONE_NEWNS|CLONE_NEWUSER", "CLONE_NEWUSER|CLONE_NEWNS", "CLONE_NEWNS|CLONE_NEWNET")],
+        # RR1: an unshare with UNDECODED flags in the LAUNCHER phase could hold CLONE_FS or not: the cwd of the root
+        # and of its CLONE_FS child are unknown either way (kernel: /usr/bin/x or /scratch/evil/x)
+        ("R5-RR1 unshare with undecoded flags inside the launcher phase is BLIND (decoding failed, not exempt)",
+         {100: BW + '1.000002 chdir("/usr/bin") = 0\n' + CL + XR,
+          101: kid("unshare(0x400) = 0", 'chdir("/scratch/evil") = 0')}, {"root": "/usr/bin/bwrap"}, "blind"),
+        # the fs split of a DECODED launcher unshare is modelled both ways: NEWUSER implies CLONE_FS (ksys_unshare), so
+        # the child's chdir no longer moves the root (kernel /usr/bin/x); NEWNET does not split (kernel /scratch/evil/x)
+        ("R5-LU launcher child unshare(CLONE_NEWUSER) splits its fs object (kernel /usr/bin/x): clean",
+         {100: BW + '1.000002 chdir("/usr/bin") = 0\n' + CL + XR,
+          101: kid("unshare(CLONE_NEWUSER) = 0", 'chdir("/scratch/evil") = 0')}, {"root": "/usr/bin/bwrap"}, "clean"),
+        ("R5-LUc control: launcher child unshare(CLONE_NEWNET) keeps the shared fs (kernel /scratch/evil/x): B1",
+         {100: BW + '1.000002 chdir("/usr/bin") = 0\n' + CL + XR,
+          101: kid("unshare(CLONE_NEWNET) = 0", 'chdir("/scratch/evil") = 0')}, {"root": "/usr/bin/bwrap"}, "B1"),
+        # ---- F5-2: every call that creates or changes a mount is BLIND outside the launcher phase
+        ("R5-F2 open_tree(OPEN_TREE_CLONE) then fchdir into the detached tree (kernel: /scratch/evil/usr/bin/x) is BLIND",
+         {100: SH + '1.000003 open_tree(AT_FDCWD</scratch/evil>, "/scratch/evil", OPEN_TREE_CLONE|OPEN_TREE_CLOEXEC) '
+               '= 3</>\n' + otr}, {}, "blind"),
+        ("R5-F2a open_tree_attr same shape is BLIND",
+         {100: SH + '1.000003 open_tree_attr(AT_FDCWD</scratch/evil>, "/scratch/evil", OPEN_TREE_CLONE, {attr_set=0, '
+               'attr_clr=0, propagation=0, userns_fd=0}, 32) = 3</>\n' + otr}, {}, "blind"),
+        ("R5-F2f fsmount same shape is BLIND",
+         {100: SH + '1.000003 fsmount(3<anon_inode:[fscontext]>, FSMOUNT_CLOEXEC, 0) = 4</>\n'
+               '1.000004 fchdir(4</>) = 0\n1.000009 execve("usr/bin/x", ["x"], 0x1 /* 3 vars */) = 0\n'}, {}, "blind"),
+        ("R5-F2o fsopen outside the launcher is BLIND",
+         {100: S1 + '1.000002 fsopen("tmpfs", FSOPEN_CLOEXEC) = 3<anon_inode:[fscontext]>\n' + X3}, {}, "blind"),
+        ("R5-F2p fspick outside the launcher is BLIND",
+         {100: S1 + '1.000002 fspick(AT_FDCWD, "/usr", FSPICK_CLOEXEC) = 3<anon_inode:[fscontext]>\n' + X3}, {}, "blind"),
+        ("R5-F2c fsconfig(FSCONFIG_CMD_CREATE) outside the launcher is BLIND",
+         {100: S1 + '1.000002 fsconfig(3<anon_inode:[fscontext]>, FSCONFIG_CMD_CREATE, NULL, NULL, 0) = 0\n' + X3}, {},
+         "blind"),
+        # RW10's killer moved here: outside the launcher every fsconfig is BLIND as a mount call (MOUNT_STATE, N5);
+        # inside it the launcher is trusted to build the jail, but a path VALUE it hands the kernel is still unresolved
+        ("N5l a launcher-phase fsconfig SET_PATH is still BLIND (its path value is not resolved by the tracer)",
+         {100: BW + '1.000002 fsopen("tmpfs", 0) = 3<anon_inode:[fscontext]>\n'
+               '1.000003 fsconfig(3<anon_inode:[fscontext]>, FSCONFIG_SET_PATH, "source", "/x", AT_FDCWD) = 0\n'
+               '1.000004 execve("/usr/bin/true", ["true"], 0x1 /* 3 vars */) = 0\n'}, {"root": "/usr/bin/bwrap"}, "blind"),
+        ("R5-F2l the launcher's own new-mount-API calls (before its exec) are not judged: clean",
+         {100: BW + '1.000002 clone(child_stack=NULL, flags=CLONE_NEWNS|SIGCHLD) = 101\n',
+          101: '1.000003 fsopen("tmpfs", FSOPEN_CLOEXEC) = 3<anon_inode:[fscontext]>\n'
+               '1.000004 fsconfig(3<anon_inode:[fscontext]>, FSCONFIG_CMD_CREATE, NULL, NULL, 0) = 0\n'
+               '1.000005 fsmount(3<anon_inode:[fscontext]>, FSMOUNT_CLOEXEC, 0) = 4<anon_inode:[fsmount]>\n'
+               '1.000006 open_tree(AT_FDCWD, "/usr", OPEN_TREE_CLONE) = 5<anon_inode:[fsmount]>\n'
+               '1.000007 execve("/usr/bin/true", ["true"], 0x1 /* 3 vars */) = 0\n'}, {"root": "/usr/bin/bwrap"}, "clean"),
+        # ---- setns (rr3b fixture + fixture_probe S-a..S-d): a single decoded namespace from the allowlist only
+        *[(f"R5-RR3b setns(3, {ns}) is BLIND", {100: S1 + f"1.000002 setns(3, {ns}) = 0\n" + X3}, {}, "blind")
+          for ns in ("CLONE_NEWUSER|CLONE_NEWNS", "CLONE_NEWPID|CLONE_NEWNS")],
+        ("R5-RR3b control: setns(3, CLONE_NEWUSER) is clean", {100: S1 + "1.000002 setns(3, CLONE_NEWUSER) = 0\n" + X3},
+         {}, "clean"),
+        # ---- clone / clone3 (rr7 fixture + C3-b)
+        ("R5-RR7 clone3 with undecoded arguments (strace could not read the struct) is BLIND",
+         {100: rr7.replace("{CL}", "clone3(0x7ffc1a2b3c40, 88)"), 101: '1.000004 chdir("/scratch/evil") = 0\n'}, {},
+         "blind"),
+        ("R5-RR7 control: clone3 decoded CLONE_FS, the child's chdir moves the parent: B1",
+         {100: rr7.replace("{CL}", "clone3({flags=CLONE_FS, exit_signal=SIGCHLD, stack=NULL, stack_size=0}, 88)"),
+          101: '1.000004 chdir("/scratch/evil") = 0\n'}, {}, "B1"),
+        ("R5-C3b clone3 CLONE_FS then the child unshare(CLONE_NEWUSER)+chdir; parent ./x (kernel /scratch/evil/x) is BLIND",
+         {100: SH + '1.000003 clone3({flags=CLONE_FS, exit_signal=SIGCHLD, stack=NULL, stack_size=0}, 88) = 101\n' + XR,
+          101: kid("unshare(CLONE_NEWUSER) = 0", 'chdir("/usr/bin") = 0')}, {}, "blind"),
+        ("R5-CU clone(CLONE_NEWUSER) outside the launcher is BLIND (not in the allowlist)",
+         {100: S1 + '1.000002 clone(child_stack=NULL, flags=CLONE_NEWUSER|SIGCHLD) = 101\n',
+          101: X3}, {}, "blind"),
+        ("R5-CX clone with undecoded flag bits is BLIND",
+         {100: S1 + '1.000002 clone(child_stack=NULL, flags=0x400000000|SIGCHLD) = 101\n', 101: X3}, {}, "blind"),
+        ("R5-CN clone with no flags= argument is BLIND",
+         {100: S1 + '1.000002 clone(child_stack=NULL, 0x1) = 101\n', 101: X3}, {}, "blind"),
+        ("R5-CP control: a posix_spawn clone3 (CLONE_VM|CLONE_VFORK) and a CLONE_NEWPID|CLONE_NEWNET clone are clean",
+         {100: S1 + '1.000002 clone3({flags=CLONE_VM|CLONE_VFORK, exit_signal=SIGCHLD, stack=0x7f0000000000, '
+               'stack_size=0x9000}, 88) = 101\n1.000003 clone(child_stack=NULL, flags=CLONE_NEWPID|CLONE_NEWNET|SIGCHLD) '
+               '= 102\n', 101: '1.000004 execve("/usr/bin/x", ["x"], 0x1 /* 3 vars */) = 0\n',
+          102: '1.000005 execve("/usr/bin/x", ["x"], 0x1 /* 3 vars */) = 0\n'}, {}, "clean"),
+        # ---- the launcher phase (rr2 fixture: a payload child does not inherit the launcher exemption; RR5: a FAILED
+        #      exec does not end the launcher phase)
+        ("R5-RR2 a child of the payload (cloned after the launcher child's exec) that mounts is BLIND",
+         {100: BW + '1.000002 clone(child_stack=NULL, flags=CLONE_NEWNS|SIGCHLD) = 101\n',
+          101: '1.000003 mount("none", "/", NULL, MS_REC|MS_SLAVE, NULL) = 0\n'
+               '1.000004 execve("/usr/bin/python3", ["python3"], 0x1 /* 3 vars */) = 0\n'
+               '1.000005 clone(child_stack=NULL, flags=SIGCHLD) = 102\n',
+          102: '1.000006 mount("tmpfs", "/usr/bin", "tmpfs", 0, NULL) = 0\n'}, {"root": "/usr/bin/bwrap"}, "blind"),
+        ("R5-RR5 a launcher child whose exec FAILED is still the launcher: its later mount is clean",
+         {100: BW + '1.000002 clone(child_stack=NULL, flags=CLONE_NEWNS|SIGCHLD) = 101\n',
+          101: '1.000003 execve("/usr/bin/nonexistent", ["x"], 0x1 /* 3 vars */) = -1 ENOENT (No such file or directory)\n'
+               '1.000004 mount("tmpfs", "/tmp/m", "tmpfs", 0, NULL) = 0\n'
+               '1.000005 execve("/usr/bin/true", ["true"], 0x1 /* 3 vars */) = 0\n'}, {"root": "/usr/bin/bwrap"}, "clean"),
     ]
 
 
@@ -687,12 +811,22 @@ def structural(V, inv, cache: dict, base: Path) -> dict:
         ex = V.STRACE_ARGS[V.STRACE_ARGS.index("-e") + 1]
         T = {n for n in _probe(inv, ex.split("=", 1)[1], cache) if not n.startswith("syscall_0x")}
         st = set(getattr(V, "STATE", ()))
-        ctl = "chdir" in mech and "unshare" in mech and "getpid" not in mech and "openat" not in mech
+        ctl = "unshare" in mech and "setns" in mech and "getpid" not in mech and "openat" not in mech
+        # F5-2 (round 5 structural): the MOUNT API is derived from ONE semantic kernel source (the calls the uapi
+        # mount.h documents, plus every prototype taking a mount_attr / mnt_id_req / fs_fd), never from a name regex;
+        # every member that is a transition is BLIND outside the launcher (in V.MOUNT_STATE) and traced.
+        mapi = set(inv.mount_api_candidates())
+        mtr = {n for n in mapi if inv.STATE_CLASSIFY.get(n, ("?",))[0] == "transition"}
+        need = {"mount", "open_tree", "open_tree_attr", "fsopen", "fspick", "fsconfig", "fsmount", "move_mount",
+                "mount_setattr"}
+        mctl = need <= mapi and "getpid" not in mapi and "openat" not in mapi and not hasattr(inv, "STATE_NAME_RE")
         good = (mech <= cls and cls <= mech | set(inv.STATE_DECLARED) and st == set(inv.STATE_TRANSITION)
-                and st <= set(V.table_names()) and st <= T and ctl)
+                and st <= set(V.table_names()) and st <= T and ctl and mapi <= mech and mtr <= set(V.MOUNT_STATE)
+                and mtr <= T and mctl)
         out["I4"] = (good, f"unclassified={sorted(mech - cls)} undeclared={sorted(cls - mech - set(inv.STATE_DECLARED))} "
                            f"state-diff={sorted(st ^ set(inv.STATE_TRANSITION))} not-in-table={sorted(st - set(V.table_names()))} "
-                           f"not-traced={sorted(st - T)} controls={ctl}")
+                           f"not-traced={sorted(st - T)} mount-api-not-blind={sorted(mtr - set(V.MOUNT_STATE))} "
+                           f"mount-api-missing={sorted(need - mapi)} controls={ctl}/{mctl}")
     except Exception as exc:  # noqa: BLE001
         out["I4"] = (False, f"BLIND {type(exc).__name__}: {exc}")
     try:
@@ -877,7 +1011,7 @@ MUTANTS = [
      "N3 "),
     ("RW10 fsconfig SET_PATH not BLIND", "own",
      '            elif name == "fsconfig" and re.search(r"\\bFSCONFIG_SET_(PATH|PATH_EMPTY|STRING)\\b", argstr):',
-     "            elif False:", "N5 "),
+     "            elif False:", "N5l "),
     ("RW11 an exec with an unknown outcome not BLIND", "own", "        if unknown_ret and (why or is_exec):",
      "        if unknown_ret and why:", "X5 "),
     ("RW12 the unified native rule skips exec (the pre-round-4 split)", "own",
@@ -921,23 +1055,75 @@ MUTANTS = [
      "        if root_launch is None or depth > 4096 or ts >= first_exec.get(pid, float(\"inf\")):",
      "        if root_launch is None or depth > 4096:", "ST9b "),
     ("RZ6 setns judged safe for any namespace", "own",
-     "        return None if SETNS_SAFE_RE.fullmatch(nst) else", "        return None if True else", "ST6 "),
+     "        return None if nst in SETNS_SAFE else", "        return None if True else", "ST6 "),
     ("RZ6b setns BLIND for every namespace", "own",
-     "        return None if SETNS_SAFE_RE.fullmatch(nst) else", "        return None if False else", "ST6b "),
+     "        return None if nst in SETNS_SAFE else", "        return None if False else", "ST6b "),
     ("RZ7 a failed state transition made BLIND", "own",
-     "        st_why = state_change(name, args_l) if may_effect(ret) and not in_launcher(pid, ts) else None",
-     "        st_why = state_change(name, args_l) if not in_launcher(pid, ts) else None", "ST12 "),
+     "        st_why = state_change(name, args_l, in_launcher(pid, ts)) if may_effect(ret) else None",
+     "        st_why = state_change(name, args_l, in_launcher(pid, ts))", "ST12 "),
     ("RZ8 undecoded unshare flags accepted", "own",
-     '            return f"undecoded unshare flags {f[:40]!r}"', "            return None", "ST14 "),
+     '            return f"undecoded {name} flags {a0[:40]!r}"', "            return None", "ST14 "),
     ("RZ9 clone(CLONE_NEWNS) not a transition", "own",
-     '        return "a new mount namespace" if re.search(r"\\bCLONE_NEWNS\\b", ",".join(args)) else None',
-     "        return None", "ST8 "),
+     'CLONE_MODELLED = CLONE_PROC_FLAGS | SAFE_NS_FLAGS\n',
+     'CLONE_MODELLED = CLONE_PROC_FLAGS | SAFE_NS_FLAGS | {"CLONE_NEWNS"}\n', "ST8 "),
     ("RZ10 setns dropped from the verifier's STATE (the class is derived, I4)", "own",
      '"unshare", "setns",\n                   "mount"', '"unshare",\n                   "mount"', "I4 "),
     ("RZ11 unshare not traced (the trace set loses a state transition)", "own",
      '"sendmsg", "sendto", "setns", "unshare", "vfork")', '"sendmsg", "sendto", "setns", "vfork")', "I4 "),
+    # ---- round-5 review (structural replacement, F5-1/F5-2): the reviewer's own mutants RR2 and RR5 verbatim (their
+    #      anchors survive the replacement), and the class equivalents of RR1 / RR3b / RR6 / RR7 on the new allowlist code
+    #      (the reviewer's literal anchors were removed by the replacement; see NOT_APPLICABLE)
+    ("RR2 a payload child inherits the launcher exemption (parent judged at t=0)", "RV-R5",
+     "return pid in parent and in_launcher(parent[pid][0], parent[pid][1], depth + 1)",
+     "return pid in parent and in_launcher(parent[pid][0], 0.0, depth + 1)", "R5-RR2 "),
+    ("RR5 a failed exec ends the launcher phase", "RV-R5",
+     'm.group("ret") != "?" and int(m.group("ret")) >= 0\n', 'm.group("ret") != "?"\n', "R5-RR5 "),
+    ("R5S1 (class of RR1) undecoded flags exempt inside the launcher phase", "own-r5",
+     "        if fl is None:\n", "        if fl is None and not launcher:\n", "R5-RR1 "),
+    ("R5S2 (class of RR3b) setns judged on its first namespace only", "own-r5",
+     "        return None if nst in SETNS_SAFE else", '        return None if nst.split("|")[0] in SETNS_SAFE else',
+     "R5-RR3b "),
+    ("R5S3 (class of RR6) the unshare allowlist judged only for a single flag", "own-r5",
+     '        bad = sorted(fl - (UNSHARE_MODELLED if name == "unshare" else CLONE_MODELLED))\n',
+     '        bad = sorted(fl - (UNSHARE_MODELLED if name == "unshare" else CLONE_MODELLED)) if len(fl) == 1 else []\n',
+     "R5-RR6 "),
+    ("R5S4 (class of RR7) an undecoded clone3 struct read as no flags", "own-r5",
+     '        if not (a0.startswith("{") and a0.endswith("}")):\n            return None\n',
+     '        if not (a0.startswith("{") and a0.endswith("}")):\n            return frozenset()\n', "R5-RR7 "),
+    ("R5S5 CLONE_NEWUSER added to the unshare allowlist", "own-r5",
+     'UNSHARE_MODELLED = SAFE_NS_FLAGS | {"CLONE_FS"}', 'UNSHARE_MODELLED = SAFE_NS_FLAGS | {"CLONE_FS", "CLONE_NEWUSER"}',
+     "R5-F1 "),
+    ("R5S6 CLONE_NEWUSER no longer an fs split (a launcher child's chdir moves the root)", "own-r5",
+     'FS_SPLIT_FLAGS = frozenset({"CLONE_FS", "CLONE_NEWNS", "CLONE_NEWUSER"})',
+     'FS_SPLIT_FLAGS = frozenset({"CLONE_FS", "CLONE_NEWNS"})', "R5-LU "),
+    ("R5S6b every decoded unshare an fs split (NEWNET too)", "own-r5",
+     "                if fl is not None and not (fl & FS_SPLIT_FLAGS):\n",
+     "                if fl is not None and not fl:\n", "R5-LUc "),
+    ("R5S7 open_tree dropped from MOUNT_STATE", "own-r5",
+     '"fsmount",\n                         "open_tree", "open_tree_attr"', '"fsmount",\n                         "open_tree_attr"',
+     "R5-F2 "),
+    ("R5S8 fspick and fsconfig dropped from MOUNT_STATE", "own-r5",
+     '"open_tree", "open_tree_attr", "fsopen", "fspick", "fsconfig"})\n# Namespace',
+     '"open_tree", "open_tree_attr", "fsopen"})\n# Namespace', "R5-F2p "),
+    ("R5S9 the launcher's mount-API calls judged (the launcher exemption lost for MOUNT_STATE)", "own-r5",
+     "    if launcher:\n        return None\n    if name in MOUNT_STATE:",
+     "    if name in MOUNT_STATE:", "R5-F2l "),
+    ("R5S10 fsopen not traced", "own-r5", '"fsmount", "fsopen", "io_uring_enter",', '"fsmount", "io_uring_enter",',
+     "I4 "),
+    ("R5S11 a clone token that is neither CLONE_ nor a signal accepted", "own-r5",
+     'CLONE_TOKEN_RE = re.compile(r"CLONE_[A-Z_]+|SIG[A-Z0-9]+|0")',
+     'CLONE_TOKEN_RE = re.compile(r"CLONE_[A-Z_]+|SIG[A-Z0-9]+|0|0x[0-9a-f]+")', "R5-CX "),
+    ("R5S12 a clone without flags= read as no flags", "own-r5",
+     "    if len(vals) != 1 or not vals[0]:\n        return None\n",
+     "    if len(vals) != 1 or not vals[0]:\n        return frozenset()\n", "R5-CN "),
 ]
 NOT_APPLICABLE = [
+    ("RR1 / RR3 / RR3b / RR3c / RR6 / RR7 / RR8 (round-5 review, literal)", "their anchors (the CLONE_FS regex on the "
+     "unshare args, SETNS_SAFE_RE, the CLONE_NEWNS regex in state_change, the clone3 '{' test) were REMOVED by the "
+     "structural replacement: unshare / clone / clone3 / setns are now judged by an allowlist of DECODED flags. Their "
+     "class is covered by R5S1 (RR1), R5S2 (RR3, RR3b), RZ6/ST6 (RR3c), R5S3 + RZ9 (RR6, RR8), R5S4 + R5S12 (RR7), each "
+     "killed by the reviewer's own fixture inputs (R5-RR1, R5-RR3b, R5-RR6, R5-RR7, R5-CN). RED: the reviewer's logs "
+     "show each literal mutant SURVIVED on 85124b1b (reviewer_mutants.log, reviewer_mutants2.log)."),
     ("VM4 real binary recognised by path only (no sha)", "retired by review round 1 of the v2 vehicle (F2/F3): the "
      "verifier no longer hashes host files at all (a jail path is not a host path). The real binary is identified by "
      "its in-jail bind path (F2, L1-L3); a byte copy of it is found by the harness's bind-table scans "

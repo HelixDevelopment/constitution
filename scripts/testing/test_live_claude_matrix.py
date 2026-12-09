@@ -594,6 +594,136 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     e = raises(lambda: m.sh(["true"]))
     check("kernel trace unavailable => sh() refuses to run anything (BLIND, fail closed)", e is not None and "BLIND" in e); done(m)
 
+    # ==== R5 structural (round-5 review F5-3 / F5-4, reviewer mutants RH2..RH6, reviewer probes c1/c5/c7/c8 adopted).
+    # The class: a child past its harness budget proves nothing, so EVERY sh() caller is BLIND on a timeout unless it
+    # opts in to the sentinel (C8 only, which judges timeouts itself).  Two layers, both tested: sh() raises by default
+    # (real jail, real timeout below), and every caller that judges rc also checks it (scripted sh, reviewer probes).
+    TO = None
+
+    def scripted(m, seq):
+        """sh() replaced by a script of return values (the reviewer probes' pattern); records the calls."""
+        calls = []
+
+        def fake_sh(args, **kw):
+            calls.append(list(map(str, args)))
+            return seq[min(len(calls), len(seq)) - 1]
+        m.sh = fake_sh
+        return calls
+
+    def verdict_of(fn):
+        try:
+            return fn()[0]
+        except Exception as e:  # noqa: BLE001 - D20Blind by class name
+            return "BLIND(raised)" if type(e).__name__ == "D20Blind" else f"RAISED {type(e).__name__}"
+
+    # -- C1 (probe c1_timeout_probe.py / harness_probe.py): a timed-out --version or negative control is BLIND
+    os.environ["CC_ALLOW_REAL_CLAUDE_VERSION"] = "1"
+    try:
+        fk = put(td / "r5c1/fakeclaude", "not a program\n")
+        for label, seq, want in (
+                ("--version TIMED OUT", None, "BLIND"),
+                ("neg-control TIMED OUT (no output)", "neg", "BLIND"),
+                ("control: --version answers, neg-control rc 2", "ok", "PASS")):
+            m = load(REAL_ROOT, home=td / "h0")
+            TO = (m.HARNESS_TIMEOUT_RC, "", f"\n{m.HARNESS_TIMEOUT_MARK} after 60s")
+            m.REAL_CLAUDE = str(fk); m.PARENT_PATH_NATIVE_BEFORE_CLAUDE = []
+            m.d20_resolve = lambda p, base=None, _f=str(fk): (_f, False)
+            m.real_ids = lambda bound=False: None
+            V = (0, "2.1.317 (Claude Code)\n", "")
+            s = {None: [TO], "neg": [V, TO], "ok": [V, (2, "", "error: unknown option\n")]}[seq]
+            scripted(m, s)
+            got = verdict_of(m.c1)
+            check(f"F5-3/RH3: C1 {label} => {want} (got {got})", got.startswith(want))
+            done(m)
+    finally:
+        os.environ.pop("CC_ALLOW_REAL_CLAUDE_VERSION", None)
+
+    # -- C5 guard probe (probe c5_timeout_probe.py, RH4): a timed-out guard probe is BLIND, never 'guard misbehaves'
+    pg = td / "r5c5"
+    gg = put(pg / "scripts/hooks/guard-destructive-paths.py", "import sys\nsys.exit(0)\n")
+    for label, ret, want in (("guard probe TIMED OUT", "TO", "BLIND"), ("control: guard answers rc 2", (2, "", ""), "exits")):
+        m = load(pg, home=td / "h0")
+        r = (m.HARNESS_TIMEOUT_RC, "", f"\n{m.HARNESS_TIMEOUT_MARK} after 30s") if ret == "TO" else ret
+        m.sh = lambda args, _r=r, **kw: _r
+        try:
+            ex = m._guard_exits(str(gg)); got = f"exits={ex}"
+        except Exception as e:  # noqa: BLE001
+            got = "BLIND(raised)" if type(e).__name__ == "D20Blind" else f"RAISED {type(e).__name__}"
+        check(f"RH4: C5 {label} => {want} (got {got[:60]})", got.startswith(want))
+        done(m)
+
+    # -- C7 label generator (probe c7_timeout_probe.py, RH2)
+    p7 = td / "r5c7"
+    put(p7 / "scripts/multitrack/gen_agent_label_defs.sh", "#!/bin/sh\nexit 0\n", mode=True)
+    for label, ret, want in (("generator TIMED OUT (no output)", "TO", "BLIND"),
+                             ("control: generator rc 0, both names, nothing written", (0, "T7-main-sonnet-low\nT7-main-sonnet-high\n", ""), "PASS")):
+        m = load(p7, home=td / "h0")
+        r = (m.HARNESS_TIMEOUT_RC, "", f"\n{m.HARNESS_TIMEOUT_MARK} after 60s") if ret == "TO" else ret
+        m.sh = lambda args, _r=r, **kw: _r
+        got = verdict_of(m.c7)
+        check(f"RH2: C7 {label} => {want} (got {got})", got.startswith(want))
+        done(m)
+
+    # -- sh() itself (real jail, real timeout): BLIND by default; the sentinel only for an explicit opt-in (C8)
+    m = load(REAL_ROOT, home=td / "h0")
+    e_def = raises(lambda: m.sh(["sleep", "20"], timeout=1))
+    check("F5-3: sh() past its budget raises D20Blind with the HARNESS-TIMEOUT marker by default (real jail)",
+          bool(e_def) and e_def.startswith("D20Blind") and "D20-HARNESS-TIMEOUT" in e_def)
+    try:
+        rc_opt = m.sh(["sleep", "20"], timeout=1, on_timeout="sentinel")[0]
+    except Exception as e:  # noqa: BLE001
+        rc_opt = f"RAISED {type(e).__name__}: {str(e)[:60]}"
+    check(f"F5-3: sh(on_timeout='sentinel') returns the harness sentinel instead (got {rc_opt})", rc_opt == m.HARNESS_TIMEOUT_RC)
+    try:
+        m.sh(["true"], on_timeout="ignore"); bad_ok = False
+    except ValueError:
+        bad_ok = True
+    except Exception:  # noqa: BLE001
+        bad_ok = False
+    check("F5-3: sh() refuses an unknown on_timeout mode (ValueError, nothing silently accepted)", bad_ok)
+    check("RH6: _no_timeout keys on the sentinel, not on rc 124 (a child's own 124 is evidence)",
+          raises(lambda: m._no_timeout(m.HARNESS_TIMEOUT_RC, "x")) is not None and m._no_timeout(124, "x") == 124)
+    done(m)
+
+    # -- C8 (probe c8_probe.py T1..T4, RH5): a genuine failure wins over timeouts; timeouts alone are BLIND
+    SLOW = 'echo "PASS=7 FAIL=0"; sleep 30; exit 0'
+    os.environ["CC_C8_SUITE_TIMEOUT_S"] = "2"
+    try:
+        for cid, bodies, want in (
+                ("T1 all three suites outlive the budget (2 s)", [SLOW] * 3, "BLIND"),
+                ("T2 all three suites genuinely exit 124", ['echo "PASS=7 FAIL=0"; exit 124'] * 3, "FAIL"),
+                ("T3 one genuine failure (exit 1) + two timeouts", ['echo "PASS=6 FAIL=1"; exit 1', SLOW, SLOW], "FAIL"),
+                ("T4 all pass", ['echo "PASS=7 FAIL=0"; exit 0'] * 3, "PASS")):
+            pr = td / f"r5c8_{cid[:2]}"
+            for t, b in zip(("test_guard_destructive_paths.sh", "test_guard_forbidden_commands.sh", "test_guard_track_branch_label.sh"), bodies):
+                put(pr / f"scripts/hooks/{t}", "#!/bin/bash\n" + b + "\n", mode=True)
+            m = load(pr, home=td / "h0")
+            got = verdict_of(m.c8)
+            check(f"RH5: C8 {cid} => {want} (got {got})", got == want)
+            done(m)
+    finally:
+        os.environ.pop("CC_C8_SUITE_TIMEOUT_S", None)
+
+    # -- F5-4: the C8 override is bounded; a huge or 5000-digit value never raises and never overflows a timeout
+    m = load(REAL_ROOT, home=td / "h0")
+    try:
+        for val in ("1" + "0" * 30, "99999999999999999999", "9" * 5000, "86401", "4294967296"):
+            os.environ["CC_C8_SUITE_TIMEOUT_S"] = val
+            try:
+                t = m._c8_timeout()
+                ok = isinstance(t, int) and 0 < t <= m.C8_SUITE_TIMEOUT_MAX
+                if ok:
+                    subprocess.run(["true"], timeout=t, capture_output=True)  # OverflowError if t were unbounded
+                tr = f"{t}"
+            except Exception as e:  # noqa: BLE001
+                ok, tr = False, f"raised {type(e).__name__}"
+            check(f"F5-4: override of {len(val)} digits is bounded to <= C8_SUITE_TIMEOUT_MAX and usable (got {tr[:20]})", ok)
+        os.environ["CC_C8_SUITE_TIMEOUT_S"] = "86400"
+        check("F5-4: an override exactly at the maximum is honoured", m._c8_timeout() == 86400 == m.C8_SUITE_TIMEOUT_MAX)
+    finally:
+        os.environ.pop("CC_C8_SUITE_TIMEOUT_S", None)
+    done(m)
+
     # ---- M5: determinism check is real
     m = load(REAL_ROOT, home=td / "h0", n="3")
     seq = iter(range(10))

@@ -73,7 +73,7 @@ VERIFIER_VERSION = "d20-verifier/3"
 #   and test_d20_verifier.py (I1..I6) proves, live and in both directions, that the names strace prints under this
 #   expression are exactly the keys of the verifier's tables.
 TRACE_EXTRA = ("bind", "bpf", "chdir", "clone", "clone3", "connect", "execve", "execveat", "fchdir", "fork",
-               "fsmount", "io_uring_enter", "io_uring_register", "io_uring_setup", "perf_event_open", "sendmmsg",
+               "fsmount", "fsopen", "io_uring_enter", "io_uring_register", "io_uring_setup", "perf_event_open", "sendmmsg",
                "sendmsg", "sendto", "setns", "unshare", "vfork")
 STRACE_ARGS = ["-ff", "-A", "-q", "-y", "--pidns-translation", "-ttt", "-s", "4096",
                "-e", "trace=%file," + ",".join(TRACE_EXTRA)]
@@ -142,22 +142,80 @@ PERF_BUILTIN_RE = re.compile(r"\btype=PERF_TYPE_(HARDWARE|SOFTWARE|TRACEPOINT|HW
 # Strings the KERNEL writes back: judged as output (a native cwd reported by getcwd is a breach on success).
 OUTPUT_ARGS: dict[str, int] = {"getcwd": 0}
 # Traced syscalls with no name argument at all (their fd decorations and returned fd are still judged).
-NO_PATH_ARGS = frozenset({"fchdir", "clone", "clone3", "fork", "vfork", "unshare", "setns", "fsmount"})
-# PATH-RESOLUTION STATE TRANSITIONS (round 5, R4-2): every call that changes HOW a later path string is resolved - the
-# cwd (chdir, fchdir), the root (chroot, pivot_root, setns of a mount namespace), the mount table (mount, umount,
-# umount2, move_mount, mount_setattr, fsmount, a new mount namespace through unshare / clone / clone3 CLONE_NEWNS) or
-# which processes SHARE a cwd (clone / clone3 / fork / vfork CLONE_FS, unshare CLONE_FS).  The set equals
-# d20_syscall_inventory.STATE_TRANSITION, which is checked against a mechanical lower bound from the kernel's own
-# prototypes (test I4, both directions, live trace set).  The verifier MODELS the cwd transitions (per fs object: a
-# CLONE_FS child shares its parent's object at clone time, unshare(CLONE_FS) gives the caller a copy) and makes every
-# other transition that may have taken effect BLIND outside the launcher phase (MOUNT_STATE, CLONE_NEWNS, a setns that
-# is not a single decoded non-mount namespace).  The launcher phase: the root (the jail launcher) and every process it
-# cloned, until that process's first successful exec - the launcher builds the jail with exactly these calls.
+NO_PATH_ARGS = frozenset({"fchdir", "clone", "clone3", "fork", "vfork", "unshare", "setns", "fsmount", "fsopen"})
+# PATH-RESOLUTION STATE TRANSITIONS (round 5, R4-2; structural replacement after the round-5 review, F5-1/F5-2): every
+# call that changes HOW a later path string is resolved - the cwd (chdir, fchdir), the root (chroot, pivot_root, setns
+# of a mount namespace), the mount table or a mount object (the whole MOUNT API: mount, umount, umount2, open_tree,
+# open_tree_attr, fsopen, fspick, fsconfig, fsmount, move_mount, mount_setattr; a new mount namespace through unshare /
+# clone / clone3) or which processes SHARE a cwd (clone / clone3 / fork / vfork CLONE_FS, unshare CLONE_FS).  The set
+# equals d20_syscall_inventory.STATE_TRANSITION, checked against a lower bound derived from the kernel's own sources
+# (test I4: the clone/unshare/setns flag parameters and the mount API the uapi mount.h documents, live trace set).
+# The verifier MODELS the cwd transitions (per fs object: a CLONE_FS child shares its parent's object at clone time; an
+# unshare whose flags hold CLONE_FS, CLONE_NEWNS or CLONE_NEWUSER gives the caller a copy - ksys_unshare forces CLONE_FS
+# for both namespace flags) and judges the rest by an ALLOWLIST, never a denylist:
+#   - every MOUNT_STATE call that may have taken effect is BLIND outside the launcher phase;
+#   - unshare / clone / clone3 are BLIND outside the launcher phase unless their DECODED flags are all in the modelled
+#     allowlist (UNSHARE_MODELLED / CLONE_MODELLED); flags strace could not decode are BLIND everywhere (a launcher's
+#     undecoded unshare could have split a shared cwd either way);
+#   - setns is BLIND unless its nstype is exactly one decoded namespace of SETNS_SAFE.
+# The launcher phase: the root (the jail launcher) and every process it cloned, until that process's first successful
+# exec - the launcher builds the jail with exactly these calls.  TRUST ASSUMPTION: the launcher binary (root_exec) is
+# trusted to build the jail; its calls are not judged (THREAT_BOUNDARY.md revision 5, row I15).
 STATE = frozenset({"chdir", "fchdir", "chroot", "pivot_root", "clone", "clone3", "fork", "vfork", "unshare", "setns",
-                   "mount", "umount", "umount2", "move_mount", "mount_setattr", "fsmount"})
-MOUNT_STATE = frozenset({"chroot", "pivot_root", "mount", "umount", "umount2", "move_mount", "mount_setattr", "fsmount"})
-SETNS_SAFE_RE = re.compile(r"CLONE_NEW(NET|UTS|IPC|CGROUP|TIME|USER|PID)")
+                   "mount", "umount", "umount2", "move_mount", "mount_setattr", "fsmount", "open_tree",
+                   "open_tree_attr", "fsopen", "fspick", "fsconfig"})
+MOUNT_STATE = frozenset({"chroot", "pivot_root", "mount", "umount", "umount2", "move_mount", "mount_setattr", "fsmount",
+                         "open_tree", "open_tree_attr", "fsopen", "fspick", "fsconfig"})
+# Namespace / sharing flags whose effect on path resolution is nil or modelled (the dispatcher's safe set, round-5
+# structural item 1): a new net / uts / ipc / cgroup / time / pid namespace changes no path lookup; SYSVSEM and FILES
+# unshare semaphore undo lists and the fd table (fd decorations are read from strace, not modelled from sharing).
+SAFE_NS_FLAGS = frozenset({"CLONE_NEWNET", "CLONE_NEWUTS", "CLONE_NEWIPC", "CLONE_NEWCGROUP", "CLONE_NEWTIME",
+                           "CLONE_NEWPID", "CLONE_SYSVSEM", "CLONE_FILES"})
+# unshare: CLONE_FS is MODELLED (the caller gets a copy of its fs object).  NEWNS and NEWUSER are not in the allowlist.
+UNSHARE_MODELLED = SAFE_NS_FLAGS | {"CLONE_FS"}
+# the flags after which the caller no longer shares its fs object (kernel/fork.c ksys_unshare: NEWNS and NEWUSER imply FS)
+FS_SPLIT_FLAGS = frozenset({"CLONE_FS", "CLONE_NEWNS", "CLONE_NEWUSER"})
+# clone / clone3: the process-creation flags (none changes a path lookup; CLONE_FS is modelled through `parent`)
+CLONE_PROC_FLAGS = frozenset({"CLONE_VM", "CLONE_FS", "CLONE_SIGHAND", "CLONE_PIDFD", "CLONE_PTRACE", "CLONE_VFORK",
+                              "CLONE_PARENT", "CLONE_THREAD", "CLONE_SETTLS", "CLONE_PARENT_SETTID",
+                              "CLONE_CHILD_CLEARTID", "CLONE_DETACHED", "CLONE_UNTRACED", "CLONE_CHILD_SETTID",
+                              "CLONE_IO", "CLONE_CLEAR_SIGHAND", "CLONE_INTO_CGROUP"})
+CLONE_MODELLED = CLONE_PROC_FLAGS | SAFE_NS_FLAGS
+SETNS_SAFE = frozenset({"CLONE_NEWNET", "CLONE_NEWUTS", "CLONE_NEWIPC", "CLONE_NEWCGROUP", "CLONE_NEWTIME",
+                        "CLONE_NEWPID", "CLONE_NEWUSER"})
 CLONE_FLAGS_RE = re.compile(r"(0|CLONE_[A-Z_]+)(\|CLONE_[A-Z_]+)*")
+CLONE_TOKEN_RE = re.compile(r"CLONE_[A-Z_]+|SIG[A-Z0-9]+|0")
+
+
+def unshare_flags(args: list[str]) -> frozenset[str] | None:
+    """The decoded flag set of an unshare, or None when strace did not decode it (a hex residue, a missing argument)."""
+    f = args[0].strip() if args else ""
+    if not CLONE_FLAGS_RE.fullmatch(f):
+        return None
+    return frozenset(t for t in f.split("|") if t != "0")
+
+
+def clone_flags(name: str, args: list[str]) -> frozenset[str] | None:
+    """The decoded CLONE_* set of a clone / clone3 (the exit signal is dropped), or None when strace printed no single
+    flags= field, an undecoded clone3 struct, or any token that is not a CLONE_ name, a signal name or 0."""
+    if name == "clone3":
+        a0 = args[0].strip() if args else ""
+        if not (a0.startswith("{") and a0.endswith("}")):
+            return None
+        fields = split_args(a0[1:-1])
+    else:
+        fields = args
+    vals = [a.strip()[6:] for a in fields if a.strip().startswith("flags=")]
+    if len(vals) != 1 or not vals[0]:
+        return None
+    toks = vals[0].split("|")
+    if not all(CLONE_TOKEN_RE.fullmatch(t) for t in toks):
+        return None
+    return frozenset(t for t in toks if t.startswith("CLONE_"))
+
+
+def flags_of(name: str, args: list[str]) -> frozenset[str] | None:
+    return unshare_flags(args) if name == "unshare" else clone_flags(name, args)
 
 
 def table_names() -> frozenset[str]:
@@ -415,24 +473,28 @@ def _child_pid(ret: str, tail: str) -> int | None:
     return int(ret) if ret.isdigit() and int(ret) > 0 else None
 
 
-def state_change(name: str, args: list[str]) -> str | None:
+def state_change(name: str, args: list[str], launcher: bool = False) -> str | None:
     """-> why a (possibly effective) call changes path resolution in a way the verifier does not model, else None.
-    Modelled (None): chdir, fchdir, fork, vfork, clone / clone3 / unshare of CLONE_FS and of non-mount namespaces."""
+    ALLOWLIST (round-5 structural replacement): modelled (None) are chdir, fchdir, fork, vfork, and an unshare / clone /
+    clone3 whose DECODED flags are all in UNSHARE_MODELLED / CLONE_MODELLED, and a setns of exactly one SETNS_SAFE
+    namespace.  launcher=True (the jail launcher builds the jail): only an UNDECODED unshare / clone / clone3 is judged -
+    the verifier cannot tell whether it split a shared cwd, so it cannot model the cwd timeline after it."""
+    if name in ("unshare", "clone", "clone3"):
+        fl = flags_of(name, args)
+        if fl is None:
+            a0 = args[0].strip() if args else ""
+            return f"undecoded {name} flags {a0[:40]!r}"
+        if launcher:
+            return None
+        bad = sorted(fl - (UNSHARE_MODELLED if name == "unshare" else CLONE_MODELLED))
+        return f"{name} flags outside the modelled allowlist: {'|'.join(bad)}" if bad else None
+    if launcher:
+        return None
     if name in MOUNT_STATE:
-        return "the root or the mount table changed"
-    if name == "unshare":
-        f = args[0].strip() if args else ""
-        if not CLONE_FLAGS_RE.fullmatch(f):
-            return f"undecoded unshare flags {f[:40]!r}"
-        return "a new mount namespace" if re.search(r"\bCLONE_NEWNS\b", f) else None
-    if name in ("clone", "clone3"):
-        a0 = args[0].strip() if args else ""
-        if name == "clone3" and not a0.startswith("{"):
-            return "undecoded clone3 arguments"
-        return "a new mount namespace" if re.search(r"\bCLONE_NEWNS\b", ",".join(args)) else None
+        return "the root, the mount table or a mount object changed"
     if name == "setns":
         nst = args[1].strip() if len(args) > 1 else ""
-        return None if SETNS_SAFE_RE.fullmatch(nst) else f"setns into {nst[:40]!r} (a mount namespace or any)"
+        return None if nst in SETNS_SAFE else f"setns into {nst[:40]!r} (a mount namespace, several, or undecoded)"
     return None
 
 
@@ -517,8 +579,10 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
     for pid, evs in events.items():
         for ts, rest in evs:
             m = CALL_RE.match(rest)
-            if m and m.group("name") == "unshare" and may_effect(m.group("ret")) and (
-                    re.search(r"\bCLONE_FS\b", m.group("args")) or not CLONE_FLAGS_RE.fullmatch(m.group("args").strip())):
+            if m and m.group("name") == "unshare" and may_effect(m.group("ret")):
+                fl = unshare_flags(split_args(m.group("args")))
+                if fl is not None and not (fl & FS_SPLIT_FLAGS):
+                    continue
                 unshares.setdefault(pid, []).append((ts, m.group("ret") != "?"))
     chdirs: dict[tuple, list[tuple[float, str | None]]] = {}
 
@@ -715,7 +779,7 @@ def parse_trace(trace_dir: Path, exec_allow: list[str] | tuple = (), real: RealI
             else:
                 v.native_probes += 1
             continue
-        st_why = state_change(name, args_l) if may_effect(ret) and not in_launcher(pid, ts) else None
+        st_why = state_change(name, args_l, in_launcher(pid, ts)) if may_effect(ret) else None
         if st_why:
             v.blind.append(f"pid {pid}: {name} changes how later paths resolve ({st_why}); {'outcome unknown (= ?)' if unknown_ret else 'it succeeded'} outside the launcher phase: {rest[:120]}")
             continue

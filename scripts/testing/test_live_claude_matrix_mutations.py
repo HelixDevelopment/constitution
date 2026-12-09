@@ -37,10 +37,10 @@ MUTS = {
     "M8 C7 drops the wrote-nothing check": (" and names == [\"T7-main-sonnet-high\", \"T7-main-sonnet-low\"] and not wrote", " and names == [\"T7-main-sonnet-high\", \"T7-main-sonnet-low\"]"),
     "M9 cfg_dir channel dropped": ('== "native":\n        ch.append("cfg_dir")', '== "native" and False:\n        ch.append("cfg_dir")'),
     "M10 C8 counts dropped from hash": ('[v["rc"], v["counts"]]', '[v["rc"]]'),
-    "HM30 a harness timeout reported as rc 124 (R4-4)": ('rc, err = HARNESS_TIMEOUT_RC, (err or "")', 'rc, err = 124, (err or "")'),
-    "HM31 C8 treats a harness timeout as a FAIL (R4-4)": ('(v["rc"] != 0 and k not in timed)', 'v["rc"] != 0'),
-    "HM32 C8 budget fixed at the old 900 s (RCA-C8)": ("    budget = _c8_timeout()\n", "    budget = 900\n"),
-    "HM33 C8 budget override accepts a negative value (RCA-C8)": ("v.isascii() and v.isdigit() and int(v) > 0", 'v.lstrip("-").isdigit()'),
+    "HM36 a harness timeout reported as rc 124 (R4-4)": ('rc, err = HARNESS_TIMEOUT_RC, (err or "")', 'rc, err = 124, (err or "")'),
+    "HM37 C8 treats a harness timeout as a FAIL (R4-4)": ('(v["rc"] != 0 and k not in timed)', 'v["rc"] != 0'),
+    "HM38 C8 budget fixed at the old 900 s (RCA-C8)": ("    budget = _c8_timeout()\n", "    budget = 900\n"),
+    "HM39 C8 budget override accepts a non-ASCII digit (RCA-C8)": ("    if not (v.isascii() and v.isdigit()):\n", "    if not v.isdigit():\n"),
     "M11 lexical argv channel dropped": ("if any(NATIVE_PAT.search(str(t)) for t in cmd):", "if False:"),
     "R-envkey env_key channel dropped": ("if any(NATIVE_PAT.search(k) for k in eff):", "if False:"),
     "R-envvalue lexical env_value channel dropped": ('if any(k != "CLAUDE_CONFIG_DIR" and NATIVE_PAT.search(str(v)) for k, v in eff.items()):', "if False:"),
@@ -137,6 +137,27 @@ MUTS = {
     "RX16 (reviewer) native-valued env vars not dropped": ('if k != "PATH" and _valueish_native(v):', "if False:"),
     # ---- round 4 (structural): the reviewer's surviving harness mutant, adopted verbatim, killed by J29
     "RY26 (reviewer) start_cwd fixed to the project": ('self.start_cwd = os.path.normpath(jail[jail.index("--chdir") + 1])', 'self.start_cwd = os.path.normpath(str(PROJ))'),
+    # ---- round-5 review (structural replacement, F5-3/F5-4): the reviewer's harness mutants RH2..RH6 adopted verbatim
+    #      (killed by the fake-sh tests F5-3/RH* and the real C8 cases T1..T4), plus the new fail-closed sh() and the C8 bound
+    "RH2 (reviewer) C7 harness timeout not turned BLIND": ('        _no_timeout(rc, "the label generator")\n', ""),
+    "RH3 (reviewer) C1 --version harness timeout not turned BLIND": ('    _no_timeout(rc, "claude --version")\n', ""),
+    "RH4 (reviewer) guard-probe harness timeout not turned BLIND": (
+        'return _no_timeout(sh([JAIL_PY, "-I", target], input=payload, timeout=30, binds=binds)[0], "a guard probe")',
+        'return sh([JAIL_PY, "-I", target], input=payload, timeout=30, binds=binds)[0]'),
+    "RH5 (reviewer) C8 a timeout masks a genuine suite failure": ("    if timed and not bad:", "    if timed:"),
+    "RH6 (reviewer) _no_timeout keyed on rc 124 instead of the sentinel": (
+        "    if rc == HARNESS_TIMEOUT_RC:\n        raise D20Blind", "    if rc == 124:\n        raise D20Blind"),
+    "HM40 (F5-3) sh() does not fail closed on a timeout by default": (
+        '    if on_timeout == "blind":\n        _no_timeout(rc, ', '    if False:\n        _no_timeout(rc, '),
+    "HM41 (F5-3) C8 does not opt into the sentinel (a slow suite aborts C8)": (
+        'project_rw=True, on_timeout="sentinel")', 'project_rw=True)'),
+    "HM42 (F5-3) the C1 negative control's timeout not turned BLIND": (
+        '    _no_timeout(rc2, "the C1 negative control")', '    pass'),
+    "HM43 (F5-3) sh() accepts an unknown on_timeout mode": (
+        "    if on_timeout not in SH_ON_TIMEOUT:\n        raise ValueError", "    if False:\n        raise ValueError"),
+    "HM44 (F5-4) the C8 budget override not capped": ("    return C8_SUITE_TIMEOUT_DEFAULT if n <= 0 else min(n, C8_SUITE_TIMEOUT_MAX)",
+                                                     "    return C8_SUITE_TIMEOUT_DEFAULT if n <= 0 else n"),
+    "HM45 (F5-4) a long digit string passed to int()": ('    if len(v.lstrip("0")) > 9:\n        return C8_SUITE_TIMEOUT_MAX\n', ""),
 }
 # Round-5 mutants whose target code was REMOVED by T7 (the static model-call resolver and the harness's own trace parser):
 # recorded here, not silently dropped.  The behaviours they guarded are now owned by the jail + verifier and tested there.
