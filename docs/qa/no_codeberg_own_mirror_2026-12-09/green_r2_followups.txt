@@ -73,3 +73,6 @@ tests/forge/test_forge_gitea.sh: SUMMARY: 95 passed, 0 failed
 scripts/badges/compute_badges.sh --check: README badge row matches the computed row, rc 0
 workable-items diff: diff: DB and Markdown are in sync (compared 666 Markdown item(s) against 666 DB item(s); read docs/Issues.md, docs/Fixed.md)
 workable-items validate: validate: OK — 666 items, all invariants satisfied
+
+## correction (2026-12-09, round 3)
+The heading "paired test (same file as red_r2_followups.txt)" above is wrong; see provenance_correction_r3.md.

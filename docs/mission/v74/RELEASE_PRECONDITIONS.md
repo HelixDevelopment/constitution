@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
-| Last modified | 2026-12-07T19:20:00Z |
+| Revision | 2 |
+| Last modified | 2026-12-09T18:00:00Z |
 | Status | active |
 | Scope | READ-ONLY assessment of the four preconditions a §11.4.40 full retest + release tag depends on. **Nothing was tagged, pushed, built, flashed, or retested to produce this document.** |
 | Assessed tree | `main` @ `1cc641dc19a43b168ecd90569fb8fd8fb680ba6d` (sha12 `1cc641dc19a4`) |
@@ -180,7 +180,7 @@ UNSUPPORTED_MEDIA_TYPE**. That is content negotiation, not an outage — the pro
 in-source at `scripts/forge/providers/gitverse.sh:7-9` and is why the "GitVerse Accept fix" blocker is
 closed. Anyone re-probing with a plain `Accept:` header will re-invent the same false blocker.
 
-**Exact next action:** none. All 8 targets are release-capable. Re-probe only if the release window
+**Exact next action:** none. All 8 targets were release-capable when measured on 2026-12-07. Since 2026-12-09 the Constitution's own set has 7 targets: Codeberg was removed by operator decision (`docs/forges_and_mirrors.md`). Re-probe only if the release window
 slips past the operator's token-rotation cadence.
 
 ## Consolidated verdict

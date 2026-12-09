@@ -39,6 +39,29 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   B3h/B4h the same with EXCLUDED_REMOTE removed            -> exit 1
 #   B5 `notcodeberg.org` (not the excluded host)             -> exit 0
 #   B7 install_upstreams.sh absent                           -> exit 2
+# URL grammar (follow-ups review r1, R1-1): git, curl and ssh read these hosts
+# differently from a lexical parser; every one must FAIL as a recipe:
+#   U1 '#' · U2 '?' · U3 https %2e · U4 ssh %2e · U5 code%62erg · U6 backslash
+#   U7 tab · U8 ideographic dot · U9 two '@' · U10 IPv4 literal · U11 hex IP
+#   U12 single-label host (an ssh/hosts alias) · U13 brackets · U14 '::'
+#   transport helper · U15 ftp scheme                         -> exit 1
+#   GG1 '@' in the path of a github.com URL (golden-good)     -> exit 0
+#   T1..T6 the same classes as a release.conf TARGET api-base -> exit 1
+#   N1 `Codeberg` in PUSH_REMOTES · N2 `codeberg_helixdevelopment` in
+#   PUSH_REMOTES · N3 a built-in target named `Codeberg_hd` on git.m3w.org
+#                                                             -> exit 1
+#   C3L forge_branch_protect --list exits non-zero            -> exit 2
+# Reviewer mutants RM1..RM13 (follow-ups review r1, verbatim), each run on a
+# witness fixture with the real gate's exact expected rc:
+#   RM1 C3 name check removed (N0: target named codeberg on git.m3w.org, 1)
+#   RM2 matcher always matches (G1, 0) · RM3 key blanks kept (PUSH_REMOTES = ..., 0)
+#   RM4 unknown platform, empty base skipped (1) · RM5 recipe with no URL
+#   skipped (1) · RM6 zero-recipe BLIND removed (2) · RM7 policy host not
+#   lower-cased (1) · RM8 C4 host grep removed (1) · RM9 comment stripping
+#   removed (trailing comment naming codeberg, 0) · RM10 suffix without the dot
+#   (B5, 0) · RM11 zero-target BLIND removed (2) · RM12 Upstreams/ fallback
+#   dropped (1) · RM13 C2 TARGET host check removed (gitea TARGET on
+#   codeberg.org, 1)
 # Branches that had no case (review r2 NEW-2) and policy cases (F-4):
 #   R1 recipe exits non-zero · R2 `PUSH_REMOTES=` empty · R3 recipe reads an
 #   unset variable                                           -> exit 1
@@ -54,8 +77,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #       first-'@' extraction (needles, then B1/B2); OM8 trailing dot kept (B3h);
 #       OM9 suffix match removed (B4h); OM10 remote-name check removed (B6);
 #       OM11 recipe sourced without set -u (R3); OM12 no bash for the recipe
-#       runner -> BLIND naming the runner. A mutant is caught when it does not
-#       give the real gate's rc 1 on its fixture.
+#       runner -> BLIND naming the runner. A mutant is caught only when the
+#       REAL gate gives the fixture's exact expected rc AND the mutant gives
+#       another one (killed NAME GATE FIXTURE WANT); a fixture on which the
+#       real gate itself is wrong is a FAIL of this test, never a caught mutant.
 #   A gate mutant whose anchor text is not found in the gate is a FAIL of this
 #   test (the mutant was never built), never a caught mutant (review r1 F-3).
 # Consumer support:
@@ -65,9 +90,14 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #      URLs. No network: install_upstreams.sh only edits local git config.
 # Documented removal commands (review r2 NEW-3):
 #   D1 the bash block under "## Existing checkouts" in docs/forges_and_mirrors.md
-#      run verbatim on three layouts (installer origin, named remotes with no
-#      origin, origin without a Codeberg push URL) -> rc 0, nothing left
-#   D2 CHANGELOG.md carries the same conditional form
+#      run verbatim, under `bash` and under `bash -e`, on eight layouts: L1
+#      installer origin, L2 named remotes and no origin (scp URL), L3 origin
+#      without a Codeberg push URL, L4 origin whose only push URL is Codeberg,
+#      L5 an upper-case CODEBERG.ORG push URL, L6 a GitHub URL with codeberg.org
+#      in its PATH (must be KEPT), L7 a www.codeberg.org subdomain, L8 a remote
+#      named codeberg_helixdevelopment -> rc 0, no Codeberg remote or URL left,
+#      every non-Codeberg URL kept
+#   D2 CHANGELOG.md carries the same block verbatim
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_own_mirror_set_excludes_mutation_test.sh
@@ -187,6 +217,53 @@ R2F="$F"; expect "R2 PUSH_REMOTES= (empty)" 1 "$GATE" "$F"
 F="$(mkfix r3)"; printf 'export UPSTREAMABLE_REPOSITORY="git@github.com:${NO_SUCH_VAR_IN_RECIPE}/b.git"\n' > "$F/upstreams/zz.sh"
 R3F="$F"; expect "R3 a recipe reading an unset variable (the installer runs set -u)" 1 "$GATE" "$F"
 
+# ── URL grammar (follow-ups review r1, R1-1) ───────────────────────────────
+# Shapes git, curl or ssh read as codeberg.org while a lexical parser reads
+# another host (or none). The recipe is written in single quotes, byte for byte.
+sq_recipe(){ local q; q="$(printf '%s' "$2" | sed "s/'/'\\\\''/g")"; printf "export UPSTREAMABLE_REPOSITORY='%s'\n" "$q" > "$1/upstreams/zz.sh"; }
+ucase(){ local id="$1" url="$2" desc="$3" F; F="$(mkfix "$id")"; sq_recipe "$F" "$url"; expect "${id^^} $desc" 1 "$GATE" "$F"; }
+ucase u1  'https://codeberg.org#@github.com/H/c.git'        "'#' before the authority (curl goes to codeberg.org)"
+ucase u2  'https://codeberg.org?@github.com/H/c.git'        "'?' before the authority (curl goes to codeberg.org)"
+ucase u3  'https://codeberg%2eorg/H/c.git'                  "percent-encoded dot in an https host"
+ucase u4  'ssh://git@codeberg%2eorg/H/c.git'                "percent-encoded dot in an ssh host"
+ucase u5  'ssh://git@code%62erg.org/H/c.git'                "percent-encoded letter in an ssh host"
+ucase u6  'https://github.com\@codeberg.org/H/c.git'        "backslash in the authority"
+ucase u7  $'https://codeberg.org\t/H/c.git'                 "a tab in the URL"
+ucase u8  $'https://codeberg\xe3\x80\x82org/H/c.git'        "an ideographic full stop (non-ASCII) in the host"
+ucase u9  'ssh://a@b@codeberg.org/H/c.git'                  "two '@' in the authority"
+ucase u10 'ssh://git@217.197.91.145/H/c.git'                "an IPv4 literal host"
+ucase u11 'https://0xd9c55b91/H/c.git'                      "a hex IP literal host"
+ucase u12 'git@cb:H/c.git'                                  "a single-label host (an ssh or hosts alias)"
+ucase u13 'ssh://git@[codeberg.org]/H/c.git'                "a bracketed host"
+ucase u14 'foo::https://codeberg.org/H/c.git'               "a git transport helper ('::')"
+ucase u15 'ftp://codeberg.org/H/c.git'                      "a scheme outside the allowlist"
+F="$(mkfix gg1)"; sq_recipe "$F" 'https://github.com/HelixDevelopment/consti@tution.git'
+GG1F="$F"; expect "GG1 '@' in the path of a github.com URL stays PASS (golden-good)" 0 "$GATE" "$F"
+# The same classes as a release.conf TARGET api-base (the release engine and the
+# branch-protection tool hand the base to curl).
+tcase(){ local id="$1" base="$2" desc="$3" F; F="$(mkfix "$id")"; printf 'TARGET=gitea|%s|x/y|X_TOKEN\n' "$base" >> "$F/config/release.conf"; expect "${id^^} TARGET $desc" 1 "$GATE" "$F"; }
+tcase t1 'https://codeberg%2eorg/api/v1'                    "percent-encoded host"
+tcase t2 'https://codeberg.org?@api.github.com'             "'?' before the authority"
+tcase t3 'https://api.github.com\@codeberg.org'             "backslash in the authority"
+tcase t4 $'https://codeberg\xe3\x80\x82org/api/v1'          "ideographic full stop"
+tcase t5 'https://217.197.91.145/api/v1'                    "IPv4 literal"
+tcase t6 'https://codeberg.org#@api.github.com'             "'#' (the engine strips it as a comment: codeberg.org)"
+tcase t7 'codeberg.org'                                     "no scheme"
+# EXCLUDED_REMOTE names without case and in the installer's collision form
+# (follow-ups review r1, R1-3).
+F="$(mkfix n1)"; sed -i 's/^PUSH_REMOTES=\(.*\)$/PUSH_REMOTES=\1 Codeberg/' "$F/config/release.conf"
+expect "N1 'Codeberg' (upper case) in PUSH_REMOTES" 1 "$GATE" "$F"
+F="$(mkfix n2)"; sed -i 's/^PUSH_REMOTES=\(.*\)$/PUSH_REMOTES=\1 codeberg_helixdevelopment/' "$F/config/release.conf"
+expect "N2 'codeberg_helixdevelopment' (installer collision form) in PUSH_REMOTES" 1 "$GATE" "$F"
+F="$(mkfix n3)"; sed -i 's#^TARGETS=(#TARGETS=(\n  "codeberg_hd|gitea|https://git.m3w.org/api/v1|Helix|constitution2|M3W_GITEA_TOKEN"#' "$F/scripts/security/forge_branch_protect.sh"
+grep -q '"codeberg_hd|gitea' "$F/scripts/security/forge_branch_protect.sh" || bad "N3 fixture: the mutation did not apply"
+expect "N3 built-in target named codeberg_hd on git.m3w.org" 1 "$GATE" "$F"
+F="$(mkfix n0)"; sed -i 's#^TARGETS=(#TARGETS=(\n  "codeberg|gitea|https://git.m3w.org/api/v1|Helix|constitution2|M3W_GITEA_TOKEN"#' "$F/scripts/security/forge_branch_protect.sh"
+grep -q '"codeberg|gitea|https://git.m3w.org' "$F/scripts/security/forge_branch_protect.sh" || bad "N0 fixture: the mutation did not apply"
+N0F="$F"; expect "N0 built-in target named codeberg on git.m3w.org" 1 "$GATE" "$F"
+F="$(mkfix c3l)"; sed -i 's#^TARGETS=(#TARGETS=(\n  "zz|gitea|https://git.example.net/api/v1|Helix|constitution2|M3W_GITEA_TOKEN"#' "$F/scripts/security/forge_branch_protect.sh"
+expect "C3L forge_branch_protect --list refuses a built-in target (exit non-zero) -> BLIND" 2 "$GATE" "$F"
+
 # ── policy file and documentation statement (review r1 F-4) ────────────────
 F="$(mkfix p1)"; echo 'EXCLUDE_HOST=typo.example' >> "$F/config/own_mirror_policy.conf"
 expect "P1 an unknown policy line -> BLIND" 2 "$GATE" "$F"
@@ -240,35 +317,38 @@ if built OM1 "$GM"; then
 fi
 
 
-# killed NAME GATE FIXTURE: the mutant must NOT give the correct verdict (1)
-# on a fixture the real gate FAILs; any other rc means the suite catches it.
-killed(){ local n="$1" g="$2" f="$3" rc
+# killed NAME GATE FIXTURE WANT: the REAL gate must give exactly WANT on the
+# fixture (otherwise the fixture proves nothing and this test FAILs), and the
+# mutant must give any other rc.
+killed(){ local n="$1" g="$2" f="$3" want="$4" rc rr
+    bash "$GATE" --root "$f" >"$TMP/out" 2>&1; rr=$?
+    if [ "$rr" != "$want" ]; then bad "$n witness: the real gate gives rc $rr, want $want (the fixture does not hold)"; sed 's/^/     | /' "$TMP/out" | head -6; return; fi
     bash "$g" --root "$f" >"$TMP/out" 2>&1; rc=$?
-    if [ "$rc" != 1 ]; then ok "$n killed (mutant rc $rc, real gate rc 1)"; else bad "$n SURVIVES: mutant still FAILs the fixture (rc 1)"; fi; }
+    if [ "$rc" != "$want" ]; then ok "$n killed (mutant rc $rc, real gate rc $want)"; else bad "$n SURVIVES: mutant also gives rc $want"; fi; }
 # OM3/OM4: the reviewer's round-2 mutants, verbatim (review r2 NEW-2).
 GM="$(mutant om3 '[ "$rrc" -eq 0 ] || {' 'false && {')"
-built OM3 "$GM" && killed "OM3 recipe exit-status check removed (R1)" "$GM" "$R1F"
+built OM3 "$GM" && killed "OM3 recipe exit-status check removed (R1)" "$GM" "$R1F" 1
 GM="$(mutant om4 'elif [ -z "$push_val" ]; then' 'elif false; then')"
-built OM4 "$GM" && killed "OM4 empty PUSH_REMOTES branch removed (R2)" "$GM" "$R2F"
+built OM4 "$GM" && killed "OM4 empty PUSH_REMOTES branch removed (R2)" "$GM" "$R2F" 1
 # OM7: the pre-r2 host extraction (first '@' over the whole URL) in place of
 # the installer's url_host (review r2 NEW-1).
 OLDX='url_host_of(){ printf %s "$1" | sed -E "s#^[^:]*://##; s#^[^@]*@##; s#[:/].*##" | tr A-Z a-z; }'
 GM="$(mutant om7 'url_host_of(){ url_host "$1"; }' "$OLDX")"
-if built OM7 "$GM"; then killed "OM7 first-'@' extraction (needles)" "$GM" "$TMP/b1"
+if built OM7 "$GM"; then killed "OM7 first-'@' extraction (needles)" "$GM" "$TMP/b1" 1
     # OM7b: the same extraction with the two '@' needles also removed, so only
     # the B1/B2 fixtures can catch it.
     GM2b="$(mutant om7a "[ \"\$(url_host_of 'https://h.example/a@b.git')\" = h.example ] || blind \"host extractor: '@' in the path needle\"" ':' "$GM")"
     GM2c="$(mutant om7b "[ \"\$(url_host_of 'ssh://u@v@h.example/a.git')\" = h.example ] || blind \"host extractor: '@' in the userinfo needle\"" ':' "$GM2b")"
-    if built OM7b "$GM2c"; then killed "OM7b first-'@' extraction, no '@' needles (B1)" "$GM2c" "$TMP/b1"; killed "OM7b first-'@' extraction, no '@' needles (B2)" "$GM2c" "$TMP/b2"; fi
+    if built OM7b "$GM2c"; then killed "OM7b first-'@' extraction, no '@' needles (GG1, installer/grammar agreement)" "$GM2c" "$GG1F" 0; fi
 fi
 GM="$(mutant om8 'h="${raw%.}"' 'h="$raw"')"
-built OM8 "$GM" && killed "OM8 trailing dot kept (B3h)" "$GM" "$B3H"
+built OM8 "$GM" && killed "OM8 trailing dot kept (B3h)" "$GM" "$B3H" 1
 GM="$(mutant om9 '[[ "$h" == *".$x" ]] && return 0' ':')"
-built OM9 "$GM" && killed "OM9 suffix match removed (B4h)" "$GM" "$B4H"
+built OM9 "$GM" && killed "OM9 suffix match removed (B4h)" "$GM" "$B4H" 1
 GM="$(mutant om10 'is_ex_remote "$(remote_base_for_host "$raw")" && return 0' ':')"
-built OM10 "$GM" && killed "OM10 installer remote-name check removed (B6)" "$GM" "$TMP/b6"
+built OM10 "$GM" && killed "OM10 installer remote-name check removed (B6)" "$GM" "$TMP/b6" 1
 GM="$(mutant om11 'set -uo pipefail; unset UPSTREAMABLE_REPOSITORY;' 'unset UPSTREAMABLE_REPOSITORY;')"
-built OM11 "$GM" && killed "OM11 recipe sourced without set -u (R3)" "$GM" "$R3F"
+built OM11 "$GM" && killed "OM11 recipe sourced without set -u (R3)" "$GM" "$R3F" 1
 # NEW-6: the recipe runner cannot start bash -> BLIND naming the runner,
 # never a FAIL blaming the recipe.
 GM="$(mutant om12 'RECIPE_PATH=/usr/bin:/bin' 'RECIPE_PATH=/nonexistent')"
@@ -278,6 +358,54 @@ if built OM12 "$GM"; then
         ok "OM12 no bash for the recipe runner -> BLIND naming the runner (rc $rc)"
     else bad "OM12 no bash for the recipe runner: rc $rc, want 2 with a 'recipe runner' BLIND and no C1 FAIL"; sed 's/^/     | /' "$TMP/out" | head -8; fi
 fi
+
+# ── reviewer mutants RM1..RM13 (follow-ups review r1, R1-2), verbatim ──────
+# Each is built from the reviewer's exact anchor and replacement and run on a
+# witness fixture with the real gate's exact expected rc (killed ... WANT).
+GM="$(mutant rm1 '        is_ex_remote "$name" && fail "C3 forge_branch_protect built-in target named $name"
+' '')"
+built RM1 "$GM" && killed "RM1 C3 name check removed (N0)" "$GM" "$N0F" 1
+GM="$(mutant rm2 'is_ex_url_host(){
+    local raw="$1" h x' 'is_ex_url_host(){ return 0
+    local raw="$1" h x')"
+built RM2 "$GM" && killed "RM2 matcher always matches (G1)" "$GM" "$REPO" 0
+GM="$(mutant rm3 'key="${key//[[:space:]]/}"; ' '')"
+F="$(mkfix rm3w)"; sed -i 's/^PUSH_REMOTES=\(.*\)$/PUSH_REMOTES = \1/' "$F/config/release.conf"
+built RM3 "$GM" && killed "RM3 C2 key blank-removal dropped ('PUSH_REMOTES = ...', golden-good)" "$GM" "$F" 0
+GM="$(mutant rm4 '|| { fail "C2 release.conf TARGET $plat has an empty api-base and no known default host"; continue; }' '|| continue')"
+F="$(mkfix rm4w)"; echo 'TARGET=frobnicate||x/y|X_TOKEN' >> "$F/config/release.conf"
+built RM4 "$GM" && killed "RM4 unknown platform with an empty api-base skipped" "$GM" "$F" 1
+GM="$(mutant rm5 '[ -n "$url" ] || { fail "C1 $(basename "$f") declares no UPSTREAMABLE_REPOSITORY"; continue; }' '[ -n "$url" ] || continue')"
+F="$(mkfix rm5w)"; printf ': # a recipe that declares nothing\n' > "$F/upstreams/zz.sh"
+built RM5 "$GM" && killed "RM5 recipe with no UPSTREAMABLE_REPOSITORY skipped" "$GM" "$F" 1
+GM="$(mutant rm6 '[ "$n" -gt 0 ] || blind "C1 recipe directory $UPD parsed to zero declared URLs"' ':')"
+F="$(mkfix rm6w)"; mv -- "$F/upstreams" "$F/upstreams.moved"; mkdir "$F/upstreams"
+built RM6 "$GM" && killed "RM6 zero-recipe BLIND removed (BLIND must not become PASS)" "$GM" "$F" 2
+GM="$(mutant rm7 'EX_HOSTS+=("${v,,}")' 'EX_HOSTS+=("$v")')"
+F="$(mkfix rm7w)"; sed -i 's/^EXCLUDED_HOST=codeberg.org/EXCLUDED_HOST=CODEBERG.ORG/; /^EXCLUDED_REMOTE=/d' "$F/config/own_mirror_policy.conf"; sq_recipe "$F" 'ssh://git@www.codeberg.org/H/c.git'
+built RM7 "$GM" && killed "RM7 policy host not lower-cased" "$GM" "$F" 1
+GM="$(mutant rm8 'grep -qiF "$h" "$DOC" || fail "C4 docs/forges_and_mirrors.md does not name excluded host $h"' ':')"
+F="$(mkfix rm8w)"; python3 -I - "$F/docs/forges_and_mirrors.md" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+open(p, "w").write(re.sub(r"codeberg\.org", "cb-host", s, flags=re.I))
+PY
+built RM8 "$GM" && killed "RM8 C4 host-name grep removed" "$GM" "$F" 1
+GM="$(mutant rm9 'line="${line%%#*}"; line="$(trim "$line")"' 'line="$(trim "$line")"')"
+F="$(mkfix rm9w)"; sed -i 's/^\(PUSH_REMOTES=.*\)$/\1   # codeberg was removed 2026-12-09/' "$F/config/release.conf"
+built RM9 "$GM" && killed "RM9 C2 comment stripping removed (trailing comment names codeberg, golden-good)" "$GM" "$F" 0
+GM="$(mutant rm10 '[[ "$h" == *".$x" ]] && return 0' '[[ "$h" == *"$x" ]] && return 0')"
+built RM10 "$GM" && killed "RM10 suffix match without the dot (B5, golden-good)" "$GM" "$TMP/b5" 0
+GM="$(mutant rm11 '[ "$t" -gt 0 ] || blind "C3 forge_branch_protect.sh --list printed zero targets"' ':')"
+F="$(mkfix rm11w)"; sed -i 's#^TARGETS=(#TARGETS=(\n#; /^  "[a-z_0-9]*|/d' "$F/scripts/security/forge_branch_protect.sh"
+built RM11 "$GM" && killed "RM11 C3 zero-target BLIND removed (BLIND must not become PASS)" "$GM" "$F" 2
+GM="$(mutant rm12 '[ -d "$UPD" ] || UPD="$ROOT/Upstreams"' ':')"
+F="$(mkfix rm12w)"; mv -- "$F/upstreams" "$F/Upstreams"; printf 'export UPSTREAMABLE_REPOSITORY="ssh://git@codeberg.org/H/c.git"\n' > "$F/Upstreams/zz.sh"
+built RM12 "$GM" && killed "RM12 legacy Upstreams/ fallback dropped" "$GM" "$F" 1
+GM="$(mutant rm13 '                is_ex_url_host "$h" && fail "C2 release.conf TARGET $plat on excluded host $h"
+' '')"
+F="$(mkfix rm13w)"; echo 'TARGET=gitea|https://codeberg.org/api/v1|x/y|X_TOKEN' >> "$F/config/release.conf"
+built RM13 "$GM" && killed "RM13 C2 TARGET host check removed (gitea TARGET on codeberg.org)" "$GM" "$F" 1
 
 # ── consumer support: the real installer with the opt-in recipe ─────────────
 K="$TMP/consumer_repo"; mkdir -p "$K/upstreams"
@@ -297,31 +425,43 @@ fi
 
 # ── documented removal commands for existing checkouts (review r2 NEW-3) ───
 # The fenced block under "## Existing checkouts" in docs/forges_and_mirrors.md
-# is run verbatim in the three real layouts; it must exit 0 and leave no
-# Codeberg remote and no Codeberg push URL. CHANGELOG.md must carry the same
-# conditional form.
+# is run verbatim under `bash` and under `bash -e` on eight layouts (follow-ups
+# review r1, R1-4); it must exit 0, leave no remote or push URL whose HOST is
+# codeberg.org (or a subdomain, any case) and keep every other URL. CHANGELOG.md
+# must carry the same block verbatim.
 blk="$(awk '/^## Existing checkouts/{s=1} s&&/^```bash/{c=1;next} c&&/^```/{exit} c{print}' "$REPO/docs/forges_and_mirrors.md")"
 [ -n "$blk" ] || bad "D0 no bash block under '## Existing checkouts' in docs/forges_and_mirrors.md"
 CB='ssh://git@codeberg.org/HelixDevelopment/constitution.git'; GH='git@github.com:HelixDevelopment/HelixConstitution.git'
-for lay in L1 L2 L3; do
-    r="$TMP/remove_$lay"; git init -q "$r"
-    git -C "$r" remote add codeberg "$CB"
-    case "$lay" in
-        L1) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GH"; git -C "$r" remote set-url --add --push origin "$CB" ;;
-        L2) git -C "$r" remote add github "$GH" ;;
-        L3) git -C "$r" remote add origin "$GH" ;;
-    esac
-    ( cd "$r" && bash -c "$blk" ) >"$TMP/out" 2>&1; rc=$?
-    left="$(git -C "$r" remote -v | grep -c 'codeberg\.org')"
-    if [ "$rc" = 0 ] && [ "$left" = 0 ] && ! git -C "$r" remote | grep -qx codeberg; then
-        ok "D1 documented removal on layout $lay: rc 0, no Codeberg remote or URL left"
-    else bad "D1 documented removal on layout $lay: rc $rc, Codeberg rows left $left"; sed 's/^/     | /' "$TMP/out" | head -5; fi
-    if [ "$lay" = L1 ]; then
-        git -C "$r" remote get-url --all --push origin | grep -qxF "$GH" && ok "D1 layout L1 keeps origin's GitHub push URL" || bad "D1 layout L1 lost origin's GitHub push URL"
-    fi
+GL='git@gitlab.com:helixdevelopment1/helixconstitution.git'
+CBHOST='^([a-z][a-z0-9+.-]*://)?([^/@]*@)?([a-z0-9-]+\.)*codeberg\.org\.?([:/]|$)'
+layout(){ # dir layout
+    local r="$1"; git init -q "$r"
+    case "$2" in
+        L1) git -C "$r" remote add codeberg "$CB"; git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GH"; git -C "$r" remote set-url --add --push origin "$CB" ;;
+        L2) git -C "$r" remote add codeberg 'git@codeberg.org:HelixDevelopment/constitution.git'; git -C "$r" remote add github "$GH" ;;
+        L3) git -C "$r" remote add codeberg "$CB"; git -C "$r" remote add origin "$GH" ;;
+        L4) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$CB" ;;
+        L5) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GH"; git -C "$r" remote set-url --add --push origin 'ssh://git@CODEBERG.ORG/HelixDevelopment/constitution.git' ;;
+        L6) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GH"; git -C "$r" remote set-url --add --push origin 'git@github.com:HelixDevelopment/codeberg.org.git' ;;
+        L7) git -C "$r" remote add origin "$GH"; git -C "$r" remote set-url --add --push origin "$GL"; git -C "$r" remote set-url --add --push origin 'https://www.codeberg.org/HelixDevelopment/constitution.git' ;;
+        L8) git -C "$r" remote add codeberg_helixdevelopment "$CB"; git -C "$r" remote add github "$GH" ;;
+    esac; }
+urls(){ local r="$1" n; for n in $(git -C "$r" remote); do git -C "$r" remote get-url --all "$n"; git -C "$r" remote get-url --all --push "$n"; done | sort -u; }
+for shell in bash 'bash -e'; do
+    for lay in L1 L2 L3 L4 L5 L6 L7 L8; do
+        r="$TMP/remove_${lay}_${shell// /}"; layout "$r" "$lay"
+        keep="$(urls "$r" | grep -viE "$CBHOST")"
+        ( cd "$r" && $shell -c "$blk" ) >"$TMP/out" 2>&1; rc=$?
+        left="$(urls "$r" | grep -ciE "$CBHOST")"
+        lost=""; while IFS= read -r k; do [ -z "$k" ] || urls "$r" | grep -qxF -- "$k" || lost="$lost $k"; done <<< "$keep"
+        if [ "$rc" = 0 ] && [ "$left" = 0 ] && [ -z "$lost" ]; then
+            ok "D1 documented removal ($shell) on layout $lay: rc 0, no Codeberg URL left, every other URL kept"
+        else bad "D1 documented removal ($shell) on layout $lay: rc $rc, Codeberg URLs left $left, lost:${lost:- none}"; sed 's/^/     | /' "$TMP/out" | head -5; fi
+    done
 done
-cond="$(printf '%s\n' "$blk" | grep -m1 'git remote get-url --all --push origin')"
-[ -n "$cond" ] && grep -qF -- "$cond" "$REPO/CHANGELOG.md" && ok "D2 CHANGELOG.md carries the conditional removal form" || bad "D2 CHANGELOG.md lacks the conditional removal form of docs/forges_and_mirrors.md"
+if [ -n "$blk" ] && python3 -I -c 'import sys; sys.exit(0 if sys.argv[2] in open(sys.argv[1]).read() else 1)' "$REPO/CHANGELOG.md" "$blk"; then
+    ok "D2 CHANGELOG.md carries the removal block verbatim"
+else bad "D2 CHANGELOG.md lacks the removal block of docs/forges_and_mirrors.md verbatim"; fi
 
 echo "SUMMARY pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

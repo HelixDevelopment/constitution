@@ -30,20 +30,27 @@
 #      "has NO <name> mirror" for each, <name> being the remote name the
 #      installer gives that host (the decision is documented, not only enforced).
 #
-# ── Host matching (review r2 NEW-1, r1 F-4) ─────────────────────────────────
-# The host of a URL is read with install_upstreams.sh's OWN `url_host` and the
-# remote name with its OWN `base_name_for_host` + `normalise_token`: their
-# definitions are extracted from install_upstreams.sh and loaded, never copied,
-# so the gate cannot drift from how the installer reads a URL (the last '@' of
-# the authority, the port dropped, lower-cased). A URL is EXCLUDED when its host,
+# ── Host matching (review r2 NEW-1, r1 F-4; follow-ups review r1 R1-1) ──────
+# Every URL first has to match an ALLOWLIST URL grammar (strict_url_host,
+# below): git, curl and ssh, which actually connect, read '#', '?', '%',
+# backslashes, blanks, non-ASCII hosts, several '@', brackets and numeric hosts
+# differently from a lexical parser, so such a URL is a FAIL before any host is
+# judged. The host the grammar reads must also equal the host install_upstreams.sh's
+# OWN `url_host` reads (its definition is extracted from the installer and
+# loaded, never copied); the remote name comes from its OWN
+# `base_name_for_host` + `normalise_token`. A URL is EXCLUDED when its host,
 # with one trailing dot removed, equals an EXCLUDED_HOST or ends in
 # ".<EXCLUDED_HOST>", or when the installer would name its remote after an
 # EXCLUDED_REMOTE (for example a host `codeberg.<anything>` becomes `codeberg`).
+# A remote or target NAME is excluded when it equals an EXCLUDED_REMOTE without
+# case, or is the installer's collision form `<EXCLUDED_REMOTE>_<suffix>`.
 #
 # ── Control needles (§11.4.201(6)/(7)(b), §11.4.273) ─────────────────────────
 # Before any verdict the loaded host extractor is certified on known inputs (an
 # ssh:// URL, an scp-style URL, an https URL with a path, an '@' in the path and
-# an '@' in the userinfo); every EXCLUDED_HOST MUST be matched, also with a
+# an '@' in the userinfo); the URL grammar must read six known-good URLs with
+# their host and refuse one member of every refused class; every EXCLUDED_HOST
+# MUST be matched, also with a
 # trailing dot and as a subdomain, and a fabricated host MUST NOT be. The recipe
 # runner is certified on a needle recipe before any real recipe is judged, so a
 # runner that cannot start is BLIND, never a FAIL blamed on a recipe. Each
@@ -61,7 +68,12 @@
 # file there ⇒ SKIP). A recipe is sourced with an empty environment; a recipe
 # that chooses its URL from the caller's environment is judged as it behaves
 # with none. A host such as `codeberg.example.net` is matched because the
-# installer would name its remote `codeberg`; that is deliberate.
+# installer would name its remote `codeberg`; that is deliberate. Host NAMES
+# are judged, not what they resolve to: a DNS alias of codeberg.org, an
+# `insteadOf` rule or an ssh `Host` alias in a user's configuration is not
+# seen (IP literals and single-label hosts are refused for that reason).
+# The class census docs/qa/no_codeberg_own_mirror_2026-12-09/url_host_census.py
+# checks the grammar against what git, curl and ssh really contact.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_own_mirror_set_excludes.sh [--root <repo-root>] [--quiet]
@@ -112,7 +124,11 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$POLICY"
 [ "${#EX_HOSTS[@]}" -gt 0 ] || blind "policy file declares no EXCLUDED_HOST"
 
-is_ex_remote(){ local r; for r in "${EX_REMOTES[@]}"; do [ "$1" = "$r" ] && return 0; done; return 1; }
+# is_ex_remote NAME -> 0 when NAME, compared without case, is an EXCLUDED_REMOTE
+# or one of the installer's collision forms of it (`<remote>_<suffix>`, for
+# example codeberg_helixdevelopment or codeberg_org; install_upstreams.sh, the
+# L1-L5 naming levels).
+is_ex_remote(){ local r n="${1,,}"; for r in "${EX_REMOTES[@]}"; do r="${r,,}"; [ "$n" = "$r" ] && return 0; [[ "$n" == "$r"_* ]] && return 0; done; return 1; }
 
 # ── the installer's own URL parsing ─────────────────────────────────────────
 # Extract url_host, base_name_for_host and normalise_token from
@@ -131,6 +147,68 @@ done
 remote_base_for_host(){ normalise_token "$(base_name_for_host "$1")"; }
 # url_host_of URL -> the host as the installer reads it
 url_host_of(){ url_host "$1"; }
+
+# ── allowlist URL grammar (review r1 of the follow-ups, R1-1) ───────────────
+# The installer's url_host is a lexical reader; git, curl and ssh are what
+# connect. They disagree on '#', '?', percent-encoding, backslashes, blanks,
+# non-ASCII hosts, several '@', brackets, numeric hosts and single-label hosts
+# (aliases). So every declared URL must first match this grammar, and a URL
+# that does not is a FAIL (never a PASS, never BLIND):
+#   scheme://[user@]host[:port][/path]   scheme in ssh, git+ssh, ssh+git, git,
+#                                         http, https (any case)
+#   [user@]host:path                      scp form, path not starting with ':'
+#   /absolute/path                        a local path (no host)
+# where the whole URL is printable ASCII with no blank, has no '#', '?', '%',
+# '\' or '::', has at most one '@' and does not start with '-'; user is
+# [A-Za-z0-9._~-]+; host is two or more labels [a-z0-9]([a-z0-9-]*[a-z0-9])?
+# joined by '.', any case, one optional trailing '.'; a host whose every label
+# is decimal digits or 0x-hex (an IP literal in any notation) is refused, as is
+# a port that is not 1-5 digits. strict_url_host prints the host (lower-cased,
+# trailing dot kept) and returns 0, or prints the reason and returns 1.
+strict_url_host(){
+    local u="$1" t s auth h port lab allnum=1
+    [ -n "$u" ] || { printf 'empty URL'; return 1; }
+    t="$(printf '%s' "$u" | LC_ALL=C tr -d '\041-\176')"
+    [ -z "$t" ] || { printf 'contains a blank, a control byte or a non-ASCII byte'; return 1; }
+    case "$u" in
+        *'#'*) printf "contains '#'"; return 1 ;;
+        *'?'*) printf "contains '?'"; return 1 ;;
+        *'%'*) printf "contains '%%' (percent-encoding)"; return 1 ;;
+        *'\'*) printf "contains a backslash"; return 1 ;;
+        *'::'*) printf "contains '::' (a git transport helper)"; return 1 ;;
+        -*) printf "starts with '-'"; return 1 ;;
+    esac
+    t="${u//[^@]/}"; [ "${#t}" -le 1 ] || { printf "contains more than one '@'"; return 1; }
+    if [[ "$u" =~ ^([A-Za-z][A-Za-z0-9+.-]*)://([^/]*)(/.*)?$ ]]; then
+        s="${BASH_REMATCH[1],,}"; auth="${BASH_REMATCH[2]}"
+        case "$s" in ssh|git+ssh|ssh+git|git|http|https) ;; *) printf "scheme %s is not allowed" "$s"; return 1 ;; esac
+        [[ "$auth" =~ ^([A-Za-z0-9._~-]+@)?([^@:]+)(:([0-9]{1,5}))?$ ]] || { printf 'authority %s is not [user@]host[:port]' "$auth"; return 1; }
+        h="${BASH_REMATCH[2]}"; port="${BASH_REMATCH[4]}"
+    elif [[ "$u" =~ ^/ ]]; then
+        printf ''; return 0
+    elif [[ "$u" =~ ^([A-Za-z0-9._~-]+@)?([^@:/]+):(.*)$ ]]; then
+        h="${BASH_REMATCH[2]}"
+    else
+        printf 'not an allowed URL shape (scheme://, scp-style or /absolute)'; return 1
+    fi
+    h="${h,,}"
+    [[ "$h" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\.?$ ]] \
+        || { printf 'host %s is not two or more DNS labels' "$h"; return 1; }
+    for lab in ${h//./ }; do [[ "$lab" =~ ^([0-9]+|0x[0-9a-f]*)$ ]] || allnum=0; done
+    [ "$allnum" = 0 ] || { printf 'host %s is an IP literal (the excluded-host check cannot judge it)' "$h"; return 1; }
+    : "${port:=}"
+    printf '%s' "$h"; return 0
+}
+# url_checked_host URL -> prints the host and returns 0 when the URL matches the
+# grammar AND the installer's url_host reads the same host; otherwise prints the
+# reason and returns 1. The excluded-host decision is made by the caller.
+url_checked_host(){
+    local u="$1" h ih
+    h="$(strict_url_host "$u")" || { printf 'refused by the URL grammar: %s' "$h"; return 1; }
+    ih="$(url_host_of "$u")"
+    [ "$ih" = "$h" ] || { printf 'the installer reads host %s, the URL grammar reads %s' "$ih" "$h"; return 1; }
+    printf '%s' "$h"; return 0
+}
 # is_ex_url_host RAWHOST -> 0 when the host (as url_host returns it) is excluded
 is_ex_url_host(){
     local raw="$1" h x
@@ -157,6 +235,20 @@ for x in "${EX_HOSTS[@]}"; do
     is_ex_url "ssh://git@www.$x/n/r.git" || blind "matcher misses a subdomain of $x"
 done
 is_ex_url "git@no-such-host.invalid:a/b.git" && blind "matcher reports a fabricated host as excluded"
+# The URL grammar: known-good shapes are read with their host, and one member
+# of every refused class is refused (a grammar that accepts everything, or
+# refuses everything, is blind).
+for ng in 'ssh://git@codeberg.org/n/r.git|codeberg.org' 'git@github.com:a/b.git|github.com' \
+          'https://api.gitflic.ru/project/x|api.gitflic.ru' 'ssh://git@git.m3w.org:2222/a/b.git|git.m3w.org' \
+          'SSH://git@CodeBerg.ORG./a|codeberg.org.' '/srv/git/r.git|'; do
+    got="$(strict_url_host "${ng%|*}")" && [ "$got" = "${ng##*|}" ] || blind "URL grammar needle: ${ng%|*} read as '$got', want '${ng##*|}'"
+done
+for ng in 'https://codeberg.org#@github.com/a' 'https://codeberg.org?@github.com/a' 'https://codeberg%2eorg/a' \
+          'https://github.com\@codeberg.org/a' 'https://codeberg.org /a' $'https://codeberg\xe3\x80\x82org/a' \
+          'ssh://a@b@codeberg.org/a' 'ssh://git@217.197.91.145/a' 'https://0xd9c55b91/a' 'git@cb:a/b.git' \
+          'ssh://git@[codeberg.org]/a' 'foo::https://codeberg.org/a' 'ftp://codeberg.org/a' '-oProxyCommand=x:a'; do
+    strict_url_host "$ng" >/dev/null && blind "URL grammar needle: $ng was accepted"
+done
 
 # ── C1 upstream recipes ─────────────────────────────────────────────────────
 # recipe_url FILE -> the UPSTREAMABLE_REPOSITORY the recipe leaves behind, read
@@ -185,7 +277,7 @@ if [ -d "$UPD" ]; then
         [ "$rrc" -eq 0 ] || { fail "C1 $(basename "$f") exits $rrc when sourced (install_upstreams.sh refuses it)"; continue; }
         [ -n "$url" ] || { fail "C1 $(basename "$f") declares no UPSTREAMABLE_REPOSITORY"; continue; }
         n=$((n+1))
-        h="$(url_host_of "$url")"
+        h="$(url_checked_host "$url")" || { fail "C1 upstream recipe $(basename "$f"): $h"; continue; }
         if is_ex_url_host "$h"; then fail "C1 upstream recipe $(basename "$f") declares excluded host $h (installer remote name: $(remote_base_for_host "$h"))"; fi
     done
     shopt -u nullglob
@@ -224,8 +316,10 @@ if [ -f "$RC" ]; then
                 IFS='|' read -r plat base _slot _var <<< "$val"
                 if [ -z "$base" ]; then
                     base="$(default_base "$plat")" || { fail "C2 release.conf TARGET $plat has an empty api-base and no known default host"; continue; }
+                    [ "$plat" = codecommit ] && [ "$base" = aws ] && continue   # an AWS region endpoint, no URL host
                 fi
-                h="$(url_host_of "$base")"
+                h="$(url_checked_host "$base")" || { fail "C2 release.conf TARGET $plat api-base: $h"; continue; }
+                [ -n "$h" ] || { fail "C2 release.conf TARGET $plat api-base $base has no host"; continue; }
                 is_ex_url_host "$h" && fail "C2 release.conf TARGET $plat on excluded host $h"
                 ;;
             PUSH_REMOTES)
@@ -251,12 +345,13 @@ fi
 f0=$fails
 FBP="$ROOT/scripts/security/forge_branch_protect.sh"
 if [ -f "$FBP" ]; then
-    out="$(env -i PATH=/usr/bin:/bin HOME=/nonexistent KEYS_FILE=/dev/null bash "$FBP" --list 2>/dev/null)"
+    out="$(env -i PATH=/usr/bin:/bin HOME=/nonexistent KEYS_FILE=/dev/null bash "$FBP" --list 2>/dev/null)"; lrc=$?
+    [ "$lrc" -eq 0 ] || blind "C3 forge_branch_protect.sh --list exits $lrc (its own target checks refused a built-in target; run it to see why)"
     t=0
     while IFS='|' read -r name _prov base _o _r _tok; do
         [ -n "$name" ] || continue
         t=$((t+1))
-        h="$(url_host_of "$base")"
+        h="$(url_checked_host "$base")" || { fail "C3 forge_branch_protect built-in target $name api-base: $h"; continue; }
         is_ex_url_host "$h" && fail "C3 forge_branch_protect built-in target $name on excluded host $h"
         is_ex_remote "$name" && fail "C3 forge_branch_protect built-in target named $name"
     done <<< "$out"
