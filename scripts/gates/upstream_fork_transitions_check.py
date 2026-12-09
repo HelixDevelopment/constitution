@@ -10,12 +10,13 @@ canonical block, ends at a clause terminator (BOUND) and holds the words of its 
 the checker on an older or edited text builds the model from the rules whose quoted trigger AND consequence that text
 still states, and the fixed invariants below decide. The invariants and the consequence vocabulary are code, not data:
 a table edit cannot relax them. The round-3 review of the third structural round (finding R3-1) showed that binding a
-row only where its quotation ends left the start of a clause and the rest of a sentence free: seven reviewer mutants
-(N1, N2b, N3, N4, N5, N6b, N8) added a condition before a quoted clause or a new sentence beside it and passed. Since
-round 4 the binding is at SENTENCE level as well: every sentence of the scope (from the "Terms (named once)" paragraph
-through the "Honest boundary" paragraph) is quoted WHOLE by exactly one `sentence` row, so any added, removed or
-changed sentence of the scope fails SENTENCES; each sentence row is classified `modelled` (a rule row quotes inside it)
-or `unmodelled` (SENTENCE-CLASS), and every other row lies inside one sentence (ANCHORED). What it still does not see
+row only where its quotation ends left the start of a clause and the rest of a sentence free, and the round-4 review
+(finding R4-1) showed that the round-4 answer, a SET of the sentences from the Terms through the Honest boundary, let
+a moved, reordered or duplicated sentence and every sentence added outside that scope through (reviewer mutants RV1 to
+RV4). Since round 5 the binding is an ORDERED SENTENCE RECORD of the whole block: the `sentence` rows, in file order,
+must equal every sentence of the canonical block in order and with multiplicity, each under the key of its paragraph
+(SENTENCES); each sentence row is classified `modelled` (a rule row quotes inside it) or `unmodelled`
+(SENTENCE-CLASS), and every other row lies inside one sentence of the block (ANCHORED). What it still does not see
 (§11.4.6): a co-edit of the canonical text AND the table (a new sentence with a new `unmodelled` row), whether an
 `unmodelled` sentence really carries no rule, and a wrong `from` or `to` attached to correct words (TEXT-STATES narrows
 that for lifecycle states only); those stay review territory. The round-2 review of the second structural round (finding R2-2) showed the gap BOUND and
@@ -34,10 +35,11 @@ Checks (exit 1 on any failure):
               a `justify` row holds "is JUSTIFIED while";
   TEXT-STATES every lifecycle state a transition row names in its from or to field is named, in backticks, in the
               row's own quotation (so a row cannot attach a quotation to states the quotation does not mention);
-  SENTENCES   every distinct sentence of the scope (Terms through Honest boundary, by the fixed sentence rule) has
-              exactly one `sentence` row whose quotation equals it, and every `sentence` row is a whole scope sentence;
+  SENTENCES   the `sentence` rows, in table order, are exactly the sentences of the WHOLE canonical block (by the fixed
+              sentence rule), in order and with multiplicity, each row's `from` holding its paragraph's clause key
+              (`heading`, a clause letter, or the paragraph's first word);
   SENTENCE-CLASS a `sentence` row is `modelled` exactly when a rule row (not prose, not sentence) quotes inside it;
-  ANCHORED    every row that is not a `sentence` row quotes words inside one scope sentence;
+  ANCHORED    every row that is not a `sentence` row quotes words inside one sentence of the block;
   COVERAGE    every sentence of the Terms and of clauses (A) to (I) that names a lifecycle state in backticks contains
               the quotation of at least one row (a `prose` row records a sentence that carries no rule);
   then, over the rows in force only:
@@ -140,6 +142,42 @@ def sentences(para):
     return out
 
 
+def clause_key(line):
+    """The paragraph a line of the block belongs to, as the key a `sentence` row records in its `from` field: the
+    letter of a lettered clause (`**(D) …` -> `D`), `heading` for the anchor heading, otherwise the paragraph's first
+    word (`Terms`, `Honest`, `Composes`, `Propagation`, ...)."""
+    if line.startswith("### "):
+        return "heading"
+    m = re.match(r"\*\*\(([A-Z])\) ", line)
+    if m:
+        return m.group(1)
+    m = re.match(r"[*_`]*([A-Za-z][A-Za-z-]*)", line)
+    return m.group(1) if m else "untitled"
+
+
+def block_sentences(block):
+    """Every sentence of the canonical block, in order and with multiplicity, each with the key of its paragraph."""
+    return [(clause_key(l), s) for l in block.split("\n") if l.strip() for s in sentences(l)]
+
+
+def sentence_diff(expected, recorded, srows):
+    """Human-readable differences between the block's ordered sentences and the ordered sentence rows."""
+    import difflib
+    out = []
+    sm = difflib.SequenceMatcher(a=expected, b=recorded, autojunk=False)
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            continue
+        for k, s in expected[i1:i2]:
+            out.append("the block has, at sentence %d, under clause %s, a sentence no sentence row records there "
+                       "(added, moved, duplicated or changed): «%s…»" % (i1 + 1, k, s[:110]))
+            i1 += 1
+        for r in srows[j1:j2]:
+            out.append("sentence row %s (clause %s) does not match the block at its place (removed, moved, reordered, "
+                       "changed or recorded under another clause): «%s…»" % (r["id"], r["frm"], r["text"][:110]))
+    return out
+
+
 def load_table(path):
     rows, ids = [], set()
     try:
@@ -152,8 +190,10 @@ def load_table(path):
         f = l.split("\t")
         if len(f) != 6 or not all(f) or f[1] not in KINDS or f[0] in ids:
             blind("%s:%d: malformed row (6 non-empty tab-separated fields, a known kind, a unique id)" % (path, ln))
-        if f[1] == "sentence" and (f[2] != "-" or f[3] not in SENTENCE_CLASSES or f[4] != "-"):
-            blind("%s:%d: malformed sentence row (from and to `-`, event `modelled` or `unmodelled`)" % (path, ln))
+        if f[1] == "sentence" and (not re.fullmatch(r"[A-Za-z][A-Za-z-]*", f[2]) or f[3] not in SENTENCE_CLASSES
+                                   or f[4] != "-"):
+            blind("%s:%d: malformed sentence row (from a clause key, event `modelled` or `unmodelled`, to `-`)"
+                  % (path, ln))
         ids.add(f[0])
         rows.append(dict(id=f[0], kind=f[1], frm=f[2], event=f[3], to=f[4], text=f[5]))
     if not rows:
@@ -309,40 +349,33 @@ def main(argv):
             if x not in named:
                 fail("TEXT-STATES", "row %s records state `%s`, which its quotation does not name" % (r["id"], x))
 
-    # SENTENCES, SENTENCE-CLASS, ANCHORED (third structural round, finding R3-1): sentence-level binding
-    s_scope, s_lines = False, []
-    for l in block.split("\n"):
-        if l.startswith("**Terms (named once).**"):
-            s_scope = True
-        if s_scope and l.strip():
-            s_lines.append(l)
-        if l.startswith("**Honest boundary"):
-            break
-    scope_sents = [s for l in s_lines for s in sentences(l)]
+    # SENTENCES, SENTENCE-CLASS, ANCHORED: the ordered sentence record of the WHOLE block (fifth round, finding R4-1;
+    # it replaces the round-4 set of the Terms-to-Honest-boundary scope, which let moves, duplicates, reorders and
+    # every addition outside that scope through)
+    expected = block_sentences(block)
     srows = [r for r in rows if r["kind"] == "sentence"]
-    if not scope_sents or not any(l.startswith("**Honest boundary") for l in s_lines):
-        fail("SENTENCES", "the scope (from the Terms paragraph through the Honest boundary paragraph) was not found")
+    recorded = [(r["frm"], r["text"]) for r in srows]
+    sset = {s for k, s in expected}
+    if not expected:
+        fail("SENTENCES", "no sentence was found in the canonical block")
     elif not srows:
         fail("SENTENCES", "the table records no sentence row")
-    else:
-        for s in sorted(set(scope_sents), key=scope_sents.index):
-            n = sum(1 for r in srows if r["text"] == s)
-            if n != 1:
-                fail("SENTENCES", "a sentence of the scope is recorded by %d sentence rows instead of exactly one: «%s…»"
-                     % (n, s[:110]))
-        sset = set(scope_sents)
-        for r in srows:
-            if r["text"] not in sset:
-                fail("SENTENCES", "sentence row %s is not a whole sentence of the scope: «%s…»" % (r["id"], r["text"][:110]))
-            ruled = [q["id"] for q in rows if q["kind"] not in ("sentence", "prose") and q["text"] in r["text"]]
-            if r["event"] == "modelled" and not ruled:
-                fail("SENTENCE-CLASS", "sentence row %s is marked modelled but no rule row quotes inside it" % r["id"])
-            if r["event"] == "unmodelled" and ruled:
-                fail("SENTENCE-CLASS", "sentence row %s is marked unmodelled but rule row(s) %s quote inside it"
-                     % (r["id"], ", ".join(ruled)))
-        for q in rows:
-            if q["kind"] != "sentence" and not any(q["text"] in s for s in sset):
-                fail("ANCHORED", "row %s quotes words that lie in no single sentence of the scope" % q["id"])
+    if recorded != expected:
+        diffs = sentence_diff(expected, recorded, srows)
+        for d in diffs[:15]:
+            fail("SENTENCES", d)
+        if len(diffs) > 15:
+            fail("SENTENCES", "%d more differences between the block's sentences and the sentence rows" % (len(diffs) - 15))
+    for r in srows:
+        ruled = [q["id"] for q in rows if q["kind"] not in ("sentence", "prose") and q["text"] in r["text"]]
+        if r["event"] == "modelled" and not ruled:
+            fail("SENTENCE-CLASS", "sentence row %s is marked modelled but no rule row quotes inside it" % r["id"])
+        if r["event"] == "unmodelled" and ruled:
+            fail("SENTENCE-CLASS", "sentence row %s is marked unmodelled but rule row(s) %s quote inside it"
+                 % (r["id"], ", ".join(ruled)))
+    for q in rows:
+        if q["kind"] != "sentence" and not any(q["text"] in s for s in sset):
+            fail("ANCHORED", "row %s quotes words that lie in no single sentence of the block" % q["id"])
 
     # COVERAGE
     in_scope, scope_lines = False, []

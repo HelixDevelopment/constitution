@@ -68,8 +68,12 @@ mkfix() { # dir [tag]
     # The fixture carries no digest pack, so the real seam would refuse BLIND; this stub is an honest no-op that
     # says so. The seam itself is tested by covenant_reviewed_digests_mutation_test.sh; the refusal paths of the
     # step (seam missing, seam exits 1) are tested below (section "reviewed-digest seam").
+    # The stub refuses unless it receives exactly "--root <this fixture's physical path>" (round-4 review finding
+    # R4-4), so a seam run on the wrong root (reviewer mutant RV9's shape) fails the completed-release cases.
     mkdir -p "$d/scripts/release/lib"
-    printf '#!/usr/bin/env bash\necho "fixture stub: reviewed-digest seam is a no-op here"\nexit 0\n' \
+    { printf '#!/usr/bin/env bash\nwant=%q\n' "$(cd -P "$d" && pwd)"
+      printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$2" = "$want" ] || { echo "fixture stub: wrong root: $*"; exit 1; }\n'
+      printf 'echo "fixture stub: reviewed-digest seam is a no-op here"\nexit 0\n'; } \
         >"$d/scripts/release/lib/require_independent_digests.sh"
     chmod +x "$d/scripts/release/lib/require_independent_digests.sh"
     cp "$REPO/scripts/gates/cm_gate_ledger_ratchet.sh" "$d/scripts/" 2>/dev/null || true
@@ -877,11 +881,11 @@ rm -f "${FS1:?}/scripts/release/lib/require_independent_digests.sh"
 outs1="$(cd "$FS1" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rcs1=$?
 awk -v r="$rcs1" 'BEGIN{exit !(r!=0)}' && ok "seam missing: the release refuses (non-zero exit)" \
     || bad "seam missing: the release exited 0"
-case "$outs1" in
-    *"independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing"*)
-        ok "seam missing: the refusal names the missing seam" ;;
-    *) bad "seam missing: the refusal does not name the missing seam" ;;
-esac
+# Matched as the WHOLE step-4/8 line (round-4 review finding R4-4): the later ABORT line of tag_and_release.sh also
+# names the missing seam, so a substring match passed even when step 4 itself printed "not applicable".
+STEP4_MISSING='  independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing or not executable)'
+if printf '%s\n' "$outs1" | grep -Fxq -- "$STEP4_MISSING"; then ok "seam missing: step 4/8 itself names the missing seam"
+else bad "seam missing: step 4/8 does not name the missing seam"; fi
 if ( cd "$FS1" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
     bad "seam missing: a tag was created"
 else ok "seam missing: no tag was created"; fi
@@ -892,13 +896,33 @@ printf '#!/usr/bin/env bash\necho "fixture stub: seam refuses"\nexit 1\n' \
 outs2="$(cd "$FS2" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rcs2=$?
 awk -v r="$rcs2" 'BEGIN{exit !(r!=0)}' && ok "seam exits 1: the release refuses (non-zero exit)" \
     || bad "seam exits 1: the release exited 0"
-case "$outs2" in
-    *"independent-review digests: FAILED"*) ok "seam exits 1: step 4/8 reports the digest refusal" ;;
-    *) bad "seam exits 1: step 4/8 does not report the digest refusal" ;;
-esac
+if printf '%s\n' "$outs2" | grep -Fxq -- '  independent-review digests: FAILED'; then ok "seam exits 1: step 4/8 itself reports the digest refusal"
+else bad "seam exits 1: step 4/8 does not report the digest refusal"; fi
 if ( cd "$FS2" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
     bad "seam exits 1: a tag was created"
 else ok "seam exits 1: no tag was created"; fi
+# RV6 (reviewer mutant of the round-4 review, adopted verbatim): IS_CONSTITUTION reset to 0 after its derivation, so
+# step 4/8 of the canonical repository says "not applicable" and only tag_and_release.sh refuses. The FS1 case run
+# on that copy must lose its step-4/8 line; the mutant is killed when it does.
+RV6_SRC="$W/release_all.rv6.sh"
+python3 -I - "$SRC" "$RV6_SRC" <<'PY'
+import sys
+s, d = sys.argv[1:3]
+t = open(s, encoding="utf-8").read()
+old = 'say "constitution: $([ "$IS_CONSTITUTION" -eq 1 ] && echo \'this project IS the Constitution\' || echo "$CONSTITUTION_ROOT")"'
+assert t.count(old) == 1, "RV6 plant did not apply"
+open(d, "w", encoding="utf-8").write(t.replace(old, old + "\nIS_CONSTITUTION=0   # reviewer mutant RV6"))
+PY
+if [ -s "$RV6_SRC" ]; then
+    _src_keep="$SRC"; SRC="$RV6_SRC"
+    FS6="$W/fseam_rv6"; mkfix "$FS6" "helixconstitution-v73.5"
+    rm -f "${FS6:?}/scripts/release/lib/require_independent_digests.sh"
+    ( cd "$FS6" && git add -A && git commit -qm "drop seam" ) >/dev/null 2>&1
+    outs6="$(cd "$FS6" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"
+    SRC="$_src_keep"
+    if printf '%s\n' "$outs6" | grep -Fxq -- "$STEP4_MISSING"; then bad "RV6 (late IS_CONSTITUTION=0) survives: step 4/8 still names the missing seam"
+    else ok "RV6 (late IS_CONSTITUTION=0) killed: step 4/8 no longer names the missing seam"; fi
+else bad "RV6: the plant did not apply"; fi
 
 
 # ---- review findings: each fix carries a test that FAILS without it -------------------------

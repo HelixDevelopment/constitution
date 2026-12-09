@@ -19,20 +19,34 @@ tag="${prefix}-${version}"
 # repository this script lives in, and wherever a digest pack or the propagation engine exists, the seam runs and a
 # refusal or a missing seam stops before the tag; only a consumer root with neither prints "not applicable".
 # Tested by tests/release/test_release_tag_digest_seam.sh.
+# The seam reads the WORKING TREE and the tag names a COMMIT, so the two must be the same text (round-4 review of the
+# §11.4.305 fourth structural round, finding R4-2): where the seam runs, a working tree that differs from HEAD in any
+# way (staged, unstaged or untracked) is refused before the seam, the checked commit is recorded, HEAD and the tree
+# are checked again after the seam, and the tag is created on exactly the checked commit.
 canon="$(cd -P "$here/.." && pwd)"
 proot="$(git rev-parse --show-toplevel)"; proot="$(cd -P "$proot" && pwd)"
 seam="$proot/scripts/release/lib/require_independent_digests.sh"
+cd "$proot"
+checked="$(git rev-parse --verify HEAD^{commit})"
 if [ "$proot" != "$canon" ] && [ ! -e "$proot/scripts/gates/covenant_reviewed_digests.tsv" ] \
     && [ ! -e "$proot/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
   printf 'independent-review digests: not applicable (a consumer root with no digest pack and no propagation engine)\n'
 elif [ -x "$seam" ]; then
+  if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+    printf 'independent-review digests: FAILED (the working tree differs from HEAD, so the checked text would not be the tagged text; commit or remove the changes; no tag created)\n' >&2
+    exit 1
+  fi
   bash "$seam" --root "$proot" >/dev/null 2>&1 \
     || { printf 'independent-review digests: FAILED (the seam refused; no tag created)\n' >&2; exit 1; }
+  if [ "$(git rev-parse HEAD)" != "$checked" ] || [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+    printf 'independent-review digests: FAILED (HEAD or the working tree changed while the seam ran; no tag created)\n' >&2
+    exit 1
+  fi
   printf 'independent-review digests: ok\n'
 else
   printf 'independent-review digests: FAILED (scripts/release/lib/require_independent_digests.sh missing or not executable; no tag created)\n' >&2
   exit 1
 fi
-git tag -a "$tag" -m "Release $tag"
+git tag -a "$tag" -m "Release $tag" "$checked"
 printf 'created tag: %s\n' "$tag"
 printf 'fan-out (§2.1): git push origin "%s"   # origin pushes to every upstream\n' "$tag"

@@ -1,0 +1,74 @@
+✅ T0-BASELINE: rc 0
+✅ T1-RED-ON-45550003: rc 1, 135 failure(s) incl. NO-SILENT and CARRIED-OUT
+✅ RM1-WORKAROUND-RED-IGNORED: rc 1 (CONSEQUENCE)
+✅ RM2-RETAINED-RED-ASKS: rc 1 (RED-ANY)
+✅ RM3-NO-CLOSED-UNMERGED-ESCALATION: rc 1 (ESCALATE)
+✅ RM4-NO-UNREADABLE-BRANCH-ESCALATION: rc 1 (BRANCH)
+✅ MR2-1-ESCALATION-DROPPED: rc 1 (TEXT)
+✅ MR2-2-RESOLUTION-DROPPED: rc 1 (TEXT)
+✅ MR2-5-J1-BROADENED: rc 1 (BOUND)
+✅ O1-NO-JUSTIFY-DEFINITION: rc 1 (JUSTIFY)
+✅ O2-NO-DECISION4-REVERT: rc 1 (CARRIED-OUT)
+✅ O3-INTEGRITY-WITHOUT-RESOLVE: rc 1 (CARRIED-OUT)
+✅ O4-NO-REOPEN-OF-RETURNED-ROW: rc 1 (RE-OPEN)
+✅ O5-NO-PR-OPEN-TO-MERGED: rc 1 (PROGRESS)
+✅ O6-NO-BLOCKED-CLA-EXIT: rc 1 (PROGRESS)
+✅ O7-UNRECORDED-STATE-SENTENCE: rc 1 (COVERAGE)
+✅ O8-CANON-SENTENCE-REMOVED: rc 1 (TEXT)
+✅ O9-CANON-WORD-CHANGED: rc 1 (TEXT)
+✅ O10-FABRICATED-QUOTATION: rc 1 (TEXT)
+✅ O11-NEW-STATE-SENTENCE: rc 1 (COVERAGE)
+✅ O12-MISTRANSCRIBED-STATE: rc 1 (TEXT-STATES)
+✅ O13-OPEN-COUNT-WRONG: rc 1 (VOCAB)
+✅ O14-NO-FIXED-DIFFERENTLY: rc 1 (ESCALATE)
+✅ O15-GREEN-ASKS: rc 1 (GREEN)
+✅ O16-NO-PIN-RULE: rc 1 (NO-SILENT)
+✅ O17-NO-DECISION-2: rc 1 (DECISIONS)
+✅ O18-MALFORMED-ROW: rc 2
+✅ O19-CANON-DUPLICATED: rc 2
+✅ O20-SPLITTER-NEEDLES: rc 2
+✅ O21-NO-EXPIRY-TRIGGER: rc 1 (ESCALATE)
+✅ O22-TERMS-HEADING-LOST: rc 1 (COVERAGE)
+✅ O23-QUOTE-WITHOUT-CONSEQUENCE: rc 1 (CONSEQUENCE)
+✅ O24-UNKNOWN-CONSEQUENCE-KIND: rc 1 (CONSEQUENCE)
+✅ O26-RED-PROCEEDS: rc 1 (RED-ANY)
+✅ O25-QUOTE-CUT-BEFORE-TERMINATOR: rc 1 (BOUND)
+✅ N1-P1-PREFIX-CONDITION: rc 1 (SENTENCES)
+✅ N2b-F1-RESTORED-NO-START-MOVE: rc 1 (SENTENCES)
+✅ N3-RED-OVERRIDABLE-PREFIX: rc 1 (SENTENCES)
+✅ N4-ESCALATION-SCOPED-PREFIX: rc 1 (SENTENCES)
+✅ N5-GREEN-GATED-PREFIX: rc 1 (SENTENCES)
+✅ N6b-NEW-SENTENCE-WAIVES-RED: rc 1 (SENTENCES)
+✅ N8-C4R-REVERT-PREFIX: rc 1 (SENTENCES)
+✅ O27-SENTENCE-ROW-DELETED: rc 1 (SENTENCES)
+✅ O28-SENTENCE-ROW-DUPLICATED: rc 1 (SENTENCES)
+✅ O29-SENTENCE-CLASS-FLIPPED: rc 1 (SENTENCE-CLASS)
+✅ O30-QUOTE-ACROSS-SENTENCES: rc 1 (ANCHORED)
+✅ O31-SENTENCE-ROW-PARTIAL: rc 1 (SENTENCES)
+✅ O33-HONEST-BOUNDARY-SENTENCE-ADDED: rc 1 (SENTENCES)
+❌ RV1-MOVE-RED-INTO-SECURITY: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+❌ RV2-DUPLICATE-RETURN-INTO-SECURITY: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+❌ RV3-OVERRIDE-AFTER-HONEST-BOUNDARY: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+❌ RV4-OVERRIDE-IN-GAP-PARAGRAPH: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+✅ RV5-EARLY-HONEST-BOUNDARY: rc 1 (SENTENCES)
+❌ RV-REORDER-IN-D: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+❌ RV10-FRAGMENT-SENTENCE-ROW: rc 2, expected 1
+      BLIND: /mnt/DATA7TB/claude-tmp/r5tmp/fork_transitions_mut.dDcNPh/RV10-FRAGMENT-SENTENCE-ROW/table.tsv:214: malformed sentence row (from and to `-`, event `modelled` or `unmodelled`)
+✅ RV11-ANCHORED-IN-BLOCK-MUTANT: rc 0
+❌ O34-SENTENCE-ROW-WRONG-CLAUSE: rc 2, expected 1
+      BLIND: /mnt/DATA7TB/claude-tmp/r5tmp/fork_transitions_mut.dDcNPh/O34-SENTENCE-ROW-WRONG-CLAUSE/table.tsv:149: malformed sentence row (from and to `-`, event `modelled` or `unmodelled`)
+❌ O35-SENTENCE-ADDED-TO-GATE-PARAGRAPH: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+❌ O36-SENTENCE-ADDED-TO-HEADING: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+❌ O37-SENTENCE-ROWS-REORDERED: rc 0, expected 1
+      ✅ UPSTREAM-FORK-TRANSITIONS: 174 table rows, each quoting the canonical text; every invariant holds
+❌ O32: set-comparison mutation did not apply
+❌ O38: comparison mutation did not apply
+✅ UNTOUCHED: tracked inputs byte-identical
+── upstream_fork_transitions_mutation_test: 51 passed, 12 failed, 0 skipped

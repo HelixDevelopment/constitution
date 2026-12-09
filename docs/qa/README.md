@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 23
-**Last modified:** 2026-12-09T12:00:00Z
+**Revision:** 24
+**Last modified:** 2026-12-09T18:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**366 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**368 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 122 are such README.md
-files, leaving 242 content documents. 2026-12-09: +1 for `anchor_305_round4_2026-12-09/README.md` (the tree of
+files, leaving 243 content documents. 2026-12-09: +2 for `anchor_305_round5_2026-12-09/README.md` and its `convergence_assessment.md` (125 README.md files with this one). 2026-12-09: +1 for `anchor_305_round4_2026-12-09/README.md` (the tree of
 commit `1674ec54` held 365 `.md` files and 123 README.md files; control needles: the round-3 README counted 1, a
 fabricated name counted 0; 124 README.md files with this one). 2026-12-09: +1 for `anchor_305_round3_2026-12-09/README.md` (the tree of
 commit `48a65047` held 364 `.md` files and 122 README.md files; control needles: the round-2 README counted 1, a
@@ -60,6 +60,11 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 ## `anchor_305_round4_2026-12-09/`
 
 - [§11.4.305 fourth structural round — round-3 findings R3-1 to R3-6: sentence-level rule binding, the digest seam in both tag scripts, and complete excerpts](anchor_305_round4_2026-12-09/README.md)
+
+## `anchor_305_round5_2026-12-09/`
+
+- [§11.4.305 fifth structural round — round-4 findings R4-1 to R4-6: an ordered sentence record of the whole block, the checked commit is the tagged commit, and root-checking stub seams](anchor_305_round5_2026-12-09/README.md)
+- [§11.4.305 round-5 convergence assessment (§11.4.276(E))](anchor_305_round5_2026-12-09/convergence_assessment.md)
 
 ## `bug-audit-2026-12-03/`
 

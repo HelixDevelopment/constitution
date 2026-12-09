@@ -1007,11 +1007,18 @@ S="$S56"
 # aborts before any write. The seams are STUBS (an honest no-op or an honest refusal); the real seam is tested by
 # scripts/gates/covenant_reviewed_digests_mutation_test.sh.
 S60="$S"
+# A passing stub refuses unless it receives exactly "--root <the work repository's physical path>" (round-4 review
+# finding R4-4), so a seam run on the wrong root (reviewer mutant RV7) fails C61 or C65 by behaviour.
+stub60() { # file expected-root
+  { printf '#!/usr/bin/env bash\nwant=%q\n' "$2"
+    printf '[ "$#" -eq 2 ] && [ "$1" = "--root" ] && [ "$2" = "$want" ] || { echo "stub seam: wrong root: $*"; exit 1; }\n'
+    printf 'echo "stub seam: pass"\nexit 0\n'; } >"$1"
+}
 canon60() { # $1 case  $2 seam: pass|refuse|none — the script and its library copied into the work repository
   mk "$1"; mkdir -p "$D/w/scripts/release/lib"
   cp -- "$S60" "$D/w/scripts/release/tag_and_release.sh"; cp -- "$(dirname "$S60")/redact_cut.sh" "$D/w/scripts/release/redact_cut.sh"
   case "$2" in
-    pass)   printf '#!/usr/bin/env bash\necho "stub seam: pass"\nexit 0\n' >"$D/w/scripts/release/lib/require_independent_digests.sh" ;;
+    pass)   stub60 "$D/w/scripts/release/lib/require_independent_digests.sh" "$(cd -P "$D/w" && pwd)" ;;
     refuse) printf '#!/usr/bin/env bash\necho "stub seam: refuse"\nexit 1\n' >"$D/w/scripts/release/lib/require_independent_digests.sh" ;;
   esac
   chmod +x "$D"/w/scripts/release/*.sh "$D"/w/scripts/release/lib/*.sh 2>/dev/null
@@ -1035,6 +1042,13 @@ case "$OUT" in *"ABORT independent-review digests: FAILED"*) ok "C63 the abort n
 mk c64; mkdir -p "$D/w/scripts/gates"; printf '# pack\n' >"$D/w/scripts/gates/covenant_reviewed_digests.tsv"
 ( cd "$D/w" && "${G[@]}" add -A && "${G[@]}" commit -q -m pack ); REL="$(git -C "$D/w" rev-parse HEAD)"; run
 chk "C64 consumer root with a digest pack and no seam: exit 1" "$RC" 1; chk "C64 r1 has no tag" "$(rtag r1)" -
+# C65 (finding R4-4): consumer root with a digest pack and a passing seam; the seam must receive the consumer's root,
+# not the root of the repository the script lives in.
+mk c65; mkdir -p "$D/w/scripts/gates" "$D/w/scripts/release/lib"; printf '# pack\n' >"$D/w/scripts/gates/covenant_reviewed_digests.tsv"
+stub60 "$D/w/scripts/release/lib/require_independent_digests.sh" "$(cd -P "$D/w" && pwd)"; chmod +x "$D/w/scripts/release/lib/require_independent_digests.sh"
+( cd "$D/w" && "${G[@]}" add -A && "${G[@]}" commit -q -m "pack and seam" ); REL="$(git -C "$D/w" rev-parse HEAD)"; run
+chk "C65 consumer root with a digest pack and a seam: exit 0" "$RC" 0; chk "C65 r1 tag peels to release" "$(rtag r1)" "$REL"
+case "$OUT" in *"INFO independent-review digests: ok"*) ok "C65 the seam got the consumer's root: 'ok'" ;; *) bad "C65 no 'ok' line" ;; esac
 S="$S60"
 # C53 (round 12, F1 of the round-11 review): the network-spawn gate (tests/release/channel_census.py netgate) over
 # this copy of the script and the helper library it loads: every network child goes through rc_net and every command

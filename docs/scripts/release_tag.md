@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T12:00:00Z |
+| Last modified | 2026-12-09T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -51,7 +51,7 @@ Two §-level preconditions are **the caller's or CI's responsibility**, before t
 - §11.4.40 — the full-suite retest is **GREEN**.
 - §11.4.113 — the branch is **merged onto the latest `main`**.
 
-The script itself only does naming + `git tag`. Its header states this explicitly, which matters: a `0` from this
+The script itself only does naming, the reviewed-digest seam (with its clean-tree check) and `git tag`. Its header states this explicitly, which matters: a `0` from this
 script means "a tag exists", never "the release was validated".
 
 ## Usage examples
@@ -81,7 +81,7 @@ Note the second line is a **printed instruction**, not an action — this script
 | Code | Meaning |
 | --- | --- |
 | `0` | Tag created |
-| `1` | No `<version>` argument — the `${1:?…}` expansion fires before any git command; or the reviewed-digest seam refused, or is missing where it applies (no tag created) |
+| `1` | No `<version>` argument — the `${1:?…}` expansion fires before any git command; or, where the seam applies, the working tree differs from HEAD, the seam refused or is missing, or HEAD or the tree changed while the seam ran (no tag created) |
 | other non-zero | `git tag` failed (`set -euo pipefail`, so a failing git propagates its status) |
 
 Verified behaviour with no argument (nothing is tagged, because the expansion fails on line 11 before `git tag`):
@@ -119,6 +119,19 @@ $ echo $?
   (T1 seam passes; T2 seam missing; T3 seam refuses; T4 consumer, not applicable; T5 consumer with a pack and no seam;
   mutants M1, the canonical condition replaced by `true`, and M2, the refusal ignored, both killed). RED: the same
   test against the round-3 script, 0 pass, 7 fail (`docs/qa/anchor_305_round4_2026-12-09/red_release_tag_seam_round3.txt`).
+- **Checked text = tagged text (since 2026-12-09, §11.4.305 fifth structural round, review finding R4-2).** The seam
+  reads the working tree, and a tag names a commit. Where the seam runs, the script refuses (exit `1`, no tag, before
+  the seam) a working tree that differs from HEAD in any way: staged, unstaged or untracked
+  (`git status --porcelain --untracked-files=all` non-empty; ignored files are not seen). It records HEAD as the
+  checked commit, checks after the seam that HEAD is still that commit and the tree still clean (else exit `1`, no
+  tag), and tags exactly the checked commit (`git tag -a "$tag" -m … "$checked"`). Before this, a committed rule change
+  reverted in the working tree only passed the seam and was tagged (the reviewer's `revert_tag2.sh`). The "not
+  applicable" path of a consumer root without a pack or engine does not check the tree; it tags HEAD as before. Tested
+  by T6 (committed change reverted in the working tree, staged), T7 (untracked file), T8 (consumer root with a pack and
+  a seam: the stub seam refuses unless it receives the consumer's root), T9 (the seam moves HEAD), and mutants M3 (the
+  clean-tree check removed), M4 (the reviewer's RV8, the seam given `--root "$canon"`) and M5 (the HEAD re-check
+  removed), each killed. RED: the round-5 test against the round-4 script, 9 pass, 5 fail
+  (`docs/qa/anchor_305_round5_2026-12-09/red_release_tag_round4_script.txt`).
 
 ## Internal behaviour
 
@@ -128,9 +141,11 @@ $ echo $?
 4. Read `version` from `$1` — error out (`1`) when absent.
 5. `prefix="$("$here/release_prefix.sh")"` — the only source of the prefix.
 6. `tag="${prefix}-${version}"`.
-7. The reviewed-digest seam decision (see Edge cases); a refusal exits `1`.
-8. `git tag -a "$tag" -m "Release $tag"`.
-9. Print the created tag and the `git push origin` fan-out hint.
+7. `cd` to the top level and record HEAD as the checked commit.
+8. The reviewed-digest seam decision (see Edge cases): where it applies, refuse a dirty tree, run the seam, refuse
+   when it refuses, and refuse when HEAD or the tree changed while it ran; each refusal exits `1`.
+9. `git tag -a "$tag" -m "Release $tag" "$checked"`.
+10. Print the created tag and the `git push origin` fan-out hint.
 
 ## Related scripts
 

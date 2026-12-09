@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-09T12:00:00Z |
+| Last modified | 2026-12-09T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -41,8 +41,14 @@ requires the named check to refuse. The tracked inputs are never edited; a sha25
 | MR2-1, MR2-2, MR2-5 | round-2 reviewer mutants, verbatim canonical edits: the escalation of an unproven clause (B) row dropped; the integrity resolution dropped; clause (J) broadened by a disjunct after the quoted clause | exit 1, TEXT, TEXT, BOUND |
 | O23 to O26 | a quotation without its consequence; an unknown consequence kind; a quotation cut before its terminator; a RED row that proceeds while quoting a proceed sentence (keeps RED-ANY load-bearing) | exit 1, CONSEQUENCE, CONSEQUENCE, BOUND, RED-ANY |
 | N1, N2b, N3, N4, N5, N6b, N8 | round-3 reviewer mutants, the reviewer's canonical edits verbatim: a condition added before a quoted clause (N1, N3, N4, N5, N8), a qualifier that restores round-1 finding F1 without moving a quotation's start (N2b), a new sentence that waives a RED re-run (N6b) | exit 1, SENTENCES |
-| O27 to O31, O33 | a sentence row deleted; a duplicated sentence row; a `modelled` sentence relabelled `unmodelled`; a prose row quoting words across two sentences; a sentence row cut to 40 characters; a new sentence added to the Honest boundary | exit 1, SENTENCES, SENTENCES, SENTENCE-CLASS, ANCHORED, SENTENCES, SENTENCES |
-| O32 | a checker mutant: «exactly one sentence row» weakened to «at most one» (`if n != 1:` to `if n > 1:`), run on the N6b text | exit 0 (the mutant lets N6b through, so the exactly-one test is load-bearing) |
+| O27 to O31, O33 | a sentence row deleted; a duplicated sentence row; a `modelled` sentence relabelled `unmodelled`; a prose row quoting «ERROR, never unbounded. When the expiry passes», words that occur once in the block and cross a sentence boundary (rebuilt in round 5, finding R4-3, with a needle that the words are in the block); a sentence row cut to 40 characters; a new sentence added to the Honest boundary | exit 1, SENTENCES, SENTENCES, SENTENCE-CLASS, ANCHORED, SENTENCES, SENTENCES |
+| RV1 to RV5 | round-4 reviewer mutants, the reviewer's Constitution.md edits verbatim: the clause (D)(3) RED sentence moved into clause (I); "(10) RETURN — clause (D)." duplicated into clause (I); a new clause (J) after the Honest boundary that waives the RED refusal; a precedence sentence added to the preamble "gap" paragraph; an early Honest boundary paragraph (control) | exit 1, SENTENCES |
+| RV-REORDER-IN-D | the reviewer's reorder demonstration: sentences 2 and 3 of clause (D) swapped | exit 1, SENTENCES |
+| RV10-FRAGMENT-SENTENCE-ROW | the reviewer's RV10 fixture: an extra sentence row quoting a fragment of a Terms sentence | exit 1, SENTENCES |
+| RV11 | the reviewer's checker mutant verbatim (ANCHORED weakened to "anywhere in the block"), run on the O30 row | exit 0 (the mutant lets O30 through, so O30 kills RV11) |
+| O34 to O37 | a sentence row recorded under the wrong clause key; a sentence added to the gate paragraph; a sentence added to the heading; two adjacent sentence rows swapped | exit 1, SENTENCES |
+| O32 | a checker mutant: the ordered comparison replaced by a set comparison (the round-4 shape), run on the reviewer's reorder | exit 0 (the mutant lets the reorder through, so the order is load-bearing) |
+| O38 | a checker mutant: the sentence comparison disabled (the round-5 analogue of the reviewer's RV10, whose target line no longer exists), run on the RV10 fixture | exit 0 (so the comparison is load-bearing) |
 | UNTOUCHED | sha256 of the tracked inputs before and after | unchanged |
 
 The reviewer mutants RM1 to RM4 were Python edits of the hand-written model `pinset_model.py` in the round-1 review
