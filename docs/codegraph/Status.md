@@ -388,3 +388,12 @@ Per `constitution/Constitution.md` §11.4.275's own two "EXTENSION landed 2026-0
 - current: `1.6.4`
 - latest:  `1.6.4`
 - action:  **no-op** (already at latest)
+
+## 2026-12-09T14:12:10Z — codegraph_safe.sh run sync_20261209T135524Z
+
+- op: sync
+- codegraph version: 1.6.4
+- runner: codegraph
+- verdict: FAIL
+- counts: incremental
+- durations: -
