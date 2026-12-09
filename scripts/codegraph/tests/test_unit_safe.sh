@@ -118,10 +118,11 @@ spawn_cg_identity() {
 # U47 (whose control U48 needs the real file).
 HERM_DIR="$(t_workdir herm)"; mkdir -p "$HERM_DIR/tool" "$HERM_DIR/bin"
 cp -r "$CG_DIR"/. "$HERM_DIR/tool/"; rm -rf "${HERM_DIR:?}/tool/__pycache__"
+mkdir -p "$HERM_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$HERM_DIR/lib/"   # codegraph_safe.sh sources ../lib/host_capacity.sh
 sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$HERM_DIR/tool/codegraph_safe.sh"
 # The stub answers ONLY the invocation the real code makes (`df -B1 --output=avail <existing path>`) and
 # refuses anything else (review I3-1: an argument-blind stub let a broken real df call pass unseen).
-printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ "$2" != --output=avail ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL:-999999999999}"\n' > "$HERM_DIR/bin/df"; chmod +x "$HERM_DIR/bin/df"
+printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL:-999999999999}"\n' > "$HERM_DIR/bin/df"; chmod +x "$HERM_DIR/bin/df"
 printf 'MemTotal: 67108864 kB\nMemAvailable: 50331648 kB\n' > "$HERM_DIR/meminfo"
 # control (§11.4.273): every /proc/meminfo read of the real tool is redirected in the copy, and the
 # stub df answers; a copy that still read the host would make the hermetic claim false.
@@ -666,13 +667,15 @@ if t_want U46; then setup u46
     # -> 6144 MiB) clamps that floored value back DOWN — proving the cap is
     # a real, independently-computed ceiling, not merely inert alongside the
     # floor, and that it is NOT the old hardcoded 65536.
-    OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((5 * 1048576)) CG_SAFE_TEST_MEMTOTAL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
+    # 2026-12-09 (host-adaptive heap floor): the heap floor is now DERIVED (25% of MemTotal, 2560 MiB on a 10 GiB
+    # host), so it can never exceed the 60% cap any more; the cap is still proven real by an availability (20 GiB,
+    # half = 10240 MiB) above what the 10 GiB total allows: the final heap is clamped DOWN to 6144.
+    OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((20 * 1048576)) CG_SAFE_TEST_MEMTOTAL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
     hm="$(printf '%s\n' "$OUT" | sed -n 's/^heap_mb=\([0-9]*\)$/\1/p')"
     hc="$(printf '%s\n' "$OUT" | sed -n 's/^heap_cap_mb=\([0-9]*\)$/\1/p')"
-    # 10 GiB * 60% = 6 GiB = 6144 MiB; floor (8192) would otherwise win, so a
-    # final heap_mb of 6144 proves the cap is applied AFTER, and overrides, the floor.
-    [ "$hc" = "6144" ] && [ "$hm" = "6144" ]
-    t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal ceiling (6144 MiB on a 10 GiB host), overriding even the 8192 floor, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc out=$(printf '%s' "$OUT" | tr '\n' ' ')"
+    hf="$(printf '%s\n' "$OUT" | sed -n 's/^heap_floor_mb=\([0-9]*\)$/\1/p')"
+    [ "$hc" = "6144" ] && [ "$hm" = "6144" ] && [ "$hf" = "2560" ]
+    t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal ceiling (6144 MiB on a 10 GiB host); heap floor derived 2560 MiB, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc heap_floor_mb=$hf out=$(printf '%s' "$OUT" | tr '\n' ' ')"
 fi
 
 # end of the hermetic host view: U47-U63 manage their own redirected copy (rich_setup) and the
@@ -689,10 +692,11 @@ rich_setup() {
     [ -n "$RICH_DIR" ] && return 0
     RICH_DIR="$(t_workdir rich)"; mkdir -p "$RICH_DIR/tool" "$RICH_DIR/bin"
     cp -r "$CG_DIR"/. "$RICH_DIR/tool/"; rm -rf "$RICH_DIR/tool/__pycache__"
+    mkdir -p "$RICH_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$RICH_DIR/lib/"
     sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$RICH_DIR/tool/codegraph_safe.sh"
     # CG_FAKE_DF_LOG (U65, review I3-4): when set, the stub appends the path it was asked about, so a case can
     # assert the preflight measured the TARGET and not some other existing path (reviewer mutant N3b: df on $HOME)
-    printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ "$2" != --output=avail ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\n[ -z "${CG_FAKE_DF_LOG:-}" ] || printf "%%s\\n" "$3" >> "$CG_FAKE_DF_LOG"\nprintf "Avail\\n999999999999\\n"\n' > "$RICH_DIR/bin/df"; chmod +x "$RICH_DIR/bin/df"
+    printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\n[ -z "${CG_FAKE_DF_LOG:-}" ] || printf "%%s\\n" "$3" >> "$CG_FAKE_DF_LOG"\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL_V:-999999999999}"\n' > "$RICH_DIR/bin/df"; chmod +x "$RICH_DIR/bin/df"
     [ "$(grep -c 'CG_FAKE_MEMINFO' "$RICH_DIR/tool/codegraph_safe.sh")" = "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" ]
 }
 rich_pf() {
@@ -969,6 +973,46 @@ if t_want U65; then setup u65; rich_setup
     [ "$(pf_val free_bytes)" = 999999999999 ] && [ -n "$got" ] && [ "$gotr" = "$want" ]
     t_check U65 "preflight's df read names the target (.codegraph), not another path" $? \
         "df_paths=$(tr '\n' ' ' < "$W/df.log") want=$want free_bytes=$(pf_val free_bytes) rc=$RC"
+fi
+
+# ----------------------------------------------------------------------------
+# U66-U70 (operator mandate 2026-12-09, §12.11 / §11.4.6): the MemAvailable floor, the heap floor and the disk floor
+# are DERIVED from the measured host, never a literal tuned to one machine. `rich_pf_host <MemTotal-kB> <MemAvailable-kB>
+# [VAR=VAL ...]` is rich_pf with a chosen MemTotal (rich_pf pins 64 GiB, on which the derived values equal the historical
+# 32 GiB / 8192 MiB / 16 GiB numbers, so U47-U63 are unchanged). Proven miss: a 30 GiB host could never pass the old
+# 32 GiB floor.
+rich_pf_host() {
+    local tk="$1" kb="$2"; shift 2
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' "$tk" "$kb" > "$W/meminfo"
+    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" \
+        bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1)"; RC=$?
+}
+if t_want U66; then setup u66; rich_setup
+    rich_pf_host $((30 * GK)) $((16 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((15 * GK)) ] && ! has_txt 'PREFLIGHT FAIL memory' && [ "$(pf_val heap_mb)" = 8192 ] && [ "$RC" -eq 0 ]
+    t_check U66 "30 GiB host: derived default floor 15 GiB (50% of MemTotal, never the 32 GiB literal) PASSes with 16 GiB available; heap 8192" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U67; then setup u67; rich_setup
+    rich_pf_host $((4 * GK)) $((3 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((2 * GK)) ] && [ "$(pf_val heap_mb)" = 1536 ] && [ "$(pf_val heap_floor_mb)" = 1024 ] && [ "$RC" -eq 0 ]
+    t_check U67 "4 GiB host: floor 2 GiB, heap floor 1024 MiB (25% of MemTotal), heap 1536 (half of available) - PASS" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U68; then setup u68; rich_setup
+    rich_pf_host $((4 * GK)) $((1 * GK))
+    has_line "PREFLIGHT FAIL memory: MemAvailable $((1 * GK)) kB < 2 GiB" && [ "$RC" -eq 6 ]
+    t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+fi
+if t_want U69; then setup u69; rich_setup
+    rich_pf_host $((1024 * GK)) $((900 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((32 * GK)) ] && [ "$(pf_val heap_floor_mb)" = 8192 ] && [ "$RC" -eq 0 ]
+    t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U70; then setup u70; rich_setup
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((5 * 1073741824))
+    r1=1; [ "$(pf_val min_free_bytes)" = $((2 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((1 * 1073741824))
+    r2=1; has_txt 'PREFLIGHT FAIL disk' && [ "$RC" -eq 6 ] && r2=0
+    t_check U70 "40 GiB volume: derived disk floor 2 GiB (5% of the volume) - 5 GiB free PASSes (old 60 GiB literal refused it), 1 GiB free refused" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk' | tr '\n' ' ')"
 fi
 
 t_finish

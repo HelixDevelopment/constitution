@@ -1,0 +1,219 @@
+# shellcheck shell=sh
+# scripts/lib/host_capacity.sh - measure host capacity and DERIVE host-dependent limits.
+#
+# Purpose
+#   Operator mandate (2026-12-09): hosts that run Constitution-driven projects can be
+#   much weaker (2 cores, 4 GiB) or much stronger (128 cores, 1 TiB) than the host a
+#   number was tuned on, so every host-dependent limit is DERIVED from capacity
+#   measured at run time (§12.11, §11.4.6 never hardcode), with documented formulas
+#   and clamps, and never above the §12.6 60%-of-RAM ceiling or into the §12.12
+#   thread reserve. One implementation, sourced by every caller (§11.4.274).
+#
+# Design
+#   Every multi-line function body runs in a subshell `( ... )`, so the library never clobbers a
+#   caller's variables (the only globals it may touch are _hc_v / _hc_c of two one-line helpers).
+#   hc_measure_*  read the live host (cgroup-aware). They print a decimal integer,
+#                 the word `unlimited` (nproc limit only) or nothing on failure
+#                 (an unreadable value is never guessed; callers decide fail-closed).
+#   hc_derive_*   are PURE: every input is an argument, so a synthetic host profile
+#                 (weak / medium / strong) is tested without any environment seam.
+#                 They print one decimal integer on stdout and return 0, or return 2
+#                 on bad input (non-decimal, zero where a positive value is needed).
+#   hc_*          convenience wrappers = measure + derive for the live host.
+#
+# Consumer DATA (§11.4.35) - every derived value has an override; an override is a
+#   decimal integer and is used as given, but NEVER above the §12.6 ceiling for
+#   memory or above the measured RLIMIT_NPROC headroom for threads:
+#     HELIX_TIMEOUT_SCALE     integer percent applied to every scaled timeout (100 = x1)
+#     HELIX_JOBS              parallel job count
+#     HELIX_HOST_RESERVE_CORES cores kept free for the operator (default derived)
+#
+# Formulas (all integer arithmetic; kB = KiB)
+#   ceiling_kb(total)              = total * 60 / 100                       (§12.6)
+#   reserve_cores(cores)           = max(1, cores / 8)
+#   jobs(cores, avail, total, per_job_kb, nproc_lim, threads_used, thr_per_job)
+#                                  = max(1, min(cores - reserve_cores,
+#                                               min(avail, ceiling) / per_job_kb,
+#                                               (nproc_lim - threads_used - thread_reserve) / thr_per_job))
+#   thread_reserve(nproc_lim)      = clamp(nproc_lim * 5 / 100, 64, 1024)   (§12.12 headroom)
+#   timeout_scale_pct(cores, load_x100)
+#                                  = clamp(100 * max(1, 4/cores) * max(1, load/cores), 100, 1000)
+#                                    (reference host for every literal timeout: 4 cores, unloaded;
+#                                     a slower or busier host gets proportionally longer budgets,
+#                                     never shorter ones, never more than 10x)
+#   scale_timeout(base_s, pct)     = ceil(base_s * pct / 100)
+#   mem_floor_kb(need_kb, total)   = min(need_kb, ceiling_kb(total))  -- a requirement larger than
+#                                    the §12.6 ceiling can never be met; it is capped, and the cap is
+#                                    reported by hc_derive_mem_floor_capped (exit 3) so the caller can
+#                                    say so honestly instead of refusing forever.
+#   disk_floor_bytes(vol_total, expected_write)
+#                                  = max(2 * expected_write, min(vol_total * 5 / 100, 60 GiB), 1 GiB)
+#
+# Exit codes: 0 ok, 2 bad input / unmeasurable, 3 (mem_floor_capped only) requirement exceeds ceiling.
+# Dependencies: POSIX sh, awk, ps, df, nproc (all optional - a missing tool yields "unmeasurable").
+# Cross-refs: Constitution §12.6, §12.9, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.201, §11.4.225.
+
+_hc_isnum() { case ${1-} in ''|*[!0-9]*) return 1 ;; esac; [ "${#1}" -le 15 ]; }
+_hc_norm()  { _hc_v=$1; while :; do case $_hc_v in 0?*) _hc_v=${_hc_v#0} ;; *) break ;; esac; done; printf '%s' "$_hc_v"; }
+_hc_min()   { if [ "$1" -lt "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+_hc_max()   { if [ "$1" -gt "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+_hc_clamp() { _hc_c=$(_hc_max "$1" "$2"); _hc_min "$_hc_c" "$3"; }
+
+# ----------------------------------------------------------------- measure ---
+# hc_measure_cores: CPUs this process may use = min(affinity nproc, cgroup v2 cpu.max quota).
+hc_measure_cores() (
+  _n=$(nproc 2>/dev/null) || _n=""
+  _hc_isnum "$_n" || return 2
+  if [ -r /sys/fs/cgroup/cpu.max ]; then
+    read -r _q _p < /sys/fs/cgroup/cpu.max 2>/dev/null || _q=max
+    if _hc_isnum "$_q" && _hc_isnum "$_p" && [ "$_p" -gt 0 ]; then
+      _c=$(( (_q + _p - 1) / _p )); [ "$_c" -ge 1 ] || _c=1
+      _n=$(_hc_min "$_n" "$_c")
+    fi
+  fi
+  printf '%s\n' "$_n"
+)
+_hc_meminfo() { awk -v k="$1:" '$1==k {print $2; exit}' /proc/meminfo 2>/dev/null; }
+_hc_cg_mem_max_kb() (
+  [ -r /sys/fs/cgroup/memory.max ] || return 1
+  _m=$(cat /sys/fs/cgroup/memory.max 2>/dev/null); _hc_isnum "$_m" || return 1
+  printf '%s' $(( _m / 1024 ))
+)
+# hc_measure_mem_total_kb: min(MemTotal, cgroup memory.max).
+hc_measure_mem_total_kb() (
+  _t=$(_hc_meminfo MemTotal); _hc_isnum "$_t" || return 2
+  if _cg=$(_hc_cg_mem_max_kb); then _t=$(_hc_min "$_t" "$_cg"); fi
+  printf '%s\n' "$_t"
+)
+# hc_measure_mem_avail_kb: min(MemAvailable, cgroup memory.max - memory.current).
+hc_measure_mem_avail_kb() (
+  _a=$(_hc_meminfo MemAvailable); _hc_isnum "$_a" || return 2
+  if _cg=$(_hc_cg_mem_max_kb) && [ -r /sys/fs/cgroup/memory.current ]; then
+    _cur=$(cat /sys/fs/cgroup/memory.current 2>/dev/null)
+    if _hc_isnum "$_cur"; then _f=$(( _cg - _cur / 1024 )); [ "$_f" -ge 0 ] || _f=0; _a=$(_hc_min "$_a" "$_f"); fi
+  fi
+  printf '%s\n' "$_a"
+)
+# hc_measure_nproc_limit: soft RLIMIT_NPROC, or `unlimited`.
+hc_measure_nproc_limit() (
+  _v=$(awk '/^Max processes[ \t]/ && NF >= 4 {print $3; exit}' /proc/self/limits 2>/dev/null)
+  # shellcheck disable=SC3045
+  [ -n "$_v" ] || _v=$(ulimit -u 2>/dev/null)
+  case $_v in unlimited) printf 'unlimited\n' ;; *) _hc_isnum "$_v" || return 2; printf '%s\n' "$_v" ;; esac
+)
+# hc_measure_threads_used: threads owned by the real uid (§12.12 census).
+hc_measure_threads_used() (
+  _o=$(ps -L --no-headers -U "$(id -ru)" 2>/dev/null) || return 2
+  [ -n "$_o" ] || return 2
+  printf '%s\n' "$_o" | grep -c ''
+)
+# hc_measure_load_x100: 1-minute load average x 100.
+hc_measure_load_x100() (
+  awk '{ printf "%d\n", $1 * 100 }' /proc/loadavg 2>/dev/null | grep -E '^[0-9]+$' || return 2
+)
+# hc_measure_disk_free_bytes <path> / hc_measure_disk_total_bytes <path>
+hc_measure_disk_free_bytes()  ( _d=$(df -B1 --output=avail "${1:-.}" 2>/dev/null | tail -n 1 | tr -d ' '); _hc_isnum "$_d" || return 2; printf '%s\n' "$_d"; )
+hc_measure_disk_total_bytes() ( _d=$(df -B1 --output=size  "${1:-.}" 2>/dev/null | tail -n 1 | tr -d ' '); _hc_isnum "$_d" || return 2; printf '%s\n' "$_d"; )
+
+# ------------------------------------------------------------------ derive ---
+# hc_derive_ceiling_kb <mem_total_kb>                         §12.6 60% ceiling
+hc_derive_ceiling_kb() (
+  _hc_isnum "${1-}" || return 2; _t=$(_hc_norm "$1"); [ "$_t" -ge 1 ] || return 2
+  printf '%s\n' $(( _t * 60 / 100 ))
+)
+# hc_derive_reserve_cores <cores>
+hc_derive_reserve_cores() (
+  _hc_isnum "${1-}" || return 2; _c=$(_hc_norm "$1"); [ "$_c" -ge 1 ] || return 2
+  _hc_max 1 $(( _c / 8 )); printf '\n'
+)
+# hc_derive_thread_reserve <nproc_limit|unlimited>
+hc_derive_thread_reserve() (
+  case ${1-} in unlimited) printf '1024\n'; return 0 ;; esac
+  _hc_isnum "${1-}" || return 2; _l=$(_hc_norm "$1")
+  _hc_clamp $(( _l * 5 / 100 )) 64 1024; printf '\n'
+)
+# hc_derive_jobs <cores> <mem_avail_kb> <mem_total_kb> <per_job_kb> <nproc_limit|unlimited> <threads_used> [threads_per_job]
+hc_derive_jobs() (
+  [ $# -ge 6 ] || return 2
+  for _x in "$1" "$2" "$3" "$4" "$6"; do _hc_isnum "$_x" || return 2; done
+  _c=$(_hc_norm "$1"); _a=$(_hc_norm "$2"); _t=$(_hc_norm "$3"); _pj=$(_hc_norm "$4"); _u=$(_hc_norm "$6")
+  _tpj=${7:-1}; _hc_isnum "$_tpj" || return 2; _tpj=$(_hc_norm "$_tpj")
+  [ "$_c" -ge 1 ] && [ "$_t" -ge 1 ] && [ "$_pj" -ge 1 ] && [ "$_tpj" -ge 1 ] || return 2
+  _rc=$(hc_derive_reserve_cores "$_c")
+  _j=$(( _c - _rc )); [ "$_j" -ge 1 ] || _j=1
+  _ceil=$(hc_derive_ceiling_kb "$_t")
+  _mb=$(( $(_hc_min "$_a" "$_ceil") / _pj ))
+  _j=$(_hc_min "$_j" "$_mb")
+  if [ "$5" != unlimited ]; then
+    _hc_isnum "$5" || return 2
+    _l=$(_hc_norm "$5"); _tr=$(hc_derive_thread_reserve "$_l")
+    _tb=$(( (_l - _u - _tr) / _tpj ))
+    _j=$(_hc_min "$_j" "$_tb")
+  fi
+  [ "$_j" -ge 1 ] || _j=1
+  printf '%s\n' "$_j"
+)
+# hc_derive_timeout_scale_pct <cores> <load_x100>
+hc_derive_timeout_scale_pct() (
+  _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
+  _c=$(_hc_norm "$1"); _l=$(_hc_norm "$2"); [ "$_c" -ge 1 ] || return 2
+  _f1=$(_hc_max 100 $(( 400 / _c )))            # weak-CPU factor x100 (reference 4 cores)
+  _f2=$(_hc_max 100 $(( _l / _c )))             # load-per-core factor x100
+  _hc_clamp $(( _f1 * _f2 / 100 )) 100 1000; printf '\n'
+)
+# hc_derive_scaled_timeout <base_seconds> <scale_pct>
+hc_derive_scaled_timeout() (
+  _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
+  _b=$(_hc_norm "$1"); _p=$(_hc_norm "$2")
+  printf '%s\n' $(( (_b * _p + 99) / 100 ))
+)
+# hc_derive_mem_floor_kb <need_kb> <mem_total_kb>   (exit 3 when the need exceeds the ceiling; value printed is the cap)
+hc_derive_mem_floor_kb() (
+  _hc_isnum "${1-}" || return 2
+  _ce=$(hc_derive_ceiling_kb "${2-}") || return 2
+  _n=$(_hc_norm "$1")
+  if [ "$_n" -gt "$_ce" ]; then printf '%s\n' "$_ce"; return 3; fi
+  printf '%s\n' "$_n"
+)
+# hc_derive_disk_floor_bytes <volume_total_bytes> <expected_write_bytes>
+hc_derive_disk_floor_bytes() (
+  _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
+  _vt=$(_hc_norm "$1"); _ew=$(_hc_norm "$2")
+  _g=1073741824
+  _p=$(_hc_min $(( _vt * 5 / 100 )) $(( 60 * _g )))
+  _f=$(_hc_max $(( 2 * _ew )) "$_p"); _hc_max "$_f" "$_g"; printf '\n'
+)
+
+# ------------------------------------------------------------ live wrappers ---
+# hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE (DATA) wins when it is a decimal >= 100; else derived.
+hc_timeout_scale_pct() (
+  if _hc_isnum "${HELIX_TIMEOUT_SCALE-}" && [ "$(_hc_norm "$HELIX_TIMEOUT_SCALE")" -ge 100 ]; then
+    _hc_norm "$HELIX_TIMEOUT_SCALE"; printf '\n'; return 0
+  fi
+  _c=$(hc_measure_cores) || { printf '100\n'; return 0; }
+  _l=$(hc_measure_load_x100) || _l=0
+  hc_derive_timeout_scale_pct "$_c" "$_l"
+)
+# hc_timeout <base_seconds>: a literal timeout tuned on the 4-core reference host, scaled to this host.
+hc_timeout() (
+  _hc_isnum "${1-}" || return 2
+  _s=$(hc_timeout_scale_pct)
+  hc_derive_scaled_timeout "$1" "$_s"
+)
+# hc_jobs <per_job_kb> [threads_per_job]: HELIX_JOBS (DATA) wins when it is a decimal >= 1, capped by the derived limit's
+# memory and thread bounds; otherwise derived. Unmeasurable host => 1 (conservative, §11.4.201(4)).
+hc_jobs() (
+  _pj=${1:-1048576}; _tp=${2:-1}
+  _c=$(hc_measure_cores) && _a=$(hc_measure_mem_avail_kb) && _t=$(hc_measure_mem_total_kb) \
+    && _l=$(hc_measure_nproc_limit) && _u=$(hc_measure_threads_used) || { printf '1\n'; return 0; }
+  _d=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp") || { printf '1\n'; return 0; }
+  if _hc_isnum "${HELIX_JOBS-}" && [ "$(_hc_norm "$HELIX_JOBS")" -ge 1 ]; then
+    _o=$(_hc_norm "$HELIX_JOBS")
+    # the override may exceed the CPU-reserve bound but never the memory or thread bounds
+    _mem_cap=$(hc_derive_jobs 1000000 "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp")
+    _hc_min "$_o" "$_mem_cap"; printf '\n'; return 0
+  fi
+  printf '%s\n' "$_d"
+)
+# hc_ceiling_kb: §12.6 ceiling for this host.
+hc_ceiling_kb() ( _t=$(hc_measure_mem_total_kb) || exit 2; hc_derive_ceiling_kb "$_t" )

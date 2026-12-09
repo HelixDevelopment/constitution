@@ -83,15 +83,15 @@
 #   CG_SAFE_PENDING_PROBE_BUDGET_S  wall-clock budget of the pending probe (default 30)
 #   CG_SAFE_PATCH_TOOL       default fk_index_patch.py beside this script
 #   CG_SAFE_PROBE_TOOL       default fk_cascade_probe.py beside this script
-#   CG_SAFE_MIN_THREAD_HEADROOM  default 1024 free thread slots (§12.12)
-#   CG_SAFE_LIMITS_FILE      consumer-data limits file (key `min_mem_avail_gib: N`, 16 <= N <= 9999) setting the MemAvailable
+#   CG_SAFE_MIN_THREAD_HEADROOM  default DERIVED: clamp(5% of RLIMIT_NPROC, 64, 1024) free thread slots (§12.12)
+#   CG_SAFE_LIMITS_FILE      consumer-data limits file (key `min_mem_avail_gib: N`, derived lower bound <= N <= 9999) setting the MemAvailable
 #                            floor; default <project>/config/index/writer_limits.yaml when present; set-but-empty / non-regular /
 #                            empty / > 64 KiB / duplicate / nested / non-numeric => preflight REFUSED (exit 6). A limits file is the
-#                            ONLY mechanism that can LOWER the 32 GiB default floor; the convention path is tracked, reviewable
+#                            ONLY mechanism that can LOWER the derived default floor (min(32 GiB, 50% of MemTotal)); the convention path is tracked, reviewable
 #                            data, but this variable may point ANYWHERE (an untracked file outside the project lowers it too -
 #                            loudly: the resolved path is printed as min_mem_avail_source= on every run, bulk path included)
 #   CG_SAFE_MIN_MEM_AVAIL_KB MemAvailable floor in kB, plain decimal; may only RAISE the floor (a value below the file/default is
-#                            REFUSED, exit 6). Lower bound of any floor = 16 GiB (2 x the 8192 MiB heap floor, §12.6)
+#                            REFUSED, exit 6). Lower bound of any floor = 2 x the derived heap floor (16 GiB on a host of 64 GiB or more, §12.6)
 #   TEST-ONLY overrides (they can only make a resource look SCARCER, never richer):
 #   CG_SAFE_TEST_FREE_BYTES     free = min(measured, value)
 #   CG_SAFE_TEST_MEMAVAIL_KB    MemAvailable = min(measured, value)
@@ -333,9 +333,29 @@ EXPECT_ARGS=""
 # arithmetic (no octal: 010 = 10; no overflow: <= 4 digits GiB / <= 12 digits kB); limits file must be a regular, non-empty file
 # <= 64 KiB (the size of the symlink TARGET: a symlink is an accepted form, so stat -L) with exactly one top-level key (duplicates / indented-nested / empty value / non-numeric are REFUSED). Every
 # untrusted value is sanitised (san) before it is echoed.
-HEAP_FLOOR_MB=8192
-FLOOR_DEFAULT_KB=$((32 * 1048576))
+# Host-adaptive (operator mandate 2026-12-09, §12.11, §11.4.6): the heap floor, the default MemAvailable floor and its lower
+# bound are DERIVED from the measured MemTotal by derive_mem_limits (called by preflight before resolve_mem_floor):
+#   HEAP_FLOOR_MB    = clamp(MemTotal * 25%, 512 MiB, 8192 MiB)
+#   FLOOR_LOWER_KB   = 2 x HEAP_FLOOR_MB                       (the heap budget is max(HEAP_FLOOR, MemAvailable/2))
+#   FLOOR_DEFAULT_KB = max(FLOOR_LOWER_KB, min(32 GiB, MemTotal * 50%))
+# so a 30 GiB host gets a 15 GiB floor (the 32 GiB literal could never pass there), a 4 GiB host 2 GiB / 1024 MiB, and a
+# host of 64 GiB or more the historical 32 GiB / 8192 MiB / 16 GiB. The two upper clamps are what the 584K-file index of the
+# reference project needed; they never raise a requirement above 50% of the host (the §12.6 ceiling is 60%).
+HEAP_FLOOR_MAX_MB=8192          # host-limit: constant upper clamp of the derived heap floor (see above)
+FLOOR_DEFAULT_MAX_KB=$((32 * 1048576))  # host-limit: constant upper clamp of the derived default floor (see above)
+HEAP_FLOOR_MB=$HEAP_FLOOR_MAX_MB
+FLOOR_DEFAULT_KB=$FLOOR_DEFAULT_MAX_KB
 FLOOR_LOWER_KB=$((2 * HEAP_FLOOR_MB * 1024))
+derive_mem_limits() {   # derive_mem_limits <MemTotal-kB>
+    local t="$1" h d
+    case "$t" in ''|*[!0-9]*) return 1 ;; esac
+    h=$(( t * 25 / 100 / 1024 )); [ "$h" -ge 512 ] || h=512; [ "$h" -le "$HEAP_FLOOR_MAX_MB" ] || h="$HEAP_FLOOR_MAX_MB"
+    HEAP_FLOOR_MB="$h"; FLOOR_LOWER_KB=$((2 * h * 1024))
+    d=$(( t * 50 / 100 )); [ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"
+    [ "$d" -ge "$FLOOR_LOWER_KB" ] || d="$FLOOR_LOWER_KB"
+    FLOOR_DEFAULT_KB="$d"
+}
+HC_LIB="$HERE/../lib/host_capacity.sh"
 FLOOR_KEY="min_mem_avail_gib"
 FLOOR_CONV_FILE="config/index/writer_limits.yaml"
 san() { printf '%s' "$1" | LC_ALL=C tr -c '[:print:]' '?' | cut -c1-200; }
@@ -390,7 +410,7 @@ resolve_mem_floor() {
 # ================================================================ preflight ==
 preflight() {
     # prints measurements; returns 0 PASS / 1 FAIL
-    local target="$CGD" free db_bytes min_free mem ov tl used head minh ok=0
+    local target="$CGD" free db_bytes min_free mem ov tl used head minh vol_size total_kb ok=0
     [ -d "$target" ] || target="$P"
     free="$(df -B1 --output=avail "$target" 2>/dev/null | tail -n 1 | tr -d ' ')"
     case "$free" in ''|*[!0-9]*) echo "free_bytes=unreadable"; return 1 ;; esac
@@ -400,7 +420,14 @@ preflight() {
     for f in "$CGD/codegraph.db" "$CGD/codegraph.db-wal"; do
         [ -f "$f" ] && db_bytes=$((db_bytes + $(stat -L -c %s "$f")))
     done
-    min_free=$((60 * GIB)); [ $((2 * db_bytes)) -gt "$min_free" ] && min_free=$((2 * db_bytes))
+    # disk floor DERIVED from the volume (scripts/lib/host_capacity.sh hc_derive_disk_floor_bytes):
+    # max(2 x DB, min(5% of the volume, 60 GiB), 1 GiB); unreadable volume size or missing library => FAIL (fail closed).
+    vol_size="$(df -B1 --output=size "$target" 2>/dev/null | tail -n 1 | tr -d ' ')"
+    if [ ! -r "$HC_LIB" ]; then echo "PREFLIGHT FAIL capacity-lib: $HC_LIB not readable"; return 1; fi
+    # shellcheck source=../lib/host_capacity.sh
+    . "$HC_LIB"
+    min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")" || { echo "volume_size_bytes=unreadable"; echo "PREFLIGHT FAIL disk: volume size unreadable"; return 1; }
+    echo "volume_size_bytes=$vol_size"
     echo "free_bytes=$free"; echo "db_bytes=$db_bytes"; echo "min_free_bytes=$min_free"
     [ "$free" -ge "$min_free" ] || { echo "PREFLIGHT FAIL disk: free $free < required $min_free"; ok=1; }
     mem="$(sed -n 's/^MemAvailable:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
@@ -409,6 +436,11 @@ preflight() {
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -lt "$mem" ] && mem="$ov" ;; esac
     # MemAvailable floor: 32 GiB default, or consumer DATA via resolve_mem_floor (see its header). With NO knob in play
     # the lines below are byte-identical to the pre-knob output (only a knob adds the source line / the floor suffix).
+    total_kb="$(sed -n 's/^MemTotal:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
+    ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"
+    case "$ov" in ''|*[!0-9]*) ;; *) total_kb="$ov" ;; esac
+    case "$total_kb" in ''|*[!0-9]*) total_kb=$((mem * 2)) ;; esac  # unreadable: fall back to 2x available (never crash preflight over this)
+    derive_mem_limits "$total_kb"
     resolve_mem_floor
     echo "mem_avail_kb=$mem"
     if [ -n "$FLOOR_BAD" ]; then
@@ -418,7 +450,8 @@ preflight() {
         echo "min_mem_avail_kb=$FLOOR_KB"
         [ "$FLOOR_KNOB" -eq 0 ] || echo "min_mem_avail_source=$FLOOR_SRC"
         if [ "$mem" -lt "$FLOOR_KB" ]; then
-            if [ "$FLOOR_KNOB" -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < 32 GiB"
+            if [ "$FLOOR_KNOB" -eq 0 ] && [ $((FLOOR_KB % 1048576)) -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < $((FLOOR_KB / 1048576)) GiB"
+            elif [ "$FLOOR_KNOB" -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < ${FLOOR_KB} kB"
             elif [ $((FLOOR_KB % 1048576)) -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < $((FLOOR_KB / 1048576)) GiB (floor: $FLOOR_SRC)"
             else echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < ${FLOOR_KB} kB (floor: $FLOOR_SRC)"; fi
             ok=1
@@ -428,7 +461,8 @@ preflight() {
     used="$(ps -L --no-headers -u "$(id -u)" 2>/dev/null | wc -l)"
     ov="${CG_SAFE_TEST_THREADS_USED:-}"
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -gt "$used" ] && used="$ov" ;; esac
-    minh="${CG_SAFE_MIN_THREAD_HEADROOM:-1024}"
+    # default thread headroom DERIVED from RLIMIT_NPROC (hc_derive_thread_reserve: clamp(5% of the limit, 64, 1024)); env wins
+    minh="${CG_SAFE_MIN_THREAD_HEADROOM:-$(hc_derive_thread_reserve "$tl" 2>/dev/null || echo 1024)}"
     echo "thread_limit=$tl"; echo "threads_used=$used"; echo "min_thread_headroom=$minh"
     if [ "$tl" != "unlimited" ]; then
         head=$((tl - used))
@@ -457,15 +491,12 @@ preflight() {
     # invariant with NO escape hatch anywhere in this constitution) that in
     # practice does not bind ordinary runs — full indexing is never starved
     # by an invented number again.
-    total_kb="$(sed -n 's/^MemTotal:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
-    ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"
-    case "$ov" in ''|*[!0-9]*) ;; *) total_kb="$ov" ;; esac
-    case "$total_kb" in ''|*[!0-9]*) total_kb=$((mem * 2)) ;; esac  # unreadable: fall back to 2x available (never crash preflight over this)
     CG_SAFE_HEAP_CAP_MB=$(( total_kb * 60 / 100 / 1024 ))
     CG_SAFE_HEAP_MB=$(( mem / 1024 / 2 ))
     [ "$CG_SAFE_HEAP_MB" -lt "$HEAP_FLOOR_MB" ] && CG_SAFE_HEAP_MB="$HEAP_FLOOR_MB"
     [ "$CG_SAFE_HEAP_MB" -gt "$CG_SAFE_HEAP_CAP_MB" ] && CG_SAFE_HEAP_MB="$CG_SAFE_HEAP_CAP_MB"
     echo "heap_mb=$CG_SAFE_HEAP_MB"
+    echo "heap_floor_mb=$HEAP_FLOOR_MB"
     echo "heap_cap_mb=$CG_SAFE_HEAP_CAP_MB"
     return "$ok"
 }

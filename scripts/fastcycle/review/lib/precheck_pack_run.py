@@ -700,7 +700,20 @@ DEFAULT_TOTAL_BUDGET = 3600  # seconds of shellcheck wall time per batch (all li
 DETERMINISM_OVERHEAD_S = 600  # git, probe and version work on top of the lint budget per inner run
 # every lint and lock wait is clipped to the budget that remains, so one inner run is bounded by budget + overhead
 DETERMINISM_TIMEOUT_S = DEFAULT_TOTAL_BUDGET + DETERMINISM_OVERHEAD_S
-DEFAULT_MEM_CAP_MIB = 8192
+DEFAULT_MEM_CAP_MIB = 8192  # host-limit: constant upper clamp (13x the largest real script); the cap USED is default_mem_cap_mib()
+
+
+def default_mem_cap_mib(mem_total_kb=None):
+    """Host-adaptive shellcheck memory cap (operator mandate 2026-12-09, §12.6, §12.11): min(DEFAULT_MEM_CAP_MIB,
+    60% of MemTotal). A fixed 8192 MiB cap protects nothing on a host with less RAM than that. An unreadable
+    MemTotal keeps the upper clamp (the systemd-run cap probe still verifies the cap is in force)."""
+    if mem_total_kb is None:
+        try:
+            with open("/proc/meminfo", encoding="ascii") as fh:
+                mem_total_kb = int(next(ln.split()[1] for ln in fh if ln.startswith("MemTotal:")))
+        except (OSError, ValueError, StopIteration, IndexError):
+            return DEFAULT_MEM_CAP_MIB
+    return max(1, min(DEFAULT_MEM_CAP_MIB, int(mem_total_kb) * 60 // 100 // 1024))
 DEFAULT_MAX_LINES = 10000
 DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 LARGE_LINES = 5000
@@ -1644,7 +1657,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
     scoped_files, scope_note = scope["files"], scope["note"]
     sc_timeout = opts.get("timeout") or DEFAULT_SC_TIMEOUT
     ex_timeout = opts.get("exception_timeout") or DEFAULT_EXCEPTION_TIMEOUT
-    mem_cap = opts.get("mem_cap_mib") or DEFAULT_MEM_CAP_MIB
+    mem_cap = opts.get("mem_cap_mib") or default_mem_cap_mib()
     max_lines = opts.get("max_lines") or DEFAULT_MAX_LINES
     max_bytes = DEFAULT_MAX_BYTES
     if not _have("shellcheck"):

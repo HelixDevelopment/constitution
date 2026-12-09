@@ -286,7 +286,7 @@ def _params_mismatch(doc, sc_timeout, sc_ex_timeout):
     for label, want, key, default in (
             ("--shellcheck-timeout", sc_timeout, "timeout_s", gate.DEFAULT_SC_TIMEOUT),
             ("--shellcheck-exception-timeout", sc_ex_timeout, "exception_timeout_s", gate.DEFAULT_EXCEPTION_TIMEOUT),
-            ("memory cap (MiB)", None, "memory_cap_mib", gate.DEFAULT_MEM_CAP_MIB),
+            ("memory cap (MiB)", None, "memory_cap_mib", gate.default_mem_cap_mib()),
             ("size cap (lines)", None, "max_lines", gate.DEFAULT_MAX_LINES)):
         if want in (None, ""):
             want = default
