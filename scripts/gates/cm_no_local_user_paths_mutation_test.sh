@@ -49,7 +49,8 @@
 # ── Usage ─────────────────────────────────────────────────────────────────
 #   cm_no_local_user_paths_mutation_test.sh [--cases-only] [--jobs N]
 #   --cases-only  run part 1 only.
-#   --jobs N      parallel jobs (default: a quarter of the CPUs, 2..6).
+#   --jobs N      parallel jobs (default: a quarter of the CPUs, 2..6; 1 when the host load is at
+#                 or above half the CPUs or CPU pressure avg10 is 20 or more).
 #   The file can also be sourced (bash): it then defines its functions and
 #   runs nothing, so a caller can run the same cases against another gate by
 #   redefining gate_cmd.
@@ -98,7 +99,13 @@ tmp_private_full:1 pdf_joined:1 nonascii_name:1 gitlink:0 ambient_env:1 gate_tmp
 excluded_clean_row:1 s_scan_empty:2~why s_scan_missing:2~why s_mask_hardlink:m0samel0
 s_mask_mode:m0p640 s_mask_excl:m0same~why s_mask_excl_dot:m0same~why s_mask_excl_abs:m0same~why
 s_mask_binary:m0same~why s_maskdb_residue:0r0 ctl_pos_no_joined:2~why ctl_pos_no_pdftext:2~why
-s_maskdb_hardlink:2same~why"
+s_maskdb_hardlink:2same~why
+s_maskdb_wal_hardlink:2same~why s_maskdb_shm_hardlink:2same~why s_maskdb_journal_hardlink:2same~why
+s_maskdb_wal_symlink:2same~why s_maskdb_wal_broken:0same s_maskdb_symlink:2same~why
+s_scan_outside:2~why s_mask_nul:m0same~why tmp_systemd_long:1 ctx_far_form:1 ctx_piece:1
+stale_row_name:1 s_maskdb_ident:0 s_mask_fifo:m0~why
+gate_blind_excl:2~why gate_blind_scanner:2~why s_usage_name:64
+dbl_json:1 dbl_url:1 dbl_html:1 dbl_win:1 dbl_shell:1"
 
 # the reason a BLIND or usage outcome must carry (a substring of the output)
 declare -A WHY=(
@@ -121,6 +128,12 @@ declare -A WHY=(
   [ctl_pos_no_joined]="positive control: MISSING container:joined.pdf"
   [ctl_pos_no_pdftext]="positive control: MISSING container:doc.pdf"
   [s_maskdb_hardlink]="refusing a database with 2 hard links"
+  [s_maskdb_wal_hardlink]="sidecar -wal has 2 hard links" [s_maskdb_shm_hardlink]="sidecar -shm has 2 hard links"
+  [s_maskdb_journal_hardlink]="sidecar -journal has 2 hard links" [s_maskdb_wal_symlink]="sidecar -wal is a symlink"
+  [s_maskdb_symlink]="refusing a database path that is a symlink"
+  [s_scan_outside]="listed path outside the root" [s_mask_nul]="SKIP-BINARY a.bin"
+  [s_mask_fifo]="SKIP-NOT-REGULAR p.fifo"
+  [gate_blind_excl]="exclusions file missing" [gate_blind_scanner]="scanner missing"
 )
 
 # ── fault patches for the ctl cases (applied to a copy of the scanner) ─────
@@ -312,14 +325,30 @@ Accepted publickey for $U from 10.0.0.2 port 22
     unreadable|s_unreadable) # staged first: git cannot index a file it cannot read
       wr "$d" a.md "nothing here"; git -C "$d" add -A >/dev/null 2>&1; chmod 000 "$d/a.md"; return 0 ;;
     s_mask_two) wr "$d" a.md 'a /home/'"$U"'/x and C:\Users\'"$U"'\y' ;;
-    s_maskdb_engine|s_maskdb_plain|s_maskdb_hardlink) python3 -I -c 'import sys, sqlite3
+    s_maskdb_engine|s_maskdb_plain|s_maskdb_hardlink|s_maskdb_symlink|s_maskdb_ident) python3 -I -c 'import sys, sqlite3
 c = sqlite3.connect(sys.argv[1]); p = "/home/%s/x" % sys.argv[3]
 if sys.argv[2] == "s_maskdb_engine":
     c.execute("create table items (body text)"); c.execute("create table item_history (evidence_path text)")
     c.execute("insert into items values (?)", (p,)); c.execute("insert into item_history values (?)", (p,))
 else:
-    c.execute("create table notes (v text)"); c.execute("insert into notes values (?)", (p,))
+    t = "notes_" + sys.argv[3] if sys.argv[2] == "s_maskdb_ident" else "notes"
+    c.execute("create table %s (v text)" % t); c.execute("insert into %s values (?)" % t, (p,))
 c.commit(); c.close()' "$d/a.db" "$n" "$U" ;;
+    # a database whose sidecars exist: a writer died with its frames still in -wal (shm: after a
+    # truncating checkpoint, so -wal is empty but -shm is left); a hot-journal stand-in for -journal
+    s_maskdb_wal_hardlink|s_maskdb_wal_symlink|s_maskdb_wal_broken|s_maskdb_shm_hardlink|s_maskdb_journal_hardlink)
+      python3 -I -c 'import os, sys, sqlite3
+db, n, u = sys.argv[1:4]
+c = sqlite3.connect(db)
+if n == "s_maskdb_journal_hardlink":
+    c.execute("create table notes (v text)"); c.execute("insert into notes values (?)", ("/home/%s/x" % u,))
+    c.commit(); c.close(); open(db + "-journal", "wb").write(b"\0" * 512); sys.exit(0)
+c.execute("pragma journal_mode=wal"); c.execute("pragma wal_autocheckpoint=0")
+c.execute("create table notes (v text)")
+for i in range(5): c.execute("insert into notes values (?)", ("/home/%s/x%d" % (u, i),))
+c.commit()
+if n == "s_maskdb_shm_hardlink": c.execute("pragma wal_checkpoint(TRUNCATE)")
+os._exit(0)' "$d/a.db" "$n" "$U" ;;
     # a symlink's blob is its target text: git publishes the text, never the file behind it
     symlink_leak) ln -s "/home/$U/lnk" "$d/link.lnk" ;;
     symlink_clean) ln -s README.md "$d/ok.lnk" ;;
@@ -357,6 +386,20 @@ c.commit(); c.close()' "$d/a.db" "$n" "$U" ;;
     excluded_clean_row) wr "$d" docs/qa/ev/log.txt "clean"
       excl "$d" $'docs/qa/ev/*\thash-recorded evidence\tCON-584' ;;
     s_scan_missing) wr "$d" a.md "nothing here" ;;
+    s_scan_outside) wr "$d" a.md "nothing here"; wr "$d/.." outside.md "/home/$U/x" ;;
+    s_mask_nul) printf 'BLOB\0see /home/%s/x\n' "$U" >"$d/a.bin"; wr "$d" b.txt "see /home/$U/x" ;;
+    s_mask_fifo) wr "$d" b.txt "see /home/$U/x" ;;
+    tmp_systemd_long) wr "$d" a.txt "dir /tmp/systemd-private-abc-foo.service-XyZ/$U/x" ;;
+    ctx_far_form) wr "$d" a.md "/tmp/$(printf '%60s' '' | tr ' ' s)/$P5/q  see /home/$U/x and more" ;;
+    ctx_piece) wr "$d" a.md "see /home/$U/x plus ${U:0:8} stray" ;;
+    stale_row_name) excl "$d" $'docs/'"$U"$'x/*\tgone\tCON-584' ;;
+    gate_blind_excl|gate_blind_scanner) : ;;
+    s_usage_name) : ;;
+    dbl_json) wr "$d" a.json '{"p":"\/\/home\/\/'"$U"'\/a"}' ;;
+    dbl_url) wr "$d" a.txt "f=%2F%2Fhome%2F%2F$U%2Fa" ;;
+    dbl_html) wr "$d" a.html "&#47;&#47;home&#47;&#47;$U&#47;x" ;;
+    dbl_win) wr "$d" a.txt 'C:\\Users\\\'"$U"'\x' ;;
+    dbl_shell) wr "$d" a.sh 'P="$H//'"$U"'/x"' ;;
     s_mask_hardlink|s_mask_mode) wr "$d" a.md "see /home/$U/x" ;;
     s_mask_excl|s_mask_excl_dot|s_mask_excl_abs) wr "$d" docs/qa/ev/log.txt "/home/$U/x"
       excl "$d" $'docs/qa/ev/*\thash-recorded evidence\tCON-584' ;;
@@ -404,6 +447,52 @@ run_case() {
       scan_cmd "$tools" mask-db "$d/a.db" >"$out" 2>&1; rc=$?
       h1="$(sha256sum <"$w/backup.db")"
       if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
+    s_maskdb_symlink) # SQLite would write through the link into the real file
+      ln -s a.db "$d/link.db"; h0="$(sha256sum <"$d/a.db")"
+      scan_cmd "$tools" mask-db "$d/link.db" >"$out" 2>&1; rc=$?
+      h1="$(sha256sum <"$d/a.db")"
+      if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
+    s_maskdb_ident) scan_cmd "$tools" mask-db "$d/a.db" >"$out" 2>&1; rc=$? ;;
+    # sidecars: SQLite writes -wal, -shm and a hot -journal in place, so a hardlinked backup of any
+    # of them would change. The advice ("copy it to break the link") must lead somewhere safe.
+    s_maskdb_wal_hardlink|s_maskdb_shm_hardlink|s_maskdb_journal_hardlink|s_maskdb_wal_broken|s_maskdb_wal_symlink)
+      bk="$w/bk"; mkdir -p "$bk"
+      if [ "$n" = s_maskdb_wal_symlink ]; then
+        mv "$d/a.db-wal" "$w/real.wal"; ln -s "$w/real.wal" "$d/a.db-wal"
+        h0="$(sha256sum <"$w/real.wal")"
+      else
+        for x in "" -wal -shm -journal; do [ -e "$d/a.db$x" ] && ln "$d/a.db$x" "$bk/a.db$x"; done
+        for x in "" -wal -shm; do # break the links the way the advice says: copy, then move over
+          case "$n:$x" in
+            s_maskdb_wal_hardlink:-wal|s_maskdb_wal_hardlink:-shm|s_maskdb_journal_hardlink:-wal|s_maskdb_journal_hardlink:-shm) continue ;;
+            s_maskdb_shm_hardlink:-shm) continue ;;
+          esac
+          [ -e "$d/a.db$x" ] && { cp "$d/a.db$x" "$d/a.db$x.n" && mv "$d/a.db$x.n" "$d/a.db$x"; }
+        done
+        h0="$(cd "$bk" && sha256sum a.db* | sha256sum)"
+      fi
+      scan_cmd "$tools" mask-db "$d/a.db" >"$out" 2>&1; rc=$?
+      if [ "$n" = s_maskdb_wal_symlink ]; then h1="$(sha256sum <"$w/real.wal")"
+      else h1="$(cd "$bk" && sha256sum a.db* | sha256sum)"; fi
+      if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi ;;
+    s_scan_outside) scan_cmd "$tools" scan --root "$d" a.md ../outside.md >"$out" 2>&1; rc=$? ;;
+    s_mask_nul)
+      h0="$(sha256sum <"$d/a.bin")"
+      scan_cmd "$tools" mask-files --root "$d" a.bin b.txt >"$out" 2>&1; rc="m$?"
+      h1="$(sha256sum <"$d/a.bin")"
+      if [ "$h0" = "$h1" ]; then rc="${rc}same"; else rc="${rc}changed"; fi
+      grep -qF -- "MASKED 1 b.txt" "$out" || rc="${rc}nomask" ;;
+    s_mask_fifo) # a FIFO must be skipped, never opened blocking; the control file after it is masked
+      mkfifo "$d/p.fifo"
+      timeout 10 env HELIX_LOCAL_USER="$U" python3 -I "$tools/$SCAN_REL" mask-files --root "$d" p.fifo b.txt >"$out" 2>&1; rc="m$?"
+      grep -qF -- "MASKED 1 b.txt" "$out" || rc="${rc}nomask" ;;
+    gate_blind_excl) # the root path holds the account name; the refusal must not print it
+      mkdir -p "$w/h/$U"; mv "$d" "$w/h/$U/r"; rm -f "$w/h/$U/r/docs/security/local_path_mask_exclusions.tsv"
+      gate_cmd "$tools" "$w/h/$U/r" >"$out" 2>&1; rc=$? ;;
+    gate_blind_scanner) # the tools directory holds the account name
+      mkdir -p "$w/h/$U"; mktools "$w/h/$U/t"; rm -f "$w/h/$U/t/$SCAN_REL"
+      gate_cmd "$w/h/$U/t" "$d" >"$out" 2>&1; rc=$? ;;
+    s_usage_name) scan_cmd "$tools" "bogus-$U" >"$out" 2>&1; rc=$? ;;
     s_maskdb_plain)
       scan_cmd "$tools" mask-db "$d/a.db" >"$out" 2>&1; rc=$?
       scan_cmd "$tools" scan --root "$d" a.db >>"$out" 2>&1; rc="${rc}s$?" ;;
@@ -546,6 +635,29 @@ R4n_binary_not_skipped@@scanner@@s_mask_binary@@        if buf.startswith(BINARY
 R4o_gate_joined_control_off@@gate@@ctl_pos_no_joined@@        "joined.pdf": lambda h: h["layer"] == "pdftotext-joined",@@
 R4q_maskdb_hardlink_allowed@@scanner@@s_maskdb_hardlink@@    if nl > 1:@@    if False:
 R4p_gate_pdftext_any_layer@@gate@@ctl_pos_no_pdftext@@        "doc.pdf": lambda h: h["layer"] == "pdftotext",@@        "doc.pdf": lambda h: h["layer"].startswith("pdftotext"),
+RR1_maskdb_symlink_allowed@@scanner@@s_maskdb_symlink@@    if os.path.islink(db):@@    if False:
+RR2_scan_outside_root_skipped@@scanner@@s_scan_outside@@            raise Blind("listed path outside the root: " + sc.safe(rel))@@            continue
+RR3_binary_nul_clause_off@@scanner@@s_mask_nul@@        if buf.startswith(BINARY_MAGICS) or b"\0" in buf:@@        if buf.startswith(BINARY_MAGICS):
+RR4_tmp_segment_short@@scanner@@tmp_systemd_long@@tmp{SL}(?:[^/\\\s]{1,64}@@tmp{SL}(?:[^/\\\s]{1,9}
+RR5_ctx_pad_no_margin@@scanner@@ctx_far_form@@        pad = len(self.user) + 64@@        pad = len(self.user)
+RR6_files_from0_drops_last@@scanner@@nonascii_name@@        files += [os.fsdecode(x) for x in f.read().split(b"\0") if x]@@        files += [os.fsdecode(x) for x in f.read().split(b"\0")[:-2] if x]
+RR7_norm_rel_lexical_parent@@scanner@@s_mask_parent_link@@        parent = os.path.realpath(os.path.dirname(p) or ".")@@        parent = os.path.abspath(os.path.dirname(p) or ".")
+RR8_write_atomic_copy_into_inode@@scanner@@s_mask_hardlink@@        os.replace(tmp, p)@@        shutil.copyfile(tmp, p); os.unlink(tmp)
+R5a_sidecar_hardlink_allowed@@scanner@@s_maskdb_wal_hardlink@@        if sn > 1:@@        if False:
+R5b_sidecar_symlink_allowed@@scanner@@s_maskdb_wal_symlink@@        if os.path.islink(sp):@@        if False:
+R5c_sidecar_shm_unchecked@@scanner@@s_maskdb_shm_hardlink@@SQLITE_SIDECARS = ("-wal", "-shm", "-journal")@@SQLITE_SIDECARS = ("-wal", "-journal")
+R5d_sidecar_journal_unchecked@@scanner@@s_maskdb_journal_hardlink@@SQLITE_SIDECARS = ("-wal", "-shm", "-journal")@@SQLITE_SIDECARS = ("-wal", "-shm")
+R5e_ctx_piece_kept@@scanner@@ctx_piece@@        return self.label_rx.sub("<USER>", c).replace("\n", "\\n")@@        return c.replace("\n", "\\n")
+R5f_fifo_blocking_open@@scanner@@s_mask_fifo@@os.O_NOFOLLOW | os.O_NONBLOCK)@@os.O_NOFOLLOW)
+R5g_stale_glob_unsafe@@scanner@@stale_row_name@@(sc.safe(g), why))@@(g, why))
+R5h_maskdb_ident_unsafe@@scanner@@s_maskdb_ident@@sc.safe("%s.%s" % (t, c))@@"%s.%s" % (t, c)
+R5i_gate_blind_raw@@gate@@gate_blind_excl@@  echo "VERDICT: BLIND ($m)"; exit 2@@  echo "VERDICT: BLIND ($*)"; exit 2
+R5j_usage_unsafe@@scanner@@s_usage_name@@print("USAGE " + safe(str(u))@@print("USAGE " + str(u)
+R5k_json_single_sep@@scanner@@dbl_json@@(?:\\/)+home(?:\\/)+(?P<u>{N})@@\\/home\\/(?P<u>{N})
+R5l_url_single_sep@@scanner@@dbl_url@@(?:%(?:25)*2[Ff])+home(?:%(?:25)*2[Ff])+(?P<u>{N})@@%(?:25)*2[Ff]home%(?:25)*2[Ff](?P<u>{N})
+R5m_html_single_sep@@scanner@@dbl_html@@(?:" + ENT_SLASH + r")+home(?:" + ENT_SLASH + r")+(?P<u>@@" + ENT_SLASH + r"home" + ENT_SLASH + r"(?P<u>
+R5n_win_two_bs@@scanner@@dbl_win@@Users\\+(?P<u>{N})@@Users\\{1,2}(?P<u>{N})
+R5o_shell_single_sep@@scanner@@dbl_shell@@\}?[/\\]+(?P<u>{F})@@\}?[/\\](?P<u>{F})
 EOF_MUT
 )
 
@@ -628,7 +740,12 @@ main() {
     esac
   done
   case "$MT_JOBS" in
-    '') j=$(( $(nproc) / 4 )); [ "$j" -lt 2 ] && j=2; [ "$j" -gt 6 ] && j=6; MT_JOBS="$j" ;;
+    '') j=$(( $(nproc) / 4 )); [ "$j" -lt 2 ] && j=2; [ "$j" -gt 6 ] && j=6
+      # host-load aware (§12.11/§12.12): one job when the 1-minute load is at or above half the
+      # CPUs or the CPU pressure (some, avg10) is 20 or more; an unreadable gauge keeps the clamp
+      ld="$(cut -d. -f1 /proc/loadavg 2>/dev/null)"; ps="$(sed -n 's/^some avg10=\([0-9]*\).*/\1/p' /proc/pressure/cpu 2>/dev/null)"
+      { [ -n "$ld" ] && [ "$ld" -ge $(( $(nproc) / 2 )) ]; } || { [ -n "$ps" ] && [ "$ps" -ge 20 ]; } && j=1
+      MT_JOBS="$j" ;;
     *[!0-9]*|0) echo "usage: --jobs needs a positive integer" >&2; return 64 ;;
   esac
   mt_init || return 2

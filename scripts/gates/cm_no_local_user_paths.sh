@@ -81,7 +81,19 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$EXCL" ] || EXCL="$ROOT/docs/security/local_path_mask_exclusions.tsv"
 
-blind() { echo "VERDICT: BLIND ($*)"; exit 2; }
+# a refusal never prints an absolute path: the checkout may sit under the account's home
+# directory, so every known path and the account name are replaced before printing (F1)
+blind() {
+  local m="$*"
+  [ -z "${EXCL:-}" ] || m="${m//"$EXCL"/<exclusions>}"
+  [ -z "${SCANNER:-}" ] || m="${m//"$SCANNER"/<scanner>}"
+  [ -z "${ROOT:-}" ] || m="${m//"$ROOT"/<root>}"
+  [ -z "${HERE:-}" ] || m="${m//"$HERE"/<gates>}"
+  [ -z "${TMPD:-}" ] || m="${m//"$TMPD"/<tmp>}"
+  case "${HOME:-/}" in /|"") ;; *) m="${m//"$HOME"/~}" ;; esac
+  [ -z "${LU:-}" ] || m="${m//"$LU"/<USER>}"
+  echo "VERDICT: BLIND ($m)"; exit 2
+}
 [ -f "$SCANNER" ] || blind "scanner missing: $SCANNER"
 [ -f "$EXCL" ] || blind "exclusions file missing: $EXCL"
 if [ -z "$LU" ]; then

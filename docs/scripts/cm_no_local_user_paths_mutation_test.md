@@ -77,6 +77,16 @@ masking cases).
   (the raw file must hold no old text afterwards) and with a hard link to a backup (refused); and
   two `ctl_*` faults that drop the plain or the joined PDF text-layer hits from the positive control.
 
+Round 5 cases: `mask-db` with a hardlinked `-wal`, `-shm` or `-journal` sidecar, a symlinked sidecar and
+a symlinked database (all refused, the backup keeps its bytes), and the control where every link is broken
+the way the refusal advice says (masked, backup unchanged); `scan` with a listed path outside the root
+(BLIND); `mask-files` with a NUL-byte file and with a FIFO (both SKIPPED, a control file still masked); a
+long systemd tmp segment, a hit far from a form start, a stray piece of the name in a window, a stale
+glob and a table name that hold the name (never printed), a usage error and two gate BLIND refusals under
+a path that holds the name (never printed), and the doubled-separator JSON, URL, HTML, Windows and
+shell forms. The reviewer mutants RR1-RR8 and the mutants R5a-R5o are in the table. The default job
+count is 1 when the host load is at or above half the CPUs or CPU pressure avg10 is 20 or more.
+
 A BLIND or usage outcome must also carry its declared reason (`~why`; a different reason gives
 `~other`). Any output line that contains the synthetic name, or any piece of it of 5 or more
 characters (case-insensitive), gains `+leak`, which never matches an expected outcome. A line that is

@@ -104,7 +104,13 @@ twice: as `pdftotext` prints it (layer `pdftotext`) and with all white space rem
   them. It sets `pragma secure_delete=ON` on its connection and reads it back (BLIND if it is not 1),
   so a freed page holds no old text on any SQLite build (the upstream default is 0). It refuses
   (exit 2) a database path that is a symlink or a file with more than one hard link: SQLite writes the
-  file in place, so a hardlinked backup would change too; copy the file to break the link first.
+  file in place, so a hardlinked backup would change too. The same refusal covers the -wal, -shm and
+  -journal sidecars (a symlink, or more than one hard link): SQLite writes them in place as well. Break the
+  links by copying the database and every sidecar to new files and moving them over the originals. A FIFO
+  given to mask-files is skipped (SKIP-NOT-REGULAR) without blocking; the context window of a HIT line, a
+  STALE-EXCLUSION glob, a masked column name and every usage or BLIND message are masked for every piece of
+  the name of 5 or more characters; the doubled-separator forms of the JSON, URL, HTML-entity, Windows and
+  shell-variable encodings are hits.
 - The exclusions file is `<glob>\t<reason>\t<item-id>`; a row without a reason or a real item id is
   BLIND, and a row that matches no scanned file, or whose files hold no hit, is STALE (exit 1).
 

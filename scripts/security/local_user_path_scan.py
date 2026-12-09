@@ -102,8 +102,10 @@ Side effects
     the root match the same row as x). mask-db sets `pragma secure_delete=ON`
     (and reads it back; otherwise BLIND) so freed pages hold no old text, and
     REFUSES (exit 2) a database path that is a symlink or a file with more
-    than one hard link (SQLite writes in place, so a hardlinked backup would
-    change too), then
+    than one hard link, and likewise a -wal, -shm or -journal sidecar that is
+    a symlink or has more than one hard link (SQLite writes all of them in
+    place, so a hardlinked backup would change too; copy the database and
+    every sidecar to new files and move them over the originals), then
     rewrites text cells of a plain SQLite database in one
     transaction, and REFUSES (exit 2) a workable-items database, whose
     history rows are append-only and are written only by the engine
@@ -155,9 +157,9 @@ SL = r"/+(?:\./+)*"
 # the placeholder. Ordered: the most specific forms first so a hit is
 # classified once.
 FORMS = [
-    ("json_escaped", r"\\/home\\/(?P<u>{N})(?![" + WORDCH + r"])"),
-    ("url_encoded", r"%(?:25)*2[Ff]home%(?:25)*2[Ff](?P<u>{N})(?![" + WORDCH + r"])"),
-    ("html_entity", ENT_SLASH + r"home" + ENT_SLASH + r"(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("json_escaped", r"(?:\\/)+home(?:\\/)+(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("url_encoded", r"(?:%(?:25)*2[Ff])+home(?:%(?:25)*2[Ff])+(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("html_entity", r"(?:" + ENT_SLASH + r")+home(?:" + ENT_SLASH + r")+(?P<u>{N})(?![" + WORDCH + r"])"),
     ("split_list", r"""['"](?:home|Users|media)['"]\s*,\s*['"](?P<u>{N})['"]"""),
     ("enc_run_media", r"-run-media-(?P<u>{N})(?![" + WORDCH + r"])"),
     ("encoded", r"-home-(?P<u>{N})(?![" + WORDCH + r"])"),
@@ -165,10 +167,10 @@ FORMS = [
     ("underscore", r"(?<![A-Za-z0-9])home_(?P<u>{F})(?![A-Za-z0-9])"),
     ("run_media", r"(?<![" + WORDCH + r"])media{SL}(?P<u>{N})(?![" + WORDCH + r"])"),
     ("macos", r"(?<![" + WORDCH + r"])Users{SL}(?P<u>{N})(?![" + WORDCH + r"])"),
-    ("windows", r"(?<![" + WORDCH + r"])Users\\{1,2}(?P<u>{N})(?![" + WORDCH + r"])"),
+    ("windows", r"(?<![" + WORDCH + r"])Users\\+(?P<u>{N})(?![" + WORDCH + r"])"),
     ("tmp_dir", r"(?<![" + WORDCH + r"])tmp{SL}(?:[^/\\\s]{1,64}{SL})?(?P<u>{N})(?![" + WORDCH + r"])"),
     ("mnt_volume", r"(?<![" + WORDCH + r"])mnt{SL}(?:[^/\\\s]{1,64}{SL})?(?P<u>{F})(?![" + WORDCH + r"])"),
-    ("shell_var", r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[/\\](?P<u>{F})(?![" + WORDCH + r"])"),
+    ("shell_var", r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[/\\]+(?P<u>{F})(?![" + WORDCH + r"])"),
     ("exact", r"(?<![" + WORDCH + r"])home{SL}(?P<u>{F})(?![" + WORDCH + r"])"),
     ("prefix", r"(?<![" + WORDCH + r"])home{SL}(?P<u>{P})(?![" + WORDCH + r"])"),
     ("tilde", r"~(?P<u>{F})(?![" + WORDCH + r"])"),
@@ -316,7 +318,8 @@ class Scanner:
             seg[m.start() - wa:m.end() - wa] = BLANK * (m.end() - m.start())
         seg[s - wa:e - wa] = BLANK * (e - s)
         c = re.sub(BLANK + "+", "<USER>", "".join(seg)[a - wa:b - wa])
-        return c.replace("\n", "\\n")
+        # a standalone piece of the name (5 or more characters) is no form hit: mask it too (F2)
+        return self.label_rx.sub("<USER>", c).replace("\n", "\\n")
 
     def safe(self, label):
         return self.label_rx.sub("<USER>", label)
@@ -683,7 +686,7 @@ def cmd_scan(args, sc):
                        "stale": stale}, f, indent=1)
     for g in stale:
         why = "matches no scanned file" if g not in used else "its files hold no hit"
-        print("STALE-EXCLUSION %s (%s; a stale row can hide a future leak)" % (g, why))
+        print("STALE-EXCLUSION %s (%s; a stale row can hide a future leak)" % (sc.safe(g), why))
     for h in hits:
         print("HIT %s layer=%s form=%s ctx=%s" % (h["file"], h["layer"], h["form"], h["ctx"]))
     print("SUMMARY " + " ".join("%s=%s" % kv for kv in summary.items()))
@@ -782,6 +785,9 @@ BINARY_MAGICS = (b"%PDF", b"SQLite format 3\x00", b"PK\x03\x04", b"\x1f\x8b", b"
                  b"BZh", ZSTD_MAGIC) + tuple(m for m, _ in UNOPENABLE)
 
 
+SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
+
+
 def write_atomic(p, data, st):
     """Replace the file at p with data: a temporary file in the same directory,
     fsync, the original mode, os.replace, then fsync of the directory. The old
@@ -838,8 +844,9 @@ def cmd_mask_files(args, sc):
         if os.path.islink(p):  # never write through a link
             print("SKIP-SYMLINK " + sc.safe(nr))
             continue
-        # O_NOFOLLOW: a link swapped in after the check above is refused
-        fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
+        # O_NOFOLLOW: a link swapped in after the check above is refused; O_NONBLOCK: a FIFO
+        # is opened without waiting for a writer and then skipped by the S_ISREG check (F5)
+        fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as f:
             st = os.fstat(f.fileno())
             buf = f.read()
@@ -887,7 +894,23 @@ def cmd_mask_db(args, sc):
     nl = os.stat(db).st_nlink
     if nl > 1:
         raise Blind("refusing a database with %d hard links (a backup would change too); "
-                    "copy it to break the link first" % nl)
+                    "break the link first: copy the database and every sidecar (-wal, -shm, "
+                    "-journal) to new files and move them over the originals" % nl)
+    # SQLite also writes -wal and -shm in place (and rolls back through a hot -journal):
+    # every file it may write is checked, not only the main file (F3, the R3-1 class)
+    for suf in SQLITE_SIDECARS:
+        sp = db + suf
+        if os.path.islink(sp):
+            raise Blind("refusing a database whose sidecar %s is a symlink (SQLite would write "
+                        "through it); replace it with a copy first" % suf)
+        try:
+            sn = os.lstat(sp).st_nlink
+        except FileNotFoundError:
+            continue
+        if sn > 1:
+            raise Blind("refusing a database whose sidecar %s has %d hard links (a backup would "
+                        "change too); copy the database and every sidecar (-wal, -shm, -journal) "
+                        "to new files and move them over the originals" % (suf, sn))
     con = sqlite3.connect(db)
     tabs = {r[0] for r in con.execute("select name from sqlite_master where type='table'")}
     if {"items", "item_history"} <= tabs:
@@ -919,7 +942,7 @@ def cmd_mask_db(args, sc):
                         con.execute('update "%s" set "%s"=? where rowid=?' % (
                             t.replace('"', '""'), c.replace('"', '""')), (new, rid))
                         total += n
-                        print("MASKED %d %s.%s rowid=%s" % (n, t, c, rid))
+                        print("MASKED %d %s rowid=%s" % (n, sc.safe("%s.%s" % (t, c)), rid))
         con.execute("COMMIT")
     except Exception:
         con.execute("ROLLBACK")
@@ -935,8 +958,10 @@ def main(argv):
         print(__doc__)
         return 64 if not argv else 0
     cmd, rest = argv[0], argv[1:]
+    safe = str
     try:
         sc = Scanner(resolve_user())
+        safe = sc.safe
         bad = selftest(sc)
         if bad:
             for b in bad:
@@ -956,10 +981,10 @@ def main(argv):
             return cmd_mask_db(rest, sc)
         raise Usage("unknown command " + cmd)
     except Usage as u:
-        print("USAGE " + str(u) + " (see --help)", file=sys.stderr)
+        print("USAGE " + safe(str(u)) + " (see --help)", file=sys.stderr)
         return 64
     except Blind as b:
-        print("BLIND " + str(b), file=sys.stderr)
+        print("BLIND " + safe(str(b)), file=sys.stderr)
         return 2
     except Exception as ex:  # an unexpected error is never a verdict
         print("BLIND unexpected %s" % type(ex).__name__, file=sys.stderr)
