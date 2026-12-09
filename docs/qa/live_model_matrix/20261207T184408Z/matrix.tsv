@@ -1,0 +1,11 @@
+provider	model	verdict	codes	deterministic	error_type	text
+claude	claude-haiku-4-5	PASS	200/200/200	True	-	OK
+claude	claude-sonnet-4-6	FAIL	429/429/429	True	rate_limit_error	
+claude	claude-opus-5	FAIL	429/429/429	True	rate_limit_error	
+claude	claude-opus-4-8	FAIL	429/429/429	True	rate_limit_error	
+claude	claude-opus-4-5	FAIL	429/429/429	True	rate_limit_error	
+claude	claude-sonnet-4-5	FAIL	404/404/404	True	not_found_error	
+kimi	k3	FAIL	429/429/429	True	exceeded_current_quota_error	
+kimi	k3-256k	FAIL	429/429/429	True	exceeded_current_quota_error	
+kimi	kimi-for-coding	FAIL	429/429/429	True	exceeded_current_quota_error	
+kimi	kimi-for-coding-highspeed	FAIL	429/429/429	True	exceeded_current_quota_error	

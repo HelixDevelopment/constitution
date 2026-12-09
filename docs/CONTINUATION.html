@@ -260,7 +260,7 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 <tbody>
 <tr>
 <td>Revision</td>
-<td>19</td>
+<td>21</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -268,7 +268,7 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-07T18:30:30Z</td>
+<td>2026-12-07T18:32:40Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -291,8 +291,8 @@ revision was written</td>
 <li><a href="#read-this-first">READ THIS FIRST</a></li>
 <li><a href="#current-state">CURRENT STATE</a>
 <ul>
-<li><a href="#rev-18--read-these-five-sections-first">REV 18 — read
-these five sections first</a></li>
+<li><a href="#read-these-five-sections-first">Read these five sections
+first</a></li>
 <li><a href="#the-wave-queue-owns-the-loop--wave_supervisorpy">The wave
 queue owns the loop — <code>wave_supervisor.py</code></a></li>
 <li><a
@@ -478,23 +478,23 @@ quoted there is that cycle’s hash and <strong>must not</strong> be
 treated as the current tree. If this file and
 <code>git rev-parse HEAD</code> disagree, the command wins (§11.4.6) —
 and this file is then stale and must be regenerated, not trusted.</p>
-<p>REV 18’s five sections carry their own measurement timestamps
-(2026-12-07T18:2xZ, HEAD <code>59dff9c5</code> when written); the
-2026-12-04 stamp above applies to the REV 13/14 metric rows below
-them.</p>
+<p>The five sections added at Revision 19 carry their own measurement
+timestamps (2026-12-07T18:2x-18:32Z, HEAD <code>59dff9c5</code> when
+written); the 2026-12-04 stamp above applies to the REV 13/14 metric
+rows below them.</p>
 <p>This header was written by hand during a full rewrite of this
 document. <code>scripts/doc_revision_bump.sh</code> exists (a §11.4.44
 forwarder to <code>scripts/testing/doc_revision_bump.sh</code>) and
 recognises this table form; it was deliberately <strong>not</strong> run
 afterwards, because it would fight the timestamp written above.</p>
 <h2 id="current-state">CURRENT STATE</h2>
-<h3 id="rev-18-read-these-five-sections-first">REV 18 — read these five
-sections first</h3>
+<h3 id="read-these-five-sections-first">Read these five sections
+first</h3>
 <blockquote>
-<p><strong>REV 18 (2026-12-07T18:30Z) — read the five sections below
-before anything else.</strong> They record the two biggest things built
-in the 2026-12-07 session — the durable wave <strong>QUEUE</strong> and
-the multi-subscription <strong>WORKSTREAM</strong>, neither of which
+<p><strong>Added 2026-12-07T18:32Z — read the five sections below before
+anything else.</strong> They record the two biggest things built in the
+2026-12-07 session — the durable wave <strong>QUEUE</strong> and the
+multi-subscription <strong>WORKSTREAM</strong>, neither of which
 appeared anywhere in REV 17 — plus the v74 tag bar, the SpecKit feature,
 and the corrections a successor cannot afford to re-learn. Where these
 and the REV 13/14 rows further down disagree, <strong>these
@@ -562,7 +562,7 @@ refused start</strong> · <code>2</code> BLIND (queue unreadable/absent,
 <td>—</td>
 </tr>
 <tr>
-<td><strong>Measured census at REV 18</strong></td>
+<td><strong>Measured census</strong></td>
 <td><strong>15 done · 2 running · 13 pending · 0 failed, of
 30</strong></td>
 <td><code>python3 scripts/agent_extensions/wave_supervisor.py status</code></td>
@@ -570,7 +570,9 @@ refused start</strong> · <code>2</code> BLIND (queue unreadable/absent,
 <tr>
 <td>Running rows</td>
 <td><code>T036</code> (HelixQA bank run) and <code>T047</code> (§11.4.60
-eight-class export sync); note says <code>wave-6</code></td>
+eight-class export sync, note <code>wave-6</code>); <code>T036</code>’s
+note is empty — <strong>read the <code>note</code>, it is not always
+there</strong></td>
 <td>queue <code>note</code> column</td>
 </tr>
 </tbody>
@@ -589,11 +591,11 @@ run <code>seed</code> on a live queue.</strong> <code>seed()</code>
 re-derives the whole queue from <code>specs/002-*/tasks.md</code> and
 writes <strong>every</strong> row back as <code>state=pending</code>,
 <code>attempts=0</code>, <code>note=""</code>. Because
-<code>tasks.md</code> carries <strong>33 tasks and 0 <code>- [x]</code>
-lines</strong>, a re-seed would reset 15 done + 2 running rows and
-<strong>wipe the <code>note</code> column, which is the only place a
-task’s real outcome is recorded</strong>. Two further measured
-consequences:</p>
+<code>tasks.md</code> carries <strong>33 task lines and 0
+<code>- [x]</code> lines</strong>, a re-seed would reset 15 done + 2
+running rows and <strong>wipe the <code>note</code> column, which is the
+only place a task’s real outcome is recorded</strong>. The consequences
+are measured, not argued:</p>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -615,19 +617,29 @@ consequences:</p>
 <td>finished work is indistinguishable from unstarted work</td>
 </tr>
 <tr>
-<td><code>seed</code> keys on <code>T&lt;digits&gt;</code> only</td>
-<td><code>T003b</code> exists in the queue, <strong>0</strong>
-occurrences in <code>tasks.md</code></td>
-<td>the <code>T003b</code> row (done, destructive-guard verification) is
+<td><code>seed</code> keys on a single <code>T&lt;digits&gt;</code>
+token</td>
+<td>of the 33 task lines only <strong>29</strong> are single ids; the
+other <strong>4 are ID-RANGE rows</strong> — <code>T011–T019</code>,
+<code>T020–T034</code>, <code>T039–T043</code>, <code>T044–T046</code>,
+covering <strong>32 task slots</strong> — which <code>seed</code>’s
+<code>p[1:].isdigit()</code> filter rejects</td>
+<td>a re-seed writes <strong>29</strong> rows and <strong>silently drops
+32 task slots</strong></td>
+</tr>
+<tr>
+<td><code>T003b</code> is queued but absent from
+<code>tasks.md</code></td>
+<td><code>grep -c T003b …/tasks.md</code> → <strong>0</strong>; queue
+row exists and is <code>done</code></td>
+<td>the destructive-guard verification result is
 <strong>deleted</strong></td>
 </tr>
 <tr>
-<td>Two-way drift already present</td>
-<td>33 ids in <code>tasks.md</code>, 29 of them queued;
-<code>T011</code>, <code>T020</code>, <code>T039</code>,
-<code>T044</code> were <strong>never queued</strong>; <code>T003b</code>
-is <strong>queued but not in <code>tasks.md</code></strong></td>
-<td>a re-seed silently drops 4 tasks and 1 result</td>
+<td>The arithmetic confirms both</td>
+<td>queue rows = <strong>29</strong> (from <code>tasks.md</code>) +
+<strong>1</strong> (<code>T003b</code>) = <strong>30</strong></td>
+<td>—</td>
 </tr>
 </tbody>
 </table>
@@ -822,28 +834,6 @@ these look like slots and certify nothing</strong></td>
 </tr>
 </tbody>
 </table>
-<p><strong>THE ACTIVE BLOCKER — every Claude model 401s because ZERO
-slots are published.</strong> Full record:
-<code>docs/findings/claude-api-failure-root-cause.md</code> (landed as
-<code>e61cf1d9</code>). Every Claude model resolves through a
-<strong>local loopback proxy</strong>, and that proxy serves only
-<em>published</em> slots; with none published, no model selection
-reaches Anthropic at all. Re-measured live at REV 18, and this control
-is what makes the reading mechanical rather than a guess — the
-<strong>same</strong> listener answers route-by-route:</p>
-<div class="sourceCode" id="cb3"><pre
-class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ss</span> <span class="at">-ltnp</span> <span class="kw">|</span> <span class="fu">grep</span> 41977          <span class="co"># LISTEN 127.0.0.1:41977  users:((&quot;pi&quot;,pid=2070867,fd=51))</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-o</span> /dev/null <span class="at">-w</span> <span class="st">&#39;%{http_code} &#39;</span> http://127.0.0.1:41977/                     <span class="co"># 404 {&quot;error&quot;:{&quot;message&quot;:&quot;not a slot route&quot;}}</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-o</span> /dev/null <span class="at">-w</span> <span class="st">&#39;%{http_code} &#39;</span> http://127.0.0.1:41977/health                <span class="co"># 404 {&quot;error&quot;:{&quot;message&quot;:&quot;unknown slot&quot;}}</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-o</span> /dev/null <span class="at">-w</span> <span class="st">&#39;%{http_code}\n&#39;</span> http://127.0.0.1:41977/anthropic/v1/messages <span class="co"># 401 {&quot;error&quot;:{&quot;message&quot;:&quot;this route serves published slots only&quot;}}</span></span></code></pre></div>
-<p>The <code>/anthropic/v1/messages</code> route <strong>is
-registered</strong> (it answers a slot-specific refusal, not
-<code>not a slot route</code>) and refuses on
-<strong>publication</strong>, which excludes routing and excludes a
-generic authentication failure. <strong>Not</strong> an Anthropic
-outage, <strong>not</strong> billing, <strong>not</strong> model
-availability, <strong>not</strong> an expired token — each was measured
-and excluded in the finding document.</p>
 <p><strong>What actually unblocks the POOL (as distinct from Claude
 being usable).</strong> The blocker that remains is
 <strong>breadth</strong>, not reachability: 5 Claude + 2 Kimi distinct
@@ -870,10 +860,10 @@ release gate with a bar: <strong>34 tag-falsifying items in, 502
 deferred</strong>, and every deferred row carries a recorded class and
 reason rather than an omission. The classification is machine-readable
 and re-derivable:</p>
-<div class="sourceCode" id="cb4"><pre
-class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">&quot;total: </span><span class="va">$((</span> <span class="va">$(</span><span class="fu">wc</span> <span class="at">-l</span> <span class="op">&lt;</span> docs/mission/v74/v74_scope.tsv<span class="va">)</span> <span class="op">-</span> <span class="dv">1</span> <span class="va">))</span><span class="st">&quot;</span>                       <span class="co"># 536</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">awk</span> <span class="at">-F</span><span class="st">&#39;\t&#39;</span> <span class="st">&#39;NR&gt;1 &amp;&amp; $9==1&#39;</span> docs/mission/v74/v74_scope.tsv <span class="kw">|</span> <span class="fu">wc</span> <span class="at">-l</span>                        <span class="co"># 34  (bar/tag_bar)</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">awk</span> <span class="at">-F</span><span class="st">&#39;\t&#39;</span> <span class="st">&#39;NR&gt;1 &amp;&amp; $9==0{print $10}&#39;</span> docs/mission/v74/v74_scope.tsv <span class="kw">|</span> <span class="fu">sort</span> <span class="kw">|</span> <span class="fu">uniq</span> <span class="at">-c</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="at">-rn</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">&quot;total: </span><span class="va">$((</span> <span class="va">$(</span><span class="fu">wc</span> <span class="at">-l</span> <span class="op">&lt;</span> docs/mission/v74/v74_scope.tsv<span class="va">)</span> <span class="op">-</span> <span class="dv">1</span> <span class="va">))</span><span class="st">&quot;</span>                       <span class="co"># 536</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">awk</span> <span class="at">-F</span><span class="st">&#39;\t&#39;</span> <span class="st">&#39;NR&gt;1 &amp;&amp; $9==1&#39;</span> docs/mission/v74/v74_scope.tsv <span class="kw">|</span> <span class="fu">wc</span> <span class="at">-l</span>                        <span class="co"># 34  (bar/tag_bar)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">awk</span> <span class="at">-F</span><span class="st">&#39;\t&#39;</span> <span class="st">&#39;NR&gt;1 &amp;&amp; $9==0{print $10}&#39;</span> docs/mission/v74/v74_scope.tsv <span class="kw">|</span> <span class="fu">sort</span> <span class="kw">|</span> <span class="fu">uniq</span> <span class="at">-c</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="at">-rn</span></span></code></pre></div>
 <table>
 <thead>
 <tr>
@@ -1000,9 +990,10 @@ on <code>main</code> per §11.4.288</td>
 </tr>
 <tr>
 <td>Task list state</td>
-<td><strong>33 tasks, 0 checked</strong>; the queue carries 29 of them
-(see the drift table above)</td>
-<td><code>grep -c '\- \[ \]' …/tasks.md</code></td>
+<td><strong>33 task lines, 0 checked</strong> — 29 single ids (all
+queued) + 4 <strong>id-range</strong> rows the queue cannot
+represent</td>
+<td><code>grep -c '^\- \[ \] T' …/tasks.md</code></td>
 </tr>
 </tbody>
 </table>
@@ -1050,10 +1041,11 @@ the actionable reading is:</p>
 <tr>
 <td>Add claims that were <em>present</em> but never
 <strong>executed</strong> (a grep is not a measurement)</td>
-<td><code>PRESENT-UNMEASURED</code> 4 · <code>VERIFIED-STRUCTURAL</code>
-5 · <code>VERIFIED-PRESENT</code> 3 · <code>PARTIAL</code> 1 ·
-<code>PARTIAL-EVIDENCE</code> 1 · <code>UNMEASURED</code> 1</td>
-<td><strong>35 / 57 = 61 % ≈ two-thirds</strong></td>
+<td><code>VERIFIED-STRUCTURAL</code> 5 · <code>PRESENT-UNMEASURED</code>
+4 · <code>VERIFIED-PRESENT</code> 3 · <code>PARTIAL</code> 1 ·
+<code>PARTIAL-EVIDENCE</code> 1 · <code>PRESENT-PARTIAL</code> 1 ·
+<code>UNMEASURED</code> 1</td>
+<td><strong>+16 → 40 / 57 = 70 % ≈ two-thirds</strong></td>
 </tr>
 <tr>
 <td>Genuinely confirmed</td>
@@ -1132,12 +1124,14 @@ claim. The same trap applies to <code>T006</code>
 false.</p>
 <p><strong>3. My own measurement bugs — the count was 9, and this
 revision contributed the tenth.</strong> The conductor’s session tally
-was <strong>nine</strong> ad-hoc instrument defects. Six are named here
-with the evidence that survives; the seventh (#7, below) is
-<strong>mine, made while writing this document</strong>, and it is the
-most instructive of the set. The honest statement is that <strong>the
-remaining three live only in the session transcript — which is precisely
-why the count must not be trusted and the rules must be</strong>:</p>
+was <strong>nine</strong> ad-hoc instrument defects. Seven are named
+below: <strong>#1, #2 and #7 are mine from this session</strong> (#7
+made while writing this document, and the most instructive of the set),
+<strong>#4–#6 are precedents this document already carried</strong>, and
+<strong>#3 is recorded in the source it broke</strong>. The honest
+statement is that <strong>the remaining three live only in the session
+transcript — which is precisely why the count must not be trusted and
+the rules must be</strong>:</p>
 <table>
 <colgroup>
 <col style="width: 25%" />
@@ -1698,36 +1692,37 @@ one at a time.</li>
 <h2
 id="resumption-checklist-run-these-before-acting-on-anything-above">RESUMPTION
 CHECKLIST — run these before acting on anything above</h2>
-<div class="sourceCode" id="cb5"><pre
-class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /home/milosvasic/Projects/constitution</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> fetch <span class="at">--all</span> <span class="at">--prune</span>                                   <span class="co"># §11.4.37: fetch before any edit</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> HEAD..@{u}                              <span class="co"># empty = no upstream work to integrate</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> rev-parse HEAD <span class="kw">&amp;&amp;</span> <span class="fu">git</span> branch <span class="at">--show-current</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">--sort</span><span class="op">=</span>-v:refname <span class="kw">|</span> <span class="fu">head</span> <span class="at">-3</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/run_full_suite.sh <span class="at">--verify-manifest</span>          <span class="co"># must print RESULT: MANIFEST-OK</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/release.sh <span class="at">--help</span>                            <span class="co"># the supported release path and every flag</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="fu">grep</span> <span class="st">&#39;^\*\*Status:\*\*&#39;</span> docs/Issues.md <span class="kw">|</span> <span class="fu">sed</span> <span class="st">&#39;s/.*Status:\*\* *//&#39;</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="kw">|</span> <span class="fu">uniq</span> <span class="at">-c</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co"># --- REV 18: the workstream state that REV 17 did not carry ---</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/agent_extensions/wave_supervisor.py status            <span class="co"># 15 done / 2 running / 13 pending at REV 18</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/agent_extensions/wave_supervisor.py next <span class="at">-n</span> 5         <span class="co"># what a wave should launch NEXT; never hand-write a wave</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">-1</span> <span class="at">--</span> docs/mission/v77/wave_queue.tsv               <span class="co"># the queue is tracked: its history IS the audit trail</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="co"># --- REV 18: is Claude actually usable? one KEYED probe, with the untrusted-hypothesis control ---</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="co"># An UNAUTHENTICATED request returns 401 &quot;this route serves published slots only&quot; — that refusal is about the</span></span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="co"># missing credential and says NOTHING about the pool. Never diagnose from it (this document did, twice).</span></span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="va">K</span><span class="op">=</span><span class="va">$(</span><span class="ex">python3</span> <span class="at">-c</span> <span class="st">&#39;import json,os;print(json.load(open(os.path.expanduser(&quot;~/.pi/agent/models.json&quot;)))[&quot;providers&quot;][&quot;anthropic&quot;][&quot;apiKey&quot;])&#39;</span><span class="va">)</span></span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="bu">[</span> <span class="st">&quot;</span><span class="va">$K</span><span class="st">&quot;</span> <span class="ot">=</span> <span class="st">&quot;sk-ant-oat01-pi-multi-account-proxy&quot;</span> <span class="bu">]</span> <span class="kw">&amp;&amp;</span> <span class="bu">[</span> <span class="va">${</span><span class="op">#</span><span class="va">K}</span> <span class="ot">-eq</span> 35 <span class="bu">]</span> <span class="kw">||</span> <span class="bu">echo</span> <span class="st">&#39;NOT the published placeholder — stop&#39;</span>   <span class="co"># control</span></span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">--max-time</span> 40 <span class="at">-X</span> POST http://127.0.0.1:41977/anthropic/v1/messages <span class="at">-H</span> <span class="st">&quot;x-api-key: </span><span class="va">$K</span><span class="st">&quot;</span> <span class="dt">\</span></span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>     <span class="at">-H</span> <span class="st">&#39;anthropic-version: 2023-06-01&#39;</span> <span class="at">-H</span> <span class="st">&#39;content-type: application/json&#39;</span> <span class="dt">\</span></span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>     <span class="at">-d</span> <span class="st">&#39;{&quot;model&quot;:&quot;claude-haiku-4-5&quot;,&quot;max_tokens&quot;:8,&quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;reply with OK&quot;}]}&#39;</span></span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="co">#   -&gt; HTTP 200, &quot;model&quot;:&quot;claude-haiku-4-5-20251001&quot;, content &quot;OK&quot;   (measured 2026-12-07T18:32Z)</span></span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;kimi route :41977 -&gt; %s (404 = no route; Kimi is AUTHENTICATED BUT UNPROVISIONED)\n&#39;</span> <span class="dt">\</span></span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;</span><span class="va">$(</span><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-o</span> /dev/null <span class="at">-w</span> <span class="st">&#39;%{http_code}&#39;</span> <span class="at">--max-time</span> 4 http://127.0.0.1:41977/kimi/v1/messages<span class="va">)</span><span class="st">&quot;</span></span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="co"># --- REV 18: pool state (metadata only; never print a secret, §11.4.10) ---</span></span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="va">out</span><span class="op">=</span><span class="va">$(</span><span class="ex">node</span> scripts/agent_extensions/pi-msub/cli.ts slots <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span><span class="va">)</span><span class="kw">;</span> <span class="va">rc</span><span class="op">=</span><span class="va">$?</span><span class="kw">;</span> <span class="bu">printf</span> <span class="st">&#39;rc=%s\n%s\n&#39;</span> <span class="st">&quot;</span><span class="va">$rc</span><span class="st">&quot;</span> <span class="st">&quot;</span><span class="va">$out</span><span class="st">&quot;</span>   <span class="co"># rc=2 BLIND at REV 18</span></span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="fu">ls</span> <span class="at">-la</span> ~/.pi/agent/msub-slots/                            <span class="co"># 0775 + {type,access,refresh,expires} = capture never ran</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /home/milosvasic/Projects/constitution</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> fetch <span class="at">--all</span> <span class="at">--prune</span>                                   <span class="co"># §11.4.37: fetch before any edit</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> HEAD..@{u}                              <span class="co"># empty = no upstream work to integrate</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> rev-parse HEAD <span class="kw">&amp;&amp;</span> <span class="fu">git</span> branch <span class="at">--show-current</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">--sort</span><span class="op">=</span>-v:refname <span class="kw">|</span> <span class="fu">head</span> <span class="at">-3</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/run_full_suite.sh <span class="at">--verify-manifest</span>          <span class="co"># must print RESULT: MANIFEST-OK</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/release.sh <span class="at">--help</span>                            <span class="co"># the supported release path and every flag</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="fu">grep</span> <span class="st">&#39;^\*\*Status:\*\*&#39;</span> docs/Issues.md <span class="kw">|</span> <span class="fu">sed</span> <span class="st">&#39;s/.*Status:\*\* *//&#39;</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="kw">|</span> <span class="fu">uniq</span> <span class="at">-c</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># --- the workstream state REV 17 did not carry ---</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/agent_extensions/wave_supervisor.py status            <span class="co"># 15 done / 2 running / 13 pending when measured</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/agent_extensions/wave_supervisor.py next <span class="at">-n</span> 5         <span class="co"># what a wave should launch NEXT; never hand-write a wave</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">-1</span> <span class="at">--</span> docs/mission/v77/wave_queue.tsv               <span class="co"># the queue is tracked: its history IS the audit trail</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co"># --- is Claude actually usable? one KEYED probe, with the untrusted-hypothesis control ---</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co"># An UNAUTHENTICATED request returns 401 &quot;this route serves published slots only&quot; — that refusal is about the</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="co"># missing credential and says NOTHING about the pool. Never diagnose from it — the finding document did, and</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="co"># the first draft of this very section did, an hour after reading that correction.</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="va">K</span><span class="op">=</span><span class="va">$(</span><span class="ex">python3</span> <span class="at">-c</span> <span class="st">&#39;import json,os;print(json.load(open(os.path.expanduser(&quot;~/.pi/agent/models.json&quot;)))[&quot;providers&quot;][&quot;anthropic&quot;][&quot;apiKey&quot;])&#39;</span><span class="va">)</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="bu">[</span> <span class="st">&quot;</span><span class="va">$K</span><span class="st">&quot;</span> <span class="ot">=</span> <span class="st">&quot;sk-ant-oat01-pi-multi-account-proxy&quot;</span> <span class="bu">]</span> <span class="kw">&amp;&amp;</span> <span class="bu">[</span> <span class="va">${</span><span class="op">#</span><span class="va">K}</span> <span class="ot">-eq</span> 35 <span class="bu">]</span> <span class="kw">||</span> <span class="bu">echo</span> <span class="st">&#39;NOT the published placeholder — stop&#39;</span>   <span class="co"># control</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">--max-time</span> 40 <span class="at">-X</span> POST http://127.0.0.1:41977/anthropic/v1/messages <span class="at">-H</span> <span class="st">&quot;x-api-key: </span><span class="va">$K</span><span class="st">&quot;</span> <span class="dt">\</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>     <span class="at">-H</span> <span class="st">&#39;anthropic-version: 2023-06-01&#39;</span> <span class="at">-H</span> <span class="st">&#39;content-type: application/json&#39;</span> <span class="dt">\</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>     <span class="at">-d</span> <span class="st">&#39;{&quot;model&quot;:&quot;claude-haiku-4-5&quot;,&quot;max_tokens&quot;:8,&quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;reply with OK&quot;}]}&#39;</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="co">#   -&gt; HTTP 200, &quot;model&quot;:&quot;claude-haiku-4-5-20251001&quot;, content &quot;OK&quot;   (measured 2026-12-07T18:32Z)</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;kimi route :41977 -&gt; %s (404 = no route; Kimi is AUTHENTICATED BUT UNPROVISIONED)\n&#39;</span> <span class="dt">\</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;</span><span class="va">$(</span><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-o</span> /dev/null <span class="at">-w</span> <span class="st">&#39;%{http_code}&#39;</span> <span class="at">--max-time</span> 4 http://127.0.0.1:41977/kimi/v1/messages<span class="va">)</span><span class="st">&quot;</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="co"># --- pool state (metadata only; never print a secret, §11.4.10) ---</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="va">out</span><span class="op">=</span><span class="va">$(</span><span class="ex">node</span> scripts/agent_extensions/pi-msub/cli.ts slots <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span><span class="va">)</span><span class="kw">;</span> <span class="va">rc</span><span class="op">=</span><span class="va">$?</span><span class="kw">;</span> <span class="bu">printf</span> <span class="st">&#39;rc=%s\n%s\n&#39;</span> <span class="st">&quot;</span><span class="va">$rc</span><span class="st">&quot;</span> <span class="st">&quot;</span><span class="va">$out</span><span class="st">&quot;</span>   <span class="co"># rc=2 BLIND when measured</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="fu">ls</span> <span class="at">-la</span> ~/.pi/agent/msub-slots/                            <span class="co"># 0775 + {type,access,refresh,expires} = capture never ran</span></span></code></pre></div>
 <p><strong>Do not run <code>seed</code>.</strong> It rebuilds
 <code>wave_queue.tsv</code> from <code>tasks.md</code> with every row
 <code>pending</code> and every <code>note</code> blank — it would erase

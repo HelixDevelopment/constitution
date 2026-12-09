@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 19 |
+| Revision | 21 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-07T18:30:30Z |
+| Last modified | 2026-12-07T18:32:40Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -173,7 +173,7 @@ A=$(sha256sum docs/mission/v77/wave_queue.tsv | cut -c1-16); echo "before=$B aft
 `seed()` re-derives the whole queue from `specs/002-*/tasks.md` and writes **every** row back as
 `state=pending`, `attempts=0`, `note=""`. Because `tasks.md` carries **33 task lines and 0 `- [x]` lines**, a
 re-seed would reset 15 done + 2 running rows and **wipe the `note` column, which is the only place a
-task's real outcome is recorded**. Two further measured consequences:
+task's real outcome is recorded**. The consequences are measured, not argued:
 
 | Defect | Measured | Consequence of a re-seed |
 | --- | --- | --- |
@@ -560,7 +560,8 @@ git log --oneline -1 -- docs/mission/v77/wave_queue.tsv               # the queu
 
 # --- is Claude actually usable? one KEYED probe, with the untrusted-hypothesis control ---
 # An UNAUTHENTICATED request returns 401 "this route serves published slots only" — that refusal is about the
-# missing credential and says NOTHING about the pool. Never diagnose from it (this document did, twice).
+# missing credential and says NOTHING about the pool. Never diagnose from it — the finding document did, and
+# the first draft of this very section did, an hour after reading that correction.
 K=$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.pi/agent/models.json")))["providers"]["anthropic"]["apiKey"])')
 [ "$K" = "sk-ant-oat01-pi-multi-account-proxy" ] && [ ${#K} -eq 35 ] || echo 'NOT the published placeholder — stop'   # control
 curl -s --max-time 40 -X POST http://127.0.0.1:41977/anthropic/v1/messages -H "x-api-key: $K" \
