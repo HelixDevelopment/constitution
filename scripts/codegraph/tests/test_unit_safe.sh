@@ -22,8 +22,8 @@
 #             independent df of the same target (review I3-1)
 # U65         the preflight's df read names the target path itself (stub df logs its argument; review I3-4,
 #             reviewer mutant N3b: df on $HOME passed U64 because HOME and the target share a filesystem)
-# U47-U63     consumer-data MemAvailable floor (limits file key min_mem_avail_gib = the only mechanism that can LOWER it;
-#             env CG_SAFE_MIN_MEM_AVAIL_KB may only RAISE it; lower bound 16 GiB = 2 x heap floor; strict decimal
+# U47-U63     operator overrides of the COMPUTED MemAvailable floor (limits file key min_mem_avail_gib may raise it, or lower it
+#             only with operator_decision; env CG_SAFE_MIN_MEM_AVAIL_KB may only RAISE it; lower bound = need_heap + native; strict decimal
 #             grammar; regular-file/size/duplicate/nested/empty refusals; sanitised echo; byte-identical default output;
 #             real live-writer refusal). They run against a COPY of the tooling whose /proc/meminfo read is redirected
 #             and with a stub `df`, so the memory dimension is isolated and the result does not depend on the host's
@@ -119,15 +119,19 @@ spawn_cg_identity() {
 HERM_DIR="$(t_workdir herm)"; mkdir -p "$HERM_DIR/tool" "$HERM_DIR/bin"
 cp -r "$CG_DIR"/. "$HERM_DIR/tool/"; rm -rf "${HERM_DIR:?}/tool/__pycache__"
 mkdir -p "$HERM_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$HERM_DIR/lib/"   # codegraph_safe.sh sources ../lib/host_capacity.sh
-sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$HERM_DIR/tool/codegraph_safe.sh"
+sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e 's#/proc/pressure/memory#${CG_FAKE_PSI:-/proc/pressure/memory}#g' "$HERM_DIR/tool/codegraph_safe.sh"
 # The stub answers ONLY the invocation the real code makes (`df -B1 --output=avail <existing path>`) and
 # refuses anything else (review I3-1: an argument-blind stub let a broken real df call pass unseen).
 printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL:-999999999999}"\n' > "$HERM_DIR/bin/df"; chmod +x "$HERM_DIR/bin/df"
 printf 'MemTotal: 67108864 kB\nMemAvailable: 50331648 kB\n' > "$HERM_DIR/meminfo"
+# memory pressure (PSI) is faked too: zero pressure, so a busy host never decides a routing case
+printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$HERM_DIR/psi"
 # control (§11.4.273): every /proc/meminfo read of the real tool is redirected in the copy, and the
 # stub df answers; a copy that still read the host would make the hermetic claim false.
 if [ "$(grep -c 'CG_FAKE_MEMINFO' "$HERM_DIR/tool/codegraph_safe.sh")" != "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" ] \
    || [ "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" -lt 1 ] \
+   || [ "$(grep -c 'CG_FAKE_PSI' "$HERM_DIR/tool/codegraph_safe.sh")" != "$(grep -c '/proc/pressure/memory' "$CG_DIR/codegraph_safe.sh")" ] \
+   || [ "$(grep -c '/proc/pressure/memory' "$CG_DIR/codegraph_safe.sh")" -lt 1 ] \
    || [ "$(CG_FAKE_DF_AVAIL=123 "$HERM_DIR/bin/df" -B1 --output=avail . | tail -n 1)" != 123 ] \
    || "$HERM_DIR/bin/df" -B1 --output=pcent . >/dev/null 2>&1; then
     t_bad HERMETIC "hermetic copy redirects every /proc/meminfo read and the stub df answers" \
@@ -135,7 +139,7 @@ if [ "$(grep -c 'CG_FAKE_MEMINFO' "$HERM_DIR/tool/codegraph_safe.sh")" != "$(gre
 fi
 SAFE_REAL="$SAFE"; PATH_REAL="$PATH"
 SAFE="$HERM_DIR/tool/codegraph_safe.sh"
-export PATH="$HERM_DIR/bin:$PATH" CG_FAKE_MEMINFO="$HERM_DIR/meminfo"
+export PATH="$HERM_DIR/bin:$PATH" CG_FAKE_MEMINFO="$HERM_DIR/meminfo" CG_FAKE_PSI="$HERM_DIR/psi"
 
 # ------------------------------------------------------------------- cases --
 if t_want U01; then setup u01; export STUB_PATCH_RC=2
@@ -328,7 +332,10 @@ if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
     # The claim is unchanged and still discriminating: a NON-detached launch would block for the full 12 s.
     t0=$(date +%s%3N); run_safe init; r1=$RC; dt=$(( $(date +%s%3N) - t0 ))
     pidf="$(ls "$P"/.codegraph/index_runs/run_*.pids 2>/dev/null | head -1)"
-    i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
+    # wait for the detached run to FINISH (its .result record), not for the lock to vanish: on a loaded host the stub
+    # may not have created the lock yet, so a lock-absent check returned at once and 'verify' met a live init
+    # (measured: 5 of 5 runs on the unchanged baseline at load ~70). Bounded at 180 s.
+    i=0; until ls "$P"/.codegraph/index_runs/run_*.result >/dev/null 2>&1 || [ "$i" -ge 1800 ]; do sleep 0.1; i=$((i + 1)); done
     run_safe verify; r2=$RC
     [ "$r1" -eq 0 ] && [ "$dt" -lt $((STUB_SLEEP_MS / 2)) ] && [ -n "$pidf" ] && [ "$r2" -eq 0 ]
     t_check U23 "detached launch returns at once with a pids record; later 'verify' PASSes" $? "r1=$r1 dt_ms=$dt pidf=$pidf r2=$r2 out=$(printf '%s' "$OUT" | tail -3 | tr '\n' ' ')"
@@ -496,7 +503,7 @@ if t_want U34; then setup u34; export STUB_PATCH_RC=0
     run_safe --bulk verify; r3=$RC
     [ "$r1" -eq 0 ] && calls_has '^runner sync' && ! calls_has '^stock sync' && [ "$sup" -eq 0 ] \
         && [ "$r2" -eq 2 ] && [ "$r3" -eq 2 ]
-    t_check U34 "--bulk forces the supervised patched path for sync on a healthy DB (0 pending); rejected (2) on read ops" $? "r1=$r1 r2=$r2 r3=$r3 supervised=$((1-sup)) calls=$(tr '\n' ';' < "$STUB_CALL_LOG")"
+    t_check U34 "--bulk forces the supervised patched path for sync on a healthy DB (0 pending); rejected (2) on read ops" $? "r1=$r1 r2=$r2 r3=$r3 supervised=$((1-sup)) calls=$(tr '\n' ';' < "$STUB_CALL_LOG") out=$(printf '%s' "$OUT" | tail -n 2 | tr '\n' ' ' | cut -c1-300) idx=$(tail -n 4 "$P"/.codegraph/index_runs/index_*.log 2>/dev/null | tr '\n' ' ' | cut -c1-400)"
 fi
 
 if t_want U35; then setup u35; export STUB_PATCH_RC=0
@@ -650,8 +657,8 @@ fi
 if t_want U45; then setup u45
     OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
     hm="$(printf '%s\n' "$OUT" | sed -n 's/^heap_mb=\([0-9]*\)$/\1/p')"
-    # 10 GiB avail also fails the separate 32 GiB preflight memory floor —
-    # heap_mb is still computed+printed unconditionally, floored at 8192.
+    # 10 GiB avail also fails the separate computed preflight memory floor —
+    # heap_mb is still computed+printed unconditionally, floored at need_heap (8192 on a host of 32 GiB or more).
     [ "$hm" = "8192" ]
     t_check U45 "heap_mb floors at 8192 MiB when half-of-available would go lower (never below stock-plus-headroom)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"
 fi
@@ -670,12 +677,14 @@ if t_want U46; then setup u46
     # 2026-12-09 (host-adaptive heap floor): the heap floor is now DERIVED (25% of MemTotal, 2560 MiB on a 10 GiB
     # host), so it can never exceed the 60% cap any more; the cap is still proven real by an availability (20 GiB,
     # half = 10240 MiB) above what the 10 GiB total allows: the final heap is clamped DOWN to 6144.
+    # 2026-12-09 (computed memory model, review r1 round 2): the ceiling is cap - native (the default native of the
+    # workload, 25% of need_heap = 640 MiB, must fit beside the heap): 6144 - 640 = 5504 MiB.
     OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((20 * 1048576)) CG_SAFE_TEST_MEMTOTAL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
     hm="$(printf '%s\n' "$OUT" | sed -n 's/^heap_mb=\([0-9]*\)$/\1/p')"
     hc="$(printf '%s\n' "$OUT" | sed -n 's/^heap_cap_mb=\([0-9]*\)$/\1/p')"
     hf="$(printf '%s\n' "$OUT" | sed -n 's/^heap_floor_mb=\([0-9]*\)$/\1/p')"
-    [ "$hc" = "6144" ] && [ "$hm" = "6144" ] && [ "$hf" = "2560" ]
-    t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal ceiling (6144 MiB on a 10 GiB host); heap floor derived 2560 MiB, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc heap_floor_mb=$hf out=$(printf '%s' "$OUT" | tr '\n' ' ')"
+    [ "$hc" = "6144" ] && [ "$hm" = "5504" ] && [ "$hf" = "2560" ]
+    t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal cap minus native (6144 - 640 = 5504 MiB on a 10 GiB host); heap floor derived 2560 MiB, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc heap_floor_mb=$hf out=$(printf '%s' "$OUT" | tr '\n' ' ')"
 fi
 
 # end of the hermetic host view: U47-U63 manage their own redirected copy (rich_setup) and the
@@ -693,16 +702,18 @@ rich_setup() {
     RICH_DIR="$(t_workdir rich)"; mkdir -p "$RICH_DIR/tool" "$RICH_DIR/bin"
     cp -r "$CG_DIR"/. "$RICH_DIR/tool/"; rm -rf "$RICH_DIR/tool/__pycache__"
     mkdir -p "$RICH_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$RICH_DIR/lib/"
-    sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$RICH_DIR/tool/codegraph_safe.sh"
+    sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e 's#/proc/pressure/memory#${CG_FAKE_PSI:-/proc/pressure/memory}#g' "$RICH_DIR/tool/codegraph_safe.sh"
+    printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$RICH_DIR/psi_zero"
     # CG_FAKE_DF_LOG (U65, review I3-4): when set, the stub appends the path it was asked about, so a case can
     # assert the preflight measured the TARGET and not some other existing path (reviewer mutant N3b: df on $HOME)
     printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\n[ -z "${CG_FAKE_DF_LOG:-}" ] || printf "%%s\\n" "$3" >> "$CG_FAKE_DF_LOG"\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL_V:-999999999999}"\n' > "$RICH_DIR/bin/df"; chmod +x "$RICH_DIR/bin/df"
-    [ "$(grep -c 'CG_FAKE_MEMINFO' "$RICH_DIR/tool/codegraph_safe.sh")" = "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" ]
+    [ "$(grep -c 'CG_FAKE_MEMINFO' "$RICH_DIR/tool/codegraph_safe.sh")" = "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" ] \
+        && [ "$(grep -c 'CG_FAKE_PSI' "$RICH_DIR/tool/codegraph_safe.sh")" = "$(grep -c '/proc/pressure/memory' "$CG_DIR/codegraph_safe.sh")" ]
 }
 rich_pf() {
     local kb="$1"; shift
     printf 'MemTotal: 67108864 kB\nMemAvailable: %s kB\n' "$kb" > "$W/meminfo"
-    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" \
+    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_FAKE_PSI="$RICH_DIR/psi_zero" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" \
         bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1)"; RC=$?
 }
 pf_val() { printf '%s\n' "$OUT" | sed -n "s/^$1=\(.*\)$/\1/p"; }
@@ -718,20 +729,20 @@ lim() { printf '%s' "$2" > "$W/$1"; printf '%s' "$W/$1"; }   # lim <name> <conte
 s200() { printf '%s' "$1" | cut -c1-200; }   # the tool echoes a path through san (cut -c1-200): compare against that, so a deep TMPDIR cannot falsely fail a case
 
 if t_want U47; then setup u47; rich_setup
-    rich_pf $((31 * GK))
+    rich_pf 17616075   # 64 GiB host, unmeasured: computed floor = 2 x (native 2 GiB + reserve 6710886 kB) = 17616076 kB
     n="$(printf '%s\n' "$OUT" | grep -cE '^(min_mem_avail_source=|.*\(floor:)')"
-    has_line "mem_avail_kb=$((31 * GK))" && has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && [ "$n" -eq 0 ] && [ "$RC" -eq 6 ]
-    t_check U47 "no knob: output is the pre-knob output (floor 32 GiB, exact FAIL line, NO source line, NO floor suffix, exit 6)" $? "rc=$RC n=$n out=$(printf '%s' "$OUT" | grep -E 'mem|floor' | tr '\n' ' ')"
+    has_line "mem_avail_kb=17616075" && has_line "min_mem_avail_kb=17616076" && has_line "PREFLIGHT FAIL memory: MemAvailable 17616075 kB < 17616076 kB (computed: 2 x (native 2097152 + reserve 6710886 kB))" && [ "$n" -eq 0 ] && [ "$RC" -eq 6 ]
+    t_check U47 "no knob, 64 GiB host: computed floor 17616076 kB, exact FAIL line naming every term (one unit: kB), NO source line, NO floor suffix, exit 6" $? "rc=$RC n=$n out=$(printf '%s' "$OUT" | grep -E 'mem|floor' | tr '\n' ' ')"
 fi
 if t_want U48; then setup u48; rich_setup
-    rich_pf $((32 * GK))
-    [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS' && ! has_txt 'PREFLIGHT FAIL memory' && heap_ok $((32 * GK))
+    rich_pf 17616076
+    [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS' && ! has_txt 'PREFLIGHT FAIL memory' && heap_ok 17616076
     r1=$?
     # control: the redirected copy reads the REAL /proc/meminfo when CG_FAKE_MEMINFO is unset
     real="$(sed -n 's/^MemAvailable:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
     o2="$(env -u CG_FAKE_MEMINFO PATH="$RICH_DIR/bin:$PATH" bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1 | sed -n 's/^mem_avail_kb=//p')"
     d=$((real - o2)); [ "$d" -lt 0 ] && d=$((-d)); [ "$d" -lt $((GK / 2)) ]; r2=$?
-    t_check U48 "golden-TRUE: MemAvailable == default floor (32 GiB) PASSes with heap <= half of available; redirected copy still reads the real meminfo (control)" $((r1 + r2)) "r1=$r1 r2=$r2 real=$real copy=$o2"
+    t_check U48 "golden-TRUE: MemAvailable == computed floor (17616076 kB) PASSes with heap <= half of available; redirected copy still reads the real meminfo (control)" $((r1 + r2)) "r1=$r1 r2=$r2 real=$real copy=$o2"
 fi
 if t_want U49; then setup u49; rich_setup
     f="$(lim l.yaml $'# consumer data\nmin_mem_avail_gib: 20\nother: 1\n')"
@@ -750,10 +761,10 @@ if t_want U50; then setup u50; rich_setup
     r1=$?
     rich_pf $((24 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))
     [ "$RC" -eq 0 ]; r2=$?
-    rich_pf $((39 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((40 * GK))     # no file: env raises the 32 GiB default
+    rich_pf $((39 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((40 * GK))     # no file: env raises the computed floor
     has_txt '< 40 GiB (floor: env CG_SAFE_MIN_MEM_AVAIL_KB)' && [ "$RC" -eq 6 ]; r3=$?
-    rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((32 * GK))     # env == default: accepted, source stays `default` (not relabelled env)
-    [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS' && has_line 'min_mem_avail_source=default' && ! has_txt 'min_mem_avail_source=env'; r4=$?
+    rich_pf 17616076 CG_SAFE_MIN_MEM_AVAIL_KB=17616076     # env == computed floor: accepted, source stays `computed` (not relabelled env)
+    [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS' && has_line 'min_mem_avail_source=computed' && ! has_txt 'min_mem_avail_source=env'; r4=$?
     rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((20 * GK))   # env == file value: source stays the FILE
     [ "$RC" -eq 0 ] && has_line "min_mem_avail_source=$(s200 "$f") min_mem_avail_gib" && ! has_txt 'min_mem_avail_source=env'; r5=$?
     t_check U50 "env RAISES the floor (24 GiB over a 20 GiB file; 40 GiB over the default); env == base accepted and the source line is NOT relabelled env" $((r1 + r2 + r3 + r4 + r5)) "r=$r1$r2$r3$r4$r5 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-200)"
@@ -764,11 +775,11 @@ if t_want U51; then setup u51; rich_setup
         rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$kb
         { [ "$RC" -ne 0 ] && refused && has_txt 'may only RAISE'; } || { bad=1; why="$why [file20 env=$kb rc=$RC]"; }
     done
-    for kb in $((20 * GK)) $((31 * GK)) 08388608; do                # no file: lowering below the 32 GiB default
+    for kb in $((16 * GK)) 17616075 08388608; do                    # no file: lowering below the computed floor (17616076 kB)
         rich_pf $((64 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$kb
         { refused && has_txt 'may only RAISE'; } || { bad=1; why="$why [nofile env=$kb rc=$RC]"; }
     done
-    t_check U51 "env may NEVER lower the floor (below a file value or below the default): refused loudly, nothing runs" $bad "$why"
+    t_check U51 "env may NEVER lower the floor (below a file value or below the computed floor): refused loudly, nothing runs" $bad "$why"
 fi
 if t_want U52; then setup u52; rich_setup
     bad=0; why=""
@@ -785,35 +796,39 @@ if t_want U52; then setup u52; rich_setup
     t_check U52 "non-decimal / empty / signed / float / hex / over-long values (env kB and file GiB, incl. 2^44+5 overflow) are REFUSED, no shell noise, no writer side effects" $bad "$why"
 fi
 if t_want U53; then setup u53; rich_setup
-    f="$(lim a.yaml $'min_mem_avail_gib: 010\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
-    refused && has_txt 'floor 10485760 kB' && ! has_txt '8388608'; r1=$?                         # 010 = 10 (base 10), NOT octal 8
-    f="$(lim b.yaml $'min_mem_avail_gib: 09\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
-    refused && has_txt 'floor 9437184 kB'; r2=$?                                                  # 09 refused cleanly (below bound), no octal error
+    # 010 with a recorded decision: decimal 10 GiB == the 10 GiB lower bound (need_heap 8 + native 2) -> accepted;
+    # octal 010 = 8 GiB would be below the lower bound and refused, so acceptance proves base 10.
+    f="$(lim a.yaml $'min_mem_avail_gib: 010\noperator_decision: OD-test\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=10485760" && no_shell_noise; r1=$?
+    f="$(lim b.yaml $'min_mem_avail_gib: 09\noperator_decision: OD-test\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    refused && has_txt 'floor 9437184 kB' && no_shell_noise; r2=$?                                # 09 refused cleanly (below bound), no octal error
     f="$(lim c.yaml $'min_mem_avail_gib: 0020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
     [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; r3=$?
     f="$(lim d.yaml $'min_mem_avail_gib: 020\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"
     has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ]; r4=$?
-    rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=033554432                                       # env leading zero: decimal 33554432 == default -> accepted
+    rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=033554432                                       # env leading zero: decimal 33554432 (32 GiB) raises the computed floor -> accepted
     [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((32 * GK))" && no_shell_noise; r5=$?
-    rich_pf $((64 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=08388608                                        # decimal 8388608 < default: refused as lowering, no octal arithmetic error
-    refused && has_txt '8388608 kB'; r6=$?
+    rich_pf $((64 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=08388608                                        # decimal 8388608 < computed floor: refused as lowering, no octal arithmetic error
+    refused && has_txt 'CG_SAFE_MIN_MEM_AVAIL_KB=8388608 kB would LOWER' && no_shell_noise; r6=$?
     t_check U53 "leading zeros are DECIMAL (010=10, 020=20, 0020=20, 09 refused cleanly, env 033554432==32 GiB, env 08388608 refused) - no octal, no arithmetic error, no writer fall-through" $((r1+r2+r3+r4+r5+r6)) "r=$r1$r2$r3$r4$r5$r6 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-200)"
 fi
 if t_want U54; then setup u54; rich_setup
     bad=0; why=""
-    for g in 16 20 32; do      # heap invariant: whenever the floor lets a run PASS, heap_mb <= MemAvailable/2 and >= the heap floor
+    for g in 20 32; do         # heap invariant: whenever a raised floor lets a run PASS, heap_mb <= MemAvailable/2 and >= the heap floor
         f="$(lim h$g.yaml "min_mem_avail_gib: $g"$'\n')"; rich_pf $((g * GK)) CG_SAFE_LIMITS_FILE="$f"
         { [ "$RC" -eq 0 ] && heap_ok $((g * GK)); } || { bad=1; why="$why [floor=$g rc=$RC heap=$(pf_val heap_mb)]"; }
     done
-    for g in 15 8 4 1 0; do    # below 2 x heap floor (16 GiB): refused even when the host has plenty
-        f="$(lim b$g.yaml "min_mem_avail_gib: $g"$'\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    f="$(lim w16.yaml $'min_mem_avail_gib: 16\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"   # below the computed floor, no decision
+    { refused && has_txt 'would LOWER the computed floor'; } || { bad=1; why="$why [floor=16 no-decision rc=$RC]"; }
+    for g in 9 4 1 0; do       # below need_heap + native (8 + 2 = 10 GiB): refused even WITH a recorded operator decision
+        f="$(lim b$g.yaml "min_mem_avail_gib: $g"$'\noperator_decision: OD-test\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
         { refused && has_txt 'lower bound'; } || { bad=1; why="$why [floor=$g rc=$RC]"; }
     done
-    f="$(lim r.yaml $'min_mem_avail_gib: 4\n')"; rich_pf $((5 * GK)) CG_SAFE_LIMITS_FILE="$f"   # the reviewer's S3 case: floor 4, available 5 -> must NOT PASS
+    f="$(lim r.yaml $'min_mem_avail_gib: 4\noperator_decision: OD-test\n')"; rich_pf $((5 * GK)) CG_SAFE_LIMITS_FILE="$f"   # the reviewer's S3 case: floor 4, available 5 -> must NOT PASS
     { [ "$RC" -ne 0 ] && ! has_txt 'PREFLIGHT PASS'; } || { bad=1; why="$why [S3 floor4/avail5 passed]"; }
     f="$(lim m.yaml $'min_mem_avail_gib: 9999\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"  # huge but legal floor: plain refusal at the memory check, no overflow
     { has_txt '< 9999 GiB' && [ "$RC" -eq 6 ] && no_shell_noise; } || { bad=1; why="$why [floor9999 rc=$RC]"; }
-    t_check U54 "lower bound = 16 GiB (2 x heap floor): floors 16/20/32 PASS with heap_mb <= MemAvailable/2; 15/8/4/1/0 refused; floor 4 + 5 GiB never PASSes; 9999 GiB handled" $bad "$why"
+    t_check U54 "64 GiB host: raised floors 20/32 PASS with heap_mb <= MemAvailable/2; 16 without a decision refused; lower bound = need_heap + native (10 GiB): 9/4/1/0 refused even with a decision; floor 4 + 5 GiB never PASSes; 9999 GiB handled" $bad "$why"
 fi
 if t_want U55; then setup u55; rich_setup
     f="$(lim d1.yaml $'min_mem_avail_gib: 8\nmin_mem_avail_gib: 64\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
@@ -863,13 +878,13 @@ if t_want U57; then setup u57; rich_setup
     bad=0; why=""
     printf 'min_mem_avail_gib: 20 # consumer\r\nother: 1\r\n' > "$W/crlf.yaml"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/crlf.yaml"
     { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [crlf+comment rc=$RC]"; }
-    printf '# min_mem_avail_gib: 20\nsingle_writer: true\n' > "$W/comm.yaml"; rich_pf $((31 * GK)) CG_SAFE_LIMITS_FILE="$W/comm.yaml"
-    { has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && ! has_txt 'min_mem_avail_source'; } || { bad=1; why="$why [commented-out honoured]"; }
-    printf 'single_writer: true\n' > "$W/nokey.yaml"; rich_pf $((31 * GK)) CG_SAFE_LIMITS_FILE="$W/nokey.yaml"
-    { has_line "min_mem_avail_kb=$((32 * GK))" && ! has_txt 'min_mem_avail_source' && [ "$RC" -eq 6 ]; } || { bad=1; why="$why [nokey rc=$RC]"; }
+    printf '# min_mem_avail_gib: 20\nsingle_writer: true\n' > "$W/comm.yaml"; rich_pf 17616075 CG_SAFE_LIMITS_FILE="$W/comm.yaml"
+    { has_line "min_mem_avail_kb=17616076" && has_line "PREFLIGHT FAIL memory: MemAvailable 17616075 kB < 17616076 kB (computed: 2 x (native 2097152 + reserve 6710886 kB))" && ! has_txt 'min_mem_avail_source'; } || { bad=1; why="$why [commented-out honoured]"; }
+    printf 'single_writer: true\n' > "$W/nokey.yaml"; rich_pf 17616075 CG_SAFE_LIMITS_FILE="$W/nokey.yaml"
+    { has_line "min_mem_avail_kb=17616076" && ! has_txt 'min_mem_avail_source' && [ "$RC" -eq 6 ]; } || { bad=1; why="$why [nokey rc=$RC]"; }
     ln -s "$W/crlf.yaml" "$W/link.yaml"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/link.yaml"
     { [ "$RC" -eq 0 ]; } || { bad=1; why="$why [symlink-to-regular rc=$RC]"; }
-    t_check U57 "accepted forms: CRLF + trailing comment, symlink to a regular file; a commented-out key is NOT honoured; a file without the key leaves the default (no source line)" $bad "$why"
+    t_check U57 "accepted forms: CRLF + trailing comment, symlink to a regular file; a commented-out key is NOT honoured; a file without the key leaves the computed floor (no source line)" $bad "$why"
 fi
 if t_want U58; then setup u58; rich_setup
     bad=0; why=""
@@ -906,14 +921,14 @@ fi
 if t_want U60; then setup u60; rich_setup; export STUB_PATCH_RC=0
     lw() {   # lw <extra env...> : real `init` through the redirected copy; OUT/RC
         printf 'MemTotal: 67108864 kB\nMemAvailable: %s kB\n' $((64 * GK)) > "$W/meminfo"
-        OUT="$(env PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" --poll-s 1 --watch-interval 1 --tripwire-interval 1 --wait init 2>&1)"; RC=$?
+        OUT="$(env PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_FAKE_PSI="$RICH_DIR/psi_zero" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" --poll-s 1 --watch-interval 1 --tripwire-interval 1 --wait init 2>&1)"; RC=$?
     }
     lw; ctl=$RC; ctlout="$OUT"                                       # control: no live writer, rich host -> NOT refused by the guard and NOT by preflight
     rm -f "$P/.codegraph/codegraph.lock"; : > "$STUB_CALL_LOG"
     mkdir -p "$P/.codegraph"; spawn_cg_identity; echo "$LIVE" > "$P/.codegraph/codegraph.lock"
-    lw; a=$RC; lw CG_SAFE_LIMITS_FILE="$(lim lim16.yaml $'min_mem_avail_gib: 16\n')"; b=$RC
+    lw; a=$RC; lw CG_SAFE_LIMITS_FILE="$(lim lim20.yaml $'min_mem_avail_gib: 20\n')"; b=$RC
     [ "$ctl" -ne 3 ] && [ "$ctl" -ne 6 ] && [ "$a" -eq 3 ] && [ "$b" -eq 3 ] && no_bulk_calls && [ "$(t_pid_state "$LIVE")" != "-" ]
-    t_check U60 "REAL live writer (lock holder with codegraph identity): init refused with exit 3 both with the default floor and with the lowered floor; control without a writer is neither 3 nor 6" $? "ctl=$ctl a=$a b=$b ctlout=$(printf '%s' "$ctlout" | tail -2 | tr '\n' ' ')"
+    t_check U60 "REAL live writer (lock holder with codegraph identity): init refused with exit 3 both with the computed floor and with a limits-file floor; control without a writer is neither 3 nor 6" $? "ctl=$ctl a=$a b=$b ctlout=$(printf '%s' "$ctlout" | tail -2 | tr '\n' ' ')"
     t_kill_codegraph_pid "$LIVE"
 fi
 if t_want U61; then setup u61; rich_setup
@@ -934,8 +949,8 @@ if t_want U62; then setup u62; rich_setup
     { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [prefix-key-first rc=$RC]"; }
     f="$(lim z.yaml $'min_mem_avail_gib: 00020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"                    # zero-padded beyond 4 chars: 5 chars but decimal 20
     { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [00020 rc=$RC]"; }
-    f="$(lim z2.yaml $'min_mem_avail_gib: 0000000\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"                 # all zeros = 0 < bound: refused cleanly
-    { refused && has_txt 'lower bound'; } || { bad=1; why="$why [zeros rc=$RC]"; }
+    f="$(lim z2.yaml $'min_mem_avail_gib: 0000000\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"                 # all zeros = 0 < computed floor, no decision: refused cleanly
+    { refused && has_txt 'would LOWER the computed floor'; } || { bad=1; why="$why [zeros rc=$RC]"; }
     t_check U62 "prefix keys (min_mem_avail_gib_x) are not duplicates of the real key; zero-padded values longer than 4 chars are decimal (00020 = 20)" $bad "$why"
 fi
 
@@ -978,34 +993,41 @@ fi
 # ----------------------------------------------------------------------------
 # U66-U70 (operator mandate 2026-12-09, §12.11 / §11.4.6): the MemAvailable floor, the heap floor and the disk floor
 # are DERIVED from the measured host, never a literal tuned to one machine. `rich_pf_host <MemTotal-kB> <MemAvailable-kB>
-# [VAR=VAL ...]` is rich_pf with a chosen MemTotal (rich_pf pins 64 GiB, on which the derived values equal the historical
-# 32 GiB / 8192 MiB / 16 GiB numbers, so U47-U63 are unchanged). Proven miss: a 30 GiB host could never pass the old
-# 32 GiB floor.
+# [VAR=VAL ...]` is rich_pf with a chosen MemTotal (rich_pf pins 64 GiB: computed floor 17616076 kB, heap floor 8192 MiB,
+# lower bound 10 GiB). Proven miss: a 30 GiB host could never pass the old 32 GiB literal floor.
+# U71-U87 (review r1 round 2): the COMPUTED memory model (cap 60%, reserve, ledger-measured need_heap/native, floor,
+# heap clamp), its policy DATA, the run ledger, the systemd memory scope, the memory tripwire and the heap probe.
+# Paired mutations: test_memlimit_mutations.sh (A1-A7 reviewer, M01-M14 author, NC).
+# U88: 1 GiB host, the only class on which the 512 MiB lower clamp of the heap floor acts (memfloor mutant H04).
 rich_pf_host() {
     local tk="$1" kb="$2"; shift 2
     printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' "$tk" "$kb" > "$W/meminfo"
-    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" \
+    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_FAKE_PSI="$RICH_DIR/psi_zero" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" \
         bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1)"; RC=$?
 }
 if t_want U66; then setup u66; rich_setup
     rich_pf_host $((30 * GK)) $((16 * GK))
-    [ "$(pf_val min_mem_avail_kb)" = $((15 * GK)) ] && ! has_txt 'PREFLIGHT FAIL memory' && [ "$(pf_val heap_mb)" = 8192 ] && [ "$RC" -eq 0 ]
-    t_check U66 "30 GiB host: derived default floor 15 GiB (50% of MemTotal, never the 32 GiB literal) PASSes with 16 GiB available; heap 8192" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+    [ "$(pf_val min_mem_avail_kb)" = 12976128 ] && ! has_txt 'PREFLIGHT FAIL memory' && [ "$(pf_val heap_mb)" = 8192 ] && [ "$RC" -eq 0 ]
+    t_check U66 "30 GiB host: computed floor 12976128 kB (never the 32 GiB literal) PASSes with 16 GiB available; heap 8192 (half of available)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
 fi
 if t_want U67; then setup u67; rich_setup
-    rich_pf_host $((4 * GK)) $((3 * GK))
-    [ "$(pf_val min_mem_avail_kb)" = $((2 * GK)) ] && [ "$(pf_val heap_mb)" = 1536 ] && [ "$(pf_val heap_floor_mb)" = 1024 ] && [ "$RC" -eq 0 ]
-    t_check U67 "4 GiB host: floor 2 GiB, heap floor 1024 MiB (25% of MemTotal), heap 1536 (half of available) - PASS" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+    rich_pf_host $((4 * GK)) $((4 * GK))
+    # need_heap 1 GiB (heap floor 25%) + native 256 MiB; reserve 2 GiB (the policy minimum) -> floor 2 x (0.25 + 2) GiB = 4718592 kB > MemTotal
+    [ "$(pf_val min_mem_avail_kb)" = 4718592 ] && [ "$(pf_val heap_floor_mb)" = 1024 ] && [ "$RC" -eq 6 ] \
+        && has_line "PREFLIGHT FAIL memory: MemAvailable $((4 * GK)) kB < 4718592 kB (computed: 2 x (native 262144 + reserve 2097152 kB))"
+    t_check U67 "4 GiB host: heap floor 1024 MiB (25% of MemTotal), but the 2 GiB reserve makes the computed floor (4718592 kB) larger than the host: refused even when idle" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
 fi
 if t_want U68; then setup u68; rich_setup
-    rich_pf_host $((4 * GK)) $((1 * GK))
-    has_line "PREFLIGHT FAIL memory: MemAvailable $((1 * GK)) kB < 2 GiB" && [ "$RC" -eq 6 ]
-    t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+    rich_pf_host $((8 * GK)) $((7 * GK)); r1=1
+    [ "$(pf_val min_mem_avail_kb)" = $((5 * GK)) ] && [ "$(pf_val heap_mb)" = 3584 ] && [ "$RC" -eq 0 ] && r1=0
+    rich_pf_host $((8 * GK)) $((5 * GK - 1)); r2=1
+    has_line "PREFLIGHT FAIL memory: MemAvailable $((5 * GK - 1)) kB < $((5 * GK)) kB (computed: 2 x (native 524288 + reserve 2097152 kB))" && [ "$RC" -eq 6 ] && r2=0
+    t_check U68 "8 GiB host: computed floor 5 GiB, heap 3584 MiB at 7 GiB available PASS; 1 kB below the floor refused (exact line names the computed terms)" $((r1 + r2)) "r=$r1$r2 rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
 fi
 if t_want U69; then setup u69; rich_setup
     rich_pf_host $((1024 * GK)) $((900 * GK))
-    [ "$(pf_val min_mem_avail_kb)" = $((32 * GK)) ] && [ "$(pf_val heap_floor_mb)" = 8192 ] && [ "$RC" -eq 0 ]
-    t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+    [ "$(pf_val min_mem_avail_kb)" = 218942668 ] && [ "$(pf_val heap_floor_mb)" = 8192 ] && [ "$(pf_val heap_mb)" = 460800 ] && [ "$RC" -eq 0 ]
+    t_check U69 "1 TiB host: reserve scales with the host (10% = 107374182 kB), floor 2 x (native + reserve) = 218942668 kB, heap floor clamps at 8192 MiB, heap 460800 MiB (half of 900 GiB)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
 fi
 if t_want U70; then setup u70; rich_setup
     rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((5 * 1073741824))
@@ -1013,6 +1035,212 @@ if t_want U70; then setup u70; rich_setup
     rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((1 * 1073741824))
     r2=1; has_txt 'PREFLIGHT FAIL disk' && [ "$RC" -eq 6 ] && r2=0
     t_check U70 "40 GiB volume: derived disk floor 2 GiB (5% of the volume) - 5 GiB free PASSes (old 60 GiB literal refused it), 1 GiB free refused" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk' | tr '\n' ' ')"
+fi
+
+
+# ----------------------------------------------------------------------------
+# U71-U84 (review r1 of vehicle/cg-writer-limits, F1/F2; operator rule 2026-12-09: ALL host limits are dynamic):
+# the MemAvailable floor is COMPUTED per host AND per workload, never a tracked host-specific number:
+#   cap      = MemTotal * 60%                                   (§12.6, constitutional, not data)
+#   reserve  = max(reserve_min_kb, MemTotal * reserve_pct%)     (mem_policy.conf DATA)
+#   need_heap, native = from the run ledger <project>/.codegraph/index_runs/mem_ledger.tsv (max over the last
+#            ledger_window usable rows: need_heap = peak main-isolate heap * (100+need_heap_margin_pct)%, native =
+#            peak RSS - peak heap), else need_heap = derived heap floor and native = need_heap * native_default_pct%
+#   floor    = max(need_heap + native + reserve, 2 x (native + reserve)); heap = clamp(MemAvailable/2, need_heap, cap - native)
+#   PASS iff MemAvailable >= floor and need_heap + native <= cap ("host too small for this workload" otherwise)
+# A limits file may only RAISE the floor, or lower it with a recorded `operator_decision:` printed on every run.
+# The bulk run is launched in a `systemd-run --user --scope -p MemoryMax=... -p MemorySwapMax=0` scope when
+# available (honest SKIP-with-reason otherwise) and watched by a memory tripwire (exit 9).
+mled() { mkdir -p "$P/.codegraph/index_runs"; printf '%s\n' "$@" > "$P/.codegraph/index_runs/mem_ledger.tsv"; }
+mrow() { printf 'v1\t%s\t%s\t%s\tvmhwm\t0' "$1" "$2" "$3"; }   # mrow <id> <peak_heap_kb> <peak_rss_kb>
+if t_want U71; then setup u71; rich_setup
+    rich_pf_host $((30 * GK)) $((23 * GK))
+    [ "$(pf_val mem_cap_kb)" = $((18 * GK)) ] && [ "$(pf_val mem_reserve_kb)" = $((3 * GK)) ] && [ "$(pf_val mem_need_heap_kb)" = 7864320 ] \
+        && [ "$(pf_val mem_native_kb)" = 1966080 ] && [ "$(pf_val mem_native_source)" = default ] \
+        && [ "$(pf_val min_mem_avail_kb)" = 12976128 ] && [ "$(pf_val heap_mb)" = 11776 ] && [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS'
+    t_check U71 "30 GiB host, unmeasured: cap 18 GiB, reserve 3 GiB, need_heap 7.5 GiB, native 1.875 GiB (default), computed floor 12976128 kB, heap 11776 MiB, PASS at 23 GiB" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL|PASS' | tr '\n' ' ')"
+fi
+if t_want U72; then setup u72; rich_setup
+    rich_pf_host $((30 * GK)) 12976128; r1=1; [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS' && r1=0
+    rich_pf_host $((30 * GK)) 12976127; r2=1
+    has_line 'PREFLIGHT FAIL memory: MemAvailable 12976127 kB < 12976128 kB (computed: need_heap 7864320 + native 1966080 + reserve 3145728 kB)' && [ "$RC" -eq 6 ] && r2=0
+    t_check U72 "computed-floor boundary: 12976128 kB PASS, 12976127 kB refused with the exact line naming every term (one unit: kB)" $((r1 + r2)) "r=$r1$r2 out=$(printf '%s' "$OUT" | grep -E 'FAIL|PASS' | tr '\n' ' ')"
+fi
+if t_want U73; then setup u73; rich_setup
+    mled "$(mrow old1 $((9 * GK)) $((12 * GK)))" "$(mrow a $((1 * GK)) $((2 * GK)))" "$(mrow b $((4 * GK)) $((6 * GK)))" \
+         "$(mrow c $((2 * GK)) $((3 * GK)))" "$(mrow d $((1 * GK)) $((2 * GK)))" "$(mrow e $((1 * GK)) $((2 * GK)))"
+    rich_pf_host $((16 * GK)) $((15 * GK))
+    [ "$(pf_val mem_native_source)" = measured ] && [ "$(pf_val mem_need_heap_kb)" = $((5 * GK)) ] && [ "$(pf_val mem_native_kb)" = $((2 * GK)) ] \
+        && [ "$(pf_val mem_reserve_kb)" = $((2 * GK)) ] && [ "$(pf_val min_mem_avail_kb)" = $((9 * GK)) ] && [ "$(pf_val heap_mb)" = 7680 ] && [ "$RC" -eq 0 ]
+    t_check U73 "16 GiB host, measured: need_heap = 1.25 x peak heap (4 GiB -> 5 GiB), native = peak RSS - heap (2 GiB), max over the last 5 rows only (a 9 GiB row 6 rows back is ignored), floor 9 GiB, PASS at 15 GiB" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U74; then setup u74; rich_setup
+    mled "$(mrow big $((6 * GK)) $((9 * GK)))"
+    rich_pf_host $((16 * GK)) $((16 * GK))
+    has_txt 'PREFLIGHT FAIL memory: host too small for this workload' && [ "$RC" -eq 6 ] && ! has_txt 'PREFLIGHT PASS'
+    t_check U74 "measured workload larger than the §12.6 cap (need_heap 7.5 + native 3 GiB > cap 9.6 GiB): refused as host too small, even with all memory free" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+fi
+if t_want U75; then setup u75; rich_setup
+    rich_pf_host $((256 * GK)) $((21 * GK)); r1=1; [ "$RC" -eq 6 ] && has_txt 'PREFLIGHT FAIL memory: MemAvailable' && r1=0
+    rich_pf_host $((256 * GK)) $((200 * GK)); r2=1; [ "$RC" -eq 0 ] && [ "$(pf_val heap_mb)" = 102400 ] && r2=0
+    t_check U75 "256 GiB host: 21 GiB available (92% used) REFUSED by the computed floor (reserve 25.6 GiB); 200 GiB available PASS with heap 100 GiB" $((r1 + r2)) "r=$r1$r2 out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U76; then setup u76; rich_setup
+    rich_pf_host $((16 * GK)) $((15 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((7 * GK)) ] && [ "$(pf_val heap_mb)" = 7680 ] && [ "$RC" -eq 0 ]
+    t_check U76 "16 GiB host idle (15 GiB), unmeasured: floor 7 GiB (heap floor 4 + native 1 + reserve 2), heap 7680 MiB, PASS (the old 20 GiB file could never pass here)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U77; then setup u77; rich_setup
+    f="$(lim r.yaml $'min_mem_avail_gib: 20\n')"
+    rich_pf_host $((30 * GK)) $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"; r1=1; [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))" && r1=0
+    f="$(lim l.yaml $'min_mem_avail_gib: 10\n')"
+    rich_pf_host $((30 * GK)) $((23 * GK)) CG_SAFE_LIMITS_FILE="$f"; r2=1; refused && has_txt 'would LOWER the computed floor' && has_txt 'operator_decision' && r2=0
+    f="$(lim d.yaml $'min_mem_avail_gib: 10\noperator_decision: OD-test lowered for a small host\n')"
+    rich_pf_host $((30 * GK)) $((11 * GK)) CG_SAFE_LIMITS_FILE="$f"; r3=1
+    [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((10 * GK))" && has_line 'min_mem_avail_operator_decision=OD-test lowered for a small host' && r3=0
+    f="$(lim b.yaml $'min_mem_avail_gib: 9\noperator_decision: OD-test too low\n')"
+    rich_pf_host $((30 * GK)) $((23 * GK)) CG_SAFE_LIMITS_FILE="$f"; r4=1; refused && has_txt 'lower bound' && r4=0
+    f="$(lim e.yaml $'min_mem_avail_gib: 10\noperator_decision:   \n')"
+    rich_pf_host $((30 * GK)) $((23 * GK)) CG_SAFE_LIMITS_FILE="$f"; r5=1; refused && r5=0
+    t_check U77 "limits file: 20 GiB RAISES the computed floor; 10 GiB without operator_decision REFUSED; with one, accepted and the decision printed; 9 GiB below need_heap+native refused (lower bound); empty decision refused" $((r1+r2+r3+r4+r5)) "r=$r1$r2$r3$r4$r5 out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL|decision' | tr '\n' ' ' | cut -c1-300)"
+fi
+if t_want U78; then setup u78; rich_setup
+    cp "$RICH_DIR/tool/mem_policy.conf" "$W/pol.bak" 2>/dev/null; r0=1; [ -f "$W/pol.bak" ] && r0=0
+    sed -i 's/^reserve_pct=.*/reserve_pct=20/' "$RICH_DIR/tool/mem_policy.conf" 2>/dev/null
+    rich_pf_host $((30 * GK)) $((23 * GK)); r1=1; [ "$(pf_val mem_reserve_kb)" = $((6 * GK)) ] && r1=0
+    rm -f "$RICH_DIR/tool/mem_policy.conf"
+    rich_pf_host $((30 * GK)) $((23 * GK)); r2=1; [ "$RC" -ne 0 ] && has_txt 'PREFLIGHT FAIL mem-policy' && ! has_txt 'PREFLIGHT PASS' && r2=0
+    printf 'reserve_pct=abc\n' > "$RICH_DIR/tool/mem_policy.conf"
+    rich_pf_host $((30 * GK)) $((23 * GK)); r3=1; [ "$RC" -ne 0 ] && has_txt 'PREFLIGHT FAIL mem-policy' && r3=0
+    cp "$W/pol.bak" "$RICH_DIR/tool/mem_policy.conf" 2>/dev/null
+    t_check U78 "mem_policy.conf is DATA that is really read (reserve_pct 20 -> 6 GiB reserve); missing or malformed policy fails closed" $((r0+r1+r2+r3)) "r=$r0$r1$r2$r3"
+fi
+if t_want U79; then setup u79; rich_setup
+    mled 'garbage' "$(printf 'v1\tx\tnotanumber\t5\tvmhwm\t0')" "$(printf 'v1\tz\t0\t0\tvmhwm\t0')"
+    rich_pf_host $((30 * GK)) $((23 * GK))
+    [ "$(pf_val mem_native_source)" = default ] && [ "$(pf_val mem_ledger_bad_lines)" = 3 ] && [ "$(pf_val min_mem_avail_kb)" = 12976128 ] && [ "$RC" -eq 0 ]
+    t_check U79 "unusable ledger rows (garbage, non-numeric, zero) are counted and ignored; the conservative defaults stay in force" $? "out=$(printf '%s' "$OUT" | grep -E 'mem' | tr '\n' ' ')"
+fi
+# bulk-launch cases: a stub systemd-run logs its argv; `--` separates the command it then executes
+sr_stub() { printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nwhile [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done\n[ "$#" -gt 0 ] && shift\nexec "$@"\n' "$W/sr.log" > "$W/systemd-run"; chmod +x "$W/systemd-run"; : > "$W/sr.log"; }
+lwh() {   # lwh <MemTotal-kB> <MemAvailable-kB> [VAR=VAL...] : real --wait init through the redirected copy
+    local tk="$1" kb="$2"; shift 2
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' "$tk" "$kb" > "$W/meminfo"
+    OUT="$(env -u CG_SAFE_LIMITS_FILE PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_FAKE_PSI="$RICH_DIR/psi_zero" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" --poll-s 1 --watch-interval 1 --tripwire-interval 1 --wait init 2>&1)"; RC=$?
+}
+if t_want U80; then setup u80; rich_setup; export STUB_PATCH_RC=0; sr_stub
+    lwh $((30 * GK)) $((23 * GK)) CG_SAFE_SYSTEMD_RUN="$W/systemd-run"
+    # heap 11776 MiB + native 1966080 kB = 14024704 kB; x 1.25 = 17530880 kB = 17951621120 bytes (< cap 18 GiB)
+    run="$(grep -v -- '-- true$' "$W/sr.log" | tail -n 1)"
+    case " $run " in *' --user '*) ;; *) run="";; esac
+    [ "$RC" -eq 0 ] && [ -n "$run" ] && printf '%s' "$run" | grep -q -- '--scope' && printf '%s' "$run" | grep -q -- '-p MemoryMax=17951621120' \
+        && printf '%s' "$run" | grep -q -- '-p MemorySwapMax=0' && has_txt 'mem_scope=ACTIVE memory_max_bytes=17951621120'
+    t_check U80 "bulk run launched inside systemd-run --user --scope with MemoryMax = 1.25 x (heap + native) and MemorySwapMax=0" $? "rc=$RC run=$run out=$(printf '%s' "$OUT" | grep -E 'scope|VERDICT|FAIL' | tr '\n' ' ')"
+fi
+if t_want U81; then setup u81; rich_setup; export STUB_PATCH_RC=0
+    lwh $((30 * GK)) $((23 * GK)) CG_SAFE_SYSTEMD_RUN="$W/no-such-systemd-run"
+    [ "$RC" -eq 0 ] && has_txt 'mem_scope=SKIP reason=' && ! has_txt 'mem_scope=ACTIVE'
+    t_check U81 "no systemd-run: honest mem_scope=SKIP with a reason, the run still completes under the memory tripwire" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'scope|VERDICT|FAIL' | tr '\n' ' ')"
+fi
+if t_want U82; then setup u82; rich_setup; export STUB_PATCH_RC=0
+    lwh $((30 * GK)) $((23 * GK)) CG_SAFE_SYSTEMD_RUN="$W/no-such-systemd-run"
+    l="$P/.codegraph/index_runs/mem_ledger.tsv"
+    [ "$RC" -eq 0 ] && [ -f "$l" ] && [ "$(wc -l < "$l")" -eq 1 ] && awk -F'\t' 'NF==6 && $1=="v1" && $3+0>0 && $4+0>0 && $4+0>=$3+0 && $5=="vmhwm" && $6=="0" {ok=1} END{exit !ok}' "$l"
+    t_check U82 "a completed bulk run appends one machine row to the run ledger: measured peak main-isolate heap and peak RSS (VmHWM), rc" $? "rc=$RC ledger=$(cat "$l" 2>/dev/null | tr '\t\n' ',;') out=$(printf '%s' "$OUT" | grep -E 'MEM_LEDGER|VERDICT' | tr '\n' ' ')"
+fi
+if t_want U83; then setup u83; rich_setup; export STUB_PATCH_RC=0
+    export STUB_SLEEP_MS=30000
+    # flip MemAvailable only once the indexer has demonstrably started (its log shows the scan), never on a fixed timer
+    ( n=0; until grep -qs 'Indexed ' "$P"/.codegraph/index_runs/index_*.log || [ "$n" -ge 600 ]; do sleep 0.1; n=$((n + 1)); done
+      printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((30 * GK)) $((1 * GK)) > "$W/meminfo" ) &
+    flip=$!
+    lwh $((30 * GK)) $((23 * GK)) CG_SAFE_SYSTEMD_RUN="$W/no-such-systemd-run"
+    wait "$flip" 2>/dev/null; export STUB_SLEEP_MS=1500
+    l="$P/.codegraph/index_runs/mem_ledger.tsv"
+    [ "$RC" -eq 9 ] && has_txt 'MEMORY TRIPWIRE' && awk -F'\t' '$1=="v1" && $6=="143" {ok=1} END{exit !ok}' "$l" 2>/dev/null
+    t_check U83 "memory tripwire: MemAvailable falls below half the reserve during the run -> indexer stopped (identity-checked SIGTERM), its measured peak recorded with rc 143, exit 9" $? "rc=$RC ledger=$(tr '\t\n' ',;' < "$l" 2>/dev/null) sv=$(tail -n 3 "$P"/.codegraph/index_runs/supervisor_*.log 2>/dev/null | tr '\n' ' ') idx=$(tail -n 6 "$P"/.codegraph/index_runs/index_*.log 2>/dev/null | tr '\n' ' ' | cut -c1-400) out=$(printf '%s' "$OUT" | tail -n 2 | tr '\n' ' ')"
+fi
+if t_want U84; then setup u84
+    o="$W/heap.json"
+    CG_SAFE_HEAP_PROBE_OUT="$o" node --require "$CG_DIR/heap_probe.cjs" -e 'const a=[];for(let i=0;i<200000;i++)a.push({i,s:"x".repeat(50)});setTimeout(()=>{},300)' >/dev/null 2>&1
+    v="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(int(d["peak_heap_used_kb"]) if int(d["samples"])>=1 else "")' "$o" 2>/dev/null)"
+    case "$v" in ''|*[!0-9]*) false ;; *) [ "$v" -gt 10000 ] ;; esac
+    t_check U84 "heap_probe.cjs records the peak main-isolate heap (> 10 MB after a ~20 MB allocation) to CG_SAFE_HEAP_PROBE_OUT" $? "v=$v"
+fi
+if t_want U85; then setup u85
+    o="$W/heap.json"
+    # the program writes a marker once it runs (after the preloaded probe); SIGTERM goes only after that, well inside the first 1 s
+    CG_SAFE_HEAP_PROBE_OUT="$o" node --require "$CG_DIR/heap_probe.cjs" -e 'const a=[];for(let i=0;i<50000;i++)a.push({i});require("fs").writeFileSync(process.argv[1],"r");setTimeout(()=>{},30000)' "$W/ready" >/dev/null 2>&1 &
+    np=$!; n=0; until [ -e "$W/ready" ] || [ "$n" -ge 300 ]; do sleep 0.1; n=$((n + 1)); done
+    [ -e "$o" ] && rm -f "$o"   # a 1 s interval flush may already exist on a slow host: the case must prove the SIGTERM flush
+    kill -TERM "$np" 2>/dev/null; wait "$np"; nrc=$?
+    v="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["peak_heap_used_kb"]))' "$o" 2>/dev/null)"
+    case "$v" in ''|*[!0-9]*) false ;; *) [ "$v" -gt 0 ] && [ "$nrc" -eq 143 ] ;; esac
+    t_check U85 "heap_probe.cjs flushes on SIGTERM (not only on its 1 s timer) and the process still dies by SIGTERM (rc 143)" $? "v=$v rc=$nrc"
+fi
+if t_want U86; then setup u86; rich_setup
+    mkdir -p "$P/config/index"
+    printf 'min_mem_avail_gib: 20   # raised for this project\n' > "$P/config/index/writer_limits.yaml"
+    rich_pf_host $((30 * GK)) $((21 * GK))
+    [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$(s200 "$P/config/index/writer_limits.yaml") min_mem_avail_gib"
+    t_check U86 "production path: <project>/config/index/writer_limits.yaml is auto-discovered with no env, a trailing comment is tolerated (20 GiB raises the floor), the resolved path is printed" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'min_mem|FAIL' | tr '\n' ' ')"
+fi
+
+if t_want U87; then setup u87; rich_setup
+    # native-heavy workload on a 16 GiB host: need_heap 1.25 GiB, native 3 GiB, reserve 2 GiB
+    mled "$(mrow n1 $((1 * GK)) $((4 * GK)))"
+    rich_pf_host $((16 * GK)) $((16 * GK)); r1=1
+    # floor = 2 x (native + reserve) = 10 GiB (> need_heap + native + reserve = 6.25 GiB); heap = min(8 GiB, cap 10066329 - 3 GiB) = 6758 MiB;
+    # scope (6758 MiB + 3 GiB) x 1.25 = 12582400 kB > cap -> capped at 10066329 kB
+    [ "$RC" -eq 0 ] && [ "$(pf_val min_mem_avail_kb)" = $((10 * GK)) ] && [ "$(pf_val heap_mb)" = 6758 ] && [ "$(pf_val mem_scope_max_kb)" = 10066329 ] && r1=0
+    rich_pf_host $((16 * GK)) $((10 * GK - 1)); r2=1; [ "$RC" -eq 6 ] && has_txt 'PREFLIGHT FAIL memory: MemAvailable' && r2=0
+    t_check U87 "native-heavy workload: floor = 2 x (native + reserve) = 10 GiB, heap capped at cap - native (6758 MiB), scope MemoryMax capped at the 60% cap; 1 kB below the floor refused" $((r1 + r2)) "r=$r1$r2 out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+if t_want U88; then setup u88; rich_setup
+    rich_pf_host $((1 * GK)) $((1 * GK))
+    # 1 GiB host: 25% of MemTotal is 256 MiB, BELOW the 512 MiB lower clamp of the heap floor -> heap floor 512 MiB.
+    # Smallest host class the floor's lower clamp actually acts on (U67's 4 GiB host gives 1024 MiB, unclamped).
+    # (a host too small refuses before heap_floor_mb is printed, so the unmeasured need_heap = floor x 1024 is read)
+    [ "$(pf_val mem_need_heap_kb)" = 524288 ] && [ "$(pf_val mem_native_kb)" = 131072 ] && [ "$RC" -eq 6 ] \
+        && has_txt 'PREFLIGHT FAIL memory: host too small'
+    t_check U88 "1 GiB host: heap floor clamped UP to 512 MiB (25% would be 256 MiB); the host is refused" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+fi
+
+# U89-U90 (resume pass 2026-12-09, operator rule "limits derived from live MemAvailable / PSI / cgroup / nproc"): memory
+# PRESSURE (PSI, /proc/pressure/memory) gates the preflight and arms the memory tripwire. Thresholds are policy DATA
+# (mem_policy.conf psi_some_avg10_max_pct / psi_full_avg10_max_pct / psi_trip_full_avg10_pct); a missing PSI file is an
+# honest SKIP (kernel without CONFIG_PSI), a readable but unparsable one fails closed.
+psi_file() { printf 'some avg10=%s avg60=0.00 avg300=0.00 total=1\nfull avg10=%s avg60=0.00 avg300=0.00 total=1\n' "$1" "$2" > "$W/psi"; }
+if t_want U89; then setup u89; rich_setup
+    psi_file 0.00 0.00; rich_pf_host $((64 * GK)) $((48 * GK)) CG_FAKE_PSI="$W/psi"
+    r1=1; [ "$RC" -eq 0 ] && [ "$(pf_val mem_psi_some_avg10_x100)" = 0 ] && [ "$(pf_val mem_psi_full_avg10_x100)" = 0 ] && ! has_txt 'PREFLIGHT FAIL' && r1=0
+    o="$OUT"
+    psi_file 10.00 2.00; rich_pf_host $((64 * GK)) $((48 * GK)) CG_FAKE_PSI="$W/psi"     # exactly at both limits: PASS (strict >)
+    r2=1; [ "$RC" -eq 0 ] && [ "$(pf_val mem_psi_some_avg10_x100)" = 1000 ] && ! has_txt 'PREFLIGHT FAIL' && r2=0; o="$o$OUT"
+    psi_file 10.01 0.00; rich_pf_host $((64 * GK)) $((48 * GK)) CG_FAKE_PSI="$W/psi"
+    r3=1; [ "$RC" -eq 6 ] && has_txt 'PREFLIGHT FAIL memory-pressure: PSI some avg10 10.01' && r3=0; o="$o$OUT"
+    psi_file 0.00 2.01; rich_pf_host $((64 * GK)) $((48 * GK)) CG_FAKE_PSI="$W/psi"
+    r4=1; [ "$RC" -eq 6 ] && has_txt 'PREFLIGHT FAIL memory-pressure: PSI full avg10 2.01' && r4=0; o="$o$OUT"
+    rich_pf_host $((64 * GK)) $((48 * GK)) CG_FAKE_PSI="$W/no-such-psi"
+    r5=1; [ "$RC" -eq 0 ] && has_txt 'mem_psi=SKIP reason=' && ! has_txt 'PREFLIGHT FAIL' && r5=0; o="$o$OUT"
+    printf 'garbage\n' > "$W/psi"; rich_pf_host $((64 * GK)) $((48 * GK)) CG_FAKE_PSI="$W/psi"
+    r6=1; [ "$RC" -eq 6 ] && has_txt 'PREFLIGHT FAIL memory-pressure: PSI unparsable' && r6=0; o="$o$OUT"
+    psi_file 'x.yz' 0.00; rich_pf_host $((64 * GK)) $((48 * GK)) CG_FAKE_PSI="$W/psi"   # right shape, non-numeric value
+    [ "$RC" -eq 6 ] && has_txt 'PREFLIGHT FAIL memory-pressure: PSI unparsable' || r6=1; o="$o$OUT"
+    OUT="$o"
+    t_check U89 "memory pressure gates the preflight: PSI 0/0 and exactly 10.00/2.00 PASS; some 10.01 or full 2.01 REFUSED (exit 6, value named); no PSI file -> honest SKIP; unparsable (garbage, or avg10=x.yz) -> FAIL" $((r1+r2+r3+r4+r5+r6)) "r=$r1$r2$r3$r4$r5$r6 out=$(printf '%s' "$OUT" | grep -E 'psi|FAIL' | tr '\n' ' ' | cut -c1-600)"
+fi
+if t_want U90; then setup u90; rich_setup; export STUB_PATCH_RC=0
+    export STUB_SLEEP_MS=30000
+    psi_file 0.00 0.00
+    # MemAvailable stays plentiful; only memory PRESSURE rises, once the indexer has demonstrably started
+    ( n=0; until grep -qs 'Indexed ' "$P"/.codegraph/index_runs/index_*.log || [ "$n" -ge 600 ]; do sleep 0.1; n=$((n + 1)); done
+      psi_file 60.00 40.00 ) &
+    flip=$!
+    lwh $((30 * GK)) $((23 * GK)) CG_SAFE_SYSTEMD_RUN="$W/no-such-systemd-run" CG_FAKE_PSI="$W/psi"
+    wait "$flip" 2>/dev/null; export STUB_SLEEP_MS=1500
+    [ "$RC" -eq 9 ] && has_txt 'MEMORY TRIPWIRE' && has_txt 'PSI full avg10 40.00'
+    t_check U90 "memory tripwire also trips on memory PRESSURE: PSI full avg10 rises above the policy trip level while MemAvailable stays high -> indexer stopped, exit 9, the PSI value named" $? "rc=$RC sv=$(tail -n 3 "$P"/.codegraph/index_runs/supervisor_*.log 2>/dev/null | tr '\n' ' ') out=$(printf '%s' "$OUT" | tail -n 2 | tr '\n' ' ')"
 fi
 
 t_finish

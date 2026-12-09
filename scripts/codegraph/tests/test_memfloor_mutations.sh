@@ -6,8 +6,8 @@
 #              codegraph_safe.sh (table: test_memfloor_mutate.py: MF1-MF8 author, R01-R15 independent reviewer,
 #              R16-R24 round-2, R26-R29 round-2 re-review, R30-R35 round-2.1 (S-1/T-1..T-3), R25 = identity NEGATIVE CONTROL that must stay green)
 #              to a COPY of the tooling and require that the NAMED unit case(s) of
-#              test_unit_safe.sh (U47-U63) turn RED (exit 1 + each named RESULT line FAIL). The
-#              unmutated copy (golden-false) must run U47-U63 fully GREEN.
+#              test_unit_safe.sh (U47-U63, U66-U70) turn RED (exit 1 + each named RESULT line FAIL). The
+#              unmutated copy (golden-false) must run U47-U63 and U66-U70 fully GREEN.
 # Usage        bash test_memfloor_mutations.sh                 (golden-false + all mutants)
 #              ONLY=MF1,R07 bash test_memfloor_mutations.sh    (ONLY=GOLD for golden-false)
 # Inputs       TMPDIR (work area), the tooling dir above tests/
@@ -27,7 +27,7 @@ CG_DIR="$(cd "$HERE/.." && pwd)"
 . "$HERE/lib_test.sh"
 W="$(t_workdir memfloor_mut)"
 echo "workdir $W"
-ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63,U66,U67,U68,U69,U70"
+ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63,U66,U67,U68,U69,U70,U88"
 
 make_copy() {
     # make_copy <dir> — the whole tooling dir (small), minus caches

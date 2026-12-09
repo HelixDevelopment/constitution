@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:25:27Z |
+| Last modified | 2026-12-09T20:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -46,7 +46,12 @@ bash scripts/codegraph/tests/test_unit_safe.sh
 ```
 
 Cases are numbered (`U01`, `U02`, …) and later ranges were added with specific fixes: `U46` for the
-§12.6 60 %-of-total-RAM heap ceiling and `U47`–`U63` for the consumer-data `MemAvailable` floor.
+§12.6 60 %-of-total-RAM heap ceiling, `U47`–`U63` and `U66`–`U70` for the computed `MemAvailable` floor
+(an optional operator override may only raise it, or lower it under a recorded `operator_decision`), and
+`U88` for the 512 MiB lower clamp of the heap floor on a 1 GiB host,
+`U71`–`U87` for the computed heap and scope limits, the run ledger, the heap probe and the memory tripwire,
+`U89`–`U90` for memory pressure (PSI) at the preflight and in the tripwire
+(paired proof: [`test_memlimit_mutations`](test_memlimit_mutations.md)).
 
 ## Exit codes / failure contract
 

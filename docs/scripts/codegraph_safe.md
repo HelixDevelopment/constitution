@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 14 |
+| Revision | 16 |
 | Created | 2026-09-25 |
-| Last modified | 2026-12-04T14:04:04Z |
+| Last modified | 2026-12-09T20:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -13,6 +13,7 @@
 - [Overview](#overview)
 - [Prerequisites](#prerequisites)
   - [Host-adaptive V8 heap budget (added 2026-09-25, BOB-XXX)](#host-adaptive-v8-heap-budget-added-2026-09-25-bob-xxx)
+  - [Memory floor (computed per host and workload)](#memory-floor-computed-per-host-and-workload)
 - [Usage examples](#usage-examples)
 - [Operations (lines 34-36, 571-700)](#operations-lines-34-36-571-700)
 - [Options (lines 37-62, 250-295)](#options-lines-37-62-250-295)
@@ -40,7 +41,7 @@ NOTE (2026-10-12): every line citation in this guide was RE-DERIVED against the 
 ## Known limitation: strict limits-file grammar (2026-10-12)
 
 The limits file is read with a strict line-based grammar, not a YAML parser. Valid-YAML spellings that are NOT recognised and
-therefore leave the safe 32 GiB default in force: a space before the colon (`min_mem_avail_gib : 20`), a quoted key
+therefore leave the computed floor in force: a space before the colon (`min_mem_avail_gib : 20`), a quoted key
 (`"min_mem_avail_gib": 20`), a flow mapping (`{min_mem_avail_gib: 20}`) and a UTF-8 BOM before the key. This fails in the safe
 direction (a higher floor, never a lower one); write the key as `min_mem_avail_gib: <integer>` at the start of a line.
 
@@ -115,13 +116,72 @@ hardcoded (§12.11) — always derived from the live measurement each run.
 Extraction failure (an unreadable/missing `heap_mb=` line) refuses the run
 (`die 6`) rather than silently falling back to the stock/unmeasured limit.
 Regression-tested: `tests/test_unit_safe.sh` U44 (proportional formula) /
-U45 (floor). **Known gap, not fixed in this pass:** the line-number
+U45 (floor).
+
+**Superseded 2026-12-09 (review r1 of vehicle/cg-writer-limits, F1/F2):** the heap is now
+`clamp(MemAvailable/2, need_heap, cap - native)` and is part of the computed memory model in
+[Memory floor (computed per host and workload)](#memory-floor-computed-per-host-and-workload);
+the paragraph above is kept as the record of the 2026-09-25 state. **Known gap, not fixed in this pass:** the line-number
 citations elsewhere in this document (§ headers above referencing specific
 `codegraph_safe.sh` line numbers) were NOT re-walked after this ~20-line
 insertion and are now stale by that offset for any code below the
 insertion point — a pre-existing pattern in this doc (see the sibling
 `codegraph_safe_helper.md`'s own disclosed staleness), tracked as owed
 follow-up, not silently left unmentioned.
+
+### Memory floor (computed per host and workload)
+
+Added 2026-12-09 (review r1 of vehicle/cg-writer-limits, F1/F2; operator rule: every host limit is dynamic, for weaker and
+stronger hosts). All terms are in kB and printed by `preflight` on every run:
+
+| Term | Formula | Printed as |
+| --- | --- | --- |
+| cap | `MemTotal × 60%` (§12.6; constitutional, not data) | `mem_cap_kb=`, `heap_cap_mb=` |
+| reserve | `max(reserve_min_kb, MemTotal × reserve_pct%)` | `mem_reserve_kb=` |
+| need_heap | measured: max peak main-isolate heap of the last `ledger_window` usable ledger rows × `(100 + need_heap_margin_pct)%`, at least `heap_min_kb`; unmeasured: the derived heap floor `clamp(MemTotal × 25%, 512 MiB, 8 GiB)` | `mem_need_heap_kb=` |
+| native | measured: max (peak RSS − peak heap) over the same rows, at least `native_min_kb`; unmeasured: `need_heap × native_default_pct%` | `mem_native_kb=`, `mem_native_source=measured\|default` |
+| floor | `max(need_heap + native + reserve, 2 × (native + reserve))` | `mem_computed_floor_kb=`, `min_mem_avail_kb=` |
+| heap | `clamp(MemAvailable / 2, need_heap, cap − native)` → `--max-old-space-size` | `heap_mb=` |
+| scope MemoryMax | `min(cap, (heap + native) × (100 + scope_margin_pct)%)` | `mem_scope_max_kb=` |
+| memory tripwire | `reserve × mem_trip_pct_of_reserve%` | `mem_trip_kb=` |
+| memory pressure (preflight) | PSI `some` / `full` avg10 of `/proc/pressure/memory` must not be above `psi_some_avg10_max_pct` / `psi_full_avg10_max_pct` | `mem_psi_some_avg10_x100=`, `mem_psi_full_avg10_x100=` (or `mem_psi=SKIP reason=…`) |
+| memory pressure (tripwire) | PSI `full` avg10 above `psi_trip_full_avg10_pct` | `mem_psi_trip_x100=` |
+
+PASS requires `MemAvailable ≥ floor`, `need_heap + native ≤ cap` and memory pressure at or below both PSI limits
+(`PREFLIGHT FAIL memory-pressure: PSI some|full avg10 <value> > <limit>`; a kernel without PSI prints `mem_psi=SKIP` and only
+the MemAvailable checks apply; a pressure file that is not in the documented `some|full avg10=<n>[.<nn>] …` form fails closed
+with `PSI unparsable`). The floor is the smallest `MemAvailable` at which
+`heap + native + reserve ≤ MemAvailable` holds with `heap = max(MemAvailable/2, need_heap)`. The ratios and minimums are DATA in
+`scripts/codegraph/mem_policy.conf` (every key required; missing or malformed → `PREFLIGHT FAIL mem-policy`). The run ledger
+`<project>/.codegraph/index_runs/mem_ledger.tsv` is per host and untracked; until a bulk run has been measured the
+conservative defaults apply. Rows that are not exactly `v1 <id> <heap> <rss> vmhwm <rc>` with `0 < heap ≤ rss` are counted
+(`mem_ledger_bad_lines=`) and ignored.
+
+The limits file (`CG_SAFE_LIMITS_FILE`, or `<project>/config/index/writer_limits.yaml`) is an optional operator override on top
+of the computed floor: `min_mem_avail_gib: N` may RAISE it; a value below it is REFUSED unless the file also carries a non-empty
+top-level `operator_decision: <recorded decision>`, which is then printed on every run (`min_mem_avail_operator_decision=`, plus
+a `WARN:` line when the floor is lowered). No floor may go below `need_heap + native`. A lowered floor trades the reserve
+for this run: with it, `heap + native + reserve` may exceed `MemAvailable`; that is exactly what the recorded decision accepts.
+The file is auto-discovered at the convention path with no env (`tests` U86); a trailing `# comment` after the value is ignored.
+
+The bulk run is launched as `systemd-run --user --scope --quiet -p MemoryMax=<scope MemoryMax> -p MemorySwapMax=0
+-p OOMPolicy=continue -- bash codegraph_safe.sh __supervise` when a probe scope (`… -- true`) succeeds (`mem_scope=ACTIVE`);
+otherwise the launcher prints `mem_scope=SKIP reason=<first error line>` and runs without the scope. In both cases the
+supervisor samples `MemAvailable` and memory pressure every second and, when `MemAvailable` is below the tripwire level or PSI
+`full` avg10 is above `psi_trip_full_avg10_pct` on 2 consecutive samples, sends an
+identity-checked SIGTERM to the indexer, waits up to 10 s for it to exit, records its measured peak in the ledger (rc 143) and
+writes result 9; the result text says whether the peak was recorded or not. `heap_probe.cjs` is preloaded with
+`NODE_OPTIONS=--require=…` and told where to write by `CG_SAFE_HEAP_PROBE_OUT` (exported to the indexer only; a caller's value is
+never inherited); it records the peak main-isolate heap (`heap_<id>.json`) every second, at exit and on SIGTERM / SIGINT (then
+re-raised, so the process still dies by that signal). Worker threads are part of the process RSS (`VmHWM`), which the
+supervisor samples. A run without both measurements writes no ledger row (`MEM_LEDGER: SKIP (...)`); an indexer stopped before
+Node has loaded the probe is such a run.
+
+Honest limits (§11.4.6): the model was simulated with a fake `meminfo` and stub runner only; no peak of a real bulk run of this
+repository has been recorded yet, so the defaults (25% native, 25% heap margin, 10% reserve) are UNCONFIRMED against a measured
+workload. The PSI limits (some 10, full 2 at preflight, taken from the llmctl start gate of §11.4.277(E)) and the tripwire
+level (full 25) are likewise UNCONFIRMED against a bulk run of this repository; they are DATA. `VmHWM` covers the indexer process only (child processes it may start are not included). The scope bound needs a
+working `systemd --user` instance; without it only the tripwire bounds the run.
 
 ## Usage examples
 
@@ -215,8 +275,9 @@ header only.
 | `CG_SAFE_PENDING_PROBE_BUDGET_S` | 30 | wall-clock budget of the pending probe (UNCONFIRMED: consumed inside the helper; not referenced in this script's code) |
 | `CG_SAFE_PATCH_TOOL` / `CG_SAFE_PROBE_TOOL` | sibling `fk_index_patch.py` / `fk_cascade_probe.py` | lines 127-128 |
 | `CG_SAFE_MIN_THREAD_HEADROOM` | 1024 | preflight thread headroom (line 420) |
-| `CG_SAFE_LIMITS_FILE` | `<project>/config/index/writer_limits.yaml` when present | consumer-data limits file; key `min_mem_avail_gib: N` (16 <= N <= 9999) is the ONLY mechanism that can LOWER the MemAvailable floor (the convention path is tracked, reviewable data; `CG_SAFE_LIMITS_FILE` may point at any regular file, including an untracked one outside the project, and lowers it too - loudly, because the resolved path is printed as `min_mem_avail_source=`). Set-but-empty, non-regular (directory, `/dev/null`, FIFO), empty, > 64 KiB, duplicate / indented / nested / empty-valued / non-numeric key => preflight REFUSED (exit 6). `resolve_mem_floor` |
-| `CG_SAFE_MIN_MEM_AVAIL_KB` | — | MemAvailable floor in kB, plain decimal (<= 12 digits). May only RAISE the floor above the file / 32 GiB default; a lower value is REFUSED, never ignored (so this knob alone cannot weaken a bulk run). `resolve_mem_floor` |
+| `CG_SAFE_LIMITS_FILE` | `<project>/config/index/writer_limits.yaml` when present | consumer-data limits file; optional operator override on top of the COMPUTED floor: key `min_mem_avail_gib: N` (N <= 9999, never below need_heap + native) may RAISE it, and may LOWER it only together with a non-empty top-level `operator_decision:` naming a recorded operator decision (printed on every run) (the convention path is tracked, reviewable data; `CG_SAFE_LIMITS_FILE` may point at any regular file, including an untracked one outside the project, and lowers it too - loudly, because the resolved path is printed as `min_mem_avail_source=`). Set-but-empty, non-regular (directory, `/dev/null`, FIFO), empty, > 64 KiB, duplicate / indented / nested / empty-valued / non-numeric key => preflight REFUSED (exit 6). `resolve_mem_floor` |
+| `CG_SAFE_SYSTEMD_RUN` | `systemd-run` | binary used for the memory scope; absent or failing probe → `mem_scope=SKIP reason=…` |
+| `CG_SAFE_MIN_MEM_AVAIL_KB` | — | MemAvailable floor in kB, plain decimal (<= 12 digits). May only RAISE the floor above the file value / the computed floor; a lower value is REFUSED, never ignored (so this knob alone cannot weaken a bulk run). `resolve_mem_floor` |
 | `CG_SAFE_TEST_FREE_BYTES` | — | TEST-ONLY, can only lower free bytes (line 386) |
 | `CG_SAFE_TEST_MEMAVAIL_KB` | — | TEST-ONLY, can only lower MemAvailable (line 397) |
 | `CG_SAFE_TEST_THREADS_USED` | — | TEST-ONLY, can only raise threads used (line 418) |
@@ -289,7 +350,7 @@ echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
 | Check | Pass condition |
 | --- | --- |
 | Disk | free on `.codegraph` (else project) ≥ max(60 GiB, 2 × (db + wal bytes)) |
-| Memory | `MemAvailable` ≥ floor; floor = 32 GiB by default, lowered ONLY via `min_mem_avail_gib` in the limits file, raised via `CG_SAFE_MIN_MEM_AVAIL_KB`; lower bound of any floor 16 GiB (= 2 × the 8192 MiB heap floor, so `heap_mb` ≤ MemAvailable/2 always holds when the check passes). Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`). With no knob the output is unchanged; with a knob an extra `min_mem_avail_source=` line and a `(floor: …)` suffix appear |
+| Memory | `MemAvailable` ≥ floor, where the floor is COMPUTED per host and per workload (see [Memory floor](#memory-floor-computed-per-host-and-workload)); `need_heap + native` ≤ 60% of `MemTotal` (else "host too small for this workload"). A limits file may only RAISE the floor, or lower it together with a recorded `operator_decision:` (echoed on every run); `CG_SAFE_MIN_MEM_AVAIL_KB` may only raise it; lower bound of any floor = `need_heap + native`. Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`); a missing or malformed `mem_policy.conf` is refused (`PREFLIGHT FAIL mem-policy`) |
 | Threads | `ulimit -u` − threads used by this uid ≥ 1024 (skipped when unlimited) |
 
 Unreadable `df` or `MemAvailable` → FAIL (lines 384, 396).
@@ -325,8 +386,9 @@ Unreadable `df` or `MemAvailable` → FAIL (lines 384, 396).
 | 6 | Host preflight failed | 444, 507 |
 | 7 | STALL detected (via `--wait`) | result written at 175 |
 | 8 | Disk tripwire tripped (via `--wait`) | result written at 171 |
+| 9 | Memory tripwire: `MemAvailable` below `reserve × mem_trip_pct_of_reserve%`, or PSI `full` avg10 above `psi_trip_full_avg10_pct`, on 2 consecutive samples (the result names which); the indexer gets an identity-checked SIGTERM (via `--wait`) | supervisor loop |
 
-Codes 7 and 8 (and a bulk-run 1) reach the caller only through `--wait`,
+Codes 7, 8 and 9 (and a bulk-run 1) reach the caller only through `--wait`,
 which exits with the recorded `EXIT=` value (line 700).
 
 ## Files written under `<P>/.codegraph/index_runs/`
@@ -341,6 +403,8 @@ which exits with the recorded `EXIT=` value (line 700).
 | `tripwire_<id>.log` (+ `.TRIPPED`) | `disk_tripwire.sh` (line 173) |
 | `supervisor_<id>.log` | detached supervisor stdout/stderr (line 668) |
 | `lock_reap.log` | reaped-lock decisions (line 506) |
+| `mem_ledger.tsv` | one row per bulk run: `v1`, run id, peak main-isolate heap kB, peak RSS kB, `vmhwm`, indexer rc (`mem_ledger_row`); read back by `compute_mem_model` |
+| `heap_<id>.json` | peak main-isolate heap of the run, written by `heap_probe.cjs` |
 | `probe/`, `probe_verdict.json` | only when the patch tool says NOT_NEEDED (line 563) |
 
 `<id>` is `<UTC>_<pid>` (line 655). `watch_state.json` is deleted before each
@@ -375,12 +439,21 @@ bulk launch (line 657). Also created: `<P>/.codegraph/.helix_index.flock`
 
 ## Tests
 
-The tracked consumer file `config/index/writer_limits.yaml` (`min_mem_avail_gib: 20`, operator-approved 2026-12-09; the 32 GiB default can never pass on a ~30 GiB host) is covered by case U66 (19 GiB refused, 20 GiB PASS, a 15 GiB file still refused by the 16 GiB lower bound).
+`tests/test_unit_safe.sh` cases U71-U87 cover the computed memory model: the 30 GiB, 16 GiB and 256 GiB host simulations of
+review r1 (U71, U75, U76), the exact boundary and FAIL line (U72), ledger-measured need and the window (U73), "host too small"
+(U74), raise-only file and `operator_decision` lowering (U77), `mem_policy.conf` as read data and its fail-closed refusal (U78),
+unusable ledger rows (U79), the systemd scope argv (U80), the honest scope SKIP (U81), the ledger row of a real (stub) bulk run
+(U82), the memory tripwire and its ledger row (U83), `heap_probe.cjs` (U84) and its SIGTERM flush (U85), the auto-discovered
+convention-path file with a trailing comment (U86) and a native-heavy workload where `2 x (native + reserve)` sets the floor and
+the heap and scope are capped (U87); memory pressure gates the preflight (U89: limits, the strict boundary, the honest SKIP
+without PSI, unparsable files) and trips the tripwire while `MemAvailable` stays high (U90). Paired mutations: `tests/test_memlimit_mutations.sh` applies the mutants of
+`tests/test_memlimit_mutate.py` (review r1 A1-A7 re-expressed for the computed design, A9, author M01-M21, negative control NC) to a
+relocated copy of the tooling (the reviewer's A8) and requires the named cases to turn RED.
 
-`tests/test_unit_safe.sh` cases U47-U63 cover the memory floor (limits file, convention path, env raise-only knob, lower bound,
+`tests/test_unit_safe.sh` cases U47-U63, U66-U70 and U88 cover the memory floor (U88: the 512 MiB heap-floor clamp on a 1 GiB host; limits file, convention path, env raise-only knob, lower bound,
 strict grammar, symlinks, size boundary, sanitised echo, real live-writer refusal, symlinked database size). Paired mutations:
-`tests/test_memfloor_mutations.sh` applies the single-edit mutants of `tests/test_memfloor_mutate.py` (MF1-MF8, R01-R35 and the
-R25 negative control: 44 cases) to a copy of the tooling and requires the named case to turn RED. Run both in a rootless
+`tests/test_memfloor_mutations.sh` applies the single-edit mutants of `tests/test_memfloor_mutate.py` (MF1-MF8, R01-R35, H01-H06
+and the R25 negative control; MF4, R08, R14, R24, H02, H05 and H07 were retired with the fixed floor they mutated) to a copy of the tooling and requires the named case to turn RED. Run both in a rootless
 container; the suite reads a redirected `meminfo` copy so the host's real memory does not matter.
 
 ## Last verified

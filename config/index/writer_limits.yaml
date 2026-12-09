@@ -1,5 +1,0 @@
-# CodeGraph single-writer limits (consumer data, read by scripts/codegraph/codegraph_safe.sh).
-# Reason: the default MemAvailable floor of 32 GiB can never pass on a ~30 GiB host, so the
-# index writer would refuse every run. 20 GiB stays above the hard lower bound (16 GiB = 2 x the
-# 8 GiB heap floor, §12.6). Operator-approved 2026-12-09.
-min_mem_avail_gib: 20

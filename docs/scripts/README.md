@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 27
-**Last modified:** 2026-12-09T03:05:57Z
+**Revision:** 28
+**Last modified:** 2026-12-09T20:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -109,6 +109,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [codegraph_scope_guard](codegraph_scope_guard.md) | Proves that the file set a CodeGraph index would contain is the mandated scope: third-party submodules out, own-organisation submodules in, first-party source indexed. |
 | [scope_render](scope_render.md) | Renders a project's CodeGraph index scope from ONE declarative `scope.yaml` plus the project's `.gitmodules`. |
 | [scope_enumerate](scope_enumerate.md) | A read-only bridge into an installed CodeGraph runner's own file-discovery code. |
+| [heap_probe](heap_probe.md) | A small Node.js module that `codegraph_safe.sh` preloads into the CodeGraph bulk indexer; it records the peak used heap of the main isolate. |
 | [index_watch](index_watch.md) | Progress-proven monitor for a running `codegraph index` / `init` / `sync` bulk job — every reading is a measurement from the live process, never inferred. |
 
 ## CodeGraph — scope, watch, Lumen and owed-work
@@ -765,6 +766,7 @@ add it, rather than leaving the question open.
 - [repoint_mcp_registrations](repoint_mcp_registrations.md)
 - [cm_codegraph_single_writer_mutation_test](cm_codegraph_single_writer_mutation_test.md)
 - [scope_enumerate](scope_enumerate.md)
+- [heap_probe](heap_probe.md)
 - [test_mcp_serve_readonly_argv](test_mcp_serve_readonly_argv.md)
 ## Gates — anchor-block propagation family (§11.4.227(B))
 One guide per `cm_covenant_114_<N>_propagation.sh` wrapper: 110 generated thin

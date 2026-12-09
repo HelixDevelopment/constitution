@@ -65,7 +65,7 @@ rhetorical.
 
 ## Internal behaviour
 
-For each mutant (single or group): copy the launcher, apply, run the named U47-U63 cases, require
+For each mutant (single or group): copy the launcher, apply, run the named cases (U47-U63, U66-U70, U88), require
 FAIL, record → summary with the surviving ids.
 
 ## Related scripts

@@ -25,7 +25,7 @@ Used by: [`test_memfloor_mutations`](test_memfloor_mutations.md).
 
 The mutant table for the **consumer-data `MemAvailable` floor** knob (`resolve_mem_floor` / preflight):
 single-edit (or, where noted, coordinated multi-edit) mutants of `codegraph_safe.sh`, each of which
-must turn the named unit cases **U47-U63** of [`test_unit_safe`](test_unit_safe.md) RED.
+must turn the named unit cases **U47-U63, U66-U70 and U88** of [`test_unit_safe`](test_unit_safe.md) RED.
 
 ## The knob and why it has a floor
 
@@ -65,7 +65,7 @@ python3 test_memfloor_mutate.py <id> <copy-dir>
 ## Related scripts
 
 - [`test_memfloor_mutations`](test_memfloor_mutations.md) — the harness.
-- [`test_unit_safe`](test_unit_safe.md) — the oracle (U47-U63).
+- [`test_unit_safe`](test_unit_safe.md) — the oracle (U47-U63, U66-U70, U88).
 - [`test_bulk_classify_mutate`](test_bulk_classify_mutate.md) — the sibling table.
 
 ## Last verified date
