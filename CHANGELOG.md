@@ -1,5 +1,89 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+## helixconstitution-v74-pre-1 — 2026-12-09 — PROVISIONAL pre-release
+
+**Status of this entry: PROVISIONAL pre-release (§11.4.290(G)), cut under the operator order of 2026-12-09. Nothing in it is VERIFIED-DONE. No vehicle merged for this release holds an independent Opus review GO (§11.4.209): the last independent verdict of every vehicle was NO-GO, or the review was still being written, and the open findings are listed below. Evidence class: gate-logic and host-only (§11.4.289(C)(2)). The integration made no live model call and ran no agent CLI.**
+
+Every change reached `main` through a pull request on `HelixDevelopment/constitution`, merged as a merge commit (no squash, no rebase), after checking that the merge commit's parents were the previous `main` and the reviewed head and that its tree equalled the tree `git merge-tree` computed before the merge.
+
+The `####` development notes that follow this entry describe its changes in more detail. Seven of them were already present in the changelog of `helixconstitution-v73.8` and are not new in this release: "Jev activation documentation — 2026-12-02" and the six "Post-v73.4 amendment" notes dated 2026-11-24 and 2026-11-25.
+
+### VERIFIED
+
+- None.
+
+### PROVISIONAL
+
+| PR | Change | Integrated head | Merge commit | Last independent verdict |
+| --- | --- | --- | --- | --- |
+| [#52](https://github.com/HelixDevelopment/constitution/pull/52) | local `main` live-window findings (6 commits) | `bdc162a4` | `3b7bfbe0` | no review |
+| [#53](https://github.com/HelixDevelopment/constitution/pull/53) | §11.4.305 upstream fork-fix-contribute-return anchor | `1674ec54` | `fe26ea49` | NO-GO (round 2); the round-3 tip is unreviewed |
+| [#54](https://github.com/HelixDevelopment/constitution/pull/54) | third-party upstream fork register and checker (CON-2012) | `f3b8e5f0` (tip `8e09c468` + main) | `a0766483` | NO-GO (round 4); the round-5 tip is unreviewed |
+| [#55](https://github.com/HelixDevelopment/constitution/pull/55) | pi frontmatter writer and backfill | `ce3ce016` (tip `99aeeb05` + main) | `e89e9e86` | NO-GO (structural round 1b, this tip) |
+| [#56](https://github.com/HelixDevelopment/constitution/pull/56) | guarded live call harness and model matrix | `0feaa8af` (tip `8f533277` + main) | `2d736d95` | round-4 report not finished; findings recorded so far are not minor-class |
+| [#57](https://github.com/HelixDevelopment/constitution/pull/57) | pi live matrix, sandboxed logic suite | `105e67d3` (tip `4d5c24f9` + main) | `15b54fba` | NO-GO (structural round 1, this tip) |
+| [#58](https://github.com/HelixDevelopment/constitution/pull/58) | Kimi sandboxed zero-call matrix (v74 task 2.3) | `ac9936e3` (tip `a2860915` + main) | `5cd26fba` | NO-GO (round 4, this tip) |
+| [#59](https://github.com/HelixDevelopment/constitution/pull/59) | OpenCode matrix, hermetic suite (v74 task 2.4) | `840898ac` (tip `77064801` + main) | `15a4f56d` | NO-GO (round 2, this tip) |
+| [#60](https://github.com/HelixDevelopment/constitution/pull/60) | Claude live matrix v2: D20 jail, verifier, multitrack roster (v74 task 2.2) | `eab0486b` (tip `bcec4ad0` + main) | `ead8ba16` | NO-GO (round 3); six later commits unreviewed |
+| [#61](https://github.com/HelixDevelopment/constitution/pull/61) | Lumen MCP wrapper waits for a live writer | `910134ee` (tip `c214a98b` + main) | `94bfecaa` | NO-GO (round 3); one later commit unreviewed |
+| [#62](https://github.com/HelixDevelopment/constitution/pull/62) | pi constitution walk-up asks git which repository owns a binding | `b60de5b7` (tip `1a88353f` + main + census regeneration) | `7e7e5a7a` | NO-GO (round 5 of 5); two later fix commits unreviewed |
+
+Open findings per vehicle (from its last independent review; the full lists are in each pull request description):
+
+- #52: the live model matrix script landed here runs live calls without the guards #56 adds (live-harness review N14); its matrix records are PROVISIONAL evidence only.
+- #53: R2-1 and R2-2 (important, proof of batch), R2-3 to R2-5 (minor), R2-6 to R2-8 (process), R2-9 (nit); CON-679 to CON-682 open.
+- #54: F1 (10 of 14 reviewer mutants survive), F2, F3 to F5 (minor), F6/F7 (process), F8 (nit).
+- #55: F-S1 (important, the replace path can add permissions through a default ACL), F-C1 and F-I1 (important), F-S2/F-S3, F-I2/F-I3, F-D1 (minor).
+- #56: Q1 (important, executed-program identity not proven), Q2 and Q4 (minor), Q3 (minor, security: redaction runs on serialised JSON); P4, N7 and N13 open from earlier rounds.
+- #57: 11 of 13 reviewer mutants survive; F3 (host safety: a timed-out run is not stopped); F1, F2, F4, F5, F6 to F12.
+- #58: F4-A (important, third appearance of the K7 verdict-truth class), F4-D (important, security: a code path by which a host secret could reach committed evidence; the integration's scan found no leaked value), F4-B, F4-C, F4-E, F4-F, F4-G.
+- #59: G1 (important, data safety), G2 (important, proof of batch), N1 to N5 (nits); pgid reuse, pidfd race and A-m7 owed.
+- #60: F-A, F-B, F-C (important), F-G (C8 cannot pass under the v2 jail on this host), F-F, F-H (minor), F-D, F-E, F-I (nits).
+- #61: R3-1 (important, a test switch in the production wrapper; the later commit that removes it is unreviewed), R3-2 (all 13 reviewer mutants survived at the reviewed head), R3-3 to R3-6 and R3-9 (minor), nits.
+- #62: NEW-A (important, host safety: detection could make git run a command named in repository config; its fix is unreviewed), NEW-B to NEW-E, TI-1 and F11 (minor).
+- New, found by the integration: the full-suite manifest check (`bash scripts/run_full_suite.sh --verify-manifest`) already failed on `main` before the integration (5 problems); the merged vehicles add test files with no manifest row and it now reports 34. Two test-environment weaknesses were also found: `test_backfill_frontmatter.sh` control F34d fails when `PYTHONDONTWRITEBYTECODE=1` is set, and `test_kimi_matrix_cli.py` `test_socket_hook_log_is_blind` errors when TMPDIR is long (Unix socket path limit). Each cause was reproduced; none is a merge defect.
+
+### REOPENED
+
+- CON-255 (Bug): `fc_timer_run` keeps a caller's ignored INT/QUIT only for the `SIGINT` spelling of `trap -p`; posix mode prints `INT` (review R2-F1).
+- CON-257 (Bug): review_record suites that skip proof legs print `NOTE SKIPPED` and exit 0, read as PASS (review R2-F3).
+- CON-651 (Bug): the tracker exporter drops the §11.4.44 revision header from the generated summaries.
+
+### OVERDUE
+
+- Not computed by this integration: no verification-job ledger was read (UNCONFIRMED, §11.4.6).
+
+### Checks the integration ran on each merged tree
+
+- Parse checks of the changed scripts (`bash -n`, Python `ast.parse`, `node --check`).
+- Every `scripts/gates/cm_covenant_114_*_propagation.sh` gate: all passed on each merged tree (115 on the first, 116 after the anchor vehicle added one).
+- The vehicle's fast hermetic suites, run with a PATH that cannot reach the `claude`, `pi`, `kimi` or `opencode` binaries; results per pull request in the table above.
+- The tracker database: `workable-items validate` and `scripts/testing/sync_issues_docs.sh --check` after the database union of the register vehicle.
+
+### Honest limits
+
+- Pre-existing failure, not introduced here: `scripts/gen_scripts_docs_index.py --check` FAILs on every side, including `main` before the integration.
+- The `.docx` twins of the trackers were not regenerated (no tool on the sync path exports them); they are `main`'s copies.
+- The Issues.md header revision is not stored in the database, which exports Revision 1 (the CON-680 class).
+- The credential scan of every diff was a regular-expression scan; it found only documented placeholders and test-fixture strings, and its coverage is limited to the shapes it searched.
+- The OpenCode suite's live legs default to the real binary and were not run; the Kimi live-matrix shell suite was not run.
+- Mutation runs were not completed: the frontmatter backfill mutation phase was stopped at 17 of 83 mutants (17 killed, 0 survived); the walk-up `detect_mutation.test.mjs` run timed out after 78 mutants (78 killed, 0 survived); the mutation runners of the live harness, pi, Kimi, OpenCode, Claude and Lumen vehicles were not run by the integration.
+- Some suites cannot run inside the hermetic sandbox (no nested `bwrap`, `strace` blind, `HOME` dropped): the Claude D20 jail suites, `test_guard_bypasses` and the Lumen `bwrap` suites were run on the host with a PATH that cannot reach any agent CLI; `test_lumen_mcp.sh` was not run against the real Lumen binary.
+- PR #53's head did not contain the `main` tip at the time it was merged (a deviation from §11.4.297(A)); its merge commit's tree equals the tree computed before the merge, so no change was lost, but the anchor vehicle was not tested on top of that `main`.
+- PR #53 names no Roadmap item (UNFILED).
+- Commits written by the integration carry a `Claude Opus 5.5` co-author trailer because the integration ran on Opus 5.5.
+
+### Owed
+
+- An independent Opus `xhigh` review to GO for every vehicle above, within its round budget (§11.4.276), and follow-up pull requests for every fixer commit made after the integrated tip.
+- Retirement of the merged vehicles, their task branches and worktrees: not done, separate operator approval needed (§11.4.288(B)(4)).
+- Every open finding listed above stays open until fixed (§11.4.302).
+- Full-suite manifest rows for the test files the merged vehicles add (the manifest check reports 34 problems, all 'census file without manifest row'), plus the 5 problems that predate the integration.
+- The Kimi vehicle moved to `67f1e934` after the release order was given; that commit is not in this release and is owed as a follow-up pull request.
+- The three test-environment weaknesses named above (control F34d, the Kimi socket path length, the sandbox `HOME`).
+- Completed mutation runs for every merged vehicle.
+- Scratch left by the integration, not deleted (deletion needs approval): the short TMPDIR `/mnt/DATA7TB/claude-tmp/k8t` and the export directories under the integration scratchpad.
+
 #### §11.4.305 third structural round — 2026-12-09 (not a release): round-2 review NO-GO (R2-1 to R2-9) fixed (vehicle anchor2)
 
 - **The release seam no longer skips a missing digest pack (R2-1):** in the canonical repository step 4/8 VALIDATE of `scripts/release/release_all.sh` runs `require_independent_digests.sh` unconditionally, so a deleted pack or a missing seam fails the step; only a consumer root with neither the pack nor the propagation engine reports "not applicable". The old H5 case (a grep of the script) is replaced by cases V1 to V7, which extract step 4 from the script and run it, and mutants VM1 to VM4, among them the round-2 reviewer's MR2-6 verbatim.
