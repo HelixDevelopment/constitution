@@ -16,6 +16,11 @@
 #   jev-calibrate-schedule.sh --status        show whether units are installed
 #   jev-calibrate-schedule.sh --run daily|weekly|trigger   (what the services execute) host-load gate, then jev-calibrate.sh --now
 #
+# Test seams JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE / JEV_NPROC feed the host-safety gate, so they are honoured ONLY with
+# JEV_TEST=1. Every numeric knob (MAX_CPU_PSI, MAX_MEM_PSI, MAX_LOAD_PER_CPU, HARD_MEM_PSI, MAX_BUSY_SKIPS, TRIGGER_N, WEEKLY_SAMPLE)
+# is validated strictly at the start of --run (rc 2 on a bad value, never a silent default). The busy_skips read-modify-write is
+# serialised by flock on $JEV_STATE_DIR/calibration-schedule.lock; a calibrator already running (rc 75) is a logged skip, not a failure.
+#
 # Safety (§12): only `systemctl --user` is ever called; no system units, no linger, no reboot/suspend. Idempotent:
 # unchanged unit files are not rewritten and trigger no daemon-reload. Only files carrying our marker line are removed.
 # Host-load gate (--run): skipped with exit 0 (logged to $JEV_STATE_DIR/calibration-schedule.log) when cpu PSI some avg10
@@ -49,6 +54,9 @@ unit_text() { # unit_text <unit> — the template scripts/jev/systemd/<unit>.in 
 
 log() { mkdir -p "$STATE"; printf '%s %s\n' "$(date +%s)" "$*" >> "$STATE/calibration-schedule.log"; }
 
+seam() { # seam <ENV_NAME> <default> — a host-input seam is honoured only in test mode
+  local n="$1"; if [ "${JEV_TEST:-}" = 1 ] && [ -n "${!n+x}" ]; then printf '%s' "${!n}"; else printf '%s' "$2"; fi
+}
 psi_avg10() { # psi_avg10 <file> -> the 'some' avg10 number, or empty when unreadable
   [ -r "$1" ] || return 0
   awk '$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}' "$1"
@@ -56,13 +64,13 @@ psi_avg10() { # psi_avg10 <file> -> the 'some' avg10 number, or empty when unrea
 over() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a+0 > b+0)}'; }
 host_busy() { # prints the reason and returns 0 when the host is too loaded for calibration
   local cpu mem load np maxl
-  cpu="$(psi_avg10 "${JEV_PSI_CPU_FILE:-/proc/pressure/cpu}")"
-  mem="$(psi_avg10 "${JEV_PSI_MEM_FILE:-/proc/pressure/memory}")"
-  if [ -n "$cpu" ] && over "$cpu" "${JEV_CALIBRATE_MAX_CPU_PSI:-10}"; then echo "cpu-psi-avg10=$cpu"; return 0; fi
-  if [ -n "$mem" ] && over "$mem" "${JEV_CALIBRATE_MAX_MEM_PSI:-5}"; then echo "mem-psi-avg10=$mem"; return 0; fi
-  load="$(awk '{print $1}' "${JEV_LOADAVG_FILE:-/proc/loadavg}" 2>/dev/null || true)"
-  np="${JEV_NPROC:-$(nproc 2>/dev/null || echo 1)}"
-  if [ -n "$load" ] && over "$load" "$(awk -v n="$np" -v f="${JEV_CALIBRATE_MAX_LOAD_PER_CPU:-0.7}" 'BEGIN{print n*f}')"; then echo "load1=$load nproc=$np"; return 0; fi
+  cpu="$(psi_avg10 "$(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)")"
+  mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"
+  if [ -n "$cpu" ] && over "$cpu" "$MAX_CPU_PSI"; then echo "cpu-psi-avg10=$cpu"; return 0; fi
+  if [ -n "$mem" ] && over "$mem" "$MAX_MEM_PSI"; then echo "mem-psi-avg10=$mem"; return 0; fi
+  load="$(awk '{print $1}' "$(seam JEV_LOADAVG_FILE /proc/loadavg)" 2>/dev/null || true)"
+  np="$(seam JEV_NPROC "$(nproc 2>/dev/null || echo 1)")"
+  if [ -n "$load" ] && over "$load" "$(awk -v n="$np" -v f="$MAX_LOAD_PER_CPU" 'BEGIN{print n*f}')"; then echo "load1=$load nproc=$np"; return 0; fi
   return 1
 }
 
@@ -82,14 +90,35 @@ new_samples() { # count of calibratable sample rows newer than the status waterm
 # ceiling that no starvation count overrides (§12.6). Any run resets the counter.
 SCHED_STATE="$STATE/calibration-schedule.state.json"
 skips_get() { jq -r '.busy_skips // 0' "$SCHED_STATE" 2>/dev/null | grep -E '^[0-9]+$' || echo 0; }
+SCHED_LOCK="$STATE/calibration-schedule.lock"
+skips_incr() { # skips_incr -> prints the new busy_skips; the read-modify-write is serialised (two timers can fire together)
+  ( mkdir -p "$STATE"; exec 8>>"$SCHED_LOCK"; flock -w 30 8 || exit 1; n=$(( $(skips_get) + 1 )); skips_put "$n"; printf '%s' "$n" )
+}
 skips_put() { mkdir -p "$STATE"; jq -cn --argjson n "$1" --argjson ts "$(date +%s)" '{version:1, busy_skips:$n, updated_ts:$ts}' | jev_write_atomic "$SCHED_STATE"; }
 
+sched_uint() { # sched_uint <NAME> <default> <min> <max> — strict plain integer; unset = default; set-but-invalid = refusal
+  local n="$1" d="$2" lo="$3" hi="$4" v; v="${!n-$d}"
+  if [[ "$v" =~ ^(0|[1-9][0-9]{0,8})$ ]] && [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ]; then printf '%s' "$v"; return 0; fi
+  echo "jev-calibrate-schedule: $n must be a plain integer in $lo..$hi (got '$v')" >&2; return 2
+}
+sched_num() {
+  local n="$1" d="$2" lo="$3" hi="$4" v; v="${!n-$d}"
+  if [[ "$v" =~ ^(0|[1-9][0-9]{0,5})(\.[0-9]{1,6})?$ ]] && awk -v v="$v" -v a="$lo" -v b="$hi" 'BEGIN{exit !(v+0 >= a+0 && v+0 <= b+0)}'; then printf '%s' "$v"; return 0; fi
+  echo "jev-calibrate-schedule: $n must be a plain number in $lo..$hi (got '$v')" >&2; return 2
+}
 do_run() {
-  local kind="$1" reason n cur rec trig="${JEV_CALIBRATE_TRIGGER_N:-200}" args=(--now) stale_note="" forced=0 hard cnt mem
+  local kind="$1" reason n cur rec trig args=(--now) stale_note="" forced=0 hard cnt mem
   case "$kind" in daily|weekly|trigger|stale) ;; *) echo "jev-calibrate-schedule: unknown run kind: $kind" >&2; exit 2 ;; esac
-  local MAX_SKIPS="${JEV_CALIBRATE_MAX_BUSY_SKIPS:-16}" HARD_MEM="${JEV_CALIBRATE_HARD_MEM_PSI:-20}"
-  case "$MAX_SKIPS" in ''|*[!0-9]*|0) echo "jev-calibrate-schedule: JEV_CALIBRATE_MAX_BUSY_SKIPS must be an integer >= 1 (a starvation bound must exist)" >&2; exit 2 ;; esac
-  case "$HARD_MEM" in ''|*[!0-9.]*) echo "jev-calibrate-schedule: JEV_CALIBRATE_HARD_MEM_PSI must be a number" >&2; exit 2 ;; esac
+  command -v flock >/dev/null 2>&1 || { echo "jev-calibrate-schedule: flock (util-linux) is required; cannot determine" >&2; exit 2; }
+  local MAX_SKIPS HARD_MEM
+  MAX_SKIPS="$(sched_uint JEV_CALIBRATE_MAX_BUSY_SKIPS 16 1 1000000)" || exit 2   # a starvation bound must exist
+  HARD_MEM="$(sched_num JEV_CALIBRATE_HARD_MEM_PSI 20 0 100)" || exit 2
+  MAX_CPU_PSI="$(sched_num JEV_CALIBRATE_MAX_CPU_PSI 10 0 100)" || exit 2
+  MAX_MEM_PSI="$(sched_num JEV_CALIBRATE_MAX_MEM_PSI 5 0 100)" || exit 2
+  MAX_LOAD_PER_CPU="$(sched_num JEV_CALIBRATE_MAX_LOAD_PER_CPU 0.7 0 1000)" || exit 2
+  trig="$(sched_uint JEV_CALIBRATE_TRIGGER_N 200 1 1000000000)" || exit 2
+  WEEKLY_SAMPLE="$(sched_uint JEV_CALIBRATE_WEEKLY_SAMPLE 200 1 1000000000)" || exit 2
+  if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_NPROC+x}" ]; then sched_uint JEV_NPROC 1 1 1000000 >/dev/null || exit 2; fi
   # WORK-CHECK-BEFORE-BUSY: decide whether there is anything to do first, so only a busy window that HAD work counts
   if [ "$kind" = trigger ]; then
     n="$(new_samples)"
@@ -110,9 +139,9 @@ do_run() {
     stale_note="inputs-changed(was=${rec:-none} now=$cur)"
   fi
   if reason="$(host_busy)"; then
-    hard=0; mem="$(psi_avg10 "${JEV_PSI_MEM_FILE:-/proc/pressure/memory}")"
+    hard=0; mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"
     if [ -n "$mem" ] && over "$mem" "$HARD_MEM"; then hard=1; fi
-    cnt=$(( $(skips_get) + 1 )); skips_put "$cnt"
+    cnt="$(skips_incr)" || { echo "jev-calibrate-schedule: could not take the schedule state lock; cannot determine" >&2; exit 2; }
     if [ "$hard" = 1 ]; then
       log "skip kind=$kind reason=host-busy($reason) hard-mem-ceiling(mem-psi-avg10=$mem>$HARD_MEM) busy_skips=$cnt/$MAX_SKIPS"
       echo "jev-calibrate-schedule: skipped ($reason; memory pressure above the hard ceiling $HARD_MEM is never overridden)"; exit 0
@@ -124,7 +153,7 @@ do_run() {
     fi
   fi
   [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"
-  [ "$kind" != weekly ] || args+=(--sample "${JEV_CALIBRATE_WEEKLY_SAMPLE:-200}")
+  [ "$kind" != weekly ] || args+=(--sample "$WEEKLY_SAMPLE")
   log "run kind=$kind"
   local rc=0
   skips_put 0
@@ -135,6 +164,8 @@ do_run() {
     bash "$HERE/jev-calibrate.sh" "${args[@]}" || rc=$?
   fi
   log "done kind=$kind rc=$rc"
+  # rc 75 = another calibration run holds the run lock: an honest skip, not a failed unit
+  if [ "$rc" -eq 75 ]; then echo "jev-calibrate-schedule: another calibration run is in progress; skipped"; exit 0; fi
   # rc 1 = nothing calibratable: an honest outcome, not a failed unit
   [ "$rc" -eq 1 ] && exit 0
   exit "$rc"

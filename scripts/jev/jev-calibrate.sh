@@ -48,7 +48,13 @@
 #     "demoted": ["<type>", ...],             # previously promoted, now reverted to shadow (also printed loudly on stderr)
 #     "samples_watermark_ts": <epoch>,        # max ts of calibratable calibration-samples rows seen; the sample-size trigger counts rows newer than this
 #     "next_due_ts": <epoch>,                 # last_run_ts + JEV_CALIBRATE_INTERVAL_S (default 86400); advisory, the timers decide
-#     "trigger_n": <int> }                    # JEV_CALIBRATE_TRIGGER_N (default 200)
+#     "trigger_n": <int>,                     # JEV_CALIBRATE_TRIGGER_N (default 200)
+#     "inputs_fingerprint": "<str>",          # what this calibration was earned against (§11.4.285), read by the stale trigger
+#     "labeller": { "kind", "timeout_s", "timeout_final_s", "timeout_source", "timeout_min_s", "timeout_max_s", "timeout_factor",
+#                   "measured_calls", "latency_p50_s", "latency_p90_s", "latency_censoring", "parallelism", "parallelism_inputs",
+#                   "budget_s", "budget_exhausted", "fail_fast", "host_refused", "host_refusal", "labeller_unavailable_run" } }
+#   per_type.<t> additionally carries label_errors, label_error_classes {timeout, cmd_failed, unparseable, invalid_label},
+#   not_attempted and labeller_unavailable (the status copy carries label_errors, label_error_classes and not_attempted).
 #
 # Exit codes: 0 report produced (promotion is data, not an exit code);
 #             1 nothing to calibrate (no decisions / no calibratable rows);
@@ -67,18 +73,33 @@
 #   MAIN_LLM_ALIAS (labeling alias; also read from $JEV_CONFIG_DIR/env or the file $JEV_CONFIG_DIR/main_llm_alias)
 #   JEV_CALIBRATE_MODEL (native alias labeler tier on the §11.4.231 ladder: sonnet (default) | opus; haiku only with
 #        JEV_CALIBRATE_ALLOW_HAIKU=1 on the consumer's own evidence; fable is refused, rc 2)
+#   Every numeric knob below is validated STRICTLY (plain decimal integer or number inside a stated range, no sign, no unit, no
+#   leading zero): an invalid value is a usage error, rc 2, before any labelling call. A value is never reset silently.
 #   JEV_CALIBRATE_LABEL_TIMEOUT  fixed per-label timeout (s); unset = ADAPTIVE from the measured latency of the last run:
 #        clamp(ceil(p90 x JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR (1.5)), _MIN (30), _MAX (600)); no history = _MAX; grows in-run
 #        after a wave that timed out. The old fixed 120 s default sat below measured labelling latency (100-117 s).
-#   JEV_CALIBRATE_PARALLEL (requested P) / _PARALLEL_MAX (default 4), JEV_CALIBRATE_LABEL_MEM_MB (600), _LABEL_THREADS (64):
-#        P is capped by memory headroom (run stays under 60% of RAM, §12.6) and thread headroom (§12.12); never below 1.
+#   JEV_CALIBRATE_PARALLEL (requested P, clamped to _PARALLEL_MAX) / _PARALLEL_MAX (default 4, 1..64),
+#   JEV_CALIBRATE_LABEL_MEM_MB (600, >= 1), _LABEL_THREADS (64, >= 1), _RAM_RESERVE_PCT (40, 40..95),
+#   _THREAD_SHARE_PCT (50, 1..100), _TIMEOUT_GROWTH (2, 2..1000), _KILL_GRACE_S (5, 1..3600):
+#        HOST BOUND (§12.6 / §12.12), re-measured before EVERY wave: a labelling call is started only when the host has room for
+#        it: available memory above the reserve (RAM_RESERVE_PCT of total, so the host stays under 100-RESERVE = 60% of RAM) leaves
+#        room for at least one call of LABEL_MEM_MB, and the RLIMIT_NPROC headroom leaves room for at least one call of
+#        LABEL_THREADS. P = min(requested, memory calls, thread calls (THREAD_SHARE_PCT of the headroom)). When the host is over
+#        the ceiling (or an input is unreadable: cannot determine) NO call is started, the rows are not_attempted, the true
+#        (possibly negative) headroom is recorded in labeller.parallelism_inputs and the run says so on stderr; it never
+#        starts a call "because P must be at least 1". The per-call figures are UNCONFIRMED estimates (DATA).
+#   RUN LOCK: one calibrator at a time per state dir ($JEV_STATE_DIR/jev-calibrate.lock, flock; the kernel drops the lock when
+#        the holder dies, so a crashed run never leaves a stale lock and liveness, not age, decides). A second run exits rc 75
+#        (EX_TEMPFAIL) without labelling anything; the scheduler treats rc 75 as a skip.
 #   JEV_CALIBRATE_FAIL_FAST (default 5) consecutive cmd_failed results stop a type (labeller unavailable)
-#   JEV_CALIBRATE_RUN_BUDGET_S (default 3300; the units allow 3600) no call is started that could overrun the budget
+#   JEV_CALIBRATE_RUN_BUDGET_S (default 3300; the units allow TimeoutStartSec=3600, pinned by a test) no call is started that
+#        could overrun the budget; a fixed LABEL_TIMEOUT above the budget is refused with a warning (no call could ever start)
 #   Label errors are a CLOSED set {timeout, cmd_failed, unparseable, invalid_label}, reported per type and NEVER counted as
 #   agreement or as disagreement; rows the budget or fail-fast left unlabelled are not_attempted, not errors.
 #   JEV_CALIBRATE_FLOOR (default 0.90), JEV_CALIBRATE_MIN_SAMPLE (default 30)
 #   JEV_CALIBRATE_INTERVAL_S (default 86400), JEV_CALIBRATE_TRIGGER_N (default 200) — recorded in the status file
-#   JEV_NOW_EPOCH (deterministic-clock seam, honoured ONLY with JEV_TEST=1)
+#   JEV_NOW_EPOCH, JEV_MEMINFO_FILE, JEV_NPROC_LIMIT, JEV_NPROC_USED (test seams, honoured ONLY with JEV_TEST=1: they feed the
+#        host-safety bound, so production never reads them)
 
 set -euo pipefail
 
@@ -86,8 +107,22 @@ set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_decide.sh"
 JEV_STATE_DIR="$(jev_state_dir)"; JEV_CONFIG_DIR="$(jev_config_dir)"; JEV_EVIDENCE_DIR="$(jev_evidence_dir)"   # the ONE shared resolver (r5 I5-2, r6 I6-2)
 NOW="$(date +%s)"; [ "${JEV_TEST:-}" != "1" ] || NOW="${JEV_NOW_EPOCH:-$NOW}"   # clock seam is test-only (r6 n6-1)
-FLOOR="${JEV_CALIBRATE_FLOOR:-0.90}"
-MIN_SAMPLE="${JEV_CALIBRATE_MIN_SAMPLE:-30}"
+# Strict knob validation (round 2, F4): an invalid value is refused loudly (rc 2), never silently reset or passed on to a later
+# crash. A knob that is SET but empty is invalid too (only an unset knob takes its default).
+knob_uint() { # knob_uint <NAME> <default> <min> <max> -> prints the value; rc 2 + message when invalid
+  local n="$1" d="$2" lo="$3" hi="$4" v
+  v="${!n-$d}"
+  if [[ "$v" =~ ^(0|[1-9][0-9]{0,8})$ ]] && [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ]; then printf '%s' "$v"; return 0; fi
+  echo "jev-calibrate: $n must be a plain integer in $lo..$hi (got '$v'); refusing, no silent default" >&2; return 2
+}
+knob_num() { # knob_num <NAME> <default> <min> <max> -> prints the value (decimal allowed, no sign/exponent)
+  local n="$1" d="$2" lo="$3" hi="$4" v
+  v="${!n-$d}"
+  if [[ "$v" =~ ^(0|[1-9][0-9]{0,5})(\.[0-9]{1,6})?$ ]] && awk -v v="$v" -v a="$lo" -v b="$hi" 'BEGIN{exit !(v+0 >= a+0 && v+0 <= b+0)}'; then printf '%s' "$v"; return 0; fi
+  echo "jev-calibrate: $n must be a plain number in $lo..$hi (got '$v'); refusing, no silent default" >&2; return 2
+}
+FLOOR="$(knob_num JEV_CALIBRATE_FLOOR 0.90 0 1)" || exit 2
+MIN_SAMPLE="$(knob_uint JEV_CALIBRATE_MIN_SAMPLE 30 1 1000000)" || exit 2
 
 SAMPLE=50
 ONLY_TYPE=""
@@ -105,10 +140,7 @@ while [ $# -gt 0 ]; do
     *) echo "jev-calibrate: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-case "$SAMPLE" in ''|*[!0-9]*) echo "jev-calibrate: --sample must be a positive integer" >&2; exit 2 ;; esac
-[ "$SAMPLE" -ge 1 ] || { echo "jev-calibrate: --sample must be >= 1" >&2; exit 2; }
-case "$MIN_SAMPLE" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_MIN_SAMPLE must be an integer" >&2; exit 2 ;; esac
-case "$FLOOR" in ''|*[!0-9.]*) echo "jev-calibrate: JEV_CALIBRATE_FLOOR must be a number" >&2; exit 2 ;; esac
+[[ "$SAMPLE" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "jev-calibrate: --sample must be a positive plain integer (got '$SAMPLE')" >&2; exit 2; }
 # main-LLM alias discovery (2026-11-12): --alias > MAIN_LLM_ALIAS (env) > MAIN_LLM_ALIAS in $JEV_CONFIG_DIR/env > $JEV_CONFIG_DIR/main_llm_alias (first line) > "claude".
 # The record (main_llm_alias {name, source}) names the alias AND where it came from; nothing is guessed silently.
 if [ -z "$ALIAS_SOURCE" ]; then
@@ -128,8 +160,8 @@ STATUS="$JEV_STATE_DIR/jev-calibration-status.json"
 # §11.4.285: the identity of what this calibration was EARNED against (constitution revision + decision-model id).
 # Recorded in the status file so jev-calibrate-schedule.sh --run stale can force a recalibration when either moves.
 INPUTS_FP="$(jev_inputs_fingerprint)"
-INTERVAL_S="${JEV_CALIBRATE_INTERVAL_S:-86400}"; TRIGGER_N="${JEV_CALIBRATE_TRIGGER_N:-200}"
-case "$INTERVAL_S$TRIGGER_N" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_INTERVAL_S / JEV_CALIBRATE_TRIGGER_N must be integers" >&2; exit 2 ;; esac
+INTERVAL_S="$(knob_uint JEV_CALIBRATE_INTERVAL_S 86400 1 31536000)" || exit 2
+TRIGGER_N="$(knob_uint JEV_CALIBRATE_TRIGGER_N 200 1 1000000000)" || exit 2
 
 # write_status <result> <total> <cal> <skipped> <per_type-json> <demoted-text> <watermark> — atomic, 0600, never on --dry-run
 write_status() {
@@ -155,6 +187,18 @@ if [ ! -s "$DECISIONS" ] && [ ! -s "$SAMPLES" ]; then
   exit 1
 fi
 
+# RUN LOCK (round 2, F3): two calibrators on one state dir would each compute P from the WHOLE memory headroom (measured: 2 runs,
+# headroom of 4 calls, 8 concurrent calls) and race on the status/thresholds read-modify-write. flock is released by the kernel
+# when the holder dies, so a SIGKILLed run leaves nothing stale (liveness, never age). The lock fd is NOT inherited by labeller
+# calls (9>&- in label_one), so a stray labeller descendant cannot keep it.
+command -v flock >/dev/null 2>&1 || { echo "jev-calibrate: flock (util-linux) is required for the run lock; cannot determine (rc 2)" >&2; exit 2; }
+mkdir -p "$JEV_STATE_DIR"
+exec 9>>"$JEV_STATE_DIR/jev-calibrate.lock"
+chmod 600 "$JEV_STATE_DIR/jev-calibrate.lock" 2>/dev/null || true
+if ! flock -n 9; then
+  echo "jev-calibrate: another calibration run holds $JEV_STATE_DIR/jev-calibrate.lock; this run labels nothing (rc 75)" >&2
+  exit 75
+fi
 TMPD="$(mktemp -d)"
 trap 'rm -rf "${TMPD:?}"' EXIT
 mkdir -p "$TMPD/cwd" "$TMPD/res"
@@ -165,13 +209,14 @@ mkdir -p "$TMPD/cwd" "$TMPD/res"
 # last run MEASURED (status file); no history -> MAX, so the first measurement is never censored. In-run: after every wave
 # the timeout is re-derived from this run's latencies (a timed-out call counts as latency >= its timeout: censored, never
 # dropped) and, after a wave with a timeout, grown to at least 2 x the old value (bounded by MAX).
-TO_MIN="${JEV_CALIBRATE_LABEL_TIMEOUT_MIN:-30}"; TO_MAX="${JEV_CALIBRATE_LABEL_TIMEOUT_MAX:-600}"
-TO_FACTOR="${JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR:-1.5}"
-FAIL_FAST="${JEV_CALIBRATE_FAIL_FAST:-5}"              # consecutive cmd_failed results that mark the labeller unavailable
-BUDGET_S="${JEV_CALIBRATE_RUN_BUDGET_S:-3300}"         # whole-run labelling budget; the units allow TimeoutStartSec=3600
-case "$TO_MIN$TO_MAX$FAIL_FAST$BUDGET_S" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_LABEL_TIMEOUT_MIN/_MAX, JEV_CALIBRATE_FAIL_FAST and JEV_CALIBRATE_RUN_BUDGET_S must be integers" >&2; exit 2 ;; esac
-case "$TO_FACTOR" in ''|*[!0-9.]*) echo "jev-calibrate: JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR must be a number" >&2; exit 2 ;; esac
-[ "$TO_MIN" -ge 1 ] && [ "$TO_MAX" -ge "$TO_MIN" ] && [ "$FAIL_FAST" -ge 1 ] || { echo "jev-calibrate: need 1 <= TIMEOUT_MIN <= TIMEOUT_MAX and FAIL_FAST >= 1" >&2; exit 2; }
+TO_MIN="$(knob_uint JEV_CALIBRATE_LABEL_TIMEOUT_MIN 30 1 86400)" || exit 2
+TO_MAX="$(knob_uint JEV_CALIBRATE_LABEL_TIMEOUT_MAX 600 1 86400)" || exit 2
+TO_FACTOR="$(knob_num JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR 1.5 0.1 100)" || exit 2
+TO_GROWTH="$(knob_uint JEV_CALIBRATE_TIMEOUT_GROWTH 2 2 1000)" || exit 2          # in-run growth factor after a wave with a timeout
+KILL_GRACE="$(knob_uint JEV_CALIBRATE_KILL_GRACE_S 5 1 3600)" || exit 2           # timeout -k grace before SIGKILL
+FAIL_FAST="$(knob_uint JEV_CALIBRATE_FAIL_FAST 5 1 1000000)" || exit 2            # consecutive cmd_failed results that mark the labeller unavailable
+BUDGET_S="$(knob_uint JEV_CALIBRATE_RUN_BUDGET_S 3300 1 86400)" || exit 2         # whole-run labelling budget; the units allow TimeoutStartSec=3600
+[ "$TO_MAX" -ge "$TO_MIN" ] || { echo "jev-calibrate: need JEV_CALIBRATE_LABEL_TIMEOUT_MIN <= JEV_CALIBRATE_LABEL_TIMEOUT_MAX ($TO_MIN > $TO_MAX)" >&2; exit 2; }
 clamp_to() { local v="$1"; [ "$v" -lt "$TO_MIN" ] && v="$TO_MIN"; [ "$v" -gt "$TO_MAX" ] && v="$TO_MAX"; printf '%s' "$v"; }
 timeout_from_p90() { clamp_to "$(awk -v a="$1" -v f="$TO_FACTOR" 'BEGIN{v=a*f; c=int(v); if (c<v) c++; print c}')"; }
 p90_of() { sort -g "$1" | awk '{a[NR]=$1} END{if(NR==0){exit} i=int(0.9*NR); if(i<0.9*NR) i++; if(i<1) i=1; printf("%.3f\n", a[i])}'; }
@@ -180,14 +225,16 @@ next_timeout() { # next_timeout <current> — re-derive from this run's latencie
   local cur="$1" v p
   p="$(p90_of "$TMPD/lat.txt" 2>/dev/null || true)"
   if [ -n "$p" ]; then v="$(timeout_from_p90 "$p")"; else v="$cur"; fi
-  if [ "${WAVE_TIMEOUTS:-0}" -gt 0 ]; then local g; g="$(clamp_to $((cur * 2)))"; [ "$v" -lt "$g" ] && v="$g"; fi
+  if [ "${WAVE_TIMEOUTS:-0}" -gt 0 ]; then local g; g="$(clamp_to $((cur * TO_GROWTH)))"; [ "$v" -lt "$g" ] && v="$g"; fi
   printf '%s' "$v"
 }
 prev_p90="$(jq -r '.labeller.latency_p90_s // empty' "$STATUS" 2>/dev/null || true)"
 case "$prev_p90" in ''|*[!0-9.]*) prev_p90="" ;; esac
 if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT:-}" ]; then
-  case "$JEV_CALIBRATE_LABEL_TIMEOUT" in ''|*[!0-9]*|0) echo "jev-calibrate: JEV_CALIBRATE_LABEL_TIMEOUT must be a positive integer (seconds)" >&2; exit 2 ;; esac
-  TO="$JEV_CALIBRATE_LABEL_TIMEOUT"; TO_SRC="env:JEV_CALIBRATE_LABEL_TIMEOUT"
+  TO="$(knob_uint JEV_CALIBRATE_LABEL_TIMEOUT 1 1 86400)" || exit 2; TO_SRC="env:JEV_CALIBRATE_LABEL_TIMEOUT"
+  if [ "$TO" -gt "$BUDGET_S" ]; then
+    echo "jev-calibrate: JEV_CALIBRATE_LABEL_TIMEOUT=$TO exceeds JEV_CALIBRATE_RUN_BUDGET_S=$BUDGET_S: no call could ever start inside the budget; refusing" >&2; exit 2
+  fi
 elif [ -n "$prev_p90" ]; then
   TO="$(timeout_from_p90 "$prev_p90")"; TO_SRC="adaptive:prev-p90=${prev_p90}s x${TO_FACTOR}"
 else
@@ -195,37 +242,64 @@ else
 fi
 TO0="$TO"
 
-# Bounded parallelism (§12.6 memory ceiling, §12.12 thread headroom). P = min(requested-or-max, memory bound, thread bound),
-# never below 1 (one call at a time is the pre-existing behaviour). Memory bound: (MemAvailable - 40% MemTotal) / per-call
-# MB, i.e. the run never takes the host past 60% of RAM; per-call MB is DATA (default 600, UNCONFIRMED per call: the only
-# measurement is a 540 MB whole-run peak). Thread bound: half of the RLIMIT_NPROC headroom / per-call threads (default 64,
-# UNCONFIRMED). An unreadable input bounds P to 1 (conservative-safe, §11.4.201(4)).
-calib_parallelism() {
-  local pmax="${JEV_CALIBRATE_PARALLEL_MAX:-4}" req="${JEV_CALIBRATE_PARALLEL:-}" p mf mt ma p_mem=1 lim used p_thr per_mb per_thr
-  case "$pmax" in ''|*[!0-9]*|0) echo "jev-calibrate: JEV_CALIBRATE_PARALLEL_MAX must be a positive integer" >&2; return 2 ;; esac
-  case "$req" in '') p="$pmax" ;; *[!0-9]*|0) echo "jev-calibrate: JEV_CALIBRATE_PARALLEL must be a positive integer" >&2; return 2 ;; *) p="$req" ;; esac
-  per_mb="${JEV_CALIBRATE_LABEL_MEM_MB:-600}"; per_thr="${JEV_CALIBRATE_LABEL_THREADS:-64}"
-  case "$per_mb$per_thr" in ''|*[!0-9]*) per_mb=600; per_thr=64 ;; esac
-  mf="${JEV_MEMINFO_FILE:-/proc/meminfo}"
-  mt="$(awk '/^MemTotal:/{print $2}' "$mf" 2>/dev/null || true)"; ma="$(awk '/^MemAvailable:/{print $2}' "$mf" 2>/dev/null || true)"
-  case "$mt$ma" in ''|*[!0-9]*) p_mem=1 ;; *) p_mem=$(( (ma - mt * 40 / 100) / (per_mb * 1024) )) ;; esac
-  [ "$p_mem" -ge 1 ] || p_mem=1
-  [ "$p_mem" -lt "$p" ] && p="$p_mem"
-  lim="${JEV_NPROC_LIMIT:-$(ulimit -u 2>/dev/null || echo 0)}"
-  used="${JEV_NPROC_USED:-$(ps -L -u "$(id -u)" --no-headers 2>/dev/null | wc -l)}"
-  p_thr="$p"
-  if [ "$lim" != unlimited ]; then
-    case "$lim$used" in ''|*[!0-9]*) p_thr=1 ;; *) p_thr=$(( (lim - used) / 2 / per_thr )) ;; esac
-    [ "$p_thr" -ge 1 ] || p_thr=1
-    [ "$p_thr" -lt "$p" ] && p="$p_thr"
+# Host bound (§12.6 memory ceiling, §12.12 thread headroom), re-measured before EVERY wave (round 2, F2). Memory: calls that fit =
+# floor((MemAvailable - RESERVE% x MemTotal) / per-call MB); the reserve is 40% so the run never takes the host past 60% of RAM.
+# The raw figure is kept (it is NEGATIVE when the host is already over the ceiling) and recorded as it is. Threads: calls that fit
+# = floor(THREAD_SHARE% x (RLIMIT_NPROC - used threads) / per-call threads); P=1 is still allowed while the whole headroom holds one
+# call. A cap of 0 means NO call is started (never "P is at least 1"). An unreadable input is "cannot determine": cap 0, refuse.
+# Per-call MB / threads are DATA (600 / 64), UNCONFIRMED per call (the only measurement is a 540 MB whole-run peak).
+PER_MB="$(knob_uint JEV_CALIBRATE_LABEL_MEM_MB 600 1 1048576)" || exit 2
+PER_THR="$(knob_uint JEV_CALIBRATE_LABEL_THREADS 64 1 1048576)" || exit 2
+RESERVE_PCT="$(knob_uint JEV_CALIBRATE_RAM_RESERVE_PCT 40 40 95)" || exit 2
+THR_SHARE="$(knob_uint JEV_CALIBRATE_THREAD_SHARE_PCT 50 1 100)" || exit 2
+PAR_MAX="$(knob_uint JEV_CALIBRATE_PARALLEL_MAX 4 1 64)" || exit 2
+PAR_REQ=""; [ -z "${JEV_CALIBRATE_PARALLEL+x}" ] || PAR_REQ="$(knob_uint JEV_CALIBRATE_PARALLEL 1 1 64)" || exit 2
+SEAM_MEMINFO=/proc/meminfo; SEAM_NPROC_LIMIT=""; SEAM_NPROC_USED=""
+if [ "${JEV_TEST:-}" = 1 ]; then   # seams that feed the host-safety bound are test-only
+  [ -z "${JEV_MEMINFO_FILE+x}" ] || SEAM_MEMINFO="$JEV_MEMINFO_FILE"
+  if [ -n "${JEV_NPROC_LIMIT+x}" ]; then
+    [ "$JEV_NPROC_LIMIT" = unlimited ] || [[ "$JEV_NPROC_LIMIT" =~ ^(0|[1-9][0-9]{0,8})$ ]] || { echo "jev-calibrate: JEV_NPROC_LIMIT must be an integer or 'unlimited' (got '$JEV_NPROC_LIMIT')" >&2; exit 2; }
+    SEAM_NPROC_LIMIT="$JEV_NPROC_LIMIT"
   fi
-  jq -cn --arg req "${req:-}" --argjson pmax "$pmax" --arg mt "${mt:-}" --arg ma "${ma:-}" --argjson pmem "$p_mem" \
-        --arg lim "$lim" --arg used "$used" --argjson pthr "$p_thr" --argjson mb "$per_mb" --argjson th "$per_thr" \
-    '{requested:$req, max:$pmax, mem_total_kb:$mt, mem_available_kb:$ma, per_call_mb:$mb, p_mem:$pmem,
-      nproc_limit:$lim, nproc_used:$used, per_call_threads:$th, p_threads:$pthr}' > "$TMPD/par_inputs.json"
-  printf '%s' "$p"
+  if [ -n "${JEV_NPROC_USED+x}" ]; then
+    [[ "$JEV_NPROC_USED" =~ ^(0|[1-9][0-9]{0,8})$ ]] || { echo "jev-calibrate: JEV_NPROC_USED must be an integer (got '$JEV_NPROC_USED')" >&2; exit 2; }
+    SEAM_NPROC_USED="$JEV_NPROC_USED"
+  fi
+fi
+HOST_MAXP=0   # sets: HOST_MAXP (calls the host can take now, 0..PAR), HOST_INFO_JSON (the measured inputs), HOST_WHY (reason when 0)
+host_measure() {
+  local p="$PAR_MAX" mt ma head_kb p_mem lim used p_thr head_thr why=""
+  [ -z "$PAR_REQ" ] || { p="$PAR_REQ"; [ "$p" -le "$PAR_MAX" ] || p="$PAR_MAX"; }
+  mt="$(awk '/^MemTotal:/{print $2}' "$SEAM_MEMINFO" 2>/dev/null || true)"; ma="$(awk '/^MemAvailable:/{print $2}' "$SEAM_MEMINFO" 2>/dev/null || true)"
+  p_mem=0; head_kb=0
+  if [[ "$mt" =~ ^[0-9]+$ ]] && [[ "$ma" =~ ^[0-9]+$ ]]; then
+    head_kb=$(( ma - mt * RESERVE_PCT / 100 ))
+    if [ "$head_kb" -ge 0 ]; then p_mem=$(( head_kb / (PER_MB * 1024) )); else p_mem=$(( -((-head_kb) / (PER_MB * 1024)) - 1 )); fi
+    [ "$p_mem" -ge 1 ] || why="memory: available ${ma} kB leaves ${head_kb} kB above the ${RESERVE_PCT}% reserve of ${mt} kB, less than one call (${PER_MB} MB); the host is at or over the $((100 - RESERVE_PCT))% RAM ceiling"
+  else why="memory: MemTotal/MemAvailable unreadable ($SEAM_MEMINFO); cannot determine"; fi
+  lim="${SEAM_NPROC_LIMIT:-$(ulimit -u 2>/dev/null || echo '')}"
+  used="${SEAM_NPROC_USED:-$(ps -L -u "$(id -u)" --no-headers 2>/dev/null | wc -l)}"
+  p_thr=$p; head_thr=-1
+  if [ "$lim" != unlimited ]; then
+    if [[ "$lim" =~ ^[0-9]+$ ]] && [[ "$used" =~ ^[0-9]+$ ]]; then
+      head_thr=$(( lim - used ))
+      if [ "$head_thr" -lt 0 ]; then p_thr=0; else p_thr=$(( head_thr * THR_SHARE / 100 / PER_THR )); [ "$p_thr" -ge 1 ] || { [ "$head_thr" -ge "$PER_THR" ] && p_thr=1 || p_thr=0; }; fi
+      [ "$p_thr" -ge 1 ] || why="${why:+$why; }threads: RLIMIT_NPROC headroom ${head_thr} (limit ${lim}, used ${used}) holds less than one call (${PER_THR} threads)"
+    else p_thr=0; why="${why:+$why; }threads: RLIMIT_NPROC limit/used unreadable (limit '${lim}', used '${used}'); cannot determine"; fi
+  fi
+  [ "$p_mem" -lt "$p" ] && p="$p_mem"
+  [ "$p_thr" -lt "$p" ] && p="$p_thr"
+  [ "$p" -ge 0 ] || p=0
+  HOST_MAXP="$p"; HOST_WHY="$why"
+  HOST_INFO_JSON="$(jq -cn --arg req "${PAR_REQ:-}" --argjson pmax "$PAR_MAX" --arg mt "${mt:-}" --arg ma "${ma:-}" --argjson hk "$head_kb" \
+        --argjson pmem "$p_mem" --argjson rsv "$RESERVE_PCT" --arg lim "$lim" --arg used "$used" --argjson ht "$head_thr" --argjson pthr "$p_thr" \
+        --argjson mb "$PER_MB" --argjson th "$PER_THR" --argjson share "$THR_SHARE" \
+    '{requested:$req, max:$pmax, mem_total_kb:$mt, mem_available_kb:$ma, reserve_pct:$rsv, mem_headroom_kb:$hk, per_call_mb:$mb, p_mem:$pmem,
+      nproc_limit:$lim, nproc_used:$used, thread_headroom:$ht, thread_share_pct:$share, per_call_threads:$th, p_threads:$pthr}')"
 }
-PAR="$(calib_parallelism)" || exit 2
+host_measure
+PAR="$HOST_MAXP"; HOST_REFUSED=false; HOST_REFUSAL=""
+printf '%s\n' "$HOST_INFO_JSON" > "$TMPD/par_inputs.json"
 
 if [ -n "${JEV_CALIBRATE_ALIAS_CMD:-}" ]; then
   LABEL_CMD="$JEV_CALIBRATE_ALIAS_CMD"
@@ -240,7 +314,9 @@ else
   # executable. The prompt JSON on stdin becomes the headless -p prompt.
   # UNCONFIRMED: the model's reply is expected to be a bare JSON object; replies
   # that are not parse as label_error (counted, never guessed).
-  export JEV_LABEL_PREFIX='Reply with ONLY a JSON object {"label": "<criteria key>"} choosing the correct criteria key for this decision: '
+  # Vocabulary (F1): when the criteria keys are exactly "true" and "false", the decision's own answers are yes/no; the prompt says
+  # the two spellings mean the same, and label_one maps them in the validity check and in the comparison.
+  export JEV_LABEL_PREFIX='Reply with ONLY a JSON object {"label": "<criteria key>"} choosing the correct criteria key for this decision (when the criteria keys are "true" and "false", answer "true" or "false"; "yes" and "no" mean the same): '
   # The default labeller runs in an EMPTY scratch cwd: run from a repository, every headless call would also load that
   # project's CLAUDE.md governance context (measured in a consumer: ~421k tokens), which costs latency on every label.
   LABEL_CWD="$TMPD/cwd"; LABEL_KIND="alias"
@@ -258,10 +334,10 @@ else
         *) echo "jev-calibrate: model '$CAL_MODEL' is not on the §11.4.231 ladder (sonnet < opus; haiku by opt-in)" >&2; exit 2 ;;
       esac
       LABEL_KIND="native:$CAL_MODEL"
-      LABEL_CMD="bash -c 'source \"\$1\" >/dev/null 2>&1; p=\$(cat); d=\"\$4/.claude-\$2\"; [ -d \"\$d\" ] && export CLAUDE_CONFIG_DIR=\"\$d\"; cma_run -p \"\$JEV_LABEL_PREFIX\$p\" --model \"\$3\" </dev/null' _ $ALIAS_FILE $ALIAS $CAL_MODEL $(jev_home)" ;;
+      LABEL_CMD="bash -c 'source \"\$1\" >/dev/null 2>&1; p=\$(cat); d=\"\$4/.claude-\$2\"; [ -d \"\$d\" ] && export CLAUDE_CONFIG_DIR=\"\$d\"; cma_run -p \"\$JEV_LABEL_PREFIX\$p\" --model \"\$3\" </dev/null' _$(printf ' %q' "$ALIAS_FILE" "$ALIAS" "$CAL_MODEL" "$(jev_home)")" ;;
     *)  # provider alias (its model is the provider record's; §11.4.301 cost-tier default-deny governs it)
       LABEL_KIND="provider:$ALIAS"
-      LABEL_CMD="bash -c 'source \"\$1\" >/dev/null 2>&1; p=\$(cat); cma_run_provider \"\$2\" -p \"\$JEV_LABEL_PREFIX\$p\" </dev/null' _ $ALIAS_FILE $ALIAS" ;;
+      LABEL_CMD="bash -c 'source \"\$1\" >/dev/null 2>&1; p=\$(cat); cma_run_provider \"\$2\" -p \"\$JEV_LABEL_PREFIX\$p\" </dev/null' _$(printf ' %q' "$ALIAS_FILE" "$ALIAS")" ;;
   esac
 fi
 
@@ -296,75 +372,105 @@ prev_promoted() { # prev_promoted <type>
   jq -r --arg t "$1" '.per_type[$t].promoted // false' "$f" 2>/dev/null || echo false
 }
 
-# label_one <idx> <timeout> <prompt-json> — one labelling call; writes "$TMPD/res/<idx>": class \t label \t seconds \t rc.
+# label_one <idx> <timeout> <prompt-json> <jev-answer> — one labelling call; writes "$TMPD/res/<idx>": class \t seconds \t agree(0|1).
+# The record holds ONLY values the script itself produced (a closed class word, a number, 0|1): the labeller's reply, which may
+# carry a TAB or newline, is reduced to its class and its agreement bit inside this function and never written (round 2, F5).
 # Closed error-class set (never counted as agreement OR disagreement): timeout | cmd_failed | unparseable | invalid_label.
-#   timeout       the call hit its timeout (rc 124, or 137 after the -k grace kill)
-#   cmd_failed    non-zero exit and no parseable label (quota, auth, missing tool: the labeller could not answer)
+#   timeout       the call hit its timeout: rc 124, or rc 137 (the -k kill) ONLY when the measured elapsed time reached the
+#                 timeout; a 137 before that is an external SIGKILL (for example the OOM killer) and is cmd_failed (F6)
+#   cmd_failed    non-zero exit and no parseable label (quota, auth, missing tool, killed: the labeller could not answer)
 #   unparseable   the call returned but no {"label": ...} object could be read
 #   invalid_label a label that is not one of THIS question's criteria keys (it can never be compared with the Jev answer)
-# stderr goes to a 0600 scratch file that is deleted with TMPD; only its class reaches the records (no value is logged, §11.4.10).
+# Vocabulary (F1): a criteria object with exactly the keys true/false is answered by Jev as yes/no; yes==true and no==false on
+# such a question, in the validity check AND in the comparison (and so in per_endpoint, which is folded from the same bit).
+# The labeller's stderr is discarded: only the class reaches the records (no value is logged, §11.4.10).
 label_one() {
-  local idx="$1" to="$2" prompt="$3" out rc=0 t0 t1 label class
+  local idx="$1" to="$2" prompt="$3" ans="$4" out rc=0 t0 t1 dur label class tf=0 clab cans agree=0
   t0="$(date +%s%N)"
-  # LABEL_CMD is a command template the OPERATOR supplied (env/arg), never decision data.
-  out="$(cd "$LABEL_CWD" && printf '%s' "$prompt" | timeout -k 5 "$to" bash -c "$LABEL_CMD" 2>"$TMPD/res/$idx.err")" || rc=$?
+  # LABEL_CMD is a command template the OPERATOR supplied (env/arg), never decision data. 9>&- keeps the run lock out of the call.
+  out="$(cd "$LABEL_CWD" && printf '%s' "$prompt" | timeout -k "$KILL_GRACE" "$to" bash -c "$LABEL_CMD" 2>/dev/null 9>&-)" || rc=$?
   t1="$(date +%s%N)"
+  dur="$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf("%.3f", (b-a)/1e9)}')"
   # the reply may carry banner lines (decision-layer notice): take the last {...} object; plain JSON output is the same object
   label="$(printf '%s' "$out" | grep -o '{[^{}]*}' | tail -1 | jq -r '.label // empty' 2>/dev/null || true)"
-  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then class=timeout
+  tf="$(printf '%s' "$prompt" | jq -r 'if ((.criteria | type) == "object") and ((.criteria | keys) == ["false","true"]) then 1 else 0 end' 2>/dev/null || echo 0)"
+  if [ "$rc" -eq 124 ]; then class=timeout
+  elif [ "$rc" -eq 137 ] && awk -v d="$dur" -v t="$to" 'BEGIN{exit !(d+0 >= t+0)}'; then class=timeout
   elif [ -z "$label" ] && [ "$rc" -ne 0 ]; then class=cmd_failed
   elif [ -z "$label" ]; then class=unparseable
-  # valid = a criteria key; for a true/false (risky-shape) question gate rows answer yes/no, so those two are valid too
-  # (rejecting them would be a false-positive refusal, §11.4.201(1), and would starve calibration exactly as before).
+  # valid = a criteria key; on a true/false question yes/no are valid too (Jev's vocabulary there; rejecting them would be a
+  # false-positive refusal, §11.4.201(1), and would starve calibration)
   elif ! printf '%s' "$prompt" | jq -e --arg l "$label" '(.criteria | type) == "object" and ((.criteria | has($l))
          or (((.criteria | keys) == ["false","true"]) and ($l == "yes" or $l == "no")))' >/dev/null 2>&1; then
     class=invalid_label
   else class=ok; fi
-  printf '%s\t%s\t%s\t%s\n' "$class" "$label" "$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf("%.3f", (b-a)/1e9)}')" "$rc" > "$TMPD/res/$idx"
+  if [ "$class" = ok ]; then
+    clab="$label"; cans="$ans"
+    if [ "$tf" = 1 ]; then
+      case "$clab" in yes) clab=true ;; no) clab=false ;; esac
+      case "$cans" in yes) cans=true ;; no) cans=false ;; esac
+    fi
+    [ "$clab" = "$cans" ] && agree=1
+  fi
+  printf '%s\t%s\t%s\n' "$class" "$dur" "$agree" > "$TMPD/res/$idx"
 }
 
-RUN_START="$(date +%s)"; BUDGET_HIT=0; : > "$TMPD/lat.txt"
-# label_type <sample.tsv> — label in waves of $PAR, in sample order; sets n_labeled n_errors n_not_attempted UNAVAIL and the
-# per-class counters; appends to labeled.tsv. Results are folded in INDEX order, so P changes wall time, never the outcome.
+RUN_START="$(date +%s)"; BUDGET_HIT=0; LABELLER_DOWN=0; MAX_WAVE=0; : > "$TMPD/lat.txt"
+# label_type <sample.tsv> — label in waves, in sample order; sets n_labeled n_errors n_not_attempted UNAVAIL and the per-class
+# counters; appends to labeled.tsv. Results are folded in INDEX order, so P changes wall time, never the outcome. Before every wave
+# the host is re-measured (host_measure): a wave never exceeds what the host can take now, and a host over the ceiling gets no call.
+# A labeller declared unavailable (fail-fast) or a host refusal is RUN-WIDE: later types are not_attempted, not re-tried (F10).
 label_type() {
-  local f="$1" total i j w idx cls lab dur _rc consec_failed=0
+  local f="$1" total i j w idx cls dur agree conf answer epm wcap _ts _qt _p
+  local consec_failed=0
   local -a P_ROWS
   mapfile -t P_ROWS < <(tr '\t' '\037' < "$f")
   total="${#P_ROWS[@]}"
   n_labeled=0; n_errors=0; n_not_attempted=0; UNAVAIL=false
   E_timeout=0; E_cmd_failed=0; E_unparseable=0; E_invalid_label=0
+  rm -f "${TMPD:?}/res/"* 2>/dev/null || true   # a missing result file must never read the previous type's record
   i=0
+  [ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; i="$total"; }
+  [ "$HOST_REFUSED" = true ] && i="$total"
   while [ "$i" -lt "$total" ]; do
     [ $(( $(date +%s) - RUN_START + TO )) -gt "$BUDGET_S" ] && BUDGET_HIT=1
     [ "$BUDGET_HIT" = 1 ] && break
+    host_measure; wcap="$HOST_MAXP"
+    if [ "$wcap" -lt 1 ]; then
+      HOST_REFUSED=true; HOST_REFUSAL="$HOST_WHY"
+      printf '%s\n' "$HOST_INFO_JSON" > "$TMPD/par_inputs.json"   # the TRUE (possibly negative) headroom that caused the refusal
+      echo "jev-calibrate: HOST OVER ITS CEILING: no labelling call started ($HOST_WHY)" >&2
+      break
+    fi
     w=0; WAVE_TIMEOUTS=0
-    while [ "$w" -lt "$PAR" ] && [ $((i + w)) -lt "$total" ]; do
-      idx=$((i + w)); IFS=$'\x1f' read -r _ts _qt _c prompt _a _e <<<"${P_ROWS[$idx]}"
-      label_one "$idx" "$TO" "$prompt" &
+    while [ "$w" -lt "$wcap" ] && [ $((i + w)) -lt "$total" ]; do
+      idx=$((i + w)); IFS=$'\x1f' read -r _ts _qt _p prompt answer _e <<<"${P_ROWS[$idx]}"
+      label_one "$idx" "$TO" "$prompt" "$answer" &
       w=$((w + 1))
     done
     wait
+    [ "$w" -le "$MAX_WAVE" ] || MAX_WAVE="$w"
     for ((j = i; j < i + w; j++)); do
-      IFS=$'\x1f' read -r _ts _qt conf _p answer epm <<<"${P_ROWS[$j]}"
-      IFS=$'\t' read -r cls lab dur _rc < "$TMPD/res/$j"
+      IFS=$'\x1f' read -r _ts _qt conf _p _a epm <<<"${P_ROWS[$j]}"
+      IFS=$'\t' read -r cls dur agree < "$TMPD/res/$j"
       case "$cls" in
         ok)
           n_labeled=$((n_labeled + 1)); consec_failed=0
-          agree=0; [ "$lab" = "$answer" ] && agree=1
           printf '%s\t%s\t%s\n' "$conf" "$agree" "${epm:-unknown|unknown}" >> "$TMPD/labeled.tsv" ;;
         cmd_failed) n_errors=$((n_errors + 1)); E_cmd_failed=$((E_cmd_failed + 1)); consec_failed=$((consec_failed + 1)) ;;
         timeout) n_errors=$((n_errors + 1)); E_timeout=$((E_timeout + 1)); WAVE_TIMEOUTS=$((WAVE_TIMEOUTS + 1)); consec_failed=0
                  dur="$TO" ;;   # censored: the real latency is >= the timeout
         unparseable) n_errors=$((n_errors + 1)); E_unparseable=$((E_unparseable + 1)); consec_failed=0 ;;
-        *) n_errors=$((n_errors + 1)); E_invalid_label=$((E_invalid_label + 1)); consec_failed=0 ;;
+        invalid_label) n_errors=$((n_errors + 1)); E_invalid_label=$((E_invalid_label + 1)); consec_failed=0 ;;
+        *) echo "jev-calibrate: internal error: missing or unreadable result record $j" >&2; exit 3 ;;
       esac
       # latency sample: every call that reached the model (a fast cmd_failed would pull the timeout down)
       [ "$cls" = cmd_failed ] || printf '%s\n' "$dur" >> "$TMPD/lat.txt"
     done
     i=$((i + w))
     if [ "$consec_failed" -ge "$FAIL_FAST" ]; then
-      UNAVAIL=true
-      echo "jev-calibrate: labeller unavailable: $consec_failed consecutive failing calls (cmd_failed); stopping this type early" >&2
+      UNAVAIL=true; LABELLER_DOWN=1
+      echo "jev-calibrate: labeller unavailable: $consec_failed consecutive failing calls (cmd_failed); stopping the run's labelling early" >&2
       break
     fi
     [ "${TO_SRC%%:*}" = adaptive ] && TO="$(next_timeout "$TO")"
@@ -417,6 +523,7 @@ while IFS= read -r type; do
     if [ "$n_errors" -gt 0 ] || [ "$n_not_attempted" -gt 0 ]; then
       reason="$reason; $n_errors label errors (timeout=$E_timeout cmd_failed=$E_cmd_failed unparseable=$E_unparseable invalid_label=$E_invalid_label; never counted as agreement or disagreement), $n_not_attempted not attempted"
       [ "$UNAVAIL" = true ] && reason="$reason; labeller unavailable"
+      [ "$HOST_REFUSED" = true ] && reason="$reason; host over its ceiling, no call started ($HOST_REFUSAL)"
       [ "$BUDGET_HIT" = 1 ] && reason="$reason; run budget ${BUDGET_S}s exhausted"
     fi
   elif [ "$rec_threshold" = "null" ]; then
@@ -484,12 +591,14 @@ LABELLER_JSON="$(jq -cn --argjson prev "$LABELLER_JSON" --arg kind "$LABEL_KIND"
     --arg p50 "${LAT_P50:-}" --arg p90 "${LAT_P90:-}" --argjson calls "$(grep -c . "$TMPD/lat.txt" || true)" --argjson par "$PAR" \
     --slurpfile pin "$TMPD/par_inputs.json" --argjson budget "$BUDGET_S" --argjson bh "$([ "$BUDGET_HIT" = 1 ] && echo true || echo false)" \
     --argjson tmin "$TO_MIN" --argjson tmax "$TO_MAX" --arg fac "$TO_FACTOR" --argjson ff "$FAIL_FAST" \
+    --argjson hr "$HOST_REFUSED" --arg hwhy "$HOST_REFUSAL" --argjson down "$([ "$LABELLER_DOWN" = 1 ] && echo true || echo false)" --argjson mw "$MAX_WAVE" \
   '{kind:$kind, timeout_s:$to0, timeout_final_s:$to, timeout_source:$src, timeout_min_s:$tmin, timeout_max_s:$tmax,
     timeout_factor:($fac|tonumber), measured_calls:$calls,
     latency_p50_s:(if $p50 == "" then ($prev.latency_p50_s // null) else ($p50|tonumber) end),
     latency_p90_s:(if $p90 == "" then ($prev.latency_p90_s // null) else ($p90|tonumber) end),
     latency_censoring:"a timed-out call counts as latency = its timeout (lower bound); fast cmd_failed calls are excluded",
-    parallelism:$par, parallelism_inputs:$pin[0], budget_s:$budget, budget_exhausted:$bh, fail_fast:$ff}')"
+    parallelism:$par, parallelism_inputs:$pin[0], budget_s:$budget, budget_exhausted:$bh, fail_fast:$ff,
+    max_wave:$mw, host_refused:$hr, host_refusal:$hwhy, labeller_unavailable_run:$down}')"
 
 if [ "$DRY_RUN" = "0" ]; then
   mkdir -p "$JEV_CONFIG_DIR" "$JEV_EVIDENCE_DIR"
@@ -501,7 +610,7 @@ fi
 
 echo "jev-calibrate report (calibrated_at=$NOW floor=$FLOOR min_sample=$MIN_SAMPLE sample=$SAMPLE)"
 echo "  sampling: deterministic sorted-ts every-k-th; rows skipped as uncalibratable: $SKIPPED of $TOTAL_ROWS"
-echo "  labeller: $LABEL_KIND label_timeout=${TO0}s ($TO_SRC) final=${TO}s parallelism=$PAR budget=${BUDGET_S}s$([ "$BUDGET_HIT" = 1 ] && echo ' EXHAUSTED') p90=${LAT_P90:-n/a}s"
+echo "  labeller: $LABEL_KIND label_timeout=${TO0}s ($TO_SRC) final=${TO}s parallelism=$PAR budget=${BUDGET_S}s$([ "$BUDGET_HIT" = 1 ] && echo ' EXHAUSTED') p90=${LAT_P90:-n/a}s$([ "$HOST_REFUSED" = true ] && echo " HOST-REFUSED($HOST_REFUSAL)")"
 while IFS=$'\x1f' read -r t n agr thr prom reason; do
   line="  - $t: n=$n agreement=$agr recommended_threshold=$thr promoted=$prom"
   [ -n "$reason" ] && line="$line ($reason)"
