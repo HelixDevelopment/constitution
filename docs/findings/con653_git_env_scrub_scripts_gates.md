@@ -19,6 +19,15 @@ Instrument false positives handled without weakening the census: `scripts/lib/st
 
 Not fixed (tracked): `plugins/pi-constitution/pi-constitution.ts` runs read-only `git rev-parse` and the census has no TypeScript scrub form; no exemption reason fits honestly, so it stays UNSCRUBBED. The census also still exits 1 for 112 tracked files whose extension is in no closed list (`.policy`, `.http`, `.meta`, ...); that is a separate, pre-existing closed-world failure, not this class.
 
+### Round 2 (independent review r1, NO-GO, F1/F2/F3)
+
+- F1: `scripts/hooks/issue_sync_pre_commit.sh` and `issue_sync_post_merge.sh` reverted to their base text and now carry `subject-follows-caller` exemption rows; test `tests/test_issue_sync_hook_git_env.sh` (RED before the revert: 2 of 4 checks failed; GREEN after).
+- F2: `tests/test_git_env_wrappers.sh` guards `jd__git` / `gp__git` with paired bare-git mutations (the reviewer's RV13 and RV14 are the two mutants it kills). A bare-git mutant of `guard_repo_root` is equivalent (`-C <dir>` answers `<dir>` either way) and is not claimed.
+- F3: `migrate_py` re-parses its result and refuses if the block would land inside the docstring or before a `__future__` import; the migrator test gained fixtures and mutants for RV1, RV2, RV6, RV7, RV8.
+- F4/F5 documented in the census docstring (importer environ clearing, sourced test libraries).
+- F6: `plugins/pi-constitution/pi-constitution.ts` (the one UNSCRUBBED member) is owned by CON-676 (the remainder item); CON-676's title still says 324 remaining and needs a tracker-database update (owed, not hand-edited here). The 112 unclassified-extension files: UNFILED - owed (no item exists; none invented).
+- F8: `.specify/integrations/speckit.manifest.json` still records the pre-change hash of `.specify/scripts/bash/create-new-feature.sh`. No refresh tool exists in this tree (the manifest is written by the spec-kit installer); refreshing it by hand would hide the local edit from an upgrade, so it is left and recorded as OWED (UNFILED).
+
 ## Attempt 3 (revision 1, 2026-12-07)
 
 Census `python3 scripts/validation/git_env_class_census.py`: **324 unscrubbed** before (task brief said 328; 324 measured at HEAD `50d373fa0c2a`).

@@ -135,7 +135,17 @@ Exit codes
 
 Side effects: none; reads the tree through `git ls-files` run with the class cleared.
 Dependencies: python3 (3.8+), git. Classification: universal (§11.4.17).
-"""
+
+Guidance on the scrub's reach (CON-653 round 2, F1/F4/F5):
+  * A git HOOK is subject-follows-caller: git exports GIT_DIR (and GIT_WORK_TREE) to it and it must resolve the
+    repository from them, so a hook gets an exemption row, never a file-level scrub (tests/test_issue_sync_hook_git_env.sh).
+  * A scrub in an IMPORTABLE python module clears the importing process's os.environ for these names at import time
+    (27 modules under scripts/issue_sync, scripts/net, scripts/workable-items, scripts/testing and others). A grep
+    found no importer that reads these names; a new importer that needs an ambient GIT_* must pass it explicitly.
+  * Sourced TEST libraries and drivers (tests/pr/lib.sh, tests/jev_live/lib.sh, tests/update/common.inc,
+    scenarios.inc, a4_precondition.sh, check_deps.sh) carry a file-level scrub that clears the sourcing driver's
+    names too. Accepted: each caller is a test driver that never depends on an inherited GIT_*; a production
+    sourced library instead wraps git in a subshell (jd__git, gp__git, pr_git; tests/test_git_env_wrappers.sh)."""
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST (py_top_scrub requires a Call to .split() on a str constant); a list literal silently reads as an ineffective scrub

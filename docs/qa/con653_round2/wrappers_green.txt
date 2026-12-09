@@ -1,0 +1,7 @@
+PASS jev_constitution_sha answers about its own repository under an ambient GIT_DIR
+PASS guard_git_tag answers about its own repository under an ambient GIT_DIR
+PASS guard_repo_root resolves the guard's own repository under an ambient GIT_DIR
+PASS the caller's exported GIT_DIR is untouched (subshell-scoped)
+PASS mutation jev (bare git) caught: sentinel sha leaked
+PASS mutation gptag (bare git in guard_git_tag) caught
+pass=6 fail=0

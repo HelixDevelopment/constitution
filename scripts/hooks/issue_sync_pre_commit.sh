@@ -5,7 +5,6 @@
 # Usage: installed as .git/hooks/pre-commit chain (or called from one) at the repository root. Exit: 0 allow, 1 refuse.
 # Side-effects: none. Dependencies: bash, python3, PyYAML; the constitution scripts dir via ISSUE_SYNC_HOME or ./submodules/constitution/scripts.
 # Classification: universal (§11.4.17).
-for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 CFG="$ROOT/.workable-items-sync.yaml"; DB="$ROOT/docs/workable_items.db"

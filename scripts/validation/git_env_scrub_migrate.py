@@ -133,7 +133,23 @@ def migrate_py(text, words):
     else:
         at = len(lines) - 1 if lines and lines[-1] == "" else len(lines)
     lines[at:at] = block
-    return "\n".join(lines), True
+    new = "\n".join(lines)
+    # post-condition (CON-653 round 2, F3): the block must not have landed inside the docstring or ahead of a
+    # `from __future__` import, and the module docstring must be unchanged; otherwise refuse (SyntaxError -> FAIL)
+    try:
+        t2 = ast.parse(new)
+    except SyntaxError as e:
+        raise SyntaxError("scrub block would break the module: " + str(e))
+    if ast.get_docstring(t2, clean=False) != ast.get_docstring(tree, clean=False):
+        raise SyntaxError("scrub block would land inside the module docstring")
+    seen_other = False
+    for node in t2.body[1 if ast.get_docstring(t2, clean=False) is not None else 0:]:
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            if seen_other:
+                raise SyntaxError("scrub block would precede a __future__ import")
+        else:
+            seen_other = True
+    return new, True
 
 
 def migrate_js(text, words):

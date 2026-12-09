@@ -4,7 +4,6 @@
 # background under a lock (the git command returns at once); otherwise it does nothing. Default OFF. Never runs in CI. Honours ISSUE_SYNC_TARGETS
 # (space separated HOST/OWNER/REPO list), ISSUE_SYNC_OWNER_REPO, ISSUE_SYNC_DB_REPO (parent-prefix owner) and ISSUE_SYNC_PRIVATE_CORPUS; without them it logs that targets are undeclared and exits 0.
 # Side-effects: background network writes to the declared trackers; log at .git/issue-sync.log. Classification: universal (§11.4.17).
-for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 CFG="$ROOT/.workable-items-sync.yaml"; DB="$ROOT/docs/workable_items.db"

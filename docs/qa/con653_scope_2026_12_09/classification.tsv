@@ -98,8 +98,8 @@ scripts/gates/covenant_compact_excerpts_mutation_test.sh	sh	mention-no-scrub	men
 scripts/gates/covenant_reviewed_digests_mutation_test.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
 scripts/gates/upstream_fork_transitions_mutation_test.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
 scripts/hooks/guard-destructive-paths.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
-scripts/hooks/issue_sync_post_merge.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
-scripts/hooks/issue_sync_pre_commit.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
+scripts/hooks/issue_sync_post_merge.sh	sh	subject-follows-caller	git hook: follows its caller (round-2 F1); exemption row added, scrub reverted	exemption row	EXEMPT
+scripts/hooks/issue_sync_pre_commit.sh	sh	subject-follows-caller	git hook: follows its caller (round-2 F1); exemption row added, scrub reverted	exemption row	EXEMPT
 scripts/hooks/test_issue_sync_hooks.sh	sh	write-detected	REAL defect: runs git (write) without file-level scrub	canonical line (tool)	HERMETIC
 scripts/install.sh	sh	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
 scripts/issue_sync/adapters/__init__.py	py	mention-no-scrub	mention without scrub (runs git read-only, or text only); closed-world rule requires scrub or row	canonical line (tool)	HERMETIC
