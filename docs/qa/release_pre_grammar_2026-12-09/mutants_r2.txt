@@ -1,0 +1,26 @@
+CONTROL-PASS M0 (unmutated copy passes)
+KILLED M1 (9 failing cases, first: FAIL A7 after v74 exists, the newest tag is v74 (not the longer -pre-1 string) (expected [)
+KILLED M2 (9 failing cases, first: FAIL B2 --tag v74-pre-3 (skips 2) refused, exit 2 (expected [2], got [0]))
+KILLED M3 (2 failing cases, first: FAIL C4 parse refuses '74-pre-0' (expected [1], got [0]))
+KILLED M4 (19 failing cases, first: FAIL A1 dry run accepts a newest -pre-1 tag (exit 0) (expected [0], got [2]))
+KILLED M5 (1 failing cases, first: FAIL C9 sort orders pre-1 < pre-2 < pre-10 < release (numeric, not text) (expected [p-73.8)
+KILLED M6 (10 failing cases, first: FAIL A3 next id derived from v74-pre-1 is v74 (expected [helixconstitution-v74], got [heli)
+KILLED M7 (3 failing cases, first: FAIL B2 --tag v74-pre-3 (skips 2) refused, exit 2 (expected [2], got [0]))
+KILLED M8 (2 failing cases, first: FAIL B5 a pre-release ordering before the newest tag refused (expected [2], got [0]))
+KILLED M9 (2 failing cases, first: FAIL B13b the non-grammar tag is printed as ignored (even with --quiet) (expected [1], got)
+KILLED M15 (4 failing cases, first: FAIL B13 a non-grammar prefixed tag does not stop the dry run (expected [0], got [2]))
+KILLED M16 (2 failing cases, first: FAIL B13b the non-grammar tag is printed as ignored (even with --quiet) (expected [1], got)
+KILLED M10 (2 failing cases, first: FAIL B6b mixing -pre- into a -dev- line refused, exit 2 (expected [2], got [0]))
+KILLED M11 (2 failing cases, first: FAIL C10 derived version code strictly increases along the ordering (expected [1], got [0])
+KILLED M12 (1 failing cases, first: FAIL B12 two spellings of one id (v74, v74.0) refused (expected [2], got [0]))
+KILLED M13 (1 failing cases, first: FAIL B15 no config: prefix derived past a -pre- suffix, next is v74.1 (expected [helixcons)
+KILLED M14 (1 failing cases, first: FAIL C11 code refuses an out-of-domain release (never wraps) (expected [3], got [0]))
+KILLED M17 (1 failing cases, first: FAIL B6b mixing -pre- into a -dev- line refused, exit 2 (expected [2], got [0]))
+KILLED M18 (1 failing cases, first: FAIL C15 code(74-pre-999999) stays below code(74) (top of the pre domain) (expected [y], g)
+KILLED M19 (2 failing cases, first: FAIL C17 -dev-0.1.0 refused when -dev-0.1 exists (two spellings of one id) (expected [1], )
+KILLED M20 (1 failing cases, first: FAIL C16 code refuses a dev component of 100 (exit 3, no collision with 0.1.0) (expected [)
+KILLED M21 (22 failing cases, first: FAIL A1 dry run accepts a newest -pre-1 tag (exit 0) (expected [0], got [1]))
+
+mutants: KILLED=21 SURVIVED_OR_BROKEN=0
+RESULT: PASS
+rc=0

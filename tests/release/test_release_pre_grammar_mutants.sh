@@ -63,7 +63,8 @@ run_mutant M8 version_grammar.py '        if not key(ver) > key(nv):' '        i
 # grammar: a non-grammar prefixed tag silently skipped (the "ignored" notice dropped)
 run_mutant M9 version_grammar.py '            print("ignored (not the version grammar): %s" % t, file=sys.stderr)' '            pass'
 # grammar: a non-grammar prefixed tag used for the order instead of ignored (the old refusal / the rc1 shape)
-run_mutant M15 version_grammar.py '            IGNORED.append(t)' '            parse(ver)'
+run_mutant M15 version_grammar.py '            print("ignored (not the version grammar): %s" % t, file=sys.stderr)
+            continue' '            print("ignored (not the version grammar): %s" % t, file=sys.stderr)'
 # engine: the ignored notices swallowed by --quiet-style filtering
 run_mutant M16 release_all.sh "while IFS= read -r _ign; do printf '  %s\n' \"\$_ign\" >&2; done" "while IFS= read -r _ign; do :; done"
 # grammar: one release line carrying -dev- and -pre- ids no longer refused
@@ -77,5 +78,19 @@ run_mutant M13 release_all.sh "sed -E 's/(.*v)[0-9][0-9.]*(-(dev|pre)-[0-9.]+)?\
 # grammar: the code domain check removed (out-of-domain ids wrap instead of refusing)
 run_mutant M14 version_grammar.py '    if len(rel) > 4 or any(c > 999 for c in rel):' '    if len(rel) > 4:'
 
+# --- reviewer-authored mutants of round 1 (RM1, RM2, RM3, RM8, RM4), adopted verbatim ----------------------
+# grammar: the mixed-kind re-check with the new explicit id dropped (a -pre- id accepted into a -dev- line)
+run_mutant M17 version_grammar.py '        versions_of(prefix, [t for t, _ in existing] + [tag])  # the mixed-kind rule, with the new id' '        pass'
+# grammar: pre-release phase multiplier narrowed (code(74-pre-999999) overtakes code(74))
+run_mutant M18 version_grammar.py '    return (rel_num * 3 + phase) * 1000000 + s' '    return (rel_num * 3 + phase) * 100000 + s'
+# grammar: dev group compared without trailing-zero stripping (-dev-0.1 and -dev-0.1.0 become two ids)
+run_mutant M19 version_grammar.py '        s = _strip(sub)
+    elif phase == PHASE_PRE:' '        s = tuple(sub)
+    elif phase == PHASE_PRE:'
+# grammar: dev-group component bound removed (code(74-dev-0.0.100) collides with code(74-dev-0.1.0))
+run_mutant M20 version_grammar.py 'any(c > 99 for c in sub)' 'False'
+# engine: the HOME guard reverted (needs HOME set); only a run with HOME unset can see it
+run_mutant M21 release_all.sh 'if [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh" ]; then' 'if [ -f "$HOME/api_keys.sh" ]; then'
+
 printf '\nmutants: KILLED=%d SURVIVED_OR_BROKEN=%d\n' "$KILLED" "$SURV"
-[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 8 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
+[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 21 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

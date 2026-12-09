@@ -410,13 +410,17 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
    `scripts/release/version_grammar.py` (never `git tag --sort=-v:refname`, which orders `v74-pre-1`
    after `v74`). No match is exit 2.
 3. **The remainder must be a version id** of the grammar `REL`, `REL-dev-GROUP` (§11.4.230(F.1)) or
-   `REL-pre-N` (operator decision 2026-12-09), where every component is `0` or has no leading zero and
+   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release and the next id after `REL-pre-N` being `REL` are INTERPRETATION, awaiting operator confirmation), where every component is `0` or has no leading zero and
    `N` is `1, 2, 3 ...`. A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored for the
    derivation and printed as `ignored (not the version grammar): <tag>` on stderr, `--quiet` included.
    Two spellings of one id (`v74`, `v74.0`), or one release carrying both `-dev-` and `-pre-` ids, is
    exit 2 — the engine does not guess an order.
    Order: `REL-pre-1 < REL-pre-2 < ... < REL`, `REL-dev-G1 < REL-dev-G2 < ... < REL`, releases
    numerically.
+   Behaviour change: an explicit `--tag` inside the prefix that is outside the grammar (`v74-rc1`, `v2026.05`)
+   is now refused (exit 2); the earlier engine accepted any explicit tag. Known limits (owed, UNFILED, no tracker
+   id exists yet): the no-config prefix discovery and the release-notes fallback (`git tag --sort=-v:refname`)
+   still use their own tag logic, and the ambiguity refusals cover the whole tag history.
 4. **`NEXT_VER`**: from `REL` the decimal carry bump (every position except the leftmost is a single
    digit `0..9`; adding 1 to the last position carries left through any `9`); from `REL-dev-G` the
    carry of the owned group; from `REL-pre-N` the release `REL` itself.

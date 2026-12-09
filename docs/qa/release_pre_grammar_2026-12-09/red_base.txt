@@ -33,11 +33,11 @@ FAIL B13c a leading-zero spelling is printed as ignored (expected [1], got [0])
 FAIL B13d the next id derives from the newest GRAMMAR tag (v73.8 -> v73.9) (expected [helixconstitution-v73.9], got [])
 FAIL B14 -dev- arithmetic unchanged (0.0.9 -> 0.1.0) (expected [helixconstitution-v73.9-dev-0.1.0], got [])
 FAIL B15 no config: prefix derived past a -pre- suffix, next is v74.1 (expected [helixconstitution-v74.1], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C1 parse pre (expected [pre], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C2 parse release (expected [release], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C3 parse dev (expected [dev], got [])
 FAIL C4 parse refuses '74-pre-0' (expected [1], got [2])
 FAIL C4 parse refuses '74-pre-01' (expected [1], got [2])
@@ -51,40 +51,40 @@ FAIL C4 parse refuses '74.01' (expected [1], got [2])
 FAIL C4 parse refuses '' (expected [1], got [2])
 FAIL C4 parse refuses '74-pre-x' (expected [1], got [2])
 FAIL C4 parse refuses '74-dev-' (expected [1], got [2])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C5 next from 74-pre-7 is 74 (expected [74], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C6 next from 73.9 is 74.0 (expected [74.0], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C7 next from 9.9.9 is 10.0.0 (expected [10.0.0], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C8 next from 1.0-dev-0.9.9 is 1.0-dev-1.0.0 (expected [1.0-dev-1.0.0], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C9 sort orders pre-1 < pre-2 < pre-10 < release (numeric, not text) (expected [p-73.8 p-74-pre-1 p-74-pre-2 p-74-pre-10 p-74 p-74.0.1-pre-1 p-74.0.1 p-75-dev-0.0.1 p-75-dev-0.1.0 p-75 ], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C10 derived version code strictly increases along the ordering (expected [1], got [0])
 FAIL C11 code refuses an out-of-domain release (never wraps) (expected [3], got [2])
 FAIL C12 code refuses an out-of-domain pre number (expected [3], got [2])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C13 code of pre-1 differs from code of its release (never equal) (expected [y], got [])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL C14 the derived next of every pre id is the bare release (expected [5.2], got [])
 PASS D0a positive needle: the real -pre-1 tag is seen
 PASS D0b negative needle: a fabricated tag is not seen
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL D1 every helixconstitution-v tag of this repo parses and sorts (17 of 29 tags) (expected [0], got [2])
 FAIL D2 sort kept every prefixed tag (expected [17], got [0])
 FAIL D3 the real -pre-1 orders after v73.8 and is newest today (expected [helixconstitution-v73.8 helixconstitution-v74-pre-1 ], got [ ])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL D4 adding v74 to the real set makes v74 newest (expected [helixconstitution-v74], got [])
 FAIL D5 foreign tags (backup/, helixcode-, helix_translate-, v*) are outside the prefix and not refused (expected [0], got [1])
-python3: can't open file '/mnt/DATA7TB/claude-tmp/claude-1000/s/239160250574/scratchpad/pregram/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
+python3: can't open file '<scratch>/base_tree/scripts/release/version_grammar.py': [Errno 2] No such file or directory
 FAIL D6 the real ids' version codes increase strictly in order (expected [1], got [0])
 
 total: PASS=13 FAIL=55

@@ -101,6 +101,8 @@ outX4="$(cd "$FX" && bash scripts/release.sh --release --yes --no-publish 2>&1)"
 check "AX4 the NEXT release after v74 also completes (the pre tag no longer outranks v74)" "$rcX4" "0"
 check "AX5 that later release is helixconstitution-v75" "$(cd "$FX" && git rev-parse -q --verify refs/tags/helixconstitution-v75 >/dev/null && echo yes)" "yes"
 
+# F11: the engine must not need HOME (the guard at the api_keys.sh lookup); run once with HOME unset
+(cd "$FA" && env -u HOME bash scripts/release.sh >/dev/null 2>&1); check "A10 dry run with HOME unset completes (exit 0)" "$?" "0"
 # --- B. explicit pre-release tags: next number only, never skipped/reused/reset/backward -------------
 FB="$W/fb"; mkfix "$FB" helixconstitution-v73.8 helixconstitution-v74-pre-1
 (cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-pre-2 >/dev/null 2>&1); check "B1 --tag v74-pre-2 accepted" "$?" "0"
@@ -113,10 +115,17 @@ check "B2b the refusal names the next number" "$(printf '%s' "$outB2" | grep -c 
 (cd "$FB" && bash scripts/release.sh --tag helixconstitution-v74-dev-0.0.1 >/dev/null 2>&1); check "B6 mixing -dev- into a -pre- line refused" "$?" "2"
 (cd "$FB" && bash scripts/release.sh --tag helixconstitution-v75-pre-1 >/dev/null 2>&1); check "B7 --tag v75-pre-1 (a new line starts at 1) accepted" "$?" "0"
 (cd "$FB" && bash scripts/release.sh --tag helixconstitution-v75-pre-2 >/dev/null 2>&1); check "B8 --tag v75-pre-2 (no pre-1 yet) refused" "$?" "2"
+# B6b (F5, review r1): the mixed-kind rule in the OTHER direction: a -pre- id into a line whose newest is a -dev- id
+# of the same release. Accepting it would leave a tag set no later run can read (newest refuses), permanently.
+FB6b="$W/fb6b"; mkfix "$FB6b" helixconstitution-v73.8 helixconstitution-v74-dev-0.0.3
+(cd "$FB6b" && bash scripts/release.sh --tag helixconstitution-v74-pre-1 >/dev/null 2>&1); check "B6b mixing -pre- into a -dev- line refused, exit 2" "$?" "2"
+check "B6c the refused id was not created" "$(cd "$FB6b" && git rev-parse -q --verify refs/tags/helixconstitution-v74-pre-1 >/dev/null && echo yes || echo no)" "no"
 FB7="$W/fb7"; mkfix "$FB7" helixconstitution-v73.8 helixconstitution-v74-pre-1
 (cd "$FB7" && bash scripts/release.sh --release --yes --no-publish --tag helixconstitution-v74-pre-2 >/dev/null 2>&1); rcB9=$?
 check "B9 a real (no-publish) release of an explicit v74-pre-2 completes" "$rcB9" "0"
-if grep -qE 'development toward helixconstitution-v74([^.0-9-]|$)' "$FB7/CHANGELOG.md"; then ok "B9b handover after v74-pre-2 opens the v74 cycle"
+# B9b is non-vacuous: the fixture was seeded with the very line it asserts, so the release must also have
+# promoted it to a heading of its own (otherwise the seeded line alone would satisfy the check)
+if grep -q '^## helixconstitution-v74-pre-2' "$FB7/CHANGELOG.md" && grep -qE 'development toward helixconstitution-v74([^.0-9-]|$)' "$FB7/CHANGELOG.md"; then ok "B9b handover after v74-pre-2 opens the v74 cycle"
 else bad "B9b handover after v74-pre-2 does not name v74 ($(grep -m1 'development toward' "$FB7/CHANGELOG.md"))"; fi
 check "B9c after v74-pre-2 the derived next is v74" "$(next_tag "$FB7")" "helixconstitution-v74"
 FB2="$W/fb2"; mkfix "$FB2" helixconstitution-v74-pre-1 helixconstitution-v74
@@ -166,6 +175,13 @@ check "C10 derived version code strictly increases along the ordering" "$mono" "
 vg code 74.1000 >/dev/null 2>&1; check "C11 code refuses an out-of-domain release (never wraps)" "$?" "3"
 vg code 74-pre-1000000 >/dev/null 2>&1; check "C12 code refuses an out-of-domain pre number" "$?" "3"
 check "C13 code of pre-1 differs from code of its release (never equal)" "$([ "$(vg code 74-pre-1)" != "$(vg code 74)" ] && echo y)" "y"
+# F10 (review r1): documented boundaries of the version code
+c_p="$(vg code 74-pre-999999)"; c_r="$(vg code 74)"; c_p2="$(vg code 74-pre-999998)"
+check "C15 code(74-pre-999999) stays below code(74) (top of the pre domain)" "$([ "$c_p" -lt "$c_r" ] && [ "$c_p2" -lt "$c_p" ] && echo y)" "y"
+vg code 74-dev-0.0.100 >/dev/null 2>&1; check "C16 code refuses a dev component of 100 (exit 3, no collision with 0.1.0)" "$?" "3"
+check "C16b code(74-dev-0.0.99) < code(74-dev-0.1.0)" "$([ "$(vg code 74-dev-0.0.99)" -lt "$(vg code 74-dev-0.1.0)" ] && echo y)" "y"
+printf 'p-74-dev-0.1\n' | vg check-explicit p- p-74-dev-0.1.0 >/dev/null 2>&1; check "C17 -dev-0.1.0 refused when -dev-0.1 exists (two spellings of one id)" "$?" "1"
+printf 'p-74-dev-0.1\np-74-dev-0.1.0\n' | vg newest p- >/dev/null 2>&1; check "C17b both spellings in one tag set: newest refuses" "$?" "1"
 # a never-skipped, never-reset chain: walking `next` from a pre id never lands on another pre id
 check "C14 the derived next of every pre id is the bare release" "$(for n in 1 2 3 9 10 99; do vg next "5.2-pre-$n"; done | sort -u)" "5.2"
 
@@ -180,8 +196,15 @@ check "D0b negative needle: a fabricated tag is not seen" "$(printf '%s\n' "$pfx
 sorted_real="$(printf '%s\n' "$pfx_tags" | vg sort helixconstitution-v)"; rcD=$?
 check "D1 every helixconstitution-v tag of this repo parses and sorts ($n_pfx of $n_all tags)" "$rcD" "0"
 check "D2 sort kept every prefixed tag" "$(printf '%s\n' "$sorted_real" | grep -c .)" "$n_pfx"
-check "D3 the real -pre-1 orders after v73.8 and is newest today" "$(printf '%s\n' "$sorted_real" | tail -2 | tr '\n' ' ')" "helixconstitution-v73.8 helixconstitution-v74-pre-1 "
-check "D4 adding v74 to the real set makes v74 newest" "$( { printf '%s\n' "$pfx_tags"; echo helixconstitution-v74; } | vg newest helixconstitution-v)" "helixconstitution-v74"
+# D3/D4 are derived from the data (review r1 F3): they must stay green after helixconstitution-v74 exists.
+pos() { printf '%s\n' "$sorted_real" | grep -nx "$1" | cut -d: -f1; }
+p73="$(pos helixconstitution-v73.8)"; ppre="$(pos helixconstitution-v74-pre-1)"; prel="$(pos helixconstitution-v74)"
+check "D3 the real -pre-1 orders after v73.8 and, if v74 exists, before it" "$([ -n "$p73" ] && [ -n "$ppre" ] && [ "$ppre" -gt "$p73" ] && { [ -z "$prel" ] || [ "$ppre" -lt "$prel" ]; } && echo y)" "y"
+# a synthetic release id guaranteed absent from the real tag set
+SYN=helixconstitution-v99999
+check "D4a the synthetic release id is absent from the real tags" "$(printf '%s\n' "$pfx_tags" | grep -cx "$SYN")" "0"
+check "D4 adding an absent newer release to the real set makes it newest" "$( { printf '%s\n' "$pfx_tags"; echo "$SYN"; } | vg newest helixconstitution-v)" "$SYN"
+check "D4b ... and the -pre-1 never outranks it" "$( { printf '%s\n' "$pfx_tags"; echo "$SYN"; } | vg sort helixconstitution-v | tail -1)" "$SYN"
 # every tag of the repo under its own shape: prefixed ids parse; foreign ones are scoped out, never refused
 unscoped_rc=0
 while IFS= read -r t; do

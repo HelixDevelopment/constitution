@@ -11,8 +11,10 @@ Grammar (every id is the part of a tag after the project's TAG_PREFIX):
     VER   := REL | REL "-dev-" GROUP | REL "-pre-" N
     REL   := COMP ("." COMP)*          a release id, e.g. 74, 73.8, 1.0.0
     GROUP := COMP ("." COMP)*          the owned pre-release group of §11.4.230(F.1), e.g. 0.0.4
-    COMP  := "0" | [1-9][0-9]*         no leading zeros (so two spellings never name one id)
-    N     := [1-9][0-9]*               the pre-release number: 1, 2, 3 ... (operator decision 2026-12-09)
+    COMP  := "0" | [1-9][0-9]*         no leading zeros (so two spellings never name one id); trailing zero
+                                       components are ignored in release ids AND dev groups (`74` = `74.0`,
+                                       `-dev-0.1` = `-dev-0.1.0`): such a pair is two spellings of one id and is refused
+    N     := [1-9][0-9]*               the pre-release number: 1, 2, 3 ... (the id form is an operator decision of 2026-12-09; the rules around it are INTERPRETATION, UNCONFIRMED)
 
 Ordering (strict, total over ids that parse):
     within one release R:   R-pre-1 < R-pre-2 < ... < R           (a pre-release orders BEFORE its release)
@@ -26,7 +28,10 @@ Ordering (strict, total over ids that parse):
 Next id (what the engine derives when no --tag is given):
     from R          -> carry(R)            (the §11.4.235(E.5) decimal carry, unchanged)
     from R-dev-G    -> R-dev-carry(G)      (unchanged)
-    from R-pre-N    -> R                   (the pre-releases were candidates of R; the next id is R itself)
+    from R-pre-N    -> R                   (the pre-releases were candidates of R; the next id is R itself;
+                                            awaiting operator confirmation: the alternative is R-pre-(N+1))
+N restarts at 1 for each new release; that is not a reset of the §11.4.230(F.1) kind, because the release
+component orders first, so full ids and the derived code still strictly increase across releases.
 An explicit `R-pre-K` is accepted only when K is the next number for R (1 when R has none, max+1 otherwise),
 R has not been released, and the id orders after the newest existing id: never skipped, never reset,
 never equal to or before an existing id.
@@ -54,7 +59,6 @@ DOTTED = COMP + r"(?:\." + COMP + r")*"
 VER_RE = re.compile(r"^(" + DOTTED + r")(?:-(dev)-(" + DOTTED + r")|-(pre)-([1-9][0-9]*))?$")
 
 PHASE_DEV, PHASE_PRE, PHASE_REL = 0, 1, 2
-IGNORED = []
 
 
 class Refused(Exception):
@@ -145,7 +149,6 @@ def versions_of(prefix, tags):
         if not ver[:1].isdigit():
             continue          # a different prefix that merely shares ours (e.g. `v` vs `vendor-`)
         if not VER_RE.match(ver):
-            IGNORED.append(t)
             print("ignored (not the version grammar): %s" % t, file=sys.stderr)
             continue
         out.append((t, ver))
