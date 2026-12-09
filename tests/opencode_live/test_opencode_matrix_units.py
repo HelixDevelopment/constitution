@@ -390,7 +390,7 @@ MORE_POS = [f"--password={S}", f'{{"password": "{S}"}}', f"passwd={S}", f"DB_PAS
             f"client_secret = {S}", f"secret = {S}", f"API_KEY = {S}", f"x-api-key: {S}", f"x-api-key {S}", f"IDENTIFIED BY {S}",
             f"identified by '{S}'", f"bearer {S}", f"token : {S}"]
 NEG = ["python3 server.py --port 8080 --verbose", "npx -y @modelcontextprotocol/server-filesystem /tmp/data", "opencode v2.3.2",
-       "--max-tokens 100", "mysql -p 3306 -h db", "https://example.com/path?x=1", "token count 5",
+       "--max-tokens 100", "mysql -p 3306 -h db", "https://example.com/path?x=1", "tokens count 5",
        "the bypass is closed", "passed 12 checks", "a passwordless login", "compass 3 points"]
 
 
@@ -404,6 +404,9 @@ for name, s in SHAPE_SAMPLES.items():
 for i, s in enumerate(MORE_POS):
     guarded(f"F4_measured_gap_{i}_redacted_and_detected", lambda s=s: has(s) and S not in D.clean(s))
 guarded("F4_R16_long_sk_token_redacted", lambda: "a" * 20 not in D.clean("key sk-" + "a" * 40) and has("sk-" + "a" * 40))
+# H6 (round 4): `token` is now a key_space_value word, so prose `token count 5` IS redacted (a deliberate over-redaction: an evidence
+# file loses the word `count`, never a value); recorded here so the change cannot pass unnoticed in either direction.
+guarded("H6_token_word_prose_is_over_redacted_on_purpose", lambda: D.clean("token count 5") == "token [REDACTED] 5" and has("token count 5"))
 guarded("F4_benign_negative_control", lambda: all(D.clean(s) == s and not has(s) for s in NEG))
 guarded("F4_detector_equals_redactor", lambda: all(has(s) == (D.clean(s) != s) for s in list(SHAPE_SAMPLES.values()) + MORE_POS + NEG))
 
@@ -472,6 +475,165 @@ def _g1_corpus():
 guarded("G1_old_redactor_subset_of_new_table_corpus", _g1_corpus)
 guarded("G1_tracker_positive_control_sees_survivor", lambda: not _removed("hello zzFAKEzz tail", "zzFAKEzz", OLD_STEPS)
         and not _removed("x zzAB tail", "zzAB", [(re.compile("AB"), False, "")]) and _removed("password zzFAKEzz tail", "zzFAKEzz", OLD_STEPS))
+
+# ---- H1 (round 4, structural): the corpus is generated PER OLD RULE. Every old rule (the 4 OLD_REDACT rows + OLD_LONGTOK) has a
+# text family; a text is ATTRIBUTED to a rule when the old redactor WITHOUT that rule no longer removes the value. The attributed
+# count per rule is pinned (an old rule with no attributed text fails by construction) and every old-redacted text must be
+# removed by the new table. The URL family carries values with `/` `:` `%` `;` `,` `=` (round-2 leak: `https://u:pa/V@h`).
+OLD_RULES = {"password_space": OLD_REDACT[0], "bearer_space": OLD_REDACT[1], "key_assign": OLD_REDACT[2], "url_userinfo": OLD_REDACT[3],
+             "long_token": OLD_LONGTOK}
+G1_URL = [(f"{sc}://{u}:{v}@h.example/x tail", v) for sc in ("https", "redis", "postgresql", "ftp") for u in ("u", "user.name", "a-b")
+          for v in ("zzU1", "pa/zzU2", "zz:U3", "zz/U4/x", "zz%40U5", "zz;U6", "zz,U7}", "zz=U8")]
+G1_TOK = [(f"{pre}{t} tail", t) for pre in ("key ", "x=", "(", "'", "\t")
+          for t in [p + "zzT" + "A" * 16 for p in ("sk-", "ghp_", "xoxb-", "xoxp-")] + ["zzT" + "Q" * 40, "a_b-zzT" + "9" * 36]]
+G1_RULE_N = {"password_space": 77, "bearer_space": 66, "key_assign": 220, "url_userinfo": 96, "long_token": 30}   # pinned per rule
+
+
+def _g1_per_rule():
+    new_steps = [(D.ANSI, False, "")] + [(rx, True, "[REDACTED]") for _, rx in D.CRED_RES]
+    texts = [(p + v + " tail", v) for p in G1_PRE for v in G1_VAL] + G1_URL + G1_TOK
+    per, bad = {k: 0 for k in OLD_RULES}, []
+    for t, v in texts:
+        if t.count(v) != 1 or not _removed(t, v, OLD_STEPS):
+            continue
+        for k, r in OLD_RULES.items():
+            if not _removed(t, v, [s for s in OLD_STEPS if s[0] is not r]):
+                per[k] += 1
+        if not _removed(t, v, new_steps):
+            bad.append(t)
+    print(f"INFO G1 per-rule corpus: {per}, {len(bad)} not removed by the new table{': ' + repr(bad[:3]) if bad else ''}")
+    return per == G1_RULE_N and all(per.values()) and not bad
+
+
+guarded("H1_G1_corpus_per_old_rule_pinned_and_removed", _g1_per_rule)
+
+# ---- H2 / H6 (round 4, structural): cases GENERATED from the tables the driver reads. The pinned copies below must equal the
+# driver's tables (a new row or key word without a pinned entry fails); the cases iterate the UNION of pin and driver table (a
+# member dropped from the driver still gets its cases, which then fail). Every row has positive cases, each value FORM
+# (bare, double-quoted with a space, single-quoted with a space) and repeated / tab whitespace, and near-miss negatives that the
+# row's own regex must not match. `row_alone` cases must be removed by that row ALONE (the row's claim), the rest by clean().
+PIN_SHAPES = ("pem_private_key", "url_userinfo", "auth_scheme", "cookie_header", "scheme_value", "bearer_value", "key_space_value",
+              "identified_by", "xml_key_element", "key_assign", "key_flag_value", "userinfo_bare", "short_p_attached", "known_token",
+              "aws_key_id", "jwt", "long_token")
+PIN_KEY_WORDS = ("password", "passwd", "passphrase", "pass", "pwd", "secret", "token", "apikey", "api_key", "api-key", "accesskey",
+                 "access_key", "access-key", "privatekey", "private_key", "private-key", "credential", "credentials", "auth", "authorization")
+PIN_BOUNDARYLESS = ("password", "passwd")
+PIN_SPACE_EXCLUDED = ("auth",)
+V = S
+VFORMS = ("{V}", '"aa {V}"', "'aa {V}'")
+
+
+def _kw():
+    return sorted(set(PIN_KEY_WORDS) | set(getattr(D, "KEY_WORDS", ())))
+
+
+def _space_kw():
+    return sorted(set(_kw()) - set(PIN_SPACE_EXCLUDED) - set(getattr(D, "SPACE_KEY_EXCLUDED", {})))
+
+
+def _camel(w):
+    return "my" + w[0].upper() + w[1:]
+
+
+def _row_cases():
+    """{row: [(text, row_alone)]}"""
+    f = lambda prefixes, forms=VFORMS: [(p + fm.format(V=V), True) for p in prefixes for fm in forms]   # noqa: E731
+    sp = [x for w in _space_kw() for x in (f"{w} ", f"{w}\t\t", f"X_{w} ", f"x-{w}  ", f"{_camel(w)} ", f"{w.upper()} is ", f"the {w} was ")]
+    return {
+        "pem_private_key": [(f"-----BEGIN RSA PRIVATE KEY-----\nMIIE{V}\n-----END RSA PRIVATE KEY-----", True),
+                            (f"-----BEGIN PRIVATE KEY-----\n{V}", True), (f"-----BEGIN OPENSSH PRIVATE KEY-----\n{V}\n-----END OPENSSH PRIVATE KEY-----", True)],
+        "url_userinfo": [(t.format(V=V), True) for t in ("https://u:{V}@h/x", "https://u:pa/{V}@h/x", "redis://:a/{V}@h", "redis://:{V}@h:6379/0",
+                                                          "ftp://u:a:{V}@h", "postgresql://u:{V}@h/db", "https://u.n:x/{V}/y@h", "s3://:%2F{V}@h")],
+        "auth_scheme": f(["Authorization: ", "authorization=", "Proxy-Authorization: Basic ", "Authorization: Token ", "AUTHORIZATION : Digest ",
+                          "authorization:\tBearer "], ("{V}",)) + [(f'Authorization: "{V}"', True)],
+        "cookie_header": [(t.format(V=V), True) for t in ("Cookie: session={V}", "Set-Cookie: sid={V}; Path=/", "cookie:a=1; b={V}", "COOKIE :  x={V}")],
+        "scheme_value": f(["X: Basic ", "x: digest ", "Negotiate  ", "basic\t"], ("{V}",)),
+        "bearer_value": f(["Bearer ", "bearer\t\t", "X-Upstream: bearer  ", "BEARER "]),
+        "key_space_value": f(sp),
+        "identified_by": f(["IDENTIFIED BY ", "identified  by  ", "Identified\tBy\t", "ALTER USER u IDENTIFIED   BY "]),
+        "xml_key_element": [(f"<{w}>{V}</{w}>", True) for w in _kw()] + [(f"<db_{w}>{V}</db_{w}>", True) for w in _kw()],
+        "key_assign": f([x for w in _kw() for x in (f"{w}=", f"{w}: ", f"X_{w} = ", f'"{w}": ', f"{w.upper()}:", f"{_camel(w)}=")]),
+        "key_flag_value": f([x for w in _kw() for x in (f"--{w} ", f"-{w} ", f"--db-{w}  ")]),
+        "userinfo_bare": [(t.format(V=V), True) for t in ("user:{V}@host", "scp u.name:{V}@10.0.0.1:/x", "a-b:{V}@h.example", "x u%40:{V}@h")],
+        "short_p_attached": [(t.format(V=V), True) for t in ("mysql -p{V}", "psql -u x -p{V} db")],
+        "known_token": [(p + V + "A" * 10, True) for p in ("sk-", "ghp_", "gho_", "ghs_", "ghu_", "github_pat_", "glpat-", "xoxb-", "xoxp-", "AIza")],
+        "aws_key_id": [(p + V.upper() + "AAAAAA", True) for p in ("AKIA", "ASIA")],
+        "jwt": [(f"eyJhbGciOiJI.eyJzdWIiOiIx.{V}Sig", True), (f"x eyJ0eXAiOiJK.eyJpc3MiOiJh.{V}_-z", True)],
+        "long_token": [(V + "b" * 30, True), ("a_b-" + V + "9" * 26, True)],
+    }
+
+
+ROW_NEG = {
+    "pem_private_key": ["-----BEGIN PUBLIC KEY-----\nMIIB\n-----END PUBLIC KEY-----", "-----BEGIN CERTIFICATE-----"],
+    "url_userinfo": ["https://example.com/a@b", "git@github.com:org/repo.git", "https://h.example:8443/x"],
+    "auth_scheme": ["authorization required", "authorizations: 3"],
+    "cookie_header": ["cookies: 3", "no cookie here"],
+    "scheme_value": ["basic io", "a basic"],
+    "bearer_value": ["bearers 3", "the bearer"],
+    "key_space_value": ["passed 12 checks", "compass 3 points", "tokens 5", "a passwordless login", "bypass x", "secretary pool",
+                        "auth failed", "--max-tokens 100", "password=", "secret: x"],
+    "identified_by": ["identified bypass", "unidentified"],
+    "xml_key_element": ["<passengers>3</passengers>", "<password/>", "<tokens>3</tokens>"],
+    "key_assign": ["max_tokens=100", "passengers=3", "x=1"],
+    "key_flag_value": ["--max-tokens 100", "--token-count 5", "--secret -x", "--password-file=/x"],
+    "userinfo_bare": ["joe@example.com", "https://example.com/x@y", "git@github.com:org/r.git", "12:30 @home", "npx -y @scope/pkg"],
+    "short_p_attached": ["mysql -p 3306", "a-pfoo"],
+    "known_token": ["sk-short", "ghp_abc"],
+    "aws_key_id": ["AKIA123", "XAKIAZQ9SECRETVAAAAAA"],
+    "jwt": ["eyJ.a.b", "eyJabc"],
+    "long_token": ["a" * 39],
+}
+
+
+def _row_rx(name):
+    return dict(D.CRED_RES).get(name)
+
+
+guarded("H2_pinned_shape_table_equals_driver", lambda: tuple(n for n, _ in D.CRED_SHAPES) == PIN_SHAPES)
+guarded("H6_pinned_key_words_equal_driver", lambda: tuple(D.KEY_WORDS) == PIN_KEY_WORDS and tuple(D.BOUNDARYLESS_KEY_WORDS) == PIN_BOUNDARYLESS
+        and tuple(sorted(D.SPACE_KEY_EXCLUDED)) == PIN_SPACE_EXCLUDED and all(len(r) > 20 for r in D.SPACE_KEY_EXCLUDED.values()))
+guarded("H2_every_row_has_cases_and_negatives", lambda: set(_row_cases()) == set(PIN_SHAPES) == set(ROW_NEG)
+        and all(len(c) >= 2 for c in _row_cases().values()))
+for _row in PIN_SHAPES:
+    def _row_pos(row=_row):
+        rx, bad = _row_rx(row), []
+        for t, alone in _row_cases()[row]:
+            if V.upper() in D.clean(t).upper() or not has(t) or (alone and (rx is None or V.upper() in D._redact_one(rx, t).upper())):
+                bad.append(t)
+        if bad:
+            print(f"INFO {row} leaks: {bad[:4]!r} (+{max(0, len(bad) - 4)})")
+        return not bad
+    guarded(f"H2_row_{_row}_every_form_redacted", _row_pos)
+    guarded(f"H2_row_{_row}_near_miss_not_matched", lambda row=_row: _row_rx(row) is not None and not any(_row_rx(row).search(n) for n in ROW_NEG[row]))
+# the documented exclusion is honoured (negative control per excluded word): `auth V` is NOT a key_space_value
+guarded("H6_space_key_exclusion_honoured", lambda: all(not _row_rx("key_space_value").search(f"{w} {V}") for w in PIN_SPACE_EXCLUDED))
+# per space word: a boundary near-miss (word continued, or glued to a lowercase prefix) is not the row; boundaryless words are
+guarded("H6_space_key_near_miss_per_word", lambda: all(not _row_rx("key_space_value").search(f"{w}zz {V}") for w in _space_kw())
+        and all(not _row_rx("key_space_value").search(f"zz{w} {V}") for w in _space_kw() if w not in PIN_BOUNDARYLESS)
+        and all(_row_rx("key_space_value").search(f"zz{w} {V}") for w in PIN_BOUNDARYLESS))
+# R4: the camel-case head of _SPACE_KEYS is case-sensitive ON PURPOSE: under re.I `(?:[a-z0-9]+(?=[A-Z]))*` can split a word at
+# every letter and backtracks exponentially. The check runs clean()/has_credential() on adversarial words in a CHILD process
+# with a time bound, so a catastrophic pattern is a named FAIL, never a hang of the unit run. Control: the same child on a
+# camelCase credential must still redact it (the bound is not met by a pattern that matches nothing).
+REDOS_PROBE = SCRATCH / "redos_probe.py"
+REDOS_PROBE.write_text("import importlib.util, json, sys\n"
+                       "s = importlib.util.spec_from_file_location('d', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+                       "adv = ['a' * 64 + ' x', 'aB' * 48 + ' x', 'a' * 64 + 'Z', ('ab' * 32) + '_' + ('cd' * 32) + ' x']\n"
+                       "out = [m.clean(t) for t in adv] + [m.has_credential(t) for t in adv]\n"
+                       "print(json.dumps({'ok': True, 'ctl': m.clean('clientSecret zzCtl9'), 'n': len(out)}))\n")
+
+
+def _redos_bounded():
+    try:
+        r = subprocess.run([sys.executable, "-I", str(FENCE), str(REDOS_PROBE), str(DRV)], capture_output=True, text=True, timeout=60,
+                           env={"PATH": "/usr/bin:/bin", "OCM_FENCE_LOG": str(SCRATCH / "redos.fence.log")}, cwd=SCRATCH)
+    except subprocess.TimeoutExpired:
+        return False
+    j = json.loads(r.stdout.strip().splitlines()[-1])
+    return j["ok"] and j["n"] == 8 and "zzCtl9" not in j["ctl"]
+
+
+guarded("R4_space_keys_no_catastrophic_backtracking", _redos_bounded)
 
 # ======================= class B: protocol responses parsed, not substring-matched =======================
 INIT = {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {}}}
@@ -803,6 +965,33 @@ guarded("G2_hosts_parser", lambda: HFN("localhost", HOSTS_BAD) and HFN("LOCALHOS
         and not HFN("local", HOSTS_BAD) and not HFN("192.0.2.10", HOSTS_BAD) and not HFN("x", SCRATCH / "no-hosts"))
 
 
+def _hosts_default_path():
+    """H3 (round 4): the production DEFAULT path is /etc/hosts. A name /etc/hosts carries (read here, at test time) must be found by
+    the no-path call, and the no-path answer must equal the explicit-path answer for it and for an absent name."""
+    names = [t for ln in pathlib.Path("/etc/hosts").read_text().splitlines() for t in ln.split("#", 1)[0].split()[1:]]
+    absent = "zz-ocu-absent.invalid"
+    return (bool(names) and HFN(names[0]) is True and HFN(names[0]) == HFN(names[0], "/etc/hosts")
+            and HFN(absent) is False and HFN(absent) == HFN(absent, "/etc/hosts") and absent not in names)
+
+
+guarded("H3_hosts_default_path_is_etc_hosts", _hosts_default_path)
+
+# H4 (round 4): every driver-input name / prefix / PYTHON* member, one positive and one near-miss negative each
+PIN_DRIVER_NAMES = frozenset({"SSL_CERT_FILE", "SSL_CERT_DIR", "SSLKEYLOGFILE", "HOSTALIASES", "RES_OPTIONS", "LOCALDOMAIN", "GCONV_PATH"})
+PIN_DRIVER_PREFIXES = ("LD_", "OPENSSL_")
+PY_FAMILY = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "PYTHONSAFEPATH", "PYTHONINSPECT", "PYTHONZZ")
+DEI = D.driver_env_inputs
+guarded("H4_pinned_driver_env_tables_equal_code", lambda: D.DRIVER_ENV_NAMES == PIN_DRIVER_NAMES and tuple(D.DRIVER_ENV_PREFIXES) == PIN_DRIVER_PREFIXES)
+for _n in sorted(PIN_DRIVER_NAMES | D.DRIVER_ENV_NAMES):
+    guarded(f"H4_driver_name_{_n}", lambda n=_n: DEI({n: "x"}, ignore_env=True) == [n] and DEI({n: "x"}, ignore_env=False) == [n]
+            and DEI({"ZZ" + n: "x", n + "ZZ": "x"}, ignore_env=True) == [])
+for _p in sorted(set(PIN_DRIVER_PREFIXES) | set(D.DRIVER_ENV_PREFIXES)):
+    guarded(f"H4_driver_prefix_{_p}", lambda p=_p: DEI({p + "ZZ": "x"}, ignore_env=True) == [p + "ZZ"] and DEI({"ZZ" + p + "X": "x"}, ignore_env=True) == [])
+for _n in PY_FAMILY:
+    guarded(f"H4_python_family_{_n}", lambda n=_n: DEI({n: "x"}, ignore_env=False) == [n] and DEI({n: "x"}, ignore_env=True) == []
+            and DEI({"ZZ" + n: "x"}, ignore_env=False) == [])
+
+
 def _t02c_rec(hosts):
     srv = _serve()
     try:
@@ -1059,6 +1248,116 @@ def _symlinked_state_dir():
 
 
 guarded("G5_fence_symlinked_state_dir_refused", _symlinked_state_dir)
+
+# ======================= round 4 (structural): fence + driver-input lists, one positive and one negative control PER MEMBER =========
+# Each pinned list must equal the code's table; the controls iterate the UNION (a member dropped from the code keeps its controls,
+# which then fail). Every probe calls the fence hook directly: nothing is opened, started, resolved or sent.
+
+
+def _allowed(event, args):
+    n0, saved = len(_probe_lines()), os.environ["OCM_FENCE_LOG"]
+    os.environ["OCM_FENCE_LOG"] = str(PROBE_LOG)
+    try:
+        fence._hook(event, args)
+        ok = True
+    except PermissionError:
+        ok = False
+    finally:
+        os.environ["OCM_FENCE_LOG"] = saved
+    return ok and len(_probe_lines()) == n0
+
+
+def _hk(event, args):
+    return lambda: fence._hook(event, args)
+
+
+def _pop(argv):
+    return ("subprocess.Popen", (None, list(argv), None, None))
+
+
+PIN_WRAPPERS = frozenset({"env", "timeout", "nice", "nohup", "stdbuf", "setsid", "ionice", "chrt", "taskset", "time", "xargs", "sudo", "doas",
+                          "exec", "command", "flock", "unshare", "nsenter", "runuser", "su", "script", "watch", "strace", "ltrace"})
+PIN_SHELLS = frozenset({"sh", "bash", "dash", "zsh", "ksh", "mksh", "fish", "busybox"})
+PIN_DIRS = (".config/opencode", ".local/share/opencode", ".cache/opencode", ".local/state/opencode", ".opencode", ".pi")
+PIN_SCRIPT_LAUNCHERS = frozenset({"node", "nodejs", "bun", "deno", "python", "python3"})
+PIN_PKG_LAUNCHERS = frozenset({"npx", "bunx", "pnpx"})
+PIN_SUBCMD_LAUNCHERS = {"bun": frozenset({"x"}), "npm": frozenset({"exec", "x"}), "pnpm": frozenset({"dlx", "exec"}), "yarn": frozenset({"dlx"})}
+PIN_CODE_OPTS = frozenset({"-c", "-e", "--eval", "-p", "--print"})
+PIN_PKG_OPTS = frozenset({"-p", "--package"})
+guarded("H5_pinned_fence_lists_equal_code", lambda: fence._WRAPPERS == PIN_WRAPPERS and fence._SHELLS == PIN_SHELLS
+        and tuple(os.path.relpath(d, REAL_HOME) for d in fence._DIRS[:len(PIN_DIRS)]) == PIN_DIRS
+        and fence._SCRIPT_LAUNCHERS == PIN_SCRIPT_LAUNCHERS and fence._PKG_LAUNCHERS == PIN_PKG_LAUNCHERS
+        and fence._SUBCMD_LAUNCHERS == PIN_SUBCMD_LAUNCHERS and fence._CODE_OPTS == PIN_CODE_OPTS and fence._PKG_OPTS == PIN_PKG_OPTS)
+for _w in sorted(PIN_WRAPPERS | getattr(fence, "_WRAPPERS", frozenset())):
+    guarded(f"H5_wrapper_{_w}_refuses_opencode", lambda w=_w: _refused(_hk(*_pop([w, "opencode", "--x"])), "subprocess.Popen"))
+    guarded(f"H5_wrapper_{_w}_negative_true_allowed", lambda w=_w: _allowed(*_pop([w, "true"])))
+for _sh in sorted(PIN_SHELLS | getattr(fence, "_SHELLS", frozenset())):
+    guarded(f"H5_shell_{_sh}_c_refuses_opencode", lambda s=_sh: _refused(_hk(*_pop([s, "-c", "opencode --x"])), "subprocess.Popen"))
+    guarded(f"H5_shell_{_sh}_negative_echo_and_script_data_allowed", lambda s=_sh: _allowed(*_pop([s, "-c", "echo hi"]))
+            and _allowed(*_pop([s, str(SCRATCH / "engine.sh"), "--agent", "opencode"])))
+for _i, _rel in enumerate(PIN_DIRS):
+    _d = os.path.join(REAL_HOME, _rel)
+    guarded(f"H5_dir_{_i}_itself_refused_open_listdir_scandir", lambda d=_d: _refused(_hk("open", (d, "r", 0)), "open")
+            and _refused(_hk("os.listdir", (d,)), "os.listdir") and _refused(_hk("os.scandir", (d,)), "os.scandir"))
+    guarded(f"H5_dir_{_i}_child_refused", lambda d=_d: _refused(_hk("open", (os.path.join(d, "zz-ocu"), "r", 0)), "open"))
+    guarded(f"H5_dir_{_i}_sibling_negative_allowed", lambda d=_d: _allowed("open", (d + "zz-ocu-sibling", "r", 0)))
+LOOP_OK = ("127.0.0.1", "127.0.0.2", "127.255.255.254", "::1", "[::1]", "::1%lo", "::ffff:127.0.0.1", "::ffff:127.9.9.9", "localhost", "LOCALHOST")
+LOOP_BAD = ("192.0.2.1", "::ffff:192.0.2.1", "::ffff:10.0.0.1", "2001:db8::1", "0.0.0.0", "::", "127.evil.example", "localhost.evil.example")
+_S4 = _closed()
+for _h in LOOP_OK:
+    guarded(f"H5_loopback_form_{_h}_allowed", lambda h=_h: _allowed("socket.connect", (_S4, (h, 9))) and _allowed("socket.sendto", (_S4, (h, 9)))
+            and _allowed("socket.sendmsg", (_S4, (h, 9))) and _allowed("socket.getaddrinfo", (h, 80, 0, 0, 0, 0)))
+for _h in LOOP_BAD:
+    guarded(f"H5_non_loopback_form_{_h}_refused", lambda h=_h: _refused(_hk("socket.connect", (_S4, (h, 9))), "socket.connect")
+            and _refused(_hk("socket.sendto", (_S4, (h, 9))), "socket.sendto") and _refused(_hk("socket.sendmsg", (_S4, (h, 9))), "socket.sendmsg")
+            and _refused(_hk("socket.getaddrinfo", (h, 80, 0, 0, 0, 0)), "socket.getaddrinfo"))
+# an UNPARSEABLE command string is still split and checked (positive); one without a forbidden program passes (negative)
+guarded("H5_unparseable_command_string_checked", lambda: _refused(_hk(*_pop(["sh", "-c", 'opencode "unterminated'])), "subprocess.Popen")
+        and _refused(_hk("os.system", ('pi "unterminated',)), "os.system") and _refused(_hk(*_pop(["env", 'opencode "x'])), "subprocess.Popen"))
+guarded("H5_unparseable_command_string_negative", lambda: _allowed(*_pop(["sh", "-c", 'echo "unterminated'])) and _allowed("os.system", ('echo "x',)))
+# H6: interpreter / package launchers, generated per member and per code option
+_OCJS = os.path.join(REAL_HOME, ".opencode/bin/zz-ocu.js")
+for _l in sorted(PIN_SCRIPT_LAUNCHERS | getattr(fence, "_SCRIPT_LAUNCHERS", frozenset())) + ["python3.12"]:
+    guarded(f"H6_launcher_{_l}_script_under_dot_opencode_refused", lambda l=_l: _refused(_hk(*_pop([l, _OCJS])), "subprocess.Popen"))
+    for _o in sorted(PIN_CODE_OPTS):
+        guarded(f"H6_launcher_{_l}_code_{_o}_refused", lambda l=_l, o=_o: _refused(
+            _hk(*_pop([l, o, "import os; os.execvp('opencode', ['opencode'])"])), "subprocess.Popen"))
+    guarded(f"H6_launcher_{_l}_negative_script_data_and_benign_code", lambda l=_l: _allowed(*_pop([l, str(SCRATCH / "app.js"), "opencode"]))
+            and _allowed(*_pop([l, "-c", "print(1)"])) and _allowed(*_pop([l, "-W", "ignore", str(SCRATCH / "app.py")])))
+for _l in sorted(PIN_PKG_LAUNCHERS | getattr(fence, "_PKG_LAUNCHERS", frozenset())):
+    for _pkg in ("opencode", "opencode-ai", "opencode-ai@latest", "@anthropic-ai/claude-code", "@mariozechner/pi-coding-agent", "pi"):
+        guarded(f"H6_launcher_{_l}_pkg_{_pkg}_refused", lambda l=_l, p=_pkg: _refused(_hk(*_pop([l, "-y", p, "--x"])), "subprocess.Popen"))
+    guarded(f"H6_launcher_{_l}_negative_other_pkg", lambda l=_l: _allowed(*_pop([l, "-y", "prettier", "opencode.json", "pi.txt"])))
+for _l, _subs in sorted(PIN_SUBCMD_LAUNCHERS.items()):
+    for _sub in sorted(_subs):
+        guarded(f"H6_launcher_{_l}_{_sub}_pkg_refused", lambda l=_l, s=_sub: _refused(_hk(*_pop([l, s, "opencode-ai@latest"])), "subprocess.Popen"))
+    guarded(f"H6_launcher_{_l}_negative_install", lambda l=_l: _allowed(*_pop([l, "install", "opencode-ai"])) and _allowed(*_pop([l, "run", "build"])))
+guarded("H6_launcher_nested_in_wrapper_shell_system", lambda: _refused(_hk(*_pop(["env", "npx", "-y", "opencode-ai"])), "subprocess.Popen")
+        and _refused(_hk(*_pop(["sh", "-c", "npx -y opencode-ai; echo x"])), "subprocess.Popen")
+        and _refused(_hk("os.system", ("bun x opencode-ai",)), "os.system")
+        and _refused(_hk("os.posix_spawn", ("/usr/bin/node", ["node", _OCJS], {})), "os.posix_spawn"))
+# R4 discriminating controls: each input is caught ONLY by the branch named (forbidden_prog alone does not match it)
+for _l in sorted(PIN_SCRIPT_LAUNCHERS | getattr(fence, "_SCRIPT_LAUNCHERS", frozenset())):
+    guarded(f"R4_launcher_{_l}_code_names_package_refused", lambda l=_l: _refused(_hk(*_pop([l, "-e", "require('opencode-ai')"])), "subprocess.Popen"))
+    guarded(f"R4_launcher_{_l}_module_spelling_refused", lambda l=_l: _refused(_hk(*_pop([l, "-m", "opencode_ai"])), "subprocess.Popen")
+            and _refused(_hk(*_pop([l, "-m", "pi_coding_agent"])), "subprocess.Popen"))
+    guarded(f"R4_launcher_{_l}_module_negative", lambda l=_l: _allowed(*_pop([l, "-m", "http_server_zz", "opencode_ai"])))
+for _l in sorted(PIN_PKG_LAUNCHERS | getattr(fence, "_PKG_LAUNCHERS", frozenset())):
+    # every positional is checked (over-approximation: later positionals are the command's own arguments)
+    guarded(f"R4_launcher_{_l}_later_positional_refused", lambda l=_l: _refused(_hk(*_pop([l, "prettier", "opencode-ai"])), "subprocess.Popen"))
+    # a package option's VALUE is a package spec, in both forms; a benign package value passes
+    guarded(f"R4_launcher_{_l}_package_option_refused", lambda l=_l: _refused(_hk(*_pop([l, "-p", "prettier", "-p", "opencode-ai", "prettier"])), "subprocess.Popen")
+            and _refused(_hk(*_pop([l, "--package=opencode-ai", "x"])), "subprocess.Popen")
+            and _refused(_hk(*_pop([l, "--package", "@anthropic-ai/claude-code", "x"])), "subprocess.Popen"))
+    for _po in sorted(PIN_PKG_OPTS | getattr(fence, "_PKG_OPTS", frozenset())):   # per member, both forms (`-p` is also a code option)
+        guarded(f"R4_launcher_{_l}_pkgopt_{_po}_refused", lambda l=_l, o=_po: _refused(_hk(*_pop([l, o, "opencode-ai", "x"])), "subprocess.Popen")
+                and _refused(_hk(*_pop([l, f"{o}=opencode-ai", "x"])), "subprocess.Popen") if o.startswith("--")
+                else _refused(_hk(*_pop([l, o, "opencode-ai", "x"])), "subprocess.Popen"))
+    guarded(f"R4_launcher_{_l}_package_option_negative", lambda l=_l: _allowed(*_pop([l, "--package=prettier", "-p", "eslint", "prettier"])))
+    guarded(f"R4_launcher_{_l}_package_case_refused", lambda l=_l: _refused(_hk(*_pop([l, "Claude-Code"])), "subprocess.Popen"))
+guarded("R4_launcher_discriminating_inputs_not_forbidden_prog", lambda: not any(fence.forbidden_prog(w) for w in
+        ("opencode-ai", "opencode_ai", "pi_coding_agent", "Claude-Code", "require('opencode-ai')")))
+guarded("H6_launcher_nested_negative", lambda: _allowed(*_pop(["env", "npx", "-y", "prettier"])) and _allowed("os.system", ("npm install x",)))
 
 # ======================= class D: the fence log (nothing but the needle was refused) =======================
 

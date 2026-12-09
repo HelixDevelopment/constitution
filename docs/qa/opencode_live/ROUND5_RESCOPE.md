@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-08 |
 | Last modified | 2026-12-09 |
-| Status | hermetic legs GREEN on the stub binary (counts below); real-binary and live legs NOT RUN |
-| Base | revision 2 at vehicle tip 77064801 (review round 2 NO-GO); revision 3 answers findings G1-G7, G9 and N1-N9 |
+| Status | hermetic legs pass on the stub binary (counts below); real-binary and live legs NOT RUN |
+| Base | revision 3 at vehicle tip 29a30619 (review round 3 NO-GO); revision 4 answers findings H1-H6 by generating the tests from the same tables the code reads |
 
 This note records what the reviews found, how each finding class was enumerated and replaced, what is still owed, and what
 is not claimed. Every number below was measured with the command named next to it, run from the repository root inside the
@@ -22,10 +22,11 @@ itself (§11.4.289).
 | suite | `bash tests/opencode_live/test_opencode_live_matrix.sh` | end-to-end driver runs on the stub binary, under the fence; runs the units too |
 | census | `python3 -I tests/opencode_live/ast_census.py [DRIVER]` | AST counts of spawn sites, cwd/env passing, knob reads, other spawn forms, `shell=True` |
 
-All runs for this revision were made inside a `bwrap --unshare-net` sandbox with a tmpfs over the home directory and a canary
-binary (exit 96, writes a marker) at each real binary path (opencode, pi, claude, kimi); the marker was absent after every
-run. The units and the mutants take the driver and the fence from `OCM_DRV` and `OCM_FENCE` when set, so a mutant is always a
-COPY; the files in the tree are never edited by a mutant run.
+Revision 4 runs (units, mutants, suite) were made inside `bwrap --dev-bind / / --unshare-net`: no network (a control
+connect from inside the sandbox fails with `Network is unreachable`), HOME not changed, no tmpfs over the home directory and
+no canary binaries. They were NOT made in the reviewer's sandbox script (which sets HOME). The units and the mutants take the
+driver and the fence from `OCM_DRV` and `OCM_FENCE` when set, so a mutant is always a COPY; the files in the tree are never
+edited by a mutant run.
 
 ## Finding classes and what replaced them
 
@@ -35,7 +36,7 @@ COPY; the files in the tree are never edited by a mutant run.
 | B, protocol parsing | R5-I2, m5-1, m5-2, R8, R14, F5, G7 | Responses are parsed (JSON body, or SSE event by event until the id-1 response) with bounds on events, bytes and each line. Media types are compared exactly. A read timeout after the headers is a FAIL, not an unreachable endpoint. A session the probe opened is ended with DELETE. |
 | C, process lifetime | R5-I3, m5-6, F7, R1, R2, R3, R5, R7, R13, R18 | Every child carries a per-iteration token and runs in its own process group. After each iteration a canary carrying the token must be seen by the scan (positive control); then every token-carrying process of our uid is swept (TERM, then KILL), with the start time re-checked before each signal and never pid <= 1 or the driver. The startup sweep has the same control, and a failed startup sweep or a blind instrument makes every executed test BLIND (F7). |
 | D, suite hermeticity | m5-5, n5-4, n5-5, F1, F8, G5, G9 | Units and suite install an audit-hook fence (`tests/opencode_live/fixtures/fence.py`), in the Python process only. What it refuses and logs is stated exactly in the next section. Every refusal branch has a positive control in the units (a probe that must raise `PermissionError` and log one line of the right kind) and a mutant that removes it. Unreachable endpoints use a closed loopback port, never a name lookup (F8). Real-binary legs need `OCMT_REAL_BINARY=1` and were not run. |
-| credentials | F4, R16, G1 | One shape table (`CRED_SHAPES`, 14 rows) is used by both the detector (`has_credential`) and the redactor (`clean`). Each row has a positive sample and benign negatives; dropping any row is a mutant the units kill. Every rule of the previous redactor is a subset of the table: see the characterization corpus below. |
+| credentials | F4, R16, G1 | One shape table (`CRED_SHAPES`, 17 rows) is used by both the detector (`has_credential`) and the redactor (`clean`). The key words are tables too (`KEY_WORDS`, `BOUNDARYLESS_KEY_WORDS`, `SPACE_KEY_EXCLUDED`), and `_KEYS` / `_SPACE_KEYS` are built from them. The units hold pinned copies of every table and check them equal to the code; the controls iterate the union of pin and code, so a dropped member keeps its controls and they fail. Per row the units generate cases in three value forms (bare, double-quoted with a space, single-quoted with a space) and per-row near misses; per key word one space-form positive and one near miss. Dropping any row is a mutant the units kill. Every rule of the previous redactor is a subset of the table: see the characterization corpus below. |
 
 ## What the fence refuses, exactly (G9)
 
@@ -51,12 +52,18 @@ In the Python process that installed it, the fence refuses (raises `PermissionEr
   (an over-approximation); when a shell runs a script file, only the script path is checked, because the script's own
   arguments are data (`bash constitution_ext.sh ... --agent opencode`, the OC-10 engine call, is allowed);
 - an `os.system` call any of whose shell words is such a program;
+- an interpreter launcher whose code or package names such a program: a script launcher (`node`, `nodejs`, `bun`, `deno`,
+  `python`, `python3`, `pythonN.M`) given a code option (`-c`, `-e`, `--eval`, `-p`, `--print`) whose code tokens name one,
+  given `-m` with such a module, or given such a script path as its first positional; a package launcher (`npx`, `bunx`,
+  `pnpx`) with such a package among its positionals (scope and `@version` stripped; `opencode`, `opencode-ai`, `pi`,
+  `pi-coding-agent`, `claude*`); a subcommand launcher (`bun x`, `npm exec`, `npm x`, `pnpm dlx`, `pnpm exec`,
+  `yarn dlx`) the same way. The rule applies directly, after a wrapper, in a shell command string and in `os.system`;
 - a `connect`, `connect_ex`, `sendto` or `sendmsg` of an IPv4 or IPv6 socket to an address that is not a loopback IP
   literal (`127.0.0.0/8`, `::1`, `::ffff:127.x`) or the name `localhost`;
 - a `getaddrinfo`, `gethostbyname`, `gethostbyname_ex`, `gethostbyaddr` or `getnameinfo` of anything else; a NAME other than
   `localhost` is refused, never matched as text (`127.evil.example` is refused).
 
-It does NOT see (honest boundary): the commands a shell reads from a script file or from stdin, a path opened relative to a
+It does NOT see (honest boundary): option VALUES of a launcher are not modelled per launcher (an option that takes a value can make a value look like a positional, or hide one), launchers outside the tables above, program names built at run time, the commands a shell reads from a script file or from stdin, a path opened relative to a
 directory descriptor (`dir_fd`; the audit event does not carry
 it), file access through a descriptor that is already open, native code and `ctypes`, and every process this one starts (a
 stub script, a shell): those run without the fence. A NAME passed to `connect` or `sendto` is resolved by the C socket layer
@@ -102,7 +109,15 @@ removed when a redactor removes only part of it, and when the old redactor leave
 rows were added (`bearer_value`, `key_space_value`, `identified_by`), and the units hold 16 more reviewer samples (`password
 X`, `Password X`, `using password X`, `DB_PASSWORD X`, `pass X`, `pwd X`, `client_secret = X`, `x-api-key: X`,
 `IDENTIFIED BY 'X'`, ...) and four benign negatives. The table over-redacts on purpose: a word such as `pass` or `secret`
-followed by a word is removed even in prose (`pass 2` becomes `pass [REDACTED]`).
+followed by a word is removed even in prose (`pass 2` becomes `pass [REDACTED]`). Revision 4 adds `token` to the space form, so
+`token count 5` becomes `token [REDACTED] 5` (a unit check pins this on purpose); `auth` is the one key word kept out of the
+space form, because it is too common in prose (`--auth V`, `auth=V`, `<auth>V</auth>` and `x-auth-token V` are still removed).
+
+Revision 4 (H1) makes the corpus per rule: each of the five old rules (`password_space`, `bearer_space`, `key_assign`,
+`url_userinfo`, `long_token`) gets its own family, including URL userinfo with `/`, `:` and `%` in the password
+(`https://u:pa/V@h`), and every corpus string is attributed to the old rule that removes it (the old redactor without that
+rule leaves the value). The per-rule counts are pinned (77, 66, 220, 96, 30); every removed value must also be removed by
+`clean()`.
 
 ## What the record holds: values versus names (D4)
 
@@ -113,39 +128,38 @@ followed by a word is removed even in prose (`pass 2` becomes `pass [REDACTED]`)
 ## Mutants (this revision)
 
 `unit_mutants.py` applies each mutant to a copy of the driver and/or the fence; every anchor must occur exactly once in its
-file, otherwise the run reports `ANCHOR_ERROR`. 99 mutants: 53 driver mutants, 14 shape rows (one per `CRED_SHAPES` row
-removed), the reviewer's 12 mutants RM1-RM12 with their edits copied verbatim from the reviewer's applier, and 20 fence
-mutants (one per refusal branch, the wrapper list, the shell command-string and script-path rules, the name-is-not-an-address
-rule, the per-thread guard and the two symlink forms). The suite runs the units and has a check that the units exit 0, so a mutant the units kill also fails
+file, otherwise the run reports `ANCHOR_ERROR`. 139 mutants: the 99 of revision 3, three more shape rows (17 rows now), the
+reviewer's 12 round-3 mutants (RN3, 4, 6, 9, 10, 14, 17, 18, 19, 27, 28, 31) with their edits copied byte for byte from the
+reviewer's applier (diff checked identical), and 25 own round-4 mutants (key-word table, space-form exclusion, camel-case
+head, `is`/`was` form, quoted flag value, userinfo, xml element, launcher wiring, code options, package names, scope and
+version stripping, module spelling, package options, subcommands, script path, every positional). A unit run that does not
+finish within 900 s counts as failed and the mutant is reported `KILLED (unit run timed out)`; one mutant
+(`R4_camel_case_insensitive`, exponential backtracking) is killed that way. A unit check
+(`R4_space_keys_no_catastrophic_backtracking`) runs `clean()` and `has_credential()` on adversarial words in a child process
+with a 60 s bound, so this class is a named FAIL; the unit run still times out under that mutant because other checks call
+`clean()` in-process. The suite runs the units and has a check that the units exit 0, so a mutant the units kill also fails
 the suite.
+
+Four of the own mutants first survived (`R4_pkg_claude_prefix_off`, `R4_module_opt_off`, `R4_pkg_only_first_positional`,
+`R4_code_tokens_not_pkg`): each control's input was already caught by a broader rule. Discriminating controls were added
+(inputs that `forbidden_prog` alone does not match, checked by a unit), and two real gaps found on the way were fixed RED
+first: `-m opencode_ai` was not matched (a Python module spelling; `_` is now read as `-`), and `--package=opencode-ai` was
+not matched while `-p` was matched only by accident through the code-option path (`_PKG_OPTS` is now its own table).
 
 ## Evidence counts (this revision)
 
 | Run | units passed/failed | mutants killed/total | suite passed/failed |
 | --- | --- | --- | --- |
-| baseline (review round 2, tip 77064801) | 128 / 0 | 62 / 62 | 194 / 0 |
-| new units against the round-2 tip driver and fence (RED) | 174 / 33 | | |
-| run 1 | 207 / 0 | 99 / 99, 0 anchor errors | 194 / 0 |
-| run 2 | 207 / 0 | 99 / 99, 0 anchor errors | 194 / 0 |
+| baseline (review round 3, tip 29a30619) | 207 / 0 | 99 / 99 | 194 / 0 |
+| new units against the round-3 tip driver and fence (RED) | 370 / 81 | | |
+| final tree, run 1 | 489 / 0 | 139 / 139, 0 anchor errors | 194 / 0 |
+| final tree, run 2 | 489 / 0 | | 194 / 0 |
 
-Two problems were found by this revision's own runs and fixed before the counted runs. (1) The first suite run was made on a
-snapshot that held only the driver and the test directory; OC-10 and OC-11 read the repository root (`Constitution.md`,
-`scripts/constitution_ext`, `skills`, the extension fixture), so four checks failed. Every counted suite run below uses a
-copy of the whole tree. (2) The second suite run failed four checks (`base_oc10`, `n3_1_force_neg_zero_is_off`,
-`S3_neg_control_blind`, `fence_log_empty`): the first round-3 fence treated every argument of a shell as a possible command,
-so it refused OC-10's `bash constitution_ext.sh ... wire --agent opencode`. The shell rule now checks words only in a command
-string; a script run has only its script path checked. A unit negative control with that exact call shape fails on the
-earlier fence (205 / 2) and passes on the fixed one, and four mutants pin the new rule.
-
-Both unit runs gave the same verdict list (sha256 of the PASS/FAIL lines sorted in byte order, `LC_ALL=C sort`,
-`77dff079…`; another locale's sort gives a different hash). Both mutant runs gave the same verdict for every mutant
-(`4bad0c0c…` for the KILLED lines sorted the same way; each run about 34 minutes). Both suite runs gave the same PASS list
-(sha256 of the PASS lines sorted the same way, `56674b22…`, 194 lines, 41 of them driver mutants the suite kills; the real-binary legs printed NOTRUN). Suite
-run 1 and mutant run 1 used a snapshot that differs from the committed tree only in comment lines of the suite header
-and in this document. Reviewer mutants RM4 (driver) and RM12 (fence) were also run through the whole suite, each on its
-own tree: both fail (193 / 1: `units_rc`, with the specific unit checks named in the output). The other ten reviewer
-mutants were not run through the whole suite one by one; the suite's `units_rc` check runs the same unit file on the same
-driver and fence, so a mutant the units kill fails that check.
+Both final unit runs gave the same verdict list (sha256 of the PASS/FAIL lines sorted with `LC_ALL=C sort`, `e3a4ec70…`).
+The mutant run's KILLED lines sorted the same way hash to `d6d78ab3…` (one full run on the final tree; an earlier full run on
+an intermediate tree gave 132 / 136 with the four survivors named above).
+Both final suite runs gave the same PASS list (`56674b22…`, 194 lines, the same hash as revision 3; the real-binary legs
+printed NOTRUN).
 
 ## Owed items (D5)
 
@@ -167,6 +181,10 @@ first and a locally minted id might collide. Each needs an item filed by the con
 - Fence gaps listed above (`dir_fd`, open descriptors, native code, child processes, name resolution inside `connect`).
 - The evidence copies under the fixer's scratch `ev/` directory from round 2 are stale (N9) and are not cited here; every
   number in this revision comes from the runs named in the table above.
+- H7: the earlier statement that a run used "a snapshot that differs from the committed tree only in comments" cannot be
+  reproduced now; revision 4 runs were all made on the worktree as committed (no snapshot).
+- Over-redaction side effects of the wider key words (for example `token count 5`, and `user:V@host` forms inside
+  `mailto:`-like text) are intended; no measurement of how often real OpenCode output hits them exists.
 
 ## Honest boundaries (D2, D6)
 

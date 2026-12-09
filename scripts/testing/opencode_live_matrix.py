@@ -134,24 +134,46 @@ ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # G1 (round 3): every rule of the previous redactor (5e4c41c2 / 3b639a65: `password\s+\S+`, `bearer\s+\S+`,
 # `(api-key|token|secret|authorization)[=:]\S+`, URL userinfo, sk-/ghp_/xox and 40-char tokens) is a SUBSET of a row here; the units
 # check it with that redactor embedded verbatim (characterization corpus, §11.4.243).
-_KEYS = r"(?:passw(?:or)?d|passwd|pass|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credentials?|auth(?:orization)?)"
+# Round 4 (structural): that corpus is generated PER OLD RULE with a pinned count per rule (URL userinfo and the token rules
+# included), and every row of this table has cases generated per value form (bare, quoted with a space, repeated whitespace)
+# and near-miss negatives; the units pin this table's row names and KEY_WORDS, so a new row or word needs new cases.
+# H6 (round 4): the credential KEY WORDS are one literal table; every key regex below is BUILT from it and the units generate their
+# cases from it (one positive per word and value form, one near-miss negative per word), so a word added here is covered by
+# construction. SPACE_KEY_EXCLUDED: words that are NOT redacted in the `word value` form (each with its reason).
+KEY_WORDS = ("password", "passwd", "passphrase", "pass", "pwd", "secret", "token", "apikey", "api_key", "api-key", "accesskey",
+             "access_key", "access-key", "privatekey", "private_key", "private-key", "credential", "credentials", "auth", "authorization")
+BOUNDARYLESS_KEY_WORDS = ("password", "passwd")      # matched anywhere in a word (`mypassword X`), the old `password\s+\S+` rule
+SPACE_KEY_EXCLUDED = {"auth": "too common as a prose word before a non-secret (`auth failed`, `auth required`); `--auth V`, `auth=V`, "
+                              "`<auth>V</auth>` and `x-auth-token V` are still redacted"}
+SPACE_KEY_WORDS = tuple(w for w in KEY_WORDS if w not in SPACE_KEY_EXCLUDED)
+
+
+def _alt(words) -> str:
+    return "(?:" + "|".join(re.escape(w) for w in sorted(set(words), key=len, reverse=True)) + ")"
+
+
+_KEYS = _alt(KEY_WORDS)
 # the value after a kept prefix: up to the closing quote when the prefix ended with a quote, else every non-space character
 # (the old `\S+`, so a value holding `,` `}` `'` is removed whole)
 _VAL = r"(?:(?<=\")[^\"\r\n]+|(?<=')[^'\r\n]+|[^\s\"']\S*)"
-# key word, whitespace, value (no `=`/`:`, no leading dash): `password X` anywhere in a word (the old rule had no boundary),
-# the shorter words only at a word start with optional `xx_` / `xx-` / `xx.` segments (DB_PASS, client_secret, x-api-key)
-_SPACE_KEYS = (r"(?:passw(?:or)?d|(?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_.-])*"
-               r"(?:pass|pwd|secret|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credentials?))")
+# key word, whitespace (and an optional `is` / `was`), value (no `=`/`:`, no leading dash): `password X` anywhere in a word (the old
+# rule had no boundary); the other words only at a word start, after optional `xx_` / `xx-` / `xx.` segments (DB_PASS, client_secret,
+# x-auth-token) or a camelCase head (clientSecret, myApiKey: a lowercase run followed by an uppercase letter, case-sensitive)
+_SPACE_KEYS = ("(?:" + _alt(BOUNDARYLESS_KEY_WORDS) + r"|(?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_.-]|(?-i:[a-z0-9]+(?=[A-Z])))*"
+               + _alt(SPACE_KEY_WORDS) + ")")
 CRED_SHAPES = (
     ("pem_private_key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
     ("url_userinfo", r"(://[^/\s:@]*:)[^@\s]+(?=@)"),
     ("auth_scheme", r"((?:authorization|proxy-authorization)\s*[=:]\s*[\"']?\s*(?:basic|bearer|digest|token|negotiate)?\s*)[^\s\"',}]+"),
+    ("cookie_header", r"(\b(?:set-)?cookie\s*:\s*)[^\r\n]+"),           # the whole header value (every cookie of the line)
     ("scheme_value", r"(\b(?:basic|digest|negotiate)\s+)[A-Za-z0-9._~+/=-]{4,}"),
     ("bearer_value", r"(bearer\s+[\"']?)" + _VAL),
-    ("key_space_value", r"(" + _SPACE_KEYS + r"\s+[\"']?)(?![=:])" + _VAL),     # `secret = x` is key_assign's: `=` is never the value
+    ("key_space_value", r"(" + _SPACE_KEYS + r"(?:\s+(?:is|was))?\s+[\"']?)(?![=:])" + _VAL),     # `secret = x` is key_assign's
     ("identified_by", r"(\bidentified\s+by\s+[\"']?)" + _VAL),
+    ("xml_key_element", r"(<[A-Za-z0-9_.:-]*" + _KEYS + r">)[^<\r\n]+"),
     ("key_assign", r"([A-Za-z0-9_.-]*" + _KEYS + r"[\"']?\s*[=:]\s*[\"']?)" + _VAL),
-    ("key_flag_value", r"((?<![A-Za-z0-9])--?[A-Za-z0-9_-]*" + _KEYS + r"\s+)(?!-)[^\s\"',}]+"),
+    ("key_flag_value", r"((?<![A-Za-z0-9])--?[A-Za-z0-9_-]*" + _KEYS + r"\s+[\"']?)(?:(?<=[\"'])[^\"'\r\n]+|(?!-)[^\s\"',}]+)"),
+    ("userinfo_bare", r"((?<![\w/:.@%+-])[A-Za-z0-9._%+-]+:)[^@\s/]+(?=@)"),     # scheme-less `user:V@host` (no `/` in V: paths)
     ("short_p_attached", r"((?<!\S)-p)(?=[^\s-])\S+"),
     ("known_token", r"\b(?:sk-|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[a-z]-|AIza)[A-Za-z0-9_-]{16,}"),
     ("aws_key_id", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),

@@ -111,6 +111,22 @@ REVIEWER_MUTANTS = {
     "RM12_fence_needle_branch_only": [(F, 'p = os.path.realpath(os.path.abspath(str(p)))\n    for d in _DIRS + _needles():',
                                        'p = os.path.realpath(os.path.abspath(str(p)))\n    for d in [_DIRS[0]] + _needles():')],
 }
+# Reviewer-authored mutants of round 3 (§11.4.194(6)(d)) that SURVIVED round 3, adopted VERBATIM (lines copied byte for byte
+# from rn_apply.py, sha256 41d9c4f8eb9b7d0d5c130f2e0f50abfd7e968486b320a1f637c3675bcdd446ad); same (target, old, new) format.
+REVIEWER_MUTANTS_R3 = {
+ "RN3_quoted_value_stops_at_space": [(D, '_VAL = r"(?:(?<=\\")[^\\"\\r\\n]+|', '_VAL = r"(?:(?<=\\")[^\\"\\r\\n ]+|')],
+ "RN4_url_userinfo_slash_reverted": [(D, '("url_userinfo", r"(://[^/\\s:@]*:)[^@\\s]+(?=@)")', '("url_userinfo", r"(://[^/\\s:@]*:)[^@\\s/]+(?=@)")')],
+ "RN6_hosts_default_path": [(D, 'def hosts_file_names(host, path="/etc/hosts")', 'def hosts_file_names(host, path="/etc/hostsZZ")')],
+ "RN9_python_only_pythonpath": [(D, 'out += [k for k in environ if k.startswith("PYTHON")]', 'out += [k for k in environ if k == "PYTHONPATH"]')],
+ "RN10_bearer_quote_dropped": [(D, '("bearer_value", r"(bearer\\s+[\\"\']?)" + _VAL)', '("bearer_value", r"(bearer\\s+)" + _VAL)')],
+ "RN14_fence_any_v4mapped_loopback": [(F, 'bool(getattr(ip, "ipv4_mapped", None) and ip.ipv4_mapped.is_loopback)', 'bool(getattr(ip, "ipv4_mapped", None))')],
+ "RN17_fence_unparseable_cmd_unchecked": [(F, '    except ValueError:\n        return cmd.split()', '    except ValueError:\n        return []')],
+ "RN18_fence_wrapper_nohup_dropped": [(F, '"nohup", ', '')],
+ "RN19_fence_shell_zsh_dropped": [(F, '"zsh", ', '')],
+ "RN27_fence_state_dir_itself_allowed": [(F, '        if p == d or p.startswith(d.rstrip("/") + "/"):', '        if p.startswith(d.rstrip("/") + "/"):')],
+ "RN28_fence_sudo_dropped": [(F, '"sudo",', '')],
+ "RN31_identified_by_single_space": [(D, '(\\bidentified\\s+by\\s+', '(\\bidentified by\\s+')],
+}
 # Round 3 (own): one mutant per fence branch the reviewer set does not already remove (G5 positive controls must kill each).
 FENCE_MUTANTS = {
     "FN_open_off": [(F, 'if event in ("open", "os.listdir", "os.scandir") and args', 'if event in ("os.listdir", "os.scandir") and args')],
@@ -126,7 +142,7 @@ FENCE_MUTANTS = {
                                         'if False:\n            next(it, None)\n        elif')],
     "FN_shell_c_cluster_missed": [(F, 'and "c" in a[1:] for a in', 'and a == "-c" for a in')],
     "FN_wrapper_timeout_dropped": [(F, '"env", "timeout", "nice"', '"env", "nice"')],
-    "FN_system_off": [(F, 'elif event == "os.system" and args and any(forbidden_prog(w) for w in _words(args[0])):', 'elif False:')],
+    "FN_system_off": [(F, 'elif event == "os.system" and args and _words_forbidden(_words(args[0])):', 'elif False:')],
     "FN_gethostby_off": [(F, 'elif event in ("socket.gethostbyname", "socket.gethostbyaddr") and args and not _loopback(args[0]):', 'elif False:')],
     "FN_getnameinfo_off": [(F, 'elif event == "socket.getnameinfo" and args and not _loopback(_addr_host(args[0])):', 'elif False:')],
     "FN_sendto_off": [(F, 'elif event in ("socket.sendto", "socket.sendmsg") and len(args) >= 2', 'elif False and len(args) >= 2')],
@@ -138,8 +154,38 @@ FENCE_MUTANTS = {
                                              '_PREFIX_NAMES += []')],
     "FN_progs_pi_dropped": [(F, '_PROGS = ("opencode", "pi")', '_PROGS = ("opencode",)')],
 }
-SHAPES = ("pem_private_key", "url_userinfo", "auth_scheme", "scheme_value", "bearer_value", "key_space_value", "identified_by",
-          "key_assign", "key_flag_value", "short_p_attached", "known_token", "aws_key_id", "jwt", "long_token")
+# Round 4 (own, structural): one mutant per new table member / mechanism (credential key words, camelCase head, `is`/`was`,
+# quoted flag values, scheme-less userinfo, XML element, launchers). Each must be killed by the table-generated controls.
+R4_MUTANTS = {
+    'R4_key_word_passphrase_dropped': [(D, '"passphrase", "pass"', '"pass"')],
+    'R4_space_word_token_excluded': [(D, 'SPACE_KEY_WORDS = tuple(w for w in KEY_WORDS if w not in SPACE_KEY_EXCLUDED)', 'SPACE_KEY_WORDS = tuple(w for w in KEY_WORDS if w not in SPACE_KEY_EXCLUDED and w != "token")')],
+    'R4_space_exclusion_ignored': [(D, 'SPACE_KEY_WORDS = tuple(w for w in KEY_WORDS if w not in SPACE_KEY_EXCLUDED)', 'SPACE_KEY_WORDS = KEY_WORDS')],
+    'R4_camel_head_off': [(D, '|(?-i:[a-z0-9]+(?=[A-Z]))', '')],
+    'R4_camel_case_insensitive': [(D, '(?-i:[a-z0-9]+(?=[A-Z]))', '(?:[a-z0-9]+(?=[A-Z]))')],
+    'R4_is_was_off': [(D, '(?:\\s+(?:is|was))?', '')],
+    'R4_flag_quoted_value_off': [(D, '\\s+[\\"\']?)(?:(?<=[\\"\'])[^\\"\'\\r\\n]+|(?!-)[^\\s\\"\',}]+)")', '\\s+)(?!-)[^\\s\\"\',}]+")')],
+    'R4_userinfo_bare_slash_admitted': [(D, '[A-Za-z0-9._%+-]+:)[^@\\s/]+(?=@)', '[A-Za-z0-9._%+-]+:)[^@\\s]+(?=@)')],
+    'R4_xml_suffix_admitted': [(D, '_KEYS + r">)[^<\\r\\n]+")', '_KEYS + r"[A-Za-z]*>)[^<\\r\\n]+")')],
+    'R4_boundaryless_scope_widened': [(D, 'BOUNDARYLESS_KEY_WORDS = ("password", "passwd")', 'BOUNDARYLESS_KEY_WORDS = ("password", "passwd", "secret")')],
+    'R4_launcher_not_wired': [(F, '    return _launcher_forbidden(prog, rest)', '    return False')],
+    'R4_words_launchers_off': [(F, ' or any(_launcher_forbidden(w, words[i + 1:]) for i, w in enumerate(words))', '')],
+    'R4_code_opt_e_dropped': [(F, '"-c", "-e", ', '"-c", ')],
+    'R4_pkg_opencode_ai_dropped': [(F, '"opencode-ai", "pi"', '"pi"')],
+    'R4_pkg_claude_prefix_off': [(F, ' or n.startswith("claude")', '')],
+    'R4_pkg_module_spelling_off': [(F, '.lower().replace("_", "-")', '.lower()')],
+    'R4_pkg_opt_off': [(F, 'if pkg and (a in _PKG_OPTS or a.startswith("--package=")):', 'if False:')],
+    'R4_pkg_opt_eq_form_off': [(F, ' or a.startswith("--package=")):', '):')],
+    'R4_pkg_scope_not_stripped': [(F, '    if n.startswith("@") and "/" in n:\n        n = n.split("/", 1)[1]\n', '')],
+    'R4_python_versioned_off': [(F, 'bool(re.fullmatch(r"python[0-9]+(?:\\.[0-9]+)*", base))', 'False')],
+    'R4_module_opt_off': [(F, '        elif a == "-m" and script:', '        elif False:')],
+    'R4_subcmd_off': [(F, '        elif first and a in subs:', '        elif False:')],
+    'R4_script_path_unchecked': [(F, '            return forbidden_prog(a)                      # the script', '            return False                      # the script')],
+    'R4_pkg_only_first_positional': [(F, '        elif pkg:\n            if _pkg_forbidden(a):\n                return True\n', '        elif pkg:\n            return _pkg_forbidden(a)\n')],
+    'R4_code_tokens_not_pkg': [(F, 'forbidden_prog(t) or _pkg_forbidden(t) for t in', 'forbidden_prog(t) for t in')],
+}
+SHAPES = ("pem_private_key", "url_userinfo", "auth_scheme", "cookie_header", "scheme_value", "bearer_value", "key_space_value",
+          "identified_by", "xml_key_element", "key_assign", "key_flag_value", "userinfo_bare", "short_p_attached", "known_token",
+          "aws_key_id", "jwt", "long_token")
 
 
 def shape_mutants(src: str) -> list:
@@ -154,14 +200,17 @@ def shape_mutants(src: str) -> list:
 def run_units(drv: pathlib.Path, fence: pathlib.Path, work: pathlib.Path) -> int:
     env = {k: v for k, v in os.environ.items() if not k.startswith("OC_")}
     env.update(OCM_DRV=str(drv), OCM_FENCE=str(fence), TMPDIR=str(work))
-    return subprocess.run([sys.executable, "-I", str(UNITS)], env=env, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL, timeout=900).returncode
+    try:
+        return subprocess.run([sys.executable, "-I", str(UNITS)], env=env, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=900).returncode
+    except subprocess.TimeoutExpired:
+        return -9  # a unit run that never ends is a failed run (the mutant is reported KILLED, timeout noted below)
 
 
 def all_mutants(src: str) -> list:
     """Every mutant as (name, [(target, old, new), ...])."""
     out = [(n, [(D, o, w)]) for n, o, w in MUTANTS + shape_mutants(src)]
-    return out + list(REVIEWER_MUTANTS.items()) + list(FENCE_MUTANTS.items())
+    return out + list(REVIEWER_MUTANTS.items()) + list(REVIEWER_MUTANTS_R3.items()) + list(FENCE_MUTANTS.items()) + list(R4_MUTANTS.items())
 
 
 def main() -> int:
@@ -186,7 +235,7 @@ def main() -> int:
             m.write_text(cur[D]); mf.write_text(cur[F])
             rc = run_units(m, mf, work)
             if rc != 0:
-                killed += 1; print(f"KILLED {name}")
+                killed += 1; print(f"KILLED {name}" + (" (unit run timed out)" if rc == -9 else ""))
             else:
                 survived += 1; print(f"SURVIVED {name}")
         print(f"killed={killed} survived={survived} anchor_errors={errors}")
