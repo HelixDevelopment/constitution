@@ -48,7 +48,7 @@ Exit: 4 refused (unknown id / N_ITER<3 / non-numeric or out-of-range knob / empt
 Read-only on the host opencode config.
 """
 from __future__ import annotations
-import datetime, hashlib, http.client, json, math, os, pathlib, pwd, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import datetime, hashlib, http.client, json, math, os, pathlib, pwd, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(os.environ.get("OC_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 
@@ -127,60 +127,7 @@ EXT_FIXTURE = pathlib.Path(os.environ.get("OC_EXT_FIXTURE") or ROOT / "tests/ext
 PROC = pathlib.Path(os.environ.get("OC_PROC_ROOT") or "/proc")
 REAL_PROC = pathlib.Path("/proc")
 CWD = None                # set by main() to a private, freshly created directory (make_private_cwd); never a shared dir
-ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-# F4: ONE credential-shape table. clean() redacts every match; has_credential() (the MCP command-line detector) is True when
-# ANY shape matches. Both read this table, so nothing the detector flags can pass clean() unredacted (and vice versa).
-# Each entry: (name, regex). Group 1, when present, is the kept prefix; the rest of the match is replaced.
-# G1 (round 3): every rule of the previous redactor (5e4c41c2 / 3b639a65: `password\s+\S+`, `bearer\s+\S+`,
-# `(api-key|token|secret|authorization)[=:]\S+`, URL userinfo, sk-/ghp_/xox and 40-char tokens) is a SUBSET of a row here; the units
-# check it with that redactor embedded verbatim (characterization corpus, §11.4.243).
-# Round 4 (structural): that corpus is generated PER OLD RULE with a pinned count per rule (URL userinfo and the token rules
-# included), and every row of this table has cases generated per value form (bare, quoted with a space, repeated whitespace)
-# and near-miss negatives; the units pin this table's row names and KEY_WORDS, so a new row or word needs new cases.
-# H6 (round 4): the credential KEY WORDS are one literal table; every key regex below is BUILT from it and the units generate their
-# cases from it (one positive per word and value form, one near-miss negative per word), so a word added here is covered by
-# construction. SPACE_KEY_EXCLUDED: words that are NOT redacted in the `word value` form (each with its reason).
-KEY_WORDS = ("password", "passwd", "passphrase", "pass", "pwd", "secret", "token", "apikey", "api_key", "api-key", "accesskey",
-             "access_key", "access-key", "privatekey", "private_key", "private-key", "credential", "credentials", "auth", "authorization")
-BOUNDARYLESS_KEY_WORDS = ("password", "passwd")      # matched anywhere in a word (`mypassword X`), the old `password\s+\S+` rule
-SPACE_KEY_EXCLUDED = {"auth": "too common as a prose word before a non-secret (`auth failed`, `auth required`); `--auth V`, `auth=V`, "
-                              "`<auth>V</auth>` and `x-auth-token V` are still redacted"}
-SPACE_KEY_WORDS = tuple(w for w in KEY_WORDS if w not in SPACE_KEY_EXCLUDED)
-
-
-def _alt(words) -> str:
-    return "(?:" + "|".join(re.escape(w) for w in sorted(set(words), key=len, reverse=True)) + ")"
-
-
-_KEYS = _alt(KEY_WORDS)
-# the value after a kept prefix: up to the closing quote when the prefix ended with a quote, else every non-space character
-# (the old `\S+`, so a value holding `,` `}` `'` is removed whole)
-_VAL = r"(?:(?<=\")[^\"\r\n]+|(?<=')[^'\r\n]+|[^\s\"']\S*)"
-# key word, whitespace (and an optional `is` / `was`), value (no `=`/`:`, no leading dash): `password X` anywhere in a word (the old
-# rule had no boundary); the other words only at a word start, after optional `xx_` / `xx-` / `xx.` segments (DB_PASS, client_secret,
-# x-auth-token) or a camelCase head (clientSecret, myApiKey: a lowercase run followed by an uppercase letter, case-sensitive)
-_SPACE_KEYS = ("(?:" + _alt(BOUNDARYLESS_KEY_WORDS) + r"|(?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_.-]|(?-i:[a-z0-9]+(?=[A-Z])))*"
-               + _alt(SPACE_KEY_WORDS) + ")")
-CRED_SHAPES = (
-    ("pem_private_key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
-    ("url_userinfo", r"(://[^/\s:@]*:)[^@\s]+(?=@)"),
-    ("auth_scheme", r"((?:authorization|proxy-authorization)\s*[=:]\s*[\"']?\s*(?:basic|bearer|digest|token|negotiate)?\s*)[^\s\"',}]+"),
-    ("cookie_header", r"(\b(?:set-)?cookie\s*:\s*)[^\r\n]+"),           # the whole header value (every cookie of the line)
-    ("scheme_value", r"(\b(?:basic|digest|negotiate)\s+)[A-Za-z0-9._~+/=-]{4,}"),
-    ("bearer_value", r"(bearer\s+[\"']?)" + _VAL),
-    ("key_space_value", r"(" + _SPACE_KEYS + r"(?:\s+(?:is|was))?\s+[\"']?)(?![=:])" + _VAL),     # `secret = x` is key_assign's
-    ("identified_by", r"(\bidentified\s+by\s+[\"']?)" + _VAL),
-    ("xml_key_element", r"(<[A-Za-z0-9_.:-]*" + _KEYS + r">)[^<\r\n]+"),
-    ("key_assign", r"([A-Za-z0-9_.-]*" + _KEYS + r"[\"']?\s*[=:]\s*[\"']?)" + _VAL),
-    ("key_flag_value", r"((?<![A-Za-z0-9])--?[A-Za-z0-9_-]*" + _KEYS + r"\s+[\"']?)(?:(?<=[\"'])[^\"'\r\n]+|(?!-)[^\s\"',}]+)"),
-    ("userinfo_bare", r"((?<![\w/:.@%+-])[A-Za-z0-9._%+-]+:)[^@\s/]+(?=@)"),     # scheme-less `user:V@host` (no `/` in V: paths)
-    ("short_p_attached", r"((?<!\S)-p)(?=[^\s-])\S+"),
-    ("known_token", r"\b(?:sk-|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[a-z]-|AIza)[A-Za-z0-9_-]{16,}"),
-    ("aws_key_id", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
-    ("jwt", r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
-    ("long_token", r"\b[A-Za-z0-9_-]{40,}\b"),
-)
-CRED_RES = tuple((n, re.compile(p, re.I)) for n, p in CRED_SHAPES)
+# (credential redactor: see the block after the constants below)
 PASS, FAIL, BLOCKED, SKIP, BLIND = "PASS", "FAIL", "BLOCKED_QUOTA", "SKIP", "BLIND"
 EXTRA: dict = {}
 RAW: list = []          # per-iteration full raw text (outside the hash)
@@ -197,20 +144,410 @@ FORCE_NEG = os.environ.get("OC_T10_FORCE_NEG_ENABLE", "") not in ("", "0")
 FORCE_NEEDLE_FAIL = os.environ.get("OC_FORCE_NEEDLE_FAIL", "")
 
 
-def _redact_one(rx, s):
-    return rx.sub(lambda m: (m.group(1) if rx.groups >= 1 and m.group(1) is not None else "") + "[REDACTED]", s)
+# ---- credential redactor (round 5, structural: a LINEAR scanner over one normalized text, not a regex tower) ----
+# normalize(s): the text clean() returns (the KEEP view; round 5: a two-byte ESC form is read BOTH ways, see _views()). Removed: every terminal escape sequence (CSI with any parameter
+# bytes incl. `?`, OSC, DCS/SOS/PM/APC strings, two-byte ESC forms, 8-bit CSI, a truncated sequence), every other C0/C1 control
+# except TAB/LF/CR, every Unicode FORMAT character (zero-width space/joiners, BOM ...); then NFKC (fullwidth `：` `＝` become `:` `=`).
+# redaction_spans(text) -> sorted [(start, end, shape)]; clean() replaces the union of spans with [REDACTED] and repeats until the
+# text is stable (bounded); has_credential(s) is "the KEEP or the EAT view has a span" (_dual_spans). So has_credential(clean(s)) is
+# False BY CONSTRUCTION (a value already equal to [REDACTED] is never a span), and the units check it over a generated corpus.
+# LINEAR TIME: every regex below is a single character-class run, a literal-led pattern whose repeat cannot overlap itself, or a
+# lookbehind-anchored start; keys are found by scanning identifiers ONCE and classifying them in Python; every value scan resumes
+# AFTER the value, so each character is read a bounded number of times (the units time generated adversarial inputs at N and 4N).
+# KEY GRAMMAR: KEY [closing quote] [ws] [is|was] [ws] [OPERATOR] [ws] VALUE, where OPERATOR is the WHOLE run of `= : ! < > ~` and
+# `->` (`=>`, `:=`, `==`, `!=`, `->`, `is:` ...) and VALUE is a quoted string up to its UNESCAPED closing quote (backslash escapes
+# skipped, ends at a newline) or the whole non-space run. A KEY is an identifier ([A-Za-z0-9_.-]+, trailing `.`/`-` trimmed) that is
+#   - a key in the ASSIGNMENT form (an operator follows) when a key word is one of its SEGMENTS (split on `_ . -` and on camelCase /
+#     PascalCase / acronym boundaries; adjacent segments joined, so `API-KEY` and `apiKey` are `apikey`), or it ENDS with a key word
+#     (the previous `[A-Za-z0-9_.-]*KEY` rule: `mytoken=`, `bypass=` - over-redaction kept on purpose), or ends with a BOUNDARYLESS word;
+#   - a key in the SPACE form (`password V`, no operator) when a SPACE key word is one of its segments, it ends with a BOUNDARYLESS
+#     word (`mypassword V`, `myBearer V`), or it is a FLAG (`--x`, `-x`) that is an assignment key.
+# DESIGN CHOICE (recorded): a key word anywhere as a segment makes the identifier a key, so `PASSWORD_FILE=/p`, `token_count=5`,
+# `--password-file /p` lose their value in evidence (over-redaction, never a leak); `max_tokens=100` (plural segment) does not.
+KEY_WORDS = ("password", "passwd", "passphrase", "pass", "pwd", "secret", "token", "apikey", "api_key", "api-key", "accesskey",
+             "access_key", "access-key", "privatekey", "private_key", "private-key", "credential", "credentials", "auth", "authorization")
+BOUNDARYLESS_KEY_WORDS = ("password", "passwd", "bearer")      # also matched at the END of any identifier (`mypassword`, `myBearer`)
+SPACE_KEY_EXCLUDED = {"auth": "too common as a prose word before a non-secret (`auth failed`, `auth required`); `--auth V`, `auth=V`, "
+                              "`<auth>V</auth>` and `x-auth-token V` are still redacted"}
+SPACE_KEY_WORDS = tuple(w for w in KEY_WORDS if w not in SPACE_KEY_EXCLUDED)
+SCHEME_WORDS = ("basic", "bearer", "digest", "token", "negotiate")   # an auth scheme value: the credential is the NEXT run
+SCHEME_VALUE_WORDS = ("basic", "digest", "negotiate")                 # `Basic V` standing alone (no key before it)
+TOKEN_PREFIXES = ("sk-", "ghp_", "gho_", "ghs_", "ghu_", "github_pat_", "glpat-", "aiza")   # plus xox[a-z]- (Slack)
+AWS_PREFIXES = ("akia", "asia")
+REDACT_BOUNDS = {"known_token_min": 16, "jwt_segment_min": 8, "scheme_value_min": 4, "long_token_min": 40, "aws_tail": 16}
+SHAPES = ("pem_private_key", "url_userinfo", "userinfo_bare", "cookie_header", "auth_scheme", "scheme_value", "identified_by",
+          "xml_key_element", "key_assign", "key_space_value", "key_flag_value", "bearer_value", "sshpass_p", "short_p_attached",
+          "known_token", "aws_key_id", "jwt", "long_token")
+REDACTED = "[REDACTED]"
+ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]?|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~]?)|\x9b[0-?]*[ -/]*[@-~]?")
+_CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+_IDENT = re.compile(r"[A-Za-z0-9_.\-]+")
+_TOKRUN = re.compile(r"[A-Za-z0-9_.\-]+")
+_NONWS = re.compile(r"\S+")
+_PEM = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.I)
+_SHORT_P = re.compile(r"(?<!\S)-p(?=[^\s-])\S+")
+_URL = re.compile(r"://")
+_WS = frozenset(" \t\r\n\f\v")
+_OPS = frozenset("=:!<>~")
+_QUOTES = frozenset("\"'`")
+_UCHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-")     # user part of `user:V@host`
+_UBLOCK = _UCHARS | frozenset("_/:@")                                                         # a user cannot start after these
+_SVCHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~+/=-")  # `Basic V` value characters
 
 
-def clean(s: str) -> str:
-    s = ANSI.sub("", s)
-    for _, rx in CRED_RES:
-        s = _redact_one(rx, s)
+def _wnorm(w: str) -> str:
+    return "".join(c for c in w.lower() if c.isalnum())
+
+
+_ALL_W = frozenset(map(_wnorm, KEY_WORDS + BOUNDARYLESS_KEY_WORDS))
+_SPACE_W = frozenset(map(_wnorm, SPACE_KEY_WORDS + BOUNDARYLESS_KEY_WORDS))
+_END_W = tuple(w.lower() for w in KEY_WORDS + BOUNDARYLESS_KEY_WORDS)
+
+
+_MARK = "\ue000"   # private-use: survives Cf removal, _CTRL and NFKC unchanged; any literal one in the input is dropped first
+
+
+def _esc_sub(m):
+    """A two-byte (or intermediate-led) ESC form `ESC [ -/]* F`: keep a MARK + F so both views below can be derived; else remove."""
+    g = m.group()
+    return _MARK + g[-1] if g[:1] == "\x1b" and len(g) >= 2 and g[1] not in "[]PX^_" and "0" <= g[-1] <= "~" else ""
+
+
+def _marked(s) -> str:
+    s = _CTRL.sub("", ANSI.sub(_esc_sub, str(s).replace(_MARK, "")))
+    if not s.isascii():
+        s = _CTRL.sub("", unicodedata.normalize("NFKC", "".join(c for c in s if unicodedata.category(c) != "Cf")))
     return s
 
 
+def _views(m: str):
+    """(keep, eat, keep_index_of_eat): KEEP drops each MARK (the final byte of a two-byte ESC form stays: `pass ESC w ord` reads
+    `password`), EAT drops MARK + the final byte (what a terminal shows: `password ESC 7 =` reads `password=`). Neither view alone is
+    safe, so the scanner reads BOTH and maps EAT positions onto KEEP, the text clean() returns. Both are deletions of one string: O(n)."""
+    if _MARK not in m:
+        return m, m, None
+    keep, eat, idx, i, n = [], [], [], 0, len(m)
+    while i < n:
+        c = m[i]
+        if c == _MARK:
+            if i + 1 < n and m[i + 1] != _MARK:
+                keep.append(m[i + 1]); i += 2
+            else:
+                i += 1
+            continue
+        idx.append(len(keep)); eat.append(c); keep.append(c); i += 1
+    idx.append(len(keep))
+    return "".join(keep), "".join(eat), idx
+
+
+def normalize(s) -> str:
+    """The KEEP view (see _views): the text clean() returns."""
+    return _views(_marked(s))[0]
+
+
+def _dual_spans(s):
+    """(keep_text, spans over keep_text): the union of the KEEP-view spans and the EAT-view spans mapped onto KEEP."""
+    keep, eat, idx = _views(_marked(s))
+    sp = redaction_spans(keep)
+    if idx is not None:
+        sp = sorted(sp + [(idx[a], idx[b - 1] + 1, sh) for a, b, sh in redaction_spans(eat)])
+        sp = [x for x in sp if keep[x[0]:x[1]] != REDACTED]
+    return keep, sp
+
+
+def _segments(ident: str) -> list:
+    """Lower-case segments: split on non-alphanumerics, lower->Upper, digit->Upper and acronym->Word (APIKey: api, key)."""
+    segs, cur, n = [], "", len(ident)
+    for i, c in enumerate(ident):
+        if not c.isalnum():
+            if cur:
+                segs.append(cur); cur = ""
+            continue
+        if cur and c.isupper() and (not cur[-1].isupper() or (i + 1 < n and ident[i + 1].islower())):
+            segs.append(cur); cur = ""
+        cur += c
+    if cur:
+        segs.append(cur)
+    return [x.lower() for x in segs]
+
+
+def _seg_key(segs, words) -> bool:
+    for i in range(len(segs)):
+        acc = ""
+        for j in range(i, min(len(segs), i + 3)):
+            acc += segs[j]
+            if acc in words:
+                return True
+    return False
+
+
+def key_kind(ident: str):
+    """(assignment_key, space_key) for an identifier (see the KEY GRAMMAR above)."""
+    low, segs = ident.lower(), _segments(ident)
+    tail = low.endswith(BOUNDARYLESS_KEY_WORDS)
+    assign = tail or low.endswith(_END_W) or _seg_key(segs, _ALL_W)
+    space = tail or (ident.startswith("-") and assign) or _seg_key(segs, _SPACE_W)
+    return assign, space
+
+
+def _skip_ws(t, i, n):
+    while i < n and t[i] in _WS:
+        i += 1
+    return i
+
+
+def _value(t, j, n):
+    """(start, end) of the value at j: a quoted string up to its unescaped closing quote (or the line end), else the non-space run."""
+    if j >= n or t[j] in _WS:
+        return None
+    if t[j] in _QUOTES:
+        q, k = t[j], j + 1
+        while k < n and t[k] != q and t[k] not in "\r\n":
+            k += 2 if t[k] == "\\" and k + 1 < n and t[k + 1] not in "\r\n" else 1
+        return (j + 1, min(k, n)) if k > j + 1 else None
+    k = j
+    while k < n and t[k] not in _WS:
+        k += 1
+    return j, k
+
+
+def _scheme_next(t, ve, n):
+    """After a scheme word ending at ve: the next non-space run on the same line (the credential), else None."""
+    k = ve
+    while k < n and t[k] in " \t":
+        k += 1
+    if k == ve or k >= n or t[k] in _WS:
+        return None
+    e = k
+    while e < n and t[e] not in _WS:
+        e += 1
+    return k, e
+
+
+def _key_spans(t, out):
+    n, pos, ssh_done = len(t), 0, -1
+    while True:
+        m = _IDENT.search(t, pos)
+        if not m:
+            return
+        ks, ident = m.start(), m.group().rstrip(".-") or m.group()
+        e = ks + len(ident)
+        pos = m.end()
+        low = ident.lower()
+        if low == "identified":                                              # IDENTIFIED BY V (SQL)
+            j = _skip_ws(t, e, n)
+            if j > e and t[j:j + 2].lower() == "by" and (j + 2 >= n or t[j + 2] in _WS):
+                k = _skip_ws(t, j + 2, n)
+                v = _value(t, k, n) if k > j + 2 else None
+                if v:
+                    out.append((*v, "identified_by")); pos = max(pos, v[1])
+            continue
+        if low in SCHEME_VALUE_WORDS:                                        # Basic V / Digest V / Negotiate V
+            j = e
+            while j < n and t[j] in " \t":
+                j += 1
+            k = j
+            while k < n and t[k] in _SVCHARS:
+                k += 1
+            if j > e and k - j >= REDACT_BOUNDS["scheme_value_min"]:
+                out.append((j, k, "scheme_value")); pos = max(pos, k)
+            continue
+        if low == "sshpass" and ks > ssh_done:                               # sshpass ... -p V (on the same line)
+            le = t.find("\n", e)
+            le = n if le < 0 else le
+            mm = re.search(r"(?<!\S)-p[ \t]+(?=\S)", t[e:le])
+            if mm:
+                v = _value(t, e + mm.end(), n)
+                if v:
+                    out.append((*v, "sshpass_p"))
+            ssh_done = le
+            continue
+        if t[max(0, ks - 2):ks] == "</":                                    # a closing tag `</token>` names no value
+            continue
+        assign, space = key_kind(ident)
+        segs = _segments(ident)
+        if segs and segs[-1] == "cookie":                                    # Cookie: / Set-Cookie: the whole header value
+            j = _skip_ws(t, e, n)
+            if j < n and t[j] in ":=":
+                k = _skip_ws(t, j + 1, n)
+                le = k
+                while le < n and t[le] not in "\r\n":
+                    le += 1
+                if le > k and t[k:le] != REDACTED:
+                    out.append((k, le, "cookie_header")); pos = max(pos, le)
+                continue
+        if not (assign or space):
+            continue
+        if ks > 0 and t[ks - 1] == "<" and e < n and t[e] == ">":            # <password>V</password>
+            k = e + 1
+            while k < n and t[k] not in "<\r\n":
+                k += 1
+            if k > e + 1 and t[e + 1:k] != REDACTED:
+                out.append((e + 1, k, "xml_key_element")); pos = max(pos, k)
+            continue
+        flag = ident.startswith("-")
+        shape = "bearer_value" if low.endswith("bearer") else ("key_flag_value" if flag else None)
+        i = e + 1 if e < n and t[e] in _QUOTES else e                         # a quoted key: "password": V
+        j = _skip_ws(t, i, n)
+        had_ws, conn = j > i, False
+        w = t[j:j + 3].lower()
+        if (w[:2] == "is" and (j + 2 >= n or t[j + 2] in _WS or t[j + 2] in _OPS)) or \
+                (w == "was" and (j + 3 >= n or t[j + 3] in _WS or t[j + 3] in _OPS)):
+            if had_ws:
+                conn = True
+                j = _skip_ws(t, j + (2 if w[:2] == "is" else 3), n)
+        k = j
+        while k < n and (t[k] in _OPS or (t[k] == "-" and k + 1 < n and t[k + 1] == ">")):
+            k += 2 if t[k] == "-" else 1
+        if k > j:                                                            # an operator: the assignment form
+            if not (assign or (conn and space)):
+                continue
+            j, form = _skip_ws(t, k, n), shape or "key_assign"
+        else:
+            if not ((had_ws or conn) and space):
+                continue
+            form = shape or "key_space_value"
+        v = _value(t, j, n)
+        if not v:
+            continue
+        if ("authorization" in low or low.endswith("auth")) and j == v[0] and t[v[0]:v[1]].lower() in SCHEME_WORDS:   # Authorization: Bearer V
+            nx = _scheme_next(t, v[1], n)
+            if nx:
+                v, form = nx, "auth_scheme"
+        if t[v[0]:v[1]] != REDACTED:
+            out.append((*v, form))
+        pos = max(pos, v[1])
+
+
+def _url_spans(t, out):
+    n, skip = len(t), -1
+    for m in _URL.finditer(t):
+        if m.start() < skip:
+            continue
+        a = e = m.end()
+        while e < n and t[e] not in _WS:
+            e += 1
+        skip = e
+        seg = t[a:e]
+        at = seg.rfind("@")
+        if at <= 0:
+            continue
+        colon, slash = seg.find(":", 0, at), seg.find("/", 0, at)
+        if colon < 0 or 0 <= slash < colon or colon + 1 >= at or seg[colon + 1:at] == REDACTED:
+            continue
+        if 0 <= slash and seg[colon + 1:slash].isdigit():                    # host:PORT/path@x: a port, not a password
+            continue
+        out.append((a + colon + 1, a + at, "url_userinfo"))
+
+
+def _userinfo_spans(t, out):
+    """Scheme-less `user:V@host`: V holds no `@`, `/` or space; the user starts where the previous character cannot extend it."""
+    for m in _NONWS.finditer(t):
+        r0, run = m.start(), m.group()
+        seg0 = 0
+        for p, c in enumerate(run):
+            if c not in "@/":
+                continue
+            if c == "@":
+                s = seg0
+                while s < p:
+                    prev = run[s - 1] if s > 0 else " "
+                    if run[s] in _UCHARS and prev not in _UBLOCK:
+                        k = s
+                        while k < p and run[k] in _UCHARS:
+                            k += 1
+                        if k < p and run[k] == ":" and k + 1 < p:
+                            if run[k + 1:p] != REDACTED:
+                                out.append((r0 + k + 1, r0 + p, "userinfo_bare"))
+                            break
+                        s = k if k > s else s + 1
+                    else:
+                        s += 1
+            seg0 = p + 1
+
+
+def _token_spans(t, out):
+    kmin, jmin, lmin, aws = (REDACT_BOUNDS[k] for k in ("known_token_min", "jwt_segment_min", "long_token_min", "aws_tail"))
+    for m in _TOKRUN.finditer(t):
+        base, pieces, off = m.start(), m.group().split("."), []
+        o = 0
+        for p in pieces:
+            off.append(o); o += len(p) + 1
+        for i, p in enumerate(pieces):
+            pl, b = p.lower(), base + off[i]
+            k = pl.find("eyj")                                               # jwt: eyJ<seg>.<seg>.<seg>
+            while k >= 0 and k > 0 and p[k - 1] != "-":
+                k = pl.find("eyj", k + 1)
+            if k >= 0 and len(p) - k - 3 >= jmin and i + 2 < len(pieces) and len(pieces[i + 1]) >= jmin and len(pieces[i + 2]) >= jmin:
+                out.append((b + k, base + off[i + 2] + len(pieces[i + 2]), "jwt"))
+            if len(p) >= lmin:                                               # long_token: the whole piece
+                out.append((b, b + len(p), "long_token")); continue
+            best = None
+            for pre in TOKEN_PREFIXES + ("xox",):
+                k = pl.find(pre)
+                while k >= 0:
+                    ln = len(pre)
+                    if pre == "xox":
+                        ln = 5 if k + 4 < len(p) and pl[k + 3].isalpha() and pl[k + 4] == "-" else 0
+                    if ln and (k == 0 or p[k - 1] == "-"):
+                        if len(p) - k - ln >= kmin:
+                            best = k if best is None else min(best, k)
+                        break
+                    k = pl.find(pre, k + 1)
+            if best is not None:
+                out.append((b + best, b + len(p), "known_token"))
+            for pre in AWS_PREFIXES:                                         # AKIA/ASIA + 16 alphanumerics, whole word
+                k = pl.find(pre)
+                while k >= 0:
+                    end = k + 4 + aws
+                    if (k == 0 or p[k - 1] == "-") and end <= len(p) and p[k + 4:end].isalnum() and p[k + 4:end].isascii() \
+                            and (end == len(p) or p[end] == "-"):
+                        out.append((b + k, b + end, "aws_key_id"))
+                    k = pl.find(pre, k + 1)
+
+
+def redaction_spans(t: str) -> list:
+    """[(start, end, shape)] over an ALREADY normalized text, sorted; overlapping spans are kept (clean() merges them)."""
+    out: list = []
+    for m in _PEM.finditer(t):
+        out.append((m.start(), m.end(), "pem_private_key"))
+    _url_spans(t, out)
+    _userinfo_spans(t, out)
+    _key_spans(t, out)
+    for m in _SHORT_P.finditer(t):
+        if t[m.start() + 2:m.end()] != REDACTED:
+            out.append((m.start() + 2, m.end(), "short_p_attached"))
+    _token_spans(t, out)
+    return sorted(x for x in out if x[1] > x[0] and t[x[0]:x[1]] != REDACTED)   # a value already redacted is no span
+
+
+def _apply(t, spans):
+    res, cur = [], 0
+    for a, b, _ in spans:
+        if b <= cur:
+            continue
+        if a >= cur:
+            res.append(t[cur:a]); res.append(REDACTED)
+        cur = b
+    res.append(t[cur:])
+    return "".join(res)
+
+
+def clean(s: str) -> str:
+    t, sp = _dual_spans(s)
+    if sp:
+        t = _apply(t, sp)
+    for _ in range(8):
+        sp = redaction_spans(t)
+        if not sp:
+            return t
+        t = _apply(t, sp)
+    return t
+
+
 def has_credential(s: str) -> bool:
-    """True when ANY shape of CRED_SHAPES matches (the same table clean() redacts)."""
-    return any(rx.search(s) for _, rx in CRED_RES)
+    """True when redaction_spans() finds anything (the SAME scanner clean() applies)."""
+    return bool(_dual_spans(s)[1])
 
 
 def sha_file(p) -> str:
@@ -468,7 +805,7 @@ def cwd_project_configs(work_dir) -> list:
 
 
 def cmdline_credential_servers(cfg: dict) -> list:
-    """Names (never values) of declared local MCP servers whose COMMAND LINE carries a credential shape from CRED_SHAPES:
+    """Names (never values) of declared local MCP servers whose COMMAND LINE carries a credential (the redaction scanner):
     visible in /proc/<pid>/cmdline while it runs. Environment-held secrets are not flagged."""
     out = []
     m = cfg.get("mcp", {}) if isinstance(cfg, dict) else {}

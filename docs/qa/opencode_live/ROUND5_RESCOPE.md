@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
 | Last modified | 2026-12-09 |
 | Status | hermetic legs pass on the stub binary (counts below); real-binary and live legs NOT RUN |
-| Base | revision 3 at vehicle tip 29a30619 (review round 3 NO-GO); revision 4 answers findings H1-H6 by generating the tests from the same tables the code reads |
+| Base | revision 4 at vehicle tip 104a4b8f (review round 4 NO-GO, R1-R6, F1-F6, P1-P3); revision 5 is the structural round: a linear scanner with a value grammar replaces the regex tower, the fence becomes default-deny with per-family parsing and file-mutation hooks, and every pinned table gets generated boundary controls |
 
 This note records what the reviews found, how each finding class was enumerated and replaced, what is still owed, and what
 is not claimed. Every number below was measured with the command named next to it, run from the repository root inside the
@@ -22,9 +22,9 @@ itself (§11.4.289).
 | suite | `bash tests/opencode_live/test_opencode_live_matrix.sh` | end-to-end driver runs on the stub binary, under the fence; runs the units too |
 | census | `python3 -I tests/opencode_live/ast_census.py [DRIVER]` | AST counts of spawn sites, cwd/env passing, knob reads, other spawn forms, `shell=True` |
 
-Revision 4 runs (units, mutants, suite) were made inside `bwrap --dev-bind / / --unshare-net`: no network (a control
-connect from inside the sandbox fails with `Network is unreachable`), HOME not changed, no tmpfs over the home directory and
-no canary binaries. They were NOT made in the reviewer's sandbox script (which sets HOME). The units and the mutants take the
+Revision 5 runs (units, mutants, suite, RED) were made inside `bwrap --dev-bind / / --unshare-net --tmpfs <passwd home>
+--tmpfs /tmp --clearenv` with only `PATH`, `LANG` and `TMPDIR` set: no network, the operator's real home is NOT visible (review
+round 4 noted that revision 4 ran with the real home mounted), and HOME is never set. Revision 4 runs used `--unshare-net` only. The units and the mutants take the
 driver and the fence from `OCM_DRV` and `OCM_FENCE` when set, so a mutant is always a COPY; the files in the tree are never
 edited by a mutant run.
 
@@ -36,41 +36,41 @@ edited by a mutant run.
 | B, protocol parsing | R5-I2, m5-1, m5-2, R8, R14, F5, G7 | Responses are parsed (JSON body, or SSE event by event until the id-1 response) with bounds on events, bytes and each line. Media types are compared exactly. A read timeout after the headers is a FAIL, not an unreachable endpoint. A session the probe opened is ended with DELETE. |
 | C, process lifetime | R5-I3, m5-6, F7, R1, R2, R3, R5, R7, R13, R18 | Every child carries a per-iteration token and runs in its own process group. After each iteration a canary carrying the token must be seen by the scan (positive control); then every token-carrying process of our uid is swept (TERM, then KILL), with the start time re-checked before each signal and never pid <= 1 or the driver. The startup sweep has the same control, and a failed startup sweep or a blind instrument makes every executed test BLIND (F7). |
 | D, suite hermeticity | m5-5, n5-4, n5-5, F1, F8, G5, G9 | Units and suite install an audit-hook fence (`tests/opencode_live/fixtures/fence.py`), in the Python process only. What it refuses and logs is stated exactly in the next section. Every refusal branch has a positive control in the units (a probe that must raise `PermissionError` and log one line of the right kind) and a mutant that removes it. Unreachable endpoints use a closed loopback port, never a name lookup (F8). Real-binary legs need `OCMT_REAL_BINARY=1` and were not run. |
-| credentials | F4, R16, G1 | One shape table (`CRED_SHAPES`, 17 rows) is used by both the detector (`has_credential`) and the redactor (`clean`). The key words are tables too (`KEY_WORDS`, `BOUNDARYLESS_KEY_WORDS`, `SPACE_KEY_EXCLUDED`), and `_KEYS` / `_SPACE_KEYS` are built from them. The units hold pinned copies of every table and check them equal to the code; the controls iterate the union of pin and code, so a dropped member keeps its controls and they fail. Per row the units generate cases in three value forms (bare, double-quoted with a space, single-quoted with a space) and per-row near misses; per key word one space-form positive and one near miss. Dropping any row is a mutant the units kill. Every rule of the previous redactor is a subset of the table: see the characterization corpus below. |
+| credentials | F4, R16, G1, H1, R1-R6, P2 | Revision 5 replaces the regex tower with ONE linear scanner (`redaction_spans`) over a normalized text, described in "Round 5" below. `has_credential(s)` and `clean(s)` use the same scanner, so `has_credential(clean(s))` is False by construction; the units check it over a generated corpus. The tables the scanner reads (`KEY_WORDS`, `BOUNDARYLESS_KEY_WORDS`, `SPACE_KEY_EXCLUDED`, `SCHEME_WORDS`, `SCHEME_VALUE_WORDS`, `TOKEN_PREFIXES`, `AWS_PREFIXES`, `REDACT_BOUNDS`, `SHAPES`) are pinned in the units, and every bound is tested on both sides. |
 
-## What the fence refuses, exactly (G9)
+## What the fence refuses, exactly (G9, revision 5)
 
 In the Python process that installed it, the fence refuses (raises `PermissionError`) and logs:
 
-- an `open`, `os.listdir` or `os.scandir` of a path whose resolved form lies under `~/.config/opencode`,
-  `~/.local/share/opencode`, `~/.cache/opencode`, `~/.local/state/opencode`, `~/.opencode` or `~/.pi`, or under the resolved
-  form of any of them (a state directory below a symlinked parent), or whose resolved form starts with `~/.claude` (the
-  named or the resolved home); `~` is the passwd home, never `$HOME`;
-- a process start through `subprocess.Popen`, `os.exec*` or `os.posix_spawn*` whose program resolves under `~/.opencode` or
-  is named `opencode`, `pi` or `claude*`; when the program is a known wrapper (`env`, `timeout`, `nice`, `sudo`, ... ) or a
-  shell given a command string (`sh -c`, `bash -lc`, `shell=True`), every word of every later argument is checked the same way
-  (an over-approximation); when a shell runs a script file, only the script path is checked, because the script's own
-  arguments are data (`bash constitution_ext.sh ... --agent opencode`, the OC-10 engine call, is allowed);
-- an `os.system` call any of whose shell words is such a program;
-- an interpreter launcher whose code or package names such a program: a script launcher (`node`, `nodejs`, `bun`, `deno`,
-  `python`, `python3`, `pythonN.M`) given a code option (`-c`, `-e`, `--eval`, `-p`, `--print`) whose code tokens name one,
-  given `-m` with such a module, or given such a script path as its first positional; a package launcher (`npx`, `bunx`,
-  `pnpx`) with such a package among its positionals (scope and `@version` stripped; `opencode`, `opencode-ai`, `pi`,
-  `pi-coding-agent`, `claude*`); a subcommand launcher (`bun x`, `npm exec`, `npm x`, `pnpm dlx`, `pnpm exec`,
-  `yarn dlx`) the same way. The rule applies directly, after a wrapper, in a shell command string and in `os.system`;
-- a `connect`, `connect_ex`, `sendto` or `sendmsg` of an IPv4 or IPv6 socket to an address that is not a loopback IP
-  literal (`127.0.0.0/8`, `::1`, `::ffff:127.x`) or the name `localhost`;
-- a `getaddrinfo`, `gethostbyname`, `gethostbyname_ex`, `gethostbyaddr` or `getnameinfo` of anything else; a NAME other than
-  `localhost` is refused, never matched as text (`127.evil.example` is refused).
+- every path-bearing file event in `_PATH_EVENTS` whose path resolves under `~/.config/opencode`, `~/.local/share/opencode`,
+  `~/.cache/opencode`, `~/.local/state/opencode`, `~/.opencode` or `~/.pi`, under the resolved form of any of them, or under
+  `~/.claude*`. `~` is the passwd home, never `$HOME`. The events are `open`, `os.listdir`, `os.scandir`, `os.walk`,
+  `glob.glob`, `os.chdir`, xattr reads and writes, and the round-4 F4 mutation class: `os.remove`, `os.rmdir`, `os.mkdir`,
+  `os.chmod`, `os.chown`, `os.utime`, `os.truncate`, `os.chflags`, `os.rename`, `os.link`, `os.symlink`, and shutil
+  copy/move/rmtree/archive. Both paths of a two-path event are checked;
+- a process start (`subprocess.Popen`, `os.exec*`, `os.posix_spawn*`, `os.system`), DEFAULT-DENY. The program is resolved through
+  `shutil.which` with the PATH the child will get (the `env` argument of Popen or exec, F5) and then through `realpath`. A program
+  named `opencode`, `pi` or `claude*`, or resolving under `~/.opencode`, is refused. For every other program, EVERY argument is
+  checked: the word itself, its `=` and `:` parts, its shell words and its name-like tokens, with `~` and `$HOME` read as the
+  passwd home. There is no wrapper list. So `bwrap`, `systemd-run`, `firejail`, `setpriv`, `prlimit`, `faketime`, `xvfb-run`,
+  `dbus-run-session`, `tmux`, `valgrind`, `chroot`, `catchsegv`, `busybox`, and any unknown or renamed wrapper are fully checked
+  (F3). Only four families are parsed, because their later arguments are data:
+  - a shell running a SCRIPT FILE: its option values and the script path are checked, and the script's arguments are data. A
+    single-dash cluster holding `c` switches to command mode, where every word is checked;
+  - `python*`: clusters, attached and `=` values, `-W`/`-X` values, and the code, module or script;
+  - `node`/`nodejs`/`deno`/`bun`: code options in every form, value options, the script, and deno subcommands;
+  - package managers (`npm`, `pnpm`, `yarn`, `bun`, `npx`, `bunx`, `pnpx`): a subcommand in `_PKG_INERT` (install, add, ls ...)
+    leaves its package names as data, and every other subcommand is checked in full (F1, F2);
+- network: unchanged from revision 4 (F6: no finding).
 
-It does NOT see (honest boundary): option VALUES of a launcher are not modelled per launcher (an option that takes a value can make a value look like a positional, or hide one), launchers outside the tables above, program names built at run time, the commands a shell reads from a script file or from stdin, a path opened relative to a
-directory descriptor (`dir_fd`; the audit event does not carry
-it), file access through a descriptor that is already open, native code and `ctypes`, and every process this one starts (a
-stub script, a shell): those run without the fence. A NAME passed to `connect` or `sendto` is resolved by the C socket layer
-before the audit event fires, so that lookup happens even though the call is then refused (`socket.create_connection` and
-`urllib` resolve through `getaddrinfo` first, which is refused). A `~/.claude*` entry that is itself a symlink is matched by
-its resolved target only when the target lies under `~/.claude*`. The re-entrancy guard is per thread. The external backstop
-for everything above is the review sandbox (no network, tmpfs home, canary binaries), not the fence.
+It does NOT see (honest boundary): a RENAMED COPY of the binary. A copy, as opposed to a symlink, has no name and no path that
+ties it to OpenCode, so `cp opencode /tmp/x; /tmp/x` is allowed; only content hashing could catch it, and that is not built.
+It also does not see: a program name built at run time inside launcher code; commands a shell reads from a script file or from
+stdin; file state read by `os.stat` or `os.access` (they raise no audit event); a path relative to a `dir_fd`; access through an
+already-open descriptor; native code and `ctypes`; and every process this one starts. A NAME passed to `connect` is resolved by
+the C layer before the event. Over-approximations, recorded on purpose: `busybox` is checked in full like any unknown program,
+and node value options are checked (`node --title opencode app.js` is refused). The external backstop remains the review
+sandbox.
 
 ## Enumeration instruments (D3)
 
@@ -125,41 +125,199 @@ rule leaves the value). The per-rule counts are pinned (77, 66, 220, 96, 30); ev
 | --- | --- | --- |
 | `OC_*` knobs that are set (empty included), the child's HOME and `XDG_*`, argv, project-config paths | dropped ambient names, driver-side inputs, `OPENCODE_*` names, servers with a credential on their command line | PATH: sha256 and entry count; TLS peer certificate: sha256 |
 
-## Mutants (this revision)
+## Round 5: the redactor grammar
 
-`unit_mutants.py` applies each mutant to a copy of the driver and/or the fence; every anchor must occur exactly once in its
-file, otherwise the run reports `ANCHOR_ERROR`. 139 mutants: the 99 of revision 3, three more shape rows (17 rows now), the
-reviewer's 12 round-3 mutants (RN3, 4, 6, 9, 10, 14, 17, 18, 19, 27, 28, 31) with their edits copied byte for byte from the
-reviewer's applier (diff checked identical), and 25 own round-4 mutants (key-word table, space-form exclusion, camel-case
-head, `is`/`was` form, quoted flag value, userinfo, xml element, launcher wiring, code options, package names, scope and
-version stripping, module spelling, package options, subcommands, script path, every positional). A unit run that does not
-finish within 900 s counts as failed and the mutant is reported `KILLED (unit run timed out)`; one mutant
-(`R4_camel_case_insensitive`, exponential backtracking) is killed that way. A unit check
-(`R4_space_keys_no_catastrophic_backtracking`) runs `clean()` and `has_credential()` on adversarial words in a child process
-with a 60 s bound, so this class is a named FAIL; the unit run still times out under that mutant because other checks call
-`clean()` in-process. The suite runs the units and has a check that the units exit 0, so a mutant the units kill also fails
-the suite.
+`normalize` and the views:
+- `normalize` removes every terminal escape sequence (CSI with any parameter bytes, OSC, DCS/SOS/PM/APC, 8-bit CSI, truncated
+  sequences), every other C0/C1 control except TAB/LF/CR, and every Unicode format character, then applies NFKC (fullwidth `：`
+  becomes `:`).
+- A TWO-BYTE escape (`ESC 7`, `ESC M`, `ESC ( B`) consumes its final byte on a terminal. Neither reading is safe on its own:
+  - read as a terminal reads it, `pass ESC w ord=V` becomes `passord=V`. This leak was found in this round while writing the
+    control-byte witnesses;
+  - read the other way, `password ESC 7 =V` becomes `password7=V`.
+  So the scanner reads BOTH views (`_views`, both are deletions of one marked string, linear), maps EAT-view spans onto the KEEP
+  view, and `clean()` returns the KEEP view. Over-retention, recorded: `ok ESC 7 fine` becomes `ok 7 fine`.
 
-Four of the own mutants first survived (`R4_pkg_claude_prefix_off`, `R4_module_opt_off`, `R4_pkg_only_first_positional`,
-`R4_code_tokens_not_pkg`): each control's input was already caught by a broader rule. Discriminating controls were added
-(inputs that `forbidden_prog` alone does not match, checked by a unit), and two real gaps found on the way were fixed RED
-first: `-m opencode_ai` was not matched (a Python module spelling; `_` is now read as `-`), and `--package=opencode-ai` was
-not matched while `-p` was matched only by accident through the code-option path (`_PKG_OPTS` is now its own table).
+The scanner (`redaction_spans`) is linear. It scans identifiers once, classifies each in Python, and resumes every value scan
+after the value. The grammar is:
+- KEY [closing quote] [ws] [`is`|`was`] [ws] [OPERATOR] [ws] VALUE.
+- OPERATOR is the whole run of `= : ! < > ~` and `->`, so `=>`, `:=`, `==`, `->` and `is:` are all consumed (R1).
+- VALUE is a quoted string up to its UNESCAPED closing quote, or the whole non-space run.
+- A KEY is an identifier whose SEGMENTS contain a key word: segments are split on `_ . -`, camelCase, PascalCase and acronym
+  boundaries, and adjacent segments are joined, so suffixes, prefixes and `DB_PASSWORD_PROD`, `ClientSecret`, `DBSecret` and
+  `clientSECRET` all count (R2, R3). An identifier that ENDS with a key word also counts (`mysecret=`).
 
-## Evidence counts (this revision)
+Separate shapes:
+- PEM private keys, URL userinfo (password up to the LAST `@`; `host:PORT/..@` is a port), bare `user:V@host`, `Cookie:` headers,
+  `Authorization: <scheme> V`, `Basic V` standing alone, `IDENTIFIED BY V`, `<key>V</key>`, `sshpass -p V`, `-pV`;
+- known token prefixes, AWS key ids, JWTs and 40-character tokens. Every length bound is in `REDACT_BOUNDS` (R4).
+
+`clean()` repeats until the text is stable, at most 8 passes.
+
+Over-redaction, kept on purpose and pinned by unit checks both ways:
+- `PASSWORD_FILE=/p`, `token_count=3`, `token count 5`, `--password-file /p` lose their value.
+- `auth` is the one key word kept out of the space form (`auth failed`).
+- `max_tokens=100` (a plural segment) is untouched.
+
+Honest boundaries:
+- A URL password that is all digits and followed by `/` (`https://u:8443/pw@h`) is read as a port and kept.
+- A secret with no key, no known prefix and fewer than 40 characters is not detectable by shape.
+- Revision 5 drops redundant table members (P2: the `.` separator member no longer exists, since segments are split on `.`).
+
+## Round 5: generated controls and instruments (R6, P3)
+
+The units hold a pinned copy of every table the redactor or the fence reads. Controls are generated from the UNION of pin and
+code, so a dropped member keeps its controls and fails. `_PROGS` and `_PKG_NAMES` are now pinned (P3). For every bound in
+`REDACT_BOUNDS` the units test the value exactly at the bound (redacted) and one below (kept). This covers token lengths, JWT
+segments, scheme values and the AWS tail, and kills RV4_02 to RV4_05.
+
+Value-length controls:
+- XML values of increasing length (RV4_10);
+- the multi-`@` URL userinfo (`rsplit`, the URL side of RV4_13);
+- `+O`/`-o` value options of every shell (RV4_12);
+- the multi-`@` package spec (RV4_13);
+- every code-token spelling of a state path (RV4_14).
+
+Key grammar grid: each key word × 16 spellings × 21 operators × 6 value forms.
+
+Every class member gets one control:
+- each C0 control byte and DEL inside a key;
+- each two-byte escape form;
+- every shell (including the positional-program form `bash -lc 'exec "$0"' opencode`, which killed the surviving
+  `FN_shell_c_cluster_missed`);
+- every deno subcommand;
+- 40 wrapper names with default-deny positives and negatives;
+- every file-mutation event against every state dir.
+
+Instruments:
+- Invariant corpus: 4000 generated texts (seed 20261209, ANSI and escape families included). For each, `has_credential(clean(t))`
+  is False and `clean` is idempotent.
+- Linear-time probe: 657 generated repetition patterns, each at N=4000 and 4N, timed in a child process RELATIVE to the same host's
+  rate on benign text. Bound: t(4N)/t(N) <= 8 and t(4N) <= 60 × the benign rate × 4N; a suspect is re-measured at 16N before it is
+  called non-linear. A confirmed non-linear pattern ends the probe. Control needle (corrected in the resume run, see below): the
+  units run the SAME probe on a copy of the driver whose identifier scan re-reads the whole text at every identifier (quadratic,
+  every result unchanged) with the single pattern `a ` at N=250, and require it to be flagged, and the same run on the real
+  driver to be clean (`R5_linear_probe_control_needle_flags_quadratic_copy`). Measured once by hand: ratio 4N/N 20.1 for the
+  quadratic copy, 4.54 for the real driver, 17 s.
+- The R1-R4 leak table, which includes every ESC family.
+- Reviewer witnesses: the 16 witnesses of RV4_01..16 are unit checks, copied verbatim. RED for them: each reviewer mutant, applied
+  byte for byte with the reviewer's own `rv_mutants.py` anchors to the 104a4b8f driver or fence, makes its witness check fail for
+  15 of 16 (RV4_01 to RV4_08 and RV4_10 to RV4_16). RV4_09 is caught either way, which matches the reviewer's equivalence finding. RV4_09 is the reviewer's own equivalent and
+  is kept as a witness. The 16 reviewer MUTANTS edit regexes that no longer exist, so they cannot be applied to this tip. Each is
+  RETIRED in `unit_mutants.py` with the round-5 mutant that covers its class: the bound mutants, the per-shape filters and the
+  table-member removals.
+
+P1, the revision-4 RED count, is corrected. The committed revision-4 units against the round-3 driver and fence gave 381/108, as
+review round 4 measured, not the 370/81 that revision 4 stated: that run used an intermediate unit file. Revision 5's RED and
+GREEN runs below were each made twice on the FINAL unit file, and the verdict-list hashes are given.
+
+F5: covered by the `shutil.which` + `realpath` resolution above, with symlink-alias unit controls. F6: no change (no finding).
+
+## Mutants (revision 5)
+
+`unit_mutants.py` applies each mutant to a COPY of the driver and/or the fence. Every anchor must occur exactly once.
+- Mutant set: @@MUT_TOTAL@@ mutants, 0 anchor errors. They are the round-1 to round-4 mutants still anchored in this code, plus the
+  round-5 mutants: normalize, views, key classification, value grammar, URL, tokens, the quadratic-scanner control needle, and
+  fence wiring and parsing.
+- Each of the 18 shapes is turned off by its own filter.
+- Generated table-member mutants (ast-located): each member removed, and each bound ±1.
+- 38 obsolete mutants are RETIRED, each mapped to its replacement.
+- `_NODE_VALUE_OPTS` and `_PKG_INERT` member removals are not generated. Removing a member makes the fence STRICTER (equivalent by
+  design).
+
+A first full run on an intermediate tree left five survivors. Each got a witness that only its branch catches, and each was
+confirmed killed:
+- `FN_shell_c_cluster_missed`: the positional-program form;
+- `R5_ctrl_kept`: control bytes inside a key;
+- `R5_segments_no_camel`: `clientSECRET V`;
+- `R5_segments_no_acronym`: `DBSecret V`;
+- `R5_end_words_off`: `mysecret=V`.
+
+While testing the ESC handling a real leak was found: a two-byte ESC form (`ESC 7`, `ESC w`) inside a key either eats a key letter
+(`pass ESC w ord=V`, leaked when the final byte is kept) or must keep it (`password ESC 7 =V`, leaked when it is dropped). One
+reading cannot cover both, so `clean()` and `has_credential()` now scan BOTH views (final byte kept, final byte dropped) and
+redact the union, mapped back onto the kept view. Four mutants guard it (`R5_eat_view_off`, `R5_keep_view_drops_final`,
+`R5_clean_skips_dual_view`, `R5_esc_two_byte_removed_whole`).
+
+The first fixer's full run on the final driver and fence (before the resume) left nine survivors. The unit file was then changed by ADDING tests only (no test
+removed or weakened; the driver and fence were not changed), and the nine were rerun with `OCM_ONLY_MUTANTS` on the final tree:
+all nine killed (killed=9 survived=0). Witnesses:
+- `R5_clean_one_pass_only`: a fixpoint witness that needs a second `clean()` pass;
+- `R5_value_quote_stops_at_space`, `R5_value_quote_off`: quoted values holding a space (`"ab V"`, `'ab V'`, `` `ab V` ``);
+- `R5_url_slash_before_colon_admitted`: negative controls `https://example.com/wiki/User:Bob@host` and `https://h.example/a:b@c/d`;
+- `R5_long_token_before_known`: a 40-character `ghp_` piece is labelled only `long_token`, a 20-character one only `known_token`;
+- `R5F_word_eq_split_off`, `R5F_word_shell_words_off`, `R5F_token_no_slash`: each layer of the argument check gets an input that
+  only that layer turns into the state-dir path `~/.pi` (an `=` value, a quoted shell word, a slash token inside `x,~/.pi`), each
+  with a `~/.pj` negative control; checked first on copies with each mutant applied (each breaks only its own witness);
+- `R5F_pkg_scheme_kept`: `_pkg_forbidden("npm:opencode-ai")` and `jsr:claude-x` refused, `npm:left-pad` allowed.
+
+These four fence survivors existed because the layers of `_word_forbidden` overlap: the composed check still refused every earlier
+input with one layer removed. The new witnesses test each layer on its own input.
+
+## Resume after the host reset (2026-12-09)
+
+The first revision-5 fixer was stopped by a host hardware reset before its final mutant run. The resume checked every changed
+file first (no NUL byte, each file compiles, each ends at its last statement), matched the five files to the hashes the first
+fixer recorded before its last runs (`sha256sum -c`, all OK), and then re-ran everything. Three things changed:
+
+1. The linear probe's control needle was too weak. The old needle mutant only copied the text at every identifier. The real
+   redactor costs about 2 us per character of Python work, so the copy did not move the 4N/N ratio. A run on this tree with
+   `OCM_ONLY_MUTANTS=R5_quadratic_scanner` reported it SURVIVED. The first fixer's "KILLED" depended on host load. The needle is
+   now inside the units (see "Instruments" above) and the mutant uses the same quadratic edit.
+2. `C_double_fork_found_by_token_and_reaped` waited a fixed 1.0 s for a grandchild fork. Under host load (load average above 40)
+   the second RED run reported it FAIL while the first reported PASS. A standalone reproduction with a 1.5 s delay before the
+   first fork sees 1 process after the fixed wait and 2 after a polled wait. The grandchild now prints `ready` and the check
+   waits for it (30 s deadline). A new check (`C_ready_handshake_waits_slow_child_and_refuses_silent`) shows the wait waits for a
+   slow child and reports a silent one as not ready. No other unit waits a fixed time for a child to fork: the two other
+   `time.sleep` calls follow `Popen`, which returns after exec.
+3. `unit_mutants.py` keeps each mutant's FAIL lines. A kill whose every FAIL line is load-dependent (`linear_time`,
+   `linear_probe`, `TimeoutExpired`) is printed as `KILLED_TIMING_ONLY` and counted in `timing_only=` in the summary. Such a kill
+   is not proof on its own; each one is listed below.
+
+Independent probes run in the resume, outside the unit file, on the final tree and on the 104a4b8f parent as control:
+- the 18 leak rows of review round 4 (R1 to R4), with a 10-character canary: 0 leak on this tree, 18 of 18 leak on the parent;
+- review R5 inputs: under 0.05 s each on this tree; the parent did not finish the set in 200 s;
+- 29 bypass commands of review F1 to F3 plus RV4_12 and RV4_13: 0 allowed on this tree, 27 allowed on the parent (the parent
+  refused 2); 6 ordinary commands are still allowed on this tree;
+- review F4: 8 mutating calls on files under each of `~/.claude`, `~/.pi` and `~/.config/opencode` (a tmpfs home in the
+  sandbox): 24 of 24 refused; removing a file under `/tmp` is allowed.
+
+## Evidence counts (revision 5)
+
+All runs below were made by the resume, on the tree whose hashes are listed after the table, in the sandbox described above.
 
 | Run | units passed/failed | mutants killed/total | suite passed/failed |
 | --- | --- | --- | --- |
-| baseline (review round 3, tip 29a30619) | 207 / 0 | 99 / 99 | 194 / 0 |
-| new units against the round-3 tip driver and fence (RED) | 370 / 81 | | |
-| final tree, run 1 | 489 / 0 | 139 / 139, 0 anchor errors | 194 / 0 |
-| final tree, run 2 | 489 / 0 | | 194 / 0 |
+| baseline (review round 4, tip 104a4b8f) | 489 / 0 | 139 / 139 | 194 / 0 |
+@@ROWS@@
 
-Both final unit runs gave the same verdict list (sha256 of the PASS/FAIL lines sorted with `LC_ALL=C sort`, `e3a4ec70…`).
-The mutant run's KILLED lines sorted the same way hash to `d6d78ab3…` (one full run on the final tree; an earlier full run on
-an intermediate tree gave 132 / 136 with the four survivors named above).
-Both final suite runs gave the same PASS list (`56674b22…`, 194 lines, the same hash as revision 3; the real-binary legs
-printed NOTRUN).
+@@HASHES@@
+
+## Convergence assessment (§11.4.276(E))
+
+Round 4 found the same shape again: members were added one at a time while the surrounding forms stayed untested. Round 5
+replaced the mechanism rather than adding members:
+- the redactor is a grammar, not patterns;
+- the fence is default-deny, not a wrapper list;
+- controls are generated from tables, not per member.
+
+What is closed by construction:
+- unknown wrappers (default-deny);
+- multi-character operators and value forms (the operator run is consumed whole);
+- key spellings (segment classification);
+- backtracking (no regex with overlapping repetition; measured by the linear probe with a control needle);
+- the `clean`/`has_credential` divergence (one scanner, invariant corpus).
+
+Classes NOT closed, for an operator decision:
+1. The renamed-copy class in the fence. Evidence: a copied binary has no name or path in common with OpenCode. Closing it needs
+   content hashing of every started program against the real binary's digest. That digest is not pinned (see owed items), and the
+   suite never runs the real binary.
+2. Shape-free secrets: a value with no key word, no known prefix and fewer than 40 characters. No grammar can catch it. The
+   alternative is redacting all non-dictionary words, which would make the evidence unreadable.
+3. Over-redaction choices (the segment rule, `token count 5`, the keep view after a two-byte escape). These are a policy, not a
+   defect, and are recorded above so the operator can choose differently.
+4. Fence gaps that need a mount namespace, not an audit hook: `os.stat`, `dir_fd`, open descriptors, native code, and child
+   processes.
 
 ## Owed items (D5)
 
