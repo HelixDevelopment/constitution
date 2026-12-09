@@ -1470,4 +1470,4 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-09), 5 scratch-tree cases
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-09), 34 scratch-tree condition cases + 21 code mutants (round-2 review)

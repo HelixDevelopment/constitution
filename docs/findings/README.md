@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 7
-**Last modified:** 2026-12-09T00:00:00Z
+**Revision:** 8
+**Last modified:** 2026-12-09T14:30:21Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -38,7 +38,7 @@ nothing here is invented (§11.4.6).
 | [LIVE model availability matrix — Opus is rate-limited, not broken](model-availability-live-matrix.md) | One live call per model: which models answer today and why the others do not. |
 | [`pi-msub` identity hash is secret-derived — false PASS on Kimi re-login](msub-identity-defect.md) | Defect: the identity hash was derived from a secret and gave a false PASS on re-login; FIXED 2026-12-07, identity now from a stable account claim. |
 | [TUI glitchiness — measured cause and the only real fix](tui_glitch_root_cause_measured.md) | The measured cause of the glitchy TUI when active-agent counts change, and the only real fix. |
-| [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real, misdirecting or benign). |
+| [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real and misdirecting, real and informational, cosmetic, false, or pre-existing advisory). |
 
 
 ## Machine-readable companions

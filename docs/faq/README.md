@@ -1,7 +1,7 @@
 # FAQ — index
 
-**Revision:** 5
-**Last modified:** 2026-12-09T00:00:00Z
+**Revision:** 6
+**Last modified:** 2026-12-09T14:30:21Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -15,7 +15,7 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**39 documents.** (Counted 2026-12-09: every direct-child `.md` of the directory except this index; each is linked below.)
+**38 documents.** (Counted 2026-12-09: every `.md` under `docs/faq/` except this index, `find docs/faq -type f -iname '*.md' ! -name README.md | wc -l`; the directory has no subdirectory; each is linked below.)
 
 - [Agent Extensions FAQ — installed Pi extensions, management class, duplicates](agent_extensions_faq.md)
 - [Agent-Stack FAQ — safe defaults, the exit-3 wiring defect, and what the checker does not prove](agent_stack_faq.md)

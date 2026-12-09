@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 21
-**Last modified:** 2026-12-07T18:27:48Z
+**Revision:** 22
+**Last modified:** 2026-12-09T14:28:16Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -54,3 +54,28 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_custody_blockers_round2.md](v74/P4_custody_blockers_round2.md) | P4 custody round 2: what closed, and the MEASURED blockers on the rest |
 | [LLM_CATALOG_LOOP.md](v74/LLM_CATALOG_LOOP.md) | LLM Catalog verification loop runbook: re-measured pin states (22 behind `main`), `--check` re-confirmed lying (I1 still open), exact v74 `--ref` command sequence, and a measured 8-stage `ci-local` assessment (I5 fixed) |
 - [P1_prompt_archaeology_r2.md](v74/P1_prompt_archaeology_r2.md) — round-2 archaeology: 15 NEW operator requirements, 13 missing
+
+## Mission records not indexed here before 2026-12-09
+
+The purpose column is each document's own H1.
+
+| Document | Purpose |
+| --- | --- |
+| [OPERATOR_ACTIONS.md](v74/OPERATOR_ACTIONS.md) | v74 — Operator actions required: the four tag-bar items that no agent may complete |
+| [RELEASE_PRECONDITIONS.md](v74/RELEASE_PRECONDITIONS.md) | v74 — §11.4.40 Release Preconditions Assessment |
+| [SCOPE_DECISION.md](v74/SCOPE_DECISION.md) | v74 Scope Decision — the bar for the tag |
+| [T006_secret_canon_590_591.md](v74/evidence/T006_secret_canon_590_591.md) | T006 — CON-590 and CON-591: the shared credential primitive's false negatives |
+| [ANCHOR_GAPS.md](v77/ANCHOR_GAPS.md) | v77 Phase 1 — per-anchor enforcement inventory (which anchors lack implementation) |
+| [FORGOTTEN.md](v77/FORGOTTEN.md) | FORGOTTEN — commitments written down but absent from code or tracker (v77 phase 1) |
+| [ISSUES_LEDGER.md](v77/ISSUES_LEDGER.md) | Consolidated issue ledger — phase 1 discovery (v77) |
+| [LLM_CATALOG_STATE.md](v77/LLM_CATALOG_STATE.md) | LLM Catalog — consumer state for the v77 LIVE-testing loop (Phase 1 discovery) |
+| [MATERIALS.md](v77/MATERIALS.md) | v77 Phase 1 — Documentation and materials completeness |
+| [REQUIREMENTS.md](v77/REQUIREMENTS.md) | v77 Phase 1 — Requirement recovery: every operator requirement ever stated, and whether it was actually done |
+| [RISKS_NEW.md](v77/RISKS_NEW.md) | RISKS_NEW — Phase 1 discovery: unnamed risk in the code that runs on every commit, release and gate execution |
+| [SESSION_KNOWLEDGE.md](v77/SESSION_KNOWLEDGE.md) | Session knowledge — v77 (the entry point for a switching agent) |
+| [SPEC002_READY.md](v77/SPEC002_READY.md) | Spec 002 is ready — the blocker is fixed, the spec is landed, plan and tasks are the next two commands |
+| [SPECKIT_STATE.md](v77/SPECKIT_STATE.md) | v77 SPECKIT STATE — the exact SpecKit / Superspec state on which the v77 plan must be built |
+| [TEST_COVERAGE.md](v77/TEST_COVERAGE.md) | v77 Phase 1 — test-type coverage, smallest detail (§11.4.27 / §11.4.169 / §11.4.289) |
+| [UNBUILT_PROMISES.md](v77/UNBUILT_PROMISES.md) | v77 Phase 1 — Unbuilt promises: features and changes described in this project's own writing but never built |
+| [UNFINISHED.md](v77/UNFINISHED.md) | v77 Phase 1 — Unfinished-code discovery (exhaustive scan) |
+| [WORK_INVENTORY.md](v77/WORK_INVENTORY.md) | Mission v77 - Phase 1 Discovery: Trustworthy Open-Work Inventory |

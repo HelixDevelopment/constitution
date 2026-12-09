@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 2
-**Last modified:** 2026-12-07T12:05:59Z
+**Revision:** 3
+**Last modified:** 2026-12-09T14:29:03Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -31,6 +31,7 @@ clean zero).
 | [jev/](jev/README.md) | Decision-layer documentation, schemas and calibration state. |
 | [label-sync/](label-sync/README.md) | Real-time label and alias synchronisation for every stream, agent, subagent, shell, command and flow. |
 | [manuals/](manuals/README.md) | Operator manuals for a specific subsystem. |
+| [multi_subscription/](multi_subscription/README.md) | Multi-subscription records; each document's title is listed in that index. |
 | [notes/](notes/README.md) | Working notes on toolchain and process observations. |
 | [operator_decisions/](operator_decisions/README.md) | Recorded operator decisions (§11.4.66) and their reasoning. |
 | [optimization/](optimization/README.md) | Optimisation and analysis write-ups. |

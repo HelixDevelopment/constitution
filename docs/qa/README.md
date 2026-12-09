@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 23
-**Last modified:** 2026-12-09T01:56:38Z
+**Revision:** 24
+**Last modified:** 2026-12-09T14:28:16Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,11 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**367 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 124 are such README.md
-files, leaving 243 content documents. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
+**375 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 126 are such README.md
+files, leaving 249 content documents. 2026-12-09 (doc-links round 2): re-measured on the tree of commit
+`6582df3e` with the rule above, 375 `.md` / 126 README.md; the 367 / 124 stated before were stale; control
+needle: a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
 the skill-frontmatter vehicle): re-measured with the rule above on the merged tree; main held 366 `.md` / 124
 README.md (the 365 stated here was 1 low after the third-party register merge), the vehicle adds
 `skill_frontmatter_structural_scope_note.md`; control needles: that file counted 1, a fabricated name counted 0.
@@ -899,6 +901,30 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [CodeGraph/Lumen wiring audit and measurements](codegraph_lumen_2026-12-05/README.md)
 - [Apply steps](codegraph_lumen_2026-12-05/APPLY.md)
 - [Measurements](codegraph_lumen_2026-12-05/MEASUREMENTS.md)
+
+## Documents not reached from this index before 2026-12-09
+
+Each of these was unreachable from this index (no link path from it). The link text is the document's own H1.
+
+- [Claude live matrix: D20 threat boundary](claude_live/THREAT_BOUNDARY.md)
+- [CON-312 verification — RED on the pre-fix artifact, GREEN at HEAD, host-only](con-312/VERIFICATION.md)
+- [CON-314 verification — RED then GREEN captured in-session](con-314/VERIFICATION.md)
+- [CON-379 verification — superseded by work that landed](con-379/VERIFICATION.md)
+- [CON-599 verification — superseded by work that landed](con-599/VERIFICATION.md)
+- [CON-450 — the safepath census could never PASS (evidence)](con450_census_fstring_fix/README.md)
+- [CON-653 / CON-654 — re-measured, both REPRODUCE, neither fixed in this pass](con653_654_remeasured/README.md)
+- [CON-653 scoping — git-env unscrubbed members](con653_scope_2026_12_07/README.md)
+- [CON-669 re-measurement — can the §11.4.40 retest be produced on this tree?](con669_retest_producibility_2026_12_07/MEASUREMENTS.md)
+- [Kimi Code live matrix: structural re-scope, round 1](kimi_live/STRUCTURAL_R1.md)
+- [Kimi Code live matrix: structural re-scope, round 2](kimi_live/STRUCTURAL_R2.md)
+- [Kimi Code live matrix: structural round 3](kimi_live/STRUCTURAL_R3.md)
+- [Kimi Code live matrix: structural round 4](kimi_live/STRUCTURAL_R4.md)
+- [Lumen MCP writer wait — round 4 evidence](lumen_mcp_writer_wait_r4/README.md)
+- [OpenCode live matrix: round-5 structural re-scope](opencode_live/ROUND5_RESCOPE.md)
+- [Pi live matrix evidence](pi_live/README.md)
+- [`docs/qa/release-evidence/` — what the FULL release gate reads](release-evidence/README.md)
+- [Revert evidence — CON-423, CON-425, CON-453 (secret scanners)](secret_scanner_reverts_2026_12_07/README.md)
+- [Evidence: third-party upstream fork register (CON-2012, rounds 1 to 5 and the structural replacement)](third_party_register_2026_12_07/README.md)
 
 ## Related indexes
 
