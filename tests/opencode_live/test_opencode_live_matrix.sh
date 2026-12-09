@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Paired-mutation + control-needle test for scripts/testing/opencode_live_matrix.py (§1.1/§11.4.201/§11.4.273).
 # HERMETIC BY DEFAULT: every drive uses a STUB opencode (DEFSTUB unless the case passes its own OC_BIN), loopback fixture endpoints
-# and fixture HOMEs; the real opencode binary is never executed, no network is reached. Stubs/fixtures test the gate's own logic
+# (a known-closed loopback port where an unreachable endpoint is wanted) and fixture HOMEs; the real opencode binary is never
+# executed. Every hermetic driver process runs under the in-process I/O fence (fixtures/fence.py): any open of the operator's
+# OpenCode/Claude/Pi state, any start of a program named opencode/claude*/pi, and any non-loopback connect or name lookup is
+# REFUSED and logged; the suite asserts the log is empty and that the fence refuses a needle (positive control). Stubs/fixtures test the gate's own logic
 # only (§11.4.289(C)(2)) and are never evidence about opencode. The legs that execute the REAL binary (it reads its config and may
 # reach the network) run only with OCMT_REAL_BINARY=1 and are reported as NOT RUN otherwise.
 # Also runs the in-process unit tests (test_opencode_matrix_units.py). Zero model calls. Never touches the operator's daemon:
@@ -19,7 +22,12 @@ ok(){ if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fa
 J(){ python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));print(d.get(sys.argv[2],'?'))" "$2" "$3" 2>/dev/null < /dev/null || echo NOFILE; }
 verd(){ [ -f "$1" ] && J x "$1" verdict || echo NOFILE; }
 # drive: drive <name> <ids> [VAR=val ...] ; evidence in $T/<name>, rc in $RC
-drive(){ local n="$1" ids="$2"; shift 2; env OC_BIN="$DEFSTUB" OC_HOME="$HDEF" OC_EVID_DIR="$T/$n" OC_ONLY="$ids" OC_TIMEOUT=8 OC_MCP_BOUND=6 "$@" python3 -I "$DRV" >"$T/$n.out" 2>&1; RC=$?; }
+FENCE="$HERE/fixtures/fence.py"; FLOGS="$T/fence"; mkdir -p "$FLOGS"; export OCM_FENCE_LOG="$FLOGS/suite.log"; : >"$OCM_FENCE_LOG"
+drive(){ local n="$1" ids="$2"; shift 2; env OC_BIN="$DEFSTUB" OC_HOME="$HDEF" OC_EVID_DIR="$T/$n" OC_ONLY="$ids" OC_TIMEOUT=8 OC_MCP_BOUND=6 "$@" OCM_FENCE_LOG="$FLOGS/$n.log" python3 -I "$FENCE" "$DRV" >"$T/$n.out" 2>&1; RC=$?; }
+# drive_real: the gated OCMT_REAL_BINARY=1 legs only (the fence would refuse the real binary by design)
+drive_real(){ local n="$1" ids="$2"; shift 2; env OC_BIN="$DEFSTUB" OC_HOME="$HDEF" OC_EVID_DIR="$T/$n" OC_ONLY="$ids" OC_TIMEOUT=8 OC_MCP_BOUND=6 "$@" python3 -I "$DRV" >"$T/$n.out" 2>&1; RC=$?; }
+# closed loopback port: bound then released, nothing listens (F8: an unreachable endpoint without any name lookup)
+CLOSED=$(python3 -I -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1]);s.close()")
 stub(){ # stub <name> <body-for-mcp-list>
   printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; mcp) cat <<"EOM"\n%s\nEOM\n;; acp) exec sleep 30;; *) exit 0;; esac\n' "$2" >"$T/$1"; chmod +x "$T/$1"; echo "$T/$1"; }
 # rec: evaluates a test-authored python expression (never external input) over the parsed record d
@@ -38,13 +46,13 @@ print(n)" "$1"; }
 [ -f "$DRV" ] || { echo "FAIL driver missing"; exit 1; }
 HDEF="$T/home.default"; mkdir -p "$HDEF/.config/opencode"        # default fixture home: the operator's ~/.config is never read
 DEFSTUB="$T/defstub"; printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; *) exit 0;; esac\n' >"$DEFSTUB"; chmod +x "$DEFSTUB"
-python3 -I "$DRV" --selftest >"$T/self" 2>&1; ok selftest_rc 0 $?
+python3 -I "$FENCE" "$DRV" --selftest >"$T/self" 2>&1; ok selftest_rc 0 $?
 OCM_DRV="$DRV" python3 -I "$HERE/test_opencode_matrix_units.py" >"$T/units.out" 2>&1; ok units_rc 0 $?; grep '^FAIL' "$T/units.out" || true
 
 # ---------- fake HOMEs (config + plugin cache) for oracle mutations
 mkhome(){ local h="$T/home.$1"; mkdir -p "$h/.config/opencode" "$h/.cache/opencode/npm"; echo "$h"; }
 cfg(){ printf '%s' "$2" >"$1/.config/opencode/opencode.json"; }
-H1=$(mkhome a); cfg "$H1" '{"plugin":["opencode-agent-skills@0.6.5"],"mcp":{"jev":{"type":"local"},"alpha":{"type":"local"},"beta":{"type":"local"},"cf":{"type":"remote","url":"https://nonexistent-host.invalid/sse"}}}'
+H1=$(mkhome a); cfg "$H1" '{"plugin":["opencode-agent-skills@0.6.5"],"mcp":{"jev":{"type":"local"},"alpha":{"type":"local"},"beta":{"type":"local"},"cf":{"type":"remote","url":"https://127.0.0.1:'"$CLOSED"'/sse"}}}'
 PK="$H1/.cache/opencode/npm/opencode-agent-skills@0.6.5/1/node_modules/opencode-agent-skills"; mkdir -p "$PK"
 # OC-12
 printf '' >"$PK/package.json"
@@ -59,7 +67,7 @@ ok summary_has_run_context yes "$(rec $T/m12c/summary.json "'yes' if d['run']['l
 rm -rf "${H1:?}/.cache/opencode/npm"/*; drive m12d OC-12 OC_HOME="$H1"; ok oc12_absent FAIL "$(verd $T/m12d/OC-12.json)"
 H2=$(mkhome b); drive m12e OC-12 OC_HOME="$H2"; ok oc12_no_config_blind BLIND "$(verd $T/m12e/OC-12.json)"
 # OC-02C: DNS failure => BLIND (M3)
-H4=$(mkhome d); cfg "$H4" '{"mcp":{"cloudflare-docs":{"type":"remote","url":"https://nonexistent-host.invalid/sse"}}}'
+H4=$(mkhome d); cfg "$H4" '{"mcp":{"cloudflare-docs":{"type":"remote","url":"https://127.0.0.1:'"$CLOSED"'/sse"}}}'
 drive m02c OC-02C OC_HOME="$H4"; ok M3_dns_blind BLIND "$(verd $T/m02c/OC-02C.json)"
 
 # ---------- fake /proc for OC-02F (never the operator's real daemon)
@@ -134,14 +142,14 @@ if [ "${OCMT_REAL_BINARY:-0}" = 1 ]; then
 mklive(){ local h; h=$(mkhome "$1"); mkdir -p "$h/.local/share/opencode"; printf '%s' "$2" >"$h/.config/opencode/opencode.json"; echo "$h"; }
 HL=$(mklive live1 "{\"mcp\":{\"jev\":{\"type\":\"local\",\"command\":[\"python3\",\"-I\",\"$FIX/mcp_probe.py\"]}}}")
 REALBIN="${OCMT_REAL_BIN:-$HOME/.opencode/bin/opencode}"
-drive l1 OC-02 OC_BIN="$REALBIN" OC_HOME="$HL" OC_MCP_BOUND=60 OC_TIMEOUT=20; ok oc02_real_binary_fixture_pass PASS "$(verd $T/l1/OC-02.json)"
+drive_real l1 OC-02 OC_BIN="$REALBIN" OC_HOME="$HL" OC_MCP_BOUND=60 OC_TIMEOUT=20; ok oc02_real_binary_fixture_pass PASS "$(verd $T/l1/OC-02.json)"
 ok oc02_real_records_listed yes "$(rec $T/l1/OC-02.json "'yes' if d['identity'].get('listed',{}).get('jev')=='ok' and d['identity'].get('registry_stable_after_s') is not None and d['identity']['serve_exe_realpath'] and d['live_evidence'] is False else 'no'")"
 HB=$(mklive live2 '{"mcp":{"jev":{"type":"local","command":["/nonexistent-cmd-oc"]}}}')
-drive l2 OC-02 OC_BIN="$REALBIN" OC_HOME="$HB" OC_MCP_BOUND=60 OC_TIMEOUT=20; ok oc02_real_binary_failed_server_fail FAIL "$(verd $T/l2/OC-02.json)"
-HE=$(mklive live3 '{}'); drive l3 OC-02 OC_BIN="$REALBIN" OC_HOME="$HE" OC_MCP_BOUND=8 OC_TIMEOUT=20; ok oc02_real_binary_no_servers_blind BLIND "$(verd $T/l3/OC-02.json)"
+drive_real l2 OC-02 OC_BIN="$REALBIN" OC_HOME="$HB" OC_MCP_BOUND=60 OC_TIMEOUT=20; ok oc02_real_binary_failed_server_fail FAIL "$(verd $T/l2/OC-02.json)"
+HE=$(mklive live3 '{}'); drive_real l3 OC-02 OC_BIN="$REALBIN" OC_HOME="$HE" OC_MCP_BOUND=8 OC_TIMEOUT=20; ok oc02_real_binary_no_servers_blind BLIND "$(verd $T/l3/OC-02.json)"
 # no leftover serve / fixture MCP process from our private serves (positive control: a planted marker process IS seen)
 ok oc02_no_leftover_processes 0 "$(leftover "$FIX/mcp_probe.py")"
-drive base_real OC-01,OC-07,OC-08 OC_BIN="$REALBIN" OC_HOME=
+drive_real base_real OC-01,OC-07,OC-08 OC_BIN="$REALBIN" OC_HOME=
 ok real_oc01 PASS "$(verd $T/base_real/OC-01.json)"; ok real_oc07 PASS "$(verd $T/base_real/OC-07.json)"; ok real_oc08 PASS "$(verd $T/base_real/OC-08.json)"
 else
   echo "NOTRUN real-binary legs (oc02_real_binary_*, real_oc01/07/08): OCMT_REAL_BINARY!=1; hermetic run never executes the real opencode"
@@ -206,7 +214,8 @@ print('yes' if a['bin_sha256']!=b['bin_sha256'] and a['bin_realpath']!=b['bin_re
 ok stub_run_not_live yes "$(rec $T/m11/OC-01.json "'yes' if d['live_evidence'] is False and d['identity']['run_context']['overrides']['OC_BIN'].endswith('/s1') else 'no'")"
 drive m1 OC-01 OC_EXPECT_VERSION=0.0.0; ok mut_wrong_version FAIL "$(verd $T/m1/OC-01.json)"; ok rc_fail_is_1 1 "$RC"
 ok expect_version_not_live yes "$(rec $T/m1/OC-01.json "'yes' if d['live_evidence'] is False and 'OC_EXPECT_VERSION' in d['identity']['run_context']['target_redirects'] else 'no'")"
-drive m2 OC-01 OC_BIN=/nonexistent/opencode; ok mut_missing_bin BLIND "$(verd $T/m2/OC-01.json)"; ok rc_blind_is_2 2 "$RC"
+drive m2 OC-01 OC_BIN="$T/no-such-dir/oc-missing";   # not named opencode: the fence must not be what makes it BLIND
+ ok mut_missing_bin BLIND "$(verd $T/m2/OC-01.json)"; ok rc_blind_is_2 2 "$RC"
 cat >"$T/flaky" <<'F'
 #!/usr/bin/env bash
 f="$(dirname "$0")/cnt"; n=$(cat "$f" 2>/dev/null || echo 0); echo $((n+1))>"$f"
@@ -215,7 +224,7 @@ F
 chmod +x "$T/flaky"; drive m3 OC-01 OC_BIN="$T/flaky"; ok mut_nondeterministic FAIL "$(verd $T/m3/OC-01.json)"
 # ---------- OC-07 silent agent (M5): must finish, write evidence, FAIL
 SL="$T/silent"; printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; acp) exec sleep 30;; esac\n' >"$SL"; chmod +x "$SL"
-timeout 60 env OC_EVID_DIR="$T/m5" OC_ONLY=OC-07 OC_TIMEOUT=3 OC_BIN="$SL" python3 -I "$DRV" >/dev/null 2>&1; ok M5_silent_acp_fail FAIL "$(verd $T/m5/OC-07.json)"
+timeout 60 env OC_HOME="$HDEF" OC_EVID_DIR="$T/m5" OC_ONLY=OC-07 OC_TIMEOUT=3 OC_BIN="$SL" OCM_FENCE_LOG="$FLOGS/m5.log" python3 -I "$FENCE" "$DRV" >/dev/null 2>&1; ok M5_silent_acp_fail FAIL "$(verd $T/m5/OC-07.json)"
 # ---------- OC-08 probe mutation (M4): HTML shell route must NOT pass; obs hash must change
 drive m4 OC-08 OC_BIN="$FULL" OC_API_PATH=/zz-no-such-route; ok M4_html_shell_not_pass FAIL "$(verd $T/m4/OC-08.json)"
 ok M4_hash_changes yes "$(python3 -I -c "
@@ -287,9 +296,15 @@ drive r5u OC-02C OC_HOME="$H7"; ok oc02c_not_declared_blind yes "$(rec $T/r5u/OC
 cfg "$H7" "{\"mcp\":{\"other\":{\"type\":\"remote\",\"url\":\"http://127.0.0.1:$PORT/mcp\"}}}"
 ep "$PORT" mcp-ok; drive r5k OC-02C OC_HOME="$H7" OC_ENDPOINT_SERVER=other; epstop
 ok oc02c_server_knob_pass_and_redirect yes "$(rec $T/r5k/OC-02C.json "'yes' if d['verdict']=='PASS' and 'OC_ENDPOINT_SERVER' in d['identity']['run_context']['target_redirects'] else 'no'")"
-# R5-I1 (class A) end to end: a binary-honoured OPENCODE_* in the driver env is a named redirect; its VALUE is never recorded
+# class A (F2) end to end: an ambient OPENCODE_* never reaches the child (allowlist); it is named in dropped_names, never a value
 drive r5a OC-11 OPENCODE_CONFIG="/zz/oc-matrix-config-$RUNID.json" OPENCODE_CONFIG_DIR="/zz/oc-matrix-dir-$RUNID"
-ok class_a_opencode_vars_redirect yes "$(rec $T/r5a/OC-11.json "'yes' if d['live_evidence'] is False and {'OPENCODE_CONFIG','OPENCODE_CONFIG_DIR'} <= set(d['identity']['run_context']['target_redirects']) else 'no'")"
+ok class_a_opencode_vars_dropped yes "$(rec $T/r5a/OC-11.json "'yes' if {'OPENCODE_CONFIG','OPENCODE_CONFIG_DIR'} <= set(d['identity']['run_context']['child_env']['dropped_names']) and not {'OPENCODE_CONFIG','OPENCODE_CONFIG_DIR'} & set(d['identity']['run_context']['target_redirects']) else 'no'")"
+# class A (F2) end to end: a driver-side TLS/loader input is a named redirect (DRIVER_ENV:<name>), value never recorded
+drive r5l OC-01 SSL_CERT_FILE="/zz/oc-matrix-ca-$RUNID.pem"
+ok class_a_driver_input_redirect yes "$(rec $T/r5l/OC-01.json "'yes' if 'DRIVER_ENV:SSL_CERT_FILE' in d['identity']['run_context']['target_redirects'] and d['live_evidence'] is False else 'no'")"
+ok class_a_driver_input_value_absent 0 "$(grep -rl "oc-matrix-ca-$RUNID" "$T/r5l" | wc -l)"
+# F3 end to end: an empty no-default knob is refused (exit 4) before any child runs
+for k in OC_BIN OC_EXPECT_VERSION OC_API_PATH OC_CTL_PATH OC_ENDPOINT_SERVER; do drive "f3$k" OC-01 "$k="; ok "f3_empty_${k}_refused" 4 "$RC"; done
 ok class_a_values_not_recorded 0 "$(grep -rlE "oc-matrix-config-$RUNID|oc-matrix-dir-$RUNID" "$T/r5a" | wc -l)"
 printf '%s\n' "/zz/oc-matrix-config-$RUNID.json" >"$T/r5a.needle"   # positive control: the same grep finds the value where it IS
 ok class_a_values_needle 1 "$(grep -lE "oc-matrix-config-$RUNID|oc-matrix-dir-$RUNID" "$T/r5a.needle" | wc -l)"
@@ -301,7 +316,7 @@ ok cmdline_credential_value_absent 0 "$(grep -rl "PWVALUE$RUNID" "$T/r5c" | wc -
 ok cmdline_credential_value_needle 1 "$(grep -rl "PWVALUE$RUNID" "$H9" | wc -l)"
 # ---- (c) OC-07 partial line then stall must finish within bound (N11)
 PL="$T/partial"; printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; acp) printf "{\\"jsonrpc\\""; sleep 40;; esac\n' >"$PL"; chmod +x "$PL"
-SECONDS=0; timeout 90 env OC_EVID_DIR="$T/n11" OC_ONLY=OC-07 OC_TIMEOUT=3 OC_BIN="$PL" python3 -I "$DRV" >/dev/null 2>&1
+SECONDS=0; timeout 90 env OC_HOME="$HDEF" OC_EVID_DIR="$T/n11" OC_ONLY=OC-07 OC_TIMEOUT=3 OC_BIN="$PL" OCM_FENCE_LOG="$FLOGS/n11.log" python3 -I "$FENCE" "$DRV" >/dev/null 2>&1
 ok N11_partial_line_fail FAIL "$(verd $T/n11/OC-07.json)"; [ "$SECONDS" -lt 30 ] && b=bounded || b=hung; ok N11_bounded bounded "$b"
 # N5: ACP version differs from --version
 acpstub(){ printf '#!/usr/bin/env bash\ncase "$1" in --version) echo "opencode v2.3.2";; acp) echo "%s"; sleep 30;; esac\n' "$2" >"$T/$1"; chmod +x "$T/$1"; echo "$T/$1"; }
@@ -342,26 +357,35 @@ mkdir -p "$T/pw3"; echo "sha=0123456789abcdef0123456789abcdef0123456789abcdef012
 ok per_iter_pids yes "$(python3 -I -c "import json;d=json.load(open('$T/base/OC-08.json'));print('yes' if all(i.get('extra',{}).get('serve_pid') for i in d['iterations']) and len({i['extra']['serve_pid'] for i in d['iterations']})==3 else 'no')")"
 
 # =================== ROUND 4: class pass over EVERY env knob (§11.4.276(C)) ===================
-ok knob_class_recorded ok "$(python3 -I - "$DRV" <<'PY'
+ok knob_class_recorded ok "$(python3 -I - "$DRV" "$FENCE" "$T" <<'PY'
 import importlib.util, os, sys
+f = importlib.util.spec_from_file_location("fence", sys.argv[2]); fence = importlib.util.module_from_spec(f); f.loader.exec_module(fence); fence.install()
 def load(env):
     for k in [k for k in os.environ if k.startswith("OC_")]: del os.environ[k]
     os.environ.update(env)
     s = importlib.util.spec_from_file_location("d", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+NOFILE = os.path.join(sys.argv[3], "no-such-config.json")
+CLEAN = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "TERM")}
+def ctx(m, env):   # every I/O injected (F1): no config file read, no cwd walk, an explicit environment
+    return m.run_context(environ=env, cfg=NOFILE, project_configs=lambda d: [], work_dir=sys.argv[3])
 base = load({})
 bad = []
 val = {"OC_N_ITER": "5", "OC_TIMEOUT": "5", "OC_DAEMON_GAP": "1", "OC_MCP_BOUND": "5", "OC_ONLY": "OC-01", "OC_DAEMON_OBSERVE": "1"}
 for k in list(base.TARGET_KNOBS) + list(base.SCOPE_KNOBS):
-    c = load({k: val.get(k, "x")}).run_context()
+    env = dict(CLEAN, **{k: val.get(k, "x")})
+    c = ctx(load({k: val.get(k, "x")}), env)
     want_live = k in base.SCOPE_KNOBS
     if k not in c["overrides"] or c["live_evidence"] is not want_live or (k in base.TARGET_KNOBS and k not in c["target_redirects"]): bad.append(k)
-c = load({"OC_SOMETHING_NEW": "1"}).run_context()
+for k in base.REFUSE_EMPTY:                       # F3: a present empty knob is recorded and is a redirect
+    c = ctx(base, dict(CLEAN, **{k: ""}))
+    if k not in c["overrides"] or k not in c["target_redirects"]: bad.append("empty:" + k)
+c = ctx(load({"OC_SOMETHING_NEW": "1"}), dict(CLEAN, OC_SOMETHING_NEW="1"))
 if c["live_evidence"] or "OC_SOMETHING_NEW" not in c["unknown_overrides"]: bad.append("unknown")
-c = load({}).run_context()
+c = ctx(base, dict(CLEAN))
 if not c["live_evidence"] or c["overrides"]: bad.append("clean")
-os.environ["XDG_CONFIG_HOME"] = "/x/y"; os.environ["OPENCODE_SOMETHING"] = "secretvalue"
-c = load({}).run_context()
-if c["ambient_env"].get("XDG_CONFIG_HOME") != "/x/y" or "OPENCODE_SOMETHING" not in c["ambient_opencode_env_names"] or "secretvalue" in str(c): bad.append("ambient")
+c = ctx(base, dict(CLEAN, XDG_CONFIG_HOME="/x/y", OPENCODE_SOMETHING="secretvalue", LD_PRELOAD="/zz/l.so"))
+if ("XDG_CONFIG_HOME" not in c["target_redirects"] or "OPENCODE_SOMETHING" not in c["child_env"]["dropped_names"]
+        or "DRIVER_ENV:LD_PRELOAD" not in c["target_redirects"] or "secretvalue" in str(c) or "/zz/l.so" in str(c)): bad.append("ambient")
 print("ok" if not bad else "BAD " + ",".join(bad))
 PY
 )"
@@ -382,12 +406,12 @@ s=open(sys.argv[1]).read(); assert s.count(sys.argv[3])==1, ("mutation anchor co
 open(sys.argv[2],"w").write(s.replace(sys.argv[3],sys.argv[4]))
 PY
   [ $? -eq 0 ] || { fail=$((fail+1)); echo "FAIL mutant_$name (anchor)"; return; }
-  if [ "$ids" = SELFTEST ]; then OC_ROOT="$ROOT" python3 -I "$T/mut/$name/d.py" --selftest >/dev/null 2>&1; got=$?; exp=0
+  if [ "$ids" = SELFTEST ]; then OC_ROOT="$ROOT" OCM_FENCE_LOG="$FLOGS/mut_$name.log" python3 -I "$FENCE" "$T/mut/$name/d.py" --selftest >/dev/null 2>&1; got=$?; exp=0
   elif [ "${ids:0:6}" = FIELD: ]; then # FIELD:<ID>:<python expr over d>
     local id="${ids#FIELD:}"; local ex="${id#*:}"; id="${id%%:*}"
-    env OC_BIN="$DEFSTUB" OC_HOME="$HDEF" OC_ROOT="$ROOT" OC_EVID_DIR="$T/mut/$name/ev" OC_ONLY="$id" OC_TIMEOUT=8 OC_MCP_BOUND=6 "$@" python3 -I "$T/mut/$name/d.py" >/dev/null 2>&1
+    env OC_BIN="$DEFSTUB" OC_HOME="$HDEF" OC_ROOT="$ROOT" OC_EVID_DIR="$T/mut/$name/ev" OC_ONLY="$id" OC_TIMEOUT=8 OC_MCP_BOUND=6 "$@" OCM_FENCE_LOG="$FLOGS/mut_$name.log" python3 -I "$FENCE" "$T/mut/$name/d.py" >/dev/null 2>&1
     got="$(rec "$T/mut/$name/ev/$id.json" "$ex")"
-  else env OC_BIN="$DEFSTUB" OC_HOME="$HDEF" OC_ROOT="$ROOT" OC_EVID_DIR="$T/mut/$name/ev" OC_ONLY="${ids%%:*}" OC_TIMEOUT=8 OC_MCP_BOUND=6 "$@" python3 -I "$T/mut/$name/d.py" >/dev/null 2>&1; got=$?
+  else env OC_BIN="$DEFSTUB" OC_HOME="$HDEF" OC_ROOT="$ROOT" OC_EVID_DIR="$T/mut/$name/ev" OC_ONLY="${ids%%:*}" OC_TIMEOUT=8 OC_MCP_BOUND=6 "$@" OCM_FENCE_LOG="$FLOGS/mut_$name.log" python3 -I "$FENCE" "$T/mut/$name/d.py" >/dev/null 2>&1; got=$?
        [ "${ids#*:}" != "$ids" ] && got="$(verd "$T/mut/$name/ev/${ids#*:}.json")"; fi
   if [ "$got" != "$exp" ]; then pass=$((pass+1)); echo "PASS mutant_killed_$name"; else fail=$((fail+1)); echo "FAIL mutant_SURVIVED_$name (got '$got')"; fi
 }
@@ -417,7 +441,7 @@ mut R13_missing_ignored 'missing = sorted(set(declared) - set(L))' 'missing = []
 ep "$PORT" gone; mut R3I4_sse_always_pass 'return (PASS if status == 200 and media_type(ctype) == "text/event-stream" else FAIL), f"http={status}' 'return (PASS), f"http={status}' FAIL OC-02C:OC-02C OC_HOME="$H3"; epstop
 mut K1_registry_drops_knob '"OC_BIN", "OC_EXPECT_VERSION", "OC_HOME", ' '"OC_BIN", "OC_EXPECT_VERSION", ' 0 SELFTEST
 mut K2_live_always_true '"live_evidence": not redirects' '"live_evidence": True' yes "FIELD:OC-12:'yes' if d['live_evidence'] is False else 'no'" OC_HOME="$H2"
-mut K3_overrides_not_recorded 'setv = {k: clean(v) for k, v in environ.items() if k.startswith("OC_") and v != ""}' 'setv = {}' yes "FIELD:OC-12:'yes' if 'OC_HOME' in d['identity']['run_context']['overrides'] else 'no'" OC_HOME="$H2"
+mut K3_overrides_not_recorded 'setv = {k: clean(v) for k, v in environ.items() if k.startswith("OC_")}' 'setv = {}' yes "FIELD:OC-12:'yes' if 'OC_HOME' in d['identity']['run_context']['overrides'] else 'no'" OC_HOME="$H2"
 mut P1_poll_single_read 'if key and not pending(out) and key == prev:' 'if key and not pending(out):' 2 "FIELD:OC-02:len(d['iterations'][0]['extra']['listed'])" OC_BIN="$T/lag2" OC_HOME="$H1"
 mut P2_no_pending_check 'if key and not pending(out) and key == prev:' 'if key and key == prev:' BLIND OC-02:OC-02 OC_BIN="$S10" OC_HOME="$H1"
 mut D1_cold_start_ignored 'if after > before:' 'if False:' BLIND OC-02F:OC-02F OC_BIN="$T/cold" OC_HOME="$H1" $OBS
@@ -448,7 +472,9 @@ for p in os.listdir("/proc"):
     if [a.decode(errors="replace") for a in argv] == want:
         os.kill(int(p), signal.SIGKILL); n += 1
 print(n)' "$1"; }
-mut X1_opencode_env_ignored 'out += ocv if honoured is None else [k for k in ocv if k in honoured]' 'out += []' yes "FIELD:OC-11:'yes' if 'OPENCODE_CONFIG' in d['identity']['run_context']['target_redirects'] else 'no'" OPENCODE_CONFIG="/zz/oc-mut-$RUNID.json"
+mut X1_allowlist_bypassed 'env = {k: v for k, v in src.items() if k in ENV_PASS or k.startswith(ENV_PASS_PREFIXES) or k in ENV_XDG}' 'env = dict(src)' yes "FIELD:OC-11:'yes' if 'OPENCODE_CONFIG' in d['identity']['run_context']['child_env']['dropped_names'] and 'OPENCODE_CONFIG' not in d['identity']['run_context']['target_redirects'] else 'no'" OPENCODE_CONFIG="/zz/oc-mut-$RUNID.json"
+mut X7_empty_knob_refusal_off 'empty = [k for k in REFUSE_EMPTY if os.environ.get(k) == ""]' 'empty = []' 4 OC-01 OC_EXPECT_VERSION=
+mut X8_driver_input_ignored 'env_redirects += [f"DRIVER_ENV:{k}" for k in driver_env_inputs(environ)]' 'pass' yes "FIELD:OC-01:'yes' if 'DRIVER_ENV:SSL_CERT_FILE' in d['identity']['run_context']['target_redirects'] else 'no'" SSL_CERT_FILE="/zz/oc-mut-ca-$RUNID.pem"
 ep "$PORT" mcp-json-error-words
 mut X2_result_by_substring '        return (hit[0] if hit and _init_result(hit[0]) else None), st' '        return ({"id": 1, "result": {"protocolVersion": "x"}} if b"protocolVersion" in (raw or b"") else None), st' FAIL OC-02C:OC-02C OC_HOME="$H5"
 epstop
@@ -461,4 +487,14 @@ mut X5_no_sweep 'EXTRA["cleanup"] = sweep(tok)' 'EXTRA["cleanup"] = {"found": 0,
 echo "x5_survivors_reaped=$(reap_marker "ocmt-detached-$RUNID")"
 ok x5_leftover_after_reap 0 "$(leftover "ocmt-detached-$RUNID")"
 
+# class D (F1): the fence refused nothing in the whole hermetic run; positive control: the same fence refuses a needle path
+# per-leg logs: a refusal is attributed to the leg that caused it (paths only, never values)
+ok fence_log_empty 0 "$(cat "$FLOGS"/*.log 2>/dev/null | grep -c .)"
+grep -H . "$FLOGS"/*.log 2>/dev/null | sed "s|^$FLOGS/|FENCE_LOG: |" | head -20
+# control: a fenced drive() leg whose evidence dir is a needle writes ITS OWN per-leg log (attribution path is not blind)
+drive fencectl OC-01 OCM_FENCE_NEEDLE="$T/fencectl"   # its own evidence dir: the driver must open it
+ok fence_per_leg_log_attributed 1 "$([ -s "$FLOGS/fencectl.log" ] && echo 1 || echo 0)"
+printf 'open(%s)\n' "'$(getent passwd "$(id -u)" | cut -d: -f6)/.config/opencode/zz-ocmt-needle'" >"$T/needle.py"
+OCM_FENCE_LOG="$T/fence.needle.log" python3 -I "$FENCE" "$T/needle.py" >/dev/null 2>&1
+ok fence_positive_control_needle_refused 1 "$(grep -c 'zz-ocmt-needle' "$T/fence.needle.log" 2>/dev/null || echo 0)"
 echo "passed=$pass failed=$fail"; [ "$fail" -eq 0 ]

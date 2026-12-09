@@ -9,11 +9,15 @@ Each oracle is control-needled by CALLING THE SAME FUNCTION the test uses (golde
 fail); flow-based tests (OC-08, OC-10) also run a live negative control per iteration. A failing needle => BLIND.
 Records carry §11.4.289(D) identity: realpath + sha256 of the binary, version output, the pid + /proc exe
 realpath/sha256 of the answering process, AND the producing command + every OC_* override + resolved paths
-(identity.run_context). live_evidence is DERIVED FROM THE RESOLVED TARGET (class A, structural re-scope): it is false when ANY input
-that redirects what the binary resolves differs from the account default -- an OC_* target knob, HOME != the passwd home,
-an XDG_{CONFIG,DATA,CACHE,STATE}_HOME that is not the default, any OPENCODE_* variable the binary honours (names enumerated
-from the binary's own bytes at run time, control-needled; a blind enumeration is itself a redirect), or a project config
-(opencode.json / opencode.jsonc / .opencode) in the child working directory or any ancestor. Names are recorded, never values.
+(identity.run_context). live_evidence is DERIVED FROM THE RESOLVED TARGET (class A): the child environment is BUILT from an
+allowlist (PATH, LANG, LC_*, TERM, COLORTERM, NO_COLOR, TZ, USER, LOGNAME, SHELL, TMPDIR, XDG_*); every other ambient name
+(OPENCODE_*, LD_*, NODE_*, BUN_*, proxies, SSL_*, ...) is DROPPED and recorded by name. HOME is always set (passwd home, or the
+fixture under OC_HOME, which also pins every XDG_*_HOME). live_evidence is false when ANY of these holds: an OC_* target knob is
+present (an empty value too; the five knobs without a default fallback refuse an empty value), the child HOME is not the passwd
+home, an XDG_* is not the account default, an OPENCODE_* reached the child env, a driver-side input is present (LD_*, OPENSSL_*,
+SSL_CERT_FILE/DIR, SSLKEYLOGFILE, HOSTALIASES, RES_OPTIONS, LOCALDOMAIN, GCONV_PATH, PYTHON* unless -I), or OC-02C's host is a
+static /etc/hosts entry (that record only). PATH passes and is recorded as a sha256 + entry count. A project config
+(opencode.json / opencode.jsonc / .opencode) in the private child working directory or any ancestor REFUSES the run (exit 4).
 Evidence: <OC_EVID_DIR | docs/qa/opencode_live/<UTC>>/<id>.json, <id>.iterN.raw, SHA256SUMS, summary.json ({verdicts, run})
 
 Env, TARGET-redirecting (recorded, live_evidence=false): OC_BIN OC_EXPECT_VERSION OC_HOME OC_API_PATH OC_ROOT OC_SKILLS_SRC
@@ -28,16 +32,16 @@ lists once before it fills, so it is not used.
 Process lifetime (class C): every child gets a fresh per-iteration token in its environment (OCMATRIX_RUN_TOKEN) and its own
 process group; after each iteration the driver kills its own groups, then sweeps every same-uid process whose environ carries
 the token (a double-forked/detached child included), re-checking start time before each signal, never pid <= 1 or itself.
-The record carries cleanup.found / reaped / remaining; remaining > 0 makes the verdict BLIND (cleanup_failed). Before the
+The startup child (bin_ident) is swept the same way; a failed startup sweep makes every executed test BLIND. The record carries cleanup.found / reaped / remaining; remaining > 0 makes the verdict BLIND (cleanup_failed). Before the
 sweep, a canary the driver starts carrying the same token must be seen by the scan (positive control, independent of whether
 the test's own children are still alive); not seen makes the verdict BLIND (cleanup_instrument_blind). The canary is reaped
-before the sweep, so cleanup.found counts only the test's processes. A child that clears its whole environment is not found
-(honest boundary).
+before the sweep, so cleanup.found counts only the test's processes. Not found (honest boundary): a child that clears or
+filters its environment, re-execs under env -i / sudo / systemd-run, or a D-Bus / systemd activated service.
 OC-02C (class B) reads the response as JSON or as an SSE event stream EVENT BY EVENT until the initialize response (id 1)
 or the deadline; it parses JSON, never substring-matches, and ends a session it opened (DELETE with Mcp-Session-Id).
 OC-02F observes the operator's background DAEMON and is OPT-IN (OC_DAEMON_OBSERVE=1) because a plain `mcp list` can START
 the daemon's MCP fleet; it records descendant counts before/after and is BLIND on a cold start.
-Exit: 4 refused (unknown id / N_ITER<3 / non-numeric or out-of-range knob); 1 any FAIL; 2 any BLIND; 3 nothing executed (all SKIP); else 0.
+Exit: 4 refused (unknown id / N_ITER<3 / non-numeric or out-of-range knob / empty no-default knob / project config); 1 any FAIL; 2 any BLIND; 3 nothing executed (all SKIP); else 0.
 Read-only on the host opencode config.
 """
 from __future__ import annotations
@@ -73,41 +77,99 @@ TIMEOUT = _int("OC_TIMEOUT", "40")
 DAEMON_GAP = _flt("OC_DAEMON_GAP", "5")
 MCP_BOUND = _flt("OC_MCP_BOUND", "90", lo_exclusive=True)
 DAEMON_OBSERVE = os.environ.get("OC_DAEMON_OBSERVE", "") not in ("", "0")
-OC_BIN = os.environ.get("OC_BIN", str(pathlib.Path.home() / ".opencode/bin/opencode"))
+REAL_HOME = pwd.getpwuid(os.getuid()).pw_dir         # the ACCOUNT default (passwd), never the ambient $HOME
+OC_BIN = os.environ.get("OC_BIN", str(pathlib.Path(REAL_HOME) / ".opencode/bin/opencode"))
 EXPECT_VER = os.environ.get("OC_EXPECT_VERSION", "2.3.2")
-HOME = pathlib.Path(os.environ.get("OC_HOME") or pathlib.Path.home())
-CFG = HOME / ".config/opencode/opencode.json"
-CACHE = HOME / ".cache/opencode/npm"
+HOME = pathlib.Path(os.environ.get("OC_HOME") or REAL_HOME)
+XDG_DEFAULTS = {"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share", "XDG_CACHE_HOME": ".cache", "XDG_STATE_HOME": ".local/state"}
+# Class A, decided input table (F2). The child environment is BUILT from this allowlist; every other ambient name is DROPPED
+# (recorded by name only). Allowlisted names either cannot move the target (ENV_PASS) or are target inputs checked against the
+# account default (XDG_*: redirect when not default). HOME is always set by the driver. Nothing named OPENCODE_* passes.
+ENV_PASS = frozenset({"PATH", "LANG", "LANGUAGE", "TERM", "COLORTERM", "NO_COLOR", "TZ", "USER", "LOGNAME", "SHELL", "TMPDIR"})
+ENV_PASS_PREFIXES = ("LC_",)
+ENV_XDG = tuple(XDG_DEFAULTS) + ("XDG_RUNTIME_DIR",)
+# Driver-side inputs (they act on THIS process: its loader, TLS trust, resolver, interpreter). Present => named redirect
+# DRIVER_ENV:<name> => live_evidence=false. A live run is started without them (env -u ...).
+DRIVER_ENV_NAMES = frozenset({"SSL_CERT_FILE", "SSL_CERT_DIR", "SSLKEYLOGFILE", "HOSTALIASES", "RES_OPTIONS", "LOCALDOMAIN", "GCONV_PATH"})
+DRIVER_ENV_PREFIXES = ("LD_", "OPENSSL_")
+_OC_HOME_SET = "OC_HOME" in os.environ
+
+
+def child_env_base(environ=None) -> dict:
+    """The allowlisted part of the child environment (no token, no extras). With OC_HOME every XDG_*_HOME is pinned to the
+    fixture HOME's defaults (F11), so no ambient XDG value reaches a fixture run."""
+    src = os.environ if environ is None else environ
+    env = {k: v for k, v in src.items() if k in ENV_PASS or k.startswith(ENV_PASS_PREFIXES) or k in ENV_XDG}
+    env["HOME"] = str(HOME)
+    if _OC_HOME_SET:
+        for k, d in XDG_DEFAULTS.items():
+            env[k] = str(HOME / d)
+    return env
+
+
+def _xdg_dir(name) -> pathlib.Path:
+    v = child_env_base().get(name)
+    return pathlib.Path(v) if v else HOME / XDG_DEFAULTS[name]
+
+
+CFG = _xdg_dir("XDG_CONFIG_HOME") / "opencode/opencode.json"       # the config file the CHILD resolves (F11)
+CACHE = _xdg_dir("XDG_CACHE_HOME") / "opencode/npm"
 API_PATH = os.environ.get("OC_API_PATH", "/api/health")
 SKILLS_SRC = pathlib.Path(os.environ.get("OC_SKILLS_SRC") or ROOT / "skills")
 SKILLS_WIRED = pathlib.Path(os.environ.get("OC_SKILLS_WIRED") or ROOT / ".opencode/skills")
 EXT_FIXTURE = pathlib.Path(os.environ.get("OC_EXT_FIXTURE") or ROOT / "tests/extensions/fixtures/hello-fixture")
 PROC = pathlib.Path(os.environ.get("OC_PROC_ROOT") or "/proc")
 REAL_PROC = pathlib.Path("/proc")
-CWD = tempfile.gettempdir()
+CWD = None                # set by main() to a private, freshly created directory (make_private_cwd); never a shared dir
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-REDACT = [re.compile(p, re.I) for p in (r"(password\s+)\S+", r"(bearer\s+)\S+", r"((?:api[_-]?key|token|secret|authorization)\s*[=:]\s*)\S+",
-                                          r"(://[^/\s:@]+:)[^@\s]+(?=@)")]
-LONGTOK = re.compile(r"\b(?:sk-|ghp_|xox[a-z]-)[A-Za-z0-9_-]{16,}\b|\b[A-Za-z0-9_-]{40,}\b")
+# F4: ONE credential-shape table. clean() redacts every match; has_credential() (the MCP command-line detector) is True when
+# ANY shape matches. Both read this table, so nothing the detector flags can pass clean() unredacted (and vice versa).
+# Each entry: (name, regex). Group 1, when present, is the kept prefix; the rest of the match is replaced.
+_KEYS = r"(?:passw(?:or)?d|passwd|pass|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credentials?|auth(?:orization)?)"
+CRED_SHAPES = (
+    ("pem_private_key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
+    ("url_userinfo", r"(://[^/\s:@]*:)[^@\s/]+(?=@)"),
+    ("auth_scheme", r"((?:authorization|proxy-authorization)\s*[=:]\s*[\"']?\s*(?:basic|bearer|digest|token|negotiate)?\s*)[^\s\"',}]+"),
+    ("scheme_value", r"(\b(?:basic|bearer|digest|negotiate)\s+)[A-Za-z0-9._~+/=-]{4,}"),
+    ("key_assign", r"([A-Za-z0-9_.-]*" + _KEYS + r"[\"']?\s*[=:]\s*[\"']?)[^\s\"',}]+"),
+    ("key_flag_value", r"((?<![A-Za-z0-9])--?[A-Za-z0-9_-]*" + _KEYS + r"\s+)(?!-)[^\s\"',}]+"),
+    ("short_p_attached", r"((?<!\S)-p)(?=[^\s-])\S+"),
+    ("known_token", r"\b(?:sk-|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[a-z]-|AIza)[A-Za-z0-9_-]{16,}"),
+    ("aws_key_id", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    ("jwt", r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
+    ("long_token", r"\b[A-Za-z0-9_-]{40,}\b"),
+)
+CRED_RES = tuple((n, re.compile(p, re.I)) for n, p in CRED_SHAPES)
 PASS, FAIL, BLOCKED, SKIP, BLIND = "PASS", "FAIL", "BLOCKED_QUOTA", "SKIP", "BLIND"
 EXTRA: dict = {}
 RAW: list = []          # per-iteration full raw text (outside the hash)
 CTL_PATH = os.environ.get("OC_CTL_PATH", "/zz-no-such-route-ctl")
 ENDPOINT_SERVER = os.environ.get("OC_ENDPOINT_SERVER", "cloudflare-docs")
-REAL_HOME = pwd.getpwuid(os.getuid()).pw_dir
+# F3: these knobs have NO empty-means-default fallback; an empty value is REFUSED (exit 4), never silently used
+REFUSE_EMPTY = ("OC_BIN", "OC_EXPECT_VERSION", "OC_API_PATH", "OC_CTL_PATH", "OC_ENDPOINT_SERVER")
+# knobs where an empty value is the documented OFF/none state (flag compared with ("", "0") or with a test id)
+EMPTY_IS_OFF = ("OC_DAEMON_OBSERVE", "OC_T10_FORCE_NEG_ENABLE", "OC_FORCE_NEEDLE_FAIL", "OC_ONLY", "OC_EVID_DIR")
 TOKEN_VAR = "OCMATRIX_RUN_TOKEN"
 _TOKEN = [secrets.token_hex(12)]
-XDG_DEFAULTS = {"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share", "XDG_CACHE_HOME": ".cache", "XDG_STATE_HOME": ".local/state"}
 PROJECT_CONFIG_NAMES = ("opencode.json", "opencode.jsonc", ".opencode")
 FORCE_NEG = os.environ.get("OC_T10_FORCE_NEG_ENABLE", "") not in ("", "0")
 FORCE_NEEDLE_FAIL = os.environ.get("OC_FORCE_NEEDLE_FAIL", "")
 
 
+def _redact_one(rx, s):
+    return rx.sub(lambda m: (m.group(1) if rx.groups >= 1 and m.group(1) is not None else "") + "[REDACTED]", s)
+
+
 def clean(s: str) -> str:
     s = ANSI.sub("", s)
-    for r in REDACT:
-        s = r.sub(r"\1[REDACTED]", s)
-    return LONGTOK.sub("[REDACTED]", s)
+    for _, rx in CRED_RES:
+        s = _redact_one(rx, s)
+    return s
+
+
+def has_credential(s: str) -> bool:
+    """True when ANY shape of CRED_SHAPES matches (the same table clean() redacts)."""
+    return any(rx.search(s) for _, rx in CRED_RES)
 
 
 def sha_file(p) -> str:
@@ -128,19 +190,31 @@ def current_token() -> str:
 
 
 def child_env(extra: dict | None = None) -> dict:
-    """The environment EVERY child gets: ambient env + the run token (+ HOME when OC_HOME redirects the target)."""
-    env = dict(os.environ)
+    """The environment EVERY child gets: the allowlisted ambient names (child_env_base: HOME always set, XDG pinned under
+    OC_HOME) + the run token + driver extras. Every other ambient name is dropped (class A, F2)."""
+    env = child_env_base()
     env[TOKEN_VAR] = _TOKEN[0]
-    if os.environ.get("OC_HOME"):
-        env["HOME"] = str(HOME)
     env.update(extra or {})
     return env
+
+
+def child_cwd() -> str:
+    """The private child working directory; refuses (raises) when main() has not created it, so no child ever inherits the
+    driver's own working directory (F6 R6/R17)."""
+    if not CWD:
+        raise RuntimeError("private child cwd not set (make_private_cwd)")
+    return CWD
+
+
+def make_private_cwd() -> str:
+    """A fresh, empty, private (0700) working directory for every child: never the shared TMPDIR itself."""
+    return tempfile.mkdtemp(prefix="ocm-cwd.", dir=tempfile.gettempdir())
 
 
 def run(cmd, timeout=TIMEOUT, env=None):
     """Bounded child in its OWN process group; on timeout the WHOLE group is killed (not only the direct child)."""
     try:
-        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=CWD,
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=child_cwd(),
                              env=env if env is not None else child_env(), start_new_session=True)
     except FileNotFoundError as e:
         return None, "", f"NOEXEC {e}"
@@ -190,10 +264,12 @@ def starttime_of(pid: int, root=None):
         return None
 
 
-def token_procs(token: str, root=None) -> dict:
-    """pid -> starttime of every SAME-UID process (not us) whose environ carries TOKEN_VAR=token."""
+def token_procs(token: str, root=None, uid=None) -> dict:
+    """pid -> starttime of every SAME-UID process (not us) whose environ carries TOKEN_VAR=token as an EXACT element.
+    uid defaults to ours (a parameter only so the owner filter can be tested without a second account)."""
     root = root or REAL_PROC
-    needle, me, uid, out = f"{TOKEN_VAR}={token}".encode(), os.getpid(), os.getuid(), {}
+    needle, me, out = f"{TOKEN_VAR}={token}".encode(), os.getpid(), {}
+    uid = os.getuid() if uid is None else uid
     for d in root.glob("[0-9]*"):
         try:
             if int(d.name) == me or d.stat().st_uid != uid:
@@ -246,7 +322,7 @@ def cleanup_control_seen(wait_s: float = 3.0) -> bool:
     tok = current_token()
     try:
         c = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=child_env(), start_new_session=True)
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=child_cwd(), env=child_env(), start_new_session=True)
     except OSError:
         return False                                 # the control could not run: never read as "seen"
     seen, t0 = False, time.time()
@@ -259,6 +335,16 @@ def cleanup_control_seen(wait_s: float = 3.0) -> bool:
     finally:
         kill_own(c)
     return seen
+
+
+def startup_cleanup() -> dict:
+    """F7: the startup child (bin_ident) is swept with the SAME positive control as every iteration; ok is False when the
+    canary was not seen or a token-carrying process survived. execute() makes every executed test BLIND when not ok."""
+    control = cleanup_control_seen()
+    res = sweep(current_token())
+    res["control_seen"] = control
+    res["ok"] = bool(control) and res["remaining"] == 0
+    return res
 
 
 def proc_table(root=None) -> dict:
@@ -304,34 +390,29 @@ def bin_ident() -> dict:
     return {"bin_realpath": real, "bin_sha256": sha_file(real) if real else "", "version_out": clean((out or err).strip())[:80]}
 
 
-_NEEDLE_PRESENT, _NEEDLE_ABSENT = "OPENCODE_CONFIG", "OPENCODE_ZZQX_ABSENT"
-_ENV_NAME = re.compile(rb"\bOPENCODE_[A-Z0-9_]{2,}\b")
-
-
-def honoured_env_names(binary) -> set | None:
-    """OPENCODE_* names present in the binary's own bytes (read only, never executed). Control needles: OPENCODE_CONFIG must be
-    found; a fabricated name must not. A blind enumeration returns None (callers treat None as fail-closed)."""
-    try:
-        b = pathlib.Path(binary).read_bytes()
-    except OSError:
-        return None
-    names = {m.decode() for m in _ENV_NAME.findall(b)}
-    if _NEEDLE_PRESENT not in names or _NEEDLE_ABSENT in names:
-        return None
-    return names
-
-
-def target_redirects_env(environ: dict, real_home: str, honoured: set | None) -> list:
-    """Class A: names (never values) of environment inputs that make the binary resolve a target other than the account default."""
+def target_redirects_env(environ: dict, real_home: str) -> list:
+    """Class A: names (never values) of inputs in the CHILD environment that make the binary resolve a target other than the
+    account default: HOME != the passwd home, a non-default XDG_*_HOME / XDG_RUNTIME_DIR, and ANY OPENCODE_* name (the
+    allowlist never passes one, so presence means the allowlist was bypassed: fail-closed, plugin namespace included)."""
     out = []
     if os.path.realpath(environ.get("HOME") or "/nonexistent-home") != os.path.realpath(real_home):
         out.append("HOME")
     for k, d in XDG_DEFAULTS.items():
         if k in environ and os.path.realpath(environ[k]) != os.path.realpath(os.path.join(real_home, d)):
             out.append(k)
-    ocv = sorted(k for k in environ if k.startswith("OPENCODE_"))
-    out += ocv if honoured is None else [k for k in ocv if k in honoured]      # unknown honoured set => every OPENCODE_* counts
+    if "XDG_RUNTIME_DIR" in environ and os.path.realpath(environ["XDG_RUNTIME_DIR"]) != f"/run/user/{os.getuid()}":
+        out.append("XDG_RUNTIME_DIR")
+    out += sorted(k for k in environ if k.startswith("OPENCODE_"))
     return out
+
+
+def driver_env_inputs(environ: dict, ignore_env: bool | None = None) -> list:
+    """Class A, driver side: names of inputs that act on THIS process (loader, TLS trust, resolver, interpreter)."""
+    ignore_env = sys.flags.ignore_environment if ignore_env is None else ignore_env
+    out = [k for k in environ if k in DRIVER_ENV_NAMES or k.startswith(DRIVER_ENV_PREFIXES)]
+    if not ignore_env:
+        out += [k for k in environ if k.startswith("PYTHON")]
+    return sorted(out)
 
 
 def cwd_project_configs(work_dir) -> list:
@@ -346,8 +427,8 @@ def cwd_project_configs(work_dir) -> list:
 
 
 def cmdline_credential_servers(cfg: dict) -> list:
-    """Names (never values) of declared local MCP servers whose COMMAND LINE carries a credential (scheme://user:pass@ or a
-    --password-style argument): visible in /proc/<pid>/cmdline while it runs. Environment-held secrets are not flagged."""
+    """Names (never values) of declared local MCP servers whose COMMAND LINE carries a credential shape from CRED_SHAPES:
+    visible in /proc/<pid>/cmdline while it runs. Environment-held secrets are not flagged."""
     out = []
     m = cfg.get("mcp", {}) if isinstance(cfg, dict) else {}
     m = m.get("servers", m) if isinstance(m.get("servers"), dict) else m
@@ -355,40 +436,44 @@ def cmdline_credential_servers(cfg: dict) -> list:
         cmd = spec.get("command") if isinstance(spec, dict) else None
         if not isinstance(cmd, list):
             continue
-        args = [str(a) for a in cmd]
-        if any(re.search(r"://[^/\s:@]+:[^@\s]+@", a) for a in args) or \
-                any(re.fullmatch(r"--?(password|passwd|pass|pwd|token|secret|api[-_]?key)(=.+)?", a, re.I) for a in args):
+        if has_credential(" ".join(str(a) for a in cmd)):        # the SAME table clean() redacts (F4)
             out.append(name)
     return sorted(out)
 
 
-def run_context(honoured="auto", work_dir=None, environ=None) -> dict:
-    """§11.4.289(D): the producing command + every override + resolved paths. live_evidence is derived from the RESOLVED TARGET (class A)."""
+def run_context(work_dir=None, environ=None, cfg=None, project_configs=None, child=None) -> dict:
+    """§11.4.289(D): the producing command + every override + resolved paths. live_evidence is derived from the RESOLVED TARGET
+    (class A). Every I/O input is injectable (F1): environ (default os.environ), cfg (config file to scan; default CFG),
+    project_configs (function; default cwd_project_configs), child (the child env; default child_env_base(environ))."""
     environ = dict(os.environ if environ is None else environ)
-    setv = {k: clean(v) for k, v in environ.items() if k.startswith("OC_") and v != ""}      # an empty knob means "default" everywhere
+    cfg = CFG if cfg is None else pathlib.Path(cfg)
+    child = child_env_base(environ) if child is None else dict(child)
+    setv = {k: clean(v) for k, v in environ.items() if k.startswith("OC_")}      # PRESENT knob = recorded, empty included (F3)
     known = set(TARGET_KNOBS) | set(SCOPE_KNOBS)
     unknown = sorted(k for k in setv if k not in known)
     redirects = sorted(k for k in setv if k in TARGET_KNOBS or k in unknown)
-    if honoured == "auto":
-        honoured = honoured_env_names(OC_BIN)
-    env_redirects = target_redirects_env(environ, REAL_HOME, honoured)
-    if honoured is None:
-        env_redirects.append("ENV_ENUMERATION_BLIND")
-    projcfg = cwd_project_configs(work_dir or CWD)
+    env_redirects = target_redirects_env(child, REAL_HOME)
+    env_redirects += [f"DRIVER_ENV:{k}" for k in driver_env_inputs(environ)]
+    projcfg = (project_configs or cwd_project_configs)(work_dir or CWD or tempfile.gettempdir())
     if projcfg:
         env_redirects.append("CWD_PROJECT_CONFIG")
     redirects = sorted(set(redirects) | set(env_redirects))
     try:
-        cred = cmdline_credential_servers(load_jsonc(CFG)) if CFG.exists() else []
+        cred = cmdline_credential_servers(load_jsonc(cfg)) if cfg.exists() else []
     except (OSError, ValueError, AttributeError):
         cred = ["<config unparseable>"]
-    ambient = {k: clean(environ[k]) for k in ("HOME",) + tuple(XDG_DEFAULTS) if k in environ}
+    passed = sorted(k for k in child if k in environ and k != "HOME")
+    dropped = sorted(k for k in environ if k not in child and not k.startswith("OC_"))
+    path = child.get("PATH", "")
     return {"argv": [clean(a) for a in sys.argv], "cwd": os.getcwd(), "child_cwd": str(work_dir or CWD), "overrides": dict(sorted(setv.items())),
-            "unknown_overrides": unknown, "target_redirects": redirects, "live_evidence": not redirects, "ambient_env": ambient,
-            "real_home": REAL_HOME, "cwd_project_configs": projcfg, "honoured_env_count": None if honoured is None else len(honoured),
+            "unknown_overrides": unknown, "target_redirects": redirects, "live_evidence": not redirects,
+            "real_home": REAL_HOME, "cwd_project_configs": projcfg,
+            "child_env": {"passed_names": passed, "dropped_names": dropped, "home": clean(child.get("HOME", "")),
+                          "xdg": {k: clean(child[k]) for k in ENV_XDG if k in child},
+                          "path_sha256": hashlib.sha256(path.encode()).hexdigest(), "path_entries": len([x for x in path.split(":") if x])},
+            "driver_env_inputs": driver_env_inputs(environ),
             "config_findings": {"cmdline_credential_servers": cred},
-            "ambient_opencode_env_names": sorted(k for k in environ if k.startswith("OPENCODE_")),
-            "paths": {"driver": str(pathlib.Path(__file__).resolve()), "root": str(ROOT), "home": str(HOME), "config": str(CFG), "plugin_cache": str(CACHE),
+            "paths": {"driver": str(pathlib.Path(__file__).resolve()), "root": str(ROOT), "home": str(HOME), "config": str(cfg), "plugin_cache": str(CACHE),
                       "skills_src": str(SKILLS_SRC), "skills_wired": str(SKILLS_WIRED), "ext_fixture": str(EXT_FIXTURE), "proc_root": str(PROC),
                       "opencode_bin": OC_BIN}, "expect_version": EXPECT_VER}
 
@@ -537,7 +622,7 @@ def initialize_message(ctype, stream, deadline, max_bytes=1 << 20, max_events=20
     data: list = []
     while time.time() < deadline and st["bytes"] < max_bytes and st["events"] < max_events:
         try:
-            line = stream.readline()
+            line = stream.readline(max_bytes - st["bytes"] + 1)      # F5: a single line can never exceed the byte bound
         except (TimeoutError, socket.timeout):
             st["read_timeout"] = True
             break
@@ -779,7 +864,7 @@ def t02():
     env = child_env({"OPENCODE_PASSWORD": secrets.token_hex(16)})            # password lives in the CHILD env only: never printed/recorded
     url = f"http://127.0.0.1:{port}"
     p = subprocess.Popen([OC_BIN, "serve", "--hostname", "127.0.0.1", "--port", str(port)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, cwd=CWD, env=env, start_new_session=True)
+                         stderr=subprocess.DEVNULL, cwd=child_cwd(), env=env, start_new_session=True)
     ident = proc_ident(p.pid)
     EXTRA.update({"serve_pid": ident.get("pid"), "serve_exe_realpath": ident.get("exe_realpath"), "serve_exe_sha256": ident.get("exe_sha256")})
     t0, prev, stable, last, rc = time.time(), None, None, "", 0
@@ -871,6 +956,16 @@ def _end_session(u, sid):
         return f"error:{type(e).__name__}"
 
 
+def hosts_file_names(host, path="/etc/hosts") -> bool:
+    """True when `host` is a name token on a non-comment line of the hosts file (parsed, never a substring match)."""
+    try:
+        lines = pathlib.Path(path).read_text().splitlines()
+    except OSError:
+        return False
+    h = (host or "").lower().rstrip(".")
+    return any(h in [t.lower().rstrip(".") for t in ln.split("#", 1)[0].split()[1:]] for ln in lines)
+
+
 def t02c():
     spec, why = declared_server(ENDPOINT_SERVER)
     if spec is None:
@@ -892,6 +987,7 @@ def t02c():
                          body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                                                                                                           "clientInfo": {"name": "oc-matrix", "version": "1"}}}))
         ip = conn.sock.getpeername()[0] if conn.sock else ""      # before getresponse: http.client may drop the socket
+        peer = conn.sock.getpeercert(binary_form=True) if conn.sock is not None and hasattr(conn.sock, "getpeercert") else None
         resp = conn.getresponse()                      # SSE leg: headers only (a healthy stream stays open, its body is never read)
         status, ctype = resp.status, resp.getheader("content-type", "")
         if transport != "sse":                         # streamable: JSON body, or SSE events read one by one until the id-1 response (class B)
@@ -903,6 +999,10 @@ def t02c():
     except http.client.HTTPException:
         return BLIND, "malformed http response", "cannot parse endpoint response"
     EXTRA["endpoint_host"], EXTRA["endpoint_ip"], EXTRA["transport"], EXTRA["endpoint_server"] = u.hostname, ip, transport, ENDPOINT_SERVER
+    EXTRA["tls_peer_cert_sha256"] = hashlib.sha256(peer).hexdigest() if peer else ("none (plain http)" if u.scheme != "https" else "unavailable")
+    if hosts_file_names(u.hostname):                 # resolver input (class A, A-m6): a static /etc/hosts entry decides the answerer
+        EXTRA.setdefault("test_redirects", []).append("RESOLVER:/etc/hosts")
+    EXTRA["etc_hosts_sha256"] = sha_file("/etc/hosts")
     EXTRA["read_stats"] = stats
     if sid:
         EXTRA["session_end_status"] = _end_session(u, sid)
@@ -919,7 +1019,7 @@ def t07():
         return BLIND, "cannot read --version", "version for comparison unavailable"
     ver = mv.group(1)
     p = subprocess.Popen([OC_BIN, "acp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                         cwd=CWD, env=child_env(), start_new_session=True)
+                         cwd=child_cwd(), env=child_env(), start_new_session=True)
     EXTRA.update(proc_ident(p.pid)); buf = b""; ok = False
     try:
         p.stdin.write((json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": 1, "clientCapabilities": {}}}) + "\n").encode())
@@ -962,7 +1062,7 @@ def http_get(port, path):
 def t08():
     port = free_port()
     p = subprocess.Popen([OC_BIN, "serve", "--hostname", "127.0.0.1", "--port", str(port)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, cwd=CWD, env=child_env(), start_new_session=True)
+                         stderr=subprocess.DEVNULL, cwd=child_cwd(), env=child_env(), start_new_session=True)
     ident = proc_ident(p.pid)
     EXTRA.update({"serve_pid": ident.get("pid"), "serve_exe_realpath": ident.get("exe_realpath"), "serve_exe_sha256": ident.get("exe_sha256")})
     try:
@@ -993,7 +1093,7 @@ def t08():
 
 
 def wire_flow(enable: bool):
-    base = pathlib.Path(tempfile.mkdtemp(prefix="oc10.", dir=CWD))
+    base = pathlib.Path(tempfile.mkdtemp(prefix="oc10.", dir=child_cwd()))
     try:
         r, proj = base / "root", base / "proj"
         (r / "scripts").mkdir(parents=True); (r / "extensions").mkdir()
@@ -1071,7 +1171,11 @@ def execute(tid, evid, ident, ctx):
     rec = {"id": tid, "title": title, "n_iter": N_ITER, "ts": datetime.datetime.now(datetime.UTC).isoformat(), "identity": dict(ident),
            "live_evidence": ctx["live_evidence"]}
     rec["identity"]["run_context"] = ctx
-    if fn is None:
+    start = ctx["startup_cleanup"]
+    if fn is not None and not start["ok"]:
+        fn, why = None, ("startup_cleanup_failed" if start["remaining"] else "startup_cleanup_instrument_blind")
+        rec.update(verdict=BLIND, reason=why, detail="the startup child sweep was not proven clean; nothing was run", iterations=[])
+    elif fn is None:
         rec.update(verdict=SKIP, reason=skip_reason, detail=detail_skip, iterations=[])
     else:
         needle = NEEDLES.get(tid)
@@ -1115,6 +1219,10 @@ def execute(tid, evid, ident, ctx):
                     v = FAIL; rec["reason"] = "nondeterministic"; detail = "NONDETERMINISTIC across iterations: " + detail
             else:
                 v = verdicts[0]
+            test_redirects = sorted({r for it in its for r in it["extra"].get("test_redirects", [])})
+            if test_redirects:
+                rec["live_evidence"] = False
+                rec["test_redirects"] = test_redirects
             rec.update(verdict=v, detail=detail, iterations=its, control_needle="passed" if needle else "n/a")
     (evid / f"{tid}.json").write_text(json.dumps(rec, indent=2) + "\n")
     return rec
@@ -1142,14 +1250,22 @@ def main():
     if badknob:
         print(f"REFUSED: non-numeric or out-of-range {badknob} (OC_TIMEOUT>0, OC_DAEMON_GAP finite>=0, OC_MCP_BOUND finite>0)", file=sys.stderr)
         return 4
+    empty = [k for k in REFUSE_EMPTY if os.environ.get(k) == ""]
+    if empty:
+        print(f"REFUSED: empty value for {empty} (no default fallback; unset the knob to use the default)", file=sys.stderr)
+        return 4
     if unknown or N_ITER < 3:
         print(f"REFUSED: unknown ids {unknown}" if unknown else f"REFUSED: OC_N_ITER={N_ITER} < 3 (§11.4.50 floor)", file=sys.stderr)
         return 4
     evid = pathlib.Path(os.environ.get("OC_EVID_DIR") or ROOT / "docs/qa/opencode_live" / datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ"))
-    evid.mkdir(parents=True, exist_ok=True)
     global CWD
-    CWD = tempfile.mkdtemp(prefix="ocm-cwd.", dir=tempfile.gettempdir())      # private, empty working dir for every child (class A: no project config)
+    CWD = make_private_cwd()                         # private, empty working dir for every child (class A: no project config)
     try:
+        projcfg = cwd_project_configs(CWD)
+        if projcfg:                                   # F9: refuse, never execute a binary that may load an ancestor project config
+            print(f"REFUSED: project config reachable from the child working directory: {projcfg}", file=sys.stderr)
+            return 4
+        evid.mkdir(parents=True, exist_ok=True)
         return _main(only, evid)
     finally:
         if pathlib.Path(CWD).name.startswith("ocm-cwd.") and len(pathlib.Path(CWD).parts) >= 3:
@@ -1159,7 +1275,7 @@ def main():
 def _main(only, evid):
     new_run_token()
     ident, ctx = bin_ident(), run_context(work_dir=CWD)
-    ctx["bin_ident_cleanup"] = sweep(current_token())
+    ctx["startup_cleanup"] = startup_cleanup()
     recs = [execute(t, evid, dict(ident), ctx) for t in only]
     (evid / "summary.json").write_text(json.dumps({"verdicts": {r["id"]: r["verdict"] for r in recs}, "run": ctx}, indent=2) + "\n")
     with open(evid / "SHA256SUMS", "w") as f:
