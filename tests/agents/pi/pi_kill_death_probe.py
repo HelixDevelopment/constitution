@@ -77,9 +77,17 @@ def one(bw, root, home):
         return {"root": root, "load1": round(load, 2), "ncpu": os.cpu_count(), "dead": dead, "death_s": round(t1 - t0, 3),
                 "reaped": reaped, "reap_s": round(t2 - t0, 3)}
     finally:
+        # every wait is bounded (F11): a process that cannot be reaped keeps its run dir in place and is reported, never waited for
+        gone = True
         if p is not None and p.poll() is None:
-            p.kill(); p.wait()
-        rm_run_dir(base, root)
+            p.kill()
+            try:
+                p.wait(timeout=CUT)
+            except subprocess.TimeoutExpired:
+                gone = False
+                print("not reaped within %ss after SIGKILL; run dir %s kept" % (CUT, base), file=sys.stderr)
+        if gone:
+            rm_run_dir(base, root)
 
 
 def main():

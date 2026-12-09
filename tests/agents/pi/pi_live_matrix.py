@@ -77,7 +77,7 @@ agent-dir config in the sandbox | 4 BLOCKED_QUOTA | 3 unknown/empty selection or
 a refused --out).
 SKIP reasons use the §11.4.69 closed set; model-call tests use `operator_attended` (detail: needs_operator_approval).
 """
-import argparse, base64, ctypes, datetime, hashlib, hmac, json, os, pathlib, pwd, re, secrets, select, shutil, signal, stat, subprocess, sys, tempfile, time
+import argparse, base64, ctypes, datetime, hashlib, hmac, json, math, os, pathlib, pwd, re, secrets, select, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 PI = os.environ.get("PI_MATRIX_PI_BIN") or "pi"
@@ -1231,11 +1231,47 @@ INFO_WAIT_S, REAP_WAIT_S, DEATH_WAIT_S = 30.0, 10.0, 15.0
 LOAD_FACTOR_MAX = 8.0
 
 
-def wait_bounds(base_reap=10.0, base_death=15.0):
-    """(reap, death) seconds: the base bounds times the run-queue load per CPU (1-minute load average / CPUs, at least 1,
-    at most LOAD_FACTOR_MAX), so a run on a loaded host waits longer before it reports a process as not reaped or not dead."""
+def cgroup_cpu_quota(proc_cgroup="/proc/self/cgroup", root="/sys/fs/cgroup"):
+    """The tightest cgroup v2 cpu.max quota (in CPUs) on the path from this process's cgroup up to the root, or None when there
+    is none or it cannot be read."""
     try:
-        f = os.getloadavg()[0] / (os.cpu_count() or 1)
+        with open(proc_cgroup) as f:
+            rel = next((l.rstrip("\n").split(":", 2)[2] for l in f if l.startswith("0::")), None)
+    except (OSError, IndexError):
+        return None
+    if rel is None:
+        return None
+    parts, best = [x for x in rel.split("/") if x], None
+    for n in range(len(parts), -1, -1):
+        try:
+            with open(os.path.join(root, *parts[:n], "cpu.max")) as f:
+                quota, period = f.read().split()[:2]
+            if quota != "max" and float(period) > 0:
+                q = float(quota) / float(period)
+                best = q if best is None else min(best, q)
+        except (OSError, ValueError, IndexError):
+            continue
+    return best
+
+
+def cpu_budget(quota=None):
+    """CPUs this process may really use: its affinity set (os.cpu_count() ignores it), capped by the cgroup cpu quota (§12.11)."""
+    try:
+        n = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        n = os.cpu_count() or 1
+    q = cgroup_cpu_quota() if quota is None else quota
+    if q is not None:
+        n = min(n, max(1, math.ceil(q)))
+    return max(1, n)
+
+
+def wait_bounds(base_reap=10.0, base_death=15.0):
+    """(reap, death) seconds: the base bounds times the run-queue load per usable CPU (1-minute load average / cpu_budget, at
+    least 1, at most LOAD_FACTOR_MAX), so a run on a loaded host waits longer before it reports a process as not reaped or not
+    dead."""
+    try:
+        f = os.getloadavg()[0] / cpu_budget()
     except OSError:
         f = LOAD_FACTOR_MAX
     f = min(LOAD_FACTOR_MAX, max(1.0, f))
@@ -1248,6 +1284,73 @@ def temp_root_fstype(tmp):
         return mounts().get(visible_mount_id(str(tmp)), {}).get("fstype")
     except (OSError, ValueError):
         return None
+# Byte budget of the sandbox's overlay uppers (§12.6 / §12.9): with the temp root on tmpfs they live in RAM. The outer refuses to
+# start unless the temp root has the budget plus a floor free (file system) and the host has them available (MemAvailable); a
+# monitor thread then measures the allocated bytes under the sandbox base and kills the sandbox when the budget is exceeded.
+# 2 GiB: a pi run writes a few MB (measured: docs/qa/pi_live/README.md, "Byte budget"); the figure is a ceiling, not an expectation.
+BYTE_BUDGET = 2 * 1024 ** 3
+FREE_FLOOR = 2 * 1024 ** 3
+MEMINFO = "/proc/meminfo"
+BUDGET_POLL_S = 1.0
+
+
+def tmp_space_problem(tmp, budget, floor):
+    """None when the temp root's file system and the host's available memory each have budget + floor bytes free; else why not
+    (also when either cannot be read: fail closed)."""
+    try:
+        sv = os.statvfs(str(tmp))
+        free = sv.f_bavail * sv.f_frsize
+        with open(MEMINFO) as f:
+            avail = next(int(l.split()[1]) * 1024 for l in f if l.startswith("MemAvailable:"))
+    except (OSError, ValueError, StopIteration, IndexError) as e:
+        return "the free space of %s or the available memory cannot be read (%s)" % (tmp, type(e).__name__)
+    need = budget + floor
+    if free < need:
+        return "the temp root %s has %d bytes free, less than the byte budget %d plus the floor %d" % (tmp, free, budget, floor)
+    if avail < need:
+        return "the host has %d bytes of memory available, less than the byte budget %d plus the floor %d" % (avail, budget, floor)
+    return None
+
+
+def used_bytes(base):
+    """Bytes allocated (st_blocks * 512) under base, never following a symlink; an unreadable entry counts nothing."""
+    total, stack = 0, [base]
+    while stack:
+        d = stack.pop()
+        try:
+            it = os.scandir(d)
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                total += st.st_blocks * 512
+                if stat.S_ISDIR(st.st_mode):
+                    stack.append(e.path)
+    return total
+
+
+def start_budget_monitor(L, base, budget, interval=BUDGET_POLL_S):
+    """A thread that measures the sandbox base every `interval` s and, once it holds more than `budget` bytes, marks the life
+    over budget and kills the sandbox through the armed kill hook. Returns (stop event, thread); stop it before stop_sandbox."""
+    stop = threading.Event()
+
+    def watch():
+        while not stop.wait(interval):
+            if used_bytes(base) > budget:
+                L["over_budget"] = True
+                k = _SIG["kill"]
+                if k:
+                    k()
+                return
+    t = threading.Thread(target=watch, daemon=True)
+    t.start()
+    return stop, t
+
+
 _SIG = {"got": None, "kill": None}
 
 
@@ -1260,10 +1363,12 @@ def _on_signal(signum, frame):
 
 
 def pidfd_exited(pfd, timeout):
-    """True once the process behind the pidfd has exited (the pidfd polls readable); False if it still runs after `timeout` s."""
+    """True once the process behind the pidfd has exited (the pidfd polls readable); False if it still runs after `timeout` s,
+    and False (never True) for a closed or invalid fd: a death proof must not say 'dead' for a descriptor it cannot read."""
     po = select.poll()
     po.register(pfd, select.POLLIN)
-    return bool(po.poll(max(0, int(timeout * 1000))))
+    # only POLLIN is an exit: a closed or invalid fd polls POLLNVAL (and an error POLLERR), which proves nothing about the process
+    return any(ev & select.POLLIN for _, ev in po.poll(max(0, int(timeout * 1000))))
 
 
 def parse_info(buf):
@@ -1416,7 +1521,7 @@ def _kill_now(L):
 
 def new_life():
     return {"proc": None, "proc_pfd": None, "cfd": None, "cstate": "none", "why": None, "child_pid": None, "killed": [],
-            "dead": False, "base_removed": False}
+            "dead": False, "base_removed": False, "over_budget": False}
 
 
 def start_sandbox(L, cmd, env, rfd, harness):
@@ -1492,6 +1597,22 @@ def refuse(out_fd, why, **detail):
 
 
 def outer(a, argv):
+    """Installs the stop-signal handlers for the WHOLE run, including the removal of the base and the evidence writes (a signal
+    there is recorded and the writes complete, instead of the default action ending the outer half way), runs _outer, and puts
+    the handlers back last."""
+    old_handlers = {sg: signal.getsignal(sg) for sg in OUTER_SIGNALS}
+    _SIG.update(got=None, kill=None)
+    try:
+        for sg in OUTER_SIGNALS:
+            signal.signal(sg, _on_signal)
+        return _outer(a, argv)
+    finally:
+        for sg, h in old_handlers.items():
+            signal.signal(sg, h)
+        _SIG["kill"] = None
+
+
+def _outer(a, argv):
     if os.environ.get(OUTER_DEPTH_ENV):
         print("no sandbox: re-entered the outer without a namespace (a bwrap that does not build one)", file=sys.stderr); return 2
     tmp = pathlib.Path(os.path.realpath(tempfile.gettempdir()))
@@ -1503,6 +1624,9 @@ def outer(a, argv):
               "system the overlay's unmount syncs that whole file system, so a killed sandbox is not proven dead in any fixed bound "
               "(measured: more than 120 s); nothing created (set TMPDIR to a tmpfs, e.g. /dev/shm)" % (tmp, fs or "an unreadable mount"),
               file=sys.stderr); return 2
+    why = tmp_space_problem(tmp, BYTE_BUDGET, FREE_FLOOR)
+    if why:
+        print("no sandbox: %s; nothing created" % why, file=sys.stderr); return 2
     global REAP_WAIT_S, DEATH_WAIT_S
     REAP_WAIT_S, DEATH_WAIT_S = wait_bounds()
     out, why = check_out(a.out)
@@ -1516,12 +1640,8 @@ def outer(a, argv):
     if out_fd is None:
         print("refused: --out %s changed between the check and its creation" % out, file=sys.stderr); return 64
     prefix = "pi_matrix_sbx_"
-    old_handlers = {sg: signal.getsignal(sg) for sg in OUTER_SIGNALS}
-    _SIG.update(got=None, kill=None)
     L, base, harness = new_life(), None, os.path.abspath(__file__)
     try:
-        for sg in OUTER_SIGNALS:
-            signal.signal(sg, _on_signal)
         base = tempfile.mkdtemp(prefix=prefix, dir=str(tmp))  # under the REAL temp root: the guarded remover accepts it
         home = pathlib.Path(os.path.realpath(REAL_HOME))
         ag = pathlib.Path(os.path.realpath(AGENT))
@@ -1531,7 +1651,7 @@ def outer(a, argv):
         nonce, nname, key = secrets.token_hex(16), ".pi_matrix_nonce_" + secrets.token_hex(6), secrets.token_bytes(32)
         msg = {"key": key.hex(), "nonce": nonce, "nonce_name": nname, "upper": upper, "upper_agent": upper2, "agent_overlay": agent_ov,
                "run_id": secrets.token_hex(8), "outer_ns": ns_ids()}
-        p, rfd = None, None
+        p, rfd, monitor = None, None, None
         try:
             for d in (upper, work, upper2, work2):
                 if d:
@@ -1553,6 +1673,7 @@ def outer(a, argv):
             t0 = time.time()
             pre = start_sandbox(L, cmd, env, rfd, harness)
             proc = L["proc"]
+            monitor = start_budget_monitor(L, base, BYTE_BUDGET) if proc else None
             try:
                 rest = proc.communicate(timeout=max(0.0, a.timeout - (time.time() - t0)))[0] if proc else None
                 p = None if proc is None else subprocess.CompletedProcess(cmd, proc.returncode, pre + (rest or b""), None)
@@ -1560,6 +1681,9 @@ def outer(a, argv):
                 p = None
             t1 = time.time()
         finally:
+            if monitor:
+                monitor[0].set()
+                monitor[1].join(timeout=BUDGET_POLL_S * 5 + 5)
             if rfd is not None:
                 os.close(rfd)
             life = stop_sandbox(L)  # the sandboxed process is killed and proven dead BEFORE anything of the base is touched
@@ -1567,8 +1691,6 @@ def outer(a, argv):
         skip = (nname,)
         writes = listing(upper, skip) + ([dict(w, path="agent:" + w["path"]) for w in listing(upper2, skip)] if upper2 else [])
     finally:
-        for sg, h in old_handlers.items():
-            signal.signal(sg, h)
         _SIG["kill"] = None
         if base is not None and L["dead"]:
             rm_sandbox(base, prefix)
@@ -1597,6 +1719,9 @@ def outer(a, argv):
         if got is not None:
             return refuse(out_fd, "the outer received signal %d; the sandboxed run was stopped and nothing it produced is used" % got,
                           problems=life, sandbox=sandbox)
+        if L["over_budget"]:
+            return refuse(out_fd, "the sandbox wrote more than the byte budget of %d bytes; it was stopped and nothing it produced is used"
+                          % BYTE_BUDGET, problems=life, sandbox=sandbox)
         if p is None:
             return refuse(out_fd, "the sandboxed run timed out after %ss" % a.timeout, problems=life, sandbox=sandbox)
         payload, probs = verify_bundle(p.stdout, key, msg, p.returncode, t0, t1)

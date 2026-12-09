@@ -18,11 +18,17 @@ temp root, adaptive bounds, pidfd_open failure, disarm after stop); K* = DERIVED
 enumerated by tests/agents/pi/pi_lifecycle_census.py (a census that is not clean makes this run BLIND).
 Each run also gets its own private tmpfs root for the suite's per-case harness temp roots (PI_LOGIC_TMPFS, prefix pi_mutrun_,
 under PI_MUT_TMPFS, default /dev/shm), leak-checked and removed the same way.
-usage: test_pi_live_matrix_mutations.py [--only NAME ...] [--group PREFIX ...] [--workers N] [--list]
-Exit: 0 every mutation killed | 1 a mutation survived | 2 the CONTROL run failed or leaked (BLIND), a mutation did not apply
+Environment-proof (round 4, review F5): the run is cut into batches and the unmutated CONTROL is run BEFORE and AFTER every batch,
+alone (no mutant running). A batch's results count only when BOTH bracketing controls pass the whole suite and leak nothing, i.e.
+every case passes unmutated in that same window; a batch whose bracket fails is run once more (after a fresh control), and a second
+failure makes the run BLIND (exit 2). A kill is recorded with the killing case AND its failure message. The suite needs a working
+sandbox environment (README, "Preconditions"): a foreign session whose read-write mount cannot be resolved makes inner-proof cases
+fail without any mutation, which the controls then report as BLIND instead of as 'killed'.
+usage: test_pi_live_matrix_mutations.py [--only NAME ...] [--group PREFIX ...] [--workers N] [--batch N] [--evidence PATH] [--list]
+Exit: 0 every mutation killed | 1 a mutation survived | 2 a CONTROL run failed or leaked (BLIND), a mutation did not apply
 (its anchor text is missing or ambiguous: the list is stale), or the tracked harness changed during the run.
 """
-import argparse, concurrent.futures, os, pathlib, secrets, shutil, subprocess, sys, tempfile
+import argparse, concurrent.futures, json, os, pathlib, secrets, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -226,7 +232,13 @@ def rm_tmpfs_root(root):
 
 def run_one(name, old, new, src):
     """Runs the suite against a copy (mutated unless old is None) inside a private temp root, so every sandbox and fixture the
-    run creates lands there. Returns (line, killed, leaked): leaked lists whatever the run left in its root."""
+    run creates lands there. Returns (line, killed, leaked): leaked lists whatever the run left in its root. run_detail returns the
+    same run as a dict that also carries the killing case and its failure message."""
+    d = run_detail(name, old, new, src)
+    return d["line"], d["killed"], d["leaked"]
+
+
+def run_detail(name, old, new, src):
     m = HERE / (".mut_%s_%s.py" % (name, secrets.token_hex(3)))
     root = tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=TMP)
     troot = None
@@ -241,13 +253,19 @@ def run_one(name, old, new, src):
         except subprocess.TimeoutExpired:
             # the suite bounds each case (CaseTimeout), so this means the suite itself hung: never counted as a kill
             leaked = sorted(os.listdir(root)) + ["tmpfs:" + n for n in sorted(os.listdir(troot))]
-            return "SURVIVED  %s  rc=timeout (the suite did not finish in 3600 s)  leaked=%s" % (name, leaked), False, leaked
+            return {"name": name, "line": "SURVIVED  %s  rc=timeout (the suite did not finish in 3600 s)  leaked=%s" % (name, leaked),
+                    "killed": False, "leaked": leaked, "rc": "timeout", "case": None, "message": None}
         leaked = sorted(os.listdir(root)) + ["tmpfs:" + n for n in sorted(os.listdir(troot))]
         tail = "  leaked=%s" % leaked if leaked else ""
-        fails = [l.split()[1] for l in r.stdout.splitlines() if l.startswith("FAIL ")]
+        fail_lines = [l for l in r.stdout.splitlines() if l.startswith("FAIL ")]
+        fails = [l.split()[1] for l in fail_lines]
         if r.returncode == 1 and fails:
-            return "KILLED    %s  by %s%s" % (name, fails[0], tail), True, leaked
-        return "SURVIVED  %s  rc=%s %s%s" % (name, r.returncode, (r.stdout.strip().splitlines() or [""])[-1], tail), False, leaked
+            msg = fail_lines[0].split(None, 2)[2].strip() if len(fail_lines[0].split(None, 2)) > 2 else ""
+            return {"name": name, "line": "KILLED    %s  by %s: %s%s" % (name, fails[0], msg[:160], tail), "killed": True, "leaked": leaked,
+                    "rc": 1, "case": fails[0], "message": msg, "all_failed_cases": len(fails)}
+        last = (r.stdout.strip().splitlines() or [""])[-1]
+        return {"name": name, "line": "SURVIVED  %s  rc=%s %s%s" % (name, r.returncode, last, tail), "killed": False, "leaked": leaked,
+                "rc": r.returncode, "case": None, "message": None, "summary": last}
     finally:
         if m.exists() and m.parent == HERE and m.name.startswith(".mut_"):
             m.unlink()
@@ -258,11 +276,53 @@ def run_one(name, old, new, src):
             rm_root(root)
 
 
+def reviewer_round3(src):
+    """The round-3 reviewer's mutants RX2, RX4, RX6, RX8, RX10 (adopted verbatim from rx_mutants.py: same anchor, same replacement;
+    RX1, RX3, RX5 and RX9 were already killed and are kept too)."""
+    pin_old = src[src.index("    fails = []\n    try:\n        st = _proc_status(child)"):src.index("    if fails:\n        os.close(pfd)")]
+    pin_new = ('    fails = ["exited before it could be verified"] if pidfd_exited(pfd, 0) else []\n'
+               + pin_old.replace("    fails = []\n", "", 1).replace(
+                   '    if pidfd_exited(pfd, 0):\n        fails.append("exited before it could be verified")\n', "", 1))
+    stop_body = src[src.index('    probs, proc = [], L["proc"]\n'):src.index('    if not L["dead"]:\n        probs.append("the sandboxed process was not proven dead")')]
+    return [
+        ("RX1_load_15min_not_1min", "f = os.getloadavg()[0] / cpu_budget()", "f = os.getloadavg()[2] / cpu_budget()"),
+        ("RX2_death_wait_unit_10x_short", "return any(ev & select.POLLIN for _, ev in po.poll(max(0, int(timeout * 1000))))",
+         "return any(ev & select.POLLIN for _, ev in po.poll(max(0, int(timeout * 100))))"),
+        ("RX3_kill_is_sigterm", "signal.pidfd_send_signal(pfd, signal.SIGKILL)\n        return True",
+         "signal.pidfd_send_signal(pfd, signal.SIGTERM)\n        return True"),
+        ("RX4_unreadable_fstype_accepted", '    if fs != "tmpfs":\n', '    if fs is not None and fs != "tmpfs":\n'),
+        ("RX5_fds_closed_before_death_proof",
+         '    L["dead"] = proc is None or (L["cstate"] == "verified" and pidfd_exited(L["cfd"], DEATH_WAIT_S))\n'
+         '    for k in ("cfd", "proc_pfd"):\n        if L[k] is not None:\n            os.close(L[k])\n            L[k] = None\n',
+         '    _c = L["cfd"]\n'
+         '    for k in ("cfd", "proc_pfd"):\n        if L[k] is not None:\n            os.close(L[k])\n            L[k] = None\n'
+         '    L["dead"] = proc is None or (L["cstate"] == "verified" and pidfd_exited(_c, DEATH_WAIT_S))\n'),
+        ("RX6_pending_check_before_arming",
+         '    _SIG["kill"] = lambda: _kill_now(L)\n    if _SIG["got"] is not None:\n        _kill_now(L)\n',
+         '    if _SIG["got"] is not None:\n        _kill_now(L)\n    _SIG["kill"] = lambda: _kill_now(L)\n'),
+        ("RX8_pin_exited_check_before_proc_read", pin_old, pin_new),
+        ("RX9_pidfd_failure_falls_through", '            _kill_started(L)\n            return b""\n', '            _kill_started(L)\n'),
+        ("RX10_disarm_after_fds_closed",
+         '    _SIG["kill"] = None  # disarmed first: the fds below are closed, a later signal must not reach them\n' + stop_body,
+         '    pass\n' + stop_body + '    _SIG["kill"] = None\n'),
+        # round 4: POLLNVAL read as an exit (the pre-fix pidfd_exited)
+        ("RX11_pollnval_is_an_exit", "return any(ev & select.POLLIN for _, ev in po.poll(max(0, int(timeout * 1000))))",
+         "return bool(po.poll(max(0, int(timeout * 1000))))"),
+    ]
+
+
+def window_ok(d):
+    """A CONTROL result counts when the whole suite passed on the unmutated copy and nothing leaked."""
+    return bool(d["rc"] == 0 and not d["killed"] and not d["leaked"])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", action="append")
     ap.add_argument("--group", action="append", help="run only mutants whose name starts with this prefix")
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--batch", type=int, default=60, help="mutants per batch; the CONTROL runs before and after every batch")
+    ap.add_argument("--evidence", help="write one JSON line per mutant (case, message, window) and per control to this file")
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
     src = H.read_text()
@@ -270,7 +330,7 @@ def main():
         derived = pi_lifecycle_census.derived_mutants(src)
     except RuntimeError as e:
         print("BLIND: %s" % e); return 2
-    allm = MUTATIONS + derived
+    allm = MUTATIONS + reviewer_round3(src) + derived
     if a.list:
         print("\n".join(n for n, _, _ in allm)); return 0
     todo, stale = [], 0
@@ -282,23 +342,57 @@ def main():
         if src.count(old) != 1:
             stale += 1; print("STALE     %s (anchor found %d times)" % (name, src.count(old)), flush=True); continue
         todo.append((name, old, new))
-    # control needle (§11.4.273): the UNMUTATED copy must pass every case and leave nothing behind; a suite that fails for any
-    # other reason would otherwise report every mutation as KILLED
-    line, failed, leaked = run_one("CONTROL_unmutated", None, None, src)
-    print("CONTROL   %s" % line, flush=True)
-    if failed or leaked or not line.startswith("SURVIVED") or " rc=0 " not in line:
+    ev = open(a.evidence, "w") if a.evidence else None
+
+    def log(rec):
+        if ev:
+            ev.write(json.dumps(rec, sort_keys=True) + "\n"); ev.flush()
+
+    window = [0]
+
+    def control(label):
+        window[0] += 1
+        d = run_detail("CONTROL_" + label, None, None, src)
+        d["window"] = window[0]
+        print("CONTROL   %s  %s" % (label, d["line"]), flush=True)
+        log({k: d[k] for k in ("name", "rc", "case", "message", "leaked", "window")} | {"control": True, "ok": window_ok(d)})
+        return window_ok(d), d
+
+    # the CONTROL (§11.4.273): the UNMUTATED copy must pass every case and leave nothing behind, before the first batch and
+    # again after EVERY batch; a suite that fails for any other reason (a changed environment) would otherwise report every
+    # mutation as KILLED, which the round-3 review showed happening live (91 of 312 'kills' were environment failures)
+    ok, d = control("start")
+    if not ok:
         print("BLIND: the unmutated harness did not pass the suite cleanly; no mutation result is meaningful"); return 2
     killed = survived = leaks = 0
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.workers)) as ex:
-        for line, ok, leaked in ex.map(lambda t: run_one(*t, src), todo):
-            print(line, flush=True)
-            killed += ok; survived += not ok; leaks += bool(leaked)
+    results = []
+    batches = [todo[i:i + max(1, a.batch)] for i in range(0, len(todo), max(1, a.batch))]
+    for bi, batch in enumerate(batches, 1):
+        for attempt in (1, 2):
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.workers)) as ex:
+                got = list(ex.map(lambda t: run_detail(*t, src), batch))
+            ok_after, d = control("after_batch_%d%s" % (bi, "" if attempt == 1 else "_retry"))
+            if ok_after:
+                break
+            print("WINDOW    batch %d attempt %d: the control FAILED after the batch (%s); its results are discarded" % (bi, attempt, d["line"][:200]), flush=True)
+            if attempt == 2:
+                print("BLIND: the environment failed the unmutated suite twice around batch %d; no mutation result of it is meaningful" % bi)
+                return 2
+            ok_again, d = control("before_batch_%d_retry" % bi)
+            if not ok_again:
+                print("BLIND: the unmutated suite fails after a changed environment (%s)" % d["line"][:200]); return 2
+        for g in got:
+            print(g["line"], flush=True)
+            log({k: g.get(k) for k in ("name", "killed", "case", "message", "rc", "leaked")} | {"window": window[0], "batch": bi})
+            killed += g["killed"]; survived += not g["killed"]; leaks += bool(g["leaked"])
+            results.append(g)
     if H.read_text() != src:
         print("the tracked harness changed during the run"); return 2
     for n_, why in RETIRED:
         print("RETIRED   %s  (%s)" % (n_, why))
-    print("mutations=%d killed=%d survived=%d stale=%d retired=%d runs_that_leaked=%d (each run's private temp root was removed)"
-          % (killed + survived + stale, killed, survived, stale, len(RETIRED), leaks))
+    print("mutations=%d killed=%d survived=%d stale=%d retired=%d runs_that_leaked=%d batches=%d controls=%d (every kill counted only "
+          "with a passing control before and after its batch; each run's private temp root was removed)"
+          % (killed + survived + stale, killed, survived, stale, len(RETIRED), leaks, len(batches), window[0]))
     return 2 if stale else (1 if survived else 0)
 
 

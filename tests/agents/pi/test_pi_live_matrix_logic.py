@@ -157,6 +157,15 @@ class _OsProxy:
         return self._over[n] if n in self._over else getattr(os, n)
 
 
+def _cpu_over(n):
+    """_OsProxy overrides that make the harness see n usable CPUs (n None: neither the affinity nor the count is readable)."""
+    def aff(pid=0):
+        if n is None:
+            raise OSError(22, "no affinity")
+        return set(range(n))
+    return {"sched_getaffinity": aff, "cpu_count": lambda: n}
+
+
 def _sleeper(c, secs=None):
     """A plain sleeping child of the suite (watched by a token, killed by the cleanup) and a pidfd on it."""
     tok = c.token()
@@ -413,15 +422,16 @@ def _(c):
 def _(c):
     # the reap and death bounds are stretched by the run-queue load per CPU, between x1 and x LOAD_FACTOR_MAX
     mod = load_mod(c)
+    mod.cgroup_cpu_quota = lambda *a, **k: None
     for load, cpus, want in ((0.0, 16, (10.0, 15.0)), (16.0, 16, (10.0, 15.0)), (64.0, 16, (40.0, 60.0)), (1e6, 16, (80.0, 120.0)),
                              (8.0, None, (80.0, 120.0))):
-        mod.os = _OsProxy(getloadavg=lambda l=load: (l, l, l), cpu_count=lambda n=cpus: n)
+        mod.os = _OsProxy(getloadavg=lambda l=load: (l, l, l), **_cpu_over(cpus))
         got = mod.wait_bounds()
         expect(got == want, "load %s cpus %s: %s, want %s" % (load, cpus, got, want))
 
     def boom():
         raise OSError(5, "no load")
-    mod.os = _OsProxy(getloadavg=boom, cpu_count=lambda: 16)
+    mod.os = _OsProxy(getloadavg=boom, **_cpu_over(16))
     expect(mod.wait_bounds() == (80.0, 120.0), "an unreadable load did not give the widest bounds: %s" % (mod.wait_bounds(),))
 
 
@@ -480,7 +490,8 @@ def _(c):
     # wait bounds from the load (wait_bounds) for this run
     mod, fh, fake, ev = fake_home_mod(c)
     mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(c.tmp), mkdtemp=tempfile.mkdtemp)
-    mod.os = _OsProxy(getloadavg=lambda: (48.0, 0, 0), cpu_count=lambda: 16)
+    mod.cgroup_cpu_quota = lambda *a, **k: None
+    mod.os = _OsProxy(getloadavg=lambda: (48.0, 0, 0), **_cpu_over(16))
 
     def stub(L, *a):
         raise RuntimeError("stub start")
@@ -1036,6 +1047,337 @@ def _(c):
         expect(got is None and kill is None, "a stale signal state reached the run: got %r kill %r" % (got, kill))
 
 
+# ------------------------------------------------------------------ round-4 units: the reviewer's surviving mutants (RX2, RX4, RX6,
+# RX8, RX10), the pidfd POLLNVAL defect (F8), the byte budget (F7), the cgroup-aware CPU count (F12), handler lifetime (F9).
+# Each is DETERMINISTIC (no timing race, no dependence on the host's session mounts): it drives the function through the one
+# ordering or magnitude the mutant changes.
+def _run_outer(mod, ev, stub, c):
+    """The harness's outer, in process, with start_sandbox replaced by `stub`; (rc or 'raised', stderr, out path)."""
+    mod.start_sandbox = stub
+    a = types.SimpleNamespace(out=str(ev / ("run_" + secrets.token_hex(3))), timeout=60, iterations=1, only=["P01"], spacing=0)
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        try:
+            rc = mod.outer(a, ["--out", a.out])
+        except RuntimeError:
+            rc = "raised"
+    return rc, err.getvalue(), pathlib.Path(a.out)
+
+
+@case("U_pidfd_exited_is_not_true_for_a_bad_fd")
+def _(c):
+    # F8: a closed fd polls POLLNVAL; the death proof must not read that as 'exited' (the process below is alive)
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    f = os.pidfd_open(s.pid)
+    try:
+        expect(mod.pidfd_exited(f, 0) is False, "control: a live process through an OPEN pidfd reported exited")
+        os.close(f)
+        expect(mod.pidfd_exited(f, 0) is False, "a CLOSED fd number reported a live process as exited (POLLNVAL read as an exit)")
+        expect(mod.pidfd_exited(-1 & 0x7fffffff, 0) is False, "an out-of-range fd number reported exited")
+        expect(os.waitpid(s.pid, os.WNOHANG) == (0, 0), "control: the process must still be alive")
+        signal.pidfd_send_signal(sfd, signal.SIGKILL)
+        expect(mod.pidfd_exited(sfd, 30) is True, "control: an OPEN pidfd on a killed process must report exited")
+    finally:
+        try:
+            os.close(f)
+        except OSError:
+            pass
+        signal_child(s, signal.SIGKILL)
+        s.wait(timeout=60)
+
+
+@case("U_death_wait_has_the_full_magnitude")
+def _(c):
+    # RX2: the death proof waits the WHOLE bound before it gives up on a process that does not die (not a tenth of it, not ten
+    # times it); the direction alone (U_death_wait_is_a_real_bound) does not pin the unit
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL); c.procs.append(q)
+    mod._send_kill = lambda pfd: True  # claims the kill; the sleeper keeps running
+    bound = 2.0
+    mod.DEATH_WAIT_S = bound
+    L = mod.new_life(); L.update(proc=q, proc_pfd=os.pidfd_open(q.pid), cfd=sfd, cstate="verified", child_pid=s.pid)
+    try:
+        t0 = time.monotonic()
+        probs = mod.stop_sandbox(L)
+        took = time.monotonic() - t0
+        expect(L["dead"] is False and "the sandboxed process was not proven dead" in probs, "control: a live process was proven dead: %s" % probs)
+        expect(bound * 0.9 <= took <= bound + 8.0, "the death wait lasted %.2f s for a bound of %.1f s" % (took, bound))
+    finally:
+        signal_child(s, signal.SIGKILL); s.wait(timeout=60)
+
+
+def _outer_stub_world(c):
+    mod, fh, fake, ev = fake_home_mod(c)
+    mod.tempfile = types.SimpleNamespace(gettempdir=lambda: str(c.tmp), mkdtemp=tempfile.mkdtemp)
+
+    def reaches_start(L, *a):
+        raise RuntimeError("stub start")
+    return mod, ev, reaches_start
+
+
+@case("U_temp_root_fs_unreadable_or_foreign_is_refused")
+def _(c):
+    # RX4: the file-system type of the temp root being UNREADABLE (None) or anything but tmpfs is a refusal that creates nothing;
+    # only a readable 'tmpfs' reaches the start (the control)
+    mod, ev, reaches_start = _outer_stub_world(c)
+    for fs, refused in ((None, True), ("ext4", True), ("overlay", True), ("", True), ("tmpfs", False)):
+        mod.temp_root_fstype = lambda tmp, fs=fs: fs
+        before = sorted(os.listdir(c.tmp))
+        rc, err, out = _run_outer(mod, ev, reaches_start, c)
+        if refused:
+            expect(rc == 2 and "not tmpfs" in err and sorted(os.listdir(c.tmp)) == before and not out.exists(),
+                   "fs %r was not refused first: rc %r %s" % (fs, rc, err[-250:]))
+            expect(("an unreadable mount" in err) == (fs in (None, "")), "fs %r: unreadable-mount wording %s" % (fs, err[-250:]))
+        else:
+            expect(rc == "raised", "control: fs tmpfs did not reach the start: rc %r %s" % (rc, err[-250:]))
+
+
+@case("U_arming_comes_before_the_pending_check")
+def _(c):
+    # RX6 / F2: a stop signal that arrives AFTER start_sandbox's last look at the pending signal but BEFORE the kill is armed is
+    # lost unless the check comes after the arming. The signal is delivered at the instant the kill hook is assigned.
+    mod = load_mod(c)
+    fake = c.base / "fake_bwrap"
+    fake.write_text("#!%s -I\nimport os, sys, time\nos.write(int(sys.argv[2]), b'{\"child-pid\": 1}')\ntime.sleep(60)\n" % sys.executable)
+    fake.chmod(0o700)
+    mod.REAP_WAIT_S, mod.DEATH_WAIT_S = 3.0, 3.0
+
+    class SigBox(dict):
+        def __setitem__(self, k, v):
+            if k == "kill" and v is not None:
+                mod._on_signal(signal.SIGTERM, None)  # the handler runs here: the hook is still the old one (None)
+            dict.__setitem__(self, k, v)
+    mod._SIG = SigBox(got=None, kill=None)
+    r, w = os.pipe()
+    L = mod.new_life()
+    try:
+        mod.start_sandbox(L, [str(fake), "x"], dict(os.environ), r, str(c.h))
+        expect(mod._SIG["got"] == signal.SIGTERM, "control: the stop signal was not delivered")
+        expect(L["cstate"] == "unverified" and L["proc"] is not None, "control: the fake bwrap was not started and refused: %s" % L)
+        expect(L["killed"] == ["started process"], "the stop signal that came before the arming was not acted on: %s" % L["killed"])
+    finally:
+        probs = mod.stop_sandbox(L) if L["proc"] is not None else []
+        os.close(r); os.close(w)
+    expect(L["proc"] is None or L["proc"].returncode == -signal.SIGKILL, "the started process was not killed: %s" % L["proc"].returncode)
+
+
+@case("U_pin_child_checks_exit_after_the_proc_reads")
+def _(c):
+    # RX8: pin_child's 'exited' check comes AFTER the /proc reads (a pid whose process ended while /proc was read must not be
+    # verified: the pid could have been reused). The process is killed during the read of its status.
+    mod = load_mod(c)
+    s, sfd, tok = _sleeper(c)
+    real = mod._proc_status
+    done = []
+
+    def killing_status(pid):
+        st = real(pid)
+        if not done:
+            done.append(pid)
+            fd = os.pidfd_open(pid)
+            signal.pidfd_send_signal(fd, signal.SIGKILL)
+            expect(mod.pidfd_exited(fd, 30), "control: the child did not end")
+            os.close(fd)
+        return st
+    mod._proc_status = killing_status
+    try:
+        pfd, state, why = mod.pin_child(s.pid, os.getpid(), 3, str(c.h))
+        expect(pfd is None and state == "unverified" and "exited before it could be verified" in (why or ""),
+               "a process that ended during the /proc reads was not refused as exited: %s %r" % (state, why))
+        expect(done == [s.pid], "control: the kill hook ran %s" % done)
+    finally:
+        s.wait(timeout=60)
+
+
+@case("U_stop_sandbox_disarms_before_closing_fds")
+def _(c):
+    # RX10 / NEW-A: stop_sandbox disarms the kill hook BEFORE it closes the pidfds. A stop signal delivered right after the
+    # verified pidfd was closed, while an unrelated process's pidfd has taken the same fd number, must not reach that process.
+    mod = load_mod(c)
+    mod.REAP_WAIT_S, mod.DEATH_WAIT_S = 0.5, 10.0
+    started, sfd1, t1 = _sleeper(c)
+    inner, cfd, t2 = _sleeper(c)
+    decoy, dfd, t3 = _sleeper(c)
+    os.close(sfd1); os.close(dfd)
+    L = mod.new_life(); L.update(proc=started, proc_pfd=os.pidfd_open(started.pid), cfd=cfd, cstate="verified", child_pid=inner.pid)
+    cfd_num = cfd
+    mod._SIG = {"got": None, "kill": (lambda: mod._kill_now(L))}  # armed, as start_sandbox leaves it
+    fired = []
+
+    def close(fd):
+        os.close(fd)
+        if fd == cfd_num and not fired:
+            fired.append(fd)
+            d = os.pidfd_open(decoy.pid)
+            if d != cfd_num:
+                os.dup2(d, cfd_num)
+                os.close(d)
+            mod._on_signal(signal.SIGTERM, None)
+    mod.os = _OsProxy(close=close)
+    try:
+        probs = mod.stop_sandbox(L)
+        expect(fired == [cfd_num], "control: the verified pidfd was never closed through the hook: %s" % fired)
+        expect(L["dead"] is True, "control: the sandboxed process was not proven dead: %s %s" % (L, probs))
+        time.sleep(0.3)
+        expect(decoy.poll() is None, "a stop signal after the close killed an UNRELATED process through a reused fd number")
+    finally:
+        mod.os = os
+        try:
+            os.close(cfd_num)
+        except OSError:
+            pass
+        for q in (started, inner, decoy):
+            if q.returncode is None:  # stop_sandbox reaped `started`; a reaped pid is never signalled (it could be reused)
+                signal_child(q, signal.SIGKILL)
+            q.wait(timeout=60)
+
+
+@case("U_handlers_stay_until_the_writes_are_done")
+def _(c):
+    # F9: the stop-signal handlers are installed for the removal of the base and for the evidence writes, not only for the run
+    mod, ev, reaches_start = _outer_stub_world(c)
+    seen = {}
+    real_rm, real_write = mod.rm_sandbox, mod.write_files
+
+    def rm(*a):
+        seen["rm"] = signal.getsignal(signal.SIGTERM) is mod._on_signal
+        return real_rm(*a)
+
+    def wf(*a):
+        seen["write"] = (signal.getsignal(signal.SIGTERM) is mod._on_signal and signal.getsignal(signal.SIGHUP) is mod._on_signal)
+        return real_write(*a)
+    mod.rm_sandbox, mod.write_files = rm, wf
+    rc, err, out = _run_outer(mod, ev, reaches_start, c)
+    expect(rc == "raised" and seen.get("rm") is True, "the handler was not in place while the base was removed: %s %s" % (seen, err[-200:]))
+
+    def signalled(L, *a):
+        mod._SIG["got"] = signal.SIGTERM
+        return b""
+    rc, err, out = _run_outer(mod, ev, signalled, c)
+    expect(rc == 2 and seen.get("write") is True, "the handlers were not in place during the evidence writes: %s %s" % (seen, err[-200:]))
+    expect(signal.getsignal(signal.SIGTERM) is not mod._on_signal and signal.getsignal(signal.SIGHUP) is not mod._on_signal,
+           "the handlers were not restored at the very end")
+
+
+@case("U_byte_budget_floor_and_refusal")
+def _(c):
+    # F7: the outer refuses, creating nothing, when the temp root's file system or the host's memory lacks budget + floor bytes
+    mod, ev, reaches_start = _outer_stub_world(c)
+    mi = c.base / "meminfo"
+    GiB = 1024 ** 3
+    need = mod.BYTE_BUDGET + mod.FREE_FLOOR
+    expect(mod.BYTE_BUDGET >= GiB and mod.FREE_FLOOR >= GiB, "the budget and the floor are not at least 1 GiB: %d %d" % (mod.BYTE_BUDGET, mod.FREE_FLOOR))
+
+    def sv(free):
+        return types.SimpleNamespace(f_bavail=free // 4096, f_frsize=4096)
+
+    def world(free, avail_kib, mem=True):
+        mi.write_text(("MemTotal: 1 kB\nMemAvailable: %d kB\n" % avail_kib) if mem else "MemTotal: 1 kB\n")
+        mod.MEMINFO = str(mi)
+        mod.os = _OsProxy(statvfs=lambda p: sv(free))
+    ok_kib = (need + GiB) // 1024
+    world(need + GiB, ok_kib)
+    expect(mod.tmp_space_problem(c.tmp, mod.BYTE_BUDGET, mod.FREE_FLOOR) is None, "control: enough space was refused")
+    world(need - 4096, ok_kib)
+    p1 = mod.tmp_space_problem(c.tmp, mod.BYTE_BUDGET, mod.FREE_FLOOR)
+    expect(p1 and "bytes free" in p1, "too little disk space was accepted: %r" % p1)
+    world(need + GiB, (need - 1024) // 1024)
+    p2 = mod.tmp_space_problem(c.tmp, mod.BYTE_BUDGET, mod.FREE_FLOOR)
+    expect(p2 and "memory available" in p2, "too little available memory was accepted: %r" % p2)
+    world(need + GiB, ok_kib, mem=False)
+    p3 = mod.tmp_space_problem(c.tmp, mod.BYTE_BUDGET, mod.FREE_FLOOR)
+    expect(p3 and "cannot be read" in p3, "an unreadable MemAvailable was accepted: %r" % p3)
+    mod.MEMINFO = str(c.base / "no_such_meminfo")
+    mod.os = _OsProxy(statvfs=lambda p: sv(need + GiB))
+    expect("cannot be read" in (mod.tmp_space_problem(c.tmp, mod.BYTE_BUDGET, mod.FREE_FLOOR) or ""), "a missing meminfo was accepted")
+    mod.MEMINFO = str(mi)
+    mod.os = _OsProxy(statvfs=lambda p: (_ for _ in ()).throw(OSError(5, "no statvfs")))
+    expect("cannot be read" in (mod.tmp_space_problem(c.tmp, mod.BYTE_BUDGET, mod.FREE_FLOOR) or ""), "a failing statvfs was accepted")
+    # through the outer: nothing is created, the start is never reached
+    for free, kib in ((need - 4096, ok_kib), (need + GiB, (need - 1024) // 1024)):
+        world(free, kib)
+        before = sorted(os.listdir(c.tmp))
+        rc, err, out = _run_outer(mod, ev, reaches_start, c)
+        expect(rc == 2 and "less than the byte budget" in err and sorted(os.listdir(c.tmp)) == before and not out.exists(),
+               "a temp root without room was not refused first: rc %r %s" % (rc, err[-250:]))
+    world(need + GiB, ok_kib)
+    rc, err, out = _run_outer(mod, ev, reaches_start, c)
+    expect(rc == "raised", "control: a temp root with room did not reach the start: rc %r %s" % (rc, err[-250:]))
+
+
+@case("U_byte_budget_monitor_and_used_bytes")
+def _(c):
+    # F7: used_bytes counts what is allocated under the base without following symlinks; the monitor marks the life over budget and
+    # kills through the armed hook once the budget is passed, and does nothing while it is not
+    mod = load_mod(c)
+    base = c.base / "ubase"; (base / "d").mkdir(parents=True)
+    big = c.base / "outside_big"; big.write_bytes(os.urandom(4 * 1024 * 1024))
+    (base / "d" / "f").write_bytes(os.urandom(1024 * 1024))
+    (base / "link").symlink_to(big)
+    (base / "dlink").symlink_to(c.base)
+    used = mod.used_bytes(str(base))
+    expect(1024 * 1024 <= used < 2 * 1024 * 1024, "used_bytes %d: the 1 MiB file is missed or a symlink was followed" % used)
+    expect(mod.used_bytes(str(c.base / "no_such_dir")) == 0, "an unreadable base did not count 0")
+    L = mod.new_life(); calls = []
+    mod._SIG = {"got": None, "kill": lambda: calls.append(1)}
+    stop, t = mod.start_budget_monitor(L, str(base), 10 * 1024 * 1024, interval=0.05)
+    time.sleep(0.6)
+    stop.set(); t.join(timeout=10)
+    expect(L["over_budget"] is False and not calls and not t.is_alive(), "control: the monitor fired under budget: %s %s" % (L["over_budget"], calls))
+    stop, t = mod.start_budget_monitor(L, str(base), 1024 * 1024 // 2, interval=0.05)
+    expect(wait_for(lambda: L["over_budget"] and calls, 60), "the monitor did not mark the life over budget and kill: %s %s" % (L["over_budget"], calls))
+    stop.set(); t.join(timeout=10)
+    expect(calls == [1], "the kill hook ran %s times, want once (the monitor ends after it kills)" % len(calls))
+    L2 = mod.new_life(); mod._SIG = {"got": None, "kill": None}
+    stop, t = mod.start_budget_monitor(L2, str(base), 1024, interval=0.05)  # no armed hook: marked over budget, nothing to call
+    expect(wait_for(lambda: L2["over_budget"], 60), "an over-budget run was not marked when no kill hook was armed")
+    stop.set(); t.join(timeout=10)
+
+
+@case("U_over_budget_run_is_refused")
+def _(c):
+    # F7: a run the monitor marked over budget is refused with that reason (not reported as a timeout or accepted)
+    mod, ev, reaches_start = _outer_stub_world(c)
+
+    def over(L, *a):
+        q = subprocess.Popen([sys.executable, "-I", "-c", "pass"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE); c.procs.append(q)
+        L.update(proc=q, proc_pfd=os.pidfd_open(q.pid), cfd=os.pidfd_open(q.pid), cstate="verified", child_pid=q.pid, over_budget=True)
+        return b""
+    rc, err, out = _run_outer(mod, ev, over, c)
+    refusal = [json.loads(p.read_text()) for p in out.rglob("outer_refusal.json")]
+    expect(rc == 2 and refusal and "byte budget" in refusal[0].get("refused", ""), "an over-budget run: rc %r refusal %s %s" % (rc, refusal, err[-250:]))
+
+
+@case("U_cpu_budget_honours_affinity_and_cgroup_quota")
+def _(c):
+    # F12: the usable CPU count is the affinity set capped by the tightest cgroup cpu.max quota on the path to the root
+    mod = load_mod(c)
+    root = c.base / "cg"; (root / "a" / "b").mkdir(parents=True)
+    pc = c.base / "proc_cgroup"
+    pc.write_text("12:cpu:/legacy\n0::/a/b\n")
+    (root / "cpu.max").write_text("max 100000\n")
+    (root / "a" / "cpu.max").write_text("max 100000\n")
+    (root / "a" / "b" / "cpu.max").write_text("150000 100000\n")
+    expect(mod.cgroup_cpu_quota(str(pc), str(root)) == 1.5, "own cgroup quota: %s" % mod.cgroup_cpu_quota(str(pc), str(root)))
+    (root / "a" / "cpu.max").write_text("50000 100000\n")
+    expect(mod.cgroup_cpu_quota(str(pc), str(root)) == 0.5, "the tighter ancestor quota was not taken")
+    (root / "a" / "b" / "cpu.max").write_text("max 100000\n"); (root / "a" / "cpu.max").write_text("max 100000\n")
+    expect(mod.cgroup_cpu_quota(str(pc), str(root)) is None, "'max' everywhere is no quota")
+    pc.write_text("12:cpu:/legacy\n")
+    expect(mod.cgroup_cpu_quota(str(pc), str(root)) is None, "a cgroup v1 file (no 0:: line) is no quota")
+    expect(mod.cgroup_cpu_quota(str(c.base / "none"), str(root)) is None, "an unreadable cgroup file is no quota")
+    mod.os = _OsProxy(**_cpu_over(16))
+    expect(mod.cpu_budget(quota=1.5) == 2 and mod.cpu_budget(quota=0.2) == 1 and mod.cpu_budget(quota=64.0) == 16, "quota capping")
+    mod.os = _OsProxy(**_cpu_over(4))
+    expect(mod.cpu_budget(quota=1e9) == 4, "an affinity of 4 CPUs was not honoured (os.cpu_count would say %s)" % os.cpu_count())
+    mod.os = _OsProxy(sched_getaffinity=lambda pid=0: (_ for _ in ()).throw(OSError(22, "x")), cpu_count=lambda: 6)
+    expect(mod.cpu_budget(quota=1e9) == 6, "without an affinity the CPU count is used")
+    mod.os = _OsProxy(sched_getaffinity=lambda pid=0: (_ for _ in ()).throw(OSError(22, "x")), cpu_count=lambda: None)
+    expect(mod.cpu_budget(quota=1e9) == 1, "no affinity and no CPU count gave %s" % mod.cpu_budget(quota=1e9))
+
+
 @case("U_lifecycle_census_clean")
 def _(c):
     # the census of the lifecycle class (pi_lifecycle_census.py) sees every scope function of THIS harness, every derived mutant
@@ -1045,16 +1387,35 @@ def _(c):
     cen = importlib.util.module_from_spec(spec); spec.loader.exec_module(cen)
     src = pathlib.Path(c.h).read_text()
     atoms, probs, blind = cen.census(src)
-    expect(not probs and not blind and len(atoms) > 100, "census of the harness not clean: %d atoms, %s %s" % (len(atoms), probs, blind))
+    expect(not probs and not blind and len(atoms) > 400, "census of the harness not clean: %d atoms, %s %s" % (len(atoms), probs, blind))
     kinds = {a["kind"] for a in atoms}
-    expect(kinds == {"test", "operand", "compif", "check", "except", "bound", "effect"}, "an atom kind was never seen: %s" % kinds)
+    want = {"test", "operand", "compif", "check", "except", "bound", "effect", "vcompare", "vbound", "arith", "numconst", "csub",
+            "sigconst", "boolconst", "order", "defer"}
+    expect(kinds == want, "an atom kind was never seen (or an unknown one appeared): %s" % (kinds ^ want))
     _, _, b = cen.census(src, cen.SCOPE + ("no_such_function_pi_logic",), parse=False)
     expect(any("no_such_function_pi_logic" in x for x in b), "control: a missing scope function did not make the census BLIND")
-    _, _, b = cen.census(src.replace("    if fails:\n        os.close(pfd)", "    if fails or 0:\n        os.close(pfd)"), parse=False)
-    expect(any("positive needle" in x for x in b), "control: a missing known atom did not make the census BLIND")
-    cen.EQUIVALENT = {"K_no_such_atom_test_1": "fixture"}
+    for old, new, needle in (("signal.pidfd_send_signal(pfd, signal.SIGKILL)", "signal.pidfd_send_signal(pfd, 9)", "sigconst"),
+                             ('    if fs != "tmpfs":', '    if fs:', "vcompare"),
+                             ("po.poll(max(0, int(timeout * 1000)))", "po.poll(5000)", "arith")):
+        expect(src.count(old) == 1, "control: the needle anchor %r is not unique" % old)
+        _, _, b = cen.census(src.replace(old, new), parse=False)
+        expect(any("needle not found" in x and needle in x for x in b), "control: removing a known %s atom did not make the census BLIND: %s" % (needle, b))
+    cen.EQUIVALENT = {"no_such_function|test|x": "fixture"}
     _, p2, _ = cen.census(src, parse=False)
-    expect(any("K_no_such_atom_test_1" in x for x in p2), "control: a stale EQUIVALENT entry was not reported")
+    expect(any("no_such_function|test|x" in x for x in p2), "control: a stale EQUIVALENT entry was not reported")
+    # every kind is derived by a synthetic function (the instrument's own golden-TRUE fixture): each mutant applies and parses
+    syn = ("import signal\n_SIG = {}\n\ndef f(x, L, pfd):\n    if x != 1 and x < 2:\n        L['a'] = 1\n"
+           "        signal.pidfd_send_signal(pfd, signal.SIGKILL)\n    _SIG['kill'] = None\n    y = x * 10 + 3\n    t = L['k'][-1]\n"
+           "    z = L['q'][:4]\n    ok = True\n    L.update(a=1)\n    return ok\n")
+    cen.EQUIVALENT = {}
+    sa, sp, sb = cen.census(syn, scope=("f",))
+    sk = {a["kind"] for a in sa}
+    expect(not sp and not sb and sk >= {"vcompare", "vbound", "arith", "numconst", "csub", "sigconst", "boolconst", "order", "defer", "test",
+                                        "operand", "effect"}, "the synthetic function did not give every kind: %s %s %s" % (sorted(sk), sp, sb))
+    texts = {(a["kind"], a["text"]) for a in sa}
+    expect(("csub", "-1") in texts and ("csub", "4") in texts and ("numconst", "10") in texts and ("sigconst", "signal.SIGKILL") in texts,
+           "a known synthetic atom was not found: %s" % sorted(texts))
+    expect(not any(a["kind"] == "vcompare" and "no_such_text" in a["text"] for a in sa), "negative control: a fabricated atom was found")
 
 
 @case("U_ns_proof_needs_both_ids")

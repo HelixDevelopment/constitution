@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-08 |
 | Last modified | 2026-12-09 |
 | Status | no live evidence (owed to an operator-approved live window) |
@@ -61,13 +61,19 @@ closures that rest on it are PROVISIONAL (§11.4.290).
 The outer refuses to run (exit 2, nothing created) when its temp root (`TMPDIR`, default `/tmp`) is not a tmpfs. Set
 `TMPDIR=/dev/shm` on a host whose `/tmp` is on disk.
 
-Why, measured on the development host (16 CPUs, 1-minute load 68 to 98) with `tests/agents/pi/pi_kill_death_probe.py`, which
-builds the harness's sandbox shape, writes one file through the home overlay, SIGKILLs the sandbox's pid 1 and times the end:
+Why, measured on the development host (16 CPUs) with `tests/agents/pi/pi_kill_death_probe.py`, which builds the harness's
+sandbox shape, writes one file through the home overlay, SIGKILLs the sandbox's pid 1 and times the end. The committed evidence is
+`docs/qa/pi_live/kill_death_probe_20261209.jsonl` (with its `.sha256`): 10 runs on a tmpfs temp root at a 1-minute load of about 38,
+every run proven dead and reaped, pid 1 gone after the kill in at most 0.010 s and bwrap reaped in at most 0.011 s.
 
-| Overlay upper and work dirs on | Runs | Pid 1 gone after the kill | bwrap reaped after the kill |
-| --- | --- | --- | --- |
-| tmpfs (`/dev/shm`) | 20 | at most 0.011 s | at most 0.016 s |
-| a busy ext4 disk | 1 | not within 120 s | not within 240 s |
+| Overlay upper and work dirs on | Runs | Pid 1 gone after the kill | bwrap reaped after the kill | Evidence |
+| --- | --- | --- | --- | --- |
+| tmpfs (`/dev/shm`) | 10 | at most 0.010 s | at most 0.011 s | committed (above) |
+| tmpfs (`/dev/shm`), earlier session | 20 | at most 0.011 s | at most 0.016 s | NOT committed, UNCONFIRMED |
+| a busy ext4 disk, earlier session | 1 | not within 120 s | not within 240 s | NOT committed, UNCONFIRMED |
+
+The two earlier rows are the author's recollection of a previous session and have no file in this branch; treat them as leads, not
+as evidence. The ext4 row is a single run and is the basis of the causal explanation below, which is therefore UNCONFIRMED too.
 
 On the disk, the dying process sat in uninterruptible sleep in `wb_wait_for_completion`: when the last process of the mount
 namespace exits, the overlay's unmount syncs the whole upper file system, and on a busy disk that waits for the disk's
@@ -77,7 +83,7 @@ write-back, so the same kill ends in milliseconds.
 
 The waits after a kill (`REAP_WAIT_S` 10 s and `DEATH_WAIT_S` 15 s) are bounds with a margin of about a thousand times the
 measured tmpfs time, not expected durations. Each run stretches them by the run-queue load per CPU (`wait_bounds`: the 1-minute
-load average divided by the CPU count, at least 1, at most 8), so a run on a loaded host waits longer before it reports a
+load average divided by the CPU budget (the affinity set capped by the cgroup quota), at least 1, at most 8), so a run on a loaded host waits longer before it reports a
 process as not reaped or not proven dead. An unproven death keeps the sandbox base in place and refuses the run.
 
 ## Hermetic suite: lifecycle census and mutants
@@ -91,12 +97,10 @@ and/or operands, comprehension filters, the pin checks, except handlers, wait bo
 mutant per atom. The mutation driver (`tests/agents/pi/test_pi_live_matrix_mutations.py`) runs every derived mutant (group `K`)
 with the hand-written ones through the whole suite; a census that is not clean makes the driver report BLIND.
 
-- An atom that no case can tell apart is listed in the census's `EQUIVALENT` table with the reason. There are five:
-  - `K_read_bwrap_info_effect_3`: its unregister runs only after the loop condition has already become false.
-  - `K_pin_child_operand_1`: a bool is 0 or 1, so the `child <= 1` check refuses it with the same result and message.
-  - `K_stop_sandbox_operand_5`: closing an already-closed file object does nothing.
-  - `K_outer_effect_7`: `stop_sandbox` always runs after the start and clears the kill hook first; the outer's clear is a second one.
-  - `K_outer_operand_3`: `L["dead"]` becomes true only in `stop_sandbox`, which runs only once the base exists.
+- An atom that no case can tell apart is listed in the census's `EQUIVALENT` table (keyed by function, kind and text) with the reason.
+  Round 4 has one: `read_bwrap_info|effect|po.unregister(info_r)`, whose unregister runs only after the loop condition has already
+  become false. The five round-3 entries were re-derived under the new atom keys; those that a case now kills were removed, and the
+  table fails the suite when an entry no longer names an atom (a stale entry).
 - A mutant killed only by chance (for example by a `/proc` entry that vanished during a walk) is not counted as covered: in the
   round-3 final runs `K_descends_from_except_1` was killed in one run and survived the next, so it got its own case.
 - Fd hygiene is checked by order: a case records the opens, pipes and closes in order, because a freed fd number is reused at
@@ -117,3 +121,39 @@ Filing a tracker item waits for the id allocator. The operator decision of 2026-
 Correction record. Commit `e25190dc` has the malformed key `Roadmap item:` (not `Roadmap-Item:`). That commit is already on the published `main`, so it is not rewritten (§11.4.113). This paragraph is the forward correction: read its key as `Roadmap-Item: UNFILED - owed`.
 
 When the item is filed, its id replaces the placeholder in new commits only.
+
+## Preconditions of the hermetic suite (owed item, F13)
+
+The suite's real-sandbox cases (the SX, PR, OS and CH groups and `LC_timeout_kills_the_sandbox_then_cleans`) start a real bwrap
+sandbox and its inner sandbox proof reads every read-write mount of the host. The proof fails closed: a read-write mount it cannot
+resolve (for example another user's session mount such as `/run/user/<uid>/doc`, a `fuse.portal` mount that answers
+`Permission denied`) makes the inner proof fail and the cases report FAIL, without any change to the code. Measured on 2026-12-09 on
+the development host: while such a foreign mount was present, the same 2 cases failed identically on the previous tip
+(`4319e13a`, run from an extracted copy) and on this tip. The cases need a host without an unresolvable read-write mount; the
+mutation driver's bracketing controls report such a host as BLIND (exit 2) and never count a kill on it. This is an environment
+precondition, not a defect to be worked around by weakening the proof. No tracker item is filed yet (the allocator is owed, see
+below); it is recorded here as owed work.
+
+## Byte budget and free-space floor (§12.6, §12.9)
+
+The sandbox's home and agent overlays keep their upper layers on the tmpfs temp root, so everything pi writes is held in RAM. The outer
+therefore refuses to start (exit 2, nothing created) when the temp root's file system has less than the budget plus the floor free
+(`BYTE_BUDGET` 2 GiB plus `FREE_FLOOR` 2 GiB, against both the file system's available blocks and `MemAvailable`; an unreadable value
+refuses too). During the run a monitor thread sums the allocated bytes of the sandbox base once a second without following symlinks and,
+past the budget, kills the sandbox through the armed kill hook; the run is then refused with the budget named. The proofs are the
+hermetic cases `U_byte_budget_floor_and_refusal`, `U_byte_budget_monitor_and_used_bytes` and `U_over_budget_run_is_refused`
+(unit-class, test doubles). No live measurement of how many bytes a real pi writes exists yet: the 2 GiB figures are limits chosen by the
+author, UNCONFIRMED as to being sufficient or too tight for the real pi.
+
+## Round 4 changes (structural)
+
+- Census: whole functions, 16 mutation kinds derived from the syntax tree (tests, operands, comprehension filters, checks, handlers,
+  bounds, effects, comparison negation, neighbouring comparison, arithmetic, numeric constants, constant substitution, signal
+  constants, boolean constants, statement order, deferred arming), each kind with a control needle that removes it.
+- Mutation driver: runs an unmutated control before and after every batch and counts a batch only when both pass; the reviewer's
+  round-3 mutants RX1 to RX10 are built into it, plus RX11 (POLLNVAL read as an exit). Each kill is recorded with the killing case and its
+  message; `--evidence PATH` writes them as JSON lines.
+- Harness: a closed or invalid pidfd is never read as an exit (POLLIN only); the CPU count for the load-scaled bounds is the affinity set
+  capped by the tightest cgroup v2 `cpu.max` quota; the signal handlers stay installed until the final writes are done (the wrapper
+  restores them in a `finally`).
+- Probe: every wait in `pi_kill_death_probe.py` is bounded; a process that cannot be reaped keeps its run directory and is reported.
