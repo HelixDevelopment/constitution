@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-09 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -16,6 +16,8 @@
 - [Commands](#commands)
 - [Reservations](#reservations)
 - [Audit](#audit)
+- [Membership and id domain](#membership-and-id-domain)
+- [Read side effects](#read-side-effects)
 - [Departures from the D-27 text](#departures-from-the-d-27-text)
 - [Tests](#tests)
 - [Limits](#limits)
@@ -36,13 +38,16 @@ candidate = 1 + max( ids of every item in every database copy , reserved ids )
 while candidate is MENTIONED anywhere: candidate += 1
 ```
 
-Database copies: `docs/workable_items.db` (or `--db-path`) at the tip of every ref (branches,
-remote-tracking refs and tags; each tip is peeled, so an annotated tag counts, and a tag that names
-a tree or a blob is read as text instead of failing), plus the working-tree copy of EVERY worktree
-of the repository (`git worktree list`, so another vehicle's uncommitted items count), plus every
-`--db FILE`. Mentions: every database id, every
-`CON-N` in a commit message reachable from any ref, every `CON-N` in tracked text of any ref tip
-(each distinct blob is read once; binary blobs are skipped), every reservation. A number is
+Tips: the object of every ref (branches, remote-tracking refs, tags, notes; each tip is peeled, so
+an annotated tag counts, and a ref or tag that names a tree or a blob is read as text) and every
+stash entry (the whole `refs/stash` reflog, with each entry's index and untracked commits).
+Database copies: `docs/workable_items.db` (or `--db-path`) at every commit tip, plus the
+working-tree copy of every MEMBER worktree (see [Membership](#membership-and-id-domain), so another
+vehicle's uncommitted items count), plus every `--db FILE` (explicit, read by design wherever it
+is). Mentions: every database id, every `CON-N` in a commit message reachable from a ref or a
+stash entry, every `CON-N` in tracked text of a tip tree (each distinct blob read once; binary
+blobs skipped), every `CON-N` in an annotated tag object (tag chains followed), every `CON-N` in a
+ref name (`feat/CON-0611-x` blocks 611), every reservation. A number is
 matched only when it is not preceded by a letter, digit or `_` and not followed by a digit, so
 `XCON-500` is not `CON-500`; a letter suffix (`CON-5000x`) counts as the number (the engine
 tolerates suffixes such as `CON-014b`), which only blocks more numbers.
@@ -56,9 +61,14 @@ id_allocator.py check   ID [same]
 id_allocator.py audit   [same]
 ```
 
+`next` does NOT reserve: its answer is advisory, and another allocator may take the number before
+you use it. Only `reserve` makes a number yours.
+
 Exit codes: 0 ok; 1 refused (`check`: the id is used or reserved; `reserve --id`: used; `audit`:
 a collision); 2 cannot determine (not a git repository, a git command failed, a database copy that
-cannot be read) and 2 is never a pass; 64 usage. `--no-tree-scan` skips tracked text: `next`
+cannot be read, an id above 2^63-1 in a database copy or a reservation ref, no free id left below
+2^63-1, `reserve` lost 50 races in a row) and 2 is never a pass; 64 usage (including a given id
+outside 1 .. 2^63-1). `--no-tree-scan` skips tracked text: `next`
 labels its answer `PARTIAL` (`"partial": true` in `--json`), `reserve` refuses it, and `check` of a
 number that the partial scan did not find answers `UNKNOWN ... (PARTIAL: --no-tree-scan)` with exit
 2, never `free` with exit 0 (a number found in a scanned source is still `USED`, exit 1).
@@ -79,18 +89,61 @@ scripts/workable-items/bin/workable-items add --id "$id" ...
 `reserve` stores a JSON note (id, purpose, tool) as a git blob and creates
 `refs/workable-items/reserved/<ID>` with `git update-ref --stdin` `create`. Git refuses `create`
 when the ref exists, so two allocators that pick one number cannot both win; the loser moves to
-the next number and never overwrites the winner's ref. Refs live in the repository's common
+the next number and never overwrites the winner's ref. Only a LOST RACE spends the retry budget
+(50); skipping a number that is already used or mentioned costs nothing (review round 2, S6: a
+lost race followed by a run of mentioned numbers used to exhaust the budget). Running out of the
+budget is contention, exit 2 (`BLIND: contention: lost 50 reservation races in a row`), not a
+refusal. Refs live in the repository's common
 directory, so every worktree of one repository sees every reservation. Reservations are never
 released (ids are never reused, §11.4.54).
 
 ## Audit
 
 `audit` groups the rows of one id across every database copy. Two rows are the same item when
-their `created_at` is equal, or their titles are equal after removing trailing parenthesised notes
-(for example `(implemented, PROVISIONAL-DONE)`) and folding whitespace. The relation is closed
-transitively (union-find), so the verdict does not depend on the order of the copies. More than one
-group is a collision, exit 1. This identity rule is a heuristic: a genuinely different item that happens to
-share a title is reported as the same item (UNCONFIRMED whether any such pair exists).
+their titles are equal after removing trailing parenthesised notes (for example
+`(implemented, PROVISIONAL-DONE)`) and folding whitespace, or when they carry one `created_at`
+that is unique within each row's copy. A `created_at` that several rows of ONE copy carry is a
+batch stamp and never an identity (measured by the round-2 reviewer: one `created_at` shared by 5
+different items in one copy). The relation is closed transitively (union-find), so the verdict
+does not depend on the order of the copies. More than one group is a collision, exit 1.
+
+Over-merge (review round 2, S5): an equal `created_at` can still join two different items that
+were created in the same second, and transitively bridge a third. Such a merge is never silent:
+every id whose identity rests on a `created_at`-only link between different titles is printed as
+`ADVISORY <id>: one item only by an equal created_at: 'a' ~ 'b'` (`"advisories"` in `--json`),
+and does not change the exit code. Measured by the reviewer on 2026-12-09: CON-624 and CON-640
+were merged only by `created_at`; CON-624's stamp is shared by 5 items in one copy, so revision 3
+reports it as a collision instead (re-measurement on the real repository is owed, see Limits).
+A genuinely different item that shares a title is still reported as the same item (UNCONFIRMED
+whether any such pair exists).
+
+## Membership and id domain
+
+Membership (one predicate for every working-tree copy): an entry of
+`git worktree list --porcelain` is read only when it is not marked `prunable` (nothing is run or
+opened at a stale path) and git, run inside it, reports the SAME common directory as this
+repository AND that path as its top level. A bare entry has no top level; a registered path that
+now holds another repository has another common directory; an entry whose per-worktree
+`core.worktree` points elsewhere has another top level; none of them is opened. The current
+worktree and `--db` files are members by definition. Non-members are counted in
+`sources.worktrees_not_members` and named on stderr.
+
+Id domain: ids are 1 .. 2^63-1, the engine's `nextID` range (int64). One bound is applied at every
+input and output: a database row or a reservation ref above it is BLIND naming the source; an id
+given to `check` or `reserve --id` above it is a usage error; a free-text mention above it (tracked
+fixtures such as `CON-99999999999999999999`) cannot collide with an issuable id, so it is dropped
+and counted in `sources.mentions_out_of_range`; `next` and `reserve` never print or reserve an id
+above it (exit 2 when none is left).
+
+## Read side effects
+
+Every database is opened read-only through a URI built with `pathlib` (`Path.resolve().as_uri()`
+plus `?mode=ro`), so `#`, `?` and `%` in a path are percent-encoded (round 2, S3: an unquoted `#`
+cut the path and made sqlite create a file named `wt` read-write). The read is NOT
+file-leaving-free: opening a database that is in WAL mode (this repository's is) can leave `-wal`
+and `-shm` files next to it, including in another worktree (measured by the round-2 reviewer,
+sqlite 3.46.1). `immutable=1` is deliberately not used, because it would hide rows that are still
+only in the WAL file of a live writer.
 
 ## Departures from the D-27 text
 
@@ -124,16 +177,29 @@ share a title is reported as the same item (UNCONFIRMED whether any such pair ex
   database (BLIND) and usage errors. HOME is never changed; git global and system config are off.
 - `scripts/workable-items/tests/test_id_allocator_mutation.sh`: paired mutations (§1.1) listed in
   `scripts/workable-items/tests/id_allocator_mutants.py`, each must make a named test fail: the
-  author's M1-M8, the review-round-1 reviewer mutants RM1-RM6 (verbatim) and R2-* for the round-2
-  fixes. Remote-tracking refs are covered by a hermetic bare-remote test, not by the real-refs run.
+  author's M1-M8 (revision 1), R2-* (revision 2, the answer to review round 1) and R3-*
+  (revision 3, the answer to review round 2); the reviewer mutants RM1-RM6 (review round 1) and
+  RV1-RV6 (review round 2), verbatim. Remote-tracking refs are covered by a hermetic bare-remote test, not by the real-refs run.
 - `scripts/workable-items/tests/test_id_allocator_real.sh`: read-only run over this repository's
   real refs, checked with independent instruments and control needles.
 
 ## Limits
 
-- A database copy that is in no commit, not in a worktree of this repository and not passed with
-  `--db` (for example in a separate clone) is invisible.
-- Ids written only in uncommitted text are invisible.
-- A full scan of this repository on 2026-12-09 (669 refs, 2970 commits, 157 tip trees, 25
-  database copies) took about 17 s of wall time with each distinct blob read once (it took about
-  three minutes with `git grep` over every tip tree). One host, one run: not a guarantee.
+Shapes still NOT read (an id that lives only there can be issued again):
+
+- text in a tree that is in no tip (a file deleted before the current tips; older blobs of a file);
+- commits reachable only from a reflog other than `refs/stash` (for example a reset branch);
+- unreachable (dangling) objects;
+- a database copy that is in no tip commit, in no member worktree and not passed with `--db`
+  (for example in a separate clone), and reservations of another clone (not pushed or fetched);
+- ids written only in uncommitted text files.
+
+Measured figures: the round-2 reviewer re-measured revision 2 on this repository on 2026-12-09:
+298 refs, 2973 commits, 99 distinct tip trees, 46 worktrees, 50 database copies, about 15.6 s of
+wall time (one host, one run, not a guarantee; the revision-1 figures of 669 refs and 25 copies
+were from another state of the repository). Revision 3 was NOT re-measured on the real
+repository: opening the other worktrees' WAL databases leaves side files in them (above), and the
+round-3 work was not allowed to touch other worktrees; the re-measurement is owed.
+
+The review convergence record for revision 3 is
+[`docs/findings/id_allocator_convergence_round3.md`](../findings/id_allocator_convergence_round3.md).

@@ -46,6 +46,18 @@ def run(cmd, cwd, env, check=True, input=None):
     return p
 
 
+def _rmtree(path: str) -> None:
+    """Remove a directory this test created under its own mkdtemp root (prefix idalloc-test-);
+    refuse anything else (section 11.4.287: no delete of an unchecked path)."""
+    import shutil
+    real = os.path.realpath(path)
+    base = os.path.realpath(tempfile.gettempdir())
+    parts = os.path.relpath(real, base).split(os.sep)
+    if len(parts) < 2 or not parts[0].startswith("idalloc-test-") or parts[0] == real:
+        raise AssertionError(f"refusing to delete {path!r}: not under an idalloc-test- root")
+    shutil.rmtree(real)
+
+
 def write_db(path: str, rows) -> None:
     if os.path.exists(path):
         os.unlink(path)
@@ -393,6 +405,279 @@ class IdAllocatorTest(unittest.TestCase):
         self.assertEqual(outer_refs.strip(), "", "the tool wrote into the inherited GIT_DIR")
         inner = run(["git", "for-each-ref", "refs/workable-items/"], self.fx.repo, clean).stdout
         self.assertIn("reserved/CON-008", inner)
+
+    # ---- review round 2 (rv-idalloc-r2): RV1-RV6 kills and the class-wide fixes of round 3.
+    # Classes: (a) membership of the database-copy source set, (b) the int64 id-value domain,
+    # (c) S3 sqlite URI quoting, S5 audit identity, S6 reserve budget, S7 more text sources.
+
+    def g(self, *a, cwd=None, input=None):
+        return run(["git", *a], cwd or self.fx.repo, self.fx.env, input=input).stdout.strip()
+
+    def add_sibling(self, name, branch, rows=(("CON-030", "sibling uncommitted", "w30"),)):
+        wt = os.path.join(self.fx.root, name)
+        self.g("worktree", "add", "-q", "-b", branch, wt, "main")
+        con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
+        con.executemany("INSERT INTO items VALUES (?,?,?,'Issues')", list(rows))
+        con.commit()
+        con.close()
+        return wt
+
+    def test_rv1_sibling_unreadable_db_is_blind(self):
+        # RV1: an unreadable database copy in a MEMBER worktree is BLIND, never skipped.
+        wt = os.path.join(self.fx.root, "wt2")
+        self.g("worktree", "add", "-q", "-b", "v2", wt, "main")
+        with open(os.path.join(wt, "docs", "workable_items.db"), "wb") as fh:
+            fh.write(b"not a database" * 200)
+        p = self.fx.tool("next")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("wt2", p.stderr)
+
+    def test_rv2_lightweight_tag_on_blob_is_read(self):
+        # RV2: a ref that names a blob directly (lightweight tag) is read as text.
+        b = self.g("hash-object", "-w", "--stdin", input="lightweight tag text CON-092\n")
+        self.g("tag", "lt", b)
+        self.assertEqual(self.fx.tool("check", "CON-092").returncode, 1)
+
+    def test_rv3_main_worktree_db_counts_from_linked(self):
+        # RV3: run from a linked worktree, the MAIN worktree's uncommitted copy is a member.
+        wt = os.path.join(self.fx.root, "wt2")
+        self.g("worktree", "add", "-q", "-b", "v3", wt, "main")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("INSERT INTO items VALUES ('CON-030','main uncommitted','m30','Issues')")
+        con.commit()
+        con.close()
+        self.assertEqual(self.fx.tool("next", cwd=wt).stdout.strip(), "CON-031")
+
+    def test_rv4_annotated_tag_on_tree_text_is_read(self):
+        # RV4: an annotated tag that names a tree in no commit: the tree's text is read.
+        blob = self.g("hash-object", "-w", "--stdin", input="only in a tagged tree: CON-095\n")
+        tree = self.g("mktree", input=f"100644 blob {blob}\tnote.txt\n")
+        self.g("tag", "-a", "treetag", tree, "-m", "a tag on a tree")
+        self.assertEqual(self.fx.tool("check", "CON-095").returncode, 1)
+
+    # (a) membership: a sibling is read only when git, run inside it, reports THIS repository's
+    # common directory and that path as its top level. Negative controls below; the positive
+    # controls are test_sibling_worktree_uncommitted_db_counts and test_rv3_*.
+
+    def test_member_stale_prunable_path_is_not_read(self):
+        # round-1 E8 / round-2 S2: a worktree removed without `git worktree prune`, an unrelated
+        # directory (other schema) recreated at that path: not a member, never opened.
+        wt = os.path.join(self.fx.root, "wt2")
+        self.g("worktree", "add", "-q", "-b", "v2", wt, "main")
+        _rmtree(wt)
+        os.makedirs(os.path.join(wt, "docs"))
+        con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
+        con.execute("create table items (id integer, name text)")
+        con.commit()
+        con.close()
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_member_requires_same_common_dir(self):
+        # A registered, non-prunable path that now holds a DIFFERENT repository: not a member.
+        wt = os.path.join(self.fx.root, "wt2")
+        self.g("worktree", "add", "-q", "-b", "v2", wt, "main")
+        os.unlink(os.path.join(wt, ".git"))
+        run(["git", "init", "-q"], wt, self.fx.env)
+        write_db(os.path.join(wt, "docs", "workable_items.db"), [("CON-500", "foreign", "f")])
+        lst = self.g("worktree", "list", "--porcelain")
+        self.assertNotIn("prunable", lst)  # the precondition: only the common-dir check rejects it
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_member_bare_entry_is_not_read(self):
+        # The bare repository of a linked worktree shares the common dir but has no top level.
+        bare = os.path.join(self.fx.root, "b.git")
+        run(["git", "clone", "-q", "--bare", self.fx.repo, bare], self.fx.root, self.fx.env)
+        lw = os.path.join(self.fx.root, "lw")
+        run(["git", "-C", bare, "worktree", "add", "-q", lw, "main"], self.fx.root, self.fx.env)
+        os.makedirs(os.path.join(bare, "docs"))
+        write_db(os.path.join(bare, "docs", "workable_items.db"), [("CON-500", "foreign", "f")])
+        p = self.fx.tool("next", cwd=lw)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_member_requires_toplevel_equal_to_path(self):
+        # A registered, non-prunable entry of THIS repository whose per-worktree core.worktree
+        # points elsewhere: same common dir, but its top level is not the listed path, so the
+        # listed path is not its working copy and is never opened (killer of R3-member-no-toplevel).
+        wt = self.add_sibling("wt2", "v2", rows=(("CON-500", "foreign", "f"),))
+        elsewhere = os.path.join(self.fx.root, "elsewhere")
+        os.makedirs(elsewhere)
+        self.g("config", "extensions.worktreeConfig", "true")
+        self.g("config", "--worktree", "core.worktree", elsewhere, cwd=wt)
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
+        top = self.g("rev-parse", "--show-toplevel", cwd=wt)
+        self.assertEqual(os.path.realpath(top), os.path.realpath(elsewhere))  # precondition
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        self.assertIn("is not a member of this repository", p.stderr)
+
+    # (b) the int64 id-value domain (the engine's nextID refuses ids above 2^63-1)
+
+    def test_domain_db_row_over_int64_is_blind(self):
+        x = os.path.join(self.fx.root, "big.db")
+        write_db(x, [("CON-9223372036854775808", "huge", "h")])
+        p = self.fx.tool("next", "--db", x)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("big.db", p.stderr)
+
+    def test_domain_db_row_at_int64_leaves_no_room(self):
+        x = os.path.join(self.fx.root, "max.db")
+        write_db(x, [("CON-9223372036854775807", "max", "h")])
+        for cmd in ("next", "reserve"):
+            p = self.fx.tool(cmd, "--db", x)
+            self.assertEqual(p.returncode, 2, cmd + p.stdout + p.stderr)
+            self.assertNotIn("9223372036854775808", p.stdout)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+        # positive control: one below the bound still yields the bound itself
+        y = os.path.join(self.fx.root, "below.db")
+        write_db(y, [("CON-9223372036854775806", "below", "h")])
+        p = self.fx.tool("next", "--db", y)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-9223372036854775807"), p.stderr)
+
+    def test_domain_reservation_ref_over_int64_is_blind(self):
+        sha = self.g("hash-object", "-w", "--stdin", input="r")
+        self.g("update-ref", "refs/workable-items/reserved/CON-99999999999999999999", sha)
+        p = self.fx.tool("next")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("refs/workable-items/reserved/CON-99999999999999999999", p.stderr)
+
+    def test_domain_given_id_over_int64_is_usage(self):
+        for args in (("check", "CON-9223372036854775808"), ("reserve", "--id", "CON-9223372036854775808")):
+            self.assertEqual(self.fx.tool(*args).returncode, 64, args)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/"), "")
+        # control: the bound itself is a valid id
+        self.assertEqual(self.fx.tool("check", "CON-9223372036854775807").returncode, 0)
+
+    def test_domain_mention_over_int64_is_counted_not_used(self):
+        # the fixture holds CON-99999999999999999999 in tracked text: dropped and counted.
+        p = self.fx.tool("next", "--json")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        j = json.loads(p.stdout)
+        self.assertEqual(j["next"], "CON-008")
+        self.assertGreaterEqual(j["sources"].get("mentions_out_of_range", 0), 1)
+
+    # (c) S3: database paths with URI metacharacters
+
+    def test_uri_metacharacters_in_paths(self):
+        for name, br in (("wt#2", "h"), ("wt?x", "q"), ("wt%41", "p")):
+            with self.subTest(name=name):
+                wt = self.add_sibling(name, "v-" + br)
+                before = set(os.listdir(self.fx.root))
+                p = self.fx.tool("next")
+                self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-031"), p.stderr)
+                self.assertEqual(set(os.listdir(self.fx.root)) - before, set())
+                self.g("worktree", "remove", "--force", wt)
+        td = os.path.join(self.fx.root, "t#m?p")
+        os.makedirs(td)
+        p = run([sys.executable, TOOL, "next"], self.fx.repo, dict(self.fx.env, TMPDIR=td))
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    # S5: audit identity
+
+    def test_audit_batch_created_at_is_not_identity(self):
+        # a created_at shared by several rows of ONE copy is a batch stamp, not an identity
+        X, Y = (os.path.join(self.fx.root, n + ".db") for n in "XY")
+        write_db(X, [("CON-001", "alpha", "T"), ("CON-002", "other", "T")])
+        write_db(Y, [("CON-001", "beta", "T"), ("CON-002", "other", "T")])
+        p = self.fx.tool("audit", "--db-path", "nope.db", "--db", X, "--db", Y)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("COLLISION CON-001", p.stdout)
+        self.assertNotIn("COLLISION CON-002", p.stdout)
+
+    def test_audit_created_at_only_merge_is_advisory(self):
+        # titles differ, one unique created_at: one item (RM4), but the merge is reported
+        X, Y = (os.path.join(self.fx.root, n + ".db") for n in "XY")
+        write_db(X, [("CON-001", "alpha", "T1")])
+        write_db(Y, [("CON-001", "beta", "T1")])
+        p = self.fx.tool("audit", "--db-path", "nope.db", "--db", X, "--db", Y)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("ADVISORY CON-001", p.stdout)
+        j = json.loads(self.fx.tool("audit", "--db-path", "nope.db", "--db", X, "--db", Y, "--json").stdout)
+        self.assertEqual([a["id"] for a in j["advisories"]], ["CON-001"])
+
+    # S6: the reserve retry budget counts only lost races
+
+    def _module(self):
+        spec = importlib.util.spec_from_file_location("idalloc_under_test", TOOL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    def _with_env(self, fn):
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            return fn()
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_reserve_skips_do_not_consume_race_budget(self):
+        mod = self._module()
+        self.g("commit", "-q", "--allow-empty", "-m", "mentions " + " ".join(f"CON-{n}" for n in range(9, 70)))
+        scan = self._with_env(lambda: mod.scan_repo(self.fx.repo, "CON", "docs/workable_items.db", []))
+        self.assertEqual(scan.next_free(), 8)
+        sha = self.g("hash-object", "-w", "--stdin", input="w")
+        self.g("update-ref", "refs/workable-items/reserved/CON-008", sha)  # lost race on 8
+        n, info = self._with_env(lambda: mod.reserve(self.fx.repo, scan, "rb", None))
+        self.assertEqual(n, 70, info)
+
+    def test_reserve_lost_races_is_contention_not_refusal(self):
+        mod = self._module()
+        mod.MAX_RACE_RETRIES = 3
+        scan = self._with_env(lambda: mod.scan_repo(self.fx.repo, "CON", "docs/workable_items.db", []))
+        sha = self.g("hash-object", "-w", "--stdin", input="w")
+        for n in (8, 9, 10):
+            self.g("update-ref", f"refs/workable-items/reserved/CON-{n:03d}", sha)
+        with self.assertRaises(mod.Blind) as cm:
+            self._with_env(lambda: mod.reserve(self.fx.repo, scan, "c", None))
+        self.assertIn("lost 3 reservation races", str(cm.exception))
+
+    def test_reserve_never_reserves_above_int64(self):
+        # output bound inside reserve: losing the race on 2^63-1 must not create 2^63
+        mod = self._module()
+        top = 2**63 - 1
+        stale = mod.Scan(prefix="CON")
+        stale.db_ids = {top - 1: [("x", f"CON-{top - 1}", "t", None)]}
+        sha = self.g("hash-object", "-w", "--stdin", input="w")
+        self.g("update-ref", f"refs/workable-items/reserved/CON-{top}", sha)
+        with self.assertRaises(mod.Blind):
+            self._with_env(lambda: mod.reserve(self.fx.repo, stale, "edge", None))
+        refs = self.g("for-each-ref", "--format=%(refname)", "refs/workable-items/")
+        self.assertEqual(refs, f"refs/workable-items/reserved/CON-{top}")
+
+    # S7: tag messages, ref names, stash entries
+
+    def test_annotated_tag_message_is_read(self):
+        self.g("tag", "-a", "t1", "HEAD", "-m", "t1 message CON-093")
+        self.g("tag", "-a", "t2", "t1", "-m", "tag of a tag")
+        self.g("tag", "-d", "t1")  # the inner tag is now reachable only through t2
+        self.assertEqual(self.fx.tool("check", "CON-093").returncode, 1)
+
+    def test_ref_name_is_read(self):
+        self.g("branch", "feat/CON-0611-name-only")
+        self.assertEqual(self.fx.tool("check", "CON-611").returncode, 1)
+        self.assertEqual(self.fx.tool("check", "CON-612").returncode, 0)  # control
+
+    def test_older_stash_entries_are_read(self):
+        p = os.path.join(self.fx.repo, "note.txt")
+        with open(p, "w") as fh:
+            fh.write("CON-0612 stash one\n")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("INSERT INTO items VALUES ('CON-080','stash only','s80','Issues')")
+        con.commit()
+        con.close()
+        self.g("add", "note.txt")
+        self.g("stash")
+        with open(p, "w") as fh:
+            fh.write("CON-0613 stash two\n")
+        self.g("add", "note.txt")
+        self.g("stash")
+        self.assertEqual(self.fx.tool("check", "CON-0613").returncode, 1)  # control: stash@{0}
+        self.assertEqual(self.fx.tool("check", "CON-0612").returncode, 1)  # stash@{1} text
+        self.assertEqual(self.fx.tool("next").stdout.strip(), "CON-081")   # stash@{1} database
 
     def test_extra_db_file_counts(self):
         extra = os.path.join(self.fx.root, "uncommitted.db")
