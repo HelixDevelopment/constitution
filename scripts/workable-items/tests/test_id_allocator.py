@@ -1440,5 +1440,372 @@ class Round5Test(unittest.TestCase):
         self.assertEqual(self.fx.tool("reserve", "--id", "CON-50", "--purpose", "x").returncode, 0)
 
 
+def _zipb(members, method=None):
+    import io
+    import zipfile
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED if method is None else method) as zf:
+        for n, d in members:
+            zf.writestr(n, d)
+    return b.getvalue()
+
+
+def _tarb(members):
+    import io
+    import tarfile
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode="w") as t:
+        for n, d in members:
+            ti = tarfile.TarInfo(n)
+            ti.size = len(d)
+            t.addfile(ti, io.BytesIO(d))
+    return b.getvalue()
+
+
+def _encrypted_zip(text: bytes) -> bytes:
+    """A stored zip member with the encryption flag set (zipfile cannot write ZipCrypto)."""
+    z = bytearray(_zipb([("a.txt", text)], method=0))
+    for sig, off in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        z[z.find(sig) + off] |= 1
+    return bytes(z)
+
+
+def _pdf(stream_dict: bytes, body: bytes) -> bytes:
+    return (b"%PDF-1.4\n1 0 obj\n<< /Length " + str(len(body)).encode() + b" " + stream_dict +
+            b" >>\nstream\n" + body + b"\nendstream\nendobj\n%%EOF\n")
+
+
+class Round6Test(unittest.TestCase):
+    """Structural round 6 (fresh budget after review round 5, rv-idalloc-r5): the text-extraction
+    structure is replaced. O1 every wide encoding is decoded explicitly (a code-unit-exact ASCII
+    projection, never a byte-shifted view); O2 a stream identified by its own declaration (PDF
+    /Filter) that does not decode is CANNOT READ, with the decoded part kept; O3 containers are
+    found by parsing (tar members, ar members, zip central directory, a magic at any offset);
+    O5 views are produced lazily and charged to ONE per-blob byte budget derived from
+    MemAvailable; O6 base64, quoted-printable, bare zlib, PDF TJ kerning and whitespace between
+    markup runs are read; RZ2/4/5/6/8/9/13 (reviewer mutants of round 5) have a behaviour test
+    each."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    _module = IdAllocatorTest._module
+    track = Round5Test.track
+    assert_used = Round5Test.assert_used
+    assert_free = Round5Test.assert_free
+
+    def assert_unknown(self, n, where=None):
+        p = self.fx.tool("check", f"CON-{n}")
+        self.assertEqual(p.returncode, 2, f"CON-{n}: " + p.stdout + p.stderr)
+        self.assertIn("UNKNOWN", p.stdout)
+        if where:
+            self.assertIn(where, p.stderr)
+
+    # ---- O1: big-endian (and little-endian) wide text decoded explicitly
+
+    def test_r6_wide_id_followed_by_a_character_above_u00ff(self):
+        cases = ((961, "utf-16-be", "\u201cCON-961\u201d"), (962, "utf-32-be", "CON-962\u2014"),
+                 (963, "utf-16-be", "\u53c2\u89c1CON-963\u3002"), (964, "utf-16-le", "x CON-964\u201d"),
+                 (965, "utf-32-le", "CON-965\u201c"), (966, "utf-16-be", "x CON-966"))
+        for n, enc, text in cases:
+            self.track(f"w{n}.txt", text.encode(enc) + (b"Z" if n == 966 else b""))
+        for n, enc, text in cases:
+            with self.subTest(enc=enc, n=n):
+                self.assert_used(n)
+        self.assert_free(967)   # negative control
+
+    def test_r6_utf32_le_at_alignment_2_is_read(self):
+        # RZ2 witness: only the UTF-32LE view at byte offset 2 holds the id
+        self.track("a2.bin", b"AB" + "x CON-942 y".encode("utf-32-le"))
+        self.assert_used(942)
+        self.assert_free(980)   # FREE control: a spurious CANNOT READ would give 2
+
+    def test_r6_wide_text_after_8000_bytes_is_read(self):
+        # RZ4 witness: the first NUL byte is after byte 8000
+        self.track("late.bin", b"a" * 9000 + "x CON-944 y".encode("utf-16-le"))
+        self.assert_used(944)
+        self.assert_free(981)   # FREE control: a spurious CANNOT READ would give 2
+
+    def test_r6_markup_split_in_wide_text_is_read(self):
+        # RZ5 witness: an id split across markup runs, in UTF-16 text
+        self.track("m.htm", "<p>CON-9<b>45</b></p>".encode("utf-16-le"))
+        self.assert_used(945)
+        self.assert_free(982)   # FREE control: a spurious CANNOT READ would give 2
+
+    def test_r6_projection_is_code_unit_exact(self):
+        mod = self._module()
+        rx = mod.id_regex("CON")
+        data = "\u201cCON-961\u201d \ud7ffCON-7".encode("utf-16-be")
+        # the explicit UTF-16BE decoder at offset 0 reads exactly the written ids: one output byte
+        # per code unit, the last digit kept whatever character follows it
+        self.assertEqual([int(m.group(1)) for m in rx.finditer(mod.project(data, "utf-16-be", 0))], [961, 7])
+        self.assertEqual(len(mod.project(data, "utf-16-be", 0)), len(data) // 2)
+        self.assertEqual(mod.project(b"\x00C\xd8\x00\x00N\x01", "utf-16-be", 0), b"C\xffN")
+        self.assertEqual(mod.project("C\U0001f600N".encode("utf-32-le"), "utf-32-le", 0), b"C\xffN")
+        self.assertEqual(mod.project(b"\x00\x00\x00C\xff\xff\xff\xff", "utf-32-be", 0), b"C\xff")
+        # a unit above U+007F is never read as its low byte (U+0131 is not the digit 1)
+        self.assertEqual(mod.project("CON-96\u0131".encode("utf-16-le"), "utf-16-le", 0), b"CON-96\xff")
+        found = {int(m.group(1)) for v in mod.texts(data) for m in rx.finditer(v)}
+        self.assertTrue({961, 7} <= found)
+        # every wide view is a total function of the bytes: no decode error on arbitrary bytes
+        import random
+        r = random.Random(6)
+        junk = bytes(r.randrange(256) for _ in range(4099)) + b"\0"
+        self.assertTrue(sum(1 for _ in mod.texts(junk)) >= 13)
+
+    # ---- O2: a PDF stream is decoded by its declared filter; a decode error is CANNOT READ
+
+    def test_r6_pdf_flate_with_wrong_adler_is_read_then_unknown(self):
+        import zlib
+        good = zlib.compress(b"BT /F1 12 Tf (CON-971) Tj ET")
+        bad = good[:-4] + bytes(b ^ 0xFF for b in good[-4:])   # content decodes, Adler-32 wrong
+        self.track("a.pdf", _pdf(b"/Filter /FlateDecode", bad))
+        self.assert_used(971)                       # the decoded content is read
+        self.assert_unknown(970, "a.pdf")           # and the stream is CANNOT READ
+
+    def test_r6_pdf_flate_garbage_is_unknown(self):
+        self.track("g.pdf", _pdf(b"/Filter /FlateDecode", b"\x00\x01 not deflate CON-972"))
+        self.assert_used(972)          # raw bytes are read
+        self.assert_unknown(973, "g.pdf")
+
+    def test_r6_pdf_image_filter_is_not_unreadable(self):
+        import random
+        r = random.Random(7)
+        img = bytes(r.randrange(256) for _ in range(500))
+        self.track("i.pdf", _pdf(b"/Filter /DCTDecode", img) +
+                   _pdf(b"/Filter [/ASCIIHexDecode /FlateDecode]", __import__("zlib").compress(b"(CON-974) Tj").hex().encode() + b">"))
+        self.assert_used(974)
+        self.assert_free(975)
+
+    def test_r6_valid_multi_stream_pdf_is_not_unreadable(self):
+        # Found by the decoder-branch census: the stream keyword also matched the tail of
+        # "endstream", so every well-formed PDF read as "a stream has no endstream" (CANNOT READ).
+        # A USED answer hides that (the id is found before the error); a FREE answer does not.
+        import zlib
+        one = b"1 0 obj\n<< /Length 1 >>\nstream\nA\nendstream\nendobj\n"
+        two = zlib.compress(b"(CON-978) Tj")
+        pdf = (b"%PDF-1.4\n" + one + b"2 0 obj\n<< /Length " + str(len(two)).encode() +
+               b" /Filter /FlateDecode >>\nstream\n" + two + b"\nendstream\nendobj\n%%EOF\n")
+        self.track("v.pdf", pdf)
+        self.assert_used(978)
+        self.assert_free(979)
+
+    def test_r6_pdf_tj_kerning_split_is_read(self):
+        import zlib
+        self.track("k.pdf", _pdf(b"/Filter /FlateDecode", zlib.compress(b"BT /F1 12 Tf [(CON-)-20(913)] TJ ET")))
+        self.assert_used(913)
+        self.assert_free(983)   # FREE control: a spurious CANNOT READ would give 2
+
+    # ---- O3: containers found by parsing, not only by a magic at offset 0
+
+    def test_r6_container_inside_a_wrapper_is_read(self):
+        import gzip
+        pad = b"filler " * 50
+        self.track("t.tar", _tarb([("a.gz", gzip.compress(b"x CON-909 y"))]))
+        self.track("app.pyz", b"#!/usr/bin/env python3\n" + _zipb([("__main__.py", b"# CON-910\n" + pad)]))
+        self.track("d.tar.gz", gzip.compress(_tarb([("d.docx", _zipb([("word/document.xml",
+                   b"<w:t>CON-</w:t><w:t>911</w:t>" + pad)]))])))
+        ar = b"!<arch>\n" + b"x.zip/".ljust(16) + b"0".ljust(12) + b"0".ljust(6) + b"0".ljust(6) + b"644".ljust(8)
+        member = _zipb([("m.txt", b"ar member CON-926")])   # a zip found only by parsing the ar member
+        ar += str(len(member)).encode().ljust(10) + b"`\n" + member + (b"\n" if len(member) % 2 else b"")
+        ar += b"y/".ljust(16) + b"0".ljust(12) + b"0".ljust(6) + b"0".ljust(6) + b"644".ljust(8) + b"2".ljust(10) + b"`\nok"
+        self.track("lib.a", ar)
+        self.track("installer.sh", b"#!/bin/sh\ntail -c +3 $0 | gunzip\nexit 0\n" + gzip.compress(pad + b"payload CON-927"))
+        for n in (909, 910, 911, 926, 927):
+            with self.subTest(n=n):
+                self.assert_used(n)
+        self.assert_free(928)
+
+    def test_r6_damaged_container_at_an_offset_is_unknown(self):
+        import lzma
+        x = lzma.compress(b"filler text " * 64 + b"xz CON-929\n")
+        bad = x[:40] + bytes(b ^ 0x55 for b in x[40:60]) + x[60:]
+        self.track("wrap.bin", b"WRAPPER HEADER\n" + bad)
+        self.assert_unknown(930, "wrap.bin")
+
+    def test_r6_damaged_streams_are_unknown_decoded_part_kept(self):
+        import gzip
+        g = bytearray(gzip.compress(b"x CON-939 y"))
+        g[-8] ^= 0xFF                                          # CRC-32 wrong, content intact
+        self.track("c.gz", bytes(g))
+        self.track("l.pdf", _pdf(b"/Filter /LZWDecode", b"\x80\x0b\x60\x50"))   # no LZW decoder
+        self.assert_used(939)
+        p = self.fx.tool("check", "CON-940", "--json")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        paths = sorted(u["path"] for u in json.loads(p.stdout)["contents_unreadable"])
+        self.assertEqual(paths, ["tree:c.gz", "tree:l.pdf"])
+        self.assertIn("LZWDecode", p.stderr)
+        self.assertIn("CRC", p.stderr)
+
+    # ---- O5: memory is bounded by one per-blob budget derived from MemAvailable
+
+    def test_r6_budget_is_derived_from_memavailable(self):
+        mod = self._module()
+        td = tempfile.mkdtemp(prefix="idalloc-test-mem")
+        try:
+            mi = os.path.join(td, "meminfo")
+            with open(mi, "w") as fh:
+                fh.write("MemTotal: 8000 kB\nMemAvailable:    1600 kB\n")
+            mod._MEMINFO = mi
+            self.assertEqual(mod.memory_budget(), 1600 * 1024 // mod.MEMORY_DIVISOR)
+            with open(mi, "w") as fh:
+                fh.write("MemTotal: 8000 kB\n")
+            with self.assertRaises(mod.Blind):
+                mod.memory_budget()
+        finally:
+            import shutil
+            shutil.rmtree(td)
+
+    def test_r6_views_are_charged_to_the_budget(self):
+        mod = self._module()
+        data = "x CON-1 ".encode("utf-16-le") * 400         # 6400 bytes holding NULs
+        mod.MAX_EXPANDED = 8000      # the wide views of this blob alone are about 4 x 6400 bytes
+        with self.assertRaises(mod.Unreadable):
+            list(mod.texts(data))
+        mod.MAX_EXPANDED = 100000
+        self.assertTrue(any(b"CON-1" in v for v in mod.texts(data)))
+
+    def test_r6_views_are_lazy(self):
+        mod = self._module()
+        mod.MAX_EXPANDED = 1 << 30
+        data = os.urandom(4 << 20) + b"\0"
+        import tracemalloc
+        tracemalloc.start()
+        try:
+            n = 0
+            for _ in mod.texts(data):
+                n += 1
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertGreaterEqual(n, 13)
+        # all twelve wide views of 4 MiB hold 16 MiB; one at a time is below 3 x the blob
+        self.assertLess(peak, 3 * len(data), f"peak {peak}")
+
+    def test_r6_budget_shared_across_nesting_levels(self):
+        # RZ8 witness: four members each below the budget, together above it
+        import gzip
+        mod = self._module()
+        mod.MAX_EXPANDED = 10000
+        zb = _zipb([(f"m{i}.gz", gzip.compress(b"y" * 3000)) for i in range(4)])
+        with self.assertRaises(mod.Unreadable):
+            list(mod.texts(zb))
+
+    def test_r6_blob_above_the_budget_is_unknown_raw_still_read(self):
+        env = dict(self.fx.env, ID_ALLOCATOR_MEMORY_BUDGET="4096")
+        self.track("big.txt", b"x" * 10000 + b" CON-931 " + b"y" * 10000)
+        p = run([sys.executable, TOOL, "check", "CON-931"], self.fx.repo, env, check=False)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        p = run([sys.executable, TOOL, "check", "CON-932"], self.fx.repo, env, check=False)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("big.txt", p.stderr)
+        for bad in ("0", "-1", "abc", ""):
+            with self.subTest(bad=bad):
+                q = run([sys.executable, TOOL, "check", "CON-932"], self.fx.repo,
+                        dict(self.fx.env, ID_ALLOCATOR_MEMORY_BUDGET=bad), check=False)
+                self.assertEqual(q.returncode, 64, q.stdout + q.stderr)
+
+    # ---- O6: encodings that were listed as Limits are read
+
+    def test_r6_transfer_encodings_are_read(self):
+        import base64
+        import zlib
+        self.track("u.html", b'<img src="data:text/plain;base64,' + base64.b64encode(b"x CON-912 y") + b'">')
+        mime = base64.encodebytes(b"attachment text " * 8 + b"CON-933 end of it")
+        self.track("m.eml", b"Content-Transfer-Encoding: base64\n\n" + mime)
+        self.track("u2.txt", b"id=" + base64.urlsafe_b64encode(b"\xfb\xff CON-934 \xfb\xff"))
+        self.track("q.eml", b"Content-Transfer-Encoding: quoted-printable\n\nx CON-9=\n20 y C=4FN-935\n")
+        self.track("z.bin", b"HDR" + zlib.compress(b"filler " * 40 + b"bare zlib CON-936"))
+        self.track("gz64.txt", b"blob: " + base64.b64encode(__import__("gzip").compress(b"inner CON-937")))
+        for n in (912, 933, 934, 920, 935, 936, 937):
+            with self.subTest(n=n):
+                self.assert_used(n)
+        self.assert_free(938)
+
+    def test_r6_pretty_printed_markup_is_read(self):
+        self.track("d.docx", _zipb([("word/document.xml",
+                   b"<w:r>\n  <w:t>CON-</w:t>\n</w:r>\n<w:r>\n  <w:t>914</w:t>\n</w:r>" + b"filler " * 50)]))
+        self.assert_used(914)
+        self.assert_free(984)   # FREE control: a spurious CANNOT READ would give 2
+
+    # ---- RZ6 / RZ13: an encrypted zip member is CANNOT READ, never skipped, never an error
+
+    def test_r6_encrypted_zip_member_is_unknown(self):
+        self.track("e.zip", _encrypted_zip(b"hello CON-946x"))
+        self.assert_unknown(947, "e.zip")
+
+    def test_r6_encrypted_zip_with_a_found_id_is_used(self):
+        self.track("e.zip", _encrypted_zip(b"hello CON-946x"))
+        self.track("p.txt", b"CON-948\n")
+        self.assert_used(948)
+
+    # ---- RZ9: annotated tag messages get every view
+
+    def test_r6_wide_tag_message_is_read(self):
+        head = self.g("rev-parse", "HEAD")
+        obj = (b"object " + head.encode() + b"\ntype commit\ntag t1\ntagger t <t@example.invalid> 0 +0000\n\n" +
+               "tag CON-949 msg\n".encode("utf-16-le"))
+        p = subprocess.run(["git", "hash-object", "-t", "tag", "--literally", "-w", "--stdin"],
+                           cwd=self.fx.repo, env=self.fx.env, input=obj, stdout=subprocess.PIPE)
+        self.g("update-ref", "refs/tags/t1", p.stdout.decode().strip())
+        self.assert_used(949, "tag:")
+        self.assert_free(985)   # FREE control: a spurious CANNOT READ would give 2
+
+    # ---- census: every decoder branch is reached by a positive case, and by nothing on a control
+
+    def test_r6_decoder_branch_census(self):
+        import base64
+        import bz2
+        import gzip
+        import lzma
+        import zlib
+        mod = self._module()
+        pad = b"filler text " * 64
+        corpus = {
+            "wide": "x CON-1".encode("utf-16-le"),
+            "markup": b"<p>CON-<b>1</b></p>",
+            "tj": b"[(CON-)-20(1)] TJ",
+            "qp": b"CON-=\n1",
+            "base64": base64.b64encode(b"x CON-1 y"),
+            "gzip": gzip.compress(pad + b" CON-1"),
+            "bzip2": bz2.compress(pad + b" CON-1"),
+            "xz": lzma.compress(pad + b" CON-1"),
+            "zip": _zipb([("a", b"CON-1")]),
+            "tar": _tarb([("a", b"CON-1")]),
+            "ar": b"!<arch>\n" + b"a/".ljust(16) + b"0".ljust(12) + b"0".ljust(6) + b"0".ljust(6) +
+                  b"644".ljust(8) + b"5".ljust(10) + b"`\nCON-1\n",
+            "pdf": _pdf(b"/Filter /FlateDecode", zlib.compress(b"(CON-1) Tj")),
+            "zlib": b"H" + zlib.compress(pad + b" CON-1"),
+            "offset": b"WRAP" + gzip.compress(pad + b" CON-1"),
+            "pdfhex": _pdf(b"/Filter /AHx", b"(CON-1) Tj".hex().encode() + b">"),
+            "pdfa85": _pdf(b"/Filter /A85", base64.a85encode(b"(CON-1) Tj", adobe=True)[2:]),
+            "pdfrl": _pdf(b"/Filter /RunLengthDecode", bytes([9]) + b"(CON-1) Tj" + bytes([128])),
+            "pdfimage": _pdf(b"/Filter /DCTDecode", b"\xff\xd8junk") + b" CON-1",
+        }
+        try:
+            from compression import zstd
+            corpus["zstd"] = zstd.compress(pad + b" CON-1")
+        except ImportError:
+            pass
+        rx = mod.id_regex("CON")
+        hit_by = {}
+        for name, data in corpus.items():
+            mod.DECODER_HITS.clear()
+            found = {int(m.group(1)) for v in mod.texts(data) for m in rx.finditer(v)}
+            self.assertIn(1, found, name)
+            hit_by[name] = set(mod.DECODER_HITS)
+        reached = set().union(*hit_by.values())
+        unreached = set(mod.DECODER_BRANCHES) - reached - {"zstd"} - {"oversized", "unreadable-format"}
+        self.assertEqual(unreached, set(), "decoder branches no census case reaches")
+        mod.DECODER_HITS.clear()
+        list(mod.texts(b"plain text, no id, no container\n"))   # negative control
+        self.assertEqual(set(mod.DECODER_HITS), {"raw"})
+        # every branch recorder in the source is in the registry (static half of the census)
+        import re as _re
+        with open(TOOL) as fh:
+            src = fh.read()
+        self.assertEqual(set(_re.findall(r'_hit\("([a-z0-9-]+)"\)', src)), set(mod.DECODER_BRANCHES))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

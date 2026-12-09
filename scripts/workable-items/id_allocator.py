@@ -31,14 +31,21 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
     message ends a record early) of every commit reachable from a tip.
   - EVERY blob of every tip tree and every tip that names a blob, whatever its bytes (each
     distinct blob read once). A mention only ever BLOCKS a number, so reading more never makes an
-    answer wrong; nothing is skipped as binary. Views read per blob (texts()): the raw bytes
-    (binary files and SQLite copies at any path included); with a NUL byte, the UTF-16 and UTF-32
-    text at every alignment; with markup, the text with tags removed (an id split across XML or
-    HTML runs); and, for a container, all of this for its expanded content: gzip, bzip2, xz,
-    zstd (Python 3.14), zip (.docx/.xlsx/.odt/.jar), PDF Flate streams, up to MAX_DEPTH nested
-    levels and MAX_EXPANDED bytes per blob. A container that cannot be expanded (damaged, 7z,
-    encrypted, too large or too deep) is CANNOT READ (see below). Commit and tag texts get the
-    same views.
+    answer wrong; nothing is skipped as binary. Views read per blob (texts(), revision 6): the
+    raw bytes; with a NUL byte anywhere, a code-unit-exact ASCII projection of UTF-16 LE/BE at
+    alignments 0-1 and UTF-32 LE/BE at alignments 0-3 (project(): an ASCII code unit is kept,
+    any other becomes 0xFF, so no decode can fail and no id is joined to a non-ASCII character);
+    markup removed (also with surrounding whitespace), PDF TJ kerning joined, quoted-printable and
+    base64 decoded; and, for every container found by PARSING (at offset 0, and by validated magic
+    at any other offset: gzip with CRC check, bzip2, xz, zstd (Python 3.14), zip via local header
+    or end-of-central-directory record, tar via header checksum, ar, PDF streams by their /Filter
+    chain with Adler-32 check, bare zlib), all of this for each member, up to MAX_DEPTH levels.
+    Every view and expansion is charged to ONE byte budget per blob, shared by every nesting
+    level, sized from MemAvailable // MEMORY_DIVISOR (memory_budget(); no fixed number;
+    ID_ALLOCATOR_MEMORY_BUDGET can only lower it). A container that cannot be expanded (damaged
+    stream, no reader for the format, encrypted, unknown PDF filter, too deep, over budget) is
+    CANNOT READ (see below) after the part that did decode is read. A blob larger than the budget
+    is streamed raw in chunks, then CANNOT READ. Commit and tag texts get the same views.
   - annotated tag messages (every tag object reachable from a ref, tag chains followed).
   - ref names (every ref, including names under refs/workable-items/reserved/ that are not
     exactly <PREFIX>-<N>, such as CON-0540.bak).
@@ -118,8 +125,9 @@ import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating 
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
 import argparse
+import base64
+import binascii
 import bz2
-import gzip
 import io
 import json
 import lzma
@@ -129,6 +137,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import zipfile
@@ -142,12 +151,12 @@ MAX_RACE_RETRIES = 50      # lost reservation races only; skipping a used number
 ID_MAX = 2**63 - 1         # the engine's nextID (crud.go) works in int64
 _ID_MAX_DIGITS = str(ID_MAX)
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
-MAX_EXPANDED = 512 * 1024 * 1024   # bytes expanded from ONE blob, every container level together
+MAX_EXPANDED = None                # None: the per-blob byte budget is memory_budget(); a number replaces it (tests)
+MEMORY_DIVISOR = 16                # budget = MemAvailable // 16 (guide, "Memory"): peak is about blob + 4 x budget
 MAX_DEPTH = 3                      # containers inside containers (a .docx in a .zip in a .gz)
-_WIDE = (("utf-16-le", 0), ("utf-16-le", 1), ("utf-32-le", 0), ("utf-32-le", 1), ("utf-32-le", 2),
-         ("utf-32-le", 3))         # every alignment: UTF-16BE is UTF-16LE one byte on, and so on
-_TAG = re.compile(rb"<[^<>]{0,4096}>")
-_PDF_STREAM = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.S)
+_MEMINFO = "/proc/meminfo"
+BUDGET_ENV = "ID_ALLOCATOR_MEMORY_BUDGET"   # bytes; can only LOWER the per-blob budget
+_BUDGET_LIMIT: int | None = None
 try:  # Python 3.14+
     from compression import zstd as _zstd  # type: ignore[import-not-found]
 except ImportError:  # pragma: no cover - older Python: a zstd blob is CANNOT READ
@@ -434,7 +443,7 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     revs = git(top, "rev-list", "--all", "--stdin", input_bytes="".join(f"{s}\n" for s in walk).encode())
     commit_shas = revs.decode("ascii").split()
     commits = 0
-    for h, body in cat_file_batch(top, commit_shas):
+    for h, body in cat_file_batch(top, commit_shas, big=memory_budget()):
         commits += 1
         note_texts(body, rx, scan, "commit:" + h[:8])
     scan.sources["commit_messages"] = commits
@@ -456,7 +465,9 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
                 if typ == b"blob":
                     blob_path.setdefault(sha.decode("ascii"), path.decode(errors="backslashreplace"))
         scan.sources["distinct_blobs"] = len(blob_path)
+        before = _UNVERIFIED[0]
         scan_blobs(top, blob_path, rx, scan)
+        scan.sources["container_candidates_unverified"] = _UNVERIFIED[0] - before
     else:
         scan.sources["tip_trees"] = 0
     return scan
@@ -685,8 +696,10 @@ def stash_commits(top: str, has_stash: bool) -> list[str]:
     return sorted(out)
 
 
-def cat_file_batch(top: str, shas: list[str]):
-    """Yield (sha, content) for each object through one `git cat-file --batch` (length-framed)."""
+def cat_file_batch(top: str, shas: list[str], big: int | None = None):
+    """Yield (sha, content) for each object through one `git cat-file --batch` (length-framed).
+    An object larger than `big` bytes is yielded as a _Big (read in chunks by the consumer), so
+    it is never held in memory whole."""
     if not shas:
         return
     proc = subprocess.Popen(["git", "-C", top, "cat-file", "--batch"], stdin=subprocess.PIPE,
@@ -713,6 +726,12 @@ def cat_file_batch(top: str, shas: list[str]):
                 raise Blind(f"git cat-file --batch: unexpected header {header!r} for {sha} "
                             "(a missing object: a partial clone or a damaged repository)")
             size = int(header[2])
+            if big is not None and size > big:
+                b = _Big(out, size)
+                yield sha, b
+                b.drain()
+                out.read(1)
+                continue
             data = out.read(size)
             out.read(1)
             if len(data) != size:
@@ -730,103 +749,640 @@ def cat_file_batch(top: str, shas: list[str]):
         proc.stderr.close()
 
 
-def _bounded(read, budget: list, what: str) -> bytes:
-    """Read a decompressing stream in chunks, charging the shared byte budget of one blob."""
-    out = []
-    while True:
-        chunk = read(1 << 20)
-        if not chunk:
-            return b"".join(out)
-        budget[0] -= len(chunk)
-        if budget[0] < 0:
-            raise Unreadable(f"{what}: expands to more than {MAX_EXPANDED} bytes")
-        out.append(chunk)
+# ---- content extraction (structural revision 6) -------------------------------------------------
+# One blob is read as a set of VIEWS: the raw bytes; twelve wide-text projections; text transforms
+# (markup removed, PDF kerning joined, quoted-printable and base64 decoded) of every view; and,
+# recursively, the content of every container found by PARSING the bytes. Views are produced one
+# at a time (a generator) and every byte a view or an expansion creates is charged to ONE byte
+# budget per blob, shared by every nesting level. The budget is derived from MemAvailable.
+# Every decoder branch records a hit (DECODER_HITS) so the census test can show each one is reached.
+
+DECODER_BRANCHES = ("raw", "wide", "markup", "kerning", "qp", "base64", "gzip", "bzip2", "xz",
+                    "zstd", "zip", "tar", "ar", "pdf-flate", "pdf-hex", "pdf-a85", "pdf-rl",
+                    "pdf-image", "zlib", "offset", "unreadable-format", "oversized")
+DECODER_HITS: dict = {}
 
 
-def expand(data: bytes, budget: list) -> list[bytes] | None:
-    """The inner content of a container, or None when `data` is not one. A container that cannot
-    be expanded raises Unreadable. Recognised by magic bytes: gzip, bzip2, xz, zstd (Python 3.14),
-    zip (also .docx, .xlsx, .odt, .jar), PDF (Flate streams), 7z (no reader: Unreadable)."""
+def _hit(name: str) -> None:
+    DECODER_HITS[name] = DECODER_HITS.get(name, 0) + 1
+
+
+def memory_budget() -> int:
+    """The per-blob byte budget: MemAvailable // MEMORY_DIVISOR, read fresh from /proc/meminfo
+    (no fixed number). MAX_EXPANDED (tests) replaces it; ID_ALLOCATOR_MEMORY_BUDGET can only
+    lower it. MemAvailable that cannot be read is BLIND (the budget cannot be bounded)."""
+    if MAX_EXPANDED is not None:
+        return MAX_EXPANDED
     try:
-        if data[:2] == b"\x1f\x8b":
-            return [_bounded(gzip.GzipFile(fileobj=io.BytesIO(data)).read, budget, "gzip")]
-        if data[:3] == b"BZh" and data[4:10] == b"1AY&SY":
-            return [_bounded(bz2.BZ2File(io.BytesIO(data)).read, budget, "bzip2")]
-        if data[:6] == b"\xfd7zXZ\x00":
-            return [_bounded(lzma.LZMAFile(io.BytesIO(data)).read, budget, "xz")]
-        if data[:4] == b"\x28\xb5\x2f\xfd":
-            if _zstd is None:
-                raise Unreadable("zstd: this Python has no zstd reader")
-            return [_bounded(_zstd.ZstdFile(io.BytesIO(data)).read, budget, "zstd")]
-        if data[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
-            out = []
-            with zipfile.ZipFile(io.BytesIO(data)) as zf:
-                for info in zf.infolist():
-                    if info.is_dir():
-                        continue
-                    with zf.open(info) as fh:
-                        out.append(_bounded(fh.read, budget, f"zip member {info.filename[:80]}"))
-            return out
-        if data[:6] == b"7z\xbc\xaf\x27\x1c":
-            raise Unreadable("7z: no reader for this archive format")
-        if data[:5] == b"%PDF-":
-            out = []
-            for m in _PDF_STREAM.finditer(data):
-                d = zlib.decompressobj()
+        with open(_MEMINFO, "rb") as fh:
+            text = fh.read()
+    except OSError as e:
+        raise Blind(f"cannot read {_MEMINFO} to size the per-blob memory budget: {e}") from e
+    m = re.search(rb"^MemAvailable:\s+([0-9]{1,15}) kB\s*$", text, re.M)
+    if not m:
+        raise Blind(f"no MemAvailable line in {_MEMINFO}: the per-blob memory budget cannot be sized")
+    cap = int(m.group(1)) * 1024 // MEMORY_DIVISOR
+    return min(cap, _BUDGET_LIMIT) if _BUDGET_LIMIT is not None else cap
+
+
+class Budget:
+    """Bytes one blob may still create (views plus expansions, every nesting level together)."""
+
+    def __init__(self, cap: int):
+        self.cap = cap
+        self.left = cap
+
+    def charge(self, n: int, what: str) -> None:
+        self.left -= n
+        if self.left < 0:
+            raise Unreadable(f"{what}: the views and expansions of this blob need more than its "
+                             f"memory budget ({self.cap} bytes)")
+
+
+class _Partial(Exception):
+    """A stream that was identified (by a header that validates, or by its declaration) and
+    failed to decode: `out` is what decoded before the error. The caller reads `out`, then the
+    blob is CANNOT READ."""
+
+    def __init__(self, out: bytes, why: str):
+        super().__init__(why)
+        self.out = out
+
+
+# -- wide text: an explicit decoder per encoding ---------------------------------------------------
+_WIDE = (("utf-16-le", 0), ("utf-16-le", 1), ("utf-16-be", 0), ("utf-16-be", 1),
+         ("utf-32-le", 0), ("utf-32-le", 1), ("utf-32-le", 2), ("utf-32-le", 3),
+         ("utf-32-be", 0), ("utf-32-be", 1), ("utf-32-be", 2), ("utf-32-be", 3))
+_NONZERO = bytes([0] + [0xFF] * 255)              # translate: 0 -> 0, anything else -> 0xFF
+_NONASCII = bytes(range(128)) + b"\xff" * 128      # translate: 0x80..0xFF -> 0xFF
+
+
+def project(data: bytes, enc: str, off: int) -> bytes:
+    """`data` from byte `off`, decoded as `enc` one WHOLE code unit at a time, with one output
+    byte per code unit: the character itself when it is ASCII (U+0000..U+007F), else 0xFF (never
+    a letter, a digit or '-'). An id prefix is ASCII (check_prefix), so this is exact for the id
+    pattern, and it is a total function: there is no decode error, every unit is decoded where it
+    is (a surrogate or a value above U+10FFFF is a unit that is not ASCII). A trailing partial unit
+    is not a character."""
+    unit = 4 if enc.startswith("utf-32") else 2
+    n = (len(data) - off) // unit
+    if n <= 0:
+        return b""
+    end = off + n * unit
+    low = 0 if enc.endswith("-le") else unit - 1
+    high = 0
+    for i in range(unit):
+        if i != low:
+            high |= int.from_bytes(data[off + i:end:unit], "little")
+    mask = high.to_bytes(n, "little").translate(_NONZERO)
+    del high
+    v = int.from_bytes(data[off + low:end:unit].translate(_NONASCII), "little")
+    v |= int.from_bytes(mask, "little")
+    del mask
+    return v.to_bytes(n, "little")
+
+
+# -- text transforms of one view --------------------------------------------------------------------
+_TAG = re.compile(rb"<[^<>]{0,4096}>")
+_TAG_WS = re.compile(rb"\s*<[^<>]{0,4096}>\s*")              # a pretty-printed run boundary
+_KERN = re.compile(rb"\)\s*[-+]?[0-9]*\.?[0-9]*\s*\(")        # PDF [(CON-)-20(913)] TJ
+_QP = re.compile(rb"=(?:\r?\n|[0-9A-Fa-f]{2})")
+_B64_RUN = re.compile(rb"[A-Za-z0-9+/_\-\r\n]{4,}={0,2}")
+_MAGIC_B64 = (b"H4sI", b"UEsDB", b"QlpoO", b"/Td6WFo", b"KLUv/", b"JVBERi0", b"eJ", b"eF", b"eA", b"eN")
+
+
+def _b64_needles(prefix: str) -> tuple:
+    """Base64 characters that every encoding of '<PREFIX>-' holds, at each of the three byte
+    alignments and in both alphabets: a run without one cannot encode an id (prefilter)."""
+    key = prefix.encode() + b"-"
+    out = set()
+    for k in (0, 1, 2):
+        enc = binascii.b2a_base64(b"\0" * k + key + b"\0\0", newline=False)
+        lo = -(-8 * k // 6)
+        hi = (8 * (k + len(key))) // 6
+        if hi > lo:
+            s = enc[lo:hi]
+            out.add(s)
+            out.add(s.translate(bytes.maketrans(b"+/", b"-_")))
+    return tuple(sorted(out))
+
+
+def _transforms(view: bytes, budget: Budget, depth: int, prefix: str, qp: bool = True):
+    """Text views derived from one view, lazily: markup removed (and markup with the whitespace
+    around it removed: pretty-printed runs), PDF kerning joined, quoted-printable decoded, base64
+    runs decoded (each decoded run is a new blob: all its views and containers are read)."""
+    if b"<" in view and b">" in view:
+        _hit("markup")
+        for rx in (_TAG, _TAG_WS):
+            t = rx.sub(b"", view)
+            budget.charge(len(t), "markup view")
+            yield t
+            del t
+    if b"(" in view and _KERN.search(view):
+        _hit("kerning")
+        t = _KERN.sub(b"", view)
+        budget.charge(len(t), "kerning view")
+        yield t
+        del t
+    if qp and b"=" in view and _QP.search(view):
+        _hit("qp")
+        t = binascii.a2b_qp(view)
+        budget.charge(len(t), "quoted-printable view")
+        yield t
+        yield from _transforms(t, budget, depth, prefix, qp=False)
+        del t
+    needles = _b64_needles(prefix)
+    if any(nd in view for nd in needles + _MAGIC_B64):
+        for m in _B64_RUN.finditer(view):
+            run = m.group(0).replace(b"\r", b"").replace(b"\n", b"").rstrip(b"=")
+            if not any(nd in run for nd in needles) and not run.startswith(_MAGIC_B64):
+                continue
+            alt = b"-" in run or b"_" in run
+            if alt:
+                run = run.translate(bytes.maketrans(b"-_", b"+/"))
+            for k in range(4):
+                s = run[k:]
+                s = s[:len(s) // 4 * 4]
+                if not s:
+                    continue
                 try:
-                    inner = d.decompress(m.group(1), max(budget[0], 0) + 1)
-                except zlib.error:
-                    continue   # not a Flate stream (an image filter): the raw bytes were read
-                budget[0] -= len(inner)
-                if budget[0] < 0 or d.unconsumed_tail:
-                    raise Unreadable(f"PDF stream expands to more than {MAX_EXPANDED} bytes")
-                out.append(inner)
-            return out
-    except Unreadable:
-        raise
-    except (OSError, EOFError, ValueError, zlib.error, lzma.LZMAError, zipfile.BadZipFile,
-            RuntimeError, NotImplementedError) as e:   # RuntimeError: an encrypted zip member
-        raise Unreadable(f"the container cannot be expanded ({type(e).__name__}: {str(e)[:120]})") from e
+                    dec = binascii.a2b_base64(s)
+                except binascii.Error:
+                    continue     # a speculative run, not a declared stream: nothing to read
+                _hit("base64")
+                budget.charge(len(dec), "base64 view")
+                yield from texts(dec, budget, depth, prefix)
+                del dec
+
+
+# -- containers ---------------------------------------------------------------------------------------
+_CHUNK = 1 << 20
+
+
+def _decomp(d, data: bytes, budget: Budget, what: str, errors) -> tuple:
+    """Stream `data` through decompressor `d` (bz2 / lzma / zstd object API) under the budget.
+    Returns (output, unused bytes after the end of the stream); _Partial on a decode error or a
+    stream that ends early."""
+    out = []
+    buf = data
+    while True:
+        try:
+            chunk = d.decompress(buf, _CHUNK)
+        except errors as e:
+            raise _Partial(b"".join(out), f"{what}: {type(e).__name__}: {str(e)[:100]}") from e
+        budget.charge(len(chunk), what)
+        out.append(chunk)
+        buf = b""
+        if d.eof:
+            return b"".join(out), d.unused_data
+        if d.needs_input:
+            raise _Partial(b"".join(out), f"{what}: the stream ends before its end marker")
+
+
+def _inflate(data: bytes, budget: Budget, what: str) -> tuple:
+    """Raw deflate under the budget: (output, bytes after the deflate stream). _Partial on an
+    error or a truncated stream; the output decoded before the error is kept."""
+    d = zlib.decompressobj(-15)
+    out = []
+    buf = data
+    try:
+        while True:
+            chunk = d.decompress(buf, _CHUNK)
+            budget.charge(len(chunk), what)
+            out.append(chunk)
+            buf = d.unconsumed_tail
+            if d.eof:
+                return b"".join(out), d.unused_data
+            if not buf:
+                chunk = d.flush()
+                budget.charge(len(chunk), what)
+                out.append(chunk)
+                if d.eof:
+                    return b"".join(out), d.unused_data
+                raise _Partial(b"".join(out), f"{what}: the deflate stream is truncated")
+    except zlib.error as e:
+        raise _Partial(b"".join(out), f"{what}: zlib.error: {str(e)[:100]}") from e
+
+
+def _gzip_header_ok(data: bytes, p: int) -> bool:
+    """A gzip member header that validates: magic, method 8, reserved flag bits 0, XFL 0/2/4 and a
+    known OS byte (RFC 1952)."""
+    h = data[p:p + 10]
+    return (len(h) == 10 and h[:3] == b"\x1f\x8b\x08" and h[3] & 0xE0 == 0 and h[8] in (0, 2, 4)
+            and (h[9] <= 13 or h[9] == 255))
+
+
+def _gunzip(data: bytes, budget: Budget) -> bytes:
+    """Every member of a gzip stream that starts at byte 0, CRC-32 and length checked."""
+    out = []
+    pos = 0
+    while True:
+        flg = data[pos + 3]
+        q = pos + 10
+        try:
+            if flg & 4:
+                q += 2 + int.from_bytes(data[q:q + 2], "little")
+            if flg & 8:
+                q = data.index(b"\0", q) + 1
+            if flg & 16:
+                q = data.index(b"\0", q) + 1
+        except ValueError:
+            raise _Partial(b"".join(out), "gzip: the member header is truncated") from None
+        if flg & 2:
+            q += 2
+        try:
+            body, rest = _inflate(data[q:], budget, "gzip")
+        except _Partial as e:
+            raise _Partial(b"".join(out) + e.out, str(e)) from None
+        out.append(body)
+        if len(rest) < 8:
+            raise _Partial(b"".join(out), "gzip: the member trailer is truncated")
+        if (int.from_bytes(rest[:4], "little") != zlib.crc32(body)
+                or int.from_bytes(rest[4:8], "little") != len(body) & 0xFFFFFFFF):
+            raise _Partial(b"".join(out), "gzip: CRC-32 or length mismatch")
+        pos = len(data) - len(rest) + 8
+        if not _gzip_header_ok(data, pos):
+            return b"".join(out)   # trailing bytes are read in the raw view
+
+
+def _zlib_stream(data: bytes, budget: Budget, what: str) -> tuple:
+    """A zlib stream (RFC 1950) at byte 0: (output, rest). Adler-32 checked; _Partial on any
+    error (decoded output kept)."""
+    if len(data) < 2 or data[0] & 0x0F != 8 or (data[0] << 8 | data[1]) % 31 != 0:
+        raise _Partial(b"", f"{what}: not a zlib header")
+    if data[1] & 0x20:
+        raise _Partial(b"", f"{what}: a preset dictionary is needed")
+    body, rest = _inflate(data[2:], budget, what)
+    if len(rest) < 4:
+        raise _Partial(body, f"{what}: the Adler-32 trailer is missing")
+    if int.from_bytes(rest[:4], "big") != zlib.adler32(body):
+        raise _Partial(body, f"{what}: Adler-32 mismatch")
+    return body, rest[4:]
+
+
+def _xz_header_ok(data: bytes, p: int) -> bool:
+    h = data[p:p + 12]
+    return len(h) == 12 and h[:6] == b"\xfd7zXZ\x00" and zlib.crc32(h[6:8]) == int.from_bytes(h[8:12], "little")
+
+
+def _tar_header_ok(data: bytes, p: int) -> bool:
+    """A tar header block at `p` whose checksum validates (POSIX: unsigned or signed sum)."""
+    h = data[p:p + 512]
+    if len(h) < 512 or h == b"\0" * 512:
+        return False
+    try:
+        want = int(h[148:156].replace(b"\0", b" ").strip() or b"-1", 8)
+    except ValueError:
+        return False
+    blank = h[:148] + b" " * 8 + h[156:]
+    return want in (sum(blank), sum(b - 256 if b > 127 else b for b in blank))
+
+
+def _find_eocd(data: bytes) -> int:
+    """The offset of a zip end-of-central-directory record whose comment length reaches exactly
+    the end of the blob, or -1."""
+    lo = max(0, len(data) - 22 - 65535)
+    p = data.rfind(b"PK\x05\x06", lo)
+    while p >= lo:
+        if p + 22 <= len(data) and p + 22 + int.from_bytes(data[p + 20:p + 22], "little") == len(data):
+            return p
+        p = data.rfind(b"PK\x05\x06", lo, p)
+    return -1
+
+
+_UNREADABLE_FORMATS = ((b"7z\xbc\xaf\x27\x1c", "7z"), (b"Rar!\x1a\x07", "rar"), (b"MSCF\0\0\0\0", "cab"),
+                       (b"\x04\x22\x4d\x18", "lz4"), (b"LZIP", "lzip"), (b"\x1f\x9d", "unix compress"),
+                       (b"\x89LZO\x00\r\n\x1a\n", "lzop"))
+_PDF_STREAM = re.compile(rb"(?<![A-Za-z])stream\r?\n")   # the keyword, never the tail of "endstream"
+_PDF_IMAGE = {b"DCTDecode", b"DCT", b"JPXDecode", b"JBIG2Decode", b"CCITTFaxDecode", b"CCF"}
+_CANDIDATE = re.compile(rb"\x1f\x8b\x08|BZh[1-9]1AY&SY|\xfd7zXZ\x00|\x28\xb5\x2f\xfd|ustar|%PDF-|x[\x01\x5e\x9c\xda]")
+
+
+def _pdf_streams(data: bytes, budget: Budget):
+    """The decoded content of every stream of a PDF, decoded by the filters the stream's own
+    dictionary declares. A filter chain that does not decode, or a filter this tool has no
+    decoder for (other than an image filter, whose data cannot hold text), is CANNOT READ."""
+    for m in _PDF_STREAM.finditer(data):
+        start = m.end()
+        before = data[max(0, m.start() - 4096):m.start()]
+        k = before.rfind(b"obj")
+        dct = before[k + 3:] if k >= 0 else before
+        if b"<<" not in dct or not dct.rstrip().endswith(b">>"):
+            continue   # the keyword inside some other text: not right after a stream dictionary
+        ln = re.search(rb"/Length\s+([0-9]{1,12})(?!\s+[0-9]+\s+R)", dct)
+        end = -1
+        if ln:
+            e = start + int(ln.group(1))
+            if re.match(rb"\s*endstream", data[e:e + 16]):
+                end = e
+        if end < 0:
+            e = data.find(b"endstream", start)
+            if e < 0:
+                raise _Partial(b"", "PDF: a stream has no endstream")
+            end = e
+        body = data[start:end]
+        f = re.search(rb"/Filter\s*(\[[^\]]*\]|/[A-Za-z0-9]+)", dct)
+        names = re.findall(rb"/([A-Za-z0-9]+)", f.group(1)) if f else []
+        for name in names:
+            if name in _PDF_IMAGE:
+                _hit("pdf-image")
+                body = None
+                break
+            if name in (b"FlateDecode", b"Fl"):
+                _hit("pdf-flate")
+                try:
+                    body = _zlib_stream(body, budget, "PDF FlateDecode")[0]
+                except _Partial as e:
+                    raise _Partial(e.out, str(e)) from None
+            elif name in (b"ASCIIHexDecode", b"AHx"):
+                _hit("pdf-hex")
+                h = re.sub(rb"\s", b"", body.split(b">", 1)[0])
+                try:
+                    body = binascii.unhexlify(h + b"0" * (len(h) % 2))
+                except binascii.Error as e:
+                    raise _Partial(b"", f"PDF ASCIIHexDecode: {e}") from None
+            elif name in (b"ASCII85Decode", b"A85"):
+                _hit("pdf-a85")
+                try:
+                    body = base64.a85decode(body.split(b"~>", 1)[0] + b"~>", adobe=True, ignorechars=b" \t\n\r\x0b\x0c")
+                except ValueError as e:
+                    raise _Partial(b"", f"PDF ASCII85Decode: {e}") from None
+            elif name in (b"RunLengthDecode", b"RL"):
+                _hit("pdf-rl")
+                body = _run_length(body)
+            else:
+                raise _Partial(b"", f"PDF: no decoder for the stream filter /{name.decode('ascii', 'replace')}")
+            budget.charge(len(body), "PDF stream")
+        if names and body is not None:
+            yield body
+
+
+def _run_length(body: bytes) -> bytes:
+    out = bytearray()
+    i = 0
+    while i < len(body):
+        n = body[i]
+        if n == 128:
+            break
+        if n < 128:
+            out += body[i + 1:i + 2 + n]
+            i += 2 + n
+        else:
+            out += body[i + 1:i + 2] * (257 - n)
+            i += 2
+    return bytes(out)
+
+
+def _ar_members(data: bytes):
+    p = 8
+    while p < len(data):
+        h = data[p:p + 60]
+        if len(h) < 60 or h[58:60] != b"`\n" or not h[48:58].strip().isdigit():
+            raise _Partial(b"", f"ar: a member header at byte {p} does not validate")
+        size = int(h[48:58].strip())
+        body = data[p + 60:p + 60 + size]
+        if len(body) != size:
+            raise _Partial(body, f"ar: member at byte {p} is truncated")
+        yield body
+        p += 60 + size + (size & 1)
+
+
+def _tar_members(data: bytes, budget: Budget):
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tf:
+            for info in tf:
+                if not info.isreg():
+                    continue
+                fh = tf.extractfile(info)
+                budget.charge(info.size, "tar member")
+                body = fh.read()
+                if len(body) != info.size:
+                    raise _Partial(body, f"tar: member {info.name[:80]} is truncated")
+                yield body
+    except tarfile.TarError as e:
+        raise _Partial(b"", f"tar: {type(e).__name__}: {str(e)[:100]}") from None
+
+
+def _zip_members(data: bytes, budget: Budget):
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                out = []
+                try:
+                    with zf.open(info) as fh:
+                        while True:
+                            chunk = fh.read(_CHUNK)
+                            if not chunk:
+                                break
+                            budget.charge(len(chunk), "zip member")
+                            out.append(chunk)
+                except (zipfile.BadZipFile, zlib.error, EOFError, OSError, lzma.LZMAError, ValueError,
+                        RuntimeError, NotImplementedError) as e:   # RuntimeError: an encrypted member
+                    raise _Partial(b"".join(out), f"zip member {info.filename[:80]}: "
+                                   f"{type(e).__name__}: {str(e)[:100]}") from None
+                yield b"".join(out)
+    except (zipfile.BadZipFile, OSError, ValueError, EOFError) as e:
+        raise _Partial(b"", f"zip: {type(e).__name__}: {str(e)[:100]}") from None
+
+
+def _at_zero(data: bytes, budget: Budget):
+    """The container that starts at byte 0 (or, for zip, whose central directory ends the
+    blob), as an iterator of inner payloads; None when there is none."""
+    if _gzip_header_ok(data, 0):
+        _hit("gzip")
+        return iter((_gunzip(data, budget),))
+    if data[:3] == b"BZh" and data[4:10] == b"1AY&SY":
+        _hit("bzip2")
+        return _multi(data, budget, "bzip2", bz2.BZ2Decompressor, (OSError, ValueError, EOFError), b"BZh")
+    if _xz_header_ok(data, 0):
+        _hit("xz")
+        return iter((_decomp(lzma.LZMADecompressor(lzma.FORMAT_XZ), data, budget, "xz", lzma.LZMAError)[0],))
+    if data[:4] == b"\x28\xb5\x2f\xfd":
+        if _zstd is None:
+            _hit("unreadable-format")
+            raise _Partial(b"", "zstd: this Python has no zstd reader")
+        _hit("zstd")
+        return _multi(data, budget, "zstd", _zstd.ZstdDecompressor, (_zstd.ZstdError, ValueError), b"\x28\xb5\x2f\xfd")
+    if data[:4] in (b"PK\x03\x04", b"PK\x05\x06") or _find_eocd(data) >= 0:
+        _hit("zip")
+        return _zip_members(data, budget)
+    if _tar_header_ok(data, 0):
+        _hit("tar")
+        return _tar_members(data, budget)
+    if data[:8] == b"!<arch>\n":
+        _hit("ar")
+        return _ar_members(data)
+    if b"%PDF-" in data[:1024]:
+        return _pdf_streams(data, budget)
+    for magic, name in _UNREADABLE_FORMATS:
+        if data.startswith(magic):
+            _hit("unreadable-format")
+            raise _Partial(b"", f"{name}: no reader for this format")
     return None
 
 
-def _wide(data: bytes, enc: str, off: int) -> bytes:
-    """`data` from byte `off` on, read as `enc`, as UTF-8. The tail is padded with NUL bytes to a
-    whole code unit, so big-endian text read one byte on keeps its LAST character (an id that
-    ends the blob)."""
-    unit = 4 if "32" in enc else 2
-    part = data[off:]
-    part += b"\0" * (-len(part) % unit)
-    return part.decode(enc, "replace").encode("utf-8", "replace")
+def _multi(data: bytes, budget: Budget, what: str, factory, errors, magic: bytes):
+    """Concatenated streams of one format, each checked by its own decoder."""
+    out = []
+    rest = data
+    while rest.startswith(magic):
+        try:
+            body, rest = _decomp(factory(), rest, budget, what, errors)
+        except _Partial as e:
+            raise _Partial(b"".join(out) + e.out, str(e)) from None
+        out.append(body)
+    yield b"".join(out)
 
 
-def texts(data: bytes, budget: list | None = None, depth: int = 0):
-    """Every view of one blob that a mention can hide in, raw bytes FIRST (a mention only ever
-    BLOCKS a number, so reading more never makes an answer wrong): the raw bytes; with a NUL byte,
-    the UTF-16 and UTF-32 text at every alignment; with markup, the text with tags removed (an id
-    split across XML runs); and, for a container, all of this again for its expanded content."""
-    if budget is None:
-        budget = [MAX_EXPANDED]
-    base = [data]
-    if b"\0" in data:
-        base += [_wide(data, enc, off) for enc, off in _WIDE]
-    for b in base:
-        yield b
-        if b"<" in b and b">" in b:
-            yield _TAG.sub(b"", b)
-    inner = expand(data, budget) if data[:1] in b"\x1f\x28BP7%\xfd" else None
-    if inner is not None:
+def _candidates(data: bytes, budget: Budget):
+    """Containers that start at a byte other than 0 (inside an unrecognised wrapper: a script
+    with a payload, an unknown binary). Found by magic and VALIDATED before use. A candidate whose
+    header validates (gzip RFC 1952 fields, bzip2 10-byte magic, xz header CRC, zstd frame,
+    tar checksum, a PDF in a binary blob) is identified: a decode error is CANNOT READ. A bare
+    zlib stream has a 2-byte header only: it is read when it decodes and checks, else it is a
+    coincidence (counted in sources.container_candidates_unverified)."""
+    pos = 1
+    while True:
+        m = _CANDIDATE.search(data, pos)
+        if not m:
+            return
+        p = m.start()
+        g = m.group(0)
+        pos = p + 1
+        if g == b"ustar":
+            h = p - 257
+            if h > 0 and _tar_header_ok(data, h):
+                _hit("offset")
+                budget.charge(len(data) - h, "tar at an offset")
+                yield ("tar", lambda h=h: _tar_members(data[h:], budget))
+            continue
+        if g == b"%PDF-":
+            if b"\0" in data:
+                _hit("offset")
+                budget.charge(len(data) - p, "PDF at an offset")
+                yield ("pdf", lambda p=p: _pdf_streams(data[p:], budget))
+            continue
+        if g[:1] == b"x":
+            yield ("zlib", p)
+            continue
+        if g[:3] == b"\x1f\x8b\x08" and not _gzip_header_ok(data, p):
+            continue
+        if g[:1] == b"\xfd" and not _xz_header_ok(data, p):
+            continue
+        if g[:1] == b"\x28" and (p + 4 >= len(data) or data[p + 4] & 0x08):
+            continue   # zstd frame header descriptor: the reserved bit must be 0
+        _hit("offset")
+        budget.charge(len(data) - p, "container at an offset")
+        yield ("stream", p)
+
+
+def _containers(data: bytes, budget: Budget, depth: int):
+    """Inner payloads of every container in `data`, lazily. An identified container that does
+    not decode yields what decoded, then raises Unreadable (CANNOT READ, never 'free')."""
+    def level(what):
         if depth >= MAX_DEPTH:
-            raise Unreadable(f"containers nested deeper than {MAX_DEPTH} levels")
-        for x in inner:
-            yield from texts(x, budget, depth + 1)
-
-
-def note_texts(data: bytes, rx: re.Pattern, scan: Scan, where: str) -> None:
-    """Record every mention in every view of `data`; a container that cannot be expanded is
-    recorded in scan.unreadable (CANNOT READ) after its readable views were read."""
+            raise Unreadable(f"{what}: containers nested deeper than {MAX_DEPTH} levels")
     try:
-        for t in texts(data):
+        inner = _at_zero(data, budget)
+        if inner is not None:
+            level("container")
+            yield from inner
+            return
+        for kind, arg in _candidates(data, budget):
+            if kind == "zlib":
+                try:
+                    body = _zlib_stream(data[arg:], budget, "zlib")[0]
+                except _Partial:
+                    _UNVERIFIED[0] += 1
+                    continue
+                _hit("zlib")
+                level(f"zlib at byte {arg}")
+                yield body
+            elif kind in ("tar", "pdf"):
+                level(f"{kind} at an offset")
+                yield from arg()
+            else:
+                level(f"container at byte {arg}")
+                sub = _at_zero(data[arg:], budget)
+                if sub is not None:
+                    yield from sub
+    except _Partial as e:
+        if e.out:
+            yield e.out
+        raise Unreadable(str(e)) from None
+
+
+_UNVERIFIED = [0]   # bare zlib candidates at an offset that did not decode (coincidences)
+
+
+def texts(data: bytes, budget: Budget | None = None, depth: int = 0, prefix: str = "CON"):
+    """Every view of one blob that a mention can hide in, lazily, raw bytes FIRST (a mention only
+    ever BLOCKS a number, so reading more never makes an answer wrong): the raw bytes and their
+    text transforms; with a NUL byte, the twelve wide-text projections (UTF-16LE/BE at offsets 0
+    and 1, UTF-32LE/BE at offsets 0 to 3) and their transforms; and, for every container found
+    by parsing, all of this again for its content. Each view is charged to one byte budget per
+    blob; over budget, a container that does not decode, or nesting deeper than MAX_DEPTH is
+    Unreadable (CANNOT READ)."""
+    if budget is None:
+        budget = Budget(memory_budget())
+    _hit("raw")
+    yield data
+    yield from _transforms(data, budget, depth, prefix)
+    if b"\0" in data:
+        for enc, off in _WIDE:
+            n = (len(data) - off) // (4 if enc.startswith("utf-32") else 2)
+            budget.charge(max(n, 0), f"{enc} view at byte {off}")
+            _hit("wide")
+            v = project(data, enc, off)
+            yield v
+            yield from _transforms(v, budget, depth, prefix)
+            del v
+    for inner in _containers(data, budget, depth):
+        yield from texts(inner, budget, depth + 1, prefix)
+        del inner
+
+
+class _Big:
+    """A blob larger than its memory budget, read in chunks (raw bytes only)."""
+
+    def __init__(self, stream, size: int):
+        self.stream = stream
+        self.size = size
+        self.left = size
+
+    def chunks(self):
+        while self.left > 0:
+            c = self.stream.read(min(_CHUNK, self.left))
+            if not c:
+                raise Blind("git cat-file --batch: short read of a large object")
+            self.left -= len(c)
+            yield c
+
+    def drain(self) -> None:
+        for _ in self.chunks():
+            pass
+
+
+def note_texts(data, rx: re.Pattern, scan: Scan, where: str) -> None:
+    """Record every mention in every view of `data`; a container that cannot be expanded, or a
+    blob larger than its memory budget (read raw, in chunks), is recorded in scan.unreadable
+    (CANNOT READ) after its readable views were read."""
+    if isinstance(data, _Big):
+        _hit("oversized")
+        tail = b""
+        for chunk in data.chunks():
+            buf = tail + chunk
+            for m in rx.finditer(buf):
+                scan.note_mention(m.group(1), where)
+            tail = buf[-4096:]
+        scan.unreadable.append({"path": where, "reason": f"{data.size} bytes, more than the per-blob "
+                                "memory budget: the raw bytes were read, the wide views and "
+                                "containers were not"})
+        return
+    try:
+        for t in texts(data, prefix=scan.prefix):
             for m in rx.finditer(t):
                 scan.note_mention(m.group(1), where)
     except Unreadable as e:
@@ -836,7 +1392,7 @@ def note_texts(data: bytes, rx: re.Pattern, scan: Scan, where: str) -> None:
 def scan_blobs(top: str, blob_path: dict, rx: re.Pattern, scan: Scan) -> None:
     """Read every blob once through `git cat-file --batch`, whatever its bytes: binary content
     is read too (texts())."""
-    for sha, data in cat_file_batch(top, sorted(blob_path)):
+    for sha, data in cat_file_batch(top, sorted(blob_path), big=memory_budget()):
         note_texts(data, rx, scan, "tree:" + blob_path[sha])
 
 
@@ -991,6 +1547,13 @@ def main(argv: list[str]) -> int:
     if a.command == "check" and a.id is None:
         print("check needs an ID", file=sys.stderr)
         return EXIT_USAGE
+    global _BUDGET_LIMIT
+    lim = os.environ.get(BUDGET_ENV)
+    if lim is not None:
+        if not re.fullmatch(r"[1-9][0-9]{0,18}", lim):
+            print(f"usage: {BUDGET_ENV}={lim[:40]!r} is not a positive number of bytes", file=sys.stderr)
+            return EXIT_USAGE
+        _BUDGET_LIMIT = int(lim)
     try:
         check_prefix(a.prefix)
         check_db_path(a.db_path)

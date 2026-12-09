@@ -195,30 +195,71 @@ path other than `--db-path` was never read: on `main`, `docs/custody.db` names 7
 1045, 2124, 2356, 4112, 4280, 4873) that appear nowhere else, and revision 4 would have issued
 CON-781. A mention only ever BLOCKS a number, so reading more can never make an answer wrong.
 
-Views read per blob (`texts()` in the tool), raw bytes first:
+Revision 6 (review round 5, structural replacement) rebuilt the text extraction. Every view is
+built explicitly from the bytes, each container is found by parsing its structure, and every view
+and every expansion is charged to ONE byte budget per blob. Views read per blob (`texts()` in the
+tool), raw bytes first:
 
 | View | When |
 | --- | --- |
-| raw bytes | always (binary files, SQLite copies at any path, tar archives) |
-| UTF-16 and UTF-32 text at every byte alignment (LE and BE), padded to a whole code unit | the blob holds a NUL byte |
-| text with markup tags removed (an id split across XML or HTML runs, as in a `.docx`) | the view holds `<` and `>` |
-| every view above, of the expanded content | the blob is a container: gzip, bzip2, xz, zstd (Python 3.14 or later), zip (`.docx`, `.xlsx`, `.odt`, `.jar`), PDF (Flate streams) |
+| raw bytes | always (binary files, SQLite copies at any path) |
+| UTF-16 LE and BE at byte alignments 0 and 1, UTF-32 LE and BE at alignments 0 to 3 (12 views) | the blob holds a NUL byte anywhere |
+| text with markup tags removed, and with tags and the whitespace around them removed (an id split across XML or HTML runs, as in a `.docx`, or across pretty-printed XML) | the view holds `<` and `>` |
+| PDF `TJ` arrays with the kerning numbers between strings removed | the view holds `(` and a `TJ` array |
+| quoted-printable decoded (soft line breaks and `=2D`) | the view holds `=` and a quoted-printable escape |
+| base64 decoded, standard and URL-safe alphabets, at all 4 alignments, then read again through every view above | a base64 run that decodes to bytes holding the id prefix or the start of a container |
+| every view above, of each container member | the blob is, or holds at any offset, a container (below) |
 
-Containers nest up to `MAX_DEPTH` (3) levels and expand to at most `MAX_EXPANDED` (512 MiB) per
-blob. A container that cannot be expanded is CANNOT READ: damaged, a 7z archive (no reader),
-an encrypted zip member, zstd without a reader, deeper than 3 levels, or larger than the budget.
-Its raw bytes are still read; its inner content is not. CANNOT READ has the same answers as a
-worktree that cannot be told: `next` and `reserve` exit 2, `check` of a number not found exits 2
-(UNKNOWN), `audit` without a collision exits 2; stderr names it (`CANNOT READ: tree:<path>:
-reason`) and `--json` lists it in `"contents_unreadable"`. Commit objects and tag messages get the
-same views. A PDF stream whose filter is not Flate (images, `ASCIIHexDecode`) is not decoded; its
-raw bytes are read (see [Limits](#limits)).
+The wide views are a CODE-UNIT-EXACT projection, not a decode: each code unit becomes its ASCII
+byte when it is below 128 and byte 0xFF otherwise. An id is ASCII (`<PREFIX>-<ASCII digits>`), so
+the projection finds exactly the ids a decoder would, cannot fail on invalid input (an unpaired
+surrogate, a code unit above U+10FFFF), and never joins an id to a following non-ASCII character
+(revision 5 kept only code units below 256 in one shifted copy, so `CON-961` followed by U+0131
+read as part of a longer token; review round 5 O1). A trailing partial code unit is padded.
 
-Measured 2026-12-09 on `main`'s tree only (read-only, `git cat-file` of 12219 blobs through
-`texts()`, one host, one run): 38 s, 0 CANNOT READ, 0 numbers found only in a non-raw view; the 7
-custody numbers are found (raw view of `docs/custody.db`); control CON-001 found, fabricated
-CON-987654 not found. The whole-tool run over every tip was NOT measured (it opens other worktrees'
-WAL databases); its time is UNCONFIRMED.
+Containers, found by parsing (review round 5 O3):
+
+| Format | Recognised by | Read |
+| --- | --- | --- |
+| gzip (every member) | magic plus a valid header; CRC-32 and size are checked | inflated |
+| bzip2, xz, zstd (Python 3.14 or later) | magic plus a valid stream header (xz: header CRC) | decompressed |
+| zip (`.docx`, `.xlsx`, `.odt`, `.jar`, zipapp) | a local header at offset 0, or an end-of-central-directory record whose comment length reaches exactly the end of the blob | every member |
+| tar (also inside gzip, bzip2, xz) | a header whose checksum is right | every regular member |
+| ar (`.deb`, `.a`) | `!<arch>` | every member |
+| PDF | `%PDF-` in the first 1024 bytes | every stream, decoded by its declared `/Filter` chain: Flate (Adler-32 checked), ASCIIHex, ASCII85, RunLength; image filters (DCT, JPX, JBIG2, CCITT) are read raw |
+| bare zlib | a zlib header with a valid check value, at any offset | inflated (Adler-32 checked) |
+| 7z, rar, cab, lz4, lzip, Unix compress, lzop | magic | no reader: CANNOT READ |
+
+A container is looked for at offset 0 and, at every other offset, by magic: gzip, bzip2, xz, zstd,
+tar (by its `ustar` field and header checksum), PDF (only inside a blob that holds a NUL byte) and
+bare zlib; a zip is found anywhere by its end-of-central-directory record (a zip appended to a
+script, a zipapp). ar and the no-reader formats are recognised at offset 0 only. A candidate at an
+offset must validate; one that is identified (valid header) but fails to expand is CANNOT READ. A bare
+zlib header at an offset is weak evidence (two bytes); when it does not inflate it is counted in
+`sources.container_candidates_unverified` and not reported as CANNOT READ.
+
+CANNOT READ (exit 2 for `next` and `reserve`, UNKNOWN for `check` of a number not found, exit 2
+for `audit` without a collision; stderr `CANNOT READ: tree:<path>: reason`, `--json`
+`"contents_unreadable"`) covers: a damaged stream (bad CRC-32 or Adler-32, a truncated or corrupt
+compressed stream, a zlib error); a format with no reader; an encrypted zip member; zstd without a
+reader; a PDF stream filter with no decoder (LZW, Crypt); nesting deeper than `MAX_DEPTH` (3); and
+the budget exceeded. The part of a damaged stream that did decode is still read before the blob is
+reported (an id found there is USED; review round 5 O2). Its raw bytes are always read.
+
+The byte budget (review round 5 O5, RZ8) is derived from the host: `MemAvailable` in
+`/proc/meminfo` divided by `MEMORY_DIVISOR` (16), read afresh for each repository scan; a host without that line is
+BLIND. `ID_ALLOCATOR_MEMORY_BUDGET=<bytes>` can only LOWER it (a positive decimal integer; any
+other value is usage error 64). Every wide view, every transform and every expansion is charged to
+the blob's budget, shared by every nesting level. Views are built one at a time and dropped after
+use, so peak memory is the blob plus the view being read plus the open expansions. A blob larger
+than the budget is not loaded whole: `git cat-file --batch` streams it in chunks whose raw bytes
+are scanned (with an overlap, so an id across a chunk boundary is read), and the blob is then
+CANNOT READ. Commit objects and tag messages get the same views as tree blobs.
+
+Measurement of revision 6 over this repository's tip tree (the revision-5 figures above it no
+longer apply to the new code) is recorded in
+[`docs/findings/id_allocator_convergence_round6.md`](../findings/id_allocator_convergence_round6.md);
+until it is recorded there, its time, peak memory and CANNOT READ count are UNCONFIRMED.
 
 ## Read side effects
 
@@ -272,8 +313,18 @@ or has another prefix is counted in `sources.database_rows_without_id`.
   the reviewer mutants RM1-RM6 (review round 1), RV1-RV6 (review round 2), RX1-RX4 (review
   round 3; RX2 ported because its site no longer exists, see `id_allocator_mutants.py`) and
   RY1, RY2, RY4, RY5, RY16, RY17, RY18, RY23, RY26 (review round 4, verbatim; RY15 ported, RY7
-  inverted by N4); and R5-* (revision 5, the answer to review round 4).
-  `--full` runs the WHOLE suite against every mutant instead of its named tests.
+  inverted by N4); R5-* (revision 5, the answer to review round 4); the reviewer mutants RZ2,
+  RZ4, RZ5, RZ6, RZ8, RZ9, RZ13 (review round 5) and R6-* (revision 6, the structural
+  replacement). Revision 6 rewrote the extraction code, so every mutant whose site was there is
+  PORTED (suffix `-PORTED`: the same input dropped or the same check removed, on the code that now
+  does that job). `--full` runs the WHOLE suite against every mutant instead of its named tests.
+- `scripts/workable-items/tests/id_allocator_rz_verbatim.py`: applies the review-round-5 reviewer
+  mutants VERBATIM to revision 5 (`git show 25a3ad53`) and runs the revision-6 tests against each;
+  a mutant counts as killed only when the test passes on unmutated revision 5 and fails on the
+  mutant.
+- `test_r6_decoder_branch_census` (in the suite): a corpus that reaches every decoder branch
+  (`DECODER_BRANCHES` in the tool, recorded by `_hit()`), a negative control (plain text reaches
+  only `raw`), and a static check that the recorder names equal `DECODER_BRANCHES`.
   Remote-tracking refs are covered by a hermetic bare-remote test, not by the real-refs run.
 - `scripts/workable-items/tests/test_id_allocator_real.sh`: read-only run over this repository's
   real refs, checked with independent instruments and control needles.
@@ -294,11 +345,28 @@ Shapes still NOT read (an id that lives only there can be issued again):
   P1: a commit kept only by another worktree's `refs/worktree/keep` reads as free). `git gc
   --prune=now` deletes such a commit too, so git does not treat these refs as reachable either.
   Measured on this repository: 42 worktrees, 0 such refs;
-- content that the [content views](#content-views) do not decode: a PDF stream with a filter
-  other than Flate, and PDF text drawn through a font encoding (glyph codes, not characters);
-  zlib data inside other formats (a PNG `zTXt` chunk); an id written through an escape (`CON\u002d7`
-  in JSON, `CON%2D7` in a URL, `CON&#45;7` in HTML); Git LFS content (only the pointer is in git);
-  the content of a submodule (another repository; its own allocator answers for it);
+- content that the [content views](#content-views) do not decode (revision 6 list, review round 5
+  O6; the ones revision 6 now reads are base64, quoted-printable, bare zlib, PDF `TJ` kerning and
+  pretty-printed XML):
+  - PDF text drawn through a font encoding (glyph codes, not characters), and PDF object streams
+    only through the stream filters listed above;
+  - an id written through an escape (`CON\u002d7` in JSON, `CON%2D7` in a URL, `CON&#45;7` in
+    HTML, `CON\x2d7` in source code);
+  - base64 of UTF-16 or UTF-32 text, base64 of a blob that is neither text holding the prefix nor
+    a recognised container, base64 split by anything other than line breaks, base64 whose encoded prefix is itself split
+    by a line break (the run is joined across line breaks, but the cheap first check that the
+    view holds an encoded prefix is made on the unjoined view; measured in-process: a line break at
+    3 of the 103 positions of one 104-character run hides the id), and other encodings
+    (uuencode, yEnc, base32, Ascii85 outside a PDF);
+  - a zip at an offset whose end-of-central-directory record is not at the end of the blob (a zip
+    with trailing bytes after it), and ar or a no-reader format at an offset;
+  - a bare zlib stream at an offset that is damaged (it is counted as an unverified candidate,
+    not reported as CANNOT READ, because two header bytes are not proof of a stream);
+  - archive formats with no reader at all are CANNOT READ, not read;
+  - in a blob larger than the budget, only the raw bytes are read; an id longer than 4096 digits
+    that crosses a chunk boundary is not read whole;
+  - Git LFS content (only the pointer is in git) and the content of a submodule (another
+    repository; its own allocator answers for it);
 - a damaged or unsupported container is not skipped: it is CANNOT READ (exit 2 for `next` and
   `reserve`), which stops allocation until it is fixed or removed from every tip.
 
@@ -337,6 +405,8 @@ The review convergence records are
 [`docs/findings/id_allocator_convergence_round3.md`](../findings/id_allocator_convergence_round3.md)
 (revision 3),
 [`docs/findings/id_allocator_convergence_round4.md`](../findings/id_allocator_convergence_round4.md)
-(revision 4) and
+(revision 4),
 [`docs/findings/id_allocator_convergence_round5.md`](../findings/id_allocator_convergence_round5.md)
-(revision 5).
+(revision 5) and
+[`docs/findings/id_allocator_convergence_round6.md`](../findings/id_allocator_convergence_round6.md)
+(revision 6).
