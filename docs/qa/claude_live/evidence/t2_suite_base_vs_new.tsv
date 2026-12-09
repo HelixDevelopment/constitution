@@ -1,0 +1,14 @@
+  test_multitrack_alias_priority_limits.sh	rc=0	rc=0	
+  test_multitrack_bootstrap.sh	rc=0	rc=0	
+  test_multitrack_cwd_hook_consumer_root.sh	rc=0	rc=0	
+  test_multitrack_cwd_hook_owner_guard.sh	rc=0	rc=0	--- B. RESULT
+  test_multitrack_default_roster_no_native.sh	rc=0	rc=0	RESULT: pass=38 fail=0 mode=RED_MODE=0
+  test_multitrack_excluded_aliases.sh	rc=0	rc=0	--- C. RESULT
+  test_multitrack_host_budget_rb02_pgrep.sh	rc=0	rc=0	
+  test_multitrack_monday_dryrun.sh	rc=0	rc=0	
+  test_multitrack_native_first_fallback.sh	rc=0	rc=0	
+  test_multitrack_orchestrator_reconcile_rc.sh	rc=0	rc=0	
+  test_multitrack_orchestrator_reconcile.sh	rc=0	rc=0	
+  test_multitrack_redpin_mutations.sh	rc=77	rc=77	
+  test_multitrack_sessions_balance_autoselect.sh	rc=77	rc=77	
+  test_multitrack_supervisor_wiring.sh	rc=77	rc=77	
