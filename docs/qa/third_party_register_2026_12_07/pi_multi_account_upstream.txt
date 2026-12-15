@@ -1,0 +1,10 @@
+2026-12-07T21:31:44Z
+repo=Sarrius/pi-multi-account main=2f2c2c6975a40a98fd72272025cb05bbb8a51f66 index.ts_sha256=e7c008c164d3e8a9b9b04b5b512518501172d46ffd57f7b8a6b1bfc2d71c9fe1 lines=13814
+1097:const VERSION = "1.29.0";
+2432:		return `tok:${hash12(entry.access)}`;
+2459:function rejectDuplicateLogin<T extends AuthEntry>(
+3102:const KIMI_BASE_URL = "https://api.kimi.com/coding";
+3120:		baseUrl: KIMI_BASE_URL,
+4160:			const baseUrl = api === 'openai-completions' ? `${KIMI_BASE_URL}/v1` : KIMI_BASE_URL;
+count PI_MULTI_ACCOUNT_KIMI=0 process.env=5 zz_fabricated_needle_q9=0
+latest_release=v1.29.0 2026-11-24T09:23:07Z

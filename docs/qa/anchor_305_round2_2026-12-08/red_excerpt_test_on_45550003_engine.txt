@@ -1,0 +1,104 @@
+FAIL X0 BASELINE (rc 0, want 0, needle «COMPACT-EXCERPTS-MATCH-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/x0
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 148 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M1 POINTER-AS-EXCERPT (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M1
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 4 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M2 REVERSED (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M2
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 148 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M3 DROPPED (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M3
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 140 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M4 CUT-AT-267D (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M4
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 148 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M5 DUPLICATED (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M5
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 152 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M6 OUT-OF-CONTEXT (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M6
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 152 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M7 CUT-AT-B2 (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M7
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 148 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M8 CUT-AT-SECTION-DOT (rc 0, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/M8
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 148 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+FAIL M10 FLOOR-BY-TEXT (rc 0, want 1, needle «COMPACT-EXCERPT-ROWS-MISSING»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/m10
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+FAIL O1 WORD-CHANGED (rc 1, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/O1
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 AGENTS.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency a project does not own, …»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 CLAUDE.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency a project does not own, …»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 GEMINI.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency a project does not own, …»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 QWEN.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency a project does not own, …»
+FAIL O2 ONE-CARRIER (rc 1)
+    ❌ DIVERGENT   CLAUDE.md  — 11.4.305 block differs from AGENTS.md (§11.4.157 lockstep violation)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 1 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/o2
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 compact-block AGENTS.md — recorded d17efcc6d6e518c3b1d4370eb9d56f700622d699b13f9d6211bd8a5e25c17bc3, computed ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 compact-block GEMINI.md — recorded d17efcc6d6e518c3b1d4370eb9d56f700622d699b13f9d6211bd8a5e25c17bc3, computed ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7
+    ❌ REVIEWED-DIGEST-MISMATCH §11.4.305 compact-block QWEN.md — recorded d17efcc6d6e518c3b1d4370eb9d56f700622d699b13f9d6211bd8a5e25c17bc3, computed ca7461965a38c97bf4254c08b1c1a43f6171d10b95556f8a76f7f3fbb034f8b7
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 CLAUDE.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency a project does not own, …»
+FAIL O3 TITLE-CHANGED (rc 1, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/O3
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 AGENTS.md — the bold title differs from the canonical heading
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 CLAUDE.md — the bold title differs from the canonical heading
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 GEMINI.md — the bold title differs from the canonical heading
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 QWEN.md — the bold title differs from the canonical heading
+FAIL O4 TRAILING-TEXT (rc 1, want 1, needle «COMPACT-NOT-SELECTION»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/o4
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 AGENTS.md — the block has text after its first line; only one excerpt line is allowed
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 CLAUDE.md — the block has text after its first line; only one excerpt line is allowed
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 GEMINI.md — the block has text after its first line; only one excerpt line is allowed
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 QWEN.md — the block has text after its first line; only one excerpt line is allowed
+PASS O5 POINTER-LINE-FORM (rc 1)
+EDIT-FAIL statement changed nothing in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/O6/scripts/gates/covenant_compact_excerpt_anchors.tsv
+FAIL O6 LEAD-MID-SENTENCE (pack edit did not apply)
+FAIL O7 ADJACENT-RUNS (plant did not apply)
+EDIT-FAIL statement changed nothing in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/O8/scripts/gates/covenant_compact_excerpt_anchors.tsv
+FAIL O8 RUN-LEAVES-PARAGRAPH (pack edit did not apply)
+EDIT-FAIL statement changed nothing in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/O9/scripts/gates/covenant_compact_excerpt_anchors.tsv
+FAIL O9 PLACES-OUT-OF-ORDER (pack edit did not apply)
+FAIL O10 UNBALANCED-RUN (rc 1, want 1, needle «unbalanced «**»»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/o10
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 AGENTS.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency the project does not own…»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 CLAUDE.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency the project does not own…»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 GEMINI.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency the project does not own…»
+    ❌ COMPACT-NOT-EXCERPT §11.4.305 QWEN.md — excerpt 1 is not in the canonical block: «**Terms (named once).** A THIRD-PARTY COMPONENT is any dependency the project does not own…»
+PASS O11 PACK-MALFORMED (rc 2)
+FAIL O12 PACK-ABSENT (rc 1, want 2, needle «data pack absent»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/o12
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ❌ COMPACT-EXCERPT-ROWS-MISSING §11.4.305 — the canonical block names covenant_compact_excerpt_anchors.tsv, but the anchor is not listed there
+    ❌ CM-COVENANT-114-305-PROPAGATION: FAIL — the compact block of §11.4.305 is not verbatim excerpts of the canonical block
+EDIT-FAIL statement changed nothing in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/o13/scripts/gates/lib/covenant_propagation_engine.sh
+FAIL O13 ENGINE-FLOOR-REMOVED (plant did not apply)
+PASS O14 ENGINE-STEP-DISABLED (rc 0)
+FAIL O15 NEEDLE-BLIND (rc 0, want 2, needle «control needles failed»)
+    CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/compact_excerpt_mut.wNh1Bf/o15
+    ✅ REVIEWED-DIGESTS-MATCH-PRODUCER-RECORDED §11.4.305 — 4 locked bod(ies), 15 file check(s); 4 digest(s) recorded by the producer, NOT yet by an independent review; record: producer: recorded by the structural re-scope fixer subagent (Claude Opus 5.5) on 2026-12-08 from the re-scoped text (vehicle anchor2); no independent review of this text exists yet, and the independent review (§11.4.209) must re-record or confirm it with the prefix independent-review:
+    ✅ COMPACT-EXCERPTS-VERBATIM §11.4.305 — 4 carrier block(s), 148 excerpt(s), each verbatim in the canonical block (selection is review territory, §11.4.227(C))
+SKIP O16 OLD-PARAPHRASE (commit 4a941797 not readable here)
+SKIP O17 OLD-EXCERPTS (commit 45550003 not readable here)
+PASS O18 FOREIGN-ROOT (rc 0)
+PASS O19 OTHER-ANCHOR (rc 0, no excerpt line)
+FAIL O20 GENERATOR-ROUNDTRIP (generator did not run)
+PASS O21 AWK-AGREEMENT (4 implementations, identical output)
+PASS UNTOUCHED (tracked files unchanged)
+covenant_compact_excerpts_mutation_test: 7 pass, 23 fail, 2 skip
+rc=1

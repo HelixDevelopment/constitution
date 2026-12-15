@@ -1,0 +1,17 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "agent": {
+      "name": "Kimi Code CLI",
+      "version": "2.9.0"
+    },
+    "protocolVersion": 1
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "",
+  "verdict": "PASS"
+}

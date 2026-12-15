@@ -1,0 +1,34 @@
+NEEDLE: vocabularies parsed from Constitution.md match the r3 encoding (11 lifecycle, 9 contribution, 3 channel); fabricated state absent
+ruleset r3 variant branch-must-end+permanent-unreadable: 330 cells = 36 live + 96 terminal + 198 scoped-out; 27 live cell(s) FAIL
+  FAIL blocked-cla            none                 fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL blocked-cla            none                 mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL blocked-cla            none                 review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+  FAIL fork-pinned            none                 fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL fork-pinned            none                 mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL fork-pinned            none                 review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+  FAIL forked                 none                 fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL forked                 none                 mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL forked                 none                 review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+  FAIL security-private       none                 fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL security-private       none                 mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL security-private       none                 review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+  FAIL upstream-pr-open       changes-requested    fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL upstream-pr-open       changes-requested    mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL upstream-pr-open       changes-requested    review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+  FAIL upstream-pr-open       open                 fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL upstream-pr-open       patch-posted         mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL upstream-pr-open       review-open          review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+  FAIL upstream-pr-open       superseded           fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL upstream-pr-open       superseded           mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL upstream-pr-open       superseded           review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+  FAIL upstream-pr-open       unreadable           fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when the mainstream fix is ours
+  FAIL upstream-pr-open       unreadable           mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when the mainstream fix is ours
+  FAIL upstream-pr-open       unreadable           review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when the mainstream fix is ours
+  FAIL upstream-pr-prepared   none                 fork-pull-request  TRAP at ('upstream-pr-open', 'unreadable', 'fork-pull-request', 'none', False, False, False, False)
+  FAIL upstream-pr-prepared   none                 mailing-list-patch TRAP at ('upstream-pr-open', 'unreadable', 'mailing-list-patch', 'none', False, False, False, False)
+  FAIL upstream-pr-prepared   none                 review-ref         TRAP at ('upstream-pr-open', 'unreadable', 'review-ref', 'none', False, False, False, False)
+multi-fix (pin carries X and Y): 4 unsafe return(s)
+  MULTIFIX-UNSAFE return triggered by Y with X=none, Y=ours drops the fix still missing from mainstream
+  MULTIFIX-UNSAFE return triggered by Y with X=none, Y=different drops the fix still missing from mainstream
+  MULTIFIX-UNSAFE return triggered by X with X=ours, Y=none drops the fix still missing from mainstream
+  MULTIFIX-UNSAFE return triggered by X with X=different, Y=none drops the fix still missing from mainstream

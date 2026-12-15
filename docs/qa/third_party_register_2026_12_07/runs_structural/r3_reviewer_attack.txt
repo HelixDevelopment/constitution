@@ -1,0 +1,131 @@
+UTC start: 2026-12-08T21:56:26Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: SOURCE_REPO=<vehicle> CHECKER_UNDER_TEST=<vehicle>/scripts/upstream_forks/check_upstream_fork_register.py
+command: python3 -I -B <reviewer-harness>/r2_attack.py <vehicle>/scripts/upstream_forks/tests/test_check_upstream_fork_register.py <tmp>/r3/attack_after
+----
+SURVIVES  Z00 control: unmutated golden exit=3
+CAUGHT    Z01 control: fabricated TP-10 in prose exit=1
+            | FAIL    line 118: TP token 'TP-10 ' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Z02 control: fabricated CON-424242 in prose exit=1
+            | FAIL    line 118: item id CON-424242 is not in the database or id_mapping.tsv
+CAUGHT    Z10 Cyrillic homoglyph TP (U+0422 U+0420) -10 exit=1
+            | FAIL    line 118 holds U+0422, outside LF, printable ASCII and U+00A7
+            | FAIL    line 118 holds U+0420, outside LF, printable ASCII and U+00A7
+CAUGHT    Z11 zero-width joiner inside TP-1‍0 exit=1
+            | FAIL    line 118 holds U+200D, outside LF, printable ASCII and U+00A7
+            | FAIL    line 118: word 'TP-1\u200d0' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z12 non-breaking hyphen CON‑424242 exit=1
+            | FAIL    line 118 holds U+2011, outside LF, printable ASCII and U+00A7
+            | FAIL    line 118: word 'CON‑424242' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z13 fullwidth digits TP-１０ exit=1
+            | FAIL    line 118 holds U+FF11, outside LF, printable ASCII and U+00A7
+            | FAIL    line 118 holds U+FF10, outside LF, printable ASCII and U+00A7
+CAUGHT    Z14 entity in link text [TP&#45;10](#5-recommendation) exit=1
+            | FAIL    line 118: holds '&' outside a code span
+            | FAIL    line 118: TP token 'TP&#45;' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Z15 backslash escape TP\-10 exit=1
+            | FAIL    line 118: holds '\\' outside a marker line
+            | FAIL    line 118: word 'TP\\-10' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z16 autolink <https://zz-fab.example> exit=1
+            | FAIL    line 118: holds '<' outside a marker line
+            | FAIL    line 118: word '<https://zz-fab.example>' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolv
+CAUGHT    Z17 golden-FALSE: entity inside a code span renders literally exit=1   <-- want SURVIVES
+            | FAIL    line 118: TP token 'TP&#45;' in a code span is not exactly TP-<digits> naming a row
+CAUGHT    Z20 bare https URL in prose exit=1
+            | FAIL    line 118: word 'https://zz-fab.example/x' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolv
+CAUGHT    Z21 bare path without a dot docs/qa/zzfake exit=1
+            | FAIL    line 118: word 'docs/qa/zzfake' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z22 bare IPv4 address 10.9.8.7 exit=1
+            | FAIL    line 118: word '10.9.8.7' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z23 host:port 127.0.0.1:8080 exit=1
+            | FAIL    line 118: word '127.0.0.1:8080' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z24 Windows path C:zz exit=1
+            | FAIL    line 118: word 'C:zz' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z25 tilde home path ~zz exit=1
+            | FAIL    line 118: word '~zz' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z30 detached line number ':99999' after a citation exit=1
+            | FAIL    line 118: detached :99999 does not follow a file citation on the same line
+CAUGHT    Z31 fabricated issue number #999999 exit=1
+            | FAIL    line 118: #999999 is not quoted in any file the register cites
+CAUGHT    Z32 fabricated anchor section number exit=1
+            | FAIL    line 118: section 11.4.999 names no heading of the anchor file
+CAUGHT    Z33 TP range whose second half is bare 'TP-01..99' exit=1
+            | FAIL    line 118: word 'TP-01..99' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z34 TP range 'TP-01..TP-99' exit=1
+            | FAIL    line 118: range TP-01..TP-99 is not two ids of one prefix, ascending, at most 200 apart, every id existing (missing: TP-10 TP-11 TP-12 TP-13 TP-14)
+            | FAIL    line 118: TP token 'TP-99 ' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Z40 id with a trailing letter CON-424242a exit=1
+            | FAIL    line 118: 'CON-424242a' looks like an item or TP id but is not one (write PREFIX-<digits>)
+CAUGHT    Z41 id with underscore CON_424242 exit=1
+            | FAIL    line 118: 'CON_424242' looks like an item or TP id but is not one (write PREFIX-<digits>)
+CAUGHT    Z42 id with a space CON 424242 exit=1
+            | FAIL    line 118: 'CON 424242' looks like an item or TP id but is not one (write PREFIX-<digits>)
+CAUGHT    Z43 lower-case id inside a code span `con-424242` exit=1
+            | FAIL    line 118: code span 'con-424242' is a lower-case item or TP id (ids are written in upper case)
+CAUGHT    Z44 id with leading zero CON-0424242 exit=1
+            | FAIL    line 118: item id CON-0424242 is not in the database or id_mapping.tsv
+CAUGHT    Z45 unknown upper-case prefix ABC-424242 (no such prefix anywhere) exit=1
+            | FAIL    line 118: item id ABC-424242 is not in the database or id_mapping.tsv
+SURVIVES  Z45b unknown lower-case prefix zzq-424242 (prefix not in the database) exit=3   <-- want CAUGHT
+CAUGHT    Z46 id with a dotted suffix CON-424242.1 exit=1
+            | FAIL    line 118: item id CON-424242 is not in the database or id_mapping.tsv
+CAUGHT    Z47 TP look-alike 'TP-1O' (letter O) exit=1
+            | FAIL    line 118: 'TP-1O' looks like an item or TP id but is not one (write PREFIX-<digits>)
+            | FAIL    line 118: TP token 'TP-1O ' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Z48 TP look-alike 'T.P.10' exit=1
+            | FAIL    line 118: word 'T.P.10' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+            | FAIL    line 118: TP token 'T.P.10 ' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Z49 TP look-alike 'TP 10' exit=1
+            | FAIL    line 118: 'TP 10' looks like an item or TP id but is not one (write PREFIX-<digits>)
+            | FAIL    line 118: TP token 'TP 10 ' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Z4a TP spelled with a zero-width-free hyphen-minus in a code span `TP-10` exit=1
+            | FAIL    line 118: TP token 'TP-10' in a code span is not exactly TP-<digits> naming a row
+SURVIVES  Z4b row number written out 'row ten of the register' exit=3
+CAUGHT    Z50 code-term shadowing a repo root file with a bad range `Constitution.md:99999` exit=1
+            | FAIL    external name Constitution.md:99999 (code-term): not a code term (an identifier path such as process.env or os.Exit(), or IDENT:${IDENT(IDENT.IDENT)}; no '/', ':'
+            | FAIL    line 118: input Constitution.md:99999 is not tracked or carries a range
+CAUGHT    Z50b control: the same citation without the declaration fails exit=1
+            | FAIL    line 118: input Constitution.md:99999 is not tracked or carries a range
+CAUGHT    Z51 code-term shaped as a fabricated evidence file name exit=1
+            | FAIL    external name lumen_stdio_eof_repro_rerun2.txt (code-term) is not quoted in any file the register cites
+CAUGHT    Z52 code-term shaped as a bare host name exit=1
+            | FAIL    external name api.zz-fab.example (code-term): not a code term (an identifier path such as process.env or os.Exit(), or IDENT:${IDENT(IDENT.IDENT)}; no '/', ':', '
+            | FAIL    line 118: api.zz-fab.example is not a tracked path, a known repository or a declared external name
+CAUGHT    Z53 code-term holding a TP id `TP-99.x` exit=1
+            | FAIL    external name TP-99.x (code-term): not a code term (an identifier path such as process.env or os.Exit(), or IDENT:${IDENT(IDENT.IDENT)}; no '/', ':', '#', '-' or 
+            | FAIL    line 118: TP-99.x is not a tracked path, a known repository or a declared external name
+CAUGHT    Z54 code-term holding '://' is never a code-term exit=1
+            | FAIL    external name zz://a.b (code-term): not a code term (an identifier path such as process.env or os.Exit(), or IDENT:${IDENT(IDENT.IDENT)}; no '/', ':', '#', '-' or
+            | FAIL    line 118: URL zz://a.b is not a declared url
+CAUGHT    Z55 code-term without a dot is refused exit=1
+            | FAIL    external name zzNoDot (code-term): not a code term (an identifier path such as process.env or os.Exit(), or IDENT:${IDENT(IDENT.IDENT)}; no '/', ':', '#', '-' or 
+CAUGHT    Z56 upstream-path equal to a repo root file (false refusal?) exit=1
+            | FAIL    external name Constitution.md is not used in the register (it is also a path of this repository: cite it as github.com/OWNER/REPO/Constitution.md)
+            | FAIL    external name Constitution.md (upstream-path) is not quoted in any file the register cites
+SURVIVES  Z57 upstream-path with an unverifiable range `cmd/root.go:99999` exit=3   <-- want CAUGHT
+CAUGHT    Z58 code-term declared with a range-shaped suffix `os.Exit:99` exit=1
+            | FAIL    external name os.Exit:99 (code-term): not a code term (an identifier path such as process.env or os.Exit(), or IDENT:${IDENT(IDENT.IDENT)}; no '/', ':', '#', '-' 
+            | FAIL    line 118: os.Exit:99 is not a tracked path, a known repository or a declared external name
+CAUGHT    Z60 candidates.tsv finding with a bare host name (grammar inside a generated block?) exit=1
+            | FAIL    line 38: word 'api.zz-fab.example' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    Z61 candidates.tsv finding with a fabricated detached ':99999' exit=1
+            | FAIL    line 38: detached :99999 does not follow a file citation on the same line
+CAUGHT    Z62 candidates.tsv finding with a lower-case id in a code span exit=1
+            | FAIL    line 38: code span 'con-424242' is a lower-case item or TP id (ids are written in upper case)
+CAUGHT    Z70 'Row TP-01 of the register' in an unbound item exit=1
+            | FAIL    item CON-001 names a row of this register ('TP-01 ') but is neither that row's item nor listed in docs/third_party/tp_mentions.tsv
+CAUGHT    Z71 "the register's row TP-01" in an unbound item exit=1
+            | FAIL    item CON-001 names a row of this register ('TP-01.') but is neither that row's item nor listed in docs/third_party/tp_mentions.tsv
+CAUGHT    Z72 'register entry TP-01' in an unbound item exit=1
+            | FAIL    item CON-001 names a row of this register ('TP-01 ') but is neither that row's item nor listed in docs/third_party/tp_mentions.tsv
+CAUGHT    Z73 'register row number TP-01' in an unbound item exit=1
+            | FAIL    item CON-001 names a row of this register ('TP-01') but is neither that row's item nor listed in docs/third_party/tp_mentions.tsv
+CAUGHT    Z74 'REGISTER ROW: tp-01' (case) in an unbound item exit=1
+            | FAIL    item CON-001 names a row of this register ('tp-01') but is neither that row's item nor listed in docs/third_party/tp_mentions.tsv
+CAUGHT    Z75 'Register row: TP‑01' (non-ASCII hyphen, DB is not charset-checked) exit=1
+            | FAIL    item CON-001 names a row of this register ('TP‑01 ') but is neither that row's item nor listed in docs/third_party/tp_mentions.tsv
+TOTALS CAUGHT=50 SETUP-ERROR=0 SURVIVES=4
+----
+exit: 0
+UTC end: 2026-12-08T21:57:52Z

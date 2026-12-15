@@ -1,0 +1,7 @@
+2026-12-07T21:37:08Z
+MoonshotAI/kimi-cli archived=true description=[Archived] Legacy Python Kimi CLI, no longer maintained. Please use Kimi Code CLI: https://github.com/MoonshotAI/kimi-code
+MoonshotAI/kimi-code archived=false fork=false default_branch=main license=MIT pushed_at=2026-12-07T20:00:42Z
+latest_release=kimi-code-desktop@1.6.1 2026-12-07T13:01:56Z
+installed kimi --version: 2.9.0
+~/.kimi-code/region: mainland-cn
+config.toml base_url = https://api.kimi.ai

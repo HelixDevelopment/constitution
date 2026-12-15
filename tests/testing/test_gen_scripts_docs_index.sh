@@ -25,6 +25,8 @@
 #   T8  CONTROL NEEDLE (§11.4.201(7)(b)): a needle string known present in the
 #       generated block is FOUND by the same reader, so T2/T5 zeroes are real
 #   T9  NEGATIVE control: the reader does NOT find a fabricated guide name
+#   T10 a COMPLETE index emits zero GEN-INDEX-GAP lines (diagnostic agrees with the verdict)
+#   T11 the emitted table separator is `| --- | --- |` (repo-normalised form)
 #   M1  mutant — treat every guide as already linked (emit nothing) => --check FAILs
 #   M2  mutant — drop one emitted row                                   => --check FAILs
 #   M3  mutant — invent the description instead of reading the guide    => caught
@@ -200,6 +202,15 @@ if grep -q '\](unlinked_a\.md)' "$sandbox/t2/docs/scripts/README.md"; then
     ok T8
 else
     no T8 "control needle: a row known to be emitted was not found — T2/T5 zeroes are blind"
+fi
+
+# ── T11: the emitted table separator is the repo-normalised `| --- | --- |` (commit c67a0d89),
+# never `|---|---|`, so a regeneration does not undo the repo-wide normalisation.
+if grep -Fxq '| --- | --- |' "$sandbox/t2/docs/scripts/README.md" \
+   && ! grep -Fq '|---|---|' "$sandbox/t2/docs/scripts/README.md"; then
+    ok T11
+else
+    no T11 "the generated table separator is not '| --- | --- |'"
 fi
 
 # ── T9 negative control: a fabricated name must never appear.

@@ -1,0 +1,14 @@
+{
+  "deterministic": true,
+  "evidence": {
+    "out": "managed:kimi-code  type=kimi  models=6  source=oauth\n\nDefault model: kimi-code/kimi-for-coding-highspeed\n",
+    "rc": 0
+  },
+  "iterations": [
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "reason": "",
+  "verdict": "PASS"
+}

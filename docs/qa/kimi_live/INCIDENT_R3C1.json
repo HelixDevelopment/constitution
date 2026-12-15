@@ -1,0 +1,89 @@
+{
+  "id": "R3-C1",
+  "kind": "correction of false claims in commit 13304155 and its evidence",
+  "false_claims_corrected": [
+    "commit 13304155 message: 'no model call' (FALSE: 3 real model calls were made during the same round)",
+    "provisional_k4_20261207T202855Z/K4.json: model_call_made_this_round=false (FALSE for the round; true only for the relabel command itself)",
+    "20261207T202855Z_static K9 PASS: that PASS exists only because the first unintended call refreshed the access token (credential file mtime 2026-12-07T20:26:53.586Z); it says nothing about the token state before the incident"
+  ],
+  "what_happened": {
+    "calls": 3,
+    "command": "kimi -p \"Reply with the single word OK\" --output-format stream-json",
+    "model": "kimi-code/kimi-for-coding-highspeed",
+    "account": "the operator's main Kimi Code account (~/.kimi-code)",
+    "times_utc": [
+      "20:26:53",
+      "20:27:27",
+      "20:28:00"
+    ],
+    "sessions": [
+      "wd_kimi_matrix_cwd_4vxa8jzl_b3187e945bc7/session_e0ad8a40-71a1-42ac-8313-54c1bd6bfe5d",
+      "wd_kimi_matrix_cwd_5hkh9v63_97c33bb1b4c4/session_7f2fd806-4828-438a-94b2-de7d8e533c65",
+      "wd_kimi_matrix_cwd_y7qc327l_b14eb26d6272/session_8fd427de-1426-4bbd-b267-f61370272ecf"
+    ],
+    "cause": "the author's reviewer-mutant run (mutant N7, which shrinks the harness override list) executed the round-3 test suite; its override-refusal loop ran the harness with the REAL HOME, the real kimi binary, the default call budget 1 and no KM_EVID_DIR, so every override the mutant no longer refused ran a full real K4. Basis: mutdir3/N7 created 21:26:05 local (20:26:05Z), session mtimes 20:26:52Z-20:28:00Z. The trigger is inferred from these timestamps, not replayed.",
+    "also_wrote": "possible stray evidence dirs under docs/qa in that mutant copy only (not in the repository tree)"
+  },
+  "spend": {
+    "per_call": [
+      {
+        "input_other": 37441,
+        "output": 88,
+        "cache_read": 11520
+      },
+      {
+        "input_other": 37441,
+        "output": 25,
+        "cache_read": 11520
+      },
+      {
+        "input_other": 37439,
+        "output": 37,
+        "cache_read": 11520
+      }
+    ],
+    "total": {
+      "input_other": 112321,
+      "output": 150,
+      "cache_read": 34560,
+      "calls": 3
+    },
+    "note": "tiny prompt; the large input is kimi's own system prompt and tool schemas. Quota or monetary cost to the subscription is UNKNOWN; the operator decides."
+  },
+  "fix": "round 4: the suite is hermetic by construction (HOME fixture with a trap kimi binary, harness copy with scratch ROOT, pure-function override tests); the N7 mutant and a refusal-disabled HOMEOV mutant were run under it and the real ~/.kimi-code was unchanged (see report). No model call is made by any run from now on (KM_CALL_BUDGET=0).",
+  "calls_in_time_order": [
+    {
+      "time_utc": "20:26:53",
+      "stray_run": "20261207T202630Z",
+      "session": "session_e0ad8a40-71a1-42ac-8313-54c1bd6bfe5d",
+      "request_id": "cac5bebeaae68e26c067986f71f7988d",
+      "output_tokens": 88
+    },
+    {
+      "time_utc": "20:27:27",
+      "stray_run": "20261207T202704Z",
+      "session": "session_8fd427de-1426-4bbd-b267-f61370272ecf",
+      "request_id": "0ab166dd76e6db90ff72fa640b9e16b2",
+      "output_tokens": 37
+    },
+    {
+      "time_utc": "20:28:00",
+      "stray_run": "20261207T202737Z",
+      "session": "session_7f2fd806-4828-438a-94b2-de7d8e533c65",
+      "request_id": "9f61c6fb4a56c4c05903782dfbbad95f",
+      "output_tokens": 25
+    }
+  ],
+  "ordering_note": "R5-m7(c): 'sessions' and 'spend.per_call' above are in session-name order, 'times_utc' in time order; do not pair them by index. 'calls_in_time_order' is the authoritative pairing.",
+  "stray_runs": {
+    "count": 4,
+    "real_model_calls": 3,
+    "fourth_run": "20261207T202605Z: the real kimi binary ran '-p' on a fixture home with no model configured; it ended with 'No model configured' and made no model call (R5-m7(b))",
+    "real_binary_static_calls": "each of the three calling runs also ran the real binary for --version, doctor, provider list and acp (static checks, no model call)",
+    "where": "in the mutant copy's scratch docs/qa only, never in the repository tree"
+  },
+  "cause_basis": "R5-m7(d): proven directly, not only inferred: the stray summaries record overrides [] and model_calls_budget 1, and their session ids match the three sessions above.",
+  "deleted_evidence_ref": "R5-m7(f): 20261207T202855Z_static was removed after commit 13304155; read it with: git show 13304155:docs/qa/kimi_live/20261207T202855Z_static/summary.json",
+  "operator_spend_decision": "R5-m7(e): NONE RECORDED. The operator has not yet ruled on this spend; it stays an open item for the operator (no decision invented).",
+  "structural_fix_20261208": "wt-kimi-matrix2 replaces the harness: every kimi invocation runs in bwrap with --unshare-net and a fixture home that holds no credential, so a default or mutated run cannot reach the provider (two independent barriers). The test suite runs tier A inside an outer sandbox whose account kimi path is a trap; 52 single-replacement mutants left 0 trap invocations. See docs/qa/kimi_live/STRUCTURAL_R1.md."
+}

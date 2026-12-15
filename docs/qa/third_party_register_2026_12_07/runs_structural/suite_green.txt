@@ -1,0 +1,123 @@
+# bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh (suite sha256 fbd304aaeab4f61d000b3765e7407d46321b17cc72270468e6c2e12c15fef495)
+CHECKER 775f411c75250c1d0eac021388e6147b54e6f8adce1bb16589947f322b54717e
+ok      T4p charset property over U+0000..U+FFFF (no surrogates)
+ok      T12u redact 'db=/x/<acct>/zz.db' -> 'db=<abs>/zz.db'
+ok      T12u redact 'anchor:/x/<acct>/zz.md' -> 'anchor:<abs>/zz.md'
+ok      T12u redact '(/x/<acct>/zz.txt)' -> '(<abs>/zz.txt)'
+ok      T12u redact "'/x/<acct>/zz.txt'" -> "'<abs>/zz.txt'"
+ok      T12u redact '/r/<acct>/repo/docs/a.md' -> 'docs/a.md'
+ok      T12u redact 'root /r/<acct>/repo here' -> 'root . here'
+ok      T12u redact 'https://github.com/o/r' -> 'https://github.com/o/r'
+ok      T12u redact 'docs/third_party/x.tsv' -> 'docs/third_party/x.tsv'
+ok      T12u redact '<abs>/zz.txt' -> '<abs>/zz.txt'
+ok      T8u parse_github_repo('github.com/o/r', 'bare') -> ('o', 'r')
+ok      T8u parse_github_repo('https://github.com/o/r.git', 'tsv') -> ('o', 'r')
+ok      T8u parse_github_repo('github.com/o/..', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/.', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/a..b', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/r.git', 'bare') -> None
+ok      T8u parse_github_repo('xgithub.com/o/r', 'bare') -> None
+ok      T8u parse_github_repo('evil.github.com/o/r', 'bare') -> None
+ok      T8u parse_github_repo('https://evil.github.com/o/r', 'tsv') -> None
+ok      T11u control: a valid SHA256SUMS verifies (exit 0)
+ok      T11u an improperly formatted line fails under --strict
+ok      G0 golden offline is PASS-OFFLINE
+ok      G1 anchor section absent (the real pre-landing state) is BLIND, never a pass
+ok      G1b --anchor naming a missing file is BLIND
+ok      G2 golden-FALSE: a new real citation with a regenerated manifest passes
+ok      G3 a new real citation without a manifest line fails
+ok      T3a edited cell inside the register-table block
+ok      T3b END marker deleted
+ok      T3c a block present twice
+ok      T3d a line appended inside a block
+ok      T3e a whole block removed (BEGIN, body and END)
+ok      T4a no-break space in prose
+ok      T4b CR in prose
+ok      T4c tab in prose
+ok      T4d zero-width space in prose
+ok      T4e no-break space in a heading line
+ok      N1 TP row with Cyrillic homoglyph id, second table
+ok      N2 TP row with U+2212 minus id, second table
+ok      N13 Cyrillic homoglyph id inside the register table
+ok      N3 TP id in the second column of a second table
+ok      N4 TP row in a blockquoted table
+ok      N14 TP row after the table, past a blank line
+ok      T5a pipe outside a code span
+ok      T5b HTML tag
+ok      T5c backslash
+ok      T5d image
+ok      T5e reference definition
+ok      T5f reference use
+ok      T5g link to an absent heading
+ok      T5h link to an untracked path
+ok      T5i unmatched backtick run
+ok      T5j '<' with no '/' on the line
+ok      T6a unknown metadata key
+ok      T6b metadata key removed
+ok      T6c two metadata rows swapped (keys all present, order wrong)
+ok      T7a spaced TP token
+ok      T7b lowercase tp token
+ok      T7c TP token with letter O
+ok      T7g TP id with a trailing letter
+ok      T7d TP id not in candidates.tsv
+ok      T7e golden-FALSE: canonical existing TP id in prose
+ok      N6 fabricated item id in prose
+ok      T7f golden-FALSE: real database item id in prose
+ok      N8 fabricated github.com/owner/repo path in prose
+ok      N7 fabricated https GitHub issue URL in prose
+ok      T8a bare github path outside a code span
+ok      T8b malformed upstream cell in candidates.tsv
+ok      T8c golden-FALSE: known repository cited in prose
+ok      N5 fabricated bare evidence file name in prose
+ok      T9a fabricated path in a code span
+ok      T9b line range beyond the file
+ok      T9c line range start after end
+ok      T9d line range on a directory
+ok      T9e glob that matches nothing
+ok      T9f unused external name
+ok      T9g external name with a bad kind
+ok      T9h '..' segment in a citation
+ok      T9l '.' segment in a citation
+ok      T9m empty segment in a citation
+ok      T9i manifest hash changed
+ok      T9j manifest entry not cited
+ok      T9k cited file edited, manifest not
+ok      T10a golden online with every repository present is PASS
+ok      T10b one repository NOT-FOUND online
+ok      T10c probe timeout is BLIND
+ok      T10d positive repo control missing online is BLIND
+ok      N11 ancestor SUMS, wrong hash, plain name
+ok      N9 ancestor SUMS, wrong hash, name with a '.' segment
+ok      N10 ancestor SUMS, wrong hash, name with '//'
+ok      N12 local SUMS: extra wrong-hash line for a cited file
+ok      T11a BSD tag line
+ok      T11b escaped name
+ok      T11c absolute name
+ok      T11d name outside the directory
+ok      T11e cited file not listed by its SUMS
+ok      T11f golden-FALSE: CRLF SUMS line accepted
+ok      T11g sha256sum absent is BLIND
+ok      T11h sha256sum timeout is BLIND
+ok      T11i sha256sum that accepts everything fails its control: BLIND
+ok      T11j BSD tag line with the correct hash (sha256sum accepts it; the grammar refuses it)
+ok      T11k SUMS name that is a symlink resolving outside its directory
+ok      T12a absolute --db outside the repo is redacted
+ok      T12b absolute --anchor outside the repo is redacted
+ok      T12c unreadable cited file message is redacted
+ok      T12d forced exception: traceback through the sink, BLIND
+ok      T12e block diff output is redacted
+ok      T12f checkout root is printed as '.'
+ok      T12g positive control: sink bypassed shows the needle
+ok      T12h positive control: forced exception with sink bypassed shows the needle
+ok      T13a binding line removed from the item
+ok      T13b binding line duplicated
+ok      T13c a register-row line in an unbound item
+ok      T13d item state changed in the database (block differs)
+ok      T13e database absent is BLIND
+ok      T13f database without the items table is BLIND
+ok      U1 unknown option is a usage error
+ok      U2 removed option --register is a usage error
+ok      X1 no git fetch/pull/clone/push was attempted
+ok      X2 the git double was really used (ls-remote seen online)
+SUMMARY: passed 119 failed 0 skipped 0
+exit=0

@@ -1,0 +1,68 @@
+❌ TEXT: row C1 quotes words that are not in the canonical block: «A fork pin CARRIES a row when every fix commit of the row is an ancestor of the pinned fork commit o»
+❌ TEXT: row J1 quotes words that are not in the canonical block: «A fork pin is JUSTIFIED while its pin set holds at least one row in an open lifecycle state or in st»
+❌ TEXT: row P1 quotes words that are not in the canonical block: «a fork pin that is not justified is UNJUSTIFIED and returns to mainstream under clause (D)(6)»
+❌ TEXT: row E1 quotes words that are not in the canonical block: «a row is written in state `forked` at clause (B)(4), or in state `security-private` at clause (I)(4)»
+❌ TEXT: row E2 quotes words that are not in the canonical block: «or in state `security-private` at clause (I)(4)»
+❌ TEXT: row E4 quotes words that are not in the canonical block: «(4) The item and its register row carry state `security-private`, the row being written in that stat»
+❌ TEXT: row T1 quotes words that are not in the canonical block: «`forked` becomes `fork-pinned` at the pin of clause (B)(6)»
+❌ TEXT: row T2 quotes words that are not in the canonical block: «`fork-pinned` becomes `upstream-pr-open` when the contribution is opened and read back, `upstream-pr»
+❌ TEXT: row T3 quotes words that are not in the canonical block: «`fork-pinned` becomes `upstream-pr-open` when the contribution is opened and read back, `upstream-pr»
+❌ TEXT: row T4 quotes words that are not in the canonical block: «`fork-pinned` becomes `upstream-pr-open` when the contribution is opened and read back, `upstream-pr»
+❌ TEXT: row T5 quotes words that are not in the canonical block: «`upstream-pr-prepared` becomes `upstream-pr-open` when the contribution is opened and read back»
+❌ TEXT: row T6 quotes words that are not in the canonical block: «`blocked-cla` becomes `upstream-pr-open` when the operator has signed the agreement and the contribu»
+❌ TEXT: row T7 quotes words that are not in the canonical block: «`upstream-pr-open` becomes `upstream-merged` when the contribution is read back `merged`»
+❌ TEXT: row T8 quotes words that are not in the canonical block: «`upstream-merged` becomes `upstream-pr-prepared` or `upstream-pr-open` on a RED re-run under clause »
+❌ TEXT: row T9 quotes words that are not in the canonical block: «`security-private` becomes `fork-pinned` at the disclosure point of clause (I)(5)»
+❌ TEXT: row T15 quotes words that are not in the canonical block: «`upstream-pr-prepared` or `upstream-pr-open` becomes `blocked-cla` when the upstream is found to req»
+❌ TEXT: row T16 quotes words that are not in the canonical block: «`upstream-pr-prepared` or `upstream-pr-open` becomes `blocked-cla` when the upstream is found to req»
+❌ TEXT: row T10 quotes words that are not in the canonical block: «every open lifecycle state becomes `returned-to-mainstream` at clause (D)(5), or a terminal `operato»
+❌ TEXT: row T11 quotes words that are not in the canonical block: «or a terminal `operator-*` state by a clause (E) decision»
+❌ TEXT: row T12 quotes words that are not in the canonical block: «`returned-to-mainstream` becomes `fork-pinned` on a RED re-run under clause (D)(3)»
+❌ TEXT: row T13 quotes words that are not in the canonical block: «`operator-retained-fork` becomes `returned-to-mainstream` when the operator releases it under clause»
+❌ TEXT: row T14 quotes words that are not in the canonical block: «`operator-retained-fork` becomes `returned-to-mainstream` when the operator releases it under clause»
+❌ TEXT: row S1 quotes words that are not in the canonical block: «The row state follows the contribution state only through these transitions: a contribution read bac»
+❌ TEXT: row I1 quotes words that are not in the canonical block: «A fork pin whose pin set holds a row in state `operator-replaced-dependency` or `operator-workaround»
+❌ TEXT: row R2 quotes words that are not in the canonical block: «A RED re-run of a row in state `returned-to-mainstream` is an upstream regression of a fix mainstrea»
+❌ TEXT: row P2 quotes words that are not in the canonical block: «(6) UNJUSTIFIED PIN — a fork pin that becomes unjustified (every row of its pin set is in a terminal»
+❌ TEXT: row P3 quotes words that are not in the canonical block: «and a fork pin with no open row and no `operator-retained-fork` row is unjustified and returns under»
+❌ TEXT: row D3b quotes words that are not in the canonical block: «Decision (3) is taken for the dependency, never for one row: every register row of that dependency t»
+❌ TEXT: row C3r quotes words that are not in the canonical block: «the replacement removes every pin of the dependency, and the fork follows the retention rule of clau»
+❌ TEXT: row C4r quotes words that are not in the canonical block: «a revert commit of the row lands on the fork's `main` and is recorded on the row, and in the same ch»
+❌ COVERAGE: a sentence names `operator-replaced-dependency` but no row quotes it: «A row of the pin set in state `operator-replaced-dependency` is a contradiction (the dependency was replaced, …»
+❌ COVERAGE: a sentence names `returned-to-mainstream` but no row quotes it: «A RED re-run of a row in state `returned-to-mainstream` is an upstream regression of a fix mainstream once hel…»
+❌ COVERAGE: a sentence names `security-private` but no row quotes it: «(4) The item and its register row carry state `security-private` and are kept only in a private store until th…»
+❌ REACHABLE: state `fork-pinned` is never entered
+❌ REACHABLE: state `upstream-pr-prepared` is never entered
+❌ REACHABLE: state `upstream-pr-open` is never entered
+❌ REACHABLE: state `upstream-merged` is never entered
+❌ REACHABLE: state `security-private` is never entered
+❌ REACHABLE: state `blocked-cla` is never entered
+❌ PROGRESS: open state `forked` cannot reach `upstream-merged` through the lifecycle alone
+❌ PROGRESS: open state `fork-pinned` cannot reach `upstream-merged` through the lifecycle alone
+❌ PROGRESS: open state `upstream-pr-prepared` cannot reach `upstream-merged` through the lifecycle alone
+❌ PROGRESS: open state `upstream-pr-open` cannot reach `upstream-merged` through the lifecycle alone
+❌ PROGRESS: open state `security-private` cannot reach `upstream-merged` through the lifecycle alone
+❌ PROGRESS: open state `blocked-cla` cannot reach `upstream-merged` through the lifecycle alone
+❌ CARRIED-OUT: carriage is not defined from commits with a revert exclusion
+❌ CARRIED-OUT: decision-3 takes the fix out of the component but no rule of it stops a pin carrying a `operator-replaced-dependency` row
+❌ CARRIED-OUT: a pin that still carries a `operator-replaced-dependency` row has no integrity rule with a resolution
+❌ CARRIED-OUT: decision-4 takes the fix out of the component but no rule of it stops a pin carrying a `operator-workaround` row
+❌ CARRIED-OUT: a pin that still carries a `operator-workaround` row has no integrity rule with a resolution
+❌ RE-OPEN: a RED re-run of a carried `returned-to-mainstream` row does not reopen it, so a pin holding it is never justified again
+❌ RE-OPEN: a RED re-run of a carried `operator-retained-fork` row does not reopen it, so a pin holding it is never justified again
+❌ RE-OPEN: a RED re-run of a carried `operator-replaced-dependency` row does not reopen it, so a pin holding it is never justified again
+❌ RE-OPEN: a RED re-run of a carried `operator-workaround` row does not reopen it, so a pin holding it is never justified again
+❌ NO-SILENT: a fork pin whose pin set is {} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {returned-to-mainstream} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {operator-replaced-dependency} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {operator-workaround} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {returned-to-mainstream, returned-to-mainstream} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {returned-to-mainstream, operator-replaced-dependency} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {returned-to-mainstream, operator-workaround} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {operator-replaced-dependency, operator-replaced-dependency} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {operator-replaced-dependency, operator-workaround} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {operator-workaround, operator-workaround} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {returned-to-mainstream, returned-to-mainstream, returned-to-mainstream} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: a fork pin whose pin set is {returned-to-mainstream, returned-to-mainstream, operator-replaced-dependency} has no expiry, no recorded operator decision and no rule that returns it
+❌ NO-SILENT: 8 more such pin sets
+❌ UPSTREAM-FORK-TRANSITIONS: 67 failure(s); 31 of 61 table rows in force

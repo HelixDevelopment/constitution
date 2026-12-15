@@ -1,0 +1,7 @@
+suite	base_rc(HEAD c8749bd8)	new_rc
+test_multitrack_cwd_hook_consumer_root.sh	rc=0	rc=0
+test_multitrack_cwd_hook_owner_guard.sh	rc=0	rc=0
+test_multitrack_excluded_aliases.sh	rc=0	rc=0
+test_multitrack_monday_dryrun.sh	rc=0	rc=0
+test_multitrack_supervisor_wiring.sh	rc=77	rc=77
+test_multitrack_sync_layout.sh	rc=0	rc=0

@@ -1,0 +1,11 @@
+MUTANT OM1-digest-floor-off: KILLED by covenant_reviewed_digests_mutation_test.sh (3 failing case(s))
+MUTANT OM2-role-check-off: KILLED by covenant_reviewed_digests_mutation_test.sh (1 failing case(s))
+MUTANT OM3-strict-ignored: KILLED by covenant_reviewed_digests_mutation_test.sh (1 failing case(s))
+MUTANT OM4-excerpt-start-check-off: KILLED by covenant_compact_excerpts_mutation_test.sh (2 failing case(s))
+MUTANT OM5-excerpt-end-check-off: KILLED by covenant_compact_excerpts_mutation_test.sh (2 failing case(s))
+MUTANT OM6-excerpt-minlen-off: KILLED by covenant_compact_excerpts_mutation_test.sh (2 failing case(s))
+MUTANT OM7-excerpt-title-check-off: KILLED by covenant_compact_excerpts_mutation_test.sh (2 failing case(s))
+MUTANT OM8-excerpt-trailing-text-off: KILLED by covenant_compact_excerpts_mutation_test.sh (2 failing case(s))
+MUTANT OM9-excerpt-floor-off: KILLED by covenant_compact_excerpts_mutation_test.sh (2 failing case(s))
+own mutants: killed=9 survived=0
+rc=0

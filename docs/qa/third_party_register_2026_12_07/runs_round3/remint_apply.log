@@ -1,0 +1,35 @@
+1 0 add: created CON-2002 (Feature, status=Queued) in Issues
+2 0 add: created CON-2003 (Bug, status=Queued) in Issues
+3 0 add: created CON-2004 (Bug, status=Queued) in Issues
+4 0 update: CON-2004 updated in Issues (status=Queued, type=Bug)
+5 0 update: CON-2004 updated in Issues (status=Queued, type=Bug)
+6 0 add: created CON-2005 (Task, status=Queued) in Issues
+7 0 add: created CON-2006 (Task, status=Queued) in Issues
+8 0 add: created CON-2007 (Bug, status=Queued) in Issues
+9 0 update: CON-2007 updated in Issues (status=Queued, type=Bug)
+10 0 update: CON-2007 updated in Issues (status=Queued, type=Bug)
+11 0 add: created CON-2008 (Bug, status=Queued) in Issues
+12 0 add: created CON-2009 (Bug, status=Queued) in Issues
+13 0 update: CON-2009 updated in Issues (status=Queued, type=Bug)
+14 0 update: CON-2009 updated in Issues (status=Queued, type=Bug)
+15 0 close: moved CON-2009 Issues→Fixed (status=Obsolete (→ Fixed.md), evidence=docs/qa/third_party_register_2026_12_07/pi_default_model.txt)
+16 0 obsolete-details: CON-2009 written (Since:2026-12-08 Reason:not-reproducible Superseding:none Evidence:docs/qa/third_party_register_2026_12_07/pi_default_model.txt)
+17 0 add: created CON-2010 (Task, status=Queued) in Issues
+18 0 add: created CON-2011 (Bug, status=Queued) in Issues
+19 0 add: created CON-2012 (Task, status=Queued) in Issues
+20 0 add: created CON-2013 (Bug, status=Queued) in Issues
+21 0 add: created CON-2014 (Bug, status=Queued) in Issues
+22 0 add: created CON-2015 (Bug, status=Queued) in Issues
+23 0 add: created CON-2016 (Bug, status=Queued) in Issues
+24 0 add: created CON-2017 (Bug, status=Queued) in Issues
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)

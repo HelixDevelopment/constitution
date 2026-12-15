@@ -1,0 +1,13 @@
+Command: python3 -I census.py <worktree> bdc162a4 (tool: docs/qa/third_party_register_2026_12_07/tools/id_census.py), run 2026-12-08
+base bdc162a4
+CONTROL positive CON-678 in item database: True
+CONTROL negative CON-424242 anywhere: False
+item database: 643 CON items, highest CON-678
+band CON-679..CON-999: tracked-file ids 136 [680, 687, 689, 691, 693, 694, 696, 698, 699, 700, 704, 705] | commit-message ids 36 [679, 680, 681, 682, 684, 685, 686, 687, 688, 689, 690, 691] | db-description ids 0 []
+band CON-1000..CON-1050: tracked-file ids 3 [1000, 1005, 1050] | commit-message ids 1 [1050] | db-description ids 0 []
+band CON-1051..CON-1999: tracked-file ids 2 [1217, 1234] | commit-message ids 2 [1051, 1999] | db-description ids 0 []
+band CON-2000..CON-2000: tracked-file ids 0 [] | commit-message ids 0 [] | db-description ids 0 []
+band CON-2001..CON-2099: tracked-file ids 0 [] | commit-message ids 9 [2001, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019] | db-description ids 0 []
+band CON-2100..CON-999999999: tracked-file ids 910 [5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009, 5010, 5011, 5012] | commit-message ids 0 [] | db-description ids 0 []
+CON-1217 tracked files: ['docs/mission/v74/SCOPE_DECISION.md']
+CON-1234 tracked files: ['docs/qa/con046_review/review_con046_r7.md', 'docs/qa/tracker_intake_2026_11_16_v10/probes/probe_v9_reviewer.py', 'docs/qa/tracker_intake_2026_11_16_v10/tools/secret_class_census.py', 'docs/qa/tracker_intake_2026_11_16_v11/tools/secret_class_census.py', 'docs/scripts/p_rv7_fresh.md', 'scripts/gates/cm_submodule_pin_not_downgraded_probes/p_rv7_fresh.sh']

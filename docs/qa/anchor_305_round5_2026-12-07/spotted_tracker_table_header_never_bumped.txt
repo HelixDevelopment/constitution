@@ -1,0 +1,15 @@
+# Measured 2026-12-08T05:25:31Z on the round-5 worktree after report_item.sh created CON-679 (its configured sync_command is 'workable-items export')
+# body lines added to docs/Issues.md by that export (git diff --numstat): 22	0
+# header lines of docs/Issues.md in HEAD (4403d5b2) and in the worktree after the export:
+HEAD     | Field | Value |
+HEAD     |---|---|
+HEAD     | Revision | 1 |
+HEAD     | Last modified | 2026-12-03T22:26:54Z |
+WORKTREE | Field | Value |
+WORKTREE |---|---|
+WORKTREE | Revision | 1 |
+WORKTREE | Last modified | 2026-12-03T22:26:54Z |
+# the reconciler's header regex (scripts/workable-items/cmd/workable-items/export_revision.go):
+41:	revisionLineRe     = regexp.MustCompile(`(?m)^\*\*Revision:\*\*[ \t]*(\d+)[ \t]*$`)
+# header forms present in the two trackers: bold=0 table=1 (Issues.md), bold=0 table=1 (Fixed.md)
+# control needle: the regex matches its own form -> 1 ; it does not match the table form -> 0

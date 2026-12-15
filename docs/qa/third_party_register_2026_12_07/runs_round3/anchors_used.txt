@@ -1,0 +1,15 @@
+Anchors the round-3 checker runs used (2026-12-08)
+
+checker_real_register_main_anchor.txt
+  --anchor default: this repository's Constitution.md at the worktree (base bdc162a4). Section 11.4.305
+  is not in it, so the checker reports BLIND (exit 2) after every other check passed.
+
+checker_real_register_vehicle_anchor.txt
+  --anchor <file> holding `git show 4a941797:Constitution.md`, commit 4a941797 of the unlanded anchor
+  vehicle branch vehicle/anchor-upstream-fork; sha256 of that file:
+  62d2067d4a70756d71e105e90a50d9b1cf902b0fb477111329cb436322ecfe09
+  It contains one '### §11.4.305' heading. Command:
+    python3 -I scripts/upstream_forks/check_upstream_fork_register.py --offline --anchor <file>
+  Result: PASS-OFFLINE (exit 3), re-run 2026-12-08 with identical output.
+  That vehicle is not on main and its text can still change; this run proves the register satisfies
+  that version only.

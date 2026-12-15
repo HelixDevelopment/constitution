@@ -63,6 +63,17 @@ mkfix() { # dir [tag]
     cp "$REPO/scripts/doc_revision_bump.sh" "$d/scripts/" 2>/dev/null || true
     cp "$REPO/scripts/testing/doc_revision_bump.sh" "$d/scripts/testing/" 2>/dev/null || true
     printf '#!/usr/bin/env bash\nexit 0\n' >"$d/scripts/run_full_suite.sh"
+    # The reviewed-digest seam (§11.4.305 gate paragraph; added to VALIDATE by e256d47c, 2026-12-08). A copied
+    # fixture IS a canonical root to the engine, and the engine runs the seam UNCONDITIONALLY there and refuses the
+    # tag when it is missing (finding R2-1). Before this stand-in existed every fixture that reached VALIDATE failed
+    # for that reason alone (measured 2026-12-09: 14 of the 15 failures of this suite). The seam's OWN logic is
+    # tested in scripts/gates/covenant_reviewed_digests_mutation_test.sh; here it is a unit-class stand-in
+    # (§11.4.289(C)(1)) that RECORDS each call in a log OUTSIDE the fixture tree, so this suite still proves the
+    # engine invokes the seam and obeys its exit code (cases D1-D4). FIXTURE_DIGEST_SEAM_RC sets its exit code.
+    mkdir -p "$d/scripts/release/lib"
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"%s"\nexit "${FIXTURE_DIGEST_SEAM_RC:-0}"\n' "$d.digest-seam.log" \
+        >"$d/scripts/release/lib/require_independent_digests.sh"
+    chmod +x "$d/scripts/release/lib/require_independent_digests.sh"
     cp "$REPO/scripts/gates/cm_gate_ledger_ratchet.sh" "$d/scripts/" 2>/dev/null || true
     chmod +x "$d"/scripts/*.sh "$d"/scripts/*/*.sh 2>/dev/null
     { printf '# Changelog\n\n'
@@ -177,7 +188,7 @@ fi
 
 
 # ---- new flags: --platforms filter and --publish-only -----------------------
-F2="$(mktemp -d "${TMPDIR:-/tmp}/rel-platforms.XXXXXX")"
+F2="$(mktemp -d "$W/rel-platforms.XXXXXX")"   # under $W so the EXIT trap removes it (it leaked before 2026-12-09)
 mkfix "$F2" helixconstitution-v1.2.3
 
 out="$(cd "$F2" && bash scripts/release/release_all.sh --platforms bogus 2>&1)"; rc=$?
@@ -216,7 +227,7 @@ check "--publish-only refuses a tag that does not exist" "$rc" "2"
 case "$out" in *"EXISTING tag"*) ok "--publish-only says why it refused" ;; *) bad "--publish-only refusal is unexplained" ;; esac
 
 # paired mutation (§1.1): remove the want_platform guard -> the filter stops filtering
-FM2="$(mktemp -d "${TMPDIR:-/tmp}/rel-mut-filter.XXXXXX")"
+FM2="$(mktemp -d "$W/rel-mut-filter.XXXXXX")"   # under $W so the EXIT trap removes it
 cp -a "$F2/." "$FM2/" 2>/dev/null || true
 if perl -0pi -e 's/want_platform\(\) \{[^}]*\}/want_platform() { return 0; }/' "$FM2/scripts/release/release_all.sh" \
    && grep -q 'want_platform() { return 0; }' "$FM2/scripts/release/release_all.sh"; then
@@ -812,11 +823,18 @@ esac
 # answering "no" aborts and changes nothing
 if command -v script >/dev/null 2>&1; then
     before="$(cd "$F7" && git rev-parse HEAD; cd "$F7" && git tag | tr '\n' ' ')"
-    printf 'n\n' | script -qec "bash scripts/release.sh --release" /dev/null >/tmp/rel_no.txt 2>&1
+    # The pty run MUST start inside the fixture. Until 2026-12-09 it ran in the suite's own working directory, so
+    # it drove the REAL repository's scripts/release.sh --release (whose verdict then depended on that repository's
+    # tags: a 'helixconstitution-v74-pre-1' tag made it die before prompting) and wrote a shared /tmp file.
+    printf 'n\n' | (cd "$F7" && script -qec "bash scripts/release.sh --release" /dev/null) >"$W/rel_no.txt" 2>&1
     rc=$?
     after="$(cd "$F7" && git rev-parse HEAD; cd "$F7" && git tag | tr '\n' ' ')"
     if [ "$before" = "$after" ]; then ok "answering 'n' changed nothing (no commit, no tag)"; else bad "answering 'n' mutated the repository"; fi
-    case "$(cat /tmp/rel_no.txt 2>/dev/null)" in
+    case "$(cat "$W/rel_no.txt" 2>/dev/null)" in
+        *"project:"*"$(cd -P "$F7" && pwd)"*) ok "the pty run drove the FIXTURE, not the repository running the suite" ;;
+        *) bad "the pty run did not drive the fixture (it named no project path under $F7)" ;;
+    esac
+    case "$(cat "$W/rel_no.txt" 2>/dev/null)" in
         *"Proceed? [y/N]"*) ok "the interactive prompt is shown when a terminal IS available" ;;
         *) bad "no prompt was shown even with a terminal" ;;
     esac
@@ -858,6 +876,52 @@ if ( cd "$F9" && git log --oneline -1 --grep='open the helixconstitution-v73.7 c
 else bad "the handover was written but never committed"; fi
 # the release commit must exist and the tree must be clean afterwards
 check "the tree is clean after a completed release" "$(cd "$F9" && git status --porcelain | wc -l | tr -d ' ')" "0"
+
+# --- D. the reviewed-digest seam (§11.4.305 gate paragraph) is WIRED into VALIDATE ------------------------
+# D1: the engine really invoked the seam for the release above, with --root.
+case "$(cat "$F9.digest-seam.log" 2>/dev/null)" in
+    *"--root "*) ok "D1 VALIDATE invoked the reviewed-digest seam with --root" ;;
+    *) bad "D1 VALIDATE never invoked the reviewed-digest seam (no call recorded in $F9.digest-seam.log)" ;;
+esac
+# D2: a seam that refuses must stop the release before the tag.
+FD2="$W/fd2"; mkfix "$FD2" "helixconstitution-v73.5"
+outD2="$(cd "$FD2" && FIXTURE_DIGEST_SEAM_RC=1 bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rcD2=$?
+check "D2 a refusing digest seam refuses the release" "$rcD2" "1"
+case "$outD2" in *"independent-review digests: FAILED"*) ok "D2 the refusal names the digest seam" ;;
+                 *) bad "D2 the refusal did not name the digest seam" ;; esac
+if ( cd "$FD2" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
+    bad "D2 a refusing digest seam still let the tag be created"
+else ok "D2 no tag is created when the digest seam refuses"; fi
+# D3: a canonical root WITHOUT the seam must refuse (finding R2-1: a deleted seam refuses, never skips).
+FD3="$W/fd3"; mkfix "$FD3" "helixconstitution-v73.5"
+rm -f "${FD3:?}/scripts/release/lib/require_independent_digests.sh"
+(cd "$FD3" && git add -A && git commit -qm "drop the seam") >/dev/null 2>&1
+outD3="$(cd "$FD3" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rcD3=$?
+check "D3 a canonical root with no digest seam refuses the release" "$rcD3" "1"
+case "$outD3" in *"require_independent_digests.sh missing or not executable"*) ok "D3 the refusal names the missing seam" ;;
+                 *) bad "D3 the refusal did not name the missing seam" ;; esac
+# D4: paired mutation (§1.1) — an engine that skips the seam call must be caught by D1 and D2.
+FD4="$W/fd4"; mkfix "$FD4" "helixconstitution-v73.5"
+D4_RC=0
+python3 - "$FD4/scripts/release/release_all.sh" <<'PY' || D4_RC=$?
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'bash "$PROJECT_ROOT/scripts/release/lib/require_independent_digests.sh" --root "$PROJECT_ROOT"'
+if s.count(old) != 1: sys.exit(9)
+open(p, 'w').write(s.replace(old, 'true', 1))
+PY
+if [ "$D4_RC" -eq 0 ]; then
+    (cd "$FD4" && git add -A && git commit -qm mutant) >/dev/null 2>&1
+    (cd "$FD4" && FIXTURE_DIGEST_SEAM_RC=1 bash scripts/release/release_all.sh --release --yes --no-publish >/dev/null 2>&1)
+    if [ ! -s "$FD4.digest-seam.log" ] && ( cd "$FD4" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
+        ok "D4 mutant killed: without the seam call the refusing seam is never asked and the tag is cut (D1 + D2 reject that)"
+    else
+        bad "D4 mutant NOT killed: the mutated engine still consulted the seam or still refused"
+    fi
+else
+    bad "D4 could not apply the mutation (anchor moved) — seam-wiring adequacy is UNCONFIRMED"
+fi
 
 
 # ---- review findings: each fix carries a test that FAILS without it -------------------------

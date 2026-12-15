@@ -1,0 +1,5 @@
+{
+  "evidence": {},
+  "reason": "live model turns are blocked by design: running kimi against the real provider needs the real login inside the sandbox, and kimi may refresh (rewrite) that credential. An operator decision is required (see docs/qa/kimi_live/STRUCTURAL_R2.md, 'Operator decision owed'); no approval token or flag can substitute for it",
+  "verdict": "NEEDS_OPERATOR"
+}

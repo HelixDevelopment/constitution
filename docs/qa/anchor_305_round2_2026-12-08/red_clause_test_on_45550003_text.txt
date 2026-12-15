@@ -1,0 +1,158 @@
+== C0 BASELINE
+  [FAIL] C0-baseline: rc 1 (want 0), want /CLAUSE-LITERALS-PRESENT .*11\.4\.305/, not /CLAUSE-DIVERGENT/
+         | ❌ CLAUSE-DIVERGENT (B) compact GEMINI.md — required literal missing: «without that pair no contribution is opened and no "fixed" is claimed»
+         | ❌ CLAUSE-DIVERGENT (B) compact QWEN.md — required literal missing: «without that pair no contribution is opened and no "fixed" is claimed»
+         | ❌ CLAUSE-DIVERGENT (C) compact AGENTS.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CLAUSE-DIVERGENT (C) compact CLAUDE.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CLAUSE-DIVERGENT (C) compact GEMINI.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CLAUSE-DIVERGENT (C) compact QWEN.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CM-COVENANT-114-305-PROPAGATION: 64 pinned-literal violation(s) for §11.4.305 (pinned literals: covenant_clause_assertions.tsv)
+         | ❌ CM-COVENANT-114-305-PROPAGATION: FAIL — compact-vs-canonical clause assertions violated for §11.4.305 (the blocks themselves are intact)
+== C1 OLD-A-COMPACT
+  [ok]   C1-old-A (rc 1)
+== C2 OLD-D-COMPACT
+  [ok]   C2-old-D-compact (rc 1)
+== C3 OLD-D-CANONICAL
+  [ok]   C3-old-D-canonical (rc 1)
+== C4 NEGATIVE-CONTROL
+  [FAIL] C4-negative-control: rc 1 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ❌ CLAUSE-DIVERGENT (B) compact GEMINI.md — required literal missing: «without that pair no contribution is opened and no "fixed" is claimed»
+         | ❌ CLAUSE-DIVERGENT (B) compact QWEN.md — required literal missing: «without that pair no contribution is opened and no "fixed" is claimed»
+         | ❌ CLAUSE-DIVERGENT (C) compact AGENTS.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CLAUSE-DIVERGENT (C) compact CLAUDE.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CLAUSE-DIVERGENT (C) compact GEMINI.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CLAUSE-DIVERGENT (C) compact QWEN.md — required literal missing: «and to no other ref, never a branch, a tag or anything under `refs/heads/`»
+         | ❌ CM-COVENANT-114-305-PROPAGATION: 64 pinned-literal violation(s) for §11.4.305 (pinned literals: covenant_clause_assertions.tsv)
+         | ❌ CM-COVENANT-114-305-PROPAGATION: FAIL — compact-vs-canonical clause assertions violated for §11.4.305 (the blocks themselves are intact)
+== C5 CANON-ABSENT
+  [ok]   C5-canon-absent (rc 2)
+== C6 BAD-ROW
+  [ok]   C6-bad-row (rc 2)
+== C7 OTHER-ANCHOR
+  [ok]   C7-other-anchor (rc 0)
+== C8 ENGINE-MUTANT
+  [ok]   C8-engine-mutant-survives-old-A (rc 0)
+== C9 CANON-DUPLICATED
+  [ok]   C9-canon-duplicated (rc 2)
+== C10 FOREIGN-ROOT
+  [ok]   C10-foreign-root (rc 0)
+== RM1-RM8 (reviewer-authored, verbatim)
+  [ok]   RM1-compact-A-contradiction (rc 1)
+  [ok]   RM2-compact-D-contradiction (rc 1)
+  [ok]   RM3-compact-fork-namespace-broken (rc 1)
+  [ok]   RM4-canonical-own-org-inverted (rc 1)
+  [ok]   RM5-compact-C1-inverted (rc 1)
+  [ok]   RM6-compact-I-weakened (rc 1)
+  [ok]   RM7-malformed-row-of-another-anchor-blinds (rc 2)
+PLANT: 'while it lives the project does not receive upstream fixes automatically.' found 0 times in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/tmp/clause_assert_mut.mmCH21/rm8-compact-d-reversed-literals-parked/CLAUDE.md (need exactly 1)
+  [FAIL] RM8-compact-D-reversed-literals-parked could not plant
+== NM1-NM8 (reviewer-authored, round 4, verbatim; clause layer)
+  [ok]   NM1-compact-E-silent-permanent-allowed (rc 1)
+  [ok]   NM2-compact-C-agent-signs-CLA (rc 1)
+  [ok]   NM3-compact-D-RED-does-not-refuse (rc 1)
+  [ok]   NM5-canonical-F-return-basis-back-in-lifecycle-list (rc 1)
+  [ok]   NM6-canonical-G-and-Terms-third-party-inverted (rc 1)
+  [ok]   NM7-canonical-D5-bundle-before-delete-removed (rc 1)
+  [ok]   NM8-compact-H-binds-302E (rc 1)
+== ROW cases (data-pack driven)
+  [FAIL] ROW-1-compact: ROWMUT: no isolating mutation point for: it MUST NOT be on the consumer's own-org list
+  [FAIL] ROW-2-canonical: ROWMUT: no isolating mutation point for: it MUST NOT be on the consumer's own-org list
+  [FAIL] ROW-3-canonical: ROWMUT: no isolating mutation point for: linked and contributed to rather than duplicated
+  [FAIL] ROW-3-compact: ROWMUT: no isolating mutation point for: linked and contributed to rather than duplicated
+  [FAIL] ROW-4-canonical: ROWMUT: no isolating mutation point for: a report with no fix does not stop the fork
+  [FAIL] ROW-4-compact: ROWMUT: no isolating mutation point for: a report with no fix does not stop the fork
+  [FAIL] ROW-5-compact: ROWMUT: insertion anchor not unique
+  [FAIL] ROW-6-canonical: ROWMUT: planting breaks another row: makes no fork
+  [FAIL] ROW-6-compact: ROWMUT: insertion anchor not unique
+  [FAIL] ROW-7-compact: ROWMUT: no isolating mutation point for: (1) NEVER push to the upstream repository
+  [FAIL] ROW-8-canonical: ROWMUT: no isolating mutation point for: (1) NEVER push to the upstream repository
+  [FAIL] ROW-9-canonical: ROWMUT: no isolating mutation point for: The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first
+  [FAIL] ROW-9-compact: ROWMUT: no isolating mutation point for: The return happens as soon as a mainstream release or upstream `main` contains the fix, whichever comes first
+  [FAIL] ROW-10-canonical: ROWMUT: no isolating mutation point for: the deciding evidence for the return is the re-run of the original reproduction
+  [FAIL] ROW-10-compact: ROWMUT: no isolating mutation point for: the deciding evidence for the return is the re-run of the original reproduction
+  [FAIL] ROW-11-canonical: ROWMUT: no isolating mutation point for: ancestry is a supporting signal, never the deciding one
+  [FAIL] ROW-11-compact: ROWMUT: no isolating mutation point for: ancestry is a supporting signal, never the deciding one
+  [FAIL] ROW-12-canonical: ROWMUT: planting breaks another row: contains its merge commit (`git merge-base --is-ancestor`)
+  [FAIL] ROW-12-compact: ROWMUT: insertion anchor not unique
+  [FAIL] ROW-13-canonical: ROWMUT: planting breaks another row: for a dependency consumed by upstream commit, upstream `main` contains it
+  [FAIL] ROW-13-compact: ROWMUT: insertion anchor not unique
+  [FAIL] ROW-14-canonical: ROWMUT: no isolating mutation point for: it is recorded as return basis `fixed-upstream-differently`
+  [FAIL] ROW-15-canonical: ROWMUT: no isolating mutation point for: (D) RETURN TO MAINSTREAM.** The return happens as soon as
+  [FAIL] ROW-16-canonical: ROWMUT: no isolating mutation point for: `fixed-upstream-differently` is a return basis, never a lifecycle state
+  [FAIL] ROW-16-compact: ROWMUT: no isolating mutation point for: `fixed-upstream-differently` is a return basis, never a lifecycle state
+  [FAIL] ROW-17-canonical: ROWMUT: planting breaks another row: / `fixed-upstream-differently` / `returned-to-mainstream`
+  [FAIL] ROW-18-canonical: ROWMUT: no isolating mutation point for: No other rule that binds an own repository binds the fork's upstream-authored content
+  [FAIL] ROW-19-compact: ROWMUT: no isolating mutation point for: are never pushed, committed, posted or logged to any repository
+  [FAIL] ROW-20-canonical: ROWMUT: no isolating mutation point for: are never pushed, committed, posted or logged to any repository
+  [FAIL] ROW-21-canonical: ROWMUT: no isolating mutation point for: Lifecycle state of a fork-register row: `forked` / `fork-pinned` / `upstream-pr-prepared` / `upstream-pr-open` / `upstream-merged` / `returned-to-mainstream` / `security-private` / `blocked-cla` / `operator-retained-fork` / `operator-replaced-dependency` / `operator-workaround`;
+  [FAIL] ROW-22-canonical: ROWMUT: no isolating mutation point for: under the §11.4.31 schema unchanged: `third_party: true`, the upstream's `licence`
+  [FAIL] ROW-23-canonical: ROWMUT: no isolating mutation point for: keeps treating the fork's code as third-party code
+  [FAIL] ROW-24-canonical: ROWMUT: no isolating mutation point for: with one row per fix: a fork that carries more than one fix has one row for each
+  [FAIL] ROW-25-compact: ROWMUT: no isolating mutation point for: The PIN SET of a fork pin is every row the pin carries, whatever its lifecycle state
+  [FAIL] ROW-26-canonical: ROWMUT: no isolating mutation point for: before a fork is archived or deleted, every fix commit of ours that no other repository of the project holds
+  [FAIL] ROW-27-canonical: ROWMUT: no isolating mutation point for: the return moves the whole fork pin, so it is decided for every fix the pin carries
+  [FAIL] ROW-28-compact: ROWMUT: no isolating mutation point for: the return moves the whole fork pin, so it is decided for every fix the pin carries
+  [FAIL] ROW-29-canonical: ROWMUT: no isolating mutation point for: RED for any row means that defect is not gone from mainstream, the return is refused, the pin stays on the fork
+  [FAIL] ROW-30-compact: ROWMUT: no isolating mutation point for: RED for any row means that defect is not gone from mainstream, the return is refused, the pin stays on the fork
+  [FAIL] ROW-31-canonical: ROWMUT: no isolating mutation point for: opens a follow-up contribution recorded on the same row
+  [FAIL] ROW-32-compact: ROWMUT: no isolating mutation point for: opens a follow-up contribution recorded on the same row
+  [FAIL] ROW-33-canonical: ROWMUT: no isolating mutation point for: so it does not hold the return: a tracked item owns its contribution branch until the contribution reaches one of the ends
+  [FAIL] ROW-34-canonical: ROWMUT: no isolating mutation point for: a contributor licence agreement is the operator's to sign, never an agent's
+  [FAIL] ROW-35-compact: ROWMUT: no isolating mutation point for: a contributor licence agreement is the operator's to sign, never an agent's
+  [FAIL] ROW-36-canonical: ROWMUT: no isolating mutation point for: Every register row in an open lifecycle state carries an expiry date from the moment it is written in state `forked`
+  [FAIL] ROW-37-compact: ROWMUT: no isolating mutation point for: Every register row in an open lifecycle state carries an expiry date from the moment it is written in state `forked`
+  [FAIL] ROW-38-canonical: ROWMUT: no isolating mutation point for: has been read back `unreadable` for U days
+  [FAIL] ROW-39-compact: ROWMUT: no isolating mutation point for: has been read back `unreadable` for U days
+  [FAIL] ROW-40-canonical: ROWMUT: no isolating mutation point for: it is recorded `abandoned-unreadable` and its contribution branch retires
+  [FAIL] ROW-41-canonical: ROWMUT: no isolating mutation point for: A register row in an open lifecycle state that is past its expiry with no such decision is a defect, never a quiet default
+  [FAIL] ROW-42-compact: ROWMUT: no isolating mutation point for: A register row in an open lifecycle state that is past its expiry with no such decision is a defect, never a quiet default
+  [FAIL] ROW-43-canonical: ROWMUT: no isolating mutation point for: §11.4.302(E) does not bind the fork, which is outside the own-org set
+  [FAIL] ROW-44-compact: ROWMUT: no isolating mutation point for: §11.4.302(E) does not bind the fork, which is outside the own-org set
+  [FAIL] ROW-45-canonical: ROWMUT: no isolating mutation point for: The lifecycle state of a row and the state of its upstream contribution are two separate machines
+  [FAIL] ROW-45-compact: ROWMUT: no isolating mutation point for: The lifecycle state of a row and the state of its upstream contribution are two separate machines
+  [FAIL] ROW-46-canonical: ROWMUT: no isolating mutation point for: Each row records its FIX COMMITS, the fork commit ids that implement its fix
+  [FAIL] ROW-46-compact: ROWMUT: no isolating mutation point for: Each row records its FIX COMMITS, the fork commit ids that implement its fix
+  [FAIL] ROW-47-canonical: ROWMUT: no isolating mutation point for: whatever the lifecycle state of its row
+  [FAIL] ROW-47-compact: ROWMUT: no isolating mutation point for: whatever the lifecycle state of its row
+  [FAIL] ROW-48-canonical: ROWMUT: literal absent before mutation: is an integrity defect, because that row's fix was taken out of the component by clause (E) and the pin still ships it: the return is refused
+  [FAIL] ROW-48-compact: ROWMUT: literal absent before mutation: is an integrity defect, because that row's fix was taken out of the component by clause (E) and the pin still ships it: the return is refused
+  [FAIL] ROW-49-canonical: ROWMUT: literal absent before mutation: is an upstream regression of a fix mainstream once held: the row is reopened in state `fork-pinned` with a new clause (E) expiry
+  [FAIL] ROW-49-compact: ROWMUT: literal absent before mutation: is an upstream regression of a fix mainstream once held: the row is reopened in state `fork-pinned` with a new clause (E) expiry
+  [FAIL] ROW-50-canonical: ROWMUT: no isolating mutation point for: does not return automatically: the operator is asked at once for a release decision (§11.4.66)
+  [FAIL] ROW-50-compact: ROWMUT: no isolating mutation point for: does not return automatically: the operator is asked at once for a release decision (§11.4.66)
+  [FAIL] ROW-51-canonical: ROWMUT: no isolating mutation point for: while a row already in a terminal state keeps its state
+  [FAIL] ROW-52-canonical: ROWMUT: no isolating mutation point for: A decision on one row of a shared fork pin changes only that row
+  [FAIL] ROW-52-compact: ROWMUT: no isolating mutation point for: A decision on one row of a shared fork pin changes only that row
+  [FAIL] ROW-53-canonical: ROWMUT: no isolating mutation point for: such an escalation never offers decisions (1) to (4) and never changes the row
+  [FAIL] ROW-53-compact: ROWMUT: no isolating mutation point for: such an escalation never offers decisions (1) to (4) and never changes the row
+  [FAIL] ROW-54-canonical: ROWMUT: no isolating mutation point for: fork URL, pinned fork commit, fix commits, tracked item id
+  [FAIL] ROW-55-canonical: ROWMUT: planting breaks another row: a fork holding another open fix is kept
+  [FAIL] ROW-55-compact: ROWMUT: insertion anchor not unique
+  [FAIL] ROW-56-canonical: ROWMUT: literal absent before mutation: and no revert commit recorded on the row is an ancestor of the pinned fork commit
+  [FAIL] ROW-56-compact: ROWMUT: literal absent before mutation: and no revert commit recorded on the row is an ancestor of the pinned fork commit
+  [FAIL] ROW-57-canonical: ROWMUT: literal absent before mutation: a fork pin that is not justified is UNJUSTIFIED and returns to mainstream under clause (D)(6)
+  [FAIL] ROW-57-compact: ROWMUT: literal absent before mutation: a fork pin that is not justified is UNJUSTIFIED and returns to mainstream under clause (D)(6)
+  [FAIL] ROW-58-canonical: ROWMUT: literal absent before mutation: (6) UNJUSTIFIED PIN — a fork pin that becomes unjustified
+  [FAIL] ROW-58-compact: ROWMUT: literal absent before mutation: (6) UNJUSTIFIED PIN — a fork pin that becomes unjustified
+  [FAIL] ROW-59-canonical: ROWMUT: literal absent before mutation: Decision (3) is taken for the dependency, never for one row
+  [FAIL] ROW-59-compact: ROWMUT: literal absent before mutation: Decision (3) is taken for the dependency, never for one row
+  [FAIL] ROW-60-canonical: ROWMUT: literal absent before mutation: the decision is complete only when the original reproduction of clause (B)(2) re-runs GREEN with the workaround on a pin that no longer carries the fix
+  [FAIL] ROW-60-compact: ROWMUT: literal absent before mutation: the decision is complete only when the original reproduction of clause (B)(2) re-runs GREEN with the workaround on a pin that no longer carries the fix
+  [FAIL] ROW-61-canonical: ROWMUT: literal absent before mutation: the pin itself moves only by clause (D), by decision (3) or by the revert of decision (4)
+  [FAIL] ROW-61-compact: ROWMUT: literal absent before mutation: the pin itself moves only by clause (D), by decision (3) or by the revert of decision (4)
+  [FAIL] ROW-62-canonical: ROWMUT: literal absent before mutation: Row transitions, a closed list (every other change of a row's state is a defect)
+  [FAIL] ROW-62-compact: ROWMUT: literal absent before mutation: Row transitions, a closed list (every other change of a row's state is a defect)
+  [FAIL] ROW-63-canonical: ROWMUT: literal absent before mutation: `blocked-cla` becomes `upstream-pr-open` when the operator has signed the agreement
+  [FAIL] ROW-63-compact: ROWMUT: literal absent before mutation: `blocked-cla` becomes `upstream-pr-open` when the operator has signed the agreement
+  [FAIL] ROW-64-canonical: ROWMUT: planting breaks another row: every state is reachable, because the row is written at the fork
+  [FAIL] ROW-64-compact: ROWMUT: insertion anchor not unique
+  [FAIL] ROW-65-canonical: ROWMUT: literal absent before mutation: so the propagation-exclusions row of clause (B)(4) is written at the disclosure point
+  [FAIL] ROW-65-compact: ROWMUT: literal absent before mutation: so the propagation-exclusions row of clause (B)(4) is written at the disclosure point
+  [FAIL] ROW-66-canonical: ROWMUT: no isolating mutation point for: without that pair no contribution is opened and no "fixed" is claimed
+  [FAIL] ROW-66-compact: ROWMUT: literal absent before mutation: without that pair no contribution is opened and no "fixed" is claimed
+  [FAIL] ROW-67-canonical: ROWMUT: no isolating mutation point for: and to no other ref, never a branch, a tag or anything under `refs/heads/`
+  [FAIL] ROW-67-compact: ROWMUT: literal absent before mutation: and to no other ref, never a branch, a tag or anything under `refs/heads/`
+  [FAIL] ROWS-COVERED: 0 of 67 row(s) have a case
+  [ok]   UNTOUCHED: tracked files byte-identical before and after
+FAIL: 101 case(s) not as expected
+rc=1

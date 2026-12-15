@@ -1,0 +1,31 @@
+UTC start: 2026-12-08T21:48:11Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: SOURCE_REPO=<vehicle> CHECKER_UNDER_TEST=<vehicle>/scripts/upstream_forks/check_upstream_fork_register.py
+command: python3 -I -B <reviewer-harness>/r2_falserefuse.py <vehicle>/scripts/upstream_forks/tests/test_check_upstream_fork_register.py <tmp>/r3/fr_after
+----
+SURVIVES  F01 abbreviation 'e.g.' exit=3
+SURVIVES  F02 abbreviation 'i.e.' exit=3
+SURVIVES  F03 'and/or' exit=3
+SURVIVES  F04 thousands separator '1,231' exit=3
+SURVIVES  F05 product name 'Node.js' exit=3
+SURVIVES  F06 pre-release version 'v1.6.7-rc1' exit=3
+SURVIVES  F07 clock time '12:30' exit=3
+SURVIVES  F08 possessive of a version 'v1.6.7's' exit=3
+SURVIVES  F09 'C++' exit=3
+SURVIVES  F10 multiplier '3.5x' exit=3
+SURVIVES  F11 em-dash free 'a -- b' exit=3
+SURVIVES  F12 possessive id 'CON-2002's' exit=3
+SURVIVES  F13 fraction '1/2' exit=3
+SURVIVES  F14 product 'ASP.NET' exit=3
+CAUGHT    F15 'e.g.' inside a code span exit=1   <-- want SURVIVES
+            | FAIL    line 118: e.g. is not a tracked path, a known repository or a declared external name
+CAUGHT    F16 'HTTP/2' inside a code span exit=1   <-- want SURVIVES
+            | FAIL    line 118: HTTP/2 is not a tracked path, a known repository or a declared external name
+SURVIVES  F17 'TCP 1' (T, C, P) exit=3
+SURVIVES  F18 'step 3' after 'top' exit=3
+SURVIVES  F19 'TP' as a code term in a span `tp.x1` declared exit=3
+TOTALS CAUGHT=2 SETUP-ERROR=0 SURVIVES=17
+----
+exit: 0
+UTC end: 2026-12-08T21:48:30Z

@@ -1,0 +1,15 @@
+covenant_compact_excerpts run1 rc=0 sha=6db0405580f0cf68d069575e0baa80a0beb7577ed2f0f49a4897fa3ef32dc4a2 covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+covenant_reviewed_digests run1 rc=0 sha=817ceae4d0eb7bb05f403246b5a13d974a4dd4ab2b5887631a257d4056ca9db8 covenant_reviewed_digests_mutation_test: 67 pass, 0 fail
+upstream_fork_transitions run1 rc=0 sha=d96506e2fe5901965d3fd36e957373bd498118cb05d2e1c86ef7b4912407fea9 ── upstream_fork_transitions_mutation_test: 36 passed, 0 failed, 0 skipped
+covenant_clause_assertions run1 rc=0 sha=d227f1dacd9676d42372c646a06ce5962e7d61c4a12aec29cd9ec261da572fbb PASS: pinned-literal clause assertions — every case as expected
+checker run1 rc=0 sha=91cb1d7c57edc68a62fe775442e2b6dbaac241bb9b76e3d5755d4502a1bc50f7 ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+covenant_compact_excerpts run2 rc=0 sha=6db0405580f0cf68d069575e0baa80a0beb7577ed2f0f49a4897fa3ef32dc4a2 covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+covenant_reviewed_digests run2 rc=0 sha=817ceae4d0eb7bb05f403246b5a13d974a4dd4ab2b5887631a257d4056ca9db8 covenant_reviewed_digests_mutation_test: 67 pass, 0 fail
+upstream_fork_transitions run2 rc=0 sha=d96506e2fe5901965d3fd36e957373bd498118cb05d2e1c86ef7b4912407fea9 ── upstream_fork_transitions_mutation_test: 36 passed, 0 failed, 0 skipped
+covenant_clause_assertions run2 rc=0 sha=d227f1dacd9676d42372c646a06ce5962e7d61c4a12aec29cd9ec261da572fbb PASS: pinned-literal clause assertions — every case as expected
+checker run2 rc=0 sha=91cb1d7c57edc68a62fe775442e2b6dbaac241bb9b76e3d5755d4502a1bc50f7 ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds
+covenant_compact_excerpts run3 rc=0 sha=6db0405580f0cf68d069575e0baa80a0beb7577ed2f0f49a4897fa3ef32dc4a2 covenant_compact_excerpts_mutation_test: 32 pass, 0 fail, 0 skip
+covenant_reviewed_digests run3 rc=0 sha=817ceae4d0eb7bb05f403246b5a13d974a4dd4ab2b5887631a257d4056ca9db8 covenant_reviewed_digests_mutation_test: 67 pass, 0 fail
+upstream_fork_transitions run3 rc=0 sha=d96506e2fe5901965d3fd36e957373bd498118cb05d2e1c86ef7b4912407fea9 ── upstream_fork_transitions_mutation_test: 36 passed, 0 failed, 0 skipped
+covenant_clause_assertions run3 rc=0 sha=d227f1dacd9676d42372c646a06ce5962e7d61c4a12aec29cd9ec261da572fbb PASS: pinned-literal clause assertions — every case as expected
+checker run3 rc=0 sha=91cb1d7c57edc68a62fe775442e2b6dbaac241bb9b76e3d5755d4502a1bc50f7 ✅ UPSTREAM-FORK-TRANSITIONS: 61 table rows, each quoting the canonical text; every invariant holds

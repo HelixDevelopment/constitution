@@ -1,0 +1,6 @@
+2026-12-08T05:09:37Z
+cwd=empty scratch dir
+No MCP servers configured
+exit=0
+control: python3 json.load(~/.config/opencode/opencode.json)['mcp'] has 21 entries including cloudflare-docs (read about one minute before the list, 2026-12-08T05:08Z)
+opencode --version: opencode v2.3.2

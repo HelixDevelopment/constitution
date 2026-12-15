@@ -1,0 +1,7 @@
+Kimi doctor
+
+OK config.toml  <HOME>/.kimi-code/config.toml
+  Unknown top-level key ignored by the v2 engine: mcp_servers.
+OK tui.toml     <HOME>/.kimi-code/tui.toml
+
+All checked config files are valid.

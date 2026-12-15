@@ -1,0 +1,5 @@
+{
+  "evidence": {},
+  "reason": "the model turn needs a call; budget 0",
+  "verdict": "NOT_RUN_BUDGET_ZERO"
+}

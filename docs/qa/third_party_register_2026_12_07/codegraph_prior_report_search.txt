@@ -1,0 +1,47 @@
+2026-12-08T05:18:24Z
+repo colbymchenry/codegraph, gh search issues (issues and PRs, all states), first 5 hits per query
+query="foreign key index" hits=0
+query="stale lock" hits=5
+  #3301 pr=true open fix(mcp): two CODEGRAPH_DIR indexes of one project each get their own daemon
+  #2983 pr=true closed fix(filelock): coordinate stale-lock takeover to prevent multi-process writer races (#2979)
+  #3205 pr=true open fix(lock): serialize writer and daemon ownership mutations
+  #2979 pr=false closed lock: taking over a stale FileLock is racy, so several processes can hold the writer lock at once
+  #3056 pr=true merged fix(lock): only one process takes over a stale write lock
+query="FileLock" hits=5
+  #3205 pr=true open fix(lock): serialize writer and daemon ownership mutations
+  #3204 pr=true open fix(lock): recover copied indexes without disturbing live source writers
+  #3056 pr=true merged fix(lock): only one process takes over a stale write lock
+  #2983 pr=true closed fix(filelock): coordinate stale-lock takeover to prevent multi-process writer races (#2979)
+  #2979 pr=false closed lock: taking over a stale FileLock is racy, so several processes can hold the writer lock at once
+query="getAllFiles" hits=5
+  #3598 pr=false open Indexing a Linux kernel tree fails in "Resolving refs" with `RangeError: Map maximum size exceeded`
+  #1391 pr=true merged perf(resolution): Lua/Luau require resolution via per-context basename index — kong −16%, byte-ident
+  #1829 pr=false closed status.pendingChanges reports zero for a committed-but-unindexed file — the git fast path never hash
+  #1712 pr=true closed feat(fivem): bridge FiveM string-keyed dispatch — RegisterNetEvent/exports/lib.callback handlers bec
+  #443 pr=false closed [Bug] Deleted files still visible via `codegraph files` after `codegraph sync`
+query="getNodesByKind" hits=5
+  #3088 pr=true open feat(symfony): Symfony routes, linked to their controller actions
+  #900 pr=true closed Fix large-repo indexing OOMs and stalled re-index recovery
+  #1288 pr=true closed fix(resolution): skip oversized files when chasing imports/re-exports — a single large asset import 
+  #1210 pr=true merged fix(resolution): stop per-call config-key scan that made large Java/Kotlin (Spring) indexes take ~1h
+  #1479 pr=true closed Private/issue 307 hono subrouter route detection
+query="out of memory" hits=5
+  #3677 pr=true open fix(mcp): avoid recreating removed project roots
+  #3544 pr=true open fix(explore): list candidates for ambiguous file names
+  #3680 pr=true open fix(python): resolve ancestor module aliases from script evidence
+  #3571 pr=true open feat(mcp): support the 2026-07-28 protocol over stdio
+  #3589 pr=true open Add strict lookup for explicit linked worktree paths
+query="serve --mcp read-only" hits=0
+query="parse timeout" hits=5
+  #1016 pr=false open Make MAX_FILE_SIZE configurable via environment variable
+  #3486 pr=true open feat(config): a project sets its source size limit with maxFileSize in codegraph.json
+  #3374 pr=true merged fix(extraction): a parse that never ends is cancelled, so init exits and sync can't spin
+  #1242 pr=true merged fix(indexing): HDD-class storage — false parse timeouts, dropped files, and WAL checkpoint write-bac
+  #3179 pr=true merged perf(index): start the parse workers a project needs, and let them pass a slow file
+query="nested gitignore" hits=5
+  #1304 pr=false open Feature request: optional file modification date range for indexing
+  #1750 pr=true merged fix(extraction): diagnose git→FS scan fallback + lock nested .gitignore (#1567)
+  #1567 pr=false closed codegraph init walks into node_modules correctly excluded by a NESTED (non-root) .gitignore — ~63x f
+  #1728 pr=false closed Watcher scope diverges from indexer scope (.git/info/exclude, nested .gitignore) and every file even
+  #1568 pr=true closed diag(extraction): log when the git-based scan falls back to a filesystem walk
+query="zz-fabricated-needle-q9" hits=0

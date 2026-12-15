@@ -1,0 +1,22 @@
+LOOSE    STRICT   config
+SAME     SAME     control name/kind native               orch=[claude3 ]               resolver=[claude3 ] rc=0
+DIVERGE  DIVERGE  scalar form                            orch=[claude2 ]               resolver=[] rc=0
+DIVERGE  DIVERGE  yaml mapping item                      orch=[claude2 ]               resolver=[] rc=0
+DIVERGE  DIVERGE  flow list                              orch=[claude2 ]               resolver=[] rc=0
+DIVERGE  DIVERGE  P5 kind before name (provider first)   orch=[claude3 ]               resolver=[zeta ] rc=0
+DIVERGE  DIVERGE  P6 flow mapping                        orch=[claude3 ]               resolver=[] rc=0
+DIVERGE  DIVERGE  P7 hyphenated key after block          orch=[]                       resolver=[claude2 ] rc=0
+DIVERGE  DIVERGE  P9 CRLF                                orch=[claude3 ]               resolver=[] rc=0
+DIVERGE  DIVERGE  P14 quoted kind Native                 orch=[claude3 ]               resolver=[] rc=0
+DIVERGE  DIVERGE  upper-case kind                        orch=[claude3 ]               resolver=[] rc=0
+DIVERGE  DIVERGE  header with space                      orch=[claude3 ]               resolver=[] rc=0
+SAME     DIVERGE  P4 missing kind then entry             orch=REJECTED(rc=1)           resolver=[] rc=0
+DIVERGE  DIVERGE  P11 conflicting duplicate              orch=REJECTED(rc=1)           resolver=[claude2 ] rc=0
+DIVERGE  DIVERGE  second aliases key                     orch=REJECTED(rc=1)           resolver=[claude2 ] rc=0
+SAME     SAME     name under non-aliases key             orch=[]                       resolver=[] rc=0
+cases=15 accepted_by_orchestrator=12 loose_diverge=12 strict_diverge=13
+PASS: 15 reviewer configs read
+PASS: control needle: the orchestrator accepted 12 config(s)
+FAIL: loose parity: 12 of 15 diverge
+FAIL: strict parity: 13 of 15 diverge
+RESULT: pass=2 fail=2 mode=RED

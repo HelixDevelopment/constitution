@@ -1,0 +1,11 @@
+#!/bin/bash
+# Opt-in Codeberg upstream recipe for projects that INCORPORATE the Constitution.
+#
+# The Constitution project itself has NO Codeberg mirror (operator decision
+# 2026-12-09, see docs/forges_and_mirrors.md). Consuming projects keep full
+# Codeberg support: copy this file into your project's `upstreams/` directory
+# as `codeberg.sh`, replace OWNER/REPO with your Codeberg repository, then run
+# `bash install_upstreams.sh`. The release engine (platform `codeberg`), the
+# Gitea/Forgejo forge adapter and the issue-sync Gitea adapter all work with it.
+
+export UPSTREAMABLE_REPOSITORY="ssh://git@codeberg.org/OWNER/REPO.git"

@@ -72,7 +72,8 @@
 #   ~/api_keys.sh OUTSIDE the repo). Resolution order (first non-empty wins):
 #     1. env  MT_ALIAS_ROSTER  = "name:kind,name:kind,..." (used by the tests)
 #     2. an  `aliases:`  YAML block in the per-host config (git-versioned NAMES)
-#     3. the built-in default roster (3 native Claude Max + 3 provider aliases).
+#     3. the built-in default roster: the 4 provider aliases only (D20); native claude1..4 are
+#        added only when MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 (exactly "1").
 #
 # Usage:
 #   multitrack_alias_orchestrator.sh aliases
@@ -171,12 +172,32 @@ EVENTS="$MT_ALIAS_DIR/events.jsonl"
 LOCKF="$MT_ALIAS_DIR/registry.lock"
 
 # Built-in fallback roster (used ONLY when neither MT_ALIAS_ROSTER nor a config
-# `aliases:` block is present). Natives FIRST, then providers in the operator-
-# mandated priority order (deepseek -> xiaomi -> opencode -> kimi-for-coding).
-# The class:kind tag on every token is load-bearing: _next_available_alias
-# partitions by kind (native before provider), so this order is a sane default
-# but the native-first GUARANTEE does not depend on it (§11.4.111).
-DEFAULT_ROSTER="claude1:native claude2:native claude3:native claude4:native deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider"
+# `aliases:` block is present). Providers in the operator-mandated priority order
+# (deepseek -> xiaomi -> opencode -> kimi-for-coding).
+#
+# OPERATOR DECISION D20 (2026-12-03, CRITICAL, verbatim): "Do not trigger or use any
+# of Claude Toolkit claude native aliases (claude1, claude2, claude3, claude4,
+# claude5) since we are using them now heavily on different project(s) !!!".  The
+# native aliases are therefore NOT in the built-in default.  They are added ONLY
+# when the operator sets MT_ALLOW_NATIVE_CLAUDE_ALIASES=1 (exactly the string "1";
+# "true"/"yes"/"01"/" 1" do NOT count — same default-deny shape as §11.4.301).
+# An explicit MT_ALIAS_ROSTER or a config `aliases:` block is operator-declared
+# data and is honoured as written.
+#
+# DECISION-PENDING NOTE (§11.4.66): this contradicts the §11.4.196 native-alias-first
+# rule and §11.4.198(A) (native-first multi-alias is the always-on default; provider-first
+# default is listed there as a violation) for the built-in
+# default only.  D20 is the later, more specific operator order and wins until the
+# operator reconciles the two (docs/CONTINUATION.md:534 records D20's currency as
+# UNCONFIRMED).  The native-first CLASS partition in _next_available_alias is
+# unchanged: with the opt-in set, natives again outrank providers.
+DEFAULT_ROSTER_PROVIDERS="deepseek:provider xiaomi:provider opencode:provider kimi-for-coding:provider"
+DEFAULT_ROSTER_NATIVES="claude1:native claude2:native claude3:native claude4:native"
+if [ "${MT_ALLOW_NATIVE_CLAUDE_ALIASES:-}" = "1" ]; then
+    DEFAULT_ROSTER="$DEFAULT_ROSTER_NATIVES $DEFAULT_ROSTER_PROVIDERS"
+else
+    DEFAULT_ROSTER="$DEFAULT_ROSTER_PROVIDERS"
+fi
 
 _now() { date +%s; }
 _iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
@@ -248,39 +269,42 @@ _all_tracks() {
     done
 }
 
-# Parse an optional `aliases:` YAML block (name/kind pairs) from the config.
-# Emits "name:kind" lines. NAMES ONLY (§11.4.10). Tolerant of absence.
-_roster_from_config() {
-    [ -n "${ORCH_CFG:-}" ] && [ -r "$ORCH_CFG" ] || return 1
-    awk '
-        /^[a-zA-Z0-9_]+:/ { inblk = ($1=="aliases:") ? 1 : 0 }
-        inblk==1 {
-            if ($1=="-" || $1=="name:") {
-                for(i=1;i<=NF;i++){ if($i=="name:"){ n=$(i+1) } if($i=="kind:"){ k=$(i+1) } }
-            }
-            if (match($0, /name:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); n=a[1] }
-            if (match($0, /kind:[ \t]*/)) { s=substr($0,RSTART+RLENGTH); gsub(/[",]/,"",s); split(s,a," "); k=a[1] }
-            if (n!="" && $0 ~ /kind:/) { print n ":" (k==""?"provider":k); n=""; k="" }
-        }
-    ' "$ORCH_CFG" 2>/dev/null
-}
+# Roster parsing lives in ONE module, scripts/multitrack/lib/roster.sh (IR5-3: a second parser in the resolver disagreed
+# with this one in 12 of 15 configs).  The grammar and its corpus test: lib/roster_parse.awk,
+# test_multitrack_roster_module.sh.  A rejected config or MT_ALIAS_ROSTER exits non-zero; nothing falls back to the
+# default once an aliases key or an MT_ALIAS_ROSTER value was given.  The D20 filter (operator decision D20) drops
+# claude1..claude5 from EVERY roster source unless MT_ALLOW_NATIVE_CLAUDE_ALIASES is exactly "1"; each drop is named on
+# stderr.  Whether an explicit roster may name a native without the opt-in is operator decision OD-3 (pending; this is
+# the conservative reading).
+_ORCH_ROSTER_LIB=""
+for _c in "$ORCH_DIR/lib" "$MT_SCRIPTS_DIR/lib"; do
+    if [ -r "$_c/roster.sh" ] && [ -r "$_c/roster_parse.awk" ]; then _ORCH_ROSTER_LIB=$_c; break; fi
+done
+[ -n "$_ORCH_ROSTER_LIB" ] || { echo "FATAL: cannot locate lib/roster.sh (looked in $ORCH_DIR/lib and $MT_SCRIPTS_DIR/lib)" >&2; exit 1; }
+MT_ROSTER_LIB_DIR=$_ORCH_ROSTER_LIB
+# shellcheck source=lib/roster.sh
+. "$_ORCH_ROSTER_LIB/roster.sh"
 
 # Resolve the alias roster -> ROSTER (space-separated "name:kind"). §11.4.10.
 _load_roster() {
     ROSTER=""
+    local recs _rc
     if [ -n "${MT_ALIAS_ROSTER:-}" ]; then
-        ROSTER=$(printf '%s' "$MT_ALIAS_ROSTER" | tr ',' ' ')
+        recs=$(mt_roster_from_env "$MT_ALIAS_ROSTER"); _rc=$?
+        [ "$_rc" -eq 0 ] || { echo "FATAL: MT_ALIAS_ROSTER was rejected (reason above); no roster was loaded" >&2; exit 1; }
+    elif [ -n "${ORCH_CFG:-}" ] && [ -e "$ORCH_CFG" ]; then
+        recs=$(mt_roster_from_config "$ORCH_CFG"); _rc=$?
+        case "$_rc" in
+            0) ;;
+            4) recs=$(printf '%s\n' $DEFAULT_ROSTER | tr ':' '\t') ;;
+            3) echo "FATAL: the aliases: block of $ORCH_CFG was rejected (line named above); no roster was loaded" >&2; exit 1 ;;
+            *) echo "FATAL: the roster of $ORCH_CFG could not be read (reason above); no roster was loaded" >&2; exit 1 ;;
+        esac
     else
-        local fromcfg; fromcfg=$(_roster_from_config)
-        if [ -n "$fromcfg" ]; then ROSTER=$(printf '%s' "$fromcfg" | tr '\n' ' ')
-        else ROSTER=$DEFAULT_ROSTER; fi
+        recs=$(printf '%s\n' $DEFAULT_ROSTER | tr ':' '\t')
     fi
-    # normalise: ensure every token has a :kind (default provider)
-    local out="" tok
-    for tok in $ROSTER; do
-        case "$tok" in *:*) out="$out $tok" ;; *) out="$out $tok:provider" ;; esac
-    done
-    ROSTER=$(printf '%s' "$out" | sed 's/^ *//')
+    ROSTER=$(printf '%s\n' "$recs" | mt_roster_d20_filter | awk -F'\t' 'NF==2{printf "%s%s:%s", (n++?" ":""), $1, $2}')
+    [ -n "$ROSTER" ] || echo "orchestrator: WARNING: the roster is empty after the D20 filter; no alias can be selected" >&2
 }
 _alias_kind() {  # $1 alias-name -> kind (empty if unknown)
     local tok

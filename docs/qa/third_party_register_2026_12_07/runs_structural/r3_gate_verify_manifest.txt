@@ -1,0 +1,15 @@
+UTC start: 2026-12-08T22:55:38Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: (none beyond TMPDIR)
+command: bash scripts/run_full_suite.sh --verify-manifest
+----
+MANIFEST: census file without manifest row: scripts/agent_extensions/pi-msub/msub_mutation_test.sh
+MANIFEST: census file without manifest row: scripts/gates/cm_extension_declaration_complete_mutation_test.sh
+MANIFEST: census file without manifest row: tests/security/test_no_sigpipe_grep_check.sh
+MANIFEST: census file without manifest row: tests/security/test_secret_scanner_fix_reverts.sh
+census: go/entry=5 js/entry=5 js/excluded=5 py/entry=48 py/excluded=51 py/fixture=25 py/member=38 runall/entry=13 runall/excluded=1 sh/entry=666 sh/excluded=43 sh/fixture=124 sh/member=408 total=1432
+RESULT: MANIFEST-MISMATCH (4 problem(s); nothing was run)
+----
+exit: 3
+UTC end: 2026-12-08T22:55:45Z

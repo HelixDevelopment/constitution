@@ -1,0 +1,5 @@
+kind	label	path
+licence	-	docs/qa/third_party_register_2026_12_07/upstream_licences.tsv
+licence	-	docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+patch-probe-a	1.6.4	docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+patch-probe-b	1.6.7	docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt

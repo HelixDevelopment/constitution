@@ -23,12 +23,13 @@
 - [5. Behavior specification](#5-behavior-specification)
   - [5.1 session_start flow](#51-session_start-flow)
   - [5.2 tool_call guard flow](#52-tool_call-guard-flow)
+  - [5.3 Root resolution contract](#53-root-resolution-contract)
 - [6. Error handling & triage codes](#6-error-handling-triage-codes)
 - [7. Security & trust boundary](#7-security-trust-boundary)
 - [8. Performance characteristics](#8-performance-characteristics)
 - [9. Compliance with best-practices-pi-extension](#9-compliance-with-best-practices-pi-extension)
 
-**Version:** 1.0.0 · **Schema:** `pi.extension.v1` · **Status:** active
+**Version:** 1.1.0 (unreleased, not tagged) · **Schema:** `pi.extension.v1` · **Status:** active
 
 This document is the authoritative technical specification for the `pi-constitution`
 Pi extension. It defines types, schemas, event contracts, tool definitions, and
@@ -42,7 +43,7 @@ from it alone.
 | Field | Value |
 | --- | --- |
 | Name | `pi-constitution` |
-| Version | `1.0.0` |
+| Version | `1.1.0` (unreleased, not tagged; matches `plugin.json`) |
 | Schema | `pi.extension.v1` |
 | Entry point | `pi-constitution.ts` |
 | Factory type | `ExtensionFactory = (pi: ExtensionAPI) => void \| Promise<void>` |
@@ -61,11 +62,16 @@ removed APIs.
 | `pi.on("session_start", handler)` | event | Audit Constitution binding at session start |
 | `pi.on("tool_call", handler)` | event | Peer-gate Constitution-relevant bash commands |
 | `pi.registerTool(def)` | registration | Register `pi-constitution-doctor` |
-| `pi.exec(cmd, args, opts)` | execution | Run `test -d`, `git rev-parse`, `cat` |
+| `pi.exec(cmd, args, opts)` | execution | Run `cat` to read the governance files |
 | `pi.sendMessage(msg)` | messaging | Emit audit + triage custom messages to transcript |
 | `ctx.cwd` | property | Current working directory (string, not a function) |
 | `ctx.ui.confirm(title, message, opts)` | UI | Peer-gate confirmation dialog |
 | `ctx.ui.setStatus(key, text)` | UI | Shame-compatible status line |
+
+Outside the ExtensionAPI, by design: the detection region (5.3) probes files with
+`node:fs` and runs git with `node:child_process` `execFile`, because it sets git's
+whole environment (5.3.3, "How git is asked"), which `pi.exec` cannot. Nothing in
+the extension runs `test -d`.
 
 ### Not used (deliberately)
 
@@ -218,8 +224,8 @@ registerTool({
 - `pi-constitution`
 
 **Guard logic:**
-1. `test -d <cwd>/submodules/constitution`
-2. If absent → `ctx.ui.confirm("Constitution submodule missing", ...)` with `blockedKind: "permission"`
+1. Detect the constitution state from `<root>`, resolved from `ctx.cwd` by the root resolution contract (see 5.3)
+2. If the state is `missing` (neither `self`, nor a bound `submodules/constitution`, nor a legacy `constitution/`) → `ctx.ui.confirm("Constitution submodule missing", ...)` with `blockedKind: "permission"`; any other state allows without a prompt
 3. If user declines → return `{ block: true, reason: "..." }`
 4. If user accepts or submodule present → return `undefined` (allow)
 
@@ -233,13 +239,14 @@ registerTool({
 START
   │
   ▼
-cPath = ctx.cwd + "/submodules/constitution"
+root = findDetectRoot(ctx.cwd)   # ownership-anchored walk-up, see 5.3 Root resolution contract
+state = detect(root)   # self | submodule:<path> | legacy:<path> | missing ; cPath = detection.path
   │
   ▼
-test -d cPath ──NO──► record constitution_submodule_missing ──► RETURN (partial audit)
-  │ YES
+state(root) == missing ──YES──► record constitution_submodule_missing ──► RETURN (partial audit)
+  │ NO
   ▼
-git -C cPath rev-parse HEAD ──► record submoduleHead
+git rev-parse --verify --quiet HEAD^{commit} in detection.path (5.3.3 git seam) ──► record submoduleHead
   │
   ▼
 for each file in [Constitution.md, CLAUDE.md, AGENTS.md]:
@@ -266,7 +273,7 @@ isToolCallEventType("bash", event)? ──NO──► RETURN (undefined)
 command matches constitution patterns? ──NO──► RETURN (undefined)
   │ YES
   ▼
-test -d submodules/constitution ──YES──► RETURN (undefined)
+detectConstitution(ctx.cwd) is self, or reports a bound path ──YES──► RETURN (undefined)
   │ NO
   ▼
 ctx.ui.confirm(...) ──accept──► RETURN (undefined)
@@ -276,13 +283,191 @@ ctx.ui.confirm(...) ──accept──► RETURN (undefined)
 END
 ```text
 
+### 5.3 Root resolution contract
+
+This section is the single source for how `ctx.cwd` becomes the project root that
+detection reads. The README, TROUBLESHOOTING and CHANGELOG link here and do not
+restate it. The executable form is the decision table in
+`root_resolution_table.mjs`, checked by `root_resolution.test.mjs` against an
+independent oracle (git itself, `root_resolution_oracle.mjs`) and against the
+shipped predicate. `root_resolution_differential.test.mjs` generates further
+cases (`.gitmodules` texts and filesystem layouts) and compares each one with
+git; a case where the shipped code reports a binding that git does not own is a
+failure.
+
+#### 5.3.1 Threat boundary (declared before implementation; changed only by operator decision)
+
+| Kind | Members |
+| --- | --- |
+| In scope | `ctx.cwd` as Pi 1.8.0 produces it: an absolute, normalised, existing directory (the physical `process.cwd()`, or a resumed session's header path after `path.resolve`); an absolute cwd spelled through a symlink or with `.`, `..`, `//` or a trailing `/` (resolved by realpath(3) before the walk: decision G3); an absolute cwd that does not resolve (state `missing`, item 1); any real filesystem layout under that path's ancestors; a `.git` entry of any kind (directory, file, symlink, empty, invalid, bare repository); the `.gitmodules` file of the anchor repository and the anchor's index; the environment variables `GIT_CEILING_DIRECTORIES` and `GIT_DISCOVERY_ACROSS_FILESYSTEM`; every other `GIT_*` variable (dropped before git runs) |
+| Out of scope (one defensive guard, no class table) | a non-string cwd, a relative cwd, Windows paths, a case-insensitive filesystem (a `.GIT` entry on macOS), `$HOME` as an input of the contract's own logic (git, run by it, still reads its global configuration: see the known limits), a filesystem that changes during the call, `include` directives in `.gitmodules`, symlinked entries of `GIT_CEILING_DIRECTORIES` in the anchor search (compared lexically; git compares them after resolving symlinks) |
+| Safety property | the walk never adopts a binding the anchor repository does not own, and a binding at the resolved root counts only when it is owned. A false bound is worse than a false `missing`: every disagreement with git that remains is a false `missing` |
+
+Note on a cwd spelled through a symlink (review r2 G3, decided 2026-12-08: operator
+decision relayed by the conductor, recorded as decision G3 in 5.3.4). The cwd is
+resolved with realpath(3) before the walk, so the walk, the anchor and the root are
+physical paths, as git's own discovery is after `-C` (the oracle uses `pwd -P`). The
+case `j6c` that gave a false bound on the lexical walk (cwd `A/link/x`, where
+`link -> <repository B>/sub`, `A` binds a canon and `B` binds nothing) now resolves to
+`B/sub/x` and reports `missing` at root `B`. `..` after a symlink names the parent of
+the link's target, not of the link (test `k14`, row `G3b`). Declared divergence from
+Pi: Pi's own skill walk (5.3.2) runs on `path.resolve(...)`, which does not resolve
+symlinks, so for a symlinked spelling Pi's anchor and this contract's anchor can
+differ; this contract follows the physical path. Whether `options.cwd` or a resumed
+session header can deliver a symlinked spelling to Pi stays UNCONFIRMED. Tests `j6`,
+`j6b`, `j6c`, `k13`, `k14` and `k15`, rows `SA1`, `SA2` and `G3a`..`G3d`, and the
+differential layout wrappers `cwd-link-from-outside` and `cwd-dotdot-after-link` pin
+it.
+
+Note on a filesystem that changes during the call: this covers the race of review
+r2 G7, where the binding symlink is flipped between the two `realPath` calls.
+Anyone who can flip it can also vendor a canon directly, so the race gives no
+escalation. Recorded, no action.
+
+#### 5.3.2 Ground truth: Pi 1.8.0 (read-only source facts)
+
+Paths are relative to `node_modules/@earendil-works/pi-coding-agent/dist/` of Pi 1.8.0.
+
+| Fact | Source |
+| --- | --- |
+| `ctx.cwd` is the runner cwd, which is `path.resolve(options.cwd ?? sessionManager.getCwd() ?? process.cwd())` | `core/extensions/runner.js:645-647`, `core/sdk.js:70`, `utils/paths.js:124-127` |
+| project `.agents/skills` are collected from cwd up to the nearest ancestor holding `.git` (file or directory), or to `/` when there is none; no HOME bound, no depth cap | `core/package-manager.js:293-322` |
+| `findGitRepoRoot` tests `existsSync(join(dir, ".git"))`, which follows symlinks: a `.git` directory, or a `.git` file of any content, counts; a dangling `.git` symlink does not. It does not read `GIT_CEILING_DIRECTORIES` and does not stop at a filesystem boundary | `core/package-manager.js:293-305`, read from the npm tarball `@earendil-works/pi-coding-agent-1.8.0.tgz` (integrity `sha512-0ZsEDc+/Gl/ag6TNpPGecIWfC0DGsaVJonAT/8erGfBbSBwd8y/MQHZ+27uKT6SdWRsNjORQgcOz+dBILLep5g==`) |
+| project `.pi/` resources are read at `<cwd>/.pi` only; there is no walk-up for them | `core/package-manager.js:764`, `:2192-2227` |
+
+#### 5.3.3 Contract
+
+1. A non-string or relative cwd is out of scope: it is returned unchanged with no walk and no probe, and the state is `missing` (a relative path would be resolved against the process's own cwd, which is not the session's: review r3 F6). An absolute cwd is resolved by realpath(3) (decision G3): symlinks are resolved and `.`, `..` and `//` are removed physically, so `x/link/..` is the parent of the link's target. A cwd that realpath cannot resolve (it does not exist, a dangling symlink, a symlink loop, no search permission) gives state `missing` with evidence `cwdUnresolved: true`, with no walk, no git process and no triad probe; the reported root is the lexical normalisation of the spelling (test `k13`, row `G3d`). Every directory the walk visits, the anchor and the root are prefixes of the physical cwd, so they are physical paths too.
+2. A directory holds a `.git` entry when `<dir>/.git` exists with symlinks followed, as Pi's `existsSync` tests it (5.3.2): a `.git` directory or a `.git` file of any content counts, a dangling `.git` symlink does not. The nearest holder of a path is its nearest ancestor-or-self holding a `.git` entry. A directory listed in `GIT_CEILING_DIRECTORIES` that is a proper ancestor of the start is never examined and ends the search, as in git. The anchor `G` is the nearest holder of the physical cwd: it is Pi's anchor rule (found without running git) applied to the physical path. With no `G` there is no walk: the root is the cwd.
+3. From the cwd up to `G` inclusive, the first directory `P` that owns a binding is the root. `P` owns a binding when `P/submodules/constitution` or `P/constitution` holds the full canonical triad (three regular files) and that binding is owned in the sense of item 5. A directory named exactly `submodules` is never a legacy binder: `X/submodules/constitution` is the submodule-layout binding of `X` (a `submodules/submodules/constitution` binding of a directory named `submodules` still counts). Directories above `G` are never considered.
+4. If nothing owns a binding, the root is `G` (DEFAULT, adjustable: decision D3).
+5. Ownership is ASKED of git about the binding's physical path `R` (symlinks resolved), never derived from its spelling or from `.git` entries. An unresolvable `R` is not owned.
+   - With an anchor, two hand rules come first (they are git's own rules, which git does not report): `R` lies strictly below `G` (a physical path, item 1), and no path segment between them is named `.git` (git never treats the inside of a `.git` directory as work-tree content). Then git, run in `G`, must answer with a repository whose work-tree root is `G` (its git directory is `Hg`), and git, run in `R`, must answer with a repository `X`. The binding is owned in exactly two cases:
+     - vendored: `X`'s work-tree root is `G` and `X`'s git directory is `Hg` (the same root with another git directory is a repository whose `core.worktree` points at the anchor: not owned, row `CW`; rows `CW2` and `CW3` hold no gitlink at its path, so only the git directory tells it apart), and the anchor's index holds no gitlink at the path of `R` relative to `G` or at any directory between `G` and `R`. git treats a path at or below a gitlink as a submodule slot ("is in submodule") whether or not the submodule is checked out; with nothing checked out there, git run in `R` still names `G`, so the index is asked too (review r5 NEW-C: rows `SLOT1`..`SLOT7`, and `ABS1`, `ABS2` for an anchor whose git directory sets `core.worktree`). Only an exact path counts as a slot: a gitlink below the binding is not one (rows `SLOT7`, `TAB3`). An index git cannot read counts as a slot (fail toward `missing`: test `k18`);
+     - submodule: `X`'s work-tree root is `R` itself; git, run in the parent directory of `R`, names `G` with `Hg` (no repository lies between the binding and the anchor; a repository in the parent whose `core.worktree` points at the anchor names `G` with another git directory: not owned, row `CWP`); the anchor's index holds a gitlink (mode `160000`) at the path of `R` relative to `G` (row `F8`; an index entry of any other mode at that path is not a gitlink, rows `GLM1` and `GLM2`; only the mode field makes a gitlink, row `GLM3`; an entry's path is everything after its first tab and is compared exactly, so a gitlink at `constitution/x<TAB>constitution` is no gitlink at `constitution`: review r5 NEW-B, rows `TAB1`, `TAB2`); and git's submodule configuration, read from `G/.gitmodules` as described below, maps exactly that path (a mapped prefix, a mapped parent directory or the path in another case maps nothing: rows `PFX1`, `PFX2`, `CASE1`).
+   - Anything else is not owned: another repository holds the binding (a nested clone, a clone reached through a symlink, an embedded bare repository, a binding vendored inside a registered submodule: decision D9; the parent asked is the parent of the physical `R`, so a binding symlinked into a nested repository is not owned: row `PHY1`), git answers "no repository" or refuses, git cannot be started, the binding lies outside the work tree or inside a `.git` directory, or its registration is absent, unreadable or rejected. Registration alone never makes a binding owned.
+   - With no anchor there is no work tree: the binding is owned only when `R` lies strictly below its binder directory (a prefix of the physical cwd, item 1) and git, run in `R`, answers "no repository".
+6. git, run in the physical cwd, must not refuse it. When it refuses (a bare repository between the cwd and the anchor, a cwd inside a `.git` directory, a repository git distrusts, an invalid gitfile on the way, a cwd that is a regular file: test `k13`), the state is `missing` with evidence `cwdRefused: true`, whatever the walk found: the walk passes a directory with no `.git` entry, so the anchor survives while git gives the cwd no work tree at all. A "no repository" answer (an anchor git skips: divergence `pi-anchor-not-git-anchor`) and an unavailable git do not change the result here. A cwd that does not exist is handled by item 1 before git runs.
+7. At the root, a binding is reported only when it is owned in the sense of item 5. `self` needs the root triad, a canonical corpus (the root holds `constitution_index.yaml`, or its `Constitution.md` has at least 500 lines holding `§11.4.`: test `k19`), no binding triad at the root, and a git root: git, run in the root, answers with a repository whose work-tree root is the root's physical path. "No repository" (an empty or invalid `.git` git skips) and a refusal (dubious ownership, an invalid gitfile) are not a git root, whatever `.git` entry sits there. Only when git cannot be started does a `.git` entry at the root (item 2) stand in for it.
+
+How git is asked (the git seam of the detection region). Every git process runs as
+`git -c safe.bareRepository=explicit -c core.fsmonitor=false -C <dir> ...`: a bare
+repository planted inside a work tree is never used (review r3 F1), and `git ls-files`
+cannot run a hook command the repository's configuration names. Its environment
+keeps `GIT_CEILING_DIRECTORIES` and `GIT_DISCOVERY_ACROSS_FILESYSTEM` and drops every
+other `GIT_*` variable (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_CONFIG_*` and the rest would
+redirect discovery: review r2 G8), drops `LANGUAGE`, sets `LC_ALL=C`, and sets
+`GIT_NO_LAZY_FETCH=1`: in a partial clone, git would otherwise fetch a missing object
+(the HEAD commit, or a tree it needs to expand a sparse index for `ls-files`) from the
+promisor remote, and that fetch runs the command the repository's configuration names
+(`remote.<name>.uploadpack`; review r5 NEW-A, tests `k16` and `k17`). The answer
+of `git rev-parse --show-toplevel --absolute-git-dir` is read as a closed set:
+
+| Answer | Meaning |
+| --- | --- |
+| git cannot be started | unavailable |
+| non-zero exit with `not a git repository (or any` on stderr | no repository |
+| any other non-zero exit, or an output that is not exactly two non-empty lines | refused (an invalid or dangling gitfile, a bare repository, dubious ownership, a `.git` directory itself, an unreadable answer) |
+| two non-empty lines | a repository: its physical work-tree root and its absolute git directory |
+
+The bound HEAD of the audit (5.1) is asked through the same seam
+(`rev-parse --verify --quiet HEAD^{commit}`), so a planted bare repository or an
+exported `GIT_DIR` cannot forge it; only one full object name is accepted.
+
+`.gitmodules` registration is read by a port of git 2.53.0's own code: its config
+grammar (`config.c`) and its submodule configuration (`submodule-config.c`).
+`root_resolution_differential.test.mjs` compares the port case by case with git:
+corpus A1 compares the parsed `submodule.*.path` values with
+`git config -f <file> --null --get-regexp '^submodule\..*\.path$'`, and corpus A2
+compares the mapped paths with git's own submodule code (`oracleMapped`, which asks
+`git submodule--helper`). The grammar:
+
+- A UTF-8 BOM is skipped, CRLF reads as LF, and whitespace is space, tab, LF and CR only (`\v` and `\f` are part of a value: rows `VT`, `FF`).
+- A section is `[name]` (letters, digits, `-` and `.`, lowercased; the deprecated dotted form `[submodule.name]` is read as git reads it) or `[name "sub"]` with the `]` right after the closing quote. An underscore anywhere in a section name is a syntax error (row `US`).
+- A key starts with a letter and holds letters, digits and `-`.
+- A value mixes double-quoted and unquoted parts, which concatenate. The only escapes are `\n`, `\t`, `\b`, `\\`, `\"` and backslash-newline (a continuation line). `#` or `;` outside quotes starts a comment. Leading and trailing whitespace is dropped and inner whitespace is kept verbatim.
+- Keys and values are cut at the first NUL, as git hands them on as C strings (rows `N3`, `N3t`, `N3b`).
+- Any syntax error anywhere in the file makes git reject the whole file, and then nothing is registered.
+- An absent or unreadable `.gitmodules` means "not registered" (fail toward `missing`). `include` directives are not followed (git does not follow them for `.gitmodules`).
+
+The submodule semantics (measured against git 2.53.0, rows in `root_resolution_table.mjs`):
+
+- The name is the text between `submodule.` and the last `.` of the key. An empty name, or a name with a `..` component (split at `/` or `\`), is ignored (rows `F9a`..`F9e`).
+- A path value is compared exactly with the binding's path relative to the anchor: `./constitution` and `constitution/` map nothing (row `DOT`; corpus A2). A path starting with `-` is ignored and does not undo an earlier path (row `DASH`).
+- The last path of a name wins; when a name moves, its earlier path is removed from the map even when another name took that path over in between, as git's path cache does (rows `LW1`, `LW2`, `QK1`, `QK2`).
+- A valueless `path`, `url`, `branch` or `ignore`, an `update` other than `none`, `checkout`, `rebase` or `merge` (case-sensitive), or a `shallow` or `fetchRecurseSubmodules` value git cannot parse, fails git's whole read: nothing is registered (rows `DIE1`..`DIE5`). An unknown `ignore` value is only a warning (row `IGN`).
+- A text holding U+FFFD is not read at all (nothing registered): Node decodes an invalid UTF-8 byte to U+FFFD, so the decoded path could name another directory than the bytes git compares.
+
+Declared safe divergences from git. Each gives only a false `missing`; the
+differential test fails a case outside these classes, and it fails any case where
+the shipped code reports a binding (or a mapped path) git does not.
+
+| Class | What differs | Direction |
+| --- | --- | --- |
+| `pi-anchor-not-git-anchor` | the anchor is Pi's (item 2: the nearest `.git` entry of any content). Where that entry is one git skips (an empty or HEAD-less `.git` directory, a `.git` symlink to a non-repository), git, run in the anchor, names another work-tree root, so nothing below Pi's anchor is owned | false `missing` only (rows `N2d`, `N2e`) |
+| `no-anchor-containment` | with no anchor git sees no work tree and says nothing about ownership; the contract owns a binding only when it lies inside its binder directory | false `missing` only (row `R76` shows the owned case) |
+| `gitmodules-not-in-work-tree` | git reads `.gitmodules` from the index or `HEAD` when the work-tree file is absent; the contract reads the work-tree file only | false `missing` only (row `IDX`) |
+| `stricter-accepted-values` | the port accepts fewer `shallow` / `fetchRecurseSubmodules` spellings than git (plain decimals of up to nine digits and the boolean words only; no hex, octal, sign or `k`/`m`/`g` unit); a file using one registers nothing | false `missing` only (corpus A2) |
+
+The class `empty-git-dir-is-a-holder` of round 3 is withdrawn: it claimed a false
+`missing` only, and review r3 F2 refuted that (an empty `.git` at the anchor made a
+`.gitmodules` git never reads register a clone). Row `R84` now pins the git answer: an
+empty `.git` at a vendored binding is no repository, the binding is the anchor's work
+tree, and it is owned. The three divergences of review r2 G6 agree with git (rows
+`R67`, `R69`, `R85`).
+
+Known limits (stated, not fixed):
+
+- Measured against git 2.53.0 only. Other git versions are UNCONFIRMED, in particular older ones that collapse inner whitespace of an unquoted value (review r3 F7).
+- git reads its system and global configuration (`$HOME/.gitconfig`, `$XDG_CONFIG_HOME/git/config`), so a user setting can change its answers, for example `safe.directory` for a repository git would otherwise distrust. The two settings that matter for safety are pinned on the command line (`safe.bareRepository`, `core.fsmonitor`); the tests pin HOME to an empty sandbox. The contract then agrees with the git the user configured.
+- The A2 oracle asks `git submodule--helper`, an internal interface of git that may change between versions.
+- Corpus B of the differential test samples layouts with a seeded generator; it is not exhaustive.
+- A `.gitmodules` file that legitimately holds U+FFFD registers nothing (the price of the invalid-UTF-8 guard).
+- A canon copy inside a repository git distrusts (dubious ownership) is not `self` (row `DUB2`): a false `missing` for the canon itself.
+- A bind mount inside the work tree is followed like any directory by the anchor search (as Pi's walk does); git's discovery can stop at a filesystem boundary. This could not be measured on the authoring host (user namespaces are refused) and is UNCONFIRMED (review r2 G11).
+- When git cannot be started, nothing below an anchor is owned and every binding reads `missing` (fail toward `missing`).
+- `GIT_NO_LAZY_FETCH` is honoured by git 2.44 and later. An older git ignores it, and a missing object in a partial clone can then run the promisor remote's configured command (measured on 2.53.0 only).
+- An anchor index git cannot read (for example a corrupt index file) makes every vendored binding read `missing` (fail toward `missing`: test `k18`). Before review r5 the vendored case did not read the index.
+
+#### 5.3.4 Decisions (DEFAULT, adjustable; an operator decision may change any of them)
+
+| Id | Default | Reason |
+| --- | --- | --- |
+| D2 | a directory holding its own triad inside a binding repository does not stop the walk | consuming projects carry their own root triad (canon §11.4.35) |
+| D3 | when nothing owns a binding, the reported root is the git anchor, not the cwd | matches git and Pi |
+| D4 | a cwd inside an initialised hub-engine submodule resolves to that submodule (`missing`); no superproject hop | owed as a separate tracked item, UNCONFIRMED |
+| D5 | a non-git project with a binding, cwd in a subdirectory, reports `missing` | Pi has no project notion without git either |
+| D7 | `GIT_CEILING_DIRECTORIES` is honoured | same semantics as git; gives tests a real boundary instead of HOME |
+| D8 | an unowned binding at the anchor itself (for example a clone with its own `.git` at `submodules/constitution` that is not in `.gitmodules`) reports `missing` | follows the safety property; this is a behaviour change from 1.0.0 |
+| D9 | a binding vendored inside a nested repository, including a registered submodule of the anchor (for example `G/submodules` registered, holding a vendored `constitution/`), is not owned by the anchor: ownership is not followed through another repository | the safe side (`missing`); git, run in the binding, names the nested repository. Kept by operator decision 2026-12-08 (§11.4.66, relayed by the conductor). Pinned by row R64 and mutant H2'. The same holds when the registered holder is not checked out (an uninitialised slot: rows `SLOT5`, `SLOT6`, review r5 NEW-C) |
+| G3 | the cwd is resolved by realpath(3) before the walk (a symlinked cwd is followed to its physical path); a cwd realpath cannot resolve reports `missing` with evidence `cwdUnresolved` | operator decision 2026-12-08 (§11.4.66, relayed by the conductor); review r2 G3. Declared divergence from Pi's lexical `path.resolve` (5.3.1 note). Pinned by tests `j6`, `j6b`, `j6c`, `k13`, `k14`, `k15`, rows `SA1`, `SA2`, `G3a`..`G3d` and mutants G3-LEX, G3-FALLBACK-LEX, G3-NORM-FIRST, G3-UNRES-OFF, G3-ADAPTER, O17' |
+
+Decision record, structural round 4 (review r3, §11.4.276(E)(1)). Review r3 named one
+class: "the code's idea of which repository holds a path, and of what that
+repository registers, differs from git's facts". Its members (a bare repository that
+forges HEAD, an empty or invalid `.git`, a NUL in a name, a registration with no
+gitlink, `..` names, a symlinked anchor, `core.worktree`, dubious ownership, exported
+`GIT_DIR`/`GIT_WORK_TREE`, and the measured `submodule-config.c` rules) all came from
+re-deriving git's answer by scanning `.git` entries and matching `.gitmodules` lines.
+Round 4 REPLACES that derivation rather than adding a rule per member: ownership is
+asked of git through one seam (item 5, "How git is asked"), a cwd git refuses gives
+`missing` (item 6), the `self` check reads git's three answers apart (item 7), and
+registration is a port of `submodule-config.c` checked against git by corpus A2. What
+stays derived by hand is stated: Pi's anchor (item 2, kept for Pi parity; where git
+disagrees the divergence `pi-anchor-not-git-anchor` is a false `missing`), the two
+hand rules of item 5, and the work-tree-only `.gitmodules` read. Every remaining
+disagreement with git is a false `missing`.
+
+Known limit: a vendored `constitution/` copy that is not really a binding (for
+example a documentation snapshot) inside a repository still counts as owned.
+
 ---
 
 ## 6. Error handling & triage codes
 
 | Code | When raised | Message template | Next command |
 | --- | --- | --- | --- |
-| `constitution_submodule_missing` | `test -d submodules/constitution` fails | "Constitution submodule not found at {path}. Run: git submodule update --init submodules/constitution" | `pi-constitution-doctor` |
+| `constitution_submodule_missing` | detection (5.3) reports `missing` | "Constitution submodule not found at {path}. Run: git submodule update --init submodules/constitution" | `pi-constitution-doctor` |
 | `constitution_governance_file_missing` | `cat <file>` fails in submodule | "Governance file missing: {path}" | `pi-constitution-doctor` |
 | `constitution_mandate_section_missing` | Section not found in any governance file | "Mandate section {section} not found in any governance file" | `pi-constitution-doctor` |
 | `constitution_pointer_stale` | (reserved) submodule HEAD != parent pointer | "Constitution submodule pointer is stale; bump to upstream tip" | `git submodule update --remote submodules/constitution` |
@@ -305,11 +490,11 @@ All errors are reported as `pi-constitution.triage` custom messages with `detail
 
 | Operation | Cost | Frequency |
 | --- | --- | --- |
-| `test -d submodules/constitution` | ~1ms | Every session start |
-| `git rev-parse HEAD` | ~5ms | Every session start |
-| `cat` ×3 governance files | ~10ms | Every session start |
-| Section scan (4 sections × 3 files) | ~1ms | Every session start |
-| Total session_start overhead | ~20ms | Every session start |
+| root resolution and detection (5.3): one realpath(3) of the cwd, file probes plus several `git` processes (`rev-parse` per candidate binding and at the cwd, `ls-files` for a submodule binding) | not measured | Every session start, every guarded bash command, every doctor run |
+| `git rev-parse --verify --quiet HEAD^{commit}` | not measured | Every session start |
+| `cat` ×3 governance files | ~10ms (1.0.0 figure, not re-measured) | Every session start |
+| Section scan (4 sections × 3 files) | ~1ms (1.0.0 figure, not re-measured) | Every session start |
+| Total session_start overhead | not measured (the figures of 1.0.0 predate the git-based detection) | Every session start |
 
 ---
 

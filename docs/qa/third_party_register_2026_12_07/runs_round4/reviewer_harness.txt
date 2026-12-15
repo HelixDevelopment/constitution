@@ -1,0 +1,67 @@
+# Round-3 reviewer harness (r3_mutants.py), re-run in round 4 on 2026-12-08 against the round-4 worktree with the
+# vehicle anchor (commit 4a941797). KEEP was extended by docs/scripts, docs/qa/land_vehicle_r5_2026_11_13 (newly
+# cited by prose) and Constitution.md + scripts/full_suite (so Part C, the row cases, can run). Scratch paths are
+# shown as <scratch>. Survivors, documented as limits: N3 (online probe only), N10 and N13 (manifest/DB diff review).
+# D11 is STALE: its needle was the TP-05 glob, which the register replaced by six explicit files in round 4.
+CONTROL golden mini-repo: exit=3 VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 0 failed checks; upstream reachability NOT checked; a cited file outside every SHA256SUMS can be rewritten together with its manifest line, see Limits)
+D1 swapped TP-01/TP-02 items                             CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | TP-01 item CON-2003 is bound to TP-02
+D2 wrong item (CON-2011) for TP-01                       CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-01 item CON-2011 names no register row (its description has no 'Register row: TP-01 in do
+D3 TP-03 surface differs from DB                         CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-03 Reproduction cell 'reproduced-live (surface live-target)' == database 'reproduced-live
+D4 tamper cited tools/ file                              CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh sha256 differs from d
+D5 tamper evidence + drop its SUMS line                  CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt is not listed by docs/qa/t
+D6 TSV fork-pin row vs Fork pins 0                       CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 1 TSV rows, 1 failed checks) | register declares 0 fork pins, the TSV has 1
+D7 delete TP-09 row                                      CAUGHT   exit=1 VERDICT: FAIL (8 register rows, 0 TSV rows, 2 failed checks) | TP-09 is missing from the register although CON-2010 is bound to it
+D8 line range moved                                      CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | docs/findings/kimi-quota-exhausted-not-region.md:1-2 has no citation manifest entry
+D9 fabricated licence                                    CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-03 licence 'GPL-3.0' == licence source 'Apache-2.0' for ory/lumen
+D10 inverted line range                                  CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | TP-03 evidence docs/jev/troubleshooting.md:217-198 UNRESOLVED: line range has its start afte
+D11 glob matching nothing                                STALE (needle not found in <scratch>/rv/tmp/r3mut_2sm8wf2u/d_D11/docs/third_party/upstream_fork_register.md: 'scripts/codegraph/runner_patches/*.py')
+D12 '..' path                                            CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-05 evidence docs/qa/zz_fab/../third_party_register_2026_12_07/fork_codegraph_compare.txt 
+N1 manifest hash one digit changed                       CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt sha256 differs from the citat
+N2 extra uncited manifest entry                          CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | citation manifest: docs/qa/third_party_register_2026_12_07/fork_codegraph.json is listed mor
+N3 consistent fork pin + TSV row, fabricated fork URL    SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 1 TSV rows, 0 failed
+N3b as N3, TSV upstream_url != register upstream         CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 1 TSV rows, 1 failed checks) | TSV row 1 upstream_url 'https://github.com/zz-fab/not-codegraph' == register row upstream 'h
+N4 DB binding names wrong TP                             CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | TP-01 item CON-2002 is bound to TP-02
+N5 Fork pins 1, TSV empty                                CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | register declares 1 fork pins, the TSV has 0
+N5b Fork pins '00'                                       CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | register 'Fork pins' '00' is written in ASCII digits without leading zeros
+N6a tamper SUMS-covered file + regen manifest            CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 differs from docs/q
+N6b tamper + drop SUMS line + regen manifest             CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt is not listed by docs/qa/t
+N6c tamper + SUMS line in './name' form + regen          CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 differs from docs/q
+N7 licence source glob matches nothing                   CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | licence source docs/qa/third_party_register_2026_12_07/zz_fab*.txt UNRESOLVED: glob matches 
+N8 licence source dropped                                CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-09 no licence source names MoonshotAI/kimi-code
+N8b planted licence source + cell + regen                CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | licence sources disagree on ory/lumen: 'Apache-2.0' vs 'GPL-3.0'
+N9 'Apache-2.0 OR GPL-3.0' cell                          CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-03 licence 'Apache-2.0 OR GPL-3.0' == licence source 'Apache-2.0' for ory/lumen
+N10 tamper uncovered cited file + regen manifest         SURVIVES exit=3 VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 0 failed
+N11 fabricated .log evidence token                       CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-03 evidence docs/qa/third_party_register_2026_12_07/zz_fabricated_run.log UNRESOLVED: not
+N11b fabricated .csv evidence token                      CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-03 evidence docs/qa/third_party_register_2026_12_07/zz_fabricated_runs.csv UNRESOLVED: no
+N12 fabricated name extending a real file (.txt.round4)  CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | TP-03 evidence docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt.round
+N13 delete row + unbind item + regen manifest            SURVIVES exit=3 VERDICT: PASS-OFFLINE (8 register rows, 0 TSV rows, 0 failed
+N14 tamper prose-cited tools/probe_patches.py            CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | docs/qa/third_party_register_2026_12_07/tools/probe_patches.py sha256 differs from docs/qa/t
+N15 second fabricated upstream in a row                  CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-01 no licence source names zz-fab/zz-fabricated
+N16 DB binding path with trailing '.'                    CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 1 failed checks) | TP-01 item CON-2002 names no register row (its description has no 'Register row: TP-01 in do
+N17 manifest key './' spelled                            CAUGHT   exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 2 failed checks) | docs/findings/msub-identity-defect.md has no citation manifest entry
+K1 binding path compare disabled                         CAUGHT   K1 a binding to another register is not a binding to this one
+K2 completeness one-item-per-TP disabled                 CAUGHT   K2 two items bound to one row
+K3 surface dropped from want_r                           CAUGHT   golden fixture passes offline (3, never 0); golden: path control ran; golden: anchor control ran; anchor absen
+K4 NOASSERTION classified as Apache-2.0 always           CAUGHT   K4 NOASSERTION classified from the LICENSE text (MIT, not Apache-2.0); K4b NOASSERTION with an unrecognised LI
+K5 licence-source disagreement ignored                   CAUGHT   K5 two licence sources disagree
+K6 range hash off by one                                 CAUGHT   golden fixture passes offline (3, never 0); golden: path control ran; golden: anchor control ran; anchor absen
+K7 range end may exceed file by one                      CAUGHT   K7 a range ending one line past the end
+K8 untracked manifest accepted                           CAUGHT   K8 an untracked citation manifest
+K9 TSV evidence sha ignored                              CAUGHT   TSV evidence sha256 wrong
+K10 line 0 accepted                                      CAUGHT   K10 a range starting at line 0
+K11 malformed manifest line accepted                     CAUGHT   K11 a malformed manifest line
+K12 duplicate TSV field line accepted                    CAUGHT   K12 a duplicate TSV field line
+K13 single-member vocabulary accepted                    CAUGHT   K13 a one-member anchor vocabulary gives BLIND; K13b a duplicated anchor vocabulary member gives BLIND
+K14 Item cell multi-id accepted                          CAUGHT   a row naming two items
+K15 TSV evidence must be one whole file: glob accepted   CAUGHT   K15 a TSV evidence glob matching many files
+K16 licence row without upstream accepted                CAUGHT   K16 a row whose upstream is not on github.com
+K17 Fork pins missing accepted                           CAUGHT   register does not declare its fork-pin count
+K18 Licence sources missing accepted                     CAUGHT   K18 register does not declare its licence sources
+K19 licence source may be a line range                   CAUGHT   K19 a licence source given as a line range
+K20 ancestor walk stops at the file's own dir            CAUGHT   golden fixture passes offline (3, never 0); golden: path control ran; golden: anchor control ran; evidence dif
+K21 tracked-but-missing file accepted                    CAUGHT   K21 a tracked file missing from the work tree
+K22 DB item missing accepted                             CAUGHT   reviewer mutant: fabricated row (item)
+ROW anchor present (PASS-OFFLINE)                        row_exit=0 judge=('PASS', '', 'summary', {'p': 1, 'f': 0}) | ?
+ROW anchor absent (main's Constitution.md)               row_exit=77 judge=('SKIP', 'artifact_not_yet_built', 'exit-code', None) | ?
+ROW anchor present but clause (F) unparseable            row_exit=1 judge=('FAIL', 'rc_1', 'exit-code', None) | ?
+rc=0

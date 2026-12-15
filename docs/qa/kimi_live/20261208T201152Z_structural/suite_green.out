@@ -1,0 +1,8 @@
+== tier A (outer sandbox: no network, account home = trap)
+Ran 114 tests in 0.130s
+OK (skipped=6)
+   trap invocations other than the needle: 0
+== tier B (real bwrap, FAKE kimi only)
+Ran 6 tests in 2.467s
+OK
+RESULT rc=0

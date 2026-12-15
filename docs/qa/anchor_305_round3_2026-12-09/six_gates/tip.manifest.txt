@@ -1,0 +1,7 @@
+MANIFEST: census file without manifest row: scripts/agent_extensions/pi-msub/msub_mutation_test.sh
+MANIFEST: census file without manifest row: scripts/gates/cm_extension_declaration_complete_mutation_test.sh
+MANIFEST: census file without manifest row: tests/security/test_no_sigpipe_grep_check.sh
+MANIFEST: census file without manifest row: tests/security/test_secret_scanner_fix_reverts.sh
+MANIFEST: docs/guides/full_suite_runner_guide.md: census block is stale (run --sync-guide)
+census: go/entry=5 js/entry=5 js/excluded=5 py/entry=44 py/excluded=51 py/fixture=24 py/member=37 runall/entry=13 runall/excluded=1 sh/entry=668 sh/excluded=43 sh/fixture=124 sh/member=408 total=1428
+RESULT: MANIFEST-MISMATCH (5 problem(s); nothing was run)

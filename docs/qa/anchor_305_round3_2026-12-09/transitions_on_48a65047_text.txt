@@ -1,0 +1,4 @@
+❌ TEXT: row T15 quotes words that are not in the canonical block: «`upstream-pr-prepared` or `upstream-pr-open` becomes `blocked-cla` when the upstream is found to req»
+❌ TEXT: row T16 quotes words that are not in the canonical block: «`upstream-pr-prepared` or `upstream-pr-open` becomes `blocked-cla` when the upstream is found to req»
+❌ TEXT: row D3b quotes words that are not in the canonical block: «Decision (3) is taken for the dependency, never for one row: every register row of that dependency t»
+❌ UPSTREAM-FORK-TRANSITIONS: 3 failure(s); 58 of 61 table rows in force

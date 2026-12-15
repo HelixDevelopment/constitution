@@ -1,0 +1,11 @@
+2026-12-07T21:31:22Z
+ory/lumen open_prs=19
+ory/lumen closed_prs_control=100 (first page only, control: must be >0)
+ory/lumen main=f60f9ecee417 date=2026-08-11T16:14:17Z
+ory/lumen latest_release=v0.0.42 2026-08-11T16:14:36Z
+ory/lumen #189 state=open comments=0 created=2026-10-08T11:16:57Z title=Is this project still maintained?
+ory/lumen #136 state=open comments=0 created=2026-04-24T13:25:39Z title=Lumen MCP does not connect
+ory/lumen #125 state=closed comments=0 created=2026-04-12T22:28:17Z title=Plugin MCP server fails on first install — stdio exits before SessionStart hook downloads binary
+ory/lumen issue_search_EOF=2 issue_search_server_is_closing=0 control_search_stdio=52
+#148 pr=true state=open created=2026-05-05T11:39:45Z title=fix(scripts): resolve release artifacts from fork
+#159 pr=true state=closed created=2026-05-10T13:39:04Z title=fix(scripts): split cross-OS launcher into POSIX + Windows files

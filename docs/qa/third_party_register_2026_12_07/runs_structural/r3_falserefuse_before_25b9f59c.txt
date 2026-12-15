@@ -1,0 +1,44 @@
+UTC start: 2026-12-08T21:55:52Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: SOURCE_REPO=<reviewer-tip-copy> (files equal to 25b9f59c, sha256 prefixes checked) CHECKER_UNDER_TEST=<reviewer-tip-copy>/scripts/upstream_forks/check_upstream_fork_register.py
+command: python3 -I -B <reviewer-harness>/r2_falserefuse.py <reviewer-tip-copy>/scripts/upstream_forks/tests/test_check_upstream_fork_register.py <tmp>/r3/fr_before2
+----
+CAUGHT    F01 abbreviation 'e.g.' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word 'e.g' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F02 abbreviation 'i.e.' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word 'i.e' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F03 'and/or' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word 'and/or' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F04 thousands separator '1,231' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word '1,231' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F05 product name 'Node.js' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word 'Node.js' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F06 pre-release version 'v1.6.7-rc1' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word 'v1.6.7-rc1' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F07 clock time '12:30' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word '12:30' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F08 possessive of a version 'v1.6.7's' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word "v1.6.7's" is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F09 'C++' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word 'C++' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F10 multiplier '3.5x' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word '3.5x' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+SURVIVES  F11 em-dash free 'a -- b' exit=3
+SURVIVES  F12 possessive id 'CON-2002's' exit=3
+CAUGHT    F13 fraction '1/2' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word '1/2' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F14 product 'ASP.NET' exit=1   <-- want SURVIVES
+            | FAIL    line 118: word 'ASP.NET' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must resolve)
+CAUGHT    F15 'e.g.' inside a code span exit=1   <-- want SURVIVES
+            | FAIL    line 118: e.g. is not a tracked path, a known repository or a declared external name
+CAUGHT    F16 'HTTP/2' inside a code span exit=1   <-- want SURVIVES
+            | FAIL    line 118: HTTP/2 is not a tracked path, a known repository or a declared external name
+SURVIVES  F17 'TCP 1' (T, C, P) exit=3
+SURVIVES  F18 'step 3' after 'top' exit=3
+CAUGHT    F19 'TP' as a code term in a span `tp.x1` declared exit=1   <-- want SURVIVES
+            | FAIL    line 118: TP token 'tp1` ' is not exactly TP-<digits> naming a row of candidates.tsv
+TOTALS CAUGHT=15 SETUP-ERROR=0 SURVIVES=4
+----
+exit: 0
+UTC end: 2026-12-08T21:56:07Z

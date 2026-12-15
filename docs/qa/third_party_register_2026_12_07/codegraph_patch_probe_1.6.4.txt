@@ -1,0 +1,7 @@
+package_version=1.6.4 src_files=1641
+fkidx1    APPLIES     anchors=3 lib/dist/db/index.js:static BULK_EDGE_INDEX_NAMES = [...];lib/dist/db/index.js:static BULK_PARSE_INDEX_NAMES = [...];lib/dist/db/index.js:static BULK_REF_INDEX_NAMES = [...]
+lockfix1  NOT-NEEDED  utils.js FileLock no longer has an age-based stale override (STALE_TIMEOUT_MS gone, PID liveness still checked)
+datafrag1 APPLIES     anchors=3 lib/dist/extraction/index.js:file-limits require (shape C);lib/dist/extraction/index.js:bulk loop: await feed(...);lib/dist/extraction/index.js:indexFileWithContent: extractFromSource(...)
+resolve1  APPLIES     anchors=4 lib/dist/resolution/index.js:createContext getAllFiles -> getAllFilePaths();lib/dist/resolution/index.js:clearCaches knownFiles/cachesWarmed reset;lib/dist/resolution/frameworks/vue.js:vue resolveComp
+resolve2  APPLIES     anchors=1 lib/dist/resolution/frameworks/swift-objc.js:buildObjcMap getNodesByKind('method').filter(objc)
+mcpro1    APPLIES     anchors=11 lib/dist/db/index.js:DatabaseConnection.open -> read-only, no migrate/heal;lib/dist/db/index.js:DatabaseConnection.initialize -> throw;lib/dist/utils.js:FileLock.acquire -> throw (no stale-lock unlink

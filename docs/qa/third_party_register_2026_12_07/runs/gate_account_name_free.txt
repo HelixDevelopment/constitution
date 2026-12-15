@@ -1,0 +1,6 @@
+2026-12-08T05:50:10Z
+command: bash scripts/gates/cm_pr_delivery_account_name_free.sh --changed-since bdc162a4
+NOTE  keys not in the known list (not read, not refused): review_fanout_min review_substrate approval_mode pr_approvers mergeable_poll_budget_s preflight_max_age_minutes delivery_journal_dir skip_reason_allowlist required_checks_assume_run parity_before_retire pr_provider
+NOTE  scanned as its SQLite text cells: docs/workable_items.db
+CM-PR-DELIVERY-ACCOUNT-NAME-FREE: BLIND — 9 corpus file(s) hold a NUL byte, so grep would read them as binary and scan nothing in them: README.pdf docs/Fixed.docx docs/Fixed.pdf 
+exit=2

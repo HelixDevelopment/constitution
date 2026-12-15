@@ -1,0 +1,7 @@
+package_version=1.6.7 src_files=1479
+fkidx1    REFUSE      FK child object_members.owner has NO index candidate in schema.sql — cannot serve it
+lockfix1  NOT-NEEDED  utils.js FileLock no longer has an age-based stale override (STALE_TIMEOUT_MS gone, PID liveness still checked)
+datafrag1 APPLIES     anchors=3 lib/dist/extraction/index.js:file-limits require (shape C);lib/dist/extraction/index.js:bulk loop: await feed(...);lib/dist/extraction/index.js:indexFileWithContent: extractFromSource(...)
+resolve1  APPLIES     anchors=4 lib/dist/resolution/index.js:createContext getAllFiles -> getAllFilePaths();lib/dist/resolution/index.js:clearCaches knownFiles/cachesWarmed reset;lib/dist/resolution/frameworks/vue.js:vue resolveComp
+resolve2  REFUSE      resolve2: resolution context lacks the expected iterateNodesByKind member (index.js shape changed) — re-derive the patch
+mcpro1    APPLIES     anchors=11 lib/dist/db/index.js:DatabaseConnection.open -> read-only, no migrate/heal;lib/dist/db/index.js:DatabaseConnection.initialize -> throw;lib/dist/utils.js:FileLock.acquire -> throw (no stale-lock unlink

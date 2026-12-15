@@ -1,0 +1,17 @@
+NEEDLE: vocabularies parsed from <worktree>/Constitution.md match the r3 encoding (11 lifecycle, 9 contribution, 3 channel); fabricated state absent
+ruleset r3 (dropped rule: never-opened-retire): 330 cells = 36 live + 84 terminal + 210 scoped-out; 15 live cell(s) FAIL
+  FAIL blocked-cla            none              fork-pull-request  TRAP at ('blocked-cla', 'none', 'fork-pull-request', 'different', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is different
+  FAIL blocked-cla            none              mailing-list-patch TRAP at ('blocked-cla', 'none', 'mailing-list-patch', 'different', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is different
+  FAIL blocked-cla            none              review-ref         TRAP at ('blocked-cla', 'none', 'review-ref', 'different', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is different
+  FAIL fork-pinned            none              fork-pull-request  TRAP at ('upstream-pr-prepared', 'none', 'fork-pull-request', 'different', False, False)
+  FAIL fork-pinned            none              mailing-list-patch TRAP at ('upstream-pr-prepared', 'none', 'mailing-list-patch', 'different', False, False)
+  FAIL fork-pinned            none              review-ref         TRAP at ('upstream-pr-prepared', 'none', 'review-ref', 'different', False, False)
+  FAIL forked                 none              fork-pull-request  TRAP at ('upstream-pr-prepared', 'none', 'fork-pull-request', 'different', False, False)
+  FAIL forked                 none              mailing-list-patch TRAP at ('upstream-pr-prepared', 'none', 'mailing-list-patch', 'different', False, False)
+  FAIL forked                 none              review-ref         TRAP at ('upstream-pr-prepared', 'none', 'review-ref', 'different', False, False)
+  FAIL security-private       none              fork-pull-request  TRAP at ('upstream-pr-prepared', 'none', 'fork-pull-request', 'different', False, False)
+  FAIL security-private       none              mailing-list-patch TRAP at ('upstream-pr-prepared', 'none', 'mailing-list-patch', 'different', False, False)
+  FAIL security-private       none              review-ref         TRAP at ('upstream-pr-prepared', 'none', 'review-ref', 'different', False, False)
+  FAIL upstream-pr-prepared   none              fork-pull-request  TRAP at ('upstream-pr-prepared', 'none', 'fork-pull-request', 'different', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is different
+  FAIL upstream-pr-prepared   none              mailing-list-patch TRAP at ('upstream-pr-prepared', 'none', 'mailing-list-patch', 'different', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is different
+  FAIL upstream-pr-prepared   none              review-ref         TRAP at ('upstream-pr-prepared', 'none', 'review-ref', 'different', False, False); EXPECTED-PATH-BLOCKED: no return without an (E) decision when mainstream fix is different

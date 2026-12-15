@@ -1,0 +1,13 @@
+{
+  "evidence": {
+    "canary_fired": true,
+    "jev_gate_hooks": 1
+  },
+  "iterations": [
+    "PROVISIONAL",
+    "PROVISIONAL",
+    "PROVISIONAL"
+  ],
+  "reason": "hook engine executed this run's SessionStart canary (zero model calls); the jev-gate PreToolUse hook needs a model-issued tool call, so its execution is NOT_RUN_BUDGET_ZERO",
+  "verdict": "PROVISIONAL"
+}

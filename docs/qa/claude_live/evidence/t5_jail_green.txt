@@ -1,0 +1,44 @@
+PASS: control RP1 (M2) reaches without the jail
+PASS: control RP2a (M5) reaches without the jail
+PASS: control RP2b (M5) reaches without the jail
+PASS: control RP2c (M5) reaches without the jail
+PASS: control RP2d (M5) reaches without the jail
+PASS: control RP2e (M5) reaches without the jail
+PASS: control RP3b (M3) reaches without the jail
+PASS: control RP4 (M4) reaches without the jail
+PASS: control RP5 (M6) reaches without the jail
+PASS: control RP6 (M1) reaches without the jail
+PASS: control NEW4 (M7) reaches without the jail
+PASS: control NEW5a (M5) reaches without the jail
+PASS: control NEW5b (M3) reaches without the jail
+PASS: control ENV (M6) reaches without the jail
+PASS: jailed RP1 (M2) does not reach
+PASS: jailed RP2a (M5) does not reach
+PASS: jailed RP2b (M5) does not reach
+PASS: jailed RP2c (M5) does not reach
+PASS: jailed RP2d (M5) does not reach
+PASS: jailed RP2e (M5) does not reach
+PASS: jailed RP3b (M3) does not reach
+PASS: jailed RP4 (M4) does not reach
+PASS: jailed RP5 (M6) does not reach
+PASS: jailed RP6 (M1) does not reach
+PASS: jailed NEW4 (M7) does not reach
+PASS: jailed NEW5a (M5) does not reach
+PASS: jailed NEW5b (M3) does not reach
+PASS: jailed ENV (M6) does not reach
+PASS: jailed negative control NEG1 still works
+PASS: jailed negative control NEG2 still works
+PASS: jailed negative control NEG3 still works
+PASS: jailed negative control NEG4 still works
+PASS: jailed negative control NEG5 still works
+PASS: jail_selfcheck ok (all probes as expected)
+PASS: tool bind of a native-named dir refused: bind source names a native dir: $SCRATCH/d20jail.k0gh67xl/decoy/home/.claude-claude3
+PASS: tool bind of a symlink resolving into a native dir refused: bind source resolves into a native dir: $SCRATCH/d20jail.k0gh67xl/s/eph -> $SCRATCH/d20jail.k0gh67xl/decoy/home/.claude-claude3
+PASS: env value naming a native dir refused
+PASS: mutant JM1 drop --unshare-pid killed by row:NEW4
+PASS: mutant JM2 drop --tmpfs /home (verbatim) killed by self:home_empty
+PASS: mutant JM3 /home bound read-only instead of tmpfs killed by self:real_home
+PASS: mutant JM4 host root bound after the tmpfs list killed by row:RP1
+PASS: mutant JM5 drop --clearenv killed by row:ENV
+PASS: identity control: the unmutated jail passes its self-check
+RESULT: pass=43 fail=0 mode=jail

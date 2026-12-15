@@ -1,0 +1,16 @@
+2026-12-08T05:06:37Z
+~/.pi/agent/settings.json fable_hits=0 positive_control[defaultModel]=1 negative_control[zz-fabricated-needle-q9]=0
+settings defaultProvider=fcm-openrouter defaultModel=nvidia/nemotron-3.5-super-vl:free
+~/.pi/agent/models.json fable_hits=0 positive_control[provider]=1 negative_control[zz-fabricated-needle-q9]=0
+pi --version: 1.8.0
+provider model context max-out thinking images
+anthropic claude-fable-5 1M 128K yes yes 
+anthropic claude-fable-5-1 1M 128K yes yes 
+anthropic claude-fable-5-2 1M 128K yes yes 
+openrouter ~anthropic/claude-fable-latest 1M 128K yes yes 
+openrouter anthropic/claude-fable-5 1M 128K yes yes 
+openrouter anthropic/claude-fable-5.1 1M 128K yes yes 
+openrouter anthropic/claude-fable-5.1:batch 1M 128K yes yes 
+openrouter anthropic/claude-fable-5.2 1M 128K yes yes 
+openrouter anthropic/claude-fable-5.2:batch 1M 128K yes yes 
+exit=0

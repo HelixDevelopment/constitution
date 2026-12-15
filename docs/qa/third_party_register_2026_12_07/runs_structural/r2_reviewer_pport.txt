@@ -1,0 +1,4 @@
+command: SOURCE_REPO=<vehicle> CHECKER_UNDER_TEST=<vehicle checker> python3 -B r1_reg2_pport.py <suite.py> <work> (reviewer harness, round 1; the harness exits before P12p, which the committed case TS10 covers)
+CAUGHT    P10p candidates.tsv upstream host 'evil-github.com' exit=1 | FAIL    the register data cannot be rendered: docs/third_party/candidates.tsv TP-01: upstream 'evil-github.com/Sarrius/pi-multi-ac
+CAUGHT    P11r candidates.tsv evidence: glob with a range, re-rendered exit=1 | FAIL    line 38: citation scripts/codegraph/runner_patches/*.py:1-2 UNRESOLVED: a glob cannot carry a line range
+rc=0

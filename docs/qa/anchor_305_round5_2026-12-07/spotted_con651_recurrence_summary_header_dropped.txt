@@ -1,0 +1,18 @@
+# Measured 2026-12-08T05:25:16Z in a scratch copy of the round-5 worktree (docs/workable_items.db + the four tracker docs)
+# BEFORE export: bold-form header lines / table-form header lines per file
+Issues.md bold=0 table=1
+Fixed.md bold=0 table=1
+Issues_Summary.md bold=1 table=0
+Fixed_Summary.md bold=1 table=0
+# control needle: a fabricated header form counts 0 -> 0
+# append a real content change to the DB copy: none needed for summaries; run the configured sync_command of .helix/reporting.yaml
+export: wrote <scratch>/out/Issues.md
+export: wrote <scratch>/out/Fixed.md
+export: wrote <scratch>/out/Issues_Summary.md
+export: wrote <scratch>/out/Fixed_Summary.md
+export: --no-formats set; skipped HTML/PDF/DOCX sibling generation
+# AFTER export:
+Issues.md bold=0 table=1
+Fixed.md bold=0 table=1
+Issues_Summary.md bold=0 table=0
+Fixed_Summary.md bold=0 table=0

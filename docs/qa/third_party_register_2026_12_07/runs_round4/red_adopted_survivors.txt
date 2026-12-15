@@ -1,0 +1,7 @@
+# RED of the two adopted survivors (2026-12-08), each run with CHECKER_UNDER_TEST=<mutated copy>: the first with the N3c fixture fix only (92 cases), the second after K19b was added (93 cases)
+## mutant R4_tsv_evidence_not_cited
+FAIL    N3c a TSV evidence file without a citation manifest entry (exit 3, want 1, needle 'docs/qa/fx/fork.dat has no citation manifest entry')
+SUMMARY: 91 passed, 1 failed
+## mutant R4_licence_source_range_still_read
+FAIL    K19b a ranged licence source is not read as a source (exit 1, want 1, needle 'no licence source names example/one')
+SUMMARY: 92 passed, 1 failed

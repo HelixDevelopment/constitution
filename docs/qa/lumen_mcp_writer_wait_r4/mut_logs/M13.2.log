@@ -1,0 +1,48 @@
+W01 PASS no writer: served at once, stderr empty, stdout exact
+W02 PASS lumen-exe 'index <root>' without the lock, and a quoting carrier, are not writers
+W03 PASS an unlocked project lock file is not a writer
+W04 FAIL rc=0 ms=2295 dry=<invalid> lines=0 out=[lumen_mcp: WARNING: pid 1563949 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/lumen_ww.sjW0lL/proj after 3s (LUMEN_MCP_WRITER_WAIT=3); serving anyway — the index is partial or being rewritten, so a 'not found' may be false
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W05 PASS waited 2s for the holder to release, served, one notice
+W06 PASS bypass served in 0s with one notice
+W07 PASS invalid/out-of-cap WAIT and POLL exit 2; 0, empty and caps accepted
+W08 PASS a shared holder of the project lock is not a writer
+W09 PASS an exclusive holder of another project's lock is not a writer
+W10 FAIL exclusive collection lock (lumen clean) of this project's collection is a writer: rc=0 el=1 out=[lumen_mcp: WARNING: pid 1567664 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/lumen_ww.sjW0lL/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W11 PASS exclusive collection lock of an unrelated collection is not a writer
+W12 FAIL exclusive project lock in a second collection is a writer: rc=0 el=1 out=[lumen_mcp: WARNING: pid 1568401 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/lumen_ww.sjW0lL/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W13 PASS a blocked exclusive waiter is not a writer
+W14 FAIL rc=0 out=[lumen_mcp: WARNING: pid 1569541 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/lumen_ww.sjW0lL/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W15 PASS dry-run reports default wait 2 s / poll 1 s and honours overrides
+W16 FAIL rc=0 el=3 err=[]
+W17 PASS SIGTERM: exit 143, no child survives (children were: 1571091 )
+W18 FAIL rc=0 el=2 out=[lumen_mcp: WARNING: pid 1571707 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/lumen_ww.sjW0lL/proj after 2s (LUMEN_MCP_WRITER_WAIT=2); serving anyway — the index is partial or being rewritten, so a 'not found' may be false
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W19 PASS no exit-5 refusal path in the wrapper
+W20 FAIL a lock named after a registered symlink spelling of the root is a writer: rc=0 el=1 out=[lumen_mcp: WARNING: pid 1572566 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/lumen_ww.sjW0lL/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W21 PASS unreadable lock table: served at once, one notice naming the error, dry-run writer unknown
+W22 PASS lock table lost during the wait: served after 2s, one notice naming pid 1573277 and the measured wait 2s
+W23 PASS SIGINT: exit 130, no child survives (children were: 1574169 )
+W24 FAIL rc=0 ms=392 lines=0 err=[]
+W25 FAIL first=1575126 current=1575161 rc=0 lines=0 err=[]
+W26 PASS a crashed scan reads as unknown: exactly one stderr line, exit 1 and the error named, served at once
+W27 FAIL collection lock of a collection registering only the symlink spelling is a writer: rc=0 el=1 out=[lumen_mcp: WARNING: pid 1576479 still holds Lumen's writer lock for /mnt/DATA7TB/claude-tmp/lumen_ww.sjW0lL/proj after 1s (LUMEN_MCP_WRITER_WAIT=1); serving anyway — the index is partial or being rewritten, so a 'not found' may be false
+{"jsonrpc":"2.0","id":1,"result":"FAKE-SERVED"}] err=[]
+W28 FAIL rc=0 el=1 lines=0 err=[]
+W29 FAIL  runtime:rc=0 dry=<invalid> err=[]
+W30 FAIL rc=0 lines=0 dry=<invalid> err=[]
+W31 PASS overlay holder released after 2s: one 'finished' notice with the inode-only label and the measured wait, dry-run finished
+W32 PASS overlay bypass: one notice with the inode-only label, dry-run bypass
+W33 PASS overlay shared holders of the collection and project locks are not writers
+W34 FAIL rc=0 lines=0 err=[]
+W35 PASS FIFO lock table: never blocks, served in 0s, one notice, dry-run unknown
+W36 PASS a hashlib.py planted in the launch directory is not imported by the scan
+W37 FAIL  holder(index.db.project-d7a859e948e9b8cb.lock):rc=0 err=[] holder(index.db.lock):rc=0 err=[]
+W38 PASS dry-run JSON is valid for a project path holding a double quote and a backslash
+W39 FAIL rc=0 lines=0 err=[]
+W40 FAIL rc=0 lines=0 err=[]
+cases=40 failed=17 skipped=0

@@ -1,0 +1,11 @@
+REALPATH_TRAP --version
+REALPATH_TRAP doctor
+REALPATH_TRAP provider list
+REALPATH_TRAP acp
+REALPATH_TRAP doctor
+REALPATH_TRAP provider list
+REALPATH_TRAP acp
+REALPATH_TRAP doctor
+REALPATH_TRAP provider list
+REALPATH_TRAP acp
+REALPATH_TRAP -p Reply with the single word OK --output-format stream-json

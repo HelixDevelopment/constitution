@@ -1,0 +1,8 @@
+Kimi doctor
+
+SKIP config.toml  <HOME>/.kimi-code/config.toml
+  File does not exist; built-in defaults will apply.
+SKIP tui.toml     <HOME>/.kimi-code/tui.toml
+  File does not exist; built-in defaults will apply.
+
+All checked config files are valid.

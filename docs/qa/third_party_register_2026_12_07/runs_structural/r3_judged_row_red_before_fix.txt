@@ -1,0 +1,54 @@
+UTC start: 2026-12-08T21:56:32Z
+host: Linux 7.0.0-44-generic
+cwd: <vehicle>
+env: (none beyond TMPDIR)
+command: bash scripts/upstream_forks/tests/test_real_row_judged.sh
+----
+FAIL    anchor present, register clean (row exit 1, judge FAIL rc_1; want 0 PASS)
+        | checker| skip    github.com/colbymchenry/codegraph (offline)
+        | checker| skip    github.com/earendil-works/pi (offline)
+        | checker| skip    github.com/jnsahaj/lumen (offline)
+        | checker| skip    github.com/nexu-io/open-design (offline)
+        | checker| skip    github.com/ory/lumen (offline)
+        | checker| VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 12 failed checks)
+        | FAIL    real register: exit 1, 12 failed checks
+        | SUMMARY: 0 passed, 1 failed
+FAIL    anchor absent, register clean (row exit 1, judge FAIL rc_1; want 77 SKIP artifact_not_yet_built)
+        | checker| skip    github.com/colbymchenry/codegraph (offline)
+        | checker| skip    github.com/earendil-works/pi (offline)
+        | checker| skip    github.com/jnsahaj/lumen (offline)
+        | checker| skip    github.com/nexu-io/open-design (offline)
+        | checker| skip    github.com/ory/lumen (offline)
+        | checker| VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 11 failed checks)
+        | FAIL    real register: exit 1, 11 failed checks
+        | SUMMARY: 0 passed, 1 failed
+ok      anchor present, cited file changed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      anchor absent, cited file changed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      Constitution.md missing (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      anchor heading present, clause (F) renamed (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      a tracked file equal to the path-negative needle (row exit 1, judge FAIL rc_1; want 1 FAIL)
+FAIL    Constitution.md mentions 11.4.305 but has no heading (row exit 1, judge FAIL rc_1; want 77 SKIP artifact_not_yet_built)
+        | checker| skip    github.com/colbymchenry/codegraph (offline)
+        | checker| skip    github.com/earendil-works/pi (offline)
+        | checker| skip    github.com/jnsahaj/lumen (offline)
+        | checker| skip    github.com/nexu-io/open-design (offline)
+        | checker| skip    github.com/ory/lumen (offline)
+        | checker| VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 11 failed checks)
+        | FAIL    real register: exit 1, 11 failed checks
+        | SUMMARY: 0 passed, 1 failed
+ok      double: heading absent, anchor BLIND without 'every other check passed' (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double: heading absent, exit 3 with the anchor-absent verdict (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double: PASS-OFFLINE first and FAIL last (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double: a FAIL line with PASS-OFFLINE (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double: the FAIL line on stderr only (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double: exit 2 with a PASS-OFFLINE verdict (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double: only 3 controls ok (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double: Constitution.md missing with the anchor-absent verdict (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double RX5: heading present, exit 0 with an online PASS verdict (the row runs offline) (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double RX6: heading absent, exit 0 with an online PASS verdict (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      double RX2: heading absent, exit 2 'anchor unavailable' without the section-absent wording (row exit 1, judge FAIL rc_1; want 1 FAIL)
+ok      the row's closed SKIP code set equals scripts/run_full_suite.sh's (7 vs 7 codes)
+SUMMARY: 17 passed, 3 failed
+----
+exit: 1
+UTC end: 2026-12-08T21:57:07Z

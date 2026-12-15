@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T18:21:04Z |
+| Last modified | 2026-12-08T18:33:35Z |
 | Status | active |
 
 ## Table of contents
@@ -57,7 +57,7 @@ debt, so every refusal is resolved one of two ways and the outcome is recorded:
 ## Prerequisites
 
 * `python3` >= 3.11 (stdlib only — `argparse`, `datetime` including `datetime.UTC`, `os`, `re`, `sys`,
-  `tempfile`, `shutil`). Measured present on this host 2026-12-04 as CPython 3.14.4.
+  `tempfile`, `shutil`) plus `scripts/testing/pi_frontmatter.py` beside it. Measured present on this host 2026-12-04 as CPython 3.14.4.
 * No network, no `git`, no third-party package, no lock.
 
 ## Usage examples
@@ -222,8 +222,13 @@ mistaken for the header. The document is classified into exactly one state:
 | `exempt-noh1` | no complete pair, no H1, a justified exemption row | none — reported |
 | `stale-exempt` | an exemption row that covered no refusal this run | none — counted as debt |
 
-Writes are atomic: a temp file in the same directory, mode bits copied from the original, one
-`os.replace`. A reader never sees a half-written document, and the final-newline state is preserved.
+Writes go through `pi_frontmatter.write_guarded` (the byte-exact writer of `pi_frontmatter` (see [What the writer guarantees](pi_frontmatter.md#what-the-writer-guarantees))). Every byte outside the edited span is
+kept: CR LF line ends, invalid UTF-8 bytes (read with `pi_frontmatter.read_doc`, never replaced
+by U+FFFD), and the final-newline state. A single-link file is replaced atomically (temp file in
+the same directory with the mode, group and extended attributes copied, fsync, one `os.replace`,
+directory fsync), so a reader never sees a half-written document; a hard-linked file is written
+in place, which keeps its links but is not atomic against a crash. A file that changed on disk
+after the scaffold read it is refused (`ERROR-WRITE`), never reverted.
 
 **The created timestamp is the current UTC instant, not a synthetic constant.** The field means "the
 last date and time when the document was modified"; creating the header *is* such a modification, so
@@ -239,9 +244,16 @@ a true creation time, and the deliberate trade against fabricating one.
 
 Exit codes are the contract: `0` every in-scope document is compliant or validly exempt, `1` debt
 remains (a document still lacking a header, a refusal, or a **stale** exemption row — both are owed
-work), `2` a usage **or configuration** error (including an unreadable or malformed exemption list,
-which exempts nothing). `--apply` exits `0` once the headers it wrote are the only change: a created
-header is no longer a missing header. Before 2026-12-04 `--apply` returned `1` after a successful
+work, and so is a file that could not be written: `ERROR-WRITE`), `2` a usage **or configuration**
+error (including an unreadable or malformed exemption list, which exempts nothing), `3` at least one
+document was left alone because a header table, ToC, bold header line or header row already sits
+inside its YAML frontmatter (`SKIP-CORRUPT-FRONTMATTER`, printed even with `--quiet`; the rule is
+`pi_frontmatter.corrupt_frontmatter`, shared with the backfill). `--apply` exits `0` once the headers
+it wrote are the only change: a created header is no longer a missing header, and a normalised
+timestamp is no longer an offset (fixed 2026-12-08: `--apply --normalize` had returned `1` after a
+successful normalisation). Every write goes through `pi_frontmatter.write_guarded`, which refuses a
+change of the frontmatter, a read-only file and a file changed on disk since it was read; a timestamp is normalised on its own header line,
+never by a search of the whole text. Before 2026-12-04 `--apply` returned `1` after a successful
 repair, contradicting this contract; `tests/test_doc_header_scaffold.sh` T1c measured that and the
 accounting was fixed.
 

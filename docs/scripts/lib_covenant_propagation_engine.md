@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T01:18:43Z |
+| Last modified | 2026-12-08T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -17,6 +17,7 @@
 - [How §1.1 proves it is not decoration](#how-11-proves-it-is-not-decoration)
 - [Control-needle aspect (§11.4.201(7)(b))](#control-needle-aspect-1142017b)
 - [Internal behaviour](#internal-behaviour)
+- [Data-pack steps in the canon repository](#data-pack-steps-in-the-canon-repository)
 - [Related scripts](#related-scripts)
 - [Last verified date](#last-verified-date)
 
@@ -122,6 +123,20 @@ Overrides, both guarded: `CONSUMER_ROOT` (beaten by `--root`) and
 `COVENANT_PROPAGATION_ANCHORS` (honoured only under `HELIX_TEST_MODE=1` with a
 temp-root path, via `scripts/lib/gate_env_override.sh`).
 
+## Data-pack steps in the canon repository
+
+After the block check, three further steps run for an anchor that has rows in their data pack, and only when
+the root is the canon repository (the repository the engine copy lives in); in a consumer root each prints a
+`...-NOT-APPLICABLE` line. A malformed row in any pack makes every propagation gate BLIND (exit 2).
+
+| Step | Data pack | What it checks | Paired test |
+| --- | --- | --- | --- |
+| `_cpe_clause_assertions` | `covenant_clause_assertions.tsv` | pinned literals that must be present in, or absent from, the canonical and the compact block | `covenant_clause_assertions_mutation_test.sh` |
+| `_cpe_reviewed_digests` | `covenant_reviewed_digests.tsv` | the sha256 of each locked body equals the recorded digest; the review field is `producer: <text>` or `independent-review: <tracked review file> <its sha256>[ text]`, and an `independent-review:` row is accepted only when that tracked file is unchanged and holds the line `REVIEWED-DIGEST <anchor> <body> <digest> GO` (else BLIND: a label alone proves nothing); an anchor with rows, or in the engine's static floor `_CPE_DIGEST_FLOOR`, keeps both block rows; `CPE_REQUIRE_INDEPENDENT_DIGESTS=1` (set by the release seam `scripts/release/lib/require_independent_digests.sh`) refuses a `producer: ` row | `covenant_reviewed_digests_mutation_test.sh` |
+| `_cpe_compact_excerpts` | `covenant_compact_excerpt_anchors.tsv` | the compact block is one line equal, byte for byte, to the line `lib/compact_excerpts.awk` rebuilds from the canonical block and the selection rows (place, length in sentences, first words): the canonical title, then whole canonical sentences in canonical order, runs adjacent in one paragraph joined by one space and every other pair by ` […] `; a reordered, dropped, duplicated, cut, injected or pointer-only line FAILs, and so does a selection whose runs are out of order, adjacent without a paragraph break, or unbalanced; an anchor in the engine's static floor `_CPE_EXCERPT_FLOOR`, or whose canonical block names the pack, must have rows; the program is control-needled on every run (BLIND when it cannot tell the rebuilt line from the same line plus one byte) | `covenant_compact_excerpts_mutation_test.sh` |
+
+The order is clause assertions, then digests, then excerpts. Any step's FAIL (exit 1) makes the gate FAIL, and a FAIL beats a BLIND: the gate is BLIND (exit 2) only when no step failed and at least one could not be evaluated. The floors are engine code, so removing an anchor from a floor is an engine edit a review sees, not a data-pack edit.
+
 ## Related scripts
 
 - `covenant_propagation_anchors.tsv` — the gate-name → anchor data pack.
@@ -131,4 +146,4 @@ temp-root path, via `scripts/lib/gate_env_override.sh`).
 
 ## Last verified date
 
-2026-12-04 (read against `scripts/gates/lib/covenant_propagation_engine.sh`).
+2026-12-08 (read against `scripts/gates/lib/covenant_propagation_engine.sh` after the second structural round of §11.4.305: review-file binding of `independent-review:` digests, the static digest and excerpt floors, and the sentence-selection excerpt check; earlier the same day for the structural re-scope, and 2026-12-04).

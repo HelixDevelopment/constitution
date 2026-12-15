@@ -343,9 +343,11 @@ check "forwarder: refuses usage errors like the implementation" "$?" "2"
 # ---------------------------------------------------------------------------------------------
 MUTD_A="$W/mut-a"; mkdir -p "$MUTD_A/scripts/testing"
 cp "$SRC" "$MUTD_A/scripts/testing/doc_revision_bump.sh"
+cp "$(dirname -- "$SRC")/pi_frontmatter.py" "$MUTD_A/scripts/testing/pi_frontmatter.py"   # the bump's byte writer
 MUT_A="$MUTD_A/scripts/testing/doc_revision_bump.sh"
 MUTD_B="$W/mut-b"; mkdir -p "$MUTD_B/scripts/testing"
 cp "$SRC" "$MUTD_B/scripts/testing/doc_revision_bump.sh"
+cp "$(dirname -- "$SRC")/pi_frontmatter.py" "$MUTD_B/scripts/testing/pi_frontmatter.py"   # the bump's byte writer
 MUT_B="$MUTD_B/scripts/testing/doc_revision_bump.sh"
 MUT="$MUT_A"   # the mutation helper below is pointed at each copy in turn
 
@@ -398,6 +400,7 @@ check "mutation B killed: the real script left it untouched" "$(read_bold_rev "$
 # Restore an unmutated copy and prove the checks pass again (the kill was the mutation).
 MUT="$W/mut-restored"; mkdir -p "$MUT/scripts/testing"
 cp "$SRC" "$MUT/scripts/testing/doc_revision_bump.sh"
+cp "$(dirname -- "$SRC")/pi_frontmatter.py" "$MUT/scripts/testing/pi_frontmatter.py"   # the bump's byte writer
 MUT="$MUT/scripts/testing/doc_revision_bump.sh"
 bold_doc 7 2026-12-03T19:00:00Z "$D/mut-c.md"
 bash "$MUT" --force "$D/mut-c.md" >/dev/null 2>&1

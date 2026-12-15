@@ -1,0 +1,23 @@
+### case 1: contribution = upstream u2 + cherry-pick of f1
+$ git cherry -v main contrib            # round-2 text: no <limit>
++ <sha> u2
+- <sha> f1
+$ git cherry -v main contrib <base>     # round-3 text: <base> = git merge-base contrib <upstream>/main
+- <sha> f1
+### case 2: fix adapted to the newer base (different patch-id)
+$ git cherry -v main contrib_adapted <base>
++ <sha> f1-adapted
+### case 3: control - a contribution commit that is NOT on the fork's main at all
+$ git cherry -v main contrib_lost <base>
++ <sha> lost-work
+### case 4: the §9.2 fallback for a '+' commit - bundle the contribution branch, verify it, record its sha256
+$ git bundle verify contrib_adapted.bundle
+contrib_adapted.bundle is okay
+The bundle contains this ref:
+<sha> refs/heads/contrib_adapted
+The bundle records a complete history.
+The bundle uses this hash algorithm: sha1
+rc=0
+sha256 recorded: 8a0fd586aff60c36... (64 hex in the real record)
+$ git clone <bundle> restored && git -C restored log --oneline -1   # the commit is recoverable
+f1-adapted

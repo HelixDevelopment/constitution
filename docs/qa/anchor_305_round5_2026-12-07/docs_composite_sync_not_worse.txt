@@ -1,0 +1,34 @@
+# docs-composite-sync (cm_docs_composite_sync.sh) on the round-5 worktree, 2026-12-08
+# Paths replaced by <worktree>. The gate compares modification times only.
+
+## Gate run on the worktree
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Issues.md: .html is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Issues.md: .pdf is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Issues_Summary.md: .html is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Issues_Summary.md: .pdf is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Fixed.md: .html is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Fixed.md: .pdf is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Fixed_Summary.md: .html is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/Fixed_Summary.md: .pdf is older than the .md
+❌ CM-DOCS-COMPOSITE-SYNC: STALE — docs/CONTINUATION.md: .html is older than the .md
+CM-DOCS-COMPOSITE-SYNC: fixed-classes 6 present / 0 absent; discovered Status fleet 2 file(s) · switch ON (source: policy)
+❌ CM-DOCS-COMPOSITE-SYNC: FAIL — 9 composite-sync violation(s) across 9 check(s). §11.4.60 requires each class instance's .html and .pdf to be no older than its .md (regenerate: scripts/testing/export_docs_formats.sh) and each Status_Summary.md to be no older than its Status.md (regenerate: scripts/testing/generate_status_summary.sh).
+rc=1
+
+## Content staleness of the tracker siblings at the base commit 4403d5b2 (git show, no mtimes)
+4403d5b2 last changed the tracker .md in 37d87037 and the .html/.pdf in 59dff9c5; 59dff9c5 is an ancestor of 37d87037:
+  yes: siblings predate the last tracker .md change
+  docs/Issues_Summary: .md Revision: 4 / .html  Revision: 2 L
+  docs/Fixed_Summary: .md Revision: 2 / .html  Revision: 1 L
+  docs/Issues: .md headings 528 / .html headings 510
+  docs/Fixed: .md headings 115 / .html headings 113
+  control needle: positive 'CON-001' in 4403d5b2:docs/Issues.html = 1; fabricated 'zq_fabricated_needle_91' = 0
+37d87037's message: HTML/PDF siblings are NOT regenerated here: this commit is the markdown/doc-set leg only, and the §11.4.60 formats export is the release/docs-sync wave's stage 5. 
+
+## Reading
+All four tracker .html/.pdf pairs were already out of date with their .md in content at 4403d5b2. This change
+edits the four tracker .md files (CON-651, CON-679, CON-680), so their modification times move; the 8 sibling
+violations are the same 8 files that were already content-stale. CONTINUATION.md/.html are not touched by
+this change. The siblings are not regenerated here, following the recorded convention that the tracker formats
+export is the docs-sync wave's stage 5. An mtime baseline for the base commit cannot be measured: a fresh
+archive copy of 4403d5b2 has equal mtimes and reads rc=0, and the main checkout is not touched.

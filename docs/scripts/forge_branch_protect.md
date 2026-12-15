@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T21:39:40Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -42,7 +42,8 @@ Three modes, default `plan`:
 - `apply` — send the write, read it back, and check the protection FIELDS.
 
 `apply` is refused (exit 3) unless ALL of these hold: `FORGE_PROTECT_APPLY=yes`; exactly one `--target`;
-`--apply-confirm` names that same target; the target is on the apply allowlist (`github_hd`, `m3w`, `codeberg`);
+`--apply-confirm` names that same target; the target is on the apply allowlist (`github_hd`, `m3w`; `codeberg` was removed
+2026-12-09 because the Constitution itself has no Codeberg mirror, see [forges and mirrors](../forges_and_mirrors.md));
 the selected target is the BUILT-IN target of that name (same provider, API base, owner, repo and token variable —
 a test fixture may replace only the API base, and only with a loopback one under `FORGE_PROTECT_TEST_LOOPBACK=yes`);
 and, when the targets came from `FORGE_PROTECT_TARGETS_FILE`, `FORGE_PROTECT_ALLOW_TARGETS_OVERRIDE=yes` is set too.
@@ -60,8 +61,8 @@ and, when the targets came from `FORGE_PROTECT_TARGETS_FILE`, `FORGE_PROTECT_ALL
 ```sh
 bash forge_branch_protect.sh --list
 bash forge_branch_protect.sh probe --target github_hd
-bash forge_branch_protect.sh plan  --target codeberg --branch main
-FORGE_PROTECT_APPLY=yes bash forge_branch_protect.sh apply --target codeberg --apply-confirm codeberg
+bash forge_branch_protect.sh plan  --target m3w --branch main
+FORGE_PROTECT_APPLY=yes bash forge_branch_protect.sh apply --target m3w --apply-confirm m3w
 bash forge_branch_protect.sh plan --target github_hd --branch release
 ```
 
@@ -73,7 +74,7 @@ bash forge_branch_protect.sh plan --target github_hd --branch release
 | `--apply-confirm NAME` | must equal the single `--target` for `apply` |
 | `--list` | print the built-in target table (`name`, `provider`, api base, owner, repo, token variable) and exit |
 
-Measured (`--list`):
+Measured (`--list`, 2026-12-09, after Codeberg was removed from the built-in targets):
 
 ```text
 github_hd|github|https://api.github.com|HelixDevelopment|constitution|-
@@ -81,7 +82,6 @@ github_vd|github|https://api.github.com|vasic-digital|HelixConstitution|-
 gitlab_hd1|gitlab|https://gitlab.com/api/v4|helixdevelopment1|helixconstitution|GITLAB_TOKEN
 gitlab_vd|gitlab|https://gitlab.com/api/v4|vasic-digital|HelixConstitution|GITLAB_TOKEN
 m3w|gitea|https://git.m3w.org/api/v1|Helix|constitution|M3W_GITEA_TOKEN
-codeberg|gitea|https://codeberg.org/api/v1|HelixDevelopment|constitution|CODEBERG_GITEA_TOKEN
 gitflic|gitflic|https://api.gitflic.ru|helixdevelopment|helixconstitution|GITFLIC_TOKEN
 gitverse|gitverse|https://api.gitverse.ru|helixdevelopment|HelixConstitution|GITVERSE_TOKEN
 → exit 0

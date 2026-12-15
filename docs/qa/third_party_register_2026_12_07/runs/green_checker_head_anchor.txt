@@ -1,0 +1,160 @@
+2026-12-08T05:55:44Z
+command: python3 -I scripts/upstream_forks/check_upstream_fork_register.py --anchor <scratch>/anchor_head_Constitution.md
+CONTROL path-positive  got=True want=True ok
+CONTROL path-negative  got=False want=False ok
+CONTROL db-positive    got=True want=True ok
+CONTROL db-negative    got=False want=False ok
+CONTROL anchor         got=True want=True ok
+CONTROL repo-positive  got=True want=True ok
+CONTROL repo-negative  got=False want=False ok
+ANCHOR  vocabularies: contribution channel=3; contribution state=9; lifecycle state=11; return basis=2; return trigger=2
+ok      TP-01 id unique
+ok      TP-01 item CON-679 not shared with another row
+ok      TP-01 Reproduction cell 'UNSET' == database 'UNSET'
+ok      TP-01 Investigation cell 'UNSET' == database 'UNSET'
+ok      TP-01 evidence docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      TP-01 evidence docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      TP-01 evidence docs/findings/kimi-quota-exhausted-not-region.md:22-29
+ok      TP-02 id unique
+ok      TP-02 item CON-680 not shared with another row
+ok      TP-02 Reproduction cell 'UNSET' == database 'UNSET'
+ok      TP-02 Investigation cell 'UNSET' == database 'UNSET'
+ok      TP-02 evidence docs/qa/third_party_register_2026_12_07/pi_multi_account_upstream.txt
+ok      TP-02 evidence docs/qa/third_party_register_2026_12_07/upstream_dup_search_and_contributing.txt
+ok      TP-02 evidence docs/findings/msub-identity-defect.md
+ok      TP-02 evidence docs/findings/anthropic-identity-impossible.md
+ok      TP-03 id unique
+ok      TP-03 item CON-681 not shared with another row
+ok      TP-03 Reproduction cell 'reproduced-live' == database 'reproduced-live'
+ok      TP-03 Investigation cell 'root-cause-unconfirmed' == database 'root-cause-unconfirmed'
+ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt
+ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro_rerun.txt
+ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/tools/lumen_stdio_eof_repro.sh
+ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/ory_lumen_source_lines.txt
+ok      TP-03 evidence docs/qa/third_party_register_2026_12_07/ory_lumen_upstream.txt
+ok      TP-03 evidence docs/jev/troubleshooting.md:198-217
+ok      TP-04 id unique
+ok      TP-04 item CON-682 not shared with another row
+ok      TP-04 Reproduction cell 'UNSET' == database 'UNSET'
+ok      TP-04 Investigation cell 'UNSET' == database 'UNSET'
+ok      TP-04 evidence docs/jev/troubleshooting.md:151-180
+ok      TP-04 evidence docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      TP-05 id unique
+ok      TP-05 item CON-683 not shared with another row
+ok      TP-05 Reproduction cell 'UNSET' == database 'UNSET'
+ok      TP-05 Investigation cell 'UNSET' == database 'UNSET'
+ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.4.txt
+ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/codegraph_patch_probe_1.6.7.txt
+ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/codegraph_prior_report_search.txt
+ok      TP-05 evidence docs/qa/third_party_register_2026_12_07/fork_codegraph_compare.txt
+ok      TP-05 evidence scripts/codegraph/runner_patches/*.py
+ok      TP-06 id unique
+ok      TP-06 item CON-684 not shared with another row
+ok      TP-06 Reproduction cell 'UNREPRODUCED' == database 'UNREPRODUCED'
+ok      TP-06 Investigation cell 'in-progress' == database 'in-progress'
+ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/opencode_cloudflare_docs_entry.txt
+ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/cloudflare_docs_probe_rerun.txt
+ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/opencode_mcp_list.txt
+ok      TP-06 evidence docs/qa/third_party_register_2026_12_07/opencode_upstream.txt
+ok      TP-07 id unique
+ok      TP-07 item CON-685 not shared with another row
+ok      TP-07 Reproduction cell 'UNSET' == database 'UNSET'
+ok      TP-07 Investigation cell 'UNSET' == database 'UNSET'
+ok      TP-07 evidence scripts/agent_extensions/pi_required_packages.tsv:103
+ok      TP-07 evidence docs/qa/third_party_register_2026_12_07/npm_package_meta.txt
+ok      TP-08 id unique
+ok      TP-08 item CON-686 not shared with another row
+ok      TP-08 Reproduction cell 'not-reproducible-with-evidence' == database 'not-reproducible-with-evidence'
+ok      TP-08 Investigation cell 'closed-no-defect' == database 'closed-no-defect'
+ok      TP-08 evidence docs/qa/third_party_register_2026_12_07/pi_default_model.txt
+ok      TP-09 id unique
+ok      TP-09 item CON-687 not shared with another row
+ok      TP-09 Reproduction cell 'UNSET' == database 'UNSET'
+ok      TP-09 Investigation cell 'UNSET' == database 'UNSET'
+ok      TP-09 evidence docs/qa/third_party_register_2026_12_07/kimi_code_upstream.txt
+ok      TP-09 evidence docs/findings/kimi-quota-exhausted-not-region.md
+ok      TSV field line for dependency is unique
+ok      TSV field line for pin_mechanism is unique
+ok      TSV field line for upstream_url is unique
+ok      TSV field line for upstream_base_commit is unique
+ok      TSV field line for contribution_channel is unique
+ok      TSV field line for contribution_base_commit is unique
+ok      TSV field line for fork_url is unique
+ok      TSV field line for pinned_fork_commit is unique
+ok      TSV field line for item_id is unique
+ok      TSV field line for upstream_ref is unique
+ok      TSV field line for lifecycle_state is unique
+ok      TSV field line for contribution_state is unique
+ok      TSV field line for contribution_state_readback_at is unique
+ok      TSV field line for expiry is unique
+ok      TSV field line for return_trigger is unique
+ok      TSV field line for return_basis is unique
+ok      TSV field line for evidence_path is unique
+ok      TSV field line for evidence_sha256 is unique
+ok      TSV header columns are unique
+ok      TSV column dependency has a field line
+ok      TSV column pin_mechanism has a field line
+ok      TSV column upstream_url has a field line
+ok      TSV column upstream_base_commit has a field line
+ok      TSV column contribution_channel has a field line
+ok      TSV column contribution_base_commit has a field line
+ok      TSV column fork_url has a field line
+ok      TSV column pinned_fork_commit has a field line
+ok      TSV column item_id has a field line
+ok      TSV column upstream_ref has a field line
+ok      TSV column lifecycle_state has a field line
+ok      TSV column contribution_state has a field line
+ok      TSV column contribution_state_readback_at has a field line
+ok      TSV column expiry has a field line
+ok      TSV column return_trigger has a field line
+ok      TSV column return_basis has a field line
+ok      TSV column evidence_path has a field line
+ok      TSV column evidence_sha256 has a field line
+ok      TSV field line dependency names a header column
+ok      TSV field line pin_mechanism names a header column
+ok      TSV field line upstream_url names a header column
+ok      TSV field line upstream_base_commit names a header column
+ok      TSV field line contribution_channel names a header column
+ok      TSV field line contribution_base_commit names a header column
+ok      TSV field line fork_url names a header column
+ok      TSV field line pinned_fork_commit names a header column
+ok      TSV field line item_id names a header column
+ok      TSV field line upstream_ref names a header column
+ok      TSV field line lifecycle_state names a header column
+ok      TSV field line contribution_state names a header column
+ok      TSV field line contribution_state_readback_at names a header column
+ok      TSV field line expiry names a header column
+ok      TSV field line return_trigger names a header column
+ok      TSV field line return_basis names a header column
+ok      TSV field line evidence_path names a header column
+ok      TSV field line evidence_sha256 names a header column
+ok      TSV column upstream_ref maps to clause (F) phrase 'upstream issue, pull-request, review or patch URL (or `prepared`)'
+ok      TSV column evidence_sha256 maps to clause (F) phrase 'its sha256 for clauses (B)(7) and (D)(3)'
+ok      TSV column contribution_base_commit maps to clause (F) phrase 'contribution base commit'
+ok      TSV column upstream_base_commit maps to clause (F) phrase 'upstream base commit'
+ok      TSV column contribution_channel maps to clause (F) phrase 'contribution channel'
+ok      TSV column pinned_fork_commit maps to clause (F) phrase 'pinned fork commit'
+ok      TSV column contribution_state maps to clause (F) phrase 'contribution state'
+ok      TSV column contribution_state_readback_at maps to clause (F) phrase 'its read-back time'
+ok      TSV column evidence_path maps to clause (F) phrase 'the evidence path'
+ok      TSV column dependency maps to clause (F) phrase 'dependency name'
+ok      TSV column item_id maps to clause (F) phrase 'tracked item id'
+ok      TSV column lifecycle_state maps to clause (F) phrase 'lifecycle state'
+ok      TSV column return_trigger maps to clause (F) phrase 'return trigger'
+ok      TSV column pin_mechanism maps to clause (F) phrase 'pin mechanism'
+ok      TSV column upstream_url maps to clause (F) phrase 'upstream URL'
+ok      TSV column return_basis maps to clause (F) phrase 'return basis'
+ok      TSV column fork_url maps to clause (F) phrase 'fork URL'
+ok      TSV column expiry maps to clause (F) phrase 'expiry'
+ok      every clause (F) row field is mapped (unmapped words: none)
+ok      TP-01 upstream github.com/Sarrius/pi-multi-account EXISTS
+ok      TP-02 upstream github.com/Sarrius/pi-multi-account EXISTS
+ok      TP-03 upstream github.com/ory/lumen EXISTS
+ok      TP-04 upstream github.com/jnsahaj/lumen EXISTS
+ok      TP-05 upstream github.com/colbymchenry/codegraph EXISTS
+ok      TP-06 upstream github.com/anomalyco/opencode EXISTS
+ok      TP-07 upstream github.com/earendil-works/pi EXISTS
+ok      TP-08 upstream github.com/earendil-works/pi EXISTS
+ok      TP-09 upstream github.com/MoonshotAI/kimi-code EXISTS
+VERDICT: PASS (9 register rows, 0 TSV rows, 0 failed checks)
+exit=0

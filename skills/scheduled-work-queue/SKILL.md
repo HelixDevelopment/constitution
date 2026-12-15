@@ -5,22 +5,6 @@ version: 1.0.0
 
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
-| Field | Value |
-| --- | --- |
-| Revision | 1 |
-| Created | 2026-09-13 |
-| Last modified | 2026-09-23T12:52:10Z |
-| Status | active |
-
-## Table of contents
-
-- [Purpose](#purpose)
-- [When to use](#when-to-use)
-- [MCP tools (server name: `scheduled-work`)](#mcp-tools-server-name-scheduled-work)
-- [Recommended flow](#recommended-flow)
-- [Setup](#setup)
-- [Cross-references](#cross-references)
-
 # Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
 
 # completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
@@ -37,6 +21,22 @@ requires_isolation: false
 ---
 
 # Scheduled-Work Queue Skill
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-09-13 |
+| Last modified | 2026-09-23T12:52:10Z |
+| Status | active |
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [When to use](#when-to-use)
+- [MCP tools (server name: `scheduled-work`)](#mcp-tools-server-name-scheduled-work)
+- [Recommended flow](#recommended-flow)
+- [Setup](#setup)
+- [Cross-references](#cross-references)
 
 ## Purpose
 

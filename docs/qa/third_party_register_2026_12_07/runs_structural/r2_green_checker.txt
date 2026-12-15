@@ -1,0 +1,196 @@
+2026-12-08T20:05:14Z
+command: bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
+CHECKER 096c6ccf0a4b138b73ccbbf578374e9fdde8bd503590db837baf773de5beec2e
+ok      T4p charset property over U+0000..U+FFFF (no surrogates)
+ok      T12u redact 'db=/x/<acct>/zz.db' -> 'db=<abs>/zz.db'
+ok      T12u redact 'anchor:/x/<acct>/zz.md' -> 'anchor:<abs>/zz.md'
+ok      T12u redact '(/x/<acct>/zz.txt)' -> '(<abs>/zz.txt)'
+ok      T12u redact "'/x/<acct>/zz.txt'" -> "'<abs>/zz.txt'"
+ok      T12u redact '/r/<acct>/repo/docs/a.md' -> 'docs/a.md'
+ok      T12u redact 'root /r/<acct>/repo here' -> 'root . here'
+ok      T12u redact 'https://github.com/o/r' -> 'https://github.com/o/r'
+ok      T12u redact 'docs/third_party/x.tsv' -> 'docs/third_party/x.tsv'
+ok      T12u redact '<abs>/zz.txt' -> '<abs>/zz.txt'
+ok      T8u parse_github_repo('github.com/o/r', 'bare') -> ('o', 'r')
+ok      T8u parse_github_repo('https://github.com/o/r.git', 'tsv') -> ('o', 'r')
+ok      T8u parse_github_repo('github.com/o/..', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/.', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/a..b', 'bare') -> None
+ok      T8u parse_github_repo('github.com/o/r.git', 'bare') -> None
+ok      T8u parse_github_repo('xgithub.com/o/r', 'bare') -> None
+ok      T8u parse_github_repo('evil.github.com/o/r', 'bare') -> None
+ok      T8u parse_github_repo('https://evil.github.com/o/r', 'tsv') -> None
+ok      T11u control: a valid SHA256SUMS verifies (exit 0)
+ok      T11u an improperly formatted line fails under --strict
+ok      T11d differential plain: uutils exit 0, GNU exit 0
+ok      T11d differential binary marker: uutils exit 0, GNU exit 0
+ok      T11d differential ./ prefix: uutils exit 0, GNU exit 0
+ok      T11d differential // inside: uutils exit 0, GNU exit 0
+ok      T11d differential /./ inside: uutils exit 0, GNU exit 0
+ok      T11d differential zz/.. inside: uutils exit 0, GNU exit 0
+ok      T11d differential CRLF line: uutils exit 0, GNU exit 0
+ok      T11d differential trailing blank line: uutils exit 0, GNU exit 0
+ok      T11d differential BSD tag: uutils exit 0, GNU exit 0
+ok      T11d differential wrong hash: uutils exit 1, GNU exit 1
+ok      T11d differential improper line: uutils exit 1, GNU exit 1
+ok      G0 golden offline is PASS-OFFLINE
+ok      G1 anchor section absent (the real pre-landing state) is BLIND, never a pass
+ok      G1b --anchor naming a missing file is BLIND
+ok      G2 golden-FALSE: a new real citation with a regenerated manifest passes
+ok      G3 a new real citation without a manifest line fails
+ok      T3a edited cell inside the register-table block
+ok      T3b END marker deleted
+ok      T3c a block present twice
+ok      T3d a line appended inside a block
+ok      T3e a whole block removed (BEGIN, body and END)
+ok      T4a no-break space in prose
+ok      T4b CR in prose
+ok      T4c tab in prose
+ok      T4d zero-width space in prose
+ok      T4e no-break space in a heading line
+ok      N1 TP row with Cyrillic homoglyph id, second table
+ok      N2 TP row with U+2212 minus id, second table
+ok      N13 Cyrillic homoglyph id inside the register table
+ok      N3 TP id in the second column of a second table
+ok      N4 TP row in a blockquoted table
+ok      N14 TP row after the table, past a blank line
+ok      T5a pipe outside a code span
+ok      T5b HTML tag
+ok      T5c backslash
+ok      T5d image
+ok      T5e reference definition
+ok      T5f reference use
+ok      T5g link to an absent heading
+ok      T5h link to an untracked path
+ok      T5i unmatched backtick run
+ok      T5j '<' with no '/' on the line
+ok      T6a unknown metadata key
+ok      T6b metadata key removed
+ok      T6c two metadata rows swapped (keys all present, order wrong)
+ok      T7a spaced TP token
+ok      T7b lowercase tp token
+ok      T7c TP token with letter O
+ok      T7g TP id with a trailing letter
+ok      T7d TP id not in candidates.tsv
+ok      T7e golden-FALSE: canonical existing TP id in prose
+ok      N6 fabricated item id in prose
+ok      T7f golden-FALSE: real database item id in prose
+ok      N8 fabricated github.com/owner/repo path in prose
+ok      N7 fabricated https GitHub issue URL in prose
+ok      T8a bare github path outside a code span
+ok      T8b malformed upstream cell in candidates.tsv
+ok      T8c golden-FALSE: known repository cited in prose
+ok      N5 fabricated bare evidence file name in prose
+ok      T9a fabricated path in a code span
+ok      T9b line range beyond the file
+ok      T9c line range start after end
+ok      T9d line range on a directory
+ok      T9e glob that matches nothing
+ok      T9f unused external name
+ok      T9g external name with a bad kind
+ok      T9h '..' segment in a citation
+ok      T9l '.' segment in a citation
+ok      T9m empty segment in a citation
+ok      T9i manifest hash changed
+ok      T9j manifest entry not cited
+ok      T9k cited file edited, manifest not
+ok      T10a golden online with every repository present is PASS
+ok      T10b one repository NOT-FOUND online
+ok      T10c probe timeout is BLIND
+ok      T10d positive repo control missing online is BLIND
+ok      N11 ancestor SUMS, wrong hash, plain name
+ok      N9 ancestor SUMS, wrong hash, name with a '.' segment
+ok      N10 ancestor SUMS, wrong hash, name with '//'
+ok      N12 local SUMS: extra wrong-hash line for a cited file
+ok      T11a BSD tag line
+ok      T11b escaped name
+ok      T11c absolute name
+ok      T11d name outside the directory
+ok      T11e cited file not listed by its SUMS
+ok      T11f golden-FALSE: CRLF SUMS line accepted
+ok      T11g sha256sum absent is BLIND
+ok      T11h sha256sum timeout is BLIND
+ok      T11i sha256sum that accepts everything fails its control: BLIND
+ok      T11j BSD tag line with the correct hash (sha256sum accepts it; the grammar refuses it)
+ok      T11k SUMS name that is a symlink resolving outside its directory
+ok      T12a absolute --db outside the repo is redacted
+ok      T12b absolute --anchor outside the repo is redacted
+ok      T12c unreadable cited file message is redacted
+ok      T12d forced exception: traceback through the sink, BLIND
+ok      T12e block diff output is redacted
+ok      T12f checkout root is printed as '.'
+ok      T12g positive control: sink bypassed shows the needle
+ok      T12h positive control: forced exception with sink bypassed shows the needle
+ok      T13a binding line removed from the item
+ok      T13b binding line duplicated
+ok      T13c a register-row line in an unbound item
+ok      T13d item state changed in the database (block differs)
+ok      T13e database absent is BLIND
+ok      T13f database without the items table is BLIND
+ok      B1 range ending on the last line passes
+ok      B2 range ending one past the last line fails (kills MC1)
+ok      B3 range starting at line 0 fails (kills MC3)
+ok      B4 one-line range at line 1 passes
+ok      B5 SUMS name resolving into a prefix-sibling directory fails (kills MC2)
+ok      Y1 '&#84;&#80;-10' is refused ('&' outside a code span)
+ok      Y1b 'TP&#45;10' is refused ('&' outside a code span)
+ok      Y1c 'TP&#x2D;10' is refused ('&' outside a code span)
+ok      Y1d 'TP&minus;10' is refused ('&' outside a code span)
+ok      Y1e '&#1058;&#1056;-10' is refused ('&' outside a code span)
+ok      Y2 'CON&#45;424242' is refused ('&' outside a code span)
+ok      Y3 'rerun2&#46;txt' is refused ('&' outside a code span)
+ok      Y4 'github&#46;com&#47;zz-fab&#47;zzrepo' is refused ('&' outside a code span)
+ok      Y4b link text with references is refused ('&' outside a code span)
+ok      Y4c bare ampersand is refused ('&' outside a code span)
+ok      Y10 metadata value with 'CON&#45;424242' is refused
+ok      Y7 lower-case item id 'con-424242' is refused
+ok      Y7b mixed-case item id 'Con-424242' is refused
+ok      Y7c lower-case TP id 'tp-01' is refused
+ok      Y0g golden-FALSE: 'round-1', 'v1.6.7', 'Apache-2.0' and a section mark pass
+ok      Y0h golden-FALSE: '&' inside a code span passes
+ok      Y5 bare 'x.txt#L4' is refused (prose word grammar)
+ok      Y5b bare 'x.txt:L4' is refused (prose word grammar)
+ok      Y5c bare 'x.log' is refused (prose word grammar)
+ok      Y5d bare 'x.txt}' is refused (prose word grammar)
+ok      Y5f bare 'x.jsonl' is refused (prose word grammar)
+ok      Y5g bare dotted name 'e.g.x' is refused (prose word grammar)
+ok      Y6 GFM www autolink is refused (prose word grammar)
+ok      Y6b GFM email autolink is refused
+ok      Y5e code span 'x.log' must resolve and does not
+ok      Y5h code span dotted code term must be declared
+ok      Y5i code span '@scope/name' that is not declared
+ok      Y8 'Register-row:' (hyphen) in an unbound item is refused
+ok      Y8b binding without the file name in an unbound item is refused
+ok      Y8c 'register_row TP 01' in an unbound item is refused
+ok      Y8d golden-FALSE: a file list naming the register and its rows passes
+ok      Y8e a bound item's binding in the hyphen form fails
+ok      TS0 golden-FALSE: one valid TSV row passes
+ok      TS1 enum value outside its clause (F) set fails (kills MC5)
+ok      TS2 empty lifecycle_state fails
+ok      TS3 security-private lifecycle fails (kills MC4)
+ok      TS3b security-private in a free cell fails (kills MC4)
+ok      TS4 item not in the database fails
+ok      TS5 item that is no register row's item fails (kills MC6)
+ok      TS6 a row with a missing cell fails
+ok      TS7 upstream_url that differs from the register row's upstream fails
+ok      TS8 upstream_url on a host that is not github.com fails
+ok      TS9 fork_url with no evidence file cannot be bound
+ok      TS10 fork_url not named by its evidence file fails (reviewer P12)
+ok      TS11 golden-FALSE: fork_url named by its evidence file, matching sha256
+ok      TS11b golden-FALSE: fork_url named in the plain form by its evidence file
+ok      TS12 evidence glob fails
+ok      TS13 evidence with a line range fails
+ok      TS14 evidence sha256 that does not match the file fails
+ok      TS15 evidence path that is not tracked fails
+ok      TS16 duplicate field line fails
+ok      U3 unknown option carrying an absolute path is redacted
+ok      U4 bad --timeout value carrying an absolute path is redacted
+ok      F7 --db path with a hash is opened as that file (no stray file)
+ok      F7 --db path with a question mark is opened as that file (no stray file)
+ok      F7 --db path with a percent is opened as that file (no stray file)
+ok      U1 unknown option is a usage error
+ok      U2 removed option --register is a usage error
+ok      X1 no git fetch/pull/clone/push was attempted
+ok      X2 the git double was really used (ls-remote seen online)
+SUMMARY: passed 191 failed 0 skipped 0
+rc=0

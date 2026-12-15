@@ -1,0 +1,10 @@
+{
+  "evidence": {
+    "siblings": [
+      ".kimi-code-kimi1",
+      ".kimi-code-kimi2"
+    ]
+  },
+  "reason": "second-account rerun is operator-scheduled; sibling credentials are not read by the harness",
+  "verdict": "SKIP"
+}

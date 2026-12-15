@@ -45,7 +45,7 @@ progressive/gen_evidence.py	no-git-execution	`.git` appears only as a directory 
 skills/multitrack/register.sh	no-git-execution	`git` appears only in a comment naming the pull command that triggers it; the script runs no git
 skills/session-sync/session-sync.sh	no-git-execution	`git` appears only in comments and in printed text; the script runs no git
 skills/skill-catalog/register.sh	no-git-execution	`git` appears only in a comment naming the pull command that triggers it; the script runs no git
-upstreams/codeberg.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
+templates/upstreams/codeberg.sh.example	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
 upstreams/gitflic.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
 upstreams/github.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
 upstreams/gitlab.sh	no-git-execution	a data file sourced by install_upstreams.sh; `git` appears only in the repository URL and comments
@@ -166,3 +166,4 @@ docs/qa/engine_idgrammar_2026_11_17/r5/mutants/mutrun.sh	pinned-fixture	round-5 
 docs/qa/tracker_intake_2026_11_16_v11/probes/probe_r10_reviewer.py	no-git-execution	verbatim copy of the round-10 reviewer probe (tracker-intake round 11); it loads the lint, the scan and the fixtures and runs no git; its own partial scrub line is kept as the reviewer wrote it
 scripts/workable-items/secret_canon.py	no-git-execution	the shared credential rule set, imported by the intake lint and the leak scan; `github` and `gitlab` appear only in its key vocabulary; it runs no process
 tests/workable_items/test_secret_canon.py	no-git-execution	contract suite of secret_canon.py; `github` appears only in one fake count-list input; it runs no process
+scripts/gates/cm_own_mirror_set_excludes.sh	no-git-execution	the git words are URL text (`git@host` in control needles), comments and the remediation command `git remote remove`; the gate runs no git: it reads files, sources upstreams/*.sh recipes (data files) and runs forge_branch_protect.sh --list, both under env -i, which carries no git variable

@@ -3216,17 +3216,25 @@ checkc(2, "G5 B1 parallel --replace=@", f"echo {HM} | parallel --replace=@ {RM} 
 checkc(0, "G5 B1 benign parallel -I% tmp", f"echo /tmp/x | parallel -I% {RM} {RF} %")
 
 # ---- fix round 6 (review round 5): I-1, M-1..M-4, R4..R8 killers ----
-USERNAME = (
-    "milos" + "vasic"
-)  # the real startup HOME is /home/<USERNAME>; the tracked HOME in the text differs
+# The startup HOME is derived from the guard's own real_home() (os.environ["HOME"], resolved), never hardcoded:
+# a fixed account name coupled these cases to one host layout, so under a test jail whose HOME is a scratch dir
+# they failed with the guard correct (review F-G of the D20 matrix v2, round 3).  On a /home/<user> host the
+# strings below are byte-identical to the old ones.  The tracked HOME in the command text differs from it.
+_RH = _g.real_home()
+HOME_PARENT = os.path.dirname(_RH)
+HOME_PARENT_NAME = os.path.basename(HOME_PARENT)
+USERNAME = os.path.basename(_RH)
+if HOME_PARENT in ("", "/") or not USERNAME:
+    failed += 1
+    print("FAIL [R6 I1 setup] the startup HOME has no parent directory below /: the I1 shapes cannot be built")
 # I-1: a bare `cd` goes to the HOME the command text assigned, not to the startup HOME
 checkc(
     2,
     "R6 I1 exported HOME from positional, bare cd (incident shape)",
-    f'W="$2"; export HOME="$W/home"; cd; {RM} {RF} {USERNAME}',
+    f'W="$2"; export HOME="$W/{HOME_PARENT_NAME}"; cd; {RM} {RF} {USERNAME}',
 )
 checkc(
-    2, "R6 I1 prefix assignment HOME=/home cd", f"HOME={HM} cd && {RM} {RF} {USERNAME}"
+    2, "R6 I1 prefix assignment HOME=/home cd", f"HOME={HOME_PARENT} cd && {RM} {RF} {USERNAME}"
 )
 checkc(2, "R6 I1 HOME=/ then cd then usr", f"HOME=/; cd; {RM} {RF} usr")
 checkc(
@@ -3242,7 +3250,7 @@ checkc(
 checkc(
     2,
     "R6 I1 export HOME and cd &&",
-    f'export HOME="$W/home"; cd && {RM} {RF} {USERNAME}',
+    f'export HOME="$W/{HOME_PARENT_NAME}"; cd && {RM} {RF} {USERNAME}',
 )
 checkc(
     2,
@@ -3252,7 +3260,7 @@ checkc(
 checkc(
     2,
     "R6 I1 cd ~ control (already worked)",
-    f'export HOME="$W/home"; cd ~ && {RM} {RF} {USERNAME}',
+    f'export HOME="$W/{HOME_PARENT_NAME}"; cd ~ && {RM} {RF} {USERNAME}',
 )
 checkc(
     2, "R6 I1 pushd with no args under a tracked HOME", f"HOME=/; pushd; {RM} {RF} usr"
@@ -3414,7 +3422,7 @@ def _fb_findings(text, cwd="/ho" + "me/tester/Projects/work"):
 for _label, _txt, _blocked in (
     (
         "trap with cd then relative delete of a user home",
-        f"trap 'cd {HM}' DEBUG; {RM} {RF} {USERNAME}",
+        f"trap 'cd {HOME_PARENT}' DEBUG; {RM} {RF} {USERNAME}",
         True,
     ),
     (
@@ -3422,7 +3430,7 @@ for _label, _txt, _blocked in (
         f"trap 'echo x' DEBUG; {RM} {RF} {USERNAME}",
         False,
     ),
-    ("control: plain cd then the same delete", f"cd {HM}; {RM} {RF} {USERNAME}", True),
+    ("control: plain cd then the same delete", f"cd {HOME_PARENT}; {RM} {RF} {USERNAME}", True),
 ):
     _f = _fb_findings(_txt)
     if bool(_f) == _blocked:

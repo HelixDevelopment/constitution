@@ -1,0 +1,18 @@
+KNOWN CON-2002 created_at: replay time 2026-12-08 06:34:56 (vehicle 2026-12-08 05:09:15), not carried
+KNOWN CON-2003 created_at: replay time 2026-12-08 06:34:56 (vehicle 2026-12-08 05:09:15), not carried
+KNOWN CON-2004 created_at: replay time 2026-12-08 06:34:57 (vehicle 2026-12-08 05:09:15), not carried
+KNOWN CON-2005 created_at: replay time 2026-12-08 06:34:57 (vehicle 2026-12-08 05:09:16), not carried
+KNOWN CON-2006 created_at: replay time 2026-12-08 06:34:57 (vehicle 2026-12-08 05:09:16), not carried
+KNOWN CON-2007 created_at: replay time 2026-12-08 06:34:58 (vehicle 2026-12-08 05:09:16), not carried
+KNOWN CON-2008 created_at: replay time 2026-12-08 06:34:58 (vehicle 2026-12-08 05:09:17), not carried
+KNOWN CON-2009 created_at: replay time 2026-12-08 06:34:59 (vehicle 2026-12-08 05:09:17), not carried
+KNOWN CON-2010 created_at: replay time 2026-12-08 06:35:00 (vehicle 2026-12-08 05:09:17), not carried
+KNOWN CON-2011 created_at: replay time 2026-12-08 06:35:00 (vehicle 2026-12-08 05:09:18), not carried
+KNOWN CON-2012 created_at: replay time 2026-12-08 06:35:00 (vehicle 2026-12-08 05:18:02), not carried
+KNOWN CON-2013 created_at: replay time 2026-12-08 06:35:01 (vehicle 2026-12-08 05:31:42), not carried
+KNOWN CON-2014 created_at: replay time 2026-12-08 06:35:01 (vehicle 2026-12-08 05:34:48), not carried
+KNOWN CON-2015 created_at: replay time 2026-12-08 06:35:01 (vehicle 2026-12-08 05:34:49), not carried
+KNOWN CON-2016 created_at: replay time 2026-12-08 06:35:01 (vehicle 2026-12-08 05:44:52), not carried
+KNOWN CON-2017 created_at: replay time 2026-12-08 06:35:02 (vehicle 2026-12-08 05:53:00), not carried
+MISMATCH CON-450: an item the landing must not touch differs from the target
+RESULT: FAIL mode=REPLAY items=16 mismatches=1 known=16

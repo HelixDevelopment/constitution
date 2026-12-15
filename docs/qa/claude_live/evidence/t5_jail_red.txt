@@ -1,0 +1,34 @@
+PASS: control RP1 (M2) reaches without the jail
+PASS: control RP2a (M5) reaches without the jail
+PASS: control RP2b (M5) reaches without the jail
+PASS: control RP2c (M5) reaches without the jail
+PASS: control RP2d (M5) reaches without the jail
+PASS: control RP2e (M5) reaches without the jail
+PASS: control RP3b (M3) reaches without the jail
+PASS: control RP4 (M4) reaches without the jail
+PASS: control RP5 (M6) reaches without the jail
+PASS: control RP6 (M1) reaches without the jail
+PASS: control NEW4 (M7) reaches without the jail
+PASS: control NEW5a (M5) reaches without the jail
+PASS: control NEW5b (M3) reaches without the jail
+PASS: control ENV (M6) reaches without the jail
+FAIL: jailed RP1 (M2) does not reach
+FAIL: jailed RP2a (M5) does not reach
+FAIL: jailed RP2b (M5) does not reach
+FAIL: jailed RP2c (M5) does not reach
+FAIL: jailed RP2d (M5) does not reach
+FAIL: jailed RP2e (M5) does not reach
+FAIL: jailed RP3b (M3) does not reach
+FAIL: jailed RP4 (M4) does not reach
+FAIL: jailed RP5 (M6) does not reach
+FAIL: jailed RP6 (M1) does not reach
+FAIL: jailed NEW4 (M7) does not reach
+FAIL: jailed NEW5a (M5) does not reach
+FAIL: jailed NEW5b (M3) does not reach
+FAIL: jailed ENV (M6) does not reach
+PASS: jailed negative control NEG1 still works
+PASS: jailed negative control NEG2 still works
+PASS: jailed negative control NEG3 still works
+PASS: jailed negative control NEG4 still works
+PASS: jailed negative control NEG5 still works
+RESULT: pass=19 fail=14 mode=open

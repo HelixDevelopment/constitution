@@ -1,0 +1,10 @@
+2026-12-08T05:05:25Z
+installed opencode --version: opencode v2.3.2
+latest_release=v2.4.5 2026-12-04T23:55:08Z
+default_branch=dev archived=false
+~/.claude/plugins plugin_cache_files_with_sse_url=0
+~/.claude-claude5/plugins plugin_cache_files_with_sse_url=1
+~/.claude-shared/plugins plugin_cache_files_with_sse_url=1
+control: fabricated needle in ~/.claude-shared/plugins files=0
+~/.claude-shared/plugins/data/dash0-claude-plugins-official/09f54cd2-bbc4-42e2-81e6-8e453f2c3261/events.jsonl
+~/.claude-claude5/plugins/data/dash0-claude-plugins-official/09f54cd2-bbc4-42e2-81e6-8e453f2c3261/events.jsonl

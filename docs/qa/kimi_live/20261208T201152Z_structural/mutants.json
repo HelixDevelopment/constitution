@@ -1,0 +1,477 @@
+{
+  "killed": 52,
+  "total": 52,
+  "survived": [],
+  "invalid": [],
+  "trap_invocations_nonzero": [],
+  "results": [
+    {
+      "id": "O01",
+      "guards": "exit precedence (FAIL first)",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O02",
+      "guards": "empty set is BLIND, never PASS",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O03",
+      "guards": "BLOCKED is not PASS",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O04",
+      "guards": "A: binary identity",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O05",
+      "guards": "E/V5: doctor rc",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O06",
+      "guards": "D: doctor control needle",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O07",
+      "guards": "R5-I3/V1: K2 row",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O08",
+      "guards": "R5-I3/V1: K2 rc",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O09",
+      "guards": "B: ambient region env",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O10",
+      "guards": "NEW-4: stale region marker",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O11",
+      "guards": "Q: base_url host mismatch",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O12",
+      "guards": "Q: host suffix boundary",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O13",
+      "guards": "R5-I4/V3: wire selector escaping",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O14",
+      "guards": "H: wire created after start",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O15",
+      "guards": "D: K7 canary needle",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O16",
+      "guards": "K7 dead key needs doctor proof",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O17",
+      "guards": "K6 hook canary",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O18",
+      "guards": "V8: ACP reply id",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O19",
+      "guards": "V8: ACP agent name non-empty",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O20",
+      "guards": "V6: dead refresh token",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O21",
+      "guards": "K9 expired, no refresh",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O22",
+      "guards": "R5-I2/V2: weekly quota window",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O23",
+      "guards": "R5-I2/V2: quota by error name",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O24",
+      "guards": "V12: exact OK",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O25",
+      "guards": "H: stdout session id must match",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O26",
+      "guards": "auth refusal is not FAIL/quota",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O27",
+      "guards": "V13: K5 derived from K4",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "O28",
+      "guards": "P1: budget 0 means no turn",
+      "file": "kimi_matrix/oracles.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C01",
+      "guards": "P1/S: --unshare-net",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C02",
+      "guards": "P2/B: --clearenv",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C03",
+      "guards": "P2/B: exact env allowlist",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C04",
+      "guards": "C/S: account home replaced by fixture",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C05",
+      "guards": "C: fixture outside account home",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C06",
+      "guards": "S: snapshot blanks api_key",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C07",
+      "guards": "P2: runner env",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C08",
+      "guards": "F: timeout is a capture",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C09",
+      "guards": "D: sandbox probe sees the network",
+      "file": "kimi_matrix/collect.py",
+      "tier": "B",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "C10",
+      "guards": "C: extra binds never from account home",
+      "file": "kimi_matrix/collect.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L01",
+      "guards": "R5-I1/V11: every planned run offline",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L02",
+      "guards": "P1: budget needs --live",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L03",
+      "guards": "P1: pinned sha",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L04",
+      "guards": "P1: approval token text",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L05",
+      "guards": "P1: token is one-shot",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L06",
+      "guards": "G/m: overrides never write docs/qa",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L07",
+      "guards": "determinism: N iterations agree",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L08",
+      "guards": "D: failed probe runs nothing",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L09",
+      "guards": "S: live fixture removed",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L10",
+      "guards": "S: real-state tripwire",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L11",
+      "guards": "S: scratch removed",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L12",
+      "guards": "D: canaries planted",
+      "file": "kimi_matrix/cli.py",
+      "tier": "B",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L13",
+      "guards": "evidence dir must be new",
+      "file": "kimi_matrix/cli.py",
+      "tier": "A",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    },
+    {
+      "id": "L14",
+      "guards": "K10 siblings of the target home only",
+      "file": "kimi_matrix/cli.py",
+      "tier": "B",
+      "status": "KILLED",
+      "suite_rc": 1,
+      "trap_invocations": "0"
+    }
+  ]
+}

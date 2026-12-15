@@ -1,0 +1,67 @@
+{
+  "id": "OC-01",
+  "title": "opencode --version",
+  "n_iter": 3,
+  "ts": "2026-12-07T21:34:38.761842+00:00",
+  "identity": {
+    "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
+    "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",
+    "version_out": "opencode v2.3.2",
+    "run_context": {
+      "argv": [
+        "scripts/testing/opencode_live_matrix.py"
+      ],
+      "cwd": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+      "overrides": {},
+      "unknown_overrides": [],
+      "target_redirects": [],
+      "live_evidence": true,
+      "ambient_env": {
+        "HOME": "/home/milosvasic"
+      },
+      "ambient_opencode_env_names": [
+        "OPENCODE_AGENT_SKILLS_SUPERPOWERS_MODE"
+      ],
+      "paths": {
+        "driver": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/scripts/testing/opencode_live_matrix.py",
+        "root": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+        "home": "/home/milosvasic",
+        "config": "/home/milosvasic/.config/opencode/opencode.json",
+        "plugin_cache": "/home/milosvasic/.cache/opencode/npm",
+        "skills_src": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/skills",
+        "skills_wired": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/.opencode/skills",
+        "ext_fixture": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/tests/extensions/fixtures/hello-fixture",
+        "proc_root": "/proc",
+        "opencode_bin": "/home/milosvasic/.opencode/bin/opencode"
+      },
+      "expect_version": "2.3.2"
+    }
+  },
+  "live_evidence": true,
+  "verdict": "PASS",
+  "detail": "expect v2.3.2 rc=0",
+  "iterations": [
+    {
+      "iter": 1,
+      "verdict": "PASS",
+      "obs_sha256": "60343b5bd645c86e3d5a319a67723a9fbf6351c8d9d8c600fa17994627a0b7a7",
+      "raw": "OC-01.iter1.raw",
+      "extra": {}
+    },
+    {
+      "iter": 2,
+      "verdict": "PASS",
+      "obs_sha256": "60343b5bd645c86e3d5a319a67723a9fbf6351c8d9d8c600fa17994627a0b7a7",
+      "raw": "OC-01.iter2.raw",
+      "extra": {}
+    },
+    {
+      "iter": 3,
+      "verdict": "PASS",
+      "obs_sha256": "60343b5bd645c86e3d5a319a67723a9fbf6351c8d9d8c600fa17994627a0b7a7",
+      "raw": "OC-01.iter3.raw",
+      "extra": {}
+    }
+  ],
+  "control_needle": "passed"
+}

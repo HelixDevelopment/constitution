@@ -1,0 +1,1 @@
+enabled fixture -> wire rc=0 out=wired 1 shim(s) for 1 extension(s) into <scratch>/proj | verify rc=0 out=OK   hello-fixture | files=['hello-fixture.md'] marker=True | control(no enable) files=[]

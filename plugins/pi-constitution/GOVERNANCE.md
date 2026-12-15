@@ -6,7 +6,7 @@
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
 | Status | active |
-**Version:** 1.0.0 · **Classification:** universal (per §11.4.17) · **Owner:** Constitution submodule
+**Version:** 1.1.0 (unreleased, not tagged) · **Classification:** universal (per §11.4.17) · **Owner:** Constitution submodule
 
 This document traces every rule this plugin implements or complies with, to the
 Constitution anchor that mandates it. It is the compliance record for auditors

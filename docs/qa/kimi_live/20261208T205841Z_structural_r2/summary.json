@@ -1,0 +1,278 @@
+{
+  "ambient_env_names_relevant": [
+    "KIMI_API_KEY"
+  ],
+  "binary_identity_conditional": false,
+  "budget": 0,
+  "captured_utc": "2026-12-08T20:59:17.894037+00:00",
+  "checks": {
+    "K0": {
+      "evidence": {
+        "sha256": "238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee",
+        "version": "2.9.1"
+      },
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K1": {
+      "evidence": {
+        "rc": 0,
+        "status": "OK"
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K10": {
+      "evidence": {
+        "siblings": [
+          ".kimi-code-kimi1",
+          ".kimi-code-kimi2"
+        ]
+      },
+      "reason": "second-account rerun is operator-scheduled; sibling credentials are not read by the harness",
+      "verdict": "SKIP"
+    },
+    "K2": {
+      "evidence": {
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K3": {
+      "evidence": {
+        "base_url_host": "api.kimi.ai",
+        "effective_region": "global",
+        "marker": "mainland-cn",
+        "source": "configured oauth_host",
+        "source_derived": "FAIL",
+        "source_derived_reason": "region_marker_stale: the marker names a different region than the logged-in resolution; kimi falls back to the marker when logged out"
+      },
+      "reason": "region precedence read from kimi source, not captured from a kimi 2.9.1 run",
+      "verdict": "PROVISIONAL"
+    },
+    "K4": {
+      "evidence": {},
+      "reason": "live model turns are blocked by design: running kimi against the real provider needs the real login inside the sandbox, and kimi may refresh (rewrite) that credential. An operator decision is required (see docs/qa/kimi_live/STRUCTURAL_R2.md, 'Operator decision owed'); no approval token or flag can substitute for it",
+      "verdict": "NEEDS_OPERATOR"
+    },
+    "K5": {
+      "evidence": {},
+      "reason": "derived from K4: the live turn is blocked pending an operator decision",
+      "verdict": "NEEDS_OPERATOR"
+    },
+    "K6": {
+      "evidence": {
+        "canary_fired": true,
+        "jev_gate_hooks": 1
+      },
+      "iterations": [
+        "PROVISIONAL",
+        "PROVISIONAL",
+        "PROVISIONAL"
+      ],
+      "reason": "hook engine executed this run's SessionStart canary (zero model calls); the jev-gate PreToolUse hook needs a model-issued tool call, so its execution is NOT_RUN_BUDGET_ZERO",
+      "verdict": "PROVISIONAL"
+    },
+    "K7": {
+      "evidence": {
+        "discovered": [
+          "kmcanary"
+        ],
+        "in_config_mcp_servers": true,
+        "in_user_mcp_json": false
+      },
+      "iterations": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "reason": "dead_key_mcp_servers: registered only under config.toml [mcp_servers], which the v2 engine ignores (kimi doctor says so); kimi reads mcpServers from mcp.json only",
+      "verdict": "FAIL"
+    },
+    "K8": {
+      "evidence": {
+        "agent": {
+          "name": "Kimi Code CLI",
+          "version": "2.9.1"
+        },
+        "protocolVersion": 1,
+        "rc": 0
+      },
+      "iterations": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "reason": "",
+      "verdict": "PASS"
+    },
+    "K9": {
+      "evidence": {},
+      "reason": "credential expiry needs the credential content, which the harness never reads (F4); the oracle k9_token is ready for an operator-run reading",
+      "verdict": "NEEDS_OPERATOR"
+    }
+  },
+  "collect_sha256": "1c95a64fe5732b141e4b814813d672631506344f7308103cfdb18dda8afa2bbc",
+  "credentials_in_sandbox": "never",
+  "harness_commit": "1d059bd2-dirty",
+  "harness_sha256": "13be0e9e03c99d0e8f2270f63264ffb6384c586a6463cfed0b317e465f075d2a",
+  "invocations": [
+    {
+      "network": "unshared",
+      "purpose": "sandbox probe (/bin/sh, no kimi)"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K0 version"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K1/K7 doctor"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K2 provider list"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K8 acp initialize"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K1/K7 doctor"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K2 provider list"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K8 acp initialize"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K1/K7 doctor"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K2 provider list"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K8 acp initialize"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K6/K7 zero-call probe (no network, no credential)"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K6/K7 zero-call probe (no network, no credential)"
+    },
+    {
+      "network": "unshared",
+      "purpose": "K6/K7 zero-call probe (no network, no credential)"
+    }
+  ],
+  "kimi_bin_sealed": true,
+  "kimi_bin_sha256": "238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee",
+  "kimi_bin_source_sha256_at_seal": "238682d3febac908feba6777c2fc393fdbba7d7df173c532d2acc8e4d6d87aee",
+  "kimi_version": "2.9.1",
+  "model_calls_attempted": 0,
+  "model_calls_made": 0,
+  "n_iter": 3,
+  "network": "unshared for every kimi invocation",
+  "oracles_sha256": "5b817406951304cbf265a08591d58a8f2c0cab6dc109ea0487a875f321378e47",
+  "real_state_tripwire": {
+    "all_unchanged": true,
+    "config_unchanged": true,
+    "credential_unchanged": true,
+    "credentials_dir_unchanged": true,
+    "method": "stat only"
+  },
+  "sandbox_probe": {
+    "credential_paths": [
+      "<HOME>/.km_needle/credentials/needle.json"
+    ],
+    "credentials_visible": "0",
+    "env_names": [
+      "HOME",
+      "KIMI_CODE_HOME",
+      "KIMI_CODE_NO_AUTO_UPDATE",
+      "KIMI_DISABLE_TELEMETRY",
+      "LANG",
+      "PATH",
+      "TERM"
+    ],
+    "err": "",
+    "interfaces": [
+      "lo"
+    ],
+    "mounts": [
+      "/",
+      "/dev",
+      "/dev/full",
+      "/dev/null",
+      "/dev/pts",
+      "/dev/random",
+      "/dev/tty",
+      "/dev/urandom",
+      "/dev/zero",
+      "/etc",
+      "<HOME>",
+      "/proc",
+      "/tmp",
+      "/usr"
+    ],
+    "needles_seen": true,
+    "ok": true,
+    "pids": "5",
+    "rc": 0,
+    "sid": "1",
+    "sockets": [
+      "<HOME>/.km_needle/km_ctl.sock"
+    ]
+  },
+  "shapes_validated": {
+    "K1": [
+      "2.9.1"
+    ],
+    "K2": [
+      "2.9.1"
+    ],
+    "K4": [],
+    "K5": [],
+    "K6": [
+      "2.9.0",
+      "2.9.1"
+    ],
+    "K7": [
+      "2.9.0",
+      "2.9.1"
+    ],
+    "K8": [
+      "2.9.1"
+    ]
+  },
+  "snapshot": {
+    "copied": [
+      "config.toml",
+      "tui.toml",
+      "region"
+    ],
+    "redacted": 3,
+    "skipped_unparseable": []
+  },
+  "target": "account kimi home"
+}

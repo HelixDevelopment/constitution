@@ -471,8 +471,9 @@ ID_RANGE_GROUPS = [
             ),  # 288 added 2026-10-26 — all work on main, recursively; sibling of 113/188/195
             (297, 297),
             (299, 299),
+            (305, 305),
         ],
-    ),  # 299 added 2026-11-24 — §11.4.299 merged is not delivered until fast-forward pushed to every upstream and read back; sibling of 113/288/297. 297 note: 297 added 2026-11-07 — §11.4.297 pull-request delivery (declared mode, author-agent self-review and merge unless a human merge gate, reviewers read back); sibling of 113/181/188/288
+    ),  # 305 added 2026-12-07 — §11.4.305 upstream fork-fix-contribute-return (fork pin, upstream pull request, return to mainstream); sibling of 288/297/299 (fork lands on main, pull-request delivery, push to every upstream). 299 added 2026-11-24 — §11.4.299 merged is not delivered until fast-forward pushed to every upstream and read back; sibling of 113/288/297. 297 note: 297 added 2026-11-07 — §11.4.297 pull-request delivery (declared mode, author-agent self-review and merge unless a human merge gate, reviewers read back); sibling of 113/181/188/288
     (
         "host-and-resource-safety",
         [

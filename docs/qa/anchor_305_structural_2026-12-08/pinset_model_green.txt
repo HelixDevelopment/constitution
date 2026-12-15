@@ -1,0 +1,20 @@
+vocabulary from (F): open=7 ['forked', 'fork-pinned', 'upstream-pr-prepared', 'upstream-pr-open', 'upstream-merged', 'security-private', 'blocked-cla'] terminal=4 ['returned-to-mainstream', 'operator-retained-fork', 'operator-replaced-dependency', 'operator-workaround']
+model A cases: 40656
+  OLD-CANON(4a941797)      I1=3024 I1b=3024 I2=0 I3=0 I4=3612 I5=1743
+  OLD-COMPACT(4a941797)    I1=0 I1b=1365 I2=5208 I3=0 I4=3612 I5=1743
+  NEW                      I1=0 I1b=0 I2=0 I3=0 I4=0 I5=0
+  P1-no-release            I1=0 I1b=1323 I2=0 I3=0 I4=0 I5=0
+  P2-close-terminal-too    I1=0 I1b=0 I2=2520 I3=0 I4=0 I5=0
+  P3-no-integrity          I1=0 I1b=0 I2=0 I3=0 I4=3612 I5=0
+  P4-rerun-open-only       I1=1365 I1b=0 I2=0 I3=0 I4=0 I5=1449
+  P5-no-recurrence-item    I1=0 I1b=0 I2=0 I3=0 I4=0 I5=1743
+  CTL-trigger-only         I1=14931 I1b=3612 I2=0 I3=0 I4=3612 I5=1743
+  CTL-refuse-always        I1=0 I1b=0 I2=0 I3=20181 I4=3612 I5=1743
+model B cases: 242
+  OLD(4a941797)                      E1=39 E2=0 E3=16 E4=52
+  NEW                                E1=0 E2=0 E3=0 E4=0
+  Q1-expiry-on-terminal              E1=33 E2=0 E3=8 E4=44
+  Q2-branch-escalation-changes-row   E1=12 E2=0 E3=0 E4=0
+  Q3-stale-only-with-expiry          E1=0 E2=14 E3=0 E4=0
+  CTL-never-escalate                 E1=0 E2=91 E3=16 E4=0
+RESULT: as expected (NEW 0 violations; every old rule, mutant and control killed)

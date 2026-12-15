@@ -1,0 +1,351 @@
+== C0 BASELINE
+  [FAIL] C0-baseline: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT .*11\.4\.305/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c0
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C1 OLD-A-COMPACT
+  [FAIL] C1-old-A: rc 0 (want 1), want /CLAUSE-DIVERGENT .*\(A\)/, not /DIVERGENT   /
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c1
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C2 OLD-D-COMPACT
+  [FAIL] C2-old-D-compact: rc 0 (want 1), want /CLAUSE-DIVERGENT .*\(D\)/, not //
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c2
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C3 OLD-D-CANONICAL
+  [FAIL] C3-old-D-canonical: rc 0 (want 1), want /CLAUSE-DIVERGENT .*\(D\).*canonical/, not //
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c3
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C4 NEGATIVE-CONTROL
+  [FAIL] C4-negative-control: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c4
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C5 CANON-ABSENT
+  [FAIL] C5-canon-absent: rc 0 (want 2), want /BLIND/, not /PASS —/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c5
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C6 BAD-ROW
+  [FAIL] C6-bad-row: rc 0 (want 2), want /BLIND/, not /PASS —/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c6
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C7 OTHER-ANCHOR
+  [ok]   C7-other-anchor (rc 0)
+== C8 ENGINE-MUTANT
+PLANT: '_cpe_clause_rc=0; _cpe_clause_assertions || _cpe_clause_rc=$?' found 0 times in <sandbox>/c8/scripts/gates/lib/covenant_propagation_engine.sh (need exactly 1)
+  [FAIL] C8 could not plant
+== C9 CANON-DUPLICATED
+  [FAIL] C9-canon-duplicated: rc 0 (want 2), want /BLIND/, not /PASS —/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c9
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== C10 FOREIGN-ROOT
+  [FAIL] C10-foreign-root: rc 0 (want 0), want /CLAUSE-ASSERTIONS-NOT-APPLICABLE/, not /CLAUSE-DIVERGENT|CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/c10_foreign
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== RM1-RM8 (reviewer-authored, verbatim)
+  [FAIL] RM1-compact-A-contradiction: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/rm1-compact-a-contradiction
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM2-compact-D-contradiction: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/rm2-compact-d-contradiction
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM3-compact-fork-namespace-broken: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/rm3-compact-fork-namespace-broken
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM4-canonical-own-org-inverted: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/rm4-canonical-own-org-inverted
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM5-compact-C1-inverted: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/rm5-compact-c1-inverted
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM6-compact-I-weakened: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/rm6-compact-i-weakened
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] RM7-malformed-row-of-another-anchor-blinds: rc 0 (want 2), want /BLIND/, not /PASS —/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-304-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.304) under <sandbox>/rm7
+         | ✅ CM-COVENANT-114-304-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.304 block
+  [FAIL] RM8-compact-D-reversed-literals-parked: rc 0 (want 1), want /CLAUSE-DIVERGENT/, not /CLAUSE-LITERALS-PRESENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/rm8-compact-d-reversed-literals-parked
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+== ROW cases (data-pack driven)
+  [FAIL] ROW-1-compact: rc 0 (want 1), want «fork namespace that is NOT on the own-org list» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row0_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-1-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row0_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-2-canonical: rc 0 (want 1), want «it MUST NOT be on the consumer's own-org list» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row1_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-2-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row1_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-3-canonical: rc 0 (want 1), want «linked and contributed to rather than duplicated» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row2_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-3-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row2_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-3-compact: rc 0 (want 1), want «linked and contributed to rather than duplicated» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row2_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-3-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row2_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-4-canonical: rc 0 (want 1), want «a report with no fix does not stop the fork» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row3_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-4-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row3_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-4-compact: rc 0 (want 1), want «a report with no fix does not stop the fork» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row3_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-4-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row3_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-5-compact: rc 0 (want 1), want «when upstream already has the report or pull request» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row4_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-5-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row4_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-6-canonical: rc 0 (want 1), want «makes no fork» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row5_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-6-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row5_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-6-compact: rc 0 (want 1), want «makes no fork» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row5_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-6-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row5_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-7-compact: rc 0 (want 1), want «(C) Never push to the upstream repository» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row6_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-7-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row6_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-8-canonical: rc 0 (want 1), want «(1) NEVER push to the upstream repository» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row7_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-8-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row7_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-9-canonical: rc 0 (want 1), want «a mainstream release or upstream `main` contains the fix, whichever comes first» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row8_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-9-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row8_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-9-compact: rc 0 (want 1), want «a mainstream release or upstream `main` contains the fix, whichever comes first» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row8_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-9-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row8_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-10-canonical: rc 0 (want 1), want «the deciding evidence for the return is the re-run of the original reproduction» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row9_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-10-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row9_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-10-compact: rc 0 (want 1), want «the deciding evidence for the return is the re-run of the original reproduction» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row9_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-10-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row9_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-11-canonical: rc 0 (want 1), want «ancestry is a supporting signal, never the deciding one» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row10_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-11-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row10_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-11-compact: rc 0 (want 1), want «ancestry is a supporting signal, never the deciding one» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row10_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-11-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row10_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-12-canonical: rc 0 (want 1), want «contains its merge commit (`git merge-base --is-ancestor`)» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row11_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-12-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row11_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-12-compact: rc 0 (want 1), want «contains its merge commit (`git merge-base --is-ancestor`)» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row11_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-12-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row11_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-13-canonical: rc 0 (want 1), want «for a dependency consumed by upstream commit, upstream `main` contains it» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row12_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-13-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row12_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-13-compact: rc 0 (want 1), want «for a dependency consumed by upstream commit, upstream `main` contains it» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row12_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-13-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row12_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-14-compact: rc 0 (want 1), want «GREEN with a failing ancestry check is `fixed-upstream-differently`» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row13_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-14-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row13_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-15-compact: rc 0 (want 1), want «(D) The return happens as soon as» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row14_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-15-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row14_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-16-canonical: rc 0 (want 1), want «(D) RETURN TO MAINSTREAM.** The return happens as soon as» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row15_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-16-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row15_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-17-canonical: rc 0 (want 1), want «`fixed-upstream-differently` is a return basis, never a lifecycle state» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row16_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-17-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row16_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-17-compact: rc 0 (want 1), want «`fixed-upstream-differently` is a return basis, never a lifecycle state» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row16_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-17-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row16_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-18-canonical: rc 0 (want 1), want «/ `fixed-upstream-differently` / `returned-to-mainstream`» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row17_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-18-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row17_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-19-canonical: rc 0 (want 1), want «`third_party: true`» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row18_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-19-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row18_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-19-compact: rc 0 (want 1), want «`third_party: true`» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row18_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-19-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row18_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-20-canonical: rc 0 (want 1), want «No other rule that binds an own repository binds the fork's upstream-authored content» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row19_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-20-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row19_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-21-compact: rc 0 (want 1), want «no other own-repository rule binds its upstream-authored content» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row20_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-21-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row20_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-22-compact: rc 0 (want 1), want «until the disclosure point nothing about it is pushed, posted or logged anywhere public» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row21_compact
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-22-compact-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row21_compact_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-23-canonical: rc 0 (want 1), want «are never pushed, committed, posted or logged to any repository» named
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row22_canonical
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [FAIL] ROW-23-canonical-DELETED: rc 0 (want 0), want /CLAUSE-LITERALS-PRESENT/, not /CLAUSE-DIVERGENT/
+         | ----------------------------------------------------------------------
+         | CM-COVENANT-114-305-PROPAGATION: 4 single-block-PRESENT, 0 POINTER-INHERITANCE-SKIP, 0 MISSING/DUPLICATED, 0 DIVERGENT (anchor 11.4.305) under <sandbox>/row22_canonical_del
+         | ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+  [ok]   ROWS-COVERED: 23 of 23 row(s) have a case
+  [ok]   UNTOUCHED: tracked files byte-identical before and after
+FAIL: 84 case(s) not as expected

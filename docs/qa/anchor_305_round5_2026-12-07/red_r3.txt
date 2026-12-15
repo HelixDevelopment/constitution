@@ -1,0 +1,7 @@
+NEEDLE: vocabularies parsed from Constitution.md match the r3 encoding (11 lifecycle, 9 contribution, 3 channel); fabricated state absent
+ruleset r3: 330 cells = 36 live + 96 terminal + 198 scoped-out; 0 live cell(s) FAIL
+multi-fix (pin carries X and Y): 4 unsafe return(s)
+  MULTIFIX-UNSAFE return triggered by Y with X=none, Y=ours drops the fix still missing from mainstream
+  MULTIFIX-UNSAFE return triggered by Y with X=none, Y=different drops the fix still missing from mainstream
+  MULTIFIX-UNSAFE return triggered by X with X=ours, Y=none drops the fix still missing from mainstream
+  MULTIFIX-UNSAFE return triggered by X with X=different, Y=none drops the fix still missing from mainstream

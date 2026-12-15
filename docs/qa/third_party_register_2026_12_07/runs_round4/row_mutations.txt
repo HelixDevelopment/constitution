@@ -1,0 +1,16 @@
+row sha256=01c4e679e11001e8ff400e0a7eb000a84c53515f098a61e379b8643379ba3735
+test sha256=e67502c25e69d7f069bd73b90a2adf16dd594e344816b1f89dd559241cdcb35d
+mutant RM1_heading_always_present: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM2_summary_line_dropped: test exit=1 CAUGHT; failing cases: anchor present, register clean
+mutant RM3_skip_exits_0: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM4_skip_code_outside_set: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM5_blind_accepted_with_heading: test exit=0 EQUIVALENT (the same condition also requires a 'VERDICT: PASS-OFFLINE' line, which the checker prints only with exit 3); failing cases: none
+mutant RM6_checker_lines_unprefixed: test exit=1 CAUGHT; failing cases: anchor present, register clean
+mutant RM7_fail_lines_ignored: test exit=0 EQUIVALENT (a FAIL line makes the checker exit 1, and both accepted outcomes require exit 3 or 2); failing cases: none
+mutant RM8_controls_ignored: test exit=0 EQUIVALENT (a failed control makes the checker exit 2 with a 'control failed' verdict, which neither accepted outcome matches); failing cases: none
+mutant RM9_closed_set_emptied: test exit=1 CAUGHT; failing cases: the row's closed SKIP code set equals scripts/run_full_suite.sh's (7 vs 7 codes)
+mutant RM10_missing_constitution_ignored: test exit=0 EQUIVALENT (without the file the checker's verdict is 'anchor file not found', which the absent branch does not accept); failing cases: none
+mutant RM11_skip_reason_dropped: test exit=1 CAUGHT; failing cases: anchor absent, register clean
+mutant RM12_fail_row_exits_0: test exit=1 CAUGHT; failing cases: anchor present, cited file changed; anchor absent, cited file changed; Constitution.md missing; anchor heading present, clause (F) renamed; a tracked file equal to the path-negative needle
+unmutated: test exit=0 SUMMARY: 8 passed, 0 failed
+RESULT: PASS (every mutant caught or a documented equivalent, control passed)

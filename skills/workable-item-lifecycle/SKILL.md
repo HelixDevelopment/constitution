@@ -5,6 +5,24 @@ version: 1.4.0
 
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
 
+# Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
+
+# completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
+
+# consumers ignore unknown YAML keys. Carried forward verbatim from the
+
+# pre-superset builtin_skills copy — never invented (§11.4.6).
+
+triggers:
+
+  - "(?i)^how do i (?:properly )?(?:close|reopen|start|finish|block|obsolete)\\b.*\\b(?:workable )?item\\b.*$"
+  - "(?i)^(?:what|which) (?:status|type)\\b.*\\b(?:workable )?items?\\b.*$"
+  - "(?i)^(?:close|reopen|mark)\\b.*\\bworkable item\\b.*$"
+requires_isolation: false
+---
+
+# Workable Item Lifecycle
+
 | Field | Value |
 | --- | --- |
 | Revision | 1 |
@@ -27,24 +45,6 @@ version: 1.4.0
 - [Nothing may sit un-wired forever (§11.4.197)](#nothing-may-sit-un-wired-forever-114197)
 - [Per-item testing diary (§11.4.149)](#per-item-testing-diary-114149)
 - [Practical rules](#practical-rules)
-
-# Optional fields consumed ONLY by helix_code's internal regex-triggered REPL
-
-# completion-prompt loader (markdown_skills.go). Other Agent-Skills-format
-
-# consumers ignore unknown YAML keys. Carried forward verbatim from the
-
-# pre-superset builtin_skills copy — never invented (§11.4.6).
-
-triggers:
-
-  - "(?i)^how do i (?:properly )?(?:close|reopen|start|finish|block|obsolete)\\b.*\\b(?:workable )?item\\b.*$"
-  - "(?i)^(?:what|which) (?:status|type)\\b.*\\b(?:workable )?items?\\b.*$"
-  - "(?i)^(?:close|reopen|mark)\\b.*\\bworkable item\\b.*$"
-requires_isolation: false
----
-
-# Workable Item Lifecycle
 
 The workable-items **SQLite DB is the single source of truth** (§11.4.93,
 tracked in git per §11.4.95). Issues / Fixed / the summaries and their HTML /

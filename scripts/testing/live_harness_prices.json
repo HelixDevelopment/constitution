@@ -1,0 +1,4 @@
+{
+  "_note": "USD per 1,000,000 tokens. EVERY row is UNCONFIRMED: no price was fetched or verified in the authoring session (no network access was permitted). A model without a row is costed at the conservative default in live_guard.py (5.00 in / 25.00 out, status UNCONFIRMED_CONSERVATIVE_DEFAULT), and every estimate is multiplied by live_guard.SAFETY_FACTOR (1.25). The operator replaces rows with confirmed prices and sets status CONFIRMED with a source before the window.",
+  "claude-haiku-4-5": {"in_per_mtok": 1.00, "out_per_mtok": 5.00, "status": "UNCONFIRMED", "source": "Anthropic public list price as recalled by the author; not fetched in this session"}
+}

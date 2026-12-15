@@ -1,0 +1,9 @@
+2026-12-08T06:54:44Z
+command: bash scripts/run_full_suite.sh --verify-manifest
+MANIFEST: census file without manifest row: scripts/agent_extensions/pi-msub/msub_mutation_test.sh
+MANIFEST: census file without manifest row: scripts/gates/cm_extension_declaration_complete_mutation_test.sh
+MANIFEST: census file without manifest row: tests/security/test_no_sigpipe_grep_check.sh
+MANIFEST: census file without manifest row: tests/security/test_secret_scanner_fix_reverts.sh
+census: go/entry=5 js/entry=5 js/excluded=5 py/entry=45 py/excluded=51 py/fixture=24 py/member=37 runall/entry=13 runall/excluded=1 sh/entry=665 sh/excluded=43 sh/fixture=124 sh/member=408 total=1426
+RESULT: MANIFEST-MISMATCH (4 problem(s); nothing was run)
+exit=3

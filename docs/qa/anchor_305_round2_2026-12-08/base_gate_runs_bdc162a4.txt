@@ -1,0 +1,1085 @@
+# 2026-12-08T23:11:17Z gates on a git-archive copy of bdc162a4 (merge-base), files staged in a scratch git index, submodule gitlinks absent
+## mirror_lockstep: bash scripts/gates/cm_canonical_mirror_body_lockstep.sh
+CM-CANONICAL-MIRROR-BODY-LOCKSTEP: measuring repo=/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full
+CM-CANONICAL-MIRROR-BODY-LOCKSTEP: declared scope=/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/config/canonical_mirror_lockstep.tsv
+ROW 11.4.230 CLAUDE.md full-block DIVERGED canonical=dccf09b60c3e mirror=868eb8c84c4d
+ROW 11.4.230 AGENTS.md full-block LOCKSTEP sha256=dccf09b60c3e
+FAIL: 11.4.230/CLAUDE.md: body diverges (canonical sha256 dccf09b60c3e, mirror 868eb8c84c4d)
+FAIL diverged
+❌ CM-CANONICAL-MIRROR-BODY-LOCKSTEP: FAIL — the declared mirror scope diverges from the canonical anchor body; see the named anchors above.
+FAIL CM-CANONICAL-MIRROR-BODY-LOCKSTEP — the declared mirror scope diverges from the canonical anchor body; see the named anchors above.
+rc=1
+
+## readme_entrypoint: bash scripts/gates/cm_readme_doc_entrypoint_complete.sh
+ENTRY-ORPHAN	docs/faq/msub_faq.md
+ENTRY-ORPHAN	docs/findings/agent-brief-sizing.md
+ENTRY-ORPHAN	docs/findings/anthropic-identity-impossible.md
+ENTRY-ORPHAN	docs/findings/claude-api-failure-root-cause.md
+ENTRY-ORPHAN	docs/findings/con653_git_env_scrub_scripts_gates.md
+ENTRY-ORPHAN	docs/findings/host_saturation_from_oversubscription.md
+ENTRY-ORPHAN	docs/findings/kimi-quota-exhausted-not-region.md
+ENTRY-ORPHAN	docs/findings/kimi-region-hardcoded-wrong.md
+ENTRY-ORPHAN	docs/findings/kimi-token-expired.md
+ENTRY-ORPHAN	docs/findings/live-model-verification.md
+ENTRY-ORPHAN	docs/findings/model-availability-live-matrix.md
+ENTRY-ORPHAN	docs/findings/msub-identity-defect.md
+ENTRY-ORPHAN	docs/findings/tui_glitch_root_cause_measured.md
+ENTRY-ORPHAN	docs/findings/warning-triage.md
+ENTRY-ORPHAN	docs/guides/msub_user_guide.md
+ENTRY-ORPHAN	docs/manuals/audit_manual.md
+ENTRY-ORPHAN	docs/manuals/custody_manual.md
+ENTRY-ORPHAN	docs/manuals/fastcycle_manual.md
+ENTRY-ORPHAN	docs/manuals/label_sync_manual.md
+ENTRY-ORPHAN	docs/manuals/msub_manual.md
+ENTRY-ORPHAN	docs/mission/v74/evidence/T006_secret_canon_590_591.md
+ENTRY-ORPHAN	docs/mission/v74/OPERATOR_ACTIONS.md
+ENTRY-ORPHAN	docs/mission/v74/RELEASE_PRECONDITIONS.md
+ENTRY-ORPHAN	docs/mission/v74/SCOPE_DECISION.md
+ENTRY-ORPHAN	docs/mission/v77/ANCHOR_GAPS.md
+ENTRY-ORPHAN	docs/mission/v77/FORGOTTEN.md
+ENTRY-ORPHAN	docs/mission/v77/ISSUES_LEDGER.md
+ENTRY-ORPHAN	docs/mission/v77/LLM_CATALOG_STATE.md
+ENTRY-ORPHAN	docs/mission/v77/MATERIALS.md
+ENTRY-ORPHAN	docs/mission/v77/REQUIREMENTS.md
+ENTRY-ORPHAN	docs/mission/v77/RISKS_NEW.md
+ENTRY-ORPHAN	docs/mission/v77/SESSION_KNOWLEDGE.md
+ENTRY-ORPHAN	docs/mission/v77/SPEC002_READY.md
+ENTRY-ORPHAN	docs/mission/v77/SPECKIT_STATE.md
+ENTRY-ORPHAN	docs/mission/v77/TEST_COVERAGE.md
+ENTRY-ORPHAN	docs/mission/v77/UNBUILT_PROMISES.md
+ENTRY-ORPHAN	docs/mission/v77/UNFINISHED.md
+ENTRY-ORPHAN	docs/mission/v77/WORK_INVENTORY.md
+ENTRY-ORPHAN	docs/multi_subscription/CLAUDE_TETHER_TRUTH.md
+ENTRY-ORPHAN	docs/multi_subscription/EXTENSION_INVENTORY.md
+ENTRY-ORPHAN	docs/multi_subscription/EXTENSION_OWNERSHIP.md
+ENTRY-ORPHAN	docs/multi_subscription/KIMI_LOGIN_PROCEDURE.md
+ENTRY-ORPHAN	docs/multi_subscription/KIMI_TRUTH.md
+ENTRY-ORPHAN	docs/multi_subscription/MODEL_POLICY.md
+ENTRY-ORPHAN	docs/multi_subscription/POOL_READINESS.md
+ENTRY-ORPHAN	docs/multi_subscription/RELEASE_READINESS.md
+ENTRY-ORPHAN	docs/multi_subscription/UNIFIED_FAILOVER_DECISION.md
+ENTRY-ORPHAN	docs/qa/con450_census_fstring_fix/README.md
+ENTRY-ORPHAN	docs/qa/con653_654_remeasured/README.md
+ENTRY-ORPHAN	docs/qa/con653_scope_2026_12_07/README.md
+ENTRY-ORPHAN	docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md
+ENTRY-ORPHAN	docs/qa/secret_scanner_reverts_2026_12_07/README.md
+ENTRY-ORPHAN	docs/scripts/cm_codegraph_bulk_by_backlog.md
+ENTRY-ORPHAN	docs/scripts/cm_code_index_complete_before_ready.md
+ENTRY-ORPHAN	docs/scripts/cm_extension_declaration_complete.md
+ENTRY-ORPHAN	docs/scripts/cm_extension_declaration_complete_mutation_test.md
+ENTRY-ORPHAN	docs/scripts/cm_lumen_scoped_fresh.md
+ENTRY-ORPHAN	docs/scripts/msub.md
+ENTRY-ORPHAN	docs/scripts/msub_mutation_test.md
+ENTRY-VERDICT	FAIL	59	18
+CM-README-DOC-ENTRYPOINT-COMPLETE: FAIL — 59 orphan(s) exceed the accepted baseline 18: 59 - 18 = 41 NEW unreachable document(s). §11.4.212 requires a link path from 'README.md' to every in-scope doc
+rc=1
+
+## script_docs: bash scripts/gates/cm_script_docs_ratchet.sh
+CM-SCRIPT-DOCS-RATCHET: census root=/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full needle=present:scripts/gates/cm_script_docs_ratchet.sh
+CM-SCRIPT-DOCS-RATCHET: population=1649 scripts | fully-documented=1491 | NOT fully documented=158 (9.6%)
+CM-SCRIPT-DOCS-RATCHET:   missing_insource=110  missing_guide=70  missing_both=22
+CM-SCRIPT-DOCS-RATCHET:   exclusions applied — E1 fixtures/golden=130 E2 generated=0 E3 third_party=0 E4 symlink-shim=2 E5 dot-prefixed-residue=0; instrument-silent(zero-byte)=0
+CM-SCRIPT-DOCS-RATCHET:   floors — in-source block >= 5 non-blank header lines; guide >= 15 non-blank lines + an H1 (1569 guide files on disk)
+CM-SCRIPT-DOCS-RATCHET: per-directory debt (TOTAL metric — sequence the work by this, biggest first):
+CM-SCRIPT-DOCS-RATCHET:     dir:gates                        141 of   755 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:custody                       11 of    59 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:testing                        2 of    24 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:agent_extensions               2 of     9 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:full_suite                     1 of     3 missing
+CM-SCRIPT-DOCS-RATCHET:     dir:audit                          1 of     2 missing
+CM-SCRIPT-DOCS-RATCHET: FAIL class='TOTAL' reason=RATCHET_EXCEEDED (live=158 > ceiling=19) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='missing_insource' reason=RATCHET_EXCEEDED (live=110 > ceiling=19) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='missing_guide' reason=RATCHET_EXCEEDED (live=70 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='missing_both' reason=RATCHET_EXCEEDED (live=22 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:agent_extensions' reason=RATCHET_EXCEEDED (live=2 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:audit' reason=RATCHET_EXCEEDED (live=1 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:custody' reason=RATCHET_EXCEEDED (live=11 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:full_suite' reason=RATCHET_EXCEEDED (live=1 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:gates' reason=RATCHET_EXCEEDED (live=141 > ceiling=5) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: FAIL class='dir:testing' reason=RATCHET_EXCEEDED (live=2 > ceiling=0) — §11.4.18 debt GREW
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:codegraph' live=0 <= ceiling=3 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:constitution_ext' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:credscan' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:fastcycle' live=0 <= ceiling=6 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:hooks' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:release' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: OK   class='dir:validation' live=0 <= ceiling=1 (this directory now holds no §11.4.18 debt)
+CM-SCRIPT-DOCS-RATCHET: SUMMARY current=158 baseline=19 delta=139 failures=10
+CM-SCRIPT-DOCS-RATCHET: FAIL — the §11.4.18 documentation debt grew beyond its checked-in ratchet. Either write the guide + in-source block for the new script(s) (the debt goes back DOWN), or raise the ceiling in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/docs/findings/script_docs_ratchet.tsv in an explicit commit that states why — never a silent bump.
+rc=1
+
+## scripts_index: python3 scripts/testing/gen_scripts_docs_index.py --check
+gen_scripts_docs_index: FAIL — 212 of 1569 guide(s) are not linked from docs/scripts/README.md; run with --write to regenerate the block (§11.4.212)
+GEN-INDEX-GAP	anchor_block_scan.md
+GEN-INDEX-GAP	apply_pi_render_budget.md
+GEN-INDEX-GAP	cm_action_prefix_system.md
+GEN-INDEX-GAP	cm_action_prefix_system_mutation_test.md
+GEN-INDEX-GAP	cm_af_integration_status_docs.md
+GEN-INDEX-GAP	cm_anchor_block_integrity.md
+GEN-INDEX-GAP	cm_anchor_block_integrity_mutation_test.md
+GEN-INDEX-GAP	cm_antimess_control_data_plane_split.md
+GEN-INDEX-GAP	cm_antimess_invariant_catalogue.md
+GEN-INDEX-GAP	cm_antimess_level_triggered_loop.md
+GEN-INDEX-GAP	cm_antimess_level_triggered_loop_mutation_test.md
+GEN-INDEX-GAP	cm_antimess_loop_is_a_guard.md
+GEN-INDEX-GAP	cm_antimess_reconcile_or_refuse.md
+GEN-INDEX-GAP	cm_antimess_reconcile_or_refuse_mutation_test.md
+GEN-INDEX-GAP	cm_antimess_saga_forward_no_loss.md
+GEN-INDEX-GAP	cm_antimess_saga_forward_no_loss_mutation_test.md
+GEN-INDEX-GAP	cm_binding_doc_in_repo.md
+GEN-INDEX-GAP	cm_binding_doc_in_repo_mutation_test.md
+GEN-INDEX-GAP	cm_blocked_unblock_choices.md
+GEN-INDEX-GAP	cm_blocked_unblock_choices_mutation_test.md
+GEN-INDEX-GAP	cm_canonical_mirror_body_lockstep.md
+GEN-INDEX-GAP	cm_capability_matrix_present_and_in_sync.md
+GEN-INDEX-GAP	cm_claim_reality_ledger_complete.md
+GEN-INDEX-GAP	cm_claim_reality_ledger_complete_mutation_test.md
+GEN-INDEX-GAP	cm_closure.md
+GEN-INDEX-GAP	cm_closure_vocab_type_aware.md
+GEN-INDEX-GAP	cm_closure_vocab_type_aware_mutation_test.md
+GEN-INDEX-GAP	cm_code_index_agent_accessible.md
+GEN-INDEX-GAP	cm_code_index_agent_accessible_mutation_test.md
+GEN-INDEX-GAP	cm_code_index_complete_before_ready.md
+GEN-INDEX-GAP	cm_codegraph_bulk_by_backlog.md
+GEN-INDEX-GAP	cm_codegraph_wired.md
+GEN-INDEX-GAP	cm_commit_push_always_unblocked.md
+GEN-INDEX-GAP	cm_constitution_extensions_auto_wired.md
+GEN-INDEX-GAP	cm_constitution_never_enables_llmctl.md
+GEN-INDEX-GAP	cm_constitution_never_enables_llmctl_mutation_test.md
+GEN-INDEX-GAP	cm_continuation_doc_insync.md
+GEN-INDEX-GAP	cm_continuation_doc_insync_mutation_test.md
+GEN-INDEX-GAP	cm_correlation_id_threaded_across_boundaries.md
+GEN-INDEX-GAP	cm_crash_free_release_gate.md
+GEN-INDEX-GAP	cm_cutting_edge_posture_always_on.md
+GEN-INDEX-GAP	cm_dedicated_hook_validation_script.md
+GEN-INDEX-GAP	cm_dependency_pointer_preflight_fail_closed.md
+GEN-INDEX-GAP	cm_dependency_pointer_preflight_fail_closed_mutation_test.md
+GEN-INDEX-GAP	cm_device_lock_deadlock_free.md
+GEN-INDEX-GAP	cm_device_lock_deadlock_free_mutation_test.md
+GEN-INDEX-GAP	cm_discovery_channel_record_complete.md
+GEN-INDEX-GAP	cm_discovery_channel_record_complete_mutation_test.md
+GEN-INDEX-GAP	cm_doc_integrity_validation.md
+GEN-INDEX-GAP	cm_doc_revision_header_present.md
+GEN-INDEX-GAP	cm_doc_revision_header_present_mutation_test.md
+GEN-INDEX-GAP	cm_evidence_record_field_set_complete.md
+GEN-INDEX-GAP	cm_evidence_recorder_reconciled.md
+GEN-INDEX-GAP	cm_extension_catalog_documented.md
+GEN-INDEX-GAP	cm_extension_catalog_documented_mutation_test.md
+GEN-INDEX-GAP	cm_extension_declaration_complete.md
+GEN-INDEX-GAP	cm_extension_declaration_complete_mutation_test.md
+GEN-INDEX-GAP	cm_fixed_column_alignment.md
+GEN-INDEX-GAP	cm_fixed_summary_sync.md
+GEN-INDEX-GAP	cm_flaky_test_quarantine_wired.md
+GEN-INDEX-GAP	cm_gate_mutation_class.md
+GEN-INDEX-GAP	cm_gate_mutation_class_mutation_test.md
+GEN-INDEX-GAP	cm_gate_reconciled_not_fake_passed.md
+GEN-INDEX-GAP	cm_gemini_md_lockstep.md
+GEN-INDEX-GAP	cm_gemini_md_lockstep_mutation_test.md
+GEN-INDEX-GAP	cm_generated_artifacts_single_writer.md
+GEN-INDEX-GAP	cm_generated_artifacts_single_writer_mutation_test.md
+GEN-INDEX-GAP	cm_git_hooks_install_script.md
+GEN-INDEX-GAP	cm_git_hooks_install_script_mutation_test.md
+GEN-INDEX-GAP	cm_git_hooks_source_dir.md
+GEN-INDEX-GAP	cm_gitignore_precommit_audit.md
+GEN-INDEX-GAP	cm_guard_verdict_machine_written.md
+GEN-INDEX-GAP	cm_handoff_resumption_prompt_present.md
+GEN-INDEX-GAP	cm_handoff_resumption_prompt_present_mutation_test.md
+GEN-INDEX-GAP	cm_hooks_never_block_push.md
+GEN-INDEX-GAP	cm_human_readable_description.md
+GEN-INDEX-GAP	cm_human_readable_description_mutation_test.md
+GEN-INDEX-GAP	cm_idempotency_db_level_unique_guard.md
+GEN-INDEX-GAP	cm_install_upstreams_on_clone.md
+GEN-INDEX-GAP	cm_install_upstreams_on_clone_mutation_test.md
+GEN-INDEX-GAP	cm_issues_summary_sync.md
+GEN-INDEX-GAP	cm_item_integrity_status_type_id.md
+GEN-INDEX-GAP	cm_item_obsolete_details.md
+GEN-INDEX-GAP	cm_item_operator_blocked_details.md
+GEN-INDEX-GAP	cm_item_operator_blocked_details_mutation_test.md
+GEN-INDEX-GAP	cm_item_reopened_details.md
+GEN-INDEX-GAP	cm_item_reopened_details_mutation_test.md
+GEN-INDEX-GAP	cm_item_type_tracking.md
+GEN-INDEX-GAP	cm_item_type_tracking_mutation_test.md
+GEN-INDEX-GAP	cm_live_evidence_has_real_target_fields.md
+GEN-INDEX-GAP	cm_llmctl_only_acquisition.md
+GEN-INDEX-GAP	cm_lumen_scoped_fresh.md
+GEN-INDEX-GAP	cm_mandatory_helixtranslate_pipeline.md
+GEN-INDEX-GAP	cm_mandatory_helixtranslate_pipeline_mutation_test.md
+GEN-INDEX-GAP	cm_mandatory_translation_review.md
+GEN-INDEX-GAP	cm_mandatory_translation_review_mutation_test.md
+GEN-INDEX-GAP	cm_multitrack_autoinstall_wired.md
+GEN-INDEX-GAP	cm_multitrack_autoinstall_wired_mutation_test.md
+GEN-INDEX-GAP	cm_multitrack_bind_on_start.md
+GEN-INDEX-GAP	cm_multitrack_bind_on_start_mutation_test.md
+GEN-INDEX-GAP	cm_multitrack_bootstrap_idempotent.md
+GEN-INDEX-GAP	cm_multitrack_bootstrap_idempotent_mutation_test.md
+GEN-INDEX-GAP	cm_multitrack_fallback_monitor.md
+GEN-INDEX-GAP	cm_multitrack_fallback_monitor_mutation_test.md
+GEN-INDEX-GAP	cm_multitrack_headless_spawn.md
+GEN-INDEX-GAP	cm_multitrack_headless_spawn_mutation_test.md
+GEN-INDEX-GAP	cm_multitrack_ruler_supervisor.md
+GEN-INDEX-GAP	cm_multitrack_ruler_supervisor_mutation_test.md
+GEN-INDEX-GAP	cm_no_active_ci.md
+GEN-INDEX-GAP	cm_no_active_ci_mutation_test.md
+GEN-INDEX-GAP	cm_no_byte_identical_fork.md
+GEN-INDEX-GAP	cm_no_byte_identical_fork_mutation_test.md
+GEN-INDEX-GAP	cm_no_force_push_absolute.md
+GEN-INDEX-GAP	cm_no_force_push_absolute_mutation_test.md
+GEN-INDEX-GAP	cm_no_gate_lost_on_hook_disconnect.md
+GEN-INDEX-GAP	cm_owned_submodule_layout.md
+GEN-INDEX-GAP	cm_procedures_docs_present.md
+GEN-INDEX-GAP	cm_procedures_docs_present_mutation_test.md
+GEN-INDEX-GAP	cm_process_ownership_verified.md
+GEN-INDEX-GAP	cm_process_ownership_verified_mutation_test.md
+GEN-INDEX-GAP	cm_production_readiness_gauge.md
+GEN-INDEX-GAP	cm_production_readiness_gauge_mutation_test.md
+GEN-INDEX-GAP	cm_production_readiness_tracker_present.md
+GEN-INDEX-GAP	cm_production_readiness_tracker_present_mutation_test.md
+GEN-INDEX-GAP	cm_protected_regression_spec_gate.md
+GEN-INDEX-GAP	cm_qa_build_cadence_declared.md
+GEN-INDEX-GAP	cm_readme_doc_link_freshness.md
+GEN-INDEX-GAP	cm_readme_doc_link_rows_complete.md
+GEN-INDEX-GAP	cm_readme_doc_link_rows_complete_mutation_test.md
+GEN-INDEX-GAP	cm_readme_export_sync.md
+GEN-INDEX-GAP	cm_regression_guard_registered.md
+GEN-INDEX-GAP	cm_release_toggle_tracked_expiry.md
+GEN-INDEX-GAP	cm_release_toggle_tracked_expiry_mutation_test.md
+GEN-INDEX-GAP	cm_reproduction_record_before_fix.md
+GEN-INDEX-GAP	cm_request_capture_hook_wired.md
+GEN-INDEX-GAP	cm_request_capture_hook_wired_mutation_test.md
+GEN-INDEX-GAP	cm_request_history_doc_present.md
+GEN-INDEX-GAP	cm_request_history_doc_present_mutation_test.md
+GEN-INDEX-GAP	cm_resolve_by_name_not_index.md
+GEN-INDEX-GAP	cm_resolve_by_name_not_index_mutation_test.md
+GEN-INDEX-GAP	cm_review_finding_class_recorded.md
+GEN-INDEX-GAP	cm_safe_rm_protected_list_equals_guard.md
+GEN-INDEX-GAP	cm_safe_rm_protected_list_equals_guard_mutation_test.md
+GEN-INDEX-GAP	cm_script_target_shell_parseable.md
+GEN-INDEX-GAP	cm_script_target_shell_parseable_mutation_test.md
+GEN-INDEX-GAP	cm_session_resumption_file_present.md
+GEN-INDEX-GAP	cm_session_resumption_file_present_mutation_test.md
+GEN-INDEX-GAP	cm_shell_exec_redirection_scoped.md
+GEN-INDEX-GAP	cm_shell_exec_redirection_scoped_mutation_test.md
+GEN-INDEX-GAP	cm_status_summary_exists_for_every_status.md
+GEN-INDEX-GAP	cm_status_summary_exists_for_every_status_mutation_test.md
+GEN-INDEX-GAP	cm_status_summary_revision_header.md
+GEN-INDEX-GAP	cm_status_summary_revision_header_mutation_test.md
+GEN-INDEX-GAP	cm_status_summary_two_audience.md
+GEN-INDEX-GAP	cm_status_summary_two_audience_mutation_test.md
+GEN-INDEX-GAP	cm_summary_clarity_descriptions.md
+GEN-INDEX-GAP	cm_summary_clarity_descriptions_mutation_test.md
+GEN-INDEX-GAP	cm_tracker_sync_idempotent.md
+GEN-INDEX-GAP	cm_tracker_sync_idempotent_mutation_test.md
+GEN-INDEX-GAP	cm_universal_markdown_export_sync.md
+GEN-INDEX-GAP	cm_work_division_exclusive_claim.md
+GEN-INDEX-GAP	cm_work_division_exclusive_claim_mutation_test.md
+GEN-INDEX-GAP	cm_work_track_binding_hook_main_default_tested.md
+GEN-INDEX-GAP	cm_wrapper_stale_lock_auto_reap.md
+GEN-INDEX-GAP	cm_wrapper_stale_lock_auto_reap_mutation_test.md
+GEN-INDEX-GAP	cm_zero_findings_sweep_selftest.md
+GEN-INDEX-GAP	con015_census_jq_indirection_live.md
+GEN-INDEX-GAP	con018_codegraph_guard_variable_subcommand_live.md
+GEN-INDEX-GAP	con020_live_target.md
+GEN-INDEX-GAP	con020_pretrap_window_probe.md
+GEN-INDEX-GAP	con037_replica_for_symlink_escape_live.md
+GEN-INDEX-GAP	con038_wiring_ledger_rollback_dir_preflight_live.md
+GEN-INDEX-GAP	con041_backup_refusal_leaves_no_state_live.md
+GEN-INDEX-GAP	con043_oracle_exclusions_nonregular_live.md
+GEN-INDEX-GAP	con044_oracle_basis_line_claim_live.md
+GEN-INDEX-GAP	con066_census_jq_env_dump_live.md
+GEN-INDEX-GAP	con078_carrier_immune_block_honest_live.md
+GEN-INDEX-GAP	con100_env_gap_skip_not_fail_live.md
+GEN-INDEX-GAP	con111_faq_item10_states_shipped_live.md
+GEN-INDEX-GAP	con118_persistent_launch_user_bus_live.md
+GEN-INDEX-GAP	con119_unix_socket_path_live.md
+GEN-INDEX-GAP	con120_select_sample_unparseable_tristate_live.md
+GEN-INDEX-GAP	con144_env_census_blk_read_order_live.md
+GEN-INDEX-GAP	con146_stash_patch_canonical_live.md
+GEN-INDEX-GAP	con147_dash_nproc_live.md
+GEN-INDEX-GAP	con149_dash_echo_live.md
+GEN-INDEX-GAP	con170_fkidx1_list_opener_count_live.md
+GEN-INDEX-GAP	con216_host_report_ps_failure_live.md
+GEN-INDEX-GAP	con235_excl_lock_symlink_live.md
+GEN-INDEX-GAP	con269_doc_reachability_index_live.md
+GEN-INDEX-GAP	con272_readme_fixed_cell_revisions_live.md
+GEN-INDEX-GAP	con425_replace_ref_hides_secret_live.md
+GEN-INDEX-GAP	con428_secscan_readme_red_note_live.md
+GEN-INDEX-GAP	con438_caller_config_redirect_live.md
+GEN-INDEX-GAP	con488_consumer_section_counter_owned_live.md
+GEN-INDEX-GAP	con497_selfconsumer_root_config_live.md
+GEN-INDEX-GAP	con631_env_census_ambient_read_live.md
+GEN-INDEX-GAP	gate_mutation_class_hint.md
+GEN-INDEX-GAP	gen_scripts_docs_index.md
+GEN-INDEX-GAP	generated_artifact_causality.md
+GEN-INDEX-GAP	guard_paths.md
+GEN-INDEX-GAP	heavy_suite_slot.md
+GEN-INDEX-GAP	issues_item_blocks.md
+GEN-INDEX-GAP	live_artifact_target.md
+GEN-INDEX-GAP	msub.md
+GEN-INDEX-GAP	msub_mutation_test.md
+GEN-INDEX-GAP	record_custody_pairs_evidence_class_test.md
+GEN-INDEX-GAP	run_full_suite_guarded.md
+GEN-INDEX-GAP	test_heavy_suite_slot.md
+GEN-INDEX-GAP	test_multitrack_sessions_dash_empty_args.md
+GEN-INDEX-GAP	test_pretrap_window_live.md
+GEN-INDEX-GAP	tune_pi_render_budget.md
+GEN-INDEX-VERDICT	FAIL	212	1569
+rc=1
+
+## manifest: bash scripts/run_full_suite.sh --verify-manifest
+MANIFEST: census file without manifest row: scripts/agent_extensions/pi-msub/msub_mutation_test.sh
+MANIFEST: census file without manifest row: scripts/gates/cm_extension_declaration_complete_mutation_test.sh
+MANIFEST: census file without manifest row: tests/security/test_no_sigpipe_grep_check.sh
+MANIFEST: census file without manifest row: tests/security/test_secret_scanner_fix_reverts.sh
+MANIFEST: docs/guides/full_suite_runner_guide.md: census block is stale (run --sync-guide)
+census: go/entry=5 js/entry=5 js/excluded=5 py/entry=44 py/excluded=51 py/fixture=24 py/member=37 runall/entry=13 runall/excluded=1 sh/entry=663 sh/excluded=43 sh/fixture=124 sh/member=408 total=1423
+RESULT: MANIFEST-MISMATCH (5 problem(s); nothing was run)
+rc=3
+
+## ledger_ratchet: bash scripts/gates/cm_gate_ledger_ratchet.sh
+CM-AB-PASS-WITH-EVIDENCE-EVERYWHERE	DEFERRED	OWED-GATE-192
+CM-ACTION-PREFIX-SYSTEM	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_action_prefix_system.sh
+CM-AF-AUTONOMOUS-PATH-PER-FEATURE	DEFERRED	OWED-GATE-192
+CM-AF-CLASSIFY-FIX-HELPER-EXISTS	DEFERRED	OWED-GATE-192
+CM-AF-DUAL-APPROACH-COVERAGE	DEFERRED	OWED-GATE-192
+CM-AF-FEATURE-COVERAGE-MATRIX	DEFERRED	OWED-GATE-192
+CM-AF-FIREBASE-ISSUE-XREF	DEFERRED	OWED-GATE-192
+CM-AF-FIREBASE-REVIEW-CADENCE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/firebase/review_round.sh
+CM-AF-INTEGRATION-STATUS-DOCS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_af_integration_status_docs.sh
+CM-AF-KINOPOISK-5-1-DUAL-COVERAGE	DEFERRED	OWED-GATE-192
+CM-AF-LIVE-ADB-FIRST-COMMIT-MARKER	DEFERRED	OWED-GATE-192
+CM-AF-RECENT-WORK-VALIDATION-GATE	DEFERRED	OWED-GATE-192
+CM-AF-RELIABILITY-CHECK	UNIMPLEMENTED	-
+CM-AF-RELIABILITY-CHECK-WIRED	DEFERRED	OWED-GATE-192
+CM-AF-UI-DRIVEN	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger.sh
+CM-AF-UI-DRIVEN-VIDEO-COVERAGE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger.sh
+CM-AF-VALIDATION-ARTIFACT-FILE	DEFERRED	OWED-GATE-192
+CM-AGENT-TYPE-LABEL	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/multitrack/gen_agent_label_defs.sh
+CM-ALIAS-PRIORITY-LIMIT-TRACKING	DEFERRED	OWED-GATE-192
+CM-ALL-WORK-ON-MAIN	DEFERRED	OWED-GATE-150
+CM-ANCHOR-BLOCK-INTEGRITY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_anchor_block_integrity.sh
+CM-ANTI-FORGETTING-ENFORCEMENT	DEFERRED	OWED-GATE-192
+CM-ANTIMESS-CONTROL-DATA-PLANE-SPLIT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_antimess_control_data_plane_split.sh
+CM-ANTIMESS-INVARIANT-CATALOGUE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_antimess_loop_is_a_guard.sh
+CM-ANTIMESS-LEVEL-TRIGGERED-LOOP	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_antimess_level_triggered_loop.sh
+CM-ANTIMESS-LOOP-IS-A-GUARD	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_antimess_loop_is_a_guard.sh
+CM-ANTIMESS-RECONCILE-OR-REFUSE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_antimess_reconcile_or_refuse.sh
+CM-ANTIMESS-SAGA-FORWARD-NO-LOSS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_antimess_saga_forward_no_loss.sh
+CM-ARCHITECTURE-DIAGRAM-PRESENT-ACCURATE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_architecture_diagram_present_accurate.sh
+CM-ATM-TICKET-IDS-COMPLETE	DEFERRED	OWED-GATE-192
+CM-ATM-TICKET-IDS-MONOTONIC	DEFERRED	OWED-GATE-192
+CM-ATM-TICKET-IDS-UNIQUE	DEFERRED	OWED-GATE-192
+CM-ATTEMPT-RECORD-SHARED-AND-CONSULTED	DEFERRED	OWED-GATE-062
+CM-AUTONOMOUS-FRAMEWORK-SYNC-CHANNEL	DEFERRED	OWED-GATE-192
+CM-AV-LIVENESS-NO-FROZEN-FRAME	DEFERRED	OWED-GATE-192
+CM-BACKGROUND-PUSH-WIRED	DEFERRED	OWED-GATE-192
+CM-BACKGROUND-TEST-EXECUTION-WIRED	DEFERRED	OWED-GATE-192
+CM-BADGE-CLOSED-COLOR-VOCABULARY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_readme_badge_row_at_top.sh
+CM-BADGE-MACHINE-DERIVED-SOURCE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/badges/compute_badges.sh
+CM-BADGE-SELF-VALIDATED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_readme_badge_row_at_top.sh
+CM-BINDING-DOC-IN-REPO	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_binding_doc_in_repo.sh
+CM-BISECTION-BEFORE-BLAME	DEFERRED	OWED-GATE-005
+CM-BLOCKED-UNBLOCK-CHOICES	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_blocked_unblock_choices.sh
+CM-BOOT-TIME-INVARIANT-ASSERTED	DEFERRED	OWED-GATE-006
+CM-BRANCH-NAME-CONSISTENCY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/hooks/guard-branch-consistency.sh
+CM-BRANCH-TAXONOMY-CLASS	DEFERRED	OWED-GATE-192
+CM-BUILDGRAPH-DRYRUN-WIRED	DEFERRED	OWED-GATE-192
+CM-BUILD-HERMETICITY	DEFERRED	OWED-GATE-007
+CM-BUILD-ONCE-PROMOTE-DIGEST	DEFERRED	OWED-GATE-063
+CM-BUILD-ON-SOURCE-PROVEN-NOT-TEST-SIDE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_build_on_source_proven_not_test_side.sh
+CM-BUILD-REPRODUCIBILITY	DEFERRED	OWED-GATE-008
+CM-BUILD-RESOURCE-STATS-TRACKER	DEFERRED	OWED-GATE-192
+CM-CANARY-ANALYSIS-INCLUDES-BUSINESS-METRIC	DEFERRED	OWED-GATE-064
+CM-CAN-I-DEPLOY-GATE-WIRED	DEFERRED	OWED-GATE-009
+CM-CANONICAL-MIRROR-BODY-LOCKSTEP	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_canonical_mirror_body_lockstep.sh
+CM-CANONICAL-ROOT-CLARITY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_opendesign_ui_system.sh
+CM-CAPABILITY-MATRIX-PRESENT-AND-IN-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_capability_matrix_present_and_in_sync.sh
+CM-CENSUS-CONTROL-NEEDLED	DEFERRED	OWED-GATE-192
+CM-CHANGE-IMPACT-CLASH-DETECTOR	DEFERRED	OWED-GATE-192
+CM-CHARACTERIZATION-BEFORE-LEGACY-MODIFICATION	DEFERRED	OWED-GATE-011
+CM-CI-WORKFLOW-PRESENT	DEFERRED	OWED-GATE-192
+CM-CLAIM-REALITY-LEDGER-COMPLETE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_claim_reality_ledger_complete.sh
+CM-CLEAN-ARTIFACT-RUNTIME-SIGNATURE	DEFERRED	OWED-GATE-192
+CM-CLOSURE-VOCAB-TYPE-AWARE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_closure_vocab_type_aware.sh
+CM-CODEGRAPH-BULK-BY-BACKLOG	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_codegraph_bulk_by_backlog.sh
+CM-CODEGRAPH-SCOPE-PROOF	DEFERRED	OWED-GATE-101
+CM-CODEGRAPH-STALL-WATCHDOG	DEFERRED	OWED-GATE-105
+CM-CODEGRAPH-UPGRADE-PROBE-GATED	DEFERRED	OWED-GATE-102
+CM-CODEGRAPH-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_codegraph_wired.sh
+CM-CODEGRAPH-WRITER-EXCLUSIVE	IMPLEMENTED	alias->CM-CODEGRAPH-SINGLE-WRITER
+CM-CODE-INDEX-AGENT-ACCESSIBLE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_code_index_agent_accessible.sh
+CM-CODE-INDEX-BENCH	DEFERRED	OWED-GATE-100
+CM-CODE-INDEX-COMPLETE-BEFORE-READY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_code_index_complete_before_ready.sh
+CM-CODE-REVIEW-GATE-BEFORE-BUILD	DEFERRED	OWED-GATE-192
+CM-CODE-REVIEW-ITERATE-UNTIL-GO	DEFERRED	OWED-GATE-192
+CM-CODE-REVIEW-OPUS-XHIGH	DEFERRED	OWED-GATE-192
+CM-COMMIT-ALL-SIBLING-CHECK	DEFERRED	OWED-GATE-192
+CM-COMMIT-DOCS-EXISTS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_commit_docs_exists.sh
+CM-COMMIT-NAMES-ROADMAP-ITEM	DEFERRED	OWED-GATE-175
+CM-COMMIT-PUSH-ALWAYS-UNBLOCKED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_commit_push_always_unblocked.sh
+CM-CONSTITUTION-AUTO-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_constitution_auto_propagation.sh
+CM-CONSTITUTION-EXTENSIONS-AUTO-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_constitution_extensions_auto_wired.sh
+CM-CONSTITUTION-NEVER-ENABLES-LLMCTL	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_constitution_never_enables_llmctl.sh
+CM-CONTAINERIZED-DISTRIBUTED-BUILD	DEFERRED	OWED-GATE-192
+CM-CONTAINERS-USED	DEFERRED	OWED-GATE-192
+CM-CONTEXT-FOOTPRINT-BUDGET	DEFERRED	OWED-GATE-144
+CM-CONTINUATION-DOC-INSYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_docs_composite_sync.sh
+CM-CONTINUOUS-MULTITRACK-BACKFILL	DEFERRED	OWED-GATE-192
+CM-CONTINUUM-RESUME-ENGINE-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_continuum_resume_engine_present.sh
+CM-CONTRACT-TESTS-BOTH-SIDES	DEFERRED	OWED-GATE-014
+CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_correlation_id_threaded_across_boundaries.sh
+CM-COVENANT-114-101-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-102-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-103-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-104-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-105-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-106-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-107-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-108-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-109-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_dependency_adoption_admitted.sh
+CM-COVENANT-114-110-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-111-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-112-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-113-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-114-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-115-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-116-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-117-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-118-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-119-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-120-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-121-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-122-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-123-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-124-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-125-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-126-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-127-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-128-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-129-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-130-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-131-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-132-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-133-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-134-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-135-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-136-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-137-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-138-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-139-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-140-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-141-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-142-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-143-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-144-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-145-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-146-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-147-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-148-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-149-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-150-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-151-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-152-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-153-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-154-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-155-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-156-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-157-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-158-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-159-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-160-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-161-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-162-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_162_propagation.sh
+CM-COVENANT-114-163-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-164-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-165-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-166-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-167-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_167_propagation.sh
+CM-COVENANT-114-168-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-169-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-16-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-170-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh
+CM-COVENANT-114-171-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-172-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-173-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-174-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-176-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_176_propagation.sh
+CM-COVENANT-114-177-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-178-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-179-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-180-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-181-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-182-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/test_fc_timer_prebuild_red.sh
+CM-COVENANT-114-183-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-184-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-185-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-186-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-187-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_187_propagation.sh
+CM-COVENANT-114-188-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-189-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-190-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_190_propagation.sh
+CM-COVENANT-114-191-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_191_propagation.sh
+CM-COVENANT-114-192-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_192_propagation.sh
+CM-COVENANT-114-193-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_193_propagation.sh
+CM-COVENANT-114-194-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-195-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_195_propagation.sh
+CM-COVENANT-114-196-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_196_propagation.sh
+CM-COVENANT-114-197-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_197_propagation.sh
+CM-COVENANT-114-198-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_198_propagation.sh
+CM-COVENANT-114-199-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_199_propagation.sh
+CM-COVENANT-114-19-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-200-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_200_propagation.sh
+CM-COVENANT-114-201-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_201_propagation.sh
+CM-COVENANT-114-202-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_202_propagation.sh
+CM-COVENANT-114-207-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_207_propagation.sh
+CM-COVENANT-114-208-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_208_propagation.sh
+CM-COVENANT-114-209-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_209_propagation.sh
+CM-COVENANT-114-210-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_210_propagation.sh
+CM-COVENANT-114-211-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_211_propagation.sh
+CM-COVENANT-114-212-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_212_propagation.sh
+CM-COVENANT-114-213-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_213_propagation.sh
+CM-COVENANT-114-214-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_214_propagation.sh
+CM-COVENANT-114-215-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_215_propagation.sh
+CM-COVENANT-114-216-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_216_propagation.sh
+CM-COVENANT-114-217-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_217_propagation.sh
+CM-COVENANT-114-218-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_218_propagation.sh
+CM-COVENANT-114-219-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_219_propagation.sh
+CM-COVENANT-114-21-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-220-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_220_propagation.sh
+CM-COVENANT-114-221-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_221_propagation.sh
+CM-COVENANT-114-222-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_222_propagation.sh
+CM-COVENANT-114-223-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_223_propagation.sh
+CM-COVENANT-114-224-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_224_propagation.sh
+CM-COVENANT-114-225-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_225_propagation.sh
+CM-COVENANT-114-226-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_226_propagation.sh
+CM-COVENANT-114-227-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_227_propagation.sh
+CM-COVENANT-114-228-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_228_propagation.sh
+CM-COVENANT-114-229-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_229_propagation.sh
+CM-COVENANT-114-230-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh
+CM-COVENANT-114-231-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_231_propagation.sh
+CM-COVENANT-114-232-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_232_propagation.sh
+CM-COVENANT-114-233-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_233_propagation.sh
+CM-COVENANT-114-234-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_234_propagation.sh
+CM-COVENANT-114-235-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_235_propagation.sh
+CM-COVENANT-114-236-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_236_propagation.sh
+CM-COVENANT-114-237-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_237_propagation.sh
+CM-COVENANT-114-238-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_238_propagation.sh
+CM-COVENANT-114-239-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_239_propagation.sh
+CM-COVENANT-114-240-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_240_propagation.sh
+CM-COVENANT-114-241-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_241_propagation.sh
+CM-COVENANT-114-242-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_242_propagation.sh
+CM-COVENANT-114-243-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_243_propagation.sh
+CM-COVENANT-114-244-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_244_propagation.sh
+CM-COVENANT-114-245-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_245_propagation.sh
+CM-COVENANT-114-246-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_246_propagation.sh
+CM-COVENANT-114-247-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_247_propagation.sh
+CM-COVENANT-114-248-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_248_propagation.sh
+CM-COVENANT-114-249-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_249_propagation.sh
+CM-COVENANT-114-250-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_250_propagation.sh
+CM-COVENANT-114-251-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_251_propagation.sh
+CM-COVENANT-114-252-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_252_propagation.sh
+CM-COVENANT-114-253-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_253_propagation.sh
+CM-COVENANT-114-254-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_254_propagation.sh
+CM-COVENANT-114-255-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_255_propagation.sh
+CM-COVENANT-114-256-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_256_propagation.sh
+CM-COVENANT-114-257-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_257_propagation.sh
+CM-COVENANT-114-258-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_258_propagation.sh
+CM-COVENANT-114-259-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_259_propagation.sh
+CM-COVENANT-114-260-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_260_propagation.sh
+CM-COVENANT-114-261-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_261_propagation.sh
+CM-COVENANT-114-262-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_262_propagation.sh
+CM-COVENANT-114-263-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_263_propagation.sh
+CM-COVENANT-114-264-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_264_propagation.sh
+CM-COVENANT-114-265-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_265_propagation.sh
+CM-COVENANT-114-266-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_266_propagation.sh
+CM-COVENANT-114-267-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_267_propagation.sh
+CM-COVENANT-114-268-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_268_propagation.sh
+CM-COVENANT-114-269-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_269_propagation.sh
+CM-COVENANT-114-270-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_270_propagation.sh
+CM-COVENANT-114-271-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_271_propagation.sh
+CM-COVENANT-114-272-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_272_propagation.sh
+CM-COVENANT-114-273-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_273_propagation.sh
+CM-COVENANT-114-274-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_274_propagation.sh
+CM-COVENANT-114-275-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_275_propagation.sh
+CM-COVENANT-114-276-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_276_propagation.sh
+CM-COVENANT-114-277-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_277_propagation.sh
+CM-COVENANT-114-278-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_278_propagation.sh
+CM-COVENANT-114-279-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_279_propagation.sh
+CM-COVENANT-114-27-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_27_propagation.sh
+CM-COVENANT-114-280-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_280_propagation.sh
+CM-COVENANT-114-281-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_281_propagation.sh
+CM-COVENANT-114-282-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_282_propagation.sh
+CM-COVENANT-114-283-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_283_propagation.sh
+CM-COVENANT-114-284-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_284_propagation.sh
+CM-COVENANT-114-285-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_285_propagation.sh
+CM-COVENANT-114-286-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_286_propagation.sh
+CM-COVENANT-114-287-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_287_propagation.sh
+CM-COVENANT-114-288-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_288_propagation.sh
+CM-COVENANT-114-289-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_289_propagation.sh
+CM-COVENANT-114-290-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_290_propagation.sh
+CM-COVENANT-114-291-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_291_propagation.sh
+CM-COVENANT-114-292-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_292_propagation.sh
+CM-COVENANT-114-293-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_293_propagation.sh
+CM-COVENANT-114-294-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_294_propagation.sh
+CM-COVENANT-114-295-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_295_propagation.sh
+CM-COVENANT-114-296-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_296_propagation.sh
+CM-COVENANT-114-297-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_297_propagation.sh
+CM-COVENANT-114-298-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_release_gate_anchor_wired.sh
+CM-COVENANT-114-301-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_301_propagation.sh
+CM-COVENANT-114-303-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_303_propagation.sh
+CM-COVENANT-114-304-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_114_304_propagation.sh
+CM-COVENANT-114-40-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-42-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-43-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-44-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-45-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-46-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-47-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-48-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-49-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-50	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger.sh
+CM-COVENANT-114-50-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-51-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-52-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-53-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-54-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-55-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-56-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-57-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-58-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-60-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-63-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-65-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-66-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-67-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-68-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-69-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-70-SUBAGENT-DEFAULT-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-71-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-75-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-87-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-88-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-89-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-90-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-92-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-93-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-94-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-95-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-96-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-97-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-98-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-99-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-114-N-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVENANT-12-11-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh
+CM-COVENANT-12-12-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh
+CM-COVENANT-12-9-PROPAGATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_covenant_12_9_propagation.sh
+CM-COVENANT-PROPAGATION	DEFERRED	OWED-GATE-191
+CM-COVERAGE-COMPLETENESS-GATE	DEFERRED	OWED-GATE-192
+CM-COVERAGE-FLOOR	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_anchor_seam_coverage.sh
+CM-CRASHED-AGENT-RESPAWN-TRACKED	DEFERRED	OWED-GATE-192
+CM-CRASH-FREE-RELEASE-GATE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_crash_free_release_gate.sh
+CM-CRASHLYTICS-ISSUE-FULLY-COVERED	DEFERRED	OWED-GATE-192
+CM-CRITICAL-INVARIANT-FAILURE-PATH-DOD	DEFERRED	OWED-GATE-015
+CM-CRITIC-CONSENSUS-ADVISORY-ONLY	DEFERRED	OWED-GATE-084
+CM-CROSS-PLATFORM-PARITY	DEFERRED	OWED-GATE-192
+CM-CUTTING-EDGE-POSTURE-ALWAYS-ON	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_cutting_edge_posture_always_on.sh
+CM-CV-OCR-PIXEL-ORACLE-FALLBACK	DEFERRED	OWED-GATE-192
+CM-DANGEROUS-COMBINATION-FAIL-CLOSED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/lib/third_party_prune.sh
+CM-DATAFLOW-DIAGRAM-PER-SERVICE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_dataflow_diagram_per_service.sh
+CM-DEAD-CODE-INVESTIGATE-BEFORE-REMOVE	DEFERRED	OWED-GATE-192
+CM-DECISION-FALLBACK-ON-NO-FIT	DEFERRED	OWED-GATE-166
+CM-DECISION-MODEL-DEGRADATION-REEVALUATED	DEFERRED	OWED-GATE-168
+CM-DECISION-PLACEMENT-VERDICT-RECORDED	DEFERRED	OWED-GATE-165
+CM-DEDICATED-HOOK-VALIDATION-SCRIPT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_dedicated_hook_validation_script.sh
+CM-DEEP-RESEARCH-PER-ISSUE	DEFERRED	OWED-GATE-192
+CM-DEFAULT-MECHANISMS-ALWAYS-ON	DEFERRED	OWED-GATE-192
+CM-DELIVERY-HARDENING-STATUS-COMPUTED	DEFERRED	OWED-GATE-115
+CM-DELIVERY-STATUS-FRESH	DEFERRED	OWED-GATE-116
+CM-DELTA-DEBUG-MINIMAL-CASE	DEFERRED	OWED-GATE-068
+CM-DEPENDENCY-EXISTENCE-VERDICT-REGISTER	IMPLEMENTED	alias->CM-DEPENDENCY-REGISTER-VERDICTS
+CM-DEPENDENCY-POINTER-PREFLIGHT-FAIL-CLOSED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_dependency_pointer_preflight_fail_closed.sh
+CM-DEPLOY-CONFIG-INJECTED-NOT-BAKED	DEFERRED	OWED-GATE-070
+CM-DEPLOY-TARGET-ISOLATED-AND-VERIFIED	DEFERRED	OWED-GATE-192
+CM-DESIGN-DOC-PROVENANCE-MARKERS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_design_doc_provenance_markers.sh
+CM-DESIGN-EXPORT-WAVE-COMPLETE	DEFERRED	OWED-GATE-192
+CM-DESIGN-LIBRARY-LIVING-CATALOGUE	DEFERRED	OWED-GATE-192
+CM-DESIGN-TOKEN-SINGLE-SOURCE	DEFERRED	OWED-GATE-192
+CM-DEVICE-AVAILABILITY-FOLLOWED	DEFERRED	OWED-GATE-192
+CM-DEVICE-LOCK-DEADLOCK-FREE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_device_lock_deadlock_free.sh
+CM-DEVICE-RECORDING-ALWAYS-ON	DEFERRED	OWED-GATE-192
+CM-DIAGRAM-EMBEDDED-NOT-ORPHAN	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_architecture_diagram_present_accurate.sh
+CM-DIARY-PASS-REQUIRES-EVIDENCE	DEFERRED	OWED-GATE-192
+CM-DISCOVERY-CHANNEL-RECORD-COMPLETE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_discovery_channel_record_complete.sh
+CM-DISCOVERY-COVERAGE-ENUMERATED	DEFERRED	OWED-GATE-192
+CM-DOC-COLOR-GROUPING-DISCIPLINE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_doc_color_grouping_discipline.sh
+CM-DOC-INTEGRITY-VALIDATION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/doc_integrity/wire/CM-DOC-INTEGRITY-VALIDATION.gate.sh
+CM-DOC-REVISION-HEADER-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_doc_revision_header_present.sh
+CM-DOCS-COMPOSITE-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/testing/generate_status_summary.sh
+CM-DOCS-EXPORT-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_docs_composite_sync.sh
+CM-ESCAPE-RATCHET-NO-DATA-POINT-HONEST	DEFERRED	OWED-GATE-087
+CM-EVERY-CHANGE-REVIEWED	DEFERRED	OWED-GATE-192
+CM-EVERY-FINDING-CLOSED-OR-TRACKED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/audit/zero_findings_sweep.sh
+CM-EVERY-SPOTTED-ISSUE-FIXED	DEFERRED	OWED-GATE-198
+CM-EVIDENCE-ANALYZER-SELF-VALIDATED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_machine_evidence_at_every_gate.sh
+CM-EVIDENCE-CHAIN-ANCHOR-CATCHES-RECOMPUTE-AND-TRUNCATION	DEFERRED	OWED-GATE-088
+CM-EVIDENCE-CHAIN-DELETE-REORDER-DETECTED	DEFERRED	OWED-GATE-089
+CM-EVIDENCE-CHAIN-INCOMPLETE-VERIFICATION-REFUSES	DEFERRED	OWED-GATE-090
+CM-EVIDENCE-CLASS-AT-CLOSURE	DEFERRED	OWED-GATE-192
+CM-EVIDENCE-RECORDER-RECONCILED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_guard_verdict_machine_written.sh
+CM-EVIDENCE-RECORD-FIELD-SET-COMPLETE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_evidence_record_field_set_complete.sh
+CM-EVIDENCE-STREAM-DIGEST-PRE-TRUNCATION	DEFERRED	OWED-GATE-093
+CM-EXACT-REPRO-SEQUENCE	DEFERRED	OWED-GATE-192
+CM-EXHAUSTIVE-REVIEW-ALL-SCENARIOS	DEFERRED	OWED-GATE-192
+CM-EXPORTED-DOC-VISUALLY-VALIDATED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh
+CM-EXTENSION-CATALOG-DOCUMENTED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_extension_catalog_documented.sh
+CM-EXTENSION-PER-PLATFORM-COMPAT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_extension_catalog_documented.sh
+CM-EXTENSION-SOURCE-TRACKED	DEFERRED	OWED-GATE-192
+CM-EXTRACTED-TOOL-DOCUMENTED-AND-TESTED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_extracted_tool_documented_and_tested.sh
+CM-FAN-OUT-SUBAGENTS-DEFAULT	DEFERRED	OWED-GATE-192
+CM-FAQ-FROM-REAL-QUESTIONS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_faq_from_real_questions.sh
+CM-FEATURE-DIRECTIVE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_feature_directive.sh
+CM-FEATURE-STATUS-COMPLETE	DEFERRED	OWED-GATE-192
+CM-FEATURE-STATUS-VIDEO-CONFIRMED	DEFERRED	OWED-GATE-192
+CM-FEATURE-WORKSTREAM-COW-CLONE	DEFERRED	OWED-GATE-192
+CM-FEATURE-WORKSTREAM-NO-MERGE-UNTIL-APPROVED	DEFERRED	OWED-GATE-192
+CM-FEATURE-WORKSTREAM-SUBMODULE-CASCADE	DEFERRED	OWED-GATE-192
+CM-FEATURE-WORKSTREAM-TRUNK-SYNC-CADENCE	DEFERRED	OWED-GATE-192
+CM-FETCH-BEFORE-EDIT-AUDIT	DEFERRED	OWED-GATE-192
+CM-FIXED-COLUMN-ALIGNMENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_fixed_column_alignment.sh
+CM-FIXED-SUMMARY-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_fixed_summary_sync.sh
+CM-FIX-FIRST-AFTER-REDEPLOY	DEFERRED	OWED-GATE-192
+CM-FIX-GROUND-TRUTH-AND-CLASS-INVENTORY	DEFERRED	OWED-GATE-113
+CM-FIXTURE-SERVER-CLASSIFIED-UNIT	DEFERRED	OWED-GATE-164
+CM-FLAKY-TEST-QUARANTINE-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_flaky_test_quarantine_wired.sh
+CM-FLIGHT-RECORDER-CAPTURED	DEFERRED	OWED-GATE-026
+CM-FORCE-PUSH-MERGE-FIRST	DEFERRED	OWED-GATE-192
+CM-FULL-SUITE-RETEST-MANDATE	DEFERRED	OWED-GATE-192
+CM-GATE-LEDGER-RATCHET	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_gate_ledger_ratchet.sh
+CM-GATE-RECONCILED-NOT-FAKE-PASSED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_gate_reconciled_not_fake_passed.sh
+CM-GEMINI-MD-LOCKSTEP	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_anchor_block_integrity.sh
+CM-GEO-SUBSTITUTE-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-GEO-SUBSTITUTE-SAME-VERDICT	DEFERRED	OWED-GATE-180
+CM-GIT-HOOKS-INSTALL-SCRIPT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_git_hooks_install_script.sh
+CM-GIT-HOOKS-SOURCE-DIR	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_gate_reconciled_not_fake_passed.sh
+CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-GITHUB-ISSUES-SYNC-EVIDENCE	DEFERRED	OWED-GATE-181
+CM-GITIGNORE-PRECOMMIT-AUDIT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_gitignore_precommit_audit.sh
+CM-GITIGNORE-REGEN-MECHANISM	DEFERRED	OWED-GATE-192
+CM-GITLEAKS-INSTALLED	DEFERRED	OWED-GATE-192
+CM-GIT-STREAMS-OWN-COMMON-DIR	DEFERRED	OWED-GATE-192
+CM-GROUP-DEPLOY-FLASH-ALL-AND-LIVE-VERIFIED	DEFERRED	OWED-GATE-114
+CM-GUARD-ASSERTS-REAL-CONDITION	DEFERRED	OWED-GATE-192
+CM-GUARD-CLASS-P-NOT-OVERRIDABLE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_guard_class_p_not_overridable.sh
+CM-GUARD-DEEP-DOTDOT-AND-SYMLINK-GLOB	DEFERRED	OWED-GATE-159
+CM-GUARD-FRESHNESS-SCHEDULER	DEFERRED	OWED-GATE-192
+CM-GUARD-GLOB-BASH-SEMANTICS	DEFERRED	OWED-GATE-156
+CM-GUARD-UNCOMPUTABLE-VALUE-IS-V	DEFERRED	OWED-GATE-157
+CM-GUARD-VERDICT-MACHINE-WRITTEN	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_guard_verdict_machine_written.sh
+CM-GUARD-WRAPPER-AGNOSTIC-EMBEDDED-COMMAND	DEFERRED	OWED-GATE-158
+CM-GUIDE-PER-USER-WORKFLOW	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_guide_per_user_workflow.sh
+CM-HANDOFF-RESUMPTION-PROMPT-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_handoff_resumption_prompt_present.sh
+CM-HARDENING-CONVERGENCE-MONOTONE	DEFERRED	OWED-GATE-118
+CM-HARDENING-LEDGER-TRACKED	DEFERRED	OWED-GATE-117
+CM-HAWKSCAN-SCAFFOLDED	DEFERRED	OWED-GATE-192
+CM-HELIX-DEPS-MANIFEST-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/update_constitution.sh
+CM-HELIXQA-UI-SUITE-PER-PLATFORM	DEFERRED	OWED-GATE-131
+CM-HELIXQA-VISION-VALIDATED	DEFERRED	OWED-GATE-134
+CM-HEURISTIC-TOWER-TRIGGERS-PRIMITIVE-DEBUG	DEFERRED	OWED-GATE-028
+CM-HOOKS-NEVER-BLOCK-PUSH	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_hooks_never_block_push.sh
+CM-HOST-RENDERED-UI-VISUAL-PROOF	DEFERRED	OWED-GATE-192
+CM-HUB-ENGINE-NO-OWNORG-NESTING	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-HUGE-BLOCKER-FULL-RESTART	DEFERRED	OWED-GATE-192
+CM-HUMAN-READABLE-DESCRIPTION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_human_readable_description.sh
+CM-IDEMPOTENCY-CHAOS-VERIFIED	DEFERRED	OWED-GATE-030
+CM-IDEMPOTENCY-DB-LEVEL-UNIQUE-GUARD	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_idempotency_db_level_unique_guard.sh
+CM-IDLE-TIME-AUDIT	DEFERRED	OWED-GATE-192
+CM-ILLEGAL-STATE-LADDER-PREFERENCE	DEFERRED	OWED-GATE-032
+CM-IMAGE-NO-WORSE-PROVEN	DEFERRED	OWED-GATE-176
+CM-IMPACT-RESEARCH-PER-CHANGE	DEFERRED	OWED-GATE-192
+CM-INCREMENT-DELIVERED-NOT-SPEC-WITHHELD	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_qa_build_cadence_declared.sh
+CM-INDEPENDENCE-TIER-HONESTLY-RECORDED	DEFERRED	OWED-GATE-094
+CM-INDEPENDENT-VERIFICATION-AGENT	DEFERRED	OWED-GATE-192
+CM-INSTALL-UPSTREAMS-ON-CLONE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_install_upstreams_on_clone.sh
+CM-INTENSIVE-RECORDING-COVERAGE	DEFERRED	OWED-GATE-192
+CM-INTERACTIVE-SCOPE-NOT-QUOTA-STARVED	DEFERRED	OWED-GATE-192
+CM-ISSUES-SUMMARY-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_issues_summary_sync.sh
+CM-ITEM-COMPREHENSIVE-DESCRIPTION	DEFERRED	OWED-GATE-192
+CM-ITEM-INTEGRITY-STATUS-TYPE-ID	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_item_integrity_status_type_id.sh
+CM-ITEM-OBSOLETE-DETAILS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_item_obsolete_details.sh
+CM-ITEM-OPERATOR-BLOCKED-DETAILS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_item_operator_blocked_details.sh
+CM-ITEM-REOPENED-DETAILS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_item_operator_blocked_details.sh
+CM-ITEM-SLICED-SMALL-AND-TESTABLE	DEFERRED	OWED-GATE-071
+CM-ITEM-TYPE-TRACKING	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_workable_items_md_db_in_sync.sh
+CM-ITERATION-SPEEDUP-DISCIPLINE	DEFERRED	OWED-GATE-192
+CM-JEV-BOOTSTRAP-IDEMPOTENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-JEV-DETECTION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/jev/lib_keys.sh
+CM-JEV-TOKEN-REDUCTION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/jev/jev-token-proof.sh
+CM-JEV-WIRING	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_jev_wiring.sh
+CM-KILLPG-PGID-GUARD	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_test_mock_pid_explicit_int.sh
+CM-LANDING-ALL-UPSTREAMS-READBACK	DEFERRED	OWED-GATE-186
+CM-LAYER-MOVE-COMPLETENESS-CHECK	DEFERRED	OWED-GATE-033
+CM-LEAST-PRIVILEGE-CAPABILITY-NOT-INSTRUCTION	DEFERRED	OWED-GATE-034
+CM-LEDGER-ROW-TYPED-FROM-CLOSED-VOCABULARY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_unchallenged_capability_blocks_release.sh
+CM-LIVE-DEPENDENCY-ABSENT-IS-SKIP-NOT-STUB	DEFERRED	OWED-GATE-163
+CM-LIVE-EVIDENCE-HAS-REAL-TARGET-FIELDS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_live_evidence_has_real_target_fields.sh
+CM-LIVE-TASK-TRACKER-IN-SYNC	DEFERRED	OWED-GATE-192
+CM-LLMCTL-ONLY-ACQUISITION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_llmctl_only_acquisition.sh
+CM-LLMCTL-PREFLIGHT-PRESSURE-ABORT	DEFERRED	OWED-GATE-128
+CM-LLMCTL-SUBMODULE-NONRECURSIVE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-LLMCTL-UNIT-HOST-SAFE	DEFERRED	OWED-GATE-127
+CM-LLMCTL-VALIDATED-BEFORE-DECISION-USE	DEFERRED	OWED-GATE-121
+CM-LOGICAL-GROUP-COHESION	DEFERRED	OWED-GATE-077
+CM-LONGOP-LIVENESS-HEARTBEAT	DEFERRED	OWED-GATE-192
+CM-LONGOP-OWNERSHIP-HANDOFF-ON-STOP	DEFERRED	OWED-GATE-192
+CM-LONGOP-REGISTRY-SINGLE-SOURCE	DEFERRED	OWED-GATE-192
+CM-LONGOP-SAFE-REAP-PROVEN-STALE	DEFERRED	OWED-GATE-192
+CM-LONGOP-SINGLE-OWNER-PER-PURPOSE	DEFERRED	OWED-GATE-192
+CM-LUMEN-MODEL-PROVEN	DEFERRED	OWED-GATE-098
+CM-LUMEN-SCOPED-FRESH	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_lumen_scoped_fresh.sh
+CM-MACHINE-EVIDENCE-AT-EVERY-GATE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_machine_evidence_at_every_gate.sh
+CM-MANDATORY-HELIXTRANSLATE-PIPELINE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_mandatory_helixtranslate_pipeline.sh
+CM-MANDATORY-TEST-TYPES-COVERED	DEFERRED	OWED-GATE-192
+CM-MANDATORY-TRANSLATION-REVIEW	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_mandatory_translation_review.sh
+CM-MANUAL-QA-FINAL-CONFIRMATION	DEFERRED	OWED-GATE-192
+CM-MANUAL-QA-FINDS-NOTHING-NEW	DEFERRED	OWED-GATE-036
+CM-MAX-AGENTS-PER-TRACK	DEFERRED	OWED-GATE-192
+CM-MAXRES-DYNAMIC-BUILD	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh
+CM-MD-METADATA-PRESENT	DEFERRED	OWED-GATE-192
+CM-MD-TOC-PARITY	DEFERRED	OWED-GATE-192
+CM-MECHANICAL-WORK-EXTRACTED	DEFERRED	OWED-GATE-192
+CM-MEDIA-VALIDATION-PIPELINE	DEFERRED	OWED-GATE-192
+CM-MERGE-CONFLICT-OPUS-XHIGH	DEFERRED	OWED-GATE-192
+CM-METRIC-VALIDATED-AGAINST-DONE	DEFERRED	OWED-GATE-192
+CM-MODEL-ANSWER-COMPARATOR-SELF-VALIDATED	DEFERRED	OWED-GATE-123
+CM-MODEL-DETERMINISM-PINNED	DEFERRED	OWED-GATE-124
+CM-MODEL-TIER-LIGHTEST-CAPABLE	DEFERRED	OWED-GATE-192
+CM-MODEL-VALIDATION-EVIDENCE	DEFERRED	OWED-GATE-130
+CM-MODEL-VALIDATION-KEY-COMPLETE	DEFERRED	OWED-GATE-129
+CM-MODEL-WRONG-ANSWER-NOT-RETRIED	DEFERRED	OWED-GATE-125
+CM-MOST-REOPENED-EXTRA-DEPTH-LIVE-TEST	DEFERRED	OWED-GATE-192
+CM-MOTION-TOKEN-BOUND-REDUCED-FALLBACK	DEFERRED	OWED-GATE-192
+CM-MULTI-PASS-EVALUATION-EVIDENCE	DEFERRED	OWED-GATE-192
+CM-MULTITRACK-AUTOINSTALL-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_multitrack_autoinstall_wired.sh
+CM-MULTITRACK-BIND-ON-START	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_multitrack_bind_on_start.sh
+CM-MULTITRACK-BOOTSTRAP-IDEMPOTENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_multitrack_bootstrap_idempotent.sh
+CM-MULTITRACK-ENGINE-IN-CONSTITUTION	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_multitrack_engine_in_constitution.sh
+CM-MULTITRACK-FALLBACK-MONITOR	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_multitrack_fallback_monitor.sh
+CM-MULTITRACK-HEADLESS-SPAWN	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_multitrack_headless_spawn.sh
+CM-MULTITRACK-RULER-SUPERVISOR	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_multitrack_ruler_supervisor.sh
+CM-NO-ACTIVE-CI	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_no_active_ci.sh
+CM-NO-BLIND-TYPING	DEFERRED	OWED-GATE-192
+CM-NO-BYTE-IDENTICAL-FORK	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_no_byte_identical_fork.sh
+CM-NO-COMMIT-DURING-ARTIFACT-WRITE	DEFERRED	OWED-GATE-192
+CM-NO-CROSS-TRACK-SCOPE-OVERLAP	DEFERRED	OWED-GATE-078
+CM-NO-FAIL-OPEN-SKIP	DEFERRED	OWED-GATE-192
+CM-NO-FAKES-BEYOND-UNIT-TESTS	DEFERRED	OWED-GATE-192
+CM-NO-FORCE-PUSH-ABSOLUTE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/hooks/guard-forbidden-commands.sh
+CM-NO-GATE-LOST-ON-HOOK-DISCONNECT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_hooks_never_block_push.sh
+CM-NO-GUESSING-MANDATE	DEFERRED	OWED-GATE-192
+CM-NO-INLINED-GOVERNANCE-IN-ALWAYS-LOADED-FILE	DEFERRED	OWED-GATE-145
+CM-NO-NARRATIVE-ONLY-PASS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_no_narrative_only_pass.sh
+CM-NO-SILENT-COMPONENT-REMOVAL	DEFERRED	OWED-GATE-192
+CM-NO-STUB-IN-LIVE-EVIDENCE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_live_evidence_has_real_target_fields.sh
+CM-NPROC-HEADROOM-CHECK	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh
+CM-OBSOLETE-COLORIZER-WIRED	DEFERRED	OWED-GATE-192
+CM-OPENDESIGN-BRAND-CONTRACT	DEFERRED	OWED-GATE-192
+CM-OPEN-DESIGN-TOOLING-PRIMARY	DEFERRED	OWED-GATE-192
+CM-OPENDESIGN-UI-SYSTEM	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_opendesign_ui_system.sh
+CM-OPERATOR-BLOCKED-SELF-RESOLUTION-AUDIT	DEFERRED	OWED-GATE-192
+CM-OPERATOR-ESCAPE-BLUFF-AUDIT	DEFERRED	OWED-GATE-192
+CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/lib/third_party_prune.sh
+CM-ORCHESTRATION-CONSISTENCY-SWEEP	DEFERRED	OWED-GATE-192
+CM-OWNED-SUBMODULE-DECOUPLING	DEFERRED	OWED-GATE-192
+CM-OWNED-SUBMODULE-EQUAL-ENGINEERING	DEFERRED	OWED-GATE-192
+CM-OWNED-SUBMODULE-LAYOUT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_owned_submodule_layout.sh
+CM-PARALLEL-DEVICE-WORKER-POOL	DEFERRED	OWED-GATE-192
+CM-PARALLEL-WORK-AUDIT	DEFERRED	OWED-GATE-192
+CM-PARALLEL-WORK-DURING-BUILD-AUDIT	DEFERRED	OWED-GATE-192
+CM-PAYG-DEFAULT-CHEAP-TIER	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_payg_default_cheap_tier.sh
+CM-PHANTOM-CLAUSE-CITATION-RESOLVES	DEFERRED	OWED-GATE-155
+CM-PIPELINE-OVERLAP-VALIDATION	DEFERRED	OWED-GATE-192
+CM-PI-REQUIRED-EXTENSIONS-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_pi_required_extensions_present.sh
+CM-POSITIVE-SINK-EVIDENCE-PER-AUDIO-TEST	DEFERRED	OWED-GATE-192
+CM-PR-DELIVERY-ACCOUNT-NAME-FREE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-PR-DELIVERY-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-PRE-STORE-CREDENTIAL-AUDIT	DEFERRED	OWED-GATE-192
+CM-PR-EVIDENCE-RESOLVES-FROM-TIP	DEFERRED	OWED-GATE-183
+CM-PRIVATE-SUBMODULE-VISIBILITY-READBACK	DEFERRED	OWED-GATE-195
+CM-PR-LANDING-READBACK	DEFERRED	OWED-GATE-182
+CM-PROCEDURES-DOCS-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_procedures_docs_present.sh
+CM-PROCESS-OWNERSHIP-VERIFIED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_process_ownership_verified.sh
+CM-PRODUCER-NOT-VERIFIER-SCOPE-SPLIT	DEFERRED	OWED-GATE-041
+CM-PRODUCTION-READINESS-GAUGE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_production_readiness_gauge.sh
+CM-PRODUCTION-READINESS-TRACKER-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_cutting_edge_posture_always_on.sh
+CM-PROGRESSIVE-DELIVERY-STRATEGY-DECLARED	DEFERRED	OWED-GATE-073
+CM-PROTECTED-REGRESSION-SPEC-GATE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_protected_regression_spec_gate.sh
+CM-PROVISIONAL-DONE-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-PWU-ANTI-BLUFF-COVERAGE	DEFERRED	OWED-GATE-192
+CM-PWU-LOCK-HIERARCHY	DEFERRED	OWED-GATE-192
+CM-PWU-MERGE-QUEUE-DISCIPLINE	DEFERRED	OWED-GATE-192
+CM-PWU-PARALLEL-AGENT-LIMIT	DEFERRED	OWED-GATE-192
+CM-QA-BUILD-CADENCE-DECLARED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_qa_build_cadence_declared.sh
+CM-QA-DEPLOY-READINESS-GATE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/lib/critical_blocker_gate.sh
+CM-QA-HANDOFF-TRACKER-IN-SYNC	DEFERRED	OWED-GATE-110
+CM-QA-IS-THE-DISCOVERER	DEFERRED	OWED-GATE-046
+CM-QUICK-DELIVERY-EVIDENCE-UNWEAKENED	DEFERRED	OWED-GATE-119
+CM-QUOTA-THROTTLE-TELEMETRY	DEFERRED	OWED-GATE-192
+CM-README-BADGE-ROW-AT-TOP	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_readme_badge_row_at_top.sh
+CM-README-DOC-ENTRYPOINT-COMPLETE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_readme_doc_entrypoint_complete.sh
+CM-README-DOC-LINK-FRESHNESS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/testing/sync_issues_docs.sh
+CM-README-DOC-LINK-ROWS-COMPLETE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_readme_doc_link_rows_complete.sh
+CM-README-DOC-LINK-SECTION-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_readme_doc_entrypoint_complete.sh
+CM-README-EXPORT-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_docs_composite_sync.sh
+CM-READY-FOR-BUILD-VERDICT	DEFERRED	OWED-GATE-192
+CM-REAL-CONTENT-PLAYBACK-TEST	DEFERRED	OWED-GATE-192
+CM-RECORDING-CONTENT-READ-VERIFIED	DEFERRED	OWED-GATE-192
+CM-RECORDING-PROJECT-NAME-PREFIX	DEFERRED	OWED-GATE-192
+CM-RECURRENCE-LINKS-NOT-MINTS	DEFERRED	OWED-GATE-192
+CM-RED-POLARITY-SWITCH-PRESENT	DEFERRED	OWED-GATE-192
+CM-RED-PRECONDITION-DEFECT-TRACEABLE	DEFERRED	OWED-GATE-192
+CM-REGRESSION-GUARD-REGISTERED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_regression_guard_registered.sh
+CM-REGRESSION-GUARD-SUITE-WIRED	DEFERRED	OWED-GATE-192
+CM-REGRESSION-ISOLATED-AGAINST-KNOWN-GOOD	DEFERRED	OWED-GATE-192
+CM-REGULAR-MAIN-MERGE-INTO-FEATURE	DEFERRED	OWED-GATE-192
+CM-RELEASE-GATE-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-RELEASE-GATE-HOSTED-STATIC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_release_gate_anchor_wired.sh
+CM-RELEASE-GATE-PER-PRODUCT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_production_readiness_gauge.sh
+CM-RELEASE-LEDGER-CARRIED-FORWARD	DEFERRED	OWED-GATE-170
+CM-RELEASE-NOT-WITHHELD-AND-CLASS-HONEST	DEFERRED	OWED-GATE-171
+CM-RELEASE-PREFIX-NAMING	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_release_tag_carry.sh
+CM-RELEASE-TAG-CARRY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_release_tag_carry.sh
+CM-RELEASE-TOGGLE-TRACKED-EXPIRY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_release_toggle_tracked_expiry.sh
+CM-RELEASE-TRAIN-HANDOVER-NO-GAP	DEFERRED	OWED-GATE-169
+CM-RELEASE-VERDICT-COVERAGE	DEFERRED	OWED-GATE-192
+CM-REOPENS-COL-IN-SUMMARIES	DEFERRED	OWED-GATE-192
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh
+CM-REOPENS-DOC-REVISION-HEADER	IMPLEMENTED	alias->CM-DOC-REVISION-HEADER-PRESENT
+CM-REPORTING-DIRECTIVES	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_reporting_directives.sh
+CM-REPRODUCE-FIRST-THEN-EXTEND	DEFERRED	OWED-GATE-192
+CM-REPRODUCTION-RECORD-BEFORE-FIX	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_reproduction_record_before_fix.sh
+CM-REPRO-FIRST-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-REQUEST-CAPTURE-HOOK-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_request_history_doc_present.sh
+CM-REQUEST-HISTORY-DOC-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_request_history_doc_present.sh
+CM-RESEARCH-COMPLETION-TRACKED	DEFERRED	OWED-GATE-192
+CM-RESOLVE-BY-NAME-NOT-INDEX	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_resolve_by_name_not_index.sh
+CM-REVIEW-EXTENSION-CYCLE-JUSTIFIED	DEFERRED	OWED-GATE-172
+CM-REVIEW-FINDING-CLASS-RECORDED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_review_finding_class_recorded.sh
+CM-REVIEW-FOLLOW-UPS-REGISTERED	DEFERRED	OWED-GATE-173
+CM-REVIEW-ROUND3-CONVERGENCE-ASSESSMENT	DEFERRED	OWED-GATE-112
+CM-REVIEW-ROUND-BUDGET	DEFERRED	OWED-GATE-111
+CM-RISK-ORDERED-VALIDATION-PRIORITY	DEFERRED	OWED-GATE-192
+CM-ROCK-SOLID-PROOF-OR-RESEARCH	DEFERRED	OWED-GATE-192
+CM-ROLE-SEPARATION-DECLARED	DEFERRED	OWED-GATE-048
+CM-ROOTLESS-CONTAINER-RUNTIME	DEFERRED	OWED-GATE-192
+CM-RUNTIME-SIGNATURE-REGISTRY	DEFERRED	OWED-GATE-192
+CM-SAFE-RM-PROTECTED-LIST-EQUALS-GUARD	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_safe_rm_protected_list_equals_guard.sh
+CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-SCREEN-CATALOGUE-FULL-IA	DEFERRED	OWED-GATE-192
+CM-SCRIPT-DOCS-SYNC	IMPLEMENTED	alias->CM-SCRIPT-DOCS-RATCHET
+CM-SCRIPT-TARGET-SHELL-PARSEABLE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_script_target_shell_parseable.sh
+CM-SECRETS-ABSENT-FAILS-CLOSED	DEFERRED	OWED-GATE-196
+CM-SEMGREP-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger.sh
+CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE	DEFERRED	OWED-GATE-194
+CM-SENSITIVE-INVENTORY-BY-NAME-ONLY	DEFERRED	OWED-GATE-197
+CM-SEPOLICY-NEVERALLOW-WIRED	DEFERRED	OWED-GATE-192
+CM-SEQUENCE-DIAGRAM-PER-CRITICAL-WORKFLOW	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_sequence_diagram_per_critical_workflow.sh
+CM-SESSION-RESUMPTION-FILE-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_session_resumption_file_present.sh
+CM-SHELL-EXEC-REDIRECTION-SCOPED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_shell_exec_redirection_scoped.sh
+CM-SINGLE-RESOURCE-OWNER-PARTITION	DEFERRED	OWED-GATE-192
+CM-SINK-EVIDENCE-PER-FEATURE	DEFERRED	OWED-GATE-192
+CM-SKILL-ACTIVATION-FAIL-SAFE	DEFERRED	OWED-GATE-192
+CM-SKILL-PRUNE-PRESERVES-CONTENT	DEFERRED	OWED-GATE-192
+CM-SKILL-SURFACE-BUDGET	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/skill_activation/skill_budget_gate.sh
+CM-SLSA-L2-PROVENANCE-VERIFIED	DEFERRED	OWED-GATE-050
+CM-SONARQUBE-CLI-INSTALLED	DEFERRED	OWED-GATE-192
+CM-SPEC-VERSION-DISCIPLINE	DEFERRED	OWED-GATE-192
+CM-STALL-BOUNDED-AND-ESCALATED	DEFERRED	OWED-GATE-074
+CM-STATE-FIELDS-ANCHOR-WIRED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-STATE-FIELDS-LIFECYCLE	DEFERRED	OWED-GATE-177
+CM-STATEMACHINE-DIAGRAM-PER-STATEFUL-ENTITY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_statemachine_diagram_per_stateful_entity.sh
+CM-STATE-PROPAGATION	DEFERRED	OWED-GATE-178
+CM-STATE-TRACKER-MIRROR	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_state_tracker_mirror.sh
+CM-STATUS-CUSTODY	DEFERRED	OWED-GATE-192
+CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_status_summary_exists_for_every_status.sh
+CM-STATUS-SUMMARY-REVISION-HEADER	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_status_summary_exists_for_every_status.sh
+CM-STATUS-SUMMARY-TWO-AUDIENCE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_status_summary_exists_for_every_status.sh
+CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_storage_floor_and_scratch_budget.sh
+CM-SUBAGENT-DELEGATION-AUDIT	DEFERRED	OWED-GATE-192
+CM-SUBMODULE-CATALOGUE-CHECK	DEFERRED	OWED-GATE-192
+CM-SUBMODULE-PIN-MIRROR-PARITY	DEFERRED	OWED-GATE-184
+CM-SUBMODULE-POINTER-ON-MAIN	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_submodule_pin_not_downgraded.sh
+CM-SUBSYSTEM-SHORTCUTS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_subsystem_shortcuts.sh
+CM-SUBTITLE-CONTENT-CORRECTNESS-ORACLE	DEFERRED	OWED-GATE-192
+CM-SUITE-SHAPE-DECLARED-AND-PUSHED-DOWN	DEFERRED	OWED-GATE-075
+CM-SUMMARY-CLARITY-DESCRIPTIONS	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_summary_clarity_descriptions.sh
+CM-SUPPLY-CHAIN-DEPS-PROVENANCE-ATTESTED	DEFERRED	OWED-GATE-052
+CM-TARGET-HARDWARE-SAFETY	DEFERRED	OWED-GATE-192
+CM-TEST-DIARY-SYNC	DEFERRED	OWED-GATE-192
+CM-TEST-FIRST-ALL-WORK	DEFERRED	OWED-GATE-192
+CM-TEST-MOCK-PID-EXPLICIT-INT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_test_mock_pid_explicit_int.sh
+CM-TEST-TYPE-BREADTH-SEVEN-CANONICAL	DEFERRED	OWED-GATE-053
+CM-TOKEN-EFFICIENCY	DEFERRED	OWED-GATE-192
+CM-TOOLING-PROJECT-DECOUPLED	DEFERRED	OWED-GATE-192
+CM-TRACK-BRANCH-LABEL	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_track_branch_label.sh
+CM-TRACKER-SYNC-IDEMPOTENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_tracker_sync_idempotent.sh
+CM-TRACK-QUALIFIED-IDENTITY	DEFERRED	OWED-GATE-192
+CM-TRANSLATION-CONTEXT-SPIRIT-REVIEW	DEFERRED	OWED-GATE-054
+CM-TRIVY-INSTALLED	DEFERRED	OWED-GATE-192
+CM-UI-CATALOGUE-MATCHES-BUILD-INVENTORY	DEFERRED	OWED-GATE-133
+CM-UI-EDGE-CASE-MATRIX-COVERED	DEFERRED	OWED-GATE-139
+CM-UI-ESCAPE-TRIGGERS-REVALIDATION	DEFERRED	OWED-GATE-140
+CM-UI-EXPECTED-CONTENT-SPEC-BEFORE-RUN	DEFERRED	OWED-GATE-135
+CM-UI-NO-SKIP-FLAGS	DEFERRED	OWED-GATE-138
+CM-UI-QA-DOCS-DIAGRAMS-SYNC	DEFERRED	OWED-GATE-141
+CM-UI-QA-READINESS-GATE	DEFERRED	OWED-GATE-142
+CM-UI-SCREEN-IDENTITY-NOT-PLAUSIBILITY	DEFERRED	OWED-GATE-137
+CM-UI-VERDICT-PER-FRAME-EVIDENCE	DEFERRED	OWED-GATE-136
+CM-UNCHALLENGED-CAPABILITY-BLOCKS-RELEASE	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_unchallenged_capability_blocks_release.sh
+CM-UNCOMPLETABLE-BLOCKER-ESCAPE	DEFERRED	OWED-GATE-192
+CM-UNIVERSAL-MARKDOWN-EXPORT	UNIMPLEMENTED	-
+CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_universal_markdown_export_sync.sh
+CM-UNIVERSAL-VS-PROJECT-CLASSIFICATION	DEFERRED	OWED-GATE-192
+CM-UPSTREAM-PARITY-AFTER-MERGE	DEFERRED	OWED-GATE-187
+CM-USER-MANUAL-PER-COMPONENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_user_manual_per_component.sh
+CM-VEHICLE-MERGED-AND-RETIRED	DEFERRED	OWED-GATE-152
+CM-VERSION-DECIMAL-CARRY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_version_increment_on_deploy.sh
+CM-VERSION-INCREMENT-ON-DEPLOY	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_version_increment_on_deploy.sh
+CM-VIDEO-REAL-JOURNEY-TEST	DEFERRED	OWED-GATE-192
+CM-VISION-KNOWN-ANSWER-FIXTURES	DEFERRED	OWED-GATE-122
+CM-VISION-MODEL-IDENTITY-RECORDED	DEFERRED	OWED-GATE-143
+CM-VISION-VERIFIED-RECORDING-BRIDGE	DEFERRED	OWED-GATE-192
+CM-WAIVER-ROSTERED-EXPIRY-TRACKED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/post_update_hook.sh
+CM-WEBSITE-OPENDESIGN-UNIQUE	DEFERRED	OWED-GATE-192
+CM-WEBSITE-RESPONSIVE-PROVEN	DEFERRED	OWED-GATE-192
+CM-WEBSITE-SEO-OPTIMIZED	DEFERRED	OWED-GATE-192
+CM-WINDOW-SCOPED-FRESH-CORPUS-RECORDING	DEFERRED	OWED-GATE-192
+CM-WINDOW-VIDEO-VALIDATED	DEFERRED	OWED-GATE-192
+CM-WONT-FIX-STRUCTURAL-IMPOSSIBILITY	DEFERRED	OWED-GATE-192
+CM-WORKABLE-ITEMS-DB-PRESENT	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_workable_items_db_present.sh
+CM-WORKABLE-ITEMS-DB-TRACKED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_workable_items_db_tracked.sh
+CM-WORKABLE-ITEMS-MD-DB-IN-SYNC	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_workable_items_md_db_in_sync.sh
+CM-WORK-DIVISION-EXCLUSIVE-CLAIM	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_work_division_exclusive_claim.sh
+CM-WORK-TRACK-BINDING-ENFORCED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/multitrack/test_multitrack_work_binding_submodule_db.sh
+CM-WORK-TRACK-BINDING-HOOK-MAIN-DEFAULT-TESTED	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_work_track_binding_hook_main_default_tested.sh
+CM-WORK-TRACK-BINDING-REGISTRY-MAIN-DEFAULT	DEFERRED	OWED-GATE-153
+CM-WRAPPER-STALE-LOCK-AUTO-REAP	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_wrapper_stale_lock_auto_reap.sh
+CM-ZAP-CONTAINER-AVAILABLE	DEFERRED	OWED-GATE-192
+CM-ZERO-FINDINGS-AUDIT-SWEEP	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_every_finding_closed_or_tracked.sh
+CM-ZERO-FINDINGS-MONOTONE-RATCHET	IMPLEMENTED	/mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/cm_oracle_strategy_named_and_independent.sh
+CM-ZERO-NASTY-SURPRISES-AUDIT	DEFERRED	OWED-GATE-058
+CM-GATE-LEDGER-RATCHET: corpus read (corpus = Constitution.md + its status-summary archive docs/amendment-log/status-summary-constitution.md)
+LEDGER-FAIL: ratchet violated — unimplemented=2 exceeds checked-in baseline=0 (a CM-* gate was named with neither an implementation nor a registered deferral; land the gate, register its deferral against a tracked item, or this is a §11.4.227(A) violation)
+LEDGER-FAIL: gate CM-CLOSURE vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-163 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-177 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-214 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-216 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-230 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-239 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-254 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-257 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-COVENANT-114-262 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER-FAIL: gate CM-EVIDENCE-LAYER-MATCH-108 vanished from the corpus with no removal citation in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv (silent deletion would game the monotone-decrease ratchet — cite the removal, e.g. a §11.4.166-class repeal, or restore the gate)
+LEDGER: unimplemented=2 baseline=0 fails=12
+❌ CM-GATE-LEDGER-RATCHET: FAIL — see LEDGER-FAIL lines above; land the missing gate(s), register their deferral(s) against a tracked item, or (for vanished names) cite the removal in /mnt/DATA7TB/claude-tmp/claude-1000/s/417276368216/scratchpad/r2/base_full/scripts/gates/gate_ledger_removals.tsv
+rc=1
+

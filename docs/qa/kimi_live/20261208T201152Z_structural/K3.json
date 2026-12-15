@@ -1,0 +1,10 @@
+{
+  "evidence": {
+    "base_url_host": "api.kimi.ai",
+    "effective_region": "global",
+    "marker": "mainland-cn",
+    "source": "configured oauth_host"
+  },
+  "reason": "region_marker_stale: the marker names a different region than the logged-in resolution; kimi falls back to the marker when logged out",
+  "verdict": "FAIL"
+}

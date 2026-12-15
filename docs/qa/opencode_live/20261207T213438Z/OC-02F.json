@@ -1,0 +1,45 @@
+{
+  "id": "OC-02F",
+  "title": "daemon-state (OPT-IN): every declared MCP server listed and connected (NOT binary under test)",
+  "n_iter": 3,
+  "ts": "2026-12-07T21:35:10.473142+00:00",
+  "identity": {
+    "bin_realpath": "/home/milosvasic/.opencode/bin/opencode",
+    "bin_sha256": "e6543f6e5c39c40971ba38afd1819ac852c29ac735b5a89065d3d148d47f27ad",
+    "version_out": "opencode v2.3.2",
+    "run_context": {
+      "argv": [
+        "scripts/testing/opencode_live_matrix.py"
+      ],
+      "cwd": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+      "overrides": {},
+      "unknown_overrides": [],
+      "target_redirects": [],
+      "live_evidence": true,
+      "ambient_env": {
+        "HOME": "/home/milosvasic"
+      },
+      "ambient_opencode_env_names": [
+        "OPENCODE_AGENT_SKILLS_SUPERPOWERS_MODE"
+      ],
+      "paths": {
+        "driver": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/scripts/testing/opencode_live_matrix.py",
+        "root": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix",
+        "home": "/home/milosvasic",
+        "config": "/home/milosvasic/.config/opencode/opencode.json",
+        "plugin_cache": "/home/milosvasic/.cache/opencode/npm",
+        "skills_src": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/skills",
+        "skills_wired": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/.opencode/skills",
+        "ext_fixture": "/mnt/DATA7TB/claude-tmp/wt-opencode-matrix/tests/extensions/fixtures/hello-fixture",
+        "proc_root": "/proc",
+        "opencode_bin": "/home/milosvasic/.opencode/bin/opencode"
+      },
+      "expect_version": "2.3.2"
+    }
+  },
+  "live_evidence": true,
+  "verdict": "SKIP",
+  "reason": "daemon_observation_opt_in",
+  "detail": "opt-in: a plain `mcp list` can start the operator's daemon MCP fleet (measured descendants 3->46); set OC_DAEMON_OBSERVE=1 to run",
+  "iterations": []
+}

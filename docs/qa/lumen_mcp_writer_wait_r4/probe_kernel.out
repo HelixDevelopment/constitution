@@ -1,0 +1,17 @@
+kernel 7.0.0-44-generic; bwrap bubblewrap 0.11.1
+Q0 flock-ex stat 08:01:88220556 | ['23: FLOCK  ADVISORY  WRITE 3541843 08:01:88220556 0 EOF']
+Q1 flock-sh stat 08:01:88220558 | ['23: FLOCK  ADVISORY  READ 3541843 08:01:88220558 0 EOF']
+Q2 posix-w stat 08:01:88220559 | ['23: POSIX  ADVISORY  WRITE 3541843 08:01:88220559 0 EOF']
+Q3 ofd-w stat 08:01:88220560 | ['23: OFDLCK ADVISORY  WRITE -1 08:01:88220560 0 EOF']
+Q4 unlinked old-ino 88220561 new 08:01:88220562 | new-path lines: [] | old-ino lines: 1
+Q5 fork: locker pid 3541843 child 3541857 | ['21: FLOCK  ADVISORY  WRITE 3541843 08:01:88220561 0 EOF']
+Q0 flock-ex stat 08:01:88220556 | ['23: FLOCK  ADVISORY  WRITE 3541843 08:01:88220556 0 EOF']
+Q1 flock-sh stat 08:01:88220558 | ['23: FLOCK  ADVISORY  READ 3541843 08:01:88220558 0 EOF']
+Q2 posix-w stat 08:01:88220559 | ['23: POSIX  ADVISORY  WRITE 3541843 08:01:88220559 0 EOF']
+Q3 ofd-w stat 08:01:88220560 | ['23: OFDLCK ADVISORY  WRITE -1 08:01:88220560 0 EOF']
+Q4 unlinked old-ino 88220561 new 08:01:88220562 | new-path lines: [] | old-ino lines: 1
+Q6 tmpfs hex 00:8d:2 dec 00:141:2 | lines: ['35: FLOCK  ADVISORY  WRITE 3542013 00:8d:2 0 EOF']
+Q7 host view: 1 line(s) for pid 3542026
+Q7 child pid-ns view: 0 0 (count for pid, total lines)
+Q8 overlay stat 00:8f:88220591 | lines: ['1: FLOCK  ADVISORY  WRITE 3542150 00:8d:88220591 0 EOF']
+PROBE-DONE

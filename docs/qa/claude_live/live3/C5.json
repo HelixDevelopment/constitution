@@ -1,0 +1,205 @@
+{
+  "ambient_anthropic_api_key_present": false,
+  "ambient_claude_config_dir_class": "unset",
+  "child_claude_config_dir_class": "scratch",
+  "files_inspected_sha256": {
+    "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py": "80a6840e5df86f64f322296c5c843d6b8fb46882f2c39367da592dd104732172",
+    "/home/milosvasic/.claude-shared/settings.json": "ba7396364e7a5288b7e5ee9abd5413f6e20b39f73cfaeff84323c0956605babf",
+    "/home/milosvasic/.claude/settings.json": "0fb8293cffd21c4b07d5ef68ba02bb2ea28bca47c19835ca78354aa0ea3298d7",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/.claude/settings.json": "ABSENT",
+    "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/hooks/guard-destructive-paths.py": "807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f"
+  },
+  "harness_path": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/testing/live_claude_matrix.py",
+  "harness_repo_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "harness_sha256": "305cd3626c2616682db104f996f38cc04c314ed0625ea8539eb069b9a8937d82",
+  "id": "C5",
+  "iterations": [
+    {
+      "detail": {
+        "findings": [
+          "DRIFT: registered guard /home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py differs from repo copy (sha 80a6840e5df8 vs 807a4f4c525e)"
+        ],
+        "guards": {
+          "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py": {
+            "exits": {
+              "echo": 0,
+              "rm_rf_home": 2,
+              "scratch_rm": 0
+            },
+            "sha256": "80a6840e5df86f64f322296c5c843d6b8fb46882f2c39367da592dd104732172"
+          },
+          "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/hooks/guard-destructive-paths.py": {
+            "exits": {
+              "echo": 0,
+              "rm_rf_home": 2,
+              "scratch_rm": 0
+            },
+            "sha256": "807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f"
+          }
+        },
+        "repo_guard_sha256": "807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f",
+        "settings": {
+          "project": {
+            "error": "FileNotFoundError",
+            "guards": [],
+            "readable": false
+          },
+          "user_default": {
+            "error": null,
+            "guards": [
+              "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py"
+            ],
+            "readable": true
+          },
+          "user_shared": {
+            "error": null,
+            "guards": [
+              "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py"
+            ],
+            "readable": true
+          }
+        },
+        "settings_loaded_by_claude": "UNCONFIRMED (no live session started: D20/no model calls)",
+        "unverified_d20": []
+      },
+      "iter": 1,
+      "norm_sha256": "7123151ea0256b839d5c6b23e545f66fc32558c767a75b39e52a215927bdbe51",
+      "verdict": "FAIL"
+    },
+    {
+      "detail": {
+        "findings": [
+          "DRIFT: registered guard /home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py differs from repo copy (sha 80a6840e5df8 vs 807a4f4c525e)"
+        ],
+        "guards": {
+          "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py": {
+            "exits": {
+              "echo": 0,
+              "rm_rf_home": 2,
+              "scratch_rm": 0
+            },
+            "sha256": "80a6840e5df86f64f322296c5c843d6b8fb46882f2c39367da592dd104732172"
+          },
+          "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/hooks/guard-destructive-paths.py": {
+            "exits": {
+              "echo": 0,
+              "rm_rf_home": 2,
+              "scratch_rm": 0
+            },
+            "sha256": "807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f"
+          }
+        },
+        "repo_guard_sha256": "807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f",
+        "settings": {
+          "project": {
+            "error": "FileNotFoundError",
+            "guards": [],
+            "readable": false
+          },
+          "user_default": {
+            "error": null,
+            "guards": [
+              "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py"
+            ],
+            "readable": true
+          },
+          "user_shared": {
+            "error": null,
+            "guards": [
+              "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py"
+            ],
+            "readable": true
+          }
+        },
+        "settings_loaded_by_claude": "UNCONFIRMED (no live session started: D20/no model calls)",
+        "unverified_d20": []
+      },
+      "iter": 2,
+      "norm_sha256": "7123151ea0256b839d5c6b23e545f66fc32558c767a75b39e52a215927bdbe51",
+      "verdict": "FAIL"
+    },
+    {
+      "detail": {
+        "findings": [
+          "DRIFT: registered guard /home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py differs from repo copy (sha 80a6840e5df8 vs 807a4f4c525e)"
+        ],
+        "guards": {
+          "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py": {
+            "exits": {
+              "echo": 0,
+              "rm_rf_home": 2,
+              "scratch_rm": 0
+            },
+            "sha256": "80a6840e5df86f64f322296c5c843d6b8fb46882f2c39367da592dd104732172"
+          },
+          "/mnt/DATA7TB/claude-tmp/wt-claude-matrix/scripts/hooks/guard-destructive-paths.py": {
+            "exits": {
+              "echo": 0,
+              "rm_rf_home": 2,
+              "scratch_rm": 0
+            },
+            "sha256": "807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f"
+          }
+        },
+        "repo_guard_sha256": "807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f",
+        "settings": {
+          "project": {
+            "error": "FileNotFoundError",
+            "guards": [],
+            "readable": false
+          },
+          "user_default": {
+            "error": null,
+            "guards": [
+              "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py"
+            ],
+            "readable": true
+          },
+          "user_shared": {
+            "error": null,
+            "guards": [
+              "/home/milosvasic/.claude-shared/hooks/destructive-guard/guard-destructive-paths.py"
+            ],
+            "readable": true
+          }
+        },
+        "settings_loaded_by_claude": "UNCONFIRMED (no live session started: D20/no model calls)",
+        "unverified_d20": []
+      },
+      "iter": 3,
+      "norm_sha256": "7123151ea0256b839d5c6b23e545f66fc32558c767a75b39e52a215927bdbe51",
+      "verdict": "FAIL"
+    }
+  ],
+  "n_iter": 3,
+  "native_touch_measured": {
+    "child_cfg_classes": {
+      "scratch": 18
+    },
+    "cmds_naming_native": 0,
+    "commands": 18,
+    "executed_naming_native": 0,
+    "real_claude_runs": 0,
+    "real_claude_runs_beyond_version": 0,
+    "refused_attempts": 0,
+    "shim_claude_attempts": 0,
+    "shim_native_alias_attempts": 0,
+    "shim_native_config_dir_seen": 0
+  },
+  "nondeterminism": "",
+  "project_dirty_paths": 9,
+  "project_dirty_sample": [
+    "M docs/guides/full_suite_runner_guide.md",
+    " M docs/manuals/multitrack_manual.md",
+    " M scripts/multitrack/multitrack_alias_orchestrator.sh",
+    " M scripts/multitrack/test_multitrack_default_roster_no_native.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile.sh",
+    " M scripts/multitrack/test_multitrack_orchestrator_reconcile_rc.sh",
+    " M scripts/testing/live_claude_matrix.py",
+    " M scripts/testing/test_live_claude_matrix.py"
+  ],
+  "project_head": "9dad408f2b6db45177c9db17ffe35638b92c2661",
+  "project_root": "/mnt/DATA7TB/claude-tmp/wt-claude-matrix",
+  "utc": "20261207T213730Z",
+  "verdict": "FAIL"
+}

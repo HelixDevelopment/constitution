@@ -1,0 +1,6 @@
+2026-12-08T05:17:26Z
+lumen-pi-extension { "version": "0.3.0", "license": "MIT OR Apache-2.0", "repository.url": "git+https://github.com/jnsahaj/lumen.git"}
+@earendil-works/pi-coding-agent { "version": "1.8.0", "license": "MIT", "repository.url": "git+https://github.com/earendil-works/pi.git"}
+@pi-plugins/no-spinner { "version": "0.1.0", "license": "MIT", "repository.url": "git+https://github.com/k3dom/pi-plugins.git"}
+pi-multi-account { "version": "1.29.0", "license": "MIT", "repository.url": "git+https://github.com/Sarrius/pi-multi-account.git"}
+control zz-fabricated-needle-q9-pkg npm error code E404

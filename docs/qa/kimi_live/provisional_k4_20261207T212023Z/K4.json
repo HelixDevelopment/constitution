@@ -1,0 +1,33 @@
+{
+  "evidence": {
+    "harness_sha256": "19de17ff472493ca2aec0328006b2ae3090768e8fd0c334ac53fc346d61dbb02",
+    "kimi_bin_sha256_at_relabel_time": "1ff0f4d4f4b335de88739e0c5e83ea139f4da813cc76e784f7d764dad350b39f",
+    "model_calls_by_this_command": 0,
+    "offline_rescore_assistant_ok": true,
+    "original_verdict": "PASS",
+    "session_id": "session_dd17b7d9-5b7f-4b64-a5c1-b6852d8f2854",
+    "source": {
+      "git": "1ab7bb65:docs/qa/kimi_live/20261207T192306Z/K4.json",
+      "sha256": "f6f39172c6cd67084c6580e4016f421ee6c288b0ba3b0a12aded574c04f52e98"
+    },
+    "unintended_model_calls_earlier_in_round_3": "3 real `kimi -p` calls (model kimi-for-coding-highspeed) were made by the author's mutation run, NOT by this command; see INCIDENT_R3C1.json",
+    "verification_job": "OWED: re-run K4 with the fixed harness (1 call, operator approval); tracked item: none found (no id invented)",
+    "wire": {
+      "model": "kimi-code/kimi-for-coding-highspeed",
+      "reason": "completed",
+      "reply_model": {
+        "model": "kimi-for-coding-highspeed",
+        "provider": "openai"
+      },
+      "request_id": "fa4769424a22935fc28c52c4a44b273e",
+      "usage": {
+        "inputCacheCreation": 0,
+        "inputCacheRead": 6144,
+        "inputOther": 243732,
+        "output": 79
+      }
+    }
+  },
+  "reason": "committed K4 PASS was produced by an earlier, looser harness with no producer identity; corroborated offline from kimi's own wire.jsonl; not VERIFIED until K4 is re-run with the fixed harness",
+  "verdict": "PROVISIONAL"
+}

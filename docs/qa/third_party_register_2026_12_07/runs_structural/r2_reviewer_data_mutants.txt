@@ -1,0 +1,52 @@
+command: SOURCE_REPO=<vehicle> CHECKER_UNDER_TEST=<vehicle checker> python3 -B r1_reg2_mutants.py <suite.py> <work> (reviewer harness, round 1)
+SURVIVES  Y0 control: unmutated golden exit=3 VERDICT: PASS-OFFLINE (9 register rows, 0 TSV rows, 11 GitHub repositories, 0 failed check (golden-FALSE control: want SURVIVES)
+CAUGHT    Y0b control: literal fabricated TP-10 in prose exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: TP token 'TP-10 ' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Y0c control: literal CON-424242 in prose exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: item id CON-424242 is not in the database or id_mapping.tsv
+CAUGHT    Y1 '&#84;&#80;-10' (renders TP-10, no such row) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y1b 'TP&#45;10' (renders TP-10) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 2 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+            | FAIL    line 118: TP token 'TP&#45;' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Y1c 'TP&#x2D;10' hex ref (renders TP-10) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y1d 'TP&minus;10' named ref (renders TP U+2212 10, the N2 shape) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y1e '&#1058;&#1056;-10' (renders Cyrillic TP-10, the N1 shape) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y2 'CON&#45;424242' (renders fabricated item id) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y3 'zz_rerun2&#46;txt' (renders a bare fabricated evidence file) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y4 'github&#46;com&#47;zz-fab&#47;zzrepo' (renders fabricated repo) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y4b link text with refs to a heading exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '&' outside a code span
+CAUGHT    Y5 bare 'x.txt#L4' exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: word 'lumen_stdio_eof_repro_rerun2.txt#L4' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span,
+CAUGHT    Y5b bare 'x.txt:L4' exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: word 'lumen_stdio_eof_repro_rerun2.txt:L4' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span,
+CAUGHT    Y5c bare 'x.log' (extension outside the closed list) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: word 'lumen_stdio_eof_repro_rerun2.log' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, wh
+CAUGHT    Y5d bare 'x.txt}' exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: word 'lumen_stdio_eof_repro_rerun2.txt}' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, w
+CAUGHT    Y5e code span literal 'x.log' exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: lumen_stdio_eof_repro_rerun2.log is not a tracked path, a known repository or a declared external name
+CAUGHT    Y6 GFM www autolink (undeclared URL) exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: word 'www.zz-fab.example' is outside the prose word grammar (a path, URL, file name or other non-word belongs in a code span, where it must re
+CAUGHT    Y6b GFM email autolink exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: holds '@' outside a code span
+CAUGHT    Y7 lower-case item id 'con-424242' exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 118: word 'con-424242' is a lower-case item or TP id (ids are written in upper case)
+CAUGHT    Y8 unbound item with a 'Register-row:' (hyphen) binding line exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    item CON-001 names a row of this register but is not a register row's item
+CAUGHT    Y8b unbound item binding by description without the file name exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    item CON-001 names a row of this register but is not a register row's item
+CAUGHT    Y9 tilde fence with a TP row inside exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 3 failed checks)
+            | FAIL    line 119: is a table line outside the metadata header and the generated blocks
+            | FAIL    line 119: holds '|' outside a code span
+            | FAIL    line 119: TP token 'TP-10 ' is not exactly TP-<digits> naming a row of candidates.tsv
+CAUGHT    Y10 metadata value with 'CON&#45;424242' exit=1 VERDICT: FAIL (9 register rows, 0 TSV rows, 11 GitHub repositories, 1 failed checks)
+            | FAIL    line 16: holds '&' outside a code span
+rc=0

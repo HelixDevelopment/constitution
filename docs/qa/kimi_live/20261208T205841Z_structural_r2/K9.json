@@ -1,0 +1,5 @@
+{
+  "evidence": {},
+  "reason": "credential expiry needs the credential content, which the harness never reads (F4); the oracle k9_token is ready for an operator-run reading",
+  "verdict": "NEEDS_OPERATOR"
+}

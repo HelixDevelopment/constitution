@@ -1,0 +1,25 @@
+2026-12-08T05:55:57Z
+command: bash scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
+ok      golden fixture passes offline (3, never 0) (exit 3)
+ok      golden: path control ran (exit 3)
+ok      golden: anchor control ran (exit 3)
+ok      reviewer mutant: fabricated row (item and evidence) (exit 1)
+ok      reviewer mutant: fabricated evidence path (exit 1)
+ok      bare file name is not accepted (exit 1)
+ok      line range beyond the file (exit 1)
+ok      evidence differs from SHA256SUMS (exit 1)
+ok      evidence file present but not tracked (exit 1)
+ok      register state differs from the database (exit 1)
+ok      a row naming two items (exit 1)
+ok      TSV column without a field line (exit 1)
+ok      anchor field not mapped by the TSV (exit 1)
+ok      lifecycle value outside the anchor set (exit 1)
+ok      security-private row in a public register (exit 1)
+ok      TSV evidence sha256 wrong (exit 1)
+ok      anchor absent gives BLIND (exit 2)
+ok      anchor vocabulary in an unknown grammar gives BLIND (exit 2)
+ok      value of a later anchor version refused by this anchor (exit 1)
+ok      second state group and labelled field list (round-5 shape) accepted (exit 3)
+ok      missing database gives BLIND (exit 2)
+SUMMARY: 21 passed, 0 failed
+exit=0

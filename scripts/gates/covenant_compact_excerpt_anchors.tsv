@@ -1,0 +1,51 @@
+# covenant_compact_excerpt_anchors.tsv — DATA PACK: the sentences each excerpt-mode compact carrier block is made of
+#
+# Why: the reviews of §11.4.305 (2026-12-07/08) kept finding the compact carrier text (CLAUDE.md, AGENTS.md,
+# GEMINI.md, QWEN.md) out of step with the canonical block in Constitution.md, because the compact block was a
+# paraphrase; the first excerpt check (round 1 of the re-scope) only proved that each excerpt occurs in the
+# canonical block, so a reordered, dropped, duplicated, cut or out-of-context excerpt and a pointer line passed
+# (review finding F6). For an anchor with rows here the compact block is now a FUNCTION of the canonical block and of
+# these rows: the propagation engine (lib/covenant_propagation_engine.sh, step _cpe_compact_excerpts, program
+# lib/compact_excerpts.awk) splits the canonical block into whole sentences by one fixed rule, rebuilds
+#     **§<anchor> — <canonical heading title>.** <run> […] <run> … <run>
+# from the rows below, and requires every carrier block to be exactly that line. A run is <count> consecutive whole
+# sentences of one canonical paragraph, starting at the first sentence after the previous run whose text begins with
+# <lead>; runs adjacent in one paragraph are joined by one space and must be one row, so "[…]" always marks an
+# omission or a paragraph break; a run with unbalanced "**", backticks or parentheses is refused.
+# A changed, reordered, dropped, duplicated, cut or injected sentence, a pointer line, a changed title or a second
+# line in the block FAILs (rc 1, COMPACT-NOT-SELECTION); an invalid selection FAILs (COMPACT-SELECTION-INVALID).
+# The check proves that the compact block is exactly the selected sentences; whether the selection represents the
+# anchor fairly is review territory (§11.4.227(C)), and the canonical block stays the authority.
+#
+# Scope: the canon repository only; in a consumer root the engine prints COMPACT-EXCERPTS-NOT-APPLICABLE. Floor: an
+# anchor in the engine's static list _CPE_EXCERPT_FLOOR (11.4.305) with no row here FAILs
+# (COMPACT-EXCERPT-ROWS-MISSING), whatever the canonical text says, so deleting the rows cannot switch the check off.
+# To change the selection: edit the rows, rebuild the carrier line with scripts/gates/print_compact_excerpts.sh
+# <anchor>, put that line into all four carriers, and have the change reviewed (the reviewed-digest lock refuses the
+# new carrier text until a new digest is recorded).
+#
+# Format (tab-separated, exactly four fields): <anchor>\t<place>\t<count>\t<lead>
+#     anchor   e.g. 11.4.305
+#     place    1, 2, 3 … in order, one row per run
+#     count    the number of consecutive canonical sentences in the run (a positive integer)
+#     lead     the first words of the run's first sentence, verbatim (no tab, not empty)
+# Lines beginning with '#' and blank lines are ignored. A malformed row makes every propagation gate BLIND
+# (exit 2), never a silent pass. Paired test: covenant_compact_excerpts_mutation_test.sh.
+11.4.305	1	3	A THIRD-PARTY COMPONENT is any dependency
+11.4.305	2	2	A FORK PIN is the project's dependency reference
+11.4.305	3	7	The FORK REGISTER is a tracked
+11.4.305	4	4	**(A) WHEN THIS LIFECYCLE APPLIES
+11.4.305	5	12	**(B) LIFECYCLE, IN ORDER.
+11.4.305	6	9	**(C) CONTRIBUTION CONSTRAINTS.
+11.4.305	7	2	**(D) RETURN TO MAINSTREAM.
+11.4.305	8	8	(3) DECIDE — the return moves the whole fork pin
+11.4.305	9	1	(6) UNJUSTIFIED PIN — a fork pin
+11.4.305	10	5	**(E) EXPIRY AND NO SILENT
+11.4.305	11	3	Decisions (2) to (4) close the register row
+11.4.305	12	1	A register row in an open lifecycle state that is past
+11.4.305	13	4	**(F) CLOSED VOCABULARIES.
+11.4.305	14	1	A row in state `security-private` is never written
+11.4.305	15	2	**(H) WHICH RULES BIND THE FORK
+11.4.305	16	6	**(I) SECURITY FIXES FOLLOW
+11.4.305	17	1	A fork pin is debt with an expiry
+11.4.305	18	1	**Canonical authority:**

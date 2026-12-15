@@ -296,6 +296,10 @@ WRAP
     export MT_ALIAS_DIR="$_aliasdir"
     export MT_SESSIONS_DIR="$_sessdir"
     export MT_RULER_STATE_DIR="$_rulerdir"
+    # D20 filter (scripts/multitrack/lib/roster.sh): claude1/claude2 here are hermetic alias LABELS (the worker config dir
+    # comes from MT_WORKER_CONFIG_DIR, never from the name; nothing named claude1..5 is executed), so the opt-in keeps the
+    # pre-filter behaviour of this test.
+    export MT_ALLOW_NATIVE_CLAUDE_ALIASES=1
     export MT_ALIAS_ROSTER="claude1:native,claude2:native"
     export HOST_SAFETY_LIB="$HSS"
     export MT_HOST_BUDGET_BUILD_PGREP_PATTERN="$MT_BUILD_PGREP_SENTINEL_FOR_TEST"
@@ -497,6 +501,10 @@ run_red_once() {
     export MT_ALIAS_DIR="$_aliasdir"
     export MT_SESSIONS_DIR="$_sessdir"
     export MT_RULER_STATE_DIR="$_rulerdir"
+    # D20 filter (scripts/multitrack/lib/roster.sh): claude1/claude2 here are hermetic alias LABELS (the worker config dir
+    # comes from MT_WORKER_CONFIG_DIR, never from the name; nothing named claude1..5 is executed), so the opt-in keeps the
+    # pre-filter behaviour of this test.
+    export MT_ALLOW_NATIVE_CLAUDE_ALIASES=1
     export MT_ALIAS_ROSTER="claude1:native,claude2:native"
     export HOST_SAFETY_LIB="$HSS"
     export MT_HOST_BUDGET_BUILD_PGREP_PATTERN="$MT_BUILD_PGREP_SENTINEL_FOR_TEST"

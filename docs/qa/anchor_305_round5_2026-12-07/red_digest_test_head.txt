@@ -1,0 +1,66 @@
+FAIL D0 BASELINE (rc 0, want 0, needle «REVIEWED-DIGESTS-MATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM1 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM2 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM3 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM4 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM5 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM6 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM7 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM8 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM9 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL NM10 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL M302 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+PASS G1-OUTSIDE-LOCK (rc 0)
+FAIL G2 FOREIGN-ROOT (rc 0, want 0, needle «REVIEWED-DIGESTS-NOT-APPLICABLE»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+PASS G3 OTHER-ANCHOR (rc 0, no digest line)
+FAIL P1 PACK-ABSENT (rc 0, want 2)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL P2 ROW-4-FIELDS (rc 0, want 2)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL P3 BAD-SHA (rc 0, want 2)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL P4 BAD-BODY (rc 0, want 2)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+FAIL P5 DUP-ROW (rc 0, want 2)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+PLANT-FAIL '_cpe_reviewed_digests || _cpe_digest_rc=$?' x0 in <scratch>/reviewed_digest_mut.0Nmqfp/p6/scripts/gates/lib/covenant_propagation_engine.sh
+FAIL P6 ENGINE-MUTANT (plant did not apply: digest step absent from the engine)
+FAIL ROW-compact-block (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '<scratch>/reviewed_digest_mut.0Nmqfp/row-compact-block-DELETED/scripts/gates/covenant_reviewed_digests.tsv'
+FAIL ROW-compact-block-DELETED (row not found)
+FAIL ROW-canonical-block (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '<scratch>/reviewed_digest_mut.0Nmqfp/row-canonical-block-DELETED/scripts/gates/covenant_reviewed_digests.tsv'
+FAIL ROW-canonical-block-DELETED (row not found)
+FAIL ROW-note-288 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '<scratch>/reviewed_digest_mut.0Nmqfp/row-note-288-DELETED/scripts/gates/covenant_reviewed_digests.tsv'
+FAIL ROW-note-288-DELETED (row not found)
+FAIL ROW-note-302 (rc 0, want 1, needle «REVIEWED-DIGEST-MISMATCH»)
+    ✅ CM-COVENANT-114-305-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.305 block
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '<scratch>/reviewed_digest_mut.0Nmqfp/row-note-302-DELETED/scripts/gates/covenant_reviewed_digests.tsv'
+FAIL ROW-note-302-DELETED (row not found)
+PASS UNTOUCHED (tracked files unchanged)
+covenant_reviewed_digests_mutation_test: 3 pass, 27 fail

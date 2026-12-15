@@ -1,0 +1,131 @@
+  ok   K1 real doctor text PASS
+  ok   K3 consistent PASS
+  ok   K8 real ACP result PASS
+  ok   K4 budget0 SKIP
+  ok   K9 own cred valid PASS
+  ok   K7 mcp only in ignored key FAIL
+  ok   C1 K6 static registration PROVISIONAL
+  ok   exit 1 when any FAIL
+  ok   summary sha256 equals real digest
+  ok   I2 summary names binary sha256
+  ok   I2 harness hash + overrides recorded
+  ok   N3 no stale-marker WARN when marker agrees
+  ok   m3 exit 5 when only PASS/PROVISIONAL/SKIP
+  ok   N7/R3-I2 KM_KIMI_BIN alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KM_KIMI_HOME alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KM_PI_AUTH alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KM_PROJECT_ROOT alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_CODE_HOME alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_CODE_BASE_URL alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_MODEL_NAME alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_MODEL_API_KEY alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_MODEL_BASE_URL alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_MODEL_PROVIDER_TYPE alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_CODE_OAUTH_HOST alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_OAUTH_HOST alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_CODE_REGION_MARKER alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_PLUGIN_ROOT alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_DISABLE_OAUTH_LOCK alone is an override and is refused without KM_EVID_DIR
+  ok   N7/R3-I2 KIMI_ANYTHING_ELSE alone is an override and is refused without KM_EVID_DIR
+  ok   KIMI_CODE_NO_AUTO_UPDATE (set by the harness itself) is not an override
+  ok   R3-I2/Q4b real HOME + no overrides => not refused
+  ok   HOME differing from the account home is an override
+  ok   m HOME trailing slash is the same home (not an override)
+  ok   no resolvable account home => HOME is an override
+  ok   guarded(): a crashing check is BLIND with evidence, not an uncaught exception
+  FAIL HOME override end-to-end refused (rc 3) (got '1' want '3')
+  ok   R3-C2 trap kimi never invoked (0 calls of any kind)
+  FAIL R3-C2 no docs/qa written in the harness copy (got '1' want '0')
+  ok   K3 configured oauth_host beats stale marker => PASS
+  ok   K3 stale marker surfaced as WARN (evidence)
+  ok   m4 stale-marker WARN printed on console
+  ok   K3 real mismatch FAIL
+  ok   m1 notkimi.ai FAIL
+  ok   P3/N4 env full URL .com beats config => mainland-cn => FAIL
+  ok   P3b bare-host env unrecognised => mainland-cn => FAIL
+  ok   env full URL with trailing slash normalised => global => PASS
+  ok   P4 no oauth_host, marker mainland-cn, JWT region claim ignored => FAIL
+  ok   P4b oauth key oauth/kimi-code => mainland-cn beats marker => FAIL
+  ok   K3 marker global used when no host/key => PASS
+  ok   K3 invalid marker => default mainland-cn => PASS vs kimi.com
+  ok   n1 commented-out oauth_host ignored (falls to marker global)
+  ok   K9 expired access + refresh unexpired by exp => PROVISIONAL
+  ok   P1 both expired (refresh exp past) => FAIL
+  ok   K9 expired, no refresh => FAIL
+  ok   K9 pi copy expiry informational
+  ok   K9 fully valid => PASS
+  ok   Q1 logged out + no valid marker => K3 BLIND (not a false FAIL)
+  ok   Q1b logged out + valid marker global vs api.kimi.ai => PASS via marker
+  ok   Q2 KIMI_CODE_REGION_MARKER=off ignores the marker => default mainland-cn => FAIL vs kimi.ai
+  ok   Q3 empty KIMI_CODE_OAUTH_HOST (A ?? B keeps '') falls to config global => PASS
+  ok   R3M3 unreadable refresh JWT => K9 BLIND (never PASS)
+  ok   exit precedence: FAIL (K7) beats BLIND (K9) => rc 1
+  ok   X3 refresh payload is a JSON list => K9 BLIND, evidence written
+  ok   X1 expires_at 1e20 => K9 BLIND (no crash), evidence written
+  ok   own_cred: two credential files => K9 BLIND (kimi's choice not modelled)
+  ok   R3M10 mcp.json key 'servers' is NOT read by kimi (only mcpServers) => K7 not PROVISIONAL
+  ok   R3M10 mcp.json key 'mcp_servers' is NOT read by kimi (only mcpServers) => K7 not PROVISIONAL
+  ok   R3M10 mcp.json key 'top' is NOT read by kimi (only mcpServers) => K7 not PROVISIONAL
+  ok   X2 ACP agentInfo is a list => K8 FAIL (no crash)
+  ok   R3M6 ACP reply with id 2 => K8 FAIL
+  ok   K10 SKIP
+  ok   I5 reason: different user + expired + refresh exp
+  ok   K10 no sibling
+  ok   MF K6 hooks without gate => FAIL
+  ok   K6 gate string outside hooks command => FAIL
+  ok   K6 no hook => FAIL
+  ok   K7 jev in KH/mcp.json => PROVISIONAL
+  ok   K7 KH/mcp.json is loaded from scratch cwd
+  ok   m6 project-level mcp.json => PROVISIONAL
+  ok   m6 ... flagged NOT loaded from scratch cwd
+  ok   m2 other ignored key + mcp_servers mentioned => not IGNORED
+  ok   n1 commented-out mcp_servers.jev => not registered FAIL
+  ok   MD K1 needle absent => BLIND
+  ok   MB nondeterministic K1 => FAIL
+  ok   MB reason names non-determinism
+  ok   N2 first iteration PASS then FAIL => verdict forced FAIL
+  ok   ME K8 error reply => FAIL
+  ok   K8 thin result (no agentInfo) => FAIL
+  ok   K4 success + identity => PASS
+  ok   §289(D) model id
+  ok   §289(D) request id
+  ok   §289(D) usage
+  ok   §289(D) endpoint+binary hash
+  ok   m3 exit 0 impossible while K10 SKIP; K4 PASS run => exit 5
+  ok   P6/R2-I5 assistant OK without wire identity => PROVISIONAL
+  ok   MA raw sk- token redacted
+  FAIL N6 HOME path redacted from evidence (got '2' want '0')
+  ok   N1 kimi cwd is the empty scratch dir (basename)
+  ok   N1 scratch cwd empty at call time
+  ok   n6 scratch cwd not inside a git work tree
+  ok   I7 KIMI_CODE_NO_AUTO_UPDATE=1 on every call
+  ok   n6 scratch inside git work tree => K4 BLIND
+  ok   I6 success + stderr 'weekly quota' => PASS
+  ok   I6 success + stderr 'message:' quota warning => PASS (success first)
+  ok   I6 success + stderr '429 cached' => PASS
+  ok   R2-I1 real quota shape (wire APIProviderQuotaExhaustedError/429, stderr) => BLOCKED_QUOTA
+  ok   R2-I1 K5 derived BLOCKED_QUOTA
+  ok   m3 exit 4 for BLOCKED_QUOTA
+  ok   N5 429 non-retryable, other error name => BLOCKED_QUOTA (status branch)
+  ok   real 403 'usage limit' provider.auth_error => BLOCKED_QUOTA
+  ok   retryable 429 is not a quota block => FAIL
+  ok   stderr-only 'usage limit' (no wire) => BLOCKED_QUOTA
+  ok   stray OK text => FAIL
+  ok   N8 assistant OK with rc 1 => not PASS
+  ok   P7/m2 non-dict JSON stdout line => BLIND, no crash
+  ok   R3M8 real auth 403 'token expired' (no usage limit) => FAIL, NOT BLOCKED_QUOTA
+  ok   X4 wire error.details is a list => no crash (FAIL)
+  ok   R3-I1/Q5 concurrent wm_* session is not taken for our call => PASS with OUR model
+  ok   R3-I1 two new sessions for our cwd slug => BLIND (ambiguous)
+  ok   R3M2 a wire created before the call (by acp) is excluded by the before/after diff
+  ok   R3M1 wire without requestId => PROVISIONAL, not PASS
+  ok   wire without model => PROVISIONAL, not PASS
+  ok   real-shape stderr (no wire) 'failed to run prompt: provider.api_error: ...usage limit' => BLOCKED_QUOTA
+  ok   m3 non-integer budget => exit 2
+  ok   non-integer budget K4 BLIND
+  ok   m1 harness_commit marks dirty file
+  ok   m5 provisional K4: wire fields, source pointer, owed job, no call
+  ok   R3-C2 TRAP: the trap kimi was never invoked in the whole suite (0 -p calls, 0 calls)
+  ok   R3-C2 real repo docs/qa/kimi_live unchanged by the suite
+TRAP_LOG_LINES=0 REPO_DOCS_QA_DIRS_BEFORE=0 AFTER=0
+TOTAL pass=126 fail=3

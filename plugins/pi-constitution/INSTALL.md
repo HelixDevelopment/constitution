@@ -6,7 +6,7 @@
 | Created | 2026-11-26 |
 | Last modified | 2026-11-26T00:16:13Z |
 | Status | active |
-**Version:** 1.0.0 · **Audience:** operators adding pi-constitution to a consuming Pi project
+**Version:** 1.1.0 (unreleased, not tagged) · **Audience:** operators adding pi-constitution to a consuming Pi project
 
 This guide walks through installing the pi-constitution Pi extension into a project
 that already consumes the Constitution as a git submodule.
@@ -149,7 +149,7 @@ plugin files so the integration record reflects the binding:
 ```json
 {
   "integration": "pi",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "installed_at": "2026-11-25T00:00:00.000000+00:00",
   "files": {
     "submodules/constitution/plugins/pi-constitution/plugin.json": "pi.extension.v1 manifest",

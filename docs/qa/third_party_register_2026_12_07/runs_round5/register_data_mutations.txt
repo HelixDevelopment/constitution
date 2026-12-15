@@ -1,0 +1,26 @@
+checker sha256=86442f68ca20b19835293578de20894a97201aa4e4c68b6d2bb2f8d930b029a9
+anchor  sha256=62d2067d4a70756d71e105e90a50d9b1cf902b0fb477111329cb436322ecfe09
+CONTROL unmutated copy: exit=3
+P1 fabricated row, ID 'TP-10a'                             CAUGHT   exit=1 | register table line 49 is not a header, separator or recognised TP row: '| TP-10a | CON-424242 | reproduced-li
+P2 fabricated row, ID '**TP-10**'                          CAUGHT   exit=1 | register table line 49 is not a header, separator or recognised TP row: '| **TP-10** | CON-424242 | reproduced
+P3 fabricated row, ID 'TP‑10' (non-ASCII hyphen)           CAUGHT   exit=1 | register table line 49 is not a header, separator or recognised TP row: '| TP‑10 | CON-424242 | reproduced-liv
+P4 prose path in bold, fabricated file                     CAUGHT   exit=1 | prose citation docs/qa/third_party_register_2026_12_07/zz_fabricated_run.txt UNRESOLVED: not a tracked file
+P5 prose path with './', fabricated file                   CAUGHT   exit=1 | prose relative path ./docs/qa/third_party_register_2026_12_07/zz_fabricated_run.txt does not resolve to a trac
+P6 prose path under an untracked top dir                   CAUGHT   exit=1 | prose token zzevidence/third_party/zz_fabricated_run.txt is not a tracked path, a URL, github.com/<owner>/<rep
+P7 prose cites the TSV (an input) at a fabricated range    CAUGHT   exit=1 | prose input docs/dependencies/upstream_forks.tsv:900-999 is cited with a line range (an input file cannot be b
+P7b prose cites the register (an input) at a fabricated range CAUGHT   exit=1 | prose input docs/third_party/upstream_fork_register.md:9000-9100 is cited with a line range (an input file can
+P8 reference-style link to a missing file                  CAUGHT   exit=1 | link ../qa/zz_fabricated_run.md does not resolve to a tracked file (reference [zzlog])
+P9 inline link with a title to a missing file              CAUGHT   exit=1 | link ../qa/zz_fabricated_run.md does not resolve to a tracked file (line 101)
+P10 Upstream host 'evil-github.com'                        CAUGHT   exit=1 | TP-01 Upstream token 'evil-github.com/Sarrius/pi-multi-account' is not github.com/<owner>/<repo>
+P11 glob with a range in Evidence                          CAUGHT   exit=1 | TP-02 evidence scripts/codegraph/runner_patches/*.py:1-2 UNRESOLVED: a glob cannot carry a line range
+P12 Fork pins 1 + TSV row with a fabricated fork URL       CAUGHT   exit=1 | TSV row 1 fork_url github.com/zz-fab/codegraph is not found in its evidence file docs/qa/third_party_register_
+P13 SUMS name 'zz/../name' for a cited file                CAUGHT   exit=1 | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt is not listed by docs/qa/third_party_registe
+P14 second SUMS line with the tampered hash                CAUGHT   exit=1 | docs/qa/third_party_register_2026_12_07/lumen_stdio_eof_repro.txt sha256 differs from docs/qa/third_party_regi
+A1 fabricated row with no leading '|'                      CAUGHT   exit=1 | register table line 49 is not a header, separator or recognised TP row: 'TP-10 | CON-424242 | reproduced-live 
+A2 fabricated row after the table (blank line first)       CAUGHT   exit=1 | line 52 looks like a TP row outside the register table: '| TP-10 | CON-424242 | reproduced-live | root-cause-f
+A3 HTML table row                                          CAUGHT   exit=1 | line 101 holds HTML markup (<table), which this checker does not parse
+A4 zero-width space inside a cited path                    CAUGHT   exit=1 | register holds a look-alike or invisible character U+200B at line 101
+A5 look-alike slash in a prose path                        CAUGHT   exit=1 | register holds a look-alike or invisible character U+2215 at line 101
+A6 undeclared owner/repo name in prose                     CAUGHT   exit=1 | prose token zz-fab/zz-fabricated is not a tracked path, a URL, github.com/<owner>/<repo> or a declared externa
+CONTROL after restore: exit=3
+RESULT: every data mutant CAUGHT

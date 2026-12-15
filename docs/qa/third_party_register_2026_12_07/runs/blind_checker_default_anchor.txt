@@ -1,0 +1,4 @@
+2026-12-08T05:55:49Z
+command: python3 -I scripts/upstream_forks/check_upstream_fork_register.py
+VERDICT: BLIND (section 11.4.305 is not in <worktree>/Constitution.md; this register lands after that anchor)
+exit=2
