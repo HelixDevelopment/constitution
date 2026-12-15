@@ -119,5 +119,12 @@ run_mutant M30 release_all.sh 'if [ "$(printf '"'"'%s\n'"'"' "$_vpfx" | grep -c 
 # M31 the code's trailing-zero stripping dropped (74.0.0.0.0 refused again, two spellings get two answers)
 run_mutant M31 version_grammar.py '    rel = _strip(rel)                       # `74.0.0.0.0` is the id `74`: one id, one code' '    pass'
 
+# M32 the no-config discovery back to the dotted-only pattern (an undotted line reads as "no version tag")
+run_mutant M32 release_all.sh "| grep -E 'v[0-9]+(\\.[0-9]+)*(-(dev|pre)-[0-9]+(\\.[0-9]+)*)?\$')\"" "| grep -E 'v[0-9]+\\.[0-9]+')\""
+# M33 the discovery pattern unanchored (a name merely containing v1.2 counts as a version tag again)
+run_mutant M33 release_all.sh "(-(dev|pre)-[0-9]+(\\.[0-9]+)*)?\$')\"" "(-(dev|pre)-[0-9]+(\\.[0-9]+)*)?')\""
+# --- round 3 structural: the O-3 / O-2 spotted items live in release_changelog.py and the carry gate; their
+#     paired mutants are in tests/release/test_release_changelog.sh (M4) and
+#     scripts/gates/cm_release_tag_carry_mutation_test.sh (O-2-reverted)
 printf '\nmutants: KILLED=%d SURVIVED_OR_BROKEN=%d\n' "$KILLED" "$SURV"
-[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 31 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
+[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 33 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

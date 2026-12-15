@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 24 |
+| Revision | 25 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T20:40:00Z |
+| Last modified | 2026-12-15T00:00:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -402,8 +402,11 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
 `helixconstitution-v0.0.1`.
 
 1. **`TAG_PREFIX`** comes from `config/release.conf`. If there is none, the newest version-looking
-   tag **by commit date** (`git for-each-ref --sort=-creatordate … | grep -E 'v[0-9]+\.[0-9]+'`) is
-   taken and its prefix (everything up to and including the final `v` before the digits) is used.
+   tag **by commit date** is taken and its prefix (everything up to and including the final `v` before the
+   digits) is used. A tag is version-looking when its name ENDS in a grammar id after a `v`
+   (`grep -E 'v[0-9]+(\.[0-9]+)*(-(dev|pre)-[0-9]+(\.[0-9]+)*)?$'`): undotted ids such as `v73` and
+   `v74-pre-1` count, and a name that merely contains `v1.2` (`backup-v1.2-snapshot`) does not. The earlier
+   pattern `v[0-9]+\.[0-9]+` was unanchored and dotted-only (round 3 of CON-2021, tests B17 and B17b).
    With no such tag the run is an environment error (exit 2): the script will not invent a starting
    version.
 2. **`CUR_TAG`** is the newest tag matching `<prefix>[0-9]*` in the order of the version tool

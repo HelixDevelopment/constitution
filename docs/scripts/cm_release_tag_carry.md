@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:33:30Z |
+| Last modified | 2026-12-15T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -25,6 +25,8 @@ release tag of the project's prefix obeys the **positional-digit id grammar**.
 
 - In **every** dotted numeric group of the name, every non-leftmost position is a single digit `0..9`, and the leftmost
   has no leading zero.
+- A single-position numeric group (`-pre-1`, `-dev-7`, `v74`) has no leading zero either: `-pre-01`, `-dev-01` and
+  `v074` FAIL (§11.4.235(E.5)(iii); review O-2, CON-2024). A single-position group may grow (`-pre-10` PASSes).
 - No two numeric runs are joined by a single dash.
 
 So `<PREFIX>-1.0.0-dev-0.0.9` is followed by `<PREFIX>-1.0.0-dev-0.1.0` and **never** by

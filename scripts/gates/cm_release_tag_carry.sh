@@ -7,8 +7,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # Every release tag and version name of a project (§11.4.151) obeys the
 # POSITIONAL-DIGIT ID GRAMMAR of §11.4.235(E.5): in EVERY dotted numeric group
 # of the name every non-leftmost position is a single digit 0..9, and the
-# leftmost has no leading zero; no two numeric runs are joined by a single
-# dash. So `<PREFIX>-1.0.0-dev-0.0.9` is followed by `<PREFIX>-1.0.0-dev-0.1.0`
+# leftmost has no leading zero; a single-position numeric group (`-pre-1`,
+# `-dev-7`, `v74`) has no leading zero either; no two numeric runs are joined
+# by a single dash. So `<PREFIX>-1.0.0-dev-0.0.9` is followed by `<PREFIX>-1.0.0-dev-0.1.0`
 # and NEVER by `<PREFIX>-1.0.0-dev-0.0.10` (the operator directive of
 # 2026-11-25). This gate reads the REAL tag names of a repository (or a tag
 # list) and FAILs on any tag of the project's prefix that breaks the grammar.
@@ -96,8 +97,10 @@ function bad(t, why) { printf "FAIL %s: %s\n", t, why; n++ }
     t = $0; s = substr(t, plen + 1)   # the prefix itself is not part of the version grammar
     # (ii) two numeric runs joined by a single dash: digit-dash-digit
     if (s ~ /[0-9]-[0-9]/) { bad(t, "two numeric runs joined by a single dash (ambiguous owned group)"); next }
-    # every dotted numeric group: runs of digits joined by dots, 2+ positions
-    while (match(s, /[0-9]+(\.[0-9]+)+/)) {
+    # every numeric group: a run of digits, alone or joined by dots. (i) a dotted group (2+ positions) has
+    # single-digit non-leftmost positions; (i)+(iii) NO group, single-position ones included (`-pre-01`,
+    # `-dev-01`, `v074`), has a leading zero in its leftmost position (review O-2, CON-2024)
+    while (match(s, /[0-9]+(\.[0-9]+)*/)) {
         g = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
         m = split(g, pos, ".")
         if (pos[1] !~ /^(0|[1-9][0-9]*)$/) bad(t, "leftmost position \"" pos[1] "\" of group " g " has a leading zero")

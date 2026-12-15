@@ -178,6 +178,16 @@ FB9="$W/fb9"; mkfix "$FB9" helixconstitution-v74.1-pre-1
 (cd "$FB9" && rm config/release.conf && git commit -qam noconf && git commit -q --allow-empty -m later && git tag -a helixcode-v1.1.1 -m x)
 o="$(cd "$FB9" && bash scripts/release.sh 2>&1)"; refused "B16 no config + two version-tag prefixes: refused, never guessed" "$o" "$?" "carry more than one prefix (helixcode-v helixconstitution-v)"
 
+# B17 (F1, round 3 structural): without a config, the discovery recognises every grammar id, not only dotted
+# ones. A line of undotted ids (v73, v74-pre-1: this project's own shape) was "no version tag" (exit 2).
+FB10="$W/fb10"; mkfix "$FB10" helixconstitution-v73 helixconstitution-v74-pre-1
+(cd "$FB10" && rm config/release.conf && git remote add gh git@github.com:o/r.git && git commit -qam noconf)
+check "B17 no config, undotted ids only: next is v74" "$(next_tag "$FB10")" "helixconstitution-v74"
+# B17b control: a tag that merely CONTAINS v<digit> mid-name (not a grammar id at its end) is not a version tag,
+# so it neither adds a prefix nor triggers the multi-prefix refusal
+FB11="$W/fb11"; mkfix "$FB11" helixconstitution-v73 helixconstitution-v74-pre-1
+(cd "$FB11" && rm config/release.conf && git remote add gh git@github.com:o/r.git && git commit -qam noconf && git commit -q --allow-empty -m later && git tag -a backup-v1.2-snapshot -m x)
+check "B17b a non-grammar tag (backup-v1.2-snapshot) is not a version tag: next is still v74" "$(next_tag "$FB11")" "helixconstitution-v74"
 # --- G. explicit tag scope: a tag that begins with the prefix is inside the release line (R2-3) ----------
 FG="$W/fg"; mkfix "$FG" helixconstitution-v73.8
 o="$(cd "$FG" && bash scripts/release.sh --tag helixconstitution-vnext 2>&1)"; refused "G1 --tag inside the prefix but not a version id (vnext) refused" "$o" "$?" "begins with the prefix 'helixconstitution-v' but 'next' is not a version id"

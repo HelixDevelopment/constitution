@@ -1,0 +1,72 @@
+PASS the tool exits 0 for a real tag
+PASS --print exits 0
+PASS --out-dir wrote the expected filename
+PASS the written log is non-empty
+PASS the tag name appears
+PASS the full commit hash of the tag appears
+PASS the tag's commit date appears
+PASS the document carries a §11.4.44 revision header
+PASS the second release names the previous tag
+PASS the first release says it is the first in line
+PASS commits-in-range matches git log for v1.0.0..v1.1.0 (2)
+PASS the full commit list heading names the same count
+PASS commits-in-range matches git log for the first release (6)
+PASS every commit subject in v1.0.0..v1.1.0 appears in the log
+PASS subject present: feat: add the alpha engine
+PASS subject present: fix: repair the beta defect
+PASS subject present: docs: document the gamma flow
+PASS subject present: feat(core): scoped delta support
+PASS subject present: a plain subject with no convention
+PASS a feat: commit lands under Features
+PASS a fix: commit lands under Fixes
+PASS a fix: commit lands under Fixes in the second release
+PASS Fixes does not contain the feat: commit
+PASS Features does not contain the fix: commit
+PASS a non-conventional subject falls back to Other changes
+PASS a docs: commit lands under Documentation
+PASS a scoped feat(scope): subject renders its scope
+PASS a pipe inside a table subject is escaped
+PASS both pipes in the subject are escaped
+PASS the escaped row keeps exactly 3 columns (4 unescaped delimiters)
+PASS the escaped pipe sequence appears in the table row
+PASS a second --out-dir run wrote the same filename
+PASS two runs produced byte-identical output (§11.4.50)
+PASS --out-dir reports the written path
+PASS --out-dir printed the path it wrote
+PASS a non-existent tag exits 1
+PASS a non-existent tag explains itself
+PASS an unknown flag exits 2
+PASS an unknown flag explains itself
+PASS no arguments exits 2
+PASS --print output equals the --out-dir file byte for byte
+PASS a tag on an already-tagged commit exits 0
+PASS a tag on an already-tagged commit still names a previous release
+PASS a tag containing / exits 0
+PASS a tag containing / writes the slash flattened in the filename
+PASS no nested directory was created for the slash tag
+PASS a missing out-dir is created (nested)
+PASS creating a missing out-dir exits 0
+PASS an out-dir containing '..' is refused
+PASS a backtick in a subject is passed through verbatim
+PASS the Verification section names the reproducible range commands
+PASS the Verification section names the diff command
+PASS a scoped log exits 0
+PASS the previous release is the same line's p-v1
+PASS a nearer backup/* tag is never the previous release
+PASS a nearer foreign-line tag is never the previous release
+PASS the range covers every commit since p-v1 (3 commits)
+PASS a same-line pre-release is the previous release of p-v3
+PASS --rev HEAD names p-v3, not the nearer backup/snap-2
+
+-- mutation step (copy of the tool, §1.1) --
+PASS mutation drop-commit-table-rows is CAUGHT (9 assertion(s) failed, suite exit 1)
+     caught by: FAIL every commit subject in v1.0.0..v1.1.0 appears in the log (expected [0], got [2])
+PASS mutation unescape-pipes is CAUGHT (4 assertion(s) failed, suite exit 1)
+     caught by: FAIL a pipe inside a table subject is NOT escaped (row: | `d98029ba81` | 2026-01-01 | feat: escape the pipe | 
+PASS mutation truncate-range is CAUGHT (16 assertion(s) failed, suite exit 1)
+     caught by: FAIL commits-in-range matches git log for v1.0.0..v1.1.0 (2) (missing [| Commits in range | 2 |])
+PASS mutation unscoped-previous is CAUGHT (4 assertion(s) failed, suite exit 1)
+     caught by: FAIL the previous release is the same line's p-v1 (missing [| Previous release | `p-v1` |])
+
+total: PASS=63 FAIL=0
+RESULT: PASS

@@ -174,9 +174,13 @@ fi
 # which then bumps into nonsense (`v0.0.1`). Both are fixed by scoping first and validating the remainder.
 if [ -z "$TAG_PREFIX" ]; then
     # no config: take the newest version-looking tag by COMMIT DATE and derive its prefix from it
-    _vtags="$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags 2>/dev/null | grep -E 'v[0-9]+\.[0-9]+')"
+    # A version tag ENDS in a grammar id after a `v`: REL, REL-dev-GROUP or REL-pre-N (version_grammar.py).
+    # The earlier pattern `v[0-9]+\.[0-9]+` was unanchored and dotted-only: an undotted line (`v73`,
+    # `v74-pre-1`) had "no version tag", and a name merely containing `v1.2` counted (round 3, F1).
+    _vtags="$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags 2>/dev/null \
+        | grep -E 'v[0-9]+(\.[0-9]+)*(-(dev|pre)-[0-9]+(\.[0-9]+)*)?$')"
     newest="$(printf '%s\n' "$_vtags" | head -1)"
-    [ -n "$newest" ] || die 2 "no version tag (v<major>.<minor>) exists — cannot derive the next version; create one or pass --tag"
+    [ -n "$newest" ] || die 2 "no version tag (<prefix>v<release>[-dev-<group>|-pre-<N>]) exists — cannot derive the next version; create one or pass --tag"
     TAG_PREFIX="$(printf '%s' "$newest" | sed -E 's/(.*v)[0-9][0-9.]*(-(dev|pre)-[0-9.]+)?$/\1/')"
     # Never guess between release lines (review finding F1 / O-1, round 3): when the version-looking tags carry
     # more than one prefix, the newest by date may belong to another line (a later `helixcode-v1.1.1` made the

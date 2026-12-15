@@ -9,9 +9,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   MUST FAIL (exit 1, VERDICT: FAIL): `p-1.0.0-dev-0.0.10` (the operator's own
 #     wrong tag), a 2-digit middle position, a 2-digit release-id position
 #     (`p-1.0.10`), a leftmost leading zero, a dash-joined numeric pair, and a
-#     bad tag hidden among good ones (and in a real git repo).
+#     bad tag hidden among good ones (and in a real git repo), and a leading zero
+#     in a single-position group (`-pre-01`, `-dev-01`, `v074`; review O-2).
 #   MUST PASS (exit 0, VERDICT: PASS): the carried successor `-0.1.0`, the full
-#     ladder 0.0.8 0.0.9 0.1.0, `-0.9.9 -> -1.0.0`, a growing LEFTMOST position
+#     ladder 0.0.8 0.0.9 0.1.0, `-0.9.9 -> -1.0.0`, `-pre-1 .. -pre-10`, a growing LEFTMOST position
 #     (`p-10.0.0`), a non-numeric suffix (`-rc1`), and a foreign-prefix tag with
 #     a no-carry shape (not this project's tag, ignored — §11.4.201(1) guard).
 #   SKIP (exit 4): no prefixed tag; declared exemption with decision ref.
@@ -68,9 +69,15 @@ tf none        other-1.0.0-dev-0.0.1
 tf digit_prefix v2-1.0.0-dev-0.1.0
 tf bad_dotted_suffix p-1.0.0-dev-0.0.9-rc.1.12
 tf comments    '# comment' '' p-1.0.0-dev-0.0.9
+# review O-2 (CON-2024): a leading zero in a single-position group is the (E.5)(iii) violation too
+tf bad_pre01   p-v74-pre-1 p-v74-pre-01
+tf bad_dev01   p-v74-dev-01
+tf bad_v074    p-v074
+tf bad_pre00   p-v74-pre-00
+tf good_pre    p-v73 p-v74-pre-1 p-v74-pre-2 p-v74-pre-10 p-v74 p-v74-dev-7 p-v0 p-v75-pre-1
 
-for c in bad_dotted_suffix bad_00_10 bad_mid bad_rel bad_lead0 bad_dash bad_hidden; do run "MUST-FAIL $c" 1 FAIL --prefix p --tags-file "$T/$c.tags"; done
-for c in good_carry good_ladder good_99 good_left good_rc foreign comments; do run "MUST-PASS $c" 0 PASS --prefix p --tags-file "$T/$c.tags"; done
+for c in bad_dotted_suffix bad_00_10 bad_mid bad_rel bad_lead0 bad_dash bad_hidden bad_pre01 bad_dev01 bad_v074 bad_pre00; do run "MUST-FAIL $c" 1 FAIL --prefix p --tags-file "$T/$c.tags"; done
+for c in good_carry good_ladder good_99 good_left good_rc foreign comments good_pre; do run "MUST-PASS $c" 0 PASS --prefix p --tags-file "$T/$c.tags"; done
 run "MUST-PASS digit-ending prefix (no false dash-join)" 0 PASS --prefix v2 --tags-file "$T/digit_prefix.tags"
 run "SKIP no prefixed tag" 4 SKIP --prefix p --tags-file "$T/none.tags"
 run "SKIP declared exemption" 4 SKIP --prefix p --tags-file "$T/bad_00_10.tags" --exempt-decision-ref OD-1
@@ -89,6 +96,24 @@ run "REPO MUST-PASS carried ladder" 0 PASS --prefix p --repo "$R"
 git -C "$R" tag p-1.0.0-dev-0.0.10
 run "REPO MUST-FAIL after wrong tag" 1 FAIL --prefix p --repo "$R"
 HELIX_RELEASE_PREFIX=p run "ENV prefix honoured (FAIL)" 1 FAIL --repo "$R"
+
+# §1.1 paired mutation of the O-2 fix (CON-2024): a COPY of the gate with the single-position group check
+# reverted to the dotted-only form must PASS the leading-zero fixtures, so those fixtures are what kill it
+M="$T/mutant_gate.sh"
+python3 - "$GATE" "$M" <<'PY' || { echo "META FAIL: mutant anchor not found exactly once"; fail=1; }
+import sys
+src, dst = sys.argv[1:3]; s = open(src).read(); old = "while (match(s, /[0-9]+(\\.[0-9]+)*/)) {"
+if s.count(old) != 1: sys.exit(1)
+open(dst, "w").write(s.replace(old, "while (match(s, /[0-9]+(\\.[0-9]+)+/)) {", 1))
+PY
+if [ -f "$M" ]; then
+    chmod +x "$M"; n=$((n+1)); survived=0
+    for c in bad_pre01 bad_dev01 bad_v074 bad_pre00; do
+        "$M" --prefix p --tags-file "$T/$c.tags" >/dev/null 2>&1 && survived=$((survived+1))
+    done
+    if [ "$survived" -eq 4 ]; then echo "META ok  : MUTANT O-2-reverted is killed by the 4 leading-zero fixtures (each PASSes the mutant, FAILs the gate)"
+    else echo "META FAIL: MUTANT O-2-reverted: only $survived/4 fixtures distinguish it"; fail=1; fi
+fi
 
 echo "META: $n cases, $([ $fail -eq 0 ] && echo ALL PASS || echo FAILURES)"
 exit $fail
