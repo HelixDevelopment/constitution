@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Last modified | 2026-12-15 |
 | Created | 2026-12-09 |
 | Status | enumeration complete; fixes partial (see "Remaining") |
@@ -97,6 +97,7 @@ are not read either. Supporting v1 is owed work.
 
 Evidence of review round 4 (RED before the fix, GREEN after, two final runs of every suite):
 [`evidence/r4_2026-12-15/`](evidence/r4_2026-12-15/).
+Evidence of review round 5 (same shape, with SHA256SUMS): [`evidence/r5_2026-12-15/`](evidence/r5_2026-12-15/).
 
 ## Remaining (by blast radius)
 

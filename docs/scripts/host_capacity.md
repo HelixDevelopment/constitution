@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-15 |
 | Last modified | 2026-12-15 |
 | Status | active |
@@ -82,10 +82,11 @@ when present, must be exactly `nocpu` (anything else is exit 2) and drops only t
 
 - `scripts/lib/test_host_capacity.sh`: weak / medium / strong / tiny-ulimit profiles, exact formula pins, a cgroup
   fixture tree (memory, cpu and pids on several levels), bad input, stubbed live wrappers, live control needles.
-- `scripts/lib/test_host_capacity_mutation.sh`: paired §1.1 mutations (52 at revision 2, review round 4); every one
+- `scripts/lib/test_host_capacity_mutation.sh`: paired §1.1 mutations (59 at revision 3, review round 5); every one
   must be killed.
 
-Evidence of review round 4: `docs/host_limits/evidence/r4_2026-12-15/`.
+Evidence of review round 4: `docs/host_limits/evidence/r4_2026-12-15/`. Evidence of review round 5:
+`docs/host_limits/evidence/r5_2026-12-15/`.
 
 Cross-references: Constitution §12.6, §12.9, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.201, §11.4.225;
 `docs/host_limits/README.md`; gate `scripts/gates/cm_host_limits_derived.sh`.
