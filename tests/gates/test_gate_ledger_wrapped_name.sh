@@ -31,9 +31,21 @@
 #   R4  reviewer fixture (r2 F5): a genuinely new gate CM-ZQ that is a dash-prefix of an existing
 #       CM-ZQ-LONG, with no gate file and no deferral, is UNIMPLEMENTED, never silently dropped. Only an
 #       anchor stem CM-...-<digits> whose <stem>-PROPAGATION is also named is dropped as a reference.
+#   R5  reviewer fixture (r3 N6): CM-FOO and CM-FOO-PROPAGATION are both named and neither has a gate site
+#       or a deferral -> CM-FOO is UNIMPLEMENTED, never dropped. The anchor-reference drop needs BOTH a
+#       digit-ending stem AND its <stem>-PROPAGATION; a non-digit stem next to its -PROPAGATION is real debt
+#       (kills GL-N, which keeps `(t + "-PROPAGATION") in _names` without the `-[0-9]+$` precondition)
+#   R6  same, with a gate site for CM-FOO-PROPAGATION only -> CM-FOO is still UNIMPLEMENTED
+#   R7  own mutant of round 3 (GL-K survived R1-R6): CM-ZQ and CM-ZQX are named, a tracked script with a
+#       NON-canonical name (cm_zq_impl.sh) declares CM-ZQ -> CM-ZQ is IMPLEMENTED. CM-ZQ is not a dash-prefix
+#       of CM-ZQX, so it is no candidate and needs no canonical file (kills `b.startswith(a)` without "-")
+#   R8  own mutant of round 3 (GL-J survived R1-R6): candidate CM-ZQ (dash-prefix of CM-ZQ-LONG) whose tracked
+#       canonical file cm_zq.sh is a REGISTERED non-gate (GATE_LEDGER_NONGATE_FILE) -> CM-ZQ is UNIMPLEMENTED
+#       (the candidate branch must skip non-gate entries)
 # Every expected state also requires the name to have EXACTLY ONE ledger row (a fall-through that prints
 # a second row for the same name is a defect).
 # Usage: tests/gates/test_gate_ledger_wrapped_name.sh   (exit 0 all pass, 1 any fail, 2 setup error)
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 engine="${GATE_LEDGER_ENGINE:-${here}/../../scripts/gates/gate_ledger.sh}"
@@ -41,14 +53,18 @@ engine="${GATE_LEDGER_ENGINE:-${here}/../../scripts/gates/gate_ledger.sh}"
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR; do unset "$_v"; done
 
 root="$(mktemp -d)" || exit 2
-cleanup() { [ -n "${root:-}" ] && case "$root" in /tmp/*|/mnt/*|/var/tmp/*) rm -rf -- "${root:?}";; esac; }
+# The arms list the temp roots mktemp can return here; "${HOME:?}"/.cache/* covers a TMPDIR under the
+# user's cache (review r3 N8: without that arm every run under such a TMPDIR left its fixture root behind).
+cleanup() { [ -n "${root:-}" ] && case "$root" in /tmp/*|/mnt/*|/var/tmp/*|"${HOME:?}"/.cache/*) rm -rf -- "${root:?}";; esac; }
 trap cleanup EXIT
 
 fails=0; total=0
 # run_case <id> <corpus-text> <site-gate-or-empty> <deferral-gate-or-empty> <NAME=STATE>...
 #   STATE is IMPLEMENTED, DEFERRED, UNIMPLEMENTED, or ABSENT (no row at all).
 #   Optional, set for one call only: CASE_UNTRACKED_SITE=<gate name> writes cm_<name>.sh AFTER `git add`
-#   (an untracked file); CASE_CARRIER_EXTRA=<text> appends one more comment line to the carrier script.
+#   (an untracked file); CASE_CARRIER_EXTRA=<text> appends one more comment line to the carrier script;
+#   CASE_SITE_FILE=<file name> names the site's script instead of cm_<name>.sh; CASE_NONGATE=<path suffix>
+#   registers one non-gate entry through GATE_LEDGER_NONGATE_FILE.
 run_case() {
     local id="$1" text="$2" site="$3" defer="$4"; shift 4
     local d="${root:?}/${id}"
@@ -58,7 +74,7 @@ run_case() {
     # A carrier: a tracked script that only MENTIONS names in a comment (it declares no gate).
     printf '#!/usr/bin/env bash\n# prose: CM-COVENANT-114-239 and CM-AF-UI-DRIVEN are stems, not gates\n# %s\necho unrelated\n' "${CASE_CARRIER_EXTRA:-}" > "$d/scripts/gates/unrelated.sh"
     if [ -n "$site" ]; then
-        local fn; fn="cm_$(printf '%s' "${site#CM-}" | tr 'A-Z-' 'a-z_').sh"
+        local fn; fn="${CASE_SITE_FILE:-cm_$(printf '%s' "${site#CM-}" | tr 'A-Z-' 'a-z_').sh}"
         printf '#!/usr/bin/env bash\nGATE="%s"\necho "$GATE"\n' "$site" > "$d/scripts/gates/${fn}"
     fi
     if [ -n "$defer" ]; then printf '%s\tOWED-GATE-999\tfixture\n' "$defer"; fi > "$d/scripts/gates/gate_ledger_deferrals.tsv"
@@ -69,7 +85,12 @@ run_case() {
         printf '#!/usr/bin/env bash\nGATE="%s"\necho "$GATE"\n' "$CASE_UNTRACKED_SITE" > "$d/scripts/gates/${ufn}"
     fi
     local out ok=1 a name state
-    out="$(bash "$engine" generate "$d/scripts" "$d/scripts/gates/gate_ledger_deferrals.tsv" "$d/Constitution.md" 2>&1)"
+    if [ -n "${CASE_NONGATE:-}" ]; then
+        printf '%s\n' "$CASE_NONGATE" > "$d/nongate.list"
+        out="$(GATE_LEDGER_NONGATE_FILE="$d/nongate.list" bash "$engine" generate "$d/scripts" "$d/scripts/gates/gate_ledger_deferrals.tsv" "$d/Constitution.md" 2>&1)"
+    else
+        out="$(bash "$engine" generate "$d/scripts" "$d/scripts/gates/gate_ledger_deferrals.tsv" "$d/Constitution.md" 2>&1)"
+    fi
     for a in "$@"; do
         name="${a%%=*}"; state="${a#*=}"
         if [ "$state" = ABSENT ]; then
@@ -109,6 +130,12 @@ CASE_CARRIER_EXTRA='CM-ZQ is mentioned by this carrier only' run_case R3 'Wildca
 # R4 also pins the anchor rule's second half: a digit-ending prefix (CM-ZQ-9) whose <stem>-PROPAGATION is
 # NOT named is not an anchor reference, so it is UNIMPLEMENTED too.
 run_case R4 'Gates `CM-ZQ`, `CM-ZQ-LONG`, `CM-ZQ-9` and `CM-ZQ-9-LONG` are named here.\n' CM-ZQ-LONG '' CM-ZQ=UNIMPLEMENTED CM-ZQ-LONG=IMPLEMENTED CM-ZQ-9=UNIMPLEMENTED CM-ZQ-9-LONG=UNIMPLEMENTED
+# R5-R6: reviewer fixture of review round 3 (N6), adopted; kills GL-N.
+run_case R5 'Gates `CM-FOO` and `CM-FOO-PROPAGATION` are named here.\n' '' '' CM-FOO=UNIMPLEMENTED CM-FOO-PROPAGATION=UNIMPLEMENTED
+run_case R6 'Gates `CM-FOO` and `CM-FOO-PROPAGATION` are named here.\n' CM-FOO-PROPAGATION '' CM-FOO=UNIMPLEMENTED CM-FOO-PROPAGATION=IMPLEMENTED
+# R7-R8: own mutants of review round 3 (GL-K, GL-J), adopted.
+CASE_SITE_FILE=cm_zq_impl.sh run_case R7 'Gates `CM-ZQ` and `CM-ZQX` are named here.\n' CM-ZQ '' CM-ZQ=IMPLEMENTED CM-ZQX=UNIMPLEMENTED
+CASE_NONGATE=gates/cm_zq.sh run_case R8 "$ZQ" CM-ZQ '' CM-ZQ=UNIMPLEMENTED CM-ZQ-LONG=UNIMPLEMENTED
 
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1
