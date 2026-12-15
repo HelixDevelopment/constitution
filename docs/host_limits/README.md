@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
-| Last modified | 2026-12-09 |
+| Revision | 3 |
+| Last modified | 2026-12-15 |
 | Created | 2026-12-09 |
 | Status | enumeration complete; fixes partial (see "Remaining") |
 
@@ -14,7 +14,7 @@ at run time (§12.11, §11.4.6), never a literal tuned to one host.
 
 `scripts/host_limits/scan_host_literals.py --tsv docs/host_limits/enumeration.tsv` over every tracked file in
 the scanned directories (`scripts/ tests/ progressive/ actions/ plugins/ mcp/ upstreams/ skills/ templates/` and the
-repository top level; submodules excluded). Control needles: 14 positive, 3 negative, 2 comment, 0 failed. A corpus
+repository top level; submodules excluded). Control needles: 20 positive, 3 negative, 2 comment, 0 failed. A corpus
 control needle (`host-limit-control-needle`, in `scripts/gates/cm_host_limits_derived.sh`) must be found through
 the same tracked-file walk, or the gate is BLIND. Corpus (2026-12-09, round 2): 3152 files, 2868 hits, 79 listed
 gaps, 0 unreadable. Columns: `path:line kind value class code_or_comment direction text`.
@@ -28,7 +28,9 @@ gaps, 0 unreadable. Columns: `path:line kind value class code_or_comment directi
   scanner's own `DIRS`/`EXTS`). Widening the scope is owed work.
 - Indirection is not followed: a literal assigned to a variable that is used as a limit elsewhere is counted only
   where the literal is written, and moving a literal into a variable is not a derivation.
-- `derived` is decided per line: a measured-capacity token in another statement on the same line counts.
+- `derived` is decided per statement (review r2 F-C): a measured-capacity token counts only in the literal's own
+  statement, or through a variable an earlier statement of the SAME line assigned from a derivation. A derivation on
+  another line is not credited (the literal is then baselined or annotated).
 
 `direction` is `breaks-on-weaker` (timeouts, sleeps, floors: too tight on a slow or small host),
 `wastes-on-stronger` (job counts, batch sizes: too small on a large host) or `both`.
@@ -72,6 +74,24 @@ round 1; the current per-kind counts are the `COUNT` lines of `--summary`.
 | many `max_bytes` caps | — | legitimate constant | output-size caps, not host capacity |
 
 Doc/code mismatch found: the `host_guard.sh` header says "agent cap 30" while the code uses 6 (OWED).
+
+## The capacity library: which limits it respects
+
+`scripts/lib/host_capacity.sh` (companion: `docs/scripts/host_capacity.md`) is the one deriver. On cgroup v2 it walks
+the process's own cgroup and every ancestor and takes the binding (scarcest) value of each controller limit:
+
+| Controller | Files read | Used for |
+| --- | --- | --- |
+| memory | `memory.max`, `memory.high` (the lower one per level), `memory.current`, `memory.stat` (`inactive_file`) | total = min(MemTotal, limit); available = min(MemAvailable, headroom) |
+| cpu | `cpu.max` (ceil(quota / period)) | cores = min(affinity `nproc`, quota) |
+| pids | `pids.max`, `pids.current` | thread headroom = min(RLIMIT_NPROC - uid threads, pids.max - pids.current); each bound keeps its own derived reserve (review r2 F-A) |
+
+Not read (honest boundary, review r2 P-2): **cgroup v1 and hybrid hosts.** Without a unified `0::` line in
+`/proc/self/cgroup`, or without the v2 files, the walk reports `max` for every field and only the host-wide
+measurements (MemTotal, MemAvailable, `nproc`, RLIMIT_NPROC) bind. A v1 `memory.limit_in_bytes`, `cpu.cfs_quota_us`
+or `pids.max` under a v1 hierarchy is therefore ignored. Other v2 controls that can stall work but are not limits on
+a count or a size (`io.max`, `memory.swap.max`, `cpuset.cpus` beyond the affinity `nproc` already reflects, `hugetlb`)
+are not read either. Supporting v1 is owed work.
 
 ## Remaining (by blast radius)
 

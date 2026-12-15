@@ -34,6 +34,20 @@ muts=(
   "scaled timeout overflow unguarded|s#\[ \"\$_b\" -le 1000000000000000 \] || _b=1000000000000000#:#"
   "override uncapped at x10|s#_hc_min \"\$(_hc_norm \"\$HELIX_TIMEOUT_SCALE\")\" 1000#_hc_norm \"\$HELIX_TIMEOUT_SCALE\"#"
   "thread reserve floor 1024 dropped|s#_r=\$(_hc_max 1024 \$(( 64 \* _c )))#_r=\$(( 64 * _c ))#"
+  # review r2 F-B (reviewer mutant): per-level min(memory.max, memory.high) turned into max
+  "F-B level limit max instead of min|s#else _l=\$(_hc_min \"\$_l\" \"\$_v\")#else _l=\$(_hc_max \"\$_l\" \"\$_v\")#"
+  # review r2 F-A: the cgroup pids controller
+  "F-A pids bound dropped from jobs|s#_j=\$(_hc_min \"\$_j\" \"\$_pb\")#:#"
+  "F-A pids reserve dropped|s#_pb=\$(( (_pf - _pr) / _tpj ))#_pb=\$(( _pf / _tpj ))#"
+  "F-A pids walk ignores pids.current|s#_ph=\$(( _pm - \$(_hc_norm \"\$_pc\") ))#_ph=\$_pm#"
+  "F-A pids walk keeps the first level only|s#if \[ \"\$_pf\" = max \] || \[ \"\$_ph\" -lt \"\$_pf\" \]; then#if [ \"\$_pf\" = max ]; then#"
+  "F-A pids over-limit not floored|s#\[ \"\$_ph\" -ge 0 \] || _ph=0#:#"
+  "F-A pids.current missing guessed|s#_hc_isnum \"\$_pc\" || return 2#_hc_isnum \"\$_pc\" || _pc=0#"
+  "F-A override cap drops the measured pids|s#\"\$_tp\" \"\$_pf\" \"\$_pl\" nocpu)#\"\$_tp\" max max nocpu)#"
+  "override cap keeps the CPU bound|s#\"\$_pl\" nocpu) || _mem_cap=1#\"\$_pl\") || _mem_cap=1#"
+  "F-A hc_jobs drops the measured pids|s#\"\$_tp\" \"\$_pf\" \"\$_pl\") || _drc=\$?#\"\$_tp\") || _drc=\$?#"
+  # review r2 F-E: the plain assignment form lets a caller's set -e eat the documented 1
+  "F-E set -e eats the over-commit 1|s#_drc=0; _d=\$(hc_derive_jobs \(.*\)) || _drc=\$?#_d=\$(hc_derive_jobs \1); _drc=\$?#"
 )
 killed=0; survived=0; broken=0
 for m in "${muts[@]}"; do

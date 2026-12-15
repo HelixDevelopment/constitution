@@ -83,7 +83,10 @@
 #   CG_SAFE_PENDING_PROBE_BUDGET_S  wall-clock budget of the pending probe (default 30)
 #   CG_SAFE_PATCH_TOOL       default fk_index_patch.py beside this script
 #   CG_SAFE_PROBE_TOOL       default fk_cascade_probe.py beside this script
-#   CG_SAFE_MIN_THREAD_HEADROOM  default DERIVED: clamp(5% of RLIMIT_NPROC, 64, 1024) free thread slots (§12.12)
+#   CG_SAFE_MIN_THREAD_HEADROOM  free thread slots required (§12.12); default DERIVED (hc_derive_thread_reserve):
+#                            min(max(1024, 64 x cores, 5% of RLIMIT_NPROC), RLIMIT_NPROC / 2). The variable may only
+#                            RAISE that reserve (a lower value is ignored, a non-decimal one is FAIL). The same rule
+#                            derives the reserve kept free under the cgroup pids.max of the binding level (min_pids_headroom).
 #   CG_SAFE_LIMITS_FILE      consumer-data limits file (key `min_mem_avail_gib: N`, derived lower bound <= N <= 9999) setting the MemAvailable
 #                            floor; default <project>/config/index/writer_limits.yaml when present; set-but-empty / non-regular /
 #                            empty / > 64 KiB / duplicate / nested / non-numeric => preflight REFUSED (exit 6). A limits file is the
@@ -399,7 +402,7 @@ resolve_mem_floor() {
             FLOOR_BAD="env CG_SAFE_MIN_MEM_AVAIL_KB=$ekb kB would LOWER the floor below $FLOOR_KB kB ($FLOOR_SRC); env may only RAISE it — lower it with $FLOOR_KEY in the limits file"; return 0
         fi
         FLOOR_KNOB=1
-        [ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }
+        [ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }  # host-limit: override 10# is the base-10 prefix of the env value
     fi
     if [ "$FLOOR_KB" -lt "$FLOOR_LOWER_KB" ]; then
         FLOOR_BAD="floor $FLOOR_KB kB ($FLOOR_SRC) is below the $FLOOR_LOWER_KB kB lower bound (2 x the $HEAP_FLOOR_MB MiB heap floor)"
@@ -472,14 +475,35 @@ preflight() {
     ov="${CG_SAFE_TEST_THREADS_USED:-}"
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -gt "$used" ] && used="$ov" ;; esac
     # default thread headroom DERIVED (hc_derive_thread_reserve <limit> <cores>): max(1024, 64 x cores, 5% of the limit),
-    # never more than half the limit — so never below the historical 1024 where RLIMIT_NPROC allows it (§12.12); env wins
+    # never more than half the limit — so never below the historical 1024 where RLIMIT_NPROC allows it (§12.12).
+    # CG_SAFE_MIN_THREAD_HEADROOM may only RAISE it (review r2 P-1: it used to replace it, so 0 switched the check off).
     cores="$(hc_measure_cores 2>/dev/null)" || cores=1
-    minh="${CG_SAFE_MIN_THREAD_HEADROOM:-$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null || echo 1024)}"
+    minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null || echo 1024)"
+    rh="${CG_SAFE_MIN_THREAD_HEADROOM:-}"
+    case "$rh" in
+        '') ;;
+        *[!0-9]*|??????????????????*) echo "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '$(printf '%s' "$rh" | cut -c1-40)' is not a decimal"; ok=1 ;;
+        *) rh="$(printf '%s' "$rh" | sed 's/^0*//')"; [ -n "$rh" ] || rh=0; [ "$rh" -gt "$minh" ] && minh="$rh" ;;
+    esac
     echo "thread_limit=$tl"; echo "threads_used=$used"; echo "min_thread_headroom=$minh"
     if [ "$tl" != "unlimited" ]; then
         head=$((tl - used))
         [ "$head" -ge "$minh" ] || { echo "PREFLIGHT FAIL threads: headroom $head < $minh (ulimit -u $tl, used $used) — §12.12"; ok=1; }
     fi
+    # review r2 F-A: RLIMIT_NPROC is per uid; inside a scope fork/clone fails first at the cgroup pids.max of the chain.
+    # The binding level's headroom (pids.max - pids.current, minimum over the chain) must keep the reserve derived from
+    # that level's pids.max (raised by the same variable). An unreadable or malformed pids file is FAIL, never guessed.
+    pids="$(hc_measure_pids_headroom)" || pids=""
+    case "$pids" in
+        "max max") ;;
+        [0-9]*" "[0-9]*)
+            pf="${pids%% *}"; pl="${pids#* }"
+            minp="$(hc_derive_thread_reserve "$pl" "$cores" 2>/dev/null || echo 1024)"
+            case "$rh" in ''|*[!0-9]*) ;; *) [ "$rh" -gt "$minp" ] && minp="$rh" ;; esac
+            echo "cgroup_pids_free=$pf"; echo "cgroup_pids_limit=$pl"; echo "min_pids_headroom=$minp"
+            [ "$pf" -ge "$minp" ] || { echo "PREFLIGHT FAIL threads: cgroup pids headroom $pf < $minp (pids.max $pl) — §12.12"; ok=1; } ;;
+        *) echo "cgroup_pids_free=unreadable"; echo "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)"; ok=1 ;;
+    esac
     # Host-adaptive V8 heap budget (2026-09-25, BOB-XXX; ceiling corrected
     # 2026-09-25, operator mandate — "do not set caps for codegraph and lumen,
     # we need all codebase and data properly and fully indexed"): a

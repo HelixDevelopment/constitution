@@ -77,6 +77,9 @@ M = [
     ("H10", [('derive_mem_limits "$meas_total_kb"\n', 'ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"; case "$ov" in \'\'|*[!0-9]*) ;; *) meas_total_kb="$ov" ;; esac; derive_mem_limits "$meas_total_kb"\n')], "U72", "review r1 F3: the test override feeds the floor derivation again (a 4 GiB override LOWERS the floor)"),  # host-limit: test-fixture mutation text restoring the pre-fix override
     ("H11", [('min_free=$((min_free + tw_bytes))', 'min_free=$((min_free))')], "U70,U73", "review r1 F4: preflight disk floor below the run-time tripwire again"),
     ("H12", [('hc_derive_thread_reserve "$tl" "$cores"', '_hc_clamp $(( tl * 5 / 100 )) 64 1024')], "U74", "review r1 F5 / RM5: thread reserve scales with the limit again (4096 -> 204)"),
+    ("H13", [('[ "$pf" -ge "$minp" ] || {', 'true || {')], "U76", "review r2 F-A: the cgroup pids budget is reported but no longer enforced"),
+    ("H14", [('[ "$rh" -gt "$minh" ] && minh="$rh"', 'minh="$rh"')], "U77", "review r2 P-1: CG_SAFE_MIN_THREAD_HEADROOM replaces the derived reserve again (0 switches the check off)"),
+    ("H15", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="max max"')], "U76", "review r2 F-A: the preflight does not read the cgroup pids chain at all"),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 

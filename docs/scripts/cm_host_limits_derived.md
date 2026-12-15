@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09 (round 2) |
+| Last modified | 2026-12-15 (review r2: statement-scoped derivation) |
 | Status | active (gate implemented; ratchet baseline seeded) |
 
 ## What it checks
@@ -22,7 +22,10 @@ thread reserves, load/PSI thresholds, timeouts, sleeps, retry counts, batch size
 
 The classifier works on the code part of the line with strings removed: a derivation token inside a string, or an
 override such as `${x:-30}` elsewhere on the line, does not cover a different literal. An override counts only
-when the literal itself lies inside the override expression.
+when the literal itself lies inside the override expression. A derivation counts only when it is in the SAME
+statement as the literal (statements split at `;`, `&&`, `||` and `|`), or when that statement uses a variable an
+earlier statement of the same line assigned from a derivation (`n=$(nproc); JOBS=$((n / 2))`). A measured-capacity
+token in another statement does not launder the literal (review r2 F-C; needles and fixture G19/G20 pin it).
 
 The gate FAILs and names `path:line` when:
 

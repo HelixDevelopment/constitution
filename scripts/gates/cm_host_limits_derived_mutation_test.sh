@@ -20,6 +20,8 @@
 #   G16 F8 unreadable a walked file cannot be read                                                   -> BLIND (2)
 #   G17 F10           baseline not UTF-8                                                             -> BLIND (2)
 #   G18 F10 usage     unknown option                                                                 -> 64
+#   G19 r2 F-C        a literal followed by `; nproc >/dev/null` (token in ANOTHER statement)       -> FAIL (1)
+#   G20 r2 F-C        `n=$(nproc); JOBS=$((n / 2))` (derived variable used by the literal's statement) -> PASS (0)
 # Then each mutation of the scanner copy MUST turn at least one case wrong (killed), and a gate that trusts an exit
 # code without a VERDICT line is caught with a crashing stub scanner.
 # Usage: bash scripts/gates/cm_host_limits_derived_mutation_test.sh     Exit: 0 all pass and all killed, 1 otherwise.
@@ -66,6 +68,10 @@ $tl
 $tl"
 mkfix "$sb/f14" "$clean
 $t2"
+mkfix "$sb/f17" "$clean
+$tl; nproc >/dev/null"
+mkfix "$sb/f18" "$clean
+n=\$(nproc); JOBS=\$((n / 2))"
 mkfix "$sb/f15" "$clean" no-control
 mkfix "$sb/f16" "$clean"; printf 'x\n' > "$sb/f16/scripts/z.sh"; gc "$sb/f16" add -A; gc "$sb/f16" commit -qm z; chmod 000 "$sb/f16/scripts/z.sh"
 # G13: the base commit has an empty baseline; HEAD adds a literal AND a matching baseline row
@@ -105,9 +111,11 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G18 (G5 has two)
   r --root "$sb/f16" --baseline "$sb/empty.tsv"
   bash "$g" --no-base-ref --root "$sb/f1" --baseline "$sb/bad.tsv" > "$sb/g17.out" 2>&1; o="$o $?"; grep -q 'baseline unreadable' "$sb/g17.out" && o="${o}u"
   r --root "$sb/f1" --bogus-option
+  r --root "$sb/f17" --baseline "$sb/empty.tsv"
+  r --root "$sb/f18" --baseline "$sb/empty.tsv"
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64"
+want="0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
@@ -122,7 +130,10 @@ muts=(
   "override detection dropped|s#            elif literal_in_override(code, m):#            elif False:#"
   "empty corpus reads as clean|s#    if not files:#    if False:#"
   "trailing annotation masks next line|s#        prev_comment = comment if pure_comment else \"\"#        prev_comment = comment#"
-  "F6 derived token read from the whole line|s#            elif DERIVED.search(nostr):#            elif DERIVED.search(line):#"
+  "F6 derived token read from the whole line|s#            elif derived_near(nostr, m):#            elif DERIVED.search(line):#"
+  "r2 F-C derived token read from the whole code part|s#            elif derived_near(nostr, m):#            elif DERIVED.search(nostr):#"
+  "r2 F-C derived variable not tracked|s#            derived_vars.update(ASSIGNED.findall(seg))#            pass#"
+  "r2 F-C statements not split|s#^STMT_SEP = re.compile(.*#STMT_SEP = re.compile(r\"(?!x)x\")#"
   "F6 override anywhere on the line|s#    return any(sp.start() <= pos < sp.end() for sp in OVERRIDE_SPAN.finditer(code))#    return bool(OVERRIDE_SPAN.search(code))#"
   "F6 annotation read from the whole line|s#            ann = annotation(comment) or annotation(prev_comment)#            ann = annotation(line) or annotation(prev_comment)#"
   "F9 leading star is a comment|s#        pure_comment = not code.strip()#        pure_comment = not code.strip() or s.startswith(\"*\")#"

@@ -130,6 +130,37 @@ def literal_in_override(code: str, m) -> bool:
     return any(sp.start() <= pos < sp.end() for sp in OVERRIDE_SPAN.finditer(code))
 
 
+STMT_SEP = re.compile(r"&&|\|\||;|\|")
+ASSIGNED = re.compile(r"([A-Za-z_]\w*)\s*:?=(?!=)")
+
+
+def derived_near(nostr: str, m) -> bool:
+    """True when a derivation token sits in the SAME statement as the matched literal (statements split at
+    `;`, `&&`, `||`, `|`), or that statement uses a variable an EARLIER statement of the line assigned from a
+    derivation (`n=$(nproc); J=$((n / 2))`). A token anywhere else on the line does not launder the literal
+    (review r2 F-C: a time-out literal followed by `; nproc >/dev/null` stays a literal)."""
+    nums = list(LIT_IN_MATCH.finditer(m.group(0)))
+    if not nums:   # a number-free shape holds no literal: the whole line decides, as before
+        return bool(DERIVED.search(nostr))
+    pos = m.start() + nums[-1].start()
+    if pos >= len(nostr):
+        return False   # the literal sits in the comment part: no code derives it
+    bounds, start = [], 0
+    for sep in STMT_SEP.finditer(nostr):
+        bounds.append((start, sep.start())); start = sep.end()
+    bounds.append((start, len(nostr)))
+    derived_vars = set()
+    for b0, b1 in bounds:
+        seg = nostr[b0:b1]
+        if b0 <= pos < b1 or (b1 == len(nostr) and pos >= b0):
+            if DERIVED.search(seg):
+                return True
+            return any(re.search(r"(?<![\w])" + re.escape(v) + r"(?!\w)", seg) for v in derived_vars)
+        if DERIVED.search(seg):
+            derived_vars.update(ASSIGNED.findall(seg))
+    return False
+
+
 def annotation(comment: str):
     a = ANNOT.search(comment) if comment else None
     if not a:
@@ -214,7 +245,7 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
             ann = annotation(comment) or annotation(prev_comment)
             if ann:
                 cls = "annotated:" + ann.group(1).lower()
-            elif DERIVED.search(nostr):
+            elif derived_near(nostr, m):
                 cls = "derived"
             elif literal_in_override(code, m):
                 cls = "override"
@@ -269,6 +300,12 @@ NEEDLE_POS = [  # (text, expected kind, expected class) -- host-limit: test-fixt
     ('timeout 30 curl "${_z:-}"', "timeout", "literal"),  # host-limit: test-fixture bypass F6 unrelated override
     ('echo "# host-limit: constant two words"; sleep 5', "sleep", "literal"),  # host-limit: test-fixture bypass F6 annotation in string
     ('*) timeout 30 x ;;', "timeout", "literal"),  # host-limit: test-fixture bypass F9 case arm is code
+    ('timeout 9999 make; nproc >/dev/null', "timeout", "literal"),  # host-limit: test-fixture bypass r2 F-C token in another statement
+    ('FLOOR_KB=$((99 * 1048576)); x=$total_kb', "memory", "literal"),  # host-limit: test-fixture bypass r2 F-C token in another statement
+    ('sleep 600; : cpu.max', "sleep", "literal"),  # host-limit: test-fixture bypass r2 F-C token in another statement
+    ('timeout 30 make && nproc', "timeout", "literal"),  # host-limit: test-fixture bypass r2 F-C token after &&
+    ('W=$(nproc); timeout 30 x', "timeout", "literal"),  # host-limit: test-fixture bypass r2 F-C derived var not used by the literal
+    ('JOBS=$(( $(nproc) - 2 ))', "parallelism", "derived"),  # host-limit: test-fixture derivation in the same expression
 ]
 NEEDLE_NEG = ['echo "hello world"', 'x_zq_fabricated_token_9 = "abc"', 'version = "1.2.3"']
 NEEDLE_COMMENT = [('timeout 30 x  # (no class) ', "code"), ('# timeout 30 in prose', "comment")]  # host-limit: test-fixture comment detection

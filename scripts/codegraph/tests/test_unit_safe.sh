@@ -834,6 +834,7 @@ if t_want U54; then setup u54; rich_setup
     { [ "$RC" -ne 0 ] && ! has_txt 'PREFLIGHT PASS'; } || { bad=1; why="$why [S3 floor4/avail5 passed]"; }
     f="$(lim m.yaml $'min_mem_avail_gib: 9999\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"  # huge but legal floor: plain refusal at the memory check, no overflow
     { has_txt '< 9999 GiB' && [ "$RC" -eq 6 ] && no_shell_noise; } || { bad=1; why="$why [floor9999 rc=$RC]"; }
+    # host-limit: test-fixture simulated host or tool input for a derivation test
     t_check U54 "lower bound = 16 GiB (2 x heap floor): floors 16/20/32 PASS with heap_mb <= MemAvailable/2; 15/8/4/1/0 refused; floor 4 + 5 GiB never PASSes; 9999 GiB handled" $bad "$why"
 fi
 if t_want U55; then setup u55; rich_setup
@@ -916,6 +917,7 @@ if t_want U59; then setup u59; rich_setup
     conv="$P/config/index/writer_limits.yaml"
     rich_pf $((19 * GK)); r1=0
     { [ "${#conv}" -gt 231 ] && has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$(s200 "$conv") min_mem_avail_gib"; } || r1=1
+    # host-limit: test-fixture simulated host or tool input for a derivation test
     printf 'min_mem_avail_gib: 24\n' > "$W/other.yaml"; rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$W/other.yaml"; r2=0; has_line "min_mem_avail_kb=$((24 * GK))" || r2=1
     rm -f "$P/config/index/writer_limits.yaml"; mkdir "$P/config/index/writer_limits.yaml"; rich_pf $((64 * GK)); r3=0; refused && has_txt 'not a regular file' || r3=1
     rmdir "$P/config/index/writer_limits.yaml"; r4=0
@@ -1106,6 +1108,38 @@ if t_want U75; then setup u75; rich_setup
     rich_pf_host $((30 * GK + 200 * 1024)) $((10 * GK))
     [ "$(pf_val min_mem_avail_kb)" = 15831040 ] && has_line "PREFLIGHT FAIL memory: MemAvailable $((10 * GK)) kB < 15831040 kB" && [ "$RC" -eq 6 ]
     t_check U75 "kB form of the memory FAIL message: a derived floor that is not a whole GiB (30.2 GiB host -> 15831040 kB) is printed in kB as the exact line, with no floor-source suffix" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+fi
+
+# U76 (review r2 F-A): the thread preflight also honours the cgroup pids budget of the chain (pids.max is what makes
+# fork/clone fail inside a scope). Fixture: the scope allows 6000 with 208 charged (headroom 5792, reserve 1024 on 1 core):
+# PASS; then 5400 charged (headroom 600 < 1024): FAIL threads with exit 6; a malformed pids.max is FAIL, never guessed.
+if t_want U76; then setup u76; rich_setup
+    cg_fixture max 0; printf '6000\n' > "$W/cg/app.slice/s.scope/pids.max"; printf '208\n' > "$W/cg/app.slice/s.scope/pids.current"
+    printf 'max\n' > "$W/cg/app.slice/pids.max"; printf '9000\n' > "$W/cg/app.slice/pids.current"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0
+    r1=1; [ "$(pf_val cgroup_pids_free)" = 5792 ] && [ "$(pf_val cgroup_pids_limit)" = 6000 ] && [ "$(pf_val min_pids_headroom)" = 1024 ] \
+        && ! has_txt 'PREFLIGHT FAIL threads' && r1=0
+    o1="$OUT"; printf '5400\n' > "$W/cg/app.slice/s.scope/pids.current"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0
+    r2=1; [ "$(pf_val cgroup_pids_free)" = 600 ] && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 600 < 1024 (pids.max 6000) — §12.12" && [ "$RC" -eq 6 ] && r2=0
+    o2="$OUT"; printf 'lots\n' > "$W/cg/app.slice/s.scope/pids.max"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0
+    r3=1; [ "$RC" -ne 0 ] && has_txt 'PREFLIGHT FAIL' && ! has_txt 'PREFLIGHT PASS' && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U76 "cgroup pids budget: scope pids.max 6000 with 208 charged passes (5792 >= 1024); 5400 charged is FAIL threads (600 < 1024, exit 6); a malformed pids.max is FAIL" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'pids|thread|FAIL' | tr '\n' ' ')"
+fi
+# U77 (review r2 P-1): CG_SAFE_MIN_THREAD_HEADROOM may only RAISE the derived thread reserve, never lower it (scarcer-only):
+# with ulimit -u 4096 the derived reserve is 1024; env 0 keeps 1024, env 3000 raises it; a non-decimal value is FAIL.
+if t_want U77; then setup u77; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    u77() { OUT="$(env PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM="$1" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; RC=$?; }
+    u77 0; r1=1; [ "$(pf_val min_thread_headroom)" = 1024 ] && r1=0; o1="$OUT"
+    u77 3000; r2=1; [ "$(pf_val min_thread_headroom)" = 3000 ] && r2=0; o2="$OUT"
+    u77 abc; r3=1; [ "$RC" -ne 0 ] && has_txt 'PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM' && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U77 "CG_SAFE_MIN_THREAD_HEADROOM is raise-only: 0 keeps the derived 1024, 3000 raises it, a non-decimal value is FAIL" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL' | tr '\n' ' ')"
 fi
 
 t_finish

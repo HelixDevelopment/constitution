@@ -90,6 +90,33 @@ eq "scaled timeout base saturates at 1e15 (no int64 wrap)" "$(hc_derive_scaled_t
 eq "scaled timeout scale below 100 is raised to 100" "$(hc_derive_scaled_timeout 30 50)" 30
 eq "disk floor huge volume capped at 60 GiB" "$(hc_derive_disk_floor_bytes $((7000*1073741824)) 0)" $((60*1073741824))
 
+# review r2 F-A: the cgroup pids budget bounds jobs like RLIMIT_NPROC does (live shape: scope pids.max 6000, 208 charged,
+# ulimit -u 123701, 1154 threads, 1000 threads per job: RLIMIT allows 116 jobs, the scope only (5792 - 1024) / 1000 = 4)
+eq "jobs bounded by cgroup pids headroom" "$(hc_derive_jobs 16 $((200*GIB_KB)) $((251*GIB_KB)) 1 123701 1154 1000 5792 6000)" 4
+eq "jobs: pids max = no cgroup bound" "$(hc_derive_jobs 16 $((200*GIB_KB)) $((251*GIB_KB)) 1 123701 1154 1000 max max)" 14
+eq "jobs: pids bound applies with an unlimited RLIMIT" "$(hc_derive_jobs 16 $((200*GIB_KB)) $((251*GIB_KB)) 1 unlimited 0 1000 5792 6000)" 4
+j=$(hc_derive_jobs 16 $((200*GIB_KB)) $((251*GIB_KB)) 1 123701 1154 1000 500 6000); rc=$?
+eq "jobs: pids headroom below the reserve -> exit 3" "$rc" 3; eq "jobs: pids over-commit prints 1" "$j" 1  # host-limit: test-fixture expected exit code and printed value
+hc_derive_jobs 16 1 1 1 unlimited 0 1 bogus 6000 >/dev/null 2>&1; eq "jobs bad pids headroom exit 2" "$?" 2
+hc_derive_jobs 16 1 1 1 unlimited 0 1 100 >/dev/null 2>&1; eq "jobs pids headroom without its limit exit 2" "$?" 2
+# review r2 F-E: under a caller's `set -e` the over-commit still prints the documented 1 (exit 3), never nothing
+fe=$(bash -c 'set -e; . "$1"; hc_measure_cores() { echo 2; }; hc_measure_mem_avail_kb() { echo 1024; }; hc_measure_mem_total_kb() { echo 2048; }
+  hc_measure_nproc_limit() { echo unlimited; }; hc_measure_threads_used() { echo 1; }; hc_measure_pids_headroom() { echo "max max"; }
+  hc_jobs 999999999' _ "$lib" 2>&1); rc=$?   # NOT in an ||/&& context: errexit is live inside hc_jobs
+eq "hc_jobs under set -e prints 1" "$fe" 1; eq "hc_jobs under set -e returns 3" "$rc" 3
+# the live wrapper feeds the MEASURED cgroup pids pair into the derivation (stubbed measurements: 16 cores, plenty of
+# memory and RLIMIT headroom; the scope has 1500 free of 6000 pids: (1500 - 1024) / 100 threads per job = 4, not 14)
+fp=$(bash -c '. "$1"; hc_measure_cores() { echo 16; }; hc_measure_mem_avail_kb() { echo 209715200; }; hc_measure_mem_total_kb() { echo 263192576; }
+  hc_measure_nproc_limit() { echo 123701; }; hc_measure_threads_used() { echo 1154; }; hc_measure_pids_headroom() { echo "1500 6000"; }
+  # host-limit: test-fixture simulated job size and override value
+  hc_jobs 1 100; HELIX_JOBS=50 hc_jobs 1 100' _ "$lib" 2>&1 | tr '\n' ' ')
+eq "hc_jobs derived and HELIX_JOBS override are both capped by the measured pids budget" "$fp" "4 4 "
+fo=$(bash -c '. "$1"; hc_measure_cores() { echo 16; }; hc_measure_mem_avail_kb() { echo 209715200; }; hc_measure_mem_total_kb() { echo 263192576; }
+  hc_measure_nproc_limit() { echo 123701; }; hc_measure_threads_used() { echo 1154; }; hc_measure_pids_headroom() { echo "max max"; }
+  # host-limit: test-fixture simulated job size and override value
+  hc_jobs 1 100; HELIX_JOBS=40 hc_jobs 1 100' _ "$lib" 2>&1 | tr '\n' ' ')
+eq "HELIX_JOBS may exceed the CPU-reserve bound (documented DATA) when memory/threads/pids allow it" "$fo" "14 40 "  # host-limit: test-fixture override value
+
 # bad input is refused, never guessed
 for args in "x 1" "0 0" ""; do
   hc_derive_timeout_scale_pct $args >/dev/null 2>&1; eq "bad timeout input '$args' exit 2" "$?" 2
@@ -119,8 +146,32 @@ printf '%s\n' $((GIB_KB*1024)) > "$cg/app.slice/memory.current"; printf 'inactiv
 printf '150000 100000\n' > "$cg/app.slice/cpu.max"
 printf 'max\n' > "$cg/app.slice/s.scope/memory.max"; printf '%s\n' $((3*GIB_KB*1024)) > "$cg/app.slice/s.scope/memory.high"
 printf '%s\n' $((GIB_KB*1024)) > "$cg/app.slice/s.scope/memory.current"; printf 'max 100000\n' > "$cg/app.slice/s.scope/cpu.max"
-eq "cgroup walk: ancestor limit, headroom, cpu quota" "$(hc_cg_walk "$cg" /app.slice/s.scope)" "$((2*GIB_KB)) $((GIB_KB + 256*1024)) 2"
-eq "cgroup walk: no limit anywhere -> max" "$(hc_cg_walk "$cg" /)" "max max max"
+# pids controller (review r2 F-A): the scope caps forks at 6000 with 208 charged; the ancestor allows 16384 with 9000 charged
+printf '6000\n' > "$cg/app.slice/s.scope/pids.max"; printf '208\n' > "$cg/app.slice/s.scope/pids.current"
+printf '16384\n' > "$cg/app.slice/pids.max"; printf '9000\n' > "$cg/app.slice/pids.current"
+eq "cgroup walk: ancestor limit, headroom, cpu quota, pids headroom of the binding level" "$(hc_cg_walk "$cg" /app.slice/s.scope)" "$((2*GIB_KB)) $((GIB_KB + 256*1024)) 2 5792 6000"
+printf '7000\n' > "$cg/app.slice/pids.current"   # now the ANCESTOR binds: 16384 - 7000 = 9384 > 5792, scope still binds
+printf '15000\n' > "$cg/app.slice/pids.current"  # ancestor headroom 1384 < 5792: the ancestor is the binding level
+eq "cgroup walk: an ancestor with less pids headroom binds" "$(hc_cg_walk "$cg" /app.slice/s.scope | cut -d' ' -f4-)" "1384 16384"
+printf '20000\n' > "$cg/app.slice/pids.current"  # charged above the limit (possible after a limit is lowered): floor 0
+eq "cgroup walk: pids over the limit floors at 0" "$(hc_cg_walk "$cg" /app.slice/s.scope | cut -d' ' -f4)" 0
+printf '9000\n' > "$cg/app.slice/pids.current"
+eq "cgroup walk: no limit anywhere -> max" "$(hc_cg_walk "$cg" /)" "max max max max max"
+cp "$cg/app.slice/s.scope/pids.current" "$cg/pc.bak"; rm -f "$cg/app.slice/s.scope/pids.current"
+hc_cg_walk "$cg" /app.slice/s.scope >/dev/null 2>&1; eq "cgroup walk: pids.max without pids.current -> exit 2" "$?" 2
+mv "$cg/pc.bak" "$cg/app.slice/s.scope/pids.current"
+printf 'n/a\n' > "$cg/app.slice/s.scope/pids.current"; hc_cg_walk "$cg" /app.slice/s.scope >/dev/null 2>&1
+eq "cgroup walk: malformed pids.current -> exit 2 (never read as 0)" "$?" 2
+printf '208\n' > "$cg/app.slice/s.scope/pids.current"
+printf 'lots\n' > "$cg/app.slice/s.scope/pids.max"; hc_cg_walk "$cg" /app.slice/s.scope >/dev/null 2>&1
+eq "cgroup walk: malformed pids.max -> exit 2" "$?" 2
+printf '6000\n' > "$cg/app.slice/s.scope/pids.max"
+# review r2 F-B: ONE level carries both memory.max and memory.high, high lower: the level's limit is the LOWER one
+mkdir -p "$cg/b.slice"; printf '%s\n' $((4*GIB_KB*1024)) > "$cg/b.slice/memory.max"; printf '%s\n' $((3*GIB_KB*1024)) > "$cg/b.slice/memory.high"
+printf '0\n' > "$cg/b.slice/memory.current"
+eq "cgroup walk: memory.high below memory.max on one level binds" "$(hc_cg_walk "$cg" /b.slice | cut -d' ' -f1)" $((3*GIB_KB))
+printf '%s\n' $((5*GIB_KB*1024)) > "$cg/b.slice/memory.high"
+eq "cgroup walk: memory.max below memory.high on one level binds" "$(hc_cg_walk "$cg" /b.slice | cut -d' ' -f1)" $((4*GIB_KB))
 printf 'garbage\n' > "$cg/app.slice/memory.high"; hc_cg_walk "$cg" /app.slice/s.scope >/dev/null 2>&1
 eq "cgroup walk: malformed limit file -> exit 2 (never guessed)" "$?" 2
 hc_cg_walk /nonexistent/cg /x >/dev/null 2>&1; eq "cgroup walk: no root -> exit 2" "$?" 2
@@ -131,6 +182,7 @@ lt=$(hc_measure_mem_total_kb); ge "live MemTotal >= 256 MiB" "${lt:-0}" 262144
 la=$(hc_measure_mem_avail_kb); le "live avail <= total" "${la:-999999999999}" "${lt:-0}"
 ll=$(hc_measure_nproc_limit); [ -n "$ll" ] && ok || bad "live nproc limit unreadable"
 lu=$(hc_measure_threads_used); ge "live threads >= 1" "${lu:-0}" 1
+lp=$(hc_measure_pids_headroom); case "$lp" in "max max"|[0-9]*" "[0-9]*) ok ;; *) bad "live pids headroom '$lp'" ;; esac
 lj=$(hc_jobs $GIB_KB); ge "live jobs >= 1" "$lj" 1; le "live jobs <= cores" "$lj" "${lc:-0}"
 lto=$(hc_timeout 10); ge "live scaled timeout >= base" "$lto" 10
 
