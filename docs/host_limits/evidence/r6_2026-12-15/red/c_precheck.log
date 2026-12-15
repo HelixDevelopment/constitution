@@ -1,0 +1,30 @@
+# RED (c): precheck memory cap. Part 1: this round's test against the TIP's precheck sources (unchanged in the worktree
+# at this point; git diff --quiet 8cf5f5f4 -- scripts/fastcycle/review/lib -> identical).
+# Expected: FAIL on the readiness false refusal only. ran 2026-12-15T18:20:50Z
+ok   weak 4 GiB host -> 60% = 2457 MiB
+ok   30 GiB host -> capped at 8192
+ok   1 TiB host -> capped at 8192
+ok   12 GiB host -> 7372
+ok   live host value in range
+ok   live value never above 60% of live MemTotal
+ok   live call capped by the cgroup chain limit (4 GiB -> 2457)
+ok   unreadable MemTotal -> conservative fallback, never the upper clamp
+ok   fallback is below the upper clamp
+ok   cgroup ancestor limit read (4 GiB)
+ok   malformed cgroup limit raises
+ok   P-1/P-2 deepest memory.high below its memory.max binds over three limited levels
+ok   property: the gate's chain walk equals the oracle's memory limit on every accepted chain
+ok   property: at least 30 chains compared (the comparison ran)
+ok   CLI: a cap above the derived ceiling (100 -> 101) is refused at B1
+ok   CLI: the derived ceiling itself is accepted at B1
+ok   CLI: a lowered cap is accepted at B1
+ok   CLI: 0 is refused at B1
+FAIL readiness: an 8192 MiB pack is ready on a smaller verifier (no cross-host false refusal): got ['provenance.shellcheck_params.memory_cap_mib=8192 is outside 0..2457'] want []
+ok   readiness: a cap above the upper clamp is still refused
+ok   readiness: a zero cap is refused
+precheck mem cap: 1 failed
+exit=1
+# Part 2: the reviewer's P-1 / P-2 applied to the tip's precheck_pack_run.py, judged by the TIP's test (git show 8cf5f5f4:).
+SURVIVED P-1 (tip test)
+SURVIVED P-2 (tip test)
+CONTROL tip test passes on the tip sources

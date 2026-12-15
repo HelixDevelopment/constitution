@@ -1,0 +1,9 @@
+# RED U82 on product at tip 8cf5f5f4 (worktree, test added, product unchanged) 2026-12-15T18:48:08Z loadavg 5.20 5.23 6.47
+RESULT U82 FAIL --wait returns only after the detached supervisor exited (its inherited flock released): a back-to-back writer is never refused while the result file already exists
+  detail[U82]: delay_lines=1 r1=0 r2=3 d2=[] o2=codegraph_safe: REFUSED: another codegraph_safe.sh holds /home/<U>/.cache/claude-tmp/cg_safe_tests/u82.5Js6Dk/proj/.codegraph/.helix_index.flock
+SUMMARY cases=1 failed=1
+
+real	0m4.102s
+user	0m0.315s
+sys	0m0.681s
+exit=1
