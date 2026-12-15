@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09 |
+| Last modified | 2026-12-15 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
 | Tool | `scripts/workable-items/id_allocator.py` |
 | Item | D-27 of the 2026-12-09 filing list; the tracker id is minted by this tool once it lands |
@@ -150,6 +150,16 @@ were merged only by `created_at`; CON-624's stamp is shared by 5 items in one co
 reports it as a collision instead (re-measurement on the real repository is owed, see Limits).
 A genuinely different item that shares a title is still reported as the same item (UNCONFIRMED
 whether any such pair exists).
+
+Different trailing notes (review of revision 6, F3): removing trailing notes also makes two titles
+equal when they carry DIFFERENT notes (`Port the agent (Linux)` and `Port the agent (Windows)`).
+That can be one item whose status note changed (measured live shape: CON-043,
+`... (implemented, PROVISIONAL-DONE)` ~ `... (OPERATOR DECISION PENDING)`) or two items told apart
+only by the note, and the tool cannot tell which. It keeps them as one item (so the live CON-043
+merge stays) but never silently: such a merge is printed as
+`ADVISORY <id>: one item only after removing different trailing notes: 'a' ~ 'b'`
+(`"merged_by_different_notes_only"` in `--json`), and the exit code does not change. A title that
+is the other one with notes appended (CON-015, CON-016) is not an advisory.
 
 ## Membership and id domain
 
@@ -299,6 +309,12 @@ or has another prefix is counted in `sources.database_rows_without_id`.
    (one reserved, or mentioned in a commit message or another ref's database). Until re-minting
    takes its numbers from `id_allocator.py reserve`, a re-mint can reintroduce the collision this
    tool prevents. The integration is owed.
+6. The engine's `subtask-add` (`scripts/workable-items/cmd/workable-items/subtask.go:65`,
+   `allocSubtaskID`) mints child ids `<parent>-NNN` from a per-database counter in the `meta`
+   table: two vehicles that add a child to the same parent mint the same child id. This tool reads
+   a child id only as its parent number, so it can neither reserve nor check a child id. Found by
+   the independent review of revision 6 (F2, class enumeration of id-minting paths). The wiring
+   (or a child-id mode in this tool) is owed.
 
 ## Tests
 
@@ -317,7 +333,10 @@ or has another prefix is counted in `sources.database_rows_without_id`.
   RZ4, RZ5, RZ6, RZ8, RZ9, RZ13 (review round 5) and R6-* (revision 6, the structural
   replacement). Revision 6 rewrote the extraction code, so every mutant whose site was there is
   PORTED (suffix `-PORTED`: the same input dropped or the same check removed, on the code that now
-  does that job). `--full` runs the WHOLE suite against every mutant instead of its named tests.
+  does that job). The reviewer mutants RB15, RB22 (ported: its find text also occurs in
+  `note_chain`) and RB32 of the review of revision 6 survived the whole revision-6 suite; each now
+  has a behaviour test (`Round7Test`), and R7-* are the author's mutants of the F3/F4 follow-ups.
+  `--full` runs the WHOLE suite against every mutant instead of its named tests.
 - `scripts/workable-items/tests/id_allocator_rz_verbatim.py`: applies the review-round-5 reviewer
   mutants VERBATIM to revision 5 (`git show 25a3ad53`) and runs the revision-6 tests against each;
   a mutant counts as killed only when the test passes on unmutated revision 5 and fails on the
@@ -330,6 +349,12 @@ or has another prefix is counted in `sources.database_rows_without_id`.
   real refs, checked with independent instruments and control needles.
 
 ## Limits
+
+Every database copy is read through every ordinary table, not only `items`: an id in any text
+or blob value (`item_history`, `obsolete_details`, `test_diary`, `parent_atm_id`, any other table)
+blocks its number, labelled `database-text:<copy>:<table>` (review of revision 6, F4: an id left
+only in `item_history` of a working-tree copy was issued again). Virtual tables are skipped; their
+content is in their shadow tables, which are read.
 
 Shapes still NOT read (an id that lives only there can be issued again):
 
@@ -400,6 +425,13 @@ wall time (one host, one run, not a guarantee; the revision-1 figures of 669 ref
 were from another state of the repository). Revision 3 was NOT re-measured on the real
 repository: opening the other worktrees' WAL databases leaves side files in them (above), and the
 round-3 work was not allowed to touch other worktrees; the re-measurement is owed.
+The independent reviewer of revision 6 measured on 2026-12-15 (one host, load 5 to 7, against an
+alternates-shared ref mirror with scratch copies of the worktree databases): `next
+--no-tree-scan` 6 s; full `next` (tree scan) 14 min 37 s wall and 534 MiB maximum RSS over 441
+refs, 180 tip trees, 23477 distinct blobs and 3061 commits. The revision-6 record's 80 MiB was one
+`git archive` tree, not 180 tip trees. This cost matters for the owed wiring of `reserve` into
+every `add` (Departure 2). The follow-up re-measurement of this revision is in
+[`docs/findings/id_collisions_con_2021_2026.md`](../findings/id_collisions_con_2021_2026.md).
 
 The review convergence records are
 [`docs/findings/id_allocator_convergence_round3.md`](../findings/id_allocator_convergence_round3.md)

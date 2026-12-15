@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09 |
-| Status | active (PROVISIONAL: revision 6 has no independent review verdict yet) |
+| Last modified | 2026-12-15 |
+| Status | active (PROVISIONAL: independent review of revision 6 returned GO-with-follow-ups on 2026-12-15, /mnt/DATA7TB/claude-tmp/reviews/review_id_allocator_r1.md; follow-ups in [`id_collisions_con_2021_2026.md`](id_collisions_con_2021_2026.md)) |
 | Tool | `scripts/workable-items/id_allocator.py` (revision 6) |
 | Review budget | review round 5 returned NO-GO at R_max 5; this is the structural replacement of §11.4.276(E)(3) with a fresh budget of 5 rounds, round 1 not yet run |
 | Roadmap item | CON-2001 |
@@ -67,7 +67,7 @@ extraction layer was therefore replaced, not patched.
 | O7 | RZ13 survives (fails closed) | behaviour test with an id found elsewhere: USED must stay 1 | `test_r6_encrypted_zip_with_a_found_id_is_used` |
 | O8 | RZ7 equivalent | its site (`unconsumed_tail` check) is gone; budget overrun is tested directly | n/a |
 | N9 | `Roadmap-Item: UNFILED - owed` | this commit carries `Roadmap-Item: CON-2001` (the open bug this tool answers, in the vehicle's tracker); the earlier commits keep their trailer (history is not rewritten) | n/a |
-| N4 | conservative default, operator confirmation owed | operator-confirmed (relayed by the dispatching agent): link the CON-681/CON-652 collisions, never renumber, next free id CON-2021; behaviour unchanged | existing N4 tests |
+| N4 | conservative default, operator confirmation owed | conservative default kept (a prunable path without `.git` reads "cannot tell"); operator confirmation of N4 is UNCONFIRMED: the decision relayed with revision 6 (link the CON-681/CON-652 collisions, never renumber, next free id CON-2021) is about collisions and numbering, not about N4. Corrected in revision 2 of this record (review of revision 6, F7); the "next free CON-2021" was stale when written, see [`id_collisions_con_2021_2026.md`](id_collisions_con_2021_2026.md) | existing N4 tests |
 
 Found during revision 6 (not in review round 5): the PDF stream keyword also matched the tail of
 `endstream`, so the first draft of revision 6 reported EVERY well-formed PDF as CANNOT READ after
