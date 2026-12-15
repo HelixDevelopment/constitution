@@ -456,14 +456,26 @@ for line in sys.stdin:
 #
 # The prefix rule is a HEURISTIC about prose with a real exception in the corpus: CM-CLOSURE is an
 # implemented gate that is also a dash-prefix of CM-CLOSURE-VOCAB-TYPE-AWARE. A token the rule
-# would drop is therefore printed with a leading "~" (a CANDIDATE), and generate keeps it only when
-# a gate site declares it or a deferral row registers it -- a declared or registered name is never
-# a phantom (found 2026-12-09; tests/gates/test_gate_ledger_wrapped_name.sh P1-P4).
+# would drop is therefore printed with a leading "~" (a CANDIDATE), and generate decides it on STRONG
+# evidence (canonical gate file or deferral row), else UNIMPLEMENTED -- a declared or registered name is
+# never a phantom (found 2026-12-09; tests/gates/test_gate_ledger_wrapped_name.sh P1-P4, R1-R4).
 # Trailing punctuation is stripped BEFORE the prefix test, so "CM-X-" and "CM-X" are one token.
+#
+# Review r2 (2026-12-15, F5): a CANDIDATE with no gate file and no deferral used to be DROPPED. That hid
+# real debt: a genuinely new gate CM-ZQ written next to an existing CM-ZQ-LONG disappeared from the
+# ledger (fixture R4). Measured on the real corpus (Constitution.md + its archive, 2026-12-15): 6
+# candidates, CM-CLOSURE (implemented) and five anchor stems CM-COVENANT-114-<N> each written next to
+# its CM-COVENANT-114-<N>-PROPAGATION. So the only silent drop left is that STRUCTURAL notation: a
+# digit-ending stem whose "<stem>-PROPAGATION" is itself named is an anchor reference. Every other
+# candidate is printed with "~" and generate reports it UNIMPLEMENTED unless a canonical gate file or a
+# deferral row backs it -- a visible false positive, never a hidden gap.
 _sorted = sorted({re.sub(r"[-.,:;)]+$", "", t) for t in found} - {""})
+_names = set(_sorted)
 _prefix_of = {a for a in _sorted if any(b != a and b.startswith(a + "-") for b in _sorted)}
 for t in _sorted:
     if t in _prefix_of:
+        if re.search(r"-[0-9]+$", t) and (t + "-PROPAGATION") in _names:
+            continue   # anchor reference CM-...-<N> next to its CM-...-<N>-PROPAGATION gate
         print("~" + t)
         continue
     print(t)
@@ -505,7 +517,8 @@ generate)
 
     while IFS= read -r g; do
         [ -n "$g" ] || continue
-        # A "~" CANDIDATE (see extract_names) is kept only when declared or registered below.
+        # A "~" CANDIDATE (see extract_names) is IMPLEMENTED or DEFERRED only on strong evidence below,
+        # otherwise UNIMPLEMENTED (never dropped).
         case "$g" in
         "~"*)
             # A CANDIDATE needs STRONGER evidence than a token mention, because the heuristic that
@@ -528,8 +541,12 @@ EOF2
             elif [ -s "$DEF" ] && cut -f1 "$DEF" | grep -qx -- "$g"; then
                 tracked="$(awk -F'\t' -v g="$g" '$1==g{print $2; exit}' "$DEF")"
                 printf '%s\tDEFERRED\t%s\n' "$g" "${tracked:-UNKNOWN-TRACKED-ITEM}"
+            else
+                # Neither declared nor registered: real debt until proven otherwise (review r2 F5,
+                # fixture R4). A carrier's token mention is still NOT an implementation (P3, R3).
+                printf '%s\tUNIMPLEMENTED\t-\n' "$g"
             fi
-            continue   # neither declared nor registered: a prose phantom, not a gate
+            continue
             ;;
         esac
         # STRUCTURE match: options precede `--` (§11.4.201(7)(c)); real gate

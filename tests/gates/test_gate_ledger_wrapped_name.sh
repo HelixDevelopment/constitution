@@ -21,6 +21,18 @@
 #   P3  golden-FALSE: bare stems with no gate file and no deferral stay dropped as phantoms, even
 #       when a tracked carrier script mentions them in a comment (§11.4.201(7)(a))
 #   P4  a new digit-ending name with no gate file and no deferral -> UNIMPLEMENTED, never dropped
+#   R1  reviewer fixture (r2 RM1): an UNTRACKED cm_zq.sh never makes the dash-prefix candidate CM-ZQ
+#       IMPLEMENTED (the candidate branch must apply is_tracked)
+#   R2  reviewer fixture (r2 RM2): a deferral row for CM-ZQ-LONG only never makes CM-ZQ DEFERRED (the
+#       candidate branch matches deferral names exactly, never as a substring)
+#   R3  reviewer fixture (r2 RM4): a wildcard `CM-ZQ-*` / `CM-COVENANT-114-7-*` is stripped BEFORE the
+#       prefix test: the anchor stem stays dropped, and CM-ZQ is decided by the candidate rule (a carrier
+#       comment naming CM-ZQ never makes it IMPLEMENTED)
+#   R4  reviewer fixture (r2 F5): a genuinely new gate CM-ZQ that is a dash-prefix of an existing
+#       CM-ZQ-LONG, with no gate file and no deferral, is UNIMPLEMENTED, never silently dropped. Only an
+#       anchor stem CM-...-<digits> whose <stem>-PROPAGATION is also named is dropped as a reference.
+# Every expected state also requires the name to have EXACTLY ONE ledger row (a fall-through that prints
+# a second row for the same name is a defect).
 # Usage: tests/gates/test_gate_ledger_wrapped_name.sh   (exit 0 all pass, 1 any fail, 2 setup error)
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,6 +47,8 @@ trap cleanup EXIT
 fails=0; total=0
 # run_case <id> <corpus-text> <site-gate-or-empty> <deferral-gate-or-empty> <NAME=STATE>...
 #   STATE is IMPLEMENTED, DEFERRED, UNIMPLEMENTED, or ABSENT (no row at all).
+#   Optional, set for one call only: CASE_UNTRACKED_SITE=<gate name> writes cm_<name>.sh AFTER `git add`
+#   (an untracked file); CASE_CARRIER_EXTRA=<text> appends one more comment line to the carrier script.
 run_case() {
     local id="$1" text="$2" site="$3" defer="$4"; shift 4
     local d="${root:?}/${id}"
@@ -42,7 +56,7 @@ run_case() {
     mkdir -p "$d/scripts/gates" || return 2
     git -C "$d" init -q || return 2
     # A carrier: a tracked script that only MENTIONS names in a comment (it declares no gate).
-    printf '#!/usr/bin/env bash\n# prose: CM-COVENANT-114-239 and CM-AF-UI-DRIVEN are stems, not gates\necho unrelated\n' > "$d/scripts/gates/unrelated.sh"
+    printf '#!/usr/bin/env bash\n# prose: CM-COVENANT-114-239 and CM-AF-UI-DRIVEN are stems, not gates\n# %s\necho unrelated\n' "${CASE_CARRIER_EXTRA:-}" > "$d/scripts/gates/unrelated.sh"
     if [ -n "$site" ]; then
         local fn; fn="cm_$(printf '%s' "${site#CM-}" | tr 'A-Z-' 'a-z_').sh"
         printf '#!/usr/bin/env bash\nGATE="%s"\necho "$GATE"\n' "$site" > "$d/scripts/gates/${fn}"
@@ -50,6 +64,10 @@ run_case() {
     if [ -n "$defer" ]; then printf '%s\tOWED-GATE-999\tfixture\n' "$defer"; fi > "$d/scripts/gates/gate_ledger_deferrals.tsv"
     printf '%b' "$text" > "$d/Constitution.md"
     git -C "$d" add -A >/dev/null 2>&1 || return 2
+    if [ -n "${CASE_UNTRACKED_SITE:-}" ]; then
+        local ufn; ufn="cm_$(printf '%s' "${CASE_UNTRACKED_SITE#CM-}" | tr 'A-Z-' 'a-z_').sh"
+        printf '#!/usr/bin/env bash\nGATE="%s"\necho "$GATE"\n' "$CASE_UNTRACKED_SITE" > "$d/scripts/gates/${ufn}"
+    fi
     local out ok=1 a name state
     out="$(bash "$engine" generate "$d/scripts" "$d/scripts/gates/gate_ledger_deferrals.tsv" "$d/Constitution.md" 2>&1)"
     for a in "$@"; do
@@ -58,6 +76,7 @@ run_case() {
             printf '%s\n' "$out" | grep -qP "^\Q${name}\E\t" && ok=0
         else
             printf '%s\n' "$out" | grep -qP "^\Q${name}\E\t${state}\t" || ok=0
+            [ "$(printf '%s\n' "$out" | grep -cP "^\Q${name}\E\t")" = 1 ] || ok=0
         fi
     done
     if [ "$ok" = 1 ]; then echo "PASS $id"; else echo "FAIL $id — expected $* — ledger was:"; printf '    %s\n' "$out"; fails=$((fails+1)); fi
@@ -73,13 +92,23 @@ run_case W4 "${W}\n  WIRED\` MUST FAIL.\n" '' '' CM-FOO-BAR-WIRED=UNIMPLEMENTED 
 run_case P1 'Gate `CM-CLOSURE` exists. Also `CM-CLOSURE-VOCAB-TYPE-AWARE`.\n' CM-CLOSURE '' CM-CLOSURE=IMPLEMENTED CM-CLOSURE-VOCAB-TYPE-AWARE=UNIMPLEMENTED
 # P2: a registered deferral whose name ends in digits (CM-EVIDENCE-LAYER-MATCH-108) is a gate name.
 run_case P2 'Gates `CM-NO-NARRATIVE-ONLY-PASS` + `CM-EVIDENCE-LAYER-MATCH-108` + paired mutations.\n' '' CM-EVIDENCE-LAYER-MATCH-108 CM-EVIDENCE-LAYER-MATCH-108=DEFERRED
-# P3 (golden-FALSE for P1/P2): a bare stem with no gate file and no deferral stays a dropped
-#     phantom, although unrelated.sh (a carrier) mentions it.
-run_case P3 'Gates CM-COVENANT-114-239 through CM-COVENANT-114-254; `CM-COVENANT-114-239-PROPAGATION`, `CM-COVENANT-114-254-PROPAGATION`; `CM-AF-UI-DRIVEN-VIDEO-COVERAGE` and `CM-AF-UI-DRIVEN`.\n' '' '' CM-COVENANT-114-239=ABSENT CM-COVENANT-114-254=ABSENT CM-AF-UI-DRIVEN=ABSENT CM-AF-UI-DRIVEN-VIDEO-COVERAGE=UNIMPLEMENTED
+# P3 (golden-FALSE for P1/P2): an anchor stem (CM-...-<digits>) whose -PROPAGATION name is also written
+#     stays a dropped reference, although unrelated.sh (a carrier) mentions it; a NON-anchor prefix such as
+#     CM-AF-UI-DRIVEN is never made IMPLEMENTED by that carrier mention. Since review r2 (F5) such a prefix
+#     is UNIMPLEMENTED (visible), no longer dropped: a silent drop hid real debt (R4).
+run_case P3 'Gates CM-COVENANT-114-239 through CM-COVENANT-114-254; `CM-COVENANT-114-239-PROPAGATION`, `CM-COVENANT-114-254-PROPAGATION`; `CM-AF-UI-DRIVEN-VIDEO-COVERAGE` and `CM-AF-UI-DRIVEN`.\n' '' '' CM-COVENANT-114-239=ABSENT CM-COVENANT-114-254=ABSENT CM-AF-UI-DRIVEN=UNIMPLEMENTED CM-AF-UI-DRIVEN-VIDEO-COVERAGE=UNIMPLEMENTED
 # P4: a NEW name ending in digits with no gate file and no deferral is real debt: it is counted
 #     UNIMPLEMENTED, never dropped as an "anchor reference" (the hole the ratchet's own paired
 #     mutation T2 exposed: its probe name ends in a pid and was silently ignored).
 run_case P4 'New gate `CM-BRAND-NEW-CHECK-2528217` is named here.\n' '' '' CM-BRAND-NEW-CHECK-2528217=UNIMPLEMENTED
+# R1-R4: reviewer fixtures of review round 2 (2026-12-15), adopted; R1-R3 kill RM1, RM2, RM4.
+ZQ='Gates `CM-ZQ` and `CM-ZQ-LONG` are named here.\n'
+CASE_UNTRACKED_SITE=CM-ZQ run_case R1 "$ZQ" CM-ZQ-LONG '' CM-ZQ=UNIMPLEMENTED CM-ZQ-LONG=IMPLEMENTED
+run_case R2 "$ZQ" '' CM-ZQ-LONG CM-ZQ=UNIMPLEMENTED CM-ZQ-LONG=DEFERRED
+CASE_CARRIER_EXTRA='CM-ZQ is mentioned by this carrier only' run_case R3 'Wildcards `CM-ZQ-*` and `CM-COVENANT-114-7-*`; gates `CM-ZQ-LONG` and `CM-COVENANT-114-7-PROPAGATION`.\n' CM-ZQ-LONG '' CM-ZQ=UNIMPLEMENTED CM-COVENANT-114-7=ABSENT CM-ZQ-LONG=IMPLEMENTED
+# R4 also pins the anchor rule's second half: a digit-ending prefix (CM-ZQ-9) whose <stem>-PROPAGATION is
+# NOT named is not an anchor reference, so it is UNIMPLEMENTED too.
+run_case R4 'Gates `CM-ZQ`, `CM-ZQ-LONG`, `CM-ZQ-9` and `CM-ZQ-9-LONG` are named here.\n' CM-ZQ-LONG '' CM-ZQ=UNIMPLEMENTED CM-ZQ-LONG=IMPLEMENTED CM-ZQ-9=UNIMPLEMENTED CM-ZQ-9-LONG=UNIMPLEMENTED
 
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1
