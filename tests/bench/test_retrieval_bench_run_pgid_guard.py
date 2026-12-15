@@ -56,7 +56,7 @@ class T(unittest.TestCase):
                 alive = False; break
             time.sleep(0.1)
         if alive:
-            with contextlib.suppress(ProcessLookupError):
+            with contextlib.suppress(ProcessLookupError):  # guardrails:allow test cleanup; the grandchild may exit before the kill
                 os.kill(gpid, 9)
         self.assertFalse(alive, "grandchild %d still running after a normal exit" % gpid)
 unittest.main(argv=["x"], verbosity=2)

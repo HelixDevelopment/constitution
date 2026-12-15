@@ -137,8 +137,10 @@ def run(cmd, cwd, timeout):
         # Reap the whole group: a surviving grandchild holds the pipes.
         # §11.4.263: never signal pgid <= 1 (killpg(1, sig) == kill(-1, sig)),
         # and never our own group.
+        # A group that has already exited is the normal case (nothing left to signal). Any other failure,
+        # PermissionError included, is not tolerated: it raises (fail closed, §11.4.252).
         if isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp():
-            with contextlib.suppress(ProcessLookupError, PermissionError):
+            with contextlib.suppress(ProcessLookupError):  # guardrails:allow the group already exited; nothing left to signal
                 os.killpg(pgid, 9)
         if timed_out:
             p.wait()
