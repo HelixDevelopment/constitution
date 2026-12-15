@@ -1003,6 +1003,19 @@ outN6="$(cd "$FP2" && bash scripts/release/release_all.sh --prerelease --yes --n
 case "$outN6" in *"REFUSING the FULL"*) bad "--prerelease was refused for missing FULL evidence (it claims no such thing)" ;;
                 *) check "--prerelease completes without FULL evidence" "$rcN6" "0" ;; esac
 
+# real_log HEADVALUE WORD [MODE] [DIRTY] -- a log in the runner's OWN format (scripts/full_suite/run_full_suite.py:
+# out() of the "full-suite runner" header, the "identity:" line and the final "RESULT: <word> (...; <tail>)" line,
+# whose tail always carries "exit-code-only-PASS=", so a substring test for PASS matches EVERY verdict). The bare
+# "RESULT: PASS" the earlier fixtures used is a line the runner never prints (review F1/F2 of CON-2022).
+real_log() {
+    local h="$1" w="$2" mode="${3:-full}" dirty="${4:-clean}" id
+    id="head=$h subs=none dirty=$dirty ign=0:0000000000000000"
+    printf 'full-suite runner  sha=%s tree=0123456789ab ctx=host mode=%s out=/x/out\n' "${h:0:12}" "$mode"
+    printf 'identity: %s\n' "$id"
+    printf 'some unit output\n'
+    printf 'RESULT: %s (every unit run; SKIP=0 exit-code-only-PASS=3 KNOWN=0 NONDETERMINISTIC=0; 0 excluded (listed in summary.txt); %s)\n' "$w" "$id"
+}
+
 # --- O. a retest that ran OUTSIDE the engine must be recordable, but only from a REAL log --------
 # §11.4.89 wants multi-hour ops run by the conductor, so the engine's own --with-retest is not the only
 # legitimate way to produce a retest. --record-retest-evidence consumes the finished log — and refuses
@@ -1022,19 +1035,19 @@ case "$outO2" in *"proves nothing"*) ok "the no-verdict refusal says why the log
                  *) bad "the no-verdict refusal did not explain itself" ;; esac
 
 # a FAIL log must never be recorded
-printf 'identity: head=%s subs=x dirty=clean\nRESULT: FAIL\n' "$fo_head" >"$W/o_fail.txt"
+real_log "${fo_head:0:12}" FAIL >"$W/o_fail.txt"
 outO3="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_fail.txt" 2>&1)"; rcO3=$?
 if [ "$rcO3" = 1 ]; then ok "record mode refuses a FAIL log"; else bad "record mode on a FAIL log: rc=$rcO3 out=[$(printf '%s' "$outO3" | tail -1)]"; fi
 
 # a PASS log for a DIFFERENT commit must be refused: it would assert a retest of code never retested
-printf 'identity: head=deadbeefdeadbeef subs=x dirty=clean\nRESULT: PASS\n' >"$W/o_other.txt"
+real_log deadbeefdeadbeef PASS-FULL >"$W/o_other.txt"
 outO4="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_other.txt" 2>&1)"; rcO4=$?
 check "record mode refuses a PASS log from a different commit" "$rcO4" "1"
 case "$outO4" in *"but HEAD is"*) ok "the cross-commit refusal names both commits" ;;
                  *) bad "the cross-commit refusal did not name the commits" ;; esac
 
 # a dirty tree must be refused: a clean-commit retest cannot vouch for uncommitted work
-printf 'identity: head=%s subs=x dirty=clean\nRESULT: PASS\n' "$fo_head" >"$W/o_good.txt"
+real_log "${fo_head:0:12}" PASS-FULL >"$W/o_good.txt"
 printf '\n# dirty\n' >>"$FO/CHANGELOG.md"   # tracked on purpose: an UNTRACKED file cannot be restored by git checkout, which would leave the fixture dirty for every later case
 outO5="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_good.txt" 2>&1)"; rcO5=$?
 if [ "$rcO5" = 1 ]; then ok "record mode refuses a dirty working tree"; else bad "record mode on a dirty tree: rc=$rcO5 out=[$(printf '%s' "$outO5" | tail -1)]"; fi
@@ -1059,7 +1072,7 @@ fi
 # the 40-character id, so it never exercised the real format and every genuine log was refused. Format-faithful
 # lines are used here. Rule: the printed value is accepted only as a PREFIX of the full HEAD, of at least the
 # printed length (12), lowercase hex; everything else is refused.
-p_line() { printf 'identity: head=%s subs=none dirty=clean ign=0:0000000000000000\nRESULT: PASS\n' "$1"; }
+p_line() { real_log "$1" PASS-FULL; }
 p_flip() { # flip the last hex digit of $1 to a different one
     local v="$1" last="${1: -1}" new=0; [ "$last" = 0 ] && new=1
     printf '%s%s' "${v%?}" "$new"
@@ -1091,7 +1104,7 @@ p_battery() {
     p_try refuse-uppercase 1 "$(printf '%s' "$h12" | tr 'a-f' 'A-F' | sed 's/^\([0-9]*\)$/\1X/')"
     p_try refuse-13-last-wrong 1 "$(p_flip "${h40:0:13}")"
     p_try refuse-41-longer-than-head 1 "${h40}0"
-    printf 'identity: head= subs=none dirty=clean\nRESULT: PASS\n' >"$W/p_log.txt"
+    real_log "" PASS-FULL >"$W/p_log.txt"
     out="$(cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/p_log.txt" 2>&1)"; rc=$?
     [ "$rc" = 1 ] || bad_list="$bad_list|refuse-empty(rc=$rc)"
     printf '%s' "$bad_list"
@@ -1129,9 +1142,88 @@ p_mutant suffix-instead-of-prefix '"${now_head#"$log_head"}" = "$now_head"' '"${
 p_mutant equality-restored '[ "${now_head#"$log_head"}" = "$now_head" ]' '[ "$log_head" != "$now_head" ]'
 p_mutant length-floor-removed 'if [ "${#log_head}" -lt "$RETEST_HEAD_MIN_LEN" ]; then' 'if false; then'
 p_mutant compare-only-first-11 '[ "${now_head#"$log_head"}" = "$now_head" ]' '[ "${now_head:0:11}" != "${log_head:0:11}" ]'
-p_mutant old-truncating-capture 's/.*identity: head=\([0-9a-f]*\)\([^0-9a-f].*\)\{0,1\}$/\1/p' 's/.*identity: head=\([0-9a-f]\{7,40\}\).*/\1/p'
+p_mutant old-truncating-capture 's/^identity: head=\([0-9a-f]*\)\( .*\)\{0,1\}$/\1/p' 's/.*identity: head=\([0-9a-f]\{7,40\}\).*/\1/p'
 # (a 'longer-than-HEAD allowed' mutant is not listed: a value longer than HEAD is never a prefix of it, so
 # relaxing a separate length test was an equivalent mutant; the separate test was removed as redundant.)
+
+
+# --- Q. CON-2022 review F1/F3/F5: only a FULL retest verdict of a clean, full-mode run is recordable ---------
+# Every RESULT line of the runner carries "exit-code-only-PASS=" in its tail, so the old `*PASS*` test accepted
+# FAIL, PARTIAL-* and PASS-FULL-WITH-KNOWN once the 12-character head stopped refusing real logs first. The ONE
+# source of the verdict words is RETEST_RESULTS of the runner (class "retest" = a section 11.4.40 retest).
+RUNNER="$REPO/scripts/full_suite/run_full_suite.py"
+q_words="$(python3 -I - "$RUNNER" <<'PYEOF'
+import ast, sys
+tree = ast.parse(open(sys.argv[1]).read())
+v = [n.value for n in tree.body if isinstance(n, ast.Assign) and any(getattr(x, "id", "") == "RETEST_RESULTS" for x in n.targets)]
+assert len(v) == 1
+for w, _rc, cls in ast.literal_eval(v[0]):
+    print(w, cls)
+PYEOF
+)" || q_words=""
+if [ -n "$q_words" ]; then ok "Q: the runner's RETEST_RESULTS table was read ($(printf '%s\n' "$q_words" | wc -l) words)"
+else bad "Q: cannot read RETEST_RESULTS from $RUNNER — the verdict cases below would prove nothing"; fi
+q_retest="$(printf '%s\n' "$q_words" | awk '$2=="retest"{print $1}')"
+check "Q: exactly one verdict word is a section 11.4.40 retest, and it is PASS-FULL (the engine's accepted word)" "$q_retest" "PASS-FULL"
+
+# q_battery SRC -> one line per expectation violated ("" when the engine behaves)
+q_battery() {
+    local src="$1" fx="$W/qfx_$RANDOM" h40 h12 other bad_list="" w cls rc
+    mkfix "$fx" helixconstitution-v73.9; cp "$src" "$fx/scripts/release/release_all.sh"
+    ( cd "$fx" && { git diff --quiet || git commit -qam "engine under test"; } )
+    [ -z "$(cd "$fx" && git status --porcelain)" ] || { printf '|fixture-not-clean'; return; }
+    h40="$(cd "$fx" && git rev-parse HEAD)"; h12="${h40:0:12}"; other="0123456789abcdef"
+    q_run() { # NAME WANT_RC  (log already in $W/q_log.txt)
+        (cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >/dev/null 2>&1); rc=$?
+        rm -f "$fx/docs/qa/release-evidence/retest-latest.json"
+        [ "$rc" = "$2" ] || bad_list="$bad_list|$1(rc=$rc want $2)"
+    }
+    real_log "$h12" PASS-FULL >"$W/q_log.txt"; q_run accept-pass-full 0
+    while read -r w cls; do
+        [ -n "$w" ] || continue
+        [ "$cls" = retest ] && continue
+        real_log "$h12" "$w" >"$W/q_log.txt"; q_run "refuse-$w" 1
+    done <<<"$q_words"
+    real_log "$h12" PASS-FULL default >"$W/q_log.txt"; q_run refuse-mode-default 1
+    real_log "$h12" PASS-FULL full 0123abcd0123abcd >"$W/q_log.txt"; q_run refuse-dirty-identity 1
+    real_log "$h12" PASS-FULL | grep -v '^full-suite runner' >"$W/q_log.txt"; q_run refuse-no-runner-header 1
+    real_log "${h12}ZZZ" PASS-FULL >"$W/q_log.txt"; q_run refuse-junk-after-head 1
+    real_log "${h12}-dirty" PASS-FULL >"$W/q_log.txt"; q_run refuse-dash-after-head 1
+    real_log "${h12}G" PASS-FULL >"$W/q_log.txt"; q_run refuse-nonhex-after-head 1
+    # a line that merely QUOTES the token (a gap line, a path) before the real identity line must not count
+    { printf 'TOPOLOGY GAP x: identity: head=%s subs=none\n' "$h12"; real_log "$other" PASS-FULL; } >"$W/q_log.txt"
+    q_run refuse-forged-earlier-quote 1
+    # the verdict is the LAST RESULT line; an earlier PASS-FULL followed by a FAIL is a FAIL
+    { real_log "$h12" PASS-FULL; real_log "$h12" FAIL | tail -1; } >"$W/q_log.txt"; q_run refuse-last-verdict-fail 1
+    printf '%s' "$bad_list"
+}
+qb="$(q_battery "$SRC")"
+if [ -z "$qb" ]; then ok "Q: only PASS-FULL of a clean full-mode run is recorded; every other runner verdict and malformed head is refused"
+else bad "Q battery violations: $qb"; fi
+cp "$SRC" "$W/qm_control.sh"; printf '\n# control-needle comment\n' >>"$W/qm_control.sh"
+qc="$(q_battery "$W/qm_control.sh")"
+if [ -z "$qc" ]; then ok "Q control: a comment-only engine change passes the Q battery"
+else bad "Q control: a comment-only engine change was flagged ($qc)"; fi
+q_mutant() { # NAME FROM TO
+    local name="$1" mut="$W/qm_$1.sh" res
+    python3 -I - "$SRC" "$mut" "$2" "$3" <<'PYEOF'
+import sys
+src, dst, a, b = sys.argv[1:5]
+t = open(src).read()
+if a not in t:
+    sys.exit(3)
+open(dst, "w").write(t.replace(a, b, 1))
+PYEOF
+    [ "$?" = 0 ] || { bad "Q mutant $name: the mutation target text is gone"; return; }
+    res="$(q_battery "$mut")"
+    if [ -n "$res" ]; then ok "Q mutant $name is killed ($res)"; else bad "Q mutant $name SURVIVED the Q battery"; fi
+}
+q_mutant verdict-substring-pass "'RESULT: PASS-FULL ('*) : ;;" "*PASS*) : ;;"
+q_mutant verdict-prefix-without-paren "'RESULT: PASS-FULL ('*) : ;;" "'RESULT: PASS-FULL'*) : ;;"
+q_mutant mode-check-removed 'grep -Eq '"'"'^full-suite runner .* mode=full( |$)'"'"' "$RECORD_EVIDENCE_FROM"' 'true'
+q_mutant dirty-check-removed '[ "$log_dirty" = clean ]' 'true'
+q_mutant capture-unanchored 's/^identity: head=' 's/.*identity: head='
+q_mutant capture-any-terminator '\( .*\)\{0,1\}$/\1/p' '.*/\1/p'
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

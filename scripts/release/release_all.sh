@@ -482,17 +482,28 @@ EOF
 # a record is only as good as the artefact behind it.
 if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     [ -f "$RECORD_EVIDENCE_FROM" ] || die 2 "--record-retest-evidence: no such log: $RECORD_EVIDENCE_FROM"
-    # CON-2022: the log prints an ABBREVIATED head (run_full_suite.py: head_s[:12]); capture the whole hex run so
-    # an over-long or non-hex value is judged, not silently truncated into a match.
-    log_head="$(sed -n 's/.*identity: head=\([0-9a-f]*\)\([^0-9a-f].*\)\{0,1\}$/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    # CON-2022: the log prints an ABBREVIATED head (run_full_suite.py: head_s[:12]) on its own line, at column 0,
+    # ended by a space or the end of the line. The capture is anchored to that line shape, so a value with any
+    # other character after the hex run (`<hex>-dirty`, `<hex>G`) captures nothing, and a line that merely QUOTES
+    # the token (a gap line, a path) never counts.
+    log_head="$(sed -n 's/^identity: head=\([0-9a-f]*\)\( .*\)\{0,1\}$/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    log_dirty="$(sed -n 's/^identity: head=[^ ]* .*dirty=\([^ ]*\).*$/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
     log_verdict="$(grep -E '^RESULT:' "$RECORD_EVIDENCE_FROM" | tail -1)"
     now_head="$(head_commit)"
+    # Only the runner's section 11.4.40 retest verdict is recordable: PASS-FULL, the one word of class "retest" in
+    # RETEST_RESULTS of scripts/full_suite/run_full_suite.py (tests/release/test_release_all.sh section Q checks
+    # this word against that table). Every RESULT line of the runner carries "exit-code-only-PASS=" in its tail, so
+    # a substring test for PASS accepted FAIL, PARTIAL-* and PASS-FULL-WITH-KNOWN too (CON-2022 review F1).
     case "$log_verdict" in
-        *PASS*) : ;;
+        'RESULT: PASS-FULL ('*) : ;;
         "") die 1 "--record-retest-evidence: the log has no RESULT: line, so it proves nothing (file: $RECORD_EVIDENCE_FROM)" ;;
-        *) die 1 "--record-retest-evidence: the log's verdict is not PASS: $log_verdict" ;;
+        *) die 1 "--record-retest-evidence: the log's verdict is not a full retest (RESULT: PASS-FULL): $log_verdict" ;;
     esac
-    [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no 'identity: head=' line), so it cannot be tied to a tree"
+    grep -Eq '^full-suite runner .* mode=full( |$)' "$RECORD_EVIDENCE_FROM" \
+        || die 1 "--record-retest-evidence: the log does not show a full-mode run (no 'full-suite runner ... mode=full' line); a default-set run did not execute the heavy units, so it is not a section 11.4.40 retest"
+    [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no well-formed 'identity: head=' line), so it cannot be tied to a tree"
+    [ "$log_dirty" = clean ] \
+        || die 1 "--record-retest-evidence: the log's identity line records dirty=${log_dirty:-<none>}: the code that ran was not the commit"
     # Prefix match, never equality (the log carries an abbreviation) and never a shorter prefix than the printed
     # length: 12 hex characters of a 40/64-hex id. HEAD itself must be a full id, else nothing can be compared.
     case "$now_head" in
