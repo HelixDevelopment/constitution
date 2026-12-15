@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 21 |
+| Revision | 22 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T15:46:35Z |
+| Last modified | 2026-12-09T12:41:10Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -218,8 +218,8 @@ TARGET=github|https://api.github.com|vasic-digital/HelixConstitution|GITHUB_TOKE
 TARGET=gitlab|https://gitlab.com|helixdevelopment1/helixconstitution|GITLAB_TOKEN
 TARGET=gitlab|https://gitlab.com|vasic-digital/HelixConstitution|GITLAB_TOKEN
 
-# gitea-family
-TARGET=codeberg|https://codeberg.org|HelixDevelopment/constitution|CODEBERG_GITEA_TOKEN
+# gitea-family (the Constitution itself has no Codeberg mirror, docs/forges_and_mirrors.md; a consuming
+# project adds `TARGET=codeberg|https://codeberg.org|<owner>/<repo>|CODEBERG_GITEA_TOKEN` here)
 TARGET=m3w|https://git.m3w.org|Helix/constitution|M3W_GITEA_TOKEN
 
 # gitflic — api.gitflic.ru, `Authorization: token`, POST /project/{owner}/{project}/release
@@ -388,8 +388,8 @@ in their own result line (`tag present (<provider> has no release objects; tag v
 
 Honest boundary on the four new providers (`bitbucket`, `azuredevops`, `codecommit`, `gitee`): each is
 **implemented to the provider's documented contract; not exercised live here.** This repository's
-`config/release.conf` configures none of them (it carries `github` ×2, `gitlab` ×2, `codeberg`, `m3w`,
-`gitflic`, `gitverse`), and `tests/release/test_release_all.sh` pins the GitFlic and GitVerse contracts
+`config/release.conf` configures none of them (it carries `github` ×2, `gitlab` ×2, `m3w`, `gitflic`,
+`gitverse`; the Constitution itself has no Codeberg mirror since 2026-12-09), and `tests/release/test_release_all.sh` pins the GitFlic and GitVerse contracts
 but has no per-provider case for these four. What IS verified live (2026-12-04) is their derivation
 from remotes and their preflight `SKIP` annotation — see the host-map evidence above and
 `tests/release/test_partial_providers.sh`.

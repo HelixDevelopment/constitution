@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 8 |
+| Revision | 9 |
 | Created | 2026-11-12 |
-| Last modified | 2026-12-06T15:31:49Z |
+| Last modified | 2026-12-09T12:41:10Z |
 | Status | PROVISIONAL (§11.4.290) |
 | Status summary | How to run the three `scripts/security/` tools. Every write path is tested only against a loopback fixture or a fake `gh`; no apply has been run against a real forge or against GitHub. |
 | Authority | Tool documentation for `scripts/security/`; no new anchor and no new CM-* token. §11.4.10 (credentials), §11.4.113 (no force push), §11.4.156 (no CI/CD), §11.4.201 / §11.4.273 (instrument honesty), §11.4.18 (script documentation) govern. |
 | Scope | Universal (§11.4.17) for the scan; the target and repository lists are this repository's DATA (§11.4.35). |
-| Issues | Codeberg force-push blocking is UNCONFIRMED (no read-back field). How Gitea/Forgejo order a glob rule against an exact rule is UNCONFIRMED (a glob rule is reported, exit 6). A live run of the scan with the real gitleaks binary is owed (§11.4.289); whether the real gitleaks runs git with the inherited `GIT_NO_REPLACE_OBJECTS=1` is UNCONFIRMED (CON-425). The effect of disabling Actions on Dependabot for `terminator` is UNCONFIRMED. Round 3 (2026-11-12) is not yet independently reviewed. |
+| Issues | Force-push blocking on a Forgejo instance (Codeberg runs Forgejo; this concerns a Codeberg target a consuming project adds, since the Constitution itself has no Codeberg mirror) is UNCONFIRMED (no read-back field). How Gitea/Forgejo order a glob rule against an exact rule is UNCONFIRMED (a glob rule is reported, exit 6). A live run of the scan with the real gitleaks binary is owed (§11.4.289); whether the real gitleaks runs git with the inherited `GIT_NO_REPLACE_OBJECTS=1` is UNCONFIRMED (CON-425). The effect of disabling Actions on Dependabot for `terminator` is UNCONFIRMED. Round 3 (2026-11-12) is not yet independently reviewed. |
 | Generated twins | .html / .pdf / .docx not generated for this revision (honestly absent, §11.4.106(E)). |
 
 ## Table of contents
@@ -18,7 +18,7 @@
 - [The three tools](#the-three-tools)
 - [Operator decisions (2026-11-12)](#operator-decisions-2026-11-12)
 - [Branch protection](#branch-protection)
-  - [Codeberg: force-push blocking is UNCONFIRMED](#codeberg-force-push-blocking-is-unconfirmed)
+  - [Forgejo (Codeberg): force-push blocking is UNCONFIRMED](#forgejo-codeberg-force-push-blocking-is-unconfirmed)
   - [How protection is verified (no force-push leg)](#how-protection-is-verified-no-force-push-leg)
 - [Actions inventory and disable](#actions-inventory-and-disable)
 - [History secret scan](#history-secret-scan)
@@ -79,7 +79,7 @@ Each script prints its full usage and exit codes in its header comment; this gui
 ## Operator decisions (2026-11-12)
 
 - **Branch protection blocks force-push and deletion only.** No review, status-check, signature or pull-request rule is added. Fast-forward pushes keep working, so the §11.4.113 / §11.4.288 workflow is unaffected.
-- **API targets for apply:** the public GitHub constitution repository (`github_hd`), m3w (`m3w`) and Codeberg (`codeberg`). This is the apply allowlist in the script.
+- **API targets for apply:** the public GitHub constitution repository (`github_hd`) and m3w (`m3w`). This is the apply allowlist in the script. The Constitution itself has no Codeberg mirror ([docs/forges_and_mirrors.md](../forges_and_mirrors.md)); a `codeberg` row a consuming project adds through `FORGE_PROTECT_TARGETS_FILE` can be probed and planned, and an apply against it is refused (exit 3) before any request.
 - **GitFlic and GitVerse:** probe only; `plan` prints the manual UI step. No API write.
 - **The vasic-digital private repository (`github_vd`)** cannot be protected on the GitHub Free plan: GitHub answers 403 "Upgrade to GitHub Pro" and the script reports it as BLOCKED-PLAN.
 - **Actions scope:** exactly the 9 repositories in `scripts/security/actions_disable_allowlist.txt`. The same 9 are built into the script; apply refuses (exit 3) any `--repos-file` whose repository set is not exactly that list, and the confirm token is computed from the built-in list, never from the file passed in. The scope is never recomputed at apply time. A repository that gains a workflow later is reported as a difference and apply is refused. Changing the scope needs a new operator decision and an edit of both lists.
@@ -108,9 +108,9 @@ After the write, the script reads the protection back and checks the **fields**,
 - **GitHub Free, private repository:** reported BLOCKED-PLAN with exit 7, so a caller can tell "not protectable" from "done" (exit 0). The order when several targets run is 4 > 1 > 7 > 6 > 0.
 - **Gitea / Forgejo:** `enable_push` is true and the push whitelist is off. When the instance has the `enable_force_push` field, it must be false. The read-back rule must be for the branch itself. An existing rule that is not compliant is reported and is not modified. Another rule whose name is a glob (`*`, `?`, `[`) may also match the branch. Which rule wins is not checked (UNCONFIRMED), so such a rule is printed and the exit is 6.
 
-### Codeberg: force-push blocking is UNCONFIRMED
+### Forgejo (Codeberg): force-push blocking is UNCONFIRMED
 
-Codeberg runs Forgejo. Its branch-protection API has no `enable_force_push` field, so a read-back cannot show that force-push is blocked. The script prints UNCONFIRMED and exits 6. The read-back still proves the rule exists with the fields the instance does expose.
+This concerns a Forgejo instance, such as a Codeberg target that a consuming project adds; the Constitution itself has no Codeberg mirror. Forgejo's branch-protection API (Codeberg runs Forgejo) has no `enable_force_push` field, so a read-back cannot show that force-push is blocked. The script prints UNCONFIRMED and exits 6. The read-back still proves the rule exists with the fields the instance does expose.
 
 ### How protection is verified (no force-push leg)
 
@@ -119,7 +119,7 @@ The protection is never tested by force-pushing to a branch, not even to a scrat
 1. the read-back of the protection fields described above, and
 2. the next ordinary fast-forward push (§11.4.288), which must still be accepted on every upstream.
 
-What this leaves open is stated as it is: on Codeberg, nothing reads back that force-push is refused.
+What this leaves open is stated as it is: on a Forgejo instance without the field (for example Codeberg, for a consuming project), nothing reads back that force-push is refused.
 
 ## Actions inventory and disable
 
@@ -222,4 +222,4 @@ Round 3 (fixes after the independent review of round 2, which found that the tes
 - **Mutation:** 119 rows. The 17 reviewer mutants of round 2 (X3, X6-X15, X17, X18, Y7, Z3, Z4, Z8) verbatim, the locale mutant Y4, and 22 new ones (R3*): 40 of 40 killed. The other 79 rows, re-run against the round-3 tree: 79 of 79 killed. Total 119 of 119 (`mutants.txt`).
 - **Correction:** removing `LC_ALL=C` from the Actions script is not an equivalent mutant. With `LC_ALL=en_US.UTF-8` pinned in a test, the mutant fails (row Y4).
 - **shellcheck:** `-S warning -x` reports nothing.
-- Still UNCONFIRMED: Codeberg force-push blocking; how Gitea/Forgejo order a glob rule against an exact rule; the Dependabot effect for `terminator`; a live run with the real gitleaks binary. No apply has been run against a real forge, and there is no force-push leg.
+- Still UNCONFIRMED: force-push blocking on Forgejo (Codeberg, for consuming projects); how Gitea/Forgejo order a glob rule against an exact rule; the Dependabot effect for `terminator`; a live run with the real gitleaks binary. No apply has been run against a real forge, and there is no force-push leg.
