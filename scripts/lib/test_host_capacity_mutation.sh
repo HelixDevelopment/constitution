@@ -27,7 +27,8 @@ muts=(
   "RM4 cgroup cpu.max clamp dropped|s#if \[ \"\$_q\" != max \]; then#if false; then#"
   "RM5 thread reserve back to literal 1024|s#_hc_min \"\$_r\" \$(( _l / 2 )); printf#printf '1024'; printf#"
   "RM6 disk floor ignores the DB size|s#_f=\$(_hc_max \$(( 2 \* _ew )) \"\$_p\")#_f=\$_p#"
-  "cgroup walk reads the root only|s#_d=\"\$_root\$_rel\"; _lim=max#_d=\"\$_root\"; _lim=max#"
+  "cgroup walk reads the root only|s#_d=\"\$_root\${_rel%/}\"; _lim=max#_d=\"\$_root\"; _lim=max#"
+  "review r4 nit root read twice for path /|s#_d=\"\$_root\${_rel%/}\"; _lim=max#_d=\"\$_root\$_rel\"; _lim=max#"
   "cgroup walk ignores ancestors|s#    _d=\${_d%/\*}; \[ -n \"\$_d\" \] || break#    break#"
   "cgroup headroom ignores memory.current|s#_fr=\$(( _l - _cur / 1024 + _ina / 1024 ))#_fr=\$_l#"
   "jobs over-commit hidden (exit 0)|s#printf '1.n'; return 3#printf '1\\n'; return 0#"
@@ -67,6 +68,15 @@ muts=(
   "core count reads every controller|s#_w=\$(_hc_cg_live cpu)#_w=\$(_hc_cg_live)#"
   "pids measurement reads every controller|s#_w=\$(_hc_cg_live pids)#_w=\$(_hc_cg_live)#"
   "unknown selector accepted|s#case \$_sel in all|memory|cpu|pids) ;; \*) return 2 ;; esac#:#"
+  # review r4 F-A (the reviewer's RV-L1 / RV-L2 / RV-L5, and the same class for the other two controllers): the walk must
+  # pass THROUGH an unlimited level (live chain: scope 6000 -> app.slice 16384 -> user@1000.service max -> user-1000.slice
+  # 40000 -> user.slice max), and the binding must read every level, not the first two
+  "RV-L1 walk stops at the first unlimited pids level|s#        if \[ \"\$_pm\" != max \]; then#        [ \"\$_pm\" = max ] \\&\\& break; if [ \"\$_pm\" != max ]; then#"
+  "RV-L1m walk stops at the first unlimited memory level|s#      if \[ \"\$_l\" != max \]; then#      [ \"\$_l\" = max ] \\&\\& break; if [ \"\$_l\" != max ]; then#"
+  "RV-L1c walk stops at the first unlimited cpu level|s#        if \[ \"\$_q\" != max \]; then#        [ \"\$_q\" = max ] \\&\\& break; if [ \"\$_q\" != max ]; then#"
+  "RV-L1x walk stops at an unlimited level once a pids limit was seen|s#        if \[ \"\$_pm\" != max \]; then#        [ \"\$_pm\" = max ] \\&\\& [ \"\$_pids\" != max ] \\&\\& break; if [ \"\$_pm\" != max ]; then#"
+  "RV-L2 binding sees only the first two levels|s#  for _e in \"\$@\"; do#  for _e in \"\$1\" \${2+\"\$2\"}; do#"
+  "RV-L5 pids.current with leading zeros read as octal|s#_ph=\$(( _pm - \$(_hc_norm \"\$_pc\") ))#_ph=\$(( _pm - _pc ))#"
   # review r2 F-E: the plain assignment form lets a caller's set -e eat the documented 1
   "F-E set -e eats the over-commit 1|s#_drc=0; _d=\$(hc_derive_jobs \(.*\)) || _drc=\$?#_d=\$(hc_derive_jobs \1); _drc=\$?#"
 )

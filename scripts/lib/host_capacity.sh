@@ -101,7 +101,7 @@ hc_cg_walk() (
   [ -n "$_root" ] && [ -d "$_root" ] || return 2
   case $_rel in /*|'') ;; *) return 2 ;; esac
   case $_sel in all|memory|cpu|pids) ;; *) return 2 ;; esac
-  _d="$_root$_rel"; _lim=max; _free=max; _cpu=max; _pids=max
+  _d="$_root${_rel%/}"; _lim=max; _free=max; _cpu=max; _pids=max   # `/` is the root itself (read once, review r4)
   while :; do
     if [ -d "$_d" ]; then
       case $_sel in all|memory)

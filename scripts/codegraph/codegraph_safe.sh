@@ -516,7 +516,10 @@ preflight() {
             pf="${pb%% *}"; pl="${pb#* }"; minp="${pl#* }"; pl="${pl%% *}"
             echo "cgroup_pids_free=$pf"; echo "cgroup_pids_limit=$pl"; echo "min_pids_headroom=$minp"
             [ "$pf" -ge "$minp" ] || { echo "PREFLIGHT FAIL threads: cgroup pids headroom $pf < $minp (pids.max $pl) — §12.12"; ok=1; } ;;
-        *) echo "cgroup_pids_free=unreadable"; echo "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)"; ok=1 ;;
+        *) case ",$pids," in
+               *:0,*) echo "cgroup_pids_free=0"; echo "PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain (no process may be created) — §12.12" ;;   # a real limit, not an unreadable budget (review r4 nit)
+               *) echo "cgroup_pids_free=unreadable"; echo "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)" ;;
+           esac; ok=1 ;;
     esac
     # Host-adaptive V8 heap budget (2026-09-25, BOB-XXX; ceiling corrected
     # 2026-09-25, operator mandate — "do not set caps for codegraph and lumen,

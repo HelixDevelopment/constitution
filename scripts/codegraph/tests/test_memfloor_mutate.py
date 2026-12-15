@@ -3,10 +3,10 @@
 # test_memfloor_mutate.py — mutant table for the consumer-data MemAvailable floor (resolve_mem_floor / preflight)
 # ============================================================================
 # Purpose      Single-edit (or, where noted, coordinated multi-edit) mutants of codegraph_safe.sh, each of which MUST turn the
-#              named unit case(s) of test_unit_safe.sh (U47-U80) RED (paired §1.1 mutation: a test that cannot fail is
+#              named unit case(s) of test_unit_safe.sh (U47-U81) RED (paired §1.1 mutation: a test that cannot fail is
 #              decoration). MF* = author mutants; R01-R15 = the independent reviewer's mutants (WF26 review of 2026-10-08)
 #              re-expressed against the round-2 code (same semantic edit; anchors re-mapped because resolve_mem_floor was
-#              rewritten); R16-R24 = round-2 additions for the S1-S10 classes; R26-R29 = the round-2 re-review's surviving mutants V02/V04/V15/V16 (T-A..T-C); R30-R35 = round-2.1 review WF31 (S-1 symlink size, db_bytes symlink, T-1 echo sanitiser on an existing file, T-2 TAB indentation, T-3 64 KiB boundary); H01-H21 = the dynamic-limits rounds (H16-H21 = review r3 CM2/CM4/CM5/R3-A/R3-G and the r4 core-count fail-closed). NC = NEGATIVE CONTROL: an identity edit that
+#              rewritten); R16-R24 = round-2 additions for the S1-S10 classes; R26-R29 = the round-2 re-review's surviving mutants V02/V04/V15/V16 (T-A..T-C); R30-R35 = round-2.1 review WF31 (S-1 symlink size, db_bytes symlink, T-1 echo sanitiser on an existing file, T-2 TAB indentation, T-3 64 KiB boundary); H01-H24 = the dynamic-limits rounds (H16-H21 = review r3 CM2/CM4/CM5/R3-A/R3-G and the r4 core-count fail-closed; H22-H23 = review r4 RV-P2/RV-P4, H23 edits the copied ../lib/host_capacity.sh, H24 = the r4 nit: a pids.max of 0 is a real limit, not an unreadable budget). NC = NEGATIVE CONTROL: an identity edit that
 #              MUST leave every case green (proves the harness can tell a surviving edit from a killed one).
 # Usage        test_memfloor_mutate.py --list                  (id<TAB>red-cases<TAB>what)
 #              test_memfloor_mutate.py --apply <id> <copy-dir> (edits the copy in place)
@@ -14,7 +14,7 @@
 # Outputs      exit 0 applied (every anchor found EXACTLY once) / 1 anchor missing or ambiguous / 2 usage
 # Side effects edits files under <copy-dir> only
 # Dependencies python3 (stdlib)
-# Cross-refs   test_unit_safe.sh U47-U80, ../codegraph_safe.sh, test_memfloor_mutations.sh
+# Cross-refs   test_unit_safe.sh U47-U81, ../codegraph_safe.sh, test_memfloor_mutations.sh
 # ============================================================================
 import os
 import sys
@@ -81,11 +81,17 @@ M = [
     ("H14", [('[ "$rh" -gt "$minh" ] && minh="$rh"', 'minh="$rh"')], "U77", "review r2 P-1: CG_SAFE_MIN_THREAD_HEADROOM replaces the derived reserve again (0 switches the check off)"),
     ("H15", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="max"')], "U76,U78", "review r2 F-A: the preflight does not read the cgroup pids chain at all"),
     ("H16", [('[ "$pf" -ge "$minp" ] || {', '[ "$pf" -gt "$minp" ] || {')], "U78", "review r3 CM2: headroom exactly equal to the reserve refused"),
-    ("H17", [('*) echo "cgroup_pids_free=unreadable"; echo "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)"; ok=1 ;;', '*) ;;')], "U76", "review r3 CM4: an unreadable cgroup pids budget passes silently"),
+    ("H17", [('           esac; ok=1 ;;', '           esac ;;')], "U76", "review r3 CM4: an unreadable cgroup pids budget passes silently"),
     ("H18", [('hc_derive_pids_binding "$cores" "$pids" "$rh"', 'hc_derive_pids_binding "$cores" "$pids"')], "U78,U79", "review r3 CM5: CG_SAFE_MIN_THREAD_HEADROOM no longer raises the pids reserve"),
     ("H19", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="$(hc_measure_pids_headroom)" || pids=""; pids="${pids%%,*}"')], "U78", "review r3 R3-A: the preflight checks only the deepest limited pids level (an ancestor with too little slack is hidden)"),
     ("H20", [('echo "PREFLIGHT FAIL threads: core count unreadable (nproc or cgroup cpu.max of the chain)"; ok=1; cores=1 ;; esac', 'cores=1 ;; esac')], "U80", "review r4: an unreadable core count silently becomes 1 core again"),
     ("H21", [('if [ "${#rv}" -gt 18 ]; then', 'if false; then')], "U79", "review r3 R3-G: an over-long CG_SAFE_MIN_THREAD_HEADROOM reaches shell arithmetic"),
+    # review r4 F-A: the reviewer's RV-P2 (the preflight drops the outermost of 3+ pids levels) and RV-P4 (the capacity
+    # library's walk stops at the middle `max` level of the live chain; a third tuple element "lib" edits the COPY of
+    # ../lib/host_capacity.sh that the copied tooling sources)
+    ("H24", [('               *:0,*) echo "cgroup_pids_free=0";', '               *:0,*x) echo "cgroup_pids_free=0";')], "U81", "review r4 nit: a pids.max of 0 is reported as an unreadable budget again"),
+    ("H22", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="$(hc_measure_pids_headroom)" || pids=""; case $pids in *,*,*) pids="${pids%,*}" ;; esac')], "U81", "review r4 RV-P2: the preflight drops the outermost of three or more limited pids levels"),
+    ("H23", [('        if [ "$_pm" != max ]; then', '        [ "$_pm" = max ] && break; if [ "$_pm" != max ]; then', "lib")], "U81", "review r4 RV-P4: the capacity library's walk stops at the first unlimited (middle) pids level"),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 
@@ -98,19 +104,30 @@ def main(argv):
         for mid, edits, _red, _what in M:
             if mid != argv[2]:
                 continue
-            path = os.path.join(argv[3], SAFE)
-            with open(path, encoding="utf-8") as _fh:
-                text = _fh.read()
-            for anchor, repl in edits:
+            # an edit is (anchor, replacement) on codegraph_safe.sh, or (anchor, replacement, "lib") on the COPY of
+            # ../lib/host_capacity.sh next to the copied tooling dir (test_memfloor_mutations.sh make_copy puts it there)
+            targets = {"safe": os.path.join(argv[3], SAFE),
+                       "lib": os.path.join(os.path.dirname(os.path.abspath(argv[3])), "lib", "host_capacity.sh")}
+            texts = {}
+            for edit in edits:
+                anchor, repl = edit[0], edit[1]
+                tgt = edit[2] if len(edit) > 2 else "safe"
+                if tgt not in targets:
+                    sys.stderr.write(f"unknown edit target {tgt!r}\n")
+                    return 2
+                if tgt not in texts:
+                    with open(targets[tgt], encoding="utf-8") as _fh:
+                        texts[tgt] = _fh.read()
                 anchor = anchor.replace("\\n", "\n")
                 repl = repl.replace("\\n", "\n")
-                n = text.count(anchor)
+                n = texts[tgt].count(anchor)
                 if n != 1:
-                    sys.stderr.write(f"anchor occurs {n:d}x in {SAFE}: {anchor[:90]!r}\n")
+                    sys.stderr.write(f"anchor occurs {n:d}x in {os.path.basename(targets[tgt])}: {anchor[:90]!r}\n")
                     return 1
-                text = text.replace(anchor, repl, 1)
-            with open(path, "w", encoding="utf-8") as _fh:
-                _fh.write(text)
+                texts[tgt] = texts[tgt].replace(anchor, repl, 1)
+            for tgt, text in texts.items():
+                with open(targets[tgt], "w", encoding="utf-8") as _fh:
+                    _fh.write(text)
             return 0
         sys.stderr.write(f"unknown mutant {argv[2]}\n")
         return 2

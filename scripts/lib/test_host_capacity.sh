@@ -240,6 +240,41 @@ eq "cgroup walk: memory.max below memory.high on one level binds" "$(hc_cg_walk 
 printf 'garbage\n' > "$cg/app.slice/memory.high"; hc_cg_walk "$cg" /app.slice/s.scope >/dev/null 2>&1
 eq "cgroup walk: malformed limit file -> exit 2 (never guessed)" "$?" 2
 hc_cg_walk /nonexistent/cg /x >/dev/null 2>&1; eq "cgroup walk: no root -> exit 2" "$?" 2
+# review r4 F-A: the LIVE chain shape, three limited levels with unlimited levels between them (measured 2026-12-15:
+# scope 6000 -> app.slice 16384 -> user@1000.service max -> user-1000.slice 40000 -> user.slice max). The walk must pass
+# THROUGH every unlimited level (RV-L1: a walk that stops at the first `max` level drops user-1000.slice), report all
+# three pids levels deepest first, and the binding must read all three (RV-L2: two levels only would bind the scope).
+# Memory and cpu get the same shape (an unlimited level between two limited ones) so a walk that stops early on any
+# controller is caught. 16 cores: reserves 1024 / 1024 / 2000, slack 3976 / 12976 / 100 -> the OUTERMOST level binds.
+L5=/user.slice/user-1000.slice/user@1000.service/app.slice/x.scope
+mkdir -p "$cg$L5"
+lvl() { # lvl <rel> <pids.max> <pids.current> <memory.max-bytes|max> <cpu.max quota|max>
+  printf '%s\n' "$2" > "$cg$1/pids.max"; printf '%s\n' "$3" > "$cg$1/pids.current"
+  printf '%s\n' "$4" > "$cg$1/memory.max"; printf 'max\n' > "$cg$1/memory.high"; printf '0\n' > "$cg$1/memory.current"
+  printf '%s 100000\n' "$5" > "$cg$1/cpu.max"
+}
+lvl "$L5" 6000 1000 max max   # host-limit: test-fixture live-shape pids/memory/cpu fixture values
+lvl /user.slice/user-1000.slice/user@1000.service/app.slice 16384 2384 $((8*GIB_KB*1024)) 800000   # host-limit: test-fixture live-shape level values
+lvl /user.slice/user-1000.slice/user@1000.service max 2570 max max   # host-limit: test-fixture live-shape unlimited middle level
+lvl /user.slice/user-1000.slice 40000 37900 $((4*GIB_KB*1024)) 300000   # host-limit: test-fixture live-shape outermost limited level
+lvl /user.slice max 2596 max max   # host-limit: test-fixture live-shape unlimited top level
+eq "F-A live shape: walk passes every unlimited level (pids, memory, cpu)" "$(hc_cg_walk "$cg" "$L5")" "$((4*GIB_KB)) $((4*GIB_KB)) 3 5000:6000,14000:16384,2100:40000"
+eq "F-A live shape: pids selector lists all three limited levels" "$(hc_cg_walk "$cg" "$L5" pids)" "- - - 5000:6000,14000:16384,2100:40000"
+eq "F-A live shape: binding over three levels, the outermost binds (RV-L2)" "$(hc_derive_pids_binding 16 5000:6000,14000:16384,2100:40000)" "2100 40000 2000"
+eq "F-A live shape: binding over the walk" "$(hc_derive_pids_binding 16 "$(hc_cg_walk "$cg" "$L5" pids | cut -d' ' -f4)")" "2100 40000 2000"
+eq "F-A live shape: jobs bounded by the outermost level ((2100 - 2000) / 100 = 1)" "$(hc_derive_jobs 16 $((200*GIB_KB)) $((251*GIB_KB)) 1 unlimited 0 100 "$(hc_cg_walk "$cg" "$L5" pids | cut -d' ' -f4)")" 1
+printf '38000\n' > "$cg/user.slice/user-1000.slice/pids.current"   # 2000 free = its reserve: still 0 jobs of 100 -> exit 3
+hc_derive_jobs 16 $((200*GIB_KB)) $((251*GIB_KB)) 1 unlimited 0 100 "$(hc_cg_walk "$cg" "$L5" pids | cut -d' ' -f4)" >/dev/null; eq "F-A live shape: outermost at its reserve -> over-commit exit 3" "$?" 3
+printf '37900\n' > "$cg/user.slice/user-1000.slice/pids.current"
+# RV-L5: pids.current with a leading zero is decimal (01000 read as octal would be 512, free 5488)
+printf '01000\n' > "$cg$L5/pids.current"
+eq "F-A pids.current with a leading zero is decimal (RV-L5)" "$(hc_cg_walk "$cg" "$L5" pids | cut -d' ' -f4)" "5000:6000,14000:16384,2100:40000"
+printf '1000\n' > "$cg$L5/pids.current"
+# review r4 nit: a process in the root cgroup (relative path `/`) reads the root ONCE (it used to be listed twice)
+rt="$(mktemp -d)"; [ -n "$rt" ] && [ -d "$rt" ] || { echo "FAIL: no sandbox"; exit 1; }
+printf '100\n' > "$rt/pids.max"; printf '10\n' > "$rt/pids.current"   # host-limit: test-fixture root-level pids values
+eq "cgroup walk: relative path / reads the root once" "$(hc_cg_walk "$rt" / pids)" "- - - 90:100"
+rm -rf "${rt:?}"
 
 # control needle: the live measurements see a real host (positive) and are plausible
 lc=$(hc_measure_cores); ge "live cores" "${lc:-0}" 1
@@ -248,6 +283,19 @@ la=$(hc_measure_mem_avail_kb); le "live avail <= total" "${la:-999999999999}" "$
 ll=$(hc_measure_nproc_limit); [ -n "$ll" ] && ok || bad "live nproc limit unreadable"
 lu=$(hc_measure_threads_used); ge "live threads >= 1" "${lu:-0}" 1
 lp=$(hc_measure_pids_headroom); case "$lp" in max|[0-9]*:[0-9]*) ok ;; *) bad "live pids levels '$lp'" ;; esac
+# F-A live oracle: count the limited pids levels of THIS process's chain with a plain loop (independent of the walk) and
+# require the walk to list exactly that many (RV-L1 measured: a walk that stops at the first `max` level drops
+# user-1000.slice on the live host). No cgroup v2 / no pids controller: both sides are `max` / 0.
+lrel=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null | head -n 1); nlim=0
+if [ -n "$lrel" ] && [ -d /sys/fs/cgroup ]; then
+  ld="/sys/fs/cgroup$lrel"
+  while :; do
+    if [ -r "$ld/pids.max" ] && [ "$(cat "$ld/pids.max")" != max ]; then nlim=$((nlim+1)); fi
+    [ "$ld" = /sys/fs/cgroup ] && break; ld=${ld%/*}; [ -n "$ld" ] || break
+  done
+fi
+if [ "$lp" = max ]; then nwalk=0; else nwalk=$(printf '%s\n' "$lp" | tr ',' '\n' | grep -c ':'); fi
+eq "live: the walk lists every limited pids level of the chain ($nlim by direct read)" "$nwalk" "$nlim"
 lb=$(hc_derive_pids_binding "${lc:-1}" "${lp:-x}"); case "$lb" in max|[0-9]*" "[0-9]*" "[0-9]*) ok ;; *) bad "live pids binding '$lb'" ;; esac
 lj=$(hc_jobs $GIB_KB); ge "live jobs >= 1" "$lj" 1; le "live jobs <= cores" "$lj" "${lc:-0}"
 lto=$(hc_timeout 10); ge "live scaled timeout >= base" "$lto" 10

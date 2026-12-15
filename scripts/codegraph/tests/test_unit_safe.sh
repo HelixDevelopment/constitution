@@ -1186,6 +1186,36 @@ if t_want U80; then setup u80; rich_setup
         && [ "$(pf_val mem_avail_kb)" = $((60 * GK)) ] && ! has_txt 'PREFLIGHT PASS' && no_shell_noise
     t_check U80 "a malformed cgroup cpu.max is a threads FAIL (core count unreadable), not a 1-core fallback; memory is still measured" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'core|thread|mem_avail|FAIL' | tr '\n' ' ')"
 fi
+# U81 (review r4 F-A): the LIVE chain shape — three limited pids levels with an unlimited level between them (measured
+# 2026-12-15: scope 6000 -> app.slice 16384 -> user@1000.service max -> user-1000.slice 40000 -> user.slice max). 1 core:
+# reserves 1024 / 1024 / 2000. The outermost limited level binds: 1900 free of 40000 is FAIL threads (exit 6) even though
+# the scope (5000 free) and app.slice (14000 free) are far from their limits; 2100 free PASSES. Kills RV-P2 (the preflight
+# drops the outermost of 3+ levels) and RV-P4 (the capacity library's walk stops at the middle `max` level).
+u81_cg() {   # u81_cg <user-1000.slice pids.current>
+    local d="$W/cg5" r=/user.slice/user-1000.slice/user@1000.service/app.slice/s.scope
+    mkdir -p "$d$r"; printf '0::%s\n' "$r" > "$W/proccg5"
+    printf '6000\n' > "$d$r/pids.max"; printf '1000\n' > "$d$r/pids.current"   # host-limit: test-fixture live-shape scope
+    printf '16384\n' > "$d${r%/*}/pids.max"; printf '2384\n' > "$d${r%/*}/pids.current"   # host-limit: test-fixture live-shape app.slice
+    printf 'max\n' > "$d/user.slice/user-1000.slice/user@1000.service/pids.max"; printf '2570\n' > "$d/user.slice/user-1000.slice/user@1000.service/pids.current"
+    printf '40000\n' > "$d/user.slice/user-1000.slice/pids.max"; printf '%s\n' "$1" > "$d/user.slice/user-1000.slice/pids.current"   # host-limit: test-fixture live-shape outermost limited level
+    printf 'max\n' > "$d/user.slice/pids.max"; printf '2596\n' > "$d/user.slice/pids.current"
+}
+if t_want U81; then setup u81; rich_setup
+    u81_cg 38100   # host-limit: test-fixture 1900 free below the 2000 reserve of pids.max 40000
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg5" CG_FAKE_CGROOT="$W/cg5" taskset -c 0
+    r1=1; [ "$(pf_val cgroup_pids_free)" = 1900 ] && [ "$(pf_val cgroup_pids_limit)" = 40000 ] && [ "$(pf_val min_pids_headroom)" = 2000 ] \
+        && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1900 < 2000 (pids.max 40000) — §12.12" && [ "$RC" -eq 6 ] && r1=0
+    o1="$OUT"; u81_cg 37900   # host-limit: test-fixture 2100 free above the 2000 reserve
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg5" CG_FAKE_CGROOT="$W/cg5" taskset -c 0
+    r2=1; [ "$(pf_val cgroup_pids_free)" = 2100 ] && [ "$(pf_val cgroup_pids_limit)" = 40000 ] && ! has_txt 'PREFLIGHT FAIL' && [ "$RC" -eq 0 ] && r2=0
+    # review r4 nit: pids.max 0 on a level is a real limit (nothing may fork there), not an unreadable budget
+    o2="$OUT"; printf '0\n' > "$W/cg5/user.slice/user-1000.slice/user@1000.service/app.slice/pids.max"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg5" CG_FAKE_CGROOT="$W/cg5" taskset -c 0
+    r3=1; [ "$RC" -eq 6 ] && has_line "PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain (no process may be created) — §12.12" \
+        && ! has_txt 'cgroup pids budget unreadable' && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U81 "live chain shape (3 limited pids levels, an unlimited level in the middle): the outermost level binds - 1900 free of 40000 (reserve 2000) is FAIL threads exit 6, 2100 free PASSES; a pids.max of 0 is its own FAIL, not 'unreadable'" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'pids|thread|FAIL' | tr '\n' ' ')"
+fi
 # U77 (review r2 P-1): CG_SAFE_MIN_THREAD_HEADROOM may only RAISE the derived thread reserve, never lower it (scarcer-only):
 # with ulimit -u 4096 the derived reserve is 1024; env 0 keeps 1024, env 3000 raises it; a non-decimal value is FAIL.
 if t_want U77; then setup u77; rich_setup
