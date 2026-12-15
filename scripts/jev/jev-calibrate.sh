@@ -57,14 +57,17 @@
 #   not_attempted and labeller_unavailable (the status copy carries label_errors, label_error_classes and not_attempted).
 #
 # Exit codes: 0 report produced (promotion is data, not an exit code);
-#             1 nothing to calibrate - ONLY that: no decisions or no calibratable rows (the status record was written), or no
-#               calibratable row of the --question-type asked for (nothing is written);
+#             1 nothing to calibrate - ONLY that: no decisions or no calibratable rows (the status record was written, except
+#               under --dry-run, which writes nothing), or no calibratable row of the --question-type asked for (nothing is written);
 #             2 usage error, a refused knob or a required tool is missing (cannot determine); nothing is written;
 #             3 internal error: a labelling call's result record is missing or unreadable, a file could not be written, or ANY
 #               other failing step (round 5, F1: an EXIT trap maps every exit this script did not choose to 3, so a failing
-#               mkdir/cp/redirection can never read as rc 1); thresholds and status are left exactly as they were;
+#               mkdir/cp/redirection can never read as rc 1); thresholds and status are left exactly as they were, except
+#               when a rename fails after another one succeeded (COMMIT INCOMPLETE, see residual risk 5);
 #            75 another calibration run holds the run lock (nothing read, labelled or written);
-#       130/143 interrupted (SIGINT/SIGTERM): the calls in flight are reaped, nothing is written.
+#       130/143 interrupted (SIGINT/SIGTERM): the calls in flight are reaped, nothing is written; a signal that arrives while the
+#               commit renames run waits for the last rename, so the whole set is written and the run then exits 130/143 and
+#               says "the commit was completed first" (round 6, F-F).
 #
 # Usage: jev-calibrate.sh [--now] [--sample N] [--question-type T] [--alias A] [--dry-run]
 # Env (names only):
@@ -107,26 +110,42 @@
 #        before any call: no call could ever start). The budget is NOT checked against the INSTALLED unit's TimeoutStartSec (an
 #        installed unit can differ from the template, and refusing on the template's value would be a false refusal): an operator
 #        who raises the budget must keep budget + 120 s inside TimeoutStartSec, or systemd stops the run first.
-#   OUTPUT CAPS (round 5, F5; named constants, not knobs): a call's reply passes through a FIFO into dd, which keeps at most
-#        OUT_CAP (2 MiB) and then stops reading, so a labeller that floods stdout gets SIGPIPE (class cmd_failed) instead of filling
-#        the disk; the parser reads at most READ_CAP (1 MiB) of it (a label after that is unparseable). Needs GNU dd (count_bytes).
+#   OUTPUT CAPS (round 5, F5; round 6, F-A; named constants, not knobs): a call's reply passes through a FIFO into a small python3
+#        reader (os.read/os.write) that keeps at most OUT_CAP (2 MiB, counted in BYTES whatever the read sizes) and then stops
+#        reading, so a labeller that keeps writing gets SIGPIPE or EPIPE instead of filling the disk: usually class cmd_failed (it
+#        exits non-zero), unparseable when it exits 0 anyway; the parser reads at most READ_CAP (1 MiB) of what was kept (a label
+#        after that is unparseable). The reader writes each chunk through at once, so a reader stopped by the drain keeps what it
+#        had read. No coreutils flavour is involved: GNU dd iflag=count_bytes counts READS on a pipe (round 5, F-A) and dd
+#        iflag=fullblock or a stdio-buffered head can hold bytes back and lose them when stopped. Before the first call the same
+#        reader is PROBED by behaviour (4 single-byte writes, each awaited, then 6 bytes at once, cap 6: exactly 6 bytes kept and the
+#        reader stops); a reader that fails the probe is refused (rc 2) before any call (§11.4.201(11)).
 #   RESIDUAL RISKS (round 5, F8; stated, not hidden): (1) a labeller child that calls setsid itself leaves the call's process
 #        group and so escapes the group reap (it can outlive the run; it never holds the run lock, 9>&-; if it holds the reply
 #        FIFO open, the reader gets a short drain window of DRAIN_TICKS x 0.05 s after the call returns and is then stopped, so
-#        reply bytes written after that window are lost and the call counts as unparseable or cmd_failed); (2) a SIGTERM that lands after a call was started but before its
-#        leader wrote its group id cannot reap that call (it then runs to its own timeout); (3) on SIGINT/SIGTERM the per-call
-#        worker subshells are not signalled: each ends on its own once its reaped call returns (bounded by the call's wall bound);
+#        reply bytes written after that window are lost and the call counts as unparseable or cmd_failed); (2) on exit (INT, TERM or
+#        any other way out) the EXIT trap first marks the scratch dir stopped, so a worker that had not yet created its call starts
+#        nothing, then reaps every call whose group file exists, waits for the workers (at most EXIT_WAIT_TICKS x 0.05 s = 5 s,
+#        reaping again on every tick) and only then removes the scratch dir (round 6, F-G); a worker still running after that bound is killed by
+#        its own pid, and a call it had started but whose leader had not yet written its group id is then not reaped (it runs to
+#        its own timeout); (3) cleanup in the EXIT trap ignores INT/TERM, so a second signal cannot cut it short (bounded as above);
 #        (4) a group id is read from a file the call's leader wrote, so PID reuse between that write and the reap could name an
-#        unrelated group of this user (the reap runs right after the call returns, and dd is never signalled by pid at all);
-#        (5) the commit renames several files in turn: a rename failing between two renames (the directory made read-only in that
-#        instant) leaves them disagreeing, said loudly (COMMIT INCOMPLETE, rc 3); (6) the own-process-group check needs
-#        /proc/<pid>/stat or ps: when neither answers the run REFUSES (rc 2) rather than reap without knowing its own group.
+#        unrelated group of this user (the reap runs right after the call returns; the reader is never signalled by group);
+#        (5) the commit renames several files in turn; INT/TERM arriving during the renames are deferred until the last rename ends
+#        and each mv runs with INT/TERM ignored (round 6, F-F), so such a signal no longer stops the set part way (the run lands
+#        the set, then exits 130/143); a rename that FAILS between two renames (the directory made read-only in that instant, a
+#        SIGKILL of the mv, or a signal sent to the whole group in the instant between forking an mv and that mv ignoring it)
+#        still leaves them disagreeing, said loudly (COMMIT INCOMPLETE, rc 3, naming a signal that arrived); SIGKILL of the
+#        calibrator itself during the renames cannot be handled at all; (6) the own-process-group check needs /proc/<pid>/stat or ps: when neither answers the run REFUSES
+#        (rc 2) rather than reap without knowing its own group.
 #   Label errors are a CLOSED set {timeout, cmd_failed, unparseable, invalid_label}, reported per type and NEVER counted as
 #   agreement or as disagreement; rows the budget or fail-fast left unlabelled are not_attempted, not errors.
 #   JEV_CALIBRATE_FLOOR (default 0.90), JEV_CALIBRATE_MIN_SAMPLE (default 30)
 #   JEV_CALIBRATE_INTERVAL_S (default 86400), JEV_CALIBRATE_TRIGGER_N (default 200) — recorded in the status file
 #   JEV_NOW_EPOCH, JEV_MEMINFO_FILE, JEV_NPROC_LIMIT, JEV_NPROC_USED (test seams, honoured ONLY with JEV_TEST=1: they feed the
 #        host-safety bound, so production never reads them)
+#   JEV_SELF_STAT_FILE, JEV_SELF_PGID_REPORT, JEV_TEST_CAP_READER (round 6 test seams, ONLY with JEV_TEST=1): the file read in place
+#        of /proc/<pid>/stat for the own-process-group check, a stderr line naming the group that check accepted, and a bash
+#        command run in place of the capped reader (args: cap, fifo, output) so the reader probe can be shown bad readers
 
 set -euo pipefail
 
@@ -138,12 +157,30 @@ set -euo pipefail
 # still in flight, removes the scratch dir and removes any staged, not yet committed file. Subshells (command substitutions, the
 # per-call workers) do not run this trap (bash resets it there): a failure inside one reaches the main shell as a failing
 # command or a missing result record and ends here.
-_JEV_XIT=0; _JEV_STAGED=(); TMPD=""; MY_PGID=""
+# Round 6 (F-G): a worker forked just before the run was stopped must never create its call after the scratch dir is gone (it used
+# to recreate it with mkdir -p and start a labeller nobody reaps). The trap therefore marks the dir stopped FIRST (a worker checks
+# the mark, and that its call dir's parent still exists, before it creates anything), then reaps and waits for the workers, reaping
+# again on every tick (a call started in the race window is reaped as soon as its leader wrote its group file), for at most
+# EXIT_WAIT_TICKS x 0.05 s (5 s); a worker still running then is killed by its own pid (one process, never a group). Only then is
+# the scratch dir removed. INT/TERM are ignored while this cleanup runs, so a second signal cannot cut it short.
+_JEV_XIT=0; _JEV_STAGED=(); TMPD=""; MY_PGID=""; EXIT_WAIT_TICKS=100
 xit() { _JEV_XIT=1; exit "$1"; }
 _jev_on_exit() {
-  local rc=$? f
+  local rc=$? f k=0
   set +e
-  if [ -n "$TMPD" ]; then declare -F reap_inflight >/dev/null && reap_inflight; rm -rf -- "${TMPD:?}"; fi
+  trap '' INT TERM
+  if [ -n "$TMPD" ]; then
+    : > "$TMPD/stop" 2>/dev/null
+    while :; do
+      declare -F reap_inflight >/dev/null && reap_inflight; [ -n "$(jobs -rp)" ] || break
+      if [ "$k" -ge "$EXIT_WAIT_TICKS" ]; then   # bound reached: the workers still running are killed by pid, then reaped once more
+        for f in $(jobs -rp); do [[ "$f" =~ ^[1-9][0-9]*$ ]] && [ "$f" -gt 1 ] && kill -KILL "$f" 2>/dev/null; done
+        [ "$k" -lt $((EXIT_WAIT_TICKS + 20)) ] || break
+      fi
+      sleep 0.05; k=$((k + 1))
+    done
+    rm -rf -- "${TMPD:?}"
+  fi
   for f in ${_JEV_STAGED[@]+"${_JEV_STAGED[@]}"}; do rm -f -- "$f"; done
   if [ "$rc" -ne 0 ] && [ "$_JEV_XIT" != 1 ]; then
     # lib_decide.sh refuses a relative JEV_HOME with its own exit 2 while it is being sourced: a usage error, kept as 2
@@ -218,22 +255,24 @@ command -v jq >/dev/null 2>&1 || { echo "jev-calibrate: jq is required (JSON par
 # descendant cannot keep it.
 command -v flock >/dev/null 2>&1 || { echo "jev-calibrate: flock (util-linux) is required for the run lock; cannot determine (rc 2)" >&2; xit 2; }
 command -v setsid >/dev/null 2>&1 || { echo "jev-calibrate: setsid (util-linux) is required to bound each labelling call; cannot determine (rc 2)" >&2; xit 2; }
-# round 5, F5: a call's reply is capped at write time (FIFO -> dd count_bytes), so these are required too
-for _t in timeout dd mkfifo; do
-  command -v "$_t" >/dev/null 2>&1 || { echo "jev-calibrate: $_t (coreutils) is required to bound each labelling call; cannot determine (rc 2)" >&2; xit 2; }
+# round 5, F5: a call's reply is capped at write time (FIFO -> a byte-counting python3 reader; round 6, F-A), so these are required
+for _t in timeout mkfifo python3; do
+  command -v "$_t" >/dev/null 2>&1 || { echo "jev-calibrate: $_t is required to bound each labelling call; cannot determine (rc 2)" >&2; xit 2; }
 done
-dd if=/dev/null of=/dev/null bs=1 iflag=count_bytes count=1 status=none 2>/dev/null \
-  || { echo "jev-calibrate: dd must accept iflag=count_bytes (GNU coreutils) to cap a labeller's reply; cannot determine (rc 2)" >&2; xit 2; }
 # This run's own process group (round 5, F8: fail CLOSED). reap_group must never signal it, so when it cannot be read the run
 # refuses before any call (rc 2) instead of reaping without knowing it. /proc/<pid>/stat first (field 5 = pgrp; the command
-# name in field 2 may hold spaces, so everything up to the LAST ") " is cut), ps as the fallback.
-MY_PGID=""
-if _st="$(cat "/proc/$$/stat" 2>/dev/null)"; then _st="${_st##*) }"; read -r _ _ MY_PGID _ <<<"$_st" || MY_PGID=""; fi
+# name in field 2 may hold spaces and ") ", so everything up to the LAST ") " is cut), ps as the fallback. Round 6 (F-C): under
+# JEV_TEST=1 only, JEV_SELF_STAT_FILE replaces the stat path (a test can feed garbage or a crafted line; ps is shadowed on PATH)
+# and JEV_SELF_PGID_REPORT=1 prints the accepted group on stderr, so the derivation and the refusal are tested, not assumed.
+MY_PGID=""; _self_stat="/proc/$$/stat"
+if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_SELF_STAT_FILE+x}" ]; then _self_stat="$JEV_SELF_STAT_FILE"; fi
+if _st="$(cat "$_self_stat" 2>/dev/null)"; then _st="${_st##*) }"; read -r _ _ MY_PGID _ <<<"$_st" || MY_PGID=""; fi
 [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || MY_PGID="$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ' || true)"
 if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || [ "$MY_PGID" -le 1 ]; then
-  echo "jev-calibrate: cannot read this run's own process group (/proc/$$/stat and ps both failed, got '$MY_PGID'); refusing before any call (rc 2)" >&2
+  echo "jev-calibrate: cannot read this run's own process group ($_self_stat and ps both failed, got '$MY_PGID'); refusing before any call (rc 2)" >&2
   xit 2
 fi
+if [ "${JEV_TEST:-}" = 1 ] && [ "${JEV_SELF_PGID_REPORT:-}" = 1 ]; then echo "jev-calibrate: test: own process group $MY_PGID" >&2; fi
 # reap_group <pgid-file> <grace-s> — one labelling call runs in its OWN session/process group (setsid); its leader writes its pid
 # (= the group id) to <pgid-file>. After the call returns, every process still in that group (a stray the labeller left behind,
 # possibly holding a descriptor) gets TERM, then KILL once <grace-s> has passed (grace 0 = KILL at once, used after a timeout: the
@@ -291,10 +330,15 @@ _stage_tmp() { # _stage_tmp <real-dest> -> prints a new temp file in the destina
   t="$(mktemp "$dir/.jev-stage.XXXXXX" 2>/dev/null)" || { echo "jev-calibrate: cannot stage $1: $dir is not a writable directory" >&2; return 1; }
   printf '%s' "$t"
 }
+# round 6 (F-H): a destination that is a directory is refused when it is staged (nothing is renamed yet), and the rename itself
+# uses mv -T, so a directory that appears there between staging and the commit makes the rename FAIL (COMMIT INCOMPLETE) instead
+# of moving the staged file INTO it (plain mv -f does that and returns 0: the files would silently not land).
+_stage_not_dir() { [ ! -d "$1" ] || { echo "jev-calibrate: cannot stage $1: it is a directory, not a file" >&2; return 1; }; }
 stage_put() { # stage_put <dest> <mode|keep> — content on stdin; keep = the existing file's mode (a new file gets 0600)
   local real tmp mode="$2"
   real="$(jev_real_target "$1")"
   if _stage_seen "$real"; then cat >/dev/null; return 0; fi   # two names, one real file (config dir = evidence dir): once
+  _stage_not_dir "$real" || { cat >/dev/null; return 1; }
   tmp="$(_stage_tmp "$real")" || return 1
   _JEV_STAGED+=("$tmp")
   cat > "$tmp" || { echo "jev-calibrate: cannot write the staged copy of $real" >&2; return 1; }
@@ -306,21 +350,31 @@ stage_copy() { # stage_copy <src> <dest> — a copy of <src> (mode and times kep
   local real tmp
   real="$(jev_real_target "$2")"
   if _stage_seen "$real"; then return 0; fi
+  _stage_not_dir "$real" || return 1
   tmp="$(_stage_tmp "$real")" || return 1
   _JEV_STAGED+=("$tmp")
   cp -p -- "$1" "$tmp" 2>/dev/null || { echo "jev-calibrate: cannot copy $1 to keep it as $real" >&2; return 1; }
   _STAGE_DEST+=("$real"); _STAGE_TMP+=("$tmp")
 }
-commit_staged() { # renames every staged file into place, in staging order
-  local i done_list=""
+# commit_staged — renames every staged file into place, in staging order. Round 6 (F-F): INT and TERM are DEFERRED while the
+# renames run (the handler only records the signal), and each mv runs with INT and TERM ignored (a signal sent to the whole
+# process group would otherwise stop an mv in the middle of the set). The set therefore lands whole; the deferred signal is acted
+# on right after (exit 130 / 143, with a message that the commit completed first). A rename that FAILS still stops the set
+# (COMMIT INCOMPLETE, exit 3); SIGKILL cannot be deferred by any process (residual risk 5).
+commit_staged() {
+  local i done_list="" _jev_sig=""
+  trap '_jev_sig=${_jev_sig:-130}' INT; trap '_jev_sig=${_jev_sig:-143}' TERM
   for i in ${_STAGE_TMP[@]+"${!_STAGE_TMP[@]}"}; do
-    if ! mv -f -- "${_STAGE_TMP[$i]}" "${_STAGE_DEST[$i]}" 2>/dev/null; then
-      echo "jev-calibrate: COMMIT INCOMPLETE: could not rename into ${_STAGE_DEST[$i]}; already replaced:${done_list:- nothing}; the files now disagree - re-run once the directory is writable (exit 3)" >&2
+    if ! ( trap '' INT TERM; exec mv -fT -- "${_STAGE_TMP[$i]}" "${_STAGE_DEST[$i]}" ) 2>/dev/null; then
+      trap 'xit 130' INT; trap 'xit 143' TERM
+      echo "jev-calibrate: COMMIT INCOMPLETE: could not rename into ${_STAGE_DEST[$i]}; already replaced:${done_list:- nothing}; the files now disagree - re-run once the directory is writable${_jev_sig:+ (a signal also arrived during the commit)} (exit 3)" >&2
       return 1
     fi
     done_list="$done_list ${_STAGE_DEST[$i]}"
   done
   _JEV_STAGED=(); _STAGE_DEST=(); _STAGE_TMP=()
+  trap 'xit 130' INT; trap 'xit 143' TERM
+  [ -z "$_jev_sig" ] || { echo "jev-calibrate: stopped by a signal during the commit; the commit was completed first (exit $_jev_sig)" >&2; xit "$_jev_sig"; }
 }
 # status_json <result> <total> <cal> <skipped> <per_type-json> <demoted-text> <watermark> — prints the status record
 status_json() {
@@ -551,9 +605,76 @@ prev_promoted() { # prev_promoted <type>
 # such a question, in the validity check AND in the comparison (and so in per_endpoint, which is folded from the same bit).
 # The labeller's stderr is discarded: only the class reaches the records (no value is logged, §11.4.10).
 # OUTPUT CAPS (round 5, F5; named constants, not knobs): the reply is capped where it is WRITTEN. The call writes into a FIFO that
-# dd reads, keeping at most OUT_CAP bytes and then exiting, so a labeller that floods stdout gets SIGPIPE (class cmd_failed) and
-# can never fill the disk; the parser reads at most READ_CAP bytes of what was kept (a label after that is unparseable).
+# a reader drains, keeping at most OUT_CAP BYTES and then exiting, so a labeller that floods stdout gets SIGPIPE or EPIPE (usually
+# class cmd_failed; unparseable if it still exits 0) and can never fill the disk; the parser reads at most READ_CAP bytes of what
+# was kept (a label after that is unparseable). Round 6 (F-A): the reader is CAP_READER below, a python3 loop over os.read and
+# os.write that counts BYTES and writes every chunk through at once. dd was dropped: GNU dd's iflag=count_bytes counts READS on a
+# pipe (a reply sent as many small writes kept only part of the cap, measured), GNU head -c buffers its output in stdio (a reader
+# stopped at the drain bound lost what it had read, measured), and a reader that ACCEPTS a flag can still not do what the flag
+# says; so cap_reader_probe (below) tests the reader's BEHAVIOUR once per run before any call (§11.4.201(11)).
 OUT_CAP=2097152; READ_CAP=1048576; DRAIN_TICKS=20
+CAP_READER_PY='import os,sys
+c=int(sys.argv[1]);i=os.open(sys.argv[2],os.O_RDONLY);o=os.open(sys.argv[3],os.O_WRONLY|os.O_TRUNC)
+while c>0:
+ b=os.read(i,min(c,65536))
+ if not b:break
+ c-=len(b)
+ while b:b=b[os.write(o,b):]'
+CAP_READER=(python3 -I -c "$CAP_READER_PY")
+# JEV_TEST seam (round 6, F-A): a test swaps the reader for a fixture (a read-counting, buffering or uncapped one) to prove that the
+# probe refuses it. The fixture is run as  bash -c "$JEV_TEST_CAP_READER" _ <cap> <fifo> <out>.
+if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_TEST_CAP_READER:-}" ]; then CAP_READER=(bash -c "$JEV_TEST_CAP_READER" _); fi
+# cap_reader_probe — once per run, before the first call: the reader must keep EXACTLY the cap from a reply sent as many small
+# writes, each one read before the next is sent (the case GNU dd count_bytes gets wrong), then a write that crosses the cap, and
+# it must stop by itself at the cap. Any other behaviour refuses the run (rc 2) before a labeller is called. Fork-free waits
+# (read -t on a private FIFO), bounded: 5 s for the reader to start, 2 s per later step.
+cap_reader_probe() {
+  local d="$TMPD/probe" rp="" w="" r="" z="" got="" ch="" k why=""
+  _pr_cleanup() {
+    [ -z "$w" ] || exec {w}>&-; [ -z "$z" ] || exec {z}>&-; [ -z "$r" ] || exec {r}<&-
+    if [[ "$rp" =~ ^[1-9][0-9]*$ ]] && [ "$rp" -gt 1 ] && kill -0 "$rp" 2>/dev/null; then kill -KILL "$rp" 2>/dev/null; fi
+    [ -z "$rp" ] || { wait "$rp"; } 2>/dev/null || true
+    rm -rf -- "${TMPD:?}/probe"
+  }
+  _pr_byte() { # _pr_byte <seconds> — one byte of the reader's output, or fails at the deadline (or when the reader ended)
+    local lim=$(( ${EPOCHREALTIME//[!0-9]/} + $1 * 1000000 ))
+    while [ "${EPOCHREALTIME//[!0-9]/}" -lt "$lim" ]; do
+      if read -r -N 1 -u "$r" ch 2>/dev/null; then got="$got$ch"; return 0; fi
+      if ! kill -0 "$rp" 2>/dev/null; then   # the reader ended: one last look at what it wrote, then no waiting for more
+        if read -r -N 1 -u "$r" ch 2>/dev/null; then got="$got$ch"; return 0; fi
+        return 1
+      fi
+      read -r -t 0.005 -u "$z" _ 2>/dev/null || true
+    done
+    return 1
+  }
+  mkdir -- "$d" && mkfifo -m 600 "$d/p" "$d/z" && : > "$d/o" || { why="cannot create the probe files"; }
+  if [ -z "$why" ]; then
+    "${CAP_READER[@]}" 6 "$d/p" "$d/o" 2>/dev/null 9>&- &
+    rp=$!
+    exec {w}<>"$d/p" {z}<>"$d/z" {r}<"$d/o"
+    for k in 1 2 3 4; do
+      printf 'x' >&"$w"
+      _pr_byte $([ "$k" = 1 ] && echo 5 || echo 2) || { why="the reader did not pass on single-byte write $k at once (kept '${got}')"; break; }
+    done
+  fi
+  if [ -z "$why" ]; then
+    printf 'yyyyyy' >&"$w"
+    _pr_byte 2 && _pr_byte 2 || why="the reader kept '${got}' of 6 bytes after a write that crosses the cap"
+  fi
+  if [ -z "$why" ]; then
+    for k in $(seq 1 40); do kill -0 "$rp" 2>/dev/null || break; read -r -t 0.05 -u "$z" _ 2>/dev/null || true; done
+    if kill -0 "$rp" 2>/dev/null; then why="the reader did not stop at the cap"
+    elif [ "$got" != xxxxyy ]; then why="the reader kept '${got}', not 'xxxxyy'"
+    elif read -r -N 1 -t 0.05 -u "$r" ch 2>/dev/null; then why="the reader kept more than the cap"; fi
+  fi
+  _pr_cleanup
+  if [ -n "$why" ]; then
+    echo "jev-calibrate: the reply cap reader failed its behaviour probe ($why); a labeller's reply cannot be capped, refusing before any call (rc 2)" >&2
+    xit 2
+  fi
+  return 0
+}
 # CALL_INNER — what timeout runs: it opens the FIFO for writing first (a failure is rc 126, cmd_failed), then runs the labeller.
 CALL_INNER='exec >"$1" || exit 126; exec bash -c "$2"'
 label_one() {
@@ -563,10 +684,16 @@ label_one() {
   # call left behind (residual risk 1) could otherwise write into this call's reply. The earlier call is finished and reaped by
   # then (its wave was waited for), so its pg file is already gone.
   [[ "$idx" =~ ^[0-9]+$ ]] || { echo "jev-calibrate: internal error: bad call index '$idx'" >&2; return 1; }
-  rm -rf -- "${TMPD:?}/call/${idx:?}"; mkdir -p "$cf"
+  rm -rf -- "${TMPD:?}/call/${idx:?}"
+  # round 6 (F-G): a worker forked just before the run was stopped must start NOTHING (it used to recreate the call dir with
+  # mkdir -p under a scratch dir the EXIT trap had removed, then call the labeller, reaped by nobody). The EXIT trap now writes
+  # "$TMPD/stop" FIRST and waits for the workers before it removes the scratch dir; the worker checks the mark right before it
+  # starts the reader and the call. mkdir has no -p: should "$TMPD/call" ever be gone, the worker fails instead of recreating it.
+  mkdir -- "$cf" 2>/dev/null || return 1
   printf '%s' "$prompt" > "$cf/in"; : > "$cf/out"; mkfifo -m 600 "$cf/pipe"
+  [ ! -e "$TMPD/stop" ] || return 0
   # the reader starts first, with its own deadline (the call's whole wall bound), and never holds the run lock (9>&-)
-  timeout --foreground -s KILL $((to + 2 * KILL_GRACE)) dd if="$cf/pipe" of="$cf/out" bs=65536 iflag=count_bytes count="$OUT_CAP" status=none 2>/dev/null 9>&- &
+  timeout --foreground -s KILL $((to + 2 * KILL_GRACE)) "${CAP_READER[@]}" "$OUT_CAP" "$cf/pipe" "$cf/out" 2>/dev/null 9>&- &
   dp=$!
   t0="$(date +%s%N)"
   # LABEL_CMD is a command template the OPERATOR supplied (env/arg), never decision data. 9>&- keeps the run lock out of the call.
@@ -584,13 +711,14 @@ label_one() {
   dur="$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf("%.3f", (b-a)/1e9)}')"
   if [ "$rc" -eq 124 ] || { [ "$rc" -eq 137 ] && awk -v d="$dur" -v t="$to" 'BEGIN{exit !(d+0 >= t+0)}'; }; then timedout=1; fi
   if [ "$timedout" = 1 ]; then reap_group "$cf/pg" 0; else reap_group "$cf/pg" "$KILL_GRACE"; fi
-  # Drain the reader. Whatever the call wrote before it ended is already in the FIFO buffer or in "$cf/out" (dd reads as soon as
-  # data arrives). Two cases would keep dd waiting for an EOF: a call that never opened the FIFO (it failed before its
-  # redirection: dd is still blocked in open()), and a writer that outlived the reap (a descendant that left the call's group,
-  # residual risk 1). An O_RDWR open of a FIFO never blocks on Linux and, closed at once, ends the first case; the second gets a
-  # short drain window (DRAIN_TICKS x 0.05 s), after which dd is stopped through its timeout wrapper, which forwards the TERM to
-  # dd (that pid is this subshell's own child: a single process, never a group, §11.4.263). dd's own deadline already ends it
-  # at the call's wall bound at the latest, so the drain never extends the timeout + 2 x KILL_GRACE bound.
+  # Drain the reader. Whatever the call wrote before it ended is already in the FIFO buffer or in "$cf/out" (the reader reads as
+  # soon as data arrives and writes each chunk through at once). Two cases would keep the reader waiting for an EOF: a call that
+  # never opened the FIFO (it failed before its redirection: the reader is still blocked in open()), and a writer that outlived
+  # the reap (a descendant that left the call's group, residual risk 1). An O_RDWR open of a FIFO never blocks on Linux and,
+  # closed at once, ends the first case; the second gets a short drain window (DRAIN_TICKS x 0.05 s), after which the reader is
+  # stopped through its timeout wrapper, which forwards the TERM to the reader (that pid is this subshell's own child: a single
+  # process, never a group, §11.4.263). The wrapper's own deadline already ends it at the call's wall bound at the latest, so the
+  # drain never extends the timeout + 2 x KILL_GRACE bound.
   for _ in $(seq 1 "$DRAIN_TICKS"); do
     { exec 8<>"$cf/pipe"; } 2>/dev/null && exec 8>&-
     kill -0 "$dp" 2>/dev/null || break
@@ -704,6 +832,7 @@ fi
 : > "$TMPD/frags.tsv"     # type <TAB> compact-json-entry
 : > "$TMPD/report.tsv"
 DEMOTED=""
+cap_reader_probe
 
 while IFS= read -r type; do
   [ -n "$type" ] || continue
@@ -795,9 +924,14 @@ stage_thresholds() { # stage_thresholds <target> — the new thresholds (through
 }
 prune_backups() { # prune_backups <target> — keep the 5 newest timestamped copies (names sort by epoch); only files matching the
   # pattern in THAT directory are removed. Runs after the commit; a failure here only warns (the thresholds are already right).
-  local dir c n=0
+  # Round 6 (F-I): the names come from a glob into an array (never word-split ls output, so a directory name with a space or a
+  # glob character is safe), and the array, which bash sorts, is walked newest first.
+  local dir c n=0 k
+  local -a cs
   dir="$(dirname -- "$(jev_real_target "$1")")"
-  for c in $(ls -1r -- "$dir"/jev-thresholds.[0-9]*.json 2>/dev/null); do
+  cs=( "$dir"/jev-thresholds.[0-9]*.json ); [ -e "${cs[0]}" ] || return 0
+  for (( k = ${#cs[@]} - 1; k >= 0; k-- )); do
+    c="${cs[$k]}"
     n=$((n+1)); [ "$n" -le 5 ] || rm -f -- "$c" 2>/dev/null || echo "jev-calibrate: warning: could not prune the old copy $c" >&2
   done
   return 0

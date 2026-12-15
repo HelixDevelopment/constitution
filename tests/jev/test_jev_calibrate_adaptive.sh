@@ -23,10 +23,19 @@
 #   A1..A9 + E1..E9 calibrator, B1..B5 + S1..S3 + C1..C4 scheduler. Every mutant is tied to the cases that must KILL it, so a
 #   mutant run costs seconds (the whole file must fit run_all.sh's 600 s per test even on a loaded host, §12.11); the margins of
 #   the wall-clock cases scale with a slack measured on THIS host (SL), never a fixed ~1 s.
+#   Round 6 (structural replacement after the round-5 NO-GO): the reply cap is a python3 byte-exact reader that the calibrator
+#   checks by its BEHAVIOUR once per run (PF1*), and O1/L3b also run with GNU coreutils first in PATH (O1g, L3bg); the commit
+#   renames are deferred against INT/TERM (FF1*); the EXIT trap marks the run stopped and waits for workers that are still
+#   setting up a call (FG1, FG2); MY_PGID refuses an unreadable stat line and survives ") " in the process name (MG1*); R1 runs
+#   in a bwrap PID namespace (SKIPPED without one). The mutant runner runs a mutant's listed cases one at a time in source order
+#   and stops at the first that fails (an unknown case id is a FAIL), so a mutant costs about the time of its killing case.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; export FIXTURES="$HERE/fixtures"; REPO="$(cd "$HERE/../.." && pwd)"
 _SRC_OVERRIDE="${JEV_ADAPTIVE_SRC:-}"; _SKIP_MUT="${JEV_ADAPTIVE_SKIP_MUTANTS:-0}"   # read before lib_assert scrubs JEV_*: lets the RED run point at the pre-fix scripts
 _CASES0="${JEV_ADAPTIVE_CASES:-}"   # round 5: run only these case ids (space-separated; for RED runs and diagnosis); empty = all
+_MUTS0="${JEV_ADAPTIVE_MUTANTS:-}"  # round 6: run only these mutants (space-separated names; for diagnosis); empty = all
+_CASE_ORDER="$(grep -oE 'if s?begin [A-Za-z0-9]+; then' "${BASH_SOURCE[0]}" | sed -E 's/^if s?begin //; s/; then$//' | tr '\n' ' ')"   # round 6: mutant case order
+_MUT_F0=""
 source "$HERE/lib_assert.sh"
 command -v jq >/dev/null 2>&1 || { assert_skip "jq absent"; finish; exit $?; }
 command -v python3 >/dev/null 2>&1 || { assert_skip "python3 absent"; finish; exit $?; }
@@ -119,6 +128,58 @@ chmod +x "$T/killworker"
 # skew: the first 7 calls are fast, the last 3 take 2 s (nearest-rank p90 of 10 is a slow call; p50 is a fast one)
 printf '#!/usr/bin/env bash\ncat >/dev/null\nn=$(cat "%s/skew.n" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/skew.n"\n[ "$n" -gt 7 ] && sleep 2\necho "{\\"label\\": \\"yes\\"}"\n' "$T" "$T" > "$T/skew"; chmod +x "$T/skew"
 max_conc() { sort -n "$1" | awk '{c += $2; if (c > m) m = c} END {print m + 0}'; }   # max overlapping calls (start +1, end -1)
+# ---- round 6 fixtures ----
+# termrec (RG1, F-D): answers at once and leaves a stray IN the call's group that, on TERM, records "TERM", works 0.5 s, records
+# "DONE" and exits. A reap that waits its grace after a normal answer lets it finish; a KILL at once (grace 0) leaves no record.
+printf '#!/usr/bin/env bash\nT="%s"\n' "$T" > "$T/termrec"
+cat >> "$T/termrec" <<'TR'
+cat >/dev/null
+echo x >> "$T/calls.termrec"
+rm -f -- "$T/rec.ready"
+( trap 'echo TERM >> "$T/rec.log"; sleep 0.5; echo DONE >> "$T/rec.log"; exit 0' TERM; : > "$T/rec.ready"; sleep 30 & wait ) </dev/null >/dev/null 2>&1 &
+for _ in $(seq 1 100); do [ -e "$T/rec.ready" ] && break; sleep 0.05; done
+echo '{"label": "yes"}'
+TR
+chmod +x "$T/termrec"; : > "$T/calls.termrec"
+# reply-reader fixtures (PF1, F-A), run through the JEV_TEST_CAP_READER seam as  bash -c "$fixture" _ <cap> <fifo> <out>
+pyfx() { printf 'import os,sys,time\nc=int(sys.argv[1])%s;i=os.open(sys.argv[2],os.O_RDONLY);o=os.open(sys.argv[3],os.O_WRONLY|os.O_TRUNC)\n%s\n' "$2" "$3" > "$T/pf_$1.py"; }
+pyfx readonce '' 'os.write(o,os.read(i,c))'                                                    # one read only: counts READS
+pyfx capnoexit '' $'while c>0:\n b=os.read(i,c)\n if not b:break\n c-=len(b);os.write(o,b)\ntime.sleep(30)'   # never stops at the cap
+pyfx overcap '+1' $'while c>0:\n b=os.read(i,c)\n if not b:break\n c-=len(b);os.write(o,b)'           # keeps one byte too many
+pyfx good '' $'while c>0:\n b=os.read(i,min(c,65536))\n if not b:break\n c-=len(b)\n while b:b=b[os.write(o,b):]'   # the correct loop
+pfx() { printf 'exec python3 -I %q "$@"' "$T/pf_$1.py"; }
+PF_UNCAPPED='exec cat -- "$2" > "$3"'
+# GNU coreutils first on PATH (O1g, L3bg, PF1b; F-A): this host's default dd/head are uutils; /usr/bin/gnu<tool> are GNU builds.
+mkdir -p "$T/gnubin"
+for _u in dd head timeout mkfifo cat sleep tr mktemp stat sort seq date mv rm cp ls env nice wc tee touch chmod mkdir dirname basename readlink realpath cut; do
+  [ -x "/usr/bin/gnu$_u" ] && ln -sf "/usr/bin/gnu$_u" "$T/gnubin/$_u"
+done
+GNU_OK=no
+if "$T/gnubin/dd" --version 2>/dev/null | head -1 | grep -q 'coreutils)' && ! "$T/gnubin/dd" --version 2>/dev/null | head -1 | grep -q uutils \
+   && "$T/gnubin/head" --version 2>/dev/null | head -1 | grep -q 'coreutils)' && ! "$T/gnubin/head" --version 2>/dev/null | head -1 | grep -q uutils; then GNU_OK=yes; fi
+echo "# tools (default PATH): $(dd --version 2>/dev/null | head -1) | $(head --version 2>/dev/null | head -1) | $(mv --version 2>/dev/null | head -1) | $(python3 --version 2>&1)"
+echo "# tools (GNU shim, GNU_OK=$GNU_OK): $("$T/gnubin/dd" --version 2>/dev/null | head -1) | $("$T/gnubin/head" --version 2>/dev/null | head -1)"
+# R1 containment (round 6, F-E). reap_group is only ever run (a) after its source passed r1_refuses and (b) inside a new PID
+# namespace (bwrap --unshare-pid), where even a kill that slipped past the filter (kill -- -1 included) reaches nothing outside
+# the namespace. The round-5 filter missed `command -p kill`; this one refuses every word that can reach a kill other than the
+# shell-function shadow or change how a name is looked up, any path (any /, after /dev/null is removed, so no absolute-path
+# interpreter), $BASH / $SHELL, a dot-source, $'...' quoting and any backslash. Its self-test (in R1) runs it on known bypasses.
+R1_NS=no
+if command -v bwrap >/dev/null 2>&1; then
+  _r1p="$(bwrap --unshare-pid --die-with-parent --dev-bind / / bash -c 'printf %s "$$"' 2>/dev/null || true)"
+  if [[ "$_r1p" =~ ^[0-9]+$ ]] && [ "$_r1p" -le 9 ]; then R1_NS=ok; fi
+fi
+echo "# R1 PID namespace: $R1_NS (bwrap inner pid '${_r1p:-}')"
+r1_refuses() { # r1_refuses <shell text> -> 0 = REFUSE
+  local s="${1//\/dev\/null/}"
+  printf '%s\n' "$s" | grep -Eq '(^|[^A-Za-z0-9_])(builtin|command|env|exec|eval|enable|unset|source|trap|alias|declare|typeset|hash|PATH)([^A-Za-z0-9_]|$)' && return 0
+  printf '%s\n' "$s" | grep -Eq '\$\{?(BASH|SHELL)|(^|[;&|({[:space:]])\.[[:space:]]|/|\$'"'"'|\\' && return 0
+  return 1
+}
+R1_BYPASS=('command -p kill -9 -1' '"$BASH" -c "kill -9 -1"' '${SHELL} -c x' '/bin/kill -9 -1' 'builtin kill -9 -1' 'eval "kill -9 -1"'
+  'enable kill; kill -9 -1' 'exec kill -9 -1' '. ./x' 'source x' 'PATH=/usr/bin nohup kill -9 -1' 'unset -f kill; kill -9 -1'
+  'env kill -9 -1' "\$'\\057bin\\057kill' -9 -1" 'trap "kill -9 -1" EXIT' 'declare -f kill' 'hash -p x kill' 'k=\kill; $k -9 -1'
+  'python3 /dev/stdin <<<x' 'typeset -f' 'alias k=kill')
 # snap (round 5, W1) — one hash over every file a run may write (both thresholds copies, the status) and the NAMES in the config,
 # evidence and state dirs, so a left-over staged temp or a new backup copy shows. Control-needled in W1a (a planted temp must
 # change it, removing it must restore it).
@@ -155,6 +216,73 @@ slack_probe() {
   SL="$d"; unset JEV_CALIBRATE_ALIAS_CMD JEV_CALIBRATE_PARALLEL; }
 slack_probe
 echo "# slack SL=${SL}s (host-measured; margins scale with it)"
+
+o1_body() { # o1_body <scripts dir> <tag> — O1 (round 5, F5): the reply is capped where it is WRITTEN (2 MiB, the python3 reader since
+  # round 6) and where it is READ (1 MiB). Round 6 (F-A) runs it under the default PATH (O1) AND with GNU coreutils first (O1g).
+  local D="$1" g="$2"
+  rows 1 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/bigpad" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((30 + 10 * SL))
+  cal "$D" --sample 1
+  assert_eq "0 1" "$(jq -r '"\(.per_type.gate.n) \(.per_type.gate.label_error_classes.unparseable)"' "$THR" 2>/dev/null)" "$g a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable"
+  export JEV_CALIBRATE_ALIAS_CMD="$T/flood"; cal "$D" --sample 1
+  assert_eq "0 1" "$(jq -r '"\(.per_type.gate.n) \(.per_type.gate.label_error_classes.cmd_failed)"' "$THR" 2>/dev/null)" "$g a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed"
+  export JEV_CALIBRATE_ALIAS_CMD="$T/smallpad"; cal "$D" --sample 1
+  assert_eq 1 "$(jqn "$THR" '.per_type.gate.n')" "$g control: a label after 0.5 MiB of padding (inside both caps) is read"
+}
+l3b_body() { # l3b_body <scripts dir> <tag> — L3b (round 5, F5/F8): a labeller child that escaped the call's group (setsid) and keeps
+  # the reply FIFO open does not hold the run until the reader's own deadline: after the call returns the reader gets a short drain
+  # window and is then stopped. The label written before the call returned is kept. Bound: wall <= 3 + 3 SL. Round 6: the label
+  # timeout is 6 + 4 SL (was 20 + 5 SL); a reader that is never stopped now ends at timeout + 2 x grace = 8 + 4 SL, still above the
+  # bound for every SL, so the drain mutants are still killed and cost about half as long.
+  local D="$1" g="$2" lw0 lw1 lpid
+  rows 1 gate "$YN" yes; rm -f -- "${T:?}/leak.pid"
+  export JEV_CALIBRATE_ALIAS_CMD="$T/leak" JEV_CALIBRATE_PARALLEL=1 LEAK_S=$((60 + 10 * SL)) JEV_CALIBRATE_LABEL_TIMEOUT=$((6 + 4 * SL)) JEV_CALIBRATE_KILL_GRACE_S=1
+  lw0="$(date +%s)"; cal "$D" --sample 1; lw1="$(date +%s)"
+  assert_rc 0 "$RC" "$g the run completes"
+  assert_eq 1 "$(jqn "$THR" '.per_type.gate.n')" "$g the label written before the call returned is kept (n=1)"
+  if [ $((lw1 - lw0)) -le $((3 + 3 * SL)) ]; then ok "$g wall $((lw1 - lw0))s <= $((3 + 3 * SL))s although an escaped child held the reply FIFO"; else fail "$g wall $((lw1 - lw0))s > $((3 + 3 * SL))s: the reader waited for the escaped writer"; fi
+  lpid="$(cat "$T/leak.pid" 2>/dev/null || true)"; if [[ "$lpid" =~ ^[1-9][0-9]*$ ]] && [ "$lpid" -gt 1 ]; then kill "$lpid" 2>/dev/null || true; fi
+}
+with_gnu() { # with_gnu <fn> <args...> — runs <fn> with GNU coreutils first on PATH (restored after)
+  local _p="$PATH"; PATH="$T/gnubin:$PATH"
+  echo "# GNU-first PATH: $(dd --version 2>/dev/null | head -1) | $(head --version 2>/dev/null | head -1) | $(timeout --version 2>/dev/null | head -1)"
+  "$@"; PATH="$_p"; }
+ff_body() { # ff_body <scripts dir> <tag> <TERM|INT> <now> <rc> — FF1t/FF1i (round 6, F-F): a signal that arrives DURING the commit
+  # renames is deferred until the commit is complete (the renames run with the signal ignored); the run then exits with the
+  # signal's status and says so. An mv shim, at the rename of the config copy (after its backup was renamed, before the evidence
+  # copy and the status), sends the signal to the calibrator AND to itself (proving the rename runs with the signal ignored).
+  local D="$1" g="$2" sig="$3" now="$4" want="$5" n
+  rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+  cal "$D" --sample 3; assert_rc 0 "$RC" "$g setup: a good run"
+  mkdir -p "$T/ffshim"; rm -f -- "$T/ff.sent"
+  { printf '#!/usr/bin/env bash\nT=%q\nSIG=%q\nREAL=%q\n' "$T" "$sig" "$(command -v mv)"; cat <<'FF'
+last="${!#}"
+case "$last" in
+  */home/.config/jev/jev-thresholds.json)
+    if [ "${PPID:-0}" -gt 1 ] && tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null | grep -q 'jev-calibrate\.sh'; then
+      kill -"$SIG" "$PPID"; kill -"$SIG" "$$"; echo sent >> "$T/ff.sent"
+    fi ;;
+esac
+exec "$REAL" "$@"
+FF
+  } > "$T/ffshim/mv"; chmod +x "$T/ffshim/mv"
+  RC=0; env JEV_NOW_EPOCH="$now" PATH="$T/ffshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+  assert_eq 1 "$(cat "$T/ff.sent" 2>/dev/null | grep -c . || true)" "$g control: the signal was sent once, from inside the rename of the config copy"
+  assert_rc "$want" "$RC" "$g a SIG$sig during the commit: the run exits $want once the commit is complete"
+  assert_eq "$now $now $now" "$(jq -r .calibrated_at "$THR" 2>/dev/null) $(jq -r .calibrated_at "$JEV_EVIDENCE_DIR/jev-thresholds.json" 2>/dev/null) $(jq -r .last_run_ts "$ST" 2>/dev/null)" "$g both thresholds copies and the status carry the new run (the commit was completed)"
+  assert_not_contains "$T/e" "COMMIT INCOMPLETE" "$g no rename failed"
+  assert_contains "$T/e" "the commit was completed first" "$g and the run says the signal waited for the commit"
+  n="$(find "$JEV_EVIDENCE_DIR" "$JEV_CONFIG_DIR" "$JEV_STATE_DIR" -maxdepth 1 -name '.jev-stage.*' | wc -l)"
+  assert_eq 0 "$n" "$g no staged temp is left behind"
+}
+pf_case() { # pf_case <scripts dir> <tag> <reader fixture> — the fixture must be refused by the reader's behaviour probe: rc 2, no call
+  local D="$1" g="$2"
+  rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1; : > "$T/calls.ok"
+  RC=0; env JEV_TEST_CAP_READER="$3" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+  assert_rc 2 "$RC" "$g: refused, rc 2"
+  assert_contains "$T/e" "failed its behaviour probe" "$g: the reply cap reader failed its behaviour probe"
+  assert_eq 0 "$(calls ok)" "$g: and no labelling call was made"
+  echo "# $g: $(grep -o 'behaviour probe (.*); a labeller' "$T/e" | sed 's/; a labeller$//' | head -1)"
+}
 
 run_calibrator_cases() { # run_calibrator_cases <scripts dir> -> assertions; also used to prove each mutant is killed
   local D="$1" t1 i k kv name
@@ -238,8 +366,9 @@ run_calibrator_cases() { # run_calibrator_cases <scripts dir> -> assertions; als
   fi
   if begin A6; then
     # A6 bounded parallelism: calls really overlap at P=4 (measured from the calls' own start/end stamps, not wall time,
-    #    which is noise on a loaded host), never at P=1, and the outcome is identical to the serial run
-    export JEV_CALIBRATE_ALIAS_CMD="$T/conc" JEV_CALIBRATE_LABEL_TIMEOUT=$((60 + 10 * SL)) CONC_S=$((SL + 1)) CONC_LOG="$T/conc1.log"; : > "$T/conc1.log"; samples 6
+    #    which is noise on a loaded host), never at P=1, and the outcome is identical to the serial run. Round 6: each call lasts
+    #    SL s (was SL + 1 s) to keep the suite under its 600 s budget; nothing asserted depends on the call length.
+    export JEV_CALIBRATE_ALIAS_CMD="$T/conc" JEV_CALIBRATE_LABEL_TIMEOUT=$((60 + 10 * SL)) CONC_S="$SL" CONC_LOG="$T/conc1.log"; : > "$T/conc1.log"; samples 6
     JEV_CALIBRATE_PARALLEL=1 cal "$D" --sample 6; jq -S '.per_type' "$THR" > "$T/serial.json"
     assert_eq 1 "$(max_conc "$T/conc1.log")" "A6 P=1: never more than one call at a time"
     export CONC_LOG="$T/conc4.log"; : > "$T/conc4.log"
@@ -427,6 +556,7 @@ EOS
       JEV_CALIBRATE_INTERVAL_S= JEV_CALIBRATE_INTERVAL_S=0 JEV_CALIBRATE_TRIGGER_N=x JEV_CALIBRATE_RAM_RESERVE_PCT=30 JEV_CALIBRATE_RAM_RESERVE_PCT=96
       JEV_CALIBRATE_THREAD_SHARE_PCT=0 JEV_CALIBRATE_THREAD_SHARE_PCT=101 JEV_CALIBRATE_TIMEOUT_GROWTH=1 JEV_CALIBRATE_KILL_GRACE_S=0 JEV_NPROC_LIMIT=abc JEV_NPROC_USED=1.5)
     for kv in "${BAD[@]}"; do
+      [ -z "${_MUT_F0:-}" ] || [ "$FAIL" -le "$_MUT_F0" ] || break   # round 6: a mutant run needs one failure, not all of them
       name="${kv%%=*}"; rm -f "$THR" "$ST"; : > "$T/calls.ok"
       RC=0; env "$kv" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
       if [ "$RC" = 2 ] && grep -q "$name" "$T/e" && [ ! -f "$THR" ] && [ "$(calls ok)" = 0 ]; then ok "K refused (rc 2, names the knob, nothing written, no call): $kv"; else fail "K '$kv' should be refused loudly: rc=$RC thr=$([ -f "$THR" ] && echo written || echo none) calls=$(calls ok) err=$(head -c 120 "$T/e" | tr '\n' ' ')"; fi
@@ -639,38 +769,51 @@ EOS
     # R1 (F2a) reap_group's guards (§11.4.263): the group id must be a plain decimal in 2..4194304 and never this run's own group,
     #    and this run's group must be known - else NOTHING is signalled. kill is a bash BUILTIN, so a fake kill on PATH would never
     #    be called: the guards are exercised through a SHELL-FUNCTION shadow of kill (a function wins over a builtin), in a subshell
-    #    that also disables the builtin (enable -n kill) and keeps PATH to cat, rm, sleep and tr (no kill binary at all); the extracted
-    #    function is refused if it names builtin/command/env/exec kill, a path to kill, or unset. WARNING: never run reap_group, or a
-    #    mutant of it, without that shadow: with the guards removed, the group id "1" is `kill -- -1`, every process of this user.
-    local rgsrc rgres u c want got
+    #    that also disables the builtin (enable -n kill) and keeps PATH to cat, rm, sleep and tr (no kill binary at all).
+    #    Round 6 (F-E): the round-5 text filter missed `command -p kill`. Now (1) the extracted function must pass r1_refuses (any
+    #    word that can reach a kill other than the shadow or change how a name is looked up, any path, $BASH/$SHELL, a dot-source,
+    #    $'...' and any backslash are refused; its self-test on known bypasses runs first), and (2) the harness runs ONLY inside a
+    #    new PID namespace (bwrap --unshare-pid), where even a kill that slipped past both (kill -- -1 included) reaches nothing
+    #    outside it. No namespace: R1 is skipped, never run bare. WARNING: never run reap_group, or a mutant of it, any other way:
+    #    with the guards removed, the group id "1" is `kill -- -1`, every process of this user.
+    local rgsrc rgres u c want got b nref=0
+    for b in "${R1_BYPASS[@]}"; do if r1_refuses "$b"; then nref=$((nref + 1)); else fail "R1 filter self-test: the bypass form '$b' is NOT refused"; fi; done
+    assert_eq "${#R1_BYPASS[@]}" "$nref" "R1 filter self-test: all ${#R1_BYPASS[@]} known bypass forms are refused (command -p kill included)"
     rgsrc="$(awk '/^reap_group\(\) \{/{f=1} f{print} f && /^}/{exit}' "$D/jev-calibrate.sh")"
     mkdir -p "$T/rgbin"; for u in cat rm sleep tr; do ln -sf "$(command -v "$u")" "$T/rgbin/$u"; done
-    rgres="$( (
-      set +e
-      [ -n "$rgsrc" ] || { echo "REFUSED empty extraction"; exit 0; }
-      if printf '%s\n' "$rgsrc" | grep -Eq '(builtin|command|env|exec)[[:space:]]+kill|/kill|unset'; then echo "REFUSED bypass form"; exit 0; fi
-      enable -n kill
-      # shellcheck disable=SC2123  # deliberate: only the tools rgcase needs, so nothing named kill can come from PATH
-      PATH="$T/rgbin"
-      kill() { printf '%s\n' "$*" >> "$T/rg.klog"; [ "$1" = -0 ] && return 1; return 0; }
-      [ "$(type -t kill)" = function ] || { echo "REFUSED no shadow"; exit 0; }
-      eval "$rgsrc"
-      [ "$(type -t kill)" = function ] && [ "$(type -t reap_group)" = function ] || { echo "REFUSED shadow lost"; exit 0; }
-      rgcase() { # rgcase <pg-file content | @absent> <MY_PGID> <grace> -> the kill log joined by |, or "none"
-        : > "$T/rg.klog"; rm -f -- "$T/rg.pg"
-        [ "$1" = @absent ] || printf '%s' "$1" > "$T/rg.pg"
-        # shellcheck disable=SC2034  # read by the reap_group code loaded with eval above
-        MY_PGID="$2"; reap_group "$T/rg.pg" "$3"
-        if [ -s "$T/rg.klog" ]; then tr '\n' '|' < "$T/rg.klog"; else printf none; fi
-        [ ! -e "$T/rg.pg" ] || printf ' PGFILE-LEFT'
-      }
-      for c in 1 0 777 "" @absent -1 01 " 5" abc 12345678901 99999999999999999999 4194305 $'5\n6'; do
-        printf 'case[%q]=%s\n' "$c" "$(rgcase "$c" 777 1)"
-      done
-      printf 'own-unknown=%s\n' "$(rgcase 12345 "" 1)"
-      printf 'control-grace1=%s\n' "$(rgcase 12345 777 1)"
-      printf 'control-grace0=%s\n' "$(rgcase 12345 777 0)"
-    ) 2>&1 )"
+    if [ "$R1_NS" != ok ]; then assert_skip "R1 no PID namespace (bwrap --unshare-pid unavailable): reap_group is never run outside one"
+    elif [ -z "$rgsrc" ]; then fail "R1 not run: empty extraction of reap_group"
+    elif r1_refuses "$rgsrc"; then fail "R1 not run: the extracted reap_group holds a refused form"
+    else
+    printf '%s\n' "$rgsrc" > "$T/r1.src"
+    cat > "$T/r1run.sh" <<'R1RUN'
+# r1run.sh <T> — runs reap_group from $T/r1.src under the kill shadow; started ONLY by bwrap --unshare-pid (checked below)
+T="$1"; set +e
+[ "$$" -le 9 ] || { echo "REFUSED not in a new PID namespace (pid $$)"; exit 0; }
+rgsrc="$(cat "$T/r1.src")"; [ -n "$rgsrc" ] || { echo "REFUSED empty extraction"; exit 0; }
+enable -n kill
+# shellcheck disable=SC2123  # deliberate: only the tools rgcase needs, so nothing named kill can come from PATH
+PATH="$T/rgbin"
+kill() { printf '%s\n' "$*" >> "$T/rg.klog"; [ "$1" = -0 ] && return 1; return 0; }
+[ "$(type -t kill)" = function ] || { echo "REFUSED no shadow"; exit 0; }
+eval "$rgsrc"
+[ "$(type -t kill)" = function ] && [ "$(type -t reap_group)" = function ] || { echo "REFUSED shadow lost"; exit 0; }
+rgcase() { # rgcase <pg-file content | @absent> <MY_PGID> <grace> -> the kill log joined by |, or "none"
+  : > "$T/rg.klog"; rm -f -- "$T/rg.pg"
+  [ "$1" = @absent ] || printf '%s' "$1" > "$T/rg.pg"
+  # shellcheck disable=SC2034  # read by the reap_group code loaded with eval above
+  MY_PGID="$2"; reap_group "$T/rg.pg" "$3"
+  if [ -s "$T/rg.klog" ]; then tr '\n' '|' < "$T/rg.klog"; else printf none; fi
+  [ ! -e "$T/rg.pg" ] || printf ' PGFILE-LEFT'
+}
+for c in 1 0 777 "" @absent -1 01 " 5" abc 12345678901 99999999999999999999 4194305 $'5\n6'; do
+  printf 'case[%q]=%s\n' "$c" "$(rgcase "$c" 777 1)"
+done
+printf 'own-unknown=%s\n' "$(rgcase 12345 "" 1)"
+printf 'control-grace1=%s\n' "$(rgcase 12345 777 1)"
+printf 'control-grace0=%s\n' "$(rgcase 12345 777 0)"
+R1RUN
+    rgres="$(bwrap --unshare-pid --die-with-parent --dev-bind / / bash "$T/r1run.sh" "$T" 2>&1)"
     if printf '%s\n' "$rgres" | grep -q '^REFUSED'; then fail "R1 not run: $(printf '%s' "$rgres" | grep '^REFUSED')"; else
       for c in 1 0 777 "" @absent -1 01 " 5" abc 12345678901 99999999999999999999 4194305 $'5\n6'; do
         want="case[$(printf '%q' "$c")]=none"
@@ -682,6 +825,7 @@ EOS
       assert_eq "-TERM -- -12345|-0 -- -12345|-KILL -- -12345|" "$got" "R1 control: group 12345 gets TERM, a liveness probe, then KILL (grace 1)"
       got="$(printf '%s\n' "$rgres" | sed -n 's/^control-grace0=//p')"
       assert_eq "-KILL -- -12345|" "$got" "R1 control: grace 0 is KILL at once"
+    fi
     fi
   fi
   if begin X1; then
@@ -720,28 +864,261 @@ EOS
     assert_eq "0 1 3" "$(jq -r '"\(.per_type.gate.n) \(.per_type.gate.label_error_classes.timeout) \(.per_type.gate.not_attempted)"' "$THR" 2>/dev/null)" "A10 n=0, one timeout, 3 rows not attempted"
     assert_eq "true $((a10b - 2 * a10g))" "$(jq -r '"\(.labeller.budget_exhausted) \(.labeller.timeout_final_s)"' "$ST" 2>/dev/null)" "A10 budget_exhausted, final timeout = MAX"
   fi
-  if begin O1; then
-    # O1 (F5) the reply is capped where it is WRITTEN (2 MiB, dd count_bytes) and where it is READ (1 MiB)
-    rows 1 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/bigpad" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((30 + 10 * SL))
-    cal "$D" --sample 1
-    assert_eq "0 1" "$(jq -r '"\(.per_type.gate.n) \(.per_type.gate.label_error_classes.unparseable)"' "$THR" 2>/dev/null)" "O1 a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable"
-    export JEV_CALIBRATE_ALIAS_CMD="$T/flood"; cal "$D" --sample 1
-    assert_eq "0 1" "$(jq -r '"\(.per_type.gate.n) \(.per_type.gate.label_error_classes.cmd_failed)"' "$THR" 2>/dev/null)" "O1 a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed"
-    export JEV_CALIBRATE_ALIAS_CMD="$T/smallpad"; cal "$D" --sample 1
-    assert_eq 1 "$(jqn "$THR" '.per_type.gate.n')" "O1 control: a label after 0.5 MiB of padding (inside both caps) is read"
+  if begin O1; then o1_body "$D" O1; fi
+  if begin O1g; then
+    if [ "$GNU_OK" = yes ]; then with_gnu o1_body "$D" O1g; else assert_skip "O1g GNU coreutils not found as /usr/bin/gnu<tool>"; fi
   fi
-  if begin L3b; then
-    # L3b (F5/F8) a labeller child that escaped the call's group (setsid) and keeps the reply FIFO open does not hold the run until
-    #    the reader's own deadline: after the call returns the reader gets a short drain window and is then stopped. The label
-    #    written before the call returned is kept. Bound: wall <= 3 + 3 SL (the call itself answers at once).
-    local lw0 lw1 lpid
-    rows 1 gate "$YN" yes; rm -f -- "${T:?}/leak.pid"
-    export JEV_CALIBRATE_ALIAS_CMD="$T/leak" JEV_CALIBRATE_PARALLEL=1 LEAK_S=$((60 + 10 * SL)) JEV_CALIBRATE_LABEL_TIMEOUT=$((20 + 5 * SL)) JEV_CALIBRATE_KILL_GRACE_S=1
-    lw0="$(date +%s)"; cal "$D" --sample 1; lw1="$(date +%s)"
-    assert_rc 0 "$RC" "L3b the run completes"
-    assert_eq 1 "$(jqn "$THR" '.per_type.gate.n')" "L3b the label written before the call returned is kept (n=1)"
-    if [ $((lw1 - lw0)) -le $((3 + 3 * SL)) ]; then ok "L3b wall $((lw1 - lw0))s <= $((3 + 3 * SL))s although an escaped child held the reply FIFO"; else fail "L3b wall $((lw1 - lw0))s > $((3 + 3 * SL))s: the reader waited for the escaped writer"; fi
-    lpid="$(cat "$T/leak.pid" 2>/dev/null || true)"; if [[ "$lpid" =~ ^[1-9][0-9]*$ ]] && [ "$lpid" -gt 1 ]; then kill "$lpid" 2>/dev/null || true; fi
+  if begin L3b; then l3b_body "$D" L3b; fi
+  if begin L3bg; then
+    if [ "$GNU_OK" = yes ]; then with_gnu l3b_body "$D" L3bg; else assert_skip "L3bg GNU coreutils not found as /usr/bin/gnu<tool>"; fi
+  fi
+  # ---------------- round 6 (structural replacement of the round-5 NO-GO) ----------------
+  if begin RVC; then
+    # RVC a rename that fails DURING the commit (an mv shim on PATH, the W1e pattern): exit 3, COMMIT INCOMPLETE, the status
+    #     (renamed LAST) is not replaced, no staged temp is left behind
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    rm -f -- "${JEV_EVIDENCE_DIR:?}/jev-thresholds.json"
+    cal "$D" --sample 3; assert_rc 0 "$RC" "RVC setup: a good run"
+    local rvst0 rvn
+    rvst0="$(jq -r .last_run_ts "$ST")"
+    mkdir -p "$T/mvshim"
+    printf '#!/usr/bin/env bash\nlast="${!#}"\ncase "$last" in */ev/jev-thresholds.json) exit 1 ;; esac\nexec %q "$@"\n' "$(command -v mv)" > "$T/mvshim/mv"; chmod +x "$T/mvshim/mv"
+    RC=0; env JEV_NOW_EPOCH=1700000555 PATH="$T/mvshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 3 "$RC" "RVC a rename failing mid-commit exits 3"
+    assert_contains "$T/e" "COMMIT INCOMPLETE" "RVC and says COMMIT INCOMPLETE"
+    assert_eq "$rvst0" "$(jq -r .last_run_ts "$ST")" "RVC the status is NOT replaced when an earlier rename failed (status last)"
+    rvn="$(find "$JEV_EVIDENCE_DIR" "$JEV_CONFIG_DIR" "$JEV_STATE_DIR" -maxdepth 1 -name '.jev-stage.*' | wc -l)"
+    assert_eq 0 "$rvn" "RVC no staged temp is left behind"
+    assert_eq 1700000555 "$(jq -r .calibrated_at "$THR")" "RVC positive control: the config copy (renamed first) WAS replaced, so the shim hit the second rename"
+  fi
+  if begin RVE2; then
+    # RVE2 an UNPLANNED step that fails with status 2 (after the lib phase) maps to 3, not kept as 2
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    mkdir -p "$T/jqshim2"
+    printf '#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in *"map_values({n, agreement"*) exit 2 ;; esac; done\nexec %q "$@"\n' "$(command -v jq)" > "$T/jqshim2/jq"; chmod +x "$T/jqshim2/jq"
+    RC=0; env PATH="$T/jqshim2:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 3 "$RC" "RVE2 an unplanned status-2 failure maps to 3"
+    assert_contains "$T/e" "internal error" "RVE2 and is named an internal error"
+  fi
+  # MG1a..d (F-C) this run's own process group. The JEV_TEST-only seams: JEV_SELF_STAT_FILE replaces /proc/$$/stat, and
+  #   JEV_SELF_PGID_REPORT=1 prints the group the run derived. ps is shadowed on PATH by a shim that prints garbage, so a right
+  #   answer can only come from the stat line. Runs on an EMPTY state dir with --dry-run (nothing to calibrate: rc 1) where no
+  #   call is wanted; MG1c uses three rows and the ok labeller to show that a refusal comes BEFORE any call.
+  mkdir -p "$T/mgbin"; printf '#!/usr/bin/env bash\necho x9\n' > "$T/mgbin/ps"; chmod +x "$T/mgbin/ps"
+  if begin MG1a; then
+    # MG1a the group is cut after the LAST ") " of the stat line: a comm that itself holds ") " (the interpreter is started
+    #      through a symlink named "b) x) y") still gives the real group, equal to the one this test reads for itself
+    local mgsh="$T/b) x) y" mgown
+    ln -sf "$(command -v bash)" "$mgsh"; rm -rf -- "${T:?}/mgst"; mkdir -p "$T/mgst"
+    if "$mgsh" -c 'read -r l < /proc/$$/stat; printf "%s" "$l"' | grep -qF '(b) x) y)'; then ok "MG1a control: a process started through the symlink has the comm 'b) x) y'"; else fail "MG1a control: the comm is not 'b) x) y' (the needle cannot see the case)"; fi
+    mgown="$(own_pgid || true)"
+    RC=0; env JEV_STATE_DIR="$T/mgst" JEV_SELF_PGID_REPORT=1 PATH="$T/mgbin:$PATH" "$mgsh" "$D/jev-calibrate.sh" --now --dry-run >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 1 "$RC" "MG1a a run whose comm holds ') ' is not refused (nothing to calibrate: rc 1)"
+    assert_contains "$T/e" "own process group $mgown" "MG1a and derives the real group $mgown from the stat line (ps prints garbage)"
+  fi
+  if begin MG1b; then
+    # MG1b a crafted stat line (seam): comm "(a) b) c)", state S, ppid 4000, pgrp 777, session 888 -> the group is field 5 = 777
+    rm -rf -- "${T:?}/mgst"; mkdir -p "$T/mgst"
+    printf '4242 (a) b) c) S 4000 777 888 0 -1 4194560 0\n' > "$T/mgstat"
+    RC=0; env JEV_STATE_DIR="$T/mgst" JEV_SELF_STAT_FILE="$T/mgstat" JEV_SELF_PGID_REPORT=1 PATH="$T/mgbin:$PATH" bash "$D/jev-calibrate.sh" --now --dry-run >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 1 "$RC" "MG1b the crafted line is accepted (nothing to calibrate: rc 1)"
+    assert_contains "$T/e" "own process group 777" "MG1b the group is the pgrp field (777), not the session (888) nor a word of the comm"
+  fi
+  if begin MG1c; then
+    # MG1c the run REFUSES (rc 2) before any call when its own group cannot be read: no stat line and ps garbage, or a group <= 1;
+    #      a garbage stat line falls back to the real ps (control: the run proceeds and labels)
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    RC=0; env JEV_SELF_STAT_FILE="$T/no-such-stat" PATH="$T/mgbin:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 2 "$RC" "MG1c unreadable stat + ps garbage: rc 2"
+    assert_contains "$T/e" "cannot read this run's own process group" "MG1c and says it cannot read its own process group"
+    assert_eq 0 "$(calls ok)" "MG1c and no labelling call was made"
+    printf '4242 (a) S 1 1 1 0 -1 0\n' > "$T/mgstat1"
+    RC=0; env JEV_SELF_STAT_FILE="$T/mgstat1" PATH="$T/mgbin:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 2 "$RC" "MG1c own group 1 (init's): rc 2"
+    assert_eq 0 "$(calls ok)" "MG1c and no labelling call was made"
+    printf 'garbage\n' > "$T/mgstatg"
+    RC=0; env JEV_SELF_STAT_FILE="$T/mgstatg" JEV_SELF_PGID_REPORT=1 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "MG1c control: a garbage stat line falls back to the real ps and the run proceeds (rc 0)"
+    assert_contains "$T/e" "own process group $(own_pgid || true)" "MG1c control: the ps fallback gives the real group"
+    assert_eq 3 "$(calls ok)" "MG1c control: three calls were made"
+  fi
+  if begin MG1d; then
+    # MG1d both seams are JEV_TEST-only: without JEV_TEST a stat-file override and the report flag are ignored (the real
+    #      /proc/$$/stat is read; nothing is printed)
+    rm -rf -- "${T:?}/mgst"; mkdir -p "$T/mgst"
+    RC=0; env -u JEV_TEST JEV_STATE_DIR="$T/mgst" JEV_SELF_STAT_FILE="$T/no-such-stat" JEV_SELF_PGID_REPORT=1 PATH="$T/mgbin:$PATH" bash "$D/jev-calibrate.sh" --now --dry-run >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 1 "$RC" "MG1d without JEV_TEST the stat seam is ignored (the real stat is read; nothing to calibrate: rc 1)"
+    assert_not_contains "$T/e" "own process group" "MG1d without JEV_TEST the group is not reported"
+  fi
+  if begin RG1; then
+    # RG1 (F-D) after a NORMAL answer the call's group still gets TERM and its grace before KILL: a stray in the group that traps
+    #     TERM records "TERM", works 0.5 s, records "DONE" and exits. A KILL at once would leave neither record.
+    rows 1 gate "$YN" yes; rm -f -- "${T:?}/rec.log" "$T/rec.ready"
+    export JEV_CALIBRATE_ALIAS_CMD="$T/termrec" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_KILL_GRACE_S=$((2 + SL)) JEV_CALIBRATE_LABEL_TIMEOUT=$((30 + 10 * SL))
+    cal "$D" --sample 1
+    assert_rc 0 "$RC" "RG1 the run completes"
+    assert_eq 1 "$(jqn "$THR" '.per_type.gate.n')" "RG1 the label is read (n=1)"
+    assert_eq "TERM DONE" "$(tr '\n' ' ' < "$T/rec.log" 2>/dev/null | sed 's/ $//')" "RG1 the stray got TERM, then its grace to finish (TERM then DONE recorded)"
+  fi
+  if begin FF1t; then ff_body "$D" FF1t TERM 1700000666 143; fi
+  if begin FF1i; then ff_body "$D" FF1i INT 1700000667 130; fi
+  if begin FG1; then
+    # FG1 (F-G) a TERM that arrives while a worker is still SETTING UP its call (paused, by an rm shim, at `rm -rf -- <run
+    #     dir>/call/<idx>`, before it creates the call dir) never lets that worker call the labeller or write into a removed run
+    #     dir: the EXIT trap marks the run stopped, waits for the worker (bounded) and only then removes the run dir.
+    #     A setsid shim records every call the worker STARTS: the EXIT trap re-reaps on every tick, so a call started after the
+    #     TERM is usually killed before the labeller writes anything, and "the labeller was never called" alone let the mutant
+    #     worker-no-stop-check survive (measured in round 6: one full run, and 1 of 3 runs of FG1 alone); "no call was started" decides.
+    local fgp fgm fgt fgw fgrc
+    rows 1 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    mkdir -p "$T/fgshim" "$T/fgtmp"; rm -rf -- "${T:?}/fg.once"; rm -f -- "$T/fg.mark" "$T/fg.release" "$T/fg.setsid"
+    { printf '#!/usr/bin/env bash\nT=%q\nREAL=%q\n' "$T" "$(command -v setsid)"; cat <<'FGS'
+printf '%s\n' "$*" >> "$T/fg.setsid"
+exec "$REAL" "$@"
+FGS
+    } > "$T/fgshim/setsid"; chmod +x "$T/fgshim/setsid"
+    { printf '#!/usr/bin/env bash\nT=%q\nREAL=%q\n' "$T" "$(command -v rm)"; cat <<'FG'
+last="${!#}"
+if [[ "$last" =~ /call/[0-9]+$ ]] && mkdir "$T/fg.once" 2>/dev/null; then
+  printf '%s' "$last" > "$T/fg.mark"
+  for _ in $(seq 1 200); do [ -e "$T/fg.release" ] && break; sleep 0.05; done
+fi
+exec "$REAL" "$@"
+FG
+    } > "$T/fgshim/rm"; chmod +x "$T/fgshim/rm"
+    env TMPDIR="$T/fgtmp" PATH="$T/fgshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" & fgp=$!; jev_track_pid "$fgp"
+    fgw=0; while [ ! -s "$T/fg.mark" ] && [ "$fgw" -lt $((100 * (1 + SL))) ]; do sleep 0.1; fgw=$((fgw + 1)); done
+    fgm="$(cat "$T/fg.mark" 2>/dev/null || true)"; fgt="${fgm%/call/*}"
+    if [ -n "$fgm" ] && [ "$fgp" -gt 1 ]; then
+      kill -TERM "$fgp"
+      fgw=0; while [ ! -e "$fgt/stop" ] && [ "$fgw" -lt $((15 * (1 + SL))) ]; do sleep 0.1; fgw=$((fgw + 1)); done
+      if [ -e "$fgt/stop" ]; then ok "FG1 the TERMed run marked itself stopped while the worker was still setting up"; else fail "FG1 no stop mark ($fgt/stop) after the TERM"; fi
+      sleep 0.5
+      if kill -0 "$fgp" 2>/dev/null; then ok "FG1 the TERMed run waits for its paused worker (it did not remove the run dir under it)"; else fail "FG1 the TERMed run exited while its worker was still setting up a call"; fi
+      : > "$T/fg.release"
+      fgrc=0; wait "$fgp" || fgrc=$?
+      assert_rc 143 "$fgrc" "FG1 the TERMed run exits 143"
+      sleep $((1 + SL))
+      assert_eq 0 "$(calls ok)" "FG1 the worker that resumed after the TERM never called the labeller"
+      if [ ! -s "$T/fg.setsid" ]; then ok "FG1 the worker that resumed after the TERM started no call (setsid never ran)"
+      else fail "FG1 the worker that resumed after the TERM started a call: $(head -c 200 "$T/fg.setsid" | tr '\n' ' ')"; fi
+      assert_eq "" "$(ls -A "$T/fgtmp" 2>/dev/null)" "FG1 nothing is left in TMPDIR (no call dir was re-created after the run dir was removed)"
+    else
+      fail "FG1 the worker never reached the paused rm (mark '$fgm')"; : > "$T/fg.release"
+      [ "$fgp" -gt 1 ] && kill -KILL "$fgp" 2>/dev/null; wait "$fgp" 2>/dev/null || true
+    fi
+  fi
+  if begin FG2; then
+    # FG2 (F-G) a TERM that arrives after a worker passed its stop check but before its call created its process group: the EXIT
+    #     trap re-reaps on EVERY tick while it waits for the worker, so the group created after the TERM is reaped too. A setsid
+    #     shim records the group id to be (its own pid: setsid runs in place, the worker is not a group leader) and pauses.
+    local g2p g2g g2w g2rc g2mine
+    rows 1 gate "$YN" yes; rm -f -- "${T:?}/grp.pg"
+    export JEV_CALIBRATE_ALIAS_CMD="$T/grpsleep" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((60 + 10 * SL))
+    mkdir -p "$T/g2shim" "$T/g2tmp"; rm -rf -- "${T:?}/g2.once"; rm -f -- "$T/g2.gid" "$T/g2.release"
+    { printf '#!/usr/bin/env bash\nT=%q\nREAL=%q\n' "$T" "$(command -v setsid)"; cat <<'G2'
+if [ "${1:-}" = -w ] && [ "${2:-}" = bash ] && mkdir "$T/g2.once" 2>/dev/null; then
+  printf '%s' "$$" > "$T/g2.gid"
+  for _ in $(seq 1 200); do [ -e "$T/g2.release" ] && break; sleep 0.05; done
+fi
+exec "$REAL" "$@"
+G2
+    } > "$T/g2shim/setsid"; chmod +x "$T/g2shim/setsid"
+    env TMPDIR="$T/g2tmp" PATH="$T/g2shim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" & g2p=$!; jev_track_pid "$g2p"
+    g2w=0; while [ ! -s "$T/g2.gid" ] && [ "$g2w" -lt $((100 * (1 + SL))) ]; do sleep 0.1; g2w=$((g2w + 1)); done
+    g2g="$(cat "$T/g2.gid" 2>/dev/null || true)"; g2mine="$(own_pgid || true)"
+    if [[ "$g2g" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$g2g" -gt 1 ] && [[ "$g2mine" =~ ^[1-9][0-9]*$ ]] && [ "$g2g" != "$g2mine" ] && [ "$g2p" -gt 1 ]; then
+      kill -TERM "$g2p"
+      g2w=0; while ! compgen -G "$T/g2tmp/*/stop" >/dev/null && [ "$g2w" -lt $((15 * (1 + SL))) ]; do sleep 0.1; g2w=$((g2w + 1)); done
+      if compgen -G "$T/g2tmp/*/stop" >/dev/null; then ok "FG2 the TERMed run marked itself stopped"; else fail "FG2 no stop mark after the TERM"; fi
+      : > "$T/g2.release"
+      g2rc=0; wait "$g2p" || g2rc=$?
+      assert_rc 143 "$g2rc" "FG2 the TERMed run exits 143"
+      g2w=0; while pgrep -g "$g2g" >/dev/null 2>&1 && [ "$g2w" -lt $((12 * (2 + SL))) ]; do sleep 0.1; g2w=$((g2w + 1)); done
+      if pgrep -g "$g2g" >/dev/null 2>&1; then fail "FG2 the call's group $g2g, created after the TERM, outlived the run"; kill -KILL -- "-$g2g" 2>/dev/null || true
+      else ok "FG2 the call's group created after the TERM was reaped"; fi
+    else
+      fail "FG2 the setsid shim never reported a usable group id (got '$g2g', own '$g2mine')"; : > "$T/g2.release"
+      [ "$g2p" -gt 1 ] && kill -KILL "$g2p" 2>/dev/null; wait "$g2p" 2>/dev/null || true
+    fi
+  fi
+  if begin MV1; then
+    # MV1 (F-H) the destination of every commit rename is a FILE. A directory in its place is refused while staging (nothing is
+    #     renamed); a directory that appears between staging and the rename (an mv shim creates it) fails that rename (mv -T never
+    #     moves the temp INTO the directory): COMMIT INCOMPLETE, exit 3.
+    local mvev="$JEV_EVIDENCE_DIR/jev-thresholds.json" mvst0
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    cal "$D" --sample 3; assert_rc 0 "$RC" "MV1 setup: a good run"
+    rm -f -- "$mvev"; mkdir -- "$mvev"; mvst0="$(jq -r .last_run_ts "$ST")"
+    RC=0; env JEV_NOW_EPOCH=1700000888 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 3 "$RC" "MV1 the evidence copy's path is a directory: exit 3"
+    assert_eq "1700000000 $mvst0" "$(jq -r .calibrated_at "$THR") $(jq -r .last_run_ts "$ST")" "MV1 nothing was renamed (the config copy and the status are unchanged)"
+    assert_eq "" "$(ls -A "$mvev" 2>/dev/null)" "MV1 and nothing was moved into the directory"
+    rmdir -- "${mvev:?}"
+    mkdir -p "$T/mvshim2"
+    { printf '#!/usr/bin/env bash\nREAL=%q\n' "$(command -v mv)"; cat <<'MV'
+last="${!#}"
+case "$last" in */ev/jev-thresholds.json) mkdir -p -- "$last" ;; esac
+exec "$REAL" "$@"
+MV
+    } > "$T/mvshim2/mv"; chmod +x "$T/mvshim2/mv"
+    RC=0; env JEV_NOW_EPOCH=1700000889 PATH="$T/mvshim2:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 3 "$RC" "MV1 a directory appears at the destination just before its rename: exit 3"
+    assert_contains "$T/e" "COMMIT INCOMPLETE" "MV1 and says COMMIT INCOMPLETE"
+    assert_eq "" "$(ls -A "$mvev" 2>/dev/null)" "MV1 the temp was not moved INTO the directory (mv -T)"
+    if [ -d "$mvev" ]; then rmdir -- "${mvev:?}" 2>/dev/null || true; fi
+  fi
+  if begin P1; then
+    # P1 (F-I) pruning the old thresholds copies is safe for a config dir whose path holds a space ("$T/c fg"): the copies are an
+    #    array from a glob, never a word-split ls, so neither a file named like the first word ("$T/c") nor the same names relative
+    #    to the cwd ("fg/...") are touched. Exactly the 5 newest copies are kept.
+    local pdir="$T/c fg" pcwd="$T/p1cwd" k pleft
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    mkdir -p "$pdir" "$pcwd/fg"; : > "$T/c"
+    RC=0; ( cd "$pcwd" && env JEV_CONFIG_DIR="$pdir" JEV_NOW_EPOCH=1699999000 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" ) || RC=$?
+    assert_rc 0 "$RC" "P1 setup: a good run into a config dir whose path holds a space"
+    for k in 1 2 3 4 5 6 7; do printf '{}\n' > "$pdir/jev-thresholds.169999900$k.json"; : > "$pcwd/fg/jev-thresholds.169999900$k.json"; done
+    RC=0; ( cd "$pcwd" && env JEV_CONFIG_DIR="$pdir" JEV_NOW_EPOCH=1700000000 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" ) || RC=$?
+    assert_rc 0 "$RC" "P1 the second run completes"
+    pleft="$(cd "$pdir" && ls -1 -- jev-thresholds.[0-9]*.json 2>/dev/null | tr '\n' ' ')"
+    assert_eq "jev-thresholds.1699999004.json jev-thresholds.1699999005.json jev-thresholds.1699999006.json jev-thresholds.1699999007.json jev-thresholds.1700000000.json " "$pleft" "P1 exactly the 5 newest copies are kept"
+    if [ -e "$T/c" ]; then ok "P1 a file named like the path's first word survives"; else fail "P1 the file $T/c (the path's first word) was deleted by the prune"; fi
+    assert_eq 7 "$(ls -1A "$pcwd/fg" | grep -c .)" "P1 no path relative to the cwd was pruned"
+  fi
+  # PF1* (F-A) the reply cap reader is checked by its BEHAVIOUR once per run, before any call (§11.4.201(11)): fed one byte at a
+  #   time, then more than the cap, it must keep EXACTLY the cap and stop. Each wrong reader below (through the JEV_TEST-only seam
+  #   JEV_TEST_CAP_READER) must be refused with rc 2 and no call; a correct one (PF1c) must be accepted.
+  if begin PF1r; then pf_case "$D" "PF1r a reader that does one read (counts reads, not bytes)" "$(pfx readonce)"; fi
+  if begin PF1u; then pf_case "$D" "PF1u a reader with no cap" "$PF_UNCAPPED"; fi
+  if begin PF1n; then pf_case "$D" "PF1n a reader that stops reading at the cap but never exits" "$(pfx capnoexit)"; fi
+  if begin PF1o; then pf_case "$D" "PF1o a reader that keeps one byte over the cap" "$(pfx overcap)"; fi
+  if begin PF1c; then
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    RC=0; env JEV_TEST_CAP_READER="$(pfx good)" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "PF1c control: a correct reader through the same seam is accepted (rc 0)"
+    assert_eq 3 "$(calls ok)" "PF1c control: and three calls were made"
+  fi
+  if begin PF1p; then
+    # PF1p the reader seam is JEV_TEST-only: without JEV_TEST a wrong reader in JEV_TEST_CAP_READER is ignored (the production
+    #      reader is probed and passes). The host seams are dropped too (they are JEV_TEST-only as well); --dry-run writes nothing.
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    RC=0; env -u JEV_TEST -u JEV_MEMINFO_FILE -u JEV_NPROC_LIMIT -u JEV_NPROC_USED JEV_TEST_CAP_READER="$(pfx readonce)" bash "$D/jev-calibrate.sh" --now --sample 3 --dry-run >"$T/o" 2>"$T/e" || RC=$?
+    assert_not_contains "$T/e" "failed its behaviour probe" "PF1p without JEV_TEST the reader seam is ignored (the production reader passes its probe)"
+    if [ "$RC" != 2 ]; then ok "PF1p and the run is not refused (rc $RC)"; else fail "PF1p the run was refused with rc 2: $(head -c 200 "$T/e" | tr '\n' ' ')"; fi
+  fi
+  if begin PF1b; then
+    # PF1b the readers the round-5 code and its obvious alternatives used, on GNU coreutils: dd iflag=count_bytes (counts READS on
+    #      a pipe), head -c (stdio buffering) and dd iflag=count_bytes,fullblock - each must be refused by the probe
+    if [ "$GNU_OK" = yes ]; then
+      local gdd ghd; gdd="$(printf %q "$T/gnubin/dd")"; ghd="$(printf %q "$T/gnubin/head")"
+      pf_case "$D" "PF1b GNU dd iflag=count_bytes" "exec $gdd if=\"\$2\" of=\"\$3\" bs=65536 iflag=count_bytes count=\"\$1\" status=none"
+      pf_case "$D" "PF1b GNU head -c" "exec $ghd -c \"\$1\" -- \"\$2\" > \"\$3\""
+      pf_case "$D" "PF1b GNU dd iflag=count_bytes,fullblock" "exec $gdd if=\"\$2\" of=\"\$3\" bs=65536 iflag=count_bytes,fullblock count=\"\$1\" status=none"
+    else assert_skip "PF1b GNU coreutils not found as /usr/bin/gnu<tool>"; fi
+    # informational (no assertion): the round-5 reader on this host's DEFAULT dd, whatever flavour it is
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1; : > "$T/calls.ok"
+    RC=0; env JEV_TEST_CAP_READER='exec dd if="$2" of="$3" bs=65536 iflag=count_bytes count="$1" status=none' bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    echo "# PF1b info: default dd ($(dd --version 2>/dev/null | head -1)) iflag=count_bytes as the reader: rc $RC, calls $(calls ok)$(grep -o '; behaviour probe (.*); a labeller' "$T/e" | head -1)$(grep -o 'behaviour probe (.*); a labeller' "$T/e" | sed 's/^/, /; s/; a labeller$//' | head -1)"
   fi
 }
 
@@ -852,8 +1229,9 @@ run_scheduler_cases() { # run_scheduler_cases <scripts dir>
   if sbegin C4; then
     # C4 (F3) concurrent scheduler windows never lose a busy_skips increment (the read-modify-write is serialised)
     # round 3, T2: JEV_SCHED_RMW_DELAY_S (JEV_TEST only) holds each read-modify-write open for 1 + SL s, wider than the spawn skew
-    #   of the windows, so an UNSERIALISED counter loses updates every time (deterministic), not only under unlucky timing
-    export JEV_CALIBRATE_MAX_BUSY_SKIPS=1000 JEV_SCHED_RMW_DELAY_S=$((1 + SL)); local n=6 j
+    #   of the windows, so an UNSERIALISED counter loses updates every time (deterministic), not only under unlucky timing.
+    #   Round 6: 4 windows (was 6) to keep the suite under its 600 s budget; two overlapping unserialised windows already lose one.
+    export JEV_CALIBRATE_MAX_BUSY_SKIPS=1000 JEV_SCHED_RMW_DELAY_S=$((1 + SL)); local n=4 j
     for ((j=0;j<n;j++)); do bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so.$j" 2>&1 & done; wait
     assert_eq "$n" "$(jq -r '.busy_skips' "$JEV_STATE_DIR/calibration-schedule.state.json")" "C4 $n concurrent busy windows counted exactly $n (no lost update)"
   fi
@@ -879,6 +1257,28 @@ run_scheduler_cases() { # run_scheduler_cases <scripts dir>
     wait "$bp" 2>/dev/null || true
     assert_eq 0 "$(skips_now)" "C6 the reset is serialised after the increment: 0 (an unlocked reset would leave 6)"
   fi
+  if sbegin C7; then
+    # C7 (round 6, F-I) a busy window whose busy_skips cannot be STORED (state dir read-only; lock, log and state files already
+    #    there, so the lock is taken and only the write fails) is a loud rc 2, never a skip that counts a value it did not store;
+    #    a quiet window whose reset cannot be stored still runs the calibrator, exits 0 and says the reset failed
+    if [ "$(id -u)" = 0 ]; then assert_skip "C7 running as root"; else
+      local s8="$T/st8" s8rc
+      mkdir -p "$s8"; : > "$s8/calibration-schedule.lock"; : > "$s8/calibration-schedule.log"
+      printf '{"version":1,"busy_skips":5,"updated_ts":1}\n' > "$s8/calibration-schedule.state.json"; chmod 500 "$s8"
+      export JEV_CALIBRATE_MAX_BUSY_SKIPS=16
+      s8rc=0; env JEV_STATE_DIR="$s8" bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so" 2>&1 || s8rc=$?
+      assert_rc 2 "$s8rc" "C7 busy window, busy_skips not writable: rc 2 (cannot determine)"
+      assert_contains "$T/so" "could not take the schedule state lock or write busy_skips" "C7 and says why"
+      assert_eq 0 "$(fcalls)" "C7 and the calibrator was not run"
+      assert_eq 5 "$(jq -r .busy_skips "$s8/calibration-schedule.state.json" 2>/dev/null)" "C7 the stored count is unchanged (5)"
+      s8rc=0; env JEV_STATE_DIR="$s8" JEV_LOADAVG_FILE="$T/load_quiet" FAKECAL_RC=0 bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so" 2>&1 || s8rc=$?
+      assert_rc 0 "$s8rc" "C7 quiet window: the run happened, exit 0"
+      assert_eq 1 "$(fcalls)" "C7 quiet window: the calibrator ran once"
+      assert_contains "$T/so" "write busy_skips to reset it" "C7 and the failed reset is reported"
+      assert_eq 5 "$(jq -r .busy_skips "$s8/calibration-schedule.state.json" 2>/dev/null)" "C7 the stored count is still 5 (the reset was not stored)"
+      chmod 700 "$s8"
+    fi
+  fi
 }
 
 # T the run budget plus slack must sit inside every unit's TimeoutStartSec (a comment tied them before)
@@ -894,6 +1294,7 @@ run_scheduler_cases "$SRC"
 # ---------------- paired mutations: each mutant MUST make ITS cases fail ----------------
 if [ "$_SKIP_MUT" != 1 ]; then
   mutant() { # mutant <name> <file> <old> <new> <calibrator|scheduler> <case ids> [nth occurrence]
+    [ -z "$_MUTS0" ] || case " $_MUTS0 " in *" $1 "*) ;; *) return 0 ;; esac
     local d before_fail="$FAIL" before_pass="$PASS" killed
     d="$(mktemp -d "$T/mut_$1.XXXXXX")"; cp "$SRC/"*.sh "$d/"; cp -r "$SRC/systemd" "$d/"
     if ! python3 -I - "$d/$2" "$3" "$4" "${7:-1}" <<'PY'
@@ -908,11 +1309,21 @@ for _ in range(nth):
 open(p, "w").write(s[:idx] + new + s[idx + len(old):])
 PY
     then fail "mutant $1: target text not found in $2 (no-op mutant)"; return 0; fi
-    CASES="$6"
-    if [ "$5" = calibrator ]; then run_calibrator_cases "$d" >/dev/null 2>&1; else run_scheduler_cases "$d" >/dev/null 2>&1; fi
-    CASES=""
+    # round 6 (runtime): the listed cases run one at a time in the order run_*_cases would run them (source order, _CASE_ORDER),
+    # and the mutant stops at the first case that fails an assertion: a mutant is killed by ONE failing case, so running the rest
+    # proves nothing more. An id that is not a case of this file is a FAIL (a typo would otherwise select nothing and survive).
+    local id ord="" by=""
+    for id in $6; do case " $_CASE_ORDER " in *" $id "*) ;; *) FAIL=$before_fail; PASS=$before_pass; fail "mutant $1: unknown case id '$id'"; return 0 ;; esac; done
+    for id in $_CASE_ORDER; do case " $6 " in *" $id "*) ord="$ord $id" ;; esac; done
+    _MUT_F0="$before_fail"
+    for id in $ord; do
+      CASES="$id"
+      if [ "$5" = calibrator ]; then run_calibrator_cases "$d" >/dev/null 2>&1; else run_scheduler_cases "$d" >/dev/null 2>&1; fi
+      if [ "$FAIL" -gt "$before_fail" ]; then by="$id"; break; fi
+    done
+    CASES=""; _MUT_F0=""
     killed=$((FAIL - before_fail)); FAIL=$before_fail; PASS=$before_pass
-    if [ "$killed" -gt 0 ]; then ok "mutant $1 KILLED ($killed assertion(s) failed)"; else fail "mutant $1 SURVIVED"; fi
+    if [ "$killed" -gt 0 ]; then ok "mutant $1 KILLED by $by ($killed assertion(s) failed)"; else fail "mutant $1 SURVIVED (cases:$ord)"; fi
   }
   C=jev-calibrate.sh; S=jev-calibrate-schedule.sh
   mutant invalid-as-disagreement $C 'class=invalid_label' 'class=ok' calibrator "A2"
@@ -983,7 +1394,8 @@ PY
   mutant rv4-exit-trap-no-reap   $C 'declare -F reap_inflight >/dev/null && reap_inflight;' ':;' calibrator "X1"
   mutant rv4-budget-uses-TO0     $C '- RUN_START + TO + 2 * KILL_GRACE ))' '- RUN_START + TO0 + 2 * KILL_GRACE ))' calibrator "A10"
   mutant rv4-no-read-cap         $C 'out="$(head -c "$READ_CAP" "$cf/out" 2>/dev/null || true)"' 'out="$(cat "$cf/out" 2>/dev/null || true)"' calibrator "O1"
-  mutant no-write-cap            $C ' iflag=count_bytes count="$OUT_CAP"' '' calibrator "O1"
+  # round 6: the dd reader is gone (F-A); no-write-cap is retargeted to the python3 reader's cap argument (disclosed)
+  mutant no-write-cap            $C '"${CAP_READER[@]}" "$OUT_CAP"' '"${CAP_READER[@]}" 99999999999' calibrator "O1"
   mutant admission-one-grace     $C '- RUN_START + TO + 2 * KILL_GRACE ))' '- RUN_START + TO + KILL_GRACE ))' calibrator "A10"
   mutant budget-ignores-grace    $C 'if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' 'if [ $(( ${_k#*:} + KILL_GRACE )) -gt "$BUDGET_S" ]; then' calibrator "S5"
   mutant fixed-ignores-grace     $C '  if [ $(( TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' '  if [ $(( TO + KILL_GRACE )) -gt "$BUDGET_S" ]; then' calibrator "S5"
@@ -995,12 +1407,54 @@ PY
   mutant dirs-mkdir-rc1          $C 'left as they were (exit 3)" >&2; xit 3; }' 'left as they were (exit 3)" >&2; xit 1; }' calibrator "W1b W1c"
   mutant state-mkdir-rc1         $C 'nothing was labelled or written (exit 3)" >&2; xit 3; }' 'nothing was labelled or written (exit 3)" >&2; xit 1; }' calibrator "W1d" 1
   mutant lock-open-rc1           $C 'nothing was labelled or written (exit 3)" >&2; xit 3; }' 'nothing was labelled or written (exit 3)" >&2; xit 1; }' calibrator "W1g" 2
-  # R1 mutants run ONLY case R1, which calls reap_group under the kill shadow (never the real kill: see R1)
-  mutant r1-pg-gt-0              $C '&& [ "$pg" -gt 1 ] &&' '&& [ "$pg" -gt 0 ] &&' calibrator "R1"
-  mutant r1-guard-removed        $C '  [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ] && [ "$pg" -le 4194304 ] || return 0' '  :' calibrator "R1"
-  mutant r1-own-group-removed    $C '  [ -n "$MY_PGID" ] && [ "$pg" != "$MY_PGID" ] || return 0' '  :' calibrator "R1"
-  mutant r1-own-group-fail-open  $C '  [ -n "$MY_PGID" ] && [ "$pg" != "$MY_PGID" ] || return 0' '  [ "$pg" != "$MY_PGID" ] || return 0' calibrator "R1"
-  mutant r1-pg-unbounded         $C ' && [ "$pg" -le 4194304 ] || return 0' ' || return 0' calibrator "R1"
-  mutant call-dir-reused         $C 'rm -rf -- "${TMPD:?}/call/${idx:?}"; mkdir -p "$cf"' 'mkdir -p "$cf"' calibrator "M2"
+  # R1 mutants run ONLY case R1, which calls reap_group under the kill shadow inside a new PID namespace (never the real kill, never
+  # outside the namespace: see R1). Without a namespace they are SKIPPED (reported), never run.
+  r1mutant() { if [ "$R1_NS" = ok ]; then mutant "$@"; else assert_skip "mutant $1 (R1 needs a PID namespace)"; fi; }
+  r1mutant r1-pg-gt-0              $C '&& [ "$pg" -gt 1 ] &&' '&& [ "$pg" -gt 0 ] &&' calibrator "R1"
+  r1mutant r1-guard-removed        $C '  [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ] && [ "$pg" -le 4194304 ] || return 0' '  :' calibrator "R1"
+  r1mutant r1-own-group-removed    $C '  [ -n "$MY_PGID" ] && [ "$pg" != "$MY_PGID" ] || return 0' '  :' calibrator "R1"
+  r1mutant r1-own-group-fail-open  $C '  [ -n "$MY_PGID" ] && [ "$pg" != "$MY_PGID" ] || return 0' '  [ "$pg" != "$MY_PGID" ] || return 0' calibrator "R1"
+  r1mutant r1-pg-unbounded         $C ' && [ "$pg" -le 4194304 ] || return 0' ' || return 0' calibrator "R1"
+  # round 6: the call dir is now created with a plain mkdir after the rm (F-G); retargeted to drop the rm alone (disclosed)
+  mutant call-dir-reused         $C $'  rm -rf -- "${TMPD:?}/call/${idx:?}"\n' $'  :\n' calibrator "M2"
+  # ---- round 6: the round-5 reviewer's rv5-* mutants, adopted by name with its target texts verbatim (one retarget, disclosed:
+  # rv5-out-cap-is-read-cap, whose dd text is gone). Case lists are narrowed to the cases that must kill each one (disclosed).
+  mutant rv5-status-staged-first $C $'  stage_thresholds "$JEV_CONFIG_DIR/jev-thresholds.json" || xit 3\n  stage_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json" || xit 3\n  stage_status calibrated "$TOTAL_ROWS" "$CAL_ROWS" "$SKIPPED" "$PT_STATUS" "$DEMOTED" "$SAMPLES_WM" || xit 3\n' $'  stage_status calibrated "$TOTAL_ROWS" "$CAL_ROWS" "$SKIPPED" "$PT_STATUS" "$DEMOTED" "$SAMPLES_WM" || xit 3\n  stage_thresholds "$JEV_CONFIG_DIR/jev-thresholds.json" || xit 3\n  stage_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json" || xit 3\n' calibrator 'RVC'
+  mutant rv5-commit-mv-fail-continues $C $'      return 1\n    fi\n    done_list=' $'      continue\n    fi\n    done_list=' calibrator 'RVC'
+  mutant rv5-commit-unchecked    $C $'  commit_staged || xit 3\n  prune_backups' $'  commit_staged || true\n  prune_backups' calibrator 'RVC'
+  mutant rv5-trap-exit1          $C $'    exit 3\n  fi\n  exit "$rc"' $'    exit 1\n  fi\n  exit "$rc"' calibrator 'W1e'
+  mutant rv5-xit-flag-lost       $C 'xit() { _JEV_XIT=1; exit "$1"; }' 'xit() { exit "$1"; }' calibrator 'K L1 X1'
+  mutant rv5-lib-rc2-any-phase   $C 'if [ "$_JEV_XIT" = lib ] && [ "$rc" -eq 2 ]; then exit 2; fi' 'if [ "$rc" -eq 2 ]; then exit 2; fi' calibrator 'RVE2'
+  mutant rv5-mypgid-field6       $C 'read -r _ _ MY_PGID _ <<<"$_st"' 'read -r _ _ _ MY_PGID _ <<<"$_st"' calibrator 'MG1b'
+  mutant rv5-mypgid-refusal-off  $C 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || [ "$MY_PGID" -le 1 ]; then' 'if false; then' calibrator 'MG1c'
+  mutant rv5-out-cap-is-read-cap $C '"${CAP_READER[@]}" "$OUT_CAP"' '"${CAP_READER[@]}" "$READ_CAP"' calibrator 'O1'
+  mutant rv5-read-cap-doubled    $C 'OUT_CAP=2097152; READ_CAP=1048576' 'OUT_CAP=2097152; READ_CAP=2097152' calibrator 'O1'
+  mutant rv5-admission-ge        $C 'TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ] && BUDGET_HIT=1' 'TO + 2 * KILL_GRACE )) -ge "$BUDGET_S" ] && BUDGET_HIT=1' calibrator 'S5 A10'
+  mutant rv5-admission-no-elapsed $C '[ $(( $(date +%s) - RUN_START + TO + 2 * KILL_GRACE ))' '[ $(( RUN_START - RUN_START + TO + 2 * KILL_GRACE ))' calibrator 'A10 A8'
+  mutant rv5-drain-ticks-400     $C 'DRAIN_TICKS=20' 'DRAIN_TICKS=400' calibrator 'L3b'
+  mutant rv5-reap-normal-no-grace $C 'else reap_group "$cf/pg" "$KILL_GRACE"; fi' 'else reap_group "$cf/pg" 0; fi' calibrator 'RG1'
+  r1mutant rv5-r1-regex-dropped  $C '  [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ]' '  [ "$pg" -gt 1 ]' calibrator 'R1'
+  mutant rv5-sched-rc3-resets    $S '    0|1) skips_reset' '    0|1|3) skips_reset' scheduler 'C5'
+  # ---- round 6 own mutants, one per changed path (F-A .. F-I)
+  mutant mypgid-first-paren      $C '_st="${_st##*) }"' '_st="${_st#*) }"' calibrator 'MG1a MG1b'
+  mutant mypgid-seam-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_SELF_STAT_FILE+x}" ]; then' 'if [ -n "${JEV_SELF_STAT_FILE+x}" ]; then' calibrator 'MG1d'
+  mutant mypgid-report-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ "${JEV_SELF_PGID_REPORT:-}" = 1 ]; then' 'if [ "${JEV_SELF_PGID_REPORT:-}" = 1 ]; then' calibrator 'MG1d'
+  mutant mypgid-no-ps-fallback   $C '[[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || MY_PGID="$(ps -o pgid= -p $$ 2>/dev/null | tr -d '"' '"' || true)"' ':' calibrator 'MG1c'
+  mutant mypgid-le1-dropped      $C 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || [ "$MY_PGID" -le 1 ]; then' 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]]; then' calibrator 'MG1c'
+  mutant commit-signal-not-deferred $C $'  trap \'_jev_sig=${_jev_sig:-130}\' INT; trap \'_jev_sig=${_jev_sig:-143}\' TERM\n' '' calibrator 'FF1t FF1i'
+  mutant commit-mv-not-immune    $C '( trap '"''"' INT TERM; exec mv -fT' '( exec mv -fT' calibrator 'FF1t FF1i'
+  mutant worker-no-stop-check    $C '[ ! -e "$TMPD/stop" ] || return 0' ':' calibrator 'FG1'
+  mutant exit-no-stop-mark       $C ': > "$TMPD/stop" 2>/dev/null' ':' calibrator 'FG1'
+  mutant exit-no-worker-wait     $C '[ -n "$(jobs -rp)" ] || break' 'break' calibrator 'FG1'
+  mutant exit-reap-first-tick-only $C 'declare -F reap_inflight >/dev/null && reap_inflight;' '[ "$k" -gt 0 ] || reap_inflight;' calibrator 'FG2'
+  mutant mv-no-T                 $C 'mv -fT --' 'mv -f --' calibrator 'MV1'
+  mutant stage-dir-unchecked     $C '  _stage_not_dir "$real" || { cat >/dev/null; return 1; }' '  :' calibrator 'MV1'
+  mutant prune-word-split        $C $'  cs=( "$dir"/jev-thresholds.[0-9]*.json ); [ -e "${cs[0]}" ] || return 0\n  for (( k = ${#cs[@]} - 1; k >= 0; k-- )); do\n    c="${cs[$k]}"\n' $'  for c in $(ls -1r -- "$dir"/jev-thresholds.[0-9]*.json 2>/dev/null); do\n' calibrator 'P1'
+  mutant prune-oldest-first      $C 'for (( k = ${#cs[@]} - 1; k >= 0; k-- )); do' 'for (( k = 0; k < ${#cs[@]}; k++ )); do' calibrator 'P1'
+  mutant sched-put-unchecked     $S 'skips_put "$n" || exit 1; printf' 'skips_put "$n"; printf' scheduler 'C7'
+  mutant probe-off               $C $'\ncap_reader_probe\n' $'\n:\n' calibrator 'PF1r'
+  mutant probe-no-stop-check     $C 'if kill -0 "$rp" 2>/dev/null; then why="the reader did not stop at the cap"' 'if false; then why="the reader did not stop at the cap"' calibrator 'PF1n PF1u'
+  mutant probe-no-extra-check    $C $'\n    elif read -r -N 1 -t 0.05 -u "$r" ch 2>/dev/null; then why="the reader kept more than the cap"; fi' '; fi' calibrator 'PF1o'
+  mutant reader-seam-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_TEST_CAP_READER:-}" ]; then' 'if [ -n "${JEV_TEST_CAP_READER:-}" ]; then' calibrator 'PF1p'
 fi
 finish

@@ -95,8 +95,10 @@ SCHED_LOCK="$STATE/calibration-schedule.lock"
 # rmw_pause — TEST SEAM (JEV_TEST=1 only, round 3 T2): JEV_SCHED_RMW_DELAY_S widens the read-modify-write window inside the lock so a
 # lost update is deterministic when the lock is missing; it drops a marker first so a test can start a competitor inside the window.
 rmw_pause() { [ -n "${RMW_DELAY:-}" ] || return 0; : > "$STATE/calibration-schedule.rmw.$BASHPID"; sleep "$RMW_DELAY"; rm -f -- "$STATE/calibration-schedule.rmw.$BASHPID"; }
-skips_incr() { # skips_incr -> prints the new busy_skips; the read-modify-write is serialised (two timers can fire together)
-  ( mkdir -p "$STATE"; exec 8>>"$SCHED_LOCK"; flock -w 30 8 || exit 1; n=$(( $(skips_get) + 1 )); rmw_pause; skips_put "$n"; printf '%s' "$n" )
+skips_incr() { # skips_incr -> prints the new busy_skips; the read-modify-write is serialised (two timers can fire together).
+  # Round 6 (F-I): it runs in a command substitution, where set -e does not apply, so a failing write must fail it EXPLICITLY;
+  # before, a busy_skips that could not be written was still printed and counted (the starvation bound saw a count never stored).
+  ( mkdir -p "$STATE"; exec 8>>"$SCHED_LOCK"; flock -w 30 8 || exit 1; n=$(( $(skips_get) + 1 )); rmw_pause; skips_put "$n" || exit 1; printf '%s' "$n" )
 }
 skips_reset() { # skips_reset — busy_skips back to 0, under the SAME lock (round 3, S3): an unlocked reset racing an increment is lost
   ( mkdir -p "$STATE"; exec 8>>"$SCHED_LOCK"; flock -w 30 8 || exit 1; skips_put 0 )
@@ -149,7 +151,7 @@ do_run() {
   if reason="$(host_busy)"; then
     hard=0; mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"
     if [ -n "$mem" ] && over "$mem" "$HARD_MEM"; then hard=1; fi
-    cnt="$(skips_incr)" || { echo "jev-calibrate-schedule: could not take the schedule state lock; cannot determine" >&2; exit 2; }
+    cnt="$(skips_incr)" || { echo "jev-calibrate-schedule: could not take the schedule state lock or write busy_skips; cannot determine" >&2; exit 2; }
     if [ "$hard" = 1 ]; then
       log "skip kind=$kind reason=host-busy($reason) hard-mem-ceiling(mem-psi-avg10=$mem>$HARD_MEM) busy_skips=$cnt/$MAX_SKIPS"
       echo "jev-calibrate-schedule: skipped ($reason; memory pressure above the hard ceiling $HARD_MEM is never overridden)"; exit 0
@@ -175,7 +177,7 @@ do_run() {
   # report, rc 1 nothing calibratable) and under the schedule lock. rc 75 (another run holds the lock: nothing ran), rc 2 (refused
   # before labelling) and a crash (any other rc) leave the counter as it is, so a window that never ran never relieves starvation.
   case "$rc" in
-    0|1) skips_reset || { log "warn kind=$kind could-not-reset-busy_skips(schedule lock not taken in 30 s)"; echo "jev-calibrate-schedule: could not take the schedule state lock to reset busy_skips" >&2; } ;;
+    0|1) skips_reset || { log "warn kind=$kind could-not-reset-busy_skips(schedule lock not taken in 30 s, or the state file not written)"; echo "jev-calibrate-schedule: could not take the schedule state lock or write busy_skips to reset it" >&2; } ;;
   esac
   # rc 75 = another calibration run holds the run lock: an honest skip, not a failed unit
   if [ "$rc" -eq 75 ]; then echo "jev-calibrate-schedule: another calibration run is in progress; skipped"; exit 0; fi
