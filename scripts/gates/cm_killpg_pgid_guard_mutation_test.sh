@@ -734,6 +734,76 @@ expect_pass "GF-J3 tuple joined across two lines, audited marker on each of its 
     "$(mkfix gfj3 tests/test_m.py 'M = [\n    ("R06", "os.killpg(pgid, 9)",  # killpg-gate:allow mutation anchor text\n     "pass"),  # killpg-gate:allow mutation anchor text\n]\n')"
 expect_fail "F-J2 argv joined across two lines, marker on the first line only" \
     "$(mkfix fj2 tests/test_m.py 'cmd = ["kill", "-9",  # killpg-gate:allow first line only\n       "-1"]\n')"
+# Review r3 N1 fixtures (2026-12-15): every line the record spans must carry its own marker, wherever it sits.
+expect_fail "P1-LAST argv joined across two lines, marker on the last line only" \
+    "$(mkfix p1last tests/test_m.py 'cmd = ["kill", "-9",\n       "-1"]  # killpg-gate:allow last line only\n')"
+expect_fail "P2-MID argv joined across three lines, the middle line unmarked" \
+    "$(mkfix p2mid tests/test_m.py 'cmd = ["kill",  # killpg-gate:allow a\n       "-9",\n       "-1"]  # killpg-gate:allow c\n')"
+expect_pass "P3-ALL3 argv joined across three lines, every line marked (golden-FALSE)" \
+    "$(mkfix p3all3 tests/test_m.py 'cmd = ["kill",  # killpg-gate:allow a\n       "-9",  # killpg-gate:allow b\n       "-1"]  # killpg-gate:allow c\n')"
+expect_fail "P4-HD argv joined across two lines inside a heredoc, marker on the first line only" \
+    "$(mkfix p4hd tests/test_x.sh "#!/bin/bash\npython3 - <<'EOF'\ncmd = [\"kill\", \"-9\",  # killpg-gate:allow first line only\n       \"-1\"]\nEOF\n")"
+expect_pass "P5-HDALL argv joined across two lines inside a heredoc, both lines marked (golden-FALSE)" \
+    "$(mkfix p5hdall tests/test_x.sh "#!/bin/bash\npython3 - <<'EOF'\ncmd = [\"kill\", \"-9\",  # killpg-gate:allow a\n       \"-1\"]  # killpg-gate:allow b\nEOF\n")"
+expect_fail "P6-NONTEST argv joined across two lines, both lines marked, NOT a test path (marker ignored)" \
+    "$(mkfix p6nontest lib/w.py 'cmd = ["kill", "-9",  # killpg-gate:allow a\n       "-1"]  # killpg-gate:allow b\n')"
+expect_fail "F-J4 last item a triple-quoted string spanning two lines (its first line can carry no comment)" \
+    "$(mkfix fj4tq tests/test_m.py 'cmd = ["kill",  # killpg-gate:allow a\n       """-9\n-1"""]  # killpg-gate:allow b\n')"
+
+# JOINED-RECORD PAIRED MUTATIONS (§1.1, review r3 N1): KM3/KM4/KM6 are the reviewer's mutants, adopted
+# verbatim; KX1..KX4 are this round's own. Each is applied to a private copy of the gate and the named
+# fixtures MUST then return the given exit status. KM8 (the string token's END line read from its START
+# line) is recorded EQUIVALENT: the two differ only for a multi-line string token, and the first line of
+# such a token can never hold a COMMENT token (a comment runs to the end of its line, and the string
+# starts after any code on that line), so that line is never in `marks` and the record is kept either
+# way. The equivalence is asserted on every joined-record fixture (F-J4 is the multi-line-string shape).
+jr_mut() { # $1=name  $2=old text  $3=new text  $4="fixture:rc ..." | EQUIV
+    local name="$1" old="$2" new="$3" spec="$4" mg fx want got bad=0 n=0
+    mg="$TMP/mut_jr_${name}.sh"
+    if ! OLD="$old" NEW="$new" SRC="$GATE" DST="$mg" python3 -I -c '
+import os
+s = open(os.environ["SRC"]).read()
+o = os.environ["OLD"]
+if s.count(o) != 1:
+    raise SystemExit(3)
+open(os.environ["DST"], "w").write(s.replace(o, os.environ["NEW"], 1))'; then
+        echo "❌ META FAIL: joined-record mutation ${name} — target text not found exactly once in the gate (stale mutation)"
+        rc=1; return
+    fi
+    if [ "$spec" = EQUIV ]; then
+        for fx in gfj1 gfj3 fj2 p1last p2mid p3all3 p4hd p5hdall p6nontest fj4tq; do
+            n=$(( n + 1 ))
+            bash "$GATE" --root "$TMP/$fx" >/dev/null 2>&1; want=$?
+            bash "$mg" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
+            if [ "$got" -ne "$want" ]; then
+                echo "❌ META FAIL: joined-record mutation ${name} was recorded EQUIVALENT but fixture ${fx} changed (rc ${want} -> ${got})"
+                bad=$(( bad + 1 ))
+            fi
+        done
+        [ "$bad" -eq 0 ] && echo "✅ META OK:   joined-record mutation ${name} — EQUIVALENT as recorded: none of ${n} fixtures changed"
+    else
+        for fx in $spec; do
+            n=$(( n + 1 ))
+            want="${fx##*:}"; fx="${fx%%:*}"
+            bash "$mg" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
+            if [ "$got" -ne "$want" ]; then
+                echo "❌ META FAIL: joined-record mutation ${name} — fixture ${fx} did not change (rc=${got}, expected ${want} under the mutant)"
+                bad=$(( bad + 1 ))
+            fi
+        done
+        [ "$bad" -eq 0 ] && echo "✅ META OK:   joined-record mutation ${name} — killed by all ${n} named fixtures"
+    fi
+    [ "$bad" -eq 0 ] || rc=1
+}
+JR='joined = [r for r in joined if not all(x in marks for x in range(r[0], r[2] + 1))]'
+jr_mut KM3 "$JR" 'joined = [r for r in joined if not all(x in marks for x in (r[0], r[2]))]' "p2mid:0 fj4tq:0"
+jr_mut KM4 "$JR" 'joined = [r for r in joined if not all(x in marks for x in (r[2],))]' "p1last:0 p2mid:0 fj4tq:0"
+jr_mut KM6 'joined.append((idxs[0] + ln, tx, idxs[0] + end))' 'joined.append((idxs[0] + ln, tx, idxs[0] + ln))' "p4hd:0"
+jr_mut KM8 $'            cur.append(strbody(t.string))\n            last[0] = t.end[0]' $'            cur.append(strbody(t.string))\n            last[0] = t.start[0]' EQUIV
+jr_mut KX1 "$JR" 'joined = [r for r in joined if not all(x in marks for x in range(r[0], r[2]))]' "fj2:0 p4hd:0"
+jr_mut KX2 "$JR" 'joined = [r for r in joined if not any(x in marks for x in range(r[0], r[2] + 1))]' "fj2:0 p1last:0 p2mid:0 p4hd:0 fj4tq:0"
+jr_mut KX3 $'        if allowok:\n            joined = [r' $'        if True:\n            joined = [r' "p6nontest:0"
+jr_mut KX4 $'        if allowok:\n            joined = [r' $'        if False:\n            joined = [r' "gfj1:1 gfj3:1 p3all3:1 p5hdall:1"
 
 # scan-SCOPE test (third-party prune, hostile-manifest and prefix-collision cases + their paired mutations)
 if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" >/dev/null 2>&1; then

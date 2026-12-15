@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T04:34:00Z |
+| Last modified | 2026-12-15T23:40:00Z |
 | Status | active |
 
 ## Table of contents
@@ -35,6 +35,21 @@ Beyond those two polarities the suite carries two further groups:
   Several of these survive a base gate that "blanks nothing"; the header records that the gate at
   `3ad667a` caught the blanking-class ones and the round-1 shapes were added because they escaped.
 - **`R*`** shapes each MUST FAIL; **`GF*`** shapes each MUST PASS.
+- **joined records (review round 3 of `vehicle/gates-main`, finding N1)** — a call split across
+  several physical lines is one record, and an audited marker sets it aside only when EVERY line the
+  record spans carries its own marker, and only on a test path. `F-J2`, `P1-LAST`, `P2-MID`, `P4-HD`
+  (inside a heredoc), `P6-NONTEST` (all lines marked, but not a test path) and `F-J4` (last item a
+  triple-quoted string spanning two lines) MUST FAIL; `GF-J1`, `GF-J3`, `P3-ALL3` and `P5-HDALL`
+  MUST PASS.
+- **joined-record paired mutations** — each is applied to a private copy of the gate, and the named
+  fixtures must then change their exit status. `KM3` (check only the first and last line), `KM4`
+  (check only the last line) and `KM6` (heredoc record ends on its first line) are the reviewer's
+  mutants, adopted verbatim; `KX1` (range stops one line short), `KX2` (`any` instead of `all`),
+  `KX3` (markers honoured off a test path) and `KX4` (markers never honoured) are this round's own.
+  `KM8` (a string token's end line read from its start line) is recorded EQUIVALENT and asserted
+  so on every joined-record fixture: the first line of a multi-line string can never hold a comment
+  token, so that line is never in the marked set and the record is kept either way. A mutation whose
+  target text is not found exactly once in the gate is reported as a stale mutation (META FAIL).
 
 Every fixture is **inert source text** the gate's scanner reads. No real `killpg`/`kill` syscall is
 ever executed.
@@ -82,3 +97,7 @@ project path (§11.4.28).
 
 2026-12-05T04:34:00Z — read directly from `scripts/gates/cm_killpg_pgid_guard_mutation_test.sh`
 (lines 1–12, the exit-code block at 31–40, and the tail). Not executed here.
+
+2026-12-15 (revision 2) — the joined-record fixtures and mutations above were added in review round 3
+of `vehicle/gates-main`; the runs of this suite on the committed head are recorded in
+`docs/qa/gates_main_7d2677ed_2026-12-09/README.md`, section "Review round 3".
