@@ -1,6 +1,69 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
-## Unreleased — 2026-12-09 — development after helixconstitution-v74-pre-1
+## helixconstitution-v74-pre-2 — 2026-12-09 — PROVISIONAL pre-release
+
+**Status of this entry: PROVISIONAL pre-release (§11.4.290(G)), cut under the operator order of 2026-12-09. Nothing in it is VERIFIED-DONE. It adds two pull requests to `helixconstitution-v74-pre-1`; each holds an independent review verdict of GO-with-follow-ups (§11.4.276(G)), not a zero-finding GO, and their follow-ups are open. Every item carried from `helixconstitution-v74-pre-1` keeps the status that entry gives it. Evidence class: gate-logic and host-only (§11.4.289(C)(2)). The release made no live model call and ran no agent CLI.**
+
+This pre-release was cut by the same manual path as `helixconstitution-v74-pre-1` (release notes through a pull request merged as a merge commit, an annotated tag on the merge commit, the tag pushed to each upstream, Release objects created per forge), not by `scripts/release.sh`: the release engine does not yet accept the `-pre-<N>` id form, and that engine change is still under review. The Constitution no longer has a Codeberg mirror (PR #64), so this tag is not pushed to Codeberg.
+
+### VERIFIED
+
+- None.
+
+### PROVISIONAL
+
+New in this pre-release:
+
+| PR | Change | Integrated head | Merge commit | Last independent verdict |
+| --- | --- | --- | --- | --- |
+| [#64](https://github.com/HelixDevelopment/constitution/pull/64) | Codeberg removed from the Constitution's own mirror set; Codeberg support kept for consuming projects | `d1f15904` | `7d2677ed` | GO-with-follow-ups (delta review of the round-1 follow-up commit) |
+| [#65](https://github.com/HelixDevelopment/constitution/pull/65) | release tests: 15 failures fixed at root cause (stale digest-seam fixture; a pty case that drove the real repository) | `6184f63a` | `5cb2370a` | GO-with-follow-ups (round 1) |
+
+Carried from `helixconstitution-v74-pre-1`, unchanged in this pre-release: pull requests #52 to #63, with the verdicts and open findings listed in that entry below. No follow-up pull request for any of them has landed.
+
+Open findings of the new pull requests:
+
+- #64: the follow-up vehicle `task/nocodeberg-followups` is not in this release; its round-3 review was NO-GO. The own-mirror gate `CM-OWN-MIRROR-SET-EXCLUDES` reads a recipe file's last assignment while four shipped readers take the first, so the gate can report PASS for a recipe that pushes to Codeberg; earlier rounds found URL shapes (for example `https://codeberg.org#@github.com/...`, a scheme-less `host:x@codeberg.org`) that the gate passes while git or curl connect to codeberg.org. The reviewer reported that no current recipe is affected. A checkout configured before PR #64 still carries a `codeberg` remote and a Codeberg push URL on `origin` until the operator removes them.
+- #65: follow-ups F3 to F8 of the review are owed as tracked items; findings F-A (the release engine refuses a `-pre-<N>` tag) and F-B (validation does not run on an export of the tagged commit) are separate engine items, not fixed here.
+
+### REOPENED
+
+- CON-255, CON-257 and CON-651: still `Reopened` in `docs/Issues.md` at this tag (see the `helixconstitution-v74-pre-1` entry for their descriptions).
+
+### OVERDUE
+
+- Not computed: no verification-job ledger was read for this pre-release (UNCONFIRMED, §11.4.6).
+
+### Open hardening work NOT in this pre-release
+
+None of the following has landed on `main`; each is in a fixer or review round under its own budget (§11.4.276), and its state here is the conductor's status at the time of the cut:
+
+- the release engine accepting `<release>-pre-<N>` ids (vehicle `task/release-accept-pre-n`, in review);
+- the workable-item id allocator (NO-GO at round 3; later rounds running);
+- dynamic, cgroup-aware host limits and the CodeGraph writer limits (NO-GO at round 1; a fixer tip awaits review);
+- Jev calibration (NO-GO at round 1, including host-safety findings; fixer running);
+- the §11.4.185 manual-QA catalogue (NO-GO at round 1; fixer running);
+- the no-Codeberg follow-ups (round 3 NO-GO, see #64 above);
+- the git-environment census, the documentation-path masking, the SKILL.md frontmatter writer (structural replacement after a round-5 NO-GO), the third-party fork register, the §11.4.305 anchor and the Pi walk-up structural replacements;
+- the follow-up fixes of the vehicles merged in `helixconstitution-v74-pre-1`: Claude, Pi, Kimi and OpenCode live matrices, the live call harness, the Lumen writer-wait and freshness gate;
+- the gates already failing on `main` (full-suite manifest, scripts index, README entry-point, script-docs ratchet and others listed in the `helixconstitution-v74-pre-1` entry).
+
+### Checks run for this pre-release
+
+- Release-notes commit: only `CHANGELOG.md` and its two generated twins change; `CHANGELOG.html` regenerated with the recipe of `scripts/testing/export_docs_formats.sh` (`pandoc --standalone -f markdown-yaml_metadata_block -t html5 --metadata title=CHANGELOG`, then `scripts/testing/escape_unknown_html_tags.py`; the same recipe reproduces the previous HTML byte for byte, and the plain `pandoc` command used for `helixconstitution-v74-pre-1` no longer does), `CHANGELOG.pdf` with `weasyprint`; a regular-expression credential scan of the diff.
+- The tag and every Release object are read back per upstream with `git ls-remote --tags` and the forge APIs (§11.4.299); the per-forge results are in the release report, not in this entry.
+
+### Honest limits
+
+- No test suite, gate sweep or §11.4.40 retest was run for this cut; the test evidence of the new pull requests is the evidence recorded in their descriptions.
+- The review status of #64 and #65 comes from the conductor's records of the reviews; the review files are in session scratch space, not in the repository.
+- The development note below was written before its reviews; its review status is the one stated in this entry.
+
+### Owed
+
+- Everything owed by the `helixconstitution-v74-pre-1` entry.
+- The follow-ups of #64 and #65 named above, each through its own reviewed pull request.
+- The production release `helixconstitution-v74`: every open review to GO, the §11.4.40 full retest and the operator's §11.4.185 manual QA.
 
 #### Codeberg removed from the Constitution's OWN mirror set (operator decision 2026-12-09)
 
