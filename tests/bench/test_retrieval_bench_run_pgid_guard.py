@@ -1,17 +1,38 @@
 """test_retrieval_bench_run_pgid_guard.py — scripts/bench/retrieval_bench.py run().
 
 Purpose: run() must keep its timeout bound when a grandchild holds the pipes, and
-must never signal process group <= 1 or its own group (§11.4.263).
+must never signal process group <= 1 or its own group (§11.4.263). A failure to read the
+group id or to signal the group is never tolerated silently: run() kills and reaps what it
+started and raises (§11.4.252; review r3 of vehicle/gates-main, N2).
 Usage: python3 -I tests/bench/test_retrieval_bench_run_pgid_guard.py [path-to-retrieval_bench.py]
 Side-effects: spawns short-lived bash/sleep children in their own process group; one pid file in a
 temporary directory that is removed.
 Exit codes: 0 every case passed, 1 a case failed.
 Classification: universal (§11.4.17).
 """
-import contextlib, importlib.util, os, sys, tempfile, time, unittest
+import contextlib, importlib.util, os, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "bench", "retrieval_bench.py")
 spec = importlib.util.spec_from_file_location("rb", SRC); rb = importlib.util.module_from_spec(spec); spec.loader.exec_module(rb)
+def _gone(pid, secs=5.0):
+    """True once pid has exited (no /proc entry, or a zombie) within secs, else False.
+    Reading an already-open /proc/<pid>/stat after the task is reaped raises ProcessLookupError (ESRCH),
+    not FileNotFoundError: measured on this host, 37 of 300 runs hit that race (review r3 N3). Both mean gone."""
+    deadline = time.time() + secs
+    while time.time() < deadline:
+        try:
+            with open("/proc/%d/stat" % pid) as fh:
+                st = fh.read().rsplit(")", 1)[1].split()[0]
+        except (FileNotFoundError, ProcessLookupError):
+            return True
+        if st == "Z":
+            return True
+        time.sleep(0.1)
+    return False
+def _cleanup(pid):
+    if isinstance(pid, int) and pid > 1:
+        with contextlib.suppress(ProcessLookupError):  # guardrails:allow test cleanup; the process may exit before the kill
+            os.kill(pid, 9)
 class T(unittest.TestCase):
     def test_timeout_bound_with_grandchild(self):
         t=time.time(); rc,out,err,secs = rb.run(["bash","-c","sleep 30 & sleep 30"], "/", 2)
@@ -44,19 +65,69 @@ class T(unittest.TestCase):
             self.assertEqual(rc, 0)
             with open(pf) as fh:
                 gpid = int(fh.read().strip())
-        deadline = time.time() + 5
-        alive = True
-        while time.time() < deadline:
-            try:
-                with open("/proc/%d/stat" % gpid) as fh:
-                    st = fh.read().rsplit(")", 1)[1].split()[0]
-            except FileNotFoundError:
-                alive = False; break
-            if st == "Z":
-                alive = False; break
-            time.sleep(0.1)
+        alive = not _gone(gpid)
         if alive:
-            with contextlib.suppress(ProcessLookupError):  # guardrails:allow test cleanup; the grandchild may exit before the kill
-                os.kill(gpid, 9)
+            _cleanup(gpid)
         self.assertFalse(alive, "grandchild %d still running after a normal exit" % gpid)
+    def test_killpg_permission_error_propagates(self):
+        # Only "the group already exited" (ProcessLookupError) is tolerated. Any other failure to signal the
+        # group, PermissionError included, must reach the caller (review r3 N2; kills RB4 and RB5, which widen
+        # the suppress to PermissionError or to Exception).
+        with mock.patch.object(rb.os, "killpg", side_effect=PermissionError(1, "Operation not permitted")):  # killpg-gate:allow patches os.killpg with a raising mock; run() is the code under test
+            with self.assertRaises(PermissionError):
+                rb.run(["true"], "/", 10)
+    def test_killpg_permission_error_after_timeout_reaps_child(self):
+        # The same failure after a timeout: the error propagates AND the still-running direct child is killed
+        # and reaped first, never left running behind the raised error.
+        seen = []
+        real_popen = subprocess.Popen
+        def spy(*a, **k):
+            pr = real_popen(*a, **k); seen.append(pr); return pr
+        with mock.patch.object(rb.subprocess, "Popen", side_effect=spy), \
+             mock.patch.object(rb.os, "killpg", side_effect=PermissionError(1, "Operation not permitted")):  # killpg-gate:allow patches os.killpg with a raising mock; run() is the code under test
+            t = time.time()
+            with self.assertRaises(PermissionError):
+                rb.run(["sleep", "30"], "/", 1)
+            self.assertLess(time.time() - t, 10)
+        self.assertEqual(len(seen), 1)
+        reaped = seen[0].returncode is not None
+        if not reaped:
+            _cleanup(seen[0].pid); seen[0].wait()
+        self.assertTrue(reaped, "direct child %d left unreaped behind the raised error" % seen[0].pid)
+    def test_getpgid_error_fails_closed(self):
+        # Reading the group id of our own unreaped child cannot fail on Linux; if it does, run() must not go on
+        # without it (that silently skipped the group kill and leaked a grandchild). It kills the group the child
+        # leads (a session leader: group id == pid), reaps the child and raises (review r3 N2).
+        for exc in (PermissionError(1, "Operation not permitted"), ProcessLookupError(3, "No such process")):
+            with self.subTest(exc=type(exc).__name__), tempfile.TemporaryDirectory() as d:
+                pf = os.path.join(d, "pid")
+                seen = []
+                real_popen = subprocess.Popen
+                def spy(*a, **k):
+                    pr = real_popen(*a, **k); seen.append(pr); return pr
+                def fail_when_grandchild_started(pid, _exc=exc, _pf=pf):
+                    # Fail only once the grandchild exists and its pid is written, so the leak check below is
+                    # never vacuous (a child killed before it forks proves nothing about the group kill).
+                    for _ in range(100):
+                        if os.path.exists(_pf) and os.path.getsize(_pf) > 0:
+                            break
+                        time.sleep(0.05)
+                    raise _exc
+                t = time.time()
+                with mock.patch.object(rb.subprocess, "Popen", side_effect=spy), \
+                     mock.patch.object(rb.os, "getpgid", side_effect=fail_when_grandchild_started):
+                    with self.assertRaises(type(exc)):
+                        rb.run(["bash", "-c", 'sleep 30 & echo $! > "$1"; sleep 30', "x", pf], "/", 2)
+                self.assertLess(time.time() - t, 10)
+                self.assertEqual(len(seen), 1)
+                reaped = seen[0].returncode is not None
+                if not reaped:
+                    _cleanup(seen[0].pid); seen[0].wait()
+                with open(pf) as fh:
+                    gpid = int(fh.read().strip())
+                leaked = not _gone(gpid)
+                if leaked:
+                    _cleanup(gpid)
+                self.assertTrue(reaped, "direct child left unreaped behind the raised error")
+                self.assertFalse(leaked, "grandchild %s still running after the raised error" % gpid)
 unittest.main(argv=["x"], verbosity=2)
