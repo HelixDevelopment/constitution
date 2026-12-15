@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-03 |
-| Last modified | 2026-12-09T15:30:00Z |
+| Last modified | 2026-12-15T19:00:00Z |
 | Status | active |
 | Owner | `scripts/jev/jev-calibrate.sh` (producer); `scripts/jev/jev-status.sh` (the only reader of the raw file) |
 | Contract test | `tests/jev/test_jev_calibration_contract.sh` (real producer, no hand-written consumer fixture, paired mutations) |
@@ -24,7 +24,11 @@ runs the real producer.
 ## The file
 
 Path: `$JEV_STATE_DIR/jev-calibration-status.json` (default `~/.local/state/jev/`), mode 0600, written atomically on every
-non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema version 1:
+non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Since round 5 (2026-12-15) a calibrated run stages
+both copies of `jev-thresholds.json` and this file first and renames them only when all three are staged, this file last,
+so a reader never sees new thresholds next to an old status. A failure before the renames (for example a read-only or
+missing evidence directory) leaves all three unchanged and exits 3. A failure between two renames cannot be undone; the
+run prints `COMMIT INCOMPLETE`, names the files, and exits 3. Schema version 1:
 
 | Key | Type | Meaning |
 | --- | --- | --- |
@@ -33,12 +37,12 @@ non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema ve
 | `result` | string | `calibrated`, `nothing-calibratable` or `no-decisions` |
 | `floor`, `min_sample` | number, int | the promotion floor and minimum labelled sample used |
 | `rows` | object | `total`, `calibratable`, `skipped_uncalibratable` |
-| `per_type` | object | `<type>` -> `{n, agreement, promoted, mode, reason, label_errors, label_error_classes, not_attempted}` (`n` labelled rows, `agreement` 0..1, `promoted` bool, `mode` `shadow` or `enforce`; `label_errors` calls that produced no comparable label, split in `label_error_classes` `{timeout, cmd_failed, unparseable, invalid_label}`; `not_attempted` sampled rows the run budget or the fail-fast stop left unlabelled. Errors and unattempted rows are never counted as agreement or as disagreement) |
+| `per_type` | object | `<type>` -> `{n, agreement, promoted, mode, reason, label_errors, label_error_classes, not_attempted}` (`n` labelled rows, `agreement` 0..1, `promoted` bool, `mode` `shadow` or `enforce`; `reason` why the type was not promoted, for example `insufficient-sample (<n> < <min>)` (followed by the label-error and not-attempted counts when there were any) or `no-confidence-bin-meets-floor (<floor>)`, empty when promoted; `label_errors` calls that produced no comparable label, split in `label_error_classes` `{timeout, cmd_failed, unparseable, invalid_label}`; `not_attempted` sampled rows the run budget or the fail-fast stop left unlabelled. Errors and unattempted rows are never counted as agreement or as disagreement) |
 | `demoted` | array of string | types that were promoted by the previous run and are now back in shadow |
 | `samples_watermark_ts` | number | newest calibratable sample ts seen; the sample-size trigger counts rows newer than this |
 | `next_due_ts`, `trigger_n` | number, int | advisory schedule values |
 | `inputs_fingerprint` | string | constitution revision and decision-model id the calibration was earned against |
-| `labeller` | object or null | how the labeller behaved (added 2026-12-09): `kind`, `timeout_s` (start of run), `timeout_final_s`, `timeout_source` (`env:...` fixed, or `adaptive:...`), `timeout_min_s`/`timeout_max_s`/`timeout_factor`, `measured_calls`, `latency_p50_s`/`latency_p90_s` (a timed-out call counts as its timeout, a lower bound; fast `cmd_failed` calls are excluded), `parallelism` and `parallelism_inputs`, `budget_s`, `budget_exhausted`, `fail_fast`, `max_wave` (the largest number of calls one wave really started; 0 when no call started), `host_refused` (bool: the host was over its memory or thread reserve before a wave, so no further call started and the remaining rows are `not_attempted`), `host_refusal` (string: the measured reason, empty when not refused), `labeller_unavailable_run` (bool: the fail-fast stop fired in this run; it is run-wide, so later types are `not_attempted` and carry `labeller_unavailable: true`). Added 2026-12-15 (round 3): these four keys were written since 2026-12-09 but were missing here. A run that labels nothing carries the previous latency values over, so the next run's adaptive timeout keeps its history |
+| `labeller` | object or null | how the labeller behaved (added 2026-12-09): `kind`, `timeout_s` (start of run), `timeout_final_s`, `timeout_source` (`env:...` fixed, or `adaptive:...`), `timeout_min_s`/`timeout_max_s`/`timeout_factor`, `measured_calls`, `latency_p50_s`/`latency_p90_s` (a timed-out call counts as its timeout, a lower bound; fast `cmd_failed` calls are excluded), `latency_censoring` (string: a fixed sentence that states that censoring rule inside the record itself, so a reader of the raw file does not take the percentiles for exact latencies; written since 2026-12-09, missing from this table until round 5), `parallelism` and `parallelism_inputs`, `budget_s`, `budget_exhausted`, `fail_fast`, `max_wave` (the largest number of calls one wave really started; 0 when no call started), `host_refused` (bool: the host was over its memory or thread reserve before a wave, so no further call started and the remaining rows are `not_attempted`), `host_refusal` (string: the measured reason, empty when not refused), `labeller_unavailable_run` (bool: the fail-fast stop fired in this run; it is run-wide, so later types are `not_attempted` and carry `labeller_unavailable: true`). Added 2026-12-15 (round 3): these four keys were written since 2026-12-09 but were missing here. A run that labels nothing carries the previous latency values over, so the next run's adaptive timeout keeps its history |
 
 ## What consumers read (`jev-status.sh --json`)
 

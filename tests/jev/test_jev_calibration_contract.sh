@@ -6,7 +6,9 @@
 # never fire. Here the file is written by the REAL producer (its documented test seam: JEV_CALIBRATE_ALIAS_CMD supplies the
 # labeler, no live model) and NOTHING on the consumer side is hand-written JSON.
 # GATE-LOGIC for the labeler only (§11.4.289(C)(2)); producer, status, banner and report are the real scripts.
-#   P1 producer file has the documented schema (docs/jev/calibration-state-schema.md names every key)
+#   P1 producer file has the documented schema: docs/jev/calibration-state-schema.md names, as a `backticked` name, every key
+#      the producer wrote at the top level, in rows, in per_type.<t> and in labeller (round 5: before, only 8 keys were
+#      checked although this line said "every key"; nested sub-objects such as parallelism_inputs are not checked)
 #   S1 jev-status --json calibration_summary: promoted/demoted/agreement/last_run derived from what the producer wrote
 #   B1 banner "Calibration:" line shows the REAL promoted types, agreement and last-run date (not "?" / "n/a")
 #   R1 report "Calibration and agreement" section likewise
@@ -48,6 +50,17 @@ assert_file_exists "$DOC" "P1 schema document exists"
 for k in last_run_ts per_type promoted agreement demoted samples_watermark_ts calibration_summary schema_ok; do
   assert_contains "$DOC" "$k" "P1 schema document names '$k'"
 done
+# round 5, F7: the header promised "names every key" but only the eight above were checked, and the labeller key
+# latency_censoring went undocumented for a week. Every key the REAL producer wrote (top level, rows, per_type.<t>, labeller)
+# must appear in the document as a `backticked` name. Control needle: a key the producer certainly writes (last_run_ts) is
+# found through the same instrument, and a fabricated name is not, so a zero count of missing keys is evidence, not blindness.
+doc_names() { grep -c -F -- "\`$1\`" "$DOC" 2>/dev/null || true; }
+[ "$(doc_names last_run_ts)" -ge 1 ] && ok "P1 control needle: \`last_run_ts\` is found in the document" || fail "P1 control needle: \`last_run_ts\` not found (instrument blind)"
+[ "$(doc_names zz_fabricated_key_r5)" -eq 0 ] && ok "P1 negative needle: a fabricated key is not found" || fail "P1 negative needle matched a fabricated key"
+_pkeys="$(jq -r '[keys[], (.rows // {} | keys[]), (.per_type // {} | .[] | keys[]), (.labeller // {} | keys[])] | unique | .[]' "$STF" 2>/dev/null)"
+[ "$(printf '%s\n' "$_pkeys" | grep -c .)" -ge 20 ] && ok "P1 the producer's key set was read ($(printf '%s\n' "$_pkeys" | grep -c .) keys)" || fail "P1 could not read the producer's key set (got [$_pkeys])"
+_missing=""; for k in $_pkeys; do [ "$(doc_names "$k")" -ge 1 ] || _missing="$_missing $k"; done
+assert_eq "" "$_missing" "P1 every key the producer wrote is named in calibration-state-schema.md"
 # ---- S1 status summary derived from the producer's file
 bash "$ST" --json --no-validate >"$T/s.json" 2>"$T/s.err"; assert_rc 0 "$?" "S1 jev-status --json rc 0"
 assert_eq '["ca"]' "$(jq -c '.calibration_summary.promoted' "$T/s.json")" "S1 summary promoted = [ca] (what the producer wrote)"
