@@ -52,13 +52,15 @@
 #     "inputs_fingerprint": "<str>",          # what this calibration was earned against (§11.4.285), read by the stale trigger
 #     "labeller": { "kind", "timeout_s", "timeout_final_s", "timeout_source", "timeout_min_s", "timeout_max_s", "timeout_factor",
 #                   "measured_calls", "latency_p50_s", "latency_p90_s", "latency_censoring", "parallelism", "parallelism_inputs",
-#                   "budget_s", "budget_exhausted", "fail_fast", "host_refused", "host_refusal", "labeller_unavailable_run" } }
+#                   "budget_s", "budget_exhausted", "fail_fast", "max_wave", "host_refused", "host_refusal", "labeller_unavailable_run" } }
 #   per_type.<t> additionally carries label_errors, label_error_classes {timeout, cmd_failed, unparseable, invalid_label},
 #   not_attempted and labeller_unavailable (the status copy carries label_errors, label_error_classes and not_attempted).
 #
 # Exit codes: 0 report produced (promotion is data, not an exit code);
 #             1 nothing to calibrate (no decisions / no calibratable rows);
-#             2 usage error or a required tool is missing (cannot determine).
+#             2 usage error or a required tool is missing (cannot determine);
+#             3 internal error (a labelling call's result record is missing or unreadable; nothing is written);
+#            75 another calibration run holds the run lock (nothing read, labelled or written).
 #
 # Usage: jev-calibrate.sh [--now] [--sample N] [--question-type T] [--alias A] [--dry-run]
 # Env (names only):
@@ -81,10 +83,12 @@
 #   JEV_CALIBRATE_PARALLEL (requested P, clamped to _PARALLEL_MAX) / _PARALLEL_MAX (default 4, 1..64),
 #   JEV_CALIBRATE_LABEL_MEM_MB (600, >= 1), _LABEL_THREADS (64, >= 1), _RAM_RESERVE_PCT (40, 40..95),
 #   _THREAD_SHARE_PCT (50, 1..100), _TIMEOUT_GROWTH (2, 2..1000), _KILL_GRACE_S (5, 1..3600):
-#        HOST BOUND (§12.6 / §12.12), re-measured before EVERY wave: a labelling call is started only when the host has room for
-#        it: available memory above the reserve (RAM_RESERVE_PCT of total, so the host stays under 100-RESERVE = 60% of RAM) leaves
-#        room for at least one call of LABEL_MEM_MB, and the RLIMIT_NPROC headroom leaves room for at least one call of
-#        LABEL_THREADS. P = min(requested, memory calls, thread calls (THREAD_SHARE_PCT of the headroom)). When the host is over
+#        HOST BOUND (§12.6 / §12.12), re-measured before EVERY wave: a wave is sized from what the host reports BEFORE it starts:
+#        MemAvailable minus a reserve of RAM_RESERVE_PCT of MemTotal must leave room for at least one call of the ESTIMATED
+#        LABEL_MEM_MB, and the RLIMIT_NPROC headroom must leave room for at least one call of the ESTIMATED LABEL_THREADS. This is
+#        a start-time admission check against estimates, NOT an enforced ceiling: the calls' real memory is neither measured nor
+#        capped, so it does not guarantee the host stays under 100-RESERVE (60%) of RAM while calls run (UNCONFIRMED: the only
+#        measurement behind 600 MB is a 540 MB whole-run peak). P = min(requested, memory calls, thread calls (THREAD_SHARE_PCT of the headroom)). When the host is over
 #        the ceiling (or an input is unreadable: cannot determine) NO call is started, the rows are not_attempted, the true
 #        (possibly negative) headroom is recorded in labeller.parallelism_inputs and the run says so on stderr; it never
 #        starts a call "because P must be at least 1". The per-call figures are UNCONFIRMED estimates (DATA).
@@ -154,6 +158,46 @@ case "$ALIAS" in *[!A-Za-z0-9._-]*|"") echo "jev-calibrate: the main-LLM alias (
 
 command -v jq >/dev/null 2>&1 || { echo "jev-calibrate: jq is required (JSON parsing); cannot determine (rc 2)" >&2; exit 2; }
 
+# RUN LOCK (round 2, F3; round 3, S2: taken BEFORE the first read or write of the status file, so a second run never reads a
+# status another run is about to rewrite and never writes one, not even the no-decisions record). Two calibrators on one state
+# dir would each compute P from the WHOLE memory headroom (measured: 2 runs, headroom of 4 calls, 8 concurrent calls) and race on
+# the status/thresholds read-modify-write. flock is released by the kernel when the holder dies, so a SIGKILLed run leaves
+# nothing stale (liveness, never age). The lock fd is NOT inherited by labeller calls (9>&- in label_one), so a stray labeller
+# descendant cannot keep it.
+command -v flock >/dev/null 2>&1 || { echo "jev-calibrate: flock (util-linux) is required for the run lock; cannot determine (rc 2)" >&2; exit 2; }
+command -v setsid >/dev/null 2>&1 || { echo "jev-calibrate: setsid (util-linux) is required to bound each labelling call; cannot determine (rc 2)" >&2; exit 2; }
+mkdir -p "$JEV_STATE_DIR"
+exec 9>>"$JEV_STATE_DIR/jev-calibrate.lock"
+chmod 600 "$JEV_STATE_DIR/jev-calibrate.lock" 2>/dev/null || true
+if ! flock -n 9; then
+  echo "jev-calibrate: another calibration run holds $JEV_STATE_DIR/jev-calibrate.lock; this run labels nothing (rc 75)" >&2
+  exit 75
+fi
+TMPD="$(mktemp -d)"
+MY_PGID="$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ' || true)"
+# reap_group <pgid-file> <grace-s> — one labelling call runs in its OWN session/process group (setsid); its leader writes its pid
+# (= the group id) to <pgid-file>. After the call returns, every process still in that group (a stray the labeller left behind,
+# possibly holding a descriptor) gets TERM, then KILL once <grace-s> has passed (grace 0 = KILL at once, used after a timeout: the
+# call already had its whole timeout). The pid file is removed afterwards, so a group is signalled at most once and a stale id is
+# never reused. §11.4.263: the id must be a plain integer > 1 and never this run's own group, else NOTHING is signalled.
+reap_group() {
+  local pgf="$1" grace="$2" pg i=0
+  pg="$(cat "$pgf" 2>/dev/null || true)"; rm -f -- "$pgf"
+  [[ "$pg" =~ ^[1-9][0-9]*$ ]] && [ "$pg" -gt 1 ] || return 0
+  [ -z "$MY_PGID" ] || [ "$pg" != "$MY_PGID" ] || return 0
+  if [ "$grace" -gt 0 ]; then
+    kill -TERM -- "-$pg" 2>/dev/null || return 0     # ESRCH: the group is already empty
+    while kill -0 -- "-$pg" 2>/dev/null && [ "$i" -lt $((grace * 10)) ]; do sleep 0.1; i=$((i + 1)); done
+  fi
+  kill -KILL -- "-$pg" 2>/dev/null || true
+}
+# reap_inflight — on any exit (including INT/TERM of this run), reap the calls still in flight (their pid files still exist)
+reap_inflight() { local f; for f in "${TMPD:?}"/call/*/pg; do [ -e "$f" ] && reap_group "$f" 0; done; return 0; }
+trap 'reap_inflight; rm -rf "${TMPD:?}"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+mkdir -p "$TMPD/cwd" "$TMPD/res" "$TMPD/call"
+
 DECISIONS="$JEV_STATE_DIR/decisions.jsonl"
 SAMPLES="$JEV_STATE_DIR/calibration-samples.jsonl"
 STATUS="$JEV_STATE_DIR/jev-calibration-status.json"
@@ -187,22 +231,6 @@ if [ ! -s "$DECISIONS" ] && [ ! -s "$SAMPLES" ]; then
   exit 1
 fi
 
-# RUN LOCK (round 2, F3): two calibrators on one state dir would each compute P from the WHOLE memory headroom (measured: 2 runs,
-# headroom of 4 calls, 8 concurrent calls) and race on the status/thresholds read-modify-write. flock is released by the kernel
-# when the holder dies, so a SIGKILLed run leaves nothing stale (liveness, never age). The lock fd is NOT inherited by labeller
-# calls (9>&- in label_one), so a stray labeller descendant cannot keep it.
-command -v flock >/dev/null 2>&1 || { echo "jev-calibrate: flock (util-linux) is required for the run lock; cannot determine (rc 2)" >&2; exit 2; }
-mkdir -p "$JEV_STATE_DIR"
-exec 9>>"$JEV_STATE_DIR/jev-calibrate.lock"
-chmod 600 "$JEV_STATE_DIR/jev-calibrate.lock" 2>/dev/null || true
-if ! flock -n 9; then
-  echo "jev-calibrate: another calibration run holds $JEV_STATE_DIR/jev-calibrate.lock; this run labels nothing (rc 75)" >&2
-  exit 75
-fi
-TMPD="$(mktemp -d)"
-trap 'rm -rf "${TMPD:?}"' EXIT
-mkdir -p "$TMPD/cwd" "$TMPD/res"
-
 # ---- labeller tuning (2026-12-09 root-cause fix; every value is consumer DATA, never a hidden literal) -------------------
 # Label timeout: ADAPTIVE from measured latency unless the operator fixes it (JEV_CALIBRATE_LABEL_TIMEOUT, recorded as
 # source env). Adaptive start = clamp(ceil(prev p90 x FACTOR), MIN, MAX) where prev p90 is the labeller.latency_p90_s the
@@ -230,20 +258,33 @@ next_timeout() { # next_timeout <current> — re-derive from this run's latencie
 }
 prev_p90="$(jq -r '.labeller.latency_p90_s // empty' "$STATUS" 2>/dev/null || true)"
 case "$prev_p90" in ''|*[!0-9.]*) prev_p90="" ;; esac
-if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT:-}" ]; then
+if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT+x}" ]; then   # SET (even empty) = fixed: an empty value is refused by knob_uint, never silently adaptive
   TO="$(knob_uint JEV_CALIBRATE_LABEL_TIMEOUT 1 1 86400)" || exit 2; TO_SRC="env:JEV_CALIBRATE_LABEL_TIMEOUT"
   if [ "$TO" -gt "$BUDGET_S" ]; then
     echo "jev-calibrate: JEV_CALIBRATE_LABEL_TIMEOUT=$TO exceeds JEV_CALIBRATE_RUN_BUDGET_S=$BUDGET_S: no call could ever start inside the budget; refusing" >&2; exit 2
   fi
-elif [ -n "$prev_p90" ]; then
-  TO="$(timeout_from_p90 "$prev_p90")"; TO_SRC="adaptive:prev-p90=${prev_p90}s x${TO_FACTOR}"
 else
-  TO="$TO_MAX"; TO_SRC="adaptive:no-history(max)"
+  # ADAPTIVE (round 3, S5): every timeout the run can choose lies in MIN..MAX (start, in-run growth and the p90 derivation are all
+  # clamped there), so a MIN or MAX above the run budget would let the run pick a timeout with which no call can ever start inside
+  # the budget. Refused up front, rc 2, before any call; MAX == budget is allowed (one call can start at the very beginning).
+  for _k in JEV_CALIBRATE_LABEL_TIMEOUT_MIN:"$TO_MIN" JEV_CALIBRATE_LABEL_TIMEOUT_MAX:"$TO_MAX"; do
+    if [ "${_k#*:}" -gt "$BUDGET_S" ]; then
+      echo "jev-calibrate: ${_k%%:*}=${_k#*:} exceeds JEV_CALIBRATE_RUN_BUDGET_S=$BUDGET_S: an adaptive timeout up to it could leave no call able to start inside the budget; refusing" >&2; exit 2
+    fi
+  done
+  if [ -n "$prev_p90" ]; then
+    TO="$(timeout_from_p90 "$prev_p90")"; TO_SRC="adaptive:prev-p90=${prev_p90}s x${TO_FACTOR}"
+  else
+    TO="$TO_MAX"; TO_SRC="adaptive:no-history(max)"
+  fi
 fi
+[ "$TO" -le "$BUDGET_S" ] || { echo "jev-calibrate: internal error: label timeout ${TO}s above the run budget ${BUDGET_S}s" >&2; exit 3; }
 TO0="$TO"
 
 # Host bound (§12.6 memory ceiling, §12.12 thread headroom), re-measured before EVERY wave (round 2, F2). Memory: calls that fit =
-# floor((MemAvailable - RESERVE% x MemTotal) / per-call MB); the reserve is 40% so the run never takes the host past 60% of RAM.
+# floor((MemAvailable - RESERVE% x MemTotal) / per-call MB): a start-time admission check against the ESTIMATED per-call figure
+# (reserve 40% of MemTotal); it does not measure or cap what a running call really uses, so it does not by itself keep the host
+# under 60% of RAM (round 3, D1).
 # The raw figure is kept (it is NEGATIVE when the host is already over the ceiling) and recorded as it is. Threads: calls that fit
 # = floor(THREAD_SHARE% x (RLIMIT_NPROC - used threads) / per-call threads); P=1 is still allowed while the whole headroom holds one
 # call. A cap of 0 means NO call is started (never "P is at least 1"). An unreadable input is "cannot determine": cap 0, refuse.
@@ -385,17 +426,28 @@ prev_promoted() { # prev_promoted <type>
 # such a question, in the validity check AND in the comparison (and so in per_endpoint, which is folded from the same bit).
 # The labeller's stderr is discarded: only the class reaches the records (no value is logged, §11.4.10).
 label_one() {
-  local idx="$1" to="$2" prompt="$3" ans="$4" out rc=0 t0 t1 dur label class tf=0 clab cans agree=0
+  local idx="$1" to="$2" prompt="$3" ans="$4" out rc=0 t0 t1 dur label class tf=0 clab cans agree=0 cf="$TMPD/call/$1" sp timedout=0
+  mkdir -p "$cf"; printf '%s' "$prompt" > "$cf/in"; : > "$cf/out"
   t0="$(date +%s%N)"
   # LABEL_CMD is a command template the OPERATOR supplied (env/arg), never decision data. 9>&- keeps the run lock out of the call.
-  out="$(cd "$LABEL_CWD" && printf '%s' "$prompt" | timeout -k "$KILL_GRACE" "$to" bash -c "$LABEL_CMD" 2>/dev/null 9>&-)" || rc=$?
+  # BOUNDED CALL (round 3, S1). The reply goes to a per-call FILE, never a pipe the caller reads to EOF: before, a labeller that
+  # answered and left a descendant holding stdout open made "$(... | timeout ...)" wait for that descendant (measured: 2 s
+  # timeout, 6 s call; a 60 s stray made a 60 s call), so the timeout bounded nothing. The call runs in its own session and
+  # process group (setsid execs the leader in place, which writes its pid = the group id to "$cf/pg"); when it returns, reap_group
+  # signals whatever is left in that group. Wall time per call <= timeout + kill grace (+ the reap grace after a normal answer).
+  ( cd "$LABEL_CWD" && exec setsid -w bash -c 'printf "%s" "$$" > "$1"; exec timeout -k "$2" "$3" bash -c "$4"' _ \
+      "$cf/pg" "$KILL_GRACE" "$to" "$LABEL_CMD" <"$cf/in" >"$cf/out" 2>/dev/null 9>&- ) &
+  sp=$!
+  { wait "$sp"; } 2>/dev/null || rc=$?
   t1="$(date +%s%N)"
   dur="$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf("%.3f", (b-a)/1e9)}')"
+  if [ "$rc" -eq 124 ] || { [ "$rc" -eq 137 ] && awk -v d="$dur" -v t="$to" 'BEGIN{exit !(d+0 >= t+0)}'; }; then timedout=1; fi
+  if [ "$timedout" = 1 ]; then reap_group "$cf/pg" 0; else reap_group "$cf/pg" "$KILL_GRACE"; fi
+  out="$(head -c 1048576 "$cf/out" 2>/dev/null || true)"
   # the reply may carry banner lines (decision-layer notice): take the last {...} object; plain JSON output is the same object
   label="$(printf '%s' "$out" | grep -o '{[^{}]*}' | tail -1 | jq -r '.label // empty' 2>/dev/null || true)"
   tf="$(printf '%s' "$prompt" | jq -r 'if ((.criteria | type) == "object") and ((.criteria | keys) == ["false","true"]) then 1 else 0 end' 2>/dev/null || echo 0)"
-  if [ "$rc" -eq 124 ]; then class=timeout
-  elif [ "$rc" -eq 137 ] && awk -v d="$dur" -v t="$to" 'BEGIN{exit !(d+0 >= t+0)}'; then class=timeout
+  if [ "$timedout" = 1 ]; then class=timeout
   elif [ -z "$label" ] && [ "$rc" -ne 0 ]; then class=cmd_failed
   elif [ -z "$label" ]; then class=unparseable
   # valid = a criteria key; on a true/false question yes/no are valid too (Jev's vocabulary there; rejecting them would be a
@@ -422,17 +474,19 @@ RUN_START="$(date +%s)"; BUDGET_HIT=0; LABELLER_DOWN=0; MAX_WAVE=0; : > "$TMPD/l
 # A labeller declared unavailable (fail-fast) or a host refusal is RUN-WIDE: later types are not_attempted, not re-tried (F10).
 label_type() {
   local f="$1" total i j w idx cls dur agree conf answer epm wcap _ts _qt _p
-  local consec_failed=0
+  local consec_failed=0 skip_type=0
   local -a P_ROWS
   mapfile -t P_ROWS < <(tr '\t' '\037' < "$f")
   total="${#P_ROWS[@]}"
   n_labeled=0; n_errors=0; n_not_attempted=0; UNAVAIL=false
   E_timeout=0; E_cmd_failed=0; E_unparseable=0; E_invalid_label=0
-  rm -f "${TMPD:?}/res/"* 2>/dev/null || true   # a missing result file must never read the previous type's record
-  i=0
-  [ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; i="$total"; }
-  [ "$HOST_REFUSED" = true ] && i="$total"
-  while [ "$i" -lt "$total" ]; do
+  rm -f "${TMPD:?}/res/"* 2>/dev/null || true   # a missing result file must never read the previous type's record (pinned: M1)
+  i=0; skip_type=0
+  # round 3: a run-wide stop (labeller down, host refused) skips THIS type's calls while leaving i at 0, so all of its rows are
+  # counted not_attempted below; before, i was set to total and the skipped type reported not_attempted 0 (U, H4)
+  [ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; skip_type=1; }
+  [ "$HOST_REFUSED" = true ] && skip_type=1
+  while [ "$skip_type" = 0 ] && [ "$i" -lt "$total" ]; do
     [ $(( $(date +%s) - RUN_START + TO )) -gt "$BUDGET_S" ] && BUDGET_HIT=1
     [ "$BUDGET_HIT" = 1 ] && break
     host_measure; wcap="$HOST_MAXP"
@@ -452,7 +506,10 @@ label_type() {
     [ "$w" -le "$MAX_WAVE" ] || MAX_WAVE="$w"
     for ((j = i; j < i + w; j++)); do
       IFS=$'\x1f' read -r _ts _qt conf _p _a epm <<<"${P_ROWS[$j]}"
-      IFS=$'\t' read -r cls dur agree < "$TMPD/res/$j"
+      # round 3, S4: a missing record (the call's worker was killed before it wrote one) must reach the internal-error exit 3;
+      # a bare "read < missing-file" is a redirection failure that set -e turns into rc 1 ("nothing to calibrate"), a lie
+      cls=missing; dur=0; agree=0
+      [ -r "$TMPD/res/$j" ] && { IFS=$'\t' read -r cls dur agree < "$TMPD/res/$j" || true; }
       case "$cls" in
         ok)
           n_labeled=$((n_labeled + 1)); consec_failed=0

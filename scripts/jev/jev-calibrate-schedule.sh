@@ -30,7 +30,8 @@
 # Starvation bound: a busy window that HAD work (trigger over threshold, stale inputs, daily/weekly) increments busy_skips in
 # $JEV_STATE_DIR/calibration-schedule.state.json; at JEV_CALIBRATE_MAX_BUSY_SKIPS (default 16, integer >= 1) the window runs
 # anyway, low priority (nice 19, idle IO, JEV_CALIBRATE_PARALLEL=1). Memory PSI above JEV_CALIBRATE_HARD_MEM_PSI (default 20)
-# is never overridden. Any run resets the counter.
+# is never overridden. A run that really happened (calibrator rc 0 or 1) resets the counter, under the schedule lock; rc 75 (another
+# run in progress), rc 2 and a crash do not.
 # Env (names only): JEV_STATE_DIR, JEV_SYSTEMD_USER_DIR (default ${XDG_CONFIG_HOME:-~/.config}/systemd/user),
 #   JEV_SYSTEMCTL (default systemctl), JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE (default /proc/...), JEV_NPROC.
 set -euo pipefail
@@ -87,12 +88,18 @@ new_samples() { # count of calibratable sample rows newer than the status waterm
 # trigger windows) the next busy window runs anyway as a LOW-PRIORITY run: serial labelling (JEV_CALIBRATE_PARALLEL=1),
 # nice 19 and the idle IO class, on top of the units' own CPUSchedulingPolicy=idle. CPU contention is harmless to an
 # idle-class job; MEMORY pressure is not: memory PSI some avg10 above JEV_CALIBRATE_HARD_MEM_PSI (default 20) is a hard
-# ceiling that no starvation count overrides (§12.6). Any run resets the counter.
+# ceiling that no starvation count overrides (§12.6). A run that really happened (rc 0 or 1) resets it, under the schedule lock.
 SCHED_STATE="$STATE/calibration-schedule.state.json"
 skips_get() { jq -r '.busy_skips // 0' "$SCHED_STATE" 2>/dev/null | grep -E '^[0-9]+$' || echo 0; }
 SCHED_LOCK="$STATE/calibration-schedule.lock"
+# rmw_pause — TEST SEAM (JEV_TEST=1 only, round 3 T2): JEV_SCHED_RMW_DELAY_S widens the read-modify-write window inside the lock so a
+# lost update is deterministic when the lock is missing; it drops a marker first so a test can start a competitor inside the window.
+rmw_pause() { [ -n "${RMW_DELAY:-}" ] || return 0; : > "$STATE/calibration-schedule.rmw.$BASHPID"; sleep "$RMW_DELAY"; rm -f -- "$STATE/calibration-schedule.rmw.$BASHPID"; }
 skips_incr() { # skips_incr -> prints the new busy_skips; the read-modify-write is serialised (two timers can fire together)
-  ( mkdir -p "$STATE"; exec 8>>"$SCHED_LOCK"; flock -w 30 8 || exit 1; n=$(( $(skips_get) + 1 )); skips_put "$n"; printf '%s' "$n" )
+  ( mkdir -p "$STATE"; exec 8>>"$SCHED_LOCK"; flock -w 30 8 || exit 1; n=$(( $(skips_get) + 1 )); rmw_pause; skips_put "$n"; printf '%s' "$n" )
+}
+skips_reset() { # skips_reset — busy_skips back to 0, under the SAME lock (round 3, S3): an unlocked reset racing an increment is lost
+  ( mkdir -p "$STATE"; exec 8>>"$SCHED_LOCK"; flock -w 30 8 || exit 1; skips_put 0 )
 }
 skips_put() { mkdir -p "$STATE"; jq -cn --argjson n "$1" --argjson ts "$(date +%s)" '{version:1, busy_skips:$n, updated_ts:$ts}' | jev_write_atomic "$SCHED_STATE"; }
 
@@ -119,6 +126,7 @@ do_run() {
   trig="$(sched_uint JEV_CALIBRATE_TRIGGER_N 200 1 1000000000)" || exit 2
   WEEKLY_SAMPLE="$(sched_uint JEV_CALIBRATE_WEEKLY_SAMPLE 200 1 1000000000)" || exit 2
   if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_NPROC+x}" ]; then sched_uint JEV_NPROC 1 1 1000000 >/dev/null || exit 2; fi
+  RMW_DELAY=""; if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_SCHED_RMW_DELAY_S+x}" ]; then RMW_DELAY="$(sched_num JEV_SCHED_RMW_DELAY_S 0 0 60)" || exit 2; fi
   # WORK-CHECK-BEFORE-BUSY: decide whether there is anything to do first, so only a busy window that HAD work counts
   if [ "$kind" = trigger ]; then
     n="$(new_samples)"
@@ -156,7 +164,6 @@ do_run() {
   [ "$kind" != weekly ] || args+=(--sample "$WEEKLY_SAMPLE")
   log "run kind=$kind"
   local rc=0
-  skips_put 0
   if [ "$forced" = 1 ]; then
     local lowprio=(nice -n 19); command -v ionice >/dev/null 2>&1 && lowprio+=(ionice -c3)
     JEV_CALIBRATE_PARALLEL=1 "${lowprio[@]}" bash "$HERE/jev-calibrate.sh" "${args[@]}" || rc=$?
@@ -164,6 +171,12 @@ do_run() {
     bash "$HERE/jev-calibrate.sh" "${args[@]}" || rc=$?
   fi
   log "done kind=$kind rc=$rc"
+  # round 3, S3: the starvation counter is reset only AFTER a run that really happened (the calibrator produced an outcome: rc 0
+  # report, rc 1 nothing calibratable) and under the schedule lock. rc 75 (another run holds the lock: nothing ran), rc 2 (refused
+  # before labelling) and a crash (any other rc) leave the counter as it is, so a window that never ran never relieves starvation.
+  case "$rc" in
+    0|1) skips_reset || { log "warn kind=$kind could-not-reset-busy_skips(schedule lock not taken in 30 s)"; echo "jev-calibrate-schedule: could not take the schedule state lock to reset busy_skips" >&2; } ;;
+  esac
   # rc 75 = another calibration run holds the run lock: an honest skip, not a failed unit
   if [ "$rc" -eq 75 ]; then echo "jev-calibrate-schedule: another calibration run is in progress; skipped"; exit 0; fi
   # rc 1 = nothing calibratable: an honest outcome, not a failed unit

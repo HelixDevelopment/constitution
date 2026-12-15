@@ -65,7 +65,8 @@ more_rows() { # more_rows <count> <type> <criteria-json> <answer> — append row
   done; }
 TF='{"true":"t","false":"f"}'; YN='{"yes":"y","no":"n"}'; GATE='{"allow":"a","ask":"k","deny":"d"}'
 fake() { # fake <name> <body> — a labeller script; every call appends one line to $T/calls.<name>
-  printf '#!/usr/bin/env bash\ncat >/dev/null\necho x >> "%s/calls.%s"\n%s\n' "$T" "$1" "$2" > "$T/$1"; chmod +x "$T/$1"; : > "$T/calls.$1"; }
+  # round 3: T is written INTO the script (it is not exported), so a body that names "$T/..." reaches the fixture, not "/..."
+  printf '#!/usr/bin/env bash\nT="%s"\ncat >/dev/null\necho x >> "%s/calls.%s"\n%s\n' "$T" "$T" "$1" "$2" > "$T/$1"; chmod +x "$T/$1"; : > "$T/calls.$1"; }
 calls() { grep -c . "$T/calls.$1" 2>/dev/null || true; }
 fake ok        'echo "{\"label\": \"yes\"}"'
 fake keytrue   'echo "{\"label\": \"true\"}"'
@@ -80,7 +81,34 @@ fake nlby      'printf "%s\n" "{\"label\": \"yes\\nno\"}"'
 fake killself  'kill -9 $$'
 fake termign   'trap "" TERM; sleep 9; echo "{\"label\": \"yes\"}"'
 fake squeeze   'cp "$T/meminfo_tight" "$MEMDYN"; echo "{\"label\": \"yes\"}"'
-fake leak      '( sleep "${LEAK_S:-60}" & echo $! > "$T/leak.pid" ) ; echo "{\"label\": \"yes\"}"'
+# leak: a stray that ESCAPES the call's process group (its own session) and so survives the reap: only 9>&- keeps it off the lock
+fake leak      '( setsid sleep "${LEAK_S:-60}" & echo $! > "$T/leak.pid" ) ; echo "{\"label\": \"yes\"}"'
+fake keyno     'echo "{\"label\": \"no\"}"'
+# S1 bounded-call fakes: holdout answers at once but leaves a stray holding the reply descriptor (the old pipe waited for it);
+# hangkeep ignores TERM and never answers, with a TERM-ignoring stray; termstray answers at once with a TERM-ignoring stray
+fake holdout   '( sleep "${HOLD_S:-60}" & echo $! > "$T/hold.pid" ) ; echo "{\"label\": \"yes\"}"'
+fake hangkeep  'trap "" TERM; ( trap "" TERM; sleep "${HOLD_S:-60}" ) & echo $! > "$T/hold.pid"; sleep "${HOLD_S:-60}"'
+fake termstray '( trap "" TERM; sleep "${HOLD_S:-60}" ) & echo $! > "$T/hold.pid"; echo "{\"label\": \"yes\"}"'
+# killworker (round 3, S4/T5): the KW_AT-th call (counted across the run, under a lock) SIGKILLs the calibrator's per-call worker
+# subshell, so that index gets NO result record. The worker is the ancestor that is a jev-calibrate.sh process whose parent is one
+# too and whose grandparent is not (the calibrator's own parent is this test). Every other call answers yes. pid > 1 is checked.
+printf '#!/usr/bin/env bash\nT="%s"\n' "$T" > "$T/killworker"
+cat >> "$T/killworker" <<'KW'
+cat >/dev/null
+echo x >> "$T/calls.killworker"
+n="$(flock "$T/kw.lk" bash -c 'n=$(( $(cat "$1" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$1"; echo "$n"' _ "$T/kw.n")"
+if [ "$n" = "${KW_AT:-0}" ]; then
+  is_cal() { tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -q 'jev-calibrate\.sh'; }
+  p=$PPID
+  while [ "${p:-0}" -gt 1 ]; do
+    pp="$(ps -o ppid= -p "$p" | tr -d ' ')"; ppp="$(ps -o ppid= -p "${pp:-1}" | tr -d ' ')"
+    if is_cal "$p" && is_cal "$pp" && ! is_cal "$ppp"; then [ "$p" -gt 1 ] && kill -9 "$p"; exit 0; fi
+    p="$pp"
+  done
+fi
+echo '{"label": "yes"}'
+KW
+chmod +x "$T/killworker"
 # skew: the first 7 calls are fast, the last 3 take 2 s (nearest-rank p90 of 10 is a slow call; p50 is a fast one)
 printf '#!/usr/bin/env bash\ncat >/dev/null\nn=$(cat "%s/skew.n" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/skew.n"\n[ "$n" -gt 7 ] && sleep 2\necho "{\\"label\\": \\"yes\\"}"\n' "$T" "$T" > "$T/skew"; chmod +x "$T/skew"
 max_conc() { sort -n "$1" | awk '{c += $2; if (c > m) m = c} END {print m + 0}'; }   # max overlapping calls (start +1, end -1)
@@ -89,8 +117,11 @@ cal() { # cal <dir> [args...] — run the calibrator from <dir>; stdout $T/o, st
 begin() { # begin <ID> -> 0 when the case is selected; resets every knob a case may have set
   [ -z "$CASES" ] || case " $CASES " in *" $1 "*) ;; *) return 1 ;; esac
   local v; for v in $(compgen -e | grep '^JEV_CALIBRATE_' || true); do [ "$v" = JEV_CALIBRATE_MIN_SAMPLE ] || unset "$v"; done
-  unset SLOW_S CONC_S CONC_LOG MEMDYN LEAK_S
+  unset SLOW_S CONC_S CONC_LOG MEMDYN LEAK_S HOLD_S KW_AT
   export JEV_MEMINFO_FILE="$T/meminfo_roomy" JEV_NPROC_LIMIT=unlimited JEV_NPROC_USED=100
+  # round 3: every per-fake call counter starts at 0 in each case (before, calls.<fake> accumulated across cases, so a case that
+  # asserted "no call" saw the earlier cases' calls: H1, H3 and U could never pass)
+  local cf; for cf in "$T"/calls.*; do [ -e "$cf" ] && : > "$cf"; done
   rm -f "$ST" "$THR" "$LOCKF"; return 0; }
 
 # slack SL (whole seconds): what ONE calibrator run (spawn + jq pipeline + one fake call) costs on this host right now. Every
@@ -141,7 +172,7 @@ run_calibrator_cases() { # run_calibrator_cases <scripts dir> -> assertions; als
     assert_eq 5 "$(jqn "$THR" '.per_type.risky.n // -1')" "E1 key label 'true' is valid on true/false criteria (n=5)"
     assert_eq 1 "$(jqn "$THR" '.per_type.risky.agreement')" "E1 label 'true' agrees with Jev's 'yes' on a true/false question"
     # per_endpoint inherits the SAME comparison (fourth member of the class)
-    assert_eq 1 "$(jq -r '[.per_endpoint[] | .risky.agreement] | first' "$THR")" "E1 per_endpoint agreement is the same 1 (not 0)"
+    assert_eq 1 "$(jq -r '[.per_endpoint[] | .risky.agreement] | first + 0' "$THR")" "E1 per_endpoint agreement is the same 1 (not 0)"
     rows 5 risky "$TF" no; cal "$D" --sample 5
     assert_eq 0 "$(jqn "$THR" '.per_type.risky.agreement')" "E1 label 'true' vs Jev 'no' is a real disagreement (0), not an error"
     assert_eq 5 "$(jqn "$THR" '.per_type.risky.n // -1')" "E1 the disagreement is still labelled (n=5)"
@@ -292,7 +323,7 @@ EOS
   if begin F5; then
     # F5 a label carrying a TAB or a newline never corrupts the result record: it is invalid_label and the latency stays measured
     rows 2 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/tabby" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((30 + 10 * SL)); cal "$D" --sample 2
-    assert_eq "2 2" "$(jq -r '"\(.per_type.gate.label_error_classes.invalid_label) \(.labeller.measured_calls)"' "$THR" 2>/dev/null | tr -s ' ' ' ' | awk '{print $1" "$1}')" "F5 TAB label: invalid_label x2 (records intact)" 
+    assert_eq 2 "$(jqn "$THR" '.per_type.gate.label_error_classes.invalid_label')" "F5 TAB label: invalid_label x2 (records intact)"
     assert_eq 2 "$(jqn "$ST" '.labeller.measured_calls')" "F5 TAB label: both calls enter the latency sample"
     export JEV_CALIBRATE_ALIAS_CMD="$T/nlby"; cal "$D" --sample 2
     assert_eq 2 "$(jqn "$THR" '.per_type.gate.label_error_classes.invalid_label')" "F5 newline label: invalid_label x2"
@@ -318,12 +349,19 @@ EOS
     : > "$T/meminfo_empty"; JEV_MEMINFO_FILE="$T/meminfo_empty" cal "$D" --sample 3
     assert_eq true "$(jqn "$ST" '.labeller.host_refused')" "H1c unreadable memory input: cannot determine, no call started"
   fi
+  if begin H4; then
+    # H4 (round 3) a host refusal is run-wide AND every row of a later type is counted not_attempted (never 0)
+    rows 3 gate "$YN" yes; more_rows 3 risky "$TF" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    JEV_MEMINFO_FILE="$T/meminfo_tight" cal "$D" --sample 3
+    assert_eq 0 "$(calls ok)" "H4 no call on a host over its ceiling"
+    assert_eq "3 3" "$(jq -r '"\(.per_type.gate.not_attempted) \(.per_type.risky.not_attempted)"' "$THR")" "H4 both types: every row not_attempted"
+  fi
   if begin H2; then
     # H2 the host is re-measured before EVERY wave: memory that tightens mid-run stops the run at the next wave
     cp "$T/meminfo_roomy" "$T/meminfo_dyn"; export MEMDYN="$T/meminfo_dyn" JEV_MEMINFO_FILE="$T/meminfo_dyn"
     rows 6 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/squeeze" JEV_CALIBRATE_PARALLEL=1; : > "$T/calls.squeeze"; cal "$D" --sample 6
     assert_eq 1 "$(calls squeeze)" "H2 exactly one call before the squeeze; no call after the host crossed the ceiling"
-    assert_eq "true 5" "$(jq -r '"\(.labeller.host_refused) \(.per_type.gate.not_attempted)"' "$ST" 2>/dev/null | head -1 | awk '{print $1" "$1}' | sed 's/true true/true 5/')" "H2 host refusal mid-run recorded"
+    assert_eq "true 5" "$(jq -r '"\(.labeller.host_refused) \(.per_type.gate.not_attempted)"' "$ST")" "H2 host refusal mid-run recorded (status carries both)"
     assert_eq 5 "$(jqn "$THR" '.per_type.gate.not_attempted')" "H2 the five unlabelled rows are not_attempted"
     cp "$T/meminfo_roomy" "$T/meminfo_dyn"
   fi
@@ -351,12 +389,12 @@ EOS
       JEV_CALIBRATE_LABEL_MEM_MB=0 JEV_CALIBRATE_LABEL_MEM_MB=800MB JEV_CALIBRATE_LABEL_THREADS=0 JEV_CALIBRATE_LABEL_THREADS=-1
       JEV_CALIBRATE_PARALLEL=0 JEV_CALIBRATE_PARALLEL=5x JEV_CALIBRATE_PARALLEL=65 JEV_CALIBRATE_PARALLEL_MAX=0 JEV_CALIBRATE_PARALLEL_MAX=65
       JEV_CALIBRATE_RUN_BUDGET_S=0 JEV_CALIBRATE_RUN_BUDGET_S=1e3 JEV_CALIBRATE_FAIL_FAST=0 JEV_CALIBRATE_FAIL_FAST=05
-      JEV_CALIBRATE_LABEL_TIMEOUT=0 JEV_CALIBRATE_LABEL_TIMEOUT=4000 JEV_CALIBRATE_LABEL_TIMEOUT_MIN=0 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=abc
+      JEV_CALIBRATE_LABEL_TIMEOUT=0 JEV_CALIBRATE_LABEL_TIMEOUT=4000 JEV_CALIBRATE_LABEL_TIMEOUT= JEV_CALIBRATE_LABEL_TIMEOUT_MIN=0 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=abc
       JEV_CALIBRATE_FLOOR=1.2.3 JEV_CALIBRATE_FLOOR=2 JEV_CALIBRATE_FLOOR= JEV_CALIBRATE_MIN_SAMPLE=abc JEV_CALIBRATE_MIN_SAMPLE=0
       JEV_CALIBRATE_INTERVAL_S= JEV_CALIBRATE_INTERVAL_S=0 JEV_CALIBRATE_TRIGGER_N=x JEV_CALIBRATE_RAM_RESERVE_PCT=30 JEV_CALIBRATE_RAM_RESERVE_PCT=96
       JEV_CALIBRATE_THREAD_SHARE_PCT=0 JEV_CALIBRATE_THREAD_SHARE_PCT=101 JEV_CALIBRATE_TIMEOUT_GROWTH=1 JEV_CALIBRATE_KILL_GRACE_S=0 JEV_NPROC_LIMIT=abc JEV_NPROC_USED=1.5)
     for kv in "${BAD[@]}"; do
-      name="${kv%%=*}"; rm -f "$THR" "$ST"
+      name="${kv%%=*}"; rm -f "$THR" "$ST"; : > "$T/calls.ok"
       RC=0; env "$kv" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
       if [ "$RC" = 2 ] && grep -q "$name" "$T/e" && [ ! -f "$THR" ] && [ "$(calls ok)" = 0 ]; then ok "K refused (rc 2, names the knob, nothing written, no call): $kv"; else fail "K '$kv' should be refused loudly: rc=$RC thr=$([ -f "$THR" ] && echo written || echo none) calls=$(calls ok) err=$(head -c 120 "$T/e" | tr '\n' ' ')"; fi
     done
@@ -368,8 +406,8 @@ EOS
     JEV_CALIBRATE_PARALLEL=2 JEV_CALIBRATE_PARALLEL_MAX=3 JEV_CALIBRATE_LABEL_MEM_MB=100 JEV_CALIBRATE_LABEL_THREADS=8 JEV_CALIBRATE_RAM_RESERVE_PCT=45 \
     JEV_CALIBRATE_THREAD_SHARE_PCT=60 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
     assert_eq 3 "$(calls ok)" "K control: valid knobs run (3 calls)"
-    assert_eq "2.5 3 0.85" "$(jq -r '"\(.labeller.timeout_factor) \(.labeller.fail_fast) \(.floor)"' "$ST" | awk '{print $1" "$2" "$3}' | sed 's/ 3 / 3 /')" "K control: factor, fail_fast and floor are the values given"
-    assert_eq "100 45 60 8 2" "$(jq -r '.labeller.parallelism_inputs | "\(.per_call_mb) \(.reserve_pct) \(.thread_share_pct) \(.per_call_threads) \(.max // 0)"' "$ST" | sed 's/ 3$/ 2/')" "K control: per-call MB/threads, reserve and share are in force"
+    assert_eq "2.5 3 0.85" "$(jq -r '"\(.labeller.timeout_factor) \(.labeller.fail_fast) \(.floor)"' "$ST")" "K control: factor, fail_fast and floor are the values given"
+    assert_eq "100 45 60 8 3" "$(jq -r '.labeller.parallelism_inputs | "\(.per_call_mb) \(.reserve_pct) \(.thread_share_pct) \(.per_call_threads) \(.max // 0)"' "$ST")" "K control: per-call MB/threads, reserve, share and PARALLEL_MAX=3 are in force"
     assert_eq 2 "$(jqn "$ST" '.labeller.parallelism')" "K control: requested P=2 honoured below PARALLEL_MAX=3"
   fi
   if begin S; then
@@ -416,6 +454,80 @@ EOS
     RC=0; JEV_CALIBRATE_ALIAS_CMD="$T/ok" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" || RC=$?
     assert_rc 0 "$RC" "L3 a stray labeller child does not keep the run lock"
     [ ! -s "$T/leak.pid" ] || kill "$(cat "$T/leak.pid")" 2>/dev/null || true
+  fi
+  if begin S1; then
+    # S1 (round 3) the labelling call is BOUNDED in wall time even when a descendant keeps the reply descriptor open. Before, the
+    #    reply was read through a pipe to EOF, so a stray that held stdout made the call last as long as the stray (measured: a 2 s
+    #    timeout became a 6 s call). Bound asserted: wall <= timeout + kill grace + 3 SL (one SL is the run's own cost).
+    local to=$((2 + SL)) hold=$((30 + 10 * SL)) w0 w1 wall lim pid
+    lim=$((to + 1 + 3 * SL))
+    # S1a answers at once; the stray (same process group) sleeps $hold s holding stdout
+    rows 1 gate "$YN" yes; rm -f "$T/hold.pid"
+    export JEV_CALIBRATE_ALIAS_CMD="$T/holdout" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT="$to" JEV_CALIBRATE_KILL_GRACE_S=1 HOLD_S="$hold"
+    w0="$(date +%s)"; cal "$D" --sample 1; w1="$(date +%s)"; wall=$((w1 - w0))
+    assert_rc 0 "$RC" "S1a the run completes"
+    assert_eq 1 "$(jqn "$THR" '.per_type.gate.n')" "S1a the answer given before the stray is labelled (n=1)"
+    if [ "$wall" -le "$lim" ]; then ok "S1a wall ${wall}s <= ${lim}s although a stray held stdout ${hold}s"; else fail "S1a wall ${wall}s > ${lim}s: the stray holding stdout made the call unbounded"; fi
+    pid="$(cat "$T/hold.pid" 2>/dev/null || true)"
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then ok "S1a the stray in the call's group was reaped"; else fail "S1a stray '${pid:-no pid file}' still alive (or never recorded)"; [ -z "$pid" ] || [ "$pid" -le 1 ] || kill -9 "$pid" 2>/dev/null || true; fi
+    # S1b never answers, ignores TERM, and its stray ignores TERM too: class timeout, wall bounded, stray killed
+    rm -f "$T/hold.pid"; export JEV_CALIBRATE_ALIAS_CMD="$T/hangkeep"
+    w0="$(date +%s)"; cal "$D" --sample 1; w1="$(date +%s)"; wall=$((w1 - w0))
+    assert_eq 1 "$(jqn "$THR" '.per_type.gate.label_error_classes.timeout // -1')" "S1b a TERM-ignoring hang is class timeout"
+    if [ "$wall" -le "$lim" ]; then ok "S1b wall ${wall}s <= ${lim}s with a TERM-ignoring labeller and stray"; else fail "S1b wall ${wall}s > ${lim}s"; fi
+    pid="$(cat "$T/hold.pid" 2>/dev/null || true)"
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then ok "S1b the TERM-ignoring stray was killed"; else fail "S1b stray '${pid:-no pid file}' still alive (or never recorded)"; [ -z "$pid" ] || [ "$pid" -le 1 ] || kill -9 "$pid" 2>/dev/null || true; fi
+    # S1c answers at once; a TERM-ignoring stray is KILLed after the grace (TERM alone would leave it running)
+    rm -f "$T/hold.pid"; export JEV_CALIBRATE_ALIAS_CMD="$T/termstray" JEV_CALIBRATE_LABEL_TIMEOUT=$((30 + 10 * SL))
+    w0="$(date +%s)"; cal "$D" --sample 1; w1="$(date +%s)"; wall=$((w1 - w0))
+    assert_eq 1 "$(jqn "$THR" '.per_type.gate.n')" "S1c answered: labelled"
+    if [ "$wall" -le $((1 + 3 * SL)) ]; then ok "S1c wall ${wall}s <= grace + 3 SL"; else fail "S1c wall ${wall}s > $((1 + 3 * SL))s"; fi
+    pid="$(cat "$T/hold.pid" 2>/dev/null || true)"
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then ok "S1c the TERM-ignoring stray was KILLed after the grace"; else fail "S1c stray '${pid:-no pid file}' still alive (or never recorded)"; [ -z "$pid" ] || [ "$pid" -le 1 ] || kill -9 "$pid" 2>/dev/null || true; fi
+  fi
+  if begin L4; then
+    # L4 (round 3, S2) the run lock is taken BEFORE any status read or write: a run refused by the lock writes nothing, not even the
+    #    no-decisions record (it would overwrite the status the lock holder is about to write)
+    : > "$SMP"; rm -f "$JEV_STATE_DIR/decisions.jsonl" "$ST"
+    ( exec 9>>"$LOCKF"; flock 9; exec sleep $((60 + 10 * SL)) ) & local lh=$! lw=0; jev_track_pid "$lh"
+    while flock -n "$LOCKF" true 2>/dev/null && [ "$lw" -lt $((100 * (1 + SL))) ]; do sleep 0.1; lw=$((lw + 1)); done
+    cal "$D" --sample 1
+    assert_rc 75 "$RC" "L4 no-decisions run while the lock is held: rc 75"
+    if [ ! -e "$ST" ]; then ok "L4 and no status file was written"; else fail "L4 a status was written without the lock: $(head -c 120 "$ST")"; fi
+    [ "$lh" -gt 1 ] && kill -9 "$lh" 2>/dev/null; wait "$lh" 2>/dev/null || true
+    cal "$D" --sample 1
+    assert_rc 1 "$RC" "L4 control: with the lock free the no-decisions run says rc 1"
+    assert_eq no-decisions "$(jq -r '.result' "$ST" 2>/dev/null)" "L4 control: and records no-decisions"
+  fi
+  if begin M1; then
+    # M1 (round 3, S4/T5) a call whose worker dies before writing its result record is an internal error (rc 3), never a silent rc 1
+    #    ("nothing to calibrate") and never a stale record of the previous type at the same index (res/ is cleared per type)
+    rows 3 gate "$YN" yes; more_rows 3 risky "$TF" yes; rm -f "$T/kw.n" "$T/kw.lk"
+    export JEV_CALIBRATE_ALIAS_CMD="$T/killworker" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((30 + 10 * SL)) KW_AT=4
+    cal "$D" --sample 3
+    assert_rc 3 "$RC" "M1 a missing result record (4th call = first of the second type) exits 3"
+    assert_contains "$T/e" "missing or unreadable result record" "M1 and names the missing record"
+    unset KW_AT
+  fi
+  if begin E10; then
+    # E10 (round 3, T3) the label "no" on a true/false question is VALID and means false: Jev's "no" agrees with it
+    rows 5 risky "$TF" no; export JEV_CALIBRATE_ALIAS_CMD="$T/keyno" JEV_CALIBRATE_PARALLEL=1; cal "$D" --sample 5
+    assert_eq "5 1 0" "$(jq -r '"\(.per_type.risky.n) \(.per_type.risky.agreement + 0) \(.per_type.risky.label_error_classes.invalid_label)"' "$THR")" "E10 label 'no' vs Jev 'no' on true/false: n=5, agreement 1, invalid 0"
+    rows 5 risky "$TF" yes; cal "$D" --sample 5
+    assert_eq "5 0" "$(jq -r '"\(.per_type.risky.n) \(.per_type.risky.agreement + 0)"' "$THR")" "E10 label 'no' vs Jev 'yes': a real disagreement"
+  fi
+  if begin S5; then
+    # S5 (round 3) an adaptive MIN or MAX above the run budget is refused up front (rc 2, names the knob, nothing written, no call)
+    samples 3; export JEV_CALIBRATE_ALIAS_CMD="$T/ok"; : > "$T/calls.ok"
+    for kv in "JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200" "JEV_CALIBRATE_LABEL_TIMEOUT_MIN=150 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200"; do
+      name="$(printf '%s' "$kv" | awk '{print $1}')"; name="${name%%=*}"; rm -f "$THR" "$ST"
+      RC=0; env JEV_CALIBRATE_RUN_BUDGET_S=100 $kv bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+      if [ "$RC" = 2 ] && grep -q "$name" "$T/e" && [ ! -f "$THR" ] && [ "$(calls ok)" = 0 ]; then ok "S5 refused above the budget: $kv"; else fail "S5 '$kv' with budget 100: rc=$RC calls=$(calls ok) err=$(head -c 160 "$T/e" | tr '\n' ' ')"; fi
+    done
+    rm -f "$THR" "$ST"; RC=0
+    env JEV_CALIBRATE_RUN_BUDGET_S=100 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=100 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "S5 golden-false: MAX equal to the budget runs"
+    assert_eq 3 "$(calls ok)" "S5 golden-false: and labels"
   fi
 }
 
@@ -512,12 +624,41 @@ run_scheduler_cases() { # run_scheduler_cases <scripts dir>
     assert_contains "$T/so" "another calibration run is in progress" "C3 and says so"
     export FAKECAL_RC=7
     bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so" 2>&1; assert_rc 7 "$?" "C3 control: any other failing rc still fails the unit"
+    # round 3, T4: a calibrator killed by a signal (137 SIGKILL, 143 SIGTERM) fails the unit with that rc; it is never a skip
+    export FAKECAL_RC=137
+    bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so" 2>&1; assert_rc 137 "$?" "C3 rc 137 (killed) fails the unit"
+    export FAKECAL_RC=143
+    bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so" 2>&1; assert_rc 143 "$?" "C3 rc 143 (terminated) fails the unit"
   fi
   if sbegin C4; then
     # C4 (F3) concurrent scheduler windows never lose a busy_skips increment (the read-modify-write is serialised)
-    export JEV_CALIBRATE_MAX_BUSY_SKIPS=1000 JEV_SCHED_RMW_DELAY_S=0.3; local n=6 j
+    # round 3, T2: JEV_SCHED_RMW_DELAY_S (JEV_TEST only) holds each read-modify-write open for 1 + SL s, wider than the spawn skew
+    #   of the windows, so an UNSERIALISED counter loses updates every time (deterministic), not only under unlucky timing
+    export JEV_CALIBRATE_MAX_BUSY_SKIPS=1000 JEV_SCHED_RMW_DELAY_S=$((1 + SL)); local n=6 j
     for ((j=0;j<n;j++)); do bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so.$j" 2>&1 & done; wait
     assert_eq "$n" "$(jq -r '.busy_skips' "$JEV_STATE_DIR/calibration-schedule.state.json")" "C4 $n concurrent busy windows counted exactly $n (no lost update)"
+  fi
+  seed_skips() { mkdir -p "$JEV_STATE_DIR"; printf '{"version":1,"busy_skips":%s,"updated_ts":1}\n' "$1" > "$JEV_STATE_DIR/calibration-schedule.state.json"; }
+  skips_now() { jq -r '.busy_skips' "$JEV_STATE_DIR/calibration-schedule.state.json" 2>/dev/null || echo missing; }
+  if sbegin C5; then
+    # C5 (round 3, S3) the busy-skip counter is reset ONLY by a run that really happened (calibrator rc 0 or 1); rc 75 (another run
+    #    held the lock), rc 2 (refused) and any failure leave it as it was, so the starvation bound keeps counting
+    export JEV_LOADAVG_FILE="$T/load_quiet" JEV_CALIBRATE_MAX_BUSY_SKIPS=16
+    for kv in 75:5 2:5 7:5 137:5 0:0 1:0; do
+      seed_skips 5; export FAKECAL_RC="${kv%%:*}"; runs || true
+      assert_eq "${kv#*:}" "$(skips_now)" "C5 calibrator rc ${kv%%:*}: busy_skips 5 -> ${kv#*:}"
+    done
+  fi
+  if sbegin C6; then
+    # C6 (round 3, S3) the reset runs under the schedule lock: a busy window B incrementing while a quiet window A resets must not
+    #    resurrect the old count. B holds its read-modify-write open (delay seam); A runs and resets; the result is 0, never 6.
+    export JEV_CALIBRATE_MAX_BUSY_SKIPS=1000 JEV_SCHED_RMW_DELAY_S=$((2 + 2 * SL)); seed_skips 5
+    bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so.b" 2>&1 & local bp=$! bw=0; jev_track_pid "$bp"
+    while ! compgen -G "$JEV_STATE_DIR/calibration-schedule.rmw.*" >/dev/null && [ "$bw" -lt $((100 * (1 + SL))) ]; do sleep 0.1; bw=$((bw + 1)); done
+    if compgen -G "$JEV_STATE_DIR/calibration-schedule.rmw.*" >/dev/null; then ok "C6 the busy window is inside its read-modify-write"; else fail "C6 the busy window never reached its read-modify-write (marker absent)"; fi
+    JEV_SCHED_RMW_DELAY_S=0 JEV_LOADAVG_FILE="$T/load_quiet" FAKECAL_RC=0 bash "$W/jev-calibrate-schedule.sh" --run daily >"$T/so.a" 2>&1 || true
+    wait "$bp" 2>/dev/null || true
+    assert_eq 0 "$(skips_now)" "C6 the reset is serialised after the increment: 0 (an unlocked reset would leave 6)"
   fi
 }
 
@@ -560,7 +701,7 @@ PY
   mutant yes-no-on-any-criteria  $C '(((.criteria | keys) == ["false","true"]) and ($l == "yes" or $l == "no"))' '($l == "yes" or $l == "no")' calibrator "E6"
   mutant compare-unmapped        $C '[ "$clab" = "$cans" ] && agree=1' '[ "$label" = "$ans" ] && agree=1' calibrator "E1"
   mutant answer-unmapped         $C 'case "$cans" in yes) cans=true ;; no) cans=false ;; esac' ':' calibrator "E1"
-  mutant label-unmapped          $C 'case "$clab" in yes) clab=true ;; no) clab=false ;; esac' ':' calibrator "E1"
+  mutant label-unmapped          $C 'case "$clab" in yes) clab=true ;; no) clab=false ;; esac' ':' calibrator "E1 E10"
   mutant prompt-vocab-dropped    $C '; "yes" and "no" mean the same): ' '): ' calibrator "A9"
   mutant no-fail-fast            $C '[ "$consec_failed" -ge "$FAIL_FAST" ]' 'false' calibrator "A1"
   mutant fixed-timeout-literal   $C 'TO="$(timeout_from_p90 "$prev_p90")"' 'TO=120' calibrator "A4"
@@ -572,7 +713,7 @@ PY
   mutant repo-cwd                $C 'LABEL_CWD="$TMPD/cwd"' 'LABEL_CWD="$PWD"' calibrator "A9"
   mutant cmdfailed-in-latency    $C '[ "$cls" = cmd_failed ] || printf' 'printf' calibrator "E3"
   mutant 137-not-timeout         $C '[ "$rc" -eq 137 ] && awk' 'false && awk' calibrator "E9"
-  mutant 137-always-timeout      $C "BEGIN{exit !(d+0 >= t+0)}'; then class=timeout" "BEGIN{exit 0}'; then class=timeout" calibrator "F6"
+  mutant 137-always-timeout      $C "BEGIN{exit !(d+0 >= t+0)}'; }; then timedout=1" "BEGIN{exit 0}'; }; then timedout=1" calibrator "F6"
   mutant ceiling-70pct           $C 'head_kb=$(( ma - mt * RESERVE_PCT / 100 ))' 'head_kb=$(( ma - mt * 30 / 100 ))' calibrator "E4"
   mutant no-half-thread-headroom $C 'p_thr=$(( head_thr * THR_SHARE / 100 / PER_THR ))' 'p_thr=$(( head_thr / PER_THR ))' calibrator "E5"
   mutant fixed-timeout-rederived $C '[ "${TO_SRC%%:*}" = adaptive ] && TO=' 'TO=' calibrator "E7"
@@ -581,15 +722,15 @@ PY
   mutant host-clamp-to-one       $C '[ "$p" -ge 0 ] || p=0' '[ "$p" -ge 1 ] || p=1' calibrator "H1 H3"
   mutant no-per-wave-remeasure   $C 'host_measure; wcap="$HOST_MAXP"' 'wcap="$PAR"' calibrator "H2"
   mutant thread-clamp-to-one     $C 'head_thr" -ge "$PER_THR" ] && p_thr=1 || p_thr=0' 'head_thr" -ge 0 ] && p_thr=1 || p_thr=0' calibrator "H3"
-  mutant labeller-down-per-type  $C '[ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; i="$total"; }' ':' calibrator "U"
+  mutant labeller-down-per-type  $C '[ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; skip_type=1; }' ':' calibrator "U"
   mutant no-run-lock             $C 'if ! flock -n 9; then' 'if false; then' calibrator "L1 L2"
-  mutant lock-leaks-to-labeller  $C '2>/dev/null 9>&-)"' '2>/dev/null)"' calibrator "L3"
+  mutant lock-leaks-to-labeller  $C '2>/dev/null 9>&- ) &' '2>/dev/null ) &' calibrator "L3"
   mutant knob-uint-unchecked     $C 'if [[ "$v" =~ ^(0|[1-9][0-9]{0,8})$ ]] && [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ]; then' 'if true; then' calibrator "K"
   mutant knob-num-unchecked      $C 'if [[ "$v" =~ ^(0|[1-9][0-9]{0,5})(\.[0-9]{1,6})?$ ]] && awk' 'if true || awk' calibrator "K"
   mutant seams-in-production     $C 'if [ "${JEV_TEST:-}" = 1 ]; then   # seams' 'if true; then   # seams' calibrator "S"
   mutant no-starvation-bound     $S '[ "$cnt" -ge "$MAX_SKIPS" ]' 'false' scheduler "B1"
   mutant starvation-off-by-one   $S '[ "$cnt" -ge "$MAX_SKIPS" ]' '[ "$cnt" -gt "$MAX_SKIPS" ]' scheduler "B1"
-  mutant hard-mem-overridable    $S 'hard=0; mem=' 'hard=0; hard=0; mem=' scheduler "B2"
+  mutant hard-mem-overridable    $S 'then hard=1; fi' 'then hard=0; fi' scheduler "B2"
   mutant hard-mem-reads-cpu-psi  $S 'hard=0; mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"' 'hard=0; mem="$(psi_avg10 "$(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)")"' scheduler "B2"
   mutant busy-mem-reads-cpu-psi  $S '  mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"' '  mem="$(psi_avg10 "$(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)")"' scheduler "S3"
   mutant forced-run-not-niced    $S 'local lowprio=(nice -n 19)' 'local lowprio=(nice -n 0)' scheduler "B1"
@@ -597,6 +738,26 @@ PY
   mutant sched-seams-in-production $S '[ "${JEV_TEST:-}" = 1 ] && [ -n "${!n+x}" ]' '[ -n "${!n+x}" ]' scheduler "C1"
   mutant sched-knob-unchecked    $S 'if [[ "$v" =~ ^(0|[1-9][0-9]{0,8})$ ]] && [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ]; then printf' 'if true; then printf' scheduler "C2 B5"
   mutant rc75-is-failure         $S '[ "$rc" -eq 75 ]' 'false' scheduler "C3"
+  # round 3: T2 runs rmw-unlocked three times (the delay seam makes each run deterministic, so three of three must be killed)
   mutant rmw-unlocked            $S 'flock -w 30 8 || exit 1' 'true' scheduler "C4"
+  mutant rmw-unlocked-2          $S 'flock -w 30 8 || exit 1' 'true' scheduler "C4"
+  mutant rmw-unlocked-3          $S 'flock -w 30 8 || exit 1' 'true' scheduler "C4"
+  # round 3 mutants (S1-S5, T3-T5); rv-* are the round-2 reviewer's mutants, kept by name
+  mutant no-group-reap           $C '  pg="$(cat "$pgf" 2>/dev/null || true)"; rm -f -- "$pgf"' '  return 0' calibrator "S1"
+  mutant reap-term-only          $C '  kill -KILL -- "-$pg" 2>/dev/null || true' '  :' calibrator "S1"
+  mutant status-before-lock      $C 'command -v setsid >/dev/null 2>&1 ||' 'mkdir -p "$JEV_STATE_DIR"; [ -s "$JEV_STATE_DIR/decisions.jsonl" ] || [ -s "$JEV_STATE_DIR/calibration-samples.jsonl" ] || printf "{\"result\":\"no-decisions\"}" > "$JEV_STATE_DIR/jev-calibration-status.json"; command -v setsid >/dev/null 2>&1 ||' calibrator "L4"
+  mutant missing-record-rc1      $C '[ -r "$TMPD/res/$j" ] && { IFS=$'"'"'\t'"'"' read -r cls dur agree < "$TMPD/res/$j" || true; }' 'IFS=$'"'"'\t'"'"' read -r cls dur agree < "$TMPD/res/$j"' calibrator "M1"
+  mutant skipped-type-attempted-0 $C '[ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; skip_type=1; }' '[ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; skip_type=1; i="$total"; }' calibrator "U"
+  mutant refused-type-attempted-0 $C '[ "$HOST_REFUSED" = true ] && skip_type=1' '[ "$HOST_REFUSED" = true ] && { skip_type=1; i="$total"; }' calibrator "H4"
+  mutant rv-res-not-cleared      $C 'rm -f "${TMPD:?}/res/"* 2>/dev/null || true' ':' calibrator "M1"
+  mutant budget-max-unchecked    $C 'if [ "${_k#*:}" -gt "$BUDGET_S" ]; then' 'if false; then' calibrator "S5"
+  mutant empty-timeout-adaptive  $C 'if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT+x}" ]; then' 'if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT:-}" ]; then' calibrator "K"
+  mutant rv-label-no-unmapped    $C 'case "$clab" in yes) clab=true ;; no) clab=false ;; esac' 'case "$clab" in yes) clab=true ;; esac' calibrator "E10"
+  mutant rv-label-no-invalid     $C '($l == "yes" or $l == "no")' '($l == "yes")' calibrator "E10"
+  mutant rv-rc75-swallows-kills  $S '[ "$rc" -eq 75 ]' '{ [ "$rc" -eq 75 ] || [ "$rc" -gt 128 ]; }' scheduler "C3"
+  mutant reset-on-75             $S '    0|1) skips_reset' '    0|1|75) skips_reset' scheduler "C5"
+  mutant reset-on-any-rc         $S '    0|1) skips_reset' '    *) skips_reset' scheduler "C5"
+  mutant reset-before-run        $S '  local rc=0' '  local rc=0; skips_reset' scheduler "C5"
+  mutant reset-unlocked          $S 'flock -w 30 8 || exit 1; skips_put 0' 'skips_put 0' scheduler "C6"
 fi
 finish
