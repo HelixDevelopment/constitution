@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 22 |
+| Revision | 23 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-09T12:41:10Z |
+| Last modified | 2026-12-15T13:30:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -168,7 +168,7 @@ identically. Inside this repository the symlink is `scripts/release.sh -> releas
 | `--yes`, `-y` | real release without asking (implies `--release`) — for automation and for `/release --yes` |
 | `--dry-run` | print every action, change nothing (the default when no consent flag is given) |
 | `--tag TAG` | release an explicit tag instead of the derived next version; refused (exit 1) if the tag already exists |
-| `--record-retest-evidence <log>` | record a retest that ran OUTSIDE the engine (the conductor running `run_full_suite.sh --include-heavy` directly, as §11.4.89 wants for a multi-hour op). Consumes the finished log and REFUSES anything that is not a real `RESULT: PASS` tied to the CURRENT commit with a clean tree — a record is only as good as the artefact behind it |
+| `--record-retest-evidence <log>` | record a retest that ran OUTSIDE the engine (the conductor running `run_full_suite.sh --include-heavy` directly, as §11.4.89 wants for a multi-hour op). Consumes the finished log and REFUSES anything that is not the runner's full-retest verdict `RESULT: PASS-FULL (` (the one word of class `retest` in `RETEST_RESULTS` of `scripts/full_suite/run_full_suite.py`; `PASS-FULL-WITH-KNOWN`, `FAIL` and every `PARTIAL-*` are refused) from a `mode=full` run whose `identity:` line says `dirty=clean`; the log must hold exactly ONE run (one `full-suite runner` header and one `identity:` line at column 0, so a log appended with `tee -a` or `>>` is refused: give each run its own log file), and the verdict line must end with that run's identity, tied to the CURRENT commit with a clean tree (the log's `head=` value is a 12-character abbreviation: it is accepted only as a lowercase-hex prefix of at least 12 characters of the full HEAD, CON-2022) — a record is only as good as the artefact behind it. Record mode runs after tag derivation and target resolution, so it needs a derivable release tag and at least one release target: without them it exits 2 before it reads the log (`no version tag …` or `no tag matches prefix …`; `no release targets …`) |
 | `--with-retest` | run the heavy full-suite retest (`run_full_suite.sh --include-heavy`) as the validation gate (§11.4.40); on success it records `docs/qa/release-evidence/retest-latest.json` for the retested commit, which is one of the two prerequisites of `--production` |
 | `--production` | label the release a FULL release (`CLASS=release`). **Gated**, not merely a label: refused unless this tree carries a §11.4.40 retest record AND a human §11.4.185 manual-QA record, both naming an ancestor commit since which only generated documents have changed |
 | `--prerelease` | label the release a provisional pre-release (the default) |

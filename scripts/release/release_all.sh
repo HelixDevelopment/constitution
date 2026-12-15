@@ -381,6 +381,8 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 #
 # A change under any of these paths is a change to the CODE the retest covered; it voids the evidence.
 GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+# CON-2022: shortest head abbreviation accepted from a log (= the length run_full_suite.py prints).
+RETEST_HEAD_MIN_LEN=12
 head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
 # non_generated_changes SINCE_COMMIT -> prints the changed paths that are NOT generated docs
@@ -480,16 +482,53 @@ EOF
 # a record is only as good as the artefact behind it.
 if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     [ -f "$RECORD_EVIDENCE_FROM" ] || die 2 "--record-retest-evidence: no such log: $RECORD_EVIDENCE_FROM"
-    log_head="$(sed -n 's/.*identity: head=\([0-9a-f]\{7,40\}\).*/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    # CON-2022: the log prints an ABBREVIATED head (run_full_suite.py: head_s[:12]) on its own line, at column 0,
+    # ended by a space or the end of the line. The capture is anchored to that line shape, so a value with any
+    # other character after the hex run (`<hex>-dirty`, `<hex>G`) captures nothing, and a line that merely QUOTES
+    # the token (a gap line, a path) never counts.
+    log_head="$(sed -n 's/^identity: head=\([0-9a-f]*\)\( .*\)\{0,1\}$/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    log_dirty="$(sed -n 's/^identity: head=[^ ]* .*dirty=\([^ ]*\).*$/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
     log_verdict="$(grep -E '^RESULT:' "$RECORD_EVIDENCE_FROM" | tail -1)"
     now_head="$(head_commit)"
+    # Only the runner's section 11.4.40 retest verdict is recordable: PASS-FULL, the one word of class "retest" in
+    # RETEST_RESULTS of scripts/full_suite/run_full_suite.py (tests/release/test_release_all.sh section Q checks
+    # this word against that table). Every RESULT line of the runner carries "exit-code-only-PASS=" in its tail, so
+    # a substring test for PASS accepted FAIL, PARTIAL-* and PASS-FULL-WITH-KNOWN too (CON-2022 review F1).
     case "$log_verdict" in
-        *PASS*) : ;;
+        'RESULT: PASS-FULL ('*) : ;;
         "") die 1 "--record-retest-evidence: the log has no RESULT: line, so it proves nothing (file: $RECORD_EVIDENCE_FROM)" ;;
-        *) die 1 "--record-retest-evidence: the log's verdict is not PASS: $log_verdict" ;;
+        *) die 1 "--record-retest-evidence: the log's verdict is not a full retest (RESULT: PASS-FULL): $log_verdict" ;;
     esac
-    [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no 'identity: head=' line), so it cannot be tied to a tree"
-    if [ "$log_head" != "$now_head" ]; then
+    # One log = one run (CON-2022 review G1): every fact below must come from the SAME run as the verdict. A log
+    # that holds two runs (appended with >> or tee -a, a shared path) could otherwise pair a FAILED or killed run
+    # of HEAD with another run's PASS-FULL. The runner prints exactly one header and one identity line at column 0
+    # per run, and its PASS-FULL line ends with "; <identity>)", the identity of the run that produced it.
+    n_hdr="$(grep -c '^full-suite runner ' "$RECORD_EVIDENCE_FROM")"
+    n_id="$(grep -c '^identity: ' "$RECORD_EVIDENCE_FROM")"
+    [ "$n_hdr" = 1 ] && [ "$n_id" = 1 ] \
+        || die 1 "--record-retest-evidence: the log holds $n_hdr runner header(s) and $n_id identity line(s); exactly one run per log is accepted, so a verdict cannot be paired with another run's identity"
+    log_ident="$(sed -n 's/^identity: //p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    log_ident="${log_ident%$'\r'}"
+    case "${log_verdict%$'\r'}" in
+        *"; ${log_ident})") : ;;
+        *) die 1 "--record-retest-evidence: the verdict line does not end with the identity of the run in this log ($log_ident); the verdict and the identity are not from the same run" ;;
+    esac
+    grep -Eq '^full-suite runner .* mode=full( |$)' "$RECORD_EVIDENCE_FROM" \
+        || die 1 "--record-retest-evidence: the log does not show a full-mode run (no 'full-suite runner ... mode=full' line); a default-set run did not execute the heavy units, so it is not a section 11.4.40 retest"
+    [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no well-formed 'identity: head=' line), so it cannot be tied to a tree"
+    [ "$log_dirty" = clean ] \
+        || die 1 "--record-retest-evidence: the log's identity line records dirty=${log_dirty:-<none>}: the code that ran was not the commit"
+    # Prefix match, never equality (the log carries an abbreviation) and never a shorter prefix than the printed
+    # length: 12 hex characters of a 40/64-hex id. HEAD itself must be a full id, else nothing can be compared.
+    case "$now_head" in
+        *[!0-9a-f]*|"") die 1 "--record-retest-evidence: HEAD is not a full hexadecimal commit id ($now_head), so the log cannot be tied to it" ;;
+    esac
+    [ "${#now_head}" -ge 40 ] || die 1 "--record-retest-evidence: HEAD is not a full commit id ($now_head)"
+    if [ "${#log_head}" -lt "$RETEST_HEAD_MIN_LEN" ]; then
+        die 1 "--record-retest-evidence: the log records head=$log_head (${#log_head} characters); at least $RETEST_HEAD_MIN_LEN are required to tie it to a commit, and a shorter abbreviation is ambiguous"
+    fi
+    # A value longer than HEAD can never be a prefix of it, so this one test also refuses over-long values.
+    if [ "${now_head#"$log_head"}" = "$now_head" ]; then
         die 1 "--record-retest-evidence: the log ran against $log_head but HEAD is $now_head — recording it would assert a retest of code that was not retested"
     fi
     if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null)" ]; then
