@@ -1,0 +1,19 @@
+== GREEN: the new gate (working tree of vehicle/gates-main) on the HR1 repository
+✅ PASS  C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert and a forged evidence correction, and accepts a clean append and a genuine correction
+✅ PASS  C1 git work tree at 53f2e0ec7c48; database docs/workable_items.db tracked at HEAD
+NOTE     base f390e9ac68b9 (merge-base of HEAD and main) -> HEAD: 1360 older row(s) checked, 0 row(s) appended
+❌ FAIL  C2 base f390e9ac68b9 (merge-base of HEAD and main) -> HEAD: row id 1310 was edited in place: on_date '2026-12-08T05:25:16Z' -> '2026-12-08'
+✅ PASS  C2 HEAD -> working tree: the database is byte-identical to HEAD
+----------------------------------------------------------------------
+❌ CM-ITEM-HISTORY-APPEND-ONLY: FAIL -- 1 append-only violation(s) in item_history of docs/workable_items.db
+exit=1
+== golden-FALSE: the same repository with HR1 reverted and one row appended
+row 1362 appended
+✅ PASS  C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert and a forged evidence correction, and accepts a clean append and a genuine correction
+✅ PASS  C1 git work tree at 61a4b6185820; database docs/workable_items.db tracked at HEAD
+NOTE     base f390e9ac68b9 (merge-base of HEAD and main) -> HEAD: 1360 older row(s) checked, 1 row(s) appended
+✅ PASS  C2 base f390e9ac68b9 (merge-base of HEAD and main) -> HEAD: no history row was edited, deleted or inserted below the high-water mark
+✅ PASS  C2 HEAD -> working tree: the database is byte-identical to HEAD
+----------------------------------------------------------------------
+✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s)
+exit=0

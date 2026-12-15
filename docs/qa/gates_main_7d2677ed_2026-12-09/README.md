@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
-| Last modified | 2026-12-15T17:00:00Z |
+| Revision | 5 |
+| Last modified | 2026-12-15T23:59:00Z |
 
 Scope: the four gates named by the conductor (`cm_gate_mutation_class`, `cm_item_obsolete_details`,
 `cm_item_reopened_details`, `cm_reporting_directives`) plus a full sweep of every
@@ -21,6 +21,11 @@ Revision 4 (2026-12-15) answers the independent review of this vehicle (round 2,
 F12). Its evidence lives outside the tree, in `<review-evidence>` (`/mnt/DATA7TB/claude-tmp/reviews/gates_main_r2/`
 on the host that ran it), with a `SHA256SUMS` file; each section below names the files. The section
 "Review round 2 (2026-12-15)" at the end lists every finding and what was done.
+
+Revision 5 (2026-12-15) answers round 3 of that review (verdict NO-GO on revision 4, findings N1 to N9 and five
+nits). Its evidence is in `/mnt/DATA7TB/claude-tmp/reviews/gates_main_r3/` on the host that ran it (with a
+`SHA256SUMS` file), and sanitised copies of every text log are in [red/r3/](red/r3/) and [green/r3/](green/r3/).
+The section "Review round 3 (2026-12-15)" at the end lists every finding and what was done.
 
 ## Named gates
 
@@ -322,7 +327,8 @@ written). Revision 4 ran it again: [sweep/after/results.tsv](sweep/after/results
 
 ## UNCONFIRMED / owed
 
-See the hand-back of this vehicle; the list is repeated in `sweep/CLASSIFICATION.md`.
+See the hand-back of this vehicle; the list is repeated in `sweep/CLASSIFICATION.md`. Items owed after review
+rounds 2 and 3 are listed at the end of "Review round 2 (2026-12-15)" and "Review round 3 (2026-12-15)".
 
 ## Review round 2 (2026-12-15)
 
@@ -393,7 +399,8 @@ Each gate and its paired mutation test ran one at a time, niced, inside `bwrap -
 * The commit seam should run `cm_canonical_mirror_body_lockstep` for any staged lockstep file.
 * `docs/findings/zero_findings_ledger.jsonl` row `ZF-0812` still names the old
   `con047_repro_killpg_guard_appended.sh` path (renamed to `.sh.txt` here); the ledger is written by the sweep
-  script, so it is not hand-edited. Re-run the findings sweep after this lands.
+  script, so it is not hand-edited. Re-run the findings sweep after this lands. (Round 3: the review asked for
+  the path to be corrected, and the row was edited by hand. See "Review round 3".)
 * The base sweep's 300 s limit is shorter than `cm_killpg_pgid_guard` takes (273 s to 531 s measured here): raise
   the limit for this gate or make it faster, so a sweep reports a verdict rather than a timeout.
 * Audited `# killpg-gate:allow` markers sit on the line that carries the finding; a reformat that splits or merges
@@ -411,3 +418,79 @@ Each gate and its paired mutation test ran one at a time, niced, inside `bwrap -
 * `docs/workable_items.db.bak-con678` is tracked; whether it should be is a §11.4.122 question for the operator.
 * `retrieval_bench.run()`: after the leader is reaped its pid may in principle be reused before `killpg`; the
   window is between `wait()` and `killpg()`. Not observed; UNCONFIRMED whether it matters in practice.
+
+## Review round 3 (2026-12-15)
+
+Round 3 of the independent review checked revision 4 (vehicle tip `a8acad09`) and returned NO-GO, with findings
+N1 to N9 and five nits. The fixes are eight ordinary commits on top of `a8acad09`, from `8f58c6d1` to
+`31035b53`. There is no merge and no rewrite. `<review-evidence>` below is
+`/mnt/DATA7TB/claude-tmp/reviews/gates_main_r3/` on the host that ran the fixes; its `SHA256SUMS` lists every
+file. `<reviewer-evidence>` is the reviewer's own directory. Every text log is copied here with host paths
+replaced: [red/r3/](red/r3/) holds the RED runs, [green/r3/](green/r3/) the GREEN runs, and
+[green/r3/mutants/](green/r3/mutants/) one output per mutant. The mutated copies of the scripts are not copied.
+Each new or changed suite ran on the final head `31035b53`; that table is in "Runs on the final head" below.
+
+| Finding | What was done | RED (in `red/r3/`) | GREEN (in `green/r3/`) |
+| --- | --- | --- | --- |
+| N1 `cm_killpg_pgid_guard`: a joined record (argv split over lines) was not tested; reviewer mutants KM3, KM4, KM6 survived; KM8 claimed | `cm_killpg_pgid_guard_mutation_test.sh` gained 7 joined-record fixtures. P1-LAST, P2-MID, P4-HD (heredoc), P6-NONTEST and F-J4 (a triple-quoted string over two lines) must FAIL. P3-ALL3 and P5-HDALL (every line marked) must PASS. KM3, KM4 and KM6 are adopted verbatim and run inside the test against copies of the gate. Own mutants KX1 to KX4 were added. KM8 is recorded EQUIVALENT: the first line of a multi-line string token can never carry a COMMENT token, so the extra check never changes a verdict. The test asserts that none of the 10 fixtures changes under KM8. Guide [cm_killpg_pgid_guard_mutation_test.md](../../scripts/cm_killpg_pgid_guard_mutation_test.md) revision 2 (`028123f0`). | `old_test_vs_CONTROL.txt`, `old_test_vs_KM3.txt`, `old_test_vs_KM4.txt`, `old_test_vs_KM6.txt`: the `a8acad09` test reports META PASS (exit 0) against the unmutated gate and against each of KM3, KM4 and KM6 (473 s to 495 s each), so all three survive it. | `n1_killpg_mutation_test_run1_3adc7a4e.txt` and `n1_killpg_mutation_test_run2_31035b53.txt`: both META PASS, exit 0 (run 1 on `3adc7a4e` took 638 s, run 2 on `31035b53` took 559 s). The named fixtures that kill each mutant: KM3 2, KM4 3, KM6 1, KX1 2, KX2 5, KX3 1, KX4 4. |
+| N2 `retrieval_bench.run()` swallowed a `PermissionError` from `os.getpgid` / `os.killpg` (reviewer mutant RB4 survived) | `run()` fails closed on every `os.getpgid` error: it kills the session-leader child's group, reaps the child and raises. On every `os.killpg` error other than `ProcessLookupError` it reaps the child and raises (`8f58c6d1`). The test has 9 cases. | `rb_newtest_vs_a8acad09_bench.txt`: the new test against the `a8acad09` module, 9 run, failures=3, exit 1. | `rb_newtest_vs_fixed_bench_run{1,2}.txt` OK; `onhead_bench_pgid_run{1,2}_31035b53.txt` 9 OK, exit 0. `killpg_gate_on_*.txt`: `cm_killpg_pgid_guard` PASS on both files. Mutants: the reviewer's RB1, RB2, RB4, RB5 (there is no RB3) and own RB6 to RB13 are all killed (12 of 12; RB6 by errors=3, the others by failures). |
+| N3 flaky `/proc/<pid>/stat` read in the bench test | `_gone()` treats `ProcessLookupError` as gone. Reading an already-open `/proc/<pid>/stat` after the task is reaped raises ESRCH, not `FileNotFoundError` (`n3_kernel_esrch_probe.txt` shows the kernel behaviour). | `n3_old_test_natural_300.txt`: 263 of 300 runs pass, exit 1; `n3_old_test_inject.txt`: exit 1. | `n3_new_test_natural_300.txt` 300 of 300; `n3_new_test_inject.txt` 3 PASS. |
+| N4 nothing stopped an in-place edit of an `item_history` row (reviewer mutant HR1, the round-2 F3 edit of row 1310) | New gate `cm_item_history_append_only.sh`. The rows at the base commit are the oracle, not an allow-list, and the only sanctioned edit is a `correct-history-evidence` change (`evidence_path` plus an appended `evidence-corrected history_id=` row). Exit codes: 0 PASS, 1 FAIL, 2 BLIND, 3 SKIP. It comes with its paired mutation test, rows in `config/constitution_rules_sweep.tsv`, `scripts/gates/gate_mutation_class_coverage.tsv` and `config/full_suite_manifest.tsv` (heavy), and two guides (`968847d3`). The first run of the mutation test found a defect in the new gate (H22: a vehicle that removed the database got SKIP, not FAIL). It was fixed before the commit, and cases H24 to H26 and mutants GM19 to GM22 were added. | `n4_hr1_no_seam_at_a8acad09.txt`: no gate and no sweep row reads `item_history` at `a8acad09` (count 0; control needle 2). `n4_mutation_test_first_run_H22_defect.txt`: pass=49 fail=2. | `n4_hr1_gate.txt`: on the HR1 repository, FAIL exit 1 "row id 1310 was edited in place"; with HR1 reverted and one row appended, PASS exit 0. Mutation test (`onhead_cm_item_history_append_only_mutation_test_run{1,2}_31035b53.txt`): 23 mutants, 22 killed, GM18 recorded as equivalent; the two controls, GM0 (identity) and GMN (needle switched off alone), change no case by design; 59/0 with MUTATION PAIR VALID in both runs on the head. The gate on the real tree passes twice (`onhead_cm_item_history_append_only_run{1,2}_31035b53.txt`). |
+| N5 `owed_accounted`: an id was used unescaped as a regular expression; missing cases (reviewer mutants OA2, OA3 survived) | The id is ERE-escaped (`oq`) in the record pattern. New cases A5, S4 to S6, E1/E2, A6 and A7; 20 cases in total (`46b51592`). | `owed_accounted_oldtest_vs_OA2.txt` and `..._OA3.txt`: the `a8acad09` test passes (12/12), so both survive; `owed_accounted_newtest_vs_a8acad09_lib.txt` FAIL (1 of 18, the case count when it was run). | 20/20 twice (`onhead_test_owed_accounted_lib_run{1,2}_31035b53.txt`). Killed: OA1 to OA3, the reviewer's adapted forms OA1f to OA3f, and own OA4 to OA10 (13 of 13; 1 to 4 of 20 cases fail per mutant). The two gates that source the library: `cm_repro_first_anchor_wired_mutation_test.sh` PASS on the head (199 RED/BLIND and 6 GREEN cases, exit 0) and `cm_state_fields_anchor_wired_mutation_test.sh` PASS (275 and 8, exit 0). |
+| N6 `gate_ledger`: `CM-FOO` together with `CM-FOO-PROPAGATION` (reviewer mutant GL-N survived) | Cases R5 to R8 (`78dc083f`). | `gate_ledger_oldtest_vs_GL-N.txt`: the `a8acad09` test passes 12/12, so GL-N survives. | 16/16 twice (`onhead_test_gate_ledger_wrapped_name_run{1,2}_31035b53.txt`). GL-N fails 2 of 16. Own GL-A, GL-B, GL-F, GL-J, GL-K, GL-L and GL-M are killed. GL-J and GL-K survived R1 to R6 and are killed by R7/R8. |
+| N7 carrier-tail match in both carrier gates (reviewer mutants CT1, CT2 survived) | Cases G11a (`other/gates/<gate>.sh`, which needs a whole `scripts/` segment) and G11b (`xscripts/gates/<gate>.sh`, where the segment starts at a `/`) in the mutation tests of `cm_resolve_by_name_not_index` and `cm_shell_exec_redirection_scoped` (`4a50183c`). | `ct_red_*_{CT1,CT2}.txt`: the `a8acad09` tests pass, 13/13, exit 0, so both survive in both gates. CT3 fails G9 in the old and the new test alike; it is not new. | `ct_green_*`: CT1 is killed by G11a and G11b, CT2 by G11b, in both gates. On the head: 15/15 twice each. |
+| N8 the gate_ledger test left its fixture root behind when `TMPDIR` is under `~/.cache` | Cleanup arm `"${HOME:?}"/.cache/*` (`78dc083f`). | `gate_ledger_oldtest_vs_base.txt` (12/12) left its root behind. Two such roots from this round's RED runs (22:06:25 and 22:06:28 local) were removed with a `${d:?}` guard; their times match those runs. | The two runs on the head left no root behind (no new `tmp.*` directory with a fixture repository after the runs). |
+| N9 the revision-1 killpg log sat under `green/` though it shows exit 1 | Renamed with its bytes unchanged to [red/cm_killpg_pgid_guard_rev1_not_green_exit1.txt](red/cm_killpg_pgid_guard_rev1_not_green_exit1.txt), with a correction note in the `cm_killpg_pgid_guard` section above. The rename was staged early and went into the bench commit `8f58c6d1`, not into `3adc7a4e` with the note. It was not rewritten. | — | — |
+| Nits | Revision headers: `CLAUDE.md` 99 to 100, `GEMINI.md` 67 to 68, `QWEN.md` 93 to 94, `CON-047.md` 1 to 2 with a contents entry (`7d2115cd`). The id is escaped in the `owed_accounted` record pattern (N5). `ZF-0812` in `docs/findings/zero_findings_ledger.jsonl` now names `con047_repro_killpg_guard_appended.sh.txt`. Only its `file` field was changed by hand (`31035b53`); its `line` 427 still points at the same text, because the rename kept the file's bytes; a full sweep re-run would renumber the ids, because `rows_to_jsonl` in `scripts/audit/zero_findings_sweep.sh` numbers rows with a running counter (read from the source, not run). The owed items are written as prose below. | — | — |
+
+Found while fixing (not a review finding): the generated index block of
+[docs/scripts/README.md](../../scripts/README.md) was already stale at `a8acad09`
+(`red/r3/docs_index_stale_at_a8acad09.txt`: `scripts/testing/gen_scripts_docs_index.py --check` FAIL, 224 of
+1593, exit 1). It was regenerated with `--write` in `968847d3`, and `--check` now passes (0 of 1595). The
+regenerated block also carries three rows that predate this work: `live_agent_harness` was added, and the rows for
+`cm_own_mirror_set_excludes` and `test_check_upstream_fork_register` were re-sorted or changed. The table header
+changed from `|---|---|` to `| --- | --- |`.
+
+### Runs on the final head (`31035b53`)
+
+Every run used `nice -n 10`. The heavy runs (both killpg runs, then the N4 mutation tests, the two library consumers and the findings gate in one queue) ran one at a time and started only when the 1-minute load was under 25. Other processes on the host raised it to 41 during the state-fields run. The short suites (each under 40 s) ran while killpg run 2 was running.
+
+| Suite | Run 1 | Run 2 |
+| --- | --- | --- |
+| `scripts/gates/cm_killpg_pgid_guard_mutation_test.sh` | META PASS, exit 0, 638 s, on `3adc7a4e` (the two later commits change only `.md` and `.jsonl` files, which the gate does not scan) | META PASS, exit 0, 559 s |
+| `scripts/gates/cm_item_history_append_only_mutation_test.sh` | 59/0, MUTATION PAIR VALID, exit 0, 154 s | 59/0, MUTATION PAIR VALID, exit 0, 184 s |
+| `scripts/gates/cm_item_history_append_only.sh` (real tree) | PASS, exit 0 | PASS, exit 0 |
+| `scripts/gates/cm_resolve_by_name_not_index_mutation_test.sh` | 15/15, exit 0 | 15/15, exit 0 |
+| `scripts/gates/cm_shell_exec_redirection_scoped_mutation_test.sh` | 15/15, exit 0 | 15/15, exit 0 |
+| `tests/gates/test_owed_accounted_lib.sh` | 20/20, exit 0 | 20/20, exit 0 |
+| `tests/gates/test_gate_ledger_wrapped_name.sh` | 16/16, exit 0 | 16/16, exit 0 |
+| `tests/bench/test_retrieval_bench_run_pgid_guard.py` | 9 OK, exit 0 | 9 OK, exit 0 |
+| `scripts/gates/cm_repro_first_anchor_wired_mutation_test.sh` (sources the changed library) | PASS 199/6, exit 0, 220 s | not run twice: the suite did not change |
+| `scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh` (sources the changed library) | PASS 275/8, exit 0, 443 s | not run twice: the suite did not change |
+| `scripts/validation/git_env_class_census.py` | FAIL, members=1215, unscrubbed=260; no file changed in this round is listed (the 260 are already on `main`) | — |
+| `scripts/gates/cm_every_finding_closed_or_tracked.sh` (after the `ZF-0812` edit) | FAIL, checked=1749 fail=615, exit 1; this is the same count as the round-2 sweep re-run, so the edit changed no verdict (`ZF-0812` is still reported open, because the gate reads the status, not the path) | — |
+
+### Owed after round 3 (no CON id minted; `Roadmap-Item: UNFILED - owed`)
+
+* The destructive-path guard refused a `Write` whose text held a shell `case` pattern of the form `*" $k "*)`.
+  That pattern deletes nothing, so this is a false positive
+  ([red/r3/spotted/guard_false_positive_case_paren.txt](red/r3/spotted/guard_false_positive_case_paren.txt)).
+  It needs its own item against the guard.
+* `scripts/validation/git_env_class_census.py` FAILs on the head with members=1215 and unscrubbed=260
+  (`green/r3/onhead_git_env_class_census_31035b53.txt`). The two new N4 files are counted as members, and no file
+  this round changed is listed as unscrubbed. The 260 are already on `main`.
+* 17 `tmp.*` directories with gate_ledger-shaped fixture repositories remain in `~/.cache/claude-tmp`: 16 from
+  16:33 to 16:35 and one from 20:11:51 local, 2026-12-15. They are not from this round and were not deleted;
+  their owner should remove them. Other processes on the host also leave `tmp.*` directories there (contents
+  `evnorm`, `jsctl`, `i18nargorder`; the `evnorm` case is TMP-LEAK-01 in `docs/jev/MASTER_TODO.md`).
+* The HTML/PDF twins of the carriers are stale. They were last regenerated in `2a9eb47e` (2026-12-07); `CLAUDE.md`
+  changed on `main` in `1674ec54` (2026-12-09), and the HTML still says "§11.4.58 ≤6". This belongs to the next
+  twins wave.
+* `docs/findings/zero_findings_ledger.jsonl` is stale in general (for example v77 `ISS-0305` to `ISS-0308`). A full
+  sweep re-run is needed, and it will renumber ids, so each hand-cited `ZF-` id has to be re-checked after it.
+* The new killpg test was not also run from outside against separate gate copies carrying KM3, KM4 and KM6. The
+  kill evidence is the in-suite `jr_mut` check, which runs each mutant against a copy of the gate inside the test.
+* `tests/bench/test_retrieval_bench_run_pgid_guard.py` reads `sys.argv[1]` as the module path (as its Usage line
+  says), so a unittest flag passed there breaks the import. That happened once in this round
+  (`green/r3/invalid_invocation/`, with `WHY.txt`). This is not a defect under the documented usage; a guard on the
+  argument would be safer.
