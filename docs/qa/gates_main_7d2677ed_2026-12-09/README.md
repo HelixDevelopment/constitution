@@ -183,7 +183,9 @@ CON-651 had a reopen in the DB and no `Reopens.md`; written from the DB history:
 ### cm_killpg_pgid_guard — FIXED in revision 4 (was wrongly listed FIXED in revisions 1 to 3)
 
 * Correction (review r2 F1): revisions 1 to 3 listed this gate FIXED while its own GREEN log
-  (`green/cm_killpg_pgid_guard.txt`) ended `exit=1` with 26 unguarded call sites. That log was taken with
+  (`green/cm_killpg_pgid_guard.txt` then; since review r3 N9 it is
+  `red/cm_killpg_pgid_guard_rev1_not_green_exit1.txt`, bytes unchanged, sha256 `d8c90803…8015`: its first line
+  still reads "GREEN" but its body is the failing run) ended `exit=1` with 26 unguarded call sites. That log was taken with
   `--quiet`, and the base sweep had stopped the gate at its 300 s limit (exit 124), so the full site list was never
   read. The `retrieval_bench.py` fix below was real but was only one of the causes.
 * Full run without `--quiet` and without a time limit, before the revision-4 fixes: exit 1, 26 unguarded, 57
