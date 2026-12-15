@@ -49,7 +49,7 @@ _MUT_F0=""
 # measured case and mutant times. JEV_ADAPTIVE_SHARD=all runs everything in one process (about 540 s); with
 # JEV_ADAPTIVE_CASES or JEV_ADAPTIVE_MUTANTS set the default is all.
 _SHARD_CASES=(
-  "A1 A5 A8 E2 E5 F6 H4 H2 M2 L3 S1 M1 S5 W1g A10 O1g MG1c MV1 PF1u PF1n PF1p PF1b B5 C1 C2 C5 C6"
+  "A1 A5 A8 E2 E5 F6 H4 H2 M2 L3 S1 M1 S5 S5c W1g A10 O1g MG1c MV1 PF1u PF1n PF1p PF1b B5 C1 C2 C5 C6"
   "A2 A3 A9 E7 F5 H1 H3 U K S L1 L2 R1 X1 L3b L3bg RVC MG1a MG1b RG1 FG2 P1 PF1r PF1c B2 S3 B4 C3"
   "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FG1 PF1o B1 B3 C4 C7"
 )
@@ -267,6 +267,24 @@ with_gnu() { # with_gnu <fn> <args...> — runs <fn> with GNU coreutils first on
   local _p="$PATH"; PATH="$T/gnubin:$PATH"
   echo "# GNU-first PATH: $(dd --version 2>/dev/null | head -1) | $(head --version 2>/dev/null | head -1) | $(timeout --version 2>/dev/null | head -1)"
   "$@"; PATH="$_p"; }
+# Fake clock (S5c, round 6): $T/clkshim/date answers "+%s" and "+%s%N" from a counter (base + n x step nanoseconds, the n-th
+# such call, n from 0); every other date call goes to the real date. $T/clk.answer present: "+%s%N" answers its content.
+mkdir -p "$T/clkshim"
+{ printf '#!/usr/bin/env bash\nT=%q\nREAL=%q\n' "$T" "$(command -v date)"; cat <<'CLK'
+case "$*" in
+  +%s|+%s%N)
+    n=0; [ -s "$T/clk.n" ] && n="$(cat "$T/clk.n")"; printf '%s\n' "$((n + 1))" > "$T/clk.n"; printf '%s\n' "$*" >> "$T/clk.log"
+    if [ "$*" = +%s%N ] && [ -e "$T/clk.answer" ]; then cat "$T/clk.answer"; exit 0; fi
+    v=$(( $(cat "$T/clk.base") + n * $(cat "$T/clk.step") ))
+    if [ "$*" = +%s ]; then echo $(( v / 1000000000 )); else echo "$v"; fi ;;
+  *) exec "$REAL" "$@" ;;
+esac
+CLK
+} > "$T/clkshim/date"; chmod +x "$T/clkshim/date"
+clk_base_ns() { echo $(( $(date +%s) * 1000000000 + 100000000 )); }   # a real whole second + 0.1 s
+clk_run() { # clk_run <scripts dir> <base ns> <step ns> — one calibrator run (--sample 3) on the fake clock; rc in $RC
+  printf '%s\n' "$2" > "$T/clk.base"; printf '%s\n' "$3" > "$T/clk.step"; : > "$T/clk.n"; : > "$T/clk.log"; : > "$T/calls.ok"
+  rm -f -- "$ST" "$THR"; RC=0; env PATH="$T/clkshim:$PATH" bash "$1/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?; }
 ff_body() { # ff_body <scripts dir> <tag> <TERM|INT> <now> <rc> — FF1t/FF1i (round 6, F-F): a signal that arrives DURING the commit
   # renames is deferred until the commit is complete (the renames run with the signal ignored); the run then exits with the
   # signal's status and says so. An mv shim, at the rename of the config copy (after its backup was renamed, before the evidence
@@ -703,23 +721,57 @@ EOS
   if begin S5; then
     # S5 (round 3) an adaptive MIN or MAX above the run budget is refused up front (rc 2, names the knob, nothing written, no call).
     #    Round 5, F4: the bound is a call's whole wall time, timeout + 2 x KILL_GRACE (default grace 5 s): with budget 100, MAX 91
-    #    (91 + 10 = 101) is refused and MAX 90 (= 100) runs; the same holds for a FIXED timeout.
+    #    (91 + 10 = 101) is refused; the same holds for a FIXED timeout. Round 6 (the S5 flake): a bound EQUAL to the budget is
+    #    refused too. Some time always passes between the run's start and its first call, so with an exact clock such a call
+    #    could never start; the old whole-second clock let it start only when no second boundary fell in that time (measured
+    #    0.09-0.35 s), so it labelled nothing at random.
     samples 3; export JEV_CALIBRATE_ALIAS_CMD="$T/ok"; : > "$T/calls.ok"
     for kv in "JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200" "JEV_CALIBRATE_LABEL_TIMEOUT_MIN=150 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200" \
               "JEV_CALIBRATE_LABEL_TIMEOUT_MAX=91" "JEV_CALIBRATE_LABEL_TIMEOUT_MIN=91 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=95" \
-              "JEV_CALIBRATE_LABEL_TIMEOUT=91" "JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=89"; do
+              "JEV_CALIBRATE_LABEL_TIMEOUT=91" "JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=89" \
+              "JEV_CALIBRATE_LABEL_TIMEOUT_MAX=90" "JEV_CALIBRATE_LABEL_TIMEOUT_MIN=90 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=90" \
+              "JEV_CALIBRATE_LABEL_TIMEOUT=90" "JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=88"; do
       name="$(printf '%s' "$kv" | awk '{print $1}')"; name="${name%%=*}"; rm -f "$THR" "$ST"
       RC=0; env JEV_CALIBRATE_RUN_BUDGET_S=100 $kv bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
-      if [ "$RC" = 2 ] && grep -q "$name" "$T/e" && [ ! -f "$THR" ] && [ "$(calls ok)" = 0 ]; then ok "S5 refused above the budget: $kv"; else fail "S5 '$kv' with budget 100: rc=$RC calls=$(calls ok) err=$(head -c 160 "$T/e" | tr '\n' ' ')"; fi
+      if [ "$RC" = 2 ] && grep -q "$name" "$T/e" && [ ! -f "$THR" ] && [ "$(calls ok)" = 0 ]; then ok "S5 refused at or above the budget: $kv"; else fail "S5 '$kv' with budget 100: rc=$RC calls=$(calls ok) err=$(head -c 160 "$T/e" | tr '\n' ' ')"; fi
     done
+    # golden-false on the REAL clock: a bound 5 s below the budget runs (the run's start-up must take under 5 s)
     rm -f "$THR" "$ST"; RC=0
-    env JEV_CALIBRATE_RUN_BUDGET_S=100 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=90 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
-    assert_rc 0 "$RC" "S5 golden-false: MAX + 2 x grace equal to the budget runs"
+    env JEV_CALIBRATE_RUN_BUDGET_S=100 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=85 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "S5 golden-false: MAX + 2 x grace below the budget runs"
     assert_eq 3 "$(calls ok)" "S5 golden-false: and labels"
     rm -f "$THR" "$ST"; RC=0; : > "$T/calls.ok"
-    env JEV_CALIBRATE_RUN_BUDGET_S=100 JEV_CALIBRATE_LABEL_TIMEOUT=90 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
-    assert_rc 0 "$RC" "S5 golden-false: a FIXED timeout + 2 x grace equal to the budget runs"
+    env JEV_CALIBRATE_RUN_BUDGET_S=100 JEV_CALIBRATE_LABEL_TIMEOUT=85 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "S5 golden-false: a FIXED timeout + 2 x grace below the budget runs"
     assert_eq 3 "$(calls ok)" "S5 golden-false: fixed, and labels"
+  fi
+  if begin S5c; then
+    # S5c (round 6, the S5 flake) the admission measures elapsed time exactly. A date shim on PATH is a fake clock: every
+    #    "date +%s" or "date +%s%N" advances it by one step from a base (a whole second + 0.1 s), other calls go to the real
+    #    date. Fixed timeout 89 + 2 x grace 5 = 99, budget 100, one call per wave. With nothing reading the clock between the
+    #    run's start and its first admission, the first admission sees exactly one step:
+    #    step 1 s           -> elapsed + 99 = 100, ends AT the budget: the call starts (the control: it also proves one step);
+    #    step 1 s + 1 ns    -> ends 1 ns past the budget: no call. Whole-second reads see 1 s here and start it (the old code);
+    #    a clock that does not answer with 1 to 19 digits without a leading zero (garbage, a leading zero that the arithmetic
+    #    would read as octal, 20 digits that would overflow it) -> exit 3 (internal error), no call, nothing written.
+    local _cb; _cb="$(clk_base_ns)"
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=89 JEV_CALIBRATE_RUN_BUDGET_S=100
+    clk_run "$D" "$_cb" 1000000000
+    assert_rc 0 "$RC" "S5c control: elapsed 1 s exactly, the run completes"
+    assert_eq 1 "$(calls ok)" "S5c control: a call whose bound ends exactly at the budget starts (one; the next wave sees 4 s)"
+    assert_eq true "$(jqn "$ST" '.labeller.budget_exhausted // false')" "S5c control: and the budget is then exhausted"
+    clk_run "$D" "$_cb" 1000000001
+    assert_rc 0 "$RC" "S5c elapsed 1 s + 1 ns: the run completes"
+    assert_eq 0 "$(calls ok)" "S5c elapsed 1 s + 1 ns: no call (it would end 1 ns past the budget)"
+    assert_eq true "$(jqn "$ST" '.labeller.budget_exhausted // false')" "S5c elapsed 1 s + 1 ns: budget_exhausted"
+    assert_eq 3 "$(jqn "$THR" '.per_type.gate.not_attempted // 0')" "S5c elapsed 1 s + 1 ns: the 3 rows are not_attempted"
+    local _ans
+    for _ans in garbage 0123456789 12345678901234567890; do
+      printf '%s\n' "$_ans" > "$T/clk.answer"; clk_run "$D" "$_cb" 1000000000; rm -f -- "$T/clk.answer"
+      assert_rc 3 "$RC" "S5c a run clock answering '$_ans' is an internal error (exit 3)"
+      assert_contains "$T/e" "run clock" "S5c '$_ans': and says so"
+      assert_eq "0 no" "$(calls ok) $([ -f "$THR" ] && echo yes || echo no)" "S5c '$_ans': no call, no thresholds written"
+    done
   fi
   # ---- round 5 ----
   # W1 (F1) a run that cannot write exits 3 (internal error) and changes NOTHING: never rc 1 ("nothing to calibrate", which the
@@ -871,19 +923,20 @@ R1RUN
   fi
   if begin A10; then
     # A10 (F4) admission uses the CURRENT timeout (grown in-run after a timeout) plus 2 x grace. History says p90 = 1 s, so the run
-    #    starts at timeout 1; the labeller takes SL + 2 s, so wave 1 times out and the timeout grows to MAX = budget - 2 x grace.
-    #    elapsed + MAX + 2 x grace is then above the budget: no second call. Admission on the start timeout (TO0), or with one grace
-    #    (the round-4 code), would start more calls. grace = 5 + 2 SL keeps that difference wider than wave 1's elapsed time.
+    #    starts at timeout 1; the labeller takes SL + 2 s, so wave 1 times out and the timeout grows to MAX = budget - 2 x grace
+    #    - 1 (round 6: a bound equal to the budget is refused up front). Wave 1 lasts over 1 s, so elapsed + MAX + 2 x grace is
+    #    then above the budget: no second call. Admission on the start timeout (TO0), or with one grace (the round-4 code), would
+    #    start more calls. grace = 5 + 2 SL keeps that difference wider than wave 1's elapsed time.
     local a10g=$((5 + 2 * SL)) a10b=$((30 + 10 * SL))
     rows 4 gate "$YN" yes; mkdir -p "$JEV_STATE_DIR"; printf '{"version":1,"labeller":{"latency_p90_s":1}}\n' > "$ST"
     export SLOW_S=$((SL + 2)) JEV_CALIBRATE_ALIAS_CMD="$T/slow" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT_MIN=1 \
       JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR=1 JEV_CALIBRATE_TIMEOUT_GROWTH=1000 JEV_CALIBRATE_KILL_GRACE_S="$a10g" \
-      JEV_CALIBRATE_RUN_BUDGET_S="$a10b" JEV_CALIBRATE_LABEL_TIMEOUT_MAX=$((a10b - 2 * a10g))
+      JEV_CALIBRATE_RUN_BUDGET_S="$a10b" JEV_CALIBRATE_LABEL_TIMEOUT_MAX=$((a10b - 2 * a10g - 1))
     cal "$D" --sample 4
     assert_rc 0 "$RC" "A10 the run completes"
     assert_eq 1 "$(calls slow)" "A10 one call: once the timeout grew, elapsed + timeout + 2 x grace no longer fits the budget"
     assert_eq "0 1 3" "$(jq -r '"\(.per_type.gate.n) \(.per_type.gate.label_error_classes.timeout) \(.per_type.gate.not_attempted)"' "$THR" 2>/dev/null)" "A10 n=0, one timeout, 3 rows not attempted"
-    assert_eq "true $((a10b - 2 * a10g))" "$(jq -r '"\(.labeller.budget_exhausted) \(.labeller.timeout_final_s)"' "$ST" 2>/dev/null)" "A10 budget_exhausted, final timeout = MAX"
+    assert_eq "true $((a10b - 2 * a10g - 1))" "$(jq -r '"\(.labeller.budget_exhausted) \(.labeller.timeout_final_s)"' "$ST" 2>/dev/null)" "A10 budget_exhausted, final timeout = MAX"
   fi
   if begin O1; then o1_body "$D" O1; fi
   if begin O1g; then
@@ -1427,7 +1480,7 @@ PY
   mutant skipped-type-attempted-0 $C '[ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; skip_type=1; }' '[ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; skip_type=1; i="$total"; }' calibrator "U"
   mutant refused-type-attempted-0 $C '[ "$HOST_REFUSED" = true ] && skip_type=1' '[ "$HOST_REFUSED" = true ] && { skip_type=1; i="$total"; }' calibrator "H4"
   mutant rv-res-not-cleared      $C 'rm -f "${TMPD:?}/res/"* 2>/dev/null || true' ':' calibrator "M1"
-  mutant budget-max-unchecked    $C 'if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' 'if false; then' calibrator "S5"
+  mutant budget-max-unchecked    $C 'if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then' 'if false; then' calibrator "S5"
   mutant empty-timeout-adaptive  $C 'if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT+x}" ]; then' 'if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT:-}" ]; then' calibrator "K"
   mutant rv-label-no-unmapped    $C 'case "$clab" in yes) clab=true ;; no) clab=false ;; esac' 'case "$clab" in yes) clab=true ;; esac' calibrator "E10"
   mutant rv-label-no-invalid     $C '($l == "yes" or $l == "no")' '($l == "yes")' calibrator "E10"
@@ -1439,13 +1492,13 @@ PY
   # round 5: rv4-* are the round-4 reviewer's mutants (its harness lived only in a sandbox copy; re-created here by name)
   mutant rv4-rc1-fails-unit      $S '  [ "$rc" -eq 1 ] && exit 0' '  false && exit 0' scheduler "C3"
   mutant rv4-exit-trap-no-reap   $C 'declare -F reap_inflight >/dev/null && reap_inflight;' ':;' calibrator "X1"
-  mutant rv4-budget-uses-TO0     $C '- RUN_START + TO + 2 * KILL_GRACE ))' '- RUN_START + TO0 + 2 * KILL_GRACE ))' calibrator "A10"
+  mutant rv4-budget-uses-TO0     $C 'EL_NS + (TO + 2 * KILL_GRACE) * 1000000000' 'EL_NS + (TO0 + 2 * KILL_GRACE) * 1000000000' calibrator "A10"
   mutant rv4-no-read-cap         $C 'out="$(head -c "$READ_CAP" "$cf/out" 2>/dev/null || true)"' 'out="$(cat "$cf/out" 2>/dev/null || true)"' calibrator "O1"
   # round 6: the dd reader is gone (F-A); no-write-cap is retargeted to the python3 reader's cap argument (disclosed)
   mutant no-write-cap            $C '"${CAP_READER[@]}" "$OUT_CAP"' '"${CAP_READER[@]}" 99999999999' calibrator "O1"
-  mutant admission-one-grace     $C '- RUN_START + TO + 2 * KILL_GRACE ))' '- RUN_START + TO + KILL_GRACE ))' calibrator "A10"
-  mutant budget-ignores-grace    $C 'if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' 'if [ $(( ${_k#*:} + KILL_GRACE )) -gt "$BUDGET_S" ]; then' calibrator "S5"
-  mutant fixed-ignores-grace     $C '  if [ $(( TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' '  if [ $(( TO + KILL_GRACE )) -gt "$BUDGET_S" ]; then' calibrator "S5"
+  mutant admission-one-grace     $C 'EL_NS + (TO + 2 * KILL_GRACE) * 1000000000' 'EL_NS + (TO + KILL_GRACE) * 1000000000' calibrator "A10"
+  mutant budget-ignores-grace    $C 'if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then' 'if [ $(( ${_k#*:} + KILL_GRACE )) -ge "$BUDGET_S" ]; then' calibrator "S5"
+  mutant fixed-ignores-grace     $C '  if [ $(( TO + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then' '  if [ $(( TO + KILL_GRACE )) -ge "$BUDGET_S" ]; then' calibrator "S5"
   mutant drain-no-stop           $C 'if [ "$dp" -gt 1 ] && kill -0 "$dp" 2>/dev/null; then kill -TERM "$dp" 2>/dev/null || true; fi' ':' calibrator "L3b"
   mutant rc-unmapped             $C $'    exit 3\n  fi\n  exit "$rc"' $'    exit "$rc"\n  fi\n  exit "$rc"' calibrator "W1e"
   mutant stage-fail-ignored      $C 'stage_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json" || xit 3' 'stage_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json" || true' calibrator "W1a"
@@ -1477,8 +1530,10 @@ PY
   mutant rv5-mypgid-refusal-off  $C 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || [ "$MY_PGID" -le 1 ]; then' 'if false; then' calibrator 'MG1c'
   mutant rv5-out-cap-is-read-cap $C '"${CAP_READER[@]}" "$OUT_CAP"' '"${CAP_READER[@]}" "$READ_CAP"' calibrator 'O1'
   mutant rv5-read-cap-doubled    $C 'OUT_CAP=2097152; READ_CAP=1048576' 'OUT_CAP=2097152; READ_CAP=2097152' calibrator 'O1'
-  mutant rv5-admission-ge        $C 'TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ] && BUDGET_HIT=1' 'TO + 2 * KILL_GRACE )) -ge "$BUDGET_S" ] && BUDGET_HIT=1' calibrator 'S5 A10'
-  mutant rv5-admission-no-elapsed $C '[ $(( $(date +%s) - RUN_START + TO + 2 * KILL_GRACE ))' '[ $(( RUN_START - RUN_START + TO + 2 * KILL_GRACE ))' calibrator 'A10 A8'
+  # rv5-admission-ge and rv5-admission-no-elapsed are re-anchored to the round-6 nanosecond admission (same mutation kind);
+  # rv5-admission-ge is killed by S5c's control (a call ending exactly at the budget starts), no longer by S5 or A10
+  mutant rv5-admission-ge        $C '* 1000000000 )) -gt $(( BUDGET_S * 1000000000 )) ] && BUDGET_HIT=1' '* 1000000000 )) -ge $(( BUDGET_S * 1000000000 )) ] && BUDGET_HIT=1' calibrator 'S5c'
+  mutant rv5-admission-no-elapsed $C 'run_clock_ns; EL_NS=$(( CLOCK_NS - RUN_START_NS ))' 'run_clock_ns; EL_NS=0' calibrator 'A10 A8'
   mutant rv5-drain-ticks-400     $C 'DRAIN_TICKS=20' 'DRAIN_TICKS=400' calibrator 'L3b'
   mutant rv5-reap-normal-no-grace $C 'else reap_group "$cf/pg" "$KILL_GRACE"; fi' 'else reap_group "$cf/pg" 0; fi' calibrator 'RG1'
   r1mutant rv5-r1-regex-dropped  $C '  [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ]' '  [ "$pg" -gt 1 ]' calibrator 'R1'
@@ -1503,6 +1558,14 @@ PY
   mutant probe-off               $C $'\ncap_reader_probe\n' $'\n:\n' calibrator 'PF1r'
   mutant probe-no-stop-check     $C 'if kill -0 "$rp" 2>/dev/null; then why="the reader did not stop at the cap"' 'if false; then why="the reader did not stop at the cap"' calibrator 'PF1n PF1u'
   mutant probe-no-extra-check    $C $'\n    elif read -r -N 1 -t 0.05 -u "$r" ch 2>/dev/null; then why="the reader kept more than the cap"; fi' '; fi' calibrator 'PF1o'
+  # ---- round 6, the S5 flake: the exact run clock and the strict up-front budget bound (S5, S5c, A10)
+  mutant r6c-fixed-allows-equal  $C '  if [ $(( TO + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then' '  if [ $(( TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' calibrator 'S5'
+  mutant r6c-adaptive-allows-equal $C 'if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then' 'if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' calibrator 'S5'
+  mutant r6c-whole-second-reads  $C 'run_clock_ns; EL_NS=$(( CLOCK_NS - RUN_START_NS ))' 'run_clock_ns; EL_NS=$(( CLOCK_NS / 1000000000 * 1000000000 - RUN_START_NS / 1000000000 * 1000000000 ))' calibrator 'S5c'
+  mutant r6c-elapsed-floor       $C 'run_clock_ns; EL_NS=$(( CLOCK_NS - RUN_START_NS ))' 'run_clock_ns; EL_NS=$(( (CLOCK_NS - RUN_START_NS) / 1000000000 * 1000000000 ))' calibrator 'S5c'
+  mutant r6c-clock-not-digits-ok $C "''|0*|*[!0-9]*) echo \"jev-calibrate: internal error: the run clock" "__never__) echo \"jev-calibrate: internal error: the run clock" calibrator 'S5c'
+  mutant r6c-clock-leading-zero-ok $C "''|0*|*[!0-9]*) echo \"jev-calibrate: internal error: the run clock" "''|*[!0-9]*) echo \"jev-calibrate: internal error: the run clock" calibrator 'S5c'
+  mutant r6c-clock-length-unchecked $C '[ "${#CLOCK_NS}" -le 19 ] ||' ': ||' calibrator 'S5c'
   mutant reader-seam-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_TEST_CAP_READER:-}" ]; then' 'if [ -n "${JEV_TEST_CAP_READER:-}" ]; then' calibrator 'PF1p'
 fi
 finish

@@ -106,8 +106,12 @@
 #   JEV_CALIBRATE_RUN_BUDGET_S (default 3300; the templated units allow TimeoutStartSec=3600, budget + 120 s pinned by a test)
 #        no call is started that could overrun the budget: one call lasts at most timeout + 2 x KILL_GRACE (timeout -k grace, then
 #        the reap grace or the capped-output reader's deadline), and a wave starts only while elapsed + timeout + 2 x grace still
-#        fits. A fixed LABEL_TIMEOUT, or an adaptive MIN or MAX, whose timeout + 2 x grace exceeds the budget is REFUSED (rc 2,
-#        before any call: no call could ever start). The budget is NOT checked against the INSTALLED unit's TimeoutStartSec (an
+#        ends at or before the budget, elapsed measured in nanoseconds (round 6; whole-second reads were off by up to 1 s either
+#        way). A call can still end past the budget by the time between that check and its own start (the host measurement and
+#        the process start, milliseconds). A fixed LABEL_TIMEOUT, or an adaptive MIN or MAX, whose timeout + 2 x grace is not
+#        below the budget is REFUSED (rc 2, before any call: some time always passes before the first call, so no call could ever
+#        start). The run clock is the wall clock (date +%s%N), not a monotonic one: a clock step during a run shifts the elapsed
+#        time by the step. The budget is NOT checked against the INSTALLED unit's TimeoutStartSec (an
 #        installed unit can differ from the template, and refusing on the template's value would be a false refusal): an operator
 #        who raises the budget must keep budget + 120 s inside TimeoutStartSec, or systemd stops the run first.
 #   OUTPUT CAPS (round 5, F5; round 6, F-A; named constants, not knobs): a call's reply passes through a FIFO into a small python3
@@ -438,17 +442,19 @@ case "$prev_p90" in ''|*[!0-9.]*) prev_p90="" ;; esac
 if [ -n "${JEV_CALIBRATE_LABEL_TIMEOUT+x}" ]; then   # SET (even empty) = fixed: an empty value is refused by knob_uint, never silently adaptive
   TO="$(knob_uint JEV_CALIBRATE_LABEL_TIMEOUT 1 1 86400)" || xit 2; TO_SRC="env:JEV_CALIBRATE_LABEL_TIMEOUT"
   # round 5, F4: one call lasts at most timeout + 2 x KILL_GRACE (see the header), so that is what must fit the budget
-  if [ $(( TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then
-    echo "jev-calibrate: JEV_CALIBRATE_LABEL_TIMEOUT=$TO plus 2 x JEV_CALIBRATE_KILL_GRACE_S=$KILL_GRACE exceeds JEV_CALIBRATE_RUN_BUDGET_S=$BUDGET_S: no call could ever start inside the budget; refusing" >&2; xit 2
+  if [ $(( TO + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then
+    echo "jev-calibrate: JEV_CALIBRATE_LABEL_TIMEOUT=$TO plus 2 x JEV_CALIBRATE_KILL_GRACE_S=$KILL_GRACE is not below JEV_CALIBRATE_RUN_BUDGET_S=$BUDGET_S: some time always passes before the first call, so no call could ever start inside the budget; refusing" >&2; xit 2
   fi
 else
   # ADAPTIVE (round 3, S5): every timeout the run can choose lies in MIN..MAX (start, in-run growth and the p90 derivation are all
   # clamped there), so a MIN or MAX above the run budget would let the run pick a timeout with which no call can ever start inside
   # the budget. Refused up front, rc 2, before any call. Round 5, F4: the bound is the call's whole wall time, timeout + 2 x
-  # KILL_GRACE; MAX + 2 x grace == budget is allowed (one call can start at the very beginning).
+  # KILL_GRACE. Round 6 (the S5 flake): a bound EQUAL to the budget is refused too. Some time always passes between the run's
+  # start and its first admission (measured 0.09-0.35 s, the reply-reader probe runs there), so with the exact clock below such
+  # a call could never start; the old whole-second clock let it start only when no second boundary fell in that time.
   for _k in JEV_CALIBRATE_LABEL_TIMEOUT_MIN:"$TO_MIN" JEV_CALIBRATE_LABEL_TIMEOUT_MAX:"$TO_MAX"; do
-    if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then
-      echo "jev-calibrate: ${_k%%:*}=${_k#*:} plus 2 x JEV_CALIBRATE_KILL_GRACE_S=$KILL_GRACE exceeds JEV_CALIBRATE_RUN_BUDGET_S=$BUDGET_S: an adaptive timeout up to it could leave no call able to start inside the budget; refusing" >&2; xit 2
+    if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then
+      echo "jev-calibrate: ${_k%%:*}=${_k#*:} plus 2 x JEV_CALIBRATE_KILL_GRACE_S=$KILL_GRACE is not below JEV_CALIBRATE_RUN_BUDGET_S=$BUDGET_S: some time always passes before the first call, so an adaptive timeout up to it could leave no call able to start inside the budget; refusing" >&2; xit 2
     fi
   done
   if [ -n "$prev_p90" ]; then
@@ -457,7 +463,7 @@ else
     TO="$TO_MAX"; TO_SRC="adaptive:no-history(max)"
   fi
 fi
-[ $(( TO + 2 * KILL_GRACE )) -le "$BUDGET_S" ] || { echo "jev-calibrate: internal error: label timeout ${TO}s + 2 x grace ${KILL_GRACE}s above the run budget ${BUDGET_S}s" >&2; xit 3; }
+[ $(( TO + 2 * KILL_GRACE )) -lt "$BUDGET_S" ] || { echo "jev-calibrate: internal error: label timeout ${TO}s + 2 x grace ${KILL_GRACE}s not below the run budget ${BUDGET_S}s" >&2; xit 3; }
 TO0="$TO"
 
 # Host bound (§12.6 memory ceiling, §12.12 thread headroom), re-measured before EVERY wave (round 2, F2). Memory: calls that fit =
@@ -750,7 +756,19 @@ label_one() {
   printf '%s\t%s\t%s\n' "$class" "$dur" "$agree" > "$TMPD/res/$idx"
 }
 
-RUN_START="$(date +%s)"; BUDGET_HIT=0; LABELLER_DOWN=0; MAX_WAVE=0; : > "$TMPD/lat.txt"
+# run_clock_ns -> CLOCK_NS: the run clock in nanoseconds (round 6, the S5 flake). Before, the run clock was two whole-second
+# reads (date +%s): their difference reads 1 s when a second boundary falls between them although far less time passed, and
+# 0 s although up to 0.99 s passed, so admission was off by up to 1 s either way (a bound equal to the budget labelled nothing
+# at random; a call could be admitted that ends up to 1 s past the budget). A clock that does not answer with 1 to 19 digits
+# and no leading zero (so the arithmetic below can neither misread it as octal nor overflow) is an internal error, exit 3.
+run_clock_ns() {
+  CLOCK_NS="$(date +%s%N)" || CLOCK_NS=""
+  case "$CLOCK_NS" in
+    ''|0*|*[!0-9]*) echo "jev-calibrate: internal error: the run clock (date +%s%N) did not answer with digits: '${CLOCK_NS:0:40}'" >&2; xit 3 ;;
+  esac
+  [ "${#CLOCK_NS}" -le 19 ] || { echo "jev-calibrate: internal error: the run clock (date +%s%N) answered ${#CLOCK_NS} digits" >&2; xit 3; }
+}
+run_clock_ns; RUN_START_NS="$CLOCK_NS"; BUDGET_HIT=0; LABELLER_DOWN=0; MAX_WAVE=0; : > "$TMPD/lat.txt"
 # label_type <sample.tsv> — label in waves, in sample order; sets n_labeled n_errors n_not_attempted UNAVAIL and the per-class
 # counters; appends to labeled.tsv. Results are folded in INDEX order, so P changes wall time, never the outcome. Before every wave
 # the host is re-measured (host_measure): a wave never exceeds what the host can take now, and a host over the ceiling gets no call.
@@ -770,8 +788,10 @@ label_type() {
   [ "$LABELLER_DOWN" = 1 ] && { UNAVAIL=true; skip_type=1; }
   [ "$HOST_REFUSED" = true ] && skip_type=1
   while [ "$skip_type" = 0 ] && [ "$i" -lt "$total" ]; do
-    # admission (round 5, F4): a wave starts only while elapsed + the CURRENT timeout + 2 x grace (a call's wall bound) fits
-    [ $(( $(date +%s) - RUN_START + TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ] && BUDGET_HIT=1
+    # admission (round 5, F4; exact since round 6): a wave starts only while elapsed + the CURRENT timeout + 2 x grace (a call's
+    # wall bound) still ends at or before the budget, all in nanoseconds
+    run_clock_ns; EL_NS=$(( CLOCK_NS - RUN_START_NS ))
+    [ $(( EL_NS + (TO + 2 * KILL_GRACE) * 1000000000 )) -gt $(( BUDGET_S * 1000000000 )) ] && BUDGET_HIT=1
     [ "$BUDGET_HIT" = 1 ] && break
     host_measure; wcap="$HOST_MAXP"
     if [ "$wcap" -lt 1 ]; then
