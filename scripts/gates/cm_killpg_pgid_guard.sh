@@ -819,11 +819,13 @@ def plus_expr(toks, i, fstr_start):
 
 def joined_records(toks, lines, fstr_start, fstr_end):
     """Runs of >= 2 string items separated only by `,` / `+` / newlines (an argv list or a concatenation that
-    spans lines) joined into one record, attributed to the first item's line."""
+    spans lines) joined into one record, attributed to the first item's line. Each record also carries the line its
+    last item ends on, so an audited marker can drop a record only when the whole record sits on the marker's line."""
     recs = []
     cur = []
     plus = []
     first = [0]
+    last = [0]
     pend = [False]
 
     def flush():
@@ -839,7 +841,7 @@ def joined_records(toks, lines, fstr_start, fstr_end):
             txt = item(0)
             for k in range(1, len(cur)):
                 txt += ('' if plus[k] else ' ') + item(k)
-            recs.append((first[0], txt, any(plus[1:])))
+            recs.append((first[0], txt, any(plus[1:]), last[0]))
         del cur[:]
         del plus[:]
         pend[0] = False
@@ -852,6 +854,7 @@ def joined_records(toks, lines, fstr_start, fstr_end):
             if not cur:
                 first[0] = t.start[0]
             cur.append(strbody(t.string))
+            last[0] = t.end[0]
             plus.append(pend[0])
             pend[0] = False
             i += 1
@@ -867,6 +870,7 @@ def joined_records(toks, lines, fstr_start, fstr_end):
             if not cur:
                 first[0] = t.start[0]
             cur.append(strbody(slice_src(lines, t.start, toks[j - 1].end)))
+            last[0] = toks[j - 1].end[0]
             plus.append(pend[0])
             pend[0] = False
             i = j
@@ -875,6 +879,7 @@ def joined_records(toks, lines, fstr_start, fstr_end):
             # shell-style variable (`$pg`) or its literal digits, so the operand classifier sees `-$pg` / `-1`.
             txt, j = plus_expr(toks, i + 1, fstr_start)
             cur.append(txt)
+            last[0] = toks[j - 1].end[0]
             plus.append(True)
             pend[0] = False
             i = j
@@ -943,8 +948,8 @@ def scan_py(text, lines):
     fe = getattr(tokenize, 'FSTRING_END', None)
     recs = joined_records(toks, lines, fs, fe)
     joined = []
-    for ln, txt, cat in recs:
-        joined.append((ln, txt))
+    for ln, txt, cat, end in recs:
+        joined.append((ln, txt, end))
         if cat and re.fullmatch(r'(?:[A-Za-z_][A-Za-z0-9_]*\.)*killpg', txt.strip()):
             cl.add(ln)
     return keep, ns, cl, marks, joined
@@ -1074,8 +1079,8 @@ def scan_sh(lines):
                 win[i] = ns[i]
         for ln, mt in pm.items():
             marks[idxs[0] + ln] = mt
-        for ln, tx in pj:
-            joined.append((idxs[0] + ln, tx))
+        for ln, tx, end in pj:
+            joined.append((idxs[0] + ln, tx, idxs[0] + end))
     return keep, ns, marks, hd_marks, win, joined
 
 
@@ -1236,7 +1241,12 @@ def main():
     with open(mf, 'w', encoding='utf-8', errors='replace') as fh:
         fh.write(''.join(x + '\n' for x in out))
     with open(joinf, 'w', encoding='utf-8', errors='replace') as fh:
-        fh.write(''.join('%d\t%s\n' % (ln, re.sub(r'[\t\r\n]+', ' ', tx)) for ln, tx in joined))
+        # ALLOWED markers drop a joined record only when EVERY line the record spans carries its own marker (a
+        # one-line argv list or tuple, or a multi-line one marked on each line); a record that runs on to an
+        # unmarked line is still reported (a marker covers only the line it sits on).
+        if allowok:
+            joined = [r for r in joined if not all(x in marks for x in range(r[0], r[2] + 1))]
+        fh.write(''.join('%d\t%s\n' % (ln, re.sub(r'[\t\r\n]+', ' ', tx)) for ln, tx, _end in joined))
 
 
 main()

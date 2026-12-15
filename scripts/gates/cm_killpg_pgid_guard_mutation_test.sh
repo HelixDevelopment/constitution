@@ -724,6 +724,17 @@ done
 LWN="$TMP/large_window_unguarded"; mk_large_window "$LWN" 0
 expect_fail "LARGE-WINDOW same window WITHOUT the guard" "$LWN"
 
+# Joined records and the audited marker (review r2 F1, 2026-12-15): a tuple of strings whose every line carries
+# an audited marker is suppressed (before the fix the gate printed each line as ALLOWED and still reported the
+# joined record unguarded); a record that runs on to an unmarked line stays reported, because a marker covers
+# only its own line.
+expect_pass "GF-J1 one-line tuple holding a call string, audited marker on that line, test path" \
+    "$(mkfix gfj1 tests/test_m.py 'M = [\n    ("M32", "desc", "os.killpg(pgid, sig)", "pass"),  # killpg-gate:allow mutation anchor text\n]\n')"
+expect_pass "GF-J3 tuple joined across two lines, audited marker on each of its lines, test path" \
+    "$(mkfix gfj3 tests/test_m.py 'M = [\n    ("R06", "os.killpg(pgid, 9)",  # killpg-gate:allow mutation anchor text\n     "pass"),  # killpg-gate:allow mutation anchor text\n]\n')"
+expect_fail "F-J2 argv joined across two lines, marker on the first line only" \
+    "$(mkfix fj2 tests/test_m.py 'cmd = ["kill", "-9",  # killpg-gate:allow first line only\n       "-1"]\n')"
+
 # scan-SCOPE test (third-party prune, hostile-manifest and prefix-collision cases + their paired mutations)
 if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" >/dev/null 2>&1; then
     echo "✅ META OK:   scope test (cm_killpg_pgid_guard_scope_selftest.sh) passes"

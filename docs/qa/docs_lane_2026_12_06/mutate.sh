@@ -62,7 +62,7 @@ run_mutant m6-pair-section-removed 'sed -i "s/The RED\/GREEN pair/Notes/; /^| | 
 # M7 CON-271: drop the rule sentence from the PR delivery guide
 run_mutant m7-roadmap-token-rule-removed 'sed -i "/must be a real item id\|must be a real item id/d; /documentation-only\|Documentation-only/d; /none-doc-only/d" docs/guides/pr_delivery_task_guide.md'
 # M8 CON-008: drop the documented limit from the killpg guard guide
-run_mutant m8-killpg-limit-removed 'sed -i "/not recorded in \`.gitmodules\`/d; /Decision recorded (2026-12-06)/d" docs/scripts/cm_killpg_pgid_guard.md'
+run_mutant 'm8-killpg-limit-removed' 'sed -i "/not recorded in \`.gitmodules\`/d; /Decision recorded (2026-12-06)/d" docs/scripts/cm_killpg_pgid_guard.md'
 # M9 CON-399: drop the recorded decision from the register
 run_mutant m9-con399-decision-removed 'sed -i "/Decision recorded (round 2, re-affirmed/d" docs/qa/engine_created_at_2026_11_13/round2/follow_up_register.md'
 # M10 CON-429: put the fixed-count wording back in the guide

@@ -815,7 +815,7 @@ class KillGroup(
         F = fresh_engine("sync_engine_killgroup")
         calls = []
 
-        def killpg(
+        def killpg(  # killpg-gate:allow recording stand-in; forwards only to our own child group after pgid > 1 check
             pg, sig
         ):  # killpg-gate:allow recording stand-in; forwards only to our own child's group after pgid>1 check
             calls.append((pg, sig))
@@ -838,10 +838,10 @@ class KillGroup(
 
         ns = types.SimpleNamespace(
             getpgid=getpgid,
-            killpg=killpg,
+            killpg=killpg,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
             waitid=waitid,
             P_PID=os.P_PID,
-            WEXITED=os.WEXITED,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
+            WEXITED=os.WEXITED,
             WNOHANG=os.WNOHANG,
             WNOWAIT=os.WNOWAIT,
         )
@@ -898,9 +898,9 @@ class KillGroup(
 
         F.os = types.SimpleNamespace(
             getpgid=lambda pid: pid,
-            killpg=killpg,
+            killpg=killpg,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
             waitid=lambda *a: None,
-            P_PID=os.P_PID,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
+            P_PID=os.P_PID,
             WEXITED=os.WEXITED,
             WNOHANG=os.WNOHANG,
             WNOWAIT=os.WNOWAIT,
