@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 8
-**Last modified:** 2026-12-15T13:30:00Z
+**Revision:** 9
+**Last modified:** 2026-12-15T13:40:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**15 documents.**
+**16 documents.**
 
 | Document | What it holds |
 | --- | --- |
@@ -23,6 +23,7 @@ nothing here is invented (§11.4.6).
 | [Pay-as-you-go default-tier remediation — `CM-PAYG-DEFAULT-CHEAP-TIER` (§11.4.301)](payg_remediation.md) | `scripts/gates/cm_payg_default_cheap_tier.sh` reports 32 of the 70 provider aliases defaulting to a forbidden expensive tier and 6 more untierable, after 7 aliases were cleared by endpoint evidence; every remaining alias has an operator command. |
 | [Queue T005 — CON-574 and CON-624: both verdicts, and whether the §11.4.301 collision is real](queue_t005_con_574_con_624.md) | CON-624's anchor-collision premise is false on `main` — §11.4.301 heads one mandate and the two tied rules landed as §11.4.302 and §11.4.303; CON-574's report never leaked a value, and its per-file report is lost. |
 | [`release_all.sh --record-retest-evidence` — owed items not yet filed (UNFILED - owed), 2026-12-15](s1_retest_evidence_unfiled_2026-12-15.md) | Two pre-existing record-mode defects from the CON-2022 review round 4 (a failing `git status` read as clean; the log path written into the JSON unescaped) and one index gap, each with no tracker row, held here until the id allocator lands on `main`. |
+| [Release-tag readers — owed items not yet filed (UNFILED - owed), 2026-12-15](release_tag_readers_unfiled_2026-12-15.md) | Owed work from rounds 4 and 5 of the `-pre-N` grammar item: four round-4 items, two tag readers the round-4 inventory missed, the twelve round-5 findings, three surviving reviewer mutants, an id collision, two stale tracker rows and a gap in this index, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
 | [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
 | [v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09](v74_wrapup_unfiled_items_2026-12-09.md) | Twelve owed items with no tracker row, held here until the id allocator lands on `main`; deduplicated against the main DB. |

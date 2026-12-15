@@ -97,8 +97,11 @@ run_mutant M21 release_all.sh 'if [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh"
 run_mutant M22 version_grammar.py '    if len(rel) > 4 or any(c > 999 for c in rel):' '    if len(rel) > 5 or any(c > 999 for c in rel):'
 # M23 (RB) RETIRED in round 4 as EQUIVALENT: under the §11.4.235(E.5) carry grammar every non-leftmost release
 #     position is one digit 0..9, so weighting the 4th position 100 instead of 1000 still gives every carry id a
-#     distinct, correctly ordered code (r[3] <= 9 < 100). No input the tool accepts can tell the two apart;
-#     keeping it would be a mutant no test can kill by construction (§11.4.201(1)).
+#     distinct, correctly ordered code (r[3] <= 9 < 100). Only the ORDER and the injectivity of the codes are
+#     unchanged: the absolute values differ (`code 74` prints 222000000002000000, the mutant 22200000002000000;
+#     review r5 finding F8). The documented contract of `code` is a strictly monotone integer with no caller in
+#     the engine, so no test pins an absolute value and this mutant cannot be killed under that contract
+#     (§11.4.201(1)). If an absolute code is ever stored (a versionCode), pin one golden value and restore M23.
 # M24 (RC) version-code domain: a 4-component dev group admitted (its 4th component dropped)
 run_mutant M24 version_grammar.py '        if len(sub) > 3 or any(c > 99 for c in sub):' '        if len(sub) > 4 or any(c > 99 for c in sub):'
 # M25 (RD) the -dev-/-pre- mix grouped by the SPELLING of the release (74 vs 74.0) instead of the id

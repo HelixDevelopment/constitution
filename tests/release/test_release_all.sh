@@ -162,7 +162,7 @@ check "derivation keeps codeberg (not swallowed by the GitHub path)" "$(printf '
 check "derivation dedupes one repo reached under two remote names" "$(printf '%s' "$out5b" | grep -c 'target: github HelixDevelopment/constitution')" "1"
 check "derivation parses an ssh URL with a port (m3w on :2222)" "$(printf '%s' "$out5b" | grep -c 'target: m3w Helix/constitution')" "1"
 
-# --- 6. paired mutation (§1.1): break the carry, the arithmetic case must fail ---
+# --- 6. paired mutation (§1.1): break the carry in the version tool; the engine must print the rejected v9.9.10 or refuse it (exit 2) ---
 FM="$W/fm"; mkfix "$FM" "helixconstitution-v9.9.9"
 # the carry lives in the ONE version tool since 2026-12-09 (scripts/release/version_grammar.py), so the
 # mutant breaks it there
