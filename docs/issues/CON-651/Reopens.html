@@ -188,7 +188,7 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>1</td>
+<td>2</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -196,7 +196,7 @@
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-09T15:00:00Z</td>
+<td>2026-12-15T16:00:00Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -234,7 +234,9 @@ restates those rows; the database is the source of truth.</p>
 </tr>
 <tr>
 <td>On</td>
-<td>2026-12-08</td>
+<td>2026-12-08T05:25:16Z (history row 1310, as accepted; the
+<code>Reopened-Details</code> body line in <code>docs/Issues.md</code>
+carries the §11.4.34 form 2026-12-08)</td>
 </tr>
 <tr>
 <td>Reason</td>
@@ -256,10 +258,17 @@ restates those rows; the database is the source of truth.</p>
 </tr>
 </tbody>
 </table>
-<p>Note (2026-12-09): the <code>On:</code> value of this reopen was
-first recorded as <code>2026-12-08T05:25:16Z</code>; it was normalised
-to the §11.4.34 <code>YYYY-MM-DD</code> form, with the original value
-kept verbatim in history row 1360.</p>
+<p>Note (2026-12-09, corrected 2026-12-15): on 2026-12-09 the
+<code>On:</code> value was normalised to the §11.4.34
+<code>YYYY-MM-DD</code> form in the <code>docs/Issues.md</code> body
+line and, wrongly, also by editing history row 1310 in place (row 1360
+records that edit). History rows are append-only, so on 2026-12-15 row
+1310 was restored to its original value
+<code>2026-12-08T05:25:16Z</code> (read from commit 7d2677ed) and row
+1361 records the restore. The body line keeps the
+<code>YYYY-MM-DD</code> form. This document is written by hand; no
+generator exists for it (owed, see
+<code>docs/qa/gates_main_7d2677ed_2026-12-09/README.md</code>).</p>
 <p>Related finding (2026-12-09, gate sweep of main 7d2677ed, UNCONFIRMED
 as the same root cause): <code>docs/codegraph/Status_Summary.md</code>
 lost its <code>**Revision:**</code> / <code>**Last modified:**</code>
