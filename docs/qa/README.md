@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 24
-**Last modified:** 2026-12-15T13:30:00Z
+**Revision:** 25
+**Last modified:** 2026-12-15T17:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**377 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**379 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 127 are such README.md
-files, leaving 250 content documents. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
+files, leaving 251 content documents. 2026-12-15 (review r2 of `vehicle/gates-main`, F8): re-measured with the rule above on the vehicle merge commit `6f216480`: 379 `.md` files, 128 of them paths ending `/README.md`; the +2 are `gates_main_7d2677ed_2026-12-09/README.md` and its `sweep/CLASSIFICATION.md`, both orphans until this entry; control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
 the skill-frontmatter vehicle): re-measured with the rule above on the merged tree; main held 366 `.md` / 124
 README.md (the 365 stated here was 1 low after the third-party register merge), the vehicle adds
 `skill_frontmatter_structural_scope_note.md`; control needles: that file counted 1, a fabricated name counted 0.
@@ -60,6 +60,11 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 ## `anchor_305_round3_2026-12-09/`
 
 - [§11.4.305 third structural round — round-2 findings R2-1 to R2-9 fixed: an unconditional release digest seam, consequence-bound transition rules, and text fixes](anchor_305_round3_2026-12-09/README.md)
+
+## `gates_main_7d2677ed_2026-12-09/`
+
+- [Gates failing on `main` 7d2677ed — root causes, fixes and evidence (2026-12-09)](gates_main_7d2677ed_2026-12-09/README.md)
+- [Full gate sweep on main 7d2677ed: what failed and why](gates_main_7d2677ed_2026-12-09/sweep/CLASSIFICATION.md)
 
 ## `con2022_retest_head_review_r4_2026_12_15/`
 

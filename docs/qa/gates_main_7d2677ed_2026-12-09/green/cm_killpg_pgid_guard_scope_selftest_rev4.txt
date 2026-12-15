@@ -1,0 +1,280 @@
+load ok 17.13 after 90s
+OK:   real: only the manifest-marked recorded gitlink is pruned (golang-URL and own gitlinks are not)
+OK:   real: unmarked gitlinks' unguarded calls are reported, the marked one's is not
+OK:   real: --include-third-party scans the marked gitlink
+OK:   nested fixture is populated (real nested submodules)
+OK:   N0: nested golang-URL gitlink with NO mark is scanned
+OK:   N1: nested gitlink marked by its own repository's tracked manifest is pruned
+OK:   N2: root manifest naming a nested path (submodules/a/submodules/b) prunes it
+OK:   nested unmarked gitlink c stays scanned (nest0)
+OK:   nested unmarked gitlink c stays scanned (nest1)
+OK:   nested unmarked gitlink c stays scanned (nest2)
+OK:   N3: nested path under an unpopulated parent is not pruned (plain dir scanned)
+OK:   N4: nested manifest path that is a plain file of the parent is not pruned
+OK:   P1: directory whose first inner entry is a gitlink is NOT pruned (exact match) -> FAIL on first-party call
+OK:   P2: subdirectory gate root with hostile manifest is still scanned
+OK:   P2: real marked gitlink under a subdirectory root pruned (root-relative)
+OK:   P3: .gitmodules entry without a gitlink is not recorded -> scanned
+OK:   P4: no git metadata -> fail closed (scanned, stated on stderr)
+OK:   hostile manifest (path: src, not a gitlink) still scanned -> FAIL
+OK:   vend does not prune its prefix sibling vend-bar
+OK:   marked gitlink path with a space is not pruned (scan more)
+OK:   newline in a manifest path is dropped, not pruned
+OK:   marked gitlink path replaced by a symlink is not pruned
+OK:   R5(a): consumer tree, repos under 5 orgs, no mark -> nothing pruned, all 5 reported (rc 1)
+OK:   R5(b): tracked config/own_orgs.list + .gitmodules third_party/own keys -> nothing pruned, scanned (rc 1)
+OK:   R5(b): HELIX_OWN_ORGS (no test mode) -> nothing pruned, scanned (rc 1)
+OK:   R5(b): HELIX_OWN_ORGS (test mode) -> nothing pruned, scanned (rc 1)
+OK:   R5(b): untracked config/own_orgs.list -> nothing pruned, scanned (rc 1)
+OK:   R5(b): ignored config/own_orgs.list -> nothing pruned, scanned (rc 1)
+OK:   R5(b): symlinked config dir -> nothing pruned, scanned (rc 1)
+OK:   R5: '--own-orgs vasic-digital' is an unknown argument (exit 2)
+OK:   R5: '--own-orgs --quiet' is an unknown argument (exit 2)
+OK:   R5: '--own-orgs' is an unknown argument (exit 2)
+OK:   R5(c): own_orgs.list 'vasić-digital' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list 'vasić-digital' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '.' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '.' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '..' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '..' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '-' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '-' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '-x' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '-x' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '_' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '_' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list 'a..b' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list 'a..b' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '.git' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list '.git' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list 'github.com' under C.UTF-8 -> scanned (rc 1)
+OK:   R5(c): own_orgs.list 'github.com' under en_US.UTF-8 -> scanned (rc 1)
+OK:   R5(c): cm_dangerous_combination_fail_closed ignores a malformed own_orgs.list (no own-org refusal, rc=0)
+OK:   R5(c): cm_oracle_strategy_named_and_independent ignores a malformed own_orgs.list (no own-org refusal, rc=0)
+OK:   R5: UNTRACKED manifest mark ignored (scanned)
+OK:   R5: IGNORED manifest mark ignored (scanned)
+OK:   R5: tracked manifest MODIFIED in the worktree is ignored (scanned)
+OK:   R5 golden-FALSE: committed manifest mark prunes the recorded gitlink
+OK:   R5-1 golden-BAD: skip-worktree + worktree mark true, index false -> scanned
+OK:   R5-1 golden-BAD: assume-unchanged + worktree mark true, index false -> scanned
+OK:   R5-1 golden-BAD: clean-filter + worktree mark true, index false -> scanned
+OK:   R5-1: skip-worktree entry refused even when the index marks true (scanned, stated on stderr)
+OK:   R5-1: assume-unchanged entry refused even when the index marks true (scanned, stated on stderr)
+OK:   R5-1: index-true mark with a visible unstaged edit is refused (scanned)
+OK:   R5-1 golden-FALSE: staged (uncommitted) mark is the index and prunes
+OK:   R5-1 golden-FALSE: legit committed third-party mark still prunes
+OK:   R5-2: depth chain populated (5 nested submodules)
+OK:   R5-2: root mark 4 hops deep (resolved at depth 3) prunes
+OK:   R5-2: root mark 5 hops deep (depth 4) is not resolved -> scanned
+OK:   R5-2: own manifest of the depth-3 repository is read
+OK:   R5-2: own manifest of the depth-4 repository is not read -> scanned
+OK:   R5: tracked SYMLINK manifest is ignored (scanned)
+OK:   R5: a root given through a symlinked directory resolves physically (same prune set as the physical root)
+OK:   R5: marked gitlink reached through a symlinked directory is not pruned
+OK:   F5: cm_killpg_pgid_guard --root without a value -> exit 2
+OK:   F5: cm_killpg_pgid_guard --window without a value -> exit 2
+OK:   F5: cm_dangerous_combination_fail_closed --root without a value -> exit 2
+OK:   F5: cm_dangerous_combination_fail_closed --max-depth without a value -> exit 2
+OK:   F5: cm_oracle_strategy_named_and_independent --root without a value -> exit 2
+OK:   F5: cm_oracle_strategy_named_and_independent --glob without a value -> exit 2
+OK:   F5: cm_oracle_strategy_named_and_independent --baseline without a value -> exit 2
+OK:   F5: cm_oracle_strategy_named_and_independent --base without a value -> exit 2
+OK:   F5: cm_oracle_strategy_named_and_independent --reason without a value -> exit 2
+OK:   F11 golden-FALSE: unambiguous marked gitlink pruned
+OK:   F11: duplicate .gitmodules path -> ambiguous -> scanned
+OK:   F11: multi-valued url -> ambiguous -> scanned
+OK:   F11: unparseable .gitmodules -> ambiguous -> scanned
+OK:   F6/Q4: own-org URL + manifest mark -> pruned by the manifest rule
+OK:   F7/Q1: typechange (index blob, worktree dir) is not a gitlink -> scanned -> FAIL
+OK:   R6/F1: git replace of the manifest blob does not change the marks (scanned)
+OK:   R6/F1 golden-FALSE: replace ref on a true manifest -> the index content still prunes
+OK:   R6/F2: GIT_OBJECT_DIRECTORY with a forged object does not change the marks (scanned)
+OK:   R6/F2: GIT_REPLACE_REF_BASE does not change the marks (scanned)
+OK:   R6/F2: forged loose object in the repository does not change the marks (scanned)
+OK:   R6 control needle: GIT_CONFIG_PARAMETERS=bogus breaks an unscrubbed git
+OK:   R6 control needle: GIT_CONFIG_COUNT=1 breaks an unscrubbed git
+OK:   R6 control needle: GIT_OBJECT_DIRECTORY=/nonexistent breaks an unscrubbed git
+OK:   R6/F2 golden-FALSE: GIT_CONFIG_PARAMETERS / GIT_CONFIG_COUNT / GIT_OBJECT_DIRECTORY / GIT_INDEX_FILE / GIT_DIR do not change a legit prune
+OK:   R6 control needle: injected core.fsmonitor runs under plain git status
+OK:   R6/F2: injected core.fsmonitor command is never run by the prune
+OK:   R6/F2: a repository-local core.fsmonitor command is never run by the prune
+OK:   R6/F3: root named 0:s reads its own manifest, not stage 0 of s/ (scanned)
+OK:   R6/F4: tracked symlink whose link text is YAML is refused (scanned)
+OK:   R6/F4: index mode 120000 with an identical regular worktree file is refused (mode check)
+OK:   R6: 100644 entry whose worktree is a symlink (same bytes) is refused (scanned)
+OK:   R6: worktree +x on a 100644 manifest is refused (scanned)
+OK:   R6/F5: intent-to-add manifest (empty index blob) is refused (scanned)
+OK:   R6: a lone stage-2 (unmerged) entry is refused (scanned)
+OK:   R6: root inside an unpopulated gitlink with a stray manifest is scanned
+OK:   R6 golden-FALSE: committed CRLF manifest marking true prunes
+OK:   R7: FIFO worktree manifest refused at once (reason=notreg, no hang)
+OK:   R7: FIFO worktree manifest -> the gate scans
+OK:   R7: race swap to fifo between the index lookup and the open -> refused (reason=notreg), no hang, nothing past the cap
+OK:   R7: race swap to zero between the index lookup and the open -> refused (reason=open), no hang, nothing past the cap
+OK:   R7: race swap to dir between the index lookup and the open -> refused (reason=notreg), no hang, nothing past the cap
+OK:   R7 control needle: the git shim swaps the file on ls-files
+OK:   R7: snapshot A (rewritten to true after the snapshot) -> marks come from the snapshot, not pruned
+OK:   R7: snapshot B (rewritten to match the index after the snapshot) -> refused, not pruned
+OK:   R7 golden-FALSE: snapshot C (true snapshot, rewritten after) -> pruned from the snapshot
+OK:   R7 control needle: the hash-object shim rewrote the worktree
+OK:   R7: manifest over the 1 MiB cap refused (reason=toolarge)
+SKIP: R7 device node: mknod is not permitted for this uid (topology_unsupported); the zero-swap case covers a device reached by a symlink
+OK:   R7: a hanging git ls-files is cut off by the time bound (scan more, no hang)
+OK:   R7: the snapshot dir existed mid-run and is removed on exit and on TERM (no tp_manifest.* left)
+OK:   R7 unit: a symlinked intermediate directory is refused (rc 7), the real path reads (needle)
+OK:   R7 unit: a file that grows past the cap after fstat is refused (rc 6) and nothing is written
+OK:   R8 baseline: A marks v false, w is not A's gitlink -> nothing of A pruned
+OK:   R8 golden-FALSE: A marks v true -> submodules/a/submodules/v pruned (the fixture can see a prune)
+OK:   R8 golden-FALSE: an A-B-A swap around the index lookup does not suppress A's legitimate prune
+OK:   R8: root swapped between git's toplevel and the cd (B real at the path before git's check) -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: nested top is a symlink at the cd (B real at the path before git's check) -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: nested top swapped right after the pin -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: nested top swapped around the index lookup and the read -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: nested top swapped at hash-object -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: nested top swapped around the gitlink check -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: A's .git file and manifest pointed at B around the index lookup -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: embedded layout: a clone of A at the recorded commit (foreign index) renamed into the path for the decision, A restored before the identity check -> no prune of A's v / non-gitlink w (pinned)
+OK:   R8: embedded git dir under the swapped path, A-B-A around the index lookup -> no prune (git dir pinned as an fd)
+OK:   R8 (embedded) baseline: nothing of A pruned
+OK:   R8: foreign repository renamed into the path for the whole decision -> no prune (not the recorded checkout)
+OK:   R8: root replaced by a plain directory inside another repository -> no prune (toplevel is not the root)
+OK:   R8 golden-FALSE: absorbed submodule with HEAD past the recorded commit keeps its legitimate prune
+OK:   R8 golden-FALSE: embedded .git at the recorded commit keeps its legitimate prune
+OK:   R8 (K1): a recorded-commit clone renamed into an absorbed-layout path and held for the whole decision -> no prune (module git dir required)
+OK:   R8: .git and manifest swapped after the pin (held) -> no prune (the entry is read through the pinned git dir)
+NOTE: R8 stated limit (embedded layout, recorded-commit clone held for the whole decision) prune set: third_party site-packages submodules/a/submodules/v submodules/a/submodules/w 
+OK:   R8 control needle: every swap fired and every tree was restored
+OK:   R9: absorbed path whose .git file is aimed at a recorded-commit clone (held) -> no prune
+OK:   R9: a linked worktree of A's module dir at the recorded commit, held at the path -> no prune
+OK:   R9 golden-FALSE: name != path (git mv), the real absorbed checkout keeps its legitimate prune
+OK:   R9: name != path, a recorded-commit clone held at the path -> no prune (module dir found by name)
+OK:   R9: a .git file aimed at the module dir of ANOTHER submodule named like the path -> no prune (the recorded name decides)
+OK:   R9 (precedence) baseline: restored tree, nothing of A pruned
+OK:   R9: recorded-commit clone held at the absorbed path, no shim -> no prune
+OK:   R9: no /proc/self/fd and no /dev/fd -> the refusal names the missing fd source
+OK:   R8: an unpopulated gitlink dir holding a copy of the root manifest is not a level (only the root's v is pruned)
+OK:   R8: the snapshot has no name while it is hashed and parsed (a rewrite of tp_manifest.*/m.* finds nothing; needle: the shim ran)
+OK:   R8 (H2): two concurrent calls on one shared TMPDIR hold two distinct 0700 snapshot dirs at once, both removed
+OK:   R8 (H2): a direct caller's EXIT trap is kept and runs, and its cwd is unchanged (needle: the call pruned v)
+OK:   R8 (H2): SIGQUIT to the prune's process group leaves no tp_manifest.* behind (needle: the dir existed)
+OK:   mutant exact caught
+OK:   mutant rec caught
+OK:   mutant toplvl caught
+OK:   mutant gitmod caught
+OK:   mutant nogit caught
+OK:   mutant modecheck caught
+OK:   mutant m_off caught
+OK:   mutant recurse caught
+OK:   mutant deepres caught
+OK:   mutant pathok caught
+OK:   mutant nosym caught
+OK:   mutant ambig caught
+OK:   mutant ambparse caught
+OK:   mutant custody caught
+OK:   mutant blobgood caught
+OK:   mutant hashchk caught
+OK:   mutant hashita caught
+OK:   mutant idxmode caught
+OK:   mutant idxstage caught
+OK:   mutant noentry caught
+OK:   mutant wtfile caught
+OK:   mutant wtxbit caught
+OK:   mutant envscrub caught
+OK:   mutant noreplace caught
+OK:   mutant objread caught
+OK:   mutant rm1parse caught
+OK:   mutant rm5hash caught
+OK:   mutant rm9isreg caught
+OK:   mutant rm9nonblk caught
+OK:   mutant bounded caught
+OK:   mutant swapzero caught
+OK:   mutant dirnofol caught
+OK:   mutant sizecap caught
+OK:   mutant lencap caught
+OK:   mutant gitto caught
+OK:   mutant exittrap caught
+OK:   mutant pinpwd caught
+OK:   mutant pintop caught
+OK:   mutant rootpin caught
+OK:   mutant pinpost caught
+OK:   mutant pinpath caught
+OK:   mutant pingd caught
+OK:   mutant gdstr caught
+OK:   mutant pingl caught
+OK:   mutant glmod caught
+OK:   mutant glreq caught
+OK:   mutant glreq2 caught
+OK:   mutant glreq3 caught
+OK:   mutant glname caught
+OK:   mutant glnamesrc caught
+OK:   mutant gltrig caught
+OK:   mutant rcentry caught
+OK:   mutant nofdmsg caught
+OK:   mutant glhead caught
+OK:   mutant snapunlink caught
+OK:   mutant snapdirpriv caught
+OK:   mutant nosub caught
+OK:   mutant quittrap caught
+OK:   mutant capv caught
+OK:   mutant readerrc caught
+OK:   mutant depthres caught
+OK:   mutant depthres2 caught
+OK:   mutant depthlev caught
+OK:   mutant depthlev2 caught
+OK:   manifest third_party: false does not prune
+OK:   mutant tpflag caught
+OK:   mutant shift caught (--window as last argument)
+OK:   mutant (prune call removed) detected
+OK:   mutant prefix-glob prunes vend-bar: collision test is load-bearing
+OK:   guarded braced does not fire (golden-FALSE)
+OK:   unguarded braced FAILs
+OK:   braced-default stays a non-name -> FAIL
+OK:   mutant (brace strip disabled) FAILs the guarded braced case: test is load-bearing
+OK:   X1: no --exclude: the frozen fixture and the live file are both reported, node_modules stays default-pruned
+OK:   X2: --exclude scripts/hooks/fixtures: fixture not reported, live file STILL reported, default prune kept (additive), exclusion printed with its file
+OK:   X3: --exclude fixtures (directory-name form) behaves the same
+OK:   X4: unsafe / empty / valueless --exclude refused with exit 2 (*, empty, /abs, .., space, ., */*, ;, $)
+OK:   X5: an exclusion that matches nothing prints a NOTE and scans everything
+OK:   X6: the ambient KILLPG_GUARD_EXCLUDE is still ignored without test mode (the flag is the only way)
+OK:   X7: --exclude with a single-file root has no effect and says so
+OK:   X8: with only the excluded fixture left unclean, the gate PASSes and still prints what it skipped
+OK:   mutant ignored caught
+OK:   mutant silent caught
+OK:   mutant accepts_all caught
+OK:   mutant replaces_default caught
+OK:   mutant nonote caught
+OK:   mutant filenote caught
+OK:   X9: control: the unexcluded root scan reports the bad call, and an exclusion unrelated to the root ('zz*') is not refused
+OK:   X10: --exclude <basename of the scan root> is refused with exit 2 (no SKIP)
+OK:   X11: --exclude <tail path of the scan root> is refused with exit 2 (no SKIP)
+OK:   X12: --exclude <tail path of an ANCESTOR of the scan root> (also as a glob) is refused with exit 2 (no SKIP)
+OK:   X13: --exclude <glob matching the scan root> (name and path forms) is refused with exit 2 (no SKIP)
+OK:   X14: an exclusion that leaves NO source file to scan exits 2 (not SKIP), where the unexcluded scan has a finding
+OK:   X15: a tree with no source file at all still SKIPs, with or without an unrelated --exclude (the exit-2 rule is only for an exclusion that emptied the scan)
+OK:   X16: --exclude 'fix*' run from a directory holding 'fixonly' still excludes 'fixtures' (the value is not glob-expanded against the working directory)
+OK:   X17: the no-match NOTE prints the find test that was applied
+OK:   mutant rootcheck_off caught by x_rootname
+OK:   mutant rootcheck_off_tail caught by x_roottail
+OK:   mutant rootcheck_off_glob caught by x_rootglob
+OK:   mutant rootcheck_no_ancestor caught by x_rootanc
+OK:   mutant zero_skips caught by x_zero
+OK:   mutant zero_always_refuses caught by x_zeroskip
+OK:   mutant cwd_glob caught by x_cwd
+OK:   mutant note_without_applied caught by x_applied
+OK:   X18: a --root that is a symlink to a directory (to the tree, with a trailing slash, to a subdirectory) is resolved and scanned: the bad call is reported (exit 1), not a SKIP, and the NOTE names the resolution
+OK:   mutant symroot_logical_path caught by x_symroot
+OK:   mutant symroot_silent caught by x_symroot
+OK:   X19: a scan root named like a DEFAULT prune entry (out build dist vendor node_modules .venv __pycache__, scripts/gates, below scripts/gates) is refused with exit 2 naming the list, not a SKIP; an ordinary root is scanned
+OK:   X20: a scan root named third_party / site-packages is refused with exit 2 naming the third-party list; with --include-third-party it is scanned
+OK:   mutant rootprune_default_off caught by x_rootdef
+OK:   mutant rootprune_tp_off caught by x_roottp
+OK:   mutant rootprune_path_alternatives_skipped caught by x_rootdef
+OK:   X21: files only under node_modules / site-packages (pruned anyway) with an unrelated --exclude fixtures still SKIP (exit 0); an exclusion that empties the scan stays exit 2 (the default and third-party parts of the would-scan check)
+OK:   mutant nocli_empty caught by x_defprune
+OK:   mutant nocli_default_only caught by x_defprune
+OK:   mutant nocli_tp_only caught by x_defprune
+OK:   X22: the EXCLUDED listing skips directories below node_modules / site-packages (pruned anyway) and does not count files under a pruned subtree; an --exclude matching only there gets the 'matched no directory' NOTE
+OK:   mutant listing_walk_unpruned caught by x_listing
+OK:   mutant listing_count_unpruned caught by x_listing
+SCOPE TEST PASS
+exit=0 elapsed=412s
