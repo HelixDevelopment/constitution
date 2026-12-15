@@ -20,6 +20,8 @@
 #   G8 sibling copy — the same text at another path                 => 1
 #   G9 vendored carrier — own 2 files under constitution/scripts/gates => 0
 #   G10 basename only — the same file name outside scripts/gates/     => 1
+#   G11 parent dir only — same text at other/gates/<file> and at xscripts/gates/<file> => 1
+#       (each is scanned: the carrier tail needs a whole `scripts` path segment; review r3 N7)
 #   L1 LIVE — the real repository                                    => 0
 #   M1 gate mutant — detector's stderr check deleted; G2 must stop failing
 #
@@ -174,6 +176,20 @@ printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/t
 rc="$(run_gate "$R")"
 [ "$rc" = 1 ] && ok "G10 mutation: the same file name outside scripts/gates/ => exit 1 (the match is the path, not the name)" \
     || bad "G10 mutation: a same-named file outside scripts/gates exited ${rc}, expected 1 — the carrier match is too broad"
+
+# ── G11 a carrier file name under a directory that is not a whole `scripts` segment is still scanned ──
+# Review r3 of vehicle/gates-main (N7): the tail is */scripts/gates/<file>. Dropping the `scripts/` segment
+# (CT1: */gates/<file>) or its leading `/` (CT2: *scripts/gates/<file>) would set these two copies aside.
+R="$(make_tree g11a)"; mkdir -p "$R/other/gates"
+printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/other/gates/cm_shell_exec_redirection_scoped.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G11a mutation: the same text at other/gates/cm_shell_exec_redirection_scoped.sh => exit 1 (a whole scripts/ segment is required)" \
+    || bad "G11a mutation: other/gates/cm_shell_exec_redirection_scoped.sh exited ${rc}, expected 1 — the carrier tail matches any */gates/ directory"
+R="$(make_tree g11b)"; mkdir -p "$R/xscripts/gates"
+printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/xscripts/gates/cm_shell_exec_redirection_scoped.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G11b mutation: the same text at xscripts/gates/cm_shell_exec_redirection_scoped.sh => exit 1 (the scripts segment starts at a /)" \
+    || bad "G11b mutation: xscripts/gates/cm_shell_exec_redirection_scoped.sh exited ${rc}, expected 1 — the carrier tail has no leading path boundary"
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0

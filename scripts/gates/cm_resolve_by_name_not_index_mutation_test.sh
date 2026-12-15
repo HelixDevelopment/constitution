@@ -19,6 +19,8 @@
 #   G8 sibling copy    — same text at another path               => exit 1
 #   G9 vendored carrier — own 2 files under constitution/scripts/gates => exit 0
 #   G10 basename only  — same file name outside scripts/gates/     => exit 1
+#   G11 parent dir only — same text at other/gates/<file> and at xscripts/gates/<file> => exit 1
+#       (each is scanned: the carrier tail needs a whole `scripts` path segment; review r3 N7)
 #   L1 LIVE            — the real repository                       => exit 0
 #   M1 gate mutant     — the selector pattern neutered; G2 must stop failing
 #
@@ -157,6 +159,20 @@ printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut 
 rc="$(run_gate "$R")"
 [ "$rc" = 1 ] && ok "G10 mutation: the same file name outside scripts/gates/ => exit 1 (the match is the path, not the name)" \
     || bad "G10 mutation: a same-named file outside scripts/gates exited ${rc}, expected 1 — the carrier match is too broad"
+
+# ── G11 a carrier file name under a directory that is not a whole `scripts` segment is still scanned ──
+# Review r3 of vehicle/gates-main (N7): the tail is */scripts/gates/<file>. Dropping the `scripts/` segment
+# (CT1: */gates/<file>) or its leading `/` (CT2: *scripts/gates/<file>) would set these two copies aside.
+R="$WORK/g11a"; mkdir -p "$R/other/gates"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/other/gates/cm_resolve_by_name_not_index.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G11a mutation: the same text at other/gates/cm_resolve_by_name_not_index.sh => exit 1 (a whole scripts/ segment is required)" \
+    || bad "G11a mutation: other/gates/cm_resolve_by_name_not_index.sh exited ${rc}, expected 1 — the carrier tail matches any */gates/ directory"
+R="$WORK/g11b"; mkdir -p "$R/xscripts/gates"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/xscripts/gates/cm_resolve_by_name_not_index.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G11b mutation: the same text at xscripts/gates/cm_resolve_by_name_not_index.sh => exit 1 (the scripts segment starts at a /)" \
+    || bad "G11b mutation: xscripts/gates/cm_resolve_by_name_not_index.sh exited ${rc}, expected 1 — the carrier tail has no leading path boundary"
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0
