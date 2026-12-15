@@ -1,0 +1,11 @@
+PASS K1 ext_engine on v73.8 -> 73.8 (control needle)
+PASS K2 wiring_ledger on v73.8 -> 73.8 (control needle)
+PASS F3a ext_engine on v74-pre-2 -> newest release 73.8
+PASS F3b wiring_ledger on v74-pre-2 -> newest release 73.8
+PASS F3c ext_engine with v74 at HEAD -> 74
+PASS F3d wiring_ledger with v74 at HEAD -> 74
+PASS F3e ext_engine with only a pre tag -> None
+PASS F3f wiring_ledger with only a pre tag -> unknown
+PASS F3g UNKNOWN message names the release form
+total: PASS=9 FAIL=0
+rc=0
