@@ -2321,8 +2321,183 @@ def _r10_late_rules():
     return out
 
 
+# ---- Revision 11 (review r6 of revision 10, NO-GO): the text of a virtual table is read THROUGH the
+# virtual table, always; a table named <name>_content proves nothing (F1: pragma_table_list lists ANY
+# table of that name as 'shadow', also an ordinary one). A symbolic link to a database file is read
+# next to its TARGET, where sqlite writes the -wal and -journal (F2). A column name that is not UTF-8
+# makes ONE table CANNOT READ (F5). Appended after the revision-10 rules so their ids do not move.
+
+_CONTENT_FAKES = {
+    # module -> the fake ordinary table c_content: shape -> (CREATE, INSERT); "plain" has no column
+    # of the shadow layout, "shadow_null" has it with a NULL cell at the indexed row, "shadow_text"
+    # has it with text there (FTS5: c<k>, FTS3/4: c<k><column>; key id / docid)
+    "fts5": {"plain": ("CREATE TABLE c_content (note TEXT)", "INSERT INTO c_content VALUES ('x')"),
+             "shadow_null": ("CREATE TABLE c_content (id INTEGER PRIMARY KEY, c0 TEXT)",
+                             "INSERT INTO c_content VALUES (3, NULL)"),
+             "shadow_text": ("CREATE TABLE c_content (id INTEGER PRIMARY KEY, c0 TEXT)",
+                             "INSERT INTO c_content VALUES (3, 'decoy text')")},
+    "fts4": {"plain": ("CREATE TABLE c_content (note TEXT)", "INSERT INTO c_content VALUES ('x')"),
+             "shadow_null": ("CREATE TABLE c_content (docid INTEGER PRIMARY KEY, c0body TEXT)",
+                             "INSERT INTO c_content VALUES (3, NULL)")},
+}
+_COMPRESS = (("hex", "unhex"), ("lower", "upper"))
+_CONTENTLESS_UNINDEXED_SQLITE = (3, 48, 0)   # first sqlite with fts5 contentless_unindexed=1
+
+
+def _linkify(path):
+    """Move the copy to <dir>/linked-real/real.db and leave a relative symbolic link at `path`."""
+    real_dir = os.path.join(os.path.dirname(path), "linked-real")
+    os.mkdir(real_dir)
+    target = os.path.join(real_dir, "real.db")
+    os.rename(path, target)
+    os.symlink(os.path.relpath(target, os.path.dirname(path)), path)
+
+
+def _link_parts_at_target(atm_id, sfx):
+    """Precondition of a symlink rule: the writer (which opened the LINK) left `sfx` next to the
+    target and not next to the link, and the target file alone does not hold the id."""
+    def setup(path):
+        real = os.path.realpath(path)
+        if real == path or os.path.lexists(path + sfx) or not os.path.exists(real + sfx):
+            raise AssertionError(f"precondition: {sfx} is next to the target only")
+        if sfx == "-journal":
+            _hot_journal_check(atm_id)(real)
+        else:
+            _wal_precondition(atm_id)(real)
+    return setup
+
+
+def _ddl_column_bytes(a, b):
+    """A table whose column name is not UTF-8 (notes2) beside an ordinary one (notes)."""
+    def setup(path):
+        _sql("CREATE TABLE notes (v TEXT)", f"INSERT INTO notes VALUES ('CON-{a}')",
+             "CREATE TABLE notes2 (vx TEXT)", f"INSERT INTO notes2 VALUES ('CON-{b}')")(path)
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("UPDATE sqlite_master SET sql = CAST(? AS TEXT) WHERE name = 'notes2'",
+                    (b'CREATE TABLE notes2 ("v\xff" TEXT)',))
+        con.commit()
+        con.close()
+    return setup
+
+
+def _r11_rules():
+    out = []
+    # F1(a): a contentless table beside an ORDINARY table named c_content, created before or after
+    # it, plain or with the shadow layout (a NULL or a text cell at the indexed row): CANNOT READ
+    for m, fakes in _CONTENT_FAKES.items():
+        for order in ("before", "after"):
+            for shape, (create, insert) in fakes.items():
+                n = next(_R10_IDS)
+                vt = f"CREATE VIRTUAL TABLE c USING {m}(body, content='')"
+                row = f"INSERT INTO c(rowid, body) VALUES (3, 'see CON-{n}')"
+                stmts = (create, insert, vt, row) if order == "before" else (vt, row, create, insert)
+                out.append((f"contentless_{m}_fake_content_{shape}_{order}",
+                            (f"contentless {m} and an ordinary table c_content ({shape}, created "
+                             f"{order} it): listed as 'shadow' but holds no text of c: CANNOT READ"),
+                            _sql(*stmts), {n: "cannot-read:c"}, {}))
+    n = next(_R10_IDS)
+    out.append(("contentless_fts5_delete_fake_content",
+                "contentless_delete=1 fts5 and an ordinary c_content with the shadow layout: CANNOT READ",
+                _sql("CREATE VIRTUAL TABLE c USING fts5(body, content='', contentless_delete=1)",
+                     f"INSERT INTO c(rowid, body) VALUES (3, 'see CON-{n}')",
+                     *_CONTENT_FAKES["fts5"]["shadow_null"]),
+                {n: "cannot-read:c"}, {}))
+    # F1(b): FTS4 compress= / uncompress=: the shadow table holds the text transformed, the id
+    # exists only as the virtual table reads it back (second column: review RW9). FTS3 has no such
+    # option (measured, sqlite 3.46.1): it makes columns named compress and uncompress, NULL in
+    # every row; x_content holds the plain text (read there first) and those NULLs are proven
+    # stored (columns 2 and 3: c2compress, c3uncompress), so x is read, never CANNOT READ.
+    for m in ("fts3", "fts4"):
+        for comp, unc in _COMPRESS:
+            n = next(_R10_IDS)
+            what = ("x_content holds transformed text, the id is read through x (column b)" if m == "fts4"
+                    else "no compress option in fts3: two more columns, NULL and stored; x is read")
+            out.append((f"{m}_compress_{comp}", f"{m}(a, b, compress={comp}, uncompress={unc}): {what}",
+                        _sql(f"CREATE VIRTUAL TABLE x USING {m}(a, b, compress={comp}, uncompress={unc})",
+                             f"INSERT INTO x(docid, a, b) VALUES (3, 'nothing here', 'see CON-{n}')"),
+                        {n: "table:x" if m == "fts4" else "table:x_content"}, {}))
+    # F1(c): contentless_unindexed=1 (sqlite >= 3.48): c_content holds only the UNINDEXED column;
+    # its id is read there, the indexed column is not stored: CANNOT READ
+    a, b = next(_R10_IDS), next(_R10_IDS)
+    out.append(("contentless_unindexed_fts5", ("fts5(body, note UNINDEXED, content='', "
+                "contentless_unindexed=1): the note is read from c_content, c is CANNOT READ"),
+                _sql("CREATE VIRTUAL TABLE c USING fts5(body, note UNINDEXED, content='', "
+                     "contentless_unindexed=1)",
+                     f"INSERT INTO c(rowid, body, note) VALUES (3, 'see CON-{a}', 'see CON-{b}')"),
+                {a: "cannot-read:c", b: "table:c_content"}, {"requires": _CONTENTLESS_UNINDEXED_SQLITE}))
+    # every declared column is read (review RW9): external content on a view, the id in column b
+    for m in ("fts4", "fts5"):
+        idc = "docid" if m == "fts4" else "rowid"
+        n = next(_R10_IDS)
+        out.append((f"{m}_external_view_second_column", (f"external-content {m}(a, b) on a view, the "
+                    "id only in column b: read through the virtual table"),
+                    _sql("CREATE TABLE nums (n INTEGER)", f"INSERT INTO nums VALUES ({n})",
+                         "CREATE VIEW vw AS SELECT rowid AS rowid, 'x' AS a, 'see CON-' || n AS b FROM nums",
+                         f"CREATE VIRTUAL TABLE e USING {m}(a, b, content='vw')",
+                         f"INSERT INTO e({idc}, a, b) SELECT rowid, a, b FROM vw"),
+                    {n: "table:e"}, {}))
+    # a NULL that is stored is never over-blocked: FTS3, and a NULL in the FIRST column
+    n = next(_R10_IDS)
+    out.append(("stored_fts3_null_cell", "a stored fts3 table with a NULL cell: read, never CANNOT READ",
+                _sql("CREATE VIRTUAL TABLE x USING fts3(a, b)",
+                     f"INSERT INTO x(docid, a, b) VALUES (3, 'see CON-{n}', NULL)"),
+                {n: "table:x_content"}, {}))
+    for m in ("fts4", "fts5"):
+        n = next(_R10_IDS)
+        out.append((f"stored_{m}_null_first_cell", (f"a stored {m}(a, b) table with a NULL in column a: "
+                    "read, never CANNOT READ"),
+                    _sql(f"CREATE VIRTUAL TABLE x USING {m}(a, b)",
+                         f"INSERT INTO x(rowid, a, b) VALUES (3, NULL, 'see CON-{n}')"),
+                    {n: "table:x_content"}, {}))
+    # F5: a column name that is not UTF-8: that table CANNOT READ, every other table still read
+    a, b = next(_R10_IDS), next(_R10_IDS)
+    out.append(("column_name_bytes", ("an ordinary table whose column name is not UTF-8: CANNOT READ "
+                "for that table only, no BLIND"),
+                _ddl_column_bytes(a, b), {a: "table:notes", b: "cannot-read:notes2"}, {}))
+    # F2: a symbolic link to the database file: its -wal and -journal are next to the TARGET (sqlite
+    # resolves the link before it names them); a link committed in a tree is BLIND (unchanged)
+    n = next(_R10_IDS)
+    out.append(("symlink_wal_only", ("a symbolic link to the copy, a row only in the -wal next to its "
+                "target (written through the link): read"),
+                _steps(_linkify, _writer(_WAL_WRITER, f"CON-{n}"), _link_parts_at_target(f"CON-{n}", "-wal")),
+                {n: "items"}, {"blind": ("tree",)}))
+    n = next(_R10_IDS)
+    out.append(("symlink_hot_journal", ("a symbolic link to the copy, a hot -journal next to its target "
+                "(written through the link): rolled back, the committed row read"),
+                _steps(_linkify, _sql(f"INSERT INTO items VALUES ('CON-{n}', 'committed', 't', 'Issues')"),
+                       _writer(_JOURNAL_WRITER, f"CON-{n}"), _link_parts_at_target(f"CON-{n}", "-journal")),
+                {n: "items"}, {"blind": ("tree",)}))
+    # F1, no rowid: an FTS5 table NAMED rowid returns its hidden table-name column for 'rowid', the
+    # same value for every row (measured, sqlite 3.46.1 and 3.53.1). A stored NULL is still proven
+    # (read); an external content NULL beside a fake rowid_content is still CANNOT READ, also when
+    # another row holds text in that column (rows matched by 'rowid' would collapse into one)
+    n = next(_R10_IDS)
+    out.append(("stored_fts5_table_named_rowid", ("a stored fts5 table named rowid, a NULL in column a "
+                "of one row and text in another: read, never CANNOT READ"),
+                _sql('CREATE VIRTUAL TABLE "rowid" USING fts5(a, b)',
+                     f"INSERT INTO \"rowid\"(a, b) VALUES (NULL, 'see CON-{n}')",
+                     "INSERT INTO \"rowid\"(a, b) VALUES ('x', 'y')"),
+                {n: "table:rowid_content"}, {}))
+    n = next(_R10_IDS)
+    out.append(("external_fts5_table_named_rowid_null", ("external-content fts5 named rowid on a view, "
+                "a NULL in column a of row 1 and text in row 2, an ordinary rowid_content(id, c0, c1): "
+                "the NULL is not stored, CANNOT READ"),
+                _sql("CREATE TABLE nums (n INTEGER, a TEXT)", f"INSERT INTO nums VALUES ({n}, NULL)",
+                     "INSERT INTO nums VALUES (0, 'x')",
+                     "CREATE VIEW vw AS SELECT rowid AS rowid, a, CASE WHEN n > 0 THEN 'see CON-' || n "
+                     "ELSE 'y' END AS b FROM nums",
+                     "CREATE TABLE rowid_content (id INTEGER PRIMARY KEY, c0, c1)",
+                     "INSERT INTO rowid_content VALUES (1, NULL, NULL)",
+                     'CREATE VIRTUAL TABLE "rowid" USING fts5(a, b, content=\'vw\')',
+                     'INSERT INTO "rowid"(a, b) SELECT a, b FROM vw ORDER BY rowid'),
+                {n: "cannot-read:rowid"},
+                {"reason": "a full-text table that returns NULL text for an indexed row"}))
+    return out
+
+
 DB_READ_RULES = (DB_READ_RULES + tuple(_r10_store_rules()) + tuple(_r10_fts_rules())
-                 + tuple(_r10_late_rules()))
+                 + tuple(_r10_late_rules()) + tuple(_r11_rules()))
 
 
 DB_READ_CELLS = tuple(
@@ -2737,6 +2912,10 @@ class Round9DbReadTest(unittest.TestCase):
         """One cell of DB_COPY_SOURCES x DB_READ_RULES (revision 10: every check runs in every cell)."""
         _, _, setup, expect, opts = rule
         opts = opts if isinstance(opts, dict) else {}
+        need = opts.get("requires")
+        if need and sqlite3.sqlite_version_info < need:   # revision 11: SKIP with the reason
+            self.skipTest(f"sqlite {sqlite3.sqlite_version} is older than "
+                          f"{'.'.join(map(str, need))}, which this rule's table needs")
         path, finish = self._copy(src)
         setup(path)
         extra, label = finish()
@@ -2745,10 +2924,15 @@ class Round9DbReadTest(unittest.TestCase):
         for n, kind in sorted(expect.items()):
             with self.subTest(id=n, expect=kind):
                 p = self.fx.tool("check", f"CON-{n}", "--no-tree-scan", *extra)
+                if blind:   # revision 11: on a BLIND source every id is BLIND, never found or free
+                    self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                    self.assertIn("BLIND", p.stdout + p.stderr)
+                    continue
                 if kind.startswith("cannot-read:"):
                     self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
                     self.assertIn(f"CON-{n}: not found in the scanned sources; UNKNOWN", p.stdout)
-                    self.assertIn(f"CANNOT READ: database:{label}:{kind.split(':', 1)[1]}: ", p.stderr)
+                    self.assertIn(f"CANNOT READ: database:{label}:{kind.split(':', 1)[1]}: "
+                                  + opts.get("reason", ""), p.stderr)
                     continue
                 self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
                 where = (f"database:{label}" if kind == "items"
@@ -3027,6 +3211,256 @@ class Round10Test(unittest.TestCase):
         with open(os.path.join(out, "copy.db-wal"), "rb") as fh:
             self.assertEqual(fh.read(), b"wal new")
         mod._read_part = real
+
+
+_JOURNAL_MAGIC = bytes.fromhex("d9d505f920a163d7")   # aJournalMagic of sqlite's pager
+
+
+def _append_super(journal, name: bytes, good: bool = True, signed: bool = True) -> None:
+    """Append a super-journal record (what sqlite writes for a multi-database commit): page
+    number, name, its length, its checksum (the name's bytes as C chars: signed on x86-64,
+    unsigned on arm64), the magic."""
+    import struct
+    ck = sum((c - 256 if c >= 128 else c) if signed else c for c in name) & 0xFFFFFFFF
+    with open(journal, "ab") as fh:
+        fh.write(struct.pack(">I", 0) + name + struct.pack(">II", len(name), ck if good else ck ^ 1)
+                 + _JOURNAL_MAGIC)
+
+
+class Round11Test(unittest.TestCase):
+    """Revision 11, the answer to review r6 of revision 10 (NO-GO): F1-F5 rules are cells of
+    DB_READ_RULES; these are the copy-part checks that are not cells."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    _module = Round10Test._module
+
+    def test_r11_rules_cover_every_shape(self):
+        keys = {r[0] for r in DB_READ_RULES}
+        for m, fakes in _CONTENT_FAKES.items():
+            for order in ("before", "after"):
+                for shape in fakes:
+                    self.assertIn(f"contentless_{m}_fake_content_{shape}_{order}", keys)
+        for m in ("fts3", "fts4"):
+            for comp, _ in _COMPRESS:
+                self.assertIn(f"{m}_compress_{comp}", keys)
+        for k in ("contentless_fts5_delete_fake_content", "contentless_unindexed_fts5",
+                  "fts4_external_view_second_column", "fts5_external_view_second_column",
+                  "stored_fts3_null_cell", "stored_fts4_null_first_cell", "stored_fts5_null_first_cell",
+                  "column_name_bytes", "symlink_wal_only", "symlink_hot_journal",
+                  "stored_fts5_table_named_rowid", "external_fts5_table_named_rowid_null"):
+            self.assertIn(k, keys)
+
+    def _hot(self, n, name="w.db"):
+        """A --db copy at <root>/<n>/<name> with a hot -journal: CON-n committed, then an
+        interrupted transaction (the file holds XXX-000, the -journal the committed page)."""
+        d = os.path.join(self.fx.root, str(n))
+        os.mkdir(d)
+        p = os.path.join(d, name)
+        write_db(p, [(f"CON-{n}", "committed", "t")])
+        subprocess.run([sys.executable, "-c", _JOURNAL_WRITER, p, f"CON-{n}"], check=True)
+        _hot_journal_check(f"CON-{n}")(p)
+        return p
+
+    def _wal(self, n):
+        d = os.path.join(self.fx.root, str(n))
+        os.mkdir(d)
+        p = os.path.join(d, "w.db")
+        write_db(p, [])
+        subprocess.run([sys.executable, "-c", _WAL_WRITER, p, f"CON-{n}"], check=True)
+        _wal_precondition(f"CON-{n}")(p)
+        return p
+
+    def _check(self, n, p):
+        try:
+            return subprocess.run([sys.executable, TOOL, "check", f"CON-{n}", "--no-tree-scan", "--db", p],
+                                  cwd=self.fx.repo, env=self.fx.env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True, timeout=20)
+        except subprocess.TimeoutExpired:
+            self.fail(f"check CON-{n} --db {p} did not finish in 20 s (it waits on a part)")
+
+    def test_r11_unreadable_part_is_blind(self):
+        """Review r6 F3 (mutant RW1): a -wal or -journal that exists but cannot be read is BLIND,
+        never 'absent' (the row in it would be lost)."""
+        if os.geteuid() == 0:
+            self.skipTest("running as root: mode 0 does not stop a read")
+        for sfx, n, make in (("-wal", 901, self._wal), ("-journal", 902, self._hot)):
+            with self.subTest(part=sfx):
+                p = make(n)
+                os.chmod(p + sfx, 0)
+                q = self._check(n, p)
+                os.chmod(p + sfx, 0o600)
+                self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+                self.assertIn("BLIND", q.stdout + q.stderr)
+                self.assertIn(f"w.db{sfx} cannot be read", q.stdout + q.stderr)
+                self.assertEqual(self._check(n, p).returncode, 1, "control: readable again, found")
+
+    def test_r11_special_file_part_is_blind_and_never_waits(self):
+        """Review r6 F4: a part that is not a regular file (a FIFO, a link to a FIFO, a directory)
+        is BLIND at once; the tool never waits on it."""
+        cases = (("-wal", "fifo"), ("-journal", "fifo"), ("-wal", "link-to-fifo"), ("-wal", "directory"))
+        for k, (sfx, kind) in enumerate(cases):
+            with self.subTest(part=sfx, kind=kind):
+                n = 910 + k
+                d = os.path.join(self.fx.root, str(n))
+                os.mkdir(d)
+                p = os.path.join(d, "w.db")
+                write_db(p, [(f"CON-{n}", "row", "t")])
+                if kind == "fifo":
+                    os.mkfifo(p + sfx)
+                elif kind == "link-to-fifo":
+                    os.mkfifo(os.path.join(d, "pipe"))
+                    os.symlink("pipe", p + sfx)
+                else:
+                    os.mkdir(p + sfx)
+                q = self._check(n, p)
+                self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+                self.assertIn(f"w.db{sfx} is not a regular file", q.stdout + q.stderr)
+
+    def test_r11_part_size_limit(self):
+        """Review r6 F4: every part of a copy is read up to a limit (MemAvailable // MEMORY_DIVISOR,
+        never lowered by ID_ALLOCATOR_MEMORY_BUDGET, which bounds git blobs); a larger part is BLIND.
+        A size-capped fake: files of known size and a small limit (no device file is read)."""
+        mod = self._module()
+        d = os.path.join(self.fx.root, "cap")   # inside the fixture's temporary directory
+        os.mkdir(d)
+        src = os.path.join(d, "x.db")
+        for sfx, size in (("", 100), ("-wal", 200)):
+            with open(src + sfx, "wb") as fh:
+                fh.write(b"a" * size)
+        for limit, bad in ((200, None), (199, "x.db-wal"), (99, "x.db")):
+            with self.subTest(limit=limit):
+                out = tempfile.mkdtemp(dir=d)
+                mod.COPY_LIMIT = limit
+                if bad is None:
+                    mod.snapshot(src, "file:x.db", out)
+                    self.assertEqual(sorted(os.listdir(out)), ["copy.db", "copy.db-wal"])
+                    continue
+                with self.assertRaises(mod.Blind) as cm:
+                    mod.snapshot(src, "file:x.db", out)
+                self.assertIn(f"{bad} is larger than {limit} bytes", str(cm.exception))
+                self.assertEqual(os.listdir(out), [], "a BLIND snapshot writes nothing")
+        mod.COPY_LIMIT = None
+        meminfo = os.path.join(d, "meminfo")
+        with open(meminfo, "w") as fh:
+            fh.write("MemTotal:       9999 kB\nMemAvailable:    1600 kB\n")
+        mod._MEMINFO = meminfo
+        mod._BUDGET_LIMIT = 10
+        self.assertEqual(mod.copy_limit(), 1600 * 1024 // mod.MEMORY_DIVISOR)
+        self.assertEqual(mod.memory_budget(), 10, "control: the blob budget is lowered")
+
+    def test_r11_unresolvable_path_is_blind(self):
+        """Review r6 F2: the path of a copy is resolved before its parts are read (sqlite keeps the
+        -wal and -journal next to the TARGET of a link); a path that cannot be resolved (a link
+        loop) is BLIND, never read and never 'absent'."""
+        mod = self._module()
+        d = os.path.join(self.fx.root, "loop")
+        os.mkdir(d)
+        a, b = os.path.join(d, "a.db"), os.path.join(d, "b.db")
+        os.symlink(b, a)
+        os.symlink(a, b)
+        with self.assertRaises(mod.Blind) as cm:
+            mod.read_db(a, "file:a.db", "CON", mod.Scan("CON"))
+        self.assertIn("database copy file:a.db: the path cannot be resolved", str(cm.exception))
+
+    def test_r11_super_journal_is_blind_and_deletes_nothing(self):
+        """Review r6 note (measured on revision 10: the tool DELETED the file a journal named): a
+        hot journal that names a super-journal (a multi-database commit) is BLIND. sqlite would
+        decide by a file outside the copy whether to roll back, and after a roll back it deletes
+        that file when no journal still names it."""
+        for k, exists in enumerate((True, False)):
+            with self.subTest(super_journal_exists=exists):
+                n = 920 + k
+                p = self._hot(n)
+                decoy = os.path.join(self.fx.root, f"decoy-{n}")
+                if exists:
+                    with open(decoy, "wb") as fh:
+                        fh.write(b"not a list of journals\0")
+                _append_super(p + "-journal", decoy.encode())
+                q = self._check(n, p)
+                self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+                self.assertIn("BLIND", q.stdout + q.stderr)
+                self.assertIn("names a super-journal", q.stdout + q.stderr)
+                self.assertEqual(os.path.exists(decoy), exists, "the run changed the super-journal")
+
+    def test_r11_super_journal_in_a_journal_that_is_not_hot_is_read(self):
+        """Control: sqlite plays a journal back only when it is hot, and a journal whose first byte
+        is 0 is not (journal_mode=PERSIST leaves one behind with its tail, and a super-journal
+        record in it, intact). sqlite neither rolls back nor reads the record: the copy is read
+        as the file holds it and nothing outside the copy is touched."""
+        n = 950
+        p = self._hot(n)
+        decoy = os.path.join(self.fx.root, "decoy-cold")
+        with open(decoy, "wb") as fh:
+            fh.write(b"not a list of journals\0")
+        _append_super(p + "-journal", decoy.encode())
+        with open(p + "-journal", "r+b") as fh:
+            fh.write(b"\0")
+        q = self._check(n, p)
+        self.assertNotIn("BLIND", q.stdout + q.stderr)
+        # not rolled back: the file is read as it holds the interrupted change (XXX-000), so the
+        # committed id is not there; exit 2 is only the PARTIAL of --no-tree-scan
+        self.assertIn(f"CON-{n}: not found", q.stdout, q.stdout + q.stderr)
+        self.assertTrue(os.path.exists(decoy))
+
+    def test_r11_super_journal_checksum_either_char_sign(self):
+        """sqlite sums the super-journal name as C 'char': signed on x86-64, unsigned on arm64. A
+        name with a byte above 0x7f whose record matches only the UNSIGNED sum is still BLIND (the
+        tool does not know which sqlite will play the journal back)."""
+        n = 960
+        p = self._hot(n)
+        _append_super(p + "-journal", os.path.join(self.fx.root, "d\xe9coy").encode("utf-8"), signed=False)
+        q = self._check(n, p)
+        self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+        self.assertIn("names a super-journal", q.stdout + q.stderr)
+
+    def test_r11_super_journal_bad_checksum_is_read(self):
+        """Control: a super-journal record that sqlite ignores (a checksum that does not match, a
+        length of 0, a length past the start of the journal: pager.c readSuperJournal) is not a
+        super-journal: sqlite rolls back and touches nothing outside the copy, so the copy is read
+        and the row found. The two length cases carry a checksum that WOULD match the name a
+        missing length check slices (the empty name; every byte before the record)."""
+        import struct
+        decoy = os.path.join(self.fx.root, "decoy-bad")
+        with open(decoy, "wb") as fh:
+            fh.write(b"not a list of journals\0")
+        for k, case in enumerate(("bad-checksum", "zero-length", "length-past-start")):
+            with self.subTest(case=case):
+                n = 930 + k
+                p = self._hot(n)
+                j = p + "-journal"
+                if case == "bad-checksum":
+                    _append_super(j, decoy.encode(), good=False)
+                else:
+                    with open(j, "rb") as fh:
+                        body = fh.read()
+                    length, ck = (0, 0) if case == "zero-length" else (
+                        0xFFFFFFFF, sum(c - 256 if c >= 128 else c for c in body) & 0xFFFFFFFF)
+                    with open(j, "ab") as fh:
+                        fh.write(struct.pack(">II", length, ck) + _JOURNAL_MAGIC)
+                q = self._check(n, p)
+                self.assertEqual(q.returncode, 1, q.stdout + q.stderr)
+                self.assertIn(f"CON-{n}: USED", q.stdout)
+        self.assertTrue(os.path.exists(decoy))
+
+    def test_r11_f6_token_equivalent_stale_content_is_a_documented_limit(self):
+        """Characterisation of a documented limit (review r6 F6, guide 'Limits'): an external
+        content table changed after indexing to text that tokenises the same ('see con 940'
+        against 'see CON-940') passes the integrity check; the index keeps tokens, not text, so
+        the id is not read. If this test fails the limit is gone: update the guide."""
+        for k, (m, idc) in enumerate((("fts4", "docid"), ("fts5", "rowid"))):
+            with self.subTest(module=m):
+                n = 940 + k
+                p = os.path.join(self.fx.root, f"f6-{m}.db")
+                write_db(p, [])
+                _sql("CREATE TABLE t (body TEXT)", f"INSERT INTO t(rowid, body) VALUES (3, 'see con {n}')",
+                     f"CREATE VIRTUAL TABLE e USING {m}(body, content='t')",
+                     f"INSERT INTO e({idc}, body) VALUES (3, 'see CON-{n}')")(p)
+                q = self._check(n, p)
+                self.assertEqual(q.returncode, 2, q.stdout + q.stderr)   # free but PARTIAL
+                self.assertIn(f"CON-{n}: not found", q.stdout)
+                self.assertNotIn("CANNOT READ", q.stderr)
 
 
 if __name__ == "__main__":

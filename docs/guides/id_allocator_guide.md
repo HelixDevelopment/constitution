@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-15 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -47,7 +47,10 @@ the HEAD of every registered worktree, this one included, also when the worktree
 Database copies: `docs/workable_items.db` (or `--db-path`) in the tree of every tip that names a
 commit or a tree (an annotated tag on a tree counts), plus the working-tree copy of this worktree
 and of every MEMBER worktree (see [Membership](#membership-and-id-domain), so another vehicle's
-uncommitted items count), plus every `--db FILE` (explicit, read by design wherever it is). The
+uncommitted items count), plus every `--db FILE` (explicit, read by design wherever it is). A
+working-tree or `--db` path that is a symbolic link to a file is read at its TARGET: the `-wal` and
+`-journal` are read next to the target, where sqlite keeps them (revision 11, review r6 F2: revision
+10 looked for them next to the link and missed a row that was only in the `-wal`). The
 database path in a tree is looked up with `git ls-tree` for the exact path: a symbolic link there
 is BLIND, a directory or submodule there is not a database. Mentions: every database id, every
 `CON-N` in a commit object (message and headers, read raw, so a NUL byte or `\x01` in a message
@@ -90,7 +93,11 @@ Exit codes, by command:
 Cannot determine (exit 2, never a pass): not a git repository; a git command failed; an object
 missing in a partial clone (nothing is fetched); a database copy that cannot be read or has no
 `items.atm_id` column; a working-tree database path that is a dangling symbolic link, a directory
-or cannot be examined (permissions); a database path in a tree that is a symbolic link; an id
+or cannot be examined (permissions); a working-tree or `--db` path that cannot be resolved (a link
+loop); a part of a copy (the file, its `-wal` or its `-journal`) that is not a regular file (a FIFO,
+a device, a directory), cannot be read, or is larger than `MemAvailable // 16` (see
+[Read side effects](#read-side-effects)); a `-journal` that names a super-journal; a database path
+in a tree that is a symbolic link; an id
 above 2^63-1 in a database copy or a reservation ref; no free id left below 2^63-1; `reserve`
 lost 50 reservation races in total; a registered worktree that cannot be told member or not (see
 [Membership](#membership-and-id-domain)); a blob that is a container whose content cannot be
@@ -301,6 +308,24 @@ between the reads is read again, and after `SNAPSHOT_TRIES` (5) changing reads t
 A copy committed on a tip is read with the same three parts (`<db-path>`, `<db-path>-wal`,
 `<db-path>-journal` in that tip's tree).
 
+Revision 11 (review r6 F2, F4 and its super-journal note): a working-tree or `--db` path is first
+resolved (`realpath`), because sqlite resolves a symbolic link to the database and keeps the
+`-wal` and `-journal` next to the target; a path that cannot be resolved is BLIND. Each part is
+opened without waiting (`O_NONBLOCK`: a FIFO never blocks the open), its type is checked on the
+opened file, and it is read only when it is a regular file of at most `MemAvailable // 16` bytes
+(`copy_limit()`; `ID_ALLOCATOR_MEMORY_BUDGET` does not lower it, because it bounds what a git blob
+may expand to and a database copy is never expanded). A FIFO, a device, a directory, a part that
+cannot be read (for example mode 0) or a larger part is BLIND, never read and never "absent". A
+snapshot holds at most four parts at once (three, plus the second read of one), so about 4 x that
+limit. A `-journal` that names a super-journal (sqlite writes one for a commit that spans several
+databases) is BLIND before anything is written: when sqlite plays such a journal back it first asks
+whether that file exists (no: the commit finished, no roll back), and after a roll back it DELETES
+that file when no journal still names it. Measured on revision 10: the tool deleted the file the
+journal named. The record is read the way sqlite reads it (from the end of the journal); a journal
+whose first byte is 0 is not hot and is read as it is; a record sqlite ignores (a length of 0, a
+length past the start of the journal, a checksum that matches neither the signed nor the unsigned
+sum of the name's bytes) is not a record.
+
 The database-read contract is `DB_READ_CONTRACT` in the test file. Its file-level rows (DB01 to
 DB03): a missing copy is not created; a row that is only in the `-wal` file of a copy is read; the
 database file, its `-wal`, its `-journal` and (rule `wal_shm_untouched`) its `-shm` file, the
@@ -324,12 +349,30 @@ full-text table, a hidden `rank` column (FTS5) or `docid` column (FTS3 and FTS4)
 (rtree, fts5vocab, a module this sqlite does not have) is CANNOT READ; (2) its integrity check
 passes (`'integrity-check'`, with rank 1 for FTS5), which compares the full-text index with the
 text the table reads back, so an external content table that is missing, empty, stale or holds
-other rows than the index fails it; (3) its text is stored: sqlite lists a shadow table
-`<name>_content` (read as an ordinary table), or a scan of the table returns every row with no
-NULL column. A contentless table (any spelling of an empty content option, measured: none of them
-creates `<name>_content`) returns NULL or refuses to scan, so it is CANNOT READ. An external
-content table with a real NULL cell is therefore CANNOT READ too: fail closed. The integrity check
-is an INSERT statement and runs only on the private snapshot. Revision 9 instead matched CREATE
+other rows than the index fails it (but see [Limits](#limits): a stale text that gives the same
+tokens passes it); (3) every declared column is read THROUGH the table itself (so the text of an
+FTS4 table with `compress=` arrives uncompressed, although its `<name>_content` holds the
+transformed text), and a NULL it returns counts only when it is PROVEN to be a NULL stored in the
+shadow table: in the snapshot every NULL cell of the matching column of `<name>_content` (column
+`c<k>` for FTS5, `c<k><column name>` for FTS3 and FTS4) is set from NULL to the text `00` and the
+column is read again through the table; it must then return no NULL (the change is rolled back). A table's NAME proves nothing: sqlite lists ANY
+table named `<name>_content` as `shadow`, also an ORDINARY table created before or after a
+contentless table (review r6 F1: revision 10 took a full-text table as readable, and read only
+`<name>_content`, whenever a table of that name was listed as `shadow`; so it read an ordinary
+table in place of a contentless one and reported the contentless table's ids free). A contentless table returns NULL for every indexed column (its text is only
+in the index), an external content table reads its text from another table, and neither reads the
+cell that was set, so a NULL there is CANNOT READ. With `contentless_unindexed=1` (sqlite 3.48 or
+later) `<name>_content` exists and holds the UNINDEXED columns only: those are read, an indexed
+column returns NULL and the table is CANNOT READ. An external content table with a real NULL cell
+is CANNOT READ too: fail closed (no id can hide in a NULL cell whose table passes the integrity
+check, so this over-blocks; it is the price of not trusting a name). The proof does not match rows
+by `rowid`: an FTS5 table NAMED `rowid` returns its hidden table-name column for `rowid`, the same
+value for every row (measured, sqlite 3.46.1 and 3.53.1). FTS3 has no `compress=` option (measured,
+sqlite 3.46.1: `fts3(a, b, compress=hex, uncompress=unhex)` makes two more columns named
+`compress` and `uncompress`). A column name that is not UTF-8 makes that table CANNOT READ; every
+other table is still read (revision 11, review r6 F5). The integrity check and the proof of a
+stored NULL are an INSERT and an UPDATE statement; both run only on the private snapshot and are
+rolled back. Revision 9 instead matched CREATE
 text with a regular expression; the reviewer of revision 9 showed spellings it missed (review r5
 F1), and every spelling of the content option and of the module name is now a generated rule
 (FTS4 and FTS5).
@@ -420,6 +463,14 @@ or has another prefix is counted in `sources.database_rows_without_id`.
   scan-error return (a contentless FTS4 table is stopped by the integrity check first; RE3 now
   ports to that check) and R10-note-chain-not-folded (its only caller already folds; the second
   fold was removed from the tool).
+  Revision 11 (the answer to review r6) moved six mutant sites; they are PORTED (suffix
+  `-PORTED11`, listed in `_RETIRED_R11`). The reviewer mutants RW1 and RW9 of review r6 (both
+  survived revision 10) are adopted VERBATIM and killed; RW2 (the `-journal` left out of the second
+  read) is recorded as EQUIVALENT with its reason in `id_allocator_mutants.py`. R11-* are the
+  author's mutants of revision 11 (parts opened without waiting, regular files only, the size
+  limit, the resolved path, the super-journal record, the stored-NULL proof, the column name that
+  is not UTF-8). The rules that need `contentless_unindexed=1` SKIP with the reason on sqlite older
+  than 3.48 (the mutation runner uses the system Python, sqlite 3.46.1 on this host).
   `--full` runs the WHOLE suite against every mutant instead of its named tests.
 - `scripts/workable-items/tests/id_allocator_rz_verbatim.py`: applies the review-round-5 reviewer
   mutants VERBATIM to revision 5 (`git show 25a3ad53`) and runs the revision-6 tests against each;
@@ -498,7 +549,19 @@ Shapes still NOT read (an id that lives only there can be issued again):
   UNCONFIRMED (not measured). A working-tree or `--db` copy gets no tree scan, so such an id there
   is not read;
 - none for virtual tables: since revision 10 a virtual table whose text is not proven readable
-  is CANNOT READ, not skipped.
+  is CANNOT READ, not skipped;
+- an id in the text of an EXTERNAL content full-text table that was changed after it was indexed
+  to a text that gives the SAME tokens (`see CON-940` indexed, `see con 940` stored): the
+  integrity check compares tokens, not text, so it passes, and the id is not in the text the
+  table reads back (review r6 F6; pinned by
+  `test_r11_f6_token_equivalent_stale_content_is_a_documented_limit`). This is a limit of
+  full-text indexes, not of the reader: the index holds tokens, not the text.
+
+Decisions that over-block (they stop allocation where no id can hide): an external content table
+with a NULL cell is CANNOT READ (above); a super-journal record that sqlite would ignore because its
+name is longer than the VFS allows is still BLIND, and so is a record that matches only one of the
+two checksum sums (signed or unsigned `char`), because the tool does not know which sqlite plays the
+journal back.
 
 Not ids (by the id grammar `<PREFIX>-<ASCII digits>`, the engine's): fullwidth or other Unicode
 digits, and a lowercase prefix (`con-7`).
@@ -550,6 +613,8 @@ The review convergence records are
 [`docs/findings/id_allocator_convergence_round8.md`](../findings/id_allocator_convergence_round8.md)
 (revision 8, the answer to the review of revision 7),
 [`docs/findings/id_allocator_convergence_round9.md`](../findings/id_allocator_convergence_round9.md)
-(revision 9, the answer to the review of revision 8) and
+(revision 9, the answer to the review of revision 8),
 [`docs/findings/id_allocator_convergence_round10.md`](../findings/id_allocator_convergence_round10.md)
-(revision 10, the structural replacement after review r5 of revision 9).
+(revision 10, the structural replacement after review r5 of revision 9) and
+[`docs/findings/id_allocator_convergence_round11.md`](../findings/id_allocator_convergence_round11.md)
+(revision 11, the answer to review r6 of revision 10).

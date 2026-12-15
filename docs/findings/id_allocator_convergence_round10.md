@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-15 |
-| Last modified | 2026-12-15 |
-| Status | active (PROVISIONAL: revision 10 is not yet independently reviewed) |
+| Last modified | 2026-12-15 (revision 2: false claims about `<name>_content` corrected, see round 11) |
+| Status | superseded by [round 11](id_allocator_convergence_round11.md): review round 1 of the new budget returned NO-GO on revision 10 |
 | Tool | `scripts/workable-items/id_allocator.py` (revision 10) |
 | Review budget | review r5 of revision 9 was round 5, the last of the budget that began with revision 6, and returned NO-GO; by the operator decision of 2026-12-09 that starts an automatic structural replacement with a NEW budget of 5 rounds. Revision 10 is that replacement; its review is round 1 of the new budget. |
 | Roadmap item | CON-2001 |
@@ -49,12 +49,24 @@ The database read was rewritten instead of patched, so that no rule depends on p
   CREATE text or a value that is not UTF-8 no longer makes the run BLIND (F6).
 - **A virtual table is read only when proven readable.** It must have the hidden column of a
   full-text table (`rank` for FTS5, `docid` for FTS3/4 in `PRAGMA table_xinfo`), pass the FTS
-  integrity check, have a `<name>_content` shadow table or scan its declared columns without an
-  error, and return no NULL cell. Anything else is CANNOT READ: the scan is partial, `next` is
-  BLIND and a free answer from `check` is UNKNOWN. This covers every contentless spelling (no
-  `_content` table is created whatever the spelling), an external-content table whose content
-  table is missing, empty or stale, a table named like a shadow table, R-tree auxiliary columns,
-  `fts5vocab` and unknown modules (F1).
+  integrity check, scan its declared columns without an error, and return no NULL cell.
+  Anything else is CANNOT READ: the scan is partial, `next` is BLIND and a free answer from
+  `check` is UNKNOWN. This covers every contentless spelling, an external-content table whose
+  content table is missing, empty, stale or an ordinary table named `e_content` that lacks the
+  indexed row, R-tree auxiliary columns, `fts5vocab` and unknown modules (F1).
+
+  *Corrected in revision 11 (2026-12-15).* The text first published here said a table was also
+  read when it had "a `<name>_content` shadow table", that "no `_content` table is created
+  whatever the spelling" of a contentless table, and listed "a table named like a shadow table"
+  among the CANNOT READ cases without saying which table. The first two were false and the third
+  was misleading: an ORDINARY table the user names `<fts>_content` is not created by sqlite but
+  is still listed as `shadow`. Revision 10 took a full-text table as readable and read only
+  `<name>_content` whenever the catalogue listed that name as `shadow`, but the catalogue lists
+  ANY table named `<fts>_content` as `shadow`, including an ordinary table the user created; a
+  contentless table next to such a table was named free (review round 1 of the new budget, F1).
+  Revision 11 removed that shortcut: every full-text table is read through the table itself, and a
+  NULL cell counts as stored text only when a rolled-back sentinel write proves it. See
+  [round 11](id_allocator_convergence_round11.md).
 - **ASCII-only folding.** `title_key`, the note chain and the different-notes check fold only the
   six ASCII whitespace characters; `\x1c` to `\x1f` and every non-ASCII character are kept, so two
   titles that differ only there are two titles (F7).
@@ -81,8 +93,9 @@ FTS rules.
   tests before the tool changed): the generated cells and the round-10 tests, 275 tests, 200
   failures, 0 errors (`red_rev9.txt`): 197 failing generated cells (every contentless spelling the
   revision-9 expression did not know, the `-shm` comparison in every source, the tree source with
-  a `-wal`, the CREATE text that is not UTF-8, the external-content tables that are missing, empty,
-  stale or named like a shadow table, R-tree, `fts5vocab`, unknown module), DB09, and ADV12 in both
+  a `-wal`, the CREATE text that is not UTF-8, the external-content tables whose content table is
+  missing, empty, stale or an ordinary table named `e_content`, R-tree, `fts5vocab`, unknown
+  module), DB09, and ADV12 in both
   orders. A second RED batch (`red_rev9_part2.txt`, 10 tests: 11 failures, 1 error): the hot
   journal in all four sources (the working-tree copy went BLIND, "attempt to write a readonly
   database"; the committed copy answered UNKNOWN), the column DEFAULT in all four sources, and the

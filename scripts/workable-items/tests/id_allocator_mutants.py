@@ -77,6 +77,14 @@ R10-decoder-* generated: every decoder error handler on every decoded items fiel
         ones a named mutant already covers.
 *-PORTED (revision 10) the 26 mutants of earlier revisions whose site moved into the new read
         code (_RETIRED_R10 lists the names they replace); each removes the same input or check.
+RW1, RW9 the independent reviewer's mutants of review r6 (the review of revision 10,
+        /mnt/DATA7TB/claude-tmp/reviews/ida_r6_review/mut/make_mutants.py) that survived revision
+        10, find/replace VERBATIM; RW2 is recorded as EQUIVALENT (reason at _REVIEW_R6).
+R11-*   the author's mutants for revision 11 (the answer to that review): parts opened without
+        waiting, regular files only, the size limit, the resolved path, the super-journal record,
+        the stored-NULL proof (sentinel, target column, rows not matched by rowid), the column name
+        that is not UTF-8.
+*-PORTED11 (revision 11) the 6 mutants whose site moved in revision 11 (_RETIRED_R11).
 
 Sites that moved in revision 5: M6, R4-commit-body-cut-at-nul and R4-commit-body-cut-at-soh now
 find the `note_texts(body, ...)` call; the five cannot-tell mutants find `scan.incomplete()`.
@@ -1043,13 +1051,135 @@ for _err in _WRONG_DECODERS:
                                          f'({_col}.decode("utf-8", "{_err}") if isinstance({_col}, bytes) else {_col})'),
                          ["test_r10_adv13_decoder_matrix"]))
 
-_SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10}
+# Revision 11 (answer to review r6 of revision 10, NO-GO): the shadow-name shortcut is gone (a
+# virtual table is read through itself, and a NULL it returns counts only when it is PROVEN stored
+# in its shadow table), the path of a copy is resolved before its parts are read, each part is
+# opened without waiting and read only when it is a regular file under a size limit, and a journal
+# that names a super-journal is BLIND. Six mutants of earlier revisions lost their site; each is
+# RETIRED here and PORTED (suffix -PORTED11): the same input dropped or the same check removed on
+# the code that does that job now. Their earlier find/replace text stays above as the record.
+_RETIRED_R11 = {
+    "R6-memavailable-ignored", "RB15-db-opened-read-write-PORTED",
+    "R9-contentless-any-content-option-PORTED", "R9-contentless-never-matches-PORTED",
+    "RE1-sibling-wal-ignored-PORTED", "R10-shadow-content-not-trusted",
+}
+
+_OPEN_PART = "        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)\n"
+_SNAPSHOT_CALL = "        snapshot(real, label, tmp)\n"
+_HOLE_TEST = "        if any(row[k] is None for row in rows):\n"
+_PROOF_RESULT = "    return reason if still else None\n"
+_TARGET = '    target = b"c%d" % k + (b"" if fts5 else col)\n'
+_SUPER_GUARD = "    if journal is None or len(journal) < 16 or journal[0] == 0 or journal[-8:] != _JOURNAL_MAGIC:\n"
+_SUPER_LENGTH = "    if n == 0 or n > len(journal) - 16:\n"
+_SUPER_SUM = "    if (ck - signed) & 0xFFFFFFFF and (ck - unsigned) & 0xFFFFFFFF:\n"
+_SENTINEL = "        con.execute(f\"UPDATE main.{shadow} SET {t} = '00' WHERE {t} IS NULL\")\n"
+_REREAD = ('        still = any(r[0] is None for r in con.execute(f"SELECT {_qname(col)} '
+           'FROM main.{_qname(name)}"))\n')
+
+_PORTED_R11 = [
+    ("R6-memavailable-ignored-PORTED11", "    return int(m.group(1)) * 1024 // MEMORY_DIVISOR\n",
+     "    return 1 << 40\n", ["test_r6_budget_is_derived_from_memavailable", "test_r11_part_size_limit"]),
+    # the read side creates files next to the copy (a missing -wal or -journal is created)
+    ("RB15-db-opened-read-write-PORTED11", _OPEN_PART,
+     "        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NONBLOCK | os.O_CLOEXEC, 0o600)\n",
+     ["test_r7_read_db_never_creates_a_missing_file", "_wal_only"]),
+    # every column of every full-text table must be proven (a table with no shadow table and no
+    # NULL is over-blocked)
+    ("R9-contentless-any-content-option-PORTED11", _HOLE_TEST, "        if True:\n",
+     ["_fts5_external_table", "_external_view"]),
+    ("R9-contentless-never-matches-PORTED11", _HOLE_TEST, "        if False:\n", ["_contentless_fts5"]),
+    ("RE1-sibling-wal-ignored-PORTED11", _SNAPSHOT_CALL,
+     (_SNAPSHOT_CALL
+      + '        if label.startswith("worktree:/") and os.path.exists(os.path.join(tmp, "copy.db-wal")):\n'
+      '            os.unlink(os.path.join(tmp, "copy.db-wal"))\n'),
+     ["test_r9_db_sibling_wal_only", "test_r9_db_sibling_wal_shm_untouched"]),
+    # a stored NULL never proven: every stored table with a NULL cell is over-blocked
+    ("R10-shadow-content-not-trusted-PORTED11", _PROOF_RESULT, "    return reason\n",
+     ["_null_cell", "_null_first_cell", "_compress_", "stored_fts5_table_named_rowid"]),
+]
+
+# RW1, RW9: the independent reviewer's mutants of review r6 that SURVIVED on revision 10
+# (/mnt/DATA7TB/claude-tmp/reviews/ida_r6_review/mut/make_mutants.py), find/replace VERBATIM.
+# RW2 ("-journal" left out of the second, agreeing read) is EQUIVALENT and not run: a rollback
+# journal holds only ORIGINAL page images, so playing back any prefix of a changed journal onto
+# an unchanged database file leaves that file as it was (each page it restores already holds
+# those bytes); a change to the database file itself is caught by the file's own comparison. The
+# one case the comparison does not see (a change and its exact undo between the two reads, ABA)
+# is the snapshot's general limit for every part, not this mutant's.
+_REVIEW_R6 = [
+    ("RW1-perm-denied-part-is-absent",
+     "    except (FileNotFoundError, NotADirectoryError):\n        return None\n    except OSError as e:\n        raise Blind(f\"database copy {label}:",
+     "    except (FileNotFoundError, NotADirectoryError, PermissionError):\n        return None\n    except OSError as e:\n        raise Blind(f\"database copy {label}:",
+     ["test_r11_unreadable_part_is_blind"]),
+    ("RW9-scan-first-column-only",
+     "    cols = [r[1] for r in info if not r[6]]",
+     "    cols = [r[1] for r in info if not r[6]][:1]",
+     ["_external_view_second_column", "fts4_compress_"]),
+]
+
+# R11-*: the author's mutants for revision 11. Two changes considered and NOT run, EQUIVALENT:
+# removing the rollback after the stored-NULL proof (the next integrity check, or the closing of
+# the connection, discards the pending UPDATE, the ids were taken from rows read before it, and
+# ordinary tables, the only reader of a shadow table, are read first); realpath without strict
+# (a path that does not resolve is BLIND either way: db_present runs first, and a target that is
+# gone by the time the parts are read is BLIND as a copy that 'disappeared while it was read').
+_R11 = [
+    ("R11-part-open-blocks", _OPEN_PART, "        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC)\n",
+     ["test_r11_special_file_part_is_blind_and_never_waits"]),
+    ("R11-part-type-unchecked", "        if not stat.S_ISREG(os.fstat(fd).st_mode):\n", "        if False:\n",
+     ["test_r11_special_file_part_is_blind_and_never_waits"]),
+    ("R11-part-limit-never-reached", "    if len(data) > limit:\n", "    if len(data) > limit + 1:\n",
+     ["test_r11_part_size_limit"]),
+    ("R11-part-limit-at-equal", "    if len(data) > limit:\n", "    if len(data) >= limit:\n",
+     ["test_r11_part_size_limit"]),
+    ("R11-part-read-truncated", "            data = fh.read(limit + 1)\n", "            data = fh.read(limit)\n",
+     ["test_r11_part_size_limit"]),
+    ("R11-copy-limit-is-blob-budget", '    return _mem_available_share("the database-copy read limit")\n',
+     "    return memory_budget()\n", ["test_r11_part_size_limit"]),
+    ("R11-path-not-resolved", _SNAPSHOT_CALL, "        snapshot(path, label, tmp)\n",
+     ["symlink_wal_only", "symlink_hot_journal"]),
+    ("R11-unresolvable-path-not-blind", "    except (OSError, RuntimeError) as e:   # RuntimeError",
+     "    except RuntimeError as e:   # RuntimeError", ["test_r11_unresolvable_path_is_blind"]),
+    ("R11-super-journal-unchecked", '            _super_journal_check(first["-journal"], label)\n',
+     "            pass\n", ["test_r11_super_journal_is_blind_and_deletes_nothing"]),
+    ("R11-super-cold-journal-read", _SUPER_GUARD, _SUPER_GUARD.replace("journal[0] == 0 or ", ""),
+     ["test_r11_super_journal_in_a_journal_that_is_not_hot_is_read"]),
+    ("R11-super-zero-length-taken", _SUPER_LENGTH, "    if n > len(journal) - 16:\n",
+     ["test_r11_super_journal_bad_checksum_is_read"]),
+    ("R11-super-length-unbounded", _SUPER_LENGTH, "    if n == 0:\n",
+     ["test_r11_super_journal_bad_checksum_is_read"]),
+    ("R11-super-checksum-signed-only", _SUPER_SUM, "    if (ck - signed) & 0xFFFFFFFF:\n",
+     ["test_r11_super_journal_checksum_either_char_sign"]),
+    ("R11-super-checksum-unchecked", _SUPER_SUM, "    if False:\n",
+     ["test_r11_super_journal_bad_checksum_is_read"]),
+    ("R11-sentinel-not-written", _SENTINEL, "        pass\n",
+     ["_null_cell", "_null_first_cell", "_compress_"]),
+    ("R11-sentinel-result-ignored", _PROOF_RESULT, "    return None\n",
+     ["_fake_content_shadow_null", "external_fts5_table_named_rowid_null"]),
+    ("R11-fts4-target-without-column-name", _TARGET, '    target = b"c%d" % k\n',
+     ["stored_fts3_null_cell", "stored_fts4_null_first_cell", "fts3_compress_"]),
+    ("R11-shadow-column-shifted", _TARGET, '    target = b"c%d" % (k + 1) + (b"" if fts5 else col)\n',
+     ["stored_fts5_null_first_cell", "stored_fts4_null_first_cell"]),
+    # the rows of the proof matched by 'rowid' (the revision-11 draft): an FTS5 table NAMED rowid
+    # returns the same value for every row there, so two rows collapse into one
+    ("R11-stored-null-rows-keyed-by-rowid", _REREAD,
+     ('        still = any(v is None for v in dict(con.execute(f"SELECT rowid, {_qname(col)} '
+      'FROM main.{_qname(name)}")).values())\n'),
+     ["external_fts5_table_named_rowid_null"]),
+    ("R11-column-name-error-not-caught",
+     '            except UnicodeDecodeError:\n                unreadable.append((shown, "a table with a column name',
+     '            except KeyError:\n                unreadable.append((shown, "a table with a column name',
+     ["column_name_bytes"]),
+]
+
+_SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11}
 # a generated decoder mutant that is the same text change as a named one above (R9-items-decoded-
 # with-replace, RE4, RD7-PORTED, RE8-PORTED) is not run twice
 _DECODER = [m for m in _DECODER if (m[1], m[2]) not in _SEEN]
 
-MUTANTS = ([m for m in MUTANTS if m[0] not in _RETIRED_R10] + _PORTED_R10 + _REVIEW_R5 + _R10
-           + _DECODER)
+MUTANTS = ([m for m in ([m for m in MUTANTS if m[0] not in _RETIRED_R10] + _PORTED_R10 + _REVIEW_R5 + _R10)
+            if m[0] not in _RETIRED_R11]
+           + _PORTED_R11 + _REVIEW_R6 + _R11 + _DECODER)
 
 
 def apply_all(tool: str, sandbox: str) -> None:

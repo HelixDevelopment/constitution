@@ -31,12 +31,13 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
     blobs at the tip), never from the original (see READ SIDE EFFECTS). The tables come from
     sqlite's catalogue (PRAGMA table_list), never from CREATE text: every ordinary and shadow
     table, sqlite_schema included, is read (TEXT and BLOB values as bytes); a virtual table is
-    read only when its text is PROVEN readable (a full-text table whose integrity check passes and
-    whose text is stored in <name>_content or scans back with no NULL), otherwise it is CANNOT
-    READ: contentless or broken full-text tables, rtree, fts5vocab, a module this sqlite lacks,
-    and an external-content table with a real NULL cell (fail closed). items.atm_id is matched on
-    its bytes; title and created_at are decoded with surrogateescape (lossless). A table whose
-    NAME is not UTF-8 is CANNOT READ; CREATE text that is not UTF-8 is read like any other bytes.
+    read through the table itself, and only when its text is PROVEN readable (a full-text table
+    whose integrity check passes and whose every NULL is proven stored in its shadow table; a
+    table's name proves nothing), otherwise it is CANNOT READ: contentless or broken full-text
+    tables, rtree, fts5vocab, a module this sqlite lacks, and an external-content table with a
+    real NULL cell (fail closed). items.atm_id is matched on its bytes; title and created_at are
+    decoded with surrogateescape (lossless). A table whose NAME, or one of whose column names, is
+    not UTF-8 is CANNOT READ; CREATE text that is not UTF-8 is read like any other bytes.
   - commit objects (message AND headers, read raw through git cat-file --batch, so no byte of a
     message ends a record early) of every commit reachable from a tip.
   - EVERY blob of every tip tree and every tip that names a blob, whatever its bytes (each
@@ -87,13 +88,17 @@ ID DOMAIN  Ids are numbers 1 .. 2^63-1 (the engine's nextID uses int64). Every d
   id above the bound is ever printed or reserved.
 
 READ SIDE EFFECTS  No database copy is ever opened by sqlite where it lies (revision 10). Its
-  file, -wal and -journal are read as plain files (opened for reading), each twice until both
+  path is resolved (a symbolic link is followed to its target, where sqlite keeps -wal and
+  -journal); its file, -wal and -journal are read as plain files (opened for reading, without
+  waiting, regular files only, at most MemAvailable // 16 bytes each), each twice until both
   reads agree (BLIND after 5 tries while a writer keeps changing it), and copied into a private
   temporary directory; sqlite opens that snapshot, so a row that is only in the -wal is read, a
   hot journal is rolled back in the snapshot, and nothing next to the original changes: not the
   file, not -wal, not -journal, not -shm (an open of the original, even read-only, rewrote its
   -shm: measured 2026-12-15, sqlite 3.46.1), no file is created. -shm is never copied (it is
-  rebuilt from -wal). Every git call runs with GIT_NO_LAZY_FETCH=1: in a partial clone a missing
+  rebuilt from -wal). A -journal that names a super-journal is BLIND: playing it back would
+  depend on, and could delete, a file outside the snapshot (revision 11; measured on revision 10:
+  it was deleted). Every git call runs with GIT_NO_LAZY_FETCH=1: in a partial clone a missing
   object is BLIND, never fetched. Titles are compared with ASCII whitespace folded only.
 
 RESERVATION
@@ -119,7 +124,10 @@ EXIT  0 ok (next/reserve printed an id; check: the id is free; audit: no collisi
         ref exists; audit: collisions)
       2 cannot determine (not a git repository, a git command failed, a missing object in a
         partial clone, a database copy that cannot be read or has no items.atm_id column, a
-        database path that is a symbolic link or cannot be examined, an id above 2^63-1 in a
+        database path that is a dangling symbolic link or cannot be examined or resolved (a link
+        to a file is read at its target, as sqlite reads it), a part of a copy (file, -wal,
+        -journal) that is not a regular file or is larger than MemAvailable // 16, a -journal
+        that names a super-journal, a symbolic link stored in a git tree, an id above 2^63-1 in a
         database or reservation, no free id left in the domain, reserve lost MAX_RACE_RETRIES
         reservation races in total, a worktree that cannot be told member or not, a container
         that cannot be expanded, an internal error; check with nothing found while a source was
@@ -166,6 +174,7 @@ _ID_MAX_DIGITS = str(ID_MAX)
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 MAX_EXPANDED = None                # None: the per-blob byte budget is memory_budget(); a number replaces it (tests)
 MEMORY_DIVISOR = 16                # budget = MemAvailable // 16 (guide, "Memory"): peak is about blob + 4 x budget
+COPY_LIMIT = None                  # None: the largest database-copy part read is copy_limit(); a number replaces it (tests)
 MAX_DEPTH = 3                      # containers inside containers (a .docx in a .zip in a .gz)
 _MEMINFO = "/proc/meminfo"
 BUDGET_ENV = "ID_ALLOCATOR_MEMORY_BUDGET"   # bytes; can only LOWER the per-blob budget
@@ -325,14 +334,66 @@ SNAPSHOT_TRIES = 5
 
 
 def _read_part(path: str, label: str) -> bytes | None:
-    """The bytes of one part of a copy, or None when it does not exist. Opened for reading only."""
+    """The bytes of one part of a copy, or None when it does not exist. Opened for reading only,
+    without waiting (O_NONBLOCK: a FIFO never blocks the open), and read only when the opened file
+    is a regular file and at most copy_limit() bytes (revision 11, review r6 F4): a FIFO, a device,
+    a directory or a larger part is BLIND, never read and never 'absent'. A symbolic link is
+    followed, as sqlite follows it."""
     try:
-        with open(path, "rb") as fh:
-            return fh.read()
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
     except (FileNotFoundError, NotADirectoryError):
         return None
     except OSError as e:
         raise Blind(f"database copy {label}: {os.path.basename(path)} cannot be read ({e.strerror})") from e
+    try:   # the type is checked on the opened file, before any read (a directory is not opened as a file)
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise Blind(f"database copy {label}: {os.path.basename(path)} is not a regular file")
+        limit = copy_limit()
+        with open(fd, "rb", closefd=False) as fh:
+            data = fh.read(limit + 1)
+    except OSError as e:
+        raise Blind(f"database copy {label}: {os.path.basename(path)} cannot be read ({e.strerror})") from e
+    finally:
+        os.close(fd)
+    if len(data) > limit:
+        raise Blind(f"database copy {label}: {os.path.basename(path)} is larger than {limit} bytes "
+                    "(MemAvailable // MEMORY_DIVISOR): it is not read")
+    return data
+
+
+# the last 8 bytes of a rollback journal that names a super-journal (sqlite's aJournalMagic)
+_JOURNAL_MAGIC = bytes.fromhex("d9d505f920a163d7")
+
+
+def _super_journal_check(journal: bytes | None, label: str) -> None:
+    """BLIND when the rollback journal of a copy names a super-journal (revision 11, review r6
+    note). sqlite writes one for a commit that spans several databases: the journal ends with
+    the super-journal's name, its length (4 bytes), a checksum (4 bytes) and _JOURNAL_MAGIC.
+    When it plays such a journal back it first asks whether that file EXISTS (no: the commit
+    finished, no roll back), and after a roll back it DELETES the file when no journal named in
+    it still names it (measured on revision 10: the tool deleted it). Both depend on, or change,
+    a file outside the snapshot, so the copy is not read. The record is read the way sqlite reads
+    it (from the end of the journal; a length of 0 or larger than the journal, or a checksum that
+    matches neither a signed nor an unsigned sum of the name's bytes, means no record: sqlite
+    sums C 'char', signed on x86-64, unsigned on arm64). A journal whose first byte is 0 is not
+    hot: sqlite never plays it back and never reads the record (journal_mode=PERSIST leaves one).
+    Any other record is BLIND, also one sqlite would ignore (a name longer than its VFS allows):
+    fail closed."""
+    if journal is None or len(journal) < 16 or journal[0] == 0 or journal[-8:] != _JOURNAL_MAGIC:
+        return
+    n = int.from_bytes(journal[-16:-12], "big")
+    ck = int.from_bytes(journal[-12:-8], "big")
+    if n == 0 or n > len(journal) - 16:
+        return
+    name = journal[-16 - n:-16]
+    unsigned = sum(name)
+    signed = unsigned - 256 * sum(1 for c in name if c >= 128)
+    if (ck - signed) & 0xFFFFFFFF and (ck - unsigned) & 0xFFFFFFFF:
+        return
+    raise Blind(f"database copy {label}: its -journal names a super-journal (an interrupted commit "
+                "that spans several databases): whether it committed depends on a file outside the "
+                "copy, and rolling it back could delete that file; finish the transaction with "
+                "sqlite3, then run again")
 
 
 def snapshot(path: str, label: str, dest: str) -> None:
@@ -341,12 +402,15 @@ def snapshot(path: str, label: str, dest: str) -> None:
     original: opening it, even read-only, rewrites its -shm (measured, sqlite 3.46.1) and a
     read-only open cannot roll back a hot journal. The snapshot is consistent: every part is read
     twice and the two reads must agree (a writer between them: try again, BLIND after
-    SNAPSHOT_TRIES)."""
+    SNAPSHOT_TRIES). `path` is the resolved path of the file (read_db): the parts are read next to
+    it, where sqlite keeps them. A journal that names a super-journal is BLIND before anything is
+    written (_super_journal_check)."""
     for _ in range(SNAPSHOT_TRIES):
         first = {sfx: _read_part(path + sfx, label) for sfx in COPY_PARTS}
         if first[""] is None:
             raise Blind(f"database copy {label} disappeared while it was read")
         if all(_read_part(path + sfx, label) == data for sfx, data in first.items()):
+            _super_journal_check(first["-journal"], label)
             for sfx, data in first.items():
                 if data is not None:
                     with open(os.path.join(dest, "copy.db" + sfx), "wb") as fh:
@@ -370,22 +434,55 @@ def _ids_in_rows(rows, rx, table: str) -> list[tuple[bytes, str]]:
     return found
 
 
+def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5: bool) -> str | None:
+    """None when every NULL that column k (`col`) of the full-text table `name` returns is PROVEN
+    to be a NULL stored in its shadow table <name>_content, else the CANNOT READ reason (revision
+    11, review r6 F1). Proven, never assumed from a table's name or type (sqlite lists ANY table
+    called <name>_content as 'shadow', also an ordinary one): in the private snapshot every NULL
+    shadow cell of that column (c<k> for FTS5, c<k><column name> for FTS3/4) is set to the text
+    '00' and the column is read again through the table; it must then return no NULL at all.
+    Only a table that reads its text from that cell does. A contentless table (its text only in
+    the index), an external content table and a table beside an ordinary table that only carries
+    the shadow name keep returning NULL: CANNOT READ. No rowid is used to match the rows (an FTS5
+    table NAMED rowid returns its hidden table-name column for 'rowid', measured: the same value
+    for every row). Rolled back."""
+    reason = ("a full-text table that returns NULL text for an indexed row and does not read it from "
+              "a shadow table (contentless, or external content): its text is not stored")
+    shadow = _qname(name + b"_content")
+    target = b"c%d" % k + (b"" if fts5 else col)
+    try:
+        if target not in {r[1] for r in con.execute(f"PRAGMA main.table_xinfo({shadow})")}:
+            return reason
+        t = _qname(target)
+        con.execute(f"UPDATE main.{shadow} SET {t} = '00' WHERE {t} IS NULL")
+        still = any(r[0] is None for r in con.execute(f"SELECT {_qname(col)} FROM main.{_qname(name)}"))
+    except sqlite3.Error:   # names are UTF-8 here: the scan of the same columns decoded them
+        return reason
+    finally:
+        con.rollback()
+    return reason if still else None
+
+
 def virtual_table_rows(con: sqlite3.Connection, name: bytes):
-    """Prove that the text of a virtual table can be read (revision 10, review r5 F1: fail closed;
-    the revision-9 test of the CREATE text missed spellings of an empty content option). Returns
-    (rows, None) with the rows to read for ids ([] when its text is read through its shadow table
-    <name>_content), or (None, reason) for CANNOT READ. Nothing is read from the CREATE text:
+    """Prove that the text of a virtual table can be read and read it (revision 10, review r5 F1;
+    revision 11, review r6 F1: always through the table itself). Returns (rows, None) with the
+    rows to read for ids, or (None, reason) for CANNOT READ. Nothing is read from the CREATE text,
+    and nothing is trusted from a table's NAME (an ordinary table may carry a shadow name):
       - its columns (PRAGMA table_xinfo) must be those of a full-text table: a hidden column
         'rank' (FTS5) or 'docid' (FTS3/4). Any other module (rtree, fts5vocab, a module this sqlite
         does not have) is CANNOT READ;
       - its integrity check must pass ('integrity-check', with rank 1 for FTS5): it compares the
         full-text index with the text the table reads back, so an external content table that is
-        missing, empty, stale or holds only some rows fails it;
-      - its text is stored: sqlite lists a shadow table <name>_content (read as an ordinary
-        table), or else a scan of the table returns every row with no NULL column (a contentless
-        table returns NULL or refuses to scan). An external content table with a real NULL cell is
-        therefore CANNOT READ too: fail closed, never 'free'.
-    Runs on the private snapshot only: the integrity check is an INSERT statement."""
+        missing, empty or holds only some rows fails it (a stale one fails it unless the old and
+        the new text give the same tokens: guide, 'Limits');
+      - every declared column is read through the table (so a compressed FTS4 text arrives
+        uncompressed); no rowid is read (measured, sqlite 3.46.1 and 3.53.1: an FTS5 table named
+        rowid returns its hidden table-name column for 'rowid', the same value for every row);
+      - a NULL it returns is read only when _stored_nulls proves it a stored NULL; otherwise
+        (contentless, contentless_unindexed for its indexed columns, external content with a
+        real NULL cell) the table is CANNOT READ: fail closed, never 'free'.
+    Runs on the private snapshot only: the integrity check is an INSERT statement and the proof
+    of a stored NULL an UPDATE, both rolled back."""
     q = _qname(name)
     try:
         info = con.execute(f"PRAGMA main.table_xinfo({q})").fetchall()
@@ -393,7 +490,8 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
         return None, f"a virtual table whose columns cannot be read ({e}): its text cannot be proven readable"
     hidden = {r[1] for r in info if r[6]}
     cols = [r[1] for r in info if not r[6]]
-    if b"rank" in hidden:
+    fts5 = b"rank" in hidden
+    if fts5:
         check = f"INSERT INTO {q}({q}, rank) VALUES ('integrity-check', 1)"
     elif b"docid" in hidden:
         check = f"INSERT INTO {q}({q}) VALUES ('integrity-check')"
@@ -405,17 +503,17 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
         return None, f"a full-text table whose index does not match the text it reads back ({e})"
     finally:
         con.rollback()
-    kinds = dict(con.execute("SELECT name, type FROM pragma_table_list WHERE schema = 'main'").fetchall())
-    if kinds.get(name + b"_content") == b"shadow":
-        return [], None
     try:
         rows = con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM {q}").fetchall()
     except sqlite3.Error as e:
         return None, f"a full-text table that keeps no text of its own and cannot be scanned ({e})"
     except UnicodeDecodeError:
         return None, "a full-text table with a column name that is not UTF-8 cannot be queried"
-    if any(v is None for row in rows for v in row):
-        return None, "a full-text table that returns NULL text for an indexed row (contentless): its text is not stored"
+    for k, col in enumerate(cols):
+        if any(row[k] is None for row in rows):
+            why = _stored_nulls(con, name, k, col, fts5)
+            if why:
+                return None, why
     return rows, None
 
 
@@ -441,7 +539,11 @@ def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes,
             unreadable.append((shown, "a table whose name is not UTF-8 cannot be queried"))
             continue
         if name in ordinary:
-            rows = con.execute(f"SELECT * FROM main.{q}")
+            try:   # Python decodes the column names of a result as UTF-8 (revision 11, review r6 F5)
+                rows = con.execute(f"SELECT * FROM main.{q}")
+            except UnicodeDecodeError:
+                unreadable.append((shown, "a table with a column name that is not UTF-8 cannot be queried"))
+                continue
         else:
             rows, why = virtual_table_rows(con, name)
             if why:
@@ -454,9 +556,17 @@ def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes,
 def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
     """Read one database copy through a private snapshot (revision 10): the original is never
     opened by sqlite, so it is never written (no -shm change, no checkpoint, no file created), a
-    row that is only in its -wal is read, and a hot journal is rolled back in the snapshot."""
+    row that is only in its -wal is read, and a hot journal is rolled back in the snapshot.
+    The path is resolved first (revision 11, review r6 F2): sqlite resolves a symbolic link to the
+    database and keeps the -wal and -journal next to the TARGET, so the snapshot reads them there;
+    a path that cannot be resolved is BLIND."""
+    try:
+        real = os.path.realpath(path, strict=True)
+    except (OSError, RuntimeError) as e:   # RuntimeError: a link loop on an older Python
+        raise Blind(f"database copy {label}: the path cannot be resolved "
+                    f"({getattr(e, 'strerror', None) or e})") from e
     with tempfile.TemporaryDirectory(prefix="idalloc-copy-") as tmp:
-        snapshot(path, label, tmp)
+        snapshot(real, label, tmp)
         try:
             con = sqlite3.connect(os.path.join(tmp, "copy.db"))
             try:
@@ -930,22 +1040,39 @@ def _hit(name: str) -> None:
     DECODER_HITS[name] = DECODER_HITS.get(name, 0) + 1
 
 
-def memory_budget() -> int:
-    """The per-blob byte budget: MemAvailable // MEMORY_DIVISOR, read fresh from /proc/meminfo
-    (no fixed number). MAX_EXPANDED (tests) replaces it; ID_ALLOCATOR_MEMORY_BUDGET can only
-    lower it. MemAvailable that cannot be read is BLIND (the budget cannot be bounded)."""
-    if MAX_EXPANDED is not None:
-        return MAX_EXPANDED
+def _mem_available_share(what: str) -> int:
+    """MemAvailable // MEMORY_DIVISOR in bytes, read fresh from /proc/meminfo (no fixed number).
+    MemAvailable that cannot be read is BLIND (`what` cannot be bounded)."""
     try:
         with open(_MEMINFO, "rb") as fh:
             text = fh.read()
     except OSError as e:
-        raise Blind(f"cannot read {_MEMINFO} to size the per-blob memory budget: {e}") from e
+        raise Blind(f"cannot read {_MEMINFO} to size {what}: {e}") from e
     m = re.search(rb"^MemAvailable:\s+([0-9]{1,15}) kB\s*$", text, re.M)
     if not m:
-        raise Blind(f"no MemAvailable line in {_MEMINFO}: the per-blob memory budget cannot be sized")
-    cap = int(m.group(1)) * 1024 // MEMORY_DIVISOR
+        raise Blind(f"no MemAvailable line in {_MEMINFO}: {what} cannot be sized")
+    return int(m.group(1)) * 1024 // MEMORY_DIVISOR
+
+
+def memory_budget() -> int:
+    """The per-blob byte budget: MemAvailable // MEMORY_DIVISOR. MAX_EXPANDED (tests) replaces it;
+    ID_ALLOCATOR_MEMORY_BUDGET can only lower it."""
+    if MAX_EXPANDED is not None:
+        return MAX_EXPANDED
+    cap = _mem_available_share("the per-blob memory budget")
     return min(cap, _BUDGET_LIMIT) if _BUDGET_LIMIT is not None else cap
+
+
+def copy_limit() -> int:
+    """The largest part of a database copy that is read (revision 11, review r6 F4):
+    MemAvailable // MEMORY_DIVISOR. COPY_LIMIT (tests) replaces it. ID_ALLOCATOR_MEMORY_BUDGET does
+    NOT lower it: that bounds what one git blob may expand to, and a database copy is never
+    expanded (a lower budget must not turn a readable copy BLIND). A snapshot holds at most four
+    parts at a time (three, plus the second read of one), so about 4 x this limit, besides what
+    sqlite uses for the copy."""
+    if COPY_LIMIT is not None:
+        return COPY_LIMIT
+    return _mem_available_share("the database-copy read limit")
 
 
 class Budget:

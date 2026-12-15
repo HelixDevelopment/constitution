@@ -11,8 +11,9 @@
 # in id_allocator_mutants.py), RB15/RB22/RB32 (review of revision 6) and R7-* (its follow-ups),
 # RC1-RC10 (review of revision 7, verbatim) and R8-* (revision 8, the structural round),
 # RD1-RD4/RD6-RD9 (review of revision 8, verbatim), R9-* (revision 9), RE1-RE8 (review of
-# revision 9; RE1-RE3/RE7 ported) and R10-* / R10-decoder-* / *-PORTED (revision 10, the
-# structural replacement of the database read). A test name may be a
+# revision 9; RE1-RE3/RE7 ported), R10-* / R10-decoder-* / *-PORTED (revision 10, the
+# structural replacement of the database read), RW1/RW9 (review of revision 10, verbatim; RW2
+# equivalent, not run) and R11-* / *-PORTED11 (revision 11). A test name may be a
 # substring (unittest -k): it selects every generated cell whose name contains it.
 # For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
 # must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require

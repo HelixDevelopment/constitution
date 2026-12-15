@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 14
-**Last modified:** 2026-12-15T20:00:00Z
+**Revision:** 15
+**Last modified:** 2026-12-15T21:30:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**23 documents.**
+**24 documents.**
 
 | Document | What it holds |
 | --- | --- |
@@ -22,6 +22,7 @@ nothing here is invented (§11.4.6).
 | [Id allocator: structural round after review r2 of revision 7 (revision 8)](id_allocator_convergence_round8.md) | Review r2 returned NO-GO; revision 8 proves the database read and the advisory decision with one case table each, adopts the reviewer mutants verbatim, reads TEXT as bytes and prints each pair once. |
 | [Id allocator: fix round after review r4 of revision 8 (revision 9)](id_allocator_convergence_round9.md) | Review r4 returned NO-GO; revision 9 generates the database-read contract as a cross product of copy sources and read rules, adopts eight reviewer mutants verbatim, keeps non-UTF-8 titles apart and reports a contentless FTS table as CANNOT READ. |
 | [Id allocator: structural replacement after review r5 of revision 9 (revision 10)](id_allocator_convergence_round10.md) | Review r5 returned NO-GO at the last round of the budget; revision 10 replaces the database read: a private snapshot read twice, tables listed from the catalogue, a virtual table read only when proven to be a full-text table with stored text, ASCII-only folding, and the reviewer's eight mutants adopted. |
+| [Id allocator: fix round after review r6 of revision 10 (revision 11)](id_allocator_convergence_round11.md) | Review r6 (round 1 of the new budget) returned NO-GO: revision 10 trusted a table's NAME (`<name>_content` listed as `shadow`) and named a contentless table's ids free; revision 11 reads every full-text table through the table, counts a NULL only when a rolled-back sentinel write proves it stored, reads a symlinked copy's parts at the target, opens parts without waiting, caps their size and makes a super-journal BLIND. |
 | [Id collisions CON-2021..CON-2026 and the stale "next free CON-2021" (UNFILED - owed)](id_collisions_con_2021_2026.md) | Six ids minted twice by two branches after the allocator was written, plus CON-047/381/624/652; to be linked, never renumbered, once the allocator lands. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
