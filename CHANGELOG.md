@@ -4,7 +4,7 @@
 
 - **Defect (§11.4.302, found by the QA-catalogue review as S1):** `run_full_suite.py` writes `identity: head=<first 12 hex>` (`head_s[:12]`), while `--record-retest-evidence` compared that value for equality with the 40-character `git rev-parse HEAD`, so every genuine log was refused and the §11.4.40 retest could not be recorded. The earlier test fed a 40-character id, so it never exercised the real format.
 - **Fix:** the printed head is accepted only as a lowercase-hex PREFIX of the full HEAD of at least 12 characters (the printed length); a shorter, longer-than-HEAD, uppercase, empty, suffix-only or differing value is refused, and HEAD itself must be a full hex id.
-- **Evidence:** section P of `tests/release/test_release_all.sh` (format-faithful log lines; RED observed before the fix) plus reviewer-style mutants of the comparison.
+- **Evidence:** section P of `tests/release/test_release_all.sh` (format-faithful log lines; RED observed before the fix) plus seven mutants of the comparison, each killed by a named case, and a comment-only control engine that must pass (so a kill cannot come from the harness: the mutant engine is committed into the fixture before it runs, since a dirty tree is refused for an unrelated reason). A separate over-length test was removed as redundant: a value longer than HEAD is never a prefix of it.
 
 #### Sensitive data lives only in a PRIVATE nested git submodule — 2026-11-30 (not a release): §11.4.303
 

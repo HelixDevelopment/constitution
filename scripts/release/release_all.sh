@@ -502,7 +502,8 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     if [ "${#log_head}" -lt "$RETEST_HEAD_MIN_LEN" ]; then
         die 1 "--record-retest-evidence: the log records head=$log_head (${#log_head} characters); at least $RETEST_HEAD_MIN_LEN are required to tie it to a commit, and a shorter abbreviation is ambiguous"
     fi
-    if [ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]; then
+    # A value longer than HEAD can never be a prefix of it, so this one test also refuses over-long values.
+    if [ "${now_head#"$log_head"}" = "$now_head" ]; then
         die 1 "--record-retest-evidence: the log ran against $log_head but HEAD is $now_head — recording it would assert a retest of code that was not retested"
     fi
     if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null)" ]; then

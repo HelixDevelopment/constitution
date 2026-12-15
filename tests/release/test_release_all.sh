@@ -1068,6 +1068,10 @@ p_flip() { # flip the last hex digit of $1 to a different one
 p_battery() {
     local src="$1" fx="$W/pfx_$RANDOM" h12 h40 h11 h7 wrong out rc bad_list=""
     mkfix "$fx" helixconstitution-v73.9; cp "$src" "$fx/scripts/release/release_all.sh"
+    # A mutant engine differs from the committed one: commit it, or the clean-tree refusal (not the head
+    # comparison) would reject every case and kill every mutant for the wrong reason (§1.1 decoration).
+    ( cd "$fx" && { git diff --quiet || git commit -qam "engine under test"; } )
+    [ -z "$(cd "$fx" && git status --porcelain)" ] || { printf '|fixture-not-clean'; return; }
     h40="$(cd "$fx" && git rev-parse HEAD)"; h12="${h40:0:12}"; h11="${h40:0:11}"; h7="${h40:0:7}"
     # p_try NAME EXPECTED_RC HEADVALUE
     p_try() {
@@ -1112,13 +1116,22 @@ PYEOF
     res="$(p_battery "$mut")"
     if [ -n "$res" ]; then ok "CON-2022 mutant $name is killed ($res)"; else bad "CON-2022 mutant $name SURVIVED the battery"; fi
 }
+# Control needle (§11.4.273): an engine that differs from the committed one ONLY by a comment goes through the
+# same commit-and-run path as a mutant and must report NO violation; otherwise every "kill" below could be the
+# harness itself (a dirty tree, a failed commit) and not the mutation.
+cp "$SRC" "$W/pm_control.sh"; printf '\n# control-needle comment\n' >>"$W/pm_control.sh"
+pc="$(p_battery "$W/pm_control.sh")"
+if [ -z "$pc" ]; then ok "CON-2022 control: a comment-only engine change passes the battery (kills are real)"
+else bad "CON-2022 control: a comment-only engine change was flagged ($pc) — the mutant kills prove nothing"; fi
 p_mutant min-len-off-by-one-low 'RETEST_HEAD_MIN_LEN=12' 'RETEST_HEAD_MIN_LEN=11'
 p_mutant min-len-off-by-one-high 'RETEST_HEAD_MIN_LEN=12' 'RETEST_HEAD_MIN_LEN=13'
 p_mutant suffix-instead-of-prefix '"${now_head#"$log_head"}" = "$now_head"' '"${now_head%"$log_head"}" = "$now_head"'
-p_mutant equality-restored '[ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]' '[ "$log_head" != "$now_head" ]'
+p_mutant equality-restored '[ "${now_head#"$log_head"}" = "$now_head" ]' '[ "$log_head" != "$now_head" ]'
 p_mutant length-floor-removed 'if [ "${#log_head}" -lt "$RETEST_HEAD_MIN_LEN" ]; then' 'if false; then'
-p_mutant compare-only-first-11 '[ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]' '[ "${now_head:0:11}" != "${log_head:0:11}" ]'
-p_mutant longer-than-head-allowed '[ "${#log_head}" -gt "${#now_head}" ] || [ "${now_head#"$log_head"}" = "$now_head" ]' '[ "${now_head#"$log_head"}" = "$now_head" ]'
+p_mutant compare-only-first-11 '[ "${now_head#"$log_head"}" = "$now_head" ]' '[ "${now_head:0:11}" != "${log_head:0:11}" ]'
+p_mutant old-truncating-capture 's/.*identity: head=\([0-9a-f]*\)\([^0-9a-f].*\)\{0,1\}$/\1/p' 's/.*identity: head=\([0-9a-f]\{7,40\}\).*/\1/p'
+# (a 'longer-than-HEAD allowed' mutant is not listed: a value longer than HEAD is never a prefix of it, so
+# relaxing a separate length test was an equivalent mutant; the separate test was removed as redundant.)
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
