@@ -122,6 +122,12 @@ def run(cmd, cwd, timeout):
             )
         except FileNotFoundError:
             return -2, b"", f"missing binary: {cmd[0]}".encode(), time.time() - t0
+        # Read the group id NOW, while the child is unreaped (a zombie still has its pgid and its pid
+        # cannot be reused). Read after wait(), the child is gone, getpgid raises and a grandchild left in
+        # the group is never killed (review r2 of vehicle/gates-main F11).
+        pgid = None
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            pgid = os.getpgid(p.pid)
         try:
             rc = p.wait(timeout=timeout)
             timed_out = False
@@ -131,9 +137,6 @@ def run(cmd, cwd, timeout):
         # Reap the whole group: a surviving grandchild holds the pipes.
         # §11.4.263: never signal pgid <= 1 (killpg(1, sig) == kill(-1, sig)),
         # and never our own group.
-        pgid = None
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            pgid = os.getpgid(p.pid)
         if isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp():
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(pgid, 9)
