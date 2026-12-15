@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 99 |
+| Revision | 100 |
 | Created | 2026-05-14 |
-| Last modified | 2026-11-16T20:00:00Z |
+| Last modified | 2026-12-15T23:45:00Z |
 | Status | active |
 | Status summary | Merge 2026-10-27: upstream v72 merged on top of v71; the optimistic-done anchor landed under the next free number (v72 owns 287-289). Older entries of this cell (verbatim, none dropped) are kept on demand in docs/amendment-log/status-summary-claude.md; per §11.4.61(A) this cell is a one-line current-state hook, so record each new amendment in CHANGELOG.md and, when this cell grows, rotate it with scripts/amendment_log/status_summary_archive.py. |
 | Issues | none |
