@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-15 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -291,17 +291,36 @@ cut the path and made sqlite create a file named `wt` read-write). The read is N
 file-leaving-free: opening a database that is in WAL mode (this repository's is) can leave `-wal`
 and `-shm` files next to it, including in another worktree (measured by the round-2 reviewer,
 sqlite 3.46.1). `immutable=1` is deliberately not used, because it would hide rows that are still
-only in the WAL file of a live writer.
+only in the WAL file of a live writer. Measured by the independent reviewer of revision 8 (review
+r4, 2026-12-15): `check` changed an EXISTING `-shm` file of a WAL fixture while the database file
+and its `-wal` file stayed byte-identical; and a cleanly closed WAL database (no `-wal` or `-shm`
+file) passed with `--db` was left with a new 0-byte `-wal` file and a 32768-byte `-shm` file.
 
-The database-read contract is one case table, `DB_READ_CONTRACT` in the test file (DB01 to DB12),
-one test per row: a missing copy is not created; a row that is only in the `-wal` file of a copy
-is read; the database file and its `-wal` file are byte-identical after `check`, `next` and
-`audit` (a `-shm` file is not checked and can be created or changed); every ordinary table is
-read, `items` included, and every id in one value, not only the first; FTS5 content is read
-through its shadow table (`<name>_content`) and the virtual table itself is skipped, also when its
-module is not in this sqlite; a committed copy gets the same read. Every TEXT value is read as
-bytes (review r2 G4): a cell that is not UTF-8 is matched on its bytes, and an `items` title that
-is not UTF-8 is decoded with replacement characters, so neither makes the run BLIND.
+The database-read contract is `DB_READ_CONTRACT` in the test file. Its file-level rows (DB01 to
+DB03): a missing copy is not created; a row that is only in the `-wal` file of a copy is read; the
+database file and its `-wal` file are byte-identical after `check`, `next` and `audit` (a `-shm`
+file is not checked and can be created or changed, see above). Its read rules (revision 9, review
+r4 F1) are a GENERATED cross product: every rule of `DB_READ_RULES` on every copy source of
+`DB_COPY_SOURCES` (the working-tree copy of this worktree, the working-tree copy of a sibling
+member worktree, a `--db` copy, a copy committed on a tip read with `--no-tree-scan`), one
+generated test per cell and a meta-test that fails when a cell has no test. The rules: an id in a
+column of `items` other than `atm_id`; an id in an ordinary table other than `items` (TEXT, BLOB,
+a quoted name); an ordinary table whose name ends like a shadow table; every id in one value;
+FTS5 content read through its shadow table (`<name>_content`), the virtual table itself skipped;
+a virtual table whose module is not in this sqlite skipped, not BLIND; a TEXT cell that is not
+UTF-8 in another table; an ordinary table whose CREATE text contains the word `VIRTUAL` (only a
+CREATE text that STARTS with `CREATE VIRTUAL` is a virtual table); an id after more than 4 KB of
+text (TEXT and BLOB); a contentless FTS5 table, which is CANNOT READ; and one row per column of
+`items` holding bytes that are not UTF-8 (`atm_id`, `title`, `created_at`, `current_location`).
+
+TEXT and BLOB values of the ordinary tables are read as bytes (review r2 G4) and matched on their
+bytes; a cell that is not UTF-8 never makes the run BLIND. The `atm_id`, `title` and `created_at`
+of `items` are decoded with `surrogateescape` (revision 9, review r4 S1): a byte that is not UTF-8
+is kept as a lone surrogate, so the decode is lossless and two titles that differ only in such a
+byte stay two titles (with replacement characters, revision 8 merged `b"abc \xff"` and
+`b"abc \xfe"`). In JSON such a byte is printed as a `\udcXX` escape. The table NAMES are not read
+as bytes: a table whose name is not UTF-8 makes `check` and `next` BLIND (exit 2; measured by the
+reviewer of revision 8, review r4 S2). That fails closed; it is not handled.
 
 Every git command runs with `GIT_NO_LAZY_FETCH=1` (git 2.44 or later): in a partial clone an object
 that is not present is BLIND, never fetched from the promisor remote. A database row whose
@@ -364,7 +383,10 @@ or has another prefix is counted in `sources.database_rows_without_id`.
   reported as "no behaviour change" but do change it (RC6: BLIND on a virtual table whose module
   is missing, DB09; RC10: a false advisory when whitespace differs on both sides, ADV06). R8-*
   are the author's mutants of revision 8 (bytes read, pairs once, the notes field, full titles,
-  distinct and widened views).
+  distinct and widened views). The reviewer mutants RD1, RD2, RD3, RD4, RD6, RD7, RD8 and RD9 of
+  the review of revision 8 are adopted VERBATIM, each killed by a generated cell of
+  `Round9DbReadTest` or a test of `Round9Test` (RD5, `nolock=1`, was not part of the request and is
+  not adopted); R9-* are the author's mutants of revision 9 (contentless FTS, lossless decode).
   `--full` runs the WHOLE suite against every mutant instead of its named tests.
 - `scripts/workable-items/tests/id_allocator_rz_verbatim.py`: applies the review-round-5 reviewer
   mutants VERBATIM to revision 5 (`git show 25a3ad53`) and runs the revision-6 tests against each;
@@ -382,8 +404,15 @@ or has another prefix is counted in `sources.database_rows_without_id`.
 Every database copy is read through every ordinary table, not only `items`: an id in any text
 or blob value (`item_history`, `obsolete_details`, `test_diary`, `parent_atm_id`, any other table)
 blocks its number, labelled `database-text:<copy>:<table>` (review of revision 6, F4: an id left
-only in `item_history` of a working-tree copy was issued again). Virtual tables are skipped; their
-content is in their shadow tables, which are read.
+only in `item_history` of a working-tree copy was issued again). Virtual tables are skipped. Where
+a virtual table keeps its text in an ordinary shadow table (FTS5 `<name>_content`, FTS4
+`<name>_content`) or in an external content table (FTS5 `content='t'`), that table is read. A
+CONTENTLESS FTS table (FTS5 `content=''`, FTS4 `content=""`) keeps no text at all, only its
+full-text index: revision 9 reports it as CANNOT READ (`CANNOT READ: database:<copy>:<table>`;
+exit 2 for `next` and `reserve`, UNKNOWN for a free `check`), because an id written into it cannot
+be read back (review r4 D2: revision 8 skipped it and reported its id free). A virtual table of
+any other module whose text is in no ordinary table is skipped and not reported (no such table is
+known in this repository's database, which has no virtual tables).
 
 Shapes still NOT read (an id that lives only there can be issued again):
 
@@ -426,12 +455,15 @@ Shapes still NOT read (an id that lives only there can be issued again):
 - an id inside a database cell in an encoded form (base64, zlib, any compressed or escaped
   value): values read through sqlite (every working-tree copy, every `--db` copy and every
   committed copy) are matched on their raw bytes only, without the content views above (review r2
-  G5). For a committed copy the tree scan also reads the database blob with the content views,
-  but whether that finds such an id is UNCONFIRMED (not tested).
-
-Two different `items` titles that are not UTF-8 can decode to the same text (each undecodable
-byte becomes U+FFFD), and `audit` then treats them as one item (UNCONFIRMED whether any such pair
-exists; not measured).
+  G5). For a committed copy the tree scan also reads the database blob with the content views:
+  the reviewer of revision 8 measured (review r4 D1, one small fixture) that a base64 id in a TEXT
+  cell and a zlib-compressed id in a BLOB were reported USED by the tree scan, and with
+  `--no-tree-scan` the answer was UNKNOWN (exit 2: fails closed). An encoded id that sqlite stores
+  across overflow pages of a large database (so its bytes are not contiguous in the blob) is
+  UNCONFIRMED (not measured). A working-tree or `--db` copy gets no tree scan, so such an id there
+  is not read;
+- the text of a virtual table that is neither in an ordinary shadow table nor contentless FTS
+  (above).
 
 Not ids (by the id grammar `<PREFIX>-<ASCII digits>`, the engine's): fullwidth or other Unicode
 digits, and a lowercase prefix (`con-7`).
@@ -479,6 +511,8 @@ The review convergence records are
 [`docs/findings/id_allocator_convergence_round5.md`](../findings/id_allocator_convergence_round5.md)
 (revision 5),
 [`docs/findings/id_allocator_convergence_round6.md`](../findings/id_allocator_convergence_round6.md)
-(revision 6) and
+(revision 6),
 [`docs/findings/id_allocator_convergence_round8.md`](../findings/id_allocator_convergence_round8.md)
-(revision 8, the answer to the review of revision 7).
+(revision 8, the answer to the review of revision 7) and
+[`docs/findings/id_allocator_convergence_round9.md`](../findings/id_allocator_convergence_round9.md)
+(revision 9, the answer to the review of revision 8).

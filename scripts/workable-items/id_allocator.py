@@ -26,7 +26,10 @@ TIPS  every ref (git for-each-ref: branches, remote-tracking refs, tags, notes; 
 SOURCES (no row is written; see READ SIDE EFFECTS)
   - database copies: the database path (default docs/workable_items.db) in the tree of every tip
     that names a commit or a tree (a tag may name a tree); plus the working-tree copy of this
-    worktree and of every MEMBER worktree; plus every --db given (explicit, by design).
+    worktree and of every MEMBER worktree; plus every --db given (explicit, by design). Every
+    ordinary table of a copy is read (TEXT and BLOB values as bytes); items.atm_id, title and
+    created_at are decoded with surrogateescape (lossless). A table whose NAME is not UTF-8 makes
+    the read BLIND (not handled; it fails closed).
   - commit objects (message AND headers, read raw through git cat-file --batch, so no byte of a
     message ends a record early) of every commit reachable from a tip.
   - EVERY blob of every tip tree and every tip that names a blob, whatever its bytes (each
@@ -65,7 +68,8 @@ MEMBERSHIP (three outcomes for every OTHER registered worktree; see member_workt
                does not list (unreadable or removed gitdir file). `next` and `reserve` are BLIND
                (exit 2); `check` and `audit` give a found result (exit 1) and otherwise UNKNOWN
                (exit 2). Never "free". CANNOT READ (a container whose content cannot be
-               expanded) has the same three answers.
+               expanded, or a contentless FTS table of a database copy, which keeps no text) has
+               the same three answers.
 
 ID DOMAIN  Ids are numbers 1 .. 2^63-1 (the engine's nextID uses int64). Every digit run is bounded
   by parse_digits BEFORE int() (leading zeros dropped, more than 19 significant digits is above
@@ -299,11 +303,28 @@ def ro_uri(path: str) -> str:
 
 
 def _text(v) -> str | None:
+    """A cell of items as text. Bytes that are not UTF-8 are kept as lone surrogates
+    (surrogateescape, revision 9, review r4 S1): the decode is lossless, so two titles that differ
+    only in such a byte stay different (with "replace" b"abc \\xff" and b"abc \\xfe" both became
+    "abc \\ufffd" and audit merged them)."""
     if v is None or isinstance(v, str):
         return v
     if isinstance(v, bytes):
-        return v.decode("utf-8", "replace")
+        return v.decode("utf-8", "surrogateescape")
     return str(v)
+
+
+# a contentless FTS table (FTS4 content="", FTS5 content=''): sqlite keeps only its full-text
+# index, not its text, so an id written into it cannot be read back (review r4 D2)
+_CONTENTLESS = re.compile(r"(?is)^\s*CREATE\s+VIRTUAL\s+TABLE\b.*?\bUSING\s+fts[345]\s*\(.*"
+                          r"\bcontent\s*=\s*(?:''|\"\")")
+
+
+def contentless_tables(con: sqlite3.Connection) -> list[str]:
+    """Names of the contentless FTS tables of a copy: CANNOT READ, never read as 'no id here'."""
+    con.text_factory = str
+    return [show(name) for name, sql in con.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")
+            if _CONTENTLESS.search(sql or "")]
 
 
 def other_table_ids(con: sqlite3.Connection, prefix: str) -> list[tuple[bytes, str]]:
@@ -312,7 +333,8 @@ def other_table_ids(con: sqlite3.Connection, prefix: str) -> list[tuple[bytes, s
     `items.atm_id` still blocks its number (review F4). A working-tree copy is not covered by the
     raw-bytes scan of committed blobs. Virtual tables are skipped: their content is in their shadow
     tables (an FTS5 table x: x_content), which are ordinary tables and read here; a virtual table
-    whose module this sqlite does not have would make the read fail. Values are read as BYTES
+    whose module this sqlite does not have would make the read fail. A CONTENTLESS FTS table keeps
+    no text at all: read_db reports it CANNOT READ (contentless_tables). Values are read as BYTES
     (review r2 G4): a TEXT cell that is not UTF-8 is matched on its bytes, never a decode error that
     makes the whole run BLIND. Ids are matched on the raw bytes only (no base64 or zlib view)."""
     rx = id_regex(prefix)
@@ -342,12 +364,17 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
             con.text_factory = bytes   # a title that is not UTF-8 is decoded by _text(), never BLIND (r2 G4)
             rows = con.execute(f"SELECT {sel} FROM items").fetchall()
             other = other_table_ids(con, prefix)
+            blank = contentless_tables(con)
         finally:
             con.close()
     except sqlite3.Error as e:
         raise Blind(f"database copy {label} cannot be read: {e}") from e
     for digits, table in other:
         scan.note_mention(digits, f"database-text:{label}:{table}")
+    for table in blank:
+        scan.unreadable.append({"path": f"database:{label}:{table}", "reason": "a contentless FTS "
+                                "table: sqlite keeps only its full-text index, not its text, so an "
+                                "id written into it cannot be read"})
     want = prefix + "-"
     not_ids = 0
     for atm_id, title, created in rows:

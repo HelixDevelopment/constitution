@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-15 |
 | Last modified | 2026-12-15 |
-| Status | active (PROVISIONAL: revision 8 is not yet independently reviewed) |
+| Status | superseded: the independent review of revision 8 (round 4 of the budget) returned NO-GO; revision 9 answers it ([`id_allocator_convergence_round9.md`](id_allocator_convergence_round9.md)) |
 | Tool | `scripts/workable-items/id_allocator.py` (revision 8) |
 | Review budget | fresh budget of 5 rounds that began with revision 6 ([`id_allocator_convergence_round6.md`](id_allocator_convergence_round6.md)): round 1 (revision 6) GO-with-follow-ups, round 2 (revision 7) NO-GO, this is round 3, made structural under §11.4.276(E) by a fresh fixer |
 | Roadmap item | CON-2001 |
@@ -114,13 +114,26 @@ whole suite) was not run in this round; it is owed (below).
 
 ## Owed and UNCONFIRMED
 
-- Independent review of revision 8 (round 4 of the budget); revision 8 is PROVISIONAL.
-- The full-mode mutation run (the whole suite against every mutant).
-- `-shm` files are not checked by DB03; whether a run changes an existing `-shm` was not measured.
-- Two different non-UTF-8 titles can decode to the same text and be merged by `audit`
-  (UNCONFIRMED whether any such pair exists).
-- Whether the tree scan's content views find an encoded id inside a committed database blob is
-  UNCONFIRMED (not tested); values read through sqlite are matched on raw bytes only.
+Revision 2 of this record (2026-12-15) adds what the independent review of revision 8 (review
+r4, NO-GO) measured; it is the reviewer's measurement, quoted, not re-run by the author:
+
+- The independent review of revision 8 is done: NO-GO (F1 to F4, S1, S2, D1, D2). Revision 9
+  answers it ([`id_allocator_convergence_round9.md`](id_allocator_convergence_round9.md)).
+- The full-mode mutation run (the whole suite against every mutant) is still owed.
+- `-shm` (D1, measured by the reviewer): `check` changed an EXISTING `-shm` file of a WAL fixture
+  while the database file and its `-wal` file stayed byte-identical; a cleanly closed WAL database
+  passed with `--db` was left with a new 0-byte `-wal` file and a 32768-byte `-shm` file. DB03 does
+  not check `-shm` files; the guide says such files can be created or changed.
+- Two different non-UTF-8 titles DO merge (S1, measured by the reviewer): `b"abc \xff"` and
+  `b"abc \xfe"` both decoded to `"abc \ufffd"` and `audit` treated them as one item (revision 7
+  was BLIND, exit 2, on them). Revision 9 decodes with `surrogateescape`.
+- Encoded ids in a committed database blob (D1, measured by the reviewer on one small fixture): a
+  base64 id in a TEXT cell and a zlib-compressed id in a BLOB were reported USED by the tree scan;
+  with `--no-tree-scan` the answer was UNKNOWN (exit 2, fails closed). An id split across overflow
+  pages of a large database remains UNCONFIRMED.
+- The guide's statement that virtual-table content is in shadow tables that are read was FALSE
+  for a contentless FTS5 table (D2: its id was reported free); external-content FTS5 is read.
+  Revision 9 reports a contentless FTS table as CANNOT READ.
 - Everything owed in [`id_allocator_convergence_round6.md`](id_allocator_convergence_round6.md)
   stays owed (wiring into `add --prefix`, `report_item.sh`, `remint_ids.py` and `subtask-add`,
   shared reservations, the audit gate).

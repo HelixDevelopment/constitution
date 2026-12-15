@@ -56,6 +56,12 @@ RC*     the independent reviewer's mutants of the review of revision 7
 R8-*    the author's mutants for revision 8 (the structural round in answer to that review):
         TEXT read as bytes (items and the other tables), each unordered advisory pair once, the
         notes field, full titles in JSON, distinct and widened one-line views.
+RD*     the independent reviewer's mutants of the review of revision 8 (review r4,
+        /mnt/DATA7TB/claude-tmp/rv_ida4.AXFUjl/rv/my_mutants.py): RD1-RD4 and RD6-RD9
+        find/replace VERBATIM (RD5 not adopted). A test name in this file may be a SUBSTRING
+        (unittest -k): "test_r9_db_dbopt_" selects every generated --db cell.
+R9-*    the author's mutants for revision 9 (the answer to that review): contentless FTS is
+        CANNOT READ (and an external-content table is not), items cells decoded losslessly.
 
 Sites that moved in revision 5: M6, R4-commit-body-cut-at-nul and R4-commit-body-cut-at-soh now
 find the `note_texts(body, ...)` call; the five cannot-tell mutants find `scan.incomplete()`.
@@ -766,6 +772,54 @@ MUTANTS = [
      "    span = max(width, (max(firsts) - start + 1) if firsts else 0)\n",
      "    span = width\n",
      ["test_r8_adv10_output_pairs_once_and_distinct"]),
+    # RD1-RD9: the independent reviewer's mutants of the review of revision 8 (review r4,
+    # /mnt/DATA7TB/claude-tmp/rv_ida4.AXFUjl/rv/my_mutants.py), find/replace VERBATIM. RD1, RD2,
+    # RD3, RD6, RD7, RD8 and RD9 survived the whole revision-8 suite; RD4 too. Each is killed by a
+    # generated cell of Round9DbReadTest (DB_COPY_SOURCES x DB_READ_RULES) or a Round9Test test.
+    # RD5 (nolock=1 on the read-only open) was not part of the round-5 request; not adopted.
+    ("RD1-other-tables-skipped-for-db-option",
+     "            other = other_table_ids(con, prefix)\n",
+     "            other = [] if label.startswith(\"file:\") else other_table_ids(con, prefix)\n",
+     ["test_r9_db_dbopt_"]),
+    ("RD2-other-tables-skipped-for-sibling-worktree",
+     "            other = other_table_ids(con, prefix)\n",
+     "            other = [] if label.startswith(\"worktree:/\") else other_table_ids(con, prefix)\n",
+     ["test_r9_db_sibling_"]),
+    ("RD3-virtual-test-by-substring",
+     '        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):\n',
+     '        if "VIRTUAL" in (sql or "").upper():\n',
+     ["_virtual_word"]),
+    ("RD4-notes-misaligned-with-titles",
+     '{"titles": [a, b], "notes": [trailing_notes(a), trailing_notes(b)]}',
+     '{"titles": [a, b], "notes": [trailing_notes(b), trailing_notes(a)]}',
+     ["test_r8_adv01_sibling_notes_fire"]),
+    ("RD6-atm-id-strict-decode",
+     "        atm_id = _text(atm_id)  # a BLOB id is still an id: sqlite stores what it is given\n",
+     "        atm_id = atm_id.decode() if isinstance(atm_id, bytes) else atm_id\n",
+     ["_items_atm_id_bytes"]),
+    ("RD7-created-at-strict-decode",
+     'scan.db_ids.setdefault(n, []).append((label, atm_id, _text(title) or "", _text(created)))',
+     'scan.db_ids.setdefault(n, []).append((label, atm_id, _text(title) or "", created.decode() if isinstance(created, bytes) else created))',
+     ["_items_created_at_bytes"]),
+    ("RD8-reservation-any-prefix",
+     '            m = re.fullmatch(re.escape(prefix) + r"-([0-9]+)", tail)\n',
+     '            m = re.fullmatch(r"[A-Z]+-([0-9]+)", tail)\n',
+     ["test_r9_reservation_counts_only_its_own_prefix"]),
+    ("RD9-value-prefix-cap",
+     "                    found.extend((m.group(1), show(name)) for m in rx.finditer(v))\n",
+     "                    found.extend((m.group(1), show(name)) for m in rx.finditer(v[:256]))\n",
+     ["_after_4kb"]),
+    # R9-*: the author's mutants for revision 9 (contentless FTS is CANNOT READ, lossless decode)
+    ("R9-contentless-not-reported", "    for table in blank:\n", "    for table in []:\n",
+     ["_contentless_fts5"]),
+    ("R9-contentless-any-content-option",
+     """                          r"\\bcontent\\s*=\\s*(?:''|\\"\\")")""",
+     """                          r"\\bcontent\\s*=")""",
+     ["_fts5_external"]),
+    ("R9-contentless-never-matches", "            if _CONTENTLESS.search(sql or \"\")]",
+     "            if False]", ["_contentless_fts5"]),
+    ("R9-items-decoded-with-replace", '        return v.decode("utf-8", "surrogateescape")',
+     '        return v.decode("utf-8", "replace")', ["test_r9_adv11_undecodable_titles_are_told_apart"]),
 ]
 
 

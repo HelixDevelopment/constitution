@@ -9,7 +9,9 @@
 # tool revisions 2 to 5, RZ2/RZ4/RZ5/RZ6/RZ8/RZ9/RZ13 (review round 5) and R6-* (revision 6, the
 # structural replacement; most revision-5 extraction mutants PORTED) (labels and ports explained
 # in id_allocator_mutants.py), RB15/RB22/RB32 (review of revision 6) and R7-* (its follow-ups),
-# RC1-RC10 (review of revision 7, verbatim) and R8-* (revision 8, the structural round).
+# RC1-RC10 (review of revision 7, verbatim) and R8-* (revision 8, the structural round),
+# RD1-RD4/RD6-RD9 (review of revision 8, verbatim) and R9-* (revision 9). A test name may be a
+# substring (unittest -k): it selects every generated cell whose name contains it.
 # For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
 # must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require
 # at least one FAIL. The unmutated tool must pass the same tests first.
