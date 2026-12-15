@@ -8,7 +8,7 @@
 # ported, RY7 inverted as R5-no-link-is-proof), and the author's R2-* / R3-* / R4-* / R5-* for
 # tool revisions 2 to 5, RZ2/RZ4/RZ5/RZ6/RZ8/RZ9/RZ13 (review round 5) and R6-* (revision 6, the
 # structural replacement; most revision-5 extraction mutants PORTED) (labels and ports explained
-# in id_allocator_mutants.py).
+# in id_allocator_mutants.py), RB15/RB22/RB32 (review of revision 6) and R7-* (its follow-ups).
 # For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
 # must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require
 # at least one FAIL. The unmutated tool must pass the same tests first.

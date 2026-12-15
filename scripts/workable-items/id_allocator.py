@@ -306,6 +306,27 @@ def _text(v) -> str | None:
     return str(v)
 
 
+def other_table_ids(con: sqlite3.Connection, prefix: str) -> list[tuple[bytes, str]]:
+    """Every id of `prefix` in any text or blob value of any ordinary table (item_history,
+    obsolete_details, test_diary, parent_atm_id, ...): an id that left `items` still blocks its
+    number (review F4). A working-tree copy is not covered by the raw-bytes scan of committed
+    blobs. Virtual tables are skipped: their content is in their shadow tables, read here."""
+    rx = id_regex(prefix)
+    found = []
+    tables = con.execute("SELECT name, sql FROM sqlite_master WHERE type='table'").fetchall()
+    for name, sql in tables:
+        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):
+            continue
+        q = '"' + name.replace('"', '""') + '"'
+        for row in con.execute(f"SELECT * FROM {q}"):
+            for v in row:
+                if isinstance(v, str):
+                    v = v.encode("utf-8", "surrogatepass")
+                if isinstance(v, bytes):
+                    found.extend((m.group(1), show(name)) for m in rx.finditer(v))
+    return found
+
+
 def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
     try:
         con = sqlite3.connect(ro_uri(path), uri=True)
@@ -315,10 +336,13 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
                 raise Blind(f"database copy {label} has no items.atm_id column")
             sel = "atm_id, title, " + ("created_at" if "created_at" in cols else "NULL")
             rows = con.execute(f"SELECT {sel} FROM items").fetchall()
+            other = other_table_ids(con, prefix)
         finally:
             con.close()
     except sqlite3.Error as e:
         raise Blind(f"database copy {label} cannot be read: {e}") from e
+    for digits, table in other:
+        scan.note_mention(digits, f"database-text:{label}:{table}")
     want = prefix + "-"
     not_ids = 0
     for atm_id, title, created in rows:
@@ -1455,6 +1479,27 @@ def title_key(title: str) -> str:
         t = u
 
 
+def note_chain(title: str) -> set:
+    """Every form of a folded title reached by removing trailing notes one at a time."""
+    t = " ".join(title.split())
+    out = {t}
+    while True:
+        u = _TRAILING_PAREN.sub("", t)
+        if u == t or not u:
+            return out
+        out.add(u)
+        t = u
+
+
+def different_notes(a: str, b: str) -> bool:
+    """True when two titles agree only after removing DIFFERENT trailing notes ("Port (Linux)" ~
+    "Port (Windows)"): neither is the other with notes appended. Such a merge is reported as an
+    advisory (review F3): it may be one item whose status note changed (measured: CON-043) or two
+    items told apart only by the note (UNCONFIRMED which, per pair)."""
+    fa, fb = " ".join(a.split()), " ".join(b.split())
+    return fa != fb and fa not in note_chain(fb) and fb not in note_chain(fa)
+
+
 def batch_stamps(scan: Scan) -> set:
     """(copy, created_at) pairs that more than one row of ONE copy carries: a batch stamp
     (measured: one created_at shared by 5 different items in one copy), never an identity."""
@@ -1483,7 +1528,7 @@ def audit(scan: Scan) -> tuple[list[dict], list[dict]]:
                 parent[i] = parent[parent[i]]
                 i = parent[i]
             return i
-        stamp_only = []
+        stamp_only, notes_only = [], []
         for i, (lab, _, title, created_raw) in enumerate(rows):
             created = None if (lab, created_raw) in batch else created_raw
             for j in range(i):
@@ -1493,6 +1538,8 @@ def audit(scan: Scan) -> tuple[list[dict], list[dict]]:
                     parent[find(i)] = find(j)
                     if title_key(title) != title_key(t0):
                         stamp_only.append((t0, title, created))
+                    elif not (created and c0 and created == c0) and different_notes(title, t0):
+                        notes_only.append((t0, title))
         by_root: dict[int, list] = {}
         for i, row in enumerate(rows):
             by_root.setdefault(find(i), []).append(row)
@@ -1501,9 +1548,15 @@ def audit(scan: Scan) -> tuple[list[dict], list[dict]]:
             out.append({"id": fmt(scan.prefix, n), "items": [
                 {"title": g[0][2][:120], "created_at": g[0][3],
                  "copies": sorted({r[0] for r in g})} for g in groups]})
-        if stamp_only:
-            advisories.append({"id": fmt(scan.prefix, n), "merged_by_created_at_only": [
-                {"titles": [a[:120], b[:120]], "created_at": c} for a, b, c in sorted(set(stamp_only))]})
+        if stamp_only or notes_only:
+            adv: dict = {"id": fmt(scan.prefix, n)}
+            if stamp_only:
+                adv["merged_by_created_at_only"] = [
+                    {"titles": [a[:120], b[:120]], "created_at": c} for a, b, c in sorted(set(stamp_only))]
+            if notes_only:
+                adv["merged_by_different_notes_only"] = [
+                    {"titles": [a[:120], b[:120]]} for a, b in sorted(set(notes_only))]
+            advisories.append(adv)
     return out, advisories
 
 
@@ -1623,8 +1676,14 @@ def main(argv: list[str]) -> int:
                 print(f"COLLISION {c['id']}: " + " | ".join(
                     f"{i['title'][:60]!r} in {len(i['copies'])} copies" for i in c["items"]))
             for d in adv:
-                print(f"ADVISORY {d['id']}: one item only by an equal created_at: " + " | ".join(
-                    f"{m['titles'][0][:40]!r} ~ {m['titles'][1][:40]!r}" for m in d["merged_by_created_at_only"]))
+                if "merged_by_created_at_only" in d:
+                    print(f"ADVISORY {d['id']}: one item only by an equal created_at: " + " | ".join(
+                        f"{m['titles'][0][:40]!r} ~ {m['titles'][1][:40]!r}"
+                        for m in d["merged_by_created_at_only"]))
+                if "merged_by_different_notes_only" in d:
+                    print(f"ADVISORY {d['id']}: one item only after removing different trailing notes: "
+                          + " | ".join(f"{m['titles'][0][:40]!r} ~ {m['titles'][1][:40]!r}"
+                                       for m in d["merged_by_different_notes_only"]))
             print(f"{len(cols)} id(s) name more than one item; {len(adv)} advisory")
         if cols:
             return EXIT_REFUSED

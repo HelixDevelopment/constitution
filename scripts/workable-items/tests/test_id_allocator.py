@@ -1814,5 +1814,100 @@ class Round6Test(unittest.TestCase):
         self.assertEqual(set(_re.findall(r'_hit\("([a-z0-9-]+)"\)', src)), set(mod.DECODER_BRANCHES))
 
 
+
+class Round7Test(unittest.TestCase):
+    """Follow-ups of the independent review of revision 6 (review_id_allocator_r1.md, verdict
+    GO-with-follow-ups): RB15/RB22/RB32 (reviewer mutants that survived the whole suite) get a
+    behaviour test each; F3 a merge that rests only on removing DIFFERENT trailing notes is
+    reported as an advisory; F4 an id in any other table of a database copy blocks its number."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    _module = IdAllocatorTest._module
+    assert_used = Round5Test.assert_used
+    assert_free = Round5Test.assert_free
+
+    def _branch_with_title(self, title, created="z"):
+        # one more copy of CON-002 on branch "noted" whose title is `title`, with a different
+        # created_at so the merge can rest only on the title rule
+        self.g("branch", "-D", "vehicle/a")
+        self.g("checkout", "-q", "-b", "noted")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("UPDATE items SET title=?, created_at=? WHERE atm_id='CON-002'", (title, created))
+        con.commit()
+        con.close()
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "retitle")
+        self.g("checkout", "-q", "main")
+
+    # ---- RB15: a database copy is opened read-only, never created or written
+
+    def test_r7_read_db_never_creates_a_missing_file(self):
+        mod = self._module()
+        missing = os.path.join(self.fx.root, "absent.db")
+        with self.assertRaises(mod.Blind):
+            mod.read_db(missing, "file:absent", "CON", mod.Scan(prefix="CON"))
+        self.assertFalse(os.path.exists(missing), "read_db created the database file")
+
+    # ---- RB22: whitespace in a title is folded
+
+    def test_r7_audit_title_whitespace_is_same_item(self):
+        self._branch_with_title("  two\t")
+        p = self.fx.tool("audit")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("COLLISION", p.stdout)
+
+    # ---- RB32: every trailing note is removed, not only the last one
+
+    def test_r7_audit_two_trailing_notes_is_same_item(self):
+        self._branch_with_title("two (implemented) (PROVISIONAL-DONE)")
+        p = self.fx.tool("audit")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("COLLISION", p.stdout)
+        self.assertNotIn("ADVISORY", p.stdout)   # a note appended to the same title is not sibling
+
+    # ---- F3: a merge that rests only on removing DIFFERENT trailing notes is an advisory
+
+    def test_r7_sibling_notes_merge_is_advisory(self):
+        X, Y = (os.path.join(self.fx.root, n + ".db") for n in "XY")
+        write_db(X, [("CON-001", "Port the agent (Linux)", "T1")])
+        write_db(Y, [("CON-001", "Port the agent (Windows)", "T2")])
+        args = ("audit", "--db-path", "nope.db", "--db", X, "--db", Y)
+        p = self.fx.tool(*args)
+        # still one item (the measured CON-043 shape is a real status-note merge), but reported
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("ADVISORY CON-001", p.stdout)
+        self.assertIn("different trailing notes", p.stdout)
+        j = json.loads(self.fx.tool(*args, "--json").stdout)
+        self.assertEqual([a["id"] for a in j["advisories"]], ["CON-001"])
+        self.assertIn("merged_by_different_notes_only", j["advisories"][0])
+
+    def test_r7_appended_note_is_not_an_advisory(self):
+        # negative control: one title is the other plus a note (CON-015/016 shape)
+        X, Y = (os.path.join(self.fx.root, n + ".db") for n in "XY")
+        write_db(X, [("CON-001", "Port the agent", "T1")])
+        write_db(Y, [("CON-001", "Port the agent (implemented, PROVISIONAL-DONE)", "T2")])
+        p = self.fx.tool("audit", "--db-path", "nope.db", "--db", X, "--db", Y)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("ADVISORY", p.stdout)
+
+    # ---- F4: an id in another table of a working-tree copy blocks its number
+
+    def test_r7_worktree_db_id_only_in_another_table_is_used(self):
+        con = sqlite3.connect(self.fx.db)   # uncommitted change of the working-tree copy
+        con.execute("CREATE TABLE item_history (atm_id TEXT, note TEXT)")
+        con.execute("INSERT INTO item_history VALUES ('CON-008', 'row left only in history')")
+        con.execute('CREATE TABLE "odd ""name""" (x BLOB)')
+        con.execute('INSERT INTO "odd ""name""" VALUES (?)', (b"see CON-009",))
+        con.commit()
+        con.close()
+        self.assert_used("008", "database-text:worktree:docs/workable_items.db:item_history")
+        self.assert_used("009")
+        self.assert_free("010")  # negative control
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-010"), p.stderr)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

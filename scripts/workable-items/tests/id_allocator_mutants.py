@@ -657,6 +657,29 @@ MUTANTS = [
      '            _hit("wide")\n'
      '            v = v0',
      ["test_r6_views_are_lazy"]),
+    # RB15/RB22/RB32: the independent reviewer's mutants of the review of revision 6
+    # (/mnt/DATA7TB/claude-tmp/reviews/ida_r1/my_mutants.py); all three
+    # survived the whole revision-6 suite. RB15 and RB32 VERBATIM; RB22 PORTED (its find text now
+    # also occurs in note_chain, so the find is widened to the title_key body; same replacement).
+    ("RB15-db-opened-read-write", '+ "?mode=ro"', '+ "?mode=rwc"',
+     ["test_r7_read_db_never_creates_a_missing_file"]),
+    ("RB22-title-ws-not-folded", '    t = " ".join(title.split())\n    while True:\n        u = _TRAILING_PAREN.sub("", t)\n        if u == t or not u:\n            return t\n',
+     '    t = title\n    while True:\n        u = _TRAILING_PAREN.sub("", t)\n        if u == t or not u:\n            return t\n',
+     ["test_r7_audit_title_whitespace_is_same_item"]),
+    ("RB32-paren-strip-single-pass", "        if u == t or not u:\n            return t\n        t = u",
+     "        return u or t", ["test_r7_audit_two_trailing_notes_is_same_item"]),
+    # R7-*: the author's mutants for the F3/F4 follow-ups
+    ("R7-different-notes-advisory-dropped", "                        notes_only.append((t0, title))\n",
+     "                        pass\n", ["test_r7_sibling_notes_merge_is_advisory"]),
+    ("R7-appended-note-counted-as-different",
+     "    return fa != fb and fa not in note_chain(fb) and fb not in note_chain(fa)",
+     "    return fa != fb", ["test_r7_appended_note_is_not_an_advisory",
+                            "test_r7_audit_two_trailing_notes_is_same_item"]),
+    ("R7-other-tables-not-read", "            other = other_table_ids(con, prefix)\n",
+     "            other = []\n", ["test_r7_worktree_db_id_only_in_another_table_is_used"]),
+    ("R7-blob-values-not-read", "                if isinstance(v, bytes):\n                    found.extend",
+     "                if isinstance(v, str):\n                    found.extend",
+     ["test_r7_worktree_db_id_only_in_another_table_is_used"]),
 ]
 
 
