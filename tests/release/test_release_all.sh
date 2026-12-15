@@ -1028,7 +1028,7 @@ outO1="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidenc
 if [ "$rcO1" = 2 ]; then ok "record mode refuses a missing log"; else bad "record mode on a missing log: rc=$rcO1 out=[$(printf '%s' "$outO1" | tail -1)]"; fi
 
 # log with no RESULT line proves nothing
-printf 'identity: head=%s subs=x dirty=clean\nsome output\n' "$fo_head" >"$W/o_nov.txt"
+real_log "${fo_head:0:12}" PASS-FULL | grep -v '^RESULT:' >"$W/o_nov.txt"
 outO2="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_nov.txt" 2>&1)"; rcO2=$?
 check "record mode refuses a log with no RESULT line" "$rcO2" "1"
 case "$outO2" in *"proves nothing"*) ok "the no-verdict refusal says why the log is worthless" ;;
@@ -1179,6 +1179,7 @@ q_battery() {
         [ "$rc" = "$2" ] || bad_list="$bad_list|$1(rc=$rc want $2)"
     }
     real_log "$h12" PASS-FULL >"$W/q_log.txt"; q_run accept-pass-full 0
+    real_log "$h12" PASS-FULL | sed 's/$/\r/' >"$W/q_log.txt"; q_run accept-pass-full-crlf 0
     while read -r w cls; do
         [ -n "$w" ] || continue
         [ "$cls" = retest ] && continue
@@ -1195,6 +1196,18 @@ q_battery() {
     q_run refuse-forged-earlier-quote 1
     # the verdict is the LAST RESULT line; an earlier PASS-FULL followed by a FAIL is a FAIL
     { real_log "$h12" PASS-FULL; real_log "$h12" FAIL | tail -1; } >"$W/q_log.txt"; q_run refuse-last-verdict-fail 1
+    # one log = one run: a log holding two runs must never pair one run's verdict with another run's identity
+    { real_log "$h12" FAIL; real_log "$other" PASS-FULL; } >"$W/q_log.txt"; q_run refuse-two-runs-fail-then-pass 1
+    { real_log "$h12" PASS-FULL | grep -v '^RESULT:'; real_log "$other" PASS-FULL; } >"$W/q_log.txt"
+    q_run refuse-killed-run-then-other-pass 1
+    { real_log "$h12" FAIL; real_log "$h12" PASS-FULL default; } >"$W/q_log.txt"; q_run refuse-full-fail-then-default-pass 1
+    # the verdict line names the identity of its own run; it must equal the identity line
+    real_log "$h12" PASS-FULL | sed "s/^\(RESULT: .*\)head=$h12 /\1head=$other /" >"$W/q_log.txt"
+    q_run refuse-verdict-names-other-head 1
+    # quoted tokens on other lines never stand in for the real ones (review G2)
+    { real_log "$h12" PASS-FULL default; printf 'note: mode=full\n'; } >"$W/q_log.txt"; q_run refuse-quoted-mode-full 1
+    { printf 'note: dirty=clean\n'; real_log "$h12" PASS-FULL full 0123abcd0123abcd; } >"$W/q_log.txt"
+    q_run refuse-quoted-dirty-clean 1
     printf '%s' "$bad_list"
 }
 qb="$(q_battery "$SRC")"
@@ -1223,6 +1236,10 @@ q_mutant verdict-prefix-without-paren "'RESULT: PASS-FULL ('*) : ;;" "'RESULT: P
 q_mutant mode-check-removed 'grep -Eq '"'"'^full-suite runner .* mode=full( |$)'"'"' "$RECORD_EVIDENCE_FROM"' 'true'
 q_mutant dirty-check-removed '[ "$log_dirty" = clean ]' 'true'
 q_mutant capture-unanchored 's/^identity: head=' 's/.*identity: head='
+q_mutant mode-check-unanchored "grep -Eq '^full-suite runner .* mode=full( |\$)'" "grep -Eq 'mode=full'"
+q_mutant dirty-capture-any-line "s/^identity: head=[^ ]* .*dirty=" "s/.*dirty="
+q_mutant one-run-check-removed '[ "$n_hdr" = 1 ] && [ "$n_id" = 1 ]' 'true'
+q_mutant verdict-identity-binding-removed '*"; ${log_ident})") : ;;' '*) : ;;'
 q_mutant capture-any-terminator '\( .*\)\{0,1\}$/\1/p' '.*/\1/p'
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

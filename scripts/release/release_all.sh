@@ -499,6 +499,20 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
         "") die 1 "--record-retest-evidence: the log has no RESULT: line, so it proves nothing (file: $RECORD_EVIDENCE_FROM)" ;;
         *) die 1 "--record-retest-evidence: the log's verdict is not a full retest (RESULT: PASS-FULL): $log_verdict" ;;
     esac
+    # One log = one run (CON-2022 review G1): every fact below must come from the SAME run as the verdict. A log
+    # that holds two runs (appended with >> or tee -a, a shared path) could otherwise pair a FAILED or killed run
+    # of HEAD with another run's PASS-FULL. The runner prints exactly one header and one identity line at column 0
+    # per run, and its PASS-FULL line ends with "; <identity>)", the identity of the run that produced it.
+    n_hdr="$(grep -c '^full-suite runner ' "$RECORD_EVIDENCE_FROM")"
+    n_id="$(grep -c '^identity: ' "$RECORD_EVIDENCE_FROM")"
+    [ "$n_hdr" = 1 ] && [ "$n_id" = 1 ] \
+        || die 1 "--record-retest-evidence: the log holds $n_hdr runner header(s) and $n_id identity line(s); exactly one run per log is accepted, so a verdict cannot be paired with another run's identity"
+    log_ident="$(sed -n 's/^identity: //p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    log_ident="${log_ident%$'\r'}"
+    case "${log_verdict%$'\r'}" in
+        *"; ${log_ident})") : ;;
+        *) die 1 "--record-retest-evidence: the verdict line does not end with the identity of the run in this log ($log_ident); the verdict and the identity are not from the same run" ;;
+    esac
     grep -Eq '^full-suite runner .* mode=full( |$)' "$RECORD_EVIDENCE_FROM" \
         || die 1 "--record-retest-evidence: the log does not show a full-mode run (no 'full-suite runner ... mode=full' line); a default-set run did not execute the heavy units, so it is not a section 11.4.40 retest"
     [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no well-formed 'identity: head=' line), so it cannot be tied to a tree"
