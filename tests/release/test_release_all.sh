@@ -1230,6 +1230,22 @@ else bad "Q: cannot read RETEST_RESULTS from $RUNNER — the verdict cases below
 q_retest="$(printf '%s\n' "$q_words" | awk '$2=="retest"{print $1}')"
 check "Q: exactly one verdict word is a section 11.4.40 retest, and it is PASS-FULL (the engine's accepted word)" "$q_retest" "PASS-FULL"
 
+# Test-only git for the two HEAD-format guards (review round 4 F3). git itself never prints a non-hex or a short
+# HEAD, so a real repository cannot reach those guards. This wrapper answers ONLY `... rev-parse HEAD` (the call
+# head_commit makes) with $RETEST_FAKE_HEAD and hands every other call to the real git. It tests the guard's own
+# logic with a declared input (section 11.4.289(C)(2)); it is never evidence that a release works. The control
+# case accept-fake-git-true-head (the wrapper answering the TRUE head) proves the wrapper alone refuses nothing.
+REAL_GIT="$(command -v git)"
+QG="$W/q_fakegit"; mkdir -p "$QG"
+cat >"$QG/git" <<EOF
+#!/usr/bin/env bash
+if [ -n "\${RETEST_FAKE_HEAD+x}" ] && [ "\$#" -ge 2 ] && [ "\${@: -2:1}" = rev-parse ] && [ "\${@: -1}" = HEAD ]; then
+    printf '%s\n' "\$RETEST_FAKE_HEAD"; exit 0
+fi
+exec "$REAL_GIT" "\$@"
+EOF
+chmod +x "$QG/git"
+
 # q_battery SRC -> one line per expectation violated ("" when the engine behaves)
 q_battery() {
     local src="$1" fx="$W/qfx_$RANDOM" h40 h12 other bad_list="" w cls rc
@@ -1284,6 +1300,27 @@ q_battery() {
     # (the verdict names exactly what an UNANCHORED identity capture would read from the quoted line)
     q_run refuse-verdict-names-quoted-identity 1
     real_log "$h12" PASS-FULL full unknown >"$W/q_log.txt"; q_run refuse-dirty-unknown 1
+    # review round 4 F2 (reviewer mutants R1/R8/R9): a quote of any of the three tokens MID-LINE is not a runner
+    # line. A genuine log whose unit output quotes 'full-suite runner ' and 'identity: ', followed by a note that
+    # quotes 'RESULT:' after the runner's last line, is still recorded; unanchoring the verdict read or either
+    # one-run count turns this case into a false refusal (section 11.4.201(1)).
+    { real_log "$h12" PASS-FULL | grep -v '^RESULT:'
+      printf "[3/40] docs: the guide quotes 'full-suite runner ' and 'identity: head=%s' as examples\n" "$other"
+      real_log "$h12" PASS-FULL | grep '^RESULT:'
+      printf 'conductor note: the run above ended with RESULT: PASS-FULL\n'; } >"$W/q_log.txt"
+    q_run accept-midline-quotes 0
+    # review round 4 F3 (reviewer mutants R2/R3): the HEAD-format guards, through the test-only git above
+    q_run_head() { # NAME WANT_RC FAKE_HEAD  (log already in $W/q_log.txt)
+        (cd "$fx" && PATH="$QG:$PATH" RETEST_FAKE_HEAD="$3" bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >/dev/null 2>&1); rc=$?
+        rm -f "$fx/docs/qa/release-evidence/retest-latest.json"
+        [ "$rc" = "$2" ] || bad_list="$bad_list|$1(rc=$rc want $2)"
+    }
+    real_log "$h12" PASS-FULL >"$W/q_log.txt"
+    q_run_head accept-fake-git-true-head 0 "$h40"
+    q_run_head accept-head-64-hex 0 "${h40}0123456789abcdef01234567"
+    q_run_head refuse-head-unknown 1 unknown
+    q_run_head refuse-head-non-hex-40 1 "${h12}zzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    q_run_head refuse-head-short-hex-20 1 "${h40:0:20}"
     printf '%s' "$bad_list"
 }
 qb="$(q_battery "$SRC")"
@@ -1323,6 +1360,15 @@ q_mutant identity-count-dropped '[ "$n_hdr" = 1 ] && [ "$n_id" = 1 ]' '[ "$n_hdr
 q_mutant ident-capture-unanchored "sed -n 's/^identity: //p'" "sed -n 's/identity: //p'"
 q_mutant dirty-unknown-accepted '[ "$log_dirty" = clean ]' '{ [ "$log_dirty" = clean ] || [ "$log_dirty" = unknown ]; }'
 q_mutant capture-any-terminator '\( .*\)\{0,1\}$/\1/p' '.*/\1/p'
+# review round 4 (reviewer mutants R1/R8/R9, finding F2): the three reads below must stay anchored at column 0.
+# Unanchoring them only adds false refusals, so only an ACCEPT case with mid-line quotes can see them.
+q_mutant verdict-read-unanchored "grep -E '^RESULT:' \"\$RECORD_EVIDENCE_FROM\"" "grep -E 'RESULT:' \"\$RECORD_EVIDENCE_FROM\""
+q_mutant header-count-unanchored "grep -c '^full-suite runner ' \"\$RECORD_EVIDENCE_FROM\"" "grep -c 'full-suite runner ' \"\$RECORD_EVIDENCE_FROM\""
+q_mutant identity-count-unanchored "grep -c '^identity: ' \"\$RECORD_EVIDENCE_FROM\"" "grep -c 'identity: ' \"\$RECORD_EVIDENCE_FROM\""
+# review round 4 (reviewer mutants R2/R3, finding F3): the two HEAD-format guards. git itself never prints a
+# non-hex or a short HEAD, so only the test-only git of section Q (RETEST_FAKE_HEAD) can reach them.
+q_mutant head-hex-guard-removed '*[!0-9a-f]*|"")' '"")'
+q_mutant head-length-check-removed '[ "${#now_head}" -ge 40 ] ||' 'true ||'
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
