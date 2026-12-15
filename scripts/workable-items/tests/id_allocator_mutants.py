@@ -62,6 +62,21 @@ RD*     the independent reviewer's mutants of the review of revision 8 (review r
         (unittest -k): "test_r9_db_dbopt_" selects every generated --db cell.
 R9-*    the author's mutants for revision 9 (the answer to that review): contentless FTS is
         CANNOT READ (and an external-content table is not), items cells decoded losslessly.
+RE1-RE8 the independent reviewer's mutants of the review of revision 9 (review r5,
+        /mnt/DATA7TB/claude-tmp/reviews/ida_r5_review.dzqDtb/mut/RV1.py ... RV8.py), renamed RE*
+        because RV* already names the round-2 set. Revision 10 replaced the read code, so
+        RE1-RE3, RE7 and RE8 are PORTED to the new sites (same input dropped, same check removed
+        or same decoder); RE4 and RE5 find/replace VERBATIM; RE6 is the reviewer's change with
+        the find text cut to the changed expression. tests/id_allocator_rv_verbatim.py applies
+        all eight byte-for-byte to revision 9 and runs the revision-10 tests against each.
+R10-*   the author's mutants for revision 10 (the structural replacement in answer to that
+        review): the private snapshot (all three parts, two agreeing reads, retry), the
+        catalogue-based table list, the virtual-table proof (xinfo, hidden column, integrity
+        check, scan, NULL cells), ASCII-only whitespace folding.
+R10-decoder-* generated: every decoder error handler on every decoded items field, minus the
+        ones a named mutant already covers.
+*-PORTED (revision 10) the 26 mutants of earlier revisions whose site moved into the new read
+        code (_RETIRED_R10 lists the names they replace); each removes the same input or check.
 
 Sites that moved in revision 5: M6, R4-commit-body-cut-at-nul and R4-commit-body-cut-at-soh now
 find the `note_texts(body, ...)` call; the five cannot-tell mutants find `scan.incomplete()`.
@@ -75,6 +90,7 @@ R3-domain-ref-unbounded, R3-domain-id-unbounded, R3-reserve-contention-as-refusa
 R3-stash-reflog-tip-only, R3-stash-not-a-tip.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
 
@@ -465,9 +481,9 @@ MUTANTS = [
      "    n = (len(data) - off) // unit - 1\n",
      ["test_r5_wide_mention_at_end_of_blob_is_read"]),
     ("R5-wide-one-alignment-PORTED",
-     '_WIDE = (("utf-16-le", 0), ("utf-16-le", 1), ("utf-16-be", 0), ("utf-16-be", 1),\n'
+     ('_WIDE = (("utf-16-le", 0), ("utf-16-le", 1), ("utf-16-be", 0), ("utf-16-be", 1),\n'
      '         ("utf-32-le", 0), ("utf-32-le", 1), ("utf-32-le", 2), ("utf-32-le", 3),\n'
-     '         ("utf-32-be", 0), ("utf-32-be", 1), ("utf-32-be", 2), ("utf-32-be", 3))',
+     '         ("utf-32-be", 0), ("utf-32-be", 1), ("utf-32-be", 2), ("utf-32-be", 3))'),
      '_WIDE = (("utf-16-le", 0),)',
      ["test_r5_wide_encodings_are_read"]),
     ("R5-no-markup-view-PORTED",
@@ -658,17 +674,17 @@ MUTANTS = [
     # (`dct.rstrip().endswith(b">>")`) already rejects it, and vice versa. Removing BOTH checks is
     # the defect of the revision-6 draft; it is RED in r6_pdf_redgreen.log (evidence directory).
     ("R6-wide-views-eager",
-     '        for enc, off in _WIDE:\n'
+     ('        for enc, off in _WIDE:\n'
      '            n = (len(data) - off) // (4 if enc.startswith("utf-32") else 2)\n'
      '            budget.charge(max(n, 0), f"{enc} view at byte {off}")\n'
      '            _hit("wide")\n'
-     '            v = project(data, enc, off)',
-     '        _eager = [project(data, e, o) for e, o in _WIDE]\n'
+     '            v = project(data, enc, off)'),
+     ('        _eager = [project(data, e, o) for e, o in _WIDE]\n'
      '        for (enc, off), v0 in zip(_WIDE, _eager):\n'
      '            n = (len(data) - off) // (4 if enc.startswith("utf-32") else 2)\n'
      '            budget.charge(max(n, 0), f"{enc} view at byte {off}")\n'
      '            _hit("wide")\n'
-     '            v = v0',
+     '            v = v0'),
      ["test_r6_views_are_lazy"]),
     # RB15/RB22/RB32: the independent reviewer's mutants of the review of revision 6
     # (/mnt/DATA7TB/claude-tmp/reviews/ida_r1/my_mutants.py); all three
@@ -819,8 +835,221 @@ MUTANTS = [
     ("R9-contentless-never-matches", "            if _CONTENTLESS.search(sql or \"\")]",
      "            if False]", ["_contentless_fts5"]),
     ("R9-items-decoded-with-replace", '        return v.decode("utf-8", "surrogateescape")',
-     '        return v.decode("utf-8", "replace")', ["test_r9_adv11_undecodable_titles_are_told_apart"]),
+     '        return v.decode("utf-8", "replace")', ["test_r9_adv11_undecodable_titles_are_told_apart",
+                                                 "test_r10_adv13_decoder_matrix"]),
 ]
+
+# Revision 10 (structural replacement in answer to review r5): the database is read through a
+# private snapshot (file, -wal, -journal), tables come from the catalogue (pragma_table_list), a
+# virtual table is CANNOT READ unless its text is PROVEN readable (FTS hidden column, integrity
+# check, shadow table or a scan with no NULL). The revision-9 sites of the mutants below no longer
+# exist (no read-only URI, no CREATE-text test, no other_table_ids). Each is RETIRED here and
+# replaced by its PORT (suffix -PORTED): the same input dropped or the same check removed on the
+# code that does that job now. Their revision-9 find/replace text stays above as the record.
+_RETIRED_R10 = {
+    "M1-no-db-on-other-refs", "R3-domain-db-unbounded", "R3-uri-raw-path", "R4-blob-id-skipped",
+    "RB15-db-opened-read-write", "RB22-title-ws-not-folded", "R7-other-tables-not-read",
+    "R7-blob-values-not-read", "RC1-db-opened-rw-no-create", "RC2-db-opened-immutable",
+    "RC3-other-tables-skip-items", "RC4-other-tables-first-match-only", "RC5-shadow-tables-skipped",
+    "RC6-virtual-tables-not-skipped", "RC10-different-notes-ws-not-folded",
+    "R8-other-tables-read-as-str", "R8-items-read-as-str", "RD1-other-tables-skipped-for-db-option",
+    "RD2-other-tables-skipped-for-sibling-worktree", "RD3-virtual-test-by-substring",
+    "RD6-atm-id-strict-decode", "RD7-created-at-strict-decode", "RD9-value-prefix-cap",
+    "R9-contentless-not-reported", "R9-contentless-any-content-option",
+    "R9-contentless-never-matches",
+}
+
+_CONNECT = '            con = sqlite3.connect(os.path.join(tmp, "copy.db"))\n'
+_READ_TABLES = "                other, blank = read_tables(con, prefix)\n"
+_EXTEND = "                found.extend((m.group(1), table) for m in rx.finditer(v))\n"
+_ORDINARY = '    ordinary = [n for n, t in catalogue if t in (b"table", b"shadow")]\n'
+_NULL_TEST = "    if any(v is None for row in rows for v in row):\n"
+_APPEND = 'scan.db_ids.setdefault(n, []).append((label, atm_text, _text(title) or "", _text(created)))'
+_TEXT_BODY = '        return v.decode("utf-8", "surrogateescape")'
+_NO_SCAN = '        return None, f"a full-text table that keeps no text of its own and cannot be scanned ({e})"\n'
+
+_PORTED_R10 = [
+    ("M1-no-db-on-other-refs-PORTED", "            blobs.setdefault(parts, tip)\n", "            pass\n",
+     ["test_next_skips_every_mention_and_db_on_other_refs", "test_audit_reports_collision"]),
+    ("R3-domain-db-unbounded-PORTED",
+     '        n = check_domain(m.group(0), f"database copy {label} ({show(atm_text[:40])})")',
+     "        n = int(m.group(0))", ["test_domain_db_row_over_int64_is_blind"]),
+    # the raw-URI class: sqlite opens the ORIGINAL through a raw file: URI
+    ("R3-uri-raw-path-PORTED", _CONNECT,
+     '            con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)\n',
+     ["test_uri_metacharacters_in_paths", "_wal_shm_untouched"]),
+    ("R4-blob-id-skipped-PORTED", '        sel = "atm_id, title, "',
+     "        sel = \"CASE WHEN typeof(atm_id) = 'blob' THEN NULL ELSE atm_id END, title, \"",
+     ["test_r4_blob_atm_id_is_counted"]),
+    # the read side creates or writes files next to the copy
+    ("RB15-db-opened-read-write-PORTED",
+     '        with open(path, "rb") as fh:\n            return fh.read()\n',
+     '        with open(path, "ab+") as fh:\n            fh.seek(0)\n            return fh.read()\n',
+     ["test_r7_read_db_never_creates_a_missing_file", "_wal_only"]),
+    ("RB22-title-ws-not-folded-PORTED", "    t = fold(title)\n    while True:\n",
+     "    t = title\n    while True:\n", ["test_r7_audit_title_whitespace_is_same_item"]),
+    ("R7-other-tables-not-read-PORTED", _READ_TABLES,
+     "                other, blank = [], read_tables(con, prefix)[1]\n",
+     ["test_r7_worktree_db_id_only_in_another_table_is_used"]),
+    ("R7-blob-values-not-read-PORTED", "            if isinstance(v, bytes):\n                found.extend",
+     "            if isinstance(v, str):\n                found.extend",
+     ["test_r7_worktree_db_id_only_in_another_table_is_used"]),
+    # sqlite opens the original read-write (the run writes the copy, rolls back its journal)
+    ("RC1-db-opened-rw-no-create-PORTED", _CONNECT,
+     '            con = sqlite3.connect(f"file:{path}?mode=rw", uri=True)\n',
+     ["test_r8_db03_database_and_wal_unchanged_by_a_run", "_wal_shm_untouched"]),
+    # immutable=1 ignored the -wal: the snapshot without the -wal part
+    ("RC2-db-opened-immutable-PORTED", 'COPY_PARTS = ("", "-wal", "-journal")',
+     'COPY_PARTS = ("", "-journal")', ["test_r8_db02_wal_only_row_is_read", "_wal_only"]),
+    ("RC3-other-tables-skip-items-PORTED", "    for name in ordinary + virtual:\n",
+     '    for name in [n for n in ordinary if n != b"items"] + virtual:\n',
+     ["test_r8_db04_id_in_another_column_of_items_is_read"]),
+    ("RC4-other-tables-first-match-only-PORTED", _EXTEND,
+     "                m = rx.search(v)\n                if m:\n                    found.append((m.group(1), table))\n",
+     ["test_r8_db07_every_id_in_one_value_is_read"]),
+    ("RC5-shadow-tables-skipped-PORTED", _ORDINARY,
+     '    ordinary = [n for n, t in catalogue if t in (b"table", b"shadow") and not n.endswith((b"_content", b"_data", b"_config", b"_docsize", b"_idx"))]\n',
+     ["test_r8_db06_ordinary_table_with_shadow_suffix_is_read", "test_r8_db08_fts5_read_through_shadow_table"]),
+    ("RC6-virtual-tables-not-skipped-PORTED", "        if name in ordinary:\n", "        if True:\n",
+     ["test_r8_db08_fts5_read_through_shadow_table",
+      "test_r8_db09_virtual_table_with_unknown_module_cannot_be_read"]),
+    ("RC10-different-notes-ws-not-folded-PORTED", "    fa, fb = fold(a), fold(b)\n", "    fa, fb = a, b\n",
+     ["test_r8_adv06_whitespace_only_is_not_advisory"]),
+    ("R8-other-tables-read-as-str-PORTED", "    con.text_factory = bytes\n    catalogue",
+     "    con.text_factory = str\n    catalogue", ["test_r8_db10_undecodable_cell_in_another_table"]),
+    ("R8-items-read-as-str-PORTED",
+     '                rows = con.execute(f"SELECT {sel} FROM main.items").fetchall()\n',
+     ('                con.text_factory = str\n'
+     '                rows = con.execute(f"SELECT {sel} FROM main.items").fetchall()\n'
+     '                con.text_factory = bytes\n'),
+     ["test_r8_db11_undecodable_title_in_items"]),
+    ("RD1-other-tables-skipped-for-db-option-PORTED", _READ_TABLES,
+     '                other, blank = ([], []) if label.startswith("file:") else read_tables(con, prefix)\n',
+     ["test_r9_db_dbopt_"]),
+    ("RD2-other-tables-skipped-for-sibling-worktree-PORTED", _READ_TABLES,
+     '                other, blank = ([], []) if label.startswith("worktree:/") else read_tables(con, prefix)\n',
+     ["test_r9_db_sibling_"]),
+    # the virtual/ordinary split decided from CREATE text instead of the catalogue
+    ("RD3-virtual-test-by-substring-PORTED",
+     "    catalogue = sorted(con.execute(\"SELECT name, type FROM pragma_table_list WHERE schema = 'main'\").fetchall())\n",
+     "    catalogue = sorted(con.execute(\"SELECT name, CASE WHEN upper(sql) LIKE '%VIRTUAL%' THEN 'virtual' ELSE 'table' END FROM sqlite_schema WHERE type = 'table'\").fetchall())\n",
+     ["_virtual_word", "_ddl_default"]),
+    ("RD6-atm-id-strict-decode-PORTED", "        atm_text = _text(atm_id)\n",
+     "        atm_text = atm_id.decode()\n", ["_items_atm_id_bytes"]),
+    ("RD7-created-at-strict-decode-PORTED", _APPEND,
+     _APPEND.replace("_text(created)", "created.decode() if isinstance(created, bytes) else created"),
+     ["_items_created_at_bytes", "test_r10_adv13_decoder_matrix"]),
+    ("RD9-value-prefix-cap-PORTED", _EXTEND, _EXTEND.replace("rx.finditer(v)", "rx.finditer(v[:256])"),
+     ["_after_4kb"]),
+    ("R9-contentless-not-reported-PORTED", "    for table, why in blank:\n", "    for table, why in []:\n",
+     ["_contentless_fts5"]),
+    # every full-text table without a shadow table refused (over-blocked)
+    ("R9-contentless-any-content-option-PORTED", _NULL_TEST, "    if True:\n",
+     ["_fts5_external_table", "_external_view"]),
+    ("R9-contentless-never-matches-PORTED", _NULL_TEST, "    if False:\n", ["_contentless_fts5"]),
+]
+
+# RE1-RE8: the independent reviewer's mutants RV1-RV8 of review r5 (the review of revision 9,
+# /mnt/DATA7TB/claude-tmp/reviews/ida_r5_review.dzqDtb), renamed RE* here because RV1-RV6 already
+# name the review-round-2 mutants. tests/id_allocator_rv_verbatim.py applies all eight VERBATIM
+# to revision 9 (882ae75e) and runs the revision-10 tests against each. RE4, RE5 and RE6 still
+# find their text and are applied verbatim here; RE1, RE2, RE3, RE7 and RE8 are PORTED.
+_REVIEW_R5 = [
+    # RV1: immutable=1 for a sibling copy (its -wal ignored): the sibling snapshot drops its -wal
+    ("RE1-sibling-wal-ignored-PORTED", "        snapshot(path, label, tmp)\n",
+     ("        snapshot(path, label, tmp)\n"
+     '        if label.startswith("worktree:/") and os.path.exists(os.path.join(tmp, "copy.db-wal")):\n'
+     '            os.unlink(os.path.join(tmp, "copy.db-wal"))\n'),
+     ["test_r9_db_sibling_wal_only", "test_r9_db_sibling_wal_shm_untouched"]),
+    # RV2: a sibling copy opened read-write
+    ("RE2-sibling-opened-rw-PORTED", _CONNECT,
+     '            con = sqlite3.connect(path if label.startswith("worktree:/") else os.path.join(tmp, "copy.db"))\n',
+     ["test_r9_db_sibling_wal_shm_untouched", "test_r9_db_sibling_hot_journal"]),
+    # RV3: one spelling of the empty content option missed, so a contentless FTS4 table is taken
+    # as readable. In revision 10 a contentless FTS4 table fails at the integrity check (measured
+    # 2026-12-15, sqlite 3.46.1: 'SQL logic error'), so the port lets an FTS4 table through there.
+    # (A port at the scan-error return was EQUIVALENT: the integrity check stops contentless FTS4
+    # first; that return is reached by FTS5 tables that refuse to scan, see R10-scan-error-readable.)
+    ("RE3-contentless-fts4-spelling-missed-PORTED",
+     '        return None, f"a full-text table whose index does not match the text it reads back ({e})"\n',
+     '        return ([], None) if b"docid" in hidden else (None, f"a full-text table whose index does not match the text it reads back ({e})")\n',
+     ["_contentless_fts4_content_1", "_contentless_fts4"]),
+    ("RE4-text-backslashreplace", _TEXT_BODY, '        return v.decode("utf-8", "backslashreplace")',
+     ["test_r10_adv13_decoder_matrix"]),
+    ("RE5-reservation-case-insensitive", '            m = re.fullmatch(re.escape(prefix) + r"-([0-9]+)", tail)',
+     '            m = re.fullmatch(re.escape(prefix) + r"-([0-9]+)", tail, re.I)',
+     ["test_r10_lowercase_reservation_name_is_not_a_reservation"]),
+    ("RE6-union-overwrites-link", "parent[find(i)] = find(j)", "parent[i] = find(j)",
+     ["test_audit_is_order_independent"]),
+    # RV7: the virtual-table test never fires (every virtual table read as if readable)
+    ("RE7-virtual-test-never-fires-PORTED", "    q = _qname(name)\n    try:\n        info =",
+     "    return [], None\n    q = _qname(name)\n    try:\n        info =",
+     ["_external_missing", "_contentless_fts5", "_rtree_aux"]),
+    ("RE8-created-at-replace-PORTED", _APPEND,
+     _APPEND.replace("_text(created)", 'created.decode("utf-8", "replace") if isinstance(created, bytes) else created'),
+     ["test_r10_adv13_decoder_matrix"]),
+]
+
+# R10-*: the author's mutants for revision 10
+_R10 = [
+    ("R10-no-journal-part", 'COPY_PARTS = ("", "-wal", "-journal")', 'COPY_PARTS = ("", "-wal")',
+     ["_hot_journal"]),
+    ("R10-snapshot-single-read",
+     "        if all(_read_part(path + sfx, label) == data for sfx, data in first.items()):\n",
+     "        if True:\n", ["test_r10_snapshot_reads_until_two_reads_agree"]),
+    ("R10-snapshot-no-retry", "    for _ in range(SNAPSHOT_TRIES):\n", "    for _ in range(1):\n",
+     ["test_r10_snapshot_reads_until_two_reads_agree"]),
+    ("R10-tree-parts-file-only", "    paths = [db_path + sfx for sfx in COPY_PARTS]\n",
+     "    paths = [db_path + sfx for sfx in COPY_PARTS[:1]]\n",
+     ["test_r9_db_tree_wal_only", "test_r9_db_tree_hot_journal"]),
+    ("R10-integrity-check-skipped", "        con.execute(check)\n", "        pass\n",
+     ["_external_missing", "_external_empty", "_external_stale", "_external_shadow_name"]),
+    ("R10-non-fts-virtual-readable",
+     '        return None, "a virtual table that is not a full-text (FTS3/4/5) table: its text cannot be proven readable"\n',
+     "        return [], None\n", ["_rtree_aux", "_fts5vocab"]),
+    ("R10-xinfo-error-readable",
+     '        return None, f"a virtual table whose columns cannot be read ({e}): its text cannot be proven readable"\n',
+     "        return [], None\n",
+     ["test_r8_db09_virtual_table_with_unknown_module_cannot_be_read", "_unknown_module"]),
+    ("R10-scan-error-readable", _NO_SCAN, "        return [], None\n",
+     ["_contentless_fts4", "_contentless_fts5_opt_0"]),
+    ("R10-shadow-content-not-trusted",
+     '    if kinds.get(name + b"_content") == b"shadow":\n', "    if False:\n",
+     ["_null_cell"]),
+    ("R10-schema-table-excluded", _ORDINARY,
+     '    ordinary = [n for n, t in catalogue if t in (b"table", b"shadow") and n != b"sqlite_schema"]\n',
+     ["_ddl_default"]),
+    ("R10-ws-unicode-folded", '_WS_RUN = re.compile(r"[ \\t\\n\\r\\x0b\\x0c]+")',
+     '_WS_RUN = re.compile(r"\\s+")', ["test_r10_adv12_only_ascii_whitespace_is_folded"]),
+    ("R10-paren-unicode-ws", '_TRAILING_PAREN = re.compile(r"\\s*\\([^()]*\\)\\s*$", re.ASCII)',
+     '_TRAILING_PAREN = re.compile(r"\\s*\\([^()]*\\)\\s*$")',
+     ["test_r10_adv12_only_ascii_whitespace_is_folded"]),
+    ("R10-strip-unicode-ws", '    return _WS_RUN.sub(" ", title).strip(ASCII_WHITESPACE)',
+     '    return _WS_RUN.sub(" ", title).strip()', ["test_r10_adv12_only_ascii_whitespace_is_folded"]),
+]
+
+# R10-decoder-*: GENERATED (review r5 F4): every text column of items that is decoded (title,
+# created_at) and the shared decoder _text, each with every wrong decoder. Each is killed by
+# test_r10_adv13_decoder_matrix, which builds its two-copy cases from the same columns and
+# decoders (Round10Test.DECODED_COLUMNS, Round10Test.WRONG_DECODERS).
+_WRONG_DECODERS = ("strict", "replace", "backslashreplace", "ignore")
+_DECODER = []
+for _err in _WRONG_DECODERS:
+    _DECODER.append((f"R10-decoder-text-{_err}", _TEXT_BODY,
+                     f'        return v.decode("utf-8", "{_err}")', ["test_r10_adv13_decoder_matrix"]))
+    for _col in ("title", "created"):
+        _DECODER.append((f"R10-decoder-{_col}-{_err}", _APPEND,
+                         _APPEND.replace(f"_text({_col})",
+                                         f'({_col}.decode("utf-8", "{_err}") if isinstance({_col}, bytes) else {_col})'),
+                         ["test_r10_adv13_decoder_matrix"]))
+
+_SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10}
+# a generated decoder mutant that is the same text change as a named one above (R9-items-decoded-
+# with-replace, RE4, RD7-PORTED, RE8-PORTED) is not run twice
+_DECODER = [m for m in _DECODER if (m[1], m[2]) not in _SEEN]
+
+MUTANTS = ([m for m in MUTANTS if m[0] not in _RETIRED_R10] + _PORTED_R10 + _REVIEW_R5 + _R10
+           + _DECODER)
 
 
 def apply_all(tool: str, sandbox: str) -> None:

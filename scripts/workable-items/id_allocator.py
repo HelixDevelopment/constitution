@@ -26,10 +26,17 @@ TIPS  every ref (git for-each-ref: branches, remote-tracking refs, tags, notes; 
 SOURCES (no row is written; see READ SIDE EFFECTS)
   - database copies: the database path (default docs/workable_items.db) in the tree of every tip
     that names a commit or a tree (a tag may name a tree); plus the working-tree copy of this
-    worktree and of every MEMBER worktree; plus every --db given (explicit, by design). Every
-    ordinary table of a copy is read (TEXT and BLOB values as bytes); items.atm_id, title and
-    created_at are decoded with surrogateescape (lossless). A table whose NAME is not UTF-8 makes
-    the read BLIND (not handled; it fails closed).
+    worktree and of every MEMBER worktree; plus every --db given (explicit, by design). Each copy
+    is read from a private SNAPSHOT of its file, -wal and -journal (a committed copy: the three
+    blobs at the tip), never from the original (see READ SIDE EFFECTS). The tables come from
+    sqlite's catalogue (PRAGMA table_list), never from CREATE text: every ordinary and shadow
+    table, sqlite_schema included, is read (TEXT and BLOB values as bytes); a virtual table is
+    read only when its text is PROVEN readable (a full-text table whose integrity check passes and
+    whose text is stored in <name>_content or scans back with no NULL), otherwise it is CANNOT
+    READ: contentless or broken full-text tables, rtree, fts5vocab, a module this sqlite lacks,
+    and an external-content table with a real NULL cell (fail closed). items.atm_id is matched on
+    its bytes; title and created_at are decoded with surrogateescape (lossless). A table whose
+    NAME is not UTF-8 is CANNOT READ; CREATE text that is not UTF-8 is read like any other bytes.
   - commit objects (message AND headers, read raw through git cat-file --batch, so no byte of a
     message ends a record early) of every commit reachable from a tip.
   - EVERY blob of every tip tree and every tip that names a blob, whatever its bytes (each
@@ -68,8 +75,8 @@ MEMBERSHIP (three outcomes for every OTHER registered worktree; see member_workt
                does not list (unreadable or removed gitdir file). `next` and `reserve` are BLIND
                (exit 2); `check` and `audit` give a found result (exit 1) and otherwise UNKNOWN
                (exit 2). Never "free". CANNOT READ (a container whose content cannot be
-               expanded, or a contentless FTS table of a database copy, which keeps no text) has
-               the same three answers.
+               expanded, or a table of a database copy whose text cannot be read or proven
+               readable, see SOURCES) has the same three answers.
 
 ID DOMAIN  Ids are numbers 1 .. 2^63-1 (the engine's nextID uses int64). Every digit run is bounded
   by parse_digits BEFORE int() (leading zeros dropped, more than 19 significant digits is above
@@ -79,12 +86,15 @@ ID DOMAIN  Ids are numbers 1 .. 2^63-1 (the engine's nextID uses int64). Every d
   collide with an issuable id, so it is dropped and counted (sources.mentions_out_of_range); no
   id above the bound is ever printed or reserved.
 
-READ SIDE EFFECTS  sqlite opens every database read-only (URI built with pathlib, so '#', '?' and
-  '%' in paths are quoted), but opening a copy that is in WAL mode can create '-wal' and '-shm'
-  files next to it (measured 2026-12-09, sqlite 3.46.1). A read of another worktree's copy is
-  therefore not file-leaving-free. immutable=1 is deliberately NOT used: it would hide rows that
-  are still only in the WAL file of a live writer. Every git call runs with GIT_NO_LAZY_FETCH=1:
-  in a partial clone a missing object is BLIND, never fetched.
+READ SIDE EFFECTS  No database copy is ever opened by sqlite where it lies (revision 10). Its
+  file, -wal and -journal are read as plain files (opened for reading), each twice until both
+  reads agree (BLIND after 5 tries while a writer keeps changing it), and copied into a private
+  temporary directory; sqlite opens that snapshot, so a row that is only in the -wal is read, a
+  hot journal is rolled back in the snapshot, and nothing next to the original changes: not the
+  file, not -wal, not -journal, not -shm (an open of the original, even read-only, rewrote its
+  -shm: measured 2026-12-15, sqlite 3.46.1), no file is created. -shm is never copied (it is
+  rebuilt from -wal). Every git call runs with GIT_NO_LAZY_FETCH=1: in a partial clone a missing
+  object is BLIND, never fetched. Titles are compared with ASCII whitespace folded only.
 
 RESERVATION
   `reserve` writes a small JSON note as a git blob and creates
@@ -147,7 +157,6 @@ import threading
 import zipfile
 import zlib
 from dataclasses import dataclass, field
-from pathlib import Path
 
 EXIT_OK, EXIT_REFUSED, EXIT_BLIND, EXIT_USAGE = 0, 1, 2, 64
 RESERVED_NS = "refs/workable-items/reserved/"
@@ -297,16 +306,11 @@ def check_db_path(db_path: str) -> None:
                          "(no empty, '.' or '..' part)")
 
 
-def ro_uri(path: str) -> str:
-    """sqlite read-only URI; pathlib percent-encodes '#', '?', '%' and spaces."""
-    return Path(path).resolve().as_uri() + "?mode=ro"
-
-
 def _text(v) -> str | None:
     """A cell of items as text. Bytes that are not UTF-8 are kept as lone surrogates
     (surrogateescape, revision 9, review r4 S1): the decode is lossless, so two titles that differ
     only in such a byte stay different (with "replace" b"abc \\xff" and b"abc \\xfe" both became
-    "abc \\ufffd" and audit merged them)."""
+    "abc \\ufffd" and audit merged them; revision 10, F4: every wrong decoder is pinned by a test)."""
     if v is None or isinstance(v, str):
         return v
     if isinstance(v, bytes):
@@ -314,80 +318,176 @@ def _text(v) -> str | None:
     return str(v)
 
 
-# a contentless FTS table (FTS4 content="", FTS5 content=''): sqlite keeps only its full-text
-# index, not its text, so an id written into it cannot be read back (review r4 D2)
-_CONTENTLESS = re.compile(r"(?is)^\s*CREATE\s+VIRTUAL\s+TABLE\b.*?\bUSING\s+fts[345]\s*\(.*"
-                          r"\bcontent\s*=\s*(?:''|\"\")")
+# the parts of a database copy that hold rows: the file, its write-ahead log and its rollback
+# journal. -shm is only an index of the -wal file and is rebuilt from it; it is never copied.
+COPY_PARTS = ("", "-wal", "-journal")
+SNAPSHOT_TRIES = 5
 
 
-def contentless_tables(con: sqlite3.Connection) -> list[str]:
-    """Names of the contentless FTS tables of a copy: CANNOT READ, never read as 'no id here'."""
-    con.text_factory = str
-    return [show(name) for name, sql in con.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")
-            if _CONTENTLESS.search(sql or "")]
+def _read_part(path: str, label: str) -> bytes | None:
+    """The bytes of one part of a copy, or None when it does not exist. Opened for reading only."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as e:
+        raise Blind(f"database copy {label}: {os.path.basename(path)} cannot be read ({e.strerror})") from e
 
 
-def other_table_ids(con: sqlite3.Connection, prefix: str) -> list[tuple[bytes, str]]:
-    """Every id of `prefix` in any text or blob value of any ordinary table, `items` included
-    (item_history, obsolete_details, test_diary, parent_atm_id, ...): an id that left
-    `items.atm_id` still blocks its number (review F4). A working-tree copy is not covered by the
-    raw-bytes scan of committed blobs. Virtual tables are skipped: their content is in their shadow
-    tables (an FTS5 table x: x_content), which are ordinary tables and read here; a virtual table
-    whose module this sqlite does not have would make the read fail. A CONTENTLESS FTS table keeps
-    no text at all: read_db reports it CANNOT READ (contentless_tables). Values are read as BYTES
-    (review r2 G4): a TEXT cell that is not UTF-8 is matched on its bytes, never a decode error that
-    makes the whole run BLIND. Ids are matched on the raw bytes only (no base64 or zlib view)."""
-    rx = id_regex(prefix)
+def snapshot(path: str, label: str, dest: str) -> None:
+    """Copy the database file, its -wal and its -journal into `dest` (a new private directory) as
+    copy.db, copy.db-wal, copy.db-journal (revision 10, review r5 F3). sqlite never opens the
+    original: opening it, even read-only, rewrites its -shm (measured, sqlite 3.46.1) and a
+    read-only open cannot roll back a hot journal. The snapshot is consistent: every part is read
+    twice and the two reads must agree (a writer between them: try again, BLIND after
+    SNAPSHOT_TRIES)."""
+    for _ in range(SNAPSHOT_TRIES):
+        first = {sfx: _read_part(path + sfx, label) for sfx in COPY_PARTS}
+        if first[""] is None:
+            raise Blind(f"database copy {label} disappeared while it was read")
+        if all(_read_part(path + sfx, label) == data for sfx, data in first.items()):
+            for sfx, data in first.items():
+                if data is not None:
+                    with open(os.path.join(dest, "copy.db" + sfx), "wb") as fh:
+                        fh.write(data)
+            return
+    raise Blind(f"database copy {label} changed while it was read ({SNAPSHOT_TRIES} tries)")
+
+
+def _qname(name: bytes) -> str:
+    """A quoted table or column name for SQL. A name that is not UTF-8 raises UnicodeDecodeError,
+    which read_tables turns into CANNOT READ (Python's sqlite3 takes SQL text as UTF-8 only)."""
+    return '"' + name.decode("utf-8").replace('"', '""') + '"'
+
+
+def _ids_in_rows(rows, rx, table: str) -> list[tuple[bytes, str]]:
     found = []
-    con.text_factory = str   # the schema: table names and CREATE text
-    tables = con.execute("SELECT name, sql FROM sqlite_master WHERE type='table'").fetchall()
-    con.text_factory = bytes  # the data: every TEXT value as its bytes
-    for name, sql in tables:
-        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):
-            continue
-        q = '"' + name.replace('"', '""') + '"'
-        for row in con.execute(f"SELECT * FROM {q}"):
-            for v in row:   # TEXT and BLOB both arrive as bytes; numbers and NULL carry no id
-                if isinstance(v, bytes):
-                    found.extend((m.group(1), show(name)) for m in rx.finditer(v))
+    for row in rows:
+        for v in row:   # TEXT and BLOB both arrive as bytes; numbers and NULL carry no id
+            if isinstance(v, bytes):
+                found.extend((m.group(1), table) for m in rx.finditer(v))
     return found
 
 
-def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
+def virtual_table_rows(con: sqlite3.Connection, name: bytes):
+    """Prove that the text of a virtual table can be read (revision 10, review r5 F1: fail closed;
+    the revision-9 test of the CREATE text missed spellings of an empty content option). Returns
+    (rows, None) with the rows to read for ids ([] when its text is read through its shadow table
+    <name>_content), or (None, reason) for CANNOT READ. Nothing is read from the CREATE text:
+      - its columns (PRAGMA table_xinfo) must be those of a full-text table: a hidden column
+        'rank' (FTS5) or 'docid' (FTS3/4). Any other module (rtree, fts5vocab, a module this sqlite
+        does not have) is CANNOT READ;
+      - its integrity check must pass ('integrity-check', with rank 1 for FTS5): it compares the
+        full-text index with the text the table reads back, so an external content table that is
+        missing, empty, stale or holds only some rows fails it;
+      - its text is stored: sqlite lists a shadow table <name>_content (read as an ordinary
+        table), or else a scan of the table returns every row with no NULL column (a contentless
+        table returns NULL or refuses to scan). An external content table with a real NULL cell is
+        therefore CANNOT READ too: fail closed, never 'free'.
+    Runs on the private snapshot only: the integrity check is an INSERT statement."""
+    q = _qname(name)
     try:
-        con = sqlite3.connect(ro_uri(path), uri=True)
-        try:
-            cols = {r[1] for r in con.execute("PRAGMA table_info(items)")}
-            if "atm_id" not in cols:
-                raise Blind(f"database copy {label} has no items.atm_id column")
-            sel = "atm_id, title, " + ("created_at" if "created_at" in cols else "NULL")
-            con.text_factory = bytes   # a title that is not UTF-8 is decoded by _text(), never BLIND (r2 G4)
-            rows = con.execute(f"SELECT {sel} FROM items").fetchall()
-            other = other_table_ids(con, prefix)
-            blank = contentless_tables(con)
-        finally:
-            con.close()
+        info = con.execute(f"PRAGMA main.table_xinfo({q})").fetchall()
     except sqlite3.Error as e:
-        raise Blind(f"database copy {label} cannot be read: {e}") from e
+        return None, f"a virtual table whose columns cannot be read ({e}): its text cannot be proven readable"
+    hidden = {r[1] for r in info if r[6]}
+    cols = [r[1] for r in info if not r[6]]
+    if b"rank" in hidden:
+        check = f"INSERT INTO {q}({q}, rank) VALUES ('integrity-check', 1)"
+    elif b"docid" in hidden:
+        check = f"INSERT INTO {q}({q}) VALUES ('integrity-check')"
+    else:
+        return None, "a virtual table that is not a full-text (FTS3/4/5) table: its text cannot be proven readable"
+    try:
+        con.execute(check)
+    except sqlite3.Error as e:
+        return None, f"a full-text table whose index does not match the text it reads back ({e})"
+    finally:
+        con.rollback()
+    kinds = dict(con.execute("SELECT name, type FROM pragma_table_list WHERE schema = 'main'").fetchall())
+    if kinds.get(name + b"_content") == b"shadow":
+        return [], None
+    try:
+        rows = con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM {q}").fetchall()
+    except sqlite3.Error as e:
+        return None, f"a full-text table that keeps no text of its own and cannot be scanned ({e})"
+    except UnicodeDecodeError:
+        return None, "a full-text table with a column name that is not UTF-8 cannot be queried"
+    if any(v is None for row in rows for v in row):
+        return None, "a full-text table that returns NULL text for an indexed row (contentless): its text is not stored"
+    return rows, None
+
+
+def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes, str]], list[tuple[str, str]]]:
+    """Every id of `prefix` in any value of any table of the copy, and the tables that cannot be
+    read. Tables come from the catalogue (PRAGMA table_list, revision 10), never from CREATE text:
+    'table' and 'shadow' (sqlite_schema included: an id in a CREATE text or a default is read) are
+    read whole; a 'virtual' table only once virtual_table_rows proves its text readable; a view
+    holds no rows of its own. Values are read as BYTES (review r2 G4): a TEXT cell that is not
+    UTF-8 is matched on its bytes, never a decode error. Ordinary tables first, by name, then
+    virtual tables, by name (the first table that holds an id is the one reported)."""
+    rx = id_regex(prefix)
+    con.text_factory = bytes
+    catalogue = sorted(con.execute("SELECT name, type FROM pragma_table_list WHERE schema = 'main'").fetchall())
+    ordinary = [n for n, t in catalogue if t in (b"table", b"shadow")]
+    virtual = [n for n, t in catalogue if t == b"virtual"]   # a view holds no rows of its own
+    found, unreadable = [], []
+    for name in ordinary + virtual:
+        shown = show(name.decode("utf-8", "surrogateescape"))
+        try:
+            q = _qname(name)
+        except UnicodeDecodeError:
+            unreadable.append((shown, "a table whose name is not UTF-8 cannot be queried"))
+            continue
+        if name in ordinary:
+            rows = con.execute(f"SELECT * FROM main.{q}")
+        else:
+            rows, why = virtual_table_rows(con, name)
+            if why:
+                unreadable.append((shown, why))
+                continue
+        found.extend(_ids_in_rows(rows, rx, shown))
+    return found, unreadable
+
+
+def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
+    """Read one database copy through a private snapshot (revision 10): the original is never
+    opened by sqlite, so it is never written (no -shm change, no checkpoint, no file created), a
+    row that is only in its -wal is read, and a hot journal is rolled back in the snapshot."""
+    with tempfile.TemporaryDirectory(prefix="idalloc-copy-") as tmp:
+        snapshot(path, label, tmp)
+        try:
+            con = sqlite3.connect(os.path.join(tmp, "copy.db"))
+            try:
+                con.text_factory = bytes
+                cols = {r[1] for r in con.execute("PRAGMA main.table_info(items)")}
+                if b"atm_id" not in cols:
+                    raise Blind(f"database copy {label} has no items.atm_id column")
+                sel = "atm_id, title, " + ("created_at" if b"created_at" in cols else "NULL")
+                rows = con.execute(f"SELECT {sel} FROM main.items").fetchall()
+                other, blank = read_tables(con, prefix)
+            finally:
+                con.close()
+        except sqlite3.Error as e:
+            raise Blind(f"database copy {label} cannot be read: {e}") from e
     for digits, table in other:
         scan.note_mention(digits, f"database-text:{label}:{table}")
-    for table in blank:
-        scan.unreadable.append({"path": f"database:{label}:{table}", "reason": "a contentless FTS "
-                                "table: sqlite keeps only its full-text index, not its text, so an "
-                                "id written into it cannot be read"})
-    want = prefix + "-"
+    for table, why in blank:
+        scan.unreadable.append({"path": f"database:{label}:{table}", "reason": why})
+    want = prefix.encode() + b"-"
     not_ids = 0
-    for atm_id, title, created in rows:
-        atm_id = _text(atm_id)  # a BLOB id is still an id: sqlite stores what it is given
-        if not isinstance(atm_id, str) or not atm_id.startswith(want):
-            not_ids += 1        # NULL or another prefix: not an id of this prefix
+    for atm_id, title, created in rows:   # text_factory bytes: a TEXT or BLOB id is bytes
+        if not isinstance(atm_id, bytes) or not atm_id.startswith(want):
+            not_ids += 1        # NULL, a number or another prefix: not an id of this prefix
             continue
-        m = re.match(r"[0-9]+", atm_id[len(want):])
+        m = re.match(rb"[0-9]+", atm_id[len(want):])   # matched on the bytes: no decoder (F4)
         if not m:
             not_ids += 1
             continue
-        n = check_domain(m.group(0), f"database copy {label} ({atm_id[:40]})")
-        scan.db_ids.setdefault(n, []).append((label, atm_id, _text(title) or "", _text(created)))
+        atm_text = _text(atm_id)
+        n = check_domain(m.group(0), f"database copy {label} ({show(atm_text[:40])})")
+        scan.db_ids.setdefault(n, []).append((label, atm_text, _text(title) or "", _text(created)))
     scan.count("database_copies")
     if not_ids:
         scan.count("database_rows_without_id", not_ids)
@@ -466,17 +566,21 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     commit_tips = sorted(set(commit_tips) | set(stash) | set(heads))   # stash entries and worktree HEADs are tips too
     tree_tips = sorted({obj for obj, typ in peeled.values() if typ == "tree"})
     # database copies in the tree of every tip that names a commit or a tree (dedup by blob)
-    blobs: dict[str, str] = {}
+    # (the file, its -wal and its -journal at that tip; dedup by the three blobs)
+    blobs: dict[tuple, str] = {}
     for tip in commit_tips + tree_tips:
-        blob = db_blob_at(top, tip, db_path)
-        if blob is not None:
-            blobs.setdefault(blob, tip)
+        parts = db_blobs_at(top, tip, db_path)
+        if parts[0] is not None:
+            blobs.setdefault(parts, tip)
     with tempfile.TemporaryDirectory(prefix="idalloc-") as tmp:
-        for i, (blob, tip) in enumerate(sorted(blobs.items())):
-            dest = os.path.join(tmp, f"{i}.db")
-            with open(dest, "wb") as fh:
-                fh.write(git(top, "cat-file", "blob", blob))
-            read_db(dest, f"{tip[:8]}:{db_path}", prefix, scan)
+        for i, (parts, tip) in enumerate(sorted(blobs.items(), key=lambda kv: [b or "" for b in kv[0]])):
+            stage = os.path.join(tmp, str(i))
+            os.mkdir(stage)
+            for sfx, blob in zip(COPY_PARTS, parts, strict=True):
+                if blob is not None:
+                    with open(os.path.join(stage, "copy.db" + sfx), "wb") as fh:
+                        fh.write(git(top, "cat-file", "blob", blob))
+            read_db(os.path.join(stage, "copy.db"), f"{tip[:8]}:{db_path}", prefix, scan)
     work_db = os.path.join(top, db_path)
     if db_present(work_db, f"worktree:{db_path}"):
         read_db(work_db, f"worktree:{db_path}", prefix, scan)
@@ -529,25 +633,28 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     return scan
 
 
-def db_blob_at(top: str, tip: str, db_path: str) -> str | None:
-    """The blob of the database path in the tree of `tip`, or None when that tree has no file
-    there. git ls-tree, not rev-parse: rev-parse answers 1 both for 'no such path' and for 'the
-    tree cannot be read' (a partial clone); ls-tree exits 0 with no entry only for 'no such
-    path' and fails otherwise (BLIND). A symbolic link at the path is BLIND; a directory or a
-    submodule at the path is not a database file (None)."""
-    out = git(top, "ls-tree", "-z", "--full-tree", tip, "--", db_path)
-    want = os.fsencode(db_path)
+def db_blobs_at(top: str, tip: str, db_path: str) -> tuple:
+    """The blobs of the database path and of its -wal and -journal (COPY_PARTS, revision 10: a
+    committed copy is read with the same parts as a working-tree copy) in the tree of `tip`; None
+    for a part that tree has no file for. git ls-tree, not rev-parse: rev-parse answers 1 both for
+    'no such path' and for 'the tree cannot be read' (a partial clone); ls-tree exits 0 with no
+    entry only for 'no such path' and fails otherwise (BLIND). A symbolic link at a path is BLIND;
+    a directory or a submodule at a path is not a file (None)."""
+    paths = [db_path + sfx for sfx in COPY_PARTS]
+    out = git(top, "ls-tree", "-z", "--full-tree", tip, "--", *paths)
+    want = {os.fsencode(p): k for k, p in enumerate(paths)}
+    got: list = [None] * len(paths)
     for ent in out.split(b"\0"):
         meta, tab, path = ent.partition(b"\t")
-        if not tab or path != want:
+        if not tab or path not in want:
             continue
         mode, typ, sha = meta.split(b" ")
         if typ != b"blob":
-            return None
+            continue
         if mode == b"120000":
-            raise Blind(f"{db_path} at {tip[:8]} is a symbolic link; the database cannot be read")
-        return sha.decode("ascii")
-    return None
+            raise Blind(f"{show(os.fsdecode(path))} at {tip[:8]} is a symbolic link; the database cannot be read")
+        got[want[path]] = sha.decode("ascii")
+    return tuple(got)
 
 
 def peel(top: str, tips: list[str]) -> dict[str, tuple[str, str]]:
@@ -1497,13 +1604,23 @@ def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int 
             raise Blind(f"contention: lost {lost} reservation races; nothing reserved")
 
 
-_TRAILING_PAREN = re.compile(r"\s*\([^()]*\)\s*$")
+# Only ASCII whitespace is folded (revision 10, review r5 F7): str.split() also splits on
+# \x1c-\x1f, \x85, \xa0, U+2028 and other characters Python counts as whitespace, so two titles
+# that differ only in one of them were merged into one item. re.ASCII keeps \s to the same set.
+ASCII_WHITESPACE = " \t\n\r\x0b\x0c"
+_WS_RUN = re.compile(r"[ \t\n\r\x0b\x0c]+")
+_TRAILING_PAREN = re.compile(r"\s*\([^()]*\)\s*$", re.ASCII)
+
+
+def fold(title: str) -> str:
+    """A title with every run of ASCII whitespace made one space and none at either end."""
+    return _WS_RUN.sub(" ", title).strip(ASCII_WHITESPACE)
 
 
 def title_key(title: str) -> str:
     """A title without trailing parenthesised status notes ("(implemented, PROVISIONAL-DONE)"),
     whitespace folded: the engine and its users append such notes to an item's title."""
-    t = " ".join(title.split())
+    t = fold(title)
     while True:
         u = _TRAILING_PAREN.sub("", t)
         if u == t or not u:
@@ -1512,8 +1629,11 @@ def title_key(title: str) -> str:
 
 
 def note_chain(title: str) -> set:
-    """Every form of a folded title reached by removing trailing notes one at a time."""
-    t = " ".join(title.split())
+    """Every form of a title reached by removing trailing notes one at a time. The caller passes
+    a title it has already folded (different_notes, the only caller), so no fold here: a second
+    fold would be a step no input can observe (revision 10, mutant R10-note-chain-not-folded was
+    equivalent)."""
+    t = title
     out = {t}
     while True:
         u = _TRAILING_PAREN.sub("", t)
@@ -1528,7 +1648,7 @@ def different_notes(a: str, b: str) -> bool:
     "Port (Windows)"): neither is the other with notes appended. Such a merge is reported as an
     advisory (review F3): it may be one item whose status note changed (measured: CON-043) or two
     items told apart only by the note (UNCONFIRMED which, per pair)."""
-    fa, fb = " ".join(a.split()), " ".join(b.split())
+    fa, fb = fold(a), fold(b)
     return fa != fb and fa not in note_chain(fb) and fb not in note_chain(fa)
 
 
@@ -1598,8 +1718,8 @@ def audit(scan: Scan) -> tuple[list[dict], list[dict]]:
 
 def trailing_notes(title: str) -> str:
     """What title_key removed: the trailing parenthesised notes of a folded title."""
-    t = " ".join(title.split())
-    return t[len(title_key(t)):].strip()
+    t = fold(title)
+    return t[len(title_key(t)):].strip(ASCII_WHITESPACE)
 
 
 def distinct_views(titles: list[str], width: int = 60) -> list[str]:

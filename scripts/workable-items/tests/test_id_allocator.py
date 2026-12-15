@@ -12,12 +12,14 @@ The tool under test may be overridden with ID_ALLOCATOR (used by the mutation ru
 from __future__ import annotations
 
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
 import concurrent.futures
 import importlib.util
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -1922,30 +1924,30 @@ DB_READ_CONTRACT_R8 = (
      "test_r7_read_db_never_creates_a_missing_file"),
     ("DB02", "a row that exists only in the -wal file of a copy (WAL mode, writer gone) is read",
      "test_r8_db02_wal_only_row_is_read"),
-    ("DB03", "after a run the database file and its -wal file are byte-identical and the -wal "
-             "file still exists (working-tree copy and --db copy)",
+    ("DB03", ("after a run the database file and its -wal file are byte-identical and the -wal "
+             "file still exists (working-tree copy and --db copy)"),
      "test_r8_db03_database_and_wal_unchanged_by_a_run"),
     ("DB04", "the all-tables read covers items itself: an id in a column other than atm_id",
      "test_r8_db04_id_in_another_column_of_items_is_read"),
     ("DB05", "an id in an ordinary table other than items (TEXT; BLOB; a quoted name) is read",
      "test_r7_worktree_db_id_only_in_another_table_is_used"),
-    ("DB06", "an ORDINARY table whose name ends like a shadow table (_content, _data, _config, "
-             "_docsize, _idx) is read",
+    ("DB06", ("an ORDINARY table whose name ends like a shadow table (_content, _data, _config, "
+             "_docsize, _idx) is read"),
      "test_r8_db06_ordinary_table_with_shadow_suffix_is_read"),
     ("DB07", "every id in one value is read, not only the first (TEXT and BLOB)",
      "test_r8_db07_every_id_in_one_value_is_read"),
-    ("DB08", "an FTS5 table: the virtual table is skipped and its id is read through the "
-             "shadow table x_content (label :x_content)",
+    ("DB08", ("an FTS5 table: the virtual table is skipped and its id is read through the "
+             "shadow table x_content (label :x_content)"),
      "test_r8_db08_fts5_read_through_shadow_table"),
-    ("DB09", "a virtual table whose module is not loaded is skipped: no BLIND, other tables "
-             "still read",
-     "test_r8_db09_virtual_table_with_unknown_module_is_skipped"),
+    ("DB09", ("a virtual table whose module is not loaded: CANNOT READ (revision 10, fail closed: "
+             "its text cannot be proven readable), no BLIND, other tables still read"),
+     "test_r8_db09_virtual_table_with_unknown_module_cannot_be_read"),
     ("DB10", "a TEXT cell that is not UTF-8 in another table: no BLIND, an id in its bytes is read",
      "test_r8_db10_undecodable_cell_in_another_table"),
     ("DB11", "a TEXT cell that is not UTF-8 in items (title): no BLIND, the row's id is read",
      "test_r8_db11_undecodable_title_in_items"),
-    ("DB12", "a committed (tip-tree) copy gets the same all-tables read (--no-tree-scan, so the "
-             "raw-blob scan cannot stand in for it)",
+    ("DB12", ("a committed (tip-tree) copy gets the same all-tables read (--no-tree-scan, so the "
+             "raw-blob scan cannot stand in for it)"),
      "test_r8_db12_committed_copy_other_table_read"),
 )
 
@@ -2017,9 +2019,9 @@ DB_READ_RULES = (
     ("fts5_shadow", "an FTS5 table: the virtual table is skipped, its id read through x_content",
      _sql("CREATE VIRTUAL TABLE x USING fts5(body)", "INSERT INTO x VALUES ('see CON-713')"),
      {713: "table:x_content"}, None),
-    ("unknown_module", "a virtual table whose module is not loaded is skipped: no BLIND, other "
-                       "tables still read",
-     _unknown_module, {714: "table:item_history"}, 0),
+    ("unknown_module", ("a virtual table whose module is not loaded: CANNOT READ (revision 10), no "
+                       "BLIND, other tables still read"),
+     _unknown_module, {714: "table:item_history"}, {"unreadable": ("v",)}),
     ("undecodable_cell", "a TEXT cell that is not UTF-8 in another table: no BLIND, its id is read",
      _sql("CREATE TABLE item_history (note TEXT)",
           ("INSERT INTO item_history VALUES (CAST(? AS TEXT))", (b"\xff\xfe see CON-715 \xc3(",))),
@@ -2032,13 +2034,13 @@ DB_READ_RULES = (
           ("INSERT INTO item_history VALUES (?, ?)",
            ("x" * 5000 + " CON-717", b"\x01" * 9000 + b" CON-718"))),
      {717: "table:item_history", 718: "table:item_history"}, None),
-    ("contentless_fts5", "a contentless FTS5 table (content=''): its text is not stored, so it is "
-                         "CANNOT READ (exit 2), never 'free'",
+    ("contentless_fts5", ("a contentless FTS5 table (content=''): its text is not stored, so it is "
+                         "CANNOT READ (exit 2), never 'free'"),
      _sql("CREATE VIRTUAL TABLE c USING fts5(body, content='')",
           "INSERT INTO c(rowid, body) VALUES (1, 'see CON-719')"),
      {719: "cannot-read:c"}, 2),
-    ("fts5_external", "an external-content FTS5 table (content='t'): read through the ordinary "
-                      "table t, never CANNOT READ",
+    ("fts5_external", ("an external-content FTS5 table (content='t'): read through the ordinary "
+                      "table t, never CANNOT READ"),
      _sql("CREATE TABLE t (body TEXT)", "INSERT INTO t VALUES ('see CON-724')",
           "CREATE VIRTUAL TABLE e USING fts5(body, content='t')",
           "INSERT INTO e(rowid, body) SELECT rowid, body FROM t"),
@@ -2055,12 +2057,273 @@ DB_READ_RULES = (
      _sql(("INSERT INTO items VALUES ('CON-722', 'created bytes', CAST(? AS TEXT), 'Issues')",
            (b"2026-12-15 \xff",))),
      {722: "items"}, 0),
-    ("items_location_bytes", "items.current_location that is not UTF-8: no BLIND, the row's id is "
-                             "read",
+    ("items_location_bytes", ("items.current_location that is not UTF-8: no BLIND, the row's id is "
+                             "read"),
      _sql(("INSERT INTO items VALUES ('CON-723', 'location bytes', 't723', CAST(? AS TEXT))",
            (b"Iss\xffues",))),
      {723: "items"}, 0),
 )
+
+_WAL_WRITER = (
+    "import os, sqlite3, sys\n"
+    "con = sqlite3.connect(sys.argv[1])\n"
+    "con.execute('PRAGMA journal_mode=WAL').fetchall()\n"
+    "con.execute('PRAGMA wal_autocheckpoint=0').fetchall()\n"
+    "con.execute(\"INSERT INTO items VALUES (?, 'only in the WAL', 'tw', 'Issues')\", (sys.argv[2],))\n"
+    "con.commit()\n"
+    "os._exit(0)\n")   # no close, no checkpoint: the row stays only in <db>-wal
+
+
+# ---- Revision 10, structural replacement (review r5 of revision 9, NO-GO; fresh fixer): every copy
+# is read from a private SNAPSHOT (the file, its -wal and its -journal; never -shm; the original is
+# never opened by sqlite), and a virtual table is CANNOT READ unless its text is PROVEN readable
+# (fail closed, F1). The rules below extend DB_READ_RULES, so each is proven on all four copy
+# sources (F3). The full-text rules are GENERATED from every spelling of a contentless table and
+# every external-content state (F1, F2): no rule names one DDL spelling by hand.
+# Each rule's fifth element: {"unreadable": tables that are CANNOT READ without an id of their own,
+# "blind": copy sources on which every command is BLIND, "watch": extra file suffixes the no-write
+# check also compares (-shm)}. Every cell checks (Round9DbReadTest._cell): each id, the negative
+# control, `next` (exit 2 iff something is CANNOT READ, and the CANNOT READ set exactly), `audit`, and
+# that no command wrote the copy (the file, -wal, -journal, the directory listing, git status).
+
+_R10_IDS = iter(range(801, 1000))
+
+
+def _writer(code, *args):
+    """A setup step that runs `code` in a separate python process (it may os._exit mid-transaction)."""
+    def setup(path):
+        subprocess.run([sys.executable, "-c", code, path, *args], check=True)
+    return setup
+
+
+def _steps(*steps):
+    def setup(path):
+        for st in steps:
+            st(path)
+    return setup
+
+
+def _hot_journal_check(atm_id):
+    """Precondition of the hot-journal rule: the -journal exists, and the database file ALONE (no
+    journal) no longer holds the committed id (so a reader that drops the journal loses it)."""
+    def setup(path):
+        import shutil
+        if not os.path.exists(path + "-journal"):
+            raise AssertionError("precondition: the writer left a hot -journal")
+        d = tempfile.mkdtemp(prefix="idalloc-hj-")
+        try:
+            shutil.copyfile(path, os.path.join(d, "a.db"))
+            con = sqlite3.connect(os.path.join(d, "a.db"))
+            ids = {r[0] for r in con.execute("SELECT atm_id FROM items")}
+            con.close()
+        finally:
+            shutil.rmtree(d)
+        if atm_id in ids or "XXX-000" not in ids:
+            raise AssertionError(f"precondition: without the journal the file holds {sorted(ids)[:5]}")
+    return setup
+
+
+_JOURNAL_WRITER = (
+    "import os, sqlite3, sys\n"
+    "con = sqlite3.connect(sys.argv[1], isolation_level=None)\n"
+    "con.execute('PRAGMA journal_mode=DELETE').fetchall()\n"
+    "con.execute('PRAGMA cache_size=10').fetchall()\n"
+    "con.execute('CREATE TABLE pad (x TEXT)')\n"
+    "con.execute('BEGIN')\n"
+    "con.execute(\"UPDATE items SET atm_id = 'XXX-000' WHERE atm_id = ?\", (sys.argv[2],))\n"
+    "for k in range(2000):   # about 1 MB: the cache spills the updated page into the file\n"
+    "    con.execute('INSERT INTO pad VALUES (?)', ('x' * 500,))\n"
+    "os._exit(0)\n")   # no commit, no rollback: the file holds the update, the -journal the old pages
+
+
+def _wal_precondition(atm_id):
+    def setup(path):
+        with open(path, "rb") as fh:
+            if atm_id.encode() in fh.read():
+                raise AssertionError("precondition: the WAL row is in the database file")
+        with open(path + "-wal", "rb") as fh:
+            if atm_id.encode() not in fh.read():
+                raise AssertionError("precondition: the row is not in the -wal file")
+        if not os.path.exists(path + "-shm"):
+            raise AssertionError("precondition: the writer left a -shm file")
+    return setup
+
+
+def _remove(path):
+    for sfx in ("", "-wal", "-journal", "-shm"):
+        if os.path.exists(path + sfx):
+            os.unlink(path + sfx)
+
+
+def _ddl_bytes(n):
+    def setup(path):
+        _sql("CREATE TABLE notes (v TEXT)", f"INSERT INTO notes VALUES ('CON-{n}')")(path)
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("UPDATE sqlite_master SET sql = CAST(? AS TEXT) WHERE name = 'notes'",
+                    (b"CREATE TABLE notes (v TEXT) -- \xff\xfe not UTF-8",))
+        con.commit()
+        con.close()
+    return setup
+
+
+def _r10_store_rules():
+    """The copy-store rules: WAL, -shm, hot journal, a missing copy, DDL text that is not UTF-8."""
+    out = []
+    n = next(_R10_IDS)
+    out.append(("wal_only", ("DB02: a row that exists only in the -wal file (WAL mode, writer gone) "
+                "is read"), _steps(_writer(_WAL_WRITER, f"CON-{n}"), _wal_precondition(f"CON-{n}")),
+                {n: "items"}, {}))
+    n = next(_R10_IDS)
+    out.append(("wal_shm_untouched", ("DB03: a WAL copy: the file, -wal AND -shm are byte-identical "
+                "after check, next and audit (the original is never opened by sqlite)"),
+                _steps(_writer(_WAL_WRITER, f"CON-{n}"), _wal_precondition(f"CON-{n}")),
+                {n: "items"}, {"watch": ("-shm",)}))
+    n = next(_R10_IDS)
+    out.append(("hot_journal", ("a copy with a hot rollback journal (writer died mid-transaction): "
+                "the committed row is read (the -journal is part of the snapshot), the original "
+                "and its -journal are not changed"),
+                _steps(_sql(f"INSERT INTO items VALUES ('CON-{n}', 'committed', 't', 'Issues')"),
+                       _writer(_JOURNAL_WRITER, f"CON-{n}"), _hot_journal_check(f"CON-{n}")),
+                {n: "items"}, {}))
+    out.append(("not_created", "DB01: a copy that does not exist is not created (--db: BLIND)",
+                _remove, {}, {"blind": ("dbopt",)}))
+    n = next(_R10_IDS)
+    out.append(("ddl_bytes", "F6: CREATE text that is not UTF-8: no BLIND, the table is read",
+                _ddl_bytes(n), {n: "table:notes"}, {}))
+    return out
+
+
+_CONTENTLESS_SPELLINGS = {
+    # module -> spellings of an empty content option; FTS4 refuses "content = ''" (measured)
+    "fts4": ("content=''", 'content=""', "content=[]", "content=``", "CONTENT=''"),
+    "fts5": ("content=''", 'content=""', "content=[]", "content=``", "CONTENT=''", "content = ''"),
+}
+_MODULE_SPELLINGS = ('"{m}"', "[{m}]", "`{m}`", "{M}", "{m} /* comment */ ")
+_CONTENTLESS_OPTIONS = {
+    "fts4": ("matchinfo=fts3",),
+    "fts5": ("columnsize=0", "detail=none", "detail=column", "contentless_delete=1",
+             "tokenize=\"unicode61 separators 'CON-0123456789'\""),
+}
+
+
+def _key(s):
+    return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
+
+
+def _r10_fts_rules():
+    out = []
+    # contentless: every spelling of the content option, every spelling of the module name, and the
+    # options that change what is stored (no docsize, no positions): always CANNOT READ
+    for m, spellings in _CONTENTLESS_SPELLINGS.items():
+        variants = [(f"{m}_{_key(sp) or 'x'}_{k}", m, sp, "") for k, sp in enumerate(spellings)]
+        variants += [(f"{m}_module_{k}", ms.format(m=m, M=m.upper()), "content=''", "")
+                     for k, ms in enumerate(_MODULE_SPELLINGS)]
+        variants += [(f"{m}_opt_{k}", m, "content=''", ", " + o)
+                     for k, o in enumerate(_CONTENTLESS_OPTIONS[m])]
+        for key, mod, sp, opt in variants:
+            n = next(_R10_IDS)
+            out.append((f"contentless_{key}", f"contentless {mod}(body, {sp}{opt}): CANNOT READ",
+                        _sql(f"CREATE VIRTUAL TABLE c USING {mod}(body, {sp}{opt})",
+                             f"INSERT INTO c(rowid, body) VALUES (3, 'see CON-{n}')"),
+                        {n: "cannot-read:c"}, {}))
+    # external content: the content is an ordinary table, a view, missing, empty, stale, or an
+    # ordinary table named like the shadow table x_content (table_list calls it 'shadow')
+    for m in ("fts4", "fts5"):
+        idc = "docid" if m == "fts4" else "rowid"
+        a = next(_R10_IDS)
+        out.append((f"{m}_external_table", (f"external-content {m} on an ordinary table: read, "
+                    "never CANNOT READ"),
+                    _sql("CREATE TABLE t (body TEXT)", f"INSERT INTO t VALUES ('see CON-{a}')",
+                         f"CREATE VIRTUAL TABLE e USING {m}(body, content='t')",
+                         f"INSERT INTO e({idc}, body) SELECT rowid, body FROM t"),
+                    {a: "table:t"}, {}))
+        a = next(_R10_IDS)
+        out.append((f"{m}_external_view", (f"external-content {m} on a view: the id exists only "
+                    "as a row of the virtual table, which is read"),
+                    _sql("CREATE TABLE nums (n INTEGER)", f"INSERT INTO nums VALUES ({a})",
+                         "CREATE VIEW vw AS SELECT rowid AS rowid, 'see CON-' || n AS body FROM nums",
+                         f"CREATE VIRTUAL TABLE e USING {m}(body, content='vw')",
+                         f"INSERT INTO e({idc}, body) SELECT rowid, body FROM vw"),
+                    {a: "table:e"}, {}))
+        a = next(_R10_IDS)
+        out.append((f"{m}_external_missing", (f"external-content {m} whose content table does not "
+                    "exist: CANNOT READ"),
+                    _sql(f"CREATE VIRTUAL TABLE e USING {m}(body, content='nosuch')",
+                         f"INSERT INTO e({idc}, body) VALUES (3, 'see CON-{a}')"),
+                    {a: "cannot-read:e"}, {}))
+        a = next(_R10_IDS)
+        out.append((f"{m}_external_empty", (f"external-content {m} whose content table holds no "
+                    "row of the index: CANNOT READ"),
+                    _sql("CREATE TABLE t (body TEXT)",
+                         f"CREATE VIRTUAL TABLE e USING {m}(body, content='t')",
+                         f"INSERT INTO e({idc}, body) VALUES (3, 'see CON-{a}')"),
+                    {a: "cannot-read:e"}, {}))
+        a, b = next(_R10_IDS), next(_R10_IDS)
+        out.append((f"{m}_external_stale", (f"external-content {m} whose content table holds other "
+                    "text than the index: the table's id is read, the index's is CANNOT READ"),
+                    _sql("CREATE TABLE t (body TEXT)", f"INSERT INTO t(rowid, body) VALUES (3, 'see CON-{a}')",
+                         f"CREATE VIRTUAL TABLE e USING {m}(body, content='t')",
+                         f"INSERT INTO e({idc}, body) VALUES (3, 'see CON-{b}')"),
+                    {a: "table:t", b: "cannot-read:e"}, {}))
+        a = next(_R10_IDS)
+        out.append((f"{m}_external_shadow_name", (f"external-content {m} on an ordinary table named "
+                    "e_content (listed as a shadow table) that lacks the indexed row: CANNOT READ"),
+                    _sql(f"CREATE VIRTUAL TABLE e USING {m}(body, content='e_content')",
+                         "CREATE TABLE e_content (body TEXT)",
+                         f"INSERT INTO e({idc}, body) VALUES (3, 'see CON-{a}')"),
+                    {a: "cannot-read:e"}, {}))
+    # stored content: read through the shadow table x_content, the virtual table never CANNOT READ
+    for mod in ("fts3", "fts4", "fts4(body, matchinfo=fts3", "fts5", "fts5(body, columnsize=0",
+                "fts5(body, detail=none"):
+        a = next(_R10_IDS)
+        create = (f"CREATE VIRTUAL TABLE x USING {mod})" if "(" in mod
+                  else f"CREATE VIRTUAL TABLE x USING {mod}(body)")
+        out.append((f"stored_{_key(mod)}", f"{create}: read through x_content",
+                    _sql(create, f"INSERT INTO x(rowid, body) VALUES (3, 'see CON-{a}')"),
+                    {a: "table:x_content"}, {}))
+    # other modules: fail closed even when a shadow table holds the text
+    a = next(_R10_IDS)
+    out.append(("rtree_aux", ("an rtree with an auxiliary column: the shadow r_rowid is read, the "
+                "virtual table is CANNOT READ (not a full-text table: fail closed)"),
+                _sql("CREATE VIRTUAL TABLE r USING rtree(id, x0, x1, +note)",
+                     f"INSERT INTO r VALUES (1, 0, 1, 'see CON-{a}')"),
+                {a: "table:r_rowid"}, {"unreadable": ("r",)}))
+    a = next(_R10_IDS)
+    out.append(("fts5vocab", ("an fts5vocab table: CANNOT READ (fail closed); the FTS5 text is read "
+                "through x_content"),
+                _sql("CREATE VIRTUAL TABLE x USING fts5(body)",
+                     f"INSERT INTO x(rowid, body) VALUES (3, 'see CON-{a}')",
+                     "CREATE VIRTUAL TABLE vv USING fts5vocab(x, 'row')"),
+                {a: "table:x_content"}, {"unreadable": ("vv",)}))
+    return out
+
+
+def _r10_late_rules():
+    """Rules added after the first revision-10 run (appended so the ids above do not move):
+    an id that exists only in the schema text (a column DEFAULT of an empty table) is read from
+    sqlite_schema, an ordinary table like any other; a stored full-text table with a NULL cell is
+    read through its shadow table, never CANNOT READ (the NULL test is only for a table whose
+    text has no shadow table: never over-blocked)."""
+    out = []
+    a = next(_R10_IDS)
+    out.append(("ddl_default", ("an id only in a column DEFAULT of an empty table: read from "
+                "sqlite_schema (the schema is a table like any other)"),
+                _sql(f"CREATE TABLE notes (v TEXT DEFAULT 'CON-{a}')"),
+                {a: "table:sqlite_schema"}, {}))
+    for m in ("fts4", "fts5"):
+        a = next(_R10_IDS)
+        out.append((f"stored_{m}_null_cell", (f"a stored {m} table with a NULL cell: read through "
+                    "x_content, never CANNOT READ"),
+                    _sql(f"CREATE VIRTUAL TABLE x USING {m}(a, b)",
+                         f"INSERT INTO x(rowid, a, b) VALUES (3, 'see CON-{a}', NULL)"),
+                    {a: "table:x_content"}, {}))
+    return out
+
+
+DB_READ_RULES = (DB_READ_RULES + tuple(_r10_store_rules()) + tuple(_r10_fts_rules())
+                 + tuple(_r10_late_rules()))
+
 
 DB_READ_CELLS = tuple(
     (f"{src}x{rule}", f"{what}: {contract}", f"test_r9_db_{src}_{rule}")
@@ -2074,8 +2337,8 @@ ADVISORY_DECISION = (
      "test_r8_adv01_sibling_notes_fire"),
     ("ADV02", "sibling notes, one created_at unique in each copy -> no advisory (the stamp joins)",
      "test_r8_adv02_sibling_notes_with_shared_unique_stamp"),
-    ("ADV03", "sibling notes, an equal created_at that is a batch stamp in one copy -> notes "
-              "advisory (a batch stamp is no identity)",
+    ("ADV03", ("sibling notes, an equal created_at that is a batch stamp in one copy -> notes "
+              "advisory (a batch stamp is no identity)"),
      "test_r8_adv03_sibling_notes_with_batch_stamp_fire"),
     ("ADV04", "one title is the other plus a note -> no advisory",
      "test_r8_adv04_appended_note_is_not_advisory"),
@@ -2089,24 +2352,27 @@ ADVISORY_DECISION = (
      "test_r8_adv08_different_titles_shared_stamp"),
     ("ADV09", "different titles, different created_at -> collision, no advisory",
      "test_r8_adv09_different_titles_collide"),
-    ("ADV10", "output: each unordered pair is printed once (text and JSON), and two titles that "
+    ("ADV10", ("output: each unordered pair is printed once (text and JSON), and two titles that "
               "share a long prefix never print as the same string (also when the differences of "
-              "three titles lie further apart than the view width)",
+              "three titles lie further apart than the view width)"),
      "test_r8_adv10_output_pairs_once_and_distinct"),
-    ("ADV11", "titles that are not UTF-8 and differ only in a byte that is not UTF-8 (b'abc \\xff' "
+    ("ADV11", ("titles that are not UTF-8 and differ only in a byte that is not UTF-8 (b'abc \\xff' "
               "against b'abc \\xfe') -> collision, the two titles shown different; a UTF-8 pair "
-              "that differs only in a control character -> collision too",
+              "that differs only in a control character that is not whitespace (\\x01 against "
+              "\\x02) -> collision too (revision 10, F7: the revision-9 text said 'a control "
+              "character', which was false for \\x1c-\\x1f; see ADV12)"),
      "test_r9_adv11_undecodable_titles_are_told_apart"),
+    ("ADV12", ("titles that differ only in a character Python counts as whitespace but ASCII does "
+              "not (\\x1c-\\x1f, \\x85, \\xa0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, "
+              "U+205F, U+3000; generated from str.isspace) -> collision: only ASCII whitespace is "
+              "folded (revision 10, F7); ASCII whitespace still folds (ADV06)"),
+     "test_r10_adv12_only_ascii_whitespace_is_folded"),
+    ("ADV13", ("decoder matrix (F4): for every decoded column of items (title, created_at) and "
+              "every wrong decoder (strict, replace, backslashreplace, ignore) a pair of values "
+              "that decoder makes equal (or BLIND) but the reader keeps apart -> collision"),
+     "test_r10_adv13_decoder_matrix"),
 )
 
-_WAL_WRITER = (
-    "import os, sqlite3, sys\n"
-    "con = sqlite3.connect(sys.argv[1])\n"
-    "con.execute('PRAGMA journal_mode=WAL').fetchall()\n"
-    "con.execute('PRAGMA wal_autocheckpoint=0').fetchall()\n"
-    "con.execute(\"INSERT INTO items VALUES (?, 'only in the WAL', 'tw', 'Issues')\", (sys.argv[2],))\n"
-    "con.commit()\n"
-    "os._exit(0)\n")   # no close, no checkpoint: the row stays only in <db>-wal
 
 
 def _sha(path: str) -> str:
@@ -2136,7 +2402,8 @@ class Round8Test(unittest.TestCase):
         for row, _, t in rows:
             with self.subTest(row=row):
                 self.assertTrue(any(hasattr(c, t) for c in (Round7Test, Round8Test, Round9Test,
-                                                            Round9DbReadTest)), f"{row}: no test {t}")
+                                                            Round9DbReadTest, Round10Test)),
+                                f"{row}: no test {t}")
 
     # ---- helpers
 
@@ -2221,7 +2488,7 @@ class Round8Test(unittest.TestCase):
         self.assertNotIn("docs/workable_items.db:x)", p.stdout)   # the virtual table itself is skipped
         self.assert_free(682)   # negative control
 
-    def test_r8_db09_virtual_table_with_unknown_module_is_skipped(self):
+    def test_r8_db09_virtual_table_with_unknown_module_cannot_be_read(self):
         # a schema row naming a module this sqlite does not have; reading it raises "no such module"
         self._wt_sql("CREATE TABLE item_history (note TEXT)",
                      "INSERT INTO item_history VALUES ('CON-685')")
@@ -2236,9 +2503,12 @@ class Round8Test(unittest.TestCase):
             con.execute("SELECT * FROM v").fetchall()
         con.close()
         self.assert_used(685, "database-text:worktree:docs/workable_items.db:item_history")
-        p = self.fx.tool("next")
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assert_free(686)   # negative control
+        p = self.fx.tool("next")   # revision 10: fail closed, the module's text cannot be read
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("CANNOT READ: database:worktree:docs/workable_items.db:v: ", p.stderr)
+        p = self._check(686)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)   # negative control: UNKNOWN
+        self.assertIn("UNKNOWN", p.stdout)
 
     def test_r8_db10_undecodable_cell_in_another_table(self):
         self._wt_sql("CREATE TABLE item_history (note TEXT)",
@@ -2454,11 +2724,24 @@ class Round9DbReadTest(unittest.TestCase):
             return self.fx.db, finish
         raise AssertionError(src)
 
+    def _state(self, path, watch):
+        """What a run must not change: the copy file and its -wal and -journal (and any extra
+        suffix the rule watches, e.g. -shm), the listing of its directory, and git status."""
+        d = os.path.dirname(path)
+        files = {sfx: (_sha(path + sfx) if os.path.exists(path + sfx) else None)
+                 for sfx in ("", "-wal", "-journal") + tuple(watch)}
+        listing = sorted(os.listdir(d)) if os.path.isdir(d) else None
+        return files, listing, self.g("status", "--porcelain", "--untracked-files=all")
+
     def _cell(self, src, rule):
-        _, _, setup, expect, next_rc = rule
+        """One cell of DB_COPY_SOURCES x DB_READ_RULES (revision 10: every check runs in every cell)."""
+        _, _, setup, expect, opts = rule
+        opts = opts if isinstance(opts, dict) else {}
         path, finish = self._copy(src)
         setup(path)
         extra, label = finish()
+        blind = src in opts.get("blind", ())
+        before = self._state(path, opts.get("watch", ()))
         for n, kind in sorted(expect.items()):
             with self.subTest(id=n, expect=kind):
                 p = self.fx.tool("check", f"CON-{n}", "--no-tree-scan", *extra)
@@ -2473,10 +2756,19 @@ class Round9DbReadTest(unittest.TestCase):
                 self.assertEqual(p.stdout.strip(), f"CON-{n}: USED ({where}) (PARTIAL: --no-tree-scan)")
         p = self.fx.tool("check", "CON-799", "--no-tree-scan", *extra)   # negative control
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
-        self.assertIn("UNKNOWN", p.stdout)
-        if next_rc is not None:
-            p = self.fx.tool("next", "--no-tree-scan", *extra)
-            self.assertEqual(p.returncode, next_rc, p.stdout + p.stderr)
+        self.assertIn("BLIND" if blind else "UNKNOWN", p.stdout + p.stderr)
+        unreadable = {k.split(":", 1)[1] for k in expect.values() if k.startswith("cannot-read:")}
+        unreadable |= set(opts.get("unreadable", ()))
+        p = self.fx.tool("next", "--no-tree-scan", *extra)
+        self.assertEqual(p.returncode, 2 if (unreadable or blind) else 0, p.stdout + p.stderr)
+        mark = f"CANNOT READ: database:{label}:"
+        seen = {ln[len(mark):].split(": ", 1)[0] for ln in p.stderr.splitlines() if ln.startswith(mark)}
+        self.assertEqual(seen, set() if blind else unreadable, p.stderr)   # never over-blocked
+        self.assertNotIn("CANNOT READ", p.stderr if not unreadable else "")
+        p = self.fx.tool("audit", "--no-tree-scan", *extra)
+        self.assertIn(p.returncode, (0, 1, 2), p.stdout + p.stderr)
+        self.assertNotIn("internal error", p.stderr)
+        self.assertEqual(self._state(path, opts.get("watch", ())), before, "a run wrote the copy")
 
 
 def _db_cell_test(src, rule):
@@ -2558,6 +2850,183 @@ class Round9Test(unittest.TestCase):
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-050: free"), p.stderr)
         p = self.fx.tool("next", "--prefix", "ABC")   # positive control: it is ABC's reservation
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "ABC-051"), p.stderr)
+
+
+# ---- Revision 10: F4 decoder matrix, F7 whitespace class, F5 lowercase reservation, F2 the
+# generated full-text table covers every module x spelling.
+
+_ASCII_WS = " \t\n\r\x0b\x0c"
+_UNICODE_ONLY_WS = tuple(c for c in map(chr, range(0x110000)) if c.isspace() and c not in _ASCII_WS)
+
+# the decoded columns of items and the wrong decoders; each decoder with a pair of byte values it
+# makes equal (strict: it raises), which the reader (surrogateescape) keeps apart
+DECODED_COLUMNS = ("title", "created_at")
+WRONG_DECODERS = {
+    "strict": (b"X \xff", b"X \xfe"),
+    "replace": (b"X \xff", b"X \xfe"),
+    "backslashreplace": (b"X \xff", b"X \\xff"),
+    "ignore": (b"X \xff", b"X "),
+}
+
+
+class Round10Test(unittest.TestCase):
+    """Revision 10, the structural replacement after review r5 of revision 9 (NO-GO)."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+
+    def _two_copies(self, rows_a, rows_b):
+        """Two --db copies; rows are (atm_id, title, created_at) with title/created_at as bytes or
+        str, stored as TEXT. Returns the two paths."""
+        paths = []
+        for k, rows in enumerate((rows_a, rows_b)):
+            pth = os.path.join(self.fx.root, f"m{k}.db")
+            write_db(pth, [])
+            con = sqlite3.connect(pth)
+            for atm_id, title, created in rows:
+                con.execute("INSERT INTO items VALUES (?, CAST(? AS TEXT), CAST(? AS TEXT), 'Issues')",
+                            (atm_id, title, created))
+            con.commit()
+            con.close()
+            paths.append(pth)
+        return paths
+
+    def _collisions(self, paths):
+        """{order: set of colliding ids} for both copy orders (JSON audit)."""
+        out = {}
+        for order in ("forward", "reverse"):
+            ps = paths if order == "forward" else paths[::-1]
+            p = self.fx.tool("audit", "--json", "--no-tree-scan", "--db-path", "nope.db",
+                             "--db", ps[0], "--db", ps[1])
+            self.assertIn(p.returncode, (0, 1), p.stdout + p.stderr)
+            out[order] = {c["id"] for c in json.loads(p.stdout)["collisions"]}
+        return out
+
+    def test_r10_adv13_decoder_matrix(self):
+        a_rows, b_rows, want = [], [], set()
+        n = 100
+        for col in DECODED_COLUMNS:
+            for dec, (va, vb) in WRONG_DECODERS.items():
+                n += 1
+                # A suffix unique to the row: without it two rows of ONE copy decoded alike by a
+                # lossy decoder share a created_at, which audit treats as a batch stamp and never
+                # as an identity, so a lossy created_at decoder went unseen (R10-decoder-created-*
+                # and RE8 survived the first named run of revision 10).
+                va, vb = va + b" #%d" % n, vb + b" #%d" % n
+                with self.subTest(column=col, decoder=dec):   # preconditions of the pair
+                    self.assertNotEqual(va.decode("utf-8", "surrogateescape"),
+                                        vb.decode("utf-8", "surrogateescape"))
+                    if dec == "strict":
+                        with self.assertRaises(UnicodeDecodeError):
+                            va.decode("utf-8", dec)
+                    else:
+                        self.assertEqual(va.decode("utf-8", dec), vb.decode("utf-8", dec))
+                if col == "title":   # one created_at each side, unique: only the title can join
+                    a_rows.append((f"CON-{n}", va, f"A{n}".encode()))
+                    b_rows.append((f"CON-{n}", vb, f"B{n}".encode()))
+                else:                # different titles: only created_at can join them
+                    a_rows.append((f"CON-{n}", f"alpha {n}".encode(), va))
+                    b_rows.append((f"CON-{n}", f"beta {n}".encode(), vb))
+                want.add(f"CON-{n}")
+        for order, got in self._collisions(self._two_copies(a_rows, b_rows)).items():
+            with self.subTest(order=order):
+                self.assertEqual(got, want)
+
+    def test_r10_adv12_only_ascii_whitespace_is_folded(self):
+        self.assertTrue({"\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\xa0", "\u2028"} <= set(_UNICODE_ONLY_WS))
+        a_rows, b_rows, want, n = [], [], set(), 200
+        for c in _UNICODE_ONLY_WS:
+            for ta, tb in ((f"abc{c}d", "abc d"), (f"base (note){c}", "base (note)"),
+                           (f"base{c}(Linux)", "base (Linux)")):
+                n += 1
+                a_rows.append((f"CON-{n}", ta.encode(), f"A{n}".encode()))
+                b_rows.append((f"CON-{n}", tb.encode(), f"B{n}".encode()))
+                want.add(f"CON-{n}")
+        n += 1   # control: ASCII whitespace still folds (no collision)
+        a_rows.append((f"CON-{n}", b"abc\t d", b"A"))
+        b_rows.append((f"CON-{n}", b"abc d", b"B"))
+        for order, got in self._collisions(self._two_copies(a_rows, b_rows)).items():
+            with self.subTest(order=order):
+                self.assertEqual(got, want)
+
+    def test_r10_lowercase_reservation_name_is_not_a_reservation(self):
+        # review r5 F5 (RV5): a reservation ref whose name is the prefix in lowercase is no
+        # reservation of this prefix (and not a mention: the id pattern is case-sensitive)
+        blob = self.g("hash-object", "-w", "--stdin", input="lowercase\n").strip()
+        self.g("update-ref", "refs/workable-items/reserved/con-50", blob)
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        p = self.fx.tool("check", "CON-050")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-050: free"), p.stderr)
+
+    def test_r10_fts_rules_cover_every_module_and_spelling(self):
+        keys = {r[0] for r in DB_READ_RULES}
+        for m, sps in _CONTENTLESS_SPELLINGS.items():
+            for k in range(len(sps)):
+                self.assertEqual(sum(1 for x in keys if x.startswith(f"contentless_{m}_") and
+                                     x.endswith(f"_{k}") and "module" not in x and "opt" not in x), 1, (m, k))
+            for k in range(len(_MODULE_SPELLINGS)):
+                self.assertIn(f"contentless_{m}_module_{k}", keys)
+            for k in range(len(_CONTENTLESS_OPTIONS[m])):
+                self.assertIn(f"contentless_{m}_opt_{k}", keys)
+            for state in ("table", "view", "missing", "empty", "stale", "shadow_name"):
+                self.assertIn(f"{m}_external_{state}", keys)
+        for k in ("wal_only", "wal_shm_untouched", "hot_journal", "not_created", "ddl_bytes",
+                  "rtree_aux", "fts5vocab", "unknown_module", "ddl_default",
+                  "stored_fts4_null_cell", "stored_fts5_null_cell"):
+            self.assertIn(k, keys)
+        # every rule runs on every copy source (F3): the cells are the full cross product
+        self.assertEqual(len(DB_READ_CELLS), len(DB_COPY_SOURCES) * len(DB_READ_RULES))
+
+    def _module(self):
+        spec = importlib.util.spec_from_file_location("idalloc_under_test", TOOL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_r10_snapshot_reads_until_two_reads_agree(self):
+        """The snapshot of a copy is consistent: every part is read twice and the reads must agree.
+        A copy that changes on every read is BLIND after the tries; one that settles is copied as
+        it settled (the bytes of the agreeing reads, every part)."""
+        mod = self._module()
+        real = mod._read_part
+        d = tempfile.mkdtemp(prefix="idalloc-snap-")
+        self.addCleanup(lambda: __import__("shutil").rmtree(d))
+        reads = {"n": 0}
+
+        def moving(path, label):   # a writer that never stops: every read of the file differs
+            if path.endswith(("-wal", "-journal")):
+                return None
+            reads["n"] += 1
+            return b"main %d" % reads["n"]
+        mod._read_part = moving
+        out = os.path.join(d, "a")
+        os.mkdir(out)
+        with self.assertRaises(mod.Blind) as cm:
+            mod.snapshot("/nonexistent/x.db", "file:x.db", out)
+        self.assertIn("changed while it was read", str(cm.exception))
+        self.assertEqual(os.listdir(out), [], "a BLIND snapshot writes nothing")
+        self.assertEqual(reads["n"], 2 * mod.SNAPSHOT_TRIES)
+
+        state = {"n": 0}
+
+        def settling(path, label):   # the -wal changes once, then everything is stable
+            if path.endswith("-journal"):
+                return None
+            if path.endswith("-wal"):
+                state["n"] += 1
+                return b"wal old" if state["n"] == 1 else b"wal new"
+            return b"main"
+        mod._read_part = settling
+        out = os.path.join(d, "b")
+        os.mkdir(out)
+        mod.snapshot("/nonexistent/x.db", "file:x.db", out)
+        self.assertEqual(sorted(os.listdir(out)), ["copy.db", "copy.db-wal"])
+        with open(os.path.join(out, "copy.db-wal"), "rb") as fh:
+            self.assertEqual(fh.read(), b"wal new")
+        mod._read_part = real
 
 
 if __name__ == "__main__":
