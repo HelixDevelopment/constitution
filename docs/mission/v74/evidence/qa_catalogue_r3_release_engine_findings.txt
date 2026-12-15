@@ -1,0 +1,43 @@
+Release-engine findings spotted while fixing the v74 manual QA catalogue (round 3)
+================================================================================
+
+Measured 2026-12-15 in worktree task/v74-manual-qa-catalogue at commit
+66ace426df59ac87495e16dbba0651c33bd35283 (branch tip after merging github/main 53807a3d).
+Tags present: helixconstitution-v74-pre-1, helixconstitution-v74-pre-2 (both also on github).
+No network call was made by any command below; no tag, commit or file of the tree changed
+(`git status --short` and `git tag --list` identical before and after, diffed).
+
+S2 - the release engine refuses EVERY invocation once a -pre-N tag is the newest tag
+-----------------------------------------------------------------------------------
+Commands (all three exit 2, identical one-line output):
+  bash scripts/release.sh --dry-run --tag helixconstitution-v74-pre-1
+  bash scripts/release.sh --dry-run --tag helixconstitution-v74-pre-3
+  bash scripts/release/release_all.sh --record-retest-evidence <fixture log>
+Output:
+  release: tag 'helixconstitution-v74-pre-2' does not carry the prefix 'helixconstitution-v<version>' - refusing to guess a version
+Cause (source read): scripts/release/release_all.sh computes
+  CUR_TAG="$(git tag -l "${TAG_PREFIX}[0-9]*" --sort=-v:refname | head -1)"
+which selects helixconstitution-v74-pre-2 (TAG_PREFIX=helixconstitution-v from config/release.conf).
+The remainder "74-pre-2" is split only on "-dev-" (line ~185), so VER_RELEASE="74-pre-2" fails the
+"''|*[!0-9.]*" case at line 192 and the engine dies with exit 2 BEFORE argument-specific work: the
+dry run, an explicit --tag (including helixconstitution-v74 --production), --with-retest and
+--record-retest-evidence all stop there. The tag-exists check at line 225 is never reached.
+
+S1 - --record-retest-evidence compares a 12-character head with the 40-character HEAD
+--------------------------------------------------------------------------------------
+scripts/full_suite/run_full_suite.py:3490 writes "head={head_s[:12]}" into the "identity:" line;
+scripts/release/release_all.sh (record block, ~line 483-493) extracts it with
+sed 's/.*identity: head=\([0-9a-f]\{7,40\}\).*/\1/' and compares it with `git rev-parse HEAD`.
+Comparison reproduced in isolation (the engine itself is masked by S2) on a fixture log whose
+identity line carries the true 12-character head of the current commit:
+  log_head=66ace426df59 now_head=66ace426df59ac87495e16dbba0651c33bd35283
+  S1-RED: would die 'the log ran against 66ace426df59 but HEAD is 66ace426df59ac87495e16dbba0651c33bd35283'
+So a genuine log of the current commit can never be recorded.
+
+S3 - --record-retest-evidence accepts PASS-FULL-WITH-KNOWN as a retest
+-----------------------------------------------------------------------
+release_all.sh record block: `case "$log_verdict" in *PASS*) : ;;` accepts any RESULT word that
+contains PASS, then writes "rc":0. scripts/run_full_suite.sh header: "Only exit 0 of a run with
+--include-heavy is a section 11.4.40 retest"; PASS-FULL-WITH-KNOWN is exit 7. Reproduced in isolation:
+  S3-RED: 'RESULT: PASS-FULL-WITH-KNOWN' accepted by *PASS* glob
+(spotted first by the independent review review_qa_catalogue_r2.md, "Spotted outside this change").
