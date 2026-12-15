@@ -1,0 +1,508 @@
+#!/usr/bin/env bash
+# cm_item_history_append_only.sh — CM-ITEM-HISTORY-APPEND-ONLY gate (§11.4.34 / §11.4.93 / §11.4.214).
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+# `item_history` in the workable-items database is the append-only audit trail
+# of every item: who opened, reopened, closed or changed it, when, and on what
+# evidence (§11.4.34 reopen attribution, §11.4.55 reopen counting, §11.4.214
+# recurrence links all read it). An agent that edits a history row IN PLACE
+# rewrites that trail silently: nothing in `workable-items validate`, the
+# tracker gates or the Markdown views notices, because the edited row is still
+# well-formed. That happened on vehicle/gates-main (commit a2dcc7f5 changed row
+# 1310's on_date from `2026-12-08T05:25:16Z` to `2026-12-08`; review round 2
+# finding F3, restored by 6b34c866 with correction row 1361 appended), and the
+# review's mutant HR1 (re-applying that edit) passed every gate of the tree.
+# This gate makes an in-place edit a FAIL.
+#
+# Rule (one comparison = an older DB P and a newer DB T):
+#   R1 every row id present in P is present in T (a deleted row is a violation);
+#   R2 every such row has the same value in every column P has (an in-place edit
+#      is a violation); columns T adds (a schema migration such as the
+#      occurred_at columns) are not compared;
+#   R3 every row id in T but not in P is greater than max(P id) (a row inserted
+#      below the high-water mark is a violation);
+#   R4 a column of P missing from T, or the table missing from T, is a violation.
+#   The ONE sanctioned in-place edit is the `workable-items correct-history-
+#   evidence` command (scripts/workable-items/cmd/workable-items/
+#   correct_evidence.go): it changes evidence_path of a closure row (Fixed,
+#   Implemented, Completed, Obsolete) and appends, in the same transaction, an
+#   `Updated` row by `AI` whose reason is `evidence-corrected history_id=<id>
+#   event=<event> old=<Go %q of the old value's snippet>` and whose
+#   evidence_path is the new value. A difference in evidence_path ONLY, on a
+#   closure row, with exactly such an audit row appended in T, is accepted; any
+#   other difference is not.
+#
+# Comparisons made:
+#   (a) BASE -> HEAD, where BASE is, in order: --base REV if given; else the
+#       merge-base of HEAD and the trunk ref (--trunk, default `main`) when it
+#       resolves and differs from HEAD (a vehicle branch is judged on its whole
+#       net change since it left the trunk); else HEAD's first parent (on the
+#       trunk itself: the net change of the commit or merge that landed last);
+#       else none (a root commit).
+#   (b) HEAD -> the working tree (uncommitted edits), unless --no-worktree.
+#   A comparison whose two blobs are byte-identical is reported and skipped.
+#
+# Why net comparison and no allowlist (review r3 N4 asked to choose and
+# justify): the legal correction on this branch is a RESTORE — row 1310 is back
+# to its base value and row 1361 is appended — so comparing only the rows that
+# exist at the base sees no change in 1310 and needs no exception. An allowlist
+# keyed by history id would be a standing licence for that id to differ, which
+# is exactly the bypass this gate exists to remove; every entry would need its
+# own review forever. The cost, stated: an intermediate commit that edited a row
+# and a later commit that restored it are not flagged (git keeps both, and the
+# project records the episode in appended rows such as 1360/1361).
+#
+# Checks:
+#   C0 control needle — the SAME comparator runs first on synthetic databases:
+#      an in-place edit, a deletion, a below-high-water insert and a forged
+#      evidence correction must each be reported, a clean append and a genuine
+#      evidence correction must not; otherwise the gate is BLIND (exit 2).
+#   C1 the project is a git work tree and the database exists at HEAD, in the
+#      working tree or at the base (no database in any of the three ⇒ SKIP 3,
+#      never PASS). The base is resolved BEFORE this decision, so a vehicle that
+#      removes the database from HEAD and the working tree is a FAIL, not a
+#      SKIP. When HEAD and the trunk share no history and the database is absent
+#      at HEAD and in the working tree, the gate SKIPs only if the trunk tip has
+#      no database either; otherwise it is BLIND.
+#   C2 every comparison above holds R1..R4.
+#
+# ── Honest boundary (§11.4.6) ───────────────────────────────────────────────
+#   1. Net comparison: an edit later undone inside the judged range is not seen
+#      (see above). On the trunk the base is the first parent, so the gate must
+#      run at every landing (it is in the §11.4.32 sweep); `--base <rev>` judges
+#      any longer range.
+#   2. Only the tables' item_history rows are judged. Other tables (items,
+#      doc_segments, ...) are mutable by design and out of scope.
+#   3. Values are compared with SQLite's own typing: an integer 5 and a text '5'
+#      differ, NULL and '' differ (both count as edits).
+#   4. The sanctioned-correction check rebuilds the Go `%q` quoting of the old
+#      value in Python. Python's str.isprintable() and Go's unicode.IsPrint()
+#      agree on the Unicode categories they exclude; where the two Unicode
+#      versions differ for a rarely used character the audit row will not match,
+#      and the correction is reported as a violation (conservative: never a
+#      false PASS).
+#   5. Values added to NEW columns for old rows (a backfill during a schema
+#      migration) are not judged.
+#   6. A local `main` that is stale moves the merge-base back; that widens the
+#      judged range (more is compared), it never narrows it.
+#
+# ── Usage ───────────────────────────────────────────────────────────────────
+#   cm_item_history_append_only.sh [--root DIR] [--db RELPATH] [--base REV]
+#                                  [--trunk REF] [--no-worktree] [--quiet]
+#     --db RELPATH    the workable-items database (default docs/workable_items.db)
+#     --base REV      judge the net change BASE -> HEAD (overrides --trunk)
+#     --trunk REF     trunk ref for the merge-base (default main)
+#     --no-worktree   do not compare HEAD with the working tree
+#     --quiet         suppress PASS and NOTE lines
+#     -h|--help       print this header
+#
+# ── Inputs ─────────────────────────────────────────────────────────────────
+#   The git repository at --root and the database blobs it holds. No
+#   environment variable affects the verdict (TMPDIR only picks the scratch
+#   directory; git's repository-locating variables are cleared first).
+#
+# ── Outputs ────────────────────────────────────────────────────────────────
+#   `✅ PASS` / `❌ FAIL` / `NOTE` lines, then a one-line verdict.
+#
+# ── Side-effects / Dependencies ────────────────────────────────────────────
+#   Read-only over the project: database blobs and a copy of the working-tree
+#   database (with its -wal file, if any) are written to a `mktemp -d` that is
+#   removed on exit; the project's own database is never opened. bash, git,
+#   python3 (sqlite3 module), mktemp, cmp, od, head, tr. Parses clean under `bash -n`.
+#
+# ── Cross-references ───────────────────────────────────────────────────────
+#   §11.4.34 (reopen attribution lives in this table), §11.4.55 (reopen
+#   counts), §11.4.93 (the database is the single source of truth), §11.4.214
+#   (recurrence links), §11.4.113 (no history rewrite — the same principle for
+#   the audit table), §11.4.201(6)/(7)(b) and §11.4.273 (control needle),
+#   §1.1 (paired mutation test: cm_item_history_append_only_mutation_test.sh),
+#   §11.4.18 (guide: docs/scripts/cm_item_history_append_only.md).
+#
+# ── Exit codes ─────────────────────────────────────────────────────────────
+#   0 PASS · 1 FAIL · 2 BLIND · 3 SKIP · 64 usage.
+#
+# Classification: universal (§11.4.17).
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+
+set -uo pipefail
+
+GATE="CM-ITEM-HISTORY-APPEND-ONLY"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+DB_REL="docs/workable_items.db"
+BASE_REV=""
+TRUNK="main"
+WORKTREE=1
+QUIET=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --root) [ $# -ge 2 ] || { echo "${GATE}: --root needs a value" >&2; exit 64; }; ROOT="$2"; shift 2 ;;
+        --db) [ $# -ge 2 ] || { echo "${GATE}: --db needs a value" >&2; exit 64; }; DB_REL="$2"; shift 2 ;;
+        --base) [ $# -ge 2 ] || { echo "${GATE}: --base needs a value" >&2; exit 64; }; BASE_REV="$2"; shift 2 ;;
+        --trunk) [ $# -ge 2 ] || { echo "${GATE}: --trunk needs a value" >&2; exit 64; }; TRUNK="$2"; shift 2 ;;
+        --no-worktree) WORKTREE=0; shift ;;
+        --quiet) QUIET=1; shift ;;
+        -h|--help) sed -n '2,123p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "${GATE}: unknown arg '$1'" >&2; exit 64 ;;
+    esac
+done
+case "$DB_REL" in
+    ''|/*|..|../*|*/..|*/../*) echo "${GATE}: --db must be a path relative to --root without '..' (got '${DB_REL}')" >&2; exit 64 ;;
+esac
+[ -n "$TRUNK" ] || { echo "${GATE}: --trunk must not be empty" >&2; exit 64; }
+
+FAILN=0
+say()  { [ "$QUIET" -eq 1 ] || echo "$@"; }
+pass() { say "✅ PASS  $1"; }
+note() { say "NOTE     $1"; }
+fail() { echo "❌ FAIL  $1"; FAILN=$((FAILN + 1)); }
+blind() { echo "${GATE}: BLIND -- $1" >&2; exit 2; }
+skip()  { echo "${GATE}: SKIP -- $1"; exit 3; }
+
+[ -d "$ROOT" ] || blind "root not found: $ROOT"
+ROOT="$(cd "$ROOT" && pwd)"
+for dep in git python3 mktemp cmp od head tr; do
+    command -v "$dep" >/dev/null 2>&1 || blind "'$dep' is required"
+done
+python3 -I -c 'import sqlite3' 2>/dev/null || blind "python3 has no sqlite3 module"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cm_item_history.XXXXXX")" || blind "cannot create a scratch dir"
+trap 'rm -rf -- "${WORK:?}"' EXIT
+
+# ── The comparator (one program for the control needle and the real data) ──
+cat > "$WORK/cmp.py" <<'PY'
+import os, sqlite3, sys
+
+CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}
+SIMPLE = {7: "\\a", 8: "\\b", 12: "\\f", 10: "\\n", 13: "\\r", 9: "\\t", 11: "\\v"}
+
+def go_quote(b):
+    """strconv.Quote of a Go string whose bytes are b."""
+    out, i = ['"'], 0
+    while i < len(b):
+        c = b[i]
+        n = 1 if c < 0x80 else 2 if c >> 5 == 6 else 3 if c >> 4 == 14 else 4 if c >> 3 == 30 else 0
+        ch = None
+        if n:
+            try:
+                ch = b[i:i + n].decode("utf-8")
+            except UnicodeDecodeError:
+                ch = None
+        if ch is None or len(ch) != 1:
+            out.append("\\x%02x" % c)
+            i += 1
+            continue
+        r = ord(ch)
+        if ch in ('"', "\\"):
+            out.append("\\" + ch)
+        elif ch.isprintable():
+            out.append(ch)
+        elif r in SIMPLE:
+            out.append(SIMPLE[r])
+        elif r < 0x20 or r == 0x7F:
+            out.append("\\x%02x" % r)
+        elif r < 0x10000:
+            out.append("\\u%04x" % r)
+        else:
+            out.append("\\U%08x" % r)
+        i += n
+    out.append('"')
+    return "".join(out)
+
+def snippet(old):
+    """The old value exactly as correct_evidence.go prints it: firstLine() then an 80-byte cut."""
+    b = old.encode("utf-8", "surrogateescape")
+    cut = [k for k in (b.find(b"\r"), b.find(b"\n")) if k >= 0]
+    if cut:
+        b = b[:min(cut)] + " …".encode("utf-8")
+    if len(b) > 120:
+        b = b[:120] + " …".encode("utf-8")
+    if len(b) > 80:
+        b = b[:80] + "…".encode("utf-8")
+    return b
+
+def load(path):
+    con = sqlite3.connect(path)
+    try:
+        t = con.execute("select 1 from sqlite_master where type='table' and name='item_history'").fetchone()
+        if not t:
+            return None
+        cols = [r[1] for r in con.execute("pragma table_info(item_history)")]
+        if "id" not in cols:
+            raise ValueError("item_history has no id column")
+        rows = {}
+        for r in con.execute("select * from item_history"):
+            rid = r[cols.index("id")]
+            if not isinstance(rid, int) or rid in rows:
+                raise ValueError("item_history id %r is not a unique integer" % (rid,))
+            rows[rid] = r
+        return cols, rows
+    finally:
+        con.close()
+
+def short(v):
+    s = repr(v)
+    return s if len(s) <= 90 else s[:87] + "..."
+
+def compare(p_path, t_path):
+    """Return (violations, notes) for P -> T."""
+    v, notes = [], []
+    P, T = load(p_path), load(t_path)
+    if P is None:
+        notes.append("item_history does not exist in the older database; nothing to compare")
+        return v, notes
+    if T is None:
+        v.append("the item_history table exists in the older database and is missing in the newer one")
+        return v, notes
+    pc, prow = P
+    tc, trow = T
+    ti = {c: k for k, c in enumerate(tc)}
+    for c in pc:
+        if c not in ti:
+            v.append("column %r of item_history was dropped" % c)
+    common = [c for c in pc if c in ti]
+    maxp = max(prow) if prow else 0
+    new_ids = sorted(set(trow) - set(prow))
+    for nid in new_ids:
+        if nid <= maxp:
+            v.append("row id %d appears that the older database does not have, below its high-water mark %d (an insert into the past)" % (nid, maxp))
+    added = [trow[n] for n in new_ids if n > maxp]
+    used = set()
+
+    def g(row, col):
+        return row[ti[col]] if col in ti else None
+
+    def sanctioned(rid, prow_r, trow_r):
+        if "event_type" not in ti or "evidence_path" not in ti or "atm_id" not in ti:
+            return False
+        if g(trow_r, "event_type") not in CLOSURE:
+            return False
+        old = prow_r[pc.index("evidence_path")]
+        new = g(trow_r, "evidence_path")
+        prefix = "evidence-corrected history_id=%d event=%s old=%s" % (rid, g(trow_r, "event_type"), go_quote(snippet(old or "")))
+        for k, a in enumerate(added):
+            if k in used:
+                continue
+            reason = g(a, "reason") or ""
+            if (g(a, "atm_id") == g(trow_r, "atm_id") and g(a, "event_type") == "Updated"
+                    and g(a, "by") == "AI" and (g(a, "evidence_path") or "") == (new or "").strip()
+                    and (reason == prefix or reason.startswith(prefix + " reason="))):
+                used.add(k)
+                return True
+        return False
+
+    for rid in sorted(prow):
+        if rid not in trow:
+            v.append("row id %d was deleted" % rid)
+            continue
+        pr, tr = prow[rid], trow[rid]
+        diffs = [c for c in common if pr[pc.index(c)] != tr[ti[c]]]
+        if not diffs:
+            continue
+        if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):
+            notes.append("row id %d: evidence_path changed by a correct-history-evidence correction (audit row appended)" % rid)
+            continue
+        v.append("row id %d was edited in place: %s" % (rid, "; ".join(
+            "%s %s -> %s" % (c, short(pr[pc.index(c)]), short(tr[ti[c]])) for c in diffs)))
+    notes.append("%d older row(s) checked, %d row(s) appended" % (len(prow), len(added)))
+    return v, notes
+
+def emit(label, v, notes):
+    for n in notes:
+        print("NOTE\t%s: %s" % (label, n))
+    for x in v:
+        print("VIOL\t%s: %s" % (label, x))
+    return 1 if v else 0
+
+SCHEMA = ("create table item_history (id integer primary key autoincrement, atm_id text not null, "
+          "event_type text not null, by text, on_date text not null, reason text, evidence_path text, "
+          "created_at text not null)")
+BASE_ROWS = [
+    (1, "X-1", "Opened", "AI", "2026-01-01", None, None, "2026-01-01 00:00:00"),
+    (2, "X-1", "Fixed", "AI", "2026-01-02", None, "docs/qa/old.txt", "2026-01-02 00:00:00"),
+    (4, "X-1", "Reopened", "AI", "2026-01-03T01:02:03Z", "test-failed", "docs/qa/r.txt", "2026-01-03 00:00:00"),
+]  # id 3 is a gap on purpose: the below-high-water case fills it
+
+def mkdb(path, rows, schema=SCHEMA):
+    con = sqlite3.connect(path)
+    con.execute(schema)
+    con.executemany("insert into item_history values (%s)" % ",".join("?" * len(rows[0])), rows)
+    con.commit()
+    con.close()
+
+def selftest(d):
+    """Control needle (§11.4.273): the comparator must see each violation shape and accept the legal ones."""
+    corr = 'evidence-corrected history_id=2 event=Fixed old="docs/qa/old.txt"'
+    app = (5, "X-1", "Updated", "AI", "2026-01-04", "note", None, "2026-01-04 00:00:00")
+    cases = {
+        "clean-append": (BASE_ROWS + [app], 0),
+        "edit-in-place": ([BASE_ROWS[0], BASE_ROWS[1], BASE_ROWS[2][:4] + ("2026-01-03",) + BASE_ROWS[2][5:]], 1),
+        "delete": (BASE_ROWS[:2], 1),
+        "insert-below": (BASE_ROWS + [(3, "X-9", "Opened", "AI", "2026-01-09", None, None, "x")], 1),
+        "evidence-correction": ([BASE_ROWS[0], BASE_ROWS[1][:6] + ("docs/qa/new.txt",) + BASE_ROWS[1][7:], BASE_ROWS[2],
+                                 (5, "X-1", "Updated", "AI", "2026-01-04", corr, "docs/qa/new.txt", "x")], 0),
+        "forged-correction": ([BASE_ROWS[0], BASE_ROWS[1][:6] + ("docs/qa/new.txt",) + BASE_ROWS[1][7:], BASE_ROWS[2],
+                               (5, "X-1", "Updated", "AI", "2026-01-04", corr.replace("old.txt", "other.txt"), "docs/qa/new.txt", "x")], 1),
+    }
+    p = os.path.join(d, "needle_base.db")
+    mkdb(p, BASE_ROWS)
+    bad = []
+    for name, (rows, want) in cases.items():
+        t = os.path.join(d, "needle_%s.db" % name)
+        mkdb(t, rows)
+        v, _ = compare(p, t)
+        if (1 if v else 0) != want:
+            bad.append("%s: expected %s, comparator reported %d violation(s)" % (name, "a violation" if want else "none", len(v)))
+    for b in bad:
+        print("NEEDLE\t" + b)
+    return 1 if bad else 0
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "selftest":
+        return selftest(sys.argv[2])
+    if len(sys.argv) == 5 and sys.argv[1] == "compare":
+        try:
+            v, notes = compare(sys.argv[2], sys.argv[3])
+        except (sqlite3.Error, ValueError) as e:
+            print("ERR\t%s: %s" % (sys.argv[4], e))
+            return 2
+        return emit(sys.argv[4], v, notes)
+    print("ERR\tusage: cmp.py selftest DIR | compare P T LABEL")
+    return 2
+
+sys.exit(main())
+PY
+
+# ── C0: control needle ─────────────────────────────────────────────────────
+mkdir -p "$WORK/needle" || blind "cannot create the needle dir"
+needle_out="$(python3 -I "$WORK/cmp.py" selftest "$WORK/needle" 2>&1)"
+needle_rc=$?
+if [ "$needle_rc" -ne 0 ]; then
+    printf '%s\n' "$needle_out" >&2
+    blind "C0 control needle: the comparator does not report the synthetic violations correctly — the instrument is broken, not the database"
+fi
+pass "C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert and a forged evidence correction, and accepts a clean append and a genuine correction"
+
+# ── C1: repository and database ────────────────────────────────────────────
+git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || blind "${ROOT} is not a git work tree; the gate needs the committed history to compare against"
+HEAD_SHA="$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}')" || HEAD_SHA=""
+WT_DB="$ROOT/$DB_REL"
+has_blob() { git -C "$ROOT" cat-file -e "$1:./$DB_REL" 2>/dev/null; }
+HEAD_HAS=0
+[ -n "$HEAD_SHA" ] && has_blob "$HEAD_SHA" && HEAD_HAS=1
+
+# The base is resolved here, before the SKIP decision: a vehicle that removed
+# the database from HEAD and the working tree must FAIL in C2 (a), not SKIP.
+# A failure to find a merge-base is held in BASE_ERR and reported (BLIND) only
+# when the database exists somewhere, so a project without a database stays SKIP.
+BASE_SHA=""
+BASE_HOW=""
+BASE_ERR=""
+TRUNK_SHA=""
+if [ -n "$HEAD_SHA" ]; then
+    if [ -n "$BASE_REV" ]; then
+        BASE_SHA="$(git -C "$ROOT" rev-parse --verify --quiet "${BASE_REV}^{commit}")" || blind "--base '${BASE_REV}' does not name a commit"
+        BASE_HOW="--base ${BASE_REV}"
+    elif TRUNK_SHA="$(git -C "$ROOT" rev-parse --verify --quiet "${TRUNK}^{commit}")"; then
+        if MB="$(git -C "$ROOT" merge-base "$HEAD_SHA" "$TRUNK_SHA" 2>/dev/null)"; then
+            if [ "$MB" != "$HEAD_SHA" ]; then
+                BASE_SHA="$MB"; BASE_HOW="merge-base of HEAD and ${TRUNK}"
+            fi
+        else
+            BASE_ERR="HEAD and the trunk ref '${TRUNK}' share no history; name the base with --base"
+        fi
+    fi
+    if [ -z "$BASE_ERR" ]; then
+        if [ -z "$BASE_SHA" ] && P1="$(git -C "$ROOT" rev-parse --verify --quiet "${HEAD_SHA}^1")"; then
+            BASE_SHA="$P1"; BASE_HOW="first parent of HEAD"
+        fi
+    fi
+fi
+BASE_HAS=0
+[ -n "$BASE_SHA" ] && has_blob "$BASE_SHA" && BASE_HAS=1
+
+if [ "$HEAD_HAS" -eq 0 ] && [ ! -e "$WT_DB" ] && [ "$BASE_HAS" -eq 0 ]; then
+    if [ -z "$BASE_ERR" ] || ! has_blob "$TRUNK_SHA"; then
+        skip "no ${DB_REL} at HEAD or in the working tree, nor at the base — this project keeps no workable-items database here"
+    fi
+fi
+[ -n "$HEAD_SHA" ] || skip "the repository has no commit yet; there is no history to compare against"
+[ -z "$BASE_ERR" ] || blind "$BASE_ERR"
+if [ "$HEAD_HAS" -eq 1 ]; then C1_WHERE='tracked at HEAD'
+elif [ -e "$WT_DB" ]; then C1_WHERE='present in the working tree only'
+else C1_WHERE="tracked at the base ${BASE_SHA:0:12} only"
+fi
+pass "C1 git work tree at ${HEAD_SHA:0:12}; database ${DB_REL} ${C1_WHERE}"
+
+# extract <rev> <out> : write the raw blob; BLIND when it is not an SQLite database.
+extract() {
+    git -C "$ROOT" cat-file blob "$1:./$DB_REL" > "$2" 2>/dev/null || blind "cannot read ${DB_REL} at $1"
+    [ "$(head -c 16 "$2" | od -An -c | tr -d ' \n')" = 'SQLiteformat3\0' ] \
+        || blind "${DB_REL} at $1 is not an SQLite database (an LFS pointer or a corrupt blob?)"
+}
+
+COMPARED=0
+# judge <older-db> <newer-db> <label>
+judge() {
+    local out rc
+    out="$(python3 -I "$WORK/cmp.py" compare "$1" "$2" "$3" 2>&1)"
+    rc=$?
+    COMPARED=$((COMPARED + 1))
+    case "$rc" in
+        0) while IFS= read -r line; do case "$line" in NOTE*) note "${line#NOTE	}" ;; esac; done <<< "$out"
+           pass "C2 $3: no history row was edited, deleted or inserted below the high-water mark" ;;
+        1) while IFS= read -r line; do
+               case "$line" in
+                   NOTE*) note "${line#NOTE	}" ;;
+                   VIOL*) fail "C2 ${line#VIOL	}" ;;
+               esac
+           done <<< "$out" ;;
+        *) printf '%s\n' "$out" >&2; blind "the comparator could not read the databases for $3" ;;
+    esac
+}
+
+# ── C2 (a): BASE -> HEAD (the base was resolved in C1) ─────────────────────
+if [ -z "$BASE_SHA" ]; then
+    note "HEAD is a root commit; there is no base to compare HEAD against"
+elif [ "$BASE_HAS" -eq 0 ]; then
+    note "${DB_REL} is not tracked at the base ${BASE_SHA:0:12} (${BASE_HOW}); every row at HEAD is new"
+elif [ "$HEAD_HAS" -eq 0 ]; then
+    fail "C2 base ${BASE_SHA:0:12} -> HEAD: ${DB_REL} is tracked at the base (${BASE_HOW}) and missing at HEAD — the append-only history was removed"
+    COMPARED=$((COMPARED + 1))
+elif [ "$(git -C "$ROOT" rev-parse "${BASE_SHA}:./${DB_REL}")" = "$(git -C "$ROOT" rev-parse "${HEAD_SHA}:./${DB_REL}")" ]; then
+    pass "C2 base ${BASE_SHA:0:12} (${BASE_HOW}) -> HEAD: the database blob is byte-identical"
+    COMPARED=$((COMPARED + 1))
+else
+    extract "$BASE_SHA" "$WORK/base.db"
+    extract "$HEAD_SHA" "$WORK/head.db"
+    judge "$WORK/base.db" "$WORK/head.db" "base ${BASE_SHA:0:12} (${BASE_HOW}) -> HEAD"
+fi
+
+# ── C2 (b): HEAD -> working tree ───────────────────────────────────────────
+if [ "$WORKTREE" -eq 1 ] && [ "$HEAD_HAS" -eq 1 ]; then
+    if [ ! -e "$WT_DB" ]; then
+        fail "C2 HEAD -> working tree: ${DB_REL} is tracked at HEAD and missing from the working tree"
+        COMPARED=$((COMPARED + 1))
+    else
+        [ -f "$WORK/head.db" ] || extract "$HEAD_SHA" "$WORK/head.db"
+        if [ ! -e "${WT_DB}-wal" ] && cmp -s "$WT_DB" "$WORK/head.db"; then
+            pass "C2 HEAD -> working tree: the database is byte-identical to HEAD"
+            COMPARED=$((COMPARED + 1))
+        else
+            mkdir -p "$WORK/wt" || blind "cannot create the working-tree copy dir"
+            cp -- "$WT_DB" "$WORK/wt/db" || blind "cannot copy ${DB_REL}"
+            [ -e "${WT_DB}-wal" ] && { cp -- "${WT_DB}-wal" "$WORK/wt/db-wal" || blind "cannot copy ${DB_REL}-wal"; }
+            judge "$WORK/head.db" "$WORK/wt/db" "HEAD -> working tree"
+        fi
+    fi
+fi
+
+[ "$COMPARED" -gt 0 ] || skip "nothing to compare: no base holds ${DB_REL} and the working tree is not judged against HEAD"
+
+echo "----------------------------------------------------------------------"
+if [ "$FAILN" -ne 0 ]; then
+    echo "❌ ${GATE}: FAIL -- ${FAILN} append-only violation(s) in item_history of ${DB_REL}"
+    exit 1
+fi
+echo "✅ ${GATE}: PASS — item_history of ${DB_REL} is append-only across ${COMPARED} comparison(s)"
+exit 0

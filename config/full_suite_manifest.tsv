@@ -715,6 +715,7 @@ scripts/gates/cm_issues_sync_pipeline_proof_mutation_test.sh	sh	entry	heavy	bash
 scripts/gates/cm_item_integrity_status_type_id_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 4.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_obsolete_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 690ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_operator_blocked_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_item_history_append_only_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 148s (2026-12-15, one direct run, rc 0)
 scripts/gates/cm_item_reopened_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 18.6s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_type_tracking_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 15.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto
