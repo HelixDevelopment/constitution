@@ -21,21 +21,42 @@
 #   F4 every numeric knob validated strictly, loud refusal (K); F5 TAB/newline-safe records (F5); F6 137 vs a real timeout (F6)
 #   F7 host-safety seams only under JEV_TEST (S, C1); F10 run-wide labeller-unavailable (U), budget/TimeoutStartSec pin (T)
 #   A1..A9 + E1..E9 calibrator, B1..B5 + S1..S3 + C1..C4 scheduler. Every mutant is tied to the cases that must KILL it, so a
-#   mutant run costs seconds (the whole file must fit run_all.sh's 600 s per test even on a loaded host, §12.11); the margins of
-#   the wall-clock cases scale with a slack measured on THIS host (SL), never a fixed ~1 s.
+#   mutant run costs seconds (each shard file must fit run_all.sh's 600 s per test even on a loaded host, §12.11); the margins
+#   of the wall-clock cases scale with a slack measured on THIS host (SL), never a fixed ~1 s.
 #   Round 6 (structural replacement after the round-5 NO-GO): the reply cap is a python3 byte-exact reader that the calibrator
 #   checks by its BEHAVIOUR once per run (PF1*), and O1/L3b also run with GNU coreutils first in PATH (O1g, L3bg); the commit
 #   renames are deferred against INT/TERM (FF1*); the EXIT trap marks the run stopped and waits for workers that are still
 #   setting up a call (FG1, FG2); MY_PGID refuses an unreadable stat line and survives ") " in the process name (MG1*); R1 runs
 #   in a bwrap PID namespace (SKIPPED without one). The mutant runner runs a mutant's listed cases one at a time in source order
 #   and stops at the first that fails (an unknown case id is a FAIL), so a mutant costs about the time of its killing case.
+#   The file is run as 3 shards (this file and test_jev_calibrate_adaptive_shard2.sh / _shard3.sh, which source it): the
+#   single file took 535 s and was killed at the 600 s cap under load 36 (see the shard map below).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; export FIXTURES="$HERE/fixtures"; REPO="$(cd "$HERE/../.." && pwd)"
 _SRC_OVERRIDE="${JEV_ADAPTIVE_SRC:-}"; _SKIP_MUT="${JEV_ADAPTIVE_SKIP_MUTANTS:-0}"   # read before lib_assert scrubs JEV_*: lets the RED run point at the pre-fix scripts
 _CASES0="${JEV_ADAPTIVE_CASES:-}"   # round 5: run only these case ids (space-separated; for RED runs and diagnosis); empty = all
 _MUTS0="${JEV_ADAPTIVE_MUTANTS:-}"  # round 6: run only these mutants (space-separated names; for diagnosis); empty = all
+_SHARD="${JEV_ADAPTIVE_SHARD:-}"    # round 6: 1, 2, 3 or all (see the shard map below)
 _CASE_ORDER="$(grep -oE 'if s?begin [A-Za-z0-9]+; then' "${BASH_SOURCE[0]}" | sed -E 's/^if s?begin //; s/; then$//' | tr '\n' ' ')"   # round 6: mutant case order
 _MUT_F0=""
+# Shard map (round 6, runtime). Measured: the whole file (84 cases, 119 mutants) took 535 s at load about 6 and was killed at
+# run_all.sh's 600 s per-test cap when the load rose from 7.7 to 36 (docs/jev/evidence/r6_2026-12-15/superseded_2fc642a2/,
+# run 2). So the cases are split into 3 shards of about 180 s each, and each shard is its own test file with its own 600 s
+# cap: this file is shard 1, test_jev_calibrate_adaptive_shard2.sh and _shard3.sh source it as shards 2 and 3. A shard runs
+# its own cases unmutated first (the control: a case that fails without a mutant would also "kill" every mutant it runs
+# for), then every mutant whose case list lies inside the shard. Every case id must be in exactly one shard and every
+# mutant's case list must be non-empty and in one shard (both asserted in every shard). The lists were balanced from
+# measured case and mutant times. JEV_ADAPTIVE_SHARD=all runs everything in one process (about 540 s); with
+# JEV_ADAPTIVE_CASES or JEV_ADAPTIVE_MUTANTS set the default is all.
+_SHARD_CASES=(
+  "A1 A5 A8 E2 E5 F6 H4 H2 M2 L3 S1 M1 S5 W1g A10 O1g MG1c MV1 PF1u PF1n PF1p PF1b B5 C1 C2 C5 C6"
+  "A2 A3 A9 E7 F5 H1 H3 U K S L1 L2 R1 X1 L3b L3bg RVC MG1a MG1b RG1 FG2 P1 PF1r PF1c B2 S3 B4 C3"
+  "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FG1 PF1o B1 B3 C4 C7"
+)
+[ -n "$_SHARD" ] || { if [ -n "$_CASES0$_MUTS0" ]; then _SHARD=all; else _SHARD=1; fi; }
+case "$_SHARD" in 1|2|3|all) ;; *) echo "FATAL: JEV_ADAPTIVE_SHARD must be 1, 2, 3 or all (got '$_SHARD')" >&2; exit 2 ;; esac
+shard_of() { # shard_of <case id> -> prints the shard number, or nothing for an unknown id
+  local i; for i in 0 1 2; do case " ${_SHARD_CASES[$i]} " in *" $1 "*) echo $((i + 1)); return 0 ;; esac; done; }
 source "$HERE/lib_assert.sh"
 command -v jq >/dev/null 2>&1 || { assert_skip "jq absent"; finish; exit $?; }
 command -v python3 >/dev/null 2>&1 || { assert_skip "python3 absent"; finish; exit $?; }
@@ -1281,13 +1302,32 @@ run_scheduler_cases() { # run_scheduler_cases <scripts dir>
   fi
 }
 
+# SH the shard map (round 6): every case of this file is in exactly one shard, and no shard names an id that is not a case
+_shm_bad=""
+for _c in $_CASE_ORDER; do
+  _n=0; for _i in 0 1 2; do case " ${_SHARD_CASES[$_i]} " in *" $_c "*) _n=$((_n + 1)) ;; esac; done
+  [ "$_n" = 1 ] || _shm_bad="$_shm_bad $_c(in $_n shards)"
+done
+_all_sh="${_SHARD_CASES[*]}"; for _c in $_all_sh; do case " $_CASE_ORDER " in *" $_c "*) ;; *) _shm_bad="$_shm_bad $_c(not a case)" ;; esac; done
+if [ -z "$_shm_bad" ]; then ok "SH shard map: each of the $(wc -w <<<"$_CASE_ORDER") cases is in exactly one of the 3 shards"; else fail "SH shard map is wrong:$_shm_bad"; fi
+echo "# shard $_SHARD of 3$([ "$_SHARD" = all ] || printf ' (cases: %s)' "${_SHARD_CASES[$((_SHARD - 1))]}")"
+
 # T the run budget plus slack must sit inside every unit's TimeoutStartSec (a comment tied them before)
 bud="$(sed -n 's/.*JEV_CALIBRATE_RUN_BUDGET_S 3300.*/3300/p' "$SRC/jev-calibrate.sh" | head -1)"
-if [ -z "$_SRC_OVERRIDE" ] || [ -d "$SRC/systemd" ]; then
+if [ "$_SHARD" = all ] || [ "$_SHARD" = 1 ]; then if [ -z "$_SRC_OVERRIDE" ] || [ -d "$SRC/systemd" ]; then
   tmin=""; for u in "$SRC"/systemd/*.service.in; do v="$(sed -n 's/^TimeoutStartSec=//p' "$u")"; [ -n "$v" ] || continue; [ -n "$tmin" ] && [ "$tmin" -le "$v" ] || tmin="$v"; done
   if [ -n "$bud" ] && [ -n "$tmin" ] && [ $((bud + 120)) -le "$tmin" ]; then ok "T run budget $bud s + 120 s fits inside the smallest unit TimeoutStartSec=$tmin"; else fail "T budget '$bud' vs smallest TimeoutStartSec '$tmin' (need budget + 120 <= timeout)"; fi
-fi
+fi; fi
 
+# this shard's cases (with JEV_ADAPTIVE_CASES also set: only the listed cases of this shard). CASES="" would mean ALL cases in
+# begin(), so an empty selection is the id "-" that no case carries.
+if [ "$_SHARD" != all ]; then
+  _sel=""; for _c in ${_SHARD_CASES[$((_SHARD - 1))]}; do
+    [ -z "$_CASES0" ] || case " $_CASES0 " in *" $_c "*) ;; *) continue ;; esac
+    _sel="$_sel $_c"
+  done
+  CASES="${_sel# }"; [ -n "$CASES" ] || CASES="-"
+fi
 run_calibrator_cases "$SRC"
 run_scheduler_cases "$SRC"
 
@@ -1295,7 +1335,16 @@ run_scheduler_cases "$SRC"
 if [ "$_SKIP_MUT" != 1 ]; then
   mutant() { # mutant <name> <file> <old> <new> <calibrator|scheduler> <case ids> [nth occurrence]
     [ -z "$_MUTS0" ] || case " $_MUTS0 " in *" $1 "*) ;; *) return 0 ;; esac
-    local d before_fail="$FAIL" before_pass="$PASS" killed
+    local d before_fail="$FAIL" before_pass="$PASS" killed id ord="" by="" sh=""
+    # An id that is not a case of this file is a FAIL (a typo would otherwise select nothing and survive), and so is a case list
+    # that spans two shards (no shard could run all of it). Both are checked in every shard; the mutant then runs only in the
+    # shard that holds its cases (round 6, runtime).
+    for id in $6; do
+      case " $_CASE_ORDER " in *" $id "*) ;; *) fail "mutant $1: unknown case id '$id'"; return 0 ;; esac
+      if [ -z "$sh" ]; then sh="$(shard_of "$id")"; elif [ "$(shard_of "$id")" != "$sh" ]; then fail "mutant $1: its cases ($6) span two shards"; return 0; fi
+    done
+    [ -n "$sh" ] || { fail "mutant $1: no case ids (it would run nothing in any shard)"; return 0; }
+    [ "$_SHARD" = all ] || [ "$sh" = "$_SHARD" ] || return 0
     d="$(mktemp -d "$T/mut_$1.XXXXXX")"; cp "$SRC/"*.sh "$d/"; cp -r "$SRC/systemd" "$d/"
     if ! python3 -I - "$d/$2" "$3" "$4" "${7:-1}" <<'PY'
 import sys
@@ -1311,9 +1360,7 @@ PY
     then fail "mutant $1: target text not found in $2 (no-op mutant)"; return 0; fi
     # round 6 (runtime): the listed cases run one at a time in the order run_*_cases would run them (source order, _CASE_ORDER),
     # and the mutant stops at the first case that fails an assertion: a mutant is killed by ONE failing case, so running the rest
-    # proves nothing more. An id that is not a case of this file is a FAIL (a typo would otherwise select nothing and survive).
-    local id ord="" by=""
-    for id in $6; do case " $_CASE_ORDER " in *" $id "*) ;; *) FAIL=$before_fail; PASS=$before_pass; fail "mutant $1: unknown case id '$id'"; return 0 ;; esac; done
+    # proves nothing more.
     for id in $_CASE_ORDER; do case " $6 " in *" $id "*) ord="$ord $id" ;; esac; done
     _MUT_F0="$before_fail"
     for id in $ord; do
@@ -1409,7 +1456,8 @@ PY
   mutant lock-open-rc1           $C 'nothing was labelled or written (exit 3)" >&2; xit 3; }' 'nothing was labelled or written (exit 3)" >&2; xit 1; }' calibrator "W1g" 2
   # R1 mutants run ONLY case R1, which calls reap_group under the kill shadow inside a new PID namespace (never the real kill, never
   # outside the namespace: see R1). Without a namespace they are SKIPPED (reported), never run.
-  r1mutant() { if [ "$R1_NS" = ok ]; then mutant "$@"; else assert_skip "mutant $1 (R1 needs a PID namespace)"; fi; }
+  r1mutant() { if [ "$R1_NS" = ok ]; then mutant "$@"
+    elif [ "$_SHARD" = all ] || [ "$(shard_of R1)" = "$_SHARD" ]; then assert_skip "mutant $1 (R1 needs a PID namespace)"; fi; }
   r1mutant r1-pg-gt-0              $C '&& [ "$pg" -gt 1 ] &&' '&& [ "$pg" -gt 0 ] &&' calibrator "R1"
   r1mutant r1-guard-removed        $C '  [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ] && [ "$pg" -le 4194304 ] || return 0' '  :' calibrator "R1"
   r1mutant r1-own-group-removed    $C '  [ -n "$MY_PGID" ] && [ "$pg" != "$MY_PGID" ] || return 0' '  :' calibrator "R1"
