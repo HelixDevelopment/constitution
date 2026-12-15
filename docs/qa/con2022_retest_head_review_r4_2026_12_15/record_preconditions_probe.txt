@@ -1,0 +1,5 @@
+engine sha256: 473b6e5c3ebe24b6359dbc989589266c0413160376587f4ec0fb274055906eeb
+no-tag-no-config           rc=2 last-line: release: no version tag (v<major>.<minor>) exists — cannot derive the next version; create one or pass --tag
+prefix-no-matching-tag     rc=2 last-line: release: no tag matches prefix 'probe-v<version>' — cannot derive the next version
+tag-no-target              rc=2 last-line: release: no release targets: no config TARGET rows and no remotes on a supported platform
+tag-and-remote             rc=1 last-line: release: --record-retest-evidence: the log has no RESULT: line, so it proves nothing (file: <tmp>/log.txt)
