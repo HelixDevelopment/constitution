@@ -1208,6 +1208,18 @@ q_battery() {
     { real_log "$h12" PASS-FULL default; printf 'note: mode=full\n'; } >"$W/q_log.txt"; q_run refuse-quoted-mode-full 1
     { printf 'note: dirty=clean\n'; real_log "$h12" PASS-FULL full 0123abcd0123abcd; } >"$W/q_log.txt"
     q_run refuse-quoted-dirty-clean 1
+    # review round 3 H1: pin each part of the one-run binding separately
+    real_log "$h12" PASS-FULL | sed '/^RESULT:/s/$/ extra/' >"$W/q_log.txt"; q_run refuse-verdict-identity-not-at-end 1
+    real_log "$h12" PASS-FULL | sed '/^RESULT:/s/; head=/ head=/' >"$W/q_log.txt"; q_run refuse-verdict-no-separator 1
+    { real_log "$h12" PASS-FULL | grep '^full-suite runner'; real_log "$h12" PASS-FULL; } >"$W/q_log.txt"
+    q_run refuse-two-headers-one-identity 1
+    { real_log "$h12" PASS-FULL; real_log "$h12" PASS-FULL | grep '^identity:'; } >"$W/q_log.txt"
+    q_run refuse-one-header-two-identities 1
+    { printf 'gap: identity: head=%s subs=none dirty=clean ign=0:0000000000000000\n' "$other"
+      real_log "$h12" PASS-FULL | sed "/^RESULT:/s/; head=$h12 /; gap: head=$other /"; } >"$W/q_log.txt"
+    # (the verdict names exactly what an UNANCHORED identity capture would read from the quoted line)
+    q_run refuse-verdict-names-quoted-identity 1
+    real_log "$h12" PASS-FULL full unknown >"$W/q_log.txt"; q_run refuse-dirty-unknown 1
     printf '%s' "$bad_list"
 }
 qb="$(q_battery "$SRC")"
@@ -1240,6 +1252,12 @@ q_mutant mode-check-unanchored "grep -Eq '^full-suite runner .* mode=full( |\$)'
 q_mutant dirty-capture-any-line "s/^identity: head=[^ ]* .*dirty=" "s/.*dirty="
 q_mutant one-run-check-removed '[ "$n_hdr" = 1 ] && [ "$n_id" = 1 ]' 'true'
 q_mutant verdict-identity-binding-removed '*"; ${log_ident})") : ;;' '*) : ;;'
+q_mutant verdict-binding-substring '*"; ${log_ident})") : ;;' '*"${log_ident}"*) : ;;'
+q_mutant verdict-binding-no-separator '*"; ${log_ident})") : ;;' '*"${log_ident})") : ;;'
+q_mutant header-count-dropped '[ "$n_hdr" = 1 ] && [ "$n_id" = 1 ]' '[ "$n_id" = 1 ]'
+q_mutant identity-count-dropped '[ "$n_hdr" = 1 ] && [ "$n_id" = 1 ]' '[ "$n_hdr" = 1 ]'
+q_mutant ident-capture-unanchored "sed -n 's/^identity: //p'" "sed -n 's/identity: //p'"
+q_mutant dirty-unknown-accepted '[ "$log_dirty" = clean ]' '{ [ "$log_dirty" = clean ] || [ "$log_dirty" = unknown ]; }'
 q_mutant capture-any-terminator '\( .*\)\{0,1\}$/\1/p' '.*/\1/p'
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
