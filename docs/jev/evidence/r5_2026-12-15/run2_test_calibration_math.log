@@ -1,0 +1,45 @@
+# suite test_calibration_math run run2 head 687a15a2682a5dba217c30a232792783d53dd865 date 2026-12-15T18:38:25Z load-before: 5.10 5.25 7.48 4/2103 1292448
+ok 1 - calibrate rc 0
+ok 2 - jev-thresholds.json written
+ok 3 - thresholds mirrored to evidence dir
+ok 4 - gate threshold 0.9
+ok 5 - gate n=40
+ok 6 - gate agreement 0.9500
+ok 7 - gate promoted
+ok 8 - gate mode enforce
+ok 9 - route threshold null (below floor)
+ok 10 - route n=38 labeled (2 label_errors excluded)
+ok 11 - route label_errors=2 counted, never guessed
+ok 12 - route agreement 0.8947
+ok 13 - route not promoted
+ok 14 - route mode shadow
+ok 15 - edge threshold 0.9
+ok 16 - edge agreement exactly at floor 0.9000
+ok 17 - edge promoted (floor boundary is inclusive)
+ok 18 - tiny not promoted (insufficient sample)
+ok 19 - tiny n=10
+ok 20 - tiny reason reported
+ok 21 - additive per_type keys: not_attempted 0, error classes sum to label_errors
+ok 22 - per_endpoint: rows without endpoint/model grouped as unknown|unknown with the per-type n
+ok 23 - main_llm_alias recorded (default)
+ok 24 - thresholds document byte-equal (canonicalized) to exact expected
+ok 25 - demotion run rc 0
+ok 26 - demotion recorded loudly on stderr
+ok 27 - demoted type reverts to shadow
+ok 28 - previous thresholds preserved as .<epoch>.json
+ok 29 - dry-run rc 0
+ok 30 - dry-run writes no thresholds
+ok 31 - dry-run reported
+ok 32 - negative-control calibrate rc 0
+ok 33 - NEG: 0% agreement type is NOT promoted
+ok 34 - NEG: 0% agreement type has null threshold
+ok 35 - NEG: 26/30 (0.8667) just below floor is NOT promoted
+ok 36 - NEG: below-floor type stays in shadow
+ok 37 - NEG: lowering floor to 0.80 promotes the 0.8667 type (floor is honoured)
+ok 38 - NEG: failing labeler => every row is a label_error or not_attempted, none labelled or guessed
+ok 39 - NEG: failing labeler recorded as unavailable
+ok 40 - NEG: failing labeler never promotes
+ok 41 - NEG: calibrate with no decisions exits nonzero
+ok 42 - NEG: no thresholds fabricated from nothing
+# test_calibration_math.sh: pass=42 fail=0 skip=0
+# rc=0 wall=38s load-after: 6.49 5.58 7.49 6/2121 1342192

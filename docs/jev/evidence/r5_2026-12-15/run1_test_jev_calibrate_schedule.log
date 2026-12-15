@@ -1,0 +1,45 @@
+# suite test_jev_calibrate_schedule run run1 head 687a15a2682a5dba217c30a232792783d53dd865 date 2026-12-15T18:28:26Z load-before: 4.41 6.09 9.54 3/2092 767058
+ok 1 - T1 default run rc 0
+ok 2 - T1 dry-run wrote no units
+ok 3 - T1 dry-run never called systemctl
+ok 4 - T1 dry-run says what it would do
+ok 5 - T2 --apply rc 0
+ok 6 - T2 eight unit files written (4 services + 4 timers, incl. the §11.4.285 stale trigger)
+ok 7 - T2 every systemctl call is --user scope
+ok 8 - T2 four timers enabled (daily, weekly, sample-trigger, stale-inputs)
+ok 9 - T7 Nice=19
+ok 10 - T7 idle IO class
+ok 11 - T7 ExecStart points at this checkout
+ok 12 - T7 trigger timer cadence
+ok 13 - T3 idempotent: no daemon-reload when unchanged
+ok 14 - T3 reports unchanged
+ok 15 - T4 uninstall dry-run removes nothing (8 managed + 2 foreign)
+ok 16 - T4 foreign unit untouched
+ok 17 - T4 our unit removed
+ok 18 - T5 busy cpu PSI: rc 0 (skip is not a failure)
+ok 19 - T5 busy cpu PSI: calibration NOT run
+ok 20 - T5 skip reports its reason
+ok 21 - T5 busy memory PSI skips
+ok 22 - T5 busy load average skips
+ok 23 - T5 quiet host: rc 0
+ok 24 - T5 quiet host: calibration runs
+ok 25 - T5 weekly uses the larger sample
+ok 26 - T6 199 new < 200: no run
+ok 27 - T6 200 new: calibration runs
+ok 28 - T6 watermark advanced: no re-trigger
+ok 29 - T6b 200 valid rows + a truncated middle line + a truncated tail: trigger STILL fires (F2)
+ok 30 - T6c shared helper counts exactly the calibratable rows (2 of 6 lines)
+ok 31 - T6c the REAL calibrator reports the same split (2 calibratable, 4 skipped of 6 lines) as the scheduler's helper
+ok 32 - T6c trigger fires at exactly N=2 calibratable rows
+ok 33 - T6c trigger does NOT fire at N=3 (the 3 non-calibratable rows are not counted: no divergence from the calibrator)
+ok 34 - T6d MUTANT (old whole-file jq selection) does NOT fire on the T6b data (so T6b detects the old defect)
+ok 35 - T7 watermark contract: fire on new rows, not on 0 new, fire on 1 new, not on ts == watermark
+ok 36 - T7 the calibrator's watermark is the MAX calibratable sample ts (5005)
+ok 37 - T7 mutant sched-gte is KILLED (scenario gave [1 1 1 1])
+ok 38 - T7 mutant sched-wrong-key is KILLED (scenario gave [1 1 1 1])
+ok 39 - T7 mutant cal-watermark-min is KILLED (scenario gave [1 1 1 1])
+ok 40 - T7 mutant cal-watermark-unset is KILLED (scenario gave [1 1 1 1])
+ok 41 - T7 mutant sched-ignores-wm is KILLED (scenario gave [1 1 1 1])
+ok 42 - T6 unknown run kind rc 2
+# test_jev_calibrate_schedule.sh: pass=42 fail=0 skip=0
+# rc=0 wall=38s load-after: 5.73 6.20 9.45 3/2104 803054

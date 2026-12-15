@@ -1,0 +1,18 @@
+# suite test_calibrate_per_endpoint run run1 head 687a15a2682a5dba217c30a232792783d53dd865 date 2026-12-15T18:27:46Z load-before: 4.48 6.33 9.77 3/2100 727600
+ok 1 - calibrate rc 0
+ok 2 - C1 typesafe|jev-latest gate n=12
+ok 3 - C1 openrouter|typesafe/jev-1.13 gate n=4
+ok 4 - C2 group meeting min sample + floor enforces
+ok 5 - C2 group below min sample stays shadow
+ok 6 - C3 rows without endpoint/model grouped as unknown|unknown
+ok 7 - C4 per_type aggregate still covers every labelled row
+ok 8 - C5 default alias recorded with its source
+ok 9 - C5 MAIN_LLM_ALIAS env discovered
+ok 10 - C5 MAIN_LLM_ALIAS in the jev env file discovered (user manual §7)
+ok 11 - C5 alias file discovered
+ok 12 - C5 --alias wins over env and file
+ok 13 - C6 env MAIN_LLM_ALIAS beats the env FILE when both are set
+ok 14 - C6 the env FILE beats the alias file when both exist
+ok 15 - C5 unsafe alias in the alias file refused (rc 2)
+# test_calibrate_per_endpoint.sh: pass=15 fail=0 skip=0
+# rc=0 wall=17s load-after: 4.81 6.31 9.71 3/2094 743468

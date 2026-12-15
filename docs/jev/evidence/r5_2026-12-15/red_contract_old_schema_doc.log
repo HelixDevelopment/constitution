@@ -1,0 +1,53 @@
+# RED: contract suite with the round-5 scripts and tests, docs/jev at 4b37d07c (schema doc revision 2); date 2026-12-15T18:24:01Z load: 6.59 8.32 11.18 8/2132 554290
+ok 1 - P1 the REAL producer ran (labeler seam, no live model) rc 0
+ok 2 - P1 producer wrote /home/<U>/.cache/claude-tmp/tmp.mqQAs7faHv/home/.local/state/jev/jev-calibration-status.json
+ok 3 - P1 producer writes last_run_ts (number)
+ok 4 - P1 producer writes per_type.ca.promoted=true
+ok 5 - P1 producer writes per_type.cb.promoted=false
+ok 6 - P1 schema document exists
+ok 7 - P1 schema document names 'last_run_ts'
+ok 8 - P1 schema document names 'per_type'
+ok 9 - P1 schema document names 'promoted'
+ok 10 - P1 schema document names 'agreement'
+ok 11 - P1 schema document names 'demoted'
+ok 12 - P1 schema document names 'samples_watermark_ts'
+ok 13 - P1 schema document names 'calibration_summary'
+ok 14 - P1 schema document names 'schema_ok'
+ok 15 - P1 control needle: `last_run_ts` is found in the document
+ok 16 - P1 negative needle: a fabricated key is not found
+ok 17 - P1 the producer's key set was read (44 keys)
+FAIL - P1 every key the producer wrote is named in calibration-state-schema.md (expected [] got [ latency_censoring reason])
+ok 18 - S1 jev-status --json rc 0
+ok 19 - S1 summary promoted = [ca] (what the producer wrote)
+ok 20 - S1 summary demoted = []
+ok 21 - S1 summary agreement = n-weighted mean over types (1.0*4 + 0*4)/8
+ok 22 - S1 summary last_run = the producer's last_run_ts rendered as UTC
+ok 23 - S1 summary schema_ok
+ok 24 - S1 raw calibration_status is passed through unchanged (producer schema)
+ok 25 - B1 banner rc 0
+ok 26 - B1 banner names the promoted type: Calibration: last run 2023-11-14T22:13:20Z, promoted ca, demoted none, agreement 0.5
+ok 27 - B1 banner shows the real agreement
+ok 28 - B1 banner shows the real last-run date
+ok 29 - B1 no unknown placeholder in the banner line
+ok 30 - R1 report rc 0
+ok 31 - R1 report shows the promoted type
+ok 32 - R1 report shows the real agreement
+ok 33 - R1 report shows the real last-run date
+ok 34 - A1 first periodic line emitted (baseline facts stored)
+ok 35 - A1 silent when nothing changed
+ok 36 - A1 producer second run rc 0
+ok 37 - A1 producer recorded the demotion (demoted=[ca])
+ok 38 - A1 periodic alert FIRES on the producer's demotion
+ok 39 - A1 the alert names the demoted type
+ok 40 - A1 the alert names the un-promotion
+ok 41 - D1 a renamed producer key => schema_ok=false
+ok 42 - D1 banner says the status schema is unreadable (never a silent n/a)
+FAIL - M control: the UNMUTATED copy passes this suite (so a mutant failing is meaningful) (expected [0] got [1])
+ok 43 - M producer-last_run_ts-renamed: mutant is KILLED by this suite (child rc 1; failing lines: 14)
+ok 44 - M producer-promoted-renamed: mutant is KILLED by this suite (child rc 1; failing lines: 25)
+ok 45 - M producer-per_type-flattened: mutant is KILLED by this suite (child rc 1; failing lines: 13)
+ok 46 - M banner-reads-raw-status: mutant is KILLED by this suite (child rc 1; failing lines: 5)
+ok 47 - M report-reads-raw-status: mutant is KILLED by this suite (child rc 1; failing lines: 4)
+ok 48 - M status-promoted-selector: mutant is KILLED by this suite (child rc 1; failing lines: 5)
+# test_jev_calibration_contract.sh: pass=48 fail=2 skip=0
+# rc=1

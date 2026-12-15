@@ -1,0 +1,15 @@
+# suite test_jev_calibrate_skeleton run run1 head 687a15a2682a5dba217c30a232792783d53dd865 date 2026-12-15T18:29:04Z load-before: 5.73 6.20 9.45 6/2107 803088
+ok 1 - K2/K3 truncated tail + malformed middle: rc 0 (no crash)
+ok 2 - K1/K3 6 good skeleton rows labeled (rows after the malformed line included)
+ok 3 - K4 uncalibratable rows never counted as agreement/disagreement
+ok 4 - K4 status calibratable=6
+ok 5 - K2-K4 status skipped=6 (malformed, empty, null, no-criteria, no-criteria... , truncated)
+ok 6 - K1 labeler received the whole multi-line skeleton (tab/CR/newline intact) for each good row
+ok 7 - K5 no raw state text in o
+ok 8 - K5 no raw state text in e
+ok 9 - K5 no raw state text in jev-calibration-status.json
+ok 10 - K5 no raw state text in jev-thresholds.json
+ok 11 - K6 decisions with no sample rows: rc 1
+ok 12 - K6 status nothing-calibratable
+# test_jev_calibrate_skeleton.sh: pass=12 fail=0 skip=0
+# rc=0 wall=2s load-after: 5.68 6.18 9.43 4/2105 805336

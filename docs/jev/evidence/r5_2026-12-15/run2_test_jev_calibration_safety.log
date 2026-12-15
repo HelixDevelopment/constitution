@@ -1,0 +1,28 @@
+# suite test_jev_calibration_safety run run2 head 687a15a2682a5dba217c30a232792783d53dd865 date 2026-12-15T18:40:58Z load-before: 5.78 5.68 7.31 4/2106 1463800
+ok 1 - (e) the schedule can report the CURRENT inputs fingerprint
+ok 2 - (e1) stale run with no prior calibration exits 0
+ok 3 - (e1) a constitution/model change on an uncalibrated host produces thresholds
+ok 4 - (e1) a never-calibrated host produces a promoted type once the trigger runs
+ok 5 - (e2) the calibrator records a status with its inputs fingerprint
+ok 6 - (e2) the status carries the inputs fingerprint it calibrated against
+ok 7 - (e2) an unchanged-inputs stale run exits 0
+ok 8 - (e2) unchanged inputs SKIP the recalibration (no false run)
+ok 9 - (e2) an unchanged-inputs run does not rewrite the thresholds
+ok 10 - (e3) a changed fingerprint triggers a recalibration that records the NEW fingerprint
+ok 11 - (e3) the stale fingerprint is replaced, not kept
+ok 12 - (a) the floor-clearing type is promoted
+ok 13 - (a) the floor-clearing type is in enforce
+ok 14 - (a) the 0%-agreement type is NOT promoted
+ok 15 - (a) the 0%-agreement type stays in SHADOW
+ok 16 - (a) the below-floor type earns no threshold
+ok 17 - (a) 26/30 = 0.8667 (just below 0.90) stays in shadow
+ok 18 - (b) enforce is refused when no thresholds file exists at all
+ok 19 - (b) an unpromoted entry never yields enforce
+ok 20 - (d) three calibration runs produced three comparable results
+ok 21 - (d) N=3 runs of the same stream produce IDENTICAL thresholds (§11.4.50)
+ok 22 - (f) no key material in the thresholds or status artefacts
+ok 23 - (f) control needle: the leak scan DOES detect a planted key (the zero above is evidence)
+ok 24 - M1 (paired mutation): a constant fingerprint makes a changed-input run SKIP -- the (e) property is load-bearing
+ok 25 - M2 (paired mutation): floor=0 promotes the disagreeing type -- the (a) shadow assertion is load-bearing
+# test_jev_calibration_safety.sh: pass=25 fail=0 skip=0
+# rc=0 wall=56s load-after: 5.53 5.60 7.18 5/2111 1523075

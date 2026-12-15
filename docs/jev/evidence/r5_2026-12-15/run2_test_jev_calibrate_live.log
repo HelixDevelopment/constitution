@@ -1,0 +1,5 @@
+# suite test_jev_calibrate_live run run2 head 687a15a2682a5dba217c30a232792783d53dd865 date 2026-12-15T18:39:26Z load-before: 6.22 5.60 7.45 5/2104 1365732
+# run with JEV_LIVE_ALIAS=r5-no-live-run (no such alias config dir): expected SKIP precondition=alias_config_dir_absent, no model call
+skip - SKIP precondition=alias_config_dir_absent:r5-no-live-run (/home/<U>/.claude-prov-r5-no-live-run)
+# test_jev_calibrate_live.sh: pass=0 fail=0 skip=1
+# rc=0 wall=0s load-after: 6.22 5.60 7.45 5/2103 1365774

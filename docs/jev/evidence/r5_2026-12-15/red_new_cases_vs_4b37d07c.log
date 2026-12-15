@@ -1,0 +1,87 @@
+# RED: the round-5 new and changed cases (final test file) against the scripts of 4b37d07c (git archive into /home/<U>/.cache/claude-tmp/claude-1000/s/227234861411/scratchpad/red4b37/scripts/jev); date 2026-12-15T18:24:51Z load: 5.93 7.89 10.89 4/2135 595125
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+ok 2 - A8 budget_exhausted recorded
+FAIL - A8 expected >= 7 not attempted, got 6
+ok 3 - A8 unattempted rows are not label errors
+ok 4 - M2 two question types: rc 0
+ok 5 - M2 eight calls, four per type
+ok 6 - M2 both types fully labelled, no label error
+ok 7 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+ok 8 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MIN=150 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+FAIL - S5 'JEV_CALIBRATE_LABEL_TIMEOUT_MAX=91' with budget 100: rc=0 calls=3 err=
+FAIL - S5 'JEV_CALIBRATE_LABEL_TIMEOUT_MIN=91 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=95' with budget 100: rc=0 calls=6 err=
+FAIL - S5 'JEV_CALIBRATE_LABEL_TIMEOUT=91' with budget 100: rc=0 calls=9 err=
+FAIL - S5 'JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=89' with budget 100: rc=0 calls=12 err=
+ok 9 - S5 golden-false: MAX + 2 x grace equal to the budget runs
+FAIL - S5 golden-false: and labels (expected [3] got [15])
+ok 10 - S5 golden-false: a FIXED timeout + 2 x grace equal to the budget runs
+ok 11 - S5 golden-false: fixed, and labels
+ok 12 - W1a setup: a good run
+ok 13 - W1a control needle: a planted staged temp changes the snapshot, removing it restores it
+FAIL - W1 a (evidence dir read-only after a good run): exit 3 (internal error), never 1 (nothing to calibrate) (expected [3] got [1])
+FAIL - W1 a (evidence dir read-only after a good run): something was written or left behind (stderr: cp: cannot create regular file '/home/<U>/.cache/claude-tmp/tmp.JE4qy8EVnM/ev/jev-thresholds.1700000777.json': Permission denied )
+ok 14 - W1a control: writable again, the run succeeds
+ok 15 - W1a control: a real write changes the snapshot
+ok 16 - W1a control: status and both thresholds copies are from the same run
+ok 17 - W1b setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+FAIL - W1 b (the evidence dir is a file): exit 3 (internal error), never 1 (nothing to calibrate) (expected [3] got [1])
+ok 18 - W1 b (the evidence dir is a file): thresholds, status and the dirs are unchanged
+ok 19 - W1c setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+FAIL - W1 c (the config dir is a file): exit 3 (internal error), never 1 (nothing to calibrate) (expected [3] got [1])
+ok 20 - W1 c (the config dir is a file): thresholds, status and the dirs are unchanged
+ok 21 - W1d setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+FAIL - W1 d (the state dir lies under a file): exit 3 (internal error), never 1 (nothing to calibrate) (expected [3] got [1])
+ok 22 - W1 d (the state dir lies under a file): thresholds, status and the dirs are unchanged
+ok 23 - W1e setup: a good run
+FAIL - W1 e (an unplanned step fails: jq exits 5): exit 3 (internal error), never 1 (nothing to calibrate) (expected [3] got [2])
+FAIL - W1 e (an unplanned step fails: jq exits 5): something was written or left behind (stderr: jq: invalid JSON text passed to --argjson Use jq --help for help with command-line options, or see the jq manpage, or online docs  at https://jqlang.org )
+FAIL - W1e and the EXIT trap names it an internal error (no [internal error] in /home/<U>/.cache/claude-tmp/tmp.JE4qy8EVnM/e)
+FAIL - W1f no decisions and an unwritable status: exit 3, never 1 (expected [3] got [1])
+ok 24 - W1f and nothing was left in the state dir
+FAIL - W1g the run lock cannot be opened: exit 3, never 1 (expected [3] got [1])
+ok 25 - W1g and no labelling call was made
+ok 26 - R1 never signalled: group id 1 (own group 777)
+ok 27 - R1 never signalled: group id 0 (own group 777)
+ok 28 - R1 never signalled: group id 777 (own group 777)
+ok 29 - R1 never signalled: group id '' (own group 777)
+ok 30 - R1 never signalled: group id @absent (own group 777)
+ok 31 - R1 never signalled: group id -1 (own group 777)
+ok 32 - R1 never signalled: group id 01 (own group 777)
+ok 33 - R1 never signalled: group id \ 5 (own group 777)
+ok 34 - R1 never signalled: group id abc (own group 777)
+FAIL - R1 group id 12345678901 was signalled or the pid file left: case[12345678901]=-TERM -- -12345678901|-0 -- -12345678901|-KILL -- -12345678901|
+ok 35 - R1 never signalled: group id 99999999999999999999 (own group 777)
+FAIL - R1 group id 4194305 was signalled or the pid file left: case[4194305]=-TERM -- -4194305|-0 -- -4194305|-KILL -- -4194305|
+ok 36 - R1 never signalled: group id $'5\n6' (own group 777)
+FAIL - R1 never signalled while this run's own group is unknown (expected [none] got [-TERM -- -12345|-0 -- -12345|-KILL -- -12345|])
+ok 37 - R1 control: group 12345 gets TERM, a liveness probe, then KILL (grace 1)
+ok 38 - R1 control: grace 0 is KILL at once
+ok 39 - X1 the TERMed calibrator exits 143
+ok 40 - X1 the labeller's process group was reaped when the run was TERMed
+ok 41 - A10 the run completes
+FAIL - A10 one call: once the timeout grew, elapsed + timeout + 2 x grace no longer fits the budget (expected [1] got [4])
+FAIL - A10 n=0, one timeout, 3 rows not attempted (expected [0 1 3] got [3 1 0])
+FAIL - A10 budget_exhausted, final timeout = MAX (expected [true 26] got [false 4])
+ok 42 - O1 a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable
+FAIL - O1 a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed (expected [0 1] got [0 0])
+ok 43 - O1 control: a label after 0.5 MiB of padding (inside both caps) is read
+ok 44 - L3b the run completes
+ok 45 - L3b the label written before the call returned is kept (n=1)
+ok 46 - L3b wall 0s <= 6s although an escaped child held the reply FIFO
+ok 47 - C3 rc 75 from the calibrator: the scheduler exits 0
+ok 48 - C3 and says so
+ok 49 - C3 control: any other failing rc still fails the unit
+ok 50 - C3 rc 137 (killed) fails the unit
+ok 51 - C3 rc 143 (terminated) fails the unit
+ok 52 - C3 rc 3 (internal error) fails the unit with 3
+ok 53 - C3 rc 1 (nothing to calibrate): the scheduler exits 0
+ok 54 - C5 calibrator rc 75: busy_skips 5 -> 5
+ok 55 - C5 calibrator rc 2: busy_skips 5 -> 5
+ok 56 - C5 calibrator rc 3: busy_skips 5 -> 5
+ok 57 - C5 calibrator rc 7: busy_skips 5 -> 5
+ok 58 - C5 calibrator rc 137: busy_skips 5 -> 5
+ok 59 - C5 calibrator rc 0: busy_skips 5 -> 0
+ok 60 - C5 calibrator rc 1: busy_skips 5 -> 0
+# test_jev_calibrate_adaptive.sh: pass=60 fail=23 skip=0
+# rc=1 wall=37s load-after: 5.26 7.51 10.65 5/2118 627520

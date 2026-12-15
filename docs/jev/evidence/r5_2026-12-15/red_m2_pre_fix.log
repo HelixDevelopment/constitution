@@ -1,0 +1,8 @@
+# RED: case M2 against the working-tree calibrator BEFORE the call-dir fix (round-5 intermediate); date 2026-12-15T18:23:04Z load: 8.90 8.90 11.55 4/2128 504351
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+FAIL - M2 two question types: rc 0 (expected [0] got [3])
+FAIL - M2 eight calls, four per type (expected [8] got [4])
+FAIL - M2 both types fully labelled, no label error (expected [4 0 4 0] got [])
+# test_jev_calibrate_adaptive.sh: pass=1 fail=3 skip=0
+# rc=1
