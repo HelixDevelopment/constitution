@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 11
-**Last modified:** 2026-12-15T13:19:12Z
+**Revision:** 12
+**Last modified:** 2026-12-15T13:39:04Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**20 documents.**
+**21 documents.**
 
 | Document | What it holds |
 | --- | --- |
@@ -19,6 +19,7 @@ nothing here is invented (§11.4.6).
 | [Id allocator review convergence: round 4 (structural round)](id_allocator_convergence_round4.md) | Classes (a) membership and (b) the int64 id domain reappeared for the third time; revision 4 replaces them with a three-outcome membership predicate, one bounded digit parser and NUL- or length-framed git output. |
 | [Id allocator review convergence: round 5 (last round of the budget)](id_allocator_convergence_round5.md) | N1 is the first member of the class "content a source skips"; revision 5 reads every blob in every view it can decode, an unexpandable container is CANNOT READ, and the class is enumerated member by member. |
 | [Id allocator: structural replacement after review round 5 (revision 6)](id_allocator_convergence_round6.md) | Round 5 returned NO-GO at R_max 5; revision 6 replaces the text-extraction structure under a fresh budget; its independent review returned GO-with-follow-ups. |
+| [Id allocator: structural round after review r2 of revision 7 (revision 8)](id_allocator_convergence_round8.md) | Review r2 returned NO-GO; revision 8 proves the database read and the advisory decision with one case table each, adopts the reviewer mutants verbatim, reads TEXT as bytes and prints each pair once. |
 | [Id collisions CON-2021..CON-2026 and the stale "next free CON-2021" (UNFILED - owed)](id_collisions_con_2021_2026.md) | Six ids minted twice by two branches after the allocator was written, plus CON-047/381/624/652; to be linked, never renumbered, once the allocator lands. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |

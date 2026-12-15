@@ -1909,5 +1909,388 @@ class Round7Test(unittest.TestCase):
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-010"), p.stderr)
 
 
+# ---- Revision 8, structural round: two case tables (review r2 of revision 7: G1-G3 are one class,
+# "behaviour pinned one author mutant at a time"). Each contract is written down ONCE as a table;
+# every row names the ONE test that proves it, and test_r8_case_tables_are_complete checks that the
+# tables and the test methods agree in both directions (a row with no test, or a test of this
+# round that no row names, fails). The reviewer mutants RC1-RC7 and RC10 each fail a row below.
+
+DB_READ_CONTRACT = (
+    # (row, contract, test)
+    ("DB01", "a database copy that does not exist is not created",
+     "test_r7_read_db_never_creates_a_missing_file"),
+    ("DB02", "a row that exists only in the -wal file of a copy (WAL mode, writer gone) is read",
+     "test_r8_db02_wal_only_row_is_read"),
+    ("DB03", "after a run the database file and its -wal file are byte-identical and the -wal "
+             "file still exists (working-tree copy and --db copy)",
+     "test_r8_db03_database_and_wal_unchanged_by_a_run"),
+    ("DB04", "the all-tables read covers items itself: an id in a column other than atm_id",
+     "test_r8_db04_id_in_another_column_of_items_is_read"),
+    ("DB05", "an id in an ordinary table other than items (TEXT; BLOB; a quoted name) is read",
+     "test_r7_worktree_db_id_only_in_another_table_is_used"),
+    ("DB06", "an ORDINARY table whose name ends like a shadow table (_content, _data, _config, "
+             "_docsize, _idx) is read",
+     "test_r8_db06_ordinary_table_with_shadow_suffix_is_read"),
+    ("DB07", "every id in one value is read, not only the first (TEXT and BLOB)",
+     "test_r8_db07_every_id_in_one_value_is_read"),
+    ("DB08", "an FTS5 table: the virtual table is skipped and its id is read through the "
+             "shadow table x_content (label :x_content)",
+     "test_r8_db08_fts5_read_through_shadow_table"),
+    ("DB09", "a virtual table whose module is not loaded is skipped: no BLIND, other tables "
+             "still read",
+     "test_r8_db09_virtual_table_with_unknown_module_is_skipped"),
+    ("DB10", "a TEXT cell that is not UTF-8 in another table: no BLIND, an id in its bytes is read",
+     "test_r8_db10_undecodable_cell_in_another_table"),
+    ("DB11", "a TEXT cell that is not UTF-8 in items (title): no BLIND, the row's id is read",
+     "test_r8_db11_undecodable_title_in_items"),
+    ("DB12", "a committed (tip-tree) copy gets the same all-tables read (--no-tree-scan, so the "
+             "raw-blob scan cannot stand in for it)",
+     "test_r8_db12_committed_copy_other_table_read"),
+)
+
+ADVISORY_DECISION = (
+    # (row, titles and created_at of the two copies -> expected; every row runs in BOTH copy orders)
+    ("ADV01", "sibling notes, different created_at -> notes advisory (one pair, notes shown)",
+     "test_r8_adv01_sibling_notes_fire"),
+    ("ADV02", "sibling notes, one created_at unique in each copy -> no advisory (the stamp joins)",
+     "test_r8_adv02_sibling_notes_with_shared_unique_stamp"),
+    ("ADV03", "sibling notes, an equal created_at that is a batch stamp in one copy -> notes "
+              "advisory (a batch stamp is no identity)",
+     "test_r8_adv03_sibling_notes_with_batch_stamp_fire"),
+    ("ADV04", "one title is the other plus a note -> no advisory",
+     "test_r8_adv04_appended_note_is_not_advisory"),
+    ("ADV05", "one title is the other plus two notes -> no advisory",
+     "test_r8_adv05_two_appended_notes_are_not_advisory"),
+    ("ADV06", "titles differ only in whitespace, on one side or on both -> no advisory",
+     "test_r8_adv06_whitespace_only_is_not_advisory"),
+    ("ADV07", "identical titles, different created_at -> no advisory, no collision",
+     "test_r8_adv07_identical_titles"),
+    ("ADV08", "different titles, one unique created_at -> created_at advisory only",
+     "test_r8_adv08_different_titles_shared_stamp"),
+    ("ADV09", "different titles, different created_at -> collision, no advisory",
+     "test_r8_adv09_different_titles_collide"),
+    ("ADV10", "output: each unordered pair is printed once (text and JSON), and two titles that "
+              "share a long prefix never print as the same string (also when the differences of "
+              "three titles lie further apart than the view width)",
+     "test_r8_adv10_output_pairs_once_and_distinct"),
+)
+
+_WAL_WRITER = (
+    "import os, sqlite3, sys\n"
+    "con = sqlite3.connect(sys.argv[1])\n"
+    "con.execute('PRAGMA journal_mode=WAL').fetchall()\n"
+    "con.execute('PRAGMA wal_autocheckpoint=0').fetchall()\n"
+    "con.execute(\"INSERT INTO items VALUES (?, 'only in the WAL', 'tw', 'Issues')\", (sys.argv[2],))\n"
+    "con.commit()\n"
+    "os._exit(0)\n")   # no close, no checkpoint: the row stays only in <db>-wal
+
+
+def _sha(path: str) -> str:
+    import hashlib
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+class Round8Test(unittest.TestCase):
+    """Revision 8, the structural round (fresh fixer after review r2 of revision 7, NO-GO): the two case
+    tables above. Also G4 (an undecodable cell is read as bytes, never BLIND) and G8 (advisory
+    output: each unordered pair once, titles that share a prefix shown apart)."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    _module = IdAllocatorTest._module
+    assert_used = Round5Test.assert_used
+    assert_free = Round5Test.assert_free
+
+    def test_r8_case_tables_are_complete(self):
+        names = {n for n in dir(self) if n.startswith("test_r8_db") or n.startswith("test_r8_adv")}
+        rows = [r for r in DB_READ_CONTRACT + ADVISORY_DECISION]
+        named = {t for _, _, t in rows}
+        self.assertEqual(len(named), len(rows), "two rows name one test")
+        self.assertEqual(names - named, set(), "a round-8 test no table row names")
+        for row, _, t in rows:
+            with self.subTest(row=row):
+                self.assertTrue(any(hasattr(c, t) for c in (Round7Test, Round8Test)), f"{row}: no test {t}")
+
+    # ---- helpers
+
+    def _wt_sql(self, *stmts, params=()):
+        con = sqlite3.connect(self.fx.db)   # an uncommitted change of the working-tree copy
+        for i, s in enumerate(stmts):
+            con.execute(s, params[i] if i < len(params) else ())
+        con.commit()
+        con.close()
+
+    def _wal_row(self, path, atm_id):
+        run([sys.executable, "-c", _WAL_WRITER, path, atm_id], self.fx.root, self.fx.env)
+        wal = path + "-wal"
+        self.assertTrue(os.path.exists(wal), "precondition: the writer left a -wal file")
+        with open(path, "rb") as fh:
+            self.assertNotIn(atm_id.encode(), fh.read(), "precondition: the row is not in the db file")
+        with open(wal, "rb") as fh:
+            self.assertIn(atm_id.encode(), fh.read(), "precondition: the row is in the -wal file")
+        return wal
+
+    def _check(self, n, *extra):
+        return self.fx.tool("check", f"CON-{n}", *extra)
+
+    # ---- DB: the database-read contract
+
+    def test_r8_db02_wal_only_row_is_read(self):
+        self._wal_row(self.fx.db, "CON-650")
+        p = self._check(650)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("USED (database:worktree:docs/workable_items.db)", p.stdout)
+        X = os.path.join(self.fx.root, "X.db")
+        write_db(X, [("CON-001", "one", "t1")])
+        self._wal_row(X, "CON-651")
+        p = self._check(651, "--db", X)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn(f"USED (database:file:{X})", p.stdout)
+        self.assert_free(652)   # negative control
+
+    def test_r8_db03_database_and_wal_unchanged_by_a_run(self):
+        X = os.path.join(self.fx.root, "X.db")
+        write_db(X, [("CON-001", "one", "t1")])
+        for path, n, extra in ((self.fx.db, 653, ()), (X, 654, ("--db", X))):
+            with self.subTest(copy=path):
+                wal = self._wal_row(path, f"CON-{n}")
+                before = (_sha(path), _sha(wal))
+                for cmd in (("check", f"CON-{n}"), ("next",), ("audit",)):
+                    p = self.fx.tool(*cmd, *extra)
+                    self.assertIn(p.returncode, (0, 1), p.stdout + p.stderr)
+                    self.assertTrue(os.path.exists(wal), f"{cmd[0]}: the -wal file was removed")
+                    self.assertEqual((_sha(path), _sha(wal)), before, f"{cmd[0]} changed the copy")
+
+    def test_r8_db04_id_in_another_column_of_items_is_read(self):
+        self._wt_sql("ALTER TABLE items ADD COLUMN description TEXT",
+                     "UPDATE items SET description = 'see CON-660' WHERE atm_id = 'CON-001'")
+        self.assert_used(660, "database-text:worktree:docs/workable_items.db:items")
+        self.assert_free(659)   # negative control
+
+    def test_r8_db06_ordinary_table_with_shadow_suffix_is_read(self):
+        suffixes = ("_content", "_data", "_config", "_docsize", "_idx")
+        for k, sfx in enumerate(suffixes):
+            self._wt_sql(f'CREATE TABLE "notes{sfx}" (v TEXT)',
+                         f"INSERT INTO \"notes{sfx}\" VALUES ('CON-{661 + k}')")
+        for k, sfx in enumerate(suffixes):
+            with self.subTest(table="notes" + sfx):
+                self.assert_used(661 + k, f"database-text:worktree:docs/workable_items.db:notes{sfx}")
+        self.assert_free(666)   # negative control
+
+    def test_r8_db07_every_id_in_one_value_is_read(self):
+        self._wt_sql("CREATE TABLE item_history (note TEXT, raw BLOB)",
+                     "INSERT INTO item_history VALUES ('CON-671 then CON-672', ?)",
+                     params=((), (b"CON-673\0CON-674",)))
+        for n in (671, 672, 673, 674):
+            with self.subTest(n=n):
+                self.assert_used(n, "database-text:worktree:docs/workable_items.db:item_history")
+        self.assert_free(675)   # negative control
+
+    def test_r8_db08_fts5_read_through_shadow_table(self):
+        self._wt_sql("CREATE VIRTUAL TABLE x USING fts5(body)",
+                     "INSERT INTO x VALUES ('see CON-681')")
+        self.assert_used(681, "database-text:worktree:docs/workable_items.db:x_content")
+        p = self._check(681)
+        self.assertNotIn("docs/workable_items.db:x)", p.stdout)   # the virtual table itself is skipped
+        self.assert_free(682)   # negative control
+
+    def test_r8_db09_virtual_table_with_unknown_module_is_skipped(self):
+        # a schema row naming a module this sqlite does not have; reading it raises "no such module"
+        self._wt_sql("CREATE TABLE item_history (note TEXT)",
+                     "INSERT INTO item_history VALUES ('CON-685')")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("INSERT INTO sqlite_master(type, name, tbl_name, rootpage, sql) VALUES "
+                    "('table', 'v', 'v', 0, 'CREATE VIRTUAL TABLE v USING no_such_module(a)')")
+        con.commit()
+        con.close()
+        con = sqlite3.connect(self.fx.db)   # precondition: the table really cannot be read
+        with self.assertRaises(sqlite3.OperationalError):
+            con.execute("SELECT * FROM v").fetchall()
+        con.close()
+        self.assert_used(685, "database-text:worktree:docs/workable_items.db:item_history")
+        p = self.fx.tool("next")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assert_free(686)   # negative control
+
+    def test_r8_db10_undecodable_cell_in_another_table(self):
+        self._wt_sql("CREATE TABLE item_history (note TEXT)",
+                     "INSERT INTO item_history VALUES (CAST(? AS TEXT))",
+                     params=((), (b"\xff\xfe see CON-691 \xc3(",)))
+        con = sqlite3.connect(self.fx.db)   # precondition: the cell is TEXT and not UTF-8
+        self.assertEqual(con.execute("SELECT typeof(note) FROM item_history").fetchone()[0], "text")
+        with self.assertRaises(sqlite3.OperationalError):
+            con.execute("SELECT note FROM item_history").fetchall()
+        con.close()
+        self.assert_used(691, "database-text:worktree:docs/workable_items.db:item_history")
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        self.assert_free(692)   # negative control
+
+    def test_r8_db11_undecodable_title_in_items(self):
+        self._wt_sql("INSERT INTO items VALUES ('CON-693', CAST(? AS TEXT), 't93', 'Issues')",
+                     params=((b"title \xff\xfe broken",),))
+        self.assert_used(693, "database:worktree:docs/workable_items.db")
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-694"), p.stderr)
+        p = self.fx.tool("audit")
+        self.assertIn(p.returncode, (0, 1), p.stdout + p.stderr)   # read, not BLIND
+
+    def test_r8_db12_committed_copy_other_table_read(self):
+        self.g("checkout", "-q", "-b", "hist")
+        self._wt_sql("CREATE TABLE item_history (note TEXT)",
+                     "INSERT INTO item_history VALUES ('left CON-695 here')")
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "history row")
+        self.g("checkout", "-q", "main")   # the working-tree copy no longer holds the row
+        tip = self.g("rev-parse", "hist")[:8]
+        p = self._check(695, "--no-tree-scan")
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn(f"database-text:{tip}:docs/workable_items.db:item_history", p.stdout)
+        p = self._check(696, "--no-tree-scan")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)   # negative control: UNKNOWN, not free
+
+    # ---- ADV: the advisory decision table (every row in both copy orders)
+
+    def _audit_json(self, copies):
+        """copies: list of row lists, one per --db copy. Returns {order: parsed JSON} for the given
+        order and the reversed one."""
+        paths = []
+        for k, rows in enumerate(copies):
+            pth = os.path.join(self.fx.root, f"c{k}.db")
+            write_db(pth, rows)
+            paths.append(pth)
+        out = {}
+        for order in ("forward", "reverse"):
+            ps = paths if order == "forward" else paths[::-1]
+            args = ["audit", "--json", "--no-tree-scan", "--db-path", "nope.db"]
+            for pth in ps:
+                args += ["--db", pth]
+            p = self.fx.tool(*args)
+            self.assertIn(p.returncode, (0, 1), p.stdout + p.stderr)
+            out[order] = json.loads(p.stdout)
+        return out
+
+    def _adv(self, j, kind):
+        return [a for a in j["advisories"] if kind in a]
+
+    def test_r8_adv01_sibling_notes_fire(self):
+        for order, j in self._audit_json([[("CON-001", "Port the agent (Linux)", "T1")],
+                                          [("CON-001", "Port the agent (Windows)", "T2")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual(j["collisions"], [])
+                a = self._adv(j, "merged_by_different_notes_only")
+                self.assertEqual([x["id"] for x in a], ["CON-001"])
+                pairs = a[0]["merged_by_different_notes_only"]
+                self.assertEqual(len(pairs), 1)
+                self.assertEqual(sorted(pairs[0]["notes"]), ["(Linux)", "(Windows)"])
+                self.assertEqual(self._adv(j, "merged_by_created_at_only"), [])
+
+    def test_r8_adv02_sibling_notes_with_shared_unique_stamp(self):
+        for order, j in self._audit_json([[("CON-001", "Port the agent (Linux)", "T1")],
+                                          [("CON-001", "Port the agent (Windows)", "T1")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual((j["collisions"], j["advisories"]), ([], []))
+
+    def test_r8_adv03_sibling_notes_with_batch_stamp_fire(self):
+        # T1 is carried by two rows of copy 0: a batch stamp there, so it joins nothing
+        for order, j in self._audit_json([[("CON-001", "Port the agent (Linux)", "T1"),
+                                           ("CON-002", "other", "T1")],
+                                          [("CON-001", "Port the agent (Windows)", "T1")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual(j["collisions"], [])
+                self.assertEqual([x["id"] for x in self._adv(j, "merged_by_different_notes_only")],
+                                 ["CON-001"])
+
+    def test_r8_adv04_appended_note_is_not_advisory(self):
+        for order, j in self._audit_json([[("CON-001", "Port the agent", "T1")],
+                                          [("CON-001", "Port the agent (implemented, PROVISIONAL-DONE)",
+                                            "T2")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual((j["collisions"], j["advisories"]), ([], []))
+
+    def test_r8_adv05_two_appended_notes_are_not_advisory(self):
+        for order, j in self._audit_json([[("CON-001", "two", "T1")],
+                                          [("CON-001", "two (implemented) (PROVISIONAL-DONE)", "T2")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual((j["collisions"], j["advisories"]), ([], []))
+
+    def test_r8_adv06_whitespace_only_is_not_advisory(self):
+        cases = (("one side", "Port  (x)", "Port (x)"), ("both sides", "Port  (x)", "Port (x) "),
+                 ("tab and lead", "Port\t(x)", " Port (x)"))
+        for label, a, b in cases:
+            for order, j in self._audit_json([[("CON-001", a, "T1")], [("CON-001", b, "T2")]]).items():
+                with self.subTest(case=label, order=order):
+                    self.assertEqual((j["collisions"], j["advisories"]), ([], []))
+
+    def test_r8_adv07_identical_titles(self):
+        for order, j in self._audit_json([[("CON-001", "same (x)", "T1")],
+                                          [("CON-001", "same (x)", "T2")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual((j["collisions"], j["advisories"]), ([], []))
+
+    def test_r8_adv08_different_titles_shared_stamp(self):
+        for order, j in self._audit_json([[("CON-001", "alpha", "T1")],
+                                          [("CON-001", "beta", "T1")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual(j["collisions"], [])
+                a = self._adv(j, "merged_by_created_at_only")
+                self.assertEqual([x["id"] for x in a], ["CON-001"])
+                self.assertEqual(len(a[0]["merged_by_created_at_only"]), 1)
+                self.assertEqual(self._adv(j, "merged_by_different_notes_only"), [])
+
+    def test_r8_adv09_different_titles_collide(self):
+        for order, j in self._audit_json([[("CON-001", "alpha", "T1")],
+                                          [("CON-001", "beta", "T2")]]).items():
+            with self.subTest(order=order):
+                self.assertEqual([c["id"] for c in j["collisions"]], ["CON-001"])
+                self.assertEqual(j["advisories"], [])
+
+    def test_r8_adv10_output_pairs_once_and_distinct(self):
+        stem = "frozen-evidence exclusion gate for the 6 copies of the release tree"   # 67 chars
+        copies = [[("CON-001", stem + " (Linux)", "T1"), ("CON-002", stem + " one alpha", "S")],
+                  [("CON-001", stem + " (Windows)", "T2"), ("CON-002", stem + " two omega", "S"),
+                   ("CON-003", stem + " first red", "R1")],
+                  [("CON-001", stem + " (Linux)", "T3"), ("CON-003", stem + " second blue", "R2"),
+                   ("CON-002", stem + " one alpha", "S")]]   # a third copy: the stamp pair still once
+        # three titles of 143 characters whose first differences are at position 0 and at position
+        # 141: a 60-character window cannot show both, so the view must widen (or two views would
+        # print the same), and a JSON title cut at 120 characters would make two of them equal
+        long = stem + " / " + stem
+        copies[0].append(("CON-004", "Alpha " + long + " x", "W1"))
+        copies[1].append(("CON-004", "Beta " + long + " x", "W2"))
+        copies[2].append(("CON-004", "Alpha " + long + " y", "W3"))
+        js = self._audit_json(copies)
+        for order, j in js.items():
+            with self.subTest(order=order):
+                notes = self._adv(j, "merged_by_different_notes_only")[0]["merged_by_different_notes_only"]
+                self.assertEqual(len(notes), 1, "one unordered pair, printed once")
+                stamp = self._adv(j, "merged_by_created_at_only")[0]["merged_by_created_at_only"]
+                self.assertEqual(len(stamp), 1)
+                self.assertEqual(sorted(stamp[0]["titles"]), [stem + " one alpha", stem + " two omega"])
+                self.assertEqual(sorted(j["collisions"][0]["items"][k]["title"] for k in (0, 1)),
+                                 [stem + " first red", stem + " second blue"])
+                self.assertEqual(sorted(i["title"] for i in j["collisions"][1]["items"]),
+                                 ["Alpha " + long + " x", "Alpha " + long + " y", "Beta " + long + " x"])
+        args = ["audit", "--no-tree-scan", "--db-path", "nope.db"]
+        for k in range(3):
+            args += ["--db", os.path.join(self.fx.root, f"c{k}.db")]
+        p = self.fx.tool(*args)
+        lines = {ln.split(":", 1)[0]: ln for ln in p.stdout.splitlines() if ln.startswith(("ADVISORY", "COLLISION"))}
+        notes_line = next(ln for ln in p.stdout.splitlines() if "different trailing notes" in ln)
+        stamp_line = next(ln for ln in p.stdout.splitlines() if "equal created_at" in ln)
+        self.assertEqual((notes_line.count("(Linux)"), notes_line.count("(Windows)")), (1, 1), notes_line)
+        self.assertIn("one alpha", stamp_line)
+        self.assertIn("two omega", stamp_line)
+        self.assertEqual(stamp_line.count(" ~ "), 1, stamp_line)
+        self.assertIn("first red", lines["COLLISION CON-003"])
+        self.assertIn("second blue", lines["COLLISION CON-003"])
+        views = [part.rsplit(" in ", 1)[0] for part in lines["COLLISION CON-004"].split(": ", 1)[1].split(" | ")]
+        self.assertEqual(len(views), 3, lines["COLLISION CON-004"])
+        self.assertEqual(len(set(views)), 3, "three different titles print as three different strings")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -49,6 +49,13 @@ R6-*    the author's mutants for revision 6 (the structural replacement in answe
         transforms (base64, URL-safe base64, quoted-printable, kerning, pretty-printed markup) and
         the budget (MemAvailable, the environment limit and its check, views charged, blobs above
         the budget streamed raw and reported).
+RB*     the independent reviewer's mutants of the review of revision 6 (RB15, RB22, RB32).
+R7-*    the author's mutants for revision 7 (different-notes advisory, all-tables database read).
+RC*     the independent reviewer's mutants of the review of revision 7
+        (/mnt/DATA7TB/claude-tmp/reviews/ida_r2/bin/my_mutants.py), RC1-RC10 find/replace VERBATIM.
+R8-*    the author's mutants for revision 8 (the structural round in answer to that review):
+        TEXT read as bytes (items and the other tables), each unordered advisory pair once, the
+        notes field, full titles in JSON, distinct and widened one-line views.
 
 Sites that moved in revision 5: M6, R4-commit-body-cut-at-nul and R4-commit-body-cut-at-soh now
 find the `note_texts(body, ...)` call; the five cannot-tell mutants find `scan.incomplete()`.
@@ -680,6 +687,85 @@ MUTANTS = [
     ("R7-blob-values-not-read", "                if isinstance(v, bytes):\n                    found.extend",
      "                if isinstance(v, str):\n                    found.extend",
      ["test_r7_worktree_db_id_only_in_another_table_is_used"]),
+    # RC1-RC10: the independent reviewer's mutants of the review of revision 7
+    # (/mnt/DATA7TB/claude-tmp/reviews/ida_r2/bin/my_mutants.py), find/replace VERBATIM. RC1-RC7
+    # and RC10 survived the revision-7 suite; the two case tables of revision 8 (DB_READ_CONTRACT,
+    # ADVISORY_DECISION) kill each of them. RC6 and RC10 were reported as "no behaviour change";
+    # both DO change behaviour and are adopted: RC6 makes a run BLIND on a virtual table whose
+    # module this sqlite lacks (DB09) and names the FTS5 table instead of its shadow table (DB08);
+    # RC10 gives a false advisory when the whitespace differs on BOTH sides (ADV06). RC8 and RC9
+    # were already killed by the revision-7 tests and are kept for the record.
+    ("RC1-db-opened-rw-no-create", '+ "?mode=ro"', '+ "?mode=rw"',
+     ["test_r8_db03_database_and_wal_unchanged_by_a_run"]),
+    ("RC2-db-opened-immutable", '+ "?mode=ro"', '+ "?mode=ro&immutable=1"',
+     ["test_r8_db02_wal_only_row_is_read"]),
+    ("RC3-other-tables-skip-items",
+     '        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):\n            continue\n',
+     '        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL") or name == "items":\n            continue\n',
+     ["test_r8_db04_id_in_another_column_of_items_is_read"]),
+    ("RC4-other-tables-first-match-only",
+     '                    found.extend((m.group(1), show(name)) for m in rx.finditer(v))\n',
+     '                    m = rx.search(v)\n                    if m:\n                        found.append((m.group(1), show(name)))\n',
+     ["test_r8_db07_every_id_in_one_value_is_read"]),
+    ("RC5-shadow-tables-skipped",
+     '        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):\n',
+     '        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL") or name.endswith(("_content", "_data", "_config", "_docsize", "_idx")):\n',
+     ["test_r8_db06_ordinary_table_with_shadow_suffix_is_read",
+      "test_r8_db08_fts5_read_through_shadow_table"]),
+    ("RC6-virtual-tables-not-skipped",
+     '        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):\n            continue\n',
+     '        if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):\n            pass\n',
+     ["test_r8_db08_fts5_read_through_shadow_table",
+      "test_r8_db09_virtual_table_with_unknown_module_is_skipped"]),
+    ("RC7-advisory-fires-on-equal-created-at",
+     "                    elif not (created and c0 and created == c0) and different_notes(title, t0):\n",
+     "                    elif different_notes(title, t0):\n",
+     ["test_r8_adv02_sibling_notes_with_shared_unique_stamp"]),
+    ("RC8-different-notes-one-direction-a",
+     "    return fa != fb and fa not in note_chain(fb) and fb not in note_chain(fa)",
+     "    return fa != fb and fb not in note_chain(fa)",
+     ["test_r7_appended_note_is_not_an_advisory", "test_r8_adv04_appended_note_is_not_advisory"]),
+    ("RC9-different-notes-one-direction-b",
+     "    return fa != fb and fa not in note_chain(fb) and fb not in note_chain(fa)",
+     "    return fa != fb and fa not in note_chain(fb)",
+     ["test_r7_appended_note_is_not_an_advisory", "test_r8_adv04_appended_note_is_not_advisory"]),
+    ("RC10-different-notes-ws-not-folded",
+     '    fa, fb = " ".join(a.split()), " ".join(b.split())\n',
+     '    fa, fb = a, b\n',
+     ["test_r8_adv06_whitespace_only_is_not_advisory"]),
+    # R8-*: the author's mutants for revision 8 (r2 G4 bytes read, r2 G8 output)
+    ("R8-other-tables-read-as-str",
+     "    con.text_factory = bytes  # the data: every TEXT value as its bytes\n",
+     "    con.text_factory = str\n",
+     ["test_r8_db10_undecodable_cell_in_another_table"]),
+    ("R8-items-read-as-str",
+     "            con.text_factory = bytes   # a title that is not UTF-8 is decoded by _text(), never BLIND (r2 G4)\n",
+     "",
+     ["test_r8_db11_undecodable_title_in_items"]),
+    ("R8-stamp-pairs-not-deduplicated",
+     "                    for a, b, c in sorted({(*sorted((a, b)), c) for a, b, c in stamp_only})]",
+     "                    for a, b, c in stamp_only]",
+     ["test_r8_adv10_output_pairs_once_and_distinct"]),
+    ("R8-notes-pairs-not-deduplicated",
+     "                    for a, b in sorted({tuple(sorted(p)) for p in notes_only})]",
+     "                    for a, b in notes_only]",
+     ["test_r8_adv10_output_pairs_once_and_distinct"]),
+    ("R8-notes-field-dropped",
+     '                    {"titles": [a, b], "notes": [trailing_notes(a), trailing_notes(b)]}\n',
+     '                    {"titles": [a, b]}\n',
+     ["test_r8_adv01_sibling_notes_fire", "test_r8_adv10_output_pairs_once_and_distinct"]),
+    ("R8-collision-title-cut",
+     '                {"title": g[0][2], "created_at": g[0][3],\n',
+     '                {"title": g[0][2][:120], "created_at": g[0][3],\n',
+     ["test_r8_adv10_output_pairs_once_and_distinct"]),
+    ("R8-views-are-40-char-cuts",
+     "def distinct_views(titles: list[str], width: int = 60) -> list[str]:\n",
+     "def distinct_views(titles: list[str], width: int = 60) -> list[str]:\n    return [t[:40] for t in titles]\n",
+     ["test_r8_adv10_output_pairs_once_and_distinct"]),
+    ("R8-view-not-widened",
+     "    span = max(width, (max(firsts) - start + 1) if firsts else 0)\n",
+     "    span = width\n",
+     ["test_r8_adv10_output_pairs_once_and_distinct"]),
 ]
 
 

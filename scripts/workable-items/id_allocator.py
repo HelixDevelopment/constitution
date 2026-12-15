@@ -307,21 +307,25 @@ def _text(v) -> str | None:
 
 
 def other_table_ids(con: sqlite3.Connection, prefix: str) -> list[tuple[bytes, str]]:
-    """Every id of `prefix` in any text or blob value of any ordinary table (item_history,
-    obsolete_details, test_diary, parent_atm_id, ...): an id that left `items` still blocks its
-    number (review F4). A working-tree copy is not covered by the raw-bytes scan of committed
-    blobs. Virtual tables are skipped: their content is in their shadow tables, read here."""
+    """Every id of `prefix` in any text or blob value of any ordinary table, `items` included
+    (item_history, obsolete_details, test_diary, parent_atm_id, ...): an id that left
+    `items.atm_id` still blocks its number (review F4). A working-tree copy is not covered by the
+    raw-bytes scan of committed blobs. Virtual tables are skipped: their content is in their shadow
+    tables (an FTS5 table x: x_content), which are ordinary tables and read here; a virtual table
+    whose module this sqlite does not have would make the read fail. Values are read as BYTES
+    (review r2 G4): a TEXT cell that is not UTF-8 is matched on its bytes, never a decode error that
+    makes the whole run BLIND. Ids are matched on the raw bytes only (no base64 or zlib view)."""
     rx = id_regex(prefix)
     found = []
+    con.text_factory = str   # the schema: table names and CREATE text
     tables = con.execute("SELECT name, sql FROM sqlite_master WHERE type='table'").fetchall()
+    con.text_factory = bytes  # the data: every TEXT value as its bytes
     for name, sql in tables:
         if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):
             continue
         q = '"' + name.replace('"', '""') + '"'
         for row in con.execute(f"SELECT * FROM {q}"):
-            for v in row:
-                if isinstance(v, str):
-                    v = v.encode("utf-8", "surrogatepass")
+            for v in row:   # TEXT and BLOB both arrive as bytes; numbers and NULL carry no id
                 if isinstance(v, bytes):
                     found.extend((m.group(1), show(name)) for m in rx.finditer(v))
     return found
@@ -335,6 +339,7 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
             if "atm_id" not in cols:
                 raise Blind(f"database copy {label} has no items.atm_id column")
             sel = "atm_id, title, " + ("created_at" if "created_at" in cols else "NULL")
+            con.text_factory = bytes   # a title that is not UTF-8 is decoded by _text(), never BLIND (r2 G4)
             rows = con.execute(f"SELECT {sel} FROM items").fetchall()
             other = other_table_ids(con, prefix)
         finally:
@@ -1546,18 +1551,49 @@ def audit(scan: Scan) -> tuple[list[dict], list[dict]]:
         groups = sorted(by_root.values(), key=lambda g: (g[0][0], g[0][2]))
         if len(groups) > 1:
             out.append({"id": fmt(scan.prefix, n), "items": [
-                {"title": g[0][2][:120], "created_at": g[0][3],
+                {"title": g[0][2], "created_at": g[0][3],
                  "copies": sorted({r[0] for r in g})} for g in groups]})
         if stamp_only or notes_only:
             adv: dict = {"id": fmt(scan.prefix, n)}
+            # each UNORDERED pair once (review r2 G8: rows of three copies gave (a, b) and (b, a));
+            # full titles: a cut can make two different titles the same string
             if stamp_only:
                 adv["merged_by_created_at_only"] = [
-                    {"titles": [a[:120], b[:120]], "created_at": c} for a, b, c in sorted(set(stamp_only))]
+                    {"titles": [a, b], "created_at": c}
+                    for a, b, c in sorted({(*sorted((a, b)), c) for a, b, c in stamp_only})]
             if notes_only:
                 adv["merged_by_different_notes_only"] = [
-                    {"titles": [a[:120], b[:120]]} for a, b in sorted(set(notes_only))]
+                    {"titles": [a, b], "notes": [trailing_notes(a), trailing_notes(b)]}
+                    for a, b in sorted({tuple(sorted(p)) for p in notes_only})]
             advisories.append(adv)
     return out, advisories
+
+
+def trailing_notes(title: str) -> str:
+    """What title_key removed: the trailing parenthesised notes of a folded title."""
+    t = " ".join(title.split())
+    return t[len(title_key(t)):].strip()
+
+
+def distinct_views(titles: list[str], width: int = 60) -> list[str]:
+    """Titles cut for one line of text so that two DIFFERENT titles never print the same string
+    (review r2 G8: two 40-character cuts of 'frozen-evidence exclusion gate for the 6 ...'
+    printed identically). The window starts a little before the first position where any two
+    titles differ and is widened until it covers the last such position."""
+    if all(len(t) <= width for t in titles):
+        return list(titles)
+    firsts = []
+    for i, a in enumerate(titles):
+        for b in titles[:i]:
+            if a != b:
+                c = 0
+                while c < min(len(a), len(b)) and a[c] == b[c]:
+                    c += 1
+                firsts.append(c)
+    start = max(0, min(firsts) - 12) if firsts else 0
+    span = max(width, (max(firsts) - start + 1) if firsts else 0)
+    return [("..." if start else "") + t[start:start + span] + ("..." if len(t) > start + span else "")
+            for t in titles]
 
 
 def main(argv: list[str]) -> int:
@@ -1673,17 +1709,19 @@ def main(argv: list[str]) -> int:
             print(json.dumps({"collisions": cols, "advisories": adv, **summary}, sort_keys=True, indent=1))
         else:
             for c in cols:
+                views = distinct_views([i["title"] for i in c["items"]])
                 print(f"COLLISION {c['id']}: " + " | ".join(
-                    f"{i['title'][:60]!r} in {len(i['copies'])} copies" for i in c["items"]))
+                    f"{v!r} in {len(i['copies'])} copies" for v, i in zip(views, c["items"])))
             for d in adv:
                 if "merged_by_created_at_only" in d:
                     print(f"ADVISORY {d['id']}: one item only by an equal created_at: " + " | ".join(
-                        f"{m['titles'][0][:40]!r} ~ {m['titles'][1][:40]!r}"
+                        "{!r} ~ {!r}".format(*distinct_views(m["titles"]))
                         for m in d["merged_by_created_at_only"]))
                 if "merged_by_different_notes_only" in d:
                     print(f"ADVISORY {d['id']}: one item only after removing different trailing notes: "
-                          + " | ".join(f"{m['titles'][0][:40]!r} ~ {m['titles'][1][:40]!r}"
-                                       for m in d["merged_by_different_notes_only"]))
+                          + " | ".join("{!r}: {!r} ~ {!r}".format(
+                              distinct_views([title_key(m["titles"][0])])[0], *m["notes"])
+                              for m in d["merged_by_different_notes_only"]))
             print(f"{len(cols)} id(s) name more than one item; {len(adv)} advisory")
         if cols:
             return EXIT_REFUSED

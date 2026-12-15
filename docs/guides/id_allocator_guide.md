@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-15 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -159,7 +159,19 @@ only by the note, and the tool cannot tell which. It keeps them as one item (so 
 merge stays) but never silently: such a merge is printed as
 `ADVISORY <id>: one item only after removing different trailing notes: 'a' ~ 'b'`
 (`"merged_by_different_notes_only"` in `--json`), and the exit code does not change. A title that
-is the other one with notes appended (CON-015, CON-016) is not an advisory.
+is the other one with notes appended (CON-015, CON-016) is not an advisory. When the two rows
+also carry one `created_at` that is unique within each copy, that stamp already joins them and no
+notes advisory is printed; a batch stamp joins nothing, so the advisory is printed.
+
+Output (revision 8, answer to review r2 G8): each unordered pair of titles is printed once, also
+when three or more copies hold the id. `--json` carries the full titles (no cut) and, for a notes
+advisory, a `"notes"` field with the two trailing notes. The text output prints each title as a
+one-line view cut around the first place where the titles differ (widened when they differ in
+more than one place), so two different titles never print as the same string; a notes advisory
+prints the shared title once and then the two notes (`'<title>': '(Linux)' ~ '(Windows)'`).
+
+The whole decision is one case table, `ADVISORY_DECISION` in the test file (ADV01 to ADV10),
+one test per row, read in both copy orders.
 
 ## Membership and id domain
 
@@ -281,6 +293,16 @@ and `-shm` files next to it, including in another worktree (measured by the roun
 sqlite 3.46.1). `immutable=1` is deliberately not used, because it would hide rows that are still
 only in the WAL file of a live writer.
 
+The database-read contract is one case table, `DB_READ_CONTRACT` in the test file (DB01 to DB12),
+one test per row: a missing copy is not created; a row that is only in the `-wal` file of a copy
+is read; the database file and its `-wal` file are byte-identical after `check`, `next` and
+`audit` (a `-shm` file is not checked and can be created or changed); every ordinary table is
+read, `items` included, and every id in one value, not only the first; FTS5 content is read
+through its shadow table (`<name>_content`) and the virtual table itself is skipped, also when its
+module is not in this sqlite; a committed copy gets the same read. Every TEXT value is read as
+bytes (review r2 G4): a cell that is not UTF-8 is matched on its bytes, and an `items` title that
+is not UTF-8 is decoded with replacement characters, so neither makes the run BLIND.
+
 Every git command runs with `GIT_NO_LAZY_FETCH=1` (git 2.44 or later): in a partial clone an object
 that is not present is BLIND, never fetched from the promisor remote. A database row whose
 `atm_id` is stored as a BLOB is decoded and counted like a text id; a row whose `atm_id` is NULL
@@ -336,6 +358,13 @@ or has another prefix is counted in `sources.database_rows_without_id`.
   does that job). The reviewer mutants RB15, RB22 (ported: its find text also occurs in
   `note_chain`) and RB32 of the review of revision 6 survived the whole revision-6 suite; each now
   has a behaviour test (`Round7Test`), and R7-* are the author's mutants of the F3/F4 follow-ups.
+  The reviewer mutants RC1-RC10 of the review of revision 7 are adopted VERBATIM; each is killed
+  by a row of the two case tables of `Round8Test` (`DB_READ_CONTRACT`, `ADVISORY_DECISION`; a
+  meta-test checks that every row has its test and every test its row). RC6 and RC10 were
+  reported as "no behaviour change" but do change it (RC6: BLIND on a virtual table whose module
+  is missing, DB09; RC10: a false advisory when whitespace differs on both sides, ADV06). R8-*
+  are the author's mutants of revision 8 (bytes read, pairs once, the notes field, full titles,
+  distinct and widened views).
   `--full` runs the WHOLE suite against every mutant instead of its named tests.
 - `scripts/workable-items/tests/id_allocator_rz_verbatim.py`: applies the review-round-5 reviewer
   mutants VERBATIM to revision 5 (`git show 25a3ad53`) and runs the revision-6 tests against each;
@@ -393,7 +422,16 @@ Shapes still NOT read (an id that lives only there can be issued again):
   - Git LFS content (only the pointer is in git) and the content of a submodule (another
     repository; its own allocator answers for it);
 - a damaged or unsupported container is not skipped: it is CANNOT READ (exit 2 for `next` and
-  `reserve`), which stops allocation until it is fixed or removed from every tip.
+  `reserve`), which stops allocation until it is fixed or removed from every tip;
+- an id inside a database cell in an encoded form (base64, zlib, any compressed or escaped
+  value): values read through sqlite (every working-tree copy, every `--db` copy and every
+  committed copy) are matched on their raw bytes only, without the content views above (review r2
+  G5). For a committed copy the tree scan also reads the database blob with the content views,
+  but whether that finds such an id is UNCONFIRMED (not tested).
+
+Two different `items` titles that are not UTF-8 can decode to the same text (each undecodable
+byte becomes U+FFFD), and `audit` then treats them as one item (UNCONFIRMED whether any such pair
+exists; not measured).
 
 Not ids (by the id grammar `<PREFIX>-<ASCII digits>`, the engine's): fullwidth or other Unicode
 digits, and a lowercase prefix (`con-7`).
@@ -439,6 +477,8 @@ The review convergence records are
 [`docs/findings/id_allocator_convergence_round4.md`](../findings/id_allocator_convergence_round4.md)
 (revision 4),
 [`docs/findings/id_allocator_convergence_round5.md`](../findings/id_allocator_convergence_round5.md)
-(revision 5) and
+(revision 5),
 [`docs/findings/id_allocator_convergence_round6.md`](../findings/id_allocator_convergence_round6.md)
-(revision 6).
+(revision 6) and
+[`docs/findings/id_allocator_convergence_round8.md`](../findings/id_allocator_convergence_round8.md)
+(revision 8, the answer to the review of revision 7).

@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-15 |
 | Status | active (PROVISIONAL: independent review of revision 6 returned GO-with-follow-ups on 2026-12-15, /mnt/DATA7TB/claude-tmp/reviews/review_id_allocator_r1.md; follow-ups in [`id_collisions_con_2021_2026.md`](id_collisions_con_2021_2026.md)) |
 | Tool | `scripts/workable-items/id_allocator.py` (revision 6) |
-| Review budget | review round 5 returned NO-GO at R_max 5; this is the structural replacement of §11.4.276(E)(3) with a fresh budget of 5 rounds, round 1 not yet run |
+| Review budget | review round 5 returned NO-GO at R_max 5; this is the structural replacement of §11.4.276(E)(3) with a fresh budget of 5 rounds; round 1 (revision 6) GO-with-follow-ups, round 2 (revision 7) NO-GO, round 3 is the structural round of revision 8 ([`id_allocator_convergence_round8.md`](id_allocator_convergence_round8.md)) |
 | Roadmap item | CON-2001 |
 
 ## Table of contents
@@ -155,8 +155,18 @@ minutes on this host under load, so 154 mutants is about 13 to 15 hours. It is o
 
 ## Owed and UNCONFIRMED
 
-- Independent review of revision 6 (round 1 of the fresh budget); revision 6 is PROVISIONAL.
-- The full-mode mutation run (the whole suite against all 154 mutants).
+Updated in revision 3 of this record (2026-12-15, review r2 G9). Done since revision 2: the
+independent review of revision 6 ran (round 1 of the fresh budget, GO-with-follow-ups,
+`/mnt/DATA7TB/claude-tmp/reviews/review_id_allocator_r1.md`); its follow-ups made revision 7,
+whose review (r2) returned NO-GO; revision 8 answers it, see
+[`id_allocator_convergence_round8.md`](id_allocator_convergence_round8.md). The whole-tool run
+over every tip was measured twice on an alternates-shared ref mirror with scratch copies of the
+worktree databases: 14 min 37 s by the reviewer of revision 6 and 13 min 33 s for
+[`id_collisions_con_2021_2026.md`](id_collisions_con_2021_2026.md). The host now runs Python
+3.14.4, which has `compression.zstd`, so the zstd test runs and the suite skips no test (to be
+read from the run logs of revision 8). Still owed:
+
+- The full-mode mutation run (the whole suite against all mutants).
 - A valid negative needle over the real tree: 987654 was invalid (tracked files mention it).
 - Peak memory of revision 6 on 16 MiB and 64 MiB blobs (the reviewer's round-5 probe) was not
   re-measured; measured only: tracemalloc 2.6x the blob for the wide views of a 4 MiB blob with no
@@ -167,12 +177,12 @@ minutes on this host under load, so 154 mutants is about 13 to 15 hours. It is o
   budget bounds what is charged, not every transient: UNCONFIRMED that peak RSS stays within the
   budget for every input shape.
 - `MEMORY_DIVISOR` (16) is a chosen value, not derived from a measurement.
-- zstd is not reached by any census on this host (Python below 3.14); its branch is covered only
-  by the revision-5 zstd test, which skips without a reader.
+- The decoder-branch census above was made without a zstd reader; whether it reaches the zstd
+  branch on Python 3.14 was not re-measured.
 - The residue of shapes still not read is listed in the guide's Limits; base64 with a line break
   inside the encoded prefix was measured missing at 3 of 103 positions of one run.
-- The whole-tool run over every tip of the real repository (it opens other worktrees' WAL
-  databases) was not run; its time is UNCONFIRMED.
 - Earlier commits of the vehicle keep `Roadmap-Item: UNFILED - owed` (history is not rewritten).
 - Everything owed in the round-5 record that revision 6 did not touch (wiring into `add --prefix`,
-  `report_item.sh` and `remint_ids.py`, shared reservations, the audit gate) stays owed.
+  `report_item.sh` and `remint_ids.py`, shared reservations, the audit gate) stays owed, and so
+  does the wiring of the engine's `subtask-add` child ids (guide, Departure 6, found by the review
+  of revision 6).
