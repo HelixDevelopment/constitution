@@ -280,7 +280,7 @@ rm -rf "${rt:?}"
 # Fixed fixtures only ever had the OUTER level smaller, so a walk that kept the outermost value instead of the minimum
 # (RV5-1 limit, RV5-2 free, RV5-3 cpu), a free that was not floored (RV5-5) and an unreadable ancestor that was skipped
 # (RV5-7) all passed. test_host_capacity_oracle.py builds named shapes (deepest-smaller, outer-smaller, middle `max`,
-# current above the limit, outer free binding, unreadable ancestor) plus 60 seeded random chains (leading zeros, no
+# current above the limit, outer free binding, unreadable ancestor) plus 40 seeded random chains (leading zeros, no
 # trailing newline in cpu.max, malformed and unreadable files), and computes the expected line from the documented
 # contract. The walk runs under bash AND dash (the library is POSIX sh; HC_PROPERTY_SHELLS narrows the list, the mutation
 # harness uses bash only to keep its run time) and must match the oracle: the `all` selector on every case, and every
