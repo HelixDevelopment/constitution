@@ -1,0 +1,25 @@
+# F-E RED demonstration: round-5 (tip ff065862) R1 bypass filter vs the round-6 bypass forms
+# tip filter: grep -Eq '(builtin|command|env|exec)[[:space:]]+kill|/kill|unset'
+# columns: tip filter | round-6 filter | form
+PASSED-THROUGH REFUSED        command -p kill -9 -1
+PASSED-THROUGH REFUSED        "$BASH" -c "kill -9 -1"
+PASSED-THROUGH REFUSED        ${SHELL} -c x
+REFUSED        REFUSED        /bin/kill -9 -1
+REFUSED        REFUSED        builtin kill -9 -1
+PASSED-THROUGH REFUSED        eval "kill -9 -1"
+PASSED-THROUGH REFUSED        enable kill; kill -9 -1
+REFUSED        REFUSED        exec kill -9 -1
+PASSED-THROUGH REFUSED        . ./x
+PASSED-THROUGH REFUSED        source x
+PASSED-THROUGH REFUSED        PATH=/usr/bin nohup kill -9 -1
+REFUSED        REFUSED        unset -f kill; kill -9 -1
+REFUSED        REFUSED        env kill -9 -1
+PASSED-THROUGH REFUSED        $'\057bin\057kill' -9 -1
+PASSED-THROUGH REFUSED        trap "kill -9 -1" EXIT
+PASSED-THROUGH REFUSED        declare -f kill
+PASSED-THROUGH REFUSED        hash -p x kill
+PASSED-THROUGH REFUSED        k=\kill; $k -9 -1
+PASSED-THROUGH REFUSED        python3 /dev/stdin <<<x
+PASSED-THROUGH REFUSED        typeset -f
+PASSED-THROUGH REFUSED        alias k=kill
+# forms=21 tip-filter-refused=5 round6-filter-refused=21

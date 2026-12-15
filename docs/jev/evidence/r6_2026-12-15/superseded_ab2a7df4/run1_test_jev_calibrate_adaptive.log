@@ -1,0 +1,166 @@
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - SH shard map: each of the 84 cases is in exactly one of the 3 shards
+# shard 1 of 3 (cases: A1 A5 A8 E2 E5 F6 H4 H2 M2 L3 S1 M1 S5 W1g A10 O1g MG1c MV1 PF1u PF1n PF1p PF1b B5 C1 C2 C5 C6)
+ok 2 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+ok 3 - A1 calibrator completes (rc 0) with a failing labeller
+ok 4 - A1 failing labeller: n=0 labelled
+ok 5 - A1 classified cmd_failed=4
+ok 6 - A1 fail-fast: 4 calls, not 20
+ok 7 - A1 labeller_unavailable recorded
+ok 8 - A1 16 rows not attempted (never counted as errors)
+ok 9 - A1 report names label errors, not disagreement
+ok 10 - A1 status carries label_errors
+ok 11 - A5 only the first call timed out
+ok 12 - A5 the grown timeout lets the remaining 3 calls label
+ok 13 - A5 recorded p90 (3.171 s) reflects real (censored-inclusive) latency
+ok 14 - A8 budget_exhausted recorded
+ok 15 - A8 8 rows not attempted
+ok 16 - A8 unattempted rows are not label errors
+ok 17 - E2 control: the first run measured a p90 (0.069)
+ok 18 - E2 a run that labels nothing keeps the previous measured p90
+ok 19 - E5 thread headroom 256, half of it / 64 threads = P 2
+ok 20 - F6 a fast self-SIGKILL (rc 137) is cmd_failed, not timeout
+ok 21 - F6 so it never enters the latency sample (the timeout is not driven up)
+ok 22 - H4 no call on a host over its ceiling
+ok 23 - H4 both types: every row not_attempted
+ok 24 - H2 exactly one call before the squeeze; no call after the host crossed the ceiling
+ok 25 - H2 host refusal mid-run recorded (status carries both)
+ok 26 - H2 the five unlabelled rows are not_attempted
+ok 27 - M2 two question types: rc 0
+ok 28 - M2 eight calls, four per type
+ok 29 - M2 both types fully labelled, no label error
+ok 30 - L3 control: the leaking-labeller run completes
+ok 31 - L3 a stray labeller child does not keep the run lock
+ok 32 - S1a the run completes
+ok 33 - S1a the answer given before the stray is labelled (n=1)
+ok 34 - S1a wall 1s <= 7s although a stray held stdout 40s
+ok 35 - S1a the stray in the call's group was reaped
+ok 36 - S1b a TERM-ignoring hang is class timeout
+ok 37 - S1b wall 5s <= 7s with a TERM-ignoring labeller and stray
+ok 38 - S1b the TERM-ignoring stray was killed
+ok 39 - S1c answered: labelled
+ok 40 - S1c wall 2s <= grace + 3 SL
+ok 41 - S1c the TERM-ignoring stray was KILLed after the grace
+ok 42 - M1 a missing result record (4th call = first of the second type) exits 3
+ok 43 - M1 and names the missing record
+ok 44 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+ok 45 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MIN=150 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+ok 46 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MAX=91
+ok 47 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MIN=91 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=95
+ok 48 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT=91
+ok 49 - S5 refused above the budget: JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=89
+ok 50 - S5 golden-false: MAX + 2 x grace equal to the budget runs
+FAIL - S5 golden-false: and labels (expected [3] got [0])
+ok 51 - S5 golden-false: a FIXED timeout + 2 x grace equal to the budget runs
+ok 52 - S5 golden-false: fixed, and labels
+ok 53 - W1g the run lock cannot be opened: exit 3, never 1
+ok 54 - W1g and no labelling call was made
+ok 55 - A10 the run completes
+ok 56 - A10 one call: once the timeout grew, elapsed + timeout + 2 x grace no longer fits the budget
+ok 57 - A10 n=0, one timeout, 3 rows not attempted
+ok 58 - A10 budget_exhausted, final timeout = MAX
+# GNU-first PATH: dd (coreutils) 9.7 | head (GNU coreutils) 9.7 | timeout (GNU coreutils) 9.7
+ok 59 - O1g a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable
+ok 60 - O1g a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed
+ok 61 - O1g control: a label after 0.5 MiB of padding (inside both caps) is read
+ok 62 - MG1c unreadable stat + ps garbage: rc 2
+ok 63 - MG1c and says it cannot read its own process group
+ok 64 - MG1c and no labelling call was made
+ok 65 - MG1c own group 1 (init's): rc 2
+ok 66 - MG1c and no labelling call was made
+ok 67 - MG1c control: a garbage stat line falls back to the real ps and the run proceeds (rc 0)
+ok 68 - MG1c control: the ps fallback gives the real group
+ok 69 - MG1c control: three calls were made
+ok 70 - MV1 setup: a good run
+ok 71 - MV1 the evidence copy's path is a directory: exit 3
+ok 72 - MV1 nothing was renamed (the config copy and the status are unchanged)
+ok 73 - MV1 and nothing was moved into the directory
+ok 74 - MV1 a directory appears at the destination just before its rename: exit 3
+ok 75 - MV1 and says COMMIT INCOMPLETE
+ok 76 - MV1 the temp was not moved INTO the directory (mv -T)
+ok 77 - PF1u a reader with no cap: refused, rc 2
+ok 78 - PF1u a reader with no cap: the reply cap reader failed its behaviour probe
+ok 79 - PF1u a reader with no cap: and no labelling call was made
+# PF1u a reader with no cap: behaviour probe (the reader did not stop at the cap)
+ok 80 - PF1n a reader that stops reading at the cap but never exits: refused, rc 2
+ok 81 - PF1n a reader that stops reading at the cap but never exits: the reply cap reader failed its behaviour probe
+ok 82 - PF1n a reader that stops reading at the cap but never exits: and no labelling call was made
+# PF1n a reader that stops reading at the cap but never exits: behaviour probe (the reader did not stop at the cap)
+ok 83 - PF1p without JEV_TEST the reader seam is ignored (the production reader passes its probe)
+ok 84 - PF1p and the run is not refused (rc 0)
+ok 85 - PF1b GNU dd iflag=count_bytes: refused, rc 2
+ok 86 - PF1b GNU dd iflag=count_bytes: the reply cap reader failed its behaviour probe
+ok 87 - PF1b GNU dd iflag=count_bytes: and no labelling call was made
+# PF1b GNU dd iflag=count_bytes: behaviour probe (the reader did not pass on single-byte write 2 at once (kept 'x'))
+ok 88 - PF1b GNU head -c: refused, rc 2
+ok 89 - PF1b GNU head -c: the reply cap reader failed its behaviour probe
+ok 90 - PF1b GNU head -c: and no labelling call was made
+# PF1b GNU head -c: behaviour probe (the reader did not pass on single-byte write 1 at once (kept ''))
+ok 91 - PF1b GNU dd iflag=count_bytes,fullblock: refused, rc 2
+ok 92 - PF1b GNU dd iflag=count_bytes,fullblock: the reply cap reader failed its behaviour probe
+ok 93 - PF1b GNU dd iflag=count_bytes,fullblock: and no labelling call was made
+# PF1b GNU dd iflag=count_bytes,fullblock: behaviour probe (the reader did not pass on single-byte write 1 at once (kept ''))
+# PF1b info: default dd (dd (uutils coreutils) 0.10.0) iflag=count_bytes as the reader: rc 0, calls 3
+ok 94 - B5 non-integer bound: rc 2
+ok 95 - B5 zero bound: rc 2 (a bound must exist)
+ok 96 - C1 without JEV_TEST the CPU PSI seam is ignored
+ok 97 - C1 control: with JEV_TEST=1 the seam is honoured
+ok 98 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_CPU_PSI=abc
+ok 99 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_CPU_PSI=-1
+ok 100 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_MEM_PSI=1.2.3
+ok 101 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_LOAD_PER_CPU=
+ok 102 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_HARD_MEM_PSI=x
+ok 103 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_TRIGGER_N=0
+ok 104 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_WEEKLY_SAMPLE=abc
+ok 105 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_BUSY_SKIPS=01
+ok 106 - C2 refused (rc 2, names the knob, nothing run): JEV_NPROC=0
+ok 107 - C2 control: valid defaults run
+ok 108 - C5 calibrator rc 75: busy_skips 5 -> 5
+ok 109 - C5 calibrator rc 2: busy_skips 5 -> 5
+ok 110 - C5 calibrator rc 3: busy_skips 5 -> 5
+ok 111 - C5 calibrator rc 7: busy_skips 5 -> 5
+ok 112 - C5 calibrator rc 137: busy_skips 5 -> 5
+ok 113 - C5 calibrator rc 0: busy_skips 5 -> 0
+ok 114 - C5 calibrator rc 1: busy_skips 5 -> 0
+ok 115 - C6 the busy window is inside its read-modify-write
+ok 116 - C6 the reset is serialised after the increment: 0 (an unlocked reset would leave 6)
+ok 117 - mutant no-fail-fast KILLED by A1 (5 assertion(s) failed)
+ok 118 - mutant no-in-run-growth KILLED by A5 (3 assertion(s) failed)
+ok 119 - mutant no-budget KILLED by A8 (1 assertion(s) failed)
+ok 120 - mutant 137-always-timeout KILLED by F6 (2 assertion(s) failed)
+ok 121 - mutant no-half-thread-headroom KILLED by E5 (1 assertion(s) failed)
+ok 122 - mutant history-dropped KILLED by E2 (1 assertion(s) failed)
+ok 123 - mutant no-per-wave-remeasure KILLED by H2 (3 assertion(s) failed)
+ok 124 - mutant lock-leaks-to-labeller KILLED by L3 (1 assertion(s) failed)
+ok 125 - mutant sched-seams-in-production KILLED by C1 (1 assertion(s) failed)
+ok 126 - mutant sched-knob-unchecked KILLED by B5 (2 assertion(s) failed)
+ok 127 - mutant no-group-reap KILLED by S1 (3 assertion(s) failed)
+ok 128 - mutant reap-term-only KILLED by S1 (2 assertion(s) failed)
+ok 129 - mutant missing-record-rc1 KILLED by M1 (1 assertion(s) failed)
+ok 130 - mutant refused-type-attempted-0 KILLED by H4 (1 assertion(s) failed)
+ok 131 - mutant rv-res-not-cleared KILLED by M1 (2 assertion(s) failed)
+ok 132 - mutant budget-max-unchecked KILLED by S5 (6 assertion(s) failed)
+ok 133 - mutant reset-on-75 KILLED by C5 (1 assertion(s) failed)
+ok 134 - mutant reset-on-any-rc KILLED by C5 (5 assertion(s) failed)
+ok 135 - mutant reset-before-run KILLED by C5 (5 assertion(s) failed)
+ok 136 - mutant reset-unlocked KILLED by C6 (1 assertion(s) failed)
+ok 137 - mutant rv4-budget-uses-TO0 KILLED by A10 (3 assertion(s) failed)
+ok 138 - mutant admission-one-grace KILLED by A10 (3 assertion(s) failed)
+ok 139 - mutant budget-ignores-grace KILLED by S5 (2 assertion(s) failed)
+ok 140 - mutant fixed-ignores-grace KILLED by S5 (3 assertion(s) failed)
+ok 141 - mutant lock-open-rc1 KILLED by W1g (1 assertion(s) failed)
+ok 142 - mutant call-dir-reused KILLED by M2 (3 assertion(s) failed)
+ok 143 - mutant rv5-mypgid-refusal-off KILLED by MG1c (6 assertion(s) failed)
+ok 144 - mutant rv5-admission-ge KILLED by S5 (2 assertion(s) failed)
+ok 145 - mutant rv5-admission-no-elapsed KILLED by A8 (2 assertion(s) failed)
+ok 146 - mutant rv5-sched-rc3-resets KILLED by C5 (1 assertion(s) failed)
+ok 147 - mutant mypgid-no-ps-fallback KILLED by MG1c (3 assertion(s) failed)
+ok 148 - mutant mypgid-le1-dropped KILLED by MG1c (3 assertion(s) failed)
+ok 149 - mutant mv-no-T KILLED by MV1 (3 assertion(s) failed)
+ok 150 - mutant stage-dir-unchecked KILLED by MV1 (4 assertion(s) failed)
+ok 151 - mutant probe-no-stop-check KILLED by PF1n (3 assertion(s) failed)
+ok 152 - mutant reader-seam-in-production KILLED by PF1p (2 assertion(s) failed)
+# test_jev_calibrate_adaptive.sh: pass=152 fail=1 skip=0

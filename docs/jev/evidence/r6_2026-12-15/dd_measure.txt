@@ -1,0 +1,4 @@
+writer: wrote 1572864 bytes
+dd (uutils coreutils) 0.10.0: dd rc 0, bytes kept 1572864 of 1572864 sent (cap 2097152)
+writer: EPIPE after 32768 bytes
+dd (coreutils) 9.7: dd rc 0, bytes kept 32768 of 1572864 sent (cap 2097152)

@@ -1,0 +1,45 @@
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - SH shard map: each of the 85 cases is in exactly one of the 3 shards
+# shard all of 3
+ok 2 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+ok 3 - A8 budget_exhausted recorded
+ok 4 - A8 8 rows not attempted
+ok 5 - A8 unattempted rows are not label errors
+ok 6 - S5 refused at or above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+ok 7 - S5 refused at or above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MIN=150 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+ok 8 - S5 refused at or above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MAX=91
+ok 9 - S5 refused at or above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MIN=91 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=95
+ok 10 - S5 refused at or above the budget: JEV_CALIBRATE_LABEL_TIMEOUT=91
+ok 11 - S5 refused at or above the budget: JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=89
+FAIL - S5 'JEV_CALIBRATE_LABEL_TIMEOUT_MAX=90' with budget 100: rc=0 calls=3 err=
+FAIL - S5 'JEV_CALIBRATE_LABEL_TIMEOUT_MIN=90 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=90' with budget 100: rc=0 calls=6 err=
+FAIL - S5 'JEV_CALIBRATE_LABEL_TIMEOUT=90' with budget 100: rc=0 calls=9 err=
+FAIL - S5 'JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=88' with budget 100: rc=0 calls=9 err=jev-calibrate: DEMOTED type 'gate' — reverts to shadow (insufficient-sample (0 < 3); 0 label errors (timeout=0 cmd_failed=0 unparseable=0 invalid_label=0; nev
+ok 12 - S5 golden-false: MAX + 2 x grace below the budget runs
+FAIL - S5 golden-false: and labels (expected [3] got [12])
+ok 13 - S5 golden-false: a FIXED timeout + 2 x grace below the budget runs
+ok 14 - S5 golden-false: fixed, and labels
+ok 15 - S5c control: elapsed 1 s exactly, the run completes
+ok 16 - S5c control: a call whose bound ends exactly at the budget starts (one; the next wave sees 4 s)
+ok 17 - S5c control: and the budget is then exhausted
+ok 18 - S5c elapsed 1 s + 1 ns: the run completes
+FAIL - S5c elapsed 1 s + 1 ns: no call (it would end 1 ns past the budget) (expected [0] got [1])
+ok 19 - S5c elapsed 1 s + 1 ns: budget_exhausted
+FAIL - S5c elapsed 1 s + 1 ns: the 3 rows are not_attempted (expected [3] got [2])
+FAIL - S5c a run clock answering 'garbage' is an internal error (exit 3) (expected [3] got [0])
+FAIL - S5c 'garbage': and says so (no [run clock] in /home/<U>/.cache/claude-tmp/tmp.WkKJTo2sUP/e)
+FAIL - S5c 'garbage': no call, no thresholds written (expected [0 no] got [1 yes])
+FAIL - S5c a run clock answering '0123456789' is an internal error (exit 3) (expected [3] got [0])
+FAIL - S5c '0123456789': and says so (no [run clock] in /home/<U>/.cache/claude-tmp/tmp.WkKJTo2sUP/e)
+FAIL - S5c '0123456789': no call, no thresholds written (expected [0 no] got [1 yes])
+FAIL - S5c a run clock answering '12345678901234567890' is an internal error (exit 3) (expected [3] got [0])
+FAIL - S5c '12345678901234567890': and says so (no [run clock] in /home/<U>/.cache/claude-tmp/tmp.WkKJTo2sUP/e)
+FAIL - S5c '12345678901234567890': no call, no thresholds written (expected [0 no] got [1 yes])
+ok 20 - A10 the run completes
+FAIL - A10 one call: once the timeout grew, elapsed + timeout + 2 x grace no longer fits the budget (expected [1] got [4])
+FAIL - A10 n=0, one timeout, 3 rows not attempted (expected [0 1 3] got [3 1 0])
+FAIL - A10 budget_exhausted, final timeout = MAX (expected [true 25] got [false 4])
+# test_jev_calibrate_adaptive.sh: pass=20 fail=19 skip=0

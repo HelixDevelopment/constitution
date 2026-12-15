@@ -1,0 +1,505 @@
+1797368973.656566 # tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+1797368973.672363 # tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+1797368973.687834 # R1 PID namespace: ok (bwrap inner pid '2')
+1797368974.254317 # slack SL=1s (host-measured; margins scale with it)
+1797368974.279617 ok 1 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+1797368975.437783 ok 2 - A1 calibrator completes (rc 0) with a failing labeller
+1797368975.442401 ok 3 - A1 failing labeller: n=0 labelled
+1797368975.447199 ok 4 - A1 classified cmd_failed=4
+1797368975.453991 ok 5 - A1 fail-fast: 4 calls, not 20
+1797368975.461957 ok 6 - A1 labeller_unavailable recorded
+1797368975.469773 ok 7 - A1 16 rows not attempted (never counted as errors)
+1797368975.474715 ok 8 - A1 report names label errors, not disagreement
+1797368975.482289 ok 9 - A1 status carries label_errors
+1797368976.930659 ok 10 - A2 out-of-set label never enters n (was counted as disagreement)
+1797368976.938776 ok 11 - A2 classified invalid_label=5
+1797368978.433144 ok 12 - A2 classified unparseable=5
+1797368979.782858 ok 13 - A2b yes on true/false criteria is labelled (n=5), not refused
+1797368979.787336 ok 14 - A2b no invalid_label for yes on true/false criteria
+1797368981.190639 ok 15 - E1 key label 'true' is valid on true/false criteria (n=5)
+1797368981.198645 ok 16 - E1 label 'true' agrees with Jev's 'yes' on a true/false question
+1797368981.206427 ok 17 - E1 per_endpoint agreement is the same 1 (not 0)
+1797368982.661560 ok 18 - E1 label 'true' vs Jev 'no' is a real disagreement (0), not an error
+1797368982.666058 ok 19 - E1 the disagreement is still labelled (n=5)
+1797368984.071239 ok 20 - E1 label 'false' agrees with Jev's 'no'
+1797368985.330936 ok 21 - E1 'yes' on a gate question is not mapped to anything (invalid_label, n=0)
+1797368986.487949 ok 22 - E6 'yes' on a gate question is invalid_label, never a disagreement
+1797368989.274590 ok 23 - A3 classified timeout=2
+1797368989.281576 ok 24 - A3 explicit timeout recorded as source env
+1797368989.898104 ok 25 - A4 timeout derived from measured p90 (100 s x 1.5 = 150 s)
+1797368990.413254 ok 26 - A4 no latency history: the timeout starts at its ceiling (600 s), never censoring the first measurement
+1797369001.586391 ok 27 - A5 only the first call timed out
+1797369001.591255 ok 28 - A5 the grown timeout lets the remaining 3 calls label
+1797369001.599787 ok 29 - A5 recorded p90 (3.042 s) reflects real (censored-inclusive) latency
+1797369009.266394 ok 30 - A6 P=1: never more than one call at a time
+1797369012.277539 ok 31 - A6 parallel result is byte-identical to the serial result
+1797369012.287337 ok 32 - A6 P=4: 4 calls overlapped (2..4)
+1797369012.292175 ok 33 - A6 status records the parallelism used
+1797369014.174397 ok 34 - A7 headroom of one call caps an explicit P=4 to 1
+1797369014.178965 ok 35 - A7 the run still labels everything, one call at a time
+1797369016.074173 ok 36 - A7 thread headroom (§12.12) of one whole call caps P to 1
+1797369017.075767 ok 37 - A7 default on a roomy host = the declared maximum (4)
+1797369018.123544 ok 38 - A7 a requested P above PARALLEL_MAX is clamped to it
+1797369021.067628 ok 39 - A8 budget_exhausted recorded
+1797369021.073697 ok 40 - A8 8 rows not attempted
+1797369021.081084 ok 41 - A8 unattempted rows are not label errors
+1797369021.264870 ok 42 - A9 fable is refused (rc 2): never a labeller tier
+1797369021.268230 ok 43 - A9 fable: no call made
+1797369021.410625 ok 44 - A9 haiku refused without JEV_CALIBRATE_ALLOW_HAIKU=1 (§11.4.231(D.1))
+1797369022.412061 ok 45 - A9 haiku admitted with the recorded consumer opt-in
+1797369022.415161 ok 46 - A9 the lighter tier is what the labeller is called with
+1797369023.521437 ok 47 - A9 default tier stays sonnet
+1797369023.524589 ok 48 - A9 the prompt states the true/false <-> yes/no vocabulary (F1, prompt member)
+1797369023.528101 ok 49 - A9 the labeller never runs in the repository cwd (no project CLAUDE.md loaded per call)
+1797369023.531460 ok 50 - A9 three native calls made
+1797369025.792269 ok 51 - E2 control: the first run measured a p90 (0.038)
+1797369025.796398 ok 52 - E2 a run that labels nothing keeps the previous measured p90
+1797369026.908554 ok 53 - E3 control: 4 cmd_failed
+1797369026.913356 ok 54 - E3 no latency recorded from cmd_failed calls
+1797369027.808986 ok 55 - E4 memory headroom of 2 calls above the 40% reserve gives P=2
+1797369028.753924 ok 56 - E5 thread headroom 256, half of it / 64 threads = P 2
+1797369029.880526 ok 57 - E7 fixed timeout 45 s stays 45 s
+1797369038.001545 ok 58 - E8 p90 (2.057 s) is a slow call
+1797369040.693342 ok 59 - E9 TERM-ignoring labeller classified timeout (rc 137, elapsed >= timeout)
+1797369041.518039 ok 60 - F6 a fast self-SIGKILL (rc 137) is cmd_failed, not timeout
+1797369041.522938 ok 61 - F6 so it never enters the latency sample (the timeout is not driven up)
+1797369042.351786 ok 62 - F5 TAB label: invalid_label x2 (records intact)
+1797369042.357701 ok 63 - F5 TAB label: both calls enter the latency sample
+1797369043.276410 ok 64 - F5 newline label: invalid_label x2
+1797369043.280724 ok 65 - F5 newline label: both calls enter the latency sample
+1797369043.285257 ok 66 - F5 neither label is ever compared
+1797369043.873124 ok 67 - H1 the run completes (a report is produced)
+1797369043.880184 ok 68 - H1 no labeller call started while the host is above the 60% RAM ceiling
+1797369043.887801 ok 69 - H1 host_refused recorded
+1797369043.895484 ok 70 - H1 every row is not_attempted (never an error)
+1797369043.903916 ok 71 - H1 the TRUE negative headroom is recorded (not clamped to 1)
+1797369043.907368 ok 72 - H1 the refusal is loud on stderr
+1797369043.910371 ok 73 - H1 the report says so
+1797369044.947771 ok 74 - H1b headroom of one call: labelled (no false refusal)
+1797369045.564525 ok 75 - H1c unreadable memory input: cannot determine, no call started
+1797369046.244235 ok 76 - H4 no call on a host over its ceiling
+1797369046.252415 ok 77 - H4 both types: every row not_attempted
+1797369047.020034 ok 78 - H2 exactly one call before the squeeze; no call after the host crossed the ceiling
+1797369047.024339 ok 79 - H2 host refusal mid-run recorded (status carries both)
+1797369047.028896 ok 80 - H2 the five unlabelled rows are not_attempted
+1797369047.619251 ok 81 - H3 RLIMIT_NPROC headroom 20 < 64 threads: no call started
+1797369047.624104 ok 82 - H3 the true thread headroom is recorded
+1797369048.242695 ok 83 - H3 negative thread headroom recorded as is
+1797369048.247157 ok 84 - H3 and no call
+1797369049.176432 ok 85 - U two failing calls in total, not two per type
+1797369049.181585 ok 86 - U the second type is unavailable and fully not_attempted
+1797369050.223089 ok 87 - M2 two question types: rc 0
+1797369050.227595 ok 88 - M2 eight calls, four per type
+1797369050.233688 ok 89 - M2 both types fully labelled, no label error
+1797369050.376513 ok 90 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR=1.2.3
+1797369050.499888 ok 91 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR=abc
+1797369050.609312 ok 92 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR=
+1797369050.723076 ok 93 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT_FACTOR=0
+1797369050.848788 ok 94 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_MEM_MB=0
+1797369050.983416 ok 95 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_MEM_MB=800MB
+1797369051.137118 ok 96 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_THREADS=0
+1797369051.266750 ok 97 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_THREADS=-1
+1797369051.407839 ok 98 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_PARALLEL=0
+1797369051.543682 ok 99 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_PARALLEL=5x
+1797369051.680094 ok 100 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_PARALLEL=65
+1797369051.820284 ok 101 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_PARALLEL_MAX=0
+1797369051.957692 ok 102 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_PARALLEL_MAX=65
+1797369052.082058 ok 103 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_RUN_BUDGET_S=0
+1797369052.209154 ok 104 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_RUN_BUDGET_S=1e3
+1797369052.324431 ok 105 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_FAIL_FAST=0
+1797369052.448033 ok 106 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_FAIL_FAST=05
+1797369052.577117 ok 107 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT=0
+1797369052.702270 ok 108 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT=4000
+1797369052.842031 ok 109 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT=
+1797369052.980626 ok 110 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT_MIN=0
+1797369053.105455 ok 111 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_LABEL_TIMEOUT_MAX=abc
+1797369053.160207 ok 112 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_FLOOR=1.2.3
+1797369053.210519 ok 113 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_FLOOR=2
+1797369053.263583 ok 114 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_FLOOR=
+1797369053.311906 ok 115 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_MIN_SAMPLE=abc
+1797369053.360198 ok 116 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_MIN_SAMPLE=0
+1797369053.482681 ok 117 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_INTERVAL_S=
+1797369053.587153 ok 118 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_INTERVAL_S=0
+1797369053.700113 ok 119 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_TRIGGER_N=x
+1797369053.834477 ok 120 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_RAM_RESERVE_PCT=30
+1797369053.961843 ok 121 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_RAM_RESERVE_PCT=96
+1797369054.092198 ok 122 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_THREAD_SHARE_PCT=0
+1797369054.227478 ok 123 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_THREAD_SHARE_PCT=101
+1797369054.347103 ok 124 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_TIMEOUT_GROWTH=1
+1797369054.462668 ok 125 - K refused (rc 2, names the knob, nothing written, no call): JEV_CALIBRATE_KILL_GRACE_S=0
+1797369054.597646 ok 126 - K refused (rc 2, names the knob, nothing written, no call): JEV_NPROC_LIMIT=abc
+1797369054.732224 ok 127 - K refused (rc 2, names the knob, nothing written, no call): JEV_NPROC_USED=1.5
+1797369054.770520 ok 128 - K --sample abc refused
+1797369055.637400 ok 129 - K control: valid knobs run (3 calls)
+1797369055.642425 ok 130 - K control: factor, fail_fast and floor are the values given
+1797369055.646977 ok 131 - K control: per-call MB/threads, reserve, share and PARALLEL_MAX=3 are in force
+1797369055.652076 ok 132 - K control: requested P=2 honoured below PARALLEL_MAX=3
+1797369057.040730 ok 133 - S without JEV_TEST the meminfo seam is ignored (real MemTotal recorded)
+1797369057.045220 ok 134 - S without JEV_TEST the RLIMIT_NPROC seam is ignored
+1797369057.921935 ok 135 - S control: with JEV_TEST=1 the seam is honoured
+1797369059.007632 ok 136 - L1 a concurrent run is refused with rc 75
+1797369059.012330 ok 137 - L1 the refused run made no labelling call
+1797369059.015372 ok 138 - L1 and says why
+1797369066.812415 ok 139 - L1 the first run completed normally
+1797369066.818980 ok 140 - L1 the first run's result is intact
+1797369067.919850 ok 141 - L2 a LIVE holder blocks the run even when the lock file is 3 days old (age is not liveness)
+1797369068.761452 ok 142 - L2 after the holder is SIGKILLed the next run takes the lock
+1797369068.766265 ok 143 - L2 and labels
+1797369070.637385 ok 144 - L3 control: the leaking-labeller run completes
+1797369071.372345 ok 145 - L3 a stray labeller child does not keep the run lock
+1797369072.196674 ok 146 - S1a the run completes
+1797369072.201299 ok 147 - S1a the answer given before the stray is labelled (n=1)
+1797369072.201355 ok 148 - S1a wall 1s <= 7s although a stray held stdout 40s
+1797369072.207269 ok 149 - S1a the stray in the call's group was reaped
+1797369076.934791 ok 150 - S1b a TERM-ignoring hang is class timeout
+1797369076.934867 ok 151 - S1b wall 4s <= 7s with a TERM-ignoring labeller and stray
+1797369076.941648 ok 152 - S1b the TERM-ignoring stray was killed
+1797369078.742200 ok 153 - S1c answered: labelled
+1797369078.742242 ok 154 - S1c wall 2s <= grace + 3 SL
+1797369078.748299 ok 155 - S1c the TERM-ignoring stray was KILLed after the grace
+1797369078.816851 ok 156 - L4 no-decisions run while the lock is held: rc 75
+1797369078.816910 ok 157 - L4 and no status file was written
+1797369078.962413 ok 158 - L4 control: with the lock free the no-decisions run says rc 1
+1797369078.967890 ok 159 - L4 control: and records no-decisions
+1797369079.974482 ok 160 - M1 a missing result record (4th call = first of the second type) exits 3
+1797369079.977724 ok 161 - M1 and names the missing record
+1797369081.258058 ok 162 - E10 label 'no' vs Jev 'no' on true/false: n=5, agreement 1, invalid 0
+1797369082.617985 ok 163 - E10 label 'no' vs Jev 'yes': a real disagreement
+1797369082.801341 ok 164 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+1797369082.944947 ok 165 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MIN=150 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200
+1797369083.078323 ok 166 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MAX=91
+1797369083.212499 ok 167 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT_MIN=91 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=95
+1797369083.348592 ok 168 - S5 refused above the budget: JEV_CALIBRATE_LABEL_TIMEOUT=91
+1797369083.484263 ok 169 - S5 refused above the budget: JEV_CALIBRATE_KILL_GRACE_S=6 JEV_CALIBRATE_LABEL_TIMEOUT=89
+1797369084.198024 ok 170 - S5 golden-false: MAX + 2 x grace equal to the budget runs
+1797369084.202047 ok 171 - S5 golden-false: and labels
+1797369084.901216 ok 172 - S5 golden-false: a FIXED timeout + 2 x grace equal to the budget runs
+1797369084.905918 ok 173 - S5 golden-false: fixed, and labels
+1797369085.846067 ok 174 - W1a setup: a good run
+1797369085.924648 ok 175 - W1a control needle: a planted staged temp changes the snapshot, removing it restores it
+1797369086.865811 ok 176 - W1 a (evidence dir read-only after a good run): exit 3 (internal error), never 1 (nothing to calibrate)
+1797369086.890517 ok 177 - W1 a (evidence dir read-only after a good run): thresholds, status and the dirs are unchanged
+1797369087.977419 ok 178 - W1a control: writable again, the run succeeds
+1797369088.007564 ok 179 - W1a control: a real write changes the snapshot
+1797369088.021496 ok 180 - W1a control: status and both thresholds copies are from the same run
+1797369089.046331 ok 181 - W1b setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+1797369089.853545 ok 182 - W1 b (the evidence dir is a file): exit 3 (internal error), never 1 (nothing to calibrate)
+1797369089.879208 ok 183 - W1 b (the evidence dir is a file): thresholds, status and the dirs are unchanged
+1797369090.924405 ok 184 - W1c setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+1797369091.720896 ok 185 - W1 c (the config dir is a file): exit 3 (internal error), never 1 (nothing to calibrate)
+1797369091.748246 ok 186 - W1 c (the config dir is a file): thresholds, status and the dirs are unchanged
+1797369092.743012 ok 187 - W1d setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+1797369092.825791 ok 188 - W1 d (the state dir lies under a file): exit 3 (internal error), never 1 (nothing to calibrate)
+1797369092.851659 ok 189 - W1 d (the state dir lies under a file): thresholds, status and the dirs are unchanged
+1797369093.909668 ok 190 - W1e setup: a good run
+1797369094.913871 ok 191 - W1 e (an unplanned step fails: jq exits 5): exit 3 (internal error), never 1 (nothing to calibrate)
+1797369094.939442 ok 192 - W1 e (an unplanned step fails: jq exits 5): thresholds, status and the dirs are unchanged
+1797369094.942691 ok 193 - W1e and the EXIT trap names it an internal error
+1797369095.093982 ok 194 - W1f no decisions and an unwritable status: exit 3, never 1
+1797369095.102527 ok 195 - W1f and nothing was left in the state dir
+1797369095.191621 ok 196 - W1g the run lock cannot be opened: exit 3, never 1
+1797369095.196058 ok 197 - W1g and no labelling call was made
+1797369095.311389 ok 198 - R1 filter self-test: all 21 known bypass forms are refused (command -p kill included)
+1797369095.602732 ok 199 - R1 never signalled: group id 1 (own group 777)
+1797369095.608401 ok 200 - R1 never signalled: group id 0 (own group 777)
+1797369095.613524 ok 201 - R1 never signalled: group id 777 (own group 777)
+1797369095.619179 ok 202 - R1 never signalled: group id '' (own group 777)
+1797369095.624594 ok 203 - R1 never signalled: group id @absent (own group 777)
+1797369095.629791 ok 204 - R1 never signalled: group id -1 (own group 777)
+1797369095.635449 ok 205 - R1 never signalled: group id 01 (own group 777)
+1797369095.641244 ok 206 - R1 never signalled: group id \ 5 (own group 777)
+1797369095.647401 ok 207 - R1 never signalled: group id abc (own group 777)
+1797369095.652760 ok 208 - R1 never signalled: group id 12345678901 (own group 777)
+1797369095.658427 ok 209 - R1 never signalled: group id 99999999999999999999 (own group 777)
+1797369095.663675 ok 210 - R1 never signalled: group id 4194305 (own group 777)
+1797369095.668995 ok 211 - R1 never signalled: group id $'5\n6' (own group 777)
+1797369095.673717 ok 212 - R1 never signalled while this run's own group is unknown
+1797369095.681015 ok 213 - R1 control: group 12345 gets TERM, a liveness probe, then KILL (grace 1)
+1797369095.686379 ok 214 - R1 control: grace 0 is KILL at once
+1797369096.210632 ok 215 - X1 the TERMed calibrator exits 143
+1797369096.291597 ok 216 - X1 the labeller's process group was reaped when the run was TERMed
+1797369098.013693 ok 217 - A10 the run completes
+1797369098.018317 ok 218 - A10 one call: once the timeout grew, elapsed + timeout + 2 x grace no longer fits the budget
+1797369098.023853 ok 219 - A10 n=0, one timeout, 3 rows not attempted
+1797369098.029518 ok 220 - A10 budget_exhausted, final timeout = MAX
+1797369098.761934 ok 221 - O1 a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable
+1797369099.530837 ok 222 - O1 a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed
+1797369100.279193 ok 223 - O1 control: a label after 0.5 MiB of padding (inside both caps) is read
+1797369100.302034 # GNU-first PATH: dd (coreutils) 9.7 | head (GNU coreutils) 9.7 | timeout (GNU coreutils) 9.7
+1797369100.925972 ok 224 - O1g a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable
+1797369101.552360 ok 225 - O1g a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed
+1797369102.131943 ok 226 - O1g control: a label after 0.5 MiB of padding (inside both caps) is read
+1797369103.956334 ok 227 - L3b the run completes
+1797369103.960906 ok 228 - L3b the label written before the call returned is kept (n=1)
+1797369103.960965 ok 229 - L3b wall 1s <= 6s although an escaped child held the reply FIFO
+1797369103.991150 # GNU-first PATH: dd (coreutils) 9.7 | head (GNU coreutils) 9.7 | timeout (GNU coreutils) 9.7
+1797369105.658758 ok 230 - L3bg the run completes
+1797369105.663657 ok 231 - L3bg the label written before the call returned is kept (n=1)
+1797369105.663715 ok 232 - L3bg wall 1s <= 6s although an escaped child held the reply FIFO
+1797369106.650262 ok 233 - RVC setup: a good run
+1797369107.735798 ok 234 - RVC a rename failing mid-commit exits 3
+1797369107.739239 ok 235 - RVC and says COMMIT INCOMPLETE
+1797369107.744014 ok 236 - RVC the status is NOT replaced when an earlier rename failed (status last)
+1797369107.750553 ok 237 - RVC no staged temp is left behind
+1797369107.755436 ok 238 - RVC positive control: the config copy (renamed first) WAS replaced, so the shim hit the second rename
+1797369108.795500 ok 239 - RVE2 an unplanned status-2 failure maps to 3
+1797369108.798648 ok 240 - RVE2 and is named an internal error
+1797369108.834346 ok 241 - MG1a control: a process started through the symlink has the comm 'b) x) y'
+1797369108.973858 ok 242 - MG1a a run whose comm holds ') ' is not refused (nothing to calibrate: rc 1)
+1797369108.977775 ok 243 - MG1a and derives the real group 3846609 from the stat line (ps prints garbage)
+1797369109.114723 ok 244 - MG1b the crafted line is accepted (nothing to calibrate: rc 1)
+1797369109.118105 ok 245 - MG1b the group is the pgrp field (777), not the session (888) nor a word of the comm
+1797369109.197653 ok 246 - MG1c unreadable stat + ps garbage: rc 2
+1797369109.200776 ok 247 - MG1c and says it cannot read its own process group
+1797369109.205488 ok 248 - MG1c and no labelling call was made
+1797369109.252031 ok 249 - MG1c own group 1 (init's): rc 2
+1797369109.257066 ok 250 - MG1c and no labelling call was made
+1797369110.252721 ok 251 - MG1c control: a garbage stat line falls back to the real ps and the run proceeds (rc 0)
+1797369110.264743 ok 252 - MG1c control: the ps fallback gives the real group
+1797369110.269132 ok 253 - MG1c control: three calls were made
+1797369110.403995 ok 254 - MG1d without JEV_TEST the stat seam is ignored (the real stat is read; nothing to calibrate: rc 1)
+1797369110.407244 ok 255 - MG1d without JEV_TEST the group is not reported
+1797369111.639830 ok 256 - RG1 the run completes
+1797369111.644651 ok 257 - RG1 the label is read (n=1)
+1797369111.652075 ok 258 - RG1 the stray got TERM, then its grace to finish (TERM then DONE recorded)
+1797369112.641586 ok 259 - FF1t setup: a good run
+1797369113.687513 ok 260 - FF1t control: the signal was sent once, from inside the rename of the config copy
+1797369113.687585 ok 261 - FF1t a SIGTERM during the commit: the run exits 143 once the commit is complete
+1797369113.705137 ok 262 - FF1t both thresholds copies and the status carry the new run (the commit was completed)
+1797369113.707841 ok 263 - FF1t no rename failed
+1797369113.710708 ok 264 - FF1t and the run says the signal waited for the commit
+1797369113.717543 ok 265 - FF1t no staged temp is left behind
+1797369114.756695 ok 266 - FF1i setup: a good run
+1797369115.828737 ok 267 - FF1i control: the signal was sent once, from inside the rename of the config copy
+1797369115.828816 ok 268 - FF1i a SIGINT during the commit: the run exits 130 once the commit is complete
+1797369115.846141 ok 269 - FF1i both thresholds copies and the status carry the new run (the commit was completed)
+1797369115.849350 ok 270 - FF1i no rename failed
+1797369115.852531 ok 271 - FF1i and the run says the signal waited for the commit
+1797369115.859459 ok 272 - FF1i no staged temp is left behind
+1797369116.321978 ok 273 - FG1 the TERMed run marked itself stopped while the worker was still setting up
+1797369116.826713 ok 274 - FG1 the TERMed run waits for its paused worker (it did not remove the run dir under it)
+1797369116.914967 ok 275 - FG1 the TERMed run exits 143
+1797369118.924559 ok 276 - FG1 the worker that resumed after the TERM never called the labeller
+1797369118.931149 ok 277 - FG1 nothing is left in TMPDIR (no call dir was re-created after the run dir was removed)
+1797369119.511516 ok 278 - FG2 the TERMed run marked itself stopped
+1797369119.590399 ok 279 - FG2 the TERMed run exits 143
+1797369119.672619 ok 280 - FG2 the call's group created after the TERM was reaped
+1797369120.681673 ok 281 - MV1 setup: a good run
+1797369121.577903 ok 282 - MV1 the evidence copy's path is a directory: exit 3
+1797369121.587256 ok 283 - MV1 nothing was renamed (the config copy and the status are unchanged)
+1797369121.593957 ok 284 - MV1 and nothing was moved into the directory
+1797369122.598700 ok 285 - MV1 a directory appears at the destination just before its rename: exit 3
+1797369122.601617 ok 286 - MV1 and says COMMIT INCOMPLETE
+1797369122.612031 ok 287 - MV1 the temp was not moved INTO the directory (mv -T)
+1797369123.582683 ok 288 - P1 setup: a good run into a config dir whose path holds a space
+1797369124.641960 ok 289 - P1 the second run completes
+1797369124.649698 ok 290 - P1 exactly the 5 newest copies are kept
+1797369124.649763 ok 291 - P1 a file named like the path's first word survives
+1797369124.656762 ok 292 - P1 no path relative to the cwd was pruned
+1797369124.938617 ok 293 - PF1r a reader that does one read (counts reads, not bytes): refused, rc 2
+1797369124.941607 ok 294 - PF1r a reader that does one read (counts reads, not bytes): the reply cap reader failed its behaviour probe
+1797369124.945972 ok 295 - PF1r a reader that does one read (counts reads, not bytes): and no labelling call was made
+1797369124.954754 # PF1r a reader that does one read (counts reads, not bytes): behaviour probe (the reader did not pass on single-byte write 2 at once (kept 'x'))
+1797369127.230073 ok 296 - PF1u a reader with no cap: refused, rc 2
+1797369127.235002 ok 297 - PF1u a reader with no cap: the reply cap reader failed its behaviour probe
+1797369127.240832 ok 298 - PF1u a reader with no cap: and no labelling call was made
+1797369127.248139 # PF1u a reader with no cap: behaviour probe (the reader did not stop at the cap)
+1797369129.522018 ok 299 - PF1n a reader that stops reading at the cap but never exits: refused, rc 2
+1797369129.525033 ok 300 - PF1n a reader that stops reading at the cap but never exits: the reply cap reader failed its behaviour probe
+1797369129.529551 ok 301 - PF1n a reader that stops reading at the cap but never exits: and no labelling call was made
+1797369129.536514 # PF1n a reader that stops reading at the cap but never exits: behaviour probe (the reader did not stop at the cap)
+1797369129.795421 ok 302 - PF1o a reader that keeps one byte over the cap: refused, rc 2
+1797369129.798678 ok 303 - PF1o a reader that keeps one byte over the cap: the reply cap reader failed its behaviour probe
+1797369129.803498 ok 304 - PF1o a reader that keeps one byte over the cap: and no labelling call was made
+1797369129.811736 # PF1o a reader that keeps one byte over the cap: behaviour probe (the reader kept more than the cap)
+1797369130.821682 ok 305 - PF1c control: a correct reader through the same seam is accepted (rc 0)
+1797369130.826336 ok 306 - PF1c control: and three calls were made
+1797369132.358789 ok 307 - PF1p without JEV_TEST the reader seam is ignored (the production reader passes its probe)
+1797369132.358859 ok 308 - PF1p and the run is not refused (rc 0)
+1797369132.597514 ok 309 - PF1b GNU dd iflag=count_bytes: refused, rc 2
+1797369132.600832 ok 310 - PF1b GNU dd iflag=count_bytes: the reply cap reader failed its behaviour probe
+1797369132.605117 ok 311 - PF1b GNU dd iflag=count_bytes: and no labelling call was made
+1797369132.612245 # PF1b GNU dd iflag=count_bytes: behaviour probe (the reader did not pass on single-byte write 2 at once (kept 'x'))
+1797369137.852659 ok 312 - PF1b GNU head -c: refused, rc 2
+1797369137.857447 ok 313 - PF1b GNU head -c: the reply cap reader failed its behaviour probe
+1797369137.863628 ok 314 - PF1b GNU head -c: and no labelling call was made
+1797369137.870881 # PF1b GNU head -c: behaviour probe (the reader did not pass on single-byte write 1 at once (kept ''))
+1797369143.118722 ok 315 - PF1b GNU dd iflag=count_bytes,fullblock: refused, rc 2
+1797369143.122025 ok 316 - PF1b GNU dd iflag=count_bytes,fullblock: the reply cap reader failed its behaviour probe
+1797369143.126485 ok 317 - PF1b GNU dd iflag=count_bytes,fullblock: and no labelling call was made
+1797369143.133065 # PF1b GNU dd iflag=count_bytes,fullblock: behaviour probe (the reader did not pass on single-byte write 1 at once (kept ''))
+1797369144.126741 # PF1b info: default dd (dd (uutils coreutils) 0.10.0) iflag=count_bytes as the reader: rc 0, calls 3
+1797369144.472521 ok 318 - B1 two busy windows: still waiting
+1797369144.735205 ok 319 - B1 third busy window: forced run (no starvation)
+1797369144.738312 ok 320 - B1 the forced run is logged with its reason
+1797369144.742030 ok 321 - B1 forced run is serial (JEV_CALIBRATE_PARALLEL=1)
+1797369144.745449 ok 322 - S1 the forced run runs at nice 19
+1797369144.748952 ok 323 - B1 forced run is in the idle IO class
+1797369144.754433 ok 324 - B1 counter reset after a run
+1797369145.486601 ok 325 - B2/S2 memory PSI above the hard ceiling: never forced (§12.6), even with quiet CPU PSI
+1797369145.632019 ok 326 - S3 memory PSI 8 > 5 with quiet CPU and low load: skipped
+1797369145.635238 ok 327 - S3 skip reason names memory PSI
+1797369145.808477 ok 328 - S3 control: a quiet host runs at once
+1797369145.880408 ok 329 - B3 trigger without work reports below-threshold, not host-busy
+1797369145.886281 ok 330 - B3 no busy skip counted without work
+1797369146.065191 ok 331 - B4 quiet host: runs
+1797369146.068183 ok 332 - B4 quiet host: parallelism left to the calibrator
+1797369146.097032 ok 333 - B5 non-integer bound: rc 2
+1797369146.118410 ok 334 - B5 zero bound: rc 2 (a bound must exist)
+1797369146.306381 ok 335 - C1 without JEV_TEST the CPU PSI seam is ignored
+1797369146.467862 ok 336 - C1 control: with JEV_TEST=1 the seam is honoured
+1797369146.515581 ok 337 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_CPU_PSI=abc
+1797369146.555140 ok 338 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_CPU_PSI=-1
+1797369146.600417 ok 339 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_MEM_PSI=1.2.3
+1797369146.650750 ok 340 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_LOAD_PER_CPU=
+1797369146.685864 ok 341 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_HARD_MEM_PSI=x
+1797369146.744267 ok 342 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_TRIGGER_N=0
+1797369146.803220 ok 343 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_WEEKLY_SAMPLE=abc
+1797369146.838165 ok 344 - C2 refused (rc 2, names the knob, nothing run): JEV_CALIBRATE_MAX_BUSY_SKIPS=01
+1797369146.893944 ok 345 - C2 refused (rc 2, names the knob, nothing run): JEV_NPROC=0
+1797369147.064498 ok 346 - C2 control: valid defaults run
+1797369147.203507 ok 347 - C3 rc 75 from the calibrator: the scheduler exits 0
+1797369147.206770 ok 348 - C3 and says so
+1797369147.340350 ok 349 - C3 control: any other failing rc still fails the unit
+1797369147.463291 ok 350 - C3 rc 137 (killed) fails the unit
+1797369147.586796 ok 351 - C3 rc 143 (terminated) fails the unit
+1797369147.710875 ok 352 - C3 rc 3 (internal error) fails the unit with 3
+1797369147.880557 ok 353 - C3 rc 1 (nothing to calibrate): the scheduler exits 0
+1797369156.260172 ok 354 - C4 4 concurrent busy windows counted exactly 4 (no lost update)
+1797369156.398225 ok 355 - C5 calibrator rc 75: busy_skips 5 -> 5
+1797369156.535892 ok 356 - C5 calibrator rc 2: busy_skips 5 -> 5
+1797369156.669840 ok 357 - C5 calibrator rc 3: busy_skips 5 -> 5
+1797369156.818050 ok 358 - C5 calibrator rc 7: busy_skips 5 -> 5
+1797369156.959986 ok 359 - C5 calibrator rc 137: busy_skips 5 -> 5
+1797369157.145033 ok 360 - C5 calibrator rc 0: busy_skips 5 -> 0
+1797369157.331002 ok 361 - C5 calibrator rc 1: busy_skips 5 -> 0
+1797369157.555948 ok 362 - C6 the busy window is inside its read-modify-write
+1797369161.569382 ok 363 - C6 the reset is serialised after the increment: 0 (an unlocked reset would leave 6)
+1797369161.731013 ok 364 - C7 busy window, busy_skips not writable: rc 2 (cannot determine)
+1797369161.734206 ok 365 - C7 and says why
+1797369161.738589 ok 366 - C7 and the calibrator was not run
+1797369161.744105 ok 367 - C7 the stored count is unchanged (5)
+1797369161.912093 ok 368 - C7 quiet window: the run happened, exit 0
+1797369161.916384 ok 369 - C7 quiet window: the calibrator ran once
+1797369161.919555 ok 370 - C7 and the failed reset is reported
+1797369161.925317 ok 371 - C7 the stored count is still 5 (the reset was not stored)
+1797369164.606198 ok 372 - mutant invalid-as-disagreement KILLED by A2 (2 assertion(s) failed)
+1797369165.949519 ok 373 - mutant yes-no-refused KILLED by A2b (2 assertion(s) failed)
+1797369167.128951 ok 374 - mutant yes-no-on-any-criteria KILLED by E6 (1 assertion(s) failed)
+1797369172.360113 ok 375 - mutant compare-unmapped KILLED by E1 (3 assertion(s) failed)
+1797369177.560897 ok 376 - mutant answer-unmapped KILLED by E1 (3 assertion(s) failed)
+1797369185.378686 ok 377 - mutant label-unmapped KILLED by E10 (1 assertion(s) failed)
+1797369187.705397 ok 378 - mutant prompt-vocab-dropped KILLED by A9 (1 assertion(s) failed)
+1797369191.034631 ok 379 - mutant no-fail-fast KILLED by A1 (5 assertion(s) failed)
+1797369192.127517 ok 380 - mutant fixed-timeout-literal KILLED by A4 (1 assertion(s) failed)
+1797369197.206422 ok 381 - mutant no-in-run-growth KILLED by A5 (3 assertion(s) failed)
+1797369212.366607 ok 382 - mutant always-serial KILLED by A6 (2 assertion(s) failed)
+1797369217.008877 ok 383 - mutant no-mem-cap KILLED by A7 (1 assertion(s) failed)
+1797369229.116982 ok 384 - mutant no-budget KILLED by A8 (1 assertion(s) failed)
+1797369232.326242 ok 385 - mutant fable-admitted KILLED by A9 (2 assertion(s) failed)
+1797369234.708319 ok 386 - mutant repo-cwd KILLED by A9 (1 assertion(s) failed)
+1797369235.886840 ok 387 - mutant cmdfailed-in-latency KILLED by E3 (1 assertion(s) failed)
+1797369239.640942 ok 388 - mutant 137-not-timeout KILLED by E9 (1 assertion(s) failed)
+1797369240.486270 ok 389 - mutant 137-always-timeout KILLED by F6 (2 assertion(s) failed)
+1797369241.263521 ok 390 - mutant ceiling-70pct KILLED by E4 (1 assertion(s) failed)
+1797369242.017309 ok 391 - mutant no-half-thread-headroom KILLED by E5 (1 assertion(s) failed)
+1797369243.236390 ok 392 - mutant fixed-timeout-rederived KILLED by E7 (1 assertion(s) failed)
+1797369245.699277 ok 393 - mutant history-dropped KILLED by E2 (1 assertion(s) failed)
+1797369253.795784 ok 394 - mutant p90-is-median KILLED by E8 (1 assertion(s) failed)
+1797369256.912218 ok 395 - mutant host-clamp-to-one KILLED by H1 (6 assertion(s) failed)
+1797369258.357252 ok 396 - mutant no-per-wave-remeasure KILLED by H2 (3 assertion(s) failed)
+1797369260.036219 ok 397 - mutant thread-clamp-to-one KILLED by H3 (2 assertion(s) failed)
+1797369261.225379 ok 398 - mutant labeller-down-per-type KILLED by U (2 assertion(s) failed)
+1797369270.204116 ok 399 - mutant no-run-lock KILLED by L1 (3 assertion(s) failed)
+1797369272.163152 ok 400 - mutant lock-leaks-to-labeller KILLED by L3 (1 assertion(s) failed)
+1797369273.743446 ok 401 - mutant knob-uint-unchecked KILLED by K (1 assertion(s) failed)
+1797369275.140916 ok 402 - mutant knob-num-unchecked KILLED by K (1 assertion(s) failed)
+1797369276.931915 ok 403 - mutant seams-in-production KILLED by S (2 assertion(s) failed)
+1797369277.516134 ok 404 - mutant no-starvation-bound KILLED by B1 (6 assertion(s) failed)
+1797369278.115420 ok 405 - mutant starvation-off-by-one KILLED by B1 (6 assertion(s) failed)
+1797369279.062683 ok 406 - mutant hard-mem-overridable KILLED by B2 (1 assertion(s) failed)
+1797369280.042149 ok 407 - mutant hard-mem-reads-cpu-psi KILLED by B2 (1 assertion(s) failed)
+1797369280.444589 ok 408 - mutant busy-mem-reads-cpu-psi KILLED by S3 (2 assertion(s) failed)
+1797369281.112014 ok 409 - mutant forced-run-not-niced KILLED by B1 (1 assertion(s) failed)
+1797369281.282172 ok 410 - mutant busy-before-work KILLED by B3 (1 assertion(s) failed)
+1797369281.629392 ok 411 - mutant sched-seams-in-production KILLED by C1 (1 assertion(s) failed)
+1797369282.091068 ok 412 - mutant sched-knob-unchecked KILLED by B5 (2 assertion(s) failed)
+1797369282.972534 ok 413 - mutant rc75-is-failure KILLED by C3 (2 assertion(s) failed)
+1797369285.219097 ok 414 - mutant rmw-unlocked KILLED by C4 (1 assertion(s) failed)
+1797369287.470274 ok 415 - mutant rmw-unlocked-2 KILLED by C4 (1 assertion(s) failed)
+1797369289.733585 ok 416 - mutant rmw-unlocked-3 KILLED by C4 (1 assertion(s) failed)
+1797369299.187668 ok 417 - mutant no-group-reap KILLED by S1 (3 assertion(s) failed)
+1797369308.744018 ok 418 - mutant reap-term-only KILLED by S1 (2 assertion(s) failed)
+1797369309.145501 ok 419 - mutant status-before-lock KILLED by L4 (1 assertion(s) failed)
+1797369310.263753 ok 420 - mutant missing-record-rc1 KILLED by M1 (1 assertion(s) failed)
+1797369311.194386 ok 421 - mutant skipped-type-attempted-0 KILLED by U (1 assertion(s) failed)
+1797369311.890845 ok 422 - mutant refused-type-attempted-0 KILLED by H4 (1 assertion(s) failed)
+1797369313.558643 ok 423 - mutant rv-res-not-cleared KILLED by M1 (2 assertion(s) failed)
+1797369315.951555 ok 424 - mutant budget-max-unchecked KILLED by S5 (4 assertion(s) failed)
+1797369320.114396 ok 425 - mutant empty-timeout-adaptive KILLED by K (1 assertion(s) failed)
+1797369322.764696 ok 426 - mutant rv-label-no-unmapped KILLED by E10 (1 assertion(s) failed)
+1797369325.459558 ok 427 - mutant rv-label-no-invalid KILLED by E10 (2 assertion(s) failed)
+1797369326.306654 ok 428 - mutant rv-rc75-swallows-kills KILLED by C3 (2 assertion(s) failed)
+1797369327.589299 ok 429 - mutant reset-on-75 KILLED by C5 (1 assertion(s) failed)
+1797369329.004730 ok 430 - mutant reset-on-any-rc KILLED by C5 (5 assertion(s) failed)
+1797369330.485207 ok 431 - mutant reset-before-run KILLED by C5 (5 assertion(s) failed)
+1797369334.732987 ok 432 - mutant reset-unlocked KILLED by C6 (1 assertion(s) failed)
+1797369335.625413 ok 433 - mutant rv4-rc1-fails-unit KILLED by C3 (1 assertion(s) failed)
+1797369348.058264 ok 434 - mutant rv4-exit-trap-no-reap KILLED by X1 (1 assertion(s) failed)
+1797369359.321134 ok 435 - mutant rv4-budget-uses-TO0 KILLED by A10 (3 assertion(s) failed)
+1797369361.870770 ok 436 - mutant rv4-no-read-cap KILLED by O1 (1 assertion(s) failed)
+1797369364.260318 ok 437 - mutant no-write-cap KILLED by O1 (1 assertion(s) failed)
+1797369375.556167 ok 438 - mutant admission-one-grace KILLED by A10 (3 assertion(s) failed)
+1797369377.880942 ok 439 - mutant budget-ignores-grace KILLED by S5 (2 assertion(s) failed)
+1797369380.032634 ok 440 - mutant fixed-ignores-grace KILLED by S5 (3 assertion(s) failed)
+1797369392.785338 ok 441 - mutant drain-no-stop KILLED by L3b (1 assertion(s) failed)
+1797369394.927554 ok 442 - mutant rc-unmapped KILLED by W1e (1 assertion(s) failed)
+1797369398.228810 ok 443 - mutant stage-fail-ignored KILLED by W1a (2 assertion(s) failed)
+1797369401.389665 ok 444 - mutant stage-no-cleanup KILLED by W1a (1 assertion(s) failed)
+1797369401.598251 ok 445 - mutant nodecisions-write-unchecked KILLED by W1f (1 assertion(s) failed)
+1797369403.554512 ok 446 - mutant dirs-mkdir-rc1 KILLED by W1b (1 assertion(s) failed)
+1797369404.783143 ok 447 - mutant state-mkdir-rc1 KILLED by W1d (1 assertion(s) failed)
+1797369404.910265 ok 448 - mutant lock-open-rc1 KILLED by W1g (1 assertion(s) failed)
+1797369405.477996 ok 449 - mutant r1-pg-gt-0 KILLED by R1 (1 assertion(s) failed)
+1797369406.197242 ok 450 - mutant r1-guard-removed KILLED by R1 (12 assertion(s) failed)
+1797369406.782805 ok 451 - mutant r1-own-group-removed KILLED by R1 (2 assertion(s) failed)
+1797369407.365786 ok 452 - mutant r1-own-group-fail-open KILLED by R1 (1 assertion(s) failed)
+1797369407.926912 ok 453 - mutant r1-pg-unbounded KILLED by R1 (1 assertion(s) failed)
+1797369408.563771 ok 454 - mutant call-dir-reused KILLED by M2 (3 assertion(s) failed)
+1797369410.626760 ok 455 - mutant rv5-status-staged-first KILLED by RVC (2 assertion(s) failed)
+1797369412.785054 ok 456 - mutant rv5-commit-mv-fail-continues KILLED by RVC (3 assertion(s) failed)
+1797369414.908236 ok 457 - mutant rv5-commit-unchecked KILLED by RVC (2 assertion(s) failed)
+1797369417.033322 ok 458 - mutant rv5-trap-exit1 KILLED by W1e (1 assertion(s) failed)
+1797369418.124760 ok 459 - mutant rv5-xit-flag-lost KILLED by K (2 assertion(s) failed)
+1797369419.165425 ok 460 - mutant rv5-lib-rc2-any-phase KILLED by RVE2 (2 assertion(s) failed)
+1797369419.340607 ok 461 - mutant rv5-mypgid-field6 KILLED by MG1b (1 assertion(s) failed)
+1797369422.581363 ok 462 - mutant rv5-mypgid-refusal-off KILLED by MG1c (6 assertion(s) failed)
+1797369424.911878 ok 463 - mutant rv5-out-cap-is-read-cap KILLED by O1 (1 assertion(s) failed)
+1797369427.401477 ok 464 - mutant rv5-read-cap-doubled KILLED by O1 (1 assertion(s) failed)
+1797369429.609615 ok 465 - mutant rv5-admission-ge KILLED by S5 (2 assertion(s) failed)
+1797369441.855142 ok 466 - mutant rv5-admission-no-elapsed KILLED by A8 (2 assertion(s) failed)
+1797369454.676642 ok 467 - mutant rv5-drain-ticks-400 KILLED by L3b (1 assertion(s) failed)
+1797369455.488250 ok 468 - mutant rv5-reap-normal-no-grace KILLED by RG1 (1 assertion(s) failed)
+1797369456.039752 ok 469 - mutant rv5-r1-regex-dropped KILLED by R1 (1 assertion(s) failed)
+1797369457.199093 ok 470 - mutant rv5-sched-rc3-resets KILLED by C5 (1 assertion(s) failed)
+1797369457.339431 ok 471 - mutant mypgid-first-paren KILLED by MG1a (2 assertion(s) failed)
+1797369457.459082 ok 472 - mutant mypgid-seam-in-production KILLED by MG1d (2 assertion(s) failed)
+1797369457.627764 ok 473 - mutant mypgid-report-in-production KILLED by MG1d (1 assertion(s) failed)
+1797369457.863055 ok 474 - mutant mypgid-no-ps-fallback KILLED by MG1c (3 assertion(s) failed)
+1797369460.135562 ok 475 - mutant mypgid-le1-dropped KILLED by MG1c (3 assertion(s) failed)
+1797369462.368793 ok 476 - mutant commit-signal-not-deferred KILLED by FF1t (3 assertion(s) failed)
+1797369464.518943 ok 477 - mutant commit-mv-not-immune KILLED by FF1t (6 assertion(s) failed)
+1797369467.770952 FAIL - mutant worker-no-stop-check SURVIVED (cases: FG1)
+1797369474.132776 ok 478 - mutant exit-no-stop-mark KILLED by FG1 (2 assertion(s) failed)
+1797369480.221936 ok 479 - mutant exit-no-worker-wait KILLED by FG1 (2 assertion(s) failed)
+1797369492.066699 ok 480 - mutant exit-reap-first-tick-only KILLED by FG2 (1 assertion(s) failed)
+1797369495.253423 ok 481 - mutant mv-no-T KILLED by MV1 (3 assertion(s) failed)
+1797369498.329745 ok 482 - mutant stage-dir-unchecked KILLED by MV1 (4 assertion(s) failed)
+1797369500.194504 ok 483 - mutant prune-word-split KILLED by P1 (3 assertion(s) failed)
+1797369502.139702 ok 484 - mutant prune-oldest-first KILLED by P1 (3 assertion(s) failed)
+1797369502.558600 ok 485 - mutant sched-put-unchecked KILLED by C7 (2 assertion(s) failed)
+1797369503.457177 ok 486 - mutant probe-off KILLED by PF1r (3 assertion(s) failed)
+1797369512.016616 ok 487 - mutant probe-no-stop-check KILLED by PF1n (3 assertion(s) failed)
+1797369512.939528 ok 488 - mutant probe-no-extra-check KILLED by PF1o (3 assertion(s) failed)
+1797369513.431704 ok 489 - mutant reader-seam-in-production KILLED by PF1p (2 assertion(s) failed)
+1797369513.437471 # test_jev_calibrate_adaptive.sh: pass=489 fail=1 skip=0

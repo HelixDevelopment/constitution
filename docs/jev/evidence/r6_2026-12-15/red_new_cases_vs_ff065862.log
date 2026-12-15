@@ -1,0 +1,146 @@
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+ok 2 - A6 P=1: never more than one call at a time
+ok 3 - A6 parallel result is byte-identical to the serial result
+ok 4 - A6 P=4: 4 calls overlapped (2..4)
+ok 5 - A6 status records the parallelism used
+ok 6 - R1 filter self-test: all 21 known bypass forms are refused (command -p kill included)
+ok 7 - R1 never signalled: group id 1 (own group 777)
+ok 8 - R1 never signalled: group id 0 (own group 777)
+ok 9 - R1 never signalled: group id 777 (own group 777)
+ok 10 - R1 never signalled: group id '' (own group 777)
+ok 11 - R1 never signalled: group id @absent (own group 777)
+ok 12 - R1 never signalled: group id -1 (own group 777)
+ok 13 - R1 never signalled: group id 01 (own group 777)
+ok 14 - R1 never signalled: group id \ 5 (own group 777)
+ok 15 - R1 never signalled: group id abc (own group 777)
+ok 16 - R1 never signalled: group id 12345678901 (own group 777)
+ok 17 - R1 never signalled: group id 99999999999999999999 (own group 777)
+ok 18 - R1 never signalled: group id 4194305 (own group 777)
+ok 19 - R1 never signalled: group id $'5\n6' (own group 777)
+ok 20 - R1 never signalled while this run's own group is unknown
+ok 21 - R1 control: group 12345 gets TERM, a liveness probe, then KILL (grace 1)
+ok 22 - R1 control: grace 0 is KILL at once
+ok 23 - O1 a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable
+ok 24 - O1 a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed
+ok 25 - O1 control: a label after 0.5 MiB of padding (inside both caps) is read
+# GNU-first PATH: dd (coreutils) 9.7 | head (GNU coreutils) 9.7 | timeout (GNU coreutils) 9.7
+FAIL - O1g a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable (expected [0 1] got [0 0])
+ok 26 - O1g a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed
+FAIL - O1g control: a label after 0.5 MiB of padding (inside both caps) is read (expected [1] got [0])
+ok 27 - L3b the run completes
+ok 28 - L3b the label written before the call returned is kept (n=1)
+ok 29 - L3b wall 2s <= 6s although an escaped child held the reply FIFO
+# GNU-first PATH: dd (coreutils) 9.7 | head (GNU coreutils) 9.7 | timeout (GNU coreutils) 9.7
+ok 30 - L3bg the run completes
+ok 31 - L3bg the label written before the call returned is kept (n=1)
+ok 32 - L3bg wall 2s <= 6s although an escaped child held the reply FIFO
+ok 33 - RVC setup: a good run
+ok 34 - RVC a rename failing mid-commit exits 3
+ok 35 - RVC and says COMMIT INCOMPLETE
+ok 36 - RVC the status is NOT replaced when an earlier rename failed (status last)
+ok 37 - RVC no staged temp is left behind
+ok 38 - RVC positive control: the config copy (renamed first) WAS replaced, so the shim hit the second rename
+ok 39 - RVE2 an unplanned status-2 failure maps to 3
+ok 40 - RVE2 and is named an internal error
+ok 41 - MG1a control: a process started through the symlink has the comm 'b) x) y'
+ok 42 - MG1a a run whose comm holds ') ' is not refused (nothing to calibrate: rc 1)
+FAIL - MG1a and derives the real group 430626 from the stat line (ps prints garbage) (no [own process group 430626] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+ok 43 - MG1b the crafted line is accepted (nothing to calibrate: rc 1)
+FAIL - MG1b the group is the pgrp field (777), not the session (888) nor a word of the comm (no [own process group 777] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - MG1c unreadable stat + ps garbage: rc 2 (expected [2] got [0])
+FAIL - MG1c and says it cannot read its own process group (no [cannot read this run's own process group] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - MG1c and no labelling call was made (expected [0] got [3])
+FAIL - MG1c own group 1 (init's): rc 2 (expected [2] got [0])
+FAIL - MG1c and no labelling call was made (expected [0] got [6])
+ok 44 - MG1c control: a garbage stat line falls back to the real ps and the run proceeds (rc 0)
+FAIL - MG1c control: the ps fallback gives the real group (no [own process group 430626] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - MG1c control: three calls were made (expected [3] got [9])
+ok 45 - MG1d without JEV_TEST the stat seam is ignored (the real stat is read; nothing to calibrate: rc 1)
+ok 46 - MG1d without JEV_TEST the group is not reported
+ok 47 - RG1 the run completes
+ok 48 - RG1 the label is read (n=1)
+ok 49 - RG1 the stray got TERM, then its grace to finish (TERM then DONE recorded)
+ok 50 - FF1t setup: a good run
+FAIL - FF1t control: the signal was sent once, from inside the rename of the config copy (expected [1] got [0])
+ok 51 - FF1t a SIGTERM during the commit: the run exits 143 once the commit is complete
+FAIL - FF1t both thresholds copies and the status carry the new run (the commit was completed) (expected [1700000666 1700000666 1700000666] got [1700000000 1700000000 1700000000])
+ok 52 - FF1t no rename failed
+FAIL - FF1t and the run says the signal waited for the commit (no [the commit was completed first] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+ok 53 - FF1t no staged temp is left behind
+ok 54 - FF1i setup: a good run
+FAIL - FF1i control: the signal was sent once, from inside the rename of the config copy (expected [1] got [0])
+ok 55 - FF1i a SIGINT during the commit: the run exits 130 once the commit is complete
+FAIL - FF1i both thresholds copies and the status carry the new run (the commit was completed) (expected [1700000667 1700000667 1700000667] got [1700000000 1700000000 1700000000])
+ok 56 - FF1i no rename failed
+FAIL - FF1i and the run says the signal waited for the commit (no [the commit was completed first] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+ok 57 - FF1i no staged temp is left behind
+FAIL - FG1 no stop mark (/home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/fgtmp/tmp.xjXbcKMN8G/stop) after the TERM
+FAIL - FG1 the TERMed run exited while its worker was still setting up a call
+ok 58 - FG1 the TERMed run exits 143
+FAIL - FG1 the worker that resumed after the TERM never called the labeller (expected [0] got [1])
+FAIL - FG1 the worker that resumed after the TERM started a call: -w bash -c printf "%s" "$$" > "$1"; exec timeout -k "$2" "$3" bash -c "$6" _ "$5" "$4" _ /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/fgtmp/tmp.xjXbcKMN8G/call/0/pg 5 600 /home/<U>/.cache/
+FAIL - FG1 nothing is left in TMPDIR (no call dir was re-created after the run dir was removed) (expected [] got [tmp.xjXbcKMN8G])
+FAIL - FG2 no stop mark after the TERM
+ok 59 - FG2 the TERMed run exits 143
+ok 60 - FG2 the call's group created after the TERM was reaped
+ok 61 - MV1 setup: a good run
+FAIL - MV1 the evidence copy's path is a directory: exit 3 (expected [3] got [0])
+FAIL - MV1 nothing was renamed (the config copy and the status are unchanged) (expected [1700000000 1700000000] got [1700000888 1700000888])
+FAIL - MV1 and nothing was moved into the directory (expected [] got [.jev-stage.wEnXi8])
+rmdir: failed to remove '/home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/ev/jev-thresholds.json': Directory not empty
+FAIL - MV1 a directory appears at the destination just before its rename: exit 3 (expected [3] got [0])
+FAIL - MV1 and says COMMIT INCOMPLETE (no [COMMIT INCOMPLETE] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - MV1 the temp was not moved INTO the directory (mv -T) (expected [] got [.jev-stage.Orysmi
+.jev-stage.wEnXi8])
+ok 62 - P1 setup: a good run into a config dir whose path holds a space
+ok 63 - P1 the second run completes
+FAIL - P1 exactly the 5 newest copies are kept (expected [jev-thresholds.1699999004.json jev-thresholds.1699999005.json jev-thresholds.1699999006.json jev-thresholds.1699999007.json jev-thresholds.1700000000.json ] got [jev-thresholds.1699999001.json jev-thresholds.1699999002.json jev-thresholds.1699999003.json jev-thresholds.1699999004.json jev-thresholds.1699999005.json jev-thresholds.1699999006.json jev-thresholds.1699999007.json jev-thresholds.1700000000.json ])
+FAIL - P1 the file /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/c (the path's first word) was deleted by the prune
+FAIL - P1 no path relative to the cwd was pruned (expected [7] got [1])
+FAIL - PF1r a reader that does one read (counts reads, not bytes): refused, rc 2 (expected [2] got [0])
+FAIL - PF1r a reader that does one read (counts reads, not bytes): the reply cap reader failed its behaviour probe (no [failed its behaviour probe] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - PF1r a reader that does one read (counts reads, not bytes): and no labelling call was made (expected [0] got [3])
+# PF1r a reader that does one read (counts reads, not bytes): 
+FAIL - PF1u a reader with no cap: refused, rc 2 (expected [2] got [0])
+FAIL - PF1u a reader with no cap: the reply cap reader failed its behaviour probe (no [failed its behaviour probe] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - PF1u a reader with no cap: and no labelling call was made (expected [0] got [3])
+# PF1u a reader with no cap: 
+FAIL - PF1n a reader that stops reading at the cap but never exits: refused, rc 2 (expected [2] got [0])
+FAIL - PF1n a reader that stops reading at the cap but never exits: the reply cap reader failed its behaviour probe (no [failed its behaviour probe] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - PF1n a reader that stops reading at the cap but never exits: and no labelling call was made (expected [0] got [3])
+# PF1n a reader that stops reading at the cap but never exits: 
+FAIL - PF1o a reader that keeps one byte over the cap: refused, rc 2 (expected [2] got [0])
+FAIL - PF1o a reader that keeps one byte over the cap: the reply cap reader failed its behaviour probe (no [failed its behaviour probe] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - PF1o a reader that keeps one byte over the cap: and no labelling call was made (expected [0] got [3])
+# PF1o a reader that keeps one byte over the cap: 
+ok 64 - PF1c control: a correct reader through the same seam is accepted (rc 0)
+ok 65 - PF1c control: and three calls were made
+ok 66 - PF1p without JEV_TEST the reader seam is ignored (the production reader passes its probe)
+ok 67 - PF1p and the run is not refused (rc 0)
+FAIL - PF1b GNU dd iflag=count_bytes: refused, rc 2 (expected [2] got [0])
+FAIL - PF1b GNU dd iflag=count_bytes: the reply cap reader failed its behaviour probe (no [failed its behaviour probe] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - PF1b GNU dd iflag=count_bytes: and no labelling call was made (expected [0] got [3])
+# PF1b GNU dd iflag=count_bytes: 
+FAIL - PF1b GNU head -c: refused, rc 2 (expected [2] got [0])
+FAIL - PF1b GNU head -c: the reply cap reader failed its behaviour probe (no [failed its behaviour probe] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - PF1b GNU head -c: and no labelling call was made (expected [0] got [3])
+# PF1b GNU head -c: 
+FAIL - PF1b GNU dd iflag=count_bytes,fullblock: refused, rc 2 (expected [2] got [0])
+FAIL - PF1b GNU dd iflag=count_bytes,fullblock: the reply cap reader failed its behaviour probe (no [failed its behaviour probe] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/e)
+FAIL - PF1b GNU dd iflag=count_bytes,fullblock: and no labelling call was made (expected [0] got [3])
+# PF1b GNU dd iflag=count_bytes,fullblock: 
+# PF1b info: default dd (dd (uutils coreutils) 0.10.0) iflag=count_bytes as the reader: rc 0, calls 3
+ok 68 - C4 4 concurrent busy windows counted exactly 4 (no lost update)
+FAIL - C7 busy window, busy_skips not writable: rc 2 (cannot determine) (expected [2] got [0])
+FAIL - C7 and says why (no [could not take the schedule state lock or write busy_skips] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/so)
+ok 69 - C7 and the calibrator was not run
+ok 70 - C7 the stored count is unchanged (5)
+ok 71 - C7 quiet window: the run happened, exit 0
+ok 72 - C7 quiet window: the calibrator ran once
+FAIL - C7 and the failed reset is reported (no [write busy_skips to reset it] in /home/<U>/.cache/claude-tmp/tmp.bX1HGRsmVy/so)
+ok 73 - C7 the stored count is still 5 (the reset was not stored)
+# test_jev_calibrate_adaptive.sh: pass=73 fail=56 skip=0

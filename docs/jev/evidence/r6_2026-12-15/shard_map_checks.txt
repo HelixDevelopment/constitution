@@ -1,0 +1,18 @@
+# head 43eab24e23970bb581eecccbefe6e42d38a23a94; load 22.36; 2026-12-15T23:25:20Z
+v0 control (unchanged file) rc=0
+ok 1 - SH shard map: each of the 85 cases is in exactly one of the 3 shards
+# test_jev_calibrate_adaptive.sh: pass=2 fail=0 skip=0
+v1 (A1 in two shards) rc=1
+FAIL - SH shard map is wrong: A1(in 2 shards)
+# v1.sh: pass=1 fail=1 skip=0
+v2 (mutant cases A2 A1 span two shards) rc=1
+ok 1 - SH shard map: each of the 85 cases is in exactly one of the 3 shards
+FAIL - mutant invalid-as-disagreement: its cases (A2 A1) span two shards
+# v2.sh: pass=2 fail=1 skip=0
+v3 (JEV_ADAPTIVE_SHARD=4) rc=2
+FATAL: JEV_ADAPTIVE_SHARD must be 1, 2, 3 or all (got '4')
+v4 (mutant with no case ids) rc=1
+ok 1 - SH shard map: each of the 85 cases is in exactly one of the 3 shards
+FAIL - mutant invalid-as-disagreement: no case ids (it would run nothing in any shard)
+# v4.sh: pass=2 fail=1 skip=0
+# load after 21.77

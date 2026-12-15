@@ -1,0 +1,22 @@
+--- scripts/jev/jev-calibrate.sh (ab2a7df4)
++++ scripts/jev/jev-calibrate.sh (S5 experiment copy, scratch only)
+@@ -750,6 +750,11 @@
+   printf '%s\t%s\t%s\n' "$class" "$dur" "$agree" > "$TMPD/res/$idx"
+ }
+ 
++case "${EXP_ALIGN:-}" in
++  late) while :; do _f="${EPOCHREALTIME#*.}"; [ "$((10#${_f:0:2}))" -ge 97 ] && break; done ;;
++  early) _s0="${EPOCHREALTIME%.*}"; while [ "${EPOCHREALTIME%.*}" = "$_s0" ]; do :; done ;;
++esac
++EXP_T0="$EPOCHREALTIME"
+ RUN_START="$(date +%s)"; BUDGET_HIT=0; LABELLER_DOWN=0; MAX_WAVE=0; : > "$TMPD/lat.txt"
+ # label_type <sample.tsv> — label in waves, in sample order; sets n_labeled n_errors n_not_attempted UNAVAIL and the per-class
+ # counters; appends to labeled.tsv. Results are folded in INDEX order, so P changes wall time, never the outcome. Before every wave
+@@ -771,6 +776,7 @@
+   [ "$HOST_REFUSED" = true ] && skip_type=1
+   while [ "$skip_type" = 0 ] && [ "$i" -lt "$total" ]; do
+     # admission (round 5, F4): a wave starts only while elapsed + the CURRENT timeout + 2 x grace (a call's wall bound) fits
++    [ -z "${EXP_LOG:-}" ] || [ -n "${EXP_DONE:-}" ] || { EXP_DONE=1; printf "align=%s t0=%s adm=%s run_start=%s now_s=%s TO=%s grace=%s budget=%s\n" "${EXP_ALIGN:-none}" "$EXP_T0" "$EPOCHREALTIME" "$RUN_START" "$(date +%s)" "$TO" "$KILL_GRACE" "$BUDGET_S" >> "$EXP_LOG"; }
+     [ $(( $(date +%s) - RUN_START + TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ] && BUDGET_HIT=1
+     [ "$BUDGET_HIT" = 1 ] && break
+     host_measure; wcap="$HOST_MAXP"
