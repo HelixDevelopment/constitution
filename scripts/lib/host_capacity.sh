@@ -31,8 +31,9 @@
 #   memory or above the measured RLIMIT_NPROC / cgroup pids headroom for threads:
 #     HELIX_TIMEOUT_SCALE     integer percent applied to every scaled timeout (100 = x1)
 #     HELIX_JOBS              parallel job count
-#     HELIX_HOST_RESERVE_CORES NOT IMPLEMENTED: listed by round 1 but read by no code (UNFILED - owed,
-#                              docs/findings/dynamic_limits_r2_unfiled_2026-12-15.md); reserve_cores is always derived
+#   reserve_cores has NO override: it is always derived (round 1 listed a HELIX_HOST_RESERVE_CORES knob that no code ever
+#   read; the claim was removed in review round 6 instead of adding an unused knob, HELIX_JOBS already overrides the job
+#   count; docs/findings/dynamic_limits_r2_unfiled_2026-12-15.md)
 #
 # Formulas (all integer arithmetic; kB = KiB)
 #   ceiling_kb(total)              = total * 60 / 100                       (§12.6)
@@ -74,6 +75,9 @@
 #                ceil(quota / period); pids_levels = EVERY level with a pids limit as `free:limit`, deepest first,
 #                comma-separated, free = pids.max - pids.current, >= 0 (the binding level is chosen by
 #                hc_derive_pids_binding, never by the walk); a field with no limit anywhere prints `max`.
+#                Every number read is decimal (leading zeros stripped); cpu.max is exactly one line of two fields
+#                (`max <period>` or `<quota> <period>`, period > 0), a trailing newline optional. The walk is checked
+#                against an independent oracle (scripts/lib/test_host_capacity_oracle.py) over many chain shapes.
 #                Controllers read: memory (memory.max, memory.high, memory.current, memory.stat), cpu (cpu.max),
 #                pids (pids.max, pids.current). cgroup v1 / hybrid hosts are NOT read (no unified "0::" line or no
 #                v2 files): the walk then reports `max` and only the host-wide measurements bind (honest gap).
@@ -116,10 +120,11 @@ hc_cg_walk() (
       if [ "$_l" != max ]; then
         if [ "$_lim" = max ]; then _lim=$_l; else _lim=$(_hc_min "$_lim" "$_l"); fi
         [ -r "$_d/memory.current" ] || return 2
-        _cur=$(cat "$_d/memory.current" 2>/dev/null); _hc_isnum "$_cur" || return 2
-        _ina=0
+        _cur=$(cat "$_d/memory.current" 2>/dev/null); _hc_isnum "$_cur" || return 2; _cur=$(_hc_norm "$_cur")
+        _ina=0   # leading zeros are decimal (review r5: `$(( 0123 / 1024 ))` is octal, `08...` an arithmetic error)
         if [ -r "$_d/memory.stat" ]; then
-          _ina=$(awk '$1=="inactive_file"{print $2; exit}' "$_d/memory.stat" 2>/dev/null); _hc_isnum "$_ina" || _ina=0
+          _ina=$(awk '$1=="inactive_file"{print $2; exit}' "$_d/memory.stat" 2>/dev/null)
+          if _hc_isnum "$_ina"; then _ina=$(_hc_norm "$_ina"); else _ina=0; fi
         fi
         _fr=$(( _l - _cur / 1024 + _ina / 1024 )); [ "$_fr" -ge 0 ] || _fr=0
         if [ "$_free" = max ]; then _free=$_fr; else _free=$(_hc_min "$_free" "$_fr"); fi
@@ -128,9 +133,14 @@ hc_cg_walk() (
       case $_sel in all|cpu)
       if [ -e "$_d/cpu.max" ]; then
         [ -r "$_d/cpu.max" ] || return 2
-        read -r _q _p < "$_d/cpu.max" || return 2
+        # cat, not `read -r`: a file without a trailing newline made read fail at EOF (review r5); one line, two fields
+        _cm=$(cat "$_d/cpu.max" 2>/dev/null) || return 2
+        case $_cm in *"
+"*) return 2 ;; esac
+        set -f; set -- $_cm; _q=${1-}; _p=${2-}; _x=${3-}
         if [ "$_q" != max ]; then
-          _hc_isnum "$_q" && _hc_isnum "$_p" && [ "$_p" -gt 0 ] || return 2
+          [ -z "$_x" ] && _hc_isnum "$_q" && _hc_isnum "$_p" || return 2
+          _q=$(_hc_norm "$_q"); _p=$(_hc_norm "$_p"); [ "$_p" -gt 0 ] || return 2
           _c=$(( (_q + _p - 1) / _p )); [ "$_c" -ge 1 ] || _c=1
           if [ "$_cpu" = max ]; then _cpu=$_c; else _cpu=$(_hc_min "$_cpu" "$_c"); fi
         fi
@@ -169,7 +179,8 @@ hc_measure_cores() (
   _n=$(nproc 2>/dev/null) || _n=""
   _hc_isnum "$_n" || return 2
   _w=$(_hc_cg_live cpu) || return 2
-  set -- $_w
+  set -f; set -- $_w   # no pathname expansion of the walk's fields; a non-numeric field is refused, never forwarded
+  [ "${3-}" = max ] || _hc_isnum "${3-}" || return 2
   [ "$3" = max ] || _n=$(_hc_min "$_n" "$3")
   printf '%s\n' "$_n"
 )
@@ -178,7 +189,8 @@ _hc_meminfo() { awk -v k="$1:" '$1==k {print $2; exit}' /proc/meminfo 2>/dev/nul
 hc_measure_mem_total_kb() (
   _t=$(_hc_meminfo MemTotal); _hc_isnum "$_t" || return 2
   _w=$(_hc_cg_live memory) || return 2
-  set -- $_w
+  set -f; set -- $_w
+  [ "${1-}" = max ] || _hc_isnum "${1-}" || return 2
   [ "$1" = max ] || _t=$(_hc_min "$_t" "$1")
   printf '%s\n' "$_t"
 )
@@ -186,7 +198,8 @@ hc_measure_mem_total_kb() (
 hc_measure_mem_avail_kb() (
   _a=$(_hc_meminfo MemAvailable); _hc_isnum "$_a" || return 2
   _w=$(_hc_cg_live memory) || return 2
-  set -- $_w
+  set -f; set -- $_w
+  [ "${2-}" = max ] || _hc_isnum "${2-}" || return 2
   [ "$2" = max ] || _a=$(_hc_min "$_a" "$2")
   printf '%s\n' "$_a"
 )
@@ -194,7 +207,8 @@ hc_measure_mem_avail_kb() (
 #   Feed it to hc_derive_pids_binding / hc_derive_jobs, which choose the binding level (review r3 R3-A).
 hc_measure_pids_headroom() (
   _w=$(_hc_cg_live pids) || return 2
-  set -- $_w
+  set -f; set -- $_w
+  case ${4-} in max) ;; ''|*[!0-9:,]*) return 2 ;; esac
   printf '%s\n' "$4"
 )
 # hc_measure_nproc_limit: soft RLIMIT_NPROC, or `unlimited`.
@@ -232,6 +246,7 @@ hc_derive_reserve_cores() (
 # hc_derive_thread_reserve <nproc_limit|unlimited> [cores]   (cores default 1)
 hc_derive_thread_reserve() (
   _c=${2:-1}; _hc_isnum "$_c" || return 2; _c=$(_hc_norm "$_c"); [ "$_c" -ge 1 ] || return 2
+  [ "$_c" -le 1000000000000000 ] || _c=1000000000000000   # host-limit: constant int64 saturation (64 * cores must not wrap)
   _r=$(_hc_max 1024 $(( 64 * _c )))   # host-limit: constant §12.12 historical floor and per-core thread demand
   case ${1-} in unlimited) printf '%s\n' "$_r"; return 0 ;; esac
   _hc_isnum "${1-}" || return 2; _l=$(_hc_norm "$1")
@@ -305,6 +320,7 @@ hc_derive_timeout_scale_pct() (
   _c=$(_hc_norm "$1"); _l=$(_hc_norm "$2"); [ "$_c" -ge 1 ] || return 2
   _f1=$(_hc_max 100 $(( 400 / _c )))            # weak-CPU factor x100 (reference 4 cores)
   _f2=$(_hc_max 100 $(( _l / _c )))             # load-per-core factor x100
+  [ "$_f2" -le 1000 ] || _f2=1000                # saturate: the result is clamped at 1000 anyway; _f1 * _f2 stays in int64
   _hc_clamp $(( _f1 * _f2 / 100 )) 100 1000; printf '\n'
 )
 # hc_derive_scaled_timeout <base_seconds> <scale_pct>

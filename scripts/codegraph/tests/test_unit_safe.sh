@@ -341,7 +341,7 @@ if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
     #     load and core count (scripts/lib/host_capacity.sh, x1..x10); HELIX_TIMEOUT_SCALE overrides it.
     wmax="$( . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/lib/host_capacity.sh" && hc_timeout 20 )" || wmax=20
     case "$wmax" in ''|*[!0-9]*) wmax=20 ;; esac
-    i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done
+    i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done   # host-limit: test-fixture poll step of the lock wait in this test helper
     run_safe verify; r2=$RC
     [ "$r1" -eq 0 ] && [ "$dt" -lt $((STUB_SLEEP_MS / 2)) ] && [ -n "$pidf" ] && [ "$r2" -eq 0 ]
     t_check U23 "detached launch returns at once with a pids record; later 'verify' PASSes" $? "r1=$r1 dt_ms=$dt pidf=$pidf r2=$r2 out=$(printf '%s' "$OUT" | tail -3 | tr '\n' ' ')"
@@ -560,6 +560,27 @@ if t_want U38; then setup u38; export STUB_PATCH_RC=0
         && [ "$d3" = "patch_tool --patches fkidx1 --print-bin" ] && [ "$d4" = "patch_tool --print-bin" ] && [ "$d5" = "patch_tool --print-bin" ] \
         && [ "$e1" -eq 2 ] && [ "$e2" -eq 2 ] && [ "$e3" -eq 2 ] && [ "$n1" -eq 0 ]
     t_check U38 "patch set: default = the patch tool's registry default, forwarded as no --patches (one source of truth, runner_patches DEFAULT_EXCLUDED; CON-211); 'default' and 'all' = the same; --patches / CG_SAFE_PATCHES pass through; malformed -> exit 2" $? "d1=[$d1] d2=[$d2] d3=[$d3] d4=[$d4] d5=[$d5] e=$e1,$e2,$e3 n1=$n1"
+fi
+
+# U82 (review r6, U38 non-determinism): the detached supervisor writes its result file and only THEN exits, and until it
+# exits it still holds the wrapper flock it inherited (fd 9). A --wait that returned as soon as the result file appeared
+# let the NEXT writer (U38 runs five back to back) find the flock held and exit 3 "another codegraph_safe.sh holds" — on a
+# busy host the supervisor's exit lags the file by more than the poll gap. The window is widened here deterministically:
+# a private copy of the hermetic tool sleeps 3 s after the normal-path write_result, so the result exists while the
+# flock is still held. --wait must return only after the supervisor has exited (bounded), so the back-to-back writer runs.
+if t_want U82; then setup u82; export STUB_PATCH_RC=0
+    mkdir -p "$W/tool" "$W/lib"; cp -r "$HERM_DIR/tool/." "$W/tool/"; cp "$HERM_DIR/lib/host_capacity.sh" "$W/lib/"
+    sed -i 's#^\(    write_result "\$RES" "\$code" "\$summary"\)$#\1; sleep 3   \# U82-DELAY#' "$W/tool/codegraph_safe.sh"   # host-limit: test-fixture delay injected into a private copy (U82)
+    nd="$(grep -c 'U82-DELAY' "$W/tool/codegraph_safe.sh")"
+    SAFE_U82_SAVED="$SAFE"; SAFE="$W/tool/codegraph_safe.sh"
+    run_safe --wait init >/dev/null; r1=$RC
+    : > "$STUB_CALL_LOG"; run_safe --wait index; r2=$RC; o2="$OUT"
+    d2="$(grep '^patch_tool' "$STUB_CALL_LOG" | tail -n 1)"
+    SAFE="$SAFE_U82_SAVED"
+    # control (§11.4.273): the delay was inserted exactly once, else the case proves nothing
+    [ "$nd" = 1 ] && [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ] && [ "$d2" = "patch_tool --print-bin" ] \
+        && ! printf '%s' "$o2" | grep -q 'holds .*helix_index.flock'
+    t_check U82 "--wait returns only after the detached supervisor exited (its inherited flock released): a back-to-back writer is never refused while the result file already exists" $? "delay_lines=$nd r1=$r1 r2=$r2 d2=[$d2] o2=$(printf '%s' "$o2" | tail -n 2 | tr '\n' ' ' | cut -c1-200)"
 fi
 
 if t_want U39; then setup u39; export STUB_PATCH_RC=0
@@ -1026,12 +1047,12 @@ fi
 if t_want U68; then setup u68; rich_setup
     rich_pf_host $((4 * GK)) $((1 * GK))
     has_line "PREFLIGHT FAIL memory: MemAvailable $((1 * GK)) kB < 2 GiB" && [ "$RC" -eq 6 ]  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
-    t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+    t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"   # host-limit: test-fixture description of a simulated host
 fi
 if t_want U69; then setup u69; rich_setup
     rich_pf_host $((1024 * GK)) $((900 * GK))
     [ "$(pf_val min_mem_avail_kb)" = $((32 * GK)) ] && [ "$(pf_val heap_floor_mb)" = 8192 ] && [ "$RC" -eq 0 ]
-    t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"
+    t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"   # host-limit: test-fixture description of a simulated host
 fi
 if t_want U70; then setup u70; rich_setup
     # host-limit: test-fixture simulated host or tool input for a derivation test
@@ -1067,14 +1088,15 @@ if t_want U71; then setup u71; rich_setup
     t_check U71 "cgroup-aware memory: an ancestor slice cap (24 GiB, 0.5 GiB headroom) wins over host MemTotal/MemAvailable and REFUSES; a malformed limit file is FAIL, never guessed" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
 fi
 if t_want U72; then setup u72; rich_setup
-    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMTOTAL_KB=$((4 * GK))
+    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMTOTAL_KB=$((4 * GK))   # host-limit: test-fixture simulated host sizes for a derivation test
     [ "$(pf_val min_mem_avail_kb)" = $((32 * GK)) ] && has_txt 'PREFLIGHT FAIL memory' && [ "$RC" -eq 6 ] && [ "$(pf_val heap_cap_mb)" = 2457 ]
     t_check U72 "CG_SAFE_TEST_MEMTOTAL_KB is scarcer-only: a 4 GiB override on a 64 GiB host never lowers the 32 GiB floor (still FAIL with 10 GiB available) and only lowers the heap cap" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
 fi
 if t_want U73; then setup u73; rich_setup
     printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((64 * GK)) > "$W/meminfo"
+    u73_size=$((40 * 1073741824)); u73_avail=$((8 * 1073741824))   # host-limit: test-fixture simulated volume size and free space
     OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 \
-        CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((8 * 1073741824)) \
+        CG_FAKE_DF_SIZE=$u73_size CG_FAKE_DF_AVAIL_V=$u73_avail \
         bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" --tripwire-min-gib 5 preflight 2>&1)"; RC=$?  # host-limit: test-fixture simulated host or tool input for a derivation test
     # host-limit: test-fixture simulated host or tool input for a derivation test
     r1=1; [ "$(pf_val min_free_bytes)" = $((7 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0

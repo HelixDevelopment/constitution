@@ -8,6 +8,17 @@
 # (mostly the multi-line jq/JSON fixtures of tests/jev and the embedded Python of tests/install/test_timeout_tty.sh),
 # and (3) fixture strings of the gate's own mutation test (old and new scanner were compared on the same tree: each added
 # row is pre-existing text the old instrument did not report). They are debt to remove, not accepted values.
+# Round-6 regeneration (review r6, 2026-12-15), written justification. Point (3) above is WITHDRAWN: those fixture strings
+# are lines this vehicle itself added, and no row for a line this vehicle added (diff against the merge-base with main)
+# remains. Each such literal is now annotated in the code (`host-limit: test-fixture|constant|derived <reason>`) or
+# written so that the source line is not a literal (fixture text assembled from quoted pieces). Rows ADDED: pre-existing
+# lines the stricter r6 classifier no longer credits as derived, because a derivation now counts only as a whole token
+# in a call shape (review r6 S-2/S-3: an environment prefix such as `FC_GUARD_NPROC=4`, the word nproc inside a longer
+# name or in plain text, or a bare RLIMIT_NPROC no longer derives). Rows REMOVED: lines this vehicle added, pre-existing
+# test lines that now carry a `host-limit: test-fixture <reason>` annotation, and lines whose number sits in a trailing
+# comment (comment text, review r6 S-5). Measured by comparing the round-5 and round-6 baselines written on the same
+# tree: 2332 keys / 2701 occurrences before, 2405 keys / 2802 occurrences after; +133 occurrences (120 of them in
+# scripts/fastcycle/tests/test_host_guard_red.sh) and -32. These rows too are debt to remove, not accepted values.
 plugins/pi-constitution/detect.test.mjs	timeout	const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })	1
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	timeout: 300000,	1
 plugins/pi-constitution/pi-constitution.ts	timeout	const result = await pi.exec("cat", [path], { timeout: 5_000 })	1
@@ -40,11 +51,8 @@ scripts/codegraph/codegraph_mcp_health.py	timeout	self.p.wait(timeout=10)	2
 scripts/codegraph/codegraph_mcp_probe.py	timeout	proc.wait(timeout=10)	1
 scripts/codegraph/codegraph_mcp_probe.py	timeout	proc.wait(timeout=5)	1
 scripts/codegraph/codegraph_safe.sh	disk	if [ "$TW_GIB" -lt 5 ] || [ "$TW_GIB" -gt 500 ]; then die 2 "--tripwire-min-gib must be in [5,500]"; fi	1
-scripts/codegraph/codegraph_safe.sh	mem-fraction	d=$(( t * 50 / 100 )); [ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"	1
-scripts/codegraph/codegraph_safe.sh	mem-fraction	h=$(( t * 25 / 100 / 1024 )); [ "$h" -ge 512 ] || h=512; [ "$h" -le "$HEAP_FLOOR_MAX_MB" ] || h="$HEAP_FLOOR_MAX_MB"	1
 scripts/codegraph/codegraph_safe.sh	memory	FLOOR_KB=$((10#$gib * 1048576)); FLOOR_SRC="$(san "$lf") $FLOOR_KEY"; FLOOR_KNOB=1	1
 scripts/codegraph/codegraph_safe.sh	memory	FLOOR_LOWER_KB=$((2 * HEAP_FLOOR_MB * 1024))	1
-scripts/codegraph/codegraph_safe.sh	memory	HEAP_FLOOR_MB="$h"; FLOOR_LOWER_KB=$((2 * h * 1024))	1
 scripts/codegraph/codegraph_safe.sh	sleep	PROJECT="" WAIT=0 POLL=10 WATCH_INT=60 STALL_MIN=10 TW_GIB=20 TW_INT=30 REAP=0	1
 scripts/codegraph/codegraph_safe.sh	sleep	sleep 0.1; i=$((i + 1))	2
 scripts/codegraph/codegraph_safe.sh	sleep	sleep 0.5	1
@@ -68,16 +76,8 @@ scripts/codegraph/tests/test_codegraph_mcp.sh	sleep	stopp "$HP"; sleep 0.3	1
 scripts/codegraph/tests/test_codegraph_mcp_preflight.sh	sleep	python3 -c 'import sqlite3,sys,time; c=sqlite3.connect(sys.argv[1]); c.execute("BEGIN IMMEDIATE"); time.sleep(120)' "$P/.codegraph/codegraph.db" & HP=$!; HELPERS="$HELPERS $HP"; sleep 1	2
 scripts/codegraph/tests/test_mcp_readonly.sh	sleep	sleep 0.25	1
 scripts/codegraph/tests/test_mcp_readonly.sh	timeout	( cd "$d" && CODEGRAPH_NO_UPDATE_CHECK=1 DO_NOT_TRACK=1 timeout 240 "$bin" "$cmd" > "$W/$cmd.$kind.out" 2>&1 ); echo $? > "$W/$cmd.$kind.rc"	1
-scripts/codegraph/tests/test_memfloor_mutate.py	disk	("H06", [('min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")"', 'min_free=$((60 * GIB))')], "U70", "disk floor reverts to the 60 GiB literal"),	1
-scripts/codegraph/tests/test_memfloor_mutate.py	mem-fraction	("H01", [('h=$(( t * 25 / 100 / 1024 ))', 'h=$(( t * 50 / 100 / 1024 ))')], "U67", "host-adaptive heap floor fraction 25% -> 50% (2026-12-09)"),	2
-scripts/codegraph/tests/test_memfloor_mutate.py	mem-fraction	("H02", [('d=$(( t * 50 / 100 ));', 'd=$(( t * 120 / 100 ));')], "U66,U67", "derived default floor fraction 50% -> 120% (above the host: never passable)"),	1
-scripts/codegraph/tests/test_memfloor_mutate.py	memory	("H05", [('[ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"', ':')], "U69", "upper clamp of the default floor removed (1 TiB host demands 512 GiB)"),	1
-scripts/codegraph/tests/test_memfloor_mutate.py	memory	("H06", [('min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")"', 'min_free=$((60 * GIB))')], "U70", "disk floor reverts to the 60 GiB literal"),	1
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("MF2", [('FLOOR_KB=$((10#$gib * 1048576));', 'FLOOR_KB=$((10#$gib * 1048576 / 2));')], "U49,U53", "limits-file GiB converted with the wrong factor"),	2
-scripts/codegraph/tests/test_memfloor_mutate.py	memory	("MF4", [('FLOOR_LOWER_KB=$((2 * h * 1024))', 'FLOOR_LOWER_KB=$((4 * 1048576))')], "U54", "lower bound back to 4 GiB (S3 heap invariant lost)"),	2
-scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R08", [('FLOOR_LOWER_KB=$((2 * h * 1024))', 'FLOOR_LOWER_KB=$((2 * 1048576))')], "U54", "lower bound 2 GiB"),	2
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R13", [('FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"', 'FLOOR_KB=$((10#$ekb * 10)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"')], "U50", "env value scaled x10"),	2
-scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R14", [('FLOOR_DEFAULT_MAX_KB=$((32 * 1048576))', 'FLOOR_DEFAULT_MAX_KB=$((16 * 1048576))')], "U47", "default floor upper clamp halved to 16 GiB"),	3
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R23", [('v="${v#"${v%%[!0]*}"}"; [ -n "$v" ] || v=0', ':'), ('FLOOR_KB=$((10#$gib * 1048576));', 'FLOOR_KB=$((gib * 1048576));')], "U53,U61", "octal parsing reintroduced (S1/S2)"),	1
 scripts/codegraph/tests/test_memfloor_mutate.py	memory	("R27", [('[ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }', 'FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB";')], "U50", "env == base value relabels the source as e	2
 scripts/codegraph/tests/test_patch_machinery.py	timeout	timeout=120,	1
@@ -91,11 +91,9 @@ scripts/codegraph/tests/test_tripwire.sh	sleep	sleep 0.3	1
 scripts/codegraph/tests/test_unit_safe.sh	disk	CG_SAFE_TEST_FREE_BYTES=1 run_safe --wait init; r1=$RC	1
 scripts/codegraph/tests/test_unit_safe.sh	disk	CG_SAFE_TEST_FREE_BYTES=1 run_safe status; r4=$RC	1
 scripts/codegraph/tests/test_unit_safe.sh	disk	OUT="$(CG_SAFE_TEST_FREE_BYTES=999999999999999999 bash "$SAFE" --project "$P" preflight 2>&1)"; RC=$?	1
-scripts/codegraph/tests/test_unit_safe.sh	memory	CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((8 * 1073741824)) \	2
 scripts/codegraph/tests/test_unit_safe.sh	memory	CG_SAFE_TEST_MEMAVAIL_KB=1 run_safe --wait init; r2=$RC	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((32 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"	1
-scripts/codegraph/tests/test_unit_safe.sh	memory	for g in 15 8 4 1 0; do # below 2 x heap floor (16 GiB): refused even when the host has plenty	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	if [ "$(id -u)" -ne 0 ]; then printf 'min_mem_avail_gib: 20\n' > "$W/unr.yaml"; chmod 000 "$W/unr.yaml"; chk unreadable "$W/unr.yaml" 'not readable'; chmod 600 "$W/unr.yaml"; fi	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	mkdir -p "$P/config/index"; printf 'min_mem_avail_gib: 20\n' > "$P/config/index/writer_limits.yaml"	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	nlf="$W/ok"$'\nPREFLIGHT PASS\nheap_mb=1\n\033[31m'; printf 'min_mem_avail_gib: 20\n' > "$nlf" # an EXISTING, VALID file whose NAME carries the injection (T-1): the source echo must be sanitised	1
@@ -105,11 +103,16 @@ scripts/codegraph/tests/test_unit_safe.sh	memory	printf '\tmin_mem_avail_gib: 20
 scripts/codegraph/tests/test_unit_safe.sh	memory	printf 'limits:\n min_mem_avail_gib: 20\n' > "$W/nest.yaml"; chk nested "$W/nest.yaml" 'top-level'	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	printf 'limits:\n\tmin_mem_avail_gib: 20\n' > "$W/tabn.yaml"; chk tab-nested "$W/tabn.yaml" 'top-level'	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	printf 'min_mem_avail_gib: 20 # consumer\r\nother: 1\r\n' > "$W/crlf.yaml"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/crlf.yaml"	1
+scripts/codegraph/tests/test_unit_safe.sh	memory	rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((20 * GK)) # env == file value: source stays the FILE	1
+scripts/codegraph/tests/test_unit_safe.sh	memory	rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))	1
+scripts/codegraph/tests/test_unit_safe.sh	memory	rich_pf $((24 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))	1
+scripts/codegraph/tests/test_unit_safe.sh	memory	rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((32 * GK)) # env == default: accepted, source stays `default` (not relabelled env)	1
+scripts/codegraph/tests/test_unit_safe.sh	memory	rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=033554432 # env leading zero: decimal 33554432 == default -> accepted	1
+scripts/codegraph/tests/test_unit_safe.sh	memory	rich_pf $((39 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=$((40 * GK)) # no file: env raises the 32 GiB default	1
+scripts/codegraph/tests/test_unit_safe.sh	memory	rich_pf $((64 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=08388608 # decimal 8388608 < default: refused as lowering, no octal arithmetic error	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	t_check U45 "heap_mb floors at 8192 MiB when half-of-available would go lower (never below stock-plus-headroom)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	t_check U47 "no knob: output is the pre-knob output (floor 32 GiB, exact FAIL line, NO source line, NO floor suffix, exit 6)" $? "rc=$RC n=$n out=$(printf '%s' "$OUT" | grep -E 'mem|floor' | tr '\n' ' ')"	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	t_check U50 "env RAISES the floor (24 GiB over a 20 GiB file; 40 GiB over the default); env == base accepted and the source line is NOT relabelled env" $((r1 + r2 + r3 + r4 + r5)) "r=$r1$r2$r3$r4$r5 out=$(printf '%s' "$OUT" | tr '\n' ' ' | 	1
-scripts/codegraph/tests/test_unit_safe.sh	memory	t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"	1
-scripts/codegraph/tests/test_unit_safe.sh	memory	t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"	2
 scripts/codegraph/tests/test_unit_safe.sh	memory	{ printf 'min_mem_avail_gib: 20\n'; head -c 65513 /dev/zero | tr "\0" "x"; printf "\n"; } > "$W/b65536.yaml"	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	{ printf 'min_mem_avail_gib: 20\n'; head -c 65514 /dev/zero | tr "\0" "x"; printf "\n"; } > "$W/b65537.yaml"	1
 scripts/codegraph/tests/test_unit_safe.sh	memory	{ printf 'min_mem_avail_gib: 20\n'; head -c 70000 /dev/zero | tr '\0' 'x'; printf '\n'; } > "$W/big.yaml"; chk oversize "$W/big.yaml" '64 KiB'	1
@@ -118,7 +121,6 @@ scripts/codegraph/tests/test_unit_safe.sh	sleep	STUB_SLEEP_MS=60000 node "$W/stu
 scripts/codegraph/tests/test_unit_safe.sh	sleep	bash -c 'sleep 300; :' /x/lib/dist/bin/codegraph.js & car=$!; SPAWNED="$SPAWNED $car"; sleep 0.2	2
 scripts/codegraph/tests/test_unit_safe.sh	sleep	export STUB_SLEEP_MS=1500	1
 scripts/codegraph/tests/test_unit_safe.sh	sleep	flock -n "$P/.codegraph/.helix_index.flock" sleep 30 & fl=$!	1
-scripts/codegraph/tests/test_unit_safe.sh	sleep	i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done	1
 scripts/codegraph/tests/test_unit_safe.sh	sleep	if t_want U16; then setup u16; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000	1
 scripts/codegraph/tests/test_unit_safe.sh	sleep	if t_want U17; then setup u17; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000	1
 scripts/codegraph/tests/test_unit_safe.sh	sleep	if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000	1
@@ -164,6 +166,8 @@ scripts/custody/guards/con104_balance_autoselect_mock_override_live.sh	timeout	M
 scripts/custody/guards/con118_persistent_launch_user_bus_live.sh	timeout	OUT="$(timeout 300 env -i HOME="$FAKE_HOME" PATH=/usr/bin:/bin "$@" \	1
 scripts/custody/guards/con122_skill_session_liveness_live.sh	sleep	sleep 0.1	1
 scripts/custody/guards/con128_supervisor_watch_orphan_live.sh	timeout	timeout 60 "$ARTIFACT" watch --once 2>&1)"; ctl_rc=$?	1
+scripts/custody/guards/con147_dash_nproc_live.sh	memory	FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 \	2
+scripts/custody/guards/con147_dash_nproc_live.sh	threads	FC_GUARD_NPROC=64 FC_GUARD_THREADS=0 \	1
 scripts/custody/guards/con212_unit_safe_u59_long_tmpdir_live.sh	timeout	( cd "${TREE}" && TMPDIR="$1" ONLY=U59 timeout 900 bash tests/test_unit_safe.sh ) >"$out" 2>&1	1
 scripts/custody/guards/con411_manifest_rows_live.sh	timeout	( cd "$REPO" && timeout 300 bash "${REPO}/${want}" ) >"${STATION}/run.out" 2>&1	1
 scripts/custody/guards/con425_replace_ref_hides_secret_live.sh	timeout	timeout 300 env SCRATCH="${STATION}/scratch-${name}" \	1
@@ -651,14 +655,100 @@ scripts/fastcycle/tests/test_host_guard_red.sh	mem-fraction	B1=$((MT * 60 / 100 
 scripts/fastcycle/tests/test_host_guard_red.sh	mem-fraction	EXPM=$((MT * 60 / 100))	1
 scripts/fastcycle/tests/test_host_guard_red.sh	mem-fraction	LITN=$((MT * 60 / 100 - (MT - LITAV))); [ "$LITAV" -gt "$MT" ] && LITN=0; [ "$LITN" -lt 1 ] && LITN=1	1
 scripts/fastcycle/tests/test_host_guard_red.sh	mem-fraction	if [ "$EXPM" -le 67108864 ] && [ "$EXPM" -ge $((67108864 * 99 / 100)) ] || [ "$MT" = 67108864 ]; then	1
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	RAW_OUT=$(env FC_GUARD_NPROC="$BIG" FC_GUARD_THREADS=0 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 prlimit --nproc="$LOWA": timeout "$RAW_TIMEOUT_S" sh "$GUARD" "$BIG" 2>/dev/null); RAW_RC=$?	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=10 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_NPROC=64 -- 16	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=10 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_NPROC=64 -- 9 --kind jobs --threads-per-job 8	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=unlimited FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=1000 -- 1 --per-job-mem-kb 601	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB= FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 100	1
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=0 FC_GUARD_MEM_AVAIL_KB=0 -- 8 --per-job-mem-kb 5; chk "R5 mtot=0 => unreadable_memory" 0 1 unreadable_memory	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1 FC_GUARD_MEM_AVAIL_KB=1 -- 8 --per-job-mem-kb 5; chk "R5/B3 mtot=mav=1 valid but budget 0: already exhausted" 0 0 memory_ceiling_exhausted	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 5000; chk "R5 budget<per-job floors to exactly 1" 0 1 memory_ceiling	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=2000 -- 8 --per-job-mem-kb 5; cke0 "R5 avail>total: no stderr noise"	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=5000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --per-job-mem-kb 100	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=abc -- 8 --per-job-mem-kb 5; chk "R5 garbled MemAvail => unreadable_memory" 0 1 unreadable_memory; cke0 "R5 garbled Mem	1
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 -- 10 --kind agents	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 5; cke0 "R5 garbled MemTotal: no stderr noise"	1
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=1000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --per-job-mem-kb 100	1
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=garbage FC_GUARD_MEM_TOTAL_KB=1 FC_GUARD_MEM_AVAIL_KB=1 -- 5	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=garbage FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=unlimited FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x PATH="$HD/shim_awkfail:$PATH" FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 5	1
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	rawrun x PATH="$HD/shim_awkfail:$PATH" FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 -- 8 --per-job-mem-kb 5	1
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	run 1 thread_headroom "thread headroom 96 / 64 per job serialises" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=4096 FC_GUARD_THREADS=4000 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --kind jobs --thre	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	run 2 memory_ceiling "60% ceiling: budget 23488102kB / 8388608 per job" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=50331648 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --kind jobs 	2
+scripts/fastcycle/tests/test_host_guard_red.sh	memory	run 4 agent_cap "agent cap 6 minus 2 active" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=2 -- 10 --kind agents	2
 scripts/fastcycle/tests/test_host_guard_red.sh	sleep	w=0; while kill -0 "$CP" 2>/dev/null && [ $w -lt 30 ]; do sleep 0.1; w=$((w+1)); done	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	PSARGS=$(mktemp); rawrun x PATH="$HD/shim_psargs:$PATH" FC_PS_ARGS_FILE="$PSARGS" $MEMOK FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	RAW_OUT=$(env BASH_ENV="$HD/be_ulimit_leak.sh" FC_GUARD_PROC_LIMITS=/nonexistent/limits $MEMOK FC_GUARD_NPROC=4 FC_GUARD_THREADS=10 timeout "$RAW_TIMEOUT_S" bash "$GUARD" 2 2>"$ERRF"); RAW_RC=$?	1
 scripts/fastcycle/tests/test_host_guard_red.sh	threads	[ -n "$S" ] || S=$(ulimit -u 2>/dev/null)	1
 scripts/fastcycle/tests/test_host_guard_red.sh	threads	chk "T-REMED/B3 ulimit=100 threads=500 (zero headroom), request 1 => refuses entirely" 0 0 thread_headroom_exhausted	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC= FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=+5 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8; chk "R5 signed nproc +5 unreadable_nproc" 0 1 unreadable_nproc	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=0 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8; chk "R5 nproc=0 unreadable_nproc" 0 1 unreadable_nproc	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=1 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8; chk "R5 nproc=1 is valid (clamp nproc)" 0 1 nproc	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U= FC_GUARD_THREADS=100 -- 8	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=Unlimited FC_GUARD_THREADS=100 -- 8; chk "R5 'Unlimited' (case) is garbled" 0 1 unreadable_ulimit	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=999 FC_GUARD_ULIMIT_U=0100 FC_GUARD_THREADS=10 -- 999; chk "R5 ulimit 0100 is decimal 100 (=>90)" 0 90 thread_headroom	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=9999 FC_GUARD_ULIMIT_U=1000 FC_GUARD_THREADS=0100 -- 9999; chk "R5 threads 0100 is decimal (=>900)" 0 900 thread_headroom	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=zz FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_NPROC=zz FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=99999 -- 8	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_PROC_LIMITS="$LIMD/lbad" FC_GUARD_NPROC=64 FC_GUARD_THREADS=0 -- 8	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x $MEMOK FC_GUARD_PROC_LIMITS="$LIMD/lunl" FC_GUARD_NPROC=64 FC_GUARD_THREADS=100 -- 8	2
 scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_ACTIVE_AGENTS=40 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 $MEMOK -- 1 --kind agents	1
 scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_ACTIVE_AGENTS=5 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 $MEMOK -- 8 --kind agents	1
 scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_ACTIVE_AGENTS=6 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 $MEMOK -- 1 --kind agents	1
 scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_ACTIVE_AGENTS=9 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 $MEMOK -- 10 --kind agents	1
-scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=50 FC_GUARD_THREADS=100 -- 8; chk "R5/B3 ulimit(50)<threads(100): raw headroom -50 already exhausted" 0 0 thread_headroom_exhausted	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_ACTIVE_AGENTS=9 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_AVAIL_KB=zz -- 10 --kind agents	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=10 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_NPROC=64 -- 16	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=10 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_NPROC=64 -- 9 --kind jobs --threads-per-job 8	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=10 FC_GUARD_THREADS=20 FC_GUARD_ACTIVE_AGENTS=9 -- 10 --kind agents	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 FC_GUARD_THREADS=100 -- 1	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 FC_GUARD_THREADS=100 -- 8; chk "R5/B3 ulimit==threads: raw headroom 0 already exhausted" 0 0 thread_headroom_exhausted	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_ACTIVE_AGENTS=08 -- 10 --kind agents; chk "R5/B3 active 08 is decimal 8 (=> cap already exhausted)" 0 0 agent_cap_exhausted	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=50 FC_GUARD_THREADS=100 -- 8; chk "R5/B3 ulimit(50)<threads(100): raw headroom -50 already exhausted" 0 0 thread_headroom_exhausted	3
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=unlimited FC_GUARD_ACTIVE_AGENTS=6 -- 1 --kind agents	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=unlimited FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=1000 -- 1 --per-job-mem-kb 601	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=10 FC_GUARD_THREADS=20 FC_GUARD_MEM_TOTAL_KB=abc -- 5	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB= FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 100	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=0 FC_GUARD_MEM_AVAIL_KB=0 -- 8 --per-job-mem-kb 5; chk "R5 mtot=0 => unreadable_memory" 0 1 unreadable_memory	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1 FC_GUARD_MEM_AVAIL_KB=1 -- 8 --per-job-mem-kb 5; chk "R5/B3 mtot=mav=1 valid but budget 0: already exhausted" 0 0 memory_ceiling_exhausted	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 5000; chk "R5 budget<per-job floors to exactly 1" 0 1 memory_ceiling	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=2000 -- 8 --per-job-mem-kb 5; cke0 "R5 avail>total: no stderr noise"	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=5000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --per-job-mem-kb 100	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=abc -- 8 --per-job-mem-kb 5; chk "R5 garbled MemAvail => unreadable_memory" 0 1 unreadable_memory; cke0 "R5 garbled Mem	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 -- 10 --kind agents	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 5; cke0 "R5 garbled MemTotal: no stderr noise"	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=1000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --per-job-mem-kb 100	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=abc -- 4	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=abc -- 8 --kind agents --per-job-mem-kb 100	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=abc -- 8 --per-job-mem-kb 100	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=garbage FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=unlimited FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=x FC_GUARD_ULIMIT_U=10 FC_GUARD_THREADS=20 -- 5	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_NPROC=zz FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8; cke0 "R5 garbled nproc: no stderr noise"	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_ULIMIT_U=100 FC_GUARD_THREADS=500 FC_GUARD_NPROC=64 $MEMOK -- 1	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x FC_GUARD_ULIMIT_U=101 FC_GUARD_THREADS=100 FC_GUARD_NPROC=64 $MEMOK -- 8	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$HD/shim_awkfail:$PATH" FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8 --per-job-mem-kb 5	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$HD/shim_awkfail:$PATH" FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 5	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$HD/shim_awkfail:$PATH" FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 -- 8 --per-job-mem-kb 5	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$HD/shim_ps90:$PATH" $MEMOK FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$HD/shim_psargs:$SH:$PATH" FC_PS_ARGS_FILE="$PSARGS" FC_ID_U=1111 FC_ID_RU=2222 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_RU= FC_ID_U=1000 FC_PS_WANT_UID=1000 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_RU=1000 FC_ID_U= FC_PS_WANT_UID=1000 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_RU=1000 FC_ID_U=abc FC_PS_WANT_UID=1000 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_RU=1000_0 FC_ID_U=1000 FC_PS_WANT_UID=1000 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_RU=1000_0 FC_ID_U=1000 FC_PS_WANT_UID=1000_0 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_RU_FAIL=1 FC_ID_U=1000 FC_PS_WANT_UID=1000 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_U=1111 FC_ID_RU=2222 FC_PS_WANT_UID=1111 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x PATH="$SH:$PATH" $MEMOK FC_ID_U=1111 FC_ID_RU=2222 FC_PS_WANT_UID=2222 FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x USER= PATH="$HD/shim_ps90:$PATH" $MEMOK FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x USER=nosuchuser_zz PATH="$HD/shim_ps90:$PATH" $MEMOK FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	rawrun x USER=root PATH="$HD/shim_ps90:$PATH" $MEMOK FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50	1
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	run 1 thread_headroom "thread headroom 96 / 64 per job serialises" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=4096 FC_GUARD_THREADS=4000 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --kind jobs --thre	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	run 16 nproc "nproc=16 caps request 100" FC_GUARD_NPROC=16 $AMPLE -- 100 --kind jobs; b=$LAST_N	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	run 2 memory_ceiling "60% ceiling: budget 23488102kB / 8388608 per job" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=50331648 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --kind jobs 	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	run 4 agent_cap "agent cap 6 minus 2 active" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=2 -- 10 --kind agents	2
+scripts/fastcycle/tests/test_host_guard_red.sh	threads	run 6 agent_cap "agent cap 6 with none active" FC_GUARD_NPROC=64 $AMPLE -- 10 --kind agents	1
 scripts/fastcycle/tests/test_host_guard_red.sh	timeout	RAW_TIMEOUT_S=5	1
 scripts/fastcycle/tests/test_host_limits_red.sh	parallelism	bad "host_safe_aosp_jobs: expected an explicit ceiling of 1 to be honored (returned 1), got rc=$jrc j=$j stderr=$(cat "$WORK/jobcap_direct.log")"	1
 scripts/fastcycle/tests/test_host_limits_red.sh	parallelism	ok "host_safe_aosp_jobs: an explicit ceiling (1) BELOW natural capacity IS honored (returned exactly 1, requested N is not ignored)"	1
@@ -873,9 +963,6 @@ scripts/gates/cm_doc_color_grouping_discipline_mutation_test.sh	timeout	timeout 
 scripts/gates/cm_extracted_tool_documented_and_tested_mutation_test.sh	timeout	timeout 120 bash "$gate" "$@" >"${scratch}/out" 2>&1	1
 scripts/gates/cm_fixed_summary_sync.sh	sleep	printf 'needle\n' > "$D/m1"; sleep 1; printf 'needle newer\n' > "$D/m2"	1
 scripts/gates/cm_gitlink_on_remote.sh	timeout	tips="$(timeout 40 git ls-remote --heads --tags "$url" 2>/dev/null | awk '{print $1}' | sort -u)"	1
-scripts/gates/cm_host_limits_derived_mutation_test.sh	sleep	sleep 5 # host-limit: constant"	1
-scripts/gates/cm_host_limits_derived_mutation_test.sh	timeout	# a comment that mentions timeout 30 is a carrier, not a literal	1
-scripts/gates/cm_host_limits_derived_mutation_test.sh	timeout	ctl='# host-limit-control-needle: timeout 7 (corpus walk control)'	1
 scripts/gates/cm_installer_no_push_no_force.sh	timeout	'"git" status\n', 'command git status\n', 'timeout 5 git status\n', 'env A=1 git status\n',	1
 scripts/gates/cm_installer_no_push_no_force.sh	timeout	'HI_GX_TIMEOUT=60 hi_gx -c protocol.file.allow=always ls-remote -- "$u"\n',	1
 scripts/gates/cm_installer_no_push_no_force.sh	timeout	'HI_GX_TIMEOUT=9 hi_gx clone --quiet --filter=blob:none --no-checkout -- "$u" "$d"\n',	1
@@ -958,8 +1045,6 @@ scripts/hooks/test_label_sync_hooks.sh	sleep	sleep 0.3	1
 scripts/hooks/test_label_sync_hooks.sh	sleep	sleep 1.2	1
 scripts/hooks/test_label_sync_hooks.sh	sleep	sleep 2.2	1
 scripts/hooks/test_label_sync_hooks.sh	timeout	jq -n --arg c "$OLDCMD" '{hooks:{UserPromptSubmit:[{hooks:[{type:"command",command:$c,timeout:30,async:true}]}]}}' >"$I8/.claude/settings.json"	1
-scripts/host_limits/scan_host_literals.py	parallelism	(`JOBS=$( { nproc || echo 4; } )` stays derived); the earlier statements are those of that list and of every	1
-scripts/host_limits/scan_host_literals.py	timeout	timeout 9999 make )` is a literal), and also the one where the match starts when that is an ENCLOSING list	1
 scripts/install.sh	timeout	if ! [ -f "${BASH_SOURCE[0]:-}" ] && [ -p /dev/stdin ] && command -v timeout >/dev/null 2>&1; then timeout 2 cat >/dev/null 2>&1 || true; fi	1
 scripts/install_action_prefix.sh	timeout	HOOK_TIMEOUT_SECONDS=10	1
 scripts/install_constitution.sh	memory	if [ -n "$avail" ] && [ "$avail" -lt 1048576 ]; then hi_err "less than 1 GiB free on the project filesystem"; exit 3; fi	1
@@ -1012,7 +1097,6 @@ scripts/jev/jev-calibrate-schedule.sh	load-psi	awk '$1=="some"{for(i=2;i<=NF;i++
 scripts/jev/jev-calibrate-schedule.sh	load-psi	if [ -n "$cpu" ] && over "$cpu" "${JEV_CALIBRATE_MAX_CPU_PSI:-10}"; then echo "cpu-psi-avg10=$cpu"; return 0; fi	1
 scripts/jev/jev-calibrate-schedule.sh	load-psi	if [ -n "$mem" ] && over "$mem" "${JEV_CALIBRATE_MAX_MEM_PSI:-5}"; then echo "mem-psi-avg10=$mem"; return 0; fi	1
 scripts/jev/jev-calibrate-schedule.sh	load-psi	load="$(awk '{print $1}' "${JEV_LOADAVG_FILE:-/proc/loadavg}" 2>/dev/null || true)"	1
-scripts/jev/jev-calibrate-schedule.sh	load-psi	psi_avg10() { # psi_avg10 <file> -> the 'some' avg10 number, or empty when unreadable	1
 scripts/jev/lib_decide.sh	timeout	(trap '' TTIN TTOU; LLMCTL_VALIDATE_STRICT=1 timeout 60 $rv "$p" >/dev/null 2>&1) \	1
 scripts/label-sync/adapters/_edit_config.py	timeout	lines += ["[[hooks]]", f"event = {tq(ev)}", f"command = {tq(cmd)}", "timeout = 10", ""]	1
 scripts/label-sync/adapters/generic/label-agent-run.sh	sleep	while [ "$ready" != 1 ] && kill -0 "$child" 2>/dev/null; do sleep 0.01 || :; done	1
@@ -1430,7 +1514,6 @@ scripts/translation/review_translation.py	sleep	time.sleep(8 * (attempt + 1))	1
 scripts/translation/review_translation.py	timeout	resp = json.load(urllib.request.urlopen(req, timeout=120))	1
 scripts/translation/translate-pipeline.sh	retry	MAX_RETRIES=3	1
 scripts/translation/translate-pipeline.sh	retry	attempt=1	1
-scripts/translation/translate-pipeline.sh	retry	sleep $(( attempt * 5 )) # linear backoff: 5s,10s,15s	1
 scripts/update.sh	sleep	( sleep "$sec"; kill -TERM "$cp"; sleep 3; kill -KILL "$cp" ) >/dev/null 2>&1 9>&- & wp=$!	1
 scripts/update.sh	timeout	local -a se=(); if ssh_default "$d"; then se=(GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10'); fi	1
 scripts/update_constitution.sh	sleep	while [ ! -e "$HELIX_INSTALLER_TEST_RESUME" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n + 1)); done	1
@@ -1692,6 +1775,7 @@ tests/jev/test_jev_calibrate_schedule.sh	load-psi	assert_contains "$T/o" "load1=
 tests/jev/test_jev_calibrate_schedule.sh	load-psi	assert_contains "$T/o" "mem-psi-avg10=9.00" "T5 busy memory PSI skips"	1
 tests/jev/test_jev_calibrate_schedule.sh	load-psi	export JEV_LOADAVG_FILE="$T/load_quiet"	1
 tests/jev/test_jev_calibrate_schedule.sh	load-psi	export JEV_PSI_CPU_FILE="$T/psi_quiet"; printf 'some avg10=9.00 avg60=0 avg300=0 total=0\n' > "$T/psi_mem_busy"; export JEV_PSI_MEM_FILE="$T/psi_mem_busy"	1
+tests/jev/test_jev_calibrate_schedule.sh	load-psi	export JEV_PSI_MEM_FILE="$T/psi_quiet" JEV_LOADAVG_FILE="$T/load_quiet" JEV_NPROC=8	1
 tests/jev/test_jev_calibrate_schedule.sh	load-psi	export JEV_PSI_MEM_FILE="$T/psi_quiet"; echo "30.0 1 1 1/1 1" > "$T/load_busy"; export JEV_LOADAVG_FILE="$T/load_busy"	1
 tests/jev/test_jev_calibrate_schedule.sh	load-psi	printf 'some avg10=0.00 avg60=0 avg300=0 total=0\n' > "$T/psi_quiet"	1
 tests/jev/test_jev_calibrate_schedule.sh	load-psi	printf 'some avg10=42.00 avg60=1 avg300=1 total=1\nfull avg10=0 avg60=0 avg300=0 total=0\n' > "$T/psi_cpu_busy"	2
@@ -1952,7 +2036,6 @@ tests/jev/test_s4_round9.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:12369
 tests/jev/test_s4_round9.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
 tests/jev/test_s4_round9.sh	timeout	( export JEV_PLACE_PROFILES=decide-a PLACE_START_RC=1; exec timeout 120 "$PLACE" acquire sA --pid $$ > /dev/null 2> "$T/e107" ) || true	1
 tests/jev/test_s4_round9.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
-tests/jev/test_s4_round9.sh	timeout	MT=338 # MARK_TTL with the defaults: 300 + 2 + 3 x 2 + 30 (JEV_LOCK_TIMEOUT=2 in fresh)	1
 tests/jev/test_s4_round9.sh	timeout	TTL43() { export JEV_LLMCTL_START_TIMEOUT=10 JEV_RECORD_RETRIES=1 JEV_LOCK_TIMEOUT=1; } # MARK_TTL = 10 + 2 + 1 + 30 = 43	2
 tests/jev/test_s4_round9.sh	timeout	exec timeout 120 "$PLACE" acquire sA --pid $$ > /dev/null 2> "$T/e106" ); rc=$?	1
 tests/jev/test_s4_round9.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"	1
@@ -2200,7 +2283,6 @@ tests/release/test_tag_and_release.sh	sleep	[ "$(npq "$D/p43.json" 'sum(1 for s 
 tests/release/test_tag_and_release.sh	sleep	for a in "$@"; do case "$a" in fetch|ls-remote|push) trap "" TERM; while :; do sleep 1; done ;; esac; done	1
 tests/release/test_tag_and_release.sh	sleep	printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { : >"${READY:-/dev/null}"; exec sleep 30; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"	1
 tests/release/test_tag_and_release.sh	sleep	printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: '"'"'https://u:ZZSIGSECRET@h.invalid/r'"'"'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 128; }; done\nexec 	1
-tests/release/test_tag_and_release.sh	sleep	printf '#!/bin/sh\nsleep 1.43; (unset%s; exec git -C "$1" remote set-url r1 "http://127.0.0.1:$PROBE_PORT/%s.git") && cd "$1" && exec bash "$2" --tag "$3" --sha "$4" --remotes "r1 r2" --no-badge-check --dry-run\n' "$N43" "$MK43" >"$D/run43.	1
 tests/release/test_tag_and_release.sh	sleep	time.sleep(0.1)	1
 tests/release/test_tag_and_release.sh	sleep	waitf() { local i=0; while [ ! -e "$1" ] && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); done; }	1
 tests/release/test_tag_and_release.sh	timeout	(cd "$D/w" && RELEASE_NET_TIMEOUT=2 PATH="$H49:$PATH" timeout -k 5 45 bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run) >"$D/o49" 2>&1 </dev/null; RC=$?	2
@@ -2213,6 +2295,8 @@ tests/release/test_tag_and_release.sh	timeout	git -C "$D/w" remote set-url r1 "$
 tests/release/test_tag_and_release.sh	timeout	mk gl15; echo 'GLAPI_MODE=hang' >>"$W/.stubenv"; t0=$SECONDS; RELEASE_NET_TIMEOUT=3 run --prerelease --release gitlab:r1:grp/one	1
 tests/release/test_tag_and_release.sh	timeout	print(p.wait(timeout=60))	1
 tests/scaling/test_parallel_scaling.sh	load-psi	LOAD1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0)	1
+tests/scaling/test_parallel_scaling.sh	load-psi	echo "-- EVIDENCE ($T_NAME): measured curve (median of $REPS reps; host load: start $LOAD1, now $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo n/a), nproc $NPROC)"	1
+tests/scaling/test_parallel_scaling.sh	load-psi	skip "reason=host_saturated:loadavg1=$LOAD1 > 2*nproc=$((2 * NPROC)) -- wall-clock would measure the scheduler, not this test's parallelism" hardware_not_present	1
 tests/scaling/test_parallel_scaling_mutations.sh	timeout	PATH="$bindir:$PATH" timeout 900 bash "$SUBJECT" >"$log" 2>&1	1
 tests/scaling/test_parallel_scaling_mutations.sh	timeout	timeout 900 bash "$SUBJECT" >"$log" 2>&1	1
 tests/security/test_ddos_resilience.sh	load-psi	printf ' host load at end : %s\n' "$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null || echo n/a)"	1

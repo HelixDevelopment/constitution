@@ -48,7 +48,7 @@
 #                            lockfix1/datafrag1 only by name) — one source of truth,
 #                            see below. fkidx1 must be in the set (the receipt gate
 #                            requires it, else exit 5)
-#     --wait                 block until a detached bulk run finishes (poll)
+#     --wait                 block until a detached bulk run finishes and its supervisor has exited (poll)
 #     --poll-s N             --wait poll period, seconds (default 10)
 #     --watch-interval N     index_watch.py sample period, seconds (default 60)
 #     --stall-min M          minutes without progress that count as a STALL (default 10)
@@ -354,9 +354,9 @@ FLOOR_LOWER_KB=$((2 * HEAP_FLOOR_MB * 1024))
 derive_mem_limits() {   # derive_mem_limits <MemTotal-kB>
     local t="$1" h d
     case "$t" in ''|*[!0-9]*) return 1 ;; esac
-    h=$(( t * 25 / 100 / 1024 )); [ "$h" -ge 512 ] || h=512; [ "$h" -le "$HEAP_FLOOR_MAX_MB" ] || h="$HEAP_FLOOR_MAX_MB"
-    HEAP_FLOOR_MB="$h"; FLOOR_LOWER_KB=$((2 * h * 1024))
-    d=$(( t * 50 / 100 )); [ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"
+    h=$(( t * 25 / 100 / 1024 )); [ "$h" -ge 512 ] || h=512; [ "$h" -le "$HEAP_FLOOR_MAX_MB" ] || h="$HEAP_FLOOR_MAX_MB"  # host-limit: derived 25% of the MemTotal argument t; 512 MiB is the lower clamp
+    HEAP_FLOOR_MB="$h"; FLOOR_LOWER_KB=$((2 * h * 1024))   # host-limit: derived twice the derived heap floor h
+    d=$(( t * 50 / 100 )); [ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"   # host-limit: derived 50% of the MemTotal argument t
     [ "$d" -ge "$FLOOR_LOWER_KB" ] || d="$FLOOR_LOWER_KB"
     FLOOR_DEFAULT_KB="$d"
 }
@@ -789,6 +789,16 @@ while [ ! -f "$RES" ]; do
     fi
     sleep "$POLL"
 done
+# The supervisor writes the result file and only THEN exits; until it exits it still holds the wrapper flock it
+# inherited (fd 9). Return only once it has exited (bounded, 30 s), so a writer started right after --wait returns never
+# finds the flock held (review r6: U38's back-to-back writers failed with exit 3 on a busy host, test U82).
+sv="$(sed -n 's/^supervisor=//p' "$RUNS/run_$ID.pids" | head -n 1)"; [ -n "$sv" ] || sv="$SVPID"
+i=0
+while [ "$i" -lt 300 ]; do
+    st="$(pstate "$sv")"; { [ "$st" = "-" ] || [ "$st" = "Z" ]; } && break
+    sleep 0.1; i=$((i + 1))   # host-limit: constant poll step of the bounded 30 s supervisor-exit wait
+done
+[ "$i" -lt 300 ] || say "WARN: supervisor $sv still alive 30 s after its result file; the flock may still be held"
 code="$(sed -n '1s/^EXIT=//p' "$RES")"
 sed -n '2,200p' "$RES"
 case "$code" in ''|*[!0-9]*) die 1 "unreadable result file $RES" ;; esac

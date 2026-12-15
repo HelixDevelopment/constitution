@@ -11,20 +11,35 @@ Purpose
   Submodules (separate repositories) are NOT scanned; they are reported as out of scope.
 
 Classification per hit (heuristic, then reviewable):
-  derived   - the line itself measures capacity (nproc, MemTotal, MemAvailable,
-              os.cpu_count, RLIMIT_NPROC, df/statvfs, host_capacity helper, ...)
+  derived   - the STATEMENT that holds the literal calls or reads a capacity source, recognised only as a whole
+              token in a call shape (DERIVED_ALTS, 18 case-sensitive alternatives: the commands nproc / getconf /
+              `ulimit -u` (a read, without a number) / df in command position; the calls cpu_count( ),
+              sched_getaffinity( ), sysconf( ), getrlimit( ), statvfs( ) / disk_usage( ), getloadavg( ), psutil.*,
+              runtime.NumCPU( ) / os.cpus( ) / os.totalmem( ) / os.freemem( ) / os.availableParallelism( ); the paths
+              /proc/meminfo, /proc/self/limits, /proc/pressure/*, cgroup cpu.max / memory.max; the host_capacity.sh
+              helpers; a capacity variable such as $nproc or $mem_avail_kb), or uses a variable an earlier statement
+              of the same line assigned from one. A bare RLIMIT_NPROC, setrlimit( ), `ulimit -u N` (a number) or a longer
+              word that contains a token (nproc_cache, memory.max_usage) is NOT a derivation.
   override  - the literal is a default behind an override (${VAR:-N},
               os.environ.get(.., N), getenv, argparse default)
   annotated - a real COMMENT on the line (or a pure-comment line directly above) carries
-              `host-limit: <class> <reason>`, class in {derived, override, constant,
-              test-fixture}, reason of at least two words
+              `host-limit: <class> <reason>`, class in the CLOSED, case-sensitive set {derived, override,
+              constant, test-fixture} (the class word must end there: `Constant` or `test-fixture-ish` do not
+              count), reason of at least two words; a blank line or a code line between the comment and the
+              literal breaks the link
   literal   - none of the above (candidate defect)
   The derivation and override tests read only the CODE part of the line (quote-aware comment
   split; string literals blanked for the derivation test), and an override counts only when the
   matched literal sits INSIDE the override expression (${VAR:-N}, getenv(.., N), default=N, ...):
   a token in a trailing comment or an unrelated ${x:-} elsewhere never classifies a literal.
   Comments: `#` (shell: at line start or after whitespace), `//`, and lines inside /* */ blocks
-  (C-like languages only); Python docstring lines. A leading `*` outside a block is CODE.
+  (C-like languages only); Python docstring lines. A leading `*` outside a block is CODE. A literal that
+  sits in the trailing comment of a code line is reported as `comment` (code_or_comment column), never as code.
+  Language: .py is Python, .js .mjs .ts .go are C-like, .sh .bash are shell; an extension-less file
+  is classified by its shebang (python / node / sh, bash, dash, zsh, ksh); anything else is read
+  shell-like without carrying quote state across lines.
+  Overrides are `${VAR:-N}` / `${VAR-N}` / `${VAR:=N}` / `${VAR=N}` with the literal inside; `${VAR:+N}`
+  substitutes N only when VAR is SET, so it is not an override.
 
 Usage
   scan_host_literals.py [--root DIR] [--tsv OUT] [--summary] [--write-baseline OUT]
@@ -45,9 +60,12 @@ Exit codes: 0 PASS / table written, 1 FAIL, 2 BLIND (also: any unexpected scanne
 Honest boundary: the scanner sees inline literal SHAPES. A literal moved into a variable
 (`PB=30; timeout "$PB"`) is not seen at its use; the assignment is seen only if its own shape
 matches a kind. A shrinking baseline is therefore not by itself evidence of derivation. Every match on a line is
-reported; `derived` is decided per statement of a statement list (top level, $( ), backticks, ( ), <( )). In shell
-files the open-frame stack (quotes and substitutions) carries across lines, but statements and derivation credit stay
-within one line (docs/scripts/cm_host_limits_derived.md lists the known false negatives).
+reported; `derived` is decided per statement of a statement list (top level, $( ), backticks, ( ), <( )), never per
+line. In shell files the open-frame stack (quotes and substitutions) carries across lines, but statements and
+derivation credit stay within one line; heredoc bodies (<<EOF, <<-EOF with tab-indented terminator, <<'EOF', <<\\EOF)
+never open or close a frame, and a `host-limit:` comment line inside a heredoc body still annotates the next body
+line (the body is read as the generated script it usually is). docs/scripts/cm_host_limits_derived.md lists the
+known false negatives.
 Side effects: writes --tsv OUT only. Read-only otherwise; no network.
 Cross-refs: Constitution §12.6, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.201, §11.4.273.
 """
@@ -75,16 +93,53 @@ KINDS = [
     ("batch", re.compile(r"(?:BATCH|CHUNK)\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|batch_size\s*=\s*\d+", re.I)),
 ]
 
-DERIVED = re.compile(
-    r"nproc|cpu_count|sched_getaffinity|MemTotal|MemAvailable|/proc/meminfo|sysconf|"
-    r"RLIMIT_NPROC\b(?!\D{0,30}\d{3})|getrlimit|ulimit -u\b(?!\s+\d)|/proc/self/limits|statvfs|"
-    # host-limit: constant classifier regex text, not a limit
-    r"df\s+-|cpu\.max|memory\.max|host_capacity|hc_derive|hc_measure|/proc/pressure|getloadavg|"
-    r"total_kb|mem_avail|MemFree|psutil", re.I)
+# review r6 (structural replacement of the r1..r5 substring regex): a derivation is a CALL or a READ of a capacity source,
+# recognised only as a whole token in a call shape. Every alternative is case-sensitive and has positive and negative
+# needles (DERIVED_NEEDLES); the self-test proves each positive needle needs ITS alternative (disabled -> literal).
+_CMDPOS = (r"(?:^|(?<=[(`|;&{!]))\s*(?:(?:if|then|do|while|until|elif|else|time|!)\s+)*"   # a command word of a statement
+           r"(?:[A-Za-z_]\w*=\S*\s+)*(?:(?:command|exec|env|nice|builtin)\s+(?:-\S+\s+)*)?")
+DERIVED_ALTS = [   # (name, regex) -- host-limit: constant classifier regex text, not a limit
+    ("nproc-cmd", re.compile(_CMDPOS + r"nproc(?![\w.-])")),
+    ("getconf-cmd", re.compile(_CMDPOS + r"getconf\s+_?(?:NPROCESSORS_(?:ONLN|CONF)|PHYS_PAGES|AVPHYS_PAGES)(?!\w)")),
+    ("ulimit-u-read", re.compile(_CMDPOS + r"ulimit\s+-[SH]?u(?![\w-])(?!\s*(?:\d|unlimited(?!\w)))")),
+    ("df-cmd", re.compile(_CMDPOS + r"df(?![\w.-])")),
+    ("cpu-count-call", re.compile(r"(?<![\w])cpu_count\s*\(")),
+    ("sched-getaffinity-call", re.compile(r"(?<![\w])sched_getaffinity\s*\(")),
+    ("sysconf-call", re.compile(r"(?<![\w])sysconf\s*\(")),
+    ("getrlimit-call", re.compile(r"(?<![\w])getrlimit\s*\(")),
+    ("statvfs-call", re.compile(r"(?<![\w])(?:statvfs|disk_usage)\s*\(")),
+    ("getloadavg-call", re.compile(r"(?<![\w])getloadavg\s*\(")),   # host-limit: constant classifier regex text, not a limit
+    ("psutil-call", re.compile(r"(?<![\w.])psutil\.\w+")),
+    ("js-go-capacity-call", re.compile(r"(?<![\w.])(?:runtime\.NumCPU|os\.(?:cpus|totalmem|freemem|availableParallelism))\s*\(")),
+    ("proc-meminfo", re.compile(r"(?<![\w/.~-])/proc/meminfo(?![\w/.-])")),
+    ("proc-self-limits", re.compile(r"(?<![\w/.~-])/proc/self/limits(?![\w/.-])")),
+    ("proc-pressure", re.compile(r"(?<![\w/.~-])/proc/pressure/(?:cpu|memory|io)(?![\w/.-])")),
+    ("cgroup-limit-file", re.compile(r"(?<![\w.-])(?:cpu|memory)\.max(?![\w.-])")),
+    ("host-capacity-helper", re.compile(r"(?<![\w-])(?:hc_(?:derive|measure|cg_walk)\w*|host_capacity)(?![\w-])")),
+    # a lowercase local variable named as a capacity MEASUREMENT (never an uppercase override / test hook, never a min_/max_
+    # floor); in shell only a USE counts ($v, ${v}, bare in arithmetic), never the word itself (`LABEL=total_kb`)
+    ("capacity-var", re.compile(r"(?<![\w])(?:nproc|mem_avail|(?:meas_|mem_|_)?(?:total|avail(?:able)?)_(?:kb|mb))(?![\w])")),
+]
+_DISABLED: set = set()   # self-test only: alternatives switched off to prove each positive needle needs its own
+
+
+def derived_in(seg: str, base: int = 0, ariths=(), shell: bool = False, frames=None) -> bool:
+    """True when statement text `seg` (string-blanked code) calls or reads a capacity source (DERIVED_ALTS)."""
+    for name, rx in DERIVED_ALTS:
+        if name in _DISABLED:
+            continue
+        if name == "capacity-var":
+            if any(not shell or uses_var(seg, mm.group(0), base, ariths, frames) for mm in rx.finditer(seg)):
+                return True
+        elif rx.search(seg):
+            return True
+    return False
+
+
 OVERRIDE = re.compile(
     r"\$\{\w+:-|\$\{\w+-\d|os\.environ\.get\(|getenv\(|environ\[\s*['\"]\w+['\"]\s*\]\s*if|"
     r"default\s*=\s*\d|\.get\(\s*['\"]\w+['\"]\s*,\s*\d|cm_gate_env_set|: \"\$\{\w+:=", re.I)
-ANNOT = re.compile(r"host-limit:\s*(derived|override|constant|test-fixture)\b\s*(\S.*)?", re.I)
+ANNOT = re.compile(r"host-limit:\s*(derived|override|constant|test-fixture)(?=\s|$)\s*(\S.*)?")   # closed set, exact (r6)
 
 C_LIKE = (".js", ".mjs", ".ts", ".go")
 LIT_IN_MATCH = re.compile(r"\d+(?:\.\d+)?")
@@ -94,11 +149,31 @@ OVERRIDE_SPAN = re.compile(
     r"\.get\(\s*['\"]\w+['\"]\s*,\s*\d+[^)]*\)|cm_gate_env_set\b.*", re.I)
 
 
-def split_code(line: str, path: str) -> tuple[str, str, str]:
+def lang_of(path: str, first: str) -> str:
+    """review r6 S-7: the language of a file -> "py" / "c" / "sh" (a real shell script: quotes carry across lines) /
+    "other" (YAML, TOML, units, an extension-less file without a known shebang: shell-like comments, no carry).
+    An extension-less file is classified by its shebang."""
+    if path.endswith(".py"):
+        return "py"
+    if path.endswith(C_LIKE):
+        return "c"
+    if path.endswith((".sh", ".bash")):
+        return "sh"
+    if "." not in os.path.basename(path) and first.startswith("#!"):
+        if re.match(r"#!\S*?(?:/env(?:\s+-\S+)*\s+)?\S*python[\d.]*(?:\s|$)", first):
+            return "py"
+        if re.match(r"#!\S*?(?:/env(?:\s+-\S+)*\s+)?\S*node(?:\s|$)", first):
+            return "c"
+        if re.match(r"#!.*\b(?:ba|z|k|da)?sh\b", first):
+            return "sh"
+    return "other"
+
+
+def split_code(line: str, lang: str) -> tuple[str, str, str]:
     """Quote-aware split -> (code, code_without_strings, comment). `#` starts a comment in shell /
     Python / YAML / TOML (shell: only at line start or after whitespace); `//` in C-like files."""
-    c_like = path.endswith(C_LIKE)
-    shellish = not c_like and not path.endswith(".py")
+    c_like = lang == "c"
+    shellish = lang not in ("c", "py")
     q = None
     nostr = []
     i, n = 0, len(line)
@@ -141,7 +216,7 @@ _DQ_VAR = re.compile(r"\$(?:[A-Za-z_]\w*|[0-9#?$!@*-])")
 
 STMT_FRAMES = ("cmd", "paren", "bt")   # frames that hold their own statement list (review r4 F-B)
 QUOTE_FRAMES = ("sq", "dq", "ansi")
-HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)([A-Za-z_]\w*)\1")
+HEREDOC = re.compile(r"(?<!<)<<-?\s*\\?(['\"]?)([A-Za-z_]\w*)\1")   # <<EOF <<-EOF <<'EOF' <<"EOF" <<\EOF (r6)
 
 
 def shell_split(line: str, carry=None):
@@ -270,15 +345,17 @@ def shell_split(line: str, carry=None):
     return line, "".join(out), "", seps, ariths, frames, (tuple(stack[-16:]) or None)
 
 
-def uses_var(seg: str, v: str, base: int, ariths) -> bool:
+def uses_var(seg: str, v: str, base: int, ariths, frames=None) -> bool:
     """review r3 R3-C: a shell variable counts as USED only as `$v` / `${v...}`, or by its bare name inside an
-    arithmetic body ($(( )) / (( ))). A name inside an option word (`make -x`) or plain text is not a use."""
+    arithmetic body ($(( )) / (( ))). A name inside an option word (`make -x`) or plain text is not a use, and neither
+    is a word of a command nested in the arithmetic (`$(( $(echo v) / 2 ))`, review r6)."""
     if re.search(r"\$(?:\{[#!]?)?" + re.escape(v) + r"(?!\w)", seg):
         return True
     for mm in re.finditer(r"(?<![\w$])" + re.escape(v) + r"(?!\w)", seg):
         p = base + mm.start()
-        if any(a0 <= p < a1 for a0, a1 in ariths):
-            return True
+        for a0, a1 in ariths:
+            if a0 <= p < a1 and not any(k > 0 and a0 <= h0 <= p < h1 for k, (h0, h1, _q) in enumerate(frames or ())):
+                return True
     return False
 
 
@@ -309,17 +386,17 @@ def derived_near(nostr: str, m, seps=None, ariths=(), frames=None) -> bool:
     the line does not launder the literal (review r2 F-C: a time-out literal followed by `; nproc >/dev/null` stays a
     literal). Shell lines pass `seps`/`ariths`/`frames` from shell_split; the statement is the one of the innermost
     statement list ($( ), ( ), backticks, <( ) or the top level) that holds the literal (review r4 F-B: `( n=$(nproc);
-    timeout 9999 make )` is a literal), and also the one where the match starts when that is an ENCLOSING list
-    (`JOBS=$( { nproc || echo 4; } )` stays derived); the earlier statements are those of that list and of every
+    timeout N make )` is a literal), and also the one where the match starts when that is an ENCLOSING list
+    (`JOBS=$( { nproc || echo N; } )` stays derived); the earlier statements are those of that list and of every
     enclosing list before it; a variable counts as used only as $v / ${v} / bare in arithmetic (review r3 R3-C). Python / C-like lines
     pass seps=None and keep the lexical split at `;` `&&` `||` `|` with a bare-name variable use."""
+    shell = seps is not None
     nums = list(LIT_IN_MATCH.finditer(m.group(0)))
     if not nums:   # a number-free shape holds no literal: the whole line decides, as before
-        return bool(DERIVED.search(nostr))
+        return derived_in(nostr, 0, ariths, shell, frames)
     pos = m.start() + nums[-1].start()
     if pos >= len(nostr):
         return False   # the literal sits in the comment part: no code derives it
-    shell = seps is not None
     if not shell:
         seps = [(sep.start(), sep.end(), 0) for sep in STMT_SEP.finditer(nostr)]
     if not frames:
@@ -340,20 +417,20 @@ def _derived_at(nostr: str, anchor: int, f: int, seps, frames, ariths, shell: bo
     bounds = _stmt_bounds(nostr, seps, frames, f)
     b0, b1 = next(((x0, x1) for x0, x1 in bounds if x0 <= anchor < x1), bounds[-1])
     seg = nostr[b0:b1]
-    if DERIVED.search(seg):
+    if derived_in(seg, b0, ariths, shell, frames):
         return True
     derived_vars = set()
     g, lim = f, b0
     while g >= 0:
         for x0, x1 in _stmt_bounds(nostr, seps, frames, g):
-            if x1 <= lim and DERIVED.search(nostr[x0:x1]):   # only statements BEFORE (review r4 RV-S2)
+            if x1 <= lim and derived_in(nostr[x0:x1], x0, ariths, shell, frames):   # only statements BEFORE (review r4 RV-S2)
                 derived_vars.update(_assigned_here(nostr, x0, x1, frames, g))
         parent = frames[g][2]
         if parent >= 0:
             lim = next((x0 for x0, x1 in _stmt_bounds(nostr, seps, frames, parent) if x0 <= frames[g][0] <= x1), frames[g][0])
         g = parent
     if shell:
-        return any(uses_var(seg, v, b0, ariths) for v in derived_vars)
+        return any(uses_var(seg, v, b0, ariths, frames) for v in derived_vars)
     return any(re.search(r"(?<![\w])" + re.escape(v) + r"(?!\w)", seg) for v in derived_vars)
 
 
@@ -370,8 +447,14 @@ EXTS = (".sh", ".bash", ".py", ".js", ".mjs", ".ts", ".go", ".yaml", ".yml", ".s
 CONTROL = "host-limit-control-needle"
 
 
+def git_env() -> dict:
+    """The caller's environment without any GIT_* variable (GIT_DIR, GIT_INDEX_FILE, GIT_CONFIG_PARAMETERS, ...): the
+    scanner reads the repository at --root and nothing a caller exported may redirect it (review r6 G-3)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def tracked_files(root: str) -> list[str]:
-    out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, check=False)
+    out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, check=False, env=git_env())
     if out.returncode != 0:
         return []
     files = []
@@ -408,11 +491,11 @@ def direction(kind: str, text: str) -> str:
 def scan_lines(path: str, lines: list[str], gaps: list | None = None):
     prev_comment = ""          # the comment text of the previous line when that line was a pure comment
     in_block = False           # inside a /* */ block (C-like files only)
-    c_like = path.endswith(C_LIKE)
-    shellish = not c_like and not path.endswith(".py")
+    lang = lang_of(path, lines[0] if lines else "")   # review r6 S-7: an extension-less file by its shebang
+    c_like = lang == "c"
+    shellish = lang in ("sh", "other")
     # quote state carries across lines only in real shell files (review r4 F-B); YAML / TOML / units never carry
-    first = lines[0] if lines else ""
-    carries = path.endswith((".sh", ".bash")) or ("." not in os.path.basename(path) and re.match(r"#!.*\b(?:ba|z|k|da)?sh\b", first) is not None)
+    carries = lang == "sh"
     carry = None               # the frames the previous line ended inside
     saved = None               # the carry of the line that opened a heredoc, restored after its body
     heredocs: list[tuple[str, bool]] = []   # pending heredoc delimiters (word, strip leading tabs)
@@ -453,14 +536,15 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
                 if heredocs:
                     saved, carry = carry, None
         else:
-            code, nostr, comment = split_code(line, path)
+            code, nostr, comment = split_code(line, lang)
         pure_comment = not code.strip()
-        is_comment = pure_comment or (path.endswith(".py") and s.startswith(('"""', "'''")))
+        is_comment = pure_comment or (lang == "py" and s.startswith(('"""', "'''")))
         seen = set()   # every match is reported once (review r4 F-B); the first kind wins a number it shares
         for kind, rx in KINDS:
             for m in rx.finditer(line):
                 nums = list(LIT_IN_MATCH.finditer(m.group(0)))
-                dk = ("n", m.start() + nums[-1].start()) if nums else ("k", kind)
+                lit = m.start() + nums[-1].start() if nums else m.start()
+                dk = ("n", lit) if nums else ("k", kind)
                 if dk in seen:
                     continue
                 seen.add(dk)
@@ -476,7 +560,8 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
                     cls = "literal"
                 yield {
                     "path": path, "line": i, "kind": kind, "class": cls,
-                    "comment": "comment" if is_comment else "code",
+                    # review r6 S-5: a literal whose number sits in the trailing comment is comment text, not code
+                    "comment": "comment" if (is_comment or lit >= len(code)) else "code",
                     "direction": direction(kind, line),
                     "value": m.group(0)[:60], "text": norm(line),
                 }
@@ -551,6 +636,17 @@ NEEDLE_POS = [  # (text, expected kind, expected class) -- host-limit: test-fixt
     ('n=$(nproc); ( JOBS=$((n / 2)) )', "parallelism", "derived"),  # host-limit: test-fixture r4 F-B a variable of an enclosing statement list derives
     ('x=$( n=$(nproc); JOBS=$((n / 2)) )', "parallelism", "derived"),  # host-limit: test-fixture r4 F-B an earlier statement of the same $( ) derives
     ('timeout 9999 make ${x//;/ } $(nproc)', "timeout", "derived"),  # host-limit: test-fixture r5 a ; inside ${ } does not split the statement
+    # review r6: a redirection is never a separator, `${X:+N}` / `${X+N}` is not an override, the annotation class is exact
+    ('make -j 4 &>log "$(nproc)"', "parallelism", "derived"),  # host-limit: test-fixture r6 S-13 &> is a redirection
+    ('make -j 4 >|log "$(nproc)"', "parallelism", "derived"),  # host-limit: test-fixture r6 S-13 >| is a redirection
+    ('JOBS=${X:+30}', "parallelism", "literal"),  # host-limit: test-fixture r6 S-11 alternate value is not a default
+    ('JOBS=${X+30}', "parallelism", "literal"),  # host-limit: test-fixture r6 S-11 alternate value is not a default
+    ('JOBS=${X-30}', "parallelism", "override"),  # host-limit: test-fixture r6 S-11 control: a real default
+    ('sleep 5  # host-limit: constants protocol backoff', "sleep", "literal"),  # host-limit: test-fixture r6 class outside the closed set
+    ('sleep 5  # host-limit: test-fixture-ish protocol backoff', "sleep", "literal"),  # host-limit: test-fixture r6 class outside the closed set
+    ('sleep 5  # host-limit: Constant protocol backoff', "sleep", "literal"),  # host-limit: test-fixture r6 the class is case-sensitive
+    ('sleep 5  # host-limit: test-fixture protocol backoff', "sleep", "annotated:test-fixture"),  # host-limit: test-fixture r6 control
+    ('ulimit -u 4096', "threads", "literal"),  # host-limit: test-fixture r6 S-18 setting the limit is not reading it
 ]
 NEEDLE_MULTI = [  # (line, kind, class): SOME hit of the line must have this kind and class (review r4 F-B: every match is reported)
     ('MEM_PCT=$(( total_kb * 60 / 100 )); timeout 9999 make', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B second kind on the line
@@ -569,6 +665,71 @@ NEEDLE_LINES = [  # (lines, line number, kind, class): quote state carries acros
 ]
 NEEDLE_PY = [  # Python lines keep the lexical statement split (STMT_SEP) and the bare-name variable use
     ('n = os.cpu_count(); time.sleep(30)', "sleep", "literal"),  # host-limit: test-fixture derivation in another Python statement
+]
+# review r6 (S-3 class): every derivation alternative has needles in BOTH directions. A "derived" needle must also turn
+# "literal" with its own alternative switched off (the alternative is load-bearing, not masked by another one).
+DERIVED_NEEDLES = [  # (alternative, path, line, kind, expected) -- host-limit: test-fixture needle table below
+    ("nproc-cmd", "n.sh", 'JOBS=$(( $(nproc) / 2 ))', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("nproc-cmd", "n.sh", 'JOBS=$(( $(echo nproc) / 2 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 not a command word
+    ("nproc-cmd", "n.sh", 'JOBS=$(( $(bash nprocs_check.sh) / 2 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("nproc-cmd", "n.sh", 'JOBS=$(( RLIMIT_NPROC / 2 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 case and word boundary
+    ("getconf-cmd", "n.sh", 'JOBS=$(( $(getconf _NPROCESSORS_ONLN) / 2 ))', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("getconf-cmd", "n.sh", 'JOBS=$(( $(mygetconf _NPROCESSORS_ONLN) / 2 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("ulimit-u-read", "n.sh", 'JOBS=$(( $(ulimit -u) / 64 ))', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("ulimit-u-read", "n.sh", 'ulimit -u 4096', "threads", "literal"),  # host-limit: test-fixture r6 S-18 a set is not a read
+    ("ulimit-u-read", "n.sh", 'JOBS=$(( $(xulimit -u) / 64 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("df-cmd", "n.sh", 'JOBS=$(( $(df -P . | wc -l) / 2 ))', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("df-cmd", "n.sh", 'JOBS=$(( $(pdf -o x | wc -l) / 2 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("cpu-count-call", "n.py", 'JOBS = os.cpu_count() // 2', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("cpu-count-call", "n.py", 'JOBS = my_cpu_count // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("cpu-count-call", "n.py", 'JOBS = cpu_count_cache // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 not a call
+    ("sched-getaffinity-call", "n.py", 'JOBS = len(os.sched_getaffinity(0)) // 2', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("sched-getaffinity-call", "n.py", 'JOBS = len(my_sched_getaffinity_list) // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 not a call
+    ("sysconf-call", "n.py", 'JOBS = os.sysconf("SC_NPROCESSORS_ONLN") // 2', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("sysconf-call", "n.py", 'JOBS = len(sysconfig_backup) // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("getrlimit-call", "n.py", 'JOBS = r.getrlimit(r.RLIMIT_NPROC)[0] // 64', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("getrlimit-call", "n.py", 'JOBS = RLIMIT_NPROC // 64', "parallelism", "literal"),  # host-limit: test-fixture r6 a constant name is not a read
+    ("getrlimit-call", "n.py", 'r.setrlimit(r.RLIMIT_NPROC, (4096, 4096))', "threads", "literal"),  # host-limit: test-fixture r6 S-18 a set is not a read
+    ("statvfs-call", "n.py", 'JOBS = os.statvfs(p).f_bavail // 2', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("statvfs-call", "n.py", 'JOBS = statvfs_cache // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 not a call
+    ("getloadavg-call", "n.py", 'JOBS = int(os.getloadavg()[0]) // 2', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("getloadavg-call", "n.py", 'JOBS = mygetloadavg // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("psutil-call", "n.py", 'JOBS = psutil.virtual_memory().total // 2', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("psutil-call", "n.py", 'JOBS = mypsutil.total // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("js-go-capacity-call", "n.js", 'const JOBS = Math.max(1, os.cpus().length - 2)', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("js-go-capacity-call", "n.js", 'const JOBS = Math.max(1, myos.cpus - 2)', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("proc-meminfo", "n.sh", "MEM_PCT=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo) * 60 / 100 ))", "mem-fraction", "derived"),  # host-limit: test-fixture r6 needle text
+    ("proc-meminfo", "n.sh", "MEM_PCT=$(( $(wc -l < /proc/meminfo.bak) * 60 / 100 ))", "mem-fraction", "literal"),  # host-limit: test-fixture r6 another file
+    ("proc-meminfo", "n.sh", "MEM_PCT=$(( $(grep -c MemTotal f) * 60 / 100 ))", "mem-fraction", "literal"),  # host-limit: test-fixture r6 a field name alone is no read
+    ("proc-self-limits", "n.sh", "T=$(grep processes /proc/self/limits); JOBS=$(( T / 64 ))", "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("proc-self-limits", "n.sh", "T=$(grep processes /proc/self/limits.txt); JOBS=$(( T / 64 ))", "parallelism", "literal"),  # host-limit: test-fixture r6 another file
+    ("proc-pressure", "n.sh", "T=$(cat /proc/pressure/memory); JOBS=$(( T / 2 ))", "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("proc-pressure", "n.sh", "T=$(cat /proc/pressure/memory.old); JOBS=$(( T / 2 ))", "parallelism", "literal"),  # host-limit: test-fixture r6 another file
+    ("cgroup-limit-file", "n.sh", "T=$(cat $cg/cpu.max); JOBS=$(( T / 2 ))", "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("cgroup-limit-file", "n.sh", "T=$(cat $cg/xcpu.max); JOBS=$(( T / 2 ))", "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("cgroup-limit-file", "n.sh", "T=$(cat $cg/memory.max_usage); JOBS=$(( T / 2 ))", "parallelism", "literal"),  # host-limit: test-fixture r6 another file
+    ("host-capacity-helper", "n.sh", "JOBS=$(hc_derive_jobs 4)", "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("host-capacity-helper", "n.sh", "JOBS=$(my_hc_derive_jobs 4)", "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("host-capacity-helper", "n.sh", "JOBS=$(test_host_capacity 4)", "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("capacity-var", "n.sh", "JOBS=$(( mem_total_kb / 1048576 ))", "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("capacity-var", "n.sh", "JOBS=$(( CG_SAFE_MIN_MEM_AVAIL_KB / 1048576 ))", "parallelism", "literal"),  # host-limit: test-fixture r6 a floor or override is no measurement
+    ("capacity-var", "n.sh", "LABEL=total_kb JOBS=8 make", "parallelism", "literal"),  # host-limit: test-fixture r6 a word is not a variable use
+    ("capacity-var", "n.py", "JOBS = total_kb // 1048576", "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
+    ("capacity-var", "n.py", "JOBS = min_mem_avail_kb // 1048576", "parallelism", "literal"),  # host-limit: test-fixture r6 a floor is no measurement
+]
+NEEDLE_FILES = [  # (path, lines, line number, kind, field, expected): reset rules, heredocs and languages (review r6)
+    ("n.sh", ["# host-limit: constant protocol backoff interval", "timeout 9999 make"], 2, "timeout", "class", "annotated:constant"),  # host-limit: test-fixture r6 S-2 control
+    ("n.sh", ["# host-limit: constant protocol backoff interval", "", "timeout 9999 make"], 3, "timeout", "class", "literal"),  # host-limit: test-fixture r6 S-2 a blank line ends the annotation
+    ("n.sh", ["# host-limit: constant protocol backoff interval", "true", "timeout 9999 make"], 3, "timeout", "class", "literal"),  # host-limit: test-fixture r6 S-2 a statement ends the annotation
+    ("n.sh", ["cat <<EOF", "# host-limit: constant protocol backoff interval", "EOF", "timeout 9999 make"], 4, "timeout", "class", "literal"),  # host-limit: test-fixture r6 S-2 the heredoc end ends it
+    ("n.sh", ["cat <<EOF", "", "it's", "EOF", "timeout 9999 make $(nproc)"], 5, "timeout", "class", "derived"),  # host-limit: test-fixture r6 S-2 a blank body line keeps the heredoc
+    ("n.sh", ["cat <<EOF", "x", "EOF", 'echo "a', 'nproc"; timeout 9999 make'], 5, "timeout", "class", "literal"),  # host-limit: test-fixture r6 S-2 the heredoc end restores quote carrying
+    ("n.sh", ["cat <<-EOF", "x", "\tEOF", 'echo "a', 'nproc"; timeout 9999 make'], 5, "timeout", "class", "literal"),  # host-limit: test-fixture r6 <<- ends at a tab-indented delimiter
+    ("n.sh", ["cat <<\\EOF", "it's text", "EOF", "timeout 9999 make $(nproc)"], 4, "timeout", "class", "derived"),  # host-limit: test-fixture r6 S-12 escaped delimiter
+    ("scripts/x", ["#!/bin/bash", 'x="first part', 'nproc"; timeout 9999 make'], 3, "timeout", "class", "literal"),  # host-limit: test-fixture r6 S-7 extension-less shell carries quotes
+    ("scripts/x", ["#!/usr/bin/env python3", '"""timeout 30 in a docstring"""'], 2, "timeout", "comment", "comment"),  # host-limit: test-fixture r6 S-7 extension-less Python
+    ("n.sh", ["sleep 5  # timeout 30 was the old budget"], 1, "timeout", "comment", "comment"),  # host-limit: test-fixture r6 S-5 literal in a trailing comment
+    ("n.sh", ["sleep 5  # timeout 30 was the old budget"], 1, "sleep", "comment", "code"),  # host-limit: test-fixture r6 S-5 control: the code literal stays code
 ]
 NEEDLE_NEG = ['echo "hello world"', 'x_zq_fabricated_token_9 = "abc"', 'version = "1.2.3"']
 NEEDLE_COMMENT = [('timeout 30 x  # (no class) ', "code"), ('# timeout 30 in prose', "comment")]  # host-limit: test-fixture comment detection
@@ -606,7 +767,37 @@ def selftest() -> int:
         if not got or got[0]["comment"] != want:
             print(f"NEEDLE FAIL comment: {text!r} -> {got[0]['comment'] if got else 'no hit'} (want {want})")
             bad += 1
-    print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_MULTI)} multi, {len(NEEDLE_LINES)} multi-line, {len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
+    for alt, path, text, kind, cls in DERIVED_NEEDLES:
+        got = [h for h in scan_lines(path, [text]) if h["kind"] == kind][:1]
+        if not got or got[0]["class"] != cls:
+            print(f"NEEDLE FAIL derived[{alt}]: {text!r} -> {got[0]['class'] if got else 'no ' + kind + ' hit'} (want {cls})")
+            bad += 1
+        elif cls == "derived":
+            _DISABLED.add(alt)
+            try:
+                off = [h for h in scan_lines(path, [text]) if h["kind"] == kind][:1]
+            finally:
+                _DISABLED.discard(alt)
+            if not off or off[0]["class"] != "literal":
+                print(f"NEEDLE FAIL derived[{alt}]: {text!r} stays {off[0]['class'] if off else 'unmatched'} with the alternative off")
+                bad += 1
+    names = [n for n, _rx in DERIVED_ALTS]
+    for n in names:   # both directions for EVERY alternative, and no needle names an unknown one
+        dirs = {c for a, _p, _t, _k, c in DERIVED_NEEDLES if a == n}
+        if dirs != {"derived", "literal"}:
+            print(f"NEEDLE FAIL coverage: derivation alternative {n} has needles {sorted(dirs)} (want derived and literal)")
+            bad += 1
+    for a in sorted({a for a, *_r in DERIVED_NEEDLES} - set(names)):
+        print(f"NEEDLE FAIL coverage: needle names unknown alternative {a}")
+        bad += 1
+    for path, lines, ln, kind, field, want in NEEDLE_FILES:
+        got = [h for h in scan_lines(path, lines) if h["line"] == ln and h["kind"] == kind][:1]
+        if not got or got[0][field] != want:
+            print(f"NEEDLE FAIL file: {path} {lines!r}:{ln} {kind} -> {got[0][field] if got else 'no hit'} (want {field}={want})")
+            bad += 1
+    print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_MULTI)} multi, {len(NEEDLE_LINES)} multi-line, "
+          f"{len(DERIVED_NEEDLES)} derivation ({len(names)} alternatives, both directions), {len(NEEDLE_FILES)} file, "
+          f"{len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
     return 0 if bad == 0 else 2
 
 
@@ -713,7 +904,7 @@ def gate(a, files, hits, gaps, unreadable) -> int:
             fails += 1
     if a.base_ref:
         rel = os.path.relpath(os.path.abspath(a.baseline), a.root)
-        out = subprocess.run(["git", "-C", a.root, "show", f"{a.base_ref}:{rel}"], capture_output=True, check=False)
+        out = subprocess.run(["git", "-C", a.root, "show", f"{a.base_ref}:{rel}"], capture_output=True, check=False, env=git_env())
         if out.returncode != 0:
             msg = out.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
             if "exists on disk, but not in" in msg[0] or "does not exist in" in msg[0]:

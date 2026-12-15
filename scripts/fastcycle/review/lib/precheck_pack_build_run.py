@@ -278,7 +278,10 @@ def cmd_prepare(a):
 
 def _params_mismatch(doc, sc_timeout, sc_ex_timeout):
     """M5: a cached pack is reusable only when it was built with the requested
-    shellcheck budgets (the cache key is the commit range; the budgets are not)."""
+    shellcheck budgets (the cache key is the commit range; the budgets are not).
+    The memory-cap default is this host's derived cap, so a pack built on another host or under another
+    cgroup can differ from it: that only marks the CACHE stale (the pack is rebuilt here), it never refuses
+    a pack (review r6; readiness judges the cap against the fixed ceiling, _params_readiness)."""
     import precheck_pack_run as gate  # same directory; the gate's own defaults (never a copy)
     sc = [c for c in (doc.get("checks") or []) if isinstance(c, dict) and c.get("check") == "shellcheck"]
     tool = ((sc[0].get("evidence") or {}).get("tool") or {}) if len(sc) == 1 else {}
@@ -695,8 +698,11 @@ def _params_readiness(p, tool):
     if not isinstance(sp, dict) or sp != want:
         r.append(f"provenance.shellcheck_params {sp!r} != the shellcheck evidence's tool parameters {want!r}")
         return r
+    # Review r6: the memory cap is judged against the gate's fixed, host-independent ceiling, never against the
+    # VERIFYING host's derived cap: a pack built on a larger host (or a larger cgroup) with a cap its own B1 check
+    # accepted is not made unready by a smaller verifier. The builder's B1 check is where the host bound applies.
     ceil = {"timeout_s": gate.MAX_SC_TIMEOUT, "exception_timeout_s": gate.MAX_EXCEPTION_TIMEOUT,
-            "memory_cap_mib": gate.default_mem_cap_mib(), "max_lines": gate.DEFAULT_MAX_LINES}
+            "memory_cap_mib": gate.DEFAULT_MEM_CAP_MIB, "max_lines": gate.DEFAULT_MAX_LINES}
     for k in _PARAM_KEYS:
         v = sp[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= ceil[k]:

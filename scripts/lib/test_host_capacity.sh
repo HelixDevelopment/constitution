@@ -276,6 +276,93 @@ printf '100\n' > "$rt/pids.max"; printf '10\n' > "$rt/pids.current"   # host-lim
 eq "cgroup walk: relative path / reads the root once" "$(hc_cg_walk "$rt" / pids)" "- - - 90:100"
 rm -rf "${rt:?}"
 
+# ---- review r5 (structural replacement, r6): the walk against an INDEPENDENT oracle over many chain shapes ----------
+# Fixed fixtures only ever had the OUTER level smaller, so a walk that kept the outermost value instead of the minimum
+# (RV5-1 limit, RV5-2 free, RV5-3 cpu), a free that was not floored (RV5-5) and an unreadable ancestor that was skipped
+# (RV5-7) all passed. test_host_capacity_oracle.py builds named shapes (deepest-smaller, outer-smaller, middle `max`,
+# current above the limit, outer free binding, unreadable ancestor) plus 60 seeded random chains (leading zeros, no
+# trailing newline in cpu.max, malformed and unreadable files), and computes the expected line from the documented
+# contract. The walk runs under bash AND dash (the library is POSIX sh; HC_PROPERTY_SHELLS narrows the list, the mutation
+# harness uses bash only to keep its run time) and must match the oracle: the `all` selector on every case, and every
+# single-controller selector on every case where `all` is refused (a broken file of one controller must not hide another).
+oracle="$here/test_host_capacity_oracle.py"
+pg="$cg/prop"; mkdir -p "$pg"
+if command -v python3 >/dev/null 2>&1 && [ -r "$oracle" ]; then
+  python3 "$oracle" gen 20261215 "$pg/t" 40 > "$pg/cases" || bad "oracle generator failed"   # host-limit: test-fixture seed and case count
+  python3 "$oracle" expect "$pg/cases" > "$pg/all" || bad "oracle expect failed"
+  nexp=$(grep -c '' "$pg/all"); ge "property: oracle produced case lines" "$nexp" 184   # host-limit: test-fixture 46 cases x 4 selectors
+  # the plan: `all` for every case, every selector where `all` is refused
+  awk '$2=="all" && $3==2 {r[$1]=1} {l[NR]=$0; i[NR]=$1; s[NR]=$2} END {for (n=1;n<=NR;n++) if (s[n]=="all" || r[i[n]]) print l[n]}' "$pg/all" > "$pg/expect"
+  nref=$(grep -c '^[0-9]* all 2 $' "$pg/expect"); ge "property: refusal cases generated (the fault branch is live)" "$nref" 5
+  # shellcheck disable=SC2016
+  walk_all='. "$1"; t=$(printf "\t"); i=0
+    while IFS=$t read -r r l; do eval "c_$i=\$r; l_$i=\$l"; i=$((i+1)); done < "$2"
+    while read -r i s _rest; do eval "r=\$c_$i; l=\$l_$i"
+      o=$(hc_cg_walk "$r" "$l" "$s" 2>/dev/null); printf "%s %s %s %s\n" "$i" "$s" "$?" "$o"; done < "$3"'
+  for sh in ${HC_PROPERTY_SHELLS:-bash dash}; do
+    if ! command -v "$sh" >/dev/null 2>&1; then echo "SKIP: $sh not installed (property run under $sh not performed)"; continue; fi
+    "$sh" -c "$walk_all" _ "$lib" "$pg/cases" "$pg/expect" > "$pg/got.$sh" 2>&1
+    nmis=$(diff "$pg/got.$sh" "$pg/expect" | grep -c '^<')
+    if [ "$nmis" -ne 0 ]; then diff "$pg/got.$sh" "$pg/expect" | head -n 12 | sed "s/^/  [$sh] /"; fi
+    eq "property ($sh): hc_cg_walk equals the oracle on every case x selector" "$nmis" 0
+  done
+  # the named shapes, pinned by hand as well (so a broken oracle cannot hide them): deepest level smallest everywhere
+  ds="$pg/t/named-deepest-smaller"
+  eq "RV5-1/2 deepest-smaller: limit and free come from the deepest level" "$(hc_cg_walk "$ds" /l0/l1/l2 memory)" "$((2*GIB_KB)) $((2*GIB_KB - 512*1024)) - -"
+  eq "RV5-3 deepest-smaller: cpu comes from the deepest level" "$(hc_cg_walk "$ds" /l0/l1/l2 cpu)" "- - 2 -"
+  eq "RV5-5 current above the limit: free floored at 0" "$(hc_cg_walk "$pg/t/named-current-above-limit" /l0/l1 memory)" "$((2*GIB_KB)) 0 - -"
+  eq "outer free binds: free is the outer level's own headroom" "$(hc_cg_walk "$pg/t/named-outer-free-binds" /l0/l1 memory)" "$((4*GIB_KB)) $((512*1024)) - -"
+  eq "middle max: walk passes the unlimited middle level" "$(hc_cg_walk "$pg/t/named-middle-max" /l0/l1/l2 memory | cut -d' ' -f1)" $((4*GIB_KB))
+  if [ "$(id -u)" -ne 0 ]; then
+    hc_cg_walk "$pg/t/named-unreadable-ancestor" /l0/l1/l2 memory >/dev/null 2>&1
+    eq "RV5-7 unreadable ANCESTOR memory.max -> exit 2 (never skipped)" "$?" 2
+    eq "RV5-7 unreadable ancestor memory file does not fail the cpu walk" "$(hc_cg_walk "$pg/t/named-unreadable-ancestor" /l0/l1/l2 cpu)" "- - 2 -"
+  else
+    echo "SKIP: running as root reads mode-000 files; unreadable-file cases not exercised"
+  fi
+else
+  bad "property: python3 or the oracle is missing ($oracle)"
+fi
+# leading zeros and a cpu.max without a trailing newline are decimal (octal hazard; `read -r` used to fail at EOF)
+mkdir -p "$cg/z.slice"
+printf '%s\n' $((4*GIB_KB*1024)) > "$cg/z.slice/memory.max"
+printf '01073741824\n' > "$cg/z.slice/memory.current"                   # 1 GiB, leading zero
+printf 'anon 1\ninactive_file 0536870912\n' > "$cg/z.slice/memory.stat"  # 512 MiB, leading zero
+printf '0200000 0100000' > "$cg/z.slice/cpu.max"                         # 2 cpus, leading zeros, NO trailing newline
+eq "leading zeros in memory.current / inactive_file / cpu.max are decimal; cpu.max without a newline is read" "$(hc_cg_walk "$cg" /z.slice)" "$((4*GIB_KB)) $((4*GIB_KB - GIB_KB + 512*1024)) 2 max"
+printf '100000 100000\njunk\n' > "$cg/z.slice/cpu.max"; hc_cg_walk "$cg" /z.slice cpu >/dev/null 2>&1
+eq "cpu.max with a second line is malformed -> exit 2" "$?" 2
+printf '100000 100000\n \n' > "$cg/z.slice/cpu.max"; hc_cg_walk "$cg" /z.slice cpu >/dev/null 2>&1
+eq "cpu.max with a whitespace-only second line is malformed -> exit 2 (one line, not two fields)" "$?" 2
+printf '100000 100000 7\n' > "$cg/z.slice/cpu.max"; hc_cg_walk "$cg" /z.slice cpu >/dev/null 2>&1
+eq "cpu.max with three fields is malformed -> exit 2" "$?" 2
+printf '100000 0\n' > "$cg/z.slice/cpu.max"; hc_cg_walk "$cg" /z.slice cpu >/dev/null 2>&1
+eq "cpu.max with a zero period -> exit 2" "$?" 2
+# a limited level without memory.current, and an unreadable ANCESTOR cpu.max, refuse (exit 2): never skipped, never 0
+mkdir -p "$cg/y.slice/s.scope"; printf '%s\n' $((2*GIB_KB*1024)) > "$cg/y.slice/memory.max"
+hc_cg_walk "$cg" /y.slice/s.scope memory >/dev/null 2>&1; eq "a limited level without memory.current -> exit 2 (never read as 0)" "$?" 2
+if [ "$(id -u)" -ne 0 ]; then
+  printf '200000 100000\n' > "$cg/y.slice/cpu.max"; chmod 000 "$cg/y.slice/cpu.max"
+  hc_cg_walk "$cg" /y.slice/s.scope cpu >/dev/null 2>&1; eq "unreadable ANCESTOR cpu.max -> exit 2 (never skipped)" "$?" 2
+  chmod 600 "$cg/y.slice/cpu.max"
+fi
+# RV5-11 / own mutants: the memory and core measurements apply the cgroup limit (value, not only the exit code)
+msr=$(bash -c '. "$1"; _hc_meminfo() { case $1 in MemTotal) echo 33554432 ;; MemAvailable) echo 30000000 ;; esac; }
+  _hc_cg_live() { echo "4194304 1048576 2 max"; }   # host-limit: test-fixture stubbed chain
+  echo "$(hc_measure_mem_total_kb) $(hc_measure_mem_avail_kb) $(hc_measure_cores)"' _ "$lib" 2>&1)
+eq "RV5-11 measures: total / avail / cores are capped by the cgroup chain" "$msr" "4194304 1048576 $(_hc_min "$(nproc)" 2)"
+msr=$(bash -c '. "$1"; _hc_meminfo() { case $1 in MemTotal) echo 33554432 ;; MemAvailable) echo 30000000 ;; esac; }
+  _hc_cg_live() { echo "99999999999 99999999999 999 max"; }   # host-limit: test-fixture limits above the host
+  echo "$(hc_measure_mem_total_kb) $(hc_measure_mem_avail_kb) $(hc_measure_cores)"' _ "$lib" 2>&1)
+eq "measures: a cgroup limit ABOVE the host never raises total / avail / cores" "$msr" "33554432 30000000 $(nproc)"
+msr=$(bash -c '. "$1"; _hc_meminfo() { echo 33554432; }; _hc_cg_live() { echo "x y z w"; }
+  hc_measure_mem_total_kb; echo "t=$?"; hc_measure_mem_avail_kb; echo "a=$?"; hc_measure_cores; echo "c=$?"; hc_measure_pids_headroom; echo "p=$?"' _ "$lib" 2>/dev/null | tr '\n' ' ')
+eq "measures: a non-numeric walk field is refused (exit 2), never forwarded" "$msr" "t=2 a=2 c=2 p=2 "
+# int64 overflow: an 18-digit input never wraps to a small or negative number
+eq "overflow: timeout scale with an 18-digit load saturates at x10" "$(hc_derive_timeout_scale_pct 1 999999999999999999)" 1000
+eq "overflow: thread reserve with an 18-digit core count stays the half-limit cap" "$(hc_derive_thread_reserve 15000 999999999999999999)" 7500
+r=$(hc_derive_thread_reserve unlimited 999999999999999999); ge "overflow: unlimited thread reserve with 18-digit cores is not wrapped" "${r:-0}" 1024
+eq "overflow: unlimited thread reserve saturates (cores clamped at 10^15)" "$r" 64000000000000000
 # control needle: the live measurements see a real host (positive) and are plausible
 lc=$(hc_measure_cores); ge "live cores" "${lc:-0}" 1
 lt=$(hc_measure_mem_total_kb); ge "live MemTotal >= 256 MiB" "${lt:-0}" 262144
@@ -296,6 +383,23 @@ if [ -n "$lrel" ] && [ -d /sys/fs/cgroup ]; then
 fi
 if [ "$lp" = max ]; then nwalk=0; else nwalk=$(printf '%s\n' "$lp" | tr ',' '\n' | grep -c ':'); fi
 eq "live: the walk lists every limited pids level of the chain ($nlim by direct read)" "$nwalk" "$nlim"
+# review r5: the same live oracle for memory and cpu, read by the independent python oracle (direct read of THIS process's
+# chain + /proc/meminfo). The limit and cpu fields are stable during a run; free moves with memory.current, so it is
+# bounded (0 <= free <= limit), not pinned. On a host whose chain has a limit below MemTotal (the 2026-12-15 host: the
+# session scope's memory.high), a walk keeping the OUTERMOST level (RV5-1) or a total ignoring the cgroup (RV5-11) fails.
+if command -v python3 >/dev/null 2>&1 && lo=$(python3 "$oracle" live 2>/dev/null); then
+  set -- $lo; olim=$1; ocpu=$2; ototal=$3
+  lw=$(_hc_cg_live); set -- $lw; wlim=$1; wfree=$2; wcpu=$3
+  eq "live: memory limit equals the direct read of the chain ($olim)" "$wlim" "$olim"
+  eq "live: cpu equals the direct read of the chain ($ocpu)" "$wcpu" "$ocpu"
+  if [ "$olim" = max ]; then xt=$ototal; else xt=$(_hc_min "$ototal" "$olim"); fi
+  eq "live: hc_measure_mem_total_kb = min(MemTotal, chain limit)" "$lt" "$xt"
+  if [ "$ocpu" = max ]; then xc=$(nproc); else xc=$(_hc_min "$(nproc)" "$ocpu"); fi
+  eq "live: hc_measure_cores = min(nproc, chain cpu)" "$lc" "$xc"
+  if [ "$wlim" != max ]; then ge "live: free >= 0" "$wfree" 0; le "live: free <= limit" "$wfree" "$wlim"; fi
+else
+  bad "live memory/cpu oracle unavailable (python3 missing or the chain unmeasurable)"
+fi
 lb=$(hc_derive_pids_binding "${lc:-1}" "${lp:-x}"); case "$lb" in max|[0-9]*" "[0-9]*" "[0-9]*) ok ;; *) bad "live pids binding '$lb'" ;; esac
 lj=$(hc_jobs $GIB_KB); ge "live jobs >= 1" "$lj" 1; le "live jobs <= cores" "$lj" "${lc:-0}"
 lto=$(hc_timeout 10); ge "live scaled timeout >= base" "$lto" 10

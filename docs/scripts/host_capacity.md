@@ -70,7 +70,9 @@ when present, must be exactly `nocpu` (anything else is exit 2) and drops only t
 | --- | --- |
 | `HELIX_TIMEOUT_SCALE` | integer percent applied to every scaled timeout; used only when >= 100, capped at 1000 |
 | `HELIX_JOBS` | job count; may exceed the CPU-reserve bound, never the memory, RLIMIT_NPROC or cgroup pids bound |
-| `HELIX_HOST_RESERVE_CORES` | listed in the header; not read by the current code (owed) |
+
+The core reserve has no override: it is always derived (review r6 dropped the `HELIX_HOST_RESERVE_CORES` knob that
+round 1 listed and no code ever read).
 
 ## Honest boundary (§11.4.6)
 

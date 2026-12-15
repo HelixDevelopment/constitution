@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 15 |
+| Revision | 16 |
 | Created | 2026-09-25 |
-| Last modified | 2026-12-15T17:00:00Z (review r4 F-D: derived memory floors, thread and cgroup pids reserves, exit-6 FAILs) |
+| Last modified | 2026-12-15T22:00:00Z (review r6: --wait waits for the supervisor to exit; ToC ranges and floor example re-measured) |
 | Status | active |
 
 ## Table of contents
@@ -14,16 +14,16 @@
 - [Prerequisites](#prerequisites)
   - [Host-adaptive V8 heap budget (added 2026-09-25, BOB-XXX)](#host-adaptive-v8-heap-budget-added-2026-09-25-bob-xxx)
 - [Usage examples](#usage-examples)
-- [Operations (lines 34-36, 571-700)](#operations-lines-34-36-571-700)
-- [Options (lines 37-62, 250-295)](#options-lines-37-62-250-295)
-  - [Patch set (lines 63-68)](#patch-set-lines-63-68)
-  - [Environment (lines 69-88)](#environment-lines-69-88)
-- [Sync classification: BULK vs INCREMENTAL (lines 598-618)](#sync-classification-bulk-vs-incremental-lines-598-618)
-- [Bulk path (lines 636-700)](#bulk-path-lines-636-700)
-  - [Supervisor (lines 146-211)](#supervisor-lines-146-211)
-- [Preflight thresholds (lines 380-460)](#preflight-thresholds-lines-380-460)
-- [Lock handling (lines 462-527)](#lock-handling-lines-462-527)
-- [Exit codes (header lines 94-107)](#exit-codes-header-lines-94-107)
+- [Operations (lines 35-36, 666-805)](#operations-lines-35-36-666-805)
+- [Options (lines 37-66, 266-305)](#options-lines-37-66-266-305)
+  - [Patch set (lines 67-78)](#patch-set-lines-67-78)
+  - [Environment (lines 79-103)](#environment-lines-79-103)
+- [Sync classification: BULK vs INCREMENTAL (lines 692-729)](#sync-classification-bulk-vs-incremental-lines-692-729)
+- [Bulk path (lines 731-805)](#bulk-path-lines-731-805)
+  - [Supervisor (lines 159-232)](#supervisor-lines-159-232)
+- [Preflight thresholds (lines 325-555)](#preflight-thresholds-lines-325-555)
+- [Lock handling (lines 557-622)](#lock-handling-lines-557-622)
+- [Exit codes (header lines 109-122)](#exit-codes-header-lines-109-122)
 - [Files written under `<P>/.codegraph/index_runs/`](#files-written-under-pcodegraphindex_runs)
 - [Edge cases](#edge-cases)
 - [Related scripts](#related-scripts)
@@ -36,6 +36,12 @@ Source: `constitution/scripts/codegraph/codegraph_safe.sh` (700 lines at the tim
 Every statement below cites `codegraph_safe.sh:<line>`.
 
 NOTE (2026-10-12): every line citation in this guide was RE-DERIVED against the 700-line file by locating the cited statement itself, not by applying a uniform offset. Measured shifts versus the numbers this guide carried before: 0 for the first 100 header lines (the Exit codes header +11), +12 to +13 for lines 100-300, +83 to +98 across `preflight`, +131 to +139 for the runner, ops and bulk path. The citations are valid for this revision only: any later edit of the script shifts them again, so re-derive before relying on one. The `.html`/`.pdf`/`.docx` twins of this guide are NOT regenerated (stale, §11.4.106(E)).
+
+Revision 16 note (2026-12-15, review r6): the section ranges in the table of contents and the headings, and every line
+number in the Bulk path section, were re-derived against the 805-line file. The other line citations in the body
+(Operations, Options, Sync classification, Supervisor bullets, Lock handling) still carry the revision 15 numbers and
+are NOT re-derived: read the heading range, then locate the statement. The memory-floor example was wrong (it gave
+the heap floor as the lower bound) and is corrected.
 
 ## Known limitation: strict limits-file grammar (2026-10-12)
 
@@ -149,7 +155,7 @@ codegraph_safe.sh --project <project_root> --expected-count 580000 --tolerance-p
 codegraph_safe.sh --project <project_root> --reap-dead-lock unlock
 ```
 
-## Operations (lines 34-36, 571-700)
+## Operations (lines 35-36, 666-805)
 
 Exactly one op is allowed (line 275); missing or unknown op → exit 2
 (lines 278-279).
@@ -167,7 +173,7 @@ Exactly one op is allowed (line 275); missing or unknown op → exit 2
 Writers first take the wrapper flock, then `lock_check writer`, then the
 `/proc` scan (lines 593-595).
 
-## Options (lines 37-62, 250-295)
+## Options (lines 37-66, 266-305)
 
 | Option | Default | Validation / notes |
 | --- | --- | --- |
@@ -191,7 +197,7 @@ Writers first take the wrapper flock, then `lock_check writer`, then the
 Any other `-…` option → exit 2 (line 274). An option missing its value →
 exit 2 (`need`, line 254).
 
-### Patch set (lines 63-68)
+### Patch set (lines 67-78)
 
 `fkidx1`, `resolve1` and `resolve2` have tests; `lockfix1` and `datafrag1` have
 none and are opt-in by name via `--patches` / `CG_SAFE_PATCHES`. `fkidx1` must
@@ -205,7 +211,7 @@ UNCONFIRMED: the receipt check itself (`python3 codegraph_safe_helper.py
 receipt`, line 556) was not read; the fkidx1 requirement is stated in the
 header only.
 
-### Environment (lines 69-88)
+### Environment (lines 79-103)
 
 | Variable | Default | Effect |
 | --- | --- | --- |
@@ -221,7 +227,7 @@ header only.
 | `CG_SAFE_TEST_MEMAVAIL_KB` | — | TEST-ONLY, can only lower MemAvailable (line 397) |
 | `CG_SAFE_TEST_THREADS_USED` | — | TEST-ONLY, can only raise threads used (line 418) |
 
-## Sync classification: BULK vs INCREMENTAL (lines 598-618)
+## Sync classification: BULK vs INCREMENTAL (lines 692-729)
 
 `BULK=1` by default (line 602). For `sync`:
 
@@ -245,10 +251,10 @@ under the held flock, output to `index_runs/sync_<UTC>.log`, last 5 lines
 echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
 `VERDICT PASS` 0 / `VERDICT FAIL` 1. No preflight, no watcher, no tripwire.
 
-## Bulk path (lines 636-700)
+## Bulk path (lines 731-805)
 
-1. `preflight` — FAIL → exit 6 (lines 636-638).
-2. `resolve_runner` (lines 542-568): read stock `--version` (none → 5); run
+1. `preflight` — FAIL → exit 6 (lines 731-733).
+2. `resolve_runner` (lines 637-664): read stock `--version` (none → 5); run
    the patch tool with `--patches <IDS> --print-bin` (or `--print-bin` for
    `default` / `all`, which means the patch tool's tested default
    `fkidx1,resolve1,resolve2`, not every registered patch; CON-164 Option A,
@@ -262,13 +268,18 @@ echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
      then the runner is stock; otherwise 5;
    - any other exit → 5.
 3. Launch detached: `setsid nohup bash <self> __supervise` with state in
-   `CG_SV_*` environment variables (lines 663-667). The caller waits up to
-   600 × 0.1 s for the indexer to be identified (lines 674-680).
-4. Without `--wait`: exit 0 after launch (lines 681-684). With `--wait`: poll
-   every `--poll-s` seconds until `run_<id>.result` exists; exit with the
-   `EXIT=` code it records (lines 686-700).
+   `CG_SV_*` environment variables (lines 758-763). The caller waits up to
+   600 × 0.1 s for the indexer to be identified (lines 769-775).
+4. Without `--wait`: exit 0 after launch (lines 777-780). With `--wait`: poll
+   every `--poll-s` seconds until `run_<id>.result` exists (lines 781-791), then
+   wait up to 300 × 0.1 s for the supervisor process to exit (lines 792-801; a
+   supervisor still alive after 30 s gives a `WARN`), then exit with the `EXIT=`
+   code the result records (lines 802-805). The supervisor writes the result file
+   just before it exits and holds the wrapper flock until then, so returning on the
+   file alone let a writer started at once be refused with exit 3 (review r6: the
+   back-to-back writers of U38; guard U82).
 
-### Supervisor (lines 146-211)
+### Supervisor (lines 159-232)
 
 - Starts the runner with the op args, logs to `index_<UTC>.log`, records PIDs.
 - Waits up to 300 × 0.1 s for `.codegraph/codegraph.lock` to name a PID whose
@@ -284,17 +295,17 @@ echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
   verify, scope → result 1; ledger append; result written atomically via
   `.tmp` + `mv` (lines 192-216).
 
-## Preflight thresholds (lines 380-460)
+## Preflight thresholds (lines 325-555)
 
 | Check | Pass condition |
 | --- | --- |
 | Disk | free on `.codegraph` (else project) ≥ the tripwire (`--tripwire-min-gib`) + `hc_derive_disk_floor_bytes`: max(2 × (db + wal bytes), min(5% of the volume, 60 GiB), 1 GiB). Unreadable volume size or a missing capacity library => FAIL (exit 6) |
-| Memory | `MemAvailable` (cgroup-aware: capped by the smallest memory limit of the chain) ≥ floor. The floors are DERIVED from the measured MemTotal (`derive_mem_limits`): heap floor = clamp(25% of MemTotal, 512 MiB, 8192 MiB); lower bound = 2 × heap floor; default floor = max(lower bound, min(32 GiB, 50% of MemTotal)) — so 32 GiB / 16 GiB only on a host of 64 GiB or more (a 30 GiB host gets 15 GiB / 7.5 GiB). The floor is lowered ONLY via `min_mem_avail_gib` in the limits file and raised via `CG_SAFE_MIN_MEM_AVAIL_KB`; no floor may go below the lower bound, so `heap_mb` ≤ MemAvailable/2 always holds when the check passes. Unreadable MemAvailable or MemTotal => FAIL (exit 6). Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`). With no knob the output is unchanged; with a knob an extra `min_mem_avail_source=` line and a `(floor: …)` suffix appear |
+| Memory | `MemAvailable` (cgroup-aware: capped by the smallest memory limit of the chain) ≥ floor. The floors are DERIVED from the measured MemTotal (`derive_mem_limits`): heap floor = clamp(25% of MemTotal, 512 MiB, 8192 MiB); lower bound = 2 × heap floor; default floor = max(lower bound, min(32 GiB, 50% of MemTotal)) — so 32 GiB / 16 GiB only on a host of 64 GiB or more (a 30 GiB host gets 15 GiB / 15 GiB, its heap floor being 7.5 GiB; measured with `derive_mem_limits` on 2026-12-15: MemTotal 31457280 kB gives heap_floor_mb=7680, lower bound 15728640 kB, default floor 15728640 kB). The floor is lowered ONLY via `min_mem_avail_gib` in the limits file and raised via `CG_SAFE_MIN_MEM_AVAIL_KB`; no floor may go below the lower bound, so `heap_mb` ≤ MemAvailable/2 always holds when the check passes. Unreadable MemAvailable or MemTotal => FAIL (exit 6). Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`). With no knob the output is unchanged; with a knob an extra `min_mem_avail_source=` line and a `(floor: …)` suffix appear |
 | Threads | (1) core count readable (`hc_measure_cores`: nproc, capped by the cgroup cpu.max of the chain); unreadable or malformed => `PREFLIGHT FAIL threads: core count unreadable` (exit 6), never a 1-core fallback. (2) `ulimit -u` − threads used by this uid ≥ the derived reserve max(1024, 64 × cores, 5% of the limit), at most half the limit, raised by `CG_SAFE_MIN_THREAD_HEADROOM` (skipped when unlimited). (3) cgroup pids budget: every limited `pids.max` level of the chain keeps its own reserve (derived from that level's limit, same raise); the level with the least slack (`hc_derive_pids_binding`) is printed as `cgroup_pids_free` / `cgroup_pids_limit` / `min_pids_headroom` and must have free ≥ reserve, else `PREFLIGHT FAIL threads: cgroup pids headroom` (exit 6). A `pids.max` of 0 on any level => `PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain`; an unreadable or malformed pids file => `PREFLIGHT FAIL threads: cgroup pids budget unreadable` (both exit 6). No limited level => the check is skipped |
 
 Unreadable `df`, volume size, `MemAvailable`, `MemTotal`, core count or cgroup pids budget → FAIL (exit 6), never a guessed value (§11.4.201(4)).
 
-## Lock handling (lines 462-527)
+## Lock handling (lines 557-622)
 
 - No lock file → proceed (line 466).
 - Numeric PID > 1 whose helper `identity` begins `OK`:
@@ -312,7 +323,7 @@ Unreadable `df`, volume size, `MemAvailable`, `MemTotal`, core count or cgroup p
 - Wrapper flock `.codegraph/.helix_index.flock` taken non-blocking; held by
   another launcher → 3; cannot open → 2 (lines 523-527).
 
-## Exit codes (header lines 94-107)
+## Exit codes (header lines 109-122)
 
 | Code | Meaning | Source |
 | --- | --- | --- |

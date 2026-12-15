@@ -77,16 +77,60 @@ muts=(
   "RV-L1x walk stops at an unlimited level once a pids limit was seen|s#        if \[ \"\$_pm\" != max \]; then#        [ \"\$_pm\" = max ] \\&\\& [ \"\$_pids\" != max ] \\&\\& break; if [ \"\$_pm\" != max ]; then#"
   "RV-L2 binding sees only the first two levels|s#  for _e in \"\$@\"; do#  for _e in \"\$1\" \${2+\"\$2\"}; do#"
   "RV-L5 pids.current with leading zeros read as octal|s#_ph=\$(( _pm - \$(_hc_norm \"\$_pc\") ))#_ph=\$(( _pm - _pc ))#"
+  # review r5 (the reviewer's RV5 mutants, reconstructed from the round-5 finding text): the fixtures only ever had the
+  # OUTER level smaller, so a walk keeping the outermost value passed; killed by the oracle property test and the named
+  # deepest-smaller / current-above-limit / unreadable-ancestor shapes in test_host_capacity.sh
+  "RV5-1 memory limit from the outermost level, not the minimum|s#if \[ \"\$_lim\" = max \]; then _lim=\$_l; else _lim=\$(_hc_min \"\$_lim\" \"\$_l\"); fi#_lim=\$_l#"
+  "RV5-2 free memory from the outermost level, not the minimum|s#if \[ \"\$_free\" = max \]; then _free=\$_fr; else _free=\$(_hc_min \"\$_free\" \"\$_fr\"); fi#_free=\$_fr#"
+  "RV5-3 cpu from the outermost level, not the minimum|s#if \[ \"\$_cpu\" = max \]; then _cpu=\$_c; else _cpu=\$(_hc_min \"\$_cpu\" \"\$_c\"); fi#_cpu=\$_c#"
+  "RV5-5 free memory not floored at 0|s#\[ \"\$_fr\" -ge 0 \] || _fr=0#:#"
+  "RV5-7 unreadable memory limit file skipped|s#\[ -r \"\$_d/\$_f\" \] || return 2#[ -r \"\$_d/\$_f\" ] || continue#"
+  "RV5-11 hc_measure_mem_total_kb ignores the cgroup|s#\[ \"\$1\" = max \] || _t=\$(_hc_min \"\$_t\" \"\$1\")#:#"
+  # review r6 own mutants (the walk's parsing and the measures' validation; not in the reviewer's set)
+  "O-1 memory.current not normalised (octal)|s#_hc_isnum \"\$_cur\" || return 2; _cur=\$(_hc_norm \"\$_cur\")#_hc_isnum \"\$_cur\" || return 2#"
+  "O-2 inactive_file not normalised (octal)|s#if _hc_isnum \"\$_ina\"; then _ina=\$(_hc_norm \"\$_ina\"); else _ina=0; fi#_hc_isnum \"\$_ina\" || _ina=0#"
+  "O-3 cpu quota rounded down, not up|s#_c=\$(( (_q + _p - 1) / _p ))#_c=\$(( _q / _p ))#"
+  "O-4 cpu quota and period not normalised (octal)|s#_q=\$(_hc_norm \"\$_q\"); _p=\$(_hc_norm \"\$_p\"); #: ; #"
+  "O-5 cpu.max read with read -r (fails without a trailing newline)|s#_cm=\$(cat \"\$_d/cpu.max\" 2>/dev/null) || return 2#read -r _cm < \"\$_d/cpu.max\" || return 2#"
+  "O-6 cpu.max with a second line accepted|s#^\"\*) return 2 ;; esac#\"*) ;; esac#"
+  "O-7 cpu.max with a third field accepted|s#\[ -z \"\$_x\" \] \&\& _hc_isnum#_hc_isnum#"
+  "O-8 inactive_file not added to free|s#_fr=\$(( _l - _cur / 1024 + _ina / 1024 ))#_fr=\$(( _l - _cur / 1024 ))#"
+  "O-9 memory.high ignored|s#for _f in memory.max memory.high; do#for _f in memory.max; do#"
+  "O-10 free from the running minimum, not the level's own limit|s#_fr=\$(( _l - _cur#_fr=\$(( _lim - _cur#"
+  "O-11 hc_measure_mem_avail_kb ignores the cgroup|s#\[ \"\$2\" = max \] || _a=\$(_hc_min \"\$_a\" \"\$2\")#:#"
+  "O-12 hc_measure_cores ignores the cgroup|s#\[ \"\$3\" = max \] || _n=\$(_hc_min \"\$_n\" \"\$3\")#:#"
+  "O-13 cores forwards a non-numeric field|s#\[ \"\${3-}\" = max \] || _hc_isnum \"\${3-}\" || return 2#:#"
+  "O-14 total forwards a non-numeric field|s#\[ \"\${1-}\" = max \] || _hc_isnum \"\${1-}\" || return 2#:#"
+  "O-15 avail forwards a non-numeric field|s#\[ \"\${2-}\" = max \] || _hc_isnum \"\${2-}\" || return 2#:#"
+  "O-16 pids measure forwards a non-numeric field|s#case \${4-} in max) ;; ''|\*\[!0-9:,\]\*) return 2 ;; esac#:#"
+  "O-17 timeout-scale saturation removed (int64 wrap)|s#\[ \"\$_f2\" -le 1000 \] || _f2=1000#:#"
+  "O-18 thread-reserve saturation removed (int64 wrap)|s#\[ \"\$_c\" -le 1000000000000000 \] || _c=1000000000000000#:#"
+  "O-19 missing memory.current skips the level|s#\[ -r \"\$_d/memory.current\" \] || return 2#[ -r \"\$_d/memory.current\" ] || continue#"
+  "O-20 unreadable cpu.max skipped|s#\[ -r \"\$_d/cpu.max\" \] || return 2#[ -r \"\$_d/cpu.max\" ] || continue#"
+  "O-21 malformed memory limit skipped|s#\*) _hc_isnum \"\$_v\" || return 2; _v=#*) _hc_isnum \"\$_v\" || continue; _v=#"
   # review r2 F-E: the plain assignment form lets a caller's set -e eat the documented 1
   "F-E set -e eats the over-commit 1|s#_drc=0; _d=\$(hc_derive_jobs \(.*\)) || _drc=\$?#_d=\$(hc_derive_jobs \1); _drc=\$?#"
 )
 killed=0; survived=0; broken=0
+# Each mutant run is bounded (review r6): a mutant that turns `return 2` into `continue` inside the `while :` chain walk of
+# hc_cg_walk (O-19, O-20) skips the step-up at the loop bottom and loops forever; unbounded, it hung the harness for 20+
+# minutes. The bound is measured, not guessed: five times the runtime of the unmutated suite under the same shell set.
+t0=$(date +%s)
+HC_PROPERTY_SHELLS=bash bash "$test" >/dev/null 2>&1; rc0=$?
+dur=$(( $(date +%s) - t0 ))
+[ "$rc0" -eq 0 ] || { echo "CONTROL FAILED (unmutated library, bash only, rc=$rc0): no mutant result can be believed"; exit 1; }
+bound=$(( dur * 5 )); [ "$bound" -ge 60 ] || bound=60   # host-limit: test-fixture floor of the measured per-mutant bound
+echo "BOUND   ${bound}s per mutant (unmutated suite took ${dur}s)"
 for m in "${muts[@]}"; do
   name="${m%%|*}"; expr="${m#*|}"
   cp "$lib" "$sb/lib.sh"; sed -i "$expr" "$sb/lib.sh"
   if cmp -s "$lib" "$sb/lib.sh"; then echo "BROKEN  $name (sed changed nothing)"; broken=$((broken+1)); continue; fi
-  if bash "$test" --lib "$sb/lib.sh" >/dev/null 2>&1; then echo "SURVIVED $name"; survived=$((survived+1))
-  else echo "KILLED  $name"; killed=$((killed+1)); fi
+  HC_PROPERTY_SHELLS=bash timeout -k 5 "$bound" bash "$test" --lib "$sb/lib.sh" >/dev/null 2>&1; rc=$?   # host-limit: test-fixture grace before the kill signal
+  case $rc in
+    0) echo "SURVIVED $name"; survived=$((survived+1)) ;;
+    124|137) echo "KILLED  $name (hung: ended by the ${bound}s bound)"; killed=$((killed+1)) ;;
+    *) echo "KILLED  $name"; killed=$((killed+1)) ;;
+  esac
 done
 # control: the unmutated library passes
 bash "$test" >/dev/null 2>&1 && echo "CONTROL unmutated library passes" || { echo "CONTROL FAILED"; survived=$((survived+1)); }
