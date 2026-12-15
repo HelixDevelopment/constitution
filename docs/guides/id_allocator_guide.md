@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 10 |
+| Revision | 11 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-15 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -559,9 +559,11 @@ Shapes still NOT read (an id that lives only there can be issued again):
 
 Decisions that over-block (they stop allocation where no id can hide): an external content table
 with a NULL cell is CANNOT READ (above); a super-journal record that sqlite would ignore because its
-name is longer than the VFS allows is still BLIND, and so is a record that matches only one of the
-two checksum sums (signed or unsigned `char`), because the tool does not know which sqlite plays the
-journal back.
+name is longer than the VFS allows is still BLIND, and so is a record whose name begins with a 0 byte
+(sqlite reads that name as empty and rolls the journal back as if it named no super-journal;
+measured on sqlite 3.46.1 and 3.53.1) and a record that matches only one of the two checksum
+sums (signed or unsigned `char`), because the tool does not know which sqlite plays the journal
+back.
 
 Not ids (by the id grammar `<PREFIX>-<ASCII digits>`, the engine's): fullwidth or other Unicode
 digits, and a lowercase prefix (`con-7`).

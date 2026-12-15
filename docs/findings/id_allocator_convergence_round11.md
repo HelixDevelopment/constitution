@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-15 |
 | Last modified | 2026-12-15 |
 | Status | active (PROVISIONAL: revision 11 is not yet independently reviewed) |
@@ -141,8 +141,25 @@ mutants file).
 
 ## Final runs on the committed head
 
-Pending: the runs start on the commit that adds this file; their results are recorded here by the
-next commit, which changes no code file.
+The runs used commit `b30e5eb6bc80770e60de5832e7ed3117a21b926d` with a clean worktree. They ran one
+at a time under `nice -n 10`, after a check of `/proc/loadavg`. The sha256 of the four code files
+(`id_allocator.py`, `tests/test_id_allocator.py`, `tests/id_allocator_mutants.py`,
+`tests/test_id_allocator_mutation.sh`) was taken before the first run and checked after the last:
+all four OK, `verify_rc=0`, and the head was unchanged afterwards. The commit that records these
+results changes no code file. The logs, the summary table (`final_runs_summary.tsv`) and the hash
+files are in `/mnt/DATA7TB/claude-tmp/reviews/ida_r7/`.
+
+| Run | Started (CET) | Load | Exit | Seconds | Result |
+| --- | --- | --- | --- | --- | --- |
+| Full suite, sqlite 3.46.1, run A | 2026-12-15 21:24:50 | 2.74 | 0 | 384 | 561 tests OK (skipped=4) |
+| Full suite, sqlite 3.46.1, run B | 2026-12-15 21:31:14 | 4.04 | 0 | 373 | 561 tests OK (skipped=4) |
+| Full suite, sqlite 3.53.1 | 2026-12-15 21:37:27 | 5.16 | 0 | 387 | 561 tests OK |
+| Named mutation run, A | 2026-12-15 21:43:54 | 4.40 | 0 | 1131 | baseline green on 194 tests; killed=244 survived=0 |
+| Named mutation run, B | 2026-12-15 22:02:45 | 3.69 | 0 | 1139 | baseline green on 194 tests; killed=244 survived=0 |
+
+The four skips on sqlite 3.46.1 are all `contentless_unindexed` rules, each with the reason "sqlite
+3.46.1 is older than 3.48.0, which this rule's table needs". On sqlite 3.53.1 the same rules ran and
+passed.
 
 ## Disclosures
 
@@ -152,9 +169,17 @@ next commit, which changes no code file.
   of not trusting a name.
 - **The F4 limit ignores `ID_ALLOCATOR_MEMORY_BUDGET`.** A snapshot holds at most four parts at
   once (three, plus the second read of one), so its peak is about four times `MemAvailable // 16`.
-- **The super-journal check over-blocks** a record sqlite would ignore because its length is not
-  smaller than the name buffer (`len >= nSuper`), and it takes a checksum match on either sign of
-  `char` (sqlite's sum depends on the platform). Both make a copy BLIND that sqlite might have read.
+- **The super-journal check over-blocks** in three cases that sqlite would read normally:
+  - a record whose length is not smaller than the name buffer (`len >= nSuper`), which sqlite
+    ignores;
+  - a record whose name begins with a 0 byte. This case was found in the self-review after the
+    commit. Measured on sqlite 3.46.1 and 3.53.1, such a journal is rolled back as if it named no
+    super-journal (`exp/probe_r11_super_nul.txt`);
+  - a checksum that matches only one sign of `char`. The tool accepts a match on either sign,
+    because sqlite's sum depends on the platform.
+
+  In each case the copy is BLIND although sqlite might have read it. None of these cases can make
+  an id look free.
 - **F6 is documented, not fixed.**
 - **Two expectations were corrected by measurement, before the commit.** FTS3 has no `compress=`
   option (measured on sqlite 3.46.1): the first draft expected the id under the virtual table; it is
@@ -167,6 +192,14 @@ next commit, which changes no code file.
   not exercise them; they run on sqlite 3.53.1 (Python 3.14.10 from `uv`).
 - **The `realpath` BLIND branch** is reached only by a link loop or a race (a target removed between
   the presence check and the resolution); the link loop is tested directly.
+- **Two test descriptions are out of date (found after the final runs, left unchanged).** In
+  `tests/test_id_allocator.py`, the rule `fts5_shadow` and the contract row `DB08` still say "the
+  virtual table is skipped". The comment in `test_r8_db08` makes the same claim. That was true in
+  revision 10. In revision 11 the virtual table is read through itself (`virtual_table_rows`).
+  The tests still pass for the right reason. Ordinary and shadow tables are read before virtual
+  tables, so the id is reported under `x_content`. Only the first table that holds an id is
+  reported, so the `assertNotIn` on `:x)` still holds. Changing these strings would change a code
+  file after the final runs, so they are left as they are and listed as owed below.
 - **RW2 is recorded equivalent by an argument, not a measurement:** a rollback journal holds only
   original page images, so playing back any prefix of a changed journal onto an unchanged database
   file leaves that file as it was; a change to the database file itself is caught by the file's own
@@ -186,3 +219,5 @@ next commit, which changes no code file.
 - Ids split across overflow pages of a large database: UNCONFIRMED (unchanged).
 - The F6 limit stays: a stale external text that gives the same tokens as the index is read as it
   is now.
+- Correct the descriptions of `fts5_shadow` and `DB08`, and the comment in `test_r8_db08`, so that
+  they say the virtual table is read (see Disclosures). These are description changes only.
