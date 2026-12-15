@@ -1,7 +1,7 @@
 # v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09
 
-**Revision:** 1
-**Last modified:** 2026-12-09T20:55:00Z
+**Revision:** 2
+**Last modified:** 2026-12-15T14:00:00Z
 **Status:** UNFILED - owed. Every row below is owed work that has NO row in `docs/workable_items.db` on
 `main` yet. They are not filed because the collision-free id allocator (D-27, vehicle
 `vehicle/id-allocator-structural`, tip `f188517d`) has not landed on `main`; minting ids by hand now
@@ -15,8 +15,8 @@ Context: the weekly limit on alias `claude3` killed about 20 agents on 2026-12-0
 
 | # | Owed item (proposed title) | Type | Evidence (measured) | Blocks |
 | --- | --- | --- | --- | --- |
-| U1 | `release_all.sh --record-retest-evidence` compares a 12-char head with a 40-char head and refuses the real full-suite log | Bug | RED commit `c6761965` on `task/retest-evidence-head-length` names `CON-2022`; `sqlite3 docs/workable_items.db "select … where atm_id='CON-2022'"` returns no row on `main` — the id was named, never filed | §11.4.40 retest record, production tag |
-| U2 | Release engine must accept `<release>-pre-<N>` tags (round 3 structural review owed) | Task | `task/release-accept-pre-n` tip `54def823` (5 unique commits, last a `wip(recovery)`); no tracker row found by title search for `pre-N` | production tag `helixconstitution-v74` |
+| U1 | `release_all.sh --record-retest-evidence` compares a 12-char head with a 40-char head and refuses the real full-suite log (S1); and it accepts any `RESULT:` word containing `PASS` (`case … *PASS*`), so `PASS-FULL-WITH-KNOWN` (exit 7) and `PARTIAL-*` words containing `PASS` would be recorded as a retest (S3) | Bug | RED commit `c6761965` on `task/retest-evidence-head-length` names `CON-2022`; `sqlite3 docs/workable_items.db "select … where atm_id='CON-2022'"` returns no row on `main` — the id was named, never filed. Update 2026-12-15: the local branch (tip `91de4173`, 5 commits ahead of `github/main`; `github/task/retest-evidence-head-length` is at `a294d950`, 2 ahead) carries both fixes, `36775332` (S1) and `eb3cfda7` (S3), not merged and not claimed reviewed here. S1/S3 were found again by the v74 manual QA catalogue round 3 (`task/v74-manual-qa-catalogue`) and are cited there by branch, not by id; the id `CON-2022` is provisional and collides with other vehicles (`task/release-accept-pre-n`, `vehicle/mask-local-paths`), so file through the allocator | §11.4.40 retest record, production tag |
+| U2 | Release engine must accept `<release>-pre-<N>` tags (round 3 structural review owed); while a `-pre-N` tag is the newest tag `release_all.sh` dies with exit 2 "refusing to guess a version" on every invocation (S2) | Task | `task/release-accept-pre-n` tip `54def823` (5 unique commits, last a `wip(recovery)`); no tracker row found by title search for `pre-N`. Update 2026-12-15: the local branch is at `5278a8fd` (7 ahead of `github/main`, round-3 commit `06b072f9`), `github/task/release-accept-pre-n` still at `54def823`; not merged. Its commits use ids `CON-2021`..`CON-2027`, which collide with `vehicle/mask-local-paths` (`CON-2020`..`CON-2026`); S2 is cited by branch in the v74 manual QA catalogue, not by id | production tag `helixconstitution-v74` |
 | U3 | CodeGraph single-writer memory limits computed from the host (PSI gate) | Task | `vehicle/cg-writer-limits` commit `85207539` carries `Roadmap-Item: UNFILED - owed`; it deletes `config/index/writer_limits.yaml` and merged dynamic-limits `485e7af2`, not the current `0260ec8f` — re-merge before review | CodeGraph rebuild |
 | U4 | Respawn every agent killed by the `claude3` weekly limit and review its `wip(recovery)` commit (§11.4.147(e)) — 13 worktrees (12 branches + detached `wt-gates-base`) | Task | 13 worktrees with exactly one `wip(recovery)` commit dated 21:44 CET (list in CONTINUATION rev 22) | every item in that list |
 | U5 | Detached worktree `wt-gates-base` holds an unreviewed `wip(recovery)` commit `11034c69` on no branch | Task | `git -C …/wt-gates-base rev-parse --abbrev-ref HEAD` = `HEAD`; 1 unique commit | loss risk on prune (§9.2) |

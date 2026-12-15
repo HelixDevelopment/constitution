@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
-| Last modified | 2026-12-15T12:00:00Z |
+| Revision | 4 |
+| Last modified | 2026-12-09T01:49:23Z |
 
 ## CON-001 — speckit F-A: assert the REDUCED label in the PASS verdict line
 
@@ -7708,28 +7708,4 @@ Measured 2026-12-08 in the vehicle/third-party-register worktree: after workable
 
 **Affected scope / file-scope manifest:**
 scripts/workable-items/cmd/workable-items/export_revision.go; docs/Issues.md; docs/Fixed.md
-
-## CON-2020 — Release engine refuses every invocation once a -pre-N tag is the newest tag (S2)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** High
-
-scripts/release/release_all.sh derives CUR_TAG as the newest tag matching TAG_PREFIX[0-9]* with -v:refname order; on this repository that is helixconstitution-v74-pre-2, whose remainder 74-pre-2 is split only on -dev-, fails the dotted-digit check at line 192 and dies with exit 2 'refusing to guess a version'. Every invocation stops there: --dry-run, explicit --tag (including helixconstitution-v74 --production), --with-retest and --record-retest-evidence. Blocks the v74 cut through the engine. Evidence: docs/mission/v74/evidence/qa_catalogue_r3_release_engine_findings.txt
-
-## CON-2021 — release_all.sh --record-retest-evidence compares a 12-char log head with the 40-char HEAD (S1)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** High
-
-run_full_suite.py line 3490 writes identity: head=<12 chars>; release_all.sh extracts it and compares it with the full git rev-parse HEAD, so every genuine full-suite log of the current commit is refused with 'the log ran against X but HEAD is Y'. Reproduced in isolation (the engine path is masked by the -pre-N tag refusal). Evidence: docs/mission/v74/evidence/qa_catalogue_r3_release_engine_findings.txt
-
-## CON-2022 — release_all.sh --record-retest-evidence accepts PASS-FULL-WITH-KNOWN (exit 7) as a retest (S3)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-
-The record block matches the RESULT word with case *PASS* and then writes rc 0, so a PASS-FULL-WITH-KNOWN log would be recorded as a section 11.4.40 retest although run_full_suite.sh states only exit 0 of an --include-heavy run is a retest. Spotted by the independent review of the v74 manual QA catalogue (round 2). Evidence: docs/mission/v74/evidence/qa_catalogue_r3_release_engine_findings.txt
 
