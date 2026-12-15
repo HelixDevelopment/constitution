@@ -724,7 +724,7 @@ EOS
     #    (91 + 10 = 101) is refused; the same holds for a FIXED timeout. Round 6 (the S5 flake): a bound EQUAL to the budget is
     #    refused too. Some time always passes between the run's start and its first call, so with an exact clock such a call
     #    could never start; the old whole-second clock let it start only when no second boundary fell in that time (measured
-    #    0.09-0.35 s), so it labelled nothing at random.
+    #    0.09-0.37 s in 45 runs on one host), so it labelled nothing at random.
     samples 3; export JEV_CALIBRATE_ALIAS_CMD="$T/ok"; : > "$T/calls.ok"
     for kv in "JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200" "JEV_CALIBRATE_LABEL_TIMEOUT_MIN=150 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=200" \
               "JEV_CALIBRATE_LABEL_TIMEOUT_MAX=91" "JEV_CALIBRATE_LABEL_TIMEOUT_MIN=91 JEV_CALIBRATE_LABEL_TIMEOUT_MAX=95" \

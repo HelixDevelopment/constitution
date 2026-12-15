@@ -450,7 +450,7 @@ else
   # clamped there), so a MIN or MAX above the run budget would let the run pick a timeout with which no call can ever start inside
   # the budget. Refused up front, rc 2, before any call. Round 5, F4: the bound is the call's whole wall time, timeout + 2 x
   # KILL_GRACE. Round 6 (the S5 flake): a bound EQUAL to the budget is refused too. Some time always passes between the run's
-  # start and its first admission (measured 0.09-0.35 s, the reply-reader probe runs there), so with the exact clock below such
+  # start and its first admission (measured 0.09-0.37 s in 45 runs on one host; the reply-reader probe runs there), so with the exact clock below such
   # a call could never start; the old whole-second clock let it start only when no second boundary fell in that time.
   for _k in JEV_CALIBRATE_LABEL_TIMEOUT_MIN:"$TO_MIN" JEV_CALIBRATE_LABEL_TIMEOUT_MAX:"$TO_MAX"; do
     if [ $(( ${_k#*:} + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then
