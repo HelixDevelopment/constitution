@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 2
-**Last modified:** 2026-12-07T12:05:59Z
+**Revision:** 3
+**Last modified:** 2026-12-15T17:30:00Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -41,6 +41,7 @@ clean zero).
 | [scripts/](scripts/README.md) | The §11.4.18 companion guide of every `scripts/**` tool. |
 | [security/](security/SLSA_LEVEL.md) | Supply-chain and build-integrity records: the §11.4.246 SLSA level of this repository, clause by clause, with the evidence and the target. |
 | [services/](services/CAPABILITY_MATRIX.md) | The §11.4.254 capability matrix: per component its boot invariants, the capabilities it offers and the capabilities it requires from others. |
+| [superpowers/v75/](superpowers/v75/README.md) | The v75 research and SpecKit planning package (draft, PROVISIONAL): inventory, research questions, candidate roadmap, spec seeds and kickoff checklist. |
 | [testing/](testing/README.md) | Test-type coverage and testing methodology notes. |
 
 The remaining areas under `docs/` carry no directory index because the root README, or a document it
