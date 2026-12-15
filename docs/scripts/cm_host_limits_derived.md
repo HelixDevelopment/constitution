@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-15 (review r2: statement-scoped derivation) |
+| Last modified | 2026-12-15 (review r3/r4: shell tokenizer for statements and strings; pids binding over every cgroup level) |
 | Status | active (gate implemented; ratchet baseline seeded) |
 
 ## What it checks
@@ -20,12 +20,20 @@ thread reserves, load/PSI thresholds, timeouts, sleeps, retry counts, batch size
   string, or a trailing comment on the previous code line, does not count;
 - or **listed in the ratchet baseline** `config/host_limits/baseline.tsv` (pre-existing debt that may only shrink).
 
-The classifier works on the code part of the line with strings removed: a derivation token inside a string, or an
-override such as `${x:-30}` elsewhere on the line, does not cover a different literal. An override counts only
-when the literal itself lies inside the override expression. A derivation counts only when it is in the SAME
-statement as the literal (statements split at `;`, `&&`, `||` and `|`), or when that statement uses a variable an
-earlier statement of the same line assigned from a derivation (`n=$(nproc); JOBS=$((n / 2))`). A measured-capacity
-token in another statement does not launder the literal (review r2 F-C; needles and fixture G19/G20 pin it).
+The classifier works on the code part of the line. For shell-like files (everything except Python and the C-like
+`.js .mjs .ts .go`) a tokenizer reads the line: single-quoted text is blanked; inside double quotes the plain text is
+blanked and only the live expansions are kept (`$name`, `${...}`, `$(...)`, `$((...))`, backticks), so a derivation
+token in plain string text (`echo "nproc is the tool"`) does not count; an override such as `${x:-30}` elsewhere on
+the line does not cover a different literal either. An override counts only when the literal itself lies inside the
+override expression. A derivation counts only when it is in the SAME statement as the literal, or when that
+statement uses a variable an earlier statement of the same line assigned from a derivation
+(`n=$(nproc); JOBS=$((n / 2))`). Statements are split only at depth 0, that is outside every quote, `$( )`,
+`$(( ))`, `(( ))`, `${ }`, backtick and `( )` group, at `;`, `&`, `&&`, `||`, `|` and `|&`; an `&` or `|` that belongs
+to a redirection (`2>&1`, `&>f`, `<&0`, `>|f`) is not a separator, and `JOBS=$( { nproc || echo 4; } )` is one
+statement. A variable counts as used only as `$v` or `${v...}`, or by its bare name inside an arithmetic body: the
+name inside an option word (`make -x`) is not a use. A measured-capacity token in another statement does not launder
+the literal (review r2 F-C, review r3 R3-C; needles and fixtures G19-G25 pin it). Python and C-like lines keep the
+earlier lexical rule: strings blanked, statements split at `;`, `&&`, `||` and `|`, a bare name is a use.
 
 The gate FAILs and names `path:line` when:
 
@@ -54,7 +62,7 @@ Not scanned, and listed rather than counted as clean: lines past column 600 (`GA
 cap (`GAP oversize`) and tracked symbolic links (`GAP symlink`).
 
 The instrument is `scripts/host_limits/scan_host_literals.py`. It runs its own control needles
-(14 positive, 3 negative, 2 comment) before every scan and refuses to report if any fails.
+(29 positive, 1 Python, 3 negative, 2 comment) before every scan and refuses to report if any fails.
 
 Runtime: about two minutes on the reference tree, so the gate is not in the §11.4.32 post-pull sweep; it is listed
 in `config/constitution_rules_sweep_unregistered.tsv` as `too-slow-for-sweep`.
@@ -68,11 +76,11 @@ in `config/constitution_rules_sweep_unregistered.tsv` as `too-slow-for-sweep`.
 | memory ceiling | 60% of MemTotal (§12.6) |
 | reserve cores | max(1, cores / 8) |
 | thread reserve | min(max(1024, 64 × cores, 5% of RLIMIT_NPROC), RLIMIT_NPROC / 2) (§12.12) |
-| jobs | min over cores-reserve, (MemAvailable ∧ ceiling) / per-job, (nproc limit − used − reserve) / threads-per-job; exit 3 (prints 1) when not even one job fits; `HELIX_JOBS` may exceed the CPU bound but never the memory or thread bound |
+| jobs | min over cores-reserve, (MemAvailable ∧ ceiling) / per-job, pids slack / threads-per-job, where pids slack = the least (free − thread reserve of that level's limit) over EVERY limited cgroup level of the chain and RLIMIT_NPROC (review r3 R3-A: the level with the least raw headroom is not necessarily the binding one, because the reserve grows with the limit); exit 3 (prints 1) when not even one job fits; `HELIX_JOBS` may exceed the CPU bound but never the memory or thread bound |
 | timeout scale (×100) | clamp(max(100, 400/cores) × max(100, load×100/cores) / 100, 100, 1000); `HELIX_TIMEOUT_SCALE` (≥ 100) overrides, capped at 1000; scaled timeouts saturate instead of overflowing |
 | disk floor | max(2 × expected write, min(5% of volume, 60 GiB), 1 GiB) |
 | memory floor | capped at the ceiling (exit 3 when capped) |
-| memory measures | total = min(MemTotal, cgroup `memory.max`/`memory.high` of every ancestor of this process's cgroup); available = min(MemAvailable, each cgroup's limit − current + inactive_file); cores = min(online CPUs, ceil(cgroup `cpu.max` quota / period)); a malformed cgroup file is an error, never a default |
+| memory measures | total = min(MemTotal, cgroup `memory.max`/`memory.high` of every ancestor of this process's cgroup); available = min(MemAvailable, each cgroup's limit − current + inactive_file); cores = min(online CPUs, ceil(cgroup `cpu.max` quota / period)); pids = every limited level as free:limit; each measure walks only its own controller, so a malformed file of one controller never hides another's measurement; a malformed cgroup file is an error, never a default |
 
 Tests: `scripts/lib/test_host_capacity.sh` (weak 2 cores / 4 GiB, medium, strong 128 cores / 1 TiB,
 tiny-ulimit profiles) and `scripts/lib/test_host_capacity_mutation.sh` (paired mutations).
@@ -82,17 +90,21 @@ tiny-ulimit profiles) and `scripts/lib/test_host_capacity_mutation.sh` (paired m
 `scripts/gates/cm_host_limits_derived_mutation_test.sh` builds fixture repositories and checks:
 golden-FALSE (derived / override / annotated / comment-carrier lines PASS), golden-TRUE (a new
 `timeout 30` FAILs and is named), baselined literal PASS, annotation without a reason FAIL, the round-2 bypass
-witnesses (trailing comment token, `${x:-}` elsewhere on the line, annotation inside a string, one-word reason, a literal in a `*)` case arm), a different literal on a baselined path,
+witnesses (trailing comment token, `${x:-}` elsewhere on the line, annotation inside a string, one-word reason, a literal in a `*)` case arm), the round-3 statement witnesses (a derivation after a background `&`, after a pipe, only in plain string text, a derived name only inside an option word, and `JOBS=$( { nproc || echo 4; } )` as one statement), a different literal on a baselined path,
 multiset copies, stale rows, growth against a base ref (with a control that the same tree passes without it),
 BLIND on an empty corpus, an unreadable file, a missing control needle and an unreadable baseline, and usage 64;
-then 17 scanner mutations, each of which must be killed, and a crashing-scanner stub that the gate must read as
-BLIND.
+then 28 scanner mutations (including the reviewer's SM1, a single `|` dropped from the separators, and SM2, a derived
+variable matched as a substring), each of which must be killed, and a crashing-scanner stub that the gate must read
+as BLIND.
 
 ## Honest boundary (§11.4.6)
 
-The scanner is a regex census with a quote-aware line splitter, not a parser. It finds host-dependent numbers by
+The scanner is a regex census with a line tokenizer, not a parser. It finds host-dependent numbers by
 shape, so it has false positives (for example `*_LOADED=1` matched as load) and can miss a literal spelled in an
 unusual way. It does not follow variables: a literal moved into a variable and used elsewhere is counted where it is
-written. `derived` is decided per line. 383 tracked code files outside the scanned directories (mostly `docs/qa`)
+written. `derived` is decided per line, and the tokenizer keeps no state between lines: a line that starts inside a
+multi-line string is read as if it started in code (such lines are baselined with a written justification, because
+an annotation there would be string content), a `case` pattern `)` inside `$( )` closes that frame early, and `&&`
+or `||` inside `[[ ]]` splits a statement (the conservative direction: fewer credits, more literals). 383 tracked code files outside the scanned directories (mostly `docs/qa`)
 are not scanned. The baseline records current debt; it does not claim every baselined line is wrong.
 The full enumeration with a per-row class is `docs/host_limits/enumeration.tsv`.

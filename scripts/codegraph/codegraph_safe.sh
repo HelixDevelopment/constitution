@@ -85,8 +85,10 @@
 #   CG_SAFE_PROBE_TOOL       default fk_cascade_probe.py beside this script
 #   CG_SAFE_MIN_THREAD_HEADROOM  free thread slots required (§12.12); default DERIVED (hc_derive_thread_reserve):
 #                            min(max(1024, 64 x cores, 5% of RLIMIT_NPROC), RLIMIT_NPROC / 2). The variable may only
-#                            RAISE that reserve (a lower value is ignored, a non-decimal one is FAIL). The same rule
-#                            derives the reserve kept free under the cgroup pids.max of the binding level (min_pids_headroom).
+#                            RAISE that reserve (a lower value is ignored; a non-decimal value, or one of more than 18
+#                            digits after its leading zeros, is FAIL). The same rule derives the reserve kept free under the
+#                            cgroup pids.max of EVERY limited level of the chain; the level with the least slack (free -
+#                            its reserve) is printed as cgroup_pids_free / cgroup_pids_limit / min_pids_headroom.
 #   CG_SAFE_LIMITS_FILE      consumer-data limits file (key `min_mem_avail_gib: N`, derived lower bound <= N <= 9999) setting the MemAvailable
 #                            floor; default <project>/config/index/writer_limits.yaml when present; set-but-empty / non-regular /
 #                            empty / > 64 KiB / duplicate / nested / non-numeric => preflight REFUSED (exit 6). A limits file is the
@@ -402,7 +404,7 @@ resolve_mem_floor() {
             FLOOR_BAD="env CG_SAFE_MIN_MEM_AVAIL_KB=$ekb kB would LOWER the floor below $FLOOR_KB kB ($FLOOR_SRC); env may only RAISE it — lower it with $FLOOR_KEY in the limits file"; return 0
         fi
         FLOOR_KNOB=1
-        [ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }  # host-limit: override 10# is the base-10 prefix of the env value
+        [ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }  # host-limit: constant 10# is the base-10 radix prefix, not a limit
     fi
     if [ "$FLOOR_KB" -lt "$FLOOR_LOWER_KB" ]; then
         FLOOR_BAD="floor $FLOOR_KB kB ($FLOOR_SRC) is below the $FLOOR_LOWER_KB kB lower bound (2 x the $HEAP_FLOOR_MB MiB heap floor)"
@@ -413,7 +415,7 @@ resolve_mem_floor() {
 # ================================================================ preflight ==
 preflight() {
     # prints measurements; returns 0 PASS / 1 FAIL
-    local target="$CGD" free db_bytes min_free mem ov tl used head minh vol_size total_kb meas_total_kb cores tw_bytes ok=0
+    local target="$CGD" free db_bytes min_free mem ov tl used head minh vol_size total_kb meas_total_kb cores tw_bytes rh rv pids pb pf pl minp ok=0
     [ -d "$target" ] || target="$P"
     free="$(df -B1 --output=avail "$target" 2>/dev/null | tail -n 1 | tr -d ' ')"
     case "$free" in ''|*[!0-9]*) echo "free_bytes=unreadable"; return 1 ;; esac
@@ -477,29 +479,41 @@ preflight() {
     # default thread headroom DERIVED (hc_derive_thread_reserve <limit> <cores>): max(1024, 64 x cores, 5% of the limit),
     # never more than half the limit — so never below the historical 1024 where RLIMIT_NPROC allows it (§12.12).
     # CG_SAFE_MIN_THREAD_HEADROOM may only RAISE it (review r2 P-1: it used to replace it, so 0 switched the check off).
-    cores="$(hc_measure_cores 2>/dev/null)" || cores=1
+    # An unreadable core count (nproc, or a malformed cgroup cpu.max of the chain) is FAIL, never a 1-core fallback that
+    # would shrink every derived reserve (review r3; fail closed, §11.4.201(4)).
+    cores="$(hc_measure_cores 2>/dev/null)" || cores=""
+    case "$cores" in ''|*[!0-9]*) echo "PREFLIGHT FAIL threads: core count unreadable (nproc or cgroup cpu.max of the chain)"; ok=1; cores=1 ;; esac
     minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null || echo 1024)"
+    # the raise is validated ONCE and used for both reserves (RLIMIT_NPROC and the cgroup pids chain): a plain decimal of
+    # at most 18 digits after its leading zeros (inside int64, like host_capacity.sh _hc_isnum); a longer value is its own
+    # FAIL (review r3 R3-G: it used to be reported as "not a decimal" and then broke a later `[` test with shell noise)
     rh="${CG_SAFE_MIN_THREAD_HEADROOM:-}"
     case "$rh" in
-        '') ;;
-        *[!0-9]*|??????????????????*) echo "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '$(printf '%s' "$rh" | cut -c1-40)' is not a decimal"; ok=1 ;;
-        *) rh="$(printf '%s' "$rh" | sed 's/^0*//')"; [ -n "$rh" ] || rh=0; [ "$rh" -gt "$minh" ] && minh="$rh" ;;
+        '') rh=0 ;;
+        *[!0-9]*) echo "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '$(printf '%s' "$rh" | cut -c1-40)' is not a decimal"; ok=1; rh=0 ;;
+        *) rv="$(printf '%s' "$rh" | sed 's/^0*//')"; [ -n "$rv" ] || rv=0
+           if [ "${#rv}" -gt 18 ]; then
+               echo "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '$(printf '%s' "$rh" | cut -c1-40)' is too large (more than 18 digits)"; ok=1; rh=0
+           else rh="$rv"; fi ;;
     esac
+    [ "$rh" -gt "$minh" ] && minh="$rh"
     echo "thread_limit=$tl"; echo "threads_used=$used"; echo "min_thread_headroom=$minh"
     if [ "$tl" != "unlimited" ]; then
         head=$((tl - used))
         [ "$head" -ge "$minh" ] || { echo "PREFLIGHT FAIL threads: headroom $head < $minh (ulimit -u $tl, used $used) — §12.12"; ok=1; }
     fi
     # review r2 F-A: RLIMIT_NPROC is per uid; inside a scope fork/clone fails first at the cgroup pids.max of the chain.
-    # The binding level's headroom (pids.max - pids.current, minimum over the chain) must keep the reserve derived from
-    # that level's pids.max (raised by the same variable). An unreadable or malformed pids file is FAIL, never guessed.
+    # review r3 R3-A: EVERY limited level must keep its own reserve, derived from that level's pids.max (and raised by the
+    # same variable), and that reserve grows with the limit, so the level with the least raw headroom is not always the
+    # binding one: hc_derive_pids_binding (the same function hc_derive_jobs uses) picks the level with the least slack,
+    # free - reserve, over the whole chain, and its free / limit / reserve are printed and compared. An unreadable or
+    # malformed pids file is FAIL, never guessed.
     pids="$(hc_measure_pids_headroom)" || pids=""
-    case "$pids" in
-        "max max") ;;
-        [0-9]*" "[0-9]*)
-            pf="${pids%% *}"; pl="${pids#* }"
-            minp="$(hc_derive_thread_reserve "$pl" "$cores" 2>/dev/null || echo 1024)"
-            case "$rh" in ''|*[!0-9]*) ;; *) [ "$rh" -gt "$minp" ] && minp="$rh" ;; esac
+    pb="$(hc_derive_pids_binding "$cores" "$pids" "$rh" 2>/dev/null)" || pb=""
+    case "$pb" in
+        max) ;;
+        [0-9]*" "[0-9]*" "[0-9]*)
+            pf="${pb%% *}"; pl="${pb#* }"; minp="${pl#* }"; pl="${pl%% *}"
             echo "cgroup_pids_free=$pf"; echo "cgroup_pids_limit=$pl"; echo "min_pids_headroom=$minp"
             [ "$pf" -ge "$minp" ] || { echo "PREFLIGHT FAIL threads: cgroup pids headroom $pf < $minp (pids.max $pl) — §12.12"; ok=1; } ;;
         *) echo "cgroup_pids_free=unreadable"; echo "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)"; ok=1 ;;

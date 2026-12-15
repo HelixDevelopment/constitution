@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Last modified | 2026-12-15 |
 | Created | 2026-12-09 |
 | Status | enumeration complete; fixes partial (see "Remaining") |
@@ -78,13 +78,15 @@ Doc/code mismatch found: the `host_guard.sh` header says "agent cap 30" while th
 ## The capacity library: which limits it respects
 
 `scripts/lib/host_capacity.sh` (companion: `docs/scripts/host_capacity.md`) is the one deriver. On cgroup v2 it walks
-the process's own cgroup and every ancestor and takes the binding (scarcest) value of each controller limit:
+the process's own cgroup and every ancestor and takes the binding value of each controller limit. Each measurement
+walks only its own controller, so a malformed file of one controller (for example `pids.max`) never hides the
+measurement of another (review r3 CM4):
 
 | Controller | Files read | Used for |
 | --- | --- | --- |
 | memory | `memory.max`, `memory.high` (the lower one per level), `memory.current`, `memory.stat` (`inactive_file`) | total = min(MemTotal, limit); available = min(MemAvailable, headroom) |
 | cpu | `cpu.max` (ceil(quota / period)) | cores = min(affinity `nproc`, quota) |
-| pids | `pids.max`, `pids.current` | thread headroom = min(RLIMIT_NPROC - uid threads, pids.max - pids.current); each bound keeps its own derived reserve (review r2 F-A) |
+| pids | `pids.max`, `pids.current` | every limited level is kept as free:limit; the binding level is the one with the LEAST SLACK, slack = free − max(thread reserve of that level's own limit, `CG_SAFE_MIN_THREAD_HEADROOM`), over every level; ties keep the deepest level. The level with the least raw headroom is not necessarily the binding one, because the reserve grows with the limit (review r3 R3-A: scope 1500 free of 6000, slice 2000 free of 40000 → the slice binds). One function, `hc_derive_pids_binding`, decides this for both the job count and the codegraph preflight. RLIMIT_NPROC − uid threads keeps its own reserve (review r2 F-A) |
 
 Not read (honest boundary, review r2 P-2): **cgroup v1 and hybrid hosts.** Without a unified `0::` line in
 `/proc/self/cgroup`, or without the v2 files, the walk reports `max` for every field and only the host-wide
@@ -92,6 +94,9 @@ measurements (MemTotal, MemAvailable, `nproc`, RLIMIT_NPROC) bind. A v1 `memory.
 or `pids.max` under a v1 hierarchy is therefore ignored. Other v2 controls that can stall work but are not limits on
 a count or a size (`io.max`, `memory.swap.max`, `cpuset.cpus` beyond the affinity `nproc` already reflects, `hugetlb`)
 are not read either. Supporting v1 is owed work.
+
+Evidence of review round 4 (RED before the fix, GREEN after, two final runs of every suite):
+[`evidence/r4_2026-12-15/`](evidence/r4_2026-12-15/).
 
 ## Remaining (by blast radius)
 

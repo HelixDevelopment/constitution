@@ -15,9 +15,11 @@
 #   hc_measure_*  read the live host. They are cgroup-v2-aware through hc_cg_walk: the process's OWN
 #                 cgroup (/proc/self/cgroup) and EVERY ancestor up to the root are read and the minimum
 #                 limit wins (on cgroup v2 the root has no memory.max/cpu.max; the binding limits sit on
-#                 the slice/scope, e.g. an agent app.slice shared by every session). They print a decimal integer,
-#                 the word `unlimited` (nproc limit only) or nothing on failure
-#                 (an unreadable value is never guessed; callers decide fail-closed).
+#                 the slice/scope, e.g. an agent app.slice shared by every session). Each one walks ONLY its own
+#                 controller, so a broken file of one controller never hides another controller's measurement.
+#                 They print a decimal integer, the word `unlimited` (nproc limit only), the pids level list
+#                 (hc_measure_pids_headroom) or nothing on failure (an unreadable value is never guessed;
+#                 callers decide fail-closed).
 #   hc_derive_*   are PURE: every input is an argument, so a synthetic host profile
 #                 (weak / medium / strong) is tested without any environment seam.
 #                 They print one decimal integer on stdout and return 0, or return 2
@@ -35,13 +37,17 @@
 # Formulas (all integer arithmetic; kB = KiB)
 #   ceiling_kb(total)              = total * 60 / 100                       (§12.6)
 #   reserve_cores(cores)           = max(1, cores / 8)
-#   jobs(cores, avail, total, per_job_kb, nproc_lim, threads_used, thr_per_job, pids_free, pids_lim)
+#   jobs(cores, avail, total, per_job_kb, nproc_lim, threads_used, thr_per_job, pids_levels)
 #                                  = max(1, min(cores - reserve_cores,
 #                                               min(avail, ceiling) / per_job_kb,
 #                                               (nproc_lim - threads_used - thread_reserve(nproc_lim)) / thr_per_job,
-#                                               (pids_free - thread_reserve(pids_lim)) / thr_per_job))
+#                                               pids_slack(pids_levels) / thr_per_job))
 #                                    the last term only when the cgroup chain has a pids limit (pids.max is what
 #                                    makes fork/clone fail with EAGAIN inside a scope; RLIMIT_NPROC is per uid)
+#   pids_slack(levels, raise=0)    = min over EVERY limited level i of (free_i - max(thread_reserve(limit_i), raise))
+#                                    (review r3 R3-A: the reserve grows with each level's own limit, so the level with
+#                                     the least RAW headroom is not always the binding one; the binding level is the one
+#                                     with the least slack, ties keep the deepest level; hc_derive_pids_binding)
 #   thread_reserve(nproc_lim, cores)
 #                                  = min(max(1024, 64 * cores, nproc_lim * 5 / 100), nproc_lim / 2)
 #                                    (§12.12 headroom: never below the historical 1024 where the limit
@@ -65,8 +71,9 @@
 #   cgroup walk (hc_cg_walk root rel): mem_limit_kb = min over the chain of min(memory.max, memory.high);
 #                mem_free_kb = min over the chain of (limit - memory.current + inactive_file), >= 0
 #                (inactive file cache is reclaimable, active is not counted); cpu = min over the chain of
-#                ceil(quota / period); pids_free = min over the chain of (pids.max - pids.current), >= 0, and
-#                pids_lim = the pids.max of the level that gave that minimum; a field with no limit anywhere prints `max`.
+#                ceil(quota / period); pids_levels = EVERY level with a pids limit as `free:limit`, deepest first,
+#                comma-separated, free = pids.max - pids.current, >= 0 (the binding level is chosen by
+#                hc_derive_pids_binding, never by the walk); a field with no limit anywhere prints `max`.
 #                Controllers read: memory (memory.max, memory.high, memory.current, memory.stat), cpu (cpu.max),
 #                pids (pids.max, pids.current). cgroup v1 / hybrid hosts are NOT read (no unified "0::" line or no
 #                v2 files): the walk then reports `max` and only the host-wide measurements bind (honest gap).
@@ -83,16 +90,21 @@ _hc_max()   { if [ "$1" -gt "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"
 _hc_clamp() { _hc_c=$(_hc_max "$1" "$2"); _hc_min "$_hc_c" "$3"; }
 
 # ----------------------------------------------------------------- measure ---
-# hc_cg_walk <cgroup_root> <relative_path>: walk the cgroup and every ancestor (pure: no env, a fixture tree tests it).
-#   prints "<mem_limit_kb|max> <mem_free_kb|max> <cpus|max> <pids_free|max> <pids_lim|max>";
-#   exit 2 when a limit file exists but is unreadable or malformed.
+# hc_cg_walk <cgroup_root> <relative_path> [all|memory|cpu|pids]: walk the cgroup and every ancestor (pure: no env, a
+#   fixture tree tests it). Prints "<mem_limit_kb|max> <mem_free_kb|max> <cpus|max> <pids_levels|max>", pids_levels =
+#   every level with a pids limit as `free:limit`, deepest first, comma-separated. With a controller selector only that
+#   controller's files are read and the other fields print `-` (review r3: a malformed pids.max used to fail the memory
+#   measurement first, so the pids branch of a caller was unreachable). Exit 2 when a limit file of a read controller
+#   exists but is unreadable or malformed, or on a bad argument.
 hc_cg_walk() (
-  _root=${1-}; _rel=${2-}
+  _root=${1-}; _rel=${2-}; _sel=${3:-all}
   [ -n "$_root" ] && [ -d "$_root" ] || return 2
   case $_rel in /*|'') ;; *) return 2 ;; esac
-  _d="$_root$_rel"; _lim=max; _free=max; _cpu=max; _pf=max; _pl=max
+  case $_sel in all|memory|cpu|pids) ;; *) return 2 ;; esac
+  _d="$_root$_rel"; _lim=max; _free=max; _cpu=max; _pids=max
   while :; do
     if [ -d "$_d" ]; then
+      case $_sel in all|memory)
       _l=max
       for _f in memory.max memory.high; do
         [ -e "$_d/$_f" ] || continue
@@ -111,7 +123,9 @@ hc_cg_walk() (
         fi
         _fr=$(( _l - _cur / 1024 + _ina / 1024 )); [ "$_fr" -ge 0 ] || _fr=0
         if [ "$_free" = max ]; then _free=$_fr; else _free=$(_hc_min "$_free" "$_fr"); fi
-      fi
+      fi ;;
+      esac
+      case $_sel in all|cpu)
       if [ -e "$_d/cpu.max" ]; then
         [ -r "$_d/cpu.max" ] || return 2
         read -r _q _p < "$_d/cpu.max" || return 2
@@ -120,7 +134,9 @@ hc_cg_walk() (
           _c=$(( (_q + _p - 1) / _p )); [ "$_c" -ge 1 ] || _c=1
           if [ "$_cpu" = max ]; then _cpu=$_c; else _cpu=$(_hc_min "$_cpu" "$_c"); fi
         fi
-      fi
+      fi ;;
+      esac
+      case $_sel in all|pids)
       if [ -e "$_d/pids.max" ]; then
         [ -r "$_d/pids.max" ] || return 2
         _pm=$(cat "$_d/pids.max" 2>/dev/null) || return 2
@@ -129,28 +145,30 @@ hc_cg_walk() (
           [ -r "$_d/pids.current" ] || return 2
           _pc=$(cat "$_d/pids.current" 2>/dev/null); _hc_isnum "$_pc" || return 2
           _ph=$(( _pm - $(_hc_norm "$_pc") )); [ "$_ph" -ge 0 ] || _ph=0
-          if [ "$_pf" = max ] || [ "$_ph" -lt "$_pf" ]; then _pf=$_ph; _pl=$_pm; fi
+          if [ "$_pids" = max ]; then _pids="$_ph:$_pm"; else _pids="$_pids,$_ph:$_pm"; fi
         fi
-      fi
+      fi ;;
+      esac
     fi
     [ "$_d" = "$_root" ] && break
     _d=${_d%/*}; [ -n "$_d" ] || break
     case $_d in "$_root"*) ;; *) break ;; esac
   done
-  printf '%s %s %s %s %s\n' "$_lim" "$_free" "$_cpu" "$_pf" "$_pl"
+  case $_sel in memory) _cpu=-; _pids=- ;; cpu) _lim=-; _free=-; _pids=- ;; pids) _lim=-; _free=-; _cpu=- ;; esac
+  printf '%s %s %s %s\n' "$_lim" "$_free" "$_cpu" "$_pids"
 )
-# _hc_cg_live: hc_cg_walk for this process (cgroup v2 unified line "0::<path>"); no v2 => "max max max" (no cgroup limit).
+# _hc_cg_live [controller]: hc_cg_walk for this process (cgroup v2 unified line "0::<path>"); no v2 => "max max max max".
 _hc_cg_live() (
-  [ -r /proc/self/cgroup ] || { printf 'max max max max max\n'; return 0; }
+  [ -r /proc/self/cgroup ] || { printf 'max max max max\n'; return 0; }
   _rel=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null | head -n 1)
-  [ -n "$_rel" ] && [ -d /sys/fs/cgroup ] || { printf 'max max max max max\n'; return 0; }
-  hc_cg_walk /sys/fs/cgroup "$_rel"
+  [ -n "$_rel" ] && [ -d /sys/fs/cgroup ] || { printf 'max max max max\n'; return 0; }
+  hc_cg_walk /sys/fs/cgroup "$_rel" "$@"
 )
 # hc_measure_cores: CPUs this process may use = min(affinity nproc, cgroup cpu.max quota over the whole chain).
 hc_measure_cores() (
   _n=$(nproc 2>/dev/null) || _n=""
   _hc_isnum "$_n" || return 2
-  _w=$(_hc_cg_live) || return 2
+  _w=$(_hc_cg_live cpu) || return 2
   set -- $_w
   [ "$3" = max ] || _n=$(_hc_min "$_n" "$3")
   printf '%s\n' "$_n"
@@ -159,7 +177,7 @@ _hc_meminfo() { awk -v k="$1:" '$1==k {print $2; exit}' /proc/meminfo 2>/dev/nul
 # hc_measure_mem_total_kb: min(MemTotal, effective cgroup limit = min of memory.max/memory.high over the chain).
 hc_measure_mem_total_kb() (
   _t=$(_hc_meminfo MemTotal); _hc_isnum "$_t" || return 2
-  _w=$(_hc_cg_live) || return 2
+  _w=$(_hc_cg_live memory) || return 2
   set -- $_w
   [ "$1" = max ] || _t=$(_hc_min "$_t" "$1")
   printf '%s\n' "$_t"
@@ -167,16 +185,17 @@ hc_measure_mem_total_kb() (
 # hc_measure_mem_avail_kb: min(MemAvailable, the smallest cgroup headroom over the chain).
 hc_measure_mem_avail_kb() (
   _a=$(_hc_meminfo MemAvailable); _hc_isnum "$_a" || return 2
-  _w=$(_hc_cg_live) || return 2
+  _w=$(_hc_cg_live memory) || return 2
   set -- $_w
   [ "$2" = max ] || _a=$(_hc_min "$_a" "$2")
   printf '%s\n' "$_a"
 )
-# hc_measure_pids_headroom: "<free> <limit>" of the binding cgroup pids level over the whole chain, or "max max".
+# hc_measure_pids_headroom: every cgroup pids level of the chain as "free:limit[,free:limit...]" (deepest first), or `max`.
+#   Feed it to hc_derive_pids_binding / hc_derive_jobs, which choose the binding level (review r3 R3-A).
 hc_measure_pids_headroom() (
-  _w=$(_hc_cg_live) || return 2
+  _w=$(_hc_cg_live pids) || return 2
   set -- $_w
-  printf '%s %s\n' "$4" "$5"
+  printf '%s\n' "$4"
 )
 # hc_measure_nproc_limit: soft RLIMIT_NPROC, or `unlimited`.
 hc_measure_nproc_limit() (
@@ -219,18 +238,46 @@ hc_derive_thread_reserve() (
   _r=$(_hc_max "$_r" "$(_hc_pct "$_l" 5)")
   _hc_min "$_r" $(( _l / 2 )); printf '\n'
 )
+# hc_derive_pids_binding <cores> <pids_levels|max> [raise]: the BINDING cgroup pids level = the level with the least slack,
+#   free - max(thread_reserve(limit, cores), raise). The reserve grows with each level's OWN limit, so the level with the
+#   least raw headroom is not always the binding one (review r3 R3-A: a scope with 1500 free of 6000 hid a user slice
+#   with 2000 free of 40000, whose own reserve of 2000 was unmet). Ties keep the level listed first (hc_cg_walk lists the
+#   deepest first). Prints "<free> <limit> <reserve>" of that level (reserve = the one compared, raise included), or
+#   `max` when no level has a pids limit. One implementation for hc_derive_jobs and the codegraph preflight (§11.4.274).
+hc_derive_pids_binding() (
+  set -f   # the level list is split on commas below: no pathname expansion of its pieces
+  _hc_isnum "${1-}" || return 2; _c=$(_hc_norm "$1"); [ "$_c" -ge 1 ] || return 2
+  _rs=${3:-0}; _hc_isnum "$_rs" || return 2; _rs=$(_hc_norm "$_rs")
+  case ${2-} in max) printf 'max\n'; return 0 ;; ''|,*|*,|*,,*) return 2 ;; esac
+  _bs=''; _out=''
+  _ifs=$IFS; IFS=,; set -- $2; IFS=$_ifs
+  for _e in "$@"; do
+    case $_e in *:*:*|:*|*:) return 2 ;; *:*) ;; *) return 2 ;; esac
+    _f=${_e%%:*}; _l=${_e#*:}
+    _hc_isnum "$_f" && _hc_isnum "$_l" || return 2
+    _f=$(_hc_norm "$_f"); _l=$(_hc_norm "$_l"); [ "$_l" -ge 1 ] || return 2
+    _r=$(hc_derive_thread_reserve "$_l" "$_c") || return 2
+    _r=$(_hc_max "$_r" "$_rs")
+    _s=$(( _f - _r ))
+    if [ -z "$_bs" ] || [ "$_s" -lt "$_bs" ]; then _bs=$_s; _out="$_f $_l $_r"; fi
+  done
+  [ -n "$_out" ] || return 2
+  printf '%s\n' "$_out"
+)
 # hc_derive_jobs <cores> <mem_avail_kb> <mem_total_kb> <per_job_kb> <nproc_limit|unlimited> <threads_used>
-#                [threads_per_job] [pids_free|max pids_limit|max] [nocpu]   (the pids pair comes from hc_measure_pids_headroom;
-#                `nocpu` drops only the CPU-reserve bound, for the HELIX_JOBS override cap)
+#                [threads_per_job] [pids_levels|max] [nocpu]   (pids_levels comes from hc_measure_pids_headroom: every
+#                limited cgroup pids level as free:limit; `nocpu` drops only the CPU-reserve bound, for the HELIX_JOBS
+#                override cap; any other 9th argument is exit 2)
 hc_derive_jobs() (
   [ $# -ge 6 ] || return 2
   for _x in "$1" "$2" "$3" "$4" "$6"; do _hc_isnum "$_x" || return 2; done
   _c=$(_hc_norm "$1"); _a=$(_hc_norm "$2"); _t=$(_hc_norm "$3"); _pj=$(_hc_norm "$4"); _u=$(_hc_norm "$6")
   _tpj=${7:-1}; _hc_isnum "$_tpj" || return 2; _tpj=$(_hc_norm "$_tpj")
   [ "$_c" -ge 1 ] && [ "$_t" -ge 1 ] && [ "$_pj" -ge 1 ] && [ "$_tpj" -ge 1 ] || return 2
+  case ${9-} in ''|nocpu) ;; *) return 2 ;; esac
   _ceil=$(hc_derive_ceiling_kb "$_t")
   _mb=$(( $(_hc_min "$_a" "$_ceil") / _pj ))
-  if [ "${10-}" = nocpu ]; then
+  if [ "${9-}" = nocpu ]; then
     _j=$_mb   # override cap (hc_jobs): every bound except the CPU reserve; the thread reserves still use the REAL cores
   else
     _rc=$(hc_derive_reserve_cores "$_c")
@@ -243,11 +290,9 @@ hc_derive_jobs() (
     _tb=$(( (_l - _u - _tr) / _tpj ))
     _j=$(_hc_min "$_j" "$_tb")
   fi
-  _pf=${8:-max}; _pl=${9-}
-  if [ "$_pf" != max ]; then
-    _hc_isnum "$_pf" && _hc_isnum "$_pl" || return 2
-    _pf=$(_hc_norm "$_pf"); _pl=$(_hc_norm "$_pl"); [ "$_pl" -ge 1 ] || return 2
-    _pr=$(hc_derive_thread_reserve "$_pl" "$_c")
+  _bind=$(hc_derive_pids_binding "$_c" "${8:-max}") || return 2   # "<free> <limit> <reserve>" of the binding level, or max
+  if [ "$_bind" != max ]; then
+    _pf=${_bind%% *}; _pr=${_bind##* }
     _pb=$(( (_pf - _pr) / _tpj ))
     _j=$(_hc_min "$_j" "$_pb")
   fi
@@ -309,14 +354,13 @@ hc_jobs() (
   _c=$(hc_measure_cores) && _a=$(hc_measure_mem_avail_kb) && _t=$(hc_measure_mem_total_kb) \
     && _l=$(hc_measure_nproc_limit) && _u=$(hc_measure_threads_used) && _p=$(hc_measure_pids_headroom) \
     || { printf '1\n'; return 0; }
-  set -- $_p; _pf=$1; _pl=${2-}
-  _drc=0; _d=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_pf" "$_pl") || _drc=$?   # `|| ` keeps a caller's set -e from eating the documented 1
+  _drc=0; _d=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_p") || _drc=$?   # `|| ` keeps a caller's set -e from eating the documented 1
   [ "$_drc" -eq 0 ] || { printf '1\n'; return "$_drc"; }
   if _hc_isnum "${HELIX_JOBS-}" && [ "$(_hc_norm "$HELIX_JOBS")" -ge 1 ]; then
     _o=$(_hc_norm "$HELIX_JOBS")
     # the override may exceed the CPU-reserve bound but never the memory, thread or cgroup pids bounds (review r2: the
     # old cap passed 1000000 cores, which inflated the per-core thread reserve and collapsed the cap to 1)
-    _mem_cap=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_pf" "$_pl" nocpu) || _mem_cap=1
+    _mem_cap=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_p" nocpu) || _mem_cap=1
     _hc_min "$_o" "$_mem_cap"; printf '\n'; return 0
   fi
   printf '%s\n' "$_d"

@@ -130,24 +130,140 @@ def literal_in_override(code: str, m) -> bool:
     return any(sp.start() <= pos < sp.end() for sp in OVERRIDE_SPAN.finditer(code))
 
 
-STMT_SEP = re.compile(r"&&|\|\||;|\|")
+STMT_SEP = re.compile(r"&&|\|\||;|\|")   # Python / C-like files only (lexical, unchanged)
+SHELL_SEPS = ("&&", "||", "|&", ";", "&", "|")   # shell statement separators, longest first (review r3 R3-C)
 ASSIGNED = re.compile(r"([A-Za-z_]\w*)\s*:?=(?!=)")
+_DQ_VAR = re.compile(r"\$(?:[A-Za-z_]\w*|[0-9#?$!@*-])")
 
 
-def derived_near(nostr: str, m) -> bool:
-    """True when a derivation token sits in the SAME statement as the matched literal (statements split at
-    `;`, `&&`, `||`, `|`), or that statement uses a variable an EARLIER statement of the line assigned from a
-    derivation (`n=$(nproc); J=$((n / 2))`). A token anywhere else on the line does not launder the literal
-    (review r2 F-C: a time-out literal followed by `; nproc >/dev/null` stays a literal)."""
+def shell_split(line: str):
+    """Shell tokenizer (review r3 R3-C). Returns (code, nostr, comment, seps, ariths):
+    code     the line up to a `#` comment that starts at depth 0 (line start or after blank / `;`);
+    nostr    code with the same length, single-quoted text blanked, double-quoted PLAIN text blanked, and the live
+             expansions inside double quotes kept ($name, ${ }, $( ), $(( )), backticks);
+    seps     (start, end) of every statement separator (`&&` `||` `|&` `;` `&` `|`) that sits at depth 0, that is
+             outside every quote, $( ), $(( )), (( )), ${ }, backtick and ( ) group; an `&` or `|` that belongs to
+             a redirection (`2>&1`, `&>f`, `<&0`, `>|f`) is not a separator;
+    ariths   (start, end) of every $(( )) / (( )) body (an arithmetic body uses a variable by its bare name).
+    The tokenizer works one line at a time and never raises: a frame still open at the end of the line simply ends
+    there (a multi-line construct is seen line by line, as before)."""
+    stack: list[str] = []      # frames: sq dq cmd bt arith brace paren
+    arith_open: list[int] = []
+    out: list[str] = []
+    seps: list[tuple[int, int]] = []
+    ariths: list[tuple[int, int]] = []
+    i, n = 0, len(line)
+
+    def push(frame: str, text: str) -> None:
+        nonlocal i
+        stack.append(frame); out.append(text); i += len(text)
+        if frame == "arith":
+            arith_open.append(i)
+
+    while i < n:
+        ch = line[i]
+        top = stack[-1] if stack else None
+        if top == "sq":
+            if ch == "'":
+                stack.pop(); out.append(ch)
+            else:
+                out.append(" ")
+            i += 1; continue
+        if ch == "\\" and i + 1 < n:
+            out.append("  "); i += 2; continue
+        if top == "dq":
+            if ch == '"':
+                stack.pop(); out.append(ch); i += 1
+            elif ch == "`":
+                push("bt", ch)
+            elif line.startswith("$((", i):
+                push("arith", "$((")
+            elif line.startswith("$(", i):
+                push("cmd", "$(")
+            elif line.startswith("${", i):
+                push("brace", "${")
+            elif ch == "$" and _DQ_VAR.match(line, i):
+                v = _DQ_VAR.match(line, i).group(0); out.append(v); i += len(v)
+            else:
+                out.append(" "); i += 1
+            continue
+        # code context: top level, or inside $( ) / backticks / $(( )) / ${ } / ( )
+        if ch == "#" and not stack and (i == 0 or line[i - 1] in " \t;"):
+            ariths.extend((a, i) for a in arith_open)
+            return line[:i], "".join(out), line[i:], seps, ariths
+        if ch == "'":
+            push("sq", ch); continue
+        if ch == '"':
+            push("dq", ch); continue
+        if ch == "`":
+            if top == "bt":
+                stack.pop(); out.append(ch); i += 1
+            else:
+                push("bt", ch)
+            continue
+        if line.startswith("$((", i):
+            push("arith", "$(("); continue
+        if line.startswith("$(", i):
+            push("cmd", "$("); continue
+        if line.startswith("${", i):
+            push("brace", "${"); continue
+        if ch == "(":
+            if top != "arith" and line.startswith("((", i):
+                push("arith", "((")
+            else:
+                push("paren", ch)
+            continue
+        if ch == ")":
+            if top == "arith":
+                stack.pop(); ariths.append((arith_open.pop(), i))
+                if line.startswith("))", i):
+                    out.append("))"); i += 2; continue
+            elif top in ("cmd", "paren"):
+                stack.pop()
+            out.append(ch); i += 1; continue
+        if ch == "}" and top == "brace":
+            stack.pop(); out.append(ch); i += 1; continue
+        if not stack:
+            sep = next((s for s in SHELL_SEPS if line.startswith(s, i)), None)
+            redirect = sep in ("&", "|") and ((i > 0 and line[i - 1] in "<>") or (sep == "&" and line.startswith(">", i + 1)))
+            if sep and not redirect:
+                seps.append((i, i + len(sep))); out.append(sep); i += len(sep); continue
+        out.append(ch); i += 1
+    ariths.extend((a, n) for a in arith_open)
+    return line, "".join(out), "", seps, ariths
+
+
+def uses_var(seg: str, v: str, base: int, ariths) -> bool:
+    """review r3 R3-C: a shell variable counts as USED only as `$v` / `${v...}`, or by its bare name inside an
+    arithmetic body ($(( )) / (( ))). A name inside an option word (`make -x`) or plain text is not a use."""
+    if re.search(r"\$(?:\{[#!]?)?" + re.escape(v) + r"(?!\w)", seg):
+        return True
+    for mm in re.finditer(r"(?<![\w$])" + re.escape(v) + r"(?!\w)", seg):
+        p = base + mm.start()
+        if any(a0 <= p < a1 for a0, a1 in ariths):
+            return True
+    return False
+
+
+def derived_near(nostr: str, m, seps=None, ariths=()) -> bool:
+    """True when a derivation token sits in the SAME statement as the matched literal, or that statement uses a
+    variable an EARLIER statement of the line assigned from a derivation (`n=$(nproc); J=$((n / 2))`). A token
+    anywhere else on the line does not launder the literal (review r2 F-C: a time-out literal followed by
+    `; nproc >/dev/null` stays a literal). Shell lines pass `seps`/`ariths` from shell_split (separators at depth 0
+    only, variables used only as $v / ${v} / bare in arithmetic; review r3 R3-C); Python / C-like lines pass
+    seps=None and keep the lexical split at `;` `&&` `||` `|` with a bare-name variable use."""
     nums = list(LIT_IN_MATCH.finditer(m.group(0)))
     if not nums:   # a number-free shape holds no literal: the whole line decides, as before
         return bool(DERIVED.search(nostr))
     pos = m.start() + nums[-1].start()
     if pos >= len(nostr):
         return False   # the literal sits in the comment part: no code derives it
+    shell = seps is not None
+    if not shell:
+        seps = [(sep.start(), sep.end()) for sep in STMT_SEP.finditer(nostr)]
     bounds, start = [], 0
-    for sep in STMT_SEP.finditer(nostr):
-        bounds.append((start, sep.start())); start = sep.end()
+    for s0, s1 in seps:
+        bounds.append((start, s0)); start = s1
     bounds.append((start, len(nostr)))
     derived_vars = set()
     for b0, b1 in bounds:
@@ -155,6 +271,8 @@ def derived_near(nostr: str, m) -> bool:
         if b0 <= pos < b1 or (b1 == len(nostr) and pos >= b0):
             if DERIVED.search(seg):
                 return True
+            if shell:
+                return any(uses_var(seg, v, b0, ariths) for v in derived_vars)
             return any(re.search(r"(?<![\w])" + re.escape(v) + r"(?!\w)", seg) for v in derived_vars)
         if DERIVED.search(seg):
             derived_vars.update(ASSIGNED.findall(seg))
@@ -213,6 +331,7 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
     prev_comment = ""          # the comment text of the previous line when that line was a pure comment
     in_block = False           # inside a /* */ block (C-like files only)
     c_like = path.endswith(C_LIKE)
+    shellish = not c_like and not path.endswith(".py")
     for i, raw in enumerate(lines, 1):
         full = raw.rstrip("\n")
         if len(full) > 600 and gaps is not None:
@@ -231,8 +350,11 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
             elif s.startswith("/*"):
                 block_line = True
                 in_block = "*/" not in s[2:]
+        seps, ariths = None, ()
         if block_line:
             code, nostr, comment = "", "", line
+        elif shellish:
+            code, nostr, comment, seps, ariths = shell_split(line)
         else:
             code, nostr, comment = split_code(line, path)
         pure_comment = not code.strip()
@@ -245,7 +367,7 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
             ann = annotation(comment) or annotation(prev_comment)
             if ann:
                 cls = "annotated:" + ann.group(1).lower()
-            elif derived_near(nostr, m):
+            elif derived_near(nostr, m, seps, ariths):
                 cls = "derived"
             elif literal_in_override(code, m):
                 cls = "override"
@@ -306,6 +428,19 @@ NEEDLE_POS = [  # (text, expected kind, expected class) -- host-limit: test-fixt
     ('timeout 30 make && nproc', "timeout", "literal"),  # host-limit: test-fixture bypass r2 F-C token after &&
     ('W=$(nproc); timeout 30 x', "timeout", "literal"),  # host-limit: test-fixture bypass r2 F-C derived var not used by the literal
     ('JOBS=$(( $(nproc) - 2 ))', "parallelism", "derived"),  # host-limit: test-fixture derivation in the same expression
+    # review r3 R3-C: statements are split by a shell tokenizer (quotes, $( ), $(( )), ${ }, backticks, ( ) at depth 0)
+    ('timeout 9999 make & nproc >/dev/null', "timeout", "literal"),  # host-limit: test-fixture bypass r3 R3-C token after a background &
+    ('sleep 600 & : cpu.max', "sleep", "literal"),  # host-limit: test-fixture bypass r3 R3-C token after a background &
+    ('x=$(nproc); timeout 9999 make -x', "timeout", "literal"),  # host-limit: test-fixture bypass r3 R3-C derived name only inside an option word
+    ('timeout 9999 echo "nproc is the tool"', "timeout", "literal"),  # host-limit: test-fixture bypass r3 R3-C token inside plain string text
+    ('timeout 9999 make | grep nproc', "timeout", "literal"),  # host-limit: test-fixture bypass r3 R3-C token after a pipe (SM1 killer)
+    ('JOBS="$(nproc | awk \'{print $1 - 2}\')"', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C pipe inside $( ) does not split
+    ('JOBS=$( { nproc || echo 4; } )', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C || and ; inside $( ) do not split
+    ('make -j 4 2>&1 "$(nproc)"', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C a redirection & is not a separator
+    ('n=$(nproc); JOBS="${n}"; make -j 2', "parallelism", "literal"),  # host-limit: test-fixture r3 R3-C a later unrelated literal stays literal
+]
+NEEDLE_PY = [  # Python lines keep the lexical statement split (STMT_SEP) and the bare-name variable use
+    ('n = os.cpu_count(); time.sleep(30)', "sleep", "literal"),  # host-limit: test-fixture derivation in another Python statement
 ]
 NEEDLE_NEG = ['echo "hello world"', 'x_zq_fabricated_token_9 = "abc"', 'version = "1.2.3"']
 NEEDLE_COMMENT = [('timeout 30 x  # (no class) ', "code"), ('# timeout 30 in prose', "comment")]  # host-limit: test-fixture comment detection
@@ -318,6 +453,11 @@ def selftest() -> int:
         if not got or got[0]["kind"] != kind or got[0]["class"] != cls:
             print(f"NEEDLE FAIL positive: {text!r} -> {got[0]['kind'] + '/' + got[0]['class'] if got else 'no hit'} (want {kind}/{cls})")
             bad += 1
+    for text, kind, cls in NEEDLE_PY:
+        got = list(scan_lines("<needle>.py", [text]))
+        if not got or got[0]["kind"] != kind or got[0]["class"] != cls:
+            print(f"NEEDLE FAIL python: {text!r} -> {got[0]['kind'] + '/' + got[0]['class'] if got else 'no hit'} (want {kind}/{cls})")
+            bad += 1
     for text in NEEDLE_NEG:
         got = list(scan_lines("<needle>", [text]))
         if got:
@@ -328,7 +468,7 @@ def selftest() -> int:
         if not got or got[0]["comment"] != want:
             print(f"NEEDLE FAIL comment: {text!r} -> {got[0]['comment'] if got else 'no hit'} (want {want})")
             bad += 1
-    print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
+    print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
     return 0 if bad == 0 else 2
 
 

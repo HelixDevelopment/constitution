@@ -658,6 +658,14 @@ scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	m
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	mutation RVH10_bash_explicit "L6" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)	1
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	mutation RVH1_fallback_hard_column "RX1" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)	1
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	return out.strip()' 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -Hu"], timeout=10)	1
+# review r4 (R3-C): the four rows below are mutation TEXT inside multi-line single-quoted strings of this test (each copies
+# host_report.py's `run_cmd([... "ulimit -u"], timeout=10)` verbatim, so it cannot change); the r2 scanner credited them only
+# because `"ulimit -u"` sat in a double-quoted string, which the r4 tokenizer blanks. The scanner is line-based, so a trailing
+# annotation inside the string is not a comment there and an annotation line above would change the mutation text: baselined.
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)'	1
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)' ' except OSError:	1
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	return out.strip()' 'rc, out, _err = run_cmd(["bash", "-c", "ulimit -u"], timeout=10)	1
+scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	with open(path, encoding="utf-8", errors="replace") as fh:' ' rc0, out0, _e0 = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)	1
 scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh	sleep	bad "B2: killpg FAILED -- grandchild PID $GRANDCHILD_PID (backgrounded 'sleep 30') is STILL RUNNING after the timeout returned"	1
 scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh	sleep	sh -c 'sleep 30' &	1
 scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh	sleep	sleep 0.2	1

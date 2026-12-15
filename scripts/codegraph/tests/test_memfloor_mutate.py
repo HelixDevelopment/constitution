@@ -3,10 +3,10 @@
 # test_memfloor_mutate.py — mutant table for the consumer-data MemAvailable floor (resolve_mem_floor / preflight)
 # ============================================================================
 # Purpose      Single-edit (or, where noted, coordinated multi-edit) mutants of codegraph_safe.sh, each of which MUST turn the
-#              named unit case(s) of test_unit_safe.sh (U47-U63) RED (paired §1.1 mutation: a test that cannot fail is
+#              named unit case(s) of test_unit_safe.sh (U47-U80) RED (paired §1.1 mutation: a test that cannot fail is
 #              decoration). MF* = author mutants; R01-R15 = the independent reviewer's mutants (WF26 review of 2026-10-08)
 #              re-expressed against the round-2 code (same semantic edit; anchors re-mapped because resolve_mem_floor was
-#              rewritten); R16-R24 = round-2 additions for the S1-S10 classes; R26-R29 = the round-2 re-review's surviving mutants V02/V04/V15/V16 (T-A..T-C); R30-R35 = round-2.1 review WF31 (S-1 symlink size, db_bytes symlink, T-1 echo sanitiser on an existing file, T-2 TAB indentation, T-3 64 KiB boundary). NC = NEGATIVE CONTROL: an identity edit that
+#              rewritten); R16-R24 = round-2 additions for the S1-S10 classes; R26-R29 = the round-2 re-review's surviving mutants V02/V04/V15/V16 (T-A..T-C); R30-R35 = round-2.1 review WF31 (S-1 symlink size, db_bytes symlink, T-1 echo sanitiser on an existing file, T-2 TAB indentation, T-3 64 KiB boundary); H01-H21 = the dynamic-limits rounds (H16-H21 = review r3 CM2/CM4/CM5/R3-A/R3-G and the r4 core-count fail-closed). NC = NEGATIVE CONTROL: an identity edit that
 #              MUST leave every case green (proves the harness can tell a surviving edit from a killed one).
 # Usage        test_memfloor_mutate.py --list                  (id<TAB>red-cases<TAB>what)
 #              test_memfloor_mutate.py --apply <id> <copy-dir> (edits the copy in place)
@@ -14,7 +14,7 @@
 # Outputs      exit 0 applied (every anchor found EXACTLY once) / 1 anchor missing or ambiguous / 2 usage
 # Side effects edits files under <copy-dir> only
 # Dependencies python3 (stdlib)
-# Cross-refs   test_unit_safe.sh U47-U63, ../codegraph_safe.sh, test_memfloor_mutations.sh
+# Cross-refs   test_unit_safe.sh U47-U80, ../codegraph_safe.sh, test_memfloor_mutations.sh
 # ============================================================================
 import os
 import sys
@@ -79,7 +79,13 @@ M = [
     ("H12", [('hc_derive_thread_reserve "$tl" "$cores"', '_hc_clamp $(( tl * 5 / 100 )) 64 1024')], "U74", "review r1 F5 / RM5: thread reserve scales with the limit again (4096 -> 204)"),
     ("H13", [('[ "$pf" -ge "$minp" ] || {', 'true || {')], "U76", "review r2 F-A: the cgroup pids budget is reported but no longer enforced"),
     ("H14", [('[ "$rh" -gt "$minh" ] && minh="$rh"', 'minh="$rh"')], "U77", "review r2 P-1: CG_SAFE_MIN_THREAD_HEADROOM replaces the derived reserve again (0 switches the check off)"),
-    ("H15", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="max max"')], "U76", "review r2 F-A: the preflight does not read the cgroup pids chain at all"),
+    ("H15", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="max"')], "U76,U78", "review r2 F-A: the preflight does not read the cgroup pids chain at all"),
+    ("H16", [('[ "$pf" -ge "$minp" ] || {', '[ "$pf" -gt "$minp" ] || {')], "U78", "review r3 CM2: headroom exactly equal to the reserve refused"),
+    ("H17", [('*) echo "cgroup_pids_free=unreadable"; echo "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)"; ok=1 ;;', '*) ;;')], "U76", "review r3 CM4: an unreadable cgroup pids budget passes silently"),
+    ("H18", [('hc_derive_pids_binding "$cores" "$pids" "$rh"', 'hc_derive_pids_binding "$cores" "$pids"')], "U78,U79", "review r3 CM5: CG_SAFE_MIN_THREAD_HEADROOM no longer raises the pids reserve"),
+    ("H19", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="$(hc_measure_pids_headroom)" || pids=""; pids="${pids%%,*}"')], "U78", "review r3 R3-A: the preflight checks only the deepest limited pids level (an ancestor with too little slack is hidden)"),
+    ("H20", [('echo "PREFLIGHT FAIL threads: core count unreadable (nproc or cgroup cpu.max of the chain)"; ok=1; cores=1 ;; esac', 'cores=1 ;; esac')], "U80", "review r4: an unreadable core count silently becomes 1 core again"),
+    ("H21", [('if [ "${#rv}" -gt 18 ]; then', 'if false; then')], "U79", "review r3 R3-G: an over-long CG_SAFE_MIN_THREAD_HEADROOM reaches shell arithmetic"),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 

@@ -22,6 +22,11 @@
 #   G18 F10 usage     unknown option                                                                 -> 64
 #   G19 r2 F-C        a literal followed by `; nproc >/dev/null` (token in ANOTHER statement)       -> FAIL (1)
 #   G20 r2 F-C        `n=$(nproc); JOBS=$((n / 2))` (derived variable used by the literal's statement) -> PASS (0)
+#   G21 r3 R3-C       a literal followed by `& nproc >/dev/null` (token after a background `&`)        -> FAIL (1)
+#   G22 r3 R3-C       `x=$(nproc); <literal> -x` (derived name only inside an option word)            -> FAIL (1)
+#   G23 r3 R3-C       `<literal> "nproc is the tool"` (token only in plain string text)               -> FAIL (1)
+#   G24 r3 R3-C       `<literal> | grep nproc` (token after a pipe)                                    -> FAIL (1)
+#   G25 r3 R3-C       `JOBS=$( { nproc || echo 4; } )` (separators inside $( ) do not split)          -> PASS (0)
 # Then each mutation of the scanner copy MUST turn at least one case wrong (killed), and a gate that trusts an exit
 # code without a VERDICT line is caught with a crashing stub scanner.
 # Usage: bash scripts/gates/cm_host_limits_derived_mutation_test.sh     Exit: 0 all pass and all killed, 1 otherwise.
@@ -72,6 +77,16 @@ mkfix "$sb/f17" "$clean
 $tl; nproc >/dev/null"
 mkfix "$sb/f18" "$clean
 n=\$(nproc); JOBS=\$((n / 2))"
+mkfix "$sb/f19" "$clean
+$tl & nproc >/dev/null"
+mkfix "$sb/f20" "$clean
+x=\$(nproc); $tl -x"
+mkfix "$sb/f21" "$clean
+$tl \"nproc is the tool\""
+mkfix "$sb/f22" "$clean
+$tl | grep nproc"
+mkfix "$sb/f23" "$clean
+JOBS=\$( { nproc || echo 4; } )"
 mkfix "$sb/f15" "$clean" no-control
 mkfix "$sb/f16" "$clean"; printf 'x\n' > "$sb/f16/scripts/z.sh"; gc "$sb/f16" add -A; gc "$sb/f16" commit -qm z; chmod 000 "$sb/f16/scripts/z.sh"
 # G13: the base commit has an empty baseline; HEAD adds a literal AND a matching baseline row
@@ -88,7 +103,7 @@ mkgate() { # mkgate <dir>
   cp "$src/scripts/gates/cm_host_limits_derived.sh" "$1/scripts/gates/"
   cp "$src/scripts/host_limits/scan_host_literals.py" "$1/scripts/host_limits/"
 }
-run_cases() { # run_cases <gate-dir> -> exit codes of G1..G18 (G5 has two)
+run_cases() { # run_cases <gate-dir> -> exit codes of G1..G25 (G5 has two)
   local g="$1/scripts/gates/cm_host_limits_derived.sh" o=""
   r() { bash "$g" --no-base-ref "$@" >/dev/null 2>&1; o="$o $?"; }
   r --root "$sb/f1" --baseline "$sb/empty.tsv"
@@ -113,9 +128,14 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G18 (G5 has two)
   r --root "$sb/f1" --bogus-option
   r --root "$sb/f17" --baseline "$sb/empty.tsv"
   r --root "$sb/f18" --baseline "$sb/empty.tsv"
+  r --root "$sb/f19" --baseline "$sb/empty.tsv"
+  r --root "$sb/f20" --baseline "$sb/empty.tsv"
+  r --root "$sb/f21" --baseline "$sb/empty.tsv"
+  r --root "$sb/f22" --baseline "$sb/empty.tsv"
+  r --root "$sb/f23" --baseline "$sb/empty.tsv"
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0"
+want="0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
@@ -130,10 +150,18 @@ muts=(
   "override detection dropped|s#            elif literal_in_override(code, m):#            elif False:#"
   "empty corpus reads as clean|s#    if not files:#    if False:#"
   "trailing annotation masks next line|s#        prev_comment = comment if pure_comment else \"\"#        prev_comment = comment#"
-  "F6 derived token read from the whole line|s#            elif derived_near(nostr, m):#            elif DERIVED.search(line):#"
-  "r2 F-C derived token read from the whole code part|s#            elif derived_near(nostr, m):#            elif DERIVED.search(nostr):#"
+  "F6 derived token read from the whole line|s#            elif derived_near(nostr, m, seps, ariths):#            elif DERIVED.search(line):#"
+  "r2 F-C derived token read from the whole code part|s#            elif derived_near(nostr, m, seps, ariths):#            elif DERIVED.search(nostr):#"
   "r2 F-C derived variable not tracked|s#            derived_vars.update(ASSIGNED.findall(seg))#            pass#"
-  "r2 F-C statements not split|s#^STMT_SEP = re.compile(.*#STMT_SEP = re.compile(r\"(?!x)x\")#"
+  "r2 F-C shell statements not split|s#^SHELL_SEPS = (.*#SHELL_SEPS = ()#"
+  "r2 F-C Python statements not split|s#^STMT_SEP = re.compile(.*#STMT_SEP = re.compile(r\"(?!x)x\")#"
+  "r3 SM1 a single pipe is not a separator|s#^SHELL_SEPS = (.*#SHELL_SEPS = (\"\\&\\&\", \"||\", \"|\\&\", \";\", \"\\&\")#"
+  "r3 SM2 derived variable matched as a substring|s#^def uses_var(seg: str, v: str, base: int, ariths) -> bool:#&\\n    return v in seg#"
+  "r3 R3-C background & is not a separator|s#^SHELL_SEPS = (.*#SHELL_SEPS = (\"\\&\\&\", \"||\", \"|\\&\", \";\", \"|\")#"
+  "r3 R3-C plain double-quoted text kept|s#^                out.append(\" \"); i += 1\$#                out.append(ch); i += 1#"
+  "r3 R3-C separators split inside \$( )|s#        if not stack:\$#        if True:#"
+  "r3 R3-C redirection & splits a statement|s#            redirect = sep in .*#            redirect = False#"
+  "r3 R3-C bare name outside arithmetic is a use|s#        if any(a0 <= p < a1 for a0, a1 in ariths):#        if True:#"
   "F6 override anywhere on the line|s#    return any(sp.start() <= pos < sp.end() for sp in OVERRIDE_SPAN.finditer(code))#    return bool(OVERRIDE_SPAN.search(code))#"
   "F6 annotation read from the whole line|s#            ann = annotation(comment) or annotation(prev_comment)#            ann = annotation(line) or annotation(prev_comment)#"
   "F9 leading star is a comment|s#        pure_comment = not code.strip()#        pure_comment = not code.strip() or s.startswith(\"*\")#"
