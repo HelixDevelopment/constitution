@@ -44,7 +44,10 @@ Usage
 Exit codes: 0 PASS / table written, 1 FAIL, 2 BLIND (also: any unexpected scanner error), 64 usage.
 Honest boundary: the scanner sees inline literal SHAPES. A literal moved into a variable
 (`PB=30; timeout "$PB"`) is not seen at its use; the assignment is seen only if its own shape
-matches a kind. A shrinking baseline is therefore not by itself evidence of derivation.
+matches a kind. A shrinking baseline is therefore not by itself evidence of derivation. Every match on a line is
+reported; `derived` is decided per statement of a statement list (top level, $( ), backticks, ( ), <( )). In shell
+files the open-frame stack (quotes and substitutions) carries across lines, but statements and derivation credit stay
+within one line (docs/scripts/cm_host_limits_derived.md lists the known false negatives).
 Side effects: writes --tsv OUT only. Read-only otherwise; no network.
 Cross-refs: Constitution §12.6, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.201, §11.4.273.
 """
@@ -57,7 +60,7 @@ import subprocess
 import sys
 
 KINDS = [
-    # (kind, regex) - order matters: first match wins for a line
+    # (kind, regex) - order matters: the first kind wins a number two kinds share
     ("heap", re.compile(r"max[-_]old[-_]space[-_]size[= ]*\d+|HEAP\w*(?:MB|_MB|GIB|_GB)\s*[:=]\s*\$?\(?\(?\s*\d+|Xmx\d+")),
     ("mem-fraction", re.compile(r"\*\s*\d{2}\s*/\s*100\b|\b0\.[1-9]\d?\s*\*\s*(?:mem|total|avail)|(?:mem|total|avail|ram)\w*\s*\*\s*0\.\d+|MEM\w*(?:PCT|PERCENT|FRACTION|RATIO)\w*\s*[:=]\s*\d+", re.I)),
     ("disk", re.compile(r"(?:DISK|FREE|SCRATCH|SPACE)\w*(?:_GIB|_GB|_MB|_BYTES|_KB)\s*[:=]\s*\$?\(?\(?\s*\d+|min_free\w*\s*[:=]\s*\$?\(*\s*\d+|tripwire[-_]min[-_]gib\D{0,20}\d+", re.I)),
@@ -136,29 +139,54 @@ ASSIGNED = re.compile(r"([A-Za-z_]\w*)\s*:?=(?!=)")
 _DQ_VAR = re.compile(r"\$(?:[A-Za-z_]\w*|[0-9#?$!@*-])")
 
 
-def shell_split(line: str):
-    """Shell tokenizer (review r3 R3-C). Returns (code, nostr, comment, seps, ariths):
+STMT_FRAMES = ("cmd", "paren", "bt")   # frames that hold their own statement list (review r4 F-B)
+QUOTE_FRAMES = ("sq", "dq", "ansi")
+HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)([A-Za-z_]\w*)\1")
+
+
+def shell_split(line: str, carry=None):
+    """Shell tokenizer (review r3 R3-C, r4 F-B). Returns (code, nostr, comment, seps, ariths, frames, carry_out):
     code     the line up to a `#` comment that starts at depth 0 (line start or after blank / `;`);
     nostr    code with the same length, single-quoted text blanked, double-quoted PLAIN text blanked, and the live
              expansions inside double quotes kept ($name, ${ }, $( ), $(( )), backticks);
-    seps     (start, end) of every statement separator (`&&` `||` `|&` `;` `&` `|`) that sits at depth 0, that is
-             outside every quote, $( ), $(( )), (( )), ${ }, backtick and ( ) group; an `&` or `|` that belongs to
-             a redirection (`2>&1`, `&>f`, `<&0`, `>|f`) is not a separator;
-    ariths   (start, end) of every $(( )) / (( )) body (an arithmetic body uses a variable by its bare name).
-    The tokenizer works one line at a time and never raises: a frame still open at the end of the line simply ends
-    there (a multi-line construct is seen line by line, as before)."""
-    stack: list[str] = []      # frames: sq dq cmd bt arith brace paren
+    seps     (start, end, frame) of every statement separator (`&&` `||` `|&` `;` `&` `|`) of a statement list: the
+             top level (frame 0) or the body of a $( ), backticks, ( ) group or <( ) process substitution; never inside
+             a quote, $(( )), (( )) or ${ }. An `&` or `|` that belongs to a redirection (`2>&1`, `&>f`, `<&0`,
+             `>|f`) is not a separator;
+    ariths   (start, end) of every $(( )) / (( )) body (an arithmetic body uses a variable by its bare name);
+    frames   [start, end, parent] of every statement list, frames[0] being the whole line;
+    carry_out the frames still open at the end of the line (a tuple, innermost last), or None.
+    `carry` is the previous line's carry_out: the line starts inside those quotes and frames, so the closing line of a
+    multi-line string or of a multi-line $( ) / ( ) is read correctly (review r4 F-B). A frame carried in from an earlier
+    line starts at column 0 of this line: statements and derivations are still credited within one line only.
+    Never raises."""
+    stack: list[str] = list(carry or ())   # frames: sq dq ansi cmd bt arith brace paren aparen
+    fstack: list[int] = [0]    # open statement lists, innermost last
+    frames: list[list[int]] = [[0, len(line), -1]]
     arith_open: list[int] = []
     out: list[str] = []
-    seps: list[tuple[int, int]] = []
+    seps: list[tuple[int, int, int]] = []
     ariths: list[tuple[int, int]] = []
     i, n = 0, len(line)
+    for fr in stack:   # frames carried in from the previous line
+        if fr in STMT_FRAMES:
+            frames.append([0, n, fstack[-1]]); fstack.append(len(frames) - 1)
+        elif fr == "arith":
+            arith_open.append(0)
 
     def push(frame: str, text: str) -> None:
         nonlocal i
+        if frame == "paren" and "arith" in stack:
+            frame = "aparen"   # a ( ) inside arithmetic is grouping, not a statement list
         stack.append(frame); out.append(text); i += len(text)
         if frame == "arith":
             arith_open.append(i)
+        if frame in STMT_FRAMES:
+            frames.append([i, n, fstack[-1]]); fstack.append(len(frames) - 1)
+
+    def pop() -> None:
+        if stack.pop() in STMT_FRAMES:
+            frames[fstack.pop()][1] = i
 
     while i < n:
         ch = line[i]
@@ -169,6 +197,12 @@ def shell_split(line: str):
             else:
                 out.append(" ")
             i += 1; continue
+        if top == "ansi":   # $'...': a backslash escapes, the text is blanked like '...'
+            if ch == "\\" and i + 1 < n:
+                out.append("  "); i += 2; continue
+            if ch == "'":
+                stack.pop()
+            out.append(ch if ch == "'" else " "); i += 1; continue
         if ch == "\\" and i + 1 < n:
             out.append("  "); i += 2; continue
         if top == "dq":
@@ -188,16 +222,19 @@ def shell_split(line: str):
                 out.append(" "); i += 1
             continue
         # code context: top level, or inside $( ) / backticks / $(( )) / ${ } / ( )
-        if ch == "#" and not stack and (i == 0 or line[i - 1] in " \t;"):
+        if ch == "#" and (not stack or top in STMT_FRAMES) and (i == 0 or line[i - 1] in " \t;"):
             ariths.extend((a, i) for a in arith_open)
-            return line[:i], "".join(out), line[i:], seps, ariths
+            frames[0][1] = i
+            return line[:i], "".join(out), line[i:], seps, ariths, frames, (tuple(stack) or None)
+        if line.startswith("$'", i):
+            push("ansi", "$'"); continue
         if ch == "'":
             push("sq", ch); continue
         if ch == '"':
             push("dq", ch); continue
         if ch == "`":
             if top == "bt":
-                stack.pop(); out.append(ch); i += 1
+                pop(); out.append(ch); i += 1
             else:
                 push("bt", ch)
             continue
@@ -218,19 +255,19 @@ def shell_split(line: str):
                 stack.pop(); ariths.append((arith_open.pop(), i))
                 if line.startswith("))", i):
                     out.append("))"); i += 2; continue
-            elif top in ("cmd", "paren"):
-                stack.pop()
+            elif top in ("cmd", "paren", "aparen"):
+                pop()
             out.append(ch); i += 1; continue
         if ch == "}" and top == "brace":
             stack.pop(); out.append(ch); i += 1; continue
-        if not stack:
+        if not stack or top in STMT_FRAMES:   # a statement list: the top level or the body of $( ) ` ` ( ) <( )
             sep = next((s for s in SHELL_SEPS if line.startswith(s, i)), None)
             redirect = sep in ("&", "|") and ((i > 0 and line[i - 1] in "<>") or (sep == "&" and line.startswith(">", i + 1)))
             if sep and not redirect:
-                seps.append((i, i + len(sep))); out.append(sep); i += len(sep); continue
+                seps.append((i, i + len(sep), fstack[-1])); out.append(sep); i += len(sep); continue
         out.append(ch); i += 1
     ariths.extend((a, n) for a in arith_open)
-    return line, "".join(out), "", seps, ariths
+    return line, "".join(out), "", seps, ariths, frames, (tuple(stack[-16:]) or None)
 
 
 def uses_var(seg: str, v: str, base: int, ariths) -> bool:
@@ -245,13 +282,37 @@ def uses_var(seg: str, v: str, base: int, ariths) -> bool:
     return False
 
 
-def derived_near(nostr: str, m, seps=None, ariths=()) -> bool:
+def _stmt_bounds(nostr: str, seps, frames, f: int):
+    """(start, end) of every statement of statement list `f`."""
+    f0, f1 = frames[f][0], frames[f][1]
+    bounds, start = [], f0
+    for s0, s1, sf in seps:
+        if sf == f:
+            bounds.append((start, s0)); start = s1
+    bounds.append((start, f1))
+    return bounds
+
+
+def _assigned_here(nostr: str, b0: int, b1: int, frames, f: int):
+    """Names an assignment of statement (b0, b1) of list `f` sets in THIS shell: the bodies of nested $( ) ( ) and
+    backticks are blanked first, since an assignment there lives in a subshell (review r4 RV-S7)."""
+    seg = list(nostr[b0:b1])
+    for k, (h0, h1, _p) in enumerate(frames):
+        if k != f and k > 0 and b0 <= h0 and h1 <= b1:
+            seg[h0 - b0:h1 - b0] = " " * (h1 - h0)
+    return ASSIGNED.findall("".join(seg))
+
+
+def derived_near(nostr: str, m, seps=None, ariths=(), frames=None) -> bool:
     """True when a derivation token sits in the SAME statement as the matched literal, or that statement uses a
-    variable an EARLIER statement of the line assigned from a derivation (`n=$(nproc); J=$((n / 2))`). A token
-    anywhere else on the line does not launder the literal (review r2 F-C: a time-out literal followed by
-    `; nproc >/dev/null` stays a literal). Shell lines pass `seps`/`ariths` from shell_split (separators at depth 0
-    only, variables used only as $v / ${v} / bare in arithmetic; review r3 R3-C); Python / C-like lines pass
-    seps=None and keep the lexical split at `;` `&&` `||` `|` with a bare-name variable use."""
+    variable an EARLIER statement assigned from a derivation (`n=$(nproc); J=$((n / 2))`). A token anywhere else on
+    the line does not launder the literal (review r2 F-C: a time-out literal followed by `; nproc >/dev/null` stays a
+    literal). Shell lines pass `seps`/`ariths`/`frames` from shell_split; the statement is the one of the innermost
+    statement list ($( ), ( ), backticks, <( ) or the top level) that holds the literal (review r4 F-B: `( n=$(nproc);
+    timeout 9999 make )` is a literal), and also the one where the match starts when that is an ENCLOSING list
+    (`JOBS=$( { nproc || echo 4; } )` stays derived); the earlier statements are those of that list and of every
+    enclosing list before it; a variable counts as used only as $v / ${v} / bare in arithmetic (review r3 R3-C). Python / C-like lines
+    pass seps=None and keep the lexical split at `;` `&&` `||` `|` with a bare-name variable use."""
     nums = list(LIT_IN_MATCH.finditer(m.group(0)))
     if not nums:   # a number-free shape holds no literal: the whole line decides, as before
         return bool(DERIVED.search(nostr))
@@ -260,23 +321,40 @@ def derived_near(nostr: str, m, seps=None, ariths=()) -> bool:
         return False   # the literal sits in the comment part: no code derives it
     shell = seps is not None
     if not shell:
-        seps = [(sep.start(), sep.end()) for sep in STMT_SEP.finditer(nostr)]
-    bounds, start = [], 0
-    for s0, s1 in seps:
-        bounds.append((start, s0)); start = s1
-    bounds.append((start, len(nostr)))
+        seps = [(sep.start(), sep.end(), 0) for sep in STMT_SEP.finditer(nostr)]
+    if not frames:
+        frames = [[0, len(nostr), -1]]
+    f_pos, f_start = _frame_at(frames, pos), _frame_at(frames, min(m.start(), len(nostr) - 1))
+    if _derived_at(nostr, pos, f_pos, seps, frames, ariths, shell):
+        return True
+    # the match starts in an ENCLOSING list (`JOBS=$( { nproc || echo 4; } )`): that statement holds the literal too
+    return f_start != f_pos and _derived_at(nostr, m.start(), f_start, seps, frames, ariths, shell)
+
+
+def _frame_at(frames, p: int) -> int:
+    """The innermost statement list that holds position p (frame 0 is the whole line)."""
+    return max((k for k, (h0, h1, _q) in enumerate(frames) if h0 <= p < h1 or k == 0), key=lambda k: frames[k][0])
+
+
+def _derived_at(nostr: str, anchor: int, f: int, seps, frames, ariths, shell: bool) -> bool:
+    bounds = _stmt_bounds(nostr, seps, frames, f)
+    b0, b1 = next(((x0, x1) for x0, x1 in bounds if x0 <= anchor < x1), bounds[-1])
+    seg = nostr[b0:b1]
+    if DERIVED.search(seg):
+        return True
     derived_vars = set()
-    for b0, b1 in bounds:
-        seg = nostr[b0:b1]
-        if b0 <= pos < b1 or (b1 == len(nostr) and pos >= b0):
-            if DERIVED.search(seg):
-                return True
-            if shell:
-                return any(uses_var(seg, v, b0, ariths) for v in derived_vars)
-            return any(re.search(r"(?<![\w])" + re.escape(v) + r"(?!\w)", seg) for v in derived_vars)
-        if DERIVED.search(seg):
-            derived_vars.update(ASSIGNED.findall(seg))
-    return False
+    g, lim = f, b0
+    while g >= 0:
+        for x0, x1 in _stmt_bounds(nostr, seps, frames, g):
+            if x1 <= lim and DERIVED.search(nostr[x0:x1]):   # only statements BEFORE (review r4 RV-S2)
+                derived_vars.update(_assigned_here(nostr, x0, x1, frames, g))
+        parent = frames[g][2]
+        if parent >= 0:
+            lim = next((x0 for x0, x1 in _stmt_bounds(nostr, seps, frames, parent) if x0 <= frames[g][0] <= x1), frames[g][0])
+        g = parent
+    if shell:
+        return any(uses_var(seg, v, b0, ariths) for v in derived_vars)
+    return any(re.search(r"(?<![\w])" + re.escape(v) + r"(?!\w)", seg) for v in derived_vars)
 
 
 def annotation(comment: str):
@@ -332,8 +410,20 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
     in_block = False           # inside a /* */ block (C-like files only)
     c_like = path.endswith(C_LIKE)
     shellish = not c_like and not path.endswith(".py")
+    # quote state carries across lines only in real shell files (review r4 F-B); YAML / TOML / units never carry
+    first = lines[0] if lines else ""
+    carries = path.endswith((".sh", ".bash")) or ("." not in os.path.basename(path) and re.match(r"#!.*\b(?:ba|z|k|da)?sh\b", first) is not None)
+    carry = None               # the frames the previous line ended inside
+    saved = None               # the carry of the line that opened a heredoc, restored after its body
+    heredocs: list[tuple[str, bool]] = []   # pending heredoc delimiters (word, strip leading tabs)
     for i, raw in enumerate(lines, 1):
         full = raw.rstrip("\n")
+        body = bool(heredocs)
+        if body:   # a heredoc body is data: it never opens or carries a quote (review r4 F-B)
+            word, tabs = heredocs[0]
+            if (full.lstrip("\t") if tabs else full) == word:
+                heredocs.pop(0)
+            carry = None if heredocs else saved
         if len(full) > 600 and gaps is not None:
             gaps.append(f"GAP\ttruncated\t{path}:{i}\t{len(full)} chars, scanned to column 600")
         line = full[:600]  # long lines are data/minified; bounded regex cost (listed as a GAP above)
@@ -350,36 +440,46 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
             elif s.startswith("/*"):
                 block_line = True
                 in_block = "*/" not in s[2:]
-        seps, ariths = None, ()
+        seps, ariths, frames = None, (), None
         if block_line:
             code, nostr, comment = "", "", line
         elif shellish:
-            code, nostr, comment, seps, ariths = shell_split(line)
+            code, nostr, comment, seps, ariths, frames, carry_out = shell_split(line, carry if carries else None)
+            carry = carry_out if carries else None
+            if carries and not body:
+                for hm in HEREDOC.finditer(code):
+                    if nostr[hm.start()] == "<" and not any(a0 <= hm.start() < a1 for a0, a1 in ariths):
+                        heredocs.append((hm.group(2), code[hm.start():hm.start() + 3] == "<<-"))
+                if heredocs:
+                    saved, carry = carry, None
         else:
             code, nostr, comment = split_code(line, path)
         pure_comment = not code.strip()
         is_comment = pure_comment or (path.endswith(".py") and s.startswith(('"""', "'''")))
+        seen = set()   # every match is reported once (review r4 F-B); the first kind wins a number it shares
         for kind, rx in KINDS:
-            m = rx.search(line)
-            if not m:
-                continue
-            # annotation: only in a real comment of THIS line, or in a pure-comment line directly above
-            ann = annotation(comment) or annotation(prev_comment)
-            if ann:
-                cls = "annotated:" + ann.group(1).lower()
-            elif derived_near(nostr, m, seps, ariths):
-                cls = "derived"
-            elif literal_in_override(code, m):
-                cls = "override"
-            else:
-                cls = "literal"
-            yield {
-                "path": path, "line": i, "kind": kind, "class": cls,
-                "comment": "comment" if is_comment else "code",
-                "direction": direction(kind, line),
-                "value": m.group(0)[:60], "text": norm(line),
-            }
-            break
+            for m in rx.finditer(line):
+                nums = list(LIT_IN_MATCH.finditer(m.group(0)))
+                dk = ("n", m.start() + nums[-1].start()) if nums else ("k", kind)
+                if dk in seen:
+                    continue
+                seen.add(dk)
+                # annotation: only in a real comment of THIS line, or in a pure-comment line directly above
+                ann = annotation(comment) or annotation(prev_comment)
+                if ann:
+                    cls = "annotated:" + ann.group(1).lower()
+                elif derived_near(nostr, m, seps, ariths, frames):
+                    cls = "derived"
+                elif literal_in_override(code, m):
+                    cls = "override"
+                else:
+                    cls = "literal"
+                yield {
+                    "path": path, "line": i, "kind": kind, "class": cls,
+                    "comment": "comment" if is_comment else "code",
+                    "direction": direction(kind, line),
+                    "value": m.group(0)[:60], "text": norm(line),
+                }
         prev_comment = comment if pure_comment else ""
 
 
@@ -438,6 +538,34 @@ NEEDLE_POS = [  # (text, expected kind, expected class) -- host-limit: test-fixt
     ('JOBS=$( { nproc || echo 4; } )', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C || and ; inside $( ) do not split
     ('make -j 4 2>&1 "$(nproc)"', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C a redirection & is not a separator
     ('n=$(nproc); JOBS="${n}"; make -j 2', "parallelism", "literal"),  # host-limit: test-fixture r3 R3-C a later unrelated literal stays literal
+    # review r4 F-B: single-quoted text is never code, a variable assigned LATER never derives, and a statement inside
+    # ( ), $( ), backticks or <( ) is split at its own separators (the statement that holds the literal decides)
+    ("timeout 9999 make 'nproc is not called here'", "timeout", "literal"),  # host-limit: test-fixture bypass r4 RV-S1 token in single quotes
+    ("make -j 64 --label 'cpu.max'", "parallelism", "literal"),  # host-limit: test-fixture bypass r4 RV-S1 token in single quotes
+    ('JOBS=$((n / 2)); n=$(nproc)', "parallelism", "literal"),  # host-limit: test-fixture bypass r4 RV-S2 variable assigned in a LATER statement
+    ('( n=$(nproc); timeout 9999 make )', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B statement inside a ( ) group
+    ('x=$( n=$(nproc); timeout 9999 make )', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B statement inside $( )
+    ('x=`n=$(nproc); timeout 9999 make`', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B statement inside backticks
+    ('diff <(n=$(nproc); timeout 9999 make) y', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B statement inside <( )
+    ('( n=$(nproc) ); timeout 9999 make $n', "timeout", "literal"),  # host-limit: test-fixture bypass r4 RV-S7 a ( ) subshell assignment does not escape
+    ('n=$(nproc); ( JOBS=$((n / 2)) )', "parallelism", "derived"),  # host-limit: test-fixture r4 F-B a variable of an enclosing statement list derives
+    ('x=$( n=$(nproc); JOBS=$((n / 2)) )', "parallelism", "derived"),  # host-limit: test-fixture r4 F-B an earlier statement of the same $( ) derives
+    ('timeout 9999 make ${x//;/ } $(nproc)', "timeout", "derived"),  # host-limit: test-fixture r5 a ; inside ${ } does not split the statement
+]
+NEEDLE_MULTI = [  # (line, kind, class): SOME hit of the line must have this kind and class (review r4 F-B: every match is reported)
+    ('MEM_PCT=$(( total_kb * 60 / 100 )); timeout 9999 make', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B second kind on the line
+    ('timeout 30 a "$(nproc)"; timeout 9999 b', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B second match of the same kind
+]
+NEEDLE_LINES = [  # (lines, line number, kind, class): quote state carries across lines in shell files (review r4 F-B)
+    (['x="first part', 'nproc"; timeout 9999 make'], 2, "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B closing line of a "string"
+    (["x='first part", "nproc' ; timeout 9999 make"], 2, "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B closing line of a 'string'
+    (['x="a', 'b"; JOBS=$(( $(nproc) / 2 ))'], 2, "parallelism", "derived"),  # host-limit: test-fixture r4 F-B code after the closing quote is code
+    (["cat <<EOF", "it's text", "EOF", "timeout 9999 make $(nproc)"], 4, "timeout", "derived"),  # host-limit: test-fixture r4 F-B a heredoc body does not carry quotes
+    (["cat <<EOF", "x", "EOF", 'x="first part', 'nproc"; timeout 9999 make'], 5, "timeout", "literal"),  # host-limit: test-fixture bypass r5 quotes carry again after a heredoc ends
+    (["cat <<'EOF'", 'a " quote', "EOF", "timeout 9999 make"], 4, "timeout", "literal"),  # host-limit: test-fixture r4 F-B quoted heredoc delimiter
+    (['out="$(cmd \\', '  --x)"; JOBS=$(( $(nproc) / 2 ))'], 2, "parallelism", "derived"),  # host-limit: test-fixture r4 F-B closing line of a multi-line "$( )"
+    (['(', '  # timeout 30 in prose', ')'], 2, "timeout", "comment"),  # host-limit: test-fixture r4 F-B a comment inside a multi-line ( )
+    (['x="$(cat <<EOF', "it's", 'EOF', ')"; JOBS=$(( $(nproc) / 2 ))'], 4, "parallelism", "derived"),  # host-limit: test-fixture r4 F-B a heredoc inside "$( )"
 ]
 NEEDLE_PY = [  # Python lines keep the lexical statement split (STMT_SEP) and the bare-name variable use
     ('n = os.cpu_count(); time.sleep(30)', "sleep", "literal"),  # host-limit: test-fixture derivation in another Python statement
@@ -458,6 +586,16 @@ def selftest() -> int:
         if not got or got[0]["kind"] != kind or got[0]["class"] != cls:
             print(f"NEEDLE FAIL python: {text!r} -> {got[0]['kind'] + '/' + got[0]['class'] if got else 'no hit'} (want {kind}/{cls})")
             bad += 1
+    for text, kind, cls in NEEDLE_MULTI:
+        got = list(scan_lines("<needle>.sh", [text]))
+        if not any(h["kind"] == kind and h["class"] == cls for h in got):
+            print(f"NEEDLE FAIL multi: {text!r} -> {[h['kind'] + '/' + h['class'] for h in got]} (want a {kind}/{cls} hit)")
+            bad += 1
+    for lines, ln, kind, cls in NEEDLE_LINES:
+        got = [h for h in scan_lines("<needle>.sh", lines) if h["line"] == ln]
+        if not got or got[0]["kind"] != kind or (got[0]["comment"] if cls == "comment" else got[0]["class"]) != cls:
+            print(f"NEEDLE FAIL lines: {lines!r}:{ln} -> {got[0]['kind'] + '/' + got[0]['class'] if got else 'no hit'} (want {kind}/{cls})")
+            bad += 1
     for text in NEEDLE_NEG:
         got = list(scan_lines("<needle>", [text]))
         if got:
@@ -468,7 +606,7 @@ def selftest() -> int:
         if not got or got[0]["comment"] != want:
             print(f"NEEDLE FAIL comment: {text!r} -> {got[0]['comment'] if got else 'no hit'} (want {want})")
             bad += 1
-    print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
+    print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_MULTI)} multi, {len(NEEDLE_LINES)} multi-line, {len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
     return 0 if bad == 0 else 2
 
 
@@ -491,6 +629,44 @@ def read_baseline(text: str):
             raise ValueError(f"baseline row {n} duplicates a key")
         c[k] = int(parts[3])
     return c
+
+
+BASELINE_HEADER = (
+    "# CM-HOST-LIMITS-DERIVED ratchet baseline (§11.4.135 pattern): pre-existing host-dependent literals.\n"
+    "# Rows may only be REMOVED or their count lowered (the gate FAILs on growth vs --base-ref and on stale rows).\n"
+    "# Columns: path<TAB>kind<TAB>normalised text<TAB>count of identical lines in that file\n")
+
+
+def write_baseline(path: str, c) -> None:
+    """Write the multiset in key order. A file already at `path` keeps its leading comment block and every later comment
+    block (a written justification) stays directly above the key it preceded, or above the next surviving key when that
+    key is gone; nothing of the old file but comments is reused (review r4 nit: comment rows used to be lost)."""
+    head, notes, pending, tail = [], {}, [], []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            old = fh.read().splitlines(keepends=True)
+    except (OSError, UnicodeDecodeError):
+        old = []
+    seen_row = False
+    for ln in old:
+        if ln.startswith("#") or not ln.strip():
+            (pending if seen_row else head).append(ln if ln.endswith("\n") else ln + "\n")
+            continue
+        seen_row = True
+        if pending:
+            k = "\t".join(ln.rstrip("\n").split("\t")[:3])
+            notes.setdefault(k, []).extend(pending); pending = []
+    tail = pending
+    order = sorted(set(c) | set(notes))
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("".join(head) if head else BASELINE_HEADER)
+        carried: list[str] = []
+        for k in order:
+            carried.extend(notes.get(k, []))
+            if k in c:
+                fh.write("".join(carried)); carried = []
+                fh.write(f"{k}\t{c[k]}\n")
+        fh.write("".join(carried + tail))
 
 
 class _Usage(argparse.ArgumentParser):
@@ -601,12 +777,7 @@ def main(argv=None) -> int:
     if a.write_baseline:
         from collections import Counter
         c = Counter(key(h) for h in hits if h["class"] == "literal" and h["comment"] == "code")
-        with open(a.write_baseline, "w", encoding="utf-8") as fh:
-            fh.write("# CM-HOST-LIMITS-DERIVED ratchet baseline (§11.4.135 pattern): pre-existing host-dependent literals.\n")
-            fh.write("# Rows may only be REMOVED or their count lowered (the gate FAILs on growth vs --base-ref and on stale rows).\n")
-            fh.write("# Columns: path<TAB>kind<TAB>normalised text<TAB>count of identical lines in that file\n")
-            for k in sorted(c):
-                fh.write(f"{k}\t{c[k]}\n")
+        write_baseline(a.write_baseline, c)
     if a.summary or a.tsv:
         from collections import Counter
         c = Counter((h["kind"], h["class"], h["comment"]) for h in hits)

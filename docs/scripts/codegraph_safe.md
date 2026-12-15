@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 14 |
+| Revision | 15 |
 | Created | 2026-09-25 |
-| Last modified | 2026-12-04T14:04:04Z |
+| Last modified | 2026-12-15T17:00:00Z (review r4 F-D: derived memory floors, thread and cgroup pids reserves, exit-6 FAILs) |
 | Status | active |
 
 ## Table of contents
@@ -40,7 +40,7 @@ NOTE (2026-10-12): every line citation in this guide was RE-DERIVED against the 
 ## Known limitation: strict limits-file grammar (2026-10-12)
 
 The limits file is read with a strict line-based grammar, not a YAML parser. Valid-YAML spellings that are NOT recognised and
-therefore leave the safe 32 GiB default in force: a space before the colon (`min_mem_avail_gib : 20`), a quoted key
+therefore leave the derived default floor in force (min(32 GiB, 50% of MemTotal), never below the lower bound; see Preflight thresholds): a space before the colon (`min_mem_avail_gib : 20`), a quoted key
 (`"min_mem_avail_gib": 20`), a flow mapping (`{min_mem_avail_gib: 20}`) and a UTF-8 BOM before the key. This fails in the safe
 direction (a higher floor, never a lower one); write the key as `min_mem_avail_gib: <integer>` at the start of a line.
 
@@ -214,9 +214,9 @@ header only.
 | `CG_SAFE_PATCHES` | `default` (registry default) | default `--patches` |
 | `CG_SAFE_PENDING_PROBE_BUDGET_S` | 30 | wall-clock budget of the pending probe (UNCONFIRMED: consumed inside the helper; not referenced in this script's code) |
 | `CG_SAFE_PATCH_TOOL` / `CG_SAFE_PROBE_TOOL` | sibling `fk_index_patch.py` / `fk_cascade_probe.py` | lines 127-128 |
-| `CG_SAFE_MIN_THREAD_HEADROOM` | 1024 | preflight thread headroom (line 420) |
-| `CG_SAFE_LIMITS_FILE` | `<project>/config/index/writer_limits.yaml` when present | consumer-data limits file; key `min_mem_avail_gib: N` (16 <= N <= 9999) is the ONLY mechanism that can LOWER the MemAvailable floor (the convention path is tracked, reviewable data; `CG_SAFE_LIMITS_FILE` may point at any regular file, including an untracked one outside the project, and lowers it too - loudly, because the resolved path is printed as `min_mem_avail_source=`). Set-but-empty, non-regular (directory, `/dev/null`, FIFO), empty, > 64 KiB, duplicate / indented / nested / empty-valued / non-numeric key => preflight REFUSED (exit 6). `resolve_mem_floor` |
-| `CG_SAFE_MIN_MEM_AVAIL_KB` | — | MemAvailable floor in kB, plain decimal (<= 12 digits). May only RAISE the floor above the file / 32 GiB default; a lower value is REFUSED, never ignored (so this knob alone cannot weaken a bulk run). `resolve_mem_floor` |
+| `CG_SAFE_MIN_THREAD_HEADROOM` | derived | may only RAISE the derived thread reserve (`hc_derive_thread_reserve`: max(1024, 64 x cores, 5% of the limit), at most half the limit), for RLIMIT_NPROC and for every limited cgroup pids level alike; a value below the derived reserve changes nothing. Not a decimal, or more than 18 digits after leading zeros => `PREFLIGHT FAIL threads` (exit 6) |
+| `CG_SAFE_LIMITS_FILE` | `<project>/config/index/writer_limits.yaml` when present | consumer-data limits file; key `min_mem_avail_gib: N` (derived lower bound <= N <= 9999; the lower bound is 16 GiB on a host of 64 GiB or more) is the ONLY mechanism that can LOWER the MemAvailable floor (the convention path is tracked, reviewable data; `CG_SAFE_LIMITS_FILE` may point at any regular file, including an untracked one outside the project, and lowers it too - loudly, because the resolved path is printed as `min_mem_avail_source=`). Set-but-empty, non-regular (directory, `/dev/null`, FIFO), empty, > 64 KiB, duplicate / indented / nested / empty-valued / non-numeric key => preflight REFUSED (exit 6). `resolve_mem_floor` |
+| `CG_SAFE_MIN_MEM_AVAIL_KB` | — | MemAvailable floor in kB, plain decimal (<= 12 digits). May only RAISE the floor above the file / derived default; a lower value is REFUSED, never ignored (so this knob alone cannot weaken a bulk run). `resolve_mem_floor` |
 | `CG_SAFE_TEST_FREE_BYTES` | — | TEST-ONLY, can only lower free bytes (line 386) |
 | `CG_SAFE_TEST_MEMAVAIL_KB` | — | TEST-ONLY, can only lower MemAvailable (line 397) |
 | `CG_SAFE_TEST_THREADS_USED` | — | TEST-ONLY, can only raise threads used (line 418) |
@@ -288,11 +288,11 @@ echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
 
 | Check | Pass condition |
 | --- | --- |
-| Disk | free on `.codegraph` (else project) ≥ max(60 GiB, 2 × (db + wal bytes)) |
-| Memory | `MemAvailable` ≥ floor; floor = 32 GiB by default, lowered ONLY via `min_mem_avail_gib` in the limits file, raised via `CG_SAFE_MIN_MEM_AVAIL_KB`; lower bound of any floor 16 GiB (= 2 × the 8192 MiB heap floor, so `heap_mb` ≤ MemAvailable/2 always holds when the check passes). Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`). With no knob the output is unchanged; with a knob an extra `min_mem_avail_source=` line and a `(floor: …)` suffix appear |
-| Threads | `ulimit -u` − threads used by this uid ≥ 1024 (skipped when unlimited) |
+| Disk | free on `.codegraph` (else project) ≥ the tripwire (`--tripwire-min-gib`) + `hc_derive_disk_floor_bytes`: max(2 × (db + wal bytes), min(5% of the volume, 60 GiB), 1 GiB). Unreadable volume size or a missing capacity library => FAIL (exit 6) |
+| Memory | `MemAvailable` (cgroup-aware: capped by the smallest memory limit of the chain) ≥ floor. The floors are DERIVED from the measured MemTotal (`derive_mem_limits`): heap floor = clamp(25% of MemTotal, 512 MiB, 8192 MiB); lower bound = 2 × heap floor; default floor = max(lower bound, min(32 GiB, 50% of MemTotal)) — so 32 GiB / 16 GiB only on a host of 64 GiB or more (a 30 GiB host gets 15 GiB / 7.5 GiB). The floor is lowered ONLY via `min_mem_avail_gib` in the limits file and raised via `CG_SAFE_MIN_MEM_AVAIL_KB`; no floor may go below the lower bound, so `heap_mb` ≤ MemAvailable/2 always holds when the check passes. Unreadable MemAvailable or MemTotal => FAIL (exit 6). Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`). With no knob the output is unchanged; with a knob an extra `min_mem_avail_source=` line and a `(floor: …)` suffix appear |
+| Threads | (1) core count readable (`hc_measure_cores`: nproc, capped by the cgroup cpu.max of the chain); unreadable or malformed => `PREFLIGHT FAIL threads: core count unreadable` (exit 6), never a 1-core fallback. (2) `ulimit -u` − threads used by this uid ≥ the derived reserve max(1024, 64 × cores, 5% of the limit), at most half the limit, raised by `CG_SAFE_MIN_THREAD_HEADROOM` (skipped when unlimited). (3) cgroup pids budget: every limited `pids.max` level of the chain keeps its own reserve (derived from that level's limit, same raise); the level with the least slack (`hc_derive_pids_binding`) is printed as `cgroup_pids_free` / `cgroup_pids_limit` / `min_pids_headroom` and must have free ≥ reserve, else `PREFLIGHT FAIL threads: cgroup pids headroom` (exit 6). A `pids.max` of 0 on any level => `PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain`; an unreadable or malformed pids file => `PREFLIGHT FAIL threads: cgroup pids budget unreadable` (both exit 6). No limited level => the check is skipped |
 
-Unreadable `df` or `MemAvailable` → FAIL (lines 384, 396).
+Unreadable `df`, volume size, `MemAvailable`, `MemTotal`, core count or cgroup pids budget → FAIL (exit 6), never a guessed value (§11.4.201(4)).
 
 ## Lock handling (lines 462-527)
 

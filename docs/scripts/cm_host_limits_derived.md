@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-15 (review r3/r4: shell tokenizer for statements and strings; pids binding over every cgroup level) |
+| Last modified | 2026-12-15 (review r4 F-B: statement lists in ( ) $( ) backticks <( ), every match per line, quote state across lines) |
 | Status | active (gate implemented; ratchet baseline seeded) |
 
 ## What it checks
@@ -62,7 +62,7 @@ Not scanned, and listed rather than counted as clean: lines past column 600 (`GA
 cap (`GAP oversize`) and tracked symbolic links (`GAP symlink`).
 
 The instrument is `scripts/host_limits/scan_host_literals.py`. It runs its own control needles
-(29 positive, 1 Python, 3 negative, 2 comment) before every scan and refuses to report if any fails.
+(40 positive, 1 Python, 2 multi-hit, 9 multi-line, 3 negative, 2 comment) before every scan and refuses to report if any fails (round 5 added a `;` inside `${ }` that must not split a statement, and quote carry that must resume after a heredoc ends).
 
 Runtime: about two minutes on the reference tree, so the gate is not in the §11.4.32 post-pull sweep; it is listed
 in `config/constitution_rules_sweep_unregistered.tsv` as `too-slow-for-sweep`.
@@ -90,11 +90,11 @@ tiny-ulimit profiles) and `scripts/lib/test_host_capacity_mutation.sh` (paired m
 `scripts/gates/cm_host_limits_derived_mutation_test.sh` builds fixture repositories and checks:
 golden-FALSE (derived / override / annotated / comment-carrier lines PASS), golden-TRUE (a new
 `timeout 30` FAILs and is named), baselined literal PASS, annotation without a reason FAIL, the round-2 bypass
-witnesses (trailing comment token, `${x:-}` elsewhere on the line, annotation inside a string, one-word reason, a literal in a `*)` case arm), the round-3 statement witnesses (a derivation after a background `&`, after a pipe, only in plain string text, a derived name only inside an option word, and `JOBS=$( { nproc || echo 4; } )` as one statement), a different literal on a baselined path,
+witnesses (trailing comment token, `${x:-}` elsewhere on the line, annotation inside a string, one-word reason, a literal in a `*)` case arm), the round-3 statement witnesses (a derivation after a background `&`, after a pipe, only in plain string text, a derived name only inside an option word, and `JOBS=$( { nproc || echo 4; } )` as one statement), the round-4 witnesses (a derivation only in single-quoted text, a variable assigned in a LATER statement, a statement list inside `( )`, a second literal on a line that already has a derived hit, the closing line of a multi-line string, a heredoc body with an apostrophe, and a variable of an enclosing statement list), a different literal on a baselined path,
 multiset copies, stale rows, growth against a base ref (with a control that the same tree passes without it),
 BLIND on an empty corpus, an unreadable file, a missing control needle and an unreadable baseline, and usage 64;
-then 28 scanner mutations (including the reviewer's SM1, a single `|` dropped from the separators, and SM2, a derived
-variable matched as a substring), each of which must be killed, and a crashing-scanner stub that the gate must read
+then 37 scanner mutations (including the reviewer's SM1, a single `|` dropped from the separators, and SM2, a derived
+variable matched as a substring, and the round-4 RV-S1, RV-S2 and RV-S7), each of which must be killed, and a crashing-scanner stub that the gate must read
 as BLIND.
 
 ## Honest boundary (§11.4.6)
@@ -102,9 +102,23 @@ as BLIND.
 The scanner is a regex census with a line tokenizer, not a parser. It finds host-dependent numbers by
 shape, so it has false positives (for example `*_LOADED=1` matched as load) and can miss a literal spelled in an
 unusual way. It does not follow variables: a literal moved into a variable and used elsewhere is counted where it is
-written. `derived` is decided per line, and the tokenizer keeps no state between lines: a line that starts inside a
-multi-line string is read as if it started in code (such lines are baselined with a written justification, because
-an annotation there would be string content), a `case` pattern `)` inside `$( )` closes that frame early, and `&&`
-or `||` inside `[[ ]]` splits a statement (the conservative direction: fewer credits, more literals). 383 tracked code files outside the scanned directories (mostly `docs/qa`)
+written. `derived` is decided per statement. Every match on a line is reported (one hit per number; the first kind in the
+table wins a number two kinds share). A statement is a part of a statement list: the top level of the line, or the
+body of `$( )`, backticks, `( )` or `<( )`; the statement that holds the literal decides, and when the match starts in
+an ENCLOSING list, the enclosing statement decides too (`JOBS=$( { nproc || echo 4; } )` is derived). A variable counts
+when an EARLIER statement of that list, or of an enclosing list, assigned it in the same shell from a derivation (an
+assignment inside a nested `( )` or `$( )` is a subshell and does not count). In `.sh` / `.bash` files and extensionless
+files with a shell shebang the open-frame stack (quotes `'...'`, `"..."`, `$'...'`, and `$( )`, `( )`, backticks, `<( )`
+and `$(( ))`, at most 16 deep) carries from line to line, so the closing line of a multi-line string or substitution
+is read in the right frame; a heredoc body never opens or closes a frame, and the stack of the line that started the
+heredoc is restored after its terminator. What carries is the FRAME, not the statement: a construct that continues
+on the next line starts a fresh frame at column 0 of that line, so statements and derivation credit stay within one
+line. Known false negatives and false positives left: a derivation on ANOTHER line of the same multi-line construct
+or list is not credited (the conservative direction: a derived line is reported literal); YAML / TOML / unit files
+and Python never carry any state (a multi-line string there can hide a derivation token, a false NEGATIVE, or expose
+string text as code, a false positive); a line past column 600 is cut, so its carried state is taken from the first
+600 columns only; a heredoc delimiter written inside an unusual construct may be missed; a `case` pattern `)` inside
+`$( )` closes that frame early (the rest of the construct, on later lines too, is read at the top level); and `&&` or `||` inside `[[ ]]`
+splits a statement (fewer credits, more literals). 383 tracked code files outside the scanned directories (mostly `docs/qa`)
 are not scanned. The baseline records current debt; it does not claim every baselined line is wrong.
 The full enumeration with a per-row class is `docs/host_limits/enumeration.tsv`.

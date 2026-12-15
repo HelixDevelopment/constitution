@@ -140,12 +140,12 @@ eq "hc_jobs under set -e prints 1" "$fe" 1; eq "hc_jobs under set -e returns 3" 
 fp=$(bash -c '. "$1"; hc_measure_cores() { echo 16; }; hc_measure_mem_avail_kb() { echo 209715200; }; hc_measure_mem_total_kb() { echo 263192576; }
   hc_measure_nproc_limit() { echo 123701; }; hc_measure_threads_used() { echo 1154; }; hc_measure_pids_headroom() { echo 1500:6000; }
   # host-limit: test-fixture simulated job size and override value
-  hc_jobs 1 100; HELIX_JOBS=50 hc_jobs 1 100' _ "$lib" 2>&1 | tr '\n' ' ')
+  hc_jobs 1 100; HELIX_JOBS=50 hc_jobs 1 100' _ "$lib" 2>&1 | tr '\n' ' ')  # host-limit: test-fixture simulated job size and override value
 eq "hc_jobs derived and HELIX_JOBS override are both capped by the measured pids budget" "$fp" "4 4 "
 fo=$(bash -c '. "$1"; hc_measure_cores() { echo 16; }; hc_measure_mem_avail_kb() { echo 209715200; }; hc_measure_mem_total_kb() { echo 263192576; }
   hc_measure_nproc_limit() { echo 123701; }; hc_measure_threads_used() { echo 1154; }; hc_measure_pids_headroom() { echo max; }
   # host-limit: test-fixture simulated job size and override value
-  hc_jobs 1 100; HELIX_JOBS=40 hc_jobs 1 100' _ "$lib" 2>&1 | tr '\n' ' ')
+  hc_jobs 1 100; HELIX_JOBS=40 hc_jobs 1 100' _ "$lib" 2>&1 | tr '\n' ' ')  # host-limit: test-fixture simulated job size and override value
 eq "HELIX_JOBS may exceed the CPU-reserve bound (documented DATA) when memory/threads/pids allow it" "$fo" "14 40 "  # host-limit: test-fixture override value
 
 # bad input is refused, never guessed
