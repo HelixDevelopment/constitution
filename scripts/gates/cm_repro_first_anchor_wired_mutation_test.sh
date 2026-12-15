@@ -73,6 +73,7 @@ FILES=(
     "scripts/gates/cm_covenant_114_${N}_propagation_mutation_test.sh"
     scripts/gates/rule_seam_bindings.tsv
     scripts/gates/gate_ledger_deferrals.tsv
+    scripts/lib/owed_accounted.sh
     scripts/gates/cm_repro_first_anchor_wired.sh
     scripts/gates/cm_repro_first_anchor_wired_mutation_test.sh
     scripts/post_update_hook.sh
@@ -82,6 +83,19 @@ for f in "${FILES[@]}"; do
     [ -f "$ROOT/$f" ] || { say "SETUP FAILURE: input missing: $f"; exit 2; }
     (cd "$ROOT" && cp --parents "$f" "$BASE/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
 done
+# A retired OWED id is accounted for by a retirement record that points at an implemented gate, and the gate
+# under test checks that script and its paired test exist under --root. The fixture therefore carries every
+# script a retirement record for this anchor's OWED ids names; without them the genuine tree reads as a
+# failure (review r2 of vehicle/gates-main: the golden control tripped and the retired-branch mutants were
+# never reached).
+RETIRED_SCRIPTS="$(sed -n -E 's/^#[[:space:]]+CM-[A-Z0-9][A-Z0-9-]*[[:space:]]+->[[:space:]]+(scripts\/gates\/cm_[a-z0-9_]+\.sh)[[:space:]].*\(was OWED-GATE-(174)\).*$/\1/p' "$ROOT/scripts/gates/gate_ledger_deferrals.tsv" | sort -u)"
+while IFS= read -r sc; do
+    [ -n "$sc" ] || continue
+    for f in "$sc" "${sc%.sh}_mutation_test.sh"; do
+        [ -f "$ROOT/$f" ] || { say "SETUP FAILURE: retired gate input missing: $f"; exit 2; }
+        (cd "$ROOT" && cp --parents "$f" "$BASE/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
+    done
+done <<<"$RETIRED_SCRIPTS"
 
 # ── mutation operators (python; every operator fails loudly on a no-op) ──────
 cat >"$PY" <<'PYEOF'
@@ -403,6 +417,10 @@ owed_mutants() { # owed_mutants <CM-name> <OWED-id>
         expect_red "canon block no longer names the $ow gate" "$L"
         fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "not-a-gate"$'\t'"$ow"
         expect_red "deferral row $ow names no CM-* gate" "$L"
+        # A name that is only a dash-prefix of the canon's gate name is not that gate (whole-token match,
+        # review r2 F6): a substring test would accept it.
+        fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "${dg%-*}"$'\t'"$ow"
+        expect_red "deferral row $ow names only a dash-prefix of the canon's gate name" "$L"
     else
         sc="$(sed -n -E 's/^#[[:space:]]+'"$dg"'[[:space:]]+->[[:space:]]+(scripts\/gates\/cm_[a-z0-9_]+\.sh)[[:space:]].*\(was '"$ow"'\).*$/\1/p' "$BASE/scripts/gates/gate_ledger_deferrals.tsv" | head -1)"
         [ -n "$sc" ] || { say "SETUP FAILURE: $ow has neither a deferral row nor a retirement record in the golden tree"; exit 2; }
@@ -423,9 +441,24 @@ owed_mutants() { # owed_mutants <CM-name> <OWED-id>
         fresh; mut append scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow"$'\t'"x"
         mut append scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow"$'\t'"y"
         expect_red "retired $ow registered twice" "$L"
+        fresh; mut file-resub scripts/gates/gate_ledger_deferrals.tsv "^(#\s+)$dg(\s+->.*\\(was $ow\\))" "\\1${dg%-*}\\2"
+        expect_red "retirement record for $ow names only a dash-prefix of the gate name" "$L"
     fi
 }
 owed_mutants CM-REPRODUCTION-RECORD-BEFORE-FIX OWED-GATE-174
+# The golden tree has OWED-GATE-174 retired, so the call above runs the retired branch only. Run the same
+# mutants once more on a fixture where 174 is deferred again (its retirement record removed, one deferral
+# row added), so the deferred branch is exercised too (review r2 of vehicle/gates-main F10).
+BASE_GOLDEN="$BASE"; BASE="$TMPD/base_deferred"
+rm -rf "${BASE:?}"; cp -a "$BASE_GOLDEN" "$BASE" || { say "SETUP FAILURE: deferred-branch fixture copy failed"; exit 2; }
+python3 "$PY" del-lines "$BASE/scripts/gates/gate_ledger_deferrals.tsv" '\(was OWED-GATE-174\)' \
+    || { say "SETUP FAILURE: could not remove the OWED-GATE-174 retirement record"; exit 2; }
+python3 "$PY" append "$BASE/scripts/gates/gate_ledger_deferrals.tsv" "CM-REPRODUCTION-RECORD-BEFORE-FIX"$'\t'"OWED-GATE-174"$'\t'"deferred-branch fixture" \
+    || { say "SETUP FAILURE: could not add the OWED-GATE-174 deferral row"; exit 2; }
+fresh
+expect_green "GREEN control: OWED-GATE-174 deferred (one row, no retirement record)"
+owed_mutants CM-REPRODUCTION-RECORD-BEFORE-FIX OWED-GATE-174
+BASE="$BASE_GOLDEN"
 fresh; rm -f "${W:?}/scripts/gates/cm_repro_first_anchor_wired_mutation_test.sh"
 expect_red "this gate's own mutation test missing" "FAIL  seam: this gate's paired mutation test exists"
 fresh; mut file-sub scripts/post_update_hook.sh 'cm_repro_first_anchor_wired.sh' 'cm_removed_gate.sh'

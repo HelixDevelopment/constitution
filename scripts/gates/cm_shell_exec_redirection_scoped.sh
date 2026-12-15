@@ -228,12 +228,22 @@ esac
 # sourced code that runs it (§11.4.201(7)(a)). Exactly those two paths are set
 # aside; every other file is still scanned, and C0 still proves the detector
 # sees the form.
-CARRIERS=" scripts/gates/cm_shell_exec_redirection_scoped.sh scripts/gates/cm_shell_exec_redirection_scoped_mutation_test.sh "
+# A carrier is matched by its path tail scripts/gates/<file>, so the same two files are set aside
+# when the constitution is vendored under a consumer root (constitution/scripts/gates/...) or the
+# scan lists paths with any other leading directory (review r2 of vehicle/gates-main F7). A file
+# that only shares the file name, outside a scripts/gates/ directory, is still scanned (G10).
+is_carrier() {
+    case "$1" in
+        scripts/gates/cm_shell_exec_redirection_scoped.sh|*/scripts/gates/cm_shell_exec_redirection_scoped.sh) return 0 ;;
+        scripts/gates/cm_shell_exec_redirection_scoped_mutation_test.sh|*/scripts/gates/cm_shell_exec_redirection_scoped_mutation_test.sh) return 0 ;;
+    esac
+    return 1
+}
 FILES=()
 CARRIED=0
 while IFS= read -r rel; do
     [ -n "$rel" ] || continue
-    case "$CARRIERS" in *" $rel "*) CARRIED=$((CARRIED + 1)); continue ;; esac
+    if is_carrier "$rel"; then CARRIED=$((CARRIED + 1)); continue; fi
     case "$rel" in *.sh|*.bash) FILES+=("$rel") ;; esac
 done < <(list_files "$ROOT")
 [ "${#FILES[@]}" -gt 0 ] || blind "no shell file was enumerated under ${ROOT} — zero scanned files is BLIND, never a clean tree"

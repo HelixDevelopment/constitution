@@ -18,6 +18,8 @@
 #   G6 empty tree — no shell file at all (BLIND, never a vacuous PASS)  => 2
 #   G7 carrier files — the form only in the gate's own 2 files       => 0
 #   G8 sibling copy — the same text at another path                 => 1
+#   G9 vendored carrier — own 2 files under constitution/scripts/gates => 0
+#   G10 basename only — the same file name outside scripts/gates/     => 1
 #   L1 LIVE — the real repository                                    => 0
 #   M1 gate mutant — detector's stderr check deleted; G2 must stop failing
 #
@@ -153,6 +155,25 @@ printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/s
 rc="$(run_gate "$R")"
 [ "$rc" = 1 ] && ok "G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)" \
     || bad "G8 mutation: a sibling copy of the form exited ${rc}, expected 1 — the carrier exclusion is too broad"
+
+# ── G9 the carrier match also holds when the constitution is vendored ─────────
+# A consumer scans its own root, where these two files sit under
+# constitution/scripts/gates/ (review r2 of vehicle/gates-main F7).
+R="$(make_tree g9)"; mkdir -p "$R/constitution/scripts/gates"
+for f in cm_shell_exec_redirection_scoped.sh cm_shell_exec_redirection_scoped_mutation_test.sh; do
+    printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/constitution/scripts/gates/$f"
+done
+printf '#!/usr/bin/env bash\necho ok\n' >"$R/other.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G9 golden-FALSE: the form only in the gate's own two files under constitution/scripts/gates => exit 0" \
+    || bad "G9 golden-FALSE: the vendored carrier files exited ${rc}, expected 0 — the carrier match is tied to one root layout"
+
+# ── G10 a file that only shares the carrier's file name is still scanned ────
+R="$(make_tree g10)"; mkdir -p "$R/tools"
+printf '#!/usr/bin/env bash\nlock() {\n    exec 9>>"$1" 2>/dev/null\n}\n' >"$R/tools/cm_shell_exec_redirection_scoped.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G10 mutation: the same file name outside scripts/gates/ => exit 1 (the match is the path, not the name)" \
+    || bad "G10 mutation: a same-named file outside scripts/gates exited ${rc}, expected 1 — the carrier match is too broad"
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0

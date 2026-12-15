@@ -17,6 +17,8 @@
 #   G6 empty tree      — no scannable file (BLIND, never PASS)     => exit 2
 #   G7 carrier files   — pattern only in the gate's own 2 files   => exit 0
 #   G8 sibling copy    — same text at another path               => exit 1
+#   G9 vendored carrier — own 2 files under constitution/scripts/gates => exit 0
+#   G10 basename only  — same file name outside scripts/gates/     => exit 1
 #   L1 LIVE            — the real repository                       => exit 0
 #   M1 gate mutant     — the selector pattern neutered; G2 must stop failing
 #
@@ -136,6 +138,25 @@ printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut 
 rc="$(run_gate "$R")"
 [ "$rc" = 1 ] && ok "G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)" \
     || bad "G8 mutation: a sibling copy of the pattern exited ${rc}, expected 1 — the carrier exclusion is too broad"
+
+# ── G9 the carrier match also holds when the constitution is vendored ─────────
+# A consumer scans its own root, where these two files sit under
+# constitution/scripts/gates/ (review r2 of vehicle/gates-main F7).
+R="$WORK/g9"; mkdir -p "$R/constitution/scripts/gates"
+for f in cm_resolve_by_name_not_index.sh cm_resolve_by_name_not_index_mutation_test.sh; do
+    printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/constitution/scripts/gates/$f"
+done
+printf '#!/usr/bin/env bash\necho ok\n' >"$R/other.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G9 golden-FALSE: the pattern only in the gate's own two files under constitution/scripts/gates => exit 0" \
+    || bad "G9 golden-FALSE: the vendored carrier files exited ${rc}, expected 0 — the carrier match is tied to one root layout"
+
+# ── G10 a file that only shares the carrier's file name is still scanned ────
+R="$WORK/g10"; mkdir -p "$R/tools"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/tools/cm_resolve_by_name_not_index.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G10 mutation: the same file name outside scripts/gates/ => exit 1 (the match is the path, not the name)" \
+    || bad "G10 mutation: a same-named file outside scripts/gates exited ${rc}, expected 1 — the carrier match is too broad"
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0
