@@ -21,6 +21,17 @@
 #   S3  no row, retirement CM-FOO, script declares CM-FOO-BAR only -> 1
 #   R4  no row, no retirement record                         -> 1
 #   R5  retirement record for a DIFFERENT OWED id            -> 1
+#   A5  two rows for the id PLUS a valid retirement record   -> 1   (two rows never fall through to the
+#       retirement branch; review r3 N5, kills OA3 which deletes `[ "$n" = 0 ] || return 1`)
+#   S4  one row CM-FOO, block names only XCM-FOO             -> 1   (no leading token boundary is not a match;
+#   S5  one row CM-FOO, block names only PRE-CM-FOO          -> 1    review r3 N5, kills OA2 which drops the
+#   S6  no row, retirement CM-FOO, script declares only XCM-FOO -> 1  leading boundary `(^|[^A-Z0-9-])`)
+#   E1  id OWED-GATE-9.0, record (was OWED-GATE-9X0)         -> 1   (the id is a literal in the record
+#       pattern, never a regex: an unescaped `.` matched any character; review r3 nit)
+#   E2  id OWED-GATE-9.0, record (was OWED-GATE-9.0)         -> 0   (golden-FALSE of E1)
+#   A6  one row for the id and one row for OWED-GATE-9001 (the id is a prefix of it), block names the gate
+#       -> 0   (field 2 is compared exactly: the second row is not a duplicate; golden-FALSE)
+#   A7  one row whose gate field CM-F.O is outside the name character set, block names CM-FXO -> 1
 # Usage: tests/gates/test_owed_accounted_lib.sh   (exit 0 all pass, 1 any fail, 2 setup error)
 #   OWED_ACCOUNTED_LIB=<file> tests another implementation (used to show the RED of the predecessor).
 set -u
@@ -37,6 +48,7 @@ trap cleanup EXIT
 
 fails=0; total=0
 # case_run <id> <expected-rc> <deferrals-text> <block-text> [<script-name> <script-text> <with-paired-test 0|1>]
+#   Optional, set for one call only: CASE_OWED=<id> replaces the default OWED-GATE-900.
 case_run() {
     local id="$1" want="$2" deftxt="$3" blktxt="$4" sname="${5:-}" stext="${6:-}" paired="${7:-1}"
     local d="${root:?}/${id}" rc
@@ -48,7 +60,7 @@ case_run() {
         printf '%b' "$stext" > "$d/scripts/gates/${sname}"
         [ "$paired" = 1 ] && printf '#!/usr/bin/env bash\n' > "$d/scripts/gates/${sname%.sh}_mutation_test.sh"
     fi
-    owed_accounted OWED-GATE-900 "$d/scripts/gates/gate_ledger_deferrals.tsv" "$d/block.txt" "$d"
+    owed_accounted "${CASE_OWED:-OWED-GATE-900}" "$d/scripts/gates/gate_ledger_deferrals.tsv" "$d/block.txt" "$d"
     rc=$?
     if [ "$rc" = "$want" ]; then echo "PASS $id (rc=$rc)"; else echo "FAIL $id — rc=$rc, expected $want"; fails=$((fails + 1)); fi
 }
@@ -66,6 +78,16 @@ case_run S2 1 "$RET" 'Gate `CM-FOO-BAR` only.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
 case_run S3 1 "$RET" 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO-BAR"\n' 1
 case_run R4 1 '# nothing here\n' 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
 case_run R5 1 '#   CM-FOO -> scripts/gates/cm_foo.sh (was OWED-GATE-901)\n' 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+# Review round 3 (N5 and a nit): A5 kills OA3, S4-S6 kill OA2, E1 pins the escaped id.
+case_run A5 1 "CM-FOO\tOWED-GATE-900\tx\nCM-FOO\tOWED-GATE-900\ty\n${RET}" 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+case_run S4 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `XCM-FOO` only.\n'
+case_run S5 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `PRE-CM-FOO` only.\n'
+case_run S6 1 "$RET" 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="XCM-FOO"\n' 1
+CASE_OWED=OWED-GATE-9.0 case_run E1 1 '#   CM-FOO -> scripts/gates/cm_foo.sh (was OWED-GATE-9X0) — note\n' 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+CASE_OWED=OWED-GATE-9.0 case_run E2 0 '#   CM-FOO -> scripts/gates/cm_foo.sh (was OWED-GATE-9.0) — note\n' 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+# Own mutants of round 3: A6 kills `$2 == o` -> `index($2, o)`, A7 kills dropping the character-set check.
+case_run A6 0 'CM-FOO\tOWED-GATE-900\tx\nCM-BAR\tOWED-GATE-9001\ty\n' 'Gate `CM-FOO`.\n'
+case_run A7 1 'CM-F.O\tOWED-GATE-900\tx\n' 'Gate `CM-FXO`.\n'
 
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1
