@@ -1,0 +1,10 @@
+PASS K1 ext_engine on v73.8 -> 73.8 (control needle)
+PASS K2 wiring_ledger on v73.8 -> 73.8 (control needle)
+FAIL F3a — got None
+FAIL F3b — got 'unknown'
+PASS F3c ext_engine with v74 at HEAD -> 74
+PASS F3d wiring_ledger with v74 at HEAD -> 74
+PASS F3e ext_engine with only a pre tag -> None
+PASS F3f wiring_ledger with only a pre tag -> unknown
+FAIL F3g — message not updated
+total: PASS=6 FAIL=3

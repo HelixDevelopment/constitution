@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 25 |
+| Revision | 26 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-15T00:00:00Z |
 | Status | active |
@@ -413,7 +413,9 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
    `scripts/release/version_grammar.py` (never `git tag --sort=-v:refname`, which orders `v74-pre-1`
    after `v74`). No match is exit 2.
 3. **The remainder must be a version id** of the grammar `REL`, `REL-dev-GROUP` (§11.4.230(F.1)) or
-   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release is a PENDING operator decision, CON-2026, and the next id after `REL-pre-N` being `REL` is INTERPRETATION awaiting confirmation, CON-2027), where every component is `0` or has no leading zero and
+   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release is a PENDING operator decision, CON-2026, and the next id after `REL-pre-N` being `REL` is INTERPRETATION awaiting confirmation, CON-2027), in the §11.4.235(E.5) carry form (the leftmost
+   position is `0` or has no leading zero; every other position of `REL` and of `GROUP` is one digit `0..9`, so
+   `v73.10` and `v74-dev-0.0.10` are refused, the same verdict as `CM-RELEASE-TAG-CARRY`), and
    `N` is `1, 2, 3 ...`. A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored for the
    derivation and printed as `ignored (not the version grammar): <tag>` on stderr, `--quiet` included.
    Two spellings of one id (`v74`, `v74.0`; `v74-pre-1`, `v74.0-pre-1`), or one release carrying both
@@ -428,7 +430,11 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
    Without a config, the prefix is taken from the newest version-looking tag; when those tags carry MORE THAN
    ONE prefix (`helixconstitution-v`, `helixcode-v`) the run is refused (exit 2) and asks for `TAG_PREFIX`,
    instead of guessing the line by date (review finding F1, round 3). The release-notes fallback (used only when
-   the notes generator and the changelog give nothing) names the previous release of THIS line in grammar order.
+   the notes generator and the changelog give nothing) lists `git log <prev>..<end>`, where `<prev>` is the
+   grammar PREDECESSOR of `$TAG` (`version_grammar.py prev`: the newest grammar tag ordering before `$TAG`, `$TAG`
+   excluded) and `<end>` is `$TAG` when that tag already exists, else `HEAD`. Publishing `v74` while `v75` exists
+   therefore lists v74's own changes, never v75's (review r3 finding F5; the round-3 fallback took the newest
+   OTHER tag). With no predecessor it is the last 20 commits ending at `<end>`.
    Known limit (CON-2022): the ambiguity refusals cover the whole tag history.
 4. **`NEXT_VER`**: from `REL` the decimal carry bump (every position except the leftmost is a single
    digit `0..9`; adding 1 to the last position carries left through any `9`); from `REL-dev-G` the
@@ -447,7 +453,7 @@ Worked carry examples (§11.4.151):
 | `v73.9` | `v74.0` |
 | `v9.9.9` | `v10.0.0` |
 | `v0.9.9` | `v1.0.0` |
-| `v74-pre-1` | `v74` |
+| `v74-pre-1` | `v74` (INTERPRETATION awaiting operator confirmation, CON-2027) |
 | `v73.9-dev-0.0.9` | `v73.9-dev-0.1.0` |
 
 A rollover is a carry, not a reset and not a skip: `0.0.9 → 0.1.0` is the immediate successor.
@@ -654,7 +660,8 @@ attempt. `--no-publish` prints `publishing disabled (--no-publish)` and publishe
   `scripts/release/release_changelog.py` (see "Exhaustive release logs" below); the tag's section of
   the changelog is the fallback, located as the first `## ` line that contains the tag or starts with
   `## Unreleased`, up to the next `## `. With neither a generator nor a changelog section the body is
-  derived from `git log` since the previous tag (or the last 20 commits). An empty or placeholder body
+  derived from `git log` from the grammar predecessor of the tag to the tag itself when it exists (else `HEAD`), or
+  the last 20 commits. An empty or placeholder body
   is refused — `release notes are empty or a placeholder — refusing to publish a blank release body
   for <tag>` (exit 1). Payloads are written to a per-run temp directory and sent with
   `curl --data-binary @file`, so quoting cannot be mangled.

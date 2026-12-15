@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T20:40:00Z |
+| Last modified | 2026-12-15T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -23,8 +23,18 @@ project prefix: `REL`, `REL-dev-GROUP` or `REL-pre-N`. A pre-release orders befo
 `git tag --sort=-v:refname` does not know that, which is why this tool exists. The `code` subcommand (a derived,
 strictly monotone integer) has no caller in the engine; it is for consumers that need a version code.
 
-Version-code domain: a release id of 1 to 4 components, each 0..999; a dev group of 1 to 3 components, each
-0..99; a pre-release number 1..999999. Trailing zero components are dropped first, so `74.0.0.0.0` gets the code
+Grammar (round 4, review r3 finding F2): `REL` and the `-dev-` group are in the §11.4.235(E.5) **carry form**: the
+leftmost position is `0` or has no leading zero and may grow; every other position is ONE digit `0..9`. So
+`73.10`, `1.0.10` and `74-dev-0.0.10` are refused (exit 1), never bumped, exactly as `CM-RELEASE-TAG-CARRY`
+FAILs them. Tool-only rules, stricter than the gate (one spelling per id): the pre number starts at 1, is one
+position, and no position carries a leading zero anywhere (`074-pre-1` is refused; the gate PASSes it because
+`074` is neither dotted nor owned). The gate and the tool read ONE shared test-vector table,
+`tests/release/version_grammar_vectors.tsv`; `tests/release/test_version_grammar_vectors.sh` checks every row
+against both, plus a generated corpus of 3106 ids for the invariant "tool accepts ⇒ gate PASSes, gate FAILs ⇒
+tool refuses".
+
+Version-code domain: a release id of 1 to 4 components, the leftmost 0..999 and every other 0..9 (the carry
+form); a dev group of 1 to 3 components, the leftmost 0..99 and every other 0..9; a pre-release number 1..999999. Trailing zero components are dropped first, so `74.0.0.0.0` gets the code
 of `74`. Order inside one release: every `-dev-` id < every `-pre-` id < the release. Anything outside the domain
 is exit 3, never wrapped or truncated. `tests/release/version_code_boundaries.py` generates the whole boundary
 table (every position at 0, 1, max-1 and max; every length at and past its limit) and checks order, collisions,
@@ -39,6 +49,8 @@ python3 scripts/release/version_grammar.py code 74                 # prints a de
 git tag -l 'helixconstitution-v[0-9]*' | python3 scripts/release/version_grammar.py newest helixconstitution-v
 git tag -l 'helixconstitution-v[0-9]*' | python3 scripts/release/version_grammar.py sort helixconstitution-v
 git tag -l 'helixconstitution-v[0-9]*' | python3 scripts/release/version_grammar.py check-explicit helixconstitution-v helixconstitution-v74-pre-2
+git tag -l 'helixconstitution-v[0-9]*' | python3 scripts/release/version_grammar.py prev helixconstitution-v helixconstitution-v74
+# prints the grammar tag immediately BEFORE v74 (v75 is never chosen); nothing when v74 is the oldest
 ```
 
 ## Exit codes

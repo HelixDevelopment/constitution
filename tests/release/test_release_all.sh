@@ -178,9 +178,15 @@ if old not in s: sys.exit(9)
 open(p, 'w').write(s.replace(old, new, 1))
 PY
 if [ "$MUT_RC" -eq 0 ]; then
-    got="$(cd "$FM" && bash scripts/release/release_all.sh 2>&1 | sed -n 's/.*next tag: *//p' | head -1)"
+    # round 4 (r3 review F2): the engine now passes its own computed next tag through the carry grammar, so a
+    # carry-less tool is caught TWICE: either the broken form is printed (the arithmetic case rejects it), or
+    # the engine refuses '9.9.10' as not a version id (exit 2) and no tag can be cut. Both are a kill.
+    mout="$(cd "$FM" && bash scripts/release/release_all.sh 2>&1)"; mrc=$?
+    got="$(printf '%s\n' "$mout" | sed -n 's/.*next tag: *//p' | head -1)"
     if [ "$got" = "helixconstitution-v9.9.10" ]; then
         ok "mutant killed: without the carry the version becomes v9.9.10, which the test rejects"
+    elif [ "$mrc" -eq 2 ] && printf '%s' "$mout" | grep -qF "'9.9.10' is not a version id"; then
+        ok "mutant killed: without the carry the engine refuses its own next id v9.9.10 (exit 2, not a version id)"
     else
         bad "mutant NOT killed: expected the broken form v9.9.10, got [$got]"
     fi

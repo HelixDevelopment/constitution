@@ -95,8 +95,10 @@ run_mutant M21 release_all.sh 'if [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh"
 # --- reviewer-authored mutants of round 2 (RA..RG), adopted as M22..M28 -----------------------------------
 # M22 (RA) version-code domain: a 5-component release admitted (its 5th component dropped from the code)
 run_mutant M22 version_grammar.py '    if len(rel) > 4 or any(c > 999 for c in rel):' '    if len(rel) > 5 or any(c > 999 for c in rel):'
-# M23 (RB) version-code ordering: the 4th release position weighted 100 instead of 1000
-run_mutant M23 version_grammar.py ' * 1000 + r[3]' ' * 100 + r[3]'
+# M23 (RB) RETIRED in round 4 as EQUIVALENT: under the §11.4.235(E.5) carry grammar every non-leftmost release
+#     position is one digit 0..9, so weighting the 4th position 100 instead of 1000 still gives every carry id a
+#     distinct, correctly ordered code (r[3] <= 9 < 100). No input the tool accepts can tell the two apart;
+#     keeping it would be a mutant no test can kill by construction (§11.4.201(1)).
 # M24 (RC) version-code domain: a 4-component dev group admitted (its 4th component dropped)
 run_mutant M24 version_grammar.py '        if len(sub) > 3 or any(c > 99 for c in sub):' '        if len(sub) > 4 or any(c > 99 for c in sub):'
 # M25 (RD) the -dev-/-pre- mix grouped by the SPELLING of the release (74 vs 74.0) instead of the id
@@ -113,7 +115,7 @@ run_mutant M27 version_grammar.py '    if not tag.startswith(prefix):
 run_mutant M28 release_all.sh 'if [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh" ]; then' 'if false && [ -n "${HOME:-}" ] && [ -f "$HOME/api_keys.sh" ]; then'
 # --- round 3 (this round's own changes) ---------------------------------------------------------------------
 # M29 the release-notes fallback back to the unscoped text sort (F1)
-run_mutant M29 release_all.sh 'local prev; prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg sort "$TAG_PREFIX" 2>/dev/null | grep -vxF -- "$TAG" | tail -1)"' "local prev; prev=\"\$(git tag --sort=-v:refname | sed -n '2p')\""
+run_mutant M29 release_all.sh 'prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg prev "$TAG_PREFIX" "$TAG" 2>/dev/null)" || prev=""' "prev=\"\$(git tag --sort=-v:refname | sed -n '2p')\""
 # M30 the no-config multi-prefix refusal dropped (the newest line by date is guessed again; F1 / O-1)
 run_mutant M30 release_all.sh 'if [ "$(printf '"'"'%s\n'"'"' "$_vpfx" | grep -c .)" -gt 1 ]; then' 'if false; then'
 # M31 the code's trailing-zero stripping dropped (74.0.0.0.0 refused again, two spellings get two answers)
@@ -123,8 +125,26 @@ run_mutant M31 version_grammar.py '    rel = _strip(rel)                       #
 run_mutant M32 release_all.sh "| grep -E 'v[0-9]+(\\.[0-9]+)*(-(dev|pre)-[0-9]+(\\.[0-9]+)*)?\$')\"" "| grep -E 'v[0-9]+\\.[0-9]+')\""
 # M33 the discovery pattern unanchored (a name merely containing v1.2 counts as a version tag again)
 run_mutant M33 release_all.sh "(-(dev|pre)-[0-9]+(\\.[0-9]+)*)?\$')\"" "(-(dev|pre)-[0-9]+(\\.[0-9]+)*)?')\""
+# --- round 4 (r3 review F2/F4/F5/F6) ---------------------------------------------------------------------------
+# M34 the r3 notes fallback restored verbatim: the newest OTHER grammar tag (F5: with v75 present, v74's notes
+#     were computed from v75)
+run_mutant M34 release_all.sh 'prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg prev "$TAG_PREFIX" "$TAG" 2>/dev/null)" || prev=""' 'prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg sort "$TAG_PREFIX" 2>/dev/null | grep -vxF -- "$TAG" | tail -1)"'
+# M35 (RA analog) `vg prev` returns the OLDEST earlier tag instead of the immediate predecessor
+run_mutant M35 version_grammar.py '    return before[-1] if before else None' '    return before[0] if before else None'
+# M36 (RB analog) `vg prev` picks the newest tag that is merely DIFFERENT from TAG (a later one included)
+run_mutant M36 version_grammar.py '    before = [t for t, v in versions_of(prefix, [t for t in tags if t.strip() != tag]) if key(v) < k]' '    before = [t for t, v in versions_of(prefix, [t for t in tags if t.strip() != tag]) if key(v) != k]'
+# M37 the log range ends at HEAD again for a tag that already exists (publishing v74 lists commits after v74)
+run_mutant M37 release_all.sh 'git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1 && end="$TAG"' 'git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1 && end=HEAD'
+# M38 (RC, r3 review F6) the next pre number counted instead of continued: with only -pre-2 present, -pre-2 is
+#     wanted again (len 1 + 1) and -pre-3 refused
+run_mutant M38 version_grammar.py '        want = (max(pres) + 1) if pres else 1' '        want = (len(pres) + 1) if pres else 1'
+# M39 (F2) the r3 component form restored: a non-leftmost position may be 10 or more, so `74-dev-0.0.10` and
+#     `73.10` are accepted (and bumped) while the carry gate FAILs them
+run_mutant M39 version_grammar.py 'DOTTED = LEFT + r"(?:\.[0-9])*"' 'DOTTED = LEFT + r"(?:\.[0-9]+)*"'
+# M40 the `prev` subcommand dropped (the notes fallback then has no predecessor and falls back to -20)
+run_mutant M40 version_grammar.py '        elif cmd == "prev" and len(args) == 2:' '        elif False:'
 # --- round 3 structural: the O-3 / O-2 spotted items live in release_changelog.py and the carry gate; their
 #     paired mutants are in tests/release/test_release_changelog.sh (M4) and
 #     scripts/gates/cm_release_tag_carry_mutation_test.sh (O-2-reverted)
 printf '\nmutants: KILLED=%d SURVIVED_OR_BROKEN=%d\n' "$KILLED" "$SURV"
-[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 33 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
+[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 39 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

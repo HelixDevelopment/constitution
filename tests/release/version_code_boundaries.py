@@ -5,7 +5,8 @@ Purpose:  Close the whole version-code domain and ordering class at once (review
           instead of one test per reported instance. The table is GENERATED from the documented domain
           below, which this file states on its own (an oracle independent of the tool, §11.4.245):
 
-              release: 1..4 components, each 0..999      dev group: 1..3 components, each 0..99
+              release: 1..4 components, leftmost 0..999, every other 0..9 (the §11.4.235(E.5) carry form)
+              dev group: 1..3 components, leftmost 0..99, every other 0..9
               pre-release number: 1..999999              trailing zero components never change an id
               order: by release (numeric, zero-padded), then dev < pre < release, then the dev group
                      (numeric, zero-padded) or the pre number
@@ -14,7 +15,9 @@ Purpose:  Close the whole version-code domain and ordering class at once (review
           increase strictly between different ids and be equal for two spellings of one id (so: no collision,
           no inversion, top of the dev domain below pre-1, top of the pre domain below the release, every
           position weight). Every generated out-of-domain id (a 5th release component, a 4th dev component,
-          a component one above its maximum at every position, pre 1000000) must be REFUSED.
+          a leftmost component one above its maximum, pre 1000000) must be REFUSED as outside the code domain,
+          and a non-leftmost component of 10 (the no-carry form) must be REFUSED as not a version id
+          (review r3, F2: the tool is held to the carry grammar of the tag gate).
 
 Usage:    python3 -I tests/release/version_code_boundaries.py <path to version_grammar.py>
 Outputs:  `PASS <case>` / `FAIL <case> ...` lines, then `boundaries: PASS=<n> FAIL=<n>`; exit 0 iff no FAIL
@@ -27,6 +30,7 @@ import sys
 
 REL_LEN, REL_MAX = 4, 999
 DEV_LEN, DEV_MAX = 3, 99
+POS_MAX = 9          # every non-leftmost position (the decimal carry)
 PRE_MAX = 999999
 PHASE_RANK = {"dev": 0, "pre": 1, "rel": 2}
 
@@ -81,21 +85,22 @@ def spell(rel, kind, sub):
 
 
 # ---- the generated in-domain table ------------------------------------------------------------------------
-REL_VALUES = (0, 1, REL_MAX - 1, REL_MAX)
-DEV_VALUES = (0, 1, DEV_MAX - 1, DEV_MAX)
+REL_LEFT = (0, 1, REL_MAX - 1, REL_MAX)
+DEV_LEFT = (0, 1, DEV_MAX - 1, DEV_MAX)
+POS_VALUES = (0, 1, POS_MAX - 1, POS_MAX)
 PRE_VALUES = (1, 2, 9, 10, 99, 100, PRE_MAX - 1, PRE_MAX)
 ids = []
 for n in range(1, REL_LEN + 1):
-    for rel in itertools.product(REL_VALUES, repeat=n):
+    for rel in itertools.product(REL_LEFT, *([POS_VALUES] * (n - 1))):
         ids.append((rel, "rel", None))
 # every phase and every dev/pre boundary, on releases that sit next to the release-position carries
-PHASE_RELS = [(0,), (1,), (74,), (74, 0, 0, REL_MAX), (74, 0, 1), (REL_MAX, REL_MAX, REL_MAX, REL_MAX)]
+PHASE_RELS = [(0,), (1,), (74,), (74, 0, 0, POS_MAX), (74, 0, 1), (REL_MAX, POS_MAX, POS_MAX, POS_MAX)]
 for rel in PHASE_RELS:
     ids.append((rel, "rel", None))
     for n in PRE_VALUES:
         ids.append((rel, "pre", n))
     for m in range(1, DEV_LEN + 1):
-        for g in itertools.product(DEV_VALUES, repeat=m):
+        for g in itertools.product(DEV_LEFT, *([POS_VALUES] * (m - 1))):
             ids.append((rel, "dev", g))
 # spellings: a trailing zero component never changes the id (within and beyond the documented length)
 ids.append(((74, 0, 0, 0, 0), "rel", None))
@@ -141,13 +146,13 @@ def code_of(s):
 
 
 checks = [
-    ("E5 top of the dev domain stays below pre-1", "74-dev-99.99.99", "74-pre-1"),
+    ("E5 top of the dev domain stays below pre-1", "74-dev-99.9.9", "74-pre-1"),
     ("E6 top of the pre domain stays below the release", "74-pre-999999", "74"),
-    ("E7 4th release position carries into the 3rd", "74.0.0.999", "74.0.1"),
-    ("E8 3rd release position carries into the 2nd", "74.0.999.999", "74.1"),
-    ("E9 2nd release position carries into the 1st", "74.999.999.999", "75"),
-    ("E10 3rd dev position carries into the 2nd", "74-dev-0.0.99", "74-dev-0.1"),
-    ("E11 2nd dev position carries into the 1st", "74-dev-0.99.99", "74-dev-1"),
+    ("E7 4th release position carries into the 3rd", "74.0.0.9", "74.0.1"),
+    ("E8 3rd release position carries into the 2nd", "74.0.9.9", "74.1"),
+    ("E9 2nd release position carries into the 1st", "74.9.9.9", "75"),
+    ("E10 3rd dev position carries into the 2nd", "74-dev-0.0.9", "74-dev-0.1"),
+    ("E11 2nd dev position carries into the 1st", "74-dev-0.9.9", "74-dev-1"),
     ("E12 the top release of one line stays below the next release's first dev id", "74", "74.0.0.1-dev-0"),
 ]
 for name, lo, hi in checks:
@@ -159,16 +164,9 @@ for name, lo, hi in checks:
     (ok if good else bad)(name)
 
 # ---- the generated out-of-domain table: every one is REFUSED ------------------------------------------------
-out = []
-for i in range(REL_LEN):                                   # each release position one above its maximum
-    r = [1] * REL_LEN
-    r[i] = REL_MAX + 1
-    out.append(".".join(map(str, r)))
+out = ["%d" % (REL_MAX + 1), "%d.1.1.1" % (REL_MAX + 1)]   # the leftmost release position one above its maximum
 out += ["1.2.3.4.5", "0.0.0.0.1", "74.0.0.0.0.1"]           # a 5th (or 6th) non-zero release component
-for i in range(DEV_LEN):                                   # each dev position one above its maximum
-    g = [1] * DEV_LEN
-    g[i] = DEV_MAX + 1
-    out.append("74-dev-" + ".".join(map(str, g)))
+out += ["74-dev-%d" % (DEV_MAX + 1), "74-dev-%d.1.1" % (DEV_MAX + 1)]   # the leftmost dev position too large
 out += ["74-dev-0.0.1.5", "74-dev-0.0.0.1"]                 # a 4th non-zero dev component
 out += ["74-pre-%d" % (PRE_MAX + 1)]
 for s in out:
@@ -177,6 +175,26 @@ for s in out:
         bad("E13 out of domain refused: %s (got code %d)" % (s, c))
     except OverflowError:
         ok("E13 out of domain refused: %s" % s)
+    except vg.Refused as e:
+        bad("E13 out of domain refused as outside the CODE domain: %s (refused by the grammar instead: %s)" % (s, e))
+# every non-leftmost position one above the carry maximum: the no-carry form, refused by the grammar (exit 1)
+nocarry = []
+for i in range(1, REL_LEN):
+    r = [1] * REL_LEN
+    r[i] = POS_MAX + 1
+    nocarry.append(".".join(map(str, r)))
+for i in range(1, DEV_LEN):
+    g = [1] * DEV_LEN
+    g[i] = POS_MAX + 1
+    nocarry.append("74-dev-" + ".".join(map(str, g)))
+for s in nocarry:
+    try:
+        c = vg.code(s)
+        bad("E14 no-carry id refused: %s (got code %d)" % (s, c))
+    except vg.Refused:
+        ok("E14 no-carry id refused as not a version id: %s" % s)
+    except OverflowError as e:
+        bad("E14 no-carry id refused by the grammar: %s (refused as out of the code domain instead: %s)" % (s, e))
 
 print("boundaries: PASS=%d FAIL=%d" % (PASS, FAIL))
 sys.exit(0 if FAIL == 0 else 1)

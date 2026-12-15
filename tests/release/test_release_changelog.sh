@@ -235,7 +235,7 @@ has   "the previous release is the same line's p-v1" "$W/scoped.md" '| Previous 
 hasnt "a nearer backup/* tag is never the previous release" "$W/scoped.md" 'backup/snap-1'
 hasnt "a nearer foreign-line tag is never the previous release" "$W/scoped.md" '`other-v9`'
 has   "the range covers every commit since p-v1 (3 commits)" "$W/scoped.md" "| Commits in range | 3 |"
-# control needle: the unscoped case still finds a nearer tag of the SAME line (p-v2-pre-1 orders as p-v line)
+# control needle: the unscoped case still finds a nearer tag of the SAME line (p-v3-pre-1 is of the p-v line)
 sc "fix: fifth";   git -C "$RS" tag -a p-v3-pre-1 -m pre
 sc "fix: sixth";   git -C "$RS" tag -a p-v3 -m p-v3
 python3 "$TOOL" "$RS" p-v3 --print >"$W/scoped3.md" 2>/dev/null
@@ -245,6 +245,13 @@ sc "fix: seventh"; git -C "$RS" tag backup/snap-2
 sc "fix: eighth"
 python3 "$TOOL" "$RS" p-v4 --rev HEAD --print >"$W/scoped4.md" 2>/dev/null
 has   "--rev HEAD names p-v3, not the nearer backup/snap-2" "$W/scoped4.md" '| Previous release | `p-v3` |'
+# review r3 F6 (reviewer mutant `[0-9]*` -> `*`): a nearer tag that carries the line's text but no version after it
+# (p-vnext) is never the previous release; only `<line>[0-9]*` names one
+sc "fix: ninth";   git -C "$RS" tag -a p-vnext -m next
+sc "fix: tenth"
+python3 "$TOOL" "$RS" p-v4 --rev HEAD --print >"$W/scoped5.md" 2>/dev/null
+has   "--rev HEAD names p-v3, not the nearer non-version p-vnext" "$W/scoped5.md" '| Previous release | `p-v3` |'
+hasnt "p-vnext is never named as a release" "$W/scoped5.md" 'p-vnext'
 
 # ---------------------------------------------------------------- paired mutation (§1.1)
 # Prove the suite is load-bearing: mutate a COPY of the tool and require a FAIL.
@@ -288,6 +295,10 @@ PY
     mutate_and_expect_fail "unscoped-previous" \
         '    return ["--match", _glob_escape(m.group(1)) + "[0-9]*"]' \
         '    return []  # MUTATION: previous release no longer scoped to the line'
+    # M5 (review r3 F6, reviewer-authored): the line scope keeps the text but drops the digit after it
+    mutate_and_expect_fail "line-scope-without-digit" \
+        '    return ["--match", _glob_escape(m.group(1)) + "[0-9]*"]' \
+        '    return ["--match", _glob_escape(m.group(1)) + "*"]  # MUTATION: any tag of the line text'
 fi
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

@@ -165,6 +165,8 @@ check "B13c a leading-zero spelling is printed as ignored" "$(printf '%s\n' "$ou
 check "B13d the next id derives from the newest GRAMMAR tag (v73.8 -> v73.9)" "$(next_tag "$FB5")" "helixconstitution-v73.9"
 FB6="$W/fb6"; mkfix "$FB6" helixconstitution-v73.8 helixconstitution-v73.9-dev-0.0.9
 check "B14 -dev- arithmetic unchanged (0.0.9 -> 0.1.0)" "$(next_tag "$FB6")" "helixconstitution-v73.9-dev-0.1.0"
+# B14b (F2, review r3): the engine refuses the no-carry successor the carry gate FAILs
+o="$(cd "$FB6" && bash scripts/release.sh --tag helixconstitution-v73.9-dev-0.0.10 2>&1)"; refused "B14b --tag v73.9-dev-0.0.10 (no carry) refused as not a version id" "$o" "$?" "'73.9-dev-0.0.10' is not a version id"
 
 # without a release config the prefix is derived from the newest version-looking tag; a pre-release suffix
 # must be stripped from it, or the whole tag becomes the "prefix" and nothing matches
@@ -222,6 +224,24 @@ printf '#!/usr/bin/env bash\nexit 7\n' >"$W/stubbin/curl"; chmod +x "$W/stubbin/
 (cd "$FN" && PATH="$W/stubbin:$PATH" RELEASE_PRE_STUB_GH=stub bash scripts/release.sh --publish-only --tag helixconstitution-v74 --yes >/dev/null 2>&1)
 check "N1 the notes fallback was reached (a body was handed to the stub)" "$(grep -c '^### Changes' "$W/stubstate/notes" 2>/dev/null)" "1"
 check "N2 the notes list the change since v74-pre-1 (the previous release of this line)" "$(grep -c '^- fix: the line between pre-1 and v74' "$W/stubstate/notes" 2>/dev/null)" "1"
+# N3/N4 (review r3 F4): N2 alone does not prove WHICH previous tag was chosen. A range from the older v73.8 (the
+# reviewer's mutants RA `tail -1`->`head -1` and RB `grep -vxF`->`grep -vF`) also lists the line N2 looks for,
+# so the notes must NOT list the commit tagged v74-pre-1 itself (it is outside v74-pre-1..v74) ...
+check "N3 the notes do not reach back past v74-pre-1 (its own commit is outside the range)" "$(grep -c '^- helixconstitution-v74-pre-1$' "$W/stubstate/notes" 2>/dev/null)" "0"
+# ... and end at the documented tag, not at HEAD (review r3 F5: commits after v74 belong to a later release)
+check "N4 the notes end at v74 (a later commit is not listed)" "$(grep -c '^- later$' "$W/stubstate/notes" 2>/dev/null)" "0"
+# N5 (review r3 F5): publishing an OLDER release while a newer one exists names the PREDECESSOR of that release,
+# never the newest other tag (with v75 present, publishing v74 picked v75 and listed nothing of v74)
+FN2="$W/fn2"; mkfix "$FN2" helixconstitution-v73.8 helixconstitution-v74-pre-1
+(cd "$FN2" && ln -sfn "$SN/release_all.sh" scripts/release.sh && git rm -q CHANGELOG.md \
+    && printf 'TAG_PREFIX=helixconstitution-v\nTARGET=github|https://api.stub.invalid|acme/thing|RELEASE_PRE_STUB_GH\n' >config/release.conf \
+    && git add -A && git commit -qm 'fix: inside v74' && git tag -a helixconstitution-v74 -m v74 \
+    && git commit -q --allow-empty -m 'fix: inside v75' && git tag -a helixconstitution-v75 -m v75)
+rm -f "$W/stubstate/notes"
+(cd "$FN2" && PATH="$W/stubbin:$PATH" RELEASE_PRE_STUB_GH=stub bash scripts/release.sh --publish-only --tag helixconstitution-v74 --yes >/dev/null 2>&1)
+check "N5 publishing v74 with v75 present lists v74's own change" "$(grep -c '^- fix: inside v74$' "$W/stubstate/notes" 2>/dev/null)" "1"
+check "N5b ... and not v75's change" "$(grep -c '^- fix: inside v75$' "$W/stubstate/notes" 2>/dev/null)" "0"
+check "N5c ... and not the commit tagged v74-pre-1 (the predecessor bounds the range)" "$(grep -c '^- helixconstitution-v74-pre-1$' "$W/stubstate/notes" 2>/dev/null)" "0"
 
 # --- C. the version tool, ordering and code ---------------------------------------------------------
 check "C1 parse pre" "$(vg parse 74-pre-1)" "pre"
@@ -243,16 +263,37 @@ while IFS= read -r t; do
     [ "$c" -gt "$prev" ] || mono=0; prev="$c"; ids="$ids $c"
 done <<<"$seq_in"
 check "C10 derived version code strictly increases along the ordering" "$mono" "1"
-vg code 74.1000 >/dev/null 2>&1; check "C11 code refuses an out-of-domain release (never wraps)" "$?" "3"
+vg code 1000 >/dev/null 2>&1; check "C11 code refuses an out-of-domain release (leftmost 1000, never wraps)" "$?" "3"
+vg code 74.1000 >/dev/null 2>&1; check "C11b code refuses the non-carry 74.1000 as not a version id (exit 1)" "$?" "1"
 vg code 74-pre-1000000 >/dev/null 2>&1; check "C12 code refuses an out-of-domain pre number" "$?" "3"
 check "C13 code of pre-1 differs from code of its release (never equal)" "$([ "$(vg code 74-pre-1)" != "$(vg code 74)" ] && echo y)" "y"
 # F10 (review r1): documented boundaries of the version code
 c_p="$(vg code 74-pre-999999)"; c_r="$(vg code 74)"; c_p2="$(vg code 74-pre-999998)"
 check "C15 code(74-pre-999999) stays below code(74) (top of the pre domain)" "$([ "$c_p" -lt "$c_r" ] && [ "$c_p2" -lt "$c_p" ] && echo y)" "y"
-vg code 74-dev-0.0.100 >/dev/null 2>&1; check "C16 code refuses a dev component of 100 (exit 3, no collision with 0.1.0)" "$?" "3"
-check "C16b code(74-dev-0.0.99) < code(74-dev-0.1.0)" "$([ "$(vg code 74-dev-0.0.99)" -lt "$(vg code 74-dev-0.1.0)" ] && echo y)" "y"
+vg code 74-dev-100 >/dev/null 2>&1; check "C16 code refuses a dev leftmost of 100 (exit 3, never wraps into the pre phase)" "$?" "3"
+vg code 74-dev-0.0.100 >/dev/null 2>&1; check "C16a code refuses the non-carry 74-dev-0.0.100 as not a version id (exit 1)" "$?" "1"
+check "C16b code(74-dev-0.0.9) < code(74-dev-0.1.0)" "$([ "$(vg code 74-dev-0.0.9)" -lt "$(vg code 74-dev-0.1.0)" ] && echo y)" "y"
 printf 'p-74-dev-0.1\n' | vg check-explicit p- p-74-dev-0.1.0 >/dev/null 2>&1; check "C17 -dev-0.1.0 refused when -dev-0.1 exists (two spellings of one id)" "$?" "1"
 printf 'p-74-dev-0.1\np-74-dev-0.1.0\n' | vg newest p- >/dev/null 2>&1; check "C17b both spellings in one tag set: newest refuses" "$?" "1"
+# F2 (review r3): the tool holds the gate's carry grammar (tests/release/version_grammar_vectors.tsv): a non-carry
+# id is refused by parse, next, code and check-explicit, so the engine can never derive or accept one
+vg next 74-dev-0.0.10 >/dev/null 2>&1; check "C23 next refuses the non-carry id 74-dev-0.0.10 (exit 1)" "$?" "1"
+vg next 73.10 >/dev/null 2>&1; check "C24 next refuses the non-carry id 73.10 (exit 1)" "$?" "1"
+printf 'p-74-dev-0.0.9\n' | vg check-explicit p- p-74-dev-0.0.10 >/dev/null 2>&1; check "C25 check-explicit refuses p-74-dev-0.0.10 (exit 1)" "$?" "1"
+printf 'p-73.8\n' | vg check-explicit p- p-73.10 >/dev/null 2>&1; check "C26 check-explicit refuses p-73.10 (exit 1)" "$?" "1"
+printf 'p-73.8\np-73.10\n' | vg newest p- 2>"$W/c26b.err" >"$W/c26b.out"; check "C26b newest ignores (and prints) the non-carry p-73.10: newest is p-73.8" "$(cat "$W/c26b.out"):$(grep -c 'ignored (not the version grammar): p-73.10' "$W/c26b.err")" "p-73.8:1"
+# F6 (review r3, mutant RC): the next pre number is the highest existing plus 1, not the count plus 1
+printf 'p-73.8\np-74-pre-2\n' | vg check-explicit p- p-74-pre-3 >/dev/null 2>&1; check "C27 with only -pre-2 present, -pre-3 is the next number (exit 0)" "$?" "0"
+printf 'p-73.8\np-74-pre-2\n' | vg check-explicit p- p-74-pre-4 >/dev/null 2>&1; check "C27b ... and -pre-4 skips it (exit 1)" "$?" "1"
+# F5 (review r3): `prev` names the grammar predecessor of a tag, which need not be the newest other tag
+pv() { printf 'p-73.8\np-74-pre-1\np-74\np-75\nq-99\n' | vg prev p- "$1" 2>/dev/null; }
+check "C28 prev of p-74 is p-74-pre-1 (not the newer p-75)" "$(pv p-74)" "p-74-pre-1"
+check "C28b prev of p-75 is p-74" "$(pv p-75)" "p-74"
+check "C28c prev of the oldest p-73.8 is empty" "$(pv p-73.8)" ""
+check "C28d prev of a tag not yet created (p-76) is the newest, p-75" "$(pv p-76)" "p-75"
+check "C28e prev of p-74-pre-1 is p-73.8" "$(pv p-74-pre-1)" "p-73.8"
+printf 'p-73.8\n' | vg prev p- q-1.0 >/dev/null 2>&1; check "C28f prev refuses a tag outside the prefix (exit 1)" "$?" "1"
+
 # a never-skipped, never-reset chain: walking `next` from a pre id never lands on another pre id
 check "C14 the derived next of every pre id is the bare release" "$(for n in 1 2 3 9 10 99; do vg next "5.2-pre-$n"; done | sort -u)" "5.2"
 
@@ -273,6 +314,16 @@ while IFS= read -r eline; do
     case "$eline" in "PASS "*) ok "${eline#PASS }" ;; "FAIL "*) bad "${eline#FAIL }" ;; esac
 done <<<"$eout"
 check "E0 the boundary table ran to its end (exit 0, a summary line)" "$erc:$(printf '%s\n' "$eout" | grep -c '^boundaries: PASS=[0-9]* FAIL=0$')" "0:1"
+
+# --- V. the shared vector table, tool column (the carry gate is held to the same table; review r3 F2) -------
+VT="$REPO/tests/release/version_grammar_vectors.tsv"; nv=0
+while IFS=$'\t' read -r vid _vg vwant vwhy; do
+    case "$vid" in ''|'#'*) continue ;; esac
+    nv=$((nv+1))
+    if vg parse "$vid" >/dev/null 2>&1; then vgot=accept; else vgot=refuse; fi
+    check "V1 tool $vid ($vwhy)" "$vgot" "$vwant"
+done <"$VT"
+check "V0 the shared table was read (at least 30 rows)" "$([ "$nv" -ge 30 ] && echo y)" "y"
 
 # --- D. class-exhaustive: every tag shape in this repository (control-needled, §11.4.273) -----------
 all_tags="$(git -C "$REPO" tag -l)"

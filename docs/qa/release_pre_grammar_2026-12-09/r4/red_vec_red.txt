@@ -1,0 +1,77 @@
+PASS V0 the table has 34 rows (at least 30)
+PASS V1n control needle: the gate reader sees p-v074 FAIL and p-v73.8 PASS
+PASS V1g gate p-v74 = PASS
+PASS V1t tool 74 = accept
+PASS V1g gate p-v73.8 = PASS
+PASS V1t tool 73.8 = accept
+PASS V1g gate p-v9.9.9 = PASS
+PASS V1t tool 9.9.9 = accept
+PASS V1g gate p-v10.0.0 = PASS
+PASS V1t tool 10.0.0 = accept
+PASS V1g gate p-v0 = PASS
+PASS V1t tool 0 = accept
+PASS V1g gate p-v74-pre-1 = PASS
+PASS V1t tool 74-pre-1 = accept
+PASS V1g gate p-v74-pre-10 = PASS
+PASS V1t tool 74-pre-10 = accept
+PASS V1g gate p-v74-dev-0.0.9 = PASS
+PASS V1t tool 74-dev-0.0.9 = accept
+PASS V1g gate p-v74-dev-0.1.0 = PASS
+PASS V1t tool 74-dev-0.1.0 = accept
+PASS V1g gate p-v1.0.0-dev-1.0.0 = PASS
+PASS V1t tool 1.0.0-dev-1.0.0 = accept
+PASS V1g gate p-v74-dev-7 = PASS
+PASS V1t tool 74-dev-7 = accept
+PASS V1g gate p-v74-dev-0.0.10 = FAIL
+FAIL V1t tool 74-dev-0.0.10: want refuse, got [accept] ((i) non-leftmost position 10 (the operator's own wrong tag shape; F2))
+PASS V1g gate p-v73.10 = FAIL
+FAIL V1t tool 73.10: want refuse, got [accept] ((i) non-leftmost release position 10 (F2: `next 73.10` was accepted))
+PASS V1g gate p-v1.0.10 = FAIL
+FAIL V1t tool 1.0.10: want refuse, got [accept] ((i) last release position 10)
+PASS V1g gate p-v1.10.0 = FAIL
+FAIL V1t tool 1.10.0: want refuse, got [accept] ((i) middle release position 10)
+PASS V1g gate p-v074 = FAIL
+PASS V1t tool 074 = refuse
+PASS V1g gate p-v01.0.0 = FAIL
+PASS V1t tool 01.0.0 = refuse
+PASS V1g gate p-v74.01 = FAIL
+PASS V1t tool 74.01 = refuse
+PASS V1g gate p-v74-pre-01 = FAIL
+PASS V1t tool 74-pre-01 = refuse
+PASS V1g gate p-v74-pre-00 = FAIL
+PASS V1t tool 74-pre-00 = refuse
+PASS V1g gate p-v74-dev-01 = FAIL
+PASS V1t tool 74-dev-01 = refuse
+PASS V1g gate p-v74-dev-0.01 = FAIL
+PASS V1t tool 74-dev-0.01 = refuse
+PASS V1g gate p-v74-dev-00.1 = FAIL
+PASS V1t tool 74-dev-00.1 = refuse
+PASS V1g gate p-v1.0.0-dev-0.0-9 = FAIL
+PASS V1t tool 1.0.0-dev-0.0-9 = refuse
+PASS V1g gate p-v74-1 = FAIL
+PASS V1t tool 74-1 = refuse
+PASS V1g gate p-v1.0.0-dev-0.0.9-rc.1.12 = FAIL
+PASS V1t tool 1.0.0-dev-0.0.9-rc.1.12 = refuse
+FAIL V1g gate p-v1.0.0-rc01: want PASS, got [FAIL] (golden-FALSE (F1): ends in a non-numeric suffix, no owned group; (i)+(ii) only. Tool: not REL/dev/pre)
+PASS V1t tool 1.0.0-rc01 = refuse
+FAIL V1g gate p-v74-beta02: want PASS, got [FAIL] (golden-FALSE (F1): `02` is not a dotted group and not an owned group. Tool: not REL/dev/pre)
+PASS V1t tool 74-beta02 = refuse
+FAIL V1g gate p-v74-rc.01: want PASS, got [FAIL] (golden-FALSE (F1): `rc.01` is not a run of dot-joined DECIMAL positions. Tool: not REL/dev/pre)
+PASS V1t tool 74-rc.01 = refuse
+FAIL V1g gate p-v74-build-007x: want PASS, got [FAIL] (golden-FALSE (F1): ends in a non-numeric suffix. Tool: not REL/dev/pre)
+PASS V1t tool 74-build-007x = refuse
+PASS V1g gate p-v74-rc1 = PASS
+PASS V1t tool 74-rc1 = refuse
+PASS V1g gate p-v74-pre-0 = PASS
+PASS V1t tool 74-pre-0 = refuse
+PASS V1g gate p-v74-pre-1.1 = PASS
+PASS V1t tool 74-pre-1.1 = refuse
+PASS V1g gate p-vnext = PASS
+PASS V1t tool next = refuse
+PASS V2 table invariants read (any violation is listed above as FAIL V2)
+PASS V3a both implementations judged all 3106 generated ids
+FAIL V3b gate and tool disagree on 1516 generated ids: tool accepts 0.10, gate FAIL|gate FAILs 0.10, tool accept|tool accepts 0.10-pre-1, gate FAIL|
+PASS V3c the corpus exercises both verdicts (364 PASS, 2742 FAIL)
+
+total: PASS=65 FAIL=9
+RESULT: FAIL

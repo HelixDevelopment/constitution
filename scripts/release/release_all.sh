@@ -208,7 +208,9 @@ CUR_TAG="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg newest "$TAG_PREFIX
 while IFS= read -r _ign; do printf '  %s\n' "$_ign" >&2; done < <(grep '^ignored (not the version grammar): ' "$_vg_err")
 [ -n "$CUR_TAG" ] || die 2 "no tag matches prefix '${TAG_PREFIX}<version>' — cannot derive the next version"
 CUR_VER="${CUR_TAG#"$TAG_PREFIX"}"
-next_version_of() { # a version id -> the next one (REL -> carry, REL-dev-G -> REL-dev-carry(G), REL-pre-N -> REL)
+# a version id -> the next one: REL -> carry(REL), REL-dev-G -> REL-dev-carry(G) (both §11.4.235(E.5)), and
+# REL-pre-N -> REL (INTERPRETATION awaiting operator confirmation, CON-2027: the alternative is REL-pre-(N+1))
+next_version_of() {
     vg next "$1" 2>/dev/null
 }
 NEXT_VER="$(next_version_of "$CUR_VER")"
@@ -631,12 +633,17 @@ PY
 )" || body=""
     fi
     if [ -z "$body" ]; then
-        # the previous release of THIS line, in the version grammar's order (review finding F1, round 3):
-        # `git tag --sort=-v:refname` was not scoped to the prefix and ordered `v74-pre-1` after `v74`
-        local prev; prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg sort "$TAG_PREFIX" 2>/dev/null | grep -vxF -- "$TAG" | tail -1)"
+        # the PREDECESSOR of $TAG in this line, in the version grammar's order (review r3, finding F5): the
+        # newest OTHER tag is not it (publishing v74 while v75 exists picked v75). `vg prev` excludes $TAG,
+        # needs no tag to exist yet, and refuses a tag outside the prefix (then no previous release is named).
+        # The range ends at $TAG when the tag exists (a re-publish of an older release must not list the
+        # commits of later releases), at HEAD when it does not exist yet.
+        local prev end=HEAD
+        prev="$(git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg prev "$TAG_PREFIX" "$TAG" 2>/dev/null)" || prev=""
+        git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1 && end="$TAG"
         body="### Changes"
         body="$body
-$( [ -n "$prev" ] && git log --pretty='- %s' "$prev..HEAD" 2>/dev/null || git log --pretty='- %s' -20 2>/dev/null )"
+$( [ -n "$prev" ] && git log --pretty='- %s' "$prev..$end" 2>/dev/null || git log --pretty='- %s' -20 "$end" 2>/dev/null )"
     fi
     case "$(printf '%s' "$body" | tr -d '[:space:]')" in
         ''|'_Nochangelogsectionfoundforthistag._')

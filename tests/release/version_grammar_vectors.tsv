@@ -1,0 +1,52 @@
+# version_grammar_vectors.tsv — the ONE shared test-vector table of the release version-id grammar.
+#
+# Consumed by BOTH implementations of the §11.4.235(E.5) positional-digit grammar, so they cannot drift apart
+# again (review r3, findings F1 and F2):
+#   * the tag gate scripts/gates/cm_release_tag_carry.sh, through scripts/gates/cm_release_tag_carry_mutation_test.sh
+#     (column `gate`: the verdict for the tag `p-v<id>` with --prefix p);
+#   * the version tool scripts/release/version_grammar.py, through tests/release/test_version_grammar_vectors.sh
+#     and tests/release/test_release_pre_grammar.sh section V (column `tool`: `vg parse <id>` accept/refuse).
+# Invariants checked by tests/release/test_version_grammar_vectors.sh on every row:
+#   tool=accept  => gate=PASS     (the tool never creates a tag the gate FAILs: F2)
+#   gate=FAIL    => tool=refuse   (same statement, read the other way)
+# A gate=PASS / tool=refuse row is legal: the tool grammar is a SUBSET of the carry grammar (it knows only
+# REL, REL-dev-GROUP and REL-pre-N); the `why` column says which tool-only rule refuses it.
+#
+# Columns (TAB separated): id <TAB> gate <TAB> tool <TAB> why
+# `id` is the part of the tag after `p-v` (the project prefix `p` plus the §11.4.151 version marker `v`).
+74	PASS	accept	release, one position (owned group, may grow)
+73.8	PASS	accept	release, carry form
+9.9.9	PASS	accept	release, every non-leftmost position a single digit
+10.0.0	PASS	accept	the leftmost position may grow
+0	PASS	accept	zero is a valid single position
+74-pre-1	PASS	accept	pre-release number 1
+74-pre-10	PASS	accept	the owned single-position group may grow (-pre-10)
+74-dev-0.0.9	PASS	accept	dev group, carry form
+74-dev-0.1.0	PASS	accept	dev group after the carry of 0.0.9
+1.0.0-dev-1.0.0	PASS	accept	dev group after the carry of 0.9.9
+74-dev-7	PASS	accept	a single-position owned dev group may grow
+74-dev-0.0.10	FAIL	refuse	(i) non-leftmost position 10 (the operator's own wrong tag shape; F2)
+73.10	FAIL	refuse	(i) non-leftmost release position 10 (F2: `next 73.10` was accepted)
+1.0.10	FAIL	refuse	(i) last release position 10
+1.10.0	FAIL	refuse	(i) middle release position 10
+074	FAIL	refuse	(iii) the owned group (the whole id) has a leading zero
+01.0.0	FAIL	refuse	(i) leftmost position of a dotted group has a leading zero
+74.01	FAIL	refuse	(i) non-leftmost position 01 is not a single digit
+74-pre-01	FAIL	refuse	(iii) owned group 01 has a leading zero
+74-pre-00	FAIL	refuse	(iii) owned group 00 has a leading zero
+74-dev-01	FAIL	refuse	(iii) owned group 01 has a leading zero
+74-dev-0.01	FAIL	refuse	(i) non-leftmost position 01 of the dev group
+74-dev-00.1	FAIL	refuse	(i) leftmost position 00 of the dev group has a leading zero
+1.0.0-dev-0.0-9	FAIL	refuse	(ii) two numeric runs joined by a single dash
+74-1	FAIL	refuse	(ii) two numeric runs joined by a single dash
+1.0.0-dev-0.0.9-rc.1.12	FAIL	refuse	(i) the dotted group 1.12 inside a suffix (every dotted group binds)
+1.0.0-rc01	PASS	refuse	golden-FALSE (F1): ends in a non-numeric suffix, no owned group; (i)+(ii) only. Tool: not REL/dev/pre
+74-beta02	PASS	refuse	golden-FALSE (F1): `02` is not a dotted group and not an owned group. Tool: not REL/dev/pre
+74-rc.01	PASS	refuse	golden-FALSE (F1): `rc.01` is not a run of dot-joined DECIMAL positions. Tool: not REL/dev/pre
+74-build-007x	PASS	refuse	golden-FALSE (F1): ends in a non-numeric suffix. Tool: not REL/dev/pre
+74-rc1	PASS	refuse	golden-FALSE: non-numeric suffix (canon example). Tool: not REL/dev/pre
+74-pre-0	PASS	refuse	carry-valid; the tool's pre number starts at 1 (a tool rule, not a carry rule)
+74-pre-1.1	PASS	refuse	carry-valid; the tool's pre number is one position (a tool rule, not a carry rule)
+next	PASS	refuse	no numeric group at all (`p-vnext`). Tool: not a version id
+074-pre-1	PASS	refuse	carry-valid: `074` is neither dotted nor owned; the tool refuses any leading zero (one spelling per id: `074` = `74`)
+00-dev-0.1.0	PASS	refuse	carry-valid: `00` is neither dotted nor owned; the tool refuses any leading zero (one spelling per id)

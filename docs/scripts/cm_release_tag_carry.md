@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-15T00:00:00Z |
 | Status | active |
@@ -25,8 +25,15 @@ release tag of the project's prefix obeys the **positional-digit id grammar**.
 
 - In **every** dotted numeric group of the name, every non-leftmost position is a single digit `0..9`, and the leftmost
   has no leading zero.
-- A single-position numeric group (`-pre-1`, `-dev-7`, `v74`) has no leading zero either: `-pre-01`, `-dev-01` and
-  `v074` FAIL (§11.4.235(E.5)(iii); review O-2, CON-2024). A single-position group may grow (`-pre-10` PASSes).
+- The **owned** group (the dot-joined positions that END the id after its last dash, or the whole id when it has no
+  dash; the `v` version marker after the prefix is stripped first) has no leading zero in any position:
+  `-pre-01`, `-dev-01`, `-dev-0.01` and `v074` FAIL (§11.4.235(E.5)(iii); review O-2). A single-position owned
+  group may grow (`-pre-10`, `-dev-7` PASS).
+- A numeric run that is neither in a dotted group nor the owned group is **not** checked for a leading zero:
+  canon holds an id that ends in a non-numeric suffix to (i) and (ii) alone. So `p-1.0.0-rc01`, `p-v74-beta02`,
+  `p-v74-rc.01` and `p-v74-build-007x` PASS (golden-FALSE fixtures; review r3 finding F1: the round-3 gate
+  checked every single-position run and refused them). Round 3 cited (E.5)(iii) for that check; (iii) binds only
+  the owned group.
 - No two numeric runs are joined by a single dash.
 
 So `<PREFIX>-1.0.0-dev-0.0.9` is followed by `<PREFIX>-1.0.0-dev-0.1.0` and **never** by

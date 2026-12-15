@@ -347,6 +347,9 @@ def constitution_version(root):
                 "--abbrev=0",
                 "--match",
                 "helixconstitution-v*",
+                # newest reachable RELEASE tag; a pre-release tag must not hide it (r3 review F3)
+                "--exclude",
+                "helixconstitution-v*-*",
             ],
             capture_output=True,
             text=True,

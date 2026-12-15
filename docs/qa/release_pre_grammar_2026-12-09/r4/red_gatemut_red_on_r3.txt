@@ -1,0 +1,107 @@
+META ok  : MUST-FAIL bad_dotted_suffix (rc=1, FAIL)
+META ok  : MUST-FAIL bad_00_10 (rc=1, FAIL)
+META ok  : MUST-FAIL bad_mid (rc=1, FAIL)
+META ok  : MUST-FAIL bad_rel (rc=1, FAIL)
+META ok  : MUST-FAIL bad_lead0 (rc=1, FAIL)
+META ok  : MUST-FAIL bad_dash (rc=1, FAIL)
+META ok  : MUST-FAIL bad_hidden (rc=1, FAIL)
+META ok  : MUST-FAIL bad_pre01 (rc=1, FAIL)
+META ok  : MUST-FAIL bad_dev01 (rc=1, FAIL)
+META ok  : MUST-FAIL bad_v074 (rc=1, FAIL)
+META ok  : MUST-FAIL bad_pre00 (rc=1, FAIL)
+META ok  : MUST-PASS good_carry (rc=0, PASS)
+META ok  : MUST-PASS good_ladder (rc=0, PASS)
+META ok  : MUST-PASS good_99 (rc=0, PASS)
+META ok  : MUST-PASS good_left (rc=0, PASS)
+META ok  : MUST-PASS good_rc (rc=0, PASS)
+META ok  : MUST-PASS foreign (rc=0, PASS)
+META ok  : MUST-PASS comments (rc=0, PASS)
+META ok  : MUST-PASS good_pre (rc=0, PASS)
+META FAIL: MUST-PASS good_rc01: rc=1 (want 0) verdict-want=PASS
+    FAIL p-1.0.0-rc01: leftmost position "01" of group 01 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META FAIL: MUST-PASS good_beta02: rc=1 (want 0) verdict-want=PASS
+    FAIL p-v74-beta02: leftmost position "02" of group 02 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META FAIL: MUST-PASS good_rcdot01: rc=1 (want 0) verdict-want=PASS
+    FAIL p-v74-rc.01: leftmost position "01" of group 01 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META FAIL: MUST-PASS good_build007x: rc=1 (want 0) verdict-want=PASS
+    FAIL p-v74-build-007x: leftmost position "007" of group 007 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META ok  : MUST-PASS digit-ending prefix (no false dash-join) (rc=0, PASS)
+META ok  : SKIP no prefixed tag (rc=4, SKIP)
+META ok  : SKIP declared exemption (rc=4, SKIP)
+META ok  : ERROR no prefix (rc=2, ERROR)
+META ok  : ERROR no input (rc=2, ERROR)
+META ok  : ERROR both inputs (rc=2, ERROR)
+META ok  : ERROR missing file (rc=2, ERROR)
+META ok  : ERROR not a dir (rc=2, ERROR)
+META ok  : ERROR unknown flag (rc=2, ERROR)
+META ok  : ERROR bad prefix chars (rc=2, ERROR)
+META ok  : REPO MUST-PASS carried ladder (rc=0, PASS)
+META ok  : REPO MUST-FAIL after wrong tag (rc=1, FAIL)
+META ok  : ENV prefix honoured (FAIL) (rc=1, FAIL)
+META ok  : TABLE p-v74 (rc=0, PASS)
+META ok  : TABLE p-v73.8 (rc=0, PASS)
+META ok  : TABLE p-v9.9.9 (rc=0, PASS)
+META ok  : TABLE p-v10.0.0 (rc=0, PASS)
+META ok  : TABLE p-v0 (rc=0, PASS)
+META ok  : TABLE p-v74-pre-1 (rc=0, PASS)
+META ok  : TABLE p-v74-pre-10 (rc=0, PASS)
+META ok  : TABLE p-v74-dev-0.0.9 (rc=0, PASS)
+META ok  : TABLE p-v74-dev-0.1.0 (rc=0, PASS)
+META ok  : TABLE p-v1.0.0-dev-1.0.0 (rc=0, PASS)
+META ok  : TABLE p-v74-dev-7 (rc=0, PASS)
+META ok  : TABLE p-v74-dev-0.0.10 (rc=1, FAIL)
+META ok  : TABLE p-v73.10 (rc=1, FAIL)
+META ok  : TABLE p-v1.0.10 (rc=1, FAIL)
+META ok  : TABLE p-v1.10.0 (rc=1, FAIL)
+META ok  : TABLE p-v074 (rc=1, FAIL)
+META ok  : TABLE p-v01.0.0 (rc=1, FAIL)
+META ok  : TABLE p-v74.01 (rc=1, FAIL)
+META ok  : TABLE p-v74-pre-01 (rc=1, FAIL)
+META ok  : TABLE p-v74-pre-00 (rc=1, FAIL)
+META ok  : TABLE p-v74-dev-01 (rc=1, FAIL)
+META ok  : TABLE p-v74-dev-0.01 (rc=1, FAIL)
+META ok  : TABLE p-v74-dev-00.1 (rc=1, FAIL)
+META ok  : TABLE p-v1.0.0-dev-0.0-9 (rc=1, FAIL)
+META ok  : TABLE p-v74-1 (rc=1, FAIL)
+META ok  : TABLE p-v1.0.0-dev-0.0.9-rc.1.12 (rc=1, FAIL)
+META FAIL: TABLE p-v1.0.0-rc01: rc=1 (want 0) verdict-want=PASS
+    FAIL p-v1.0.0-rc01: leftmost position "01" of group 01 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META FAIL: TABLE p-v74-beta02: rc=1 (want 0) verdict-want=PASS
+    FAIL p-v74-beta02: leftmost position "02" of group 02 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META FAIL: TABLE p-v74-rc.01: rc=1 (want 0) verdict-want=PASS
+    FAIL p-v74-rc.01: leftmost position "01" of group 01 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META FAIL: TABLE p-v74-build-007x: rc=1 (want 0) verdict-want=PASS
+    FAIL p-v74-build-007x: leftmost position "007" of group 007 has a leading zero
+    CHECKED 1 tag(s), 1 violation(s)
+    VERDICT: FAIL
+    ❌ CM-RELEASE-TAG-CARRY: FAIL — a release tag breaks the decimal-carry grammar (§11.4.151 / §11.4.235(E.5))
+META ok  : TABLE p-v74-rc1 (rc=0, PASS)
+META ok  : TABLE p-v74-pre-0 (rc=0, PASS)
+META ok  : TABLE p-v74-pre-1.1 (rc=0, PASS)
+META ok  : TABLE p-vnext (rc=0, PASS)
+META ok  : 34 table rows read
+META FAIL: MUTANT every-group-r3 anchor not found exactly once
+META FAIL: MUTANT owned-group-dropped anchor not found exactly once
+META FAIL: MUTANT v-marker-kept anchor not found exactly once
+META: 73 cases, FAILURES

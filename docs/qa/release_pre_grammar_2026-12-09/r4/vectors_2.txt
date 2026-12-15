@@ -1,0 +1,82 @@
+PASS V0 the table has 36 rows (at least 30)
+PASS V1n control needle: the gate reader sees p-v074 FAIL and p-v73.8 PASS
+PASS V1g gate p-v74 = PASS
+PASS V1t tool 74 = accept
+PASS V1g gate p-v73.8 = PASS
+PASS V1t tool 73.8 = accept
+PASS V1g gate p-v9.9.9 = PASS
+PASS V1t tool 9.9.9 = accept
+PASS V1g gate p-v10.0.0 = PASS
+PASS V1t tool 10.0.0 = accept
+PASS V1g gate p-v0 = PASS
+PASS V1t tool 0 = accept
+PASS V1g gate p-v74-pre-1 = PASS
+PASS V1t tool 74-pre-1 = accept
+PASS V1g gate p-v74-pre-10 = PASS
+PASS V1t tool 74-pre-10 = accept
+PASS V1g gate p-v74-dev-0.0.9 = PASS
+PASS V1t tool 74-dev-0.0.9 = accept
+PASS V1g gate p-v74-dev-0.1.0 = PASS
+PASS V1t tool 74-dev-0.1.0 = accept
+PASS V1g gate p-v1.0.0-dev-1.0.0 = PASS
+PASS V1t tool 1.0.0-dev-1.0.0 = accept
+PASS V1g gate p-v74-dev-7 = PASS
+PASS V1t tool 74-dev-7 = accept
+PASS V1g gate p-v74-dev-0.0.10 = FAIL
+PASS V1t tool 74-dev-0.0.10 = refuse
+PASS V1g gate p-v73.10 = FAIL
+PASS V1t tool 73.10 = refuse
+PASS V1g gate p-v1.0.10 = FAIL
+PASS V1t tool 1.0.10 = refuse
+PASS V1g gate p-v1.10.0 = FAIL
+PASS V1t tool 1.10.0 = refuse
+PASS V1g gate p-v074 = FAIL
+PASS V1t tool 074 = refuse
+PASS V1g gate p-v01.0.0 = FAIL
+PASS V1t tool 01.0.0 = refuse
+PASS V1g gate p-v74.01 = FAIL
+PASS V1t tool 74.01 = refuse
+PASS V1g gate p-v74-pre-01 = FAIL
+PASS V1t tool 74-pre-01 = refuse
+PASS V1g gate p-v74-pre-00 = FAIL
+PASS V1t tool 74-pre-00 = refuse
+PASS V1g gate p-v74-dev-01 = FAIL
+PASS V1t tool 74-dev-01 = refuse
+PASS V1g gate p-v74-dev-0.01 = FAIL
+PASS V1t tool 74-dev-0.01 = refuse
+PASS V1g gate p-v74-dev-00.1 = FAIL
+PASS V1t tool 74-dev-00.1 = refuse
+PASS V1g gate p-v1.0.0-dev-0.0-9 = FAIL
+PASS V1t tool 1.0.0-dev-0.0-9 = refuse
+PASS V1g gate p-v74-1 = FAIL
+PASS V1t tool 74-1 = refuse
+PASS V1g gate p-v1.0.0-dev-0.0.9-rc.1.12 = FAIL
+PASS V1t tool 1.0.0-dev-0.0.9-rc.1.12 = refuse
+PASS V1g gate p-v1.0.0-rc01 = PASS
+PASS V1t tool 1.0.0-rc01 = refuse
+PASS V1g gate p-v74-beta02 = PASS
+PASS V1t tool 74-beta02 = refuse
+PASS V1g gate p-v74-rc.01 = PASS
+PASS V1t tool 74-rc.01 = refuse
+PASS V1g gate p-v74-build-007x = PASS
+PASS V1t tool 74-build-007x = refuse
+PASS V1g gate p-v74-rc1 = PASS
+PASS V1t tool 74-rc1 = refuse
+PASS V1g gate p-v74-pre-0 = PASS
+PASS V1t tool 74-pre-0 = refuse
+PASS V1g gate p-v74-pre-1.1 = PASS
+PASS V1t tool 74-pre-1.1 = refuse
+PASS V1g gate p-vnext = PASS
+PASS V1t tool next = refuse
+PASS V1g gate p-v074-pre-1 = PASS
+PASS V1t tool 074-pre-1 = refuse
+PASS V1g gate p-v00-dev-0.1.0 = PASS
+PASS V1t tool 00-dev-0.1.0 = refuse
+PASS V2 table invariants read (any violation is listed above as FAIL V2)
+PASS V3a both implementations judged all 3106 generated ids
+PASS V3b gate and tool agree on all 3106 generated ids (no accept/FAIL split, no PASS/refuse split)
+PASS V3c the corpus exercises both verdicts (456 PASS, 2650 FAIL)
+
+total: PASS=78 FAIL=0
+RESULT: PASS
+rc=0

@@ -9,12 +9,18 @@ Purpose:  ONE implementation of the version ids a release line may carry (§11.4
 
 Grammar (every id is the part of a tag after the project's TAG_PREFIX):
     VER   := REL | REL "-dev-" GROUP | REL "-pre-" N
-    REL   := COMP ("." COMP)*          a release id, e.g. 74, 73.8, 1.0.0
-    GROUP := COMP ("." COMP)*          the owned pre-release group of §11.4.230(F.1), e.g. 0.0.4
-    COMP  := "0" | [1-9][0-9]*         no leading zeros (so two spellings never name one id); trailing zero
+    REL   := LEFT ("." DIGIT)*         a release id, e.g. 74, 73.8, 1.0.0
+    GROUP := LEFT ("." DIGIT)*         the owned pre-release group of §11.4.230(F.1), e.g. 0.0.4
+    LEFT  := "0" | [1-9][0-9]*         the leftmost position: no leading zero, may grow (9 -> 10)
+    DIGIT := [0-9]                     every other position is ONE digit: the §11.4.235(E.5) decimal carry form, so
+                                       `73.10` and `-dev-0.0.10` are not ids (review r3, finding F2). Trailing zero
                                        components are ignored in release ids AND dev groups (`74` = `74.0`,
                                        `-dev-0.1` = `-dev-0.1.0`): such a pair is two spellings of one id and is refused
     N     := [1-9][0-9]*               the pre-release number: 1, 2, 3 ... (the id form is an operator decision of 2026-12-09; the rules around it are INTERPRETATION, UNCONFIRMED)
+    This grammar is held, row by row, to the table tests/release/version_grammar_vectors.tsv that the tag gate
+    scripts/gates/cm_release_tag_carry.sh is held to as well: an id this tool accepts never FAILs the gate, and an
+    id the gate FAILs is never accepted here (tests/release/test_version_grammar_vectors.sh, also on a generated
+    corpus). The tool grammar is a SUBSET of the carry grammar: it knows only the three shapes above.
 
 Ordering (strict, total over ids that parse):
     within one release R:   R-pre-1 < R-pre-2 < ... < R           (a pre-release orders BEFORE its release)
@@ -38,8 +44,8 @@ R has not been released, and the id orders after the newest existing id: never s
 never equal to or before an existing id.
 
 Version code (a derived integer, strictly monotone with the ordering above):
-    release padded to 4 components (each 0..999), phase dev=0 pre=1 release=2,
-    sub = N (pre, 1..999999) or the group padded to 3 components each 0..99 (dev), 0 for a release.
+    release padded to 4 components (the leftmost 0..999, every other 0..9 by the grammar), phase dev=0 pre=1
+    release=2, sub = N (pre, 1..999999) or the group padded to 3 components (the leftmost 0..99) (dev), 0 for a release.
     Trailing zero components are dropped first (two spellings of one id get one code), then
     an id outside that domain is REFUSED (exit 3), never wrapped or truncated (§11.4.235(E.5)).
 
@@ -54,6 +60,9 @@ Usage:   version_grammar.py parse VER
          version_grammar.py newest PREFIX            (tag names on stdin, one per line)
          version_grammar.py check-explicit PREFIX TAG (existing tag names on stdin)
          version_grammar.py sort PREFIX              (tag names on stdin; prints them oldest first)
+         version_grammar.py prev PREFIX TAG          (tag names on stdin; prints the grammar tag ordering
+                                                     immediately before TAG, TAG itself excluded; nothing when TAG
+                                                     is the oldest; TAG need not exist yet)
 Exit:    0 ok (ignored tags are listed on stderr) · 1 refused (a rule says no; the reason is on stderr) · 2 usage · 3 outside the code domain
 Cross-references: scripts/release/release_all.sh, tests/release/test_release_pre_grammar.sh,
           docs/scripts/release_all.md, §11.4.151, §11.4.230(F.1), §11.4.235(E.5), §11.4.6
@@ -61,8 +70,8 @@ Cross-references: scripts/release/release_all.sh, tests/release/test_release_pre
 import re
 import sys
 
-COMP = r"(?:0|[1-9][0-9]*)"
-DOTTED = COMP + r"(?:\." + COMP + r")*"
+LEFT = r"(?:0|[1-9][0-9]*)"
+DOTTED = LEFT + r"(?:\.[0-9])*"     # the §11.4.235(E.5) carry form: every non-leftmost position is one digit
 VER_RE = re.compile(r"^(" + DOTTED + r")(?:-(dev)-(" + DOTTED + r")|-(pre)-([1-9][0-9]*))?$")
 
 PHASE_DEV, PHASE_PRE, PHASE_REL = 0, 1, 2
@@ -119,6 +128,8 @@ def next_of(ver):
     if phase == PHASE_DEV:
         return "%s-dev-%s" % (rels, carry(sub))
     if phase == PHASE_PRE:
+        # INTERPRETATION awaiting operator confirmation (CON-2027): the id after REL-pre-N is the release REL;
+        # the alternative reading is REL-pre-(N+1)
         return rels
     return carry(rel)
 
@@ -214,6 +225,17 @@ def check_explicit(prefix, tag, tags):
         versions_of(prefix, [t for t, _ in existing] + [tag])  # the mixed-kind rule, with the new id
 
 
+def previous(prefix, tag, tags):
+    """The grammar tag ordering immediately before TAG (review r3, finding F5: the release-notes fallback took the
+    newest OTHER tag, so with v75 present the notes of v74 were computed from v75). TAG is excluded and need not
+    exist; a TAG outside this prefix's grammar is refused, never guessed."""
+    if not tag.startswith(prefix) or not VER_RE.match(tag[len(prefix):]):
+        raise Refused("'%s' is not a version tag of the prefix '%s'" % (tag, prefix))
+    k = key(tag[len(prefix):])
+    before = [t for t, v in versions_of(prefix, [t for t in tags if t.strip() != tag]) if key(v) < k]
+    return before[-1] if before else None
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__.split("\nUsage:")[1].split("\nExit:")[0], file=sys.stderr)
@@ -235,10 +257,14 @@ def main(argv):
         elif cmd == "sort" and len(args) == 1:
             for t, _ in versions_of(args[0], sys.stdin.read().splitlines()):
                 print(t)
+        elif cmd == "prev" and len(args) == 2:
+            p = previous(args[0], args[1], sys.stdin.read().splitlines())
+            if p:
+                print(p)
         elif cmd == "check-explicit" and len(args) == 2:
             check_explicit(args[0], args[1], sys.stdin.read().splitlines())
         else:
-            print("usage: version_grammar.py parse|next|code VER | newest|sort PREFIX | check-explicit PREFIX TAG",
+            print("usage: version_grammar.py parse|next|code VER | newest|sort PREFIX | prev|check-explicit PREFIX TAG",
                   file=sys.stderr)
             return 2
     except Refused as e:
