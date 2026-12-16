@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 2
-**Last modified:** 2026-12-16T18:00:00Z
+**Revision:** 3
+**Last modified:** 2026-12-16T23:23:09Z
 
 ## Class
 
@@ -32,6 +32,29 @@ Verdict `NO-GO`, findings F1 to F14. What changed:
 | F7, F8 | every field the custody recorder writes is scrubbed; a test that fails on the old recorder |
 | F9 | the exclusions file is read from the scanned tree |
 | F10 to F13 | views added and the rest declared as limits; three files masked; citation corrected; trailer |
+
+## Review round 2, and round 3 fixes
+
+Verdict `NO-GO`, findings R2-1 to R2-8. What changed:
+
+| Findings | Change |
+| --- | --- |
+| R2-1 | operator decision: tracker values masked through the new engine verb `mask-account-paths`; tracker rows removed from the exclusions; a test runs add, update and export with no exclusions |
+| R2-2, R2-3 | every valid zlib header and every container signature is tried at every offset; a stream cut short is BLIND (a cut embedded zlib stream only from 1024 decoded bytes, shorter output is searched) |
+| R2-4 | database views are counted once per stored value; an excess in the raw file is a hit |
+| R2-5 | one scrub point for everything the custody recorder writes or prints |
+| R2-6 | cases generated per class; the two surviving review mutants are killed |
+| R2-7, R2-8 | counts corrected; owed files documented as they behave |
+
+## Measured 2026-12-16
+
+- This branch: 0 files with a hit of 14709 scanned, 225 excluded files, 0 owed, 0 stale rows.
+- Paired test: 262 cases, 64 mutants, none surviving.
+- `record_custody_pairs_evidence_class_test.sh`, run with a scratch copy that adds the missing
+  `verdicts.evidence_sha256` column: 47 passed, 1 failed, identical with and without the recorder
+  change (the failure compares pinned pre-change fingerprints).
+- The tracked `workable-items` binary on `main` was older than its source (two engine commits after
+  its last rebuild); the rebuilt one includes them.
 
 ## Measured 2026-12-16
 

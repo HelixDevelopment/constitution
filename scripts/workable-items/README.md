@@ -1,7 +1,7 @@
 # workable-items — §11.4.93 SQLite-SSoT Go binary
 
 **Revision:** 8
-**Last modified:** 2026-11-17T00:00:00Z
+**Last modified:** 2026-12-16T23:23:09Z
 **Description:** Authoritative source-of-truth registry for every workable item in every consuming project. Bidirectional regen between SQLite DB and Markdown trackers per Constitution §11.4.93.
 
 ## Overview
@@ -105,6 +105,7 @@ workable-items states import --db <p> --tsv <file> --by <who> [--at <RFC3339Z>] 
 workable-items states freeze --db <p> --by <who> [--at <RFC3339Z>] [--dry-run]
                                     # arm the closure gate ONCE; a second freeze is refused.
 workable-items restore-created-at --db <p> --id <ID> --value "YYYY-MM-DD HH:MM:SS"
+workable-items mask-account-paths --db <p> [--repo-root <dir>] [--account <name>] [--apply]
             --evidence <file> --evidence-sha256 <hex> --reason <text>
             [--evidence-id <ID>] [--location Issues|Fixed] [--representation section|table]
             [--by AI|User] [--dry-run]

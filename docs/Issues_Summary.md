@@ -1,8 +1,5 @@
 # Issues_Summary
 
-**Revision:** 9
-**Last modified:** 2026-12-09T01:49:25Z
-
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
 ## Counts by Type × Status

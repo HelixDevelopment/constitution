@@ -119,6 +119,10 @@ Subcommands:
                                                         resolvable file/dir (§11.4.226) — refuses non-terminal items,
                                                         non-closure history rows, and unresolvable paths; appends an
                                                         'Updated' audit row citing old→new.
+  mask-account-paths --db <p> [--repo-root <dir>]... [--account <name>] [--apply]
+                                                        Replace a local account name in every text cell (repo-relative
+                                                        path or USER), with one 'Updated' history row per item that
+                                                        never copies the old value, then VACUUM. Report only without --apply.
   restore-created-at --db <p> --id <ID> --value <YYYY-MM-DD HH:MM:SS>
                      --evidence <db file> --evidence-sha256 <hex> --reason <text>
                      [--evidence-id <ID>] [--location Issues|Fixed]
@@ -187,6 +191,8 @@ func main() {
 		runClassify(args[1:])
 	case "correct-history-evidence":
 		runCorrectHistoryEvidence(args[1:])
+	case "mask-account-paths":
+		runMaskAccountPaths(args[1:])
 	case "restore-created-at":
 		runRestoreCreatedAt(args[1:])
 	case "states":

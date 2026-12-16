@@ -94,6 +94,7 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [zero_findings_sweep](zero_findings_sweep.md) | The §11.4.261 mechanical zero-findings audit sweep, iterating the closed ten-class finding vocabulary over the repository. |
 | [cm_no_local_user_paths](cm_no_local_user_paths.md) | The gate `CM-NO-LOCAL-USER-PATHS` (§11.4.10, §11.4.303, item CON-584): it fails when the local operator account name appears in any tracked blob or path. |
 | [cm_no_local_user_paths_mutation_test](cm_no_local_user_paths_mutation_test.md) | The paired §1.1 test of `CM-NO-LOCAL-USER-PATHS`: drives the real gate and the real scanner case by case with a synthetic account name, then requires every mutant to be killed. |
+| [cm_no_local_user_paths_tracker_test](cm_no_local_user_paths_tracker_test.md) | An ordinary tracker add, update and export keeps `CM-NO-LOCAL-USER-PATHS` passing with no tracker exclusion |
 | [local_user_path_scan](local_user_path_scan.md) | The read-only scanner behind that gate (item CON-584): the name-based rule, the views it reads a blob through and the pinned exclusions. |
 
 ## CodeGraph — sanctioned entry points and MCP
