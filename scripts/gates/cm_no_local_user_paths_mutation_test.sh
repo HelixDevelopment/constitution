@@ -285,7 +285,9 @@ for kind, blob in (("zip", zipped(T(HOME) + rnd(4000))), ("gzip", gzip.compress(
         CASES["cut_appended_" + kind] = ({"a.sh": SCRIPT + cut}, None, 2)
 # a truncated embedded zlib stream has a two-byte signature: what decodes is scanned, much of it is BLIND
 CASES["cut_appended_zlib_large"] = ({"a.sh": SCRIPT + zlib.compress(BIG * 4)[:3000]}, None, 2)
-CASES["cut_appended_zlib_small"] = ({"a.sh": SCRIPT + zlib.compress(T(HOME) + rnd(300))[:200]}, None, 1)
+PACKED = zlib.compress(T("home " + N + " " + "abcdefgh " * 40))
+assert N.encode() not in PACKED  # a stored block would show the name as it is
+CASES["cut_appended_zlib_small"] = ({"a.sh": SCRIPT + PACKED[:len(PACKED) - 6]}, None, 1)
 for kind, magic in (("7z", b"7z\xbc\xaf\x27\x1c\x00\x04"), ("lz4", b"\x04\x22\x4d\x18\x64\x40"),
                     ("lz4_legacy", b"\x02\x21\x4c\x18\0\0"), ("rar4", b"Rar!\x1a\x07\x00"),
                     ("rar5", b"Rar!\x1a\x07\x01\x00")):
@@ -351,6 +353,30 @@ CASES["cell_interior_pages"] = ({"a.db": dbfile("pragma page_size=512; create ta
                                 [cellpin(v) for v in MANY], 0)
 CASES["cell_utf16_db"] = ({"a.db": dbfile("pragma encoding='UTF-16le'; create table t(v);",
                                           [("insert into t values(?)", (HOME,))])}, [cellpin(HOME)], 0)
+
+# a value only an index still holds: no pin describes it
+def index_only():
+    raw = dbfile("create table t(a); create index i on t(a); create table u(b);"
+                 "insert into u values('by fixtureacct');"
+                 "insert into t values('home /srv/fixtureacct/x')")
+    assert raw.count(b"/srv/fixtureacct/x") >= 2
+    at = raw.index(b"/srv/fixtureacct/x")
+    return raw[:at] + b"/srv/somebodyels/x" + raw[at + 18:]
+
+
+CASES["cell_index_only"] = ({"a.db": index_only()}, [cellpin("by " + N)], 1)
+# a short fragment of a cut stream is searched, never reopened as a file
+CASES["fragment_not_reopened"] = ({"a.bin": SCRIPT + zlib.compress(b"H\x89\x85\x95\xff\xfc" + rnd(200))[:60]}, None, 0)
+# an unusual (1.2 MB, decodable) dictionary size is chance bytes, not lzma-alone (a stated limit)
+ODDLZ = b"\x5d\x00\x00\x13\x00" + lzma.compress(BIG * 4, format=lzma.FORMAT_ALONE)[5:3000]
+CASES["lzma_magic_in_data"] = ({"a.bin": SCRIPT + ODDLZ}, None, 0)
+CASES["cell_pin_twice"] = ({"a.db": database(HOME, HOME)}, [cellpin(HOME)], 1)
+STORED_VIEW = "CREATE VIEW" + (VIEW % HOME)[len("create view"):]
+CASES["schema_pinned"] = ({"a.db": database(HOME, sql=[VIEW % HOME])}, [cellpin(HOME), cellpin(STORED_VIEW)], 0)
+ESCAPED = "".join("&#%d;" % ord(c) for c in N)
+CASES["cell_utf16_db_escaped"] = ({"a.db": dbfile("pragma encoding='UTF-16le'; create table t(a);"
+                                               "insert into t values('by %s')" % ESCAPED)}, None, 1)
+
 
 # gate-level cases: what is scanned is the index, never the worktree
 EXTRA = ("index_not_worktree", "worktree_only", "rev_head", "generic_name", "no_git",
@@ -459,18 +485,10 @@ MUTANTS = [
     ("base64_flat", S, 'flat = re.sub(rb"[\\r\\n]+[ \\t]*", b"", data)', 'flat = data', ["base64_wrapped"]),
     ("hex", S, 'yield "hex", n', 'pass', ["hex"]),
     ("truncated", S, 'yield "truncated", n', 'pass', ["truncated"]),
-    ("zip", S, 'yield "zip-" + view, n', 'pass', ["zip"]),
-    ("gzip", S, 'yield "gzip-" + view, n', 'pass', ["gzip_nested"]),
-    ("xz", S, 'yield "xz-" + view, n', 'pass', ["xz"]),
-    ("bzip2", S, 'yield "bzip2-" + view, n', 'pass', ["bzip2"]),
-    ("zstd", S, 'yield "zstd-" + view, n', 'pass', ["zstd"]),
     ("pdf_text", S, 'yield "pdf-text-" + view, n', 'pass', ["pdf_kerned"]),
     ("pdf_flate", S, 'yield "pdf-stream-" + view, n', 'pass', ["pdf_unrendered"]),
-    ("png", S, 'yield "png-" + view, n', 'pass', ["png_ztxt"]),
     ("path_name", S, 'res["hits"].setdefault(path, {})["path-name"] = path_hits', 'pass', ["path_name"]),
-    ("corrupt_passes", S, 'raise Blind("corrupt or unreadable compressed stream (%s)" % type(exc).__name__)',
-     'return b""', ["corrupt_gzip"]),
-    ("7z_passes", S, 'raise Blind("a 7z, lz4 or rar file cannot be opened")', 'pass', ["seven_zip"]),
+    ("7z_passes", S, 'raise Blind("a 7z, lz4 or rar file cannot be opened")', 'continue', ["seven_zip"]),
     ("file_pin_any", S, 'if sha256(data) in {p for _, p in rows}:', 'if True:', ["file_pin_changed", "owed_changed"]),
     ("no_stale_missing", S, 'res["stale"] += [p for p in rows if p not in seen]', 'pass', ["pin_missing_file"]),
     ("no_stale_clean", S, 'res["stale"].append(path)\n            continue', 'pass\n            continue',
@@ -481,25 +499,18 @@ MUTANTS = [
      ["cell_duplicate"]),
     ("line_views", S, 'unexplained = [v for v, n in found.items() if n > expected[v]]', 'unexplained = []',
      ["line_new_wrapped", "line_new_b64_wrapped"]),
-    ("cell_residue", S, 'unexplained = [v for v, n in text_views(data, name) if n > max(expected[v], compacted[v])]',
-     'unexplained = []', ["cell_pin_residue"]),
-    ("no_bad", S, 'if bad or unexplained:', 'if unexplained:', ["cell_pin_new_cell", "schema_hex"]),
+    ("no_bad", S, 'if bad or unexplained:', 'if unexplained:', ["cell_pin_twice", "cell_pin_new_cell", "schema_hex"]),
     ("no_pin_form", S, 'if not re.fullmatch(PINS[kind], pin):', 'if False:', ["owed_unpinned", "file_bad_pin"]),
-    ("no_schema", S, 'units.append(("sqlite_master", col, val))', 'pass', ["schema_hex", "column_name"]),
-    ("no_sqlite_view", S, 'yield "sqlite-" + view, n', 'pass', ["cell_gzip_plain"]),
+    ("no_schema", S, 'units.append(("sqlite_master", col, val))', 'pass', ["schema_pinned", "schema_hex", "column_name"]),
+    ("no_sqlite_view", S, 'yield "sqlite-" + view, n', 'pass', ["cell_utf16_db_escaped", "cell_gzip_plain"]),
     ("owed_all", S, 'return "hit", found\n    pins', 'return "owed", found\n    pins', ["owed_not_other", "owed_changed"]),
     ("tree_excl", S, 'if p == DEFAULT_EXCLUSIONS))', 'if False))', ["excl_from_index"]),
-    ("pdf_partial", S, 'out = unzlib(data[m.end():], "PDF Flate stream")', 'out = b""', ["pdf_bad_flate"]),
-    ("partial_stream", S, 'raise Blind("unreadable %s" % what)', 'return b""', ["png_garbage_ztxt"]),
-    ("truncated_stream", S, 'if len(out) > MAX_BYTES or not d.eof:', 'if len(out) > MAX_BYTES:', ["png_bad_ztxt"]),
     ("octal", S, 'new = OESC.sub(', 'new = (lambda *a: a[1])(', ["octal"]),
     ("invisible", S, 'text = INVIS_STR.sub("", html.unescape(new.decode("latin-1")))',
      'text = html.unescape(new.decode("latin-1"))', ["shy_entity"]),
     ("markup", S, 'yield "markup", extra', 'pass', ["wbr", "docx_runs"]),
     ("dash_join", S, 'for mark in (rb"\\\\?", rb"-?")', 'for mark in (rb"\\\\?",)', ["dash_split"]),
     ("hex_wide", S, 'sum(low.count(h) for h in name.hex)', 'low.count(name.hex[0])', ["utf16_hex", "utf16be_hex_upper"]),
-    ("zlib_open", S, 'yield "zlib-" + view, n\n    elif head.startswith(b"\\x78\\x5e")', 'pass\n    elif head.startswith(b"\\x78\\x5e")', ["zlib_container"]),
-    ("lzma_alone", S, 'yield "lzma-" + view, n', 'pass', ["lzma_alone"]),
     ("empty_passes", S, 'raise Blind("no tracked file was listed")', 'pass', ["empty_tree"]),
     ("generic_ok", S, 'or name.lower() in GENERIC', '', ["generic_name"]),
     ("no_redact", S, 'return self.pieces.sub("<U>", s)', 'return s', ["path_name"]),
@@ -509,6 +520,31 @@ MUTANTS = [
     ("gate_blind_pass", G, '*) verdict BLIND 2 ;;', '*) verdict PASS 0 ;;', ["seven_zip"]),
     ("gate_fail_pass", G, '1) verdict FAIL 1 ;;', '1) verdict PASS 0 ;;', ["home_path"]),
     ("gate_drops_rev", G, '--rev) REV="${2:?--rev needs a value}"; shift 2 ;;', '--rev) shift 2 ;;', ["rev_head"]),
+    ('zip', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "zip"):', ['zip']),
+    ('gzip', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "gzip"):', ['gzip_nested']),
+    ('xz', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "xz"):', ['xz']),
+    ('bzip2', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "bzip2"):', ['bzip2']),
+    ('zstd', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "zstd"):', ['zstd']),
+    ('png', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "png"):', ['png_ztxt']),
+    ('zlib', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "zlib"):', ['zlib_container']),
+    ('lzma', S, 'for label, out in payloads:', 'for label, out in (p for p in payloads if p[0] != "lzma"):', ['lzma_alone']),
+    ('zlib_head_7801', S, 'if (c * 256 + f) % 31 == 0]', 'if (c * 256 + f) % 31 == 0 and (c, f) != (0x78, 1)]', ['zhead_7801']),
+    ('zlib_head_78_only', S, 'range(0x08, 0x80, 0x10)', '(0x78,)', ['zhead_081d']),
+    ('zlib_cut_passes', S, 'if out or data.startswith(b"\\x5d\\x00\\x00") or not plain_text(data):', 'if False:', ['zhead_789c_cut']),
+    ('x_header_cut_passes', S, 'if out or data.startswith(b"\\x5d\\x00\\x00") or not plain_text(data):', 'if not data.startswith(b"x") and (out or not plain_text(data)):', ['zhead_789c_cut', 'zhead_78da_cut']),
+    ('embedded_cut_passes', S, 'elif len(out) >= PARTIAL_BLIND:', 'elif False:', ['cut_appended_zlib_large']),
+    ('fragment_dropped', S, 'yield kind + "-cut", out', 'pass', ['cut_appended_zlib_small']),
+    ('fragment_reopened', S, 'if label.endswith("-cut") else', 'if False else', ['fragment_not_reopened']),
+    ('corrupt_passes', S, '            return\n        raise Blind("truncated or unreadable %s stream" % kind)', '            return\n        return', ['corrupt_gzip']),
+    ('no_embedded', S, 'if i and not header_ok(kind, data, i):', 'if i:', ['in_tar_gzip', 'appended_zip']),
+    ('zip_member_cut', S, 'raise Blind("truncated or unreadable zip member")', 'return', ['cut_appended_zip']),
+    ('png_bad_chunk', S, 'raise Blind("truncated or unreadable PNG compressed chunk")', 'pass', ['png_bad_ztxt', 'png_garbage_ztxt']),
+    ('pdf_partial', S, 'raise Blind("truncated or unreadable PDF Flate stream")', 'pass', ['pdf_bad_flate']),
+    ('gzip_no_magic_rule', S, 'if kind == "gzip" and i and not out and not (', 'if False and not (', ['gzip_magic_in_code']),
+    ('gzip_magic_any_output', S, 'if kind == "gzip" and i and not out and not (', 'if kind == "gzip" and i and not (', ['cut_appended_gzip_odd_header']),
+    ('lzma_header_any', S, 'return lzma_header(data, i)', 'return True', ['lzma_magic_in_data']),
+    ('cell_residue', S, 'unexplained = outside_values(data, roots, name, {p.split(":")[0] for p in pins})', 'unexplained = []', ['cell_pin_residue', 'cells_adjacent']),
+    ('index_copy_unpinned', S, 'loose.add("unpinned-copy")', 'pass', ['cell_index_only']),
 ]
 alive = 0
 if MODE != "--cases-only":

@@ -36,7 +36,7 @@ script is opened too)
         decodes nothing is skipped.
 
 SQLite files
-    Each match of the name in the raw file must lie inside one stored value of
+    The raw file may show the name no more often than its stored values of
     a table or index (b-tree pages and overflow chains are walked). A name in
     free space, in record headers or formed across two values is a hit, as is a
     value holding the name whose sha256 is not pinned.
@@ -48,7 +48,8 @@ Out of scope (stated, not silently)
     base64 of compressed data; base64 of base64; base32; raw deflate without a
     container; an embedded zlib stream that needs a preset dictionary and has
     no output, or is cut before 1024 decoded bytes (what decodes is searched);
-    an embedded lzma-alone stream with other properties; a truncated name
+    an embedded lzma-alone stream with other properties or an unusual
+    dictionary size; a truncated name
     shorter than 5 characters or not right after home, Users, media, mnt or tmp; encodings not listed above. Also outside
     the scan: untracked files; submodule content (its own repository); history
     before the scanned tree; another operator's account name (the scan looks
@@ -65,7 +66,8 @@ Exclusions (TSV: kind, path, pin, reason, item; exact paths, no globs)
            one row per occurrence of such a line; no other view may hold more.
     cells  pin = <sha256 of one SQLite cell or schema text>:<occurrences in it>
            one row per such unit; no other view may hold more.
-    owed   pin = sha256 of the whole blob; reported as OWED, never as clean.
+    owed   pin = sha256 of the whole blob; the blob still holds the name. It is
+           listed OWED on every run and does not fail it (exit 0).
     A row that no longer matches is STALE and fails. A new or changed
     occurrence is a HIT and fails. A row never exempts more than it pins.
 
@@ -92,7 +94,6 @@ Dependencies
     scanned).
 """
 import base64
-import bisect
 import bz2
 import collections
 import gzip
@@ -570,24 +571,15 @@ def sqlite_values(data, roots):
 def outside_values(data, roots, name, pinned):
     """Views in which the database file shows the name beyond what its stored
     values hold: free space, record headers, a name formed across two values."""
-    stored, spans, unpinned = collections.Counter(), [], False
+    stored, unpinned = collections.Counter(), False
     for value, runs in sqlite_values(data, roots):
-        spans += runs
         for a, b in runs:
             for view, n in text_views(data[a:b], name):
                 stored[view] += n
         if list(text_views(value, name)) and sha256(value) not in pinned:
             unpinned = True
+    # runs never overlap, so a match that straddles two values is a count excess
     loose = {v for v, n in text_views(data, name) if n > stored[v]}
-    spans.sort()
-    starts = [a for a, _ in spans]
-    low = data.lower()
-    patterns = [re.compile(re.escape(x)) for x in [name.b] + name.wide + name.hex]
-    for pat in patterns + ([name.trunc] if name.trunc else []):
-        for m in pat.finditer(low):
-            i = bisect.bisect_right(starts, m.start()) - 1
-            if i < 0 or m.end() > spans[i][1]:
-                loose.add("outside-values")
     if unpinned:
         loose.add("unpinned-copy")
     return sorted(loose)

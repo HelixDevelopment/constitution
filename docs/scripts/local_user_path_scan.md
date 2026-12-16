@@ -42,7 +42,7 @@ TSV, five columns: `kind`, `path`, `pin`, `reason`, `item`. Exact paths, no glob
 | `file` | sha256 of the blob | the whole file is excluded while its bytes are unchanged |
 | `lines` | `<sha256 of one line>:<occurrences>` | one row per occurrence of the line |
 | `cells` | `<sha256 of one SQLite cell or schema text>:<occurrences>` | one row per such unit |
-| `owed` | sha256 of the blob | reported as `OWED`, never as clean |
+| `owed` | sha256 of the blob | the blob still holds the name and is listed `OWED` on every run; it does **not** fail the run (exit 0, `VERDICT: PASS`), so a PASS with `owed_files` above 0 is not "clean" |
 
 For `lines` and `cells` every view of the file is counted: an occurrence that the pinned lines or
 cells do not explain is a `HIT`. A row that no longer matches is `STALE` and fails. A pin of the
