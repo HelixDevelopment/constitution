@@ -1,0 +1,4 @@
+ok 35 - T5h control: all 32 grid cells ran
+FAIL - T5h the hard memory ceiling is never passed, whatever MAX_MEM_PSI (2 bad cells) (expected [] got [mem=30 max=50 cpu=quiet skips=0: rc/calls/busy_skips=0/1/0 want 0/0/1
+ok 36 - T5h mutant (mem = HARD treated as above it) is KILLED
+# test_jev_calibrate_schedule.sh: pass=64 fail=1 skip=0

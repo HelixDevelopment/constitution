@@ -1,0 +1,14 @@
+MA_nopsi_mem0 rc=0 # test_jev_calibrate_schedule.sh: pass=426 fail=0 skip=0
+MA2_refuse_only_with_cpu rc=1 # test_jev_calibrate_schedule.sh: pass=422 fail=4 skip=0
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-fail-open: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-only-when-quiet: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-overridden-by-starvation: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-skipped-on-forced-window: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+MB_weekly_bypass rc=1 # test_jev_calibrate_schedule.sh: pass=422 fail=4 skip=0
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-fail-open: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-only-when-quiet: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-overridden-by-starvation: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+    FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-skipped-on-forced-window: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+MD_refusal_counts_skip rc=0 # test_jev_calibrate_schedule.sh: pass=426 fail=0 skip=0
+ME_first_note_only rc=0 # test_jev_calibrate_schedule.sh: pass=426 fail=0 skip=0
+MS1_commit_last_sig_wins rc=0 # test_jev_calibrate_adaptive.sh: pass=16 fail=0 skip=0

@@ -1,0 +1,427 @@
+ok 1 - T1 default run rc 0
+ok 2 - T1 dry-run wrote no units
+ok 3 - T1 dry-run never called systemctl
+ok 4 - T1 dry-run says what it would do
+ok 5 - T2 --apply rc 0
+ok 6 - T2 eight unit files written (4 services + 4 timers, incl. the §11.4.285 stale trigger)
+ok 7 - T2 every systemctl call is --user scope
+ok 8 - T2 four timers enabled (daily, weekly, sample-trigger, stale-inputs)
+ok 9 - T7 Nice=19
+ok 10 - T7 idle IO class
+ok 11 - T7 ExecStart points at this checkout
+ok 12 - T7 trigger timer cadence
+ok 13 - T3 idempotent: no daemon-reload when unchanged
+ok 14 - T3 reports unchanged
+ok 15 - T4 uninstall dry-run removes nothing (8 managed + 2 foreign)
+ok 16 - T4 foreign unit untouched
+ok 17 - T4 our unit removed
+ok 18 - T4 control: a working systemctl disable gives no warning
+ok 19 - T4b a failing disable keeps the exit status (0)
+ok 20 - T4b each of the 4 timers that could not be disabled is reported ON STDERR
+ok 21 - T4b and none of the warnings is on stdout (round 9: a warning that moved to stdout would be lost to a caller that reads stderr)
+ok 22 - T4b the warning names the command that finishes the job
+ok 23 - T4b the unit files are still removed
+ok 24 - T4b mutant (the old '|| true') is KILLED: it prints no warning although every disable failed
+ok 25 - T4b mutant J setup: the warning now goes to stdout
+ok 26 - T4b mutant J (warning to stdout) is KILLED by the stderr assertion: stderr carries no warning
+ok 27 - T5 busy cpu PSI: rc 0 (skip is not a failure)
+ok 28 - T5 busy cpu PSI: calibration NOT run
+ok 29 - T5 skip reports its reason
+ok 30 - T5 busy memory PSI skips
+ok 31 - T5 busy load average skips
+ok 32 - T5 quiet host: rc 0
+ok 33 - T5 quiet host: calibration runs
+ok 34 - T5 weekly uses the larger sample
+ok 35 - T5m/none/usable/quiet rc 0
+ok 36 - T5m/none/usable/quiet no 'unreadable' line on stdout
+ok 37 - T5m/none/usable/quiet none in the log
+ok 38 - T5m/none/usable/quiet nothing on stderr
+ok 39 - T5m/none/usable/quiet the calibration runs
+ok 40 - T5m/cpu/missing/quiet rc 0 (a skip and a run are both rc 0)
+ok 41 - T5m/cpu/missing/quiet nothing on stderr
+ok 42 - T5m/cpu/missing/quiet exactly one 'unreadable' line on stdout
+ok 43 - T5m/cpu/missing/quiet the line carries psi-unreadable
+ok 44 - T5m/cpu/missing/quiet and the scheduler log has exactly one such warn line
+ok 45 - T5m/cpu/missing/quiet the calibration runs (that input does not apply)
+ok 46 - T5m/cpu/empty/quiet rc 0 (a skip and a run are both rc 0)
+ok 47 - T5m/cpu/empty/quiet nothing on stderr
+ok 48 - T5m/cpu/empty/quiet exactly one 'unreadable' line on stdout
+ok 49 - T5m/cpu/empty/quiet the line carries psi-unreadable
+ok 50 - T5m/cpu/empty/quiet and the scheduler log has exactly one such warn line
+ok 51 - T5m/cpu/empty/quiet the calibration runs (that input does not apply)
+ok 52 - T5m/cpu/garbage/quiet rc 0 (a skip and a run are both rc 0)
+ok 53 - T5m/cpu/garbage/quiet nothing on stderr
+ok 54 - T5m/cpu/garbage/quiet exactly one 'unreadable' line on stdout
+ok 55 - T5m/cpu/garbage/quiet the line carries psi-unreadable
+ok 56 - T5m/cpu/garbage/quiet and the scheduler log has exactly one such warn line
+ok 57 - T5m/cpu/garbage/quiet the calibration runs (that input does not apply)
+ok 58 - T5m/cpu/nonnum/quiet rc 0 (a skip and a run are both rc 0)
+ok 59 - T5m/cpu/nonnum/quiet nothing on stderr
+ok 60 - T5m/cpu/nonnum/quiet exactly one 'unreadable' line on stdout
+ok 61 - T5m/cpu/nonnum/quiet the line carries psi-unreadable
+ok 62 - T5m/cpu/nonnum/quiet and the scheduler log has exactly one such warn line
+ok 63 - T5m/cpu/nonnum/quiet the calibration runs (that input does not apply)
+ok 64 - T5m/cpu/dir/quiet rc 0 (a skip and a run are both rc 0)
+ok 65 - T5m/cpu/dir/quiet nothing on stderr
+ok 66 - T5m/cpu/dir/quiet exactly one 'unreadable' line on stdout
+ok 67 - T5m/cpu/dir/quiet the line carries psi-unreadable
+ok 68 - T5m/cpu/dir/quiet and the scheduler log has exactly one such warn line
+ok 69 - T5m/cpu/dir/quiet the calibration runs (that input does not apply)
+ok 70 - T5m/mem/missing/quiet rc 0 (a skip and a run are both rc 0)
+ok 71 - T5m/mem/missing/quiet nothing on stderr
+ok 72 - T5m/mem/missing/quiet exactly one 'unreadable' line on stdout
+ok 73 - T5m/mem/missing/quiet the line carries psi-unreadable
+ok 74 - T5m/mem/missing/quiet and the scheduler log has exactly one such warn line
+ok 75 - T5m/mem/missing/quiet fail closed: the calibrator was NOT run
+ok 76 - T5m/mem/missing/quiet and stdout says it failed closed
+ok 77 - T5m/mem/missing/quiet and the log records the refusal
+ok 78 - T5m/mem/missing/quiet the starvation bound never overrides it
+ok 79 - T5m/mem/empty/quiet rc 0 (a skip and a run are both rc 0)
+ok 80 - T5m/mem/empty/quiet nothing on stderr
+ok 81 - T5m/mem/empty/quiet exactly one 'unreadable' line on stdout
+ok 82 - T5m/mem/empty/quiet the line carries psi-unreadable
+ok 83 - T5m/mem/empty/quiet and the scheduler log has exactly one such warn line
+ok 84 - T5m/mem/empty/quiet fail closed: the calibrator was NOT run
+ok 85 - T5m/mem/empty/quiet and stdout says it failed closed
+ok 86 - T5m/mem/empty/quiet and the log records the refusal
+ok 87 - T5m/mem/empty/quiet the starvation bound never overrides it
+ok 88 - T5m/mem/garbage/quiet rc 0 (a skip and a run are both rc 0)
+ok 89 - T5m/mem/garbage/quiet nothing on stderr
+ok 90 - T5m/mem/garbage/quiet exactly one 'unreadable' line on stdout
+ok 91 - T5m/mem/garbage/quiet the line carries psi-unreadable
+ok 92 - T5m/mem/garbage/quiet and the scheduler log has exactly one such warn line
+ok 93 - T5m/mem/garbage/quiet fail closed: the calibrator was NOT run
+ok 94 - T5m/mem/garbage/quiet and stdout says it failed closed
+ok 95 - T5m/mem/garbage/quiet and the log records the refusal
+ok 96 - T5m/mem/garbage/quiet the starvation bound never overrides it
+ok 97 - T5m/mem/nonnum/quiet rc 0 (a skip and a run are both rc 0)
+ok 98 - T5m/mem/nonnum/quiet nothing on stderr
+ok 99 - T5m/mem/nonnum/quiet exactly one 'unreadable' line on stdout
+ok 100 - T5m/mem/nonnum/quiet the line carries psi-unreadable
+ok 101 - T5m/mem/nonnum/quiet and the scheduler log has exactly one such warn line
+ok 102 - T5m/mem/nonnum/quiet fail closed: the calibrator was NOT run
+ok 103 - T5m/mem/nonnum/quiet and stdout says it failed closed
+ok 104 - T5m/mem/nonnum/quiet and the log records the refusal
+ok 105 - T5m/mem/nonnum/quiet the starvation bound never overrides it
+ok 106 - T5m/mem/dir/quiet rc 0 (a skip and a run are both rc 0)
+ok 107 - T5m/mem/dir/quiet nothing on stderr
+ok 108 - T5m/mem/dir/quiet exactly one 'unreadable' line on stdout
+ok 109 - T5m/mem/dir/quiet the line carries psi-unreadable
+ok 110 - T5m/mem/dir/quiet and the scheduler log has exactly one such warn line
+ok 111 - T5m/mem/dir/quiet fail closed: the calibrator was NOT run
+ok 112 - T5m/mem/dir/quiet and stdout says it failed closed
+ok 113 - T5m/mem/dir/quiet and the log records the refusal
+ok 114 - T5m/mem/dir/quiet the starvation bound never overrides it
+ok 115 - T5m/load/missing/quiet rc 0 (a skip and a run are both rc 0)
+ok 116 - T5m/load/missing/quiet nothing on stderr
+ok 117 - T5m/load/missing/quiet exactly one 'unreadable' line on stdout
+ok 118 - T5m/load/missing/quiet the line carries loadavg-unreadable
+ok 119 - T5m/load/missing/quiet and the scheduler log has exactly one such warn line
+ok 120 - T5m/load/missing/quiet the calibration runs (that input does not apply)
+ok 121 - T5m/load/empty/quiet rc 0 (a skip and a run are both rc 0)
+ok 122 - T5m/load/empty/quiet nothing on stderr
+ok 123 - T5m/load/empty/quiet exactly one 'unreadable' line on stdout
+ok 124 - T5m/load/empty/quiet the line carries loadavg-unreadable
+ok 125 - T5m/load/empty/quiet and the scheduler log has exactly one such warn line
+ok 126 - T5m/load/empty/quiet the calibration runs (that input does not apply)
+ok 127 - T5m/load/garbage/quiet rc 0 (a skip and a run are both rc 0)
+ok 128 - T5m/load/garbage/quiet nothing on stderr
+ok 129 - T5m/load/garbage/quiet exactly one 'unreadable' line on stdout
+ok 130 - T5m/load/garbage/quiet the line carries loadavg-unreadable
+ok 131 - T5m/load/garbage/quiet and the scheduler log has exactly one such warn line
+ok 132 - T5m/load/garbage/quiet the calibration runs (that input does not apply)
+ok 133 - T5m/load/nonnum/quiet rc 0 (a skip and a run are both rc 0)
+ok 134 - T5m/load/nonnum/quiet nothing on stderr
+ok 135 - T5m/load/nonnum/quiet exactly one 'unreadable' line on stdout
+ok 136 - T5m/load/nonnum/quiet the line carries loadavg-unreadable
+ok 137 - T5m/load/nonnum/quiet and the scheduler log has exactly one such warn line
+ok 138 - T5m/load/nonnum/quiet the calibration runs (that input does not apply)
+ok 139 - T5m/load/dir/quiet rc 0 (a skip and a run are both rc 0)
+ok 140 - T5m/load/dir/quiet nothing on stderr
+ok 141 - T5m/load/dir/quiet exactly one 'unreadable' line on stdout
+ok 142 - T5m/load/dir/quiet the line carries loadavg-unreadable
+ok 143 - T5m/load/dir/quiet and the scheduler log has exactly one such warn line
+ok 144 - T5m/load/dir/quiet the calibration runs (that input does not apply)
+ok 145 - T5m/none/usable/busy-skip rc 0
+ok 146 - T5m/none/usable/busy-skip no 'unreadable' line on stdout
+ok 147 - T5m/none/usable/busy-skip none in the log
+ok 148 - T5m/none/usable/busy-skip nothing on stderr
+ok 149 - T5m/none/usable/busy-skip the busy skip happens
+ok 150 - T5m/cpu/missing/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 151 - T5m/cpu/missing/busy-skip nothing on stderr
+ok 152 - T5m/cpu/missing/busy-skip exactly one 'unreadable' line on stdout
+ok 153 - T5m/cpu/missing/busy-skip the line carries psi-unreadable
+ok 154 - T5m/cpu/missing/busy-skip and the scheduler log has exactly one such warn line
+ok 155 - T5m/cpu/missing/busy-skip the other input's busy verdict still skips the run
+ok 156 - T5m/cpu/missing/busy-skip and says skipped
+ok 157 - T5m/cpu/empty/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 158 - T5m/cpu/empty/busy-skip nothing on stderr
+ok 159 - T5m/cpu/empty/busy-skip exactly one 'unreadable' line on stdout
+ok 160 - T5m/cpu/empty/busy-skip the line carries psi-unreadable
+ok 161 - T5m/cpu/empty/busy-skip and the scheduler log has exactly one such warn line
+ok 162 - T5m/cpu/empty/busy-skip the other input's busy verdict still skips the run
+ok 163 - T5m/cpu/empty/busy-skip and says skipped
+ok 164 - T5m/cpu/garbage/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 165 - T5m/cpu/garbage/busy-skip nothing on stderr
+ok 166 - T5m/cpu/garbage/busy-skip exactly one 'unreadable' line on stdout
+ok 167 - T5m/cpu/garbage/busy-skip the line carries psi-unreadable
+ok 168 - T5m/cpu/garbage/busy-skip and the scheduler log has exactly one such warn line
+ok 169 - T5m/cpu/garbage/busy-skip the other input's busy verdict still skips the run
+ok 170 - T5m/cpu/garbage/busy-skip and says skipped
+ok 171 - T5m/cpu/nonnum/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 172 - T5m/cpu/nonnum/busy-skip nothing on stderr
+ok 173 - T5m/cpu/nonnum/busy-skip exactly one 'unreadable' line on stdout
+ok 174 - T5m/cpu/nonnum/busy-skip the line carries psi-unreadable
+ok 175 - T5m/cpu/nonnum/busy-skip and the scheduler log has exactly one such warn line
+ok 176 - T5m/cpu/nonnum/busy-skip the other input's busy verdict still skips the run
+ok 177 - T5m/cpu/nonnum/busy-skip and says skipped
+ok 178 - T5m/cpu/dir/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 179 - T5m/cpu/dir/busy-skip nothing on stderr
+ok 180 - T5m/cpu/dir/busy-skip exactly one 'unreadable' line on stdout
+ok 181 - T5m/cpu/dir/busy-skip the line carries psi-unreadable
+ok 182 - T5m/cpu/dir/busy-skip and the scheduler log has exactly one such warn line
+ok 183 - T5m/cpu/dir/busy-skip the other input's busy verdict still skips the run
+ok 184 - T5m/cpu/dir/busy-skip and says skipped
+ok 185 - T5m/mem/missing/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 186 - T5m/mem/missing/busy-skip nothing on stderr
+ok 187 - T5m/mem/missing/busy-skip exactly one 'unreadable' line on stdout
+ok 188 - T5m/mem/missing/busy-skip the line carries psi-unreadable
+ok 189 - T5m/mem/missing/busy-skip and the scheduler log has exactly one such warn line
+ok 190 - T5m/mem/missing/busy-skip fail closed: the calibrator was NOT run
+ok 191 - T5m/mem/missing/busy-skip and stdout says it failed closed
+ok 192 - T5m/mem/missing/busy-skip and the log records the refusal
+ok 193 - T5m/mem/missing/busy-skip the starvation bound never overrides it
+ok 194 - T5m/mem/empty/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 195 - T5m/mem/empty/busy-skip nothing on stderr
+ok 196 - T5m/mem/empty/busy-skip exactly one 'unreadable' line on stdout
+ok 197 - T5m/mem/empty/busy-skip the line carries psi-unreadable
+ok 198 - T5m/mem/empty/busy-skip and the scheduler log has exactly one such warn line
+ok 199 - T5m/mem/empty/busy-skip fail closed: the calibrator was NOT run
+ok 200 - T5m/mem/empty/busy-skip and stdout says it failed closed
+ok 201 - T5m/mem/empty/busy-skip and the log records the refusal
+ok 202 - T5m/mem/empty/busy-skip the starvation bound never overrides it
+ok 203 - T5m/mem/garbage/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 204 - T5m/mem/garbage/busy-skip nothing on stderr
+ok 205 - T5m/mem/garbage/busy-skip exactly one 'unreadable' line on stdout
+ok 206 - T5m/mem/garbage/busy-skip the line carries psi-unreadable
+ok 207 - T5m/mem/garbage/busy-skip and the scheduler log has exactly one such warn line
+ok 208 - T5m/mem/garbage/busy-skip fail closed: the calibrator was NOT run
+ok 209 - T5m/mem/garbage/busy-skip and stdout says it failed closed
+ok 210 - T5m/mem/garbage/busy-skip and the log records the refusal
+ok 211 - T5m/mem/garbage/busy-skip the starvation bound never overrides it
+ok 212 - T5m/mem/nonnum/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 213 - T5m/mem/nonnum/busy-skip nothing on stderr
+ok 214 - T5m/mem/nonnum/busy-skip exactly one 'unreadable' line on stdout
+ok 215 - T5m/mem/nonnum/busy-skip the line carries psi-unreadable
+ok 216 - T5m/mem/nonnum/busy-skip and the scheduler log has exactly one such warn line
+ok 217 - T5m/mem/nonnum/busy-skip fail closed: the calibrator was NOT run
+ok 218 - T5m/mem/nonnum/busy-skip and stdout says it failed closed
+ok 219 - T5m/mem/nonnum/busy-skip and the log records the refusal
+ok 220 - T5m/mem/nonnum/busy-skip the starvation bound never overrides it
+ok 221 - T5m/mem/dir/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 222 - T5m/mem/dir/busy-skip nothing on stderr
+ok 223 - T5m/mem/dir/busy-skip exactly one 'unreadable' line on stdout
+ok 224 - T5m/mem/dir/busy-skip the line carries psi-unreadable
+ok 225 - T5m/mem/dir/busy-skip and the scheduler log has exactly one such warn line
+ok 226 - T5m/mem/dir/busy-skip fail closed: the calibrator was NOT run
+ok 227 - T5m/mem/dir/busy-skip and stdout says it failed closed
+ok 228 - T5m/mem/dir/busy-skip and the log records the refusal
+ok 229 - T5m/mem/dir/busy-skip the starvation bound never overrides it
+ok 230 - T5m/load/missing/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 231 - T5m/load/missing/busy-skip nothing on stderr
+ok 232 - T5m/load/missing/busy-skip exactly one 'unreadable' line on stdout
+ok 233 - T5m/load/missing/busy-skip the line carries loadavg-unreadable
+ok 234 - T5m/load/missing/busy-skip and the scheduler log has exactly one such warn line
+ok 235 - T5m/load/missing/busy-skip the other input's busy verdict still skips the run
+ok 236 - T5m/load/missing/busy-skip and says skipped
+ok 237 - T5m/load/empty/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 238 - T5m/load/empty/busy-skip nothing on stderr
+ok 239 - T5m/load/empty/busy-skip exactly one 'unreadable' line on stdout
+ok 240 - T5m/load/empty/busy-skip the line carries loadavg-unreadable
+ok 241 - T5m/load/empty/busy-skip and the scheduler log has exactly one such warn line
+ok 242 - T5m/load/empty/busy-skip the other input's busy verdict still skips the run
+ok 243 - T5m/load/empty/busy-skip and says skipped
+ok 244 - T5m/load/garbage/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 245 - T5m/load/garbage/busy-skip nothing on stderr
+ok 246 - T5m/load/garbage/busy-skip exactly one 'unreadable' line on stdout
+ok 247 - T5m/load/garbage/busy-skip the line carries loadavg-unreadable
+ok 248 - T5m/load/garbage/busy-skip and the scheduler log has exactly one such warn line
+ok 249 - T5m/load/garbage/busy-skip the other input's busy verdict still skips the run
+ok 250 - T5m/load/garbage/busy-skip and says skipped
+ok 251 - T5m/load/nonnum/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 252 - T5m/load/nonnum/busy-skip nothing on stderr
+ok 253 - T5m/load/nonnum/busy-skip exactly one 'unreadable' line on stdout
+ok 254 - T5m/load/nonnum/busy-skip the line carries loadavg-unreadable
+ok 255 - T5m/load/nonnum/busy-skip and the scheduler log has exactly one such warn line
+ok 256 - T5m/load/nonnum/busy-skip the other input's busy verdict still skips the run
+ok 257 - T5m/load/nonnum/busy-skip and says skipped
+ok 258 - T5m/load/dir/busy-skip rc 0 (a skip and a run are both rc 0)
+ok 259 - T5m/load/dir/busy-skip nothing on stderr
+ok 260 - T5m/load/dir/busy-skip exactly one 'unreadable' line on stdout
+ok 261 - T5m/load/dir/busy-skip the line carries loadavg-unreadable
+ok 262 - T5m/load/dir/busy-skip and the scheduler log has exactly one such warn line
+ok 263 - T5m/load/dir/busy-skip the other input's busy verdict still skips the run
+ok 264 - T5m/load/dir/busy-skip and says skipped
+ok 265 - T5m/none/usable/forced rc 0
+ok 266 - T5m/none/usable/forced no 'unreadable' line on stdout
+ok 267 - T5m/none/usable/forced none in the log
+ok 268 - T5m/none/usable/forced nothing on stderr
+ok 269 - T5m/none/usable/forced the calibration runs
+ok 270 - T5m/cpu/missing/forced rc 0 (a skip and a run are both rc 0)
+ok 271 - T5m/cpu/missing/forced nothing on stderr
+ok 272 - T5m/cpu/missing/forced exactly one 'unreadable' line on stdout
+ok 273 - T5m/cpu/missing/forced the line carries psi-unreadable
+ok 274 - T5m/cpu/missing/forced and the scheduler log has exactly one such warn line
+ok 275 - T5m/cpu/missing/forced the forced low-priority run happens
+ok 276 - T5m/cpu/missing/forced and the forced run is logged
+ok 277 - T5m/cpu/empty/forced rc 0 (a skip and a run are both rc 0)
+ok 278 - T5m/cpu/empty/forced nothing on stderr
+ok 279 - T5m/cpu/empty/forced exactly one 'unreadable' line on stdout
+ok 280 - T5m/cpu/empty/forced the line carries psi-unreadable
+ok 281 - T5m/cpu/empty/forced and the scheduler log has exactly one such warn line
+ok 282 - T5m/cpu/empty/forced the forced low-priority run happens
+ok 283 - T5m/cpu/empty/forced and the forced run is logged
+ok 284 - T5m/cpu/garbage/forced rc 0 (a skip and a run are both rc 0)
+ok 285 - T5m/cpu/garbage/forced nothing on stderr
+ok 286 - T5m/cpu/garbage/forced exactly one 'unreadable' line on stdout
+ok 287 - T5m/cpu/garbage/forced the line carries psi-unreadable
+ok 288 - T5m/cpu/garbage/forced and the scheduler log has exactly one such warn line
+ok 289 - T5m/cpu/garbage/forced the forced low-priority run happens
+ok 290 - T5m/cpu/garbage/forced and the forced run is logged
+ok 291 - T5m/cpu/nonnum/forced rc 0 (a skip and a run are both rc 0)
+ok 292 - T5m/cpu/nonnum/forced nothing on stderr
+ok 293 - T5m/cpu/nonnum/forced exactly one 'unreadable' line on stdout
+ok 294 - T5m/cpu/nonnum/forced the line carries psi-unreadable
+ok 295 - T5m/cpu/nonnum/forced and the scheduler log has exactly one such warn line
+ok 296 - T5m/cpu/nonnum/forced the forced low-priority run happens
+ok 297 - T5m/cpu/nonnum/forced and the forced run is logged
+ok 298 - T5m/cpu/dir/forced rc 0 (a skip and a run are both rc 0)
+ok 299 - T5m/cpu/dir/forced nothing on stderr
+ok 300 - T5m/cpu/dir/forced exactly one 'unreadable' line on stdout
+ok 301 - T5m/cpu/dir/forced the line carries psi-unreadable
+ok 302 - T5m/cpu/dir/forced and the scheduler log has exactly one such warn line
+ok 303 - T5m/cpu/dir/forced the forced low-priority run happens
+ok 304 - T5m/cpu/dir/forced and the forced run is logged
+ok 305 - T5m/mem/missing/forced rc 0 (a skip and a run are both rc 0)
+ok 306 - T5m/mem/missing/forced nothing on stderr
+ok 307 - T5m/mem/missing/forced exactly one 'unreadable' line on stdout
+ok 308 - T5m/mem/missing/forced the line carries psi-unreadable
+ok 309 - T5m/mem/missing/forced and the scheduler log has exactly one such warn line
+ok 310 - T5m/mem/missing/forced fail closed: the calibrator was NOT run
+ok 311 - T5m/mem/missing/forced and stdout says it failed closed
+ok 312 - T5m/mem/missing/forced and the log records the refusal
+ok 313 - T5m/mem/missing/forced the starvation bound never overrides it
+ok 314 - T5m/mem/empty/forced rc 0 (a skip and a run are both rc 0)
+ok 315 - T5m/mem/empty/forced nothing on stderr
+ok 316 - T5m/mem/empty/forced exactly one 'unreadable' line on stdout
+ok 317 - T5m/mem/empty/forced the line carries psi-unreadable
+ok 318 - T5m/mem/empty/forced and the scheduler log has exactly one such warn line
+ok 319 - T5m/mem/empty/forced fail closed: the calibrator was NOT run
+ok 320 - T5m/mem/empty/forced and stdout says it failed closed
+ok 321 - T5m/mem/empty/forced and the log records the refusal
+ok 322 - T5m/mem/empty/forced the starvation bound never overrides it
+ok 323 - T5m/mem/garbage/forced rc 0 (a skip and a run are both rc 0)
+ok 324 - T5m/mem/garbage/forced nothing on stderr
+ok 325 - T5m/mem/garbage/forced exactly one 'unreadable' line on stdout
+ok 326 - T5m/mem/garbage/forced the line carries psi-unreadable
+ok 327 - T5m/mem/garbage/forced and the scheduler log has exactly one such warn line
+ok 328 - T5m/mem/garbage/forced fail closed: the calibrator was NOT run
+ok 329 - T5m/mem/garbage/forced and stdout says it failed closed
+ok 330 - T5m/mem/garbage/forced and the log records the refusal
+ok 331 - T5m/mem/garbage/forced the starvation bound never overrides it
+ok 332 - T5m/mem/nonnum/forced rc 0 (a skip and a run are both rc 0)
+ok 333 - T5m/mem/nonnum/forced nothing on stderr
+ok 334 - T5m/mem/nonnum/forced exactly one 'unreadable' line on stdout
+ok 335 - T5m/mem/nonnum/forced the line carries psi-unreadable
+ok 336 - T5m/mem/nonnum/forced and the scheduler log has exactly one such warn line
+ok 337 - T5m/mem/nonnum/forced fail closed: the calibrator was NOT run
+ok 338 - T5m/mem/nonnum/forced and stdout says it failed closed
+ok 339 - T5m/mem/nonnum/forced and the log records the refusal
+ok 340 - T5m/mem/nonnum/forced the starvation bound never overrides it
+ok 341 - T5m/mem/dir/forced rc 0 (a skip and a run are both rc 0)
+ok 342 - T5m/mem/dir/forced nothing on stderr
+ok 343 - T5m/mem/dir/forced exactly one 'unreadable' line on stdout
+ok 344 - T5m/mem/dir/forced the line carries psi-unreadable
+ok 345 - T5m/mem/dir/forced and the scheduler log has exactly one such warn line
+ok 346 - T5m/mem/dir/forced fail closed: the calibrator was NOT run
+ok 347 - T5m/mem/dir/forced and stdout says it failed closed
+ok 348 - T5m/mem/dir/forced and the log records the refusal
+ok 349 - T5m/mem/dir/forced the starvation bound never overrides it
+ok 350 - T5m/load/missing/forced rc 0 (a skip and a run are both rc 0)
+ok 351 - T5m/load/missing/forced nothing on stderr
+ok 352 - T5m/load/missing/forced exactly one 'unreadable' line on stdout
+ok 353 - T5m/load/missing/forced the line carries loadavg-unreadable
+ok 354 - T5m/load/missing/forced and the scheduler log has exactly one such warn line
+ok 355 - T5m/load/missing/forced the forced low-priority run happens
+ok 356 - T5m/load/missing/forced and the forced run is logged
+ok 357 - T5m/load/empty/forced rc 0 (a skip and a run are both rc 0)
+ok 358 - T5m/load/empty/forced nothing on stderr
+ok 359 - T5m/load/empty/forced exactly one 'unreadable' line on stdout
+ok 360 - T5m/load/empty/forced the line carries loadavg-unreadable
+ok 361 - T5m/load/empty/forced and the scheduler log has exactly one such warn line
+ok 362 - T5m/load/empty/forced the forced low-priority run happens
+ok 363 - T5m/load/empty/forced and the forced run is logged
+ok 364 - T5m/load/garbage/forced rc 0 (a skip and a run are both rc 0)
+ok 365 - T5m/load/garbage/forced nothing on stderr
+ok 366 - T5m/load/garbage/forced exactly one 'unreadable' line on stdout
+ok 367 - T5m/load/garbage/forced the line carries loadavg-unreadable
+ok 368 - T5m/load/garbage/forced and the scheduler log has exactly one such warn line
+ok 369 - T5m/load/garbage/forced the forced low-priority run happens
+ok 370 - T5m/load/garbage/forced and the forced run is logged
+ok 371 - T5m/load/nonnum/forced rc 0 (a skip and a run are both rc 0)
+ok 372 - T5m/load/nonnum/forced nothing on stderr
+ok 373 - T5m/load/nonnum/forced exactly one 'unreadable' line on stdout
+ok 374 - T5m/load/nonnum/forced the line carries loadavg-unreadable
+ok 375 - T5m/load/nonnum/forced and the scheduler log has exactly one such warn line
+ok 376 - T5m/load/nonnum/forced the forced low-priority run happens
+ok 377 - T5m/load/nonnum/forced and the forced run is logged
+ok 378 - T5m/load/dir/forced rc 0 (a skip and a run are both rc 0)
+ok 379 - T5m/load/dir/forced nothing on stderr
+ok 380 - T5m/load/dir/forced exactly one 'unreadable' line on stdout
+ok 381 - T5m/load/dir/forced the line carries loadavg-unreadable
+ok 382 - T5m/load/dir/forced and the scheduler log has exactly one such warn line
+ok 383 - T5m/load/dir/forced the forced low-priority run happens
+ok 384 - T5m/load/dir/forced and the forced run is logged
+ok 385 - T5m the matrix is 3 inputs x 5 malformations x 3 paths (control needle: the arithmetic of the table)
+ok 386 - T5m control needle (negative): a usable run has no 'unreadable' line for the counter to find
+ok 387 - T5m control needle (positive): a missing memory file gives exactly one line for the counter to find
+ok 388 - T5m mutant note-only-on-quiet-path is KILLED by the matrix (3 mismatch before the first stop)
+ok 389 - T5m mutant note-call-removed is KILLED by the matrix (3 mismatch before the first stop)
+ok 390 - T5m mutant numeric-check-off is KILLED by the matrix (3 mismatch before the first stop)
+FAIL - MUTANT-SETUP-ERROR T5m mutant mem-fail-open: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-only-when-quiet: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-overridden-by-starvation: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+FAIL - MUTANT-SETUP-ERROR T5m mutant mem-refusal-skipped-on-forced-window: the target text is not in jev-calibrate-schedule.sh exactly once (the mutant would be a no-op; fix the mutant, not the test)
+ok 391 - T5m mutant cpu-note-dropped is KILLED by the matrix (3 mismatch before the first stop)
+ok 392 - T5m mutant load-note-dropped is KILLED by the matrix (3 mismatch before the first stop)
+ok 393 - T5m mutant stderr-not-silenced is KILLED by the matrix (1 mismatch before the first stop)
+ok 394 - T5u golden-false again after the mutants: readable inputs print nothing
+ok 395 - T8 golden-false: a working reset, rc 0
+ok 396 - T8 control: the reset really happened (busy_skips 5 -> 0)
+ok 397 - T8 golden-false: no reset warning on stdout or stderr after a successful reset
+ok 398 - T8 golden-false: no reset warning in the log
+ok 399 - T8 control: a reset that cannot be stored still exits 0 (the run happened)
+ok 400 - T8 control (positive needle): the failing reset IS reported, on stderr
+ok 401 - T8 control: and logged
+ok 402 - T8 mutant (the reset always reports failure) is KILLED by the golden-false: the warning appears after a working reset
+ok 403 - T9 census control (positive): the instrument finds the one 'could not disable' emitter
+ok 404 - T9 census control (negative): a phrase that is not there is not found
+ok 405 - T9 warning emitters in the calibrator + scheduler + rows lib: 6 (scratch dir, staged copy, prune, could not disable, reset, unreadable note); a new one needs its tests
+ok 406 - T6 199 new < 200: no run
+ok 407 - T6 200 new: calibration runs
+ok 408 - T6 watermark advanced: no re-trigger
+ok 409 - T6b 200 valid rows + a truncated middle line + a truncated tail: trigger STILL fires (F2)
+ok 410 - T6c shared helper counts exactly the calibratable rows (2 of 6 lines)
+ok 411 - T6c the REAL calibrator reports the same split (2 calibratable, 4 skipped of 6 lines) as the scheduler's helper
+ok 412 - T6c trigger fires at exactly N=2 calibratable rows
+ok 413 - T6c trigger does NOT fire at N=3 (the 3 non-calibratable rows are not counted: no divergence from the calibrator)
+ok 414 - T6d MUTANT (old whole-file jq selection) does NOT fire on the T6b data (so T6b detects the old defect)
+ok 415 - T7 watermark contract: fire on new rows, not on 0 new, fire on 1 new, not on ts == watermark
+ok 416 - T7 the calibrator's watermark is the MAX calibratable sample ts (5005)
+ok 417 - T7 mutant sched-gte is KILLED (scenario gave [1 1 1 1])
+ok 418 - T7 mutant sched-wrong-key is KILLED (scenario gave [1 1 1 1])
+ok 419 - T7 mutant cal-watermark-min is KILLED (scenario gave [1 1 1 1])
+ok 420 - T7 mutant cal-watermark-unset is KILLED (scenario gave [1 1 1 1])
+ok 421 - T7 mutant sched-ignores-wm is KILLED (scenario gave [1 1 1 1])
+ok 422 - T6 unknown run kind rc 2
+# test_jev_calibrate_schedule.sh: pass=422 fail=4 skip=0

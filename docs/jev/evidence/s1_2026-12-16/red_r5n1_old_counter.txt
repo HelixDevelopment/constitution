@@ -1,0 +1,3 @@
+# R5-N1 RED: old mutant() (tree 8cbba03d) with a mutant that only makes the script unparsable
+ok 9 - mutant demo-parse-error KILLED by FF1t (5 assertion(s) failed)
+# test_jev_calibrate_adaptive_shard3.sh: pass=9 fail=0 skip=0

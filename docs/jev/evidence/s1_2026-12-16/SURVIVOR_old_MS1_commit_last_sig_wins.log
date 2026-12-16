@@ -1,0 +1,22 @@
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - SH shard map: each of the 98 cases is in exactly one of the 3 shards
+# shard all of 3
+ok 2 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+ok 3 - FF1t setup: a good run
+ok 4 - FF1t control: the signal was sent once, from inside the rename of the config copy
+ok 5 - FF1t a SIGTERM during the commit: the run exits 143 once the commit is complete
+ok 6 - FF1t both thresholds copies and the status carry the new run (the commit was completed)
+ok 7 - FF1t no rename failed
+ok 8 - FF1t and the run says the signal waited for the commit
+ok 9 - FF1t no staged temp is left behind
+ok 10 - FF1i setup: a good run
+ok 11 - FF1i control: the signal was sent once, from inside the rename of the config copy
+ok 12 - FF1i a SIGINT during the commit: the run exits 130 once the commit is complete
+ok 13 - FF1i both thresholds copies and the status carry the new run (the commit was completed)
+ok 14 - FF1i no rename failed
+ok 15 - FF1i and the run says the signal waited for the commit
+ok 16 - FF1i no staged temp is left behind
+# test_jev_calibrate_adaptive.sh: pass=16 fail=0 skip=0
