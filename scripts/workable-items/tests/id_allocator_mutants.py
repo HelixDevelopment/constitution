@@ -940,7 +940,7 @@ _PORTED_R10 = [
      ["test_r9_db_sibling_"]),
     # the virtual/ordinary split decided from CREATE text instead of the catalogue
     ("RD3-virtual-test-by-substring-PORTED",
-     "    catalogue = sorted(con.execute(\"SELECT name, type FROM pragma_table_list WHERE schema = 'main'\").fetchall())\n",
+     "    catalogue = _catalogue(con)\n",
      "    catalogue = sorted(con.execute(\"SELECT name, CASE WHEN upper(sql) LIKE '%VIRTUAL%' THEN 'virtual' ELSE 'table' END FROM sqlite_schema WHERE type = 'table'\").fetchall())\n",
      ["_virtual_word", "_ddl_default"]),
     ("RD6-atm-id-strict-decode-PORTED", "        atm_text = _text(atm_id)\n",
@@ -1261,7 +1261,7 @@ _R12 = [
     ("R12-items-kind-unchecked",
      '                if kinds and kinds != [b"table"]:   # revision 12: a view, a virtual table\n',
      "                if False:\n", ["items_is_a_view", "items_is_fts5"]),
-    ("R12-items-name-case", "\"AND name = 'items' COLLATE NOCASE\")]\n", "\"AND name = 'items'\")]\n",
+    ("R12-items-name-case", 'n.lower() == b"items"]', 'n == b"items"]',
      ["items_is_a_view_other_case"]),
     ("R12-items-integrity-unchecked", "                bad = _integrity(con, '\"items\"')\n",
      "                bad = None\n", ["forged_covering_index_items"]),
@@ -1290,15 +1290,62 @@ _R12 = [
      "    for row in res[:1]:\n        v = row[0] if row else b\"\"\n", ["test_r12_btree_check"]),
 ]
 
+# R13-*: revision 13, the answer to review r8 of revision 12 (NO-GO; the class "anything the allocator
+# asks of, or executes from inside, the database under inspection can be forged, shadowed or made
+# state-dependent"). X2, X3, X6, X8 and X12 are the reviewer's survivors of review r8 (find/replace
+# VERBATIM, /mnt/DATA7TB/claude-tmp/rev-ida-r8-PXhwwG/mym/mutants.py); the others are the author's.
+_REVIEW_R8 = [
+    ("X2-shadow-startswith", "t.lower() == shadow:", "t.lower().startswith(shadow):",
+     ["test_r13_trigger_on_a_longer_table_name", "r13_trigger_on_longer_table_name"]),
+    ("X3-rest-keys-only", "if rest(after) != rest(before):", "if set(rest(after)) != set(rest(before)):",
+     ["test_r13_rows_changed_direct"]),
+    ("X6-reserved-ref-prefix-match", 'm = re.fullmatch(re.escape(prefix) + r"-([0-9]+)", tail)',
+     'm = re.match(re.escape(prefix) + r"-([0-9]+)", tail)', ["test_r13_malformed_reservation_ref"]),
+    ("X8-first-null-column-only", "                return None, why\n    return rows, None",
+     "                return None, why\n            break\n    return rows, None",
+     ["r13_contentless_unindexed"]),
+    ("X12-quick-check", "PRAGMA main.integrity_check({q})", "PRAGMA main.quick_check({q})",
+     ["r13_forged_index_right_counts"]),
+]
+
+_OLD_CATALOGUE = "con.execute(\"SELECT name, type FROM pragma_table_list WHERE schema = 'main'\").fetchall()"
+_R13 = [
+    ("R13-catalogue-by-function-tables", "    catalogue = _catalogue(con)\n",
+     "    catalogue = sorted(" + _OLD_CATALOGUE + ")\n", ["r13_shadow_pragma_table_list"]),
+    ("R13-catalogue-by-function-items", 'kinds = [t for n, t in _catalogue(con) if n.lower() == b"items"]',
+     "kinds = [t for n, t in con.execute(\"SELECT name, type FROM pragma_table_list WHERE schema = 'main'\")"
+     ' if n.lower() == b"items"]', ["r13_shadow_catalogue_items_fts5"]),
+    ("R13-catalogue-any-schema", 'if r[0] in (b"main", "main"))', "if True)",
+     ["test_r13_catalogue_ignores_other_schemas"]),
+    ("R13-catalogue-unsorted", "return sorted((r[1], r[2]) for r in", "return list((r[1], r[2]) for r in",
+     ["test_r13_shadowing_is_real_and_the_catalogue_ignores_it"]),
+    ("R13-enable-view-left-on",
+     "        con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW, False)   # revision 13 (F2): no read through a view\n",
+     "        pass\n", ["r13_view_content", "test_r13_inert_connection_switches_views"]),
+    ("R13-views-off-always-true", "        return con.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW) is False\n",
+     "        return True\n", ["test_r13_views_that_cannot_be_switched_off_fail_closed", "test_r13_inert_connection"]),
+    ("R13-views-unsafe-ignored",
+     'views_unsafe = any(t == b"view" for _, t in catalogue) and not _views_off(con)',
+     "views_unsafe = False", ["test_r13_views_that_cannot_be_switched_off_fail_closed"]),
+    ("R13-views-unsafe-any-database",
+     'views_unsafe = any(t == b"view" for _, t in catalogue) and not _views_off(con)',
+     "views_unsafe = not _views_off(con)", ["test_r13_views_that_cannot_be_switched_off_fail_closed"]),
+    ("R13-trusted-schema-left-on",
+     "        con.setconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA, False)   # revision 13: no unsafe function in a schema\n",
+     "        pass\n", ["test_r13_inert_connection_switches_views"]),
+    ("R13-insert-unqualified", 'f"INSERT INTO main.{q}({q}, rank)', 'f"INSERT INTO {q}({q}, rank)',
+     ["test_r13_every_executed_statement_names_nothing"]),
+]
+
 _SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11
-         + _REVIEW_R7 + _R12}
+         + _REVIEW_R7 + _R12 + _REVIEW_R8 + _R13}
 # a generated decoder mutant that is the same text change as a named one above (R9-items-decoded-
 # with-replace, RE4, RD7-PORTED, RE8-PORTED) is not run twice
 _DECODER = [m for m in _DECODER if (m[1], m[2]) not in _SEEN]
 
 MUTANTS = ([m for m in ([m for m in MUTANTS if m[0] not in _RETIRED_R10] + _PORTED_R10 + _REVIEW_R5 + _R10)
             if m[0] not in _RETIRED_R11]
-           + _PORTED_R11 + _REVIEW_R6 + _R11 + _REVIEW_R7 + _R12 + _DECODER)
+           + _PORTED_R11 + _REVIEW_R6 + _R11 + _REVIEW_R7 + _R12 + _REVIEW_R8 + _R13 + _DECODER)
 
 
 def apply_all(tool: str, sandbox: str) -> None:

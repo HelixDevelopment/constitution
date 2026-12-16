@@ -29,7 +29,8 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
     worktree and of every MEMBER worktree; plus every --db given (explicit, by design). Each copy
     is read from a private SNAPSHOT of its file, -wal and -journal (a committed copy: the three
     blobs at the tip), never from the original (see READ SIDE EFFECTS). The tables come from
-    sqlite's catalogue (PRAGMA table_list), never from CREATE text: every ordinary and shadow
+    sqlite's catalogue (the statement PRAGMA main.table_list; never the function pragma_table_list,
+    which a table or view of the database can shadow), never from CREATE text: every ordinary and shadow
     table, sqlite_schema included, is read (TEXT and BLOB values as bytes) once sqlite's
     integrity check of THAT table passes (revision 12: a forged covering index can hide a row
     from a query; a table that fails it is CANNOT READ); a virtual table is read through the
@@ -458,15 +459,51 @@ def _make_inert(con: sqlite3.Connection) -> None:
     (SQLITE_DBCONFIG_ENABLE_TRIGGER, which also covers the INSTEAD OF triggers of a view) and
     foreign-key actions (measured, sqlite 3.46.1 and 3.53.1: an ON UPDATE CASCADE still runs with
     triggers off when foreign_keys is on). A Python without setconfig, or a build that refuses,
-    cannot: nothing is raised here, _is_inert then reads False and no proof runs (fail closed)."""
+    cannot: nothing is raised here, _is_inert then reads False and no proof runs (fail closed).
+    Revision 13 (review r8 F1, F2): also views (SQLITE_DBCONFIG_ENABLE_VIEW: sqlite then refuses every
+    read through a view, so no SQL stored in the database can answer a read with text that depends on
+    the connection's state) and untrusted schema functions (SQLITE_DBCONFIG_TRUSTED_SCHEMA). Whether
+    views are off is read back by _views_off; a database that holds a view read where they cannot be
+    switched off has its full-text tables CANNOT READ (read_tables)."""
     try:
         con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, False)
+    except (AttributeError, sqlite3.Error):
+        pass
+    try:
+        con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW, False)   # revision 13 (F2): no read through a view
+    except (AttributeError, sqlite3.Error):
+        pass
+    try:
+        con.setconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA, False)   # revision 13: no unsafe function in a schema
     except (AttributeError, sqlite3.Error):
         pass
     try:
         con.execute("PRAGMA foreign_keys = OFF")
     except sqlite3.Error:
         pass
+
+
+def _views_off(con: sqlite3.Connection) -> bool:
+    """True only when SQLITE_DBCONFIG_ENABLE_VIEW is READ BACK off on this connection (revision 13,
+    review r8 F2). A view is SQL stored in the database: with views off, sqlite refuses every read
+    through one ('access to view "v" prohibited'), so a full-text table whose content is a view cannot
+    return text that depends on connection state (changes(), total_changes()). A Python without
+    getconfig (before 3.12), or a build that does not know the option, reads False (fail closed)."""
+    try:
+        return con.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW) is False
+    except (AttributeError, TypeError, sqlite3.Error):
+        return False
+
+
+def _catalogue(con: sqlite3.Connection) -> list:
+    """(name, type) of every object of schema main, sorted, from the statement `PRAGMA main.table_list`
+    (revision 13, review r8 F1). Never `SELECT ... FROM pragma_table_list`: sqlite resolves a real table
+    or VIEW of that name before its own eponymous function, so the database could answer its own table
+    list. A PRAGMA statement is parsed, never resolved as a name in the schema. Nothing the tool asks sqlite
+    is a name an object of the database under inspection can take: no table-valued function (pragma_*,
+    json_each, generate_series, dbstat, ...) is used, and every statement that names a table names one the
+    catalogue listed, quoted and qualified 'main.' (a census of the executed SQL in the tests asserts it)."""
+    return sorted((r[1], r[2]) for r in con.execute("PRAGMA main.table_list") if r[0] in (b"main", "main"))
 
 
 def _is_inert(con: sqlite3.Connection) -> bool:
@@ -638,9 +675,9 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
     cols = [r[1] for r in info if not r[6]]
     fts5 = b"rank" in hidden
     if fts5:
-        check = f"INSERT INTO {q}({q}, rank) VALUES ('integrity-check', 1)"
+        check = f"INSERT INTO main.{q}({q}, rank) VALUES ('integrity-check', 1)"
     elif b"docid" in hidden:
-        check = f"INSERT INTO {q}({q}) VALUES ('integrity-check')"
+        check = f"INSERT INTO main.{q}({q}) VALUES ('integrity-check')"
     else:
         return None, "a virtual table that is not a full-text (FTS3/4/5) table: its text cannot be proven readable"
     try:
@@ -650,7 +687,7 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
     finally:
         con.rollback()
     try:
-        rows = con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM {q}").fetchall()
+        rows = con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM main.{q}").fetchall()
     except sqlite3.Error as e:
         return None, f"a full-text table that keeps no text of its own and cannot be scanned ({e})"
     except UnicodeDecodeError:
@@ -675,7 +712,8 @@ def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes,
     (_integrity), and a catalogue kind this tool does not know is CANNOT READ, never skipped."""
     rx = id_regex(prefix)
     con.text_factory = bytes
-    catalogue = sorted(con.execute("SELECT name, type FROM pragma_table_list WHERE schema = 'main'").fetchall())
+    catalogue = _catalogue(con)
+    views_unsafe = any(t == b"view" for _, t in catalogue) and not _views_off(con)
     ordinary = [n for n, t in catalogue if t in (b"table", b"shadow")]
     virtual = [n for n, t in catalogue if t == b"virtual"]   # a view holds no rows of its own
     found, unreadable = [], []
@@ -703,6 +741,11 @@ def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes,
                 unreadable.append((shown, "a table with a column name that is not UTF-8 cannot be queried"))
                 continue
         else:
+            if views_unsafe:   # revision 13 (F2): a view could be the content of any full-text table
+                unreadable.append((shown, "a full-text table in a database that holds a view, read on a "
+                                          "connection that cannot switch views off: its text may be read "
+                                          "through SQL stored in the database"))
+                continue
             rows, why = virtual_table_rows(con, name)
             if why:
                 unreadable.append((shown, why))
@@ -734,8 +777,7 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
                 if broken is not None:
                     raise Blind(f"database copy {label}: sqlite's b-tree check of the whole file {broken}: "
                                 "a table may read the rows of another b-tree or hide its own")
-                kinds = [t for (t,) in con.execute("SELECT type FROM pragma_table_list WHERE schema = 'main' "
-                                                   "AND name = 'items' COLLATE NOCASE")]
+                kinds = [t for n, t in _catalogue(con) if n.lower() == b"items"]   # NOCASE: ASCII
                 if kinds and kinds != [b"table"]:   # revision 12: a view, a virtual table
                     raise Blind(f"database copy {label}: items is not one ordinary table "
                                 f"({show(', '.join(_text(t) or '' for t in kinds))}): its rows are not trusted")

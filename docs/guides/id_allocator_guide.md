@@ -423,6 +423,15 @@ The reader now works as follows.
   read as stored (measured on both builds).
 - **Views are not read** (their rows are SQL the database defines), and attached or auxiliary
   databases are never attached: only the snapshot's `main` schema is read.
+- **Views are switched off on the read connection** (revision 13, review r8 F2;
+  `SQLITE_DBCONFIG_ENABLE_VIEW`, read back by `_views_off`). A full-text table whose external
+  content is a VIEW can therefore no longer be read (its view body is SQL stored in the database and
+  can answer differently on a later read, `changes()` or `total_changes()`): that table is CANNOT
+  READ, an over-block that is stated here and not removed. On a Python without `getconfig` /
+  `setconfig` (before 3.12) a database that holds any view has every full-text table CANNOT READ,
+  and a database without a view is read as before. The list of tables is the statement
+  `PRAGMA main.table_list`, never `pragma_table_list` (a table or view of that name in the database
+  answers a query that names it, revision 13, review r8 F1).
 
 TEXT and BLOB values are read as bytes (`text_factory = bytes`) and matched on their bytes: a cell
 that is not UTF-8 never makes the run BLIND, and neither does CREATE text that is not UTF-8

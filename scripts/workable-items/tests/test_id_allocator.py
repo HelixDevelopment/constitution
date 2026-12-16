@@ -2438,7 +2438,7 @@ def _r11_rules():
                          "CREATE VIEW vw AS SELECT rowid AS rowid, 'x' AS a, 'see CON-' || n AS b FROM nums",
                          f"CREATE VIRTUAL TABLE e USING {m}(a, b, content='vw')",
                          f"INSERT INTO e({idc}, a, b) SELECT rowid, a, b FROM vw"),
-                    {n: "table:e"}, {}))
+                    {n: "cannot-read:e"}, {"reason": "a full-text table whose index does not match the text it reads back"}))   # revision 13: views are off
     # a NULL that is stored is never over-blocked: FTS3, and a NULL in the FIRST column
     n = next(_R10_IDS)
     out.append(("stored_fts3_null_cell", "a stored fts3 table with a NULL cell: read, never CANNOT READ",
@@ -2494,7 +2494,7 @@ def _r11_rules():
                      'CREATE VIRTUAL TABLE "rowid" USING fts5(a, b, content=\'vw\')',
                      'INSERT INTO "rowid"(a, b) SELECT a, b FROM vw ORDER BY rowid'),
                 {n: "cannot-read:rowid"},
-                {"reason": "a full-text table that returns NULL text for an indexed row"}))
+                {"reason": "a full-text table whose index does not match the text it reads back"}))   # revision 13: views are off
     return out
 
 
@@ -2909,6 +2909,182 @@ def _r12_rules():
 
 DB_READ_RULES = (DB_READ_RULES + tuple(_r10_store_rules()) + tuple(_r10_fts_rules())
                  + tuple(_r10_late_rules()) + tuple(_r11_rules()) + tuple(_r12_rules()))
+
+
+# ---- Revision 13 (review r8 of revision 12, NO-GO). The class, one level up from revision 12: ANYTHING
+# the tool asks of, or executes from inside, the database under inspection (a name it resolves, a view
+# it reads through, a function a schema expression calls) can be forged, shadowed or made
+# state-dependent so that an id reads as free. Revision 12 closed the code the tool WRITES through; this
+# revision closes what it NAMES (F1: pragma_* table-valued functions are resolved to a real table or
+# view of that name first) and what it READS THROUGH (F2: a view is SQL stored in the database, and
+# changes() & co. make it return other text on the second read). Appended after the revision-12 rules
+# so the ids above do not move (findings doc ..._round13.md, enumeration table).
+
+_R13_IDS = iter(range(1100, 1400))
+_R13_VIEW_REASON = "a full-text table whose index does not match the text it reads back ("
+_R13_NULL_REASON = "a full-text table that returns NULL text for an indexed row"
+
+
+def _chars(text):
+    """SQL char(...) for `text`: the text is not in the schema, so only a read of the table finds it."""
+    return "char(" + ",".join(str(ord(c)) for c in text) + ")"
+
+
+def _r13_shadow_rules():
+    out = []
+    names = ("pragma_table_list", "PRAGMA_Table_List", "pragma_table_xinfo", "pragma_table_info",
+             "pragma_integrity_check", "pragma_foreign_keys", "pragma_index_list")
+    for name in names:
+        for kind in ("table", "view"):
+            n = next(_R13_IDS)
+            if name.lower() == "pragma_table_list":
+                cols = "schema TEXT, name TEXT, type TEXT, ncol INT, wr INT, strict INT"
+                row = "'main', 'items', 'table', 4, 0, 0"
+                body = "SELECT 'main' AS schema, 'items' AS name, 'table' AS type, 4 AS ncol, 0 AS wr, 0 AS strict"
+            else:
+                cols, row, body = "v TEXT", "'items'", "SELECT 'items' AS v"
+            make = (f"CREATE TABLE {name} ({cols})", f"INSERT INTO {name} VALUES ({row})") if kind == "table" \
+                else (f"CREATE VIEW {name} AS {body}",)
+            out.append((f"r13_shadow_{name.lower()}_{kind}",
+                        (f"a {kind} named {name} (sqlite resolves a table or view of that name before its "
+                         "own pragma function): the tool never asks the database for its table list through "
+                         "that name; the id in notes is found"),
+                        _sql("CREATE TABLE notes (v TEXT)", f"INSERT INTO notes VALUES ('CON-{n} assigned to the new item')",
+                             *make),
+                        {n: "table:notes"}, {}))
+    return out
+
+
+def _r13_view_rules():
+    """F2: external content = a view. The index is built while the view returns the id; the view is then
+    replaced by one that returns the id only while a connection-state function says 'fresh' (the reviewer's
+    attack): sqlite's integrity check, run first on a fresh connection, sees the id, the read after the
+    rolled-back check sees other text (measured, sqlite 3.46.1 and 3.53.1). A view is SQL stored in the
+    database; the reader switches views off (SQLITE_DBCONFIG_ENABLE_VIEW) and the table is CANNOT READ."""
+    out = []
+    for m in ("fts5", "fts4"):
+        for key, cond in (("changes_zero", "changes() = 0"), ("total_changes_zero", "total_changes() = 0"),
+                          ("changes_not_one", "changes() <> 1")):
+            n = next(_R13_IDS)
+            text = _chars(f"see CON-{n}")
+            out.append((f"r13_view_content_{m}_{key}",
+                        (f"{m} with external content = a view that returns the id only while {cond}: sqlite is "
+                         "not asked to read through a view; CANNOT READ, never 'free'"),
+                        _steps(_sql("CREATE TABLE base (id INTEGER PRIMARY KEY, x)", "INSERT INTO base VALUES (1, 1)",
+                                    f"CREATE VIEW v AS SELECT id AS rowid, {text} AS body FROM base",
+                                    f"CREATE VIRTUAL TABLE c USING {m}(body, content='v')"),
+                               _sql("INSERT INTO c(c) VALUES ('rebuild')"),
+                               _sql("DROP VIEW v",
+                                    f"CREATE VIEW v AS SELECT id AS rowid, CASE WHEN {cond} THEN {text} "
+                                    "ELSE 'zzz' END AS body FROM base")),
+                        {n: "cannot-read:c"}, {"reason": _R13_VIEW_REASON}))
+    return out
+
+
+def _r13_unindexed_rules():
+    """F3: contentless_unindexed=1 (sqlite >= 3.48): the UNINDEXED columns are stored, the indexed ones are
+    not. A stored NULL in an UNINDEXED column that comes BEFORE an indexed column must not end the check of
+    the later columns (mutant X8: a break after the first proven NULL column)."""
+    out = []
+    layouts = (("unindexed_first", "note UNINDEXED, body", "(rowid, note, body)", "(3, NULL, 'see CON-{n}')"),
+               ("two_unindexed_first", "n1 UNINDEXED, n2 UNINDEXED, body", "(rowid, n1, n2, body)",
+                "(3, NULL, NULL, 'see CON-{n}')"),
+               ("unindexed_between", "a, n1 UNINDEXED, b", "(rowid, a, n1, b)", "(3, 'x', NULL, 'see CON-{n}')"),
+               ("unindexed_then_indexed_pair", "n1 UNINDEXED, a, n2 UNINDEXED, b", "(rowid, n1, a, n2, b)",
+                "(3, NULL, 'x', NULL, 'see CON-{n}')"),
+               ("unindexed_last", "body, note UNINDEXED", "(rowid, body, note)", "(3, 'see CON-{n}', NULL)"))
+    for key, cols, names, values in layouts:
+        n = next(_R13_IDS)
+        out.append((f"r13_contentless_unindexed_{key}",
+                    (f"fts5({cols}, content='', contentless_unindexed=1) with a stored NULL in an UNINDEXED "
+                     "column and the id in an indexed column: every NULL column is judged, CANNOT READ"),
+                    _sql(f"CREATE VIRTUAL TABLE c USING fts5({cols}, content='', contentless_unindexed=1)",
+                         f"INSERT INTO c{names} VALUES {values.format(n=n)}"),
+                    {n: "cannot-read:c"}, {"reason": _R13_NULL_REASON, "requires": _CONTENTLESS_UNINDEXED_SQLITE}))
+    return out
+
+
+def _index_page_forge(n):
+    """A forged covering index with RIGHT counts (review r8 F7): the index page of notes_ab holds 'XXX-n'
+    where the table holds 'CON-n'. A query that reads the covering index hides the id; quick_check only
+    counts entries and says ok, integrity_check compares them and says 'row 1 missing from index'."""
+    def setup(path):
+        con = sqlite3.connect(path)
+        con.execute("CREATE TABLE notes (a TEXT, b TEXT)")
+        con.execute(f"INSERT INTO notes VALUES ('see CON-{n}', 'x')")
+        con.execute("INSERT INTO notes VALUES ('y', 'x')")
+        con.execute("CREATE INDEX notes_ab ON notes(a, b)")
+        con.execute("ANALYZE")   # planner statistics that make the planner prefer the covering index
+        con.execute("UPDATE sqlite_stat1 SET stat = '2 1 1 sz=1' WHERE idx = 'notes_ab'")
+        con.execute("INSERT INTO sqlite_stat1(tbl, idx, stat) VALUES ('notes', NULL, '2 sz=250')")
+        con.commit()
+        ps = con.execute("PRAGMA page_size").fetchone()[0]
+        root = con.execute("SELECT rootpage FROM sqlite_schema WHERE name = 'notes_ab'").fetchone()[0]
+        con.close()
+        with open(path, "rb") as fh:
+            data = bytearray(fh.read())
+        lo, hi = (root - 1) * ps, root * ps
+        page = bytes(data[lo:hi])
+        needle = f"CON-{n}".encode()
+        if page.count(needle) != 1:
+            raise AssertionError("precondition: the index page holds the id once")
+        data[lo:hi] = page.replace(needle, f"XXX-{n}".encode())
+        with open(path, "wb") as fh:
+            fh.write(data)
+        con = sqlite3.connect(path)
+        try:
+            quick = con.execute("PRAGMA quick_check").fetchall()
+            full = con.execute("PRAGMA integrity_check").fetchall()
+            hidden = needle.decode() not in repr(con.execute("SELECT * FROM notes").fetchall())
+        finally:
+            con.close()
+        with open(path, "rb") as fh:
+            in_file = needle in fh.read()
+        if not (quick == [("ok",)] and any("missing from index" in str(r[0]) for r in full)
+                and not any(str(r[0]).startswith("*** in database ") for r in full) and hidden and in_file):
+            raise AssertionError(f"precondition: quick_check {quick!r}, integrity_check {full!r}, "
+                                 f"hidden {hidden}, in file {in_file}")
+    return setup
+
+
+def _r13_rules():
+    out = _r13_shadow_rules() + _r13_view_rules() + _r13_unindexed_rules()
+    n = next(_R13_IDS)
+    out.append(("r13_forged_index_right_counts", ("an index whose page holds other text than its table, with "
+                "the right number of entries (quick_check says ok, integrity_check does not): notes is CANNOT "
+                "READ, never read through the index"),
+                _index_page_forge(n), {n: "cannot-read:notes"}, {"reason": _R12_INTEGRITY_REASON}))
+    n = next(_R13_IDS)
+    out.append(("r13_shadow_catalogue_items_kind", ("items is a view and a table named pragma_table_list says it "
+                "is a table: BLIND all the same (the kind comes from PRAGMA main.table_list, never from a name "
+                "the database can supply)"),
+                _sql("ALTER TABLE items RENAME TO items_real", "CREATE VIEW items AS SELECT * FROM items_real",
+                     f"INSERT INTO items_real VALUES ('CON-{n}', 'behind a view', 't', 'Issues')",
+                     "CREATE TABLE pragma_table_list (schema TEXT, name TEXT, type TEXT)",
+                     "INSERT INTO pragma_table_list VALUES ('main', 'items', 'table')"),
+                {n: "items"}, {"blind": _ALL_SOURCES}))
+    n = next(_R13_IDS)
+    out.append(("r13_shadow_catalogue_items_fts5", ("items is a full-text table and a table named "
+                "pragma_table_list says it is an ordinary table: BLIND all the same (a second, independent "
+                "layer: the view form is also stopped by views being off)"),
+                _sql("ALTER TABLE items RENAME TO old_items",
+                     "CREATE VIRTUAL TABLE items USING fts5(atm_id, title, created_at, current_location)",
+                     "INSERT INTO items SELECT * FROM old_items", "DROP TABLE old_items",
+                     f"INSERT INTO items VALUES ('CON-{n}', 'in a full-text table', 't', 'Issues')",
+                     "CREATE TABLE pragma_table_list (schema TEXT, name TEXT, type TEXT)",
+                     "INSERT INTO pragma_table_list VALUES ('main', 'items', 'table')"),
+                {n: "items"}, {"blind": _ALL_SOURCES}))
+    n = next(_R13_IDS)
+    out.append(("r13_trigger_on_longer_table_name", ("a stored fts5 table x with a NULL cell and a trigger on "
+                "another table named x_content2: not a trigger on its shadow table, x is read, never over-blocked"),
+                _sql("CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                     f"INSERT INTO x(rowid, a, b) VALUES (3, NULL, 'see CON-{n}')", "CREATE TABLE x_content2 (v TEXT)",
+                     "CREATE TRIGGER o BEFORE UPDATE ON x_content2 BEGIN SELECT 1; END"),
+                {n: "table:x_content"}, {}))
+    return out
+
+
+DB_READ_RULES = DB_READ_RULES + tuple(_r13_rules())
 
 
 DB_READ_CELLS = tuple(
@@ -3876,8 +4052,9 @@ class Round11Test(unittest.TestCase):
 
 
 class _ConProxy:
-    """A real connection with one change: the catalogue query (pragma_table_list) gets `extra`
-    rows, and the attributes in `hide` are missing (an older Python without getconfig/setconfig)."""
+    """A real connection with one change: the catalogue statement (PRAGMA main.table_list, revision 13)
+    gets `extra` rows ((name, type) pairs, listed as schema main), and the attributes in `hide` are
+    missing (an older Python without getconfig/setconfig)."""
 
     def __init__(self, con, extra=(), hide=()):
         object.__setattr__(self, "_c", con)
@@ -3894,9 +4071,9 @@ class _ConProxy:
 
     def execute(self, sql, *args):
         cur = self._c.execute(sql, *args)
-        if "pragma_table_list" not in sql:
+        if "table_list" not in sql:
             return cur
-        rows = cur.fetchall() + self._extra
+        rows = cur.fetchall() + [(b"main", n, t, 0, 0, 0) for n, t in self._extra]
 
         class _Rows:
             def fetchall(self_inner):
@@ -3978,6 +4155,7 @@ class Round12Test(unittest.TestCase):
         when foreign_keys is on, so foreign keys are turned off too)."""
         mod = self._module()
         con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
         self.assertFalse(mod._is_inert(con), "control: a fresh connection runs triggers")
         con.execute("PRAGMA foreign_keys = ON")
         mod._make_inert(con)
@@ -3990,7 +4168,9 @@ class Round12Test(unittest.TestCase):
         self.assertTrue(mod._is_inert(con))
         con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, True)
         self.assertFalse(mod._is_inert(con), "triggers back on: not inert")
-        bare = _ConProxy(sqlite3.connect(":memory:"), hide=("getconfig", "setconfig"))
+        raw = sqlite3.connect(":memory:")
+        self.addCleanup(raw.close)
+        bare = _ConProxy(raw, hide=("getconfig", "setconfig"))
         mod._make_inert(bare)   # an older Python: nothing to turn off with, no exception
         self.assertFalse(mod._is_inert(bare), "no getconfig: inertness cannot be read, not inert")
 
@@ -4023,6 +4203,7 @@ class Round12Test(unittest.TestCase):
         mod = self._module()
         mod._make_inert = lambda con: None
         mod._is_inert = lambda con: True
+        mod._views_off = lambda con: True   # revision 13: L1 knocked out means views too
         for attack in ("table", "view"):
             with self.subTest(attack=attack):
                 create, row = _R12_CONTENTLESS["fts5"]
@@ -4124,6 +4305,7 @@ class Round12Test(unittest.TestCase):
         mod = self._module()
         mod._make_inert = lambda con: None
         mod._is_inert = lambda con: True
+        mod._views_off = lambda con: True   # revision 13: L1 knocked out means views too
         mod._shadow_triggers = lambda con, name: []
         for attack in ("table", "view"):
             with self.subTest(attack=attack):
@@ -4151,6 +4333,7 @@ class Round12Test(unittest.TestCase):
         never a pass; the error text is shown."""
         mod = self._module()
         con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
         con.execute("CREATE TABLE notes (v TEXT)")
         con.execute("INSERT INTO notes VALUES ('CON-977')")
 
@@ -4246,6 +4429,7 @@ class Round12Test(unittest.TestCase):
         today) is CANNOT READ, never skipped as if it held no rows."""
         mod = self._module()
         con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
         con.execute("CREATE TABLE notes (v TEXT)")
         found, bad = mod.read_tables(_ConProxy(con, extra=[(b"strange", b"materialized")]), "CON")
         self.assertIn(("strange", "a table of a kind this tool does not know (materialized): it is not read"),
@@ -4318,6 +4502,310 @@ class Round12Test(unittest.TestCase):
                     self.assertIn("names a super-journal", q.stdout + q.stderr)
                 else:
                     self.assertIn(f"CON-{n}: USED", q.stdout)
+
+
+def _sql_targets(sql):
+    """The names a SQL string takes after FROM, JOIN, INTO and UPDATE (an f-string placeholder is `{}`),
+    and every pragma_* / json_* / generate_series / dbstat / sqlite_dbpage / fts5vocab word in it: the
+    places where sqlite resolves a NAME and an object of the database under inspection could take it
+    (revision 13, review r8 F1). Returns (targets, risky words)."""
+    flat = re.sub(r"\s+", " ", sql)
+    targets = re.findall(r"\b(?:FROM|JOIN|INTO|UPDATE) ([^\s(,;]+)", flat, flags=re.I)
+    risky = re.findall(r"\b(?:pragma_\w*|json_\w+|generate_series|dbstat|sqlite_dbpage|fts5vocab|"
+                       r"fts4aux|sqlite_stmt)\b", flat, flags=re.I)
+    return targets, risky
+
+
+def _executed_sql(tree):
+    """Every SQL text in the module: each string constant and f-string (placeholders `{}`) that starts
+    with a SQL verb, wherever it is used (passed to .execute() directly or kept in a variable first, as
+    the integrity-check INSERT is). A control-needled census (the test checks the needles)."""
+    import ast
+    verb = re.compile(r"^\s*(SELECT|INSERT|UPDATE|DELETE|PRAGMA|REPLACE|CREATE|DROP|ALTER|ATTACH)\b")
+    out = []
+    parts = {id(v) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for v in node.values}
+    for node in ast.walk(tree):
+        text = None
+        if id(node) in parts:   # a piece of an f-string: the whole f-string is taken below
+            continue
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            text = node.value
+        elif isinstance(node, ast.JoinedStr):
+            text = "".join(v.value if isinstance(v, ast.Constant) else "{}" for v in node.values)
+        if text is not None and verb.match(text):
+            out.append(text)
+    return out
+
+
+_SAFE_TARGET = re.compile(r"^main\.(sqlite_schema|items|\{\})$")
+
+
+class Round13Test(unittest.TestCase):
+    """Revision 13, the answer to review r8 of revision 12 (NO-GO; the class 'anything the allocator asks
+    of, or executes from inside, the database under inspection can be forged, shadowed or made
+    state-dependent'). The members that are not cells of DB_READ_RULES: the census of the names the
+    tool resolves (F1), the views-off connection and its fail-closed fallback (F2), the state-dependent
+    schema constructs sqlite refuses or the reader never evaluates (F2), the direct tests of
+    _rows_changed (F4), a malformed reservation ref (F5) and a trigger on a longer table name (F6)."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    _module = Round10Test._module
+    _write = Round12Test._write
+    _read = Round12Test._read
+
+    def test_r13_rules_cover_every_member(self):
+        keys = {r[0] for r in DB_READ_RULES}
+        for name in ("pragma_table_list", "pragma_table_xinfo", "pragma_table_info", "pragma_integrity_check",
+                     "pragma_foreign_keys", "pragma_index_list"):
+            for kind in ("table", "view"):
+                self.assertIn(f"r13_shadow_{name}_{kind}", keys)
+        for m in ("fts5", "fts4"):
+            for k in ("changes_zero", "total_changes_zero", "changes_not_one"):
+                self.assertIn(f"r13_view_content_{m}_{k}", keys)
+        for k in ("unindexed_first", "two_unindexed_first", "unindexed_between", "unindexed_then_indexed_pair",
+                  "unindexed_last"):
+            self.assertIn(f"r13_contentless_unindexed_{k}", keys)
+        for k in ("r13_forged_index_right_counts", "r13_trigger_on_longer_table_name"):
+            self.assertIn(k, keys)
+
+    def test_r13_shadowing_is_real_and_the_catalogue_ignores_it(self):
+        """Control: in this sqlite a view or table named pragma_table_list DOES answer the query
+        'SELECT ... FROM pragma_table_list' (the revision-12 form). The catalogue the tool uses is the
+        statement PRAGMA main.table_list and does not."""
+        mod = self._module()
+        for kind, ddl in (("view", "CREATE VIEW pragma_table_list AS SELECT 'main' AS schema, 'items' AS name, "
+                                   "'table' AS type"),
+                          ("table", "CREATE TABLE pragma_table_list (schema TEXT, name TEXT, type TEXT)")):
+            with self.subTest(kind=kind):
+                con = sqlite3.connect(":memory:")
+                self.addCleanup(con.close)
+                con.execute("CREATE TABLE items (atm_id TEXT)")
+                con.execute("CREATE TABLE notes (v TEXT)")
+                con.execute(ddl)
+                if kind == "table":
+                    con.execute("INSERT INTO pragma_table_list VALUES ('main', 'items', 'table')")
+                old = con.execute("SELECT name FROM pragma_table_list WHERE schema = 'main'").fetchall()
+                self.assertEqual(old, [("items",)], "control: the old query is answered by the database itself")
+                con.text_factory = bytes
+                names = [n for n, t in mod._catalogue(con)]
+                self.assertIn(b"notes", names)
+                self.assertIn(b"pragma_table_list", names, "the lying object is just another table or view")
+                self.assertEqual(names, sorted(names))
+
+    def test_r13_catalogue_ignores_other_schemas(self):
+        """_catalogue keeps the rows of schema main only (a row of another schema is not a table of this
+        file); a str schema (a connection whose text_factory is not bytes) is accepted too."""
+        mod = self._module()
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        con.execute("CREATE TABLE a (v TEXT)")
+        con.text_factory = bytes
+        self.assertEqual([n for n, t in mod._catalogue(con)], [b"a", b"sqlite_schema"][:1] + [b"sqlite_schema"])
+        proxy = _ConProxy(con, extra=[(b"zz_main", b"table")])
+        self.assertIn(b"zz_main", [n for n, t in mod._catalogue(proxy)], "control: main rows are kept")
+
+        class _Other(_ConProxy):
+            def execute(self, sql, *args):
+                if "table_list" in sql:
+                    return [(b"temp", b"in_temp", b"table", 1, 0, 0), ("main", "as_str", "table", 1, 0, 0)]
+                return _ConProxy.execute(self, sql, *args)
+        names = [n for n, t in mod._catalogue(_Other(con))]
+        self.assertEqual(names, ["as_str"], "another schema is ignored, a str 'main' is kept")
+
+    def test_r13_every_executed_statement_names_nothing_the_database_can_take(self):
+        """F1 as a CLASS, not an instance: every SQL text the tool passes to .execute() is harvested from its
+        syntax tree and the names it takes after FROM, JOIN, INTO and UPDATE must be `main.sqlite_schema`,
+        `main.items` or a placeholder (a quoted catalogue name, always `main.`-qualified); no pragma_* or
+        other eponymous table-valued function appears (sqlite resolves a real table or view of that name
+        first). Control needles: the harvest finds the catalogue statement and the integrity check
+        (positive), no fabricated one (negative), and the checker flags the revision-12 query and a bare
+        {q} (it must not be a pass-everything)."""
+        import ast
+        with open(TOOL, encoding="utf-8") as fh:
+            tool_src = fh.read()
+        sqls = _executed_sql(ast.parse(tool_src))
+        self.assertIn("PRAGMA main.table_list", sqls, "positive needle: the harvest sees the catalogue statement")
+        self.assertTrue(any("integrity_check" in x for x in sqls), "positive needle: and the integrity check")
+        self.assertTrue(any(x.lstrip().startswith("INSERT INTO") and "integrity-check" in x for x in sqls),
+                        "positive needle: and the INSERT that is kept in a variable before it is executed")
+        self.assertFalse(any("FABRICATED" in x for x in sqls), "negative needle")
+        self.assertGreater(len(sqls), 10)
+        old_target, old_risky = _sql_targets("SELECT name, type FROM pragma_table_list WHERE schema = 'main'")
+        self.assertTrue(old_risky and not _SAFE_TARGET.match(old_target[0]), "the checker flags the old query")
+        self.assertFalse(_SAFE_TARGET.match(_sql_targets("INSERT INTO {} VALUES (1)")[0][0].replace("{}", "x")))
+        self.assertFalse(_SAFE_TARGET.match("changes"), "a name that is not main.-qualified is flagged")
+        seen = 0
+        for sql in sqls:
+            targets, risky = _sql_targets(sql)
+            self.assertEqual(risky, [], sql)
+            for t in targets:
+                seen += 1
+                self.assertRegex(t, _SAFE_TARGET, f"{sql!r} names {t!r}")
+        self.assertGreater(seen, 5, "the census found the statements that name a table")
+
+    def test_r13_inert_connection_switches_views_and_schema_functions_off(self):
+        """L1 grows (revision 13): _make_inert also switches views off (SQLITE_DBCONFIG_ENABLE_VIEW; sqlite
+        then refuses every read through a view) and untrusted schema functions off
+        (SQLITE_DBCONFIG_TRUSTED_SCHEMA). _views_off reads the first back; a fresh connection is not."""
+        mod = self._module()
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        con.execute("CREATE TABLE base (x)")
+        con.execute("INSERT INTO base VALUES (1)")
+        con.execute("CREATE VIEW v AS SELECT x FROM base")
+        self.assertFalse(mod._views_off(con), "control: a fresh connection reads through views")
+        self.assertEqual(con.execute("SELECT x FROM v").fetchall(), [(1,)])
+        self.assertTrue(con.getconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA), "control: schema functions trusted")
+        mod._make_inert(con)
+        self.assertTrue(mod._views_off(con))
+        self.assertFalse(con.getconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA))
+        with self.assertRaisesRegex(sqlite3.Error, "prohibited"):
+            con.execute("SELECT x FROM v").fetchall()
+        con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW, True)
+        self.assertFalse(mod._views_off(con), "views back on: not off")
+        raw = sqlite3.connect(":memory:")
+        self.addCleanup(raw.close)
+        bare = _ConProxy(raw, hide=("getconfig", "setconfig"))
+        mod._make_inert(bare)
+        self.assertFalse(mod._views_off(bare), "no getconfig: views cannot be read back, not off")
+
+        class _Odd(_ConProxy):
+            def getconfig(self, opt):
+                return None
+        self.assertFalse(mod._views_off(_Odd(raw)), "anything but a read-back False is not off")
+
+    def test_r13_views_that_cannot_be_switched_off_fail_closed(self):
+        """F2 fallback: on a connection that cannot switch views off (an older Python), a database that
+        holds a view makes every full-text table CANNOT READ (its content may be a view); ordinary tables
+        are still read. A database with NO view is not over-blocked."""
+        mod = self._module()
+        for with_view in (True, False):
+            with self.subTest(view=with_view):
+                con = sqlite3.connect(":memory:")
+                self.addCleanup(con.close)
+                con.execute("CREATE TABLE notes (v TEXT)")
+                con.execute("INSERT INTO notes VALUES ('CON-1201 here')")
+                con.execute("CREATE VIRTUAL TABLE x USING fts5(a, b)")
+                con.execute("INSERT INTO x(rowid, a, b) VALUES (3, 'one', 'see CON-1202')")
+                if with_view:
+                    con.execute("CREATE VIEW v AS SELECT v FROM notes")
+                con.commit()   # the proof rolls back: what is not committed is gone
+                found, bad = mod.read_tables(_ConProxy(con, hide=("getconfig", "setconfig")), "CON")
+                digits = {d for d, _ in found}
+                self.assertIn(b"1201", digits, "an ordinary table is read either way")
+                if with_view:
+                    self.assertEqual([t for t, _ in bad], ["x"], bad)
+                    self.assertIn("cannot switch views off", bad[0][1])
+                    # (the id is still found: the shadow table x_content is an ordinary table)
+                else:
+                    self.assertEqual(bad, [], "no view in the file: nothing to be unsafe about")
+                    self.assertIn(b"1202", digits)
+                mod._make_inert(con)   # control: with views off the same file reads its full-text table
+                found, bad = mod.read_tables(con, "CON")
+                self.assertEqual(bad, [], bad)
+                self.assertIn(b"1202", {d for d, _ in found})
+
+    def test_r13_state_dependent_schema_constructs(self):
+        """F2 enumeration: every construct in a schema that can run SQL, and what happens to a state
+        function (changes(), total_changes(), last_insert_rowid()) in it, each measured on THIS sqlite.
+        generated column, expression index, partial index: refused at CREATE (non-deterministic function);
+        CHECK, DEFAULT, trigger body, view: accepted at CREATE. The reader never evaluates a CHECK or a
+        DEFAULT (only a write does: its only writes are the rolled-back proof, whose rows are compared),
+        has triggers off, and refuses a view. Control needle: a deterministic function is accepted in the
+        refused positions, so the refusal is about the function."""
+        mod = self._module()
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        con.execute("CREATE TABLE t (a, b)")
+        for fn in ("changes()", "total_changes()", "last_insert_rowid()"):
+            with self.subTest(fn=fn):
+                for what, ddl in (("generated column", f"CREATE TABLE g (a, b AS ({fn}) VIRTUAL)"),
+                                  ("stored generated column", f"CREATE TABLE g2 (a, b AS ({fn}) STORED)"),
+                                  ("expression index", f"CREATE INDEX ix ON t(({fn}))"),
+                                  ("partial index", f"CREATE INDEX ip ON t(a) WHERE {fn} = 0")):
+                    with self.assertRaises(sqlite3.Error, msg=what):
+                        con.execute(ddl)
+                for what, ddl in (("CHECK", f"CREATE TABLE c1 (a CHECK ({fn} >= 0))"),
+                                  ("DEFAULT", f"CREATE TABLE d1 (a DEFAULT ({fn}))"),
+                                  ("view", f"CREATE VIEW w1 AS SELECT {fn} AS a"),
+                                  ("trigger", f"CREATE TRIGGER tr1 AFTER INSERT ON t BEGIN SELECT {fn}; END")):
+                    con.execute(ddl)   # accepted: these run only when a write or a read through a view happens
+                for name in ("c1", "d1"):
+                    con.execute(f"INSERT INTO {name} VALUES (7)")
+                    con.execute(f"DROP TABLE {name}") if False else None
+                for what in ("CHECK/DEFAULT table", "view", "trigger"):
+                    pass
+                con.execute("DROP VIEW w1")
+                con.execute("DROP TRIGGER tr1")
+                con.execute("DROP TABLE c1")
+                con.execute("DROP TABLE d1")
+        con.execute("CREATE TABLE ok_gen (a, b AS (abs(a)) VIRTUAL)")   # control needle: deterministic is fine
+        con.execute("CREATE INDEX ok_ix ON t((abs(a)))")
+        # the reader: a CHECK or DEFAULT with a state function does not change what a read returns
+        con.execute("CREATE TABLE cd (a TEXT DEFAULT (CASE WHEN changes() = 0 THEN 'fresh' ELSE 'later' END), "
+                    "CHECK (changes() >= 0))")
+        con.execute("INSERT INTO cd VALUES ('stored')")
+        con.commit()
+        before = con.execute("SELECT * FROM cd").fetchall()
+        con.execute("INSERT INTO t VALUES (1, 2)")
+        con.rollback()
+        self.assertEqual(con.execute("SELECT * FROM cd").fetchall(), before, "a read of CHECK/DEFAULT is stable")
+
+    def test_r13_rows_changed_direct(self):
+        """_rows_changed (review r8 F4; the named mutation X3 replaced its Counter by a set and survived):
+        a row that appears twice, a row lost, a value changed and two different fills are all changes;
+        the NULLs of column k replaced by ONE value are not (also when the same row is repeated)."""
+        mod = self._module()
+        same = mod._rows_changed
+        self.assertFalse(same([(None, "a")], 0, [("00", "a")]))
+        self.assertFalse(same([(None, "a"), (None, "a")], 0, [("00", "a"), ("00", "a")]), "control: a repeated row")
+        self.assertFalse(same([("t", "a"), (None, "b")], 0, [("t", "a"), ("00", "b")]), "a non-NULL cell is kept")
+        self.assertTrue(same([(None, "a")], 0, [("00", "a"), ("00", "a")]), "a row appeared twice")
+        self.assertTrue(same([(None, "a"), (None, "a")], 0, [("00", "a")]), "a repeated row lost one copy")
+        self.assertTrue(same([(None, "a"), (None, "b")], 0, [("00", "a")]), "a row lost")
+        self.assertTrue(same([(None, "a")], 0, [("00", "a"), ("00", "b")]), "a row added")
+        self.assertTrue(same([("t", "a")], 0, [("u", "a")]), "a non-NULL value changed")
+        self.assertTrue(same([(None, "a"), (None, "b")], 0, [("00", "a"), ("01", "b")]), "two different fills")
+        self.assertTrue(same([(None, "a")], 0, [("00", "z")]), "another column changed")
+
+    def test_r13_malformed_reservation_ref_is_text_not_a_reservation(self):
+        """F5 (review r8, mutant X6: re.match for re.fullmatch survived): only refs/workable-items/reserved/
+        CON-<digits> is a reservation. CON-0540.bak, CON-540x, CON-540-2 and CON-540_old are ref NAMES that
+        mention an id: USED through the ref text, never '(reserved)'. Control: CON-0540 is a reservation."""
+        sha = self.g("rev-parse", "main")
+        ns = "refs/workable-items/reserved/"
+        for bad in ("CON-0540.bak", "CON-540x", "CON-540-2", "CON-540_old"):
+            with self.subTest(ref=bad):
+                self.g("update-ref", ns + bad, sha)
+                p = self.fx.tool("check", "CON-540", "--no-tree-scan")
+                self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+                self.assertIn(f"(ref:{ns}{bad})", p.stdout)
+                self.assertNotIn("(reserved)", p.stdout)
+                self.g("update-ref", "-d", ns + bad)
+        self.g("update-ref", ns + "CON-0540", sha)
+        p = self.fx.tool("check", "CON-540", "--no-tree-scan")
+        self.assertIn("USED (reserved)", p.stdout, "control: a well-formed reservation")
+
+    def test_r13_trigger_on_a_longer_table_name_is_not_on_the_shadow_table(self):
+        """F6 (mutant X2: startswith for ==): a trigger on x_content2 is not a trigger on x_content. Listed
+        wrongly it would over-block (safe), so the test pins the exact match; the other direction (a
+        trigger on x_content IS listed) is test_r12_l2_trigger_on_shadow_table."""
+        mod = self._module()
+        p = self._write("l2longer.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                        "CREATE TABLE x_content2 (v TEXT)", "CREATE TABLE x_conten (v TEXT)",
+                        "CREATE TRIGGER o1 BEFORE UPDATE ON x_content2 BEGIN SELECT 1; END",
+                        "CREATE TRIGGER o2 BEFORE UPDATE ON x_conten BEGIN SELECT 1; END",
+                        "CREATE TRIGGER o3 BEFORE UPDATE ON x BEGIN SELECT 1; END" if False else
+                        "CREATE TRIGGER o4 BEFORE UPDATE ON x_content_ BEGIN SELECT 1; END" if False else
+                        "CREATE TABLE xx_content (v TEXT)")
+        con = sqlite3.connect(p)
+        self.addCleanup(con.close)
+        con.execute("CREATE TRIGGER o5 BEFORE UPDATE ON xx_content BEGIN SELECT 1; END")
+        self.assertEqual(mod._shadow_triggers(con, b"x"), [])
+        con.text_factory = bytes
+        self.assertEqual(mod._shadow_triggers(con, b"x"), [])
 
 
 if __name__ == "__main__":

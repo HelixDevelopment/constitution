@@ -14,7 +14,9 @@
 # revision 9; RE1-RE3/RE7 ported), R10-* / R10-decoder-* / *-PORTED (revision 10, the
 # structural replacement of the database read), RW1/RW9 (review of revision 10, verbatim; RW2
 # equivalent, not run) and R11-* / *-PORTED11 (revision 11), RR2/RR3/RR4/RR13/RR16/RR30/RR46/
-# RR47 (review of revision 11, verbatim) and R12-* (revision 12). A test name may be a
+# RR47 (review of revision 11, verbatim), R12-* (revision 12), X2/X3/X6/X8/X12 (review r8 of
+# revision 12, verbatim) and R13-* (revision 13). X8 is killed only on sqlite 3.48 or later (its
+# layouts need contentless_unindexed): run this script with a 3.53 python3 first on PATH. A test name may be a
 # substring (unittest -k): it selects every generated cell whose name contains it.
 # For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
 # must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require

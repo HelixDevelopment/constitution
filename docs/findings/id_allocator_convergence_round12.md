@@ -100,7 +100,7 @@ re-run once their script names were fixed: `logs/typeprobe_rerun.log`,
   (`no such collation sequence`) (quickprobe, fnprobe, fnshapes). `PRAGMA quick_check` raises for
   three of these five shapes too, so it is no alternative. A STORED generated column and a column
   (not index) collation that sqlite lacks pass the check and are read (classprobe4 S3, quickprobe).
-- **Functions with side effects are not reachable**: `load_extension()` is `not authorized` and the
+- **Functions with side effects, and functions whose OUTPUT depends on connection state, are the class** (review r8 F2: `changes()` and `total_changes()` in the body of a view that is the content of a full-text table; revision 13 switches views off on the read connection). Side effects: `load_extension()` is `not authorized` and the
   two-argument `fts3_tokenizer()` is disabled on both builds (classprobe P11); no function is
   registered on the tool's connection.
 - **A virtual table whose module is missing** does not make the whole-file check raise: the
@@ -194,11 +194,11 @@ a table CANNOT READ or the copy BLIND; tested), LIMIT (documented, the id is NOT
 | Pragmas that execute | the tool runs `integrity_check` (whole file, and per table with the name always quoted: numprobe), `table_list`, `table_xinfo`, `table_info`, `foreign_keys`; no pragma takes a value from the database except a quoted table name | CLOSED | `test_r12_integrity_error_is_cannot_read`, numeric-name pin in `_integrity` |
 | Planner statistics + forged covering index | hides a row from `SELECT *`; the per-table check sees it (Q1, R7) | FAIL-CLOSED: that table CANNOT READ; on items BLIND | `forged_covering_index_rowid`, `..._without_rowid`, `..._items` (x4) |
 | Root page pointed at another b-tree / an orphan b-tree | per-table check `ok`; only the whole-file check sees it (R3, icprobe2, partialprobe) | FAIL-CLOSED: copy BLIND | `forged_covering_index_shared_page`, `forged_table_root_shared`, `forged_table_root_orphan` (x4); `test_r12_btree_check` |
-| Catalogue kinds | `table`, `shadow`, `virtual`, `view` today (P9) | FAIL-CLOSED: an unknown kind is CANNOT READ | `test_r12_unknown_catalogue_kind_is_cannot_read` |
+| Catalogue kinds | `table`, `shadow`, `virtual`, `view` today (P9); the catalogue itself was read with `SELECT ... FROM pragma_table_list`, which the database can shadow (review r8 F1, closed in revision 13: the statement `PRAGMA main.table_list`) | FAIL-CLOSED: an unknown kind is CANNOT READ; the catalogue is no longer trusted from the database | `test_r12_unknown_catalogue_kind_is_cannot_read` |
 | items as a view, a virtual table, other letter case | a view's integrity check says `ok`; a name match without NOCASE finds nothing | FAIL-CLOSED: BLIND | `items_is_a_view`, `items_is_a_view_other_case`, `items_is_fts5` (x4) |
 | A view's computed output (the id exists only as output) | not stored in the file (viewcompute) | LIMIT: not read | guide `Limits` |
 | Journal and super-journal | revision 11 (super-journal BLIND before the snapshot is written) | FAIL-CLOSED; the checksum and length boundary now tested (N2, N5) | `test_r12_super_journal_*`, `test_r11_super_journal_*` |
-| `trusted_schema` (default 1) | an external FTS5 table over a view reads the same with it on or off (P14) | not changed: no function the schema could call has a side effect (P11) | (probe only) |
+| `trusted_schema` (default 1) | an external FTS5 table over a view reads the same with it on or off (P14) | revision 13: switched off as well (defence in depth; the view itself is refused) | `test_r13_inert_connection_switches_views_and_schema_functions_off` |
 | UTF-16 database | text read back as UTF-8 (classprobe4 S1) | CLOSED: read | `utf16_database` (x4) |
 
 ## Findings of review r7 and their fate
