@@ -8,7 +8,7 @@ run_int() { python3 -I -c 'import os, signal, sys; signal.signal(signal.SIGINT, 
 S="$(mktemp -d)" || exit 2; trap 'rm -rf -- "${S:?}"' EXIT
 for m in MA_nopsi_mem0 MA2_refuse_only_with_cpu MB_weekly_bypass MD_refusal_counts_skip ME_first_note_only MS1_commit_last_sig_wins; do
   mkdir -p "$S/$m"; cp -r "$TREE/scripts" "$TREE/tests" "$S/$m/"
-  python3 -I "$HERE/reviewer_mutants.py" "$m" "$S/$m/scripts/jev" || { echo "$m SETUP-ERROR"; continue; }
+  python3 -I "$HERE/reviewer_mutants.py.txt" "$m" "$S/$m/scripts/jev" || { echo "$m SETUP-ERROR"; continue; }
   while :; do l="$(cut -d' ' -f1 /proc/loadavg)"; awk -v l="$l" 'BEGIN{exit !(l<20)}' && break; sleep 10; done
   rc=0
   if [ "$m" = MS1_commit_last_sig_wins ]; then

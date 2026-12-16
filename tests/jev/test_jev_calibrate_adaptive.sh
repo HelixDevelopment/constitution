@@ -51,7 +51,7 @@ _MUT_F0=""
 _SHARD_CASES=(
   "A1 A5 A8 E2 E5 F6 H4 H2 M2 L3 S1 M1 S5 S5c W1g A10 O1g MG1c MV1 PF1u PF1n PF1p PF1b B5 C1 C2 C5 C6 RP2"
   "A2 A3 A9 E7 F5 H1 H3 U K S L1 L2 R1 X1 L3b L3bg RVC MG1a MG1b RG1 FG2 P1 PF1r PF1c B2 S3 B4 C3 FC1 PF1a MV2 MG1e R2"
-  "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FG1 PF1o B1 B3 C4 C7 N1 N6 N6b MT1 N8 N3 N9"
+  "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FF2 FG1 PF1o B1 B3 C4 C7 N1 N6 N6b MT1 N8 N3 N9"
 )
 [ -n "$_SHARD" ] || { if [ -n "$_CASES0$_MUTS0" ]; then _SHARD=all; else _SHARD=1; fi; }
 case "$_SHARD" in 1|2|3|all) ;; *) echo "FATAL: JEV_ADAPTIVE_SHARD must be 1, 2, 3 or all (got '$_SHARD')" >&2; exit 2 ;; esac
@@ -300,20 +300,27 @@ clk_base_ns() { echo $(( $(date +%s) * 1000000000 + 100000000 )); }   # a real w
 clk_run() { # clk_run <scripts dir> <base ns> <step ns> — one calibrator run (--sample 3) on the fake clock; rc in $RC
   printf '%s\n' "$2" > "$T/clk.base"; printf '%s\n' "$3" > "$T/clk.step"; : > "$T/clk.n"; : > "$T/clk.log"; : > "$T/calls.ok"
   rm -f -- "$ST" "$THR"; RC=0; env PATH="$T/clkshim:$PATH" bash "$1/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?; }
-ff_body() { # ff_body <scripts dir> <tag> <TERM|INT> <now> <rc> — FF1t/FF1i (round 6, F-F): a signal that arrives DURING the commit
+ff_body() { # ff_body <scripts dir> <tag> <TERM|INT> <now> <rc> [<second signal>] — FF1t/FF1i (round 6, F-F): a signal that arrives DURING the commit
   # renames is deferred until the commit is complete (the renames run with the signal ignored); the run then exits with the
   # signal's status and says so. An mv shim, at the rename of the config copy (after its backup was renamed, before the evidence
   # copy and the status), sends the signal to the calibrator AND to itself (proving the rename runs with the signal ignored).
-  local D="$1" g="$2" sig="$3" now="$4" want="$5" n
+  # FF2 (R5-F5): with a second signal, sent from inside the LAST rename (the status record), the run still exits with the FIRST
+  # signal's status. Both arrival orders and both repeats are pinned. NOT pinned: two signals that arrive during ONE rename,
+  # where bash runs the traps in signal-number order, not arrival order.
+  local D="$1" g="$2" sig="$3" now="$4" want="$5" sig2="${6:-}" n
   rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
   cal "$D" --sample 3; assert_rc 0 "$RC" "$g setup: a good run"
-  mkdir -p "$T/ffshim"; rm -f -- "$T/ff.sent"
-  { printf '#!/usr/bin/env bash\nT=%q\nSIG=%q\nREAL=%q\n' "$T" "$sig" "$(command -v mv)"; cat <<'FF'
+  mkdir -p "$T/ffshim"; rm -f -- "$T/ff.sent" "$T/ff.sent2"
+  { printf '#!/usr/bin/env bash\nT=%q\nSIG=%q\nSIG2=%q\nREAL=%q\n' "$T" "$sig" "$sig2" "$(command -v mv)"; cat <<'FF'
 last="${!#}"
 case "$last" in
   */home/.config/jev/jev-thresholds.json)
     if [ "${PPID:-0}" -gt 1 ] && tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null | grep -q 'jev-calibrate\.sh'; then
       kill -"$SIG" "$PPID"; kill -"$SIG" "$$"; echo sent >> "$T/ff.sent"
+    fi ;;
+  */jev-calibration-status.json)
+    if [ -n "$SIG2" ] && [ -s "$T/ff.sent" ] && [ "${PPID:-0}" -gt 1 ] && tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null | grep -q 'jev-calibrate\.sh'; then
+      kill -"$SIG2" "$PPID"; echo sent >> "$T/ff.sent2"
     fi ;;
 esac
 exec "$REAL" "$@"
@@ -322,6 +329,10 @@ FF
   RC=0; env JEV_NOW_EPOCH="$now" PATH="$T/ffshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
   assert_eq 1 "$(cat "$T/ff.sent" 2>/dev/null | grep -c . || true)" "$g control: the signal was sent once, from inside the rename of the config copy"
   assert_rc "$want" "$RC" "$g a SIG$sig during the commit: the run exits $want once the commit is complete"
+  if [ -n "$sig2" ]; then
+    assert_eq 1 "$(cat "$T/ff.sent2" 2>/dev/null | grep -c . || true)" "$g control: the second signal ($sig2) was sent once, from inside the rename of the status record"
+    assert_contains "$T/e" "the commit was completed first (exit $want)" "$g and the message names the first signal's status"
+  fi
   assert_eq "$now $now $now" "$(jq -r .calibrated_at "$THR" 2>/dev/null) $(jq -r .calibrated_at "$JEV_EVIDENCE_DIR/jev-thresholds.json" 2>/dev/null) $(jq -r .last_run_ts "$ST" 2>/dev/null)" "$g both thresholds copies and the status carry the new run (the commit was completed)"
   assert_not_contains "$T/e" "COMMIT INCOMPLETE" "$g no rename failed"
   assert_contains "$T/e" "the commit was completed first" "$g and the run says the signal waited for the commit"
@@ -1110,6 +1121,13 @@ R2RUN
   fi
   if begin FF1t; then ff_body "$D" FF1t TERM 1700000666 143; fi
   if begin FF1i; then ff_body "$D" FF1i INT 1700000667 130; fi
+  if begin FF2; then
+    local ff2 ff2a ff2b ff2rc ff2now=1700000670
+    for ff2 in INT:TERM:130 TERM:INT:143 INT:INT:130 TERM:TERM:143; do
+      IFS=: read -r ff2a ff2b ff2rc <<<"$ff2"; rm -f -- "$ST" "$THR"; ff2now=$((ff2now + 1))
+      ff_body "$D" "FF2/$ff2a-then-$ff2b" "$ff2a" "$ff2now" "$ff2rc" "$ff2b"
+    done
+  fi
   if begin FG1; then
     # FG1 (F-G) a TERM that arrives while a worker is still SETTING UP its call (paused, by an rm shim, at `rm -rf -- <run
     #     dir>/call/<idx>`, before it creates the call dir) never lets that worker call the labeller or write into a removed run
@@ -1832,6 +1850,13 @@ run_scheduler_cases "$SRC"
 
 # ---------------- paired mutations: each mutant MUST make ITS cases fail ----------------
 if [ "$_SKIP_MUT" != 1 ]; then
+  # R5-N1: a mutant is KILLED only by a BEHAVIOURAL failure. A mutated script that does not parse, and a case whose only
+  # failures are its own setup/control assertions, prove nothing about the mutated behaviour.
+  _behavioural_fails() { grep '^FAIL - ' "$1" 2>/dev/null | grep -vwE 'setup|control' | grep -vc 'MUTANT-SETUP' || true; }
+  printf '%s\n' 'FAIL - X setup: a good run (expected rc [0] got [2])' 'FAIL - X control: the needle' 'FAIL - X positive control: hit' 'ok 1 - fine' > "$T/bf.fx"
+  if [ "$(_behavioural_fails "$T/bf.fx")" = 0 ]; then ok "MT-SELF setup and control failures do not count as a kill"; else fail "MT-SELF setup/control failures are counted as a kill"; fi
+  printf '%s\n' 'FAIL - X the run exits 143 (expected rc [143] got [130])' >> "$T/bf.fx"
+  if [ "$(_behavioural_fails "$T/bf.fx")" = 1 ]; then ok "MT-SELF one behavioural failure among control failures counts once"; else fail "MT-SELF a behavioural failure is not counted"; fi
   mutant() { # mutant <name> <file> <old> <new> <calibrator|scheduler> <case ids> [nth occurrence]
     [ -z "$_MUTS0" ] || case " $_MUTS0 " in *" $1 "*) ;; *) return 0 ;; esac
     local d before_fail="$FAIL" before_pass="$PASS" killed id ord="" by="" sh=""
@@ -1857,6 +1882,8 @@ for _ in range(nth):
 open(p, "w").write(s[:idx] + new + s[idx + len(old):])
 PY
     then fail "mutant $1: target text not found in $2 (no-op mutant)"; return 0; fi
+    if ! bash -n "$d/$2" 2>/dev/null; then fail "MUTANT-SETUP-ERROR mutant $1: the mutated $2 does not parse"; return 0; fi
+    : > "$d/case.out"
     # round 6 (runtime): the listed cases run one at a time in the order run_*_cases would run them (source order, _CASE_ORDER),
     # and the mutant stops at the first case that fails an assertion: a mutant is killed by ONE failing case, so running the rest
     # proves nothing more.
@@ -1864,12 +1891,16 @@ PY
     _MUT_F0="$before_fail"
     for id in $ord; do
       CASES="$id"
-      if [ "$5" = calibrator ]; then run_calibrator_cases "$d" >/dev/null 2>&1; else run_scheduler_cases "$d" >/dev/null 2>&1; fi
-      if [ "$FAIL" -gt "$before_fail" ]; then by="$id"; break; fi
+      if [ "$5" = calibrator ]; then run_calibrator_cases "$d" >>"$d/case.out" 2>&1; else run_scheduler_cases "$d" >>"$d/case.out" 2>&1; fi
+      if [ "$(_behavioural_fails "$d/case.out")" -gt 0 ]; then by="$id"; break; fi
+      # a setup/control failure must not stop the later cases from running their assertions
+      _MUT_F0="$FAIL"
     done
     CASES=""; _MUT_F0=""
-    killed=$((FAIL - before_fail)); FAIL=$before_fail; PASS=$before_pass
-    if [ "$killed" -gt 0 ]; then ok "mutant $1 KILLED by $by ($killed assertion(s) failed)"; else fail "mutant $1 SURVIVED (cases:$ord)"; fi
+    killed="$(_behavioural_fails "$d/case.out")"; local anyf=$((FAIL - before_fail)); FAIL=$before_fail; PASS=$before_pass
+    if [ "$killed" -gt 0 ]; then ok "mutant $1 KILLED by $by ($killed behavioural assertion(s) failed)"
+    elif [ "$anyf" -gt 0 ]; then fail "mutant $1 NOT PROVEN: only setup/control assertions failed (cases:$ord)"
+    else fail "mutant $1 SURVIVED (cases:$ord)"; fi
   }
   C=jev-calibrate.sh; S=jev-calibrate-schedule.sh
   mutant invalid-as-disagreement $C 'class=invalid_label' 'class=ok' calibrator "A2"
@@ -1990,6 +2021,7 @@ PY
   mutant mypgid-report-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ "${JEV_SELF_PGID_REPORT:-}" = 1 ]; then' 'if [ "${JEV_SELF_PGID_REPORT:-}" = 1 ]; then' calibrator 'MG1d'
   mutant mypgid-no-ps-fallback   $C '[[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || MY_PGID="$(ps -o pgid= -p $$ 2>/dev/null | tr -d '"' '"' || true)"' ':' calibrator 'MG1c'
   mutant mypgid-le1-dropped      $C 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || [ "$MY_PGID" -le 1 ]; then' 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]]; then' calibrator 'MG1c'
+  mutant commit-last-sig-wins    $C $'  trap \'_jev_sig=${_jev_sig:-130}\' INT; trap \'_jev_sig=${_jev_sig:-143}\' TERM\n' $'  trap \'_jev_sig=130\' INT; trap \'_jev_sig=143\' TERM\n' calibrator 'FF2'   # reviewer MS1
   mutant commit-signal-not-deferred $C $'  trap \'_jev_sig=${_jev_sig:-130}\' INT; trap \'_jev_sig=${_jev_sig:-143}\' TERM\n' '' calibrator 'FF1t FF1i'
   mutant commit-mv-not-immune    $C '( trap '"''"' INT TERM; exec mv -fT' '( exec mv -fT' calibrator 'FF1t FF1i'
   mutant worker-no-stop-check    $C '[ ! -e "$TMPD/stop" ] || return 0' ':' calibrator 'FG1'
