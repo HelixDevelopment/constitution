@@ -169,7 +169,7 @@ _av=$(hc_measure_mem_avail_kb) && _pj=$(( _av / 2 + 1 )) && _hj=$(HELIX_JOBS=500
 
 # cgroup v2 walk over a fixture tree: the limit sits on an ANCESTOR, the root has no limit files (like real v2)
 cg="$(mktemp -d)"; [ -n "$cg" ] && [ -d "$cg" ] || { echo "FAIL: no sandbox"; exit 1; }
-trap 'rm -rf "${cg:?}"' EXIT
+trap 'rm -rf "${cg:?}"; [ -z "${rt-}" ] || rm -rf "${rt:?}"; [ -z "${sb_r7-}" ] || rm -rf "${sb_r7:?}"' EXIT   # every sandbox of this suite (r7 N12)
 mkdir -p "$cg/app.slice/s.scope"
 printf '%s\n' $((2*GIB_KB*1024)) > "$cg/app.slice/memory.max"; printf 'max\n' > "$cg/app.slice/memory.high"
 # host-limit: test-fixture simulated host or tool input for a derivation test
@@ -240,6 +240,74 @@ eq "cgroup walk: memory.max below memory.high on one level binds" "$(hc_cg_walk 
 printf 'garbage\n' > "$cg/app.slice/memory.high"; hc_cg_walk "$cg" /app.slice/s.scope >/dev/null 2>&1
 eq "cgroup walk: malformed limit file -> exit 2 (never guessed)" "$?" 2
 hc_cg_walk /nonexistent/cg /x >/dev/null 2>&1; eq "cgroup walk: no root -> exit 2" "$?" 2
+# ---- review r7 fallback / error table: every read and parse error branch of hc_cg_walk has its own exact test --------
+# A fresh one-level fixture per case (4 GiB limit, 1 GiB charged, 2 CPUs, 10 of 100 pids). Three ways to break a read:
+#   a DIRECTORY in place of the file (it exists and is readable, but the read fails), a MALFORMED value, and a FAULT-
+#   INJECTED read tool (a `cat` shell function shadows the binary in a child shell): `partial:<file>` prints the right
+#   digits and then FAILS (a read error after partial output), `ok:<file>` succeeds whatever the file mode (it shows that
+#   the mode check, not the read, refuses a mode-000 file), `awkpartial` (the memory.stat read prints, then FAILS: the
+#   reclaimable page cache is then not added). Each error case must give exactly "rc=2 out=" (no measurement).
+#   The controls must give the full line: the fault injection is transparent where it does not fault.
+fi_root="$cg/fi"
+fi_make() {
+  rm -rf "${fi_root:?}"; mkdir -p "$fi_root/a"
+  printf '4294967296\n' > "$fi_root/a/memory.max"; printf 'max\n' > "$fi_root/a/memory.high"   # host-limit: test-fixture 4 GiB limit
+  printf '1073741824\n' > "$fi_root/a/memory.current"; printf 'inactive_file 0\n' > "$fi_root/a/memory.stat"   # host-limit: test-fixture 1 GiB charged
+  printf '200000 100000\n' > "$fi_root/a/cpu.max"   # host-limit: test-fixture 2 CPUs
+  printf '100\n' > "$fi_root/a/pids.max"; printf '10\n' > "$fi_root/a/pids.current"   # host-limit: test-fixture pids 10 of 100
+}
+fi_walk() {   # fi_walk <none|partial:FILE|ok:FILE> <relative path>: prints "rc=<exit> out=<stdout>"
+  bash -c '. "$1"; f=$2
+    v() { case $1 in */memory.max) printf 4294967296 ;; */memory.high) printf 4294967296 ;; */memory.current) printf 1073741824 ;;
+            */cpu.max) printf "200000 100000" ;; */pids.max) printf 100 ;; */pids.current) printf 10 ;; esac; }
+    case $f in
+      partial:*) n=${f#partial:}; cat() { case $1 in */"$n") v "$1"; return 1 ;; *) command cat "$@" ;; esac; } ;;
+      ok:*) n=${f#ok:}; cat() { case $1 in */"$n") v "$1"; printf "\n"; return 0 ;; *) command cat "$@" ;; esac; } ;;
+      awkpartial) awk() { command awk "$@"; return 1; } ;;   # the memory.stat read prints its value, then FAILS
+    esac
+    o=$(hc_cg_walk "$3" "$4"); echo "rc=$? out=$o"' _ "$lib" "$1" "$fi_root" "$2" 2>/dev/null
+}
+fi_full="rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 2 90:100"
+fi_make; eq "r7 table control: the fixture walk gives the full line" "$(fi_walk none /a)" "$fi_full"
+for f in memory.max memory.current cpu.max pids.max pids.current; do
+  fi_make; eq "r7 table control: an ok:$f read tool on a readable file is transparent" "$(fi_walk "ok:$f" /a)" "$fi_full"
+done
+fi_make; eq "r7 table hc_cg_walk:117 a relative path without a leading / -> exit 2" "$(fi_walk none a)" "rc=2 out="
+for f in memory.max memory.high memory.current cpu.max pids.max pids.current; do
+  fi_make; rm -f "$fi_root/a/$f"; mkdir "$fi_root/a/$f"
+  eq "r7 table hc_cg_walk: $f is a directory (exists, read fails) -> exit 2" "$(fi_walk none /a)" "rc=2 out="
+  fi_make; eq "r7 table hc_cg_walk: a read of $f that fails after printing its digits -> exit 2 (never believed)" "$(fi_walk "partial:$f" /a)" "rc=2 out="
+done
+fi_make; printf 'inactive_file 536870912\n' > "$fi_root/a/memory.stat"   # host-limit: test-fixture 512 MiB reclaimable page cache
+eq "r7 table control: inactive_file of 512 MiB raises the free by 512 MiB" "$(fi_walk none /a)" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB + 512*1024)) 2 90:100"
+eq "r7 table hc_cg_walk:137 a memory.stat read that fails after printing inactive_file adds nothing" "$(fi_walk awkpartial /a)" "$fi_full"
+fi_make; printf '0 100000\n' > "$fi_root/a/cpu.max"   # host-limit: test-fixture a zero cpu quota
+eq "r7 table hc_cg_walk:155 a zero cpu quota rounds to 0 CPUs and is floored at 1" "$(fi_walk none /a)" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 1 90:100"
+fi_make; printf 'n/a\n' > "$fi_root/a/memory.current"
+eq "r7 table hc_cg_walk:134 a malformed memory.current -> exit 2 (never read as 0)" "$(fi_walk none /a)" "rc=2 out="
+if [ "$(id -u)" -ne 0 ]; then
+  for f in memory.max memory.high memory.current cpu.max pids.max pids.current; do
+    fi_make; chmod 000 "$fi_root/a/$f"
+    eq "r7 table hc_cg_walk: a mode-000 $f is refused by the mode check even when the read tool would succeed -> exit 2" "$(fi_walk "ok:$f" /a)" "rc=2 out="
+    chmod 600 "$fi_root/a/$f"
+  done
+else
+  echo "SKIP: running as root reads mode-000 files; the r7 mode-check cases are not exercised"
+fi
+# _hc_cg_live_at (the pure form of _hc_cg_live, review r7 table): every "no chain found" exit gives exactly the
+# no-limit line, a found chain is walked, the selector is forwarded, and the live wrapper reads /proc/self/cgroup
+fi_make; fi_pf="$cg/fi_proc"
+fi_live() { o=$(_hc_cg_live_at "$@"); echo "$o rc=$?"; }   # fi_live <args>: "<stdout> rc=<exit>"
+printf '12:memory:/x\n0::/a\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: a v2 line is walked" "$(fi_live "$fi_pf" "$fi_root")" "${fi_full#rc=0 out=} rc=0"
+eq "r7 table _hc_cg_live_at: the selector is forwarded" "$(fi_live "$fi_pf" "$fi_root" pids)" "- - - 90:100 rc=0"
+eq "r7 table _hc_cg_live_at: no cgroup file -> no limit (max max max max)" "$(fi_live "$cg/no-such-file" "$fi_root")" "max max max max rc=0"
+printf '12:memory:/x\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: no 0:: line (cgroup v1) -> max max max max" "$(fi_live "$fi_pf" "$fi_root")" "max max max max rc=0"
+printf '0::\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: a 0:: line with an empty path -> max max max max" "$(fi_live "$fi_pf" "$fi_root")" "max max max max rc=0"
+printf '0::/a\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: no cgroup root directory -> max max max max" "$(fi_live "$fi_pf" "$cg/no-such-dir")" "max max max max rc=0"
+eq "r7 table _hc_cg_live_at: fewer than two arguments -> exit 2" "$(fi_live "$fi_pf")" " rc=2"
+eq "r7 table _hc_cg_live: the live wrapper walks /proc/self/cgroup over /sys/fs/cgroup (memory limit)" "$(_hc_cg_live memory | cut -d' ' -f1)" "$(_hc_cg_live_at /proc/self/cgroup /sys/fs/cgroup memory | cut -d' ' -f1)"
+rm -f "${fi_pf:?}"
+rm -rf "${fi_root:?}"
 # review r4 F-A: the LIVE chain shape, three limited levels with unlimited levels between them (measured 2026-12-15:
 # scope 6000 -> app.slice 16384 -> user@1000.service max -> user-1000.slice 40000 -> user.slice max). The walk must pass
 # THROUGH every unlimited level (RV-L1: a walk that stops at the first `max` level drops user-1000.slice), report all
@@ -358,11 +426,196 @@ eq "measures: a cgroup limit ABOVE the host never raises total / avail / cores" 
 msr=$(bash -c '. "$1"; _hc_meminfo() { echo 33554432; }; _hc_cg_live() { echo "x y z w"; }
   hc_measure_mem_total_kb; echo "t=$?"; hc_measure_mem_avail_kb; echo "a=$?"; hc_measure_cores; echo "c=$?"; hc_measure_pids_headroom; echo "p=$?"' _ "$lib" 2>/dev/null | tr '\n' ' ')
 eq "measures: a non-numeric walk field is refused (exit 2), never forwarded" "$msr" "t=2 a=2 c=2 p=2 "
+# ---- review r7 table: every error and fallback branch of the measurements, exact values. Each child shell shadows the
+# command the measurement reads (nproc, ps, df, awk, ulimit) or the library's own helpers (_hc_cg_live, _hc_meminfo) with
+# a function, so each branch is driven on purpose; a failure AFTER printing digits pins `|| return 2` (a fall-through
+# mutant would use the digits). Run under bash and dash (POSIX: a function is found before a regular builtin).
+mx() {   # mx <shell> <stubs and call> : prints "rc=<status> out=<stdout>"
+  mx_o=$("$1" -c ". \"\$1\"; $2" _ "$lib" 2>/dev/null); mx_r=$?
+  printf 'rc=%s out=%s\n' "$mx_r" "$mx_o"
+}
+for mxsh in bash dash; do
+  mxc='_hc_cg_live() { echo "- - max -"; }; hc_measure_cores'   # host-limit: test-fixture stubbed cpu walk (no cgroup cpu limit)
+  eq "r7 table $mxsh cores: nproc fails, no output -> rc 2" "$(mx "$mxsh" "nproc() { return 1; }; $mxc")" "rc=2 out="
+  eq "r7 table $mxsh cores: nproc prints 8 then fails -> rc 2 (never the printed value)" "$(mx "$mxsh" "nproc() { echo 8; return 1; }; $mxc")" "rc=2 out="  # host-limit: test-fixture stubbed nproc
+  eq "r7 table $mxsh cores: nproc non-numeric -> rc 2" "$(mx "$mxsh" "nproc() { echo abc; }; $mxc")" "rc=2 out="
+  eq "r7 table $mxsh cores: no cgroup cpu limit -> nproc" "$(mx "$mxsh" "nproc() { echo 8; }; $mxc")" "rc=0 out=8"  # host-limit: test-fixture stubbed nproc
+  eq "r7 table $mxsh cores: cpu walk fails, no output -> rc 2" "$(mx "$mxsh" 'nproc() { echo 8; }; _hc_cg_live() { return 2; }; hc_measure_cores')" "rc=2 out="  # host-limit: test-fixture stubbed nproc
+  eq "r7 table $mxsh cores: cpu walk prints a field then fails -> rc 2" "$(mx "$mxsh" 'nproc() { echo 8; }; _hc_cg_live() { echo "- - 2 -"; return 2; }; hc_measure_cores')" "rc=2 out="  # host-limit: test-fixture stubbed nproc and walk
+  eq "r7 table $mxsh cores: cpu field missing -> rc 2" "$(mx "$mxsh" 'nproc() { echo 8; }; _hc_cg_live() { echo "- -"; }; hc_measure_cores')" "rc=2 out="  # host-limit: test-fixture stubbed nproc
+  eq "r7 table $mxsh cores: cpu limit 2 below nproc 8 -> 2" "$(mx "$mxsh" 'nproc() { echo 8; }; _hc_cg_live() { echo "- - 2 -"; }; hc_measure_cores')" "rc=0 out=2"  # host-limit: test-fixture stubbed nproc and walk
+  # hc_measure_mem_total_kb / hc_measure_mem_avail_kb (MemTotal / MemAvailable, then the memory walk fields 1 / 2)
+  for mxm in "hc_measure_mem_total_kb:4194304 - - -:MemTotal" "hc_measure_mem_avail_kb:- 4194304 - -:MemAvailable"; do  # host-limit: test-fixture a 4 GiB cgroup field
+    mxf=${mxm%%:*}; mxw=${mxm#*:}; mxw=${mxw%:*}; mxk=${mxm##*:}
+    eq "r7 table $mxsh $mxf: $mxk empty -> rc 2" "$(mx "$mxsh" "_hc_meminfo() { :; }; _hc_cg_live() { echo '$mxw'; }; $mxf")" "rc=2 out="
+    eq "r7 table $mxsh $mxf: $mxk non-numeric -> rc 2" "$(mx "$mxsh" "_hc_meminfo() { echo n/a; }; _hc_cg_live() { echo '$mxw'; }; $mxf")" "rc=2 out="
+    eq "r7 table $mxsh $mxf: memory walk fails, no output -> rc 2" "$(mx "$mxsh" "_hc_meminfo() { echo 33554432; }; _hc_cg_live() { return 2; }; $mxf")" "rc=2 out="  # host-limit: test-fixture a 32 GiB host
+    eq "r7 table $mxsh $mxf: memory walk prints its fields then fails -> rc 2" "$(mx "$mxsh" "_hc_meminfo() { echo 33554432; }; _hc_cg_live() { echo '$mxw'; return 2; }; $mxf")" "rc=2 out="  # host-limit: test-fixture a 32 GiB host
+    eq "r7 table $mxsh $mxf: memory walk empty -> rc 2" "$(mx "$mxsh" "_hc_meminfo() { echo 33554432; }; _hc_cg_live() { echo; }; $mxf")" "rc=2 out="  # host-limit: test-fixture a 32 GiB host
+    eq "r7 table $mxsh $mxf: limit 4 GiB below the 32 GiB host -> the limit" "$(mx "$mxsh" "_hc_meminfo() { echo 33554432; }; _hc_cg_live() { echo '$mxw'; }; $mxf")" "rc=0 out=4194304"  # host-limit: test-fixture a 32 GiB host
+    eq "r7 table $mxsh $mxf: no cgroup limit -> $mxk" "$(mx "$mxsh" "_hc_meminfo() { echo 33554432; }; _hc_cg_live() { echo 'max max max max'; }; $mxf")" "rc=0 out=33554432"  # host-limit: test-fixture a 32 GiB host
+  done
+  # hc_measure_pids_headroom (the walk's field 4)
+  eq "r7 table $mxsh pids: walk fails, no output -> rc 2" "$(mx "$mxsh" '_hc_cg_live() { return 2; }; hc_measure_pids_headroom')" "rc=2 out="
+  eq "r7 table $mxsh pids: walk prints levels then fails -> rc 2" "$(mx "$mxsh" '_hc_cg_live() { echo "- - - 100:200"; return 2; }; hc_measure_pids_headroom')" "rc=2 out="  # host-limit: test-fixture stubbed pids level
+  eq "r7 table $mxsh pids: field 4 missing -> rc 2" "$(mx "$mxsh" '_hc_cg_live() { echo "- - -"; }; hc_measure_pids_headroom')" "rc=2 out="
+  eq "r7 table $mxsh pids: field 4 not a level list -> rc 2" "$(mx "$mxsh" '_hc_cg_live() { echo "- - - 12a:30"; }; hc_measure_pids_headroom')" "rc=2 out="  # host-limit: test-fixture malformed level
+  eq "r7 table $mxsh pids: no limited level -> max" "$(mx "$mxsh" '_hc_cg_live() { echo "max max max max"; }; hc_measure_pids_headroom')" "rc=0 out=max"
+  eq "r7 table $mxsh pids: two levels forwarded as they are" "$(mx "$mxsh" '_hc_cg_live() { echo "- - - 5:10,7:20"; }; hc_measure_pids_headroom')" "rc=0 out=5:10,7:20"  # host-limit: test-fixture stubbed pids levels
+  # hc_measure_nproc_limit (/proc/self/limits through awk, then `ulimit -u`)
+  eq "r7 table $mxsh nproc limit: /proc/self/limits value wins over ulimit" "$(mx "$mxsh" 'awk() { echo 4096; }; ulimit() { echo 1; }; hc_measure_nproc_limit')" "rc=0 out=4096"  # host-limit: test-fixture stubbed RLIMIT_NPROC
+  eq "r7 table $mxsh nproc limit: no limits line -> ulimit -u" "$(mx "$mxsh" 'awk() { :; }; ulimit() { echo 777; }; hc_measure_nproc_limit')" "rc=0 out=777"  # host-limit: test-fixture stubbed RLIMIT_NPROC
+  eq "r7 table $mxsh nproc limit: unlimited in the limits file" "$(mx "$mxsh" 'awk() { echo unlimited; }; hc_measure_nproc_limit')" "rc=0 out=unlimited"
+  eq "r7 table $mxsh nproc limit: unlimited from ulimit" "$(mx "$mxsh" 'awk() { :; }; ulimit() { echo unlimited; }; hc_measure_nproc_limit')" "rc=0 out=unlimited"
+  eq "r7 table $mxsh nproc limit: neither source answers -> rc 2" "$(mx "$mxsh" 'awk() { :; }; ulimit() { :; }; hc_measure_nproc_limit')" "rc=2 out="
+  eq "r7 table $mxsh nproc limit: non-numeric -> rc 2" "$(mx "$mxsh" 'awk() { echo 12x; }; hc_measure_nproc_limit')" "rc=2 out="
+  # hc_measure_threads_used (ps), hc_measure_load_x100 (awk on /proc/loadavg), hc_measure_disk_* (df)
+  eq "r7 table $mxsh threads: ps fails -> rc 2" "$(mx "$mxsh" 'ps() { return 1; }; hc_measure_threads_used')" "rc=2 out="
+  eq "r7 table $mxsh threads: ps prints lines then fails -> rc 2" "$(mx "$mxsh" 'ps() { printf "a\nb\n"; return 1; }; hc_measure_threads_used')" "rc=2 out="
+  eq "r7 table $mxsh threads: ps prints nothing -> rc 2" "$(mx "$mxsh" 'ps() { :; }; hc_measure_threads_used')" "rc=2 out="
+  eq "r7 table $mxsh threads: three lines -> 3" "$(mx "$mxsh" 'ps() { printf "a\nb\nc\n"; }; hc_measure_threads_used')" "rc=0 out=3"
+  eq "r7 table $mxsh load: 850 -> 850" "$(mx "$mxsh" 'awk() { echo 850; }; hc_measure_load_x100')" "rc=0 out=850"  # host-limit: test-fixture stubbed load
+  eq "r7 table $mxsh load: non-numeric -> rc 2" "$(mx "$mxsh" 'awk() { echo abc; }; hc_measure_load_x100')" "rc=2 out="
+  eq "r7 table $mxsh load: awk fails -> rc 2" "$(mx "$mxsh" 'awk() { return 1; }; hc_measure_load_x100')" "rc=2 out="
+  for mxf in hc_measure_disk_free_bytes hc_measure_disk_total_bytes; do
+    eq "r7 table $mxsh $mxf: df value, spaces trimmed" "$(mx "$mxsh" "df() { printf 'Avail\n 123456 \n'; }; $mxf /x")" "rc=0 out=123456"  # host-limit: test-fixture stubbed df
+    eq "r7 table $mxsh $mxf: df non-numeric -> rc 2" "$(mx "$mxsh" "df() { printf 'Avail\nabc\n'; }; $mxf /x")" "rc=2 out="
+    eq "r7 table $mxsh $mxf: df fails -> rc 2" "$(mx "$mxsh" "df() { return 1; }; $mxf /x")" "rc=2 out="
+  done
+  eq "r7 table $mxsh hc_timeout: non-numeric base -> rc 2" "$(mx "$mxsh" 'hc_timeout abc')" "rc=2 out="
+  eq "r7 table $mxsh hc_timeout: empty base -> rc 2" "$(mx "$mxsh" 'hc_timeout')" "rc=2 out="
+  eq "r7 table $mxsh hc_timeout: 19-digit base -> rc 2" "$(mx "$mxsh" 'hc_timeout 1234567890123456789')" "rc=2 out="  # host-limit: test-fixture 19 digits, one past the int64 cap
+  # review r7 sweep: the base is refused BEFORE the scale is measured (with the guard falling through, the refusal still
+  # came from hc_derive_scaled_timeout, rc 2, but only after a scale measurement and its NOTICE); stderr is kept here
+  eq "r7 table $mxsh hc_timeout: a refused base never measures the scale (no NOTICE)" \
+    "$(env -u HELIX_TIMEOUT_SCALE "$mxsh" -c '. "$1"; hc_measure_cores() { return 2; }; hc_timeout abc; echo "rc=$?"' _ "$lib" 2>&1)" "rc=2"
+  eq "r7 table $mxsh hc_ceiling_kb: total prints digits then fails -> rc 2" "$(mx "$mxsh" 'hc_measure_mem_total_kb() { echo 1000; return 2; }; hc_ceiling_kb')" "rc=2 out="
+  eq "r7 table $mxsh hc_ceiling_kb: total 1000 -> 600" "$(mx "$mxsh" 'hc_measure_mem_total_kb() { echo 1000; }; hc_ceiling_kb')" "rc=0 out=600"
+done
+# ---- review r7 table: every refusal and fallback of the derive functions, exact values ------------------------------
+dx() { dx_o=$("$@" 2>/dev/null); dx_r=$?; printf 'rc=%s out=%s\n' "$dx_r" "$dx_o"; }   # dx <function> <args...>
+# 19 digits: one past the 18-digit int64 cap of _hc_isnum. A non-digit argument is ALSO refused by a later `-ge` test,
+# so only an all-digit value that is too long proves the `_hc_isnum ... || return 2` guard itself (sweep r7: a
+# fall-through mutant of that guard survived every non-digit case)
+d19=1234567890123456789   # host-limit: test-fixture 19 digits, one past the int64 cap
+for dxc in "hc_derive_ceiling_kb|" "hc_derive_ceiling_kb|abc" "hc_derive_ceiling_kb|0" "hc_derive_reserve_cores|" \
+  "hc_derive_reserve_cores|x" "hc_derive_reserve_cores|0" "hc_derive_thread_reserve|120000|x" "hc_derive_thread_reserve|120000|0" \
+  "hc_derive_thread_reserve||4" "hc_derive_thread_reserve|12x|4" "hc_derive_pids_binding||max" "hc_derive_pids_binding|0|max" \
+  "hc_derive_pids_binding|1|max|x" "hc_derive_pids_binding|1|" "hc_derive_pids_binding|1|,1:2" "hc_derive_pids_binding|1|1:2," \
+  "hc_derive_pids_binding|1|1:2,,3:4" "hc_derive_pids_binding|1|1:2:3" "hc_derive_pids_binding|1|:2" "hc_derive_pids_binding|1|1:" \
+  "hc_derive_pids_binding|1|12" "hc_derive_pids_binding|1|a:2" "hc_derive_pids_binding|1|1:b" "hc_derive_pids_binding|1|1:0" \
+  "hc_derive_timeout_scale_pct||0" "hc_derive_timeout_scale_pct|4|x" "hc_derive_timeout_scale_pct|0|0" \
+  "hc_derive_scaled_timeout|x|100" "hc_derive_scaled_timeout|10|" "hc_derive_mem_floor_kb|x|1000" "hc_derive_mem_floor_kb|10|x" \
+  "hc_derive_disk_floor_bytes|x|0" "hc_derive_disk_floor_bytes|100|" \
+  "hc_derive_ceiling_kb|$d19" "hc_derive_reserve_cores|$d19" "hc_derive_thread_reserve|$d19|4" "hc_derive_thread_reserve|120000|$d19" \
+  "hc_derive_pids_binding|$d19|max" "hc_derive_pids_binding|1|max|$d19" "hc_derive_pids_binding|1|$d19:2" \
+  "hc_derive_pids_binding|1|1:$d19" "hc_derive_timeout_scale_pct|$d19|0" "hc_derive_timeout_scale_pct|4|$d19" \
+  "hc_derive_scaled_timeout|$d19|100" "hc_derive_scaled_timeout|10|$d19" "hc_derive_mem_floor_kb|$d19|1000" \
+  "hc_derive_mem_floor_kb|10|$d19" "hc_derive_disk_floor_bytes|$d19|0" "hc_derive_disk_floor_bytes|100|$d19"; do   # host-limit: test-fixture malformed derive arguments
+  IFS='|'; set -f; set -- $dxc; set +f; unset IFS
+  eq "r7 table derive refuses: $dxc -> rc 2" "$(dx "$@")" "rc=2 out="
+done
+for dxc in "1|1|1|1|unlimited" "1|1|1|1|unlimited|0|1|max|bad" "x|1|1|1|unlimited|0" "1|x|1|1|unlimited|0" "1|1|x|1|unlimited|0" \
+  "1|1|1|x|unlimited|0" "1|1|1|1|unlimited|x" "1|1|1|1|unlimited|0|x" "0|1|1|1|unlimited|0" "1|1|0|1|unlimited|0" \
+  "1|1|1|0|unlimited|0" "1|1|1|1|unlimited|0|0" "1|1|1|1|12x|0" "1|1|1|1|unlimited|0|1|1:2:3" \
+  "$d19|1|1|1|unlimited|0" "1|$d19|1|1|unlimited|0" "1|1|$d19|1|unlimited|0" "1|1|1|$d19|unlimited|0" \
+  "1|1|1|1|$d19|0" "1|1|1|1|unlimited|$d19" "1|1|1|1|unlimited|0|$d19"; do   # host-limit: test-fixture malformed hc_derive_jobs arguments
+  IFS='|'; set -f; set -- $dxc; set +f; unset IFS
+  eq "r7 table hc_derive_jobs refuses: $dxc -> rc 2" "$(dx hc_derive_jobs "$@")" "rc=2 out="
+done
+eq "r7 table ceiling: leading zeros are decimal (0100 -> 60)" "$(dx hc_derive_ceiling_kb 0100)" "rc=0 out=60"
+eq "r7 table reserve cores: 7 -> 1 (floor 1), 17 -> 2" "$(dx hc_derive_reserve_cores 7) $(dx hc_derive_reserve_cores 17)" "rc=0 out=1 rc=0 out=2"
+eq "r7 table thread reserve: unlimited, 100 cores -> 6400" "$(dx hc_derive_thread_reserve unlimited 100)" "rc=0 out=6400"  # host-limit: test-fixture 100 cores
+eq "r7 table thread reserve: limit 1000 -> half-limit cap 500" "$(dx hc_derive_thread_reserve 1000)" "rc=0 out=500"  # host-limit: test-fixture small limit
+eq "r7 table pids binding: max -> max" "$(dx hc_derive_pids_binding 1 max)" "rc=0 out=max"
+eq "r7 table pids binding: one level 5000:6000, 1 core -> reserve 1024" "$(dx hc_derive_pids_binding 1 5000:6000)" "rc=0 out=5000 6000 1024"  # host-limit: test-fixture one pids level
+eq "r7 table pids binding: the raise wins over a smaller reserve" "$(dx hc_derive_pids_binding 1 5000:6000 2000)" "rc=0 out=5000 6000 2000"  # host-limit: test-fixture raise
+eq "r7 table jobs: 1 core -> the CPU bound falls back to 1 job" "$(dx hc_derive_jobs 1 8388608 8388608 1024 unlimited 0)" "rc=0 out=1"  # host-limit: test-fixture 8 GiB host, 1 MiB per job
+eq "r7 table jobs: not even one job fits the memory ceiling -> 1, rc 3" "$(dx hc_derive_jobs 4 1048576 1048576 8388608 unlimited 0)" "rc=3 out=1"  # host-limit: test-fixture 8 GiB per job on a 1 GiB host
+eq "r7 table scaled timeout: base saturates at 10^15" "$(dx hc_derive_scaled_timeout 9999999999999999 100)" "rc=0 out=1000000000000000"  # host-limit: constant int64 saturation
+eq "r7 table mem floor: need above the ceiling -> the ceiling, rc 3" "$(dx hc_derive_mem_floor_kb 700 1000)" "rc=3 out=600"
+eq "r7 table mem floor: need within the ceiling -> the need" "$(dx hc_derive_mem_floor_kb 0500 1000)" "rc=0 out=500"
 # int64 overflow: an 18-digit input never wraps to a small or negative number
 eq "overflow: timeout scale with an 18-digit load saturates at x10" "$(hc_derive_timeout_scale_pct 1 999999999999999999)" 1000
 eq "overflow: thread reserve with an 18-digit core count stays the half-limit cap" "$(hc_derive_thread_reserve 15000 999999999999999999)" 7500
 r=$(hc_derive_thread_reserve unlimited 999999999999999999); ge "overflow: unlimited thread reserve with 18-digit cores is not wrapped" "${r:-0}" 1024
 eq "overflow: unlimited thread reserve saturates (cores clamped at 10^15)" "$r" 64000000000000000
+# ---- review r7 (N2, N6, N9): caller IFS, exact fallback values, HELIX_JOBS=0, the live wrappers' measured inputs ------
+# Every wrapper and measurement is driven through stubbed measurements (function stubs of nproc, _hc_cg_live,
+# _hc_meminfo and the hc_measure_* helpers), so each expected value is EXACT, never a range (reviewer mutants RH-5, RH-6,
+# RH-17, RH-18 survived range checks). The same probe runs under bash AND dash, with the caller's IFS set to newline+tab,
+# to empty and to `0` (a digit): the library must split its own fields with the default IFS whatever the caller uses.
+sb_r7="$(mktemp -d)"; [ -n "$sb_r7" ] && [ -d "$sb_r7" ] || { echo "FAIL: no sandbox"; exit 1; }
+r7stubs='nproc() { echo 16; }
+_hc_cg_live() { case $1 in cpu) echo "- - 4 -" ;; memory) echo "2097152 1048576 - -" ;; pids) echo "- - - 3000:4096,9000:40000" ;; esac; }
+_hc_meminfo() { case $1 in MemTotal) echo 33554432 ;; MemAvailable) echo 30000000 ;; esac; }
+hc_measure_nproc_limit() { echo 120000; }
+hc_measure_threads_used() { echo 9000; }
+hc_measure_load_x100() { echo 800; }'   # host-limit: test-fixture simulated host measurements of the r7 exact-value probe
+r7probe='. "$1"; eval "$2"; case $3 in nltab) IFS=$(printf "\n\tx"); IFS=${IFS%x} ;; empty) IFS="" ;; zero) IFS=0 ;; default) ;; esac
+printf "%s|" "$(hc_measure_cores)" "$(hc_measure_mem_total_kb)" "$(hc_measure_mem_avail_kb)" "$(hc_measure_pids_headroom)" \
+  "$(hc_derive_pids_binding 4 3000:4096,9000:40000)" "$(hc_derive_timeout_scale_pct 2 50)" "$(hc_derive_ceiling_kb 1000)" \
+  "$(hc_timeout_scale_pct)" "$(hc_timeout 10)" "$(hc_jobs 262144 1)" "$(hc_derive_scaled_timeout 10 150)" \
+  "$(hc_derive_disk_floor_bytes 1000000000000 0)" "$(hc_derive_reserve_cores 16)" "$(hc_derive_thread_reserve 120000 4)"'
+r7want="4|2097152|1048576|3000:4096,9000:40000|3000 4096 1024|200|600|200|20|3|15|50000000000|2|6000|"   # host-limit: test-fixture expected values of the r7 probe
+for r7sh in bash dash; do
+  for r7ifs in default nltab empty zero; do
+    r7got=$("$r7sh" -c "$r7probe" _ "$lib" "$r7stubs" "$r7ifs" 2>/dev/null)
+    eq "r7 N2 $r7sh caller IFS=$r7ifs: measures, derives and wrappers split with the default IFS" "$r7got" "$r7want"
+  done
+done
+# the caller's IFS is unchanged after the calls (the library sets it only inside its own subshells)
+r7ifs_after=$(bash -c '. "$1"; eval "$2"; IFS=0; hc_measure_cores >/dev/null; hc_jobs 262144 >/dev/null; printf "%s" "$IFS"' _ "$lib" "$r7stubs")
+eq "r7 N2 caller IFS untouched by the library" "$r7ifs_after" 0
+# hc_cg_walk is public: a direct caller with a non-default IFS must still get cpu.max split into quota and period
+# (R7-H14), and the one-line helper _hc_pct (no subshell of its own) quotes its result (R7-H6: IFS=0 split "500" to "5")
+mkdir -p "$sb_r7/cgw"; printf '200000 100000\n' > "$sb_r7/cgw/cpu.max"   # host-limit: test-fixture cpu.max of 2 CPUs
+for r7sh in bash dash; do
+  for r7ifs in nltab empty zero; do
+    r7got=$("$r7sh" -c '. "$1"; case $3 in nltab) IFS=$(printf "\n\tx"); IFS=${IFS%x} ;; empty) IFS="" ;; zero) IFS=0 ;; esac
+printf "%s|%s" "$(hc_cg_walk "$2" / cpu)" "$(_hc_pct 1000 50)"' _ "$lib" "$sb_r7/cgw" "$r7ifs" 2>/dev/null)
+    eq "r7 N2 $r7sh caller IFS=$r7ifs: direct hc_cg_walk splits cpu.max, _hc_pct quoted" "$r7got" "- - 2 -|500"
+  done
+done
+# RH-5 / N9: cores unmeasurable -> scale exactly 100 (the reference budget, never longer or shorter) AND a stderr notice
+r7f=$(bash -c '. "$1"; eval "$2"; hc_measure_cores() { return 2; }; hc_timeout_scale_pct 2>"$3"; printf "rc=%s" "$?"' _ "$lib" "$r7stubs" "$sb_r7/n1")
+eq "r7 RH-5 scale with cores unmeasurable is exactly 100, rc 0" "$(printf '%s' "$r7f" | tr '\n' ' ')" "100 rc=0"
+grep -q '^host_capacity: NOTICE hc_timeout_scale_pct: core count unmeasurable' "$sb_r7/n1" && ok || bad "r7 N9 scale fallback without a notice: $(cat "$sb_r7/n1")"
+# RH-18 / N9: the measured load is used (cores 4, load 8.00 -> 200); load unmeasurable -> load 0 and a notice
+eq "r7 RH-18 scale uses the measured load (cores 4, load 800 -> 200)" "$(bash -c '. "$1"; eval "$2"; hc_measure_cores() { echo 4; }; hc_timeout_scale_pct' _ "$lib" "$r7stubs" 2>/dev/null)" 200
+r7f=$(bash -c '. "$1"; eval "$2"; hc_measure_cores() { echo 2; }; hc_measure_load_x100() { return 2; }; hc_timeout_scale_pct 2>"$3"' _ "$lib" "$r7stubs" "$sb_r7/n2")
+eq "r7 RH-18 load unmeasurable -> load 0 (cores 2 -> 200)" "$r7f" 200
+grep -q '^host_capacity: NOTICE hc_timeout_scale_pct: load unmeasurable' "$sb_r7/n2" && ok || bad "r7 N9 load fallback without a notice: $(cat "$sb_r7/n2")"
+eq "r7 no notice when nothing falls back" "$(bash -c '. "$1"; eval "$2"; hc_timeout_scale_pct; hc_jobs 262144' _ "$lib" "$r7stubs" 2>&1 >/dev/null)" ""
+# RH-6 / N9: any one capacity measurement unmeasurable -> exactly 1 job, rc 0, and a notice naming the input
+for r7m in hc_measure_cores hc_measure_mem_avail_kb hc_measure_mem_total_kb hc_measure_nproc_limit hc_measure_threads_used hc_measure_pids_headroom; do
+  r7f=$(bash -c '. "$1"; eval "$2"; eval "$3() { return 2; }"; HELIX_JOBS=6 hc_jobs 262144 2>"$4"; printf "rc=%s" "$?"' _ "$lib" "$r7stubs" "$r7m" "$sb_r7/n3")  # host-limit: test-fixture override value ignored on an unmeasurable host
+  eq "r7 RH-6 $r7m unmeasurable -> exactly 1 job, rc 0 (override not applied)" "$(printf '%s' "$r7f" | tr '\n' ' ')" "1 rc=0"
+  grep -q '^host_capacity: NOTICE hc_jobs: capacity unmeasurable' "$sb_r7/n3" && ok || bad "r7 N9 jobs fallback without a notice ($r7m): $(cat "$sb_r7/n3")"  # host-limit: test-fixture scanner false positive (the digit of the variable name sb_r7 is not a limit)
+done
+# RH-17: HELIX_JOBS below 1 or not a decimal is ignored (the derived 3 is used, never 0 = unlimited for xargs -P);
+# decimals with leading zeros are decimal; the override is capped by the memory bound (4 jobs of 256 MiB); 1 is the
+# smallest override used (sweep r7: a floor of 2 survived, no case set HELIX_JOBS=1)
+for r7c in "0:3" "00:3" "abc:3" ":3" "-2:3" "1:1" "01:1" "2:2" "0002:2" "007:4" "4:4" "19:4" "1234567890123456789:3"; do  # host-limit: test-fixture override values and their expected job counts
+  r7v=${r7c%%:*}; r7w=${r7c##*:}
+  eq "r7 RH-17 HELIX_JOBS='$r7v' -> $r7w" "$(bash -c '. "$1"; eval "$2"; HELIX_JOBS=$3 hc_jobs 262144' _ "$lib" "$r7stubs" "$r7v" 2>/dev/null)" "$r7w"  # host-limit: test-fixture scanner false positive ($3 and $r7v are variables, not limits)
+done
+# HELIX_TIMEOUT_SCALE: an override is used only when it is a decimal >= 100 (leading zeros stripped), capped at 1000;
+# anything else leaves the derived scale (cores 2, load 0 -> 200)
+for r7c in "50:200" "099:200" "0100:100" "100:100" "300:300" "5000:1000" "abc:200" ":200" "1000000000000000000:200"; do  # host-limit: test-fixture override values and their expected scales
+  r7v=${r7c%%:*}; r7w=${r7c##*:}
+  eq "r7 HELIX_TIMEOUT_SCALE='$r7v' -> $r7w" "$(bash -c '. "$1"; eval "$2"; hc_measure_cores() { echo 2; }; hc_measure_load_x100() { echo 0; }; HELIX_TIMEOUT_SCALE=$3 hc_timeout_scale_pct' _ "$lib" "$r7stubs" "$r7v" 2>/dev/null)" "$r7w"  # host-limit: test-fixture scanner false positive ($3 is a positional parameter, not a limit)
+done
+# review r7 table: the override and fallback paths of the live wrappers exit 0 with the exact value (sweep r7: an
+# override path returning 3 survived, because the tests above read only stdout)
+for mxsh in bash dash; do
+  eq "r7 table $mxsh scale override 300 -> rc 0" "$(mx "$mxsh" 'HELIX_TIMEOUT_SCALE=300 hc_timeout_scale_pct')" "rc=0 out=300"  # host-limit: test-fixture override value
+  eq "r7 table $mxsh scale derived (cores 2, load 0) -> rc 0" "$(mx "$mxsh" 'hc_measure_cores() { echo 2; }; hc_measure_load_x100() { echo 0; }; hc_timeout_scale_pct')" "rc=0 out=200"  # host-limit: test-fixture simulated cores and load
+  eq "r7 table $mxsh scale fallback (cores unmeasurable) -> 100, rc 0" "$(mx "$mxsh" 'hc_measure_cores() { return 2; }; hc_timeout_scale_pct')" "rc=0 out=100"
+  eq "r7 table $mxsh jobs override 2 -> rc 0" "$(mx "$mxsh" "$r7stubs
+HELIX_JOBS=2 hc_jobs 262144")" "rc=0 out=2"  # host-limit: test-fixture override value
+  eq "r7 table $mxsh jobs fallback (cores unmeasurable) -> 1, rc 0" "$(mx "$mxsh" 'hc_measure_cores() { return 2; }; hc_jobs 262144')" "rc=0 out=1"  # host-limit: test-fixture per-job memory
+done
 # control needle: the live measurements see a real host (positive) and are plausible
 lc=$(hc_measure_cores); ge "live cores" "${lc:-0}" 1
 lt=$(hc_measure_mem_total_kb); ge "live MemTotal >= 256 MiB" "${lt:-0}" 262144

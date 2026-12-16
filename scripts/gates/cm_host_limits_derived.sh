@@ -10,7 +10,11 @@
 # This gate FAILS on any NEW host-dependent literal in first-party tracked source that has none of those. Existing
 # literals are listed in the ratchet baseline (config/host_limits/baseline.tsv, a multiset: one row per key with the
 # count of identical lines); the gate FAILs on a new literal, on an extra copy, on a stale row (prune it in the same
-# change) and on a baseline that allows more than the baseline at --base-ref (default: merge-base with main).
+# change), on a baseline that allows more than the baseline at --base-ref (default: merge-base with main), and on a
+# baselined key whose count is higher than the number of such literal lines the file held at --base-ref (review r7 N7:
+# the baseline only grandfathers literals that already existed; a literal a change adds is derived, overridden or
+# annotated, never baselined). The pre-existence check runs on the first introduction of the baseline too (no baseline
+# at --base-ref: growth is not checkable then, and the output says so).
 #
 # ── Usage ─────────────────────────────────────────────────────────────────
 #   cm_host_limits_derived.sh [--root <dir>] [--baseline <file>] [--base-ref <ref>|--no-base-ref]
@@ -22,14 +26,20 @@
 # ── Inputs / Outputs ──────────────────────────────────────────────────────
 #   tracked files (git ls-files) under scripts/ tests/ progressive/ actions/ plugins/ mcp/ upstreams/ skills/
 #   templates/ and top-level scripts; submodules are separate repositories and are not scanned.
-#   stdout: NEEDLES line, CORPUS line, NEW-LITERAL lines, BASELINE line, final `VERDICT:` line.
+#   stdout: NEEDLES line, CORPUS line, NEW-LITERAL / STALE-BASELINE / BASELINE-GREW / NOT-PRE-EXISTING lines, BASE
+#   lines (what was and was not checked against --base-ref), BASELINE line, final `VERDICT:` line.
 #
 # ── Exit codes ────────────────────────────────────────────────────────────
-#   0 PASS   no new unjustified host-dependent literal
-#   1 FAIL   at least one new literal (each printed with path:line)
+#   0 PASS   no new unjustified host-dependent literal; the PASS line names what was checked and what was not
+#   1 FAIL   at least one new literal, extra copy, stale row, grown baseline or baselined key that did not pre-exist at
+#            --base-ref (each printed with its path)
 #   2 BLIND  an in-memory needle failed, the corpus control needle was not seen through the real file walk, a walked
 #            file is unreadable, the corpus is empty, the baseline is missing or unreadable, the base-ref baseline
-#            cannot be read, python3 is absent, no merge-base with main resolves (default mode), or the scanner did
+#            cannot be read, is not UTF-8, or is malformed and not EXACTLY the legacy 3-column format (path<TAB>kind<TAB>
+#            text, three non-empty fields, no repeated row; review r7 N3: a malformed base never fails open), a
+#            baselined file cannot be read at --base-ref (git error, a tree where a file was expected, a short or
+#            unexpected `git cat-file` answer, a changed blob over the scanner's 1 MB cap), python3 is absent, no
+#            merge-base with main resolves (default mode), or the scanner did
 #            not end with exactly one `VERDICT:` line that matches its exit code (0 with PASS, 1 with FAIL); ANY
 #            other scanner exit, 64 included, is BLIND — the scanner's arguments come from this gate, so its usage
 #            error is a gate defect, not the caller's (an unproven instrument never reports PASS — §11.4.201(6)(7))
@@ -45,7 +55,13 @@
 #   classification is per STATEMENT: a capacity call or read (a whole token in a call shape, one of the scanner's
 #   DERIVED_ALTS) in the literal's own statement, or a variable assigned from one in an EARLIER statement of the same
 #   or an enclosing statement list, credits the literal; a derivation in another statement on the same line, or on
-#   the next line, is not credited. Runtime: about two minutes on the ~3,150-file corpus (not in the rules sweep).
+#   the next line, is not credited. Review r7 N5 added named grammar alternatives (GRAMMAR_ALTS: option forms of the
+#   `timeout` command, loop-counter bounds, `sleep .5` / `sleep 2s`, Python alarms / timers / positional waits,
+#   *_THREADS variables, quoted -j, CPU affinity and quota, container and ulimit / setrlimit memory, power and shift
+#   byte sizes, *_BUDGET / *_S variables, quoted duration keys), each with needles in both directions; the known
+#   remaining false negatives are listed in the guide. The pre-existence check compares counts of identical lines per
+#   file: a literal moved to another line of the same text, or a line deleted and an identical one added, still counts
+#   as pre-existing. Runtime: see the guide (measured per review round; not in the rules sweep).
 #
 # host-limit-control-needle: timeout 7 — the scanner must see THIS comment line through its real file walk, or BLIND
 #

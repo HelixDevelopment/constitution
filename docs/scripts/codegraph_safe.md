@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 16 |
+| Revision | 17 |
 | Created | 2026-09-25 |
-| Last modified | 2026-12-15T22:00:00Z (review r6: --wait waits for the supervisor to exit; ToC ranges and floor example re-measured) |
+| Last modified | 2026-12-16T02:00:00Z (review r7: derived supervisor-exit wait, RLIMIT_NPROC-unreadable FAIL; every line citation shifted by the mapping derived from the diff hunks) |
 | Status | active |
 
 ## Table of contents
@@ -14,15 +14,15 @@
 - [Prerequisites](#prerequisites)
   - [Host-adaptive V8 heap budget (added 2026-09-25, BOB-XXX)](#host-adaptive-v8-heap-budget-added-2026-09-25-bob-xxx)
 - [Usage examples](#usage-examples)
-- [Operations (lines 35-36, 666-805)](#operations-lines-35-36-666-805)
+- [Operations (lines 35-36, 672-820)](#operations-lines-35-36-672-820)
 - [Options (lines 37-66, 266-305)](#options-lines-37-66-266-305)
   - [Patch set (lines 67-78)](#patch-set-lines-67-78)
   - [Environment (lines 79-103)](#environment-lines-79-103)
-- [Sync classification: BULK vs INCREMENTAL (lines 692-729)](#sync-classification-bulk-vs-incremental-lines-692-729)
-- [Bulk path (lines 731-805)](#bulk-path-lines-731-805)
+- [Sync classification: BULK vs INCREMENTAL (lines 698-735)](#sync-classification-bulk-vs-incremental-lines-698-735)
+- [Bulk path (lines 737-820)](#bulk-path-lines-737-820)
   - [Supervisor (lines 159-232)](#supervisor-lines-159-232)
-- [Preflight thresholds (lines 325-555)](#preflight-thresholds-lines-325-555)
-- [Lock handling (lines 557-622)](#lock-handling-lines-557-622)
+- [Preflight thresholds (lines 325-561)](#preflight-thresholds-lines-325-561)
+- [Lock handling (lines 563-628)](#lock-handling-lines-563-628)
 - [Exit codes (header lines 109-122)](#exit-codes-header-lines-109-122)
 - [Files written under `<P>/.codegraph/index_runs/`](#files-written-under-pcodegraphindex_runs)
 - [Edge cases](#edge-cases)
@@ -42,6 +42,14 @@ number in the Bulk path section, were re-derived against the 805-line file. The 
 (Operations, Options, Sync classification, Supervisor bullets, Lock handling) still carry the revision 15 numbers and
 are NOT re-derived: read the heading range, then locate the statement. The memory-floor example was wrong (it gave
 the heap floor as the lower bound) and is corrected.
+
+Revision 17 note (2026-12-16, review r7): the r7 edit added 15 lines to the script (805 -> 820 lines). Every line
+citation in this guide (ToC, headings, body, exit-code table) was shifted by the mapping DERIVED from the hunk headers of
+`git diff -U0` (tool: `shift_guide_citations.py` in the r7 evidence; 66 citations moved, for example 560 -> 566 and
+700 -> 706). The shift was checked by comparing, for each of the 173 cited line numbers, the old line with the line at its
+new number: all are identical except old line 801 (the WARN line, rewritten on purpose). So the shift is exact against
+revision 16, but it does not repair the body citations that revision 16 left un-re-derived (see its note): those carry
+the revision 15 numbers plus the r6 and r7 shifts, and are still to be located by statement before relying on one.
 
 ## Known limitation: strict limits-file grammar (2026-10-12)
 
@@ -71,7 +79,7 @@ applies to the `codegraph.db` / `codegraph.db-wal` size used for the free-disk r
    tables. Bulk ops run ONLY through the patched runner derived by
    `fk_index_patch.py`, or through stock AFTER `fk_cascade_probe.py` proves
    stock safe. A refused runner is NEVER silently replaced by stock
-   (lines 7-11, 542-568).
+   (lines 7-11, 548-574).
 2. `codegraph … || true` masking — every failure is a non-zero exit (line 12).
 3. A stall that looks alive — `index_watch.py` proves progress; a STALL is
    exit 7 (lines 13-14, 186-189).
@@ -84,10 +92,10 @@ applies to the `codegraph.db` / `codegraph.db-wal` size used for the free-disk r
 6. The v1.6.0 stale-lock behaviour (a lock older than 2 minutes deleted
    regardless of holder liveness) — this wrapper checks the lock holder's
    real `/proc` argv and refuses while it lives, whatever the lock's age
-   (lines 19-22, 462-509).
+   (lines 19-22, 462-515).
 7. `sync` on any populated DB used to run stock + foreground with no patches,
    watcher or tripwire. `sync` is now classified BULK vs INCREMENTAL by the
-   pending-refs backlog (lines 23-32, 598-618).
+   pending-refs backlog (lines 23-32, 604-624).
 
 **Hard rule:** never run a writer against a project root whose lock holder
 is alive. The script enforces this itself (exit 3), but equally never run
@@ -155,33 +163,33 @@ codegraph_safe.sh --project <project_root> --expected-count 580000 --tolerance-p
 codegraph_safe.sh --project <project_root> --reap-dead-lock unlock
 ```
 
-## Operations (lines 35-36, 666-805)
+## Operations (lines 35-36, 672-820)
 
 Exactly one op is allowed (line 275); missing or unknown op → exit 2
 (lines 278-279).
 
 | Op | Kind | Behaviour |
 | --- | --- | --- |
-| `init` | writer | Always bulk. Runner args `init -y -v <P>` (line 649). |
-| `index` | writer | Always bulk. Runner args `index -v <P>` (line 650). |
-| `sync` | writer | BULK or INCREMENTAL, see classification. Bulk runner args `sync <P>` (line 651). |
-| `status` | reader | `lock_check reader`, `/proc` scan (3 tries), then stock `status <P>`; non-zero stock exit → 1 (lines 580-585). |
-| `verify` | reader | `lock_check reader`, scan, then `verify_now` (helper `verify` + `scope`) → `VERDICT PASS` 0 / `VERDICT FAIL` 1 (lines 586-590, 529-538). |
-| `preflight` | other | Prints measurements; `PREFLIGHT PASS` 0 or exit 6 (lines 573-575). |
-| `unlock` | other | Takes the wrapper flock, runs `lock_check unlock` (writer rules); exit 0 when no stale lock remains (lines 576-579). |
+| `init` | writer | Always bulk. Runner args `init -y -v <P>` (line 655). |
+| `index` | writer | Always bulk. Runner args `index -v <P>` (line 656). |
+| `sync` | writer | BULK or INCREMENTAL, see classification. Bulk runner args `sync <P>` (line 657). |
+| `status` | reader | `lock_check reader`, `/proc` scan (3 tries), then stock `status <P>`; non-zero stock exit → 1 (lines 586-591). |
+| `verify` | reader | `lock_check reader`, scan, then `verify_now` (helper `verify` + `scope`) → `VERDICT PASS` 0 / `VERDICT FAIL` 1 (lines 592-596, 535-544). |
+| `preflight` | other | Prints measurements; `PREFLIGHT PASS` 0 or exit 6 (lines 579-581). |
+| `unlock` | other | Takes the wrapper flock, runs `lock_check unlock` (writer rules); exit 0 when no stale lock remains (lines 582-585). |
 
 Writers first take the wrapper flock, then `lock_check writer`, then the
-`/proc` scan (lines 593-595).
+`/proc` scan (lines 599-601).
 
 ## Options (lines 37-66, 266-305)
 
 | Option | Default | Validation / notes |
 | --- | --- | --- |
-| `--project DIR` | git toplevel of `$PWD`, else `$PWD` (lines 297-299) | must exist (line 300); path containing whitespace → exit 2 for bulk ops (line 653) |
+| `--project DIR` | git toplevel of `$PWD`, else `$PWD` (lines 297-299) | must exist (line 300); path containing whitespace → exit 2 for bulk ops (line 659) |
 | `--bulk` | off | writer ops only, else exit 2 (lines 290-292); only changes behaviour for `sync` |
 | `--pending-threshold N` | `$CG_SAFE_PENDING_BULK_MIN`, else `150000` (line 252) | integer ≥ 1 (lines 284-285) |
 | `--patches IDS` | `$CG_SAFE_PATCHES`, else `default` (line 252) = the patch tool's registry default, no `--patches` forwarded | `default`, `all` (synonym) or comma list `[a-z0-9]`, no leading/trailing/double commas (lines 286-289) |
-| `--wait` | off | block until the detached bulk run writes its result (lines 681-700) |
+| `--wait` | off | block until the detached bulk run writes its result (lines 687-706) |
 | `--poll-s N` | 10 | integer (lines 280-282) |
 | `--watch-interval N` | 60 | integer; passed to `index_watch.py` |
 | `--stall-min M` | 10 | number, decimals allowed (line 283) |
@@ -208,7 +216,7 @@ default runner key is `<version>-fkidx1-resolve1-resolve2`
 `--patches fkidx1,resolve1` still builds the old `<version>-fkidx1-resolve1`.
 
 UNCONFIRMED: the receipt check itself (`python3 codegraph_safe_helper.py
-receipt`, line 556) was not read; the fkidx1 requirement is stated in the
+receipt`, line 562) was not read; the fkidx1 requirement is stated in the
 header only.
 
 ### Environment (lines 79-103)
@@ -226,19 +234,20 @@ header only.
 | `CG_SAFE_TEST_FREE_BYTES` | — | TEST-ONLY, can only lower free bytes (line 386) |
 | `CG_SAFE_TEST_MEMAVAIL_KB` | — | TEST-ONLY, can only lower MemAvailable (line 397) |
 | `CG_SAFE_TEST_THREADS_USED` | — | TEST-ONLY, can only raise threads used (line 418) |
+| `CG_SAFE_TEST_SVEXIT_BASE_S` | — | TEST-ONLY: replaces the 30 s reference base of the derived supervisor-exit wait (line 807). Used only when it is a decimal of 1 to 6 digits without a leading zero; anything else (empty, `0`, a leading zero, a non-digit, more than 6 digits) is ignored and the 30 s base stays (tests U83/U84, mutants H25-H33) |
 
-## Sync classification: BULK vs INCREMENTAL (lines 692-729)
+## Sync classification: BULK vs INCREMENTAL (lines 698-735)
 
-`BULK=1` by default (line 602). For `sync`:
+`BULK=1` by default (line 608). For `sync`:
 
-1. `--bulk` given → BULK (`reason=--bulk requested`, line 605).
+1. `--bulk` given → BULK (`reason=--bulk requested`, line 611).
 2. Else helper `dbinfo` must report the DB exists, nodes present, no error
-   (lines 607-608). If not → BULK (`reason=database missing, empty or
-   unreadable`, line 616).
-3. Else helper `pending <P> --threshold N` (line 609):
-   - exit 0 → INCREMENTAL (`pending<threshold`, line 611);
-   - exit 1 → BULK (`pending>=threshold`, line 612);
-   - any other exit → BULK (`pending-probe UNKNOWN`, line 613). UNKNOWN is
+   (lines 613-614). If not → BULK (`reason=database missing, empty or
+   unreadable`, line 622).
+3. Else helper `pending <P> --threshold N` (line 615):
+   - exit 0 → INCREMENTAL (`pending<threshold`, line 617);
+   - exit 1 → BULK (`pending>=threshold`, line 618);
+   - any other exit → BULK (`pending-probe UNKNOWN`, line 619). UNKNOWN is
      never read as "small".
 
 Every sync prints `sync classification: BULK|INCREMENTAL (reason=…)`. The
@@ -246,15 +255,15 @@ header states the pending probe is bounded (an index range read of at most
 threshold+1 entries, never `COUNT(*)`, lines 29-31); UNCONFIRMED from this
 file — implemented in `codegraph_safe_helper.py`.
 
-**INCREMENTAL path** (lines 620-634): stock `sync <P>` in the foreground
+**INCREMENTAL path** (lines 626-640): stock `sync <P>` in the foreground
 under the held flock, output to `index_runs/sync_<UTC>.log`, last 5 lines
 echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
 `VERDICT PASS` 0 / `VERDICT FAIL` 1. No preflight, no watcher, no tripwire.
 
-## Bulk path (lines 731-805)
+## Bulk path (lines 737-820)
 
-1. `preflight` — FAIL → exit 6 (lines 731-733).
-2. `resolve_runner` (lines 637-664): read stock `--version` (none → 5); run
+1. `preflight` — FAIL → exit 6 (lines 737-739).
+2. `resolve_runner` (lines 643-670): read stock `--version` (none → 5); run
    the patch tool with `--patches <IDS> --print-bin` (or `--print-bin` for
    `default` / `all`, which means the patch tool's tested default
    `fkidx1,resolve1,resolve2`, not every registered patch; CON-164 Option A,
@@ -268,13 +277,20 @@ echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
      then the runner is stock; otherwise 5;
    - any other exit → 5.
 3. Launch detached: `setsid nohup bash <self> __supervise` with state in
-   `CG_SV_*` environment variables (lines 758-763). The caller waits up to
-   600 × 0.1 s for the indexer to be identified (lines 769-775).
-4. Without `--wait`: exit 0 after launch (lines 777-780). With `--wait`: poll
-   every `--poll-s` seconds until `run_<id>.result` exists (lines 781-791), then
-   wait up to 300 × 0.1 s for the supervisor process to exit (lines 792-801; a
-   supervisor still alive after 30 s gives a `WARN`), then exit with the `EXIT=`
-   code the result records (lines 802-805). The supervisor writes the result file
+   `CG_SV_*` environment variables (lines 764-769). The caller waits up to
+   600 × 0.1 s for the indexer to be identified (lines 775-781).
+4. Without `--wait`: exit 0 after launch (lines 783-786). With `--wait`: poll
+   every `--poll-s` seconds until `run_<id>.result` exists (lines 787-797), then
+   wait for the supervisor process to exit (lines 798-816), then exit with the
+   `EXIT=` code the result records (lines 817-820). The wait is DERIVED (review
+   r7 N8): `hc_timeout 30` scales a 30 s reference base by the measured core
+   count and load (x1 to x10; `HELIX_TIMEOUT_SCALE` overrides, see
+   [host_capacity.md](host_capacity.md)), polled every 0.1 s. If the capacity
+   library cannot derive it, one `NOTICE: supervisor-exit wait not derivable`
+   line is printed and the 30 s base is used. A supervisor still alive when the
+   derived budget runs out gives one `WARN` naming that budget; `--wait` still
+   returns the run's own exit code, and the next writer is then refused (exit 3),
+   never run concurrently. The supervisor writes the result file
    just before it exits and holds the wrapper flock until then, so returning on the
    file alone let a writer started at once be refused with exit 3 (review r6: the
    back-to-back writers of U38; guard U82).
@@ -295,17 +311,17 @@ echoed. Non-zero → exit 1. Then helper `verify` + `scope`; ledger entry;
   verify, scope → result 1; ledger append; result written atomically via
   `.tmp` + `mv` (lines 192-216).
 
-## Preflight thresholds (lines 325-555)
+## Preflight thresholds (lines 325-561)
 
 | Check | Pass condition |
 | --- | --- |
 | Disk | free on `.codegraph` (else project) ≥ the tripwire (`--tripwire-min-gib`) + `hc_derive_disk_floor_bytes`: max(2 × (db + wal bytes), min(5% of the volume, 60 GiB), 1 GiB). Unreadable volume size or a missing capacity library => FAIL (exit 6) |
 | Memory | `MemAvailable` (cgroup-aware: capped by the smallest memory limit of the chain) ≥ floor. The floors are DERIVED from the measured MemTotal (`derive_mem_limits`): heap floor = clamp(25% of MemTotal, 512 MiB, 8192 MiB); lower bound = 2 × heap floor; default floor = max(lower bound, min(32 GiB, 50% of MemTotal)) — so 32 GiB / 16 GiB only on a host of 64 GiB or more (a 30 GiB host gets 15 GiB / 15 GiB, its heap floor being 7.5 GiB; measured with `derive_mem_limits` on 2026-12-15: MemTotal 31457280 kB gives heap_floor_mb=7680, lower bound 15728640 kB, default floor 15728640 kB). The floor is lowered ONLY via `min_mem_avail_gib` in the limits file and raised via `CG_SAFE_MIN_MEM_AVAIL_KB`; no floor may go below the lower bound, so `heap_mb` ≤ MemAvailable/2 always holds when the check passes. Unreadable MemAvailable or MemTotal => FAIL (exit 6). Values are plain decimal (leading zeros are decimal: `010` = 10); anything else is refused (`PREFLIGHT FAIL memory-floor`). With no knob the output is unchanged; with a knob an extra `min_mem_avail_source=` line and a `(floor: …)` suffix appear |
-| Threads | (1) core count readable (`hc_measure_cores`: nproc, capped by the cgroup cpu.max of the chain); unreadable or malformed => `PREFLIGHT FAIL threads: core count unreadable` (exit 6), never a 1-core fallback. (2) `ulimit -u` − threads used by this uid ≥ the derived reserve max(1024, 64 × cores, 5% of the limit), at most half the limit, raised by `CG_SAFE_MIN_THREAD_HEADROOM` (skipped when unlimited). (3) cgroup pids budget: every limited `pids.max` level of the chain keeps its own reserve (derived from that level's limit, same raise); the level with the least slack (`hc_derive_pids_binding`) is printed as `cgroup_pids_free` / `cgroup_pids_limit` / `min_pids_headroom` and must have free ≥ reserve, else `PREFLIGHT FAIL threads: cgroup pids headroom` (exit 6). A `pids.max` of 0 on any level => `PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain`; an unreadable or malformed pids file => `PREFLIGHT FAIL threads: cgroup pids budget unreadable` (both exit 6). No limited level => the check is skipped |
+| Threads | (1) core count readable (`hc_measure_cores`: nproc, capped by the cgroup cpu.max of the chain); unreadable or malformed => `PREFLIGHT FAIL threads: core count unreadable` (exit 6), never a 1-core fallback. (2) `ulimit -u` must print `unlimited` or a decimal of at most 18 digits, else `PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '…')` (exit 6; review r7 N9: it used to fall back to a reserve of 1024 silently); `ulimit -u` − threads used by this uid ≥ the derived reserve max(1024, 64 × cores, 5% of the limit), at most half the limit, raised by `CG_SAFE_MIN_THREAD_HEADROOM` (skipped when unlimited). (3) cgroup pids budget: every limited `pids.max` level of the chain keeps its own reserve (derived from that level's limit, same raise); the level with the least slack (`hc_derive_pids_binding`) is printed as `cgroup_pids_free` / `cgroup_pids_limit` / `min_pids_headroom` and must have free ≥ reserve, else `PREFLIGHT FAIL threads: cgroup pids headroom` (exit 6). A `pids.max` of 0 on any level => `PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain`; an unreadable or malformed pids file => `PREFLIGHT FAIL threads: cgroup pids budget unreadable` (both exit 6). No limited level => the check is skipped |
 
 Unreadable `df`, volume size, `MemAvailable`, `MemTotal`, core count or cgroup pids budget → FAIL (exit 6), never a guessed value (§11.4.201(4)).
 
-## Lock handling (lines 557-622)
+## Lock handling (lines 563-628)
 
 - No lock file → proceed (line 466).
 - Numeric PID > 1 whose helper `identity` begins `OK`:
@@ -314,49 +330,49 @@ Unreadable `df`, volume size, `MemAvailable`, `MemTotal`, core count or cgroup p
   - writer / unlock → 3, "whatever the lock's age, it is NOT stale"
     (line 482).
 - Holder dead, non-numeric content, PID ≤ 1, or alive-but-not-codegraph →
-  stale. Reader: WARN and continue (lines 488-491). Writer without
-  `--reap-dead-lock` → 4 (line 494). With it: re-check immediately before
+  stale. Reader: WARN and continue (lines 494-497). Writer without
+  `--reap-dead-lock` → 4 (line 500). With it: re-check immediately before
   removal (live → 3), then remove and append a `REAPED` line to
-  `index_runs/lock_reap.log` (lines 496-508).
+  `index_runs/lock_reap.log` (lines 502-514).
 - `/proc` scan via helper `scan` (writer 1 try, reader 3 tries 0.5 s apart)
-  → 3 on a live writer (lines 511-521).
+  → 3 on a live writer (lines 517-527).
 - Wrapper flock `.codegraph/.helix_index.flock` taken non-blocking; held by
-  another launcher → 3; cannot open → 2 (lines 523-527).
+  another launcher → 3; cannot open → 2 (lines 529-533).
 
 ## Exit codes (header lines 109-122)
 
 | Code | Meaning | Source |
 | --- | --- | --- |
-| 0 | Success / verified / detached launch without `--wait` / `--help` | 260, 443, 448, 454, 458, 499, 545 |
-| 1 | Indexer failed, verification FAILED, stock status failed, supervisor ended without result, unreadable result | 453, 459, 496, 502, 554, 560; result 1 at 186-188 |
-| 2 | Usage error / unknown op / bad option / flock file unopenable / whitespace path | 242-287, 394, 519 |
+| 0 | Success / verified / detached launch without `--wait` / `--help` | 260, 443, 448, 454, 458, 505, 551 |
+| 1 | Indexer failed, verification FAILED, stock status failed, supervisor ended without result, unreadable result | 453, 459, 502, 508, 560, 566; result 1 at 186-188 |
+| 2 | Usage error / unknown op / bad option / flock file unopenable / whitespace path | 242-287, 394, 525 |
 | 3 | Live writer (lock holder or `/proc` scan) or wrapper flock held | 348, 351, 369, 387, 395 |
 | 4 | Stale lock present, not reaped | 363 |
 | 5 | Safe runner unavailable — stock NEVER used as fallback | 415, 423, 426, 428, 430, 433, 436 |
-| 6 | Host preflight failed | 444, 507 |
+| 6 | Host preflight failed | 444, 513 |
 | 7 | STALL detected (via `--wait`) | result written at 175 |
 | 8 | Disk tripwire tripped (via `--wait`) | result written at 171 |
 
 Codes 7 and 8 (and a bulk-run 1) reach the caller only through `--wait`,
-which exits with the recorded `EXIT=` value (line 700).
+which exits with the recorded `EXIT=` value (line 706).
 
 ## Files written under `<P>/.codegraph/index_runs/`
 
 | File | Written by |
 | --- | --- |
-| `index_<UTC>.log` | bulk runner output (line 656) |
-| `sync_<UTC>.log` | incremental sync output (line 623) — not listed in the header |
-| `run_<id>.pids` | `supervisor=`, `indexer_launch=`, `indexer=`, `watcher=`, `tripwire=` (lines 151-175, 658) |
+| `index_<UTC>.log` | bulk runner output (line 662) |
+| `sync_<UTC>.log` | incremental sync output (line 629) — not listed in the header |
+| `run_<id>.pids` | `supervisor=`, `indexer_launch=`, `indexer=`, `watcher=`, `tripwire=` (lines 151-175, 664) |
 | `run_<id>.result` | `EXIT=<n>` + summary, atomic (lines 213-216) |
 | `watch_<id>.log` | `index_watch.py` output (line 171) |
 | `tripwire_<id>.log` (+ `.TRIPPED`) | `disk_tripwire.sh` (line 173) |
-| `supervisor_<id>.log` | detached supervisor stdout/stderr (line 668) |
-| `lock_reap.log` | reaped-lock decisions (line 506) |
-| `probe/`, `probe_verdict.json` | only when the patch tool says NOT_NEEDED (line 563) |
+| `supervisor_<id>.log` | detached supervisor stdout/stderr (line 674) |
+| `lock_reap.log` | reaped-lock decisions (line 512) |
+| `probe/`, `probe_verdict.json` | only when the patch tool says NOT_NEEDED (line 569) |
 
-`<id>` is `<UTC>_<pid>` (line 655). `watch_state.json` is deleted before each
-bulk launch (line 657). Also created: `<P>/.codegraph/.helix_index.flock`
-(line 525).
+`<id>` is `<UTC>_<pid>` (line 661). `watch_state.json` is deleted before each
+bulk launch (line 663). Also created: `<P>/.codegraph/.helix_index.flock`
+(line 531).
 
 ## Edge cases
 
@@ -394,7 +410,7 @@ container; the suite reads a redirected `meminfo` copy so the host's real memory
 
 ## Last verified
 
-2026-09-24 — read `codegraph_safe.sh` lines 1-561 in full (in slices);
+2026-09-24 — read `codegraph_safe.sh` lines 1-567 in full (in slices);
 `bash -n codegraph_safe.sh` passed. The script was NOT executed (a live
 indexer holds the project DB). Helper subcommand internals were not read.
 

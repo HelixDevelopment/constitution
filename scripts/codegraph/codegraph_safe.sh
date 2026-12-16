@@ -483,7 +483,13 @@ preflight() {
     # would shrink every derived reserve (review r3; fail closed, §11.4.201(4)).
     cores="$(hc_measure_cores 2>/dev/null)" || cores=""
     case "$cores" in ''|*[!0-9]*) echo "PREFLIGHT FAIL threads: core count unreadable (nproc or cgroup cpu.max of the chain)"; ok=1; cores=1 ;; esac
-    minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null || echo 1024)"
+    # An RLIMIT_NPROC that `ulimit -u` reports as neither a decimal (of at most 18 digits) nor 'unlimited' is FAIL with
+    # its own line, never the historical 1024 reserve taken silently and never shell noise from the headroom arithmetic
+    # below (review r7 N9: `|| echo 1024` hid it, then `$((tl - used))` ran on the non-number).
+    if minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null)"; then :; else
+        echo "PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '$(san "$tl" | cut -c1-40)')"; ok=1
+        tl=unreadable; minh=unresolved
+    fi
     # the raise is validated ONCE and used for both reserves (RLIMIT_NPROC and the cgroup pids chain): a plain decimal of
     # at most 18 digits after its leading zeros (inside int64, like host_capacity.sh _hc_isnum); a longer value is its own
     # FAIL (review r3 R3-G: it used to be reported as "not a decimal" and then broke a later `[` test with shell noise)
@@ -496,9 +502,9 @@ preflight() {
                echo "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '$(printf '%s' "$rh" | cut -c1-40)' is too large (more than 18 digits)"; ok=1; rh=0
            else rh="$rv"; fi ;;
     esac
-    [ "$rh" -gt "$minh" ] && minh="$rh"
+    [ "$minh" = unresolved ] || { [ "$rh" -gt "$minh" ] && minh="$rh"; }
     echo "thread_limit=$tl"; echo "threads_used=$used"; echo "min_thread_headroom=$minh"
-    if [ "$tl" != "unlimited" ]; then
+    if [ "$tl" != "unlimited" ] && [ "$tl" != unreadable ]; then
         head=$((tl - used))
         [ "$head" -ge "$minh" ] || { echo "PREFLIGHT FAIL threads: headroom $head < $minh (ulimit -u $tl, used $used) — §12.12"; ok=1; }
     fi
@@ -790,15 +796,24 @@ while [ ! -f "$RES" ]; do
     sleep "$POLL"
 done
 # The supervisor writes the result file and only THEN exits; until it exits it still holds the wrapper flock it
-# inherited (fd 9). Return only once it has exited (bounded, 30 s), so a writer started right after --wait returns never
-# finds the flock held (review r6: U38's back-to-back writers failed with exit 3 on a busy host, test U82).
+# inherited (fd 9). Return only once it has exited, so a writer started right after --wait returns never finds the flock
+# held (review r6: U38's back-to-back writers failed with exit 3 on a busy host, test U82). The bound is DERIVED: hc_timeout
+# scales a 30 s reference base by the measured core count and load (x1..x10, HELIX_TIMEOUT_SCALE overrides; review r7 N8,
+# test U83). On expiry --wait still returns the run's OWN exit code (the result file is final) with one WARN line: the
+# flock is then possibly still held, so the next writer is REFUSED (exit 3 "another codegraph_safe.sh holds"), never run
+# concurrently - the documented, fail-safe outcome, not a race. CG_SAFE_TEST_SVEXIT_BASE_S replaces the base for tests only.
 sv="$(sed -n 's/^supervisor=//p' "$RUNS/run_$ID.pids" | head -n 1)"; [ -n "$sv" ] || sv="$SVPID"
+svb=30   # host-limit: derived reference base (s) of the supervisor-exit wait on the 4-core reference host; hc_timeout scales it
+case "${CG_SAFE_TEST_SVEXIT_BASE_S:-}" in ''|*[!0-9]*|0*) ;; *) [ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 6 ] || svb="$CG_SAFE_TEST_SVEXIT_BASE_S" ;; esac
+command -v hc_timeout >/dev/null 2>&1 || { [ -r "$HC_LIB" ] && . "$HC_LIB"; }
+svw="$(hc_timeout "$svb" 2>/dev/null)" || svw=""
+case "$svw" in ''|*[!0-9]*) say "NOTICE: supervisor-exit wait not derivable ($HC_LIB); using the ${svb} s reference base"; svw="$svb" ;; esac
 i=0
-while [ "$i" -lt 300 ]; do
+while [ "$i" -lt $((svw * 10)) ]; do
     st="$(pstate "$sv")"; { [ "$st" = "-" ] || [ "$st" = "Z" ]; } && break
-    sleep 0.1; i=$((i + 1))   # host-limit: constant poll step of the bounded 30 s supervisor-exit wait
+    sleep 0.1; i=$((i + 1))   # host-limit: constant poll step of the derived supervisor-exit wait
 done
-[ "$i" -lt 300 ] || say "WARN: supervisor $sv still alive 30 s after its result file; the flock may still be held"
+[ "$i" -lt $((svw * 10)) ] || say "WARN: supervisor $sv still alive $svw s after its result file (derived wait budget); the wrapper flock may still be held, so a writer started now is refused (exit 3), never run concurrently"
 code="$(sed -n '1s/^EXIT=//p' "$RES")"
 sed -n '2,200p' "$RES"
 case "$code" in ''|*[!0-9]*) die 1 "unreadable result file $RES" ;; esac

@@ -240,7 +240,7 @@ export HOME="$OLDHOME"; unset SHELLCHECK_OPTS XDG_CONFIG_HOME
 [ "$RC" -eq 1 ] && [ "$(rules)" = "['SC2086']" ] \
     && ok "E1 env scrub: SHELLCHECK_OPTS=--exclude, a HOME and an XDG shellcheckrc with disable=all cannot hide SC2086" \
     || bad "E1 env scrub: rc=$RC rules=$(rules)"
-E1T=$(sc '(e["tool"]["argv"][0], "MemoryMax='"$MEMCAP"'M" in e["tool"]["argv"], "MemorySwapMax=0" in e["tool"]["argv"], "--norc" in e["tool"]["argv"], e["tool"]["argv"][-1], bool(e["tool"]["version"]), e["tool"]["timeout_s"], e["tool"]["memory_cap_mib"], e["tool"]["max_lines"], d["provenance"]["shellcheck_version"] == e["tool"]["version"], d["provenance"]["shellcheck_params"] == {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": '"$MEMCAP"', "max_lines": 10000}, e["tool"].get("test_mode"), e["tool"]["total_budget_s"])')
+E1T=$(sc '(e["tool"]["argv"][0], "MemoryMax='"$MEMCAP"'M" in e["tool"]["argv"], "MemorySwapMax=0" in e["tool"]["argv"], "--norc" in e["tool"]["argv"], e["tool"]["argv"][-1], bool(e["tool"]["version"]), e["tool"]["timeout_s"], e["tool"]["memory_cap_mib"], e["tool"]["max_lines"], d["provenance"]["shellcheck_version"] == e["tool"]["version"], d["provenance"]["shellcheck_params"] == {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": '"$MEMCAP"', "max_lines": 10000}, e["tool"].get("test_mode"), e["tool"]["total_budget_s"])')  # host-limit: test-fixture expected provenance of the gate defaults DEFAULT_SC_TIMEOUT and DEFAULT_EXCEPTION_TIMEOUT
 [ "$E1T" = "('systemd-run', True, True, True, '-', True, 60, $MEMCAP, 10000, True, True, True, 3600)" ] \
     && ok "E1b evidence: systemd-run scope cap argv (MemoryMax=${MEMCAP}M, MemorySwapMax=0), --norc, stdin, version + the exact shellcheck parameters in provenance (GR12), 60 s budget, caps, the 3600 s batch budget and TEST MODE are recorded" \
     || bad "E1b evidence: $E1T"
@@ -889,7 +889,7 @@ mutant GR9 '        if rpath in rows:=>>        if False:' m_l25
 mutant GR10 '    if declared is not None and not set(declared) <= set(rels):=>>    if False:' m_b8
 mutant GR11 'set(rel.split("/")[:-1]) & set(_VENDORED_DIRS)=>>set(rel.split("/")) & set(_VENDORED_DIRS)' m_l26
 mutant GR12 '                      "shellcheck_params": ctx.get("shellcheck_params"),=>>                      "shellcheck_params": None,' m_e1p \
-    'd["provenance"]["shellcheck_params"] != {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": '"$MEMCAP"', "max_lines": 10000}'
+    'd["provenance"]["shellcheck_params"] != {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": '"$MEMCAP"', "max_lines": 10000}'  # host-limit: test-fixture expected provenance of the gate defaults DEFAULT_SC_TIMEOUT and DEFAULT_EXCEPTION_TIMEOUT
 mutant M31 '_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s;&|()`])#"=>>_CANON_DIRECTIVE_RE = re.compile(r"^#"<AND>    if noncanon:=>>    if False:' 'm_d8 a'
 mutant M32 '    if noncanon:=>>    if False:<AND>_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s;&|()`])#"=>>_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s])#"' 'm_d8 b'
 mutant M33 '        bl = sorted(c for c in d["disable_codes"] if c in BLOCKING_INFO_RULES or c in suppressed_codes)=>>        bl = sorted(c for c in d["disable_codes"] if c in BLOCKING_INFO_RULES)' m_d10 \

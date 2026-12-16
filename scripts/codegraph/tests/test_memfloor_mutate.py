@@ -3,10 +3,10 @@
 # test_memfloor_mutate.py — mutant table for the consumer-data MemAvailable floor (resolve_mem_floor / preflight)
 # ============================================================================
 # Purpose      Single-edit (or, where noted, coordinated multi-edit) mutants of codegraph_safe.sh, each of which MUST turn the
-#              named unit case(s) of test_unit_safe.sh (U47-U81) RED (paired §1.1 mutation: a test that cannot fail is
+#              named unit case(s) of test_unit_safe.sh (U47-U84) RED (paired §1.1 mutation: a test that cannot fail is
 #              decoration). MF* = author mutants; R01-R15 = the independent reviewer's mutants (WF26 review of 2026-10-08)
 #              re-expressed against the round-2 code (same semantic edit; anchors re-mapped because resolve_mem_floor was
-#              rewritten); R16-R24 = round-2 additions for the S1-S10 classes; R26-R29 = the round-2 re-review's surviving mutants V02/V04/V15/V16 (T-A..T-C); R30-R35 = round-2.1 review WF31 (S-1 symlink size, db_bytes symlink, T-1 echo sanitiser on an existing file, T-2 TAB indentation, T-3 64 KiB boundary); H01-H24 = the dynamic-limits rounds (H16-H21 = review r3 CM2/CM4/CM5/R3-A/R3-G and the r4 core-count fail-closed; H22-H23 = review r4 RV-P2/RV-P4, H23 edits the copied ../lib/host_capacity.sh, H24 = the r4 nit: a pids.max of 0 is a real limit, not an unreadable budget). NC = NEGATIVE CONTROL: an identity edit that
+#              rewritten); R16-R24 = round-2 additions for the S1-S10 classes; R26-R29 = the round-2 re-review's surviving mutants V02/V04/V15/V16 (T-A..T-C); R30-R35 = round-2.1 review WF31 (S-1 symlink size, db_bytes symlink, T-1 echo sanitiser on an existing file, T-2 TAB indentation, T-3 64 KiB boundary); H01-H24 = the dynamic-limits rounds (H16-H21 = review r3 CM2/CM4/CM5/R3-A/R3-G and the r4 core-count fail-closed; H22-H23 = review r4 RV-P2/RV-P4, H23 edits the copied ../lib/host_capacity.sh, H24 = the r4 nit: a pids.max of 0 is a real limit, not an unreadable budget; H25-H32 = review r7 N8/N9: the derived supervisor-exit wait (U83) and a non-decimal RLIMIT_NPROC (U84); H33 = the r7 branch sweep: the digit guard of the test-only CG_SAFE_TEST_SVEXIT_BASE_S (U83); H34 = r7 own: the --wait path drops its sourcing of the capacity library (U83)). NC = NEGATIVE CONTROL: an identity edit that
 #              MUST leave every case green (proves the harness can tell a surviving edit from a killed one).
 # Usage        test_memfloor_mutate.py --list                  (id<TAB>red-cases<TAB>what)
 #              test_memfloor_mutate.py --apply <id> <copy-dir> (edits the copy in place)
@@ -14,7 +14,7 @@
 # Outputs      exit 0 applied (every anchor found EXACTLY once) / 1 anchor missing or ambiguous / 2 usage
 # Side effects edits files under <copy-dir> only
 # Dependencies python3 (stdlib)
-# Cross-refs   test_unit_safe.sh U47-U81, ../codegraph_safe.sh, test_memfloor_mutations.sh
+# Cross-refs   test_unit_safe.sh U47-U84, ../codegraph_safe.sh, test_memfloor_mutations.sh
 # ============================================================================
 import os
 import sys
@@ -92,6 +92,17 @@ M = [
     ("H24", [('               *:0,*) echo "cgroup_pids_free=0";', '               *:0,*x) echo "cgroup_pids_free=0";')], "U81", "review r4 nit: a pids.max of 0 is reported as an unreadable budget again"),
     ("H22", [('pids="$(hc_measure_pids_headroom)" || pids=""', 'pids="$(hc_measure_pids_headroom)" || pids=""; case $pids in *,*,*) pids="${pids%,*}" ;; esac')], "U81", "review r4 RV-P2: the preflight drops the outermost of three or more limited pids levels"),
     ("H23", [('        if [ "$_pm" != max ]; then', '        [ "$_pm" = max ] && break; if [ "$_pm" != max ]; then', "lib")], "U81", "review r4 RV-P4: the capacity library's walk stops at the first unlimited (middle) pids level"),
+    # review r7 N8 (the derived supervisor-exit wait, U83) and N9 (a non-decimal RLIMIT_NPROC, U84): own mutants of this round
+    ("H25", [('if minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null)"; then', 'if minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null || echo 1024)"; then')], "U84", "review r7 N9: a non-decimal RLIMIT_NPROC silently takes the historical 1024 reserve again"),
+    ("H26", [("""echo "PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '$(san "$tl" | cut -c1-40)')"; ok=1""", ":")], "U84", "review r7 N9: an unreadable RLIMIT_NPROC is not reported and does not fail the preflight"),
+    ("H27", [('if [ "$tl" != "unlimited" ] && [ "$tl" != unreadable ]; then', 'if [ "$tl" != "unlimited" ]; then')], "U84", "review r7 N9: the headroom arithmetic runs on an unreadable RLIMIT_NPROC (shell noise)"),
+    ("H28", [('svw="$(hc_timeout "$svb" 2>/dev/null)" || svw=""', 'svw="$svb"')], "U83", "review r7 N8: the supervisor-exit wait is the fixed base again (not scaled to the host)"),
+    ("H29", [('[ "$i" -lt $((svw * 10)) ] || say "WARN: supervisor', '[ "$i" -lt $((svw * 10)) ] || : "WARN: supervisor')], "U83", "review r7 N8: an expired supervisor-exit wait returns silently"),
+    ("H30", [('while [ "$i" -lt $((svw * 10)) ]; do', 'while [ "$i" -lt 300 ]; do')], "U83", "review r7 N8: the wait loop ignores the derived bound (fixed 30 s again)"),  # host-limit: test-fixture H30 mutant text restoring the fixed 30 s loop bound
+    ("H31", [("''|*[!0-9]*|0*) ;; *) [ \"${#CG_SAFE_TEST_SVEXIT_BASE_S}\" -gt 6 ]", "''|*[!0-9]*) ;; *) [ \"${#CG_SAFE_TEST_SVEXIT_BASE_S}\" -gt 6 ]")], "U83", "review r7 N8: a test base of 0 is accepted (a zero wait)"),
+    ("H32", [('case "$svw" in \'\'|*[!0-9]*) say "NOTICE: supervisor-exit wait not derivable', 'case "$svw" in \'\'|*[!0-9]*) : "NOTICE: supervisor-exit wait not derivable')], "U83", "review r7 N8: the fallback to the reference base is silent"),
+    ("H33", [('[ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 6 ] || svb=', '[ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 99 ] || svb=')], "U83", "review r7 branch sweep: a test base of more than 6 digits is accepted (the guard of the test-only override)"),
+    ("H34", [('command -v hc_timeout >/dev/null 2>&1 || { [ -r "$HC_LIB" ] && . "$HC_LIB"; }', ":")], "U83", "review r7 own: the --wait path no longer sources the capacity library (hc_timeout is undefined in the $(...) subshell, so the wait silently falls back to the unscaled base)"),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 

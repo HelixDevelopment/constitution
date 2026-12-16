@@ -88,7 +88,7 @@ muts=(
   "RV5-11 hc_measure_mem_total_kb ignores the cgroup|s#\[ \"\$1\" = max \] || _t=\$(_hc_min \"\$_t\" \"\$1\")#:#"
   # review r6 own mutants (the walk's parsing and the measures' validation; not in the reviewer's set)
   "O-1 memory.current not normalised (octal)|s#_hc_isnum \"\$_cur\" || return 2; _cur=\$(_hc_norm \"\$_cur\")#_hc_isnum \"\$_cur\" || return 2#"
-  "O-2 inactive_file not normalised (octal)|s#if _hc_isnum \"\$_ina\"; then _ina=\$(_hc_norm \"\$_ina\"); else _ina=0; fi#_hc_isnum \"\$_ina\" || _ina=0#"
+  "O-2 inactive_file not normalised (octal; adapted to the r7 table line)|s#_ina=\$(_hc_norm \"\$_ina\"); else _ina=0; fi#:; else _ina=0; fi#"
   "O-3 cpu quota rounded down, not up|s#_c=\$(( (_q + _p - 1) / _p ))#_c=\$(( _q / _p ))#"
   "O-4 cpu quota and period not normalised (octal)|s#_q=\$(_hc_norm \"\$_q\"); _p=\$(_hc_norm \"\$_p\"); #: ; #"
   "O-5 cpu.max read with read -r (fails without a trailing newline)|s#_cm=\$(cat \"\$_d/cpu.max\" 2>/dev/null) || return 2#read -r _cm < \"\$_d/cpu.max\" || return 2#"
@@ -115,24 +115,49 @@ killed=0; survived=0; broken=0
 # Each mutant run is bounded (review r6): a mutant that turns `return 2` into `continue` inside the `while :` chain walk of
 # hc_cg_walk (O-19, O-20) skips the step-up at the loop bottom and loops forever; unbounded, it hung the harness for 20+
 # minutes. The bound is measured, not guessed: five times the runtime of the unmutated suite under the same shell set.
-t0=$(date +%s)
-HC_PROPERTY_SHELLS=bash bash "$test" >/dev/null 2>&1; rc0=$?
-dur=$(( $(date +%s) - t0 ))
-[ "$rc0" -eq 0 ] || { echo "CONTROL FAILED (unmutated library, bash only, rc=$rc0): no mutant result can be believed"; exit 1; }
+# review r7 N10: the unmutated suite is timed TWICE and the slower run sets the bound (one sample on a busy host can be
+# short); only O-19 and O-20 may hang (they loop forever by construction), a hang of any other mutant is HUNG and fails
+dur=0
+for _i in 1 2; do
+  t0=$(date +%s)
+  HC_PROPERTY_SHELLS=bash bash "$test" >/dev/null 2>&1; rc0=$?
+  d=$(( $(date +%s) - t0 )); [ "$d" -gt "$dur" ] && dur=$d
+  [ "$rc0" -eq 0 ] || { echo "CONTROL FAILED (unmutated library, bash only, rc=$rc0): no mutant result can be believed"; exit 1; }
+done
 bound=$(( dur * 5 )); [ "$bound" -ge 60 ] || bound=60   # host-limit: test-fixture floor of the measured per-mutant bound
-echo "BOUND   ${bound}s per mutant (unmutated suite took ${dur}s)"
+echo "BOUND   ${bound}s per mutant (slower of two unmutated runs took ${dur}s)"
+hung=0
+judge() { # judge <name> <rc>
+  case $2 in
+    0) echo "SURVIVED $1"; survived=$((survived+1)) ;;
+    124|137) case $1 in
+               "O-19 "*|"O-20 "*) echo "KILLED  $1 (hung as expected: ended by the ${bound}s bound)"; killed=$((killed+1)) ;;
+               *) echo "HUNG    $1 (ended by the ${bound}s bound; only O-19 and O-20 may hang)"; hung=$((hung+1)) ;;
+             esac ;;
+    *) echo "KILLED  $1"; killed=$((killed+1)) ;;
+  esac
+}
 for m in "${muts[@]}"; do
   name="${m%%|*}"; expr="${m#*|}"
   cp "$lib" "$sb/lib.sh"; sed -i "$expr" "$sb/lib.sh"
   if cmp -s "$lib" "$sb/lib.sh"; then echo "BROKEN  $name (sed changed nothing)"; broken=$((broken+1)); continue; fi
   HC_PROPERTY_SHELLS=bash timeout -k 5 "$bound" bash "$test" --lib "$sb/lib.sh" >/dev/null 2>&1; rc=$?   # host-limit: test-fixture grace before the kill signal
-  case $rc in
-    0) echo "SURVIVED $name"; survived=$((survived+1)) ;;
-    124|137) echo "KILLED  $name (hung: ended by the ${bound}s bound)"; killed=$((killed+1)) ;;
-    *) echo "KILLED  $name"; killed=$((killed+1)) ;;
-  esac
+  judge "$name" "$rc"
+done
+# review r7: exact-text mutants (test_host_capacity_xmuts.py): the reviewer's RH mutants adopted verbatim (RH-5, RH-6 and
+# RH-18 adapted to the r7 lines, which announce the fallback first; the replaced value and the dropped measurement are the
+# reviewer's own) and the round-7 mutants R7-H* of the changed code (caller IFS, notices). An old text that does not occur
+# exactly once makes the mutant BROKEN.
+xm="$here/test_host_capacity_xmuts.py"
+nx="$(python3 "$xm" count)" || { echo "BROKEN  exact-text mutant table unreadable"; broken=$((broken+1)); nx=0; }
+for ((xi = 0; xi < nx; xi++)); do
+  name="$(python3 "$xm" name "$xi")"
+  cp "$lib" "$sb/lib.sh"
+  if ! python3 "$xm" apply "$xi" "$sb/lib.sh" || cmp -s "$lib" "$sb/lib.sh"; then echo "BROKEN  $name"; broken=$((broken+1)); continue; fi
+  HC_PROPERTY_SHELLS=bash timeout -k 5 "$bound" bash "$test" --lib "$sb/lib.sh" >/dev/null 2>&1; rc=$?   # host-limit: test-fixture grace before the kill signal
+  judge "$name" "$rc"
 done
 # control: the unmutated library passes
 bash "$test" >/dev/null 2>&1 && echo "CONTROL unmutated library passes" || { echo "CONTROL FAILED"; survived=$((survived+1)); }
-echo "mutations: $killed killed, $survived survived, $broken broken"
-[ "$survived" -eq 0 ] && [ "$broken" -eq 0 ]
+echo "mutations: $killed killed, $survived survived, $broken broken, $hung hung"
+[ "$survived" -eq 0 ] && [ "$broken" -eq 0 ] && [ "$hung" -eq 0 ]

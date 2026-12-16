@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
-| Last modified | 2026-12-15 (review r6: re-measured corpus, regenerated enumeration and baseline, r6 evidence) |
+| Revision | 7 |
+| Last modified | 2026-12-16 (review r7: 16 grammar alternatives, re-measured corpus, regenerated enumeration and baseline, r7 evidence) |
 | Created | 2026-12-09 |
 | Status | enumeration complete; fixes partial (see "Remaining") |
 
@@ -14,19 +14,24 @@ at run time (§12.11, §11.4.6), never a literal tuned to one host.
 
 `scripts/host_limits/scan_host_literals.py --tsv docs/host_limits/enumeration.tsv` over every tracked file in
 the scanned directories (`scripts/ tests/ progressive/ actions/ plugins/ mcp/ upstreams/ skills/ templates/` and the
-repository top level; submodules excluded). Control needles (round 6): 50 positive, 1 Python, 2 multi-hit, 9 multi-line,
-47 derivation (18 alternatives, both directions), 12 file, 3 negative, 2 comment, 0 failed. A corpus
-control needle (`host-limit-control-needle`, in `scripts/gates/cm_host_limits_derived.sh`) must be found through
-the same tracked-file walk, or the gate is BLIND. Corpus (2026-12-15, round 6): 3153 files, 3360 hits, 80 listed
-gaps, 0 unreadable. Columns: `path:line kind value class code_or_comment direction text`.
+repository top level; submodules excluded). Control needles (review r7): 54 positive, 1 Python, 2 multi-hit, 9
+multi-line, 47 derivation (18 alternatives, both directions), 54 grammar (16 alternatives, both directions), 12 file,
+4 negative, 2 comment, 0 failed. A corpus control needle (`host-limit-control-needle`, in
+`scripts/gates/cm_host_limits_derived.sh`) must be found through the same tracked-file walk, or the gate is BLIND.
+Corpus (2026-12-16, review r7, final tree): 3155 files, 4181 hits, 81 listed gaps, 0 unreadable (round 6: 3153 files,
+3360 hits, 80 gaps; 16 of the hits are test-fixture annotations and comments on the test lines the r7 branch sweep
+added). The rise is the r7 grammar: the round-6 scanner (taken from `a3020a78`) and the r7 scanner, run on the same
+final tree, give 3408 and 4181 hits, and every round-6 hit is still reported with the same kind, class and comment
+field (0 lost, 773 added; r7 evidence, `census/diff_c5b.txt`). Columns: `path:line kind value class code_or_comment direction text`.
 
 ### Listed gaps (never counted as clean)
 
-- 76 lines longer than 600 characters: only the first 600 are scanned; each is printed as a `GAP truncated` line.
+- 77 lines longer than 600 characters: only the first 600 are scanned; each is printed as a `GAP truncated` line.
 - 2 files larger than the size cap and 2 tracked symbolic links: not read, printed as `GAP oversize` / `GAP symlink`.
-- 385 tracked code files outside the scanned directories are not scanned at all: `docs/qa` 347, `docs/research` 20,
-  `.specify` 8, `docs/mission` 4, `.pi` 2, `docs/findings` 2, others 2 (re-measured 2026-12-15, review r6, with
-  `git ls-files` against the scanner's own `tracked_files`). Widening the scope is owed work.
+- 386 tracked code files outside the scanned directories are not scanned at all: `docs/qa` 347, `docs/research` 20,
+  `.specify` 8, `docs/mission` 4, `.pi` 2, `docs/findings` 2, others 3 (re-measured 2026-12-16, review r7, with
+  `git ls-files` against the scanner's own `tracked_files`; the new one is the r6 evidence tool under
+  `docs/host_limits/evidence/`). Widening the scope is owed work.
 - Indirection is not followed: a literal assigned to a variable that is used as a limit elsewhere is counted only
   where the literal is written, and moving a literal into a variable is not a derivation.
 - `derived` is decided per statement (review r2 F-C), never per line: a capacity call or read counts only as a whole
@@ -62,7 +67,21 @@ scanner; a path counts as test when it is under `tests/`, or its file name start
 | annotated `host-limit:` | 143 | 188 | 1 |
 | literal | 591 | 2211 | 146 |
 
-`derived` fell because a derivation now counts only as a whole token in a call shape (review r6 S-2/S-3). 132 of the
+Round 7 (2026-12-16, same rules):
+
+| Class | Code, production | Code, test | Comment |
+| --- | ---: | ---: | ---: |
+| derived | 2 | 17 | 0 |
+| override (env / flag) | 59 | 29 | — |
+| annotated `host-limit:` | 186 | 244 | 5 |
+| literal | 852 | 2599 | 188 |
+
+The literal counts rose because the 16 r7 grammar alternatives report forms the round-6 kinds missed (for example
+`timeout --kill-after=5 300`, counted `while [ "$i" -lt 300 ]` waits, `*_BUDGET = 3600`); they are pre-existing lines,
+not new ones. Production literal-in-code by kind (round 7): timeout 601, sleep 142, memory 43, parallelism 21,
+load-psi 17, retry 9, batch 7, disk 4, mem-fraction 4, threads 3, heap 1.
+
+`derived` fell in round 6 because a derivation now counts only as a whole token in a call shape (review r6 S-2/S-3). 132 of the
 143 production `annotated` hits are the scanner's own control-needle texts in `scripts/host_limits/scan_host_literals.py`
 (each marked `host-limit: test-fixture`). Production literal-in-code by kind (round 6): timeout 379, sleep 115, memory
 37, load-psi 17, parallelism 16, retry 9, batch 7, disk 4, mem-fraction 4, threads 2, heap 1. The current per-kind
@@ -76,8 +95,12 @@ occurrences (120 in `scripts/fastcycle/tests/test_host_guard_red.sh`; all on lin
 the r6 classifier no longer credits as derived, for example an environment prefix `FC_GUARD_NPROC=4`) and -32 (lines
 this vehicle added, now annotated; pre-existing test lines now marked `host-limit: test-fixture`; numbers in trailing
 comments). No row remains for a line this vehicle added: that is checked by a diff against the merge-base with `main`
-(`literal_code_hits_on_added_lines=0`, see the r6 evidence). The written justification is the comment block at the
-top of the baseline. No new literal was written to get rows in. The gate `CM-HOST-LIMITS-DERIVED`
+(`literal_code_hits_on_added_lines=0`, see the r6 evidence). Round 7: 2911 keys, 3451 occurrences (+649 occurrences
+under 577 keys: 506 new rows and 71 rows whose count rose by 1; -0; timeout 621, threads 13, memory 8, parallelism 7), all on lines unchanged against the merge-base
+with `main`; the literals the r7 shapes found on lines this vehicle added were annotated in the code instead, and the
+check again gives `literal_code_hits_on_added_lines=0` on the final tree, with a planted control row found (r7
+evidence, `census/branch_added4.txt`, `census/branch_added4_needle.txt`). The written
+justification is the comment block at the top of the baseline. No new literal was written to get rows in. The gate `CM-HOST-LIMITS-DERIVED`
 (see `docs/scripts/cm_host_limits_derived.md`) fails on a new literal, on an extra copy of a baselined line, on a
 stale baseline row, and on any baseline growth against the merge-base with `main`.
 
@@ -125,10 +148,13 @@ Evidence of review round 4 (RED before the fix, GREEN after, two final runs of e
 Evidence of review round 5 (same shape, with SHA256SUMS): [`evidence/r5_2026-12-15/`](evidence/r5_2026-12-15/).
 Evidence of review round 6 (structural replacement; RED on the round-5 tip, GREEN twice on the committed head,
 with SHA256SUMS): [`evidence/r6_2026-12-15/`](evidence/r6_2026-12-15/).
+Evidence of review round 7 (fallback / override / error-path table, census of the r7 grammar, RED on `a3020a78`,
+GREEN twice on the committed head, with SHA256SUMS): [`evidence/r7_2026-12-16/`](evidence/r7_2026-12-16/).
 
 ## Remaining (by blast radius)
 
-1. ~363 production timeouts and ~104 sleeps are still literal. The helper offers `hc_timeout <base>`; converting them
+1. 601 production timeouts and 142 sleeps are still literal (round 7 count; round 1 counted ~363 and ~104 with the
+   older grammar). The helper offers `hc_timeout <base>`; converting them
    is mechanical batch work, still owed. Hits in files owned by in-flight vehicles (jev calibration, Pi harness reap,
    live harness and matrices, lumen wait, upstream-fork register, id allocator) were left untouched by instruction.
 2. mermaid job default, baseline_replay floors, sonarqube mem_limit (above).
@@ -145,8 +171,8 @@ with SHA256SUMS): [`evidence/r6_2026-12-15/`](evidence/r6_2026-12-15/).
    cross-host false refusal, P-3), a cap above the upper clamp and a zero cap are refused. The cache-reuse check
    `_params_mismatch` compares a cached pack's cap with this host's derived cap; a difference only marks the cache stale
    (the pack is rebuilt), it never refuses a pack.
-6. `CM-HOST-LIMITS-DERIVED` is not in the §11.4.32 sweep: it takes 57 s wall (re-measured 2026-12-15, review r6,
-   on a quiet host), over the sweep's ~30 s per-check bound (registered as `too-slow-for-sweep` in `config/constitution_rules_sweep_unregistered.tsv`). An incremental
+6. `CM-HOST-LIMITS-DERIVED` is not in the §11.4.32 sweep: it takes 85.6 s wall (re-measured 2026-12-16, review r7,
+   default mode, `nice -n 10`, 1-minute load about 4, 3155 files; 57 s in round 6 with the smaller grammar), over the sweep's ~30 s per-check bound (registered as `too-slow-for-sweep` in `config/constitution_rules_sweep_unregistered.tsv`). An incremental
    mode (scan changed files only) is owed before it can join the sweep; until then it protects nothing unless run.
 7. Integration with the parallel `vehicle/cg-writer-limits`: its tracked `config/index/writer_limits.yaml`
    (`min_mem_avail_gib: 20`) is a host-tuned literal floor. With the cgroup-aware total it can never pass on a host whose

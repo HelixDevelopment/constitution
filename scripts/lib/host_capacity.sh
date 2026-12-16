@@ -24,7 +24,16 @@
 #                 (weak / medium / strong) is tested without any environment seam.
 #                 They print one decimal integer on stdout and return 0, or return 2
 #                 on bad input (non-decimal, zero where a positive value is needed).
-#   hc_*          convenience wrappers = measure + derive for the live host.
+#   hc_*          convenience wrappers = measure + derive for the live host. Where a measurement fails they fall back
+#                 to a DOCUMENTED value, return 0 and print one `host_capacity: NOTICE ...` line on stderr (review r7
+#                 N9; the measurement itself is never guessed, the fallback is a stated policy, never silent):
+#                   hc_timeout_scale_pct  cores unmeasurable -> 100 (the reference budget, unscaled);
+#                                         load unmeasurable  -> load taken as 0 (load factor 1)
+#                   hc_jobs               any capacity input unmeasurable -> 1 job (serial), HELIX_JOBS not applied
+#                   hc_timeout            inherits the scale fallback above
+#                 hc_ceiling_kb has no fallback (exit 2). Callers that must fail closed call hc_measure_* themselves.
+#   IFS           every function splits with the DEFAULT IFS whatever the caller has set (newline+tab, empty, `0`):
+#                 each subshell body starts with `unset IFS`; the caller's IFS is never changed (review r7 N2).
 #
 # Consumer DATA (§11.4.35) - every derived value has an override; an override is a
 #   decimal integer and is used as given, but NEVER above the §12.6 ceiling for
@@ -87,11 +96,12 @@
 # Cross-refs: Constitution §12.6, §12.9, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.201, §11.4.225.
 
 _hc_isnum() { case ${1-} in ''|*[!0-9]*) return 1 ;; esac; [ "${#1}" -le 18 ]; }   # <= 18 digits: inside int64
-_hc_pct()   { printf '%s' $(( $1 / 100 * $2 + $1 % 100 * $2 / 100 )); }          # x * pct / 100 without overflow
+_hc_pct()   { printf '%s' "$(( $1 / 100 * $2 + $1 % 100 * $2 / 100 ))"; }        # x * pct / 100 without overflow (quoted: r7 N2)
 _hc_norm()  { _hc_v=$1; while :; do case $_hc_v in 0?*) _hc_v=${_hc_v#0} ;; *) break ;; esac; done; printf '%s' "$_hc_v"; }
 _hc_min()   { if [ "$1" -lt "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 _hc_max()   { if [ "$1" -gt "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 _hc_clamp() { _hc_c=$(_hc_max "$1" "$2"); _hc_min "$_hc_c" "$3"; }
+_hc_notice() { printf 'host_capacity: NOTICE %s\n' "$*" >&2; }   # a documented fallback is announced on stderr (r7 N9)
 
 # ----------------------------------------------------------------- measure ---
 # hc_cg_walk <cgroup_root> <relative_path> [all|memory|cpu|pids]: walk the cgroup and every ancestor (pure: no env, a
@@ -101,6 +111,7 @@ _hc_clamp() { _hc_c=$(_hc_max "$1" "$2"); _hc_min "$_hc_c" "$3"; }
 #   measurement first, so the pids branch of a caller was unreachable). Exit 2 when a limit file of a read controller
 #   exists but is unreadable or malformed, or on a bad argument.
 hc_cg_walk() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _root=${1-}; _rel=${2-}; _sel=${3:-all}
   [ -n "$_root" ] && [ -d "$_root" ] || return 2
   case $_rel in /*|'') ;; *) return 2 ;; esac
@@ -120,11 +131,11 @@ hc_cg_walk() (
       if [ "$_l" != max ]; then
         if [ "$_lim" = max ]; then _lim=$_l; else _lim=$(_hc_min "$_lim" "$_l"); fi
         [ -r "$_d/memory.current" ] || return 2
-        _cur=$(cat "$_d/memory.current" 2>/dev/null); _hc_isnum "$_cur" || return 2; _cur=$(_hc_norm "$_cur")
+        _cur=$(cat "$_d/memory.current" 2>/dev/null) || return 2; _hc_isnum "$_cur" || return 2; _cur=$(_hc_norm "$_cur")
         _ina=0   # leading zeros are decimal (review r5: `$(( 0123 / 1024 ))` is octal, `08...` an arithmetic error)
         if [ -r "$_d/memory.stat" ]; then
-          _ina=$(awk '$1=="inactive_file"{print $2; exit}' "$_d/memory.stat" 2>/dev/null)
-          if _hc_isnum "$_ina"; then _ina=$(_hc_norm "$_ina"); else _ina=0; fi
+          if _ina=$(awk '$1=="inactive_file"{print $2; exit}' "$_d/memory.stat" 2>/dev/null) && _hc_isnum "$_ina"; then
+            _ina=$(_hc_norm "$_ina"); else _ina=0; fi   # a failed or malformed read adds nothing (r7 fallback table)
         fi
         _fr=$(( _l - _cur / 1024 + _ina / 1024 )); [ "$_fr" -ge 0 ] || _fr=0
         if [ "$_free" = max ]; then _free=$_fr; else _free=$(_hc_min "$_free" "$_fr"); fi
@@ -153,7 +164,7 @@ hc_cg_walk() (
         if [ "$_pm" != max ]; then
           _hc_isnum "$_pm" || return 2; _pm=$(_hc_norm "$_pm")
           [ -r "$_d/pids.current" ] || return 2
-          _pc=$(cat "$_d/pids.current" 2>/dev/null); _hc_isnum "$_pc" || return 2
+          _pc=$(cat "$_d/pids.current" 2>/dev/null) || return 2; _hc_isnum "$_pc" || return 2
           _ph=$(( _pm - $(_hc_norm "$_pc") )); [ "$_ph" -ge 0 ] || _ph=0
           if [ "$_pids" = max ]; then _pids="$_ph:$_pm"; else _pids="$_pids,$_ph:$_pm"; fi
         fi
@@ -167,15 +178,23 @@ hc_cg_walk() (
   case $_sel in memory) _cpu=-; _pids=- ;; cpu) _lim=-; _free=-; _pids=- ;; pids) _lim=-; _free=-; _cpu=- ;; esac
   printf '%s %s %s %s\n' "$_lim" "$_free" "$_cpu" "$_pids"
 )
-# _hc_cg_live [controller]: hc_cg_walk for this process (cgroup v2 unified line "0::<path>"); no v2 => "max max max max".
-_hc_cg_live() (
-  [ -r /proc/self/cgroup ] || { printf 'max max max max\n'; return 0; }
-  _rel=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null | head -n 1)
-  [ -n "$_rel" ] && [ -d /sys/fs/cgroup ] || { printf 'max max max max\n'; return 0; }
-  hc_cg_walk /sys/fs/cgroup "$_rel" "$@"
+# _hc_cg_live_at <proc_cgroup_file> <cgroup_root> [controller]: hc_cg_walk for the process whose cgroup file is given
+#   (cgroup v2 unified line "0::<path>"). No readable file, no v2 line or no root directory => "max max max max" (no limit
+#   found: only the host-wide measurements bind). Pure (no fixed path), so a fixture tests every branch (review r7 table).
+_hc_cg_live_at() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
+  [ $# -ge 2 ] || return 2
+  _pf=$1; _cr=$2; shift 2
+  [ -r "$_pf" ] || { printf 'max max max max\n'; return 0; }
+  _rel=$(sed -n 's/^0:://p' "$_pf" 2>/dev/null | head -n 1)
+  [ -n "$_rel" ] && [ -d "$_cr" ] || { printf 'max max max max\n'; return 0; }
+  hc_cg_walk "$_cr" "$_rel" "$@"
 )
+# _hc_cg_live [controller]: the walk for THIS process.
+_hc_cg_live() { _hc_cg_live_at /proc/self/cgroup /sys/fs/cgroup "$@"; }
 # hc_measure_cores: CPUs this process may use = min(affinity nproc, cgroup cpu.max quota over the whole chain).
 hc_measure_cores() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _n=$(nproc 2>/dev/null) || _n=""
   _hc_isnum "$_n" || return 2
   _w=$(_hc_cg_live cpu) || return 2
@@ -187,6 +206,7 @@ hc_measure_cores() (
 _hc_meminfo() { awk -v k="$1:" '$1==k {print $2; exit}' /proc/meminfo 2>/dev/null; }
 # hc_measure_mem_total_kb: min(MemTotal, effective cgroup limit = min of memory.max/memory.high over the chain).
 hc_measure_mem_total_kb() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _t=$(_hc_meminfo MemTotal); _hc_isnum "$_t" || return 2
   _w=$(_hc_cg_live memory) || return 2
   set -f; set -- $_w
@@ -196,6 +216,7 @@ hc_measure_mem_total_kb() (
 )
 # hc_measure_mem_avail_kb: min(MemAvailable, the smallest cgroup headroom over the chain).
 hc_measure_mem_avail_kb() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _a=$(_hc_meminfo MemAvailable); _hc_isnum "$_a" || return 2
   _w=$(_hc_cg_live memory) || return 2
   set -f; set -- $_w
@@ -206,6 +227,7 @@ hc_measure_mem_avail_kb() (
 # hc_measure_pids_headroom: every cgroup pids level of the chain as "free:limit[,free:limit...]" (deepest first), or `max`.
 #   Feed it to hc_derive_pids_binding / hc_derive_jobs, which choose the binding level (review r3 R3-A).
 hc_measure_pids_headroom() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _w=$(_hc_cg_live pids) || return 2
   set -f; set -- $_w
   case ${4-} in max) ;; ''|*[!0-9:,]*) return 2 ;; esac
@@ -213,6 +235,7 @@ hc_measure_pids_headroom() (
 )
 # hc_measure_nproc_limit: soft RLIMIT_NPROC, or `unlimited`.
 hc_measure_nproc_limit() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _v=$(awk '/^Max processes[ \t]/ && NF >= 4 {print $3; exit}' /proc/self/limits 2>/dev/null)
   # shellcheck disable=SC3045
   [ -n "$_v" ] || _v=$(ulimit -u 2>/dev/null)  # host-limit: derived measurement of RLIMIT_NPROC, not a limit
@@ -220,12 +243,14 @@ hc_measure_nproc_limit() (
 )
 # hc_measure_threads_used: threads owned by the real uid (§12.12 census).
 hc_measure_threads_used() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _o=$(ps -L --no-headers -U "$(id -ru)" 2>/dev/null) || return 2
   [ -n "$_o" ] || return 2
   printf '%s\n' "$_o" | grep -c ''
 )
 # hc_measure_load_x100: 1-minute load average x 100.
 hc_measure_load_x100() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   awk '{ printf "%d\n", $1 * 100 }' /proc/loadavg 2>/dev/null | grep -E '^[0-9]+$' || return 2  # host-limit: derived measurement of load
 )
 # hc_measure_disk_free_bytes <path> / hc_measure_disk_total_bytes <path>
@@ -235,16 +260,19 @@ hc_measure_disk_total_bytes() ( _d=$(df -B1 --output=size  "${1:-.}" 2>/dev/null
 # ------------------------------------------------------------------ derive ---
 # hc_derive_ceiling_kb <mem_total_kb>                         §12.6 60% ceiling
 hc_derive_ceiling_kb() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _hc_isnum "${1-}" || return 2; _t=$(_hc_norm "$1"); [ "$_t" -ge 1 ] || return 2
   _hc_pct "$_t" 60; printf '\n'  # host-limit: constant the §12.6 60% ceiling itself
 )
 # hc_derive_reserve_cores <cores>
 hc_derive_reserve_cores() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _hc_isnum "${1-}" || return 2; _c=$(_hc_norm "$1"); [ "$_c" -ge 1 ] || return 2
   _hc_max 1 $(( _c / 8 )); printf '\n'
 )
 # hc_derive_thread_reserve <nproc_limit|unlimited> [cores]   (cores default 1)
 hc_derive_thread_reserve() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _c=${2:-1}; _hc_isnum "$_c" || return 2; _c=$(_hc_norm "$_c"); [ "$_c" -ge 1 ] || return 2
   [ "$_c" -le 1000000000000000 ] || _c=1000000000000000   # host-limit: constant int64 saturation (64 * cores must not wrap)
   _r=$(_hc_max 1024 $(( 64 * _c )))   # host-limit: constant §12.12 historical floor and per-core thread demand
@@ -260,12 +288,13 @@ hc_derive_thread_reserve() (
 #   deepest first). Prints "<free> <limit> <reserve>" of that level (reserve = the one compared, raise included), or
 #   `max` when no level has a pids limit. One implementation for hc_derive_jobs and the codegraph preflight (§11.4.274).
 hc_derive_pids_binding() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   set -f   # the level list is split on commas below: no pathname expansion of its pieces
   _hc_isnum "${1-}" || return 2; _c=$(_hc_norm "$1"); [ "$_c" -ge 1 ] || return 2
   _rs=${3:-0}; _hc_isnum "$_rs" || return 2; _rs=$(_hc_norm "$_rs")
   case ${2-} in max) printf 'max\n'; return 0 ;; ''|,*|*,|*,,*) return 2 ;; esac
   _bs=''; _out=''
-  _ifs=$IFS; IFS=,; set -- $2; IFS=$_ifs
+  IFS=,; set -- $2; unset IFS   # restore the DEFAULT IFS (r7 N2: restoring a caller's empty IFS kept splitting off)
   for _e in "$@"; do
     case $_e in *:*:*|:*|*:) return 2 ;; *:*) ;; *) return 2 ;; esac
     _f=${_e%%:*}; _l=${_e#*:}
@@ -284,6 +313,7 @@ hc_derive_pids_binding() (
 #                limited cgroup pids level as free:limit; `nocpu` drops only the CPU-reserve bound, for the HELIX_JOBS
 #                override cap; any other 9th argument is exit 2)
 hc_derive_jobs() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   [ $# -ge 6 ] || return 2
   for _x in "$1" "$2" "$3" "$4" "$6"; do _hc_isnum "$_x" || return 2; done
   _c=$(_hc_norm "$1"); _a=$(_hc_norm "$2"); _t=$(_hc_norm "$3"); _pj=$(_hc_norm "$4"); _u=$(_hc_norm "$6")
@@ -316,6 +346,7 @@ hc_derive_jobs() (
 )
 # hc_derive_timeout_scale_pct <cores> <load_x100>
 hc_derive_timeout_scale_pct() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
   _c=$(_hc_norm "$1"); _l=$(_hc_norm "$2"); [ "$_c" -ge 1 ] || return 2
   _f1=$(_hc_max 100 $(( 400 / _c )))            # weak-CPU factor x100 (reference 4 cores)
@@ -325,6 +356,7 @@ hc_derive_timeout_scale_pct() (
 )
 # hc_derive_scaled_timeout <base_seconds> <scale_pct>
 hc_derive_scaled_timeout() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
   _b=$(_hc_norm "$1"); _p=$(_hc_clamp "$(_hc_norm "$2")" 100 1000)   # a scale never shortens and never exceeds x10
   [ "$_b" -le 1000000000000000 ] || _b=1000000000000000             # saturate: (b * 1000) stays inside int64
@@ -332,6 +364,7 @@ hc_derive_scaled_timeout() (
 )
 # hc_derive_mem_floor_kb <need_kb> <mem_total_kb>   (exit 3 when the need exceeds the ceiling; value printed is the cap)
 hc_derive_mem_floor_kb() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _hc_isnum "${1-}" || return 2
   _ce=$(hc_derive_ceiling_kb "${2-}") || return 2
   _n=$(_hc_norm "$1")
@@ -340,6 +373,7 @@ hc_derive_mem_floor_kb() (
 )
 # hc_derive_disk_floor_bytes <volume_total_bytes> <expected_write_bytes>
 hc_derive_disk_floor_bytes() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _hc_isnum "${1-}" && _hc_isnum "${2-}" || return 2
   _vt=$(_hc_norm "$1"); _ew=$(_hc_norm "$2")
   _g=1073741824
@@ -350,15 +384,17 @@ hc_derive_disk_floor_bytes() (
 # ------------------------------------------------------------ live wrappers ---
 # hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE (DATA) wins when it is a decimal >= 100; else derived.
 hc_timeout_scale_pct() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   if _hc_isnum "${HELIX_TIMEOUT_SCALE-}" && [ "$(_hc_norm "$HELIX_TIMEOUT_SCALE")" -ge 100 ]; then
     _hc_min "$(_hc_norm "$HELIX_TIMEOUT_SCALE")" 1000; printf '\n'; return 0   # same x10 ceiling as the derived scale
   fi
-  _c=$(hc_measure_cores) || { printf '100\n'; return 0; }
-  _l=$(hc_measure_load_x100) || _l=0
+  _c=$(hc_measure_cores) || { _hc_notice "hc_timeout_scale_pct: core count unmeasurable; scale 100 (the reference budget, unscaled)"; printf '100\n'; return 0; }
+  _l=$(hc_measure_load_x100) || { _hc_notice "hc_timeout_scale_pct: load unmeasurable; load factor 1 (load taken as 0)"; _l=0; }
   hc_derive_timeout_scale_pct "$_c" "$_l"
 )
 # hc_timeout <base_seconds>: a literal timeout tuned on the 4-core reference host, scaled to this host.
 hc_timeout() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _hc_isnum "${1-}" || return 2
   _s=$(hc_timeout_scale_pct)
   hc_derive_scaled_timeout "$1" "$_s"
@@ -366,10 +402,11 @@ hc_timeout() (
 # hc_jobs <per_job_kb> [threads_per_job]: HELIX_JOBS (DATA) wins when it is a decimal >= 1, capped by the derived limit's
 # memory, thread and cgroup pids bounds; otherwise derived. Unmeasurable host => 1 (conservative, §11.4.201(4)).
 hc_jobs() (
+  unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _pj=${1:-1048576}; _tp=${2:-1}
   _c=$(hc_measure_cores) && _a=$(hc_measure_mem_avail_kb) && _t=$(hc_measure_mem_total_kb) \
     && _l=$(hc_measure_nproc_limit) && _u=$(hc_measure_threads_used) && _p=$(hc_measure_pids_headroom) \
-    || { printf '1\n'; return 0; }
+    || { _hc_notice "hc_jobs: capacity unmeasurable (cores, memory, RLIMIT_NPROC, threads or cgroup pids); 1 job, HELIX_JOBS not applied"; printf '1\n'; return 0; }
   _drc=0; _d=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_p") || _drc=$?   # `|| ` keeps a caller's set -e from eating the documented 1
   [ "$_drc" -eq 0 ] || { printf '1\n'; return "$_drc"; }
   if _hc_isnum "${HELIX_JOBS-}" && [ "$(_hc_norm "$HELIX_JOBS")" -ge 1 ]; then

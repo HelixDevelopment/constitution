@@ -41,6 +41,18 @@ Classification per hit (heuristic, then reviewable):
   Overrides are `${VAR:-N}` / `${VAR-N}` / `${VAR:=N}` / `${VAR=N}` with the literal inside; `${VAR:+N}`
   substitutes N only when VAR is SET, so it is not an override.
 
+Literal shapes (review r7 N5)
+  The KINDS regexes run first (the `timeout` command with short and long options and a duration with a fraction
+  or a unit: `timeout -s KILL <n>`, `timeout --kill-after=<n> <n>`, `timeout -v <n>.<n>s`). Then 16 named GRAMMAR_ALTS
+  add shapes the kinds miss: the kill-after grace, counted wait-loop bounds, `sleep .<n>` / `sleep <n>s`,
+  signal.alarm / threading.Timer, positional waits (p.wait(N), setTimeout(f, N), wait_for(c, N), N*time.Second),
+  *_THREADS=N, make -j"N", CPU affinity lists, Thread/ProcessPoolExecutor(N), CPUQuota= / --cpus, container
+  memory options, ulimit -v / prlimit, setrlimit(RLIMIT_AS..), N * 1024 ** 3 / N << 30, *_BUDGET / *_S /
+  *_MS = N, and quoted duration keys. The first kind that matches a number keeps it. A zero never matches the
+  alternatives that use _NZ (an initial value or a cancel). Each alternative has needles in both directions
+  (GRAMMAR_NEEDLES): a positive reported as a literal at the alternative's own number and NOT with the
+  alternative off, and a near miss the alternative does not match.
+
 Usage
   scan_host_literals.py [--root DIR] [--tsv OUT] [--summary] [--write-baseline OUT]
   scan_host_literals.py --gate --baseline FILE [--root DIR] [--base-ref REF]
@@ -50,10 +62,17 @@ Usage
        FAIL (1) when a baseline row is stale (fewer occurrences now): prune it in the same change;
        FAIL (1) when --base-ref is given and the baseline at that ref allows fewer copies of
             any key than the working baseline (the ratchet may only shrink);
+       FAIL (1) when --base-ref is given and a baseline key allows more copies than the source at
+            that ref held (NOT-PRE-EXISTING: a literal this change adds is never grandfathered),
+            also on first introduction (no baseline at the ref);
        BLIND (2) when an in-memory needle fails, the corpus control needle (a line containing
             `host-limit-control-needle`) is not seen through the real file walk, a walked file
-            cannot be read, the corpus is empty, or the baseline is missing/unreadable;
-       PASS (0) otherwise. Files over 1 MB and text past column 600 are listed as GAP lines.
+            cannot be read, the corpus is empty, or the baseline is missing/unreadable; with
+            --base-ref also when the ref cannot be read, the base baseline is not UTF-8 or is
+            malformed and not EXACTLY the legacy 3-column format, or a baselined file at the
+            ref is a tree, a short or unexpected cat-file answer, or over 1 MB and changed;
+       PASS (0) otherwise; the PASS line names what was and was not checked. Files over 1 MB
+            and text past column 600 are listed as GAP lines.
   scan_host_literals.py --selftest   run the in-memory needle fixtures only.
 
 Exit codes: 0 PASS / table written, 1 FAIL, 2 BLIND (also: any unexpected scanner error), 64 usage.
@@ -72,6 +91,7 @@ Cross-refs: Constitution §12.6, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.2
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import re
 import subprocess
@@ -87,11 +107,69 @@ KINDS = [
     ("parallelism", re.compile(r"(?<![\w-])-j\s*\d+\b|--jobs[= ]\d+|max_workers\s*=\s*\d+|(?:PARALLEL|WORKERS?|CONCURRENCY|JOBS|SHARDS)\w*\s*[:=]\s*[^#\n]{0,40}?\d+|xargs\s+(?:-\w+\s+)*-P\s*\d+|Pool\(\s*\d+|GOMAXPROCS=\d+|processes\s*=\s*\d+", re.I)),
     # host-limit: constant classifier regex text, not a limit
     ("load-psi", re.compile(r"avg10\D{0,20}\d+|loadavg|LOAD\w*\s*[:=]\s*\d+|load(?:_?avg)?\s*[<>]=?\s*\d+|PSI\w*\s*[:=]\s*\d+", re.I)),
-    ("timeout", re.compile(r"(?<![\w-])timeout\s+(?:-\w+\s+\S+\s+)*\d+[smh]?\b|timeout\s*=\s*\d+|TIMEOUT\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|--timeout[= ]\d+|deadline\w*\s*[:=]\s*\d+|WATCHDOG\w*\s*[:=]\s*\d+|TimeoutSec=\d+|BUDGET\w*_S(?:EC)?S?\s*[:=]\s*\d+|wait_for\(.*timeout", re.I)),
+    # review r7 N5: the `timeout` command takes short options with or without an argument (-s KILL, -k5, -v), long ones
+    # (--kill-after=5, --signal TERM, --preserve-status) and a duration with a fraction or a unit (0.5s, 2d)
+    ("timeout", re.compile(r"(?<![\w-])timeout\s+(?:(?:-[A-Za-z]\s+(?!-)\S+|--?[A-Za-z][\w-]*(?:=\S+|\s+[A-Z]{3,}\b)?)\s+)*"
+                           r"\d+(?:\.\d+)?[smhd]?(?!\w|\.\d)|timeout\s*=\s*\d+|TIMEOUT\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|--timeout[= ]\d+|deadline\w*\s*[:=]\s*\d+|WATCHDOG\w*\s*[:=]\s*\d+|TimeoutSec=\d+|BUDGET\w*_S(?:EC)?S?\s*[:=]\s*\d+|wait_for\(.*timeout", re.I)),
     ("sleep", re.compile(r"(?<![\w.])sleep\s+\d+(?:\.\d+)?\b|time\.sleep\(\s*\d|SLEEP\w*\s*[:=]\s*\d+|INTERVAL\w*\s*[:=]\s*\d+|POLL\w*\s*[:=]\s*\d+", re.I)),
     ("retry", re.compile(r"(?:RETRIES|RETRY|ATTEMPTS?|BACKOFF)\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|max_(?:retries|attempts)\s*=\s*\d+|retries\s*=\s*\d+|seq\s+1\s+\d+.*(?:retry|attempt|try)", re.I)),
     ("batch", re.compile(r"(?:BATCH|CHUNK)\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|batch_size\s*=\s*\d+", re.I)),
 ]
+
+# review r7 N5: named grammar alternatives for shapes the KINDS above missed. They run AFTER the KINDS, so a number a
+# KIND already matched keeps its kind and class (dedup is by the literal's position on the line); a number only an
+# alternative matches is a new hit. Every alternative has needles in both directions (GRAMMAR_NEEDLES): a positive
+# needle the scan reports as a literal of the alternative's kind at the alternative's number and NOT with the alternative
+# switched off (so the alternative is load-bearing), and a near-miss negative needle the alternative does not match.
+# A zero ("sleep 0", "alarm(0)", "x_ms = 0") is an initial value or a cancel, not a limit, and is not matched.
+# host-limit: constant classifier regex text, not a limit
+_NZ = r"(?:[1-9]\d*(?:\.\d+)?|0\.\d*[1-9]\d*)"   # a non-zero number -- host-limit: constant classifier regex text, not a limit
+GRAMMAR_ALTS = [   # (name, kind, regex) -- host-limit: constant classifier regex text, not a limit
+    ("timeout-kill-after", "timeout", re.compile(   # the grace of `timeout -k N` / `--kill-after=N` before SIGKILL
+        r"(?<![\w-])timeout\s+(?:(?:-[A-Za-z]\s+(?!-)\S+|--?[A-Za-z][\w-]*(?:=\S+|\s+[A-Z]{3,}\b)?)\s+)*?"
+        r"(?:--kill-after[= ]|-k\s*)\d+(?:\.\d+)?[smhd]?(?!\w|\.\d)")),
+    ("loop-counter-bound", "timeout", re.compile(   # the bound of a counted wait / poll loop
+        r"\b(?:while|until)\s+\[\[?\s+\"?\$\{?\w+\}?\"?\s+-(?:lt|le|gt|ge)\s+\"?\d{2,}(?!\w)"
+        r"|\b(?:while|until)\s+\(\(\s*\w+\s*[<>]=?\s*\d{2,}(?!\w)"
+        r"|\bfor\s+\w+\s+in\s+(?:\$\(|`)\s*seq\s+(?:\d+\s+){0,2}\d{2,}(?!\w)"
+        r"|\bfor\s+\w+\s+in\s+\{\d+\.\.\d{2,}\}"
+        r"|\bfor\s*\(\(\s*\w+\s*=\s*\d+\s*;\s*\w+\s*<=?\s*\d{2,}(?!\w)"
+        r"|\bfor\s+\w+\s+in\s+range\(\s*(?:\d+\s*,\s*)?\d{2,}\s*\)")),
+    ("sleep-fraction-suffix", "sleep", re.compile(   # `sleep .5`, `sleep 2s`, `sleep 0.5m`
+        r"(?<![\w.])sleep\s+(?:\d*\.\d+|\d+)[smhd](?!\w|\.\d)|(?<![\w.])sleep\s+\.\d+(?!\w|\.\d)")),
+    ("py-alarm-timer", "timeout", re.compile(   # signal.alarm(N), threading.Timer(N, f)
+        r"(?<![\w.])(?:signal\.)?alarm\(\s*" + _NZ + r"|(?<![\w.])(?:threading\.)?Timer\(\s*" + _NZ)),
+    ("positional-wait", "timeout", re.compile(   # wait_for(c, N), p.wait(N), t.join(N), f.result(N), s.settimeout(N), setTimeout(f, N)
+        r"(?<![\w.])(?:asyncio\.)?wait_for\([^#\n]*,\s*" + _NZ + r"\s*\)"
+        r"|\.(?:wait|join|result|settimeout)\(\s*" + _NZ + r"\s*\)"
+        r"|(?<![\w.])set(?:Timeout|Interval)\([^#\n]*,\s*" + _NZ + r"\s*\)"
+        r"|(?<![\w.])\d+(?:\.\d+)?\s*\*\s*time\.(?:Millisecond|Second|Minute|Hour)\b")),
+    ("threads-env", "threads", re.compile(   # OMP_NUM_THREADS=4 (a one-digit value the threads kind does not take)
+        r"\b(?:[A-Z][A-Z0-9]*_)+THREADS(?:[\"']\]?)?\s*[:=]\s*[\"']?\d+")),
+    ("make-j-quoted", "parallelism", re.compile(r"(?<![\w-])-j\s*[\"']\d+[\"']|--jobs[= ][\"']\d+[\"']")),
+    ("cpu-affinity", "parallelism", re.compile(   # taskset -c 0-3, taskset -pc 0,2 PID, --cpuset-cpus 0-3
+        r"(?<![\w-])taskset\s+(?:-[ap]+\s+)*(?:-[ap]*c|--cpu-list)\s+[\"']?\d+(?:[-,]\d+)*"
+        r"|(?<![\w-])--cpuset-cpus[= ][\"']?\d+(?:[-,]\d+)*|\bAllowedCPUs=\d+(?:[-,]\d+)*")),
+    ("pool-executor", "parallelism", re.compile(
+        r"(?<![\w.])(?:concurrent\.futures\.)?(?:ThreadPoolExecutor|ProcessPoolExecutor)\(\s*(?:max_workers\s*=\s*)?\d+")),
+    ("cpu-quota", "parallelism", re.compile(r"\bCPUQuota=\d+%|(?<![\w-])--cpus[= ][\"']?\d+(?:\.\d+)?")),
+    ("container-memory", "memory", re.compile(
+        r"(?<![\w-])--(?:memory(?:-swap|-reservation)?|shm-size|kernel-memory)[= ][\"']?\d+(?:\.\d+)?[A-Za-z]{0,3}(?!\w)")),
+    ("ulimit-mem", "memory", re.compile(   # ulimit -v / -Sv / -H -m / -d / -s / -l N (memory sizes; -u is the threads kind)
+        r"(?<![\w-])ulimit\s+(?:-[SH]\s+)?-[SH]?[vmdsl]\s+\d+|(?<![\w-])prlimit\s+[^#\n]*--(?:as|data|rss|stack|memlock)=\d+")),
+    ("setrlimit-mem", "memory", re.compile(
+        r"\bsetrlimit\(\s*(?:\w+\.)?RLIMIT_(?:AS|DATA|RSS|MEMLOCK|STACK)\s*,\s*\(\s*\d+")),
+    ("pow-bytes", "memory", re.compile(   # 4 * 1024 ** 3, 8 << 30, 4 * 2 ** 30 (a bare `1024 ** 3` / `1 << 30` is a unit)
+        r"(?<![\w.])\d+\s*\*\s*1024\s*\*\*\s*[234](?!\w)|(?<![\w.])(?:[2-9]|\d{2,})\s*<<\s*(?:20|30|40)(?!\w)"
+        r"|(?<![\w.])\d+\s*\*\s*2\s*\*\*\s*(?:20|30|40)(?!\w)")),
+    ("seconds-var", "timeout", re.compile(   # DEFAULT_TOTAL_BUDGET = 3600, DETERMINISM_OVERHEAD_S = 600, GRACE_MS=50
+        r"\b(?:[A-Z][A-Z0-9]*_)*(?:BUDGET|OVERHEAD|GRACE|DEADLINE|TTL)\b\s*(?::-|:=|[:=])\s*" + _NZ
+        + r"|\b(?:[A-Z][A-Z0-9]*_)+(?:S|SECS?|SECONDS|MS|MINS?|MINUTES)\b\s*(?::-|:=|[:=])\s*" + _NZ)),
+    ("quoted-key-duration", "timeout", re.compile(   # {"timeout": 30}, kw["timeout_s"] = 30, "poll_interval": 5
+        r"[\"'](?:[A-Za-z]\w*_)?(?:timeout|deadline|interval|budget)(?:_?(?:s|secs?|seconds|ms))?[\"']"
+        r"(?:\s*:|\]\s*=)\s*" + _NZ, re.I)),
+]
+_GDISABLED: set = set()   # self-test only: grammar alternatives switched off to prove each positive needle needs its own
 
 # review r6 (structural replacement of the r1..r5 substring regex): a derivation is a CALL or a READ of a capacity source,
 # recognised only as a whole token in a call shape. Every alternative is case-sensitive and has positive and negative
@@ -499,6 +577,7 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
     carry = None               # the frames the previous line ended inside
     saved = None               # the carry of the line that opened a heredoc, restored after its body
     heredocs: list[tuple[str, bool]] = []   # pending heredoc delimiters (word, strip leading tabs)
+    kinds = KINDS + [(k, rx) for n, k, rx in GRAMMAR_ALTS if n not in _GDISABLED]   # review r7 N5: KINDS first
     for i, raw in enumerate(lines, 1):
         full = raw.rstrip("\n")
         body = bool(heredocs)
@@ -540,7 +619,7 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
         pure_comment = not code.strip()
         is_comment = pure_comment or (lang == "py" and s.startswith(('"""', "'''")))
         seen = set()   # every match is reported once (review r4 F-B); the first kind wins a number it shares
-        for kind, rx in KINDS:
+        for kind, rx in kinds:
             for m in rx.finditer(line):
                 nums = list(LIT_IN_MATCH.finditer(m.group(0)))
                 lit = m.start() + nums[-1].start() if nums else m.start()
@@ -559,7 +638,7 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
                 else:
                     cls = "literal"
                 yield {
-                    "path": path, "line": i, "kind": kind, "class": cls,
+                    "path": path, "line": i, "kind": kind, "class": cls, "col": lit,   # col: in-memory only, not in the TSV
                     # review r6 S-5: a literal whose number sits in the trailing comment is comment text, not code
                     "comment": "comment" if (is_comment or lit >= len(code)) else "code",
                     "direction": direction(kind, line),
@@ -647,6 +726,10 @@ NEEDLE_POS = [  # (text, expected kind, expected class) -- host-limit: test-fixt
     ('sleep 5  # host-limit: Constant protocol backoff', "sleep", "literal"),  # host-limit: test-fixture r6 the class is case-sensitive
     ('sleep 5  # host-limit: test-fixture protocol backoff', "sleep", "annotated:test-fixture"),  # host-limit: test-fixture r6 control
     ('ulimit -u 4096', "threads", "literal"),  # host-limit: test-fixture r6 S-18 setting the limit is not reading it
+    ('timeout --signal=TERM --preserve-status 5s make', "timeout", "literal"),  # host-limit: test-fixture r7 N5 long options, unit
+    ('timeout -v 0.5s make', "timeout", "literal"),  # host-limit: test-fixture r7 N5 an option without argument, a fraction
+    ('timeout --signal TERM 2d make', "timeout", "literal"),  # host-limit: test-fixture r7 N5 a separate option argument, days
+    ('timeout -k5 30 make', "timeout", "literal"),  # host-limit: test-fixture r7 N5 an attached short-option argument
 ]
 NEEDLE_MULTI = [  # (line, kind, class): SOME hit of the line must have this kind and class (review r4 F-B: every match is reported)
     ('MEM_PCT=$(( total_kb * 60 / 100 )); timeout 9999 make', "timeout", "literal"),  # host-limit: test-fixture bypass r4 F-B second kind on the line
@@ -731,7 +814,67 @@ NEEDLE_FILES = [  # (path, lines, line number, kind, field, expected): reset rul
     ("n.sh", ["sleep 5  # timeout 30 was the old budget"], 1, "timeout", "comment", "comment"),  # host-limit: test-fixture r6 S-5 literal in a trailing comment
     ("n.sh", ["sleep 5  # timeout 30 was the old budget"], 1, "sleep", "comment", "code"),  # host-limit: test-fixture r6 S-5 control: the code literal stays code
 ]
-NEEDLE_NEG = ['echo "hello world"', 'x_zq_fabricated_token_9 = "abc"', 'version = "1.2.3"']
+# review r7 N5: every grammar alternative in both directions. "hit": the scan reports a literal of the alternative's kind
+# at the alternative's own number, and does NOT with the alternative switched off (load-bearing). "none": the
+# alternative's regex does not match the near-miss text at all.
+GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixture needle table below
+    ("timeout-kill-after", "n.sh", 'timeout --kill-after=5 300 make', "hit"),  # host-limit: test-fixture r7 needle text
+    ("timeout-kill-after", "n.sh", 'timeout -s KILL -k 2 5 make', "hit"),  # host-limit: test-fixture r7 needle text
+    ("timeout-kill-after", "n.sh", 'timeout --kill-after="$K" 300 make', "none"),  # host-limit: test-fixture r7 near miss
+    ("timeout-kill-after", "n.sh", 'timeout --keep-going 30 make', "none"),  # host-limit: test-fixture r7 near miss
+    ("loop-counter-bound", "n.sh", 'while [ "$i" -lt 300 ]; do', "hit"),  # host-limit: test-fixture r7 needle text
+    ("loop-counter-bound", "n.sh", 'for i in {1..60}; do', "hit"),  # host-limit: test-fixture r7 needle text
+    ("loop-counter-bound", "n.sh", 'for i in $(seq 1 120); do', "hit"),  # host-limit: test-fixture r7 needle text
+    ("loop-counter-bound", "n.sh", 'while (( i < 300 )); do', "hit"),  # host-limit: test-fixture r7 needle text
+    ("loop-counter-bound", "n.py", 'for _ in range(30):', "hit"),  # host-limit: test-fixture r7 needle text
+    ("loop-counter-bound", "n.sh", 'while [ "$rc" -eq 64 ]; do', "none"),  # host-limit: test-fixture r7 an exit-code test
+    ("loop-counter-bound", "n.sh", 'while [ "$i" -lt "$max" ]; do', "none"),  # host-limit: test-fixture r7 near miss
+    ("sleep-fraction-suffix", "n.sh", 'sleep .5', "hit"),  # host-limit: test-fixture r7 needle text
+    ("sleep-fraction-suffix", "n.sh", 'sleep 2s', "hit"),  # host-limit: test-fixture r7 needle text
+    ("sleep-fraction-suffix", "n.sh", 'echo asleep 2s', "none"),  # host-limit: test-fixture r7 near miss
+    ("py-alarm-timer", "n.py", 'signal.alarm(30)', "hit"),  # host-limit: test-fixture r7 needle text
+    ("py-alarm-timer", "n.py", 'threading.Timer(30, f).start()', "hit"),  # host-limit: test-fixture r7 needle text
+    ("py-alarm-timer", "n.py", 'signal.alarm(0)', "none"),  # host-limit: test-fixture r7 a cancel, not a limit
+    ("positional-wait", "n.py", 'await asyncio.wait_for(coro, 30)', "hit"),  # host-limit: test-fixture r7 needle text
+    ("positional-wait", "n.py", 'proc.wait(30)', "hit"),  # host-limit: test-fixture r7 needle text
+    ("positional-wait", "n.js", 'setTimeout(done, 5000);', "hit"),  # host-limit: test-fixture r7 needle text
+    ("positional-wait", "n.go", 'ctx, c := context.WithTimeout(ctx, 30*time.Second)', "hit"),  # host-limit: test-fixture r7 needle text
+    ("positional-wait", "n.py", 'out = fut.result()', "none"),  # host-limit: test-fixture r7 near miss
+    ("positional-wait", "n.py", 'await asyncio.wait_for(coro, budget)', "none"),  # host-limit: test-fixture r7 near miss
+    ("threads-env", "n.sh", 'export OMP_NUM_THREADS=4', "hit"),  # host-limit: test-fixture r7 needle text
+    ("threads-env", "n.py", 'os.environ["OMP_NUM_THREADS"] = "4"', "hit"),  # host-limit: test-fixture r7 needle text
+    ("threads-env", "n.sh", 'export OMP_NUM_THREADS="$(nproc)"', "none"),  # host-limit: test-fixture r7 near miss
+    ("make-j-quoted", "n.sh", 'make -j"8" all', "hit"),  # host-limit: test-fixture r7 needle text
+    ("make-j-quoted", "n.sh", 'make -j"$N" all', "none"),  # host-limit: test-fixture r7 near miss
+    ("cpu-affinity", "n.sh", 'taskset -c 0-3 make', "hit"),  # host-limit: test-fixture r7 needle text
+    ("cpu-affinity", "n.sh", 'podman run --cpuset-cpus 0-3 img', "hit"),  # host-limit: test-fixture r7 needle text
+    ("cpu-affinity", "n.sh", 'taskset -p 1234', "none"),  # host-limit: test-fixture r7 a query, not a CPU list
+    ("pool-executor", "n.py", 'with ThreadPoolExecutor(8) as ex:', "hit"),  # host-limit: test-fixture r7 needle text
+    ("pool-executor", "n.py", 'pool = ProcessPoolExecutor(4)', "hit"),  # host-limit: test-fixture r7 needle text
+    ("pool-executor", "n.py", 'with ThreadPoolExecutor(max_workers=n) as ex:', "none"),  # host-limit: test-fixture r7 near miss
+    ("cpu-quota", "n.service", 'CPUQuota=200%', "hit"),  # host-limit: test-fixture r7 needle text
+    ("cpu-quota", "n.sh", 'podman run --cpus=2 img', "hit"),  # host-limit: test-fixture r7 needle text
+    ("cpu-quota", "n.sh", 'podman run --cpus="$N" img', "none"),  # host-limit: test-fixture r7 near miss
+    ("container-memory", "n.sh", 'podman run --memory=4g img', "hit"),  # host-limit: test-fixture r7 needle text
+    ("container-memory", "n.sh", 'podman run --memory="$MEM" img', "none"),  # host-limit: test-fixture r7 near miss
+    ("ulimit-mem", "n.sh", 'ulimit -v 4194304', "hit"),  # host-limit: test-fixture r7 needle text
+    ("ulimit-mem", "n.sh", 'ulimit -Sv 4194304', "hit"),  # host-limit: test-fixture r7 needle text
+    ("ulimit-mem", "n.sh", 'ulimit -n 1024', "none"),  # host-limit: test-fixture r7 file descriptors, not memory
+    ("setrlimit-mem", "n.py", 'resource.setrlimit(resource.RLIMIT_AS, (4294967296, 4294967296))', "hit"),  # host-limit: test-fixture r7 needle text
+    ("setrlimit-mem", "n.py", 'resource.setrlimit(resource.RLIMIT_NOFILE, (1024, 1024))', "none"),  # host-limit: test-fixture r7 near miss
+    ("pow-bytes", "n.py", 'LIMIT = 4 * 1024 ** 3', "hit"),  # host-limit: test-fixture r7 needle text
+    ("pow-bytes", "n.py", 'CAP = 8 << 30', "hit"),  # host-limit: test-fixture r7 needle text
+    ("pow-bytes", "n.py", 'GIB = 1 << 30', "none"),  # host-limit: test-fixture r7 a unit, not a limit
+    ("seconds-var", "n.py", 'DEFAULT_TOTAL_BUDGET = 3600', "hit"),  # host-limit: test-fixture r7 needle text
+    ("seconds-var", "n.py", 'DETERMINISM_OVERHEAD_S = 600', "hit"),  # host-limit: test-fixture r7 needle text
+    ("seconds-var", "n.py", 'BUDGET_NAME = 3600', "none"),  # host-limit: test-fixture r7 near miss
+    ("seconds-var", "n.py", 'TOTAL_MS = 0', "none"),  # host-limit: test-fixture r7 an initial value
+    ("quoted-key-duration", "n.py", 'cfg = {"timeout": 30}', "hit"),  # host-limit: test-fixture r7 needle text
+    ("quoted-key-duration", "n.py", 'kw["timeout_s"] = 30', "hit"),  # host-limit: test-fixture r7 needle text
+    ("quoted-key-duration", "n.py", 'cfg = {"timeout": None}', "none"),  # host-limit: test-fixture r7 near miss
+]
+NEEDLE_NEG = ['echo "hello world"', 'x_zq_fabricated_token_9 = "abc"', 'version = "1.2.3"',
+              'timeout --kill-after="$K" --signal TERM "$T" make']   # r7 N5: option forms without a number
 NEEDLE_COMMENT = [('timeout 30 x  # (no class) ', "code"), ('# timeout 30 in prose', "comment")]  # host-limit: test-fixture comment detection
 
 
@@ -795,8 +938,47 @@ def selftest() -> int:
         if not got or got[0][field] != want:
             print(f"NEEDLE FAIL file: {path} {lines!r}:{ln} {kind} -> {got[0][field] if got else 'no hit'} (want {field}={want})")
             bad += 1
+    galts = {n: (k, rx) for n, k, rx in GRAMMAR_ALTS}
+    for alt, path, text, want in GRAMMAR_NEEDLES:   # review r7 N5: each grammar alternative, both directions
+        if alt not in galts:
+            continue   # reported by the coverage check below
+        kind, rx = galts[alt]
+        m = rx.search(text)
+        if want == "none":
+            if m:
+                print(f"NEEDLE FAIL grammar[{alt}]: near miss {text!r} matched {m.group(0)!r}")
+                bad += 1
+            continue
+        if not m:
+            print(f"NEEDLE FAIL grammar[{alt}]: {text!r} not matched by the alternative")
+            bad += 1
+            continue
+        nums = list(LIT_IN_MATCH.finditer(m.group(0)))
+        col = m.start() + nums[-1].start() if nums else m.start()
+        got = [h for h in scan_lines(path, [text]) if h["kind"] == kind and h["col"] == col]
+        if not got or got[0]["class"] != "literal":
+            print(f"NEEDLE FAIL grammar[{alt}]: {text!r} -> {got[0]['class'] if got else 'no ' + kind + ' hit at column ' + str(col)} (want literal)")
+            bad += 1
+            continue
+        _GDISABLED.add(alt)
+        try:
+            off = [h for h in scan_lines(path, [text]) if h["kind"] == kind and h["col"] == col]
+        finally:
+            _GDISABLED.discard(alt)
+        if off:
+            print(f"NEEDLE FAIL grammar[{alt}]: {text!r} still reported with the alternative off (not load-bearing)")
+            bad += 1
+    for n in galts:   # both directions for EVERY grammar alternative, and no needle names an unknown one
+        dirs = {w for a, _p, _t, w in GRAMMAR_NEEDLES if a == n}
+        if dirs != {"hit", "none"}:
+            print(f"NEEDLE FAIL coverage: grammar alternative {n} has needles {sorted(dirs)} (want hit and none)")
+            bad += 1
+    for a in sorted({a for a, *_r in GRAMMAR_NEEDLES} - set(galts)):
+        print(f"NEEDLE FAIL coverage: grammar needle names unknown alternative {a}")
+        bad += 1
     print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_MULTI)} multi, {len(NEEDLE_LINES)} multi-line, "
-          f"{len(DERIVED_NEEDLES)} derivation ({len(names)} alternatives, both directions), {len(NEEDLE_FILES)} file, "
+          f"{len(DERIVED_NEEDLES)} derivation ({len(names)} alternatives, both directions), "
+          f"{len(GRAMMAR_NEEDLES)} grammar ({len(galts)} alternatives, both directions), {len(NEEDLE_FILES)} file, "
           f"{len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
     return 0 if bad == 0 else 2
 
@@ -820,6 +1002,71 @@ def read_baseline(text: str):
             raise ValueError(f"baseline row {n} duplicates a key")
         c[k] = int(parts[3])
     return c
+
+
+def legacy_keys(text: str):
+    """The keys of a baseline in the EXACT legacy (pre-multiset) format, or (None, reason). Legacy means: every row that
+    is not a comment or blank has exactly three non-empty tab-separated fields (path, kind, text) and no row repeats
+    (review r7 N3: a malformed base baseline used to fall back to 'every key allowed 10**9 times', so a duplicate row or
+    a bad count at --base-ref switched the growth check off; now only this exact format is accepted, anything else is
+    BLIND)."""
+    keys = set()
+    for n, ln in enumerate(text.splitlines(), 1):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        parts = ln.split("\t")
+        if len(parts) != 3 or not all(p.strip() for p in parts):
+            return None, f"row {n} has {len(parts)} field(s), not 3 non-empty ones"
+        if ln in keys:
+            return None, f"row {n} repeats an earlier row"
+        keys.add(ln)
+    return keys, None
+
+
+def base_counts(root: str, ref: str, paths, cur_by_path):
+    """Literal-code key counts of `paths` as they were at `ref`, classified by THIS scanner (review r7 N7: a baselined
+    key must be a line that already existed at the base, so a branch cannot grandfather the literals it adds itself,
+    and the first introduction of the baseline is checked too). A path whose blob at `ref` is byte-identical to the
+    working-tree file reuses the current counts (`cur_by_path`, same scanner, same bytes); a path absent at `ref` counts
+    0. Returns (Counter, None) or (None, reason) when the base cannot be read (BLIND)."""
+    from collections import Counter
+    paths = sorted(paths)   # a baseline key never holds a line break (read_baseline splits rows on them)
+    inp = "".join(f"{ref}:{p}\n" for p in paths).encode("utf-8", "surrogateescape")
+    out = subprocess.run(["git", "-C", root, "cat-file", "--batch"], input=inp, capture_output=True, check=False,
+                         env=git_env())
+    if out.returncode != 0:
+        msg = out.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
+        return None, f"git cat-file --batch exit {out.returncode}: {msg[0]}"
+    buf, pos, c = out.stdout, 0, Counter()
+    for p in paths:
+        nl = buf.find(b"\n", pos)
+        if nl < 0:
+            return None, f"git cat-file --batch output ended before {p}"
+        header = buf[pos:nl].decode("utf-8", "replace")
+        pos = nl + 1
+        if header == f"{ref}:{p} missing":
+            continue   # not in the base tree: nothing of it pre-exists
+        parts = header.split(" ")
+        if len(parts) != 3 or parts[1] != "blob" or not parts[2].isdigit():
+            return None, f"{p} at {ref}: unexpected git cat-file answer {header[:80]!r}"
+        size = int(parts[2])
+        data = buf[pos:pos + size]
+        pos += size + 1
+        if len(data) != size:
+            return None, f"{p} at {ref}: short blob ({len(data)} of {size} bytes)"
+        try:
+            with open(os.path.join(root, p), "rb") as fh:
+                same = fh.read() == data
+        except OSError:
+            same = False
+        if same:
+            c.update(cur_by_path.get(p, {}))
+            continue
+        if size > 1_000_000:
+            return None, f"{p} at {ref}: {size} bytes, over the scanner's size cap"
+        lines = io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace").readlines()
+        c.update(key(h) for h in scan_lines(p, lines) if h["class"] == "literal" and h["comment"] == "code")
+    return c, None
 
 
 BASELINE_HEADER = (
@@ -902,38 +1149,66 @@ def gate(a, files, hits, gaps, unreadable) -> int:
             path, kind, text = k.split("\t", 2)
             print(f"STALE-BASELINE\t{path}\t{kind}\t{text}\t(baseline {n}, found {cur.get(k, 0)}) - prune the row in this change")
             fails += 1
+    growth = "NOT checked (no --base-ref)"
+    pre = "NOT checked (no --base-ref)"
     if a.base_ref:
         rel = os.path.relpath(os.path.abspath(a.baseline), a.root)
         out = subprocess.run(["git", "-C", a.root, "show", f"{a.base_ref}:{rel}"], capture_output=True, check=False, env=git_env())
         if out.returncode != 0:
             msg = out.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
             if "exists on disk, but not in" in msg[0] or "does not exist in" in msg[0]:
-                print(f"BASE: baseline absent at {a.base_ref} (first introduction; growth not checkable)")
+                growth = f"NOT checked (baseline absent at {a.base_ref}: first introduction)"
+                print(f"BASE: baseline absent at {a.base_ref} (first introduction): growth NOT checked; every baselined key "
+                      f"is still checked to pre-exist at {a.base_ref}")
             else:
                 print(f"VERDICT: BLIND (cannot read the baseline at --base-ref {a.base_ref}: {msg[0]})")
                 return 2
         else:
             try:
-                old = read_baseline(out.stdout.decode("utf-8"))
-            except (UnicodeDecodeError, ValueError):
-                old = None
-            if old is None:
-                print(f"BASE: baseline at {a.base_ref} is in the pre-multiset format; growth checked by key only")
-                old_keys = set()
-                for ln in out.stdout.decode("utf-8", "replace").splitlines():
-                    if ln.strip() and not ln.startswith("#"):
-                        old_keys.add("\t".join(ln.split("\t")[:3]))
+                text = out.stdout.decode("utf-8")
+            except UnicodeDecodeError as e:
+                print(f"VERDICT: BLIND (the baseline at --base-ref {a.base_ref} is not UTF-8: {e})")
+                return 2
+            try:
+                old = read_baseline(text)
+                growth = f"checked against {a.base_ref}"
+            except ValueError as e:
+                old_keys, why = legacy_keys(text)
+                if old_keys is None:
+                    print(f"VERDICT: BLIND (the baseline at --base-ref {a.base_ref} is malformed: {e}; and not the exact "
+                          f"legacy 3-column format either: {why})")
+                    return 2
+                print(f"BASE: baseline at {a.base_ref} is in the legacy 3-column format; growth checked by key only "
+                      f"(counts by the pre-existence check below)")
+                growth = f"checked by key only against {a.base_ref} (legacy format)"
                 old = Counter({k: 10**9 for k in old_keys})
             for k, n in sorted(base.items()):
                 if n > old.get(k, 0):
                     path, kind, text = k.split("\t", 2)
                     print(f"BASELINE-GREW\t{path}\t{kind}\t{text}\t(base-ref {old.get(k, 0)}, now {n}) - the ratchet may only shrink")
                     fails += 1
+        cur_by_path = {}
+        for k, n in cur.items():
+            cur_by_path.setdefault(k.split("\t", 1)[0], Counter())[k] = n
+        at_base, why = base_counts(a.root, a.base_ref, {k.split("\t", 1)[0] for k in base}, cur_by_path)
+        if at_base is None:
+            print(f"VERDICT: BLIND (cannot read the baselined files at --base-ref {a.base_ref}: {why})")
+            return 2
+        pre = f"checked over {len(base)} key(s) against {a.base_ref}"
+        for k, n in sorted(base.items()):
+            if n > at_base.get(k, 0):
+                path, kind, text = k.split("\t", 2)
+                print(f"NOT-PRE-EXISTING\t{path}\t{kind}\t{text}\t(baseline {n}, at base-ref {at_base.get(k, 0)}) - a literal "
+                      f"this change adds is derived, overridden or annotated, never baselined")
+                fails += 1
+    else:
+        print("BASE: no --base-ref: growth and pre-existence NOT checked")
     print(f"BASELINE: {len(base)} keys / {sum(base.values())} occurrences; current literal code lines: {sum(cur.values())}")
     if fails:
-        print(f"VERDICT: FAIL ({fails} ratchet violation(s): new literal, extra copy, stale row or grown baseline)")
+        print(f"VERDICT: FAIL ({fails} ratchet violation(s): new literal, extra copy, stale row, grown baseline or "
+              f"baselined line not present at the base)")
         return 1
-    print("VERDICT: PASS")
+    print(f"VERDICT: PASS (new literals, copies and stale rows checked; growth {growth}; pre-existence {pre})")
     return 0
 
 

@@ -6,19 +6,19 @@
 #   G2  golden-TRUE   a new `timeout 30 ...` literal                                                -> FAIL (1), named
 #   G3  baselined     the same literal listed once in the multiset baseline                         -> PASS (0)
 #   G4  no reason     `sleep 5 # host-limit: constant` (annotation without a reason)                 -> FAIL (1)
-#   G5  BLIND         empty corpus -> 2; missing baseline -> 2
+#   G5  BLIND         empty corpus -> 2; missing baseline -> 2 (each named by the scanner, scanner exit 2)
 #   G6  F6 bypass     trailing `# nproc` token                                                       -> FAIL (1)
 #   G7  F6 bypass     unrelated `${_z:-}` on the line                                                -> FAIL (1)
 #   G8  F6 bypass     annotation inside a string                                                     -> FAIL (1)
 #   G9  F6 bypass     one-word annotation reason                                                     -> FAIL (1)
 #   G10 F9 bypass     `*) timeout 30 x ;;` case arm                                                  -> FAIL (1)
-#   G11 F7 copies     3 identical copies, baseline allows 1                                          -> FAIL (1)
-#   G12 F7 stale      baseline row whose literal is gone                                             -> FAIL (1)
+#   G11 F7 copies     3 identical copies, baseline allows 1                   -> FAIL (1), the NEW-LITERAL line names it
+#   G12 F7 stale      baseline row whose literal is gone                    -> FAIL (1), the STALE-BASELINE line names it
 #   G13 F7 growth     baseline grew vs --base-ref (new literal + new row)                            -> FAIL (1)
 #   G14 RM7           same path, a DIFFERENT literal than the baselined one                          -> FAIL (1)
-#   G15 F8 control    corpus control needle absent                                                   -> BLIND (2)
-#   G16 F8 unreadable a walked file cannot be read                                                   -> BLIND (2)
-#   G17 F10           baseline not UTF-8                                                             -> BLIND (2)
+#   G15 F8 control    corpus control needle absent                                  -> BLIND (2), named, scanner exit 2
+#   G16 F8 unreadable a walked file cannot be read                -> BLIND (2), UNREADABLE line names it, scanner exit 2
+#   G17 F10           baseline not UTF-8                                            -> BLIND (2), named, scanner exit 2
 #   G18 F10 usage     unknown option                                                                 -> 64
 #   G19 r2 F-C        a literal followed by `; nproc >/dev/null` (token in ANOTHER statement)       -> FAIL (1)
 #   G20 r2 F-C        `n=$(nproc); JOBS=$((n / 2))` (derived variable used by the literal's statement) -> PASS (0)
@@ -42,12 +42,39 @@
 #   G38 r6 G-3        the scanner itself, run with GIT_DIR / GIT_INDEX_FILE of another repository     -> PASS (0)
 #   G39 r6 SM1        `<literal> | nproc >/dev/null` (a pipe partner at its own command word)          -> FAIL (1)
 #   G40 r6 R3-C       `<literal> "a; nproc"` (a command shape only inside double-quoted text)       -> FAIL (1)
+#   Every BLIND (2) answered by the scanner (G5, G15-G17, G44-G49, G55, G56) also needs the scanner's own exit 2
+#                     (review r7 sweep: the gate maps any other scanner exit to BLIND too).
 #   META r6           eleven injected scanner copies, each with ONE wrong needle in one self-test table (positive,
 #                     python, multi, multi-line, negative, comment, file, a derived needle that is literal, a needle
 #                     another alternative also derives, an alternative without needles, a needle naming an unknown
 #                     alternative) -> BLIND (2) AND the gate output names that needle's own failure (`2+`); a copy
 #                     that is BLIND for another reason does not count (review r6: the r5-shaped redundant needle was
 #                     BLIND only because it matched no parallelism hit, so it proved nothing about the proof it named)
+#   META r7 N5        six more copies, one wrong needle each in the grammar table (a needle the alternative does not
+#                     need, a hit needle it does not match, a near miss it matches, a needle naming an unknown
+#                     alternative, an alternative without needles, a hit at the wrong column) -> BLIND (2) AND named
+#                     (`2+`); 17 copies in all
+#   G41 r7 RS-1      base baseline allows 1 copy, the source had 2 already, HEAD baseline allows 2  -> FAIL (1), BASELINE-GREW
+#   G42 r7 RS-3       base baseline in the exact legacy 3-column format lists the key                  -> PASS (0), named legacy
+#   G43 r7 N3         legacy base baseline without the key (the line pre-existed in the source)       -> FAIL (1), BASELINE-GREW
+#   G44 r7 RS-2       --base-ref that does not resolve                                                -> BLIND (2), named
+#   G45 r7 N3         legacy 3-column base baseline with a repeated row                               -> BLIND (2), named
+#   G46 r7 N3         multiset base baseline with a duplicated key                                    -> BLIND (2), named
+#   G47 r7 N3         base baseline not UTF-8                                                         -> BLIND (2), named
+#   G48 r7 N3         base baseline row with a non-numeric count                                      -> BLIND (2), named
+#   G49 r7 N3         legacy base baseline row with an empty field                                    -> BLIND (2), named
+#   G50 r7 N7         first introduction (no base baseline), the baselined line pre-existed           -> PASS (0), scope named
+#   G51 r7 N7         first introduction, HEAD adds the literal to a file AND a baseline row          -> FAIL (1), NOT-PRE-EXISTING
+#   G52 r7 N7         first introduction, HEAD adds a NEW file with the literal AND a row             -> FAIL (1), NOT-PRE-EXISTING
+#   G53 r7 N7         first introduction, HEAD edits another line of the file (scanned at base)      -> PASS (0)
+#   G54 r7 N7         base baseline already allowed 2, the source had 1, HEAD adds the second copy    -> FAIL (1), NOT-PRE-EXISTING
+#   G55 r7 N7         the baselined path was a directory at the base                                  -> BLIND (2), named
+#   G56 r7 N7         the baselined file was over the size cap at the base and changed since          -> BLIND (2), named
+#   G57 r7 N7         --no-base-ref names what it did not check                                       -> PASS (0), named
+#   G58 r7 RS-4/N5    `timeout -s KILL 30 x` + `timeout --kill-after=5 300 x`, exact baseline (1 + 2) -> PASS (0)
+#   G59 r7 sweep      --root that is not a directory                                -> BLIND (2), named by the gate
+#   G60 r7 sweep      no python3 on PATH                                            -> BLIND (2), named by the gate
+#   G61 r7 sweep      the gate's own checkout has no readable scanner               -> BLIND (2), named by the gate
 #   STUBS r6 G-1/G-6  stub scanners: only exit 0 + ONE `VERDICT: PASS` and exit 1 + ONE `VERDICT: FAIL` are believed;
 #                     exit 64, a contradicting or a doubled verdict, a crash are BLIND (2); a probe scanner sees no
 #                     caller GIT_* variable (G-3)
@@ -168,6 +195,96 @@ git -C "$sb/f35" init -q -b trunk && gc "$sb/f35" add -A && gc "$sb/f35" commit 
 # G38: another repository whose index lists a file the scanned tree does not have
 mkdir -p "$sb/f38/scripts"; printf 'y=1\n' > "$sb/f38/scripts/only_in_f38.sh"
 git -C "$sb/f38" init -q -b other && gc "$sb/f38" add -A && gc "$sb/f38" commit -qm o
+# review r7 N3/N4/N7: two-commit fixtures (base, then HEAD); the gate runs with --base-ref HEAD~1
+T=$'\t'
+mkhist() { # mkhist <dir> <base a.sh> <base baseline|ABSENT> <head a.sh> <head baseline>
+  mkdir -p "$1/scripts" "$1/config/host_limits"; printf '%s\n' "$ctl" > "$1/scripts/control.sh"; printf '%s\n' "$2" > "$1/scripts/a.sh"
+  [ "$3" = ABSENT ] || printf '%s' "$3" > "$1/config/host_limits/baseline.tsv"
+  git -C "$1" init -q -b fixture && gc "$1" add -A && gc "$1" commit -qm base
+  printf '%s\n' "$4" > "$1/scripts/a.sh"; printf '%s' "$5" > "$1/config/host_limits/baseline.tsv"
+  gc "$1" add -A; gc "$1" commit -qm head
+}
+r1="scripts/a.sh${T}timeout${T}$tl"   # the key of the $tl line in scripts/a.sh
+mkhist "$sb/f41" "$clean
+$tl
+$tl" "$r1${T}1
+" "$clean
+$tl
+$tl" "$r1${T}2
+"
+mkhist "$sb/f42" "$clean
+$tl" "$r1
+" "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f43" "$clean
+$tl" "scripts/a.sh${T}timeout${T}$t2
+" "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f45" "$clean
+$tl" "$r1
+$r1
+" "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f46" "$clean
+$tl" "$r1${T}1
+$r1${T}1
+" "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f47" "$clean
+$tl" "$(printf '\377\376 not utf8')
+" "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f48" "$clean
+$tl" "$r1${T}x
+" "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f49" "$clean
+$tl" "scripts/a.sh${T}timeout${T}
+" "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f50" "$clean
+$tl" ABSENT "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f51" "$clean" ABSENT "$clean
+$tl" "$r1${T}1
+"
+mkhist "$sb/f52" "$clean" ABSENT "$clean" "scripts/b.sh${T}timeout${T}$tl${T}1
+"
+printf '%s\n' "$tl" > "$sb/f52/scripts/b.sh"; gc "$sb/f52" add -A; gc "$sb/f52" commit -q --amend -m head
+mkhist "$sb/f53" "$clean
+$tl" ABSENT "$clean
+# an edited line elsewhere in the file
+$tl" "$r1${T}1
+"
+mkhist "$sb/f54" "$clean
+$tl" "$r1${T}2
+" "$clean
+$tl
+$tl" "$r1${T}2
+"
+mkdir -p "$sb/f55/scripts/d.sh" "$sb/f55/config/host_limits"; printf '%s\n' "$ctl" > "$sb/f55/scripts/control.sh"
+printf 'x\n' > "$sb/f55/scripts/d.sh/x"; printf '%s\n' "$clean" > "$sb/f55/scripts/a.sh"
+git -C "$sb/f55" init -q -b fixture && gc "$sb/f55" add -A && gc "$sb/f55" commit -qm base
+git -C "$sb/f55" rm -rq scripts/d.sh; printf '%s\n' "$tl" > "$sb/f55/scripts/d.sh"
+printf 'scripts/d.sh\ttimeout\t%s\t1\n' "$tl" > "$sb/f55/config/host_limits/baseline.tsv"; gc "$sb/f55" add -A; gc "$sb/f55" commit -qm head
+mkhist "$sb/f56" "$clean
+$tl
+#$(printf '%*s' 1000100 '' | tr ' ' '#')" ABSENT "$clean
+$tl" "$r1${T}1
+"
+mkfix "$sb/f58" "$clean
+time""out -s KILL 30 x
+time""out --kill-after=5 300 x"
+# the exact baseline of f58: line 7 holds two literals (the kill-after 5 and the duration 300), line 6 one
+printf 'scripts/a.sh\ttimeout\t%s\t1\nscripts/a.sh\ttimeout\t%s\t2\n' "time""out -s KILL 30 x" "time""out --kill-after=5 300 x" > "$sb/base58.tsv"
 : > "$sb/empty.tsv"
 printf 'scripts/a.sh\ttimeout\t%s\t1\n' "$tl" > "$sb/base3.tsv"
 printf '\377\376 not utf8\n' > "$sb/bad.tsv"
@@ -179,25 +296,40 @@ mkgate() { # mkgate <dir>
 run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have more than one)
   local g="$1/scripts/gates/cm_host_limits_derived.sh" o=""
   r() { bash "$g" --no-base-ref "$@" >/dev/null 2>&1; o="$o $?"; }
+  # review r7 sweep: a BLIND answer counts only when the SCANNER gave it, with its own reason line AND its own exit 2. The
+  # gate maps every other scanner exit to BLIND as well, so an exit check alone passed with a scanner `return 2 -> 0` or
+  # with the scanner's reason line suppressed.
+  sb2() { # sb2 <out file> <ERE of the scanner's own VERDICT reason>
+    grep -Eq -- "^VERDICT: BLIND \($2" "$1" \
+      && [ "$(tail -n 1 "$1")" = "VERDICT: BLIND (CM-HOST-LIMITS-DERIVED: scanner exit 2, verdict 'BLIND')" ]
+  }
+  # a FAIL counts only with the violation line that names it (review r7 sweep: STALE-BASELINE suppressed still exited 1)
+  rl() { # rl <case> <letter> <ERE> <gate args...>: exit, plus the letter when one output line matches the ERE
+    local c="$1" l="$2" pat="$3"; shift 3
+    bash "$g" --no-base-ref "$@" > "$sb/g$c.out" 2>&1; o="$o $?"; grep -Eq -- "$pat" "$sb/g$c.out" && o="$o$l"; return 0
+  }
   r --root "$sb/f1" --baseline "$sb/empty.tsv"
   bash "$g" --no-base-ref --root "$sb/f2" --baseline "$sb/empty.tsv" > "$sb/g2.out" 2>&1; o="$o $?"
   r --root "$sb/f2" --baseline "$sb/base3.tsv"
   r --root "$sb/f4" --baseline "$sb/empty.tsv"
   # the BLIND cases also name their reason (each guard is checked on its own, not masked by a later one)
-  bash "$g" --no-base-ref --root "$sb/f5" --baseline "$sb/empty.tsv" > "$sb/g5.out" 2>&1; o="$o $?"; grep -q 'empty corpus' "$sb/g5.out" && o="${o}e"
-  r --root "$sb/f1" --baseline "$sb/nonexistent.tsv"
+  bash "$g" --no-base-ref --root "$sb/f5" --baseline "$sb/empty.tsv" > "$sb/g5.out" 2>&1; o="$o $?"; sb2 "$sb/g5.out" 'empty corpus\)$' && o="${o}e"
+  bash "$g" --no-base-ref --root "$sb/f1" --baseline "$sb/nonexistent.tsv" > "$sb/g5b.out" 2>&1; o="$o $?"; sb2 "$sb/g5b.out" 'baseline missing\)$' && o="${o}s"
   r --root "$sb/f6" --baseline "$sb/empty.tsv"
   r --root "$sb/f7" --baseline "$sb/empty.tsv"
   r --root "$sb/f8" --baseline "$sb/empty.tsv"
   r --root "$sb/f9" --baseline "$sb/empty.tsv"
   r --root "$sb/f10" --baseline "$sb/empty.tsv"
-  r --root "$sb/f11" --baseline "$sb/base3.tsv"
-  r --root "$sb/f1" --baseline "$sb/base3.tsv"
+  rl 11 f '^NEW-LITERAL.scripts/a.sh:[0-9]+.timeout.*\(found 3, baseline allows 1\)$' --root "$sb/f11" --baseline "$sb/base3.tsv"
+  rl 12 j '^STALE-BASELINE.scripts/a.sh.timeout.*\(baseline 1, found 0\) - prune the row in this change$' --root "$sb/f1" --baseline "$sb/base3.tsv"
   bash "$g" --root "$sb/f13" --base-ref "$base13" >/dev/null 2>&1; o="$o $?"
   r --root "$sb/f14" --baseline "$sb/base3.tsv"
-  r --root "$sb/f15" --baseline "$sb/empty.tsv"
-  r --root "$sb/f16" --baseline "$sb/empty.tsv"
-  bash "$g" --no-base-ref --root "$sb/f1" --baseline "$sb/bad.tsv" > "$sb/g17.out" 2>&1; o="$o $?"; grep -q 'baseline unreadable' "$sb/g17.out" && o="${o}u"
+  bash "$g" --no-base-ref --root "$sb/f15" --baseline "$sb/empty.tsv" > "$sb/g15.out" 2>&1; o="$o $?"; sb2 "$sb/g15.out" 'corpus control needle `.*` not seen through the file walk\)$' && o="${o}y"
+  # G16 must be BLIND through the walk's own read-error branch, naming the file and the error (review r7 sweep: with the
+  # handler narrowed the PermissionError escaped to the catch-all and was still BLIND 2, so the exit alone proved nothing)
+  bash "$g" --no-base-ref --root "$sb/f16" --baseline "$sb/empty.tsv" > "$sb/g16.out" 2>&1; o="$o $?"
+  grep -q $'^UNREADABLE\tscripts/z.sh\tPermissionError$' "$sb/g16.out" && sb2 "$sb/g16.out" '1 walked file\(s\) unreadable\)$' && o="${o}w"
+  bash "$g" --no-base-ref --root "$sb/f1" --baseline "$sb/bad.tsv" > "$sb/g17.out" 2>&1; o="$o $?"; sb2 "$sb/g17.out" 'baseline unreadable: ' && o="${o}u"
   r --root "$sb/f1" --bogus-option
   r --root "$sb/f17" --baseline "$sb/empty.tsv"
   r --root "$sb/f18" --baseline "$sb/empty.tsv"
@@ -217,9 +349,50 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
     --gate --root "$sb/f1" --baseline "$sb/empty.tsv" >/dev/null 2>&1; o="$o $?"   # G38
   r --root "$sb/f39" --baseline "$sb/empty.tsv"                                  # G39
   r --root "$sb/f40" --baseline "$sb/empty.tsv"                                  # G40
+  # review r7: rc, then a letter when the output names the expected reason (a right exit for a wrong reason is wrong)
+  h() { # h <case> <letter> <grep -E pattern> <gate args...>; an exit 2 also needs the scanner's own exit 2 (sb2 above)
+    local c="$1" l="$2" pat="$3" rc; shift 3
+    bash "$g" "$@" > "$sb/g$c.out" 2>&1; rc=$?; o="$o $rc"
+    grep -Eq -- "$pat" "$sb/g$c.out" || return 0
+    [ "$rc" -ne 2 ] || sb2 "$sb/g$c.out" '' || return 0
+    o="$o$l"; return 0
+  }
+  h 41 g '^BASELINE-GREW.scripts/a.sh.timeout.*base-ref 1, now 2' --root "$sb/f41" --base-ref HEAD~1
+  h 42 l '^BASE: baseline at HEAD~1 is in the legacy 3-column format' --root "$sb/f42" --base-ref HEAD~1
+  h 43 g '^BASELINE-GREW.scripts/a.sh.timeout.*base-ref 0, now 1' --root "$sb/f43" --base-ref HEAD~1
+  h 44 r 'cannot read the baseline at --base-ref no_such_ref_r7' --root "$sb/f42" --base-ref no_such_ref_r7
+  h 45 d 'repeats an earlier row' --root "$sb/f45" --base-ref HEAD~1
+  h 46 k 'duplicates a key.*has 4 field' --root "$sb/f46" --base-ref HEAD~1
+  h 47 n 'is not UTF-8' --root "$sb/f47" --base-ref HEAD~1
+  h 48 c 'malformed \(want path.*has 4 field' --root "$sb/f48" --base-ref HEAD~1
+  h 49 e 'has 3 field\(s\), not 3 non-empty' --root "$sb/f49" --base-ref HEAD~1
+  h 50 i '^VERDICT: PASS .*growth NOT checked \(baseline absent at HEAD~1: first introduction\); pre-existence checked over 1 key' --root "$sb/f50" --base-ref HEAD~1
+  h 51 p '^NOT-PRE-EXISTING.scripts/a.sh.timeout.*baseline 1, at base-ref 0' --root "$sb/f51" --base-ref HEAD~1
+  h 52 p '^NOT-PRE-EXISTING.scripts/b.sh.timeout.*baseline 1, at base-ref 0' --root "$sb/f52" --base-ref HEAD~1
+  h 53 '' 'x^' --root "$sb/f53" --base-ref HEAD~1
+  h 54 p '^NOT-PRE-EXISTING.scripts/a.sh.timeout.*baseline 2, at base-ref 1' --root "$sb/f54" --base-ref HEAD~1
+  h 55 t 'scripts/d.sh at HEAD~1: unexpected git cat-file answer' --root "$sb/f55" --base-ref HEAD~1
+  h 56 o 'scripts/a.sh at HEAD~1: [0-9]+ bytes, over the scanner.s size cap' --root "$sb/f56" --base-ref HEAD~1
+  h 57 b '^BASE: no --base-ref: growth and pre-existence NOT checked' --root "$sb/f1" --no-base-ref --baseline "$sb/empty.tsv"
+  h 58 a '^VERDICT: PASS' --root "$sb/f58" --no-base-ref --baseline "$sb/base58.tsv"   # G58
+  # G59 (review r7 sweep: `|| blind` after the --root cd dropped survived, no case gave a --root that is not a directory)
+  bash "$g" --no-base-ref --root "$sb/no_such_dir" --baseline "$sb/empty.tsv" > "$sb/g59.out" 2>&1; o="$o $?"
+  [ "$(tail -n 1 "$sb/g59.out")" = "VERDICT: BLIND (CM-HOST-LIMITS-DERIVED: --root is not a directory: $sb/no_such_dir)" ] && o="${o}v"
+  # G60, G61 (review r7 sweep: `exit 2 -> 0` on the python3 and the scanner guards survived, no case reached either guard).
+  # G60 runs the gate with a PATH that holds only `dirname`, the one program the gate calls before the python3 guard.
+  mkdir -p "$sb/nopy"; [ -e "$sb/nopy/dirname" ] || ln -s "$(command -v dirname)" "$sb/nopy/dirname"
+  env PATH="$sb/nopy" "$BASH" "$g" --no-base-ref --root "$sb/f1" --baseline "$sb/empty.tsv" > "$sb/g60.out" 2>&1; o="$o $?"
+  grep -qx 'CM-HOST-LIMITS-DERIVED: BLIND — python3 not found' "$sb/g60.out" \
+    && [ "$(tail -n 1 "$sb/g60.out")" = "VERDICT: BLIND (CM-HOST-LIMITS-DERIVED)" ] && o="${o}q"
+  # G61 runs a copy of the same gate from a checkout that has no scanner (the instrument always comes from the gate's own
+  # checkout, whatever --root says)
+  mkdir -p "$sb/noscan/scripts/gates"; cp "$g" "$sb/noscan/scripts/gates/"
+  bash "$sb/noscan/scripts/gates/cm_host_limits_derived.sh" --no-base-ref --root "$sb/f1" --baseline "$sb/empty.tsv" > "$sb/g61.out" 2>&1; o="$o $?"
+  grep -Eqx 'CM-HOST-LIMITS-DERIVED: BLIND — scanner not readable: .*/noscan/scripts/host_limits/scan_host_literals\.py' "$sb/g61.out" \
+    && [ "$(tail -n 1 "$sb/g61.out")" = "VERDICT: BLIND (CM-HOST-LIMITS-DERIVED)" ] && o="${o}z"
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1"
+want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
@@ -232,6 +405,12 @@ if [ "$c13" -eq 0 ]; then echo "G13 control: grown tree passes without --base-re
 cat > "$sb/muts.py" <<'PY'
 import os, sys
 # (name, [(old, new), ...]) -- each old text occurs exactly once in its file, or the mutant is BROKEN
+# review r7 RS-4: the reviewer's mutant drops the option part of the `timeout` command alternative (adapted to the r7
+# grammar text, which names the option forms; the reviewer's own text no longer occurs)
+RS4_OLD = r'''    ("timeout", re.compile(r"(?<![\w-])timeout\s+(?:(?:-[A-Za-z]\s+(?!-)\S+|--?[A-Za-z][\w-]*(?:=\S+|\s+[A-Z]{3,}\b)?)\s+)*"
+'''
+RS4_NEW = r'''    ("timeout", re.compile(r"(?<![\w-])timeout\s+"
+'''
 SCAN = [
     ("r6 S-2 a blank line keeps the annotation",
      [('        if not s:\n            prev_comment = ""\n', '        if not s:\n')]),
@@ -301,6 +480,78 @@ SCAN = [
      [('    return 0 if bad == 0 else 2', '    return 0')]),
     ("r6 self-test: file needles not run",
      [('    for path, lines, ln, kind, field, want in NEEDLE_FILES:', '    for path, lines, ln, kind, field, want in []:')]),
+    # review r7: the reviewer's mutants verbatim (RS-1..RS-3; RS-4 adapted to the r7 timeout grammar, see above)
+    ("RS-1 growth counted only for a key the base baseline lacks",
+     [('                if n > old.get(k, 0):\n', '                if old.get(k, 0) == 0:\n')]),
+    ("RS-2 every base-ref read error is a first introduction",
+     [('            if "exists on disk, but not in" in msg[0] or "does not exist in" in msg[0]:\n', '            if True:\n')]),
+    ("RS-3 a legacy base baseline allows nothing",
+     [('                old = Counter({k: 10**9 for k in old_keys})\n', '                old = Counter()\n')]),
+    ("RS-4 timeout options not matched", [("RS4_OLD", "RS4_NEW")]),
+    # review r7 own mutants over the changed scanner code (N3 legacy format, N7 pre-existence, honest scope text)
+    ("R7-S1 legacy format accepts any field count",
+     [('        if len(parts) != 3 or not all(p.strip() for p in parts):', '        if not all(p.strip() for p in parts):')]),
+    ("R7-S2 legacy format accepts a repeated row",
+     [('        if ln in keys:\n            return None', '        if False:\n            return None')]),
+    ("R7-S3 legacy format accepts an empty field",
+     [('        if len(parts) != 3 or not all(p.strip() for p in parts):', '        if len(parts) != 3:')]),
+    ("R7-S4 a non-UTF-8 base baseline decoded with replacement",
+     [('                text = out.stdout.decode("utf-8")\n', '                text = out.stdout.decode("utf-8", "replace")\n')]),
+    ("R7-S5 pre-existence check dropped",
+     [('            if n > at_base.get(k, 0):', '            if False:')]),
+    ("R7-S6 a path absent at the base pre-exists",
+     [('            continue   # not in the base tree: nothing of it pre-exists', '            c.update(cur_by_path.get(p, {})); continue')]),
+    ("R7-S7 a changed file reuses the current counts",
+     [('                same = fh.read() == data', '                same = True')]),
+    ("R7-S8 a non-blob cat-file answer read as a blob",
+     [('if len(parts) != 3 or parts[1] != "blob" or not parts[2].isdigit():', 'if len(parts) != 3 or not parts[2].isdigit():')]),
+    ("R7-S9 an oversize base blob scanned",
+     [('        if size > 1_000_000:\n            return None', '        if False:\n            return None')]),
+    ("R7-S10 pre-existence vacuous on first introduction (the r6 shape)",
+     [('        cur_by_path = {}\n', '        if out.returncode != 0:\n            base = Counter()\n        cur_by_path = {}\n')]),
+    ("R7-S11 the PASS line claims growth checked on first introduction",
+     [('                growth = f"NOT checked (baseline absent at {a.base_ref}: first introduction)"', '                growth = f"checked against {a.base_ref}"')]),
+    ("R7-S12 --no-base-ref does not say what it skipped",
+     [('        print("BASE: no --base-ref: growth and pre-existence NOT checked")', '        pass')]),
+    # review r7 N5: own mutants over the grammar alternatives and the grammar self-test
+    ("R7-S13 grammar alternatives not scanned",
+     [(r'''    kinds = KINDS + [(k, rx) for n, k, rx in GRAMMAR_ALTS if n not in _GDISABLED]''', r'''    kinds = KINDS''')]),
+    ("R7-S14 grammar positive not proven load-bearing",
+     [(r'''        if off:
+            print(f"NEEDLE FAIL grammar[''', r'''        if False:
+            print(f"NEEDLE FAIL grammar[''')]),
+    ("R7-S15 grammar near miss not checked",
+     [(r'''            if m:
+                print(f"NEEDLE FAIL grammar[{alt}]: near miss''', r'''            if False:
+                print(f"NEEDLE FAIL grammar[{alt}]: near miss''')]),
+    ("R7-S16 grammar needle coverage not checked",
+     [(r'''        if dirs != {"hit", "none"}:''', r'''        if False:''')]),
+    ("R7-S17 grammar needle naming an unknown alternative accepted",
+     [(r'''    for a in sorted({a for a, *_r in GRAMMAR_NEEDLES} - set(galts)):''', r'''    for a in []:''')]),
+    ("R7-S18 grammar positive the alternative misses not reported",
+     [(r'''        if not m:
+            print(f"NEEDLE FAIL grammar[{alt}]: {text!r} not matched''', r'''        if False:
+            print(f"NEEDLE FAIL grammar[{alt}]: {text!r} not matched''')]),
+    ("R7-S19 grammar positive accepted at any column",
+     [(r'''        got = [h for h in scan_lines(path, [text]) if h["kind"] == kind and h["col"] == col]
+        if not got''', r'''        got = [h for h in scan_lines(path, [text]) if h["kind"] == kind]
+        if not got''')]),
+    ("R7-S20 a zero matched as a limit",
+     [(r'''_NZ = r"(?:[1-9]\d*(?:\.\d+)?|0\.\d*[1-9]\d*)"''', r'''_NZ = r"\d+(?:\.\d+)?"''')]),
+    ("R7-S21 timeout duration without a fraction or unit",
+     [(r'''r"\d+(?:\.\d+)?[smhd]?(?!\w|\.\d)|timeout\s*=\s*\d+''', r'''r"\d+(?!\w|\.\d)|timeout\s*=\s*\d+''')]),
+    ("R7-S22 long timeout options not matched",
+     [(r'''|--?[A-Za-z][\w-]*(?:=\S+|\s+[A-Z]{3,}\b)?)\s+)*"''', r''')\s+)*"''')]),
+    ("R7-S23 timeout -k N not matched",
+     [(r'''r"(?:--kill-after[= ]|-k\s*)\d+''', r'''r"(?:--kill-after[= ])\d+''')]),
+    ("R7-S24 an exit-code test read as a loop bound",
+     [(r'''\s+-(?:lt|le|gt|ge)\s+''', r'''\s+-(?:lt|le|gt|ge|eq)\s+''')]),
+    ("R7-S25 a 1 << 30 unit read as a memory limit",
+     [(r'''(?:[2-9]|\d{2,})\s*<<\s*(?:20|30|40)''', r'''\d+\s*<<\s*(?:20|30|40)''')]),
+    ("R7-S26 a quoted duration key without a number",
+     [(r'''r"(?:\s*:|\]\s*=)\s*" + _NZ, re.I)),''', r'''r"(?:\s*:|\]\s*=)\s*", re.I)),''')]),
+    ("R7-S27 a THREADS variable without a number",
+     [(r'''THREADS(?:[\"']\]?)?\s*[:=]\s*[\"']?\d+")),''', r'''THREADS(?:[\"']\]?)?\s*[:=]\s*[\"']?")),''')]),
 ]
 GATE = [
     ("r6 G-1 a scanner exit 64 passed through as a usage error",
@@ -327,6 +578,9 @@ GATE = [
     ("--baseline value ignored", [('--baseline) needval "$@"; baseline="$2"; shift 2 ;;', '--baseline) needval "$@"; shift 2 ;;')]),
     ("--root value ignored", [('root="$(cd "$2" && pwd)" || blind', 'true "$(cd "$2" && pwd)" || blind')]),
     ("BLIND reported with exit 0", [('echo "VERDICT: BLIND ($GATE: $1)"; exit 2; }', 'echo "VERDICT: BLIND ($GATE: $1)"; exit 0; }')]),
+    # review r7: the reviewer's gate mutants verbatim
+    ("RG-6 --base-ref never passed to the scanner", [('[ -n "$base_ref" ] && args+=(--base-ref "$base_ref")', ':')]),
+    ("RG-7 default base is HEAD itself", [('merge-base HEAD main 2>/dev/null', 'merge-base HEAD HEAD 2>/dev/null')]),
 ]
 INJECT = {  # META: key -> (anchor, text inserted after it, reason the self-test must print); one wrong needle per table
     'redundant-needle': ('DERIVED_NEEDLES = [  # (alternative, path, line, kind, expected) -- host-limit: test-fixture needle table below\n',
@@ -362,12 +616,33 @@ INJECT = {  # META: key -> (anchor, text inserted after it, reason the self-test
     'file-wrong': ('NEEDLE_FILES = [  # (path, lines, line number, kind, field, expected): reset rules, heredocs and languages (review r6)\n',
         '    ("n.sh", ["timeout 9999 make"], 1, "timeout", "class", "derived"),\n',  # host-limit: test-fixture META needle text injected into a scanner copy
         "NEEDLE FAIL file: n.sh ['timeout 9999 make']:1 timeout -> literal (want class=derived)"),  # host-limit: test-fixture META needle text injected into a scanner copy
+    # review r7 N5: one wrong needle per grammar self-test check
+    'grammar-redundant': ('GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixture needle table below\n',
+        "    (\"sleep-fraction-suffix\", \"n.sh\", 'sleep 0.5s', \"hit\"),\n",  # host-limit: test-fixture META needle text injected into a scanner copy
+        "NEEDLE FAIL grammar[sleep-fraction-suffix]: 'sleep 0.5s' still reported with the alternative off (not load-bearing)"),  # host-limit: test-fixture META needle text injected into a scanner copy
+    'grammar-unmatched': ('GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixture needle table below\n',
+        '    ("make-j-quoted", "n.sh", \'make -j"$N" all\', "hit"),\n',
+        'NEEDLE FAIL grammar[make-j-quoted]: \'make -j"$N" all\' not matched by the alternative'),
+    'grammar-near-miss': ('GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixture needle table below\n',
+        "    (\"pow-bytes\", \"n.py\", 'CAP = 8 << 30', \"none\"),\n",  # host-limit: test-fixture META needle text injected into a scanner copy
+        "NEEDLE FAIL grammar[pow-bytes]: near miss 'CAP = 8 << 30' matched '8 << 30'"),  # host-limit: test-fixture META needle text injected into a scanner copy
+    'grammar-unknown': ('GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixture needle table below\n',
+        "    (\"zz-unknown\", \"n.sh\", 'sleep 2s', \"hit\"),\n",  # host-limit: test-fixture META needle text injected into a scanner copy
+        'NEEDLE FAIL coverage: grammar needle names unknown alternative zz-unknown'),
+    'grammar-unneedled': ('GRAMMAR_ALTS = [   # (name, kind, regex) -- host-limit: constant classifier regex text, not a limit\n',
+        '    ("zz-unneedled", "timeout", re.compile(r"zz_never_called\\s*\\(")),\n',
+        'NEEDLE FAIL coverage: grammar alternative zz-unneedled has needles []'),
+    'grammar-column': ('GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixture needle table below\n',
+        "    (\"seconds-var\", \"n.sh\", 'POLL_GRACE_S = 30; timeout 9 x', \"hit\"),\n",  # host-limit: test-fixture META needle text injected into a scanner copy
+        "NEEDLE FAIL grammar[seconds-var]: 'POLL_GRACE_S = 30; timeout 9 x' -> no timeout hit at column 15 (want literal)"),  # host-limit: test-fixture META needle text injected into a scanner copy
 }
 
 
 def edit(path, edits):
     text = open(path).read()
     for old, new in edits:
+        if (old, new) == ("RS4_OLD", "RS4_NEW"):
+            old, new = RS4_OLD, RS4_NEW
         if text.count(old) != 1:
             sys.exit(3)
         text = text.replace(old, new)
@@ -398,7 +673,12 @@ meta_cases() { # meta_cases <gate-dir> -> per injected copy of that dir's scanne
     if python3 "$sb/muts.py" inject "$k" "$m/scripts/host_limits/scan_host_literals.py"; then
       bash "$m/scripts/gates/cm_host_limits_derived.sh" --no-base-ref --root "$sb/f1" --baseline "$sb/empty.tsv" > "$m.out" 2>&1; r=$?
       python3 "$sb/muts.py" reason "$k" > "$m.reason"
-      if [ -s "$m.reason" ] && grep -qF -f "$m.reason" "$m.out"; then o="$o $r+"; else o="$o $r"; fi
+      # `+` also needs the scanner's own BLIND line and its own exit 2 (review r7 sweep: with that line suppressed the
+      # gate still answered BLIND, for "verdict 'none'")
+      if [ -s "$m.reason" ] && grep -qF -f "$m.reason" "$m.out" && grep -qx 'VERDICT: BLIND (control needles failed)' "$m.out" \
+         && [ "$(tail -n 1 "$m.out")" = "VERDICT: BLIND (CM-HOST-LIMITS-DERIVED: scanner exit 2, verdict 'BLIND')" ]; then
+        o="$o $r+"
+      else o="$o $r"; fi
     else o="$o noinject"; fi
   done
   printf '%s' "${o# }"

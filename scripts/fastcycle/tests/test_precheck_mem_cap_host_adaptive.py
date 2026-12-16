@@ -15,6 +15,16 @@ Paired mutations (HC_MUT=<id>, each MUST make the checks fail):
   5    CLI ceiling back to the 8192 literal    P-1  chain limit: last level wins instead of the minimum (review r5)
   P-2  memory.high ignored (review r5)         P-3  readiness ceiling back to the VERIFIER host's cap (review r5 finding)
   P-4  60% -> 90% (own)                        P-5  CLI ceiling check accepts a raised cap (own)
+  RP-A the cgroup limit REPLACES MemTotal instead of min() (review r6 reviewer mutant, verbatim)
+  RP-B a malformed cgroup value escapes the fallback (ValueError dropped from the except, reviewer mutant, verbatim)
+  RP-C memory.high skipped while walking (reviewer mutant RP-C; its definition was not in the review artefacts, so it is
+       reconstructed from its log, which shows the P-1/P-2 case returning 6291456 for 2097152, and disclosed as such)
+  R7-P1..R7-P5 (own, review r7): StopIteration / IndexError / OSError dropped from the except, the cgroup cap applied
+       only when it is SMALLER than 4 GiB, the upper clamp dropped
+  R7-P6..R7-P8 (own, review r7 branch sweep): the walk's "no chain" exits return 0 instead of None, or the OSError
+       of an unreadable /proc/self/cgroup escapes
+  R7-P9, R7-P10 (own, review r7 fallback table): a malformed limit value is skipped instead of raised, the floor of
+       the derived cap is 0 instead of 1
 Exit: 0 pass, 1 fail, 2 mutation anchor not unique.
 """
 import builtins
@@ -47,6 +57,27 @@ _SRC_MUTS = {
     "P-3": (BR_PATH, '"memory_cap_mib": gate.DEFAULT_MEM_CAP_MIB, "max_lines"',
             '"memory_cap_mib": gate.default_mem_cap_mib(), "max_lines"'),
     "P-4": (SRC_PATH, "int(mem_total_kb) * 60 // 100 // 1024", "int(mem_total_kb) * 90 // 100 // 1024"),
+    "RP-A": (SRC_PATH, "                mem_total_kb = min(mem_total_kb, cg)\n", "                mem_total_kb = cg\n"),
+    "RP-B": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
+             "        except (OSError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n"),
+    "RP-C": (SRC_PATH, "            if os.path.exists(fp):\n", '            if os.path.exists(fp) and f != "memory.high":\n'),
+    "R7-P1": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
+              "        except (OSError, ValueError, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n"),
+    "R7-P2": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
+              "        except (OSError, ValueError, StopIteration):\n            return FALLBACK_MEM_CAP_MIB\n"),
+    "R7-P3": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
+              "        except (ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n"),
+    "R7-P4": (SRC_PATH, "            if cg is not None:\n", "            if cg is not None and cg < 4 * 1048576:\n"),  # host-limit: test-fixture R7-P4 mutant text (a 4 GiB cgroup limit threshold injected by the mutant)
+    "R7-P5": (SRC_PATH, "    return max(1, min(DEFAULT_MEM_CAP_MIB, int(mem_total_kb) * 60 // 100 // 1024))",
+              "    return max(1, int(mem_total_kb) * 60 // 100 // 1024)"),
+    # review r7 branch sweep: the two "no chain found" exits of the walk (unreadable /proc/self/cgroup, no 0:: line)
+    "R7-P6": (SRC_PATH, "    except OSError:\n        return None\n    if not rel:\n", "    except OSError:\n        return 0\n    if not rel:\n"),
+    "R7-P7": (SRC_PATH, "    if not rel:\n        return None\n", "    if not rel:\n        return 0\n"),
+    "R7-P8": (SRC_PATH, "    except OSError:\n        return None\n    if not rel:\n", "    except ValueError:\n        return None\n    if not rel:\n"),
+    # review r7 fallback table: the malformed-value refusal of the walk, and the floor of the derived cap
+    "R7-P9": (SRC_PATH, "                    if not v.isdigit():\n                        raise ValueError(f\"{fp}: {v!r}\")\n",
+              "                    if not v.isdigit():\n                        continue\n"),
+    "R7-P10": (SRC_PATH, "    return max(1, min(DEFAULT_MEM_CAP_MIB,", "    return max(0, min(DEFAULT_MEM_CAP_MIB,"),
     "P-5": (SRC_PATH, '''        if v is not None and not 0 < v <= ceiling:
             print(f\'\'\'precheck_pack: --{name.replace("_", "-")} must be in 1..''',
             '''        if v is not None and not 0 < v:
@@ -111,6 +142,9 @@ check("weak 4 GiB host -> 60% = 2457 MiB", fn(4 * GIB_KB), 2457)
 check("30 GiB host -> capped at 8192", fn(30 * GIB_KB), 8192)
 check("1 TiB host -> capped at 8192", fn(1024 * GIB_KB), 8192)
 check("12 GiB host -> 7372", fn(12 * GIB_KB), 7372)
+# review r7 fallback table: the floor. 60% of 1000 kB is 0 MiB; the cap is never 0 (a zero cap would refuse every
+# lint), it is floored at 1 MiB (R7-P10)
+check("tiny 1000 kB host -> floored at 1 MiB, never 0", fn(1000), 1)  # host-limit: test-fixture simulated tiny host (kB)
 live = fn()
 check("live host value in range", isinstance(live, int) and 1 <= live <= g.DEFAULT_MEM_CAP_MIB, True)
 with open("/proc/meminfo") as fh:
@@ -124,13 +158,67 @@ def _no_meminfo(path, *a, **k):
     return _real_open(path, *a, **k)
 
 
-# the live (no-argument) call applies the cgroup chain limit: with a 4 GiB ancestor limit the cap is 60% of 4 GiB
+# the live (no-argument) call applies the cgroup chain limit. review r7 N1: the expected value is computed from the live
+# MemTotal for EVERY host (the old check was vacuous below 4 GiB MemTotal): min(MemTotal, chain limit) * 60%, clamped
 _real_cg = g._cgroup_mem_limit_kb
-g._cgroup_mem_limit_kb = lambda *a, **k: 4 * GIB_KB
+
+
+def _want(eff_kb):
+    return max(1, min(g.DEFAULT_MEM_CAP_MIB, eff_kb * 60 // 100 // 1024))
+
+
 try:
-    check("live call capped by the cgroup chain limit (4 GiB -> 2457)", fn() if tot >= 4 * GIB_KB else 2457, 2457)
+    for lim_kb in (4 * GIB_KB, GIB_KB, 512 * 1024, 1 << 40):   # host-limit: test-fixture simulated chain limits (kB)
+        g._cgroup_mem_limit_kb = lambda *a, _l=lim_kb, **k: _l
+        check(f"live call, chain limit {lim_kb} kB -> {_want(min(tot, lim_kb))} (live MemTotal {tot})", fn(), _want(min(tot, lim_kb)))
+    g._cgroup_mem_limit_kb = lambda *a, **k: None
+    check(f"live call, no chain limit -> {_want(tot)}", fn(), _want(tot))
 finally:
     g._cgroup_mem_limit_kb = _real_cg
+
+
+# review r7 N1 (RP-A): a chain limit LARGER than MemTotal never raises the cap (min, not replace). The meminfo read is fed
+# a fixed 2 GiB MemTotal so the case is exact on any host; the chain reports 64 GiB.
+def _fake_meminfo(text):
+    def _open(path, *a, **k):
+        if str(path) == "/proc/meminfo":
+            return io.StringIO(text)
+        return _real_open(path, *a, **k)
+    return _open
+
+
+def _call(meminfo_text, cg_fn):
+    g._cgroup_mem_limit_kb = cg_fn
+    builtins.open = _fake_meminfo(meminfo_text)
+    try:
+        return fn()
+    except Exception as exc:  # an escaping exception is the defect itself, reported as a value
+        return f"raised {type(exc).__name__}"
+    finally:
+        builtins.open = _real_open
+        g._cgroup_mem_limit_kb = _real_cg
+
+
+def _raises(exc):
+    def _f(*a, **k):
+        raise exc
+    return _f
+
+
+MI2 = "MemTotal:        2097152 kB\nMemFree:          100 kB\n"   # host-limit: test-fixture simulated 2 GiB MemTotal
+check("RP-A chain limit 64 GiB above MemTotal 2 GiB -> 60% of 2 GiB = 1228", _call(MI2, lambda *a, **k: 64 * GIB_KB), 1228)  # host-limit: test-fixture case label naming the simulated MemTotal
+check("RP-A chain limit 1 GiB below MemTotal 2 GiB -> 614", _call(MI2, lambda *a, **k: GIB_KB), 614)  # host-limit: test-fixture case label naming the simulated MemTotal
+check("chain limit None -> MemTotal 2 GiB -> 1228", _call(MI2, lambda *a, **k: None), 1228)  # host-limit: test-fixture case label naming the simulated MemTotal
+MI64 = "MemTotal:       67108864 kB\n"   # host-limit: test-fixture simulated 64 GiB MemTotal
+check("chain limit 8 GiB below MemTotal 64 GiB -> 4915", _call(MI64, lambda *a, **k: 8 * GIB_KB), 4915)  # host-limit: test-fixture case label naming the simulated MemTotal
+# review r7 N1 (RP-B) and the enumerated error branches: every unreadable or malformed input gives the FALLBACK, exactly
+check("RP-B malformed chain value (ValueError) -> FALLBACK", _call(MI2, _raises(ValueError("garbage"))), g.FALLBACK_MEM_CAP_MIB)
+check("unreadable chain file (OSError) -> FALLBACK", _call(MI2, _raises(OSError("denied"))), g.FALLBACK_MEM_CAP_MIB)
+check("MemTotal not a number (ValueError) -> FALLBACK", _call("MemTotal: lots kB\n", lambda *a, **k: None), g.FALLBACK_MEM_CAP_MIB)
+check("no MemTotal line (StopIteration) -> FALLBACK", _call("MemFree: 1 kB\n", lambda *a, **k: None), g.FALLBACK_MEM_CAP_MIB)
+check("MemTotal without a value (IndexError) -> FALLBACK", _call("MemTotal:\n", lambda *a, **k: None), g.FALLBACK_MEM_CAP_MIB)
+check("FALLBACK is exactly 1024 MiB (documented value)", g.FALLBACK_MEM_CAP_MIB, 1024)   # host-limit: test-fixture documented fallback
+check("a huge MemTotal is clamped to DEFAULT (8192)", fn(1 << 50), 8192)   # host-limit: test-fixture simulated huge host
 builtins.open = _no_meminfo
 try:
     check("unreadable MemTotal -> conservative fallback, never the upper clamp", fn(), g.FALLBACK_MEM_CAP_MIB)
@@ -150,6 +238,18 @@ with tempfile.TemporaryDirectory() as td:
         check("malformed cgroup limit raises", False, True)
     except ValueError:
         check("malformed cgroup limit raises", True, True)
+    # review r7 branch sweep (R7-P6..P8): the walk's two "no chain" exits return exactly None (no limit), never 0 and
+    # never an escaping OSError: an unreadable /proc/self/cgroup, and a cgroup file without a v2 "0::" line
+    try:
+        got = g._cgroup_mem_limit_kb(cg, os.path.join(td, "no-such-proc-file"))
+    except Exception as exc:
+        got = f"raised {type(exc).__name__}"
+    check("unreadable /proc/self/cgroup -> None (no limit), exactly", got, None)
+    _w(os.path.join(td, "proc_v1"), "12:memory:/app.slice\n")
+    check("no 0:: line (cgroup v1 only) -> None, exactly", g._cgroup_mem_limit_kb(cg, os.path.join(td, "proc_v1")), None)
+    _w(os.path.join(td, "proc_empty_rel"), "0::\n")
+    check("0:: line with an empty path -> None, exactly", g._cgroup_mem_limit_kb(cg, os.path.join(td, "proc_empty_rel")), None)
+    _w(os.path.join(cg, "app.slice", "memory.max"), str(4 * GIB) + "\n")  # host-limit: test-fixture simulated cgroup limit (restored)
     # review r5 (P-1 / P-2): THREE limited levels, the DEEPEST smallest, and memory.high below memory.max on that
     # level. A walk where the last level read wins returns the outermost value (16 GiB); one that ignores memory.high
     # returns the deepest memory.max (6 GiB); the right answer is the deepest memory.high (2 GiB).
@@ -188,6 +288,30 @@ with tempfile.TemporaryDirectory() as td:
             print(f"  mismatch {root}{rel}: gate {got!r} oracle {want_lim!r}")
     check("property: the gate's chain walk equals the oracle's memory limit on every accepted chain", mismatched, 0)
     check("property: at least 30 chains compared (the comparison ran)", compared >= 30, True)
+    # review r7 N13: TWO implementations of the walk exist (this Python one and hc_cg_walk in scripts/lib/host_capacity.sh;
+    # a Python module cannot source the POSIX sh library without a subprocess per call). Besides the shared oracle, the
+    # two are compared DIRECTLY on the same generated chains: hc_cg_walk's memory-limit field must equal this walk's.
+    hc_lib = os.path.join(HERE, "..", "..", "lib", "host_capacity.sh")
+    direct = differ = 0
+    for line in buf.getvalue().splitlines():
+        root, rel = line.split("\t")
+        r = subprocess.run(["sh", "-c", '. "$1"; hc_cg_walk "$2" "$3" memory', "_", hc_lib, root, rel],
+                           capture_output=True, text=True, timeout=60)   # host-limit: test-fixture bound of one sh walk
+        if r.returncode != 0:
+            continue   # the shell walk refuses (e.g. memory.current missing): this walk does not read it, out of scope
+        sh_lim = r.stdout.split()[0]
+        sh_lim = None if sh_lim == "max" else int(sh_lim)
+        _w(proc, "0::" + rel + "\n")
+        try:
+            py_lim = g._cgroup_mem_limit_kb(root, proc)
+        except (OSError, ValueError) as exc:
+            py_lim = f"raised {type(exc).__name__}"
+        direct += 1
+        if py_lim != sh_lim:
+            differ += 1
+            print(f"  direct mismatch {root}{rel}: python {py_lim!r} hc_cg_walk {sh_lim!r}")
+    check("N13: the Python walk equals hc_cg_walk's memory limit on every chain both accept", differ, 0)
+    check("N13: at least 30 chains compared directly", direct >= 30, True)
 
 
 # the CLI ceiling (B1: a cap may be lowered, never raised) is the host-derived cap: DRIVEN through main(), never a grep.
