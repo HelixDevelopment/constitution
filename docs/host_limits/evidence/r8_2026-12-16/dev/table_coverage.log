@@ -1,0 +1,4 @@
+enumerated 259 rows (259 keys), table 259 rows (259 keys)
+control needle: dropping scripts/lib/host_capacity.sh:98 is reported missing
+missing 0, extra 0, duplicate table rows 0
+rc=0
