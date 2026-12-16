@@ -50,9 +50,11 @@ trap cleanup EXIT
 
 rc=0
 expect_fail() { # $1=desc  $2=dir
-    # A planted violation must end in exit 1 AND a FINDING. A helper crash is also exit 1 ("cannot analyse", the gate's
-    # fail-closed answer for a file it could not read), and so is no finding at all: counting either as "the gate caught
-    # it" would let a crashing extractor satisfy every expect_fail (review r5, F8). Any other exit code is a setup error.
+    # A planted violation must end in exit 1 AND an actual FINDING line (review r5 F8 and R5-05). Exit 1 is also the
+    # gate's answer for a file it could not read ("cannot read") or analyse ("cannot analyse"), and a run can exit 1
+    # with no finding line at all: counting any of these as "the gate caught it" would let a crashing extractor or an
+    # unreadable file satisfy every expect_fail. A finding line is one of the four site findings (the summary line
+    # "N unguarded ... site(s)" is not one). Any other exit code is a setup error.
     local desc="$1" dir="$2" out grc
     out="$(bash "$GATE" --root "$dir" 2>&1)"; grc=$?
     if [ "$grc" -eq 0 ]; then
@@ -61,8 +63,11 @@ expect_fail() { # $1=desc  $2=dir
     elif [ "$grc" -ne 1 ]; then
         echo "❌ META FAIL: ${desc} — gate exited ${grc}, not 1 (a setup or usage error, not a finding)"
         rc=1
-    elif printf '%s\n' "$out" | grep -q 'cannot analyse'; then
-        echo "❌ META FAIL: ${desc} — the gate FAILed because its extractor CRASHED (cannot analyse), not because it found the violation"
+    elif printf '%s\n' "$out" | grep -Eq 'FAIL — cannot (read|analyse)'; then
+        echo "❌ META FAIL: ${desc} — the gate FAILed because a file could not be read or its extractor CRASHED (cannot read/analyse), not because it found the violation"
+        rc=1
+    elif ! printf '%s\n' "$out" | grep -Eq 'FAIL — (UNGUARDED process-group signal call|UNGUARDABLE numeric-literal|non-call reference to killpg|string literal naming killpg)'; then
+        echo "❌ META FAIL: ${desc} — the gate exited 1 with no finding line (a FAIL with nothing found is not a catch)"
         rc=1
     else
         echo "✅ META OK:   ${desc} — gate correctly FAILed on the mutation"
@@ -77,6 +82,25 @@ expect_pass() { # $1=desc  $2=dir
         rc=1
     fi
 }
+
+# R5-05 self-check of expect_fail (a guard of the test's own instrument, §11.4.201): it must REFUSE an exit 1 that is no
+# catch. (a) an unreadable file, (b) an exit 1 with no finding line (a stand-in gate: legal here, it tests the HELPER, not
+# the gate), (c) a real finding, which it must accept.
+EF="$TMP/ef"; mkdir -p "$EF/unreadable" "$EF/real"
+printf 'x = 1\n' > "$EF/unreadable/a.py"; chmod 000 "$EF/unreadable/a.py"
+printf 'import os\nos.killpg(os.getpgid(p), 9)\n' > "$EF/real/a.py"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$EF/nofinding.sh"
+ef_try() { # ef_try <gate> <dir> : prints the helper's verdict word
+    ( GATE="$1"; rc=0; expect_fail "ef" "$2" >/dev/null 2>&1; echo "$rc" )
+}
+if [ "$(id -u)" -ne 0 ]; then
+    [ "$(ef_try "$GATE" "$EF/unreadable")" = 1 ] || { echo "❌ META FAIL: expect_fail accepts an unreadable file as a catch (R5-05)"; rc=1; }
+else
+    echo "SKIPPED: expect_fail unreadable-file self-check (running as root: chmod 000 does not hide a file; named, not passed)"
+fi
+[ "$(ef_try "$EF/nofinding.sh" "$EF/real")" = 1 ] || { echo "❌ META FAIL: expect_fail accepts exit 1 with no finding line as a catch (R5-05)"; rc=1; }
+[ "$(ef_try "$GATE" "$EF/real")" = 0 ] || { echo "❌ META FAIL: expect_fail refuses a real finding (R5-05)"; rc=1; }
+chmod 644 "$EF/unreadable/a.py"
 
 echo "======================================================================"
 echo "§1.1 paired-mutation meta-test for CM-KILLPG-PGID-GUARD (§11.4.263)"
@@ -1165,8 +1189,8 @@ jr_mut KR2 '            out.append(shell_lit(v))' '            out.append(v)' "k
 jr_mut KRV4 $'            plus.append(pend[0] or adj[0])\n            pend[0] = False\n            adj[0] = True\n            i = j' $'            plus.append(pend[0])\n            pend[0] = False\n            adj[0] = True\n            i = j' "kr4:0 kr4f:0"
 jr_mut KRV5 "if glued or not re.search(r'\\s', cur[k]):" 'if True:' "kr5:1"
 jr_mut KR5B 'glued = plus[k] or (k + 1 < len(cur) and plus[k + 1])' 'glued = False' "kr5j:0"
-# KR5E: the item quoting escapes its inner double quote. The backslash escape (its first .replace) has no discriminating
-# fixture: residual R-KR5F, recorded in the review r5 evidence (a mutant removing only that replace survives).
+# KR5E: the item quoting escapes its inner double quote. The backslash escape (its first .replace) is pinned by round-7
+# case q21 (mutant KR5F, section 8.13; it was residual R-KR5F in review r5).
 read -r -d '' KR5E_OLD <<'KEOF' || true
 .replace('\\', '\\\\').replace('"', '\\"')
 KEOF
@@ -1187,6 +1211,74 @@ STRKILL = re.compile(r'''(["'])killpg\1''')
 KEOF
 jr_mut KR12D "${KR12D_OLD%$'\n'}" "${KR12D_NEW%$'\n'}" "kr12d:0"
 jr_mut KR14 "'.'.join(unicodedata.normalize('NFKC', x.string) for x in ts[0::2])" "'.'.join(x.string for x in ts[0::2])" "kr14:1"
+
+# ===================================================================
+# 8.13 ROUND 7 (vehicle gates-main-structural, review r5 R5-04): the prefix-case, whitespace and quoting members of the
+# string pipeline, one case per member (fixtures/killpg_round7_cases.py), and the three reviewer mutants that survived
+# round 5 (MK1 prefix case, MK2 blank class, MK6 item quoting) plus R-KR5F (the backslash escape), each killed here.
+# ===================================================================
+R7GEN="${SCRIPT_DIR}/fixtures/killpg_round7_cases.py"
+R7=""
+if [ -f "$R7GEN" ] && command -v python3 >/dev/null 2>&1; then
+    R7="$TMP/round7"; mkdir -p "$R7"
+    python3 -I "$R7GEN" "$R7"
+    r7_n=0; r7_bad=0
+    while IFS=$'\t' read -r cid crc creq || [ -n "$cid" ]; do
+        [ -n "$cid" ] || continue
+        r7_n=$(( r7_n + 1 ))
+        bash "$GATE" --root "$R7/$cid" >/dev/null 2>&1; crc_got=$?
+        if [ "$crc_got" -ne "$crc" ]; then
+            echo "❌ META FAIL: round-7 case ${cid} — expected rc=${crc}, got rc=${crc_got}"
+            r7_bad=$(( r7_bad + 1 ))
+        fi
+    done < "$R7/MANIFEST.tsv"
+    if [ "$r7_bad" -eq 0 ]; then
+        echo "✅ META OK:   round-7 cases — ${r7_n} cases hold (control needle c00 included)"
+    else
+        echo "❌ META FAIL: round-7 cases — ${r7_bad} assertion(s) failed of ${r7_n} cases"; rc=1
+    fi
+else
+    echo "❌ META FAIL: round-7 case generator or python3 missing (${R7GEN})"; rc=1
+fi
+r7_mut() { # $1=name  $2=old text  $3=new text  $4=case ids that must change to the other verdict (wrong rc = 1-want)
+    local name="$1" old="$2" new="$3" ids="$4" mg id got want bad=0 n=0
+    mg="$TMP/mut_r7_${name}.sh"
+    if ! OLD="$old" NEW="$new" SRC="$GATE" DST="$mg" python3 -I -c '
+import os
+s = open(os.environ["SRC"]).read()
+o = os.environ["OLD"]
+if s.count(o) != 1:
+    raise SystemExit(3)
+open(os.environ["DST"], "w").write(s.replace(o, os.environ["NEW"], 1))'; then
+        echo "❌ META FAIL: round-7 mutation ${name} — target text not found exactly once in the gate (stale mutation)"
+        rc=1; return
+    fi
+    for id in $ids; do
+        n=$(( n + 1 ))
+        want="$(awk -F'\t' -v i="$id" '$1==i{print $2}' "$R7/MANIFEST.tsv")"
+        bash "$mg" --root "$R7/$id" >/dev/null 2>&1; got=$?
+        if [ "$got" -eq "$want" ]; then
+            echo "❌ META FAIL: round-7 mutation ${name} — case ${id} did not change (rc=${got} is still the right verdict)"
+            bad=$(( bad + 1 ))
+        fi
+    done
+    if [ "$bad" -eq 0 ]; then echo "✅ META OK:   round-7 mutation ${name} — killed by all ${n} named cases"; else rc=1; fi
+}
+if [ -d "$R7" ]; then
+    r7_mut MK1 $'    if \'r\' in pre.lower():\n        return mid' $'    if \'r\' in pre:\n        return mid' "u12 u13 u15 u17"
+    r7_mut MK2 "if glued or not re.search(r'\\s', cur[k]):" "if glued or not re.search(r' ', cur[k]):" "w10 w30"
+    read -r -d '' MK6_OLD <<'KEOF' || true
+return '"' + cur[k].replace('\\', '\\\\').replace('"', '\\"') + '"'
+KEOF
+    read -r -d '' MK6_NEW <<'KEOF' || true
+return "'" + cur[k] + "'"
+KEOF
+    read -r -d '' KR5F_NEW <<'KEOF' || true
+return '"' + cur[k].replace('"', '\\"') + '"'
+KEOF
+    r7_mut MK6 "${MK6_OLD%$'\n'}" "${MK6_NEW%$'\n'}" "q10"
+    r7_mut KR5F "${MK6_OLD%$'\n'}" "${KR5F_NEW%$'\n'}" "q21"
+fi
 
 # scan-SCOPE test (third-party prune, hostile-manifest and prefix-collision cases + their paired mutations)
 if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" >/dev/null 2>&1; then
