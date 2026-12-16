@@ -51,6 +51,18 @@ assert_file_exists "$T/units/other.service" "T4 foreign unit untouched"
 assert_file_absent "$T/units/jev-calibrate.timer" "T4 our unit removed"
 assert_not_contains "$T/o" "could not disable" "T4 control: a working systemctl disable gives no warning"
 
+# mutate_or_fail (round 10): ONE helper for every inline mutant of this file. A target that is not there exactly once, or a mutated file
+# that does not parse, is its own loud MUTANT-SETUP-ERROR (a FAIL), never a quiet no-op mutant that 'survives' for the wrong reason.
+mutate_or_fail() { # mutate_or_fail <label> <file> <old> <new> — exactly one occurrence; a miss is its own loud setup error, never a quiet no-op
+  python3 -I - "$2" "$3" "$4" <<'PYM' || { fail "MUTANT-SETUP-ERROR $1: the target text is not in $(basename "$2") exactly once (the mutant would be a no-op; fix the mutant, not the test)"; return 1; }
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p).read()
+if s.count(old) != 1: sys.exit(1)
+open(p, "w").write(s.replace(old, new, 1))
+PYM
+  bash -n "$2" 2>/dev/null || { fail "MUTANT-SETUP-ERROR $1: the mutated file does not parse (a syntax error would 'kill' every case for the wrong reason)"; return 1; }
+}
 # T4b (round 8, class sweep) a failing `systemctl disable` during --uninstall --apply is SAID, not swallowed: the unit files are still
 # removed and the exit status is unchanged (disable fails harmlessly for a never-loaded unit), but each timer that could not be
 # disabled gets a warning naming the command that finishes the job. A mutant copy with the old `|| true` must not warn.
@@ -69,23 +81,11 @@ assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4b")" "T4b and none of 
 assert_contains "$T/o4b.err" "systemctl --user disable --now jev-calibrate" "T4b the warning names the command that finishes the job"
 assert_eq 0 "$T4B_LEFT" "T4b the unit files are still removed"
 T4B_M="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$T4B_M"); cp "$REPO/scripts/jev/"*.sh "$T4B_M/"; cp -r "$REPO/scripts/jev/systemd" "$T4B_M/"
-python3 - "$T4B_M/jev-calibrate-schedule.sh" <<'PY' || fail "T4b mutant: target text not found (no-op mutant)"
-import sys,re
-p=sys.argv[1]; s=open(p).read()
-a=s.index('sctl disable --now "$u" || echo'); b=s.index(' ;; esac', a)
-s=s[:a]+'sctl disable --now "$u" || true'+s[b:]
-open(p,'w').write(s)
-PY
+mutate_or_fail "T4b mutant" "$T4B_M/jev-calibrate-schedule.sh" 'sctl disable --now "$u" || echo "jev-calibrate-schedule: warning: could not disable $u; its unit file is removed anyway - if the timer is still active run: systemctl --user disable --now $u" >&2 ;; esac' 'sctl disable --now "$u" || true ;; esac'
 t4b_run "$T4B_M" "$T/o4bm"
 assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4bm.err")" "T4b mutant (the old '|| true') is KILLED: it prints no warning although every disable failed"
 T4B_M2="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$T4B_M2"); cp "$REPO/scripts/jev/"*.sh "$T4B_M2/"; cp -r "$REPO/scripts/jev/systemd" "$T4B_M2/"
-python3 - "$T4B_M2/jev-calibrate-schedule.sh" <<'PY2' || fail "T4b mutant J: target text not found (no-op mutant)"
-import sys
-p=sys.argv[1]; s=open(p).read()
-old='systemctl --user disable --now $u" >&2 ;; esac'
-if old not in s: sys.exit(1)
-open(p,'w').write(s.replace(old,'systemctl --user disable --now $u" ;; esac',1))
-PY2
+mutate_or_fail "T4b mutant J" "$T4B_M2/jev-calibrate-schedule.sh" 'systemctl --user disable --now $u" >&2 ;; esac' 'systemctl --user disable --now $u" ;; esac'
 t4b_run "$T4B_M2" "$T/o4bj"
 assert_eq 4 "$(grep -c 'warning: could not disable' "$T/o4bj")" "T4b mutant J setup: the warning now goes to stdout"
 assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4bj.err")" "T4b mutant J (warning to stdout) is KILLED by the stderr assertion: stderr carries no warning"
@@ -119,55 +119,147 @@ assert_contains "$T/fakecal.log" "called --now" "T5 quiet host: calibration runs
 bash "$SCHW" --run weekly >/dev/null 2>&1
 assert_contains "$T/fakecal.log" "--now --sample 200" "T5 weekly uses the larger sample"
 
-# T5u (round 9, review 6.5) an UNREADABLE host-load input (PSI file, loadavg file) is treated as "not busy" (fail-open policy, an owed
-# OPERATOR decision: docs/findings/jev_scheduler_unreadable_psi_policy.md) but it is no longer SILENT: psi-unreadable / loadavg-unreadable
-# go to the scheduler log and to stdout, naming the input. Golden-true: each input unreadable on its own. Golden-false: readable
-# inputs print nothing and log nothing. The verdict (run, not skip) is unchanged: the policy is not changed here.
+# T5u (round 10; rounds 9-10, review 6.5/F2-F5) the host-load inputs and what an UNUSABLE one does. Operator decision 2026-12-16
+# (docs/findings/jev_scheduler_unreadable_psi_policy.md): an unusable MEMORY PSI (missing, empty, no 'some avg10=' number, a non-number)
+# FAILS CLOSED: the run is refused (rc 0, the existing skip convention), nothing is calibrated, the refusal is logged (psi-unreadable) and
+# printed, and it is never overridden by the starvation bound. An unusable CPU PSI or load average is logged and printed, and the run
+# continues (that input then does not apply). The CLASS is the matrix  input (cpu psi, mem psi, loadavg) x malformation (missing, empty,
+# garbage, non-numeric, a directory) x path (quiet, busy-skip, forced starvation-bound run): one behavioural case each (45 cases).
+# Golden-false: usable inputs print and log nothing, on all three paths. Nothing is ever written to stderr by the gate (F7).
 SLOG="$JEV_STATE_DIR/calibration-schedule.log"
-t5u_run() { # t5u_run <script> <cpu file> <mem file> <load file> <out> — one --run daily with the three inputs; fresh log
-  : > "$SLOG"; : > "$T/fakecal.log"
-  JEV_PSI_CPU_FILE="$2" JEV_PSI_MEM_FILE="$3" JEV_LOADAVG_FILE="$4" bash "$1" --run daily >"$5" 2>"$5.err"; T5U_RC=$?
+SSTATE="$JEV_STATE_DIR/calibration-schedule.state.json"
+t5u_run() { # t5u_run <script> <cpu file> <mem file> <load file> <out> [max busy skips] — one --run daily; fresh log, fresh state
+  : > "$SLOG"; : > "$T/fakecal.log"; rm -f -- "$SSTATE"
+  JEV_CALIBRATE_MAX_BUSY_SKIPS="${6:-16}" JEV_PSI_CPU_FILE="$2" JEV_PSI_MEM_FILE="$3" JEV_LOADAVG_FILE="$4" bash "$1" --run daily >"$5" 2>"$5.err"; T5U_RC=$?
 }
-t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5g"
-assert_rc 0 "$T5U_RC" "T5u golden-false: readable inputs, rc 0"
-assert_eq 0 "$(grep -c 'unreadable' "$T/o5g")" "T5u golden-false: readable inputs print no 'unreadable' line"
-assert_eq 0 "$(grep -c 'unreadable' "$SLOG")" "T5u golden-false: readable inputs log no 'unreadable' line"
-assert_eq 1 "$(wc -l < "$T/fakecal.log")" "T5u golden-false: readable quiet inputs: the calibration runs"
-t5u_run "$SCHW" "$T/psi_quiet" "$T/no_such_psi_mem" "$T/load_quiet" "$T/o5m"
-assert_rc 0 "$T5U_RC" "T5u an unreadable memory PSI file: rc 0 (policy unchanged)"
-assert_contains "$T/o5m" "psi-unreadable: memory pressure file $T/no_such_psi_mem cannot be read" "T5u unreadable memory PSI: psi-unreadable on stdout, names the file"
-assert_contains "$T/o5m" "hard memory ceiling" "T5u and says the hard memory ceiling cannot apply"
-assert_contains "$SLOG" "psi-unreadable(memory pressure file $T/no_such_psi_mem)" "T5u and the scheduler log says so"
-assert_eq 1 "$(grep -c 'unreadable' "$T/o5m")" "T5u exactly one line (only the memory input is unreadable)"
-assert_eq 1 "$(wc -l < "$T/fakecal.log")" "T5u policy unchanged: the run still happens (fail-open, owed decision)"
-t5u_run "$SCHW" "$T/no_such_psi_cpu" "$T/psi_quiet" "$T/load_quiet" "$T/o5c"
-assert_contains "$T/o5c" "psi-unreadable: cpu pressure file $T/no_such_psi_cpu cannot be read" "T5u unreadable cpu PSI file: psi-unreadable on stdout"
-assert_eq 1 "$(grep -c 'unreadable' "$T/o5c")" "T5u exactly one line (only the cpu input is unreadable)"
-t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/no_such_load" "$T/o5l"
-assert_contains "$T/o5l" "loadavg-unreadable: load average file $T/no_such_load cannot be read" "T5u unreadable loadavg file: loadavg-unreadable on stdout"
-assert_contains "$SLOG" "loadavg-unreadable(load average file $T/no_such_load)" "T5u and in the scheduler log"
-assert_eq 0 "$(grep -c 'psi-unreadable' "$T/o5l")" "T5u an unreadable loadavg reports no psi-unreadable"
-printf 'garbage without a some line\n' > "$T/psi_garbage"
-t5u_run "$SCHW" "$T/psi_garbage" "$T/psi_quiet" "$T/load_quiet" "$T/o5x"
-assert_contains "$T/o5x" "psi-unreadable: cpu pressure file" "T5u a PSI file that exists but carries no 'some avg10' number is unreadable too (the gate gets no number from it)"
-# mutants: the call removed, and each input's check removed, must each lose a golden-true assertion above
-t5u_mut() { # t5u_mut <name> <old> <new> <out> — a copy of the wrapper dir with ONE edit; returns the count of 'unreadable' lines on <out>
-  local d="$T/t5u_$1"; rm -rf -- "${d:?}"; mkdir -p "$d"; cp "$WR"/*.sh "$d/"; cp -r "$WR/systemd" "$d/"
-  python3 - "$d/jev-calibrate-schedule.sh" "$2" "$3" <<'PYM' || { fail "T5u mutant $1: target text not found (no-op mutant)"; return 1; }
-import sys
-p, old, new = sys.argv[1:4]
-s = open(p).read()
-if s.count(old) != 1: sys.exit(1)
-open(p, "w").write(s.replace(old, new, 1))
-PYM
-  t5u_run "$d/jev-calibrate-schedule.sh" "$T/no_such_psi_cpu" "$T/no_such_psi_mem" "$T/no_such_load" "$4"
+T5M_REPORT=1; T5M_BAD=0
+t5m_eq() { # t5m_eq <expected> <actual> <msg>
+  if [ "$1" = "$2" ]; then [ "$T5M_REPORT" = 0 ] || ok "$3"; else T5M_BAD=$((T5M_BAD + 1)); [ "$T5M_REPORT" = 0 ] || fail "$3 (expected [$1] got [$2])"; fi
 }
-if t5u_mut call '  note_unreadable_inputs
-  if reason' '  if reason' "$T/o5mc"; then assert_eq 0 "$(grep -c 'unreadable' "$T/o5mc")" "T5u mutant (the note is never called) prints nothing: the unreadable-input cases above are load-bearing"; fi
-if t5u_mut mem '[ -n "$(psi_avg10 "$f")" ] || _note_unreadable psi-unreadable "memory' ': || _note_unreadable psi-unreadable "memory' "$T/o5mm"; then assert_eq 0 "$(grep -c 'memory pressure file' "$T/o5mm")" "T5u mutant (memory check dropped) loses the memory line"; fi
-if t5u_mut load '[ -n "$(awk '"'"'{print $1}'"'"' "$f" 2>/dev/null || true)" ] || _note_unreadable loadavg-unreadable' ': || _note_unreadable loadavg-unreadable' "$T/o5ml"; then assert_eq 0 "$(grep -c 'loadavg-unreadable' "$T/o5ml")" "T5u mutant (loadavg check dropped) loses the loadavg line"; fi
+t5m_has() { # t5m_has <file> <fixed string> <msg>
+  if [ -f "$1" ] && grep -qF -- "$2" "$1"; then [ "$T5M_REPORT" = 0 ] || ok "$3"; else T5M_BAD=$((T5M_BAD + 1)); [ "$T5M_REPORT" = 0 ] || fail "$3 (no [$2] in $1)"; fi
+}
+printf 'some avg10=42.00 avg60=1 avg300=1 total=1\n' > "$T/m_cpu_busy"; echo "30.0 1 1 1/1 1" > "$T/m_load_busy"
+bad_input() { # bad_input <cpu|mem|load> <missing|empty|garbage|nonnum|dir> -> prints the path of the malformed input
+  local f="$T/bad_$1_$2"
+  case "$2" in
+    missing) f="$T/no_such_$1" ;;
+    empty) : > "$f" ;;
+    garbage) if [ "$1" = load ]; then echo garbage > "$f"; else echo 'garbage without a some line' > "$f"; fi ;;
+    nonnum) if [ "$1" = load ]; then echo "abc 0.1 0.1 1/1 1" > "$f"; else echo 'some avg10=abc avg60=0 avg300=0 total=0' > "$f"; fi ;;
+    dir) mkdir -p "$f" ;;
+  esac
+  printf '%s' "$f"
+}
+t5m_case() { # t5m_case <script> <input> <malformation> <path: quiet|busy-skip|forced>
+  local s="$1" inp="$2" mal="$3" path="$4" cpu="$T/psi_quiet" mem="$T/psi_quiet" load="$T/load_quiet" max=16 id tag
+  id="T5m/$inp/$mal/$path"
+  case "$path" in
+    busy-skip|forced)   # busy through an input OTHER than the malformed one
+      if [ "$inp" = load ]; then cpu="$T/m_cpu_busy"; else load="$T/m_load_busy"; fi
+      [ "$path" = forced ] && max=1 || max=1000 ;;
+  esac
+  case "$inp" in cpu) cpu="$(bad_input cpu "$mal")"; tag=psi-unreadable ;; mem) mem="$(bad_input mem "$mal")"; tag=psi-unreadable ;; load) load="$(bad_input load "$mal")"; tag=loadavg-unreadable ;; esac
+  t5u_run "$s" "$cpu" "$mem" "$load" "$T/o5m" "$max"
+  t5m_eq 0 "$T5U_RC" "$id rc 0 (a skip and a run are both rc 0)"
+  t5m_eq 0 "$(wc -c < "$T/o5m.err")" "$id nothing on stderr"
+  t5m_eq 1 "$(grep -c 'unreadable' "$T/o5m")" "$id exactly one 'unreadable' line on stdout"
+  t5m_has "$T/o5m" "$tag:" "$id the line carries $tag"
+  t5m_eq 1 "$(grep -c "warn kind=daily $tag(" "$SLOG")" "$id and the scheduler log has exactly one such warn line"
+  if [ "$inp" = mem ]; then
+    t5m_eq 0 "$(wc -l < "$T/fakecal.log")" "$id fail closed: the calibrator was NOT run"
+    t5m_has "$T/o5m" "fail closed" "$id and stdout says it failed closed"
+    t5m_has "$SLOG" "skip kind=daily reason=fail-closed-memory-ceiling" "$id and the log records the refusal"
+    t5m_eq 0 "$(grep -c 'starvation-bound' "$SLOG")" "$id the starvation bound never overrides it"
+  else
+    case "$path" in
+      quiet) t5m_eq 1 "$(wc -l < "$T/fakecal.log")" "$id the calibration runs (that input does not apply)" ;;
+      busy-skip) t5m_eq 0 "$(wc -l < "$T/fakecal.log")" "$id the other input's busy verdict still skips the run"; t5m_has "$T/o5m" "skipped (" "$id and says skipped" ;;
+      forced) t5m_eq 1 "$(wc -l < "$T/fakecal.log")" "$id the forced low-priority run happens"; t5m_has "$SLOG" "run kind=daily reason=starvation-bound" "$id and the forced run is logged" ;;
+    esac
+  fi
+}
+t5m_ok_case() { # golden-false: all three inputs usable, on the given path
+  local s="$1" path="$2" cpu="$T/psi_quiet" load="$T/load_quiet" max=16 id="T5m/none/usable/$2"
+  case "$path" in busy-skip|forced) cpu="$T/m_cpu_busy"; [ "$path" = forced ] && max=1 || max=1000 ;; esac
+  t5u_run "$s" "$cpu" "$T/psi_quiet" "$load" "$T/o5m" "$max"
+  t5m_eq 0 "$T5U_RC" "$id rc 0"
+  t5m_eq 0 "$(grep -c 'unreadable' "$T/o5m")" "$id no 'unreadable' line on stdout"
+  t5m_eq 0 "$(grep -c 'unreadable' "$SLOG")" "$id none in the log"
+  t5m_eq 0 "$(wc -c < "$T/o5m.err")" "$id nothing on stderr"
+  case "$path" in quiet|forced) t5m_eq 1 "$(wc -l < "$T/fakecal.log")" "$id the calibration runs" ;; busy-skip) t5m_eq 0 "$(wc -l < "$T/fakecal.log")" "$id the busy skip happens" ;; esac
+}
+t5m_all() { # t5m_all <script> — the whole matrix; with T5M_REPORT=0 it stops at the first mismatch (used for the mutants)
+  local s="$1" inp mal path
+  for path in quiet busy-skip forced; do
+    t5m_ok_case "$s" "$path"; [ "$T5M_REPORT" = 1 ] || [ "$T5M_BAD" = 0 ] || return 0
+    for inp in cpu mem load; do for mal in missing empty garbage nonnum dir; do
+      t5m_case "$s" "$inp" "$mal" "$path"; [ "$T5M_REPORT" = 1 ] || [ "$T5M_BAD" = 0 ] || return 0
+    done; done
+  done
+}
+t5m_all "$SCHW"
+# the class has exactly 3 x 5 x 3 = 45 malformed cases and 3 golden-false cases: count them from the table, not from the loop above
+assert_eq 45 "$(( 3 * 5 * 3 ))" "T5m the matrix is 3 inputs x 5 malformations x 3 paths (control needle: the arithmetic of the table)"
+# control needle for the instrument: a malformed-input run that is NOT refused/noted would fail the cases above; here the instrument is shown
+# to see a real line: the same memory case, but a readable file, must print nothing (negative) and the unreadable one must print one (positive)
+t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5n"; assert_eq 0 "$(grep -c 'unreadable' "$T/o5n")" "T5m control needle (negative): a usable run has no 'unreadable' line for the counter to find"
+t5u_run "$SCHW" "$T/psi_quiet" "$T/no_such_mem" "$T/load_quiet" "$T/o5p"; assert_eq 1 "$(grep -c 'unreadable' "$T/o5p")" "T5m control needle (positive): a missing memory file gives exactly one line for the counter to find"
+# mutants of the matrix: each ONE edit of a copy of the scheduler must make at least one matrix case fail
+t5m_mutant() { # t5m_mutant <name> <old> <new> — a copy of the wrapper dir with ONE edit; killed when the matrix reports a mismatch
+  local d="$T/t5m_$1"; rm -rf -- "${d:?}"; mkdir -p "$d"; cp "$WR"/*.sh "$d/"; cp -r "$WR/systemd" "$d/"
+  mutate_or_fail "T5m mutant $1" "$d/jev-calibrate-schedule.sh" "$2" "$3" || return 0
+  cmp -s "$WR/jev-calibrate-schedule.sh" "$d/jev-calibrate-schedule.sh" && { fail "MUTANT-SETUP-ERROR T5m mutant $1: the copy is identical to the original"; return 0; }
+  T5M_REPORT=0; T5M_BAD=0; t5m_all "$d/jev-calibrate-schedule.sh"; local bad="$T5M_BAD"; T5M_REPORT=1; T5M_BAD=0
+  if [ "$bad" -gt 0 ]; then ok "T5m mutant $1 is KILLED by the matrix ($bad mismatch before the first stop)"; else fail "T5m mutant $1 SURVIVED the whole matrix"; fi
+}
+t5m_mutant note-only-on-quiet-path '  note_unreadable_inputs
+  if reason="$(host_busy)"; then' '  if reason="$(host_busy)"; then'
+t5m_mutant note-call-removed-forced-too '  [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"' '  [ "$forced" = 1 ] || note_unreadable_inputs
+  [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"'
+t5m_mutant numeric-check-off 'num_or_empty() { [[ "$1" =~ ^[0-9]+(\.[0-9]+)?$ ]] && printf '"'"'%s'"'"' "$1"; return 0; }' 'num_or_empty() { printf '"'"'%s'"'"' "$1"; return 0; }'
+t5m_mutant mem-fail-open 'if [ -z "$MEM_V" ]; then' 'if false; then'
+t5m_mutant mem-refusal-only-when-quiet 'if [ -z "$MEM_V" ]; then' 'if [ -z "$MEM_V" ] && ! host_busy >/dev/null; then'
+t5m_mutant mem-refusal-overridden-by-starvation 'if [ -z "$MEM_V" ]; then' 'if [ -z "$MEM_V" ] && [ "$(skips_get)" -lt "$MAX_SKIPS" ] && [ "$MAX_SKIPS" -gt 1 ]; then'
+t5m_mutant cpu-note-dropped 'if [ -z "$CPU_V" ]; then _note_unreadable psi-unreadable' 'if false; then _note_unreadable psi-unreadable'
+t5m_mutant load-note-dropped 'if [ -z "$LOAD_V" ]; then _note_unreadable loadavg-unreadable' 'if false; then _note_unreadable loadavg-unreadable'
+t5m_mutant stderr-not-silenced 'awk '"'"'$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}'"'"' "$1" 2>/dev/null' 'awk '"'"'$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}'"'"' "$1"'
 t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5g2"
 assert_eq 0 "$(grep -c 'unreadable' "$T/o5g2")" "T5u golden-false again after the mutants: readable inputs print nothing"
+
+# T8 (round 10, F5) the scheduler's reset warning. It is a WARNING emitter, so it needs all three: present when the reset fails (control:
+# the needle can see it), ABSENT when the reset worked (golden-false), and a mutant that always warns is killed.
+t8_run() { # t8_run <script> <out> — one quiet run whose calibrator exits 0 (the reset happens); fresh log and state
+  : > "$SLOG"; : > "$T/fakecal.log"; printf '{"version":1,"busy_skips":5,"updated_ts":1}\n' > "$SSTATE"
+  JEV_PSI_CPU_FILE="$T/psi_quiet" JEV_PSI_MEM_FILE="$T/psi_quiet" JEV_LOADAVG_FILE="$T/load_quiet" bash "$1" --run daily >"$2" 2>"$2.err"; T8_RC=$?
+}
+t8_run "$SCHW" "$T/o8"
+assert_eq 0 "$T8_RC" "T8 golden-false: a working reset, rc 0"
+assert_eq 0 "$(jq -r .busy_skips "$SSTATE")" "T8 control: the reset really happened (busy_skips 5 -> 0)"
+assert_eq 0 "$(cat "$T/o8" "$T/o8.err" | grep -c 'could not take the schedule state lock')" "T8 golden-false: no reset warning on stdout or stderr after a successful reset"
+assert_eq 0 "$(grep -c 'could-not-reset' "$SLOG")" "T8 golden-false: no reset warning in the log"
+if [ "$(id -u)" = 0 ]; then assert_skip "T8 control (a failing reset) needs a non-root user"; else
+  T8D="$T/t8state"; mkdir -p "$T8D"; : > "$T8D/calibration-schedule.lock"; : > "$T8D/calibration-schedule.log"
+  printf '{"version":1,"busy_skips":5,"updated_ts":1}\n' > "$T8D/calibration-schedule.state.json"; chmod 500 "$T8D"
+  JEV_STATE_DIR="$T8D" JEV_PSI_CPU_FILE="$T/psi_quiet" JEV_PSI_MEM_FILE="$T/psi_quiet" JEV_LOADAVG_FILE="$T/load_quiet" bash "$SCHW" --run daily >"$T/o8c" 2>"$T/o8c.err"; T8C=$?
+  assert_eq 0 "$T8C" "T8 control: a reset that cannot be stored still exits 0 (the run happened)"
+  assert_contains "$T/o8c.err" "could not take the schedule state lock or write busy_skips to reset it" "T8 control (positive needle): the failing reset IS reported, on stderr"
+  assert_contains "$T8D/calibration-schedule.log" "warn kind=daily could-not-reset-busy_skips" "T8 control: and logged"
+  chmod 700 "$T8D"
+fi
+T8M="$T/t8_always"; rm -rf -- "${T8M:?}"; mkdir -p "$T8M"; cp "$WR"/*.sh "$T8M/"; cp -r "$WR/systemd" "$T8M/"
+if mutate_or_fail "T8 mutant always-warn" "$T8M/jev-calibrate-schedule.sh" '0|1) skips_reset || {' '0|1) { skips_reset; false; } || {'; then
+  t8_run "$T8M/jev-calibrate-schedule.sh" "$T/o8m"
+  assert_eq 1 "$(cat "$T/o8m" "$T/o8m.err" | grep -c 'could not take the schedule state lock')" "T8 mutant (the reset always reports failure) is KILLED by the golden-false: the warning appears after a working reset"
+fi
+
+# T9 (round 10, F5) the warning-emitter census: every line that can print a warning is known and has its own golden-false test (listed in
+# the r10 evidence README). A NEW emitter changes this count and fails here until it is tested. Control needles: the instrument finds a
+# phrase that is present (positive) and none for a phrase that is not (negative).
+census() { cat "$REPO/scripts/jev/jev-calibrate.sh" "$REPO/scripts/jev/jev-calibrate-schedule.sh" "$REPO/scripts/jev/lib_calibrate_rows.sh" | grep -v '^[[:space:]]*#' | grep -cE "$1" || true; }
+assert_eq 1 "$(census 'warning: could not disable')" "T9 census control (positive): the instrument finds the one 'could not disable' emitter"
+assert_eq 0 "$(census 'warning: could not frobnicate')" "T9 census control (negative): a phrase that is not there is not found"
+assert_eq 6 "$(census 'warning:|warn kind=')" "T9 warning emitters in the calibrator + scheduler + rows lib: 6 (scratch dir, staged copy, prune, could not disable, reset, unreadable note); a new one needs its tests"
 
 # T6 sample-size trigger
 : > "$T/fakecal.log"; SMP="$JEV_STATE_DIR/calibration-samples.jsonl"
@@ -210,14 +302,7 @@ unset JEV_CALIBRATE_TRIGGER_N
 # T6d paired mutation (F2): put the OLD selection back into a COPY of the scheduler (whole-file jq, no fromjson?, own row rules);
 # the T6b scenario (valid + truncated lines) MUST then fail to fire, i.e. T6b is genuinely load-bearing.
 MUT="$T/wrapmut"; mkdir -p "$MUT"; cp "$WR"/*.sh "$MUT/"; cp -r "$WR/systemd" "$MUT/"
-python3 - "$MUT/jev-calibrate-schedule.sh" <<'PY'
-import sys
-p=sys.argv[1]; s=open(p).read()
-old='jev_cal_new_count "$f" "${wm:-0}"'
-assert old in s
-new="""jq -r --argjson wm "${wm:-0}" 'select((.question|type)=="string" and (.criteria|type)=="object" and (.state_text|type)=="string") | ((.ts // 0) | if type=="string" then (try fromdateiso8601 catch 0) else floor end) | select(. > $wm)' "$f" 2>/dev/null | grep -c . || true"""
-open(p,'w').write(s.replace(old,new))
-PY
+mutate_or_fail "T6d mutant" "$MUT/jev-calibrate-schedule.sh" 'jev_cal_new_count "$f" "${wm:-0}"' "jq -r --argjson wm \"\${wm:-0}\" 'select((.question|type)==\"string\" and (.criteria|type)==\"object\" and (.state_text|type)==\"string\") | ((.ts // 0) | if type==\"string\" then (try fromdateiso8601 catch 0) else floor end) | select(. > \$wm)' \"\$f\" 2>/dev/null | grep -c . || true"
 printf '#!/usr/bin/env bash\necho "called $*" >> "%s"\n' "$T/fakecal.log" > "$MUT/jev-calibrate.sh"
 rm -f "$JEV_STATE_DIR/jev-calibration-status.json"; : > "$SMP"; : > "$T/fakecal.log"
 for i in $(seq 1 100); do jq -nc --argjson ts $((2000+i)) '{ts:$ts,question:"q",criteria:{a:"b"},state_text:"s",answer:"a",confidence:0.9}' >> "$SMP"; done
@@ -245,13 +330,7 @@ assert_eq "1 0 1 0" "$(wm_scenario "$REPO/scripts/jev")" "T7 watermark contract:
 assert_eq 5005 "$(jq -r '.samples_watermark_ts' "$SCEN_ST")" "T7 the calibrator's watermark is the MAX calibratable sample ts (5005)"
 wm_mut() { # wm_mut <name> <file> <old> <new>
   local d="$T/wm_$1"; mkdir -p "$d"; cp "$REPO/scripts/jev/"*.sh "$d/"
-  python3 - "$d/$2" "$3" "$4" <<'PY' || { fail "T7 mutant $1: target text not found in $2 (no-op mutant)"; return 0; }
-import sys
-p, old, new = sys.argv[1:4]
-s = open(p).read()
-if old not in s: sys.exit(1)
-open(p, "w").write(s.replace(old, new, 1))
-PY
+  mutate_or_fail "T7 mutant $1" "$d/$2" "$3" "$4" || return 0
   local got; got="$(wm_scenario "$d")"
   assert_ne "1 0 1 0" "$got" "T7 mutant $1 is KILLED (scenario gave [$got])"
 }

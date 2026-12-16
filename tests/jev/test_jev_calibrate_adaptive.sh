@@ -1425,35 +1425,55 @@ N3S
     assert_eq $'  local rc=$?\n  trap \'\' INT TERM' "$n6body" "N6 _jev_on_exit starts with 'local rc=\$?' then ignores INT/TERM (structural pin)"
   fi
   if begin N6b; then
-    # N6b (round 9, review 6.4) BEHAVIOURAL pin of what N6 only pins as text: a SECOND INT/TERM that arrives while the EXIT trap is
-    #     already cleaning up cannot cut the cleanup short. A labeller that ignores TERM (hangkeep, with a TERM-ignoring stray) keeps
-    #     the EXIT trap waiting for its KILL grace (3 s here), so there is a real window: after the first TERM the run marks itself
-    #     stopped (the `stop` file), THEN a TERM and an INT are sent inside that window. With the cleanup shielded the run still
-    #     reaps the call's group (the stray dies), removes its scratch dir and exits 143; without the shield the second signal runs
-    #     the exit handler inside the trap, the run exits at once, the scratch dir stays and the stray survives.
-    local n6p n6w n6s n6rc n6hp
-    rows 1 gate "$YN" yes; rm -f -- "$T/hold.pid"; rm -rf -- "${T:?}/n6tmp"; mkdir -p "$T/n6tmp"
-    export JEV_CALIBRATE_ALIAS_CMD="$T/hangkeep" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((60 + 10 * SL)) JEV_CALIBRATE_KILL_GRACE_S=3 HOLD_S=$((60 + 10 * SL))
-    env TMPDIR="$T/n6tmp" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" & n6p=$!; jev_track_pid "$n6p"
-    n6w=0; while [ ! -s "$T/hold.pid" ] && [ "$n6w" -lt $((100 * (1 + SL))) ]; do sleep 0.1; n6w=$((n6w + 1)); done
-    n6hp="$(cat "$T/hold.pid" 2>/dev/null || true)"
-    if [[ "$n6hp" =~ ^[1-9][0-9]*$ ]] && [ "$n6hp" -gt 1 ] && kill -0 "$n6hp" 2>/dev/null && [ "$n6p" -gt 1 ]; then
-      kill -TERM "$n6p"
-      n6w=0; while ! compgen -G "$T/n6tmp/*/stop" >/dev/null && [ "$n6w" -lt $((15 * (1 + SL))) ]; do sleep 0.05; n6w=$((n6w + 1)); done
-      if compgen -G "$T/n6tmp/*/stop" >/dev/null; then ok "N6b the first TERM put the run into its EXIT cleanup (stop mark)"; else fail "N6b no stop mark after the first TERM"; fi
-      if kill -0 "$n6p" 2>/dev/null; then ok "N6b control: the run is still cleaning up when the second signals are sent"; else fail "N6b control: the run was already gone before the second signal (no window)"; fi
-      kill -TERM "$n6p" 2>/dev/null || true; sleep 0.2; kill -INT "$n6p" 2>/dev/null || true
-      n6rc=0; wait "$n6p" || n6rc=$?
-      assert_rc 143 "$n6rc" "N6b the twice-signalled run still exits 143 (the first signal's code)"
-      n6w=0; while kill -0 "$n6hp" 2>/dev/null && [ "$n6w" -lt $((50 * (1 + SL))) ]; do sleep 0.1; n6w=$((n6w + 1)); done
-      if kill -0 "$n6hp" 2>/dev/null; then fail "N6b the call's stray $n6hp survived: the cleanup was cut short by the second signal"; kill -KILL "$n6hp" 2>/dev/null || true
-      else ok "N6b the call's group was reaped to the end despite the second TERM and INT"; fi
-      if compgen -G "$T/n6tmp/tmp.*" >/dev/null; then fail "N6b the scratch dir was left behind: the cleanup was cut short"; else ok "N6b the scratch dir was removed despite the second TERM and INT"; fi
-    else
-      fail "N6b the hangkeep labeller never reported a usable pid (got '$n6hp')"
-      [ "$n6p" -gt 1 ] && kill -KILL "$n6p" 2>/dev/null; wait "$n6p" 2>/dev/null || true
-    fi
-    for n6s in "$T"/n6tmp/tmp.*; do [ -d "$n6s" ] && rm -rf -- "${n6s:?}"; done
+    # N6b (round 9 review 6.4; round 10 F1: STRUCTURAL) BEHAVIOURAL pin of what N6 only pins as text: INT and TERM that arrive while the
+    #     run is working, or while its EXIT trap is already cleaning up, cannot cut the cleanup short. A labeller that ignores TERM
+    #     (hangkeep) keeps the EXIT trap waiting for its KILL grace (3 s here), so there is a real window: after the first signal the
+    #     run marks itself stopped (the `stop` file), THEN the second signal is sent inside that window.
+    #     Round 10 (F1): the round-9 test started the run with `&` from this non-interactive shell, and a background command of a
+    #     non-interactive shell has SIGINT IGNORED on entry; bash cannot trap a signal that was ignored on entry, so every INT in N6b
+    #     was a no-op and the mutant `trap '' INT TERM` -> `trap '' TERM` survived. The run is now started through a launcher that
+    #     resets SIGINT to the default before exec (python3, same pid), and the test PROVES it each time (SigIgn of the process has the
+    #     INT bit clear) and proves the old way was blind (control needle: a plain `sleep 30 &` shows the INT bit set).
+    #     The class is signal x path, one behavioural case per member (6 + the control):
+    #       during-work:           INT alone, TERM alone
+    #       during-EXIT-wait:      INT then TERM, TERM then INT   (a second signal of the OTHER kind)
+    #       second-signal:         INT then INT, TERM then TERM   (a second signal of the SAME kind)
+    local n6p n6w n6s n6rc n6hp n6sig n6first n6second n6want n6ign n6id
+    n6_sigign() { awk '/^SigIgn:/{print $2}' "/proc/$1/status" 2>/dev/null; }
+    sleep 30 & n6p=$!; jev_track_pid "$n6p"
+    n6ign="$(n6_sigign "$n6p")"; kill -KILL "$n6p" 2>/dev/null; wait "$n6p" 2>/dev/null || true
+    if [[ "$n6ign" =~ ^[0-9a-f]+$ ]]; then assert_eq 2 "$(( 0x$n6ign & 2 ))" "N6b control needle (positive): a plain background 'sleep &' of this non-interactive shell has SIGINT ignored (the round-9 blind spot, seen by the instrument)"; else fail "N6b control: SigIgn unreadable for the plain background process ('$n6ign')"; fi
+    for n6sig in "INT:" "TERM:" "INT:TERM" "TERM:INT" "INT:INT" "TERM:TERM"; do
+      n6first="${n6sig%%:*}"; n6second="${n6sig#*:}"; n6id="N6b/$n6first/${n6second:-none}"
+      n6want=143; [ "$n6first" = INT ] && n6want=130
+      rows 1 gate "$YN" yes; rm -f -- "$T/hold.pid"; rm -rf -- "${T:?}/n6tmp"; mkdir -p "$T/n6tmp"
+      export JEV_CALIBRATE_ALIAS_CMD="$T/hangkeep" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((60 + 10 * SL)) JEV_CALIBRATE_KILL_GRACE_S=3 HOLD_S=$((60 + 10 * SL))
+      python3 -I -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
+        env TMPDIR="$T/n6tmp" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" & n6p=$!; jev_track_pid "$n6p"
+      n6w=0; while [ ! -s "$T/hold.pid" ] && [ "$n6w" -lt $((100 * (1 + SL))) ]; do sleep 0.1; n6w=$((n6w + 1)); done
+      n6hp="$(cat "$T/hold.pid" 2>/dev/null || true)"
+      if [[ "$n6hp" =~ ^[1-9][0-9]*$ ]] && [ "$n6hp" -gt 1 ] && kill -0 "$n6hp" 2>/dev/null && [ "$n6p" -gt 1 ]; then
+        n6ign="$(n6_sigign "$n6p")"
+        if [[ "$n6ign" =~ ^[0-9a-f]+$ ]]; then assert_eq 0 "$(( 0x$n6ign & 2 ))" "$n6id control (negative): the run was started with SIGINT NOT ignored, so its INT trap is reachable"; else fail "$n6id control: SigIgn unreadable ('$n6ign')"; fi
+        kill -"$n6first" "$n6p"
+        n6w=0; while ! compgen -G "$T/n6tmp/*/stop" >/dev/null && [ "$n6w" -lt $((15 * (1 + SL))) ]; do sleep 0.05; n6w=$((n6w + 1)); done
+        if compgen -G "$T/n6tmp/*/stop" >/dev/null; then ok "$n6id the first $n6first put the run into its EXIT cleanup (stop mark: its INT/TERM trap ran)"; else fail "$n6id no stop mark after the first $n6first"; fi
+        if [ -n "$n6second" ]; then
+          if kill -0 "$n6p" 2>/dev/null; then ok "$n6id control: the run is still cleaning up when the second signal is sent"; else fail "$n6id control: the run was already gone before the second signal (no window)"; fi
+          kill -"$n6second" "$n6p" 2>/dev/null || true
+        fi
+        n6rc=0; wait "$n6p" || n6rc=$?
+        assert_rc "$n6want" "$n6rc" "$n6id the signalled run exits $n6want (the first signal's code)"
+        n6w=0; while kill -0 "$n6hp" 2>/dev/null && [ "$n6w" -lt $((50 * (1 + SL))) ]; do sleep 0.1; n6w=$((n6w + 1)); done
+        if kill -0 "$n6hp" 2>/dev/null; then fail "$n6id the call's stray $n6hp survived: the cleanup was cut short"; kill -KILL "$n6hp" 2>/dev/null || true
+        else ok "$n6id the call's group was reaped to the end"; fi
+        if compgen -G "$T/n6tmp/tmp.*" >/dev/null; then fail "$n6id the scratch dir was left behind: the cleanup was cut short"; else ok "$n6id the scratch dir was removed"; fi
+      else
+        fail "$n6id the hangkeep labeller never reported a usable pid (got '$n6hp')"
+        [ "$n6p" -gt 1 ] && kill -KILL "$n6p" 2>/dev/null; wait "$n6p" 2>/dev/null || true
+      fi
+      for n6s in "$T"/n6tmp/tmp.*; do [ -d "$n6s" ] && rm -rf -- "${n6s:?}"; done
+    done
   fi
   if begin MV1; then
     # MV1 (F-H) the destination of every commit rename is a FILE. A directory in its place is refused while staging (nothing is
@@ -2040,6 +2060,8 @@ PY
   mutant rv9-rvL2-staged-warning-always $C 'rm -f -- "$f" || echo "jev-calibrate: warning: could not remove the staged copy' 'rm -f -- "$f"; echo "jev-calibrate: warning: could not remove the staged copy' calibrator 'N8'   # reviewer rvL2
   mutant rv9-prune-warning-always  $C 'rm -f -- "$c" 2>/dev/null || echo "jev-calibrate: warning: could not prune the old copy' 'rm -f -- "$c" 2>/dev/null; echo "jev-calibrate: warning: could not prune the old copy' calibrator 'P1'
   mutant rv9-rvP-jq-status-fatal   $C 'jq -Rr "$JQ_RAW" "$f" >> "$TMPD/all.tsv" 2>/dev/null || true' 'jq -Rr "$JQ_RAW" "$f" >> "$TMPD/all.tsv" 2>/dev/null || xit 3' calibrator 'N9'   # reviewer rvP (killed by N9b: a bad row LAST)
+  mutant rv10-exit-trap-ignores-term-only $C $'  trap \'\' INT TERM   # first, so no signal can cut the cleanup short (round 8, N6; pinned structurally by case N6)' $'  trap \'\' TERM   # MUTANT' calibrator 'N6b'   # round-4 reviewer mutant: INT no longer ignored in the EXIT trap (survived the blind round-9 N6b)
+  mutant rv10-exit-trap-ignores-int-only  $C $'  trap \'\' INT TERM   # first, so no signal can cut the cleanup short (round 8, N6; pinned structurally by case N6)' $'  trap \'\' INT   # MUTANT' calibrator 'N6b'   # the mirror: TERM no longer ignored
   mutant rv9-rvR-exit-trap-no-shield $C $'  trap \'\' INT TERM   # first, so no signal can cut the cleanup short (round 8, N6; pinned structurally by case N6)' '  :' calibrator 'N6b'   # reviewer rvR (killed by the behavioural N6b, not only by N6's text check)
   mutant reader-seam-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_TEST_CAP_READER:-}" ]; then' 'if [ -n "${JEV_TEST_CAP_READER:-}" ]; then' calibrator 'PF1p'
 fi
