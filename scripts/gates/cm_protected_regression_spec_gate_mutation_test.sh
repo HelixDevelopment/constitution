@@ -36,7 +36,7 @@ GATE="$GATE_DIR/cm_protected_regression_spec_gate.sh"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok $pass — $1"; }
 bad() { fail=$((fail+1)); echo "FAIL — $1"; }
-scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+scratch=$(mktemp -d); trap 'rm -rf -- "${scratch:?}"' EXIT
 
 run() { # run <want_rc> <label> <root> [env assignments…]
     local want="$1" label="$2" root="$3"; shift 3

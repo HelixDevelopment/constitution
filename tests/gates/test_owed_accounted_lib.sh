@@ -109,5 +109,28 @@ case_run Q1 1 'CM-OTHER\tOWED-GATE-9001\tx\nCM-FOO\tOWED-GATE-900\ty\n' 'Gate `C
 case_run Q2 0 'CM-OTHER\tOWED-GATE-9001\tx\nCM-FOO\tOWED-GATE-900\ty\n' 'Gate `CM-FOO`.\n'
 case_run Q3 1 'CM-FOO\tOWED-GATE-9000\tx\n' 'Gate `CM-FOO`.\n'
 
+# Review round 5 (F2, the name-boundary class): owed_token_in, the gate-site grep and the extraction regex take ONE
+# boundary from scripts/lib/gate_name_boundary.sh: no [A-Za-z0-9_-] on either side. B1-B4 are the reviewer's shapes
+# (`xCM-FOO`, `_CM-FOO`, `CM-FOOx`, `CM-FOO_v2` returned rc 0 before); B5 is the golden-FALSE; B6 a lowercase
+# prefix with a dash; B7 the retirement script side; B8 the block with the name at a line end and in punctuation.
+case_run B1 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `xCM-FOO` only.\n'
+case_run B2 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `_CM-FOO` only.\n'
+case_run B3 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `CM-FOOx` only.\n'
+case_run B4 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `CM-FOO_v2` only.\n'
+case_run B5 0 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate (CM-FOO), and CM-FOO.\n'
+case_run B6 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `a-CM-FOO` only.\n'
+case_run B7 1 "$RET" 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO_v2"\n' 1
+case_run B8 0 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate named at the end CM-FOO'
+case_run B9 0 'CM-FOO\tOWED-GATE-900\tx\n' 'Row WV-001\\tCM-FOO\\tx.\n'   # a printf escape before the name is a boundary
+# The ONE definition: the inline fallback of gate_ledger.sh must equal gate_name_boundary.sh (drift pin).
+total=$((total + 1))
+_gl="${here}/../../scripts/gates/gate_ledger.sh"; _gb="${here}/../../scripts/lib/gate_name_boundary.sh"
+if [ -r "$_gl" ] && [ -r "$_gb" ] \
+   && [ "$(grep -F -c -- "$(grep -m1 "^GATE_NAME_BOUND_CLASS=" "$_gb")" "$_gl")" = 1 ] \
+   && [ "$(grep -F -c -- "$(grep -m1 "^GATE_NAME_ESCAPE_PRE=" "$_gb")" "$_gl")" = 1 ] \
+   && [ "$(grep -F -c -- "$(grep -m1 "printf '(^|" "$_gb" | sed 's/^ *//')" "$_gl")" = 1 ]; then
+    echo "PASS D1 (gate_ledger.sh inline fallback equals gate_name_boundary.sh)"
+else echo "FAIL D1 — the inline fallback of gate_ledger.sh differs from scripts/lib/gate_name_boundary.sh"; fails=$((fails + 1)); fi
+
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1

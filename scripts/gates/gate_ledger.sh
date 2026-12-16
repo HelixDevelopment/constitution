@@ -377,6 +377,19 @@ is_tracked() {
 }
 
 MODE="${1:-}"
+# The ONE name-boundary definition (gate_name_boundary.sh). A fake constitution tree that holds only this script
+# gets the identical inline fallback (tests/gates/test_owed_accounted_lib.sh pins the two equal).
+_gnb="$(dirname "${BASH_SOURCE[0]}")/../lib/gate_name_boundary.sh"
+if [ -r "$_gnb" ]; then
+    # shellcheck source=../lib/gate_name_boundary.sh
+    . "$_gnb"
+else
+    GATE_NAME_BOUND_CLASS='A-Za-z0-9_-'
+    GATE_NAME_ESCAPE_PRE='\\[nrt]'
+    gate_name_ere() { printf '(^|[^%s]|%s)%s([^%s]|$)' "$GATE_NAME_BOUND_CLASS" "$GATE_NAME_ESCAPE_PRE" "$1" "$GATE_NAME_BOUND_CLASS"; }
+fi
+unset _gnb
+
 if [ -z "$MODE" ]; then
     usage >&2
     exit 2
@@ -410,9 +423,25 @@ extract_names() {
     # inside an indented list item ("`CM-AF-RELIABILITY-CHECK-" / "  WIRED`") otherwise joins as
     # "CHECK-  WIRED", the token stops at the spaces, and a phantom stem is counted UNIMPLEMENTED
     # (found 2026-12-09; regression test tests/gates/test_gate_ledger_wrapped_name.sh).
-    awk 'pend { sub(/^[ \t]+/, "") } /CM-[A-Z0-9][A-Z0-9-]*-$/ { printf "%s", $0; pend = 1; next } { print; pend = 0 }' |
-    python3 -c '
-import re, sys
+    # The join (review round 5, F1): a line that ENDS in a name (a name that starts at a boundary, see
+    # gate_name_boundary.sh: `PRE-CM-X-` ends in no name) is held; the next line (indentation dropped) is appended to
+    # it only when it starts with [A-Z0-9] and not with `CM-` (a new name starts there, never a continuation), else
+    # the held line is printed as it is. A held line that is joined may end in a dash again (a chain of wraps).
+    GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" awk '
+        function ends_name(x) { return x ~ ("(^|[^" ENVIRON["GATE_NAME_BOUND_CLASS"] "]|" ENVIRON["GATE_NAME_ESCAPE_PRE"] ")CM-[A-Z0-9][A-Z0-9-]*-$") }
+        {
+            cur = $0
+            if (held != "") {
+                c = $0; sub(/^[ \t]+/, "", c)
+                if (c ~ /^[A-Z0-9]/ && c !~ /^CM-/) cur = held c
+                else print held
+                held = ""
+            }
+            if (ends_name(cur)) held = cur; else print cur
+        }
+        END { if (held != "") print held }' |
+    GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" python3 -c '
+import os, re, sys
 
 # Capture the COMMON STEM explicitly: prefix up to the last dash, the first variant, any further
 # /variants, then the shared tail. A lazy prefix regex silently ate "-114-" for three-segment
@@ -420,9 +449,14 @@ import re, sys
 # groups hid because there the first variant happened to be the last dash token.
 # A name starts where the text before it is no [A-Za-z0-9_-]: `\b` alone admitted a name glued behind a dash
 # ("PRE-CM-X" yielded CM-X; review round 4 of vehicle/gates-main, fixture R11). The same start rule as
-# scripts/lib/owed_accounted.sh owed_token_in and the gate-site grep below, so one name has one shape everywhere.
-EXPAND = re.compile(r"(?<![A-Za-z0-9_-])(CM-[A-Z0-9][A-Z0-9-]*-)([A-Z0-9]+)((?:/[A-Z0-9]+)+)(-[A-Z0-9][A-Z0-9-]*)?")
-TOKEN = re.compile(r"(?<![A-Za-z0-9_-])CM-[A-Z0-9][A-Z0-9-]*")
+# scripts/lib/owed_accounted.sh owed_token_in and the gate-site grep below: ALL THREE (and the wrap join) take their
+# boundary class from scripts/lib/gate_name_boundary.sh (review round 5, F2).
+# The class comes from the ONE definition (gate_name_boundary.sh) through the environment; a name is also not
+# followed by a class character (review round 5, F2: `CM-FOOx` and `CM-FOO_v2` are no CM-FOO).
+_B = os.environ["GATE_NAME_BOUND_CLASS"]
+_P = r"(?:(?<![" + _B + r"])|(?<=" + os.environ["GATE_NAME_ESCAPE_PRE"] + r"))"
+EXPAND = re.compile(_P + r"(CM-[A-Z0-9][A-Z0-9-]*-)([A-Z0-9]+)((?:/[A-Z0-9]+)+)(-[A-Z0-9][A-Z0-9-]*)?(?![" + _B + r"])")
+TOKEN = re.compile(_P + r"CM-[A-Z0-9][A-Z0-9-]*(?![" + _B + r"])")
 found = set()
 
 for line in sys.stdin:
@@ -577,7 +611,7 @@ EOF2
         # `[A-Z0-9-]` characters, so the spurious bare `CM-COVENANT-114-<NNN>`
         # can never match inside its own strictly-longer, correctly-suffixed
         # `CM-COVENANT-114-<NNN>-PROPAGATION` sibling.
-        hits="$(grep -rlE --include='*.sh' -- "(^|[^A-Z0-9-])${g}([^A-Z0-9-]|\$)" "$IMPL" 2>/dev/null | grep -v '_mutation_test\.sh$')"
+        hits="$(grep -rlE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null | grep -v '_mutation_test\.sh$')"
         # §11.4.227(A) denominator: drop REGISTERED NON-GATE entries
         # (libraries / generators / pointer-carriers). They MENTION the token,
         # they do not IMPLEMENT it — counting one is the §11.4.201(7)(a)
@@ -627,7 +661,7 @@ EOF
             _alias="$(printf '%s' "$_row" | cut -f1)"
             _canon="$(printf '%s' "$_row" | cut -f2)"
             [ -n "$_alias" ] && [ -n "$_canon" ] || continue
-            _hit="$(grep -rlE "(^|[^A-Z0-9-])${_canon}([^A-Z0-9-]|$)" "$IMPL" --include='*.sh' 2>/dev/null | head -1)"
+            _hit="$(grep -rlE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null | head -1)"
             [ -n "$_hit" ] && printf '%s\t%s\n' "$_alias" "$_canon" >> "$_implf"
         done < "$ALIASES"
         if [ -s "$_implf" ]; then

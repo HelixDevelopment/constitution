@@ -157,5 +157,48 @@ CASE_SITE_FILE=cm_zqm_impl.sh run_case R12 'Gate `CM-ZQM` is named here.\n' XCM-
 CASE_SITE_FILE=cm_zqm_impl.sh run_case R12b 'Gate `CM-ZQM` is named here.\n' CM-ZQM-LONG '' CM-ZQM=UNIMPLEMENTED
 run_case R13 'Gate `CM-ZQD` is named here.\n' '' CM-ZQD-LONG CM-ZQD=UNIMPLEMENTED
 
+# Review round 5 (F1 and F2, the join and boundary class). Join: a line that ends in a name HELD and joined to the next
+# line only when that line starts with [A-Z0-9] and not `CM-`; the name must start at a boundary. Boundary: ONE class
+# (scripts/lib/gate_name_boundary.sh, no [A-Za-z0-9_-] on either side) for the extraction, the join and the site grep.
+#   J1 `PRE-CM-ZQX-` ends in no name: the next line's CM-ZQR is its own name (reviewer V4b; it vanished before)
+#   J1b `xCM-ZQX-` and `_CM-ZQY-` likewise
+#   J2 a name that ends in a dash followed by a line that starts with `CM-` is two names
+#   J3 followed by prose in lowercase: the name stays, nothing is glued to it
+#   J4 a chain of wraps (indented, each ending in a dash) is one name
+#   J5 a blank line stops the join
+#   J6 the name ends the file with no newline
+#   J7 the continuation starts with a digit
+#   J8 golden-FALSE of J1: the same wrap with a boundary before the name joins (W1 shape, prose before it)
+#   B1..B4 a gate site that holds `x_CM-ZQM`, `xCM-ZQM`, `CM-ZQMx`, `CM-ZQM_v2` is no site of CM-ZQM (reviewer R5/R6)
+#   B5 a corpus name followed by a letter or underscore is no name; B6 golden-FALSE: in parentheses it is one
+run_case J1 'Prose PRE-CM-ZQX-\nCM-ZQR is a gate.\n' '' '' CM-ZQR=UNIMPLEMENTED CM-ZQX=ABSENT CM-ZQX-CM-ZQR=ABSENT
+run_case J1b 'Prose xCM-ZQX-\nCM-ZQR and _CM-ZQY-\nCM-ZQS here.\n' '' '' CM-ZQR=UNIMPLEMENTED CM-ZQS=UNIMPLEMENTED CM-ZQX=ABSENT CM-ZQY=ABSENT
+run_case J2 'Gate CM-ZQX-\nCM-ZQR next.\n' '' '' CM-ZQX=UNIMPLEMENTED CM-ZQR=UNIMPLEMENTED CM-ZQX-CM-ZQR=ABSENT
+run_case J3 'Gate CM-ZQX-\nand then prose.\n' '' '' CM-ZQX=UNIMPLEMENTED CM-ZQX-AND=ABSENT
+run_case J4 'Gate CM-ZQA-\n  ZQB-\n\tZQC ok\n' '' '' CM-ZQA-ZQB-ZQC=UNIMPLEMENTED CM-ZQA=ABSENT CM-ZQA-ZQB=ABSENT
+run_case J5 'Gate CM-ZQX-\n\nCM-ZQR here.\n' '' '' CM-ZQX=UNIMPLEMENTED CM-ZQR=UNIMPLEMENTED
+run_case J6 'Gate CM-ZQX-' '' '' CM-ZQX=UNIMPLEMENTED
+run_case J7 'Gate CM-ZQ-\n7-LONG end\n' '' '' CM-ZQ-7-LONG=UNIMPLEMENTED CM-ZQ=ABSENT
+run_case J8 'Prose `CM-ZQX-\n  WIRED` end\n' CM-ZQX-WIRED '' CM-ZQX-WIRED=IMPLEMENTED CM-ZQX=ABSENT
+CASE_SITE_FILE=cm_zqm_impl.sh run_case B1 'Gate `CM-ZQM` is named here.\n' x_CM-ZQM '' CM-ZQM=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zqm_impl.sh run_case B2 'Gate `CM-ZQM` is named here.\n' xCM-ZQM '' CM-ZQM=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zqm_impl.sh run_case B3 'Gate `CM-ZQM` is named here.\n' CM-ZQMx '' CM-ZQM=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zqm_impl.sh run_case B4 'Gate `CM-ZQM` is named here.\n' CM-ZQM_v2 '' CM-ZQM=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zqm_impl.sh run_case B4b 'Gate `CM-ZQM` is named here.\n' CM-ZQM '' CM-ZQM=IMPLEMENTED
+# B7: a printf escape right before the name is a boundary (scripts/lib/critical_blocker_gate.sh writes 'WV-001\tCM-NAME');
+# B8: the same in the corpus; B9: ... and a wrapped name behind it joins.
+CASE_SITE_FILE=cm_zqm_impl.sh run_case B7 'Gate `CM-ZQM` is named here.\n' 'WV-001\tCM-ZQM\tx' '' CM-ZQM=IMPLEMENTED
+run_case B8 'Row WV-001\\tCM-ZQN\\tx names it.\n' '' '' CM-ZQN=UNIMPLEMENTED
+run_case B9 'Row WV-001\\tCM-ZQN-\n  WIRED ok\n' '' '' CM-ZQN-WIRED=UNIMPLEMENTED CM-ZQN=ABSENT
+run_case B5 'Gates CM-ZQMx and CM-ZQN_v2 and xCM-ZQO are written here.\n' '' '' CM-ZQM=ABSENT CM-ZQMX=ABSENT CM-ZQN=ABSENT CM-ZQO=ABSENT
+run_case B6 'See (CM-ZQM), then CM-ZQN. And "CM-ZQO".\n' '' '' CM-ZQM=UNIMPLEMENTED CM-ZQN=UNIMPLEMENTED CM-ZQO=UNIMPLEMENTED
+# B10: a numeric-variant group followed by a class character is no expansion (the TOKEN boundary applies to EXPAND too:
+# review r5 own mutant GLM7); B10g golden-FALSE: the same group followed by a boundary expands.
+run_case B10 'Gate CM-ZQ-1/2-ENDx here.\n' '' '' CM-ZQ-1=UNIMPLEMENTED CM-ZQ-1-END=ABSENT CM-ZQ-2-END=ABSENT
+run_case B10g 'Gate CM-ZQ-1/2-END here.\n' '' '' CM-ZQ-1-END=UNIMPLEMENTED CM-ZQ-2-END=UNIMPLEMENTED
+# Recorded EQUIVALENT (review r5, own mutant GLM3: ends_name without the start boundary): a held line that the
+# boundary would not hold only changes WHICH lines are joined, and the TOKEN/EXPAND extraction that reads the joined
+# text applies the same start boundary, so no name is gained or lost; J1/J1b pin the guard that does matter (a CM- start).
+
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1

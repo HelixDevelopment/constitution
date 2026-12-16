@@ -50,9 +50,19 @@ trap cleanup EXIT
 
 rc=0
 expect_fail() { # $1=desc  $2=dir
-    local desc="$1" dir="$2"
-    if bash "$GATE" --root "$dir" >/dev/null 2>&1; then
+    # A planted violation must end in exit 1 AND a FINDING. A helper crash is also exit 1 ("cannot analyse", the gate's
+    # fail-closed answer for a file it could not read), and so is no finding at all: counting either as "the gate caught
+    # it" would let a crashing extractor satisfy every expect_fail (review r5, F8). Any other exit code is a setup error.
+    local desc="$1" dir="$2" out grc
+    out="$(bash "$GATE" --root "$dir" 2>&1)"; grc=$?
+    if [ "$grc" -eq 0 ]; then
         echo "❌ META FAIL: ${desc} — gate PASSed on a planted violation (bluff gate!)"
+        rc=1
+    elif [ "$grc" -ne 1 ]; then
+        echo "❌ META FAIL: ${desc} — gate exited ${grc}, not 1 (a setup or usage error, not a finding)"
+        rc=1
+    elif printf '%s\n' "$out" | grep -q 'cannot analyse'; then
+        echo "❌ META FAIL: ${desc} — the gate FAILed because its extractor CRASHED (cannot analyse), not because it found the violation"
         rc=1
     else
         echo "✅ META OK:   ${desc} — gate correctly FAILed on the mutation"
@@ -943,6 +953,57 @@ expect_fail "SD-PKILL pkill -g \$pg in a Python string" \
 expect_pass "SD-GF the Python pg as a + operand stays guarded (golden-FALSE)" \
     "$(mkfix sd_gf lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", "-9", "-" + str(pg)])\n')"
 
+# ── Review r5 (F7, class closure): EVERY transformation step of the string / f-string / list / dotted-name pipeline has
+# a discriminating fixture. Census (control-needled: `grep -c` of each step's source line returns 1, a fabricated token
+# returns 0): shell_lit (every `$`, in a string and in an f-string literal part) / strval escapes + raw + bytes /
+# fmid_val (raw f-string, the f-string's own quote) / adjacency glue (string-string, string-f-string, f-string-f-string)
+# / `+` glue / list-item blank quoting (quoted, escaped, glued) / comma join / dotted killpg (a lone string, glued
+# strings, a shell word) / NFKC of a field name. Names KR-*: each planted violation has its golden-FALSE.
+expect_fail "KR1 two shell \$ in one string: every one is the shell's, never the Python pg" \
+    "$(mkfix kr1 lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system("echo $a\\nkill -9 -$pg")\n')"
+expect_fail "KR2 two shell \$ in an f-string literal part" \
+    "$(mkfix kr2 lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system(f"echo $a; kill -9 -$pg {x}")\n')"
+expect_fail "KR4 a string glued to an f-string with no blank: kill -9 -{pg}" \
+    "$(mkfix kr4 lib/w.py 'import os\nos.system("kill -9 -" f"{pg}")\n')"
+expect_pass "KR4G the same, guarded (golden-FALSE)" \
+    "$(mkfix kr4g lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system("kill -9 -" f"{pg}")\n')"
+expect_fail "KR4F an f-string glued to an f-string" \
+    "$(mkfix kr4f lib/w.py 'import os\nos.system(f"kill -9 -" f"{pg}")\n')"
+expect_pass "KR4FG the same, guarded (golden-FALSE)" \
+    "$(mkfix kr4fg lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system(f"kill -9 -" f"{pg}")\n')"
+expect_pass "KR5 a list item holding blanks is ONE argument: -f 'worker -g 1' is a pattern (golden-FALSE)" \
+    "$(mkfix kr5 lib/w.py 'import subprocess\nsubprocess.run(["pkill","-f","worker -g 1"])\n')"
+expect_fail "KR5B pkill -g 1 as separate list items" \
+    "$(mkfix kr5b lib/w.py 'import subprocess\nsubprocess.run(["pkill","-g","1"])\n')"
+expect_pass "KR5E an inner double quote of a list item is escaped: -f 'a\" -g 1 \"b' is one pattern (golden-FALSE)" \
+    "$(mkfix kr5e lib/w.py 'import subprocess\nsubprocess.run(["pkill", "-f", "a\\" -g 1 \\"b"])\n')"
+expect_fail "KR5J a concatenation with a blank inside is ONE list item and is not quoted: -f worker -g 1" \
+    "$(mkfix kr5j lib/w.py 'import subprocess\nsubprocess.run(["pkill", "-f", "worker " + "-g 1"])\n')"
+expect_fail "KR5C list items joined by a blank, spelled so the raw view cannot see them: kill -9 -1" \
+    "$(mkfix kr5c lib/w.py 'import subprocess\nsubprocess.run(["kill", "\\x2d9", "\\x2d1"])\n')"
+expect_fail "KR5D a \$ built by concatenation is still the shell's" \
+    "$(mkfix kr5d lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system("kill -9 -" + "$" + "pg")\n')"
+expect_pass "KR7 a raw f-string keeps its backslash-n: no second command (golden-FALSE)" \
+    "$(mkfix kr7 lib/w.py 'import os\nos.system(rf"echo {x}\\nkill -9 -1")\n')"
+expect_fail "KR7B the same non-raw f-string: a second command" \
+    "$(mkfix kr7b lib/w.py 'import os\nos.system(f"echo {x}\\nkill -9 -1")\n')"
+expect_pass "KR7C a raw bytes literal keeps its backslash-n (golden-FALSE)" \
+    "$(mkfix kr7c lib/w.py 'import os\nos.system(rb"kill -s 0 1\\nkill -9 -1")\n')"
+expect_fail "KR8 an f-string part holding double quotes inside a triple-quoted f-string is decoded in its own quote" \
+    "$(mkfix kr8 lib/w.py 'import os\nos.system(f"""echo "a"\\nkill -9 -1{x}""")\n')"
+expect_fail "KR12 a lone dotted killpg string" \
+    "$(mkfix kr12 lib/w.py 'eval("os.killpg")(pg,9)\n')"
+expect_fail "KR12B dotted killpg spelled by glued strings, so the raw view cannot see it" \
+    "$(mkfix kr12b lib/w.py 'eval("os.kil" "lpg")(pg,9)\n')"
+expect_fail "KR12C dotted killpg spelled by a concatenation" \
+    "$(mkfix kr12c lib/w.py 'eval("os.kil" + "lpg")(pg,9)\n')"
+expect_fail "KR12D dotted killpg as a shell word" \
+    "$(mkfix kr12d lib/w.sh 'x="os.killpg"\neval $x\n')"
+expect_pass "KR12G a comparison against the dotted string is no call (golden-FALSE)" \
+    "$(mkfix kr12g lib/w.py 'x = ("os.killpg" == y)\n')"
+expect_pass "KR14 a fullwidth field name is the same Python name (guarded, golden-FALSE)" \
+    "$(mkfix kr14 lib/w.py 'import os\ndef k(ｐｇ):\n    if ｐｇ > 1:\n        os.system(f"kill -9 -{ｐｇ}")\n')"
+
 # JOINED-RECORD AND RENDER PAIRED MUTATIONS (§1.1). KM3/KM4/KM6 (review r3) and RK1..RK6 (review r4, the reviewer's
 # mutants of round 3 re-applied to this gate's text) are adopted verbatim; KX1..KX4 (review r3), KX5..KX14, RF1..RF23
 # and RF1X (review r4) are our own. Each mutant is applied to a gate copy that lives in a REPO-SHAPED tree ($TMP/shadow_<name>/scripts/gates, the
@@ -958,7 +1019,7 @@ jr_fsc3all jr_ffirst jr_ffirstall jr_flast jr_fsl jr_fall jr_fml jr_s1 jr_p4hdl 
 fr_e fr_f fr_g fr_h fr_i fr_j fr_k fr_m fr_n fr_o sr_nl fr_nl fr_ga fr_gb fr_gc fr_gd fr_ge fr_gf fr_gg fr_gh fr_gi fr_gj fr_gk fr_gl fr_gm fr_gu
 es_nl es_tab es_hex es_oct es_uni es_name es_cont es_bytes es_fnl es_fhex es_argv es_mlast es_mk es_gf
 es_gx es_prose ad_split ad_plus ad_lines ad_killpg ad_gf ad_prose ad_mark1 ad_markall ad_const sd_plain sd_brace sd_esc sd_pkill
-sd_gf"
+sd_gf kr1 kr2 kr4 kr4g kr4f kr4fg kr5 kr5b kr5e kr5j kr5c kr5d kr7 kr7b kr7c kr8 kr12 kr12b kr12c kr12d kr12g kr14"
 mk_shadow_gate() { # $1=name $2=old text ('' = unmutated) $3=new text [$4=second old text $5=its new text]
     # -> prints the path of the gate copy. Each old text must occur exactly once (else exit 3: a stale mutation).
     local d="$TMP/shadow_$1"
@@ -1096,6 +1157,36 @@ jr_mut RF19 $'|[kK](il?)?["\'"\'"\']|\\\\(x[46]|[0-7]{3}|[uUN])\'' "'" "es_hex:0
 jr_mut RF20 $'    for sr, sc, er, ec in dspans:\n        blank(shv, sr, sc, er, ec)' '    pass' "es_gx:1"
 jr_mut RF21 $'    return s.replace(\'$\', \'$\\x04\')' '    return s' "sd_esc:0"
 jr_mut RF22 $'                    row[c:c + 1] = [\'$\', \'\\x04\']' '                    pass' "sd_plain:0 sd_pkill:0"
+
+# Review r5 (F7): the reviewer's mutants KRV1/KRV4/KRV5/KRV7/KRV12 re-applied (adopted verbatim in effect), one own mutant
+# per remaining step of the class (KR*). KRV10 is accepted EQUIVALENT by the reviewer and not re-applied.
+jr_mut KRV1 $'    return s.replace(\'$\', \'$\\x04\')' $'    return s.replace(\'$\', \'$\\x04\', 1)' "kr1:0"
+jr_mut KR2 '            out.append(shell_lit(v))' '            out.append(v)' "kr2:0"
+jr_mut KRV4 $'            plus.append(pend[0] or adj[0])\n            pend[0] = False\n            adj[0] = True\n            i = j' $'            plus.append(pend[0])\n            pend[0] = False\n            adj[0] = True\n            i = j' "kr4:0 kr4f:0"
+jr_mut KRV5 "if glued or not re.search(r'\\s', cur[k]):" 'if True:' "kr5:1"
+jr_mut KR5B 'glued = plus[k] or (k + 1 < len(cur) and plus[k + 1])' 'glued = False' "kr5j:0"
+# KR5E: the item quoting escapes its inner double quote. The backslash escape (its first .replace) has no discriminating
+# fixture: residual R-KR5F, recorded in the review r5 evidence (a mutant removing only that replace survives).
+read -r -d '' KR5E_OLD <<'KEOF' || true
+.replace('\\', '\\\\').replace('"', '\\"')
+KEOF
+jr_mut KR5E "${KR5E_OLD%$'\n'}" '' "kr5e:1"
+jr_mut KR5C "txt += ('' if plus[k] else ' ') + item(k)" 'txt += item(k)' "kr5c:0"
+jr_mut KRV7 $'    if \'r\' in pre.lower():\n        return mid\n    q = start[len(pre):]' $'    q = start[len(pre):]' "kr7:1"
+jr_mut KR8 '    q = start[len(pre):]' $'    q = \'"\'' "kr8:0"
+# KR9 (`r` dropped from strval's raw test) is EQUIVALENT: ast.literal_eval of a raw literal already returns its body
+# unchanged, so the decoded value equals the text; asserted on every fixture of the list, kr7c included.
+jr_mut KR9 "if 'r' in pre or 'f' in pre or 't' in pre:" "if 'f' in pre or 't' in pre:" EQUIV
+jr_mut KRV12 $'                if re.fullmatch(r\'(?:[A-Za-z_][A-Za-z0-9_]*\\.)*killpg\', sval):' $'                if re.fullmatch(r\'killpg\', sval):' "kr12:0"
+jr_mut KR12B $'        if cat and re.fullmatch(r\'(?:[A-Za-z_][A-Za-z0-9_]*\\.)*killpg\', txt.strip()):' $'        if cat and re.fullmatch(r\'killpg\', txt.strip()):' "kr12b:0 kr12c:0"
+read -r -d '' KR12D_OLD <<'KEOF' || true
+STRKILL = re.compile(r'''(["'])(?:[A-Za-z_][A-Za-z0-9_]*\.)*killpg\1''')
+KEOF
+read -r -d '' KR12D_NEW <<'KEOF' || true
+STRKILL = re.compile(r'''(["'])killpg\1''')
+KEOF
+jr_mut KR12D "${KR12D_OLD%$'\n'}" "${KR12D_NEW%$'\n'}" "kr12d:0"
+jr_mut KR14 "'.'.join(unicodedata.normalize('NFKC', x.string) for x in ts[0::2])" "'.'.join(x.string for x in ts[0::2])" "kr14:1"
 
 # scan-SCOPE test (third-party prune, hostile-manifest and prefix-collision cases + their paired mutations)
 if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" >/dev/null 2>&1; then

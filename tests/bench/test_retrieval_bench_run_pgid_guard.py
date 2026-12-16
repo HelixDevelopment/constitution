@@ -207,4 +207,29 @@ class T(unittest.TestCase):
                     _cleanup(gpid)
                 self.assertTrue(reaped, "direct child left unreaped behind the raised error")
                 self.assertFalse(leaked, "grandchild %s still running after the raised error" % gpid)
+    def test_no_waitid_refuses_kills_and_reaps(self):
+        # Review r5 F6: on a platform without os.waitid run() cannot close the pid-reuse window, so it refuses: it
+        # raises RuntimeError naming os.waitid, signals NO group, and kills and reaps the direct child by pid first.
+        # Kills the mutants that drop the kill, the reap or the raise of that branch.
+        seen = []
+        real_popen = subprocess.Popen
+        def spy(*a, **k):
+            pr = real_popen(*a, **k); seen.append(pr); return pr
+        with mock.patch.dict(rb.os.__dict__):
+            del rb.os.waitid
+            self.assertFalse(hasattr(rb.os, "waitid"))
+            with mock.patch.object(rb.subprocess, "Popen", side_effect=spy), \
+                 mock.patch.object(rb.os, "killpg") as kp:  # killpg-gate:allow patches os.killpg with a mock; run() is the code under test
+                t = time.time()
+                with self.assertRaises(RuntimeError) as cm:
+                    rb.run(["sleep", "30"], "/", 20)
+                self.assertLess(time.time() - t, 10)
+                kp.assert_not_called()
+        self.assertIn("os.waitid", str(cm.exception))
+        self.assertEqual(len(seen), 1)
+        reaped = seen[0].returncode is not None
+        if not reaped:
+            _cleanup(seen[0].pid); seen[0].wait()
+        self.assertTrue(reaped, "direct child left unreaped by the no-waitid refusal")
+        self.assertEqual(seen[0].returncode, -9, "the direct child was not killed by the refusal")
 unittest.main(argv=["x"], verbosity=2)

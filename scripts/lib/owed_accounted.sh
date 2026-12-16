@@ -14,7 +14,8 @@
 #     exit 1 otherwise (two rows, no row and no record, a record whose gate is not named or not declared).
 #
 #   owed_token_in <CM-name> <file>
-#     exit 0 when <file> contains <CM-name> as a whole token: not preceded or followed by [A-Z0-9-]. A name
+#     exit 0 when <file> contains <CM-name> as a whole token: not preceded or followed by [A-Za-z0-9_-] (the shared
+#     boundary of gate_name_boundary.sh, review round 5 F2). A name
 #     outside the closed character set CM-[A-Z0-9][A-Z0-9-]* never matches (it would be a regex, not a name).
 #
 # Why: cm_repro_first_anchor_wired.sh and cm_state_fields_anchor_wired.sh carried byte-identical copies of
@@ -27,12 +28,15 @@
 # parse check is `bash -n`, not `sh -n`).
 # Classification: universal (§11.4.17).
 
+# shellcheck source=gate_name_boundary.sh
+. "$(dirname "${BASH_SOURCE[0]}")/gate_name_boundary.sh"
+
 owed_token_in() {
     local name="$1" file="$2"
     case "$name" in CM-[A-Z0-9]*) ;; *) return 1 ;; esac
     case "$name" in *[!A-Z0-9-]*) return 1 ;; esac
     [ -r "$file" ] || return 1
-    grep -E -q -- "(^|[^A-Z0-9-])${name}([^A-Z0-9-]|\$)" "$file"
+    grep -E -q -- "$(gate_name_ere "$name")" "$file"
 }
 
 owed_accounted() {

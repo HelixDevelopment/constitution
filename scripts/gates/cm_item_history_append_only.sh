@@ -197,43 +197,51 @@ trap 'rm -rf -- "${WORK:?}"' EXIT
 
 # ── The comparator (one program for the control needle and the real data) ──
 cat > "$WORK/cmp.py" <<'PY'
-import os, sqlite3, sys
+import os, re, sqlite3, sys
 
 CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}
-SIMPLE = {7: "\\a", 8: "\\b", 12: "\\f", 10: "\\n", 13: "\\r", 9: "\\t", 11: "\\v"}
 
-def go_quote(b):
-    """strconv.Quote of a Go string whose bytes are b."""
-    out, i = ['"'], 0
-    while i < len(b):
-        c = b[i]
-        n = 1 if c < 0x80 else 2 if c >> 5 == 6 else 3 if c >> 4 == 14 else 4 if c >> 3 == 30 else 0
-        ch = None
-        if n:
-            try:
-                ch = b[i:i + n].decode("utf-8")
-            except UnicodeDecodeError:
-                ch = None
-        if ch is None or len(ch) != 1:
-            out.append("\\x%02x" % c)
+ESC1 = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, "\\": 92, '"': 34}
+
+def go_unquote_at(text):
+    """Parse the Go strconv.Quote string at the start of text. Returns (bytes, number of characters consumed) or None.
+    The Go tool prints `old=%q`; which characters it escapes depends on the Unicode tables of the Go release, which
+    differ from Python's, so the gate decodes the quoted text to bytes and compares BYTES (review r5 F4); it no longer
+    re-quotes and compares text."""
+    if not text.startswith('"'):
+        return None
+    out, i = bytearray(), 1
+    while i < len(text):
+        ch = text[i]
+        if ch == '"':
+            return bytes(out), i + 1
+        if ch != "\\":
+            out += ch.encode("utf-8", "surrogateescape")
             i += 1
             continue
-        r = ord(ch)
-        if ch in ('"', "\\"):
-            out.append("\\" + ch)
-        elif ch.isprintable():
-            out.append(ch)
-        elif r in SIMPLE:
-            out.append(SIMPLE[r])
-        elif r < 0x20 or r == 0x7F:
-            out.append("\\x%02x" % r)
-        elif r < 0x10000:
-            out.append("\\u%04x" % r)
+        i += 1
+        if i >= len(text):
+            return None
+        e = text[i]
+        if e in ESC1:
+            out.append(ESC1[e]); i += 1
+        elif e in "xuU":
+            n = {"x": 2, "u": 4, "U": 8}[e]
+            h = text[i + 1:i + 1 + n]
+            if len(h) != n or not re.fullmatch(r"[0-9a-fA-F]+", h):
+                return None
+            v = int(h, 16)
+            if e == "x":
+                out.append(v)
+            else:
+                try:
+                    out += chr(v).encode("utf-8")
+                except (ValueError, UnicodeEncodeError):
+                    return None
+            i += 1 + n
         else:
-            out.append("\\U%08x" % r)
-        i += n
-    out.append('"')
-    return "".join(out)
+            return None
+    return None
 
 def snippet(old):
     """The old value exactly as correct_evidence.go prints it: firstLine() then an 80-byte cut."""
@@ -298,17 +306,42 @@ def compare(p_path, t_path):
     def g(row, col):
         return row[ti[col]] if col in ti else None
 
-    def is_audit(a, trow_r, prefix):
+    def is_audit(a, trow_r, prefix, old_ok):
         """True when appended row a is the audit row correct_evidence.go writes for this step: the corrected row's
-        own item, an `Updated` row by `AI`, and a reason that is exactly the expected prefix (optionally followed by
-        ` reason=<text>`). Each condition is its own line so that each can be mutated alone (review r4 R2)."""
+        own item, an `Updated` row by `AI`, and a reason that is the expected prefix, then the quoted old value
+        (accepted when old_ok says so), then optionally ` reason=<text>`. Each condition is its own line so that each
+        can be mutated alone (review r4 R2)."""
         reason = g(a, "reason") or ""
         if not isinstance(reason, str):
             return False  # a non-text reason is never written by correct_evidence.go
+        if not reason.startswith(prefix):
+            return False
+        q = go_unquote_at(reason[len(prefix):])
+        if q is None:
+            return False
+        tail = reason[len(prefix) + q[1]:]
         return (g(a, "atm_id") == g(trow_r, "atm_id")
                 and g(a, "event_type") == "Updated"
                 and g(a, "by") == "AI"
-                and (reason == prefix or reason.startswith(prefix + " reason=")))
+                and old_ok(q[0])
+                and (tail == "" or tail.startswith(" reason=")))
+
+    def old_matches(b, exact, first, cur_now):
+        """The old= bytes of a step. The first step quotes the value the row held in P, known exactly. A later step
+        quotes the value the previous step stored UNTRIMMED, but the audit row it must be derived from keeps only
+        the trimmed value (correct_evidence.go stores TrimSpace(new) in the audit row), so surrounding whitespace is
+        not recoverable: accept the exact snippet, or a snippet whose text, with its truncation marker and
+        surrounding whitespace removed, is a prefix of the trimmed value (review r5 F3)."""
+        if b == exact:
+            return True
+        if first:
+            return False
+        core = b
+        for mark in (" …".encode("utf-8"), "…".encode("utf-8")):
+            if core.endswith(mark):
+                core = core[:-len(mark)]
+                break
+        return (cur_now or "").encode("utf-8", "surrogateescape").startswith(core.strip())
 
     def sanctioned(rid, prow_r, trow_r):
         """A chain of one or more correct-history-evidence steps that takes evidence_path from its value in P to its
@@ -329,8 +362,9 @@ def compare(p_path, t_path):
         for k, a in enumerate(added):
             if k in used:
                 continue
-            prefix = "evidence-corrected history_id=%d event=%s old=%s" % (rid, ev, go_quote(snippet(cur or "")))
-            if is_audit(a, trow_r, prefix):
+            prefix = "evidence-corrected history_id=%d event=%s old=" % (rid, ev)
+            exact, first, cur_now = snippet(cur or ""), not steps, cur
+            if is_audit(a, trow_r, prefix, lambda b: old_matches(b, exact, first, cur_now)):
                 steps.append(k)
                 cur = g(a, "evidence_path")
                 if not (cur is None or isinstance(cur, str)):
@@ -488,8 +522,11 @@ if [ -n "$HEAD_SHA" ]; then
             */*|*:*|*^*|*~*|*@*) ;;  # a path-like or revision expression names one commit; no remote copies to add
             *) while IFS= read -r r; do
                    [ -n "$r" ] || continue
+                   # review r5 F9: a remote whose name holds a slash (refs/remotes/a/b/<trunk>) is matched too, which the
+                   # glob of for-each-ref could not do; the ref must end in /<trunk> with a remote name before it.
+                   case "$r" in refs/remotes/?*/"$TRUNK") ;; *) continue ;; esac
                    if t="$(git -C "$ROOT" rev-parse --verify --quiet "${r}^{commit}")"; then add_trunk "${r#refs/remotes/}" "$t"; fi
-               done < <(git -C "$ROOT" for-each-ref --format='%(refname)' "refs/remotes/*/${TRUNK}") ;;
+               done < <(git -C "$ROOT" for-each-ref --format='%(refname)' refs/remotes) ;;
         esac
         if [ "${#TRUNK_SHAS[@]}" -eq 0 ]; then
             BASE_ERR="no trunk ref '${TRUNK}' resolves (no local branch, no remote-tracking */${TRUNK}): the gate cannot tell where HEAD left the trunk; name the base with --base or the trunk with --trunk"

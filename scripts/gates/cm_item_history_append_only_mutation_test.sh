@@ -63,6 +63,7 @@
 #   H39 a blank appended to evidence_path, no audit row                 -> 1
 #   Review round 4 (R3): base selection.
 #   H40/H41 no local trunk; only refs/remotes/{origin,github}/main      -> 1
+#   H41s remote name holds a slash (team/fork/main) -> 1 ; H41x an older origin/dev is no trunk -> 0
 #   H42 no trunk ref anywhere; HEAD on a vehicle (BLIND, never guess)   -> 2
 #   H43 a fast-forward landing of edit + append on the trunk            -> 1
 #   H44 a fast-forward landing of edit + restore (net zero)             -> 0
@@ -286,6 +287,12 @@ def main(a):
         c = con(p); atm = c.execute("select atm_id from item_history where id=?", (rid,)).fetchone()[0]; c.close()
         append(p, aid, atm, "Updated", "AI", "2026-02-01",
                'evidence-corrected history_id=%d event=%s old="%s" reason=fixture' % (rid, ev, old), new)
+    elif op == "correctq":  # correctq <db> <audit-id> <id> <event> <quoted-old> <stored-new> <audit-evidence> : the old value is given ALREADY quoted
+        aid, rid, ev, qold, stored, audit_ev = int(a[2]), int(a[3]), a[4], a[5], a[6], a[7]
+        x(p, "update item_history set evidence_path=? where id=?", stored, rid)
+        c = con(p); atm = c.execute("select atm_id from item_history where id=?", (rid,)).fetchone()[0]; c.close()
+        append(p, aid, atm, "Updated", "AI", "2026-02-01",
+               'evidence-corrected history_id=%d event=%s old=%s reason=fixture' % (rid, ev, qold), audit_ev)
     elif op == "setblob":  # setblob <db> <id> <column> <hex> : store a BLOB value
         x(p, "update item_history set %s=? where id=?" % a[3], bytes.fromhex(a[4]), int(a[2]))
     elif op == "dropcol":
@@ -443,6 +450,32 @@ newrepo "$F/H37"; vehicle "$F/H37"; fx corrid "$F/H37/$DB" 7 2 Fixed docs/qa/old
 fx corrid "$F/H37/$DB" 8 2 Fixed docs/qa/new.txt docs/qa/newer.txt; commit "$F/H37" c2
 newrepo "$F/H38"; vehicle "$F/H38"; fx corrid "$F/H38/$DB" 7 2 Fixed docs/qa/old.txt docs/qa/new.txt
 fx set "$F/H38/$DB" 2 evidence_path docs/qa/other.txt; commit "$F/H38" c1
+# H63..H69 (review r5 F3/F4): old= is the Go %q of the old value, decoded to BYTES by the gate; a double correction whose
+# intermediate value has surrounding whitespace, a leading newline, or is long; and the negatives that keep it exact.
+# The quoted forms below are what Go 1.26.8 prints (a probe program, `fmt.Printf("%q")`, run in the review-r5 evidence).
+pre() { # pre <dir> <value> : main holds the base database whose row 2 carries <value>, then the vehicle branches off
+    mkdir -p "$F/$1/docs"; G "$F/$1" init -q -b main; fx base "$F/$1/$DB"
+    fx set "$F/$1/$DB" 2 evidence_path "$2"; commit "$F/$1" base; vehicle "$F/$1"
+}
+U31EF=$'docs/qa/\xe3\x87\xafx.txt'
+pre H63 "$U31EF"; fx correctq "$F/H63/$DB" 7 2 Fixed '"docs/qa/\u31efx.txt"' docs/qa/new.txt docs/qa/new.txt; commit "$F/H63" c   # Go escapes U+31EF, Python prints it
+NONASC=$'docs/qa/\xc3\xa9\xe6\x97\xa5\xe6\x9c\xac "q" \\b.txt'
+pre H64 "$NONASC"; fx correctq "$F/H64/$DB" 7 2 Fixed '"docs/qa/é日本 \"q\" \\b.txt"' docs/qa/new.txt docs/qa/new.txt; commit "$F/H64" c
+newrepo "$F/H65"; vehicle "$F/H65"   # step 1 stores a PADDED value, the audit row keeps it trimmed; step 2 quotes the padded one
+fx correctq "$F/H65/$DB" 7 2 Fixed '"docs/qa/old.txt"' "  docs/qa/mid.txt  " docs/qa/mid.txt; commit "$F/H65" c1
+fx correctq "$F/H65/$DB" 8 2 Fixed '"  docs/qa/mid.txt  "' docs/qa/final.txt docs/qa/final.txt; commit "$F/H65" c2
+newrepo "$F/H66"; vehicle "$F/H66"   # the padding holds a leading newline: Go's firstLine of it is empty, snippet " …"
+fx correctq "$F/H66/$DB" 7 2 Fixed '"docs/qa/old.txt"' $'\n docs/qa/mid.txt' docs/qa/mid.txt; commit "$F/H66" c1
+fx correctq "$F/H66/$DB" 8 2 Fixed '" …"' docs/qa/final.txt docs/qa/final.txt; commit "$F/H66" c2
+LONGV="docs/qa/$(printf 'x%.0s' $(seq 1 130)).txt"
+newrepo "$F/H67"; vehicle "$F/H67"   # a long padded intermediate: the 120-byte and the 80-byte cuts of correct_evidence.go
+fx correctq "$F/H67/$DB" 7 2 Fixed '"docs/qa/old.txt"' "  $LONGV " "$LONGV"; commit "$F/H67" c1
+fx correctq "$F/H67/$DB" 8 2 Fixed "\"  docs/qa/$(printf 'x%.0s' $(seq 1 70))…\"" docs/qa/final.txt docs/qa/final.txt; commit "$F/H67" c2
+newrepo "$F/H68"; vehicle "$F/H68"   # step 2 names a value that is NOT the intermediate one
+fx correctq "$F/H68/$DB" 7 2 Fixed '"docs/qa/old.txt"' "  docs/qa/mid.txt  " docs/qa/mid.txt; commit "$F/H68" c1
+fx correctq "$F/H68/$DB" 8 2 Fixed '"docs/qa/zzz.txt"' docs/qa/final.txt docs/qa/final.txt; commit "$F/H68" c2
+newrepo "$F/H69"; vehicle "$F/H69"   # the FIRST step quotes only a prefix of the row's old value: exact match is required there
+fx correctq "$F/H69/$DB" 7 2 Fixed '"docs/qa/o"' docs/qa/new.txt docs/qa/new.txt; commit "$F/H69" c
 # H39: a blank added to evidence_path with no audit row at all
 newrepo "$F/H39"; vehicle "$F/H39"; fx set "$F/H39/$DB" 2 evidence_path "docs/qa/old.txt "; commit "$F/H39" blank
 # H40/H41: no local trunk branch; only a remote-tracking trunk (origin, then a remote of another name) (R3 (a))
@@ -451,6 +484,13 @@ for c in H40:origin H41:github; do
     newrepo "$F/$d"; vehicle "$F/$d"; G "$F/$d" update-ref "refs/remotes/$r/main" main; G "$F/$d" branch -q -D main
     fx set "$F/$d/$DB" 3 on_date 2026-01-03; commit "$F/$d" edit; fx append "$F/$d/$DB" 7; commit "$F/$d" a1
 done
+# H41s / H41x (review r5 F9): a remote whose NAME holds a slash (refs/remotes/team/fork/main) is a trunk copy too; a
+# remote-tracking ref of another name on the vehicle's own tip (refs/remotes/origin/dev) is NOT one.
+newrepo "$F/H41s"; vehicle "$F/H41s"; G "$F/H41s" update-ref refs/remotes/team/fork/main main; G "$F/H41s" branch -q -D main
+fx set "$F/H41s/$DB" 3 on_date 2026-01-03; commit "$F/H41s" edit; fx append "$F/H41s/$DB" 7; commit "$F/H41s" a1
+newrepo "$F/H41x"; G "$F/H41x" update-ref refs/remotes/origin/dev HEAD   # origin/dev is the ROOT commit, older than the trunk tip
+fx set "$F/H41x/$DB" 3 on_date 2026-01-03; commit "$F/H41x" trunk-edit    # the trunk itself edited row 3 after that
+vehicle "$F/H41x"; fx append "$F/H41x/$DB" 7; commit "$F/H41x" a1         # the vehicle only appends: 0, unless origin/dev is taken as a trunk
 # H42: no trunk ref anywhere, HEAD on a vehicle (R3 (a): BLIND, never a first-parent guess)
 newrepo "$F/H42"; vehicle "$F/H42"; G "$F/H42" branch -q -D main
 fx set "$F/H42/$DB" 3 on_date 2026-01-03; commit "$F/H42" edit; fx append "$F/H42/$DB" 7; commit "$F/H42" a1
@@ -528,10 +568,11 @@ CASES=(
     "H20 1 H20" "H21 1 H21" "H22 1 H22" "H23 2 H23" "H24 3 H24" "H25 2 H25" "H26 2 H26"
     "H27 1 H27" "H28 1 H28" "H29 1 H29" "H30 1 H30" "H31 1 H31" "H32 1 H32" "H33 1 H33" "H34 1 H34"
     "H35a 0 H35_Implemented" "H35b 0 H35_Completed" "H35c 0 H35_Obsolete" "H36 1 H36" "H37 0 H37" "H38 1 H38"
-    "H39 1 H39" "H40 1 H40" "H41 1 H41" "H42 2 H42" "H43 1 H43" "H44 0 H44" "H45 1 H45" "H46 0 H46"
+    "H39 1 H39" "H40 1 H40" "H41 1 H41" "H41s 1 H41s" "H41x 0 H41x" "H42 2 H42" "H43 1 H43" "H44 0 H44" "H45 1 H45" "H46 0 H46"
     "H48 1 H48" "H49 1 H49" "H50 0 H50" "H51 1 H51" "H52 1 H52" "H53 2 H53"
     "H54 1 H54" "H55 1 H55" "H56 1 H56" "H57 1 H57" "H58 0 H58" "H59 2 H59"
     "H60 1 H60" "H61 2 H61" "H62 0 H62 --trunk origin/main"
+    "H63 0 H63" "H64 0 H64" "H65 0 H65" "H66 0 H66" "H67 0 H67" "H68 1 H68" "H69 1 H69"
 )
 [ "$REAL_OK" -eq 1 ] && CASES+=("H17 1 H17" "H17b 0 H17b")
 
@@ -622,7 +663,7 @@ check_mutant GM3N 1 'if nid <= maxp:' 'if False:' H9
 check_mutant GM4N 1 'if c not in ti:
             v.append' 'if False:
             v.append' H10
-check_mutant GM5N 1 '(reason == prefix or reason.startswith(prefix + " reason="))' 'reason.startswith("evidence-corrected history_id=%d " % rid)' H6
+check_mutant GM5N 1 '(tail == "" or tail.startswith(" reason="))' 'tail is not None' H33
 check_mutant GM6N 1 'if ev not in CLOSURE:' 'if False:' H7
 check_mutant GM7N 1 'if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):' 'if False:' H5
 check_mutant GM8N 1 'common = [c for c in pc if c in ti]' 'common = [c for c in tc]' H16
@@ -657,11 +698,11 @@ check_mutant AHR5N 1 'added = [trow[n] for n in new_ids if n > maxp]' 'added = [
 check_mutant AHR6N 1 'if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):' 'if "evidence_path" in diffs and sanctioned(rid, pr, tr):' H31
 check_mutant AHM1N 1 '                and g(a, "event_type") == "Updated"
 ' '' H32
-check_mutant AHM2N 1 'reason.startswith(prefix + " reason=")' 'reason.startswith(prefix)' H33
-check_mutant AHM3N 1 '% (rid, ev, go_quote' '% (rid, "Fixed", go_quote' H35a H35b H35c
-check_mutant AHM7N 1 'event=%s old=%s" % (rid, ev, go_quote(snippet(cur or "")))' 'event=Implemented old=%s" % (rid, go_quote(snippet(cur or "")))' H34 H5
+check_mutant AHM2N 1 'tail.startswith(" reason=")' 'tail.startswith("")' H33
+check_mutant AHM3N 1 'old=" % (rid, ev)' 'old=" % (rid, "Fixed")' H35a H35b H35c
+check_mutant AHM7N 1 'event=%s old=" % (rid, ev)' 'event=Implemented old=" % (rid,)' H34 H5
 check_mutant AHM4N 1 'CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}' 'CLOSURE = {"Fixed", "Implemented", "Completed"}' H35c
-check_mutant AHM5N 1 'old=%s" % (rid, ev,' 'old=%s" % (3, ev,' H36 H5
+check_mutant AHM5N 1 'old=" % (rid, ev)' 'old=" % (3, ev)' H36 H5
 check_mutant CW2N 1 '                cur = g(a, "evidence_path")
 ' '' H5 H37
 check_mutant CW3N 1 'if steps and (cur or "") == (target or "").strip():' 'if (cur or "") == (target or "").strip():' H39
@@ -675,8 +716,28 @@ check_mutant GM2324 1 'if not all(v is None or isinstance(v, str) for v in (cur,
 check_mutant GM23AHM6 1 'if not isinstance(reason, str):' 'if False:' H52
 X_OLD2='' X_NEW2=''
 
+# ── review round 5 (F3/F4): the old= decoder and the padded intermediate of a double correction ──────────────────
+check_mutant OM1 1 '        if first:
+            return False' '        if False:
+            return False' H69
+check_mutant OM2 1 'startswith(core.strip())' 'startswith(core)' H65 H67
+check_mutant OM3 1 '                core = core[:-len(mark)]
+                break' '                break' H67
+check_mutant OM4 1 'return (cur_now or "").encode("utf-8", "surrogateescape").startswith(core.strip())' 'return True' H68
+check_mutant OM5 1 '        if b == exact:
+            return True' '        if False:
+            return True' H5
+check_mutant UQ1 1 '        elif e in "xuU":' '        elif e in "xU":' H63
+check_mutant UQ2 1 '        if e in ESC1:
+            out.append(ESC1[e]); i += 1' '        if False:
+            pass' H64
+check_mutant UQ3 1 '        if ch == '"'"'"'"'"':
+            return bytes(out), i + 1' '        if False:
+            return bytes(out), i + 1' H5
+
 # ── review round 4 (R3): base selection ──────────────────────────────────────────────────────────────────────
-check_mutant BM1 0 "done < <(git -C \"\$ROOT\" for-each-ref --format='%(refname)' \"refs/remotes/*/\${TRUNK}\") ;;" 'done < /dev/null ;;' H40 H41 H45 H46
+check_mutant BM1 0 "done < <(git -C \"\$ROOT\" for-each-ref --format='%(refname)' refs/remotes) ;;" 'done < /dev/null ;;' H40 H41 H41s H45 H46
+check_mutant BM1S 0 'case "$r" in refs/remotes/?*/"$TRUNK") ;; *) continue ;; esac' 'case "$r" in refs/remotes/*) ;; *) continue ;; esac' H41x
 check_mutant BM2 0 'elif LT="$(git' 'elif false && LT="$(git' H43 H44
 check_mutant BM3 0 'BASE_ERR="no trunk ref' 'NOTRUNK_IGNORED="no trunk ref' H42
 check_mutant BM4 0 'OLDEST="$(git -C "$ROOT" merge-base --octopus "${MBS[@]}" 2>/dev/null)"' 'OLDEST="${MBS[0]}"' H49

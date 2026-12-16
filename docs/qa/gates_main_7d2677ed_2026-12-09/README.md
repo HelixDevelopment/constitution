@@ -652,3 +652,27 @@ measured here is not a benchmark.
 - **"Inside the repo tree" (R1).** The mutants run on gate copies in repository-shaped trees under `$TMP`, not in the
   worktree itself; whether that meets the review's wording is the reviewer's to judge (UNCONFIRMED).
 - **The reviewer's figure of 221 docs-index rows** was not reproduced (UNCONFIRMED).
+
+## Review round 5 (the last round of the budget; classes, not instances)
+
+Findings F1 to F10 of review round 4. Full logs, RED runs and `SHA256SUMS` are outside the tree under
+`/mnt/DATA7TB/claude-tmp/reviews/gates_main_r5/` (user name written `<U>`).
+
+| Finding | Class closed | Change | Evidence |
+| --- | --- | --- | --- |
+| F7 killpg | every step of the string / f-string / list / dotted-name pipeline | 22 fixtures `kr*` (one per step plus golden-FALSE); the reviewer's KRV1/4/5/7/12 and own mutants KR2, KR5B/C/E, KR8, KR12B/D, KR14 (KR9 and the reviewer's KRV10 are equivalent, recorded) | two full runs, both `META PASS`, 321 `META OK` each |
+| F8 killpg | helper crash read as a finding | `expect_fail` needs rc 1 and no "cannot analyse" in the output | same runs |
+| F1 gate_ledger | every join/boundary combination of the wrap join | start boundary, no join into a `CM-` start, indent dropped, chains; tests J1-J8, B10 | 43/43 twice; mutants GLM1-GLM9: 8 killed, GLM3 equivalent (argued in the test) |
+| F2 | one boundary definition | `scripts/lib/gate_name_boundary.sh`, used by the lib, the gate-site grep, TOKEN/EXPAND and the awk join; drift pin D1 | `test_owed_accounted_lib.sh` 37/37 twice; the real-corpus ledger is byte-identical old vs new (735 rows) |
+| F3 item_history | padded, multi-line and long intermediate values of a double correction | old= decoded to bytes; later steps accept a snippet that is a prefix of the trimmed value | H65-H69, mutants OM1-OM5 |
+| F4 | Go-vs-Python quoting | the gate no longer re-quotes; it decodes Go `%q` to bytes (UQ1-UQ3), so the Unicode tables do not matter; fixtures use strings printed by Go 1.26.8 (U+31EF is escaped by Go, printed by Python 3.14.4) | H63, H64 |
+| F5 | path-tail end of `is_carrier` | `.sh.bash` / `.sh.sh` shapes in G12 of both tests; mutant CRM4 killed | `crm_and_suites.log` |
+| F6 retrieval_bench | no-`os.waitid` branch | test with `os.waitid` deleted; RBM2-4 killed | `rbm_mutants.log` |
+| F9 | remote names with a slash | the ref list is filtered in the shell; H41s, H41x, BM1, BM1S | item_history 162/162 twice |
+| F10 | unguarded `rm -rf` in a trap | `${scratch:?}` | protected-regression suite twice |
+
+Honest limits: the second-and-later step of a double correction accepts a prefix of the trimmed value, because the
+trimmed audit row cannot give back the untrimmed one (weaker than exact; the first step stays exact). A mutant that
+removes only the backslash escape of list-item quoting in the killpg helper has no discriminating fixture (R-KR5F).
+The pr_delivery and release_gate suites were not run (load rule; not touched). My own mistakes: see
+`DISCLOSURES.txt` in the evidence directory.

@@ -184,7 +184,7 @@ rc="$(run_gate "$R")"
 # Review r4 of vehicle/gates-main: r3 pinned the tail for the gate's own file name only (G11), so a mutant
 # that widened the mutation-test alternative alone (CTR1: */gates/<test>) survived. Each shape below is scanned.
 for f in cm_resolve_by_name_not_index.sh cm_resolve_by_name_not_index_mutation_test.sh; do
-    for p in "other/gates/$f" "xscripts/gates/$f" "scripts/gates/x$f" "z/scripts/tools/$f" "constitution/xscripts/gates/$f" "constitution/scripts/gates/x$f"; do
+    for p in "other/gates/$f" "xscripts/gates/$f" "scripts/gates/x$f" "z/scripts/tools/$f" "constitution/xscripts/gates/$f" "constitution/scripts/gates/x$f" "scripts/gates/$f.bash" "constitution/scripts/gates/$f.bash" "scripts/gates/$f.sh"; do  # review r5 F5: the END of the tail is pinned too (CRM4: a trailing * on the glob)
         k="$(printf '%s' "$p" | tr '/.' '__')"
         R="$WORK/g12_$k"; mkdir -p "$R/$(dirname "$p")"
         printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/$p"
