@@ -9,6 +9,11 @@
 #           output, both guard invocations, the guard output and the artifact path.
 # Usage:    record_custody_pairs_path_scrub_test.sh
 #           CUSTODY_RECORDER=<file> names another recorder (to reproduce a RED).
+#           Sinks covered: both evidence files, every column of both store
+#           tables (.dump), and everything printed. Channels covered: probe
+#           command, probe target/fingerprint/guard command/extra output, guard
+#           output, artifact path, evidence_dir, config path, argument errors.
+#           Encoded spellings of the name (base64, hex, UTF-16) are NOT covered.
 # Exit:     0 all checks pass · 1 a check failed · 2 environment error.
 # Side effects: writes only inside one mktemp directory, removed on exit.
 # Dependencies: bash, python3, sqlite3, git, sha256sum.
@@ -53,6 +58,20 @@ printf 'log=$ROOT/x.log /home/$FAKE/y.log\n'
 PROBE
 }
 
+# the account name in every value the probe supplies: target, fingerprint, command
+named_probe() { # $1 = fixture dir
+    sed -i -e "s/^printf 'target=RIG-%s\\\\n'/printf 'target=RIG-$FAKE-%s\\\\n'/" \
+        -e "s/^printf 'fingerprint=%s\\\\n'/printf 'fingerprint=$FAKE-%s\\\\n'/" "$1/probe.sh" || exit 2
+    grep -q "target=RIG-$FAKE" "$1/probe.sh" && grep -q "fingerprint=$FAKE" "$1/probe.sh" || exit 2
+}
+
+printed() { # $1 = label, $2 = file holding stdout and stderr of a run
+    if [ ! -s "$2" ]; then bad "$1: nothing was printed"; return; fi
+    # the first 8 characters too: a truncated value can cut the name in half
+    if grep -qi -- "${FAKE:0:8}" "$2"; then bad "$1: the printed output holds the account name"
+    else ok "$1: the printed output holds no account name"; fi
+}
+
 record() { # $1 = fixture dir, rest = recorder arguments
     local d="$1"; shift
     env HELIX_LOCAL_USER="$FAKE" CUSTODY_ROOT="$ROOT" CUSTODY_CONFIG="$d/custody.conf" \
@@ -72,6 +91,7 @@ check() { # $1 = fixture dir, $2 = label
             bad "$label: ${f##*/} holds the account name: $(grep -i -- "$FAKE" "$f" | cut -d: -f1 | head -3 | tr '\n' ' ')"
         else ok "$label: ${f##*/} holds no account name"; fi
     done
+    printed "$label" "$d/out.log"
     while IFS='|' read -r p h; do
         [ "$(sha256sum "$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ] && ok "$label: ${p##*/} matches its stored sha256" \
             || bad "$label: ${p##*/} does not match its stored sha256"
@@ -91,6 +111,29 @@ record "$A" --artifact "$ROOT/scripts/fastcycle/tokens/dispatch_stamp.sh" || bad
 check "$A" artifact
 grep -q "^artifact_identity: *scripts/fastcycle/tokens/dispatch_stamp.sh.sha256:" "$A/evidence/CON-260/red.txt" \
     && ok "artifact: identity is repository-relative and keeps its hash" || bad "artifact: identity is not repository-relative"
+
+N="$TMP/named-probe"; fixture "$N"; named_probe "$N"
+record "$N" --runtime-probe "env OWNER=/home/$FAKE bash $N/probe.sh" || bad "named probe: recorder exit $?: $(tail -2 "$N/out.log")"
+check "$N" "named probe"
+
+# an evidence_dir whose path holds the name cannot be rewritten (the stored path
+# would not resolve), so the run is refused with nothing written
+D="$TMP/evdir"; fixture "$D"
+sed -i "s|^evidence_dir = .*|evidence_dir = $D/home-$FAKE/evidence|" "$D/custody.conf" || exit 2
+record "$D" --runtime-probe "bash $D/probe.sh"; rc=$?
+[ "$rc" -eq 2 ] && ok "evidence_dir: refused with exit 2" || bad "evidence_dir: exit $rc, want 2"
+[ ! -e "$D/home-$FAKE" ] && ok "evidence_dir: no file was written" || bad "evidence_dir: files were written"
+rows="$(sqlite3 "$D/custody.db" 'select (select count(*) from verdicts) + (select count(*) from guard_registry)')"
+[ "$rows" = 0 ] && ok "evidence_dir: no store row was written" || bad "evidence_dir: $rows store rows were written"
+printed "evidence_dir" "$D/out.log"
+
+# argument and configuration errors print what the caller typed
+record "$D" "--no-such-$FAKE"; printed "unknown argument" "$D/out.log"
+record "$D" --item "$FAKE"; printed "undeclared item" "$D/out.log"
+record "$D" --evidence-class "$FAKE"; printed "bad class" "$D/out.log"
+record "$D" --artifact "/no/$FAKE/file"; printed "missing artifact" "$D/out.log"
+env HELIX_LOCAL_USER="$FAKE" CUSTODY_ROOT="$ROOT" CUSTODY_CONFIG="$D/$FAKE.conf" \
+    bash "$RECORDER" --item CON-260 > "$D/out.log" 2>&1; printed "missing config" "$D/out.log"
 
 [ "$fail" -eq 0 ] && echo "RESULT PASS" || echo "RESULT FAIL"
 exit "$fail"

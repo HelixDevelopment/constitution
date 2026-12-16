@@ -182,18 +182,29 @@ distinguish from a lying guard (§11.4.273, §11.4.201).
 It never edits the repository tree, never runs a git write command, and never
 touches another item's rows.
 
-### What is removed from the written records
+### What is removed from written and printed records
 
 Evidence files and store rows are tracked, so the recorder strips local paths and the account name
 from them (CON-584). The repository root (also its resolved form) is removed, a bare root becomes
-`.`, the home directory becomes `~`, and the account name becomes `USER`. This is applied to the
-whole of `red.txt` and `green.txt` (target identity, command, pre-fix origin, derivation, runtime
-probe, guard invocation, control guard invocation, control target identity, probe, guard and control
-output, artifact identity, iteration records) and to the `target_identity` of both store rows. The
-recorded `output_sha256` is the hash of the raw output, before this rewrite.
+`.`, the home directory becomes `~`, and the account name becomes `USER`.
 
-`record_custody_pairs_path_scrub_test.sh` drives the real recorder against a fixture repository in
-runtime and artifact class with a fake account name and checks the files and the store.
+There is one implementation and every sink goes through it:
+
+- everything printed, stdout and stderr, including argument and configuration errors;
+- `red.txt` and `green.txt`, written only through it, so unrewritten text never reaches disk;
+- every string bound into the two store tables, fingerprints included;
+- fingerprints, before any line prints a shortened form of them.
+
+A path that the store cites is never rewritten, because it would no longer resolve. An
+`evidence_dir` that holds the account name or a home directory outside the repository is refused
+with exit 2 before anything is written. An `evidence_dir` inside the repository is stored
+relative to its root. The recorded `output_sha256` is the hash of the raw output.
+
+Not covered: encoded spellings of the name (base64, hex, UTF-16 and the like).
+
+`record_custody_pairs_path_scrub_test.sh` drives the real recorder against a fixture repository
+with a fake account name in each input channel and checks the files, both store tables and the
+printed output.
 
 ### Declared items (this repository's DATA)
 

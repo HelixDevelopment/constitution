@@ -163,6 +163,53 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 # tree; production callers never set it.
 ROOT="${CUSTODY_ROOT:-$(cd "${HERE}/../.." && pwd)}"
 
+# What is recorded or printed is tracked evidence (CON-584): it names paths
+# inside this repository relative to its root, the home directory as `~`, and
+# never the local account name. There is ONE implementation (SCRUB_PY) and every
+# sink goes through it: everything printed (the whole run is piped through
+# `scrub`, see the last lines of this file), both evidence files (written only
+# through `scrub`, so unscrubbed text never reaches disk) and every value bound
+# into the store. A field added later cannot be missed. A PATH the store cites
+# is not rewritten (it would no longer resolve): the run is refused instead.
+# NOT covered: encoded spellings of the name (base64, hex, UTF-16 and the like).
+SCRUB_PY='
+import os, pwd, re, sys
+def rules_for(root):
+    rules = []
+    for r in {root, os.path.realpath(root)}:
+        r = os.fsencode(r.rstrip("/"))
+        rules += [(re.escape(r) + rb"/", b""), (re.escape(r) + rb"(?![A-Za-z0-9_.-])", b".")]
+    try:
+        me = pwd.getpwuid(os.getuid())
+        home, name = me.pw_dir, me.pw_name
+    except KeyError:
+        home, name = "", ""
+    for h in {os.environ.get("HOME", ""), home}:
+        if len(h.rstrip("/")) > 1:
+            h = os.fsencode(h.rstrip("/"))
+            rules.append((re.escape(h) + rb"(?![A-Za-z0-9_.-])", b"~"))
+    name = os.environ.get("HELIX_LOCAL_USER") or name
+    if len(name) >= 3 and name.lower() not in ("root", "user", "admin", "runner", "build", "ubuntu"):
+        rules.append((b"(?i)" + re.escape(os.fsencode(name)), b"USER"))
+    return rules
+def clean(data, rules):
+    for pattern, new in rules:
+        data = re.sub(pattern, new, data)
+    return data
+'
+# stdin -> stdout, line by line (a name holds no newline)
+scrub() {
+    python3 -I -c "$SCRUB_PY"'
+rules = rules_for(sys.argv[1])
+for line in sys.stdin.buffer:
+    sys.stdout.buffer.write(clean(line, rules))
+    sys.stdout.buffer.flush()
+' "$ROOT"
+}
+# $1 = a value -> the value as it may be recorded
+scrubbed() { printf '%s' "$1" | scrub; }
+
+recorder_main() {
 if ! command -v python3 >/dev/null 2>&1; then
     echo "VERDICT: FAIL"
     echo "CUSTODY-PAIR-BLIND: python3 is unavailable; the pair recorder cannot run (§11.4.201(6))"
@@ -508,6 +555,12 @@ refuse() {
     echo "CUSTODY-PAIR-REFUSED: $*"
     exit 2
 }
+
+# The evidence paths are stored and later opened, so scrubbing must not change
+# them: refuse before anything is written (CON-584).
+for r in "$ROOT" "$(realpath -m -- "$ROOT")"; do EVID_REL="${EVID_REL#"$r"/}"; done
+[ "$(scrubbed "$EVID_REL")" = "$EVID_REL" ] \
+    || refuse "evidence_dir holds the local account name or a home directory and cannot be recorded: $EVID_REL (use a path inside the repository)"
 
 ARTIFACT_SALT=""
 ARTIFACT_IDENTITY=""
@@ -898,45 +951,6 @@ phase_green() { # $1 item, $2 guard -> green_rcs green_hashes green_sigs green_o
     return 0
 }
 
-# What is recorded is tracked evidence (CON-584): it names paths inside this
-# repository relative to its root, the home directory as `~`, and never the
-# local account name. `scrub` is applied to WHOLE evidence files and to every
-# free-text store value, so a field added later cannot be missed.
-# $1.. = files to rewrite in place; with no file, stdin -> stdout.
-scrub() {
-    python3 -I -c '
-import os, pwd, re, sys
-root, files = sys.argv[1], sys.argv[2:]
-rules = []
-for r in {root, os.path.realpath(root)}:
-    r = os.fsencode(r.rstrip("/"))
-    rules += [(re.escape(r) + rb"/", b""), (re.escape(r) + rb"(?![A-Za-z0-9_.-])", b".")]
-try:
-    me = pwd.getpwuid(os.getuid())
-    home, name = me.pw_dir, me.pw_name
-except KeyError:
-    home, name = "", ""
-for h in {os.environ.get("HOME", ""), home}:
-    if len(h.rstrip("/")) > 1:
-        h = os.fsencode(h.rstrip("/"))
-        rules.append((re.escape(h) + rb"(?![A-Za-z0-9_.-])", b"~"))
-name = os.environ.get("HELIX_LOCAL_USER") or name
-if len(name) >= 3 and name.lower() not in ("root", "user", "admin", "runner", "build", "ubuntu"):
-    rules.append((b"(?i)" + re.escape(os.fsencode(name)), b"USER"))
-def clean(data):
-    for pattern, new in rules:
-        data = re.sub(pattern, new, data)
-    return data
-if not files:
-    sys.stdout.buffer.write(clean(sys.stdin.buffer.read()))
-for path in files:
-    with open(path, "rb") as f:
-        data = clean(f.read())
-    with open(path, "wb") as f:
-        f.write(data)
-' "$ROOT" "$@"
-}
-
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 head_sha() { git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
@@ -984,6 +998,12 @@ for item in "${selected[@]}"; do
     origin="${ITEM_ORIGIN[$item]}"
     guard_id="CG-${item}-1"
 
+    if [ "$(scrubbed "$guard")" != "$guard" ]; then
+        echo "PAIR: ${item} FAIL guard path cannot be recorded unchanged: ${guard}"
+        fail=$((fail + 1)); results+=("${item}:FAIL-PATH")
+        continue
+    fi
+
     # L3 precondition: the registered guard must exist and be executable.
     if [ ! -x "${ROOT}/${guard}" ]; then
         echo "PAIR: ${item} FAIL guard is not an executable file: ${guard} (§11.4.146(D3) L3)"
@@ -1023,6 +1043,9 @@ for item in "${selected[@]}"; do
         fail=$((fail + 1)); results+=("${item}:FAIL-GREEN")
         continue
     fi
+
+    # cleaned here, before any line prints a shortened form of them
+    red_fp="$(scrubbed "$red_fp")"; ctl_fp="$(scrubbed "$ctl_fp")"; green_fp="$(scrubbed "$green_fp")"
 
     # ── the write-time refusals ────────────────────────────────────────────
     problem=""
@@ -1103,7 +1126,8 @@ for item in "${selected[@]}"; do
         red_command="guard executed against the PRE-fix artifact (prepare mode \"red\") in a mktemp sandbox"
         green_command="bash ${guard}"
     fi
-    cat > "${evid_dir}/red.txt" <<EOF
+    {
+    cat <<EOF
 # §11.4.115(F) RED verdict — harness-written, never hand-authored.
 # Written by: scripts/custody/record_custody_pairs.sh (sha256 ${rec})
 item_id:               ${item}
@@ -1125,7 +1149,7 @@ repo_head:             ${head}
 command:               ${red_command}
 EOF
     if [ "$DERIVED_CLASS" = runtime ]; then
-        cat >> "${evid_dir}/red.txt" <<EOF
+        cat <<EOF
 target_fingerprint:    runtime:${RT_FP_RED}
 runtime_probe:         ${RUNTIME_PROBE}
 runtime_probe_phase:   red
@@ -1137,12 +1161,12 @@ subject_working_tree_fingerprint: $(fingerprint "${ROOT}/${subject}" "$subject" 
 ${RT_RAW_RED}
 EOF
     elif [ "$DERIVED_CLASS" = artifact ]; then
-        cat >> "${evid_dir}/red.txt" <<EOF
+        cat <<EOF
 artifact_identity:     ${ARTIFACT_IDENTITY}
 artifact_manifest_salt: ${ARTIFACT_SALT}
 EOF
     fi
-    cat >> "${evid_dir}/red.txt" <<EOF
+    cat <<EOF
 
 ## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
@@ -1152,10 +1176,11 @@ ctl_fingerprint:       ${ctl_fp}
 ctl_equals_green_fp:   yes
 EOF
     if [ "$DERIVED_CLASS" = runtime ]; then
-        printf 'ctl_target_identity:   live:%s (the same target the GREEN stood on)\nctl_guard_invocation:  %s\n' "$RT_TARGET_CTL" "$RT_GUARD_CTL" >> "${evid_dir}/red.txt"
+        printf 'ctl_target_identity:   live:%s (the same target the GREEN stood on)\nctl_guard_invocation:  %s\n' "$RT_TARGET_CTL" "$RT_GUARD_CTL"
     fi
-    printf '\n## RED output\n%s\n\n## control output\n%s\n' "$red_out" "$ctl_out" >> "${evid_dir}/red.txt"
-    if ! scrub "${evid_dir}/red.txt" || [ ! -s "${evid_dir}/red.txt" ]; then
+    printf '\n## RED output\n%s\n\n## control output\n%s\n' "$red_out" "$ctl_out"
+    } | scrub > "${evid_dir}/red.txt"
+    if [ "${PIPESTATUS[1]}" -ne 0 ] || [ ! -s "${evid_dir}/red.txt" ]; then
         echo "PAIR: ${item} FAIL could not write ${red_rel}"
         fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
     fi
@@ -1209,25 +1234,20 @@ EOF
                 "$((i + 1))" "${green_rcs[$i]}" "${green_sigs[$i]}" "${green_hashes[$i]}"
         done
         printf '\n## GREEN output (iteration 1)\n%s\n' "${green_outs[0]}"
-    } > "${evid_dir}/green.txt"
-    if ! scrub "${evid_dir}/green.txt" || [ ! -s "${evid_dir}/green.txt" ]; then
+    } | scrub > "${evid_dir}/green.txt"
+    if [ "${PIPESTATUS[1]}" -ne 0 ] || [ ! -s "${evid_dir}/green.txt" ]; then
         echo "PAIR: ${item} FAIL could not write ${green_rel}"
-        fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
-    fi
-
-    if ! red_target_identity="$(printf '%s' "$red_target_identity" | scrub)" \
-        || ! green_target_identity="$(printf '%s' "$green_target_identity" | scrub)"; then
-        echo "PAIR: ${item} FAIL could not scrub the target identity"
         fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
     fi
 
     # ── the store rows (idempotent: replace this item's own chain) ─────────
     # The stored `evidence_class` is the DERIVED value, never the declared one,
     # and `target_identity` records what the class was derived FROM.
-    if ! python3 -I - "$ROOT" "$CUSTODY_DB" "$guard_id" "$item" "$guard" "$DERIVED_CLASS" \
+    if ! python3 -I - "$SCRUB_PY" "$ROOT" "$CUSTODY_DB" "$guard_id" "$item" "$guard" "$DERIVED_CLASS" \
             "$red_rc" "$red_fp" "$red_rel" "$green_fp" "$green_rel" "$ITERATIONS" \
             "$red_target_identity" "$green_target_identity" <<'PY'
 import sqlite3, sys
+exec(sys.argv.pop(1))  # SCRUB_PY: rules_for, clean
 # `root` is the repository the evidence paths are relative to; it is passed
 # explicitly because the module-level loop that used to define it does not
 # exist in this heredoc (the NameError that made every store write fail).
@@ -1235,10 +1255,25 @@ import sqlite3, sys
  red_rc, red_fp, red_rel, green_fp, green_rel, iters,
  red_target, green_target) = sys.argv[1:15]
 conn = sqlite3.connect(db)
+
+
+class Scrubbing:
+    """The single way into the store: every bound string is cleaned."""
+
+    def __init__(self, conn):
+        self.conn, self.rules = conn, rules_for(root)
+
+    def execute(self, sql, values):
+        return self.conn.execute(sql, tuple(
+            clean(os.fsencode(v), self.rules).decode("utf-8", "replace") if isinstance(v, str) else v
+            for v in values))
+
+
+store = Scrubbing(conn)
 try:
     conn.execute("DELETE FROM verdicts WHERE guard_id = ?", (guard_id,))
     conn.execute("DELETE FROM guard_registry WHERE guard_id = ?", (guard_id,))
-    conn.execute(
+    store.execute(
         "INSERT INTO guard_registry (guard_id, item_id, guard_path, feature_class, registered_by)"
         " VALUES (?,?,?,?,?)",
         (guard_id, item_id, guard_path, evidence_class,
@@ -1273,7 +1308,7 @@ try:
         except OSError:
             return ""
 
-    conn.execute(
+    store.execute(
         "INSERT INTO verdicts (guard_id, item_id, polarity, exit_code, artifact_fingerprint,"
         " evidence_class, evidence_path, iterations, precondition_provenance, target_identity,"
         " evidence_sha256)"
@@ -1281,7 +1316,7 @@ try:
         (guard_id, item_id, "RED", int(red_rc), red_fp, evidence_class, red_rel, 1,
          "observed", red_target, _evidence_sha256(red_rel)),
     )
-    conn.execute(
+    store.execute(
         "INSERT INTO verdicts (guard_id, item_id, polarity, exit_code, artifact_fingerprint,"
         " evidence_class, evidence_path, iterations, precondition_provenance, target_identity,"
         " evidence_sha256)"
@@ -1319,3 +1354,12 @@ else
     echo "VERDICT: PASS ${written} item(s) now hold a complete custody chain"
 fi
 exit 0
+}
+
+# THE choke point for printed output: stdout and stderr each pass through scrub,
+# and the exit code stays the recorder's (2 if the scrub itself failed).
+{ { recorder_main "$@" 2>&1 1>&3 3>&- | scrub >&2
+    st=("${PIPESTATUS[@]}"); [ "${st[1]}" -eq 0 ] || exit 2; exit "${st[0]}"
+  } 3>&1 | scrub
+  st=("${PIPESTATUS[@]}"); [ "${st[1]}" -eq 0 ] || exit 2; exit "${st[0]}"
+}
