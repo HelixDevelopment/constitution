@@ -31,9 +31,11 @@ SCHED="$REPO/scripts/jev/jev-calibrate-schedule.sh"
 
 make_fixture_env calsafety
 export JEV_TEST=1 JEV_CALIBRATE_ALIAS_CMD="jev-label-stub"
-# host-load gate: unreadable/unset signals must not read as "busy" (that would skip the run under test)
-export JEV_PSI_CPU_FILE=/dev/null JEV_PSI_MEM_FILE=/dev/null
-: > "$T/loadavg"; export JEV_LOADAVG_FILE="$T/loadavg"
+# host-load gate: a QUIET host is modelled with readable, numeric inputs. Unreadable memory PSI now
+# fails CLOSED (docs/findings/jev_scheduler_unreadable_psi_policy.md), so /dev/null would skip the run under test.
+printf 'some avg10=0.00 avg60=0 avg300=0 total=0\n' > "$T/psi_quiet"
+export JEV_PSI_CPU_FILE="$T/psi_quiet" JEV_PSI_MEM_FILE="$T/psi_quiet" JEV_NPROC=8
+printf '0.10 0.10 0.10 1/100 1\n' > "$T/loadavg"; export JEV_LOADAVG_FILE="$T/loadavg"
 DEC="$JEV_STATE_DIR/decisions.jsonl"; THR="$JEV_CONFIG_DIR/jev-thresholds.json"; ST="$JEV_STATE_DIR/jev-calibration-status.json"
 mkdir -p "$JEV_STATE_DIR"
 
