@@ -1,0 +1,14 @@
+# RED run: label=r9-schedule-psi-vs-round8-scripts scripts=7cae8915 tests=99ff9d90 file=test_jev_calibrate_schedule.sh cases=
+FAIL - T5u unreadable memory PSI: psi-unreadable on stdout, names the file (no [psi-unreadable: memory pressure file /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/no_such_psi_mem cannot be read] in /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/o5m)
+FAIL - T5u and says the hard memory ceiling cannot apply (no [hard memory ceiling] in /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/o5m)
+FAIL - T5u and the scheduler log says so (no [psi-unreadable(memory pressure file /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/no_such_psi_mem)] in /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/home/.local/state/jev/calibration-schedule.log)
+FAIL - T5u exactly one line (only the memory input is unreadable) (expected [1] got [0])
+FAIL - T5u unreadable cpu PSI file: psi-unreadable on stdout (no [psi-unreadable: cpu pressure file /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/no_such_psi_cpu cannot be read] in /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/o5c)
+FAIL - T5u exactly one line (only the cpu input is unreadable) (expected [1] got [0])
+FAIL - T5u unreadable loadavg file: loadavg-unreadable on stdout (no [loadavg-unreadable: load average file /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/no_such_load cannot be read] in /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/o5l)
+FAIL - T5u and in the scheduler log (no [loadavg-unreadable(load average file /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/no_such_load)] in /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/home/.local/state/jev/calibration-schedule.log)
+FAIL - T5u a PSI file that exists but carries no 'some avg10' number is unreadable too (the gate gets no number from it) (no [psi-unreadable: cpu pressure file] in /home/milosvasic/.cache/claude-tmp/tmp.zj12yni8tm/o5x)
+FAIL - T5u mutant call: target text not found (no-op mutant)
+FAIL - T5u mutant mem: target text not found (no-op mutant)
+FAIL - T5u mutant load: target text not found (no-op mutant)
+# test_jev_calibrate_schedule.sh: pass=59 fail=12 skip=0
