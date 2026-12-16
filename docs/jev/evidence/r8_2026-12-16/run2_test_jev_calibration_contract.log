@@ -1,5 +1,5 @@
 ok 1 - P1 the REAL producer ran (labeler seam, no live model) rc 0
-ok 2 - P1 producer wrote /home/milosvasic/.cache/claude-tmp/tmp.fkxZh04n93/home/.local/state/jev/jev-calibration-status.json
+ok 2 - P1 producer wrote /home/<U>/.cache/claude-tmp/tmp.fkxZh04n93/home/.local/state/jev/jev-calibration-status.json
 ok 3 - P1 producer writes last_run_ts (number)
 ok 4 - P1 producer writes per_type.ca.promoted=true
 ok 5 - P1 producer writes per_type.cb.promoted=false

@@ -1,2 +1,2 @@
-skip - SKIP precondition=alias_config_dir_absent:r8-nonexistent-alias (/home/milosvasic/.claude-prov-r8-nonexistent-alias)
+skip - SKIP precondition=alias_config_dir_absent:r8-nonexistent-alias (/home/<U>/.claude-prov-r8-nonexistent-alias)
 # test_jev_calibrate_live.sh: pass=0 fail=0 skip=1

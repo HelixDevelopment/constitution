@@ -49,3 +49,7 @@ Evidence class: UNIT / GATE-LOGIC (§11.4.289(C)); the live suite was pointed at
 - P1 (pre-existing CRITICAL §11.4.285 promotion violation) stays recorded as owed and untouched.
 - Mistakes in this round: my first N8d used the scratch-failing `rm` shim (it asserted no scratch warning while the shim forced one); fixed in the same working session before the commit. I first ran the mutant runner without `JEV_ADAPTIVE_CASES`, which also runs all unmutated cases (slower, not wrong).
 - Roadmap-Item trailer stays `UNFILED - owed`; no Out-of-scope trailer is needed (only scripts/jev, tests/jev, docs/jev, docs/findings changed).
+
+## Sanitisation note (round 10, review F6)
+
+This README said the local username was redacted as `<U>`, but literal `/home/<username>/` paths remained in some committed logs (r8: 4 files, r9: 7 files). Round 10 replaced every occurrence of the username by `<U>` in them with `sed`, then regenerated this directory's `SHA256SUMS` (the recorded hashes of the changed files therefore differ from the ones committed earlier; every listed hash matches the file now: `sha256sum -c SHA256SUMS`). The content of the logs is otherwise unchanged. Whole-tree scan with control needles: see `docs/jev/evidence/r10_2026-12-16/README.md`.
