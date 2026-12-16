@@ -418,8 +418,11 @@ import re, sys
 # /variants, then the shared tail. A lazy prefix regex silently ate "-114-" for three-segment
 # groups (CM-COVENANT-114-163/164/165 expanded 164 and 165 WITHOUT the 114), which two-segment
 # groups hid because there the first variant happened to be the last dash token.
-EXPAND = re.compile(r"\b(CM-[A-Z0-9][A-Z0-9-]*-)([A-Z0-9]+)((?:/[A-Z0-9]+)+)(-[A-Z0-9][A-Z0-9-]*)?")
-TOKEN = re.compile(r"\bCM-[A-Z0-9][A-Z0-9-]*")
+# A name starts where the text before it is no [A-Za-z0-9_-]: `\b` alone admitted a name glued behind a dash
+# ("PRE-CM-X" yielded CM-X; review round 4 of vehicle/gates-main, fixture R11). The same start rule as
+# scripts/lib/owed_accounted.sh owed_token_in and the gate-site grep below, so one name has one shape everywhere.
+EXPAND = re.compile(r"(?<![A-Za-z0-9_-])(CM-[A-Z0-9][A-Z0-9-]*-)([A-Z0-9]+)((?:/[A-Z0-9]+)+)(-[A-Z0-9][A-Z0-9-]*)?")
+TOKEN = re.compile(r"(?<![A-Za-z0-9_-])CM-[A-Z0-9][A-Z0-9-]*")
 found = set()
 
 for line in sys.stdin:

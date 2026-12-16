@@ -42,6 +42,19 @@
 #   R8  own mutant of round 3 (GL-J survived R1-R6): candidate CM-ZQ (dash-prefix of CM-ZQ-LONG) whose tracked
 #       canonical file cm_zq.sh is a REGISTERED non-gate (GATE_LEDGER_NONGATE_FILE) -> CM-ZQ is UNIMPLEMENTED
 #       (the candidate branch must skip non-gate entries)
+#   Review round 4 (the token-shape class, §11.4.276(C)). Every token-shape match in gate_ledger.sh, each with a
+#   case at the boundary it guards: the wrap join (W1, W2), EXPAND and TOKEN (R11), the trailing-punctuation strip
+#   (R3), the dash-prefix test (R7), the anchor-stem test `-[0-9]+$` (R9, P3, R4), the candidate file and deferral
+#   lookups (R1, R2, R8), the gate-site grep (R12, R12b) and the non-candidate deferral lookup (R13):
+#   R9  CM-ZQ2 and CM-ZQ2-PROPAGATION are named; CM-ZQ2 ends in a digit but has no `-<digits>` suffix, so it is no
+#       anchor stem -> UNIMPLEMENTED (kills GLR1, `-[0-9]+$` -> `[0-9]+$`, which dropped it silently)
+#   R10 golden-FALSE of R9: CM-ZQ-2 and CM-ZQ-2-PROPAGATION -> CM-ZQ-2 is an anchor stem, ABSENT
+#   R11 a name glued behind another word (`PRE-CM-ZQP`) is no CM-* name -> ABSENT (the TOKEN and EXPAND start
+#       boundary is "not after [A-Za-z0-9_-]"; `\b` admitted it after a dash)
+#   R12 corpus names CM-ZQM; the only gate site declares XCM-ZQM -> UNIMPLEMENTED (leading site-grep boundary)
+#   R12b corpus names CM-ZQM; the only gate site declares CM-ZQM-LONG -> UNIMPLEMENTED (trailing boundary)
+#   R13 corpus names CM-ZQD (no longer name in the corpus); only a deferral row CM-ZQD-LONG -> UNIMPLEMENTED
+#       (the non-candidate deferral lookup is exact, `grep -qx`)
 # Every expected state also requires the name to have EXACTLY ONE ledger row (a fall-through that prints
 # a second row for the same name is a defect).
 # Usage: tests/gates/test_gate_ledger_wrapped_name.sh   (exit 0 all pass, 1 any fail, 2 setup error)
@@ -136,6 +149,13 @@ run_case R6 'Gates `CM-FOO` and `CM-FOO-PROPAGATION` are named here.\n' CM-FOO-P
 # R7-R8: own mutants of review round 3 (GL-K, GL-J), adopted.
 CASE_SITE_FILE=cm_zq_impl.sh run_case R7 'Gates `CM-ZQ` and `CM-ZQX` are named here.\n' CM-ZQ '' CM-ZQ=IMPLEMENTED CM-ZQX=UNIMPLEMENTED
 CASE_NONGATE=gates/cm_zq.sh run_case R8 "$ZQ" CM-ZQ '' CM-ZQ=UNIMPLEMENTED CM-ZQ-LONG=UNIMPLEMENTED
+# R9-R13: review round 4, the token-shape class (see the header).
+run_case R9 'Gates `CM-ZQ2` and `CM-ZQ2-PROPAGATION` are named here.\n' '' '' CM-ZQ2=UNIMPLEMENTED CM-ZQ2-PROPAGATION=UNIMPLEMENTED
+run_case R10 'Gates `CM-ZQ-2` and `CM-ZQ-2-PROPAGATION` are named here.\n' '' '' CM-ZQ-2=ABSENT CM-ZQ-2-PROPAGATION=UNIMPLEMENTED
+run_case R11 'Prose `PRE-CM-ZQP` and `PRE-CM-ZQP-1/2-X` and the gate `CM-ZQR` are written here.\n' '' '' CM-ZQP=ABSENT CM-ZQP-1-X=ABSENT CM-ZQR=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zqm_impl.sh run_case R12 'Gate `CM-ZQM` is named here.\n' XCM-ZQM '' CM-ZQM=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zqm_impl.sh run_case R12b 'Gate `CM-ZQM` is named here.\n' CM-ZQM-LONG '' CM-ZQM=UNIMPLEMENTED
+run_case R13 'Gate `CM-ZQD` is named here.\n' '' CM-ZQD-LONG CM-ZQD=UNIMPLEMENTED
 
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1
