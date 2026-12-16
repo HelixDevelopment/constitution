@@ -1845,7 +1845,7 @@ PY
   mutant drain-no-stop           $C 'if [ "$dp" -gt 1 ] && kill -0 "$dp" 2>/dev/null; then kill -TERM "$dp" 2>/dev/null || true; fi' ':' calibrator "L3b"
   mutant rc-unmapped             $C $'    exit 3\n  fi\n  exit "$rc"' $'    exit "$rc"\n  fi\n  exit "$rc"' calibrator "W1e"
   mutant stage-fail-ignored      $C 'stage_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json" || xit 3' 'stage_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json" || true' calibrator "W1a"
-  mutant stage-no-cleanup        $C 'for f in ${_JEV_STAGED[@]+"${_JEV_STAGED[@]}"}; do rm -f -- "$f"; done' ':' calibrator "W1a"
+  mutant stage-no-cleanup        $C 'for f in ${_JEV_STAGED[@]+"${_JEV_STAGED[@]}"}; do rm -f -- "$f" || echo "jev-calibrate: warning: could not remove the staged copy $f" >&2; done' ':' calibrator "W1a"
   mutant nodecisions-write-unchecked $C 'write_status no-decisions 0 0 0 '"'"'{}'"'"' "" "$(prev_wm)" || xit 3' 'write_status no-decisions 0 0 0 '"'"'{}'"'"' "" "$(prev_wm)" || true' calibrator "W1f"
   mutant dirs-mkdir-rc1          $C 'left as they were (exit 3)" >&2; xit 3; }' 'left as they were (exit 3)" >&2; xit 1; }' calibrator "W1b W1c"
   mutant state-mkdir-rc1         $C 'nothing was labelled or written (exit 3)" >&2; xit 3; }' 'nothing was labelled or written (exit 3)" >&2; xit 1; }' calibrator "W1d" 1
@@ -1893,13 +1893,13 @@ PY
   mutant exit-no-stop-mark       $C ': > "$TMPD/stop" 2>/dev/null' ':' calibrator 'FG1'
   mutant exit-no-worker-wait     $C '[ -n "$(jobs -rp)" ] || break' 'break' calibrator 'FG1'
   mutant exit-reap-first-tick-only $C 'declare -F reap_inflight >/dev/null && reap_inflight;' '[ "$k" -gt 0 ] || reap_inflight;' calibrator 'FG2'
-  mutant mv-no-T                 $C 'mv -fT --' 'mv -f --' calibrator 'MV1'
+  mutant mv-no-T                 $C 'mv -fT --' 'mv -f --' calibrator 'MV1' 3
   mutant stage-dir-unchecked     $C '  _stage_not_dir "$real" || { cat >/dev/null; return 1; }' '  :' calibrator 'MV1'
   mutant prune-word-split        $C $'  cs=( "$dir"/jev-thresholds.[0-9]*.json ); [ -e "${cs[0]}" ] || return 0\n  for (( k = ${#cs[@]} - 1; k >= 0; k-- )); do\n    c="${cs[$k]}"\n' $'  for c in $(ls -1r -- "$dir"/jev-thresholds.[0-9]*.json 2>/dev/null); do\n' calibrator 'P1'
   mutant prune-oldest-first      $C 'for (( k = ${#cs[@]} - 1; k >= 0; k-- )); do' 'for (( k = 0; k < ${#cs[@]}; k++ )); do' calibrator 'P1'
   mutant sched-put-unchecked     $S 'skips_put "$n" || exit 1; printf' 'skips_put "$n"; printf' scheduler 'C7'
   mutant probe-off               $C $'\ncap_reader_probe\n' $'\n:\n' calibrator 'PF1r'
-  mutant probe-no-stop-check     $C 'if kill -0 "$rp" 2>/dev/null; then why="the reader did not stop at the cap"' 'if false; then why="the reader did not stop at the cap"' calibrator 'PF1n PF1u'
+  mutant probe-no-stop-check     $C 'if _pr_alive; then why="the reader did not stop at the cap"' 'if false; then why="the reader did not stop at the cap"' calibrator 'PF1n PF1u'
   mutant probe-no-extra-check    $C $'\n    elif read -r -N 1 -t 0.05 -u "$r" ch 2>/dev/null; then why="the reader kept more than the cap"; fi' '; fi' calibrator 'PF1o'
   # ---- round 6, the S5 flake: the exact run clock and the strict up-front budget bound (S5, S5c, A10)
   mutant r6c-fixed-allows-equal  $C '  if [ $(( TO + 2 * KILL_GRACE )) -ge "$BUDGET_S" ]; then' '  if [ $(( TO + 2 * KILL_GRACE )) -gt "$BUDGET_S" ]; then' calibrator 'S5'
