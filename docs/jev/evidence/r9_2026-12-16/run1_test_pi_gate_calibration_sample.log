@@ -1,0 +1,24 @@
+ok 1 - T1 the shipped gate emits a calibration sample row ()
+ok 2 - T1 question is the question the gate ACTUALLY asked
+ok 3 - T1 answer is the decision model's answer
+ok 4 - T1 confidence is recorded
+ok 5 - T1 endpoint that answered is recorded
+ok 6 - T1 criteria carries the gate question's own keys
+ok 7 - T1 state_text is non-empty (156 chars)
+ok 8 - T2 the row is calibratable by the real selector
+ok 9 - T2 the type derives from the criteria shape: gate
+ok 10 - T3 the real calibrator ran on gate-produced rows (rc 0)
+ok 11 - T3 thresholds were written
+ok 12 - T3 all 30 gate-produced rows were labelled
+ok 13 - T3 the gate's own threshold reader accepts the earned thresholds as calibrated
+ok 14 - T4 no credential value survives into state_text
+ok 15 - T4 no file content survives into state_text
+ok 16 - T4 no URL path survives into state_text
+ok 17 - T4 no file name after a path survives into state_text
+ok 18 - T4 the skeleton names the tool (control needle: the text is not blank)
+ok 19 - T4 the skeleton keeps the allowlisted binary (what calibration needs)
+ok 20 - T5 MUTATION: without criteria the row is not calibratable (the assertion is load-bearing)
+ok 21 - T5 MUTATION: the calibrator refuses (rc 1) the criteria-less rows
+ok 22 - T5 MUTATION: no thresholds from criteria-less rows
+ok 23 - T6 a fallback decision (no model answer) is never sampled for calibration
+# test_pi_gate_calibration_sample.sh: pass=23 fail=0 skip=0

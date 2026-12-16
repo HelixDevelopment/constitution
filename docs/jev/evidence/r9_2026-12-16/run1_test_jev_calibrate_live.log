@@ -1,0 +1,2 @@
+skip - SKIP precondition=alias_config_dir_absent:r9-nonexistent-alias (/home/milosvasic/.claude-prov-r9-nonexistent-alias)
+# test_jev_calibrate_live.sh: pass=0 fail=0 skip=1

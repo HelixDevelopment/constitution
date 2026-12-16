@@ -1,0 +1,12 @@
+== rvA
+FAIL - MT1e a probe-defeating mv (e): refused (rc 2) (expected [2] got [0])
+FAIL - MT1e refused before any labelling call (expected [0] got [3])
+FAIL - MT1e the refusal names mv -T (no [mv -T] in /home/milosvasic/.cache/claude-tmp/tmp.
+== rvB
+FAIL - MT1f a probe-defeating mv (f): refused (rc 2) (expected [2] got [0])
+FAIL - MT1f refused before any labelling call (expected [0] got [3])
+FAIL - MT1f the refusal names mv -T (no [mv -T] in /home/milosvasic/.cache/claude-tmp/tmp.
+== rvC
+FAIL - MT1g a probe-defeating mv (g): refused (rc 2) (expected [2] got [0])
+FAIL - MT1g refused before any labelling call (expected [0] got [3])
+FAIL - MT1g the refusal names mv -T (no [mv -T] in /home/milosvasic/.cache/claude-tmp/tmp.

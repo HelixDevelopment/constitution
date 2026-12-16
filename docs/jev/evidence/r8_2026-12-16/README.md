@@ -54,3 +54,7 @@ First full run, 2 rounds x 13 files at 3347c05f: `runs_first_at_3347c05f.tsv`. A
 Final run, adaptive suite in 3 shards, twice, at 556dc9a0 (`runs_final.tsv`): every row rc 0, fail=0, no SURVIVED line in any `final_run*.log`:
 - adaptive shard1: pass=185 (both rounds); shard2: pass=246; shard3: pass=198.
 The other 10 test files were run twice at 3347c05f only (all rc 0, fail=0; live suite skip=1 with the nonexistent alias); 556dc9a0 changes only the adaptive test file.
+
+## Correction added in round 9 (review round 3, finding 6.6)
+
+The sentence above that each fix "has a RED run against the round-7 scripts (`RED_*`)" pointed at files that do not exist in this directory (no `RED_*` file was committed in round 8). The RED runs were produced in round 9, reproducibly, by `../r9_2026-12-16/red_driver.sh` and are in `../r9_2026-12-16/RED_r8_cases_vs_round7_scripts.log` (round-8 cases against the round-7 scripts, `28a9408c`): N1, N1b, MT1, MT1b-MT1d, N8a, N8b and N6 are RED; N3 and N9 are NOT RED (their assertions pass on the round-7 scripts: N3 pins an observable result of a path whose window cannot be hit, and N9 pins a behaviour that was already right). Round-2 finding N2 has no case of its own. Also: the N9 row says jq "reports the row and continues"; measured with jq 1.8.1, the exit status reflects only the LAST input row, so the `|| true` is exercised only by a bad row LAST (round 9, case N9b); with the bad row in the middle jq exits 0.
