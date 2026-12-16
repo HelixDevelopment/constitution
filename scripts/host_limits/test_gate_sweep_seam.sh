@@ -47,7 +47,7 @@ mkdir -p "$scratch/root/config" "$scratch/root/scripts/gates"
 cp "$ROOT/$paired" "$scratch/root/$paired"
 for st in 1 0 2; do
     printf '#!/usr/bin/env bash\necho "stub gate exit %s"\nexit %s\n' "$st" "$st" > "$scratch/root/$runner"; chmod +x "$scratch/root/$runner"
-    out="$(bash "$ROOT/scripts/verify-all-constitution-rules.sh" --root "$scratch/root" --registry "$scratch/reg.tsv" --only "$ID" --timeout 60 2>&1)"; rc=$?
+    out="$(bash "$ROOT/scripts/verify-all-constitution-rules.sh" --root "$scratch/root" --registry "$scratch/reg.tsv" --only "$ID" --timeout 60 2>&1)"; rc=$?   # host-limit: test-fixture timeout bound for the scratch sweep run
     line="$(printf '%s\n' "$out" | grep "^SWEEP|$ID|" | head -1)"
     case "$st" in
         1) [ "$rc" -eq 1 ] && printf '%s' "$line" | grep -q "^SWEEP|$ID|FAIL|" ;;
