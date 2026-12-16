@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-16 |
 | Status | active |
 | Roadmap item | CON-2001 |
@@ -39,11 +39,30 @@ reader with one that returns nothing or less and asserts refusal) or `out` with 
 | Finding | Status | Evidence |
 | --- | --- | --- |
 | F1, table list silently empty | closed | `f1_repro_uncommitted_id.txt`: with the emulated old library the previous tool issues CON-002, which exists; the new tool is BLIND |
-| F2, dangling symbolic reservation ref | closed | previous tool: `next` answers CON-002 rc 0; new tool: BLIND naming the ref; `reserve` writes with `--no-deref` |
-| F3, dead code in r13 tests | closed for the sites in `test_id_allocator.py` | see the diff |
+| F2, dangling symbolic reservation ref | closed (files ref format; reftable limit below) | `f2_repro_dangling_symref.txt`: previous tool `next` answers CON-002 rc 0; new tool: BLIND naming the ref; `reserve` writes with `--no-deref` |
+| F3, dead code in r13 tests | closed | the three reported sites in `test_id_allocator.py` |
 | F4, guide names the wrong pragma, no sqlite floor | closed | guide |
 
 Evidence directory (host): `/mnt/DATA7TB/claude-tmp/reviews/ida_v2_r1/`.
+
+## Mutation testing
+
+319 paired mutants in `tests/id_allocator_mutants.py`, each run with only the tests it names,
+fail-fast, by a scratch driver (sqlite 3.46.1). The repository runner
+`test_id_allocator_mutation.sh` was NOT run to completion (its baseline alone exceeded 30 minutes).
+
+- 35 new or ported mutants: 33 killed at first; 2 survivors, killed after two added tests
+  (`mutants_v2.txt`).
+- 284 other mutants: 281 killed at first; 3 survivors (`mutants_rest.txt`), then:
+  - `R4-presence-unexaminable-is-absent`: the listing cross-check masked the first reader. The test
+    now also calls the first reader alone; killed.
+  - `R11-stored-null-rows-keyed-by-rowid`: the stored-NULL proof read the column twice and the second
+    read masked the first. The redundant read is removed; killed on 3.46.1 and 3.53.1.
+  - `X8-first-null-column-only`: its tests are skipped on 3.46.1 (they need sqlite 3.48); killed on
+    3.53.1.
+- After the removal of the redundant read, only the mutants of the stored-NULL proof that name it
+  were re-run (`R11-stored-null-rows-keyed-by-rowid`, `R12-rows-not-read-again`,
+  `R12-rows-changed-ignored`), all killed. The whole set was not re-run after that change.
 
 ## Behaviour changes
 

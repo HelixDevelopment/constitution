@@ -1074,8 +1074,7 @@ _SUPER_GUARD = "    if journal is None or len(journal) < 16 or journal[0] == 0 o
 _SUPER_LENGTH = "    if n == 0 or n > len(journal) - 16:\n"
 _SUPER_SUM = "    if (ck - signed) & 0xFFFFFFFF and (ck - unsigned) & 0xFFFFFFFF:\n"
 _SENTINEL = "        con.execute(f\"UPDATE main.{shadow} SET {t} = '00' WHERE {t} IS NULL\")\n"
-_REREAD = ('        still = any(r[0] is None for r in con.execute(f"SELECT {_qname(col)} '
-           'FROM main.{_qname(name)}"))\n')
+_REREAD = "        still = any(r[k] is None for r in again)\n"
 
 _PORTED_R11 = [
     ("R6-memavailable-ignored-PORTED11", "    return int(m.group(1)) * 1024 // MEMORY_DIVISOR\n",
@@ -1363,8 +1362,10 @@ _PORTED_V2 = {
         '    con.text_factory = str\n    rows = con.execute(f"SELECT {sel} FROM main.items").fetchall()\n    con.text_factory = bytes\n    return rows\n'),
     'R10-snapshot-no-retry': ('    for _ in range(SNAPSHOT_TRIES):\n        first = ',
         '    for _ in range(1):\n        first = '),
-    'R12-rows-not-read-again': ('        again = _virtual_scan(con, _qname(name), cols)\n',
-        '        again = rows\n'),
+    # one read since the structural replacement: the mutant answers the rows read BEFORE the proof
+    # (with its sentinel), so a row the proof changed is never seen
+    'R12-rows-not-read-again': ('        again = _virtual_scan(con, _qname(name), cols)   # one read: judged, then compared whole (below)\n',
+        '        again = [tuple(r[:k]) + (b"00" if r[k] is None else r[k],) + tuple(r[k + 1:]) for r in rows]\n'),
     'R13-catalogue-any-schema': (' if r[0] in (b"main", "main")]',
         ']'),
     'R13-catalogue-unsorted': ('listed = sorted(_table_list(con))',
@@ -1404,7 +1405,7 @@ _V2 = [
     ('V2-part-size-unchecked',
      'if size == len(data):',
      'if True:',
-     ['test_vis_database_part_reader_short']),
+     ['test_vis_database_part_reader_short', 'test_vis_database_wal_reader_short']),
     ('V2-refs-not-compared',
      '        if got == want:\n',
      '        if True:\n',
@@ -1440,7 +1441,7 @@ _V2 = [
     ('V2-batch-count-type-unchecked',
      'if seen >= len(shas) or sha != shas[seen] or typ != want:',
      'if False:',
-     ['test_vis_cat_file_batch_yields_nothing', 'test_vis_cat_file_batch_wrong_bytes']),
+     ['test_vis_cat_file_batch_another_object']),
     ('V2-tar-tail-unscanned',
      '        if _tar_header_ok(data, p):\n            raise _Partial(b"", f"tar: a member header',
      '        if False:\n            raise _Partial(b"", f"tar: a member header',

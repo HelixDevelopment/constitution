@@ -912,6 +912,14 @@ class Round4Test(unittest.TestCase):
         finally:
             os.chmod(docs, 0o755)
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        # each reader refuses on its own: the listing cross-check of db_present must not be the only one
+        mod = self._module()
+        os.chmod(docs, 0)
+        try:
+            with self.assertRaisesRegex(mod.Blind, "cannot be examined"):
+                mod._stat_present(self.fx.db, "db")
+        finally:
+            os.chmod(docs, 0o755)
 
     def test_r4_dangling_symlink_db_is_blind(self):
         wt = self.add_sibling("wt2", "v2")
@@ -4601,7 +4609,7 @@ class Round13Test(unittest.TestCase):
         self.addCleanup(con.close)
         con.execute("CREATE TABLE a (v TEXT)")
         con.text_factory = bytes
-        self.assertEqual([n for n, t in mod._table_list(con)], [b"a", b"sqlite_schema"][:1] + [b"sqlite_schema"])
+        self.assertEqual([n for n, t in mod._table_list(con)], [b"a", b"sqlite_schema"])
         proxy = _ConProxy(con, extra=[(b"zz_main", b"table")])
         self.assertIn(b"zz_main", [n for n, t in mod._table_list(proxy)], "control: main rows are kept")
 
@@ -5174,6 +5182,44 @@ class VisibilityTest(unittest.TestCase):
         mod.cat_file_batch = short
         self.assertRefuses(mod, "hash")
 
+    def test_vis_cat_file_batch_another_object(self):
+        """A batch reader that answers with another object, another type or one object too many: each
+        object's bytes hash to their own name, so only the order, type and count checks see it."""
+        mod = self._module()
+        one = self.g("rev-parse", "HEAD")
+        tree = self.g("rev-parse", "HEAD^{tree}")
+        real = mod.cat_file_batch
+        read = lambda: list(mod.read_objects(self.fx.repo, [one], "commit"))   # noqa: E731
+        self.assertEqual([sha for sha, _, _ in read()], [one], "control")
+        for label, fake in (("another object", lambda top, shas, big=None: real(top, [tree], big)),
+                            ("one too many", lambda top, shas, big=None: real(top, shas + shas, big))):
+            with self.subTest(label):
+                mod.cat_file_batch = fake
+                with self.assertRaises(mod.Blind):
+                    read()
+
+    def test_vis_database_wal_reader_short(self):
+        """A -wal read short keeps its header only: sqlite opens the copy without an error and the rows
+        of the log are gone, so only the size check can see it."""
+        con = sqlite3.connect(self.fx.db)
+        self.addCleanup(con.close)
+        self.assertEqual(con.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
+        con.execute("PRAGMA wal_autocheckpoint=0")
+        con.execute("CREATE TABLE notes (v TEXT)")
+        con.execute("INSERT INTO notes VALUES ('CON-040')")
+        con.commit()
+        self.assertGreater(os.path.getsize(self.fx.db + "-wal"), 32)
+        rc, out, err = self.main(self._module(), "check", "CON-040")
+        self.assertEqual(rc, 1, out + err)
+        mod = self._module()
+        real = mod._read_bytes
+
+        def short(p, label):
+            data = real(p, label)
+            return data[:32] if data is not None and p.endswith("-wal") else data
+        mod._read_bytes = short
+        self.assertRefuses(mod, "-wal", ("check", "CON-040"))
+
     def test_vis_database_directory_is_a_symbolic_link_at_a_tip(self):
         self.g("checkout", "-q", "-b", "linked")
         repo = self.fx.repo
@@ -5322,7 +5368,8 @@ READ_SITES: dict = {
     "check_platform": ("tested", ["test_vis_platform_floors"]),
     "_listed": ("tested", ["test_vis_dangling_wal_link", "test_vis_working_copy_reported_absent"]),
     "_read_part": ("tested", ["test_vis_database_part_reader_short"]),
-    "_read_bytes": ("tested", ["test_vis_database_part_reader_nothing", "test_vis_database_part_reader_short"]),
+    "_read_bytes": ("tested", ["test_vis_database_part_reader_nothing", "test_vis_database_part_reader_short",
+                                "test_vis_database_wal_reader_short"]),
     "snapshot": ("out", "open() for writing only: the parts read are written into the private snapshot"),
     "_make_inert": ("out", "writes settings; each is read back at its use (_is_inert, _views_off), else fail closed"),
     "_table_list": ("tested", ["test_vis_catalogue_table_list_empty", "test_vis_catalogue_table_list_partial",

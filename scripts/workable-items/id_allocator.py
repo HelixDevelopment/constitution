@@ -717,9 +717,8 @@ def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5
                     "database): its NULL text is not proven stored")
         t = _qname(target)
         con.execute(f"UPDATE main.{shadow} SET {t} = '00' WHERE {t} IS NULL")
-        still = any(r[0] is None for r in con.execute(f"SELECT {_qname(col)} FROM main.{_qname(name)}"))
-        again = _virtual_scan(con, _qname(name), cols)
-        still = still or any(r[k] is None for r in again)
+        again = _virtual_scan(con, _qname(name), cols)   # one read: judged, then compared whole (below)
+        still = any(r[k] is None for r in again)
     except sqlite3.Error:   # names are UTF-8 here: the scan of the same columns decoded them
         return reason
     finally:
