@@ -47,7 +47,7 @@ def zipped(body, member="m.txt"):
     return b.getvalue()
 
 
-def database(*values):
+def database(*values, sql=()):
     p = os.path.join(W, "mk.db")
     if os.path.exists(p):
         os.remove(p)
@@ -55,6 +55,8 @@ def database(*values):
     c.execute("create table t(v)")
     for v in values:
         c.execute("insert into t values(?)", (v,))
+    for stmt in sql:
+        c.execute(stmt)
     c.commit()
     c.close()
     with open(p, "rb") as f:
@@ -98,7 +100,18 @@ def T(s):
     return s.encode()
 
 
+def wrap(b, width=6):
+    return b"\n".join(b[i:i + width] for i in range(0, len(b), width))
+
+
+def cellpin(v, path="a.db"):
+    return ("cells", path, sha(T(v)) + ":1")
+
+
 LINE = "owner " + N + " recorded"
+LINEPIN = [("lines", "a.txt", sha(T(LINE)) + ":1")]
+BASE = "x\n" + LINE + "\ny\n"
+VIEW = "create view v as select '%s' as c"
 # name -> (files {path: bytes or ("link", target)}, exclusion rows or None, expected exit)
 CASES = {
     "clean": ({"a.txt": T("/home/USER/x fixtur acct\n")}, None, 0),
@@ -150,14 +163,55 @@ CASES = {
     "cell_pin_new_cell": ({"a.db": database(HOME, LINE)}, [("cells", "a.db", sha(T(HOME)) + ":1")], 1),
     "cell_pin_residue": ({"a.db": database(HOME) + T(LINE)}, [("cells", "a.db", sha(T(HOME)) + ":1")], 1),
     "cell_pin_stale": ({"a.db": database("ok")}, [("cells", "a.db", sha(T(HOME)) + ":1")], 1),
-    "owed": ({"bin/x": T(HOME)}, [("owed", "bin/x", "-")], 0),
-    "owed_not_other": ({"bin/x": T(HOME), "y": T(HOME)}, [("owed", "bin/x", "-")], 1),
+    "owed": ({"bin/x": T(HOME)}, [("owed", "bin/x", sha(T(HOME)))], 0),
+    "owed_not_other": ({"bin/x": T(HOME), "y": T(HOME)}, [("owed", "bin/x", sha(T(HOME)))], 1),
+    "owed_changed": ({"bin/x": T(HOME + "\n" + HOME + "/o")}, [("owed", "bin/x", sha(T(HOME)))], 1),
+    "owed_stale": ({"bin/x": T("clean")}, [("owed", "bin/x", sha(T(HOME)))], 1),
+    "owed_unpinned": ({"bin/x": T(HOME)}, [("owed", "bin/x", "-")], 2),
+    "file_bad_pin": ({"e.log": T(HOME)}, [("file", "e.log", "-")], 2),
+    "lines_bad_pin": ({"a.txt": T(BASE)}, [("lines", "a.txt", "-")], 2),
+    # F1: a lines-excluded file holds its pinned lines and nothing more, in every view
+    "line_new_wrapped": ({"a.txt": T(BASE + "/home/%s\n%s/y\n" % (N[:4], N[4:]))}, LINEPIN, 1),
+    "line_new_b64_wrapped": ({"a.txt": T(BASE) + wrap(base64.b64encode(T("zz" + HOME)))}, LINEPIN, 1),
+    "line_new_escaped": ({"a.txt": T(BASE + "fixture&#97;cct\n")}, LINEPIN, 1),
+    "line_pin_two_rows": ({"a.txt": T(LINE + "\n" + LINE + "\n")}, LINEPIN * 2, 0),
+    "line_pin_fewer": ({"a.txt": T(LINE + "\n")}, LINEPIN * 2, 1),
+    # F2: one cells row explains one cell occurrence
+    "cell_duplicate": ({"a.db": database(HOME, HOME, HOME)}, [cellpin(HOME)], 1),
+    "cell_two_rows": ({"a.db": database(HOME, HOME)}, [cellpin(HOME)] * 2, 0),
+    "cell_fewer": ({"a.db": database(HOME)}, [cellpin(HOME)] * 2, 1),
+    # F3: everything in the database that is not a table cell
+    "schema_hex": ({"a.db": database(HOME, sql=[VIEW % T(HOME).hex()])}, [cellpin(HOME)], 1),
+    "schema_truncated": ({"a.db": database(HOME, sql=[VIEW % ("/home/%s/z" % N[:6])])}, [cellpin(HOME)], 1),
+    "schema_raw": ({"a.db": database(HOME, sql=[VIEW % HOME])}, [cellpin(HOME)], 1),
+    "column_name": ({"a.db": database(HOME, sql=['create table u("%s")' % N])}, [cellpin(HOME)], 1),
+    "cell_gzip_excluded": ({"a.db": database(HOME, gzip.compress(T(HOME)))}, [cellpin(HOME)], 1),
+    "cell_gzip_plain": ({"a.db": database(gzip.compress(T(HOME * 40)))}, None, 1),
+    # any view that cannot be computed is BLIND
+    "pdf_bad_flate": ({"a.pdf": pdf("nothing here") + b"9 0 obj\n<< /Filter /FlateDecode >>\nstream\n\x78\x9cjunkjunkjunk\nendstream\n"}, None, 2),
+    "png_bad_ztxt": ({"a.png": b"\x89PNG\r\n\x1a\n" + (7).to_bytes(4, "big") + b"zTXtc\0\0\x78\x9cZZ" + b"\0\0\0\0"}, None, 2),
+    "png_garbage_ztxt": ({"a.png": b"\x89PNG\r\n\x1a\n" + (11).to_bytes(4, "big") + b"zTXtc\0\0garbage!" + b"\0\0\0\0"}, None, 2),
+    # F10
+    "octal": ({"a.txt": T("\\146ixtureacct")}, None, 1),
+    "soft_hyphen": ({"a.txt": T("fixture\u00adacct")}, None, 1),
+    "zero_width": ({"a.txt": T("fixture\u200bacct")}, None, 1),
+    "shy_entity": ({"a.txt": T("fixture&shy;acct")}, None, 1),
+    "wbr": ({"a.html": T("fixture<wbr>acct")}, None, 1),
+    "docx_runs": ({"a.docx": zipped("<w:r><w:t>fixtu</w:t></w:r><w:r><w:t>reacct</w:t></w:r>")}, None, 1),
+    "utf16_hex": ({"a.txt": HOME.encode("utf-16-le").hex().encode()}, None, 1),
+    "utf16be_hex_upper": ({"a.txt": HOME.encode("utf-16-be").hex().upper().encode()}, None, 1),
+    "dash_split": ({"a.txt": T("by fixtur-\n  eacct")}, None, 1),
+    "zlib_container": ({"a.bin": zlib.compress(T(HOME * 20))}, None, 1),
+    "lzma_alone": ({"a.lzma": lzma.compress(T(HOME), format=lzma.FORMAT_ALONE)}, None, 1),
+    "x_caret_text": ({"a.txt": T("x^2 + y")}, None, 0),
     "bad_row": ({"a.txt": T("ok")}, [("glob", "*", "-")], 2),
     "empty_tree": ({}, None, 2),
     "excl_not_utf8": ({"a.txt": T("ok")}, b"\xff\xfe\n", 2),
 }
 # gate-level cases: what is scanned is the index, never the worktree
-EXTRA = ("index_not_worktree", "worktree_only", "rev_head", "generic_name", "no_git")
+EXTRA = ("index_not_worktree", "worktree_only", "rev_head", "generic_name", "no_git",
+         "excl_worktree_ignored", "excl_from_index", "excl_from_rev")
+EXCL_PATH = "docs/security/local_path_mask_exclusions.tsv"
 
 
 def build(name, files):
@@ -179,7 +233,7 @@ def build(name, files):
 
 
 def run(gate, root, excl, env=ENV, more=()):
-    cmd = ["bash", gate, "--root", root, "--exclusions", excl, *more]
+    cmd = ["bash", gate, "--root", root, *(["--exclusions", excl] if excl else []), *more]
     r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=600)
     return r.returncode, r.stdout + r.stderr
 
@@ -212,6 +266,20 @@ def one(gate, name):
         d = build(name, {"a.txt": T("ok")})
         open(os.path.join(d, "a.txt"), "w").write(HOME)
         want = 0
+    elif name.startswith("excl_"):
+        pin = "file\ta.txt\t%s\treason\tITEM-1\n" % sha(T(HOME))
+        in_tree = "" if name == "excl_worktree_ignored" else pin
+        excl = None
+        if name == "excl_from_rev":
+            d = build(name, {"a.txt": T(HOME), EXCL_PATH: b""})
+            git(d, "commit", "-qm", "x", "--allow-empty")
+            open(os.path.join(d, EXCL_PATH), "w").write(pin)
+            git(d, "add", EXCL_PATH)
+            more, want = ("--rev", "HEAD"), 1
+        else:
+            d = build(name, {"a.txt": T(HOME), EXCL_PATH: T(in_tree)})
+            open(os.path.join(d, EXCL_PATH), "w").write("" if in_tree else pin)
+            want = 0 if in_tree else 1
     elif name == "generic_name":
         d = build(name, {"a.txt": T("ok")})
         env, want = dict(ENV, HELIX_LOCAL_USER="root"), 2
@@ -259,17 +327,35 @@ MUTANTS = [
     ("corrupt_passes", S, 'raise Blind("corrupt or unreadable compressed stream (%s)" % type(exc).__name__)',
      'return b""', ["corrupt_gzip"]),
     ("7z_passes", S, 'raise Blind("a 7z, lz4 or rar file cannot be opened")', 'pass', ["seven_zip"]),
-    ("file_pin_any", S, 'if sha256(data) in {p for _, p in rows} else ("hit", found)', 'if True else 0',
-     ["file_pin_changed"]),
+    ("file_pin_any", S, 'if sha256(data) in {p for _, p in rows}:', 'if True:', ["file_pin_changed", "owed_changed"]),
     ("no_stale_missing", S, 'res["stale"] += [p for p in rows if p not in seen]', 'pass', ["pin_missing_file"]),
     ("no_stale_clean", S, 'res["stale"].append(path)\n            continue', 'pass\n            continue',
-     ["file_pin_stale", "line_pin_stale", "cell_pin_stale"]),
-    ("no_stale_partial", S, 'return "stale", found', 'return "excluded", found', ["line_pin_one_of_two_gone"]),
-    ("line_count", S, 'bad = [p for p in have if have[p] > pins[p]]', 'bad = []', ["line_pin_extra_view"]),
-    ("views_unexplained", S, 'if bad or unexplained:', 'if bad:', ["cell_pin_residue"]),
-    ("new_cell", S, 'bad = [p for p in have if p not in pins]', 'bad = []; allowed_total = 99', ["cell_pin_new_cell"]),
-    ("owed_all", S, 'return "hit", found\n    kind', 'return "owed", found\n    kind', ["owed_not_other"]),
-    ("kind_open", S, 'cols[0] not in KINDS or ', '', ["bad_row"]),
+     ["file_pin_stale", "line_pin_stale", "cell_pin_stale", "owed_stale"]),
+    ("no_stale_partial", S, 'return "stale", found', 'return "excluded", found',
+     ["line_pin_one_of_two_gone", "line_pin_fewer", "cell_fewer"]),
+    ("count_excess", S, 'bad = [p for p in have if have[p] > pins[p]]', 'bad = [p for p in have if p not in pins]',
+     ["cell_duplicate"]),
+    ("line_views", S, 'unexplained = [v for v, n in found.items() if n > expected[v]]', 'unexplained = []',
+     ["line_new_wrapped", "line_new_b64_wrapped"]),
+    ("cell_residue", S, 'unexplained = [v for v, n in text_views(data, name) if n > max(expected[v], compacted[v])]',
+     'unexplained = []', ["cell_pin_residue"]),
+    ("no_bad", S, 'if bad or unexplained:', 'if unexplained:', ["cell_pin_new_cell", "schema_hex"]),
+    ("no_pin_form", S, 'if not re.fullmatch(PINS[kind], pin):', 'if False:', ["owed_unpinned", "file_bad_pin"]),
+    ("no_schema", S, 'units.append(("sqlite_master", col, val))', 'pass', ["schema_hex", "column_name"]),
+    ("no_sqlite_view", S, 'yield "sqlite-" + view, n', 'pass', ["cell_gzip_plain"]),
+    ("owed_all", S, 'return "hit", found\n    pins', 'return "owed", found\n    pins', ["owed_not_other", "owed_changed"]),
+    ("tree_excl", S, 'if p == DEFAULT_EXCLUSIONS))', 'if False))', ["excl_from_index"]),
+    ("pdf_partial", S, 'out = unzlib(data[m.end():], "PDF Flate stream")', 'out = b""', ["pdf_bad_flate"]),
+    ("partial_stream", S, 'raise Blind("unreadable %s" % what)', 'return b""', ["png_garbage_ztxt"]),
+    ("truncated_stream", S, 'if len(out) > MAX_BYTES or not d.eof:', 'if len(out) > MAX_BYTES:', ["png_bad_ztxt"]),
+    ("octal", S, 'new = OESC.sub(', 'new = (lambda *a: a[1])(', ["octal"]),
+    ("invisible", S, 'text = INVIS_STR.sub("", html.unescape(new.decode("latin-1")))',
+     'text = html.unescape(new.decode("latin-1"))', ["shy_entity"]),
+    ("markup", S, 'yield "markup", extra', 'pass', ["wbr", "docx_runs"]),
+    ("dash_join", S, 'for mark in (rb"\\\\?", rb"-?")', 'for mark in (rb"\\\\?",)', ["dash_split"]),
+    ("hex_wide", S, 'sum(low.count(h) for h in name.hex)', 'low.count(name.hex[0])', ["utf16_hex", "utf16be_hex_upper"]),
+    ("zlib_open", S, 'yield "zlib-" + view, n\n    elif head.startswith(b"\\x78\\x5e")', 'pass\n    elif head.startswith(b"\\x78\\x5e")', ["zlib_container"]),
+    ("lzma_alone", S, 'yield "lzma-" + view, n', 'pass', ["lzma_alone"]),
     ("empty_passes", S, 'raise Blind("no tracked file was listed")', 'pass', ["empty_tree"]),
     ("generic_ok", S, 'or name.lower() in GENERIC', '', ["generic_name"]),
     ("no_redact", S, 'return self.pieces.sub("<U>", s)', 'return s', ["path_name"]),

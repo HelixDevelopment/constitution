@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T18:04:36Z |
+| Last modified | 2026-12-16T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -181,6 +181,19 @@ distinguish from a lying guard (§11.4.273, §11.4.201).
 
 It never edits the repository tree, never runs a git write command, and never
 touches another item's rows.
+
+### What is removed from the written records
+
+Evidence files and store rows are tracked, so the recorder strips local paths and the account name
+from them (CON-584). The repository root (also its resolved form) is removed, a bare root becomes
+`.`, the home directory becomes `~`, and the account name becomes `USER`. This is applied to the
+whole of `red.txt` and `green.txt` (target identity, command, pre-fix origin, derivation, runtime
+probe, guard invocation, control guard invocation, control target identity, probe, guard and control
+output, artifact identity, iteration records) and to the `target_identity` of both store rows. The
+recorded `output_sha256` is the hash of the raw output, before this rewrite.
+
+`record_custody_pairs_path_scrub_test.sh` drives the real recorder against a fixture repository in
+runtime and artifact class with a fake account name and checks the files and the store.
 
 ### Declared items (this repository's DATA)
 

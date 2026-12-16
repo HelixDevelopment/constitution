@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 1
-**Last modified:** 2026-12-16T16:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-16T18:00:00Z
 
 ## Class
 
@@ -16,26 +16,194 @@ instead of patched.
 | Worktree scanned instead of what is committed | the git index, or `--rev` |
 | Exclusions by glob, a changed excluded file unnoticed | exact paths, pinned by hash; a stale row fails |
 | Compressed PDF streams skipped | every stream is tried as Flate |
-| The gate exceeded the 900-second sweep budget | 32 to 45 seconds measured |
+| The gate exceeded the 900-second sweep budget | 32 to 75 seconds measured |
 | Item ids minted without the allocator | none minted; the unmerged rows were dropped |
+
+## Review round 1 of this replacement
+
+Verdict `NO-GO`, findings F1 to F14. What changed:
+
+| Findings | Change |
+| --- | --- |
+| F1 to F3 | a row exempts exactly what it pins, per view and per occurrence; duplicate cells and schema objects count; every row kind needs a content pin; an uncomputable view is BLIND |
+| F4 | `docs/workable_items.db.bak-con678` has the bytes of `main` again |
+| F5, F14 | the unfiled requirements are kept below; stale ids removed |
+| F6 | tracker cells have `main`'s values; three evidence paths corrected through the engine |
+| F7, F8 | every field the custody recorder writes is scrubbed; a test that fails on the old recorder |
+| F9 | the exclusions file is read from the scanned tree |
+| F10 to F13 | views added and the rest declared as limits; three files masked; citation corrected; trailer |
 
 ## Measured 2026-12-16
 
 - `main` at `a420d8c7`: 551 files with a hit of 14687 scanned.
-- After merge and masking: 0 files with a hit of 14705 scanned, 229 excluded files, 1 owed, 0 stale
-  rows.
-- `cm_status_custody_sweep.sh`: `FAIL` on `main` and on this branch with the same finding lines. A
-  first masking pass had edited 16 custody evidence files and unbound 6 of their digests; all 16 were
-  restored to the bytes of `main` and excluded by hash.
+- This branch: 0 files with a hit of 14706 scanned, 234 excluded files, 1 owed, 0 stale rows.
+- Paired test: 95 cases, 52 mutants, none surviving.
+- `run_full_suite.sh` refuses to run on `main` and on this branch: its manifest check reports the
+  same 36 problems on both. It was not used.
+- `cm_status_custody_sweep.sh`: `FAIL` on `main` and on this branch with the same finding lines.
 - `progressive/evidence/PREFLIGHT_MANIFEST.json`: 837 of 2329 entries already differ from the files
   on `main`; masking adds one (`progressive/rules/11.4.251.md`). Not regenerated here.
-- Paired test: 58 cases, 38 mutants, none surviving.
 
-No independent review of this replacement has been made. This document states no GO.
+This document states no GO.
 
 ## Open
 
 - [Owed items](../security/local_path_mask_exclusions.md#4-owed).
 - `record_custody_pairs_evidence_class_test.sh` reports 30 passed, 18 failed both with and without
   the change to `record_custody_pairs.sh` (first failure: a `verdicts` column missing from its
-  fixture store). The repo-relative identity is therefore not covered by that test.
+  fixture store). `record_custody_pairs_path_scrub_test.sh` covers the path removal instead.
+
+## Owed, unfiled requirements
+
+Seven requirements were recorded on the unmerged vehicle as tracker rows minted without the id
+allocator. The rows are not on `main` and their numbers are not reserved. Their text is kept
+here, verbatim except that the numbers are replaced by the letters below and the account name
+is masked. None of them is filed: each needs an id from the allocator before work starts. Item H
+was spotted later and never had a row.
+
+### Owed item A: Rebuild the tracked workable-items Go binary with -trimpath so it carries no build-host home path
+
+Type Task; severity Low; not filed.
+
+~~~text
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-09T11:03:01Z
+**Reported-By:** Claude (fix round 2, vehicle/mask-local-paths)
+
+**What (the report, verbatim):**
+Parent: CON-584. The tracked engine binary embeds the build host's home path in its debug/source-path strings. Rebuild it reproducibly with -trimpath and remove its exclusion row.
+
+**Affected scope / file-scope manifest:**
+scripts/workable-items/bin/workable-items (tracked binary); its build recipe
+
+**Reproduction / context:**
+scripts/security/local_user_path_scan.py scan over the binary reports 33 exact-form hits: Go embeds absolute source paths of the build host (the build host's home directory) unless built with -trimpath. Excluded from the CON-584 masking pass in docs/security/local_path_mask_exclusions.tsv because a binary cannot be text-masked.
+
+**Acceptance criteria:**
+the binary is rebuilt with go build -trimpath through the repository's build recipe, the recipe itself carries -trimpath, the binary's behaviour tests pass, the exclusion row for it is removed, and scripts/gates/cm_no_local_user_paths.sh reports no hit for it.
+~~~
+
+### Owed item B: Decide how to remove local home paths kept in hash-recorded evidence files, custody verdicts and a frozen test fixture
+
+Type Task; severity Low; not filed.
+
+~~~text
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-09T11:03:03Z
+**Reported-By:** Claude (fix round 2, vehicle/mask-local-paths)
+
+**What (the report, verbatim):**
+Parent: CON-584. Evidence files whose hash is recorded, custody verdict rows and one frozen fixture still hold the local home path. They were declared as exclusions, not masked, to keep recorded hashes valid. An owner decision is needed on re-recording or accepting them.
+
+**Affected scope / file-scope manifest:**
+the hash-recorded docs/qa evidence files, docs/custody.db verdicts.target_identity, scripts/fastcycle/tests/fixtures/core_ondemand/baseline_lines_sorted.txt; all listed in docs/security/local_path_mask_exclusions.tsv
+
+**Reproduction / context:**
+scripts/gates/cm_no_local_user_paths.sh reports these files under excluded_files_with_hits. Their sha256 is recorded elsewhere in the repository (SHA256SUMS, review records, custody evidence_sha256), the custody rows are machine-written verdicts (section 11.4.115(F)), and the fixture is a frozen capture compared by multiset hash, so masking them would break the recorded integrity; the CON-584 pass left them untouched and declared them.
+
+**Acceptance criteria:**
+an operator decision (section 11.4.66) is recorded: either accept the exposure, or re-record each evidence set (new capture or a re-hashed masked copy with the old hash and the reason recorded) and re-capture the fixture; every resolved row is removed from the exclusions file and the gate stays PASS.
+~~~
+
+### Owed item C: Decide whether the cells of workable_items.db that round 2 of CON-584 rewrote with plain SQL stay masked or are restored through the engine
+
+Type Task; severity Medium; not filed.
+
+~~~text
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-09T13:15:15Z
+**Reported-By:** Claude (fix round 3, vehicle/mask-local-paths)
+
+**What (the report, verbatim):**
+Parent: CON-584. Round 2 masked the local account name in docs/workable_items.db and in docs/workable_items.db.bak-con678 with plain SQL (the scanner's mask-db), outside the workable-items engine. Round 3 restored the three broken closure evidence paths (CON-078, CON-104, CON-128) through the engine's correct-history-evidence and made mask-db refuse a workable-items database. The other cells that round 2 rewrote with plain SQL remain rewritten and need an owner decision: keep them masked, or restore them through the engine (and re-mask through an engine path, if one is added).
+
+**Affected scope / file-scope manifest:**
+docs/workable_items.db (items.body_md of the three closures CON-078, CON-104, CON-128 and of 44 other items; item_history rows 1275 and 1277; operator_block_details rows 4 and 5; items.reproduction_env rowid 2592) and docs/workable_items.db.bak-con678
+
+**Reproduction / context:**
+Round-2 record: docs/security/local_path_mask_exclusions.md section 5. The item_history table is append-only and only the engine writes it; round 2 wrote it with plain SQL. Verified in round 3: workable-items validate reports OK after correct-history-evidence; the remaining rewritten cells are listed in the scope above.
+
+**Acceptance criteria:**
+A recorded operator decision (keep masked, or restore through the engine); if restore: the cells are restored by an engine command that appends audit rows, workable-items validate and diff report OK, and the gate cm_no_local_user_paths.sh still reports PASS.
+~~~
+
+### Owed item D: docs/scripts/README.md area-count table disagrees with the guide rows of its own sections in 7 of 22 areas
+
+Type Bug; severity Medium; not filed.
+
+~~~text
+Spotted during CON-584 round 3 (section 11.4.302). The 'Area | Guides' count table at the top of docs/scripts/README.md disagrees with the guide rows of its own sections in 7 of 22 areas. Measured 2026-12-09 on the committed tip d6217b77 by counting '| [' table rows and '- [' bullet links under each '## ' area heading (its '### ' subsections included), up to the generated complete-index block; control: Release and versioning stated 8, counted 8. Stated vs counted: Gates and pre-build checks 11 vs 30 (33 after CON-584 round 3 adds three); CodeGraph sanctioned entry points and MCP 12 vs 13; Documentation sync, exports and badges 14 vs 16; Multi-track binding, labels and guard hooks 7 vs 8; Token-efficiency and host-safety libraries 12 vs 9; Installation, update and setup 10 vs 7; Dependency-manifest verification 6 vs 5. No gate checks this table. (A first count, without bullets and without subsections, reported 10 of 21 and was wrong; this text replaces it.)
+
+**Affected scope / file-scope manifest:**
+docs/scripts/README.md (the Area | Guides table and the curated sections it counts)
+
+**Reproduction / context:**
+Count the '| [' rows and '- [' bullet links under each '## ' area heading of docs/scripts/README.md (its '### ' subsections included, up to the generated complete-index block) and compare with the Area | Guides table. Control: Release and versioning 8 = 8.
+
+**Acceptance criteria:**
+Every area count equals its section's rows, or the table is generated from the rows; a check fails when they disagree.
+
+**Intake note:** filed by Claude (fix round 3, vehicle/mask-local-paths) with report_item.sh --kind bug --severity Low; its intake-match path (owed item E) stored severity Medium and an empty Created-By and dropped the two sections above. The two sections were restored with workable-items update. Severity and Created-By are left as stored: workable-items update --severity and --created-by leave the body's matching lines stale, and workable-items diff then reports the item (CON-583).
+~~~
+
+### Owed item E: report_item.sh drops severity, reporter, repro and acceptance of every Bug minted through intake-match, and logs the requested severity as if stored
+
+Type Bug; severity Medium; not filed.
+
+~~~text
+Spotted during CON-584 round 3 (section 11.4.302). scripts/reporting/report_item.sh mints every Bug (--kind bug, or --kind issue --type Bug) through `workable-items intake-match --apply`, and the report JSON it hands to intake-match carries only title, scope, description (the raw report text) and intake_path. The requested --severity, the --reported-by value and the --repro and --acceptance sections never reach the database: the item is stored with severity Medium and an empty created_by, and its description holds only the report and the scope. The script still logs "CREATED <id> type=Bug severity=<requested>" and writes the requested severity into result.json, so its own record states a value the database does not hold (section 11.4.6). The Task path (direct `workable-items add`) stores both values: same run, same options, Task stored severity Low and the reporter.
+
+**Affected scope / file-scope manifest:**
+scripts/reporting/report_item.sh (the intake-match report JSON, around the IM_REPORT heredoc) and the intake-match minting path of the workable-items engine
+
+**Reproduction / context:**
+Reproduced 2026-12-09 on a scratch copy of docs/workable_items.db under bwrap --unshare-net: report_item.sh --kind bug --severity Low --reported-by ReproReporter stored (Bug, Medium, created_by empty) while logging severity=Low; the same call with --kind task stored (Task, Low, ReproReporter). Cause read from the source: the IM_REPORT heredoc in report_item.sh writes only title, scope, description and intake_path. Live instances: owed item D and this item.
+
+**Acceptance criteria:**
+A Bug minted through intake-match stores the requested severity, the reporter and the repro and acceptance sections, or report_item.sh refuses; the logged and result.json severity is read back from the database; a test drives report_item.sh --kind bug on a scratch database and asserts the stored row.
+
+**Intake note:** filed by Claude (fix round 3, vehicle/mask-local-paths) through the defective path itself; the two sections above were restored with workable-items update. Created-By is left empty: workable-items update --created-by leaves the body without its Created-By line, and workable-items diff then reports the item (CON-583).
+~~~
+
+### Owed item F: CM-GATE-COVERAGE-CLASSIFIED fails on main: scripts/gates/print_compact_excerpts.sh is neither registered in the sweep nor declared unregistered
+
+Type Bug; severity Medium; not filed.
+
+~~~text
+Spotted during CON-584 round 3 (section 11.4.302). The sweep check CM-GATE-COVERAGE-CLASSIFIED fails on main at 247e567b: scripts/gates/print_compact_excerpts.sh (added in e256d47c, the section 11.4.305 second structural round) is neither registered in config/constitution_rules_sweep.tsv nor declared in config/constitution_rules_sweep_unregistered.tsv with a reason. The script is a carrier-line generator for excerpt-mode anchors, not a pass/fail gate, so it needs a declaration row (or a home outside scripts/gates/), not a sweep row.
+
+**Affected scope / file-scope manifest:**
+config/constitution_rules_sweep_unregistered.tsv and scripts/gates/print_compact_excerpts.sh
+
+**Reproduction / context:**
+bash scripts/verify-all-constitution-rules.sh --only CM-GATE-COVERAGE-CLASSIFIED on a git-archive copy of 247e567b under bwrap --unshare-net: FAIL, 1 coverage defect over 374 gate scripts (285 registered, 88 declared-unregistered), naming scripts/gates/print_compact_excerpts.sh. The same check on the CON-584 round-3 working state: the same single defect over 375 gate scripts (286 registered).
+
+**Acceptance criteria:**
+The check passes on main; the script carries a declaration row with a reason, or is moved out of scripts/gates/.
+
+**Intake note:** filed by Claude (fix round 3, vehicle/mask-local-paths) through report_item.sh --kind bug, whose intake-match path drops Created-By and these two sections (owed item E); the two sections were restored with workable-items update. Created-By is left empty: workable-items update --created-by leaves the body without its Created-By line, and workable-items diff then reports the item (CON-583).
+~~~
+
+### Owed item G: CM-NO-LOCAL-USER-PATHS exceeds the sweep's 900 s per-check budget when the host disk is saturated, so the sweep reports FAIL on a clean tree
+
+Type Bug; severity Medium; not filed.
+
+~~~text
+Spotted during CON-584 round 3 (section 11.4.302). The sweep runner scripts/verify-all-constitution-rules.sh gives every check a 900 s budget (--timeout, default 900) and maps the timeout status 124 to FAIL. On 2026-12-09, on a git-archive copy of the CON-584 round-3 working state (tree 38ad5198), `verify-all-constitution-rules.sh --only CM-NO-LOCAL-USER-PATHS` was killed at 900 s and reported FAIL in 2 of 2 runs, at load average 63 to 78 on a 16-CPU host. On the same tree content the gate itself passed: 193 s run directly at load average about 50, and the whole sweep took 58 s on the earlier round-3 tree cc50493f. A direct gate run at the time of the timeouts showed the scanner process in state D (waiting on IO) at 5 to 8 percent CPU after 460 s, with host PSI io "some" avg10 at 47 to 80 percent; in the same window a 304 MB copy on the same disk ran for more than 41 minutes and other checks took 698 to 957 s. The scan reads every tracked file (14649) and every byte layer and container of each, so its run time follows the disk's throughput. A FAIL for a tree that is clean is a false refusal (section 11.4.201(1)). Related class: CON-154 (a 900 s bound too tight on a loaded 16-CPU host) and CON-101 (a test that times out under load). The cause is not proven: the measurements point at IO starvation, no profile was taken.
+
+**Affected scope / file-scope manifest:**
+scripts/gates/cm_no_local_user_paths.sh and scripts/security/local_user_path_scan.py (run time of the full scan), scripts/verify-all-constitution-rules.sh (per-check budget and the 124-to-FAIL mapping), the CM-NO-LOCAL-USER-PATHS row of config/constitution_rules_sweep.tsv
+
+**Reproduction / context:**
+bash scripts/verify-all-constitution-rules.sh --only CM-NO-LOCAL-USER-PATHS on a git-archive copy of the round-3 working state under bwrap --unshare-net, at load average 63 to 78 with host PSI io some above 45 percent: SWEEP|CM-NO-LOCAL-USER-PATHS|FAIL|124 after 901 s, 2 of 2 runs (2026-12-09). The scanner was in state D at 5 to 8 percent CPU during a direct gate run in the same window.
+
+**Acceptance criteria:**
+The verdict of this check does not depend on host load: the scan finishes inside its budget on a saturated disk (measured), or the row declares a budget derived from the measured run time, or a timeout is reported as not determined instead of FAIL; a test drives the sweep with a slow scan and asserts the reported verdict.
+
+**Intake note:** filed by Claude (fix round 3, vehicle/mask-local-paths) through report_item.sh --kind bug, whose intake-match path drops Created-By and these two sections (owed item E); the two sections were restored with workable-items update. Created-By is left empty: workable-items update --created-by leaves the body without its Created-By line, and workable-items diff then reports the item (CON-583).
+~~~
+
+### Owed item H: the custody schema file lacks a column the recorder writes
+
+Type Bug; severity not set; not filed. Spotted in fix round 2 (§11.4.302).
+
+`custody_schema.sql` creates `verdicts` without the `evidence_sha256` column; `docs/custody.db`
+has it. A store created from the schema file rejects the recorder's writes. UNCONFIRMED: that
+this is the cause of the 18 failures of `record_custody_pairs_evidence_class_test.sh`.

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-03T22:26:54Z |
+| Revision | 3 |
+| Last modified | 2026-12-09T01:49:23Z |
 
 ## CON-083 — parse_mutation.py had no test; its full-suite excluded note named the wrong importer and a test that does not cover it
 
@@ -971,7 +971,7 @@ ownership wave 1 preflight
 
 Review r1 F-LS5 (minor, source-defect, pre-existing, not introduced by the canon-fixes batch): a USR1 sent to the wrapper before its traps are installed kills it with the default action ('User defined signal 1', rc 138). Only external senders hit it. Noted for completeness; fix or document.
 
-Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; runner_canon_fixes_r2_fix_report.md
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; runner_canon_fixes_r2_fix_report.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -998,7 +998,7 @@ env-census tooling (UNKNOWN: exact path; locate via grep for the census name)
 **Type:** Bug
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)
-**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/con100_skip_2026_12_06/README.md` — red-command `bash scripts/fastcycle/tests/test_host_attribute_red.sh  # pre-fix rc=1, 3 FAIL lines naming btrfs_binary_unavailable` — green-command `bash scripts/fastcycle/tests/test_host_attribute_red.sh  # post-fix rc=77, 'SKIP reason=hardware_not_present', SUMMARY pass=2 fail=0 skip=3` — env `canonical root /home/USER/Projects/constitution @ a3898ada111e; no btrfs binary on PATH` — signature `FAIL: attribute (empty-consumer case) expected exit 0 + output file, got rc=3 stderr=host_report: attribute needle FAILED: btrfs_binary_unavailable` — updated 2026-12-06T14:29:24Z — by `Claude (worker, mission v74 CON-100)`
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/con100_skip_2026_12_06/README.md` — red-command `bash scripts/fastcycle/tests/test_host_attribute_red.sh  # pre-fix rc=1, 3 FAIL lines naming btrfs_binary_unavailable` — green-command `bash scripts/fastcycle/tests/test_host_attribute_red.sh  # post-fix rc=77, 'SKIP reason=hardware_not_present', SUMMARY pass=2 fail=0 skip=3` — env `canonical root /home/milosvasic/Projects/constitution @ a3898ada111e; no btrfs binary on PATH` — signature `FAIL: attribute (empty-consumer case) expected exit 0 + output file, got rc=3 stderr=host_report: attribute needle FAILED: btrfs_binary_unavailable` — updated 2026-12-06T14:29:24Z — by `Claude (worker, mission v74 CON-100)`
 **Investigation:** root-cause-found-with-evidence — root-cause `The test counted an ENVIRONMENT gap as a product failure. attribute runs its exclusive-bytes control needle first and refuses the whole run with EXIT_NEEDLE(3) when the needle cannot run (contract Exit codes: 3 needle failed, no result file). Two of those refusals describe the HOST: btrfs_binary_unavailable and 'not a btrfs filesystem'. The test mapped every non-conforming attribute result to bad(), reporting three product defects that do not exist (section 11.4.201(1) false-positive refusal). host_report.py's refusal is contract design (a measurement tool must not emit unverified numbers), so the defect is in the test.` — evidence `docs/qa/con100_skip_2026_12_06/README.md` — updated 2026-12-06T14:29:24Z — by `Claude (worker, mission v74 CON-100)`
 
 test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) (inventory class D)
@@ -1135,7 +1135,7 @@ Review readme_link_v2 (GO-with-follow-ups; docs/qa copy not made, report at scra
 **What (the report, verbatim):**
 Review r4 of the ATM-1220 carry (GO-with-follow-ups) ran 6 own mutants against the v4r5 suite (96 tests); F was killed and these SURVIVE: A both mask tests 4007->4003 (QUIT bit dropped: a caller that blocks HUP,INT,TERM but not QUIT is treated as already blocked, no re-exec; the most meaningful); C probe check '= 0' -> '-le 1'; G malformed SigBlk read treated as blocked (4007); H probe TERM trap exit 143 -> exit 0; I re-exec "$BASH" -> bash (PATH lookup). C and G are near-equivalent on real hosts. Severity minor, test-instrumentation. Suggested rows: SigBlk lacking only QUIT (A); a TERM-during-probe row (H); a PATH-shadow row (I).
 
-Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r4.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -1162,7 +1162,7 @@ Each of A, C, G, H, I is killed (or documented as equivalent with evidence) by a
 **What (the report, verbatim):**
 Review r3 finding N8 (minor, test-instrumentation): the census SH_EXEMPT row trusts "$BASH" unproved. A mutant that adds BASH="$1" at the top passes the census with 0 violations while the exempt re-exec runs an argument-chosen program. The environment cannot set BASH (bash overrides it) and the shipped code never assigns it, so it is not live. The census should detect an assignment to BASH.
 
-Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r3.md (N8); carried as tracked in review_atm1220_carry_r4.md
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_atm1220_carry_r3.md (N8); carried as tracked in review_atm1220_carry_r4.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -1199,7 +1199,7 @@ F3, nit, process-doc. Both README-link commits (c0223046, 4436af82) carry Roadma
 **What (the report, verbatim):**
 Reviewer note N-2 (a stated limit, not a defect) from killpg review round 5: a gitlink with no recorded name while a module directory exists under another name falls to the HEAD rule. It needs index/HEAD/.git edits outside the worktree-only threat model. Track it so the limit stays documented and is re-evaluated if the threat model widens.
 
-Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_killpg_r5.md
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_killpg_r5.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -1275,7 +1275,7 @@ Parent: CON-031. Found while running the full test_unit_safe.sh for CON-117 on 2
 **What (the report, verbatim):**
 Review r1 F-CG3 (author's own finding, confirmed by reading): codegraph_guard.sh misses 'codegraph "$OP" || true' (a variable subcommand). Severity minor, test-instrumentation. Detection completeness of a guard.
 
-Source report(s) in /home/USER/.cache/claude-tmp/claude-1000/-home-USER-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; review_runner_canon_fixes_r2.md
 
 Origin: independent-review follow-up, section 11.4.276(G.2).
 
@@ -1344,7 +1344,7 @@ Review docs/qa/review_fix227_r2.md finding G6 (minor class, decided: no corrupt-
 
 **Status:** Fixed (→ Fixed.md)
 **Type:** Bug
-**Evidence:** /home/USER/Projects/constitution/qa-results/multitrack/lane_2026-12-06/
+**Evidence:** /home/milosvasic/Projects/constitution/qa-results/multitrack/lane_2026-12-06/
 **Severity:** medium
 **Created-By:** AI (Claude Opus 5.5, fixu2)
 **Assigned-To:** AI
@@ -1359,7 +1359,7 @@ Id history (§11.4.214): first minted in the fixu vehicle as CON-120 (commit 351
 
 **Status:** Completed (→ Fixed.md)
 **Type:** Task
-**Evidence:** /home/USER/Projects/constitution/qa-results/multitrack/lane_2026-12-06/con078_worker_half_inert.out
+**Evidence:** /home/milosvasic/Projects/constitution/qa-results/multitrack/lane_2026-12-06/con078_worker_half_inert.out
 **Severity:** Low
 **Created-By:** Conductor
 
@@ -1372,7 +1372,7 @@ scripts/multitrack/test_multitrack_sessions_pid_status.sh; scripts/multitrack/te
 
 **Status:** Completed (→ Fixed.md)
 **Type:** Task
-**Evidence:** /home/USER/Projects/constitution/qa-results/multitrack/lane_2026-12-06/con104_skip_contract_mutation.out
+**Evidence:** /home/milosvasic/Projects/constitution/qa-results/multitrack/lane_2026-12-06/con104_skip_contract_mutation.out
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)
 
@@ -1463,7 +1463,7 @@ Vehicle ids before re-mint: CON-111 (rounds 1 to 3), then CON-119 (rounds 4 and 
 **Evidence:** docs/qa/custody/CON-env-reads-blind-backlog/green_gate_output.txt
 **Created-By:** agent:conductor
 **Assigned-To:** agent:conductor
-**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/custody/CON-env-reads-blind-backlog/red_gate_output.txt` — red-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — green-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — env `host:anton, user:USER, kernel:7.0.0-44-generic, HELIX_TEST_MODE unset (static analysis)` — signature `VERDICT: FAIL uncovered=136 stale=0  ->  VERDICT: PASS uncovered=0 stale=0 needle=ok` — updated 2026-12-07T10:11:47Z — by `AI`
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/custody/CON-env-reads-blind-backlog/red_gate_output.txt` — red-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — green-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — env `host:anton, user:milosvasic, kernel:7.0.0-44-generic, HELIX_TEST_MODE unset (static analysis)` — signature `VERDICT: FAIL uncovered=136 stale=0  ->  VERDICT: PASS uncovered=0 stale=0 needle=ok` — updated 2026-12-07T10:11:47Z — by `AI`
 **Investigation:** root-cause-found-with-evidence — root-cause `cm_gate_env_reads_allowlisted.sh was BLIND 2026-12-05..2026-12-07 because its census could not resolve one source word: cm_tracked_symlink_not_absolute.sh:372 ROOT/LIB_REL, a dir/var word that matched neither resolve_word branch and fell through to None, making the census exit 2. While blind it examined no gate, so every verdict-steering ambient read landed in that window went unrecorded. The backlog is the accumulated cost of a blind instrument, not new defects.` — evidence `docs/qa/custody/CON-env-reads-blind-backlog/root_cause.md` — updated 2026-12-07T09:52:27Z — by `AI`
 
 Route verdict-steering ambient environment reads in gate scripts through cm_gate_env_set so a gate verdict cannot be changed by a stray environment variable (11.4.201(6)-(8), 11.4.252). Measured at intake: uncovered=136 allowlisted=149 stale=0 over 47 gate files (129 ambient, 4 ambient-default, 1 read-before-assign, 1 indirect, 1 env-api). A shape exemption for VAR-X-default was proposed and FALSIFIED empirically: DIR-EVIL_SCOPE-default steers the verdict when that env is set, so a default IS NOT a guard. Remedy: cm_gate_env_set (scripts/lib/gate_env_override.sh) honours a value only under HELIX_TEST_MODE or a trusted path, else FAILS CLOSED. Each migration must prove the gate verdict on the real tree is UNCHANGED before and after.

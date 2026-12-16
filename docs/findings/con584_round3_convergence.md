@@ -1,6 +1,6 @@
 # CON-584 round 3 — convergence assessment (§11.4.276(E))
 
-> Superseded 2026-12-16 by [the structural replacement](con584_structural_replacement.md). The ids CON-2020 to CON-2026 named below were minted on the unmerged vehicle without the id allocator and were dropped; they are not rows of the tracker database on `main`, and any later use of one of these numbers on `main` names a different change.
+> Superseded 2026-12-16 by [the structural replacement](con584_structural_replacement.md). The tracker rows this document calls owed items A to G were minted on the unmerged vehicle without the id allocator and were dropped; none is filed. Their text is in the structural replacement document.
 
 **Revision:** 1
 **Last modified:** 2026-12-09T16:55:54Z
@@ -114,7 +114,7 @@ tree:
   `BOUND-DATA-DISPATCH` and its mutation test `BOUND-PAIRED-MUTATION`; the row of
   `gate_mutation_class_coverage.tsv` declares it `condition`. The sweep runner
   (`verify-all-constitution-rules.sh --only CM-NO-LOCAL-USER-PATHS,CM-GATE-COVERAGE-CLASSIFIED`) runs it.
-  Its verdict depended on the host load (filed as CON-2026):
+  Its verdict depended on the host load (owed item G, not filed):
   - on the round-3 tree `cc50493f`, `PASS`, the whole sweep in 58 s;
   - on the final tree, at load average 63 to 78 on 16 CPUs, the runner stopped the gate at its 900 s
     budget and reported `FAIL` (status 124), in 2 of 2 runs. A direct run in the same window showed
@@ -122,11 +122,11 @@ tree:
   - on tmpfs copies of the final state, `PASS` in 2 of 2 runs: 100 s at load average 59 to 64 on 16
     CPUs (the gate alone 91 s), and 78 s at load average 52 to 55 (the gate alone 86 s). A tmpfs copy
     of the tree before the symlink fix also passed, in 89 s. The same load with the tree on tmpfs passes, so the disk, not the CPU, is what the
-    timeout points at; the cause was not profiled further (CON-2026).
+    timeout points at; the cause was not profiled further (owed item G).
 
   `CM-GATE-COVERAGE-CLASSIFIED` now counts 286 registered gate scripts, one more than the base's 285;
   it still FAILs, on the base too, with one defect that is not part of this item
-  (`scripts/gates/print_compact_excerpts.sh`, filed as CON-2025).
+  (`scripts/gates/print_compact_excerpts.sh`, owed item F, not filed).
 - R2-6: the gate reads no environment variable; the account name comes from `id -un` or
   `--local-user`.
 - The one orphan fewer than the base is `docs/scripts/live_agent_harness.md`, now reached through the
@@ -137,8 +137,8 @@ tree:
   `docs/qa/multitrack/lane_2026-12-06/`. `mask-db` now refuses a workable-items database.
 - R2-8: `db-to-md` writes Revision 1 into both trackers (CON-680), so the headers were set after the
   last `db-to-md`: Issues Revision 5 and Fixed Revision 4, above the base's 4 and 3.
-- The four items filed in this round through `report_item.sh --kind bug` (CON-2023, CON-2024,
-  CON-2025, CON-2026) keep an empty Created-By and name their reporter in their text. Setting the
+- The four items recorded in this round through `report_item.sh --kind bug` (owed item D, owed item E,
+  owed item F, owed item G) keep an empty Created-By and name their reporter in their text. Setting the
   column with `workable-items update --created-by` leaves the body without its Created-By line, and
   `workable-items diff` then reports the item (CON-583); with the column empty, `diff` reports the
   database and both trackers in sync (673 items).
@@ -154,14 +154,14 @@ tree:
 
 | Item | What | Owner |
 | --- | --- | --- |
-| CON-2020 | rebuild the tracked engine binary with `-trimpath` | engine |
-| CON-2021 | hash-recorded evidence still holding the path: re-record or accept | operator decision (§11.4.66) |
-| CON-2022 | cells round 2 rewrote with plain SQL: keep masked or restore through the engine | operator decision (§11.4.66) |
+| owed item A | rebuild the tracked engine binary with `-trimpath` | engine |
+| owed item B | hash-recorded evidence still holding the path: re-record or accept | operator decision (§11.4.66) |
+| owed item C | cells round 2 rewrote with plain SQL: keep masked or restore through the engine | operator decision (§11.4.66) |
 | CON-680 | engine never reconciles the table-form tracker header, so `db-to-md` writes Revision 1 | engine (CON-2019 duplicates it) |
-| CON-2023 | `docs/scripts/README.md` area counts disagree with their rows (found in this round, §11.4.302) | docs |
-| CON-2024 | `report_item.sh` drops severity, reporter, repro and acceptance of every Bug minted through intake-match (found in this round) | reporting engine |
-| CON-2025 | `CM-GATE-COVERAGE-CLASSIFIED` fails on main: `print_compact_excerpts.sh` neither registered nor declared (found in this round) | gates |
-| CON-2026 | the sweep stops `CM-NO-LOCAL-USER-PATHS` at its 900 s budget when the disk is saturated and reports `FAIL` on a clean tree (found in this round) | gates |
+| owed item D | `docs/scripts/README.md` area counts disagree with their rows (found in this round, §11.4.302) | docs |
+| owed item E | `report_item.sh` drops severity, reporter, repro and acceptance of every Bug minted through intake-match (found in this round) | reporting engine |
+| owed item F | `CM-GATE-COVERAGE-CLASSIFIED` fails on main: `print_compact_excerpts.sh` neither registered nor declared (found in this round) | gates |
+| owed item G | the sweep stops `CM-NO-LOCAL-USER-PATHS` at its 900 s budget when the disk is saturated and reports `FAIL` on a clean tree (found in this round) | gates |
 
 UNCONFIRMED, not filed: on a SQLite build without `SECURE_DELETE`, `mask-db` on a plain database may
 leave the old text in freed pages. It could not be reproduced on this host. The scanner guide tells

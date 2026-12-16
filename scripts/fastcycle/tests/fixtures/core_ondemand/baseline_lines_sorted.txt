@@ -10648,8 +10648,8 @@
 / §11.4.84 (working-tree quiescence) / §9.2 (data safety) + the BG-007 D3/D4
 / §11.4.84 (working-tree quiescence) / §9.2 (data safety) + the BG-007 D3/D4
 / §11.4.84 (working-tree quiescence) / §9.2 (data safety) + the BG-007 D3/D4
-/run/media/milosvasic/DATA4TB/Projects/
-/run/media/milosvasic/DATA4TB/Projects/
+/run/media/USER/DATA4TB/Projects/
+/run/media/USER/DATA4TB/Projects/
 0-byte mp4 (Bug #24) is the canonical PASS-bluff and triggers §11.4.4
 0-byte mp4 (Bug #24) is the canonical PASS-bluff and triggers §11.4.4
 0-byte mp4 (Bug #24) is the canonical PASS-bluff and triggers §11.4.4
@@ -12067,10 +12067,10 @@ DEFECT`, `FAIL`) to a lower-severity classification (`INVESTIGATED`,
 DEFECT`, `FAIL`) to a lower-severity classification (`INVESTIGATED`,
 DEFECT`, `FAIL`) to a lower-severity classification (`INVESTIGATED`,
 DEFECT`, `FAIL`) to a lower-severity classification (`INVESTIGATED`,
-DST=/run/media/milosvasic/DATA4TB/Projects/Android_15_5_1_remapping
-DST=/run/media/milosvasic/DATA4TB/Projects/Android_15_5_1_remapping
-DST=/run/media/milosvasic/DATA4TB/Projects/Android_15_5_1_remapping
-DST=/run/media/milosvasic/DATA4TB/Projects/Android_15_5_1_remapping
+DST=/run/media/USER/DATA4TB/Projects/Android_15_5_1_remapping
+DST=/run/media/USER/DATA4TB/Projects/Android_15_5_1_remapping
+DST=/run/media/USER/DATA4TB/Projects/Android_15_5_1_remapping
+DST=/run/media/USER/DATA4TB/Projects/Android_15_5_1_remapping
 Decision rule (closed-set — proceed autonomously when ALL hold): (a) action reversible OR captured pre-op backup per §9.2; (b) safe choice determinable from captured evidence per §11.4.6 (no guessing — `LIKELY` is not a determination); (c) wrong-choice blast radius bounded AND recoverable; (d) composes with anti-bluff §11.4 + host-safety §12 + data-safety §9.
 Decision rule (closed-set — proceed autonomously when ALL hold): (a) action reversible OR captured pre-op backup per §9.2; (b) safe choice determinable from captured evidence per §11.4.6 (no guessing — `LIKELY` is not a determination); (c) wrong-choice blast radius bounded AND recoverable; (d) composes with anti-bluff §11.4 + host-safety §12 + data-safety §9.
 Decision rule (proceed autonomously when ALL): (a) reversible OR pre-op backup per §9.2; (b) safe choice determinable from captured evidence per §11.4.6 (`LIKELY` ≠ determination); (c) wrong-choice blast radius bounded AND recoverable; (d) composes with §11.4 + §12 + §9. Block-only-when (BLOCK via §11.4.66 ONLY when ALL): irreversible AND high-blast-radius AND choice undeterminable from evidence — external-account state, inaccessible hardware, destructive-op-without-backup, force-push (§9.2 + §11.4.41), spending / third-party send. `Operator-blocked` per §11.4.21 only after this fires + self-resolution-exhaustion audit. Maximize-progress-while-blocked: a block parks one work unit, not the loop — keep progressing NON-blocked items per §11.4.87 + §11.4.94; pose-and-idle = §11.4.94 + §11.4.97 violation. Composes §11.4.6/21/40/41/66/87/94/§9.2/§12. Classification: universal (§11.4.17). Propagation gate `CM-COVENANT-114-101-PROPAGATION` (literal `11.4.101`) + paired §1.1 mutation (gate-code = separate work item).
@@ -12617,10 +12617,10 @@ Lesson (forensic). A consuming project's logo-fix subagent (Herald commit `72e81
 Lesson (forensic). A consuming project's logo-fix subagent (Herald commit `72e81ab`, 2026-05-21) swept a `// always pass` JWT-bypass mutation residue into an unrelated commit, pushed to all four mirrors before being caught. Fix `d5bd360` landed within the hour, but the security-defect window is real and the lesson is constitutional.
 Lesson (forensic). A consuming project's logo-fix subagent (Herald commit `72e81ab`, 2026-05-21) swept a `// always pass` JWT-bypass mutation residue into an unrelated commit, pushed to all four mirrors before being caught. Fix `d5bd360` landed within the hour, but the security-defect window is real and the lesson is constitutional.
 Location, link back to live heading), (3) cycle counters
-MAIN=/run/media/milosvasic/DATA4TB/Projects/Android_15
-MAIN=/run/media/milosvasic/DATA4TB/Projects/Android_15
-MAIN=/run/media/milosvasic/DATA4TB/Projects/Android_15
-MAIN=/run/media/milosvasic/DATA4TB/Projects/Android_15
+MAIN=/run/media/USER/DATA4TB/Projects/Android_15
+MAIN=/run/media/USER/DATA4TB/Projects/Android_15
+MAIN=/run/media/USER/DATA4TB/Projects/Android_15
+MAIN=/run/media/USER/DATA4TB/Projects/Android_15
 MANDATORY for every consumer shipping a messenger/command surface (Herald + flavor binaries = reference impl; others inherit §11.4.35). Detailed spec: Herald `docs/design/INTENT_RECOGNITION.md` — restated, not redefined. (A) No required command syntax — users MUST NOT need to know any syntax (no `COMMAND:` prefix); they send plain natural language, the System determines the intent. (B) Three-tier resolution, first that succeeds wins: TIER 1 recognize the System's existing command set from natural language → action (confident deterministic match); TIER 2 when no command matches, infer the exact intent (LLM maps language → action), NEVER guessing; TIER 3 when neither a command nor a confident intent is determinable, REPLY to the message, TAG the sender (`@username`, via the §11.4.104 IdentityResolver) and ask a PRECISE clarifying question NAMING the candidate intents — no guessing, no silent drop. (C) Never guess, never drop — a wrong action is worse than a clarifying question (composes §11.4.6); a message is NEVER silently dropped; only genuine ambiguity reaches Tier 3, which always replies-tags-and-asks. (D) Anti-bluff (composes §11.4): every tier ships unit + integration + E2E + full-automation tests with real captured evidence — Tier 1 truth-table (natural-language → action+fields + conservative negatives that MUST fall through to "no match"); Tier 3 E2E whose recorded reply body is EXACTLY `@<sender> <specific question>` + a NEGATIVE proving a clear command does NOT trigger clarify; a paired §1.1 mutation breaking the confidence guard (false-match) OR dropping the clarify tag MUST FAIL a test; evidence under `docs/qa/<run-id>/`. Composes §11.4 + §11.4.1..16 / §11.4.6 / §11.4.104 / §11.4.5 / §11.4.69 / §11.4.98 / §1.1. Classification: universal (§11.4.17); no-messenger projects inherit latently (§11.4.96 pattern). Propagation gate `CM-COVENANT-114-105-PROPAGATION` (literal `11.4.105`) + paired §1.1 mutation (gate-code = separate work item).
 MANDATORY for every consumer shipping a messenger/command surface (Herald + flavor binaries = reference impl; others inherit §11.4.35). Detailed spec: Herald `docs/design/INTENT_RECOGNITION.md` — restated, not redefined. (A) No required command syntax — users MUST NOT need to know any syntax (no `COMMAND:` prefix); they send plain natural language, the System determines the intent. (B) Three-tier resolution, first that succeeds wins: TIER 1 recognize the System's existing command set from natural language → action (confident deterministic match); TIER 2 when no command matches, infer the exact intent (LLM maps language → action), NEVER guessing; TIER 3 when neither a command nor a confident intent is determinable, REPLY to the message, TAG the sender (`@username`, via the §11.4.104 IdentityResolver) and ask a PRECISE clarifying question NAMING the candidate intents — no guessing, no silent drop. (C) Never guess, never drop — a wrong action is worse than a clarifying question (composes §11.4.6); a message is NEVER silently dropped; only genuine ambiguity reaches Tier 3, which always replies-tags-and-asks. (D) Anti-bluff (composes §11.4): every tier ships unit + integration + E2E + full-automation tests with real captured evidence — Tier 1 truth-table (natural-language → action+fields + conservative negatives that MUST fall through to "no match"); Tier 3 E2E whose recorded reply body is EXACTLY `@<sender> <specific question>` + a NEGATIVE proving a clear command does NOT trigger clarify; a paired §1.1 mutation breaking the confidence guard (false-match) OR dropping the clarify tag MUST FAIL a test; evidence under `docs/qa/<run-id>/`. Composes §11.4 + §11.4.1..16 / §11.4.6 / §11.4.104 / §11.4.5 / §11.4.69 / §11.4.98 / §1.1. Classification: universal (§11.4.17); no-messenger projects inherit latently (§11.4.96 pattern). Propagation gate `CM-COVENANT-114-105-PROPAGATION` (literal `11.4.105`) + paired §1.1 mutation (gate-code = separate work item).
 MANDATORY for every consumer shipping a messenger/notification surface (Herald + flavor binaries = reference impl; others inherit §11.4.35). Detailed spec: Herald `docs/design/PARTICIPANT_ATTRIBUTION.md` — restated, not redefined. (A) Every messenger MUST relate messages to a **Participant** (logical Subscriber/User); SAME person MAY have a DIFFERENT username per messenger (logical subscriber: canonical messenger-neutral `handle`, `kind ∈ {human,agent,service}`; + per-channel aliases `channel`/`channel_user_id`/`@username` for tagging). Canonical handle closed set: `Claude` (reserved system-agent sentinel; never tagged) OR a subscriber `@username`. (B) Operator = env var `HERALD_<CHANNEL>_OPERATOR_USERNAME`, not a DB flag — the one human who drives via the agent CLI; a normal Participant whose handle equals that value. (C) Workable items MUST carry `created_by` + `assigned_to` (canonical handles): CLI-prompt→Operator; system/agent-detected→`Claude`; received-message→sender's resolved `@username`; `assigned_to` defaults to Operator, overridable; legacy items carry `""` and MUST still parse + validate. (D) Tagging matrix: tag `assigned_to` if human ≠ Operator; tag `created_by` if human ≠ Operator ≠ `Claude`; NEVER tag `Claude` or the Operator; de-dup; resolve to channel `@username`, skip if absent there. (E) Anti-bluff (composes §11.4): real SQLite round-trip with the new columns byte-identical (incl. legacy fixtures WITHOUT the fields); tagging matrix proven by a truth-table + cell-flip mutation forcing FAIL; E2E real-event → real-message asserting the exact `@username`s + a NEGATIVE case proving the Operator is NOT tagged; evidence under `docs/qa/<run-id>/`. Composes §11.4 + §11.4.1..16 / §11.4.5 / §11.4.69 / §11.4.50 / §11.4.91 / §11.4.93 / §11.4.95 / §1.1. Classification: universal (§11.4.17); no-messenger projects inherit latently (§11.4.96 pattern). Propagation gate `CM-COVENANT-114-104-PROPAGATION` (literal `11.4.104`) + paired §1.1 mutation (gate-code = separate work item).
@@ -15247,12 +15247,12 @@ explicitly requests inline execution at brainstorm-handoff time.
 explicitly requests inline execution at brainstorm-handoff time.
 explicitly requests inline execution at brainstorm-handoff time.
 explicitly requests inline execution at brainstorm-handoff time.
-export CCACHE_BASEDIR=/run/media/milosvasic/DATA4TB/Projects
-export CCACHE_BASEDIR=/run/media/milosvasic/DATA4TB/Projects
-export CCACHE_DIR=/run/media/milosvasic/DATA4TB/Projects/.ws_shared/ccache
-export CCACHE_DIR=/run/media/milosvasic/DATA4TB/Projects/.ws_shared/ccache
-export OUT_DIR_COMMON_BASE=/run/media/milosvasic/DATA4TB/Projects/.ws_shared/out
-export OUT_DIR_COMMON_BASE=/run/media/milosvasic/DATA4TB/Projects/.ws_shared/out
+export CCACHE_BASEDIR=/run/media/USER/DATA4TB/Projects
+export CCACHE_BASEDIR=/run/media/USER/DATA4TB/Projects
+export CCACHE_DIR=/run/media/USER/DATA4TB/Projects/.ws_shared/ccache
+export CCACHE_DIR=/run/media/USER/DATA4TB/Projects/.ws_shared/ccache
+export OUT_DIR_COMMON_BASE=/run/media/USER/DATA4TB/Projects/.ws_shared/out
+export OUT_DIR_COMMON_BASE=/run/media/USER/DATA4TB/Projects/.ws_shared/out
 export USE_CCACHE=1
 export USE_CCACHE=1
 exported HTML in-place, `scripts/testing/sync_issues_docs.sh` invokes
@@ -16805,10 +16805,10 @@ you are reading now, `docs/guides/ATMOSPHERE_CONSTITUTION.md` —
 | Main working tree (excl `.git`) | **2.5 TB** |
 | Main working tree (excl `.git`) | **2.5 TB** · `.git` **394 GB** · `out/` **138 GB**/build |
 | Main working tree (excl `.git`) | **2.5 TB** · `.git` **394 GB** · `out/` **138 GB**/build |
-| Projects volume | `/run/media/milosvasic/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
-| Projects volume | `/run/media/milosvasic/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
-| Projects volume | `/run/media/milosvasic/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
-| Projects volume | `/run/media/milosvasic/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
+| Projects volume | `/run/media/USER/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
+| Projects volume | `/run/media/USER/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
+| Projects volume | `/run/media/USER/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
+| Projects volume | `/run/media/USER/DATA4TB/Projects` — **btrfs**, 3.7 T, **423 G free** (89% used) |
 | Status doc | Subject (roster / corpus) | Fingerprint sidecar |
 | Submodules | **27** total (per `.gitmodules`, 2026-07-22); **8 owned** (presenter, mpv/gramophone/rhythm/strep/smarttube-player, torrserve, lampa — `vlc-player` REMOVED 2026-07-17, operator-authorized §11.4.122; `nova-player` REMOVED 2026-07-21, operator-authorized §11.4.122 / §11.4.90 `feature-removed`, ATM-815, release 1.2.1-dev-0.0.9) |
 | Submodules | **27** total (per `.gitmodules`, 2026-07-22); **8 owned** (presenter, mpv/gramophone/rhythm/strep/smarttube-player, torrserve, lampa — `vlc-player` REMOVED 2026-07-17, operator-authorized §11.4.122; `nova-player` REMOVED 2026-07-21, operator-authorized §11.4.122 / §11.4.90 `feature-removed`, ATM-815, release 1.2.1-dev-0.0.9) |

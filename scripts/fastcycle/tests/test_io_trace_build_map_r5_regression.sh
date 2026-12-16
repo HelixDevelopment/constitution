@@ -141,7 +141,7 @@ chmod +x "$CORPUS_B/android_home_bypass.sh"
 
 # ANDROID_HOME is set in THIS shell (the build-map process's own
 # inherited environment) -- exactly the Round 4 reviewer's reproduction
-# setup ("on this host /home/milos/Factory/software/android").
+# setup ("on this host /home/USER/Factory/software/android").
 B_OUT=$(ANDROID_HOME="$FAKE_ANDROID_HOME" sh "$TOOL" build-map \
     --sections-dir "$CORPUS_B" --db "$DB_B" --per-script-timeout 10 2>&1)
 B_RC=$?

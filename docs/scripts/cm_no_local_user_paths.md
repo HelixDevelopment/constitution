@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-16T16:00:00Z |
 | Status | active |
@@ -20,14 +20,15 @@ rule, the views and the exclusion format.
 bash scripts/gates/cm_no_local_user_paths.sh [--root R] [--rev REV] [--exclusions TSV] [--json OUT]
 ```
 
-Default: the git index of this repository and `docs/security/local_path_mask_exclusions.tsv`.
+Default: the git index of this repository and the `docs/security/local_path_mask_exclusions.tsv` of
+that same tree (with `--rev`, the file of that commit). `--exclusions` overrides it for tests.
 Stage a change before running it, or name a commit with `--rev`.
 
 ## Outputs and exit codes
 
 `HIT`, `OWED` and `STALE` lines, a `SUMMARY` line and a final `VERDICT:` line. 0 PASS, 1 FAIL,
-2 BLIND (never a pass), 64 usage. A full run on this repository took 32 to 45 seconds on the
-development host (14704 files, 2026-12-16), inside the 900-second sweep budget.
+2 BLIND (never a pass), 64 usage. A full run on this repository took 32 to 75 seconds on the
+development host (about 14700 files, 2026-12-16), inside the 900-second sweep budget.
 
 ## Edge cases
 

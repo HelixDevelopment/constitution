@@ -7,8 +7,10 @@
 #            exclusion row explains exactly that occurrence.
 # Usage:     cm_no_local_user_paths.sh [--root R] [--rev REV] [--exclusions TSV]
 #                                      [--json OUT]
-#            default: the git INDEX of this repository and
-#            docs/security/local_path_mask_exclusions.tsv.
+#            default: the git INDEX of this repository and the
+#            docs/security/local_path_mask_exclusions.tsv held by the SAME
+#            tree (index or --rev), never the worktree copy. --exclusions names
+#            another file (test seam).
 # Inputs:    HELIX_LOCAL_USER (test seam; default: the running OS account).
 # Outputs:   HIT / OWED / STALE lines (paths and counts only), a SUMMARY line
 #            and a final `VERDICT:` line. The name is never printed.
@@ -32,7 +34,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 verdict() { printf 'VERDICT: %s\n' "$1"; exit "$2"; }
-[ -n "$EXCL" ] || { [ -f "$ROOT/docs/security/local_path_mask_exclusions.tsv" ] && EXCL="$ROOT/docs/security/local_path_mask_exclusions.tsv"; }
 args=(scan --root "$ROOT")
 [ -z "$REV" ] || args+=(--rev "$REV")
 [ -z "$EXCL" ] || args+=(--exclusions "$EXCL")

@@ -898,6 +898,45 @@ phase_green() { # $1 item, $2 guard -> green_rcs green_hashes green_sigs green_o
     return 0
 }
 
+# What is recorded is tracked evidence (CON-584): it names paths inside this
+# repository relative to its root, the home directory as `~`, and never the
+# local account name. `scrub` is applied to WHOLE evidence files and to every
+# free-text store value, so a field added later cannot be missed.
+# $1.. = files to rewrite in place; with no file, stdin -> stdout.
+scrub() {
+    python3 -I -c '
+import os, pwd, re, sys
+root, files = sys.argv[1], sys.argv[2:]
+rules = []
+for r in {root, os.path.realpath(root)}:
+    r = os.fsencode(r.rstrip("/"))
+    rules += [(re.escape(r) + rb"/", b""), (re.escape(r) + rb"(?![A-Za-z0-9_.-])", b".")]
+try:
+    me = pwd.getpwuid(os.getuid())
+    home, name = me.pw_dir, me.pw_name
+except KeyError:
+    home, name = "", ""
+for h in {os.environ.get("HOME", ""), home}:
+    if len(h.rstrip("/")) > 1:
+        h = os.fsencode(h.rstrip("/"))
+        rules.append((re.escape(h) + rb"(?![A-Za-z0-9_.-])", b"~"))
+name = os.environ.get("HELIX_LOCAL_USER") or name
+if len(name) >= 3 and name.lower() not in ("root", "user", "admin", "runner", "build", "ubuntu"):
+    rules.append((b"(?i)" + re.escape(os.fsencode(name)), b"USER"))
+def clean(data):
+    for pattern, new in rules:
+        data = re.sub(pattern, new, data)
+    return data
+if not files:
+    sys.stdout.buffer.write(clean(sys.stdin.buffer.read()))
+for path in files:
+    with open(path, "rb") as f:
+        data = clean(f.read())
+    with open(path, "wb") as f:
+        f.write(data)
+' "$ROOT" "$@"
+}
+
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 head_sha() { git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
@@ -1064,13 +1103,6 @@ for item in "${selected[@]}"; do
         red_command="guard executed against the PRE-fix artifact (prepare mode \"red\") in a mktemp sandbox"
         green_command="bash ${guard}"
     fi
-    # What is recorded is tracked evidence: name paths inside this repository
-    # relative to its root, never by the operator's home directory (CON-584).
-    red_target_identity="${red_target_identity//"${ROOT}/"/}"
-    green_target_identity="${green_target_identity//"${ROOT}/"/}"
-    red_command="${red_command//"${ROOT}/"/}"
-    green_command="${green_command//"${ROOT}/"/}"
-
     cat > "${evid_dir}/red.txt" <<EOF
 # §11.4.115(F) RED verdict — harness-written, never hand-authored.
 # Written by: scripts/custody/record_custody_pairs.sh (sha256 ${rec})
@@ -1123,7 +1155,7 @@ EOF
         printf 'ctl_target_identity:   live:%s (the same target the GREEN stood on)\nctl_guard_invocation:  %s\n' "$RT_TARGET_CTL" "$RT_GUARD_CTL" >> "${evid_dir}/red.txt"
     fi
     printf '\n## RED output\n%s\n\n## control output\n%s\n' "$red_out" "$ctl_out" >> "${evid_dir}/red.txt"
-    if [ ! -s "${evid_dir}/red.txt" ]; then
+    if ! scrub "${evid_dir}/red.txt" || [ ! -s "${evid_dir}/red.txt" ]; then
         echo "PAIR: ${item} FAIL could not write ${red_rel}"
         fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
     fi
@@ -1168,7 +1200,8 @@ EOF
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
 ## sample). \`verdict_signature\` hashes the exit code plus every verdict-bearing
 ## line; \`output_sha256\` is the raw output and may differ between iterations
-## when the guard prints the mktemp directory it created.
+## when the guard prints the mktemp directory it created. It hashes the output as
+## it was produced; the text below has local paths rewritten (see \`scrub\`).
 verdict_signature:     ${green_sigs[0]}
 EOF
         for i in "${!green_rcs[@]}"; do
@@ -1177,8 +1210,14 @@ EOF
         done
         printf '\n## GREEN output (iteration 1)\n%s\n' "${green_outs[0]}"
     } > "${evid_dir}/green.txt"
-    if [ ! -s "${evid_dir}/green.txt" ]; then
+    if ! scrub "${evid_dir}/green.txt" || [ ! -s "${evid_dir}/green.txt" ]; then
         echo "PAIR: ${item} FAIL could not write ${green_rel}"
+        fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
+    fi
+
+    if ! red_target_identity="$(printf '%s' "$red_target_identity" | scrub)" \
+        || ! green_target_identity="$(printf '%s' "$green_target_identity" | scrub)"; then
+        echo "PAIR: ${item} FAIL could not scrub the target identity"
         fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
     fi
 

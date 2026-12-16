@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-16T16:00:00Z |
 | Status | active |
@@ -21,8 +21,8 @@ bash scripts/gates/cm_no_local_user_paths_mutation_test.sh [--cases-only]
 
 ## Cases and mutants
 
-58 cases (each view planted, clean look-alikes, each exclusion kind pinned, changed and stale,
-BLIND inputs, index versus worktree, `--rev`, name redaction of the output) and 38 mutants. A
+95 cases (each view planted, clean look-alikes, each exclusion kind pinned, changed and stale,
+BLIND inputs, index versus worktree, `--rev`, name redaction of the output) and 52 mutants. A
 mutant whose anchor text no longer matches exactly once is reported `APPLY-FAILED` and fails.
 
 ## Exit codes
@@ -39,4 +39,4 @@ bash, git, python3 >= 3.14, `pdftotext`.
 
 ## Last verified
 
-2026-12-16: `SUMMARY cases=58 mismatches=0 mutants=38 not_killed=0`.
+2026-12-16: `SUMMARY cases=95 mismatches=0 mutants=52 not_killed=0`.

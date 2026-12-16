@@ -141,6 +141,7 @@ scripts/custody/custody_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/custody/guards/lib/test_guard_paths.sh	sh	entry	default	bash	-	auto: measured 477ms (2026-12-05, one direct run, rc 0)
 scripts/custody/guards/lib/test_guard_paths_mutations.sh	sh	entry	heavy	bash	-	auto: measured 3.6s (2026-12-05, one direct run, rc 0)
 scripts/custody/record_custody_pairs_evidence_class_test.sh	sh	entry	heavy	bash	-	auto
+scripts/custody/record_custody_pairs_path_scrub_test.sh	sh	entry	default	bash	-	auto
 scripts/deepwiki/mutation_test_deepwiki.sh	sh	entry	heavy	bash	-	auto
 scripts/deepwiki/test_deepwiki.py	py	entry	default	python3	-	auto
 scripts/deepwiki/test_deepwiki.sh	sh	entry	default	bash	-	auto
@@ -751,6 +752,7 @@ scripts/gates/cm_no_active_ci_mutation_test.sh	sh	entry	heavy	bash	-	auto: measu
 scripts/gates/cm_no_byte_identical_fork_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 744ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_no_force_push_absolute_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.6s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_no_gate_lost_on_hook_disconnect_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 503ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_no_local_user_paths_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_no_narrative_only_pass_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_no_nested_markdown_fence_leak_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_opendesign_ui_system_mutation_test.sh	sh	entry	heavy	bash	-	auto

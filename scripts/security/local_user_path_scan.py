@@ -10,29 +10,42 @@ Rule (CM-NO-LOCAL-USER-PATHS, section 11.4.10 / 11.4.303)
 
 Views each blob is read through
     raw bytes; UTF-16 and UTF-32 (both byte orders); decoded escapes (percent,
-    HTML entities, \\uXXXX, \\xNN, backslashes dropped, repeated); joined lines;
-    base64 (all three alignments, also wrapped); hex; zip members, gzip, xz,
-    bzip2, zstd streams (nested up to 4 levels); PDF text layer and PDF Flate
-    streams; PNG compressed chunks; SQLite cells; the tracked path itself. A
-    symlink's blob is its target text. A 7z, lz4 or rar file, a corrupt
-    container, or any unexpected error is BLIND, never a pass.
+    HTML entities, \\uXXXX, \\xNN, octal, backslashes dropped, repeated);
+    invisible characters removed (soft hyphen, zero width, BOM); markup tags
+    removed; joined lines (also across a trailing dash); base64 (all three
+    alignments, also wrapped); hex (also of the UTF-16 spellings); zip members,
+    gzip, xz, lzma, bzip2, zstd and zlib streams (nested up to 4 levels); PDF
+    text layer and PDF Flate streams; PNG compressed chunks; SQLite cells and
+    schema objects; the tracked path itself. A symlink's blob is its target
+    text. A 7z, lz4 or rar file, a corrupt container, a declared compressed
+    stream that cannot be inflated, or any unexpected error is BLIND, never a
+    pass.
 
 Out of scope (stated, not silently)
-    Text drawn inside images (no OCR); the name split by characters other than
-    line breaks; encodings not listed above; untracked files; submodule
-    content (its own repository); history before the scanned tree; another
-    operator's account name (the scan looks for the running account).
+    NOT DETECTED: text drawn inside images (no OCR); the name split by a space,
+    punctuation, a NUL byte or "&period;"; reversed or rot13 text; fullwidth or
+    other look-alike letters inside the first 5 characters; mixed-case base64;
+    base64 of compressed data; base64 of base64; base32; raw deflate without a
+    container; a truncated name shorter than 5 characters or not right after
+    home, Users, media, mnt or tmp; encodings not listed above. Also outside
+    the scan: untracked files; submodule content (its own repository); history
+    before the scanned tree; another operator's account name (the scan looks
+    for the running account).
 
 What is scanned
     The git INDEX (`git ls-files -s`), or the tree of --rev. Never the worktree.
+    The exclusions file is read from that same tree (--exclusions is a test
+    seam).
 
 Exclusions (TSV: kind, path, pin, reason, item; exact paths, no globs)
     file   pin = sha256 of the whole blob (hash-recorded evidence).
     lines  pin = <sha256 of one line without newline>:<occurrences in that line>
-    cells  pin = <sha256 of one SQLite cell value>:<occurrences in that cell>
-    owed   pin = -  ; the hits are reported as OWED, never as clean.
+           one row per occurrence of such a line; no other view may hold more.
+    cells  pin = <sha256 of one SQLite cell or schema text>:<occurrences in it>
+           one row per such unit; no other view may hold more.
+    owed   pin = sha256 of the whole blob; reported as OWED, never as clean.
     A row that no longer matches is STALE and fails. A new or changed
-    occurrence is a HIT and fails.
+    occurrence is a HIT and fails. A row never exempts more than it pins.
 
 Output
     Paths, view names and counts only. File CONTENT is never printed. Every
@@ -81,9 +94,17 @@ from compression import zstd
 MAX_DEPTH = 4
 MAX_BYTES = 256 * 1024 * 1024
 GENERIC = {"root", "user", "admin", "runner", "build", "ubuntu"}
-KINDS = ("file", "lines", "cells", "owed")
+PINS = {"file": r"[0-9a-f]{64}", "owed": r"[0-9a-f]{64}",
+        "lines": r"[0-9a-f]{64}:[1-9][0-9]*", "cells": r"[0-9a-f]{64}:[1-9][0-9]*"}
+DEFAULT_EXCLUSIONS = "docs/security/local_path_mask_exclusions.tsv"
+# characters that print as nothing: soft hyphen, zero width space/joiners, word joiner, BOM
+INVISIBLE = "\u00ad\u200b\u200c\u200d\u2060\ufeff"
+INVIS_STR = re.compile("[%s]" % INVISIBLE)
+INVIS = re.compile(b"|".join(re.escape(c.encode()) for c in INVISIBLE))
 ESC = re.compile(rb"%[0-9a-fA-F]{2}|&#|&[a-zA-Z]+;|\\")
 UESC = re.compile(rb"\\(?:u00|x)([0-9a-fA-F]{2})")
+OESC = re.compile(rb"\\([0-3][0-7]{2})")
+TAG = re.compile(rb"<[^<>]{0,400}>")
 
 
 class Blind(Exception):
@@ -97,7 +118,7 @@ class Name:
         self.text = name.lower()
         self.b = self.text.encode()
         self.wide = [self.text.encode(c) for c in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")]
-        self.hex = self.b.hex().encode()
+        self.hex = [self.b.hex().encode()] + [w.hex().encode() for w in self.wide[:2]]
         self.b64 = set()
         for spelled in (self.text, self.text.capitalize(), self.text.upper()):
             raw = spelled.encode()
@@ -123,10 +144,12 @@ class Name:
 def decode_escapes(low):
     cur = low
     for _ in range(4):
-        new = urllib.parse.unquote_to_bytes(cur)
-        new = html.unescape(new.decode("latin-1")).encode("latin-1", "replace")
+        new = urllib.parse.unquote_to_bytes(INVIS.sub(b"", cur))
+        text = INVIS_STR.sub("", html.unescape(new.decode("latin-1")))
+        new = text.encode("latin-1", "replace")
         new = UESC.sub(lambda m: bytes([int(m.group(1), 16)]), new)
-        new = new.replace(b"\\", b"").lower()
+        new = OESC.sub(lambda m: bytes([int(m.group(1), 8)]), new)
+        new = INVIS.sub(b"", new.replace(b"\\", b"").lower())
         if new == cur:
             break
         cur = new
@@ -142,20 +165,26 @@ def text_views(data, name):
     wide = sum(low.count(w) for w in name.wide)
     if wide:
         yield "utf16-32", wide
-    if ESC.search(low):
-        extra = decode_escapes(low).count(name.b) - raw
+    decoded = low
+    if ESC.search(low) or INVIS.search(low):
+        decoded = decode_escapes(low)
+        extra = decoded.count(name.b) - raw
         if extra > 0:
             yield "escaped", extra
+    if b"<" in decoded:
+        outside = sum(part.count(name.b) for part in TAG.split(decoded))
+        extra = TAG.sub(b"", decoded).count(name.b) - outside
+        if extra > 0:
+            yield "markup", extra
     if b"\n" in low:
-        joined = re.sub(rb"\\?\r?\n[ \t]*", b"", low)
-        extra = joined.count(name.b) - raw
+        extra = max(re.sub(mark + rb"\r?\n[ \t]*", b"", low).count(name.b) for mark in (rb"\\?", rb"-?")) - raw
         if extra > 0:
             yield "wrapped", extra
     flat = re.sub(rb"[\r\n]+[ \t]*", b"", data)
     n = sum(flat.count(n64) for n64 in name.b64)
     if n:
         yield "base64", n
-    n = low.count(name.hex)
+    n = sum(low.count(h) for h in name.hex)
     if n:
         yield "hex", n
     if name.trunc:
@@ -175,13 +204,29 @@ def inflate(data, make):
     return out
 
 
+def unzlib(data, what):
+    """A whole zlib stream, or Blind: a partial or unreadable stream is never clean."""
+    d = zlib.decompressobj()
+    try:
+        out = d.decompress(data, MAX_BYTES + 1)
+    except zlib.error:
+        raise Blind("unreadable %s" % what)
+    if len(out) > MAX_BYTES or not d.eof:
+        raise Blind("truncated or oversized %s" % what)
+    return out
+
+
 def pdf_views(data, name):
-    for m in re.finditer(rb"stream\r?\n", data):
-        d = zlib.decompressobj()
-        try:
-            out = d.decompress(data[m.end():], MAX_BYTES)
-        except zlib.error:
-            continue  # not a Flate stream; its raw bytes are already scanned
+    for m in re.finditer(rb"(?<!end)stream\r?\n", data):
+        head = data[max(0, m.start() - 4096):m.start()]
+        head = head[max(head.rfind(b" obj"), 0):]
+        if b"/FlateDecode" in head or b"/Fl " in head:
+            out = unzlib(data[m.end():], "PDF Flate stream")
+        else:
+            try:
+                out = zlib.decompressobj().decompress(data[m.end():], MAX_BYTES)
+            except zlib.error:
+                continue  # not a Flate stream; its raw bytes are already scanned
         for view, n in text_views(out, name):
             yield "pdf-stream-" + view, n
     tool = shutil.which("pdftotext")
@@ -198,8 +243,11 @@ def pdf_views(data, name):
         yield "pdf-text-" + view, n
 
 
-def sqlite_cells(data, name):
-    """Yield (table, column, value bytes, count) for every cell holding the name."""
+def sqlite_units(data, name, compact=False):
+    """Every value a SQLite database holds: each table cell and each schema text.
+
+    Returns [(table, column, value bytes)], and with compact=True also the
+    bytes of a VACUUMed copy (no free pages, no trailing bytes)."""
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "in.db")
         with open(path, "wb") as f:
@@ -207,20 +255,39 @@ def sqlite_cells(data, name):
         try:
             con = sqlite3.connect("file:%s?mode=ro&immutable=1" % path, uri=True)
             con.text_factory = bytes
-            tables = [r[0].decode() for r in con.execute(
-                "select name from sqlite_master where type='table'")]
+            units = []
+            tables = []
+            for kind, tname, tbl, sql in con.execute("select type, name, tbl_name, sql from sqlite_master"):
+                if kind == b"table":
+                    tables.append(tname.decode())
+                for col, val in (("name", tname), ("tbl_name", tbl), ("sql", sql)):
+                    if isinstance(val, bytes):
+                        units.append(("sqlite_master", col, val))
             for t in tables:
                 cur = con.execute('select * from "%s"' % t.replace('"', '""'))
                 cols = [c[0] for c in cur.description]
                 for row in cur:
-                    for col, val in zip(cols, row):
-                        if isinstance(val, bytes):
-                            n = sum(c for _, c in text_views(val, name))
-                            if n:
-                                yield t, col, val, n
+                    units += [(t, col, val) for col, val in zip(cols, row) if isinstance(val, bytes)]
+            small = None
+            if compact:
+                copy = os.path.join(tmp, "vacuum.db")
+                con.execute("vacuum into ?", (copy,))
+                with open(copy, "rb") as f:
+                    small = f.read()
             con.close()
         except sqlite3.Error as exc:
             raise Blind("unreadable SQLite database (%s)" % type(exc).__name__)
+    return units, small
+
+
+def cell_hits(units, name, depth=0):
+    """Yield (table, column, value, views Counter) for every unit holding the name."""
+    for t, col, val in units:
+        found = collections.Counter()
+        for view, n in views(val, name, depth + 1):
+            found[view] += n
+        if found:
+            yield t, col, val, found
 
 
 def views(data, name, depth=0):
@@ -228,8 +295,12 @@ def views(data, name, depth=0):
     if depth > MAX_DEPTH:
         raise Blind("container nesting deeper than the scan limit")
     yield from text_views(data, name)
-    head = data[:8]
-    if head.startswith(b"PK\x03\x04"):
+    head = data[:16]
+    if head.startswith(b"SQLite format 3\0"):
+        for _, _, _, found in cell_hits(sqlite_units(data, name)[0], name, depth):
+            for view, n in found.items():
+                yield "sqlite-" + view, n
+    elif head.startswith(b"PK\x03\x04"):
         try:
             z = zipfile.ZipFile(io.BytesIO(data))
             members = [(i.filename, z.read(i)) for i in z.infolist() if i.file_size <= MAX_BYTES]
@@ -254,6 +325,19 @@ def views(data, name, depth=0):
     elif head.startswith(b"\x28\xb5\x2f\xfd"):
         for view, n in views(inflate(data, zstd.ZstdFile), name, depth + 1):
             yield "zstd-" + view, n
+    elif head.startswith(b"\x5d\x00\x00"):
+        for view, n in views(inflate(data, lzma.LZMAFile), name, depth + 1):
+            yield "lzma-" + view, n
+    elif head.startswith((b"\x78\x01", b"\x78\x9c", b"\x78\xda")):
+        for view, n in views(unzlib(data, "zlib stream"), name, depth + 1):
+            yield "zlib-" + view, n
+    elif head.startswith(b"\x78\x5e"):  # also the plain text "x^": only a whole stream counts
+        try:
+            out = unzlib(data, "zlib stream")
+        except Blind:
+            return
+        for view, n in views(out, name, depth + 1):
+            yield "zlib-" + view, n
     elif head.startswith((b"7z\xbc\xaf\x27\x1c", b"\x04\x22\x4d\x18", b"Rar!\x1a\x07")):
         raise Blind("a 7z, lz4 or rar file cannot be opened")
     elif head.startswith(b"%PDF-"):
@@ -265,15 +349,17 @@ def views(data, name, depth=0):
             kind = data[pos + 4:pos + 8]
             body = data[pos + 8:pos + 8 + size]
             pos += 12 + size
-            if kind in (b"zTXt", b"iTXt", b"iCCP"):
-                z = body.find(b"\x78", body.find(b"\x00") + 1)
-                if z >= 0:
-                    try:
-                        out = zlib.decompressobj().decompress(body[z:], MAX_BYTES)
-                    except zlib.error:
-                        continue
-                    for view, n in text_views(out, name):
-                        yield "png-" + view, n
+            z = None
+            if kind in (b"zTXt", b"iCCP"):
+                z = body[body.find(b"\x00") + 2:]  # keyword NUL, method byte, stream
+            elif kind == b"iTXt":
+                i = body.find(b"\x00") + 1
+                if body[i:i + 1] == b"\x01":  # compressed: flag, method, language NUL, keyword NUL
+                    parts = body[i + 2:].split(b"\x00", 2)
+                    z = parts[2] if len(parts) == 3 else b""
+            if z is not None:
+                for view, n in text_views(unzlib(z, "PNG compressed chunk"), name):
+                    yield "png-" + view, n
 
 
 def entries(root, rev):
@@ -331,22 +417,18 @@ def line_hits(data, name):
     return out
 
 
-def read_exclusions(path):
+def read_exclusions(data):
     rows = collections.defaultdict(list)
-    if not path:
-        return rows
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().split("\n")
-    except OSError:
-        raise Blind("the exclusions file cannot be read")
+    lines = data.decode("utf-8").split("\n")
     for no, line in enumerate(lines, 1):
         if not line or line.startswith("#"):
             continue
         cols = line.split("\t")
-        if len(cols) != 5 or cols[0] not in KINDS or not all(c.strip() for c in cols):
+        if len(cols) != 5 or cols[0] not in PINS or not all(c.strip() for c in cols):
             raise Blind("exclusions line %d is not kind, path, pin, reason, item" % no)
         kind, target, pin = cols[0], cols[1], cols[2]
+        if not re.fullmatch(PINS[kind], pin):
+            raise Blind("exclusions line %d has no content pin of the form its kind needs" % no)
         if rows[target] and rows[target][0][0] != kind:
             raise Blind("exclusions line %d mixes kinds for one path" % no)
         rows[target].append((kind, pin))
@@ -354,41 +436,60 @@ def read_exclusions(path):
 
 
 def judge(data, found, rows, name):
-    """Return (status, detail). status: excluded | owed | hit | stale."""
+    """Return (status, detail). status: excluded | owed | hit | stale.
+
+    An excluded file holds exactly what its rows pin: nothing more (hit),
+    nothing less (stale), judged per view and per occurrence."""
     if not rows:
         return "hit", found
     kind = rows[0][0]
-    if kind == "owed":
-        return "owed", found
-    if kind == "file":
-        return ("excluded", found) if sha256(data) in {p for _, p in rows} else ("hit", found)
+    if kind in ("file", "owed"):
+        if sha256(data) in {p for _, p in rows}:
+            return ("owed" if kind == "owed" else "excluded"), found
+        return "hit", found
     pins = collections.Counter(p for _, p in rows)
+    expected = collections.Counter()
+    have = collections.Counter()
     if kind == "lines":
         have = line_hits(data, name)
-        allowed_total = sum(int(p.rsplit(":", 1)[1]) * min(c, have[p]) for p, c in pins.items())
-        bad = [p for p in have if have[p] > pins[p]]
+        for line in data.split(b"\n"):
+            for view, n in text_views(line, name):
+                expected[view] += n
+        unexplained = [v for v, n in found.items() if n > expected[v]]
     else:
-        have = collections.Counter()
-        for _, _, val, n in sqlite_cells(data, name):
-            have["%s:%d" % (sha256(val), n)] += 1
-        # one pin allows any number of cells with that exact value
-        allowed_total = sum(int(p.rsplit(":", 1)[1]) * have[p] for p in set(pins))
-        bad = [p for p in have if p not in pins]
-    # every occurrence in every view must be explained by a pinned line or cell
-    unexplained = {v: n for v, n in found.items() if n > allowed_total}
+        if not data.startswith(b"SQLite format 3\0"):
+            return "hit", found
+        units, small = sqlite_units(data, name, compact=True)
+        for _, _, val, views_of in cell_hits(units, name):
+            have["%s:%d" % (sha256(val), sum(views_of.values()))] += 1
+            for view, n in text_views(val, name):
+                expected[view] += n
+        compacted = collections.Counter(dict(text_views(small, name)))
+        # bytes of the file outside every value (free pages, trailing data)
+        unexplained = [v for v, n in text_views(data, name) if n > max(expected[v], compacted[v])]
+    bad = [p for p in have if have[p] > pins[p]]
     if bad or unexplained:
         return "hit", dict(found, unpinned=len(bad))
-    if any(p not in have for p in pins):
+    if any(have[p] < pins[p] for p in pins):
         return "stale", found
     return "excluded", found
 
 
 def scan(root, rev, excl, name):
+    """excl: an explicit exclusions file, or None for the one in the scanned tree."""
     blobs = Blobs(root)
-    rows = read_exclusions(excl)
+    listed = list(entries(root, rev))
+    if excl is None:
+        rows = read_exclusions(b"".join(blobs.get(s) for s, p in listed if p == DEFAULT_EXCLUSIONS))
+    else:
+        try:
+            with open(excl, "rb") as f:
+                rows = read_exclusions(f.read())
+        except OSError:
+            raise Blind("the exclusions file cannot be read")
     res = {"files": 0, "hits": {}, "excluded": {}, "owed": {}, "stale": []}
     seen = set()
-    for sha, path in entries(root, rev):
+    for sha, path in listed:
         res["files"] += 1
         seen.add(path)
         low = path.lower().encode("utf-8", "surrogateescape")
@@ -432,6 +533,10 @@ def selftest(name):
         "gzip-raw": gzip.compress(raw), "xz-raw": lzma.compress(raw),
         "bzip2-raw": bz2.compress(raw), "zstd-raw": zstd.compress(raw), "zip-raw": z.getvalue(),
     }
+    cases.update({
+        "markup": ("%s<wbr>%s\n" % (n[:half], n[half:])).encode(),
+        "zlib-raw": zlib.compress(raw), "lzma-raw": lzma.compress(raw, format=lzma.FORMAT_ALONE),
+    })
     if len(n) > 5:
         cases["truncated"] = ("/home/%s /z\n" % n[:5]).encode()
     for view, blob in cases.items():
@@ -445,7 +550,7 @@ def selftest(name):
         con.commit()
         con.close()
         with open(db, "rb") as f:
-            if not list(sqlite_cells(f.read(), name)):
+            if not list(cell_hits(sqlite_units(f.read(), name)[0], name)):
                 raise Blind("control needle not found in a SQLite cell")
     if list(views(b"/home/USER/.cache zqxv\n", name)):
         raise Blind("negative control: a clean text was reported")
@@ -487,8 +592,9 @@ def main(argv):
                 data = blobs.get(sha)
                 print("file\t%s\t%s" % (name.redact(path), sha256(data)))
                 if data.startswith(b"SQLite format 3\0"):
-                    for t, col, val, n in sqlite_cells(data, name):
-                        print("cells\t%s\t%s:%d\t# %s.%s" % (name.redact(path), sha256(val), n, t, col))
+                    for t, col, val, found in cell_hits(sqlite_units(data, name)[0], name):
+                        print("cells\t%s\t%s:%d\t# %s.%s"
+                              % (name.redact(path), sha256(val), sum(found.values()), t, col))
                 else:
                     for pin, c in line_hits(data, name).items():
                         for _ in range(c):

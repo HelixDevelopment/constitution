@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-16T16:00:00Z |
 | Status | active |
@@ -19,16 +19,19 @@ forms one by one; every review found another separator encoding, so that list wa
 
 ## Views
 
-raw bytes; UTF-16 and UTF-32; decoded percent, HTML-entity, `\uXXXX` and `\xNN` escapes with
-backslashes dropped (repeated); joined lines; base64 (three alignments, also wrapped); hex; zip
-members, gzip, xz, bzip2 and zstd streams (nested up to four levels); the PDF text layer and PDF
-Flate streams; PNG compressed chunks; SQLite cells; the tracked path itself; a symlink's target
-text. A 7z, lz4 or rar file, a corrupt container, a missing `pdftotext` or any unexpected error is
-BLIND, never a pass.
+raw bytes; UTF-16 and UTF-32; decoded percent, HTML-entity, `\uXXXX`, `\xNN` and octal escapes with
+backslashes dropped (repeated); invisible characters removed (soft hyphen, zero width, BOM); markup
+tags removed; joined lines, also across a trailing dash; base64 (three alignments, also wrapped);
+hex, also of the UTF-16 spellings; zip members, gzip, xz, lzma, bzip2, zstd and zlib streams (nested
+up to four levels); the PDF text layer and PDF Flate streams; PNG compressed chunks; SQLite cells
+and schema objects; the tracked path itself; a symlink's target text. A 7z, lz4 or rar file, a
+corrupt container, a declared compressed stream that cannot be inflated, a missing `pdftotext` or
+any unexpected error is BLIND, never a pass.
 
 ## What is scanned
 
-The git index (`git ls-files -s`), or the tree of `--rev`. Never the worktree.
+The git index (`git ls-files -s`), or the tree of `--rev`. Never the worktree. The exclusions file
+is read from that same tree; `--exclusions FILE` overrides it for tests.
 
 ## Exclusions
 
@@ -37,18 +40,20 @@ TSV, five columns: `kind`, `path`, `pin`, `reason`, `item`. Exact paths, no glob
 | kind | pin | meaning |
 | --- | --- | --- |
 | `file` | sha256 of the blob | the whole file is excluded while its bytes are unchanged |
-| `lines` | `<sha256 of one line>:<occurrences>` | one row per occurrence line |
-| `cells` | `<sha256 of one SQLite cell value>:<occurrences>` | that cell value, any number of cells |
-| `owed` | `-` | reported as `OWED`, never as clean; not pinned, so it must stay rare |
+| `lines` | `<sha256 of one line>:<occurrences>` | one row per occurrence of the line |
+| `cells` | `<sha256 of one SQLite cell or schema text>:<occurrences>` | one row per such unit |
+| `owed` | sha256 of the blob | reported as `OWED`, never as clean |
 
-A row that no longer matches is `STALE` and fails. A new or changed occurrence is a `HIT`.
+For `lines` and `cells` every view of the file is counted: an occurrence that the pinned lines or
+cells do not explain is a `HIT`. A row that no longer matches is `STALE` and fails. A pin of the
+wrong form is BLIND.
 
 ## Usage
 
 ```sh
 python3 -I scripts/security/local_user_path_scan.py selftest
 python3 -I scripts/security/local_user_path_scan.py scan --root . \
-  --exclusions docs/security/local_path_mask_exclusions.tsv [--rev REV] [--json OUT]
+  [--rev REV] [--json OUT]
 python3 -I scripts/security/local_user_path_scan.py pins --root . PATH...   # exclusion pins
 ```
 
@@ -66,9 +71,13 @@ python3 >= 3.14 (`compression.zstd`), git, `pdftotext` when a PDF is tracked.
 
 ## Honest boundary (§11.4.6)
 
-Not covered: text drawn inside images (no OCR); the name split by characters other than line
-breaks; encodings not listed above; untracked files; submodule content; history before the scanned
-tree; another operator's account name (the running account is the one searched for).
+Declared limits, each measured as not detected: text drawn inside images (no OCR); the name split by
+a space, punctuation, a NUL byte or `&period;`; reversed or rot13 text; fullwidth or other
+look-alike letters inside the first five characters; mixed-case base64; base64 of compressed data;
+base64 of base64; base32; raw deflate without a container; a truncated name shorter than five
+characters or not right after `home`, `Users`, `media`, `mnt` or `tmp`. Also outside the scan:
+encodings not listed above; untracked files; submodule content; history before the scanned tree;
+another operator's account name (the running account is the one searched for).
 
 ## Related scripts
 
@@ -78,4 +87,4 @@ tree; another operator's account name (the running account is the one searched f
 
 ## Last verified
 
-2026-12-16: selftest and the paired test (58 cases, 38 mutants) on this host.
+2026-12-16: selftest and the paired test (95 cases, 52 mutants) on this host.
