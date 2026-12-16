@@ -26,7 +26,8 @@
 #   G22 r3 R3-C       `x=$(nproc); <literal> -x` (derived name only inside an option word)            -> FAIL (1)
 #   G23 r3 R3-C       `<literal> "nproc is the tool"` (token only in plain string text)               -> FAIL (1)
 #   G24 r3 R3-C       `<literal> | grep nproc` (token after a pipe)                                    -> FAIL (1)
-#   G25 r3 R3-C       `JOBS=$( { nproc || echo 4; } )` (the match starts in the enclosing statement)  -> PASS (0)
+#   G25 r3 R3-C       `JOBS=$( { echo 4; nproc; } )` (the match starts in the enclosing statement)    -> PASS (0)
+#                     (review r9 C: the earlier `nproc || echo 4` text is a literal fallback now, so FAIL)
 #   G26 r4 RV-S1      `<literal> 'nproc is not called here'` (token only in single-quoted text)        -> FAIL (1)
 #   G27 r4 RV-S2      `JOBS=$((n / 2)); n=$(nproc)` (variable assigned in a LATER statement)           -> FAIL (1)
 #   G28 r4 F-B        `( n=$(nproc); <literal> )` (statement list inside a ( ) group)                  -> FAIL (1)
@@ -136,7 +137,7 @@ $t2"
 mkfix "$sb/f17" "$clean
 $tl; nproc >/dev/null"
 fx18='n=$(nproc); JOBS=$((n / 2))'   # host-limit: test-fixture G20 fixture text
-fx23='JOBS=$( { nproc || echo 4; } )'   # host-limit: test-fixture G25 fixture text
+fx23='JOBS=$( { echo 4; nproc; } )'   # host-limit: test-fixture G25 fixture text
 fx26="$tl 'nproc is not called here'"
 fx27='JOBS=$((n / 2)); n=$(nproc)'   # host-limit: test-fixture G27 fixture text
 fx28="( n=\$(nproc); $tl )"
