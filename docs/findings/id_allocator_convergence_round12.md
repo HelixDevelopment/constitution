@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-16 |
 | Last modified | 2026-12-16 |
 | Status | active (PROVISIONAL: revision 12 is not yet independently reviewed) |
@@ -326,9 +326,35 @@ The N7 runner itself has four mutants (RN1 to RN4), each killed by the runner se
 
 ## Final runs on the committed head
 
-Not yet run when this document was first committed. The runs on the committed head (both full
-suites twice, the named mutation run twice, the runner self-test and the live database check) are
-recorded here by the follow-up docs commit.
+Run on `f916b267` by `final_runs.sh` (one run at a time, `nice -n 10`, the 1-minute load at most
+25 before each start), 2026-12-16 03:11 to 06:25 CET. Logs and the summary are in
+`/mnt/DATA7TB/claude-tmp/reviews/ida_r8/final/`. The working tree was clean before and after, and
+the five code and test files hashed before the first run verified after the last one
+(`final_tree_verify.txt`: all `OK`, `verify_rc=0`, the head still `f916b267`).
+
+| Run | Result | Exit | Seconds |
+| --- | --- | --- | --- |
+| Full suite, sqlite 3.46.1, run A | `Ran 691 tests`, `OK (skipped=4)` | 0 | 817 |
+| Full suite, sqlite 3.46.1, run B | `Ran 691 tests`, `OK (skipped=4)` | 0 | 844 |
+| Full suite, sqlite 3.53.1, run A | `Ran 691 tests`, `OK` | 0 | 972 |
+| Full suite, sqlite 3.53.1, run B | `Ran 691 tests`, `OK` | 0 | 1006 |
+| Named mutation run A | `test names: 234, each selects at least one test`; `killed=284 survived=0 no-run=0` | 0 | 4028 |
+| Named mutation run B | the same | 0 | 3958 |
+| Runner self-test | five cases ok, `cases: failed=0` | 0 | 4 |
+| Live database read, sqlite 3.46.1 | 666 ids, the same as the sqlite3 CLI read-only; positive and negative needles hold; the original file unchanged; `PASS` | 0 | 1 |
+| Live database read, sqlite 3.53.1 | the same; `PASS` | 0 | 0 |
+
+Both 3.46.1 runs skip the same four tests (the FTS5 `contentless_unindexed` rule, which needs
+sqlite 3.48.0; it runs on 3.53.1). The two mutation runs give the same verdict for every one of
+the 284 mutants. `test names: 234` is the 232 of the pre-run plus the two names added for M4.
+
+**Not matching the earlier runs:** both 3.53.1 suite runs print four `ResourceWarning: unclosed
+database` lines (none in the 3.46.1 runs, none in revision 11's final 3.53.1 run). Three appear
+while `test_r12_l2_table_names_of_any_type` imports the tool and one during
+`test_r5_expansion_budget`: these are the moments the garbage collector freed the connections,
+not where they were opened. Which test or which in-process tool call opened them is UNCONFIRMED.
+No test result is affected. Finding and closing the connections is owed (see
+[Owed](#owed-and-unconfirmed)).
 
 ## Disclosures
 
@@ -374,6 +400,9 @@ recorded here by the follow-up docs commit.
   ran.
 - The mutation self-test (`tests/test_id_allocator_mutation_selftest.sh`) and the runner are not
   wired into a gate.
+- The four `ResourceWarning: unclosed database` lines of the sqlite 3.53.1 suite runs (see
+  [Final runs](#final-runs-on-the-committed-head)): find which test or in-process tool call
+  leaves a connection open, and close it.
 - UNCONFIRMED: every result above on sqlite versions other than 3.46.1 and 3.53.1.
 - UNCONFIRMED: the super-journal length boundary by measurement (see Disclosures).
 - Ids split across overflow pages of a large database: UNCONFIRMED (unchanged).
