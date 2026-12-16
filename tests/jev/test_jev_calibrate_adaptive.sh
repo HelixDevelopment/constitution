@@ -1311,6 +1311,10 @@ FC
     RC=0; env JEV_STATE_DIR="$T/mgst" JEV_SELF_STAT_FILE="$T/mgstat" JEV_SELF_PGID_REPORT=1 PATH="$T/mgbin:$PATH" bash "$D/jev-calibrate.sh" --now --dry-run >"$T/o" 2>"$T/e" || RC=$?
     assert_rc 2 "$RC" "MG1e an 8-digit group ($mgn) is refused: rc 2"
     assert_contains "$T/e" "cannot read this run's own process group" "MG1e and says it cannot read its own group"
+    # the same 8 digits through the ps fallback (stat unreadable): refused at the final check too (the 7-digit bound is checked twice)
+    mkdir -p "$T/mgbin8"; printf '#!/usr/bin/env bash\necho 12345678\n' > "$T/mgbin8/ps"; chmod +x "$T/mgbin8/ps"
+    RC=0; env JEV_STATE_DIR="$T/mgst" JEV_SELF_STAT_FILE="$T/no-such-stat" JEV_SELF_PGID_REPORT=1 PATH="$T/mgbin8:$PATH" bash "$D/jev-calibrate.sh" --now --dry-run >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 2 "$RC" "MG1e an 8-digit group from the ps fallback is refused: rc 2"
   fi
   if begin P1; then
     # P1 (F-I) pruning the old thresholds copies is safe for a config dir whose path holds a space ("$T/c fg"): the copies are an
@@ -1745,7 +1749,7 @@ PY
   mutant rv7-mypgid-stat-six-digits $C '[[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || MY_PGID="$(ps' '[[ "$MY_PGID" =~ ^[1-9][0-9]{0,5}$ ]] || MY_PGID="$(ps' calibrator 'MG1e'   # M-D
   mutant rv7-mypgid-refusal-six-digits $C 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || [ "$MY_PGID" -le 1 ]; then' 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,5}$ ]] || [ "$MY_PGID" -le 1 ]; then' calibrator 'MG1e'
   mutant rv7-mypgid-eight-digits   $C 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || [ "$MY_PGID" -le 1 ]; then' 'if ! [[ "$MY_PGID" =~ ^[1-9][0-9]{0,7}$ ]] || [ "$MY_PGID" -le 1 ]; then' calibrator 'MG1e'
-  mutant rv6r-mypgid-six-digits-mg1a $C '[[ "$MY_PGID" =~ ^[1-9][0-9]{0,6}$ ]] || MY_PGID="$(ps' '[[ "$MY_PGID" =~ ^[1-9][0-9]{0,5}$ ]] || MY_PGID="$(ps' calibrator 'MG1a'
+  # rv6r-mypgid-six-digits-mg1a (reviewer mutant, killed by MG1a only on a host whose shell group has 7 digits) is NOT adopted: its kill depends on the host's pids; rv7-mypgid-stat-six-digits is the host-independent form
   mutant rv6r-exit-wait-0          $C 'EXIT_WAIT_TICKS=100; _JEV_COMMITTED=0' 'EXIT_WAIT_TICKS=0; _JEV_COMMITTED=0' calibrator 'FG1'
   mutant rv6r-commit-sig-not-acted $C '(exit $_jev_sig)" >&2; xit "$_jev_sig"; }' '(exit $_jev_sig)" >&2; }' calibrator 'FF1t FF1i'
   mutant rv6r-reader-chunk-uncapped $C 'os.read(i,min(c,65536))' 'os.read(i,65536)' calibrator 'O1'
@@ -1754,7 +1758,7 @@ PY
   r1mutant rv6r-reap-pgfile-kept   $C $'  rm -f -- "$pgf"\n' '' calibrator 'R1'
   mutant rv6r-reap-grace-tenth     $C '[ "$i" -lt $((grace * 10)) ]' '[ "$i" -lt $((grace)) ]' calibrator 'RG1'
   mutant rv6r-reset-put-unchecked  $S 'flock -w 30 8 || exit 1; skips_put 0 )' 'flock -w 30 8 || exit 1; skips_put 0; true )' scheduler 'C7'
-  mutant rv6r-reset-failure-silent $S '0|1) skips_reset || { log' '0|1) skips_reset || true; false || { log' scheduler 'C7'
+  mutant rv6r-reset-failure-silent $S '0|1) skips_reset || { log' '0|1) skips_reset || { :; } || { log' scheduler 'C7'
   # S1 (empty pid file) and its atomic write
   r1mutant rv7-reap-empty-pgfile-deleted $C $'  [ -n "$pg" ] || return 0\n' $'  [ -n "$pg" ] || { rm -f -- "$pgf"; return 0; }\n' calibrator 'R2'
   r1mutant rv7-reap-pg-six-digits  $C '  [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ]' '  [[ "$pg" =~ ^[1-9][0-9]{0,5}$ ]] && [ "$pg" -gt 1 ]' calibrator 'R2'
