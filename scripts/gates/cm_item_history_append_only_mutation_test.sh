@@ -507,6 +507,10 @@ step2 FA10 '"docs/qa/mid.txt "' 'docs/qa/mid.txt ' 'docs/qa/mid.txt '   # the en
 SP130="$(printf ' %.0s' $(seq 1 130))"
 step2 FA11 "\"docs/qa/mid.txt$(printf ' %.0s' $(seq 1 65))…\"" "docs/qa/mid.txt$SP130" docs/qa/mid.txt   # padding past the 120-byte cut, then the 80-byte cut
 step2 FA12 "\"$(printf ' %.0s' $(seq 1 80))…\"" "${SP130}docs/qa/mid.txt" docs/qa/mid.txt
+newrepo "$F/FA14"; vehicle "$F/FA14"   # a padded (unwritable) audit row sits BEFORE the real one for the same step: the real gate skips it and accepts the real chain
+fx correctq "$F/FA14/$DB" 7 2 Fixed '"docs/qa/old.txt"' docs/qa/mid.txt 'docs/qa/mid.txt '
+fx correctq "$F/FA14/$DB" 8 2 Fixed '"docs/qa/old.txt"' docs/qa/mid.txt docs/qa/mid.txt; commit "$F/FA14" c1
+fx correctq "$F/FA14/$DB" 9 2 Fixed '"docs/qa/mid.txt"' docs/qa/final.txt docs/qa/final.txt; commit "$F/FA14" c2
 newrepo "$F/FU4"; vehicle "$F/FU4"   # a stored value that starts with U+001C: Go keeps it, Python's strip would not
 fx correctq "$F/FU4/$DB" 7 2 Fixed '"docs/qa/old.txt"' $'\x1cdocs/qa/new.txt' $'\x1cdocs/qa/new.txt'; commit "$F/FU4" c1
 newrepo "$F/FU3"; vehicle "$F/FU3"
@@ -631,7 +635,7 @@ CASES=(
     "H60 1 H60" "H61 2 H61" "H62 0 H62 --trunk origin/main"
     "H63 0 H63" "H64 0 H64" "H65 0 H65" "H66 0 H66" "H67 0 H67" "H68 1 H68" "H69 1 H69"
     "FAC 0 FAC" "FA1 1 FA1" "FA2 1 FA2" "FA3 1 FA3" "FA5 1 FA5" "FA6 0 FA6" "FA7 0 FA7" "FA8 1 FA8" "FA9 1 FA9"
-    "FA10 1 FA10" "FA11 0 FA11" "FA12 0 FA12"
+    "FA10 1 FA10" "FA11 0 FA11" "FA12 0 FA12" "FA14 0 FA14"
     "FU1g 0 FU1g" "FU1h 0 FU1h" "FU2 0 FU2" "FU3 1 FU3" "FU4 0 FU4" "FU5 0 FU5" "FU6 1 FU6"
     "EA 0 EA" "EB 0 EB" "EF 0 EF" "EV 0 EV" "ET 0 ET" "EBS 0 EBS" "EQ 0 EQ" "EX1 0 EX1" "EX7 0 EX7" "EU1 0 EU1"
     "EU2 0 EU2" "EXS 0 EXS" "FA13 1 FA13" "EN1 1 EN1" "EN2 1 EN2" "EN3 1 EN3"
@@ -801,11 +805,13 @@ X_OLD2='' X_NEW2=''
 check_mutant OM1 1 '        if first:
             return b == exact' '        if False:
             return b == exact' FA13
-check_mutant OM2 1 'if go_trim(a) != a:' 'if False:' FA10
+# OM2 is masked at gate level: is_audit (OM6) already refuses any untrimmed audit value before old_possible sees it.
+# The guard itself is pinned where it is reachable, by the unit mutant UOP1 (same edit) below.
+check_mutant OM2 1 'if go_trim(a) != a:' 'if False:' EQUIVALENT
 check_mutant OM3 1 '    fillers = ("", "\n", "\r", " " * 130)' '    fillers = ("", " " * 130)' H66 FA6 FA7
 check_mutant OM4 1 '                    if snippet(w1 + a + q + f2) == b:' '                    if True:' H68 FA1 FA2 FA3 FA5 FA8 FA9
 check_mutant OM5 1 '            return b == exact' '            return True' H69 FA13
-check_mutant OM6 1 '        if not isinstance(aev, str) or go_trim(aev) != aev:' '        if not isinstance(aev, str):' FA10
+check_mutant OM6 1 '        if not isinstance(aev, str) or go_trim(aev) != aev:' '        if not isinstance(aev, str):' FA14
 check_mutant OM7 1 '(cur or "") == go_trim(target or "")' '(cur or "") == (target or "").strip()' FU3 FU4
 check_mutant UQ1 1 '        elif e in "xuU":' '        elif e in "xU":' H63
 check_mutant UQ2 1 '        if e in ESC1:
