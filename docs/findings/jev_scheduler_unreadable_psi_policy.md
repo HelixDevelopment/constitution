@@ -1,36 +1,47 @@
-# Scheduler policy question: unreadable PSI / loadavg input (owed operator decision, §11.4.66)
+# Scheduler policy: unreadable PSI / loadavg input (operator decision 2026-12-16)
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-16 |
-| Status | OPEN - owed operator decision; no policy change made |
-| Roadmap-Item | UNFILED - owed (jev calibration adaptive, review round 4) |
-| Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_schedule.sh case T5u) |
+| Status | DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim); implemented in review round 10 |
+| Roadmap-Item | UNFILED - owed (jev calibration adaptive, review round 5) |
+| Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_schedule.sh, matrix T5m) |
 
-## Fact (read from the code)
+## The decision
 
-`scripts/jev/jev-calibrate-schedule.sh`, `host_busy` and the hard-memory check (`psi_avg10`): when a PSI file
-(`/proc/pressure/cpu`, `/proc/pressure/memory`) or the load average file cannot be read, or carries no `some avg10=` number,
-that input yields an empty value and the gate treats it as NOT busy. This includes the memory PSI that feeds the HARD memory
-ceiling (`JEV_CALIBRATE_HARD_MEM_PSI`): with an unreadable memory PSI file the ceiling can never fire, and the calibrator
-(which has its own per-wave RAM and thread checks, `JEV_MEMINFO_FILE` / `/proc/meminfo`) is the only remaining protection.
-This is a fail-open policy.
+When the MEMORY pressure input (`/proc/pressure/memory`, or `JEV_PSI_MEM_FILE` under `JEV_TEST=1`) is unreadable, empty or carries no
+number (`some avg10=<number>`), the scheduler FAILS CLOSED on the memory ceiling: it refuses to start heavy work. When only the load
+average or the CPU PSI is unusable, it logs and continues (that input then does not apply). This replaces the fail-open policy of rounds
+1-9 for the memory input only; option (b) of the revision-1 question.
 
-## What round 9 changed (visibility only)
+## Defined behaviour (what the code does)
 
-An unreadable input is now said: one `psi-unreadable` (cpu or memory file) or `loadavg-unreadable` line per run and input,
-in `calibration-schedule.log` and on stdout. The verdict is unchanged. Tests: T5u (golden-true per input, golden-false for
-readable inputs, the policy-unchanged assertion, three mutants).
+The three inputs are read ONCE per `--run`; an input is USABLE only when it yields a plain number (`^[0-9]+(\.[0-9]+)?$`). A missing
+file, a directory, an empty file, a file without a `some avg10=` number and `avg10=abc` are all UNUSABLE (one rule; before round 10 a
+non-number was silently read as 0 = not busy).
 
-## The question (operator decision, not made by an agent)
+| Unusable input | Every run kind (daily, weekly, trigger, stale) that has work | Exit | Log (`calibration-schedule.log`) and stdout |
+| --- | --- | --- | --- |
+| memory PSI | REFUSED before the busy check: the calibrator is not started; `busy_skips` is not changed | 0 (the existing skip convention: a skipped window is not a failed unit) | `warn kind=K psi-unreadable(memory pressure file F)` and `skip kind=K reason=fail-closed-memory-ceiling`; stdout `psi-unreadable: ...` and `skipped (memory pressure cannot be measured: fail closed ...)` |
+| cpu PSI | logged, run continues without the cpu check | as the run decides | `psi-unreadable(cpu pressure file F)` |
+| loadavg | logged, run continues without the load check | as the run decides | `loadavg-unreadable(load average file F)` |
 
-Should an unreadable input (a) stay fail-open (a host without PSI still calibrates; today's behaviour), (b) fail closed for the
-memory input only (skip the run: reason `psi-unreadable`; the choice of §11.4.201(4) for a hard host-safety ceiling), (c) fail
-closed for every input, or (d) fail closed only after N consecutive unreadable windows? Considerations: a kernel without PSI
-would then never calibrate under (b) and (c); the starvation bound would need a rule for this case; (b) is the narrowest change
-that makes the hard ceiling real.
+Paths: **quiet** (nothing busy), **busy-skip** (busy through another input, starvation bound not reached) and **forced** (busy, the
+starvation bound `JEV_CALIBRATE_MAX_BUSY_SKIPS` reached, so the window would run low priority). For cpu / loadavg the note is printed on
+all three paths and the verdict is the one the other inputs give. For memory the refusal comes first on all three paths: the FORCED path is
+an operator-configured starvation override and it can NEVER override a memory refusal (the same rule as the hard memory ceiling,
+`JEV_CALIBRATE_HARD_MEM_PSI`, which it also never overrides); a refused forced window still logs. There is no environment switch that
+makes a missing memory PSI acceptable: a host without PSI does not calibrate on its own schedule (manual `jev-calibrate.sh --now` is not
+gated by the scheduler and still works; the calibrator has its own RAM and thread checks).
+
+## Consequences stated, not hidden
+
+- A kernel without PSI (`psi=0`, some containers) now never calibrates under the scheduler; the unit exits 0 and prints the refusal each
+  window, so the cause is in the journal and in the log, but the unit does not turn "failed". Whether it should exit 2 instead (a visible
+  unit failure) is a small follow-up decision, not made here.
+- `jev-calibrate.sh --now` run by hand is unchanged.
 
 ## Not decided here
 
-No code path reads this decision yet. Until it is made the behaviour is (a) plus the visibility lines above.
+P1 (§11.4.285 promotion rule) is untouched and still owed.

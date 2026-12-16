@@ -25,8 +25,12 @@
 # unchanged unit files are not rewritten and trigger no daemon-reload. Only files carrying our marker line are removed.
 # Host-load gate (--run): skipped with exit 0 (logged to $JEV_STATE_DIR/calibration-schedule.log) when cpu PSI some avg10
 # > JEV_CALIBRATE_MAX_CPU_PSI (default 10), memory PSI some avg10 > JEV_CALIBRATE_MAX_MEM_PSI (default 5) or the 1-min
-# load average > JEV_CALIBRATE_MAX_LOAD_PER_CPU (default 0.7) x nproc. An unreadable signal does not block (a missing PSI
-# file means no PSI on this kernel), but it is no longer silent: psi-unreadable / loadavg-unreadable are logged and printed (round 9); the gate reports what it read.
+# load average > JEV_CALIBRATE_MAX_LOAD_PER_CPU (default 0.7) x nproc. Unusable inputs (round 10, operator decision 2026-12-16,
+# docs/findings/jev_scheduler_unreadable_psi_policy.md): an input is usable only when it yields a plain number (a missing file, a
+# directory, an empty file, text without 'some avg10=<number>', 'avg10=abc' are all unusable). Every unusable input is logged and
+# printed (psi-unreadable / loadavg-unreadable). An unusable MEMORY PSI fails CLOSED: the run is refused (exit 0, the skip convention,
+# log reason=fail-closed-memory-ceiling), on every path including the forced starvation-bound window; an unusable CPU PSI or load
+# average is logged and the run continues without that check.
 # Starvation bound: a busy window that HAD work (trigger over threshold, stale inputs, daily/weekly) increments busy_skips in
 # $JEV_STATE_DIR/calibration-schedule.state.json; at JEV_CALIBRATE_MAX_BUSY_SKIPS (default 16, integer >= 1) the window runs
 # anyway, low priority (nice 19, idle IO, JEV_CALIBRATE_PARALLEL=1). Memory PSI above JEV_CALIBRATE_HARD_MEM_PSI (default 20)
@@ -58,40 +62,48 @@ log() { mkdir -p "$STATE"; printf '%s %s\n' "$(date +%s)" "$*" >> "$STATE/calibr
 seam() { # seam <ENV_NAME> <default> — a host-input seam is honoured only in test mode
   local n="$1"; if [ "${JEV_TEST:-}" = 1 ] && [ -n "${!n+x}" ]; then printf '%s' "${!n}"; else printf '%s' "$2"; fi
 }
-psi_avg10() { # psi_avg10 <file> -> the 'some' avg10 number, or empty when unreadable
+num_or_empty() { [[ "$1" =~ ^[0-9]+(\.[0-9]+)?$ ]] && printf '%s' "$1"; return 0; }   # a plain number, or nothing: one rule for all three inputs
+psi_avg10() { # psi_avg10 <file> -> the 'some' avg10 number, or empty when the file is unusable (round 10: no stderr, numbers only)
+  local v
   [ -r "$1" ] || return 0
-  awk '$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}' "$1"
+  v="$(awk '$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}' "$1" 2>/dev/null || true)"
+  num_or_empty "$v"
+}
+loadavg_1() { # loadavg_1 <file> -> the 1-minute load average, or empty when the file is unusable
+  local v
+  [ -r "$1" ] || return 0
+  v="$(awk '{print $1; exit}' "$1" 2>/dev/null || true)"
+  num_or_empty "$v"
 }
 over() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a+0 > b+0)}'; }
-host_busy() { # prints the reason and returns 0 when the host is too loaded for calibration
-  local cpu mem load np maxl
-  cpu="$(psi_avg10 "$(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)")"
-  mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"
-  if [ -n "$cpu" ] && over "$cpu" "$MAX_CPU_PSI"; then echo "cpu-psi-avg10=$cpu"; return 0; fi
-  if [ -n "$mem" ] && over "$mem" "$MAX_MEM_PSI"; then echo "mem-psi-avg10=$mem"; return 0; fi
-  load="$(awk '{print $1}' "$(seam JEV_LOADAVG_FILE /proc/loadavg)" 2>/dev/null || true)"
+CPU_V=""; MEM_V=""; LOAD_V=""
+read_host_inputs() { # read each input ONCE per run (round 10): the note, the refusal, the busy check and the hard ceiling all see the same numbers
+  CPU_V="$(psi_avg10 "$(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)")"
+  MEM_V="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"
+  LOAD_V="$(loadavg_1 "$(seam JEV_LOADAVG_FILE /proc/loadavg)")"
+}
+host_busy() { # prints the reason and returns 0 when the host is too loaded for calibration (an unusable input does not apply)
+  local np
+  if [ -n "$CPU_V" ] && over "$CPU_V" "$MAX_CPU_PSI"; then echo "cpu-psi-avg10=$CPU_V"; return 0; fi
+  if [ -n "$MEM_V" ] && over "$MEM_V" "$MAX_MEM_PSI"; then echo "mem-psi-avg10=$MEM_V"; return 0; fi
   np="$(seam JEV_NPROC "$(nproc 2>/dev/null || echo 1)")"
-  if [ -n "$load" ] && over "$load" "$(awk -v n="$np" -v f="$MAX_LOAD_PER_CPU" 'BEGIN{print n*f}')"; then echo "load1=$load nproc=$np"; return 0; fi
+  if [ -n "$LOAD_V" ] && over "$LOAD_V" "$(awk -v n="$np" -v f="$MAX_LOAD_PER_CPU" 'BEGIN{print n*f}')"; then echo "load1=$LOAD_V nproc=$np"; return 0; fi
   return 1
 }
 
-# note_unreadable_inputs — round 9 (review 6.5): the gate above treats a host-load input it cannot read as "not busy" (fail-open;
-# the policy is an OPERATOR decision, docs/findings/jev_scheduler_unreadable_psi_policy.md, and is NOT changed here). What this adds is
-# that the fail-open is no longer silent: one line per unreadable input, to the scheduler log and to stdout, naming the input. An
-# input counts as unreadable when the gate itself would get no number from it (the same test host_busy applies, §11.4.201).
-# A readable input prints nothing. "kind" is the caller's (do_run) local.
+# note_unreadable_inputs — one line per unusable host-load input, to the scheduler log and to stdout, naming the input (rounds 9-10). It
+# runs on EVERY path (quiet, busy-skip, forced) and before the verdict, so the line never depends on the verdict. An input is unusable when
+# the gate itself would get no number from it (the same read host_busy uses, §11.4.201). A usable input prints nothing. "kind" is do_run's.
+# What the consequence is differs by input (operator decision 2026-12-16): the memory input fails the run CLOSED (do_run refuses), the
+# cpu and load inputs just do not apply.
 note_unreadable_inputs() {
-  local f
-  f="$(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)"
-  [ -n "$(psi_avg10 "$f")" ] || _note_unreadable psi-unreadable "cpu pressure file $f" "the cpu-busy check does not apply"
-  f="$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)"
-  [ -n "$(psi_avg10 "$f")" ] || _note_unreadable psi-unreadable "memory pressure file $f" "neither the memory-busy check nor the hard memory ceiling can apply"
-  f="$(seam JEV_LOADAVG_FILE /proc/loadavg)"
-  [ -n "$(awk '{print $1}' "$f" 2>/dev/null || true)" ] || _note_unreadable loadavg-unreadable "load average file $f" "the load check does not apply"
+  if [ -z "$CPU_V" ]; then _note_unreadable psi-unreadable "cpu pressure file $(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)" "the cpu-busy check does not apply; the run continues"; fi
+  if [ -z "$MEM_V" ]; then _note_unreadable psi-unreadable "memory pressure file $(seam JEV_PSI_MEM_FILE /proc/pressure/memory)" "neither the memory-busy check nor the hard memory ceiling can apply, so the run is refused (fail closed)"; fi
+  if [ -z "$LOAD_V" ]; then _note_unreadable loadavg-unreadable "load average file $(seam JEV_LOADAVG_FILE /proc/loadavg)" "the load check does not apply; the run continues"; fi
 }
 _note_unreadable() { # _note_unreadable <tag> <what> <consequence>
-  log "warn kind=$kind $1($2); treated as not busy: $3"
-  echo "jev-calibrate-schedule: $1: $2 cannot be read; treated as not busy ($3)"
+  log "warn kind=$kind $1($2) cannot be used: $3"
+  echo "jev-calibrate-schedule: $1: $2 cannot be read or has no number: $3"
 }
 
 new_samples() { # count of calibratable sample rows newer than the status watermark (ONE selection: lib_calibrate_rows.sh, shared with the calibrator)
@@ -167,9 +179,16 @@ do_run() {
     fi
     stale_note="inputs-changed(was=${rec:-none} now=$cur)"
   fi
+  read_host_inputs
   note_unreadable_inputs
+  # FAIL CLOSED on the memory ceiling (operator decision 2026-12-16): with no usable memory number neither the busy check nor the hard
+  # ceiling can apply, so heavy work is not started, on any path; the forced starvation-bound window cannot override it (like the ceiling).
+  if [ -z "$MEM_V" ]; then
+    log "skip kind=$kind reason=fail-closed-memory-ceiling(the memory pressure input is unusable; psi-unreadable above)"
+    echo "jev-calibrate-schedule: skipped (memory pressure cannot be measured: fail closed; the starvation bound never overrides this)"; exit 0
+  fi
   if reason="$(host_busy)"; then
-    hard=0; mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"
+    hard=0; mem="$MEM_V"
     if [ -n "$mem" ] && over "$mem" "$HARD_MEM"; then hard=1; fi
     cnt="$(skips_incr)" || { echo "jev-calibrate-schedule: could not take the schedule state lock or write busy_skips; cannot determine" >&2; exit 2; }
     if [ "$hard" = 1 ]; then
