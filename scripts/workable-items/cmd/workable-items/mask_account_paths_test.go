@@ -139,3 +139,31 @@ func TestMaskAccountPathsRefuses(t *testing.T) {
 		t.Fatal("refused run changed the database")
 	}
 }
+
+// A long value that shrinks frees overflow pages, and freed pages keep their old
+// bytes until the file is rebuilt.
+func TestMaskAccountPathsRebuildsFreedPages(t *testing.T) {
+	root := t.TempDir()
+	dbPath, id := seedNamed(t, root)
+	long := strings.Repeat("see /home/"+fakeAccount+"/a/rather/long/directory/name/to/fill/pages\n", 2000)
+	maskExec(t, dbPath, `UPDATE items SET body_md=? WHERE atm_id=?`, long, id)
+	if !rawHoldsName(t, dbPath) {
+		t.Fatal("BLIND: the seeded name is not visible in the file")
+	}
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if rawHoldsName(t, dbPath) {
+		t.Fatal("the file still holds the name after apply")
+	}
+}
+
+// The verb rewrites table cells only. A name it cannot reach, here in the schema
+// text, must make it fail and not report a clean file.
+func TestMaskAccountPathsFailsWhenBytesRemain(t *testing.T) {
+	dbPath, _ := seedNamed(t, t.TempDir())
+	maskExec(t, dbPath, `CREATE VIEW leak AS SELECT '/home/`+fakeAccount+`/in-schema' AS p`)
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--apply"}); code == exitOK {
+		t.Fatal("reported success while the file still holds the name")
+	}
+}

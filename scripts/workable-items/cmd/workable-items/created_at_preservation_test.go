@@ -239,6 +239,12 @@ func con339Cases() []con339Case {
 				"--history-id", con339ClosureHistoryID(t, db, "WIT-003"),
 				"--evidence-path", ev(t, root, "corrected.md"), "--reason", "con339 property case"})
 		}, hist: []con339HistWant{{"WIT-003|Updated", 1}}},
+		{name: "mask-account-paths", run: func(t *testing.T, db, root string) int {
+			// A made-up account name, stored where the verb has to rewrite it.
+			maskExec(t, db, `UPDATE items SET body_md = body_md || ? WHERE atm_id = 'WIT-002'`,
+				"\nran in /home/"+fakeAccount+"/scratch\n")
+			return maskAccountPathsCmd([]string{"--db", db, "--account", fakeAccount, "--apply"})
+		}, hist: []con339HistWant{{"WIT-002|Updated", 1}}},
 		{name: "diary-add", run: func(t *testing.T, db, root string) int {
 			return diaryGroupAddCmd([]string{"--id", "WIT-001", "--db", db, "--tested-by", "AI-agent",
 				"--result", "SKIP", "--detail", "con339 property case", "--observations", "con339: diary rows never touch items"})
@@ -430,6 +436,7 @@ var con339CommandClass = map[string]struct {
 	"classify":                 {"read-only", nil, "writes a review file, never the DB"},
 	"correct-history-evidence": {"covered", []string{"correct-history-evidence"}, "item_history only"},
 	"states":                   {"covered", []string{"states-import", "states-freeze"}, "UPDATE state columns; meta"},
+	"mask-account-paths":       {"covered", []string{"mask-account-paths"}, "UPDATE of every text cell that holds the name"},
 	"restore-created-at":       {"restores", nil, "the one path that changes created_at; restore_created_at_test.go"},
 	"-h":                       {"read-only", nil, "usage"},
 	"--help":                   {"read-only", nil, "usage"},
