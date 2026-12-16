@@ -206,21 +206,32 @@ assert_eq 45 "$(( 3 * 5 * 3 ))" "T5m the matrix is 3 inputs x 5 malformations x 
 t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5n"; assert_eq 0 "$(grep -c 'unreadable' "$T/o5n")" "T5m control needle (negative): a usable run has no 'unreadable' line for the counter to find"
 t5u_run "$SCHW" "$T/psi_quiet" "$T/no_such_mem" "$T/load_quiet" "$T/o5p"; assert_eq 1 "$(grep -c 'unreadable' "$T/o5p")" "T5m control needle (positive): a missing memory file gives exactly one line for the counter to find"
 # mutants of the matrix: each ONE edit of a copy of the scheduler must make at least one matrix case fail
-t5m_mutant() { # t5m_mutant <name> <old> <new> — a copy of the wrapper dir with ONE edit; killed when the matrix reports a mismatch
+t5m_mutant() { # t5m_mutant <name> <old> <new> [<old2> <new2>] — a copy of the wrapper dir with one edit (two for a moved call); killed when the matrix reports a mismatch
   local d="$T/t5m_$1"; rm -rf -- "${d:?}"; mkdir -p "$d"; cp "$WR"/*.sh "$d/"; cp -r "$WR/systemd" "$d/"
   mutate_or_fail "T5m mutant $1" "$d/jev-calibrate-schedule.sh" "$2" "$3" || return 0
+  if [ -n "${4:-}" ]; then mutate_or_fail "T5m mutant $1 (second edit)" "$d/jev-calibrate-schedule.sh" "$4" "$5" || return 0; fi
   cmp -s "$WR/jev-calibrate-schedule.sh" "$d/jev-calibrate-schedule.sh" && { fail "MUTANT-SETUP-ERROR T5m mutant $1: the copy is identical to the original"; return 0; }
   T5M_REPORT=0; T5M_BAD=0; t5m_all "$d/jev-calibrate-schedule.sh"; local bad="$T5M_BAD"; T5M_REPORT=1; T5M_BAD=0
   if [ "$bad" -gt 0 ]; then ok "T5m mutant $1 is KILLED by the matrix ($bad mismatch before the first stop)"; else fail "T5m mutant $1 SURVIVED the whole matrix"; fi
 }
 t5m_mutant note-only-on-quiet-path '  note_unreadable_inputs
-  if reason="$(host_busy)"; then' '  if reason="$(host_busy)"; then'
-t5m_mutant note-call-removed-forced-too '  [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"' '  [ "$forced" = 1 ] || note_unreadable_inputs
+  # FAIL CLOSED' '  # FAIL CLOSED' '  [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"' '  [ "$forced" = 1 ] || note_unreadable_inputs
   [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"'
+t5m_mutant note-call-removed '  note_unreadable_inputs
+  # FAIL CLOSED' '  # FAIL CLOSED'
 t5m_mutant numeric-check-off 'num_or_empty() { [[ "$1" =~ ^[0-9]+(\.[0-9]+)?$ ]] && printf '"'"'%s'"'"' "$1"; return 0; }' 'num_or_empty() { printf '"'"'%s'"'"' "$1"; return 0; }'
-t5m_mutant mem-fail-open 'if [ -z "$MEM_V" ]; then' 'if false; then'
-t5m_mutant mem-refusal-only-when-quiet 'if [ -z "$MEM_V" ]; then' 'if [ -z "$MEM_V" ] && ! host_busy >/dev/null; then'
-t5m_mutant mem-refusal-overridden-by-starvation 'if [ -z "$MEM_V" ]; then' 'if [ -z "$MEM_V" ] && [ "$(skips_get)" -lt "$MAX_SKIPS" ] && [ "$MAX_SKIPS" -gt 1 ]; then'
+t5m_mutant mem-fail-open 'if [ -z "$MEM_V" ]; then
+    log "skip' 'if false; then
+    log "skip'
+t5m_mutant mem-refusal-only-when-quiet 'if [ -z "$MEM_V" ]; then
+    log "skip' 'if [ -z "$MEM_V" ] && ! host_busy >/dev/null; then
+    log "skip'
+t5m_mutant mem-refusal-overridden-by-starvation 'if [ -z "$MEM_V" ]; then
+    log "skip' 'if [ -z "$MEM_V" ] && [ "$MAX_SKIPS" -gt 1 ]; then
+    log "skip'
+t5m_mutant mem-refusal-skipped-on-forced-window 'if [ -z "$MEM_V" ]; then
+    log "skip' 'if [ -z "$MEM_V" ] && [ "$MAX_SKIPS" -ne 1 ]; then
+    log "skip'
 t5m_mutant cpu-note-dropped 'if [ -z "$CPU_V" ]; then _note_unreadable psi-unreadable' 'if false; then _note_unreadable psi-unreadable'
 t5m_mutant load-note-dropped 'if [ -z "$LOAD_V" ]; then _note_unreadable loadavg-unreadable' 'if false; then _note_unreadable loadavg-unreadable'
 t5m_mutant stderr-not-silenced 'awk '"'"'$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}'"'"' "$1" 2>/dev/null' 'awk '"'"'$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}'"'"' "$1"'
