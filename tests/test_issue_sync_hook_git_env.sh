@@ -65,5 +65,41 @@ printf 'enabled: true\nmode: apply\napply_decision: docs/decision.md\n' > "$Y/.w
   && ok "post-merge hook resolves the caller's repository (log written in GIT_DIR)" \
   || no "post-merge hook did not follow GIT_DIR (no matching log line under $X)"
 
+# 4. post-merge background APPLY in the same shape (bare git dir, work tree without .git): the real engine must find the
+# repository and accept the tracked decision file. The DB is an empty file, so the engine stops right after the decision
+# check with "workable-items DB unreadable" - it never reaches a tracker (no network).
+mkdir -p "$Y/docs" && echo "recorded decision" > "$Y/docs/decision.md" || exit 2
+wait_line() {  # wait_line <pattern>: the hook runs the engine detached; poll its log
+  local i; for i in $(seq 1 150); do grep -q "$1" "$X/issue-sync.log" 2>/dev/null && return 0; sleep 0.2; done; return 1
+}
+apply_hook() {
+  rm -f -- "${X:?}/issue-sync.log"
+  ( cd "$E" && env -u ISSUE_SYNC_PRIVATE_CORPUS -u ISSUE_SYNC_DB_REPO ISSUE_SYNC_HOME="$REPO/scripts" \
+      ISSUE_SYNC_TARGETS=github/Org/Repo ISSUE_SYNC_OWNER_REPO=github/Org/Repo \
+      GIT_DIR="$X" GIT_WORK_TREE="$Y" bash "$HOOK2" ) >/dev/null 2>&1
+}
+apply_hook
+wait_line 'apply refused: apply_decision docs/decision.md (file is not tracked by git)' \
+  && ok "post-merge apply: an UNTRACKED decision file is refused (fail closed)" \
+  || no "untracked decision not refused as untracked (log: $(cat "$X/issue-sync.log" 2>/dev/null))"
+( cd "$E" && "${GW[@]}" add docs/decision.md ) || exit 2
+apply_hook
+wait_line 'cannot determine: workable-items DB unreadable' \
+  && ok "post-merge apply: the engine finds the repository and accepts the tracked decision (no .git in the work tree)" \
+  || no "post-merge apply did not pass the decision check (log: $(cat "$X/issue-sync.log" 2>/dev/null))"
+
+# 5. the explicit repository does not widen the check: a config outside the named work tree is refused
+mkdir -p "$E/out/docs" && cp "$Y/.workable-items-sync.yaml" "$E/out/" && echo d > "$E/out/docs/decision.md" || exit 2
+out5="$(cd "$E/out" && "$REPO/scripts/issue_sync.sh" apply --apply --config "$E/out/.workable-items-sync.yaml" --db "$Y/docs/workable_items.db" \
+    --repo-root "$Y" --git-dir "$X" --owner-repo github/Org/Repo --target github/Org/Repo 2>&1)"
+echo "$out5" | grep -q 'apply refused: .*config is not inside the named repository' \
+  && ok "a config outside the named repository is refused" || no "config outside --repo-root (got: $out5)"
+
+# 6. --repo-root and --git-dir only come together
+out6="$("$REPO/scripts/issue_sync.sh" apply --apply --config "$Y/.workable-items-sync.yaml" --db "$Y/docs/workable_items.db" \
+    --repo-root "$Y" --owner-repo github/Org/Repo --target github/Org/Repo 2>&1)"; rc6=$?
+[ "$rc6" = 2 ] && echo "$out6" | grep -q 'repo-root and --git-dir must be given together' \
+  && ok "--repo-root without --git-dir is refused (exit 2)" || no "--repo-root alone (rc=$rc6: $out6)"
+
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]
