@@ -34,6 +34,8 @@
 #   F1-F7                 a review file absent, outside the repository, untracked, changed, without a GO line,
 #                         with a stale digest, or saying NO-GO                       -> rc 2 BLIND
 #   F8                    every row bound to a tracked review file holding its GO line -> rc 0 under the strict switch
+#   F8G, F8G-MUTANT       the engine SOURCED by an unscrubbed caller under an ambient GIT_DIR (throwaway repository)
+#                         still finds the tracked review file -> rc 0; the call site back to bare git -> rc 2 (CON-653)
 #   F9                    one row still producer-recorded, strict                   -> rc 1 REVIEWED-DIGESTS-NOT-INDEPENDENT
 #   F10                   a bound review, then a locked body changed               -> rc 1 REVIEWED-DIGEST-MISMATCH
 #   F11, F12              every row deleted and the pack name removed from the canonical block -> rc 1 (static
@@ -418,6 +420,20 @@ S="$TMPD/f8"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$R
 set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"
 expect "F8 BOUND-REVIEW-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
 F8="$S"
+# F8G (CON-653): the tracked-review-file check must ask the CANON repository whatever GIT_DIR an unscrubbed caller that
+# sources the engine inherits (the gate wrappers scrub, so the engine is sourced directly here). Paired mutation: the
+# call site back to bare git, which consults the ambient repository and reports the review file as not tracked.
+run_sourced() { # $1 sandbox — GIT_DIR names a THROWAWAY repository that does not track the review file
+    OUT="$(cd "$1" && env -u COVENANT_PROPAGATION_ANCHORS -u HELIX_TEST_MODE CPE_REQUIRE_INDEPENDENT_DIGESTS=1 \
+        GIT_DIR="$TMPD/ambient/.git" bash -c '. "$1/scripts/gates/lib/covenant_propagation_engine.sh"
+        covenant_propagation_main CM-COVENANT-114-305-PROPAGATION --root "$1" --quiet' _ "$1" 2>&1)"; RC=$?
+}
+git init -q "$TMPD/ambient" 2>/dev/null || { echo "ENV: cannot create the ambient repository"; exit 2; }
+run_sourced "$F8"; expect "F8G SOURCED-UNDER-AMBIENT-GIT-DIR" 0 "bound to a tracked review file holding a GO line"
+S="$TMPD/f8g"; cp -a "$F8" "$S"
+if plant '_cpe_git -C "$engine_repo" ls-files' 'git -C "$engine_repo" ls-files' "$S/scripts/gates/lib/covenant_propagation_engine.sh"; then
+    run_sourced "$S"; expect "F8G-MUTANT BARE-GIT-CALL-SITE-CAUGHT" 2 "is not tracked"
+else fail=$((fail + 1)); echo "FAIL F8G-MUTANT (plant did not apply)"; fi
 # F9 one row left producer-recorded, the others bound: the strict switch refuses
 S="$TMPD/f9"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$REVF"
 set_rev "$S/$DP" "None if b == 'canonical-block' else 'independent-review: $REVF $H fixture'" && run_strict "$S"
