@@ -21,6 +21,12 @@
 #   G10 basename only  — same file name outside scripts/gates/     => exit 1
 #   G11 parent dir only — same text at other/gates/<file> and at xscripts/gates/<file> => exit 1
 #       (each is scanned: the carrier tail needs a whole `scripts` path segment; review r3 N7)
+#   G12 carrier-path class (review r4) — the pattern at other/gates/<file>, xscripts/gates/<file>,
+#       scripts/gates/x<file>, z/scripts/tools/<file>, constitution/xscripts/gates/<file> and
+#       constitution/scripts/gates/x<file>, for BOTH
+#       carrier file names (the gate and its mutation test) => 1. Each shape breaks one part of the tail
+#       */scripts/gates/<file>: the `scripts` segment, its leading `/`, the whole file name, the `gates`
+#       segment; kills CTR1 (`*/gates/<test>`) and the own mutants CTM1-CTM6 of the round (CTM4 also by G11b)
 #   L1 LIVE            — the real repository                       => exit 0
 #   M1 gate mutant     — the selector pattern neutered; G2 must stop failing
 #
@@ -173,6 +179,20 @@ printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut 
 rc="$(run_gate "$R")"
 [ "$rc" = 1 ] && ok "G11b mutation: the same text at xscripts/gates/cm_resolve_by_name_not_index.sh => exit 1 (the scripts segment starts at a /)" \
     || bad "G11b mutation: xscripts/gates/cm_resolve_by_name_not_index.sh exited ${rc}, expected 1 — the carrier tail has no leading path boundary"
+
+# ── G12 the carrier-path class: every alternative of is_carrier needs the WHOLE tail scripts/gates/<file> ──
+# Review r4 of vehicle/gates-main: r3 pinned the tail for the gate's own file name only (G11), so a mutant
+# that widened the mutation-test alternative alone (CTR1: */gates/<test>) survived. Each shape below is scanned.
+for f in cm_resolve_by_name_not_index.sh cm_resolve_by_name_not_index_mutation_test.sh; do
+    for p in "other/gates/$f" "xscripts/gates/$f" "scripts/gates/x$f" "z/scripts/tools/$f" "constitution/xscripts/gates/$f" "constitution/scripts/gates/x$f"; do
+        k="$(printf '%s' "$p" | tr '/.' '__')"
+        R="$WORK/g12_$k"; mkdir -p "$R/$(dirname "$p")"
+        printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/$p"
+        rc="$(run_gate "$R")"
+        [ "$rc" = 1 ] && ok "G12 mutation: the pattern at $p => exit 1 (only the whole tail scripts/gates/$f is a carrier)" \
+            || bad "G12 mutation: $p exited ${rc}, expected 1 — the carrier path glob for $f is too broad"
+    done
+done
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0
