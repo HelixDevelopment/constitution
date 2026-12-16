@@ -67,7 +67,9 @@
 #            75 another calibration run holds the run lock (nothing read, labelled or written);
 #       130/143 interrupted (SIGINT/SIGTERM): the calls in flight are reaped, nothing is written; a signal that arrives while the
 #               commit renames run waits for the last rename, so the whole set is written and the run then exits 130/143 and
-#               says "the commit was completed first" (round 6, F-F).
+#               says "the commit was completed first" (round 6, F-F); since round 7 (S3) a signal that arrives AFTER the commit
+#               (while the old backups are pruned or the report is printed) exits 130/143 with the same words, so those codes
+#               without that line mean nothing was written.
 #
 # Usage: jev-calibrate.sh [--now] [--sample N] [--question-type T] [--alias A] [--dry-run]
 # Env (names only):
@@ -164,11 +166,18 @@ set -euo pipefail
 # Round 6 (F-G): a worker forked just before the run was stopped must never create its call after the scratch dir is gone (it used
 # to recreate it with mkdir -p and start a labeller nobody reaps). The trap therefore marks the dir stopped FIRST (a worker checks
 # the mark, and that its call dir's parent still exists, before it creates anything), then reaps and waits for the workers, reaping
-# again on every tick (a call started in the race window is reaped as soon as its leader wrote its group file), for at most
+# again on every tick (a call started in the race window is reaped on the first tick after its leader's group file holds its id; round 7: the leader writes it atomically and reap_group leaves an empty file for the next tick, so an id is never lost to a read that raced the write), for at most
 # EXIT_WAIT_TICKS x 0.05 s (5 s); a worker still running then is killed by its own pid (one process, never a group). Only then is
 # the scratch dir removed. INT/TERM are ignored while this cleanup runs, so a second signal cannot cut it short.
-_JEV_XIT=0; _JEV_STAGED=(); TMPD=""; MY_PGID=""; EXIT_WAIT_TICKS=100
+_JEV_XIT=0; _JEV_STAGED=(); TMPD=""; MY_PGID=""; EXIT_WAIT_TICKS=100; _JEV_COMMITTED=0
 xit() { _JEV_XIT=1; exit "$1"; }
+# _jev_sigexit <rc> — the INT/TERM handler. Round 7 (S3): once the commit renames have all run (_JEV_COMMITTED=1) a signal that
+# arrives later (during the backup prune or the report) still exits 130/143 but says the commit was completed first, so the
+# exit code never reads as "nothing was written" (docs/jev/troubleshooting.md).
+_jev_sigexit() {
+  if [ "$_JEV_COMMITTED" = 1 ]; then echo "jev-calibrate: stopped by a signal after the commit; the commit was completed first (exit $1)" >&2; fi
+  xit "$1"
+}
 _jev_on_exit() {
   local rc=$? f k=0
   set +e
@@ -195,8 +204,8 @@ _jev_on_exit() {
   exit "$rc"
 }
 trap _jev_on_exit EXIT
-trap 'xit 130' INT
-trap 'xit 143' TERM
+trap '_jev_sigexit 130' INT
+trap '_jev_sigexit 143' TERM
 
 _JEV_XIT=lib
 # shellcheck source=lib_decide.sh
@@ -280,12 +289,17 @@ if [ "${JEV_TEST:-}" = 1 ] && [ "${JEV_SELF_PGID_REPORT:-}" = 1 ]; then echo "je
 # reap_group <pgid-file> <grace-s> — one labelling call runs in its OWN session/process group (setsid); its leader writes its pid
 # (= the group id) to <pgid-file>. After the call returns, every process still in that group (a stray the labeller left behind,
 # possibly holding a descriptor) gets TERM, then KILL once <grace-s> has passed (grace 0 = KILL at once, used after a timeout: the
-# call already had its whole timeout). The pid file is removed afterwards, so a group is signalled at most once and a stale id is
+# call already had its whole timeout). A pid file with an id is removed when read (an EMPTY one is left, round 7), so a group is signalled at most once and a stale id is
 # never reused. §11.4.263: the id must be a plain decimal integer in 2..4194304 (PID_MAX_LIMIT; no sign, no leading zero, no
 # space) and never this run's own group, and this run's group must be known - else NOTHING is signalled.
 reap_group() {
   local pgf="$1" grace="$2" pg i=0
-  pg="$(cat "$pgf" 2>/dev/null || true)"; rm -f -- "$pgf"
+  pg="$(cat "$pgf" 2>/dev/null || true)"
+  # Round 7 (S1): an EMPTY file is a leader that has not written its id yet (or a read that raced the write): leave it for the
+  # next tick. Deleting it here lost the group for good - nothing would ever signal it. The leader also writes atomically
+  # (tmp + rename, see label_one), so a half-written id cannot be read; this guard covers the window before the first write.
+  [ -n "$pg" ] || return 0
+  rm -f -- "$pgf"
   [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ] && [ "$pg" -le 4194304 ] || return 0
   [ -n "$MY_PGID" ] && [ "$pg" != "$MY_PGID" ] || return 0
   if [ "$grace" -gt 0 ]; then
@@ -370,14 +384,14 @@ commit_staged() {
   trap '_jev_sig=${_jev_sig:-130}' INT; trap '_jev_sig=${_jev_sig:-143}' TERM
   for i in ${_STAGE_TMP[@]+"${!_STAGE_TMP[@]}"}; do
     if ! ( trap '' INT TERM; exec mv -fT -- "${_STAGE_TMP[$i]}" "${_STAGE_DEST[$i]}" ) 2>/dev/null; then
-      trap 'xit 130' INT; trap 'xit 143' TERM
+      trap '_jev_sigexit 130' INT; trap '_jev_sigexit 143' TERM
       echo "jev-calibrate: COMMIT INCOMPLETE: could not rename into ${_STAGE_DEST[$i]}; already replaced:${done_list:- nothing}; the files now disagree - re-run once the directory is writable${_jev_sig:+ (a signal also arrived during the commit)} (exit 3)" >&2
       return 1
     fi
     done_list="$done_list ${_STAGE_DEST[$i]}"
   done
-  _JEV_STAGED=(); _STAGE_DEST=(); _STAGE_TMP=()
-  trap 'xit 130' INT; trap 'xit 143' TERM
+  _JEV_STAGED=(); _STAGE_DEST=(); _STAGE_TMP=(); _JEV_COMMITTED=1
+  trap '_jev_sigexit 130' INT; trap '_jev_sigexit 143' TERM
   [ -z "$_jev_sig" ] || { echo "jev-calibrate: stopped by a signal during the commit; the commit was completed first (exit $_jev_sig)" >&2; xit "$_jev_sig"; }
 }
 # status_json <result> <total> <cal> <skipped> <per_type-json> <demoted-text> <watermark> — prints the status record
@@ -709,7 +723,7 @@ label_one() {
   # process group (setsid execs the leader in place, which writes its pid = the group id to "$cf/pg"); when it returns, reap_group
   # signals whatever is left in that group. Wall time per call <= timeout + kill grace + the reap grace after a normal answer
   # (= timeout + 2 x KILL_GRACE, the bound the budget admission uses; the reader's own deadline is the same bound).
-  ( cd "$LABEL_CWD" && exec setsid -w bash -c 'printf "%s" "$$" > "$1"; exec timeout -k "$2" "$3" bash -c "$6" _ "$5" "$4"' _ \
+  ( cd "$LABEL_CWD" && exec setsid -w bash -c 'printf "%s" "$$" > "$1.tmp" && mv -f -- "$1.tmp" "$1"; exec timeout -k "$2" "$3" bash -c "$6" _ "$5" "$4"' _ \
       "$cf/pg" "$KILL_GRACE" "$to" "$LABEL_CMD" "$cf/pipe" "$CALL_INNER" <"$cf/in" >/dev/null 2>/dev/null 9>&- ) &
   sp=$!
   { wait "$sp"; } 2>/dev/null || rc=$?
@@ -760,7 +774,9 @@ label_one() {
 # reads (date +%s): their difference reads 1 s when a second boundary falls between them although far less time passed, and
 # 0 s although up to 0.99 s passed, so admission was off by up to 1 s either way (a bound equal to the budget labelled nothing
 # at random; a call could be admitted that ends up to 1 s past the budget). A clock that does not answer with 1 to 19 digits
-# and no leading zero (so the arithmetic below can neither misread it as octal nor overflow) is an internal error, exit 3.
+# and no leading zero (so the arithmetic below can neither misread it as octal) is an internal error, exit 3. Round 7 (N1):
+# 19 digits is the bound for the digit COUNT, not a proof that the value fits a signed 64-bit integer: a 19-digit value above
+# 9223372036854775807 wraps in bash arithmetic. Real nanosecond clocks are far below that for centuries (it is year 2262).
 run_clock_ns() {
   CLOCK_NS="$(date +%s%N)" || CLOCK_NS=""
   case "$CLOCK_NS" in
