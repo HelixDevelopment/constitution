@@ -3,7 +3,11 @@
 Purpose: run() must keep its timeout bound when a grandchild holds the pipes, and
 must never signal process group <= 1 or its own group (§11.4.263). A failure to read the
 group id or to signal the group is never tolerated silently: run() kills and reaps what it
-started and raises (§11.4.252; review r3 of vehicle/gates-main, N2).
+started and raises (§11.4.252; review r3 of vehicle/gates-main, N2). Review round 4 adds: the
+direct child is reaped after a timeout (RBR6), the group is signalled while the direct child is
+still unreaped so its pid (the group id) cannot be reused by a stranger before the signal, and a
+group id that cannot be the child's (<= 1, or our own) is never skipped silently: run() kills and
+reaps the child and raises.
 Usage: python3 -I tests/bench/test_retrieval_bench_run_pgid_guard.py [path-to-retrieval_bench.py]
 Side-effects: spawns short-lived bash/sleep children in their own process group; one pid file in a
 temporary directory that is removed.
@@ -29,6 +33,14 @@ def _gone(pid, secs=5.0):
             return True
         time.sleep(0.1)
     return False
+def _reap_state(pid):
+    """'running', 'zombie' (exited, not yet reaped) or 'reaped' (no longer our child) for our child pid.
+    os.waitid with WNOWAIT looks without reaping, so the check does not change what it measures."""
+    try:
+        res = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    except ChildProcessError:
+        return "reaped"
+    return "running" if res is None else "zombie"
 def _cleanup(pid):
     if isinstance(pid, int) and pid > 1:
         with contextlib.suppress(ProcessLookupError):  # guardrails:allow test cleanup; the process may exit before the kill
@@ -41,13 +53,78 @@ class T(unittest.TestCase):
         rc,out,err,secs = rb.run(["bash","-c","echo hi"], "/", 10)
         self.assertEqual((rc,out.strip()),(0,b"hi"))
     def test_never_signals_pgid_le_1(self):
+        # Never signalled, and never skipped silently either (review r4): the group id of our session-leader child
+        # cannot be <= 1, so such a value means something is wrong; run() raises.
         for bad in (1, 0):
             with mock.patch.object(rb.os, "getpgid", return_value=bad), mock.patch.object(rb.os, "killpg") as kp:  # killpg-gate:allow patches os.killpg with a mock; run() is the code under test
-                rb.run(["true"], "/", 10)
+                with self.assertRaises(RuntimeError):
+                    rb.run(["true"], "/", 10)
                 kp.assert_not_called()
     def test_never_signals_own_group(self):
         with mock.patch.object(rb.os, "getpgid", return_value=os.getpgrp()), mock.patch.object(rb.os, "killpg") as kp:  # killpg-gate:allow patches os.killpg with a mock; run() is the code under test
-            rb.run(["true"], "/", 10); kp.assert_not_called()
+            with self.assertRaises(RuntimeError):
+                rb.run(["true"], "/", 10)
+            kp.assert_not_called()
+    def test_unusable_group_id_kills_and_reaps_child(self):
+        # The refusal above still cleans up: a long-running direct child is killed by pid (never by group) and
+        # reaped before the error is raised, also after a timeout (review r4, the silent pgid<=1 skip).
+        for bad in (1, 0, os.getpgrp()):
+            with self.subTest(bad=bad):
+                seen = []
+                real_popen = subprocess.Popen
+                def spy(*a, **k):
+                    pr = real_popen(*a, **k); seen.append(pr); return pr
+                t = time.time()
+                with mock.patch.object(rb.subprocess, "Popen", side_effect=spy), \
+                     mock.patch.object(rb.os, "getpgid", return_value=bad), \
+                     mock.patch.object(rb.os, "killpg") as kp:  # killpg-gate:allow patches os.killpg with a mock; run() is the code under test
+                    with self.assertRaises(RuntimeError):
+                        rb.run(["sleep", "30"], "/", 1)
+                    kp.assert_not_called()
+                self.assertLess(time.time() - t, 10)
+                self.assertEqual(len(seen), 1)
+                state = _reap_state(seen[0].pid)
+                reaped = seen[0].returncode is not None
+                if not reaped:
+                    _cleanup(seen[0].pid); seen[0].wait()
+                self.assertTrue(reaped, "direct child left unreaped behind the raised error")
+                self.assertEqual(state, "reaped")
+    def test_timeout_reaps_direct_child(self):
+        # After a timeout the direct child is killed AND reaped before run() returns; a zombie left behind is a leak
+        # (review r3 of vehicle/gates-main, RBR6: `if timed_out: p.wait()` -> `pass` survived every case).
+        seen = []
+        real_popen = subprocess.Popen
+        def spy(*a, **k):
+            pr = real_popen(*a, **k); seen.append(pr); return pr
+        with mock.patch.object(rb.subprocess, "Popen", side_effect=spy):
+            rc, out, err, secs = rb.run(["sleep", "30"], "/", 1)
+        self.assertEqual(rc, -9)
+        self.assertEqual(len(seen), 1)
+        state = _reap_state(seen[0].pid)
+        reaped = seen[0].returncode is not None
+        if not reaped:
+            _cleanup(seen[0].pid); seen[0].wait()
+        self.assertTrue(reaped, "direct child %d left unreaped after the timeout" % seen[0].pid)
+        self.assertEqual(state, "reaped")
+    def test_group_signalled_while_child_unreaped(self):
+        # The group is signalled while the direct child is still our unreaped child (running, or a zombie): its pid,
+        # which is the group id, cannot be reused before the signal. Signalling after the child was reaped (the r3
+        # code on a normal exit) left a window in which an unrelated process could take that pid, make itself a group
+        # leader and receive the kill (review r3 nit). Both a normal exit and a timeout are checked.
+        for cmd, to, want in ((["true"], 10, "zombie"), (["sleep", "30"], 1, "running")):
+            with self.subTest(cmd=cmd[0]):
+                seen, states = [], []
+                real_popen = subprocess.Popen
+                def spy(*a, **k):
+                    pr = real_popen(*a, **k); seen.append(pr); return pr
+                def look(g, sig):
+                    states.append(_reap_state(seen[0].pid)); return mock.DEFAULT
+                with mock.patch.object(rb.subprocess, "Popen", side_effect=spy), \
+                     mock.patch.object(rb.os, "killpg", wraps=os.killpg, side_effect=look) as kp:  # killpg-gate:allow wraps the real os.killpg to look at the child first; run() guards pgid > 1
+                    rb.run(cmd, "/", to)
+                self.assertEqual(kp.call_count, 1, kp.call_args_list)
+                self.assertEqual(states, [want])
+                self.assertIsNotNone(seen[0].returncode, "direct child left unreaped")
     def test_signals_real_child_group(self):
         # Not vacuous (review r2 F11): the group must be signalled exactly once, with the child's own
         # group id (> 1, not ours), also when the child exits normally before run() looks at it.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-07T13:48:11Z |
+| Last modified | 2026-12-16T01:32:15Z |
 | Status | active |
 
 ## Table of contents
@@ -82,6 +82,15 @@ gets a better prompt than another (§11.4.6).
   `1` (`volume: BLIND`), so the reported metric cannot rot into a constant zero.
 * **An empty result is not "absent".** `EMPTY` is its own verdict; it is never counted as a gold
   miss without a control (§11.4.273).
+* **A route that runs past its timeout is stopped as a whole process group, safely (§11.4.263).** Each
+  route runs as the leader of its own session, so its group id is its pid. `run()` waits for it with
+  `os.waitid(..., WNOWAIT)`, which does not reap: the pid stays ours until the group has been signalled, and
+  an unrelated process cannot take it over and receive the kill (review round 4). The child is reaped only
+  after the signal. A group id that fails the guard (not an int, `<= 1`, or our own group) is never skipped
+  silently: the child is killed by pid, reaped, and `run()` raises. On a platform without `os.waitid`,
+  `run()` kills and reaps the child and raises rather than signal a group it can no longer prove is its own
+  (the bench is run on Linux; other platforms are UNCONFIRMED). `tests/bench/test_retrieval_bench_run_pgid_guard.py`
+  checks that the child of a timed-out route is gone afterwards (it kills the reviewer's RBR6 mutant).
 * **Lumen's freshness pass is part of the cost** — `lumen search` may incrementally index the target
   (this is documented behaviour, not a bug), so on a changed corpus its latency is dominated by the
   embedder, not by the query.
@@ -95,7 +104,8 @@ gets a better prompt than another (§11.4.6).
 <out>/canonical.sha256   the determinism evidence (the STABLE projection)
 <out>/raw/<id>.<route>.out    the exact bytes the route returned
 <out>/raw/<id>.<route>.meta   calls / bytes / secs / verdict / note
-```text
+```
+
 ## Related scripts
 
 * `scripts/gates/cm_code_retrieval_policy.sh` — asserts the routes are actually registered and serving.
