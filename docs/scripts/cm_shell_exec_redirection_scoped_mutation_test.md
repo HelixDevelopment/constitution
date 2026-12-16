@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-16T01:45:52Z |
+| Last modified | 2026-12-16T04:24:08Z |
 | Status | active |
 
 ## Table of contents
@@ -61,4 +61,7 @@ One line per case, then `SUMMARY PASS|FAIL pass=N fail=M`; exit 1 on any misbeha
 - `docs/scripts/cm_shell_exec_redirection_scoped.md` — the gate's guide.
 
 ## Last verified
+2026-12-16 — `SUMMARY PASS pass=27 fail=0`, exit 0, in each of two runs on `031b762b` (review round 4 of
+`vehicle/gates-main`; logs in `docs/qa/gates_main_7d2677ed_2026-12-09/green/r4/head/`).
+
 2026-12-07 — `SUMMARY PASS pass=9 fail=0`.

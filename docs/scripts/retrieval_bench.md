@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-16T01:32:15Z |
+| Last modified | 2026-12-16T04:24:08Z |
 | Status | active |
 
 ## Table of contents
@@ -113,6 +113,10 @@ gets a better prompt than another (§11.4.6).
 * `docs/qa/codegraph_lumen_2026-12-05/` — the run this script was written for, with its results.
 
 ## Last verified
+
+2026-12-16 — `tests/bench/test_retrieval_bench_run_pgid_guard.py`: 12 tests OK, exit 0, in each of two runs on
+`031b762b` (review round 4 of `vehicle/gates-main`; logs in
+`docs/qa/gates_main_7d2677ed_2026-12-09/green/r4/head/`). The benchmark itself was not re-run.
 
 2026-12-06 — on this repository, 7 questions × 3 routes × 3 repeats, executed **while the working tree
 was being edited on purpose**: `determinism: IDENTICAL` over the stable columns,
