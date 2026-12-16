@@ -13,21 +13,43 @@ Views each blob is read through
     HTML entities, \\uXXXX, \\xNN, octal, backslashes dropped, repeated);
     invisible characters removed (soft hyphen, zero width, BOM); markup tags
     removed; joined lines (also across a trailing dash); base64 (all three
-    alignments, also wrapped); hex (also of the UTF-16 spellings); zip members,
-    gzip, xz, lzma, bzip2, zstd and zlib streams (nested up to 4 levels); PDF
-    text layer and PDF Flate streams; PNG compressed chunks; SQLite cells and
-    schema objects; the tracked path itself. A symlink's blob is its target
-    text. A 7z, lz4 or rar file, a corrupt container, a declared compressed
-    stream that cannot be inflated, or any unexpected error is BLIND, never a
-    pass.
+    alignments, also wrapped); hex (also of the UTF-16 spellings); the text of
+    every container found (nested up to 4 levels); the PDF text layer; SQLite
+    cells and schema objects; the tracked path itself. A symlink's blob is its
+    target text.
+
+Containers (searched at EVERY offset, so a file inside a tar or appended to a
+script is opened too)
+    gzip, xz, bzip2, zstd, zip members (stored, deflate, bzip2, zstd), PNG
+    compressed chunks, PDF streams, SQLite, LZMA-alone (embedded only with the
+    usual 5d 00 00 properties) and zlib with every valid two-byte header.
+    "Could not look" is never "nothing there": a truncated or unreadable
+    stream, a corrupt or encrypted zip member, a zip method that is not
+    opened, and any 7z, lz4 or rar file are BLIND. The exceptions, all for
+    signatures that binary code or plain text spell by chance:
+      - at offset 0, a zlib or lzma stream that fails at once on plain UTF-8
+        text is not a stream;
+      - an embedded zlib or lzma candidate is BLIND only from 1024 decoded
+        bytes; a shorter fragment is searched for the name and not reopened;
+        one that decodes nothing is skipped;
+      - an embedded gzip signature with an illegal header (XFL, OS) that
+        decodes nothing is skipped.
+
+SQLite files
+    Each match of the name in the raw file must lie inside one stored value of
+    a table or index (b-tree pages and overflow chains are walked). A name in
+    free space, in record headers or formed across two values is a hit, as is a
+    value holding the name whose sha256 is not pinned.
 
 Out of scope (stated, not silently)
     NOT DETECTED: text drawn inside images (no OCR); the name split by a space,
     punctuation, a NUL byte or "&period;"; reversed or rot13 text; fullwidth or
     other look-alike letters inside the first 5 characters; mixed-case base64;
     base64 of compressed data; base64 of base64; base32; raw deflate without a
-    container; a truncated name shorter than 5 characters or not right after
-    home, Users, media, mnt or tmp; encodings not listed above. Also outside
+    container; an embedded zlib stream that needs a preset dictionary and has
+    no output, or is cut before 1024 decoded bytes (what decodes is searched);
+    an embedded lzma-alone stream with other properties; a truncated name
+    shorter than 5 characters or not right after home, Users, media, mnt or tmp; encodings not listed above. Also outside
     the scan: untracked files; submodule content (its own repository); history
     before the scanned tree; another operator's account name (the scan looks
     for the running account).
@@ -70,6 +92,7 @@ Dependencies
     scanned).
 """
 import base64
+import bisect
 import bz2
 import collections
 import gzip
@@ -193,40 +216,226 @@ def text_views(data, name):
             yield "truncated", n
 
 
-def inflate(data, make):
+def alone(memlimit=256 * 1024 * 1024):
+    return lzma.LZMADecompressor(lzma.FORMAT_ALONE, memlimit=memlimit)
+
+
+MAKE = {"gzip": lambda: zlib.decompressobj(31), "zlib": zlib.decompressobj,
+        "deflate": lambda: zlib.decompressobj(-15), "lzma": alone,
+        "xz": lambda: lzma.LZMADecompressor(lzma.FORMAT_XZ, memlimit=256 * 1024 * 1024),
+        "bzip2": bz2.BZ2Decompressor, "zstd": zstd.ZstdDecompressor}
+
+
+def drain(kind, data, start):
+    """(output, end, complete) of the one stream at data[start:].
+
+    Bad or short data is not an exception here: the output that could be decoded
+    comes back with complete False and the caller decides. Never "nothing"."""
+    d = MAKE[kind]()
+    out, pos, step = bytearray(), start, 64
+    while not d.eof:
+        chunk = data[pos:pos + step]
+        if not chunk:
+            break
+        try:
+            out += d.decompress(chunk, MAX_BYTES + 1 - len(out))
+        except Exception:
+            d = MAKE[kind]()  # again, byte by byte through the failing chunk
+            out = bytearray(d.decompress(data[start:pos], MAX_BYTES)) if pos > start else bytearray()
+            for i in range(pos, pos + len(chunk)):
+                try:
+                    out += d.decompress(data[i:i + 1], MAX_BYTES)
+                except Exception:
+                    break
+            return bytes(out), pos, False
+        if len(out) > MAX_BYTES:
+            raise Blind("compressed stream larger than the scan limit")
+        pos += len(chunk)
+        step = min(step * 2, 1 << 20)
+    return bytes(out), pos - len(d.unused_data) if d.eof else pos, d.eof
+
+
+def plain_text(data):
     try:
-        with make(io.BytesIO(data)) as f:
-            out = f.read(MAX_BYTES + 1)
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return not re.search(rb"[\x00-\x08\x0b\x0e-\x1a\x1c-\x1f]", data)
+
+
+# every two-byte zlib header: CM 8, CINFO 0..7, valid check bits, with or without FDICT
+ZLIB_HEADS = [bytes((c, f)) for c in range(0x08, 0x80, 0x10) for f in range(256) if (c * 256 + f) % 31 == 0]
+ZIP_METHODS = {0, 1, 6, 8, 9, 12, 14, 93, 95, 98, 99}
+ZIP_OPEN = {8: "deflate", 12: "bzip2", 93: "zstd"}
+# a truncated embedded stream with a weak (two or three byte) signature: chance
+# matches in binary data decode a few hundred bytes at most, so this much is real
+PARTIAL_BLIND = 1024
+
+# kind -> pattern. Everything is searched at EVERY offset of every blob.
+SIGNATURES = {
+    "gzip": rb"\x1f\x8b\x08", "xz": rb"\xfd7zXZ\x00", "bzip2": rb"BZh[1-9]1AY&SY", "zstd": rb"\x28\xb5\x2f\xfd",
+    "zip": rb"PK\x03\x04", "sqlite": rb"SQLite format 3\x00", "png": rb"\x89PNG\r\n\x1a\n",
+    "pdf": rb"%PDF-\d\.\d[\r\n]", "lzma": rb"\x5d\x00\x00",
+    "zlib": b"(?=(?:" + b"|".join(re.escape(h) for h in ZLIB_HEADS) + b"))",
+    "closed": rb"7z\xbc\xaf\x27\x1c\x00|\x04\x22\x4d\x18[\x40-\x7f]|\x02\x21\x4c\x18|Rar!\x1a\x07(?:\x00|\x01\x00)",
+}
+SIGNATURES = {k: re.compile(v) for k, v in SIGNATURES.items()}
+
+
+def lzma_header(data, i):
+    """A plausible LZMA-alone header whatever its properties byte."""
+    head = data[i:i + 13]
+    if len(head) < 13 or head[0] >= 225:
+        return False
+    size = int.from_bytes(head[1:5], "little")
+    sizes = {1 << n for n in range(12, 31)} | {3 << n for n in range(11, 29)}
+    return size in sizes and (head[5:] == b"\xff" * 8 or not any(head[10:]))
+
+
+def candidates(data):
+    """(offset, kind) of everything that may be a container, in offset order."""
+    found = [(m.start(), kind) for kind, pat in SIGNATURES.items() for m in pat.finditer(data)]
+    # at offset 0 the magic alone is enough: what cannot be opened there is BLIND
+    for kind, magic in (("gzip", b"\x1f\x8b"), ("xz", b"\xfd7zXZ\x00"), ("zstd", b"\x28\xb5\x2f\xfd"),
+                        ("zip", b"PK\x03\x04"), ("pdf", b"%PDF-"),
+                        ("closed", b"7z\xbc\xaf\x27\x1c"), ("closed", b"\x04\x22\x4d\x18"),
+                        ("closed", b"Rar!\x1a\x07")):
+        if data.startswith(magic):
+            found.append((0, kind))
+    if lzma_header(data, 0):
+        found.append((0, "lzma"))
+    return sorted(set(found))
+
+
+def header_ok(kind, data, i):
+    """Is an embedded signature the start of a real container, not text quoting it?"""
+    if kind == "gzip":
+        return len(data) > i + 3 and not data[i + 3] & 0xe0
+    if kind == "xz":
+        return data[i + 6:i + 7] == b"\0" and zlib.crc32(data[i + 6:i + 8]).to_bytes(4, "little") == data[i + 8:i + 12]
+    if kind == "lzma":
+        return lzma_header(data, i)
+    if kind == "zstd":
+        return len(data) > i + 4 and not data[i + 4] & 0x08
+    if kind == "sqlite":
+        h = data[i:i + 100]
+        page = int.from_bytes(h[16:18], "big")
+        return len(h) == 100 and (page == 1 or (page >= 512 and not page & (page - 1))) and h[21:24] == b"\x40\x20\x20"
+    return True
+
+
+def stream_payloads(kind, data, i, consumed):
+    out, end, done = drain(kind, data, i)
+    while done and kind not in ("zlib", "lzma"):  # concatenated members are one stream
+        nxt = end
+        while kind == "xz" and data[nxt:nxt + 1] == b"\0":
+            nxt += 1
+        if not SIGNATURES[kind].match(data, nxt):
+            break
+        more, end, done = drain(kind, data, nxt)
+        out += more
+    if done:
+        consumed.append((i, end))
+        yield kind, out
+        return
+    if kind not in ("zlib", "lzma"):
+        # machine code can spell the gzip magic: it is not a member only when the
+        # header is illegal (RFC 1952 XFL and OS) AND nothing at all decodes
+        if kind == "gzip" and i and not out and not (
+                data[i + 8:i + 9] in (b"\0", b"\2", b"\4") and data[i + 9:i + 10] and
+                (data[i + 9] <= 13 or data[i + 9] == 255)):
+            return
+        raise Blind("truncated or unreadable %s stream" % kind)
+    if i == 0:
+        # only an immediate decode error on plain text is not a stream
+        if out or data.startswith(b"\x5d\x00\x00") or not plain_text(data):
+            raise Blind("truncated or unreadable %s stream" % kind)
+    elif len(out) >= PARTIAL_BLIND:
+        raise Blind("truncated or unreadable embedded %s stream" % kind)
+    elif out:
+        yield kind + "-cut", out
+
+
+def zip_payloads(data, i, consumed, members):
+    """The member whose local header is at i. Records (offset, method) in members."""
+    head = data[i:i + 30]
+    if len(head) < 30:
+        return
+    ver, flags, method = head[4], int.from_bytes(head[6:8], "little"), int.from_bytes(head[8:10], "little")
+    csize = int.from_bytes(head[18:22], "little")
+    nlen, xlen = int.from_bytes(head[26:28], "little"), int.from_bytes(head[28:30], "little")
+    if ver > 63 or method not in ZIP_METHODS or not 0 < nlen <= 4096:
+        return  # the signature quoted in code or data, not a member
+    start = i + 30 + nlen + xlen
+    members[i] = method
+    if flags & 1:
+        raise Blind("an encrypted zip member cannot be opened")
+    if start > len(data) or (method == 0 and not flags & 8 and start + csize > len(data)):
+        raise Blind("truncated zip member")
+    if method == 0:
+        return  # stored bytes are scanned as they are, containers inside are found by offset
+    if method not in ZIP_OPEN:
+        raise Blind("a zip member uses a compression that cannot be opened")
+    out, end, done = drain(ZIP_OPEN[method], data, start)
+    if not done:
+        raise Blind("truncated or unreadable zip member")
+    consumed.append((start, end))
+    yield "zip", out
+
+
+def zip_check(data, members):
+    """What the central directory lists must be what the local headers gave."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            infos = z.infolist()
     except Exception as exc:
-        raise Blind("corrupt or unreadable compressed stream (%s)" % type(exc).__name__)
-    if len(out) > MAX_BYTES:
-        raise Blind("compressed stream larger than the scan limit")
-    return out
+        if data.startswith(b"PK\x03\x04"):
+            raise Blind("corrupt or unreadable zip (%s)" % type(exc).__name__)
+        return  # no directory of its own: the local headers were walked
+    for info in infos:
+        if members.get(info.header_offset) != info.compress_type:
+            raise Blind("a zip directory entry does not match a local header")
 
 
-def unzlib(data, what):
-    """A whole zlib stream, or Blind: a partial or unreadable stream is never clean."""
-    d = zlib.decompressobj()
-    try:
-        out = d.decompress(data, MAX_BYTES + 1)
-    except zlib.error:
-        raise Blind("unreadable %s" % what)
-    if len(out) > MAX_BYTES or not d.eof:
-        raise Blind("truncated or oversized %s" % what)
-    return out
+def png_payloads(data, i, consumed):
+    pos = i + 8
+    while pos + 8 <= len(data):
+        size = int.from_bytes(data[pos:pos + 4], "big")
+        kind = data[pos + 4:pos + 8]
+        start = pos + 8
+        body = data[start:start + size]
+        pos += 12 + size
+        at = None
+        if kind == b"IDAT":  # pixel data: text drawn in images is out of scope
+            consumed.append((start, start + len(body)))
+        elif kind in (b"zTXt", b"iCCP"):
+            at = body.find(b"\x00") + 2  # keyword NUL, method byte, stream
+        elif kind == b"iTXt":
+            j = body.find(b"\x00") + 1
+            if body[j:j + 1] == b"\x01":  # compressed: flag, method, language NUL, keyword NUL
+                parts = body[j + 2:].split(b"\x00", 2)
+                at = len(body) - len(parts[2]) if len(parts) == 3 else len(body)
+        if at is not None:
+            out, end, done = drain("zlib", body, at)
+            if not done:
+                raise Blind("truncated or unreadable PNG compressed chunk")
+            consumed.append((start + at, start + end))
+            yield "png", out
+        if kind == b"IEND":
+            break
 
 
-def pdf_views(data, name):
+def pdf_payloads(data, consumed_at, consumed, name):
+    """Views of a PDF: every stream tried as Flate, then the text layer."""
     for m in re.finditer(rb"(?<!end)stream\r?\n", data):
         head = data[max(0, m.start() - 4096):m.start()]
         head = head[max(head.rfind(b" obj"), 0):]
-        if b"/FlateDecode" in head or b"/Fl " in head:
-            out = unzlib(data[m.end():], "PDF Flate stream")
-        else:
-            try:
-                out = zlib.decompressobj().decompress(data[m.end():], MAX_BYTES)
-            except zlib.error:
-                continue  # not a Flate stream; its raw bytes are already scanned
+        declared = b"/FlateDecode" in head or b"/Fl " in head
+        out, end, done = drain("zlib", data, m.end())
+        if done:
+            consumed.append((consumed_at + m.end(), consumed_at + end))
+        elif declared or out:
+            raise Blind("truncated or unreadable PDF Flate stream")
         for view, n in text_views(out, name):
             yield "pdf-stream-" + view, n
     tool = shutil.which("pdftotext")
@@ -243,11 +452,10 @@ def pdf_views(data, name):
         yield "pdf-text-" + view, n
 
 
-def sqlite_units(data, name, compact=False):
+def sqlite_units(data, name):
     """Every value a SQLite database holds: each table cell and each schema text.
 
-    Returns [(table, column, value bytes)], and with compact=True also the
-    bytes of a VACUUMed copy (no free pages, no trailing bytes)."""
+    Returns ([(table, column, value bytes)], [root page numbers])."""
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "in.db")
         with open(path, "wb") as f:
@@ -255,11 +463,13 @@ def sqlite_units(data, name, compact=False):
         try:
             con = sqlite3.connect("file:%s?mode=ro&immutable=1" % path, uri=True)
             con.text_factory = bytes
-            units = []
-            tables = []
-            for kind, tname, tbl, sql in con.execute("select type, name, tbl_name, sql from sqlite_master"):
+            units, tables, roots = [], [], [1]
+            for kind, tname, tbl, sql, root in con.execute(
+                    "select type, name, tbl_name, sql, rootpage from sqlite_master"):
                 if kind == b"table":
                     tables.append(tname.decode())
+                if root:
+                    roots.append(root)
                 for col, val in (("name", tname), ("tbl_name", tbl), ("sql", sql)):
                     if isinstance(val, bytes):
                         units.append(("sqlite_master", col, val))
@@ -268,16 +478,119 @@ def sqlite_units(data, name, compact=False):
                 cols = [c[0] for c in cur.description]
                 for row in cur:
                     units += [(t, col, val) for col, val in zip(cols, row) if isinstance(val, bytes)]
-            small = None
-            if compact:
-                copy = os.path.join(tmp, "vacuum.db")
-                con.execute("vacuum into ?", (copy,))
-                with open(copy, "rb") as f:
-                    small = f.read()
             con.close()
         except sqlite3.Error as exc:
             raise Blind("unreadable SQLite database (%s)" % type(exc).__name__)
-    return units, small
+    return units, roots
+
+
+def varint(data, pos):
+    value = 0
+    for i in range(9):
+        byte = data[pos + i]
+        if i == 8:
+            return value << 8 | byte, pos + 9
+        value = value << 7 | byte & 0x7f
+        if not byte & 0x80:
+            return value, pos + i + 1
+
+
+def sqlite_values(data, roots):
+    """Every text or blob value stored in any b-tree (tables AND indexes), as
+    (value as the cell reads, [(start, end) of its contiguous runs in the file])."""
+    u32 = lambda p: int.from_bytes(data[p:p + 4], "big")
+    u16 = lambda p: int.from_bytes(data[p:p + 2], "big")
+    page = u16(16)
+    page = 65536 if page == 1 else page
+    usable = page - data[20]
+    enc = {2: "utf-16-le", 3: "utf-16-be"}.get(u32(56))
+    seen, todo = set(), list(roots)
+    while todo:
+        number = todo.pop()
+        if number in seen:
+            continue
+        seen.add(number)
+        base = (number - 1) * page
+        top = base + (100 if number == 1 else 0)
+        kind = data[top]
+        if kind not in (2, 5, 10, 13):
+            raise Blind("unreadable SQLite page")
+        interior = kind in (2, 5)
+        if interior:
+            todo.append(u32(top + 8))
+        for i in range(u16(top + 3)):
+            pos = base + u16(top + (12 if interior else 8) + 2 * i)
+            if interior:
+                todo.append(u32(pos))
+                pos += 4
+            if kind == 5:
+                continue
+            total, pos = varint(data, pos)
+            if kind == 13:
+                _, pos = varint(data, pos)
+            most = usable - 35 if kind == 13 else (usable - 12) * 64 // 255 - 23
+            local = total
+            if total > most:
+                least = (usable - 12) * 32 // 255 - 23
+                local = least + (total - least) % (usable - 4)
+                local = local if local <= most else least
+            runs = [(pos, pos + local)]
+            link, left = u32(pos + local) if local < total else 0, total - local
+            while left > 0:
+                if not link or len(runs) > len(data) // page + 1:
+                    raise Blind("broken SQLite overflow chain")
+                at = (link - 1) * page
+                runs.append((at + 4, at + 4 + min(left, usable - 4)))
+                left -= usable - 4
+                link = u32(at)
+            payload = b"".join(data[a:b] for a, b in runs)
+            if len(payload) != total:
+                raise Blind("short SQLite record")
+            size, p = varint(payload, 0)
+            body = size
+            while p < size:
+                serial, p = varint(payload, p)
+                if serial >= 12:
+                    length = (serial - 12) // 2
+                    value = payload[body:body + length]
+                    spans, offset = [], 0
+                    for a, b in runs:
+                        lo, hi = max(body, offset), min(body + length, offset + b - a)
+                        if lo < hi:
+                            spans.append((a + lo - offset, a + hi - offset))
+                        offset += b - a
+                    if enc and serial & 1:
+                        value = value.decode(enc, "replace").encode()
+                    yield value, spans
+                else:
+                    length = (0, 1, 2, 3, 4, 6, 8, 8, 0, 0, 0, 0)[serial]
+                body += length
+
+
+def outside_values(data, roots, name, pinned):
+    """Views in which the database file shows the name beyond what its stored
+    values hold: free space, record headers, a name formed across two values."""
+    stored, spans, unpinned = collections.Counter(), [], False
+    for value, runs in sqlite_values(data, roots):
+        spans += runs
+        for a, b in runs:
+            for view, n in text_views(data[a:b], name):
+                stored[view] += n
+        if list(text_views(value, name)) and sha256(value) not in pinned:
+            unpinned = True
+    loose = {v for v, n in text_views(data, name) if n > stored[v]}
+    spans.sort()
+    starts = [a for a, _ in spans]
+    low = data.lower()
+    patterns = [re.compile(re.escape(x)) for x in [name.b] + name.wide + name.hex]
+    for pat in patterns + ([name.trunc] if name.trunc else []):
+        for m in pat.finditer(low):
+            i = bisect.bisect_right(starts, m.start()) - 1
+            if i < 0 or m.end() > spans[i][1]:
+                loose.add("outside-values")
+    if unpinned:
+        loose.add("unpinned-copy")
+    return sorted(loose)
 
 
 def cell_hits(units, name, depth=0):
@@ -291,75 +604,48 @@ def cell_hits(units, name, depth=0):
 
 
 def views(data, name, depth=0):
-    """(view, count) for a blob, containers opened."""
+    """(view, count) for a blob, every container found at any offset opened."""
     if depth > MAX_DEPTH:
         raise Blind("container nesting deeper than the scan limit")
     yield from text_views(data, name)
-    head = data[:16]
-    if head.startswith(b"SQLite format 3\0"):
-        for _, _, _, found in cell_hits(sqlite_units(data, name)[0], name, depth):
-            for view, n in found.items():
-                yield "sqlite-" + view, n
-    elif head.startswith(b"PK\x03\x04"):
-        try:
-            z = zipfile.ZipFile(io.BytesIO(data))
-            members = [(i.filename, z.read(i)) for i in z.infolist() if i.file_size <= MAX_BYTES]
-            if len(members) != len(z.infolist()):
-                raise Blind("zip member larger than the scan limit")
-        except Blind:
-            raise
-        except Exception as exc:
-            raise Blind("corrupt or unreadable zip (%s)" % type(exc).__name__)
-        for member, body in members:  # a member name is stored raw, the raw view sees it
-            for view, n in views(body, name, depth + 1):
-                yield "zip-" + view, n
-    elif head.startswith(b"\x1f\x8b"):
-        for view, n in views(inflate(data, lambda b: gzip.GzipFile(fileobj=b)), name, depth + 1):
-            yield "gzip-" + view, n
-    elif head.startswith(b"\xfd7zXZ\x00"):
-        for view, n in views(inflate(data, lzma.LZMAFile), name, depth + 1):
-            yield "xz-" + view, n
-    elif head.startswith(b"BZh") and head[3:4] in b"123456789" and data[4:10] == b"1AY&SY":
-        for view, n in views(inflate(data, bz2.BZ2File), name, depth + 1):
-            yield "bzip2-" + view, n
-    elif head.startswith(b"\x28\xb5\x2f\xfd"):
-        for view, n in views(inflate(data, zstd.ZstdFile), name, depth + 1):
-            yield "zstd-" + view, n
-    elif head.startswith(b"\x5d\x00\x00"):
-        for view, n in views(inflate(data, lzma.LZMAFile), name, depth + 1):
-            yield "lzma-" + view, n
-    elif head.startswith((b"\x78\x01", b"\x78\x9c", b"\x78\xda")):
-        for view, n in views(unzlib(data, "zlib stream"), name, depth + 1):
-            yield "zlib-" + view, n
-    elif head.startswith(b"\x78\x5e"):  # also the plain text "x^": only a whole stream counts
-        try:
-            out = unzlib(data, "zlib stream")
-        except Blind:
-            return
-        for view, n in views(out, name, depth + 1):
-            yield "zlib-" + view, n
-    elif head.startswith((b"7z\xbc\xaf\x27\x1c", b"\x04\x22\x4d\x18", b"Rar!\x1a\x07")):
-        raise Blind("a 7z, lz4 or rar file cannot be opened")
-    elif head.startswith(b"%PDF-"):
-        yield from pdf_views(data, name)
-    elif head.startswith(b"\x89PNG\r\n\x1a\n"):
-        pos = 8
-        while pos + 8 <= len(data):
-            size = int.from_bytes(data[pos:pos + 4], "big")
-            kind = data[pos + 4:pos + 8]
-            body = data[pos + 8:pos + 8 + size]
-            pos += 12 + size
-            z = None
-            if kind in (b"zTXt", b"iCCP"):
-                z = body[body.find(b"\x00") + 2:]  # keyword NUL, method byte, stream
-            elif kind == b"iTXt":
-                i = body.find(b"\x00") + 1
-                if body[i:i + 1] == b"\x01":  # compressed: flag, method, language NUL, keyword NUL
-                    parts = body[i + 2:].split(b"\x00", 2)
-                    z = parts[2] if len(parts) == 3 else b""
-            if z is not None:
-                for view, n in text_views(unzlib(z, "PNG compressed chunk"), name):
-                    yield "png-" + view, n
+    consumed, members, zips = [], {}, data.startswith(b"PK\x03\x04")
+    reach, taken = 0, 0  # candidates come in offset order: decompressed bytes are not searched again
+    for i, kind in candidates(data):
+        for _, end in consumed[taken:]:
+            reach = max(reach, end)
+        taken = len(consumed)
+        if i < reach and any(a <= i < b for a, b in consumed):
+            continue
+        if i and not header_ok(kind, data, i):
+            continue
+        if kind == "closed":
+            raise Blind("a 7z, lz4 or rar file cannot be opened")
+        if kind == "sqlite":
+            size = int.from_bytes(data[i + 16:i + 18], "big") * int.from_bytes(data[i + 28:i + 32], "big")
+            units = sqlite_units(data[i:i + size] if i and size else data[i:], name)[0]
+            for _, _, _, found in cell_hits(units, name, depth):
+                for view, n in found.items():
+                    yield "sqlite-" + view, n
+            continue
+        if kind == "pdf":
+            end = data.rfind(b"%%EOF")
+            whole = data[i:end + 6] if i and end > i else data[i:]
+            yield from pdf_payloads(whole, i, consumed, name)
+            continue
+        if kind == "zip":
+            zips = True
+            payloads = zip_payloads(data, i, consumed, members)
+        elif kind == "png":
+            payloads = png_payloads(data, i, consumed)
+        else:
+            payloads = stream_payloads(kind, data, i, consumed)
+        for label, out in payloads:
+            # a fragment of a cut stream is searched, never reopened as a file
+            found = text_views(out, name) if label.endswith("-cut") else views(out, name, depth + 1)
+            for view, n in found:
+                yield label + "-" + view, n
+    if zips:
+        zip_check(data, members)
 
 
 def entries(root, rev):
@@ -459,14 +745,10 @@ def judge(data, found, rows, name):
     else:
         if not data.startswith(b"SQLite format 3\0"):
             return "hit", found
-        units, small = sqlite_units(data, name, compact=True)
+        units, roots = sqlite_units(data, name)
         for _, _, val, views_of in cell_hits(units, name):
             have["%s:%d" % (sha256(val), sum(views_of.values()))] += 1
-            for view, n in text_views(val, name):
-                expected[view] += n
-        compacted = collections.Counter(dict(text_views(small, name)))
-        # bytes of the file outside every value (free pages, trailing data)
-        unexplained = [v for v, n in text_views(data, name) if n > max(expected[v], compacted[v])]
+        unexplained = outside_values(data, roots, name, {p.split(":")[0] for p in pins})
     bad = [p for p in have if have[p] > pins[p]]
     if bad or unexplained:
         return "hit", dict(found, unpinned=len(bad))

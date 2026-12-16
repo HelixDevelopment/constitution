@@ -17,7 +17,7 @@ W="$(mktemp -d "${TMPDIR:-/tmp}/cmnlup.XXXXXX")" || exit 1
 trap 'rm -rf -- "${W:?}"' EXIT
 MODE="${1:-all}"
 HELIX_TEST_HERE="$HERE" HELIX_TEST_WORK="${W:?}" HELIX_TEST_MODE="$MODE" python3 - <<'PY'
-import base64, bz2, gzip, hashlib, io, lzma, os, shutil, sqlite3, subprocess, sys, zipfile, zlib
+import base64, bz2, gzip, hashlib, io, lzma, os, shutil, sqlite3, subprocess, sys, tarfile, zipfile, zlib
 from compression import zstd
 
 HERE = os.environ["HELIX_TEST_HERE"]
@@ -203,11 +203,155 @@ CASES = {
     "dash_split": ({"a.txt": T("by fixtur-\n  eacct")}, None, 1),
     "zlib_container": ({"a.bin": zlib.compress(T(HOME * 20))}, None, 1),
     "lzma_alone": ({"a.lzma": lzma.compress(T(HOME), format=lzma.FORMAT_ALONE)}, None, 1),
-    "x_caret_text": ({"a.txt": T("x^2 + y")}, None, 0),
+    # "x^" and "x " are valid zlib headers: only an immediate decode error on plain text is skipped
+    "x_caret_text": ({"a.txt": T("x^2 + y")}, None, 2),
+    "x_text_no_output": ({"a.txt": T("x = 1\nfoo\n")}, None, 0),
     "bad_row": ({"a.txt": T("ok")}, [("glob", "*", "-")], 2),
     "empty_tree": ({}, None, 2),
     "excl_not_utf8": ({"a.txt": T("ok")}, b"\xff\xfe\n", 2),
 }
+# ── class cases, generated from the class definitions, not from reported instances ──
+PLAIN = T((HOME + " pad pad pad\n") * 40)
+
+
+def rawdeflate(data, wbits=-15, zdict=None):
+    args = (9, zlib.DEFLATED, wbits)
+    o = zlib.compressobj(*args, zdict=zdict) if zdict else zlib.compressobj(*args)
+    return o.compress(data) + o.flush()
+
+
+# every two-byte zlib header there is: CM=8, CINFO 0..7, check bits, with and without FDICT
+ZHEADS = [bytes((c, f)) for c in range(0x08, 0x80, 0x10) for f in range(256) if (c * 256 + f) % 31 == 0]
+for h in ZHEADS:
+    tag = "zhead_%s" % h.hex()
+    data = T((HOME + "\n") * 3)
+    adler = zlib.adler32(data).to_bytes(4, "big")
+    if h[1] & 0x20:  # preset dictionary: cannot be opened without it
+        d = T(HOME)
+        CASES[tag + "_dict"] = ({"a.bin": h + zlib.adler32(d).to_bytes(4, "big") + rawdeflate(data, zdict=d) + adler},
+                                None, 2)
+        continue
+    w = -max(9, (h[0] >> 4) + 8)
+    CASES[tag] = ({"a.bin": h + rawdeflate(data, w) + adler}, None, 1)
+    CASES[tag + "_cut"] = ({"a.bin": h + rawdeflate(PLAIN, w)[:-3]}, None, 2)
+
+
+def tar(member):
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode="w") as t:
+        ti = tarfile.TarInfo("inner")
+        ti.size = len(member)
+        t.addfile(ti, io.BytesIO(member))
+    return b.getvalue()
+
+
+SCRIPT = T("#!/bin/sh\necho installer\nexit 0\n")
+
+
+def pngz(kind, payload):
+    def chunk(k, d):
+        return len(d).to_bytes(4, "big") + k + d + zlib.crc32(k + d).to_bytes(4, "big")
+    return b"\x89PNG\r\n\x1a\n" + chunk(kind, payload) + chunk(b"IEND", b"")
+
+
+def rnd(n):  # deterministic incompressible bytes, so a cut really cuts the payload
+    out = b""
+    for i in range(n // 32 + 1):
+        out += hashlib.sha256(b"%d" % i).digest()
+    return out[:n]
+
+
+BIG = PLAIN + rnd(6000)
+# every container kind the scanner opens
+CONTAINERS = {
+    "zip": zipped(HOME * 20), "gzip": gzip.compress(PLAIN), "xz": lzma.compress(PLAIN),
+    "lzma": lzma.compress(PLAIN, format=lzma.FORMAT_ALONE), "bzip2": bz2.compress(PLAIN),
+    "zstd": zstd.compress(PLAIN), "zlib": zlib.compress(PLAIN),
+    "sqlite": database(gzip.compress(PLAIN)), "pdf": pdf("", True, b"[(/srv/fixtu) -1 (reacct)] TJ"),
+    "png": png(HOME * 20),
+}
+for kind, blob in CONTAINERS.items():
+    CASES["in_tar_" + kind] = ({"a.tar": tar(blob)}, None, 1)
+    CASES["appended_" + kind] = ({"a.sh": SCRIPT + blob}, None, 1)
+CASES["two_zips"] = ({"a.bin": zipped(HOME) + zipped("ok")}, None, 1)
+CASES["gzip_two_members"] = ({"a.gz": gzip.compress(T("by fixtu")) + gzip.compress(T("reacct\n"))}, None, 1)
+# every stream kind cut short: at offset 0 and inside another file
+for kind, blob in (("zip", zipped(T(HOME) + rnd(4000))), ("gzip", gzip.compress(BIG)), ("xz", lzma.compress(BIG)),
+                   ("lzma", lzma.compress(BIG, format=lzma.FORMAT_ALONE)), ("bzip2", bz2.compress(BIG)),
+                   ("zstd", zstd.compress(BIG)), ("zlib", zlib.compress(BIG))):
+    cut = blob[:len(blob) // 2]
+    CASES["cut_" + kind] = ({"a.bin": cut}, None, 2)
+    if kind in ("zip", "gzip", "xz", "bzip2", "zstd"):  # strong signature: also inside another file
+        CASES["cut_appended_" + kind] = ({"a.sh": SCRIPT + cut}, None, 2)
+# a truncated embedded zlib stream has a two-byte signature: what decodes is scanned, much of it is BLIND
+CASES["cut_appended_zlib_large"] = ({"a.sh": SCRIPT + zlib.compress(BIG * 4)[:3000]}, None, 2)
+CASES["cut_appended_zlib_small"] = ({"a.sh": SCRIPT + zlib.compress(T(HOME) + rnd(300))[:200]}, None, 1)
+for kind, magic in (("7z", b"7z\xbc\xaf\x27\x1c\x00\x04"), ("lz4", b"\x04\x22\x4d\x18\x64\x40"),
+                    ("lz4_legacy", b"\x02\x21\x4c\x18\0\0"), ("rar4", b"Rar!\x1a\x07\x00"),
+                    ("rar5", b"Rar!\x1a\x07\x01\x00")):
+    CASES["closed_" + kind] = ({"a.bin": magic + rnd(64)}, None, 2)
+    CASES["closed_appended_" + kind] = ({"a.sh": SCRIPT + magic + rnd(64)}, None, 2)
+for kind in (b"zTXt", b"iCCP"):
+    CASES["png_%s" % kind.decode()] = ({"a.png": pngz(kind, b"c\0\0" + zlib.compress(T(HOME)))}, None, 1)
+CASES["png_iTXt"] = ({"a.png": pngz(b"iTXt", b"c\0\1\0\0\0" + zlib.compress(T(HOME)))}, None, 1)
+# signatures in source text or in data are not containers
+CASES["signatures_clean"] = ({"a.bin": SCRIPT + b"PK\x03\x04 \x1f\x8b SQLite format 3\x00 %PDF- \x5d\x00\x00 BZh9"}, None, 0)
+
+
+# the gzip magic in machine code (illegal XFL/OS, nothing decodes) is not a member;
+# an odd header is still opened when it decodes, a legal one with junk is BLIND
+MACHINE = bytes.fromhex("1f8b080fb6500448c1e22048") + b"\x89\x85\x95\xff" * 32
+ODD = gzip.compress(PLAIN, mtime=0)
+ODD = ODD[:8] + b"\xc1\xe2" + ODD[10:]
+CASES["gzip_magic_in_code"] = ({"a.bin": SCRIPT + MACHINE}, None, 0)
+CASES["appended_gzip_odd_header"] = ({"a.bin": SCRIPT + ODD}, None, 1)
+CASES["cut_appended_gzip_odd_header"] = ({"a.bin": SCRIPT + ODD[:-4]}, None, 2)
+CASES["appended_gzip_legal_junk"] = ({"a.bin": SCRIPT + b"\x1f\x8b\x08\x00\0\0\0\0\x00\x03" + b"\xff" * 64}, None, 2)
+
+
+def dbfile(script, rows=()):
+    p = os.path.join(W, "mk2.db")
+    if os.path.exists(p):
+        os.remove(p)
+    c = sqlite3.connect(p)
+    c.executescript(script)
+    for stmt, vals in rows:
+        c.execute(stmt, vals)
+    c.commit()
+    c.close()
+    with open(p, "rb") as f:
+        return f.read()
+
+
+HALF = (N[:5], N[5:])
+# a name formed only by the bytes of two neighbouring values is not explained by any cell
+CASES["cells_adjacent"] = ({"a.db": dbfile("create table t(v); create table u(a, b);",
+                                           [("insert into t values(?)", (HOME,)),
+                                            ("insert into u values(?, ?)", ("pre " + HALF[0], HALF[1] + " post"))])},
+                           [cellpin(HOME)], 1)
+CASES["cells_adjacent_index"] = ({"a.db": dbfile("create table t(v); create table u(a, b); create index i on u(a, b);",
+                                                 [("insert into t values(?)", (HOME,)),
+                                                  ("insert into u values(?, ?)", (HALF[0], HALF[1]))])},
+                                 [cellpin(HOME)], 1)
+CASES["cells_adjacent_path"] = ({"a.db": dbfile("create table t(v); create table u(a, b);",
+                                                [("insert into t values(?)", (HOME,)),
+                                                 ("insert into u values(?, ?)", ("/home/" + N[:3], N[3:6]))])},
+                                [cellpin(HOME)], 1)
+# control: index copies, WITHOUT ROWID trees, overflow pages and interior pages are explained by the cell pins
+LONG = "a" * 5000 + " " + HOME + " " + "b" * 9000
+CASES["cell_index_copy"] = ({"a.db": dbfile("create table t(v); create index i on t(v);",
+                                            [("insert into t values(?)", (HOME,))])}, [cellpin(HOME)], 0)
+CASES["cell_without_rowid"] = ({"a.db": dbfile("create table t(v text primary key, n) without rowid;",
+                                               [("insert into t values(?, 1)", (HOME,))])}, [cellpin(HOME)], 0)
+CASES["cell_overflow"] = ({"a.db": dbfile("create table t(v); create index i on t(v);",
+                                          [("insert into t values(?)", (LONG,))])}, [cellpin(LONG)], 0)
+MANY = ["%05d %s" % (i, HOME) for i in range(400)]
+CASES["cell_interior_pages"] = ({"a.db": dbfile("pragma page_size=512; create table t(v); create index i on t(v);",
+                                                [("insert into t values(?)", (v,)) for v in MANY])},
+                                [cellpin(v) for v in MANY], 0)
+CASES["cell_utf16_db"] = ({"a.db": dbfile("pragma encoding='UTF-16le'; create table t(v);",
+                                          [("insert into t values(?)", (HOME,))])}, [cellpin(HOME)], 0)
+
 # gate-level cases: what is scanned is the index, never the worktree
 EXTRA = ("index_not_worktree", "worktree_only", "rev_head", "generic_name", "no_git",
          "excl_worktree_ignored", "excl_from_index", "excl_from_rev")
