@@ -1,7 +1,7 @@
 # QA evidence — index
 
 **Revision:** 25
-**Last modified:** 2026-12-09T16:30:00Z
+**Last modified:** 2026-12-15T13:30:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,11 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**376 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 126 are such README.md
-files, leaving 250 content documents (2026-12-09 doc-links round 3: +1, the follow-ups list below). 2026-12-09 (doc-links round 2): re-measured on the tree of commit
+**378 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 127 are such README.md
+files, leaving 251 content documents. 2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
+re-measured with the rule above on the merged tree (378 `.md` / 127 README.md). The two records below are the
+earlier per-branch measurements. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. Doc-links branch record (2026-12-09 doc-links round 3: +1, the follow-ups list below). 2026-12-09 (doc-links round 2): re-measured on the tree of commit
 `6582df3e` with the rule above, 375 `.md` / 126 README.md; the 367 / 124 stated before were stale; control
 needle: a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
 the skill-frontmatter vehicle): re-measured with the rule above on the merged tree; main held 366 `.md` / 124
@@ -34,6 +36,7 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)](escape_ratchet_baseline_decision.md)
 - [Release readiness — helixconstitution-v73.5 (next tag)](release-readiness.md)
 - [Release runbook](release-runbook.md)
+- [v74 manual QA catalogue and result form (section 11.4.185)](v74_manual_qa_catalogue.md)
 - [Independent review, full-suite fix vehicle, round 8 (sections 11.4.142 / 11.4.209)](review_cgs8_round8_2026_11_11.md)
 - [Independent review: vehicle/fix235 (CON-235, CON-236)](review_fix235_2026_11_11.md)
 - [Independent §11.4.142 / §11.4.209 review: fsfix6 bundle (round 6 of CON-146 / CON-147 / CON-158)](review_fsfix6_round6_2026_11_11.md)
@@ -61,6 +64,10 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 ## `anchor_305_round3_2026-12-09/`
 
 - [§11.4.305 third structural round — round-2 findings R2-1 to R2-9 fixed: an unconditional release digest seam, consequence-bound transition rules, and text fixes](anchor_305_round3_2026-12-09/README.md)
+
+## `con2022_retest_head_review_r4_2026_12_15/`
+
+- [CON-2022 review round 4 follow-ups — record-mode anchoring, HEAD guards, merge with `main`](con2022_retest_head_review_r4_2026_12_15/README.md)
 
 ## `bug-audit-2026-12-03/`
 
