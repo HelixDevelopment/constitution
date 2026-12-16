@@ -35,7 +35,8 @@
 # Round-8 regeneration (review r7 F5, 2026-12-16): the scanner now also reports the option families of other tools and languages
 # (curl --max-time/-m, --connect-timeout, --idle-timeout, flock -w, read -t, watch -n, --interval, --retries, --workers, pytest -n, ulimit -n/-t, ...).
 # 91 pre-existing lines were reported for the first time and are baselined (they exist at the base ref, so the NOT-PRE-EXISTING check holds);
-# none is mass-annotated. Network and lock wait bounds are protocol constants, not host-capacity limits; they stay baselined, never grown.
+# none is mass-annotated. Their host dependence has NOT been reviewed one by one (review r9 J); they stay baselined, never grown.
+# Review r9 C (2026-12-16): 43 rows of kind `fallback` added for PRE-EXISTING lines that the new fallback rules report (the gate checks that each exists at the base ref). Not reviewed one by one; the rules over-report (exit codes, count defaults).
 plugins/pi-constitution/detect.test.mjs	timeout	const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })	1
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	["RV8 (reviewer r5) the canonical-corpus threshold 500 lowered to 1 (p12)", [["const DETECT_ANCHOR_MIN = 500", "const DETECT_ANCHOR_MIN = 1"]]],	2
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	timeout: 300000,	1
@@ -92,8 +93,14 @@ scripts/codegraph/codegraph_safe.sh	timeout	while [ "$i" -lt 300 ]; do	1
 scripts/codegraph/codegraph_safe.sh	timeout	while [ "$i" -lt 600 ]; do	1
 scripts/codegraph/codegraph_safe_helper.py	timeout	c = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=10)	1
 scripts/codegraph/codegraph_safe_helper.py	timeout	c.execute("pragma busy_timeout=10000")	1
+scripts/codegraph/fk_cascade_probe.py	fallback	code = 2	2
 scripts/codegraph/fk_cascade_probe.py	timeout	root = subprocess.check_output(["npm", "root", "-g"], text=True, timeout=60).strip()	1
 scripts/codegraph/fk_index_patch.py	timeout	["npm", "root", "-g"], text=True, timeout=60	1
+scripts/codegraph/index_watch.py	fallback	(db["db_size"] or 0) > (pdb.get("db_size") or 0),	1
+scripts/codegraph/index_watch.py	fallback	(db["files"] or 0) > (pdb.get("files") or 0),	1
+scripts/codegraph/index_watch.py	fallback	f"files_stored={db['files'] if db['files'] is not None else '-'} db={((db['db_size'] or 0) / 1e9):.2f}GB "	1
+scripts/codegraph/index_watch.py	fallback	not_alive_streak = 0 if alive else (prev or {}).get("not_alive_streak", 0) + 1	1
+scripts/codegraph/index_watch.py	fallback	rchar_mb_s = (io.get("rchar", 0) - prev["io"].get("rchar", 0)) / dt / 1e6 if prev.get("io") else 0.0	1
 scripts/codegraph/index_watch.py	timeout	c = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=3)	1
 scripts/codegraph/index_watch.py	timeout	c.execute("pragma busy_timeout=3000")	1
 scripts/codegraph/runner_patches/mcpro1.py	timeout	db.pragma('busy_timeout = 5000');	1
@@ -122,6 +129,7 @@ scripts/codegraph/tests/test_patch_machinery.py	timeout	timeout=600,	2
 scripts/codegraph/tests/test_resolve1.sh	parallelism	COUNT_OUT="$out.cnt" CODEGRAPH_PARALLEL_RESOLVE_MIN=999999999 \	1
 scripts/codegraph/tests/test_resolve2.sh	parallelism	CODEGRAPH_PARALLEL_RESOLVE_MIN=999999999 "$NODE" --disable-warning=ExperimentalWarning \	1
 scripts/codegraph/tests/test_tripwire.sh	disk	CG_SAFE_TEST_FREE_BYTES=1 bash "$TW" --pid "$LIVE" --dir "$W" --min-gib 5 --interval 1 --log "$W/t6.log" >/dev/null 2>&1; rc=$?	1
+scripts/codegraph/tests/test_tripwire.sh	fallback	"no filesystem with >= $((t5_min + 1)) GiB free (needed by the tripwire's 5 GiB floor): measured avail=${t5_free:-0} bytes on the scratch filesystem"	1
 scripts/codegraph/tests/test_tripwire.sh	sleep	CG_SAFE_TEST_FREE_BYTES=1 bash "$TW" --pid "$LIVE" --dir "$W" --min-gib 5 --interval 1 --log "$W/t6.log" >/dev/null 2>&1; rc=$?	1
 scripts/codegraph/tests/test_tripwire.sh	sleep	[ "$CAR" -gt 1 ] && tr '\0' ' ' 2>/dev/null < "/proc/$CAR/cmdline" | grep -q '^bash -c sleep 300; : ' && kill -TERM "$CAR" 2>/dev/null ;;	1
 scripts/codegraph/tests/test_tripwire.sh	sleep	bash "$TW" --pid "$CAR" --dir "$W" --min-gib 400 --interval 1 --log "$W/t2.log" >/dev/null 2>&1; rc=$?	1
@@ -277,6 +285,7 @@ scripts/fastcycle/context/anchor_citations.py	timeout	GIT_TIMEOUT_S = 60 # gener
 scripts/fastcycle/context/anchor_citations.py	timeout	conn = sqlite3.connect(uri, uri=True, timeout=5)	1
 scripts/fastcycle/context/anchor_citations.py	timeout	result = _run_git(repo, ["rev-parse", "--is-inside-work-tree"], timeout_s=15)	1
 scripts/fastcycle/context/anchor_citations.py	timeout	result = _run_git(repo, ["rev-parse", "--show-toplevel"], timeout_s=15)	1
+scripts/fastcycle/context/governance_subset.py	fallback	return 2	1
 scripts/fastcycle/context/governance_subset.py	timeout	capture_output=True, text=True, timeout=30,	1
 scripts/fastcycle/context/governance_subset.py	timeout	conn = sqlite3.connect(uri, uri=True, timeout=5)	1
 scripts/fastcycle/context/governance_subset.py	timeout	def run_determinism_check(cmd, argv, timeout_s=120):	1
@@ -290,6 +299,7 @@ scripts/fastcycle/cycle/collect_baseline.py	timeout	MEASURED_PER_RUN_S = 1133.78
 scripts/fastcycle/cycle/cycle_report.py	timeout	def git_subject_matches(repo_root, item_id, cutoff_end=None, timeout_s=60):	1
 scripts/fastcycle/cycle/cycle_report.py	timeout	proc = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, timeout=120, check=False)	1
 scripts/fastcycle/cycle/fc_supervisor.py	batch	SAY_CHUNK = 512 # <= POSIX PIPE_BUF minimum: a write this small to a pipe that select() reports writable	1
+scripts/fastcycle/cycle/fc_supervisor.py	fallback	return 0	1
 scripts/fastcycle/cycle/fc_supervisor.py	memory	REPORT_MAX_BYTES = 256 * 1024 * 1024	1
 scripts/fastcycle/cycle/fc_supervisor.py	sleep	time.sleep(0.01)	1
 scripts/fastcycle/cycle/fc_supervisor.py	sleep	time.sleep(0.05)	1
@@ -326,6 +336,8 @@ scripts/fastcycle/gates/lib/io_trace_build_map.py	sleep	grandchild (e.g. `( slee
 scripts/fastcycle/gates/lib/io_trace_build_map.py	sleep	grandchild-survives-the-timeout gap (e.g. a traced `sleep 30`	1
 scripts/fastcycle/gates/lib/io_trace_build_map.py	timeout	DEFAULT_TIMEOUT = 15	1
 scripts/fastcycle/gates/lib/io_trace_build_map.py	timeout	timeout_count = 0	1
+scripts/fastcycle/host/host_report.py	fallback	per_job = budget_kb + 1 if budget_kb > 0 else 1	1
+scripts/fastcycle/host/host_report.py	fallback	per_job = headroom + 1 if headroom > 0 else 1	1
 scripts/fastcycle/host/host_report.py	load-psi	def measure_cpu_throttle_telemetry(quiet_s=0.2, load_s=0.2):	1
 scripts/fastcycle/host/host_report.py	sleep	time.sleep(0.1)	1
 scripts/fastcycle/host/host_report.py	timeout	def run_cmd(argv, timeout=60, env=None):	1
@@ -636,6 +648,7 @@ scripts/fastcycle/tests/test_fc_supervisor_unit.sh	timeout	capture_output=True, 
 scripts/fastcycle/tests/test_fc_supervisor_unit.sh	timeout	p = subprocess.run(NS + ["chown", "1000:1000"] + list(paths), capture_output=True, timeout=30)	1
 scripts/fastcycle/tests/test_fc_supervisor_unit.sh	timeout	rc = real.wait(timeout=5)	1
 scripts/fastcycle/tests/test_fc_supervisor_unit.sh	timeout	rcs.append(pr.wait(timeout=5))	1
+scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh	fallback	"#!/bin/bash\nt=C; p=$PPID\nwhile [ \"${p:-0}\" -gt 1 ]; do\n"	1
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh	parallelism	harness = ('_FC_IS_WORKER=0; _FC_SUPERVISOR=%s/python3; ' % probe_dir + '_FC_OUT_OVERRIDE=; _FC_GRACE=1; BASH=bash; SCRIPT_PATH=x; '	1
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh	parallelism	worker = ws[0]	1
 scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh	sleep	"#!/bin/bash\ncase \" $* \" in *\" --block-signal=HUP,INT,QUIT,TERM true \"*) echo r >%s/ready; sleep 2 ;; "	2
@@ -747,6 +760,7 @@ scripts/fastcycle/tests/test_fc_supervisor_v4r9_shutdown_windows.sh	sleep	time.s
 scripts/fastcycle/tests/test_fc_supervisor_v4r9_shutdown_windows.sh	timeout	capture_output=True, timeout=50).returncode	2
 scripts/fastcycle/tests/test_fc_supervisor_v4r9_shutdown_windows.sh	timeout	for _ in range(100):	1
 scripts/fastcycle/tests/test_fc_supervisor_v4r9_shutdown_windows.sh	timeout	src = src.replace("KEEPER_SLACK_S = 30.0", "KEEPER_SLACK_S = 2.0")	2
+scripts/fastcycle/tests/test_fc_timer_golden_output.sh	fallback	chk "baseline verdict set is non-empty and free of ANSI escape sequences" "$(grep -qc $'\x1b' "$TMP/without_timers_baseline.txt" 2>/dev/null && echo 0 || echo 1)"	1
 scripts/fastcycle/tests/test_fc_timer_golden_output_r10_regression.sh	parallelism	echo "=== (Q6) R10-M3: a manifest claiming concurrency=sequential with a FORGED FC0b-vs-FC1 overlap (FC0a disjoint from both) is refused ==="	1
 scripts/fastcycle/tests/test_fc_timer_golden_output_r10_regression.sh	parallelism	echo "=== (Q7) R10-M3: a manifest claiming concurrency=sequential with a FORGED FC0a-vs-FC1 overlap (FC0b disjoint from both) is refused ==="	1
 scripts/fastcycle/tests/test_fc_timer_golden_output_r10_regression.sh	parallelism	printf 'concurrency=sequential\n' >> "$C2MF"	1
@@ -1172,6 +1186,10 @@ scripts/gates/cm_storage_floor_and_scratch_budget.sh	memory	"STORAGE_FLOOR_MIN_B
 scripts/gates/cm_storage_floor_and_scratch_budget.sh	memory	"STORAGE_FLOOR_MIN_BYTES=1024 storage_preflight '$TD' '$SBIG' 1024"	1
 scripts/gates/cm_storage_floor_and_scratch_budget.sh	memory	"STORAGE_FLOOR_MIN_BYTES=1024 storage_preflight '$TD' '$SCL' 100000000"	1
 scripts/gates/cm_storage_floor_and_scratch_budget.sh	memory	"STORAGE_FLOOR_MIN_BYTES=1024 storage_preflight '$TD' '$SOK' 100000000"	1
+scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	fallback	local s="$1" k c; for k in 0 11 12 39; do c="${s:k:1}"; [ "$c" = 0 ] && c=1 || c=0; printf '%s\n' "${s:0:k}$c${s:k+1}"; done	1
+scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	fallback	mkdir -p "$tmp/resfk"; printf '#!/usr/bin/env bash\nc="${RESFK_DIR:?}/n"; i=$(( $(cat "$c" 2>/dev/null || echo 0) + 1 )); echo "$i" >"$c"\n[ "$i" = 40 ] && { echo "fatal: fork failed: Resource temporarily unavailable" >&2; exit 128; }\nexec	1
+scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	fallback	resclean "$tmp/rsafe.out" "$f" "$e0"; [ -e "$tmp/rsafe.out.resfail" ] || { RSF=0; rm -f "$f"; return 0; }	1
+scripts/gates/cm_tracked_symlink_not_absolute.sh	fallback	[ "${prims:-0}" -gt 0 ] || [ "${mech:-0}" -gt 0 ] || continue	1
 scripts/gates/cm_unchecked_throwing_call_ratchet_mutation_test.sh	timeout	while [ "$i" -lt 60 ]; do	1
 scripts/gates/cm_universal_markdown_export_sync.sh	sleep	sleep 1	1
 scripts/gates/cm_upstream_parity_mutation_test.sh	timeout	timeout 5 bash "$P" --repo w --sha >/dev/null 2>&1; expect "M24b push_all: --sha without value -> 2" 2 $?	1
@@ -1194,6 +1212,9 @@ scripts/helix_code/helix_code_services.sh	timeout	if curl -fsS "${insecure[@]+"$
 scripts/hooks/constitution-submodule-post-checkout	sleep	for ((i = 0; i < 600; i++)); do [ -e "$real/release.$1" ] && return 0; sleep 0.1; done	1
 scripts/hooks/constitution-submodule-post-checkout	timeout	for ((i = 0; i < 600; i++)); do [ -e "$real/release.$1" ] && return 0; sleep 0.1; done	1
 scripts/hooks/constitution-submodule-post-checkout	timeout	if flock -w 10 8; then	1
+scripts/hooks/guard-destructive-paths.py	fallback	for _ in range(0 if attached_list else WRAP_POS.get(base, 0)):	1
+scripts/hooks/guard-destructive-paths.py	fallback	return 2	1
+scripts/hooks/guard-destructive-paths.py	fallback	return k if depth == 0 else -1	1
 scripts/hooks/guard-destructive-paths.py	timeout	"timeout": 1,	1
 scripts/hooks/guard-destructive-paths.py	timeout	"watch": {"flags": "dtbecxgp", "args": "n", "longs": {"interval": 1}},	1
 scripts/hooks/guard-destructive-paths.py	timeout	DEFAULT_CLOCK_SECS = 25.0	1
@@ -1230,6 +1251,11 @@ scripts/hooks/test_guard_bypasses.py	timeout	f"f{i}() {{ f{(i + 1) % 4000}; f{(i
 scripts/hooks/test_guard_bypasses.py	timeout	for i in range(4000)	2
 scripts/hooks/test_guard_bypasses.py	timeout	for wrap in ("sudo", "env X=1", "timeout 5", "sudo -n", "nice -n 5"):	1
 scripts/hooks/test_guard_bypasses.py	timeout	timeout=60,	5
+scripts/hooks/test_label_sync_hooks.sh	fallback	LA="$T/loadavg_inj"; LA_HI="$(( $(nproc 2>/dev/null || echo 1) * 9 )).00"; printf '%s 8.00 7.00 1/100 1\n' "$LA_HI" >"$LA"	1
+scripts/hooks/test_label_sync_hooks.sh	fallback	[ -n "$l" ] || { echo "0 $n 0"; return; }	1
+scripts/hooks/test_label_sync_hooks.sh	fallback	cpupsi() { sed -n 's/^some avg10=\([0-9]*\).*/\1/p' /proc/pressure/cpu 2>/dev/null || echo 0; }	1
+scripts/hooks/test_label_sync_hooks.sh	fallback	l="$(awk '{print $1; exit}' "$(loadavg_src)" 2>/dev/null)"; n="$(nproc 2>/dev/null || echo 1)"	1
+scripts/hooks/test_label_sync_hooks.sh	fallback	sed -n 's/^nr_throttled //p' "/sys/fs/cgroup${cg}/cpu.stat" 2>/dev/null || echo 0; }	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	SKIP) skip "latency $k: wall ${w} ms >= ${LB} ms but host loaded (loadavg1 ${LOAD1} / ${NCPU} cores > ${LOAD_THR}/core; cpu ${c} ms)" host_loaded ;;	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	echo "loadavg_src: ignoring LS_LOADAVG_FILE (needs HELIX_TEST_MODE=1 and a path under the temp root)" >&2	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	eq "injected loadavg $LA_HI (9.00 per core) honoured (HELIX_TEST_MODE=1, temp path) => loaded flag" "$3" 1	1
@@ -1252,6 +1278,7 @@ scripts/install.sh	retry	if command -v curl >/dev/null 2>&1; then curl -fsSL --r
 scripts/install.sh	timeout	if ! [ -f "${BASH_SOURCE[0]:-}" ] && [ -p /dev/stdin ] && command -v timeout >/dev/null 2>&1; then timeout 2 cat >/dev/null 2>&1 || true; fi	1
 scripts/install.sh	timeout	if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 2 --connect-timeout 15 -o "$dl" "$base/setup.sh" </dev/null || rc=$?	1
 scripts/install_action_prefix.sh	timeout	HOOK_TIMEOUT_SECONDS=10	1
+scripts/install_constitution.sh	fallback	if [ "${nmiss:-0}" -eq 0 ]; then	1
 scripts/install_constitution.sh	memory	if [ -n "$avail" ] && [ "$avail" -lt 1048576 ]; then hi_err "less than 1 GiB free on the project filesystem"; exit 3; fi	1
 scripts/install_constitution.sh	sleep	while [ ! -e "$HELIX_INSTALLER_TEST_RESUME" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n + 1)); done	1
 scripts/install_constitution.sh	timeout	&& GIT_TERMINAL_PROMPT=0 HI_GX_TIMEOUT=60 hi_gx -c protocol.file.allow=always ls-remote --heads -- "$url" >/dev/null 2>&1; then	1
@@ -1305,6 +1332,8 @@ scripts/jev/bootstrap.sh	parallelism	parallel:((.[4] | tonumber? ) // 1), probed
 scripts/jev/bootstrap.sh	parallelism	parallel:1, probed_at:(if $r=="null" then null else $now end), # no probe attempted / no answer => no determination time (CON-507)	1
 scripts/jev/bootstrap.sh	timeout	if command -v timeout >/dev/null 2>&1; then (trap '' TTIN TTOU; exec timeout --kill-after=2 "$GATE_TMO" bash "$1" >"$2" 2>&1 </dev/null) || rc=$?	1
 scripts/jev/bootstrap.sh	timeout	if command -v timeout >/dev/null 2>&1; then (trap '' TTIN TTOU; exec timeout --kill-after=2 "$t" "$@" >"$out" 2>/dev/null </dev/null) || rc=$?	1
+scripts/jev/jev-calibrate-schedule.sh	fallback	if [ "${n:-0}" -lt "$trig" ]; then log "skip kind=trigger reason=below-threshold(new=$n<$trig)"; echo "jev-calibrate-schedule: $n new samples < $trig"; exit 0; fi	1
+scripts/jev/jev-calibrate-schedule.sh	fallback	np="${JEV_NPROC:-$(nproc 2>/dev/null || echo 1)}"	1
 scripts/jev/jev-calibrate-schedule.sh	load-psi	awk '$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}' "$1"	1
 scripts/jev/jev-calibrate-schedule.sh	load-psi	if [ -n "$cpu" ] && over "$cpu" "${JEV_CALIBRATE_MAX_CPU_PSI:-10}"; then echo "cpu-psi-avg10=$cpu"; return 0; fi	1
 scripts/jev/jev-calibrate-schedule.sh	load-psi	if [ -n "$mem" ] && over "$mem" "${JEV_CALIBRATE_MAX_MEM_PSI:-5}"; then echo "mem-psi-avg10=$mem"; return 0; fi	1
@@ -1463,6 +1492,8 @@ scripts/label-sync/render/shell-integration.bash	timeout	while [ "$n" -lt 16 ]; 
 scripts/label-sync/render/statusline.sh	timeout	derived="$( { [ -n "$cwd" ] && cd "$cwd" 2>/dev/null; trap '' TTIN TTOU; CLAUDE_CODE_SESSION_ID="$sid" timeout 1 bash "$labeler" 2>/dev/null | head -n 1; } )"	1
 scripts/label-sync/render/statusline.sh	timeout	if [ ! -t 0 ]; then IFS= read -r -d '' -t 1 input 2>/dev/null || :; fi	1
 scripts/label-sync/render/tests/prove_a4_precondition.sh	sleep	printf '%s\n' '#!/usr/bin/env bash' 'sleep 0.25' 'echo "(T1/main - slow - opus - high)"' >"$SLOW"	1
+scripts/label-sync/render/tests/test_render.sh	fallback	SL_DECISION="$(a4_decision_load_ok "${SL_LOAD_1:-0}" "$SL_LOAD_MAX" 2>/dev/null || echo skip)"	1
+scripts/label-sync/render/tests/test_render.sh	fallback	SL_LOAD_MAX="${LABEL_SYNC_RENDER_LOAD_MAX:-$(nproc 2>/dev/null || echo 4)}"	1
 scripts/label-sync/render/tests/test_render.sh	load-psi	SL_LOAD_1="$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo "")"	1
 scripts/label-sync/render/tests/test_render.sh	sleep	( exec 7>>"$RD10/h10sh.wlock"; flock 7; sleep 1 ) & h10p=$!	1
 scripts/label-sync/render/tests/test_render.sh	sleep	( sleep 0.4; "$LCTL" switch-alias --alias claude9 --model fable --effort high >/dev/null ) &	1
@@ -1628,6 +1659,9 @@ scripts/mechanical/tests/test_mutation_harness.sh	sleep	sleep 30	1
 scripts/mechanical/tests/test_mutation_harness.sh	timeout	assert_rc 2 "$HARNESS" --tree "$TREE" --suite tests/slow.sh --name M5 --timeout 2	1
 scripts/mechanical/tests/test_suite_fanout.sh	sleep	printf 'sleep 30\n' > "$TREE/t/slow.sh"	1
 scripts/mechanical/tests/test_suite_fanout.sh	timeout	assert_rc 2 "$FANOUT" --tree "$TREE" --timeout 2 t/slow.sh	1
+scripts/multitrack/multitrack_build.sh	fallback	[ -n "$_fg_kb" ] || _fg_kb=0	1
+scripts/multitrack/multitrack_build.sh	fallback	_fg_kb=$(df -Pk "$_fg_p" 2>/dev/null | awk 'NR==2{print $4+0; exit}') || _fg_kb=0	1
+scripts/multitrack/multitrack_checkout_owner_lock.sh	fallback	deadpid="$(( $(cat /proc/sys/kernel/pid_max 2>/dev/null || echo 4194304) - 1 ))"	1
 scripts/multitrack/multitrack_checkout_owner_lock.sh	timeout	if ! flock -w 2 8; then	1
 scripts/multitrack/multitrack_cwd_hook.sh	timeout	out="$(trap '' TTIN TTOU; timeout 5 bash "$tool" check "$wt" 2>/dev/null)"; rc=$?	1
 scripts/multitrack/multitrack_fallback_monitor.sh	timeout	local deadline=0 now line rc	1
@@ -1637,6 +1671,8 @@ scripts/multitrack/multitrack_resolve_worktree.sh	load-psi	MRW_ROSTER_LOADED=1	1
 scripts/multitrack/multitrack_supervisor.sh	sleep	_once=0; _interval=15; _claim_pid=""	1
 scripts/multitrack/multitrack_supervisor.sh	sleep	wait "$_sup_sleep_pid" || sleep 1	1
 scripts/multitrack/multitrack_work_binding.sh	timeout	while [ "$_wtb_hops" -lt 10 ]; do	1
+scripts/multitrack/test_install_agent_label_defs.sh	fallback	check "I25i CDPATH: a relative --project-root 'mnt' means \$PWD/mnt, not the decoy's mnt" "0:1:0" "$rc:$([ -n "$(ls -A "$P/mnt/.claude/agents" 2>/dev/null)" ] && echo 1 || echo 0):$(find "$DECOY/mnt" -mindepth 1 | wc -l)"	1
+scripts/multitrack/test_install_agent_label_defs.sh	fallback	check "I26h (R7 class) installer copy in 'i7\\n' beside a decoy 'i7': its own directory is never the decoy (exit 5, decoy not run)" "5:0" "$rc:$([ -e "$W/i7marker" ] && echo 1 || echo 0)"	1
 scripts/multitrack/test_install_agent_label_defs.sh	timeout	( cd -- "$DEEP" || exit 1; for _i in $(seq 1 25); do mkdir -- "$SEG" && cd -- "./$SEG" || exit 1; done; ln -s "$SH/a/b" ./-; ln -s "$SH/a/b" ./lk )	1
 scripts/multitrack/test_install_agent_label_defs.sh	timeout	LONGP="$SHP"; for _i in $(seq 1 25); do LONGP="$LONGP/$SEG"; done	1
 scripts/multitrack/test_install_agent_label_defs.sh	timeout	indeep() { ( cd -- "$DEEP" || exit 99; for _i in $(seq 1 25); do cd -- "./$SEG" || exit 99; done; "$@" ) }	1
@@ -1756,6 +1792,8 @@ scripts/sonarqube/compose/docker-compose.sonarqube.yml	memory	mem_limit: 4g	1
 scripts/sonarqube/compose/docker-compose.sonarqube.yml	retry	retries: 12	1
 scripts/sonarqube/compose/docker-compose.sonarqube.yml	sleep	interval: 10s	1
 scripts/sonarqube/compose/docker-compose.sonarqube.yml	timeout	timeout: 5s	1
+scripts/sonarqube/sonarqube_lib.sh	fallback	if [ "${v:-0}" -ge "${SQ_MIN_MAX_MAP_COUNT}" ] 2>/dev/null; then	1
+scripts/sonarqube/sonarqube_lib.sh	fallback	v="$(cat /proc/sys/vm/max_map_count 2>/dev/null || echo 0)"	1
 scripts/sonarqube/sonarqube_lib.sh	sleep	sleep 5; waited=$((waited + 5))	1
 scripts/sonarqube/sonarqube_lib.sh	timeout	sq_status_json() { curl -fsS --max-time 8 "$(sq_host_url)/api/system/status" 2>/dev/null; }	1
 scripts/sonarqube/sonarqube_run_scan.sh	sleep	*) sleep 3 ;;	1
@@ -1763,6 +1801,7 @@ scripts/sonarqube/sonarqube_run_scan.sh	sleep	sq_log "no ceTaskId (proceeding to
 scripts/sonarqube/sonarqube_run_scan.sh	timeout	_api() { curl -fsS --max-time 15 -u "${SONAR_TOKEN}:" "${HOST_URL}$1" 2>/dev/null; }	1
 scripts/sonarqube/sonarqube_run_scan.sh	timeout	for _ in $(seq 1 60); do	1
 scripts/sonarqube/tests/test_registry_login.sh	timeout	reset; rc=$(cd "${W}" && env -i PATH="${W}/fakeP:${TOOLS}" HOME="${W}/home" timeout 5 bash "${SUT}" $o >/dev/null 2>&1; echo $?)	1
+scripts/sonarqube/tests/test_registry_login_wiring.sh	fallback	if [ "$(cat /proc/sys/vm/max_map_count 2>/dev/null || echo 0)" -lt 262144 ]; then	1
 scripts/sonarqube/tests/test_registry_login_wiring.sh	timeout	FAKE_LOG="${W}/log" SONAR_WAIT_TIMEOUT=0 SONAR_HOST_URL=http://127.0.0.1:1 ${ENVS:-} \	1
 scripts/sync/examples/helix-sync-upstreams.service	timeout	TimeoutStartSec=30min	1
 scripts/sync/race_git_shim.py	sleep	time.sleep(1.0) # the engine's handler has run; the write below must still complete	1
@@ -1807,6 +1846,9 @@ scripts/sync/robustness_checks.py	timeout	timeout=300,	10
 scripts/sync/robustness_checks.py	timeout	timeout=400,	1
 scripts/sync/robustness_checks.py	timeout	timeout=60,	2
 scripts/sync/robustness_checks.py	timeout	timeout=600,	1
+scripts/sync/sync_all_upstreams.py	fallback	at = url.rfind("@") if m else -1	1
+scripts/sync/sync_all_upstreams.py	fallback	ceiling = max(1, min(8, (cpus or 1) // 2))	1
+scripts/sync/sync_all_upstreams.py	fallback	return errno.errorcode.get(n or 0, str(n))	1
 scripts/sync/sync_all_upstreams.py	memory	FETCH_HEAD_CAP = 64 * 1024 * 1024	1
 scripts/sync/sync_all_upstreams.py	memory	OUT_CAP = 128 * 1024 * 1024	1
 scripts/sync/sync_all_upstreams.py	memory	path, 64 * 1024 * 1024	1
@@ -2855,6 +2897,8 @@ tests/release/test_tag_and_release.sh	timeout	for _ in range(200):	1
 tests/release/test_tag_and_release.sh	timeout	git -C "$D/w" remote set-url r1 "$u"; RELEASE_NET_TIMEOUT=20 run --dry-run	1
 tests/release/test_tag_and_release.sh	timeout	mk gl15; echo 'GLAPI_MODE=hang' >>"$W/.stubenv"; t0=$SECONDS; RELEASE_NET_TIMEOUT=3 run --prerelease --release gitlab:r1:grp/one	1
 tests/release/test_tag_and_release.sh	timeout	print(p.wait(timeout=60))	1
+tests/scaling/test_parallel_scaling.sh	fallback	LOAD1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0)	1
+tests/scaling/test_parallel_scaling.sh	fallback	NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 1)	1
 tests/scaling/test_parallel_scaling.sh	load-psi	LOAD1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0)	1
 tests/scaling/test_parallel_scaling.sh	load-psi	echo "-- EVIDENCE ($T_NAME): measured curve (median of $REPS reps; host load: start $LOAD1, now $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo n/a), nproc $NPROC)"	1
 tests/scaling/test_parallel_scaling.sh	load-psi	skip "reason=host_saturated:loadavg1=$LOAD1 > 2*nproc=$((2 * NPROC)) -- wall-clock would measure the scheduler, not this test's parallelism" hardware_not_present	1

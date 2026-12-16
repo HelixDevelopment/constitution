@@ -53,6 +53,17 @@ Literal shapes (review r7 N5)
   (GRAMMAR_NEEDLES): a positive reported as a literal at the alternative's own number and NOT with the
   alternative off, and a near miss the alternative does not match.
 
+Literal fallbacks after a measurement (review r9 C)
+  A number that SUBSTITUTES for a measurement when the measurement fails is a literal of kind `fallback`, never
+  derived or override, whatever surrounds it: `$(measure || echo N)`, `... || v=N`, `[ -n "$v" ] || v=N`, an
+  `else v=N` after a measuring `if`, `${measured:-N}`, `measure() || N` (C-like), `measure() or N`, a Python
+  conditional expression / `except` / `if x is None` arm, C `?:`. Each rule has needles in both directions
+  (FALLBACK_NEEDLES). The rules OVER-report in places (for example `return 2` in an `except` arm of a measuring
+  `try`, or `${count:-0}`); such a line is annotated or, when it predates the change, baselined.
+  NOT SEEN (disclosed): a `case` default arm; a multi-line `if ... else` in shell or C beyond the one-statement
+  forms above; an awk `END` default; a default assigned BEFORE the measurement; a default passed through a
+  helper parameter; a Python `match` arm; a measured name defined in another file; Go `if err != nil { v = N }`.
+
 Usage
   scan_host_literals.py [--root DIR] [--tsv OUT] [--summary] [--write-baseline OUT]
   scan_host_literals.py --gate --baseline FILE [--root DIR] [--base-ref REF]
@@ -92,6 +103,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import ast
 import os
 import re
 import subprocess
@@ -565,6 +577,214 @@ def _derived_at(nostr: str, anchor: int, f: int, seps, frames, ariths, shell: bo
     return any(re.search(r"(?<![\w])" + re.escape(v) + r"(?!\w)", seg) for v in derived_vars)
 
 
+# review r9 C (structural): a literal FALLBACK after a measurement. `$(measure || echo N)`, `measure() or N`,
+# `psutil... if psutil else N`, `nproc || echo N` put a fixed number in place of the measurement exactly when the host
+# cannot be measured, so the number is a literal -- never "derived" and never "override", and it is found whether or not
+# any KINDS / GRAMMAR shape sees the line (kind "fallback" when none does). A rule fires only after a MEASUREMENT: a
+# capacity call / command / path on the same statement, or a name this file assigned from one (file-scoped, lexical).
+# NOT seen (disclosed, see docs/host_limits/README.md): a `case` default arm, a multi-line `if ... else` in shell or
+# C-like code, an awk / END{} default inside the measuring program, a default assigned BEFORE the measurement and kept
+# when it fails (`n=4; n=$(nproc || true)` / `n=${m:-$n}`), a fallback through a helper's parameter, `case`/`match` in
+# Python, a measured name handed to another file, and Go `if err != nil { n = 4 }`.
+FALLBACK_RULES = ("sh-or-out", "sh-or-assign", "sh-empty-assign", "sh-else", "sh-param", "expr-or", "py-or",
+                  "py-ifexp", "py-except", "py-if-none", "c-or", "c-ternary")
+_FDISABLED: set = set()   # self-test only: rules switched off to prove each positive needle needs its own
+# host-limit: constant classifier regex text, not a limit
+MEASURE = re.compile(
+    r"/proc/|/sys/fs/cgroup|(?<![\w.-])(?:nproc|getconf|df|free|sysctl|lscpu|ulimit)(?![\w=.-])|(?<![\w-])hc_\w+"
+    r"|(?<![\w.])psutil\b|(?<![\w])(?:cpu_count|sched_getaffinity|sysconf|getrlimit|statvfs|disk_usage|getloadavg)\s*\("   # host-limit: constant classifier regex text, not a limit
+    r"|(?<![\w])\w*(?:measure|derive)\w*\s*\(|\$\(\s*\w*(?:measure|derive)\w*"
+    r"|(?<![\w.])(?:os\.(?:cpus|totalmem|freemem|availableParallelism)|runtime\.NumCPU)\s*\(")
+_NUM = r"(?P<n>\d+(?:\.\d+)?)"
+_Q_ = r"[\"']?(?:\$\(\(\s*)?"
+# host-limit: constant classifier regex text, not a limit
+SH_FALLBACKS = [
+    ("sh-or-out", re.compile(r"\|\|\s*(?:\{\s*)?(?:command\s+)?(?:echo|printf)(?:\s+-\w+)*(?:\s+(['\"])%[sd](?:\\n)?\1)?\s+" + _Q_ + _NUM)),
+    ("sh-or-assign", re.compile(r"\|\|\s*(?:\{\s*)?(?:(?:local|export|declare|readonly)\s+)?[A-Za-z_]\w*=" + _Q_ + _NUM)),
+    ("sh-empty-assign", re.compile(r"-z\s+[\"']?\$\{?\w+\}?[\"']?\s*\]\]?\s*&&\s*(?:\{\s*)?[A-Za-z_]\w*=" + _Q_ + _NUM)),
+    ("sh-else", re.compile(r"(?<![\w-])else\s+(?:(?:echo|printf)\s+|[A-Za-z_]\w*=)" + _Q_ + _NUM)),
+    ("expr-or", re.compile(r"\)\s+(?:or|else)\s+" + _NUM)),
+]
+SH_CLAMP = re.compile(r"\s-(?:ge|le|gt|lt|eq|ne)\s+[\"']?[\w${}]+[\"']?\s*\]\]?\s*$")   # host-limit: constant classifier regex text, not a limit
+SH_STATUS = re.compile(r"\|\|\s*(?:\{\s*)?(?:rc|bad|ok|fail\w*|err\w*|status|stale|found)=[01](?![\d.])")
+_PY_MEASURE_NAME = re.compile(r"^(?:n?cpus?|ncpu\w*|nproc|cores|(?:mem_)?(?:avail|total)_(?:kb|mb|mib|bytes))$")
+SH_PARAM = re.compile(r"\$\{(?P<v>[A-Za-z_]\w*):?[-=][\"']?" + _NUM)
+C_FALLBACKS = [   # host-limit: constant classifier regex text, not a limit
+    ("c-or", re.compile(r"(?:\|\||\?\?)\s*" + _NUM)),
+    ("c-ternary", re.compile(r"\?[^?]*?\s:\s*" + _NUM)),
+]
+_SH_ASSIGN = re.compile(r"(?<![\w$-])([A-Za-z_]\w*)\+?=(?![=~])")
+_PY_MEASURE_CALL = re.compile(
+    r"(?:^|\.)(?:cpu_count|sched_getaffinity|sysconf|getrlimit|statvfs|disk_usage|getloadavg|virtual_memory|cpus|totalmem|freemem)$"   # host-limit: constant classifier regex text, not a limit
+    r"|measure|derive|meminfo|cgroup|nproc|loadavg|mem_(?:avail|total)|^psutil\.")   # host-limit: constant classifier regex text, not a limit
+
+
+def _measured_name_used(text: str, names) -> bool:
+    return any(re.search(r"\$\{?" + re.escape(v) + r"(?!\w)|\(\([^)]*(?<![\w$])" + re.escape(v) + r"(?!\w)", text) for v in names)
+
+
+def _sh_spans(lines):
+    """line number -> [(start, end, rule)] of the fallback literals of a shell (or other line-based) file."""
+    codes = []
+    for i, code, _c in lines:
+        codes.append((i, code))
+    measured: set = set()
+    for _round in (1, 2):   # twice: a name assigned from a measured name (`half=$((kb / 2))`)
+        for _i, code in codes:
+            for m in _SH_ASSIGN.finditer(code):
+                rhs = code[m.end():].split(";")[0]
+                if rhs.startswith(("$(", '"$(', "`", '"`', "$((", '"$((', "$", '"$')) and (MEASURE.search(rhs) or _measured_name_used(rhs, measured)):
+                    measured.add(m.group(1))
+    out: dict = {}
+    chain = ""   # the earlier physical lines of this statement (trailing `\`, `|`, `&&`, `||`)
+    for i, code in codes:
+        for rule, rx in SH_FALLBACKS:
+            for m in rx.finditer(code):
+                before = chain + code[:m.start()]
+                if rule == "sh-empty-assign":   # the tested name IS the evidence
+                    before = chain + code[:m.end()]
+                if rule.startswith("sh-or") and (SH_CLAMP.search(before) or SH_STATUS.match(code[m.start():])):
+                    continue   # a numeric clamp (`[ "$n" -ge 1 ] || n=1`) or an exit-status flag is not a fallback
+                if MEASURE.search(before) or _measured_name_used(before, measured):
+                    out.setdefault(i, []).append((m.start("n"), m.end("n"), rule))
+        for m in SH_PARAM.finditer(code):
+            if m.group("v") in measured:
+                out.setdefault(i, []).append((m.start("n"), m.end("n"), "sh-param"))
+        t = code.rstrip()
+        chain = (chain + t.rstrip("\\") + " ") if t.endswith(("\\", "|", "&&")) else ""
+    return out
+
+
+def _c_spans(lines):
+    out: dict = {}
+    for i, code, _c in lines:
+        for rule, rx in C_FALLBACKS:
+            for m in rx.finditer(code):
+                if MEASURE.search(code[:m.start("n")]):
+                    out.setdefault(i, []).append((m.start("n"), m.end("n"), rule))
+    return out
+
+
+def _dotted(node) -> str:
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr); node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+    elif isinstance(node, ast.Call):
+        parts.append(_dotted(node.func))
+    return ".".join(reversed(parts))
+
+
+def _py_measures(node, names) -> bool:
+    for n in ast.walk(node):
+        if isinstance(n, ast.Call) and _PY_MEASURE_CALL.search(_dotted(n.func)):
+            return True
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith(("/proc/", "/sys/fs/cgroup")):
+            return True
+        if isinstance(n, ast.Name) and (n.id in names or n.id == "psutil" or _PY_MEASURE_NAME.match(n.id)):
+            return True
+    return False
+
+
+def _py_const(node) -> bool:
+    """A number or arithmetic on numbers only (`8 * 1024**3`); booleans are not numbers."""
+    if isinstance(node, ast.Constant):
+        return type(node.value) in (int, float)
+    if isinstance(node, ast.BinOp):
+        return _py_const(node.left) and _py_const(node.right)
+    if isinstance(node, ast.UnaryOp):
+        return _py_const(node.operand)
+    return False
+
+
+def _py_spans(src: list, gaps, path: str):
+    try:
+        tree = ast.parse("\n".join(src) + "\n")
+    except (SyntaxError, ValueError):
+        if gaps is not None:
+            gaps.append(f"GAP\tunparsed\t{path}\tnot valid Python: the fallback rules did not run")
+        return {}
+    measured: set = set()
+    for _round in (1, 2):
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value is not None and _py_measures(n.value, measured):
+                for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                    measured.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name))
+    out: dict = {}
+
+    def add(node, rule):
+        raw = src[node.lineno - 1].encode()
+        a = len(raw[:node.col_offset].decode("utf-8", "replace"))
+        end = node.end_col_offset if node.end_lineno == node.lineno else len(raw)
+        out.setdefault(node.lineno, []).append((a, len(raw[:end].decode("utf-8", "replace")), rule))
+
+    def add_stmts(body, rule, names, returns):
+        """The constants of `body` that SUBSTITUTE a measurement: assigned to one of `names`, or (when `returns`)
+        returned where the measuring code returns the measured value. An exit code or a status is neither."""
+        for st in body:
+            for n in ast.walk(st):
+                value = None
+                if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
+                    tg = n.targets if isinstance(n, ast.Assign) else [n.target]
+                    if any(isinstance(x, ast.Name) and x.id in names for t in tg for x in ast.walk(t)):
+                        value = n.value
+                elif isinstance(n, ast.Return) and returns:
+                    value = n.value
+                if value is not None:
+                    for v in (value.elts if isinstance(value, ast.Tuple) else [value]):
+                        if _py_const(v):
+                            add(v, rule)
+
+    for n in ast.walk(tree):
+        if isinstance(n, ast.BoolOp) and isinstance(n.op, ast.Or):
+            for k, v in enumerate(n.values[1:], 1):
+                if _py_const(v) and any(_py_measures(x, measured) for x in n.values[:k]):
+                    add(v, "py-or")
+        elif isinstance(n, ast.IfExp):
+            for c, other in ((n.body, n.orelse), (n.orelse, n.body)):
+                if _py_const(c) and not _py_const(other) and _py_measures(other, measured):
+                    add(c, "py-ifexp")
+        elif isinstance(n, ast.Try):
+            inner = [x for st in n.body for x in ast.walk(st)]
+            names = {x.id for a in inner if isinstance(a, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and a.value is not None
+                     and _py_measures(a.value, measured) for t in (a.targets if isinstance(a, ast.Assign) else [a.target])
+                     for x in ast.walk(t) if isinstance(x, ast.Name)}
+            returns = any(isinstance(a, ast.Return) and a.value is not None and _py_measures(a.value, measured) for a in inner)
+            for h in n.handlers:
+                add_stmts(h.body, "py-except", names, returns)
+        elif isinstance(n, ast.If):
+            t = n.test
+            empty = (isinstance(t, ast.UnaryOp) and isinstance(t.op, ast.Not) and isinstance(t.operand, ast.Name) and t.operand.id in measured) or (
+                isinstance(t, ast.Compare) and isinstance(t.left, ast.Name) and t.left.id in measured
+                and isinstance(t.ops[0], (ast.Is, ast.Eq)) and isinstance(t.comparators[0], ast.Constant) and t.comparators[0].value is None)
+            if empty:
+                tested = t.operand if isinstance(t, ast.UnaryOp) else t.left
+                add_stmts(n.body, "py-if-none", {tested.id}, True)
+    return out
+
+
+def fallback_spans(path: str, lines: list, gaps: list | None = None) -> dict:
+    """line number -> [(start column, end column, rule)] of every literal fallback of the file."""
+    text = [raw.rstrip("\n") for raw in lines]
+    lang = lang_of(path, text[0] if text else "")
+    if lang == "py":
+        spans = _py_spans(text, gaps, path)
+    else:
+        coded = []
+        for i, raw in enumerate(text, 1):
+            line = raw[:600]
+            if lang == "c":
+                code, _n, comment = split_code(line, lang)
+                if line.strip().startswith(("*", "/*")):
+                    code = ""
+            else:
+                code, _n, comment = shell_split(line, None)[:3]
+            coded.append((i, code, comment))
+        spans = _c_spans(coded) if lang == "c" else _sh_spans(coded)
+    return {ln: [sp for sp in v if sp[2] not in _FDISABLED] for ln, v in spans.items()}
+
+
 def annotation(comment: str):
     a = ANNOT.search(comment) if comment else None
     if not a:
@@ -636,6 +856,7 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
     saved = None               # the carry of the line that opened a heredoc, restored after its body
     heredocs: list[tuple[str, bool]] = []   # pending heredoc delimiters (word, strip leading tabs)
     kinds = KINDS + [(k, rx) for n, k, rx in GRAMMAR_ALTS if n not in _GDISABLED]   # review r7 N5: KINDS first
+    fallbacks = fallback_spans(path, lines, gaps)   # review r9 C
     for i, raw in enumerate(lines, 1):
         full = raw.rstrip("\n")
         body = bool(heredocs)
@@ -689,6 +910,8 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
                 ann = annotation(comment) or annotation(prev_comment)
                 if ann:
                     cls = "annotated:" + ann.group(1).lower()
+                elif any(a <= lit < b for a, b, _r in fallbacks.get(i, ())):
+                    cls = "literal"   # review r9 C: a fallback after a measurement is never derived or override
                 elif derived_near(nostr, m, seps, ariths, frames):
                     cls = "derived"
                 elif literal_in_override(code, m):
@@ -702,6 +925,16 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
                     "direction": direction(kind, line),
                     "value": m.group(0)[:60], "text": norm(line),
                 }
+        for a, b, _rule in fallbacks.get(i, ()):   # review r9 C: a fallback number no kind shape saw
+            if any(d[0] == "n" and a <= d[1] < b for d in seen) or a >= len(line):
+                continue
+            seen.add(("n", a))
+            ann = annotation(comment) or annotation(prev_comment)
+            yield {
+                "path": path, "line": i, "kind": "fallback",
+                "class": "annotated:" + ann.group(1).lower() if ann else "literal", "col": a,
+                "comment": "code", "direction": "both", "value": line[a:b][:60], "text": norm(line),
+            }
         prev_comment = comment if pure_comment else ""
 
 
@@ -757,7 +990,7 @@ NEEDLE_POS = [  # (text, expected kind, expected class) -- host-limit: test-fixt
     ('timeout 9999 echo "nproc is the tool"', "timeout", "literal"),  # host-limit: test-fixture bypass r3 R3-C token inside plain string text
     ('timeout 9999 make | grep nproc', "timeout", "literal"),  # host-limit: test-fixture bypass r3 R3-C token after a pipe (SM1 killer)
     ('JOBS="$(nproc | awk \'{print $1 - 2}\')"', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C pipe inside $( ) does not split
-    ('JOBS=$( { nproc || echo 4; } )', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C || and ; inside $( ) do not split
+    ('JOBS=$( { nproc || echo 4; } )', "parallelism", "literal"),  # host-limit: test-fixture r3 R3-C || and ; inside $( ) do not split
     ('make -j 4 2>&1 "$(nproc)"', "parallelism", "derived"),  # host-limit: test-fixture r3 R3-C a redirection & is not a separator
     ('n=$(nproc); JOBS="${n}"; make -j 2', "parallelism", "literal"),  # host-limit: test-fixture r3 R3-C a later unrelated literal stays literal
     # review r4 F-B: single-quoted text is never code, a variable assigned LATER never derives, and a statement inside
@@ -996,6 +1229,60 @@ GRAMMAR_NEEDLES += [  # host-limit: test-fixture r8 needle table
 ]
 
 
+# review r9 C: a literal FALLBACK after a measurement is a literal whatever its kind shape is.
+# (rule, path, lines, line number, want) -- "literal": the line is reported as a literal BY THAT RULE (not with it off);
+# "none": the rule finds nothing.  host-limit: test-fixture fallback needle table below
+_M = "/proc/meminfo"  # host-limit: test-fixture needle path, not a limit
+FALLBACK_NEEDLES = [  # host-limit: test-fixture fallback needle texts
+    ("sh-or-out", "n.sh", ["mem_kb=$(hc_measure_mem_avail_kb || echo 4194304)"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["MEM=$( { awk '/MemAvailable/{print $2}' /proc/meminfo || echo 8388608; } )"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null || echo 8000000)"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["mem_mb=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo || echo 16777216) / 1024 ))"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["heap=$(hc_ceiling_kb || echo 2097152)"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["JOBS=$(nproc 2>/dev/null || echo 4)"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["JOBS=$( { nproc || echo 64; } )"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["n=$(getconf _NPROCESSORS_ONLN || printf '%s' 8)"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["kb=$(awk '/MemTotal/{print $2}' /proc/meminfo \\\\", "  || echo 1048576)"], 2, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["n=$(grep -c TODO f || echo 0)"], 1, "none"),  # host-limit: test-fixture needle text
+    ("sh-or-out", "n.sh", ["kb=$(hc_measure_mem_avail_kb || return 1)"], 1, "none"),  # host-limit: test-fixture needle text
+    ("sh-or-assign", "n.sh", ["kb=$(hc_measure_mem_avail_kb) || kb=4194304"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-assign", "n.sh", ["j=$(nproc)", '[ -n "$j" ] || j=4'], 2, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-assign", "n.sh", ['[ -n "$name" ] || tries=3'], 1, "none"),  # host-limit: test-fixture needle text
+    ("sh-empty-assign", "n.sh", ["j=$(nproc)", '[ -z "$j" ] && j=4'], 2, "literal"),  # host-limit: test-fixture needle text
+    ("sh-empty-assign", "n.sh", ['[ -z "$who" ] && n=4'], 1, "none"),  # host-limit: test-fixture needle text
+    ("sh-else", "n.sh", ["if j=$(nproc); then :; else j=4; fi"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("sh-else", "n.sh", ["if grep -q x f; then :; else j=4; fi"], 1, "none"),  # host-limit: test-fixture needle text
+    ("sh-param", "n.sh", ["j=$(nproc)", 'make "-j${j:-4}"'], 2, "literal"),  # host-limit: test-fixture needle text
+    ("sh-param", "n.sh", ["kb=$(hc_measure_mem_avail_kb)", "half=$(( kb / 2 ))", ': "${half:=1048576}"'], 3, "literal"),  # host-limit: test-fixture needle text
+    ("sh-param", "n.sh", ['J="${FC_JOBS:-4}"'], 1, "none"),  # host-limit: test-fixture needle text
+    ("expr-or", "n.sh", ["python3 -c 'import os; print(os.cpu_count() or 64)'"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("expr-or", "n.sh", ["echo '(a) or 4'"], 1, "none"),  # host-limit: test-fixture needle text
+    ("py-or", "n.py", ["cap = derive() or 4096"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("py-or", "n.py", ["n = os.cpu_count() or 64"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("py-or", "n.py", ["cpus = os.cpu_count()", "j = max(1, (cpus or 1))"], 2, "literal"),  # host-limit: test-fixture needle text
+    ("py-or", "n.py", ["n = args.count or 4"], 1, "none"),  # host-limit: test-fixture needle text
+    ("py-ifexp", "n.py", ["mem = psutil.virtual_memory().available if psutil else 8 * 1024**3"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("py-ifexp", "n.py", ["n = 4 if (c := os.cpu_count()) is None else c"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("py-ifexp", "n.py", ["x = 4 if flag else other"], 1, "none"),  # host-limit: test-fixture needle text
+    ("py-except", "n.py", ["try:", "    kb = measure_mem_kb()", "except OSError:", "    kb = 1048576"], 4, "literal"),  # host-limit: test-fixture needle text
+    ("py-except", "n.py", ["def f():", "    try:", "        return open('/proc/meminfo').read()", "    except OSError:", "        return 1024"], 5, "literal"),  # host-limit: test-fixture needle text
+    ("py-except", "n.py", ["try:", "    v = int(text)", "except ValueError:", "    v = 7"], 4, "none"),  # host-limit: test-fixture needle text
+    ("py-if-none", "n.py", ["n = os.cpu_count()", "if n is None:", "    n = 4"], 3, "literal"),  # host-limit: test-fixture needle text
+    ("py-if-none", "n.py", ["if name is None:", "    n = 4"], 2, "none"),  # host-limit: test-fixture needle text
+    ("py-ifexp", "n.py", ["n = os.cpu_count()", "rc = 1 if n else 0"], 2, "none"),  # host-limit: test-fixture needle text
+    ("py-except", "n.py", ["try:", "    kb = measure_mem_kb()", "except OSError:", "    return 2"], 4, "none"),  # host-limit: test-fixture needle text
+    ("py-except", "n.py", ["def f():", "    try:", "        return measure_mem_kb()", "    except OSError:", "        return 1024"], 5, "literal"),  # host-limit: test-fixture needle text
+    ("py-or", "n.py", ["def clamp(jobs, cpus):", "    return max(1, (cpus or 1))"], 2, "literal"),  # host-limit: test-fixture needle text
+    ("sh-or-assign", "n.sh", ["j=$(nproc)", '[ "$j" -ge 1 ] || j=1'], 2, "none"),  # host-limit: test-fixture needle text
+    ("sh-or-assign", "n.sh", ["j=$(nproc); run_probe /proc/meminfo || rc=1"], 1, "none"),  # host-limit: test-fixture needle text
+    ("c-or", "n.js", ["const n = os.cpus().length || 4;"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("c-or", "n.ts", ["const m = os.freemem() ?? 1048576;"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("c-or", "n.js", ["const n = opts.n || 4;"], 1, "none"),  # host-limit: test-fixture needle text
+    ("c-ternary", "n.js", ["const n = os.cpus ? os.cpus().length : 4;"], 1, "literal"),  # host-limit: test-fixture needle text
+    ("c-ternary", "n.js", ["const n = flag ? a : 4;"], 1, "none"),  # host-limit: test-fixture needle text
+]
+
+
 def _top_alts(src: str) -> list:
     """review r8 F7: split a regex source at its TOP-LEVEL `|` (not inside a group, a class or after a backslash), so that every
     branch of an alternation can be required to have a needle that fails without it (round-7 survivors S-own2/5/6/8 were
@@ -1160,6 +1447,31 @@ def selftest() -> int:
         for g in _branch_gaps(f"grammar {gname}", grx, gtexts):
             print(f"NEEDLE FAIL branch: {g}")
             bad += 1
+    for rule, path, lines, ln, want in FALLBACK_NEEDLES:   # review r9 C: both directions, each rule load-bearing
+        spans = [sp for sp in fallback_spans(path, lines).get(ln, []) if sp[2] == rule]
+        if want == "none":
+            if spans:
+                print(f"NEEDLE FAIL fallback[{rule}]: near miss {lines!r} matched")
+                bad += 1
+            continue
+        got = [h for h in scan_lines(path, lines) if h["line"] == ln and h["class"] == "literal"]
+        if not spans or not any(a <= h["col"] < b for h in got for a, b, _r in spans):
+            print(f"NEEDLE FAIL fallback[{rule}]: {lines!r}:{ln} -> {[h['kind'] + '/' + h['class'] for h in got]} (want a literal)")
+            bad += 1
+            continue
+        _FDISABLED.add(rule)
+        try:
+            off = [sp for sp in fallback_spans(path, lines).get(ln, []) if sp[2] == rule]
+        finally:
+            _FDISABLED.discard(rule)
+        if off:
+            print(f"NEEDLE FAIL fallback[{rule}]: still found with the rule off")
+            bad += 1
+    for rule in FALLBACK_RULES:
+        dirs = {w for r, _p, _l, _n, w in FALLBACK_NEEDLES if r == rule}
+        if dirs != {"literal", "none"}:
+            print(f"NEEDLE FAIL coverage: fallback rule {rule} has needles {sorted(dirs)} (want literal and none)")
+            bad += 1
     # review r8 F9: the corpus boundary itself is needled (an unlisted tooling tree or a leaked docs/submodule path is caught)
     for cpath, cwant in CORPUS_NEEDLES:
         if in_corpus(cpath) != cwant:
@@ -1168,7 +1480,7 @@ def selftest() -> int:
     print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_MULTI)} multi, {len(NEEDLE_LINES)} multi-line, "
           f"{len(DERIVED_NEEDLES)} derivation ({len(names)} alternatives, both directions), "
           f"{len(GRAMMAR_NEEDLES)} grammar ({len(galts)} alternatives, both directions), {len(NEEDLE_FILES)} file, "
-          f"{len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {len(CORPUS_NEEDLES)} corpus, {bad} failed")
+          f"{len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {len(CORPUS_NEEDLES)} corpus, {len(FALLBACK_NEEDLES)} fallback ({len(FALLBACK_RULES)} rules, both directions), {bad} failed")
     return 0 if bad == 0 else 2
 
 

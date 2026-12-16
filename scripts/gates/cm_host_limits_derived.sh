@@ -22,10 +22,10 @@
 #   default base ref (review r8 F3): the merge-base of HEAD with the REMOTE trunk tips refs/remotes/<remote>/{main,master}
 #   (with several remotes: with all of them, the oldest common ancestor), i.e. the last published state. `merge-base HEAD
 #   main` was HEAD itself for work committed on main and compared the tree with itself. With no remote trunk ref the
-#   local main/master is used only while it differs from HEAD; a base that cannot be told apart from HEAD, or no
-#   resolvable base at all, is BLIND (exit 2): pass --base-ref <ref> or, deliberately, --no-base-ref. When the base
-#   IS the HEAD commit (HEAD already published) the output says BASE-IS-HEAD and the PASS line says only uncommitted
-#   changes were compared.
+#   local main/master is used only when no remote trunk ref exists. The pre-pull commit (CONSTITUTION_UPDATE_OLD_REF,
+#   ORIG_HEAD; strict ancestors of HEAD only) widens the base. No resolvable base is BLIND (exit 2): pass --base-ref
+#   <ref> or, deliberately, --no-base-ref. A base that IS the HEAD commit is an empty comparison (BASE-IS-HEAD) and is
+#   BLIND, never PASS (review r9 B); a scan FAIL stays FAIL.
 #   Every option that takes a value needs a non-empty one; a missing value is a usage error (64), never a hang.
 #
 # ── Inputs / Outputs ──────────────────────────────────────────────────────
@@ -117,23 +117,26 @@ if [ "$no_base" -eq 0 ] && [ -z "$base_ref" ]; then   # fail closed (review r6):
       git -C "$root" rev-parse -q --verify "refs/remotes/$_r/$_b^{commit}" >/dev/null 2>&1 && trunks+=("refs/remotes/$_r/$_b")
     done
   done < <(git -C "$root" remote 2>/dev/null)
-  if [ "${#trunks[@]}" -gt 0 ]; then
-    base_ref="$(git -C "$root" merge-base --octopus HEAD "${trunks[@]}" 2>/dev/null)" || base_ref=""
-    [ -n "$base_ref" ] || blind "no common ancestor of HEAD with the remote trunk ref(s) ${trunks[*]} in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
-    base_note="BASE-SELECTION: merge-base of HEAD with the remote trunk ref(s) ${trunks[*]} = $base_ref"
-  else
+  _what="the remote trunk ref(s) ${trunks[*]-}"
+  if [ "${#trunks[@]}" -eq 0 ]; then
     for _b in main master; do
       git -C "$root" rev-parse -q --verify "refs/heads/$_b^{commit}" >/dev/null 2>&1 || continue
-      base_ref="$(git -C "$root" merge-base HEAD "refs/heads/$_b" 2>/dev/null)" || base_ref=""
-      [ -n "$base_ref" ] || continue
-      if [ "$base_ref" = "$_head" ]; then
-        blind "no remote trunk ref, and HEAD is at or behind the local $_b: the base cannot be told apart from HEAD, so a committed change would be compared with itself (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
-      fi
-      base_note="BASE-SELECTION: no remote trunk ref; merge-base of HEAD with the local $_b = $base_ref"
-      break
+      trunks+=("refs/heads/$_b"); _what="the local $_b (no remote trunk ref)"; break
     done
-    [ -n "$base_ref" ] || blind "no merge-base of HEAD with a remote or local main/master in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
   fi
+  # round 4 (review r3 B): after a pull the published trunk IS HEAD, so the trunk alone compares the tree with itself. The
+  # commit before the update (CONSTITUTION_UPDATE_OLD_REF, set by hooks/post-merge, and git's ORIG_HEAD) widens the base;
+  # each is used only when it is a STRICT ancestor of HEAD (a stale or unrelated value can never narrow the check).
+  pre=()
+  for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}" ORIG_HEAD; do
+    [ -n "$_b" ] || continue
+    _c="$(git -C "$root" rev-parse -q --verify "$_b^{commit}" 2>/dev/null)" || continue
+    [ "$_c" != "$_head" ] && git -C "$root" merge-base --is-ancestor "$_c" "$_head" 2>/dev/null && pre+=("$_c")
+  done
+  [ "$(( ${#trunks[@]} + ${#pre[@]} ))" -gt 0 ] || blind "no merge-base of HEAD with a remote or local main/master in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
+  base_ref="$(git -C "$root" merge-base --octopus HEAD ${trunks[@]+"${trunks[@]}"} ${pre[@]+"${pre[@]}"} 2>/dev/null)" || base_ref=""
+  [ -n "$base_ref" ] || blind "no common ancestor of HEAD with $_what in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
+  base_note="BASE-SELECTION: merge-base of HEAD with $_what${pre[*]+ and the pre-update commit(s) ${pre[*]}} = $base_ref"
 fi
 base_is_head=0
 if [ -n "$base_ref" ]; then
@@ -144,9 +147,12 @@ fi
 args=(--gate --root "$root" --baseline "$baseline"); [ -n "$base_ref" ] && args+=(--base-ref "$base_ref")
 out="$(python3 "$scanner" "${args[@]}" 2>&1)"; rc=$?
 [ -z "$base_note" ] || printf '%s\n' "$base_note"
-if [ "$base_is_head" -eq 1 ]; then   # the PASS line must not claim more than was compared (§11.4.201)
-  echo "BASE-IS-HEAD: the base is the HEAD commit itself: committed changes are NOT compared, only uncommitted (working-tree) changes are"
-  out="$(printf '%s\n' "$out" | sed 's/^VERDICT: PASS (/VERDICT: PASS (base is HEAD, only uncommitted changes compared; /')"
+if [ "$base_is_head" -eq 1 ] && [ "$rc" -eq 0 ]; then   # an empty comparison is never a PASS (review r3 B, §11.4.201(6))
+  out="$(printf '%s\n' "$out" | sed '/^VERDICT: PASS/d')
+BASE-IS-HEAD: the base cannot be told apart from HEAD, so committed changes were compared with themselves
+VERDICT: BLIND ($GATE: empty comparison - the base is the HEAD commit; pass --base-ref <ref older than the change>, or run it before the change is published)"
+  printf '%s\n' "$out"
+  exit 2
 fi
 printf '%s\n' "$out"
 verdict="$(printf '%s\n' "$out" | sed -n 's/^VERDICT: \([A-Z]*\).*/\1/p')"

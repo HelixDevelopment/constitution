@@ -93,12 +93,14 @@ never a pass (review r7 N3: the r6 code accepted any malformed base baseline as 
 bash scripts/gates/cm_host_limits_derived.sh [--root DIR] [--baseline FILE] [--base-ref REF | --no-base-ref]
 ```
 
-The default base ref is `git merge-base HEAD main`. When no `main` ref exists or no merge-base resolves, the gate is
-BLIND (exit 2) and says so (review r6: fail closed, an unchecked ratchet is never a PASS); pass `--base-ref <ref>`, or
-`--no-base-ref` to skip only the growth check deliberately. Every option that takes a value needs a non-empty value;
-a missing one is a usage error (64), never a hang (review r6 F5). Every `GIT_*` variable of the caller (`GIT_DIR`,
-`GIT_INDEX_FILE`, `GIT_CONFIG_*`, pathspec switches, ...) is dropped before the gate or the scanner runs git, so none of
-them can redirect what is read (review r6 G-3).
+The default base ref (review r8 F3, extended in r9 B) is `git merge-base --octopus HEAD <trunks> <pre>`: the trunks
+are the remote `refs/remotes/<remote>/{main,master}` tips (local `main` / `master` only when no remote trunk exists);
+`<pre>` is `${CONSTITUTION_UPDATE_OLD_REF}` and `ORIG_HEAD`, each only when it is a STRICT ancestor of HEAD, so that
+right after a pull the comparison covers what the pull brought in. When the base is the HEAD commit and the scan itself
+found nothing, the comparison is EMPTY and the verdict is BLIND (exit 2, `BASE-IS-HEAD`), never PASS (review r9 B). A
+scan FAIL stays FAIL. When no base resolves the gate is BLIND; pass `--base-ref <ref>`, or `--no-base-ref` to skip the
+growth check deliberately (the output then says it was not checked). Consequence, disclosed: a sweep on a checkout
+with no newer history than the trunk and no pre-pull ref reports BLIND; there is no pre-landing hook.
 
 Exit codes: `0` PASS, `1` FAIL, `2` BLIND, `64` usage error. BLIND covers: a failed scanner self-test, an empty
 corpus, the corpus control needle (`host-limit-control-needle`, in this gate's own file) not seen through the real
@@ -136,11 +138,9 @@ round-6 hits are all kept: on the same final tree (2026-12-16) the round-6 scann
 hits and the r7 scanner 4181, and every round-6 hit is still reported with the same path, line, kind, class and
 comment field (0 lost, 773 added; r7 evidence, `census/diff_c5b.txt`).
 
-Runtime: 85.6 s wall measured on 2026-12-16 (review r7, default mode, `nice -n 10`, 1-minute load about 4 on a
-16-core host, 3155 files, 4165 hits; round 6 measured 57 s with the smaller grammar, round 2 124 s with two other test
-jobs running). That is over the sweep's ~30 s per-check bound,
-so the gate is not in the §11.4.32 post-pull sweep; it is listed in `config/constitution_rules_sweep_unregistered.tsv`
-as `too-slow-for-sweep`.
+Runtime: several minutes on a loaded host (the round-3 reviewer measured 288 s wall; 85.6 s was measured in
+round 7 at load about 4). The gate IS registered in the §11.4.32 post-pull sweep (`config/constitution_rules_sweep.tsv`,
+row `CM-HOST-LIMITS-DERIVED`, review r8 F4) and that sweep is its only seam.
 
 When the base ref has no baseline file (the branch that first introduces `config/host_limits/baseline.tsv`, as this
 vehicle does against `main`), the growth check has nothing to compare and the gate prints `BASE: baseline absent at

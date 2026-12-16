@@ -83,7 +83,7 @@ muts=(
   "RV5-1 memory limit from the outermost level, not the minimum|s#if \[ \"\$_lim\" = max \]; then _lim=\$_l; else _lim=\$(_hc_min \"\$_lim\" \"\$_l\"); fi#_lim=\$_l#"
   "RV5-2 free memory from the outermost level, not the minimum|s#if \[ \"\$_free\" = max \]; then _free=\$_fr; else _free=\$(_hc_min \"\$_free\" \"\$_fr\"); fi#_free=\$_fr#"
   "RV5-3 cpu from the outermost level, not the minimum|s#if \[ \"\$_cpu\" = max \]; then _cpu=\$_c; else _cpu=\$(_hc_min \"\$_cpu\" \"\$_c\"); fi#_cpu=\$_c#"
-  "RV5-5 free memory not floored at 0|s#\[ \"\$_fr\" -ge 0 \] || _fr=0#:#"
+  "RV5-5 free memory not floored at 0|s#\[ \"\$_fr\" -ge 0 \] || _fr=0#:#"   # host-limit: test-fixture mutant text
   "RV5-7 unreadable memory limit file skipped|s#\[ -r \"\$_d/\$_f\" \] || return 2#[ -r \"\$_d/\$_f\" ] || continue#"
   "RV5-11 hc_measure_mem_total_kb ignores the cgroup|s#\[ \"\$1\" = max \] || _t=\$(_hc_min \"\$_t\" \"\$1\")#:#"
   # review r6 own mutants (the walk's parsing and the measures' validation; not in the reviewer's set)

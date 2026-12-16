@@ -10,7 +10,7 @@ Usage: python3 scripts/fastcycle/tests/test_precheck_mem_cap_host_adaptive.py   
                                                                                            a child process; exit 0 only
                                                                                            when every one is KILLED
 Paired mutations (HC_MUT=<id>, each MUST make the checks fail):
-  1    cap ignores the host                    2    unreadable host -> upper clamp
+  1    cap ignores the host                    2    unreadable host -> upper clamp (instead of refusing)
   3    cgroup limit ignored                    4    cgroup ancestors not walked
   5    CLI ceiling back to the 8192 literal    P-1  chain limit: last level wins instead of the minimum (review r5)
   P-2  memory.high ignored (review r5)         P-3  readiness ceiling back to the VERIFIER host's cap (review r5 finding)
@@ -26,6 +26,8 @@ Paired mutations (HC_MUT=<id>, each MUST make the checks fail):
   R8-P1 .. R8-P9 (review r8 F1/F9: every call site of the derived cap observed as MemoryMax=<n>M at the launcher boundary, the 19-digit
   refusal), R7-P9, R7-P10 (own, review r7 fallback table): a malformed limit value is skipped instead of raised, the floor of
        the derived cap is 0 instead of 1
+  R9-* (review r3): the walk's refusals turned into a number (I2, I3), the 18-digit boundary moved (PM1, reviewer mutant),
+       the fail-closed of each caller removed (A1-A3), a fixed fallback cap returned again (PM6 class)
 Exit: 0 pass, 1 fail, 2 mutation anchor not unique.
 """
 import builtins
@@ -49,35 +51,38 @@ BR_PATH = os.path.join(LIB, "precheck_pack_build_run.py")
 ORACLE_PATH = os.path.join(HERE, "..", "..", "lib", "test_host_capacity_oracle.py")
 # source-level mutations (review r1 F14/F15): each edit is applied to the module SOURCE and re-executed in memory
 _SRC_MUTS = {
-    "2": (SRC_PATH, "            return FALLBACK_MEM_CAP_MIB\n", "            return DEFAULT_MEM_CAP_MIB\n"),
+    "2": (SRC_PATH, '            raise MemoryUnmeasured(f"host memory unmeasurable: {type(exc).__name__}: {exc}") from exc\n', "            return DEFAULT_MEM_CAP_MIB\n"),
     "3": (SRC_PATH, "                mem_total_kb = min(mem_total_kb, cg)\n", "                pass\n"),
     "4": (SRC_PATH, "never loop)\n        d = os.path.dirname(d)\n", "never loop)\n        return lim\n"),
-    "5": (SRC_PATH, '("shellcheck_memory_cap_mib", default_mem_cap_mib())', '("shellcheck_memory_cap_mib", DEFAULT_MEM_CAP_MIB)'),
+    "5": (SRC_PATH, '("shellcheck_memory_cap_mib", mem_ceiling)', '("shellcheck_memory_cap_mib", DEFAULT_MEM_CAP_MIB)'),
     "P-1": (SRC_PATH, "lim = int(v) // 1024 if lim is None else min(lim, int(v) // 1024)", "lim = int(v) // 1024"),
     "P-2": (SRC_PATH, 'for f in ("memory.max", "memory.high"):', 'for f in ("memory.max",):'),
     "P-3": (BR_PATH, '"memory_cap_mib": gate.DEFAULT_MEM_CAP_MIB, "max_lines"',
             '"memory_cap_mib": gate.default_mem_cap_mib(), "max_lines"'),
     "P-4": (SRC_PATH, "int(mem_total_kb) * 60 // 100 // 1024", "int(mem_total_kb) * 90 // 100 // 1024"),
     "RP-A": (SRC_PATH, "                mem_total_kb = min(mem_total_kb, cg)\n", "                mem_total_kb = cg\n"),
-    "RP-B": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
-             "        except (OSError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n"),
-    "RP-C": (SRC_PATH, "            if os.path.exists(fp):\n", '            if os.path.exists(fp) and f != "memory.high":\n'),
-    "R7-P1": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
-              "        except (OSError, ValueError, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n"),
-    "R7-P2": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
-              "        except (OSError, ValueError, StopIteration):\n            return FALLBACK_MEM_CAP_MIB\n"),
-    "R7-P3": (SRC_PATH, "        except (OSError, ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n",
-              "        except (ValueError, StopIteration, IndexError):\n            return FALLBACK_MEM_CAP_MIB\n"),
+    'RP-B': (SRC_PATH, '        except (OSError, ValueError, StopIteration, IndexError) as exc:\n', '        except (OSError, StopIteration, IndexError) as exc:\n'),
+    'RP-C': (SRC_PATH, '            fp = os.path.join(d, f)\n', '            fp = os.path.join(d, f if f != "memory.high" else "memory.high.never")\n'),
+    'R7-P1': (SRC_PATH, '        except (OSError, ValueError, StopIteration, IndexError) as exc:\n', '        except (OSError, ValueError, IndexError) as exc:\n'),
+    'R7-P2': (SRC_PATH, '        except (OSError, ValueError, StopIteration, IndexError) as exc:\n', '        except (OSError, ValueError, StopIteration) as exc:\n'),
+    'R7-P3': (SRC_PATH, '        except (OSError, ValueError, StopIteration, IndexError) as exc:\n', '        except (ValueError, StopIteration, IndexError) as exc:\n'),
     "R7-P4": (SRC_PATH, "            if cg is not None:\n", "            if cg is not None and cg < 4 * 1048576:\n"),  # host-limit: test-fixture R7-P4 mutant text (a 4 GiB cgroup limit threshold injected by the mutant)
     "R7-P5": (SRC_PATH, "    return max(1, min(DEFAULT_MEM_CAP_MIB, int(mem_total_kb) * 60 // 100 // 1024))",
               "    return max(1, int(mem_total_kb) * 60 // 100 // 1024)"),
     # review r7 branch sweep: the two "no chain found" exits of the walk (unreadable /proc/self/cgroup, no 0:: line)
-    "R7-P6": (SRC_PATH, "    except OSError:\n        return None\n    if not rel:\n", "    except OSError:\n        return 0\n    if not rel:\n"),
-    "R7-P7": (SRC_PATH, "    if not rel:\n        return None\n", "    if not rel:\n        return 0\n"),
-    "R7-P8": (SRC_PATH, "    except OSError:\n        return None\n    if not rel:\n", "    except ValueError:\n        return None\n    if not rel:\n"),
+    'R7-P6': (SRC_PATH, '    if not rel:\n        return None\n', '    if rel is None:\n        return 0\n    if not rel:\n        return None\n'),
+    'R7-P7': (SRC_PATH, '    if not rel:\n        return None\n', '    if not rel:\n        return 0\n'),
+    'R7-P8': (SRC_PATH, '    with open(proc, encoding="ascii") as fh:   # an OSError escapes: unreadable is unmeasurable, never "no limit"\n        rel = next((ln.strip()[3:] for ln in fh if ln.startswith("0::")), None)\n', '    try:\n        with open(proc, encoding="ascii") as fh:\n            rel = next((ln.strip()[3:] for ln in fh if ln.startswith("0::")), None)\n    except OSError:\n        return None\n'),
+    'R9-I2': (SRC_PATH, '    if not os.path.isdir(root):\n        raise FileNotFoundError(f"{root}: no cgroup root directory")\n', ''),
+    'R9-I3': (SRC_PATH, '            except FileNotFoundError:\n', '            except OSError:\n'),
+    'R9-PM1': (SRC_PATH, 'len(v) > 18:', 'len(v) > 17:'),
+    'R9-A1': (SRC_PATH, '        return {"check": "shellcheck", "verdict": "FAIL", "evidence": evidence}   # unmeasurable memory\n', '        mem_cap = 1024\n'),
+    'R9-A2': (SRC_PATH, '        print(f"precheck_pack: refused: {exc}", file=sys.stderr)\n        return 2\n', '        mem_ceiling = DEFAULT_MEM_CAP_MIB\n'),
+    'R9-A3': (BR_PATH, '        mem_default = "unmeasurable"\n', '        mem_default = 1\n'),
+    'R9-PM6': (SRC_PATH, '            raise MemoryUnmeasured(f"host memory unmeasurable: {type(exc).__name__}: {exc}") from exc\n', '            return 1024\n'),
     # review r7 fallback table: the malformed-value refusal of the walk, and the floor of the derived cap
-    "R7-P9": (SRC_PATH, "                    if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)\n                        raise ValueError(f\"{fp}: {v!r}\")\n",
-              "                    if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)\n                        continue\n"),
+    "R7-P9": (SRC_PATH, '                if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)\n                    raise ValueError(f"{fp}: {v!r}")\n',
+              '                if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)\n                    continue\n'),
     "R7-P10": (SRC_PATH, "    return max(1, min(DEFAULT_MEM_CAP_MIB,", "    return max(0, min(DEFAULT_MEM_CAP_MIB,"),
     # review r8 F1: every call site of the derived cap, observed at the launcher boundary (MemoryMax=<n>M of every systemd-run argv)
     "R8-P1": (SRC_PATH, 'mem_cap = opts.get("mem_cap_mib") or default_mem_cap_mib()', 'mem_cap = opts.get("mem_cap_mib") or DEFAULT_MEM_CAP_MIB'),
@@ -86,7 +91,7 @@ _SRC_MUTS = {
     "R8-P4": (SRC_PATH, "version = _shellcheck_version(mem_cap) if", "version = _shellcheck_version(DEFAULT_MEM_CAP_MIB) if"),
     "R8-P5": (SRC_PATH, "lint = _make_lint(remaining, timeout, flag, mem_cap)", "lint = _make_lint(remaining, timeout, flag, DEFAULT_MEM_CAP_MIB)"),
     "R8-P6": (SRC_PATH, '"exception_timeout_s": ex_timeout, "memory_cap_mib": mem_cap,', '"exception_timeout_s": ex_timeout, "memory_cap_mib": DEFAULT_MEM_CAP_MIB,'),
-    "R8-P7": (BR_PATH, '("memory cap (MiB)", None, "memory_cap_mib", gate.default_mem_cap_mib()),', '("memory cap (MiB)", None, "memory_cap_mib", gate.DEFAULT_MEM_CAP_MIB),'),
+    'R8-P7': (BR_PATH, '        mem_default = gate.default_mem_cap_mib()\n', '        mem_default = gate.DEFAULT_MEM_CAP_MIB\n'),
     "R8-P8": (SRC_PATH, "_capped_argv(_shellcheck_argv(flag), empty, mem_cap_mib)", "_capped_argv(_shellcheck_argv(flag), empty, DEFAULT_MEM_CAP_MIB)"),
     "R8-P9": (SRC_PATH, "if not v.isdigit() or len(v) > 18:", "if not v.isdigit():"),
     "P-5": (SRC_PATH, '''        if v is not None and not 0 < v <= ceiling:
@@ -222,20 +227,30 @@ check("RP-A chain limit 1 GiB below MemTotal 2 GiB -> 614", _call(MI2, lambda *a
 check("chain limit None -> MemTotal 2 GiB -> 1228", _call(MI2, lambda *a, **k: None), 1228)  # host-limit: test-fixture case label naming the simulated MemTotal
 MI64 = "MemTotal:       67108864 kB\n"   # host-limit: test-fixture simulated 64 GiB MemTotal
 check("chain limit 8 GiB below MemTotal 64 GiB -> 4915", _call(MI64, lambda *a, **k: 8 * GIB_KB), 4915)  # host-limit: test-fixture case label naming the simulated MemTotal
-# review r7 N1 (RP-B) and the enumerated error branches: every unreadable or malformed input gives the FALLBACK, exactly
-check("RP-B malformed chain value (ValueError) -> FALLBACK", _call(MI2, _raises(ValueError("garbage"))), g.FALLBACK_MEM_CAP_MIB)
-check("unreadable chain file (OSError) -> FALLBACK", _call(MI2, _raises(OSError("denied"))), g.FALLBACK_MEM_CAP_MIB)
-check("MemTotal not a number (ValueError) -> FALLBACK", _call("MemTotal: lots kB\n", lambda *a, **k: None), g.FALLBACK_MEM_CAP_MIB)
-check("no MemTotal line (StopIteration) -> FALLBACK", _call("MemFree: 1 kB\n", lambda *a, **k: None), g.FALLBACK_MEM_CAP_MIB)
-check("MemTotal without a value (IndexError) -> FALLBACK", _call("MemTotal:\n", lambda *a, **k: None), g.FALLBACK_MEM_CAP_MIB)
-check("FALLBACK is exactly 1024 MiB (documented value)", g.FALLBACK_MEM_CAP_MIB, 1024)   # host-limit: test-fixture documented fallback
+# review r7 N1 (RP-B) and the enumerated error branches. review r3 A (operator rule: unreadable memory FAILS CLOSED): every
+# unreadable or malformed input REFUSES with MemoryUnmeasured; no number is ever returned
+REFUSED = "raised MemoryUnmeasured"
+check("RP-B malformed chain value (ValueError) -> refused", _call(MI2, _raises(ValueError("garbage"))), REFUSED)
+check("unreadable chain file (OSError) -> refused", _call(MI2, _raises(OSError("denied"))), REFUSED)
+check("MemTotal not a number (ValueError) -> refused", _call("MemTotal: lots kB\n", lambda *a, **k: None), REFUSED)
+check("no MemTotal line (StopIteration) -> refused", _call("MemFree: 1 kB\n", lambda *a, **k: None), REFUSED)
+check("MemTotal without a value (IndexError) -> refused", _call("MemTotal:\n", lambda *a, **k: None), REFUSED)
+check("no fixed fallback cap exists any more", hasattr(g, "FALLBACK_MEM_CAP_MIB"), False)
 check("a huge MemTotal is clamped to DEFAULT (8192)", fn(1 << 50), 8192)   # host-limit: test-fixture simulated huge host
+
+
+def _outcome(f, *a):
+    try:
+        return f(*a)
+    except Exception as exc:
+        return f"raised {type(exc).__name__}"
+
+
 builtins.open = _no_meminfo
 try:
-    check("unreadable MemTotal -> conservative fallback, never the upper clamp", fn(), g.FALLBACK_MEM_CAP_MIB)
+    check("unreadable MemTotal -> refused, never a number", _outcome(fn), REFUSED)
 finally:
     builtins.open = _real_open
-check("fallback is below the upper clamp", g.FALLBACK_MEM_CAP_MIB < g.DEFAULT_MEM_CAP_MIB, True)
 
 with tempfile.TemporaryDirectory() as td:
     cg, proc = os.path.join(td, "cg"), os.path.join(td, "proc")
@@ -251,11 +266,27 @@ with tempfile.TemporaryDirectory() as td:
         check("malformed cgroup limit raises", True, True)
     # review r7 branch sweep (R7-P6..P8): the walk's two "no chain" exits return exactly None (no limit), never 0 and
     # never an escaping OSError: an unreadable /proc/self/cgroup, and a cgroup file without a v2 "0::" line
-    try:
-        got = g._cgroup_mem_limit_kb(cg, os.path.join(td, "no-such-proc-file"))
-    except Exception as exc:
-        got = f"raised {type(exc).__name__}"
-    check("unreadable /proc/self/cgroup -> None (no limit), exactly", got, None)
+    check("unreadable /proc/self/cgroup -> raises, never None (no limit) (review r3 I)",
+          _outcome(g._cgroup_mem_limit_kb, cg, os.path.join(td, "no-such-proc-file")), "raised FileNotFoundError")
+    check("a v2 line without the cgroup root directory -> raises", _outcome(g._cgroup_mem_limit_kb, os.path.join(td, "no-cg"), proc),
+          "raised FileNotFoundError")
+    if os.geteuid() != 0:
+        os.chmod(os.path.join(cg, "app.slice"), 0o600)   # readable, not searchable: the limit files cannot be stat-ed
+        try:
+            check("a non-searchable level directory -> raises, never read as no limit",
+                  _outcome(g._cgroup_mem_limit_kb, cg, proc), "raised PermissionError")
+        finally:
+            os.chmod(os.path.join(cg, "app.slice"), 0o700)
+    else:
+        print("skip running as root: the non-searchable directory case is not exercised")
+    # review r3 H (reviewer mutant PM1): the exact digit boundary - 18 digits are accepted, 19 are refused
+    lb = os.path.join(td, "bound")
+    pb = os.path.join(td, "bound_proc")
+    _w(pb, "0::/a\n")
+    _w(os.path.join(lb, "a", "memory.max"), "999999999999999999\n")   # host-limit: test-fixture the largest 18-digit value
+    check("H: an 18-digit memory.max is accepted", _outcome(g._cgroup_mem_limit_kb, lb, pb), 999999999999999999 // 1024)  # host-limit: test-fixture the largest 18-digit value
+    _w(os.path.join(lb, "a", "memory.max"), "1000000000000000000\n")   # host-limit: test-fixture the smallest 19-digit value
+    check("H: a 19-digit memory.max is refused", _outcome(g._cgroup_mem_limit_kb, lb, pb), "raised ValueError")
     _w(os.path.join(td, "proc_v1"), "12:memory:/app.slice\n")
     check("no 0:: line (cgroup v1 only) -> None, exactly", g._cgroup_mem_limit_kb(cg, os.path.join(td, "proc_v1")), None)
     _w(os.path.join(td, "proc_empty_rel"), "0::\n")
@@ -341,7 +372,7 @@ with tempfile.TemporaryDirectory() as td:
         saved_cg = g._cgroup_mem_limit_kb
         g._cgroup_mem_limit_kb = lambda *a_, **k_: saved_cg(lroot, lproc)
         try:
-            check("N13/F9: default_mem_cap_mib turns the refused limit into the small fallback", g.default_mem_cap_mib(), g.FALLBACK_MEM_CAP_MIB)
+            check("N13/F9: default_mem_cap_mib refuses on the refused limit", _outcome(g.default_mem_cap_mib), REFUSED)
         finally:
             g._cgroup_mem_limit_kb = saved_cg
 
@@ -447,6 +478,63 @@ def _mismatch(cap, derived):
 check("F1 call site: a pack built with this host's derived cap (100) is not stale", _mismatch(100, 100), [])
 r_ = _mismatch(g.DEFAULT_MEM_CAP_MIB, 100)
 check("F1 call site: a pack built with the upper clamp on a 100 MiB-derived host is stale (names the memory cap)", len(r_) == 1 and "memory cap" in r_[0], True)
+
+# review r3 A: EVERY caller of the derived cap refuses on an unmeasurable host
+def _unmeasurable(mem_total_kb=None):
+    raise getattr(g, "MemoryUnmeasured", RuntimeError)("simulated unmeasurable host memory")
+
+
+def _refused_shellcheck(opts):
+    calls = []
+    saved = (g._have, g.subprocess.run, g.default_mem_cap_mib, os.getcwd())
+    with tempfile.TemporaryDirectory() as td:
+        _w(os.path.join(td, "a.sh"), "#!/bin/sh\necho hi\n")
+        try:
+            os.chdir(td)
+            g._have = lambda name: True
+            g.subprocess.run = lambda argv, *a, **k: calls.append(argv) or subprocess.CompletedProcess(argv, 0, stdout=b"", stderr=b"")
+            g.default_mem_cap_mib = _unmeasurable
+            res = _outcome(lambda: g.check_shellcheck(td, {"files": ["a.sh"], "note": ""}, opts=opts))
+        finally:
+            g._have, g.subprocess.run, g.default_mem_cap_mib = saved[0], saved[1], saved[2]
+            os.chdir(saved[3])
+    if isinstance(res, str):
+        return res
+    return res["verdict"], "unmeasurable" in str(res["evidence"].get("refused")), len(calls)
+
+
+check("A check_shellcheck: unmeasurable memory -> FAIL verdict, nothing launched", _refused_shellcheck({}), ("FAIL", True, 0))
+
+
+def _drive_unmeasurable(extra):
+    with tempfile.TemporaryDirectory() as td:
+        batch = os.path.join(td, "batch.json")
+        _w(batch, json.dumps({"binding": {}}))
+        argv = ["--batch", batch, "--clean-checkout", td, "--out", os.path.join(td, "out"),
+                "--baseline-repo", td, "--baseline-ref", "HEAD", "--shellcheck-exceptions", "not/the/canonical.tsv"] + extra
+        real = g.default_mem_cap_mib
+        g.default_mem_cap_mib = _unmeasurable
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                rc = _outcome(g.main, argv)
+        finally:
+            g.default_mem_cap_mib = real
+        return rc, "host memory" in err.getvalue() and "refused" in err.getvalue()
+
+
+check("A CLI: unmeasurable memory -> exit 2, named", _drive_unmeasurable([]), (2, True))
+check("A CLI: unmeasurable memory with an explicit cap -> exit 2, named", _drive_unmeasurable(["--shellcheck-memory-cap-mib", "1"]), (2, True))
+_saved = g.default_mem_cap_mib
+g.default_mem_cap_mib = _unmeasurable
+try:
+    r_ = _outcome(br._params_mismatch, {"checks": [{"check": "shellcheck", "evidence": {"tool": {
+        "timeout_s": g.DEFAULT_SC_TIMEOUT, "exception_timeout_s": g.DEFAULT_EXCEPTION_TIMEOUT,
+        "memory_cap_mib": 1, "max_lines": g.DEFAULT_MAX_LINES}}}]}, None, None)
+finally:
+    g.default_mem_cap_mib = _saved
+check("A cache: unmeasurable memory -> the cached pack is stale (names the memory cap)",
+      isinstance(r_, list) and len(r_) == 1 and "memory cap" in r_[0] and "unmeasurable" in r_[0], True)
 
 print(f"precheck mem cap: {fails} failed")
 sys.exit(1 if fails else 0)

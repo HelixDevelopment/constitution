@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
-| Last modified | 2026-12-16 (review r7: 16 grammar alternatives, re-measured corpus, regenerated enumeration and baseline, r7 evidence) |
+| Revision | 8 |
+| Last modified | 2026-12-16 (review r9: fallback literals, fail-closed refusals, non-empty gate comparison) |
 | Created | 2026-12-09 |
 | Status | enumeration complete; fixes partial (see "Remaining") |
 
@@ -112,7 +112,7 @@ stale baseline row, and on any baseline growth against the merge-base with `main
 | `scripts/codegraph/codegraph_safe.sh` heap floor | 8192 MiB | literal (defect on small hosts) | FIXED: clamp(25% MemTotal, 512, 8192) |
 | `scripts/codegraph/codegraph_safe.sh` disk floor | fixed GiB | literal (defect) | FIXED: the indexer's own tripwire (`--tripwire-min-gib`, default 20 GiB) plus `hc_derive_disk_floor_bytes(volume, db size)`, so the floor is never below the tripwire |
 | `scripts/codegraph/codegraph_safe.sh` thread headroom | 1024 | literal-with-override | FIXED default: `hc_derive_thread_reserve` = min(max(1024, 64 × cores, 5% of RLIMIT_NPROC), RLIMIT_NPROC / 2), never below the old 1024 where the limit allows |
-| `scripts/fastcycle/review/lib/precheck_pack_run.py` | 8192 MiB mem cap | literal (exceeds 60% on ≤ 13 GiB hosts) | FIXED: min(8192, 60% of min(MemTotal, cgroup limit)); fallback 1024 MiB when unreadable; also used by the CLI ceiling and `precheck_pack_build_run.py` |
+| `scripts/fastcycle/review/lib/precheck_pack_run.py` | 8192 MiB mem cap | literal (exceeds 60% on ≤ 13 GiB hosts) | FIXED: min(8192, 60% of min(MemTotal, cgroup limit)); REFUSES when memory is unmeasurable (review r9 A: the earlier fixed 1024 MiB fallback was fail-open and is removed); also used by the CLI ceiling and `precheck_pack_build_run.py` |
 | `scripts/fastcycle/consumers/_enumerate_impl.py:74` `WORKERS=12` | 12 | legitimate constant | network/API-bound, not CPU-bound |
 | `scripts/gates/cm_mermaid_renders.sh:122` `JOBS=4` | 4 | literal-with-override (`MERMAID_JOBS`, `--jobs`) | default should be `hc_jobs` — OWED |
 | `scripts/fastcycle/cycle/baseline_replay.sh:392` `DEFAULT_MIN_FREE_KB` / `_OBJECTS` | 67 GiB / 18 GiB | literal-with-override (flag) | should derive from measured repo size — OWED |
@@ -158,6 +158,27 @@ withdrawn. Evidence of review round 8 (the tools that produced the 259-line bran
 round-7 tip, two full runs of every suite on the final committed head, sanitised logs, SHA256SUMS, and the honest
 disclosures of what went wrong while producing it): [`evidence/r8_2026-12-16/`](evidence/r8_2026-12-16/).
 
+## Review round 9 (structural changes)
+
+- Gate comparison (B): the default base also uses the pre-pull commit (`CONSTITUTION_UPDATE_OLD_REF`, `ORIG_HEAD`, each
+  only when a strict ancestor of HEAD). A comparison of HEAD with itself is BLIND, never PASS. Consequence: a sweep on an
+  already-published checkout with no pre-pull ref reports BLIND.
+- Literal fallbacks (C): a number that substitutes for a failed measurement is now reported as kind `fallback` and is never
+  `derived` or `override`. 43 pre-existing lines were added to the baseline; they were NOT reviewed one by one, and the
+  rules over-report (exit codes, count defaults). CPU fallbacks seen in the corpus keep the smallest or the refusing value
+  (`jev-calibrate-schedule.sh` 1 core, `sync_all_upstreams.py` `clamp_jobs` floor 1, `multitrack_build.sh` 0 free GiB);
+  they are scoped out, not changed. Shapes NOT seen: a `case` default arm; multi-line `if/else` in shell or C; an awk
+  `END` default; a default assigned before the measurement; a default passed through a helper parameter; Python `match`;
+  a measured name from another file; Go `if err != nil`.
+- Fail closed (A, G, I): the review precheck refuses when memory is unmeasurable (no 1024 MiB fallback); `hc_jobs` returns
+  2 with no output when memory is unmeasurable; an unreadable `/proc/self/cgroup`, an unsearchable level or a missing
+  cgroup root refuses. A level directory that does not exist is still skipped, and cgroup v1 limits are still not read.
+- Codegraph test stub (F): the stub opened SQLite with no busy timeout, so a concurrent reader made it die and leave
+  `codegraph.lock` behind, which later cases read as a stale lock. Reproduced outside the suite (100 of 100 runs failed
+  before, 0 of 100 after, `evidence/r9_2026-12-16/u83_stub_stress.log`). That this was the failing instance in the
+  reviewer's run is UNCONFIRMED (no log of it exists).
+- Evidence of this round: [`evidence/r9_2026-12-16/`](evidence/r9_2026-12-16/).
+
 ## Remaining (by blast radius)
 
 1. 601 production timeouts and 142 sleeps are still literal (round 7 count; round 1 counted ~363 and ~104 with the
@@ -178,9 +199,8 @@ disclosures of what went wrong while producing it): [`evidence/r8_2026-12-16/`](
    cross-host false refusal, P-3), a cap above the upper clamp and a zero cap are refused. The cache-reuse check
    `_params_mismatch` compares a cached pack's cap with this host's derived cap; a difference only marks the cache stale
    (the pack is rebuilt), it never refuses a pack.
-6. `CM-HOST-LIMITS-DERIVED` is not in the §11.4.32 sweep: it takes 85.6 s wall (re-measured 2026-12-16, review r7,
-   default mode, `nice -n 10`, 1-minute load about 4, 3155 files; 57 s in round 6 with the smaller grammar), over the sweep's ~30 s per-check bound (registered as `too-slow-for-sweep` in `config/constitution_rules_sweep_unregistered.tsv`). An incremental
-   mode (scan changed files only) is owed before it can join the sweep; until then it protects nothing unless run.
+6. `CM-HOST-LIMITS-DERIVED` runs only in the §11.4.32 post-pull sweep. There is no pre-landing hook, the full scan takes
+   minutes (the round-3 reviewer measured 288 s), and an incremental mode is owed.
 7. Integration with the parallel `vehicle/cg-writer-limits`: its tracked `config/index/writer_limits.yaml`
    (`min_mem_avail_gib: 20`) is a host-tuned literal floor. With the cgroup-aware total it can never pass on a host whose
    effective limit is below about 20 GiB, and its "16 GiB lower bound" wording assumes the old fixed 8 GiB heap floor.

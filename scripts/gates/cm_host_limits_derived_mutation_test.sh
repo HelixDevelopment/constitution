@@ -216,6 +216,14 @@ mkremote "$sb/f66" origin main "$(git -C "$sb/f62" rev-parse HEAD)"             
 printf '%s\n' "$clean" "$tl" "$t2" > "$sb/f66/scripts/a.sh"
 printf 'scripts/a.sh\ttimeout\t%s\t1\nscripts/a.sh\ttimeout\t%s\t1\n' "$tl" "$t2" > "$sb/f66/config/host_limits/baseline.tsv"
 mkremote "$sb/f67" origin master "$base62"                                             # G67: the remote trunk is called master
+# G68-G71 (review r3 B): the change is already published (origin/main = HEAD), as right after a pull
+for _f in f68 f69 f70; do cp -a "$sb/f64" "$sb/$_f"; done
+git -C "$sb/f68" update-ref ORIG_HEAD "$base62"                                          # G68: git's pre-update commit
+other="$(git -C "$sb/f70" -c user.email=t@t -c user.name=t commit-tree -m unrelated "$(git -C "$sb/f70" rev-parse 'HEAD^{tree}')")"
+git -C "$sb/f70" update-ref ORIG_HEAD "$other"                                           # G70: an unrelated ORIG_HEAD is not used
+cp -a "$sb/f64" "$sb/f71"                                                                # G71: origin/main shares no history with HEAD
+other71="$(git -C "$sb/f71" -c user.email=t@t -c user.name=t commit-tree -m unrelated "$(git -C "$sb/f71" rev-parse 'HEAD^{tree}')")"
+git -C "$sb/f71" update-ref refs/remotes/origin/main "$other71"
 # G38: another repository whose index lists a file the scanned tree does not have
 mkdir -p "$sb/f38/scripts"; printf 'y=1\n' > "$sb/f38/scripts/only_in_f38.sh"
 git -C "$sb/f38" init -q -b other && gc "$sb/f38" add -A && gc "$sb/f38" commit -qm o
@@ -417,13 +425,17 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
   # G62-G67 (review r8 F3): default base, work committed on main
   bash "$g" --root "$sb/f62" > "$sb/g62.out" 2>&1; o="$o $?"; grep -q '^BASE-SELECTION: merge-base of HEAD with the remote trunk ref(s) refs/remotes/origin/main = ' "$sb/g62.out" && grep -q '^BASELINE-GREW' "$sb/g62.out" && o="${o}g"
   bash "$g" --root "$sb/f63" > "$sb/g63.out" 2>&1; o="$o $?"; grep -q 'cannot be told apart from HEAD' "$sb/g63.out" && o="${o}h"
-  bash "$g" --root "$sb/f64" > "$sb/g64.out" 2>&1; o="$o $?"; grep -q '^BASE-IS-HEAD:' "$sb/g64.out" && grep -q '^VERDICT: PASS (base is HEAD, only uncommitted changes compared; ' "$sb/g64.out" && o="${o}p"
+  env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f64" > "$sb/g64.out" 2>&1; o="$o $?"; grep -q '^BASE-IS-HEAD:' "$sb/g64.out" && grep -q '^VERDICT: BLIND (.*empty comparison' "$sb/g64.out" && ! grep -q '^VERDICT: PASS' "$sb/g64.out" && o="${o}p"
   bash "$g" --root "$sb/f65" > "$sb/g65.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g65.out" && o="${o}o"
   bash "$g" --root "$sb/f66" > "$sb/g66.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW.*(base-ref 1, now 1)\|^BASELINE-GREW.*base-ref 0, now 1' "$sb/g66.out" && o="${o}u"
   bash "$g" --root "$sb/f67" > "$sb/g67.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g67.out" && o="${o}w"
+  bash "$g" --root "$sb/f68" > "$sb/g68.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g68.out" && grep -q "and the pre-update commit(s) $base62 = $base62\$" "$sb/g68.out" && o="${o}i"
+  CONSTITUTION_UPDATE_OLD_REF="$base62" bash "$g" --root "$sb/f69" > "$sb/g69.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g69.out" && o="${o}j"
+  env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f70" > "$sb/g70.out" 2>&1; o="$o $?"; grep -q '^BASE-IS-HEAD:' "$sb/g70.out" && o="${o}k"
+  env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f71" > "$sb/g71.out" 2>&1; o="$o $?"; grep -q 'no common ancestor of HEAD' "$sb/g71.out" && o="${o}a"
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 0p 1o 1u 1w"
+want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 2p 1o 1u 1w 1i 1j 2k 2a"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
@@ -501,6 +513,10 @@ SCAN = [
      [('    for lines, ln, kind, cls in NEEDLE_LINES:', '    for lines, ln, kind, cls in []:')]),
     ("r6 self-test: negative needles not run",
      [('    for text in NEEDLE_NEG:', '    for text in []:')]),
+    ("r9 C fallback spans ignored by the scan",   # host-limit: test-fixture mutant text
+     [('    fallbacks = fallback_spans(path, lines, gaps)   # review r9 C', '    fallbacks = {}')]),
+    ("r9 C self-test: fallback needles not run",   # host-limit: test-fixture mutant text
+     [('    for rule, path, lines, ln, want in FALLBACK_NEEDLES:', '    for rule, path, lines, ln, want in []:')]),
     ("r6 self-test: comment needles not run",
      [('    for text, want in NEEDLE_COMMENT:', '    for text, want in []:')]),
     ("r6 self-test: derivation needles not run",
@@ -601,7 +617,7 @@ GATE = [
     ("r6 G-2 default mode skips the growth check",
      [('if [ "$no_base" -eq 0 ] && [ -z "$base_ref" ]; then   # fail closed', 'if false; then   # fail closed')]),
     ("r6 no merge-base continues without the growth check (the r5 shape)",
-     [('|| blind "no merge-base of HEAD with a remote or local', '|| echo "no merge-base of HEAD with a remote or local')]),
+     [('|| blind "no common ancestor of HEAD with', '|| echo "no common ancestor of HEAD with')]),
     ("r6 F5 an option value not required", [('needval() { [ $# -ge 2 ] && [ -n "$2" ] ||', 'needval() { true ||')]),
     ("r6 F5 an empty option value accepted", [('needval() { [ $# -ge 2 ] && [ -n "$2" ] ||', 'needval() { [ $# -ge 2 ] ||')]),
     ("--no-base-ref ignored", [('--no-base-ref) no_base=1; shift ;;', '--no-base-ref) shift ;;')]),
@@ -610,17 +626,23 @@ GATE = [
     ("BLIND reported with exit 0", [('echo "VERDICT: BLIND ($GATE: $1)"; exit 2; }', 'echo "VERDICT: BLIND ($GATE: $1)"; exit 0; }')]),
     # review r7: the reviewer's gate mutants verbatim
     ("RG-6 --base-ref never passed to the scanner", [('[ -n "$base_ref" ] && args+=(--base-ref "$base_ref")', ':')]),
-    ("RG-7 default base is HEAD itself", [('merge-base --octopus HEAD "${trunks[@]}" 2>/dev/null', 'merge-base HEAD HEAD 2>/dev/null')]),
-    # review r8 F3: the default-base selection
-    ("R8-G1 only the first remote trunk ref is used", [('merge-base --octopus HEAD "${trunks[@]}" 2>/dev/null', 'merge-base HEAD "${trunks[0]}" 2>/dev/null')]),
-    ("R8-G2 HEAD at the local main is accepted as a base", [('if [ "$base_ref" = "$_head" ]; then', 'if false; then')]),
+    ("RG-7 default base is HEAD itself", [('merge-base --octopus HEAD ${trunks[@]+"${trunks[@]}"} ${pre[@]+"${pre[@]}"} 2>/dev/null', 'merge-base HEAD HEAD 2>/dev/null')]),
+    # review r8 F3 / r3 B: the default-base selection
+    ("R8-G1 only the first remote trunk ref is used", [('merge-base --octopus HEAD ${trunks[@]+"${trunks[@]}"} ${pre[@]+"${pre[@]}"} 2>/dev/null', 'merge-base --octopus HEAD ${trunks[0]+"${trunks[0]}"} ${pre[@]+"${pre[@]}"} 2>/dev/null')]),
+    ("R9-B1 an empty comparison passes", [('if [ "$base_is_head" -eq 1 ] && [ "$rc" -eq 0 ]; then', 'if false; then')]),
+    ("R9-B2 the pre-update commits are ignored", [('&& pre+=("$_c")', '&& :')]),
+    ("R9-B3 ORIG_HEAD ignored", [('for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}" ORIG_HEAD; do', 'for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}"; do')]),
+    ("R9-B4 the update-range env ignored", [('for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}" ORIG_HEAD; do', 'for _b in ORIG_HEAD; do')]),
+    ("R9-B5 a non-ancestor pre-update commit is used", [('git -C "$root" merge-base --is-ancestor "$_c" "$_head" 2>/dev/null && pre+=', 'true && pre+=')]),
     ("R8-G3 BASE-IS-HEAD never detected", [('[ -n "$_bc" ] && [ "$_bc" = "$_hc" ] && base_is_head=1', ':')]),
-    ("R8-G4 the PASS line of a base-is-HEAD run is not qualified", [("sed 's/^VERDICT: PASS (/VERDICT: PASS (base is HEAD, only uncommitted changes compared; /'", "sed 's/^VERDICT: PASS (/VERDICT: PASS (/'")]),
     ("R8-G5 remote trunk refs ignored", [('"refs/remotes/$_r/$_b^{commit}" >/dev/null', '"refs/remotes/$_r/zz$_b^{commit}" >/dev/null')]),
     ("R8-G6 a remote master is not a trunk", [('for _b in main master; do\n      git -C "$root" rev-parse -q --verify "refs/remotes', 'for _b in main; do\n      git -C "$root" rev-parse -q --verify "refs/remotes')]),
     ("R8-G7 the BASE-SELECTION line is dropped", [('[ -z "$base_note" ] || printf', ': || printf')]),
 ]
 INJECT = {  # META: key -> (anchor, text inserted after it, reason the self-test must print); one wrong needle per table
+    'fallback-wrong': ('FALLBACK_NEEDLES = [  # host-limit: test-fixture fallback needle texts\n',   # review r9 C
+        '    ("py-or", "n.py", ["cap = derive() or 4096"], 1, "none"),\n',  # host-limit: test-fixture META needle text injected into a scanner copy
+        "NEEDLE FAIL fallback[py-or]: near miss ['cap = derive() or 4096'] matched"),  # host-limit: test-fixture META needle text injected into a scanner copy
     'redundant-needle': ('DERIVED_NEEDLES = [  # (alternative, path, line, kind, expected) -- host-limit: test-fixture needle table below\n',
         '    ("nproc-cmd", "n.sh", "JOBS=$(( 2 * $(nproc) + $(getconf _NPROCESSORS_ONLN) ))", "parallelism", "derived"),\n',  # host-limit: test-fixture META needle text injected into a scanner copy
         'stays derived with the alternative off'),

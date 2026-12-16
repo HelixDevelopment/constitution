@@ -300,10 +300,28 @@ fi_make; fi_pf="$cg/fi_proc"
 fi_live() { o=$(_hc_cg_live_at "$@"); echo "$o rc=$?"; }   # fi_live <args>: "<stdout> rc=<exit>"
 printf '12:memory:/x\n0::/a\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: a v2 line is walked" "$(fi_live "$fi_pf" "$fi_root")" "${fi_full#rc=0 out=} rc=0"
 eq "r7 table _hc_cg_live_at: the selector is forwarded" "$(fi_live "$fi_pf" "$fi_root" pids)" "- - - 90:100 rc=0"
-eq "r7 table _hc_cg_live_at: no cgroup file -> no limit (max max max max)" "$(fi_live "$cg/no-such-file" "$fi_root")" "max max max max rc=0"
+eq "r9 I _hc_cg_live_at: an absent /proc/self/cgroup is unmeasurable, never no-limit" "$(fi_live "$cg/no-such-file" "$fi_root")" " rc=2"
 printf '12:memory:/x\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: no 0:: line (cgroup v1) -> max max max max" "$(fi_live "$fi_pf" "$fi_root")" "max max max max rc=0"
 printf '0::\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: a 0:: line with an empty path -> max max max max" "$(fi_live "$fi_pf" "$fi_root")" "max max max max rc=0"
-printf '0::/a\n' > "$fi_pf"; eq "r7 table _hc_cg_live_at: no cgroup root directory -> max max max max" "$(fi_live "$fi_pf" "$cg/no-such-dir")" "max max max max rc=0"
+printf '0::/a\n' > "$fi_pf"; eq "r9 I _hc_cg_live_at: a v2 line without the cgroup root directory is unmeasurable" "$(fi_live "$fi_pf" "$cg/no-such-dir")" " rc=2"
+if [ "$(id -u)" -ne 0 ]; then
+  printf '0::/a\n' > "$fi_pf"; chmod 000 "$fi_pf"
+  eq "r9 I _hc_cg_live_at: a mode-000 /proc/self/cgroup is unmeasurable" "$(fi_live "$fi_pf" "$fi_root")" " rc=2"
+  chmod 600 "$fi_pf"; chmod 600 "$fi_root/a"   # read but not search: the limit files cannot be stat-ed
+  eq "r9 I hc_cg_walk: a non-searchable level directory is refused, never read as no limit" "$(fi_walk ok /a)" "rc=2 out="
+  chmod 700 "$fi_root/a"
+else
+  echo "SKIP: running as root; the r9 mode cases are not exercised"
+fi
+# review r3 G: hc_jobs with unmeasurable memory REFUSES (rc 2, no count), override or not
+for r9g in 'hc_measure_mem_avail_kb' 'hc_measure_mem_total_kb'; do
+  for r9o in '' 4; do
+    o=$(HELIX_JOBS="$r9o" bash -c '. "$1"; eval "$2() { return 2; }"; j=$(hc_jobs 1 1 2>/dev/null); echo "out=$j rc=$?"' _ "$lib" "$r9g")   # host-limit: test-fixture refusal case inputs and expected status
+    eq "r9 G hc_jobs: $r9g unmeasurable, HELIX_JOBS='$r9o' -> refused" "$o" "out= rc=2"   # host-limit: test-fixture refusal case inputs and expected status
+  done
+done
+o=$(bash -c '. "$1"; hc_measure_threads_used() { return 2; }; j=$(hc_jobs 1 1 2>/dev/null); echo "out=$j rc=$?"' _ "$lib")
+eq "r9 G hc_jobs: a non-memory input unmeasurable -> still 1 job (serial)" "$o" "out=1 rc=0"
 eq "r7 table _hc_cg_live_at: fewer than two arguments -> exit 2" "$(fi_live "$fi_pf")" " rc=2"
 eq "r7 table _hc_cg_live: the live wrapper walks /proc/self/cgroup over /sys/fs/cgroup (memory limit)" "$(_hc_cg_live memory | cut -d' ' -f1)" "$(_hc_cg_live_at /proc/self/cgroup /sys/fs/cgroup memory | cut -d' ' -f1)"
 rm -f "${fi_pf:?}"
@@ -538,7 +556,7 @@ eq "r7 table mem floor: need within the ceiling -> the need" "$(dx hc_derive_mem
 # int64 overflow: an 18-digit input never wraps to a small or negative number
 eq "overflow: timeout scale with an 18-digit load saturates at x10" "$(hc_derive_timeout_scale_pct 1 999999999999999999)" 1000
 eq "overflow: thread reserve with an 18-digit core count stays the half-limit cap" "$(hc_derive_thread_reserve 15000 999999999999999999)" 7500
-r=$(hc_derive_thread_reserve unlimited 999999999999999999); ge "overflow: unlimited thread reserve with 18-digit cores is not wrapped" "${r:-0}" 1024
+r=$(hc_derive_thread_reserve unlimited 999999999999999999); ge "overflow: unlimited thread reserve with 18-digit cores is not wrapped" "${r:-0}" 1024   # host-limit: test-fixture assertion default that makes a missing measurement fail the check
 eq "overflow: unlimited thread reserve saturates (cores clamped at 10^15)" "$r" 64000000000000000
 # ---- review r7 (N2, N6, N9): caller IFS, exact fallback values, HELIX_JOBS=0, the live wrappers' measured inputs ------
 # Every wrapper and measurement is driven through stubbed measurements (function stubs of nproc, _hc_cg_live,
@@ -590,8 +608,9 @@ eq "r7 no notice when nothing falls back" "$(bash -c '. "$1"; eval "$2"; hc_time
 # RH-6 / N9: any one capacity measurement unmeasurable -> exactly 1 job, rc 0, and a notice naming the input
 for r7m in hc_measure_cores hc_measure_mem_avail_kb hc_measure_mem_total_kb hc_measure_nproc_limit hc_measure_threads_used hc_measure_pids_headroom; do
   r7f=$(bash -c '. "$1"; eval "$2"; eval "$3() { return 2; }"; HELIX_JOBS=6 hc_jobs 262144 2>"$4"; printf "rc=%s" "$?"' _ "$lib" "$r7stubs" "$r7m" "$sb_r7/n3")  # host-limit: test-fixture override value ignored on an unmeasurable host
-  eq "r7 RH-6 $r7m unmeasurable -> exactly 1 job, rc 0 (override not applied)" "$(printf '%s' "$r7f" | tr '\n' ' ')" "1 rc=0"
-  grep -q '^host_capacity: NOTICE hc_jobs: capacity unmeasurable' "$sb_r7/n3" && ok || bad "r7 N9 jobs fallback without a notice ($r7m): $(cat "$sb_r7/n3")"  # host-limit: test-fixture scanner false positive (the digit of the variable name sb_r7 is not a limit)
+  case $r7m in hc_measure_mem_*) r7w="rc=2"; r7n="memory unmeasurable" ;; *) r7w="1 rc=0"; r7n="capacity unmeasurable" ;; esac   # review r3 G: unmeasurable memory refuses
+  eq "r7 RH-6 $r7m unmeasurable -> ${r7w# } (override not applied)" "$(printf '%s' "$r7f" | tr '\n' ' ')" "$r7w"
+  grep -q "^host_capacity: NOTICE hc_jobs: $r7n" "$sb_r7/n3" && ok || bad "r7 N9 jobs fallback without a notice ($r7m): $(cat "$sb_r7/n3")"  # host-limit: test-fixture scanner false positive (the digit of the variable name sb_r7 is not a limit)
 done
 # RH-17: HELIX_JOBS below 1 or not a decimal is ignored (the derived 3 is used, never 0 = unlimited for xargs -P);
 # decimals with leading zeros are decimal; the override is capped by the memory bound (4 jobs of 256 MiB); 1 is the
@@ -617,11 +636,11 @@ HELIX_JOBS=2 hc_jobs 262144")" "rc=0 out=2"  # host-limit: test-fixture override
   eq "r7 table $mxsh jobs fallback (cores unmeasurable) -> 1, rc 0" "$(mx "$mxsh" 'hc_measure_cores() { return 2; }; hc_jobs 262144')" "rc=0 out=1"  # host-limit: test-fixture per-job memory
 done
 # control needle: the live measurements see a real host (positive) and are plausible
-lc=$(hc_measure_cores); ge "live cores" "${lc:-0}" 1
-lt=$(hc_measure_mem_total_kb); ge "live MemTotal >= 256 MiB" "${lt:-0}" 262144
-la=$(hc_measure_mem_avail_kb); le "live avail <= total" "${la:-999999999999}" "${lt:-0}"
+lc=$(hc_measure_cores); ge "live cores" "${lc:-0}" 1   # host-limit: test-fixture assertion default that makes a missing measurement fail the check
+lt=$(hc_measure_mem_total_kb); ge "live MemTotal >= 256 MiB" "${lt:-0}" 262144   # host-limit: test-fixture assertion default that makes a missing measurement fail the check
+la=$(hc_measure_mem_avail_kb); le "live avail <= total" "${la:-999999999999}" "${lt:-0}"   # host-limit: test-fixture assertion default that makes a missing measurement fail the check
 ll=$(hc_measure_nproc_limit); [ -n "$ll" ] && ok || bad "live nproc limit unreadable"
-lu=$(hc_measure_threads_used); ge "live threads >= 1" "${lu:-0}" 1
+lu=$(hc_measure_threads_used); ge "live threads >= 1" "${lu:-0}" 1   # host-limit: test-fixture assertion default that makes a missing measurement fail the check
 lp=$(hc_measure_pids_headroom); case "$lp" in max|[0-9]*:[0-9]*) ok ;; *) bad "live pids levels '$lp'" ;; esac
 # F-A live oracle: count the limited pids levels of THIS process's chain with a plain loop (independent of the walk) and
 # require the walk to list exactly that many (RV-L1 measured: a walk that stops at the first `max` level drops
@@ -653,8 +672,8 @@ if command -v python3 >/dev/null 2>&1 && lo=$(python3 "$oracle" live 2>/dev/null
 else
   bad "live memory/cpu oracle unavailable (python3 missing or the chain unmeasurable)"
 fi
-lb=$(hc_derive_pids_binding "${lc:-1}" "${lp:-x}"); case "$lb" in max|[0-9]*" "[0-9]*" "[0-9]*) ok ;; *) bad "live pids binding '$lb'" ;; esac
-lj=$(hc_jobs $GIB_KB); ge "live jobs >= 1" "$lj" 1; le "live jobs <= cores" "$lj" "${lc:-0}"
+lb=$(hc_derive_pids_binding "${lc:-1}" "${lp:-x}"); case "$lb" in max|[0-9]*" "[0-9]*" "[0-9]*) ok ;; *) bad "live pids binding '$lb'" ;; esac   # host-limit: test-fixture assertion default that makes a missing measurement fail the check
+lj=$(hc_jobs $GIB_KB); ge "live jobs >= 1" "$lj" 1; le "live jobs <= cores" "$lj" "${lc:-0}"   # host-limit: test-fixture assertion default that makes a missing measurement fail the check
 lto=$(hc_timeout 10); ge "live scaled timeout >= base" "$lto" 10
 
 # ---- review r8 F2: the REAL measuring commands on controlled REAL inputs (no function stub of the command) -----------

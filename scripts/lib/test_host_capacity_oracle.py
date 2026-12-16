@@ -76,7 +76,7 @@ def _level_memory(d):
             fields = line.split()
             if fields and fields[0] == "inactive_file":
                 v = fields[1] if len(fields) > 1 else ""
-                ina = int(v) if _isnum(v) else 0
+                ina = int(v) if _isnum(v) else 0   # host-limit: test-fixture oracle parse default for a non-number
                 break
     return (lim, max(0, lim - int(cur) // 1024 + ina // 1024))
 
@@ -340,7 +340,7 @@ def live():
         line = walk("/sys/fs/cgroup", rel, "all")
         if line is None:
             print("unmeasurable")
-            return 2
+            return 2   # host-limit: test-fixture exit status, not a limit
         f = line.split()
         lim, cpu = f[0], f[2]
     total = None
@@ -359,7 +359,7 @@ def main(argv):
     if len(argv) == 5 and argv[1] == "walk":
         out = walk(argv[2], argv[3], argv[4])
         if out is None:
-            return 2
+            return 2   # host-limit: test-fixture exit status, not a limit
         print(out)
         return 0
     if len(argv) == 3 and argv[1] == "expect":

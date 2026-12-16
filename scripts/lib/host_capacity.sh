@@ -29,9 +29,10 @@
 #                 N9; the measurement itself is never guessed, the fallback is a stated policy, never silent):
 #                   hc_timeout_scale_pct  cores unmeasurable -> 100 (the reference budget, unscaled);
 #                                         load unmeasurable  -> load taken as 0 (load factor 1)
-#                   hc_jobs               any capacity input unmeasurable -> 1 job (serial), HELIX_JOBS not applied
+#                   hc_jobs               memory unmeasurable -> exit 2, no output (fail closed, review r3 G);
+#                                         any other capacity input -> 1 job (serial), HELIX_JOBS not applied
 #                   hc_timeout            inherits the scale fallback above
-#                 hc_ceiling_kb has no fallback (exit 2). Callers that must fail closed call hc_measure_* themselves.
+#                 hc_ceiling_kb has no fallback (exit 2). An unreadable /proc/self/cgroup makes every measurement exit 2.
 #   IFS           every function splits with the DEFAULT IFS whatever the caller has set (newline+tab, empty, `0`):
 #                 each subshell body starts with `unset IFS`; the caller's IFS is never changed (review r7 N2).
 #
@@ -118,6 +119,8 @@ hc_cg_walk() (
   case $_sel in all|memory|cpu|pids) ;; *) return 2 ;; esac
   _d="$_root${_rel%/}"; _lim=max; _free=max; _cpu=max; _pids=max   # `/` is the root itself (read once, review r4)
   while :; do
+    # review r3 I: a level directory that exists but cannot be searched hides its limit files (`[ -e ]` is false): refused
+    if [ -d "$_d" ] && [ ! -x "$_d" ]; then return 2; fi
     if [ -d "$_d" ]; then
       case $_sel in all|memory)
       _l=max
@@ -179,15 +182,18 @@ hc_cg_walk() (
   printf '%s %s %s %s\n' "$_lim" "$_free" "$_cpu" "$_pids"
 )
 # _hc_cg_live_at <proc_cgroup_file> <cgroup_root> [controller]: hc_cg_walk for the process whose cgroup file is given
-#   (cgroup v2 unified line "0::<path>"). No readable file, no v2 line or no root directory => "max max max max" (no limit
-#   found: only the host-wide measurements bind). Pure (no fixed path), so a fixture tests every branch (review r7 table).
+#   (cgroup v2 unified line "0::<path>"). An unreadable or absent file, or a v2 line without the cgroup root directory,
+#   is unmeasurable => exit 2 (review r3 I: never read as "no limit"). A readable file with no v2 line (cgroup v1) or an
+#   empty path => "max max max max" (only the host-wide measurements bind; v1 limits are NOT read, an honest gap).
+#   Pure (no fixed path), so a fixture tests every branch (review r7 table).
 _hc_cg_live_at() (
   unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   [ $# -ge 2 ] || return 2
   _pf=$1; _cr=$2; shift 2
-  [ -r "$_pf" ] || { printf 'max max max max\n'; return 0; }
-  _rel=$(sed -n 's/^0:://p' "$_pf" 2>/dev/null | head -n 1)
-  [ -n "$_rel" ] && [ -d "$_cr" ] || { printf 'max max max max\n'; return 0; }
+  _all=$(cat "$_pf" 2>/dev/null) || return 2
+  _rel=$(printf '%s\n' "$_all" | sed -n 's/^0:://p' | head -n 1)
+  [ -n "$_rel" ] || { printf 'max max max max\n'; return 0; }
+  [ -d "$_cr" ] || return 2
   hc_cg_walk "$_cr" "$_rel" "$@"
 )
 # _hc_cg_live [controller]: the walk for THIS process.
@@ -402,20 +408,23 @@ hc_timeout() (
   hc_derive_scaled_timeout "$1" "$_s"
 )
 # hc_jobs <per_job_kb> [threads_per_job]: HELIX_JOBS (DATA) wins when it is a decimal >= 1, capped by the derived limit's
-# memory, thread and cgroup pids bounds; otherwise derived. Unmeasurable host => 1 (conservative, §11.4.201(4)).
+# memory, thread and cgroup pids bounds; otherwise derived. Unmeasurable MEMORY => exit 2 and no output (operator rule:
+# fail closed, review r3 G); any other unmeasurable input => 1 job (serial, §11.4.201(4)). Exit 3: see hc_derive_jobs.
 hc_jobs() (
   unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
   _pj=${1:-1048576}; _tp=${2:-1}
-  _c=$(hc_measure_cores) && _a=$(hc_measure_mem_avail_kb) && _t=$(hc_measure_mem_total_kb) \
+  _a=$(hc_measure_mem_avail_kb) && _t=$(hc_measure_mem_total_kb) \
+    || { _hc_notice "hc_jobs: memory unmeasurable; refused (no job count, fail closed)"; return 2; }
+  _c=$(hc_measure_cores) \
     && _l=$(hc_measure_nproc_limit) && _u=$(hc_measure_threads_used) && _p=$(hc_measure_pids_headroom) \
-    || { _hc_notice "hc_jobs: capacity unmeasurable (cores, memory, RLIMIT_NPROC, threads or cgroup pids); 1 job, HELIX_JOBS not applied"; printf '1\n'; return 0; }
+    || { _hc_notice "hc_jobs: capacity unmeasurable (cores, RLIMIT_NPROC, threads or cgroup pids); 1 job, HELIX_JOBS not applied"; printf '1\n'; return 0; }
   _drc=0; _d=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_p") || _drc=$?   # `|| ` keeps a caller's set -e from eating the documented 1
   [ "$_drc" -eq 0 ] || { printf '1\n'; return "$_drc"; }
   if _hc_isnum "${HELIX_JOBS-}" && [ "$(_hc_norm "$HELIX_JOBS")" -ge 1 ]; then
     _o=$(_hc_norm "$HELIX_JOBS")
     # the override may exceed the CPU-reserve bound but never the memory, thread or cgroup pids bounds (review r2: the
     # old cap passed 1000000 cores, which inflated the per-core thread reserve and collapsed the cap to 1)
-    _mem_cap=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_p" nocpu) || _mem_cap=1
+    _mem_cap=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_p" nocpu) || _mem_cap=1   # host-limit: constant one job is the floor when the memory bound cannot be derived
     _hc_min "$_o" "$_mem_cap"; printf '\n'; return 0
   fi
   [ -z "${HELIX_JOBS-}" ] || _hc_notice "hc_jobs: HELIX_JOBS='$HELIX_JOBS' is not a decimal >= 1; ignored, the job count is derived (review r8 F9)"   # host-limit: override notice naming the HELIX_JOBS override variable

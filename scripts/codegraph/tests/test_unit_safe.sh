@@ -122,7 +122,9 @@ mkdir -p "$HERM_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$HERM_DIR/lib/" 
 sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$HERM_DIR/tool/codegraph_safe.sh"
 # the memory is measured by the cgroup-aware capacity library: redirect its meminfo and cgroup reads as well (no cgroup
 # limit in the hermetic view — the live session's slice must not decide a routing case)
-sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e 's#/proc/self/cgroup#${CG_FAKE_PROCCG:-/nonexistent/cgroup}#g' \
+# review r9 I: a MISSING cgroup file is unmeasurable (refused), so "no cgroup limit" is a readable file with no v2 line
+printf '1:name=systemd:/\n' > "$HERM_DIR/proccg"
+sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e "s#/proc/self/cgroup#\${CG_FAKE_PROCCG:-$HERM_DIR/proccg}#g" \
     -e 's#/sys/fs/cgroup#${CG_FAKE_CGROOT:-/sys/fs/cgroup}#g' "$HERM_DIR/lib/host_capacity.sh"
 # The stub answers ONLY the invocation the real code makes (`df -B1 --output=avail <existing path>`) and
 # refuses anything else (review I3-1: an argument-blind stub let a broken real df call pass unseen).
@@ -339,7 +341,7 @@ if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
     # (iv) the wait for the detached child is a host-limit: a fixed 20 s let a 12 s stub outlive it at load 80
     #     on 16 cores (verify REFUSED on the still-live lock). The bound is the 20 s base scaled by the measured
     #     load and core count (scripts/lib/host_capacity.sh, x1..x10); HELIX_TIMEOUT_SCALE overrides it.
-    wmax="$( . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/lib/host_capacity.sh" && hc_timeout 20 )" || wmax=20
+    wmax="$( . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/lib/host_capacity.sh" && hc_timeout 20 )" || wmax=20   # host-limit: constant test watchdog base when the capacity library cannot load
     case "$wmax" in ''|*[!0-9]*) wmax=20 ;; esac
     i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done   # host-limit: test-fixture poll step of the lock wait in this test helper
     run_safe verify; r2=$RC
@@ -599,7 +601,10 @@ if t_want U83; then setup u83; export STUB_PATCH_RC=0
     sed -i 's#^\(    write_result "\$RES" "\$code" "\$summary"\)$#\1; sleep 6   \# U83-DELAY#' "$W/tool/codegraph_safe.sh"   # host-limit: test-fixture delay injected into a private copy (U83)
     nd="$(grep -c 'U83-DELAY' "$W/tool/codegraph_safe.sh")"
     SAFE_U83_SAVED="$SAFE"; SAFE="$W/tool/codegraph_safe.sh"
-    u83() { export CG_SAFE_TEST_SVEXIT_BASE_S="$1" HELIX_TIMEOUT_SCALE="$2"; run_safe --wait "$3"; unset CG_SAFE_TEST_SVEXIT_BASE_S HELIX_TIMEOUT_SCALE; }
+    # review r9 F: every case's rc, whole output and left-over stub lock are captured, and dumped when the case fails
+    u83n=0
+    u83() { export CG_SAFE_TEST_SVEXIT_BASE_S="$1" HELIX_TIMEOUT_SCALE="$2"; run_safe --wait "$3"; unset CG_SAFE_TEST_SVEXIT_BASE_S HELIX_TIMEOUT_SCALE
+        u83n=$((u83n + 1)); printf 'rc=%s lock=%s op=%s\n%s\n' "$RC" "$(cat "$P/.codegraph/codegraph.lock" 2>/dev/null || echo none)" "$3" "$OUT" > "$W/u83_case$u83n.log"; }
     u83warn() { printf '%s\n' "$OUT" | grep -c "^codegraph_safe: WARN: supervisor [0-9][0-9]* still alive $1 s after its result file"; }
     u83held() { if flock -n "$P/.codegraph/.helix_index.flock" true 2>/dev/null; then echo free; else echo held; fi; }
     # after an expired wait the delayed supervisor still holds the wrapper flock: settle (flock free) before the next writer
@@ -613,11 +618,17 @@ if t_want U83; then setup u83; export STUB_PATCH_RC=0
     sed -i 's#^hc_timeout() (#hc_timeout_u83_renamed() (#' "$W/lib/host_capacity.sh"; nr="$(grep -c '^hc_timeout_u83_renamed() (' "$W/lib/host_capacity.sh")"
     u83 1 100 index; r4=$RC; w4="$(u83warn 1)"; n4="$(printf '%s\n' "$OUT" | grep -c "^codegraph_safe: NOTICE: supervisor-exit wait not derivable (.*); using the 1 s reference base$")"; o4="$OUT"; u83settle
     SAFE="$SAFE_U83_SAVED"
+    # review r9 F: a stub bulk op that dies mid-way (here: a duplicate file row) must not leave codegraph.lock behind,
+    # else one failed case is read as a "stale lock" by every later writer (the observed cascade)
+    mkdir -p "$W/crash/.codegraph"
+    STUB_FILES=dup.c,dup.c STUB_SLEEP_MS=0 STUB_ROLE=runner node "$W/stub/lib/dist/bin/codegraph.js" index "$W/crash" > "$W/u83_crash.log" 2>&1; rcx=$?   # host-limit: test-fixture stub crash run with no sleep
+    lkx=absent; [ -e "$W/crash/.codegraph/codegraph.lock" ] && lkx=left
     # controls (§11.4.273): the delay was inserted exactly once and the library rename hit exactly one line
-    [ "$nd" = 1 ] && [ "$nr" = 1 ] && [ "$r1" -eq 0 ] && [ "$w1" = 1 ] && [ "$h1" = held ] && [ "$r2" -eq 0 ] && [ "$w2" = 1 ] \
+    [ "$rcx" -ne 0 ] && grep -q 'UNIQUE constraint' "$W/u83_crash.log" && [ "$lkx" = absent ] && [ "$nd" = 1 ] && [ "$nr" = 1 ] && [ "$r1" -eq 0 ] && [ "$w1" = 1 ] && [ "$h1" = held ] && [ "$r2" -eq 0 ] && [ "$w2" = 1 ] \
         && [ "$r3" -eq 0 ] && [ "$w3" = 0 ] && [ "$r5" -eq 0 ] && [ "$w5" = 0 ] && [ "$n5" = 0 ] \
         && [ "$r4" -eq 0 ] && [ "$w4" = 1 ] && [ "$n4" = 1 ]
-    t_check U83 "supervisor-exit wait DERIVED by hc_timeout: base 1 s x1 expires with ONE WARN naming 1 s and returns while the flock is still held, x2 names 2 s, base 0 and a 20-digit base are ignored (reference 30 s, no WARN, no NOTICE), hc_timeout missing = ONE NOTICE + the base; --wait returns the run's own exit code (0)" $? "delay=$nd rename=$nr r1=$r1 w1=$w1 h1=$h1 r2=$r2 w2=$w2 r3=$r3 w3=$w3 r5=$r5 w5=$w5 n5=$n5 r4=$r4 w4=$w4 n4=$n4 o=$(printf '%s%s%s%s%s' "$o1" "$o2" "$o3" "$o5" "$o4" | grep -E 'WARN|NOTICE' | tr '\n' ' ' | cut -c1-400)"
+    t_check U83 "supervisor-exit wait DERIVED by hc_timeout: base 1 s x1 expires with ONE WARN naming 1 s and returns while the flock is still held, x2 names 2 s, base 0 and a 20-digit base are ignored (reference 30 s, no WARN, no NOTICE), hc_timeout missing = ONE NOTICE + the base; --wait returns the run's own exit code (0)" $? "delay=$nd rename=$nr r1=$r1 w1=$w1 h1=$h1 r2=$r2 w2=$w2 r3=$r3 w3=$w3 r5=$r5 w5=$w5 n5=$n5 r4=$r4 w4=$w4 n4=$n4 rcx=$rcx lock=$lkx o=$(printf '%s%s%s%s%s' "$o1" "$o2" "$o3" "$o5" "$o4" | grep -E 'WARN|NOTICE' | tr '\n' ' ' | cut -c1-400)"
+    if [ "$r1$r2$r3$r5$r4" != 00000 ]; then for f in "$W"/u83_case*.log; do printf '%s %s\n' '--- U83' "$f" >&2; cat "$f" >&2; done; fi
 fi
 
 if t_want U39; then setup u39; export STUB_PATCH_RC=0
@@ -769,8 +780,8 @@ rich_setup() {
     mkdir -p "$RICH_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$RICH_DIR/lib/"
     sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$RICH_DIR/tool/codegraph_safe.sh"
     # the memory is measured by the capacity library (cgroup-aware): fake its meminfo and its cgroup sources too. Unset
-    # CG_FAKE_PROCCG => a missing /proc/self/cgroup => no cgroup limit (the live session's slice never leaks into a case)
-    sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e 's#/proc/self/cgroup#${CG_FAKE_PROCCG:-/nonexistent/cgroup}#g' \
+    # CG_FAKE_PROCCG => a cgroup file with no v2 line => no cgroup limit (the live session's slice never leaks into a case)
+    sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e "s#/proc/self/cgroup#\${CG_FAKE_PROCCG:-$HERM_DIR/proccg}#g" \
         -e 's#/sys/fs/cgroup#${CG_FAKE_CGROOT:-/sys/fs/cgroup}#g' "$RICH_DIR/lib/host_capacity.sh"
     grep -q 'CG_FAKE_PROCCG' "$RICH_DIR/lib/host_capacity.sh" && grep -q 'CG_FAKE_CGROOT' "$RICH_DIR/lib/host_capacity.sh" || return 1
     # CG_FAKE_DF_LOG (U65, review I3-4): when set, the stub appends the path it was asked about, so a case can

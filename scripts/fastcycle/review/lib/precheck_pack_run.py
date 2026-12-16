@@ -703,30 +703,34 @@ DETERMINISM_TIMEOUT_S = DEFAULT_TOTAL_BUDGET + DETERMINISM_OVERHEAD_S
 DEFAULT_MEM_CAP_MIB = 8192  # host-limit: constant upper clamp (13x the largest real script); the cap USED is default_mem_cap_mib()
 
 
-FALLBACK_MEM_CAP_MIB = 1024  # host-limit: constant conservative cap when the host memory cannot be measured (§11.4.201(4))
+class MemoryUnmeasured(RuntimeError):
+    """The host's memory (or this process's cgroup limit) cannot be read. Operator rule: fail closed - the caller REFUSES;
+    there is no fallback cap (review r3 A)."""
 
 
 def _cgroup_mem_limit_kb(root="/sys/fs/cgroup", proc="/proc/self/cgroup"):
-    """Smallest memory.max / memory.high over this process's cgroup v2 chain, in kB; None = no limit found.
-    Raises ValueError when a limit file exists but cannot be parsed (never guessed)."""
-    try:
-        with open(proc, encoding="ascii") as fh:
-            rel = next((ln.strip()[3:] for ln in fh if ln.startswith("0::")), None)
-    except OSError:
-        return None
+    """Smallest memory.max / memory.high over this process's cgroup v2 chain, in kB; None = no limit found (no file sets
+    one, or no v2 "0::" line: cgroup v1 limits are NOT read, an honest gap). Raises OSError when the proc file, the cgroup
+    root or a limit file cannot be read, ValueError when one cannot be parsed (never guessed)."""
+    with open(proc, encoding="ascii") as fh:   # an OSError escapes: unreadable is unmeasurable, never "no limit"
+        rel = next((ln.strip()[3:] for ln in fh if ln.startswith("0::")), None)
     if not rel:
         return None
+    if not os.path.isdir(root):
+        raise FileNotFoundError(f"{root}: no cgroup root directory")
     lim, d = None, os.path.join(root, rel.lstrip("/"))
     while True:
         for f in ("memory.max", "memory.high"):
             fp = os.path.join(d, f)
-            if os.path.exists(fp):
+            try:
                 with open(fp, encoding="ascii") as fh:
                     v = fh.read().strip()
-                if v != "max":
-                    if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)
-                        raise ValueError(f"{fp}: {v!r}")
-                    lim = int(v) // 1024 if lim is None else min(lim, int(v) // 1024)
+            except FileNotFoundError:
+                continue   # this level sets no such limit; any other error (permission, I/O) escapes
+            if v != "max":
+                if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)
+                    raise ValueError(f"{fp}: {v!r}")
+                lim = int(v) // 1024 if lim is None else min(lim, int(v) // 1024)
         if os.path.normpath(d) == os.path.normpath(root) or os.path.dirname(d) == d:
             return lim   # reached the cgroup root (or the filesystem root: never loop)
         d = os.path.dirname(d)
@@ -735,8 +739,7 @@ def _cgroup_mem_limit_kb(root="/sys/fs/cgroup", proc="/proc/self/cgroup"):
 def default_mem_cap_mib(mem_total_kb=None):
     """Host-adaptive shellcheck memory cap (operator mandate 2026-12-09, §12.6, §12.11): min(DEFAULT_MEM_CAP_MIB,
     60% of the effective memory = min(MemTotal, the cgroup v2 limit over this process's chain)). A fixed 8192 MiB cap
-    protects nothing on a host with less RAM than that. An unmeasurable host gets the small FALLBACK_MEM_CAP_MIB
-    (conservative, §11.4.201(4)), never the upper clamp."""
+    protects nothing on a host with less RAM than that. An unmeasurable host RAISES MemoryUnmeasured (fail closed)."""
     if mem_total_kb is None:
         try:
             with open("/proc/meminfo", encoding="ascii") as fh:
@@ -744,8 +747,8 @@ def default_mem_cap_mib(mem_total_kb=None):
             cg = _cgroup_mem_limit_kb()
             if cg is not None:
                 mem_total_kb = min(mem_total_kb, cg)
-        except (OSError, ValueError, StopIteration, IndexError):
-            return FALLBACK_MEM_CAP_MIB
+        except (OSError, ValueError, StopIteration, IndexError) as exc:
+            raise MemoryUnmeasured(f"host memory unmeasurable: {type(exc).__name__}: {exc}") from exc
     return max(1, min(DEFAULT_MEM_CAP_MIB, int(mem_total_kb) * 60 // 100 // 1024))
 
 
@@ -1692,7 +1695,6 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
     scoped_files, scope_note = scope["files"], scope["note"]
     sc_timeout = opts.get("timeout") or DEFAULT_SC_TIMEOUT
     ex_timeout = opts.get("exception_timeout") or DEFAULT_EXCEPTION_TIMEOUT
-    mem_cap = opts.get("mem_cap_mib") or default_mem_cap_mib()
     max_lines = opts.get("max_lines") or DEFAULT_MAX_LINES
     max_bytes = DEFAULT_MAX_BYTES
     if not _have("shellcheck"):
@@ -1700,6 +1702,13 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         evidence.update(_scope_fragment(scoped_files, scope_note))
         ctx["head_sha_source"] = "unbound"
         return {"check": "shellcheck", "verdict": "PASS", "evidence": evidence}
+    try:
+        mem_cap = opts.get("mem_cap_mib") or default_mem_cap_mib()
+    except MemoryUnmeasured as exc:
+        evidence = {"refused": str(exc), "mode": "refused"}
+        evidence.update(_scope_fragment(scoped_files, scope_note))
+        ctx["head_sha_source"] = "unbound"
+        return {"check": "shellcheck", "verdict": "FAIL", "evidence": evidence}   # unmeasurable memory
     cap_problem = _probe_cap(mem_cap)
     version = _shellcheck_version(mem_cap) if cap_problem is None else "unknown (no memory cap)"
     ctx["shellcheck_version"] = version
@@ -2318,7 +2327,12 @@ def cmd_run(a):
                   file=sys.stderr)
             return 2
     # B1: the host-safety caps may be LOWERED per run, never raised
-    for name, ceiling in (("shellcheck_memory_cap_mib", default_mem_cap_mib()), ("shellcheck_max_lines", DEFAULT_MAX_LINES)):
+    try:
+        mem_ceiling = default_mem_cap_mib()
+    except MemoryUnmeasured as exc:
+        print(f"precheck_pack: refused: {exc}", file=sys.stderr)
+        return 2
+    for name, ceiling in (("shellcheck_memory_cap_mib", mem_ceiling), ("shellcheck_max_lines", DEFAULT_MAX_LINES)):
         v = getattr(a, name)
         if v is not None and not 0 < v <= ceiling:
             print(f'''precheck_pack: --{name.replace("_", "-")} must be in 1..{int(ceiling)} (a cap can be lowered, never raised)''', file=sys.stderr)
