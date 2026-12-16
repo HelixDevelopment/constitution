@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 11 |
+| Revision | 12 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-15 |
+| Last modified | 2026-12-16 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
 | Tool | `scripts/workable-items/id_allocator.py` |
 | Item | D-27 of the 2026-12-09 filing list; the tracker id is minted by this tool once it lands |
@@ -372,10 +372,57 @@ sqlite 3.46.1: `fts3(a, b, compress=hex, uncompress=unhex)` makes two more colum
 `compress` and `uncompress`). A column name that is not UTF-8 makes that table CANNOT READ; every
 other table is still read (revision 11, review r6 F5). The integrity check and the proof of a
 stored NULL are an INSERT and an UPDATE statement; both run only on the private snapshot and are
-rolled back. Revision 9 instead matched CREATE
+rolled back. The INSERT cannot run code defined in the database (sqlite allows no trigger on a
+virtual table); the UPDATE can, so since revision 12 it runs only behind the three guards
+described below, and a table it cannot prove is CANNOT READ. Revision 9 instead matched CREATE
 text with a regular expression; the reviewer of revision 9 showed spellings it missed (review r5
 F1), and every spelling of the content option and of the module name is now a generated rule
 (FTS4 and FTS5).
+
+Revision 12 (review r7 of revision 11, NO-GO; finding N1: the UPDATE of the stored-NULL proof fired
+a trigger the database defines, the trigger emptied a contentless table, and that table's id read
+as free) treats the whole CLASS: any state that the tool runs or trusts from inside the database it
+reads can make an id read as free. Every member of the class, and what closes it, is listed in
+[`docs/findings/id_allocator_convergence_round12.md`](../findings/id_allocator_convergence_round12.md).
+The reader now works as follows.
+
+- **The structure is checked first.** sqlite's b-tree check of the WHOLE file
+  (`PRAGMA integrity_check`) must run and must report no page error (a row that starts with
+  `*** in database `), or the copy is BLIND. A table whose root page is forged to point at another
+  table's b-tree, or at an empty b-tree whose own schema row is deleted, reads other rows or none,
+  and its own per-table check passes; only the whole-file check sees the page that is used twice or
+  never (measured on sqlite 3.46.1 and 3.53.1). The other rows of that check (per-table and
+  full-text messages) are not used here, because each table is judged by its own check below: a
+  contentless or broken external FTS4 table adds such a row and stays CANNOT READ, not BLIND.
+- **Each ordinary and shadow table must pass its own check** (`PRAGMA integrity_check("<table>")`)
+  before it is read, or it is CANNOT READ. That check compares the table with its indexes, so a
+  covering index forged to leave out a row (the query planner reads the index, not the table) is
+  seen. The name is always quoted: unquoted, a number such as `7` is the error limit of the
+  whole-file check, not a table.
+- **`items` must be one ordinary table** (a view, a virtual table, or either in another letter case
+  such as `Items`: BLIND) and must pass its own check (else BLIND).
+- **A catalogue kind the tool does not know** (`pragma_table_list` gives `table`, `shadow`, `view`
+  and `virtual`) is CANNOT READ.
+- **The proof's UPDATE runs behind three independent guards.** L1: right after the snapshot is
+  opened, triggers (`SQLITE_DBCONFIG_ENABLE_TRIGGER`, which also covers the INSTEAD OF triggers of a
+  view) and foreign-key actions (`PRAGMA foreign_keys = OFF`; measured on both builds: an
+  `ON UPDATE CASCADE` still runs with triggers off) are turned off, and both are read back at the
+  point of the write; if either cannot be turned off or read back, the proof does not run and the
+  table is CANNOT READ. L2: a trigger that `sqlite_schema` lists on `<name>_content` makes the table
+  CANNOT READ before the write (letter case is ignored in the table name and in the type, as sqlite
+  ignores it: a row whose type is written `TRIGGER` is loaded and runs, measured). L3: after the
+  write every row of the full-text table is read again, and the rows must be the rows read before
+  with only the NULLs of the proven column replaced by one value; any other change makes the table
+  CANNOT READ. A write that fails (a CHECK on the shadow table, a view with no trigger, a trigger
+  that raises) proves nothing: CANNOT READ.
+- **No user function, collation or extension is registered, and none is loaded.** So schema code
+  that names one does not run. A VIRTUAL generated column or a CHECK that names a function sqlite
+  lacks, and an index whose expression or WHERE names one or whose column names a collation sqlite
+  lacks, make the whole-file check raise, and the copy is BLIND (this over-blocks, see
+  [Limits](#limits)). A STORED generated column and a column that names an unknown collation are
+  read as stored (measured on both builds).
+- **Views are not read** (their rows are SQL the database defines), and attached or auxiliary
+  databases are never attached: only the snapshot's `main` schema is read.
 
 TEXT and BLOB values are read as bytes (`text_factory = bytes`) and matched on their bytes: a cell
 that is not UTF-8 never makes the run BLIND, and neither does CREATE text that is not UTF-8
@@ -471,7 +518,22 @@ or has another prefix is counted in `sources.database_rows_without_id`.
   limit, the resolved path, the super-journal record, the stored-NULL proof, the column name that
   is not UTF-8). The rules that need `contentless_unindexed=1` SKIP with the reason on sqlite older
   than 3.48 (the mutation runner uses the system Python, sqlite 3.46.1 on this host).
+  Revision 12 (the answer to review r7) adopts the reviewer mutants RR2, RR3, RR4, RR13, RR16, RR30,
+  RR46 and RR47 VERBATIM (each find/replace applied to revision 11 gives the reviewer's file byte for
+  byte) and kills each with a behaviour test; R12-* are the author's mutants of revision 12 (the
+  inert connection and its read-back, the trigger check on the shadow table, the row cross-check
+  after the proof, the per-table and whole-file integrity checks, `items` as one ordinary table,
+  the unknown catalogue kind). Since revision 12 a mutant counts as KILLED only when its named run
+  printed `Ran N` with N > 0 and at least one `FAIL:` or `ERROR:` line; any other non-zero exit is
+  NO-RUN, and a NO-RUN fails the whole run (review r7 N7: before, any non-zero exit counted as a
+  kill, so a run that found no test or crashed on start counted too). A named test that selects no
+  test is BLIND before any mutant runs.
   `--full` runs the WHOLE suite against every mutant instead of its named tests.
+- `scripts/workable-items/tests/test_id_allocator_mutation_selftest.sh`: checks the kill rule of the
+  mutation runner itself on a throwaway tool and test file, five cases: a killed mutant (KILLED), a
+  survivor (SURVIVED), a test name that selects no test (BLIND), a run that prints `Ran N` and
+  fails with no `FAIL:` or `ERROR:` line (NO-RUN), and a mutant that stops the test file before any
+  test runs (NO-RUN). Each of the runner's own mutants RN1 to RN4 makes it fail.
 - `scripts/workable-items/tests/id_allocator_rz_verbatim.py`: applies the review-round-5 reviewer
   mutants VERBATIM to revision 5 (`git show 25a3ad53`) and runs the revision-6 tests against each;
   a mutant counts as killed only when the test passes on unmutated revision 5 and fails on the
@@ -555,7 +617,12 @@ Shapes still NOT read (an id that lives only there can be issued again):
   integrity check compares tokens, not text, so it passes, and the id is not in the text the
   table reads back (review r6 F6; pinned by
   `test_r11_f6_token_equivalent_stale_content_is_a_documented_limit`). This is a limit of
-  full-text indexes, not of the reader: the index holds tokens, not the text.
+  full-text indexes, not of the reader: the index holds tokens, not the text;
+- an id that exists only as the OUTPUT of a view's SQL and is stored in no table (a view
+  `SELECT 'see CON-' || n FROM t` over a table that holds only the number): views are not read,
+  because their rows are SQL the database defines, and the stored number alone is not an id
+  (revision 12; measured on sqlite 3.46.1 and 3.53.1: such an id is not reported and the file's raw
+  bytes do not hold it). An id stored in the table under the view is read from that table.
 
 Decisions that over-block (they stop allocation where no id can hide): an external content table
 with a NULL cell is CANNOT READ (above); a super-journal record that sqlite would ignore because its
@@ -563,7 +630,34 @@ name is longer than the VFS allows is still BLIND, and so is a record whose name
 (sqlite reads that name as empty and rolls the journal back as if it named no super-journal;
 measured on sqlite 3.46.1 and 3.53.1) and a record that matches only one of the two checksum
 sums (signed or unsigned `char`), because the tool does not know which sqlite plays the journal
-back.
+back. Revision 12 adds these:
+
+- schema code that names a function or a collation sqlite lacks (a CHECK or a VIRTUAL generated
+  column naming a function, an index whose expression or WHERE names one, an index whose column
+  names a collation) makes the whole-file b-tree check raise, so the whole copy is BLIND although
+  its rows can be read: a forged root page could sit beside such code, and the check that would see
+  it cannot run;
+- a trigger on `<name>_content` makes that full-text table CANNOT READ even when the trigger is
+  harmless (L2 does not judge what a trigger does);
+- a Python whose `sqlite3` cannot turn triggers off and read that back (`setconfig` and
+  `getconfig` exist from Python 3.12) runs no proof, so every full-text table that returns a NULL
+  is CANNOT READ there;
+- sqlite's DEFENSIVE mode is not used: it forbids the proof's write to a shadow table (measured on
+  both builds: "table x_content may not be modified", also for an ordinary table that only carries
+  a shadow name), so with it every full-text table that returns a NULL would be CANNOT READ.
+
+Not new in revision 12, and now tested on every copy source: a read that raises after both
+integrity checks pass makes the whole copy BLIND, although the row that holds an id may be
+readable. Schema code that fails only at run time does this: a VIRTUAL generated column whose
+expression is `abs()` of the smallest integer (`integer overflow`) or `json_extract()` of text
+that is not JSON (`malformed JSON`) passes the whole-file and the per-table check and raises on
+`SELECT` (measured on sqlite 3.46.1 and 3.53.1).
+
+What the guards of the proof do not prove (revision 12): L3 compares the rows read before and after
+the write as multisets (no rowid matches them, see above), so a change that moves values between
+rows and keeps both multisets would pass L3 alone. Such a change needs code that runs during the
+write, which L1 (triggers and foreign-key actions off, read back) and L2 (no trigger on the shadow
+table) each stop on their own; L3 is the third, independent layer, not the only one.
 
 Not ids (by the id grammar `<PREFIX>-<ASCII digits>`, the engine's): fullwidth or other Unicode
 digits, and a lowercase prefix (`con-7`).
@@ -617,6 +711,8 @@ The review convergence records are
 [`docs/findings/id_allocator_convergence_round9.md`](../findings/id_allocator_convergence_round9.md)
 (revision 9, the answer to the review of revision 8),
 [`docs/findings/id_allocator_convergence_round10.md`](../findings/id_allocator_convergence_round10.md)
-(revision 10, the structural replacement after review r5 of revision 9) and
+(revision 10, the structural replacement after review r5 of revision 9),
 [`docs/findings/id_allocator_convergence_round11.md`](../findings/id_allocator_convergence_round11.md)
-(revision 11, the answer to review r6 of revision 10).
+(revision 11, the answer to review r6 of revision 10) and
+[`docs/findings/id_allocator_convergence_round12.md`](../findings/id_allocator_convergence_round12.md)
+(revision 12, the structural round after review r7 of revision 11).

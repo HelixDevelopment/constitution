@@ -13,15 +13,22 @@
 # RD1-RD4/RD6-RD9 (review of revision 8, verbatim), R9-* (revision 9), RE1-RE8 (review of
 # revision 9; RE1-RE3/RE7 ported), R10-* / R10-decoder-* / *-PORTED (revision 10, the
 # structural replacement of the database read), RW1/RW9 (review of revision 10, verbatim; RW2
-# equivalent, not run) and R11-* / *-PORTED11 (revision 11). A test name may be a
+# equivalent, not run) and R11-* / *-PORTED11 (revision 11), RR2/RR3/RR4/RR13/RR16/RR30/RR46/
+# RR47 (review of revision 11, verbatim) and R12-* (revision 12). A test name may be a
 # substring (unittest -k): it selects every generated cell whose name contains it.
 # For each mutant: copy the tool into a mktemp sandbox, apply ONE textual mutation (the find text
 # must occur exactly once), run the named tests against the mutant (ID_ALLOCATOR=...), and require
-# at least one FAIL. The unmutated tool must pass the same tests first.
+# a FAIL. The unmutated tool must pass the same tests first.
+# A mutant counts as KILLED only when its run printed 'Ran N tests' with N > 0 AND at least one
+# 'FAIL:' or 'ERROR:' line (revision 12, review r7 N7: Python 3.12+ unittest exits 5 when no test
+# ran, which a bare non-zero exit counted as a kill). Anything else that is not a pass is NO-RUN,
+# and any NO-RUN fails the run. Before any run, every test name must select at least one test
+# (a stale name is BLIND, exit 2).
 # --full: run the WHOLE suite against every mutant instead of its named tests (slower; the mode
 # the independent reviewer uses). Usage: test_id_allocator_mutation.sh [--full]
-# Exit 0: baseline green and every mutant killed. Exit 1: a mutant survived or the baseline failed.
-# Exit 2: the sandbox or a mutation could not be applied.
+# Exit 0: baseline green and every mutant killed. Exit 1: a mutant survived or did not run, or the
+# baseline failed. Exit 2: the sandbox or a mutation could not be applied, or a test name selects
+# no test.
 # HOME is never changed. Cleanup uses safe_rm_rf first. safe_rm_rf fails closed when HOME is
 # unset (scripts/lib/safe_rm.sh: "HOME is unset or empty (failing closed)"), which is the normal
 # state under `bwrap --clearenv` (the reviewer's sandbox); this script must not set HOME to
@@ -72,15 +79,39 @@ run_tests() { # $1 tool, rest: test names (ignored with --full: the whole suite 
   ID_ALLOCATOR="$t" python3 "$tests" "${ks[@]}" >"$sandbox/last.log" 2>&1
 }
 
+ran_count() { # the N of the last run's 'Ran N tests in' line, 0 when there is none
+  local n
+  n="$(sed -nE 's/^Ran ([0-9]+) tests? in .*/\1/p' "$sandbox/last.log" | tail -1)"
+  echo "${n:-0}"
+}
+
 # apply every mutant into $sandbox/<name>.py; list.tsv = name<TAB>tests(comma)
 if ! python3 "$here/id_allocator_mutants.py" "$tool" "$sandbox" >"$sandbox/list.tsv"; then
   echo "BLIND: mutants could not be applied"; exit 2
 fi
 
 all_tests="$(cut -f2 "$sandbox/list.tsv" | tr ',' '\n' | sort -u)"
+# every test name must select at least one test (unittest -k: '*name*' on the full test name)
+if ! (cd "$here" && python3 - "$sandbox/list.tsv" <<'PYEOF'
+import sys, unittest
+import test_id_allocator as t
+names = sorted({n for line in open(sys.argv[1]) for n in line.rstrip("\n").split("\t")[1].split(",") if n})
+loader = unittest.TestLoader()
+bad = []
+for n in names:
+    loader.testNamePatterns = [f"*{n}*"]
+    if loader.loadTestsFromModule(t).countTestCases() == 0:
+        bad.append(n)
+if bad or not names:
+    sys.exit("BLIND: test names that select no test: " + (", ".join(bad) or "(no names)"))
+print(f"test names: {len(names)}, each selects at least one test")
+PYEOF
+); then
+  exit 2
+fi
 # shellcheck disable=SC2086
-if ! run_tests "$tool" $all_tests; then
-  echo "FAIL baseline: unmutated tool fails the selected tests"; cat "$sandbox/last.log"; exit 1
+if ! run_tests "$tool" $all_tests || [ "$(ran_count)" -eq 0 ]; then
+  echo "FAIL baseline: unmutated tool fails the selected tests (or none ran)"; cat "$sandbox/last.log"; exit 1
 fi
 if [ "$full" -eq 1 ]; then
   echo "baseline: full suite green ($(grep -E '^Ran ' "$sandbox/last.log"))"
@@ -88,15 +119,22 @@ else
   echo "baseline: green on $(echo "$all_tests" | wc -l) tests"
 fi
 
-killed=0 survived=0
+killed=0 survived=0 norun=0
 while IFS=$'\t' read -r name tlist; do
   # shellcheck disable=SC2046
-  if run_tests "$sandbox/$name.py" $(echo "$tlist" | tr ',' ' '); then
+  run_tests "$sandbox/$name.py" $(echo "$tlist" | tr ',' ' ')
+  rc=$?
+  ran="$(ran_count)"
+  if [ "$ran" -eq 0 ]; then
+    echo "NO-RUN   $name (exit $rc, no 'Ran N tests' with N > 0)"; norun=$((norun + 1))
+  elif [ "$rc" -eq 0 ]; then
     echo "SURVIVED $name"; survived=$((survived + 1))
-  else
+  elif grep -qE '^(FAIL|ERROR):' "$sandbox/last.log"; then
     echo "KILLED   $name by: $(grep -E '^(FAIL|ERROR):' "$sandbox/last.log" | sed 's/ (__main__.*//' | sort -u | tr '\n' ' ')"
     killed=$((killed + 1))
+  else
+    echo "NO-RUN   $name (exit $rc, Ran $ran, no FAIL or ERROR line)"; norun=$((norun + 1))
   fi
 done <"$sandbox/list.tsv"
-echo "mutants: killed=$killed survived=$survived"
-[ "$survived" -eq 0 ] && [ "$killed" -gt 0 ]
+echo "mutants: killed=$killed survived=$survived no-run=$norun"
+[ "$survived" -eq 0 ] && [ "$norun" -eq 0 ] && [ "$killed" -gt 0 ]

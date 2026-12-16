@@ -118,7 +118,8 @@ MUTANTS = [
     ("M4-unreadable-db-silent",
      'raise Blind(f"database copy {label} cannot be read: {e}") from e',
      "return",
-     ["test_unreadable_db_copy_is_blind"]),
+     ["test_unreadable_db_copy_is_blind", "runtime_error_in_generated_column",
+      "test_r12_runtime_error_after_checks_is_blind_with_its_text"]),
     ("M5-audit-blind",
      "if len(groups) > 1:",
      "if len(groups) > 2:",
@@ -1172,14 +1173,132 @@ _R11 = [
      ["column_name_bytes"]),
 ]
 
-_SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11}
+# RR*: the independent reviewer's mutants of review r7 (the review of revision 11; mutated files in
+# /mnt/DATA7TB/claude-tmp/rv2-ida-out/mutants.A4xfD6p3), find/replace VERBATIM: each applied to
+# revision 11 (4e233d51) gives the reviewer's file byte for byte (checked, revision-12 evidence).
+_REVIEW_R7 = [
+    ("RR2-super-length-boundary", _SUPER_LENGTH, "    if n == 0 or n >= len(journal) - 16:\n",
+     ["test_r12_super_journal_length_boundary"]),
+    ("RR3-signed-byte-0x80", "    signed = unsigned - 256 * sum(1 for c in name if c >= 128)\n",
+     "    signed = unsigned - 256 * sum(1 for c in name if c > 128)\n",
+     ["test_r12_super_journal_signed_byte_0x80"]),
+    ("RR4-signed-sum-unmasked", _SUPER_SUM, "    if (ck - signed) and (ck - unsigned) & 0xFFFFFFFF:\n",
+     ["test_r12_super_journal_negative_signed_sum"]),
+    ("RR13-shadow-type-not-read", _ORDINARY, '    ordinary = [n for n, t in catalogue if t == b"table"]\n',
+     ["external_fts5_decoy_content_table"]),
+    ("RR16-vanished-copy-not-blind",
+     '            raise Blind(f"database copy {label} disappeared while it was read")\n', "            return\n",
+     ["test_r12_vanished_copy_is_blind_with_its_text"]),
+    ("RR30-missing-target-proves",
+     "        if target not in {r[1] for r in con.execute(f\"PRAGMA main.table_xinfo({shadow})\")}:\n"
+     "            return reason\n",
+     "        if target not in {r[1] for r in con.execute(f\"PRAGMA main.table_xinfo({shadow})\")}:\n"
+     "            return None\n",
+     ["_contentless_fts5"]),
+    ("RR46-proof-error-proves",
+     "    except sqlite3.Error:   # names are UTF-8 here: the scan of the same columns decoded them\n"
+     "        return reason\n",
+     "    except sqlite3.Error:   # names are UTF-8 here: the scan of the same columns decoded them\n"
+     "        return None\n",
+     ["contentless_fts5_decoy_view_proof_fails", "contentless_fts5_decoy_check_proof_fails"]),
+    ("RR47-tables-read-after-proof-order", "    for name in ordinary + virtual:\n",
+     "    for name in virtual + ordinary:\n", ["test_r8_db08", "_fts5_shadow"]),
+]
+
+# R12-*: the author's mutants for revision 12 (the stored-NULL proof runs only on an inert
+# connection (L1), never with a trigger on the shadow table (L2), and its rows must be unchanged
+# (L3); per-table integrity check; the whole-file b-tree check; items one ordinary table; unknown
+# catalogue kind). Considered
+# and NOT run, EQUIVALENT: '> 1' for '!= 1' in _rows_changed (with no NULL after and as many rows,
+# the values of column k after, less the non-NULL values before, always count at least one, so the
+# number of distinct values is never 0); 'is False' for 'not' or '== False' in _is_inert (getconfig
+# returns a bool).
+_IS_INERT = ('        return (con.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER) is False\n'
+             '                and con.execute("PRAGMA foreign_keys").fetchone()[0] == 0)\n')
+_KNOWN_KINDS = '        if kind not in (b"table", b"shadow", b"virtual", b"view"):\n'
+_ONE_VALUE = "    return len([v for v, c in added.items() if c]) != 1\n"
+_R12 = [
+    ("R12-inert-call-dropped", "                _make_inert(con)\n", "                pass\n",
+     ["test_r12_proof_refused_when_connection_not_inert", "test_r12_trigger_decoy_never_issues_a_used_id"]),
+    ("R12-triggers-left-on", "        con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, False)\n",
+     "        pass\n", ["test_r12_inert_connection"]),
+    ("R12-foreign-keys-left-on", '        con.execute("PRAGMA foreign_keys = OFF")\n', "        pass\n",
+     ["test_r12_inert_connection"]),
+    ("R12-inert-ignores-foreign-keys", _IS_INERT,
+     "        return con.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER) is False\n",
+     ["test_r12_inert_connection", "test_r12_proof_refused_when_connection_not_inert"]),
+    ("R12-inert-ignores-triggers", _IS_INERT, '        return con.execute("PRAGMA foreign_keys").fetchone()[0] == 0\n',
+     ["test_r12_inert_connection"]),
+    ("R12-inert-check-skipped", "        if not _is_inert(con):\n", "        if False:\n",
+     ["test_r12_proof_refused_when_connection_not_inert"]),
+    ("R12-shadow-trigger-check-skipped", "        if _shadow_triggers(con, name):\n", "        if False:\n",
+     ["test_r12_raise_trigger_reason", "_null_raise_trigger", "_trigger_decoy_"]),
+    ("R12-shadow-trigger-name-case", "        if not isinstance(t, bytes) or t.lower() == shadow:\n",
+     "        if not isinstance(t, bytes) or t == shadow:\n", ["test_r12_l2_trigger_on_shadow_table"]),
+    ("R12-shadow-trigger-str-not-encoded",
+     '        if isinstance(t, str):\n            t = t.encode("utf-8", "surrogateescape")\n', "",
+     ["test_r12_l2_table_names_of_any_type"]),
+    ("R12-shadow-trigger-odd-name-skipped", "        if not isinstance(t, bytes) or t.lower() == shadow:\n",
+     "        if isinstance(t, bytes) and t.lower() == shadow:\n", ["test_r12_l2_table_names_of_any_type"]),
+    ("R12-trigger-type-case", "WHERE type = 'trigger' COLLATE NOCASE\"):\n", "WHERE type = 'trigger'\"):\n",
+     ["test_r12_l2_trigger_on_shadow_table"]),
+    ("R12-rows-changed-ignored", "    if not still and _rows_changed(rows, k, again):\n", "    if False:\n",
+     ["test_r12_l3_rows_changed_by_the_proof"]),
+    ("R12-rows-other-cells-unchecked", "    if rest(after) != rest(before):\n", "    if False:\n",
+     ["test_r12_l3_rows_changed_by_the_proof"]),
+    ("R12-rows-earlier-values-kept", "    added.subtract(r[k] for r in before if r[k] is not None)\n", "",
+     ["test_r12_l3_keeps_a_proven_null"]),
+    ("R12-rows-one-value-unchecked", _ONE_VALUE, "    return False\n", ["test_r12_l3_rows_changed_by_the_proof"]),
+    ("R12-rows-not-read-again",
+     "        again = con.execute(f\"SELECT {', '.join(_qname(c) for c in cols)} FROM main.{_qname(name)}\").fetchall()\n",
+     "        again = rows\n", ["test_r12_l3_rows_changed_by_the_proof"]),
+    ("R12-table-integrity-ignored", "            bad = _integrity(con, q)\n", "            bad = None\n",
+     ["forged_covering_index_rowid", "forged_covering_index_without_rowid"]),
+    ("R12-integrity-report-ignored", '    if res == [(b"ok",)] or res == [("ok",)]:\n', "    if True:\n",
+     ["forged_covering_index"]),
+    ("R12-integrity-error-passes", "    except sqlite3.Error as e:\n        return show(str(e))\n",
+     "    except sqlite3.Error as e:\n        return None\n", ["test_r12_integrity_error_is_cannot_read"]),
+    ("R12-items-kind-unchecked",
+     '                if kinds and kinds != [b"table"]:   # revision 12: a view, a virtual table\n',
+     "                if False:\n", ["items_is_a_view", "items_is_fts5"]),
+    ("R12-items-name-case", "\"AND name = 'items' COLLATE NOCASE\")]\n", "\"AND name = 'items'\")]\n",
+     ["items_is_a_view_other_case"]),
+    ("R12-items-integrity-unchecked", "                bad = _integrity(con, '\"items\"')\n",
+     "                bad = None\n", ["forged_covering_index_items"]),
+    ("R12-unknown-kind-skipped", _KNOWN_KINDS, "        if False:\n",
+     ["test_r12_unknown_catalogue_kind_is_cannot_read"]),
+    ("R12-view-kind-unknown", _KNOWN_KINDS, '        if kind not in (b"table", b"shadow", b"virtual"):\n',
+     ["_external_view"]),
+    ("R12-shadow-kind-unknown", _KNOWN_KINDS, '        if kind not in (b"table", b"virtual", b"view"):\n',
+     ["test_r12_l3_keeps_a_proven_null"]),
+    # the whole-file b-tree check (_structure, read_db)
+    ("R12-structure-check-skipped", "                broken = _structure(con)\n", "                broken = None\n",
+     ["forged_table_root", "forged_covering_index_shared_page", "user_function_in_check"]),
+    ("R12-structure-blind-dropped", "                if broken is not None:\n", "                if False:\n",
+     ["forged_table_root", "unknown_collation_in_index"]),
+    ("R12-structure-prefix-wrong", '_BTREE_ROW = b"*** in database "\n', '_BTREE_ROW = b"in database "\n',
+     ["forged_table_root", "test_r12_btree_check"]),
+    ("R12-structure-any-row-blind", "        if text.startswith(_BTREE_ROW):\n", '        if text != b"ok":\n',
+     ["contentless_fts4", "fts4_external", "test_r12_btree_check"]),
+    ("R12-structure-error-passes", '        return f"cannot run ({show(str(e))})"\n', "        return None\n",
+     ["user_function_in_check", "unknown_collation_in_index", "user_function_in_generated_column",
+      "user_function_in_index_expression", "user_function_in_partial_index", "test_r12_btree_check"]),
+    ("R12-structure-str-rows-ignored",
+     '        text = v if isinstance(v, bytes) else str(v).encode("utf-8", "surrogateescape")\n',
+     '        text = v if isinstance(v, bytes) else b""\n', ["test_r12_btree_check"]),
+    ("R12-structure-first-row-only", "    for row in res:\n        v = row[0] if row else b\"\"\n",
+     "    for row in res[:1]:\n        v = row[0] if row else b\"\"\n", ["test_r12_btree_check"]),
+]
+
+_SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11
+         + _REVIEW_R7 + _R12}
 # a generated decoder mutant that is the same text change as a named one above (R9-items-decoded-
 # with-replace, RE4, RD7-PORTED, RE8-PORTED) is not run twice
 _DECODER = [m for m in _DECODER if (m[1], m[2]) not in _SEEN]
 
 MUTANTS = ([m for m in ([m for m in MUTANTS if m[0] not in _RETIRED_R10] + _PORTED_R10 + _REVIEW_R5 + _R10)
             if m[0] not in _RETIRED_R11]
-           + _PORTED_R11 + _REVIEW_R6 + _R11 + _DECODER)
+           + _PORTED_R11 + _REVIEW_R6 + _R11 + _REVIEW_R7 + _R12 + _DECODER)
 
 
 def apply_all(tool: str, sandbox: str) -> None:

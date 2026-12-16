@@ -30,14 +30,23 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
     is read from a private SNAPSHOT of its file, -wal and -journal (a committed copy: the three
     blobs at the tip), never from the original (see READ SIDE EFFECTS). The tables come from
     sqlite's catalogue (PRAGMA table_list), never from CREATE text: every ordinary and shadow
-    table, sqlite_schema included, is read (TEXT and BLOB values as bytes); a virtual table is
-    read through the table itself, and only when its text is PROVEN readable (a full-text table
-    whose integrity check passes and whose every NULL is proven stored in its shadow table; a
-    table's name proves nothing), otherwise it is CANNOT READ: contentless or broken full-text
-    tables, rtree, fts5vocab, a module this sqlite lacks, and an external-content table with a
-    real NULL cell (fail closed). items.atm_id is matched on its bytes; title and created_at are
-    decoded with surrogateescape (lossless). A table whose NAME, or one of whose column names, is
-    not UTF-8 is CANNOT READ; CREATE text that is not UTF-8 is read like any other bytes.
+    table, sqlite_schema included, is read (TEXT and BLOB values as bytes) once sqlite's
+    integrity check of THAT table passes (revision 12: a forged covering index can hide a row
+    from a query; a table that fails it is CANNOT READ); a virtual table is read through the
+    table itself, and only when its text is PROVEN readable (a full-text table whose integrity
+    check passes and whose every NULL is proven stored in its shadow table; a table's name
+    proves nothing), otherwise it is CANNOT READ: contentless or broken full-text tables, rtree,
+    fts5vocab, a module this sqlite lacks, an external-content table with a real NULL cell, and
+    a table whose stored NULL cannot be proven without running code defined in the database
+    (fail closed; see READ SIDE EFFECTS). A catalogue kind this tool does not know is CANNOT
+    READ. Before any table is read, sqlite's b-tree check of the WHOLE file must find no page
+    error and must run (revision 12: a table whose root page is pointed at another b-tree, or at
+    an empty one, reads other rows or none and passes its own check; else the copy is BLIND).
+    items must be ONE ordinary table (a view or a virtual table named items is BLIND) and
+    pass its integrity check (else BLIND). items.atm_id is matched on its bytes; title and
+    created_at are decoded with surrogateescape (lossless). A table whose NAME, or one of whose
+    column names, is not UTF-8 is CANNOT READ; CREATE text that is not UTF-8 is read like any
+    other bytes.
   - commit objects (message AND headers, read raw through git cat-file --batch, so no byte of a
     message ends a record early) of every commit reachable from a tip.
   - EVERY blob of every tip tree and every tip that names a blob, whatever its bytes (each
@@ -98,8 +107,14 @@ READ SIDE EFFECTS  No database copy is ever opened by sqlite where it lies (revi
   -shm: measured 2026-12-15, sqlite 3.46.1), no file is created. -shm is never copied (it is
   rebuilt from -wal). A -journal that names a super-journal is BLIND: playing it back would
   depend on, and could delete, a file outside the snapshot (revision 11; measured on revision 10:
-  it was deleted). Every git call runs with GIT_NO_LAZY_FETCH=1: in a partial clone a missing
-  object is BLIND, never fetched. Titles are compared with ASCII whitespace folded only.
+  it was deleted). The snapshot is opened with triggers (also INSTEAD OF triggers of views) and
+  foreign-key actions turned off (revision 12; an ON UPDATE CASCADE runs with triggers off,
+  measured on sqlite 3.46.1 and 3.53.1), and both are read back where the only write that can
+  run them happens (the stored-NULL proof, an UPDATE, rolled back): not inert, or a trigger on
+  the shadow table it writes, or any row of the table read back changed by that write, and
+  the table is CANNOT READ. No user function, collation or extension is registered, and none is
+  loaded. Every git call runs with GIT_NO_LAZY_FETCH=1: in a partial clone a missing object is
+  BLIND, never fetched. Titles are compared with ASCII whitespace folded only.
 
 RESERVATION
   `reserve` writes a small JSON note as a git blob and creates
@@ -124,6 +139,8 @@ EXIT  0 ok (next/reserve printed an id; check: the id is free; audit: no collisi
         ref exists; audit: collisions)
       2 cannot determine (not a git repository, a git command failed, a missing object in a
         partial clone, a database copy that cannot be read or has no items.atm_id column, a
+        database copy whose whole-file b-tree check fails or cannot run, items that is not one
+        ordinary table or fails its integrity check, a
         database path that is a dangling symbolic link or cannot be examined or resolved (a link
         to a file is read at its target, as sqlite reads it), a part of a copy (file, -wal,
         -journal) that is not a regular file or is larger than MemAvailable // 16, a -journal
@@ -164,6 +181,7 @@ import tempfile
 import threading
 import zipfile
 import zlib
+from collections import Counter
 from dataclasses import dataclass, field
 
 EXIT_OK, EXIT_REFUSED, EXIT_BLIND, EXIT_USAGE = 0, 1, 2, 64
@@ -434,7 +452,70 @@ def _ids_in_rows(rows, rx, table: str) -> list[tuple[bytes, str]]:
     return found
 
 
-def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5: bool) -> str | None:
+def _make_inert(con: sqlite3.Connection) -> None:
+    """Turn off what runs code defined in the database when the snapshot is written (revision 12;
+    the stored-NULL proof of _stored_nulls is the one write that can): triggers
+    (SQLITE_DBCONFIG_ENABLE_TRIGGER, which also covers the INSTEAD OF triggers of a view) and
+    foreign-key actions (measured, sqlite 3.46.1 and 3.53.1: an ON UPDATE CASCADE still runs with
+    triggers off when foreign_keys is on). A Python without setconfig, or a build that refuses,
+    cannot: nothing is raised here, _is_inert then reads False and no proof runs (fail closed)."""
+    try:
+        con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, False)
+    except (AttributeError, sqlite3.Error):
+        pass
+    try:
+        con.execute("PRAGMA foreign_keys = OFF")
+    except sqlite3.Error:
+        pass
+
+
+def _is_inert(con: sqlite3.Connection) -> bool:
+    """True only when both are READ BACK off on this connection at the point of use: triggers
+    (getconfig) and foreign keys (PRAGMA foreign_keys). Anything that cannot be read is False."""
+    try:
+        return (con.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER) is False
+                and con.execute("PRAGMA foreign_keys").fetchone()[0] == 0)
+    except (AttributeError, TypeError, sqlite3.Error):
+        return False
+
+
+def _shadow_triggers(con: sqlite3.Connection, name: bytes) -> list:
+    """The triggers sqlite_schema lists on <name>_content (letter case ignored as sqlite ignores
+    it, ASCII only; also in the type: a row written 'TRIGGER' is loaded and runs, measured). A row
+    whose table name disagrees with its SQL makes sqlite refuse the whole schema (measured, both
+    builds: 'malformed database schema', the copy is BLIND). This layer is one of three (_is_inert
+    before it, _rows_changed after the write), never the only one. A table name sqlite returns as
+    str (a connection whose text_factory is not bytes) is compared as its UTF-8 bytes, never
+    skipped; a name that is neither is listed (fail closed)."""
+    shadow = (name + b"_content").lower()
+    found = []
+    for n, t in con.execute("SELECT name, tbl_name FROM main.sqlite_schema WHERE type = 'trigger' COLLATE NOCASE"):
+        if isinstance(t, str):
+            t = t.encode("utf-8", "surrogateescape")
+        if not isinstance(t, bytes) or t.lower() == shadow:
+            found.append(n)
+    return found
+
+
+def _rows_changed(before: list, k: int, after: list) -> bool:
+    """False only when `after` is `before` with every NULL of column k replaced by ONE value (the
+    proof's '00' read back through the table: an FTS4 uncompress function may change it, e.g.
+    unhex) and nothing else changed. Compared as multisets (no rowid matches the rows: an FTS5
+    table NAMED rowid returns one value for 'rowid', measured): the rows without column k must be
+    the same rows (so also as many), and the values of column k after, less its non-NULL values
+    before, must be exactly one value (a value lost, changed or added gives a second count). A
+    NULL after is decided by the caller first (the proof's own check)."""
+    def rest(rows):
+        return Counter(tuple(r[:k]) + tuple(r[k + 1:]) for r in rows)
+    if rest(after) != rest(before):
+        return True
+    added = Counter(r[k] for r in after)
+    added.subtract(r[k] for r in before if r[k] is not None)
+    return len([v for v, c in added.items() if c]) != 1
+
+
+def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5: bool,
+                  cols: list, rows: list) -> str | None:
     """None when every NULL that column k (`col`) of the full-text table `name` returns is PROVEN
     to be a NULL stored in its shadow table <name>_content, else the CANNOT READ reason (revision
     11, review r6 F1). Proven, never assumed from a table's name or type (sqlite lists ANY table
@@ -445,7 +526,13 @@ def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5
     the index), an external content table and a table beside an ordinary table that only carries
     the shadow name keep returning NULL: CANNOT READ. No rowid is used to match the rows (an FTS5
     table NAMED rowid returns its hidden table-name column for 'rowid', measured: the same value
-    for every row). Rolled back."""
+    for every row). Rolled back.
+    Revision 12 (review r7 N1: a decoy <name>_content whose trigger emptied the table during the
+    write made its NULLs read as proven, and an id the table holds read as free): the write runs
+    only on an INERT connection (L1, _is_inert: triggers and foreign-key actions read back off),
+    never when sqlite_schema lists a trigger on the shadow table (L2), and every row of the table
+    read again after it must be the rows read before with only the NULLs of column k replaced
+    (L3, _rows_changed: the independent count cross-check). A write that fails proves nothing."""
     reason = ("a full-text table that returns NULL text for an indexed row and does not read it from "
               "a shadow table (contentless, or external content): its text is not stored")
     shadow = _qname(name + b"_content")
@@ -453,14 +540,72 @@ def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5
     try:
         if target not in {r[1] for r in con.execute(f"PRAGMA main.table_xinfo({shadow})")}:
             return reason
+        if not _is_inert(con):
+            return ("a full-text table whose NULL text cannot be proven stored on this connection: "
+                    "triggers and foreign-key actions cannot be turned off, so the proof would run "
+                    "code defined in the database")
+        if _shadow_triggers(con, name):
+            return ("a full-text table whose shadow table carries a trigger (code defined in the "
+                    "database): its NULL text is not proven stored")
         t = _qname(target)
         con.execute(f"UPDATE main.{shadow} SET {t} = '00' WHERE {t} IS NULL")
         still = any(r[0] is None for r in con.execute(f"SELECT {_qname(col)} FROM main.{_qname(name)}"))
+        again = con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM main.{_qname(name)}").fetchall()
     except sqlite3.Error:   # names are UTF-8 here: the scan of the same columns decoded them
         return reason
     finally:
         con.rollback()
+    if not still and _rows_changed(rows, k, again):
+        return ("a full-text table whose rows changed while its NULL text was proven stored: the "
+                "proof is not trusted")
     return reason if still else None
+
+
+def _integrity(con: sqlite3.Connection, q: str) -> str | None:
+    """None when sqlite's integrity check of ONE table (`q`, a quoted name) passes, else its first
+    message (revision 12). It compares the table with each of its indexes, so a forged covering
+    index that hides a row from a query is seen (measured, both builds). The name is always
+    quoted: PRAGMA integrity_check(7) checks the WHOLE file with at most 7 errors, ("7") the table
+    named 7 (measured). It does not see a table's root page pointed at another b-tree; the
+    whole-file check (_structure) does, and read_db runs it first (the copy is then BLIND)."""
+    try:
+        res = con.execute(f"PRAGMA main.integrity_check({q})").fetchall()
+    except sqlite3.Error as e:
+        return show(str(e))
+    if res == [(b"ok",)] or res == [("ok",)]:
+        return None
+    first = res[0][0] if res and res[0] else "no result"
+    return show(first.decode("utf-8", "surrogateescape") if isinstance(first, bytes) else str(first))
+
+
+_BTREE_ROW = b"*** in database "
+
+
+def _structure(con: sqlite3.Connection) -> str | None:
+    """None when sqlite's WHOLE-FILE check finds no b-tree (page) error, else 'fails (<its b-tree
+    row>)' or, when the check cannot run, 'cannot run (<error>)' (revision 12). The per-table check
+    (_integrity) cannot see a table whose root page was pointed at another table's b-tree, or at an
+    empty page with its own page left unused: the table then reads other rows or none while the
+    file still holds its own (measured, sqlite 3.46.1 and 3.53.1: per-table 'ok', whole-file
+    '*** in database main ***' then '2nd reference to page N' or 'Page N: never used'). Only the
+    b-tree row (the one that starts with '*** in database ') is taken here: the other rows of the
+    whole-file check are the per-table and full-text checks, which the reader judges table by
+    table (measured: a contentless FTS4 table adds 'unable to validate the inverted index ...'
+    without that prefix and must stay CANNOT READ, not make the copy BLIND). A check that cannot
+    run is not a pass (measured, both builds: schema code that names a function or a collation
+    sqlite lacks, in a CHECK, a VIRTUAL generated column or an index, makes it raise, and PRAGMA
+    quick_check raises for three of those five shapes too): the forge it looks for could sit beside
+    such code, so the copy is BLIND (over-blocks: guide, 'Limits')."""
+    try:
+        res = con.execute("PRAGMA main.integrity_check").fetchall()
+    except sqlite3.Error as e:
+        return f"cannot run ({show(str(e))})"
+    for row in res:
+        v = row[0] if row else b""
+        text = v if isinstance(v, bytes) else str(v).encode("utf-8", "surrogateescape")
+        if text.startswith(_BTREE_ROW):
+            return f"fails ({show(text.decode('utf-8', 'surrogateescape').replace(chr(10), ' '))})"
+    return None
 
 
 def virtual_table_rows(con: sqlite3.Connection, name: bytes):
@@ -481,8 +626,9 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
       - a NULL it returns is read only when _stored_nulls proves it a stored NULL; otherwise
         (contentless, contentless_unindexed for its indexed columns, external content with a
         real NULL cell) the table is CANNOT READ: fail closed, never 'free'.
-    Runs on the private snapshot only: the integrity check is an INSERT statement and the proof
-    of a stored NULL an UPDATE, both rolled back."""
+    Runs on the private snapshot only: the integrity check is an INSERT statement (sqlite allows
+    no trigger on a virtual table) and the proof of a stored NULL an UPDATE (on an inert
+    connection, see _stored_nulls), both rolled back."""
     q = _qname(name)
     try:
         info = con.execute(f"PRAGMA main.table_xinfo({q})").fetchall()
@@ -511,7 +657,7 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
         return None, "a full-text table with a column name that is not UTF-8 cannot be queried"
     for k, col in enumerate(cols):
         if any(row[k] is None for row in rows):
-            why = _stored_nulls(con, name, k, col, fts5)
+            why = _stored_nulls(con, name, k, col, fts5, cols, rows)
             if why:
                 return None, why
     return rows, None
@@ -524,13 +670,20 @@ def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes,
     read whole; a 'virtual' table only once virtual_table_rows proves its text readable; a view
     holds no rows of its own. Values are read as BYTES (review r2 G4): a TEXT cell that is not
     UTF-8 is matched on its bytes, never a decode error. Ordinary tables first, by name, then
-    virtual tables, by name (the first table that holds an id is the one reported)."""
+    virtual tables, by name (the first table that holds an id is the one reported). Revision 12:
+    an ordinary or shadow table is read only when sqlite's integrity check of that table passes
+    (_integrity), and a catalogue kind this tool does not know is CANNOT READ, never skipped."""
     rx = id_regex(prefix)
     con.text_factory = bytes
     catalogue = sorted(con.execute("SELECT name, type FROM pragma_table_list WHERE schema = 'main'").fetchall())
     ordinary = [n for n, t in catalogue if t in (b"table", b"shadow")]
     virtual = [n for n, t in catalogue if t == b"virtual"]   # a view holds no rows of its own
     found, unreadable = [], []
+    for name, kind in catalogue:
+        if kind not in (b"table", b"shadow", b"virtual", b"view"):
+            shown_kind = kind.decode("utf-8", "surrogateescape") if isinstance(kind, bytes) else str(kind)
+            unreadable.append((show(name.decode("utf-8", "surrogateescape")),
+                               f"a table of a kind this tool does not know ({show(shown_kind)}): it is not read"))
     for name in ordinary + virtual:
         shown = show(name.decode("utf-8", "surrogateescape"))
         try:
@@ -539,6 +692,11 @@ def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes,
             unreadable.append((shown, "a table whose name is not UTF-8 cannot be queried"))
             continue
         if name in ordinary:
+            bad = _integrity(con, q)
+            if bad is not None:
+                unreadable.append((shown, f"a table that fails sqlite's integrity check ({bad}): its rows "
+                                          "are not trusted"))
+                continue
             try:   # Python decodes the column names of a result as UTF-8 (revision 11, review r6 F5)
                 rows = con.execute(f"SELECT * FROM main.{q}")
             except UnicodeDecodeError:
@@ -570,10 +728,24 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
         try:
             con = sqlite3.connect(os.path.join(tmp, "copy.db"))
             try:
+                _make_inert(con)
                 con.text_factory = bytes
+                broken = _structure(con)
+                if broken is not None:
+                    raise Blind(f"database copy {label}: sqlite's b-tree check of the whole file {broken}: "
+                                "a table may read the rows of another b-tree or hide its own")
+                kinds = [t for (t,) in con.execute("SELECT type FROM pragma_table_list WHERE schema = 'main' "
+                                                   "AND name = 'items' COLLATE NOCASE")]
+                if kinds and kinds != [b"table"]:   # revision 12: a view, a virtual table
+                    raise Blind(f"database copy {label}: items is not one ordinary table "
+                                f"({show(', '.join(_text(t) or '' for t in kinds))}): its rows are not trusted")
                 cols = {r[1] for r in con.execute("PRAGMA main.table_info(items)")}
                 if b"atm_id" not in cols:
                     raise Blind(f"database copy {label} has no items.atm_id column")
+                bad = _integrity(con, '"items"')
+                if bad is not None:
+                    raise Blind(f"database copy {label}: items fails sqlite's integrity check ({bad}): "
+                                "its rows are not trusted")
                 sel = "atm_id, title, " + ("created_at" if b"created_at" in cols else "NULL")
                 rows = con.execute(f"SELECT {sel} FROM main.items").fetchall()
                 other, blank = read_tables(con, prefix)

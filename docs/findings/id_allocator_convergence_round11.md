@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-15 |
-| Last modified | 2026-12-15 |
+| Last modified | 2026-12-16 |
 | Status | active (PROVISIONAL: revision 11 is not yet independently reviewed) |
 | Tool | `scripts/workable-items/id_allocator.py` (revision 11) |
 | Review budget | the budget of 5 rounds that began with revision 10 (the structural replacement after review r5): round 1 (review r6 of revision 10) returned NO-GO; the review of revision 11 is round 2 |
@@ -84,7 +84,7 @@ delete the file the journal names.
 
 | Finding | Fate |
 | --- | --- |
-| F1 (critical): the `<name>_content` name trusted; contentless table read through an ordinary table; FTS4 `compress=` and FTS5 `contentless_unindexed` read from the shadow | Fixed class-wide (see above): no name is trusted, every full-text table is read through the table, a NULL counts only when the sentinel proof shows it stored. Generated rules, each on every copy source: an ordinary `c_content` next to a contentless FTS4 and FTS5 table, three shapes (plain, shadow layout with a NULL cell, shadow layout with a text cell) in both creation orders, plus `contentless_delete=1`; `compress=` with `hex` and `lower` for FTS4 (and FTS3, which has no such option: measured, the two words become ordinary columns); `contentless_unindexed=1` (SKIP with reason on sqlite older than 3.48.0); an external content table on a view whose SECOND column holds the id; stored NULLs in FTS3, FTS4 and FTS5 (first and later cells); an FTS5 table named `rowid` (stored and external). |
+| F1 (critical): the `<name>_content` name trusted; contentless table read through an ordinary table; FTS4 `compress=` and FTS5 `contentless_unindexed` read from the shadow | Fixed for the shapes below, NOT class-wide (corrected in revision 3 of this record: review r7 of revision 11, finding N1, made a contentless table read as free through the proof's own write, which fired a trigger the database defines; see [round 12](id_allocator_convergence_round12.md)): no name is trusted, every full-text table is read through the table, a NULL counts only when the sentinel proof shows it stored. Generated rules, each on every copy source: an ordinary `c_content` next to a contentless FTS4 and FTS5 table, three shapes (plain, shadow layout with a NULL cell, shadow layout with a text cell) in both creation orders, plus `contentless_delete=1`; `compress=` with `hex` and `lower` for FTS4 (and FTS3, which has no such option: measured, the two words become ordinary columns); `contentless_unindexed=1` (SKIP with reason on sqlite older than 3.48.0); an external content table on a view whose SECOND column holds the id; stored NULLs in FTS3, FTS4 and FTS5 (first and later cells); an FTS5 table named `rowid` (stored and external). |
 | F2: symlinked copy read next to the link | Fixed: `realpath(strict=True)`; rules `symlink_wal_only` and `symlink_hot_journal` on the own, sibling and `--db` copies (a row only in the target's `-wal`; a hot journal next to the target); `test_r11_unresolvable_path_is_blind` (a link loop). |
 | F3: RW1 and RW9 survived; RW2 offered | RW1 and RW9 adopted VERBATIM from the reviewer's `make_mutants.py` and killed (RW1 by `test_r11_unreadable_part_is_blind`, RW9 by the second-column and FTS4 `compress=` rules). RW2 recorded EQUIVALENT with its reason (see [Disclosures](#disclosures)); not run. |
 | F4: blocking open, no type check, no size limit | Fixed: `O_NONBLOCK`, `S_ISREG` on the opened descriptor, `copy_limit()`. Tests: `test_r11_special_file_part_is_blind_and_never_waits` (a FIFO `-wal` and `-journal`, a link to a FIFO, a directory: BLIND, and the command finishes within 20 s), `test_r11_unreadable_part_is_blind` (mode 0), `test_r11_part_size_limit` (files of known size and a small limit set on the module; no device file is read). |
@@ -220,4 +220,5 @@ passed.
 - The F6 limit stays: a stale external text that gives the same tokens as the index is read as it
   is now.
 - Correct the descriptions of `fts5_shadow` and `DB08`, and the comment in `test_r8_db08`, so that
-  they say the virtual table is read (see Disclosures). These are description changes only.
+  they say the virtual table is read (see Disclosures). These are description changes only. Done in
+  revision 12 (review r7 N8).

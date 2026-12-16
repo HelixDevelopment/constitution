@@ -1936,8 +1936,9 @@ DB_READ_CONTRACT_R8 = (
      "test_r8_db06_ordinary_table_with_shadow_suffix_is_read"),
     ("DB07", "every id in one value is read, not only the first (TEXT and BLOB)",
      "test_r8_db07_every_id_in_one_value_is_read"),
-    ("DB08", ("an FTS5 table: the virtual table is skipped and its id is read through the "
-             "shadow table x_content (label :x_content)"),
+    ("DB08", ("an FTS5 table: its id is in the table and in its shadow table x_content; ordinary "
+             "tables are read first, so the report names x_content (label :x_content; revision 12: "
+             "the table itself is read too, revision 11)"),
      "test_r8_db08_fts5_read_through_shadow_table"),
     ("DB09", ("a virtual table whose module is not loaded: CANNOT READ (revision 10, fail closed: "
              "its text cannot be proven readable), no BLIND, other tables still read"),
@@ -2016,7 +2017,8 @@ DB_READ_RULES = (
      _sql("CREATE TABLE item_history (note TEXT, raw BLOB)",
           ("INSERT INTO item_history VALUES ('CON-709 then CON-710', ?)", (b"CON-711\0CON-712",))),
      {n: "table:item_history" for n in (709, 710, 711, 712)}, None),
-    ("fts5_shadow", "an FTS5 table: the virtual table is skipped, its id read through x_content",
+    ("fts5_shadow", ("an FTS5 table: its id is in x and in x_content; ordinary tables are read first, "
+                    "so the report names the first table holding it, x_content"),
      _sql("CREATE VIRTUAL TABLE x USING fts5(body)", "INSERT INTO x VALUES ('see CON-713')"),
      {713: "table:x_content"}, None),
     ("unknown_module", ("a virtual table whose module is not loaded: CANNOT READ (revision 10), no "
@@ -2496,8 +2498,417 @@ def _r11_rules():
     return out
 
 
+# ---- Revision 12 (review r7 of revision 11, NO-GO; the same class a second time). The class: ANY
+# state the tool executes or trusts from inside the database under inspection can make an id read
+# as free. Its members (findings doc docs/findings/id_allocator_convergence_round12.md, enumeration
+# table) each get a rule here or a test in Round12Test. Appended after the revision-11 rules so the
+# ids above do not move. The reasons below are the tool's texts (asserted as prefixes).
+
+_R12_STORED_NULL_REASON = "a full-text table that returns NULL text for an indexed row"
+_R12_TRIGGER_REASON = "a full-text table whose shadow table carries a trigger"
+_R12_NOT_INERT_REASON = "a full-text table whose NULL text cannot be proven stored on this connection"
+_R12_ROWS_CHANGED_REASON = "a full-text table whose rows changed while its NULL text was proven stored"
+_R12_INTEGRITY_REASON = "a table that fails sqlite's integrity check ("
+
+_R12_CONTENTLESS = {   # module -> (CREATE of contentless c, INSERT of its one row with the id)
+    "fts5": ("CREATE VIRTUAL TABLE c USING fts5(body, content='')",
+             "INSERT INTO c(rowid, body) VALUES (3, 'see CON-{n}')"),
+    "fts4": ("CREATE VIRTUAL TABLE c USING fts4(body, content='')",
+             "INSERT INTO c(docid, body) VALUES (3, 'see CON-{n}')"),
+}
+_R12_DECOYS = {
+    # module -> attack -> statements after c exists. "table": an ordinary c_content (shadow layout, a
+    # NULL cell) whose AFTER UPDATE trigger empties c (reviewer case C); "view": a view c_content
+    # whose INSTEAD OF UPDATE trigger empties c (reviewer case D). FTS4 has no 'delete-all': its
+    # triggers only change the decoy (FTS4 contentless never reaches the proof, measured: R1).
+    "fts5": {"table": ("CREATE TABLE c_content (id INTEGER PRIMARY KEY, c0 TEXT)",
+                       "INSERT INTO c_content VALUES (3, NULL)",
+                       "CREATE TRIGGER t AFTER UPDATE ON c_content BEGIN "
+                       "INSERT INTO c(c) VALUES ('delete-all'); END"),
+             "view": ("CREATE TABLE seed (v TEXT)", "INSERT INTO seed VALUES (NULL)",
+                      "CREATE VIEW c_content AS SELECT v AS c0 FROM seed",
+                      "CREATE TRIGGER t INSTEAD OF UPDATE ON c_content BEGIN "
+                      "INSERT INTO c(c) VALUES ('delete-all'); END")},
+    "fts4": {"table": ("CREATE TABLE c_content (docid INTEGER PRIMARY KEY, c0body TEXT)",
+                       "INSERT INTO c_content VALUES (3, NULL)",
+                       "CREATE TRIGGER t AFTER UPDATE ON c_content BEGIN DELETE FROM c_content; END"),
+             "view": ("CREATE TABLE seed (v TEXT)", "INSERT INTO seed VALUES (NULL)",
+                      "CREATE VIEW c_content AS SELECT v AS c0body FROM seed",
+                      "CREATE TRIGGER t INSTEAD OF UPDATE ON c_content BEGIN DELETE FROM seed; END")},
+}
+_R12_RAISE = "CREATE TRIGGER r BEFORE UPDATE ON x_content BEGIN SELECT RAISE(ABORT, 'no proof'); END"
+
+
+def _hidden(path, needle, query, btree_damaged, table=None):
+    """The precondition of every forge below: `query` no longer returns `needle`, the file's raw
+    bytes still hold it (control needle: the row is in the file), the whole-file b-tree check
+    reports page damage exactly when `btree_damaged` (its row starts with '*** in database '), and,
+    when `table` is given, the per-table check of that table passes (it cannot see the forge)."""
+    con = sqlite3.connect(path)
+    try:
+        hidden = needle not in repr(con.execute(query).fetchall())
+        whole = con.execute("PRAGMA integrity_check").fetchall()
+        per_table = con.execute(f'PRAGMA integrity_check("{table}")').fetchall() if table else [("ok",)]
+    finally:
+        con.close()
+    with open(path, "rb") as fh:
+        in_file = needle.encode() in fh.read()
+    damaged = any(str(r[0]).startswith("*** in database ") for r in whole)
+    if not (hidden and in_file and damaged == btree_damaged and per_table == [("ok",)]):
+        raise AssertionError(f"precondition: {query} hides {needle} ({hidden}), the file holds it "
+                             f"({in_file}), b-tree damage {damaged} (want {btree_damaged}), per-table "
+                             f"{per_table}")
+
+
+def _point_index(index, at_index, needle, query):
+    """Point the root page of `index` at the b-tree of `at_index` (a forged schema row; the index's
+    own pages are left unused, so the whole-file b-tree check sees it), then check _hidden."""
+    def setup(path):
+        con = sqlite3.connect(path)
+        root = con.execute("SELECT rootpage FROM sqlite_schema WHERE name = ?", (at_index,)).fetchone()[0]
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("UPDATE sqlite_schema SET rootpage = ? WHERE name = ?", (root, index))
+        con.commit()
+        con.close()
+        _hidden(path, needle, query, btree_damaged=True)
+    return setup
+
+
+def _unpartial_index(index, full_sql, needle, query):
+    """A forged covering index WITHOUT page damage (revision 12): `index` was created PARTIAL, so it
+    leaves out the row that holds `needle`; its schema row is rewritten to `full_sql`, and the
+    planner then reads it as a full covering index. Only the per-table check can see it (measured,
+    sqlite 3.46.1 and 3.53.1: 'wrong # of entries in index', no b-tree row); checked by _hidden."""
+    def setup(path):
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("UPDATE sqlite_schema SET sql = ? WHERE name = ?", (full_sql, index))
+        con.commit()
+        con.close()
+        _hidden(path, needle, query, btree_damaged=False)
+    return setup
+
+
+def _point_table(table, at_table, drop_at, needle):
+    """Point the root page of `table` at the b-tree of `at_table` (a forged schema row). With
+    `drop_at` the schema row of `at_table` is deleted too, so no root page is shared and only the
+    unused page of `table` is left (measured: 'Page N: never used'). The per-table check of `table`
+    passes in both cases; the whole-file b-tree check reports it; checked by _hidden."""
+    def setup(path):
+        con = sqlite3.connect(path)
+        root = con.execute("SELECT rootpage FROM sqlite_schema WHERE name = ?", (at_table,)).fetchone()[0]
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("UPDATE sqlite_schema SET rootpage = ? WHERE name = ?", (root, table))
+        if drop_at:
+            con.execute("DELETE FROM sqlite_schema WHERE name = ?", (at_table,))
+        con.commit()
+        con.close()
+        _hidden(path, needle, f"SELECT * FROM {table}", btree_damaged=True, table=table)
+    return setup
+
+
+def _utf16_copy(n):
+    """Rewrite the copy as a UTF-16le database (same items rows) with notes holding CON-n."""
+    def setup(path):
+        con = sqlite3.connect(path)
+        rows = con.execute("SELECT atm_id, title, created_at, current_location FROM items").fetchall()
+        con.close()
+        os.unlink(path)
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA encoding = 'UTF-16le'")
+        con.execute("CREATE TABLE items (atm_id TEXT NOT NULL, title TEXT NOT NULL, created_at TEXT, "
+                    "current_location TEXT)")
+        con.executemany("INSERT INTO items VALUES (?, ?, ?, ?)", rows)
+        con.execute("CREATE TABLE notes (v TEXT)")
+        con.execute("INSERT INTO notes VALUES (?)", (f"see CON-{n}",))
+        con.commit()
+        enc = con.execute("PRAGMA encoding").fetchone()[0]
+        con.close()
+        if enc != "UTF-16le":
+            raise AssertionError(f"precondition: the copy is UTF-16le, not {enc}")
+    return setup
+
+
+def _forged_collation(n):
+    """notes(v) whose schema row names a collation sqlite does not have (a forged schema row)."""
+    def setup(path):
+        _sql("CREATE TABLE notes (v TEXT)", f"INSERT INTO notes VALUES ('see CON-{n}')")(path)
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("UPDATE sqlite_schema SET sql = 'CREATE TABLE notes (v TEXT COLLATE no_such_collation)' "
+                    "WHERE name = 'notes'")
+        con.commit()
+        con.close()
+    return setup
+
+
+def _forged_schema_code(table_sql, index_sql, n):
+    """notes(v) holding CON-n, then forged schema rows: the table's CREATE text set to `table_sql`
+    and, when given, an index nx on notes(v) whose CREATE text is set to `index_sql` (code naming a
+    function or a collation sqlite lacks). Precondition (measured, sqlite 3.46.1 and 3.53.1): the
+    whole-file check RAISES, a plain SELECT still returns the id (the row is not hidden: the
+    tool over-blocks) and the raw bytes hold it (control needle)."""
+    def setup(path):
+        _sql("CREATE TABLE notes (v TEXT)", f"INSERT INTO notes VALUES ('see CON-{n}')",
+             *(["CREATE INDEX nx ON notes(v)"] if index_sql else []))(path)
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA writable_schema=ON")
+        if table_sql:
+            con.execute("UPDATE sqlite_schema SET sql = ? WHERE name = 'notes'", (table_sql,))
+        if index_sql:
+            con.execute("UPDATE sqlite_schema SET sql = ? WHERE name = 'nx'", (index_sql,))
+        con.commit()
+        con.close()
+        con = sqlite3.connect(path)
+        try:
+            try:
+                whole = con.execute("PRAGMA integrity_check").fetchall()
+            except sqlite3.Error as e:
+                whole = f"raised: {e}"
+            read = con.execute("SELECT v FROM notes").fetchall()
+        finally:
+            con.close()
+        with open(path, "rb") as fh:
+            in_file = f"CON-{n}".encode() in fh.read()
+        if not (isinstance(whole, str) and read == [(f"see CON-{n}",)] and in_file):
+            raise AssertionError(f"precondition: whole-file check {whole!r}, SELECT {read!r}, file holds "
+                                 f"the id {in_file}")
+    return setup
+
+
+def _runtime_error_column(n):
+    """notes(v, w, g) holding CON-n in w, with a row whose VIRTUAL generated column g raises when it
+    is read: the table is written with g AS (v), then g's stored expression is rewritten to abs(v)
+    (writable_schema; a VIRTUAL column takes no storage, so the records are unchanged; the INSERT
+    itself evaluates g, measured: 'integer overflow' on INSERT). Precondition (measured, sqlite
+    3.46.1 and 3.53.1, probe runtimeerr): the whole-file and the per-table check say ok, SELECT *
+    raises 'integer overflow', and the raw bytes hold the id (control needle)."""
+    def setup(path):
+        _sql("CREATE TABLE notes (v INTEGER, w TEXT, g GENERATED ALWAYS AS (v) VIRTUAL)",
+             f"INSERT INTO notes (v, w) VALUES (-9223372036854775808, 'see CON-{n}')")(path)
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("UPDATE sqlite_schema SET sql = replace(sql, 'AS (v)', 'AS (abs(v))') WHERE name = 'notes'")
+        con.commit()
+        con.close()
+        con = sqlite3.connect(path)
+        try:
+            whole = con.execute("PRAGMA integrity_check").fetchall()
+            table = con.execute('PRAGMA integrity_check("notes")').fetchall()
+            try:
+                read = con.execute("SELECT * FROM notes").fetchall()
+            except sqlite3.Error as e:
+                read = f"raised: {e}"
+        finally:
+            con.close()
+        with open(path, "rb") as fh:
+            in_file = f"CON-{n}".encode() in fh.read()
+        if not (whole == [("ok",)] and table == [("ok",)] and read == "raised: integer overflow" and in_file):
+            raise AssertionError(f"precondition: whole-file check {whole!r}, per-table check {table!r}, "
+                                 f"SELECT {read!r}, file holds the id {in_file}")
+    return setup
+
+
+_ALL_SOURCES = tuple(k for k, _ in DB_COPY_SOURCES)
+
+
+def _r12_rules():
+    out = []
+    # N1: a contentless table and a decoy c_content (table or view) whose trigger empties the table
+    # when the proof writes the decoy. Never 'free': CANNOT READ (FTS5: the trigger reason)
+    for m, attacks in _R12_DECOYS.items():
+        create, row = _R12_CONTENTLESS[m]
+        for attack, stmts in attacks.items():
+            n = next(_R10_IDS)
+            opts = {"reason": _R12_TRIGGER_REASON} if m == "fts5" else {}
+            out.append((f"contentless_{m}_trigger_decoy_{attack}",
+                        (f"contentless {m} and a decoy c_content ({attack}) whose trigger empties c when "
+                         "the proof writes the decoy: CANNOT READ, never 'free'"),
+                        _sql(create, row.format(n=n), *stmts), {n: "cannot-read:c"}, opts))
+    # N1: a BEFORE UPDATE RAISE on the REAL shadow table of a stored table with a NULL cell: the
+    # table is CANNOT READ (a trigger on its shadow table), its text is still read from x_content
+    for m, idc in (("fts5", "rowid"), ("fts4", "docid")):
+        n = next(_R10_IDS)
+        out.append((f"stored_{m}_null_raise_trigger", (f"a stored {m}(a, b) with a NULL cell and a BEFORE "
+                    "UPDATE RAISE trigger on x_content: x CANNOT READ, its id read from x_content"),
+                    _sql(f"CREATE VIRTUAL TABLE x USING {m}(a, b)",
+                         f"INSERT INTO x({idc}, a, b) VALUES (3, NULL, 'see CON-{n}')", _R12_RAISE),
+                    {n: "table:x_content"}, {"unreadable": ("x",)}))
+    # N3: the proof write FAILS (a view c_content with no trigger; a CHECK that refuses the text): the
+    # NULL is not proven stored, CANNOT READ (review r7 mutant RR46: a failed proof taken as a proof)
+    create, row = _R12_CONTENTLESS["fts5"]
+    for shape, stmts in (("view", ("CREATE TABLE seed (v TEXT)", "INSERT INTO seed VALUES (NULL)",
+                                   "CREATE VIEW c_content AS SELECT v AS c0 FROM seed")),
+                         ("check", ("CREATE TABLE c_content (id INTEGER PRIMARY KEY, c0 TEXT CHECK (c0 IS NULL))",
+                                    "INSERT INTO c_content VALUES (3, NULL)"))):
+        n = next(_R10_IDS)
+        out.append((f"contentless_fts5_decoy_{shape}_proof_fails", (f"contentless fts5 and a decoy "
+                    f"c_content ({shape}) that the proof cannot write: CANNOT READ"),
+                    _sql(create, row.format(n=n), *stmts), {n: "cannot-read:c"},
+                    {"reason": _R12_STORED_NULL_REASON}))
+    # N4: a readable external-content table e and an ORDINARY table e_content (listed as 'shadow')
+    # holding an id: e_content is read like any table (review r7 mutant RR13: 'shadow' not read)
+    n = next(_R10_IDS)
+    out.append(("external_fts5_decoy_content_table", ("external-content fts5 e (readable) and an "
+                "ordinary e_content holding an id: the id is read from e_content"),
+                _sql("CREATE TABLE t (body TEXT)", "INSERT INTO t VALUES ('plain words')",
+                     "CREATE VIRTUAL TABLE e USING fts5(body, content='t')",
+                     "INSERT INTO e(rowid, body) SELECT rowid, body FROM t",
+                     "CREATE TABLE e_content (note TEXT)", f"INSERT INTO e_content VALUES ('see CON-{n}')"),
+                {n: "table:e_content"}, 0))
+    # planner statistics + a forged covering index (a PARTIAL index whose schema row is rewritten to a
+    # full one, so no page is damaged): the planner reads the index, which lacks the row. Only
+    # sqlite's per-table integrity check sees it (the whole-file b-tree check does not)
+    n = next(_R10_IDS)
+    out.append(("forged_covering_index_rowid", ("a rowid table whose covering index is forged to lack "
+                "a row (planner statistics pick it): CANNOT READ, never 'free'"),
+                _steps(_sql("CREATE TABLE notes (a TEXT, b TEXT)", f"INSERT INTO notes VALUES ('see CON-{n}', 'x')",
+                            "INSERT INTO notes VALUES ('y', 'x')",
+                            "CREATE INDEX notes_ab ON notes(a, b) WHERE a NOT LIKE 'see CON-%'", "ANALYZE",
+                            "UPDATE sqlite_stat1 SET stat = '2 1 1 sz=1' WHERE idx = 'notes_ab'",
+                            "INSERT INTO sqlite_stat1(tbl, idx, stat) VALUES ('notes', NULL, '2 sz=250')"),
+                       _unpartial_index("notes_ab", "CREATE INDEX notes_ab ON notes(a, b)", f"CON-{n}",
+                                        "SELECT * FROM notes")),
+                {n: "cannot-read:notes"}, {"reason": _R12_INTEGRITY_REASON}))
+    n = next(_R10_IDS)
+    out.append(("forged_covering_index_without_rowid", ("a WITHOUT ROWID table whose covering index is "
+                "forged to lack a row (NOT INDEXED does not help here, measured): CANNOT READ"),
+                _steps(_sql("CREATE TABLE notes (k TEXT PRIMARY KEY, a TEXT, b TEXT) WITHOUT ROWID",
+                            f"INSERT INTO notes VALUES ('k1', 'see CON-{n}', 'x')",
+                            "INSERT INTO notes VALUES ('k2', 'y', 'x')",
+                            "CREATE INDEX notes_ab ON notes(a, b) WHERE a NOT LIKE 'see CON-%'", "ANALYZE",
+                            "UPDATE sqlite_stat1 SET stat = '2 1 1 sz=1' WHERE idx = 'notes_ab'",
+                            "UPDATE sqlite_stat1 SET stat = '2 1 sz=250' WHERE idx = 'notes'"),
+                       _unpartial_index("notes_ab", "CREATE INDEX notes_ab ON notes(a, b)", f"CON-{n}",
+                                        "SELECT * FROM notes")),
+                {n: "cannot-read:notes"}, {"reason": _R12_INTEGRITY_REASON}))
+    n = next(_R10_IDS)
+    out.append(("forged_covering_index_items", ("items whose covering index is forged to lack a row: "
+                "the copy is BLIND (its ids cannot be trusted), never 'free'"),
+                _steps(_sql(f"INSERT INTO items VALUES ('CON-{n}', 'hidden by an index', 't', 'Issues')",
+                            "CREATE INDEX items_all ON items(atm_id, title, created_at, current_location) "
+                            f"WHERE atm_id <> 'CON-{n}'",
+                            "ANALYZE", "UPDATE sqlite_stat1 SET stat = '9 1 1 1 1 sz=1' WHERE idx = 'items_all'",
+                            "INSERT INTO sqlite_stat1(tbl, idx, stat) VALUES ('items', NULL, '9 sz=250')"),
+                       _unpartial_index("items_all",
+                                        "CREATE INDEX items_all ON items(atm_id, title, created_at, current_location)",
+                                        f"CON-{n}", "SELECT atm_id, title, created_at FROM items")),
+                {n: "items"}, {"blind": _ALL_SOURCES}))
+    # page damage that no per-table check sees (revision 12): an index or a table whose root page is
+    # pointed at another b-tree, and a table pointed at an empty b-tree with its own page left unused.
+    # The whole-file b-tree check sees all three: the copy is BLIND
+    n = next(_R10_IDS)
+    out.append(("forged_covering_index_shared_page", ("a covering index whose root page is pointed at "
+                "another index's b-tree (its own pages unused): BLIND, never 'free'"),
+                _steps(_sql("CREATE TABLE notes (a TEXT, b TEXT)", f"INSERT INTO notes VALUES ('see CON-{n}', 'x')",
+                            "INSERT INTO notes VALUES ('y', 'x')", "CREATE TABLE decoy (a TEXT, b TEXT)",
+                            "INSERT INTO decoy VALUES ('y', 'x')", "CREATE INDEX notes_ab ON notes(a, b)",
+                            "CREATE INDEX decoy_ab ON decoy(a, b)", "ANALYZE",
+                            "UPDATE sqlite_stat1 SET stat = '2 1 1 sz=1' WHERE idx = 'notes_ab'",
+                            "INSERT INTO sqlite_stat1(tbl, idx, stat) VALUES ('notes', NULL, '2 sz=250')"),
+                       _point_index("notes_ab", "decoy_ab", f"CON-{n}", "SELECT * FROM notes")),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    n = next(_R10_IDS)
+    out.append(("forged_table_root_shared", ("a table whose root page is pointed at another table's "
+                "b-tree (the per-table check passes, measured): BLIND, never 'free'"),
+                _steps(_sql("CREATE TABLE notes (v TEXT)", f"INSERT INTO notes VALUES ('see CON-{n}')",
+                            "CREATE TABLE other (v TEXT)", "INSERT INTO other VALUES ('x')"),
+                       _point_table("notes", "other", False, f"CON-{n}")),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    n = next(_R10_IDS)
+    out.append(("forged_table_root_orphan", ("a table whose root page is pointed at an empty b-tree whose "
+                "schema row is deleted (no root page shared; its own page unused): BLIND"),
+                _steps(_sql("CREATE TABLE notes (v TEXT)", f"INSERT INTO notes VALUES ('see CON-{n}')",
+                            "CREATE TABLE empty (v TEXT)"),
+                       _point_table("notes", "empty", True, f"CON-{n}")),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    # items must be ONE ordinary table: a view (its rows come from SQL in the database), a virtual
+    # table, or an atm_id that is a generated column is BLIND
+    n = next(_R10_IDS)
+    out.append(("items_is_a_view", "items is a view over another table: BLIND, never read through it",
+                _sql("ALTER TABLE items RENAME TO items_real", "CREATE VIEW items AS SELECT * FROM items_real",
+                     f"INSERT INTO items_real VALUES ('CON-{n}', 'behind a view', 't', 'Issues')"),
+                {n: "items"}, {"blind": _ALL_SOURCES}))
+    # the catalogue lists the name as written ('Items'); sqlite reads it for items (measured, both
+    # builds: a name match without COLLATE NOCASE finds nothing, and the integrity check of a view
+    # says ok)
+    n = next(_R10_IDS)
+    out.append(("items_is_a_view_other_case", "items is a view named Items (other letter case): BLIND",
+                _sql("ALTER TABLE items RENAME TO items_real", "CREATE VIEW Items AS SELECT * FROM items_real",
+                     f"INSERT INTO items_real VALUES ('CON-{n}', 'behind a view', 't', 'Issues')"),
+                {n: "items"}, {"blind": _ALL_SOURCES}))
+    n = next(_R10_IDS)
+    out.append(("items_is_fts5", "items is a full-text (virtual) table: BLIND",
+                _sql("ALTER TABLE items RENAME TO old_items",
+                     "CREATE VIRTUAL TABLE items USING fts5(atm_id, title, created_at, current_location)",
+                     "INSERT INTO items SELECT * FROM old_items", "DROP TABLE old_items",
+                     f"INSERT INTO items VALUES ('CON-{n}', 'in a full-text table', 't', 'Issues')"),
+                {n: "items"}, {"blind": _ALL_SOURCES}))
+    n = next(_R10_IDS)
+    out.append(("items_generated_atm_id", "items.atm_id is a generated column: BLIND (unchanged)",
+                _sql("ALTER TABLE items RENAME TO old_items",
+                     "CREATE TABLE items (n INTEGER, atm_id TEXT GENERATED ALWAYS AS ('CON-' || n) VIRTUAL, "
+                     "title TEXT, created_at TEXT, current_location TEXT)",
+                     f"INSERT INTO items(n, title, created_at, current_location) VALUES ({n}, 'gen', 't', 'Issues')",
+                     "DROP TABLE old_items"),
+                {n: "items"}, {"blind": _ALL_SOURCES}))
+    # values a reader computes or decodes are read: a generated column of another table, a column
+    # whose collation sqlite does not have (forged), a UTF-16 database (text read back as UTF-8)
+    n = next(_R10_IDS)
+    out.append(("generated_column_other_table", "a VIRTUAL generated column of another table is read",
+                _sql("CREATE TABLE notes (n INTEGER, v TEXT GENERATED ALWAYS AS ('see CON-' || n) VIRTUAL)",
+                     f"INSERT INTO notes(n) VALUES ({n})"),
+                {n: "table:notes"}, 0))
+    n = next(_R10_IDS)
+    out.append(("forged_unknown_collation", "a table whose column names a collation sqlite lacks is read",
+                _forged_collation(n), {n: "table:notes"}, 0))
+    n = next(_R10_IDS)
+    out.append(("utf16_database", "a UTF-16le database: its text is read (sqlite returns it as UTF-8)",
+                _utf16_copy(n), {n: "table:notes"}, 0))
+    # schema code that names a function or a collation sqlite lacks: the whole-file b-tree check
+    # cannot run, so a forged root page beside it could not be seen. The copy is BLIND (it
+    # over-blocks: the row itself is readable; guide, 'Limits')
+    n = next(_R10_IDS)
+    out.append(("user_function_in_check", ("a table whose CHECK names a function sqlite lacks: the "
+                "whole-file b-tree check cannot run, the copy is BLIND, never 'free'"),
+                _forged_schema_code("CREATE TABLE notes (v TEXT CHECK (no_such_fn(v) IS NOT NULL))", None, n),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    n = next(_R10_IDS)
+    out.append(("unknown_collation_in_index", ("an index whose column names a collation sqlite lacks: "
+                "the whole-file b-tree check cannot run, the copy is BLIND, never 'free'"),
+                _forged_schema_code(None, "CREATE INDEX nx ON notes(v COLLATE no_such_collation)", n),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    # the other shapes of schema code that can name a function (measured, both builds: fnshapes):
+    # a VIRTUAL generated column, an index on an expression, a partial index's WHERE
+    n = next(_R10_IDS)
+    out.append(("user_function_in_generated_column", ("a table whose VIRTUAL generated column calls a "
+                "function sqlite lacks: the whole-file b-tree check cannot run, the copy is BLIND, never 'free'"),
+                _forged_schema_code("CREATE TABLE notes (v TEXT, g TEXT GENERATED ALWAYS AS (no_such_fn(v)) VIRTUAL)",
+                                    None, n),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    n = next(_R10_IDS)
+    out.append(("user_function_in_index_expression", ("an index on an expression that calls a function "
+                "sqlite lacks: the whole-file b-tree check cannot run, the copy is BLIND, never 'free'"),
+                _forged_schema_code(None, "CREATE INDEX nx ON notes(no_such_fn(v))", n),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    n = next(_R10_IDS)
+    out.append(("user_function_in_partial_index", ("a partial index whose WHERE calls a function sqlite "
+                "lacks: the whole-file b-tree check cannot run, the copy is BLIND, never 'free'"),
+                _forged_schema_code(None, "CREATE INDEX nx ON notes(v) WHERE no_such_fn(v) IS NOT NULL", n),
+                {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    # schema code that raises only at RUN time (a built-in function, abs() of the smallest integer):
+    # both integrity checks pass and the read itself raises (measured, both builds: runtimeerr). The
+    # copy is BLIND through read_db's read handler, never 'free' (the named mutation run of revision
+    # 12 found that handler untested: M4 survived, the 'not a database' fixture is BLIND earlier now)
+    n = next(_R10_IDS)
+    out.append(("runtime_error_in_generated_column", ("a table whose VIRTUAL generated column raises when "
+                "read (abs() overflow; both integrity checks pass): the read fails, the copy is BLIND, never 'free'"),
+                _runtime_error_column(n), {n: "table:notes"}, {"blind": _ALL_SOURCES}))
+    return out
+
+
 DB_READ_RULES = (DB_READ_RULES + tuple(_r10_store_rules()) + tuple(_r10_fts_rules())
-                 + tuple(_r10_late_rules()) + tuple(_r11_rules()))
+                 + tuple(_r10_late_rules()) + tuple(_r11_rules()) + tuple(_r12_rules()))
 
 
 DB_READ_CELLS = tuple(
@@ -2660,7 +3071,8 @@ class Round8Test(unittest.TestCase):
                      "INSERT INTO x VALUES ('see CON-681')")
         self.assert_used(681, "database-text:worktree:docs/workable_items.db:x_content")
         p = self._check(681)
-        self.assertNotIn("docs/workable_items.db:x)", p.stdout)   # the virtual table itself is skipped
+        # x is read too (revision 11); ordinary tables are read first, so x_content is reported
+        self.assertNotIn("docs/workable_items.db:x)", p.stdout)
         self.assert_free(682)   # negative control
 
     def test_r8_db09_virtual_table_with_unknown_module_cannot_be_read(self):
@@ -3461,6 +3873,451 @@ class Round11Test(unittest.TestCase):
                 self.assertEqual(q.returncode, 2, q.stdout + q.stderr)   # free but PARTIAL
                 self.assertIn(f"CON-{n}: not found", q.stdout)
                 self.assertNotIn("CANNOT READ", q.stderr)
+
+
+class _ConProxy:
+    """A real connection with one change: the catalogue query (pragma_table_list) gets `extra`
+    rows, and the attributes in `hide` are missing (an older Python without getconfig/setconfig)."""
+
+    def __init__(self, con, extra=(), hide=()):
+        object.__setattr__(self, "_c", con)
+        object.__setattr__(self, "_extra", list(extra))
+        object.__setattr__(self, "_hide", set(hide))
+
+    def __getattr__(self, a):
+        if a in self._hide:
+            raise AttributeError(a)
+        return getattr(self._c, a)
+
+    def __setattr__(self, a, v):
+        setattr(self._c, a, v)
+
+    def execute(self, sql, *args):
+        cur = self._c.execute(sql, *args)
+        if "pragma_table_list" not in sql:
+            return cur
+        rows = cur.fetchall() + self._extra
+
+        class _Rows:
+            def fetchall(self_inner):
+                return list(rows)
+
+            def __iter__(self_inner):
+                return iter(list(rows))
+        return _Rows()
+
+
+class Round12Test(unittest.TestCase):
+    """Revision 12, the answer to review r7 of revision 11 (NO-GO; the class 'state the tool
+    executes or trusts from inside the database' a second time). The members that are not cells of
+    DB_READ_RULES: the end-to-end attack (N1), the three layers of the stored-NULL proof one by one
+    (L1 inert connection, L2 no trigger on the shadow table, L3 the rows are unchanged), an unknown
+    catalogue kind, the copy-part checks of review r7 (RR2, RR3, RR4, RR16), and the text of a
+    read that raises after both integrity checks pass (the M4 survivor of the named mutation run)."""
+
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    _module = Round10Test._module
+    _hot = Round11Test._hot
+    _check = Round11Test._check
+
+    def test_r12_rules_cover_every_member(self):
+        keys = {r[0] for r in DB_READ_RULES}
+        for m in ("fts5", "fts4"):
+            for attack in ("table", "view"):
+                self.assertIn(f"contentless_{m}_trigger_decoy_{attack}", keys)
+            self.assertIn(f"stored_{m}_null_raise_trigger", keys)
+        for k in ("contentless_fts5_decoy_view_proof_fails", "contentless_fts5_decoy_check_proof_fails",
+                  "external_fts5_decoy_content_table", "forged_covering_index_rowid",
+                  "forged_covering_index_without_rowid", "forged_covering_index_items",
+                  "forged_covering_index_shared_page", "forged_table_root_shared", "forged_table_root_orphan",
+                  "items_is_a_view",
+                  "items_is_a_view_other_case",
+                  "items_is_fts5", "items_generated_atm_id", "generated_column_other_table",
+                  "forged_unknown_collation", "utf16_database", "user_function_in_check",
+                  "unknown_collation_in_index", "user_function_in_generated_column",
+                  "user_function_in_index_expression", "user_function_in_partial_index",
+                  "runtime_error_in_generated_column"):
+            self.assertIn(k, keys)
+
+    def _write(self, name, *stmts):
+        p = os.path.join(self.fx.root, name)
+        write_db(p, [])
+        _sql(*stmts)(p)
+        return p
+
+    def _read(self, mod, p):
+        scan = mod.Scan("CON")
+        mod.read_db(p, "file:" + p, "CON", scan)
+        return scan, {u["path"].rsplit(":", 1)[1]: u["reason"] for u in scan.unreadable}
+
+    def test_r12_trigger_decoy_never_issues_a_used_id(self):
+        """N1 end to end (review r7, measured on revision 11: `next` printed the id the database
+        holds and `reserve` took it). A contentless c holds CON-8 (the id `next` would issue) and a
+        decoy table c_content whose trigger empties c when the proof writes the decoy. The full scan
+        must not issue CON-008, `check` must not call it free and `reserve` must take nothing."""
+        create, row = _R12_CONTENTLESS["fts5"]
+        _sql(create, row.format(n=8).replace("see CON-8", "old item CON-8 kept here"),
+             *_R12_DECOYS["fts5"]["table"])(self.fx.db)
+        label = "database:worktree:docs/workable_items.db:c: "
+        p = self.fx.tool("next")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertNotIn("CON-008", p.stdout)
+        self.assertIn("CANNOT READ: " + label + _R12_TRIGGER_REASON, p.stderr)
+        p = self.fx.tool("check", "CON-8")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("UNKNOWN", p.stdout)
+        p = self.fx.tool("reserve", "--purpose", "probe")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/reserved/"), "")
+
+    def test_r12_inert_connection(self):
+        """L1: _make_inert turns triggers and foreign-key actions off; _is_inert reads both back
+        at the point of use (measured, both builds: an ON UPDATE CASCADE runs with triggers off
+        when foreign_keys is on, so foreign keys are turned off too)."""
+        mod = self._module()
+        con = sqlite3.connect(":memory:")
+        self.assertFalse(mod._is_inert(con), "control: a fresh connection runs triggers")
+        con.execute("PRAGMA foreign_keys = ON")
+        mod._make_inert(con)
+        self.assertTrue(mod._is_inert(con))
+        self.assertFalse(con.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER))
+        self.assertEqual(con.execute("PRAGMA foreign_keys").fetchone()[0], 0)
+        con.execute("PRAGMA foreign_keys = ON")
+        self.assertFalse(mod._is_inert(con), "foreign keys back on: not inert")
+        con.execute("PRAGMA foreign_keys = OFF")
+        self.assertTrue(mod._is_inert(con))
+        con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, True)
+        self.assertFalse(mod._is_inert(con), "triggers back on: not inert")
+        bare = _ConProxy(sqlite3.connect(":memory:"), hide=("getconfig", "setconfig"))
+        mod._make_inert(bare)   # an older Python: nothing to turn off with, no exception
+        self.assertFalse(mod._is_inert(bare), "no getconfig: inertness cannot be read, not inert")
+
+    def _stored_null_db(self, n):
+        return self._write(f"sn{n}.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                           f"INSERT INTO x(rowid, a, b) VALUES (3, NULL, 'see CON-{n}')")
+
+    def test_r12_proof_refused_when_connection_not_inert(self):
+        """L1 knock-out: with triggers left on, or foreign keys turned back on, the NULL of a stored
+        table is not proven (the proof would run code from the database): x CANNOT READ, the id is
+        still read from x_content. Control: the unchanged reader proves it and reads x."""
+        mod = self._module()
+        p = self._stored_null_db(970)
+        scan, bad = self._read(mod, p)
+        self.assertEqual(bad, {}, "control: an inert connection proves the stored NULL")
+        self.assertIn(970, scan.mentioned)
+        make = mod._make_inert
+        for case, patched in (("triggers left on", lambda con: None),
+                              ("foreign keys on", lambda con: (make(con), con.execute("PRAGMA foreign_keys = ON")))):
+            with self.subTest(case=case):
+                mod._make_inert = patched
+                scan, bad = self._read(mod, p)
+                self.assertTrue(bad.get("x", "").startswith(_R12_NOT_INERT_REASON), bad)
+                self.assertIn(970, scan.mentioned, "the id is still read from x_content")
+        mod._make_inert = make
+
+    def test_r12_l2_trigger_on_shadow_table(self):
+        """L2 alone (L1 knocked out): a trigger on the shadow table (named in any letter case) is
+        refused before the proof writes."""
+        mod = self._module()
+        mod._make_inert = lambda con: None
+        mod._is_inert = lambda con: True
+        for attack in ("table", "view"):
+            with self.subTest(attack=attack):
+                create, row = _R12_CONTENTLESS["fts5"]
+                p = self._write(f"l2{attack}.db", create, row.format(n=971), *_R12_DECOYS["fts5"][attack])
+                scan, bad = self._read(mod, p)
+                self.assertTrue(bad.get("c", "").startswith(_R12_TRIGGER_REASON), bad)
+        p = self._write("l2case.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                        "INSERT INTO x(rowid, a, b) VALUES (3, NULL, 'see CON-972')",
+                        _R12_RAISE.replace("ON x_content", "ON X_Content"))
+        scan, bad = self._read(mod, p)
+        self.assertTrue(bad.get("x", "").startswith(_R12_TRIGGER_REASON), "a trigger named in other case")
+        # A schema row whose type is written 'TRIGGER' (measured, sqlite 3.46.1 and 3.53.1: sqlite
+        # loads it and the trigger still runs; the whole-file integrity check says ok).
+        p = self._write("l2type.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                        "INSERT INTO x(rowid, a, b) VALUES (3, NULL, 'see CON-978')", _R12_RAISE,
+                        "PRAGMA writable_schema = ON", "UPDATE sqlite_schema SET type = 'TRIGGER' WHERE name = 'r'")
+        raw = sqlite3.connect(p)
+        self.assertEqual(raw.execute("SELECT type FROM sqlite_schema WHERE name = 'r'").fetchall(), [("TRIGGER",)],
+                         "precondition: the type is written in capitals")
+        raw.close()
+        scan, bad = self._read(mod, p)
+        self.assertTrue(bad.get("x", "").startswith(_R12_TRIGGER_REASON), ("a type written 'TRIGGER'", bad))
+
+    def test_r12_l2_table_names_of_any_type(self):
+        """L2 compares a table name sqlite returns as str (a connection whose text_factory is not
+        bytes) as its UTF-8 bytes, never skips it, and lists a trigger whose table name is neither
+        str nor bytes (fail closed). Found in self-review of revision 12: the first draft skipped
+        every name that was not bytes, so L2 depended on the connection's text_factory."""
+        mod = self._module()
+        p = self._write("l2types.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)", "CREATE TABLE other (v TEXT)",
+                        _R12_RAISE, "CREATE TRIGGER o BEFORE UPDATE ON other BEGIN SELECT 1; END")
+        con = sqlite3.connect(p)   # the default text_factory: names come back as str
+        try:
+            self.assertEqual(mod._shadow_triggers(con, b"x"), ["r"], "a str table name is compared, not skipped")
+            self.assertEqual(mod._shadow_triggers(con, b"y"), [], "control: a trigger on another table is not listed")
+            con.text_factory = bytes
+            self.assertEqual(mod._shadow_triggers(con, b"x"), [b"r"], "bytes names, as the reader uses them")
+        finally:
+            con.close()
+
+        class _Con:   # a stub (unit level): a schema row whose table name is neither str nor bytes
+            def execute(self, sql):
+                return [("t", 5)]
+        self.assertEqual(mod._shadow_triggers(_Con(), b"x"), ["t"], "a name of another type is listed")
+
+    def test_r12_trigger_on_another_table_name_is_blind(self):
+        """A trigger whose schema row names another table than its SQL does (measured, sqlite
+        3.46.1 and 3.53.1: 'malformed database schema') cannot hide from the shadow-table check:
+        sqlite refuses the whole copy, which is BLIND, never read. A pin of sqlite's own check."""
+        n = 979
+        p = self._write("l2name.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                        f"INSERT INTO x(rowid, a, b) VALUES (3, NULL, 'see CON-{n}')", _R12_RAISE,
+                        "PRAGMA writable_schema = ON",
+                        "UPDATE sqlite_schema SET tbl_name = 'elsewhere' WHERE name = 'r'")
+        q = self.fx.tool("check", f"CON-{n}", "--no-tree-scan", "--db", p)
+        self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+        self.assertIn("BLIND", q.stdout + q.stderr)
+        self.assertIn("malformed database schema", q.stdout + q.stderr)
+
+    def test_r12_runtime_error_after_checks_is_blind_with_its_text(self):
+        """A read that raises AFTER the whole-file and the per-table check pass (a VIRTUAL generated
+        column whose built-in expression overflows; measured, both builds) is BLIND through
+        read_db's read handler, with sqlite's own error text, never 'free'. Found by the named
+        mutation run of revision 12: M4 (that handler silenced) survived, because the 'not a
+        database' fixture of test_unreadable_db_copy_is_blind is now BLIND earlier, in the
+        whole-file check, and no test reached the handler."""
+        n = 990
+        p = self._write("rterr.db")
+        _runtime_error_column(n)(p)
+        for cmd in (("check", f"CON-{n}"), ("next",)):
+            with self.subTest(cmd=cmd[0]):
+                q = self.fx.tool(*cmd, "--no-tree-scan", "--db", p)
+                out = q.stdout + q.stderr
+                self.assertEqual(q.returncode, 2, out)
+                self.assertIn("BLIND", out)
+                self.assertIn("cannot be read: integer overflow", out)
+                self.assertNotIn("b-tree check", out, "the read handler, not the whole-file check")
+
+    def test_r12_raise_trigger_reason(self):
+        """N1 (L2), with every layer on: a stored table whose shadow table carries a trigger (a
+        BEFORE UPDATE RAISE) is CANNOT READ with the trigger reason, never proven; its id is still
+        read from x_content. (Review r7's one-line fix, triggers off only, proves and reads x.)"""
+        for k, (m, idc) in enumerate((("fts5", "rowid"), ("fts4", "docid"))):
+            with self.subTest(module=m):
+                n = 986 + k
+                p = self._write(f"raise{m}.db", f"CREATE VIRTUAL TABLE x USING {m}(a, b)",
+                                f"INSERT INTO x({idc}, a, b) VALUES (3, NULL, 'see CON-{n}')", _R12_RAISE)
+                q = self.fx.tool("next", "--no-tree-scan", "--db", p)
+                self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+                self.assertIn(f"CANNOT READ: database:file:{p}:x: " + _R12_TRIGGER_REASON, q.stderr)
+                q = self.fx.tool("check", f"CON-{n}", "--no-tree-scan", "--db", p)
+                self.assertEqual(q.stdout.strip(),
+                                 f"CON-{n}: USED (database-text:file:{p}:x_content) (PARTIAL: --no-tree-scan)")
+
+    def test_r12_l3_rows_changed_by_the_proof(self):
+        """L3 alone (L1 and L2 knocked out): the decoy's trigger runs and empties c while the proof
+        writes; the rows read back differ from the rows read before (with the NULL cells now '00'):
+        CANNOT READ, never 'free'. This is the independent count cross-check."""
+        mod = self._module()
+        mod._make_inert = lambda con: None
+        mod._is_inert = lambda con: True
+        mod._shadow_triggers = lambda con, name: []
+        for attack in ("table", "view"):
+            with self.subTest(attack=attack):
+                create, row = _R12_CONTENTLESS["fts5"]
+                p = self._write(f"l3{attack}.db", create, row.format(n=973), *_R12_DECOYS["fts5"][attack])
+                scan, bad = self._read(mod, p)
+                self.assertTrue(bad.get("c", "").startswith(_R12_ROWS_CHANGED_REASON), bad)
+                self.assertNotIn(973, scan.mentioned)
+        # A stored table whose trigger changes a cell the proof did not write (another column; the
+        # proven column of a row that is not NULL): the rows differ, never 'proven'.
+        for case, rows, trig in (
+                ("other column", ("(3, NULL, 'see CON-976')",),
+                 "UPDATE x_content SET c1 = 'other' WHERE id = new.id"),
+                ("kept value", ("(3, NULL, 'p')", "(4, 'q', 'p')"),
+                 "UPDATE x_content SET c0 = 'zz' WHERE c0 = 'q'")):
+            with self.subTest(case=case):
+                p = self._write(f"l3{case.replace(' ', '')}.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                                *(f"INSERT INTO x(rowid, a, b) VALUES {r}" for r in rows),
+                                f"CREATE TRIGGER t AFTER UPDATE ON x_content BEGIN {trig}; END")
+                scan, bad = self._read(mod, p)
+                self.assertTrue(bad.get("x", "").startswith(_R12_ROWS_CHANGED_REASON), (case, bad))
+
+    def test_r12_integrity_error_is_cannot_read(self):
+        """An integrity check that fails with an error (not a report) is CANNOT READ for that table,
+        never a pass; the error text is shown."""
+        mod = self._module()
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE notes (v TEXT)")
+        con.execute("INSERT INTO notes VALUES ('CON-977')")
+
+        class _Failing(_ConProxy):
+            def execute(self, sql, *args):
+                if "integrity_check" in sql:
+                    raise sqlite3.OperationalError("disk I/O error")
+                return _ConProxy.execute(self, sql, *args)
+        found, bad = mod.read_tables(_Failing(con), "CON")
+        self.assertIn(("notes", _R12_INTEGRITY_REASON + "disk I/O error): its rows are not trusted"), bad)
+        self.assertEqual(found, [], "the table is not read")
+        found, bad = mod.read_tables(_ConProxy(con), "CON")
+        self.assertEqual(bad, [], "control")
+        self.assertTrue(found, "control: the id is read")
+
+    def test_r12_btree_check(self):
+        """The whole-file b-tree check (_structure): a row that starts with '*** in database ' is
+        page damage (returned as 'fails (...)'), any other row is a per-table or full-text message
+        (left to the reader, None), an error is 'cannot run (...)' (never a pass); rows may be bytes
+        or text. End to end: a table whose root page is pointed at another table's b-tree makes the
+        copy BLIND with the check's own text, and so does schema code naming a function sqlite lacks
+        (the check cannot run; the rule user_function_in_check reads every copy source)."""
+        mod = self._module()
+
+        class _Fixed:
+            def __init__(self, rows=None, error=None):
+                self.rows, self.error = rows, error
+
+            def execute(self, sql, *args):
+                if self.error:
+                    raise self.error
+                rows = self.rows
+
+                class _R:
+                    def fetchall(self_inner):
+                        return list(rows)
+                return _R()
+        for rows, want in (([(b"ok",)], None), ([("ok",)], None),
+                           ([(b"unable to validate the inverted index for FTS4 table main.c: SQL logic error",)],
+                            None),
+                           ([("wrong # of entries in index notes_ab",), ("row 1 missing from index notes_ab",)],
+                            None),
+                           ([(b"*** in database main ***\nPage 2: never used",)],
+                            "fails (*** in database main *** Page 2: never used)"),
+                           ([("x",), ("*** in database main ***\n2nd reference to page 3",)],
+                            "fails (*** in database main *** 2nd reference to page 3)")):
+            with self.subTest(rows=rows):
+                self.assertEqual(mod._structure(_Fixed(rows)), want)
+        self.assertEqual(mod._structure(_Fixed(error=sqlite3.OperationalError("disk I/O error"))),
+                         "cannot run (disk I/O error)")
+        p = os.path.join(self.fx.root, "btree.db")
+        write_db(p, [])
+        _sql("CREATE TABLE notes (v TEXT)", "INSERT INTO notes VALUES ('see CON-973')",
+             "CREATE TABLE other (v TEXT)", "INSERT INTO other VALUES ('x')")(p)
+        _point_table("notes", "other", False, "CON-973")(p)
+        r = self.fx.tool("check", "CON-973", "--no-tree-scan", "--db", p)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("BLIND", r.stdout + r.stderr)
+        self.assertIn("b-tree check of the whole file fails (*** in database main *** 2nd reference "
+                      "to page", r.stdout + r.stderr)
+        q = os.path.join(self.fx.root, "nofn.db")
+        write_db(q, [])
+        _forged_schema_code("CREATE TABLE notes (v TEXT CHECK (no_such_fn(v) IS NOT NULL))", None, 972)(q)
+        r = self.fx.tool("check", "CON-972", "--no-tree-scan", "--db", q)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("BLIND", r.stdout + r.stderr)
+        self.assertIn("b-tree check of the whole file cannot run (unknown function: no_such_fn())",
+                      r.stdout + r.stderr)
+
+    def test_r12_l3_keeps_a_proven_null(self):
+        """L3 control: a stored table with NULL cells in two rows and equal other cells is proven
+        (the check compares the rows as a multiset, no rowid); an FTS4 uncompress function that
+        changes '00' (upper keeps it, unhex does not) is still proven: one value for every proven
+        cell."""
+        mod = self._module()
+        p = self._write("l3ok.db", "CREATE VIRTUAL TABLE x USING fts5(a, b)",
+                        "INSERT INTO x(rowid, a, b) VALUES (3, NULL, 'same')",
+                        "INSERT INTO x(rowid, a, b) VALUES (4, NULL, 'same')",
+                        "INSERT INTO x(rowid, a, b) VALUES (5, 'see CON-974', 'same')")
+        scan, bad = self._read(mod, p)
+        self.assertEqual(bad, {})
+        self.assertIn(974, scan.mentioned)
+        for comp, unc in _COMPRESS:
+            with self.subTest(compress=comp):
+                p = self._write(f"l3{comp}.db", f"CREATE VIRTUAL TABLE x USING fts4(a, b, compress={comp}, "
+                                f"uncompress={unc})", "INSERT INTO x(docid, a, b) VALUES (3, NULL, 'see CON-975')")
+                scan, bad = self._read(mod, p)
+                self.assertEqual(bad, {})
+                self.assertEqual(scan.mentioned.get(975), "database-text:file:" + p + ":x")
+
+    def test_r12_unknown_catalogue_kind_is_cannot_read(self):
+        """A catalogue kind this tool does not know (sqlite lists table, shadow, virtual and view
+        today) is CANNOT READ, never skipped as if it held no rows."""
+        mod = self._module()
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE notes (v TEXT)")
+        found, bad = mod.read_tables(_ConProxy(con, extra=[(b"strange", b"materialized")]), "CON")
+        self.assertIn(("strange", "a table of a kind this tool does not know (materialized): it is not read"),
+                      bad)
+        found, bad = mod.read_tables(_ConProxy(con), "CON")
+        self.assertEqual(bad, [], "control")
+
+    def test_r12_vanished_copy_is_blind_with_its_text(self):
+        """Review r7 N6 (mutant RR16): a copy whose file disappears while it is read is BLIND with
+        the text that says so."""
+        mod = self._module()
+        d = tempfile.mkdtemp(dir=self.fx.root)
+        src = os.path.join(self.fx.root, "gone.db")
+        write_db(src, [])
+        mod._read_part = lambda path, label: None
+        with self.assertRaises(mod.Blind) as cm:
+            mod.snapshot(src, "file:gone.db", d)
+        self.assertEqual(str(cm.exception), "database copy file:gone.db disappeared while it was read")
+        self.assertEqual(os.listdir(d), [])
+
+    def test_r12_super_journal_signed_byte_0x80(self):
+        """Review r7 N2 (mutant RR3): a name with the byte 0x80 (Cyrillic 'р' is d1 80) whose record
+        carries the SIGNED sum (x86-64) is BLIND: 0x80 is -128 as a signed char."""
+        n = 980
+        p = self._hot(n)
+        name = os.path.join(self.fx.root, "рezerva").encode("utf-8")
+        self.assertIn(0x80, name, "precondition: the name holds the byte 0x80")
+        _append_super(p + "-journal", name, signed=True)
+        q = self._check(n, p)
+        self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+        self.assertIn("BLIND", q.stdout + q.stderr)
+        self.assertIn("names a super-journal", q.stdout + q.stderr)
+
+    def test_r12_super_journal_negative_signed_sum(self):
+        """Review r7 N2 (mutant RR4): a name whose SIGNED sum is negative (many bytes above 0x7f, no
+        0x80) matches only after masking to 32 bits: BLIND."""
+        n = 981
+        p = self._hot(n)
+        part = "сопственикподаци"
+        name = os.path.join(self.fx.root, part).encode("utf-8")
+        while sum(c - 256 if c >= 128 else c for c in name) >= 0:
+            part += "сопственикподаци"
+            name = os.path.join(self.fx.root, part).encode("utf-8")
+        self.assertNotIn(0x80, name, "precondition: no 0x80 (that is the RR3 case)")
+        self.assertLess(sum(c - 256 if c >= 128 else c for c in name), 0, "precondition: negative sum")
+        _append_super(p + "-journal", name, signed=True)
+        q = self._check(n, p)
+        self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
+        self.assertIn("names a super-journal", q.stdout + q.stderr)
+
+    def test_r12_super_journal_length_boundary(self):
+        """Review r7 N5 (mutant RR2): sqlite accepts a super-journal name that fills the journal up to
+        its 16-byte trailer (pager.c readSuperJournal rejects only len > szJ-16): BLIND. Control:
+        one byte longer than that is no record, the copy is read and its row found."""
+        import struct
+        decoy = os.path.join(self.fx.root, "decoy-rr2").encode()
+        ck = sum(c - 256 if c >= 128 else c for c in decoy) & 0xFFFFFFFF
+        for k, (length, want) in enumerate(((len(decoy), 2), (len(decoy) + 1, 1))):
+            with self.subTest(length=length):
+                n = 982 + k
+                d = os.path.join(self.fx.root, str(n))
+                os.mkdir(d)
+                p = os.path.join(d, "w.db")
+                write_db(p, [(f"CON-{n}", "row", "t")])
+                with open(p + "-journal", "wb") as fh:
+                    fh.write(decoy + struct.pack(">II", length, ck) + _JOURNAL_MAGIC)
+                q = self._check(n, p)
+                self.assertEqual(q.returncode, want, q.stdout + q.stderr)
+                if want == 2:
+                    self.assertIn("names a super-journal", q.stdout + q.stderr)
+                else:
+                    self.assertIn(f"CON-{n}: USED", q.stdout)
 
 
 if __name__ == "__main__":
