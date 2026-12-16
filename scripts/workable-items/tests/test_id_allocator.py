@@ -2247,7 +2247,7 @@ def _r10_fts_rules():
                          "CREATE VIEW vw AS SELECT rowid AS rowid, 'see CON-' || n AS body FROM nums",
                          f"CREATE VIRTUAL TABLE e USING {m}(body, content='vw')",
                          f"INSERT INTO e({idc}, body) SELECT rowid, body FROM vw"),
-                    {a: "table:e"}, {}))
+                    {a: "cannot-read:e"}, {"reason": "a full-text table whose index does not match the text it reads back ("}))
         a = next(_R10_IDS)
         out.append((f"{m}_external_missing", (f"external-content {m} whose content table does not "
                     "exist: CANNOT READ"),
@@ -2945,7 +2945,7 @@ def _r13_shadow_rules():
                 cols, row, body = "v TEXT", "'items'", "SELECT 'items' AS v"
             make = (f"CREATE TABLE {name} ({cols})", f"INSERT INTO {name} VALUES ({row})") if kind == "table" \
                 else (f"CREATE VIEW {name} AS {body}",)
-            out.append((f"r13_shadow_{name.lower()}_{kind}",
+            out.append((f"r13_shadow_{name.lower() if name == name.lower() else 'upper_' + name.lower()}_{kind}",
                         (f"a {kind} named {name} (sqlite resolves a table or view of that name before its "
                          "own pragma function): the tool never asks the database for its table list through "
                          "that name; the id in notes is found"),
