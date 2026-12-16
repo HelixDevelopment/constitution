@@ -476,6 +476,63 @@ fx correctq "$F/H68/$DB" 7 2 Fixed '"docs/qa/old.txt"' "  docs/qa/mid.txt  " doc
 fx correctq "$F/H68/$DB" 8 2 Fixed '"docs/qa/zzz.txt"' docs/qa/final.txt docs/qa/final.txt; commit "$F/H68" c2
 newrepo "$F/H69"; vehicle "$F/H69"   # the FIRST step quotes only a prefix of the row's old value: exact match is required there
 fx correctq "$F/H69/$DB" 7 2 Fixed '"docs/qa/o"' docs/qa/new.txt docs/qa/new.txt; commit "$F/H69" c
+# ── review round 5 of the replacement (R5-01..R5-03): the later-step old= is exactly what correct_evidence.go can write.
+# FAC/FA7 are legal; FA1..FA3, FA5, FA6, FA8 are values the engine cannot print after a step that stored docs/qa/mid.txt.
+step2() { # step2 <dir> <quoted-old-of-step-2> [stored-new-of-step-1] [audit-ev-1]
+    newrepo "$F/$1"; vehicle "$F/$1"
+    fx correctq "$F/$1/$DB" 7 2 Fixed '"docs/qa/old.txt"' "${3:-docs/qa/mid.txt}" "${4:-docs/qa/mid.txt}"; commit "$F/$1" c1
+    fx correctq "$F/$1/$DB" 8 2 Fixed "$2" docs/qa/final.txt docs/qa/final.txt; commit "$F/$1" c2
+}
+step2 FAC '"docs/qa/mid.txt"'
+step2 FA1 '"docs/qa/m"'
+step2 FA2 '""'
+step2 FA3 '"d…"'
+step2 FA5 '"docs/qa/mid.txt…"'
+step2 FA6 '" …"'
+step2 FA7 '"docs/qa/mid.txt …"'
+step2 FA8 '"DOCS/qa/mid.txt"'
+step2 FA9 '"docs/qa/mid.txt\n"'
+step2 FU1g '"　docs/qa/mid.txt"' $'\xe3\x80\x80docs/qa/mid.txt' docs/qa/mid.txt
+step2 FU1h '"docs/qa/mid.txt　"' $'docs/qa/mid.txt\xe3\x80\x80' docs/qa/mid.txt
+# Go's TrimSpace does not trim U+001C..U+001F; Python's str.strip does (R5-02): the audit row of step 1 keeps the byte.
+# FU5/FU6: a long run of U+3000 padding is cut in the MIDDLE of a rune by the 80-byte cut (found by the Go oracle)
+ID40="$(printf '\xe3\x80\x80%.0s' $(seq 1 40))"
+Q26="$(printf '\\u3000%.0s' $(seq 1 26))"
+step2 FU5 "\"${Q26}\\xe3\\x80…\"" "${ID40}docs/qa/mid.txt" docs/qa/mid.txt
+step2 FU6 "\"${Q26}\\xe3\\x81…\"" "${ID40}docs/qa/mid.txt" docs/qa/mid.txt
+step2 FU2 '"\x1cdocs/qa/mid.txt"' $'\x1cdocs/qa/mid.txt' $'\x1cdocs/qa/mid.txt'
+# the final stored value is trimmed by Go's rule, not Python's (R5-02): a trailing U+001F is not trimmed, so the audit
+# row must carry it
+step2 FA10 '"docs/qa/mid.txt "' 'docs/qa/mid.txt ' 'docs/qa/mid.txt '   # the engine writes TrimSpace(new) to the audit row: a padded audit value is unwritable
+SP130="$(printf ' %.0s' $(seq 1 130))"
+step2 FA11 "\"docs/qa/mid.txt$(printf ' %.0s' $(seq 1 65))…\"" "docs/qa/mid.txt$SP130" docs/qa/mid.txt   # padding past the 120-byte cut, then the 80-byte cut
+step2 FA12 "\"$(printf ' %.0s' $(seq 1 80))…\"" "${SP130}docs/qa/mid.txt" docs/qa/mid.txt
+newrepo "$F/FU4"; vehicle "$F/FU4"   # a stored value that starts with U+001C: Go keeps it, Python's strip would not
+fx correctq "$F/FU4/$DB" 7 2 Fixed '"docs/qa/old.txt"' $'\x1cdocs/qa/new.txt' $'\x1cdocs/qa/new.txt'; commit "$F/FU4" c1
+newrepo "$F/FU3"; vehicle "$F/FU3"
+fx correctq "$F/FU3/$DB" 7 2 Fixed '"docs/qa/old.txt"' $'docs/qa/new.txt\x1f' docs/qa/new.txt; commit "$F/FU3" c1
+# one fixture per Go %q escape (R5-03): the first step quotes the row's old value, which the gate decodes to bytes
+esc() { # esc <id> <stored-bash-value> <quoted>
+    pre "$1" "$2"; fx correctq "$F/$1/$DB" 7 2 Fixed "$3" docs/qa/new.txt docs/qa/new.txt; commit "$F/$1" c
+}
+esc EA $'docs/qa/a\ab.txt' '"docs/qa/a\ab.txt"'
+esc EB $'docs/qa/a\bb.txt' '"docs/qa/a\bb.txt"'
+esc EF $'docs/qa/a\fb.txt' '"docs/qa/a\fb.txt"'
+esc EV $'docs/qa/a\vb.txt' '"docs/qa/a\vb.txt"'
+esc ET $'docs/qa/a\tb.txt' '"docs/qa/a\tb.txt"'
+esc EBS 'docs/qa/a\z.txt' '"docs/qa/a\\z.txt"'
+esc EQ 'docs/qa/a"z.txt' '"docs/qa/a\"z.txt"'
+esc EX1 $'docs/qa/a\x01z.txt' '"docs/qa/a\x01z.txt"'
+esc EX7 $'docs/qa/a\x7fz.txt' '"docs/qa/a\x7fz.txt"'
+esc EU1 $'docs/qa/a\xc2\xadz.txt' '"docs/qa/a­z.txt"'
+esc EU2 $'docs/qa/\xf3\xa0\x80\x81x.txt' '"docs/qa/\U000e0001x.txt"'
+EXS_V="docs/qa/$(printf 'x%.0s' $(seq 1 70))日z.txt"   # 8+70 = 78 bytes, then a 3-byte character: the 80-byte cut splits it
+esc EXS "$EXS_V" "\"docs/qa/$(printf 'x%.0s' $(seq 1 70))\\xe6\\x97…\""
+# negative per escape: a wrong code point or a wrong escape letter is refused (the decoder must not accept a different byte)
+esc EN1 $'docs/qa/a\tb.txt' '"docs/qa/a b.txt"'
+esc EN2 $'docs/qa/\xf3\xa0\x80\x81x.txt' '"docs/qa/\U000e0002x.txt"'
+esc FA13 'docs/qa/old.txt' '" docs/qa/old.txt"'
+esc EN3 $'docs/qa/a\ab.txt' '"docs/qa/a\bb.txt"'
 # H39: a blank added to evidence_path with no audit row at all
 newrepo "$F/H39"; vehicle "$F/H39"; fx set "$F/H39/$DB" 2 evidence_path "docs/qa/old.txt "; commit "$F/H39" blank
 # H40/H41: no local trunk branch; only a remote-tracking trunk (origin, then a remote of another name) (R3 (a))
@@ -573,6 +630,11 @@ CASES=(
     "H54 1 H54" "H55 1 H55" "H56 1 H56" "H57 1 H57" "H58 0 H58" "H59 2 H59"
     "H60 1 H60" "H61 2 H61" "H62 0 H62 --trunk origin/main"
     "H63 0 H63" "H64 0 H64" "H65 0 H65" "H66 0 H66" "H67 0 H67" "H68 1 H68" "H69 1 H69"
+    "FAC 0 FAC" "FA1 1 FA1" "FA2 1 FA2" "FA3 1 FA3" "FA5 1 FA5" "FA6 0 FA6" "FA7 0 FA7" "FA8 1 FA8" "FA9 1 FA9"
+    "FA10 1 FA10" "FA11 0 FA11" "FA12 0 FA12"
+    "FU1g 0 FU1g" "FU1h 0 FU1h" "FU2 0 FU2" "FU3 1 FU3" "FU4 0 FU4" "FU5 0 FU5" "FU6 1 FU6"
+    "EA 0 EA" "EB 0 EB" "EF 0 EF" "EV 0 EV" "ET 0 ET" "EBS 0 EBS" "EQ 0 EQ" "EX1 0 EX1" "EX7 0 EX7" "EU1 0 EU1"
+    "EU2 0 EU2" "EXS 0 EXS" "FA13 1 FA13" "EN1 1 EN1" "EN2 1 EN2" "EN3 1 EN3"
 )
 [ "$REAL_OK" -eq 1 ] && CASES+=("H17 1 H17" "H17b 0 H17b")
 
@@ -596,6 +658,25 @@ for spec in "${CASES[@]}"; do
     else bad "$id expected exit $want, got $got: $(tr '\n' ' ' < "$TMP/out_real_${id}.txt" | cut -c1-400)"; fi
 done
 [ "$REAL_OK" -eq 1 ] || echo "SKIPPED: H17 and H17b — the repository has no tracked $DB at HEAD (named, not passed)"
+
+# R5-10: a failing `git for-each-ref` (listing remote-tracking refs) must be BLIND (exit 2), never "no remote copies".
+# The shim is a test double for the git BINARY in a GATE-LOGIC test (§11.4.289(C)(2)); it fails ONLY for for-each-ref.
+newrepo "$F/H70"; fx set "$F/H70/$DB" 3 on_date 2026-01-03; commit "$F/H70" trunk-edit
+vehicle "$F/H70"; fx append "$F/H70/$DB" 7; commit "$F/H70" a1
+mkdir -p "$TMP/shim70"
+REALGIT="$(command -v git)"
+printf '#!/bin/sh\ncase " $* " in *" for-each-ref "*) echo "fatal: simulated for-each-ref failure" >&2; exit 128;; esac\nexec %s "$@"\n' "$REALGIT" > "$TMP/shim70/git"
+chmod +x "$TMP/shim70/git"
+r510() { PATH="$TMP/shim70:$PATH" bash "$1" --root "$F/H70" --quiet > "$TMP/out_r510.txt" 2>&1; echo $?; }
+got="$(r510 "$GATE")"
+if [ "$got" = 2 ] && grep -q 'for-each-ref' "$TMP/out_r510.txt"; then ok "H70 failing for-each-ref is BLIND (2), names the cause"; else bad "H70 expected 2 naming for-each-ref, got $got: $(tr '\n' ' ' < "$TMP/out_r510.txt" | cut -c1-300)"; fi
+# polarity: without the shim the same repo is judged normally (not 2)
+PATH="$PATH" bash "$GATE" --root "$F/H70" --quiet >/dev/null 2>&1; g2=$?
+if [ "$g2" != 2 ]; then ok "H70 control: same repo without the shim is not BLIND (exit $g2)"; else bad "H70 control: expected non-2 without shim"; fi
+sed 's/|| REF_LIST_ERR=/|| : REF_LIST_ERR=/' "$GATE" > "$TMP/mut_r510.sh"
+cmp -s "$GATE" "$TMP/mut_r510.sh" && bad "R510 mutant identical to gate (needle missing)"
+got="$(r510 "$TMP/mut_r510.sh")"
+if [ "$got" != 2 ]; then ok "R510 mutant (for-each-ref status ignored) killed by H70 (exit $got)"; else bad "R510 mutant SURVIVED"; fi
 
 # ── 2. mutants ─────────────────────────────────────────────────────────────
 # mutant <name> <needle-off 0|1> <old> <new> : write a one-place copy, refuse unless <old> occurs exactly once.
@@ -687,7 +768,7 @@ check_mutant AHR1N 1 '(g(a, "atm_id") == g(trow_r, "atm_id")
                 and g(a, "event_type")' '(g(a, "event_type")' H27
 check_mutant AHR2N 1 '                and g(a, "by") == "AI"
 ' '' H28
-check_mutant AHR3N 1 'if steps and (cur or "") == (target or "").strip():' 'if steps:' H29 H38
+check_mutant AHR3N 1 'if steps and (cur or "") == go_trim(target or ""):' 'if steps:' H29 H38
 # AHR4N is equivalent: an audit row's expected reason embeds "history_id=<rid> event=", so one audit row can match
 # the steps of one row only; every row id is judged once (sorted(prow) has no duplicates); and one chain walk is a
 # single forward pass over `added`, so it never meets the same audit row twice. `used` is a second, redundant fence.
@@ -705,7 +786,7 @@ check_mutant AHM4N 1 'CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"
 check_mutant AHM5N 1 'old=" % (rid, ev)' 'old=" % (3, ev)' H36 H5
 check_mutant CW2N 1 '                cur = g(a, "evidence_path")
 ' '' H5 H37
-check_mutant CW3N 1 'if steps and (cur or "") == (target or "").strip():' 'if (cur or "") == (target or "").strip():' H39
+check_mutant CW3N 1 'if steps and (cur or "") == go_trim(target or ""):' 'if (cur or "") == go_trim(target or ""):' H39
 # non-text values: each type check is load-bearing only together with the judge's crash guard (GM23): either one
 # alone turns a comparator crash into BLIND or into a type-check FAIL, never into a PASS.
 check_mutant GM23 0 '[ "$nv" -gt 0 ] ||' 'true ||' EQUIVALENT
@@ -718,15 +799,14 @@ X_OLD2='' X_NEW2=''
 
 # ── review round 5 (F3/F4): the old= decoder and the padded intermediate of a double correction ──────────────────
 check_mutant OM1 1 '        if first:
-            return False' '        if False:
-            return False' H69
-check_mutant OM2 1 'startswith(core.strip())' 'startswith(core)' H65 H67
-check_mutant OM3 1 '                core = core[:-len(mark)]
-                break' '                break' H67
-check_mutant OM4 1 'return (cur_now or "").encode("utf-8", "surrogateescape").startswith(core.strip())' 'return True' H68
-check_mutant OM5 1 '        if b == exact:
-            return True' '        if False:
-            return True' H5
+            return b == exact' '        if False:
+            return b == exact' FA13
+check_mutant OM2 1 'if go_trim(a) != a:' 'if False:' FA10
+check_mutant OM3 1 '    fillers = ("", "\n", "\r", " " * 130)' '    fillers = ("", " " * 130)' H66 FA6 FA7
+check_mutant OM4 1 '                    if snippet(w1 + a + q + f2) == b:' '                    if True:' H68 FA1 FA2 FA3 FA5 FA8 FA9
+check_mutant OM5 1 '            return b == exact' '            return True' H69 FA13
+check_mutant OM6 1 '        if not isinstance(aev, str) or go_trim(aev) != aev:' '        if not isinstance(aev, str):' FA10
+check_mutant OM7 1 '(cur or "") == go_trim(target or "")' '(cur or "") == (target or "").strip()' FU3 FU4
 check_mutant UQ1 1 '        elif e in "xuU":' '        elif e in "xU":' H63
 check_mutant UQ2 1 '        if e in ESC1:
             out.append(ESC1[e]); i += 1' '        if False:
@@ -736,7 +816,7 @@ check_mutant UQ3 1 '        if ch == '"'"'"'"'"':
             return bytes(out), i + 1' H5
 
 # ── review round 4 (R3): base selection ──────────────────────────────────────────────────────────────────────
-check_mutant BM1 0 "done < <(git -C \"\$ROOT\" for-each-ref --format='%(refname)' refs/remotes) ;;" 'done < /dev/null ;;' H40 H41 H41s H45 H46
+check_mutant BM1 0 'done <<<"$REF_LIST" ;;' 'done < /dev/null ;;' H40 H41 H41s H45 H46
 check_mutant BM1S 0 'case "$r" in refs/remotes/?*/"$TRUNK") ;; *) continue ;; esac' 'case "$r" in refs/remotes/*) ;; *) continue ;; esac' H41x
 check_mutant BM2 0 'elif LT="$(git' 'elif false && LT="$(git' H43 H44
 check_mutant BM3 0 'BASE_ERR="no trunk ref' 'NOTRUNK_IGNORED="no trunk ref' H42
@@ -751,6 +831,207 @@ check_mutant BM11 0 'if [ "${#MBS[@]}" -eq 0 ]; then' 'if [ "${#NOSHARE[@]}" -gt
 check_mutant BM12 0 'BASE_ERR="the merge-bases of HEAD with' 'NOOCT_IGNORED="the merge-bases of HEAD with' H61
 check_mutant BM13 0 '*/*|*:*|*^*|*~*|*@*) ;;' '__never_matches__) ;;' H62
 check_mutant BM14 0 '[ -n "$r" ] || continue' 'true' EQUIVALENT
+
+
+# ── 3. Go oracle (review r5 R5-01..R5-03): the comparator's string rules against the real Go code ─────────────────
+# correct_evidence.go / sync.go firstLine are re-run as a small Go program (the same three statements, the same
+# strings/fmt calls) on a corpus; the Python comparator must agree on TrimSpace, on the old= snippet, on the %q
+# decoding and must accept (old_possible) every old the engine can write. Needs `go`; without it this section is
+# SKIPPED (named, not passed).
+GO_OK=0
+if command -v go >/dev/null 2>&1; then
+    mkdir -p "$TMP/gorc" && cat > "$TMP/gorc/oracle.go" <<'GO'
+package main
+
+import (
+	"bufio"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"strings"
+)
+
+func firstLine(s string) string {
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		s = s[:i] + " …"
+	}
+	if len(s) > 120 {
+		s = s[:120] + " …"
+	}
+	return s
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		raw, err := hex.DecodeString(strings.TrimSpace(sc.Text()))
+		if err != nil {
+			fmt.Println("ERR")
+			continue
+		}
+		u := string(raw)
+		snip := firstLine(u)
+		if len(snip) > 80 {
+			snip = snip[:80] + "…"
+		}
+		fmt.Printf("%s\t%s\t%s\t%q\t%q\n", hex.EncodeToString(raw), hex.EncodeToString([]byte(strings.TrimSpace(u))),
+			hex.EncodeToString([]byte(snip)), snip, u)
+	}
+}
+GO
+    cat > "$TMP/gorc/corpus.py" <<'PY'
+import sys
+out = []
+def add(b):
+    out.append(b)
+for c in list(range(0, 0x3100)) + list(range(0x10000, 0x10200)) + list(range(0xE0000, 0xE0200)) + [0x10FFFF, 0xFEFF, 0x2FFFF]:
+    if 0xD800 <= c <= 0xDFFF:
+        continue
+    ch = chr(c).encode("utf-8")
+    add(b"a" + ch + b"b"); add(ch + b"docs/qa/x"); add(b"docs/qa/x" + ch); add(ch + b"docs/qa/x" + ch)
+for b in range(0x80, 0x100):
+    add(b"a" + bytes([b]) + b"b")
+add(b"docs/qa/" + b"x" * 70 + "日z".encode()); add(b"docs/qa/" + b"x" * 69 + "日z".encode()); add(b"docs/qa/" + b"x" * 71 + "日z".encode())
+add(b"x" * 79); add(b"x" * 80); add(b"x" * 81); add(b"x" * 119); add(b"x" * 120); add(b"x" * 121); add(b"x" * 200)
+add(b"x" * 78 + "日".encode()); add(b"x" * 118 + "日".encode()); add(b"x" * 117 + "日".encode())
+for n in (0, 1, 76, 77, 78, 79, 80, 116, 117, 118, 119, 120, 121, 130):
+    for br in (b"\n", b"\r", b"\r\n"):
+        add(b"x" * n + br + b"y"); add(b" " * n + br + b"docs/qa/y"); add(br + b"x" * n)
+for n in (0, 1, 2, 70, 77, 78, 79, 80, 81, 119, 120, 121, 130):
+    for sp in (b" ", b"\t", "　".encode(), b"\xc2\xa0", b"\x85" if False else b"\xc2\x85"):
+        add(sp * n + b"docs/qa/mid.txt" + sp * n)
+        add(sp * n + b"docs/qa/mid.txt")
+        add(b"docs/qa/mid.txt" + sp * n)
+        add(sp * n + b"\n" + b"docs/qa/mid.txt")
+        add(b"docs/qa/mid.txt" + sp * n + b"\n" + b"z")
+add(b""); add(b"\x1c\x1d\x1e\x1f"); add(b"\x1cdocs\x1f"); add(b"\xe2\x80\xa8docs/qa/m\xe2\x80\xa9")
+for u in out:
+    print(u.hex())
+PY
+    python3 -I "$TMP/gorc/corpus.py" > "$TMP/gorc/corpus.hex" && ( cd "$TMP/gorc" && go run oracle.go < corpus.hex > oracle.out 2> oracle.err ) \
+        && [ -s "$TMP/gorc/oracle.out" ] && GO_OK=1
+    [ "$GO_OK" -eq 1 ] || { echo "FAIL: the Go oracle did not run: $(head -c 300 "$TMP/gorc/oracle.err")"; FAIL=$((FAIL + 1)); }
+else
+    echo "SKIPPED: section 3 (Go oracle) — no go toolchain on this host (named, not passed)"
+fi
+cat > "$TMP/gorc/unit.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("cmpmod", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+bad = []
+n = 0
+for line in open(sys.argv[2], encoding="utf-8"):
+    f = line.rstrip("\n").split("\t")
+    if len(f) != 5:
+        bad.append("oracle line malformed: %r" % line[:80]); continue
+    u = bytes.fromhex(f[0]); trim = bytes.fromhex(f[1]); snip = bytes.fromhex(f[2]); qsnip, qraw = f[3], f[4]
+    us = u.decode("utf-8", "surrogateescape"); n += 1
+    tag = f[0][:40]
+    if m.go_trim(us).encode("utf-8", "surrogateescape") != trim:
+        bad.append("TrimSpace differs for %s" % tag)
+    if m.snippet(us) != snip:
+        bad.append("snippet differs for %s" % tag)
+    r = m.go_unquote_at(qsnip)
+    if r is None or r[0] != snip or r[1] != len(qsnip):
+        bad.append("%%q decode of the snippet differs for %s" % tag)
+    r = m.go_unquote_at(qraw)
+    if r is None or r[0] != u or r[1] != len(qraw):
+        bad.append("%%q decode of the raw value differs for %s" % tag)
+    a = trim.decode("utf-8", "surrogateescape")
+    if not m.old_possible(snip, a):
+        bad.append("old_possible refuses an old the engine writes: %s" % tag)
+    elif a and snip and m.old_possible(snip + b"x", a):
+        bad.append("old_possible accepts an old with a stray byte: %s" % tag)
+    if a and snip.strip(b" \t") and not snip.startswith(b" ") and m.old_possible(b"Z" + snip, a):
+        bad.append("old_possible accepts an old with a foreign first byte: %s" % tag)
+# hand-written refusals the Go corpus cannot express (the engine never emits them)
+if m.go_unquote_at('"\\x+1"') is not None:
+    bad.append("go_unquote_at accepts a malformed hex escape")
+if m.old_possible(b" x", " x"):
+    bad.append("old_possible accepts an untrimmed audit value")
+print("oracle records: %d" % n)
+for b in bad[:12]:
+    print("ORACLE-DIFF " + b)
+sys.exit(1 if bad else 0)
+PY
+extract_cmp() { # extract_cmp <gate> <out.py> : the comparator heredoc of a gate copy
+    awk '/^cat > "\$WORK\/cmp.py" <<.PY.$/{f=1;next} f&&/^PY$/{exit} f' "$1" > "$2"
+}
+oracle_unit() { # oracle_unit <gate> : 0 when the comparator agrees with the Go oracle on the whole corpus
+    extract_cmp "$1" "$TMP/gorc/cmp_$$.py" && [ -s "$TMP/gorc/cmp_$$.py" ] || return 2
+    python3 -I "$TMP/gorc/unit.py" "$TMP/gorc/cmp_$$.py" "$TMP/gorc/oracle.out" > "$TMP/gorc/unit_$$.log" 2>&1
+    local rc=$?; rm -f -- "${TMP:?}/gorc/cmp_$$.py"; return "$rc"
+}
+if [ "$GO_OK" -eq 1 ]; then
+    if oracle_unit "$GATE"; then ok "Go oracle: $(head -1 "$TMP/gorc/unit_$$.log"); TrimSpace, snippet, %q decoding and old_possible agree with Go"
+    else bad "Go oracle: the comparator disagrees with Go: $(head -c 600 "$TMP/gorc/unit_$$.log")"; fi
+fi
+unit_mutant() { # unit_mutant <name> <old> <new> : the Go oracle section must FAIL on a one-place copy
+    local g
+    [ "$GO_OK" -eq 1 ] || { echo "SKIPPED: $1 (no go)"; return; }
+    g="$(mutant "$1" 0 "$2" "$3")" || exit 2
+    if oracle_unit "$g"; then bad "$1 NOT killed by the Go oracle"; else ok "$1 killed by the Go oracle"; fi
+}
+
+# A recorded equivalent: the one-place copy must STILL agree with Go (so a change that makes it observable is seen).
+# UOC1/2/9: the 80-byte cut that follows erases any change at byte 119 or later. UOP2: "\n" and "\r" cut alike.
+# UOP3: the "\n" filler reaches every output the 130-space filler reaches for a non-empty audit value.
+unit_equiv() { # unit_equiv <name> <old> <new>
+    local g
+    [ "$GO_OK" -eq 1 ] || { echo "SKIPPED: $1 (no go)"; return; }
+    g="$(mutant "$1" 0 "$2" "$3")" || exit 2
+    if oracle_unit "$g"; then ok "$1 equivalent as recorded"; else bad "$1 was recorded equivalent but the oracle differs"; fi
+}
+
+# Go-oracle mutants: the whitespace set, the snippet cuts, every escape of the %q decoder
+unit_mutant UOP9 'if len(tail) == k and tail[0] >= 0xC0:' 'if False:'
+unit_mutant UOS1 '[9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680]' '[9, 10, 11, 12, 13, 32, 0xA0, 0x1680]'
+unit_mutant UOS2 '[9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680]' '[9, 10, 11, 12, 13, 32, 0x85, 0x1680]'
+unit_mutant UOS3 '[9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680]' '[9, 10, 11, 12, 13, 32, 0x85, 0xA0]'
+unit_mutant UOS4 'list(range(0x2000, 0x200B))' 'list(range(0x2000, 0x200A))'
+unit_mutant UOS5 '[0x2028, 0x2029, 0x202F, 0x205F, 0x3000]' '[0x2029, 0x202F, 0x205F, 0x3000]'
+unit_mutant UOS6 '[0x2028, 0x2029, 0x202F, 0x205F, 0x3000]' '[0x2028, 0x2029, 0x205F, 0x3000]'
+unit_mutant UOS7 '[0x2028, 0x2029, 0x202F, 0x205F, 0x3000]' '[0x2028, 0x2029, 0x202F, 0x3000]'
+unit_mutant UOS8 '[0x2028, 0x2029, 0x202F, 0x205F, 0x3000]' '[0x2028, 0x2029, 0x202F, 0x205F]'
+unit_mutant UOS9 '[9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680]' '[9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680, 0x1C, 0x1D, 0x1E, 0x1F]'
+unit_mutant UOS10 '[9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680]' '[9, 10, 11, 12, 13, 0x85, 0xA0, 0x1680]'
+unit_mutant UOS11 '[9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680]' '[9, 10, 12, 13, 32, 0x85, 0xA0, 0x1680]'
+unit_equiv UOC1 'if len(b) > 120:' 'if len(b) >= 120:'
+unit_equiv UOC2 'b = b[:120] + " …".encode("utf-8")' 'b = b[:119] + " …".encode("utf-8")'
+unit_mutant UOC3 'if len(b) > 80:' 'if len(b) >= 80:'
+unit_mutant UOC4 'b = b[:80] + "…".encode("utf-8")' 'b = b[:79] + "…".encode("utf-8")'
+unit_mutant UOC5 'b = b[:min(cut)] + " …".encode("utf-8")' 'b = b[:max(cut)] + " …".encode("utf-8")'
+unit_mutant UOC6 'cut = [k for k in (b.find(b"\r"), b.find(b"\n")) if k >= 0]' 'cut = [k for k in (b.find(b"\n"),) if k >= 0]'
+unit_mutant UOC7 'cut = [k for k in (b.find(b"\r"), b.find(b"\n")) if k >= 0]' 'cut = [k for k in (b.find(b"\r"),) if k >= 0]'
+unit_mutant UOC8 'b = b[:min(cut)] + " …".encode("utf-8")' 'b = b[:min(cut)] + "…".encode("utf-8")'
+unit_equiv UOC9 'b = b[:120] + " …".encode("utf-8")' 'b = b[:120] + "…".encode("utf-8")'
+unit_mutant UOE1 '"a": 7,' '"a": 6,'
+unit_mutant UOE2 '"b": 8,' '"b": 9,'
+unit_mutant UOE3 '"f": 12,' '"f": 11,'
+unit_mutant UOE4 '"n": 10,' '"n": 11,'
+unit_mutant UOE5 '"r": 13,' '"r": 12,'
+unit_mutant UOE6 '"t": 9,' '"t": 32,'
+unit_mutant UOE7 '"v": 11,' '"v": 12,'
+unit_mutant UOE8 '"\\": 92,' '"\\": 93,'
+unit_mutant UOE9 "'\"': 34}" "'\"': 35}"
+unit_mutant UOE10 '{"x": 2, "u": 4, "U": 8}' '{"x": 1, "u": 4, "U": 8}'
+unit_mutant UOE11 '{"x": 2, "u": 4, "U": 8}' '{"x": 2, "u": 3, "U": 8}'
+unit_mutant UOE12 '{"x": 2, "u": 4, "U": 8}' '{"x": 2, "u": 4, "U": 4}'
+unit_mutant UOE13 '            if e == "x":
+                out.append(v)' '            if False:
+                out.append(v)'
+unit_mutant UOE14 'if len(h) != n or not re.fullmatch(r"[0-9a-fA-F]+", h):' 'if len(h) != n:'
+unit_mutant UOP1 'if go_trim(a) != a:' 'if False:'
+unit_equiv UOP2 '    fillers = ("", "\n", "\r", " " * 130)' '    fillers = ("", "\r", " " * 130)'
+unit_equiv UOP3 '    fillers = ("", "\n", "\r", " " * 130)' '    fillers = ("", "\n", "\r")'
+unit_mutant UOP4 '    fillers = ("", "\n", "\r", " " * 130)' '    fillers = ("",)'
+unit_mutant UOP5 '            rest = bs[len(w1) + len(a):] if bs.startswith(w1 + a) else ""' '            rest = ""'
+unit_mutant UOP6 '    for p in _ws_prefixes(bs):
+        for f1 in fillers:' '    for p in [""]:
+        for f1 in fillers:'
+unit_mutant UOP7 '                    if snippet(w1 + a + q + f2) == b:' '                    if True:'
+unit_mutant UOP8 '                    if snippet(w1 + a + q + f2) == b:' '                    if snippet(w1 + a + q + f2).startswith(b[:3]):'
 
 echo "SUMMARY pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

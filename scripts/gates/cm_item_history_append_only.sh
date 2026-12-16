@@ -255,6 +255,53 @@ def snippet(old):
         b = b[:80] + "…".encode("utf-8")
     return b
 
+GO_SPACE = frozenset(chr(c) for c in [9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680] + list(range(0x2000, 0x200B))
+                     + [0x2028, 0x2029, 0x202F, 0x205F, 0x3000])  # Go unicode.IsSpace, read from go1.26.8 (a probe program)
+
+def go_trim(s):
+    """strings.TrimSpace: Python's str.strip also trims \\x1c-\\x1f and Go does not (review r5 R5-02)."""
+    i, j = 0, len(s)
+    while i < j and s[i] in GO_SPACE:
+        i += 1
+    while j > i and s[j - 1] in GO_SPACE:
+        j -= 1
+    return s[i:j]
+
+def _ws_prefixes(t):
+    out = [""]
+    for ch in t:
+        if ch not in GO_SPACE:
+            break
+        out.append(out[-1] + ch)
+    return out
+
+def old_possible(b, a):
+    """True when some U = ws1 + a + ws2 (ws1, ws2 Go whitespace) has snippet(U) == b, a being TrimSpace(U).
+    snippet() is the exact transformation of correct_evidence.go, so no prefix is accepted that the engine cannot
+    write. The whitespace is not recoverable from the audit row, so it is searched: every whitespace prefix of b is
+    a candidate ws1, extended by a line break or by padding longer than the 120-byte cut; ws2 likewise from what
+    follows a in b."""
+    if go_trim(a) != a:
+        return False
+    bs = b.decode("utf-8", "surrogateescape")
+    fillers = ("", "\n", "\r", " " * 130)
+    # A byte cut can end b inside a multibyte whitespace rune of the padding: add that rune as filler.
+    core = b[:-3] if b.endswith("…".encode("utf-8")) else b
+    for k in (1, 2):
+        tail = core[-k:]
+        if len(tail) == k and tail[0] >= 0xC0:
+            fillers += tuple(c * 130 for c in sorted(GO_SPACE)
+                             if len(c.encode("utf-8")) > k and c.encode("utf-8").startswith(tail))
+    for p in _ws_prefixes(bs):
+        for f1 in fillers:
+            w1 = p + f1
+            rest = bs[len(w1) + len(a):] if bs.startswith(w1 + a) else ""
+            for q in _ws_prefixes(rest):
+                for f2 in fillers:
+                    if snippet(w1 + a + q + f2) == b:
+                        return True
+    return False
+
 def load(path):
     con = sqlite3.connect(path)
     try:
@@ -314,6 +361,9 @@ def compare(p_path, t_path):
         reason = g(a, "reason") or ""
         if not isinstance(reason, str):
             return False  # a non-text reason is never written by correct_evidence.go
+        aev = g(a, "evidence_path")
+        if not isinstance(aev, str) or go_trim(aev) != aev:
+            return False  # correct_evidence.go writes TrimSpace(--evidence-path) to the audit row (R5-01)
         if not reason.startswith(prefix):
             return False
         q = go_unquote_at(reason[len(prefix):])
@@ -327,21 +377,14 @@ def compare(p_path, t_path):
                 and (tail == "" or tail.startswith(" reason=")))
 
     def old_matches(b, exact, first, cur_now):
-        """The old= bytes of a step. The first step quotes the value the row held in P, known exactly. A later step
-        quotes the value the previous step stored UNTRIMMED, but the audit row it must be derived from keeps only
-        the trimmed value (correct_evidence.go stores TrimSpace(new) in the audit row), so surrounding whitespace is
-        not recoverable: accept the exact snippet, or a snippet whose text, with its truncation marker and
-        surrounding whitespace removed, is a prefix of the trimmed value (review r5 F3)."""
-        if b == exact:
-            return True
+        """The old= bytes of a step. The first step quotes the value the row held in P, known exactly: the bytes must
+        equal the snippet of it. A later step quotes the value the previous step stored UNTRIMMED (correct_evidence.go
+        runs UPDATE with the raw --evidence-path and writes TrimSpace(it) to the audit row), so the audit row keeps A =
+        the trimmed value and the whitespace around it is not recoverable. The exact rule (review r5 R5-01): the bytes
+        are snippet(U) for SOME U = ws1 + A + ws2 with ws1 and ws2 made of Go whitespace; see old_possible."""
         if first:
-            return False
-        core = b
-        for mark in (" …".encode("utf-8"), "…".encode("utf-8")):
-            if core.endswith(mark):
-                core = core[:-len(mark)]
-                break
-        return (cur_now or "").encode("utf-8", "surrogateescape").startswith(core.strip())
+            return b == exact
+        return old_possible(b, cur_now or "")
 
     def sanctioned(rid, prow_r, trow_r):
         """A chain of one or more correct-history-evidence steps that takes evidence_path from its value in P to its
@@ -369,7 +412,7 @@ def compare(p_path, t_path):
                 cur = g(a, "evidence_path")
                 if not (cur is None or isinstance(cur, str)):
                     break
-        if steps and (cur or "") == (target or "").strip():
+        if steps and (cur or "") == go_trim(target or ""):
             used.update(steps)
             return True
         return False
@@ -458,7 +501,8 @@ def main():
     print("ERR\tusage: cmp.py selftest DIR | compare P T LABEL")
     return 2
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())
 PY
 
 # ── C0: control needle ─────────────────────────────────────────────────────
@@ -520,15 +564,20 @@ if [ -n "$HEAD_SHA" ]; then
         if t="$(git -C "$ROOT" rev-parse --verify --quiet "${TRUNK}^{commit}")"; then add_trunk "$TRUNK" "$t"; fi
         case "$TRUNK" in
             */*|*:*|*^*|*~*|*@*) ;;  # a path-like or revision expression names one commit; no remote copies to add
-            *) while IFS= read -r r; do
+            *) REF_LIST_ERR=""
+               REF_LIST="$(git -C "$ROOT" for-each-ref --format='%(refname)' refs/remotes 2>&1)" || REF_LIST_ERR="could not list refs/remotes (for-each-ref failed: ${REF_LIST%%$'\n'*})"
+               while IFS= read -r r; do
                    [ -n "$r" ] || continue
                    # review r5 F9: a remote whose name holds a slash (refs/remotes/a/b/<trunk>) is matched too, which the
                    # glob of for-each-ref could not do; the ref must end in /<trunk> with a remote name before it.
                    case "$r" in refs/remotes/?*/"$TRUNK") ;; *) continue ;; esac
                    if t="$(git -C "$ROOT" rev-parse --verify --quiet "${r}^{commit}")"; then add_trunk "${r#refs/remotes/}" "$t"; fi
-               done < <(git -C "$ROOT" for-each-ref --format='%(refname)' refs/remotes) ;;
+               done <<<"$REF_LIST" ;;
         esac
-        if [ "${#TRUNK_SHAS[@]}" -eq 0 ]; then
+        if [ -n "${REF_LIST_ERR:-}" ]; then
+            # R5-10: a listing that failed must not read as "no remote copies" (fail closed, BLIND).
+            BASE_ERR="$REF_LIST_ERR"
+        elif [ "${#TRUNK_SHAS[@]}" -eq 0 ]; then
             BASE_ERR="no trunk ref '${TRUNK}' resolves (no local branch, no remote-tracking */${TRUNK}): the gate cannot tell where HEAD left the trunk; name the base with --base or the trunk with --trunk"
         else
             MBS=(); USED=()
