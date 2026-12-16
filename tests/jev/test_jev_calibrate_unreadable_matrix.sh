@@ -15,9 +15,13 @@
 #              quiet:0  quiet:5  quiet:16(=MAX)  skip:0  skip:5  forced:0(MAX=1)  forced:5(MAX=6)  forced:16(MAX=16)
 #            "busy" is produced by an input that is NOT unusable; with all three unusable there is none (the memory refusal
 #            comes first there anyway).
+#   files    the persisted artifacts are dimensions too (round-1 review, mutants F7/F8: a refusal that fired only when a state file
+#            existed, or only before the first calibration): the STATE file present (valid, holding busy_skips) or ABSENT (only the
+#            busy_skips 0 paths), and the calibration STATUS file absent (this file, shard 1) or present with work still to do
+#            (test_jev_calibrate_unreadable_matrix_status.sh, shard 2, which sources this file with MATRIX_SHARD=status).
 # Expectation per cell: rc 0; nothing on stderr; exactly one note per unusable input on stdout and one warn line in the log,
 # naming that input, and none for a usable one; memory unusable: calibrator NOT run, the refusal logged and printed, busy_skips
-# unchanged, never a starvation override; otherwise quiet runs (and resets busy_skips), busy-skip does not run (busy_skips+1),
+# unchanged (the state file byte for byte, or still absent), never a starvation override; otherwise quiet runs (and resets busy_skips), busy-skip does not run (busy_skips+1),
 # forced runs at parallel 1 (and resets).
 # Mutants (round-5 review's, adopted verbatim in effect, plus own and the earlier T5m ones) must each be killed by a cell.
 set -uo pipefail
@@ -67,14 +71,19 @@ bad_path() { # bad_path <cpu|mem|load> <malformation> -> the path handed to the 
   esac
 }
 
-# cell <script> <cell dir> <subset|-> <malformation> <run kind> <path> <start> <max> — runs one cell and writes <cell dir>/verdict:
+MATRIX_SHARD="${MATRIX_SHARD:-nostatus}"   # nostatus | status (set by the shard 2 file; a plain shell variable, never exported)
+case "$MATRIX_SHARD" in nostatus|status) ;; *) echo "FATAL: MATRIX_SHARD must be nostatus or status" >&2; exit 2 ;; esac
+STATUS_JSON='{"version":1,"samples_watermark_ts":10,"inputs_fingerprint":"older-inputs","last_run_ts":1}'   # trigger and stale still HAVE work
+
+# cell <script> <cell dir> <subset|-> <malformation> <run kind> <path> <start> <max> <state file: valid|absent> — runs one cell and writes <cell dir>/verdict:
 # empty = as expected, else one line per mismatch.
 cell() {
-  local script="$1" d="$2" sub="$3" mal="$4" kind="$5" path="$6" start="$7" max="$8" v=""
+  local script="$1" d="$2" sub="$3" mal="$4" kind="$5" path="$6" start="$7" max="$8" sf="$9" v="" before="absent"
   local cpu="$F/quiet_psi" mem="$F/quiet_psi" load="$F/quiet_load" bc=0 bm=0 bl=0 in_s=",$3,"
   mkdir -p "$d/state"; : > "$d/fake.log"; : > "$d/state/calibration-schedule.log"
   cp "$F/sample.jsonl" "$d/state/calibration-samples.jsonl"
-  printf '{"version":1,"busy_skips":%s,"updated_ts":1}\n' "$start" > "$d/state/calibration-schedule.state.json"
+  if [ "$sf" = valid ]; then before="{\"version\":1,\"busy_skips\":$start,\"updated_ts\":1}"; printf '%s\n' "$before" > "$d/state/calibration-schedule.state.json"; fi
+  [ "$MATRIX_SHARD" != status ] || printf '%s\n' "$STATUS_JSON" > "$d/state/jev-calibration-status.json"
   case "$in_s" in *,cpu,*) cpu="$(bad_path cpu "$mal")"; bc=1 ;; esac
   case "$in_s" in *,mem,*) mem="$(bad_path mem "$mal")"; bm=1 ;; esac
   case "$in_s" in *,load,*) load="$(bad_path load "$mal")"; bl=1 ;; esac
@@ -86,7 +95,10 @@ cell() {
     JEV_LOADAVG_FILE="$load" bash "$script" --run "$kind" >"$d/o" 2>"$d/e" || rc=$?
   local out log calls err state skips line n
   out="$(<"$d/o")"; err="$(<"$d/e")"; calls="$(<"$d/fake.log")"; log="$(<"$d/state/calibration-schedule.log")"
-  state="$(<"$d/state/calibration-schedule.state.json")"; skips="?"; [[ "$state" =~ \"busy_skips\":([0-9]+) ]] && skips="${BASH_REMATCH[1]}"
+  state=absent; skips=absent
+  if [ -f "$d/state/calibration-schedule.state.json" ]; then
+    state="$(<"$d/state/calibration-schedule.state.json")"; skips="?"; [[ "$state" =~ \"busy_skips\":([0-9]+) ]] && skips="${BASH_REMATCH[1]}"
+  fi
   [ "$rc" = 0 ] || v+="rc=$rc"$'\n'
   [ -z "$err" ] || v+="stderr: ${err%%$'\n'*}"$'\n'
   cnt "$out" 'unreadable:'; n=$CN; [ "$n" = $((bc + bm + bl)) ] || v+="stdout notes=$n want $((bc + bm + bl))"$'\n'
@@ -100,7 +112,8 @@ cell() {
   local want_calls want_skips extra=""
   [ "$kind" != weekly ] || extra=" --sample 200"
   if [ "$bm" = 1 ]; then
-    want_calls=""; want_skips="$start"
+    want_calls=""; want_skips="$skips"
+    [ "$state" = "$before" ] || v+="a refusal changed the state file: [$state] was [$before]"$'\n'
     cnt "$log" "skip kind=$kind reason=fail-closed-memory-ceiling"; [ "$CN" = 1 ] || v+="no single fail-closed log line"$'\n'
     cnt "$out" "fail closed"; [ "$CN" -ge 1 ] || v+="stdout does not say fail closed"$'\n'
     cnt "$log" "starvation-bound"; [ "$CN" = 0 ] || v+="starvation override logged over a memory refusal"$'\n'
@@ -124,20 +137,23 @@ cnt() { # cnt <text> <fixed string> -> CN = the number of lines of <text> that c
 count() { cnt "$1" "$2"; printf '%s' "$CN"; }
 
 CELLS=()
-for st in "${STATES[@]}"; do for kind in $RUN_KINDS; do for p in $PATHS; do CELLS+=("$st $kind $p"); done; done; done
+for st in "${STATES[@]}"; do for kind in $RUN_KINDS; do for p in $PATHS; do
+  CELLS+=("$st $kind $p valid")
+  case "$p" in *:0:*) CELLS+=("$st $kind $p absent") ;; esac   # an absent state file reads as busy_skips 0
+done; done; done
 # matrix <script> <out dir> <stop|all> — runs the cells PAR at a time. "all" runs them in table order. "stop" (mutants) visits the
 # same cells in a fixed stride order (every table region early) and ends at the first batch with a mismatch; a surviving mutant
 # visits every cell. Sets M_RUN (cells run), M_BAD (cells with a mismatch).
 PAR=$(( $(nproc 2>/dev/null || echo 2) / 2 )); [ "$PAR" -ge 1 ] || PAR=1; [ "$PAR" -le 6 ] || PAR=6
 STRIDE=797   # prime; that it is coprime with the cell count (so the stride order is a permutation) is checked below
 matrix() {
-  local script="$1" out="$2" mode="$3" st kind p path start max i n d batch=() total=${#CELLS[@]}
+  local script="$1" out="$2" mode="$3" st kind p sf path start max i n d batch=() total=${#CELLS[@]}
   M_RUN=0; M_BAD=0; mkdir -p "$out"
   for (( i = 0; i < total; i++ )); do
     n=$i; [ "$mode" != stop ] || n=$(( (i * STRIDE) % total ))
-    read -r st kind p <<<"${CELLS[$n]}"; IFS=: read -r path start max <<<"$p"
-    d="$out/$n"; mkdir -p "$d"; printf '%s/%s/%s\n' "$st" "$kind" "$p" > "$d/id"
-    cell "$script" "$d" "${st%/*}" "${st#*/}" "$kind" "$path" "$start" "$max" &
+    read -r st kind p sf <<<"${CELLS[$n]}"; IFS=: read -r path start max <<<"$p"
+    d="$out/$n"; mkdir -p "$d"; printf '%s/%s/%s/state-%s/%s\n' "$st" "$kind" "$p" "$sf" "$MATRIX_SHARD" > "$d/id"
+    cell "$script" "$d" "${st%/*}" "${st#*/}" "$kind" "$path" "$start" "$max" "$sf" &
     batch+=("$d")
     while [ "$(jobs -rp | wc -l)" -ge "$PAR" ]; do wait -n || true; done
     if [ "$mode" = stop ] && [ "${#batch[@]}" -ge $((PAR * 4)) ]; then
@@ -157,10 +173,10 @@ tally() { # waits for the cells in flight and counts them; a cell that wrote no 
 
 matrix "$WR/jev-calibrate-schedule.sh" "$T/real" all
 # the count check: 1 golden-false state + 7 subsets x the malformation kinds + 2 nopsi states, x 4 run kinds x 8 path cells
-NK=$(wc -w <<<"$KINDS_MAL"); WANT=$(( (1 + 7 * NK + 2) * 4 * 8 ))
+NK=$(wc -w <<<"$KINDS_MAL"); WANT=$(( (1 + 7 * NK + 2) * 4 * (8 + 3) ))
 a=$STRIDE; b=$WANT; while [ "$b" -gt 0 ]; do t=$((a % b)); a=$b; b=$t; done
 assert_eq 1 "$a" "matrix: the mutants' stride order is a permutation of the cells (stride coprime with the cell count)"
-assert_eq "$WANT" "$M_RUN" "matrix: every cell ran ($WANT = (1 + 7 subsets x $NK kinds + 2 nopsi) x 4 run kinds x 8 path cells)"
+assert_eq "$WANT" "$M_RUN" "matrix ($MATRIX_SHARD): every cell ran ($WANT = (1 + 7 subsets x $NK kinds + 2 nopsi) x 4 run kinds x (8 path cells with a state file + 3 without))"
 assert_eq "$WANT" "$(cat "$T/real"/*/id | sort -u | wc -l)" "matrix: the cell ids are all different (no cell stands in for another)"
 assert_eq "$WANT" "$(find "$T/real" -name verdict | wc -l)" "matrix: every cell wrote a verdict"
 assert_eq 0 "$M_BAD" "matrix: every cell behaves as the policy says"
@@ -177,7 +193,7 @@ fi
 assert_eq 2 "$(count $'a needle\nno\nneedle' needle)" "control (positive): the line counter finds a planted needle on 2 lines"
 assert_eq 0 "$(count $'a needle\nno' zzqq-absent)" "control (negative): a needle that is not there counts 0"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$T/inert.sh"
-mkdir -p "$T/ctl"; cell "$T/inert.sh" "$T/ctl" mem missing daily quiet 0 16
+mkdir -p "$T/ctl"; cell "$T/inert.sh" "$T/ctl" mem missing daily quiet 0 16 valid
 if [ -s "$T/ctl/verdict" ]; then ok "control: a scheduler that does nothing is reported as a mismatch"; else fail "control: the checker passed a scheduler that does nothing"; fi
 
 # ---- mutants: each is ONE edit of a copy of the scheduler; a cell must report a mismatch. A target that is not there exactly once,
@@ -207,6 +223,21 @@ refuse_if() { printf 'if %s; then\n    log "skip' "$1"; }
 ECHOREF='    echo "jev-calibrate-schedule: skipped (memory pressure cannot'
 CPUEND='the cpu-busy check does not apply; the run continues"; fi
   if [ -z "$MEM_V" ]; then _note'
+if [ "$MATRIX_SHARD" = status ]; then
+  # the persisted-artifact mutants that only a PRESENT status file can see (round-1 review F8 and the same class)
+  mutant F8_refuse_only_before_first_calibration "$REFUSE" "$(refuse_if '[ -z "$MEM_V" ] && [ ! -f "$STATE/jev-calibration-status.json" ]')"
+  mutant own-status-present-mem0 "$LOADLINE" "$LOADLINE"'  if [ -z "$MEM_V" ] && [ -f "$STATE/jev-calibration-status.json" ]; then MEM_V=0; fi
+'
+  mutant own-refusal-touches-status-state "$ECHOREF" '    [ ! -f "$STATE/jev-calibration-status.json" ] || skips_reset || true
+'"$ECHOREF"
+  chmod 600 "$F/noperm"
+  finish; exit $?
+fi
+# the round-1 review's state-file mutant (needs the absent-state cells)
+mutant F7_refuse_only_with_state_file "$REFUSE" "$(refuse_if '[ -z "$MEM_V" ] && [ -f "$SCHED_STATE" ]')"
+mutant own-refusal-only-without-state-file "$REFUSE" "$(refuse_if '[ -z "$MEM_V" ] && [ ! -f "$SCHED_STATE" ]')"
+mutant own-refusal-creates-state "$ECHOREF" '    [ -f "$SCHED_STATE" ] || skips_reset || true
+'"$ECHOREF"
 # the round-5 review's surviving mutants (scheduler part)
 mutant MA_nopsi_mem0 "$LOADLINE" "$LOADLINE"'  if [ -z "$CPU_V" ] && [ -z "$MEM_V" ]; then MEM_V=0; fi
 '

@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-16 |
 | Status | DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim); implemented in review round 10 |
 | Roadmap-Item | UNFILED - owed (jev calibration adaptive, review round 5) |
-| Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_unreadable_matrix.sh, generated cross product) |
+| Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_unreadable_matrix.sh and its _status shard, test_jev_calibrate_hard_ceiling.sh, test_jev_calibrate_schedule_production.sh) |
 
 ## The decision
 
@@ -37,7 +37,8 @@ gated by the scheduler and still works; the calibrator has its own RAM and threa
 
 Hard ceiling (2026-12-16): a memory PSI above `JEV_CALIBRATE_HARD_MEM_PSI` skips the run on its own, also when
 `JEV_CALIBRATE_MAX_MEM_PSI` is configured above it (before, such a value ran as if the host were quiet). Test: T5h in
-`tests/jev/test_jev_calibrate_schedule.sh`.
+`tests/jev/test_jev_calibrate_schedule.sh`. The generated grid over run kinds, paths, knob values and unusable CPU / load is
+`tests/jev/test_jev_calibrate_hard_ceiling.sh`; the path without `JEV_TEST` is `tests/jev/test_jev_calibrate_schedule_production.sh`.
 
 ## Consequences stated, not hidden
 
