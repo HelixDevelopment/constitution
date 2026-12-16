@@ -173,7 +173,11 @@ census() { # <db> <issues-dir> <out-file>
         fi
         local sz; sz="$(stat -c %s "$doc" 2>/dev/null || echo 0)"
         if [ "$sz" -lt "$min_bytes" ]; then printf 'DEGENERATE-DOC\t%s\n' "$id" >> "$out"; continue; fi
-        grep -Fq -- "$id" "$doc" 2>/dev/null || printf 'WRONG-ITEM\t%s\n' "$id" >> "$out"
+        # The document must name its OWN id as a whole id: RB-100's document naming only RB-1000 or XRB-100 is the
+        # wrong item (review r4 of vehicle/gates-main, the id-substring class). The id comes from the store, so every
+        # ERE metacharacter in it is escaped and matched literally.
+        local id_ere; id_ere="$(printf '%s' "$id" | sed 's/[][\.*^$+?(){}|/]/\\&/g')"
+        grep -Eq -- "(^|[^A-Za-z0-9_])${id_ere}([^A-Za-z0-9_]|\$)" "$doc" 2>/dev/null || printf 'WRONG-ITEM\t%s\n' "$id" >> "$out"
     done < "$workdir/hot.ids"
     return 0
 }
