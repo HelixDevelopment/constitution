@@ -679,7 +679,11 @@ if [ -d "${R6:-}" ]; then
     # round 6c: the structural pkill scanner (PKAWK) — one paired mutation per piece
     r6_mut pk_dequote 'if (cont ~ /[ \t]/) { nsc[depth]++;' 'if (0) { nsc[depth]++;' 1 "n101 n102 n103 n104 n105 n201 c42 c43 c44 c46"
     r6_mut pk_prose 'if (!zok) continue' 'if (0) continue' 1 "n201 c43"
-    r6_mut pk_recurse 'scan(sc[depth, m], 1, depth + 1)' '0' 0 "c30 c31 c34"
+    # c31 (`os.system(f"pkill -g {pg}")`) left pk_recurse in review r4: an f-string with a replacement field is now
+    # blanked from the shell-operand view and read only through its own record (`pkill -g $pg`, top level), so the
+    # recursion no longer reaches it; fs_lone_c31 proves the record is what catches it now.
+    r6_mut pk_recurse 'scan(sc[depth, m], 1, depth + 1)' '0' 0 "c30 c34"
+    r6_mut fs_lone_c31 $'        elif len(cur) == 1 and rend[0]:' $'        elif False:' 0 "c31"
     r6_mut pk_anyposition 'if (!(t == "pkill" || t ~ /\/pkill$/)) continue' 'if (!(pos == 1 && (t == "pkill" || t ~ /\/pkill$/))) continue' 0 "c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 n113"
     r6_mut pk_bare_operand 'if (substr(t, 1, 1) != "-" || substr(t, 2, 1) == "-") continue' 'if (substr(t, 1, 1) != "-" || substr(t, 2, 1) == "-") break' 0 "c12 c13 c14 c15 c21 c22 n110 n111 n112 c32"
     r6_mut zok_trap $'|Command|sh|bash|eval|trap)$/)\n        i = kpos + 1' $'|Command|sh|bash|eval)$/)\n        i = kpos + 1' 0 "n301 n302"
@@ -750,60 +754,348 @@ expect_fail "P6-NONTEST argv joined across two lines, both lines marked, NOT a t
 expect_fail "F-J4 last item a triple-quoted string spanning two lines (its first line can carry no comment)" \
     "$(mkfix fj4tq tests/test_m.py 'cmd = ["kill",  # killpg-gate:allow a\n       """-9\n-1"""]  # killpg-gate:allow b\n')"
 
-# JOINED-RECORD PAIRED MUTATIONS (§1.1, review r3 N1): KM3/KM4/KM6 are the reviewer's mutants, adopted
-# verbatim; KX1..KX4 are this round's own. Each is applied to a private copy of the gate and the named
-# fixtures MUST then return the given exit status. KM8 (the string token's END line read from its START
-# line) is recorded EQUIVALENT: the two differ only for a multi-line string token, and the first line of
-# such a token can never hold a COMMENT token (a comment runs to the end of its line, and the string
-# starts after any code on that line), so that line is never in `marks` and the record is kept either
-# way. The equivalence is asserted on every joined-record fixture (F-J4 is the multi-line-string shape).
-jr_mut() { # $1=name  $2=old text  $3=new text  $4="fixture:rc ..." | EQUIV
-    local name="$1" old="$2" new="$3" spec="$4" mg fx want got bad=0 n=0
-    mg="$TMP/mut_jr_${name}.sh"
-    if ! OLD="$old" NEW="$new" SRC="$GATE" DST="$mg" python3 -I -c '
+# ── Review r4 (structural, §11.4.276(C)): the JOINED-RECORD SPAN class. A record runs from the line its first item
+# starts on to the line its last item ends on, and an audited marker drops it only when EVERY line of that span
+# carries its own marker. Every branch of joined_records that sets the span (a STRING item, an f-string item, a `+`
+# non-string operand, the lone record, the heredoc offset) has a marker-first-only and a marker-last-only fixture
+# (each MUST FAIL) and, where every line can carry a comment at all, an all-lines-marked golden-FALSE (MUST PASS). The
+# lone record is written for an f-string with a field (SR-*) and for a string whose value differs from its text
+# through a decoded escape (ES-MLAST, ES-MK in the STRING-VALUE block below). The first line of a multi-line string
+# token can hold no comment (the token runs past its end), so those shapes have no all-marked twin. The raw text of an f-string with a field is blanked from the shell-operand view (the
+# record carries it), and a `+` operand or a field written `{ pg` reads as a signal spec on the raw line, so these
+# fixtures can FAIL only through the record whose span is under test.
+expect_fail "JR-RPLUS '+' operand continued on the next line, marker on the first line only (reviewer r3 RK3 shape)" \
+    "$(mkfix jr_rplus tests/test_m.py 'cmd = ["kill", "-9", "-" + str(  # killpg-gate:allow first line only\n       pg)]\n')"
+expect_fail "JR-RPLUSL '+' operand continued on the next line, marker on the last line only" \
+    "$(mkfix jr_rplusl tests/test_m.py 'cmd = ["kill", "-9", "-" + str(\n       pg)]  # killpg-gate:allow last line only\n')"
+expect_pass "JR-RPLUSALL '+' operand continued on the next line, both lines marked (golden-FALSE)" \
+    "$(mkfix jr_rplusall tests/test_m.py 'cmd = ["kill", "-9", "-" + str(  # killpg-gate:allow a\n       pg)]  # killpg-gate:allow b\n')"
+expect_fail "JR-FSC3 multi-line f-string as the last item, marker inside its field on the first line only (reviewer r3 RK4 shape)" \
+    "$(mkfix jr_fsc3 tests/test_m.py 'import subprocess\nsubprocess.run(["kill", "-9", f"""-{pg  # killpg-gate:allow a\n}"""])\n')"
+expect_fail "JR-FSC3L multi-line f-string as the last item, marker on the last line only" \
+    "$(mkfix jr_fsc3l tests/test_m.py 'import subprocess\nsubprocess.run(["kill", "-9", f"""-{ pg\n}"""])  # killpg-gate:allow b\n')"
+expect_pass "JR-FSC3ALL multi-line f-string as the last item, both lines marked (golden-FALSE)" \
+    "$(mkfix jr_fsc3all tests/test_m.py 'import subprocess\nsubprocess.run(["kill", "-9", f"""-{ pg  # killpg-gate:allow a\n}"""])  # killpg-gate:allow b\n')"
+expect_fail "JR-FFIRST f-string as the FIRST item, marker on the first line only" \
+    "$(mkfix jr_ffirst tests/test_m.py 'cmd = [f"kill", "-9",  # killpg-gate:allow a\n       "-1"]\n')"
+expect_pass "JR-FFIRSTALL f-string as the first item of a one-line record after another record, line marked (golden-FALSE)" \
+    "$(mkfix jr_ffirstall tests/test_m.py 'a = ["x", "y"]\ncmd = [f"kill", "-9", "-1"]  # killpg-gate:allow a\n')"
+expect_fail "JR-FLAST one-line f-string as the LAST item, marker on the last line only" \
+    "$(mkfix jr_flast tests/test_m.py 'cmd = ["kill", "-9",\n       f"-1"]  # killpg-gate:allow b\n')"
+expect_fail "JR-FSL one-line f-string as the last item, marker on the first line only" \
+    "$(mkfix jr_fsl tests/test_m.py 'cmd = ["kill", "-9",  # killpg-gate:allow a\n       f"-1"]\n')"
+expect_pass "JR-FALL one-line f-string as the last item, both lines marked (golden-FALSE)" \
+    "$(mkfix jr_fall tests/test_m.py 'cmd = ["kill", "-9",  # killpg-gate:allow a\n       f"-1"]  # killpg-gate:allow b\n')"
+expect_fail "JR-FML multi-line f-string as the FIRST item, marker on the last line only" \
+    "$(mkfix jr_fml tests/test_m.py 'cmd = [f"""kill\n""", "-9", "-1"]  # killpg-gate:allow b\n')"
+expect_fail "JR-S1 multi-line plain string as the FIRST item, marker on the last line only" \
+    "$(mkfix jr_s1 tests/test_m.py 'cmd = ["""kill\n-9""", "-1"]  # killpg-gate:allow b\n')"
+expect_fail "JR-P4HDL argv joined across two lines inside a heredoc, marker on the last line only" \
+    "$(mkfix jr_p4hdl tests/test_x.sh "#!/bin/bash\npython3 - <<'EOF'\ncmd = [\"kill\", \"-9\",\n       \"-1\"]  # killpg-gate:allow last line only\nEOF\n")"
+expect_fail "SR-FIRST lone multi-line f-string with a field, marker inside the field on the first line only" \
+    "$(mkfix sr_first tests/test_m.py 'import os\nos.system(f"""kill -{ pg  # killpg-gate:allow a\n}""")\n')"
+expect_fail "SR-LAST lone multi-line f-string with a field, marker on the last line only" \
+    "$(mkfix sr_last tests/test_m.py 'import os\nos.system(f"""kill -{ pg\n}""")  # killpg-gate:allow b\n')"
+expect_pass "SR-ALL lone multi-line f-string with a field, both lines marked (golden-FALSE)" \
+    "$(mkfix sr_all tests/test_m.py 'import os\nos.system(f"""kill -{ pg  # killpg-gate:allow a\n}""")  # killpg-gate:allow b\n')"
+
+# ── Review r4 (structural): the f-string RENDER class (round-3 F1). A replacement field is read by its TOKENS: a
+# plain identifier chain (in parentheses or a one-argument str/int/... call, conversion none/!s/!r/!a, format spec
+# '' or 'd', no `=`) is the operand `$<chain>`, an integer literal its digits, anything else `$(?)` (never a plain
+# name, so no guard clears it). Before, the field's raw source was used, so a blank or a comment inside the field
+# (`f"-{ pg }"`) split the operand and the kill went unseen. The same reading spells a `+` operand (`"-" + str(pg - 1)`
+# was `$pg`, the LAST name, cleared by a guard on pg). A guard names the WHOLE chain: `self.pg > 1` does not guard a
+# bare `pg`, and a t-string (a template, not code) can never fake a guard.
+expect_fail "FR-A argv f-string field with blanks '{ pg }', unguarded" \
+    "$(mkfix fr_a lib/w.py 'import subprocess\nsubprocess.run(["kill", f"-{ pg }"])\n')"
+expect_fail "FR-B the same field on a continuation line" \
+    "$(mkfix fr_b lib/w.py 'import subprocess\nsubprocess.run(["kill",\n       f"-{ pg }"])\n')"
+expect_fail "FR-C a comment inside a multi-line replacement field" \
+    "$(mkfix fr_c lib/w.py 'import subprocess\nsubprocess.run(["kill",\n    f"""-{pg  # plain comment\n}"""])\n')"
+expect_fail "FR-D dotted chain field '{ self.pg }', unguarded" \
+    "$(mkfix fr_d lib/w.py 'import subprocess\nsubprocess.run(["kill", f"-{ self.pg }"])\n')"
+expect_fail "FR-E lone f-string command line with shell=True, field '{ pg }'" \
+    "$(mkfix fr_e lib/w.py 'import subprocess\nsubprocess.run(f"kill -{ pg }", shell=True)\n')"
+expect_fail "FR-F '\"kill \" + f\"-{ pg }\"' with shell=True" \
+    "$(mkfix fr_f lib/w.py 'import subprocess\nsubprocess.run("kill " + f"-{ pg }", shell=True)\n')"
+expect_fail "FR-G field '{pg - 1}' although pg is guarded (an expression is never cleared)" \
+    "$(mkfix fr_g lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", f"-{pg - 1}"])\n')"
+expect_fail "FR-H '\"-\" + str(pg - 1)' although pg is guarded" \
+    "$(mkfix fr_h lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", "-" + str(pg - 1)])\n')"
+expect_fail "FR-I '\"-\" + str(self.pg)' with the guard on a bare pg" \
+    "$(mkfix fr_i lib/w.py 'import subprocess\ndef k(self, pg):\n    if pg > 1:\n        subprocess.run(["kill", "-" + str(self.pg)])\n')"
+expect_fail "FR-J a t-string spelling a comparator is a template, not a guard" \
+    "$(mkfix fr_j lib/w.py 'import os\ndef k(pg):\n    x = t"pg > 1"\n    os.killpg(pg, 9)\n')"
+expect_fail "FR-K field '{pg:x}' (a non-decimal spec changes the value kill receives) although pg is guarded" \
+    "$(mkfix fr_k lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", f"-{pg:x}"])\n')"
+expect_fail "FR-M a guard on self.pg does not guard a bare pg" \
+    "$(mkfix fr_m lib/w.py 'import os\ndef k(self, pg):\n    if self.pg > 1:\n        os.killpg(pg, 9)\n')"
+expect_fail "FR-N a mirrored guard on pg.x does not guard a bare pg" \
+    "$(mkfix fr_n lib/w.py 'import os\ndef k(pg):\n    if 1 < pg.x:\n        os.killpg(pg, 9)\n')"
+expect_pass "FR-GA guarded '{ pg }' (golden-FALSE)" \
+    "$(mkfix fr_ga lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", f"-{ pg }"])\n')"
+expect_pass "FR-GB guarded '{(pg)}' (golden-FALSE)" \
+    "$(mkfix fr_gb lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", f"-{(pg)}"])\n')"
+expect_pass "FR-GC guarded '{pg!r}' (golden-FALSE)" \
+    "$(mkfix fr_gc lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", f"-{pg!r}"])\n')"
+expect_pass "FR-GD guarded '{pg:d}' (golden-FALSE)" \
+    "$(mkfix fr_gd lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", f"-{pg:d}"])\n')"
+expect_pass "FR-GE guarded dotted '{ self.pg }' (golden-FALSE)" \
+    "$(mkfix fr_ge lib/w.py 'import subprocess\ndef k(self):\n    if self.pg > 1:\n        subprocess.run(["kill", f"-{ self.pg }"])\n')"
+expect_pass "FR-GF guarded lone f-string command line with shell=True (golden-FALSE)" \
+    "$(mkfix fr_gf lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(f"kill -{ pg }", shell=True)\n')"
+expect_pass "FR-GG guarded '\"-\" + str(self.pg)' (golden-FALSE)" \
+    "$(mkfix fr_gg lib/w.py 'import subprocess\ndef k(self):\n    if self.pg > 1:\n        subprocess.run(["kill", "-" + str(self.pg)])\n')"
+expect_pass "FR-GH guarded '\"-\" + str( pg )' (golden-FALSE)" \
+    "$(mkfix fr_gh lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", "-" + str( pg )])\n')"
+# FR-GI / FR-GM: a comment or a line break AFTER the conversion `!r` / `!s` is what render_fstring's NL/COMMENT filter
+# keeps out of render_field's `rest` (which must be empty); FR-GL (a comment right after the expression) is also covered
+# by render_operand's own filter, so only the two filters together are load-bearing there (RF1X below, review r4).
+# FR-GU is the control needle: the same shape unguarded must FAIL, so a PASS of FR-GI/GL/GM is a guard, not blindness.
+expect_pass "FR-GI guarded field with a comment after its conversion (golden-FALSE)" \
+    "$(mkfix fr_gi lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill",\n            f"""-{pg!r  # plain comment\n}"""])\n')"
+expect_pass "FR-GM guarded field with a line break after its conversion (golden-FALSE)" \
+    "$(mkfix fr_gm lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill",\n            f"""-{pg!s\n}"""])\n')"
+expect_pass "FR-GL guarded field with a comment right after its expression (golden-FALSE)" \
+    "$(mkfix fr_gl lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill",\n            f"""-{pg  # plain comment\n}"""])\n')"
+expect_fail "FR-GU the FR-GI shape with no guard (control needle)" \
+    "$(mkfix fr_gu lib/w.py 'import subprocess\ndef k(pg):\n    subprocess.run(["kill",\n        f"""-{pg!r  # plain comment\n}"""])\n')"
+expect_pass "FR-GJ a t-string beside a really guarded call (golden-FALSE)" \
+    "$(mkfix fr_gj lib/w.py 'import os\ndef k(pg):\n    x = t"{pg}"\n    if pg > 1:\n        os.killpg(pg, 9)\n')"
+expect_fail "FR-O '\"-\" + str(int(pg))' although pg is guarded (int() truncates a float 1.5 to 1: never transparent)" \
+    "$(mkfix fr_o lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", "-" + str(int(pg))])\n')"
+expect_fail "SR-NL lone multi-line f-string script: a line break separates commands (a probe on line 1 must not hide line 2)" \
+    "$(mkfix sr_nl lib/w.py 'import os\nos.system(f"""kill -s 0 {pid}\nkill -9 -{pg}\n""")\n')"
+expect_fail "FR-NL the same script as an argv item of 'sh -c'" \
+    "$(mkfix fr_nl lib/w.py 'import subprocess\nsubprocess.run(["sh", "-c", f"""kill -s 0 {pid}\nkill -9 -{pg}\n"""])\n')"
+expect_pass "FR-GK guarded '-9' then '{ pg }': the raw text of the f-string must not decide (golden-FALSE)" \
+    "$(mkfix fr_gk lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", "-9", f"-{ pg }"])\n')"
+
+# ── Review r4 (structural): the STRING-VALUE class. A record holds what the string IS at run time, not how it is
+# spelled: escape sequences decoded (\n \t \xNN \NNN \uNNNN \N{..}, a backslash-newline; a bytes literal read as
+# latin-1; an f-string's literal parts likewise, unless raw), adjacent literals glued with no blank ("ki" "ll" is
+# `kill`), and a `$` written inside a Python string spelled `$\x04` (it is the SHELL's expansion of the child's
+# environment, never the guarded Python name of the same spelling). A string whose value differs from its text is read
+# only through its record (blanked from the shell-operand view), and the Python prefilter also admits a file where
+# `kill` exists only at run time (a literal ending in k/ki/kil, a letter-spelling escape). Members, each with a
+# planted violation and, where the shape allows one, a golden-FALSE: escapes ES-*, adjacency AD-*, shell `$` SD-*.
+expect_fail "ES-NL an escaped line break separates two commands" \
+    "$(mkfix es_nl lib/w.py 'import os\nos.system("kill -s 0 1\\nkill -9 -1")\n')"
+expect_fail "ES-TAB escaped tabs between kill and its operands" \
+    "$(mkfix es_tab lib/w.py 'import os\nos.system("kill\\t-9\\t-1")\n')"
+expect_fail "ES-HEX the command word spelled with a hex escape" \
+    "$(mkfix es_hex lib/w.py 'import os\nos.system("\\x6bill -9 -1")\n')"
+expect_fail "ES-OCT the command word spelled with an octal escape" \
+    "$(mkfix es_oct lib/w.py 'import os\nos.system("\\153ill -9 -1")\n')"
+expect_fail "ES-UNI the command word spelled with a \\u escape" \
+    "$(mkfix es_uni lib/w.py 'import os\nos.system("\\u006bill -9 -1")\n')"
+expect_fail "ES-NAME the command word spelled with a \\N{} escape" \
+    "$(mkfix es_name lib/w.py 'import os\nos.system("\\N{LATIN SMALL LETTER K}ill -9 -1")\n')"
+expect_fail "ES-CONT a backslash-newline inside a one-line string" \
+    "$(mkfix es_cont lib/w.py 'import os\nos.system("kill -9 \\\n-1")\n')"
+expect_fail "ES-BYTES a bytes literal with an escaped line break" \
+    "$(mkfix es_bytes lib/w.py 'import os\nos.system(b"kill -s 0 1\\nkill -9 -1")\n')"
+expect_fail "ES-FNL an f-string without a field, escaped line break" \
+    "$(mkfix es_fnl lib/w.py 'import os\nos.system(f"kill -s 0 1\\nkill -9 -1")\n')"
+expect_fail "ES-FHEX an f-string literal part spelled with a hex escape" \
+    "$(mkfix es_fhex lib/w.py 'import os\nos.system(f"\\x6bill -9 -{pg}")\n')"
+expect_fail "ES-ARGV the escaped script as an argv item of sh -c" \
+    "$(mkfix es_argv lib/w.py 'import subprocess\nsubprocess.run(["sh", "-c", "kill -s 0 1\\nkill -9 -1"])\n')"
+expect_fail "ES-MLAST multi-line string with an escape, marker on the last line only" \
+    "$(mkfix es_mlast tests/test_m.py 'import os\nos.system("""kill -s 0 1\\n\nkill -9 -1""")  # killpg-gate:allow b\n')"
+expect_pass "ES-MK one-line escaped string, line marked (golden-FALSE)" \
+    "$(mkfix es_mk tests/test_m.py 'import os\nos.system("kill -s 0 1\\nkill -9 -1")  # killpg-gate:allow a\n')"
+expect_pass "ES-GF guarded field followed by an escaped line break (golden-FALSE)" \
+    "$(mkfix es_gf lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system(f"kill -9 -{pg}\\n")\n')"
+expect_pass "ES-GX the raw text -\\x0a is no target: the value is read only through its record (golden-FALSE)" \
+    "$(mkfix es_gx lib/w.py 'import os\nos.system("kill -9 -\\x0a")\n')"
+expect_pass "ES-PROSE escaped prose with no group target (golden-FALSE)" \
+    "$(mkfix es_prose lib/w.py 'import os\nprint("press\\nkill switch")\nos.system("echo kill\\tdone")\n')"
+expect_fail "AD-SPLIT adjacent literals glue with no blank: the command word split in two" \
+    "$(mkfix ad_split lib/w.py 'import os\nos.system("ki" "ll -9 -1")\n')"
+expect_fail "AD-PLUS the same split joined by +" \
+    "$(mkfix ad_plus lib/w.py 'import os\nos.system("ki" + "ll -9 -1")\n')"
+expect_fail "AD-LINES adjacent literals on two lines glue the target" \
+    "$(mkfix ad_lines lib/w.py 'import os\nos.system("kill -9 -"\n          "1")\n')"
+expect_fail "AD-KILLPG adjacent literals spell killpg" \
+    "$(mkfix ad_killpg lib/w.py 'import os\ngetattr(os, "kill" "pg")(1, 9)\n')"
+expect_pass "AD-GF guarded split command word (golden-FALSE)" \
+    "$(mkfix ad_gf lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system("ki" f"ll -9 -{pg}")\n')"
+expect_pass "AD-PROSE adjacent prose literals (golden-FALSE)" \
+    "$(mkfix ad_prose lib/w.py 'x = "desk" "top"\ny = "kill" "ing time"\n')"
+# Adjacent literals on several lines are ONE record, so a marker on the literal that holds the kill does not set aside
+# the lines of the other literals (the shape the repository scan found in a fastcycle test, review r4); the remedy is a
+# marked constant of its own, joined with `+` (its name stays a name in the record).
+expect_fail "AD-MARK1 adjacent literals on three lines, only the middle line (the kill) marked" \
+    "$(mkfix ad_mark1 tests/test_m.py 'import os\nos.system("echo a\\n"\n          "kill -9 -1\\n"  # killpg-gate:allow b\n          "echo c")\n')"
+expect_pass "AD-MARKALL adjacent literals on three lines, every line marked (golden-FALSE)" \
+    "$(mkfix ad_markall tests/test_m.py 'import os\nos.system("echo a\\n"  # killpg-gate:allow a\n          "kill -9 -1\\n"  # killpg-gate:allow b\n          "echo c")  # killpg-gate:allow c\n')"
+expect_pass "AD-CONST the kill in its own marked constant, joined by + (golden-FALSE)" \
+    "$(mkfix ad_const tests/test_m.py 'import os\nK = "kill -9 -1\\n"  # killpg-gate:allow k\nos.system("echo a\\n" + K + "echo c")\n')"
+expect_fail "SD-PLAIN a shell \$pg in a Python string is not the guarded Python pg" \
+    "$(mkfix sd_plain lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system("kill -9 -$pg")\n')"
+expect_fail "SD-BRACE \${pg} in an argv script is not the guarded Python pg" \
+    "$(mkfix sd_brace lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["sh", "-c", "kill -9 -${pg}"])\n')"
+expect_fail "SD-ESC \$pg in an escaped string (read through its record only)" \
+    "$(mkfix sd_esc lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system("kill -9 -$pg\\n")\n')"
+expect_fail "SD-PKILL pkill -g \$pg in a Python string" \
+    "$(mkfix sd_pkill lib/w.py 'import os\ndef k(pg):\n    if pg > 1:\n        os.system("pkill -g $pg")\n')"
+expect_pass "SD-GF the Python pg as a + operand stays guarded (golden-FALSE)" \
+    "$(mkfix sd_gf lib/w.py 'import subprocess\ndef k(pg):\n    if pg > 1:\n        subprocess.run(["kill", "-9", "-" + str(pg)])\n')"
+
+# JOINED-RECORD AND RENDER PAIRED MUTATIONS (§1.1). KM3/KM4/KM6 (review r3) and RK1..RK6 (review r4, the reviewer's
+# mutants of round 3 re-applied to this gate's text) are adopted verbatim; KX1..KX4 (review r3), KX5..KX14, RF1..RF23
+# and RF1X (review r4) are our own. Each mutant is applied to a gate copy that lives in a REPO-SHAPED tree ($TMP/shadow_<name>/scripts/gates, the
+# real scripts/lib copied beside it), so the copy resolves its libraries exactly as the real gate does (review r4: a
+# copy outside such a tree loses third_party_prune / gate_env_override and changes its exit status on unrelated
+# cases). The unmutated CONTROL copy runs first and must reproduce the real gate's exit status on every fixture below.
+# KM8 (the string token's END line read from its START line) is recorded EQUIVALENT: the two differ only for a
+# multi-line string token, and the first line of such a token can never hold a COMMENT token (a comment runs to the end
+# of its line, and the string starts after any code on that line), so that line is never in `marks` and the record is
+# kept either way. The equivalence is asserted on every fixture of this list (F-J4 is the multi-line-string shape).
+JR_ALL="gfj1 gfj3 fj2 p1last p2mid p3all3 p4hd p5hdall p6nontest fj4tq jr_rplus jr_rplusl jr_rplusall jr_fsc3 jr_fsc3l
+jr_fsc3all jr_ffirst jr_ffirstall jr_flast jr_fsl jr_fall jr_fml jr_s1 jr_p4hdl sr_first sr_last sr_all fr_a fr_b fr_c fr_d
+fr_e fr_f fr_g fr_h fr_i fr_j fr_k fr_m fr_n fr_o sr_nl fr_nl fr_ga fr_gb fr_gc fr_gd fr_ge fr_gf fr_gg fr_gh fr_gi fr_gj fr_gk fr_gl fr_gm fr_gu
+es_nl es_tab es_hex es_oct es_uni es_name es_cont es_bytes es_fnl es_fhex es_argv es_mlast es_mk es_gf
+es_gx es_prose ad_split ad_plus ad_lines ad_killpg ad_gf ad_prose ad_mark1 ad_markall ad_const sd_plain sd_brace sd_esc sd_pkill
+sd_gf"
+mk_shadow_gate() { # $1=name $2=old text ('' = unmutated) $3=new text [$4=second old text $5=its new text]
+    # -> prints the path of the gate copy. Each old text must occur exactly once (else exit 3: a stale mutation).
+    local d="$TMP/shadow_$1"
+    mkdir -p "$d/scripts/gates" "$d/scripts/lib" || return 1
+    cp "$SCRIPT_DIR"/../lib/*.sh "$d/scripts/lib/" || return 1
+    OLD="$2" NEW="$3" OLD2="${4:-}" NEW2="${5:-}" SRC="$GATE" DST="$d/scripts/gates/cm_killpg_pgid_guard.sh" python3 -I -c '
 import os
 s = open(os.environ["SRC"]).read()
-o = os.environ["OLD"]
-if s.count(o) != 1:
-    raise SystemExit(3)
-open(os.environ["DST"], "w").write(s.replace(o, os.environ["NEW"], 1))'; then
-        echo "❌ META FAIL: joined-record mutation ${name} — target text not found exactly once in the gate (stale mutation)"
+for ko, kn in (("OLD", "NEW"), ("OLD2", "NEW2")):
+    o = os.environ[ko]
+    if o:
+        if s.count(o) != 1:
+            raise SystemExit(3)
+        s = s.replace(o, os.environ[kn], 1)
+open(os.environ["DST"], "w").write(s)' || return 1
+    printf '%s\n' "$d/scripts/gates/cm_killpg_pgid_guard.sh"
+}
+CTL="$(mk_shadow_gate CONTROL '' '')"
+ctl_bad=0
+if [ -z "$CTL" ]; then
+    echo "❌ META FAIL: could not build the CONTROL shadow tree"; ctl_bad=1
+else
+    for fx in $JR_ALL; do
+        bash "$GATE" --root "$TMP/$fx" >/dev/null 2>&1; want=$?
+        bash "$CTL" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
+        if [ "$got" -ne "$want" ]; then
+            echo "❌ META FAIL: CONTROL shadow copy differs from the real gate on ${fx} (rc ${want} -> ${got})"; ctl_bad=1
+        fi
+    done
+fi
+if [ "$ctl_bad" -eq 0 ]; then
+    echo "✅ META OK:   CONTROL shadow copy (unmutated, repo-shaped tree) reproduces the real gate on every joined/render fixture"
+else
+    rc=1
+fi
+jr_mut() { # $1=name  $2=old text  $3=new text  $4="fixture:rc ..." | EQUIV
+    local name="$1" old="$2" new="$3" spec="$4" mg fx want got bad=0 n=0
+    if ! mg="$(mk_shadow_gate "$name" "$old" "$new" "${JR_OLD2:-}" "${JR_NEW2:-}")" || [ -z "$mg" ]; then
+        echo "❌ META FAIL: mutation ${name} — target text not found exactly once in the gate (stale mutation)"
         rc=1; return
     fi
     if [ "$spec" = EQUIV ]; then
-        for fx in gfj1 gfj3 fj2 p1last p2mid p3all3 p4hd p5hdall p6nontest fj4tq; do
+        for fx in $JR_ALL; do
             n=$(( n + 1 ))
             bash "$GATE" --root "$TMP/$fx" >/dev/null 2>&1; want=$?
             bash "$mg" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
             if [ "$got" -ne "$want" ]; then
-                echo "❌ META FAIL: joined-record mutation ${name} was recorded EQUIVALENT but fixture ${fx} changed (rc ${want} -> ${got})"
+                echo "❌ META FAIL: mutation ${name} was recorded EQUIVALENT but fixture ${fx} changed (rc ${want} -> ${got})"
                 bad=$(( bad + 1 ))
             fi
         done
-        [ "$bad" -eq 0 ] && echo "✅ META OK:   joined-record mutation ${name} — EQUIVALENT as recorded: none of ${n} fixtures changed"
+        [ "$bad" -eq 0 ] && echo "✅ META OK:   mutation ${name} — EQUIVALENT as recorded: none of ${n} fixtures changed"
     else
         for fx in $spec; do
             n=$(( n + 1 ))
             want="${fx##*:}"; fx="${fx%%:*}"
             bash "$mg" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
             if [ "$got" -ne "$want" ]; then
-                echo "❌ META FAIL: joined-record mutation ${name} — fixture ${fx} did not change (rc=${got}, expected ${want} under the mutant)"
+                echo "❌ META FAIL: mutation ${name} — fixture ${fx} did not change (rc=${got}, expected ${want} under the mutant)"
                 bad=$(( bad + 1 ))
             fi
         done
-        [ "$bad" -eq 0 ] && echo "✅ META OK:   joined-record mutation ${name} — killed by all ${n} named fixtures"
+        [ "$bad" -eq 0 ] && echo "✅ META OK:   mutation ${name} — killed by all ${n} named fixtures"
     fi
     [ "$bad" -eq 0 ] || rc=1
 }
 JR='joined = [r for r in joined if not all(x in marks for x in range(r[0], r[2] + 1))]'
+SFIRST=$'            if not cur:\n                first[0] = t.start[0]\n            val, dec = strval(t.string)'
+FFIRST=$'            if not cur:\n                first[0] = t.start[0]\n            txt, nf, dec = render_fstring('
+SLAST=$'            rend.append(dec)\n            last[0] = t.end[0]'
+FLAST=$'            rend.append(nf > 0 or dec)\n            last[0] = toks[j - 1].end[0]'
+PLAST=$'            rend.append(False)\n            last[0] = toks[j - 1].end[0]'
+HDAPP='joined.append((idxs[0] + ln, tx, idxs[0] + end))'
+LONE='recs.append((first[0], cur[0], False, last[0]))'
+# the reviewer's round-3 mutants, re-applied to this text
+jr_mut RK1 "$JR" 'joined = [r for r in joined if not all(x in marks for x in range(r[0] + 1, r[2] + 1))]' "p1last:0 jr_rplusl:0 jr_fsc3l:0 jr_flast:0"
+jr_mut RK2 "$HDAPP" 'joined.append((idxs[0] + ln, tx, idxs[0] + end - 1))' "p4hd:0"
+jr_mut RK3 "$PLAST" $'            rend.append(False)\n            last[0] = t.start[0]' "jr_rplus:0"
+jr_mut RK4 "$FLAST" $'            rend.append(nf > 0 or dec)\n            last[0] = t.start[0]' "jr_fsc3:0 sr_first:0"
+jr_mut RK5 "$JR" 'joined = [r for r in joined if not all((x in marks or x - 1 in marks) for x in range(r[0], r[2] + 1))]' "fj2:0 jr_rplus:0 jr_fsl:0 sr_first:0"
+jr_mut RK6 "$SFIRST" $'            first[0] = t.start[0]\n            val, dec = strval(t.string)' "p1last:0 p2mid:0"
+# review r3 (kept)
 jr_mut KM3 "$JR" 'joined = [r for r in joined if not all(x in marks for x in (r[0], r[2]))]' "p2mid:0 fj4tq:0"
 jr_mut KM4 "$JR" 'joined = [r for r in joined if not all(x in marks for x in (r[2],))]' "p1last:0 p2mid:0 fj4tq:0"
-jr_mut KM6 'joined.append((idxs[0] + ln, tx, idxs[0] + end))' 'joined.append((idxs[0] + ln, tx, idxs[0] + ln))' "p4hd:0"
-jr_mut KM8 $'            cur.append(strbody(t.string))\n            last[0] = t.end[0]' $'            cur.append(strbody(t.string))\n            last[0] = t.start[0]' EQUIV
+jr_mut KM6 "$HDAPP" 'joined.append((idxs[0] + ln, tx, idxs[0] + ln))' "p4hd:0"
+jr_mut KM8 "$SLAST" $'            rend.append(dec)\n            last[0] = t.start[0]' EQUIV
 jr_mut KX1 "$JR" 'joined = [r for r in joined if not all(x in marks for x in range(r[0], r[2]))]' "fj2:0 p4hd:0"
-jr_mut KX2 "$JR" 'joined = [r for r in joined if not any(x in marks for x in range(r[0], r[2] + 1))]' "fj2:0 p1last:0 p2mid:0 p4hd:0 fj4tq:0"
+jr_mut KX2 "$JR" 'joined = [r for r in joined if not any(x in marks for x in range(r[0], r[2] + 1))]' "fj2:0 p1last:0 p2mid:0 p4hd:0 fj4tq:0 ad_mark1:0"
 jr_mut KX3 $'        if allowok:\n            joined = [r' $'        if True:\n            joined = [r' "p6nontest:0"
-jr_mut KX4 $'        if allowok:\n            joined = [r' $'        if False:\n            joined = [r' "gfj1:1 gfj3:1 p3all3:1 p5hdall:1"
+jr_mut KX4 $'        if allowok:\n            joined = [r' $'        if False:\n            joined = [r' "gfj1:1 gfj3:1 p3all3:1 p5hdall:1 ad_markall:1 ad_const:1"
+# review r4, own: one mutant per span setter of joined_records
+jr_mut KX5 "$SLAST" '            rend.append(dec)' "fj2:0 p1last:0 ad_mark1:0"
+jr_mut KX6 "$FFIRST" $'            if not cur:\n                first[0] = toks[j - 1].end[0]\n            txt, nf, dec = render_fstring(' "jr_fml:0 sr_last:0"
+jr_mut KX7 "$SFIRST" $'            if not cur:\n                first[0] = t.end[0]\n            val, dec = strval(t.string)' "jr_s1:0"
+jr_mut KX8 "$PLAST" '            rend.append(False)' "jr_rplus:0"
+jr_mut KX9 "$FLAST" $'            rend.append(nf > 0 or dec)\n            last[0] = first[0]' "jr_fsc3:0 jr_fsl:0"
+jr_mut KX10 "$HDAPP" 'joined.append((idxs[0] + end, tx, idxs[0] + end))' "jr_p4hdl:0"
+jr_mut KX11 "$FFIRST" $'            first[0] = t.start[0]\n            txt, nf, dec = render_fstring(' "jr_flast:0"
+jr_mut KX12 "$FFIRST" '            txt, nf, dec = render_fstring(' "jr_ffirstall:1"
+jr_mut KX13 "$LONE" 'recs.append((last[0], cur[0], False, last[0]))' "sr_last:0 es_mlast:0"
+jr_mut KX14 "$LONE" 'recs.append((first[0], cur[0], False, first[0]))' "sr_first:0"
+# review r4, own: the f-string render class
+RF1O='body = [x for x in toks[k + 1:m] if x.type not in (tokenize.NL, tokenize.COMMENT)]'
+RF23O=$'    ts = [x for x in ts if x.type not in (tokenize.NL, tokenize.COMMENT)]\n'
+jr_mut RF1 "$RF1O" 'body = list(toks[k + 1:m])' "fr_gi:1 fr_gm:1"
+# RF23 removes render_operand's own NL/COMMENT filter. EQUIVALENT alone (review r4): render_operand has two callers,
+# render_field (its expression comes from the body render_fstring already filtered) and plus_expr (its operand list
+# skips NL and COMMENT before it is built), so no token the filter drops can reach it. It is kept as a second line of
+# defence; RF1X shows the pair is load-bearing: with both filters gone FR-GL (a comment right after the expression)
+# reaches render_operand as `pg # .. NL` and is no longer read as `$pg`.
+jr_mut RF23 "$RF23O" $'    ts = list(ts)\n' EQUIV
+JR_OLD2="$RF23O" JR_NEW2=$'    ts = list(ts)\n' jr_mut RF1X "$RF1O" 'body = list(toks[k + 1:m])' "fr_gl:1 fr_gi:1 fr_gm:1"
+jr_mut RF2 "and ts[0].string == '(' and" "and ts[0].string == '((' and" "fr_gb:1"
+jr_mut RF3 'if not (len(spec) == 0 or ok_d):' 'if False:' "fr_k:0"
+jr_mut RF4 '    return render_operand(ops), j' $'    nm = [t.string for t in ops if t.type == tokenize.NAME and t.string not in _WRAP]\n    return ((\x27$\x27 + nm[-1]) if nm else render_operand(ops)), j' "fr_h:0 fr_i:0"
+jr_mut RF5 $'        elif len(cur) == 1 and rend[0]:' $'        elif False:' "sr_last:0 fr_e:0 es_nl:0"
+jr_mut RF6 'if (match(r2, /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/)) id = substr(r2, 1, RLENGTH)' 'if (match(r2, /^[A-Za-z_][A-Za-z0-9_]*/)) id = substr(r2, 1, RLENGTH)' "fr_ge:1 fr_gg:1"
+jr_mut RF7 "'FSTRING_END', 'TSTRING_START', 'TSTRING_MIDDLE', 'TSTRING_END')" "'FSTRING_END')" "fr_j:0"
+jr_mut RF8 "ok_d = len(spec) == 1 and spec[0].type == FS_MID and spec[0].string == 'd'" 'ok_d = False' "fr_gd:1"
+jr_mut RF9 '_tg_t="(^|[^A-Za-z0-9_.])${_tg_re}${FILL_L}"' '_tg_t="(^|[^A-Za-z0-9_])${_tg_re}${FILL_L}"' "fr_m:0"
+jr_mut RF10 "_tg_mr=\"\${FILL_R}\${_tg_re}\"'([^A-Za-z0-9_.]|\$)'" "_tg_mr=\"\${FILL_R}\${_tg_re}\"'([^A-Za-z0-9_]|\$)'" "fr_n:0"
+jr_mut RF11 '            out.append(render_field(body))' $'            out.append(\x27{ \x27 + \x27 \x27.join(x.string for x in body) + \x27 }\x27)' "fr_a:0 fr_b:0"
+jr_mut RF12 'ts[0].string in _WRAP and' 'ts[0].string in () and' "fr_gg:1 fr_gh:1"
+jr_mut RF13 "_WRAP = {'str', 'repr', 'format', 'abs', 'float', 'oct', 'hex'}" "_WRAP = {'str', 'int', 'repr', 'format', 'abs', 'float', 'oct', 'hex'}" "fr_o:0"
+jr_mut RF14 '            blank(shv, sr, sc, er, ec)' '            pass' "fr_gk:1"
+jr_mut RF15 "txt = re.sub(r'[\r\n]+', ' ; ', txt)" 'pass' "sr_nl:0 fr_nl:0"
+
+# STRING-VALUE class (own mutants): no escape decoding in strings / in f-string literal parts, no glue between adjacent
+# literals, the old prefilter, an escaped string left in the shell-operand view, a `$` in a Python string read as the
+# Python name (in the records / in the shell-operand view).
+jr_mut RF16 '    return v, v != body' '    return body, False' "es_nl:0 es_tab:0 es_hex:0 es_oct:0 es_uni:0 es_name:0 es_bytes:0 es_argv:0 es_mlast:0 es_gx:1 ad_mark1:0"
+jr_mut RF17 '    return v if isinstance(v, str) else mid' '    return mid' "es_fnl:0 es_fhex:0"
+jr_mut RF18 $'            rend.append(dec)\n            last[0] = t.end[0]\n            plus.append(pend[0] or adj[0])' $'            rend.append(dec)\n            last[0] = t.end[0]\n            plus.append(pend[0])' "ad_split:0 ad_lines:0 ad_killpg:0"
+jr_mut RF19 $'|[kK](il?)?["\'"\'"\']|\\\\(x[46]|[0-7]{3}|[uUN])\'' "'" "es_hex:0 es_oct:0 es_uni:0 es_name:0 es_fhex:0 ad_split:0 ad_plus:0"
+jr_mut RF20 $'    for sr, sc, er, ec in dspans:\n        blank(shv, sr, sc, er, ec)' '    pass' "es_gx:1"
+jr_mut RF21 $'    return s.replace(\'$\', \'$\\x04\')' '    return s' "sd_esc:0"
+jr_mut RF22 $'                    row[c:c + 1] = [\'$\', \'\\x04\']' '                    pass' "sd_plain:0 sd_pkill:0"
 
 # scan-SCOPE test (third-party prune, hostile-manifest and prefix-collision cases + their paired mutations)
 if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" >/dev/null 2>&1; then
