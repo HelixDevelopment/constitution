@@ -1,0 +1,3 @@
+ok 1 - NEG control: no-label output is classified FAIL (n=0 label_errors=3 rc=0)
+skip - SKIP precondition=alias_login_expired:claude (the platform answered: Failed to authenticate; elapsed=8s)
+# test_jev_calibrate_live.sh: pass=1 fail=0 skip=1

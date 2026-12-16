@@ -1,0 +1,63 @@
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - SH shard map: each of the 91 cases is in exactly one of the 3 shards
+# shard all of 3
+ok 2 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+ok 3 - R1 filter self-test: all 31 known bypass forms are refused (command -p kill included)
+ok 4 - R1 never signalled: group id 1 (own group 777)
+ok 5 - R1 never signalled: group id 0 (own group 777)
+ok 6 - R1 never signalled: group id 777 (own group 777)
+FAIL - R1 group id '' was signalled or the pid file left: case['']=none
+ok 7 - R1 never signalled: group id @absent (own group 777)
+ok 8 - R1 never signalled: group id -1 (own group 777)
+ok 9 - R1 never signalled: group id 01 (own group 777)
+ok 10 - R1 never signalled: group id \ 5 (own group 777)
+ok 11 - R1 never signalled: group id abc (own group 777)
+ok 12 - R1 never signalled: group id 12345678901 (own group 777)
+ok 13 - R1 never signalled: group id 99999999999999999999 (own group 777)
+ok 14 - R1 never signalled: group id 4194305 (own group 777)
+ok 15 - R1 never signalled: group id $'5\n6' (own group 777)
+ok 16 - R1 never signalled while this run's own group is unknown
+ok 17 - R1 control: group 12345 gets TERM, a liveness probe, then KILL (grace 1)
+ok 18 - R1 control: grace 0 is KILL at once
+FAIL - R2 tick 1 (want 'tick1 log=none left=1'): tick1 log=none left=none
+ok 19 - R2 tick 2: once the id is written the group is signalled (KILL, grace 0) and the file removed
+ok 20 - R2 tick 3: nothing is signalled twice
+ok 21 - RP2 the run completes
+ok 22 - RP2 three calls were made
+FAIL - RP2 each call's group id was written to pg.tmp and renamed to pg (3 renames) (expected [3] got [0])
+ok 23 - FC1/TERM control: the signal was sent once, from inside the prune of an old backup
+ok 24 - FC1/TERM a SIGTERM during the prune (after the commit): the run exits 143
+FAIL - FC1/TERM and says the commit was completed first (no [the commit was completed first] in /home/<U>/.cache/claude-tmp/tmp.7nfbj27Nlp/e)
+ok 25 - FC1/TERM both thresholds copies and the status carry the new run
+ok 26 - FC1/INT control: the signal was sent once, from inside the prune of an old backup
+ok 27 - FC1/INT a SIGINT during the prune (after the commit): the run exits 130
+FAIL - FC1/INT and says the commit was completed first (no [the commit was completed first] in /home/<U>/.cache/claude-tmp/tmp.7nfbj27Nlp/e)
+ok 28 - FC1/INT both thresholds copies and the status carry the new run
+ok 29 - FC1 control: no signal, rc 0
+ok 30 - FC1 control: and no such line
+ok 31 - PF1a altertail (xxxxzz): refused, rc 2
+ok 32 - PF1a altertail (xxxxzz): the reply cap reader failed its behaviour probe
+ok 33 - PF1a altertail (xxxxzz): and no labelling call was made
+# PF1a altertail (xxxxzz): behaviour probe (the reader kept 'xxxxzz', not 'xxxxyy')
+ok 34 - PF1a altertail: the refusal names what the reader kept
+ok 35 - PF1a alterhead (wxxxyy): refused, rc 2
+ok 36 - PF1a alterhead (wxxxyy): the reply cap reader failed its behaviour probe
+ok 37 - PF1a alterhead (wxxxyy): and no labelling call was made
+# PF1a alterhead (wxxxyy): behaviour probe (the reader kept 'wwwwyy', not 'xxxxyy')
+FAIL - PF1a alterhead: the refusal names what the reader kept (no [kept 'wxxxyy'] in /home/<U>/.cache/claude-tmp/tmp.7nfbj27Nlp/e)
+ok 38 - MV2 setup: a good run (the evidence file is a regular file)
+ok 39 - MV2 the evidence backup's path is a directory: exit 3
+ok 40 - MV2 and the refusal says why (at staging)
+ok 41 - MV2 so no rename was attempted
+ok 42 - MV2 the config copy, the evidence copy and the status are unchanged
+ok 43 - MV2 and nothing was moved into the directory
+ok 44 - MG1e a 6-digit group (123456) is accepted (nothing to calibrate: rc 1)
+ok 45 - MG1e and reported as the own group
+ok 46 - MG1e a 7-digit group (1234567) is accepted (nothing to calibrate: rc 1)
+ok 47 - MG1e and reported as the own group
+ok 48 - MG1e an 8-digit group (12345678) is refused: rc 2
+ok 49 - MG1e and says it cannot read its own group
+# test_jev_calibrate_adaptive.sh: pass=49 fail=6 skip=0

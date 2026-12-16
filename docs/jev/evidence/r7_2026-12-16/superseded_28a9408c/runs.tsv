@@ -1,0 +1,27 @@
+1	test_calibration_math	0	57	13.18	14.23	# test_calibration_math.sh: pass=42 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_calibrate_per_endpoint	0	20	14.23	14.50	# test_calibrate_per_endpoint.sh: pass=15 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_gate_rows	0	7	14.50	13.67	# test_jev_calibrate_gate_rows.sh: pass=9 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_live	0	16	13.67	15.31	# test_jev_calibrate_live.sh: pass=1 fail=0 skip=1	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_samples	0	35	15.31	19.80	# test_jev_calibrate_samples.sh: pass=22 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_schedule	0	56	19.80	17.92	# test_jev_calibrate_schedule.sh: pass=42 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_skeleton	0	3	17.92	16.72	# test_jev_calibrate_skeleton.sh: pass=12 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibration_contract	0	38	16.72	13.55	# test_jev_calibration_contract.sh: pass=50 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibration_safety	0	71	13.55	13.21	# test_jev_calibration_safety.sh: pass=25 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_pi_gate_calibration_sample	0	4	13.21	12.64	# test_pi_gate_calibration_sample.sh: pass=23 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_adaptive	0	235	12.64	14.79	# test_jev_calibrate_adaptive.sh: pass=185 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_adaptive_shard2	1	202	14.79	12.14	# test_jev_calibrate_adaptive_shard2.sh: pass=242 fail=1 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+1	test_jev_calibrate_adaptive_shard3	1	210	12.14	7.66	# test_jev_calibrate_adaptive_shard3.sh: pass=150 fail=1 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_calibration_math	0	51	7.66	12.64	# test_calibration_math.sh: pass=42 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_calibrate_per_endpoint	0	19	12.64	11.38	# test_calibrate_per_endpoint.sh: pass=15 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_gate_rows	0	7	11.38	11.03	# test_jev_calibrate_gate_rows.sh: pass=9 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_live	0	16	11.03	11.30	# test_jev_calibrate_live.sh: pass=1 fail=0 skip=1	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_samples	0	21	11.30	10.17	# test_jev_calibrate_samples.sh: pass=22 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_schedule	0	39	10.17	8.41	# test_jev_calibrate_schedule.sh: pass=42 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_skeleton	0	3	8.41	8.38	# test_jev_calibrate_skeleton.sh: pass=12 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibration_contract	0	47	8.38	12.13	# test_jev_calibration_contract.sh: pass=50 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibration_safety	0	72	12.13	12.52	# test_jev_calibration_safety.sh: pass=25 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_pi_gate_calibration_sample	0	5	12.52	11.92	# test_pi_gate_calibration_sample.sh: pass=23 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_adaptive	0	227	11.92	6.62	# test_jev_calibrate_adaptive.sh: pass=185 fail=0 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_adaptive_shard2	1	194	6.62	5.62	# test_jev_calibrate_adaptive_shard2.sh: pass=241 fail=2 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+2	test_jev_calibrate_adaptive_shard3	1	220	5.62	4.02	# test_jev_calibrate_adaptive_shard3.sh: pass=150 fail=1 skip=0	28a9408cd76a76d74b536e24fe0464df697e41cd
+ALLDONE

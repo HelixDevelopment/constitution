@@ -1,0 +1,8 @@
+OLD FILTER MISSES: bui""ltin kill -9 -1
+OLD FILTER MISSES: en''able kill; bui''ltin kill -9 -1
+OLD FILTER MISSES: ev""al "ki""ll -9 -1"
+OLD FILTER MISSES: x=BASH; ${!x} -c "kill -9 -1"
+OLD FILTER MISSES: ${PWD:0:1}bin${PWD:0:1}kill -9 -1
+OLD FILTER MISSES: ex""ec kill -9 -1
+OLD FILTER MISSES: un""set -f kill; en""able kill; kill -9 -1
+OLD FILTER MISSES: en""able kill; co""mmand kill -9 -1
