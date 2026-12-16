@@ -186,11 +186,11 @@ Command 11 read-back, verbatim:
 ```
 -- read-back --
 == .  branch=main sha=61d88756d34c
-  CURRENT      ssh://codeberg.org/milosvasic/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
-  CURRENT      git@gitflic.ru:milosvasic/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
+  CURRENT      ssh://codeberg.org/USER/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
+  CURRENT      git@gitflic.ru:USER/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
   CURRENT      git@github.com:milos85vasic/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
   CURRENT      git@gitlab.com:milos85vasic/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
-  CURRENT      git@gitverse.ru:milosvasic/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
+  CURRENT      git@gitverse.ru:USER/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
   CURRENT      ssh://git.m3w.org:2222/milos85vasic/llm_catalog.git  61d88756d34ce9d6418e10bdc68866f356e3432b
 RESULT: every upstream carries the sha -- exit 0
 ```

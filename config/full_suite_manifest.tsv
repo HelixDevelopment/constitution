@@ -755,6 +755,7 @@ scripts/gates/cm_no_narrative_only_pass_mutation_test.sh	sh	entry	heavy	bash	-	a
 scripts/gates/cm_no_nested_markdown_fence_leak_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_opendesign_ui_system_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_oracle_strategy_named_and_independent_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_own_mirror_set_excludes_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 13.0s (2026-12-09, one direct run, rc 0)
 scripts/gates/cm_owned_submodule_layout_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 866ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_payg_default_cheap_tier_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_pi_required_extensions_present_mutation_test.sh	sh	entry	heavy	bash	-	auto

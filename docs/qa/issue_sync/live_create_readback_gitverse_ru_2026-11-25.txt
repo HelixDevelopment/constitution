@@ -1,7 +1,7 @@
 # live create + update + close + reopen + close, each read back from the listing; no token value recorded (variable NAME only)
 {
  "host": "gitverse.ru",
- "repo": "milosvasic/job_seeker",
+ "repo": "USER/job_seeker",
  "provider": "gitverse",
  "utc": "2026-11-25T11:07:14.748738+00:00Z",
  "token_var": "GITVERSE_TOKEN",

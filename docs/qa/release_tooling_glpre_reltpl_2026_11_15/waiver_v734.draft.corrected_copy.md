@@ -18,12 +18,12 @@ carries the release over them is the operator decision itself, an override of th
 (original draft text, corrected below)
 
 Status of this text: draft. Operator decision 4 of `docs/operator_decisions/2026-11-11_relayed_decisions.md`
-(relayed, not verbatim) records the DECISION only: authoriser `milosvasic`, expiry 30 days from the date the
+(relayed, not verbatim) records the DECISION only: authoriser `USER`, expiry 30 days from the date the
 waiver is recorded, recorded after the release work lands. This file is the text to commit at that moment.
 
 Open points that must be resolved BEFORE it is recorded (each is listed in CHECKLIST.md, UNCONFIRMED U-2):
 - §11.4.271(B) roster resolution: `config/full_suite_operators.roster` at main 02c10935 holds ONE identity,
-  `i@mvasic.ru` (Милош Васић). The handle `milosvasic` is not literally in the roster. The waiver names the
+  `i@mvasic.ru` (Милош Васић). The handle `USER` is not literally in the roster. The waiver names the
   rostered identity and the handle; the mapping handle -> `i@mvasic.ru` is the operator's (UNCONFIRMED in-repo).
 - §11.4.271(B) / §11.4.240 producer exclusion: commits on this repository are authored as `i@mvasic.ru` even when
   an agent produced them (e.g. 02c10935, co-authored by an agent). The template line "not the producer of this
@@ -41,7 +41,7 @@ Open points that must be resolved BEFORE it is recorded (each is listed in CHECK
 | Waiver id | W-v73.4-01 |
 | Recorded (date the 30-day expiry runs from) | `<YYYY-MM-DD>` — the day this file is committed on `main` |
 | Expiry | `<recorded date + 30 days, YYYY-MM-DD>`, end of day UTC; no renewal without a new recorded operator decision (§11.4.271(C), §11.4.261) |
-| Authoriser | `milosvasic` = rostered identity `i@mvasic.ru` (Милош Васић), `config/full_suite_operators.roster` |
+| Authoriser | `USER` = rostered identity `i@mvasic.ru` (Милош Васић), `config/full_suite_operators.roster` |
 | Producer exclusion | the authoriser did not author the waived changes; the changes were produced by agent sessions (commits carry the authoriser's git identity plus a `Co-Authored-By` agent line). UNCONFIRMED whether the operator accepts this reading; see open points. |
 | Decision source | `docs/operator_decisions/2026-11-11_relayed_decisions.md` decision 4 (relayed by the conductor, not verbatim) |
 | Candidate | release commit `<SHA of the release commit>`, tag `helixconstitution-v73.4`, release class pre-release |

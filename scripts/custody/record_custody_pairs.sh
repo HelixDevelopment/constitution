@@ -1064,6 +1064,12 @@ for item in "${selected[@]}"; do
         red_command="guard executed against the PRE-fix artifact (prepare mode \"red\") in a mktemp sandbox"
         green_command="bash ${guard}"
     fi
+    # What is recorded is tracked evidence: name paths inside this repository
+    # relative to its root, never by the operator's home directory (CON-584).
+    red_target_identity="${red_target_identity//"${ROOT}/"/}"
+    green_target_identity="${green_target_identity//"${ROOT}/"/}"
+    red_command="${red_command//"${ROOT}/"/}"
+    green_command="${green_command//"${ROOT}/"/}"
 
     cat > "${evid_dir}/red.txt" <<EOF
 # §11.4.115(F) RED verdict — harness-written, never hand-authored.

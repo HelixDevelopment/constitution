@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T15:40:00Z |
+| Last modified | 2026-12-09T12:00:00Z |
 | Status | active, PART-DERIVED |
 | Status summary | The five data flows this repository actually has: the rule path, the work-item path, the evidence path, the release path, the sync paths. Every arrow traced to a file that was opened; unverified stages are named as gaps, not drawn. One section — [the work-item path, measured](#derived-section-the-work-item-path-measured) — is DERIVED from the live store by a recorded command; every other arrow is HAND-MAINTAINED and carries a cadence check. |
 | Authority | Documentation only; no new anchor. §11.4.258 (architecture / data-flow / state-machine / sequence diagrams) governs. |
@@ -493,8 +493,9 @@ VERIFIED positive; `off` skips the engine entirely. An unknown value is treated 
 `apply`. The engine exits 0 on every verdict so a third-party outage cannot fail a build, and the hook
 re-reads the `DEEPWIKI_SYNC verdict=` line to report which verdict it got.
 
-**Files involved.** `install_upstreams.sh`; `upstreams/*.sh` (`github.sh`, `gitlab.sh`, `codeberg.sh`,
-`m3w.sh`, `gitflic.sh`, `gitverse.sh`, `vasic_digital_github.sh`, `vasic_digital_gitlab.sh`);
+**Files involved.** `install_upstreams.sh`; `upstreams/*.sh` (`github.sh`, `gitlab.sh`,
+`m3w.sh`, `gitflic.sh`, `gitverse.sh`, `vasic_digital_github.sh`, `vasic_digital_gitlab.sh`; no Codeberg recipe for this repository since
+2026-12-09, see [forges and mirrors](../forges_and_mirrors.md));
 `scripts/sync/verify_upstream_parity.sh`; `scripts/sync/push_all_upstreams.sh`;
 `scripts/sync/sync_all_upstreams.sh`; `scripts/sync/verify_constitution_latest.sh`;
 `scripts/hooks/post-merge`; `scripts/hooks/constitution-submodule-post-checkout`;

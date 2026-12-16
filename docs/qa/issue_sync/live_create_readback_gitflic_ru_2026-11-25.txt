@@ -2,7 +2,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
 # live create + update + close + reopen + close through the engine's own adapter (registry.make + cli._transport_factory), each read back from the listing; no token value recorded (variable NAME only)
 {
  "host": "gitflic.ru",
- "repo": "milosvasic/job_seeker",
+ "repo": "USER/job_seeker",
  "provider": "gitflic",
  "utc": "2026-11-25T11:28:42.784196+00:00Z",
  "token_var": "GITFLIC_TOKEN",
@@ -22,7 +22,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "ok": true,
    "result": {
     "number": 2,
-    "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+    "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
     "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
     "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately.",
     "state": "open",
@@ -35,7 +35,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "result": [
     {
      "number": 2,
-     "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+     "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
      "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
      "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately.",
      "state": "open",
@@ -48,7 +48,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "ok": true,
    "result": {
     "number": 2,
-    "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+    "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
     "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
     "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
     "state": "open",
@@ -61,7 +61,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "result": [
     {
      "number": 2,
-     "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+     "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
      "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
      "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
      "state": "open",
@@ -74,7 +74,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "ok": true,
    "result": {
     "number": 2,
-    "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+    "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
     "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
     "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
     "state": "closed",
@@ -87,7 +87,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "result": [
     {
      "number": 2,
-     "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+     "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
      "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
      "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
      "state": "closed",
@@ -100,7 +100,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "ok": true,
    "result": {
     "number": 2,
-    "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+    "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
     "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
     "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
     "state": "open",
@@ -113,7 +113,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "result": [
     {
      "number": 2,
-     "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+     "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
      "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
      "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
      "state": "open",
@@ -126,7 +126,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "ok": true,
    "result": {
     "number": 2,
-    "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+    "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
     "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
     "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
     "state": "closed",
@@ -139,7 +139,7 @@ LIVE-CREATE-READBACK-RECORDED gitflic.ru
    "result": [
     {
      "number": 2,
-     "url": "https://gitflic.ru/project/milosvasic/job_seeker/issue/2",
+     "url": "https://gitflic.ru/project/USER/job_seeker/issue/2",
      "title": "[LIVETEST-ISSUESYNC] adapter proof 2026-11-25",
      "body": "Automated live create + read-back test of the workable-items issue sync engine (anchor 11.4.300(G)). Throwaway; closed immediately. (updated)",
      "state": "closed",

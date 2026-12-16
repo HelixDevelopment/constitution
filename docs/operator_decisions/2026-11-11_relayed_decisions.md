@@ -6,7 +6,7 @@
 | Created | 2026-11-11 |
 | Last modified | 2026-12-09T11:09:09Z |
 | Status | active |
-| Source | relayed operator decisions, 2026-11-11: the operator (milosvasic) answered interactive questions; the conductor relayed the answers in the operator's words of intent. Not verbatim. |
+| Source | relayed operator decisions, 2026-11-11: the operator (USER) answered interactive questions; the conductor relayed the answers in the operator's words of intent. Not verbatim. |
 | Recorded by | lander subagent (Opus 5.5), fresh clone of `main` at `24bdca78` |
 | Items changed | CON-030, CON-033, CON-046, CON-146, CON-147, CON-158, CON-172, CON-188, CON-211, CON-213, CON-226, CON-229, CON-235 |
 | Items created | CON-237, CON-238, CON-239, CON-240 |
@@ -64,7 +64,7 @@ operator confirmed this on 2026-11-11. Applied:
 - The release is a PROVISIONAL pre-release (§11.4.290(5)).
 - The vasic-digital GitHub mirror answers 404 for the release API: skip that platform release and
   record the gap in the release entry (the `tag_and_release.sh` GAP path, exit 5).
-- §11.4.271 waiver for the agent-roster QA: authoriser `milosvasic`, expiry 30 days from the date
+- §11.4.271 waiver for the agent-roster QA: authoriser `USER`, expiry 30 days from the date
   the waiver is recorded. Only the decision is recorded here. The waiver itself is recorded after
   the release work lands; it is NOT recorded by this record.
 - Before tagging, retest on the final `main`: first the default tier, then `--include-heavy`; with

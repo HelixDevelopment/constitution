@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 21 |
+| Revision | 23 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T15:46:35Z |
+| Last modified | 2026-12-15T13:30:00Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -168,7 +168,7 @@ identically. Inside this repository the symlink is `scripts/release.sh -> releas
 | `--yes`, `-y` | real release without asking (implies `--release`) — for automation and for `/release --yes` |
 | `--dry-run` | print every action, change nothing (the default when no consent flag is given) |
 | `--tag TAG` | release an explicit tag instead of the derived next version; refused (exit 1) if the tag already exists |
-| `--record-retest-evidence <log>` | record a retest that ran OUTSIDE the engine (the conductor running `run_full_suite.sh --include-heavy` directly, as §11.4.89 wants for a multi-hour op). Consumes the finished log and REFUSES anything that is not a real `RESULT: PASS` tied to the CURRENT commit with a clean tree — a record is only as good as the artefact behind it |
+| `--record-retest-evidence <log>` | record a retest that ran OUTSIDE the engine (the conductor running `run_full_suite.sh --include-heavy` directly, as §11.4.89 wants for a multi-hour op). Consumes the finished log and REFUSES anything that is not the runner's full-retest verdict `RESULT: PASS-FULL (` (the one word of class `retest` in `RETEST_RESULTS` of `scripts/full_suite/run_full_suite.py`; `PASS-FULL-WITH-KNOWN`, `FAIL` and every `PARTIAL-*` are refused) from a `mode=full` run whose `identity:` line says `dirty=clean`; the log must hold exactly ONE run (one `full-suite runner` header and one `identity:` line at column 0, so a log appended with `tee -a` or `>>` is refused: give each run its own log file), and the verdict line must end with that run's identity, tied to the CURRENT commit with a clean tree (the log's `head=` value is a 12-character abbreviation: it is accepted only as a lowercase-hex prefix of at least 12 characters of the full HEAD, CON-2022) — a record is only as good as the artefact behind it. Record mode runs after tag derivation and target resolution, so it needs a derivable release tag and at least one release target: without them it exits 2 before it reads the log (`no version tag …` or `no tag matches prefix …`; `no release targets …`) |
 | `--with-retest` | run the heavy full-suite retest (`run_full_suite.sh --include-heavy`) as the validation gate (§11.4.40); on success it records `docs/qa/release-evidence/retest-latest.json` for the retested commit, which is one of the two prerequisites of `--production` |
 | `--production` | label the release a FULL release (`CLASS=release`). **Gated**, not merely a label: refused unless this tree carries a §11.4.40 retest record AND a human §11.4.185 manual-QA record, both naming an ancestor commit since which only generated documents have changed |
 | `--prerelease` | label the release a provisional pre-release (the default) |
@@ -218,8 +218,8 @@ TARGET=github|https://api.github.com|vasic-digital/HelixConstitution|GITHUB_TOKE
 TARGET=gitlab|https://gitlab.com|helixdevelopment1/helixconstitution|GITLAB_TOKEN
 TARGET=gitlab|https://gitlab.com|vasic-digital/HelixConstitution|GITLAB_TOKEN
 
-# gitea-family
-TARGET=codeberg|https://codeberg.org|HelixDevelopment/constitution|CODEBERG_GITEA_TOKEN
+# gitea-family (the Constitution itself has no Codeberg mirror, docs/forges_and_mirrors.md; a consuming
+# project adds `TARGET=codeberg|https://codeberg.org|<owner>/<repo>|CODEBERG_GITEA_TOKEN` here)
 TARGET=m3w|https://git.m3w.org|Helix/constitution|M3W_GITEA_TOKEN
 
 # gitflic — api.gitflic.ru, `Authorization: token`, POST /project/{owner}/{project}/release
@@ -388,8 +388,8 @@ in their own result line (`tag present (<provider> has no release objects; tag v
 
 Honest boundary on the four new providers (`bitbucket`, `azuredevops`, `codecommit`, `gitee`): each is
 **implemented to the provider's documented contract; not exercised live here.** This repository's
-`config/release.conf` configures none of them (it carries `github` ×2, `gitlab` ×2, `codeberg`, `m3w`,
-`gitflic`, `gitverse`), and `tests/release/test_release_all.sh` pins the GitFlic and GitVerse contracts
+`config/release.conf` configures none of them (it carries `github` ×2, `gitlab` ×2, `m3w`, `gitflic`,
+`gitverse`; the Constitution itself has no Codeberg mirror since 2026-12-09), and `tests/release/test_release_all.sh` pins the GitFlic and GitVerse contracts
 but has no per-provider case for these four. What IS verified live (2026-12-04) is their derivation
 from remotes and their preflight `SKIP` annotation — see the host-map evidence above and
 `tests/release/test_partial_providers.sh`.

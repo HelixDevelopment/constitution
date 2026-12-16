@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 4 |
-| Last modified | 2026-12-09T16:06:52Z |
+| Revision | 1 |
+| Last modified | 2026-12-03T22:26:54Z |
 
 ## CON-083 — parse_mutation.py had no test; its full-suite excluded note named the wrong importer and a test that does not cover it
 
@@ -1463,7 +1463,7 @@ Vehicle ids before re-mint: CON-111 (rounds 1 to 3), then CON-119 (rounds 4 and 
 **Evidence:** docs/qa/custody/CON-env-reads-blind-backlog/green_gate_output.txt
 **Created-By:** agent:conductor
 **Assigned-To:** agent:conductor
-**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/custody/CON-env-reads-blind-backlog/red_gate_output.txt` — red-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — green-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — env `host:anton, user:milosvasic, kernel:7.0.0-44-generic, HELIX_TEST_MODE unset (static analysis)` — signature `VERDICT: FAIL uncovered=136 stale=0  ->  VERDICT: PASS uncovered=0 stale=0 needle=ok` — updated 2026-12-07T10:11:47Z — by `AI`
+**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/custody/CON-env-reads-blind-backlog/red_gate_output.txt` — red-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — green-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — env `host:anton, user:USER, kernel:7.0.0-44-generic, HELIX_TEST_MODE unset (static analysis)` — signature `VERDICT: FAIL uncovered=136 stale=0  ->  VERDICT: PASS uncovered=0 stale=0 needle=ok` — updated 2026-12-07T10:11:47Z — by `AI`
 **Investigation:** root-cause-found-with-evidence — root-cause `cm_gate_env_reads_allowlisted.sh was BLIND 2026-12-05..2026-12-07 because its census could not resolve one source word: cm_tracked_symlink_not_absolute.sh:372 ROOT/LIB_REL, a dir/var word that matched neither resolve_word branch and fell through to None, making the census exit 2. While blind it examined no gate, so every verdict-steering ambient read landed in that window went unrecorded. The backlog is the accumulated cost of a blind instrument, not new defects.` — evidence `docs/qa/custody/CON-env-reads-blind-backlog/root_cause.md` — updated 2026-12-07T09:52:27Z — by `AI`
 
 Route verdict-steering ambient environment reads in gate scripts through cm_gate_env_set so a gate verdict cannot be changed by a stray environment variable (11.4.201(6)-(8), 11.4.252). Measured at intake: uncovered=136 allowlisted=149 stale=0 over 47 gate files (129 ambient, 4 ambient-default, 1 read-before-assign, 1 indirect, 1 env-api). A shape exemption for VAR-X-default was proposed and FALSIFIED empirically: DIR-EVIL_SCOPE-default steers the verdict when that env is set, so a default IS NOT a guard. Remedy: cm_gate_env_set (scripts/lib/gate_env_override.sh) honours a value only under HELIX_TEST_MODE or a trusted path, else FAILS CLOSED. Each migration must prove the gate verdict on the real tree is UNCHANGED before and after.

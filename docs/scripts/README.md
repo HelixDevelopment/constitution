@@ -92,9 +92,9 @@ post-update hook uses to stop reporting a failed wiring as success.
 | [gate_helix_code_home_resolves](gate_helix_code_home_resolves.md) | Pre-build gate `CM-HELIX-CODE-HOME-RESOLVES`: verifies the HelixCode home resolver exists, is parse-clean, and its companion doc is present. |
 | [run_full_suite](run_full_suite.md) | The §11.4.40 full-suite retest runner: every test entry point of the repository, outside submodule paths, that the manifest `config/full_suite_manifest.tsv` declares. |
 | [zero_findings_sweep](zero_findings_sweep.md) | The §11.4.261 mechanical zero-findings audit sweep, iterating the closed ten-class finding vocabulary over the repository. |
-| [cm_no_local_user_paths](cm_no_local_user_paths.md) | The gate `CM-NO-LOCAL-USER-PATHS` (§11.4.10, §11.4.303, item CON-584): it fails when the local operator account name appears inside a path-shaped string in any tracked file. |
+| [cm_no_local_user_paths](cm_no_local_user_paths.md) | The gate `CM-NO-LOCAL-USER-PATHS` (§11.4.10, §11.4.303, item CON-584): it fails when the local operator account name appears in any tracked blob or path. |
 | [cm_no_local_user_paths_mutation_test](cm_no_local_user_paths_mutation_test.md) | The paired §1.1 test of `CM-NO-LOCAL-USER-PATHS`: drives the real gate and the real scanner case by case with a synthetic account name, then requires every mutant to be killed. |
-| [local_user_path_scan](local_user_path_scan.md) | The one definition of the local-user path forms (item CON-584): finds, and on request masks, the local operator account name where it appears inside a path-shaped string. |
+| [local_user_path_scan](local_user_path_scan.md) | The read-only scanner behind that gate (item CON-584): the name-based rule, the views it reads a blob through and the pinned exclusions. |
 
 ## CodeGraph — sanctioned entry points and MCP
 
@@ -1788,6 +1788,8 @@ it to a curated section — never edit this block.
 | [`cm_idempotency_db_level_unique_guard`](cm_idempotency_db_level_unique_guard.md) | `CM-IDEMPOTENCY-DB-LEVEL-UNIQUE-GUARD` — §11.4.253. §11.4.253 requires the dedup of a retryable write at the lowest durable layer — a DATABASE uniqueness … |
 | [`cm_install_upstreams_on_clone`](cm_install_upstreams_on_clone.md) | The `CM-INSTALL-UPSTREAMS-ON-CLONE` gate for **§11.4.36**. |
 | [`cm_install_upstreams_on_clone_mutation_test`](cm_install_upstreams_on_clone_mutation_test.md) | The paired §1.1 meta-test for `cm_install_upstreams_on_clone.sh` (`CM-INSTALL-UPSTREAMS-ON-CLONE`, §11.4.36). |
+| [`cm_own_mirror_set_excludes`](cm_own_mirror_set_excludes.md) | The `CM-OWN-MIRROR-SET-EXCLUDES` gate: the Constitution's own mirror set has no Codeberg (operator decision 2026-12-09). |
+| [`cm_own_mirror_set_excludes_mutation_test`](cm_own_mirror_set_excludes_mutation_test.md) | The paired §1.1 meta-test for `cm_own_mirror_set_excludes.sh` (`CM-OWN-MIRROR-SET-EXCLUDES`), including the consumer Codeberg recipe through the real installer. |
 | [`cm_issues_summary_sync`](cm_issues_summary_sync.md) | §11.4.12 makes `Issues_Summary.md` an always-sync companion of `Issues.md` with its HTML and PDF exports travelling alongside it. |
 | [`cm_item_integrity_status_type_id`](cm_item_integrity_status_type_id.md) | Implements **CM-ITEM-INTEGRITY-STATUS-TYPE-ID** (§11.4.15, §11.4.16, §11.4.33, §11.4.54): every row of the workable-items store carries a well-formed unique … |
 | [`cm_item_obsolete_details`](cm_item_obsolete_details.md) | §11.4.90 closes the tracker vocabulary with `Obsolete (→ Fixed.md)` and names this gate verbatim: *"`CM-ITEM-OBsolete-DETAILS` (every `Obsolete` heading … |

@@ -1,5 +1,7 @@
 # CON-584 round 4 — convergence assessment (§11.4.276(E))
 
+> Superseded 2026-12-16 by [the structural replacement](con584_structural_replacement.md). The ids CON-2020 to CON-2026 named below were minted on the unmerged vehicle without the id allocator and were dropped; they are not rows of the tracker database on `main`, and any later use of one of these numbers on `main` names a different change.
+
 **Revision:** 1
 **Last modified:** 2026-12-09T22:00:00Z
 

@@ -12,9 +12,10 @@
 #   apply   send the write, then read it back and check the protection FIELDS.
 #           Refused (exit 3) unless ALL hold: FORGE_PROTECT_APPLY=yes; exactly
 #           one --target; --apply-confirm names the same target; the target is
-#           on the apply allowlist (github_hd, m3w, codeberg: operator decision
-#           2026-11-12); the selected target is the BUILT-IN target of that name
-#           (same provider, API base, owner, repo and token variable; a test
+#           on the apply allowlist (github_hd, m3w: operator decision
+#           2026-11-12; codeberg removed 2026-12-09 because the constitution
+#           itself has no Codeberg mirror, docs/forges_and_mirrors.md); the
+#           selected target is the BUILT-IN target of that name (same provider, API base, owner, repo and token variable; a test
 #           fixture may replace only the API base, and only with a loopback
 #           base under FORGE_PROTECT_TEST_LOOPBACK=yes); when the targets come
 #           from FORGE_PROTECT_TARGETS_FILE, FORGE_PROTECT_ALLOW_TARGETS_OVERRIDE=yes
@@ -102,7 +103,7 @@ BRANCH=main
 MODE=plan
 CONFIRM=""
 declare -a SEL=()
-APPLY_ALLOW=(github_hd m3w codeberg)
+APPLY_ALLOW=(github_hd m3w)
 
 # Each token variable is bound to ONE host ("-" = the gh keyring token).
 declare -A TOKEN_HOST=(
@@ -111,6 +112,11 @@ declare -A TOKEN_HOST=(
 )
 
 # name|provider|api_base|owner|repo|token_var
+# The constitution's OWN forges. No Codeberg row: the constitution itself has no
+# Codeberg mirror (operator decision 2026-12-09, docs/forges_and_mirrors.md,
+# enforced by scripts/gates/cm_own_mirror_set_excludes.sh). A targets file may
+# still name a Codeberg/Forgejo instance for probe/plan (the token binding below
+# keeps CODEBERG_GITEA_TOKEN bound to codeberg.org).
 TARGETS=(
   "github_hd|github|https://api.github.com|HelixDevelopment|constitution|-"
   # HelixDevelopment/HelixConstitution is a GitHub redirect (301) to HelixDevelopment/constitution.
@@ -118,7 +124,6 @@ TARGETS=(
   "gitlab_hd1|gitlab|https://gitlab.com/api/v4|helixdevelopment1|helixconstitution|GITLAB_TOKEN"
   "gitlab_vd|gitlab|https://gitlab.com/api/v4|vasic-digital|HelixConstitution|GITLAB_TOKEN"
   "m3w|gitea|https://git.m3w.org/api/v1|Helix|constitution|M3W_GITEA_TOKEN"
-  "codeberg|gitea|https://codeberg.org/api/v1|HelixDevelopment|constitution|CODEBERG_GITEA_TOKEN"
   "gitflic|gitflic|https://api.gitflic.ru|helixdevelopment|helixconstitution|GITFLIC_TOKEN"
   "gitverse|gitverse|https://api.gitverse.ru|helixdevelopment|HelixConstitution|GITVERSE_TOKEN"
 )
