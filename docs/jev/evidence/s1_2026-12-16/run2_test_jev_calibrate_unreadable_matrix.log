@@ -1,0 +1,38 @@
+ok 1 - matrix: the mutants' stride order is a permutation of the cells (stride coprime with the cell count)
+ok 2 - matrix: every cell ran (2112 = (1 + 7 subsets x 9 kinds + 2 nopsi) x 4 run kinds x 8 path cells)
+ok 3 - matrix: the cell ids are all different (no cell stands in for another)
+ok 4 - matrix: every cell wrote a verdict
+ok 5 - matrix: every cell behaves as the policy says
+ok 6 - control (positive): the line counter finds a planted needle on 2 lines
+ok 7 - control (negative): a needle that is not there counts 0
+ok 8 - control: a scheduler that does nothing is reported as a mismatch
+ok 9 - mutant MA_nopsi_mem0 is KILLED (6 mismatching cell(s) in the first 24)
+ok 10 - mutant MA2_refuse_only_with_cpu is KILLED (6 mismatching cell(s) in the first 24)
+ok 11 - mutant MB_weekly_bypass is KILLED (2 mismatching cell(s) in the first 24)
+ok 12 - mutant MD_refusal_counts_skip is KILLED (12 mismatching cell(s) in the first 24)
+ok 13 - mutant ME_first_note_only is KILLED (6 mismatching cell(s) in the first 24)
+ok 14 - mutant own-daily-bypass is KILLED (4 mismatching cell(s) in the first 24)
+ok 15 - mutant own-trigger-bypass is KILLED (3 mismatching cell(s) in the first 24)
+ok 16 - mutant own-stale-bypass is KILLED (3 mismatching cell(s) in the first 24)
+ok 17 - mutant own-atmax-bypass is KILLED (4 mismatching cell(s) in the first 24)
+ok 18 - mutant own-nonzero-skips-bypass is KILLED (12 mismatching cell(s) in the first 24)
+ok 19 - mutant own-load-unusable-bypass is KILLED (6 mismatching cell(s) in the first 24)
+ok 20 - mutant own-cpu-also-refuses is KILLED (7 mismatching cell(s) in the first 24)
+ok 21 - mutant own-load-also-refuses is KILLED (7 mismatching cell(s) in the first 24)
+ok 22 - mutant own-refusal-resets-skips is KILLED (12 mismatching cell(s) in the first 24)
+ok 23 - mutant own-refusal-falls-through is KILLED (12 mismatching cell(s) in the first 24)
+ok 24 - mutant own-refusal-rc1 is KILLED (12 mismatching cell(s) in the first 24)
+ok 25 - mutant own-load-note-needs-mem is KILLED (6 mismatching cell(s) in the first 24)
+ok 26 - mutant own-negative-accepted is KILLED (2 mismatching cell(s) in the first 24)
+ok 27 - mutant own-load-stderr-not-silenced is KILLED (6 mismatching cell(s) in the first 24)
+ok 28 - mutant note-only-on-quiet-path is KILLED (21 mismatching cell(s) in the first 24)
+ok 29 - mutant note-call-removed is KILLED (23 mismatching cell(s) in the first 24)
+ok 30 - mutant numeric-check-off is KILLED (7 mismatching cell(s) in the first 24)
+ok 31 - mutant mem-fail-open is KILLED (12 mismatching cell(s) in the first 24)
+ok 32 - mutant mem-refusal-only-when-quiet is KILLED (6 mismatching cell(s) in the first 24)
+ok 33 - mutant mem-refusal-overridden-by-starvation is KILLED (3 mismatching cell(s) in the first 48)
+ok 34 - mutant mem-refusal-skipped-on-forced-window is KILLED (3 mismatching cell(s) in the first 48)
+ok 35 - mutant cpu-note-dropped is KILLED (13 mismatching cell(s) in the first 24)
+ok 36 - mutant load-note-dropped is KILLED (13 mismatching cell(s) in the first 24)
+ok 37 - mutant psi-stderr-not-silenced is KILLED (6 mismatching cell(s) in the first 24)
+# test_jev_calibrate_unreadable_matrix.sh: pass=37 fail=0 skip=0
