@@ -1,0 +1,314 @@
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - SH shard map: each of the 99 cases is in exactly one of the 3 shards
+# shard 3 of 3 (cases: A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FF2 FG1 PF1o B1 B3 C4 C7 N1 N6 N6b MT1 N8 N3 N9)
+ok 2 - A2b yes on true/false criteria is labelled (n=5), not refused
+ok 3 - A2b no invalid_label for yes on true/false criteria
+ok 4 - E1 key label 'true' is valid on true/false criteria (n=5)
+ok 5 - E1 label 'true' agrees with Jev's 'yes' on a true/false question
+ok 6 - E1 per_endpoint agreement is the same 1 (not 0)
+ok 7 - E1 label 'true' vs Jev 'no' is a real disagreement (0), not an error
+ok 8 - E1 the disagreement is still labelled (n=5)
+ok 9 - E1 label 'false' agrees with Jev's 'no'
+ok 10 - E1 'yes' on a gate question is not mapped to anything (invalid_label, n=0)
+ok 11 - E6 'yes' on a gate question is invalid_label, never a disagreement
+ok 12 - A4 timeout derived from measured p90 (100 s x 1.5 = 150 s)
+ok 13 - A4 no latency history: the timeout starts at its ceiling (600 s), never censoring the first measurement
+ok 14 - A6 P=1: never more than one call at a time
+ok 15 - A6 parallel result is byte-identical to the serial result
+ok 16 - A6 P=4: 4 calls overlapped (2..4)
+ok 17 - A6 status records the parallelism used
+ok 18 - A7 headroom of one call caps an explicit P=4 to 1
+ok 19 - A7 the run still labels everything, one call at a time
+ok 20 - A7 thread headroom (§12.12) of one whole call caps P to 1
+ok 21 - A7 default on a roomy host = the declared maximum (4)
+ok 22 - A7 a requested P above PARALLEL_MAX is clamped to it
+ok 23 - E3 control: 4 cmd_failed
+ok 24 - E3 no latency recorded from cmd_failed calls
+ok 25 - E4 memory headroom of 2 calls above the 40% reserve gives P=2
+ok 26 - E8 p90 (2.055 s) is a slow call
+ok 27 - E9 TERM-ignoring labeller classified timeout (rc 137, elapsed >= timeout)
+ok 28 - L4 no-decisions run while the lock is held: rc 75
+ok 29 - L4 and no status file was written
+ok 30 - L4 control: with the lock free the no-decisions run says rc 1
+ok 31 - L4 control: and records no-decisions
+ok 32 - E10 label 'no' vs Jev 'no' on true/false: n=5, agreement 1, invalid 0
+ok 33 - E10 label 'no' vs Jev 'yes': a real disagreement
+ok 34 - W1a setup: a good run
+ok 35 - W1a control needle: a planted staged temp changes the snapshot, removing it restores it
+ok 36 - W1 a (evidence dir read-only after a good run): exit 3 (internal error), never 1 (nothing to calibrate)
+ok 37 - W1 a (evidence dir read-only after a good run): thresholds, status and the dirs are unchanged
+ok 38 - W1a control: writable again, the run succeeds
+ok 39 - W1a control: a real write changes the snapshot
+ok 40 - W1a control: status and both thresholds copies are from the same run
+ok 41 - W1b setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+ok 42 - W1 b (the evidence dir is a file): exit 3 (internal error), never 1 (nothing to calibrate)
+ok 43 - W1 b (the evidence dir is a file): thresholds, status and the dirs are unchanged
+ok 44 - W1c setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+ok 45 - W1 c (the config dir is a file): exit 3 (internal error), never 1 (nothing to calibrate)
+ok 46 - W1 c (the config dir is a file): thresholds, status and the dirs are unchanged
+ok 47 - W1d setup: a good run (thresholds, status and the run lock exist; they must stay as they are)
+ok 48 - W1 d (the state dir lies under a file): exit 3 (internal error), never 1 (nothing to calibrate)
+ok 49 - W1 d (the state dir lies under a file): thresholds, status and the dirs are unchanged
+ok 50 - W1e setup: a good run
+ok 51 - W1 e (an unplanned step fails: jq exits 5): exit 3 (internal error), never 1 (nothing to calibrate)
+ok 52 - W1 e (an unplanned step fails: jq exits 5): thresholds, status and the dirs are unchanged
+ok 53 - W1e and the EXIT trap names it an internal error
+ok 54 - W1f no decisions and an unwritable status: exit 3, never 1
+ok 55 - W1f and nothing was left in the state dir
+ok 56 - O1 a label after 1.5 MiB of padding is past the 1 MiB read cap: unparseable
+ok 57 - O1 a 3 MiB reply stops at the 2 MiB write cap: the labeller gets SIGPIPE, cmd_failed
+ok 58 - O1 control: a label after 0.5 MiB of padding (inside both caps) is read
+ok 59 - RVE2 an unplanned status-2 failure maps to 3
+ok 60 - RVE2 and is named an internal error
+ok 61 - MG1d without JEV_TEST the stat seam is ignored (the real stat is read; nothing to calibrate: rc 1)
+ok 62 - MG1d without JEV_TEST the group is not reported
+ok 63 - FF1t setup: a good run
+ok 64 - FF1t control: the signal was sent once, from inside the rename of the config copy
+ok 65 - FF1t a SIGTERM during the commit: the run exits 143 once the commit is complete
+ok 66 - FF1t both thresholds copies and the status carry the new run (the commit was completed)
+ok 67 - FF1t no rename failed
+ok 68 - FF1t and the run says the signal waited for the commit
+ok 69 - FF1t no staged temp is left behind
+ok 70 - FF1i setup: a good run
+ok 71 - FF1i control: the signal was sent once, from inside the rename of the config copy
+ok 72 - FF1i a SIGINT during the commit: the run exits 130 once the commit is complete
+ok 73 - FF1i both thresholds copies and the status carry the new run (the commit was completed)
+ok 74 - FF1i no rename failed
+ok 75 - FF1i and the run says the signal waited for the commit
+ok 76 - FF1i no staged temp is left behind
+ok 77 - FF2/INT-then-TERM setup: a good run
+ok 78 - FF2/INT-then-TERM control: the signal was sent once, from inside the rename of the config copy
+ok 79 - FF2/INT-then-TERM a SIGINT during the commit: the run exits 130 once the commit is complete
+ok 80 - FF2/INT-then-TERM control: the second signal (TERM) was sent once, from inside the rename of the status record
+ok 81 - FF2/INT-then-TERM and the message names the first signal's status
+ok 82 - FF2/INT-then-TERM both thresholds copies and the status carry the new run (the commit was completed)
+ok 83 - FF2/INT-then-TERM no rename failed
+ok 84 - FF2/INT-then-TERM and the run says the signal waited for the commit
+ok 85 - FF2/INT-then-TERM no staged temp is left behind
+ok 86 - FF2/TERM-then-INT setup: a good run
+ok 87 - FF2/TERM-then-INT control: the signal was sent once, from inside the rename of the config copy
+ok 88 - FF2/TERM-then-INT a SIGTERM during the commit: the run exits 143 once the commit is complete
+ok 89 - FF2/TERM-then-INT control: the second signal (INT) was sent once, from inside the rename of the status record
+ok 90 - FF2/TERM-then-INT and the message names the first signal's status
+ok 91 - FF2/TERM-then-INT both thresholds copies and the status carry the new run (the commit was completed)
+ok 92 - FF2/TERM-then-INT no rename failed
+ok 93 - FF2/TERM-then-INT and the run says the signal waited for the commit
+ok 94 - FF2/TERM-then-INT no staged temp is left behind
+ok 95 - FF2/INT-then-INT setup: a good run
+ok 96 - FF2/INT-then-INT control: the signal was sent once, from inside the rename of the config copy
+ok 97 - FF2/INT-then-INT a SIGINT during the commit: the run exits 130 once the commit is complete
+ok 98 - FF2/INT-then-INT control: the second signal (INT) was sent once, from inside the rename of the status record
+ok 99 - FF2/INT-then-INT and the message names the first signal's status
+ok 100 - FF2/INT-then-INT both thresholds copies and the status carry the new run (the commit was completed)
+ok 101 - FF2/INT-then-INT no rename failed
+ok 102 - FF2/INT-then-INT and the run says the signal waited for the commit
+ok 103 - FF2/INT-then-INT no staged temp is left behind
+ok 104 - FF2/TERM-then-TERM setup: a good run
+ok 105 - FF2/TERM-then-TERM control: the signal was sent once, from inside the rename of the config copy
+ok 106 - FF2/TERM-then-TERM a SIGTERM during the commit: the run exits 143 once the commit is complete
+ok 107 - FF2/TERM-then-TERM control: the second signal (TERM) was sent once, from inside the rename of the status record
+ok 108 - FF2/TERM-then-TERM and the message names the first signal's status
+ok 109 - FF2/TERM-then-TERM both thresholds copies and the status carry the new run (the commit was completed)
+ok 110 - FF2/TERM-then-TERM no rename failed
+ok 111 - FF2/TERM-then-TERM and the run says the signal waited for the commit
+ok 112 - FF2/TERM-then-TERM no staged temp is left behind
+ok 113 - FG1 the TERMed run marked itself stopped while the worker was still setting up
+ok 114 - FG1 the TERMed run waits for its paused worker (it did not remove the run dir under it)
+ok 115 - FG1 the TERMed run exits 143
+ok 116 - FG1 a TERM before the commit makes no commit claim
+ok 117 - FG1 the worker that resumed after the TERM never called the labeller
+ok 118 - FG1 the worker that resumed after the TERM started no call (setsid never ran)
+ok 119 - FG1 nothing is left in TMPDIR (no call dir was re-created after the run dir was removed)
+ok 120 - N1 the run completes (a failed call is a labelling error, not a crash)
+ok 121 - N1 the group file could not be written: the labeller was never called
+ok 122 - N1 no stray was started (the labeller never ran)
+ok 123 - N1 the failed call is class cmd_failed
+ok 124 - N1b the group file could not be WRITTEN: the labeller was never called
+ok 125 - N1b no stray was started
+ok 126 - N1b the failed call is class cmd_failed
+ok 127 - N1 control: with a working mv the labeller is called once
+ok 128 - N1 control: the stray of a normal call was reaped
+ok 129 - MT1 an mv without -T: refused (rc 2)
+ok 130 - MT1 refused before any labelling call
+ok 131 - MT1 the refusal names mv -T
+ok 132 - MT1 nothing was written
+ok 133 - MT1b an mv that ignores -T (moves into a directory): refused (rc 2)
+ok 134 - MT1b refused before any labelling call
+ok 135 - MT1c a probe-defeating mv (c): refused (rc 2)
+ok 136 - MT1c refused before any labelling call
+ok 137 - MT1c the refusal names mv -T
+ok 138 - MT1d a probe-defeating mv (d): refused (rc 2)
+ok 139 - MT1d refused before any labelling call
+ok 140 - MT1d the refusal names mv -T
+ok 141 - MT1e a probe-defeating mv (e): refused (rc 2)
+ok 142 - MT1e refused before any labelling call
+ok 143 - MT1e the refusal names mv -T
+ok 144 - MT1f a probe-defeating mv (f): refused (rc 2)
+ok 145 - MT1f refused before any labelling call
+ok 146 - MT1f the refusal names mv -T
+ok 147 - MT1g a probe-defeating mv (g): refused (rc 2)
+ok 148 - MT1g refused before any labelling call
+ok 149 - MT1g the refusal names mv -T
+ok 150 - MT1 golden-false: with a working mv the run completes
+ok 151 - N9 a row with an unfloorable ts does not abort the run
+ok 152 - N9 the four good rows (before and after the bad one) are all calibrated
+ok 153 - N9 the bad row is counted as skipped (1 of 5), not silently dropped
+ok 154 - N9b control: jq exits non-zero (5) for a file whose LAST row is bad (the || true is exercised)
+ok 155 - N9b a bad row LAST (jq exits non-zero): the run is not aborted
+ok 156 - N9b the four good rows before the bad last row are all calibrated
+ok 157 - N9b the last bad row is counted as skipped (1 of 5)
+ok 158 - N8a a scratch dir that cannot be removed changes no verdict (rc 0)
+ok 159 - N8a and the run says so
+ok 160 - N8a the run itself completed (3 labelled)
+ok 161 - N8c a normal successful run (working rm): rc 0
+ok 162 - N8c golden-false: no scratch-dir warning when the scratch dir is removed
+ok 163 - N8c golden-false: no staged-copy warning on a normal successful run
+ok 164 - N8c golden-false: a normal successful run prints no warning of any kind
+ok 165 - N8c the scratch dir was removed after a normal run
+ok 166 - N8b setup: a good run
+ok 167 - N8b a mid-commit rename failure still exits 3
+ok 168 - N8b and a staged copy that could not be removed is said
+ok 169 - N8d a mid-commit rename failure with a working rm still exits 3
+ok 170 - N8d control: the staged-copy path was really taken (COMMIT INCOMPLETE)
+ok 171 - N8d golden-false: staged copies that ARE removed produce no staged-copy warning
+ok 172 - N8d golden-false: and no scratch-dir warning
+ok 173 - N8d no staged copy is left behind
+ok 174 - N3 control: the TERM was sent once, from inside the failing rename
+ok 175 - N3 a TERM during a commit whose rename fails: exit 3
+ok 176 - N3 the COMMIT INCOMPLETE line is printed
+ok 177 - N3 and it names the signal
+ok 178 - N3 and makes no claim that the commit was completed
+ok 179 - N6 _jev_on_exit starts with 'local rc=$?' then ignores INT/TERM (structural pin)
+ok 180 - N6b control needle (positive): a plain background 'sleep &' of this non-interactive shell has SIGINT ignored (the round-9 blind spot, seen by the instrument)
+ok 181 - N6b/INT/none control (negative): the run was started with SIGINT NOT ignored, so its INT trap is reachable
+ok 182 - N6b/INT/none the first INT put the run into its EXIT cleanup (stop mark: its INT/TERM trap ran)
+ok 183 - N6b/INT/none the signalled run exits 130 (the first signal's code)
+ok 184 - N6b/INT/none the call's group was reaped to the end
+ok 185 - N6b/INT/none the scratch dir was removed
+ok 186 - N6b/TERM/none control (negative): the run was started with SIGINT NOT ignored, so its INT trap is reachable
+ok 187 - N6b/TERM/none the first TERM put the run into its EXIT cleanup (stop mark: its INT/TERM trap ran)
+ok 188 - N6b/TERM/none the signalled run exits 143 (the first signal's code)
+ok 189 - N6b/TERM/none the call's group was reaped to the end
+ok 190 - N6b/TERM/none the scratch dir was removed
+ok 191 - N6b/INT/TERM control (negative): the run was started with SIGINT NOT ignored, so its INT trap is reachable
+ok 192 - N6b/INT/TERM the first INT put the run into its EXIT cleanup (stop mark: its INT/TERM trap ran)
+ok 193 - N6b/INT/TERM control: the run is still cleaning up when the second signal is sent
+ok 194 - N6b/INT/TERM the signalled run exits 130 (the first signal's code)
+ok 195 - N6b/INT/TERM the call's group was reaped to the end
+ok 196 - N6b/INT/TERM the scratch dir was removed
+ok 197 - N6b/TERM/INT control (negative): the run was started with SIGINT NOT ignored, so its INT trap is reachable
+ok 198 - N6b/TERM/INT the first TERM put the run into its EXIT cleanup (stop mark: its INT/TERM trap ran)
+ok 199 - N6b/TERM/INT control: the run is still cleaning up when the second signal is sent
+ok 200 - N6b/TERM/INT the signalled run exits 143 (the first signal's code)
+ok 201 - N6b/TERM/INT the call's group was reaped to the end
+ok 202 - N6b/TERM/INT the scratch dir was removed
+ok 203 - N6b/INT/INT control (negative): the run was started with SIGINT NOT ignored, so its INT trap is reachable
+ok 204 - N6b/INT/INT the first INT put the run into its EXIT cleanup (stop mark: its INT/TERM trap ran)
+ok 205 - N6b/INT/INT control: the run is still cleaning up when the second signal is sent
+ok 206 - N6b/INT/INT the signalled run exits 130 (the first signal's code)
+ok 207 - N6b/INT/INT the call's group was reaped to the end
+ok 208 - N6b/INT/INT the scratch dir was removed
+ok 209 - N6b/TERM/TERM control (negative): the run was started with SIGINT NOT ignored, so its INT trap is reachable
+ok 210 - N6b/TERM/TERM the first TERM put the run into its EXIT cleanup (stop mark: its INT/TERM trap ran)
+ok 211 - N6b/TERM/TERM control: the run is still cleaning up when the second signal is sent
+ok 212 - N6b/TERM/TERM the signalled run exits 143 (the first signal's code)
+ok 213 - N6b/TERM/TERM the call's group was reaped to the end
+ok 214 - N6b/TERM/TERM the scratch dir was removed
+ok 215 - PF1o a reader that keeps one byte over the cap: refused, rc 2
+ok 216 - PF1o a reader that keeps one byte over the cap: the reply cap reader failed its behaviour probe
+ok 217 - PF1o a reader that keeps one byte over the cap: and no labelling call was made
+# PF1o a reader that keeps one byte over the cap: behaviour probe (the reader kept more than the cap)
+ok 218 - B1 two busy windows: still waiting
+ok 219 - B1 third busy window: forced run (no starvation)
+ok 220 - B1 the forced run is logged with its reason
+ok 221 - B1 forced run is serial (JEV_CALIBRATE_PARALLEL=1)
+ok 222 - S1 the forced run runs at nice 19
+ok 223 - B1 forced run is in the idle IO class
+ok 224 - B1 counter reset after a run
+ok 225 - B3 trigger without work reports below-threshold, not host-busy
+ok 226 - B3 no busy skip counted without work
+ok 227 - C4 4 concurrent busy windows counted exactly 4 (no lost update)
+ok 228 - C7 busy window, busy_skips not writable: rc 2 (cannot determine)
+ok 229 - C7 and says why
+ok 230 - C7 and the calibrator was not run
+ok 231 - C7 the stored count is unchanged (5)
+ok 232 - C7 quiet window: the run happened, exit 0
+ok 233 - C7 quiet window: the calibrator ran once
+ok 234 - C7 and the failed reset is reported
+ok 235 - C7 the stored count is still 5 (the reset was not stored)
+ok 236 - MT-SELF setup and control failures do not count as a kill
+ok 237 - MT-SELF one behavioural failure among control failures counts once
+ok 238 - mutant yes-no-refused KILLED by A2b (2 behavioural assertion(s) failed)
+ok 239 - mutant yes-no-on-any-criteria KILLED by E6 (1 behavioural assertion(s) failed)
+ok 240 - mutant compare-unmapped KILLED by E1 (3 behavioural assertion(s) failed)
+ok 241 - mutant answer-unmapped KILLED by E1 (3 behavioural assertion(s) failed)
+ok 242 - mutant label-unmapped KILLED by E10 (1 behavioural assertion(s) failed)
+ok 243 - mutant fixed-timeout-literal KILLED by A4 (1 behavioural assertion(s) failed)
+ok 244 - mutant always-serial KILLED by A6 (2 behavioural assertion(s) failed)
+ok 245 - mutant no-mem-cap KILLED by A7 (1 behavioural assertion(s) failed)
+ok 246 - mutant cmdfailed-in-latency KILLED by E3 (1 behavioural assertion(s) failed)
+ok 247 - mutant 137-not-timeout KILLED by E9 (1 behavioural assertion(s) failed)
+ok 248 - mutant ceiling-70pct KILLED by E4 (1 behavioural assertion(s) failed)
+ok 249 - mutant p90-is-median KILLED by E8 (1 behavioural assertion(s) failed)
+ok 250 - mutant no-starvation-bound KILLED by B1 (6 behavioural assertion(s) failed)
+ok 251 - mutant starvation-off-by-one KILLED by B1 (6 behavioural assertion(s) failed)
+ok 252 - mutant forced-run-not-niced KILLED by B1 (1 behavioural assertion(s) failed)
+ok 253 - mutant busy-before-work KILLED by B3 (1 behavioural assertion(s) failed)
+ok 254 - mutant rmw-unlocked KILLED by C4 (1 behavioural assertion(s) failed)
+ok 255 - mutant rmw-unlocked-2 KILLED by C4 (1 behavioural assertion(s) failed)
+ok 256 - mutant rmw-unlocked-3 KILLED by C4 (1 behavioural assertion(s) failed)
+ok 257 - mutant status-before-lock KILLED by L4 (1 behavioural assertion(s) failed)
+ok 258 - mutant rv-label-no-unmapped KILLED by E10 (1 behavioural assertion(s) failed)
+ok 259 - mutant rv-label-no-invalid KILLED by E10 (2 behavioural assertion(s) failed)
+ok 260 - mutant rv4-no-read-cap KILLED by O1 (1 behavioural assertion(s) failed)
+ok 261 - mutant no-write-cap KILLED by O1 (1 behavioural assertion(s) failed)
+ok 262 - mutant rc-unmapped KILLED by W1e (1 behavioural assertion(s) failed)
+ok 263 - mutant stage-fail-ignored KILLED by W1a (2 behavioural assertion(s) failed)
+ok 264 - mutant stage-no-cleanup KILLED by W1a (1 behavioural assertion(s) failed)
+ok 265 - mutant nodecisions-write-unchecked KILLED by W1f (1 behavioural assertion(s) failed)
+ok 266 - mutant dirs-mkdir-rc1 KILLED by W1b (1 behavioural assertion(s) failed)
+ok 267 - mutant state-mkdir-rc1 KILLED by W1d (1 behavioural assertion(s) failed)
+ok 268 - mutant rv5-trap-exit1 KILLED by W1e (1 behavioural assertion(s) failed)
+ok 269 - mutant rv5-lib-rc2-any-phase KILLED by RVE2 (2 behavioural assertion(s) failed)
+ok 270 - mutant rv5-out-cap-is-read-cap KILLED by O1 (1 behavioural assertion(s) failed)
+ok 271 - mutant rv5-read-cap-doubled KILLED by O1 (1 behavioural assertion(s) failed)
+ok 272 - mutant mypgid-seam-in-production KILLED by MG1d (2 behavioural assertion(s) failed)
+ok 273 - mutant mypgid-report-in-production KILLED by MG1d (1 behavioural assertion(s) failed)
+ok 274 - mutant commit-last-sig-wins KILLED by FF2 (8 behavioural assertion(s) failed)
+ok 275 - mutant commit-signal-not-deferred KILLED by FF1t (3 behavioural assertion(s) failed)
+ok 276 - mutant commit-mv-not-immune KILLED by FF1t (5 behavioural assertion(s) failed)
+ok 277 - mutant worker-no-stop-check KILLED by FG1 (2 behavioural assertion(s) failed)
+ok 278 - mutant exit-no-stop-mark KILLED by FG1 (3 behavioural assertion(s) failed)
+ok 279 - mutant exit-no-worker-wait KILLED by FG1 (2 behavioural assertion(s) failed)
+ok 280 - mutant sched-put-unchecked KILLED by C7 (2 behavioural assertion(s) failed)
+ok 281 - mutant probe-no-extra-check KILLED by PF1o (3 behavioural assertion(s) failed)
+ok 282 - mutant rv6r-exit-wait-0 KILLED by FG1 (2 behavioural assertion(s) failed)
+ok 283 - mutant rv6r-commit-sig-not-acted KILLED by FF1t (2 behavioural assertion(s) failed)
+ok 284 - mutant rv6r-reader-chunk-uncapped KILLED by O1 (2 behavioural assertion(s) failed)
+ok 285 - mutant rv6r-reset-put-unchecked KILLED by C7 (1 behavioural assertion(s) failed)
+ok 286 - mutant rv6r-reset-failure-silent KILLED by C7 (1 behavioural assertion(s) failed)
+ok 287 - mutant rv8-leader-no-fail-closed KILLED by N1 (6 behavioural assertion(s) failed)
+ok 288 - mutant rv8-leader-fails-with-0 KILLED by N1 (2 behavioural assertion(s) failed)
+ok 289 - mutant rv8-leader-write-unchecked KILLED by N1 (3 behavioural assertion(s) failed)
+ok 290 - mutant rv8-exit-trap-sig-late KILLED by N6 (1 behavioural assertion(s) failed)
+ok 291 - mutant rv8-exit-trap-order KILLED by N6 (1 behavioural assertion(s) failed)
+ok 292 - mutant s1-mv-probe-ignored KILLED by MT1 (20 behavioural assertion(s) failed)
+ok 293 - mutant rv8-mv-probe-gone KILLED by MT1 (1 behavioural assertion(s) failed)
+ok 294 - mutant rv8-mv-probe-dir-unchecked KILLED by MT1 (3 behavioural assertion(s) failed)
+ok 295 - mutant rv8-mv-probe-source-unchecked KILLED by MT1 (3 behavioural assertion(s) failed)
+ok 296 - mutant rv8-scratch-rm-silent KILLED by N8 (1 behavioural assertion(s) failed)
+ok 297 - mutant rv8-staged-rm-silent KILLED by N8 (1 behavioural assertion(s) failed)
+ok 298 - mutant rv8-incomplete-drops-signal-note KILLED by N3 (1 behavioural assertion(s) failed)
+ok 299 - mutant rv9-rvA-probe-dest-exists-dropped KILLED by MT1 (3 behavioural assertion(s) failed)
+ok 300 - mutant rv9-rvB-probe-source-gone-dropped KILLED by MT1 (3 behavioural assertion(s) failed)
+ok 301 - mutant rv9-rvC-probe-dir-empty-dropped KILLED by MT1 (3 behavioural assertion(s) failed)
+ok 302 - mutant rv9-rvL-scratch-warning-always KILLED by N8 (3 behavioural assertion(s) failed)
+ok 303 - mutant rv9-rvL2-staged-warning-always KILLED by N8 (1 behavioural assertion(s) failed)
+ok 304 - mutant rv9-rvP-jq-status-fatal KILLED by N9 (3 behavioural assertion(s) failed)
+ok 305 - mutant rv10-exit-trap-ignores-term-only KILLED by N6b (3 behavioural assertion(s) failed)
+ok 306 - mutant rv10-exit-trap-ignores-int-only KILLED by N6b (3 behavioural assertion(s) failed)
+ok 307 - mutant rv9-rvR-exit-trap-no-shield KILLED by N6b (6 behavioural assertion(s) failed)
+# test_jev_calibrate_adaptive_shard3.sh: pass=307 fail=0 skip=0

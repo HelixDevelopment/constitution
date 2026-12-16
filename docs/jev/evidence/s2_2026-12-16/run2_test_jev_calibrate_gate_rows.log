@@ -1,0 +1,10 @@
+ok 1 - F5 gate-format rows (no question_type) are calibratable
+ok 2 - F5 the type key is 'gate', not the question prose
+ok 3 - F5 all 40 rows land in the one type
+ok 4 - F5 40 agreeing rows promote gate
+ok 5 - F5 status file uses the same stable key
+ok 6 - F5 second run rc 0
+ok 7 - F5 explicit name field 'risky' wins; true/false criteria also map to risky (6 rows share it)
+ok 8 - F5 type count stays bounded (2) for 9 rows with 6 distinct question texts
+ok 9 - F5 no type key is question prose
+# test_jev_calibrate_gate_rows.sh: pass=9 fail=0 skip=0

@@ -1,0 +1,26 @@
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+ok 1 - SH shard map: each of the 99 cases is in exactly one of the 3 shards
+# shard all of 3
+ok 2 - T run budget 3300 s + 120 s fits inside the smallest unit TimeoutStartSec=3600
+ok 3 - H1 the run completes (a report is produced)
+ok 4 - H1 no labeller call started while the host is above the 60% RAM ceiling
+ok 5 - H1 host_refused recorded
+ok 6 - H1 every row is not_attempted (never an error)
+ok 7 - H1 the TRUE negative headroom is recorded (not clamped to 1)
+ok 8 - H1 the refusal is loud on stderr
+ok 9 - H1 the report says so
+ok 10 - H1b headroom of one call: labelled (no false refusal)
+ok 11 - H1c unreadable memory input: cannot determine, no call started
+ok 12 - H4 no call on a host over its ceiling
+ok 13 - H4 both types: every row not_attempted
+ok 14 - H2 exactly one call before the squeeze; no call after the host crossed the ceiling
+ok 15 - H2 host refusal mid-run recorded (status carries both)
+ok 16 - H2 the five unlabelled rows are not_attempted
+ok 17 - H3 RLIMIT_NPROC headroom 20 < 64 threads: no call started
+ok 18 - H3 the true thread headroom is recorded
+ok 19 - H3 negative thread headroom recorded as is
+ok 20 - H3 and no call
+# test_jev_calibrate_adaptive.sh: pass=20 fail=0 skip=0

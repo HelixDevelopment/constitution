@@ -1,0 +1,4 @@
+193c193
+<   if over "$mem" "$HARD_MEM"; then hard=1; fi
+---
+>   if [ -n "$LOAD_V" ] && over "$mem" "$HARD_MEM"; then hard=1; fi

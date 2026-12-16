@@ -1,0 +1,4 @@
+197c197
+<     if [ "$hard" = 1 ]; then
+---
+>     if [ "$hard" = 1 ] && [ "$cnt" -lt "$MAX_SKIPS" ]; then

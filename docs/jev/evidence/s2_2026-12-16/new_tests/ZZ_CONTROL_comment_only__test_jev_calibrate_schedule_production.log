@@ -1,0 +1,5 @@
+ok 1 - control: the overlay is visible inside the namespace (the instrument can see)
+ok 2 - every production cell ran (112)
+ok 3 - production path: unusable or too-high memory pressure never starts the calibrator, a quiet host does (0 bad)
+ok 4 - production path: the calibrator starts calls only with a usable, roomy /proc/meminfo (the meminfo seam is ignored)
+# test_jev_calibrate_schedule_production.sh: pass=4 fail=0 skip=0

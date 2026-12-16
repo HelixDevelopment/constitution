@@ -1,0 +1,4 @@
+524c524
+<   mt="$(awk '/^MemTotal:/{print $2}' "$SEAM_MEMINFO" 2>/dev/null || true)"; ma="$(awk '/^MemAvailable:/{print $2}' "$SEAM_MEMINFO" 2>/dev/null || true)"
+---
+>   mt="$(awk '/^MemTotal:/{print $2}' "$SEAM_MEMINFO" 2>/dev/null || true)"; ma="$(awk '/^MemAvailable:/{print $2}' "$SEAM_MEMINFO" 2>/dev/null || true)"; [ -n "$ma" ] || ma="$mt"

@@ -1,0 +1,4 @@
+194c194
+<   reason="$(host_busy)" || { reason=""; [ "$hard" = 0 ] || reason="mem-psi-avg10=$mem"; }
+---
+>   reason="$(host_busy)" || reason=""

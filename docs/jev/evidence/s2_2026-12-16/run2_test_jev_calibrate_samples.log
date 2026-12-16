@@ -1,0 +1,23 @@
+ok 1 - S2 hashed-only rows, no samples: rc 1 (never labeled blind)
+ok 2 - S2 reports nothing calibratable
+ok 3 - S2 status records result=nothing-calibratable
+ok 4 - S2 no thresholds written
+ok 5 - S1 samples file makes rows calibratable (rc 0)
+ok 6 - S1 40 sample rows labeled for type gate
+ok 7 - S3 n>=30 and agreement>=0.90 enforces
+ok 8 - S4 status result=calibrated
+ok 9 - S4 status version 1
+ok 10 - S4 status per_type.gate.promoted
+ok 11 - S4 status per_type.gate.n
+ok 12 - S4 watermark = max sample ts
+ok 13 - S4 last_run_ts = deterministic NOW
+ok 14 - S4 next_due_ts = last_run + 86400
+ok 15 - S4 status file is 0600
+ok 16 - S3 type below min sample stays shadow
+ok 17 - S5 run rc 0
+ok 18 - S5 demotion is loud on stderr
+ok 19 - S5 demotion is loud in the report
+ok 20 - S5 status.demoted lists the type
+ok 21 - S6 --dry-run writes no status
+ok 22 - S6 --dry-run leaves thresholds untouched
+# test_jev_calibrate_samples.sh: pass=22 fail=0 skip=0

@@ -1,0 +1,4 @@
+193c193
+<   if over "$mem" "$HARD_MEM"; then hard=1; fi
+---
+>   if [ "$kind" != weekly ] && over "$mem" "$HARD_MEM"; then hard=1; fi

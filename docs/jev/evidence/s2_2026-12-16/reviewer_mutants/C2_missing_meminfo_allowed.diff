@@ -1,0 +1,2 @@
+529a530
+>   elif [ ! -e "$SEAM_MEMINFO" ]; then p_mem=$p

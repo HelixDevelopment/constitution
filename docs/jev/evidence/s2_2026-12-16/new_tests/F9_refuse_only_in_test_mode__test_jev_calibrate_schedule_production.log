@@ -1,0 +1,12 @@
+ok 1 - control: the overlay is visible inside the namespace (the instrument can see)
+ok 2 - every production cell ran (112)
+FAIL - production path: unusable or too-high memory pressure never starts the calibrator, a quiet host does (60 bad) (expected [] got [mem=empty cpu=quiet load=quiet_load kind=daily start=0 : state changed calls=[called --now par=]/want [] 
+mem=empty cpu=busy load=quiet_load kind=daily start=16 : state changed calls=[called --now par=1]/want [] 
+mem=empty cpu=quiet load=quiet_load kind=weekly start=0 : state changed calls=[called --now --sample 200 par=]/want [] 
+mem=empty cpu=busy load=quiet_load kind=weekly start=16 : state changed calls=[called --now --sample 200 par=1]/want [] 
+mem=empty cpu=quiet load=quiet_load kind=trigger start=0 : state changed calls=[called --now par=]/want [] 
+mem=empty cpu=busy load=quiet_load kind=trigger start=16 : state changed calls=[called --now par=1]/want [] 
+mem=empty cpu=quiet load=quiet_load kind=stale start=0 : state changed calls=[called --now par=]/want [] 
+mem=empty cpu=busy load=quiet_load kind=stale start=16 : state changed calls=[called --now par=1]/want [] ])
+ok 3 - production path: the calibrator starts calls only with a usable, roomy /proc/meminfo (the meminfo seam is ignored)
+# test_jev_calibrate_schedule_production.sh: pass=3 fail=1 skip=0

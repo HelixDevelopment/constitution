@@ -1,0 +1,12 @@
+ok 1 - matrix: the mutants' stride order is a permutation of the cells (stride coprime with the cell count)
+ok 2 - matrix (status): every cell ran (2904 = (1 + 7 subsets x 9 kinds + 2 nopsi) x 4 run kinds x (8 path cells with a state file + 3 without))
+ok 3 - matrix: the cell ids are all different (no cell stands in for another)
+ok 4 - matrix: every cell wrote a verdict
+ok 5 - matrix: every cell behaves as the policy says
+ok 6 - control (positive): the line counter finds a planted needle on 2 lines
+ok 7 - control (negative): a needle that is not there counts 0
+ok 8 - control: a scheduler that does nothing is reported as a mismatch
+ok 9 - mutant F8_refuse_only_before_first_calibration is KILLED (13 mismatching cell(s) in the first 24)
+ok 10 - mutant own-status-present-mem0 is KILLED (13 mismatching cell(s) in the first 24)
+ok 11 - mutant own-refusal-touches-status-state is KILLED (13 mismatching cell(s) in the first 24)
+# test_jev_calibrate_unreadable_matrix_status.sh: pass=11 fail=0 skip=0

@@ -1,0 +1,4 @@
+69c69
+<   v="$(awk '$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}' "$1" 2>/dev/null || true)"
+---
+>   v="$(awk '($1=="some"||$1=="full"){for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}' "$1" 2>/dev/null || true)"

@@ -1,0 +1,4 @@
+186c186
+<   if [ -z "$MEM_V" ]; then
+---
+>   if [ -z "$MEM_V" ] && [ ! -f "$STATE/jev-calibration-status.json" ]; then
