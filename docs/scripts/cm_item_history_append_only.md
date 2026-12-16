@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-15 |
-| Last modified | 2026-12-15T22:45:00Z |
+| Last modified | 2026-12-16T02:49:39Z |
 | Status | active |
 
 ## Table of contents
@@ -29,7 +29,7 @@ this: row 1310 of the real database had its `on_date` changed in place, and ever
 
 | Id | Class | Asserts |
 | --- | --- | --- |
-| `C0` | instrument | control needle: the SAME comparator is run on synthetic databases and must report an in-place edit, a deletion, an insert below the high-water mark and a forged evidence correction, and must accept a clean append and a genuine correction; otherwise BLIND |
+| `C0` | instrument | control needle: the SAME comparator is run on synthetic databases and must report an in-place edit, a deletion, an insert below the high-water mark, a forged evidence correction and an audit row of another item, and must accept a clean append, a genuine correction and a double correction; otherwise BLIND |
 | `C1` | structural | the root is a git work tree, and the database exists at HEAD, in the working tree or at the base; absent from all three → exit 3 SKIP, never PASS |
 | `C2` | condition | every comparison (BASE → HEAD, HEAD → working tree) holds rules R1–R4 |
 
@@ -45,11 +45,47 @@ The one sanctioned in-place edit is the pair written by `workable-items correct-
 `evidence_path` of a closure row (Fixed, Implemented, Completed or Obsolete) changes, and the newer side
 holds an appended `Updated` row by `AI` whose reason is exactly
 `evidence-corrected history_id=<id> event=<event> old=<Go %q of the old value's snippet>` (optionally
-followed by ` reason=<text>`) and whose `evidence_path` is the new value.
+followed by ` reason=<text>`) and whose `evidence_path` is the new value. Every condition is checked on
+its own: the audit row belongs to the corrected row's item, is an `Updated` row, is by `AI`, carries the
+expected reason exactly, is appended (above the older side's highest id), and the pair changes
+`evidence_path` and no other column. Each audit row is used at most once.
 
-**Base.** In order: `--base REV`; else the merge-base of HEAD and the trunk ref (`--trunk`, default
-`main`) when it differs from HEAD (a vehicle branch is judged on its whole net change since it left the
-trunk); else HEAD's first parent (on the trunk: the net change of the last commit or merge); else none.
+Several corrections of one row inside one judged range form a **chain** (review r4): each audit row names
+the value before its step (`old=...`) and carries the value after it, and the chain must run from the older
+side's value to the newer side's value. A correction followed by a plain edit of the same row breaks the
+chain and is a violation. A non-text `evidence_path` or reason (a BLOB, a number) is never written by
+`correct_evidence.go`; the comparator treats it as a violation and never crashes on it.
+
+**Base.** In order:
+
+1. `--base REV`.
+2. Else the **oldest** merge-base of HEAD and the trunk tips, when it differs from HEAD (a vehicle branch is
+   judged on its whole net change since it left the trunk). The trunk tips are the trunk ref as named
+   (`--trunk`, default `main`) **and** every remote-tracking ref of that name (`refs/remotes/*/main`), so a
+   clone with no local `main`, or with several upstreams, still finds the trunk (review r4 R3 (a)). A trunk
+   ref that shares no history with HEAD is left out and named in a NOTE (H60), and the base description names
+   only the refs that were used; when none of them shares history with HEAD (an orphan branch), the gate is
+   **BLIND** (H59), and so it is when the merge-bases have no common ancestor (HEAD merges an unrelated
+   history, H61). A path-like `--trunk` (`origin/main`, `main~1`) names one commit and no remote copies are
+   added (H62).
+3. When no trunk tip resolves at all, the gate is **BLIND**: it cannot tell where HEAD left the trunk, and it
+   never falls back to HEAD's first parent, which would see only the last commit.
+4. On the trunk itself (HEAD at or behind every tip), when HEAD is the tip of the local trunk branch: the
+   previous tip of that branch from its reflog (`main@{1}`), when that is a strict ancestor of HEAD (not
+   HEAD itself, H57; not a descendant left by a reset back, H50 H55). After a fast-forward landing of several
+   commits that is the tip before the landing, so the whole landing is judged as one net change: an edit
+   in one commit and its restore in a later commit of the same landing pass (review r4 R3 (b), (c)).
+5. Else HEAD's first parent: no reflog (H54), a reset back (H55), no local trunk branch (H56), a previous
+   reflog entry equal to HEAD (H57), or HEAD detached behind the local trunk tip (H58). Else none (a root
+   commit).
+
+**Which runs judge the trunk.** No landing seam runs this gate today. It is in the §11.4.32 sweep
+(`scripts/verify-all-constitution-rules.sh`), which runs on a constitution pull
+(`scripts/post_update_hook.sh` STEP 5e) and by hand, and no git hook is installed (§11.4.234). A trunk
+commit made on its own, with no remote-tracking ref behind it and no reflog entry before it, is judged one
+commit at a time, so an edit committed alone and followed by other commits is seen only by a run at that
+commit. Wiring the gate into a landing seam is owed work (review r4 F4). `--base <rev>` judges any longer
+range.
 
 **Why net comparison and no allowlist.** The legal correction on the branch that introduced this gate is
 a restore: row 1310 is back to its base value and row 1361 is appended, so comparing only the rows that
@@ -64,7 +100,7 @@ one commit and undone in a later commit of the same range is not seen.
 
 ## Usage examples
 ```bash
-# the pre-build / sweep check (base = merge-base of HEAD and main, else HEAD^1)
+# the pre-build / sweep check (base = oldest merge-base of HEAD and the main tips, else main@{1}, else HEAD^1)
 bash scripts/gates/cm_item_history_append_only.sh
 
 # judge a longer range on the trunk
@@ -83,10 +119,19 @@ bash scripts/gates/cm_item_history_append_only.sh --root /path/to/project --no-w
 - **Database tracked at HEAD and gone from the working tree** → FAIL.
 - **An edit that lives only in the working tree's `-wal` file** (the `.db` file itself byte-identical
   to HEAD) → FAIL: the working-tree copy is judged together with its `-wal` file.
-- **HEAD shares no history with the trunk** → BLIND, unless the database is absent at HEAD, in the
-  working tree and at the trunk tip, in which case SKIP. Name the base with `--base`.
+- **HEAD shares no history with any trunk tip** → BLIND, unless the database is absent at HEAD, in the
+  working tree and at every trunk tip, in which case SKIP. Name the base with `--base`.
+- **No trunk ref at all** (no local `main`, no `refs/remotes/*/main`) on a commit that is not a root →
+  BLIND. Name the base with `--base` or the trunk with `--trunk`.
+- **The trunk was reset back** (its reflog's previous tip is a descendant of HEAD, not an ancestor) → the
+  reflog tip is not used; the base is HEAD's first parent.
+- **A chain step whose intermediate value had surrounding blanks** → reported as a violation: the audit
+  row stores the trimmed value and the next step's `old=...` quotes the untrimmed one (conservative, never a
+  false PASS).
 - **`--base` names no commit** → BLIND.
-- **The blob at the database path is not an SQLite file** (an LFS pointer, a corrupt blob) → BLIND.
+- **The blob at the database path is not an SQLite file** (an LFS pointer, a corrupt blob, an empty file) → BLIND.
+  An empty file needs the header check: SQLite would open it as an empty database and the comparator would see no
+  base history at all.
 - **A duplicated id or an unreadable table** → the comparator errors and the gate is BLIND, never PASS.
 - **A schema migration that adds a column** → allowed; values of a new column for old rows are not
   judged (honest boundary 5 in the script header).
@@ -111,5 +156,6 @@ Exit codes: 0 PASS, 1 FAIL, 2 BLIND, 3 SKIP, 64 usage.
 - `scripts/gates/cm_workable_items_db_present.sh`, `scripts/gates/cm_workable_items_db_tracked.sh` —
   the sibling §11.4.93 / §11.4.95 gates.
 
-**Last verified:** 2026-12-15 — see the round-3 evidence in
-`docs/qa/gates_main_7d2677ed_2026-12-09/README.md`.
+**Last verified:** 2026-12-16 — the base selection and the correction chain of review round 4, read from
+`scripts/gates/cm_item_history_append_only.sh` in this worktree; see the round-4 evidence in
+`docs/qa/gates_main_7d2677ed_2026-12-09/README.md`. 2026-12-15 — round 3.

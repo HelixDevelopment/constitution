@@ -29,16 +29,27 @@
 #   `Updated` row by `AI` whose reason is `evidence-corrected history_id=<id>
 #   event=<event> old=<Go %q of the old value's snippet>` and whose
 #   evidence_path is the new value. A difference in evidence_path ONLY, on a
-#   closure row, with exactly such an audit row appended in T, is accepted; any
-#   other difference is not.
+#   closure row, with such audit rows appended in T, is accepted; any other
+#   difference is not. Several corrections of one row inside the judged range
+#   form a chain: each audit row names the value before its step (old=...) and
+#   carries the value after it, and the chain must run from P's value to T's
+#   value (review r4 R3 (d)). Each audit row must belong to the corrected row's
+#   item, be an `Updated` row by `AI`, carry exactly the expected reason, and is
+#   used at most once.
 #
 # Comparisons made:
 #   (a) BASE -> HEAD, where BASE is, in order: --base REV if given; else the
-#       merge-base of HEAD and the trunk ref (--trunk, default `main`) when it
-#       resolves and differs from HEAD (a vehicle branch is judged on its whole
-#       net change since it left the trunk); else HEAD's first parent (on the
-#       trunk itself: the net change of the commit or merge that landed last);
-#       else none (a root commit).
+#       OLDEST merge-base of HEAD and the trunk tips, when it differs from HEAD
+#       (a vehicle branch is judged on its whole net change since it left the
+#       trunk). The trunk tips are --trunk (default `main`) as named AND every
+#       remote-tracking ref of that name (refs/remotes/*/<trunk>), so a clone
+#       without a local trunk branch, or with several upstreams, still finds
+#       the trunk (review r4 R3 (a)); no trunk tip at all is BLIND, never a
+#       first-parent guess. On the trunk itself (HEAD at or behind every tip):
+#       the previous tip of the local trunk branch (reflog <trunk>@{1}) when it
+#       is a strict ancestor of HEAD — after a fast-forward landing of several
+#       commits that is the tip before the landing (review r4 R3 (b)/(c)); else
+#       HEAD's first parent; else none (a root commit).
 #   (b) HEAD -> the working tree (uncommitted edits), unless --no-worktree.
 #   A comparison whose two blobs are byte-identical is reported and skipped.
 #
@@ -68,8 +79,17 @@
 #
 # ── Honest boundary (§11.4.6) ───────────────────────────────────────────────
 #   1. Net comparison: an edit later undone inside the judged range is not seen
-#      (see above). On the trunk the base is the first parent, so the gate must
-#      run at every landing (it is in the §11.4.32 sweep); `--base <rev>` judges
+#      (see above). On the trunk the judged range is the last landing as the
+#      local reflog or the remote-tracking refs record it: unpushed commits on
+#      the trunk are judged together against the remote-tracking tip, a local
+#      fast-forward landing against the trunk tip before it. Commits made one
+#      by one on the trunk with no remote-tracking ref behind them are judged
+#      one commit at a time, so an edit committed alone and followed by other
+#      commits is seen only by a run AT that commit. No landing seam runs this
+#      gate today: it is in the §11.4.32 sweep (scripts/verify-all-constitution-
+#      rules.sh), which runs on a constitution pull (scripts/post_update_hook.sh
+#      STEP 5e) and by hand, and no git hook is installed (§11.4.234). Wiring it
+#      into a landing seam is owed work (review r4 F4). `--base <rev>` judges
 #      any longer range.
 #   2. Only the tables' item_history rows are judged. Other tables (items,
 #      doc_segments, ...) are mutable by design and out of scope.
@@ -83,8 +103,14 @@
 #      false PASS).
 #   5. Values added to NEW columns for old rows (a backfill during a schema
 #      migration) are not judged.
-#   6. A local `main` that is stale moves the merge-base back; that widens the
-#      judged range (more is compared), it never narrows it.
+#   6. A stale local `main` or a lagging remote-tracking ref moves the oldest
+#      merge-base back; that widens the judged range (more is compared), it
+#      never narrows it. A trunk ref that shares no history with HEAD is left
+#      out of the base and named in a NOTE (when none shares history: BLIND).
+#   7. A chain step whose intermediate value had surrounding blanks cannot be
+#      matched: the audit row stores the trimmed value and the next step's
+#      old=... quotes the untrimmed one, which the gate cannot see. Such a chain
+#      is reported as a violation (conservative: never a false PASS).
 #
 # ── Usage ───────────────────────────────────────────────────────────────────
 #   cm_item_history_append_only.sh [--root DIR] [--db RELPATH] [--base REV]
@@ -142,7 +168,7 @@ while [ $# -gt 0 ]; do
         --trunk) [ $# -ge 2 ] || { echo "${GATE}: --trunk needs a value" >&2; exit 64; }; TRUNK="$2"; shift 2 ;;
         --no-worktree) WORKTREE=0; shift ;;
         --quiet) QUIET=1; shift ;;
-        -h|--help) sed -n '2,123p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,149p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "${GATE}: unknown arg '$1'" >&2; exit 64 ;;
     esac
 done
@@ -272,23 +298,46 @@ def compare(p_path, t_path):
     def g(row, col):
         return row[ti[col]] if col in ti else None
 
+    def is_audit(a, trow_r, prefix):
+        """True when appended row a is the audit row correct_evidence.go writes for this step: the corrected row's
+        own item, an `Updated` row by `AI`, and a reason that is exactly the expected prefix (optionally followed by
+        ` reason=<text>`). Each condition is its own line so that each can be mutated alone (review r4 R2)."""
+        reason = g(a, "reason") or ""
+        if not isinstance(reason, str):
+            return False  # a non-text reason is never written by correct_evidence.go
+        return (g(a, "atm_id") == g(trow_r, "atm_id")
+                and g(a, "event_type") == "Updated"
+                and g(a, "by") == "AI"
+                and (reason == prefix or reason.startswith(prefix + " reason=")))
+
     def sanctioned(rid, prow_r, trow_r):
+        """A chain of one or more correct-history-evidence steps that takes evidence_path from its value in P to its
+        value in T. Each step is an appended audit row whose reason names the value the row held BEFORE that step
+        (old=...) and whose evidence_path is the value AFTER it; steps are taken in id order, each audit row at most
+        once. The chain is accepted only when it has at least one step and ends at T's value (a double correction
+        in one judged range is two steps; review r3 asked for it, round 4 added it)."""
         if "event_type" not in ti or "evidence_path" not in ti or "atm_id" not in ti:
             return False
-        if g(trow_r, "event_type") not in CLOSURE:
+        ev = g(trow_r, "event_type")
+        if ev not in CLOSURE:
             return False
-        old = prow_r[pc.index("evidence_path")]
-        new = g(trow_r, "evidence_path")
-        prefix = "evidence-corrected history_id=%d event=%s old=%s" % (rid, g(trow_r, "event_type"), go_quote(snippet(old or "")))
+        cur = prow_r[pc.index("evidence_path")]
+        target = g(trow_r, "evidence_path")
+        if not all(v is None or isinstance(v, str) for v in (cur, target)):
+            return False  # correct_evidence.go writes text; a BLOB or a number crashed the comparator before round 4
+        steps = []
         for k, a in enumerate(added):
             if k in used:
                 continue
-            reason = g(a, "reason") or ""
-            if (g(a, "atm_id") == g(trow_r, "atm_id") and g(a, "event_type") == "Updated"
-                    and g(a, "by") == "AI" and (g(a, "evidence_path") or "") == (new or "").strip()
-                    and (reason == prefix or reason.startswith(prefix + " reason="))):
-                used.add(k)
-                return True
+            prefix = "evidence-corrected history_id=%d event=%s old=%s" % (rid, ev, go_quote(snippet(cur or "")))
+            if is_audit(a, trow_r, prefix):
+                steps.append(k)
+                cur = g(a, "evidence_path")
+                if not (cur is None or isinstance(cur, str)):
+                    break
+        if steps and (cur or "") == (target or "").strip():
+            used.update(steps)
+            return True
         return False
 
     for rid in sorted(prow):
@@ -343,6 +392,11 @@ def selftest(d):
                                  (5, "X-1", "Updated", "AI", "2026-01-04", corr, "docs/qa/new.txt", "x")], 0),
         "forged-correction": ([BASE_ROWS[0], BASE_ROWS[1][:6] + ("docs/qa/new.txt",) + BASE_ROWS[1][7:], BASE_ROWS[2],
                                (5, "X-1", "Updated", "AI", "2026-01-04", corr.replace("old.txt", "other.txt"), "docs/qa/new.txt", "x")], 1),
+        "double-correction": ([BASE_ROWS[0], BASE_ROWS[1][:6] + ("docs/qa/newer.txt",) + BASE_ROWS[1][7:], BASE_ROWS[2],
+                               (5, "X-1", "Updated", "AI", "2026-01-04", corr, "docs/qa/new.txt", "x"),
+                               (6, "X-1", "Updated", "AI", "2026-01-05", corr.replace("old.txt", "new.txt"), "docs/qa/newer.txt", "x")], 0),
+        "cross-item-audit": ([BASE_ROWS[0], BASE_ROWS[1][:6] + ("docs/qa/new.txt",) + BASE_ROWS[1][7:], BASE_ROWS[2],
+                              (5, "X-2", "Updated", "AI", "2026-01-04", corr, "docs/qa/new.txt", "x")], 1),
     }
     p = os.path.join(d, "needle_base.db")
     mkdb(p, BASE_ROWS)
@@ -381,7 +435,7 @@ if [ "$needle_rc" -ne 0 ]; then
     printf '%s\n' "$needle_out" >&2
     blind "C0 control needle: the comparator does not report the synthetic violations correctly — the instrument is broken, not the database"
 fi
-pass "C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert and a forged evidence correction, and accepts a clean append and a genuine correction"
+pass "C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert, a forged evidence correction and an audit row of another item, and accepts a clean append, a genuine correction and a double correction"
 
 # ── C1: repository and database ────────────────────────────────────────────
 git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || blind "${ROOT} is not a git work tree; the gate needs the committed history to compare against"
@@ -393,23 +447,69 @@ HEAD_HAS=0
 
 # The base is resolved here, before the SKIP decision: a vehicle that removed
 # the database from HEAD and the working tree must FAIL in C2 (a), not SKIP.
-# A failure to find a merge-base is held in BASE_ERR and reported (BLIND) only
-# when the database exists somewhere, so a project without a database stays SKIP.
+# A failure to find a base is held in BASE_ERR and reported (BLIND) only when
+# the database exists somewhere, so a project without a database stays SKIP.
+#
+# Trunk tips (review r4 R3): the trunk ref as named (normally the local branch)
+# AND every remote-tracking ref of the same name (refs/remotes/*/<trunk>), so a
+# clone with no local branch of that name, or with several upstreams, is judged
+# against the trunk it actually left. The base is the OLDEST merge-base of HEAD
+# with those tips (their common ancestor): the widest judged range, never a
+# narrower one. When no trunk tip resolves at all, the gate cannot tell where
+# the branch left the trunk and is BLIND (it never falls back to HEAD's first
+# parent there, which saw only the last commit). When HEAD is at or behind every
+# trunk tip (on the trunk itself), the base is the previous tip of the local
+# trunk branch from its reflog (<trunk>@{1}) when that is a strict ancestor of
+# HEAD — after a fast-forward landing of several commits that is the tip before
+# the landing — else HEAD's first parent.
 BASE_SHA=""
 BASE_HOW=""
 BASE_ERR=""
-TRUNK_SHA=""
+TRUNK_SHAS=()
+TRUNK_NAMES=()
+NOSHARE=()
+add_trunk() { # add_trunk <label> <sha> : remember one trunk tip (deduplicated by commit)
+    local s
+    for s in "${TRUNK_SHAS[@]}"; do [ "$s" = "$2" ] && return 0; done
+    TRUNK_SHAS+=("$2"); TRUNK_NAMES+=("$1")
+}
+trunk_has_db() { # true when any trunk tip holds the database
+    local s
+    for s in "${TRUNK_SHAS[@]}"; do has_blob "$s" && return 0; done
+    return 1
+}
 if [ -n "$HEAD_SHA" ]; then
     if [ -n "$BASE_REV" ]; then
         BASE_SHA="$(git -C "$ROOT" rev-parse --verify --quiet "${BASE_REV}^{commit}")" || blind "--base '${BASE_REV}' does not name a commit"
         BASE_HOW="--base ${BASE_REV}"
-    elif TRUNK_SHA="$(git -C "$ROOT" rev-parse --verify --quiet "${TRUNK}^{commit}")"; then
-        if MB="$(git -C "$ROOT" merge-base "$HEAD_SHA" "$TRUNK_SHA" 2>/dev/null)"; then
-            if [ "$MB" != "$HEAD_SHA" ]; then
-                BASE_SHA="$MB"; BASE_HOW="merge-base of HEAD and ${TRUNK}"
-            fi
+    else
+        if t="$(git -C "$ROOT" rev-parse --verify --quiet "${TRUNK}^{commit}")"; then add_trunk "$TRUNK" "$t"; fi
+        case "$TRUNK" in
+            */*|*:*|*^*|*~*|*@*) ;;  # a path-like or revision expression names one commit; no remote copies to add
+            *) while IFS= read -r r; do
+                   [ -n "$r" ] || continue
+                   if t="$(git -C "$ROOT" rev-parse --verify --quiet "${r}^{commit}")"; then add_trunk "${r#refs/remotes/}" "$t"; fi
+               done < <(git -C "$ROOT" for-each-ref --format='%(refname)' "refs/remotes/*/${TRUNK}") ;;
+        esac
+        if [ "${#TRUNK_SHAS[@]}" -eq 0 ]; then
+            BASE_ERR="no trunk ref '${TRUNK}' resolves (no local branch, no remote-tracking */${TRUNK}): the gate cannot tell where HEAD left the trunk; name the base with --base or the trunk with --trunk"
         else
-            BASE_ERR="HEAD and the trunk ref '${TRUNK}' share no history; name the base with --base"
+            MBS=(); USED=()
+            for i in "${!TRUNK_SHAS[@]}"; do
+                if mb="$(git -C "$ROOT" merge-base "$HEAD_SHA" "${TRUNK_SHAS[$i]}" 2>/dev/null)"; then MBS+=("$mb"); USED+=("${TRUNK_NAMES[$i]}")
+                else NOSHARE+=("${TRUNK_NAMES[$i]}"); fi
+            done
+            if [ "${#MBS[@]}" -eq 0 ]; then
+                BASE_ERR="HEAD and the trunk ref(s) '${TRUNK_NAMES[*]}' share no history; name the base with --base"
+            elif ! OLDEST="$(git -C "$ROOT" merge-base --octopus "${MBS[@]}" 2>/dev/null)" || [ -z "$OLDEST" ]; then
+                BASE_ERR="the merge-bases of HEAD with the trunk ref(s) '${USED[*]}' have no common ancestor; name the base with --base"
+            elif [ "$OLDEST" != "$HEAD_SHA" ]; then
+                BASE_SHA="$OLDEST"; BASE_HOW="oldest merge-base of HEAD and the trunk (${USED[*]})"
+            elif LT="$(git -C "$ROOT" rev-parse --verify --quiet "refs/heads/${TRUNK}^{commit}")" && [ "$LT" = "$HEAD_SHA" ] \
+                 && R1="$(git -C "$ROOT" rev-parse --verify --quiet "refs/heads/${TRUNK}@{1}^{commit}")" && [ "$R1" != "$HEAD_SHA" ] \
+                 && git -C "$ROOT" merge-base --is-ancestor "$R1" "$HEAD_SHA" 2>/dev/null; then
+                BASE_SHA="$R1"; BASE_HOW="previous tip of ${TRUNK} (reflog ${TRUNK}@{1}: the trunk before its last landing)"
+            fi
         fi
     fi
     if [ -z "$BASE_ERR" ]; then
@@ -422,7 +522,7 @@ BASE_HAS=0
 [ -n "$BASE_SHA" ] && has_blob "$BASE_SHA" && BASE_HAS=1
 
 if [ "$HEAD_HAS" -eq 0 ] && [ ! -e "$WT_DB" ] && [ "$BASE_HAS" -eq 0 ]; then
-    if [ -z "$BASE_ERR" ] || ! has_blob "$TRUNK_SHA"; then
+    if [ -z "$BASE_ERR" ] || ! trunk_has_db; then
         skip "no ${DB_REL} at HEAD or in the working tree, nor at the base — this project keeps no workable-items database here"
     fi
 fi
@@ -433,6 +533,7 @@ elif [ -e "$WT_DB" ]; then C1_WHERE='present in the working tree only'
 else C1_WHERE="tracked at the base ${BASE_SHA:0:12} only"
 fi
 pass "C1 git work tree at ${HEAD_SHA:0:12}; database ${DB_REL} ${C1_WHERE}"
+[ "${#NOSHARE[@]}" -eq 0 ] || note "trunk ref(s) sharing no history with HEAD were not used for the base: ${NOSHARE[*]}"
 
 # extract <rev> <out> : write the raw blob; BLIND when it is not an SQLite database.
 extract() {
@@ -451,12 +552,17 @@ judge() {
     case "$rc" in
         0) while IFS= read -r line; do case "$line" in NOTE*) note "${line#NOTE	}" ;; esac; done <<< "$out"
            pass "C2 $3: no history row was edited, deleted or inserted below the high-water mark" ;;
-        1) while IFS= read -r line; do
+        1) local nv=0
+           while IFS= read -r line; do
                case "$line" in
                    NOTE*) note "${line#NOTE	}" ;;
-                   VIOL*) fail "C2 ${line#VIOL	}" ;;
+                   VIOL*) fail "C2 ${line#VIOL	}"; nv=$((nv + 1)) ;;
                esac
-           done <<< "$out" ;;
+           done <<< "$out"
+           # Exit 1 with no violation line is an uncaught exception (Python exits 1 on one), never a verdict:
+           # before review round 4 such a crash was read as "violations found", none were printed, and the gate
+           # passed (fail-open). It is BLIND now.
+           [ "$nv" -gt 0 ] || { printf '%s\n' "$out" >&2; blind "the comparator exited 1 for $3 without reporting a violation (an uncaught error); its result cannot be trusted"; } ;;
         *) printf '%s\n' "$out" >&2; blind "the comparator could not read the databases for $3" ;;
     esac
 }

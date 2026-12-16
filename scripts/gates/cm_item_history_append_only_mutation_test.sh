@@ -45,6 +45,51 @@
 #   H25 HEAD shares no history with the trunk; the trunk tip holds the
 #       database, HEAD and the working tree do not                       -> 2
 #   H26 HEAD shares no history with the trunk; HEAD holds the database  -> 2
+#   Review round 4 (R2): one negative case per condition of a sanctioned
+#   correction, each a correction pair that is genuine except in one place:
+#   H27 the audit row belongs to another item                           -> 1
+#   H28 the audit row is not by AI                                      -> 1
+#   H29 the audit row's evidence_path is not the new value              -> 1
+#   H30 the matching audit row is already in the base; none appended    -> 1
+#   H31 the pair also changes another column of the row (reason)        -> 1
+#   H32 the audit row is not an Updated row                             -> 1
+#   H33 the audit reason runs on past the prefix without " reason="     -> 1
+#   H34 the audit reason names another event                            -> 1
+#   H36 the audit reason names another row id                           -> 1
+#   H35a/b/c a genuine correction on an Implemented / Completed /
+#       Obsolete row                                                    -> 0
+#   H37 two corrections of one row in one judged range (R3 (d))         -> 0
+#   H38 a correction, then a plain edit of the same row                 -> 1
+#   H39 a blank appended to evidence_path, no audit row                 -> 1
+#   Review round 4 (R3): base selection.
+#   H40/H41 no local trunk; only refs/remotes/{origin,github}/main      -> 1
+#   H42 no trunk ref anywhere; HEAD on a vehicle (BLIND, never guess)   -> 2
+#   H43 a fast-forward landing of edit + append on the trunk            -> 1
+#   H44 a fast-forward landing of edit + restore (net zero)             -> 0
+#   H45/H46 unpushed direct trunk commits ahead of origin/main: an edit
+#       (-> 1) and an edit restored in the next commit (-> 0)
+#   H48 a detached HEAD at the vehicle tip                              -> 1
+#   H49 trunk tips disagree (one remote still at the base)              -> 1
+#   H50 the trunk reset back: its reflog tip is not a base              -> 0
+#   H51 a BLOB evidence_path in the base                                -> 1
+#   H52 a BLOB reason in the appended audit row                         -> 1
+#   H53 the base blob is EMPTY (not an SQLite database)                 -> 2
+#   Review round 4 (R3), base selection on the trunk, one case per condition
+#   of the reflog branch and per fallback (the GREEN run showed H14 no longer
+#   reaches the first-parent fallback: the reflog branch now answers first):
+#   H54 on the trunk, no reflog (expired), last commit edits a row      -> 1
+#   H55 the trunk reset back to an edit: its reflog tip is a descendant -> 1
+#   H56 no local trunk; HEAD detached at origin/main, an edit last      -> 1
+#   H57 the trunk reflog's previous entry IS HEAD (reflog delete)      -> 1
+#   H58 HEAD detached in the middle of the trunk (local trunk ahead):
+#       judged by its first parent, which only appended                 -> 0
+#   H59 HEAD shares no history with the trunk (an orphan branch)       -> 2
+#   H60 one trunk ref shares no history, the local trunk does: that ref
+#       is left out (NOTE) and the vehicle is judged                    -> 1
+#   H61 HEAD merges two unrelated histories, a trunk ref in each: the
+#       merge-bases have no common ancestor                             -> 2
+#   H62 --trunk origin/main (a path-like name) names one commit: a
+#       remote's branch origin/main (x/origin/main) is not added        -> 0
 #
 # Mutants (one-place copies of the gate; a name ending in N also switches the
 # control needle off, so the fixture case — not the needle — has to catch it):
@@ -64,15 +109,17 @@
 #   GM9   working tree never compared                  -> H3 H20 H21
 #   GM10  -wal file ignored                            -> H21
 #   GM11  trunk merge-base ignored (first parent only) -> H2
-#   GM12  first-parent fallback removed                -> H14
+#   GM12  first-parent fallback removed                -> H54 H55 H56 H57 (review r4: H14
+#         no longer reaches the fallback, the reflog branch answers it first)
 #   GM13  absent database reported as PASS             -> H11
 #   GM14  --base ignored                               -> H15 H18
 #   GM15  database removed at HEAD is only a note      -> H22
 #   GM16  working-tree database removal not failed     -> H20
 #   GM17  comparator error mapped to PASS              -> H23
-#   GM18  SQLite-header check on the base blob removed -> EQUIVALENT,
-#         recorded: the comparator's own "file is not a database" error makes
-#         H13 BLIND anyway (asserted: no case changes under GM18).
+#   GM18  SQLite-header check on the base blob removed -> H53 (review r4: it was
+#         recorded EQUIVALENT in rounds 1-3 because H13's non-empty non-SQLite
+#         blob is BLIND anyway; an EMPTY blob opens as an empty database and the
+#         mutant PASSes, so it is not equivalent).
 #   GM19  base not consulted before the SKIP decision
 #         (the defect the first run of this test found) -> H22
 #   GM20  trunk tip not consulted when there is no
@@ -80,6 +127,48 @@
 #   GM21  SKIP never taken when there is no merge-base
 #         (BLIND on a project with no database)         -> H24
 #   GM22  missing merge-base not reported (BLIND)       -> H25 H26
+#   Review round 4 (R2), the reviewer's mutants (AHR*) and our own (AHM*, CW*):
+#   AHR1N audit row's item not compared               -> H27
+#   AHR2N audit row's author not compared             -> H28
+#   AHR3N the chain's end value not compared          -> H29 H38
+#   AHR4N an audit row may be used twice              -> EQUIVALENT, recorded:
+#         the expected reason embeds "history_id=<rid> event=", so one audit
+#         row matches the steps of one row only; each row id is judged once;
+#         one chain walk is a single forward pass over the appended rows.
+#   AHR5N every row of T counts as appended           -> H30
+#   AHR6N evidence_path need only be among the diffs  -> H31
+#   AHM1N audit row's event type not compared         -> H32
+#   AHM2N reason may run on past the prefix           -> H33
+#   AHM3N expected event fixed to Fixed               -> H35a H35b H35c
+#   AHM4N Obsolete dropped from the closure events    -> H35c
+#   AHM5N expected row id fixed to 3                  -> H36 H5
+#   AHM7N expected event fixed to Implemented         -> H34 H5
+#   CW2N  a chain step does not advance the value     -> H5 H37
+#   CW3N  a chain of zero steps accepted              -> H39
+#   GM23  judge: crash without VIOL not BLIND         -> EQUIVALENT alone
+#   GM24N chain values not type-checked               -> H51 (1 -> 2: crash, BLIND)
+#   AHM6N audit reason not type-checked               -> H52 (1 -> 2: crash, BLIND)
+#   GM2324, GM23AHM6: GM23 together with GM24N / AHM6N -> H51 / H52 (1 -> 0):
+#         the crash guard is what keeps a comparator crash from passing.
+#   Review round 4 (R3), base selection (all our own):
+#   BM1   remote-tracking trunk refs ignored          -> H40 H41 H45 H46
+#   BM2   reflog previous trunk tip ignored           -> H43 H44
+#   BM3   no trunk ref is not reported (first parent) -> H42
+#   BM4   first merge-base taken, not the oldest      -> H49
+#   BM5   reflog tip used without the ancestry check  -> H50
+#   BM6   reflog tip equal to HEAD not excluded       -> H57
+#   BM7   reflog used when HEAD is not the trunk tip  -> H58
+#   BM8   local trunk branch not collected            -> H2 (1 -> 2: no trunk, BLIND)
+#   BM9   no shared history not reported (BLIND)      -> H59
+#   BM10  vehicle judged by its first parent          -> H2 (1 -> 0)
+#   BM11  BLIND when any trunk ref shares no history  -> H60 (1 -> 2)
+#   BM12  no common ancestor of the merge-bases not
+#         reported (falls back to the first parent)  -> H61 (2 -> 0)
+#   BM13  path-like --trunk also collects remotes     -> H62 (0 -> 1)
+#   BM14  empty line from for-each-ref not skipped    -> EQUIVALENT, recorded: for-each-ref
+#         --format='%(refname)' prints one non-empty refname per ref, never an empty line.
+#   The '|| [ -z "$OLDEST" ]' half of the octopus test has no mutant of its own: git merge-base
+#   --octopus that exits 0 always prints a commit; the guard only keeps an empty value from being used.
 #
 # ── Usage ───────────────────────────────────────────────────────────────────
 #   cm_item_history_append_only_mutation_test.sh
@@ -189,6 +278,16 @@ def main(a):
         c = con(p); atm = c.execute("select atm_id from item_history where id=?", (rid,)).fetchone()[0]; c.close()
         append(p, 7, atm, "Updated", "AI", "2026-02-01",
                'evidence-corrected history_id=%d event=%s old="%s" reason=fixture' % (rid, ev, old), new)
+    elif op == "row":  # row <db> <id> <atm> <event> <by> <reason> <evidence> : append one row as given
+        append(p, int(a[2]), a[3], a[4], a[5], "2026-02-01", a[6], a[7])
+    elif op == "corrid":  # corrid <db> <audit-id> <id> <event> <old-in-audit> <new> : one correction step
+        aid, rid, ev, old, new = int(a[2]), int(a[3]), a[4], a[5], a[6]
+        x(p, "update item_history set evidence_path=? where id=?", new, rid)
+        c = con(p); atm = c.execute("select atm_id from item_history where id=?", (rid,)).fetchone()[0]; c.close()
+        append(p, aid, atm, "Updated", "AI", "2026-02-01",
+               'evidence-corrected history_id=%d event=%s old="%s" reason=fixture' % (rid, ev, old), new)
+    elif op == "setblob":  # setblob <db> <id> <column> <hex> : store a BLOB value
+        x(p, "update item_history set %s=? where id=?" % a[3], bytes.fromhex(a[4]), int(a[2]))
     elif op == "dropcol":
         c = con(p)
         c.execute("alter table item_history rename to old_h")
@@ -313,12 +412,126 @@ newrepo "$F/H25"; G "$F/H25" checkout -q --orphan vehicle; G "$F/H25" rm -q -f "
 printf 'y\n' > "$F/H25/OTHER.md"; commit "$F/H25" orphan
 newrepo "$F/H26"; G "$F/H26" checkout -q --orphan vehicle; commit "$F/H26" orphan
 
+# ── review round 4: one case per condition of the sanctioned correction (R2), per trunk source and landing
+#    shape of the base selection (R3), and per non-text value the comparator meets ──────────────────────────
+R="evidence-corrected history_id=2 event=Fixed old=\"docs/qa/old.txt\""
+corr_case() { # corr_case <dir> <audit atm> <audit event> <audit by> <audit reason> <audit evidence>
+    newrepo "$F/$1"; vehicle "$F/$1"; fx set "$F/$1/$DB" 2 evidence_path docs/qa/new.txt
+    fx row "$F/$1/$DB" 7 "$2" "$3" "$4" "$5" "$6"; commit "$F/$1" corr
+}
+corr_case H27 FX-2 Updated AI "$R reason=fixture" docs/qa/new.txt        # audit row of another item (AHR1)
+corr_case H28 FX-1 Updated User "$R reason=fixture" docs/qa/new.txt      # audit row not by AI (AHR2)
+corr_case H29 FX-1 Updated AI "$R reason=fixture" docs/qa/wrong.txt      # audit evidence is not the new value (AHR3)
+corr_case H32 FX-1 Opened AI "$R reason=fixture" docs/qa/new.txt         # audit row is not an Updated row
+corr_case H33 FX-1 Updated AI "${R}X" docs/qa/new.txt                    # reason runs on past the prefix (no " reason=")
+corr_case H34 FX-1 Updated AI "${R/event=Fixed/event=Implemented} reason=fixture" docs/qa/new.txt  # wrong event named
+corr_case H36 FX-1 Updated AI "${R/history_id=2/history_id=3} reason=fixture" docs/qa/new.txt     # another row named
+# H30: the base ALREADY holds a matching audit row; the vehicle edits the row and appends none (AHR5)
+newrepo "$F/H30"; fx row "$F/H30/$DB" 7 FX-1 Updated AI "$R reason=fixture" docs/qa/new.txt; commit "$F/H30" preexisting
+vehicle "$F/H30"; fx set "$F/H30/$DB" 2 evidence_path docs/qa/new.txt; commit "$F/H30" edit
+# H31: a genuine correction pair that ALSO changes another column of the row (AHR6)
+newrepo "$F/H31"; vehicle "$F/H31"; fx correct "$F/H31/$DB" 2 Fixed docs/qa/old.txt docs/qa/new.txt
+fx set "$F/H31/$DB" 2 reason tampered; commit "$F/H31" corr
+# H35a..c: a genuine correction on every other closure event (Fixed is H5)
+for ev in Implemented Completed Obsolete; do
+    d="H35_$ev"; mkdir -p "$F/$d/docs"; G "$F/$d" init -q -b main; fx base "$F/$d/$DB"
+    fx set "$F/$d/$DB" 2 event_type "$ev"; commit "$F/$d" base; vehicle "$F/$d"
+    fx correct "$F/$d/$DB" 2 "$ev" docs/qa/old.txt docs/qa/new.txt; commit "$F/$d" corr
+done
+# H37: two corrections of one row inside one judged range (R3 (d)); H38: a correction then a plain edit
+newrepo "$F/H37"; vehicle "$F/H37"; fx corrid "$F/H37/$DB" 7 2 Fixed docs/qa/old.txt docs/qa/new.txt; commit "$F/H37" c1
+fx corrid "$F/H37/$DB" 8 2 Fixed docs/qa/new.txt docs/qa/newer.txt; commit "$F/H37" c2
+newrepo "$F/H38"; vehicle "$F/H38"; fx corrid "$F/H38/$DB" 7 2 Fixed docs/qa/old.txt docs/qa/new.txt
+fx set "$F/H38/$DB" 2 evidence_path docs/qa/other.txt; commit "$F/H38" c1
+# H39: a blank added to evidence_path with no audit row at all
+newrepo "$F/H39"; vehicle "$F/H39"; fx set "$F/H39/$DB" 2 evidence_path "docs/qa/old.txt "; commit "$F/H39" blank
+# H40/H41: no local trunk branch; only a remote-tracking trunk (origin, then a remote of another name) (R3 (a))
+for c in H40:origin H41:github; do
+    d="${c%%:*}"; r="${c#*:}"
+    newrepo "$F/$d"; vehicle "$F/$d"; G "$F/$d" update-ref "refs/remotes/$r/main" main; G "$F/$d" branch -q -D main
+    fx set "$F/$d/$DB" 3 on_date 2026-01-03; commit "$F/$d" edit; fx append "$F/$d/$DB" 7; commit "$F/$d" a1
+done
+# H42: no trunk ref anywhere, HEAD on a vehicle (R3 (a): BLIND, never a first-parent guess)
+newrepo "$F/H42"; vehicle "$F/H42"; G "$F/H42" branch -q -D main
+fx set "$F/H42/$DB" 3 on_date 2026-01-03; commit "$F/H42" edit; fx append "$F/H42/$DB" 7; commit "$F/H42" a1
+# H43/H44: a fast-forward landing of several commits (R3 (b)), and one whose last commit restores (R3 (c))
+newrepo "$F/H43"; vehicle "$F/H43"; fx set "$F/H43/$DB" 3 on_date 2026-01-03; commit "$F/H43" edit
+fx append "$F/H43/$DB" 7; commit "$F/H43" a1; G "$F/H43" checkout -q main; G "$F/H43" merge -q --ff-only vehicle
+newrepo "$F/H44"; vehicle "$F/H44"; fx set "$F/H44/$DB" 3 on_date 2026-01-03; commit "$F/H44" edit
+fx set "$F/H44/$DB" 3 on_date 2026-01-03T05:25:16Z; fx append "$F/H44/$DB" 7 "row 3 restored"; commit "$F/H44" restore
+G "$F/H44" checkout -q main; G "$F/H44" merge -q --ff-only vehicle
+# H45/H46: unpushed commits made directly on the trunk, the remote-tracking tip behind them
+newrepo "$F/H45"; G "$F/H45" update-ref refs/remotes/origin/main main
+fx set "$F/H45/$DB" 3 on_date 2026-01-03; commit "$F/H45" edit; fx append "$F/H45/$DB" 7; commit "$F/H45" a1
+newrepo "$F/H46"; G "$F/H46" update-ref refs/remotes/origin/main main
+fx set "$F/H46/$DB" 3 on_date 2026-01-03; commit "$F/H46" edit
+fx set "$F/H46/$DB" 3 on_date 2026-01-03T05:25:16Z; fx append "$F/H46/$DB" 7 "row 3 restored"; commit "$F/H46" restore
+# H48: a detached HEAD at the vehicle tip
+newrepo "$F/H48"; vehicle "$F/H48"; fx set "$F/H48/$DB" 3 on_date 2026-01-03; commit "$F/H48" edit
+fx append "$F/H48/$DB" 7; commit "$F/H48" a1; G "$F/H48" checkout -q --detach
+# H49: trunk tips that disagree: one remote still at the base, the local branch and another remote at the edit
+newrepo "$F/H49"; G "$F/H49" update-ref refs/remotes/github/main main; vehicle "$F/H49"
+fx set "$F/H49/$DB" 3 on_date 2026-01-03; commit "$F/H49" edit
+G "$F/H49" update-ref refs/remotes/origin/main HEAD; G "$F/H49" branch -q -f main HEAD
+fx append "$F/H49/$DB" 7; commit "$F/H49" a1
+# H50: the trunk reset back over a commit: its reflog's previous tip is a descendant of HEAD, not a base
+newrepo "$F/H50"; fx set "$F/H50/$DB" 3 on_date 2026-01-03; commit "$F/H50" edit; G "$F/H50" reset -q --hard HEAD~1
+# H51/H52: non-text values (a BLOB evidence_path; a BLOB audit reason) are judged, never crash the comparator
+mkdir -p "$F/H51/docs"; G "$F/H51" init -q -b main; fx base "$F/H51/$DB"; fx setblob "$F/H51/$DB" 2 evidence_path 00ff
+commit "$F/H51" base; vehicle "$F/H51"; fx set "$F/H51/$DB" 2 evidence_path docs/qa/new.txt
+fx row "$F/H51/$DB" 7 FX-1 Updated AI "evidence-corrected history_id=2 event=Fixed old=\"\\x00\\xff\"" docs/qa/new.txt; commit "$F/H51" corr
+newrepo "$F/H52"; vehicle "$F/H52"; fx set "$F/H52/$DB" 2 evidence_path docs/qa/new.txt
+fx row "$F/H52/$DB" 7 FX-1 Updated AI "placeholder" docs/qa/new.txt; fx setblob "$F/H52/$DB" 7 reason 6576696465
+commit "$F/H52" corr
+# H53: the base blob is EMPTY. SQLite opens an empty file as an empty database, so without the header check the
+#      comparator sees no base history and passes; the header check makes it BLIND (GM18 was recorded equivalent
+#      until round 4: only the non-empty non-SQLite blob of H13 had been tried)
+mkdir -p "$F/H53/docs"; G "$F/H53" init -q -b main; : > "$F/H53/$DB"; commit "$F/H53" empty
+vehicle "$F/H53"; fx base "$F/H53/$DB"; commit "$F/H53" real
+# H54-H59: base selection when HEAD is on the trunk (review r4 R3 class: every condition of the reflog branch
+#          and every fallback has its own case; the GREEN run showed H14 is answered by the reflog branch now)
+newrepo "$F/H54"; fx set "$F/H54/$DB" 3 on_date 2026-01-03; commit "$F/H54" edit
+G "$F/H54" reflog expire --expire=now --all
+git -C "$F/H54" rev-parse --verify --quiet "refs/heads/main@{1}" >/dev/null 2>&1 && envfail "H54: the reflog of main was not emptied"
+newrepo "$F/H55"; fx set "$F/H55/$DB" 3 on_date 2026-01-03; commit "$F/H55" edit
+fx append "$F/H55/$DB" 7; commit "$F/H55" a1; G "$F/H55" reset -q --hard HEAD~1
+newrepo "$F/H56"; fx set "$F/H56/$DB" 3 on_date 2026-01-03; commit "$F/H56" edit
+G "$F/H56" update-ref refs/remotes/origin/main main; G "$F/H56" checkout -q --detach; G "$F/H56" branch -q -D main
+# H57: git logs no no-op ref update (measured, git 2.53), so main@{1} == HEAD is built the way it occurs: the trunk
+#      reset back and forward again, then the middle reflog entry deleted (git reflog delete keeps old values)
+newrepo "$F/H57"; fx set "$F/H57/$DB" 3 on_date 2026-01-03; commit "$F/H57" edit; H57_E="$(git -C "$F/H57" rev-parse HEAD)"
+G "$F/H57" reset -q --hard HEAD~1; G "$F/H57" reset -q --hard "$H57_E"; G "$F/H57" reflog delete "refs/heads/main@{1}"
+[ "$(git -C "$F/H57" rev-parse "refs/heads/main@{1}" 2>/dev/null)" = "$(git -C "$F/H57" rev-parse HEAD)" ] \
+    || envfail "H57: the previous reflog entry of main is not HEAD"
+newrepo "$F/H58"; vehicle "$F/H58"; fx set "$F/H58/$DB" 3 on_date 2026-01-03; commit "$F/H58" edit
+fx append "$F/H58/$DB" 7; commit "$F/H58" a1; fx append "$F/H58/$DB" 8; commit "$F/H58" a2
+G "$F/H58" checkout -q main; G "$F/H58" merge -q --ff-only vehicle; G "$F/H58" checkout -q --detach HEAD~1
+newrepo "$F/H59"; G "$F/H59" checkout -q --orphan other; commit "$F/H59" orphan
+# H60: a remote trunk ref on an unrelated root next to the local trunk (the NOSHARE branch)
+newrepo "$F/H60"; G "$F/H60" checkout -q --orphan lone; commit "$F/H60" lone; G "$F/H60" update-ref refs/remotes/x/main lone
+G "$F/H60" checkout -q -f main; G "$F/H60" branch -q -D lone
+vehicle "$F/H60"; fx set "$F/H60/$DB" 3 on_date 2026-01-03; commit "$F/H60" edit; fx append "$F/H60/$DB" 7; commit "$F/H60" a1
+# H61: HEAD merges an unrelated history; main and origin/main sit one in each (the octopus-failure branch)
+newrepo "$F/H61"; G "$F/H61" checkout -q --orphan other; commit "$F/H61" other; G "$F/H61" update-ref refs/remotes/origin/main other
+G "$F/H61" checkout -q -f main; vehicle "$F/H61"; G "$F/H61" merge -q --allow-unrelated-histories --no-edit other
+G "$F/H61" branch -q -D other
+# H62: --trunk origin/main; a remote named x carries a branch named origin/main at the older base commit
+newrepo "$F/H62"; H62_B0="$(git -C "$F/H62" rev-parse HEAD)"; fx set "$F/H62/$DB" 3 on_date 2026-01-03; commit "$F/H62" edit
+G "$F/H62" update-ref refs/remotes/origin/main main; G "$F/H62" update-ref refs/remotes/x/origin/main "$H62_B0"
+vehicle "$F/H62"; fx append "$F/H62/$DB" 7; commit "$F/H62" a1
+
 # ── cases: id expected-rc dir [extra args] ─────────────────────────────────
 CASES=(
     "H1 0 H1" "H2 1 H2" "H3 1 H3" "H4 1 H4" "H5 0 H5" "H6 1 H6" "H7 1 H7" "H8 0 H8"
     "H9 1 H9" "H10 1 H10" "H11 3 H11" "H12 2 H12" "H13 2 H13" "H14 1 H14"
     "H15 1 H15 --base $H15_BASE" "H16 0 H16" "H18 2 H1 --base nosuchrev"
     "H20 1 H20" "H21 1 H21" "H22 1 H22" "H23 2 H23" "H24 3 H24" "H25 2 H25" "H26 2 H26"
+    "H27 1 H27" "H28 1 H28" "H29 1 H29" "H30 1 H30" "H31 1 H31" "H32 1 H32" "H33 1 H33" "H34 1 H34"
+    "H35a 0 H35_Implemented" "H35b 0 H35_Completed" "H35c 0 H35_Obsolete" "H36 1 H36" "H37 0 H37" "H38 1 H38"
+    "H39 1 H39" "H40 1 H40" "H41 1 H41" "H42 2 H42" "H43 1 H43" "H44 0 H44" "H45 1 H45" "H46 0 H46"
+    "H48 1 H48" "H49 1 H49" "H50 0 H50" "H51 1 H51" "H52 1 H52" "H53 2 H53"
+    "H54 1 H54" "H55 1 H55" "H56 1 H56" "H57 1 H57" "H58 0 H58" "H59 2 H59"
+    "H60 1 H60" "H61 2 H61" "H62 0 H62 --trunk origin/main"
 )
 [ "$REAL_OK" -eq 1 ] && CASES+=("H17 1 H17" "H17b 0 H17b")
 
@@ -344,14 +557,17 @@ done
 [ "$REAL_OK" -eq 1 ] || echo "SKIPPED: H17 and H17b — the repository has no tracked $DB at HEAD (named, not passed)"
 
 # ── 2. mutants ─────────────────────────────────────────────────────────────
-# mutant <name> <needle-off 0|1> <old> <new> : write a one-place copy, refuse unless <old> occurs exactly once
+# mutant <name> <needle-off 0|1> <old> <new> : write a one-place copy, refuse unless <old> occurs exactly once.
+# X_OLD2/X_NEW2, when set by the caller, add a second one-place replacement (a two-place mutant, GM2324).
 mutant() {
     local name="$1" noff="$2" dir="$TMP/mut/$1"
     mkdir -p "$dir" || envfail "mkdir $dir"
-    MUT_OLD="$3" MUT_NEW="$4" MUT_NOFF="$noff" python3 -I - "$GATE" "$dir/gate.sh" <<'PY' || envfail "mutant $name: the replacement text does not occur exactly once"
+    MUT_OLD="$3" MUT_NEW="$4" MUT_OLD2="${X_OLD2:-}" MUT_NEW2="${X_NEW2:-}" MUT_NOFF="$noff" \
+        python3 -I - "$GATE" "$dir/gate.sh" <<'PY' || envfail "mutant $name: the replacement text does not occur exactly once"
 import os, sys
 s = open(sys.argv[1]).read()
 for old, new in ((os.environ["MUT_OLD"], os.environ["MUT_NEW"]),
+                 (os.environ["MUT_OLD2"], os.environ["MUT_NEW2"]),
                  (("needle_rc=$?", "needle_rc=0") if os.environ["MUT_NOFF"] == "1" else ("", ""))):
     if not old:
         continue
@@ -407,23 +623,73 @@ check_mutant GM4N 1 'if c not in ti:
             v.append' 'if False:
             v.append' H10
 check_mutant GM5N 1 '(reason == prefix or reason.startswith(prefix + " reason="))' 'reason.startswith("evidence-corrected history_id=%d " % rid)' H6
-check_mutant GM6N 1 'if g(trow_r, "event_type") not in CLOSURE:' 'if False:' H7
+check_mutant GM6N 1 'if ev not in CLOSURE:' 'if False:' H7
 check_mutant GM7N 1 'if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):' 'if False:' H5
 check_mutant GM8N 1 'common = [c for c in pc if c in ti]' 'common = [c for c in tc]' H16
 check_mutant GM9 0 'if [ "$WORKTREE" -eq 1 ] && [ "$HEAD_HAS" -eq 1 ]; then' 'if false; then' H3 H20 H21
 check_mutant GM10 0 'if [ ! -e "${WT_DB}-wal" ] && cmp -s' 'if cmp -s' H21
-check_mutant GM11 0 'if [ "$MB" != "$HEAD_SHA" ]; then' 'if false; then' H2
-check_mutant GM12 0 'if [ -z "$BASE_SHA" ] && P1=' 'if false && P1=' H14
+check_mutant GM11 0 'elif [ "$OLDEST" != "$HEAD_SHA" ]; then' 'elif false; then' H2
+check_mutant GM12 0 'if [ -z "$BASE_SHA" ] && P1=' 'if false && P1=' H54 H55 H56 H57
 check_mutant GM13 0 'skip "no ${DB_REL} at HEAD or in the working tree' 'echo PASS; exit 0; skip "no ${DB_REL} at HEAD or in the working tree' H11
 check_mutant GM14 0 'if [ -n "$BASE_REV" ]; then' 'if false; then' H15 H18
 check_mutant GM15 0 'fail "C2 base ${BASE_SHA:0:12} -> HEAD: ${DB_REL} is tracked' 'note "C2 base ${BASE_SHA:0:12} -> HEAD: ${DB_REL} is tracked' H22
 check_mutant GM16 0 'fail "C2 HEAD -> working tree: ${DB_REL} is tracked at HEAD and missing' 'note "C2 HEAD -> working tree: ${DB_REL} is tracked at HEAD and missing' H20
 check_mutant GM17 0 'blind "the comparator could not read the databases for $3"' 'pass "comparator error ignored for $3"' H23
-check_mutant GM18 0 '|| blind "${DB_REL} at $1 is not an SQLite database' '|| true "${DB_REL} at $1 is not an SQLite database' EQUIVALENT
+check_mutant GM18 0 '|| blind "${DB_REL} at $1 is not an SQLite database' '|| true "${DB_REL} at $1 is not an SQLite database' H53
 check_mutant GM19 0 '[ ! -e "$WT_DB" ] && [ "$BASE_HAS" -eq 0 ]; then' '[ ! -e "$WT_DB" ]; then' H22
-check_mutant GM20 0 'if [ -z "$BASE_ERR" ] || ! has_blob "$TRUNK_SHA"; then' 'if true; then' H25
-check_mutant GM21 0 'if [ -z "$BASE_ERR" ] || ! has_blob "$TRUNK_SHA"; then' 'if false; then' H24
+check_mutant GM20 0 'if [ -z "$BASE_ERR" ] || ! trunk_has_db; then' 'if true; then' H25
+check_mutant GM21 0 'if [ -z "$BASE_ERR" ] || ! trunk_has_db; then' 'if false; then' H24
 check_mutant GM22 0 '[ -z "$BASE_ERR" ] || blind "$BASE_ERR"' 'true' H25 H26
+
+# ── review round 4 (R2): the reviewer's AHR mutants and our own, one per condition of the sanctioned correction ──
+check_mutant AHR1N 1 '(g(a, "atm_id") == g(trow_r, "atm_id")
+                and g(a, "event_type")' '(g(a, "event_type")' H27
+check_mutant AHR2N 1 '                and g(a, "by") == "AI"
+' '' H28
+check_mutant AHR3N 1 'if steps and (cur or "") == (target or "").strip():' 'if steps:' H29 H38
+# AHR4N is equivalent: an audit row's expected reason embeds "history_id=<rid> event=", so one audit row can match
+# the steps of one row only; every row id is judged once (sorted(prow) has no duplicates); and one chain walk is a
+# single forward pass over `added`, so it never meets the same audit row twice. `used` is a second, redundant fence.
+check_mutant AHR4N 1 'if k in used:
+                continue' 'if False:
+                continue' EQUIVALENT
+check_mutant AHR5N 1 'added = [trow[n] for n in new_ids if n > maxp]' 'added = [trow[n] for n in sorted(trow)]' H30
+check_mutant AHR6N 1 'if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):' 'if "evidence_path" in diffs and sanctioned(rid, pr, tr):' H31
+check_mutant AHM1N 1 '                and g(a, "event_type") == "Updated"
+' '' H32
+check_mutant AHM2N 1 'reason.startswith(prefix + " reason=")' 'reason.startswith(prefix)' H33
+check_mutant AHM3N 1 '% (rid, ev, go_quote' '% (rid, "Fixed", go_quote' H35a H35b H35c
+check_mutant AHM7N 1 'event=%s old=%s" % (rid, ev, go_quote(snippet(cur or "")))' 'event=Implemented old=%s" % (rid, go_quote(snippet(cur or "")))' H34 H5
+check_mutant AHM4N 1 'CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}' 'CLOSURE = {"Fixed", "Implemented", "Completed"}' H35c
+check_mutant AHM5N 1 'old=%s" % (rid, ev,' 'old=%s" % (3, ev,' H36 H5
+check_mutant CW2N 1 '                cur = g(a, "evidence_path")
+' '' H5 H37
+check_mutant CW3N 1 'if steps and (cur or "") == (target or "").strip():' 'if (cur or "") == (target or "").strip():' H39
+# non-text values: each type check is load-bearing only together with the judge's crash guard (GM23): either one
+# alone turns a comparator crash into BLIND or into a type-check FAIL, never into a PASS.
+check_mutant GM23 0 '[ "$nv" -gt 0 ] ||' 'true ||' EQUIVALENT
+check_mutant GM24N 1 'if not all(v is None or isinstance(v, str) for v in (cur, target)):' 'if False:' H51
+check_mutant AHM6N 1 'if not isinstance(reason, str):' 'if False:' H52
+X_OLD2='[ "$nv" -gt 0 ] ||' X_NEW2='true ||'
+check_mutant GM2324 1 'if not all(v is None or isinstance(v, str) for v in (cur, target)):' 'if False:' H51
+check_mutant GM23AHM6 1 'if not isinstance(reason, str):' 'if False:' H52
+X_OLD2='' X_NEW2=''
+
+# ── review round 4 (R3): base selection ──────────────────────────────────────────────────────────────────────
+check_mutant BM1 0 "done < <(git -C \"\$ROOT\" for-each-ref --format='%(refname)' \"refs/remotes/*/\${TRUNK}\") ;;" 'done < /dev/null ;;' H40 H41 H45 H46
+check_mutant BM2 0 'elif LT="$(git' 'elif false && LT="$(git' H43 H44
+check_mutant BM3 0 'BASE_ERR="no trunk ref' 'NOTRUNK_IGNORED="no trunk ref' H42
+check_mutant BM4 0 'OLDEST="$(git -C "$ROOT" merge-base --octopus "${MBS[@]}" 2>/dev/null)"' 'OLDEST="${MBS[0]}"' H49
+check_mutant BM5 0 '&& git -C "$ROOT" merge-base --is-ancestor "$R1" "$HEAD_SHA" 2>/dev/null' '&& true' H50
+check_mutant BM6 0 '[ "$R1" != "$HEAD_SHA" ]' 'true' H57
+check_mutant BM7 0 '[ "$LT" = "$HEAD_SHA" ]' 'true' H58
+check_mutant BM8 0 'then add_trunk "$TRUNK" "$t"; fi' 'then true; fi' H2
+check_mutant BM9 0 'BASE_ERR="HEAD and the trunk ref(s)' 'NOSHARE_IGNORED="HEAD and the trunk ref(s)' H59
+check_mutant BM10 0 'elif [ "$OLDEST" != "$HEAD_SHA" ]; then' 'elif false; then' H2
+check_mutant BM11 0 'if [ "${#MBS[@]}" -eq 0 ]; then' 'if [ "${#NOSHARE[@]}" -gt 0 ]; then' H60
+check_mutant BM12 0 'BASE_ERR="the merge-bases of HEAD with' 'NOOCT_IGNORED="the merge-bases of HEAD with' H61
+check_mutant BM13 0 '*/*|*:*|*^*|*~*|*@*) ;;' '__never_matches__) ;;' H62
+check_mutant BM14 0 '[ -n "$r" ] || continue' 'true' EQUIVALENT
 
 echo "SUMMARY pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
