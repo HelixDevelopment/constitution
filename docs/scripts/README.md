@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
 **Revision:** 28
-**Last modified:** 2026-12-15T23:30:00Z
+**Last modified:** 2026-12-15T21:47:23Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
