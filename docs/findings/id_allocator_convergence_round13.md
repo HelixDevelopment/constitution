@@ -66,3 +66,38 @@ rules that expected it to be read now expect CANNOT READ.
 ## Residual
 
 Python before 3.12 (no `setconfig`): a database that holds a view has every full-text table CANNOT READ.
+The same holds for a view that reads nothing hostile: a view over an ordinary table is not read either.
+
+## RED and GREEN
+
+`-k r13_` against the tool before revision 13: failures=74, errors=4 (20 skips on 3.46.1); against
+revision 13: OK. Logs under `/mnt/DATA7TB/claude-tmp/reviews/ida_r9/red/`.
+
+## Final runs on the committed head c342bc4d
+
+Evidence: `/mnt/DATA7TB/claude-tmp/reviews/ida_r9/final3/` (`SHA256SUMS`), TMPDIR on tmpfs.
+
+| Run | Result |
+| --- | --- |
+| full suite, sqlite 3.46.1, twice | 817 tests, OK, 24 skipped |
+| full suite, sqlite 3.53.1, twice (the second with `-W always`) | 817 tests, OK, 0 skipped |
+| ResourceWarning lines in the `-W always` run | 0 |
+| named mutation run, sqlite 3.53.1, twice | killed=299 survived=0 no-run=0 |
+| mutation selftest | cases failed=0 |
+| `live_db_check.py`, both builds (on copies) | PASS |
+| tree hashes and head after the runs | unchanged |
+
+## Disclosures (mistakes of this round)
+
+1. The first full run (f36ae6d5) failed 18 tests: a duplicate rule key and one external-view rule not
+   updated. Only subsets had been run before that commit.
+2. A run with `-X tracemalloc` failed `test_r6_views_are_lazy` (the flag makes the test's own
+   measurement cover the whole session). The flag was a mistake of the run script and is dropped.
+3. A mutation run then had 2 survivors (`R11-stored-null-rows-keyed-by-rowid`,
+   `R12-items-name-case`): switching views off had made two fixtures stop before the mutated line. Both
+   rules were restored (c342bc4d). A passing rule does not show that it still reaches its line.
+4. A driver was stopped by the wrong pid, so two drivers ran at once for about a minute; the old one was
+   then stopped by its own process tree.
+5. Earlier in the round: a `pkill -f` pattern killed the fixer's own shell; one `find /` ran too wide and
+   was stopped; two first F2 fixtures were not RED for the intended reason; the first SQL census missed
+   statements held in variables.
