@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 21 |
+| Revision | 22 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-07T18:32:40Z |
+| Last modified | 2026-12-09T20:50:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
+- [REV 22 — 2026-12-09 night wrap-up (READ FIRST)](#rev-22--2026-12-09-night-wrap-up-read-first)
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
   - [Read these five sections first](#read-these-five-sections-first)
@@ -48,6 +49,113 @@
   - [Still owed to the operator at rev 9](#still-owed-to-the-operator-at-rev-9)
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed)
 
+
+## REV 22 — 2026-12-09 night wrap-up (READ FIRST)
+
+Written 2026-12-09T20:50Z (21:50 CET) on the vehicle `task/v74-wrapup-state`, cut from `github/main` =
+`5cb2370a`. Every commit hash, branch and count below was measured with `git` at that time (commands in
+the last subsection); a review verdict that git cannot show is marked **relayed** (stated by the
+conductor at 21:37 CET, not re-verified). Where this section and older text below disagree, this
+section wins until it is itself superseded; where this section and `git` disagree, `git` wins (§11.4.6).
+
+### What happened
+
+- The weekly limit on alias `claude3` killed about 20 background agents (fixers and reviewers) in the
+  evening of 2026-12-09 (count **relayed**). The operator's 21:37 CET order: wrap up so a fresh session
+  resumes with just `continue`, with docs, items, this file, memory, `.remember` and the request ledger
+  current (ledger row `R-2026-12-09T20-37-00Z` in `docs/requests/history.md`).
+- Every killed agent's dirty worktree was committed as a `wip(recovery): preserve in-flight work lost to
+  weekly-limit kill (not reviewed)` commit on its own vehicle branch (timestamp 21:44 CET). These commits
+  are **local only, not reviewed, not pushed**. Measured: 13 worktrees carry exactly one such commit (12 on branches, 1 detached)
+  (table below); every `wt-*` worktree had 0 uncommitted paths at 20:47Z.
+- Local tag `recovery/autocommit-a927038f` (commit `a927038f`, an `Auto-commit 1796848334158` of
+  21:32 CET) preserves an older local copy of `scripts/testing/live_model_matrix.py` (152 changed lines vs its
+  parent) and a `docs/codegraph/Status.md` hunk. The upstream reviewed version (last changed on `main` by
+  `8f533277`, live-harness round 4) is what `main` keeps; the tag differs from `github/main` in that file
+  by 306 insertions / 189 deletions. Do not land the tag's copy without a review.
+- Local `main` in the primary checkout is 1 commit ahead of `github/main`: `8605976d Auto-commit
+  1796848334158` (+9 lines in `docs/codegraph/Status.md` only). Not pushed; it is an auto-commit, not a
+  reviewed change — leave it for the next landing to decide (merge or drop through a PR, never force).
+- A parallel agent was cutting pre-release `helixconstitution-v74-pre-2` while this was written; this
+  vehicle touched no release file or tag. At 20:47Z only `helixconstitution-v74-pre-1` existed locally.
+
+### No item of this batch holds a review GO
+
+Nothing below may be landed as if reviewed. Review states are **relayed**; tips and counts are measured.
+"uniq" = commits on the branch not on `github/main` (`git rev-list --count github/main..HEAD`).
+
+| Worktree (`/mnt/DATA7TB/claude-tmp/…`) | Branch | Tip | uniq | wip(recovery) | Review state (relayed) / next step |
+| --- | --- | --- | --- | --- | --- |
+| `wt-pre-grammar` | `task/release-accept-pre-n` | `54def823` | 5 | yes | r3 structural owed. **BLOCKS the production tag** (`-pre-N` grammar). Do this first. |
+| `wt-retest-head` | `task/retest-evidence-head-length` | `a294d950` | 2 | yes | S1: `release_all.sh --record-retest-evidence` compares a 12-char head with a 40-char one and refuses the real log; RED committed `c6761965` (CON-2022). Blocks the §11.4.40 retest record. |
+| `wt-dynamic-limits` | `vehicle/dynamic-limits` | `0260ec8f` | 3 | no | r1 F1–F16 answered at `0260ec8f`; its review was killed. Re-review owed. |
+| `wt-cg-limits` | `vehicle/cg-writer-limits` | `85207539` | 4 | no | **Correction to the relayed fact:** `e8c9e87b` added `config/index/writer_limits.yaml` with `min_mem_avail_gib: 20`, but the tip `85207539` deletes that file and computes the limits (PSI gate). The remaining conflict is that it merged an OLD dynamic-limits (`485e7af2`), not `0260ec8f`: re-merge, then review. Roadmap-Item UNFILED. |
+| `wt-id-allocator2` | `vehicle/id-allocator-structural` | `f188517d` | 9 | no | revision 6 (structural), review owed. Lands before any new item is filed. (`wt-id-allocator` `25a3ad53` is its ancestor.) |
+| `wt-jev-calib` | `vehicle/jev-calib-adaptive` | `4a158d78` | 3 | yes | r1 NO-GO; r2 fixer killed. |
+| `wt-nocb-followup` | `task/nocodeberg-followups` | `073bb94a` | 3 | no | r3 NO-GO; structural r4 owed (its fixer hit the limit). |
+| `wt-mask-paths` | `vehicle/mask-local-paths` | `d750c836` | 5 | yes | r4 NO-GO; r5 owed (CON-584). |
+| `wt-qa-catalogue` | `task/v74-manual-qa-catalogue` | `8eef5f04` | 3 | no | r2 committed; review owed. `docs/qa/v74_manual_qa_catalogue.md` exists ONLY on this branch, not on `main`. |
+| `wt-doc-links` | `doc-links` | `09443f07` | 4 | no | r4 committed; review owed (§11.4.212). |
+| `wt-walkup3` | `vehicle/pi-walkup-structural-v3` | `40e3262a` | 3 | no | Pi walk-up; r2 review owed. (`wt-walkup2` `318ee99a` is its ancestor.) |
+| `wt-pi-matrix3` | `vehicle/pi-live-matrix3` | `e6bb53ce` | 5 | no | Pi matrix r4 WIP: mutation driver never run; sandbox cases blocked by a foreign `fuse.portal` mount under `/run/user/<uid>/doc` (relayed). |
+| `wt-gitenv` | `task/con653-git-env-scrub` | `2d691b82` | 4 | no | CON-653 r3 committed; review owed. |
+| `wt-skillfm2` | `vehicle/skill-frontmatter-v3` | `a8f41f0b` | 3 | yes | SKILL frontmatter v3 (structural); review owed. |
+| `wt-tp-register3` | `vehicle/third-party-register-structural2` | `812c0d11` | 3 | yes | round 7 structural; review owed. |
+| `wt-anchor3` | `vehicle/anchor-structural-v2` | `3befd06d` | 6 | yes | §11.4.305 structural round 1 + wip; review owed. (`wt-anchor2` `7714275e` is an ancestor.) |
+| `wt-claude-matrix3` | `vehicle/claude-live-matrix-structural` | `0de73682` | 5 | yes | D20 structural round 2 + wip; review owed. |
+| `wt-live-harness2` | `vehicle/live-harness-structural` | `6d874eff` | 2 | yes | structural; review owed. |
+| `wt-lumen3` | `vehicle/lumen-mcp-writer-wait-structural` | `b5ace869` | 2 | yes | structural; review owed. |
+| `wt-gates-main` | `vehicle/gates-main` | `17e15407` | 2 | yes | 8 gates on main root-caused (`a2dcc7f5`); review owed. |
+| `wt-gates-base` | detached HEAD | `11034c69` | 1 | yes | only a wip commit on a detached HEAD — give it a branch before anything prunes it. |
+| `wt-opencode-matrix2` | `vehicle/opencode-live-matrix2` | `3a8c6861` | 3 | yes | round 4 structural + wip; review owed. |
+| `wt-kimi-matrix2` | `vehicle/kimi-live-matrix2` | `67f1e934` | 1 | no | r5 GO-with-follow-ups (09:42 CET, `.remember`); survivors to adopt after the id allocator. Not landed. |
+
+Other worktrees, for completeness: `wt-anchor2` `7714275e` (4), `wt-claude-matrix2` `85124b1b` (1),
+`wt-id-allocator` `25a3ad53` (5), `wt-live-harness` `f22ce7d3` (1), `wt-lumen2` `f580cd97` (1) and
+`wt-walkup2` `318ee99a` (1) are ANCESTORS of the rows above (measured with `git merge-base
+--is-ancestor`). `wt-pi-matrix` `78c15b1f` (5), `wt-pi-matrix2` `f18c15fe` (7) and `wt-lumen` `ac25d38d`
+(4) are NOT ancestors of `wt-pi-matrix3` / `wt-lumen3`: they hold commits nothing else holds, so never
+retire them before their content is landed or explicitly superseded (§9.2); `wt-anchor`, `wt-claude-matrix`,
+`wt-detect`, `wt-kimi-matrix`, `wt-no-codeberg`, `wt-opencode-matrix`, `wt-release-v74`, `wt-skillfm`,
+`wt-tp-register`, `wt-tp-register2` have 0 unique commits (landed or empty) and may be retired after a
+check. `wt-green.txt` / `wt-red.txt` are plain files (2026-12-07), not worktrees. None of these branches
+exists on `github` except `task/remove-codeberg-mirror` and `task/v74-pre-1-release-notes` (both 0 uniq).
+`wt-wrapup` is this vehicle.
+
+### Resume plan (in this order; then STOP)
+
+1. Land reviewed items only, each through its own PR with a merge commit (never squash/rebase,
+   §11.4.297). Every item needs a fresh §11.4.209 review to GO first; budget per §11.4.276 with the
+   automatic structural replacement at round 5 (operator decision 2026-12-09).
+2. The `-pre-N` grammar (`task/release-accept-pre-n`) first — it blocks the production tag.
+3. Then S1 (`task/retest-evidence-head-length`, CON-2022) — it blocks the §11.4.40 retest record.
+4. CodeGraph full rebuild only through `codegraph_safe.sh`, only after dynamic-limits has landed, with a
+   fresh §9.2 backup, at low host load; then ask the operator to `/mcp` reconnect.
+5. The operator runs §11.4.185 manual QA with `docs/qa/v74_manual_qa_catalogue.md` (after the QA
+   catalogue PR lands).
+6. Tag `helixconstitution-v74` (production class; next cycle v75).
+7. Phase 7: the LLM Catalog loop (update.sh from the released v74, live rounds until no issue, both
+   repositories via PRs).
+8. STOP.
+
+The weekly limit resets 2026-12-14/15 (relayed from `.remember`); until then dispatch on aliases that
+are operational (§11.4.196). The owed-but-unfiled items are listed in
+`docs/findings/v74_wrapup_unfiled_items_2026-12-09.md` — file them through the id allocator once it lands.
+
+### Commands that produced the measurements
+
+```bash
+git fetch github && git rev-parse --short github/main             # 5cb2370a
+for wt in /mnt/DATA7TB/claude-tmp/wt-*; do
+  git -C "$wt" rev-parse --abbrev-ref HEAD; git -C "$wt" rev-parse --short HEAD
+  git -C "$wt" rev-list --count github/main..HEAD
+  git -C "$wt" log --oneline github/main..HEAD | grep -c 'wip(recovery)'
+  git -C "$wt" status --porcelain | wc -l
+done
+git log --oneline github/main..main                                # 8605976d
+git diff --stat a927038f github/main -- scripts/testing/live_model_matrix.py
+git -C /mnt/DATA7TB/claude-tmp/wt-cg-limits show --stat 85207539   # writer_limits.yaml deleted
+```
 
 ## CORRECTIONS — 2026-12-07 (read before trusting any older count below)
 
