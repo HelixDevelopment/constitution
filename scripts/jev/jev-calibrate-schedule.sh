@@ -213,7 +213,10 @@ do_uninstall() { # do_uninstall <apply>
     t="$UDIR/$u"; [ -f "$t" ] || continue
     if ! grep -qxF "$MARK" "$t"; then echo "refusing: $t is not managed by this script"; continue; fi
     if [ "$apply" = 1 ]; then
-      case "$u" in *.timer) sctl disable --now "$u" || true ;; esac
+      # round 8 (class sweep): a failed disable used to be swallowed with `|| true` while the unit file was removed and "removed:" printed,
+      # so a timer that was still active looked uninstalled. Disabling can fail for a harmless reason (the unit was never loaded), so
+      # the exit status stays as it was, but the failure is said, with the command that finishes the job.
+      case "$u" in *.timer) sctl disable --now "$u" || echo "jev-calibrate-schedule: warning: could not disable $u; its unit file is removed anyway - if the timer is still active run: systemctl --user disable --now $u" >&2 ;; esac
       rm -f -- "${UDIR:?}/$u"; echo "removed: $t"
     else echo "would remove: $t"; fi
   done

@@ -49,6 +49,34 @@ assert_eq 10 "$(ls "$T/units" | wc -l)" "T4 uninstall dry-run removes nothing (8
 bash "$SCH" --uninstall --apply >"$T/o" 2>&1
 assert_file_exists "$T/units/other.service" "T4 foreign unit untouched"
 assert_file_absent "$T/units/jev-calibrate.timer" "T4 our unit removed"
+assert_not_contains "$T/o" "could not disable" "T4 control: a working systemctl disable gives no warning"
+
+# T4b (round 8, class sweep) a failing `systemctl disable` during --uninstall --apply is SAID, not swallowed: the unit files are still
+# removed and the exit status is unchanged (disable fails harmlessly for a never-loaded unit), but each timer that could not be
+# disabled gets a warning naming the command that finishes the job. A mutant copy with the old `|| true` must not warn.
+t4b_run() { # t4b_run <scripts dir> <out file> — install then uninstall with a systemctl that fails every `disable`
+  local d="$1" o="$2" u="$T/t4b_units.$$"
+  rm -rf -- "${u:?}"; mkdir -p "$u"
+  printf '#!/usr/bin/env bash\ncase "$*" in *" disable "*) exit 1 ;; esac\nexit 0\n' > "$T/sctl_fail"; chmod +x "$T/sctl_fail"
+  JEV_SYSTEMD_USER_DIR="$u" JEV_SYSTEMCTL="$T/sctl_fail" bash "$d/jev-calibrate-schedule.sh" --apply >/dev/null 2>&1
+  T4B_RC=0; JEV_SYSTEMD_USER_DIR="$u" JEV_SYSTEMCTL="$T/sctl_fail" bash "$d/jev-calibrate-schedule.sh" --uninstall --apply >"$o" 2>&1 || T4B_RC=$?
+  T4B_LEFT="$(ls -A "$u" | wc -l)"; rm -rf -- "${u:?}"
+}
+t4b_run "$REPO/scripts/jev" "$T/o4b"
+assert_rc 0 "$T4B_RC" "T4b a failing disable keeps the exit status (0)"
+assert_eq 4 "$(grep -c 'warning: could not disable' "$T/o4b")" "T4b each of the 4 timers that could not be disabled is reported"
+assert_contains "$T/o4b" "systemctl --user disable --now jev-calibrate" "T4b the warning names the command that finishes the job"
+assert_eq 0 "$T4B_LEFT" "T4b the unit files are still removed"
+T4B_M="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$T4B_M"); cp "$REPO/scripts/jev/"*.sh "$T4B_M/"; cp -r "$REPO/scripts/jev/systemd" "$T4B_M/"
+python3 - "$T4B_M/jev-calibrate-schedule.sh" <<'PY' || fail "T4b mutant: target text not found (no-op mutant)"
+import sys,re
+p=sys.argv[1]; s=open(p).read()
+a=s.index('sctl disable --now "$u" || echo'); b=s.index(' ;; esac', a)
+s=s[:a]+'sctl disable --now "$u" || true'+s[b:]
+open(p,'w').write(s)
+PY
+t4b_run "$T4B_M" "$T/o4bm"
+assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4bm")" "T4b mutant (the old '|| true') is KILLED: it prints no warning although every disable failed"
 
 # T5 host-load gate
 printf 'some avg10=42.00 avg60=1 avg300=1 total=1\nfull avg10=0 avg60=0 avg300=0 total=0\n' > "$T/psi_cpu_busy"

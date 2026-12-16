@@ -51,7 +51,7 @@ _MUT_F0=""
 _SHARD_CASES=(
   "A1 A5 A8 E2 E5 F6 H4 H2 M2 L3 S1 M1 S5 S5c W1g A10 O1g MG1c MV1 PF1u PF1n PF1p PF1b B5 C1 C2 C5 C6 RP2"
   "A2 A3 A9 E7 F5 H1 H3 U K S L1 L2 R1 X1 L3b L3bg RVC MG1a MG1b RG1 FG2 P1 PF1r PF1c B2 S3 B4 C3 FC1 PF1a MV2 MG1e R2"
-  "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FG1 PF1o B1 B3 C4 C7"
+  "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FG1 PF1o B1 B3 C4 C7 N1 N6 MT1 N8 N3 N9"
 )
 [ -n "$_SHARD" ] || { if [ -n "$_CASES0$_MUTS0" ]; then _SHARD=all; else _SHARD=1; fi; }
 case "$_SHARD" in 1|2|3|all) ;; *) echo "FATAL: JEV_ADAPTIVE_SHARD must be 1, 2, 3 or all (got '$_SHARD')" >&2; exit 2 ;; esac
@@ -986,6 +986,7 @@ R2RUN
     if [[ "$xg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$xg" -gt 1 ] && [[ "$xmine" =~ ^[1-9][0-9]*$ ]] && [ "$xg" != "$xmine" ] && [ "$xcp" -gt 1 ]; then
       kill -TERM "$xcp"; xrc=0; wait "$xcp" || xrc=$?
       assert_rc 143 "$xrc" "X1 the TERMed calibrator exits 143"
+      assert_not_contains "$T/e" "the commit was completed first" "X1 a TERM before the commit makes no commit claim"
       xw=0; while pgrep -g "$xg" >/dev/null 2>&1 && [ "$xw" -lt $((20 * (1 + SL))) ]; do sleep 0.1; xw=$((xw + 1)); done
       if pgrep -g "$xg" >/dev/null 2>&1; then fail "X1 the labeller's process group $xg outlived the TERMed run"; kill -KILL -- "-$xg" 2>/dev/null || true
       else ok "X1 the labeller's process group was reaped when the run was TERMed"; fi
@@ -1145,6 +1146,7 @@ FG
       : > "$T/fg.release"
       fgrc=0; wait "$fgp" || fgrc=$?
       assert_rc 143 "$fgrc" "FG1 the TERMed run exits 143"
+      assert_not_contains "$T/e" "the commit was completed first" "FG1 a TERM before the commit makes no commit claim"
       sleep $((1 + SL))
       assert_eq 0 "$(calls ok)" "FG1 the worker that resumed after the TERM never called the labeller"
       if [ ! -s "$T/fg.setsid" ]; then ok "FG1 the worker that resumed after the TERM started no call (setsid never ran)"
@@ -1181,6 +1183,7 @@ G2
       : > "$T/g2.release"
       g2rc=0; wait "$g2p" || g2rc=$?
       assert_rc 143 "$g2rc" "FG2 the TERMed run exits 143"
+      assert_not_contains "$T/e" "the commit was completed first" "FG2 a TERM before the commit makes no commit claim"
       g2w=0; while pgrep -g "$g2g" >/dev/null 2>&1 && [ "$g2w" -lt $((12 * (2 + SL))) ]; do sleep 0.1; g2w=$((g2w + 1)); done
       if pgrep -g "$g2g" >/dev/null 2>&1; then fail "FG2 the call's group $g2g, created after the TERM, outlived the run"; kill -KILL -- "-$g2g" 2>/dev/null || true
       else ok "FG2 the call's group created after the TERM was reaped"; fi
@@ -1203,6 +1206,172 @@ RP
     assert_rc 0 "$RC" "RP2 the run completes"
     assert_eq 3 "$(calls ok)" "RP2 three calls were made"
     assert_eq 3 "$(grep -cE -- '/call/[0-9]+/pg\.tmp .*/call/[0-9]+/pg$' "$T/rp.log" 2>/dev/null || true)" "RP2 each call's group id was written to pg.tmp and renamed to pg (3 renames)"
+  fi
+  if begin N1; then
+    # N1 (round 8, review round 2 N1) the call leader's own bookkeeping is FAIL-CLOSED: when it cannot write or rename its group
+    #    file (an mv shim fails only for <call dir>/pg.tmp) it exits 126 BEFORE it execs the labeller, so the labeller is never
+    #    called (class cmd_failed) and no stray survives (the 'holdout' labeller would leave one holding the reply descriptor).
+    #    Before the fix a failed write/rename was followed by `;` and the exec: the labeller ran with no recorded group and nothing
+    #    could reap what it left behind. Control: the same run with a working mv calls the labeller once, so "never called" is
+    #    a property of the failing step and not of a labeller that was never wired in.
+    local n1pid
+    mkdir -p "$T/n1shim"; rm -f -- "$T/hold.pid"
+    { printf '#!/usr/bin/env bash\nREAL=%q\n' "$(command -v mv)"; cat <<'N1S'
+case "$*" in */call/*/pg.tmp*) exit 1 ;; esac
+exec "$REAL" "$@"
+N1S
+    } > "$T/n1shim/mv"; chmod +x "$T/n1shim/mv"
+    rows 1 gate "$YN" yes
+    export JEV_CALIBRATE_ALIAS_CMD="$T/holdout" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((5 + 2 * SL)) JEV_CALIBRATE_KILL_GRACE_S=1 HOLD_S=$((30 + 10 * SL))
+    RC=0; env PATH="$T/n1shim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "N1 the run completes (a failed call is a labelling error, not a crash)"
+    assert_eq 0 "$(calls holdout)" "N1 the group file could not be written: the labeller was never called"
+    if [ ! -e "$T/hold.pid" ]; then ok "N1 no stray was started (the labeller never ran)"
+    else n1pid="$(cat "$T/hold.pid" 2>/dev/null || true)"; fail "N1 a stray '$n1pid' exists: the labeller ran without a recorded group"; [[ "$n1pid" =~ ^[1-9][0-9]*$ ]] && [ "$n1pid" -gt 1 ] && kill -KILL "$n1pid" 2>/dev/null || true; fi
+    assert_eq 1 "$(jqn "$THR" '.per_type.gate.label_error_classes.cmd_failed // -1')" "N1 the failed call is class cmd_failed"
+    # N1b the WRITE itself fails (not the rename): a setsid shim puts a directory at <call dir>/pg.tmp, so `printf > pg.tmp` fails.
+    #     With a `;` instead of `&&` the rename would still run (moving that directory to pg) and the labeller would be called.
+    mkdir -p "$T/n1sshim"; rm -f -- "$T/hold.pid" "$ST" "$THR"; : > "$T/calls.holdout"
+    { printf '#!/usr/bin/env bash\nREAL=%q\n' "$(command -v setsid)"; cat <<'N1SS'
+for a in "$@"; do case "$a" in */call/*/pg) mkdir -p -- "$a.tmp" ;; esac; done
+exec "$REAL" "$@"
+N1SS
+    } > "$T/n1sshim/setsid"; chmod +x "$T/n1sshim/setsid"
+    RC=0; env PATH="$T/n1sshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" || RC=$?
+    assert_eq 0 "$(calls holdout)" "N1b the group file could not be WRITTEN: the labeller was never called"
+    if [ ! -e "$T/hold.pid" ]; then ok "N1b no stray was started"; else n1pid="$(cat "$T/hold.pid" 2>/dev/null || true)"; fail "N1b a stray '$n1pid' exists"; [[ "$n1pid" =~ ^[1-9][0-9]*$ ]] && [ "$n1pid" -gt 1 ] && kill -KILL "$n1pid" 2>/dev/null || true; fi
+    assert_eq 1 "$(jqn "$THR" '.per_type.gate.label_error_classes.cmd_failed // -1')" "N1b the failed call is class cmd_failed"
+    rm -f -- "$T/hold.pid" "$ST" "$THR"; : > "$T/calls.holdout"
+    cal "$D" --sample 1
+    assert_eq 1 "$(calls holdout)" "N1 control: with a working mv the labeller is called once"
+    n1pid="$(cat "$T/hold.pid" 2>/dev/null || true)"
+    if [[ "$n1pid" =~ ^[1-9][0-9]*$ ]] && [ "$n1pid" -gt 1 ] && kill -0 "$n1pid" 2>/dev/null; then fail "N1 control: the stray $n1pid of a normal call was not reaped"; kill -KILL "$n1pid" 2>/dev/null || true; else ok "N1 control: the stray of a normal call was reaped"; fi
+  fi
+  if begin MT1; then
+    # MT1 (round 8, review S5) the commit's rename needs GNU mv -T: a startup probe refuses the run (rc 2, before any call) when
+    #     mv cannot do it, instead of discovering that at the commit after every call was paid for. An mv shim fails any call that
+    #     carries -fT; the labeller is never called and nothing is written. Control: a pass-through shim runs normally.
+    mkdir -p "$T/mtshim"
+    { printf '#!/usr/bin/env bash\nREAL=%q\n' "$(command -v mv)"; cat <<'MTS'
+for a in "$@"; do [ "$a" = -fT ] && { echo "mv: invalid option -- T" >&2; exit 1; }; done
+exec "$REAL" "$@"
+MTS
+    } > "$T/mtshim/mv"; chmod +x "$T/mtshim/mv"
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    RC=0; env PATH="$T/mtshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 2 "$RC" "MT1 an mv without -T: refused (rc 2)"
+    assert_eq 0 "$(calls ok)" "MT1 refused before any labelling call"
+    assert_contains "$T/e" "mv -T" "MT1 the refusal names mv -T"
+    if [ ! -e "$THR" ] && [ ! -e "$ST" ]; then ok "MT1 nothing was written"; else fail "MT1 thresholds or status exist after the refusal"; fi
+    # MT1b an mv that ACCEPTS -T but ignores it (moves the file INTO a directory, rc 0, like a plain mv -f) is refused too: the
+    #      probe renames a file onto a directory and requires the rename to FAIL and leave the source alone.
+    { printf '#!/usr/bin/env bash\nREAL=%q\n' "$(command -v mv)"; cat <<'MTS2'
+args=(); for a in "$@"; do [ "$a" = -fT ] || args+=("$a"); done
+exec "$REAL" -f "${args[@]}"
+MTS2
+    } > "$T/mtshim/mv"; chmod +x "$T/mtshim/mv"; : > "$T/calls.ok"
+    RC=0; env PATH="$T/mtshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 2 "$RC" "MT1b an mv that ignores -T (moves into a directory): refused (rc 2)"
+    assert_eq 0 "$(calls ok)" "MT1b refused before any labelling call"
+    # MT1c an mv that "succeeds" onto a directory without doing anything (rc 0): the probe's own failure check catches it.
+    # MT1d an mv that fails onto a directory but eats the source file: the probe's "source is left alone" check catches it.
+    for mt in c d; do
+      { printf '#!/usr/bin/env bash\nREAL=%q\nMODE=%q\n' "$(command -v mv)" "$mt"; cat <<'MTS3'
+last="${!#}"
+case "$last" in
+  */mvt.d) if [ "$MODE" = c ]; then exit 0; else rm -f -- "${@: -2:1}"; exit 1; fi ;;
+esac
+exec "$REAL" "$@"
+MTS3
+      } > "$T/mtshim/mv"; chmod +x "$T/mtshim/mv"; : > "$T/calls.ok"
+      RC=0; env PATH="$T/mtshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+      assert_rc 2 "$RC" "MT1$mt a probe-defeating mv ($mt): refused (rc 2)"
+      assert_eq 0 "$(calls ok)" "MT1$mt refused before any labelling call"
+    done
+    cal "$D" --sample 3
+    assert_rc 0 "$RC" "MT1 control: with a working mv the run completes"
+  fi
+  if begin N9; then
+    # N9 (round 8, class sweep; pins a behaviour measured in review: `jq -Rr` over the samples file reports an error for a row whose ts
+    #    has a type it cannot floor and CONTINUES with the next rows, and the calibrator's `|| true` hides the jq status). The honest
+    #    result is that the bad row is counted in SKIPPED and every good row (before and after it) is still calibrated: a failing row
+    #    must neither abort the run nor silently shrink the sample. A jq that dies mid-stream is a residual (the lost rows would also
+    #    land in SKIPPED, with no separate message): recorded in the round 8 README.
+    local n9i
+    : > "$SMP"
+    for n9i in 1 2 3 4; do
+      jq -nc --argjson ts $((1000+n9i)) '{ts:$ts,question:"is it safe?",question_type:"gate",criteria:{yes:"y",no:"n"},state_text:"s GT:yes",answer:"yes",confidence:0.95,endpoint:"local"}' >> "$SMP"
+      if [ "$n9i" = 2 ]; then printf '%s\n' '{"ts":{"a":1},"question":"is it safe?","question_type":"gate","criteria":{"yes":"y","no":"n"},"state_text":"s GT:yes","answer":"yes","confidence":0.95,"endpoint":"local"}' >> "$SMP"; fi
+    done
+    export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    cal "$D" --sample 10
+    assert_rc 0 "$RC" "N9 a row with an unfloorable ts does not abort the run"
+    assert_eq 4 "$(jqn "$THR" '.per_type.gate.n')" "N9 the four good rows (before and after the bad one) are all calibrated"
+    assert_contains "$T/o" "rows skipped as uncalibratable: 1 of 5" "N9 the bad row is counted as skipped (1 of 5), not silently dropped"
+  fi
+  if begin N8; then
+    # N8 (round 8, class sweep) cleanup steps whose failure used to be ignored now SAY so, and change no verdict: (a) the scratch dir
+    #    the EXIT trap could not remove, (b) the staged copies it could not remove after a mid-commit rename failure (the RVC setup).
+    local n8d
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    mkdir -p "$T/n8shim" "$T/n8tmp"
+    { printf '#!/usr/bin/env bash\nT=%q\nREAL=%q\n' "$T" "$(command -v rm)"; cat <<'N8S'
+last="${!#}"
+case "$last" in
+  "$T"/n8tmp/tmp.*/*) ;;
+  "$T"/n8tmp/tmp.*) exit 1 ;;
+  */.jev-stage.*) [ -e "$T/n8.stage" ] && exit 1 ;;
+esac
+exec "$REAL" "$@"
+N8S
+    } > "$T/n8shim/rm"; chmod +x "$T/n8shim/rm"
+    RC=0; env TMPDIR="$T/n8tmp" PATH="$T/n8shim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "N8a a scratch dir that cannot be removed changes no verdict (rc 0)"
+    assert_contains "$T/e" "could not remove the scratch dir" "N8a and the run says so"
+    assert_eq 3 "$(jqn "$THR" '.per_type.gate.n')" "N8a the run itself completed (3 labelled)"
+    for n8d in "$T"/n8tmp/tmp.*; do [ -d "$n8d" ] && rm -rf -- "${n8d:?}"; done
+    # (b) the staged copies: a rename failing at the evidence copy leaves the status copy staged; the rm that should remove it fails
+    cal "$D" --sample 3; assert_rc 0 "$RC" "N8b setup: a good run"
+    : > "$T/n8.stage"
+    mkdir -p "$T/mvshim"
+    printf '#!/usr/bin/env bash\nlast="${!#}"\ncase "$last" in */ev/jev-thresholds.json) exit 1 ;; esac\nexec %q "$@"\n' "$(command -v mv)" > "$T/mvshim/mv"; chmod +x "$T/mvshim/mv"
+    RC=0; env JEV_NOW_EPOCH=1700000556 PATH="$T/n8shim:$T/mvshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 3 "$RC" "N8b a mid-commit rename failure still exits 3"
+    assert_contains "$T/e" "could not remove the staged copy" "N8b and a staged copy that could not be removed is said"
+    rm -f -- "$T/n8.stage" "${JEV_EVIDENCE_DIR:?}"/.jev-stage.* "${JEV_CONFIG_DIR:?}"/.jev-stage.* "${JEV_STATE_DIR:?}"/.jev-stage.*
+  fi
+  if begin N3; then
+    # N3 (round 8, review N3) a signal that arrives during a commit whose rename then FAILS: the COMMIT INCOMPLETE line is printed,
+    #    names the signal, and the run exits 3; it must not claim the commit was completed (it was not). An mv shim sends TERM to the
+    #    calibrator from inside the first rename and fails it. The window the fix closes (a signal between the restored handler and
+    #    the line) cannot be hit deterministically; this pins the observable result of the path.
+    rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1
+    mkdir -p "$T/n3shim"; rm -f -- "$T/n3.sent"
+    { printf '#!/usr/bin/env bash\nT=%q\n' "$T"; cat <<'N3S'
+last="${!#}"
+case "$last" in
+  */home/.config/jev/jev-thresholds.json)
+    if [ "${PPID:-0}" -gt 1 ] && tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null | grep -q 'jev-calibrate\.sh'; then
+      kill -TERM "$PPID"; echo sent >> "$T/n3.sent"; exit 1
+    fi ;;
+esac
+exec "$REAL" "$@"
+N3S
+    } | sed "s|^T=|REAL=$(command -v mv)\nT=|" > "$T/n3shim/mv"; chmod +x "$T/n3shim/mv"
+    RC=0; env PATH="$T/n3shim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_eq 1 "$(grep -c . "$T/n3.sent" 2>/dev/null || true)" "N3 control: the TERM was sent once, from inside the failing rename"
+    assert_rc 3 "$RC" "N3 a TERM during a commit whose rename fails: exit 3"
+    assert_contains "$T/e" "COMMIT INCOMPLETE" "N3 the COMMIT INCOMPLETE line is printed"
+    assert_contains "$T/e" "a signal also arrived during the commit" "N3 and it names the signal"
+    assert_not_contains "$T/e" "the commit was completed first" "N3 and makes no claim that the commit was completed"
+  fi
+  if begin N6; then
+    # N6 (round 8, review N6) STRUCTURAL pin, not a behavioural test (no hook can place a signal inside the one statement it guards):
+    #    the EXIT trap function ignores INT and TERM as its FIRST action, directly after capturing $?, before any other statement.
+    #    The two lines below are what the pin reads; it is grep-class evidence and is recorded as such in the evidence README.
+    local n6body
+    n6body="$(awk '/^_jev_on_exit\(\) \{/{f=1;next} f&&/^\}/{exit} f{print}' "$D/jev-calibrate.sh" | sed -n '1,2p' | sed -E 's/[[:space:]]+#.*$//')"
+    assert_eq $'  local rc=$?\n  trap \'\' INT TERM' "$n6body" "N6 _jev_on_exit starts with 'local rc=\$?' then ignores INT/TERM (structural pin)"
   fi
   if begin MV1; then
     # MV1 (F-H) the destination of every commit rename is a FILE. A directory in its place is refused while staging (nothing is
@@ -1762,7 +1931,24 @@ PY
   # S1 (empty pid file) and its atomic write
   r1mutant rv7-reap-empty-pgfile-deleted $C $'  [ -n "$pg" ] || return 0\n' $'  [ -n "$pg" ] || { rm -f -- "$pgf"; return 0; }\n' calibrator 'R2'
   r1mutant rv7-reap-pg-six-digits  $C '  [[ "$pg" =~ ^[1-9][0-9]{0,6}$ ]] && [ "$pg" -gt 1 ]' '  [[ "$pg" =~ ^[1-9][0-9]{0,5}$ ]] && [ "$pg" -gt 1 ]' calibrator 'R2'
-  mutant rv7-pgfile-nonatomic      $C 'printf "%s" "$$" > "$1.tmp" && mv -f -- "$1.tmp" "$1"; exec' 'printf "%s" "$$" > "$1"; exec' calibrator 'RP2'
+  mutant rv7-pgfile-nonatomic      $C '{ printf "%s" "$$" > "$1.tmp" && mv -f -- "$1.tmp" "$1"; } || exit 126; exec' 'printf "%s" "$$" > "$1"; exec' calibrator 'RP2'
+  # ---- round 8: the reviewer mutant rv1 (adopted verbatim) and the class-sweep mutants
+  mutant rv8-rv1-committed-flag-starts-1 $C 'EXIT_WAIT_TICKS=100; _JEV_COMMITTED=0' 'EXIT_WAIT_TICKS=100; _JEV_COMMITTED=1' calibrator 'X1 FG2'   # reviewer rv1
+  mutant rv8-leader-no-fail-closed $C '"$1"; } || exit 126; exec timeout' '"$1"; }; exec timeout' calibrator 'N1'
+  mutant rv8-leader-fails-with-0   $C '"$1"; } || exit 126; exec timeout' '"$1"; } || exit 0; exec timeout' calibrator 'N1'
+  mutant rv8-leader-write-unchecked $C 'printf "%s" "$$" > "$1.tmp" && mv -f -- "$1.tmp" "$1"; } || exit 126' 'printf "%s" "$$" > "$1.tmp"; mv -f -- "$1.tmp" "$1"; } || exit 126' calibrator 'N1'
+  mutant rv8-exit-trap-sig-late    $C $'  local rc=$?\n  trap \'\' INT TERM   # first' $'  local rc=$?\n  : # first' calibrator 'N6'
+  mutant rv8-exit-trap-order       $C $'  local rc=$?\n  trap' $'  local rc=$? f k=0\n  trap' calibrator 'N6'
+  mutant rv8-mv-probe-gone         $C '  || { echo "jev-calibrate: this host'"'"'s mv cannot rename with -T' '  || true; { echo "jev-calibrate: this host'"'"'s mv cannot rename with -T' calibrator 'MT1'
+  mutant rv8-mv-probe-dir-unchecked $C '&& ! mv -fT -- "$TMPD/mvt.c" "$TMPD/mvt.d" 2>/dev/null &&' '&& { mv -fT -- "$TMPD/mvt.c" "$TMPD/mvt.d" 2>/dev/null || true; } &&' calibrator 'MT1'
+  mutant rv8-mv-probe-source-unchecked $C '&& [ -e "$TMPD/mvt.c" ] &&' '&&' calibrator 'MT1'
+  mutant rv8-scratch-rm-silent     $C ' || echo "jev-calibrate: warning: could not remove the scratch dir $TMPD" >&2' '' calibrator 'N8'
+  mutant rv8-staged-rm-silent      $C ' || echo "jev-calibrate: warning: could not remove the staged copy $f" >&2' '' calibrator 'N8'
+  mutant rv8-incomplete-drops-signal-note $C '${_jev_sig:+ (a signal also arrived during the commit)}' '' calibrator 'N3'
+  # NOT adopted (recorded residual, equivalent for every observable the harness can reach): restoring the INT/TERM handler (and setting
+  # _JEV_COMMITTED=1) before the COMMIT INCOMPLETE line, and reviewer mutant rv2 (_JEV_COMMITTED=1 at the top of commit_staged). Each
+  # differs only for a signal that lands inside a window of two builtin statements (between the restore and the exit 3, or before the
+  # deferring trap is installed); no hook can place a signal there deterministically (docs/jev/evidence/r8_2026-12-16/README.md).
   mutant reader-seam-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_TEST_CAP_READER:-}" ]; then' 'if [ -n "${JEV_TEST_CAP_READER:-}" ]; then' calibrator 'PF1p'
 fi
 finish

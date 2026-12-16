@@ -166,7 +166,7 @@ set -euo pipefail
 # Round 6 (F-G): a worker forked just before the run was stopped must never create its call after the scratch dir is gone (it used
 # to recreate it with mkdir -p and start a labeller nobody reaps). The trap therefore marks the dir stopped FIRST (a worker checks
 # the mark, and that its call dir's parent still exists, before it creates anything), then reaps and waits for the workers, reaping
-# again on every tick (a call started in the race window is reaped on the first tick after its leader's group file holds its id; round 7: the leader writes it atomically and reap_group leaves an empty file for the next tick, so an id is never lost to a read that raced the write), for at most
+# again on every tick (a call started in the race window is reaped on the first tick after its leader's group file holds its id; round 7: the leader writes it atomically and reap_group leaves an empty file for the next tick, so a read that races the write sees an empty file and leaves it for the next tick; round 8: when the leader cannot write or rename the id it exits 126 BEFORE it execs the labeller, so there is then no call and no id to lose), for at most
 # EXIT_WAIT_TICKS x 0.05 s (5 s); a worker still running then is killed by its own pid (one process, never a group). Only then is
 # the scratch dir removed. INT/TERM are ignored while this cleanup runs, so a second signal cannot cut it short.
 _JEV_XIT=0; _JEV_STAGED=(); TMPD=""; MY_PGID=""; EXIT_WAIT_TICKS=100; _JEV_COMMITTED=0
@@ -179,9 +179,10 @@ _jev_sigexit() {
   xit "$1"
 }
 _jev_on_exit() {
-  local rc=$? f k=0
+  local rc=$?
+  trap '' INT TERM   # first, so no signal can cut the cleanup short (round 8, N6; pinned structurally by case N6)
+  local f k=0
   set +e
-  trap '' INT TERM
   if [ -n "$TMPD" ]; then
     : > "$TMPD/stop" 2>/dev/null
     while :; do
@@ -192,9 +193,9 @@ _jev_on_exit() {
       fi
       sleep 0.05; k=$((k + 1))
     done
-    rm -rf -- "${TMPD:?}"
+    rm -rf -- "${TMPD:?}" || echo "jev-calibrate: warning: could not remove the scratch dir $TMPD" >&2
   fi
-  for f in ${_JEV_STAGED[@]+"${_JEV_STAGED[@]}"}; do rm -f -- "$f"; done
+  for f in ${_JEV_STAGED[@]+"${_JEV_STAGED[@]}"}; do rm -f -- "$f" || echo "jev-calibrate: warning: could not remove the staged copy $f" >&2; done
   if [ "$rc" -ne 0 ] && [ "$_JEV_XIT" != 1 ]; then
     # lib_decide.sh refuses a relative JEV_HOME with its own exit 2 while it is being sourced: a usage error, kept as 2
     if [ "$_JEV_XIT" = lib ] && [ "$rc" -eq 2 ]; then exit 2; fi
@@ -322,6 +323,13 @@ if ! flock -n 9; then
 fi
 TMPD="$(mktemp -d)" || { echo "jev-calibrate: cannot create a scratch dir (mktemp -d); nothing was labelled or written (exit 3)" >&2; xit 3; }
 mkdir -p "$TMPD/cwd" "$TMPD/res" "$TMPD/call"
+# Round 8 (review S5): the commit renames with `mv -fT` (GNU coreutils; a directory in the destination must make it FAIL, never move
+# the file INTO it). A host whose mv cannot do that would only show it at the commit, after every labelling call was paid for, so it
+# is probed here, before any call: a plain rename must work and a rename onto a directory must fail and leave the source alone.
+{ : > "$TMPD/mvt.a" && mv -fT -- "$TMPD/mvt.a" "$TMPD/mvt.b" 2>/dev/null && [ -e "$TMPD/mvt.b" ] && [ ! -e "$TMPD/mvt.a" ] \
+  && mkdir -- "$TMPD/mvt.d" && : > "$TMPD/mvt.c" && ! mv -fT -- "$TMPD/mvt.c" "$TMPD/mvt.d" 2>/dev/null && [ -e "$TMPD/mvt.c" ] && [ -z "$(ls -A -- "$TMPD/mvt.d")" ]; } \
+  || { echo "jev-calibrate: this host's mv cannot rename with -T (GNU coreutils; the commit needs mv -T so a directory in the way fails instead of swallowing the file); refusing before any call (rc 2)" >&2; xit 2; }
+rm -rf -- "${TMPD:?}"/mvt.[abcd]
 
 DECISIONS="$JEV_STATE_DIR/decisions.jsonl"
 SAMPLES="$JEV_STATE_DIR/calibration-samples.jsonl"
@@ -384,7 +392,10 @@ commit_staged() {
   trap '_jev_sig=${_jev_sig:-130}' INT; trap '_jev_sig=${_jev_sig:-143}' TERM
   for i in ${_STAGE_TMP[@]+"${!_STAGE_TMP[@]}"}; do
     if ! ( trap '' INT TERM; exec mv -fT -- "${_STAGE_TMP[$i]}" "${_STAGE_DEST[$i]}" ) 2>/dev/null; then
-      trap '_jev_sigexit 130' INT; trap '_jev_sigexit 143' TERM
+      # Round 8 (N3): the deferring traps stay in force on this path. Restoring _jev_sigexit before the line was printed let a
+      # signal exit 130/143 with no line although files had been replaced; every caller exits 3 right after this return, so a signal
+      # in between is only recorded and the COMMIT INCOMPLETE line always comes out. (A restored handler would also have said the
+      # commit was completed, which is false here: _JEV_COMMITTED is still 0.)
       echo "jev-calibrate: COMMIT INCOMPLETE: could not rename into ${_STAGE_DEST[$i]}; already replaced:${done_list:- nothing}; the files now disagree - re-run once the directory is writable${_jev_sig:+ (a signal also arrived during the commit)} (exit 3)" >&2
       return 1
     fi
@@ -647,7 +658,9 @@ if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_TEST_CAP_READER:-}" ]; then CAP_READER
 # cap_reader_probe — once per run, before the first call: the reader must keep EXACTLY the cap from a reply sent as many small
 # writes, each one read before the next is sent (the case GNU dd count_bytes gets wrong), then a write that crosses the cap, and
 # it must stop by itself at the cap. Any other behaviour refuses the run (rc 2) before a labeller is called. Fork-free waits
-# (read -t on a private FIFO), bounded: 5 s for the reader to start, 2 s per later step.
+# (read -t on a private FIFO), bounded: 5 s for the reader to start, 2 s per later step. A signal that arrives during the probe takes
+# the normal INT/TERM path (exit 130/143; bash runs the trap between the short reads, at most one read slice later), and the EXIT trap
+# removes the scratch dir the probe lives in; _pr_cleanup also runs on the probe's own refusal path.
 cap_reader_probe() {
   local d="$TMPD/probe" rp="" w="" r="" z="" got="" ch="" k why=""
   _pr_cleanup() {
@@ -656,11 +669,12 @@ cap_reader_probe() {
     [ -z "$rp" ] || { wait "$rp"; } 2>/dev/null || true
     rm -rf -- "${TMPD:?}/probe"
   }
+  _pr_alive() { [[ "$rp" =~ ^[1-9][0-9]*$ ]] && [ "$rp" -gt 1 ] && kill -0 "$rp" 2>/dev/null; }   # round 8 (N7): never a test kill on pid 0/1/empty
   _pr_byte() { # _pr_byte <seconds> — one byte of the reader's output, or fails at the deadline (or when the reader ended)
     local lim=$(( ${EPOCHREALTIME//[!0-9]/} + $1 * 1000000 ))
     while [ "${EPOCHREALTIME//[!0-9]/}" -lt "$lim" ]; do
       if read -r -N 1 -u "$r" ch 2>/dev/null; then got="$got$ch"; return 0; fi
-      if ! kill -0 "$rp" 2>/dev/null; then   # the reader ended: one last look at what it wrote, then no waiting for more
+      if ! _pr_alive; then   # the reader ended: one last look at what it wrote, then no waiting for more
         if read -r -N 1 -u "$r" ch 2>/dev/null; then got="$got$ch"; return 0; fi
         return 1
       fi
@@ -683,8 +697,8 @@ cap_reader_probe() {
     _pr_byte 2 && _pr_byte 2 || why="the reader kept '${got}' of 6 bytes after a write that crosses the cap"
   fi
   if [ -z "$why" ]; then
-    for k in $(seq 1 40); do kill -0 "$rp" 2>/dev/null || break; read -r -t 0.05 -u "$z" _ 2>/dev/null || true; done
-    if kill -0 "$rp" 2>/dev/null; then why="the reader did not stop at the cap"
+    for k in $(seq 1 40); do _pr_alive || break; read -r -t 0.05 -u "$z" _ 2>/dev/null || true; done
+    if _pr_alive; then why="the reader did not stop at the cap"
     elif [ "$got" != xxxxyy ]; then why="the reader kept '${got}', not 'xxxxyy'"
     elif read -r -N 1 -t 0.05 -u "$r" ch 2>/dev/null; then why="the reader kept more than the cap"; fi
   fi
@@ -723,7 +737,7 @@ label_one() {
   # process group (setsid execs the leader in place, which writes its pid = the group id to "$cf/pg"); when it returns, reap_group
   # signals whatever is left in that group. Wall time per call <= timeout + kill grace + the reap grace after a normal answer
   # (= timeout + 2 x KILL_GRACE, the bound the budget admission uses; the reader's own deadline is the same bound).
-  ( cd "$LABEL_CWD" && exec setsid -w bash -c 'printf "%s" "$$" > "$1.tmp" && mv -f -- "$1.tmp" "$1"; exec timeout -k "$2" "$3" bash -c "$6" _ "$5" "$4"' _ \
+  ( cd "$LABEL_CWD" && exec setsid -w bash -c '{ printf "%s" "$$" > "$1.tmp" && mv -f -- "$1.tmp" "$1"; } || exit 126; exec timeout -k "$2" "$3" bash -c "$6" _ "$5" "$4"' _ \
       "$cf/pg" "$KILL_GRACE" "$to" "$LABEL_CMD" "$cf/pipe" "$CALL_INNER" <"$cf/in" >/dev/null 2>/dev/null 9>&- ) &
   sp=$!
   { wait "$sp"; } 2>/dev/null || rc=$?
