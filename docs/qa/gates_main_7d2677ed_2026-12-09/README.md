@@ -660,19 +660,41 @@ Findings F1 to F10 of review round 4. Full logs, RED runs and `SHA256SUMS` are o
 
 | Finding | Class closed | Change | Evidence |
 | --- | --- | --- | --- |
-| F7 killpg | every step of the string / f-string / list / dotted-name pipeline | 22 fixtures `kr*` (one per step plus golden-FALSE); the reviewer's KRV1/4/5/7/12 and own mutants KR2, KR5B/C/E, KR8, KR12B/D, KR14 (KR9 and the reviewer's KRV10 are equivalent, recorded) | two full runs, both `META PASS`, 321 `META OK` each |
+| F7 killpg | the string / f-string / list / dotted-name pipeline steps that have a fixture (not proven for every line; see the structural section below) | 22 fixtures `kr*` (one per step plus golden-FALSE); the reviewer's KRV1/4/5/7/12 and own mutants KR2, KR5B/C/E, KR8, KR12B/D, KR14 (KR9 and the reviewer's KRV10 are equivalent, recorded) | two full runs, both `META PASS`, 321 `META OK` each |
 | F8 killpg | helper crash read as a finding | `expect_fail` needs rc 1 and no "cannot analyse" in the output | same runs |
 | F1 gate_ledger | every join/boundary combination of the wrap join | start boundary, no join into a `CM-` start, indent dropped, chains; tests J1-J8, B10 | 43/43 twice; mutants GLM1-GLM9: 8 killed, GLM3 equivalent (argued in the test) |
 | F2 | one boundary definition | `scripts/lib/gate_name_boundary.sh`, used by the lib, the gate-site grep, TOKEN/EXPAND and the awk join; drift pin D1 | `test_owed_accounted_lib.sh` 37/37 twice; the real-corpus ledger is byte-identical old vs new (735 rows) |
 | F3 item_history | padded, multi-line and long intermediate values of a double correction | old= decoded to bytes; later steps accept a snippet that is a prefix of the trimmed value | H65-H69, mutants OM1-OM5 |
 | F4 | Go-vs-Python quoting | the gate no longer re-quotes; it decodes Go `%q` to bytes (UQ1-UQ3), so the Unicode tables do not matter; fixtures use strings printed by Go 1.26.8 (U+31EF is escaped by Go, printed by Python 3.14.4) | H63, H64 |
 | F5 | path-tail end of `is_carrier` | `.sh.bash` / `.sh.sh` shapes in G12 of both tests; mutant CRM4 killed | `crm_and_suites.log` |
-| F6 retrieval_bench | no-`os.waitid` branch | test with `os.waitid` deleted; RBM2-4 killed | `rbm_mutants.log` |
+| F6 retrieval_bench | no-`os.waitid` branch | test with `os.waitid` deleted; RBM2 and RBM3 killed, RBM4 SURVIVED (correction: the earlier "RBM2-4 killed" was wrong) | `rbm_mutants.log` |
 | F9 | remote names with a slash | the ref list is filtered in the shell; H41s, H41x, BM1, BM1S | item_history 162/162 twice |
 | F10 | unguarded `rm -rf` in a trap | `${scratch:?}` | protected-regression suite twice |
 
-Honest limits: the second-and-later step of a double correction accepts a prefix of the trimmed value, because the
-trimmed audit row cannot give back the untrimmed one (weaker than exact; the first step stays exact). A mutant that
-removes only the backslash escape of list-item quoting in the killpg helper has no discriminating fixture (R-KR5F).
-The pr_delivery and release_gate suites were not run (load rule; not touched). My own mistakes: see
-`DISCLOSURES.txt` in the evidence directory.
+(The limits recorded here for round 5 are superseded by the structural section below.)
+
+## Structural replacement after review round 5 (NO-GO), new round budget (§11.4.276(E))
+
+| Finding | Change | Proof |
+| --- | --- | --- |
+| R5-01 append-only: later-step `old=` accepted unwritable rows | `old_possible()` is the engine rule of `correct_evidence.go` / `sync.go` (`firstLine` 120-byte cut, then 80-byte cut) over Go whitespace; the audit `evidence_path` must be trimmed | fixtures FAC, FA1-FA13, FU1g-FU6; Go oracle section; mutants OM1-OM7, UOP* |
+| (found while proving R5-01) a multibyte whitespace rune cut in the middle was refused | filler for the partial rune | Go oracle RED, then GREEN; fixtures FU5/FU6; mutant UOP9 |
+| R5-02 Python `strip` differs from Go `TrimSpace` | `go_trim()` with the Go set read from go1.26.8 | FU1g-FU4, UOS1-UOS11 |
+| R5-03 `%q` escape mutants survived | one fixture per escape and per decoder branch | EA..EN3, UOE1-UOE14 |
+| R5-04 killpg pipeline mutants survived | `killpg_round7_cases.py`, 46 cases | MK1, MK2, MK6 and the former R-KR5F (now KR5F) killed |
+| R5-05 `expect_fail` accepted a non-finding exit 1 | a finding line is required; "cannot read" / "cannot analyse" refused; helper self-check | old helper RED on an unreadable file |
+| R5-07 `test_fastcycle_real_db.sh` RED | mutation anchor re-anchored (the lint batch removed the comment it matched) | `RESULT: PASS` |
+| R5-08 three `CM-` tokenizers without the shared boundary | all three use it; wrap join never enters a following `CM-` name | `test_gate_token_boundary.sh`, RED on the old files |
+| R5-09 stale comment | corrected | - |
+| R5-10 `for-each-ref` status ignored | BLIND (exit 2) | fixture H70, mutant R510 |
+
+Honest limits:
+- The killpg string pipeline was not swept line by line with generated mutants; a survivor outside the named mutants may exist.
+- Recorded equivalents in the Go oracle section: UOC1, UOC2, UOC9 (the 80-byte cut erases a change at byte 119 or later), UOP2, UOP3.
+- `old_possible` searches a finite set of whitespace fillers. It agrees with the Go oracle on the generated corpus (54880 records); this is not a proof for every input.
+- RBM4 (review round 5, `retrieval_bench`): its definition is not preserved, so it could not be re-run or killed. Seven one-place mutants of the no-`waitid` branch written now are all killed (`rbm_mutants_s1.log`).
+- H70 uses a `git` shim for the listing failure (gate-logic test only, §11.4.289(C)(2)).
+- `scripts/run_full_suite.sh --verify-manifest` reports pre-existing mismatches; the new test has a row, the others are not addressed here.
+
+Evidence: `/mnt/DATA7TB/claude-tmp/reviews/gates_main_s1/` (`SHA256SUMS`, `DISCLOSURES.txt`; suite counts in `final_counts.txt`).
+
