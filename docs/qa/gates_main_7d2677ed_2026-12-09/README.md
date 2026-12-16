@@ -691,6 +691,8 @@ Findings F1 to F10 of review round 4. Full logs, RED runs and `SHA256SUMS` are o
 Honest limits:
 - The killpg string pipeline was not swept line by line with generated mutants; a survivor outside the named mutants may exist.
 - Recorded equivalents in the Go oracle section: UOC1, UOC2, UOC9 (the 80-byte cut erases a change at byte 119 or later), UOP2, UOP3.
+- The first final double run (head c5f1154f) ended pass=253 fail=2 in the item-history mutation suite: OM2 and OM6 were not killed by FA10, because the two untrimmed-audit-value checks mask each other there. Fixed in 5ccc7ff9: fixture FA14 kills OM6; OM2 is recorded equivalent at gate level and the same edit is killed as unit mutant UOP1.
+- Three suites are not green, on this vehicle and on its base 5d3bd942 alike: `test_fc_supervisor_v4r5_findings.sh` (F3, pass=112 fail=1), `cm_gate_env_reads_allowlisted_mutation_test.sh` (META FAIL: 7 cases; the env gate itself reports stale=3), and `test_select_sample_r5_regression.sh` is a SKIP (rc 77, no consumer layout). None is fixed here: owed work.
 - `old_possible` searches a finite set of whitespace fillers. It agrees with the Go oracle on the generated corpus (54880 records); this is not a proof for every input.
 - RBM4 (review round 5, `retrieval_bench`): its definition is not preserved, so it could not be re-run or killed. Seven one-place mutants of the no-`waitid` branch written now are all killed (`rbm_mutants_s1.log`).
 - H70 uses a `git` shim for the listing failure (gate-logic test only, §11.4.289(C)(2)).
