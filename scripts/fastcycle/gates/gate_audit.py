@@ -613,7 +613,9 @@ def classify_gate(res):
 
 # --- corpus (monolithic multi-gate file) mode ---
 
-CORPUS_TOKEN_RE = re.compile(r"CM-[A-Z0-9][A-Z0-9-]*")
+# R5-08: the left boundary is the one scripts/lib/gate_name_boundary.sh uses for extraction -- a name may not
+# touch [A-Za-z0-9_-] on its left (so `XCM-FOO`, `xCM-FOO`, `_CM-FOO`, `PRE-CM-FOO` are not CM-FOO).
+CORPUS_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])CM-[A-Z0-9][A-Z0-9-]*")
 CORPUS_HEADER_RE = re.compile(r'^\s*echo\s+-n\s+"\s*CM-')
 CORPUS_BOUNDARY_RE = re.compile(r"^#\s*---\s*end|^_fc_section_boundary\b|^#\s*={10,}")
 CORPUS_CALL_SITE_RE = re.compile(
@@ -645,7 +647,9 @@ def extract_corpus_token_counts(raw_text):
     line, then a continuing uppercase/digit character, is rejoined -- the
     wrapped comment word is not a second, shorter gate id
     (§11.4.201(7)(a) carrier-vs-thing)."""
-    joined = re.sub(r"-\n#?[ \t]*(?=[A-Z0-9])", "-", raw_text)
+    # R5-08: never join into the START of a following gate name (a continuation that begins with CM- is a new
+    # token, not the wrapped tail of this one).
+    joined = re.sub(r"-\n#?[ \t]*(?=[A-Z0-9])(?!CM-)", "-", raw_text)
     counts = collections.Counter(
         _corpus_norm_token(t) for t in CORPUS_TOKEN_RE.findall(joined)
     )

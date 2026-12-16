@@ -605,10 +605,9 @@ EOF2
         # `-PROPAGATION` suffix. Without boundary anchoring that spurious
         # bare token would then substring-match INSIDE the real gate site's
         # `GATE="CM-COVENANT-114-<NNN>-PROPAGATION"` assignment line and be
-        # misclassified IMPLEMENTED. The boundary class `[^A-Z0-9-]` on both
-        # sides (or start/end of line) requires the matched token NOT be
-        # immediately followed/preceded by more
-        # `[A-Z0-9-]` characters, so the spurious bare `CM-COVENANT-114-<NNN>`
+        # misclassified IMPLEMENTED. The boundary comes from scripts/lib/gate_name_boundary.sh
+        # (gate_name_ere): a name must not touch [A-Za-z0-9_-] on either side (a printf escape
+        # such as \t before it is also a boundary), so the spurious bare `CM-COVENANT-114-<NNN>`
         # can never match inside its own strictly-longer, correctly-suffixed
         # `CM-COVENANT-114-<NNN>-PROPAGATION` sibling.
         hits="$(grep -rlE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null | grep -v '_mutation_test\.sh$')"
