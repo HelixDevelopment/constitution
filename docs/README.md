@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 3
-**Last modified:** 2026-12-09T14:29:03Z
+**Revision:** 4
+**Last modified:** 2026-12-17T00:00:00Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -80,6 +80,7 @@ that live in their own subdirectory are listed here too.
 
 | Record | What it holds |
 | --- | --- |
+| [v74 Production Release Implementation Plan](superpowers/plans/2026-12-07-v74-production-release.md) | The task-by-task implementation plan for shipping v74 as a production release with the four CLI agents proven live. |
 | [Release entry template — helixconstitution v73.4](release/helixconstitution-v73.4_entry.template.md) | Template of the CHANGELOG entry for the PROVISIONAL pre-release helixconstitution-v73.4 — not a CHANGELOG entry yet. |
 | [Multiforge P4 patch proposal](release/multiforge_p4_patch_proposal.md) | P4 proposal: wire `scripts/forge/forge.sh` into `scripts/release/tag_and_release.sh`. |
 | [CON-312 verification](qa/con-312/VERIFICATION.md) | Installer SIGPIPE behaviour under `set -o pipefail`: RED on the pre-fix artifact, GREEN at HEAD, host-only. |

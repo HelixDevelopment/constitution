@@ -33,7 +33,8 @@ Markdown inside an HTML block (`<div>`, `<details>`, `<pre>`, comments that
 start a line, ...), HTML comments, code spans, images (`![x](y.md)`),
 escaped brackets (`\\[x](y.md)`), a link inside another link's text (the
 inner one wins), footnote definitions (`[^1]: x.md`), unused reference
-definitions, autolinks (they always carry a scheme), YAML front matter.
+definitions, autolinks (they always carry a scheme), YAML front matter (a
+leading `---` block that is a YAML mapping).
 Target normalisation (resolve): fragment and query dropped, percent-decoded,
 an external scheme or pure in-page anchor skipped, a leading `/` means
 repository-root relative.
@@ -55,6 +56,11 @@ differential test so a change is noticed):
       marker (their inline links count, as in pandoc); lazy continuation of
       a footnote body is not modelled.
   L7  entity references are decoded in destinations, not in labels.
+  L8  front matter is recognised by a structural YAML mapping check, not a
+      YAML parser: it judges only column-0 lines and the start of an inline
+      value, so invalid YAML inside an indented or continued value is still
+      dropped, and a top-level flow mapping `{...}` or a column-0 continuation
+      of a quoted value is read as Markdown.
 
 API:
   targets(text) -> list[str]            link destinations (escapes and entities
@@ -111,6 +117,57 @@ _RAW_HTML = re.compile(
     r"|" + _CLOSE_TAG + r"|" + _OPEN_TAG)
 _AUTOLINK = re.compile(r"<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*>")
 _TAG_ATTR = re.compile(r"\s+([A-Za-z_:][A-Za-z0-9_.:-]*)(?:\s*=\s*([^\s\"'=<>`]+|'[^']*'|\"[^\"]*\"))?")
+# ---- YAML front matter: a top-level `key: value` line
+_FM_KEY = re.compile(
+    r"""^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'"""
+    r"""|(?:[^\s"'\[\]{}#&*!|>%@`,?:-]|[?:-](?=\S)).*?)[ \t]*:(?:[ \t]+(.*))?$""")
+
+
+def _fm_value_ok(v):
+    """False only for an inline value that a YAML parser refuses."""
+    if not v or v[0] in "#|>&!":
+        return True
+    if v[0] in "@`%*":
+        return False
+    if v[0] in "\"'[{":
+        close = {"[": "]", "{": "}"}.get(v[0], v[0])
+        depth, i = 0, 0
+        while i < len(v):
+            c = v[i]
+            if v[0] != "'" and c == "\\":
+                i += 2; continue
+            if c == close and (i > 0 or close != v[0]):
+                depth -= 1
+                if depth <= 0:
+                    tail = v[i + 1:].strip()
+                    return not tail or tail.startswith("#")
+            elif c == v[0] and v[0] in "[{":
+                depth += 1
+            elif i == 0:
+                depth = 1
+            i += 1
+        return True  # continued on a later line
+    plain = re.split(r"[ \t]#", v, maxsplit=1)[0].rstrip()
+    return ": " not in plain and not plain.endswith(":")
+
+
+def _is_yaml_mapping(body):
+    """True if the lines between the `---` fences read as a YAML mapping (or
+    hold nothing). A structural check, not a YAML parser (limit L8)."""
+    seen_key = False
+    for line in body:
+        s = line.rstrip()
+        if not s or s.lstrip().startswith("#"):
+            continue
+        m = _FM_KEY.match(s)
+        if m:
+            if not _fm_value_ok((m.group(1) or "").strip()):
+                return False
+            seen_key = True
+        elif not (seen_key and (s[0] == " " or s == "-" or s.startswith("- ")
+                                or s in ("]", "}"))):
+            return False
+    return True
 
 
 def _decode(s):
@@ -191,13 +248,15 @@ class _Doc:
         L = self.lines
         start = 0
         # YAML front matter (pandoc / GitHub): '---' on line 1, a non-blank line
-        # after it, closed by '---' or '...'
+        # after it, closed by '---' or '...', and a YAML mapping in between;
+        # anything else is ordinary Markdown
         if L and L[0].rstrip() == "---" and len(L) > 1 and L[1].strip():
             for k in range(1, len(L)):
                 if L[k].rstrip() in ("---", "..."):
-                    for j in range(0, k + 1):
-                        self._carrier("frontmatter", j)
-                    start = k + 1
+                    if _is_yaml_mapping(L[1:k]):  # MUT:fm-yaml
+                        for j in range(0, k + 1):
+                            self._carrier("frontmatter", j)
+                        start = k + 1
                     break
         stack = []          # containers: ("bq", None) or ("li", content_indent)
         leaf = None         # dict: kind = para|fence|icode|html, depth
@@ -564,11 +623,10 @@ def _inline(text, base, defs, links, spans):
                 i = m.end(); continue
             i += 1; continue
         if c == "!" and i + 1 < n and s[i + 1] == "[":
-            brackets.append({"pos": i, "img": True, "active": True, "start": i + 2, "after": False})
+            brackets.append({"pos": i, "img": True, "active": True, "start": i + 2})
             i += 2; continue
         if c == "[":
-            brackets.append({"pos": i, "img": False, "active": True, "start": i + 1,
-                             "after": i > 0 and s[i - 1] == "]"})
+            brackets.append({"pos": i, "img": False, "active": True, "start": i + 1})
             i += 1; continue
         if c == "]" and brackets:
             op = brackets[-1]
@@ -598,11 +656,10 @@ def _inline(text, base, defs, links, spans):
                     if lab and lab[0].strip():
                         label, after = lab
                     elif lab:
-                        if not op["after"]:
-                            label, after = s[op["start"]:i], lab[1]
-                    elif not op["after"]:
+                        label, after = s[op["start"]:i], lab[1]
+                    else:
                         label = s[op["start"]:i]
-                elif not op["after"]:
+                else:
                     label = s[op["start"]:i]  # MUT:shortcut
                 if label is not None and len(label) <= 999 \
                         and not re.search(r"(?<!\\)[\[\]]", label) and _label(label) in defs:

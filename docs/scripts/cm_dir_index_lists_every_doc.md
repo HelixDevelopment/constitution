@@ -53,7 +53,7 @@ line and named orphans; among them a link cycle under a 20 s timeout, nested fen
 sub-index, `--quiet` with BLIND, a fence inside an HTML comment, an info-string line that does not close a
 fence, a sibling directory with the same prefix, a linked dangling symlink). Case D1 runs the static half
 of the reader's differential case set ([test_md_links_differential.py](test_md_links_differential.md),
-81 cases with the target sets of pandoc `-f gfm` and markdown-it) against the reader under test. Then come
+95 cases with the target sets of pandoc `-f gfm` and markdown-it) against the reader under test. Then come
 37 own code mutants of the gate and the link reader (most with the reader's self-test switched off), the 18
 mutants RM1..RM18 of the round-2 independent review and the 12 mutants V1..V12 of the round-3 review. Each
 mutant must make a named case fail. Reviewer mutants on the gate apply verbatim; those that targeted the

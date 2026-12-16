@@ -39,7 +39,8 @@ Not links (carriers): fenced code (closed only by a bare fence of the same chara
 opening length; a backtick fence's info string may not hold a backtick), indented code, Markdown inside
 an HTML block, HTML comments, code spans, images, escaped brackets, a link inside another link's text
 (the inner one wins), footnote definitions, unused definitions, autolinks (they always carry a scheme) and
-YAML front matter.
+YAML front matter (a leading `---` block that reads as a YAML mapping; any other `---` block is ordinary
+Markdown).
 
 Fragments and queries are dropped, the target is percent-decoded, external schemes and in-page anchors are
 skipped, and a leading `/` means repository-root relative.
@@ -47,19 +48,21 @@ skipped, and a leading `/` means repository-root relative.
 ## Oracle and tests
 
 The reference is pandoc `-f gfm` (CommonMark 0.31.2 plus GFM); markdown-it-py 3.0.0 is the second
-reference. `scripts/lib/test_md_links_differential.py` ([guide](test_md_links_differential.md)) holds 81
+reference. `scripts/lib/test_md_links_differential.py` ([guide](test_md_links_differential.md)) holds 95
 cases with the target sets both renderers produced, and checks the reader against them. The 16 divergence
 classes found in review round 3 are each a case.
 
 ## Known limits
 
-Each limit is named `L1`..`L7` in the module docstring and pinned by a case where a case can show it:
+Each limit is named `L1`..`L8` in the module docstring and pinned by a case where a case can show it:
 an HTML comment left open inside an HTML block does not hide later Markdown (L1); some empty-list-item edge
 cases are not modelled (L2); GFM tables are read as paragraphs, which gives the same links (L3); the
 CommonMark 0.31.2 comment syntax is followed, as pandoc does, while markdown-it 3.0.0 and cmark-gfm follow
 the older one (L4); file names are kept byte for byte, while pandoc folds them to Unicode NFC (L5); lazy
 continuation of a footnote body is not modelled (L6); entities are decoded in destinations, not in labels
-(L7).
+(L7); front matter is recognised by a structural YAML mapping check, not a YAML parser, so invalid YAML
+inside an indented or continued value is still dropped, and a top-level flow mapping is read as Markdown
+(L8).
 
 ## Control needle
 

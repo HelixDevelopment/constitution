@@ -15,7 +15,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #     --quiet with BLIND, code spans across blank lines, unused and footnote
 #     definitions, data-href) and Z1..Z9 (the round-3 review witnesses of
 #     V1, V2, V5, V6, V8, V10, V12, W9a, W9b). Case D1 runs the static half of
-#     scripts/lib/test_md_links_differential.py (81 reader cases with the
+#     scripts/lib/test_md_links_differential.py (95 reader cases with the
 #     target sets of pandoc -f gfm and markdown-it) against the reader beside
 #     the gate under test.
 #

@@ -5,7 +5,8 @@ Oracle (§11.4.245 DERIVED): what a reference CommonMark/GFM renderer links to.
 Each case is a Markdown text and the set of `.md` / `.markdown` targets that
 pandoc 3.11 `-f gfm` (CommonMark 0.31.2 + GFM; the primary reference) and
 markdown-it-py 3.0.0 (`commonmark` + tables; the secondary reference) render
-as `<a href>`. The sets were captured from both renderers on 2026-12-09 and
+as `<a href>`. A stored pandoc set of None means pandoc refuses the document; the
+markdown-it set then decides. The sets were captured from both renderers on 2026-12-09 and
 are stored below, so the static half needs no renderer and always runs.
 
 Two halves:
@@ -310,6 +311,48 @@ CASES = [
     ('v11_angle_dest',
      '[a](a.md)\n[b](<b.md>)\n',
      ['a.md', 'b.md'], ['a.md', 'b.md']),
+    ('f3a_shortcut_after_stray_bracket',
+     'a][x]\n\n[x]: x.md\n',
+     ['x.md'], ['x.md']),
+    ('f3b_shortcut_after_escaped_bracket',
+     '\\][x]\n\n[x]: x.md\n',
+     ['x.md'], ['x.md']),
+    ('f3c_shortcut_after_bracket_pair',
+     '[y]][x]\n\n[x]: x.md\n',
+     ['x.md'], ['x.md']),
+    ('f3d_collapsed_after_stray_bracket',
+     'a][x][]\n\n[x]: x.md\n',
+     ['x.md'], ['x.md']),
+    ('f3e_shortcut_after_image_and_bracket',
+     '![i](i.png)][x]\n\n[x]: x.md\n',
+     ['x.md'], ['x.md']),
+    ('f6a_fm_scalar_is_markdown',
+     '---\nSee [a](a.md) now\n---\n',
+     ['a.md'], ['a.md']),
+    ('f6b_fm_no_space_after_colon',
+     '---\nk:[a](a.md)\n---\n',
+     ['a.md'], ['a.md']),
+    ('f6c_fm_not_yaml',
+     '---\n[a](a.md)\n---\n\nT\n',
+     None, ['a.md']),
+    ('f6d_fm_junk_after_flow',
+     '---\nk: [a](a.md)\n---\n',
+     None, ['a.md']),
+    ('f6e_fm_top_level_list',
+     '---\n- [a](a.md)\n---\n',
+     None, ['a.md']),
+    ('f6f_fm_key_then_prose',
+     '---\ntitle: t\nsee [a](a.md)\n---\n',
+     None, ['a.md']),
+    ('f6g_fm_mapping_nested',
+     '---\na:\n  - "[a](a.md)"\nb: |\n  [b](b.md)\n---\n',
+     [], ['a.md', 'b.md']),
+    ('f6h_fm_mapping_list_at_key_indent',
+     '---\ntags:\n- "[a](a.md)"\n# c\n"k k": v\n---\n',
+     [], ['a.md']),
+    ('f6i_fm_comment_only',
+     '---\n# [a](a.md)\n---\n',
+     [], ['a.md']),
 ]
 
 # pinned known limits: the reader's own set where it deliberately differs from
@@ -371,7 +414,9 @@ def main(argv):
     if len(ids) != len(set(ids)):
         print("FAIL duplicate case id"); fail = 1
     for cid, text, pandoc_set, mdit_set in CASES:
-        want = READER_LIMITS.get(cid, pandoc_set)
+        # pandoc_set None: pandoc refuses the document (bad YAML metadata), so
+        # the secondary reference decides
+        want = READER_LIMITS.get(cid, mdit_set if pandoc_set is None else pandoc_set)
         try:
             got = norm(md.targets(text))
         except Exception as e:
@@ -388,9 +433,14 @@ def main(argv):
     else:
         refs = []
         if shutil.which("pandoc"):
-            refs.append(("pandoc", 2, lambda t: norm(_hrefs(subprocess.run(
-                ["pandoc", "-f", "gfm", "-t", "html"], input=t.encode(),
-                capture_output=True, check=True).stdout.decode()))))
+            def pandoc(t):
+                r = subprocess.run(["pandoc", "-f", "gfm", "-t", "html"],
+                                   input=t.encode(), capture_output=True)
+                if r.returncode == 64 and b"YAML" in r.stderr:
+                    return None
+                r.check_returncode()
+                return norm(_hrefs(r.stdout.decode()))
+            refs.append(("pandoc", 2, pandoc))
         else:
             print("REFERENCE-SKIP pandoc not installed")
         try:
