@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # run_all_files.sh <evidence dir> — the 13 suite files (the adaptive suite as 3 shards), twice, one at a time, nice 10, a load gate,
 # a 600 s cap per file. Writes <dir>/run<N>_<name>.log and <dir>/runs.tsv (run, name, rc, seconds, summary line, code head).
+# SIGINT is reset to its default before every file (an async job of a non-interactive shell starts with SIGINT ignored, which
+# silently turns the INT cases of FF1i/FC1 into no-ops: rc 0 instead of 130; seen in the first r10 full run, see README).
 # The live suite is pointed at a NONEXISTENT alias so it SKIPs before any call (no real claude/kimi/pi/opencode is started).
 set -uo pipefail
 EV="$1"; REPO="$(git rev-parse --show-toplevel)"; HEADC="$(git -C "$REPO" rev-parse HEAD)"
@@ -10,7 +12,7 @@ for run in 1 2; do
   for f in $FILES; do
     while :; do l="$(cut -d' ' -f1 /proc/loadavg)"; awk -v l="$l" 'BEGIN{exit !(l<25)}' && break; sleep 10; done
     t0=$(date +%s); rc=0
-    JEV_LIVE_ALIAS=r10-nonexistent-alias nice -n 10 timeout 600 bash "$REPO/tests/jev/$f.sh" > "$EV/run${run}_$f.log" 2>&1 || rc=$?
+    JEV_LIVE_ALIAS=r10-nonexistent-alias nice -n 10 timeout 600 python3 -I -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' bash "$REPO/tests/jev/$f.sh" > "$EV/run${run}_$f.log" 2>&1 || rc=$?
     t1=$(date +%s)
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$run" "$f" "$rc" "$((t1-t0))" "$(grep -E '^# .*pass=[0-9]+ fail=[0-9]+' "$EV/run${run}_$f.log" | tail -1)" "$HEADC" >> "$EV/runs.tsv"
   done

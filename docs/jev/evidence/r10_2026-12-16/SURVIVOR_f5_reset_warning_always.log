@@ -1,0 +1,2 @@
+# SURVIVOR run: label=f5_reset_warning_always base=2a2d742a spec=f5_reset_warning_always.py file=test_jev_calibrate_schedule.sh cases=
+# test_jev_calibrate_schedule.sh: pass=71 fail=0 skip=0

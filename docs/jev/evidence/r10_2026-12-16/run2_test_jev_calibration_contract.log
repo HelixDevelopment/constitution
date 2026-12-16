@@ -1,0 +1,51 @@
+ok 1 - P1 the REAL producer ran (labeler seam, no live model) rc 0
+ok 2 - P1 producer wrote /home/<U>/.cache/claude-tmp/tmp.PDiXmOSRrw/home/.local/state/jev/jev-calibration-status.json
+ok 3 - P1 producer writes last_run_ts (number)
+ok 4 - P1 producer writes per_type.ca.promoted=true
+ok 5 - P1 producer writes per_type.cb.promoted=false
+ok 6 - P1 schema document exists
+ok 7 - P1 schema document names 'last_run_ts'
+ok 8 - P1 schema document names 'per_type'
+ok 9 - P1 schema document names 'promoted'
+ok 10 - P1 schema document names 'agreement'
+ok 11 - P1 schema document names 'demoted'
+ok 12 - P1 schema document names 'samples_watermark_ts'
+ok 13 - P1 schema document names 'calibration_summary'
+ok 14 - P1 schema document names 'schema_ok'
+ok 15 - P1 control needle: `last_run_ts` is found in the document
+ok 16 - P1 negative needle: a fabricated key is not found
+ok 17 - P1 the producer's key set was read (44 keys)
+ok 18 - P1 every key the producer wrote is named in calibration-state-schema.md
+ok 19 - S1 jev-status --json rc 0
+ok 20 - S1 summary promoted = [ca] (what the producer wrote)
+ok 21 - S1 summary demoted = []
+ok 22 - S1 summary agreement = n-weighted mean over types (1.0*4 + 0*4)/8
+ok 23 - S1 summary last_run = the producer's last_run_ts rendered as UTC
+ok 24 - S1 summary schema_ok
+ok 25 - S1 raw calibration_status is passed through unchanged (producer schema)
+ok 26 - B1 banner rc 0
+ok 27 - B1 banner names the promoted type: Calibration: last run 2023-11-14T22:13:20Z, promoted ca, demoted none, agreement 0.5
+ok 28 - B1 banner shows the real agreement
+ok 29 - B1 banner shows the real last-run date
+ok 30 - B1 no unknown placeholder in the banner line
+ok 31 - R1 report rc 0
+ok 32 - R1 report shows the promoted type
+ok 33 - R1 report shows the real agreement
+ok 34 - R1 report shows the real last-run date
+ok 35 - A1 first periodic line emitted (baseline facts stored)
+ok 36 - A1 silent when nothing changed
+ok 37 - A1 producer second run rc 0
+ok 38 - A1 producer recorded the demotion (demoted=[ca])
+ok 39 - A1 periodic alert FIRES on the producer's demotion
+ok 40 - A1 the alert names the demoted type
+ok 41 - A1 the alert names the un-promotion
+ok 42 - D1 a renamed producer key => schema_ok=false
+ok 43 - D1 banner says the status schema is unreadable (never a silent n/a)
+ok 44 - M control: the UNMUTATED copy passes this suite (so a mutant failing is meaningful)
+ok 45 - M producer-last_run_ts-renamed: mutant is KILLED by this suite (child rc 1; failing lines: 14)
+ok 46 - M producer-promoted-renamed: mutant is KILLED by this suite (child rc 1; failing lines: 25)
+ok 47 - M producer-per_type-flattened: mutant is KILLED by this suite (child rc 1; failing lines: 12)
+ok 48 - M banner-reads-raw-status: mutant is KILLED by this suite (child rc 1; failing lines: 4)
+ok 49 - M report-reads-raw-status: mutant is KILLED by this suite (child rc 1; failing lines: 3)
+ok 50 - M status-promoted-selector: mutant is KILLED by this suite (child rc 1; failing lines: 4)
+# test_jev_calibration_contract.sh: pass=50 fail=0 skip=0

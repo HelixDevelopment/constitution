@@ -1,0 +1,3 @@
+# SURVIVOR run: label=s3_note_only_on_quiet_path base=2a2d742a spec=s3_note_only_on_quiet_path.py file=test_jev_calibrate_schedule.sh cases=
+FAIL - T5u mutant call: target text not found (no-op mutant)
+# test_jev_calibrate_schedule.sh: pass=70 fail=1 skip=0

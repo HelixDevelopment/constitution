@@ -1,0 +1,7 @@
+# SURVIVOR run: label=f1_exit_trap_ignores_term_only base=2a2d742a spec=f1_exit_trap_ignores_term_only.py file=test_jev_calibrate_adaptive.sh cases=N6b
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+# shard all of 3
+# test_jev_calibrate_adaptive.sh: pass=7 fail=0 skip=0
