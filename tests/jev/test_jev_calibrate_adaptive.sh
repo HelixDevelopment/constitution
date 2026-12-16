@@ -51,7 +51,7 @@ _MUT_F0=""
 _SHARD_CASES=(
   "A1 A5 A8 E2 E5 F6 H4 H2 M2 L3 S1 M1 S5 S5c W1g A10 O1g MG1c MV1 PF1u PF1n PF1p PF1b B5 C1 C2 C5 C6 RP2"
   "A2 A3 A9 E7 F5 H1 H3 U K S L1 L2 R1 X1 L3b L3bg RVC MG1a MG1b RG1 FG2 P1 PF1r PF1c B2 S3 B4 C3 FC1 PF1a MV2 MG1e R2"
-  "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FG1 PF1o B1 B3 C4 C7 N1 N6 MT1 N8 N3 N9"
+  "A2b E1 E6 A4 A6 A7 E3 E4 E8 E9 L4 E10 W1a W1b W1c W1d W1e W1f O1 RVE2 MG1d FF1t FF1i FG1 PF1o B1 B3 C4 C7 N1 N6 N6b MT1 N8 N3 N9"
 )
 [ -n "$_SHARD" ] || { if [ -n "$_CASES0$_MUTS0" ]; then _SHARD=all; else _SHARD=1; fi; }
 case "$_SHARD" in 1|2|3|all) ;; *) echo "FATAL: JEV_ADAPTIVE_SHARD must be 1, 2, 3 or all (got '$_SHARD')" >&2; exit 2 ;; esac
@@ -1275,11 +1275,26 @@ MTS2
     assert_eq 0 "$(calls ok)" "MT1b refused before any labelling call"
     # MT1c an mv that "succeeds" onto a directory without doing anything (rc 0): the probe's own failure check catches it.
     # MT1d an mv that fails onto a directory but eats the source file: the probe's "source is left alone" check catches it.
-    for mt in c d; do
+    # Round 9 (review 6.1): each of the three remaining probe checks needs its own shim, or removing that check alone survives:
+    # MT1e an mv that returns 0 for the plain rename WITHOUT creating the destination (and removes the source): only the
+    #      "destination exists" check catches it; MT1f an mv that COPIES to the destination and keeps the source (rc 0): only the
+    #      "source is gone" check catches it; MT1g an mv onto the directory that fails (rc 1) but leaves a COPY inside it: only
+    #      the "nothing was moved into the directory" check catches it.
+    for mt in c d e f g; do
       { printf '#!/usr/bin/env bash\nREAL=%q\nMODE=%q\n' "$(command -v mv)" "$mt"; cat <<'MTS3'
-last="${!#}"
+last="${!#}"; src="${@: -2:1}"
 case "$last" in
-  */mvt.d) if [ "$MODE" = c ]; then exit 0; else rm -f -- "${@: -2:1}"; exit 1; fi ;;
+  */mvt.d)
+    case "$MODE" in
+      c) exit 0 ;;
+      d) rm -f -- "$src"; exit 1 ;;
+      g) cp -- "$src" "$last/"; exit 1 ;;
+    esac ;;
+  */mvt.b)
+    case "$MODE" in
+      e) rm -f -- "$src"; exit 0 ;;
+      f) cp -- "$src" "$last"; exit 0 ;;
+    esac ;;
 esac
 exec "$REAL" "$@"
 MTS3
@@ -1287,17 +1302,19 @@ MTS3
       RC=0; env PATH="$T/mtshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
       assert_rc 2 "$RC" "MT1$mt a probe-defeating mv ($mt): refused (rc 2)"
       assert_eq 0 "$(calls ok)" "MT1$mt refused before any labelling call"
+      assert_contains "$T/e" "mv -T" "MT1$mt the refusal names mv -T"
     done
     cal "$D" --sample 3
     assert_rc 0 "$RC" "MT1 control: with a working mv the run completes"
   fi
   if begin N9; then
     # N9 (round 8, class sweep; pins a behaviour measured in review: `jq -Rr` over the samples file reports an error for a row whose ts
-    #    has a type it cannot floor and CONTINUES with the next rows, and the calibrator's `|| true` hides the jq status). The honest
+    #    has a type it cannot floor and CONTINUES with the next rows, and the calibrator's `|| true` hides the jq status; round 9: with jq 1.8.1
+    #    the exit status reflects ONLY the last input row, so the `|| true` is exercised by N9b (bad row LAST), not by this middle-row case). The honest
     #    result is that the bad row is counted in SKIPPED and every good row (before and after it) is still calibrated: a failing row
     #    must neither abort the run nor silently shrink the sample. A jq that dies mid-stream is a residual (the lost rows would also
     #    land in SKIPPED, with no separate message): recorded in the round 8 README.
-    local n9i
+    local n9i n9rc
     : > "$SMP"
     for n9i in 1 2 3 4; do
       jq -nc --argjson ts $((1000+n9i)) '{ts:$ts,question:"is it safe?",question_type:"gate",criteria:{yes:"y",no:"n"},state_text:"s GT:yes",answer:"yes",confidence:0.95,endpoint:"local"}' >> "$SMP"
@@ -1308,6 +1325,22 @@ MTS3
     assert_rc 0 "$RC" "N9 a row with an unfloorable ts does not abort the run"
     assert_eq 4 "$(jqn "$THR" '.per_type.gate.n')" "N9 the four good rows (before and after the bad one) are all calibrated"
     assert_contains "$T/o" "rows skipped as uncalibratable: 1 of 5" "N9 the bad row is counted as skipped (1 of 5), not silently dropped"
+    # N9b round 9 (review 6.3): jq 1.8.1's exit status depends on the LAST input only (a bad row in the middle exits 0, a bad row LAST
+    #     exits non-zero), so the case above never exercised the `|| true`. The same data with the bad row LAST must give the same
+    #     result: rc 0, the four good rows calibrated, the bad row skipped.
+    : > "$SMP"
+    for n9i in 1 2 3 4; do
+      jq -nc --argjson ts $((1000+n9i)) '{ts:$ts,question:"is it safe?",question_type:"gate",criteria:{yes:"y",no:"n"},state_text:"s GT:yes",answer:"yes",confidence:0.95,endpoint:"local"}' >> "$SMP"
+    done
+    printf '%s\n' '{"ts":{"a":1},"question":"is it safe?","question_type":"gate","criteria":{"yes":"y","no":"n"},"state_text":"s GT:yes","answer":"yes","confidence":0.95,"endpoint":"local"}' >> "$SMP"
+    # control: THIS host's jq really exits non-zero for this file (else N9b would not reach the `|| true` and proves nothing)
+    n9rc=0; ( . "$D/lib_calibrate_rows.sh"; jq -Rr "$JEV_CAL_JQ_RAW" "$SMP" >/dev/null 2>&1 ) || n9rc=$?
+    if [ "$n9rc" -ne 0 ]; then ok "N9b control: jq exits non-zero ($n9rc) for a file whose LAST row is bad (the || true is exercised)"; else fail "N9b control: jq exits 0 for a bad LAST row on this host: the case would not reach the || true"; fi
+    rm -f -- "$ST" "$THR"
+    cal "$D" --sample 10
+    assert_rc 0 "$RC" "N9b a bad row LAST (jq exits non-zero): the run is not aborted"
+    assert_eq 4 "$(jqn "$THR" '.per_type.gate.n')" "N9b the four good rows before the bad last row are all calibrated"
+    assert_contains "$T/o" "rows skipped as uncalibratable: 1 of 5" "N9b the last bad row is counted as skipped (1 of 5)"
   fi
   if begin N8; then
     # N8 (round 8, class sweep) cleanup steps whose failure used to be ignored now SAY so, and change no verdict: (a) the scratch dir
@@ -1330,6 +1363,15 @@ N8S
     assert_contains "$T/e" "could not remove the scratch dir" "N8a and the run says so"
     assert_eq 3 "$(jqn "$THR" '.per_type.gate.n')" "N8a the run itself completed (3 labelled)"
     for n8d in "$T"/n8tmp/tmp.*; do [ -d "$n8d" ] && rm -rf -- "${n8d:?}"; done
+    # round 9 (review 6.2) GOLDEN-FALSE: the same warnings must be ABSENT when the cleanup works. A warning that is printed
+    # unconditionally (the `||` turned into `;`) would pass every assertion above, so absence is asserted on a normal successful run
+    # (real rm, same TMPDIR) and, below, on a run whose staged copies exist and ARE removed.
+    RC=0; env TMPDIR="$T/n8tmp" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 0 "$RC" "N8c a normal successful run (working rm): rc 0"
+    assert_not_contains "$T/e" "could not remove the scratch dir" "N8c golden-false: no scratch-dir warning when the scratch dir is removed"
+    assert_not_contains "$T/e" "could not remove the staged copy" "N8c golden-false: no staged-copy warning on a normal successful run"
+    assert_not_contains "$T/e" "warning:" "N8c golden-false: a normal successful run prints no warning of any kind"
+    if compgen -G "$T/n8tmp/tmp.*" >/dev/null; then fail "N8c the scratch dir was left behind after a normal run"; else ok "N8c the scratch dir was removed after a normal run"; fi
     # (b) the staged copies: a rename failing at the evidence copy leaves the status copy staged; the rm that should remove it fails
     cal "$D" --sample 3; assert_rc 0 "$RC" "N8b setup: a good run"
     : > "$T/n8.stage"
@@ -1339,6 +1381,15 @@ N8S
     assert_rc 3 "$RC" "N8b a mid-commit rename failure still exits 3"
     assert_contains "$T/e" "could not remove the staged copy" "N8b and a staged copy that could not be removed is said"
     rm -f -- "$T/n8.stage" "${JEV_EVIDENCE_DIR:?}"/.jev-stage.* "${JEV_CONFIG_DIR:?}"/.jev-stage.* "${JEV_STATE_DIR:?}"/.jev-stage.*
+    # N8d GOLDEN-FALSE for (b): the same mid-commit rename failure, but a WORKING rm: the staged copies exist, are removed, and the
+    # run says nothing about it (still exit 3: the rename failure is the verdict, not the cleanup).
+    RC=0; env TMPDIR="$T/n8tmp" JEV_NOW_EPOCH=1700000557 PATH="$T/mvshim:$PATH" bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
+    assert_rc 3 "$RC" "N8d a mid-commit rename failure with a working rm still exits 3"
+    assert_contains "$T/e" "COMMIT INCOMPLETE" "N8d control: the staged-copy path was really taken (COMMIT INCOMPLETE)"
+    assert_not_contains "$T/e" "could not remove the staged copy" "N8d golden-false: staged copies that ARE removed produce no staged-copy warning"
+    assert_not_contains "$T/e" "could not remove the scratch dir" "N8d golden-false: and no scratch-dir warning"
+    if compgen -G "$JEV_EVIDENCE_DIR/.jev-stage.*" >/dev/null || compgen -G "$JEV_CONFIG_DIR/.jev-stage.*" >/dev/null || compgen -G "$JEV_STATE_DIR/.jev-stage.*" >/dev/null; then fail "N8d a staged copy was left behind"; else ok "N8d no staged copy is left behind"; fi
+    rm -f -- "${JEV_EVIDENCE_DIR:?}"/.jev-stage.* "${JEV_CONFIG_DIR:?}"/.jev-stage.* "${JEV_STATE_DIR:?}"/.jev-stage.*
   fi
   if begin N3; then
     # N3 (round 8, review N3) a signal that arrives during a commit whose rename then FAILS: the COMMIT INCOMPLETE line is printed,
@@ -1372,6 +1423,37 @@ N3S
     local n6body
     n6body="$(awk '/^_jev_on_exit\(\) \{/{f=1;next} f&&/^\}/{exit} f{print}' "$D/jev-calibrate.sh" | sed -n '1,2p' | sed -E 's/[[:space:]]+#.*$//')"
     assert_eq $'  local rc=$?\n  trap \'\' INT TERM' "$n6body" "N6 _jev_on_exit starts with 'local rc=\$?' then ignores INT/TERM (structural pin)"
+  fi
+  if begin N6b; then
+    # N6b (round 9, review 6.4) BEHAVIOURAL pin of what N6 only pins as text: a SECOND INT/TERM that arrives while the EXIT trap is
+    #     already cleaning up cannot cut the cleanup short. A labeller that ignores TERM (hangkeep, with a TERM-ignoring stray) keeps
+    #     the EXIT trap waiting for its KILL grace (3 s here), so there is a real window: after the first TERM the run marks itself
+    #     stopped (the `stop` file), THEN a TERM and an INT are sent inside that window. With the cleanup shielded the run still
+    #     reaps the call's group (the stray dies), removes its scratch dir and exits 143; without the shield the second signal runs
+    #     the exit handler inside the trap, the run exits at once, the scratch dir stays and the stray survives.
+    local n6p n6w n6s n6rc n6hp
+    rows 1 gate "$YN" yes; rm -f -- "$T/hold.pid"; rm -rf -- "${T:?}/n6tmp"; mkdir -p "$T/n6tmp"
+    export JEV_CALIBRATE_ALIAS_CMD="$T/hangkeep" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=$((60 + 10 * SL)) JEV_CALIBRATE_KILL_GRACE_S=3 HOLD_S=$((60 + 10 * SL))
+    env TMPDIR="$T/n6tmp" bash "$D/jev-calibrate.sh" --now --sample 1 >"$T/o" 2>"$T/e" & n6p=$!; jev_track_pid "$n6p"
+    n6w=0; while [ ! -s "$T/hold.pid" ] && [ "$n6w" -lt $((100 * (1 + SL))) ]; do sleep 0.1; n6w=$((n6w + 1)); done
+    n6hp="$(cat "$T/hold.pid" 2>/dev/null || true)"
+    if [[ "$n6hp" =~ ^[1-9][0-9]*$ ]] && [ "$n6hp" -gt 1 ] && kill -0 "$n6hp" 2>/dev/null && [ "$n6p" -gt 1 ]; then
+      kill -TERM "$n6p"
+      n6w=0; while ! compgen -G "$T/n6tmp/*/stop" >/dev/null && [ "$n6w" -lt $((15 * (1 + SL))) ]; do sleep 0.05; n6w=$((n6w + 1)); done
+      if compgen -G "$T/n6tmp/*/stop" >/dev/null; then ok "N6b the first TERM put the run into its EXIT cleanup (stop mark)"; else fail "N6b no stop mark after the first TERM"; fi
+      if kill -0 "$n6p" 2>/dev/null; then ok "N6b control: the run is still cleaning up when the second signals are sent"; else fail "N6b control: the run was already gone before the second signal (no window)"; fi
+      kill -TERM "$n6p" 2>/dev/null || true; sleep 0.2; kill -INT "$n6p" 2>/dev/null || true
+      n6rc=0; wait "$n6p" || n6rc=$?
+      assert_rc 143 "$n6rc" "N6b the twice-signalled run still exits 143 (the first signal's code)"
+      n6w=0; while kill -0 "$n6hp" 2>/dev/null && [ "$n6w" -lt $((50 * (1 + SL))) ]; do sleep 0.1; n6w=$((n6w + 1)); done
+      if kill -0 "$n6hp" 2>/dev/null; then fail "N6b the call's stray $n6hp survived: the cleanup was cut short by the second signal"; kill -KILL "$n6hp" 2>/dev/null || true
+      else ok "N6b the call's group was reaped to the end despite the second TERM and INT"; fi
+      if compgen -G "$T/n6tmp/tmp.*" >/dev/null; then fail "N6b the scratch dir was left behind: the cleanup was cut short"; else ok "N6b the scratch dir was removed despite the second TERM and INT"; fi
+    else
+      fail "N6b the hangkeep labeller never reported a usable pid (got '$n6hp')"
+      [ "$n6p" -gt 1 ] && kill -KILL "$n6p" 2>/dev/null; wait "$n6p" 2>/dev/null || true
+    fi
+    for n6s in "$T"/n6tmp/tmp.*; do [ -d "$n6s" ] && rm -rf -- "${n6s:?}"; done
   fi
   if begin MV1; then
     # MV1 (F-H) the destination of every commit rename is a FILE. A directory in its place is refused while staging (nothing is
@@ -1497,6 +1579,7 @@ FC
     for k in 1 2 3 4 5 6 7; do printf '{}\n' > "$pdir/jev-thresholds.169999900$k.json"; : > "$pcwd/fg/jev-thresholds.169999900$k.json"; done
     RC=0; ( cd "$pcwd" && env JEV_CONFIG_DIR="$pdir" JEV_NOW_EPOCH=1700000000 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" ) || RC=$?
     assert_rc 0 "$RC" "P1 the second run completes"
+    assert_not_contains "$T/e" "could not prune the old copy" "P1 golden-false: pruning that works prints no prune warning"
     pleft="$(cd "$pdir" && ls -1 -- jev-thresholds.[0-9]*.json 2>/dev/null | tr '\n' ' ')"
     assert_eq "jev-thresholds.1699999004.json jev-thresholds.1699999005.json jev-thresholds.1699999006.json jev-thresholds.1699999007.json jev-thresholds.1700000000.json " "$pleft" "P1 exactly the 5 newest copies are kept"
     if [ -e "$T/c" ]; then ok "P1 a file named like the path's first word survives"; else fail "P1 the file $T/c (the path's first word) was deleted by the prune"; fi
@@ -1949,6 +2032,15 @@ PY
   # _JEV_COMMITTED=1) before the COMMIT INCOMPLETE line, and reviewer mutant rv2 (_JEV_COMMITTED=1 at the top of commit_staged). Each
   # differs only for a signal that lands inside a window of two builtin statements (between the restore and the exit 3, or before the
   # deferring trap is installed); no hook can place a signal there deterministically (docs/jev/evidence/r8_2026-12-16/README.md).
+  # ---- round 9 (review round 3 findings 6.1-6.4): reviewer mutants rvA, rvB, rvC, rvL, rvL2, rvP, rvR adopted verbatim, plus one own
+  mutant rv9-rvA-probe-dest-exists-dropped $C '&& [ -e "$TMPD/mvt.b" ] && [ ! -e "$TMPD/mvt.a" ]' '&& [ ! -e "$TMPD/mvt.a" ]' calibrator 'MT1'   # reviewer rvA (killed by MT1e alone)
+  mutant rv9-rvB-probe-source-gone-dropped $C '&& [ -e "$TMPD/mvt.b" ] && [ ! -e "$TMPD/mvt.a" ]' '&& [ -e "$TMPD/mvt.b" ]' calibrator 'MT1'   # reviewer rvB (killed by MT1f alone)
+  mutant rv9-rvC-probe-dir-empty-dropped $C ' && [ -z "$(ls -A -- "$TMPD/mvt.d")" ]; }' '; }' calibrator 'MT1'   # reviewer rvC (killed by MT1g alone)
+  mutant rv9-rvL-scratch-warning-always $C 'rm -rf -- "${TMPD:?}" || echo "jev-calibrate: warning: could not remove the scratch dir' 'rm -rf -- "${TMPD:?}"; echo "jev-calibrate: warning: could not remove the scratch dir' calibrator 'N8'   # reviewer rvL
+  mutant rv9-rvL2-staged-warning-always $C 'rm -f -- "$f" || echo "jev-calibrate: warning: could not remove the staged copy' 'rm -f -- "$f"; echo "jev-calibrate: warning: could not remove the staged copy' calibrator 'N8'   # reviewer rvL2
+  mutant rv9-prune-warning-always  $C 'rm -f -- "$c" 2>/dev/null || echo "jev-calibrate: warning: could not prune the old copy' 'rm -f -- "$c" 2>/dev/null; echo "jev-calibrate: warning: could not prune the old copy' calibrator 'P1'
+  mutant rv9-rvP-jq-status-fatal   $C 'jq -Rr "$JQ_RAW" "$f" >> "$TMPD/all.tsv" 2>/dev/null || true' 'jq -Rr "$JQ_RAW" "$f" >> "$TMPD/all.tsv" 2>/dev/null || xit 3' calibrator 'N9'   # reviewer rvP (killed by N9b: a bad row LAST)
+  mutant rv9-rvR-exit-trap-no-shield $C $'  trap \'\' INT TERM   # first, so no signal can cut the cleanup short (round 8, N6; pinned structurally by case N6)' '  :' calibrator 'N6b'   # reviewer rvR (killed by the behavioural N6b, not only by N6's text check)
   mutant reader-seam-in-production $C 'if [ "${JEV_TEST:-}" = 1 ] && [ -n "${JEV_TEST_CAP_READER:-}" ]; then' 'if [ -n "${JEV_TEST_CAP_READER:-}" ]; then' calibrator 'PF1p'
 fi
 finish

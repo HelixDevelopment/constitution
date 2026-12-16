@@ -26,7 +26,7 @@
 # Host-load gate (--run): skipped with exit 0 (logged to $JEV_STATE_DIR/calibration-schedule.log) when cpu PSI some avg10
 # > JEV_CALIBRATE_MAX_CPU_PSI (default 10), memory PSI some avg10 > JEV_CALIBRATE_MAX_MEM_PSI (default 5) or the 1-min
 # load average > JEV_CALIBRATE_MAX_LOAD_PER_CPU (default 0.7) x nproc. An unreadable signal does not block (a missing PSI
-# file means no PSI on this kernel); the gate reports what it read.
+# file means no PSI on this kernel), but it is no longer silent: psi-unreadable / loadavg-unreadable are logged and printed (round 9); the gate reports what it read.
 # Starvation bound: a busy window that HAD work (trigger over threshold, stale inputs, daily/weekly) increments busy_skips in
 # $JEV_STATE_DIR/calibration-schedule.state.json; at JEV_CALIBRATE_MAX_BUSY_SKIPS (default 16, integer >= 1) the window runs
 # anyway, low priority (nice 19, idle IO, JEV_CALIBRATE_PARALLEL=1). Memory PSI above JEV_CALIBRATE_HARD_MEM_PSI (default 20)
@@ -73,6 +73,25 @@ host_busy() { # prints the reason and returns 0 when the host is too loaded for 
   np="$(seam JEV_NPROC "$(nproc 2>/dev/null || echo 1)")"
   if [ -n "$load" ] && over "$load" "$(awk -v n="$np" -v f="$MAX_LOAD_PER_CPU" 'BEGIN{print n*f}')"; then echo "load1=$load nproc=$np"; return 0; fi
   return 1
+}
+
+# note_unreadable_inputs — round 9 (review 6.5): the gate above treats a host-load input it cannot read as "not busy" (fail-open;
+# the policy is an OPERATOR decision, docs/findings/jev_scheduler_unreadable_psi_policy.md, and is NOT changed here). What this adds is
+# that the fail-open is no longer silent: one line per unreadable input, to the scheduler log and to stdout, naming the input. An
+# input counts as unreadable when the gate itself would get no number from it (the same test host_busy applies, §11.4.201).
+# A readable input prints nothing. "kind" is the caller's (do_run) local.
+note_unreadable_inputs() {
+  local f
+  f="$(seam JEV_PSI_CPU_FILE /proc/pressure/cpu)"
+  [ -n "$(psi_avg10 "$f")" ] || _note_unreadable psi-unreadable "cpu pressure file $f" "the cpu-busy check does not apply"
+  f="$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)"
+  [ -n "$(psi_avg10 "$f")" ] || _note_unreadable psi-unreadable "memory pressure file $f" "neither the memory-busy check nor the hard memory ceiling can apply"
+  f="$(seam JEV_LOADAVG_FILE /proc/loadavg)"
+  [ -n "$(awk '{print $1}' "$f" 2>/dev/null || true)" ] || _note_unreadable loadavg-unreadable "load average file $f" "the load check does not apply"
+}
+_note_unreadable() { # _note_unreadable <tag> <what> <consequence>
+  log "warn kind=$kind $1($2); treated as not busy: $3"
+  echo "jev-calibrate-schedule: $1: $2 cannot be read; treated as not busy ($3)"
 }
 
 new_samples() { # count of calibratable sample rows newer than the status watermark (ONE selection: lib_calibrate_rows.sh, shared with the calibrator)
@@ -148,6 +167,7 @@ do_run() {
     fi
     stale_note="inputs-changed(was=${rec:-none} now=$cur)"
   fi
+  note_unreadable_inputs
   if reason="$(host_busy)"; then
     hard=0; mem="$(psi_avg10 "$(seam JEV_PSI_MEM_FILE /proc/pressure/memory)")"
     if [ -n "$mem" ] && over "$mem" "$HARD_MEM"; then hard=1; fi

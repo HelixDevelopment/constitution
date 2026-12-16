@@ -1,0 +1,27 @@
+# RED run: label=r8-new-cases-vs-round7-scripts scripts=28a9408c tests=556dc9a0 file=test_jev_calibrate_adaptive.sh cases=N1 MT1 N8 N3 N6 N9
+# tools (default PATH): dd (uutils coreutils) 0.10.0 | head (uutils coreutils) 0.10.0 | mv (GNU coreutils) 9.7 | Python 3.14.4
+# tools (GNU shim, GNU_OK=yes): dd (coreutils) 9.7 | head (GNU coreutils) 9.7
+# R1 PID namespace: ok (bwrap inner pid '2')
+# slack SL=1s (host-measured; margins scale with it)
+# shard all of 3
+FAIL - N1 the group file could not be written: the labeller was never called (expected [0] got [1])
+FAIL - N1 a stray '839617' exists: the labeller ran without a recorded group
+FAIL - N1 the failed call is class cmd_failed (expected [1] got [0])
+FAIL - N1b the group file could not be WRITTEN: the labeller was never called (expected [0] got [1])
+FAIL - N1b a stray '841362' exists
+FAIL - N1b the failed call is class cmd_failed (expected [1] got [0])
+FAIL - MT1 an mv without -T: refused (rc 2) (expected [2] got [3])
+FAIL - MT1 refused before any labelling call (expected [0] got [3])
+FAIL - MT1 the refusal names mv -T (no [mv -T] in /home/milosvasic/.cache/claude-tmp/tmp.TRS91xW7ns/e)
+FAIL - MT1b an mv that ignores -T (moves into a directory): refused (rc 2) (expected [2] got [0])
+FAIL - MT1b refused before any labelling call (expected [0] got [3])
+FAIL - MT1c a probe-defeating mv (c): refused (rc 2) (expected [2] got [0])
+FAIL - MT1c refused before any labelling call (expected [0] got [3])
+FAIL - MT1d a probe-defeating mv (d): refused (rc 2) (expected [2] got [0])
+FAIL - MT1d refused before any labelling call (expected [0] got [3])
+FAIL - N8a and the run says so (no [could not remove the scratch dir] in /home/milosvasic/.cache/claude-tmp/tmp.TRS91xW7ns/e)
+FAIL - N8b and a staged copy that could not be removed is said (no [could not remove the staged copy] in /home/milosvasic/.cache/claude-tmp/tmp.TRS91xW7ns/e)
+FAIL - N6 _jev_on_exit starts with 'local rc=$?' then ignores INT/TERM (structural pin) (expected [  local rc=$?
+  trap '' INT TERM] got [  local rc=$? f k=0
+  set +e])
+# test_jev_calibrate_adaptive.sh: pass=19 fail=18 skip=0

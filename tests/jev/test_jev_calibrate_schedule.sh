@@ -59,13 +59,14 @@ t4b_run() { # t4b_run <scripts dir> <out file> — install then uninstall with a
   rm -rf -- "${u:?}"; mkdir -p "$u"
   printf '#!/usr/bin/env bash\ncase "$*" in *" disable "*) exit 1 ;; esac\nexit 0\n' > "$T/sctl_fail"; chmod +x "$T/sctl_fail"
   JEV_SYSTEMD_USER_DIR="$u" JEV_SYSTEMCTL="$T/sctl_fail" bash "$d/jev-calibrate-schedule.sh" --apply >/dev/null 2>&1
-  T4B_RC=0; JEV_SYSTEMD_USER_DIR="$u" JEV_SYSTEMCTL="$T/sctl_fail" bash "$d/jev-calibrate-schedule.sh" --uninstall --apply >"$o" 2>&1 || T4B_RC=$?
+  T4B_RC=0; JEV_SYSTEMD_USER_DIR="$u" JEV_SYSTEMCTL="$T/sctl_fail" bash "$d/jev-calibrate-schedule.sh" --uninstall --apply >"$o" 2>"$o.err" || T4B_RC=$?
   T4B_LEFT="$(ls -A "$u" | wc -l)"; rm -rf -- "${u:?}"
 }
 t4b_run "$REPO/scripts/jev" "$T/o4b"
 assert_rc 0 "$T4B_RC" "T4b a failing disable keeps the exit status (0)"
-assert_eq 4 "$(grep -c 'warning: could not disable' "$T/o4b")" "T4b each of the 4 timers that could not be disabled is reported"
-assert_contains "$T/o4b" "systemctl --user disable --now jev-calibrate" "T4b the warning names the command that finishes the job"
+assert_eq 4 "$(grep -c 'warning: could not disable' "$T/o4b.err")" "T4b each of the 4 timers that could not be disabled is reported ON STDERR"
+assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4b")" "T4b and none of the warnings is on stdout (round 9: a warning that moved to stdout would be lost to a caller that reads stderr)"
+assert_contains "$T/o4b.err" "systemctl --user disable --now jev-calibrate" "T4b the warning names the command that finishes the job"
 assert_eq 0 "$T4B_LEFT" "T4b the unit files are still removed"
 T4B_M="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$T4B_M"); cp "$REPO/scripts/jev/"*.sh "$T4B_M/"; cp -r "$REPO/scripts/jev/systemd" "$T4B_M/"
 python3 - "$T4B_M/jev-calibrate-schedule.sh" <<'PY' || fail "T4b mutant: target text not found (no-op mutant)"
@@ -76,7 +77,18 @@ s=s[:a]+'sctl disable --now "$u" || true'+s[b:]
 open(p,'w').write(s)
 PY
 t4b_run "$T4B_M" "$T/o4bm"
-assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4bm")" "T4b mutant (the old '|| true') is KILLED: it prints no warning although every disable failed"
+assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4bm.err")" "T4b mutant (the old '|| true') is KILLED: it prints no warning although every disable failed"
+T4B_M2="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$T4B_M2"); cp "$REPO/scripts/jev/"*.sh "$T4B_M2/"; cp -r "$REPO/scripts/jev/systemd" "$T4B_M2/"
+python3 - "$T4B_M2/jev-calibrate-schedule.sh" <<'PY2' || fail "T4b mutant J: target text not found (no-op mutant)"
+import sys
+p=sys.argv[1]; s=open(p).read()
+old='systemctl --user disable --now $u" >&2 ;; esac'
+if old not in s: sys.exit(1)
+open(p,'w').write(s.replace(old,'systemctl --user disable --now $u" ;; esac',1))
+PY2
+t4b_run "$T4B_M2" "$T/o4bj"
+assert_eq 4 "$(grep -c 'warning: could not disable' "$T/o4bj")" "T4b mutant J setup: the warning now goes to stdout"
+assert_eq 0 "$(grep -c 'warning: could not disable' "$T/o4bj.err")" "T4b mutant J (warning to stdout) is KILLED by the stderr assertion: stderr carries no warning"
 
 # T5 host-load gate
 printf 'some avg10=42.00 avg60=1 avg300=1 total=1\nfull avg10=0 avg60=0 avg300=0 total=0\n' > "$T/psi_cpu_busy"
@@ -106,6 +118,56 @@ assert_rc 0 "$rc" "T5 quiet host: rc 0"
 assert_contains "$T/fakecal.log" "called --now" "T5 quiet host: calibration runs"
 bash "$SCHW" --run weekly >/dev/null 2>&1
 assert_contains "$T/fakecal.log" "--now --sample 200" "T5 weekly uses the larger sample"
+
+# T5u (round 9, review 6.5) an UNREADABLE host-load input (PSI file, loadavg file) is treated as "not busy" (fail-open policy, an owed
+# OPERATOR decision: docs/findings/jev_scheduler_unreadable_psi_policy.md) but it is no longer SILENT: psi-unreadable / loadavg-unreadable
+# go to the scheduler log and to stdout, naming the input. Golden-true: each input unreadable on its own. Golden-false: readable
+# inputs print nothing and log nothing. The verdict (run, not skip) is unchanged: the policy is not changed here.
+SLOG="$JEV_STATE_DIR/calibration-schedule.log"
+t5u_run() { # t5u_run <script> <cpu file> <mem file> <load file> <out> — one --run daily with the three inputs; fresh log
+  : > "$SLOG"; : > "$T/fakecal.log"
+  JEV_PSI_CPU_FILE="$2" JEV_PSI_MEM_FILE="$3" JEV_LOADAVG_FILE="$4" bash "$1" --run daily >"$5" 2>"$5.err"; T5U_RC=$?
+}
+t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5g"
+assert_rc 0 "$T5U_RC" "T5u golden-false: readable inputs, rc 0"
+assert_eq 0 "$(grep -c 'unreadable' "$T/o5g")" "T5u golden-false: readable inputs print no 'unreadable' line"
+assert_eq 0 "$(grep -c 'unreadable' "$SLOG")" "T5u golden-false: readable inputs log no 'unreadable' line"
+assert_eq 1 "$(wc -l < "$T/fakecal.log")" "T5u golden-false: readable quiet inputs: the calibration runs"
+t5u_run "$SCHW" "$T/psi_quiet" "$T/no_such_psi_mem" "$T/load_quiet" "$T/o5m"
+assert_rc 0 "$T5U_RC" "T5u an unreadable memory PSI file: rc 0 (policy unchanged)"
+assert_contains "$T/o5m" "psi-unreadable: memory pressure file $T/no_such_psi_mem cannot be read" "T5u unreadable memory PSI: psi-unreadable on stdout, names the file"
+assert_contains "$T/o5m" "hard memory ceiling" "T5u and says the hard memory ceiling cannot apply"
+assert_contains "$SLOG" "psi-unreadable(memory pressure file $T/no_such_psi_mem)" "T5u and the scheduler log says so"
+assert_eq 1 "$(grep -c 'unreadable' "$T/o5m")" "T5u exactly one line (only the memory input is unreadable)"
+assert_eq 1 "$(wc -l < "$T/fakecal.log")" "T5u policy unchanged: the run still happens (fail-open, owed decision)"
+t5u_run "$SCHW" "$T/no_such_psi_cpu" "$T/psi_quiet" "$T/load_quiet" "$T/o5c"
+assert_contains "$T/o5c" "psi-unreadable: cpu pressure file $T/no_such_psi_cpu cannot be read" "T5u unreadable cpu PSI file: psi-unreadable on stdout"
+assert_eq 1 "$(grep -c 'unreadable' "$T/o5c")" "T5u exactly one line (only the cpu input is unreadable)"
+t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/no_such_load" "$T/o5l"
+assert_contains "$T/o5l" "loadavg-unreadable: load average file $T/no_such_load cannot be read" "T5u unreadable loadavg file: loadavg-unreadable on stdout"
+assert_contains "$SLOG" "loadavg-unreadable(load average file $T/no_such_load)" "T5u and in the scheduler log"
+assert_eq 0 "$(grep -c 'psi-unreadable' "$T/o5l")" "T5u an unreadable loadavg reports no psi-unreadable"
+printf 'garbage without a some line\n' > "$T/psi_garbage"
+t5u_run "$SCHW" "$T/psi_garbage" "$T/psi_quiet" "$T/load_quiet" "$T/o5x"
+assert_contains "$T/o5x" "psi-unreadable: cpu pressure file" "T5u a PSI file that exists but carries no 'some avg10' number is unreadable too (the gate gets no number from it)"
+# mutants: the call removed, and each input's check removed, must each lose a golden-true assertion above
+t5u_mut() { # t5u_mut <name> <old> <new> <out> — a copy of the wrapper dir with ONE edit; returns the count of 'unreadable' lines on <out>
+  local d="$T/t5u_$1"; rm -rf -- "${d:?}"; mkdir -p "$d"; cp "$WR"/*.sh "$d/"; cp -r "$WR/systemd" "$d/"
+  python3 - "$d/jev-calibrate-schedule.sh" "$2" "$3" <<'PYM' || { fail "T5u mutant $1: target text not found (no-op mutant)"; return 1; }
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p).read()
+if s.count(old) != 1: sys.exit(1)
+open(p, "w").write(s.replace(old, new, 1))
+PYM
+  t5u_run "$d/jev-calibrate-schedule.sh" "$T/no_such_psi_cpu" "$T/no_such_psi_mem" "$T/no_such_load" "$4"
+}
+if t5u_mut call '  note_unreadable_inputs
+  if reason' '  if reason' "$T/o5mc"; then assert_eq 0 "$(grep -c 'unreadable' "$T/o5mc")" "T5u mutant (the note is never called) prints nothing: the unreadable-input cases above are load-bearing"; fi
+if t5u_mut mem '[ -n "$(psi_avg10 "$f")" ] || _note_unreadable psi-unreadable "memory' ': || _note_unreadable psi-unreadable "memory' "$T/o5mm"; then assert_eq 0 "$(grep -c 'memory pressure file' "$T/o5mm")" "T5u mutant (memory check dropped) loses the memory line"; fi
+if t5u_mut load '[ -n "$(awk '"'"'{print $1}'"'"' "$f" 2>/dev/null || true)" ] || _note_unreadable loadavg-unreadable' ': || _note_unreadable loadavg-unreadable' "$T/o5ml"; then assert_eq 0 "$(grep -c 'loadavg-unreadable' "$T/o5ml")" "T5u mutant (loadavg check dropped) loses the loadavg line"; fi
+t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5g2"
+assert_eq 0 "$(grep -c 'unreadable' "$T/o5g2")" "T5u golden-false again after the mutants: readable inputs print nothing"
 
 # T6 sample-size trigger
 : > "$T/fakecal.log"; SMP="$JEV_STATE_DIR/calibration-samples.jsonl"
