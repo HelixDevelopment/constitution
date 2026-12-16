@@ -783,9 +783,9 @@ EOS
     local _cb; _cb="$(clk_base_ns)"
     rows 3 gate "$YN" yes; export JEV_CALIBRATE_ALIAS_CMD="$T/ok" JEV_CALIBRATE_PARALLEL=1 JEV_CALIBRATE_LABEL_TIMEOUT=89 JEV_CALIBRATE_RUN_BUDGET_S=100
     clk_run "$D" "$_cb" 1000000000
-    assert_rc 0 "$RC" "S5c control: elapsed 1 s exactly, the run completes"
-    assert_eq 1 "$(calls ok)" "S5c control: a call whose bound ends exactly at the budget starts (one; the next wave sees 4 s)"
-    assert_eq true "$(jqn "$ST" '.labeller.budget_exhausted // false')" "S5c control: and the budget is then exhausted"
+    assert_rc 0 "$RC" "S5c golden-false: elapsed 1 s exactly, the run completes"
+    assert_eq 1 "$(calls ok)" "S5c golden-false: a call whose bound ends exactly at the budget starts (one; the next wave sees 4 s)"
+    assert_eq true "$(jqn "$ST" '.labeller.budget_exhausted // false')" "S5c golden-false: and the budget is then exhausted"
     clk_run "$D" "$_cb" 1000000001
     assert_rc 0 "$RC" "S5c elapsed 1 s + 1 ns: the run completes"
     assert_eq 0 "$(calls ok)" "S5c elapsed 1 s + 1 ns: no call (it would end 1 ns past the budget)"
@@ -1097,9 +1097,9 @@ R2RUN
     assert_eq 0 "$(calls ok)" "MG1c and no labelling call was made"
     printf 'garbage\n' > "$T/mgstatg"
     RC=0; env JEV_SELF_STAT_FILE="$T/mgstatg" JEV_SELF_PGID_REPORT=1 bash "$D/jev-calibrate.sh" --now --sample 3 >"$T/o" 2>"$T/e" || RC=$?
-    assert_rc 0 "$RC" "MG1c control: a garbage stat line falls back to the real ps and the run proceeds (rc 0)"
-    assert_contains "$T/e" "own process group $(own_pgid || true)" "MG1c control: the ps fallback gives the real group"
-    assert_eq 3 "$(calls ok)" "MG1c control: three calls were made"
+    assert_rc 0 "$RC" "MG1c golden-false: a garbage stat line falls back to the real ps and the run proceeds (rc 0)"
+    assert_contains "$T/e" "own process group $(own_pgid || true)" "MG1c golden-false: the ps fallback gives the real group"
+    assert_eq 3 "$(calls ok)" "MG1c golden-false: three calls were made"
   fi
   if begin MG1d; then
     # MG1d both seams are JEV_TEST-only: without JEV_TEST a stat-file override and the report flag are ignored (the real
@@ -1323,7 +1323,7 @@ MTS3
       assert_contains "$T/e" "mv -T" "MT1$mt the refusal names mv -T"
     done
     cal "$D" --sample 3
-    assert_rc 0 "$RC" "MT1 control: with a working mv the run completes"
+    assert_rc 0 "$RC" "MT1 golden-false: with a working mv the run completes"
   fi
   if begin N9; then
     # N9 (round 8, class sweep; pins a behaviour measured in review: `jq -Rr` over the samples file reports an error for a row whose ts
@@ -2074,6 +2074,7 @@ PY
   mutant rv8-leader-write-unchecked $C 'printf "%s" "$$" > "$1.tmp" && mv -f -- "$1.tmp" "$1"; } || exit 126' 'printf "%s" "$$" > "$1.tmp"; mv -f -- "$1.tmp" "$1"; } || exit 126' calibrator 'N1'
   mutant rv8-exit-trap-sig-late    $C $'  local rc=$?\n  trap \'\' INT TERM   # first' $'  local rc=$?\n  : # first' calibrator 'N6'
   mutant rv8-exit-trap-order       $C $'  local rc=$?\n  trap' $'  local rc=$? f k=0\n  trap' calibrator 'N6'
+  mutant s1-mv-probe-ignored       $C '  || { echo "jev-calibrate: this host'"'"'s mv cannot rename with -T' '  || true || { echo "jev-calibrate: this host'"'"'s mv cannot rename with -T' calibrator 'MT1'
   mutant rv8-mv-probe-gone         $C '  || { echo "jev-calibrate: this host'"'"'s mv cannot rename with -T' '  || true; { echo "jev-calibrate: this host'"'"'s mv cannot rename with -T' calibrator 'MT1'
   mutant rv8-mv-probe-dir-unchecked $C '&& ! mv -fT -- "$TMPD/mvt.c" "$TMPD/mvt.d" 2>/dev/null &&' '&& { mv -fT -- "$TMPD/mvt.c" "$TMPD/mvt.d" 2>/dev/null || true; } &&' calibrator 'MT1'
   mutant rv8-mv-probe-source-unchecked $C '&& [ -e "$TMPD/mvt.c" ] &&' '&&' calibrator 'MT1'
