@@ -20,6 +20,8 @@
 # Why: cm_repro_first_anchor_wired.sh and cm_state_fields_anchor_wired.sh carried byte-identical copies of
 # this check (review r2 of vehicle/gates-main, F6, §11.4.251) that matched names with `grep -F`, a substring:
 # a block naming only CM-FOO-BAR accounted for a deferral row CM-FOO. Test: tests/gates/test_owed_accounted_lib.sh.
+# owed_token_in is also the name match of the anchor-wired gates of §11.4.295/.296/.297/.298, which used the same
+# `grep -F` substring until review round 4 of vehicle/gates-main (their mutation tests carry the -WIDER/X-prefix cases).
 #
 # Dependencies: bash, awk, grep -E, sed. Read-only. Target shell: bash only (process substitution; §11.4.67
 # parse check is `bash -n`, not `sh -n`).

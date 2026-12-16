@@ -32,6 +32,18 @@
 #   A6  one row for the id and one row for OWED-GATE-9001 (the id is a prefix of it), block names the gate
 #       -> 0   (field 2 is compared exactly: the second row is not a duplicate; golden-FALSE)
 #   A7  one row whose gate field CM-F.O is outside the name character set, block names CM-FXO -> 1
+#   Review round 4 (the id-boundary class, §11.4.276(C)): every lookup of an OWED id is exact at BOTH ends.
+#   Members: the row count (field 2, line `n=`), the row read (field 2, line `dg=`), the retirement record
+#   (`(was <id>)`, both parentheses). Each member has a case where the id is a PREFIX of a longer id and a
+#   case where it is a SUFFIX-extended or prefix-shortened form:
+#   P1  no row, record (was OWED-GATE-9001), id OWED-GATE-900 -> 1   (kills OAR5: closing `\)` dropped)
+#   P2  no row, record (was OWED-GATE-900),  id OWED-GATE-90  -> 1   (same member, other direction)
+#   P3  no row, record (was XOWED-GATE-900), id OWED-GATE-900 -> 1   (no text between `(was ` and the id)
+#   P4  no row, record (not was OWED-GATE-900), id OWED-GATE-900 -> 1 (the opening `(` is part of the record)
+#   Q1  rows OWED-GATE-9001 (CM-OTHER) then OWED-GATE-900 (CM-FOO), block names only CM-OTHER -> 1
+#       (kills OAR6: the row read matches `index($2, o)`, picking the earlier OWED-GATE-9001 row)
+#   Q2  the same rows, block names only CM-FOO -> 0              (golden-FALSE of Q1; also kills OAR6)
+#   Q3  one row OWED-GATE-9000 only, id OWED-GATE-900, block names its gate -> 1 (the count is exact)
 # Usage: tests/gates/test_owed_accounted_lib.sh   (exit 0 all pass, 1 any fail, 2 setup error)
 #   OWED_ACCOUNTED_LIB=<file> tests another implementation (used to show the RED of the predecessor).
 set -u
@@ -88,6 +100,14 @@ CASE_OWED=OWED-GATE-9.0 case_run E2 0 '#   CM-FOO -> scripts/gates/cm_foo.sh (wa
 # Own mutants of round 3: A6 kills `$2 == o` -> `index($2, o)`, A7 kills dropping the character-set check.
 case_run A6 0 'CM-FOO\tOWED-GATE-900\tx\nCM-BAR\tOWED-GATE-9001\ty\n' 'Gate `CM-FOO`.\n'
 case_run A7 1 'CM-F.O\tOWED-GATE-900\tx\n' 'Gate `CM-FXO`.\n'
+# Review round 4: the id-boundary class (P1-P3 record, Q1-Q3 rows).
+case_run P1 1 '#   CM-FOO -> scripts/gates/cm_foo.sh (was OWED-GATE-9001) — note\n' 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+CASE_OWED=OWED-GATE-90 case_run P2 1 "$RET" 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+case_run P3 1 '#   CM-FOO -> scripts/gates/cm_foo.sh (was XOWED-GATE-900) — note\n' 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+case_run P4 1 '#   CM-FOO -> scripts/gates/cm_foo.sh (not was OWED-GATE-900) — note\n' 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO"\n' 1
+case_run Q1 1 'CM-OTHER\tOWED-GATE-9001\tx\nCM-FOO\tOWED-GATE-900\ty\n' 'Gate `CM-OTHER`.\n'
+case_run Q2 0 'CM-OTHER\tOWED-GATE-9001\tx\nCM-FOO\tOWED-GATE-900\ty\n' 'Gate `CM-FOO`.\n'
+case_run Q3 1 'CM-FOO\tOWED-GATE-9000\tx\n' 'Gate `CM-FOO`.\n'
 
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1
