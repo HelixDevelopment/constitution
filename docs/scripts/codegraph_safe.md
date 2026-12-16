@@ -234,7 +234,7 @@ header only.
 | `CG_SAFE_TEST_FREE_BYTES` | — | TEST-ONLY, can only lower free bytes (line 386) |
 | `CG_SAFE_TEST_MEMAVAIL_KB` | — | TEST-ONLY, can only lower MemAvailable (line 397) |
 | `CG_SAFE_TEST_THREADS_USED` | — | TEST-ONLY, can only raise threads used (line 418) |
-| `CG_SAFE_TEST_SVEXIT_BASE_S` | — | TEST-ONLY: replaces the 30 s reference base of the derived supervisor-exit wait (line 807). Used only when it is a decimal of 1 to 6 digits without a leading zero; anything else (empty, `0`, a leading zero, a non-digit, more than 6 digits) is ignored and the 30 s base stays (tests U83/U84, mutants H25-H33) |
+| `CG_SAFE_TEST_SVEXIT_BASE_S` | — | TEST-ONLY: SHORTENS the 30 s reference base of the derived supervisor-exit wait (line 807). Used only when it is a decimal of 1 to 6 digits without a leading zero AND below the 30 s base; anything else (empty, `0`, a leading zero, a non-digit, more than 6 digits, a value of 30 or more) is ignored and the 30 s base stays, so the hook can never lengthen a production wait (review r8 F9; tests U83/U85, mutants H25-H35). The library's own NOTICE lines (an unusable `HELIX_TIMEOUT_SCALE`, a refused chain of digits) reach stderr at this call site (review r8 F8, test U85, mutant H36). U86 pins that the measured core count reaches the thread reserve and the pids-binding reserve (mutants H37-H39) |
 
 ## Sync classification: BULK vs INCREMENTAL (lines 698-735)
 

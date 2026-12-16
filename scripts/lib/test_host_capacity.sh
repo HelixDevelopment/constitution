@@ -657,5 +657,102 @@ lb=$(hc_derive_pids_binding "${lc:-1}" "${lp:-x}"); case "$lb" in max|[0-9]*" "[
 lj=$(hc_jobs $GIB_KB); ge "live jobs >= 1" "$lj" 1; le "live jobs <= cores" "$lj" "${lc:-0}"
 lto=$(hc_timeout 10); ge "live scaled timeout >= base" "$lto" 10
 
+# ---- review r8 F2: the REAL measuring commands on controlled REAL inputs (no function stub of the command) -----------
+# The r7 table stubs ps/awk/df by name, so the ARGUMENTS of the measurement never ran (mutants: load x10 instead of x100,
+# `ps -L` -> `ps`, `df --output=avail` -> `size` all survived). Here the real command runs and the VALUE is asserted.
+r8d=$(mktemp -d) && [ -d "$r8d" ] || { bad "r8: no sandbox"; r8d=''; }
+if [ -n "$r8d" ]; then
+  # load: the real awk on /proc/loadavg-shaped fixtures. 0.29 is the float trap (0.29*100 = 28.999999999999996).
+  for r8c in "3.47:347" "0.29:29" "12.30:1230" "0.00:0" "0.05:5" "100.99:10099"; do
+    printf '%s 2.00 1.00 1/2 3\n' "${r8c%%:*}" > "$r8d/la"
+    eq "r8 load: loadavg ${r8c%%:*} -> ${r8c##*:} (real awk)" "$(hc_measure_load_x100 "$r8d/la")" "${r8c##*:}"
+  done
+  printf 'abc 1 2\n' > "$r8d/la"; hc_measure_load_x100 "$r8d/la" >/dev/null 2>&1; eq "r8 load: non-numeric loadavg -> rc 2" "$?" 2
+  hc_measure_load_x100 "$r8d/absent" >/dev/null 2>&1; eq "r8 load: missing file -> rc 2" "$?" 2
+  # the live /proc/loadavg value lies between two direct reads (control: the default path is the real file)
+  if command -v python3 >/dev/null 2>&1; then
+    lb=$(python3 -c 'print(int(float(open("/proc/loadavg").read().split()[0])*100+0.5))'); ll=$(hc_measure_load_x100)
+    la2=$(python3 -c 'print(int(float(open("/proc/loadavg").read().split()[0])*100+0.5))')  # host-limit: test-fixture reads the live load average for a bracket
+    ge "r8 load: live value >= the read before (-3 for a tick)" "$ll" $((lb - 3)); le "r8 load: live value <= the read after (+3)" "$ll" $((la2 + 3))
+  fi
+  # meminfo: the real awk on a fixture; a key that is only a PREFIX of another must not match
+  printf 'MemTotalX:      9 kB\nMemTotal:       1234 kB\nMemAvailableY:  8 kB\nMemAvailable:    567 kB\n' > "$r8d/mi"
+  eq "r8 meminfo: MemTotal" "$(_hc_meminfo MemTotal "$r8d/mi")" 1234
+  eq "r8 meminfo: MemAvailable" "$(_hc_meminfo MemAvailable "$r8d/mi")" 567
+  eq "r8 meminfo: absent key -> nothing" "$(_hc_meminfo MemFree "$r8d/mi")" ""
+  # nproc limit: a REAL process with a lowered soft RLIMIT_NPROC (soft != hard so column 3 vs 4 is told apart)
+  if command -v prlimit >/dev/null 2>&1; then
+    eq "r8 nproc limit: real prlimit soft 4000 / hard 5000 -> 4000 (the soft limit)" \
+      "$(prlimit --nproc=4000:5000 bash -c '. "$1"; hc_measure_nproc_limit' _ "$lib" 2>/dev/null)" 4000  # host-limit: test-fixture a fixed prlimit soft/hard pair to be read back
+  fi
+  # cores: nproc under a real affinity mask of one / two CPUs (no cgroup cpu limit below it assumed: compared with the walk)
+  if command -v taskset >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    r8cpus=$(python3 -c 'import os;print(" ".join(map(str,sorted(os.sched_getaffinity(0)))))'); set -- $r8cpus
+    eq "r8 cores: taskset one CPU -> 1" "$(taskset -c "$1" bash -c '. "$1"; hc_measure_cores' _ "$lib" 2>/dev/null)" 1
+    if [ $# -ge 2 ]; then
+      r8w=$(_hc_cg_live cpu); set -- $r8w; r8x=2; [ "$3" = max ] || r8x=$(_hc_min 2 "$3")
+      r8cpus2=$(python3 -c 'import os;a=sorted(os.sched_getaffinity(0));print("%d,%d"%(a[0],a[1]))')
+      eq "r8 cores: taskset two CPUs -> min(2, cgroup cpu)" "$(taskset -c "$r8cpus2" bash -c '. "$1"; hc_measure_cores' _ "$lib" 2>/dev/null)" "$r8x"
+    fi
+  fi
+  # threads (§12.12 census): a REAL process with 200 threads must raise the count by ~200 (a `ps` without -L counts
+  # processes: +1). Other sessions add noise, so the bound is loose (>= 150) and retried.
+  if command -v python3 >/dev/null 2>&1; then
+    r8best=0; r8try=0
+    while [ "$r8try" -lt 3 ] && [ "$r8best" -lt 150 ]; do
+      r8try=$((r8try+1)); rm -f "${r8d:?}/ready"
+      t0=$(hc_measure_threads_used)
+      r8n=200   # host-limit: test-fixture the thread count the census must see
+      r8hold=8  # host-limit: test-fixture how long the sleeping threads live
+      python3 -c '
+import sys, threading, time
+ts = [threading.Thread(target=time.sleep, args=(float(sys.argv[3]),)) for _ in range(int(sys.argv[2]))]
+[t.start() for t in ts]
+open(sys.argv[1], "w").close()
+[t.join() for t in ts]' "$r8d/ready" "$r8n" "$r8hold" &
+      r8pid=$!; r8i=0
+      while [ ! -e "$r8d/ready" ] && [ "$r8i" -lt 100 ]; do sleep 0.1; r8i=$((r8i+1)); done  # host-limit: test-fixture a short poll for a child's ready marker
+      t1=$(hc_measure_threads_used); wait "$r8pid"
+      r8dl=$((t1 - t0)); [ "$r8dl" -gt "$r8best" ] && r8best=$r8dl
+    done
+    ge "r8 threads: 200 real threads raise the census by >= 150 (best of $r8try, delta $r8best)" "$r8best" 150  # host-limit: test-fixture the floor of the expected census delta
+    le "r8 threads: the census is a count of threads of this uid (sane upper bound, 4M)" "$(hc_measure_threads_used)" 4000000
+  fi
+  # disk: a REAL tmpfs path holding a 64 MiB file: free and total are told apart and match statvfs
+  if command -v python3 >/dev/null 2>&1 && [ -d /dev/shm ] && [ -w /dev/shm ]; then
+    r8s=$(mktemp -d /dev/shm/hc_r8.XXXXXX) && [ -d "$r8s" ] && {
+      dd if=/dev/zero of="$r8s/blob" bs=1M count=64 2>/dev/null
+      r8o=$(python3 -c 'import os,sys;s=os.statvfs(sys.argv[1]);print(s.f_bavail*s.f_frsize, s.f_blocks*s.f_frsize)' "$r8s"); set -- $r8o
+      r8f=$(hc_measure_disk_free_bytes "$r8s"); r8t=$(hc_measure_disk_total_bytes "$r8s")
+      eq "r8 disk: total equals statvfs f_blocks*f_frsize" "$r8t" "$2"
+      ge "r8 disk: free within 8 MiB of statvfs f_bavail*f_frsize (low)" $((r8f + 8388608)) "$1"; le "r8 disk: free within 8 MiB of statvfs (high)" "$r8f" $(($1 + 8388608))
+      ge "r8 disk: total - free >= 32 MiB (free is NOT the size column)" $((r8t - r8f)) 33554432
+      rm -f "${r8s:?}/blob"; rmdir "${r8s:?}"
+    }
+  fi
+  # census of the measuring commands: every external measuring command named in the library code is one of the covered
+  # ones. A new command (getconf, lscpu, stat, free...) fails here until it gets a success-value test of its own.
+  r8code=$(grep -v '^[[:space:]]*#' "$lib" | sed 's/[[:space:]]#.*$//')
+  r8found=''
+  for r8cmd in nproc awk sed head tail cat ps df id grep tr getconf lscpu stat free uname sysctl cut wc date uptime vmstat zzzfake_needle; do
+    printf '%s\n' "$r8code" | grep -Eq "(^|[^A-Za-z0-9_./-])$r8cmd( |\$)" && r8found="$r8found $r8cmd"
+  done
+  eq "r8 census (control needle: awk found, zzzfake_needle not): measuring commands of the library" "$r8found" " nproc awk sed head tail cat ps df id grep tr"
+  rm -f "${r8d:?}/la" "${r8d:?}/mi" "${r8d:?}/ready"; rmdir "${r8d:?}"
+fi
+
+# review r8 F9: an invalid override is announced, a valid or empty one is not
+r8n=$(mktemp -d) || exit 2
+for r8v in abc 0 -3 1.5; do
+  ( HELIX_JOBS=$r8v hc_jobs 1000 >/dev/null 2>"$r8n/e" ); grep -q "^host_capacity: NOTICE hc_jobs: HELIX_JOBS='$r8v' is not a decimal >= 1" "$r8n/e" && ok || bad "r8 F9 invalid HELIX_JOBS=$r8v ignored without a notice: $(cat "$r8n/e")"  # host-limit: test-fixture override value set to provoke the invalid-override notice
+done
+for r8v in abc 50 99; do   # host-limit: test-fixture values below the documented minimum of 100
+  ( HELIX_TIMEOUT_SCALE=$r8v hc_timeout_scale_pct >/dev/null 2>"$r8n/e" ); grep -q "^host_capacity: NOTICE hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE='$r8v' is not a decimal >= 100" "$r8n/e" && ok || bad "r8 F9 invalid HELIX_TIMEOUT_SCALE=$r8v ignored without a notice: $(cat "$r8n/e")"  # host-limit: test-fixture override value set to provoke the invalid-override notice
+done
+( HELIX_JOBS=2 hc_jobs 1000 >/dev/null 2>"$r8n/e" ); eq "r8 F9 a valid HELIX_JOBS prints no notice" "$(grep -c 'HELIX_JOBS=' "$r8n/e")" 0  # host-limit: test-fixture override value set to provoke the invalid-override notice
+( HELIX_JOBS= HELIX_TIMEOUT_SCALE= hc_jobs 1000 >/dev/null 2>"$r8n/e"; HELIX_TIMEOUT_SCALE= hc_timeout_scale_pct >/dev/null 2>>"$r8n/e" ); eq "r8 F9 an empty override is 'unset', no notice" "$(grep -c 'is not a decimal' "$r8n/e")" 0  # host-limit: test-fixture override value set to provoke the invalid-override notice
+( HELIX_TIMEOUT_SCALE=200 hc_timeout_scale_pct >/dev/null 2>"$r8n/e" ); eq "r8 F9 a valid HELIX_TIMEOUT_SCALE prints no notice" "$(grep -c 'HELIX_TIMEOUT_SCALE=' "$r8n/e")" 0  # host-limit: test-fixture override value set to provoke the invalid-override notice
+rm -f "${r8n:?}/e"; rmdir "${r8n:?}"
+
 echo "host_capacity: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

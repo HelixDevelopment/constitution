@@ -10,7 +10,7 @@
 # This gate FAILS on any NEW host-dependent literal in first-party tracked source that has none of those. Existing
 # literals are listed in the ratchet baseline (config/host_limits/baseline.tsv, a multiset: one row per key with the
 # count of identical lines); the gate FAILs on a new literal, on an extra copy, on a stale row (prune it in the same
-# change), on a baseline that allows more than the baseline at --base-ref (default: merge-base with main), and on a
+# change), on a baseline that allows more than the baseline at --base-ref (default: merge-base with the remote trunk tips, see below), and on a
 # baselined key whose count is higher than the number of such literal lines the file held at --base-ref (review r7 N7:
 # the baseline only grandfathers literals that already existed; a literal a change adds is derived, overridden or
 # annotated, never baselined). The pre-existence check runs on the first introduction of the baseline too (no baseline
@@ -19,8 +19,13 @@
 # ── Usage ─────────────────────────────────────────────────────────────────
 #   cm_host_limits_derived.sh [--root <dir>] [--baseline <file>] [--base-ref <ref>|--no-base-ref]
 #   default root: the constitution checkout this script lives in; default baseline: <root>/config/host_limits/baseline.tsv
-#   default base ref: `git merge-base HEAD main` in <root>. When no `main` ref exists or no merge-base resolves the gate
-#   is BLIND (exit 2) and says so: pass --base-ref <ref> or, deliberately, --no-base-ref (review r6: fail closed).
+#   default base ref (review r8 F3): the merge-base of HEAD with the REMOTE trunk tips refs/remotes/<remote>/{main,master}
+#   (with several remotes: with all of them, the oldest common ancestor), i.e. the last published state. `merge-base HEAD
+#   main` was HEAD itself for work committed on main and compared the tree with itself. With no remote trunk ref the
+#   local main/master is used only while it differs from HEAD; a base that cannot be told apart from HEAD, or no
+#   resolvable base at all, is BLIND (exit 2): pass --base-ref <ref> or, deliberately, --no-base-ref. When the base
+#   IS the HEAD commit (HEAD already published) the output says BASE-IS-HEAD and the PASS line says only uncommitted
+#   changes were compared.
 #   Every option that takes a value needs a non-empty one; a missing value is a usage error (64), never a hang.
 #
 # ── Inputs / Outputs ──────────────────────────────────────────────────────
@@ -95,12 +100,54 @@ done
 [ -n "$baseline" ] || baseline="$root/config/host_limits/baseline.tsv"
 command -v python3 >/dev/null 2>&1 || { echo "$GATE: BLIND — python3 not found" >&2; echo "VERDICT: BLIND ($GATE)"; exit 2; }
 [ -r "$scanner" ] || { echo "$GATE: BLIND — scanner not readable: $scanner" >&2; echo "VERDICT: BLIND ($GATE)"; exit 2; }
+base_note=""
 if [ "$no_base" -eq 0 ] && [ -z "$base_ref" ]; then   # fail closed (review r6): an unchecked ratchet is never a PASS
-  base_ref="$(git -C "$root" merge-base HEAD main 2>/dev/null)" || base_ref=""
-  [ -n "$base_ref" ] || blind "no merge-base of HEAD with main in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
+  # review r8 F3: the base is the state BEFORE the change under review. `merge-base HEAD main` is HEAD itself when the work is
+  # committed on main (the §11.4.288 default), which made the growth check compare the tree with itself and PASS. The
+  # reference is therefore the REMOTE trunk tips (refs/remotes/<remote>/{main,master}, the last published state); with
+  # several remotes the merge-base of HEAD with ALL of them (the oldest common ancestor, so a lagging mirror widens
+  # the check, never narrows it). With no remote trunk ref the local `main`/`master` is used only while it differs
+  # from HEAD; a HEAD that cannot be told apart from its base is BLIND.
+  _head="$(git -C "$root" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null)" || _head=""
+  [ -n "$_head" ] || blind "HEAD does not resolve in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
+  trunks=(); _r=""
+  while IFS= read -r _r; do
+    [ -n "$_r" ] || continue
+    for _b in main master; do
+      git -C "$root" rev-parse -q --verify "refs/remotes/$_r/$_b^{commit}" >/dev/null 2>&1 && trunks+=("refs/remotes/$_r/$_b")
+    done
+  done < <(git -C "$root" remote 2>/dev/null)
+  if [ "${#trunks[@]}" -gt 0 ]; then
+    base_ref="$(git -C "$root" merge-base --octopus HEAD "${trunks[@]}" 2>/dev/null)" || base_ref=""
+    [ -n "$base_ref" ] || blind "no common ancestor of HEAD with the remote trunk ref(s) ${trunks[*]} in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
+    base_note="BASE-SELECTION: merge-base of HEAD with the remote trunk ref(s) ${trunks[*]} = $base_ref"
+  else
+    for _b in main master; do
+      git -C "$root" rev-parse -q --verify "refs/heads/$_b^{commit}" >/dev/null 2>&1 || continue
+      base_ref="$(git -C "$root" merge-base HEAD "refs/heads/$_b" 2>/dev/null)" || base_ref=""
+      [ -n "$base_ref" ] || continue
+      if [ "$base_ref" = "$_head" ]; then
+        blind "no remote trunk ref, and HEAD is at or behind the local $_b: the base cannot be told apart from HEAD, so a committed change would be compared with itself (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
+      fi
+      base_note="BASE-SELECTION: no remote trunk ref; merge-base of HEAD with the local $_b = $base_ref"
+      break
+    done
+    [ -n "$base_ref" ] || blind "no merge-base of HEAD with a remote or local main/master in $root (pass --base-ref <ref>, or --no-base-ref to skip the growth check)"
+  fi
+fi
+base_is_head=0
+if [ -n "$base_ref" ]; then
+  _bc="$(git -C "$root" rev-parse -q --verify "$base_ref^{commit}" 2>/dev/null)" || _bc=""
+  _hc="$(git -C "$root" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null)" || _hc=""
+  [ -n "$_bc" ] && [ "$_bc" = "$_hc" ] && base_is_head=1
 fi
 args=(--gate --root "$root" --baseline "$baseline"); [ -n "$base_ref" ] && args+=(--base-ref "$base_ref")
 out="$(python3 "$scanner" "${args[@]}" 2>&1)"; rc=$?
+[ -z "$base_note" ] || printf '%s\n' "$base_note"
+if [ "$base_is_head" -eq 1 ]; then   # the PASS line must not claim more than was compared (§11.4.201)
+  echo "BASE-IS-HEAD: the base is the HEAD commit itself: committed changes are NOT compared, only uncommitted (working-tree) changes are"
+  out="$(printf '%s\n' "$out" | sed 's/^VERDICT: PASS (/VERDICT: PASS (base is HEAD, only uncommitted changes compared; /')"
+fi
 printf '%s\n' "$out"
 verdict="$(printf '%s\n' "$out" | sed -n 's/^VERDICT: \([A-Z]*\).*/\1/p')"
 # an exit code is believed only together with ONE matching VERDICT line: 0 with PASS, 1 with FAIL. Anything else (a

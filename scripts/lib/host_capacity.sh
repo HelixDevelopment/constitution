@@ -203,7 +203,7 @@ hc_measure_cores() (
   [ "$3" = max ] || _n=$(_hc_min "$_n" "$3")
   printf '%s\n' "$_n"
 )
-_hc_meminfo() { awk -v k="$1:" '$1==k {print $2; exit}' /proc/meminfo 2>/dev/null; }
+_hc_meminfo() { awk -v k="$1:" '$1==k {print $2; exit}' "${2:-/proc/meminfo}" 2>/dev/null; }   # [file] = a /proc/meminfo-shaped fixture (review r8 F2)
 # hc_measure_mem_total_kb: min(MemTotal, effective cgroup limit = min of memory.max/memory.high over the chain).
 hc_measure_mem_total_kb() (
   unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
@@ -248,10 +248,11 @@ hc_measure_threads_used() (
   [ -n "$_o" ] || return 2
   printf '%s\n' "$_o" | grep -c ''
 )
-# hc_measure_load_x100: 1-minute load average x 100.
+# hc_measure_load_x100 [file]: 1-minute load average x 100 (file defaults to /proc/loadavg; a /proc/loadavg-shaped
+#   fixture lets the real awk be tested on a controlled input, review r8 F2).
 hc_measure_load_x100() (
   unset IFS   # split with the default IFS whatever the caller uses (review r7 N2); the subshell keeps it local
-  awk '{ printf "%d\n", $1 * 100 }' /proc/loadavg 2>/dev/null | grep -E '^[0-9]+$' || return 2  # host-limit: derived measurement of load
+  awk '$1 ~ /^[0-9]+(\.[0-9]+)?$/ { printf "%d\n", int($1 * 100 + 0.5) }' "${1:-/proc/loadavg}" 2>/dev/null | grep -E '^[0-9]+$' || return 2  # host-limit: derived measurement of load
 )
 # hc_measure_disk_free_bytes <path> / hc_measure_disk_total_bytes <path>
 hc_measure_disk_free_bytes()  ( _d=$(df -B1 --output=avail "${1:-.}" 2>/dev/null | tail -n 1 | tr -d ' '); _hc_isnum "$_d" || return 2; printf '%s\n' "$_d"; )
@@ -388,6 +389,7 @@ hc_timeout_scale_pct() (
   if _hc_isnum "${HELIX_TIMEOUT_SCALE-}" && [ "$(_hc_norm "$HELIX_TIMEOUT_SCALE")" -ge 100 ]; then
     _hc_min "$(_hc_norm "$HELIX_TIMEOUT_SCALE")" 1000; printf '\n'; return 0   # same x10 ceiling as the derived scale
   fi
+  [ -z "${HELIX_TIMEOUT_SCALE-}" ] || _hc_notice "hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE='$HELIX_TIMEOUT_SCALE' is not a decimal >= 100; ignored, the scale is derived (review r8 F9)"
   _c=$(hc_measure_cores) || { _hc_notice "hc_timeout_scale_pct: core count unmeasurable; scale 100 (the reference budget, unscaled)"; printf '100\n'; return 0; }
   _l=$(hc_measure_load_x100) || { _hc_notice "hc_timeout_scale_pct: load unmeasurable; load factor 1 (load taken as 0)"; _l=0; }
   hc_derive_timeout_scale_pct "$_c" "$_l"
@@ -416,6 +418,7 @@ hc_jobs() (
     _mem_cap=$(hc_derive_jobs "$_c" "$_a" "$_t" "$_pj" "$_l" "$_u" "$_tp" "$_p" nocpu) || _mem_cap=1
     _hc_min "$_o" "$_mem_cap"; printf '\n'; return 0
   fi
+  [ -z "${HELIX_JOBS-}" ] || _hc_notice "hc_jobs: HELIX_JOBS='$HELIX_JOBS' is not a decimal >= 1; ignored, the job count is derived (review r8 F9)"   # host-limit: override notice naming the HELIX_JOBS override variable
   printf '%s\n' "$_d"
 )
 # hc_ceiling_kb: §12.6 ceiling for this host.

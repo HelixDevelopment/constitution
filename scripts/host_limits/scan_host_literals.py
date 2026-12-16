@@ -110,10 +110,10 @@ KINDS = [
     # review r7 N5: the `timeout` command takes short options with or without an argument (-s KILL, -k5, -v), long ones
     # (--kill-after=5, --signal TERM, --preserve-status) and a duration with a fraction or a unit (0.5s, 2d)
     ("timeout", re.compile(r"(?<![\w-])timeout\s+(?:(?:-[A-Za-z]\s+(?!-)\S+|--?[A-Za-z][\w-]*(?:=\S+|\s+[A-Z]{3,}\b)?)\s+)*"
-                           r"\d+(?:\.\d+)?[smhd]?(?!\w|\.\d)|timeout\s*=\s*\d+|TIMEOUT\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|--timeout[= ]\d+|deadline\w*\s*[:=]\s*\d+|WATCHDOG\w*\s*[:=]\s*\d+|TimeoutSec=\d+|BUDGET\w*_S(?:EC)?S?\s*[:=]\s*\d+|wait_for\(.*timeout", re.I)),
+                           r"\d+(?:\.\d+)?[smhd]?(?!\w|\.\d)|TIMEOUT\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|--timeout[= ]\d+|deadline\w*\s*[:=]\s*\d+|WATCHDOG\w*\s*[:=]\s*\d+|BUDGET\w*_S(?:EC)?S?\s*[:=]\s*\d+|wait_for\(.*timeout", re.I)),
     ("sleep", re.compile(r"(?<![\w.])sleep\s+\d+(?:\.\d+)?\b|time\.sleep\(\s*\d|SLEEP\w*\s*[:=]\s*\d+|INTERVAL\w*\s*[:=]\s*\d+|POLL\w*\s*[:=]\s*\d+", re.I)),
-    ("retry", re.compile(r"(?:RETRIES|RETRY|ATTEMPTS?|BACKOFF)\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|max_(?:retries|attempts)\s*=\s*\d+|retries\s*=\s*\d+|seq\s+1\s+\d+.*(?:retry|attempt|try)", re.I)),
-    ("batch", re.compile(r"(?:BATCH|CHUNK)\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|batch_size\s*=\s*\d+", re.I)),
+    ("retry", re.compile(r"(?:RETRIES|RETRY|ATTEMPTS?|BACKOFF)\w*\s*[:=]\s*\$?\{?\w*:?-?\d+|max_(?:retries|attempts)\s*=\s*\d+|seq\s+1\s+\d+.*(?:retry|attempt|try)", re.I)),
+    ("batch", re.compile(r"(?:BATCH|CHUNK)\w*\s*[:=]\s*\$?\{?\w*:?-?\d+", re.I)),
 ]
 
 # review r7 N5: named grammar alternatives for shapes the KINDS above missed. They run AFTER the KINDS, so a number a
@@ -168,6 +168,59 @@ GRAMMAR_ALTS = [   # (name, kind, regex) -- host-limit: constant classifier rege
     ("quoted-key-duration", "timeout", re.compile(   # {"timeout": 30}, kw["timeout_s"] = 30, "poll_interval": 5
         r"[\"'](?:[A-Za-z]\w*_)?(?:timeout|deadline|interval|budget)(?:_?(?:s|secs?|seconds|ms))?[\"']"
         r"(?:\s*:|\]\s*=)\s*" + _NZ, re.I)),
+]
+# review r8 F5 (class N5 recurs): the OPTION families of other tools and languages. Round 7 listed the shapes of `timeout`,
+# `sleep` and a few Python/Go calls; the same class has the timeout, retry, worker and memory options of curl, wget, ssh,
+# systemd, read, ping, nc, flock, docker, asyncio, Go and JVM. Each family is one alternative with needles in both
+# directions, and EVERY top-level branch of EVERY alternative needs a needle that fails without that branch (the
+# branch-coverage check of the self-test; round-7 mutants S-own2, S-own5/6/8 survived because only whole regexes were pinned).
+# host-limit: constant classifier regex text, not a limit
+_NU = _NZ + r"[A-Za-z]{0,3}(?![\w.$])"   # a non-zero number with an optional unit; a variable or an expansion is not matched
+_Q = r"[\"']?"
+GRAMMAR_ALTS += [
+    ("cli-duration-option", "timeout", re.compile(
+        r"(?<![\w-])--(?:max-time|connect-timeout|retry-max-time|speed-time|expect100-timeout|keepalive-time|read-timeout|dns-timeout"
+        r"|contimeout|idle-timeout|wait-timeout|stop-timeout|request-timeout|time-limit|http-timeout|health-interval|health-timeout"
+        r"|health-start-period)[= ]" + _Q + _NU)),
+    ("curl-wget-short-timeout", "timeout", re.compile(
+        r"(?<![\w-])curl\b[^\n#|;&]*?\s-m\s*" + _Q + _NU
+        + r"|(?<![\w-])wget\b[^\n#|;&]*?\s-T\s*" + _Q + _NU)),
+    ("ssh-systemd-interval-key", "sleep", re.compile(
+        r"(?<![\w-])RestartSec\s*[= ]\s*" + _Q + _NU)),
+    ("ssh-systemd-count-key", "retry", re.compile(
+        r"(?<![\w-])(?:ServerAliveCountMax|StartLimitBurst)\s*[= ]\s*" + _Q + _NZ + r"(?![\w.$])")),
+    ("runtime-max-sec", "timeout", re.compile(
+        r"(?<![\w-])RuntimeMaxSec\s*[= ]\s*" + _Q + _NU)),
+    ("read-timeout-flag", "timeout", re.compile(
+        r"(?<![\w-])read\s+(?:[^\n#;|&]*?\s)?-t\s*" + _Q + _NU)),
+    ("net-tool-wait-option", "timeout", re.compile(
+        r"(?<![\w-])(?:ping6?|nc|ncat|netcat|flock|ssh-keyscan|(?:docker|podman)\s+stop)\s+(?:[^\n#;|&]*?\s)?-[WwTt]\s*" + _Q + _NU)),
+    ("timeout-call", "timeout", re.compile(
+        r"(?<![\w.])(?:asyncio\.|async_timeout\.)timeout\(\s*" + _NZ
+        + r"|(?<![\w.])(?:socket\.)?setdefaulttimeout\(\s*" + _NZ
+        + r"|(?<![\w.])AbortSignal\.timeout\(\s*" + _NZ
+        + r"|(?<![\w.])time\.Duration\(\s*" + _NZ + r"\s*\)\s*\*\s*time\.(?:Millisecond|Second|Minute|Hour)\b"
+        + r"|(?<![\w.])(?:time\.)?ParseDuration\(\s*\"" + _NZ)),
+    ("timeout-tuple", "timeout", re.compile(
+        r"(?<![\w.])(?:\w+_)?timeout\s*=\s*\(\s*" + _NZ + r"\s*(?:,\s*" + _NZ + r"\s*)?\)")),
+    ("async-sleep-call", "sleep", re.compile(
+        r"(?<![\w.])(?:asyncio|trio|anyio)\.sleep\(\s*" + _NZ + r"|(?<![\w.])await\s+sleep\(\s*" + _NZ)),
+    ("poll-interval-option", "sleep", re.compile(
+        r"(?<![\w-])watch\s+(?:[^\n#;|&]*?\s)?-n\s*" + _Q + _NU
+        + r"|(?<![\w-])--(?:interval|poll-interval|sleep-interval|retry-delay|retry-wait|wait-interval|delay)[= ]" + _Q + _NU)),
+    ("retry-count-option", "retry", re.compile(
+        r"(?<![\w-])--(?:retry|retries|max-retries|tries|attempts|retry-count)[= ]" + _Q + _NZ + r"(?![\w.$])")),
+    ("worker-count-option", "parallelism", re.compile(
+        r"(?<![\w-])--(?:max-workers|workers|threads|num-threads|num-workers|concurrency|max-parallel|parallel|processes|procs"
+        r"|n-jobs|numprocesses)[= ]" + _Q + _NZ + r"(?![\w.$])"
+        + r"|(?<![\w-])pytest\b[^\n#;|&]*?\s-n\s*" + _Q + _NZ + r"(?![\w.$])"
+        + r"|(?<![\w-])mvnw?\b[^\n#;|&]*?\s-T\s*" + _Q + _NZ + r"(?![\w.$])")),
+    ("jvm-go-memory-flag", "heap", re.compile(
+        r"(?<![\w-])-Xms\d+[kKmMgG]?|(?<![\w-])-XX:(?:MaxRAMPercentage|InitialRAMPercentage|MaxHeapSize|MaxRAM)=\d+")),
+    ("ulimit-nofile", "threads", re.compile(
+        r"(?<![\w-])ulimit\s+(?:-[SH]\s+)?-[SH]?n\s+\d+")),
+    ("ulimit-cpu-time", "timeout", re.compile(
+        r"(?<![\w-])ulimit\s+(?:-[SH]\s+)?-[SH]?t\s+\d+")),
 ]
 _GDISABLED: set = set()   # self-test only: grammar alternatives switched off to prove each positive needle needs its own
 
@@ -520,7 +573,10 @@ def annotation(comment: str):
     return a if len(reason.split()) >= 2 else None
 
 
-DIRS = ("scripts/", "tests/", "progressive/", "actions/", "plugins/", "mcp/", "upstreams/", "skills/", "templates/")
+DIRS = ("scripts/", "tests/", "progressive/", "actions/", "plugins/", "mcp/", "upstreams/", "skills/", "templates/",
+        ".specify/scripts/", ".pi/extensions/", "assets/")   # review r8 F9: the tooling trees outside scripts/ that run on a host (spec-kit scripts, pi extensions, asset generators)
+# NOT in the corpus, on purpose: docs/ (evidence, analysis and mission scripts run once by an author, never as tooling), submodules/
+# (a pinned dependency's own code is the dependency's), and everything that is not code or unit text.
 EXTS = (".sh", ".bash", ".py", ".js", ".mjs", ".ts", ".go", ".yaml", ".yml", ".service", ".timer", ".toml")
 CONTROL = "host-limit-control-needle"
 
@@ -531,19 +587,21 @@ def git_env() -> dict:
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
+def in_corpus(p: str) -> bool:
+    """True when the git-tracked path p is scanned (one rule for tracked_files and the selftest)."""
+    if not p or p.startswith("submodules/"):
+        return False
+    top = "/" not in p
+    if (p.startswith(DIRS) or top) and p.endswith(EXTS):
+        return True
+    return p.startswith(DIRS) and "." not in os.path.basename(p)
+
+
 def tracked_files(root: str) -> list[str]:
     out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, check=False, env=git_env())
     if out.returncode != 0:
         return []
-    files = []
-    for p in out.stdout.decode("utf-8", "replace").split("\0"):
-        if not p or p.startswith("submodules/"):
-            continue
-        top = "/" not in p
-        if (p.startswith(DIRS) or top) and p.endswith(EXTS):
-            files.append(p)
-        elif p.startswith(DIRS) and "." not in os.path.basename(p):
-            files.append(p)  # extension-less scripts
+    files = [p for p in out.stdout.decode("utf-8", "replace").split("\0") if in_corpus(p)]
     return files
 
 
@@ -763,6 +821,7 @@ DERIVED_NEEDLES = [  # (alternative, path, line, kind, expected) -- host-limit: 
     ("ulimit-u-read", "n.sh", 'JOBS=$(( $(xulimit -u) / 64 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
     ("df-cmd", "n.sh", 'JOBS=$(( $(df -P . | wc -l) / 2 ))', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
     ("df-cmd", "n.sh", 'JOBS=$(( $(pdf -o x | wc -l) / 2 ))', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
+    ("df-cmd", "n.sh", 'JOBS=$(( $(du -sk . | wc -l) / 2 ))', "parallelism", "literal"),  # host-limit: test-fixture r8 S-own7 du is not a capacity measurement
     ("cpu-count-call", "n.py", 'JOBS = os.cpu_count() // 2', "parallelism", "derived"),  # host-limit: test-fixture r6 needle text
     ("cpu-count-call", "n.py", 'JOBS = my_cpu_count // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 part of a word
     ("cpu-count-call", "n.py", 'JOBS = cpu_count_cache // 2', "parallelism", "literal"),  # host-limit: test-fixture r6 not a call
@@ -817,6 +876,13 @@ NEEDLE_FILES = [  # (path, lines, line number, kind, field, expected): reset rul
 # review r7 N5: every grammar alternative in both directions. "hit": the scan reports a literal of the alternative's kind
 # at the alternative's own number, and does NOT with the alternative switched off (load-bearing). "none": the
 # alternative's regex does not match the near-miss text at all.
+CORPUS_NEEDLES = [   # (tracked path, in the corpus?) -- host-limit: test-fixture r8 corpus boundary needles
+    ("scripts/a.sh", True), ("scripts/tool", True), ("run.sh", True), (".specify/scripts/bash/common.sh", True),
+    (".pi/extensions/x.ts", True), ("assets/process_logo.sh", True), ("tests/t.py", True),
+    ("docs/qa/x/probe.sh", False), ("docs/mission/v74/a.py", False), ("submodules/dep/scripts/a.sh", False),
+    ("scripts/README.md", False), (".specify/templates/a.md", False), ("assets/logo.png", False), ("", False),
+]
+KIND_NEEDLES: list = []   # (kind, text) -- host-limit: test-fixture, filled below
 GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixture needle table below
     ("timeout-kill-after", "n.sh", 'timeout --kill-after=5 300 make', "hit"),  # host-limit: test-fixture r7 needle text
     ("timeout-kill-after", "n.sh", 'timeout -s KILL -k 2 5 make', "hit"),  # host-limit: test-fixture r7 needle text
@@ -876,6 +942,108 @@ GRAMMAR_NEEDLES = [  # (alternative, path, text, want) -- host-limit: test-fixtu
 NEEDLE_NEG = ['echo "hello world"', 'x_zq_fabricated_token_9 = "abc"', 'version = "1.2.3"',
               'timeout --kill-after="$K" --signal TERM "$T" make']   # r7 N5: option forms without a number
 NEEDLE_COMMENT = [('timeout 30 x  # (no class) ', "code"), ('# timeout 30 in prose', "comment")]  # host-limit: test-fixture comment detection
+
+
+# review r8 F5/F7: needles for the option families and for every KINDS branch; every text is a fixture, not a limit.
+KIND_NEEDLES.extend([  # host-limit: test-fixture r8 needle table
+    ("heap", "node --max-old-space-size=4096 x.js"), ("heap", "HEAP_MB=512"), ("heap", "java -Xmx2g -jar a.jar"),  # host-limit: test-fixture r8 needle text
+    ("mem-fraction", "x=0.5 * mem"), ("mem-fraction", "avail_kb * 0.7"), ("mem-fraction", "MEM_PCT=75"),  # host-limit: test-fixture r8 needle text
+    ("disk", "DISK_GB=50"), ("disk", "tripwire-min-gib 5"),  # host-limit: test-fixture r8 needle text
+    ("memory", "keep the reserve at 4 GiB"), ("memory", "MemoryMax=512M"), ("memory", "MemoryHigh=400M"), ("memory", "mem_limit: 512"),  # host-limit: test-fixture r8 needle text
+    ("threads", "RLIMIT_NPROC = 4096"), ("threads", "TasksMax=512"),  # host-limit: test-fixture r8 needle text
+    ("parallelism", "make --jobs 4"), ("parallelism", "max_workers=8"), ("parallelism", "xargs -0 -n1 -P 8 echo"),  # host-limit: test-fixture r8 needle text
+    ("parallelism", "Pool(4)"), ("parallelism", "GOMAXPROCS=4 go test"), ("parallelism", "processes = 4"),  # host-limit: test-fixture r8 needle text
+    ("load-psi", "avg10 > 20"), ("load-psi", "read a < /proc/loadavg"), ("load-psi", "LOAD_MAX=30"), ("load-psi", "load > 25"), ("load-psi", "PSI_MAX=10"),  # host-limit: test-fixture r8 needle text
+    ("timeout", "--timeout 30"), ("timeout", "TIMEOUT_S=30"), ("timeout", "deadline_s=30"), ("timeout", "WATCHDOG_SEC=60"),  # host-limit: test-fixture r8 needle text
+    ("timeout", "BUDGET_S=30"), ("timeout", "await asyncio.wait_for(x, timeout=5)"),  # host-limit: test-fixture r8 needle text
+    ("sleep", "SLEEP_S=5"), ("sleep", "INTERVAL_S=5"), ("sleep", "POLL_S=2"),  # host-limit: test-fixture r8 needle text
+    ("retry", "RETRIES=3"), ("retry", "max_attempts = 3"), ("retry", "for i in $(seq 1 5); do try"),  # host-limit: test-fixture r8 needle text
+    ("batch", "BATCH_SIZE=100"),  # host-limit: test-fixture r8 needle text
+])
+GRAMMAR_NEEDLES += [  # host-limit: test-fixture r8 needle table
+    ("loop-counter-bound", "n.sh", 'for ((i=0; i<30; i++)); do', "hit"),  # host-limit: test-fixture r8 needle text
+    ("make-j-quoted", "n.sh", 'make --jobs "4"', "hit"),  # host-limit: test-fixture r8 needle text
+    ("cpu-affinity", "n.sh", 'AllowedCPUs=0-3', "hit"),  # host-limit: test-fixture r8 needle text
+    ("ulimit-mem", "n.sh", 'prlimit --as=1000000 x', "hit"),  # host-limit: test-fixture r8 needle text
+    ("pow-bytes", "n.py", 'x = 4 * 2 ** 30', "hit"),  # host-limit: test-fixture r8 needle text
+    ("cli-duration-option", "n.sh", 'tool --connect-timeout 7 u', "hit"), ("cli-duration-option", "n.sh", 'tool --max-time=30 u', "hit"),  # host-limit: test-fixture r8 needle text
+    ("cli-duration-option", "n.sh", 'tool --max-time "$T" u', "none"), ("cli-duration-option", "n.sh", 'tool --max-timer 30', "none"),  # host-limit: test-fixture r8 needle text
+    ("curl-wget-short-timeout", "n.sh", 'curl -sS -m 10 http://x', "hit"), ("curl-wget-short-timeout", "n.sh", 'wget -q -T 15 http://x', "hit"),  # host-limit: test-fixture r8 needle text
+    ("curl-wget-short-timeout", "n.sh", 'curl -sS -m "$T" http://x', "none"), ("curl-wget-short-timeout", "n.sh", 'curl -sS -mx 10 http://x', "none"),  # host-limit: test-fixture r8 needle text
+    ("ssh-systemd-interval-key", "n.sh", 'RestartSec=5', "hit"),  # host-limit: test-fixture r8 needle text
+    ("ssh-systemd-interval-key", "n.sh", 'RestartSec=$S', "none"), ("ssh-systemd-interval-key", "n.sh", 'RestartSec=0', "none"),  # host-limit: test-fixture r8 needle text
+    ("ssh-systemd-count-key", "n.sh", 'ssh -o ServerAliveCountMax=3 h', "hit"), ("ssh-systemd-count-key", "n.sh", 'StartLimitBurst=3', "hit"),  # host-limit: test-fixture r8 needle text
+    ("ssh-systemd-count-key", "n.sh", 'StartLimitBurst=$B', "none"), ("ssh-systemd-count-key", "n.sh", 'StartLimitBurst=0', "none"),  # host-limit: test-fixture r8 needle text
+    ("runtime-max-sec", "n.sh", 'RuntimeMaxSec=300', "hit"), ("runtime-max-sec", "n.sh", 'RuntimeMaxSec=infinity', "none"),  # host-limit: test-fixture r8 needle text
+    ("read-timeout-flag", "n.sh", 'read -r -t 5 line', "hit"), ("read-timeout-flag", "n.sh", 'read -r -t "$T" line', "none"),  # host-limit: test-fixture r8 needle text
+    ("net-tool-wait-option", "n.sh", 'ping -c 1 -W 2 h', "hit"), ("net-tool-wait-option", "n.sh", 'nc -w 3 h 22', "hit"),  # host-limit: test-fixture r8 needle text
+    ("net-tool-wait-option", "n.sh", 'docker stop -t 20 c', "hit"), ("net-tool-wait-option", "n.sh", 'ping -c 1 -W "$W" h', "none"),  # host-limit: test-fixture r8 needle text
+    ("timeout-call", "n.py", 'async with asyncio.timeout(30):', "hit"), ("timeout-call", "n.py", 'socket.setdefaulttimeout(20)', "hit"),  # host-limit: test-fixture r8 needle text
+    ("timeout-call", "n.js", 'AbortSignal.timeout(5000)', "hit"), ("timeout-call", "n.go", 'd := time.Duration(30) * time.Second', "hit"),  # host-limit: test-fixture r8 needle text
+    ("timeout-call", "n.go", 'time.ParseDuration("30s")', "hit"), ("timeout-call", "n.py", 'asyncio.timeout(t)', "none"),  # host-limit: test-fixture r8 needle text
+    ("timeout-tuple", "n.py", 'requests.get(u, timeout=(3, 30))', "hit"), ("timeout-tuple", "n.py", 'requests.get(u, timeout=(c, r))', "none"),  # host-limit: test-fixture r8 needle text
+    ("async-sleep-call", "n.py", 'await asyncio.sleep(30)', "hit"), ("async-sleep-call", "n.py", 'await sleep(5)', "hit"),  # host-limit: test-fixture r8 needle text
+    ("async-sleep-call", "n.py", 'await asyncio.sleep(delay)', "none"), ("async-sleep-call", "n.py", 'await asyncio.sleep(0)', "none"),  # host-limit: test-fixture r8 needle text
+    ("poll-interval-option", "n.sh", 'watch -n 5 cmd', "hit"), ("poll-interval-option", "n.sh", 'tool --poll-interval 5', "hit"),  # host-limit: test-fixture r8 needle text
+    ("poll-interval-option", "n.sh", 'watch -n "$N" cmd', "none"),  # host-limit: test-fixture r8 needle text
+    ("retry-count-option", "n.sh", 'tool --retries 5', "hit"), ("retry-count-option", "n.sh", 'tool --retries "$R"', "none"),  # host-limit: test-fixture r8 needle text
+    ("worker-count-option", "n.sh", 'tool --workers 4', "hit"), ("worker-count-option", "n.sh", 'pytest -n 8 t', "hit"),  # host-limit: test-fixture r8 needle text
+    ("worker-count-option", "n.sh", 'mvn -T 4 package', "hit"), ("worker-count-option", "n.sh", 'tool --workers "$W"', "none"),  # host-limit: test-fixture r8 needle text
+    ("jvm-go-memory-flag", "n.sh", 'java -Xms512m -jar a', "hit"), ("jvm-go-memory-flag", "n.sh", 'java -XX:MaxRAMPercentage=75 -jar a', "hit"),  # host-limit: test-fixture r8 needle text
+    ("jvm-go-memory-flag", "n.sh", 'java -Xms$H -jar a', "none"),  # host-limit: test-fixture r8 needle text
+    ("ulimit-nofile", "n.sh", 'ulimit -n 65536', "hit"), ("ulimit-nofile", "n.sh", 'ulimit -n "$N"', "none"),  # host-limit: test-fixture r8 needle text
+    ("ulimit-cpu-time", "n.sh", 'ulimit -t 300', "hit"), ("ulimit-cpu-time", "n.sh", 'ulimit -t "$T"', "none"),  # host-limit: test-fixture r8 needle text
+]
+
+
+def _top_alts(src: str) -> list:
+    """review r8 F7: split a regex source at its TOP-LEVEL `|` (not inside a group, a class or after a backslash), so that every
+    branch of an alternation can be required to have a needle that fails without it (round-7 survivors S-own2/5/6/8 were
+    branches nobody pinned)."""
+    out, depth, cls, esc, cur = [], 0, False, False, []
+    for ch in src:
+        if esc:
+            cur.append(ch); esc = False; continue
+        if ch == "\\":
+            cur.append(ch); esc = True; continue
+        if cls:
+            cur.append(ch); cls = ch != "]"; continue
+        if ch == "[":
+            cls = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "|" and depth == 0:
+            out.append("".join(cur)); cur = []; continue
+        cur.append(ch)
+    out.append("".join(cur))
+    return out
+
+
+def _branch_gaps(name: str, rx, texts: list) -> list:
+    """The branches of `rx` for which no text in `texts` changes the first match when the branch is removed."""
+    alts = _top_alts(rx.pattern)
+    gaps = []
+    if len(alts) < 2:
+        return gaps
+    for i, a in enumerate(alts):
+        rest = "|".join(alts[:i] + alts[i + 1:])
+        try:
+            red = re.compile(rest, rx.flags)
+        except re.error:
+            gaps.append(f"{name} branch {i} ({a[:40]!r}): the remainder does not compile")
+            continue
+        ok = False
+        for tx in texts:
+            m1, m2 = rx.search(tx), red.search(tx)
+            if m1 and (not m2 or m2.span() != m1.span()):
+                ok = True
+                break
+        if not ok:
+            gaps.append(f"{name} branch {i} ({a[:48]!r}) has no load-bearing needle")
+    return gaps
+
 
 
 def selftest() -> int:
@@ -976,10 +1144,31 @@ def selftest() -> int:
     for a in sorted({a for a, *_r in GRAMMAR_NEEDLES} - set(galts)):
         print(f"NEEDLE FAIL coverage: grammar needle names unknown alternative {a}")
         bad += 1
+    for kk, ktx in KIND_NEEDLES:   # review r8 F7: each branch needle is reported as its own kind (a removed branch is caught here)
+        if not any(h["kind"] == kk for h in scan_lines("<needle>.sh", [ktx])):
+            print(f"NEEDLE FAIL kind-branch: {ktx!r} is not reported as {kk}")
+            bad += 1
+    # review r8 F7: every top-level branch of every KINDS regex and every grammar alternative is load-bearing for a needle
+    kpool = [x[0] for x in NEEDLE_POS] + [x[0] for x in NEEDLE_PY] + [x[0] for x in NEEDLE_MULTI] + [x[1] for x in KIND_NEEDLES]
+    for kname, krx in KINDS:
+        ktexts = [x[1] for x in KIND_NEEDLES if x[0] == kname] + kpool
+        for g in _branch_gaps(f"kind {kname}", krx, ktexts):
+            print(f"NEEDLE FAIL branch: {g}")
+            bad += 1
+    for gname, (_gk, grx) in galts.items():
+        gtexts = [tx for a, _p, tx, w in GRAMMAR_NEEDLES if a == gname and w == "hit"]
+        for g in _branch_gaps(f"grammar {gname}", grx, gtexts):
+            print(f"NEEDLE FAIL branch: {g}")
+            bad += 1
+    # review r8 F9: the corpus boundary itself is needled (an unlisted tooling tree or a leaked docs/submodule path is caught)
+    for cpath, cwant in CORPUS_NEEDLES:
+        if in_corpus(cpath) != cwant:
+            print(f"NEEDLE FAIL corpus: {cpath!r} in_corpus={in_corpus(cpath)} (want {cwant})")
+            bad += 1
     print(f"NEEDLES: {len(NEEDLE_POS)} positive, {len(NEEDLE_PY)} python, {len(NEEDLE_MULTI)} multi, {len(NEEDLE_LINES)} multi-line, "
           f"{len(DERIVED_NEEDLES)} derivation ({len(names)} alternatives, both directions), "
           f"{len(GRAMMAR_NEEDLES)} grammar ({len(galts)} alternatives, both directions), {len(NEEDLE_FILES)} file, "
-          f"{len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {bad} failed")
+          f"{len(NEEDLE_NEG)} negative, {len(NEEDLE_COMMENT)} comment, {len(CORPUS_NEEDLES)} corpus, {bad} failed")
     return 0 if bad == 0 else 2
 
 

@@ -96,13 +96,18 @@ M = [
     ("H25", [('if minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null)"; then', 'if minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null || echo 1024)"; then')], "U84", "review r7 N9: a non-decimal RLIMIT_NPROC silently takes the historical 1024 reserve again"),
     ("H26", [("""echo "PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '$(san "$tl" | cut -c1-40)')"; ok=1""", ":")], "U84", "review r7 N9: an unreadable RLIMIT_NPROC is not reported and does not fail the preflight"),
     ("H27", [('if [ "$tl" != "unlimited" ] && [ "$tl" != unreadable ]; then', 'if [ "$tl" != "unlimited" ]; then')], "U84", "review r7 N9: the headroom arithmetic runs on an unreadable RLIMIT_NPROC (shell noise)"),
-    ("H28", [('svw="$(hc_timeout "$svb" 2>/dev/null)" || svw=""', 'svw="$svb"')], "U83", "review r7 N8: the supervisor-exit wait is the fixed base again (not scaled to the host)"),
+    ("H28", [('svw="$(hc_timeout "$svb")" || svw=""', 'svw="$svb"')], "U83", "review r7 N8: the supervisor-exit wait is the fixed base again (not scaled to the host)"),
     ("H29", [('[ "$i" -lt $((svw * 10)) ] || say "WARN: supervisor', '[ "$i" -lt $((svw * 10)) ] || : "WARN: supervisor')], "U83", "review r7 N8: an expired supervisor-exit wait returns silently"),
     ("H30", [('while [ "$i" -lt $((svw * 10)) ]; do', 'while [ "$i" -lt 300 ]; do')], "U83", "review r7 N8: the wait loop ignores the derived bound (fixed 30 s again)"),  # host-limit: test-fixture H30 mutant text restoring the fixed 30 s loop bound
     ("H31", [("''|*[!0-9]*|0*) ;; *) [ \"${#CG_SAFE_TEST_SVEXIT_BASE_S}\" -gt 6 ]", "''|*[!0-9]*) ;; *) [ \"${#CG_SAFE_TEST_SVEXIT_BASE_S}\" -gt 6 ]")], "U83", "review r7 N8: a test base of 0 is accepted (a zero wait)"),
     ("H32", [('case "$svw" in \'\'|*[!0-9]*) say "NOTICE: supervisor-exit wait not derivable', 'case "$svw" in \'\'|*[!0-9]*) : "NOTICE: supervisor-exit wait not derivable')], "U83", "review r7 N8: the fallback to the reference base is silent"),
-    ("H33", [('[ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 6 ] || svb=', '[ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 99 ] || svb=')], "U83", "review r7 branch sweep: a test base of more than 6 digits is accepted (the guard of the test-only override)"),
+    ("H33", [('[ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 6 ] || [ "$CG_SAFE_TEST_SVEXIT_BASE_S" -ge "$svb" ] || svb=', '[ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 99 ] || [ "$CG_SAFE_TEST_SVEXIT_BASE_S" -ge "$svb" ] || svb=')], "U83", "review r7 branch sweep: a test base of more than 6 digits is accepted (the guard of the test-only override)"),
     ("H34", [('command -v hc_timeout >/dev/null 2>&1 || { [ -r "$HC_LIB" ] && . "$HC_LIB"; }', ":")], "U83", "review r7 own: the --wait path no longer sources the capacity library (hc_timeout is undefined in the $(...) subshell, so the wait silently falls back to the unscaled base)"),
+    ("H35", [('[ "$CG_SAFE_TEST_SVEXIT_BASE_S" -ge "$svb" ] || svb=', ':; svb=')], "U85", "review r8 F9: the test-only wait base may lengthen the production base again (no shorter-only guard)"),
+    ("H36", [('svw="$(hc_timeout "$svb")" || svw=""', 'svw="$(hc_timeout "$svb" 2>/dev/null)" || svw=""')], "U85", "review r8 F8: the library NOTICE of hc_timeout is discarded at the --wait call site again"),
+    ("H37", [('cores="$(hc_measure_cores 2>/dev/null)" || cores=""', 'cores=1')], "U86", "review r8 F1: the preflight core count is a constant 1 instead of the measured one"),
+    ("H38", [('hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null', 'hc_derive_thread_reserve "$tl" 1 2>/dev/null')], "U86", "review r8 F1: the thread reserve ignores the measured cores"),
+    ("H39", [('hc_derive_pids_binding "$cores" "$pids" "$rh"', 'hc_derive_pids_binding 1 "$pids" "$rh"')], "U86", "review r8 F1: the pids-binding level ignores the measured cores"),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 

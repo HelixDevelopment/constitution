@@ -7,7 +7,7 @@
 #              R16-R24 round-2, R26-R29 round-2 re-review, R30-R35 round-2.1 (S-1/T-1..T-3), H01-H24 dynamic limits
 #              (H16-H21 = review r3 CM2/CM4/CM5/R3-A/R3-G + r4; H22-H24 = review r4 RV-P2/RV-P4 + the pids.max 0 nit; H25-H32 = review r7 N8/N9), R25 = identity NEGATIVE CONTROL that must stay green)
 #              to a COPY of the tooling and require that the NAMED unit case(s) of
-#              test_unit_safe.sh (U47-U84) turn RED (exit 1 + each named RESULT line FAIL). The
+#              test_unit_safe.sh (U47-U86) turn RED (exit 1 + each named RESULT line FAIL). The
 #              unmutated copy (golden-false) must run every case of ALL_CASES fully GREEN.
 # Usage        bash test_memfloor_mutations.sh                 (golden-false + all mutants)
 #              ONLY=MF1,R07 bash test_memfloor_mutations.sh    (ONLY=GOLD for golden-false)
@@ -28,7 +28,7 @@ CG_DIR="$(cd "$HERE/.." && pwd)"
 . "$HERE/lib_test.sh"
 W="$(t_workdir memfloor_mut)"
 echo "workdir $W"
-ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63,U66,U67,U68,U69,U70,U71,U72,U73,U74,U75,U76,U77,U78,U79,U80,U81,U83,U84"
+ALL_CASES="U47,U48,U49,U50,U51,U52,U53,U54,U55,U56,U57,U58,U59,U60,U61,U62,U63,U66,U67,U68,U69,U70,U71,U72,U73,U74,U75,U76,U77,U78,U79,U80,U81,U83,U84,U85,U86"
 
 make_copy() {
     # make_copy <dir> — the whole tooling dir (small), minus caches
@@ -53,7 +53,7 @@ if t_want GOLD; then
     make_copy "$W/copy_GOLD"
     rc="$(run_cases "$W/copy_GOLD" GOLD "$ALL_CASES")"
     [ "$rc" = "0" ]
-    t_check GOLD "unmutated tooling: ALL_CASES (U47-U84) all GREEN (golden-false)" $? "exit=$rc $(grep -E '^SUMMARY' "$W/GOLD.log")"
+    t_check GOLD "unmutated tooling: ALL_CASES (U47-U86) all GREEN (golden-false)" $? "exit=$rc $(grep -E '^SUMMARY' "$W/GOLD.log")"
 fi
 
 # The mutant table is listed ONCE into a file whose exit status is CHECKED before the loop runs. It used to be a

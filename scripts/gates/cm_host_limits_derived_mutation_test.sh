@@ -75,6 +75,12 @@
 #   G59 r7 sweep      --root that is not a directory                                -> BLIND (2), named by the gate
 #   G60 r7 sweep      no python3 on PATH                                            -> BLIND (2), named by the gate
 #   G61 r7 sweep      the gate's own checkout has no readable scanner               -> BLIND (2), named by the gate
+#   G62 r8 F3         a new literal COMMITTED on main, origin/main = the base       -> FAIL (1): the base is the remote trunk
+#   G63 r8 F3         committed on main, NO remote trunk ref at all                 -> BLIND (2): HEAD cannot be told from main
+#   G64 r8 F3         HEAD already published (origin/main = HEAD), clean tree       -> PASS (0) with the BASE-IS-HEAD note
+#   G65 r8 F3         a mirror remote at HEAD, origin lagging                       -> FAIL (1): the octopus base is the oldest
+#   G66 r8 F3         HEAD published + an UNCOMMITTED second literal                -> FAIL (1): only the uncommitted one
+#   G67 r8 F3         the remote trunk is called master                             -> FAIL (1)
 #   STUBS r6 G-1/G-6  stub scanners: only exit 0 + ONE `VERDICT: PASS` and exit 1 + ONE `VERDICT: FAIL` are believed;
 #                     exit 64, a contradicting or a doubled verdict, a crash are BLIND (2); a probe scanner sees no
 #                     caller GIT_* variable (G-3)
@@ -192,6 +198,24 @@ gc "$sb/f33" add -A; gc "$sb/f33" commit -qm grow
 # G35: a repository without any `main` ref (its branch is `trunk`)
 mkdir -p "$sb/f35/scripts"; printf '%s\n' "$clean" > "$sb/f35/scripts/a.sh"; printf '%s\n' "$ctl" > "$sb/f35/scripts/control.sh"
 git -C "$sb/f35" init -q -b trunk && gc "$sb/f35" add -A && gc "$sb/f35" commit -qm t
+# review r8 F3 (G62-G67): work COMMITTED ON main (the §11.4.288 default). `merge-base HEAD main` is HEAD itself there, which made
+# the growth check compare the tree with itself. The base is now the remote trunk tip (the last published state).
+mkdir -p "$sb/f62/scripts" "$sb/f62/config/host_limits"; printf '%s\n' "$clean" > "$sb/f62/scripts/a.sh"
+printf '%s\n' "$ctl" > "$sb/f62/scripts/control.sh"; : > "$sb/f62/config/host_limits/baseline.tsv"
+git -C "$sb/f62" init -q -b main && gc "$sb/f62" add -A && gc "$sb/f62" commit -qm base; base62="$(git -C "$sb/f62" rev-parse HEAD)"
+printf '%s\n' "$clean" "$tl" > "$sb/f62/scripts/a.sh"
+printf 'scripts/a.sh\ttimeout\t%s\t1\n' "$tl" > "$sb/f62/config/host_limits/baseline.tsv"
+gc "$sb/f62" add -A; gc "$sb/f62" commit -qm "grow on main"
+mkremote() { git -C "$1" remote add "$2" /nonexistent/remote.git 2>/dev/null; git -C "$1" update-ref "refs/remotes/$2/$3" "$4"; }
+cp -a "$sb/f62" "$sb/f63"; cp -a "$sb/f62" "$sb/f64"; cp -a "$sb/f62" "$sb/f65"; cp -a "$sb/f62" "$sb/f66"; cp -a "$sb/f62" "$sb/f67"
+mkremote "$sb/f62" origin main "$base62"                                               # G62: published state = the base
+                                                                                       # G63: no remote ref at all
+mkremote "$sb/f64" origin main "$(git -C "$sb/f62" rev-parse HEAD)"                    # G64: HEAD already published
+mkremote "$sb/f65" origin main "$base62"; mkremote "$sb/f65" mirror main "$(git -C "$sb/f62" rev-parse HEAD)"   # G65: a mirror at HEAD, origin lagging
+mkremote "$sb/f66" origin main "$(git -C "$sb/f62" rev-parse HEAD)"                    # G66: published + an UNCOMMITTED second literal and row
+printf '%s\n' "$clean" "$tl" "$t2" > "$sb/f66/scripts/a.sh"
+printf 'scripts/a.sh\ttimeout\t%s\t1\nscripts/a.sh\ttimeout\t%s\t1\n' "$tl" "$t2" > "$sb/f66/config/host_limits/baseline.tsv"
+mkremote "$sb/f67" origin master "$base62"                                             # G67: the remote trunk is called master
 # G38: another repository whose index lists a file the scanned tree does not have
 mkdir -p "$sb/f38/scripts"; printf 'y=1\n' > "$sb/f38/scripts/only_in_f38.sh"
 git -C "$sb/f38" init -q -b other && gc "$sb/f38" add -A && gc "$sb/f38" commit -qm o
@@ -390,9 +414,16 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
   bash "$sb/noscan/scripts/gates/cm_host_limits_derived.sh" --no-base-ref --root "$sb/f1" --baseline "$sb/empty.tsv" > "$sb/g61.out" 2>&1; o="$o $?"
   grep -Eqx 'CM-HOST-LIMITS-DERIVED: BLIND — scanner not readable: .*/noscan/scripts/host_limits/scan_host_literals\.py' "$sb/g61.out" \
     && [ "$(tail -n 1 "$sb/g61.out")" = "VERDICT: BLIND (CM-HOST-LIMITS-DERIVED)" ] && o="${o}z"
+  # G62-G67 (review r8 F3): default base, work committed on main
+  bash "$g" --root "$sb/f62" > "$sb/g62.out" 2>&1; o="$o $?"; grep -q '^BASE-SELECTION: merge-base of HEAD with the remote trunk ref(s) refs/remotes/origin/main = ' "$sb/g62.out" && grep -q '^BASELINE-GREW' "$sb/g62.out" && o="${o}g"
+  bash "$g" --root "$sb/f63" > "$sb/g63.out" 2>&1; o="$o $?"; grep -q 'cannot be told apart from HEAD' "$sb/g63.out" && o="${o}h"
+  bash "$g" --root "$sb/f64" > "$sb/g64.out" 2>&1; o="$o $?"; grep -q '^BASE-IS-HEAD:' "$sb/g64.out" && grep -q '^VERDICT: PASS (base is HEAD, only uncommitted changes compared; ' "$sb/g64.out" && o="${o}p"
+  bash "$g" --root "$sb/f65" > "$sb/g65.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g65.out" && o="${o}o"
+  bash "$g" --root "$sb/f66" > "$sb/g66.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW.*(base-ref 1, now 1)\|^BASELINE-GREW.*base-ref 0, now 1' "$sb/g66.out" && o="${o}u"
+  bash "$g" --root "$sb/f67" > "$sb/g67.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g67.out" && o="${o}w"
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z"
+want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 0p 1o 1u 1w"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
@@ -539,7 +570,7 @@ SCAN = [
     ("R7-S20 a zero matched as a limit",
      [(r'''_NZ = r"(?:[1-9]\d*(?:\.\d+)?|0\.\d*[1-9]\d*)"''', r'''_NZ = r"\d+(?:\.\d+)?"''')]),
     ("R7-S21 timeout duration without a fraction or unit",
-     [(r'''r"\d+(?:\.\d+)?[smhd]?(?!\w|\.\d)|timeout\s*=\s*\d+''', r'''r"\d+(?!\w|\.\d)|timeout\s*=\s*\d+''')]),
+     [(r'''r"\d+(?:\.\d+)?[smhd]?(?!\w|\.\d)|TIMEOUT''', r'''r"\d+(?!\w|\.\d)|TIMEOUT''')]),
     ("R7-S22 long timeout options not matched",
      [(r'''|--?[A-Za-z][\w-]*(?:=\S+|\s+[A-Z]{3,}\b)?)\s+)*"''', r''')\s+)*"''')]),
     ("R7-S23 timeout -k N not matched",
@@ -568,10 +599,9 @@ GATE = [
        'GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH '
        'GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v')]),
     ("r6 G-2 default mode skips the growth check",
-     [('  base_ref="$(git -C "$root" merge-base HEAD main 2>/dev/null)" || base_ref=""', '  base_ref=""'),
-      ('|| blind "no merge-base', '|| echo "no merge-base')]),
+     [('if [ "$no_base" -eq 0 ] && [ -z "$base_ref" ]; then   # fail closed', 'if false; then   # fail closed')]),
     ("r6 no merge-base continues without the growth check (the r5 shape)",
-     [('|| blind "no merge-base', '|| echo "no merge-base')]),
+     [('|| blind "no merge-base of HEAD with a remote or local', '|| echo "no merge-base of HEAD with a remote or local')]),
     ("r6 F5 an option value not required", [('needval() { [ $# -ge 2 ] && [ -n "$2" ] ||', 'needval() { true ||')]),
     ("r6 F5 an empty option value accepted", [('needval() { [ $# -ge 2 ] && [ -n "$2" ] ||', 'needval() { [ $# -ge 2 ] ||')]),
     ("--no-base-ref ignored", [('--no-base-ref) no_base=1; shift ;;', '--no-base-ref) shift ;;')]),
@@ -580,7 +610,15 @@ GATE = [
     ("BLIND reported with exit 0", [('echo "VERDICT: BLIND ($GATE: $1)"; exit 2; }', 'echo "VERDICT: BLIND ($GATE: $1)"; exit 0; }')]),
     # review r7: the reviewer's gate mutants verbatim
     ("RG-6 --base-ref never passed to the scanner", [('[ -n "$base_ref" ] && args+=(--base-ref "$base_ref")', ':')]),
-    ("RG-7 default base is HEAD itself", [('merge-base HEAD main 2>/dev/null', 'merge-base HEAD HEAD 2>/dev/null')]),
+    ("RG-7 default base is HEAD itself", [('merge-base --octopus HEAD "${trunks[@]}" 2>/dev/null', 'merge-base HEAD HEAD 2>/dev/null')]),
+    # review r8 F3: the default-base selection
+    ("R8-G1 only the first remote trunk ref is used", [('merge-base --octopus HEAD "${trunks[@]}" 2>/dev/null', 'merge-base HEAD "${trunks[0]}" 2>/dev/null')]),
+    ("R8-G2 HEAD at the local main is accepted as a base", [('if [ "$base_ref" = "$_head" ]; then', 'if false; then')]),
+    ("R8-G3 BASE-IS-HEAD never detected", [('[ -n "$_bc" ] && [ "$_bc" = "$_hc" ] && base_is_head=1', ':')]),
+    ("R8-G4 the PASS line of a base-is-HEAD run is not qualified", [("sed 's/^VERDICT: PASS (/VERDICT: PASS (base is HEAD, only uncommitted changes compared; /'", "sed 's/^VERDICT: PASS (/VERDICT: PASS (/'")]),
+    ("R8-G5 remote trunk refs ignored", [('"refs/remotes/$_r/$_b^{commit}" >/dev/null', '"refs/remotes/$_r/zz$_b^{commit}" >/dev/null')]),
+    ("R8-G6 a remote master is not a trunk", [('for _b in main master; do\n      git -C "$root" rev-parse -q --verify "refs/remotes', 'for _b in main; do\n      git -C "$root" rev-parse -q --verify "refs/remotes')]),
+    ("R8-G7 the BASE-SELECTION line is dropped", [('[ -z "$base_note" ] || printf', ': || printf')]),
 ]
 INJECT = {  # META: key -> (anchor, text inserted after it, reason the self-test must print); one wrong needle per table
     'redundant-needle': ('DERIVED_NEEDLES = [  # (alternative, path, line, kind, expected) -- host-limit: test-fixture needle table below\n',

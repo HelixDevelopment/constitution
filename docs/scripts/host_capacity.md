@@ -152,7 +152,7 @@ round 1 listed and no code ever read).
   counts: 59 at revision 3 (review round 5), 109 in the first r7 pass (before the branch table).
 
 Evidence of review round 4: `docs/host_limits/evidence/r4_2026-12-15/`. Evidence of review round 5:
-`docs/host_limits/evidence/r5_2026-12-15/`. Evidence of review round 7: `docs/host_limits/evidence/r7_2026-12-16/`.
+`docs/host_limits/evidence/r5_2026-12-15/`. The `evidence/r7_2026-12-16/` directory cited by round 7 was never committed (review r8 F6); evidence of review round 8: `docs/host_limits/evidence/r8_2026-12-16/`.
 
 Cross-references: Constitution §12.6, §12.9, §12.11, §12.12, §11.4.6, §11.4.35, §11.4.201, §11.4.225;
 `docs/host_limits/README.md`; gate `scripts/gates/cm_host_limits_derived.sh`.

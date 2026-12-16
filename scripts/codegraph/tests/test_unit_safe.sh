@@ -1305,4 +1305,39 @@ if t_want U84; then setup u84; rich_setup
     t_check U84 "ulimit -u neither decimal nor 'unlimited' (12x, empty, 19 digits) is its own FAIL threads line, exit 6, no shell noise, reserve 'unresolved'; 'unlimited' keeps the derived 1024 and PASSes" $((r1 + r2 + r3 + r4)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
 fi
 
+# U85 (review r8 F8/F9): (a) the library's own NOTICE survives the --wait path (the call site no longer discards stderr): with an
+# invalid HELIX_TIMEOUT_SCALE the library prints its NOTICE and the --wait output carries it; (b) the test-only CG_SAFE_TEST_SVEXIT_BASE_S may only SHORTEN the reference base: the real
+# `case` line is evaluated with 1/29/30/31/900/0/abc and must yield 1/29/30/30/30/30/30 (a production run can never be
+# lengthened by the hook).
+if t_want U85; then setup u85; export STUB_PATCH_RC=0
+    mkdir -p "$W/tool" "$W/lib"; cp -r "$HERM_DIR/tool/." "$W/tool/"; cp "$HERM_DIR/lib/host_capacity.sh" "$W/lib/"
+    nr=1   # (no library edit: an invalid HELIX_TIMEOUT_SCALE makes the library itself print its NOTICE)
+    SAFE_U85_SAVED="$SAFE"; SAFE="$W/tool/codegraph_safe.sh"
+    HELIX_TIMEOUT_SCALE=abc run_safe --wait init; r1=$RC; o1="$OUT"
+    SAFE="$SAFE_U85_SAVED"
+    n1="$(printf '%s\n' "$o1" | grep -c "host_capacity: NOTICE hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE='abc' is not a decimal")"
+    cl="$(grep -m1 '^case "${CG_SAFE_TEST_SVEXIT_BASE_S:-}" in' "$HERM_DIR/tool/codegraph_safe.sh")"; ncl="$(printf '%s' "$cl" | grep -c 'CG_SAFE_TEST_SVEXIT_BASE_S')"
+    got=""; for v in 1 29 30 31 900 0 abc; do got="$got $( svb=30; CG_SAFE_TEST_SVEXIT_BASE_S="$v"; eval "$cl"; printf '%s' "$svb")"; done   # host-limit: test-fixture reference base of the evaluated override line
+    [ "$nr" = 1 ] && [ "$ncl" = 1 ] && [ "$r1" -eq 0 ] && [ "$n1" -ge 1 ] && [ "$got" = " 1 29 30 30 30 30 30" ]; u85rc=$?   # status captured BEFORE OUT is reassigned (an assignment resets $?)
+    OUT="$o1"
+    t_check U85 "library NOTICE surfaced on --wait (an invalid HELIX_TIMEOUT_SCALE) and the test base override is shorter-only (1/29/30/31/900/0/abc -> 1 29 30 30 30 30 30)" "$u85rc" "rename=$nr rc=$r1 notice=$n1 case-lines=$ncl got=[$got] o=$(printf '%s' "$o1" | grep -E 'NOTICE' | head -2 | tr '\n' ' ' | cut -c1-300)"
+fi
+
+# U86 (review r8 F1): the MEASURED core count reaches every derived limit of the preflight (call-site pins; before this case a
+# constant `cores=1` or a literal 1 at the thread-reserve / pids-binding call survived because every other case pins the
+# preflight to one CPU). A stub `nproc` reports 48 cores and a faked `ulimit -u` of 20000 (5% = 1000): the thread reserve is
+# max(1024, 64 x 48 = 3072, 1000) = 3072 and the cgroup pids level (scope 6000, 4600 charged: free 1400) binds with the SAME
+# reserve 3072 and FAILs; with one core the reserve would be 1024 and the case would PASS.
+if t_want U86; then setup u86; rich_setup
+    mkdir -p "$W/nbin"; printf '#!/bin/sh\necho 48\n' > "$W/nbin/nproc"; chmod +x "$W/nbin/nproc"   # host-limit: test-fixture stub nproc reporting 48 cores
+    printf 'ulimit() { if [ "${1-}" = -u ]; then echo 20000; else builtin ulimit "$@"; fi; }\n' > "$W/ulim.sh"   # host-limit: test-fixture faked RLIMIT_NPROC of 20000
+    cg_fixture max 0; printf '12000\n' > "$W/cg/app.slice/s.scope/pids.max"; printf '10600\n' > "$W/cg/app.slice/s.scope/pids.current"
+    printf 'max\n' > "$W/cg/app.slice/pids.max"; printf '0\n' > "$W/cg/app.slice/pids.current"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" BASH_ENV="$W/ulim.sh" PATH="$W/nbin:$RICH_DIR/bin:$PATH"
+    nprocstub="$("$W/nbin/nproc")"
+    [ "$nprocstub" = 48 ] && [ "$(pf_val min_thread_headroom)" = 3072 ] && [ "$(pf_val min_pids_headroom)" = 3072 ] && [ "$(pf_val cgroup_pids_free)" = 1400 ] \
+        && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1400 < 3072 (pids.max 12000) — §12.12" && [ "$RC" -eq 6 ] && no_shell_noise
+    t_check U86 "measured core count (stub nproc 48) reaches the thread reserve (3072) and the pids-binding reserve (3072): 1400 free FAILs, exit 6" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'headroom|pids|FAIL' | tr '\n' ' ' | cut -c1-400)"
+fi
+
 t_finish

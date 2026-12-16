@@ -28,6 +28,14 @@
 # the r7 shapes found on an added line is annotated in the code instead). Rows REMOVED: none. The round-6
 # and r7 scanners, run on the same tree, agree on every round-6 hit (0 lost). 2405 keys / 2802 occurrences before,
 # 2911 keys / 3451 occurrences after. These rows too are debt to remove, not accepted values.
+# review r4 (R3-C): the four rows below are mutation TEXT inside multi-line single-quoted strings of this test (each copies
+# host_report.py's `run_cmd([... "ulimit -u"], timeout=10)` verbatim, so it cannot change); the r2 scanner credited them only
+# because `"ulimit -u"` sat in a double-quoted string, which the r4 tokenizer blanks. The scanner is line-based, so a trailing
+# annotation inside the string is not a comment there and an annotation line above would change the mutation text: baselined.
+# Round-8 regeneration (review r7 F5, 2026-12-16): the scanner now also reports the option families of other tools and languages
+# (curl --max-time/-m, --connect-timeout, --idle-timeout, flock -w, read -t, watch -n, --interval, --retries, --workers, pytest -n, ulimit -n/-t, ...).
+# 91 pre-existing lines were reported for the first time and are baselined (they exist at the base ref, so the NOT-PRE-EXISTING check holds);
+# none is mass-annotated. Network and lock wait bounds are protocol constants, not host-capacity limits; they stay baselined, never grown.
 plugins/pi-constitution/detect.test.mjs	timeout	const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })	1
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	["RV8 (reviewer r5) the canonical-corpus threshold 500 lowered to 1 (p12)", [["const DETECT_ANCHOR_MIN = 500", "const DETECT_ANCHOR_MIN = 1"]]],	2
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	timeout: 300000,	1
@@ -114,7 +122,13 @@ scripts/codegraph/tests/test_patch_machinery.py	timeout	timeout=600,	2
 scripts/codegraph/tests/test_resolve1.sh	parallelism	COUNT_OUT="$out.cnt" CODEGRAPH_PARALLEL_RESOLVE_MIN=999999999 \	1
 scripts/codegraph/tests/test_resolve2.sh	parallelism	CODEGRAPH_PARALLEL_RESOLVE_MIN=999999999 "$NODE" --disable-warning=ExperimentalWarning \	1
 scripts/codegraph/tests/test_tripwire.sh	disk	CG_SAFE_TEST_FREE_BYTES=1 bash "$TW" --pid "$LIVE" --dir "$W" --min-gib 5 --interval 1 --log "$W/t6.log" >/dev/null 2>&1; rc=$?	1
+scripts/codegraph/tests/test_tripwire.sh	sleep	CG_SAFE_TEST_FREE_BYTES=1 bash "$TW" --pid "$LIVE" --dir "$W" --min-gib 5 --interval 1 --log "$W/t6.log" >/dev/null 2>&1; rc=$?	1
 scripts/codegraph/tests/test_tripwire.sh	sleep	[ "$CAR" -gt 1 ] && tr '\0' ' ' 2>/dev/null < "/proc/$CAR/cmdline" | grep -q '^bash -c sleep 300; : ' && kill -TERM "$CAR" 2>/dev/null ;;	1
+scripts/codegraph/tests/test_tripwire.sh	sleep	bash "$TW" --pid "$CAR" --dir "$W" --min-gib 400 --interval 1 --log "$W/t2.log" >/dev/null 2>&1; rc=$?	1
+scripts/codegraph/tests/test_tripwire.sh	sleep	bash "$TW" --pid "$LIVE" --dir "$W" --min-gib "$bad" --interval 1 --log "$W/t3.log" >/dev/null 2>&1	1
+scripts/codegraph/tests/test_tripwire.sh	sleep	bash "$TW" --pid "$LIVE" --dir "$t4_dir" --min-gib "$t4_gib" --interval 1 --log "$W/t4.log" >/dev/null 2>&1; rc=$?	1
+scripts/codegraph/tests/test_tripwire.sh	sleep	bash "$TW" --pid "$LIVE" --dir "$t5_dir" --min-gib "$t5_min" --interval 1 --log "$W/t5.log" >/dev/null 2>&1; rc=$?	1
+scripts/codegraph/tests/test_tripwire.sh	sleep	bash "$TW" --pid "$bad" --dir "$W" --min-gib 10 --interval 1 --log "$W/t1.log" >/dev/null 2>&1	1
 scripts/codegraph/tests/test_tripwire.sh	sleep	bash -c 'sleep 300; :' /x/lib/dist/bin/codegraph.js & CAR=$!; sleep 0.2	2
 scripts/codegraph/tests/test_tripwire.sh	sleep	sleep 0.3	1
 scripts/codegraph/tests/test_unit_safe.sh	disk	CG_SAFE_TEST_FREE_BYTES=1 run_safe --wait init; r1=$RC	1
@@ -216,10 +230,12 @@ scripts/custody/guards/con438_caller_config_redirect_live.sh	timeout	timeout 180
 scripts/custody/guards/con497_selfconsumer_root_config_live.sh	timeout	timeout 600 bash "$ARTIFACT" "$@" >"${STATION}/${label}.out" 2>&1 || GATE_RC=$?	1
 scripts/custody/guards/con515_gitea_token_binding_live.sh	timeout	timeout 120 bash "$ARTIFACT" \	1
 scripts/custody/probes/con020_pretrap_window_probe.sh	sleep	sleep 0.25	1
+scripts/custody/probes/con020_pretrap_window_probe.sh	timeout	--socket "$SOCK" --guard "$GUARD" --idle-timeout 600 \	1
 scripts/custody/probes/con020_pretrap_window_probe.sh	timeout	c.settimeout(5)	1
 scripts/custody/probes/con020_pretrap_window_probe.sh	timeout	c.settimeout(60)	1
 scripts/custody/probes/con020_pretrap_window_probe.sh	timeout	for i in $(seq 1 60); do	1
 scripts/custody/probes/live_artifact_probe.sh	sleep	sleep 1	1
+scripts/custody/probes/live_artifact_probe.sh	timeout	--idle-timeout 600 >"${DEPLOY_ROOT}/target.log" 2>&1 &	1
 scripts/custody/probes/live_artifact_probe.sh	timeout	c.settimeout(5)	1
 scripts/custody/probes/live_artifact_probe.sh	timeout	c.settimeout(60)	1
 scripts/custody/probes/live_artifact_target.py	timeout	print(request(socket_path, "stop", timeout=30.0), end="")	1
@@ -241,6 +257,7 @@ scripts/extensions/install_speckit_superpowers_bridge_test.sh	timeout	PATH="$LIV
 scripts/extensions/install_speckit_superpowers_bridge_test.sh	timeout	PATH="$LIVE_PATH" timeout 180 specify init . --here --force --non-interactive --integration claude --ignore-agent-tools >>"$r.init.out" 2>&1 || record init	1
 scripts/extensions/install_speckit_superpowers_bridge_test.sh	timeout	_real_timeout=$(command -v timeout 2>/dev/null || true)	1
 scripts/extensions/install_speckit_superpowers_bridge_test.sh	timeout	timeout 10 getent ahosts "$host" >/dev/null 2>&1 && { echo up; return 0; }	1
+scripts/extensions/validate_bridge.sh	timeout	HTTP_CODE=$(curl -sS -k -m 5 -o /dev/null -w '%{http_code}' "$GATEWAY_URL" 2>>"$LOG_FILE")	1
 scripts/extensions/validate_bridge_mutation_test.sh	sleep	bash -c 'exec -a rpc-server sleep 60' &	1
 scripts/extensions/validate_bridge_mutation_test.sh	sleep	sleep 1	1
 scripts/fastcycle/closure/churn_rank.py	timeout	GIT_TIMEOUT_S = 60 # generous bound; a --follow log on this project's real repos measures well under 1s	1
@@ -867,10 +884,6 @@ scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	'
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	mutation M3_no_fallback "$(NEED_BASH L7) $(NEED_BASH X1)" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)	1
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	mutation RVH10_bash_explicit "L6" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)	1
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	mutation RVH1_fallback_hard_column "RX1" 'rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)	1
-# review r4 (R3-C): the four rows below are mutation TEXT inside multi-line single-quoted strings of this test (each copies
-# host_report.py's `run_cmd([... "ulimit -u"], timeout=10)` verbatim, so it cannot change); the r2 scanner credited them only
-# because `"ulimit -u"` sat in a double-quoted string, which the r4 tokenizer blanks. The scanner is line-based, so a trailing
-# annotation inside the string is not a comment there and an annotation line above would change the mutation text: baselined.
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)'	1
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	rc, out, _err = run_cmd(["sh", "-c", "ulimit -u"], timeout=10)' ' except OSError:	1
 scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh	timeout	return out.strip()' 'rc, out, _err = run_cmd(["bash", "-c", "ulimit -u"], timeout=10)	1
@@ -1051,6 +1064,7 @@ scripts/fastcycle/verify/repo_verify.py	timeout	def parent_gitlink_sha(parent_pa
 scripts/fastcycle/verify/repo_verify.py	timeout	def tree_gitlinks(repo_path, head, timeout_s=10):	1
 scripts/fastcycle/verify/repo_verify.py	timeout	def worktree_status(repo_path, timeout_s=15):	1
 scripts/forge/lib/credentials.sh	timeout	timeout -k 2 "${FORGE_KEYS_TIMEOUT:-10}" "$BASH" --noprofile --norc -c '	2
+scripts/forge/lib/http.sh	timeout	local args=(-q -sS --globoff --max-redirs 0 --proto "$proto" --proto-redir "$proto" -m "$tmo" --connect-timeout 15	1
 scripts/forge/lib/http.sh	timeout	printf '%s' "$cfg" | timeout -k 5 "$((tmo + 10))" curl "${args[@]}" "$url" >"$FG_TMP/code" 2>/dev/null &	1
 scripts/full_suite/run_full_suite.py	sleep	time.sleep(0.2)	1
 scripts/full_suite/run_full_suite.py	timeout	RANK = {"PASS": 0, "SKIP": 1, "FAIL": 2, "TIMEOUT": 2, "ERROR": 2}	1
@@ -1172,16 +1186,20 @@ scripts/gates/scanner_gate_false_positive_repairs_test.sh	timeout	for i in $(seq
 scripts/generate_agent_prefix_commands.sh	sleep	for ((i = 0; i < 600; i++)); do [ -e "$real/release.$1" ] && return 0; sleep 0.1; done	1
 scripts/generate_agent_prefix_commands.sh	timeout	for ((i = 0; i < 600; i++)); do [ -e "$real/release.$1" ] && return 0; sleep 0.1; done	1
 scripts/helix_code/helix_code_home.sh	load-psi	_HELIX_CODE_HOME_LOADED=1	1
+scripts/helix_code/helix_code_home.sh	timeout	if curl -fsS --max-time 5 "http://${host}:${port}${path}" >/dev/null 2>&1; then	1
 scripts/helix_code/helix_code_services.sh	load-psi	_HELIX_CODE_SERVICES_LOADED=1	1
 scripts/helix_code/helix_code_services.sh	retry	local retries=10	1
 scripts/helix_code/helix_code_services.sh	sleep	sleep 2	1
+scripts/helix_code/helix_code_services.sh	timeout	if curl -fsS "${insecure[@]+"${insecure[@]}"}" --max-time 5 "$url" >/dev/null 2>&1; then	1
 scripts/hooks/constitution-submodule-post-checkout	sleep	for ((i = 0; i < 600; i++)); do [ -e "$real/release.$1" ] && return 0; sleep 0.1; done	1
 scripts/hooks/constitution-submodule-post-checkout	timeout	for ((i = 0; i < 600; i++)); do [ -e "$real/release.$1" ] && return 0; sleep 0.1; done	1
+scripts/hooks/constitution-submodule-post-checkout	timeout	if flock -w 10 8; then	1
 scripts/hooks/guard-destructive-paths.py	timeout	"timeout": 1,	1
 scripts/hooks/guard-destructive-paths.py	timeout	"watch": {"flags": "dtbecxgp", "args": "n", "longs": {"interval": 1}},	1
 scripts/hooks/guard-destructive-paths.py	timeout	DEFAULT_CLOCK_SECS = 25.0	1
 scripts/hooks/guard-destructive-paths.py	timeout	for _ in range(16):	1
 scripts/hooks/guard-work-track-binding.sh	timeout	while [ "$hops" -lt 10 ]; do	1
+scripts/hooks/post-merge	timeout	flock -w 10 8 || { PM_RECLAIM_WHY="the stale lock is NOT reclaimed: the reclaim mutex ${PM_LOCK%.lock}.reclaim was not obtained within 10 s (another reclaimer)"; return 1; }	1
 scripts/hooks/test_credential_scan_lib.sh	timeout	while [ "$_sk_c" -le 126 ]; do	1
 scripts/hooks/test_guard_bypasses.py	parallelism	"taskset -c 0 sh -c '%s'",	1
 scripts/hooks/test_guard_bypasses.py	parallelism	"taskset -c 0,1",	1
@@ -1190,10 +1208,12 @@ scripts/hooks/test_guard_bypasses.py	parallelism	checkc(2, "G5 taskset -c 0", "t
 scripts/hooks/test_guard_bypasses.py	parallelism	for pre in ("chrt 0", "taskset -c 0", "setsid", "runuser -u x --"):	1
 scripts/hooks/test_guard_bypasses.py	parallelism	r2(0, "GF default command", "${CMD:-make} -j4 all")	1
 scripts/hooks/test_guard_bypasses.py	sleep	"watch --interval=1 '%s'",	1
+scripts/hooks/test_guard_bypasses.py	sleep	"watch -n 1",	1
 scripts/hooks/test_guard_bypasses.py	timeout	"".join(f"y{i}=$((x << s))\n" for i in range(1000))	1
 scripts/hooks/test_guard_bypasses.py	timeout	"".join(f'v{i}="$1"\n' for i in range(3000))	1
 scripts/hooks/test_guard_bypasses.py	timeout	"\n".join(f"echo line {i}; ls -l /tmp" for i in range(5000)),	1
 scripts/hooks/test_guard_bypasses.py	timeout	"\n".join(f"f{i}() {{ f{i + 1}; }}" for i in range(8000)),	1
+scripts/hooks/test_guard_bypasses.py	timeout	"flock -w 5 /tmp/l sh -c '%s'",	1
 scripts/hooks/test_guard_bypasses.py	timeout	"timeout --kill-after=3 5 sh -c '%s'",	2
 scripts/hooks/test_guard_bypasses.py	timeout	"timeout --signal KILL 5",	1
 scripts/hooks/test_guard_bypasses.py	timeout	"timeout --signal=KILL 5 sh -c '%s'",	1
@@ -1228,7 +1248,9 @@ scripts/hooks/test_label_sync_hooks.sh	sleep	sleep 0.3	1
 scripts/hooks/test_label_sync_hooks.sh	sleep	sleep 1.2	1
 scripts/hooks/test_label_sync_hooks.sh	sleep	sleep 2.2	1
 scripts/hooks/test_label_sync_hooks.sh	timeout	jq -n --arg c "$OLDCMD" '{hooks:{UserPromptSubmit:[{hooks:[{type:"command",command:$c,timeout:30,async:true}]}]}}' >"$I8/.claude/settings.json"	1
+scripts/install.sh	retry	if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 2 --connect-timeout 15 -o "$dl" "$base/setup.sh" </dev/null || rc=$?	1
 scripts/install.sh	timeout	if ! [ -f "${BASH_SOURCE[0]:-}" ] && [ -p /dev/stdin ] && command -v timeout >/dev/null 2>&1; then timeout 2 cat >/dev/null 2>&1 || true; fi	1
+scripts/install.sh	timeout	if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 2 --connect-timeout 15 -o "$dl" "$base/setup.sh" </dev/null || rc=$?	1
 scripts/install_action_prefix.sh	timeout	HOOK_TIMEOUT_SECONDS=10	1
 scripts/install_constitution.sh	memory	if [ -n "$avail" ] && [ "$avail" -lt 1048576 ]; then hi_err "less than 1 GiB free on the project filesystem"; exit 3; fi	1
 scripts/install_constitution.sh	sleep	while [ ! -e "$HELIX_INSTALLER_TEST_RESUME" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n + 1)); done	1
@@ -1289,6 +1311,7 @@ scripts/jev/jev-calibrate-schedule.sh	load-psi	if [ -n "$mem" ] && over "$mem" "
 scripts/jev/jev-calibrate-schedule.sh	load-psi	load="$(awk '{print $1}' "${JEV_LOADAVG_FILE:-/proc/loadavg}" 2>/dev/null || true)"	1
 scripts/jev/jev-place.sh	timeout	timeout --kill-after=2 "$t" "$@" >"$o" 2>"$o.err" </dev/null || rc=$?	1
 scripts/jev/jev-start-gate.sh	timeout	exec timeout --kill-after=2 "$t" "$@" >"$o" 2>"$o.err" </dev/null	1
+scripts/jev/jev-status.sh	timeout	out="$(printf 'header = "Authorization: Bearer %s"\n' "$k" | curl -sS -m 10 -K - -w '\n%{http_code}' "$base/credits" 2>/dev/null)" || out=""	1
 scripts/jev/lib_decide.sh	timeout	(trap '' TTIN TTOU; LLMCTL_VALIDATE_STRICT=1 timeout 60 $rv "$p" >/dev/null 2>&1) \	1
 scripts/jev/lib_keys.sh	timeout	out="$(trap '' TTIN TTOU; timeout --kill-after=1 "$tmo" bash -c 'set +e +u +o pipefail; . "$1" >/dev/null 2>&1 </dev/null; v="$2"; printf "%s" "${!v:-}"' _ "$kf" "$v" 2>/dev/null)"; rc=$?	1
 scripts/label-sync/adapters/_edit_config.py	timeout	for n in range(100):	1
@@ -1345,6 +1368,7 @@ scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	(cd "$H/proj" && g
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	(cd "$H/proj" && runenv timeout 30 opencode service set disabled true >/dev/null 2>&1 </dev/null)	1
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	(cd "$H/proj" && runenv timeout 60 opencode debug config) | jq -e --arg e "$1" 'any(.[]?; ((.info.plugins // .info.plugin // []) | index($e)) != null)'	1
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	(cd "$H/proj" && runenv timeout 90 nice -n 10 kimi -p "say hi" >"$H/kimi.out" 2>&1 </dev/null)	1
+scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	curl -s -m 20 -X DELETE "http://127.0.0.1:$OPORT/session/$sid" >/dev/null	1
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	for _ in $(seq 1 30); do [ "$(field "opencode-$sid" state 2>/dev/null)" = "done" ] && break; sleep 0.3; done	1
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	for _ in $(seq 1 30); do [ "$(field "opencode-$sid" state 2>/dev/null)" = running ] && break; sleep 0.3; done	1
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	for _ in $(seq 1 50); do [ "$(field "opencode-$sid" state 2>/dev/null)" = "done" ] && break; sleep 0.3; done	1
@@ -1355,7 +1379,8 @@ scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	ok "opencode: REAL
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	ok "opencode: sandbox home opts out of the shared background service (service set disabled true)" test "$(cd "$H/proj" && runenv timeout 30 opencode service get 2>/dev/null </dev/null | jq -r '.disabled')" = true	1
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	out="$(cd "$H/proj" && runenv timeout 60 aider -c "$H/.aider.conf.yml" --exit --no-git --no-check-update --no-analytics --no-show-release-notes --yes --verbose </dev/null 2>&1)"	1
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	pst="not-bootstrapped"; for _ in $(seq 1 60); do pst="$(oc_plugin_state)"; [ "$pst" != "not-bootstrapped" ] && break; sleep 0.5; done	1
-scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	up=0; for _ in $(seq 1 60); do curl -s -m 2 "http://127.0.0.1:$OPORT/session" >/dev/null 2>&1 && { up=1; break; }; sleep 0.5; done	1
+scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	sid="$(curl -s -m 20 -X POST "http://127.0.0.1:$OPORT/session" -H 'content-type: application/json' -d '{"title":"labeltest"}' | jq -r .id)"	1
+scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	up=0; for _ in $(seq 1 60); do curl -s -m 2 "http://127.0.0.1:$OPORT/session" >/dev/null 2>&1 && { up=1; break; }; sleep 0.5; done	2
 scripts/label-sync/adapters/tests/test_real_agents.sh	timeout	up=0; for _ in $(seq 1 60); do kill -0 "$spid" 2>/dev/null || break; [ "$(OC_TMO=2 ocurl -o /dev/null -w '%{http_code}' "$(OCB /api/info)")" = 200 ] && { up=1; break; }; sleep 0.5; done	1
 scripts/label-sync/cmd/label-busd/main.go	timeout	poll := fs.Duration("poll", 50*time.Millisecond, "socket fan-out poll interval")	1
 scripts/label-sync/cmd/label-busd/main_test.go	sleep	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {	1
@@ -1367,6 +1392,8 @@ scripts/label-sync/cmd/label-busd/review2_test.go	timeout	_ = c.SetReadDeadline(
 scripts/label-sync/cmd/label-busd/review2_test.go	timeout	ctx, c := context.WithTimeout(context.Background(), 5*time.Second)	1
 scripts/label-sync/cmd/labelctl/fix_test.go	timeout	case <-time.After(10 * time.Second):	1
 scripts/label-sync/cmd/labelctl/fix_test.go	timeout	if el := time.Since(t0); rc != 2 || el > 2*time.Second || !strings.Contains(e.String(), "state lock busy") {	1
+scripts/label-sync/hooks/label-sync-lib.sh	timeout	if command -v flock >/dev/null 2>&1; then ( flock -w 2 9 || exit 1; "$@" ) 9>"$f"; else "$@"; fi	1
+scripts/label-sync/hooks/request_history_append.sh	timeout	printf '%s' "$8" | { flock -w 3 9 || exit 4; exec perl -e "$_RHA_PL" "${args[@]}"; } 9>>"$lock" 2>/dev/null; rc=$?	1
 scripts/label-sync/install_label_sync.sh	timeout	def h($c): {type:"command",command:$c,timeout:5};	1
 scripts/label-sync/internal/bus/bus.go	sleep	interval = 100 * time.Millisecond	1
 scripts/label-sync/internal/bus/bus.go	sleep	interval = 50 * time.Millisecond	1
@@ -1425,13 +1452,16 @@ scripts/label-sync/mcp/label-mcp/server_test.go	timeout	case <-time.After(10 * t
 scripts/label-sync/mcp/label-mcp/server_test.go	timeout	case <-time.After(30 * time.Second):	1
 scripts/label-sync/prove_hook_mutations.sh	parallelism	ONLY=""; LIST=""; JOBS=2	1
 scripts/label-sync/prove_hook_mutations.sh	timeout	( cd "$1" && LS_TEST_BIN="$1/bin" LABEL_SYNC_BIN="$1/bin" LS_LATENCY_MS=60000 nice -n 10 bash scripts/hooks/test_label_sync_hooks.sh --fail-fast >"$2" 2>&1 )	1
+scripts/label-sync/render/prove_mutations.sh	timeout	'refresh_publish_lock_nonblocking|shell-hook.sh|/MUT:refreshpublock/s|flock -w 5 7|flock -n 7|'	1
 scripts/label-sync/render/prove_mutations.sh	timeout	run_tests() { RENDER_DIR="$1" nice -n 10 timeout 300 bash "$TEST" >"$2" 2>&1; }	1
 scripts/label-sync/render/shell-hook.sh	sleep	sleep 0.2; n=$((n-1))	1
 scripts/label-sync/render/shell-hook.sh	sleep	sleep 1 # the shell-start register may still be in flight: retry ONCE	1
 scripts/label-sync/render/shell-hook.sh	sleep	while [ "$n" -gt 0 ]; do "$LCTL" unregister --id "$1" >/dev/null 2>&1 && return 0; sleep 0.2; n=$((n-1)); done	1
+scripts/label-sync/render/shell-hook.sh	timeout	flock -w 5 7 2>/dev/null || exit 0 # MUT:refreshpublock	1
 scripts/label-sync/render/shell-integration.bash	load-psi	__LS_LOADED=1	1
 scripts/label-sync/render/shell-integration.bash	timeout	while [ "$n" -lt 16 ]; do	1
 scripts/label-sync/render/statusline.sh	timeout	derived="$( { [ -n "$cwd" ] && cd "$cwd" 2>/dev/null; trap '' TTIN TTOU; CLAUDE_CODE_SESSION_ID="$sid" timeout 1 bash "$labeler" 2>/dev/null | head -n 1; } )"	1
+scripts/label-sync/render/statusline.sh	timeout	if [ ! -t 0 ]; then IFS= read -r -d '' -t 1 input 2>/dev/null || :; fi	1
 scripts/label-sync/render/tests/prove_a4_precondition.sh	sleep	printf '%s\n' '#!/usr/bin/env bash' 'sleep 0.25' 'echo "(T1/main - slow - opus - high)"' >"$SLOW"	1
 scripts/label-sync/render/tests/test_render.sh	load-psi	SL_LOAD_1="$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo "")"	1
 scripts/label-sync/render/tests/test_render.sh	sleep	( exec 7>>"$RD10/h10sh.wlock"; flock 7; sleep 1 ) & h10p=$!	1
@@ -1465,6 +1495,7 @@ scripts/label-sync/render/tests/test_render.sh	timeout	wait_for() { # <timeout-s
 scripts/label-sync/render/watch-labels.sh	sleep	sleep "$(printf '0.%03d' "$ms" 2>/dev/null | sed 's/^0\.\([0-9]\{3\}\)$/0.\1/')" 2>/dev/null || sleep 0.2	1
 scripts/label-sync/toolkit/cma_label_hook.sh	timeout	timeout 5 bash "$sw" "$1" ${2:+--model "$2"} >/dev/null 2>&1 </dev/null || true	1
 scripts/lib/heavy_suite_slot.sh	sleep	local waited=0 poll=2 slot candidate	1
+scripts/lib/heavy_suite_slot.sh	timeout	if flock -w 30 9; then	1
 scripts/lib/hook_install.sh	timeout	while [ "$n" -lt 40 ]; do	1
 scripts/lib/test_tmp_run_dir.sh	sleep	": > \"$TMP_RUN_DIR/ready\"; while :; do sleep 0.1; done")	1
 scripts/lib/test_tmp_run_dir.sh	sleep	"while [ ! -e \"$MARK/go\" ]; do sleep 0.01; done; exit 0")	1
@@ -1569,6 +1600,17 @@ scripts/mechanical/tests/test_await_condition.sh	sleep	( sleep 2 ) & target=$!	1
 scripts/mechanical/tests/test_await_condition.sh	sleep	( sleep 2; printf 'BUILD COMPLETE\n' >> "$TMP/run.log" ) & lw=$!	1
 scripts/mechanical/tests/test_await_condition.sh	sleep	( sleep 2; printf 'ready\n' > "$TMP/flag" ) &	1
 scripts/mechanical/tests/test_await_condition.sh	sleep	( sleep 30 ) & live=$!	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 0 "$AWAIT" --log-contains "$TMP/run.log" --pattern 'BUILD COMPLETE' --timeout 20 --interval 1 --label log --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 0 "$AWAIT" --pid-gone "$target" --timeout 20 --interval 1 --label proc --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 0 "$AWAIT" --until "test -f $TMP/flag" --timeout 20 --interval 1 --label late --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 0 "$AWAIT" --until 'true' --timeout 0 --interval 1 --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 0 "$AWAIT" --until 'true' --timeout 5 --interval 1 --label always --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 3 "$AWAIT" --log-contains "$TMP/no-such.log" --pattern 'x' --timeout 2 --interval 1 --label missing --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 3 "$AWAIT" --log-contains "$TMP/run.log" --pattern 'NEVER APPEARS' --timeout 2 --interval 1 --label nolog --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 3 "$AWAIT" --pid-gone "$live" --timeout 2 --interval 1 --label busy --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 3 "$AWAIT" --until 'false' --timeout 0 --interval 1 --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 3 "$AWAIT" --until 'false' --timeout 2 --interval 1 --label counted --quiet	1
+scripts/mechanical/tests/test_await_condition.sh	sleep	assert_rc 3 "$AWAIT" --until 'false' --timeout 2 --interval 1 --label never --quiet	1
 scripts/mechanical/tests/test_await_condition.sh	timeout	assert_rc 0 "$AWAIT" --log-contains "$TMP/run.log" --pattern 'BUILD COMPLETE' --timeout 20 --interval 1 --label log --quiet	1
 scripts/mechanical/tests/test_await_condition.sh	timeout	assert_rc 0 "$AWAIT" --pid-gone "$target" --timeout 20 --interval 1 --label proc --quiet	1
 scripts/mechanical/tests/test_await_condition.sh	timeout	assert_rc 0 "$AWAIT" --until "test -f $TMP/flag" --timeout 20 --interval 1 --label late --quiet	1
@@ -1586,6 +1628,7 @@ scripts/mechanical/tests/test_mutation_harness.sh	sleep	sleep 30	1
 scripts/mechanical/tests/test_mutation_harness.sh	timeout	assert_rc 2 "$HARNESS" --tree "$TREE" --suite tests/slow.sh --name M5 --timeout 2	1
 scripts/mechanical/tests/test_suite_fanout.sh	sleep	printf 'sleep 30\n' > "$TREE/t/slow.sh"	1
 scripts/mechanical/tests/test_suite_fanout.sh	timeout	assert_rc 2 "$FANOUT" --tree "$TREE" --timeout 2 t/slow.sh	1
+scripts/multitrack/multitrack_checkout_owner_lock.sh	timeout	if ! flock -w 2 8; then	1
 scripts/multitrack/multitrack_cwd_hook.sh	timeout	out="$(trap '' TTIN TTOU; timeout 5 bash "$tool" check "$wt" 2>/dev/null)"; rc=$?	1
 scripts/multitrack/multitrack_fallback_monitor.sh	timeout	local deadline=0 now line rc	1
 scripts/multitrack/multitrack_resolve_worktree.sh	load-psi	MRW_NATIVES=""; MRW_ROSTER_LOADED=0	1
@@ -1624,6 +1667,7 @@ scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	sleep	i=$((i+1)); sl
 scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	sleep	sleep 0.1	1
 scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	sleep	sleep 0.1 # ensure the transient holder is actually holding	1
 scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	sleep	sleep 0.3	1
+scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	timeout	sed 's/flock -w 2 8/flock -n 8/' "$UUT" > "$MUT"	1
 scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	timeout	while [ "$i" -lt 50 ]; do	1
 scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh	sleep	T1_BODY="nohup sleep 60 >/dev/null 2>&1 & echo \$! > '$T1_OUT'; disown; sleep 2"	2
 scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh	sleep	T2_BODY=". '$UUT'; mt_persistent_launch atm1041t2 /dev/null -- sleep 60; echo \"\$MT_PERSISTENT_LAUNCH_PID\" > '$T2_OUT'; sleep 2"	2
@@ -1659,10 +1703,16 @@ scripts/net/h3_probe.py	timeout	client = await asyncio.wait_for(exchange(), time
 scripts/pr/lib/lock.sh	sleep	if [ "$i" -lt "$wait_s" ]; then sleep 1; i=$((i + 1)); continue; fi	1
 scripts/pr/lib/steps.sh	sleep	sleep 2; i=$((i + 2))	1
 scripts/release/lib/landing_drift_checks.sh	timeout	DRIFT_TIMEOUT=900	1
+scripts/release/release_all.sh	timeout	-w '%{http_code} %{redirect_url}' --max-time 30 "$@" "$url" 2>/dev/null)"	1
+scripts/release/release_all.sh	timeout	again="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \	1
+scripts/release/release_all.sh	timeout	code="$(curl -sS -o "$RUN_TMP"/az_refs.json -w '%{http_code}' --max-time 30 -u ":$tok" "$url")"	1
+scripts/release/release_all.sh	timeout	code="$(curl -sS -o "$RUN_TMP"/bb_tag.json -w '%{http_code}' --max-time 30 \	1
+scripts/release/release_all.sh	timeout	exists="$(curl -sS -o "$RUN_TMP"/gitverse_probe.json -w '%{http_code}' --max-time 30 \	1
 scripts/release/release_all.sh	timeout	for ((p = 0; p < 20; p++)); do	1
 scripts/release/tag_and_release.sh	timeout	else HAVE_TIMEOUT=0; printf 'tag_and_release: WARNING timeout(1) not found; network commands are not time-bounded\n' >&3; fi	1
 scripts/release/tag_and_release.sh	timeout	if command -v timeout >/dev/null 2>&1; then HAVE_TIMEOUT=1	1
 scripts/release/tag_and_release.sh	timeout	nt() { if [ "$HAVE_TIMEOUT" -eq 1 ]; then rc_net timeout -k 10 "$NET_TIMEOUT" "$@"; else rc_net "$@"; fi; } # round 11: every network child through rc_net	1
+scripts/release_publish_gitea.sh	timeout	local args=(-q -sS -m 60 --connect-timeout 20 --max-redirs 0 --proto "$PROTO" -K - -X "$m" -o "$W/resp.out" -w '%{http_code}')	1
 scripts/scheduled-work-engine/cmd/scheduled-work/main.go	timeout	HandshakeIdleTimeout: 5 * time.Second,	1
 scripts/scheduled-work-engine/cmd/scheduled-work/main.go	timeout	IdleTimeout: 60 * time.Second,	2
 scripts/scheduled-work-engine/cmd/scheduled-work/main.go	timeout	KeepAlivePeriod: 15 * time.Second,	1
@@ -1678,9 +1728,17 @@ scripts/scheduled-work-engine/test/integration_test.go	timeout	client := &http.C
 scripts/scheduled-work-engine/test/integration_test.go	timeout	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)	1
 scripts/scheduled-work-engine/test/integration_test.go	timeout	deadline := time.Now().Add(8 * time.Second)	1
 scripts/scheduled-work-engine/test/live_smoke.sh	sleep	sleep 0.1	1
+scripts/scheduled-work-engine/test/live_smoke.sh	timeout	CREATE_JSON="$(curl -sk --connect-timeout 2 --max-time 5 -X POST "${BASE}/api/v1/items" \	2
+scripts/scheduled-work-engine/test/live_smoke.sh	timeout	DONE_JSON="$(curl -sk --connect-timeout 2 --max-time 5 -X POST "${BASE}/api/v1/items/${ID}/done" \	2
+scripts/scheduled-work-engine/test/live_smoke.sh	timeout	NV2_JSON="$(curl -sk --connect-timeout 2 --max-time 5 "${BASE}/api/v1/items/needs-verification")"	2
+scripts/scheduled-work-engine/test/live_smoke.sh	timeout	NV_JSON="$(curl -sk --connect-timeout 2 --max-time 5 "${BASE}/api/v1/items/needs-verification")"	2
+scripts/scheduled-work-engine/test/live_smoke.sh	timeout	if curl -sk --connect-timeout 2 --max-time 3 "${BASE}/healthz" >/dev/null 2>&1; then ready=1; break; fi	2
 scripts/scheduled-work-engine/test/live_smoke.sh	timeout	while [ "$i" -lt 50 ]; do	1
+scripts/security/forge_branch_protect.sh	timeout	out=$(printf 'header = "%s"\n' "$hdr" | curl -q -sS -K - -X "$m" --max-time 30 \	1
+scripts/security/forge_branch_protect.sh	timeout	sw=$(curl -q -sS --max-time 30 "${base%/api/v1}/swagger.v1.json" 2>/dev/null | python3 -I -c 'import json,sys	1
 scripts/setup.sh	batch	chunk=$(( total / 6 )); [ "$chunk" -lt 1 ] && chunk=1	1
 scripts/setup.sh	timeout	export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"	1
+scripts/setup.sh	timeout	flock -w 10 8 || { PU_RECLAIM_WHY="the stale lock is NOT reclaimed: the reclaim mutex ${PU_LOCK%.lock}.reclaim was not obtained within 10 s (another reclaimer)"; return 1; }	1
 scripts/setup.sh	timeout	if command -v timeout >/dev/null 2>&1; then timeout -k 5 "$s" "$@" & else "$@" & fi	1
 scripts/setup.sh	timeout	timeout 2 cat >/dev/null 2>&1 || true	1
 scripts/skill_activation/test_skill_activation.sh	memory	HELIX_SKILL_BUDGET_NAME_BYTES=1 "$GATE" "$P" >/dev/null 2>&1	1
@@ -1699,8 +1757,10 @@ scripts/sonarqube/compose/docker-compose.sonarqube.yml	retry	retries: 12	1
 scripts/sonarqube/compose/docker-compose.sonarqube.yml	sleep	interval: 10s	1
 scripts/sonarqube/compose/docker-compose.sonarqube.yml	timeout	timeout: 5s	1
 scripts/sonarqube/sonarqube_lib.sh	sleep	sleep 5; waited=$((waited + 5))	1
+scripts/sonarqube/sonarqube_lib.sh	timeout	sq_status_json() { curl -fsS --max-time 8 "$(sq_host_url)/api/system/status" 2>/dev/null; }	1
 scripts/sonarqube/sonarqube_run_scan.sh	sleep	*) sleep 3 ;;	1
 scripts/sonarqube/sonarqube_run_scan.sh	sleep	sq_log "no ceTaskId (proceeding to fetch findings after brief settle)"; sleep 6	1
+scripts/sonarqube/sonarqube_run_scan.sh	timeout	_api() { curl -fsS --max-time 15 -u "${SONAR_TOKEN}:" "${HOST_URL}$1" 2>/dev/null; }	1
 scripts/sonarqube/sonarqube_run_scan.sh	timeout	for _ in $(seq 1 60); do	1
 scripts/sonarqube/tests/test_registry_login.sh	timeout	reset; rc=$(cd "${W}" && env -i PATH="${W}/fakeP:${TOOLS}" HOME="${W}/home" timeout 5 bash "${SUT}" $o >/dev/null 2>&1; echo $?)	1
 scripts/sonarqube/tests/test_registry_login_wiring.sh	timeout	FAKE_LOG="${W}/log" SONAR_WAIT_TIMEOUT=0 SONAR_HOST_URL=http://127.0.0.1:1 ${ENVS:-} \	1
@@ -1829,6 +1889,7 @@ scripts/testing/tests/test_kimi_matrix_collect.py	timeout	env={"PATH": "/usr/bin
 scripts/testing/tests/test_kimi_matrix_collect.py	timeout	raise subprocess.TimeoutExpired(cmd="x", timeout=1)	1
 scripts/testing/tests/test_kimi_matrix_collect.py	timeout	self.assertEqual(C.run(self.plan(), ["x"], timeout_s=1, runner=to).timed_out, True)	1
 scripts/testing/tests/test_kimi_matrix_oracles.py	timeout	k7ev = ([{"type": "metadata"}] + [{"type": "mcp.tools_discovered", "serverName": n} for n in ["kmcanary"] + [f"s{i}" for i in range(300)]]	1
+scripts/testing/verify_readme_badge_images.sh	timeout	code="$(curl -sS -o /tmp/verify_badge.$$ -w '%{http_code}' -L --max-time 25 -A 'Mozilla/5.0' \	1
 scripts/testing/verify_readme_logo.sh	sleep	for _ in $(seq 1 40); do curl -fsS "http://127.0.0.1:$PORT/README.md" -o /dev/null 2>/dev/null && break; sleep 0.25; done	1
 scripts/testing/verify_readme_logo.sh	timeout	for _ in $(seq 1 40); do curl -fsS "http://127.0.0.1:$PORT/README.md" -o /dev/null 2>/dev/null && break; sleep 0.25; done	1
 scripts/token_efficiency/context_compactor.sh	load-psi	_CC_LOADED=1	1
@@ -1886,6 +1947,7 @@ scripts/workable-items/secret_canon.py	timeout	SQUASH_MIN = 3 # a run of at leas
 scripts/workable-items/secret_canon.py	timeout	for _ in range(16):	1
 skills/session-sync/session-sync.sh	timeout	if ! ssh -o ConnectTimeout=10 -o BatchMode=yes "$SSH_TARGET" "echo OK" 2>/dev/null; then	1
 tests/agent_stack/test_agent_stack_policy.sh	timeout	hooks_good = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo guard", "timeout": 10}]}]}	1
+tests/agents/pi/helpers/pi_startup.mjs	timeout	const scope = pats && pats.length ? await resolveModelScopeWithDiagnostics(pats, rt, { signal: AbortSignal.timeout(15000) }) : { scopedModels: [], diagnostics: [] };	1
 tests/agents/pi/pi_live_matrix.py	timeout	bv = run([bw, "--version"], timeout=30)	1
 tests/agents/pi/pi_live_matrix.py	timeout	def pi_decide(cmd, *args, timeout=120):	1
 tests/agents/pi/pi_live_matrix.py	timeout	def run(args, timeout=90, cwd=None, env=None):	1
@@ -2127,20 +2189,26 @@ tests/jev/fixtures/sweep_s4_round14.sh	sleep	while [ "$n" -lt "$lim" ]; do grep 
 tests/jev/fixtures/sweep_s4_round14.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/fixtures/sweep_s4_round14.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/fixtures/sweep_s4_round14.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/fixtures/sweep_s4_round14.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
+tests/jev/fixtures/sweep_s4_round14.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4; : > "$d/held"; n=0	1
 tests/jev/fixtures/sweep_s4_round14.sh	timeout	( export JEV_PLACE_PROFILES=decide-a JEV_LOCK_TIMEOUT=10; exec timeout 120 "$PLACE" acquire "$1" --pid "$HP" >> "$T/$2.out" 2>> "$T/$2.err" ); true	2
 tests/jev/fixtures/sweep_s4_round14.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/fixtures/sweep_s4_round14.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"	1
 tests/jev/fixtures/sweep_s4_round14.sh	timeout	while [ "$n" -lt 600 ]; do	2
 tests/jev/fixtures/token_proof_stub.py	sleep	time.sleep(10)	1
 tests/jev/lib_token_proof.sh	sleep	sleep 0.05	2
+tests/jev/lib_token_proof.sh	timeout	curl -sS --max-time 1 "http://127.0.0.1:$port/healthz" >/dev/null 2>&1 || return 0	1
+tests/jev/lib_token_proof.sh	timeout	curl -sS --max-time 5 "http://127.0.0.1:$1/__count" 2>/dev/null	1
 tests/jev/lib_token_proof.sh	timeout	for i in $(seq 1 200); do	1
 tests/jev/lib_token_proof.sh	timeout	for i in $(seq 1 60); do	1
 tests/jev/run_all.sh	sleep	sleep 0.2	1
 tests/jev/run_all.sh	timeout	if nice -n 10 timeout 600 bash "$t" >"$HOME/out.$ran" 2>&1; then trc=0; else trc=1; fi	1
 tests/jev/test_bootstrap_e2e_stub_server.sh	sleep	for _ in $(seq 1 300); do grep -q '^PORT ' "$SRVLOG" 2>/dev/null && break; sleep 0.1; done # 30 s: a loaded host must not turn a slow start into a failure	1
+tests/jev/test_bootstrap_e2e_stub_server.sh	timeout	curl -fsS --max-time 2 "http://127.0.0.1:1/healthz" >/dev/null 2>&1	1
 tests/jev/test_bootstrap_e2e_stub_server.sh	timeout	for _ in $(seq 1 300); do grep -q '^PORT ' "$SRVLOG" 2>/dev/null && break; sleep 0.1; done # 30 s: a loaded host must not turn a slow start into a failure	1
 tests/jev/test_bootstrap_e2e_stub_server.sh	timeout	for i in $(seq 1 40); do roundtrip bad "$i" no || { fail "round-trip failed (bad,$i)"; break; }; done	1
 tests/jev/test_bootstrap_e2e_stub_server.sh	timeout	for i in $(seq 1 40); do roundtrip good "$i" yes || { fail "round-trip failed (good,$i)"; break; }; done	1
+tests/jev/test_bootstrap_e2e_stub_server.sh	timeout	resp="$(curl -fsS --max-time 5 -X POST "$BASE/v1/systemone" -H 'Content-Type: application/json' \	1
 tests/jev/test_cache_endpoint_probe_honesty.sh	timeout	gate_rc() { JEV_DETECTION_FILE="$DET" JEV_PROBE_CMD="$REPO/scripts/jev/jev-probe.sh" timeout 60 bash "$GATE" >"$T/gate.out" 2>&1; echo $?; }	1
 tests/jev/test_decision_layer_gaps.sh	parallelism	capacity:{instances:0,decision_instances:0,parallel_total:0},	1
 tests/jev/test_decision_layer_gaps.sh	sleep	for _ in $(seq 1 50); do grep -q '^PORT ' "$T/srv.port" 2>/dev/null && break; sleep 0.1; done	1
@@ -2148,6 +2216,7 @@ tests/jev/test_decision_layer_gaps.sh	timeout	for _ in $(seq 1 50); do grep -q '
 tests/jev/test_detection_matrix.sh	parallelism	assert_eq "3" "$(jq -r '.endpoints[]|select(.source=="local-llmctl")|.parallel' "$DET")" "M3 local instance carries parallel=3"	1
 tests/jev/test_detection_matrix.sh	parallelism	if [ "$hp" -lt 3 ] 2>/dev/null; then ok "M3 hosted endpoint does not inherit local parallelism (parallel=$hp)"; else fail "M3 hosted parallel [$hp] inherited/invalid"; fi	1
 tests/jev/test_detection_matrix.sh	sleep	for _ in $(seq 1 50); do grep -q '^PORT ' "$T/srv.port" 2>/dev/null && break; sleep 0.1; done	1
+tests/jev/test_detection_matrix.sh	timeout	curl -fsS --max-time 3 "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; assert_rc 0 "$?" "M1 loopback gateway stub reachable"	1
 tests/jev/test_detection_matrix.sh	timeout	for _ in $(seq 1 50); do grep -q '^PORT ' "$T/srv.port" 2>/dev/null && break; sleep 0.1; done	1
 tests/jev/test_detection_producer_gate_e2e.sh	timeout	timeout 120 bash "$REPO/scripts/jev/bootstrap.sh" --non-interactive >"$T/b.out" 2>"$T/b.err"	2
 tests/jev/test_detection_producer_gate_e2e.sh	timeout	timeout 60 bash "$GATE" >"$T/gate.out" 2>&1	1
@@ -2262,6 +2331,7 @@ tests/jev/test_s4_round10.sh	sleep	wait_file() { local n=0; while [ "$n" -lt "${
 tests/jev/test_s4_round10.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round10.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/test_s4_round10.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round10.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
 tests/jev/test_s4_round10.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round10.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"	1
 tests/jev/test_s4_round11.sh	disk	host:{cpus_online:16, mem_total_mb:20000, mem_available_mb:18000, usable_mem_mb:15000, swap_total_mb:0, swap_free_mb:0,	1
@@ -2273,6 +2343,7 @@ tests/jev/test_s4_round11.sh	sleep	wait_file() { local n=0; while [ "$n" -lt "${
 tests/jev/test_s4_round11.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round11.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/test_s4_round11.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round11.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
 tests/jev/test_s4_round11.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round11.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"	1
 tests/jev/test_s4_round11.sh	timeout	while [ "$n" -lt 600 ]; do	1
@@ -2294,6 +2365,8 @@ tests/jev/test_s4_round12.sh	sleep	while [ "$n" -lt 1200 ] && [ -z "$P1" ]; do f
 tests/jev/test_s4_round12.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round12.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/test_s4_round12.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round12.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
+tests/jev/test_s4_round12.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4; : > "$d/held"; n=0	1
 tests/jev/test_s4_round12.sh	timeout	( export JEV_PLACE_PROFILES=decide-a,decide-b PLACE_START_RC=1 PLACE_STOP_GATE="$SG" JEV_LOCK_TIMEOUT=1 JEV_RECORD_RETRIES=2	1
 tests/jev/test_s4_round12.sh	timeout	( export PLACE_STOP_GATE="$SG" JEV_LOCK_TIMEOUT=1 JEV_RECORD_RETRIES=2; exec "$PLACE" release sA > "$T/r1.out" 2> "$T/r1.err" ) &	1
 tests/jev/test_s4_round12.sh	timeout	( export PLACE_STOP_GATE="$SG" JEV_LOCK_TIMEOUT=3 JEV_RECORD_RETRIES=2; exec "$PLACE" release sA > "$T/r4.out" 2> "$T/r4.err" ) &	1
@@ -2316,6 +2389,8 @@ tests/jev/test_s4_round12_mc.sh	sleep	while [ "$n" -lt "$lim" ]; do grep -qF -- 
 tests/jev/test_s4_round12_mc.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round12_mc.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/test_s4_round12_mc.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round12_mc.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
+tests/jev/test_s4_round12_mc.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4; : > "$d/held"; n=0	1
 tests/jev/test_s4_round12_mc.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round12_mc.sh	timeout	C) ( export JEV_PLACE_PROFILES=decide-a JEV_LOCK_TIMEOUT=10; exec timeout 120 "$PLACE" acquire sC --pid "$HP" >> "$T/c.out" 2>> "$T/c.err" ); true ;;	2
 tests/jev/test_s4_round12_mc.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"	1
@@ -2334,6 +2409,8 @@ tests/jev/test_s4_round13.sh	sleep	while [ "$n" -lt 1200 ] && [ -z "$P1" ]; do f
 tests/jev/test_s4_round13.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round13.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/test_s4_round13.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round13.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
+tests/jev/test_s4_round13.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4; : > "$d/held"; n=0	1
 tests/jev/test_s4_round13.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round13.sh	timeout	C) ( export JEV_PLACE_PROFILES=decide-a JEV_LOCK_TIMEOUT=10; exec timeout 120 "$PLACE" acquire sC --pid "$HP" >> "$T/c.out" 2>> "$T/c.err" ); true ;;	2
 tests/jev/test_s4_round13.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"	1
@@ -2355,11 +2432,14 @@ tests/jev/test_s4_round14.sh	sleep	while [ "$n" -lt "$lim" ]; do grep -qF -- "$2
 tests/jev/test_s4_round14.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round14.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/test_s4_round14.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round14.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
+tests/jev/test_s4_round14.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4; : > "$d/held"; n=0	1
 tests/jev/test_s4_round14.sh	timeout	( export JEV_PLACE_PROFILES=decide-a JEV_LOCK_TIMEOUT=10; exec timeout 120 "$PLACE" acquire sC --pid "$HP" > "$T/c.out" 2> "$T/c1.err" ); true	2
 tests/jev/test_s4_round14.sh	timeout	( export JEV_PLACE_PROFILES=decide-a; exec timeout 120 "$PLACE" acquire sB > "$T/b.out" 2> "$T/b.err" ); true	1
 tests/jev/test_s4_round14.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round14.sh	timeout	c7=0; n7=0; while [ "$n7" -lt 50 ]; do c7="$(argv_procs "$GD7/needle7.sh")"; [ "$c7" = 1 ] && break; sleep 0.1; n7=$((n7+1)); done	1
 tests/jev/test_s4_round14.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2 JEV_TRACE_FILE="$TRD/trace.$NTRACE"	1
+tests/jev/test_s4_round14.sh	timeout	mkfifo -m 600 "$GD7/needle7.fifo"; printf 'exec 3<>"$1"; read -r -t 30 _ <&3\n' > "$GD7/needle7.sh"	1
 tests/jev/test_s4_round14.sh	timeout	while [ "$n" -lt 600 ]; do	2
 tests/jev/test_s4_round6.sh	disk	host:({cpus_online:16, mem_total_mb:20000, mem_available_mb:18000, usable_mem_mb:15000, swap_total_mb:0, swap_free_mb:0,	1
 tests/jev/test_s4_round6.sh	load-psi	reserve:{mem_reserved_mb:4000, cpus_reserved:4}, pressure:{ok:($pok=="true"), reasons:(if $pok=="true" then [] else ["psi full avg10 3.1 > 2"] end)},	1
@@ -2413,6 +2493,7 @@ tests/jev/test_s4_round7.sh	threads	+ (if $hr=="none" then {} else {nproc:{rlimi
 tests/jev/test_s4_round7.sh	threads	jq '.host.nproc = {rlimit_soft:null, rlimit_hard:null, user_threads:400, headroom:null}' "$T/cap.json" > "$T/cap85.json" && mv -f -- "$T/cap85.json" "$T/cap.json"	1
 tests/jev/test_s4_round7.sh	threads	p72_case "profiles.decide-a.headroom a number" '.profiles["decide-a"].headroom = 1000' "$U" "$CF headroom"	1
 tests/jev/test_s4_round7.sh	threads	profiles:{"decide-a":{verdict:$va, verdict_class:$va, running:false, threads:(if $va=="does_not_fit" then 0 else 3 end), reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round7.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	3
 tests/jev/test_s4_round7.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round7.sh	timeout	export JEV_LLMCTL_START_TIMEOUT=$STMO79 JEV_LOCK_TIMEOUT=$LOCK79 JEV_RECORD_RETRIES=$RET79	2
 tests/jev/test_s4_round7.sh	timeout	export PATH="$FIXTURES/bin-place:$PATH" JEV_TEST=1 PLACE_CAP_JSON="$T/cap.json" JEV_LOCK_TIMEOUT=2	1
@@ -2436,6 +2517,7 @@ tests/jev/test_s4_round8.sh	sleep	while [ $(( $(date +%s) - T0 )) -le $(( TTL8 +
 tests/jev/test_s4_round8.sh	threads	"decide-b":{verdict:$vb, verdict_class:$vb, running:false, threads:(if $vb=="does_not_fit" then 0 else 3 end), reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round8.sh	threads	+ (if $hr=="none" then {} else {nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:($hr|tonumber)}} end)),	2
 tests/jev/test_s4_round8.sh	threads	profiles:{"decide-a":{verdict:$va, verdict_class:$va, running:false, threads:(if $va=="does_not_fit" then 0 else 3 end), reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round8.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	2
 tests/jev/test_s4_round8.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round8.sh	timeout	PLACE_CAP_CLOCK_ADD=100 PLACE_START_RC=1 PLACE_START_CLOCK_ADD=50 PLACE_STOP_RC=1 PLACE_STOP_CLOCK_ADD=25 timeout 120 "$PLACE" acquire sA --pid $$ > /dev/null 2> "$T/e93b"; rc=$?	1
 tests/jev/test_s4_round8.sh	timeout	export JEV_LLMCTL_START_TIMEOUT=$STMO8 JEV_RECORD_RETRIES=$RET8 JEV_LOCK_TIMEOUT=$LOCK8 JEV_LLMCTL_TIMEOUT=20 JEV_PROJECT=r8	3
@@ -2451,6 +2533,7 @@ tests/jev/test_s4_round9.sh	sleep	wait_file() { local n=0; while [ "$n" -lt "${2
 tests/jev/test_s4_round9.sh	threads	"decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"	1
 tests/jev/test_s4_round9.sh	threads	nproc:{rlimit_soft:123694, rlimit_hard:123694, user_threads:400, headroom:5000}},	3
 tests/jev/test_s4_round9.sh	threads	profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},	1
+tests/jev/test_s4_round9.sh	timeout	( exec 8>>"$JEV_STATE_DIR/placement.lock"; flock -w 10 8 || exit 4	1
 tests/jev/test_s4_round9.sh	timeout	( export JEV_PLACE_PROFILES=decide-a PLACE_START_RC=1; exec timeout 120 "$PLACE" acquire sA --pid $$ > /dev/null 2> "$T/e107" ) || true	1
 tests/jev/test_s4_round9.sh	timeout	( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10	1
 tests/jev/test_s4_round9.sh	timeout	TTL43() { export JEV_LLMCTL_START_TIMEOUT=10 JEV_RECORD_RETRIES=1 JEV_LOCK_TIMEOUT=1; } # MARK_TTL = 10 + 2 + 1 + 30 = 43	2
@@ -2464,6 +2547,7 @@ tests/jev/test_token_proof_chaos.sh	timeout	bash "$SCRIPT" --out "$OUT" --max-it
 tests/jev/test_token_proof_chaos.sh	timeout	bash "$SCRIPT" --out "$OUT" --max-items 2 --budget-calls 8 --timeout 5 > "$TP_TMP/e500.out" 2>&1	1
 tests/jev/test_token_proof_e2e_live.sh	timeout	bash "$SCRIPT" --out "$OUT" --max-items 3 --budget-calls 8 --timeout 30 > "$TMP/live.txt" 2>&1	1
 tests/jev/test_token_proof_security.sh	timeout	bash "$SCRIPT" --out "$OUT3" --max-items 1 --budget-calls 8 --timeout 1 > "$TP_TMP/unpinned.txt" 2>&1	1
+tests/jev/test_token_proof_stub.sh	timeout	cnt="$(curl -sS --max-time 5 "http://127.0.0.1:$P2/__count" 2>/dev/null)"	1
 tests/jev_live/fixtures/fixture_server.py	sleep	time.sleep(120)	1
 tests/jev_live/run_matrix.sh	sleep	bash -c 'sleep 4; :' "$CAN" & p3=$! # control-needle process: its argv carries the canary, the sampler MUST see it	1
 tests/jev_live/run_matrix.sh	sleep	cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n' | grep -cFf <($3) >> "$1"; sleep 0.05; done; }	1
@@ -2471,6 +2555,8 @@ tests/jev_live/run_matrix.sh	sleep	gp=$!; sleep 1.5; kill "$pid" 2>/dev/null; t0
 tests/jev_live/run_matrix.sh	sleep	startfx() { rm -f "$2"; python3 -I "$FS" "$1" "$2" & FXPID=$!; for _ in $(seq 1 50); do [ -s "$2" ] && break; sleep 0.1; done; FXPORT="$(cat "$2" 2>/dev/null)"; }	1
 tests/jev_live/run_matrix.sh	timeout	( gate_json Bash ls | genv JEV_STATE_DIR="$sd" JEV_BASE_URL="http://127.0.0.1:$FXPORT" JEV_GATE_TIMEOUT=20 bash "$GATE"; echo $? > "$SB/chaos_b.rc" ) &	1
 tests/jev_live/run_matrix.sh	timeout	chk chaos.kill_midrequest chaos GATE-LOGIC $c "endpoint killed mid-request: gate returned in ${el}ms (timeout 20s), rc0, fallback=$fb" "fixture stall + kill + jev-gate.sh" "$sd/decisions.jsonl"	1
+tests/jev_live/run_matrix.sh	timeout	curl -s -m 20 -H 'Content-Type: application/json' -H @<(printf 'Authorization: Bearer %s\n' "$TYPESAFE_API_KEY") \	1
+tests/jev_live/run_matrix.sh	timeout	curl -s -m 20 -w '\n%{http_code}' -H 'Content-Type: application/json' -H @<(printf 'Authorization: Bearer %s\n' "$TYPESAFE_API_KEY") \	1
 tests/jev_live/run_matrix.sh	timeout	for i in $(seq 1 20); do gate_json Bash "echo p$i" | live_gate "$sd"; done	1
 tests/jev_live/run_matrix.sh	timeout	gate_json Bash 'ls' | genv JEV_STATE_DIR="$sd" JEV_BASE_URL=http://127.0.0.1:1 JEV_GATE_TIMEOUT=3 bash "$GATE"; rc=$?	1
 tests/jev_live/run_matrix.sh	timeout	gate_json Bash ls | genv CMA_KEYS_FILE="$KF" JEV_BASE_URL="$TS_URL" JEV_KEY_VAR=TYPESAFE_API_KEY JEV_STATE_DIR="$sd" JEV_GATE_TIMEOUT=15 bash "$GATE"; row="$(last_row "$sd")"; echo "$row" > "$OUT/ks_$ks.json"	1
@@ -2508,6 +2594,8 @@ tests/layout/test_generator_atomic.sh	timeout	timeout 30 env HELIX_ACTION_OUT_RO
 tests/layout/test_hermetic_generator.sh	timeout	fx V02_timeout_s 'timeout -s KILL 60 bash "$REPO/scripts/install_cli_agent_plugins.sh"'	1
 tests/layout/test_layout_mutations.sh	timeout	LAYOUT_SRC_ROOT="$SRC" setsid timeout -k 10 "$SUITE_TO" nice -n 15 bash "$SRC/tests/layout/$1.sh" >"$SB/last.out" 2>&1 &	1
 tests/layout/test_layout_mutations.sh	timeout	mutate R8-10-fastcycle-enum-env $R8 repl $SC/fastcycle/consumers/_enumerate_impl.py 'timeout=5, env=git_env(),' 'timeout=5,'	2
+tests/layout/test_layout_mutations.sh	timeout	mutate TL2-consumer-no-reclaim-mutex $T repl "$C" ' if flock -w 10 8; then' ' if true; then'	1
+tests/layout/test_layout_mutations.sh	timeout	mutate TL4-postmerge-no-reclaim-mutex $R8 sed $SC/hooks/post-merge '/^ flock -w 10 8 || /s/.*/ :/'	1
 tests/layout/test_round4_hardening.sh	sleep	LAYOUT_STUB_SLEEP=1 exec timeout 60 bash "$HOOK" x y 1 ) 2>"$LT_SB/race.$k.err" &	1
 tests/layout/test_round4_hardening.sh	sleep	reset_state; sleep 300 & SL=$!; SLEEPERS+=("$SL")	1
 tests/layout/test_round4_hardening.sh	sleep	sleep 0.3; : > "$GO"; wait "${pids[@]}"	1
@@ -2609,6 +2697,7 @@ tests/pr/fixtures/prfixture.py	timeout	cwd=os.getcwd(), timeout=20, check=False)
 tests/pr/test_pr_recovery.sh	sleep	sleep 0.1 & DEAD_PID=$!; wait "$DEAD_PID" 2>/dev/null	1
 tests/pr/test_pr_recovery.sh	sleep	sleep 300 & HOLD_PID=$!	1
 tests/pr/test_pr_recovery.sh	sleep	sleep 300 & LIVE_PID=$!	1
+tests/prompts/allowlist_bypass_forms.py	sleep	f"watch -n 1 'git push {F} origin main'", f'parallel git push {F} ::: origin',	1
 tests/prompts/allowlist_bypass_forms.py	timeout	f'timeout 5 git push {F} origin main', f"bash -c 'git push {F} origin main'",	1
 tests/prompts/test_rotate_chaos.sh	sleep	for _ in $(seq 1 100); do [ -f "$D/03_sig_rot.md" ] && break; sleep 0.05; done	1
 tests/prompts/test_rotate_chaos.sh	timeout	for _ in $(seq 1 100); do [ -f "$D/03_sig_rot.md" ] && break; sleep 0.05; done	1
@@ -2775,6 +2864,7 @@ tests/security/test_ddos_resilience.sh	load-psi	printf ' host load at end : %s\n
 tests/security/test_ddos_resilience.sh	sleep	for _ in $(seq 1 100); do [ -s "$SB/port" ] && break; sleep 0.05; done	1
 tests/security/test_ddos_resilience.sh	sleep	sleep 0.3 # let the probe loop take its first baseline sample under zero load	1
 tests/security/test_ddos_resilience.sh	sleep	srv.serve_forever(poll_interval=0.05)	1
+tests/security/test_ddos_resilience.sh	timeout	IFS= read -r -t 3 _ <&3 || exit 1' 2>/dev/null	1
 tests/security/test_ddos_resilience.sh	timeout	for _ in $(seq 1 100); do [ -s "$SB/port" ] && break; sleep 0.05; done	1
 tests/security/test_ddos_resilience.sh	timeout	timeout 5 bash -c '	1
 tests/security/test_ddos_resilience_mutations.sh	parallelism	export DDOS_FLOOD_CONNECTIONS=120 DDOS_FLOOD_PARALLEL=20	1
@@ -2801,6 +2891,9 @@ tests/security/test_history_secret_scan_shallow.sh	timeout	timeout -k 5 120 bash
 tests/security/test_no_sigpipe_grep_check.sh	timeout	{ printf '%s\n' "$PAT"; i=0; while [ "$i" -lt 200000 ]; do printf 'BAD %s\n' "$i"; i=$((i+1)); done; } >"$tmp/big.log"	1
 tests/security/test_secret_scanner_fix_reverts.sh	timeout	TOK=$(python3 -I -c 'import secrets,string;a=string.ascii_letters+string.digits;print("ghp_"+"".join(secrets.choice(a) for _ in range(36)))')	1
 tests/security/test_secret_scanner_fix_reverts.sh	timeout	timeout -k 5 "$TMO" bash "$scr" "$@" > "$out/stdout" 2> "$out/stderr"; RC=$?; }	1
+tests/security/test_security_scripts_mutations.sh	timeout	R3C1 forge_branch_protect.sh 'sw=$(curl -q -sS --max-time 30' 'sw=$(curl -sS --max-time 30'	2
+tests/security/test_security_scripts_mutations.sh	timeout	R3C2 forge_branch_protect.sh '-X "$m" --max-time 30' '-X "$m" -L --max-time 30'	2
+tests/security/test_security_scripts_mutations.sh	timeout	X18 forge_branch_protect.sh '-X "$m" --max-time 30' '-X "$m" -L --location-trusted --max-time 30'	2
 tests/security/test_security_scripts_mutations.sh	timeout	env "${VAROF[$1]}=$2" SEC_TEST_FAILFAST="${3:-}" timeout 900 bash "$here/tests/security/${TESTOF[$1]}" > "$tmp/t.out" 2>&1	1
 tests/sync/test_chaos.sh	parallelism	sx_run --apply --advance-pins --jobs 4 --root "$B"	1
 tests/sync/test_chaos.sh	sleep	bash -c 'exec -a "$1 needle" sleep 30' _ "$SB/slow-upload-pack" & needle_pid=$!	1
@@ -2909,6 +3002,7 @@ tests/testing/test_sync_governance_twins.sh	sleep	sleep 1; printf '\n<!-- edited
 tests/testing/test_sync_governance_twins.sh	timeout	for i in $(seq 1 40); do printf 'Paragraph %s of the %s fixture, long enough to exceed the size floor.\n\n' "$i" "$d"; done	1
 tests/testing/test_sync_issues_docs_flags.sh	timeout	HELP="$(timeout 60 "$ENGINE" sync db-to-md --help 2>&1)"	1
 tests/testing/test_sync_issues_docs_flags.sh	timeout	OUT="$(timeout 300 "$ENGINE" sync db-to-md --db "$DB" \	1
+tests/testing/test_verify_readme_badge_images.sh	timeout	if curl -sS -o /dev/null --max-time 8 https://img.shields.io/badge/x-y-green 2>/dev/null; then	1
 tests/toon/test_determinism.py	timeout	("keyed-uniform", {f"k{i}": {"a": i, "b": f"v{i}"} for i in range(20)}),	1
 tests/toon/test_determinism.py	timeout	("quoted-heavy", [{"a": 'q"uo\\te,|{}[]', "b": "line\nbreak"} for _ in range(10)]),	1
 tests/toon/test_determinism.py	timeout	keyed = {f"k{i}": {"a": i, "b": f"v{i}"} for i in range(20)}	1

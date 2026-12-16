@@ -23,7 +23,8 @@ Paired mutations (HC_MUT=<id>, each MUST make the checks fail):
        only when it is SMALLER than 4 GiB, the upper clamp dropped
   R7-P6..R7-P8 (own, review r7 branch sweep): the walk's "no chain" exits return 0 instead of None, or the OSError
        of an unreadable /proc/self/cgroup escapes
-  R7-P9, R7-P10 (own, review r7 fallback table): a malformed limit value is skipped instead of raised, the floor of
+  R8-P1 .. R8-P9 (review r8 F1/F9: every call site of the derived cap observed as MemoryMax=<n>M at the launcher boundary, the 19-digit
+  refusal), R7-P9, R7-P10 (own, review r7 fallback table): a malformed limit value is skipped instead of raised, the floor of
        the derived cap is 0 instead of 1
 Exit: 0 pass, 1 fail, 2 mutation anchor not unique.
 """
@@ -75,9 +76,19 @@ _SRC_MUTS = {
     "R7-P7": (SRC_PATH, "    if not rel:\n        return None\n", "    if not rel:\n        return 0\n"),
     "R7-P8": (SRC_PATH, "    except OSError:\n        return None\n    if not rel:\n", "    except ValueError:\n        return None\n    if not rel:\n"),
     # review r7 fallback table: the malformed-value refusal of the walk, and the floor of the derived cap
-    "R7-P9": (SRC_PATH, "                    if not v.isdigit():\n                        raise ValueError(f\"{fp}: {v!r}\")\n",
-              "                    if not v.isdigit():\n                        continue\n"),
+    "R7-P9": (SRC_PATH, "                    if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)\n                        raise ValueError(f\"{fp}: {v!r}\")\n",
+              "                    if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)\n                        continue\n"),
     "R7-P10": (SRC_PATH, "    return max(1, min(DEFAULT_MEM_CAP_MIB,", "    return max(0, min(DEFAULT_MEM_CAP_MIB,"),
+    # review r8 F1: every call site of the derived cap, observed at the launcher boundary (MemoryMax=<n>M of every systemd-run argv)
+    "R8-P1": (SRC_PATH, 'mem_cap = opts.get("mem_cap_mib") or default_mem_cap_mib()', 'mem_cap = opts.get("mem_cap_mib") or DEFAULT_MEM_CAP_MIB'),
+    "R8-P2": (SRC_PATH, 'mem_cap = opts.get("mem_cap_mib") or default_mem_cap_mib()', 'mem_cap = default_mem_cap_mib()'),
+    "R8-P3": (SRC_PATH, "cap_problem = _probe_cap(mem_cap)", "cap_problem = _probe_cap(DEFAULT_MEM_CAP_MIB)"),
+    "R8-P4": (SRC_PATH, "version = _shellcheck_version(mem_cap) if", "version = _shellcheck_version(DEFAULT_MEM_CAP_MIB) if"),
+    "R8-P5": (SRC_PATH, "lint = _make_lint(remaining, timeout, flag, mem_cap)", "lint = _make_lint(remaining, timeout, flag, DEFAULT_MEM_CAP_MIB)"),
+    "R8-P6": (SRC_PATH, '"exception_timeout_s": ex_timeout, "memory_cap_mib": mem_cap,', '"exception_timeout_s": ex_timeout, "memory_cap_mib": DEFAULT_MEM_CAP_MIB,'),
+    "R8-P7": (BR_PATH, '("memory cap (MiB)", None, "memory_cap_mib", gate.default_mem_cap_mib()),', '("memory cap (MiB)", None, "memory_cap_mib", gate.DEFAULT_MEM_CAP_MIB),'),
+    "R8-P8": (SRC_PATH, "_capped_argv(_shellcheck_argv(flag), empty, mem_cap_mib)", "_capped_argv(_shellcheck_argv(flag), empty, DEFAULT_MEM_CAP_MIB)"),
+    "R8-P9": (SRC_PATH, "if not v.isdigit() or len(v) > 18:", "if not v.isdigit():"),
     "P-5": (SRC_PATH, '''        if v is not None and not 0 < v <= ceiling:
             print(f\'\'\'precheck_pack: --{name.replace("_", "-")} must be in 1..''',
             '''        if v is not None and not 0 < v:
@@ -312,6 +323,27 @@ with tempfile.TemporaryDirectory() as td:
             print(f"  direct mismatch {root}{rel}: python {py_lim!r} hc_cg_walk {sh_lim!r}")
     check("N13: the Python walk equals hc_cg_walk's memory limit on every chain both accept", differ, 0)
     check("N13: at least 30 chains compared directly", direct >= 30, True)
+    # review r8 F9: the shell library holds integers in int64 (<= 18 digits) and REFUSES a longer limit; the Python walk used to
+    # accept it. Both now refuse (Python raises ValueError, which default_mem_cap_mib turns into the small fallback).
+    with tempfile.TemporaryDirectory() as long_td:
+        lroot = os.path.join(long_td, "cg")
+        _w(os.path.join(lroot, "a", "memory.max"), "9223372036854771712\n")    # 19 digits, the cgroup v1 'unlimited' page-aligned value
+        _w(os.path.join(lroot, "a", "memory.current"), "1\n")
+        lproc = os.path.join(long_td, "proc")
+        _w(lproc, "0::/a\n")
+        try:
+            py_long = g._cgroup_mem_limit_kb(lroot, lproc)
+        except ValueError:
+            py_long = "refused"
+        rr = subprocess.run(["sh", "-c", '. "$1"; hc_cg_walk "$2" "$3" memory', "_", hc_lib, lroot, "/a"], capture_output=True, text=True, timeout=60)  # host-limit: test-fixture bound of one sh walk
+        check("N13/F9: a 19-digit memory.max is refused by the Python walk", py_long, "refused")
+        check("N13/F9: a 19-digit memory.max is refused by hc_cg_walk too (rc != 0)", rr.returncode != 0, True)
+        saved_cg = g._cgroup_mem_limit_kb
+        g._cgroup_mem_limit_kb = lambda *a_, **k_: saved_cg(lroot, lproc)
+        try:
+            check("N13/F9: default_mem_cap_mib turns the refused limit into the small fallback", g.default_mem_cap_mib(), g.FALLBACK_MEM_CAP_MIB)
+        finally:
+            g._cgroup_mem_limit_kb = saved_cg
 
 
 # the CLI ceiling (B1: a cap may be lowered, never raised) is the host-derived cap: DRIVEN through main(), never a grep.
@@ -362,5 +394,59 @@ try:
     check("readiness: a zero cap is refused", len(r) == 1 and "memory_cap_mib" in r[0], True)
 finally:
     g.default_mem_cap_mib = _real_fn
+
+# review r8 F1: the cap is observed where it is USED. check_shellcheck is driven with the launcher (subprocess.run) replaced by
+# a recorder that returns what a real systemd-run scope would report; the cap that reaches the probe, the version call and
+# the lint call is read back from each argv's MemoryMax=<n>M, and the cap recorded in the evidence must equal it.
+def _launcher_caps(opts, derived):
+    calls = []
+
+    def fake(argv, *a, **k):
+        calls.append(list(argv))
+        mc = [x for x in argv if isinstance(x, str) and x.startswith("MemoryMax=")]
+        out = b""
+        if mc and argv[-3:-1] == ["sh", "-c"]:
+            out = str(int(mc[0][10:-1]) * 1024 * 1024).encode()   # the probe reads its own scope's memory.max back
+        elif "shellcheck" in argv and "--version" not in argv:
+            out = b'{"comments": []}'
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr=b"")
+    saved = (g._have, g.subprocess.run, g.default_mem_cap_mib, os.getcwd())
+    with tempfile.TemporaryDirectory() as td:
+        _w(os.path.join(td, "a.sh"), "#!/bin/sh\necho hi\n")
+        try:
+            os.chdir(td)
+            g._have = lambda name: True
+            g.subprocess.run = fake
+            g.default_mem_cap_mib = lambda mem_total_kb=None: derived
+            res = g.check_shellcheck(td, {"files": ["a.sh"], "note": ""}, opts=opts)
+        finally:
+            g._have, g.subprocess.run, g.default_mem_cap_mib = saved[0], saved[1], saved[2]
+            os.chdir(saved[3])
+    caps = [int(x[10:-1]) for c in calls for x in c if isinstance(x, str) and x.startswith("MemoryMax=")]
+    return caps, (res["evidence"].get("tool") or {}).get("memory_cap_mib")
+
+
+check("F1 call site: no option -> the DERIVED cap reaches probe, version and lint, and the evidence", _launcher_caps({}, 321), ([321, 321, 321], 321))
+check("F1 call site: a given option wins over the derived cap at all three launcher calls", _launcher_caps({"mem_cap_mib": 77}, 321), ([77, 77, 77], 77))
+check("F1 call site: an option of 0 or None means 'not given' -> derived", (_launcher_caps({"mem_cap_mib": 0}, 55), _launcher_caps({"mem_cap_mib": None}, 55)), (([55, 55, 55], 55), ([55, 55, 55], 55)))
+check("F1 call site: the derived upper ceiling (8192) is handed through unchanged", _launcher_caps({}, 8192), ([8192, 8192, 8192], 8192))
+check("F1 call site: a small derived cap (1 MiB floor) is handed through, never raised", _launcher_caps({}, 1), ([1, 1, 1], 1))
+
+# the cache-staleness default (precheck_pack_build_run._params_mismatch): a pack built with this host's derived cap is not stale,
+# one built with any other cap is. The builder's default is the derived cap, never the upper clamp.
+def _mismatch(cap, derived):
+    tool = {"timeout_s": g.DEFAULT_SC_TIMEOUT, "exception_timeout_s": g.DEFAULT_EXCEPTION_TIMEOUT, "memory_cap_mib": cap, "max_lines": g.DEFAULT_MAX_LINES}
+    saved = g.default_mem_cap_mib
+    g.default_mem_cap_mib = lambda mem_total_kb=None: derived
+    try:
+        return br._params_mismatch({"checks": [{"check": "shellcheck", "evidence": {"tool": tool}}]}, None, None)
+    finally:
+        g.default_mem_cap_mib = saved
+
+
+check("F1 call site: a pack built with this host's derived cap (100) is not stale", _mismatch(100, 100), [])
+r_ = _mismatch(g.DEFAULT_MEM_CAP_MIB, 100)
+check("F1 call site: a pack built with the upper clamp on a 100 MiB-derived host is stale (names the memory cap)", len(r_) == 1 and "memory cap" in r_[0], True)
+
 print(f"precheck mem cap: {fails} failed")
 sys.exit(1 if fails else 0)

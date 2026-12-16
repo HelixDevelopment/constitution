@@ -256,8 +256,13 @@ name that carries no kind keyword (`svb=30`, item 11). Heredocs are recognised i
 `<<"EOF"` and `<<\EOF`; a `host-limit:` comment line inside a heredoc body still annotates the next body line, although
 that text is data of the heredoc, not a comment of the script. A kind keyword glued to a string escape
 (`printf '...\nsleep 1.43'`) has no word boundary and is not matched, a false negative (owed, see
-`docs/findings/dynamic_limits_r2_unfiled_2026-12-15.md` item 6). 385 tracked code files outside the scanned directories
-are not scanned (`docs/qa` 347, `docs/research` 20, `.specify` 8, `docs/mission` 4, `.pi` 2, `docs/findings` 2, others 2;
-measured on 2026-12-15 with `git ls-files` against the scanner's own `tracked_files`). The baseline records current
+`docs/findings/dynamic_limits_r2_unfiled_2026-12-15.md` item 6). The corpus is the git-tracked code and unit files under `scripts/`, `tests/`, `progressive/`, `actions/`, `plugins/`, `mcp/`,
+`upstreams/`, `skills/`, `templates/`, `.specify/scripts/`, `.pi/extensions/`, `assets/` and the repository root
+(review r8 F9: the three dot/asset trees and the root were added or confirmed; `in_corpus()` is the one rule, needled by
+the selftest's corpus table). Not scanned, on purpose: `docs/` evidence, analysis and mission scripts (about 375 tracked
+code files, run once by an author and never host tooling) and `submodules/` (a dependency's own code). Round 8 widened the
+grammar to tool-specific options (`curl --max-time`/`-m`, `wget -T`, `read -t`, `ssh -o ...Interval`, `RestartSec=`,
+`TimeoutStartSec=`/`RuntimeMaxSec=`, `asyncio.sleep(30)`, `timeout=(3, 30)`, `-Xmx`, `GOMAXPROCS=`, `ulimit -n`, retry and
+worker-count options); a branch of any of them without a needle makes the selftest BLIND. The baseline records current
 debt; it does not claim every baselined line is wrong.
 The full enumeration with a per-row class is `docs/host_limits/enumeration.tsv`.

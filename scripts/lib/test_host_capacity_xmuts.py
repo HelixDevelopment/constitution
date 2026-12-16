@@ -72,6 +72,20 @@ M = [
  ("R7-H23 hc_ceiling_kb uses a total whose measurement failed",
   [('hc_ceiling_kb() ( _t=$(hc_measure_mem_total_kb) || exit 2;', 'hc_ceiling_kb() ( _t=$(hc_measure_mem_total_kb) || :;')]),
  ("R7-H24 the one-core job fallback is 2 instead of 1", [('[ "$_j" -ge 1 ] || _j=1', '[ "$_j" -ge 1 ] || _j=2')]),
+ # review r8 F2: the measuring-command ARGUMENTS (success values on real commands); H-own4/5/8 = the reviewer's own mutants
+ ("R8-H4 load x10 instead of x100 (reviewer H-own4)", [('int($1 * 100 + 0.5)', 'int($1 * 10 + 0.5)')]),
+ ("R8-H5 ps -L -> ps, the thread census counts processes (reviewer H-own5)", [('ps -L --no-headers -U', 'ps --no-headers -U')]),
+ ("R8-H8 df --output=avail -> size, free = total (reviewer H-own8)", [('df -B1 --output=avail', 'df -B1 --output=size')]),
+ ("R8-H9 df total reads avail", [('df -B1 --output=size', 'df -B1 --output=avail')]),
+ ("R8-H10 load rounding dropped (0.29 -> 28)", [('int($1 * 100 + 0.5)', 'int($1 * 100)')]),
+ ("R8-H11 load non-numeric read as 0", [("awk '$1 ~ /^[0-9]+(\\.[0-9]+)?$/ { printf", "awk '{ printf")]),
+ ("R8-H12 ps census of every uid, not the real uid", [('ps -L --no-headers -U "$(id -ru)"', 'ps -L --no-headers -A')]),
+ ("R8-H13 RLIMIT_NPROC reads the hard limit column", [("/^Max processes[ \\t]/ && NF >= 4 {print $3; exit}", "/^Max processes[ \\t]/ && NF >= 4 {print $4; exit}")]),
+ ("R8-H14 meminfo key matched as a prefix", [("awk -v k=\"$1:\" '$1==k {print $2; exit}'", "awk -v k=\"$1\" 'index($1,k)==1 {print $2; exit}'")]),
+ ("R8-H15 nproc ignored (cores = 1)", [('_n=$(nproc 2>/dev/null) || _n=""', '_n=$(echo 1) || _n=""')]),
+ ("R8-H16 an invalid HELIX_JOBS is ignored without a notice", [('  [ -z "${HELIX_JOBS-}" ] || _hc_notice', '  [ -z "${HELIX_JOBS-}" ] || :   # _hc_notice')]),
+ ("R8-H17 an invalid HELIX_TIMEOUT_SCALE is ignored without a notice", [('  [ -z "${HELIX_TIMEOUT_SCALE-}" ] || _hc_notice', '  [ -z "${HELIX_TIMEOUT_SCALE-}" ] || :   # _hc_notice')]),
+ ("R8-H18 the notice fires for an empty (unset-like) HELIX_JOBS", [('  [ -z "${HELIX_JOBS-}" ] || _hc_notice', '  _hc_notice')]),
 ]
 if sys.argv[1] == "count":
     print(len(M)); sys.exit(0)

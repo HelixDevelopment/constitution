@@ -724,7 +724,7 @@ def _cgroup_mem_limit_kb(root="/sys/fs/cgroup", proc="/proc/self/cgroup"):
                 with open(fp, encoding="ascii") as fh:
                     v = fh.read().strip()
                 if v != "max":
-                    if not v.isdigit():
+                    if not v.isdigit() or len(v) > 18:   # >18 digits: hc_cg_walk (POSIX sh, int64) refuses too (review r8 F9, N13)
                         raise ValueError(f"{fp}: {v!r}")
                     lim = int(v) // 1024 if lim is None else min(lim, int(v) // 1024)
         if os.path.normpath(d) == os.path.normpath(root) or os.path.dirname(d) == d:

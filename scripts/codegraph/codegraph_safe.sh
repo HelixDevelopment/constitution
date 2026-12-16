@@ -804,9 +804,9 @@ done
 # concurrently - the documented, fail-safe outcome, not a race. CG_SAFE_TEST_SVEXIT_BASE_S replaces the base for tests only.
 sv="$(sed -n 's/^supervisor=//p' "$RUNS/run_$ID.pids" | head -n 1)"; [ -n "$sv" ] || sv="$SVPID"
 svb=30   # host-limit: derived reference base (s) of the supervisor-exit wait on the 4-core reference host; hc_timeout scales it
-case "${CG_SAFE_TEST_SVEXIT_BASE_S:-}" in ''|*[!0-9]*|0*) ;; *) [ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 6 ] || svb="$CG_SAFE_TEST_SVEXIT_BASE_S" ;; esac
+case "${CG_SAFE_TEST_SVEXIT_BASE_S:-}" in ''|*[!0-9]*|0*) ;; *) [ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 6 ] || [ "$CG_SAFE_TEST_SVEXIT_BASE_S" -ge "$svb" ] || svb="$CG_SAFE_TEST_SVEXIT_BASE_S" ;; esac   # shorter-only: production can never be lengthened by the test hook
 command -v hc_timeout >/dev/null 2>&1 || { [ -r "$HC_LIB" ] && . "$HC_LIB"; }
-svw="$(hc_timeout "$svb" 2>/dev/null)" || svw=""
+svw=""; if command -v hc_timeout >/dev/null 2>&1; then svw="$(hc_timeout "$svb")" || svw=""; fi   # stderr kept: the library's NOTICE (review r8 F8)
 case "$svw" in ''|*[!0-9]*) say "NOTICE: supervisor-exit wait not derivable ($HC_LIB); using the ${svb} s reference base"; svw="$svb" ;; esac
 i=0
 while [ "$i" -lt $((svw * 10)) ]; do

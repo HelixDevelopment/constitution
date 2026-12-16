@@ -148,8 +148,15 @@ Evidence of review round 4 (RED before the fix, GREEN after, two final runs of e
 Evidence of review round 5 (same shape, with SHA256SUMS): [`evidence/r5_2026-12-15/`](evidence/r5_2026-12-15/).
 Evidence of review round 6 (structural replacement; RED on the round-5 tip, GREEN twice on the committed head,
 with SHA256SUMS): [`evidence/r6_2026-12-15/`](evidence/r6_2026-12-15/).
-Evidence of review round 7 (fallback / override / error-path table, census of the r7 grammar, RED on `a3020a78`,
-GREEN twice on the committed head, with SHA256SUMS): [`evidence/r7_2026-12-16/`](evidence/r7_2026-12-16/).
+Round 8: 3001 keys, 3553 occurrences. The 99 baseline lines added over round 7 are literals the widened scanner grammar
+now sees (tool-specific timeout options, F5); the gate checked each pre-exists at the merge-base, none is on a line this
+change adds. The only seam that invokes the gate is the section 11.4.32 sweep (registry row `CM-HOST-LIMITS-DERIVED`, tested by
+`scripts/host_limits/test_gate_sweep_seam.sh`); there is NO pre-build or landing seam yet (owed).
+
+Review round 7 cited an `evidence/r7_2026-12-16/` directory that was never committed (review r8 F6): the claim is
+withdrawn. Evidence of review round 8 (the tools that produced the 259-line branch table and the census, RED logs on the
+round-7 tip, two full runs of every suite on the final committed head, sanitised logs, SHA256SUMS, and the honest
+disclosures of what went wrong while producing it): [`evidence/r8_2026-12-16/`](evidence/r8_2026-12-16/).
 
 ## Remaining (by blast radius)
 
