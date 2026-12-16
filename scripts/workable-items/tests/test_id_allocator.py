@@ -2482,19 +2482,17 @@ def _r11_rules():
                      "INSERT INTO \"rowid\"(a, b) VALUES ('x', 'y')"),
                 {n: "table:rowid_content"}, {}))
     n = next(_R10_IDS)
-    out.append(("external_fts5_table_named_rowid_null", ("external-content fts5 named rowid on a view, "
-                "a NULL in column a of row 1 and text in row 2, an ordinary rowid_content(id, c0, c1): "
-                "the NULL is not stored, CANNOT READ"),
-                _sql("CREATE TABLE nums (n INTEGER, a TEXT)", f"INSERT INTO nums VALUES ({n}, NULL)",
-                     "INSERT INTO nums VALUES (0, 'x')",
-                     "CREATE VIEW vw AS SELECT rowid AS rowid, a, CASE WHEN n > 0 THEN 'see CON-' || n "
-                     "ELSE 'y' END AS b FROM nums",
+    out.append(("external_fts5_table_named_rowid_null", ("external-content fts5 named rowid on an ordinary "
+                "table, a NULL in column a of row 1 and text in row 2, an ordinary rowid_content(id, c0, c1): "
+                "the NULL is not proven stored, CANNOT READ (rows matched by 'rowid' would collapse into one)"),
+                _sql("CREATE TABLE nums (a TEXT, b TEXT)", "INSERT INTO nums VALUES (NULL, 'one')",
+                     "INSERT INTO nums VALUES ('x', 'two')",
                      "CREATE TABLE rowid_content (id INTEGER PRIMARY KEY, c0, c1)",
                      "INSERT INTO rowid_content VALUES (1, NULL, NULL)",
-                     'CREATE VIRTUAL TABLE "rowid" USING fts5(a, b, content=\'vw\')',
-                     'INSERT INTO "rowid"(a, b) SELECT a, b FROM vw ORDER BY rowid'),
+                     'CREATE VIRTUAL TABLE "rowid" USING fts5(a, b, content=\'nums\')',
+                     'INSERT INTO "rowid"(a, b) SELECT a, b FROM nums ORDER BY rowid'),
                 {n: "cannot-read:rowid"},
-                {"reason": "a full-text table whose index does not match the text it reads back"}))   # revision 13: views are off
+                {"reason": "a full-text table that returns NULL text for an indexed row"}))
     return out
 
 
@@ -2836,7 +2834,7 @@ def _r12_rules():
     out.append(("items_is_a_view_other_case", "items is a view named Items (other letter case): BLIND",
                 _sql("ALTER TABLE items RENAME TO items_real", "CREATE VIEW Items AS SELECT * FROM items_real",
                      f"INSERT INTO items_real VALUES ('CON-{n}', 'behind a view', 't', 'Issues')"),
-                {n: "items"}, {"blind": _ALL_SOURCES}))
+                {n: "items"}, {"blind": _ALL_SOURCES, "blind_reason": "items is not one ordinary table"}))
     n = next(_R10_IDS)
     out.append(("items_is_fts5", "items is a full-text (virtual) table: BLIND",
                 _sql("ALTER TABLE items RENAME TO old_items",
@@ -3515,6 +3513,7 @@ class Round9DbReadTest(unittest.TestCase):
                 if blind:   # revision 11: on a BLIND source every id is BLIND, never found or free
                     self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
                     self.assertIn("BLIND", p.stdout + p.stderr)
+                    self.assertIn(opts.get("blind_reason", ""), p.stdout + p.stderr)
                     continue
                 if kind.startswith("cannot-read:"):
                     self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
