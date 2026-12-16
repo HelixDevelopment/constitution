@@ -340,7 +340,8 @@ READ, and exactly the expected CANNOT READ set: never over-blocked), `audit`, an
 wrote the copy.
 
 Which tables are read (revision 10, review r5 F1 and F2): the list of tables comes from sqlite's
-catalogue (`pragma_table_list`), never from CREATE text. Every `table` and `shadow` table is read
+catalogue (the statement `PRAGMA main.table_list`, never the function `pragma_table_list`, which a
+table or view of the database can shadow), never from CREATE text. Every `table` and `shadow` table is read
 whole, `sqlite_schema` included (an id in a CREATE text or a column DEFAULT is read). A `virtual`
 table is read only when its text is PROVEN readable; otherwise it is CANNOT READ
 (`CANNOT READ: database:<copy>:<table>`; exit 2 for `next` and `reserve`, UNKNOWN for a free
@@ -401,7 +402,7 @@ The reader now works as follows.
   whole-file check, not a table.
 - **`items` must be one ordinary table** (a view, a virtual table, or either in another letter case
   such as `Items`: BLIND) and must pass its own check (else BLIND).
-- **A catalogue kind the tool does not know** (`pragma_table_list` gives `table`, `shadow`, `view`
+- **A catalogue kind the tool does not know** (`PRAGMA main.table_list` gives `table`, `shadow`, `view`
   and `virtual`) is CANNOT READ.
 - **The proof's UPDATE runs behind three independent guards.** L1: right after the snapshot is
   opened, triggers (`SQLITE_DBCONFIG_ENABLE_TRIGGER`, which also covers the INSTEAD OF triggers of a
@@ -448,6 +449,35 @@ Every git command runs with `GIT_NO_LAZY_FETCH=1` (git 2.44 or later): in a part
 that is not present is BLIND, never fetched from the promisor remote. A database row whose
 `atm_id` is stored as a BLOB is decoded and counted like a text id; a row whose `atm_id` is NULL
 or has another prefix is counted in `sources.database_rows_without_id`.
+
+## Platform floors and reader controls
+
+The tool refuses (exit 2) below these floors: sqlite 3.37.0 (`PRAGMA table_list` exists from that
+version; an older sqlite ignores an unknown pragma and returns no row and no error), git 2.44
+(`GIT_NO_LAZY_FETCH`) and Python 3.11.
+
+A version number alone proves nothing, so no empty or partial answer of a reader is trusted without
+a control that shows the reader can see:
+
+| Source | Control |
+| --- | --- |
+| table list of a copy | it lists `sqlite_schema`, and agrees with `main.sqlite_schema` in both directions |
+| rows of a table | their number equals `count(*)` |
+| columns of `items`, of a virtual table | a second reader (`created_at` probe, width of `SELECT *`) |
+| database file, `-wal`, `-journal` | directory listing and file size |
+| refs (files format) | `git for-each-ref` equals the ref files; checked-out branches are listed |
+| refs (reftable format) | `git for-each-ref` equals `git show-ref`; checked-out branches are listed |
+| reservation of the candidate id | looked up by name; `reserve` writes with `--no-deref` and reads back |
+| commit, tag, blob objects | hashed to their names; history closed under parents |
+| trees | the walk equals `git ls-tree` |
+| stash | the reflog file equals `git log -g`; parents equal `git rev-list --parents` |
+| worktrees | this one and every registration directory are in `git worktree list` |
+| database copies | at least one was read |
+
+A symbolic ref that names no object is listed by no git command. In the files format the tool finds
+such a ref on disk and is BLIND when it is under `refs/workable-items/reserved/`. In the reftable
+format there is no file to read: only the two spellings of the candidate id are looked up (`CON-008`
+and `CON-8`), so another spelling of it (`CON-0008`) held by a dangling symbolic ref is not seen.
 
 ## Departures from the D-27 text
 
@@ -569,7 +599,7 @@ virtual table (contentless full-text, an external content table that does not ma
 rtree, fts5vocab, a module this sqlite does not have) is CANNOT READ (exit 2 for `next` and
 `reserve`, UNKNOWN for a free `check`). That fails closed: such a table stops allocation until it
 is removed or fixed. This repository's database has no virtual tables (measured 2026-12-15 on the
-working-tree copy: `pragma_table_list` lists none of type `virtual`).
+working-tree copy: `PRAGMA main.table_list` lists none of type `virtual`).
 
 Shapes still NOT read (an id that lives only there can be issued again):
 

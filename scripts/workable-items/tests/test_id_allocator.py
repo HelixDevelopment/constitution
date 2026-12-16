@@ -4601,16 +4601,16 @@ class Round13Test(unittest.TestCase):
         self.addCleanup(con.close)
         con.execute("CREATE TABLE a (v TEXT)")
         con.text_factory = bytes
-        self.assertEqual([n for n, t in mod._catalogue(con)], [b"a", b"sqlite_schema"][:1] + [b"sqlite_schema"])
+        self.assertEqual([n for n, t in mod._table_list(con)], [b"a", b"sqlite_schema"][:1] + [b"sqlite_schema"])
         proxy = _ConProxy(con, extra=[(b"zz_main", b"table")])
-        self.assertIn(b"zz_main", [n for n, t in mod._catalogue(proxy)], "control: main rows are kept")
+        self.assertIn(b"zz_main", [n for n, t in mod._table_list(proxy)], "control: main rows are kept")
 
         class _Other(_ConProxy):
             def execute(self, sql, *args):
                 if "table_list" in sql:
                     return [(b"temp", b"in_temp", b"table", 1, 0, 0), ("main", "as_str", "table", 1, 0, 0)]
                 return _ConProxy.execute(self, sql, *args)
-        names = [n for n, t in mod._catalogue(_Other(con))]
+        names = [n for n, t in mod._table_list(_Other(con))]
         self.assertEqual(names, ["as_str"], "another schema is ignored, a str 'main' is kept")
 
     def test_r13_every_executed_statement_names_nothing_the_database_can_take(self):
@@ -4733,9 +4733,6 @@ class Round13Test(unittest.TestCase):
                     con.execute(ddl)   # accepted: these run only when a write or a read through a view happens
                 for name in ("c1", "d1"):
                     con.execute(f"INSERT INTO {name} VALUES (7)")
-                    con.execute(f"DROP TABLE {name}") if False else None
-                for what in ("CHECK/DEFAULT table", "view", "trigger"):
-                    pass
                 con.execute("DROP VIEW w1")
                 con.execute("DROP TRIGGER tr1")
                 con.execute("DROP TABLE c1")
@@ -4796,8 +4793,6 @@ class Round13Test(unittest.TestCase):
                         "CREATE TABLE x_content2 (v TEXT)", "CREATE TABLE x_conten (v TEXT)",
                         "CREATE TRIGGER o1 BEFORE UPDATE ON x_content2 BEGIN SELECT 1; END",
                         "CREATE TRIGGER o2 BEFORE UPDATE ON x_conten BEGIN SELECT 1; END",
-                        "CREATE TRIGGER o3 BEFORE UPDATE ON x BEGIN SELECT 1; END" if False else
-                        "CREATE TRIGGER o4 BEFORE UPDATE ON x_content_ BEGIN SELECT 1; END" if False else
                         "CREATE TABLE xx_content (v TEXT)")
         con = sqlite3.connect(p)
         self.addCleanup(con.close)
@@ -4805,6 +4800,582 @@ class Round13Test(unittest.TestCase):
         self.assertEqual(mod._shadow_triggers(con, b"x"), [])
         con.text_factory = bytes
         self.assertEqual(mod._shadow_triggers(con, b"x"), [])
+
+
+# ---- CON-2001 structural v2: every reader has a positive control (§11.4.201(6), §11.4.273) --------
+# The class of every earlier round: an instrument answers with nothing (or less than the truth) and the
+# tool reads it as "nothing there". Each test replaces ONE reader with one that returns nothing (or less)
+# and requires a refusal (exit 2, or a found result), after a control run that shows the unpatched tool
+# answers 0.
+class VisibilityTest(unittest.TestCase):
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    _module = Round10Test._module
+    _with_env = IdAllocatorTest._with_env
+
+    def main(self, mod, *args):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = self._with_env(lambda: mod.main([*args, "--repo", self.fx.repo]))
+        return rc, out.getvalue(), err.getvalue()
+
+    def assertRefuses(self, mod, needle="", cmd=("next",)):
+        rc, out, err = self.main(mod, *cmd)
+        self.assertEqual(rc, 2, f"{cmd}: rc={rc} out={out!r} err={err!r}")
+        self.assertIn(needle, err)
+
+    def control(self):
+        rc, out, err = self.main(self._module(), "next")
+        self.assertEqual((rc, out.strip()), (0, "CON-008"), err)
+
+    def patch_git(self, mod, match, answer=lambda real: b""):
+        """Replace the git reader for the calls `match(args)` selects; `answer` maps the real output."""
+        real = mod.git
+
+        def fake(repo, *args, **kw):
+            if match(args):
+                hits.append(args)
+                return answer(real(repo, *args, **kw))
+            return real(repo, *args, **kw)
+        hits = []
+        mod.git = fake
+        return hits
+
+    def git_case(self, match, needle="", answer=lambda real: b"", cmd=("next",)):
+        self.control()
+        mod = self._module()
+        hits = self.patch_git(mod, match, answer)
+        self.assertRefuses(mod, needle, cmd)
+        self.assertTrue(hits, "the replaced reader was called")
+
+    # -- database readers -----------------------------------------------------------------------
+    def reader_case(self, name, fake, needle="", setup=None):
+        if setup:
+            setup()
+        rc0, _, err0 = self.main(self._module(), "next")
+        self.assertEqual(rc0, 0, err0)
+        mod = self._module()
+        real = getattr(mod, name)
+        calls = []
+
+        def patched(*a, **k):
+            calls.append(a)
+            return fake(real, *a, **k)
+        setattr(mod, name, patched)
+        self.assertRefuses(mod, needle)
+        self.assertTrue(calls, f"{name} was called")
+
+    def with_notes_table(self):
+        con = sqlite3.connect(self.fx.db)
+        con.execute("CREATE TABLE notes (v TEXT)")
+        con.execute("INSERT INTO notes VALUES ('CON-040')")
+        con.commit()
+        con.close()
+
+    def test_vis_control_notes_table_is_read(self):
+        self.with_notes_table()
+        rc, out, err = self.main(self._module(), "check", "CON-040")
+        self.assertEqual(rc, 1, out + err)
+
+    def test_vis_catalogue_table_list_empty(self):
+        self.reader_case("_table_list", lambda real, *a: [])
+
+    def test_vis_catalogue_table_list_partial(self):
+        self.reader_case("_table_list", lambda real, con: [r for r in real(con) if r[0] != b"notes"],
+                         setup=self.with_notes_table)
+
+    def test_vis_catalogue_schema_rows_empty(self):
+        self.reader_case("_schema_rows", lambda real, *a: [])
+
+    def test_vis_f1_sqlite_without_table_list(self):
+        """Review r10 F1: an sqlite that ignores `PRAGMA main.table_list` (before 3.37) answers with no
+        row and no error. Driven through the real module with a connection whose table_list is empty."""
+        self.with_notes_table()
+        mod = self._module()
+        real_connect = mod.sqlite3.connect
+
+        class _Old(_ConProxy):
+            def execute(self, sql, *args):
+                if "table_list" in sql:
+                    return self._c.execute("SELECT 1 WHERE 0")
+                return self._c.execute(sql, *args)
+
+            def close(self):
+                self._c.close()
+
+        class _Sqlite:
+            def __getattr__(_, a):
+                return getattr(sqlite3, a)
+
+            def connect(_, *a, **k):
+                return _Old(real_connect(*a, **k))
+        mod.sqlite3 = _Sqlite()
+        self.assertRefuses(mod, "table_list")
+        self.assertRefuses(mod, "table_list", ("check", "CON-040"))
+
+    def test_vis_items_rows_empty(self):
+        self.reader_case("_items_rows", lambda real, *a: [], "items")
+
+    def test_vis_table_rows_empty(self):
+        self.reader_case("_table_rows", lambda real, con, q: [] if q == '"notes"' else real(con, q),
+                         "notes", setup=self.with_notes_table)
+
+    def test_vis_count_reader_nothing(self):
+        self.reader_case("_count_rows", lambda real, *a: [])
+
+    def test_vis_item_columns_partial(self):
+        self.reader_case("_item_columns",
+                         lambda real, con: {k: v for k, v in real(con).items() if k != b"created_at"}, "column")
+
+    def test_vis_table_integrity_no_answer(self):
+        self.reader_case("_check_rows", lambda real, con, sql: [] if "(" in sql else real(con, sql))
+
+    def test_vis_whole_file_integrity_no_answer(self):
+        self.reader_case("_check_rows", lambda real, con, sql: [] if "(" not in sql else real(con, sql),
+                         "cannot run")
+
+    def test_vis_virtual_rows_empty(self):
+        def setup():
+            con = sqlite3.connect(self.fx.db)
+            con.execute("CREATE VIRTUAL TABLE f USING fts5(body)")
+            con.execute("INSERT INTO f VALUES ('CON-041')")
+            con.commit()
+            con.close()
+        self.reader_case("_virtual_scan", lambda real, *a: [], setup=setup)
+
+    def test_vis_database_part_reader_nothing(self):
+        """_read_bytes returns nothing for a part that the directory lists."""
+        con = sqlite3.connect(self.fx.db)
+        self.addCleanup(con.close)
+        con.execute("PRAGMA journal_mode = WAL")
+        con.execute("UPDATE items SET title = title")
+        con.commit()
+        self.assertTrue(os.path.exists(self.fx.db + "-wal"), "precondition")
+        self.reader_case("_read_bytes",
+                         lambda real, p, label: None if p.endswith("-wal") else real(p, label), "-wal")
+
+    def test_vis_database_part_reader_short(self):
+        self.reader_case("_read_bytes",
+                         lambda real, p, label: None if p.endswith(("-wal", "-journal")) else real(p, label)[:100])
+
+    def test_vis_dangling_wal_link(self):
+        os.symlink(os.path.join(self.fx.root, "nowhere"), self.fx.db + "-wal")
+        self.assertRefuses(self._module(), "-wal")
+
+    def test_vis_no_database_copy_at_all(self):
+        """A --db-path that matches nothing: nothing was read, so nothing is known to be free."""
+        self.control()
+        self.assertRefuses(self._module(), "no database copy", ("next", "--db-path", "docs/nope.db"))
+        self.assertRefuses(self._module(), "no database copy", ("check", "CON-001", "--db-path", "docs/nope.db",
+                                                               "--no-tree-scan"))
+
+    def test_vis_working_copy_reported_absent(self):
+        self.reader_case("_stat_present", lambda real, *a: False, "listed")
+
+    def test_vis_shadow_table_not_in_schema(self):
+        """The control of the trigger query: the shadow table itself must be a row of the schema as read."""
+        mod = self._module()
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        con.execute("CREATE VIRTUAL TABLE f USING fts5(body, content='')")
+        con.execute("CREATE TABLE f_content (id INTEGER PRIMARY KEY, c0)")
+        con.execute("INSERT INTO f(rowid, body) VALUES (1, 'x')")
+        con.commit()
+        mod._make_inert(con)
+        con.text_factory = bytes
+        rows = con.execute("SELECT body FROM f").fetchall()
+        mod._is_inert = lambda c: True
+        mod._schema_rows = lambda c: []
+        why = mod._stored_nulls(con, b"f", 0, b"body", True, [b"body"], rows)
+        self.assertIn("not in sqlite_schema", why or "")
+
+    def test_vis_virtual_columns_partial(self):
+        def setup():
+            con = sqlite3.connect(self.fx.db)
+            con.execute("CREATE VIRTUAL TABLE f USING fts5(a, b)")
+            con.execute("INSERT INTO f VALUES ('x', 'CON-042')")
+            con.commit()
+            con.close()
+        self.reader_case("_table_columns",
+                         lambda real, con, q: [r for r in real(con, q) if r[1] != b"b"], setup=setup)
+
+    # -- refs ----------------------------------------------------------------------------------
+    def test_vis_for_each_ref_empty(self):
+        self.git_case(lambda a: a[0] == "for-each-ref", "ref")
+
+    def test_vis_for_each_ref_partial(self):
+        self.git_case(lambda a: a[0] == "for-each-ref", "vehicle/a",
+                      lambda out: b"".join(r + b"\0\n" for r in out.split(b"\0\n")
+                                           if r and not r.endswith(b"refs/heads/vehicle/a")))
+
+    def test_vis_ref_store_reader_nothing(self):
+        self.reader_case("_ref_files", lambda real, *a: ({}, {}), "ref")
+
+    def test_vis_both_ref_readers_nothing(self):
+        """Third reader: the branch that `git worktree list` says is checked out must be a listed ref."""
+        self.control()
+        mod = self._module()
+        mod._ref_files = lambda *a: ({}, {})
+        self.patch_git(mod, lambda a: a[0] == "for-each-ref")
+        self.assertRefuses(mod, "refs/heads/main")
+
+    def test_vis_reftable_show_ref_sees_nothing(self):
+        repo = os.path.join(self.fx.root, "rft")
+        run(["git", "init", "-q", "--ref-format=reftable", "-b", "main", repo], self.fx.root, self.fx.env)
+        os.makedirs(os.path.join(repo, "docs"))
+        write_db(os.path.join(repo, "docs", "workable_items.db"), [("CON-001", "a", "t")])
+        self.g("add", "-A", cwd=repo)
+        self.g("commit", "-q", "-m", "c", cwd=repo)
+        self.fx.repo = repo
+        rc, out, err = self.main(self._module(), "next")
+        self.assertEqual((rc, out.strip()), (0, "CON-002"), err)
+        mod = self._module()
+        mod._show_ref = lambda top: []
+        self.assertRefuses(mod, "show-ref")
+        self.g("symbolic-ref", "refs/workable-items/reserved/CON-002", "refs/workable-items/held", cwd=repo)
+        rc, out, err = self.main(self._module(), "next")
+        self.assertEqual((rc, out.strip()), (0, "CON-003"), err)
+        rc, out, err = self.main(self._module(), "check", "CON-002")
+        self.assertEqual(rc, 1, out + err)
+
+    def test_vis_ref_format_unknown_or_echoed(self):
+        for answer in (b"--show-ref-format\n", b"newformat\n", b""):
+            with self.subTest(answer=answer):
+                self.git_case(lambda a: "--show-ref-format" in a, "ref format", lambda out, x=answer: x)
+
+    def test_vis_f2_dangling_symbolic_reservation_ref(self):
+        """Review r10 F2: for-each-ref does not list a dangling symbolic ref, so CON-006 read as free."""
+        self.g("symbolic-ref", "refs/workable-items/reserved/CON-008", "refs/workable-items/held-elsewhere")
+        listed = self.g("for-each-ref", "--format=%(refname)")
+        self.assertNotIn("CON-008", listed, "precondition: git does not list it")
+        for cmd in (("next",), ("check", "CON-008"), ("reserve",), ("audit",)):
+            with self.subTest(cmd=cmd):
+                self.assertRefuses(self._module(), "refs/workable-items/reserved/CON-008", cmd)
+        self.assertNotIn("held-elsewhere", self.g("for-each-ref", "--format=%(refname)"),
+                         "nothing was written through the symbolic ref")
+
+    def test_vis_f2_reserve_never_writes_through_a_symbolic_ref(self):
+        """The create itself (--no-deref): the ref appears after the scan."""
+        mod = self._module()
+        scan = self._with_env(lambda: mod.scan_repo(self.fx.repo, "CON", "docs/workable_items.db", []))
+        self.g("symbolic-ref", "refs/workable-items/reserved/CON-008", "refs/workable-items/held-elsewhere")
+        n, info = self._with_env(lambda: mod.reserve(self.fx.repo, scan, "p", None))
+        self.assertEqual(n, 9, info)
+        self.assertNotIn("held-elsewhere", self.g("for-each-ref", "--format=%(refname)"))
+
+    def test_vis_broken_loose_ref(self):
+        for content in ("garbage\n", "0" * 40 + "\n", ""):
+            with self.subTest(content=content):
+                p = os.path.join(self.fx.repo, ".git", "refs", "heads", "broken")
+                with open(p, "w") as fh:
+                    fh.write(content)
+                self.assertRefuses(self._module(), "refs/heads/broken")
+                os.unlink(p)
+
+    def test_vis_dangling_ordinary_symbolic_ref_is_not_blind(self):
+        """Golden-false: refs/remotes/origin/HEAD left dangling by a pruned branch names no object."""
+        self.g("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
+        rc, out, err = self.main(self._module(), "next")
+        self.assertEqual((rc, out.strip()), (0, "CON-008"), err)
+
+    def test_vis_packed_refs_are_not_blind(self):
+        self.g("pack-refs", "--all")
+        self.control()
+
+    def test_vis_reservation_read_back(self):
+        """reserve: git update-ref exits 0 but no ref is there."""
+        mod = self._module()
+        real = mod.subprocess.run
+
+        class _Sub:
+            def __getattr__(_, a):
+                return getattr(subprocess, a)
+
+            def run(_, cmd, *a, **k):
+                if "update-ref" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, b"", b"")
+                return real(cmd, *a, **k)
+        mod.subprocess = _Sub()
+        self.assertRefuses(mod, "not there", ("reserve",))
+
+    def test_vis_other_worktree_private_ref_is_read(self):
+        """A per-worktree ref of ANOTHER worktree is listed by no for-each-ref run here."""
+        wt = os.path.join(self.fx.root, "wt-priv")
+        self.g("worktree", "add", "-q", "--detach", wt, "main")
+        write_db(os.path.join(wt, "docs", "workable_items.db"), [("CON-050", "private", "p")])
+        self.g("add", "-A", cwd=wt)
+        self.g("commit", "-q", "-m", "private", cwd=wt)
+        self.g("update-ref", "refs/worktree/keep", "HEAD", cwd=wt)
+        self.g("reset", "-q", "--hard", "main", cwd=wt)
+        rc, out, err = self.main(self._module(), "next", "--no-tree-scan")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.split()[0], "CON-051", err)
+
+    # -- history, objects, trees -----------------------------------------------------------------
+    def test_vis_rev_list_empty(self):
+        self.git_case(lambda a: a[:2] == ("rev-list", "--all"), "rev-list")
+
+    def test_vis_rev_list_partial(self):
+        self.git_case(lambda a: a[:2] == ("rev-list", "--all"), "rev-list",
+                      lambda out: b"".join(out.splitlines(True)[:-1]))
+
+    def test_vis_shallow_clone(self):
+        url = "file://" + self.fx.repo
+        shallow = os.path.join(self.fx.root, "shallow")
+        run(["git", "clone", "-q", "--depth", "1", url, shallow], self.fx.root, self.fx.env)
+        p = self.fx.tool("next", cwd=shallow)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("history", p.stderr)
+
+    def test_vis_replace_ref_hides_no_message(self):
+        other = self.g("rev-parse", "other")
+        parent = self.g("rev-parse", "other~1")
+        tree = self.g("rev-parse", "other^{tree}")
+        clean = self.g("commit-tree", tree, "-p", parent, "-m", "nothing here")
+        self.g("replace", other, clean)
+        rc, out, err = self.main(self._module(), "check", "CON-006")
+        self.assertEqual(rc, 1, out + err)
+
+    def test_vis_tree_of_commit_tips_empty(self):
+        self.git_case(lambda a: a[0] == "rev-parse" and a[-1].endswith("^{tree}"), "rev-parse")
+
+    def test_vis_batch_check_empty(self):
+        self.git_case(lambda a: a[:2] == ("cat-file", "--batch-check"), "batch-check")
+
+    def test_vis_ls_tree_database_path_empty(self):
+        self.git_case(lambda a: a[0] == "ls-tree" and "--full-tree" in a, "ls-tree")
+
+    def test_vis_ls_tree_recursive_empty(self):
+        self.git_case(lambda a: a[:3] == ("ls-tree", "-r", "-z"), "ls-tree")
+
+    def test_vis_ls_tree_recursive_partial(self):
+        self.git_case(lambda a: a[:3] == ("ls-tree", "-r", "-z"), "ls-tree",
+                      lambda out: b"\0".join(out.split(b"\0")[1:]))
+
+    def test_vis_cat_file_batch_yields_nothing(self):
+        """Every consumer of the object reader: tag messages, commits, blobs, committed database."""
+        self.g("tag", "-a", "-m", "tagged", "t1", "main")
+        self.control()
+        mod = self._module()
+        mod.cat_file_batch = lambda *a, **k: iter(())
+        self.assertRefuses(mod, "object")
+
+    def test_vis_cat_file_batch_wrong_bytes(self):
+        self.control()
+        mod = self._module()
+        real = mod.cat_file_batch
+
+        def short(top, shas, big=None):
+            for sha, typ, data in real(top, shas, big):
+                yield sha, typ, data[:len(data) // 2]
+        mod.cat_file_batch = short
+        self.assertRefuses(mod, "hash")
+
+    def test_vis_database_directory_is_a_symbolic_link_at_a_tip(self):
+        self.g("checkout", "-q", "-b", "linked")
+        repo = self.fx.repo
+        os.rename(os.path.join(repo, "docs"), os.path.join(repo, "store"))
+        os.symlink("store", os.path.join(repo, "docs"))
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "docs is a link")
+        self.g("checkout", "-q", "main")
+        self.assertRefuses(self._module(), "symbolic link")
+
+    def test_vis_stash_log_empty(self):
+        with open(os.path.join(self.fx.repo, "note2.txt"), "w") as fh:
+            fh.write("x\n")
+        self.g("stash", "push", "-q", "-u")
+        self.control()
+        mod = self._module()
+        hits = self.patch_git(mod, lambda a: a[:2] == ("log", "-g"))
+        self.assertRefuses(mod, "stash")
+        self.assertTrue(hits)
+
+    def test_vis_stash_parents_empty(self):
+        with open(os.path.join(self.fx.repo, "note2.txt"), "w") as fh:
+            fh.write("x\n")
+        self.g("stash", "push", "-q", "-u")
+        self.control()
+        mod = self._module()
+        hits = self.patch_git(mod, lambda a: a[0] == "rev-list" and "--parents" in a)
+        self.assertRefuses(mod, "stash")
+        self.assertTrue(hits)
+
+    # -- worktrees -------------------------------------------------------------------------------
+    def test_vis_worktree_list_without_this_worktree(self):
+        wt = os.path.join(self.fx.root, "wt-a")
+        self.g("worktree", "add", "-q", "--detach", wt, "main")
+        self.control()
+        mod = self._module()
+        real = mod.worktree_records
+        mod.worktree_records = lambda top: real(top)[1:]
+        self.assertRefuses(mod, "this worktree")
+
+    def test_vis_worktree_list_omits_a_linked_worktree(self):
+        wt = os.path.join(self.fx.root, "wt-a")
+        self.g("worktree", "add", "-q", "--detach", wt, "main")
+        self.control()
+        mod = self._module()
+        mod.worktree_records = lambda top, real=mod.worktree_records: real(top)[:1]
+        self.assertRefuses(mod, "not listed")
+
+    def test_vis_registrations_reader_nothing(self):
+        wt = os.path.join(self.fx.root, "wt-a")
+        self.g("worktree", "add", "-q", "--detach", wt, "main")
+        self.control()
+        mod = self._module()
+        mod._registration_dirs = lambda adm: []
+        self.assertRefuses(mod, "registration")
+
+    def test_vis_rev_parse_echoes_an_unknown_option(self):
+        mod = self._module()
+        real = mod.subprocess.run
+
+        class _Sub:
+            def __getattr__(_, a):
+                return getattr(subprocess, a)
+
+            def run(_, cmd, *a, **k):
+                if "--git-common-dir" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, b"--path-format=absolute\n.git\n", b"")
+                return real(cmd, *a, **k)
+        mod.subprocess = _Sub()
+        self.assertRefuses(mod, "common directory")
+
+    # -- containers ------------------------------------------------------------------------------
+    def track(self, name, data):
+        with open(os.path.join(self.fx.repo, name), "wb") as fh:
+            fh.write(data)
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "c")
+
+    def test_vis_tar_reader_nothing(self):
+        import gzip
+        self.track("a.tar.gz", gzip.compress(_tarb([("a", b"CON-060\n")]), mtime=0))
+        rc, out, err = self.main(self._module(), "next")
+        self.assertEqual(rc, 0, err)
+        mod = self._module()
+        mod._tar_iter = lambda tf: iter(())
+        self.assertRefuses(mod, "tar")
+
+    def test_vis_zip_reader_nothing(self):
+        self.track("a.zip", _zipb([("a", b"CON-061\n")]))
+        rc, out, err = self.main(self._module(), "next")
+        self.assertEqual(rc, 0, err)
+        mod = self._module()
+        mod._zip_entries = lambda zf: []
+        self.assertRefuses(mod, "zip")
+
+    # -- platform floors --------------------------------------------------------------------------
+    def test_vis_platform_floors(self):
+        self.control()
+        for what, patch in (("sqlite", lambda m: setattr(m, "_sqlite_version", lambda: (3, 36, 0))),
+                            ("Python", lambda m: setattr(m, "_python_version", lambda: (3, 10, 14)))):
+            with self.subTest(what=what):
+                mod = self._module()
+                patch(mod)
+                self.assertRefuses(mod, what)
+        for answer in (b"git version 2.43.9\n", b"", b"git version unknown\n"):
+            with self.subTest(git=answer):
+                mod = self._module()
+                self.patch_git(mod, lambda a: a == ("version",), lambda out, x=answer: x)
+                self.assertRefuses(mod, "git")
+
+    # -- the census of read sites ------------------------------------------------------------------
+    def test_vis_census_every_read_site_is_declared(self):
+        """Every function of the tool that calls a reading primitive is listed in READ_SITES with the
+        control that closes it (test names) or the reason it is out of scope."""
+        import ast
+        with open(TOOL, encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        readers = {"git", "subprocess.run", "subprocess.Popen", "open", "os.open", "os.stat", "os.lstat",
+                   "os.scandir", "os.listdir", "os.walk", "con.execute", "tarfile.open", "zipfile.ZipFile",
+                   "os.path.realpath", "os.path.exists", "os.path.lexists", "os.path.isdir", "cat_file_batch",
+                   "read_objects", "os.path.getsize"}
+        found = set()
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.ClassDef)):
+                continue
+            if isinstance(fn, ast.ClassDef):
+                continue
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Call) and ast.unparse(node.func) in readers:
+                    found.add(fn.name)
+        self.assertIn("_table_list", found, "control needle: the scan sees a reader")
+        self.assertNotIn("parse_digits", found, "control needle: the scan does not list a pure function")
+        self.assertEqual(found, set(READ_SITES), "undeclared or stale read site")
+        tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest)
+                 for t in dir(c)}
+        for site, (kind, what) in READ_SITES.items():
+            if kind == "tested":
+                for t in what:
+                    self.assertIn(t, tests, f"{site}: {t}")
+            else:
+                self.assertEqual(kind, "out", site)
+                self.assertGreater(len(what), 20, site)
+
+READ_SITES: dict = {
+    "git": ("tested", ["test_vis_for_each_ref_empty", "test_vis_rev_list_empty"]),
+    "check_platform": ("tested", ["test_vis_platform_floors"]),
+    "_listed": ("tested", ["test_vis_dangling_wal_link", "test_vis_working_copy_reported_absent"]),
+    "_read_part": ("tested", ["test_vis_database_part_reader_short"]),
+    "_read_bytes": ("tested", ["test_vis_database_part_reader_nothing", "test_vis_database_part_reader_short"]),
+    "snapshot": ("out", "open() for writing only: the parts read are written into the private snapshot"),
+    "_make_inert": ("out", "writes settings; each is read back at its use (_is_inert, _views_off), else fail closed"),
+    "_table_list": ("tested", ["test_vis_catalogue_table_list_empty", "test_vis_catalogue_table_list_partial",
+                               "test_vis_f1_sqlite_without_table_list"]),
+    "_schema_rows": ("tested", ["test_vis_catalogue_schema_rows_empty", "test_vis_shadow_table_not_in_schema"]),
+    "_is_inert": ("out", "no answer raises and returns False: the stored-NULL proof is then not run (CANNOT READ)"),
+    "_shadow_triggers": ("tested", ["test_vis_shadow_table_not_in_schema"]),
+    "_stored_nulls": ("tested", ["test_vis_shadow_table_not_in_schema"]),
+    "_check_rows": ("tested", ["test_vis_table_integrity_no_answer", "test_vis_whole_file_integrity_no_answer"]),
+    "_table_rows": ("tested", ["test_vis_table_rows_empty"]),
+    "_virtual_scan": ("tested", ["test_vis_virtual_rows_empty"]),
+    "_items_rows": ("tested", ["test_vis_items_rows_empty"]),
+    "_count_rows": ("tested", ["test_vis_count_reader_nothing"]),
+    "_item_columns": ("tested", ["test_vis_item_columns_partial"]),
+    "_has_created_at": ("tested", ["test_vis_item_columns_partial"]),
+    "_table_columns": ("tested", ["test_vis_virtual_columns_partial"]),
+    "_visible_width": ("tested", ["test_vis_virtual_columns_partial"]),
+    "virtual_table_rows": ("out", "its only direct statement is the integrity-check INSERT: an error is CANNOT READ"),
+    "read_db": ("out", "os.path.realpath(strict=True) raises for a path it cannot resolve: BLIND"),
+    "_stat_present": ("tested", ["test_vis_working_copy_reported_absent"]),
+    "for_each_ref": ("tested", ["test_vis_for_each_ref_empty", "test_vis_for_each_ref_partial",
+                                "test_vis_both_ref_readers_nothing"]),
+    "_ref_value": ("tested", ["test_vis_broken_loose_ref"]),
+    "_ref_files": ("tested", ["test_vis_ref_store_reader_nothing"]),
+    "_other_worktree_dirs": ("tested", ["test_vis_other_worktree_private_ref_is_read"]),
+    "_show_ref": ("tested", ["test_vis_reftable_show_ref_sees_nothing"]),
+    "ref_held": ("tested", ["test_vis_reftable_show_ref_sees_nothing"]),
+    "read_refs": ("tested", ["test_vis_ref_format_unknown_or_echoed", "test_vis_for_each_ref_empty"]),
+    "scan_repo": ("tested", ["test_vis_rev_list_partial", "test_vis_shallow_clone", "test_vis_tree_of_commit_tips_empty",
+                             "test_vis_ls_tree_recursive_empty", "test_vis_no_database_copy_at_all"]),
+    "tree_blobs": ("tested", ["test_vis_ls_tree_recursive_partial", "test_vis_cat_file_batch_yields_nothing"]),
+    "db_blobs_at": ("tested", ["test_vis_ls_tree_database_path_empty", "test_vis_batch_check_empty",
+                               "test_vis_database_directory_is_a_symbolic_link_at_a_tip"]),
+    "entries": ("tested", ["test_vis_ls_tree_database_path_empty"]),
+    "peel": ("tested", ["test_vis_batch_check_empty"]),
+    "rev_parse_path": ("tested", ["test_vis_rev_parse_echoes_an_unknown_option"]),
+    "worktree_records": ("tested", ["test_vis_worktree_list_without_this_worktree",
+                                    "test_vis_worktree_list_omits_a_linked_worktree"]),
+    "classify": ("out", "'not a member' needs positive proof; every read that fails or sees nothing is 'cannot tell'"),
+    "_registration_dirs": ("tested", ["test_vis_registrations_reader_nothing"]),
+    "_registered_paths": ("tested", ["test_vis_registrations_reader_nothing"]),
+    "unlisted_registrations": ("tested", ["test_vis_worktree_list_omits_a_linked_worktree"]),
+    "member_worktrees": ("tested", ["test_vis_worktree_list_without_this_worktree"]),
+    "read_objects": ("tested", ["test_vis_cat_file_batch_yields_nothing", "test_vis_cat_file_batch_wrong_bytes"]),
+    "cat_file_batch": ("tested", ["test_vis_cat_file_batch_yields_nothing"]),
+    "tag_messages": ("tested", ["test_vis_cat_file_batch_yields_nothing"]),
+    "stash_commits": ("tested", ["test_vis_stash_log_empty", "test_vis_stash_parents_empty"]),
+    "scan_blobs": ("tested", ["test_vis_cat_file_batch_yields_nothing"]),
+    "reserve": ("tested", ["test_vis_reservation_read_back", "test_vis_f2_reserve_never_writes_through_a_symbolic_ref"]),
+    "_mem_available_share": ("out", "an unreadable file or a missing MemAvailable line is already BLIND (r6 tests)"),
+    "_tar_members": ("tested", ["test_vis_tar_reader_nothing"]),
+    "_zip_members": ("tested", ["test_vis_zip_reader_nothing"]),
+}
 
 
 if __name__ == "__main__":

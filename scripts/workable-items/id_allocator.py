@@ -72,6 +72,20 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
     exactly <PREFIX>-<N>, such as CON-0540.bak).
   - reservations: refs named exactly refs/workable-items/reserved/<PREFIX>-<N>.
 
+PLATFORM AND VISIBILITY  Floors: sqlite >= 3.37.0 (PRAGMA table_list; an older one ignores it and
+  answers with no row and no error), git >= 2.44 (GIT_NO_LAZY_FETCH), Python >= 3.11; below a floor
+  every command is BLIND. A version is not proof, so every reader is checked before an empty or a
+  partial answer is trusted, and what cannot be checked is BLIND (exit 2): the table list against
+  main.sqlite_schema in both directions; the rows of a table against its count(*); the columns of
+  items and of a virtual table against a second reader; a database part against its directory
+  listing and its size; git for-each-ref against the ref files (ref format reftable: against git
+  show-ref) and against the branch every worktree has checked out; the reservation ref of the
+  candidate id looked up by name (a symbolic ref that names no object is in no listing; in the files
+  format any such ref under refs/workable-items/reserved/ is BLIND); commit, tag and blob objects
+  hashed to their names, the history closed under parents, tree walks against git ls-tree; the
+  stash reflog against git log -g; this worktree and every registration present in git worktree
+  list; a reservation written with --no-deref and read back. No database copy read at all is BLIND.
+
 MEMBERSHIP (three outcomes for every OTHER registered worktree; see member_worktrees)
   member       git, run inside the listed path, reports this repository's common directory and
                that path as its top level: its working-tree database copy is read.
@@ -168,6 +182,7 @@ import argparse
 import base64
 import binascii
 import bz2
+import hashlib
 import io
 import json
 import lzma
@@ -196,6 +211,13 @@ MEMORY_DIVISOR = 16                # budget = MemAvailable // 16 (guide, "Memory
 COPY_LIMIT = None                  # None: the largest database-copy part read is copy_limit(); a number replaces it (tests)
 MAX_DEPTH = 3                      # containers inside containers (a .docx in a .zip in a .gz)
 _MEMINFO = "/proc/meminfo"
+# Platform floors: below one of these a reader can answer with nothing and no error (BLIND, exit 2).
+SQLITE_FLOOR = (3, 37, 0)          # PRAGMA table_list; an older sqlite ignores an unknown pragma silently
+PYTHON_FLOOR = (3, 11)
+GIT_FLOOR = (2, 44)                # GIT_NO_LAZY_FETCH
+# ref namespaces that belong to one worktree: for-each-ref lists only those of the worktree it runs in
+PER_WORKTREE_NS = ("refs/bisect/", "refs/worktree/", "refs/rewritten/")
+REF_TRIES = 3
 BUDGET_ENV = "ID_ALLOCATOR_MEMORY_BUDGET"   # bytes; can only LOWER the per-blob budget
 _BUDGET_LIMIT: int | None = None
 try:  # Python 3.14+
@@ -226,6 +248,9 @@ class Scan:
     sources: dict = field(default_factory=dict)     # counts per source kind
     notes: list = field(default_factory=list)       # human-readable notes (stderr)
     heads: set = field(default_factory=set)         # HEAD of every registered worktree (tips)
+    branches: set = field(default_factory=set)      # the ref each worktree has checked out
+    worktrees: list = field(default_factory=list)   # every accessible listed worktree
+    probe: object = None                            # n -> True when its reservation ref exists
     unknown: list = field(default_factory=list)     # worktrees that cannot be told member or not
     unreadable: list = field(default_factory=list)  # containers whose content cannot be expanded
 
@@ -246,18 +271,22 @@ class Scan:
         nums = list(self.db_ids) + list(self.reserved)
         return max(nums) if nums else 0
 
-    def used(self, n: int) -> str | None:
+    def used(self, n: int, probe: bool = True) -> str | None:
+        """Where n is used, or None. probe=False (reserve): a ref that appeared after the scan is
+        met by update-ref, which refuses it, and counts as a lost race."""
         if n in self.reserved:
             return "reserved"
         if n in self.db_ids:
             return "database:" + self.db_ids[n][0][0]
         if n in self.mentioned:
             return self.mentioned[n]
+        if probe and self.probe is not None and self.probe(n):
+            return "reservation ref in no listing"
         return None
 
-    def next_free(self) -> int:
+    def next_free(self, probe: bool = True) -> int:
         n = self.max_authoritative() + 1
-        while self.used(n) is not None:
+        while self.used(n, probe) is not None:
             n += 1
         if n > ID_MAX:
             raise Blind(f"no free id left: the next candidate {self.prefix}-{n} is above 2^63-1")
@@ -268,7 +297,8 @@ def git_env() -> dict:
     """The environment of every git call: a read never fetches a missing object of a partial clone
     (GIT_NO_LAZY_FETCH, git >= 2.44), and a path argument is never a pathspec pattern."""
     env = dict(os.environ)
-    env.update(GIT_NO_LAZY_FETCH="1", GIT_LITERAL_PATHSPECS="1")
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_LITERAL_PATHSPECS="1",
+               GIT_NO_REPLACE_OBJECTS="1")   # a replacement ref never hides the object it replaces
     return env
 
 
@@ -279,6 +309,29 @@ def git(repo: str, *args: str, input_bytes: bytes | None = None, check: bool = T
         raise Blind(f"git {' '.join(args[:3])} failed ({proc.returncode}): "
                     f"{proc.stderr.decode(errors='replace').strip()[:300]}")
     return proc.stdout
+
+
+def _sqlite_version() -> tuple:
+    return sqlite3.sqlite_version_info
+
+
+def _python_version() -> tuple:
+    return tuple(sys.version_info[:3])
+
+
+def check_platform(repo: str) -> None:
+    """Refuse a platform below a declared floor. A floor is not the proof that a reader can see (a
+    library can report a newer version than what it does): every reader has its own control."""
+    for what, have, floor in (("sqlite", _sqlite_version(), SQLITE_FLOOR),
+                              ("Python", _python_version(), PYTHON_FLOOR)):
+        if tuple(have) < floor:
+            raise Blind(f"{what} {'.'.join(map(str, have))} is older than the floor "
+                        f"{'.'.join(map(str, floor))}: its answers cannot be trusted")
+    out = git(repo, "version")
+    m = re.match(rb"git version ([0-9]{1,4})\.([0-9]{1,4})", out)
+    if not m or (int(m.group(1)), int(m.group(2))) < GIT_FLOOR:
+        raise Blind(f"git {out.strip()[:60]!r} is not at least {GIT_FLOOR[0]}.{GIT_FLOOR[1]}: "
+                    "its answers cannot be trusted")
 
 
 def show(text: str) -> str:
@@ -352,7 +405,41 @@ COPY_PARTS = ("", "-wal", "-journal")
 SNAPSHOT_TRIES = 5
 
 
+def _listed(path: str, what: str) -> bool:
+    """True when the directory of `path` lists its last part. The second, independent reader of a
+    presence: an open or a stat that sees nothing is not proof that nothing is there."""
+    try:
+        names = os.listdir(os.path.dirname(path) or ".")
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as e:
+        raise Blind(f"{what}: its directory cannot be listed ({e.strerror})") from e
+    return os.path.basename(path) in names
+
+
 def _read_part(path: str, label: str) -> bytes | None:
+    """One part of a copy, checked: None only when the directory does not list it, and the bytes
+    only when they are as many as the file holds. A writer between the two readers: try again."""
+    name = os.path.basename(path)
+    for _ in range(SNAPSHOT_TRIES):
+        data = _read_bytes(path, label)
+        if data is None:
+            if not _listed(path, f"database copy {label}"):
+                return None
+            why = "is listed by its directory but cannot be opened (a symbolic link to a missing file?)"
+        else:
+            try:
+                size = os.stat(path).st_size
+            except OSError as e:
+                why = f"cannot be examined after it was read ({e.strerror})"
+                continue
+            if size == len(data):
+                return data
+            why = f"was read short or changed while it was read ({len(data)} of {size} bytes)"
+    raise Blind(f"database copy {label}: {name} {why}")
+
+
+def _read_bytes(path: str, label: str) -> bytes | None:
     """The bytes of one part of a copy, or None when it does not exist. Opened for reading only,
     without waiting (O_NONBLOCK: a FIFO never blocks the open), and read only when the opened file
     is a regular file and at most copy_limit() bytes (revision 11, review r6 F4): a FIFO, a device,
@@ -495,6 +582,23 @@ def _views_off(con: sqlite3.Connection) -> bool:
         return False
 
 
+def _b(v) -> bytes:
+    """A name from a catalogue as bytes, whatever the connection's text_factory is."""
+    if isinstance(v, bytes):
+        return v
+    return str(v).encode("utf-8", "surrogateescape")
+
+
+def _table_list(con: sqlite3.Connection) -> list:
+    """(name, type) of the objects of schema main from the statement `PRAGMA main.table_list`."""
+    return [(r[1], r[2]) for r in con.execute("PRAGMA main.table_list") if r[0] in (b"main", "main")]
+
+
+def _schema_rows(con: sqlite3.Connection) -> list:
+    """(type, name, tbl_name) of every row of main.sqlite_schema: the second reader of the catalogue."""
+    return con.execute("SELECT type, name, tbl_name FROM main.sqlite_schema").fetchall()
+
+
 def _catalogue(con: sqlite3.Connection) -> list:
     """(name, type) of every object of schema main, sorted, from the statement `PRAGMA main.table_list`
     (revision 13, review r8 F1). Never `SELECT ... FROM pragma_table_list`: sqlite resolves a real table
@@ -502,8 +606,31 @@ def _catalogue(con: sqlite3.Connection) -> list:
     list. A PRAGMA statement is parsed, never resolved as a name in the schema. Nothing the tool asks sqlite
     is a name an object of the database under inspection can take: no table-valued function (pragma_*,
     json_each, generate_series, dbstat, ...) is used, and every statement that names a table names one the
-    catalogue listed, quoted and qualified 'main.' (a census of the executed SQL in the tests asserts it)."""
-    return sorted((r[1], r[2]) for r in con.execute("PRAGMA main.table_list") if r[0] in (b"main", "main"))
+    catalogue listed, quoted and qualified 'main.' (a census of the executed SQL in the tests asserts it).
+
+    The answer is trusted only when it is proven to see (review r10 F1: an sqlite without the pragma
+    answers with no row and no error): it lists sqlite_schema itself, and every table and view that
+    main.sqlite_schema holds, each with a compatible kind."""
+    listed = sorted(_table_list(con))
+    kinds = {_b(n): _b(t) for n, t in listed}
+    if b"sqlite_schema" not in kinds:
+        raise Blind("PRAGMA main.table_list does not list sqlite_schema: this sqlite does not answer it, "
+                    "so no table of a database can be found")
+    rows = _schema_rows(con)
+    held = {_b(name) for typ, name, _ in rows if _b(typ).lower() in (b"table", b"view")}
+    for name, kind in kinds.items():
+        if name != b"sqlite_schema" and kind in (b"table", b"view", b"virtual", b"shadow") and name not in held:
+            raise Blind(f"sqlite_schema as read does not hold {show(os.fsdecode(name))}, which the table list "
+                        "names: the schema is not read")
+    for typ, name, _ in rows:
+        typ = _b(typ).lower()
+        if typ not in (b"table", b"view"):
+            continue
+        kind = kinds.get(_b(name))
+        if kind is None or (typ == b"view") != (kind == b"view"):
+            raise Blind(f"PRAGMA main.table_list and sqlite_schema disagree on {show(os.fsdecode(_b(name)))}: "
+                        "the table list is not trusted")
+    return listed
 
 
 def _is_inert(con: sqlite3.Connection) -> bool:
@@ -581,13 +708,18 @@ def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5
             return ("a full-text table whose NULL text cannot be proven stored on this connection: "
                     "triggers and foreign-key actions cannot be turned off, so the proof would run "
                     "code defined in the database")
+        wanted = (name + b"_content").lower()
+        if not any(_b(t).lower() in (b"table", b"view") and _b(n).lower() == wanted for t, n, _ in _schema_rows(con)):
+            return ("a full-text table whose shadow table is not in sqlite_schema as read: whether it "
+                    "carries a trigger cannot be told")
         if _shadow_triggers(con, name):
             return ("a full-text table whose shadow table carries a trigger (code defined in the "
                     "database): its NULL text is not proven stored")
         t = _qname(target)
         con.execute(f"UPDATE main.{shadow} SET {t} = '00' WHERE {t} IS NULL")
         still = any(r[0] is None for r in con.execute(f"SELECT {_qname(col)} FROM main.{_qname(name)}"))
-        again = con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM main.{_qname(name)}").fetchall()
+        again = _virtual_scan(con, _qname(name), cols)
+        still = still or any(r[k] is None for r in again)
     except sqlite3.Error:   # names are UTF-8 here: the scan of the same columns decoded them
         return reason
     finally:
@@ -598,6 +730,58 @@ def _stored_nulls(con: sqlite3.Connection, name: bytes, k: int, col: bytes, fts5
     return reason if still else None
 
 
+def _check_rows(con: sqlite3.Connection, sql: str) -> list:
+    return con.execute(sql).fetchall()
+
+
+def _table_rows(con: sqlite3.Connection, q: str) -> list:
+    return con.execute(f"SELECT * FROM main.{q}").fetchall()
+
+
+def _table_columns(con: sqlite3.Connection, q: str) -> list:
+    return con.execute(f"PRAGMA main.table_xinfo({q})").fetchall()
+
+
+def _visible_width(con: sqlite3.Connection, q: str) -> int:
+    """The second reader of a virtual table's column list: the width of SELECT *."""
+    return len(con.execute(f"SELECT * FROM main.{q} LIMIT 0").description or ())
+
+
+def _virtual_scan(con: sqlite3.Connection, q: str, cols: list) -> list:
+    return con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM main.{q}").fetchall()
+
+
+def _items_rows(con: sqlite3.Connection, sel: str) -> list:
+    return con.execute(f"SELECT {sel} FROM main.items").fetchall()
+
+
+def _count_rows(con: sqlite3.Connection, q: str) -> list:
+    return con.execute(f"SELECT count(*) FROM main.{q}").fetchall()
+
+
+def _count(con: sqlite3.Connection, q: str) -> int:
+    """The row count of one table. count(*) always answers exactly one integer: anything else is a
+    reader that sees nothing (BLIND). Every read of a table's rows is compared with it."""
+    res = _count_rows(con, q)
+    if len(res) != 1 or len(res[0]) != 1 or not isinstance(res[0][0], int):
+        raise Blind(f"count(*) of table {q} did not answer one number: its rows cannot be proven read")
+    return res[0][0]
+
+
+def _item_columns(con: sqlite3.Connection) -> dict:
+    """name -> hidden flag (0 ordinary, 2 and 3 generated) of the columns of items."""
+    return {r[1]: r[6] for r in con.execute("PRAGMA main.table_xinfo(items)") if r[6] != 1}
+
+
+def _has_created_at(con: sqlite3.Connection) -> bool:
+    """The second reader of the column list, for the one optional column."""
+    try:
+        con.execute("SELECT created_at FROM main.items LIMIT 0")
+    except sqlite3.OperationalError:
+        return False
+    return True
+
+
 def _integrity(con: sqlite3.Connection, q: str) -> str | None:
     """None when sqlite's integrity check of ONE table (`q`, a quoted name) passes, else its first
     message (revision 12). It compares the table with each of its indexes, so a forged covering
@@ -606,7 +790,7 @@ def _integrity(con: sqlite3.Connection, q: str) -> str | None:
     named 7 (measured). It does not see a table's root page pointed at another b-tree; the
     whole-file check (_structure) does, and read_db runs it first (the copy is then BLIND)."""
     try:
-        res = con.execute(f"PRAGMA main.integrity_check({q})").fetchall()
+        res = _check_rows(con, f"PRAGMA main.integrity_check({q})")
     except sqlite3.Error as e:
         return show(str(e))
     if res == [(b"ok",)] or res == [("ok",)]:
@@ -634,9 +818,11 @@ def _structure(con: sqlite3.Connection) -> str | None:
     quick_check raises for three of those five shapes too): the forge it looks for could sit beside
     such code, so the copy is BLIND (over-blocks: guide, 'Limits')."""
     try:
-        res = con.execute("PRAGMA main.integrity_check").fetchall()
+        res = _check_rows(con, "PRAGMA main.integrity_check")
     except sqlite3.Error as e:
         return f"cannot run ({show(str(e))})"
+    if not res:   # a passing check says 'ok': no row at all is a check that did not run
+        return "cannot run (no result)"
     for row in res:
         v = row[0] if row else b""
         text = v if isinstance(v, bytes) else str(v).encode("utf-8", "surrogateescape")
@@ -668,7 +854,7 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
     connection, see _stored_nulls), both rolled back."""
     q = _qname(name)
     try:
-        info = con.execute(f"PRAGMA main.table_xinfo({q})").fetchall()
+        info = _table_columns(con, q)
     except sqlite3.Error as e:
         return None, f"a virtual table whose columns cannot be read ({e}): its text cannot be proven readable"
     hidden = {r[1] for r in info if r[6]}
@@ -687,11 +873,16 @@ def virtual_table_rows(con: sqlite3.Connection, name: bytes):
     finally:
         con.rollback()
     try:
-        rows = con.execute(f"SELECT {', '.join(_qname(c) for c in cols)} FROM main.{q}").fetchall()
+        if _visible_width(con, q) != len(cols):
+            return None, "a virtual table whose column list is incomplete: its text is not proven read"
+        rows = _virtual_scan(con, q, cols)
+        total = _count(con, q)
     except sqlite3.Error as e:
         return None, f"a full-text table that keeps no text of its own and cannot be scanned ({e})"
     except UnicodeDecodeError:
         return None, "a full-text table with a column name that is not UTF-8 cannot be queried"
+    if len(rows) != total:
+        return None, f"a full-text table that returns {len(rows)} rows and counts {total}: its rows are not proven read"
     for k, col in enumerate(cols):
         if any(row[k] is None for row in rows):
             why = _stored_nulls(con, name, k, col, fts5, cols, rows)
@@ -736,9 +927,14 @@ def read_tables(con: sqlite3.Connection, prefix: str) -> tuple[list[tuple[bytes,
                                           "are not trusted"))
                 continue
             try:   # Python decodes the column names of a result as UTF-8 (revision 11, review r6 F5)
-                rows = con.execute(f"SELECT * FROM main.{q}")
+                rows = _table_rows(con, q)
             except UnicodeDecodeError:
                 unreadable.append((shown, "a table with a column name that is not UTF-8 cannot be queried"))
+                continue
+            total = _count(con, q)
+            if len(rows) != total:
+                unreadable.append((shown, f"a table that returns {len(rows)} rows and counts {total}: its "
+                                          "rows are not proven read"))
                 continue
         else:
             if views_unsafe:   # revision 13 (F2): a view could be the content of any full-text table
@@ -781,15 +977,21 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
                 if kinds and kinds != [b"table"]:   # revision 12: a view, a virtual table
                     raise Blind(f"database copy {label}: items is not one ordinary table "
                                 f"({show(', '.join(_text(t) or '' for t in kinds))}): its rows are not trusted")
-                cols = {r[1] for r in con.execute("PRAGMA main.table_info(items)")}
-                if b"atm_id" not in cols:
+                cols = _item_columns(con)
+                if cols.get(b"atm_id") != 0:   # a generated atm_id is not an id column
                     raise Blind(f"database copy {label} has no items.atm_id column")
+                if _has_created_at(con) != (b"created_at" in cols):
+                    raise Blind(f"database copy {label}: the column list of items is incomplete (created_at)")
                 bad = _integrity(con, '"items"')
                 if bad is not None:
                     raise Blind(f"database copy {label}: items fails sqlite's integrity check ({bad}): "
                                 "its rows are not trusted")
                 sel = "atm_id, title, " + ("created_at" if b"created_at" in cols else "NULL")
-                rows = con.execute(f"SELECT {sel} FROM main.items").fetchall()
+                rows = _items_rows(con, sel)
+                total = _count(con, '"items"')
+                if len(rows) != total:
+                    raise Blind(f"database copy {label}: items returns {len(rows)} rows and counts {total}: "
+                                "its rows are not proven read")
                 other, blank = read_tables(con, prefix)
             finally:
                 con.close()
@@ -818,6 +1020,15 @@ def read_db(path: str, label: str, prefix: str, scan: Scan) -> None:
 
 
 def db_present(path: str, label: str) -> bool:
+    """_stat_present, cross-checked with the directory listing."""
+    if _stat_present(path, label):
+        return True
+    if _listed(path, label):
+        raise Blind(f"{label}: the directory listed it but it was reported absent")
+    return False
+
+
+def _stat_present(path: str, label: str) -> bool:
     """Strict presence of a working-copy database file. Absent ONLY when the path (or a parent of
     it) does not exist. A dangling symbolic link, a path that cannot be examined (permissions) or
     something that is not a regular file is BLIND, never 'absent'."""
@@ -853,17 +1064,184 @@ def for_each_ref(top: str) -> list[tuple[str, str, str]]:
     return refs
 
 
+def _ref_value(path: str, name: str) -> tuple[str, str]:
+    """('sha', object) or ('sym', target) of one loose ref file; anything else is BLIND (git ignores a
+    broken ref with a warning and exit 0)."""
+    try:
+        if os.path.islink(path) and os.readlink(path).startswith("refs/"):
+            return "sym", os.readlink(path)
+        with open(path, "rb") as fh:
+            raw = fh.read(4097)
+    except OSError as e:
+        raise Blind(f"ref {show(name)} cannot be read ({e.strerror})") from e
+    if raw.startswith(b"ref:"):
+        target = os.fsdecode(raw[4:].strip())
+        if target.startswith("refs/"):
+            return "sym", target
+    else:
+        word = raw.rstrip().decode("ascii", "replace")
+        if len(raw) <= 4096 and _SHA.fullmatch(word) and word.strip("0"):
+            return "sha", word
+    raise Blind(f"ref {show(name)} is broken ({raw[:60]!r}): what it holds cannot be told")
+
+
+def _ref_files(gitdir: str) -> tuple[dict, dict]:
+    """(loose, packed) refs of one git directory, read from the files themselves."""
+    def fail(e):
+        raise Blind(f"the ref directory {show(e.filename or gitdir)} cannot be listed ({e.strerror})")
+    loose: dict = {}
+    root = os.path.join(gitdir, "refs")
+    if os.path.isdir(root) or os.path.islink(root):
+        for base, dirs, files in os.walk(root, onerror=fail):
+            for d in dirs:
+                if os.path.islink(os.path.join(base, d)):
+                    raise Blind(f"the ref directory {show(os.path.join(base, d))} is a symbolic link")
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for f in files:
+                if f.startswith(".") or f.endswith(".lock"):
+                    continue
+                full = os.path.join(base, f)
+                name = os.path.relpath(full, gitdir)
+                loose[name] = _ref_value(full, name)
+    packed: dict = {}
+    try:
+        with open(os.path.join(gitdir, "packed-refs"), "rb") as fh:
+            lines = fh.read().split(b"\n")
+    except FileNotFoundError:
+        lines = []
+    except OSError as e:
+        raise Blind(f"packed-refs cannot be read ({e.strerror})") from e
+    for line in lines:
+        if not line or line[:1] in (b"#", b"^"):
+            continue
+        sha, _, name = line.partition(b" ")
+        word = sha.decode("ascii", "replace")
+        if not name or not _SHA.fullmatch(word):
+            raise Blind(f"packed-refs: unexpected line {line[:80]!r}")
+        packed[os.fsdecode(name)] = ("sha", word)
+    return loose, packed
+
+
+def _other_worktree_dirs(common: str, gitdir: str) -> list[str]:
+    """The git directories of every other worktree: the common one and each registration."""
+    out = [common]
+    try:
+        out += [ent.path for ent in _registration_dirs(os.path.join(common, "worktrees")) if ent.is_dir()]
+    except OSError:
+        pass   # member_worktrees already holds it as 'cannot tell' (BLIND)
+    return [d for d in out if os.path.realpath(d) != gitdir]
+
+
+def _show_ref(top: str) -> list:
+    return git(top, "show-ref", check=False).split(b"\n")
+
+
+def _reftable_refs(top: str, scan: Scan, rx: re.Pattern) -> tuple[list, set]:
+    """The reftable store keeps no files a second reader can walk: for-each-ref is compared with
+    show-ref, and the per-worktree refs of every accessible worktree are asked for there. A
+    dangling symbolic ref is listed by neither: each candidate id is looked up by name (ref_held)."""
+    why = ""
+    for _ in range(REF_TRIES):
+        refs = for_each_ref(top)
+        got = {name: sha for sha, _, name in refs}
+        second = {os.fsdecode(name): sha.decode("ascii", "replace")
+                  for sha, _, name in (line.partition(b" ") for line in _show_ref(top) if line)}
+        if got == second:
+            break
+        why = f"git for-each-ref lists {len(got)} refs and git show-ref {len(second)}"
+    else:
+        raise Blind(why + "; the ref list is not trusted")
+    others: set = set()
+    for wt in scan.worktrees:
+        for sha, _, name in for_each_ref(wt):
+            if name.startswith(PER_WORKTREE_NS):
+                others.add(sha)
+                for m in rx.finditer(os.fsencode(name)):
+                    scan.note_mention(m.group(1), "ref:" + show(name))
+    return refs, others
+
+
+def ref_held(top: str, prefix: str, n: int) -> bool:
+    """A direct lookup of the reservation ref of one id, by both of its spellings: a symbolic ref
+    that names no object is in no listing."""
+    for name in {RESERVED_NS + fmt(prefix, n), f"{RESERVED_NS}{prefix}-{n}"}:
+        if (git(top, "symbolic-ref", "-q", name, check=False)
+                or git(top, "rev-parse", "-q", "--verify", name, check=False)):
+            return True
+    return False
+
+
+def read_refs(top: str, common: str, gitdir: str, rx: re.Pattern, scan: Scan) -> tuple[list, set]:
+    """Every ref, from two independent readers that must agree: `git for-each-ref` and the ref files.
+    Returns (refs as for_each_ref gives them, the objects that refs of OTHER worktrees name)."""
+    fmt_out = git(top, "rev-parse", "--show-ref-format")
+    if fmt_out == b"reftable\n":
+        return _reftable_refs(top, scan, rx)
+    if fmt_out != b"files\n":
+        raise Blind(f"ref format {fmt_out.strip()[:60]!r}: it is not one this tool can cross-check")
+    why = ""
+    for _ in range(REF_TRIES):
+        refs = for_each_ref(top)
+        loose, packed = _ref_files(common)
+        expect = {n: v for n, v in {**packed, **loose}.items() if not n.startswith(PER_WORKTREE_NS)}
+        mine_loose, mine_packed = (loose, packed) if gitdir == common else _ref_files(gitdir)
+        expect.update({n: v for n, v in {**mine_packed, **mine_loose}.items() if n.startswith(PER_WORKTREE_NS)})
+        want, dangling = {}, []
+        for name, value in expect.items():
+            v, hops = value, 0
+            while v is not None and v[0] == "sym" and hops < 5:
+                v, hops = expect.get(v[1]), hops + 1
+            if v is None or v[0] != "sha":
+                dangling.append((name, value[1]))
+            else:
+                want[name] = v[1]
+        got = {name: sha for sha, _, name in refs}
+        if got == want:
+            break
+        differ = sorted(n for n in set(got) | set(want) if got.get(n) != want.get(n))
+        why = (f"git for-each-ref and the ref files disagree on {len(differ)} ref(s): "
+               + ", ".join(show(n) for n in differ[:5]))
+    else:
+        raise Blind(why + "; the ref list is not trusted")
+    for name, target in dangling:
+        if name.startswith(RESERVED_NS):
+            raise Blind(f"{show(name)} is a symbolic ref that names no object (to {show(target)}): "
+                        "for-each-ref does not list it, and whether the id is taken cannot be told")
+        for text in (name, target):
+            for m in rx.finditer(os.fsencode(text)):
+                scan.note_mention(m.group(1), "ref:" + show(name))
+    others: set = set()
+    for d in _other_worktree_dirs(common, gitdir):
+        o_loose, o_packed = (loose, packed) if d == common else _ref_files(d)
+        for name, value in {**o_packed, **o_loose}.items():
+            if not name.startswith(PER_WORKTREE_NS):
+                continue
+            for m in rx.finditer(os.fsencode(name)):
+                scan.note_mention(m.group(1), "ref:" + show(name))
+            if value[0] == "sha":
+                others.add(value[1])
+    return refs, others
+
+
 def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
               tree_scan: bool = True) -> Scan:
     check_prefix(prefix)
     check_db_path(db_path)
+    check_platform(repo)
     top = one_path(git(repo, "rev-parse", "--show-toplevel"), "git rev-parse --show-toplevel")
     scan = Scan(prefix=prefix)
     rx = id_regex(prefix)
     members = member_worktrees(top, scan)   # also scan.heads and scan.unknown
 
-    refs = for_each_ref(top)
+    common, gitdir = (_git_path(top, "--git-common-dir", "common directory"),
+                      _git_path(top, "--git-dir", "git directory"))
+    refs, other_refs = read_refs(top, common, gitdir, rx, scan)
     scan.sources["refs"] = len(refs)
+    scan.probe = lambda n: ref_held(top, prefix, n)
+    listed = {name for _, _, name in refs}   # third reader: what a worktree has checked out is a ref
+    for name in scan.branches:
+        if name not in listed:
+            raise Blind(f"{show(name)} is checked out in a worktree but is not in the list of refs")
 
     # reservations; every other ref name (and a malformed reservation name) is text
     for sha, typ, name in refs:
@@ -879,10 +1257,11 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     # every tip peeled to the object it finally names (a tag may name a commit, a tree or a blob)
     tips = sorted({sha for sha, typ, name in refs if typ in ("commit", "tag")})
     tips += sorted({sha for sha, typ, name in refs if typ in ("tree", "blob")} - set(tips))
+    tips = sorted(set(tips) | other_refs)
     peeled = peel(top, tips)
     for msg_sha, tag_text in tag_messages(top, [sha for sha, typ, name in refs if typ == "tag"]):
         note_texts(tag_text, rx, scan, "tag:" + msg_sha[:8])
-    stash = stash_commits(top, any(name == "refs/stash" for _, _, name in refs))
+    stash = stash_commits(top, common, next((sha for sha, _, name in refs if name == "refs/stash"), None))
     scan.sources["stash_commits"] = len(stash)
     heads = sorted(scan.heads)
     scan.sources["worktree_heads"] = len(heads)
@@ -903,7 +1282,8 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
             for sfx, blob in zip(COPY_PARTS, parts, strict=True):
                 if blob is not None:
                     with open(os.path.join(stage, "copy.db" + sfx), "wb") as fh:
-                        fh.write(git(top, "cat-file", "blob", blob))
+                        for _, _, data in read_objects(top, [blob], "blob"):
+                            fh.write(data)
             read_db(os.path.join(stage, "copy.db"), f"{tip[:8]}:{db_path}", prefix, scan)
     work_db = os.path.join(top, db_path)
     if db_present(work_db, f"worktree:{db_path}"):
@@ -917,37 +1297,64 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
             raise Blind(f"--db {extra} does not exist")
         read_db(extra, f"file:{extra}", prefix, scan)
 
+    if not scan.sources.get("database_copies"):
+        raise Blind(f"no database copy was read ({db_path} at no tip, in no worktree, and no --db): "
+                    "which ids the database holds is unknown")
+
     for n, rows in scan.db_ids.items():
         scan.note_mention(n, "database:" + rows[0][0])
 
     # commit objects of every commit reachable from a ref, a stash entry or a worktree HEAD, read
     # RAW through cat-file --batch (length-framed: no byte of a message, not NUL, not \x01, can
     # end a record early; headers such as mergetag are read too)
-    walk = sorted(set(stash) | set(heads))
+    walk = sorted(set(stash) | set(heads) | {peeled[s][0] for s in other_refs if peeled[s][1] == "commit"})
     revs = git(top, "rev-list", "--all", "--stdin", input_bytes="".join(f"{s}\n" for s in walk).encode())
     commit_shas = revs.decode("ascii").split()
-    commits = 0
-    for h, body in cat_file_batch(top, commit_shas, big=memory_budget()):
+    # the list is complete when every tip and every parent of a listed commit is in it
+    have = set(commit_shas)
+    tip_commits = sorted({peeled[s][0] if s in peeled else s for s in commit_tips})
+    for sha in tip_commits:
+        if sha not in have:
+            raise Blind(f"git rev-list does not list the tip commit {sha[:12]}: its answer is not complete")
+    commits, tree_of = 0, {}
+    for h, _, body in read_objects(top, commit_shas, "commit", big=memory_budget()):
         commits += 1
+        head = (body.head if isinstance(body, _Big) else body).split(b"\n\n", 1)[0].split(b"\n")
+        if not head[0].startswith(b"tree "):
+            raise Blind(f"commit {h[:12]} has no tree line: its headers cannot be read")
+        tree_of[h] = head[0][5:].decode("ascii", "replace")
+        for line in head[1:]:
+            if line.startswith(b"parent ") and line[7:].decode("ascii", "replace") not in have:
+                raise Blind(f"the history is incomplete: a parent of commit {h[:12]} is not listed by git "
+                            "rev-list (a shallow clone, grafts or a truncated answer)")
         note_texts(body, rx, scan, "commit:" + h[:8])
     scan.sources["commit_messages"] = commits
 
     # tracked text of every tip tree, read once per distinct blob
     if tree_scan:
         tree_set = {obj for obj, typ in peeled.values() if typ == "tree"}
-        if commit_tips:
-            tree_set |= set(git(top, "rev-parse", *[f"{s}^{{tree}}" for s in commit_tips]).decode("ascii").split())
+        if tip_commits:
+            got = git(top, "rev-parse", *[f"{s}^{{tree}}" for s in tip_commits]).decode("ascii").split()
+            if got != [tree_of[s] for s in tip_commits]:
+                raise Blind("git rev-parse ^{tree} of the tip commits disagrees with their tree lines")
+            tree_set |= set(got)
         trees = sorted(tree_set)
         scan.sources["tip_trees"] = len(trees)
         blob_path: dict[str, str] = {obj: "tag:" + obj[:8] for obj, typ in peeled.values() if typ == "blob"}
+        walked = tree_blobs(top, trees)
         for tree in trees:
+            listing = set()
             for ent in git(top, "ls-tree", "-r", "-z", tree).split(b"\0"):
                 if not ent:
                     continue
                 meta, path = ent.split(b"\t", 1)
                 mode, typ, sha = meta.split(b" ")
                 if typ == b"blob":
+                    listing.add((path, sha.decode("ascii")))
                     blob_path.setdefault(sha.decode("ascii"), path.decode(errors="backslashreplace"))
+            if listing != set(walked[tree]):
+                raise Blind(f"git ls-tree -r of tree {tree[:12]} disagrees with its tree objects "
+                            f"({len(listing)} listed, {len(walked[tree])} in the objects)")
         scan.sources["distinct_blobs"] = len(blob_path)
         before = _UNVERIFIED[0]
         scan_blobs(top, blob_path, rx, scan)
@@ -957,27 +1364,102 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     return scan
 
 
+def tree_blobs(top: str, roots: list[str]) -> dict:
+    """tree sha -> [(path, blob sha)] for each root, from the tree objects themselves (hash-verified):
+    the second reader of `git ls-tree -r`."""
+    entries: dict = {}
+    todo = sorted(set(roots))
+    while todo:
+        found = set()
+        for sha, _, data in read_objects(top, todo, "tree"):
+            width = len(sha) // 2
+            rows, i = [], 0
+            while i < len(data):
+                nul = data.find(b"\0", i)
+                mode, space, name = data[i:nul].partition(b" ")
+                raw = data[nul + 1:nul + 1 + width]
+                if nul < 0 or not space or len(raw) != width:
+                    raise Blind(f"tree {sha[:12]} cannot be parsed")
+                rows.append((mode, name, raw.hex()))
+                if mode == b"40000":
+                    found.add(raw.hex())
+                i = nul + 1 + width
+            entries[sha] = rows
+        todo = sorted(found - set(entries))
+    flat: dict = {}
+
+    def walk(sha):
+        if sha not in flat:
+            out = []
+            for mode, name, child in entries[sha]:
+                if mode == b"40000":
+                    out.extend((name + b"/" + p, b) for p, b in walk(child))
+                elif mode != b"160000":
+                    out.append((name, child))
+            flat[sha] = out
+        return flat[sha]
+    return {sha: walk(sha) for sha in roots}
+
+
 def db_blobs_at(top: str, tip: str, db_path: str) -> tuple:
     """The blobs of the database path and of its -wal and -journal (COPY_PARTS, revision 10: a
     committed copy is read with the same parts as a working-tree copy) in the tree of `tip`; None
     for a part that tree has no file for. git ls-tree, not rev-parse: rev-parse answers 1 both for
     'no such path' and for 'the tree cannot be read' (a partial clone); ls-tree exits 0 with no
-    entry only for 'no such path' and fails otherwise (BLIND). A symbolic link at a path is BLIND;
-    a directory or a submodule at a path is not a file (None)."""
+    entry only for 'no such path' and fails otherwise (BLIND). Its answer is compared with
+    `git cat-file --batch-check` of each path. A symbolic link at a path, or a symbolic link or a
+    submodule at a parent of it, is BLIND; a directory or a submodule at a path is not a file (None)."""
     paths = [db_path + sfx for sfx in COPY_PARTS]
-    out = git(top, "ls-tree", "-z", "--full-tree", tip, "--", *paths)
-    want = {os.fsencode(p): k for k, p in enumerate(paths)}
-    got: list = [None] * len(paths)
-    for ent in out.split(b"\0"):
-        meta, tab, path = ent.partition(b"\t")
-        if not tab or path not in want:
+    parts = db_path.split("/")
+    parents = ["/".join(parts[:i]) for i in range(1, len(parts))]
+    asked = [f"{tip}:{p}" for p in paths + parents]
+    out = git(top, "cat-file", "--batch-check", "-z", input_bytes=b"".join(os.fsencode(a) + b"\0" for a in asked))
+    second = []
+    for a in asked:
+        gone = os.fsencode(a) + b" missing\n"
+        if out.startswith(gone):
+            second.append(None)
+            out = out[len(gone):]
             continue
-        mode, typ, sha = meta.split(b" ")
-        if typ != b"blob":
-            continue
-        if mode == b"120000":
-            raise Blind(f"{show(os.fsdecode(path))} at {tip[:8]} is a symbolic link; the database cannot be read")
-        got[want[path]] = sha.decode("ascii")
+        line, nl, out = out.partition(b"\n")
+        word = line.split()
+        if not nl or len(word) != 3 or word[1] not in (b"blob", b"tree", b"commit"):
+            raise Blind(f"git cat-file --batch-check: no usable answer for {show(a)}: {line[:80]!r}")
+        second.append((word[0].decode("ascii"), word[1]))
+
+    def entries(wanted: list) -> dict:
+        res = {}
+        listing = git(top, "ls-tree", "-z", "--full-tree", tip, "--", *wanted)
+        for ent in listing.split(b"\0"):
+            meta, tab, path = ent.partition(b"\t")
+            if tab:
+                res[path] = meta.split(b" ")
+        return res
+
+    def refuse_link(mode: bytes, path: str) -> None:
+        if mode in (b"120000", b"160000"):
+            kind = "symbolic link" if mode == b"120000" else "submodule"
+            raise Blind(f"{show(path)} at {tip[:8]} is a {kind}; the database cannot be read")
+
+    at = entries(paths)
+    got: list = []
+    for path, other in zip(paths, second, strict=False):
+        ent = at.get(os.fsencode(path))
+        mine = None
+        if ent is not None and ent[1] == b"blob":
+            refuse_link(ent[0], path)
+            mine = ent[2].decode("ascii")
+        if mine != (other[0] if other and other[1] == b"blob" else None):
+            raise Blind(f"git ls-tree and git cat-file --batch-check disagree on {show(path)} at {tip[:8]}")
+        got.append(mine)
+    if got[0] is None:
+        for parent, other in zip(parents, second[len(paths):], strict=True):
+            ent = entries([parent]).get(os.fsencode(parent))
+            if ent is None:
+                if other is not None:
+                    raise Blind(f"git ls-tree does not list {show(parent)} at {tip[:8]}, which exists")
+                break
+            refuse_link(ent[0], parent)
     return tuple(got)
 
 
@@ -1007,7 +1489,17 @@ def rev_parse_path(path: str, flag: str) -> tuple[str | None, str]:
     err = proc.stderr.decode(errors="replace").strip().splitlines()
     if proc.returncode != 0 or len(proc.stdout) < 2 or not proc.stdout.endswith(b"\n"):
         return None, (err[0] if err else f"exit {proc.returncode}")[:200]
-    return os.path.realpath(os.fsdecode(proc.stdout[:-1])), ""
+    answer = os.fsdecode(proc.stdout[:-1])
+    if not os.path.isabs(answer) or not os.path.exists(answer):   # an unknown option is echoed back
+        return None, f"unexpected output {proc.stdout[:80]!r}"
+    return os.path.realpath(answer), ""
+
+
+def _git_path(top: str, flag: str, what: str) -> str:
+    path, err = rev_parse_path(top, flag)
+    if path is None:
+        raise Blind(f"cannot resolve the {what} of {show(top)}: {err}")
+    return path
 
 
 def worktree_records(top: str) -> list[dict]:
@@ -1075,6 +1567,33 @@ def classify(p: str, rec: dict, mine: str) -> tuple[str, str]:
     return "member", ""
 
 
+def _registration_dirs(adm: str) -> list:
+    try:
+        with os.scandir(adm) as it:
+            return sorted(it, key=lambda e: e.name)
+    except FileNotFoundError:
+        return []
+
+
+def _registered_paths(common: str) -> set:
+    """The working-tree path each readable registration names."""
+    out: set = set()
+    try:
+        entries = _registration_dirs(os.path.join(common, "worktrees"))
+    except OSError:
+        return out   # unlisted_registrations reports it; every linked record then lacks a registration
+    for ent in entries:
+        try:
+            with open(os.path.join(ent.path, "gitdir"), "rb") as fh:
+                raw = fh.read()
+        except OSError:
+            continue
+        target = os.fsdecode(raw[:-1] if raw.endswith(b"\n") else raw)
+        wt = os.path.dirname(os.path.normpath(os.path.join(ent.path, target)))
+        out.update((wt, os.path.realpath(wt)))
+    return out
+
+
 def unlisted_registrations(common: str, listed: set) -> list[dict]:
     """`git worktree list` silently OMITS a registration whose gitdir file it cannot read
     (measured 2026-12-09, git 2.53.0: an unreadable or a removed <common>/worktrees/<id>/gitdir).
@@ -1082,10 +1601,7 @@ def unlisted_registrations(common: str, listed: set) -> list[dict]:
     against the listed paths, and one that git did not list is 'cannot tell'."""
     adm = os.path.join(common, "worktrees")
     try:
-        with os.scandir(adm) as it:
-            entries = sorted(it, key=lambda e: e.name)
-    except FileNotFoundError:
-        return []
+        entries = _registration_dirs(adm)
     except OSError as e:
         return [{"path": adm, "reason": f"the worktree registrations cannot be listed ({e.strerror})"}]
     out = []
@@ -1124,8 +1640,25 @@ def member_worktrees(top: str, scan: Scan) -> list[str]:
     me = os.path.realpath(top)
     listed: set = set()
     members = []
-    for rec in worktree_records(top):
+    records = worktree_records(top)
+    # positive controls of the list: it holds this worktree (in a submodule or a separate-git-dir
+    # repository git names the common directory in its place), and every linked worktree it names
+    # has a registration that we can see
+    paths = [os.path.realpath(os.fsdecode(r["worktree"])) for r in records]
+    if me not in paths and not (paths[0] == mine and _git_path(top, "--git-dir", "git directory") == mine):
+        raise Blind(f"git worktree list does not list this worktree ({show(me)}): the list is not complete")
+    registered = _registered_paths(mine)
+    for i, rec in enumerate(records):
         p = os.fsdecode(rec["worktree"])
+        if "bare" not in rec and "HEAD" not in rec:
+            raise Blind(f"git worktree list: no HEAD for {show(p)}")
+        if (i and "bare" not in rec and "prunable" not in rec
+                and os.path.normpath(p) not in registered and paths[i] not in registered):
+            raise Blind(f"no worktree registration names {show(p)}: the registrations cannot be read")
+        if "bare" not in rec and "prunable" not in rec and os.path.isdir(p):
+            scan.worktrees.append(p)
+        if "branch" in rec and rec.get("HEAD", b"").strip(b"0"):
+            scan.branches.add(os.fsdecode(rec["branch"]))
         listed.update((os.path.normpath(p), os.path.realpath(p)))
         if "HEAD" in rec:
             head = rec["HEAD"].decode("ascii", "replace")
@@ -1149,6 +1682,29 @@ def member_worktrees(top: str, scan: Scan) -> list[str]:
     return sorted(members)
 
 
+def read_objects(top: str, shas: list[str], want: str, big: int | None = None):
+    """cat_file_batch, proven: one object for every name asked, in order, of the wanted type, whose
+    bytes hash to the name. An object above `big` arrives as a _Big that has hashed nothing yet; its
+    first chunk is kept as .head and the hash is checked when it is drained."""
+    seen = 0
+    for sha, typ, data in cat_file_batch(top, shas, big):
+        if seen >= len(shas) or sha != shas[seen] or typ != want:
+            raise Blind(f"git cat-file --batch: object {sha[:12]} ({typ}) is not the {want} asked for")
+        seen += 1
+        digest = hashlib.sha1(usedforsecurity=False) if len(sha) == 40 else hashlib.sha256()
+        if isinstance(data, _Big):
+            digest.update(f"{typ} {data.size}\0".encode())
+            data.expect(digest, sha)
+        else:
+            digest.update(f"{typ} {len(data)}\0".encode())
+            digest.update(data)
+            if digest.hexdigest() != sha:
+                raise Blind(f"git cat-file --batch: the bytes of object {sha[:12]} do not hash to its name")
+        yield sha, typ, data
+    if seen != len(shas):
+        raise Blind(f"git cat-file --batch: {seen} object(s) answered of {len(shas)} asked")
+
+
 def tag_messages(top: str, tag_shas: list[str]) -> list[tuple[str, bytes]]:
     """Every tag object reachable from the given ones (tag chains followed), with its text."""
     seen: set[str] = set()
@@ -1158,7 +1714,7 @@ def tag_messages(top: str, tag_shas: list[str]) -> list[tuple[str, bytes]]:
         batch = [t for t in todo if t not in seen]
         seen.update(batch)
         todo = []
-        for sha, data in cat_file_batch(top, batch):
+        for sha, _, data in read_objects(top, batch, "tag"):
             out.append((sha, data))
             head = data.split(b"\n\n", 1)[0]
             obj = re.search(rb"^object ([0-9a-f]+)$", head, re.M)
@@ -1168,23 +1724,37 @@ def tag_messages(top: str, tag_shas: list[str]) -> list[tuple[str, bytes]]:
     return out
 
 
-def stash_commits(top: str, has_stash: bool) -> list[str]:
-    """Every stash entry (the refs/stash reflog) with its index and untracked commits."""
-    if not has_stash:
+def stash_commits(top: str, common: str, stash: str | None) -> list[str]:
+    """Every stash entry (the refs/stash reflog) with its index and untracked commits. The entries
+    git lists are compared with the reflog file, their parents with the commit objects."""
+    if stash is None:
         return []
-    entries = git(top, "log", "-g", "--format=%H", "refs/stash").decode("ascii").split()
+    entries = set(git(top, "log", "-g", "--format=%H", "refs/stash").decode("ascii").split())
+    try:
+        with open(os.path.join(common, "logs", "refs", "stash"), "rb") as fh:
+            logged = {line.split(b" ")[1].decode("ascii") for line in fh.read().split(b"\n") if line}
+    except FileNotFoundError:
+        logged = set()
+    except (OSError, IndexError, UnicodeDecodeError) as e:
+        raise Blind(f"the stash reflog cannot be read ({e})") from e
+    if entries != logged:
+        raise Blind(f"git log -g lists {len(entries)} stash entries, the stash reflog holds {len(logged)}")
+    entries = sorted(entries | {stash})
+    parents = {}
+    for sha, _, body in read_objects(top, entries, "commit"):
+        head = body.split(b"\n\n", 1)[0].split(b"\n")
+        parents[sha] = [x[7:].decode("ascii", "replace") for x in head if x.startswith(b"parent ")]
+    listed = git(top, "rev-list", "--no-walk=unsorted", "--parents", *entries).decode("ascii").split("\n")
+    if {row[0]: row[1:] for row in (ln.split() for ln in listed) if row} != parents:
+        raise Blind("git rev-list --parents and the stash commit objects disagree on the stash parents")
     out = set(entries)
-    for e in entries:
-        for k in (2, 3):
-            p = subprocess.run(["git", "-C", top, "rev-parse", "-q", "--verify", f"{e}^{k}"],
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=git_env())
-            if p.returncode == 0:
-                out.add(p.stdout.decode("ascii").strip())
+    for entry in entries:
+        out.update(parents[entry][1:3])   # the index commit and the untracked-files commit
     return sorted(out)
 
 
 def cat_file_batch(top: str, shas: list[str], big: int | None = None):
-    """Yield (sha, content) for each object through one `git cat-file --batch` (length-framed).
+    """Yield (sha, type, content) for each object through one `git cat-file --batch` (length-framed).
     An object larger than `big` bytes is yielded as a _Big (read in chunks by the consumer), so
     it is never held in memory whole."""
     if not shas:
@@ -1215,7 +1785,7 @@ def cat_file_batch(top: str, shas: list[str], big: int | None = None):
             size = int(header[2])
             if big is not None and size > big:
                 b = _Big(out, size)
-                yield sha, b
+                yield sha, header[1].decode("ascii", "replace"), b
                 b.drain()
                 out.read(1)
                 continue
@@ -1224,7 +1794,7 @@ def cat_file_batch(top: str, shas: list[str], big: int | None = None):
             if len(data) != size:
                 proc.kill()
                 raise Blind(f"git cat-file --batch: short read for {sha}")
-            yield sha, data
+            yield sha, header[1].decode("ascii", "replace"), data
         t.join()
         if proc.wait() != 0:
             raise Blind(f"git cat-file --batch failed: {proc.stderr.read().decode(errors='replace')[:300]}")
@@ -1651,10 +2221,16 @@ def _ar_members(data: bytes):
         p += 60 + size + (size & 1)
 
 
+def _tar_iter(tf):
+    yield from tf
+
+
 def _tar_members(data: bytes, budget: Budget):
+    end = 0   # past the last member the reader listed
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tf:
-            for info in tf:
+            for info in _tar_iter(tf):
+                end = max(end, info.offset_data + (-(-info.size // 512) * 512 if info.isreg() else 0))
                 if not info.isreg():
                     continue
                 fh = tf.extractfile(info)
@@ -1665,12 +2241,25 @@ def _tar_members(data: bytes, budget: Budget):
                 yield body
     except tarfile.TarError as e:
         raise _Partial(b"", f"tar: {type(e).__name__}: {str(e)[:100]}") from None
+    for p in range(end, len(data) - 511, 512):   # tarfile stops silently at a block it cannot use
+        if _tar_header_ok(data, p):
+            raise _Partial(b"", f"tar: a member header at byte {p} is past what the reader listed")
+
+
+def _zip_entries(zf) -> list:
+    return zf.infolist()
 
 
 def _zip_members(data: bytes, budget: Budget):
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            for info in zf.infolist():
+            entries = _zip_entries(zf)
+            p = _find_eocd(data)
+            p = p if p >= 0 else data.rfind(b"PK\x05\x06")
+            total = int.from_bytes(data[p + 10:p + 12], "little") if 0 <= p <= len(data) - 22 else 0xFFFF
+            if total != 0xFFFF and total != len(entries) & 0xFFFF:   # 0xFFFF: the count is in a zip64 record
+                raise _Partial(b"", f"zip: the end record counts {total} entries, the reader lists {len(entries)}")
+            for info in entries:
                 if info.is_dir():
                     continue
                 out = []
@@ -1855,14 +2444,33 @@ class _Big:
         self.stream = stream
         self.size = size
         self.left = size
+        self.head = b""          # the first chunk (a commit's headers)
+        self._digest = None
+        self._first = None
 
-    def chunks(self):
+    def expect(self, digest, sha: str) -> None:
+        """Check, while the content is read, that it hashes to `sha`; keeps the first chunk."""
+        self._digest, self._sha = digest, sha
+        self._first = next(self._read(), b"")
+        self.head = self._first
+
+    def _read(self):
         while self.left > 0:
             c = self.stream.read(min(_CHUNK, self.left))
             if not c:
                 raise Blind("git cat-file --batch: short read of a large object")
             self.left -= len(c)
+            if self._digest is not None:
+                self._digest.update(c)
+                if not self.left and self._digest.hexdigest() != self._sha:
+                    raise Blind(f"git cat-file --batch: the bytes of object {self._sha[:12]} do not hash to its name")
             yield c
+
+    def chunks(self):
+        if self._first:
+            first, self._first = self._first, None
+            yield first
+        yield from self._read()
 
     def drain(self) -> None:
         for _ in self.chunks():
@@ -1896,7 +2504,7 @@ def note_texts(data, rx: re.Pattern, scan: Scan, where: str) -> None:
 def scan_blobs(top: str, blob_path: dict, rx: re.Pattern, scan: Scan) -> None:
     """Read every blob once through `git cat-file --batch`, whatever its bytes: binary content
     is read too (texts())."""
-    for sha, data in cat_file_batch(top, sorted(blob_path), big=memory_budget()):
+    for sha, _, data in read_objects(top, sorted(blob_path), "blob", big=memory_budget()):
         note_texts(data, rx, scan, "tree:" + blob_path[sha])
 
 
@@ -1916,10 +2524,10 @@ def parse_id(prefix: str, text: str) -> int:
 
 def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int | None, str]:
     top = one_path(git(repo, "rev-parse", "--show-toplevel"), "git rev-parse --show-toplevel")
-    n = want if want is not None else scan.next_free()
+    n = want if want is not None else scan.next_free(probe=False)
     lost = 0
     while True:
-        where = scan.used(n)
+        where = scan.used(n, probe=False)
         if where is not None:
             if want is not None:
                 return None, f"{fmt(scan.prefix, n)} is already used ({where})"
@@ -1930,12 +2538,22 @@ def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int 
         note = json.dumps({"id": fmt(scan.prefix, n), "purpose": purpose,
                            "tool": "scripts/workable-items/id_allocator.py"}, sort_keys=True).encode()
         blob = git(top, "hash-object", "-w", "--stdin", input_bytes=note).decode("ascii").strip()
+        if not _SHA.fullmatch(blob):
+            raise Blind(f"git hash-object answered {blob[:60]!r}, not an object name")
         ref = RESERVED_NS + fmt(scan.prefix, n)
-        proc = subprocess.run(["git", "-C", top, "update-ref", "--stdin"],
+        proc = subprocess.run(["git", "-C", top, "update-ref", "--no-deref", "--stdin"],
                               input=f"create {ref} {blob}\n".encode(),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
         if proc.returncode == 0:
+            if git(top, "rev-parse", "-q", "--verify", ref, check=False).decode("ascii", "replace").strip() != blob:
+                raise Blind(f"git update-ref succeeded but {ref} is not there: nothing is proven reserved")
             return n, ref
+        taken = (b"already exists" in proc.stderr or b"File exists" in proc.stderr
+                 or git(top, "rev-parse", "-q", "--verify", ref, check=False)
+                 or git(top, "symbolic-ref", "-q", ref, check=False))
+        if not taken:   # no ref there: not a lost race, the writer does not work
+            raise Blind(f"git update-ref failed and {ref} does not exist: "
+                        f"{proc.stderr.decode(errors='replace').strip()[:200]}")
         # lost a race (or the ref appeared): never overwrite, move on
         scan.reserved.add(n)
         if want is not None:
