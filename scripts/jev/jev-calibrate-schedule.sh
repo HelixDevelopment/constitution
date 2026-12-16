@@ -34,7 +34,7 @@
 # Starvation bound: a busy window that HAD work (trigger over threshold, stale inputs, daily/weekly) increments busy_skips in
 # $JEV_STATE_DIR/calibration-schedule.state.json; at JEV_CALIBRATE_MAX_BUSY_SKIPS (default 16, integer >= 1) the window runs
 # anyway, low priority (nice 19, idle IO, JEV_CALIBRATE_PARALLEL=1). Memory PSI above JEV_CALIBRATE_HARD_MEM_PSI (default 20)
-# is never overridden. A run that really happened (calibrator rc 0 or 1) resets the counter, under the schedule lock; rc 75 (another
+# is never overridden and needs no other busy verdict: it holds even when MAX_MEM_PSI is set above it. A run that really happened (calibrator rc 0 or 1) resets the counter, under the schedule lock; rc 75 (another
 # run in progress), rc 2 and a crash do not.
 # Env (names only): JEV_STATE_DIR, JEV_SYSTEMD_USER_DIR (default ${XDG_CONFIG_HOME:-~/.config}/systemd/user),
 #   JEV_SYSTEMCTL (default systemctl), JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE (default /proc/...), JEV_NPROC.
@@ -187,9 +187,12 @@ do_run() {
     log "skip kind=$kind reason=fail-closed-memory-ceiling(the memory pressure input is unusable; psi-unreadable above)"
     echo "jev-calibrate-schedule: skipped (memory pressure cannot be measured: fail closed; the starvation bound never overrides this)"; exit 0
   fi
-  if reason="$(host_busy)"; then
-    hard=0; mem="$MEM_V"
-    if [ -n "$mem" ] && over "$mem" "$HARD_MEM"; then hard=1; fi
+  # O3 (2026-12-16): the hard ceiling is judged on its own, NOT only inside the busy branch - MAX_MEM_PSI may be configured above
+  # HARD_MEM_PSI, and a value between the two used to run as if the host were quiet.
+  hard=0; mem="$MEM_V"
+  if over "$mem" "$HARD_MEM"; then hard=1; fi
+  reason="$(host_busy)" || { reason=""; [ "$hard" = 0 ] || reason="mem-psi-avg10=$mem"; }
+  if [ -n "$reason" ]; then
     cnt="$(skips_incr)" || { echo "jev-calibrate-schedule: could not take the schedule state lock or write busy_skips; cannot determine" >&2; exit 2; }
     if [ "$hard" = 1 ]; then
       log "skip kind=$kind reason=host-busy($reason) hard-mem-ceiling(mem-psi-avg10=$mem>$HARD_MEM) busy_skips=$cnt/$MAX_SKIPS"

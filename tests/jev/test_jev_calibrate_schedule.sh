@@ -119,124 +119,39 @@ assert_contains "$T/fakecal.log" "called --now" "T5 quiet host: calibration runs
 bash "$SCHW" --run weekly >/dev/null 2>&1
 assert_contains "$T/fakecal.log" "--now --sample 200" "T5 weekly uses the larger sample"
 
-# T5u (round 10; rounds 9-10, review 6.5/F2-F5) the host-load inputs and what an UNUSABLE one does. Operator decision 2026-12-16
-# (docs/findings/jev_scheduler_unreadable_psi_policy.md): an unusable MEMORY PSI (missing, empty, no 'some avg10=' number, a non-number)
-# FAILS CLOSED: the run is refused (rc 0, the existing skip convention), nothing is calibrated, the refusal is logged (psi-unreadable) and
-# printed, and it is never overridden by the starvation bound. An unusable CPU PSI or load average is logged and printed, and the run
-# continues (that input then does not apply). The CLASS is the matrix  input (cpu psi, mem psi, loadavg) x malformation (missing, empty,
-# garbage, non-numeric, a directory) x path (quiet, busy-skip, forced starvation-bound run): one behavioural case each (45 cases).
-# Golden-false: usable inputs print and log nothing, on all three paths. Nothing is ever written to stderr by the gate (F7).
+# T5u/T5m (unusable host inputs) moved to test_jev_calibrate_unreadable_matrix.sh (2026-12-16): a generated cross product replaces
+# the hand-listed cases here, which pinned the named instance and not the class.
 SLOG="$JEV_STATE_DIR/calibration-schedule.log"
 SSTATE="$JEV_STATE_DIR/calibration-schedule.state.json"
-t5u_run() { # t5u_run <script> <cpu file> <mem file> <load file> <out> [max busy skips] — one --run daily; fresh log, fresh state
-  : > "$SLOG"; : > "$T/fakecal.log"; rm -f -- "$SSTATE"
-  JEV_CALIBRATE_MAX_BUSY_SKIPS="${6:-16}" JEV_PSI_CPU_FILE="$2" JEV_PSI_MEM_FILE="$3" JEV_LOADAVG_FILE="$4" bash "$1" --run daily >"$5" 2>"$5.err"; T5U_RC=$?
+
+# T5h (O3) the HARD memory ceiling holds whatever MAX_MEM_PSI is: MAX_MEM_PSI may be set above HARD_MEM_PSI, and a value between
+# the two must not run "quiet" (or be overridden by the starvation bound). Grid: mem PSI {below both, between 5 and HARD, = HARD,
+# above HARD} x MAX_MEM_PSI {5, 50} x cpu {quiet, busy} x busy_skips {0, 16 = MAX (forced window)}; HARD_MEM_PSI = 20 (default).
+printf 'some avg10=42.00 avg60=1 avg300=1 total=1\n' > "$T/h_cpu_busy"
+t5h_bad() { # t5h_bad <script> -> prints one line per grid cell that does not behave; prints nothing when all 32 do
+  local mem max cpu start busy hard wc ws rc got sk f="$T/h_mem"
+  for mem in 4 10 20 30; do for max in 5 50; do for cpu in quiet busy; do for start in 0 16; do
+    printf 'some avg10=%s.00 avg60=0 avg300=0 total=0\n' "$mem" > "$f"
+    : > "$T/fakecal.log"; printf '{"version":1,"busy_skips":%s,"updated_ts":1}\n' "$start" > "$SSTATE"
+    local cf="$T/psi_quiet"; [ "$cpu" = quiet ] || cf="$T/h_cpu_busy"
+    rc=0; JEV_CALIBRATE_MAX_MEM_PSI="$max" JEV_PSI_CPU_FILE="$cf" JEV_PSI_MEM_FILE="$f" JEV_LOADAVG_FILE="$T/load_quiet" bash "$1" --run daily >"$T/o5h" 2>&1 || rc=$?
+    hard=0; [ "$mem" -le 20 ] || hard=1
+    busy=$hard; [ "$cpu" = quiet ] || busy=1; [ "$mem" -le "$max" ] || busy=1
+    if [ "$busy" = 0 ]; then wc=1; ws=0
+    elif [ "$hard" = 1 ] || [ "$start" = 0 ]; then wc=0; ws=$((start + 1))
+    else wc=1; ws=0; fi
+    got="$(grep -c '^called ' "$T/fakecal.log")"; sk="$(jq -r .busy_skips "$SSTATE")"
+    [ "$rc/$got/$sk" = "0/$wc/$ws" ] || echo "mem=$mem max=$max cpu=$cpu skips=$start: rc/calls/busy_skips=$rc/$got/$sk want 0/$wc/$ws"
+    echo . >> "$T/h.count"
+  done; done; done; done
 }
-T5M_REPORT=1; T5M_BAD=0
-t5m_eq() { # t5m_eq <expected> <actual> <msg>
-  if [ "$1" = "$2" ]; then [ "$T5M_REPORT" = 0 ] || ok "$3"; else T5M_BAD=$((T5M_BAD + 1)); [ "$T5M_REPORT" = 0 ] || fail "$3 (expected [$1] got [$2])"; fi
-}
-t5m_has() { # t5m_has <file> <fixed string> <msg>
-  if [ -f "$1" ] && grep -qF -- "$2" "$1"; then [ "$T5M_REPORT" = 0 ] || ok "$3"; else T5M_BAD=$((T5M_BAD + 1)); [ "$T5M_REPORT" = 0 ] || fail "$3 (no [$2] in $1)"; fi
-}
-printf 'some avg10=42.00 avg60=1 avg300=1 total=1\n' > "$T/m_cpu_busy"; echo "30.0 1 1 1/1 1" > "$T/m_load_busy"
-bad_input() { # bad_input <cpu|mem|load> <missing|empty|garbage|nonnum|dir> -> prints the path of the malformed input
-  local f="$T/bad_$1_$2"
-  case "$2" in
-    missing) f="$T/no_such_$1" ;;
-    empty) : > "$f" ;;
-    garbage) if [ "$1" = load ]; then echo garbage > "$f"; else echo 'garbage without a some line' > "$f"; fi ;;
-    nonnum) if [ "$1" = load ]; then echo "abc 0.1 0.1 1/1 1" > "$f"; else echo 'some avg10=abc avg60=0 avg300=0 total=0' > "$f"; fi ;;
-    dir) mkdir -p "$f" ;;
-  esac
-  printf '%s' "$f"
-}
-t5m_case() { # t5m_case <script> <input> <malformation> <path: quiet|busy-skip|forced>
-  local s="$1" inp="$2" mal="$3" path="$4" cpu="$T/psi_quiet" mem="$T/psi_quiet" load="$T/load_quiet" max=16 id tag
-  id="T5m/$inp/$mal/$path"
-  case "$path" in
-    busy-skip|forced)   # busy through an input OTHER than the malformed one
-      if [ "$inp" = load ]; then cpu="$T/m_cpu_busy"; else load="$T/m_load_busy"; fi
-      [ "$path" = forced ] && max=1 || max=1000 ;;
-  esac
-  case "$inp" in cpu) cpu="$(bad_input cpu "$mal")"; tag=psi-unreadable ;; mem) mem="$(bad_input mem "$mal")"; tag=psi-unreadable ;; load) load="$(bad_input load "$mal")"; tag=loadavg-unreadable ;; esac
-  t5u_run "$s" "$cpu" "$mem" "$load" "$T/o5m" "$max"
-  t5m_eq 0 "$T5U_RC" "$id rc 0 (a skip and a run are both rc 0)"
-  t5m_eq 0 "$(wc -c < "$T/o5m.err")" "$id nothing on stderr"
-  t5m_eq 1 "$(grep -c 'unreadable' "$T/o5m")" "$id exactly one 'unreadable' line on stdout"
-  t5m_has "$T/o5m" "$tag:" "$id the line carries $tag"
-  t5m_eq 1 "$(grep -c "warn kind=daily $tag(" "$SLOG")" "$id and the scheduler log has exactly one such warn line"
-  if [ "$inp" = mem ]; then
-    t5m_eq 0 "$(wc -l < "$T/fakecal.log")" "$id fail closed: the calibrator was NOT run"
-    t5m_has "$T/o5m" "fail closed" "$id and stdout says it failed closed"
-    t5m_has "$SLOG" "skip kind=daily reason=fail-closed-memory-ceiling" "$id and the log records the refusal"
-    t5m_eq 0 "$(grep -c 'starvation-bound' "$SLOG")" "$id the starvation bound never overrides it"
-  else
-    case "$path" in
-      quiet) t5m_eq 1 "$(wc -l < "$T/fakecal.log")" "$id the calibration runs (that input does not apply)" ;;
-      busy-skip) t5m_eq 0 "$(wc -l < "$T/fakecal.log")" "$id the other input's busy verdict still skips the run"; t5m_has "$T/o5m" "skipped (" "$id and says skipped" ;;
-      forced) t5m_eq 1 "$(wc -l < "$T/fakecal.log")" "$id the forced low-priority run happens"; t5m_has "$SLOG" "run kind=daily reason=starvation-bound" "$id and the forced run is logged" ;;
-    esac
-  fi
-}
-t5m_ok_case() { # golden-false: all three inputs usable, on the given path
-  local s="$1" path="$2" cpu="$T/psi_quiet" load="$T/load_quiet" max=16 id="T5m/none/usable/$2"
-  case "$path" in busy-skip|forced) cpu="$T/m_cpu_busy"; [ "$path" = forced ] && max=1 || max=1000 ;; esac
-  t5u_run "$s" "$cpu" "$T/psi_quiet" "$load" "$T/o5m" "$max"
-  t5m_eq 0 "$T5U_RC" "$id rc 0"
-  t5m_eq 0 "$(grep -c 'unreadable' "$T/o5m")" "$id no 'unreadable' line on stdout"
-  t5m_eq 0 "$(grep -c 'unreadable' "$SLOG")" "$id none in the log"
-  t5m_eq 0 "$(wc -c < "$T/o5m.err")" "$id nothing on stderr"
-  case "$path" in quiet|forced) t5m_eq 1 "$(wc -l < "$T/fakecal.log")" "$id the calibration runs" ;; busy-skip) t5m_eq 0 "$(wc -l < "$T/fakecal.log")" "$id the busy skip happens" ;; esac
-}
-t5m_all() { # t5m_all <script> — the whole matrix; with T5M_REPORT=0 it stops at the first mismatch (used for the mutants)
-  local s="$1" inp mal path
-  for path in quiet busy-skip forced; do
-    t5m_ok_case "$s" "$path"; [ "$T5M_REPORT" = 1 ] || [ "$T5M_BAD" = 0 ] || return 0
-    for inp in cpu mem load; do for mal in missing empty garbage nonnum dir; do
-      t5m_case "$s" "$inp" "$mal" "$path"; [ "$T5M_REPORT" = 1 ] || [ "$T5M_BAD" = 0 ] || return 0
-    done; done
-  done
-}
-t5m_all "$SCHW"
-# the class has exactly 3 x 5 x 3 = 45 malformed cases and 3 golden-false cases: count them from the table, not from the loop above
-assert_eq 45 "$(( 3 * 5 * 3 ))" "T5m the matrix is 3 inputs x 5 malformations x 3 paths (control needle: the arithmetic of the table)"
-# control needle for the instrument: a malformed-input run that is NOT refused/noted would fail the cases above; here the instrument is shown
-# to see a real line: the same memory case, but a readable file, must print nothing (negative) and the unreadable one must print one (positive)
-t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5n"; assert_eq 0 "$(grep -c 'unreadable' "$T/o5n")" "T5m control needle (negative): a usable run has no 'unreadable' line for the counter to find"
-t5u_run "$SCHW" "$T/psi_quiet" "$T/no_such_mem" "$T/load_quiet" "$T/o5p"; assert_eq 1 "$(grep -c 'unreadable' "$T/o5p")" "T5m control needle (positive): a missing memory file gives exactly one line for the counter to find"
-# mutants of the matrix: each ONE edit of a copy of the scheduler must make at least one matrix case fail
-t5m_mutant() { # t5m_mutant <name> <old> <new> [<old2> <new2>] — a copy of the wrapper dir with one edit (two for a moved call); killed when the matrix reports a mismatch
-  local d="$T/t5m_$1"; rm -rf -- "${d:?}"; mkdir -p "$d"; cp "$WR"/*.sh "$d/"; cp -r "$WR/systemd" "$d/"
-  mutate_or_fail "T5m mutant $1" "$d/jev-calibrate-schedule.sh" "$2" "$3" || return 0
-  if [ -n "${4:-}" ]; then mutate_or_fail "T5m mutant $1 (second edit)" "$d/jev-calibrate-schedule.sh" "$4" "$5" || return 0; fi
-  cmp -s "$WR/jev-calibrate-schedule.sh" "$d/jev-calibrate-schedule.sh" && { fail "MUTANT-SETUP-ERROR T5m mutant $1: the copy is identical to the original"; return 0; }
-  T5M_REPORT=0; T5M_BAD=0; t5m_all "$d/jev-calibrate-schedule.sh"; local bad="$T5M_BAD"; T5M_REPORT=1; T5M_BAD=0
-  if [ "$bad" -gt 0 ]; then ok "T5m mutant $1 is KILLED by the matrix ($bad mismatch before the first stop)"; else fail "T5m mutant $1 SURVIVED the whole matrix"; fi
-}
-t5m_mutant note-only-on-quiet-path '  note_unreadable_inputs
-  # FAIL CLOSED' '  # FAIL CLOSED' '  [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"' '  [ "$forced" = 1 ] || note_unreadable_inputs
-  [ -z "$stale_note" ] || log "run kind=stale reason=$stale_note"'
-t5m_mutant note-call-removed '  note_unreadable_inputs
-  # FAIL CLOSED' '  # FAIL CLOSED'
-t5m_mutant numeric-check-off 'num_or_empty() { [[ "$1" =~ ^[0-9]+(\.[0-9]+)?$ ]] && printf '"'"'%s'"'"' "$1"; return 0; }' 'num_or_empty() { printf '"'"'%s'"'"' "$1"; return 0; }'
-t5m_mutant mem-fail-open 'if [ -z "$MEM_V" ]; then
-    log "skip' 'if false; then
-    log "skip'
-t5m_mutant mem-refusal-only-when-quiet 'if [ -z "$MEM_V" ]; then
-    log "skip' 'if [ -z "$MEM_V" ] && ! host_busy >/dev/null; then
-    log "skip'
-t5m_mutant mem-refusal-overridden-by-starvation 'if [ -z "$MEM_V" ]; then
-    log "skip' 'if [ -z "$MEM_V" ] && [ "$MAX_SKIPS" -gt 1 ]; then
-    log "skip'
-t5m_mutant mem-refusal-skipped-on-forced-window 'if [ -z "$MEM_V" ]; then
-    log "skip' 'if [ -z "$MEM_V" ] && [ "$MAX_SKIPS" -ne 1 ]; then
-    log "skip'
-t5m_mutant cpu-note-dropped 'if [ -z "$CPU_V" ]; then _note_unreadable psi-unreadable' 'if false; then _note_unreadable psi-unreadable'
-t5m_mutant load-note-dropped 'if [ -z "$LOAD_V" ]; then _note_unreadable loadavg-unreadable' 'if false; then _note_unreadable loadavg-unreadable'
-t5m_mutant stderr-not-silenced 'awk '"'"'$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}'"'"' "$1" 2>/dev/null' 'awk '"'"'$1=="some"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub("avg10=","",$i); print $i; exit}}'"'"' "$1"'
-t5u_run "$SCHW" "$T/psi_quiet" "$T/psi_quiet" "$T/load_quiet" "$T/o5g2"
-assert_eq 0 "$(grep -c 'unreadable' "$T/o5g2")" "T5u golden-false again after the mutants: readable inputs print nothing"
+: > "$T/h.count"; t5h_bad "$SCHW" > "$T/h.bad"
+assert_eq 32 "$(wc -l < "$T/h.count")" "T5h control: all 32 grid cells ran"
+assert_eq "" "$(head -n 4 "$T/h.bad")" "T5h the hard memory ceiling is never passed, whatever MAX_MEM_PSI ($(wc -l < "$T/h.bad") bad cells)"
+T5H_M="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$T5H_M"); cp "$WR"/*.sh "$T5H_M/"; cp -r "$WR/systemd" "$T5H_M/"
+mutate_or_fail "T5h mutant hard-ceiling-inclusive" "$T5H_M/jev-calibrate-schedule.sh" 'over "$mem" "$HARD_MEM"; then hard=1; fi' '! over "$HARD_MEM" "$mem"; then hard=1; fi'
+t5h_bad "$T5H_M/jev-calibrate-schedule.sh" > "$T/h.mbad"
+if [ -s "$T/h.mbad" ]; then ok "T5h mutant (mem = HARD treated as above it) is KILLED"; else fail "T5h mutant (mem = HARD treated as above it) SURVIVED"; fi
 
 # T8 (round 10, F5) the scheduler's reset warning. It is a WARNING emitter, so it needs all three: present when the reset fails (control:
 # the needle can see it), ABSENT when the reset worked (golden-false), and a mutant that always warns is killed.

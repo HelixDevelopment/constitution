@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-16 |
 | Status | DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim); implemented in review round 10 |
 | Roadmap-Item | UNFILED - owed (jev calibration adaptive, review round 5) |
-| Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_schedule.sh, matrix T5m) |
+| Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_unreadable_matrix.sh, generated cross product) |
 
 ## The decision
 
@@ -34,6 +34,10 @@ an operator-configured starvation override and it can NEVER override a memory re
 `JEV_CALIBRATE_HARD_MEM_PSI`, which it also never overrides); a refused forced window still logs. There is no environment switch that
 makes a missing memory PSI acceptable: a host without PSI does not calibrate on its own schedule (manual `jev-calibrate.sh --now` is not
 gated by the scheduler and still works; the calibrator has its own RAM and thread checks).
+
+Hard ceiling (2026-12-16): a memory PSI above `JEV_CALIBRATE_HARD_MEM_PSI` skips the run on its own, also when
+`JEV_CALIBRATE_MAX_MEM_PSI` is configured above it (before, such a value ran as if the host were quiet). Test: T5h in
+`tests/jev/test_jev_calibrate_schedule.sh`.
 
 ## Consequences stated, not hidden
 
