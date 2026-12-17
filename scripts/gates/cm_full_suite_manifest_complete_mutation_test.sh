@@ -101,14 +101,20 @@ for _f in "$GATE" "$ROOT/scripts/run_full_suite.sh" "$ROOT/scripts/full_suite/ru
 done
 
 T="$(mktemp -d)" || { echo "[mutation:manifest-complete] setup: mktemp failed" >&2; exit 2; }
+# a relative TMPDIR gives a relative path: make it absolute before anything changes directory
+T="$(unset CDPATH; cd -- "${T:?}" && pwd -P)" || { echo "[mutation:manifest-complete] setup: cannot resolve the scratch dir" >&2; exit 2; }
 # shellcheck disable=SC2329  # invoked by the EXIT trap below
 cleanup() { [ -n "${T:-}" ] && [ -d "${T:?}" ] && rm -rf -- "${T:?}"; }
 trap cleanup EXIT
 GT="$T/gate_tmp"; RT="$T/runner_tmp"; NOHOOKS="$T/nohooks"
 mkdir -p "$GT" "$RT" "$NOHOOKS" || { echo "[mutation:manifest-complete] setup: mkdir failed" >&2; exit 2; }
-# `git -C ""` and `cd ""` stay where they are. So an empty fixture path must never reach git (gitc,
-# ginit refuse it; every $(fixture) call is checked), and as a second layer the current directory is
-# moved into the scratch dir, never left in the caller's repository.
+# `git -C ""` and `cd ""` stay where they are, so an empty fixture path must never reach git. Layers,
+# each of which holds on its own (tests/test_fixture_failure_leaves_repo_untouched.sh):
+#   - gitc, ginit and runner refuse an empty directory;
+#   - every $(fixture) substitution is checked;
+#   - the current directory is moved into the scratch dir, and git may not look above the scratch dir
+#     (TMPDIR may lie inside a repository).
+export GIT_CEILING_DIRECTORIES="${T%/*}${GIT_CEILING_DIRECTORIES:+:$GIT_CEILING_DIRECTORIES}"
 [[ "$GATE" == /* ]] || GATE="$PWD/$GATE"
 cd "${T:?}" || { echo "[mutation:manifest-complete] setup: cd to the scratch dir failed" >&2; exit 2; }
 
@@ -117,9 +123,9 @@ ok() { pass=$((pass + 1)); [ "$QUIET" = 1 ] || echo "ok   $1"; }
 ko() { fail=$((fail + 1)); echo "FAIL $1"; }
 setup_bug() { echo "[mutation:manifest-complete] setup: $1" >&2; exit 2; }
 # gitc <dir> ...: git on a fixture repository, no global/system config, no hooks, literal pathspecs.
-gitc() { : "${1:?gitc: empty fixture directory, refusing to run git in the current directory}"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --literal-pathspecs -C "$1" -c user.email=a@b -c user.name=t -c core.hooksPath="$NOHOOKS" "${@:2}"; }
-ginit() { : "${1:?ginit: empty fixture directory}"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q --template= "$1"; }
-runner() { : "${1:?runner: empty fixture directory}"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TMPDIR="$RT" bash "$1/scripts/run_full_suite.sh" --root "$1" "${@:2}"; }
+gitc() { [ -n "${1:-}" ] || setup_bug "gitc: empty fixture directory, refusing to run git in the current directory"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --literal-pathspecs -C "$1" -c user.email=a@b -c user.name=t -c core.hooksPath="$NOHOOKS" "${@:2}"; }
+ginit() { [ -n "${1:-}" ] || setup_bug "ginit: empty fixture directory"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q --template= "$1"; }
+runner() { [ -n "${1:-}" ] || setup_bug "runner: empty fixture directory"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TMPDIR="$RT" bash "$1/scripts/run_full_suite.sh" --root "$1" "${@:2}"; }
 commit() { gitc "$1" add -A && gitc "$1" commit -q -m "$2"; }
 
 # mkfix <dir>: a git repo with the real runner, two test files, a guide with a census block, and a
@@ -244,14 +250,14 @@ else ko "read-only: the gate changed the inspected fixture"; fi
 # `git diff` refreshes, i.e. REWRITES, the index of such a repository even with
 # --no-optional-locks (measured, git 2.53.0); the gate must not.
 F="$(clone ro2)" || exit 2; touch -d '@2000000000' "$F/tests/a/test_one.sh"
-if gitc "${F:?}" diff-files --quiet; then setup_bug "ro2: the touched file must be stat-dirty"; fi
+if gitc "$F" diff-files --quiet; then setup_bug "ro2: the touched file must be stat-dirty"; fi
 ix0="$(cd "$F/.git" && sha256sum index && stat -c '%Y %i' index)"
 gate "$F" "$T/ro2.log"; expect "RO2: a stat-dirty tracked file with unchanged content PASSes without a NOTE" 0 "$T/ro2.log" "PASS" "!NOTE"
 if [ "$(cd "$F/.git" && sha256sum index && stat -c '%Y %i' index)" = "$ix0" ]; then ok "RO2: the gate did not refresh (rewrite) the inspected repository's index"
 else ko "RO2: the gate rewrote the inspected repository's index (an index refresh by git diff)"; fi
 # RO3: an index git cannot read; HEAD is still judged and the NOTE says the state is unknown.
 F="$(clone ro3)" || exit 2; printf 'not an index\n' >"$F/.git/index"
-if gitc "${F:?}" ls-files -s >/dev/null 2>&1; then setup_bug "ro3: the index must be unreadable"; fi
+if gitc "$F" ls-files -s >/dev/null 2>&1; then setup_bug "ro3: the index must be unreadable"; fi
 gate "$F" "$T/ro3.log"; expect "RO3: an unreadable index still judges HEAD; the NOTE says unknown" 0 "$T/ro3.log" \
     "PASS" "staged: unknown, unstaged: unknown, untracked: unknown"
 
@@ -271,7 +277,7 @@ gate "$F" "$T/w3.log"; expect "W3: an untracked dangling test symlink is not jud
 F="$(clone w4)" || exit 2; python3 -I -c 'import os,sys; os.remove(sys.argv[1])' "$F/tests/a/test_two.sh"; wt_changed "$F"
 gate "$F" "$T/w4.log"; expect "W4: a test deleted only on disk is not judged (P06)" 0 "$T/w4.log" "PASS" "staged: no, unstaged: yes, untracked: no"
 
-F="$(clone w5)" || exit 2; gitc "${F:?}" mv tests/a/test_two.sh tests/a/test_deux.sh; wt_changed "${F:?}"
+F="$(clone w5)" || exit 2; gitc "$F" mv tests/a/test_two.sh tests/a/test_deux.sh; wt_changed "$F"
 gate "$F" "$T/w5.log"; expect "W5: a staged, uncommitted rename is not judged (P14)" 0 "$T/w5.log" "PASS" "staged: yes, unstaged: no, untracked: no"
 
 F="$(clone w6)" || exit 2; sed -i 's/ total=2$/ total=9/' "$F/docs/guides/full_suite_runner_guide.md"; wt_changed "$F"
@@ -285,7 +291,7 @@ gate "$F" "$T/m1.log"; expect "M1: a committed census file without a row FAILs" 
 F="$(clone m2)" || exit 2; edit_manifest "$F" replace "$ROW_TWO" ""; commit "$F" m2; committed_changed "$F"
 gate "$F" "$T/m2.log"; expect "M2: a deleted row FAILs" 1 "$T/m2.log" "census file without manifest row: tests/a/test_two.sh"
 
-F="$(clone m3)" || exit 2; gitc "${F:?}" rm -q tests/a/test_two.sh; commit "${F:?}" m3; committed_changed "${F:?}"
+F="$(clone m3)" || exit 2; gitc "$F" rm -q tests/a/test_two.sh; commit "$F" m3; committed_changed "$F"
 gate "$F" "$T/m3.log"; expect "M3: a stale row FAILs" 1 "$T/m3.log" "stale manifest row (no such test file / module): tests/a/test_two.sh"
 
 F="$(clone m4)" || exit 2; sed -i 's/ total=2$/ total=7/' "$F/docs/guides/full_suite_runner_guide.md"; commit "$F" m4; committed_changed "$F"
@@ -302,7 +308,7 @@ commit "$F" m6; committed_changed "$F"
 gate "$F" "$T/m6.log"; expect "M6: an excluded row without an accepted lock FAILs (temp path stripped)" 1 "$T/m6.log" \
     "FAIL — excluded set (1 row(s)) is not accepted: config/full_suite_excluded.lock is absent"
 
-F="$(clone m7)" || exit 2; gitc "${F:?}" rm -q --cached tests/a/test_two.sh; gitc "${F:?}" commit -q -m untrack; committed_changed "${F:?}"
+F="$(clone m7)" || exit 2; gitc "$F" rm -q --cached tests/a/test_two.sh; gitc "$F" commit -q -m untrack; committed_changed "$F"
 [ -f "$F/tests/a/test_two.sh" ] || setup_bug "m7: the file must stay on disk"
 gate "$F" "$T/m7.log"; expect "M7: a committed stale row hidden by the file left on disk FAILs (P07a)" 1 "$T/m7.log" \
     "stale manifest row (no such test file / module): tests/a/test_two.sh" "untracked: yes"
@@ -320,7 +326,7 @@ F="$(clone d2)" || exit 2; edit_manifest "$F" replace "$ROW_TWO" $'tests/a/test_
 commit "$F" d2; committed_changed "$F"
 gate "$F" "$T/d2.log"; expect "D2: a committed row with six columns FAILs with the runner's reason (F1)" 1 "$T/d2.log" "want 7 TAB columns, got 6"
 
-F="$(clone d3)" || exit 2; gitc "${F:?}" rm -q config/full_suite_manifest.tsv; commit "${F:?}" d3; committed_changed "${F:?}"
+F="$(clone d3)" || exit 2; gitc "$F" rm -q config/full_suite_manifest.tsv; commit "$F" d3; committed_changed "$F"
 gate "$F" "$T/d3.log"; expect "D3: HEAD with the runner but no manifest FAILs" 1 "$T/d3.log" "carries scripts/run_full_suite.sh but no config/full_suite_manifest.tsv"
 
 F="$(clone d4)" || exit 2; edit_manifest "$F" replace "# config/" $'# config\v/'; commit "$F" d4; committed_changed "$F"
@@ -355,11 +361,11 @@ gate "$F" "$T/rm4a.log"; expect "RM4a: the last acceptor was removed from the ro
 F="$(rm_fixture rm4b alice)" || exit 2
 printf '# id<TAB>who\nmallory\tforged\n' >"$F/config/full_suite_operators.roster"; commit "$F" "roster without the acceptor" || setup_bug "commit rm4b roster"; committed_changed "$F"
 gate "$F" "$T/rm4b.log"; expect "RM4b: a roster that never named the acceptor -> FAIL" 1 "$T/rm4b.log" "who is not on the operator roster" "FAIL"
-F="$(rm_fixture rm4c alice)" || exit 2; gitc "${F:?}" rm -q config/full_suite_operators.roster; commit "${F:?}" "roster deleted" || setup_bug "commit rm4c"; committed_changed "${F:?}"
+F="$(rm_fixture rm4c alice)" || exit 2; gitc "$F" rm -q config/full_suite_operators.roster; commit "$F" "roster deleted" || setup_bug "commit rm4c"; committed_changed "$F"
 gate "$F" "$T/rm4c.log"; expect "RM4c: no roster at all while the excluded set is accepted -> FAIL" 1 "$T/rm4c.log" "excluded set last accepted by" "FAIL"
 
 # ---- BLIND -------------------------------------------------------------------------------------
-F="$(clone b1)" || exit 2; gitc "${F:?}" rm -q scripts/run_full_suite.sh; commit "${F:?}" b1; committed_changed "${F:?}"
+F="$(clone b1)" || exit 2; gitc "$F" rm -q scripts/run_full_suite.sh; commit "$F" b1; committed_changed "$F"
 gate "$F" "$T/b1.log"; expect "B1: HEAD with a manifest but no runner is BLIND" 2 "$T/b1.log" "no runner file"
 
 F="$(clone b2)" || exit 2; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_hidden.sh"; mkstub "$F" always_ok
@@ -432,15 +438,15 @@ F="$(clone l1)" || exit 2; gitc "$F" rm -q --cached config/full_suite_manifest.t
 rm -f -- "${F:?}/config/full_suite_manifest.tsv"; ln -s no_such_manifest.tsv "$F/config/full_suite_manifest.tsv"; commit "$F" l1 || setup_bug "commit l1"; committed_changed "$F"
 genv "$F" "$T/l1.log"; expect "L1: a committed dangling-symlink manifest is a FAIL (manifest missing)" 1 "$T/l1.log" "manifest missing"
 F="$(clone l2base)" || exit 2; W2="$T/l2wt"
-gitc "${F:?}" worktree add -q --detach "$W2" HEAD >"$T/l2.setup.log" 2>&1 || setup_bug "worktree add: $(tail -n 2 "$T/l2.setup.log")"
+gitc "$F" worktree add -q --detach "$W2" HEAD >"$T/l2.setup.log" 2>&1 || setup_bug "worktree add: $(tail -n 2 "$T/l2.setup.log")"
 [ -f "$W2/.git" ] || setup_bug "l2: the linked worktree has no gitfile"
 genv "$W2" "$T/l2.log"; expect "L2: a linked worktree (gitfile root) passes" 0 "$T/l2.log" "PASS"
 F="$(clone l3)" || exit 2; FM="$T/l3_fsmonitor_ran"; HK="$T/l3_fsmonitor.sh"
 printf '#!/usr/bin/env bash\n: >"%s"\nexit 1\n' "$FM" >"$HK"; chmod +x "$HK"
-gitc "${F:?}" config core.fsmonitor "$HK" || setup_bug "config l3"
+gitc "$F" config core.fsmonitor "$HK" || setup_bug "config l3"
 genv "$F" "$T/l3.log"; expect "L3: the inspected repository's fsmonitor setting is not run" 0 "$T/l3.log" "PASS"
 if [ -e "$FM" ]; then ko "L3: the fsmonitor hook of the inspected repository ran (marker $FM exists)"; else ok "L3: the fsmonitor hook did not run"; fi
-gitc "${F:?}" -c core.fsmonitor="$HK" status --porcelain >/dev/null 2>&1
+gitc "$F" -c core.fsmonitor="$HK" status --porcelain >/dev/null 2>&1
 if [ -e "$FM" ]; then ok "L3 needle: the same hook does run under a plain git status"; else setup_bug "l3: the fsmonitor needle hook never runs, so L3 proves nothing"; fi
 
 F="$(clone f1)" || exit 2; FT="$T/f1_fst"; mkdir -p "$FT"
