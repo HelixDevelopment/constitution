@@ -1280,7 +1280,7 @@ tests/opencode_live/fixtures/fence.py	py	fixture	-	-	-	fixture path (not a test 
 tests/opencode_live/fixtures/mcp_probe.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/opencode_live/fixtures/serve_stub.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/opencode_live/test_opencode_live_matrix.sh	sh	entry	heavy	bash	-	override: exceeds the default per-unit limit: no verdict after 1200 s on 2026-12-17 (load 40-55)
-tests/opencode_live/test_opencode_matrix_units.py	py	member	default	-	tests/opencode_live/test_opencode_live_matrix.sh	auto: invoked by tests/opencode_live/test_opencode_live_matrix.sh
+tests/opencode_live/test_opencode_matrix_units.py	py	member	heavy	-	tests/opencode_live/test_opencode_live_matrix.sh	auto: invoked by tests/opencode_live/test_opencode_live_matrix.sh
 tests/opencode_live/unit_mutants.py	py	entry	heavy	python3	-	mutation run; no verdict after 900 s on 2026-12-17
 tests/perf/test_perf_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 performance type — runs the real tests/toon/test_perf.py twice through the documented TOON_MODULE_DIR seam: GREEN on the real encoder, then non-zero with `FAIL perf: absolute:large-under-budget` when an accidental quadratic re-encode loop is injected into an encoder copy (200 ms budget met by both the control and the registered suite)
 tests/pi-constitution/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pi-constitution/test_cli.sh
@@ -1427,6 +1427,9 @@ tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto
+tests/test_git_env_scrub_migrate.sh	sh	entry	default	bash	-	auto
+tests/test_git_env_wrappers.sh	sh	entry	default	bash	-	auto
+tests/test_issue_sync_hook_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder_mutations.sh	sh	entry	default	bash	-	override: fast (measured 5.6 s, one shared clone, no sweep); paired mutations of the redpin census guard
 tests/test_post_update_hub_gates.sh	sh	entry	default	bash	-	auto
