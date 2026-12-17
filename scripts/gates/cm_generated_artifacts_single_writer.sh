@@ -158,7 +158,7 @@ needle() {
     local tmp rc1 rc2 rc3 rc4 out1 out2 out3 out4
     tmp="$(mktemp -d)" || die 2 "BLIND (exit 2) — cannot create a needle sandbox"
     # shellcheck disable=SC2064
-    trap "rm -rf -- $(printf '%q' "$tmp")" EXIT
+    trap "rm -rf -- $(printf '%q' "${tmp:?}")" EXIT
 
     export GIT_AUTHOR_NAME=needle GIT_AUTHOR_EMAIL=needle@invalid
     export GIT_COMMITTER_NAME=needle GIT_COMMITTER_EMAIL=needle@invalid
@@ -225,7 +225,7 @@ Regenerate: data.tsv — reviewer re-accepted the excluded set by name" || true
         exit 2
     fi
     [ "$QUIET" -eq 1 ] || printf '%s: NEEDLE NC1=detected NC2=detected NC3=clean NC4=clean+marked\n' "$GATE" >&2
-    rm -rf -- "$tmp"
+    rm -rf -- "${tmp:?}"
     trap - EXIT
 }
 

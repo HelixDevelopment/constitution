@@ -48,12 +48,12 @@ expect_rc "latest.md missing refuses" 3 bash "$ROTATE" xx --dir "$D5"
 
 # 5. real git repository -------------------------------------------------------
 G="$(mk_sandbox)"; git -C "$G" init -q; GD="$(mk_setup_dir "$G")"
-git -C "$G" add -A && git -C "$G" commit -q -m init
+git -C "${G:?}" add -A && git -C "${G:?}" commit -q -m init
 src="$S/gitnew.md"; prompt_doc gitnew >"$src"
 expect_rc "rotate inside git repo" 0 bash "$ROTATE" git_rot --source "$src" --dir "$GD"
-st="$(git -C "$G" status --porcelain)"
+st="$(git -C "${G:?}" status --porcelain)"
 grep -q '^ M docs/prompts/setup/latest.md$' <<<"$st" && ok "git sees latest.md modified" || no "git status latest: $st"
 grep -q '^?? docs/prompts/setup/03_git_rot.md$' <<<"$st" && ok "git sees new 03_git_rot.md" || no "git status archive: $st"
-[ "$(git -C "$G" show HEAD:docs/prompts/setup/latest.md)" = "$(cat "$GD/03_git_rot.md")" ] && ok "archive equals committed latest.md" || no "archive != committed latest"
+[ "$(git -C "${G:?}" show HEAD:docs/prompts/setup/latest.md)" = "$(cat "$GD/03_git_rot.md")" ] && ok "archive equals committed latest.md" || no "archive != committed latest"
 [ "$(printf '%s\n' "$st" | wc -l)" -eq 2 ] && ok "exactly two paths changed in git" || no "unexpected git changes: $st"
 summary integration

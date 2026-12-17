@@ -120,8 +120,8 @@ run_case() {
 
 # ── baseline and RED on the reviewed tip ─────────────────────────────────────
 run_case T0-BASELINE 0 "" --
-if git -C "$REPO" cat-file -e 45550003:Constitution.md 2>/dev/null; then
-    git -C "$REPO" show 45550003:Constitution.md > "$TMPD/canon_45550003.md"
+if git -C "${REPO:?}" cat-file -e 45550003:Constitution.md 2>/dev/null; then
+    git -C "${REPO:?}" show 45550003:Constitution.md > "$TMPD/canon_45550003.md"
     python3 "$CHK" --canon "$TMPD/canon_45550003.md" --table "$TAB" > "$TMPD/red_tip.txt" 2>&1; rc=$?
     if [ "$rc" = 1 ] && grep -q '^❌ NO-SILENT: ' "$TMPD/red_tip.txt" && grep -q '^❌ CARRIED-OUT: ' "$TMPD/red_tip.txt"; then
         echo "✅ T1-RED-ON-45550003: rc 1, $(grep '^❌ [A-Z-]*: ' "$TMPD/red_tip.txt" | grep -vc '^❌ UPSTREAM-FORK-TRANSITIONS: ') failure(s) incl. NO-SILENT and CARRIED-OUT"; pass=$((pass+1))

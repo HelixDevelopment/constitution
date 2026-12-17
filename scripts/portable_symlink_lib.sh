@@ -141,7 +141,7 @@ hc_ln_relative() {
     0) ;;
     3)
       printf '[portable-symlink] WARN: %s and %s share no common root — storing an ABSOLUTE target (not relocation-proof)\n' \
-        "$(cd "$_hc_link_dir" >/dev/null 2>&1 && pwd)" "$_hc_want" >&2
+        "$(cd "${_hc_link_dir:?}" >/dev/null 2>&1 && pwd)" "$_hc_want" >&2
       ;;
     *)
       printf '[portable-symlink] WARN: target parent does not exist: %s\n' "$_hc_target" >&2

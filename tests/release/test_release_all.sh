@@ -189,13 +189,13 @@ fi
 
 # ---- new flags: --platforms filter and --publish-only -----------------------
 F2="$(mktemp -d "$W/rel-platforms.XXXXXX")"   # under $W so the EXIT trap removes it (it leaked before 2026-12-09)
-mkfix "$F2" helixconstitution-v1.2.3
+mkfix "${F2:?}" helixconstitution-v1.2.3
 
-out="$(cd "$F2" && bash scripts/release/release_all.sh --platforms bogus 2>&1)"; rc=$?
+out="$(cd "${F2:?}" && bash scripts/release/release_all.sh --platforms bogus 2>&1)"; rc=$?
 check "--platforms rejects an unknown platform (exit 2)" "$rc" "2"
 case "$out" in *"unknown platform 'bogus'"*) ok "--platforms names the offending value" ;; *) bad "--platforms did not name 'bogus'" ;; esac
 
-out="$(cd "$F2" && bash scripts/release/release_all.sh --platforms github 2>&1)"
+out="$(cd "${F2:?}" && bash scripts/release/release_all.sh --platforms github 2>&1)"
 case "$out" in
     *"platform filter: github"*) ok "--platforms reports the active filter" ;;
     *) bad "--platforms did not report the filter" ;;
@@ -207,7 +207,7 @@ case "$out" in
     *) ok "--platforms github suppresses the non-selected platform calls" ;;
 esac
 
-out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only 2>&1)"
+out="$(cd "${F2:?}" && bash scripts/release/release_all.sh --publish-only 2>&1)"
 case "$out" in
     *"publish-only: re-publishing existing tag helixconstitution-v1.2.3"*)
         ok "--publish-only defaults to the EXISTING tag, not the next one" ;;
@@ -222,7 +222,7 @@ case "$out" in
     *) bad "--publish-only handover skip is not stated" ;;
 esac
 
-out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only --tag helixconstitution-v9.9.9 2>&1)"; rc=$?
+out="$(cd "${F2:?}" && bash scripts/release/release_all.sh --publish-only --tag helixconstitution-v9.9.9 2>&1)"; rc=$?
 check "--publish-only refuses a tag that does not exist" "$rc" "2"
 case "$out" in *"EXISTING tag"*) ok "--publish-only says why it refused" ;; *) bad "--publish-only refusal is unexplained" ;; esac
 
@@ -231,7 +231,7 @@ FM2="$(mktemp -d "$W/rel-mut-filter.XXXXXX")"   # under $W so the EXIT trap remo
 cp -a "$F2/." "$FM2/" 2>/dev/null || true
 if perl -0pi -e 's/want_platform\(\) \{[^}]*\}/want_platform() { return 0; }/' "$FM2/scripts/release/release_all.sh" \
    && grep -q 'want_platform() { return 0; }' "$FM2/scripts/release/release_all.sh"; then
-    got="$(cd "$FM2" && env $FT bash scripts/release/release_all.sh --platforms github 2>&1 | grep -cE 'codeberg\.org/api|gitlab\.com/api')"
+    got="$(cd "${FM2:?}" && env $FT bash scripts/release/release_all.sh --platforms github 2>&1 | grep -cE 'codeberg\.org/api|gitlab\.com/api')"
     if [ "${got:-0}" -gt 0 ]; then
         ok "mutant killed: with the guard neutered, --platforms github leaks the other platforms"
     else
@@ -247,7 +247,7 @@ fi
 # auth scheme are the parts that were WRONG for a long time (a Bearer header is rejected with 403 by
 # api.gitflic.ru; the Gitea shape 302s). A behavioural test cannot reach the network, so it pins the
 # shape instead and the live run in docs/scripts/release_all.md carries the behavioural proof.
-out="$(cd "$F2" && env $FT bash scripts/release/release_all.sh --publish-only --platforms gitflic 2>&1)"
+out="$(cd "${F2:?}" && env $FT bash scripts/release/release_all.sh --publish-only --platforms gitflic 2>&1)"
 case "$out" in
     *"api.gitflic.ru/project/helixdevelopment/helixconstitution/release"*)
         ok "gitflic plan targets api.gitflic.ru (the real API host), not gitflic.ru" ;;
@@ -275,7 +275,7 @@ fi
 
 
 # ---- GitVerse: GitHub-compatible contract, gateway refusal recorded honestly ---
-out="$(cd "$F2" && env $FT bash scripts/release/release_all.sh --publish-only --platforms gitverse 2>&1)"
+out="$(cd "${F2:?}" && env $FT bash scripts/release/release_all.sh --publish-only --platforms gitverse 2>&1)"
 case "$out" in
     *"api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases"*)
         ok "gitverse plan targets api.gitverse.ru/repos/.../releases (its documented contract)" ;;

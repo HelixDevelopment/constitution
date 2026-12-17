@@ -164,7 +164,7 @@ awk -v b="$BEG" -v e="$END" 'NR>b && NR<e && /^\|/ {n++} END {exit (n>=3 ? 0 : 1
 pass "C2 the section carries a table"
 
 # ── C3: every required label has a row ─────────────────────────────────────
-required_labels "$ROOT" > "$WORK/required.txt"
+required_labels "${ROOT:?}" > "$WORK/required.txt"
 REQ_N="$(grep -c . "$WORK/required.txt")"
 MISSING="$(audit "$ROOT/$README" "$WORK/required.txt")"
 if [ -z "$MISSING" ]; then

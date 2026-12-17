@@ -104,7 +104,7 @@ FILES=(Constitution.md CLAUDE.md AGENTS.md QWEN.md GEMINI.md README.md CHANGELOG
 mkdir -p "$BASE/consumer/constitution" "$BASE/consumer/config"
 for f in "${FILES[@]}"; do
     [ -f "$ROOT/$f" ] || { say "SETUP FAILURE: input missing: $f"; exit 2; }
-    (cd "$ROOT" && cp --parents "$f" "$BASE/consumer/constitution/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
+    (cd "${ROOT:?}" && cp --parents "$f" "$BASE/consumer/constitution/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
 done
 mkdir -p "$BASE/consumer/constitution/docs/research"
 printf '%s\n' 'A research note outside the rule corpus.' >"$BASE/consumer/constitution/docs/research/note.md"
@@ -559,9 +559,9 @@ killed R7_defaults_always 1 "$(outcome --changed-since HEAD --consumer-config "$
 G="$(mutant R8_pass_line_drops_leftout 'appear in none of the $SCOPE$LEFT_OUT; files outside' 'appear in none of the $SCOPE; files outside')"
 gitfresh; self_consumer; fgit add -A; fgit commit -q -m conf; op append "$C/config/delivery.conf" "# edited"
 textkill R8_pass_line_drops_leftout 'PASS — .*excluded from --changed-since: 1 consumer configuration' --changed-since HEAD --quiet
-G="$(mutant R9_untracked_dropped '&& git -C "$ROOT" -c core.quotePath=false ls-files -z --others --exclude-standard; }' '; }')"
+G="$(mutant R9_untracked_dropped '&& git -C "${ROOT:?}" -c core.quotePath=false ls-files -z --others --exclude-standard; }' '; }')"
 gitfresh; printf '%s\n' "$F1" >"$C/docs/research/u.md"; killed R9_untracked_dropped 1 "$(outcome --changed-since HEAD)"
-G="$(mutant R10_committed_only 'git -C "$ROOT" -c core.quotePath=false diff -z --relative --name-only "$SINCE" --' 'git -C "$ROOT" -c core.quotePath=false diff -z --relative --name-only "$SINCE" HEAD --')"
+G="$(mutant R10_committed_only 'git -C "${ROOT:?}" -c core.quotePath=false diff -z --relative --name-only "$SINCE" --' 'git -C "${ROOT:?}" -c core.quotePath=false diff -z --relative --name-only "$SINCE" HEAD --')"
 gitfresh; op append "$C/docs/research/note.md" "This note names $F1."; killed R10_committed_only 1 "$(outcome --changed-since HEAD)"
 G="$(mutant R11_sql_count_noop 'NSQL=$((NSQL + 1)); SQL_LIST="$SQL_LIST $2"' 'SQL_LIST="$SQL_LIST $2"')"
 gitfresh; mkdb "$C/docs/workable_items.db" "clean"
@@ -596,11 +596,11 @@ gitfresh; mkdir -p "$C/docs/research/config"; printf '%s\n' 'mode=pr' "pr_review
 killed inside_root_config_check_off 2 "$(outcome --changed-since HEAD --consumer-config "$C/docs/research/config/x.conf")"
 G="$(mutant index_scan_dropped 'add_content "$TMP/idx/$NIDX" "index:$rel"' ': "$TMP/idx/$NIDX" "index:$rel"')"
 gitfresh; printf '%s\n' "$F1" >"$C/docs/research/s.md"; fgit add docs/research/s.md; printf '%s\n' clean >"$C/docs/research/s.md"; killed index_scan_dropped 1 "$(outcome --changed-since HEAD)"
-G="$(mutant cached_listing_dropped '      && git -C "$ROOT" -c core.quotePath=false diff -z --cached --relative --name-only "$SINCE" -- \' '      && : \')"
+G="$(mutant cached_listing_dropped '      && git -C "${ROOT:?}" -c core.quotePath=false diff -z --cached --relative --name-only "$SINCE" -- \' '      && : \')"
 gitfresh; printf '%s\n' "$F1" >"$C/docs/research/g.md"; fgit add docs/research/g.md; rm -f "$C/docs/research/g.md"; killed cached_listing_dropped 1 "$(outcome --changed-since HEAD)"
 G="$(mutant names_scan_dropped 'add_scan "(names of the paths changed since $SINCE)" "$NAMES"' ': "$NAMES"')"
 gitfresh; printf '%s\n' clean >"$C/docs/research/$F2.md"; killed names_scan_dropped 1 "$(outcome --changed-since HEAD)"
-G="$(mutant worktree_listing_not_nul 'git -C "$ROOT" -c core.quotePath=false diff -z --relative --name-only "$SINCE" --' 'git -C "$ROOT" -c core.quotePath=false diff --relative --name-only "$SINCE" --')"
+G="$(mutant worktree_listing_not_nul 'git -C "${ROOT:?}" -c core.quotePath=false diff -z --relative --name-only "$SINCE" --' 'git -C "${ROOT:?}" -c core.quotePath=false diff --relative --name-only "$SINCE" --')"
 gitfresh; printf '%s\n' clean >"$C/docs/research/ü2.md"; fgit add -A; fgit commit -q -m u2; printf '%s\n' "$F1" >>"$C/docs/research/ü2.md"; killed worktree_listing_not_nul 1 "$(outcome --changed-since HEAD)"
 G="$(mutant unreadable_path_skipped '|| blind "--changed-since: the changed path $rel cannot be read"' '|| continue')"
 gitfresh; printf '%s\n' "$F1" >"$C/docs/research/locked.md"; chmod 000 "$C/docs/research/locked.md"

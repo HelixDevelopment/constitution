@@ -1887,7 +1887,7 @@ not_migrated_after_write() {
     # driver fires on reads). Never run it then; report the residue as
     # honestly undetermined instead of reading it unsafely or claiming NONE.
     if fc_neutralize_repo_filters; then
-        RESIDUE=$(git -C "$WORKDIR" status --porcelain=v1 2>/dev/null | awk '{print $2}' | tr '\n' ',' | sed 's/,$//')
+        RESIDUE=$(git -C "${WORKDIR:?}" status --porcelain=v1 2>/dev/null | awk '{print $2}' | tr '\n' ',' | sed 's/,$//')
     else
         RESIDUE="UNDETERMINED-filter-driver-safety-not-established"
     fi
@@ -1917,7 +1917,7 @@ current_data_change() {
         echo "UNDETERMINED-filter-driver-safety-not-established"
         return 0
     fi
-    git -C "$WORKDIR" status --porcelain=v1 2>/dev/null | awk '{print $2}' | tr '\n' ',' | sed 's/,$//'
+    git -C "${WORKDIR:?}" status --porcelain=v1 2>/dev/null | awk '{print $2}' | tr '\n' ',' | sed 's/,$//'
 }
 
 # T177 Round 6 (round-6 MINOR M1): reads a single top-level field back from
@@ -2150,7 +2150,7 @@ if ! fc_neutralize_repo_filters; then
     echo "migrate.sh: could not establish filter-driver safety for $WORKDIR -- refusing before any git read that could execute one" >&2
     exit 4
 fi
-DIRTY=$(git -C "$WORKDIR" status --porcelain=v1 2>&1)
+DIRTY=$(git -C "${WORKDIR:?}" status --porcelain=v1 2>&1)
 DIRTY_RC=$?
 if [ "$DIRTY_RC" -ne 0 ]; then
     echo "migrate.sh: could not determine working-tree cleanliness (rc=$DIRTY_RC)" >&2
@@ -2160,8 +2160,8 @@ if [ -n "$DIRTY" ]; then
     not_migrated "preflight" "dirty-local"
 fi
 
-BRANCH=$(git -C "$WORKDIR" rev-parse --abbrev-ref HEAD 2>/dev/null)
-LOCAL_HEAD=$(git -C "$WORKDIR" rev-parse HEAD 2>/dev/null)
+BRANCH=$(git -C "${WORKDIR:?}" rev-parse --abbrev-ref HEAD 2>/dev/null)
+LOCAL_HEAD=$(git -C "${WORKDIR:?}" rev-parse HEAD 2>/dev/null)
 # T177 Round 5 (round-4 MINOR, detached HEAD): `rev-parse --abbrev-ref HEAD`
 # prints the literal "HEAD" on a detached checkout -- refused here, before
 # any write, since there is no branch to fast-forward at all.
@@ -2181,7 +2181,7 @@ fi
 # string -- the BEHIND check below is then skipped for it (§11.4.101's
 # safe-reversible default applied to an unresolvable trust signal; a real
 # consumer checkout produced by a normal `git clone` always has `@{u}` set).
-UPSTREAM=$(git -C "$WORKDIR" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)
+UPSTREAM=$(git -C "${WORKDIR:?}" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)
 UPSTREAM_REMOTE_NAME=""
 if [ -n "$UPSTREAM" ]; then
     UPSTREAM_REMOTE_NAME=${UPSTREAM%%/*}
@@ -2248,14 +2248,14 @@ fc_bare_assert_no_alternates
 # alternates checks above, and plumbing-only reads for R20-B1's class) --
 # the residual risk is upload-pack RCE exposure and a possible fake
 # "published" signal from a malicious remote, narrower than R20-B1.
-REMOTE_NAMES=$(git -C "$WORKDIR" remote 2>/dev/null)
+REMOTE_NAMES=$(git -C "${WORKDIR:?}" remote 2>/dev/null)
 if [ -z "$REMOTE_NAMES" ]; then
     not_migrated "preflight" "divergent-branches" "no-remotes-configured"
 fi
 REMOTES_LIST="$MIGRATE_SCRATCH/remotes.txt"
 : > "$REMOTES_LIST"
 for r in $REMOTE_NAMES; do
-    RURL=$(git -C "$WORKDIR" remote get-url "$r" 2>/dev/null)
+    RURL=$(git -C "${WORKDIR:?}" remote get-url "$r" 2>/dev/null)
     [ -n "$RURL" ] && printf '%s %s\n' "$r" "$RURL" >> "$REMOTES_LIST"
 done
 
@@ -2370,14 +2370,14 @@ fi
 # directory and the SAME §9.2 hardlink protection applies correctly.
 # Only the TRUE worktree shape (--git-dir differs from --git-common-dir
 # once both are resolved to absolute paths) is refused.
-GIT_DIR_ABS=$(git -C "$WORKDIR" rev-parse --absolute-git-dir 2>/dev/null)
+GIT_DIR_ABS=$(git -C "${WORKDIR:?}" rev-parse --absolute-git-dir 2>/dev/null)
 if [ -z "$GIT_DIR_ABS" ]; then
     not_migrated "backup" "backup-failed"
 fi
-RAW_COMMON_DIR=$(git -C "$WORKDIR" rev-parse --git-common-dir 2>/dev/null)
+RAW_COMMON_DIR=$(git -C "${WORKDIR:?}" rev-parse --git-common-dir 2>/dev/null)
 COMMON_DIR_ABS=""
 if [ -n "$RAW_COMMON_DIR" ]; then
-    COMMON_DIR_ABS=$( (cd "$WORKDIR" && cd "$RAW_COMMON_DIR" 2>/dev/null && pwd) )
+    COMMON_DIR_ABS=$( (cd "${WORKDIR:?}" && cd "$RAW_COMMON_DIR" 2>/dev/null && pwd) )
 fi
 if [ -z "$COMMON_DIR_ABS" ] || [ "$GIT_DIR_ABS" != "$COMMON_DIR_ABS" ]; then
     not_migrated "backup" "backup-failed"
@@ -2474,7 +2474,7 @@ fi
 if [ -z "$NEW_SHA" ]; then
     not_migrated "gitlink-bump" "unreachable" "git-ls-remote-resolved-no-target-commit"
 fi
-OLD_SHA=$(git -C "$WORKDIR" ls-tree HEAD -- "$CONST_PATH" 2>/dev/null | awk '{print $3}')
+OLD_SHA=$(git -C "${WORKDIR:?}" ls-tree HEAD -- "$CONST_PATH" 2>/dev/null | awk '{print $3}')
 # T177 Round 1 I4 fix: a consumer already at the migration target has
 # NOTHING to bump/materialize/review/commit/push -- ALREADY_AT_TARGET
 # short-circuits steps 5-8 entirely and proceeds directly to step 9.
@@ -2531,7 +2531,7 @@ if [ "$ALREADY_AT_TARGET" -ne 1 ]; then
     if ! fc_neutralize_repo_filters; then
         not_migrated_after_write "wiring" "local-git-error" "filter-driver-discovery-failed"
     fi
-    if ! fc_submodule_update_init_filtered "$WORKDIR" "$WORKDIR/$CONST_PATH" "$CONST_PATH" >"$MIGRATE_SCRATCH/migrate_submodule_update.err" 2>&1; then
+    if ! fc_submodule_update_init_filtered "${WORKDIR:?}" "${WORKDIR:?}/$CONST_PATH" "$CONST_PATH" >"$MIGRATE_SCRATCH/migrate_submodule_update.err" 2>&1; then
         not_migrated_after_write "fetch" "unreachable"
     fi
     SUB_GITDIR=$(git -C "$WORKDIR/$CONST_PATH" rev-parse --absolute-git-dir 2>/dev/null)
@@ -2657,7 +2657,7 @@ if [ "$ALREADY_AT_TARGET" -ne 1 ]; then
     # wrong and MUST halt the migration, not be silently swallowed
     # (§11.4.201 conservative-safe default). Refused here, before any
     # further write, naming the unexpected commit.
-    WORKDIR_HEAD_AFTER_HOOK=$(git -C "$WORKDIR" rev-parse HEAD 2>/dev/null)
+    WORKDIR_HEAD_AFTER_HOOK=$(git -C "${WORKDIR:?}" rev-parse HEAD 2>/dev/null)
     if [ "$WORKDIR_HEAD_AFTER_HOOK" != "$LOCAL_HEAD" ]; then
         not_migrated_after_write "wiring" "out-of-scope-diff" "hook-or-gates-created-a-local-commit-in-\$WORKDIR-itself new-head=$WORKDIR_HEAD_AFTER_HOOK expected=$LOCAL_HEAD"
     fi
@@ -2679,7 +2679,7 @@ if [ "$ALREADY_AT_TARGET" -ne 1 ]; then
     if ! fc_neutralize_repo_filters; then
         not_migrated_after_write "wiring" "local-git-error" "filter-driver-discovery-failed"
     fi
-    POST_HOOK_STATUS=$(git -C "$WORKDIR" status --porcelain=v1 --untracked-files=all 2>&1)
+    POST_HOOK_STATUS=$(git -C "${WORKDIR:?}" status --porcelain=v1 --untracked-files=all 2>&1)
     POST_HOOK_STATUS_RC=$?
     if [ "$POST_HOOK_STATUS_RC" -ne 0 ]; then
         not_migrated_after_write "wiring" "out-of-scope-diff" "status-scan-failed"
@@ -2971,20 +2971,20 @@ while i + 1 < len(data):
     if ! fc_transfer_objects_into "$FC_BARE" "$NEW_COMMIT" "$WORKDIR" sync "$LOCAL_HEAD" 2>"$MIGRATE_SCRATCH/migrate_sync_fetch.err"; then
         echo "migrate.sh: WARNING -- published commit $NEW_COMMIT could not be transferred back into \$WORKDIR for sync; the push itself already succeeded on every configured remote" >&2
     fi
-    git -C "$WORKDIR" update-ref "refs/heads/$BRANCH" "$NEW_COMMIT" 2>/dev/null
+    git -C "${WORKDIR:?}" update-ref "refs/heads/$BRANCH" "$NEW_COMMIT" 2>/dev/null
     fc_checkout_submodule_filtered "$WORKDIR/$CONST_PATH" "$NEW_SHA" 2>/dev/null || true
-    git -C "$WORKDIR" update-index --add --cacheinfo "160000,$NEW_SHA,$CONST_PATH" 2>/dev/null
+    git -C "${WORKDIR:?}" update-index --add --cacheinfo "160000,$NEW_SHA,$CONST_PATH" 2>/dev/null
     if [ -s "$HARVEST_PATHS" ]; then
         while IFS= read -r _hp; do
             [ -z "$_hp" ] && continue
-            git -C "$WORKDIR" add -A -- "$_hp" 2>/dev/null
+            git -C "${WORKDIR:?}" add -A -- "$_hp" 2>/dev/null
         done <"$HARVEST_PATHS"
     fi
     SYNC_RESIDUE=$(current_data_change)
     if [ -n "$SYNC_RESIDUE" ]; then
         echo "migrate.sh: WARNING -- \$WORKDIR still shows local changes after syncing to the published commit $NEW_COMMIT ($SYNC_RESIDUE); the push itself already succeeded on every configured remote -- re-run 'git checkout $BRANCH' manually in \$WORKDIR" >&2
     fi
-    fc_submodule_update_init_filtered "$WORKDIR" "$WORKDIR/$CONST_PATH" "$CONST_PATH" >/dev/null 2>&1 || true
+    fc_submodule_update_init_filtered "${WORKDIR:?}" "${WORKDIR:?}/$CONST_PATH" "$CONST_PATH" >/dev/null 2>&1 || true
 else
     # Already at target: still ensure the submodule is genuinely checked
     # out before verify (CA-026) runs -- a consumer whose gitlink is
@@ -3015,7 +3015,7 @@ else
         fi
         not_migrated "review" "review-no-go" "already-at-target-verify-only-path-still-requires-a-bound-GO-review"
     fi
-    fc_submodule_update_init_filtered "$WORKDIR" "$WORKDIR/$CONST_PATH" "$CONST_PATH" >/dev/null 2>&1 || true
+    fc_submodule_update_init_filtered "${WORKDIR:?}" "${WORKDIR:?}/$CONST_PATH" "$CONST_PATH" >/dev/null 2>&1 || true
     NEW_COMMIT="$LOCAL_HEAD"
 fi
 

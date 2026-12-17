@@ -88,7 +88,7 @@ elif ! command -v go >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
   warn "⚠️  SKIP     runtime checks (go/jq absent — honest skip, §11.4.3)"
 else
   TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cm_label_sync_mcp.XXXXXX")"
-  trap 'rm -rf "$TMPD"' EXIT
+  trap 'rm -rf "${TMPD:?}"' EXIT
   if ( cd "$ls_dir" && GOPROXY=off GOFLAGS=-buildvcs=false nice -n 10 go test -race -p 2 -count=1 ./mcp/... ) >"$TMPD/gotest.log" 2>&1; then
     say "✅ PASS     go test -race ./mcp/... (race-clean)"
   else

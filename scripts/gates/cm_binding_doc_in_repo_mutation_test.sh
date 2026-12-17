@@ -26,21 +26,21 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_binding_doc_in_repo.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 REG="$D/registry.tsv"
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }
 
-git -C "$D" init -q
-git -C "$D" config user.email t@example.invalid
-git -C "$D" config user.name t
+git -C "${D:?}" init -q
+git -C "${D:?}" config user.email t@example.invalid
+git -C "${D:?}" config user.name t
 mkdir -p "$D/docs"
 printf '# Binding rules\n\nThis text binds the work.\n' > "$D/docs/binding.md"
 printf '# Another binding text\n' > "$D/docs/second.md"
 printf 'plain\n' > "$D/README.md"
-git -C "$D" add -A
-git -C "$D" commit -qm fixture
+git -C "${D:?}" add -A
+git -C "${D:?}" commit -qm fixture
 
 expect_rc() {                         # <label> <expected-rc> [<cite>]
     local label="$1" want="$2" cite="${3:-}" rc
@@ -73,7 +73,7 @@ expect_rc "T3 mutation (document present but untracked)" 1 "reason=UNTRACKED"
 # T4 mutation — EMPTY: a zero-length binding text binds nothing
 printf 'docs/empty.md\tzero length\n' > "$REG"
 : > "$D/docs/empty.md"
-git -C "$D" add -A; git -C "$D" commit -qm empty-doc
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm empty-doc
 expect_rc "T4 mutation (zero-length binding document)" 1 "reason=EMPTY"
 
 # T5 mutation — ESCAPES_ROOT: a '..' declaration reaching a sibling checkout
@@ -86,7 +86,7 @@ expect_rc "T6 mutation (absolute out-of-tree path)" 1 "reason=ABSOLUTE_PATH"
 
 # T7 mutation — RESOLVES_OUTSIDE_ROOT: a tracked symlink whose target leaves
 ln -sfn /etc/hostname "$D/docs/link.md"
-git -C "$D" add -A; git -C "$D" commit -qm symlink-out
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm symlink-out
 printf 'docs/link.md\tdeclared, but the bytes live outside\n' > "$REG"
 expect_rc "T7 mutation (tracked symlink resolving outside the root)" 1 "reason=RESOLVES_OUTSIDE_ROOT"
 

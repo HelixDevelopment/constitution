@@ -45,7 +45,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_zero_findings_audit_sweep.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 mkdir -p "$D/scripts/audit"
 
 fail_count=0

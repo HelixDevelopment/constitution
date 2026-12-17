@@ -58,8 +58,8 @@ for _a in "$@"; do case "$_a" in --keep) KEEP=1 ;; --fail-fast) FAILFAST=1 ;; es
 
 command -v jq >/dev/null 2>&1 || { echo "ENV: jq required" >&2; exit 2; }
 T="$(mktemp -d "${TMPDIR:-/tmp}/ls_hooks_test.XXXXXX")"
-[ -n "$KEEP" ] || trap 'rm -rf "$T"' EXIT
-cd "$T" || exit 2     # nothing a hook resolves relative to $PWD may land in the repository
+[ -n "$KEEP" ] || trap 'rm -rf "${T:?}"' EXIT
+cd "${T:?}" || exit 2     # nothing a hook resolves relative to $PWD may land in the repository
 
 export HOME="$T/home"; mkdir -p "$HOME"
 export LABEL_SYNC_DIR="$T/state"

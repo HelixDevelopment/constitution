@@ -30,7 +30,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_code_index_agent_accessible.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 fail_count=0
 OUT="$D/out.txt"
@@ -57,9 +57,9 @@ expect_rc() {                         # <label> <expected-rc> [<cite>]
 }
 
 # ---- scratch repository with a tracked, resolvable index server ------------
-git -C "$D" init -q
-git -C "$D" config user.email t@example.invalid
-git -C "$D" config user.name t
+git -C "${D:?}" init -q
+git -C "${D:?}" config user.email t@example.invalid
+git -C "${D:?}" config user.name t
 mkdir -p "$D/scripts/codegraph"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$D/scripts/codegraph/codegraph_mcp.sh"
 cat > "$D/.mcp.json" <<'JSON'
@@ -75,8 +75,8 @@ JSON
 cat > "$D/opencode.json" <<'JSON'
 { "mcp": { "codegraph": { "type": "local" } } }
 JSON
-git -C "$D" add -A
-git -C "$D" commit -qm fixture
+git -C "${D:?}" add -A
+git -C "${D:?}" commit -qm fixture
 
 # T1 golden-good
 expect_rc "T1 golden-GOOD (declared + tracked target, consistent name set)" 0 "VERDICT: PASS"
@@ -97,8 +97,8 @@ expect_rc "T3 mutation (untracked target — a fresh clone has no such file)" 1 
 
 # T4 mutation — EMPTY_TARGET: zero-length script
 : > "$D/scripts/codegraph/empty_mcp.sh"
-git -C "$D" add -A
-git -C "$D" commit -qm empty
+git -C "${D:?}" add -A
+git -C "${D:?}" commit -qm empty
 cat > "$D/.mcp.json" <<'JSON'
 { "mcpServers": { "codegraph": { "command": "bash", "args": ["scripts/codegraph/empty_mcp.sh"] } } }
 JSON
@@ -112,8 +112,8 @@ JSON
 cat > "$D/opencode.json" <<'JSON'
 { "mcp": { "codegraph": { "type": "local" }, "lumen": { "type": "local" } } }
 JSON
-git -C "$D" add -A
-git -C "$D" commit -qm undeclared
+git -C "${D:?}" add -A
+git -C "${D:?}" commit -qm undeclared
 expect_rc "T5 mutation (enabled-but-undeclared server name)" 1 "ENABLED_BUT_UNDECLARED"
 
 # T6 mutation — unparseable config is BLIND, never a pass
@@ -143,8 +143,8 @@ JSON
 cat > "$D/opencode.json" <<'JSON'
 { "mcp": { "codegraph": { "type": "local" } } }
 JSON
-git -C "$D" add -A
-git -C "$D" commit -qm restored
+git -C "${D:?}" add -A
+git -C "${D:?}" commit -qm restored
 expect_rc "T8 restore after mutations" 0 "VERDICT: PASS"
 
 echo

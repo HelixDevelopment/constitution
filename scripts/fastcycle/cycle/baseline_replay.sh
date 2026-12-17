@@ -1538,7 +1538,7 @@ _do_one_replay_body() {
     # check alone would not catch).
     local _rt_dir _rt_dir_real wt_path_real
     _rt_dir="$(dirname "$_rt_src")"
-    _rt_dir_real="$(cd "$_rt_dir" 2>/dev/null && pwd -P)"
+    _rt_dir_real="$(cd "${_rt_dir:?}" 2>/dev/null && pwd -P)"
     wt_path_real="$(cd "$wt_path" 2>/dev/null && pwd -P)"
     if [ -z "$_rt_dir_real" ] || [ -z "$wt_path_real" ] || \
        { [ "$_rt_dir_real" != "$wt_path_real" ] && \

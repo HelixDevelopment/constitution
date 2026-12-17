@@ -42,7 +42,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 # =============================================================================
 # Section A -- REAL tool, unmutated: a gate that backgrounds a detached

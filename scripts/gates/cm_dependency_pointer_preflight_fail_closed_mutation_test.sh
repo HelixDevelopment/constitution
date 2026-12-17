@@ -37,7 +37,7 @@ no() { asserts=$((asserts+1)); fails=$((fails+1)); printf 'NOT OK - %s\n' "$1"; 
 bash -n "$GATE" || { printf 'NOT OK - gate is not syntactically valid\n'; exit 1; }
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/deppointer.XXXXXX")"
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "${T:?}"' EXIT
 
 # Build a scratch project whose ONE submodule is a genuine, initialised git repo
 # at exactly the recorded gitlink. This is the golden-GOOD case.

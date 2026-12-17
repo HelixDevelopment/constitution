@@ -8,9 +8,9 @@
 # Cases: no config => allow; enabled:false => allow; enabled with pending DB change => refuse; ISSUE_SYNC_ACK=1 => allow; post-merge with mode dry-run => no background job.
 # Usage: test_issue_sync_hooks.sh   Exit 0 all PASS, 1 any FAIL. Side-effects: temp dir only. Classification: universal (§11.4.17).
 set -u
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; SCR="$(cd "$HERE/.." && pwd)"; W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT; fail=0
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; SCR="$(cd "$HERE/.." && pwd)"; W="$(mktemp -d)"; trap 'rm -rf "${W:?}"' EXIT; fail=0
 ok() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1 (expected $2 got $3)"; fail=1; fi; }
-cd "$W" && git init -q r && cd r && mkdir docs && python3 - <<'PY'
+cd "${W:?}" && git init -q r && cd r && mkdir docs && python3 - <<'PY'
 import sqlite3
 c = sqlite3.connect("docs/workable_items.db")
 c.execute("CREATE TABLE items (atm_id,type,status,title,severity,description,forensic_anchor,body_md,current_location)")

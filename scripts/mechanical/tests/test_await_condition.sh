@@ -10,7 +10,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TESTS_DIR/lib/assert.sh"
 AWAIT="$TESTS_DIR/../await_condition.sh"
 
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 
 it "a condition that already holds is SATISFIED, exit 0"
 assert_rc 0 "$AWAIT" --until 'true' --timeout 5 --interval 1 --label always --quiet

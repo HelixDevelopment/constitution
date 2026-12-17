@@ -205,7 +205,7 @@ field_present() {
 # per §11.4.28/§11.4.177 (it degrades to an honest SKIP, never a guess, when
 # unavailable -- e.g. these scripts consumed standalone, outside any
 # submodule checkout).
-REPO_ROOT=$(git -C "$HERE" rev-parse --show-superproject-working-tree 2>/dev/null)
+REPO_ROOT=$(git -C "${HERE:?}" rev-parse --show-superproject-working-tree 2>/dev/null)
 if [ -z "$REPO_ROOT" ]; then
     echo "SKIP: cannot resolve the consuming project's root from $HERE (not inside a git submodule checkout) -- docs/build/resources/builds.tsv is consumer-project-specific (§11.4.35); Section A honestly skipped, not counted as pass or fail"
 else

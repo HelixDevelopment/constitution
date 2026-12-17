@@ -105,7 +105,7 @@ trap "rm -rf '$TMP'" EXIT INT TERM
 
 # ── CHAIN-A0 — build the shipped verifier, generate the shipped corpus ───────
 BIN="$TMP/continuum-integrity"
-( cd "$MODULE" && go build -o "$BIN" ./cmd/continuum-integrity ) > "$TMP/build.log" 2>&1
+( cd "${MODULE:?}" && go build -o "$BIN" ./cmd/continuum-integrity ) > "$TMP/build.log" 2>&1
 BUILD_RC=$?
 
 # The corpus generator is the module's OWN package: this gate builds no second

@@ -271,7 +271,7 @@ for f in rule_table.json gs_good_bug_ui.json gs_bad_wrong_subset.json gs_negctrl
 done
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 # ---------------------------------------------------------------------------
 # Independent DERIVED oracle (section 11.4.245): a from-scratch Python
@@ -662,7 +662,7 @@ fi
 # another name (or standalone), a scratch layout root holding a "constitution" symlink to this canon is passed
 # instead: the tool still reads the real canon files through the documented layout.
 GS_REPO=$ROOT
-if [ ! -d "$ROOT/constitution" ] || [ "$(cd "$ROOT/constitution" && pwd -P)" != "$(cd "$FC_CANON_ROOT" && pwd -P)" ]; then
+if [ ! -d "$ROOT/constitution" ] || [ "$(cd "$ROOT/constitution" && pwd -P)" != "$(cd "${FC_CANON_ROOT:?}" && pwd -P)" ]; then
   GS_REPO="$TMP/gs_layout_root"; mkdir -p "$GS_REPO" && ln -s "$FC_CANON_ROOT" "$GS_REPO/constitution" \
     || { echo "NOT ok cannot build the scratch layout root $GS_REPO"; failx; }
 fi

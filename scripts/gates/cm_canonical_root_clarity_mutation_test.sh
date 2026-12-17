@@ -293,12 +293,12 @@ sa_checks() {
     # M13 golden-TRUE: a nested clone inside a CONSUMER git repo (not a
     # registered submodule) is a consumer, not standalone -> missing pointer FAILs.
     FX_M13="$(mk_sa "${SAP}sa_nested")"
-    ( unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; git -C "${FX_M13}" init -q ) || rc=1
+    ( unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; git -C "${FX_M13:?}" init -q ) || rc=1
     printf '# Consumer\n\n## Build Rules\n\nno pointer\n' > "${FX_M13}/CLAUDE.md"
     expect_exit_derived "M13 nested clone inside a consumer repo, pointer missing -> exit 1" 1 "${FX_M13}/constitution"
     # M14 golden-TRUE: same nested clone, consumer CLAUDE.md absent -> exit 1 (never SKIP).
     FX_M14="$(mk_sa "${SAP}sa_nested_nofile")"
-    ( unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; git -C "${FX_M14}" init -q ) || rc=1
+    ( unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; git -C "${FX_M14:?}" init -q ) || rc=1
     expect_exit_derived "M14 nested clone inside a consumer repo, consumer CLAUDE.md absent -> exit 1" 1 "${FX_M14}/constitution"
     # C2 fixtures: a REAL consumer shape must never be SKIPped (false negative).
     # N1: non-git consumer, the constitution is its own git clone at constitution/, consumer

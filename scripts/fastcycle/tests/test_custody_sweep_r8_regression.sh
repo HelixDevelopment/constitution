@@ -60,7 +60,7 @@ fail=0
 failx() { fail=1; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== R8 regression guard: control needle -- fixed tool + lib both exist ==="
 for p in "$IMPL" "$LIB"; do

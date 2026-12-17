@@ -93,7 +93,7 @@ else ko "C1: census of this tree exit $rc, universe '${universe:-none}' members 
 fi
 # C1b: an independent instrument for membership (git grep, not the census's own reader). Control needle: the
 # same query must find the census itself (a file known to mention git), else the instrument is blind.
-( cd "$ROOT" && git grep -l -I -i -P '(?<![A-Za-z])git' -- '*.sh' '*.py' '*.js' '*.bash' '*.zsh' '*.ksh' ) | sort >"$T/c1_indep.txt"
+( cd "${ROOT:?}" && git grep -l -I -i -P '(?<![A-Za-z])git' -- '*.sh' '*.py' '*.js' '*.bash' '*.zsh' '*.ksh' ) | sort >"$T/c1_indep.txt"
 cut -f3 "$T/c1.log" | sort -u >"$T/c1_members.txt"
 nind="$(wc -l <"$T/c1_indep.txt")"
 missing="$(comm -23 "$T/c1_indep.txt" "$T/c1_members.txt" | head -n 5 | tr '\n' ' ')"
@@ -278,27 +278,27 @@ census_case C2ag 0 "$(fx ag scripts/x.sh "$(printf '#!/usr/bin/env bash\necho di
 census_case C2r4a 1 "$(fx r4a tool.sh "$(printf '#!/usr/bin/env bash\ngit init -q')")" "UNSCRUBBED tool.sh"
 census_case C2r4a2 1 "$(fx r4a2 docs/qa/repro.sh "$(printf '#!/usr/bin/env bash\ngit -C "$d" commit -q -m x')")" "UNSCRUBBED docs/qa/repro.sh"
 D="$(fx r4b bin/run "$(printf 'git init -q x')")"
-chmod +x "$D/bin/run" && gitc "$D" update-index --chmod=+x bin/run || setup_bug "chmod r4b"
+chmod +x "${D:?}/bin/run" && gitc "${D:?}" update-index --chmod=+x bin/run || setup_bug "chmod r4b"
 census_case C2r4b 1 "$D" "UNSCRUBBED bin/run"
 D="$(fx r4b2 bin/notes "$(printf 'git init -q x')")"
 census_case C2r4b2 0 "$D" "PASS"   # boundary: an extensionless file without exec bit or shebang is data (it runs only as `sh file`, like any text file)
 census_case C2r4c 1 "$(fx r4c scripts/x.weird "$(printf 'whatever')")" "unclassified"
 D="$(fx r4c3 tools/run.txt "$(printf '#!/bin/sh\ngit init -q x')")"
-chmod +x "$D/tools/run.txt" && gitc "$D" update-index --chmod=+x tools/run.txt || setup_bug "chmod r4c3"
+chmod +x "${D:?}/tools/run.txt" && gitc "${D:?}" update-index --chmod=+x tools/run.txt || setup_bug "chmod r4c3"
 census_case C2r4c3 1 "$D" "UNSCRUBBED tools/run.txt"
 census_case C2r4c2 0 "$(fx r4c2 docs/notes.md "$(printf '#!/bin/sh\ngit init -q x')")" "PASS"
 # merge of origin/main (gitenv-r4): a .canon transcript is data unless executable; `unset -v <list>` (the only unset form
 # the release network-spawn gate admits) is an own scrub only when it names every variable of the list
 census_case C2mrg1 0 "$(fx mrg1 docs/qa/run1.canon "$(printf 'PASS git init\ngit commit -m x')")" "PASS"
 D="$(fx mrg1b tools/run.canon "$(printf '#!/bin/sh\ngit init -q x')")"
-chmod +x "$D/tools/run.canon" && gitc "$D" update-index --chmod=+x tools/run.canon || setup_bug "chmod mrg1b"
+chmod +x "${D:?}/tools/run.canon" && gitc "${D:?}" update-index --chmod=+x tools/run.canon || setup_bug "chmod mrg1b"
 census_case C2mrg1b 1 "$D" "UNSCRUBBED tools/run.canon"
 census_case C2mrg2 0 "$(fx mrg2 scripts/x.sh "$(printf '#!/usr/bin/env bash\nunset -v %s\ngit -C "$d" init -q' "$CANON")")" "PASS"
 census_case C2mrg3 1 "$(fx mrg3 scripts/x.sh "$(printf '#!/usr/bin/env bash\nunset -v %s\ngit -C "$d" init -q' "$short")")" "UNSCRUBBED scripts/x.sh"
 # R4-2: a reader of a sourced library that runs git (unwrapped) must itself be hermetic
 D="$(fx r4d scripts/lib2.sh "$(printf '#!/usr/bin/env bash\nlib_top() { git rev-parse --show-toplevel; }')")"
 printf '#!/usr/bin/env bash\n. "$(dirname "$0")/lib2.sh"\nlib_top\n' >"$D/scripts/reader.sh"
-gitc "$D" add -A || setup_bug "add r4d"
+gitc "${D:?}" add -A || setup_bug "add r4d"
 printf 'scripts/lib2.sh\tsourced-library\tread only\n' >"$D/config/git_env_class_exemptions.tsv"
 census_case C2r4d 1 "$D" "(R4-2)"
 printf '#!/usr/bin/env bash\n%s\n. "$(dirname "$0")/lib2.sh"\nlib_top\n' "$SCRUB_SH" >"$D/scripts/reader.sh"
@@ -339,7 +339,7 @@ census_case C2r4h2 1 "$D" "row subject-follows-caller, but a git write is detect
 # captured shape (one exit status; an `ls -l` listing). The reviewer's census mutants CM1 to CM3, then own rows.
 census_case C2rc1 1 "$(fx rc1 scripts/evil_env.rc "$(printf 'git -C "$1" commit -qm x')")" "unclassified"          # CM1
 D="$(fx rc2 scripts/evil_env.rc "$(printf 'git -C "$1" commit -qm x')")"
-chmod +x "$D/scripts/evil_env.rc" && gitc "$D" update-index --chmod=+x scripts/evil_env.rc || setup_bug "chmod rc2"
+chmod +x "${D:?}/scripts/evil_env.rc" && gitc "${D:?}" update-index --chmod=+x scripts/evil_env.rc || setup_bug "chmod rc2"
 census_case C2rc2 1 "$D" "UNSCRUBBED scripts/evil_env.rc"                                                             # CM2
 census_case C2rc3 1 "$(fx rc3 scripts/evil_list.ls "$(printf '#!/bin/sh\ngit init -q x')")" "UNSCRUBBED scripts/evil_list.ls" # CM3
 census_case C2rc4 1 "$(fx rc4 docs/qa/r/gate.rc "$(printf 'GIT_DIR=/tmp/x git commit -q -m m')")" "unclassified"
@@ -348,7 +348,7 @@ census_case C2rc6 1 "$(fx rc6 docs/qa/r/d.ls "$(printf 'GIT_DIR=/tmp/x git commi
 census_case C2rc7 1 "$(fx rc7 tests/r/gate.rc "$(printf '0')")" "unclassified"
 census_case C2rc8 1 "$(fx rc8 docs/qa/r/gate.rc "$(printf '256')")" "unclassified"
 D="$(fx rc9 docs/qa/r/gate.rc "$(printf 'git -C d commit -q -m x')")"
-chmod +x "$D/docs/qa/r/gate.rc" && gitc "$D" update-index --chmod=+x docs/qa/r/gate.rc || setup_bug "chmod rc9"
+chmod +x "${D:?}/docs/qa/r/gate.rc" && gitc "${D:?}" update-index --chmod=+x docs/qa/r/gate.rc || setup_bug "chmod rc9"
 census_case C2rc9 1 "$D" "UNSCRUBBED docs/qa/r/gate.rc"
 census_case C2rc10 1 "$(fx rc10 docs/qa/r/gate.rc "$(printf '0\ngit init -q x')")" "unclassified"
 census_case C2rc11 0 "$(fx rc11 docs/qa/r/gate.rc "$(printf '0')")" "PASS"                                    # golden-FALSE
@@ -356,7 +356,7 @@ census_case C2rc12 0 "$(fx rc12 docs/qa/r/d.ls "$(printf 'total 8\ndrwxrwxr-x 2 
 census_case C2rc13 1 "$(fx rc13 docs/qa/r/d.ls "$(printf 'total 8\n-rw-rw-r-- 1 u u 1 Nov 13 18:38 x; git commit -q -m y')")" "unclassified"  # an ls-shaped line naming git
 census_case C2rc14 1 "$(fx rc14 docs/qa/r/d.ls "$(printf 'total 0\nrm -rf x')")" "unclassified"                    # header, then a non-listing line
 D="$(fx rc15 docs/qa/r/gate.rc "$(printf '0')")"
-chmod +x "$D/docs/qa/r/gate.rc" && gitc "$D" update-index --chmod=+x docs/qa/r/gate.rc || setup_bug "chmod rc15"
+chmod +x "${D:?}/docs/qa/r/gate.rc" && gitc "${D:?}" update-index --chmod=+x docs/qa/r/gate.rc || setup_bug "chmod rc15"
 census_case C2rc15 0 "$D" "PASS"     # golden-FALSE: an executable record is code (no git mention, not a member); never data by shape
 # Round 13 (review R12-B2 / R12-M3): the shape rule's git exclusion is the detector's own definition (MENTION,
 # case-insensitive, letter boundary only); digits and spaces are ASCII; the docs/qa/ scope and the `total N` header are
@@ -390,7 +390,7 @@ census_case C2rc30 1 "$(fx rc30 docs/qaz/r/gate.rc "$(pyx '0')")" "unclassified"
 
 # ---- C3 BLIND ---------------------------------------------------------------------------------
 D="$(fx nolib scripts/x.sh "$(printf '#!/usr/bin/env bash\ngit init -q')")"
-gitc "$D" rm -q --cached scripts/lib/constitution_layout.sh || setup_bug "rm lib"
+gitc "${D:?}" rm -q --cached scripts/lib/constitution_layout.sh || setup_bug "rm lib"
 rm -f -- "${D:?}/scripts/lib/constitution_layout.sh"
 census_case C3 2 "$D" "BLIND"
 # the canonical list must never hold a discovery limit: the census refuses to judge against such a list
@@ -430,7 +430,7 @@ member() {
             git_index_file) env_=(GIT_INDEX_FILE="$sen/.git/index") ;;
             both) env_=(GIT_DIR="$sen/.git" GIT_INDEX_FILE="$sen/.git/index") ;;
         esac
-        rc=0; ( cd "$ROOT" && env "${env_[@]}" bash "$script" "$@" ) >"$T/${label}_$mode.log" 2>&1 || rc=$?
+        rc=0; ( cd "${ROOT:?}" && env "${env_[@]}" bash "$script" "$@" ) >"$T/${label}_$mode.log" 2>&1 || rc=$?
         if [ "$rc" = "$want" ]; then ok "$label [$mode]: exit $rc"; else ko "$label [$mode]: exit $rc, want $want: $(tail -n 2 "$T/${label}_$mode.log" | tr '\n' ' ')"; fi
         if [ "$(fingerprint "$sen")" = "$f0" ]; then ok "$label [$mode]: sentinel unchanged"; else ko "$label [$mode]: the sentinel repository was written"; fi
     done
@@ -462,7 +462,7 @@ if printf '%s\n' "$out" | grep -qxF "caller=$sen/.git"; then ok "B2b: a direct h
 # that already fails without it (a pre-existing failure) is compared with itself, never assumed to be 0.
 b3_member() { # <label> <script> [args]
     local label="$1" script="$2" rc0=0; shift 2
-    ( cd "$ROOT" && bash "$script" "$@" ) >"$T/${label}_base.log" 2>&1 || rc0=$?
+    ( cd "${ROOT:?}" && bash "$script" "$@" ) >"$T/${label}_base.log" 2>&1 || rc0=$?
     member "$label" "$rc0" "git_dir both" "$script" "$@"
 }
 b3_member B3_seam scripts/gates/cm_rule_binds_to_seam.sh --selftest
@@ -492,7 +492,7 @@ for mode in git_dir both; do
     sen="$T/sen_mm_$mode"; mksen "$sen"; f0="$(fingerprint "$sen")"
     case "$mode" in git_dir) env_=(GIT_DIR="$sen/.git") ;; both) env_=(GIT_DIR="$sen/.git" GIT_INDEX_FILE="$sen/.git/index") ;; esac
     mkdir -p "$T/mm_$mode" || setup_bug "mkdir mm"
-    rc=0; ( cd "$ROOT" && env "${env_[@]}" GIT_CONFIG_GLOBAL=/dev/null python3 -c '
+    rc=0; ( cd "${ROOT:?}" && env "${env_[@]}" GIT_CONFIG_GLOBAL=/dev/null python3 -c '
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1] + "/progressive")

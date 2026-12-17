@@ -120,13 +120,13 @@ _blocking_hooks() {
 
 # ── C0 control needle ───────────────────────────────────────────────────────
 NEEDLE=$(mktemp -d)
-trap 'rm -rf "$NEEDLE"' EXIT
-git -C "$NEEDLE" init -q -b main 2>/dev/null || { echo "CM-COMMIT-PUSH-ALWAYS-UNBLOCKED: BLIND — cannot create the control-needle repo"; exit 2; }
+trap 'rm -rf "${NEEDLE:?}"' EXIT
+git -C "${NEEDLE:?}" init -q -b main 2>/dev/null || { echo "CM-COMMIT-PUSH-ALWAYS-UNBLOCKED: BLIND — cannot create the control-needle repo"; exit 2; }
 mkdir -p "$NEEDLE/hooks"
 printf '#!/bin/sh\nexit 0\n' > "$NEEDLE/hooks/pre-push"
 chmod +x "$NEEDLE/hooks/pre-push"
-git -C "$NEEDLE" config core.hooksPath hooks
-NEEDLE_HIT=$(_blocking_hooks "$NEEDLE" | grep -c '^pre-push$' 2>/dev/null || true)
+git -C "${NEEDLE:?}" config core.hooksPath hooks
+NEEDLE_HIT=$(_blocking_hooks "${NEEDLE:?}" | grep -c '^pre-push$' 2>/dev/null || true)
 [ "${NEEDLE_HIT:-0}" -ge 1 ] || {
     echo "CM-COMMIT-PUSH-ALWAYS-UNBLOCKED: BLIND — the detector did not see a planted executable pre-push hook"
     exit 2

@@ -62,7 +62,7 @@ FIXDIR="$HERE/fixtures/consumer_enumerate"
 NEEDLES="$FIXDIR/known_needles.json"
 EVDIR="$REPO_ROOT/qa-results/fastcycle/us8/red"
 mkdir -p "$EVDIR" 2>/dev/null || true
-FINGERPRINT=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)
+FINGERPRINT=$(git -C "${REPO_ROOT:?}" rev-parse HEAD 2>/dev/null || echo unknown)
 
 FAIL=0; PASS=0
 ok()  { PASS=$((PASS+1)); echo "PASS: $1"; }
@@ -193,7 +193,7 @@ fi
 # further edits to this file.
 # =============================================================================
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 CFG="$REPO_ROOT/config/fastcycle/fastcycle.yaml"
 
 run_tool() {
@@ -353,7 +353,7 @@ else
     bad "D3b R3 finding 10 negative control: a genuine per-repo 404 was wrongly flagged (rc=$D3B_RC github_degraded=$D3B_GH_DEGRADED out=$D3B_OUT)"
 fi
 rm -rf "${D_FAKEBIN_404B:?must be non-empty}" 2>/dev/null || true
-rm -rf "${D_FAKEBIN:?}" "$D_FAKEBIN_404" 2>/dev/null || true
+rm -rf "${D_FAKEBIN:?}" "${D_FAKEBIN_404:?}" 2>/dev/null || true
 
 # =============================================================================
 # D4/D5 -- T177 Round 2 R2-I5(c): the PER-REPO gh_probe_submodule()
@@ -517,7 +517,7 @@ print("D10=%s" % (mod.gh_repo_list("d177r3-org") == (["2048"], "ok")))
 PYEOF
 )
 echo "$D910"
-rm -rf "$D910_BIN" 2>/dev/null || true
+rm -rf "${D910_BIN:?}" 2>/dev/null || true
 if echo "$D910" | grep -q '^D9=True$'; then
     ok "D9 R3 m1: an empty repo's HTTP 409 contents answer is a confirmed absence, never a degraded probe"
 else

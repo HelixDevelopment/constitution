@@ -46,7 +46,7 @@ player_present() { [ -d "$PLAYER/submodules/constitution" ]; }
 pointer_in_this_repo() {
   local sha="${1:-}"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
-  git -C "$REPO" cat-file -e "${sha}^{commit}" 2>/dev/null
+  git -C "${REPO:?}" cat-file -e "${sha}^{commit}" 2>/dev/null
 }
 # assert_pointer_in_repo DESC SHA — pass iff pointer_in_this_repo SHA.
 assert_pointer_in_repo() {

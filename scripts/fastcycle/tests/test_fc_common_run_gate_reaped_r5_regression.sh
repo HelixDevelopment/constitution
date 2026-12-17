@@ -48,7 +48,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 5 R4-I2 regression: fc_common.run_gate_reaped() cgroup-based setsid-escape closure =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 RESULT=$(FC_LIB_DIR="$FC/lib" python3 - "$FC/lib" "$SCRATCH" <<'PYEOF'
 import sys, os, tempfile, time

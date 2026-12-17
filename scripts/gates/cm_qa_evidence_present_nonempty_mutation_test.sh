@@ -38,7 +38,7 @@ GATE="$ROOT/scripts/gates/cm_qa_evidence_present_nonempty.sh"
 [ -x "$GATE" ] || { echo "MUTANT Q1 FAIL gate not executable: $GATE" >&2; exit 1; }
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 fails=0
 case_no=0

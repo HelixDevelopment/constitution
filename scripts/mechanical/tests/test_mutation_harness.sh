@@ -14,7 +14,7 @@ source "$TESTS_DIR/lib/assert.sh"
 source "$TESTS_DIR/../lib/mech_common.sh"
 HARNESS="$TESTS_DIR/../mutation_harness.sh"
 
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 TREE="$TMP/tree"
 mkdir -p "$TREE/tests"
 

@@ -50,7 +50,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 mk_fixture() {
     # $1 = out-dir -- writes fast_verdicts.json / full_verdicts.json /

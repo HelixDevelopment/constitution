@@ -43,7 +43,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_unchallenged_capability_blocks_release.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 mkdir -p "$D/docs"
 
 FP="sha256:cafe1234"

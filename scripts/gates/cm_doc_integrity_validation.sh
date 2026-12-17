@@ -92,20 +92,20 @@ if [ "$#" -eq 0 ] && [ "${#excludes[@]}" -eq 0 ]; then
 fi
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
     exit 2
 fi
 root="$(cd "$root" && pwd)"
-if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+if ! git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1; then
     echo "${GATE}: BLIND — ${root} is not a git work-tree; the tracked set cannot be read" >&2
     exit 2
 fi
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # ── one scanner, used for the real tree AND for the needles ────────────────
 # scan_markers <file>       -> "<lineno>\t<kind>" for every conflict-marker line
@@ -146,7 +146,7 @@ fi
 echo "${GATE}: NEEDLE ok — scanner sees a conflict marker, sees a CRLF, and leaves a clean file alone"
 
 # ---- scope -----------------------------------------------------------------
-mapfile -t files < <(git -C "$root" ls-files)
+mapfile -t files < <(git -C "${root:?}" ls-files)
 scoped=0
 fails=0
 for rel in "${files[@]}"; do

@@ -50,7 +50,7 @@ bad() { FAIL=$((FAIL+1)); echo "NOT ok: $1"; }
 echo "== T085 Round 5 Process#5 regression: precheck_pack multi-slice sibling-search/blast-radius coverage =="
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT INT TERM
+trap 'rm -rf "${TMP:?}"' EXIT INT TERM
 
 mkdir -p "$TMP/clean"
 cat >"$TMP/clean/good.sh" <<'EOF'

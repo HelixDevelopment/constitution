@@ -30,14 +30,14 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_constitution_never_enables_llmctl.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }
 
-git -C "$D" init -q
-git -C "$D" config user.email t@example.invalid
-git -C "$D" config user.name t
+git -C "${D:?}" init -q
+git -C "${D:?}" config user.email t@example.invalid
+git -C "${D:?}" config user.name t
 
 expect_rc() {                         # <label> <expected-rc> [<cite>]
     local label="$1" want="$2" cite="${3:-}" rc
@@ -62,27 +62,27 @@ llmctl start gemma3-4b
 llmctl require-validated gemma3-4b
 llmctl stop gemma3-4b
 SH
-git -C "$D" add -A; git -C "$D" commit -qm good
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm good
 expect_rc "T1 golden-GOOD (sanctioned start/stop/capacity/require-validated only)" 0 "VERDICT: PASS"
 
 # T2 mutation — enable-class
 printf 'llmctl enable gemma3-4b\n' >> "$D/decide.sh"
-git -C "$D" add -A; git -C "$D" commit -qm enable
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm enable
 expect_rc "T2 mutation ('llmctl enable' in tracked automation)" 1 "class=enable-class"
 
 # T3 mutation — enable-class via disable
 sed -i 's/^llmctl enable gemma3-4b$/llmctl disable gemma3-4b/' "$D/decide.sh"
-git -C "$D" add -A; git -C "$D" commit -qm disable
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm disable
 expect_rc "T3 mutation ('llmctl disable' in tracked automation)" 1 "class=enable-class"
 
 # T4 mutation — boot-unit-class
 sed -i 's/^llmctl disable gemma3-4b$/systemctl --user enable llmctl@vision.service/' "$D/decide.sh"
-git -C "$D" add -A; git -C "$D" commit -qm bootunit
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm bootunit
 expect_rc "T4 mutation (systemctl enable of an llmctl unit)" 1 "class=boot-unit-class"
 
 # T5 mutation — eviction-class
 sed -i 's|^systemctl --user enable llmctl@vision.service$|llmctl switch vision|' "$D/decide.sh"
-git -C "$D" add -A; git -C "$D" commit -qm switch
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm switch
 expect_rc "T5 mutation (evicting 'llmctl switch')" 1 "class=eviction-class"
 
 # T6 restore + commented mention → PASS (the comment is a carrier, not an execution)
@@ -91,7 +91,7 @@ cat > "$D/decide.sh" <<'SH'
 # llmctl enable gemma3-4b   -- operator-only, deliberately NOT run here (§11.4.291(G))
 llmctl start gemma3-4b
 SH
-git -C "$D" add -A; git -C "$D" commit -qm commented
+git -C "${D:?}" add -A; git -C "${D:?}" commit -qm commented
 expect_rc "T6 commented-out mention plus sanctioned start → PASS (false-positive guard)" 0 "VERDICT: PASS"
 
 # T7 UNTRACKED script is out of scope: an uncommitted scratch script must not

@@ -42,7 +42,7 @@ fail=0
 failx() { fail=1; }
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 export FC_REPLAY_LOCK_DIR="$WORK/locks"
 mkdir -p "$FC_REPLAY_LOCK_DIR"
 

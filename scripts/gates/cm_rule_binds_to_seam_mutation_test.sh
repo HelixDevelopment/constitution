@@ -139,7 +139,7 @@ echo "── M3  FR-010: the ratchet comparison, both directions ─────
 # neighbouring assertion, the F-002-02 failure mode.)
 r=$(mk_repo m3)
 printf '### \302\2478.3 — unbound A\n### \302\2478.4 — unbound B\n' >> "$r/C.md"
-( cd "$r" && $GIT add C.md && $GIT commit -qm anchors ) >/dev/null 2>&1
+( cd "${r:?}" && $GIT add C.md && $GIT commit -qm anchors ) >/dev/null 2>&1
 # Every anchor bound -> no-seam count 0.
 mk_reg "$TMP/m3_clean.tsv" "8.1${TAB}pre-build${TAB}CM-STUB-ALPHA" "8.3${TAB}pre-build${TAB}CM-STUB-BETA" "8.4${TAB}commit${TAB}CM-STUB-ALPHA"
 # M3a: COUNT bumped upward (bindings withdrawn) against a ceiling of 0.

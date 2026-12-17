@@ -59,7 +59,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Run a git command against this repo; abort with a directed error if it
 # fails. Never let a failed mutation reach the success banner.
 git_must() {
-    if ! git -C "${SCRIPT_DIR}" "$@"; then
+    if ! git -C "${SCRIPT_DIR:?}" "$@"; then
         echo "ERROR: 'git $*' failed." >&2
         echo "       The repository may now be partially configured." >&2
         echo "       Re-run once the cause is resolved." >&2
@@ -83,7 +83,7 @@ else
 fi
 
 # Must run inside a git work-tree
-if ! git -C "${SCRIPT_DIR}" rev-parse --git-dir > /dev/null 2>&1; then
+if ! git -C "${SCRIPT_DIR:?}" rev-parse --git-dir > /dev/null 2>&1; then
     echo "ERROR: ${SCRIPT_DIR} is not a git repository" >&2
     exit 1
 fi
@@ -407,7 +407,7 @@ while read -r existing; do
     done
     [[ ${is_ours} -eq 1 ]] && continue
 
-    existing_url="$(git -C "${SCRIPT_DIR}" remote get-url "${existing}" 2>/dev/null || true)"
+    existing_url="$(git -C "${SCRIPT_DIR:?}" remote get-url "${existing}" 2>/dev/null || true)"
     for u in "${UPSTREAM_URLS[@]}"; do
         if [[ "${existing_url}" == "${u}" ]]; then
             echo "WARN: remote '${existing}' points at a declared upstream but is not a" >&2
@@ -419,15 +419,15 @@ while read -r existing; do
             break
         fi
     done
-done < <(git -C "${SCRIPT_DIR}" remote 2>/dev/null)
+done < <(git -C "${SCRIPT_DIR:?}" remote 2>/dev/null)
 
 # ── Pre-flight: is the git config writable? ──────────────────────────
 # If the config is NOT writable (read-only checkout, CI container layer),
 # we still run the read-only verify pass against our intent. A repo whose
 # state already matches intent needs no mutation — refusing a correct
 # read-only repo would be a §11.4.201 false-positive refusal.
-if git -C "${SCRIPT_DIR}" config --local upstreams.installprobe ok >/dev/null 2>&1; then
-    git -C "${SCRIPT_DIR}" config --local --unset upstreams.installprobe >/dev/null 2>&1 || true
+if git -C "${SCRIPT_DIR:?}" config --local upstreams.installprobe ok >/dev/null 2>&1; then
+    git -C "${SCRIPT_DIR:?}" config --local --unset upstreams.installprobe >/dev/null 2>&1 || true
     CONFIG_WRITABLE=1
 else
     echo "WARN: cannot write to this repository's git config." >&2
@@ -441,7 +441,7 @@ if [[ ${CONFIG_WRITABLE} -eq 1 ]]; then
     for i in "${!UPSTREAM_URLS[@]}"; do
         name="${UPSTREAM_NAMES[$i]}"
         url="${UPSTREAM_URLS[$i]}"
-        if git -C "${SCRIPT_DIR}" remote get-url "${name}" >/dev/null 2>&1; then
+        if git -C "${SCRIPT_DIR:?}" remote get-url "${name}" >/dev/null 2>&1; then
             git_must remote set-url "${name}" "${url}"
             echo "Updated remote: ${name}"
         else
@@ -450,7 +450,7 @@ if [[ ${CONFIG_WRITABLE} -eq 1 ]]; then
         fi
     done
 
-    if ! git -C "${SCRIPT_DIR}" remote get-url origin >/dev/null 2>&1; then
+    if ! git -C "${SCRIPT_DIR:?}" remote get-url origin >/dev/null 2>&1; then
         git_must remote add origin "${PRIMARY_URL}"
         echo "Added remote: origin (fetch from ${PRIMARY_URL})"
     else
@@ -458,7 +458,7 @@ if [[ ${CONFIG_WRITABLE} -eq 1 ]]; then
     fi
 
     # Clear any existing push URLs on origin, then add one per upstream.
-    git -C "${SCRIPT_DIR}" remote set-url --delete --push origin '.*' 2>/dev/null || true
+    git -C "${SCRIPT_DIR:?}" remote set-url --delete --push origin '.*' 2>/dev/null || true
     for url in "${UPSTREAM_URLS[@]}"; do
         git_must remote set-url --add --push origin "${url}"
     done
@@ -472,7 +472,7 @@ verify_failed=0
 for i in "${!UPSTREAM_URLS[@]}"; do
     name="${UPSTREAM_NAMES[$i]}"
     want="${UPSTREAM_URLS[$i]}"
-    got="$(git -C "${SCRIPT_DIR}" remote get-url "${name}" 2>/dev/null || true)"
+    got="$(git -C "${SCRIPT_DIR:?}" remote get-url "${name}" 2>/dev/null || true)"
     if [[ "${got}" != "${want}" ]]; then
         echo "ERROR: verification failed for remote '${name}'" >&2
         echo "         expected: ${want}" >&2
@@ -481,7 +481,7 @@ for i in "${!UPSTREAM_URLS[@]}"; do
     fi
 done
 
-got_fetch="$(git -C "${SCRIPT_DIR}" remote get-url origin 2>/dev/null || true)"
+got_fetch="$(git -C "${SCRIPT_DIR:?}" remote get-url origin 2>/dev/null || true)"
 if [[ "${got_fetch}" != "${PRIMARY_URL}" ]]; then
     echo "ERROR: verification failed for origin's fetch URL" >&2
     echo "         expected: ${PRIMARY_URL}" >&2
@@ -489,7 +489,7 @@ if [[ "${got_fetch}" != "${PRIMARY_URL}" ]]; then
     verify_failed=1
 fi
 
-push_count="$(git -C "${SCRIPT_DIR}" remote get-url --push --all origin 2>/dev/null | grep -c . || true)"
+push_count="$(git -C "${SCRIPT_DIR:?}" remote get-url --push --all origin 2>/dev/null | grep -c . || true)"
 if [[ "$(( push_count ))" -ne "${#UPSTREAM_URLS[@]}" ]]; then
     echo "ERROR: origin fans out to ${push_count} push URL(s), expected ${#UPSTREAM_URLS[@]}" >&2
     echo "       A single push would NOT reach every upstream (§2.1)." >&2
@@ -512,9 +512,9 @@ fi
 
 echo
 echo "✓ origin fetch URL:"
-git -C "${SCRIPT_DIR}" remote get-url origin | sed 's/^/    /'
+git -C "${SCRIPT_DIR:?}" remote get-url origin | sed 's/^/    /'
 echo "✓ origin push URLs:"
-git -C "${SCRIPT_DIR}" remote get-url --push --all origin | sed 's/^/    /'
+git -C "${SCRIPT_DIR:?}" remote get-url --push --all origin | sed 's/^/    /'
 
 echo
 echo "Done — configuration verified by read-back. Confirm with:  git remote -v"

@@ -93,7 +93,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
@@ -104,7 +104,7 @@ root="$(cd "$root" && pwd)"
 command -v python3 >/dev/null 2>&1 || { echo "${GATE}: BLIND — python3 is required to parse JSON configs safely" >&2; exit 2; }
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # json_servers <file> <key>: prints "<name>\t<command>\t<args-joined-by-space>"
 # for a server map at <key>. Prints nothing (exit 3) when the file has no such
@@ -230,8 +230,8 @@ if [ -r "$mcp_path" ]; then
             echo "${GATE}: FAIL server=${name} reason=EMPTY_TARGET — ${found_script} exists but is zero-length"
             continue
         fi
-        if git -C "$root" rev-parse --git-dir >/dev/null 2>&1 \
-           && ! git -C "$root" ls-files --error-unmatch -- "$found_script" >/dev/null 2>&1; then
+        if git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1 \
+           && ! git -C "${root:?}" ls-files --error-unmatch -- "$found_script" >/dev/null 2>&1; then
             fails=$((fails + 1))
             echo "${GATE}: FAIL server=${name} reason=UNTRACKED_TARGET — ${found_script} is not tracked; a fresh clone has no such file, so the server is unresolvable there"
             continue

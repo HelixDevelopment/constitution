@@ -236,8 +236,8 @@ fi
 PREFIX_DIR="$WORK/prefix_engine"
 mkdir -p "$PREFIX_DIR"
 PREFIX_SUP="$PREFIX_DIR/multitrack_supervisor.sh"
-if git -C "$CONST_ROOT" rev-parse --verify --quiet "${RED_PIN}^{commit}" >/dev/null 2>&1 \
-   && git -C "$CONST_ROOT" show "$RED_PIN:scripts/multitrack/multitrack_supervisor.sh" > "$PREFIX_SUP" 2>/dev/null; then
+if git -C "${CONST_ROOT:?}" rev-parse --verify --quiet "${RED_PIN}^{commit}" >/dev/null 2>&1 \
+   && git -C "${CONST_ROOT:?}" show "$RED_PIN:scripts/multitrack/multitrack_supervisor.sh" > "$PREFIX_SUP" 2>/dev/null; then
     _pre_bg=$(grep -c '_sup_sleep_pid=\$!' "$PREFIX_SUP" 2>/dev/null); _pre_bg=${_pre_bg:-0}
     _pre_tr=$(grep -c "_sup_watch_stop [0-9]" "$PREFIX_SUP" 2>/dev/null); _pre_tr=${_pre_tr:-0}
     if [ "$_pre_bg" -eq 0 ] && [ "$_pre_tr" -eq 0 ]; then

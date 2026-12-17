@@ -14,7 +14,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TESTS_DIR/lib/assert.sh"
 source "$TESTS_DIR/../lib/mech_common.sh"
 
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 
 it "positive control: ANSI escapes are actually removed"
 printf '\033[32m\xe2\x9c\x93 58 passed, 0 failed\033[0m\n' > "$TMP/green.txt"

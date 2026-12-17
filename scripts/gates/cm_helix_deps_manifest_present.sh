@@ -39,7 +39,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ -z "$root" ]; then
-  root="$(git -C "$const" rev-parse --show-superproject-working-tree 2>/dev/null)"
+  root="$(git -C "${const:?}" rev-parse --show-superproject-working-tree 2>/dev/null)"
   [ -n "$root" ] || root="$const"
 fi
 if [ ! -r "$engine" ]; then echo "⚠ $GATE: BLIND (exit 2) — engine missing: $engine"; exit 2; fi

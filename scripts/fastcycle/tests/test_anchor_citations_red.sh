@@ -102,7 +102,7 @@ done
 # different repository that does not contain the consuming project's ATM-NNN commits, 11.4.6/11.4.28).
 # `--show-superproject-working-tree` is the non-guessing mechanism: it resolves the real parent
 # checkout when this constitution tree is embedded as a submodule, and prints nothing otherwise.
-REPO_ROOT=$(git -C "$HERE" rev-parse --show-superproject-working-tree 2>/dev/null)
+REPO_ROOT=$(git -C "${HERE:?}" rev-parse --show-superproject-working-tree 2>/dev/null)
 # ANCHOR_CITATIONS_REPO_ROOT (test-only) points the real-data steps at another checkout of the same
 # history -- e.g. a scratch `git clone --shared` whose constitution/Constitution.md was amended after
 # the index was generated, the simulation that proves the Step C checksum branch (R4-01).

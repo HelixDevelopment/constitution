@@ -33,7 +33,7 @@ gate="${here}/cm_code_index_complete_before_ready.sh"
 helper="${repo_root}/scripts/codegraph/codegraph_safe_helper.py"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 
 fail_count=0
@@ -119,7 +119,7 @@ build_db "$D/proj" 10 0 complete 99 1
 expect "M7 files != index_files_accounted" 1 "VERIFY files_eq_accounted FAIL"
 
 # ---- M8 no index at all => SKIP, never PASS ------------------------------
-rm -rf "$D/proj/.codegraph"
+rm -rf "${D:?}/proj/.codegraph"
 expect "M8 no index in scope" 3 "VERDICT: SKIP"
 
 # ---- M9 corrupt index => BLIND, never PASS ------------------------------

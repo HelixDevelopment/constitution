@@ -89,7 +89,7 @@ run_pinned() {
   # cwd = the repo root, as build.sh / the capture harness run it: pre_build is cwd-DEPENDENT
   # (measured 2026-10-08: started from this tests/ dir it aborts rc=2 in Section BN after ~14 s;
   # recorded as a deferred pre_build finding, outside this file's scope).
-  cd "$ROOT" || return 1
+  cd "${ROOT:?}" || return 1
   if [ -n "$bound" ]; then
     TMPDIR="$TMP/tmp.$rid" FC_TIMER_RUN_ID="$rid" CAPTURE_TRIPLET_TSV_ROOT="$root" \
       timeout -k 5 "$bound" bash "$PRE_BUILD" >"$log" 2>&1 </dev/null

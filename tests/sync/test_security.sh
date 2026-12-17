@@ -86,7 +86,7 @@ git -C "$F" update-ref refs/remotes/origin/oldbranch HEAD
 git -C "$F" config remote.origin.fetch '+refs/*:refs/*'
 git -C "$F" config fetch.prune true; git -C "$F" config fetch.pruneTags true; git -C "$F" config remote.origin.prune true
 git -C "$F" config remote.origin.tagOpt --tags
-wf="$(sx_seed "$U_F")"; git -C "$wf" tag upstreamtag; git -C "$wf" push -q origin upstreamtag
+wf="$(sx_seed "$U_F")"; git -C "${wf:?}" tag upstreamtag; git -C "${wf:?}" push -q origin upstreamtag
 sx_commit "$U_F" "f1"
 # a symbolic ref (refs/remotes/origin/HEAD) is compared by its target, not by the commit it resolves to
 snap() { git -C "$F" for-each-ref --format='%(refname) %(if)%(symref)%(then)-> %(symref)%(else)%(objectname)%(end)' | grep -v '^refs/remotes/origin/main ' ; }
@@ -122,7 +122,7 @@ for h in post-merge post-checkout reference-transaction pre-auto-gc; do
   printf '#!/bin/sh\necho %s >>"%s/hookran"\n' "$h" "$SB" >"$wh/.githooks/$h"; chmod +x "$wh/.githooks/$h"
 done
 printf '#!/bin/sh\necho fsm >>"%s/fsmran"\nexit 1\n' "$SB" >"$wh/.githooks/fsm"; chmod +x "$wh/.githooks/fsm"
-git -C "$wh" add .githooks; git -C "$wh" commit -q -m hooks; git -C "$wh" push -q origin main
+git -C "${wh:?}" add .githooks; git -C "${wh:?}" commit -q -m hooks; git -C "${wh:?}" push -q origin main
 H="$SB/work/hooky"; sx_clone "$U_H" "$H"
 git -C "$H" config core.hooksPath .githooks; git -C "$H" config core.fsmonitor "$H/.githooks/fsm"
 sx_commit "$U_H" "h1"; rm -f -- "$SB/hookran" "$SB/fsmran"
@@ -136,16 +136,16 @@ eq "hooks: control needle: a plain git status DOES run fsmonitor" "yes" "$([ -e 
 
 # 9. an ignored file the fast-forward would overwrite blocks the move and is kept (F4)
 U_S="$(sx_bare HelixDevelopment secr)"; ws="$(sx_seed "$U_S")"
-printf 'secret.env\nbuild/\n' >"$ws/.gitignore"; git -C "$ws" add .gitignore; git -C "$ws" commit -q -m ign; git -C "$ws" push -q origin main
+printf 'secret.env\nbuild/\n' >"${ws:?}/.gitignore"; git -C "${ws:?}" add .gitignore; git -C "${ws:?}" commit -q -m ign; git -C "${ws:?}" push -q origin main
 S="$SB/work/secr"; sx_clone "$U_S" "$S"
 mkdir -p "$S/build"; echo obj >"$S/build/a.o"
-mkdir -p "$ws/build"; echo x >"$ws/build/x.txt"; git -C "$ws" add -f build/x.txt; git -C "$ws" commit -q -m buildx; git -C "$ws" push -q origin main
+mkdir -p "${ws:?}/build"; echo x >"${ws:?}/build/x.txt"; git -C "${ws:?}" add -f build/x.txt; git -C "${ws:?}" commit -q -m buildx; git -C "${ws:?}" push -q origin main
 sx_run --apply --root "$S"
 eq "ignored dir whose files the target does not touch: no false refusal (exit 0)" 0 "$SX_RC"
 eq "ignored dir: moved" "$(sx_remote_head "$SB/remotes/HelixDevelopment/secr.git")" "$(sx_head "$S")"
 eq "ignored dir: ignored file kept" "obj" "$(cat "$S/build/a.o")"
 echo "TOPSECRET-local" >"$S/secret.env"
-echo "upstream" >"$ws/secret.env"; git -C "$ws" add -f secret.env; git -C "$ws" commit -q -m sec; git -C "$ws" push -q origin main
+echo "upstream" >"${ws:?}/secret.env"; git -C "${ws:?}" add -f secret.env; git -C "${ws:?}" commit -q -m sec; git -C "${ws:?}" push -q origin main
 before_s="$(sx_head "$S")"
 sx_run --apply --root "$S"
 eq "ignored secret.env: exit 4" 4 "$SX_RC"

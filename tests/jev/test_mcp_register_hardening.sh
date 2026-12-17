@@ -94,7 +94,7 @@ for case_ in 'JEV_BASE_URL=https://${HOME}' 'CLAUDE_TOOLKIT_DIR=/opt/${JEV_BASE_
   B="$(mkbox)"; before="$(tree_sum "$B")"
   env JEV_HOME="$B" "$case_" bash "$REG" >/dev/null 2>&1; rc=$?
   assert_rc 2 "$rc" "A placeholder-shaped value ($case_ ) refused with rc 2"
-  assert_eq "$before" "$(tree_sum "$B")" "A rc 2 left the whole sandbox tree byte-identical"
+  assert_eq "$before" "$(tree_sum "${B:?}")" "A rc 2 left the whole sandbox tree byte-identical"
 done
 
 # ── K. I-3: JEV_KEY_VAR must be a variable NAME ─────────────────────────────
@@ -102,7 +102,7 @@ fake="sk-""FAKE""-0123456789""abcdef"
 B="$(mkbox)"; before="$(tree_sum "$B")"
 out="$(JEV_HOME="$B" JEV_KEY_VAR="$fake" bash "$REG" 2>&1)"; rc=$?
 assert_rc 2 "$rc" "K key-shaped JEV_KEY_VAR refused with rc 2"
-assert_eq "$before" "$(tree_sum "$B")" "K refusal wrote nothing"
+assert_eq "$before" "$(tree_sum "${B:?}")" "K refusal wrote nothing"
 case "$out" in *"$fake"*) fail "K the offending value was echoed" ;; *) ok "K the offending value is never echoed" ;; esac
 case "$out" in *JEV_KEY_VAR*) ok "K message names the variable" ;; *) fail "K message should name JEV_KEY_VAR" ;; esac
 for bad in '1ABC' 'A-B' 'A B' '' ; do
@@ -110,7 +110,7 @@ for bad in '1ABC' 'A-B' 'A B' '' ; do
   if [ -z "$bad" ]; then JEV_HOME="$B" JEV_KEY_VAR="" bash "$REG" >/dev/null 2>&1; else JEV_HOME="$B" JEV_KEY_VAR="$bad" bash "$REG" >/dev/null 2>&1; fi
   rc=$?
   # empty = default applies (${VAR:-}), so only the non-empty invalid ones must refuse
-  if [ -n "$bad" ]; then assert_rc 2 "$rc" "K invalid name [$bad] refused"; assert_eq "$before" "$(tree_sum "$B")" "K [$bad] wrote nothing"
+  if [ -n "$bad" ]; then assert_rc 2 "$rc" "K invalid name [$bad] refused"; assert_eq "$before" "$(tree_sum "${B:?}")" "K [$bad] wrote nothing"
   else assert_rc 0 "$rc" "K empty JEV_KEY_VAR falls back to the default"; fi
 done
 B="$(mkbox)"; JEV_HOME="$B" JEV_KEY_VAR=MY_KEY_2 bash "$REG" >/dev/null 2>&1
@@ -126,10 +126,10 @@ assert_contains "$B/.config/jev/env" "JEV_MODE=enforce" "S2 operator JEV_MODE ho
 B="$(mkbox)"; before="$(tree_sum "$B")"
 JEV_HOME="$B" JEV_MODE=bogus bash "$REG" >/dev/null 2>&1; rc=$?
 assert_rc 2 "$rc" "S2 JEV_MODE outside shadow|enforce refused"
-assert_eq "$before" "$(tree_sum "$B")" "S2 refusal wrote nothing"
+assert_eq "$before" "$(tree_sum "${B:?}")" "S2 refusal wrote nothing"
 B="$(mkbox)"; before="$(tree_sum "$B")"
 JEV_HOME="$B" JEV_MODEL="$(printf 'x\nJEV_MODE=enforce')" bash "$REG" >/dev/null 2>&1; rc=$?
 assert_rc 2 "$rc" "S3 newline in a value refused"
-assert_eq "$before" "$(tree_sum "$B")" "S3 refusal wrote nothing"
+assert_eq "$before" "$(tree_sum "${B:?}")" "S3 refusal wrote nothing"
 
 finish

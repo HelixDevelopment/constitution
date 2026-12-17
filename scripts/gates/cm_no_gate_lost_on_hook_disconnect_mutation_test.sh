@@ -35,7 +35,7 @@ GATE="$GATE_DIR/cm_no_gate_lost_on_hook_disconnect.sh"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok $pass — $1"; }
 bad() { fail=$((fail+1)); echo "FAIL — $1"; }
-scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+scratch=$(mktemp -d); trap 'rm -rf "${scratch:?}"' EXIT
 
 run() { # run <want_rc> <label> <root>
     local want="$1" label="$2" root="$3" out rc

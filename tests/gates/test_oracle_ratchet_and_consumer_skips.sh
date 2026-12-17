@@ -34,7 +34,7 @@ mkgate() { # $1 dir ; $2 = source file for the gate ; optional $3 sed expr to mu
     # (OLDLIB=1, the committed pre-change gate) pairs the gate with the committed lib.
     if [ "${OLDLIB:-0}" = 1 ]; then
         # N2 (round 3): no silent fallback -- if the committed lib cannot be read the RED proof would test the new lib, so stop loudly
-        git -C "$src" show "$RED_PIN:scripts/lib/third_party_prune.sh" > "$1/scripts/lib/third_party_prune.sh" 2>/dev/null \
+        git -C "${src:?}" show "$RED_PIN:scripts/lib/third_party_prune.sh" > "$1/scripts/lib/third_party_prune.sh" 2>/dev/null \
             || { echo "FATAL: git show $RED_PIN:scripts/lib/third_party_prune.sh failed; the RED-proof sandbox cannot be built" >&2; exit 2; }
     else
         cp "$src/scripts/lib/third_party_prune.sh" "$1/scripts/lib/"
@@ -49,7 +49,7 @@ mkgate() { # $1 dir ; $2 = source file for the gate ; optional $3 sed expr to mu
 # committed tree. ca88eda = the parent of 1afdfc6, the commit that introduced the ratchet (--write-baseline).
 RED_PIN=ca88eda44ff928e161448d559d0fc07881d3dfea
 mkgate "$sb/g_new" "$src/scripts/gates/$OR.sh"
-git -C "$src" show "$RED_PIN:scripts/gates/$OR.sh" > "$sb/head_gate.sh" 2>/dev/null || { echo "FATAL: git show $RED_PIN:scripts/gates/$OR.sh failed (shallow clone? fetch full history); the RED proof cannot run" >&2; exit 2; }
+git -C "${src:?}" show "$RED_PIN:scripts/gates/$OR.sh" > "$sb/head_gate.sh" 2>/dev/null || { echo "FATAL: git show $RED_PIN:scripts/gates/$OR.sh failed (shallow clone? fetch full history); the RED proof cannot run" >&2; exit 2; }
 if grep -q -- '--write-baseline' "$sb/head_gate.sh" || grep -q 'oracle_ratchet_baseline' "$sb/head_gate.sh"; then
     bad "RED pin $RED_PIN: the pinned gate already has the ratchet, so it proves nothing"
 else

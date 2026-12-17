@@ -60,7 +60,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # --- ample host state, CPU count deliberately set WELL ABOVE PROBE_N
 #     (1,000,000) so it can never be the binding constraint for any check

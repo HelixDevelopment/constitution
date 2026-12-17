@@ -105,7 +105,7 @@ helix_work_dir() {
         HELIX_WORK_TRIED+=("HELIX_WORK_DIR_FILE=${HELIX_WORK_DIR_FILE} -> ${cand:-<empty>}")
         if _helix_wd_usable "$cand"; then
             HELIX_WORK_SOURCE="HELIX_WORK_DIR_FILE"
-            ( cd "$cand" && pwd -P )
+            ( cd "${cand:?}" && pwd -P )
             return 0
         fi
     fi

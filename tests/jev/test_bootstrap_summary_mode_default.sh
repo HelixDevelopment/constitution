@@ -16,7 +16,7 @@ pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok - $1"; }
 bad() { fail=$((fail+1)); echo "FAIL - $1"; }
 [ -r "$S" ] && [ -r "$LIB" ] || { echo "FATAL: cannot read $S or $LIB" >&2; exit 2; }
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 # Evaluate the summary-mode logic exactly as written in the script under test: every line from the first line that
 # mentions JEV_MODE inside the summary block up to and including the `summary:` log line, with `log` printing.
 BLK="$(awk '/jev_env_get "\$ENV_FILE" JEV_MODE/ && !/stored|S5_STORED/ {p=1} p {print} p && /summary: state=/ {exit}' "$S" | grep -v '^[[:space:]]*#')"

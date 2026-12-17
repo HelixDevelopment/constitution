@@ -96,7 +96,7 @@ ratchet_gate="$src/scripts/gates/cm_zero_findings_monotone_ratchet.sh"
 
 D="$(mktemp -d "${TMPDIR:-/tmp}/zf-sweep-test.XXXXXX")"
 # shellcheck disable=SC2064
-trap "rm -rf -- '${D}'" EXIT
+trap "rm -rf -- '${D:?}'" EXIT
 
 pass=0
 fail=0

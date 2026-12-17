@@ -24,7 +24,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 GOLD="$HERE/../fk_cascade_probe.py"
 SUITE="$HERE/test_fk_cascade_probe.py"
 W=$(mktemp -d "${TMPDIR:-/tmp}/fkp_mut.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+trap 'rm -rf "${W:?}"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 fail=0
 SHA_BEFORE=$(sha256sum "$GOLD" | cut -d' ' -f1)

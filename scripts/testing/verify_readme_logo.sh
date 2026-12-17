@@ -219,7 +219,7 @@ printf '%s\n' "$LEG" | grep -q 'HUE_CONSISTENT yes' && ok "the seal keeps its co
 # ---------------------------------------------------------------- delivery --
 # The real delivery path: serve the repo over loopback and fetch the PNG as a client would.
 PORT=$(( (RANDOM % 2000) + 18000 ))
-( cd "$ROOT" && python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 & echo $! >"$WORK/srv.pid" )
+( cd "${ROOT:?}" && python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 & echo $! >"$WORK/srv.pid" )
 srvpid="$(cat "$WORK/srv.pid")"
 trap 'kill "${srvpid:-0}" 2>/dev/null; rm -rf "${WORK:?}"' EXIT
 for _ in $(seq 1 40); do curl -fsS "http://127.0.0.1:$PORT/README.md" -o /dev/null 2>/dev/null && break; sleep 0.25; done
@@ -241,7 +241,7 @@ kill "$srvpid" 2>/dev/null
 {
     printf '# README seal — deterministic visual verification\n\n'
     printf '| Field | Value |\n|---|---|\n| Revision | 1 |\n| Last modified | %s |\n| Tree | `%s` |\n\n' \
-        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cd "$ROOT" && git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cd "${ROOT:?}" && git rev-parse --short HEAD 2>/dev/null || echo unknown)"
     printf '## Result\n\n**PASS %d / FAIL %d**\n\n' "$PASS" "$FAIL"
     printf '## What was verified\n\n'
     printf -- '- artefacts: %s (RGBA, square, transparent corners, opaque centre, transparent fraction %s%%)\n' "$M_SIZE" "$TF"

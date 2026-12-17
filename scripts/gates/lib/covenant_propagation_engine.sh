@@ -803,7 +803,7 @@ covenant_propagation_main() {
             [ -f "$_cf" ] || _cmiss=$((_cmiss + 1))
         done <<< "$carriers"
         local _croot _cout=0
-        _croot="$(cd "$root" 2>/dev/null && pwd -P)"
+        _croot="$(cd "${root:?}" 2>/dev/null && pwd -P)"
         while IFS= read -r _cf; do
             [ -n "$_cf" ] || continue
             case "$(readlink -f -- "$_cf" 2>/dev/null)" in "$_croot"/*) ;; *) _cout=$((_cout + 1)) ;; esac

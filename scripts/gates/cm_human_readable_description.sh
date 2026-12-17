@@ -30,7 +30,7 @@ GATE="CM-HUMAN-READABLE-DESCRIPTION"
 resolve_root() {
   if [ "${HELIX_TEST_MODE:-0}" = "1" ] && [ -n "${PROJECT_ROOT:-}" ]; then printf '%s' "$PROJECT_ROOT"; return; fi
   [ -n "${PROJECT_ROOT:-}" ] && echo "$GATE: ignoring ambient PROJECT_ROOT (set HELIX_TEST_MODE=1 for a fixture tree)" >&2
-  git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/../.." && pwd)
+  git -C "${HERE:?}" rev-parse --show-toplevel 2>/dev/null || (cd "${HERE:?}/../.." && pwd)
 }
 ROOT="$(resolve_root)"
 if [ "${HELIX_TEST_MODE:-0}" = "1" ] && [ -n "${DOCS_DIR:-}" ]; then DOCS="$DOCS_DIR"

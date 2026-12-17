@@ -102,7 +102,7 @@ fail=0
 failx() { fail=1; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== R6 regression guard: control needle -- fixtures + the fixed tool + pinned copy all exist ==="
 for p in "$IMPL" "$LIB" "$PINNED" \

@@ -98,7 +98,7 @@ elif ! command -v jq >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; th
   warn "⚠️  SKIP     runtime checks (jq/python3 absent — honest skip, §11.4.3)"
 else
   TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cm_label_sync_ad.XXXXXX")"
-  trap 'rm -rf "$TMPD"' EXIT
+  trap 'rm -rf "${TMPD:?}"' EXIT
   if nice -n 10 bash "$ad/tests/test_adapters.sh" >"$TMPD/hermetic.log" 2>&1; then
     say "✅ PASS     hermetic suite: $(tail -1 "$TMPD/hermetic.log")"
   else

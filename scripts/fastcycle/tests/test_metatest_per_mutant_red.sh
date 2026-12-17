@@ -391,7 +391,7 @@ fi
 # UNKNOWN fingerprint, mixed fingerprints or any other commit is not evidence
 # for this candidate. Honest limit: HEAD does not cover uncommitted edits.
 if [ -n "$METATEST_TSV" ] && [ -f "$METATEST_TSV" ]; then
-  _mt_head="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)"
+  _mt_head="$(git -C "${ROOT:?}" rev-parse HEAD 2>/dev/null)"
   _mt_cands="$(awk -F'\t' 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "candidate_fingerprint") c = i; next }
                           $0 != "" { print (c ? $c : "<no candidate_fingerprint column>") }' "$METATEST_TSV" | sort -u)"
   if [ -z "$_mt_head" ]; then

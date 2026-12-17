@@ -102,7 +102,7 @@ is_allowlisted() {
     return 1
 }
 
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+tmp=$(mktemp -d); trap 'rm -rf "${tmp:?}"' EXIT
 
 # Enumerate content-hashed candidates once. A root that does not exist is a
 # BLIND (a scan that silently found nothing would look exactly like a clean

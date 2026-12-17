@@ -41,7 +41,7 @@ note() { echo "MUTATION-TEST: $*"; }
 fail() { echo "MUTATION-TEST-FAIL: $*" >&2; fails=$((fails + 1)); }
 
 scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
+trap 'rm -rf "${scratch:?}"' EXIT
 
 mkdir -p "${scratch}/docs/guides"
 cat > "${scratch}/docs/guides/MANIFEST.tsv" <<'M'

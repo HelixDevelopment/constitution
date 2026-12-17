@@ -53,7 +53,7 @@ CONST="$(cd "$HERE/../.." && pwd -P)"
 GATE="$HERE/cm_agent_type_label.sh"
 [ -f "$GATE" ] || { echo "META: gate missing: $GATE" >&2; exit 2; }
 T="$(mktemp -d "${TMPDIR:-/tmp}/cm_atl_mut.XXXXXX")"
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "${T:?}"' EXIT
 rc=0
 ncase=0; tsum=0
 note() { echo "$@"; }

@@ -87,7 +87,7 @@ for d in "$fx"/golden-bad-*; do
   bads="$bads ${d##*/}"
 done
 wantdir=$(mktemp -d) || { echo "triple_harness: cannot create temp dir (TMPDIR unusable)" >&2; exit 2; }
-trap 'rm -rf "$wantdir"' EXIT
+trap 'rm -rf "${wantdir:?}"' EXIT
 for c in $bads; do
   [ -s "$fx/$c/expected" ] || { echo "triple_harness: missing/empty $fx/$c/expected (C-005)" >&2; exit 2; }
   [ -f "$fx/$c/input" ] || { echo "triple_harness: missing $fx/$c/input" >&2; exit 2; }

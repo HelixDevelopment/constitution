@@ -1017,7 +1017,7 @@ REAL_MT_SHA="$(sha256sum "$REAL_MT" 2>/dev/null | awk '{print $1}')"
 # V3 round 4 m6: rows carry the writer's real candidate_fingerprint column
 # (fc_timer.sh: `git rev-parse HEAD`); CAND (default: this checkout's HEAD)
 # is what the run claims to have measured, NOCOL=1 drops the column.
-REAL_HEAD="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)"
+REAL_HEAD="$(git -C "${ROOT:?}" rev-parse HEAD 2>/dev/null)"
 mk_bound_archive() { # mk_bound_archive DIR SHA_LINE [CAND] [NOCOL]
   local cand="${3:-$REAL_HEAD}"
   mkdir -p "$1/20260105T000000Z_run"

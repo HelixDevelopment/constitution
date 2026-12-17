@@ -6,7 +6,7 @@
 # Usage: bash test_lumen_verify.sh   (exit 0 = all pass). No network, no real index.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); V="$HERE/../lumen_verify.sh"
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 fail=0; ok(){ echo "PASS $1"; }; bad(){ echo "FAIL $1"; fail=1; }
 # stub: result order keyed by query word; emits the <result:file ...> + score format of lumen --summary
 cat > "$T/lumen" <<'STUB'

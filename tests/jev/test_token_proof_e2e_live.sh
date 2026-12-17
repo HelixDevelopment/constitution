@@ -25,7 +25,7 @@ TMPDIR="${TP_TMPDIR:-/tmp}"; export TMPDIR
 . "$HERE/lib_assert.sh"
 SCRIPT="${TP_SCRIPT_UNDER_TEST:-$REPO/scripts/jev/jev-token-proof.sh}"
 [ -f "$SCRIPT" ] || { echo "missing harness: $SCRIPT" >&2; exit 1; }
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 command -v jq   >/dev/null 2>&1 || { assert_skip "jq absent"; finish; exit 0; }
 command -v curl >/dev/null 2>&1 || { assert_skip "curl absent"; finish; exit 0; }
 

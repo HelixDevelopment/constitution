@@ -122,7 +122,7 @@ else
 fi
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 # =============================================================================
 # Section A -- bypass #1 (R5-B1 repro #1), via the REAL build-map CLI:

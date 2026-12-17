@@ -34,7 +34,7 @@ gate="${here}/cm_lumen_scoped_fresh.sh"
 generator="${repo_root}/scripts/lumen/gen_lumenignore.py"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 SCOPE="$D/config/lumen/scope.json"
 IGNORE="$D/.lumenignore"
 
@@ -67,7 +67,7 @@ mkdir -p "$D/config/lumen" "$D/scripts/lumen"
 for d in scripts tests skills actions config templates plugins progressive; do mkdir -p "$D/$d"; done
 # The gate's positive control needle is '/.git/' (present in any conforming scope). The scratch
 # tree must therefore BE a git root, or the needle cannot be emitted and every case reads BLIND.
-git -C "$D" init -q
+git -C "${D:?}" init -q
 printf '#!/usr/bin/env bash\necho hi\n' > "$D/scripts/x.sh"
 printf 'sample\n' > "$D/tests/y.txt"
 cat > "$SCOPE" <<'JSON'

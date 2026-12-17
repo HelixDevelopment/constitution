@@ -32,7 +32,7 @@ export CODEGRAPH_NO_UPDATE_CHECK=1 DO_NOT_TRACK=1 CODEGRAPH_TELEMETRY=0
 export HOME="$tmp/home" CLAUDE_CONFIG_DIR="$tmp/cfg"; mkdir -p "$HOME" "$CLAUDE_CONFIG_DIR"
 unset CODEGRAPH_NO_DAEMON CODEGRAPH_NO_WATCH CODEGRAPH_MCP_TOOLS CODEGRAPH_QUERY_POOL_SIZE CODEGRAPH_MCP_READONLY CODEGRAPH_MCP_PROJECT HELIX_CODEGRAPH_MCP_RUNNER
 STOCK_BIN="$(PATH="$PATH" command -v codegraph)" || { echo "META BLIND: no stock codegraph on PATH" >&2; exit 2; }
-STOCK_SRC="${STOCK_SRC:-$(cd "$CGD" && python3 -c 'import fk_index_patch as m; print(m.default_src())' 2>/dev/null)}"
+STOCK_SRC="${STOCK_SRC:-$(cd "${CGD:?}" && python3 -c 'import fk_index_patch as m; print(m.default_src())' 2>/dev/null)}"
 [ -d "$STOCK_SRC/lib/dist" ] || { echo "META BLIND: cannot resolve the stock package source" >&2; exit 2; }
 eval "$(sed -n '/^mkfx() {/,/^}/p' "$CGD/tests/test_mcp_readonly.sh")"      # mkfx: tiny git project indexed by the stock writer
 export HELIX_CODEGRAPH_SRC="$STOCK_SRC" HELIX_CODEGRAPH_RUNNER_DIR="$tmp/runners"
@@ -139,7 +139,7 @@ CG_HEALTH_TOOL="$tmp/tool_noroundtrip.py" expect_gate TOOL-EXITS-0-WITHOUT-ROUND
 P="$(newproj BUSY)"; wrap_json "$P" "$W_OK"; CG_HEALTH_TOOL="$tmp/tool_busy.py" expect_gate BUSY 3 "$P"
 P="$(newproj NOTHING-DECLARED)"; rm -rf "${P:?}/.codegraph" "$P/.mcp.json"; expect_gate NOTHING-DECLARED 3 "$P"
 # R2-F6: a `.codegraph` directory holding only a tracked .gitignore (every constitution checkout) is NOT an index: SKIP, never FAIL
-P="$(newproj NOTHING-DECLARED-GITIGNORE-ONLY)"; rm -rf "$P/.codegraph" "$P/.mcp.json"; mkdir -p "$P/.codegraph"; printf '*\n' > "$P/.codegraph/.gitignore"; expect_gate NOTHING-DECLARED-GITIGNORE-ONLY 3 "$P"
+P="$(newproj NOTHING-DECLARED-GITIGNORE-ONLY)"; rm -rf "${P:?}/.codegraph" "${P:?}/.mcp.json"; mkdir -p "${P:?}/.codegraph"; printf '*\n' > "${P:?}/.codegraph/.gitignore"; expect_gate NOTHING-DECLARED-GITIGNORE-ONLY 3 "${P:?}"
 # control needle for the case above: the same project WITH the index database and no declared server must NOT skip
 P="$(newproj INDEXED-NOT-DECLARED)"; rm -f "$P/.mcp.json"; expect_gate INDEXED-NOT-DECLARED 1 "$P"
 P="$(newproj GATE-REFUSES-HEAL)"; wrap_json "$P" "$W_OK"; expect_gate GATE-REFUSES-HEAL 2 "$P" --heal
@@ -148,24 +148,24 @@ expect_gate GATE-REFUSES-NO-ROUNDTRIP 2 "$P" --no-roundtrip
 echo "── Part 1b: tool-level cases (WAL thresholds + self-heal safety)"
 tool() { (cd "$1" && timeout 400 python3 "${TOOL_UNDER_TEST:-$TOOL}" --project "$1" "${@:2}" 2>&1); }
 P="$(newproj WAL-OVERSIZE)"; wrap_json "$P" "$W_OK"; truncate -s 2G "$P/.codegraph/codegraph.db-wal"
-OUT="$(tool "$P" --no-roundtrip --wal-fail-gib 1)"; RC=$?
+OUT="$(tool "${P:?}" --no-roundtrip --wal-fail-gib 1)"; RC=$?
 { [ "$RC" = 1 ] && grep -q '^HEALTH H5 FAIL ' <<<"$OUT"; } && ok "WAL-OVERSIZE (2 GiB WAL, fail >= 1 GiB) -> H5 FAIL, rc 1" || { fail "WAL-OVERSIZE expected H5 FAIL rc 1 (rc=$RC)"; sed 's/^/       /' <<<"$OUT" | grep H5; }
 P="$(newproj WAL-SMALL)"; wrap_json "$P" "$W_OK"
-OUT="$(tool "$P" --no-roundtrip --wal-fail-gib 1)"; RC=$?
+OUT="$(tool "${P:?}" --no-roundtrip --wal-fail-gib 1)"; RC=$?
 grep -q '^HEALTH H5 PASS ' <<<"$OUT" && ok "WAL-SMALL healthy copy -> H5 PASS (golden-FALSE for the WAL check)" || fail "WAL-SMALL expected H5 PASS"
 
 P="$(newproj HEAL-REAPS-DEAD-LOCK)"; wrap_json "$P" "$W_OK"
 printf '999999' > "$P/.codegraph/codegraph.lock"; printf '{"pid":999998,"mode":"daemon","startedAt":1,"ready":false}' > "$P/.codegraph/writer.pid"
-OUT="$(tool "$P" --heal --no-roundtrip)"
+OUT="$(tool "${P:?}" --heal --no-roundtrip)"
 { grep -q '^HEAL A1 DONE moved codegraph.lock' <<<"$OUT" && grep -q '^HEAL A1 DONE moved writer.pid' <<<"$OUT" && [ ! -e "$P/.codegraph/codegraph.lock" ] && [ ! -e "$P/.codegraph/writer.pid" ] \
   && [ -n "$(ls "$P"/.codegraph/index_runs/health_reaped_*/codegraph.lock 2>/dev/null)" ]; } \
   && ok "HEAL-REAPS-DEAD-LOCK moves dead-holder files aside (reversible), nothing deleted" || { fail "HEAL-REAPS-DEAD-LOCK"; sed 's/^/       /' <<<"$OUT" | grep -E "H4|HEAL"; }
 P="$(newproj HEAL-REAPS-PID-REUSE)"; wrap_json "$P" "$W_OK"; printf '%s' "$OTHERPID" > "$P/.codegraph/codegraph.lock"
-OUT="$(tool "$P" --heal --no-roundtrip)"
+OUT="$(tool "${P:?}" --heal --no-roundtrip)"
 { grep -q '^HEAL A1 DONE moved codegraph.lock' <<<"$OUT" && [ ! -e "$P/.codegraph/codegraph.lock" ]; } \
   && ok "HEAL-REAPS-PID-REUSE: a live NON-codegraph pid does not make a lock live" || { fail "HEAL-REAPS-PID-REUSE"; sed 's/^/       /' <<<"$OUT" | grep -E "H4|HEAL"; }
 P="$(newproj HEAL-KEEPS-LIVE-CODEGRAPH-HOLDER)"; wrap_json "$P" "$W_OK"; printf '%s' "$CGPID" > "$P/.codegraph/codegraph.lock"
-OUT="$(tool "$P" --heal --no-roundtrip)"
+OUT="$(tool "${P:?}" --heal --no-roundtrip)"
 { [ -e "$P/.codegraph/codegraph.lock" ] && ! grep -q '^HEAL A1 DONE moved codegraph.lock' <<<"$OUT" && kill -0 "$CGPID" 2>/dev/null; } \
   && ok "HEAL-KEEPS-LIVE-CODEGRAPH-HOLDER: a live codegraph holder's lock is never touched and the holder is not killed" || { fail "HEAL-KEEPS-LIVE-CODEGRAPH-HOLDER"; sed 's/^/       /' <<<"$OUT" | grep -E "H4|HEAL"; }
 
@@ -179,12 +179,12 @@ os.kill(os.getpid(), 9)
 PY
 }
 P="$(newproj HEAL-CHECKPOINT)"; wrap_json "$P" "$W_OK"; mk_wal "$P" 2>/dev/null; B="$(stat -c %s "$P/.codegraph/codegraph.db-wal" 2>/dev/null || echo 0)"
-OUT="$(tool "$P" --heal --no-roundtrip --wal-warn-mb 1)"; A="$(stat -c %s "$P/.codegraph/codegraph.db-wal" 2>/dev/null || echo 0)"
+OUT="$(tool "${P:?}" --heal --no-roundtrip --wal-warn-mb 1)"; A="$(stat -c %s "${P:?}/.codegraph/codegraph.db-wal" 2>/dev/null || echo 0)"
 { [ "$B" -gt 1048576 ] && grep -q '^HEAL A2 DONE wal_checkpoint(TRUNCATE)' <<<"$OUT" && [ "$A" -lt "$B" ]; } \
   && ok "HEAL-CHECKPOINT: WAL $B -> $A bytes via wal_checkpoint(TRUNCATE) with no live holder" || { fail "HEAL-CHECKPOINT (before=$B after=$A)"; sed 's/^/       /' <<<"$OUT" | grep -E "H5|HEAL"; }
 P="$(newproj HEAL-CHECKPOINT-SKIPPED-WITH-HOLDER)"; wrap_json "$P" "$W_OK"; mk_wal "$P" 2>/dev/null; B="$(stat -c %s "$P/.codegraph/codegraph.db-wal" 2>/dev/null || echo 0)"
 python3 -c 'import sqlite3,sys,time; c=sqlite3.connect(sys.argv[1]); c.execute("select 1 from sqlite_master limit 1").fetchall(); time.sleep(300)' "$P/.codegraph/codegraph.db" & HOLD=$!; PIDS="$PIDS $HOLD"; sleep 1
-OUT="$(tool "$P" --heal --no-roundtrip --wal-warn-mb 1)"; kill "$HOLD" 2>/dev/null
+OUT="$(tool "${P:?}" --heal --no-roundtrip --wal-warn-mb 1)"; kill "$HOLD" 2>/dev/null
 grep -q '^HEAL A2 SKIP live holder' <<<"$OUT" && ok "HEAL-CHECKPOINT-SKIPPED-WITH-HOLDER: no checkpoint while a process holds the database open" || { fail "HEAL-CHECKPOINT-SKIPPED-WITH-HOLDER"; sed 's/^/       /' <<<"$OUT" | grep -E "H5|HEAL"; }
 P="$(newproj HEAL-NEVER-FAKES)"; wrap_json "$P" "$W_DRIFT"
 OUT="$(HELIX_CODEGRAPH_RUNNER_DIR="$tmp/runners_drift2" tool "$P" --heal)"; RC=$?
@@ -234,7 +234,7 @@ mut_gate G1-no-roundtrip-evidence-required 's/if grep -q .^HEALTH H1 PASS . <<<"
 mut_gate G2-busy-reads-as-pass 's/^  4) echo .*$/  4) echo "PASS"; exit 0 ;;/' \
   && { P="$tmp/cases/BUSY"; CG_HEALTH_TOOL="$tmp/tool_busy.py" g "$P"; [ "$GRC" = 3 ] && fail "gate mutant G2-busy-reads-as-pass SURVIVED" || ok "gate mutant G2-busy-reads-as-pass killed"; }
 mut_gate G3-heal-allowed 's/^    --no-roundtrip|--heal) .*$/    --no-roundtrip|--heal) args+=("$1"); shift ;;/' \
-  && { P="$tmp/cases/GATE-REFUSES-HEAL"; g "$P" --heal; [ "$GRC" = 2 ] && fail "gate mutant G3-heal-allowed SURVIVED" || ok "gate mutant G3-heal-allowed killed"; }
+  && { P="$tmp/cases/GATE-REFUSES-HEAL"; g "${P:?}" --heal; [ "$GRC" = 2 ] && fail "gate mutant G3-heal-allowed SURVIVED" || ok "gate mutant G3-heal-allowed killed"; }
 unset GATE_UNDER_TEST
 for p in $PIDS; do kill "$p" 2>/dev/null; done
 [ "$bad" = 0 ] && echo "META PASS — CM-CODEGRAPH-MCP-HEALTH classifies every fixture and kills every mutant" || { echo "META FAIL"; exit 1; }

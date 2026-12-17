@@ -25,7 +25,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_work_track_binding_hook_main_default_tested.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }

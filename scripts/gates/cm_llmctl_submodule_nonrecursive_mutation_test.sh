@@ -15,7 +15,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${GATE_UNDER_TEST:-$here/cm_llmctl_submodule_nonrecursive.sh}"
 [ -r "$gate" ] || { echo "META: gate missing" >&2; exit 2; }
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 bad=0
 # --- plumbing helpers (all objects go into repo $R) ---

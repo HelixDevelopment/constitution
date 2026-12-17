@@ -21,7 +21,7 @@ JEV_STATS_REPORT="$FIX/evidence/jev-stats-report.txt" \
 say "GREEN on genuine fixture harness confirmed"
 
 # Mutation: after.jsonl := before.jsonl with usage x1.2.
-SBX=$(mktemp -d); trap 'rm -rf "$SBX" "$GREEN_LOG"' EXIT
+SBX=$(mktemp -d); trap 'rm -rf "${SBX:?}" "${GREEN_LOG:?}"' EXIT
 cp "$FIX/evidence/before.jsonl" "$SBX/after.jsonl"
 cp "$FIX/evidence/before.config" "$SBX/before.config"
 cp "$FIX/evidence/after.config" "$SBX/after.config"
@@ -63,7 +63,7 @@ JEV_DECISIONS="$FIX/evidence/decisions.jsonl" bash "$GATE" > "$SBX/outC.log" 2>&
   || { say "MUTATION C SURVIVED: empty BEFORE/AFTER passed vacuously"; rc=1; }
 
 # Mutation D (G4): no real pair configured => BLIND (rc 2), never GREEN from bundled fixtures.
-( cd "$SBX" && env -u JEV_BEFORE -u JEV_AFTER JEV_EVIDENCE_DIR="$SBX/none" bash "$GATE" > "$SBX/outD.log" 2>&1 ); drc=$?
+( cd "${SBX:?}" && env -u JEV_BEFORE -u JEV_AFTER JEV_EVIDENCE_DIR="${SBX:?}/none" bash "$GATE" > "${SBX:?}/outD.log" 2>&1 ); drc=$?
 { [ "$drc" -eq 2 ] && grep -q 'BLIND' "$SBX/outD.log"; } \
   && say "RED flip D asserted: no configured pair is BLIND (rc 2)" \
   || { say "MUTATION D SURVIVED: gate produced a verdict (rc $drc) without a real pair"; rc=1; }

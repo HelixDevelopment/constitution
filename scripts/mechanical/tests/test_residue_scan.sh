@@ -13,7 +13,7 @@ source "$TESTS_DIR/lib/assert.sh"
 SCAN="$TESTS_DIR/../residue_scan.sh"
 TOOLDIR="$(cd "$TESTS_DIR/.." && pwd)"
 
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 TREE="$TMP/tree"; mkdir -p "$TREE/src" "$TREE/docs"
 printf 'int main(void){return 0;}\n'            > "$TREE/src/clean.c"
 printf 'ordinary prose about the system\n'      > "$TREE/docs/guide.md"

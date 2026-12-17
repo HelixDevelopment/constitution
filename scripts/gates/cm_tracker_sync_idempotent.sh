@@ -26,7 +26,7 @@ GATE="CM-TRACKER-SYNC-IDEMPOTENT"
 
 resolve_root() {
   if [ "${HELIX_TEST_MODE:-0}" = "1" ] && [ -n "${PROJECT_ROOT:-}" ]; then printf '%s' "$PROJECT_ROOT"; return; fi
-  git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/../.." && pwd)
+  git -C "${HERE:?}" rev-parse --show-toplevel 2>/dev/null || (cd "${HERE:?}/../.." && pwd)
 }
 ROOT="$(resolve_root)"
 rooted() { case "$1" in "$ROOT"/*) return 0;; *) return 1;; esac; }

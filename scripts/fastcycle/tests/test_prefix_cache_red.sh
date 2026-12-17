@@ -178,9 +178,9 @@ if ! command -v sqlite3 >/dev/null 2>&1; then
 fi
 
 TMP="$(mktemp -d)" || { echo "cannot create temp dir (TMPDIR unusable)" >&2; exit 2; }
-trap 'rm -rf "$TMP"' EXIT
-trap 'rm -rf "$TMP"; exit 130' INT
-trap 'rm -rf "$TMP"; exit 143' TERM
+trap 'rm -rf "${TMP:?}"' EXIT
+trap 'rm -rf "${TMP:?}"; exit 130' INT
+trap 'rm -rf "${TMP:?}"; exit 143' TERM
 
 FAIL=0; N=0
 chk() { N=$((N+1)); if [ "$2" = "1" ]; then echo "PASS[$N]: $1"; else echo "FAIL[$N]: $1"; FAIL=$((FAIL+1)); fi; }

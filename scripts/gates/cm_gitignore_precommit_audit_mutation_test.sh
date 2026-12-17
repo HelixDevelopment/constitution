@@ -95,32 +95,32 @@ else bad "M1 clean scratch tree returned ${rc}, expected 0 (§11.4.201(1))"; fi
 
 T="$(make_git_tree mut_tracked_env)"
 printf 'SECRET=planted\n' > "$T/.env"
-git -C "$T" add -f .env >/dev/null 2>&1
-git -C "$T" commit -qm "plant a tracked .env" >/dev/null 2>&1
+git -C "${T:?}" add -f .env >/dev/null 2>&1
+git -C "${T:?}" commit -qm "plant a tracked .env" >/dev/null 2>&1
 rc=$(run_gate "$T")
 if [ "$rc" -eq 1 ]; then ok "M2 MUTATION: a tracked .env in a real index ⇒ exit 1"
 else bad "M2 tracked .env returned ${rc}, expected 1 — the anti-bluff invariant is not load-bearing"; fi
 
 T="$(make_git_tree mut_tracked_key)"
 printf 'planted\n' > "$T/id_rsa"
-git -C "$T" add -f id_rsa >/dev/null 2>&1
-git -C "$T" commit -qm "plant a tracked id_rsa" >/dev/null 2>&1
+git -C "${T:?}" add -f id_rsa >/dev/null 2>&1
+git -C "${T:?}" commit -qm "plant a tracked id_rsa" >/dev/null 2>&1
 rc=$(run_gate "$T")
 if [ "$rc" -eq 1 ]; then ok "M3 MUTATION: a tracked SSH key ⇒ exit 1"
 else bad "M3 tracked id_rsa returned ${rc}, expected 1"; fi
 
 T="$(make_git_tree mut_no_ignore_file)"
 rm -f -- "$T/.gitignore"
-git -C "$T" rm -q --cached .gitignore >/dev/null 2>&1
-git -C "$T" commit -qm "drop the ignore file" >/dev/null 2>&1
+git -C "${T:?}" rm -q --cached .gitignore >/dev/null 2>&1
+git -C "${T:?}" commit -qm "drop the ignore file" >/dev/null 2>&1
 rc=$(run_gate "$T")
 if [ "$rc" -eq 1 ]; then ok "M4 MUTATION: no ignore file ⇒ exit 1"
 else bad "M4 missing ignore file returned ${rc}, expected 1"; fi
 
 T="$(make_git_tree mut_no_env_rule)"
 printf '%s\n' '*.pem' 'node_modules/' > "$T/.gitignore"
-git -C "$T" add .gitignore >/dev/null 2>&1
-git -C "$T" commit -qm "drop the .env rule" >/dev/null 2>&1
+git -C "${T:?}" add .gitignore >/dev/null 2>&1
+git -C "${T:?}" commit -qm "drop the .env rule" >/dev/null 2>&1
 rc=$(run_gate "$T")
 if [ "$rc" -eq 1 ]; then ok "M5 MUTATION: ignore file without the .env rule ⇒ exit 1"
 else bad "M5 missing .env rule returned ${rc}, expected 1"; fi

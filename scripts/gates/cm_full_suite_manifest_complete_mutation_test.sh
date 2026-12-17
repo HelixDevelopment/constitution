@@ -106,15 +106,20 @@ cleanup() { [ -n "${T:-}" ] && [ -d "${T:?}" ] && rm -rf -- "${T:?}"; }
 trap cleanup EXIT
 GT="$T/gate_tmp"; RT="$T/runner_tmp"; NOHOOKS="$T/nohooks"
 mkdir -p "$GT" "$RT" "$NOHOOKS" || { echo "[mutation:manifest-complete] setup: mkdir failed" >&2; exit 2; }
+# `git -C ""` and `cd ""` stay where they are. So an empty fixture path must never reach git (gitc,
+# ginit refuse it; every $(fixture) call is checked), and as a second layer the current directory is
+# moved into the scratch dir, never left in the caller's repository.
+[[ "$GATE" == /* ]] || GATE="$PWD/$GATE"
+cd "${T:?}" || { echo "[mutation:manifest-complete] setup: cd to the scratch dir failed" >&2; exit 2; }
 
 pass=0; fail=0; runs=0; leak=""
 ok() { pass=$((pass + 1)); [ "$QUIET" = 1 ] || echo "ok   $1"; }
 ko() { fail=$((fail + 1)); echo "FAIL $1"; }
 setup_bug() { echo "[mutation:manifest-complete] setup: $1" >&2; exit 2; }
 # gitc <dir> ...: git on a fixture repository, no global/system config, no hooks, literal pathspecs.
-gitc() { GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --literal-pathspecs -C "$1" -c user.email=a@b -c user.name=t -c core.hooksPath="$NOHOOKS" "${@:2}"; }
-ginit() { GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q --template= "$1"; }
-runner() { GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TMPDIR="$RT" bash "$1/scripts/run_full_suite.sh" --root "$1" "${@:2}"; }
+gitc() { : "${1:?gitc: empty fixture directory, refusing to run git in the current directory}"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --literal-pathspecs -C "$1" -c user.email=a@b -c user.name=t -c core.hooksPath="$NOHOOKS" "${@:2}"; }
+ginit() { : "${1:?ginit: empty fixture directory}"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q --template= "$1"; }
+runner() { : "${1:?runner: empty fixture directory}"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TMPDIR="$RT" bash "$1/scripts/run_full_suite.sh" --root "$1" "${@:2}"; }
 commit() { gitc "$1" add -A && gitc "$1" commit -q -m "$2"; }
 
 # mkfix <dir>: a git repo with the real runner, two test files, a guide with a census block, and a
@@ -127,6 +132,8 @@ mkfix() {
     cp "$ROOT/scripts/lib/safe_rm.sh" "$ROOT/scripts/lib/protected_paths.list" "$d/scripts/lib/" || setup_bug "copy safe_rm"
     printf '#!/usr/bin/env bash\necho "passed=1 failed=0"\n' >"$d/tests/a/test_one.sh"
     printf '#!/usr/bin/env bash\necho "passed=1 failed=0"\n' >"$d/tests/a/test_two.sh"
+    # the runner refuses to accept an excluded row without a ratchet ceiling (R-05); RM4 excludes one
+    printf 'ceiling=1\nadopted_rows=1\n' >"$d/config/full_suite_excluded_ratchet_baseline.txt" || setup_bug "ratchet baseline in $d"
     printf '# guide\n\n<!-- census:begin -->\nx\n<!-- census:end -->\n' >"$d/docs/guides/full_suite_runner_guide.md"
     ginit "$d" || setup_bug "git init $d"
     gitc "$d" add -A || setup_bug "git add $d"
@@ -236,91 +243,91 @@ else ko "read-only: the gate changed the inspected fixture"; fi
 # RO2: a tracked file whose stat data no longer matches the index (content unchanged). A porcelain
 # `git diff` refreshes, i.e. REWRITES, the index of such a repository even with
 # --no-optional-locks (measured, git 2.53.0); the gate must not.
-F="$(clone ro2)"; touch -d '@2000000000' "$F/tests/a/test_one.sh"
-if gitc "$F" diff-files --quiet; then setup_bug "ro2: the touched file must be stat-dirty"; fi
+F="$(clone ro2)" || exit 2; touch -d '@2000000000' "$F/tests/a/test_one.sh"
+if gitc "${F:?}" diff-files --quiet; then setup_bug "ro2: the touched file must be stat-dirty"; fi
 ix0="$(cd "$F/.git" && sha256sum index && stat -c '%Y %i' index)"
 gate "$F" "$T/ro2.log"; expect "RO2: a stat-dirty tracked file with unchanged content PASSes without a NOTE" 0 "$T/ro2.log" "PASS" "!NOTE"
 if [ "$(cd "$F/.git" && sha256sum index && stat -c '%Y %i' index)" = "$ix0" ]; then ok "RO2: the gate did not refresh (rewrite) the inspected repository's index"
 else ko "RO2: the gate rewrote the inspected repository's index (an index refresh by git diff)"; fi
 # RO3: an index git cannot read; HEAD is still judged and the NOTE says the state is unknown.
-F="$(clone ro3)"; printf 'not an index\n' >"$F/.git/index"
-if gitc "$F" ls-files -s >/dev/null 2>&1; then setup_bug "ro3: the index must be unreadable"; fi
+F="$(clone ro3)" || exit 2; printf 'not an index\n' >"$F/.git/index"
+if gitc "${F:?}" ls-files -s >/dev/null 2>&1; then setup_bug "ro3: the index must be unreadable"; fi
 gate "$F" "$T/ro3.log"; expect "RO3: an unreadable index still judges HEAD; the NOTE says unknown" 0 "$T/ro3.log" \
     "PASS" "staged: unknown, unstaged: unknown, untracked: unknown"
 
 # ---- golden-FALSE ------------------------------------------------------------------------------
-F="$(clone g1)"; printf 'notes\n' >"$F/scripts/helper_notes.md"; commit "$F" notes; committed_changed "$F"
+F="$(clone g1)" || exit 2; printf 'notes\n' >"$F/scripts/helper_notes.md"; commit "$F" notes; committed_changed "$F"
 gate "$F" "$T/g1.log"; expect "G1: a committed non-census file does not trip the gate" 0 "$T/g1.log" "PASS"
 
-F="$(clone w1)"; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_untracked.sh"; wt_changed "$F"
+F="$(clone w1)" || exit 2; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_untracked.sh"; wt_changed "$F"
 gate "$F" "$T/w1.log"; expect "W1: an untracked census file is not judged (PASS + NOTE)" 0 "$T/w1.log" "PASS" "staged: no, unstaged: no, untracked: yes" "were NOT judged"
 
-F="$(clone w2)"; printf '#!/usr/bin/env bash\necho x\n' >"$F/tests/a/test_[o]ne.sh"; wt_changed "$F"
+F="$(clone w2)" || exit 2; printf '#!/usr/bin/env bash\necho x\n' >"$F/tests/a/test_[o]ne.sh"; wt_changed "$F"
 gate "$F" "$T/w2.log"; expect "W2: an untracked test_[o]ne.sh next to test_one.sh is not judged (P04)" 0 "$T/w2.log" "PASS" "staged: no, unstaged: no, untracked: yes" "were NOT judged"
 
-F="$(clone w3)"; ln -s nowhere "$F/tests/a/test_dang.sh"; wt_changed "$F"
+F="$(clone w3)" || exit 2; ln -s nowhere "$F/tests/a/test_dang.sh"; wt_changed "$F"
 gate "$F" "$T/w3.log"; expect "W3: an untracked dangling test symlink is not judged (P05)" 0 "$T/w3.log" "PASS" "staged: no, unstaged: no, untracked: yes" "were NOT judged"
 
-F="$(clone w4)"; python3 -I -c 'import os,sys; os.remove(sys.argv[1])' "$F/tests/a/test_two.sh"; wt_changed "$F"
+F="$(clone w4)" || exit 2; python3 -I -c 'import os,sys; os.remove(sys.argv[1])' "$F/tests/a/test_two.sh"; wt_changed "$F"
 gate "$F" "$T/w4.log"; expect "W4: a test deleted only on disk is not judged (P06)" 0 "$T/w4.log" "PASS" "staged: no, unstaged: yes, untracked: no"
 
-F="$(clone w5)"; gitc "$F" mv tests/a/test_two.sh tests/a/test_deux.sh; wt_changed "$F"
+F="$(clone w5)" || exit 2; gitc "${F:?}" mv tests/a/test_two.sh tests/a/test_deux.sh; wt_changed "${F:?}"
 gate "$F" "$T/w5.log"; expect "W5: a staged, uncommitted rename is not judged (P14)" 0 "$T/w5.log" "PASS" "staged: yes, unstaged: no, untracked: no"
 
-F="$(clone w6)"; sed -i 's/ total=2$/ total=9/' "$F/docs/guides/full_suite_runner_guide.md"; wt_changed "$F"
+F="$(clone w6)" || exit 2; sed -i 's/ total=2$/ total=9/' "$F/docs/guides/full_suite_runner_guide.md"; wt_changed "$F"
 gate "$F" "$T/w6.log"; expect "W6: a guide edited only on disk is not judged (P26)" 0 "$T/w6.log" "PASS" "staged: no, unstaged: yes, untracked: no"
 
 # ---- RED mutations (committed) -----------------------------------------------------------------
-F="$(clone m1)"; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_registry_login.sh"; commit "$F" m1; committed_changed "$F"
+F="$(clone m1)" || exit 2; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_registry_login.sh"; commit "$F" m1; committed_changed "$F"
 gate "$F" "$T/m1.log"; expect "M1: a committed census file without a row FAILs" 1 "$T/m1.log" \
     "FAIL — census file without manifest row: tests/a/test_registry_login.sh" "1 manifest problem(s) in the committed tree"
 
-F="$(clone m2)"; edit_manifest "$F" replace "$ROW_TWO" ""; commit "$F" m2; committed_changed "$F"
+F="$(clone m2)" || exit 2; edit_manifest "$F" replace "$ROW_TWO" ""; commit "$F" m2; committed_changed "$F"
 gate "$F" "$T/m2.log"; expect "M2: a deleted row FAILs" 1 "$T/m2.log" "census file without manifest row: tests/a/test_two.sh"
 
-F="$(clone m3)"; gitc "$F" rm -q tests/a/test_two.sh; commit "$F" m3; committed_changed "$F"
+F="$(clone m3)" || exit 2; gitc "${F:?}" rm -q tests/a/test_two.sh; commit "${F:?}" m3; committed_changed "${F:?}"
 gate "$F" "$T/m3.log"; expect "M3: a stale row FAILs" 1 "$T/m3.log" "stale manifest row (no such test file / module): tests/a/test_two.sh"
 
-F="$(clone m4)"; sed -i 's/ total=2$/ total=7/' "$F/docs/guides/full_suite_runner_guide.md"; commit "$F" m4; committed_changed "$F"
+F="$(clone m4)" || exit 2; sed -i 's/ total=2$/ total=7/' "$F/docs/guides/full_suite_runner_guide.md"; commit "$F" m4; committed_changed "$F"
 gate "$F" "$T/m4.log"; expect "M4: a stale guide census block FAILs" 1 "$T/m4.log" "census block is stale"
 
-F="$(clone m5)"
+F="$(clone m5)" || exit 2
 for n in a b c; do printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_new_$n.sh"; done
 commit "$F" m5; committed_changed "$F"
 gate "$F" "$T/m5.log"; expect "M5: three committed census files without rows, all named" 1 "$T/m5.log" \
     "tests/a/test_new_a.sh" "tests/a/test_new_b.sh" "tests/a/test_new_c.sh" "3 manifest problem(s) in the committed tree"
 
-F="$(clone m6)"; edit_manifest "$F" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\texcluded\t-\t-\t-\toverride: reason: tool: m6\n'
+F="$(clone m6)" || exit 2; edit_manifest "$F" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\texcluded\t-\t-\t-\toverride: reason: tool: m6\n'
 commit "$F" m6; committed_changed "$F"
 gate "$F" "$T/m6.log"; expect "M6: an excluded row without an accepted lock FAILs (temp path stripped)" 1 "$T/m6.log" \
     "FAIL — excluded set (1 row(s)) is not accepted: config/full_suite_excluded.lock is absent"
 
-F="$(clone m7)"; gitc "$F" rm -q --cached tests/a/test_two.sh; gitc "$F" commit -q -m untrack; committed_changed "$F"
+F="$(clone m7)" || exit 2; gitc "${F:?}" rm -q --cached tests/a/test_two.sh; gitc "${F:?}" commit -q -m untrack; committed_changed "${F:?}"
 [ -f "$F/tests/a/test_two.sh" ] || setup_bug "m7: the file must stay on disk"
 gate "$F" "$T/m7.log"; expect "M7: a committed stale row hidden by the file left on disk FAILs (P07a)" 1 "$T/m7.log" \
     "stale manifest row (no such test file / module): tests/a/test_two.sh" "untracked: yes"
 
-F="$(clone w7)"; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_registry_login.sh"; commit "$F" w7; committed_changed "$F"
+F="$(clone w7)" || exit 2; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_registry_login.sh"; commit "$F" w7; committed_changed "$F"
 printf '#!/usr/bin/env bash\necho "census: sh/entry=2 total=2"\necho "RESULT: MANIFEST-OK"\nexit 0\n' >"$F/scripts/run_full_suite.sh"
 gate "$F" "$T/w7.log"; expect "W7: an uncommitted runner edit is not used; HEAD's own runner judges HEAD (FAIL + NOTE)" 1 "$T/w7.log" \
     "census file without manifest row: tests/a/test_registry_login.sh" "staged: no, unstaged: yes, untracked: no"
 
-F="$(clone d1)"; edit_manifest "$F" append "$ROW_ONE"; commit "$F" d1; committed_changed "$F"
+F="$(clone d1)" || exit 2; edit_manifest "$F" append "$ROW_ONE"; commit "$F" d1; committed_changed "$F"
 gate "$F" "$T/d1.log"; expect "D1: a committed duplicated row FAILs with the runner's reason (F1)" 1 "$T/d1.log" \
     "RESULT: MANIFEST-MISMATCH (manifest line" "duplicate path tests/a/test_one.sh)" "the runner refused the committed manifest"
 
-F="$(clone d2)"; edit_manifest "$F" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\tentry\tdefault\tbash\t-\n'
+F="$(clone d2)" || exit 2; edit_manifest "$F" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\tentry\tdefault\tbash\t-\n'
 commit "$F" d2; committed_changed "$F"
 gate "$F" "$T/d2.log"; expect "D2: a committed row with six columns FAILs with the runner's reason (F1)" 1 "$T/d2.log" "want 7 TAB columns, got 6"
 
-F="$(clone d3)"; gitc "$F" rm -q config/full_suite_manifest.tsv; commit "$F" d3; committed_changed "$F"
+F="$(clone d3)" || exit 2; gitc "${F:?}" rm -q config/full_suite_manifest.tsv; commit "${F:?}" d3; committed_changed "${F:?}"
 gate "$F" "$T/d3.log"; expect "D3: HEAD with the runner but no manifest FAILs" 1 "$T/d3.log" "carries scripts/run_full_suite.sh but no config/full_suite_manifest.tsv"
 
-F="$(clone d4)"; edit_manifest "$F" replace "# config/" $'# config\v/'; commit "$F" d4; committed_changed "$F"
+F="$(clone d4)" || exit 2; edit_manifest "$F" replace "# config/" $'# config\v/'; commit "$F" d4; committed_changed "$F"
 gate "$F" "$T/d4.log"; expect "D4: a committed manifest line with a vertical tab FAILs with the runner's reason" 1 "$T/d4.log" \
     "RESULT: MANIFEST-MISMATCH (manifest: config/full_suite_manifest.tsv line 1 holds the character"
 
-F="$(clone d5)"; printf '# lock\x0b\n' >"$F/config/full_suite_excluded.lock"; commit "$F" d5; committed_changed "$F"
+F="$(clone d5)" || exit 2; printf '# lock\x0b\n' >"$F/config/full_suite_excluded.lock"; commit "$F" d5; committed_changed "$F"
 gate "$F" "$T/d5.log"; expect "D5: a committed excluded lock with a vertical tab FAILs with the runner's reason" 1 "$T/d5.log" \
     "RESULT: MANIFEST-MISMATCH (excluded lock: config/full_suite_excluded.lock line 1 holds the character"
 
@@ -330,7 +337,7 @@ gate "$F" "$T/d5.log"; expect "D5: a committed excluded lock with a vertical tab
 # rm_fixture <name> <roster ids...>: a clone whose second row is an excluded row, accepted by the first roster id, committed.
 rm_fixture() {
     local name="${1:?}" f ids r
-    f="$(clone "$name")"; shift
+    f="$(clone "$name")" || exit 2; shift
     { echo '# id<TAB>who'; for ids in "$@"; do printf '%s\toperator %s\n' "$ids" "$ids"; done; } >"$f/config/full_suite_operators.roster"
     edit_manifest "$f" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\texcluded\t-\t-\t-\toverride: reason: tool: rm4 fixture\n'
     commit "$f" "rm4 roster + excluded row" || setup_bug "commit $name roster"
@@ -339,55 +346,55 @@ rm_fixture() {
     commit "$f" "rm4 accepted by $1" || setup_bug "commit $name acceptance"
     printf '%s' "$f"
 }
-F="$(rm_fixture rm4ok alice bob)"
+F="$(rm_fixture rm4ok alice bob)" || exit 2
 gate "$F" "$T/rm4ok.log"; expect "RM4 golden-FALSE: an excluded set last accepted by a rostered operator PASSes without a NOTE" 0 "$T/rm4ok.log" "PASS" "!not on the operator roster"
-F="$(rm_fixture rm4a alice bob)"
+F="$(rm_fixture rm4a alice bob)" || exit 2
 printf '# id<TAB>who\nbob\toperator bob\n' >"$F/config/full_suite_operators.roster"; commit "$F" "alice leaves the roster" || setup_bug "commit rm4a roster"; committed_changed "$F"
 gate "$F" "$T/rm4a.log"; expect "RM4a: the last acceptor was removed from the roster -> FAIL (not a PASS with a NOTE)" 1 "$T/rm4a.log" \
     "who is not on the operator roster" "FAIL"
-F="$(rm_fixture rm4b alice)"
+F="$(rm_fixture rm4b alice)" || exit 2
 printf '# id<TAB>who\nmallory\tforged\n' >"$F/config/full_suite_operators.roster"; commit "$F" "roster without the acceptor" || setup_bug "commit rm4b roster"; committed_changed "$F"
 gate "$F" "$T/rm4b.log"; expect "RM4b: a roster that never named the acceptor -> FAIL" 1 "$T/rm4b.log" "who is not on the operator roster" "FAIL"
-F="$(rm_fixture rm4c alice)"; gitc "$F" rm -q config/full_suite_operators.roster; commit "$F" "roster deleted" || setup_bug "commit rm4c"; committed_changed "$F"
+F="$(rm_fixture rm4c alice)" || exit 2; gitc "${F:?}" rm -q config/full_suite_operators.roster; commit "${F:?}" "roster deleted" || setup_bug "commit rm4c"; committed_changed "${F:?}"
 gate "$F" "$T/rm4c.log"; expect "RM4c: no roster at all while the excluded set is accepted -> FAIL" 1 "$T/rm4c.log" "excluded set last accepted by" "FAIL"
 
 # ---- BLIND -------------------------------------------------------------------------------------
-F="$(clone b1)"; gitc "$F" rm -q scripts/run_full_suite.sh; commit "$F" b1; committed_changed "$F"
+F="$(clone b1)" || exit 2; gitc "${F:?}" rm -q scripts/run_full_suite.sh; commit "${F:?}" b1; committed_changed "${F:?}"
 gate "$F" "$T/b1.log"; expect "B1: HEAD with a manifest but no runner is BLIND" 2 "$T/b1.log" "no runner file"
 
-F="$(clone b2)"; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_hidden.sh"; mkstub "$F" always_ok
+F="$(clone b2)" || exit 2; printf '#!/usr/bin/env bash\necho ok\n' >"$F/tests/a/test_hidden.sh"; mkstub "$F" always_ok
 gate "$F" "$T/b2.log"; expect "B2: a runner that answers OK to anything is caught by the control needle" 2 "$T/b2.log" "control needle"
 
-F="$(clone n1)"; mkstub "$F" needle_rc0
+F="$(clone n1)" || exit 2; mkstub "$F" needle_rc0
 gate "$F" "$T/n1.log"; expect "N1: a needle answer with exit 0 is BLIND" 2 "$T/n1.log" "control needle: the runner exited 0"
 i=2
 for pat in "census file without manifest row:" "stale manifest row" "excluded set (1 row(s))" "census block is stale" "RESULT: MANIFEST-MISMATCH"; do
-    F="$(clone "n$i")"; mkstub "$F" needle_drop "$pat"
+    F="$(clone "n$i")" || exit 2; mkstub "$F" needle_drop "$pat"
     gate "$F" "$T/n$i.log"; expect "N$i: a runner blind to the needle's '$pat' line is BLIND (F5)" 2 "$T/n$i.log" "control needle:"
     i=$((i + 1))
 done
-F="$(clone n7)"; mkstub "$F" dup_ok
+F="$(clone n7)" || exit 2; mkstub "$F" dup_ok
 gate "$F" "$T/n7.log"; expect "N7: a runner that accepts a duplicated row is BLIND" 2 "$T/n7.log" "did not refuse a duplicated manifest row"
-F="$(clone n8)"; mkstub "$F" gen_fail
+F="$(clone n8)" || exit 2; mkstub "$F" gen_fail
 gate "$F" "$T/n8.log"; expect "N8: a runner that cannot generate the needle manifest is BLIND" 2 "$T/n8.log" "could not generate"
 
-F="$(clone r1)"; mkstub "$F" canned "census: sh/entry=2 total=2" 0
+F="$(clone r1)" || exit 2; mkstub "$F" canned "census: sh/entry=2 total=2" 0
 gate "$F" "$T/r1.log"; expect "R1: exit 0 without 'RESULT: MANIFEST-OK' is BLIND" 2 "$T/r1.log" "without 'RESULT: MANIFEST-OK'"
-F="$(clone r2)"; mkstub "$F" canned "$(printf 'census: sh/entry=0 total=0\nRESULT: MANIFEST-OK')" 0
+F="$(clone r2)" || exit 2; mkstub "$F" canned "$(printf 'census: sh/entry=0 total=0\nRESULT: MANIFEST-OK')" 0
 gate "$F" "$T/r2.log"; expect "R2: MANIFEST-OK on a census total of 0 is BLIND" 2 "$T/r2.log" "census total of '0'"
-F="$(clone r3)"; mkstub "$F" canned "boom" 5
+F="$(clone r3)" || exit 2; mkstub "$F" canned "boom" 5
 gate "$F" "$T/r3.log"; expect "R3: an unexpected runner exit code is BLIND" 2 "$T/r3.log" "runner exit 5"
-F="$(clone r4)"; mkstub "$F" canned "MANIFEST: census file without manifest row: tests/a/test_x.sh" 3
+F="$(clone r4)" || exit 2; mkstub "$F" canned "MANIFEST: census file without manifest row: tests/a/test_x.sh" 3
 gate "$F" "$T/r4.log"; expect "R4: exit 3 without a result line is BLIND" 2 "$T/r4.log" "without a MANIFEST-MISMATCH result"
-F="$(clone r5)"; mkstub "$F" canned "RESULT: MANIFEST-MISMATCH (census instrument blind: git ls-files listed nothing)" 3
+F="$(clone r5)" || exit 2; mkstub "$F" canned "RESULT: MANIFEST-MISMATCH (census instrument blind: git ls-files listed nothing)" 3
 gate "$F" "$T/r5.log"; expect "R5: a 'census instrument blind' refusal is BLIND, not FAIL" 2 "$T/r5.log" "not a manifest defect" "census instrument blind"
-F="$(clone r6)"; mkstub "$F" canned "RESULT: MANIFEST-MISMATCH (manifest line x: duplicate path y)" 3
+F="$(clone r6)" || exit 2; mkstub "$F" canned "RESULT: MANIFEST-MISMATCH (manifest line x: duplicate path y)" 3
 gate "$F" "$T/r6.log"; expect "R6: a malformed 'manifest line' refusal is BLIND" 2 "$T/r6.log" "not a manifest defect"
-F="$(clone r7)"; mkstub "$F" canned "RESULT: MANIFEST-MISMATCH with no reason in parentheses" 3
+F="$(clone r7)" || exit 2; mkstub "$F" canned "RESULT: MANIFEST-MISMATCH with no reason in parentheses" 3
 gate "$F" "$T/r7.log"; expect "R7: a MANIFEST-MISMATCH with no MANIFEST: line and no readable reason is BLIND" 2 "$T/r7.log" \
     "without a MANIFEST: line or a readable reason"
 
-F="$(clone x1)"; mkdir -p "$F/sub/scripts" "$F/sub/config"; cp "$F/scripts/run_full_suite.sh" "$F/sub/scripts/"; cp "$F/config/full_suite_manifest.tsv" "$F/sub/config/"
+F="$(clone x1)" || exit 2; mkdir -p "$F/sub/scripts" "$F/sub/config"; cp "$F/scripts/run_full_suite.sh" "$F/sub/scripts/"; cp "$F/config/full_suite_manifest.tsv" "$F/sub/config/"
 gate "$F/sub" "$T/x1.log"; expect "X1: --root below the top of the work tree (runner on disk there) is BLIND" 2 "$T/x1.log" "not the top of its git work tree"
 X="$T/x2"; mkdir -p "$X/scripts" "$X/config"; ginit "$X" || setup_bug "init x2"; : >"$X/scripts/run_full_suite.sh"; : >"$X/config/full_suite_manifest.tsv"
 gate "$X" "$T/x2.log"; expect "X2: an unborn HEAD with files on disk is BLIND" 2 "$T/x2.log" "HEAD is unborn"
@@ -412,31 +419,31 @@ xdg() {
     printf '%s\n' "$3" >"$d/git/$2" || setup_bug "write xdg $1"
     printf '%s' "$d"
 }
-F="$(clone a1)"; XA="$(xdg a1 attributes '* text eol=crlf')"
+F="$(clone a1)" || exit 2; XA="$(xdg a1 attributes '* text eol=crlf')" || exit 2
 genv "$F" "$T/a1.log" XDG_CONFIG_HOME="$XA"; expect "A1: a caller's default attributes file with eol=crlf does not change the verdict" 0 "$T/a1.log" "PASS"
-F="$(clone a2)"; XA="$(xdg a2 attributes '*.tsv text working-tree-encoding=UTF-16LE')"
+F="$(clone a2)" || exit 2; XA="$(xdg a2 attributes '*.tsv text working-tree-encoding=UTF-16LE')" || exit 2
 genv "$F" "$T/a2.log" XDG_CONFIG_HOME="$XA"; expect "A2: a caller's default attributes file with working-tree-encoding does not make a correct HEAD FAIL" 0 "$T/a2.log" "PASS"
-F="$(clone a3)"; XA="$(xdg a3 ignore 'tests/')"
+F="$(clone a3)" || exit 2; XA="$(xdg a3 ignore 'tests/')" || exit 2
 genv "$F" "$T/a3.log" XDG_CONFIG_HOME="$XA"; expect "A3: a caller's default ignore file does not blind the needle" 0 "$T/a3.log" "PASS" "control needle seen"
-F="$(clone a4)"; XA="$(xdg a4 attributes '* text eol=crlf')"; edit_manifest "$F" append "$(printf 'tests/a/test_gone.sh\tsh\tentry\tdefault\tbash\t-\tauto')"$'\n'; commit "$F" a4 || setup_bug "commit a4"; committed_changed "$F"
+F="$(clone a4)" || exit 2; XA="$(xdg a4 attributes '* text eol=crlf')" || exit 2; edit_manifest "$F" append "$(printf 'tests/a/test_gone.sh\tsh\tentry\tdefault\tbash\t-\tauto')"$'\n'; commit "$F" a4 || setup_bug "commit a4"; committed_changed "$F"
 genv "$F" "$T/a4.log" XDG_CONFIG_HOME="$XA"; expect "A4: with that attributes file a stale committed row still FAILs" 1 "$T/a4.log" "stale manifest row" "test_gone.sh"
 
-F="$(clone l1)"; gitc "$F" rm -q --cached config/full_suite_manifest.tsv || setup_bug "rm l1"
+F="$(clone l1)" || exit 2; gitc "$F" rm -q --cached config/full_suite_manifest.tsv || setup_bug "rm l1"
 rm -f -- "${F:?}/config/full_suite_manifest.tsv"; ln -s no_such_manifest.tsv "$F/config/full_suite_manifest.tsv"; commit "$F" l1 || setup_bug "commit l1"; committed_changed "$F"
 genv "$F" "$T/l1.log"; expect "L1: a committed dangling-symlink manifest is a FAIL (manifest missing)" 1 "$T/l1.log" "manifest missing"
-F="$(clone l2base)"; W2="$T/l2wt"
-gitc "$F" worktree add -q --detach "$W2" HEAD >"$T/l2.setup.log" 2>&1 || setup_bug "worktree add: $(tail -n 2 "$T/l2.setup.log")"
+F="$(clone l2base)" || exit 2; W2="$T/l2wt"
+gitc "${F:?}" worktree add -q --detach "$W2" HEAD >"$T/l2.setup.log" 2>&1 || setup_bug "worktree add: $(tail -n 2 "$T/l2.setup.log")"
 [ -f "$W2/.git" ] || setup_bug "l2: the linked worktree has no gitfile"
 genv "$W2" "$T/l2.log"; expect "L2: a linked worktree (gitfile root) passes" 0 "$T/l2.log" "PASS"
-F="$(clone l3)"; FM="$T/l3_fsmonitor_ran"; HK="$T/l3_fsmonitor.sh"
+F="$(clone l3)" || exit 2; FM="$T/l3_fsmonitor_ran"; HK="$T/l3_fsmonitor.sh"
 printf '#!/usr/bin/env bash\n: >"%s"\nexit 1\n' "$FM" >"$HK"; chmod +x "$HK"
-gitc "$F" config core.fsmonitor "$HK" || setup_bug "config l3"
+gitc "${F:?}" config core.fsmonitor "$HK" || setup_bug "config l3"
 genv "$F" "$T/l3.log"; expect "L3: the inspected repository's fsmonitor setting is not run" 0 "$T/l3.log" "PASS"
 if [ -e "$FM" ]; then ko "L3: the fsmonitor hook of the inspected repository ran (marker $FM exists)"; else ok "L3: the fsmonitor hook did not run"; fi
-gitc "$F" -c core.fsmonitor="$HK" status --porcelain >/dev/null 2>&1
+gitc "${F:?}" -c core.fsmonitor="$HK" status --porcelain >/dev/null 2>&1
 if [ -e "$FM" ]; then ok "L3 needle: the same hook does run under a plain git status"; else setup_bug "l3: the fsmonitor needle hook never runs, so L3 proves nothing"; fi
 
-F="$(clone f1)"; FT="$T/f1_fst"; mkdir -p "$FT"
+F="$(clone f1)" || exit 2; FT="$T/f1_fst"; mkdir -p "$FT"
 genv "$F" "$T/f1.log" FULL_SUITE_TMPDIR="$FT"; expect "F1: an ambient FULL_SUITE_TMPDIR does not change the verdict" 0 "$T/f1.log" "PASS"
 if [ -z "$(find "$FT" -mindepth 1 -print -quit)" ]; then ok "F1: nothing was left in the ambient FULL_SUITE_TMPDIR"; else ko "F1: files left in the ambient FULL_SUITE_TMPDIR"; fi
 

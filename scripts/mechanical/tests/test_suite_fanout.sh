@@ -9,7 +9,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TESTS_DIR/lib/assert.sh"
 FANOUT="$TESTS_DIR/../suite_fanout.sh"
 
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 TREE="$TMP/tree"; mkdir -p "$TREE/t"
 
 printf 'printf "5 passed, 0 failed\\n"\n'            > "$TREE/t/a.sh"

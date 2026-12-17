@@ -267,18 +267,18 @@ fi
 echo
 echo "=== control needle #2: isolated scratch-repo stash content-scan ==="
 SCRATCH="$(mktemp -d)"
-trap 'rm -rf "$SCRATCH"' EXIT
-git -C "$SCRATCH" init -q
-git -C "$SCRATCH" config user.email "t129-scratch@example.invalid"
-git -C "$SCRATCH" config user.name "T129 scratch"
+trap 'rm -rf "${SCRATCH:?}"' EXIT
+git -C "${SCRATCH:?}" init -q
+git -C "${SCRATCH:?}" config user.email "t129-scratch@example.invalid"
+git -C "${SCRATCH:?}" config user.name "T129 scratch"
 echo "base" > "$SCRATCH/base.txt"
-git -C "$SCRATCH" add base.txt
-git -C "$SCRATCH" commit -q -m "base commit"
+git -C "${SCRATCH:?}" add base.txt
+git -C "${SCRATCH:?}" commit -q -m "base commit"
 
 NEEDLE_TOKEN="T129_CONTROL_NEEDLE_$(date +%s)_$$_$(head -c8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 echo "$NEEDLE_TOKEN" > "$SCRATCH/planted_marker.txt"
-git -C "$SCRATCH" add planted_marker.txt
-git -C "$SCRATCH" stash push -q -m "control-needle stash: $NEEDLE_TOKEN"
+git -C "${SCRATCH:?}" add planted_marker.txt
+git -C "${SCRATCH:?}" stash push -q -m "control-needle stash: $NEEDLE_TOKEN"
 
 # Independent inventory-scanning function (never borrowed from any real
 # custody_sweep implementation -- there is none yet): parses `git stash
@@ -288,7 +288,7 @@ scan_stash_for_file() {
   git -C "$1" stash show -p "$2" 2>/dev/null | grep -q "^diff --git a/$3 "
 }
 
-if git -C "$SCRATCH" stash list | grep -q "control-needle stash: $NEEDLE_TOKEN"; then
+if git -C "${SCRATCH:?}" stash list | grep -q "control-needle stash: $NEEDLE_TOKEN"; then
   echo "ok scratch stash created + listed (message contains the real planted"
   echo "   needle token)"
 else
@@ -297,7 +297,7 @@ else
   failx
 fi
 
-if scan_stash_for_file "$SCRATCH" "stash@{0}" "planted_marker.txt"; then
+if scan_stash_for_file "${SCRATCH:?}" "stash@{0}" "planted_marker.txt"; then
   echo "ok CONTROL NEEDLE PROVEN: the independent inventory-scanning function"
   echo "   genuinely finds the real, uniquely-identifiable planted file"
   echo "   (planted_marker.txt, needle $NEEDLE_TOKEN) inside a real git"
@@ -315,7 +315,7 @@ fi
 # A negative check on the SAME scanner + SAME real stash, for a file that
 # was NEVER planted -- proves the scanner does not simply always return
 # true (the false-positive guard, section 11.4.201(1)).
-if scan_stash_for_file "$SCRATCH" "stash@{0}" "definitely_never_planted_file_xyz.txt"; then
+if scan_stash_for_file "${SCRATCH:?}" "stash@{0}" "definitely_never_planted_file_xyz.txt"; then
   echo "NOT ok control needle #2 negative check FAILED: the scanner reported"
   echo "     finding a file that was never planted -- it is not genuinely"
   echo "     inspecting stash content, it always returns true"

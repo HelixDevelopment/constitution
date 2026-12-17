@@ -23,7 +23,7 @@
 set -uo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
 WRAP="$HERE/../lumen_mcp.sh"
-SCRATCH="$(mktemp -d)"; trap 'rm -rf "$SCRATCH"' EXIT
+SCRATCH="$(mktemp -d)"; trap 'rm -rf "${SCRATCH:?}"' EXIT
 export XDG_DATA_HOME="$SCRATCH/data"; mkdir -p "$XDG_DATA_HOME"
 FAILED=0; CASES=0
 ok()   { CASES=$((CASES + 1)); echo "T$1 PASS ${2:-}"; }

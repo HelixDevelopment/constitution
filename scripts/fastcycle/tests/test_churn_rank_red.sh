@@ -97,7 +97,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T090 RED: component age/churn ranking for the risk order (plan T-D05; SC-004) =="
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 # =============================================================================
 # Section A -- control needles (§11.4.273): confirm the CURRENT, REAL state
@@ -171,7 +171,7 @@ else
 fi
 
 # --- B1: known-present control needle -- a file with exactly 1 real commit
-B1_COUNT=$(cd "$CONST_ROOT" && git log --follow --oneline -- \
+B1_COUNT=$(cd "${CONST_ROOT:?}" && git log --follow --oneline -- \
     scripts/fastcycle/tests/test_render_keys_red.sh 2>/dev/null | wc -l)
 if [ "$B1_COUNT" -eq 1 ]; then
     ok "B1 control needle: test_render_keys_red.sh reports exactly 1 real"
@@ -373,7 +373,7 @@ STALE_TEST_PATH="device/rockchip/rk3588/tests/test_display2_stale_frame_handoff.
 
 VPD_COUNT=$(cd "$PRESENTER_ROOT" 2>/dev/null && git log --follow --oneline -- "$VPD_PATH" 2>/dev/null | wc -l)
 VPD_COUNT=${VPD_COUNT:-0}
-STALE_TEST_COUNT=$(cd "$REPO_ROOT" && git log --follow --oneline -- "$STALE_TEST_PATH" 2>/dev/null | wc -l)
+STALE_TEST_COUNT=$(cd "${REPO_ROOT:?}" && git log --follow --oneline -- "$STALE_TEST_PATH" 2>/dev/null | wc -l)
 STALE_TEST_COUNT=${STALE_TEST_COUNT:-0}
 ATM277_LIVE_SUM=$((VPD_COUNT + STALE_TEST_COUNT))
 

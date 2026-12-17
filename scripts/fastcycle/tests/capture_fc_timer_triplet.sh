@@ -221,7 +221,7 @@ _run_member() {
   log="$OUT_DIR/${PREFIX}_${m}_${RUN_ID}.log"
   mkdir -p "$WORK/tmp.$m" || { echo "FATAL: cannot create private TMPDIR for $m" >&2; echo 2 > "$WORK/$m.exit"; return; }
   date -u +%s > "$WORK/$m.started"
-  ( cd "$ROOT" && TMPDIR="$WORK/tmp.$m" FC_TIMING="$timing" FC_TIMER_RUN_ID="$fc_id" CAPTURE_TRIPLET_TSV_ROOT="$TSV_ROOT" \
+  ( cd "${ROOT:?}" && TMPDIR="$WORK/tmp.$m" FC_TIMING="$timing" FC_TIMER_RUN_ID="$fc_id" CAPTURE_TRIPLET_TSV_ROOT="$TSV_ROOT" \
     bash "$PREBUILD" > "$log" 2>&1 )
   echo "$?" > "$WORK/$m.exit"
   date -u +%s > "$WORK/$m.finished"

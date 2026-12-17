@@ -41,7 +41,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_no_narrative_only_pass.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 mkdir -p "$D/docs/evidence" "$D/qa-results"
 MANIFEST="$D/docs/evidence/narrative_reports_manifest.tsv"
 FREE_TEXT="$D/qa-results/report_free_text.md"

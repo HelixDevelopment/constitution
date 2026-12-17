@@ -11,7 +11,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TESTS_DIR/lib/assert.sh"
 CENSUS="$TESTS_DIR/../anchor_census.sh"
 
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 
 mk_carrier() { # mk_carrier FILE ID...
   local f="$1"; shift

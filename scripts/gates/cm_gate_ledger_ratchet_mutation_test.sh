@@ -55,7 +55,7 @@ note() { echo "MUTATION-TEST: $*"; }
 fail() { echo "MUTATION-TEST-FAIL: $*" >&2; fails=$((fails + 1)); }
 
 scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
+trap 'rm -rf "${scratch:?}"' EXIT
 
 # Build a disposable scratch copy: the real corpus + the real implementation
 # tree + the real checked-in registries. Never mutate $real_root itself.
@@ -90,8 +90,8 @@ corpus_files() {
 # commit — and therefore no user identity — is required. Every mutation below
 # edits already-copied files or the TSV registries; none creates a NEW `.sh`
 # gate site, so one staging pass here covers the whole run.
-git -C "${scratch}" init -q 2>/dev/null || true
-git -C "${scratch}" add -A 2>/dev/null || true
+git -C "${scratch:?}" init -q 2>/dev/null || true
+git -C "${scratch:?}" add -A 2>/dev/null || true
 
 # Re-freeze the scratch baseline to the CURRENT scratch-tree ground truth
 # BEFORE any mutation, rather than trusting the checked-in real-tree

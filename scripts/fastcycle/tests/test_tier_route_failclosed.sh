@@ -22,7 +22,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 TR="$HERE/../context/tier_route.py"
 FX="$HERE/fixtures/tier_route"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 pass=0; fail=0
 ok(){ echo "ok   $*"; pass=$((pass+1)); }
 bad(){ echo "FAIL $*"; fail=$((fail+1)); }

@@ -30,7 +30,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 GATE="$SCRIPT_DIR/cm_label_sync_render.sh"
 [ -f "$GATE" ] || { echo "META: gate missing: $GATE" >&2; exit 2; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_label_render_mut.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 rc=0
 HDR='#!/usr/bin/env bash\n# Purpose : x\n# Usage   : x\n# Exit    : x\n'
 build() { # $1 root

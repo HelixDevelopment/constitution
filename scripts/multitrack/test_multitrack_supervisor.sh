@@ -364,6 +364,6 @@ _final_rc=1
 # note above for why an EXIT-trap-based removal is unsafe in this
 # environment). Evidence under $EV (outside $WORK) survives this removal.
 for _p in $ALL_RULER_PIDS; do kill "$_p" 2>/dev/null || true; done
-rm -rf "$WORK" 2>/dev/null || true
+rm -rf "${WORK:?}" 2>/dev/null || true
 
 exit "$_final_rc"

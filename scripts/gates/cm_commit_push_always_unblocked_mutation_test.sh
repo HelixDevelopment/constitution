@@ -61,7 +61,7 @@ expect() {
 }
 
 T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "${T:?}"' EXIT
 
 # _fixture <dir> — a golden-good tree: clean routine script, preserved hook
 # logic, documented deferral, no hook wiring.

@@ -78,7 +78,7 @@ real_vocab="${here}/gate_mutation_class_artefact_vocab.txt"
 [ -f "$real_vocab" ] || { echo "FATAL: artefact vocabulary not found at $real_vocab" >&2; exit 1; }
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }

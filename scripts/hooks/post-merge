@@ -141,7 +141,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR \
       GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE \
       GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX 2>/dev/null || true
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-G() { git -C "$PROJECT_ROOT" --literal-pathspecs "$@"; }
+G() { git -C "${PROJECT_ROOT:?}" --literal-pathspecs "$@"; }
 
 # --- 1. Which gitlinks did this merge move? ---------------------------------
 SQUASH=0; [ "${1:-0}" = 1 ] && SQUASH=1
@@ -263,7 +263,7 @@ NEW_LINK="$(G rev-parse -q --verify "HEAD:${REL}" 2>/dev/null || true)"
 STATE="$(G rev-parse --absolute-git-dir 2>/dev/null || true)"   # per worktree
 STAMP="${STATE}/constitution-pending-update"
 APPLIED="${STATE}/constitution-applied-ref"
-ROOT_PHYS="$(cd -- "$PROJECT_ROOT" 2>/dev/null && pwd -P)"
+ROOT_PHYS="$(cd -- "${PROJECT_ROOT:?}" 2>/dev/null && pwd -P)"
 is_sha() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
 # kv FILE KEY -> value of the first KEY= line (regular files only).
 kv() { [ -f "$1" ] || return 1; local l; while IFS= read -r l; do case "$l" in "$2="*) printf '%s' "${l#"$2"=}"; return 0 ;; esac; done < "$1"; return 1; }
@@ -427,7 +427,7 @@ if [ "$_sub_head" = "$NEW_LINK" ]; then
         exit 0
     fi
     echo "[post-merge] Running post-update auto-propagation..."
-    ( cd "$PROJECT_ROOT" && PROJECT_ROOT="$PROJECT_ROOT" CONST_DIR="$CONST_DIR" \
+    ( cd "${PROJECT_ROOT:?}" && PROJECT_ROOT="${PROJECT_ROOT:?}" CONST_DIR="$CONST_DIR" \
         CONSTITUTION_UPDATE_OLD_REF="$RANGE_OLD" CONSTITUTION_UPDATE_NEW_REF="$NEW_LINK" \
         CONSTITUTION_PENDING_UPDATE_RUNNING=1 bash "$POST_UPDATE_HOOK" --project-root "$PROJECT_ROOT" )
     _rc=$?

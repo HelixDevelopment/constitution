@@ -117,7 +117,7 @@ failx() { fail=1; }
 NOT_ITER_RE="is not (a container or )?iterable"
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== R6 regression guard: control needle -- the not-iterable crash pattern ==="
 if printf '%s\n' "TypeError: argument of type 'int' is not iterable" | grep -qiE "$NOT_ITER_RE" \

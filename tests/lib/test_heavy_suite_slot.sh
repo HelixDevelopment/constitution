@@ -28,7 +28,7 @@ chk() { if eval "$2"; then ok "$1"; else no "$1"; fi; }
 
 # Every case gets its OWN lock dir so a stray slot from one cannot mask another.
 T=$(mktemp -d "${TMPDIR:-/tmp}/hsslots.XXXXXX")
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "${T:?}"' EXIT
 sandbox() { local d; d=$(mktemp -d "$T/s.XXXXXX"); printf '%s\n' "$d"; }
 
 echo "# --- structural ---"

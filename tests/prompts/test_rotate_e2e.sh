@@ -23,7 +23,7 @@ i=3
 for name in alpha beta gamma; do
   cite_doc "$name" >"$R/src_$name.md"
   prev="$(cat "$D/latest.md")"
-  out="$(cd "$R" && bash scripts/prompts/rotate_setup_prompt.sh "$name" --source "$R/src_$name.md" 2>&1)"; rc=$?
+  out="$(cd "${R:?}" && bash scripts/prompts/rotate_setup_prompt.sh "$name" --source "${R:?}/src_$name.md" 2>&1)"; rc=$?
   nn="$(printf '%02d' "$i")"
   [ "$rc" -eq 0 ] && ok "rotation $name rc=0" || no "rotation $name rc=$rc: $out"
   [ -f "$D/${nn}_$name.md" ] && ok "${nn}_$name.md created" || no "${nn}_$name.md missing"
@@ -32,7 +32,7 @@ for name in alpha beta gamma; do
   cmp -s "$D/latest.md" "$R/src_$name.md" && ok "latest.md = src_$name" || no "latest.md != src_$name"
   i=$((i + 1))
 done
-listing="$(cd "$D" && ls | LC_ALL=C sort | tr '\n' ' ')"
+listing="$(cd "${D:?}" && ls | LC_ALL=C sort | tr '\n' ' ')"
 [ "$listing" = "01_old.md 02_middle.md 03_alpha.md 04_beta.md 05_gamma.md latest.md " ] && ok "final listing exact" || no "final listing: $listing"
 out="$(bash "$R/scripts/gates/cm_setup_prompt_latest_present.sh" --root "$R" 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] && ok "gate PASS on rotated tree" || no "gate rc=$rc on rotated tree: $out"

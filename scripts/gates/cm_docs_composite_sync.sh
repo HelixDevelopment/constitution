@@ -97,7 +97,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 if [ -z "$root" ]; then
-    root="$(git -C "$const" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
+    root="$(git -C "${const:?}" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
     [ -n "$root" ] || root="$const"
 fi
 if [ ! -d "$root" ]; then

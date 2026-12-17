@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 P=0; F=0
 ok(){ if [ "$2" = "$3" ]; then echo "ok - $1"; P=$((P+1)); else echo "not ok - $1 (got [$2] want [$3])"; F=$((F+1)); fi; }
-W="$(mktemp -d "${TMPDIR:-/tmp}/cpsdr.XXXXXX")"; trap 'rm -rf "$W"' EXIT
+W="$(mktemp -d "${TMPDIR:-/tmp}/cpsdr.XXXXXX")"; trap 'rm -rf "${W:?}"' EXIT
 printf 'CM-COVENANT-114-27-PROPAGATION\t11.4.27\n' > "$W/pack.tsv"
 mkdir -p "$W/elsewhere"; cd "$W/elsewhere" || exit 2
 # The suite prints the carrier-set size right after resolving its root, before running any gate; read only

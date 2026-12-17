@@ -388,7 +388,7 @@ fail=0
 failx() { fail=1; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== I4+R2-I2+R3-I1+R4-I1+R5-I1 regression guard: control needle -- fixtures + the fixed tool + pinned copies all exist ==="
 if [ ! -f "$IMPL" ]; then

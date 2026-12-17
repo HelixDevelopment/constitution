@@ -115,7 +115,7 @@ wait_for_id() {  # <tsv> <id> <seconds>
 
 echo "=== A: --dry-run -> one row per EXECUTED stage, bound to the pinned run (R1-B1 inst. 2) ==="
 P="$(scratch A)"; RID="t016_dry_$$"; HEAD0="$(git -C "$P" rev-parse HEAD)"
-rc="$(run_ca "$P" "$RID" --dry-run -m "dry msg")"; T="$(tsv_of "$P" "$RID")"
+rc="$(run_ca "${P:?}" "$RID" --dry-run -m "dry msg")"; T="$(tsv_of "${P:?}" "$RID")"
 if [ "$rc" = 0 ] && [ -f "$T" ]; then ok "A: dry-run rc=0 and its own pinned TSV exists"; else bad "A: rc=$rc tsv=$T $(tail -n3 "$P/../ca.out")"; fi
 a_ok=1
 for s in preflight stage state_sync_seam commit; do [ "$(count_id "$T" "$s")" = 1 ] || a_ok=0; done
@@ -134,8 +134,8 @@ P="$(scratch B)"; RID="t016_full_$$"; HEAD0="$(git -C "$P" rev-parse HEAD)"
 # m7: a pre-commit hook records any FC_TIMER_* variable it inherits (must be none).
 printf '#!/bin/sh\nenv | grep "^FC_TIMER_" > "%s" || true\nexit 0\n' "$P/../hook_env.txt" > "$P/.git/hooks/pre-commit"
 chmod +x "$P/.git/hooks/pre-commit"
-rc="$(run_ca "$P" "$RID" -m "full msg")"; T="$(tsv_of "$P" "$RID")"
-HEAD1="$(git -C "$P" rev-parse HEAD)"
+rc="$(run_ca "${P:?}" "$RID" -m "full msg")"; T="$(tsv_of "${P:?}" "$RID")"
+HEAD1="$(git -C "${P:?}" rev-parse HEAD)"
 [ "$rc" = 0 ] && [ "$HEAD1" != "$HEAD0" ] && ok "B: commit_all.sh rc=0 and HEAD advanced" || bad "B: rc=$rc $(tail -n3 "$P/../ca.out")"
 b_ok=1
 for s in preflight lock:index stage state_sync_seam sibling_check commit; do [ "$(count_id "$T" "$s")" = 1 ] || b_ok=0; done
@@ -163,11 +163,11 @@ fi
 
 echo "=== C: golden output -- timers never change what is committed (R1-I4) ==="
 P1="$(scratch C1)"; P0="$(scratch C0)"
-rc1="$(cd "$P1" && FC_TIMING=1 run_ca "$P1" "t016_g1_$$" -m "golden msg")"
-rc0="$(cd "$P0" && FC_TIMING=0 run_ca "$P0" "t016_g0_$$" -m "golden msg")"
-NS1="$(git -C "$P1" show --name-status --format= HEAD)"; NS0="$(git -C "$P0" show --name-status --format= HEAD)"
-MS1="$(git -C "$P1" log -1 --format=%B)"; MS0="$(git -C "$P0" log -1 --format=%B)"
-TR1="$(git -C "$P1" rev-parse 'HEAD^{tree}')"; TR0="$(git -C "$P0" rev-parse 'HEAD^{tree}')"
+rc1="$(cd "${P1:?}" && FC_TIMING=1 run_ca "${P1:?}" "t016_g1_$$" -m "golden msg")"
+rc0="$(cd "${P0:?}" && FC_TIMING=0 run_ca "${P0:?}" "t016_g0_$$" -m "golden msg")"
+NS1="$(git -C "${P1:?}" show --name-status --format= HEAD)"; NS0="$(git -C "${P0:?}" show --name-status --format= HEAD)"
+MS1="$(git -C "${P1:?}" log -1 --format=%B)"; MS0="$(git -C "${P0:?}" log -1 --format=%B)"
+TR1="$(git -C "${P1:?}" rev-parse 'HEAD^{tree}')"; TR0="$(git -C "${P0:?}" rev-parse 'HEAD^{tree}')"
 WANT_MSG="$(printf 'golden msg\n\n%s' "$CO_TRAILER")"
 [ "$rc1" = 0 ] && [ "$rc0" = 0 ] && ok "C: FC_TIMING=1 and FC_TIMING=0 runs both rc=0" || bad "C: rc1=$rc1 rc0=$rc0"
 [ "$TR1" = "$TR0" ] && [ "$NS1" = "$NS0" ] && [ "$MS1" = "$MS0" ] \
@@ -182,7 +182,7 @@ WANT_MSG="$(printf 'golden msg\n\n%s' "$CO_TRAILER")"
 echo "=== D: a failing 'git commit' (pre-commit hook refusal) still records the commit stage (R1-I2(d)) ==="
 P="$(scratch D)"; RID="t016_hookfail_$$"
 printf '#!/bin/sh\nexit 1\n' > "$P/.git/hooks/pre-commit"; chmod +x "$P/.git/hooks/pre-commit"
-rc="$(run_ca "$P" "$RID" -m "hook refused")"; T="$(tsv_of "$P" "$RID")"
+rc="$(run_ca "${P:?}" "$RID" -m "hook refused")"; T="$(tsv_of "${P:?}" "$RID")"
 row="$(awk -F'\t' 'NR>1 && $3=="commit" {print $7"|"$11}' "$T" 2>/dev/null)"
 if [ "$rc" != 0 ] && [ "$row" = "FAIL|result=aborted;rc=$rc" ]; then
   ok "D: rc=$rc and the aborted commit stage has its FAIL row ($row)"
@@ -193,7 +193,7 @@ fi
 echo "=== E: a §11.4.74 sibling-check refusal records BOTH its own row and the commit row (R1-I2(c)) ==="
 P="$(scratch E)"; RID="t016_sibling_$$"
 echo "# doc" > "$P/doc.md"
-rc="$(run_ca "$P" "$RID" -m "sibling refused")"; T="$(tsv_of "$P" "$RID")"
+rc="$(run_ca "${P:?}" "$RID" -m "sibling refused")"; T="$(tsv_of "${P:?}" "$RID")"
 srow="$(awk -F'\t' 'NR>1 && $3=="sibling_check" {print $7"|"$11}' "$T" 2>/dev/null)"
 crow="$(awk -F'\t' 'NR>1 && $3=="commit" {print $7"|"$11}' "$T" 2>/dev/null)"
 if [ "$rc" = 1 ] && [ "$srow" = "FAIL|result=exporter_missing" ] && [ "$crow" = "FAIL|result=aborted;rc=1" ]; then
@@ -204,8 +204,8 @@ fi
 
 echo "=== F: --sync-push with a failing push_all.sh records the aborted push stage (R1-I2(e)) ==="
 P="$(scratch F)"; RID="t016_syncfail_$$"
-git -C "$P" remote set-url upstream "$TMP/F/does-not-exist.git"
-rc="$(run_ca "$P" "$RID" --sync-push -m "sync push fails")"; T="$(tsv_of "$P" "$RID")"
+git -C "${P:?}" remote set-url upstream "$TMP/F/does-not-exist.git"
+rc="$(run_ca "${P:?}" "$RID" --sync-push -m "sync push fails")"; T="$(tsv_of "${P:?}" "$RID")"
 prow="$(awk -F'\t' 'NR>1 && $3=="push:call_push_all" {print $7"|"$11}' "$T" 2>/dev/null)"
 if [ "$rc" != 0 ] && [ "$prow" = "FAIL|result=aborted;rc=$rc" ]; then
   ok "F: rc=$rc and push:call_push_all has its aborted FAIL row"
@@ -215,7 +215,7 @@ fi
 
 echo "=== G: --dry-run --sync-push never performs a network read-back (R1-m5) ==="
 P="$(scratch G)"; RID="t016_drysync_$$"
-rc="$(run_ca "$P" "$RID" --dry-run --sync-push -m "dry sync")"; T="$(tsv_of "$P" "$RID")"
+rc="$(run_ca "${P:?}" "$RID" --dry-run --sync-push -m "dry sync")"; T="$(tsv_of "${P:?}" "$RID")"
 g_ok=1
 for r in github origin upstream; do
   [ "$(field_of "$T" "push:$r" 11)" = "remote=$r;tip=not_read_dry_run;result=dry-run" ] || g_ok=0
@@ -225,18 +225,18 @@ done
 
 echo "=== H: a COMMIT_ALL_SOURCE_ONLY harness writes no row into the project's qa-results (R1-m8) ==="
 P="$(scratch H)"
-( cd "$P" && COMMIT_ALL_SOURCE_ONLY=1 bash -c 'source scripts/commit_all.sh; set +e +u; _ensure_index_lock_free >/dev/null 2>&1; exit 0' ) >/dev/null 2>&1
+( cd "${P:?}" && COMMIT_ALL_SOURCE_ONLY=1 bash -c 'source scripts/commit_all.sh; set +e +u; _ensure_index_lock_free >/dev/null 2>&1; exit 0' ) >/dev/null 2>&1
 n="$(find "$P/qa-results" -name '*.tsv' 2>/dev/null | wc -l)"
 [ "$n" = 0 ] && ok "H: sourcing + driving _ensure_index_lock_free wrote 0 TSVs" || bad "H: $n TSV(s) written by a source-only harness"
 # control: the SAME harness with an explicit FC_TIMER_TSV + FC_TIMING=1 DOES write -- the
 # suppression is the default, not a broken timer.
-( cd "$P" && COMMIT_ALL_SOURCE_ONLY=1 FC_TIMING=1 FC_TIMER_TSV="$TMP/H/explicit.tsv" bash -c 'source scripts/commit_all.sh; set +e +u; _ensure_index_lock_free >/dev/null 2>&1; exit 0' ) >/dev/null 2>&1
+( cd "${P:?}" && COMMIT_ALL_SOURCE_ONLY=1 FC_TIMING=1 FC_TIMER_TSV="$TMP/H/explicit.tsv" bash -c 'source scripts/commit_all.sh; set +e +u; _ensure_index_lock_free >/dev/null 2>&1; exit 0' ) >/dev/null 2>&1
 [ "$(count_id "$TMP/H/explicit.tsv" lock:index)" = 1 ] && ok "H control: an explicit FC_TIMER_TSV opt-in still records lock:index" \
   || bad "H control: explicit opt-in wrote no lock:index row"
 
 echo "=== I: an UNPINNED run -> every row's run_id equals its own TSV filename stem (R1-I1) ==="
 P="$(scratch I)"
-( cd "$P" && SKIP_COMPRESS=true COMMIT_ALL_CASCADE=false timeout 180 bash scripts/commit_all.sh \
+( cd "${P:?}" && SKIP_COMPRESS=true COMMIT_ALL_CASCADE=false timeout 180 bash scripts/commit_all.sh \
     --continuation-no-update-needed "fc stage timer test" --dry-run -m unpinned > "$P/../ca.out" 2>&1 < /dev/null )
 T="$(find "$P/qa-results/fastcycle/commit" -name '*.tsv' 2>/dev/null | head -n1)"
 stem="$(basename -- "${T:-none}" .tsv)"
@@ -246,9 +246,9 @@ stem="$(basename -- "${T:-none}" .tsv)"
 echo "=== J: per-remote result comes from the read-back, never from push_all.sh's aggregate rc (R1-m6) ==="
 P="$(scratch J)"; RID="t016_skip_$$"
 git init -q --bare "$TMP/J/upstream_only.git"
-git -C "$P" remote set-url upstream "$TMP/J/upstream_only.git"
+git -C "${P:?}" remote set-url upstream "$TMP/J/upstream_only.git"
 rc="$( PUSH_SKIP_REMOTES="upstream" run_ca "$P" "$RID" -m "skip upstream")"; T="$(tsv_of "$P" "$RID")"
-HEADJ="$(git -C "$P" rev-parse HEAD)"
+HEADJ="$(git -C "${P:?}" rev-parse HEAD)"
 if wait_for_id "$T" push:upstream 90; then
   ug="$(field_of "$T" push:github 11)"; uu="$(field_of "$T" push:upstream 11)"
   case "$ug" in "remote=github;tip=$HEADJ;result=ok") j1=1 ;; *) j1=0 ;; esac
@@ -260,8 +260,8 @@ else
   bad "J: no push:upstream row within 90s"
 fi
 P="$(scratch K)"
-( cd "$P" && git commit -qam local-only 2>/dev/null; echo c > c.txt; git add c.txt; git commit -qm "local only" )
-( cd "$P" && COMMIT_ALL_SOURCE_ONLY=1 FC_TIMING=1 FC_TIMER_TSV="$TMP/K/k.tsv" bash -c 'source scripts/commit_all.sh; set +e +u; _fc_record_remote_tips main post-push; exit 0' ) >/dev/null 2>&1
+( cd "${P:?}" && git commit -qam local-only 2>/dev/null; echo c > c.txt; git add c.txt; git commit -qm "local only" )
+( cd "${P:?}" && COMMIT_ALL_SOURCE_ONLY=1 FC_TIMING=1 FC_TIMER_TSV="$TMP/K/k.tsv" bash -c 'source scripts/commit_all.sh; set +e +u; _fc_record_remote_tips main post-push; exit 0' ) >/dev/null 2>&1
 k_ok=1
 for r in github origin upstream; do
   case "$(awk -F'\t' -v w="push:$r" 'NR>1 && $3==w {print $7"|"$11}' "$TMP/K/k.tsv" 2>/dev/null)" in
@@ -277,7 +277,7 @@ echo "=== L: the detached push child dies MID-FRAME -> its exit flush still reco
 P="$(scratch L)"; RID="t016_childdies_$$"
 # shellcheck disable=SC2016  # literal $PPID is intended: it is expanded by the generated stub script, not by this shell
 printf '#!/bin/bash\nkill -TERM "$PPID"\nsleep 2\nexit 0\n' > "$P/scripts/push_all.sh"
-rc="$(run_ca "$P" "$RID" -m "child dies")"; T="$(tsv_of "$P" "$RID")"
+rc="$(run_ca "${P:?}" "$RID" -m "child dies")"; T="$(tsv_of "${P:?}" "$RID")"
 if wait_for_id "$T" push:call_push_all 60; then
   lrow="$(awk -F'\t' 'NR>1 && $3=="push:call_push_all" {print $7"|"$11}' "$T")"
   # round-4 F1: pinned EXACTLY. A SIGTERM death is FAIL rc=143 -- never the stale-`$?`
@@ -295,9 +295,9 @@ fi
 
 echo "=== M: DEFAULT detached push where one remote is UNREACHABLE -> every remote still gets a row; the unreachable one is tip_mismatch, never ok (round-3 CN3, CN4) ==="
 P="$(scratch M)"; RID="t016_unreach_$$"
-git -C "$P" remote set-url upstream "$TMP/M/does-not-exist.git"
-rc="$(run_ca "$P" "$RID" -m "one remote unreachable")"; T="$(tsv_of "$P" "$RID")"
-HEADM="$(git -C "$P" rev-parse HEAD)"
+git -C "${P:?}" remote set-url upstream "$TMP/M/does-not-exist.git"
+rc="$(run_ca "${P:?}" "$RID" -m "one remote unreachable")"; T="$(tsv_of "${P:?}" "$RID")"
+HEADM="$(git -C "${P:?}" rev-parse HEAD)"
 if wait_for_id "$T" push:upstream 90; then
   cprow="$(awk -F'\t' 'NR>1 && $3=="push:call_push_all" {print $7}' "$T")"
   mg="$(awk -F'\t' 'NR>1 && $3=="push:github" {print $7"|"$11}' "$T")"
@@ -312,9 +312,9 @@ fi
 
 echo "=== N: a remote whose read-back HANGS is bounded by FC_LS_REMOTE_TIMEOUT_S (round-3 CN2) ==="
 P="$(scratch N)"
-git -C "$P" config remote.upstream.uploadpack 'sleep 30; git-upload-pack'
+git -C "${P:?}" config remote.upstream.uploadpack 'sleep 30; git-upload-pack'
 t0=$(date +%s)
-( cd "$P" && COMMIT_ALL_SOURCE_ONLY=1 FC_TIMING=1 FC_TIMER_TSV="$TMP/N/n.tsv" FC_LS_REMOTE_TIMEOUT_S=2 timeout 60 bash -c 'source scripts/commit_all.sh; set +e +u; _fc_record_remote_tips main post-push; exit 0' ) >/dev/null 2>&1
+( cd "${P:?}" && COMMIT_ALL_SOURCE_ONLY=1 FC_TIMING=1 FC_TIMER_TSV="$TMP/N/n.tsv" FC_LS_REMOTE_TIMEOUT_S=2 timeout 60 bash -c 'source scripts/commit_all.sh; set +e +u; _fc_record_remote_tips main post-push; exit 0' ) >/dev/null 2>&1
 el=$(( $(date +%s) - t0 ))
 nu="$(awk -F'\t' 'NR>1 && $3=="push:upstream" {print $11}' "$TMP/N/n.tsv" 2>/dev/null)"
 case "$nu" in "remote=upstream;tip=UNKNOWN;"*) n1=1 ;; *) n1=0 ;; esac
@@ -326,7 +326,7 @@ N5="$TMP/n5"; mkdir -p "$N5/scripts/lib"; cp -- "$REAL_COMMIT_ALL" "$N5/scripts/
 N5_OUT="$(cd "$N5" && COMMIT_ALL_SOURCE_ONLY=1 bash -c 'source scripts/commit_all.sh' 2>&1)"
 printf '%s' "$N5_OUT" | grep -qF "fc_timer.sh not found at" && ok "N5: missing library -> named stderr warning" || bad "N5: no warning when fc_timer.sh is absent"
 P="$(scratch N5ctl)"
-N5C="$(cd "$P" && COMMIT_ALL_SOURCE_ONLY=1 bash -c 'source scripts/commit_all.sh' 2>&1)"
+N5C="$(cd "${P:?}" && COMMIT_ALL_SOURCE_ONLY=1 bash -c 'source scripts/commit_all.sh' 2>&1)"
 printf '%s' "$N5C" | grep -qF "fc_timer.sh not found at" && bad "N5 control: warning printed although the library is present" \
   || ok "N5 control: no warning when the library is present"
 

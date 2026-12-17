@@ -73,21 +73,21 @@ mkdir -p "$tmp/tree/scripts/security" "$tmp/tree/scripts/gitleaks"
 ln -s "$here/scripts/lib" "$tmp/tree/scripts/lib"
 pre_copy(){
   local rev=$1 label=$2 dst="$tmp/tree/scripts/security/pre_$2.sh"
-  git -C "$here" cat-file -e "$rev:scripts/security/history_secret_scan.sh" 2>/dev/null || return 1
-  git -C "$here" show "$rev:scripts/security/history_secret_scan.sh" > "$dst" || return 1
+  git -C "${here:?}" cat-file -e "$rev:scripts/security/history_secret_scan.sh" 2>/dev/null || return 1
+  git -C "${here:?}" show "$rev:scripts/security/history_secret_scan.sh" > "$dst" || return 1
   printf '%s' "$dst"
 }
 PRE=(); for m in "423 $FIX_423" "425 $FIX_425" "453 $FIX_453"; do
   set -- $m; item=$1; fixrev=$2
-  prerev=$(git -C "$here" rev-parse "$fixrev^" 2>/dev/null) || { echo "SKIP: $fixrev is not in this checkout (shallow clone); the revert halves cannot be run" >&2; exit 2; }
+  prerev=$(git -C "${here:?}" rev-parse "$fixrev^" 2>/dev/null) || { echo "SKIP: $fixrev is not in this checkout (shallow clone); the revert halves cannot be run" >&2; exit 2; }
   p=$(pre_copy "$prerev" "$item") || { echo "SKIP: cannot read $prerev:scripts/security/history_secret_scan.sh" >&2; exit 2; }
   PRE[$item]=$p
-  fixsha=$(git -C "$here" rev-parse --short "$fixrev")
+  fixsha=$(git -C "${here:?}" rev-parse --short "$fixrev")
   printf '%s\n' "$fixsha" > "$tmp/fixsha_$item"
   # the two revisions MUST differ, or the "revert" proves nothing
   cmp -s "$p" "$CUR" && { echo "FAIL pre-fix copy for CON-$item is byte-identical to the current script; nothing to revert" >&2; exit 1; }
 done
-echo "pre-fix revisions: CON-423 $(git -C "$here" rev-parse --short "$FIX_423^") · CON-425 $(git -C "$here" rev-parse --short "$FIX_425^") · CON-453 $(git -C "$here" rev-parse --short "$FIX_453^")"
+echo "pre-fix revisions: CON-423 $(git -C "${here:?}" rev-parse --short "$FIX_423^") · CON-425 $(git -C "${here:?}" rev-parse --short "$FIX_425^") · CON-453 $(git -C "${here:?}" rev-parse --short "$FIX_453^")"
 
 # run VERSION OUTDIR [args...] -- VERSION is a script path; every run gets its own
 # output directory and its own scanner argv log, everything else is identical.

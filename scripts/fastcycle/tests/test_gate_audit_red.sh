@@ -100,7 +100,7 @@ fail=0
 failx() { fail=1; }
 
 WORK=$(mktemp -d) || { echo "cannot create scratch dir (TMPDIR unusable)" >&2; exit 2; }
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # =============================================================================
 # T085 Round 2 I-R2-7 remediation (2026-09-30): this file previously used

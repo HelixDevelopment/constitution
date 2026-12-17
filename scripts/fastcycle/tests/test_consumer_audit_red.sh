@@ -66,7 +66,7 @@ CONSUMERS3="$FIXDIR/consumers_3.json"
 GOLDEN_LOCAL_CHECKOUT="/mnt/track1/helix_ota"
 EVDIR="$REPO_ROOT/qa-results/fastcycle/us8/red"
 mkdir -p "$EVDIR" 2>/dev/null || true
-FINGERPRINT=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)
+FINGERPRINT=$(git -C "${REPO_ROOT:?}" rev-parse HEAD 2>/dev/null || echo unknown)
 
 FAIL=0; PASS=0
 ok()  { PASS=$((PASS+1)); echo "PASS: $1"; }
@@ -140,12 +140,12 @@ if [ -d "$GOLDEN_LOCAL_CHECKOUT/.git" ] || [ -f "$GOLDEN_LOCAL_CHECKOUT/.git" ];
         echo "   'constitution' gitlink entry at HEAD -- the golden needle's"
         echo "   premise (a real submodule pointer to measure) is false"
     else
-        if ! git -C "$CONST_ROOT" cat-file -e "$GITLINK" 2>/dev/null; then
+        if ! git -C "${CONST_ROOT:?}" cat-file -e "$GITLINK" 2>/dev/null; then
             bad "B1 mechanism self-check FAILED: gitlink $GITLINK from"
             echo "   $GOLDEN_LOCAL_CHECKOUT is not a commit reachable in this"
             echo "   host's constitution clone at $CONST_ROOT (fetch first)"
         else
-            BEHIND_LIVE=$(git -C "$CONST_ROOT" rev-list --count "$GITLINK"..HEAD 2>&1)
+            BEHIND_LIVE=$(git -C "${CONST_ROOT:?}" rev-list --count "$GITLINK"..HEAD 2>&1)
             case "$BEHIND_LIVE" in
                 ''|*[!0-9]*)
                     bad "B1 mechanism self-check FAILED: git rev-list --count"
@@ -183,7 +183,7 @@ fi
 # further edits to this file.
 # =============================================================================
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 CFG="$REPO_ROOT/config/fastcycle/fastcycle.yaml"
 mkdir -p "$WORK/audits"
 # A pre-existing stray file in --out, simulating a re-run without cleanup

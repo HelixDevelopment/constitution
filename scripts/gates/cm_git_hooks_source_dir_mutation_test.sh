@@ -24,7 +24,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_git_hooks_source_dir.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }

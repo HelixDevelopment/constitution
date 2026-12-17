@@ -26,7 +26,7 @@ only=""
 [ "${1:-}" = "--only" ] && only="${2:-}"
 for b in jq python3; do command -v "$b" >/dev/null || { echo "test_adapters: $b missing" >&2; exit 2; }; done
 
-ROOT="$(mktemp -d)"; trap 'rm -rf "$ROOT"' EXIT
+ROOT="$(mktemp -d)"; trap 'rm -rf "${ROOT:?}"' EXIT
 POISON="$ROOT/poison-home"; mkdir -p "$POISON"
 export HOME="$POISON" XDG_CACHE_HOME="${REAL_XDG_CACHE:-}"
 # the labelctl binary cache must be shared (a rebuild per test would take minutes)

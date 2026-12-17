@@ -48,7 +48,7 @@ PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || { echo "project directory no
 WRAP="$HERE/codegraph_mcp.sh"; PROBE="$HERE/codegraph_mcp_probe.py"
 FAILS=0; WARNS=0
 say() { echo "PREFLIGHT $1 $2 $3"; [ "$2" = FAIL ] && FAILS=$((FAILS+1)); [ "$2" = WARN ] && WARNS=$((WARNS+1)); return 0; }
-TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cg_mcp_pf.XXXXXX")"; trap 'rm -rf "$TMPD"' EXIT
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cg_mcp_pf.XXXXXX")"; trap 'rm -rf "${TMPD:?}"' EXIT
 
 # ---- P1/P2 (.mcp.json) and P3 (settings) — parsed, never grepped ---------------------------------
 while read -r id st msg; do say "$id" "$st" "$msg"; done < <(python3 -I -B - "$HERE" "$MCPJSON" "$PROJECT" <<'PY'
@@ -211,7 +211,7 @@ PY
 )
 
 # ---- P4/P5 (fixture, never the project) -----------------------------------------------------------
-SRC="${HELIX_CODEGRAPH_SRC:-$(cd "$HERE" && python3 -c 'import fk_index_patch as m; print(m.default_src())' 2>/dev/null)}"
+SRC="${HELIX_CODEGRAPH_SRC:-$(cd "${HERE:?}" && python3 -c 'import fk_index_patch as m; print(m.default_src())' 2>/dev/null)}"
 FIXBIN="${HELIX_CODEGRAPH_FIXTURE_BIN:-$SRC/bin/codegraph}"
 FX="$TMPD/fx"; mkdir -p "$FX/src"
 printf 'def compute_total(items):\n    return sum(price_of(i) for i in items)\n\ndef price_of(item):\n    return item.get("price", 0)\n' > "$FX/src/alpha.py"

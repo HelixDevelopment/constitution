@@ -299,7 +299,7 @@ echo "ok all three handoff.json-bearing scenario directories carry handoff.json 
 echo "   expected_validate.json + scenario.json"
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 # ---------------------------------------------------------------------------
 # Independent DERIVED oracle (section 11.4.245): a from-scratch Python

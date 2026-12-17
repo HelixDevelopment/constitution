@@ -18,11 +18,11 @@ done
 t1="$(date +%s%N)"
 ms=$(( (t1 - t0) / 1000000 ))
 [ "$fails" -eq 0 ] && ok "200 rotations all rc=0" || no "$fails of 200 rotations failed"
-n="$(cd "$D" && ls | grep -cE '^[0-9]+_.*\.md$')"
+n="$(cd "${D:?}" && ls | grep -cE '^[0-9]+_.*\.md$')"
 [ "$n" -eq 202 ] && ok "202 numbered files (01..202)" || no "numbered files: $n"
 [ -f "$D/latest.md" ] && grep -q 'prompt number 200' "$D/latest.md" && ok "latest.md holds rotation 200" || no "latest.md wrong"
 [ -f "$D/99_r97.md" ] && [ -f "$D/100_r98.md" ] && [ -f "$D/202_r200.md" ] && ok "width switches 99 -> 100 (99_r97, 100_r98, 202_r200)" || no "width switch wrong: $(ls "$D" | sort -n | sed -n '97,102p' | tr '\n' ' ')"
-nums="$(cd "$D" && ls | sed -nE 's/^([0-9]+)_.*\.md$/\1/p' | sed 's/^0*//' | sort -n | tr '\n' ' ')"
+nums="$(cd "${D:?}" && ls | sed -nE 's/^([0-9]+)_.*\.md$/\1/p' | sed 's/^0*//' | sort -n | tr '\n' ' ')"
 [ "$nums" = "$(seq 1 202 | tr '\n' ' ')" ] && ok "numbering gap-free and unique 1..202" || no "numbering broken"
 grep -q 'prompt number 199' "$D/202_r200.md" && ok "202_r200.md holds rotation 199 content (no loss)" || no "content chain broken"
 [ ! -e "$D/.rotate.lock" ] && ok "no lock left after stress" || no "lock left after stress"

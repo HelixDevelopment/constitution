@@ -154,7 +154,7 @@ for p in os.listdir("/proc"):
         finally:
             os.close(fd)
 PY
-  chmod -R u+rwx "$WORK" 2>/dev/null
+  chmod -R u+rwx "${WORK:?}" 2>/dev/null
   rm -rf "${WORK:?must be non-empty}"
 }
 trap cleanup EXIT

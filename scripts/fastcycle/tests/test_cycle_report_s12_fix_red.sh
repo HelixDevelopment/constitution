@@ -217,7 +217,7 @@ MUT6="$MUTFC/cycle/s12_mutation6.py"
 MUT7="$MUTFC/cycle/s12_mutation7.py"
 MUT8="$MUTFC/cycle/s12_mutation8.py"
 MUT9="$MUTFC/cycle/s12_mutation9.py"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 if [ ! -f "$CYCLE_REPORT" ]; then
   echo "NOT ok cycle_report.py absent at $CYCLE_REPORT -- cannot test"

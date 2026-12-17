@@ -180,8 +180,8 @@ git -C "$W" remote remove mirror
 # ── 14. pin classes: not-on-main, unfetchable (§11.4.288(D), §11.4.233(G)); uninitialised
 sx_run --apply --root "$W"
 w2="$(sx_seed "$U_A")"
-git -C "$w2" checkout -q -b side; echo s >"$w2/S"; git -C "$w2" add S; git -C "$w2" commit -q -m side
-git -C "$w2" push -q origin side; side_sha="$(sx_head "$w2")"; git -C "$w2" checkout -q main
+git -C "${w2:?}" checkout -q -b side; echo s >"${w2:?}/S"; git -C "${w2:?}" add S; git -C "${w2:?}" commit -q -m side
+git -C "${w2:?}" push -q origin side; side_sha="$(sx_head "${w2:?}")"; git -C "${w2:?}" checkout -q main
 git -C "$W/libs/a" fetch -q origin
 git -C "$W/libs/a" checkout -q --detach "$side_sha"
 git -C "$W" add libs/a; git -C "$W" commit -q -m "pin libs/a to a side commit"
@@ -257,8 +257,8 @@ git -C "$W" checkout -q main
 
 # ── 20. a pin reachable only from refs/remotes/origin/feature/main is NOT on main (F13)
 w2="$(sx_seed "$U_A")"
-git -C "$w2" checkout -q -b feature/main; echo f >"$w2/F"; git -C "$w2" add F; git -C "$w2" commit -q -m feat
-git -C "$w2" push -q origin feature/main; feat_sha="$(sx_head "$w2")"; git -C "$w2" checkout -q main
+git -C "${w2:?}" checkout -q -b feature/main; echo f >"${w2:?}/F"; git -C "${w2:?}" add F; git -C "${w2:?}" commit -q -m feat
+git -C "${w2:?}" push -q origin feature/main; feat_sha="$(sx_head "${w2:?}")"; git -C "${w2:?}" checkout -q main
 git -C "$W/libs/a" fetch -q origin; git -C "$W/libs/a" checkout -q --detach "$feat_sha"
 git -C "$W" add libs/a; git -C "$W" commit -q -m "pin libs/a to feature/main"
 sx_run --check --root "$W"
@@ -266,7 +266,7 @@ eq "feature/main pin: not-on-main" "not-on-main" "$(sx_q 'P["libs/a"]["pin"]["st
 
 # ── 21. main deleted upstream: reported no-main; the stale remote-tracking ref is NOT deleted by us (F1)
 U_G="$(sx_bare HelixDevelopment gone)"; G="$SB/work/gone"; sx_clone "$U_G" "$G"
-wg="$(sx_seed "$U_G")"; git -C "$wg" checkout -q -b trunk; git -C "$wg" push -q origin trunk
+wg="$(sx_seed "$U_G")"; git -C "${wg:?}" checkout -q -b trunk; git -C "${wg:?}" push -q origin trunk
 git --git-dir="$SB/remotes/HelixDevelopment/gone.git" symbolic-ref HEAD refs/heads/trunk
 git --git-dir="$SB/remotes/HelixDevelopment/gone.git" update-ref -d refs/heads/main
 sx_run --check --root "$G"

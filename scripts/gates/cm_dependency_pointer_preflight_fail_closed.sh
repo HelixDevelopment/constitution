@@ -94,7 +94,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root); refusing to report a pass over nothing" >&2
@@ -102,7 +102,7 @@ if [ -z "$root" ] || [ ! -d "$root" ]; then
 fi
 root="$(cd "$root" && pwd)"
 
-if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+if ! git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1; then
     echo "${GATE}: BLIND — ${root} is not a git work-tree; pointer state cannot be read" >&2
     exit 2
 fi
@@ -139,7 +139,7 @@ while IFS= read -r p; do
     checked=$((checked + 1))
 
     # ---- class ABSENT: no gitlink recorded in the parent index -------------
-    gitlink_line="$(git -C "$root" ls-files -s -- "$p" 2>/dev/null | head -n 1)"
+    gitlink_line="$(git -C "${root:?}" ls-files -s -- "$p" 2>/dev/null | head -n 1)"
     case "$gitlink_line" in
         160000\ *)
             rec_sha="$(printf '%s' "$gitlink_line" | awk '{print $2}')"

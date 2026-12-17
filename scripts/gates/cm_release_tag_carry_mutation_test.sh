@@ -40,7 +40,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 GATE="$HERE/cm_release_tag_carry.sh"
 [ -x "$GATE" ] || { echo "META: gate not found/executable: $GATE" >&2; exit 2; }
 command -v git >/dev/null || { echo "META: git missing" >&2; exit 2; }
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 fail=0; n=0
 
 run() { # run <name> <want_rc> <want_verdict> <args...>

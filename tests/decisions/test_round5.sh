@@ -146,9 +146,9 @@ check "…its backup does not hold the secret" bash -c "! grep -rqF -- '$SECRET'
 echo "== I-5: validated filesystem paths are never redacted =="
 newuser 15
 LONG="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1bbbbbbbbbbbbbbbbbbbbbbbb"
-mkdir -p "$SB/$LONG"; P="$SB/$LONG/proj"; mkdir -p "$P/submodules/constitution"; git -C "$P" init -q 2>/dev/null; printf '# P\n' >"$P/CLAUDE.md"
+mkdir -p "$SB/$LONG"; P="$SB/$LONG/proj"; mkdir -p "${P:?}/submodules/constitution"; git -C "${P:?}" init -q 2>/dev/null; printf '# P\n' >"${P:?}/CLAUDE.md"
 export CONSTITUTION_DECISIONS_USER_FILE="$SB/$LONG/userconf/decisions.yml"
-real="$(cd "$P" && pwd -P)"
+real="$(cd "${P:?}" && pwd -P)"
 expect_rc "--show --json with a long path segment" 0 "$C" --project-root "$P" --show --json
 check "project_root is the exact real path" python3 -I -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["project_root"]==sys.argv[2], j["project_root"]' "$SB/last.out" "$real"
 check "project_file / user_file are exact" python3 -I -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["project_file"]==sys.argv[2]+"/.constitution/decisions.yml"; assert j["user_file"]==sys.argv[3]' "$SB/last.out" "$real" "$CONSTITUTION_DECISIONS_USER_FILE"

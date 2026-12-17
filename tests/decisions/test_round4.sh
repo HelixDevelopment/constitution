@@ -274,7 +274,7 @@ check "refusal names the reason" grep -q 'resolves inside the project being oper
 expect_rc "user file inside the project refused (dry-run)" 3 env CONSTITUTION_DECISIONS_USER_FILE="$P/userconf/decisions.yml" \
   "$C" --project-root "$P" --scope user --non-interactive --set hosted.allowed=true --dry-run
 check "in-project user file unchanged" test "$(sha "$P/userconf/decisions.yml")" = "$ub"
-check "no .decisions-backup/ or lock created in the project" test -z "$(cd "$P" && find . -name '.decisions-backup' -o -name '.decisions.lock*')"
+check "no .decisions-backup/ or lock created in the project" test -z "$(cd "${P:?}" && find . -name '.decisions-backup' -o -name '.decisions.lock*')"
 # (b) the same through a symlinked directory that resolves into the project
 ln -s "$P/userconf" "$SB/linkconf"
 expect_rc "user dir symlinked into the project refused" 3 env CONSTITUTION_DECISIONS_USER_FILE="$SB/linkconf/decisions.yml" \
@@ -292,5 +292,5 @@ check "no rel/ tree created in the project" test ! -e "$P/rel"
 "$C" --project-root "$P" --scope user --non-interactive --set hosted.allowed=false >/dev/null 2>&1
 expect_rc "user file outside the project still written (with backup)" 0 "$C" --project-root "$P" --scope user --non-interactive --set hosted.allowed=true
 check "backup beside the user file" test -n "$(ls "$SB/userconf/.decisions-backup/" 2>/dev/null)"
-check "still nothing user-scope in the project" test -z "$(cd "$P" && find . -name '.decisions-backup')"
+check "still nothing user-scope in the project" test -z "$(cd "${P:?}" && find . -name '.decisions-backup')"
 finish test_round4

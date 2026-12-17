@@ -130,7 +130,7 @@ PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" \
 PROJECT_ROOT="$(cd -P "$PROJECT_ROOT" && pwd)"
 PROJECT_NAME="$(basename "$PROJECT_ROOT")"
 IS_CONSTITUTION=0
-[ "$PROJECT_ROOT" = "$(cd -P "$CONSTITUTION_ROOT" 2>/dev/null && pwd)" ] && IS_CONSTITUTION=1
+[ "$PROJECT_ROOT" = "$(cd -P "${CONSTITUTION_ROOT:?}" 2>/dev/null && pwd)" ] && IS_CONSTITUTION=1
 
 PLATFORM_SET="github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops codecommit gitee"
 if [ "$PLATFORMS" != "all" ]; then
@@ -383,12 +383,12 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 # CON-2022: shortest head abbreviation accepted from a log (= the length run_full_suite.py prints).
 RETEST_HEAD_MIN_LEN=12
-head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
+head_commit() { git -C "${PROJECT_ROOT:?}" rev-parse HEAD 2>/dev/null || echo unknown; }
 
 # non_generated_changes SINCE_COMMIT -> prints the changed paths that are NOT generated docs
 non_generated_changes() {
     local since="$1"
-    git -C "$PROJECT_ROOT" diff --name-only "$since"..HEAD 2>/dev/null \
+    git -C "${PROJECT_ROOT:?}" diff --name-only "$since"..HEAD 2>/dev/null \
         | grep -vE "$GENERATED_PATH_RE" || true
 }
 
@@ -416,7 +416,7 @@ require_full_release_evidence() {
         missing=1
     else
         c="$(evidence_commit "$RETEST_EVIDENCE" commit)"
-        if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+        if [ -z "$c" ] || ! git -C "${PROJECT_ROOT:?}" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
             say "§11.4.40 retest evidence names commit '${c:-<none>}', which is not an ancestor of HEAD"
             missing=1
         else
@@ -435,7 +435,7 @@ require_full_release_evidence() {
         missing=1
     else
         c="$(evidence_commit "$QA_EVIDENCE" commit)"
-        if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+        if [ -z "$c" ] || ! git -C "${PROJECT_ROOT:?}" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
             say "§11.4.185 manual-QA record names commit '${c:-<none>}', which is not an ancestor of HEAD"
             missing=1
         else
@@ -531,7 +531,7 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     if [ "${now_head#"$log_head"}" = "$now_head" ]; then
         die 1 "--record-retest-evidence: the log ran against $log_head but HEAD is $now_head — recording it would assert a retest of code that was not retested"
     fi
-    if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null)" ]; then
+    if [ -n "$(git -C "${PROJECT_ROOT:?}" status --porcelain 2>/dev/null)" ]; then
         die 1 "--record-retest-evidence: the working tree is dirty; a retest of a clean commit cannot vouch for uncommitted changes"
     fi
     mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"

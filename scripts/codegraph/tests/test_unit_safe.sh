@@ -365,7 +365,7 @@ spawn_park() {
 
 if t_want U27; then setup u27; export STUB_PATCH_RC=0
     run_safe --wait init >/dev/null; : > "$STUB_CALL_LOG"
-    spawn_park "$W" sync "$P"
+    spawn_park "${W:?}" sync "$P"
     run_safe --wait init; r1=$RC; t_kill_codegraph_pid "$PARK"
     mkdir -p "$P/src/deep"; spawn_park "$P/src/deep" serve --mcp
     run_safe --wait index; r2=$RC
@@ -384,7 +384,7 @@ fi
 
 if t_want U29; then setup u29; export STUB_PATCH_RC=0
     run_safe --wait init >/dev/null
-    spawn_park "$W" index "$P"
+    spawn_park "${W:?}" index "$P"
     run_safe status; r1=$RC; t_kill_codegraph_pid "$PARK"
     [ "$r1" -eq 3 ]
     t_check U29 "read op refused while a live bulk writer (index) targets the root (DB mid-rewrite)" $? "r1=$r1"
@@ -688,7 +688,7 @@ GK=1048576
 rich_setup() {
     [ -n "$RICH_DIR" ] && return 0
     RICH_DIR="$(t_workdir rich)"; mkdir -p "$RICH_DIR/tool" "$RICH_DIR/bin"
-    cp -r "$CG_DIR"/. "$RICH_DIR/tool/"; rm -rf "$RICH_DIR/tool/__pycache__"
+    cp -r "$CG_DIR"/. "${RICH_DIR:?}/tool/"; rm -rf "${RICH_DIR:?}/tool/__pycache__"
     sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$RICH_DIR/tool/codegraph_safe.sh"
     # CG_FAKE_DF_LOG (U65, review I3-4): when set, the stub appends the path it was asked about, so a case can
     # assert the preflight measured the TARGET and not some other existing path (reviewer mutant N3b: df on $HOME)

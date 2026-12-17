@@ -94,7 +94,7 @@ jl=$(sh "$H" --tool "$T" --fixtures "$FX/multibad_ok" 2>/dev/null)
 [ "$(printf '%s\n' "$jl" | wc -l)" -eq 5 ] || { echo "FAIL multibad_ok: expected 5 JSON lines"; failx; }
 printf '%s\n' "$jl" | grep -q '"fixture":"golden-bad-second"' || { echo "FAIL multibad_ok: extra class not reported"; failx; }
 # R4-F2: tool call bounded (FASTCYCLE_TOOL_TIMEOUT); hang => exit 2 promptly, no orphaned child.
-TD=$(mktemp -d); trap 'rm -rf "$TD"' EXIT
+TD=$(mktemp -d); trap 'rm -rf "${TD:?}"' EXIT
 printf '#!/bin/sh\nsleep 300 &\necho $! >"$PIDF"\nwait\n' >"$TD/hang.sh"; chmod +x "$TD/hang.sh"
 printf '#!/bin/sh\ntrap "" TERM\nsleep 300 &\necho $! >"$PIDF"\nwait\n' >"$TD/ign.sh"; chmod +x "$TD/ign.sh"
 for tl in hang ign; do

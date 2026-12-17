@@ -298,7 +298,7 @@ if edit_file "$S/scripts/gates/lib/compact_excerpts.awk" 's = s.replace("if (car
 else fail=$((fail + 1)); echo "FAIL O15 NEEDLE-BLIND (plant did not apply)"; fi
 for pair in "O16 OLD-PARAPHRASE:4a941797" "O17 OLD-EXCERPTS:45550003"; do
     name="${pair%%:*}"; rev="${pair##*:}"; S="$TMPD/${name%% *}"; build "$S"
-    OLD="$(git -C "$REPO" show "$rev:CLAUDE.md" 2>/dev/null | grep '^\*\*§11\.4\.305 — ' || true)"
+    OLD="$(git -C "${REPO:?}" show "$rev:CLAUDE.md" 2>/dev/null | grep '^\*\*§11\.4\.305 — ' || true)"
     if [ -z "$OLD" ]; then skip=$((skip + 1)); echo "SKIP $name (commit $rev not readable here)"; continue; fi
     if replace_compact "$S" "$OLD"; then run "$S"; expect "$name" 1 COMPACT-NOT-SELECTION
     else fail=$((fail + 1)); echo "FAIL $name (plant did not apply)"; fi

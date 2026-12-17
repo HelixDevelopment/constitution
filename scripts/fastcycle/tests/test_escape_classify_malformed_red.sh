@@ -20,13 +20,13 @@ CONFIG="$ROOT/config/fastcycle/fastcycle.yaml"
 # reaches the malformed input, so no case can run on canon alone: honest SKIP naming that effective path.
 . "$(dirname "$0")/lib/consumer_required.sh"
 fc_require_consumer "$CONFIG"
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+TMP=$(mktemp -d); trap 'rm -rf "${TMP:?}"' EXIT
 fail=0
 chk() { if [ "$2" = 1 ]; then echo "ok $1"; else echo "NOT ok $1"; fail=1; fi; }
 
 case_run() { # name yaml-body needle
   printf '%s\n' "$2" > "$TMP/$1.yaml"
-  (cd "$ROOT" && python3 "$TOOL" --config "$CONFIG" --as-of 2026-07-28 --window-days 0 \
+  (cd "${ROOT:?}" && python3 "$TOOL" --config "$CONFIG" --as-of 2026-07-28 --window-days 0 \
      --classifications "$TMP/$1.yaml" --out "$TMP/$1.json") >"$TMP/$1.out" 2>"$TMP/$1.err"
   local rc=$?
   chk "$1: exit 1 (named refusal) (rc=$rc)" "$([ "$rc" = 1 ] && echo 1)"

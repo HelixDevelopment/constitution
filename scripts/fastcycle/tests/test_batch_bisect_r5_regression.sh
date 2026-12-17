@@ -43,7 +43,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 echo "-- run_gate_on_tree() reaps a GENUINELY setsid()-detached grandchild (R4-I2 recurrence) --"
 

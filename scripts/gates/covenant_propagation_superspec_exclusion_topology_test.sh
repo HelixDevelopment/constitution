@@ -27,7 +27,7 @@ export SAFE_RM_ALLOWED_ROOTS="$W"
 trap 'safe_rm_rf "${W:?}"' EXIT
 C="$W/canon"
 git clone -q --shared --no-recurse-submodules "$REPO" "$C" 2>/dev/null \
-  && git -C "$C" checkout -q --detach "$(git -C "$REPO" rev-parse HEAD)" || { echo "scratch clone failed" >&2; exit 2; }
+  && git -C "$C" checkout -q --detach "$(git -C "${REPO:?}" rev-parse HEAD)" || { echo "scratch clone failed" >&2; exit 2; }
 cp "$UNDER" "$C/scripts/gates/covenant_propagation_superspec_exclusion_test.sh" || exit 2
 T="$C/scripts/gates/covenant_propagation_superspec_exclusion_test.sh"
 last() { grep -v '^[[:space:]]*$' "$1" | tail -1; }

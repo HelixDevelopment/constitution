@@ -51,19 +51,19 @@ FAIL=0
 # private per-filesystem replay lock directory (never contend with another replay on this host)
 FC_REPLAY_LOCK_DIR="$(mktemp -d)"
 export FC_REPLAY_LOCK_DIR
-trap 'rm -rf "$FC_REPLAY_LOCK_DIR"' EXIT
+trap 'rm -rf "${FC_REPLAY_LOCK_DIR:?}"' EXIT
 ok()  { PASS=$((PASS+1)); echo "ok $*"; }
 bad() { FAIL=$((FAIL+1)); echo "NOT ok $*"; }
 
 mk_scratch_repo() {
     local r
     r="$(mktemp -d)"
-    git -C "$r" init -q
-    git -C "$r" config user.email t@t.com
-    git -C "$r" config user.name t
+    git -C "${r:?}" init -q
+    git -C "${r:?}" config user.email t@t.com
+    git -C "${r:?}" config user.name t
     printf '%s' "$1" > "$r/f.txt"
-    git -C "$r" add f.txt
-    git -C "$r" commit -q -m "$2"
+    git -C "${r:?}" add f.txt
+    git -C "${r:?}" commit -q -m "$2"
     printf '%s' "$r"
 }
 
@@ -85,11 +85,11 @@ mk_scratch_repo() {
 # checkout state).
 # =============================================================================
 REPO="$(mktemp -d)"
-git -C "$REPO" init -q
-git -C "$REPO" config user.email t@t.com
-git -C "$REPO" config user.name t
-echo a > "$REPO/f.txt" && git -C "$REPO" add f.txt && git -C "$REPO" commit -q -m "ATM-103 fix the thing"
-echo b >> "$REPO/f.txt" && git -C "$REPO" add f.txt && git -C "$REPO" commit -q -m "ATM-1038 unrelated later item"
+git -C "${REPO:?}" init -q
+git -C "${REPO:?}" config user.email t@t.com
+git -C "${REPO:?}" config user.name t
+echo a > "${REPO:?}/f.txt" && git -C "${REPO:?}" add f.txt && git -C "${REPO:?}" commit -q -m "ATM-103 fix the thing"
+echo b >> "${REPO:?}/f.txt" && git -C "${REPO:?}" add f.txt && git -C "${REPO:?}" commit -q -m "ATM-1038 unrelated later item"
 OUT="$(mktemp)"
 bash "$SCRIPT_PATH" freeze --item ATM-103 --repo-root "$REPO" --out "$OUT" >/dev/null 2>&1
 # (paths are passed as argv, never spliced into Python source -- R6-F5 class)
@@ -108,11 +108,11 @@ rm -rf "${REPO:?must be non-empty}" "${OUT:?must be non-empty}"
 # regression. It now calls the real function against a scratch repo holding an
 # ATM-103 commit and an ATM-1038 commit and requires exactly the ATM-103 one.
 REPO="$(mktemp -d)"
-git -C "$REPO" init -q
-git -C "$REPO" config user.email t@t.com
-git -C "$REPO" config user.name t
-echo a > "$REPO/f.txt" && git -C "$REPO" add f.txt && git -C "$REPO" commit -q -m "ATM-103 fix the thing"
-echo b >> "$REPO/f.txt" && git -C "$REPO" add f.txt && git -C "$REPO" commit -q -m "ATM-1038 unrelated later item"
+git -C "${REPO:?}" init -q
+git -C "${REPO:?}" config user.email t@t.com
+git -C "${REPO:?}" config user.name t
+echo a > "${REPO:?}/f.txt" && git -C "${REPO:?}" add f.txt && git -C "${REPO:?}" commit -q -m "ATM-103 fix the thing"
+echo b >> "${REPO:?}/f.txt" && git -C "${REPO:?}" add f.txt && git -C "${REPO:?}" commit -q -m "ATM-1038 unrelated later item"
 CR_CHECK="$(python3 - "$FC/cycle" "$REPO" <<'PY' 2>&1
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -145,10 +145,10 @@ rm -rf "${REPO:?}"
 # (never the false-empty-data symptom the original bug produced).
 # =============================================================================
 REPO2="$(mk_scratch_repo a init2)"
-COMMIT2="$(git -C "$REPO2" rev-parse HEAD)"
+COMMIT2="$(git -C "${REPO2:?}" rev-parse HEAD)"
 OTHER_CWD="$(mktemp -d)"
 OUT2="$(mktemp)"
-( cd "$OTHER_CWD" && bash "$SCRIPT_PATH" replay --commit "$COMMIT2" --repo-root "$REPO2" --worktree-root "relwt" \
+( cd "${OTHER_CWD:?}" && bash "$SCRIPT_PATH" replay --commit "$COMMIT2" --repo-root "$REPO2" --worktree-root "relwt" \
     --min-free-kb 0 --gate-cmd "test -f f.txt" --cold-runs 1 --warm-runs 0 --out "$OUT2" >/dev/null 2>&1 )
 # T048 restart round 1 (R6-F17): a non-empty tree field alone does not prove the
 # gate ran against the real checkout (the original bug was a FALSE "FAIL" for
@@ -164,13 +164,13 @@ import json, sys
 print(",".join(json.load(open(sys.argv[1]))["verdict_set"]["cold"]))
 PY
 )"
-REAL_TREE="$(git -C "$REPO2" rev-parse 'HEAD^{tree}')"
+REAL_TREE="$(git -C "${REPO2:?}" rev-parse 'HEAD^{tree}')"
 if [ -d "$OTHER_CWD/relwt" ] && [ "$TREE_FIELD" = "$REAL_TREE" ] && [ "$VSET" = PASS ]; then
     ok "B3: relative --worktree-root resolved consistently (created at $OTHER_CWD/relwt, tree=$TREE_FIELD, gate 'test -f f.txt' PASS)"
 else
     bad "B3: relative --worktree-root did not resolve consistently (dir-exists=$([ -d "$OTHER_CWD/relwt" ] && echo yes || echo no) tree='$TREE_FIELD' want '$REAL_TREE' cold-verdicts='$VSET')"
 fi
-rm -rf "${REPO2:?}" "$OTHER_CWD" "$OUT2"
+rm -rf "${REPO2:?}" "${OTHER_CWD:?}" "${OUT2:?}"
 
 echo "----"
 echo "SUMMARY pass=$PASS fail=$FAIL"

@@ -149,7 +149,7 @@ printf '== guard-hook registration mutations (§1.1) ==\n'
 
 # ── baseline: the unmutated tree MUST be green, or nothing below means anything
 BASE=$(new_tree baseline)
-b_rc=$(run_suite "$BASE")
+b_rc=$(run_suite "${BASE:?}")
 if [ "$b_rc" -ne 0 ]; then
     printf 'INCONCLUSIVE — the baseline suite is already red (rc=%s); mutants prove nothing:\n' "$b_rc"
     sed -n '1,40p' "$MUT/last.log" | sed 's/^/  | /'
@@ -164,7 +164,7 @@ if ! patch "$T/scripts/agent_extensions/install_agent_extensions.sh" \
         'continue  # M1: the hooks axis is dead' M1; then
     INVALID=$((INVALID + 1))
 else
-    verdict "M1 hooks axis dead (nothing registered)" "$(run_suite "$T")" \
+    verdict "M1 hooks axis dead (nothing registered)" "$(run_suite "${T:?}")" \
         'FAIL 2 destructive-path guard reported installed'
 fi
 
@@ -172,7 +172,7 @@ fi
 T=$(new_tree m2)
 printf '#!/usr/bin/env python3\n# M2: a guard that always allows — registration that protects nothing\nimport sys\nsys.exit(0)\n' \
     >"$T/scripts/hooks/guard-destructive-paths.py"
-verdict "M2 guard always allows (looks registered, protects nothing)" "$(run_suite "$T")" \
+verdict "M2 guard always allows (looks registered, protects nothing)" "$(run_suite "${T:?}")" \
     'FAIL 2 destructive-path guard reported installed'
 
 # ── M3: the registered command points nowhere ──────────────────────────────
@@ -181,7 +181,7 @@ if ! patch "$T/scripts/agent_extensions/install_agent_extensions.sh" \
         "${_M3_OLD}" "${_M3_NEW}" M3; then
     INVALID=$((INVALID + 1))
 else
-    verdict "M3 registered command misrouted to a missing path" "$(run_suite "$T")" \
+    verdict "M3 registered command misrouted to a missing path" "$(run_suite "${T:?}")" \
         'FAIL 3 §11.4.287 class-P probe'
 fi
 
@@ -191,7 +191,7 @@ if ! patch "$T/scripts/agent_extensions/install_agent_extensions.sh" \
         "${_M4_OLD}" "${_M4_NEW}" M4; then
     INVALID=$((INVALID + 1))
 else
-    verdict "M4 a refused merge reported as installed" "$(run_suite "$T")" \
+    verdict "M4 a refused merge reported as installed" "$(run_suite "${T:?}")" \
         'FAIL 8 an unparsable settings file makes the installer exit 1'
 fi
 
@@ -203,7 +203,7 @@ if ! patch "$T/scripts/agent_extensions/agent_ext_hooks_config.py" \
         '    new = {"hooks": {event: [entry]}}  # M5: the operator'"'"'s settings are discarded' M5; then
     INVALID=$((INVALID + 1))
 else
-    verdict "M5 foreign hook entries discarded on merge" "$(run_suite "$T")" \
+    verdict "M5 foreign hook entries discarded on merge" "$(run_suite "${T:?}")" \
         'FAIL 2 forbidden-command guard reported installed'
 fi
 
@@ -216,7 +216,7 @@ if ! patch "$T/scripts/agent_extensions/agent_ext_hooks_config.py" \
             return doc, "unchanged", "unreachable"' M6; then
     INVALID=$((INVALID + 1))
 else
-    verdict "M6 idempotence removed (rewrite + re-backup every run)" "$(run_suite "$T")" \
+    verdict "M6 idempotence removed (rewrite + re-backup every run)" "$(run_suite "${T:?}")" \
         'FAIL 6'
 fi
 
@@ -227,7 +227,7 @@ if ! patch "$T/scripts/agent_extensions/hooks.tsv" \
         'gemini	settings-hooks-json	.gemini/settings.json	~/.gemini/settings.json	PreToolUse	SUPPORTED' M7; then
     INVALID=$((INVALID + 1))
 else
-    verdict "M7 unverified platform wired as if supported" "$(run_suite "$T")" \
+    verdict "M7 unverified platform wired as if supported" "$(run_suite "${T:?}")" \
         'FAIL 10 gemini is reported unsupported'
 fi
 

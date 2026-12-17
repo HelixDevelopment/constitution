@@ -94,7 +94,7 @@ ok()  { PASS=$((PASS+1)); echo "PASS: $1"; }
 bad() { FAIL=$((FAIL+1)); echo "NOT ok: $1"; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "== T085 round-3 RED: check_sibling_search / check_blast_radius honest verdict =="
 

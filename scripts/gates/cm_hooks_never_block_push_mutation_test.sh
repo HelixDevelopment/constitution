@@ -35,7 +35,7 @@ GATE="$GATE_DIR/cm_hooks_never_block_push.sh"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok $pass — $1"; }
 bad() { fail=$((fail+1)); echo "FAIL — $1"; }
-scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+scratch=$(mktemp -d); trap 'rm -rf "${scratch:?}"' EXIT
 
 new_repo() { # new_repo <dir> -> a fresh git work tree with git's stock hooks dir
     mkdir -p "$1"; ( cd "$1" && git init -q . ) >/dev/null 2>&1

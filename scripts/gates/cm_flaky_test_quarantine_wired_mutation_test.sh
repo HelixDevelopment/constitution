@@ -35,7 +35,7 @@ GATE="$GATE_DIR/cm_flaky_test_quarantine_wired.sh"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok $pass — $1"; }
 bad() { fail=$((fail+1)); echo "FAIL — $1"; }
-scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+scratch=$(mktemp -d); trap 'rm -rf "${scratch:?}"' EXIT
 
 TODAY="2026-06-15"
 run() { # run <want_rc> <label> <root> [env assignments…]

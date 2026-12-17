@@ -75,8 +75,8 @@ while IFS=$'\t' read -r key p; do
     echo "$GATE: SKIP $p — not checked out; nothing to inspect"; continue
   fi
   seen=$((seen+1))
-  rec_head="$(git -C "$root" ls-tree HEAD "$p" 2>/dev/null | awk '$1=="160000"{print $3}')"
-  rec_idx="$(git -C "$root" ls-files -s -- "$p" 2>/dev/null | awk '$1=="160000"{print $2}')"
+  rec_head="$(git -C "${root:?}" ls-tree HEAD "$p" 2>/dev/null | awk '$1=="160000"{print $3}')"
+  rec_idx="$(git -C "${root:?}" ls-files -s -- "$p" 2>/dev/null | awk '$1=="160000"{print $2}')"
   rec="$rec_head"
   if [ -n "$rec_idx" ] && [ "$rec_idx" != "$rec_head" ]; then
     echo "$GATE: NOTE — $p: using the STAGED (index) gitlink ${rec_idx:0:7}; HEAD records ${rec_head:-<none>}" >&2

@@ -99,7 +99,7 @@ elif ! command -v go >/dev/null 2>&1; then
   exit 2
 else
   TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cm_label_sync.XXXXXX")"
-  trap 'rm -rf "$TMPD"' EXIT
+  trap 'rm -rf "${TMPD:?}"' EXIT
   if ( cd "$ls_dir" && GOPROXY=off GOFLAGS=-buildvcs=false nice -n 10 go test -race -p 2 -count=1 ./... ) >"$TMPD/gotest.log" 2>&1; then
     say "✅ PASS     go test -race ./... (race-clean)"
   else

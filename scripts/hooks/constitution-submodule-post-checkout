@@ -130,9 +130,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR \
       GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE \
       GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX 2>/dev/null || true
 
-_top="$(git -C "$CONST_DIR" rev-parse --show-toplevel 2>/dev/null)" || exit 0
+_top="$(git -C "${CONST_DIR:?}" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 [ "$( (cd -- "$_top" 2>/dev/null && pwd -P) )" = "$CONST_DIR" ] || exit 0
-PROJECT_ROOT="$(git -C "$CONST_DIR" rev-parse --show-superproject-working-tree 2>/dev/null)" || exit 0
+PROJECT_ROOT="$(git -C "${CONST_DIR:?}" rev-parse --show-superproject-working-tree 2>/dev/null)" || exit 0
 [ -n "$PROJECT_ROOT" ] || exit 0
 PROJECT_ROOT="$( (cd -- "$PROJECT_ROOT" 2>/dev/null && pwd -P) )" || exit 0
 case "$CONST_DIR" in "$PROJECT_ROOT"/*) REL="${CONST_DIR#"$PROJECT_ROOT"/}" ;; *) exit 0 ;; esac
@@ -146,7 +146,7 @@ done < <(G ls-files -s -z -- "$REL" 2>/dev/null)
 [ "$_gl" = 1 ] || exit 0
 
 LINK="$(G rev-parse -q --verify "HEAD:${REL}" 2>/dev/null)" || exit 0
-CUR="$(git -C "$CONST_DIR" rev-parse HEAD 2>/dev/null)" || exit 0
+CUR="$(git -C "${CONST_DIR:?}" rev-parse HEAD 2>/dev/null)" || exit 0
 [ -n "$LINK" ] && [ "$CUR" = "$LINK" ] || exit 0
 
 STATE="$(G rev-parse --absolute-git-dir 2>/dev/null)" || exit 0
@@ -442,7 +442,7 @@ if [ ! -f "$HOOK" ]; then
     say "WARNING: $HOOK not found; propagation (§11.4.164) did NOT run for ${OLD:0:8}..${LINK:0:8}."
     exit 0
 fi
-if ! auto_propagate_allowed "$CONST_DIR" "$OLD" "$LINK"; then
+if ! auto_propagate_allowed "${CONST_DIR:?}" "$OLD" "$LINK"; then
     if [ "$AP_NOTE" = 1 ]; then
         say "NOTE: $AP_WHY: propagation for ${OLD:0:8}..${LINK:0:8} (${REL}) was not run (pending)."
     else

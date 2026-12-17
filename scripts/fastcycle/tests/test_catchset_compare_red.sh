@@ -116,7 +116,7 @@ fail=0
 failx() { fail=1; }
 
 WORK=$(mktemp -d) || { echo "cannot create scratch dir (TMPDIR unusable)" >&2; exit 2; }
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # =============================================================================
 # I8(b) fix (T085 Round 1, 2026-09-30): every real-invocation call below

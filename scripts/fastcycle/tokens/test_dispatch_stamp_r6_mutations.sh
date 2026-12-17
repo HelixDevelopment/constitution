@@ -130,7 +130,7 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 CONST_SCRIPTS="$(cd "$HERE/../.." && pwd)"
-SUPER="$(git -C "$HERE" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
+SUPER="$(git -C "${HERE:?}" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
 WRITER_SRC="${SUPER:+$SUPER/scripts/hooks/agent_registry_writer.sh}"
 SETTINGS_SRC="${SUPER:+$SUPER/.claude/settings.json}"
 

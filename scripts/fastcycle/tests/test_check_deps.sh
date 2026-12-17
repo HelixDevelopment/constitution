@@ -16,7 +16,7 @@ failx() { fail=1; [ -z "$FC_TEST_FAILFAST" ] || exit 1; }  # FC_TEST_FAILFAST: s
 [ -x "$SUT" ] || { echo "FAIL: $SUT missing/not executable"; exit 1; }
 TOOLS="git sqlite3 strace pandoc weasyprint shellcheck python3 mmdc"
 # Case 1: scrubbed PATH = every present tool + helpers EXCEPT git (timeout included so ONLY git is absent)
-S=$(mktemp -d); trap 'rm -rf "$S" "$MKTPL"' EXIT
+S=$(mktemp -d); trap 'rm -rf "${S:?}" "$MKTPL"' EXIT
 mkpath_build() { # dir : shim EVERY executable from the real PATH (so tool wrappers keep their interpreters);
   # the first PATH entry wins, as in a real lookup.
   OLDIFS=$IFS; IFS=:
@@ -51,7 +51,7 @@ exp=$(echo "$want" | tr ' ' '\n' | sort | tr '\n' ' ')
 [ "$got" = "$exp" ] || { echo "FAIL case1: MISSING set '$got' != '$exp'"; failx; }
 echo "$out" | grep -q "^BLIND: missing/unusable: git" || [ "$want" != git ] || { echo "FAIL case1: exit-4 message must name exactly git"; failx; }
 # F14: broken tool (loader error, exit 127) must be MISSING/unusable, not FOUND
-B=$(mktemp -d); trap 'rm -rf "$S" "$B" "$MKTPL"' EXIT
+B=$(mktemp -d); trap 'rm -rf "${S:?}" "${B:?}" "${MKTPL:?}"' EXIT
 mkpath "$B" git
 printf '#!/bin/sh\necho "error while loading shared libraries: libfoo.so"\nexit 127\n' >"$B/git"; chmod +x "$B/git"
 out=$(PATH="$B" "$SUT" 2>&1); rc=$?
@@ -97,7 +97,7 @@ out=$(PATH="$W" "$SUT" 2>&1); rc=$?
 [ "$rc" -eq 4 ] || { echo "FAIL broken-timeout: rc=$rc want 4"; failx; }
 echo "$out" | grep -q "^MISSING timeout:" || { echo "FAIL broken-timeout: timeout not named as cause"; failx; }
 echo "$out" | grep -q "^BLIND:.* timeout" || { echo "FAIL broken-timeout: BLIND line does not name timeout"; failx; }
-rm -rf "$W"
+rm -rf "${W:?}"
 # R4-F3: probe timeout rule 'positive integer, at most 6 characters'.
 for v in 1234567 12345678 0000001 12345678901234567890 000000; do
   FC_PROBE_TIMEOUT_S=$v timeout 20 "$SUT" >"$S/o8" 2>&1; rc=$?
@@ -148,7 +148,7 @@ for t in $TOOLS; do
 done
 echo "$out2" | grep -qv '^\(FOUND \|MISSING \|BLIND: \)' && { echo "FAIL unexpected output lines"; failx; }
 [ "$(echo "$out2" | grep -c '^\(FOUND\|MISSING\) ')" -eq 8 ] || { echo "FAIL expected exactly 8 tool lines"; failx; }
-rm -rf "$E"
+rm -rf "${E:?}"
 # usage refusals: exact rc 2 (already tested) with the digit message; boundary FC_PROBE_TIMEOUT_S=1 accepted.
 FC_PROBE_TIMEOUT_S=1 timeout 60 "$SUT" >/dev/null 2>&1; rc=$?; case $rc in 0|4) ;; *) echo "FAIL probe timeout 1 accepted rc=$rc"; failx ;; esac
 # R5 round-2 additions.
@@ -176,18 +176,18 @@ mkpath "$X" sh; printf '#!/bin/bash\ntrap "" TERM\nexec sleep 40\n' >"$X/sh"
 t0=$(date +%s); out=$(PATH="$X" timeout 30 "$SUT" 2>&1); el=$(( $(date +%s) - t0 ))
 [ "$el" -lt 25 ] || { echo "FAIL TERM-ignoring self-probe not killed (${el}s)"; failx; }
 echo "$out" | grep -q "^MISSING timeout:" || { echo "FAIL TERM-ignoring self-probe not reported"; failx; }
-rm -rf "$F" "$X"
+rm -rf "${F:?}" "${X:?}"
 # ROUND 5b id c225: an absent `timeout` must be reported MISSING even if a BASH_ENV command_not_found_handle
 # makes every unknown command "succeed" (a bare `if timeout ...` would accept it; `command -v` must gate).
 N=$(mktemp -d); for b in bash head sh; do ln -s "$(command -v $b)" "$N/$b"; done
 printf 'command_not_found_handle() { return 0; }\n' >"$N/env.sh"
 out=$(PATH="$N" BASH_ENV="$N/env.sh" "$(command -v bash)" "$SUT" 2>&1); rc=$?
 echo "$out" | grep -q "^MISSING timeout:" && [ "$rc" -eq 4 ] || { echo "FAIL c225: absent timeout accepted under command_not_found_handle (rc=$rc)"; failx; }
-rm -rf "$N"
+rm -rf "${N:?}"
 # ROUND 6 (R5-F1): a probe whose descendant keeps stdout open must not delay the verdict past the bound, and nothing may outlive the call.
 lo_pids() { grep -la "FC_ORPH=$1" /proc/[0-9]*/environ 2>/dev/null | sed -n 's#^/proc/\([0-9]*\)/environ$#\1#p'; }
 lo_kill() { for p in $(lo_pids "$1"); do [ "$p" -gt 1 ] && kill -s KILL "$p" 2>/dev/null; done; return 0; }
-r6clean() { for m in r6a r6b r6c r6d r6e r6f; do lo_kill "$m$$"; done; rm -rf "$S" "$B" "$H" "$K" "$W" "$G" "$G2" "$G7" "$MKTPL" 2>/dev/null; }
+r6clean() { for m in r6a r6b r6c r6d r6e r6f; do lo_kill "$m$$"; done; rm -rf "${S:?}" "${B:?}" "$H" "$K" "${W:?}" "$G" "$G2" "$G7" "${MKTPL:?}" 2>/dev/null; }
 trap r6clean EXIT
 env FC_ORPH=r6c$$ sleep 30 & r6c=$!
 i=0; while [ -z "$(lo_pids r6c$$)" ] && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
@@ -307,21 +307,21 @@ f6=$(mktemp); XC=$(mktemp -d); mkdir "$XC/x"
 i=0
 for mk in 'exit 0' 'echo /nonexistent-r6b-dir; exit 0' "echo $f6; exit 0" 'echo MKTEMP-NOISE >&2; exit 1'; do
   i=$((i + 1)); M=$(mktemp -d); mkpath "$M" mktemp; printf '#!/bin/sh\n%s\n' "$mk" >"$M/mktemp"; chmod +x "$M/mktemp"
-  out=$(cd "$XC" && PATH="$M" "$SUT" 2>&1); rc=$?
+  out=$(cd "${XC:?}" && PATH="$M" "$SUT" 2>&1); rc=$?
   echo "$out" | grep -q "^MISSING mktemp:" && [ "$rc" -eq 4 ] || { echo "FAIL r6b broken mktemp [$i]: rc=$rc: $(echo "$out" | head -3)"; failx; }
   echo "$out" | grep -q "^BLIND: missing/unusable:.* mktemp" || { echo "FAIL r6b broken mktemp [$i]: BLIND line does not name mktemp"; failx; }
   echo "$out" | grep -q "MKTEMP-NOISE" && { echo "FAIL r6b broken mktemp [$i]: mktemp stderr leaked"; failx; }
   echo "$out" | grep -qi "denied\|/out" && { echo "FAIL r6b broken mktemp [$i]: a probe ran with an unusable scratch dir: $(echo "$out" | grep -i 'denied\|/out' | head -1)"; failx; }
   [ -d "$XC/x" ] || { echo "FAIL r6b broken mktemp [$i]: cleanup removed the relative dir x"; failx; }
   [ -f "$f6" ] || { echo "FAIL r6b broken mktemp [$i]: cleanup removed the existing file mktemp named"; failx; }
-  rm -rf "$M"
+  rm -rf "${M:?}"
 done
-rm -rf "$XC" "$f6"
+rm -rf "${XC:?}" "${f6:?}"
 # Cleanup never removes a relative path: with `timeout` absent (no scratch dir) a dir named x in cwd survives.
 XD=$(mktemp -d); mkdir "$XD/x"; XP=$(mktemp -d); mkpath "$XP" timeout
-( cd "$XD" && PATH="$XP" "$SUT" >/dev/null 2>&1 )
+( cd "${XD:?}" && PATH="$XP" "$SUT" >/dev/null 2>&1 )
 [ -d "$XD/x" ] || { echo "FAIL r6b: cleanup removed a relative directory 'x' (unset scratch must not be removed)"; failx; }
-rm -rf "$XD" "$XP" "$G3" "$G4" "$G5" "$TD6"
+rm -rf "${XD:?}" "${XP:?}" "${G3:?}" "${G4:?}" "${G5:?}" "${TD6:?}"
 # R6b (pid-reuse safety): an inherited or stale target pid must never make cleanup kill an unrelated group.
 # (a) env-inherited tpid, no probe runs: the sleeper's group must survive the EXIT cleanup.
 if command -v setsid >/dev/null 2>&1; then
@@ -343,7 +343,7 @@ if command -v setsid >/dev/null 2>&1; then
     kill -0 "$sp" 2>/dev/null || { echo "FAIL r6b inherited tpid: cleanup killed an unrelated process group"; failx; }
     case $sp in *[!0-9]*) ;; *) [ "$sp" -gt 1 ] && kill -s KILL -- "-$sp" 2>/dev/null ;; esac   # 11.4.263: integer > 1 only
   else echo "FAIL r6b inherited tpid: sleeper never started"; failx; fi
-  rm -rf "$PP"
+  rm -rf "${PP:?}"
 else echo "SKIP r6b inherited tpid: setsid_unavailable"; fi
 # (b) pid reuse in a pid namespace: the reused pid's group must survive the EXIT cleanup.
 if unshare -Urpf --mount-proc sh -c : >/dev/null 2>&1 && command -v strace >/dev/null 2>&1; then

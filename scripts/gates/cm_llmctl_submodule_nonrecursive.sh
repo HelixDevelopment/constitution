@@ -85,8 +85,8 @@ else
   stores=("$root" "$sub")
   [ -e "$sub/submodules/containers/.git" ] && stores+=("$sub/submodules/containers")
   find_store() { local c; for c in "${stores[@]}"; do [ "$(git -C "$c" cat-file -t "$1" 2>/dev/null)" = "commit" ] && { echo "$c"; return 0; }; done; return 1; }
-  rec="$(git -C "$root" ls-tree HEAD submodules/llmctl 2>/dev/null | awk '$1=="160000"{print $3}')"
-  rec_idx="$(git -C "$root" ls-files -s -- submodules/llmctl 2>/dev/null | awk '$1=="160000"{print $2}')"
+  rec="$(git -C "${root:?}" ls-tree HEAD submodules/llmctl 2>/dev/null | awk '$1=="160000"{print $3}')"
+  rec_idx="$(git -C "${root:?}" ls-files -s -- submodules/llmctl 2>/dev/null | awk '$1=="160000"{print $2}')"
   if [ -n "$rec_idx" ] && [ "$rec_idx" != "$rec" ]; then
     echo "$GATE: NOTE — using the STAGED (index) gitlink ${rec_idx:0:7}; HEAD records ${rec:-<none>}" >&2
     rec="$rec_idx"

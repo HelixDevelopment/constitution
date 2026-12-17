@@ -31,7 +31,7 @@ bad() { FAIL=$((FAIL + 1)); printf 'FAIL  %s\n' "$*"; }
 [ -f "$VERIFY" ] || { bad "scripts/testing/verify_readme_badge_images.sh does not exist"; printf 'total: PASS=%s FAIL=%s\n' "$PASS" "$FAIL"; exit 1; }
 bash -n "$VERIFY" || { bad "the verifier does not parse"; printf 'total: PASS=%s FAIL=%s\n' "$PASS" "$FAIL"; exit 1; }
 
-FIX="$(mktemp -d)"; trap 'rm -rf "$FIX"' EXIT
+FIX="$(mktemp -d)"; trap 'rm -rf "${FIX:?}"' EXIT
 GOOD_ROW='[![Version](https://img.shields.io/badge/version-v1-green)](x) [![Readiness](https://img.shields.io/badge/readiness-ready-green)](y)'
 
 # --- case 1: golden-GOOD — a row of shields.io badges plus an existing vendored asset passes -----------

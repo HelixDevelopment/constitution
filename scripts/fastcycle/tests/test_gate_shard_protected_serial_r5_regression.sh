@@ -39,7 +39,7 @@ if [ ! -f "$RUNNER_SH" ]; then
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT INT TERM
+trap 'rm -rf "${WORK:?}"' EXIT INT TERM
 
 echo "== T085 Round 5 Minor-2 regression: TWO protected (tracker-DB-writing) shards never overlap each other =="
 

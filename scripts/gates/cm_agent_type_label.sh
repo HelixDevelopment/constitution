@@ -115,7 +115,7 @@ HP=""   # hook fixture project override; never read from the ambient environment
 say() { [ -n "$quiet" ] || echo "$@"; }
 ko() { echo "❌ $*"; fail=1; }
 W="$(mktemp -d "${TMPDIR:-/tmp}/cm_atl.XXXXXX")"
-trap 'rm -rf "$W"' EXIT
+trap 'rm -rf "${W:?}"' EXIT
 
 # ── 1 PRESENCE + EXEC + PARSE ────────────────────────────────────────────────
 for pair in "generator:$gen" "installer:$inst" "hook:$hook"; do
@@ -304,7 +304,7 @@ r_w7="$(bash -c '. "$1"; canon "$2" >/dev/null' _ "$FN" "$R6/a"$'\n'"b" 2>/dev/n
 r_w10="$(bash -c '. "$1"; canon "$2"' _ "$FN" "$R6/nx/y/../z" 2>/dev/null)"
 if [ "$(id -u)" != 0 ]; then mkdir -p "$R6/nox"; chmod 000 "$R6/nox"; r_w4="$(bash -c '. "$1"; canon "$2" >/dev/null' _ "$FN" "$R6/nox/x" 2>/dev/null; echo $?)"; chmod 755 "$R6/nox"; else r_w4=1; say "ℹ️  INSTALLER: running as root: EACCES probe SKIP-with-reason"; fi
 r_w8="$(cd -- "$R6" && env -u CLAUDE_CONFIG_DIR -u CDPATH OLDPWD="$SH/.claude" HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash "$inst" --project-root "$P" --out-dir nxr6/../-/agents >/dev/null 2>&1; echo $?):$([ -n "$(ls -A "$R6/-/agents" 2>/dev/null)" ] && echo 1 || echo 0):$(find "$R6" -maxdepth 1 -name nxr6 | wc -l)"
-r_w9="$(cd -- "$ROOT" && env -u CLAUDE_CONFIG_DIR CDPATH="$W/r6decoy" HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash scripts/multitrack/install_agent_label_defs.sh --project-root "$P" --dry-run >/dev/null 2>&1; echo $?)"
+r_w9="$(cd -- "${ROOT:?}" && env -u CLAUDE_CONFIG_DIR CDPATH="$W/r6decoy" HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash scripts/multitrack/install_agent_label_defs.sh --project-root "$P" --dry-run >/dev/null 2>&1; echo $?)"
 r_w11="$(cd -- "$R6" && env -u CDPATH OLDPWD="$SH" bash "$gen" --track 1 --branch main --out-dir -- --models sonnet --efforts low >/dev/null 2>&1; echo $?):$(find "$R6/--" -maxdepth 1 -name "$(tn T1 main sonnet low)" 2>/dev/null | wc -l):$(cd -- "$R6" && env -u CDPATH bash "$gen" --track 1 --branch main --out-dir -- --models sonnet --efforts low 2>/dev/null | grep -c '^UNCHANGED')"
 r_w12="$(cd -- "$R6" && env -u CLAUDE_CONFIG_DIR -u CDPATH OLDPWD="$SH" HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash "$inst" --project-root - --dry-run >/dev/null 2>&1; echo $?)"
 if [ "$r_w1" = 6 ] && [ "$r_w2" = 0 ] && [ "$r_w3" = 1 ] && [ "$r_w4" = 1 ] && [ "$r_w5" = 1 ] && [ "$r_w6" = 1 ] && [ "$r_w7" = 1 ] && [ "$r_w8" = "0:1:0" ] && [ "$r_w9" = 0 ] && [ "$r_w10" = "$R6P/nx/z" ] && [ "$r_w11" = "0:1:1" ] && [ "$r_w12" = 0 ]; then say "✅ INSTALLER: partial-prefix kernel cross-check, '-' never OLDPWD, CDPATH ignored, PATH_MAX / NAME_MAX / ENOTDIR / EACCES / newline refused, ENOENT lexical, writers get the canonical path"; else ko "INSTALLER: R6 probes wrong (partial-prefix lexical canon $r_w1 want 6; relative '-' $r_w2 want 0; PATH_MAX $r_w3, EACCES $r_w4, ENOTDIR $r_w5, NAME_MAX $r_w6, newline $r_w7 want 1; -/agents via nxr6/.. '$r_w8' want 0:1:0; CDPATH decoy $r_w9 want 0; ENOENT '$r_w10'; generator --out-dir -- write+rerun '$r_w11' want 0:1:1 (rerun UNCHANGED); --project-root - $r_w12 want 0)"; fi

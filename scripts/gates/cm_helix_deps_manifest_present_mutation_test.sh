@@ -28,7 +28,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="$here/cm_helix_deps_manifest_present.sh"
 engdir="$(cd "$here/../deps_manifest" 2>/dev/null && pwd)" || { echo "META: engine dir missing" >&2; exit 2; }
 [ -r "$gate" ] || { echo "META: gate missing" >&2; exit 2; }
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 unset HELIX_OWN_ORGS HELIX_DEPS_ENGINE
 bad=0

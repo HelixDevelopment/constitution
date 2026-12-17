@@ -180,7 +180,7 @@ FILES=()
 while IFS= read -r rel; do
     [ -n "$rel" ] || continue
     case "$rel" in *.sh|*.bash|*.py) FILES+=("$rel") ;; esac
-done < <(list_files "$ROOT")
+done < <(list_files "${ROOT:?}")
 [ "${#FILES[@]}" -gt 0 ] || blind "no shell/python file was enumerated under ${ROOT} — zero scanned files is BLIND, never a clean tree"
 pass "C1 enumerated ${#FILES[@]} shell/python file(s) under ${ROOT}"
 

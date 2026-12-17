@@ -88,7 +88,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # --- (1) + (3): validate_attribution_doc() golden-bad + negative-control ---
 python3 - "$FC_ROOT/host" <<'PYEOF'
@@ -213,7 +213,7 @@ host:
   needle_scratch_dir: "$NEEDLE_DIR_REL"
 YAML
 OUT="$WORK/attribution.json"
-cd "$REPO_ROOT" || exit 1
+cd "${REPO_ROOT:?}" || exit 1
 python3 "$TOOL" attribute --config "$CFG" --out "$OUT" >"$WORK/stdout.log" 2>"$WORK/stderr.log"
 rc=$?
 rm -rf "${REPO_ROOT:?}/${EMPTY_ROOT_REL:?}" "${REPO_ROOT:?}/${NEEDLE_DIR_REL:?}"

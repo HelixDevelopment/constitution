@@ -87,7 +87,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
@@ -95,13 +95,13 @@ if [ -z "$root" ] || [ ! -d "$root" ]; then
 fi
 root="$(cd "$root" && pwd)"
 
-if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+if ! git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1; then
     echo "${GATE}: BLIND — ${root} is not a git work-tree; only TRACKED automation is in scope" >&2
     exit 2
 fi
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # Classify one file, printing "<line>\t<class>\t<text>" for each hit.
 # Commented-out lines are carriers, not executions (§11.4.201(7)(a)), and are
@@ -146,7 +146,7 @@ echo "${GATE}: NEEDLE ok — matcher sees 'llmctl enable', ignores a commented m
 self_rel="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P | sed -e "s|^$(printf '%s' "$root" | sed 's/[.[\*^$]/\\&/g')/||")/$(basename "${BASH_SOURCE[0]:-$0}")"
 mtest_rel="${self_rel%.sh}_mutation_test.sh"
 
-mapfile -t corpus < <(git -C "$root" ls-files -- '*.sh' '*.service' 2>/dev/null)
+mapfile -t corpus < <(git -C "${root:?}" ls-files -- '*.sh' '*.service' 2>/dev/null)
 
 scanned=0
 fails=0

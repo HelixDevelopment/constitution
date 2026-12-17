@@ -51,7 +51,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 5 R4-I1 regression: review_record.py content-hash evidence binding =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 REC="$SCRATCH/records"; mkdir -p "$REC" "$SCRATCH/outside"
 RR_WORK="$SCRATCH/work"; mkdir -p "$RR_WORK"
 RR_LEDGER="$SCRATCH/ledger.jsonl"; : > "$RR_LEDGER"

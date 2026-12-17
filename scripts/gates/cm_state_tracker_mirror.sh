@@ -90,7 +90,7 @@ done
 [ -d "$root" ] || { echo "${GATE}: BLIND — project root not found: $root" >&2; exit 2; }
 root="$(cd "$root" && pwd)"
 [ -n "$baseline" ] || baseline="${here}/cm_state_tracker_mirror_baseline.txt"
-cd "$root" || { echo "${GATE}: BLIND — cannot enter root $root" >&2; exit 2; }
+cd "${root:?}" || { echo "${GATE}: BLIND — cannot enter root ${root:?}" >&2; exit 2; }
 
 if [ ! -d "$engine_dir" ]; then
     echo "${GATE}: SKIP — no mirror engine at '${engine_dir}' in ${root}; §${ANCHOR}(I) has no subject (latent binding, §11.4.96)"

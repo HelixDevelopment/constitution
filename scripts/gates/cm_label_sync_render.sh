@@ -102,7 +102,7 @@ else
     warn "❓ UNDET    runtime checks cannot run (missing:$missing) — CANNOT DETERMINE, never a pass"; undet=1
   else
     TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cm_label_render.XXXXXX")"
-    trap 'rm -rf "$TMPD"' EXIT
+    trap 'rm -rf "${TMPD:?}"' EXIT
     TMPDIR="$TMPD" nice -n 10 bash "$r/tests/test_render.sh" >"$TMPD/render_test.log" 2>&1; trc=$?
     if [ "$trc" -eq 0 ]; then
       say "✅ PASS     tests/test_render.sh: $(grep '^RESULT' "$TMPD/render_test.log")"

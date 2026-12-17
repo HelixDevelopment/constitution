@@ -163,7 +163,7 @@ evaluate_token() {
 
 if [ -n "$selftest" ]; then
     tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' EXIT
+    trap 'rm -rf "${tmp:?}"' EXIT
     sc_fails=0
     sc_repo="$tmp/repo"; mkdir -p "$sc_repo/m"
     : > "$sc_repo/m/mut.sh"

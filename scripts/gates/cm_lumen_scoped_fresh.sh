@@ -107,7 +107,7 @@ ROOT="$(cd "$ROOT" && pwd)"
 command -v python3 >/dev/null 2>&1 || { echo "$GATE: BLIND — python3 not found" >&2; exit 2; }
 
 TMPD="$(mktemp -d)"
-trap 'rm -rf "$TMPD"' EXIT
+trap 'rm -rf "${TMPD:?}"' EXIT
 GEN_OUT="$TMPD/generated.lumenignore"
 
 # ---- F1 PRESENT ----------------------------------------------------------------------------

@@ -375,7 +375,7 @@ MKEOF
 
     # Build the consumer OUT of the module (never into it: this gate stays
     # read-only w.r.t. the repository).
-    ( cd "$MODULE" && go build -o "$A7/unionrule" ./cmd/continuum-unionrule ) >"$A7/build.log" 2>&1
+    ( cd "${MODULE:?}" && go build -o "$A7/unionrule" ./cmd/continuum-unionrule ) >"$A7/build.log" 2>&1
     A7_BUILD_RC=$?
 
     if [ "$a7_rows" -ne 3 ] || [ "$A7_MK_RC" -ne 0 ] || [ "$A7_BUILD_RC" -ne 0 ]; then

@@ -250,7 +250,7 @@ classify_call() {
   local fxdir="$1" outfile="$2" as_of window_days
   as_of="$(python3 -c "import yaml; print(yaml.safe_load(open('$fxdir/input.yaml'))['as_of'])")"
   window_days="$(python3 -c "import yaml; print(yaml.safe_load(open('$fxdir/input.yaml'))['window_days'])")"
-  ( cd "$ROOT" && timeout -k 2 "$CLASSIFY_TIMEOUT_S" python3 "$TOOL" \
+  ( cd "${ROOT:?}" && timeout -k 2 "$CLASSIFY_TIMEOUT_S" python3 "$TOOL" \
       --config "$CONFIG" --as-of "$as_of" --window-days "$window_days" \
       --classifications "$fxdir/input.yaml" --out "$outfile" \
       >"$TMP/out" 2>"$TMP/err" )

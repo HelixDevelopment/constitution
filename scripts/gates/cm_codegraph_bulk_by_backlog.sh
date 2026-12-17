@@ -107,7 +107,7 @@ fi
 [ -f "$HELPER" ] || { echo "$GATE: BLIND — sanctioned helper not found at $HELPER; the decision point cannot be exercised without it (refusing to re-implement it)" >&2; exit 2; }
 
 TMPD="$(mktemp -d)"
-trap 'rm -rf "$TMPD"' EXIT
+trap 'rm -rf "${TMPD:?}"' EXIT
 fail=0
 
 # make_db <dir> <nfiles> <npending> <with_index:0|1>

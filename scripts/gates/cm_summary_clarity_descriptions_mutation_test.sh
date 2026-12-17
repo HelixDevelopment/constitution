@@ -14,7 +14,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GATE="$HERE/cm_summary_clarity_descriptions.sh"
-ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/../.." && pwd))"
+ROOT="$(git -C "${HERE:?}" rev-parse --show-toplevel 2>/dev/null || (cd "${HERE:?}/../.." && pwd))"
 SRC="$ROOT/docs/Issues_Summary.md"
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 [ -f "$SRC" ] || { echo "mutation test: BLIND (fixture source absent: $SRC)"; exit 2; }

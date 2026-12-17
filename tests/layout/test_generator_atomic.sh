@@ -119,7 +119,7 @@ snapeq "$W" "$TB/committed.sha" && lt_ok "(5) concurrent result byte-identical t
 [ "$(nstage "$W")" -eq 0 ] && lt_ok "(5) no staging left after concurrent runs" || lt_bad "(5) staging left after concurrent runs"
 
 # (6) validation against the registry action count (F2) + invalid registry
-W="$(mkwork bad)"; gsetup "$W"; snap "$W" > "$TB/bad_before.sha"
+W="$(mkwork bad)"; gsetup "${W:?}"; snap "${W:?}" > "$TB/bad_before.sha"
 cp "$W/actions/registry.yaml" "$TB/bad_reg.orig"
 mutreg "$W/actions/registry.yaml" "d['actions'][-1]['name']=123"   # lookup of this action fails (non-string name)
 if gen "$W"; then lt_bad "(6) dropped-action (lookup fails) run exited 0"; else lt_ok "(6) dropped-action run aborts (rc!=0)"; fi
@@ -194,7 +194,7 @@ W="$(mkwork lock)"; out="$(lock_suite "$W" real)"; lrc=$?
 [ $lrc -eq 0 ] && lt_ok "(10) lock: contender fails closed within HELIX_GEN_LOCK_WAIT, live run's staging untouched, live run completes" || lt_bad "(10) lock suite: $out"
 
 # (10b) HELIX_GEN_LOCK_WAIT validation: empty / non-integer / negative / fractional / huge refused, nothing changed
-W="$(mkwork envv)"; gsetup "$W"; snap "$W" > "$TB/envv.sha"; allok=1
+W="$(mkwork envv)"; gsetup "${W:?}"; snap "${W:?}" > "$TB/envv.sha"; allok=1
 for v in "" abc -1 1.5 "1 2" 9999999 "0x10"; do
   err="$TB/envv.err"; env HELIX_ACTION_OUT_ROOT="$W" HELIX_ACTION_REGISTRY="$W/actions/registry.yaml" HELIX_GEN_LOCK_WAIT="$v" bash "$W/scripts/generate_agent_prefix_commands.sh" >/dev/null 2>"$err"; rc=$?
   if [ "$rc" -eq 0 ] || ! grep -q 'HELIX_GEN_LOCK_WAIT must be' "$err" || ! snapeq "$W" "$TB/envv.sha" || [ "$(nstage "$W")" -ne 0 ]; then allok=0; echo "  value '$v': rc=$rc"; fi

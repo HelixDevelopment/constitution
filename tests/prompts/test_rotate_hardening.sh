@@ -128,9 +128,9 @@ S="$(mk_sandbox)"; D="$(mk_setup_dir "$S")"; mkdir "$D/.rotate.lock"; printf '12
 [ "$rc" -ne 0 ] && [ -f "$D/.rotate.lock/pid" ] && ok "M1 release refuses a lock with another identity" || no "M1 foreign lock released (rc=$rc)"
 
 # --- M3: --require-clean-git --------------------------------------------------------
-S="$(mk_sandbox)"; git -C "$S" init -q; D="$(mk_setup_dir "$S")"; git -C "$S" add -A; git -C "$S" commit -q -m i
+S="$(mk_sandbox)"; git -C "${S:?}" init -q; D="$(mk_setup_dir "${S:?}")"; git -C "${S:?}" add -A; git -C "${S:?}" commit -q -m i
 expect_rc "M3 clean git tree accepted" 0 bash "$ROTATE" clean_one --require-clean-git --dir "$D"
-git -C "$S" add -A; git -C "$S" commit -q -m r
+git -C "${S:?}" add -A; git -C "${S:?}" commit -q -m r
 printf 'edit\n' >>"$D/01_old.md"; before="$(tree_digest "$D")"
 expect_rc "M3 dirty setup directory refused" 3 bash "$ROTATE" dirty_one --require-clean-git --dir "$D"
 [ "$(tree_digest "$D")" = "$before" ] && ok "M3 refusal wrote nothing" || no "M3 refusal changed the tree"

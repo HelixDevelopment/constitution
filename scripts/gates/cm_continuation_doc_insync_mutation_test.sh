@@ -25,14 +25,14 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_continuation_doc_insync.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }
 
-git -C "$D" init -q
-git -C "$D" config user.email t@example.invalid
-git -C "$D" config user.name t
+git -C "${D:?}" init -q
+git -C "${D:?}" config user.email t@example.invalid
+git -C "${D:?}" config user.name t
 mkdir -p "$D/docs"
 
 write_doc() {                         # <revision> <last-modified> <filler-lines>
@@ -49,7 +49,7 @@ write_doc() {                         # <revision> <last-modified> <filler-lines
     } > "$D/docs/CONTINUATION.md"
 }
 
-commit() { git -C "$D" add -A >/dev/null 2>&1; git -C "$D" commit -qm "$1" >/dev/null 2>&1; }
+commit() { git -C "${D:?}" add -A >/dev/null 2>&1; git -C "${D:?}" commit -qm "$1" >/dev/null 2>&1; }
 
 expect_rc() {                         # <label> <expected-rc> [<cite>]
     local label="$1" want="$2" cite="${3:-}" rc
@@ -103,7 +103,7 @@ expect_rc "T6 mutation (unresolved conflict markers)" 1 "CONFLICT_MARKERS"
 
 # T7 mutation — UNTRACKED (present on disk, absent from the index)
 write_doc 7 "$NOW" 25
-git -C "$D" rm -q --cached docs/CONTINUATION.md >/dev/null 2>&1
+git -C "${D:?}" rm -q --cached docs/CONTINUATION.md >/dev/null 2>&1
 expect_rc "T7 mutation (document present but untracked)" 1 "UNTRACKED"
 
 # T8 SKIP: no continuation document declared at all

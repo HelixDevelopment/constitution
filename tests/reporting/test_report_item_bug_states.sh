@@ -63,7 +63,7 @@ sync_command: ""
 evidence_dir: $d/ev
 trackers: []
 EOF
-	(cd "$ROOT" && HELIX_REPORTING_CONFIG="$d/reporting.yaml" WORKABLE_ITEMS_BIN="$SHIM" \
+	(cd "${ROOT:?}" && HELIX_REPORTING_CONFIG="$d/reporting.yaml" WORKABLE_ITEMS_BIN="$SHIM" \
 		bash "$script" --kind "$kind" --no-sync --no-tracker --title "states test $name" \
 		--report "The reporting directive states test: a report long enough for the description floor of the engine.") \
 		>"$d/run.out" 2>&1 || return 1

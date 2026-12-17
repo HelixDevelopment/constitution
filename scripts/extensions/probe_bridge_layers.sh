@@ -124,7 +124,7 @@ run_probe() {
 	local exitf="$RAW_DIR/${tag}.exit"
 	local cmdf="$RAW_DIR/${tag}.cmd"
 	printf '%s\n' "$cmd" >"$cmdf"
-	( cd "$ROOT" && eval "$cmd" ) >"$out" 2>&1
+	( cd "${ROOT:?}" && eval "$cmd" ) >"$out" 2>&1
 	printf '%s\n' "$?" >"$exitf"
 }
 

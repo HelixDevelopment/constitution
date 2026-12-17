@@ -129,8 +129,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
 # consumer-dependent checks report an honest SKIP instead of a false
 # "missing" FAIL.
 FC="$(cd "$HERE/.." && pwd -P)"
-CONST_TOPLEVEL="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || true)"
-REPO_ROOT="$(git -C "$HERE" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
+CONST_TOPLEVEL="$(git -C "${HERE:?}" rev-parse --show-toplevel 2>/dev/null || true)"
+REPO_ROOT="$(git -C "${HERE:?}" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
 FIX="$HERE/fixtures/transcript_ingest"
 DISPATCH_STAMP="$FC/tokens/dispatch_stamp.sh"
 TRANSCRIPT_INGEST="$FC/tokens/transcript_ingest.py"
@@ -1943,7 +1943,7 @@ if [ -f "$TRANSCRIPT_INGEST" ]; then
     # faithful historical replica for proof purposes, never a preview of
     # production code and never used to compute anything this test trusts
     # downstream (exactly like has_item_tag()'s own documented role above).
-    OLD_BUGGY_ROOT="$(cd "$HERE" && git rev-parse --show-toplevel 2>/dev/null)"
+    OLD_BUGGY_ROOT="$(cd "${HERE:?}" && git rev-parse --show-toplevel 2>/dev/null)"
     OLD_BUGGY_PREFIX=""
     if [ -n "$OLD_BUGGY_ROOT" ]; then
         OLD_BUGGY_PREFIX="$(basename "$OLD_BUGGY_ROOT" \
@@ -2016,7 +2016,7 @@ if [ -f "$TRANSCRIPT_INGEST" ]; then
             skip_prefix_mismatch "PART F7's real-ingest assertion assumes this checkout's own, genuinely UNCONFIGURED default item-tag prefix (read from its own .env via release_prefix.sh, the SAME mechanism F7's env -u's already force) is 'ATM' so that the PART D fixture's real item=ATM-9999 tag attributes end-to-end; got derived prefix '$DERIVED_DEFAULT_PREFIX' instead — this test assumes an ATM-prefixed checkout, so F7's real end-to-end verification is honestly skipped here (not pass, not fail). The I1 precondition-reality proof above (OLD_BUGGY_ROOT / OLD_BUGGY_PREFIX / I1_PRECONDITION_REAL) tests the git-submodule-boundary defect class itself — a structural fact about this checkout's directory layout, never about any project's configured item-tag prefix — and is unaffected by this skip."
         else
         DB_F7="$WORK/telemetry_f7.db"
-        OUT_F7="$(cd "$HERE" && env -u FC_DISPATCH_EXTRA_ITEM_PREFIXES -u FC_DISPATCH_ITEM_ID_RE -u HELIX_RELEASE_PREFIX python3 "$TRANSCRIPT_INGEST" ingest "$PARENT_FIX" --db "$DB_F7" 2>&1)"
+        OUT_F7="$(cd "${HERE:?}" && env -u FC_DISPATCH_EXTRA_ITEM_PREFIXES -u FC_DISPATCH_ITEM_ID_RE -u HELIX_RELEASE_PREFIX python3 "$TRANSCRIPT_INGEST" ingest "$PARENT_FIX" --db "$DB_F7" 2>&1)"
         RC_F7=$?
         if [ "$RC_F7" -eq 0 ] && [ -f "$DB_F7" ]; then
             DIR_DEP_ITEM="$(sqlite3 -noheader "$DB_F7" "SELECT item_id FROM transcript_usage_events WHERE msg_id='msg_fixture_t020_attr_sub_a1';")"

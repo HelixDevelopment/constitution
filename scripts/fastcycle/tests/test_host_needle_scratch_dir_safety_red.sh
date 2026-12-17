@@ -37,7 +37,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # --- (1) direct import: _refuse_dangerous_delete_target() pure-function checks ---
 python3 - "$FC_ROOT/host" "$WORK" <<'PYEOF'

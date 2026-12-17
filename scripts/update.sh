@@ -1305,7 +1305,7 @@ ap_publish() {
   # update). It is detected here, before anything else is written, and the work tree is then left as it is.
   cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
   if [ "$cur" != "$res" ]; then
-    AP_MSG="another git command moved the branch right after the update moved it to ${res:0:7} (it is now ${cur:0:7}); a commit made there records the pre-update files, which would undo the update. Index and work tree were not touched (they hold the pre-update files of ${pre:0:7} and your uncommitted changes). Check it with: git -C $qd log --stat -2 (before the update: ${pre:0:7}, the update: ${res:0:7})"
+    AP_MSG="another git command moved the branch right after the update moved it to ${res:0:7} (it is now ${cur:0:7}); a commit made there records the pre-update files, which would undo the update. Index and work tree were not touched (they hold the pre-update files of ${pre:0:7} and your uncommitted changes). Check it with: git -C ${qd:?} log --stat -2 (before the update: ${pre:0:7}, the update: ${res:0:7})"
     ap_drop "$d" "$st"; return 3
   fi
   # anything written between the last check and the move is never overwritten: re-check, the branch goes back if it changed
@@ -1332,7 +1332,7 @@ ap_publish() {
     # D: a switch that fails half-way has already written some files; with no stash entry nothing above checks that
     if [ -z "$st" ] && ! ap_clean "$d" "$pre"; then
       fl=$(g "$d" -c core.quotepath=off diff --name-only "$pre" -- 2>/dev/null); fl="${fl//$'\n'/, }"
-      AP_MSG="$AP_MSG; HEAD is back at ${pre:0:7}, but the switch had already written the update's version of: ${fl:-(files not listed)} (you had no uncommitted changes there: put them back with git -C $qd checkout ${pre:0:7} -- <those files>; a file the update adds may be left as an untracked file)"
+      AP_MSG="$AP_MSG; HEAD is back at ${pre:0:7}, but the switch had already written the update's version of: ${fl:-(files not listed)} (you had no uncommitted changes there: put them back with git -C ${qd:?} checkout ${pre:0:7} -- <those files>; a file the update adds may be left as an untracked file)"
       return 3
     fi
     return 2
@@ -1340,7 +1340,7 @@ ap_publish() {
   # B: HEAD must still be the result once the work tree holds it
   cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
   if [ "$cur" != "$res" ]; then
-    AP_MSG="the work tree now holds the update ${res:0:7}, but another git command moved the branch while it was written (it is now ${cur:0:7})$([ -n "$st" ] && printf '%s' "; your uncommitted changes are SAFE in 'git stash list' ($(san "${st:0:7}")), not re-applied"). Check it with: git -C $qd log --stat -2"
+    AP_MSG="the work tree now holds the update ${res:0:7}, but another git command moved the branch while it was written (it is now ${cur:0:7})$([ -n "$st" ] && printf '%s' "; your uncommitted changes are SAFE in 'git stash list' ($(san "${st:0:7}")), not re-applied"). Check it with: git -C ${qd:?} log --stat -2"
     return 3
   fi
   g "$d" update-ref --no-deref ORIG_HEAD "$pre" >/dev/null 2>&1
@@ -1354,7 +1354,7 @@ ap_publish() {
   # B: and still the result after the uncommitted changes were re-applied
   cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
   if [ "$cur" != "$res" ]; then
-    AP_MSG="the update ${res:0:7} was written$([ -n "$st" ] && printf '%s' ' and your uncommitted changes re-applied'), but another git command moved the branch meanwhile (it is now ${cur:0:7}). Check it with: git -C $qd log --stat -2"
+    AP_MSG="the update ${res:0:7} was written$([ -n "$st" ] && printf '%s' ' and your uncommitted changes re-applied'), but another git command moved the branch meanwhile (it is now ${cur:0:7}). Check it with: git -C ${qd:?} log --stat -2"
     return 3
   fi
   return 0
@@ -1764,14 +1764,14 @@ print_summary() {
         rebase)
           echo "    files: $fl"
           echo "    nothing was changed: the rebase was tried in a temporary worktree (your HEAD is still ${pre:0:7}). To resolve by hand:"
-          echo "      git -C $qd fetch && git -C $qd rebase --autostash --rebase-merges $on"
+          echo "      git -C ${qd:?} fetch && git -C ${qd:?} rebase --autostash --rebase-merges $on"
           echo "      # fix the files above, then: git add <files> && git rebase --continue"
           echo "      # to give up on that rebase: git rebase --abort" ;;
         dirty)
           echo "    files: $fl"
           echo "    your uncommitted changes conflict with the update; nothing was changed (your changes are where they were)."
           echo "    commit them (they are then rebased with the rest) and re-run, or set them aside:"
-          echo "      git -C $qd stash   # re-run the update, then: git -C $qd stash pop   (and resolve the files above)" ;;
+          echo "      git -C ${qd:?} stash   # re-run the update, then: git -C ${qd:?} stash pop   (and resolve the files above)" ;;
         blocked)
           echo "    files: $fl"
           echo "    these untracked files (or files where the update needs a directory) would be overwritten; nothing was changed."
@@ -1779,18 +1779,18 @@ print_summary() {
         stash)
           echo "    files: $fl"
           echo "    the rebase succeeded; your uncommitted changes are SAFE in 'git stash list' (stash@{0})."
-          echo "    resolve the conflict markers in the files above, then: git -C $qd add <files> && git -C $qd reset -q && git -C $qd stash drop"
+          echo "    resolve the conflict markers in the files above, then: git -C ${qd:?} add <files> && git -C ${qd:?} reset -q && git -C ${qd:?} stash drop"
           fa=(); IFS=$'\036' read -r -a fa <<<"$files"; f=""
           for x in ${fa[@]+"${fa[@]}"}; do f="$f $(shq "$x")"; done
-          echo "    or discard the merge attempt and retry: git -C $qd checkout HEAD --$f && git -C $qd stash pop" ;;
+          echo "    or discard the merge attempt and retry: git -C ${qd:?} checkout HEAD --$f && git -C ${qd:?} stash pop" ;;
         evilmerge)
           echo "    a local merge commit of yours contains manual changes (conflict resolutions or edits made while merging)."
           echo "    'rebase --rebase-merges' re-creates merge commits by merging again and would have dropped those manual changes,"
           echo "    so nothing was changed (your HEAD is still ${pre:0:7}). To bring in upstream safely, merge:"
-          echo "      git -C $qd merge --no-ff $on" ;;
+          echo "      git -C ${qd:?} merge --no-ff $on" ;;
         *)
           echo "    files: $fl"
-          echo "    the update did not complete cleanly; nothing was discarded. Inspect: git -C $qd status; git -C $qd stash list"
+          echo "    the update did not complete cleanly; nothing was discarded. Inspect: git -C ${qd:?} status; git -C ${qd:?} stash list"
           echo "    pre-update HEAD was $pre (see the snapshot: $SNAP)" ;;
       esac
     done
@@ -1816,7 +1816,7 @@ main() {
   [ -d "$ROOT" ] || { warn "update.sh: --root is not a directory: $(san "$ROOT")"; return 2; }
   ROOT_ABS=$(cd "$ROOT" && pwd -P) || return 2
   local top; top=$(g "$ROOT_ABS" rev-parse --show-toplevel 2>/dev/null) || { warn "update.sh: not a git repository: $(san "$ROOT_ABS")"; return 2; }
-  [ "$(cd "$top" && pwd -P)" = "$ROOT_ABS" ] || { warn "update.sh: --root must be the top of a repository (top is $(san "$top"))"; return 2; }
+  [ "$(cd "${top:?}" && pwd -P)" = "$ROOT_ABS" ] || { warn "update.sh: --root must be the top of a repository (top is $(san "${top:?}"))"; return 2; }
   # M1: the temporary worktrees go under $TMPDIR. A relative TMPDIR would resolve inside the repository git runs in, and a
   # TMPDIR inside the repository would register a worktree there: made absolute here, refused when inside the root.
   if [ -n "${TMPDIR:-}" ]; then

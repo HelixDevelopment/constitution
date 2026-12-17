@@ -310,9 +310,9 @@ for f in README.md lc_golden_cap_weekly.json lc_golden_context_overflow.json \
 done
 
 TMP="$(mktemp -d)" || { echo "NOT ok cannot create temp dir (TMPDIR unusable)"; exit 2; }
-trap 'rm -rf "$TMP"' EXIT
-trap 'rm -rf "$TMP"; exit 130' INT
-trap 'rm -rf "$TMP"; exit 143' TERM
+trap 'rm -rf "${TMP:?}"' EXIT
+trap 'rm -rf "${TMP:?}"; exit 130' INT
+trap 'rm -rf "${TMP:?}"; exit 143' TERM
 
 # ---------------------------------------------------------------------------
 # Independent DERIVED oracle (section 11.4.245): a from-scratch Python

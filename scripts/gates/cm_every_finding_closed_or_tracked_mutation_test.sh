@@ -263,7 +263,7 @@ else
         note "C4 FAIL (rc=$c_rc; a hand-written open row must still FAIL naming FABRICATED) -- output:"
         echo "$c_out"; fail_count=$((fail_count + 1))
     fi
-    rm -rf -- "$C"
+    rm -rf -- "${C:?}"
 fi
 
 echo "======================================================================"

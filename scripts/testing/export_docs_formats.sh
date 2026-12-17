@@ -120,7 +120,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$ROOT" ]; then
-    ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+    ROOT="$(git -C "${SCRIPT_DIR:?}" rev-parse --show-toplevel 2>/dev/null || true)"
     [ -n "$ROOT" ] || ROOT="$CONST_DIR"
 fi
 [ -d "$ROOT" ] || die 2 "root not found: $ROOT"

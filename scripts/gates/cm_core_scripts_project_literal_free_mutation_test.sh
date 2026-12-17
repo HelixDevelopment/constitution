@@ -103,7 +103,7 @@ FILES="scripts/hooks/credential_scan_lib.sh scripts/fastcycle/tokens/transcript_
 pass=0; fail=0
 ok()  { echo "PASS: $1"; pass=$((pass+1)); }
 bad() { echo "FAIL: $1"; fail=$((fail+1)); }
-T="$(mktemp -d "${TMPDIR:-/tmp}/core_literal.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/core_literal.XXXXXX")"; trap 'rm -rf "${T:?}"' EXIT
 
 # ---- read the consumer regexes ------------------------------------------------------------------------------
 CONSUMER=(); SRC_DESC=""; TSV_SRC_OK=0; TOK_N=0; TSV_TOK_N=0

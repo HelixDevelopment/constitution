@@ -44,7 +44,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 2 B-R2-1 regression: compute_key() genuinely differentiates by sha256, independent of the I1 integrity gate =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 sha256_of() { python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
 

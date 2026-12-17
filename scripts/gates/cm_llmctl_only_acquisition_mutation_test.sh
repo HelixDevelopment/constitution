@@ -4,7 +4,7 @@
 # inside a temp scan-root; the gate's own text is never edited.
 set -uo pipefail
 GATE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cm_llmctl_only_acquisition.sh"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 pass=0; fail=0
 check() { # name expected_rc dir
     local name="$1" want="$2" dir="$3" out rc

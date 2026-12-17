@@ -82,10 +82,10 @@ fi
 ck ok "control needle: extractor counts component rows and their Offers cell"
 
 # ---- C2 tracked --------------------------------------------------------------------------------
-if ! git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+if ! git -C "${ROOT:?}" rev-parse --git-dir >/dev/null 2>&1; then
   echo "BLIND: $ROOT is not a git work tree" >&2; exit 2
 fi
-if git -C "$ROOT" ls-files --error-unmatch "${M#"$ROOT"/}" >/dev/null 2>&1; then
+if git -C "${ROOT:?}" ls-files --error-unmatch "${M#"${ROOT:?}"/}" >/dev/null 2>&1; then
   ck ok "matrix is git-tracked (§11.4.215)"
 else
   ck FAIL "matrix exists but is NOT git-tracked (§11.4.215) — untracked ⇒ not binding"

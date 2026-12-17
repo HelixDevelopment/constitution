@@ -111,7 +111,7 @@ mutate() {
     control "$suite" || { echo "SKIP $id (control of $suite is red)"; return 0; }
     cp -a "$SRC/$path" "$bak"
     case "$kind" in
-        pre)  if ! git -C "$REAL" show "$PRE_REV:$path" > "$SRC/$path" 2>/dev/null; then
+        pre)  if ! git -C "${REAL:?}" show "$PRE_REV:$path" > "$SRC/$path" 2>/dev/null; then
                   FAIL=$((FAIL+1)); echo "BROKEN $id: $path not present at $PRE_REV"; cp -a "$bak" "$SRC/$path"; return; fi ;;
         sed)  sed -i "$5" "$SRC/$path" ;;
         repl) # literal replacement of exactly ONE occurrence of $5 by $6

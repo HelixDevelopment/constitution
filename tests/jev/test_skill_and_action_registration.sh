@@ -48,7 +48,7 @@ else
 fi
 
 # ── B. register.sh twice = single registration per fixture platform home ─────
-SBX=$(mktemp -d); trap 'rm -rf "$SBX"' EXIT
+SBX=$(mktemp -d); trap 'rm -rf "${SBX:?}"' EXIT
 mkdir -p "$SBX/.claude" "$SBX/.kimi-code" "$SBX/.config/opencode" "$SBX/.pi"
 JEV_CONFIG_DIR="$SBX/.config/jev" JEV_HOME="$SBX" bash "$REPO/skills/jev-decision-layer/register.sh" >/dev/null 2>&1
 JEV_CONFIG_DIR="$SBX/.config/jev" JEV_HOME="$SBX" bash "$REPO/skills/jev-decision-layer/register.sh" >/dev/null 2>&1

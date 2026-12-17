@@ -33,7 +33,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 5 R4-I2 recurrence regression: io_trace_build_map.py retrace() setsid-escape closure =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 OUT=$(python3 - "$BUILD_MAP_PY" "$SCRATCH" <<'PYEOF'
 import importlib.util, os, sys, tempfile, time

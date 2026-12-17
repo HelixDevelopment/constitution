@@ -40,7 +40,7 @@ GATE="$REPO/scripts/gates/cm_skill_name_grammar.sh"
 pass=0
 fail=0
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "${tmp:?}"' EXIT
 
 # make_tree <dir> <skill-name-value>  — one skill with the given name:
 make_tree() {

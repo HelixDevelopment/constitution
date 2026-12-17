@@ -110,7 +110,7 @@ else
 fi
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 # private per-filesystem replay lock directory (never contend with another replay on this host)
 export FC_REPLAY_LOCK_DIR="$TMP/locks"
 mkdir -p "$FC_REPLAY_LOCK_DIR"
@@ -118,12 +118,12 @@ mkdir -p "$FC_REPLAY_LOCK_DIR"
 mk_scratch_repo() {
   local r
   r="$(mktemp -d)"
-  git -C "$r" init -q
-  git -C "$r" config user.email t024@test.local
-  git -C "$r" config user.name "T024 baseline_replay determinism test"
+  git -C "${r:?}" init -q
+  git -C "${r:?}" config user.email t024@test.local
+  git -C "${r:?}" config user.name "T024 baseline_replay determinism test"
   printf '%s' "$1" > "$r/f.txt"
-  git -C "$r" add f.txt
-  git -C "$r" commit -q -m "$2"
+  git -C "${r:?}" add f.txt
+  git -C "${r:?}" commit -q -m "$2"
   printf '%s' "$r"
 }
 
@@ -137,8 +137,8 @@ if [ -x "$BASELINE_REPLAY" ]; then
   # throwaway scratch repo (near-instant, same code path, isolates the
   # ASSERTION from this repo's tree size -- §11.4.107(10)/§11.4.201).
   SREPO="$(mk_scratch_repo a init)"
-  SCOMMIT="$(git -C "$SREPO" rev-parse HEAD)"
-  STREE="$(git -C "$SREPO" rev-parse 'HEAD^{tree}')"
+  SCOMMIT="$(git -C "${SREPO:?}" rev-parse HEAD)"
+  STREE="$(git -C "${SREPO:?}" rev-parse 'HEAD^{tree}')"
   WT="$TMP/wt_good"
   mkdir -p "$WT"
   cat > "$TMP/gate_true.sh" <<'SH'
@@ -167,8 +167,8 @@ SH
   # detected as non-deterministic -- proving this mechanism can genuinely
   # FAIL and is not a rubber-stamp that always reports "deterministic".
   SREPO2="$(mk_scratch_repo a init2)"
-  SCOMMIT2="$(git -C "$SREPO2" rev-parse HEAD)"
-  STREE2="$(git -C "$SREPO2" rev-parse 'HEAD^{tree}')"
+  SCOMMIT2="$(git -C "${SREPO2:?}" rev-parse HEAD)"
+  STREE2="$(git -C "${SREPO2:?}" rev-parse 'HEAD^{tree}')"
   WT2="$TMP/wt_bad"
   mkdir -p "$WT2"
   CTR="$TMP/gate_flip_counter"

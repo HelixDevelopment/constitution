@@ -105,7 +105,7 @@ fail=0
 failx() { fail=1; }
 
 WORK=$(mktemp -d) || { echo "cannot create scratch dir (TMPDIR unusable)" >&2; exit 2; }
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # --- real-tree-untouched canary ---
 CANARY="$FC/lib/fc_common.sh"
@@ -161,10 +161,10 @@ build_repo() {
   local changed_paths="$1" head_mode="${2:-commit}" repo
   repo=$(mktemp -d "$WORK/repo.XXXXXX")
   cp -a "$SHARED/src" "$SHARED/docs" "$SHARED/gates" "$repo/"
-  ( cd "$repo" && git init -q && git config user.email t@t && git config user.name t \
+  ( cd "${repo:?}" && git init -q && git config user.email t@t && git config user.name t \
       && git add -A && git commit -q -m base )
   local base head
-  base=$(cd "$repo" && git rev-parse HEAD)
+  base=$(cd "${repo:?}" && git rev-parse HEAD)
   for p in $changed_paths; do
     if [ -f "$repo/$p" ]; then
       printf '\n# T053 fixture edit %s\n' "$(date +%s%N)" >> "$repo/$p"
@@ -176,8 +176,8 @@ build_repo() {
   if [ "$head_mode" = "worktree" ]; then
     head="WORKTREE"
   else
-    ( cd "$repo" && git add -A && git commit -q -m head )
-    head=$(cd "$repo" && git rev-parse HEAD)
+    ( cd "${repo:?}" && git add -A && git commit -q -m head )
+    head=$(cd "${repo:?}" && git rev-parse HEAD)
   fi
   echo "$base $head $repo"
 }

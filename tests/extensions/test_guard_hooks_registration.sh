@@ -188,7 +188,7 @@ DCMD=$(entry_command guard-destructive-paths.py)
     || nok "3 settings.json has no destructive-path entry"
 probe=$(dispatch "$DCMD" Bash 'rm -rf "$HOME"')
 prc=${probe%%$'\t'*}; pmsg=${probe#*$'\t'}
-blocked_with_reason "3 §11.4.287 class-P probe 'rm -rf \"\$HOME\"' is BLOCKED (exit 2 + the guard's reason)" "$probe" "BLOCKED"
+blocked_with_reason "3 §11.4.287 class-P probe 'rm -rf \"\$HOME\"' is BLOCKED (exit 2 + the guard's reason)" "${probe:?}" "BLOCKED"
 has "3 the reason is the guard's, not an interpreter error" "home" "$pmsg"
 
 # a Write payload carrying the same destructive text (matcher covers Write/Edit)

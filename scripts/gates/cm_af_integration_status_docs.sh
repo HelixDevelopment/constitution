@@ -78,7 +78,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ -n "$root" ] || root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$root" ] || root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
     exit 2
@@ -96,7 +96,7 @@ if [ ! -r "$docs" ]; then
 fi
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 has_revision_header() {
     grep -qE '^\*\*Revision:\*\*[[:space:]]*[0-9]+|^[[:space:]]*\|[[:space:]]*Revision[[:space:]]*\|[[:space:]]*[0-9]+' "$1" 2>/dev/null

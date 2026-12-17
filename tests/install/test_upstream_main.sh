@@ -30,7 +30,7 @@ export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$ROOT/gitconfig"
 printf '[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n' >"$GIT_CONFIG_GLOBAL"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
-base="$(git -C "$SRC" rev-parse --verify -q 'HEAD^{commit}')" || { echo "cannot resolve HEAD of $SRC" >&2; exit 2; }
+base="$(git -C "${SRC:?}" rev-parse --verify -q 'HEAD^{commit}')" || { echo "cannot resolve HEAD of ${SRC:?}" >&2; exit 2; }
 lib_sha="$(sha256sum "$LIB" | awk '{print $1}')"
 
 layout() { # layout NAME want_local_main(0|1)

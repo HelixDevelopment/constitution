@@ -642,7 +642,7 @@ nongate-entries)
 selfcheck)
     _IMPL_UNUSED="${1:-}"  # accepted for CLI symmetry with `generate`; intentionally unused in selfcheck
     tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' EXIT
+    trap 'rm -rf "${tmp:?}"' EXIT
 
     # Scratch impl trees are real (throwaway) REPOSITORIES: `generate` resolves
     # tracked-ness from the repo owning <impl-dir> (see the tracked-ness header

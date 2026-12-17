@@ -28,7 +28,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 hook="$here/scripts/post_update_hook.sh"
 [ -r "$hook" ] || { echo "env: hook missing" >&2; exit 2; }
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 bad=0
 run_case() { # <label> <hub-rc> <llmctl-rc> <manifest-rc> <provisional-done-rc> <repro-first-rc> <noworse-rc> <state-fields-rc> <geo-rc> <github-issues-rc> <pr-delivery-rc> <account-name-rc> <release-gate-rc> <suite-manifest-rc> <expect-hook-nonzero:0|1> <expected-output-regex>...

@@ -120,7 +120,7 @@ ok() { pass=$((pass + 1)); echo "ok $*"; }
 notok() { fail=1; echo "NOT ok $*"; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== R19 regression guard: control needle -- tool + libs exist, git/python/mkfifo usable ==="
 for p in "$IMPL" "$LIB" "$EXLIB"; do [ -f "$p" ] || notok "control needle: $p not found"; done

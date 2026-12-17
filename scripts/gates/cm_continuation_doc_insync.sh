@@ -87,7 +87,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
@@ -98,7 +98,7 @@ root="$(cd "$root" && pwd)"
 case "$doc_rel" in /*) doc="$doc_rel" ;; *) doc="${root}/${doc_rel}" ;; esac
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # ---- control needle (§11.4.273): the header extractor must see a header ----
 # before any "no revision header" verdict is trusted.
@@ -123,8 +123,8 @@ fail() { fails=$((fails + 1)); echo "${GATE}: FAIL reason=$1 — $2"; }
 [ -r "$doc" ] || { echo "${GATE}: BLIND — ${doc} exists but is unreadable" >&2; exit 2; }
 
 # ---- 1. tracked ----------------------------------------------------------
-if git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
-    if ! git -C "$root" ls-files --error-unmatch -- "$doc_rel" >/dev/null 2>&1; then
+if git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1; then
+    if ! git -C "${root:?}" ls-files --error-unmatch -- "$doc_rel" >/dev/null 2>&1; then
         fail UNTRACKED "the continuation document is not tracked; a fresh clone resumes from nothing"
     fi
 else

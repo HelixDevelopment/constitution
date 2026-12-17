@@ -85,7 +85,7 @@ ok "clause 1: post-update hook carries the guarded bootstrap invocation block"
 # The guard dir answers curl, llmctl, claude-providers and the agent CLIs with a recording refusal: any call is a FAIL
 # (a gate that reaches a network or a real tool is not evidence of anything, §11.4.289(C)).
 TMO="${JEV_GATE_TIMEOUT:-120}"
-SBX=$(mktemp -d); trap 'rm -rf "$SBX"' EXIT
+SBX=$(mktemp -d); trap 'rm -rf "${SBX:?}"' EXIT
 mkdir -p "$SBX/root"; cp "$DEPS" "$SBX/root/helix-deps.yaml" 2>/dev/null || err "deps: fixture helix-deps.yaml not readable: $DEPS"
 STUBBIN="$HERE/fixtures/jev/bin"
 GUARDBIN="$SBX/guardbin"; GUARDLOG="$SBX/guard.log"; mkdir -p "$GUARDBIN"; : > "$GUARDLOG"

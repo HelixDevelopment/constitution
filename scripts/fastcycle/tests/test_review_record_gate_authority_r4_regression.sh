@@ -449,8 +449,8 @@ else
   rr_genuine "$REC/b1r1.json" B1 cY 1 GO "$NONE" D-CAP-A
   rr_genuine "$REC/b1r2.json" B1 cY 2 NO-GO "$SD" D-CAP-B
   rr_genuine "$REC/b9r1.json" B9 cY 1 GO "$NONE" D-CAP-C
-  chmod -R a+rX,go-w "$CAPROOT"
-  if podman unshare chown -R 1:1 "$CAPROOT" 2>/dev/null \
+  chmod -R a+rX,go-w "${CAPROOT:?}"
+  if podman unshare chown -R 1:1 "${CAPROOT:?}" 2>/dev/null \
      && [ "$(stat -c %u "$REC/r1.json")" = "$SUBUID" ] && [ "$(stat -c %u "$CAPROOT")" = "$SUBUID" ]; then
     ok "R4-CAP-needle: the forged tree is now owned by subordinate uid $SUBUID (podman unshare chown), chain above it root-owned ($CAPBASE)"
     gate c-cap --seam release-tag --producer-uid 65534 --evidence-owner-uid "$SUBUID"; RC1=$G_RC; OUT1=$G_OUT

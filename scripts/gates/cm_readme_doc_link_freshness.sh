@@ -80,7 +80,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ -n "$root" ] || root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$root" ] || root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
     exit 2
@@ -99,7 +99,7 @@ if [ ! -r "$readme" ]; then
 fi
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # read_header <file> → prints "<revision>\t<last-modified>", empty fields when absent.
 read_header() {

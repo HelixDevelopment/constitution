@@ -22,7 +22,7 @@ INST="$HERE/install_agent_label_defs.sh"
 GEN="$HERE/gen_agent_label_defs.sh"
 CHK="$HERE/agent_label_frontmatter_check.py"
 W="$(mktemp -d "${TMPDIR:-/tmp}/install_agent_label_test.XXXXXX")"
-trap 'rm -rf "$W"' EXIT
+trap 'rm -rf "${W:?}"' EXIT
 PASS=0; FAIL=0
 ok()  { printf '  PASS  %s\n' "$1"; PASS=$((PASS+1)); }
 bad() { printf '  FAIL  %s%s\n' "$1" "${2:+ — $2}"; FAIL=$((FAIL+1)); }
@@ -399,7 +399,7 @@ check "I25g NON-dry relative --out-dir '--' writes into the project's '--' (exit
 rm -rf -- "${P:?}/-" "${P:?}/--"
 # CDPATH must never redirect the installer's own directory or a relative project root
 DECOY="$W/decoy6"; mkdir -p "$DECOY/scripts/multitrack" "$DECOY/mnt"
-rc=$(cd -- "$CONST" && env -u CLAUDE_CONFIG_DIR CDPATH="$DECOY" HOME="$SH" MT_HOST=fixturehost MT_CONFIG_DIR="$P/config/multitrack" bash scripts/multitrack/install_agent_label_defs.sh --project-root "$P" --dry-run >"$W/out" 2>"$W/err"; echo $?)
+rc=$(cd -- "${CONST:?}" && env -u CLAUDE_CONFIG_DIR CDPATH="$DECOY" HOME="$SH" MT_HOST=fixturehost MT_CONFIG_DIR="$P/config/multitrack" bash scripts/multitrack/install_agent_label_defs.sh --project-root "$P" --dry-run >"$W/out" 2>"$W/err"; echo $?)
 check "I25h CDPATH pointing at a decoy with scripts/multitrack: installer run by relative path still works (exit 0)" 0 "$rc"
 rc=$(cd -- "$P" && env -u CLAUDE_CONFIG_DIR CDPATH="$DECOY" HOME="$SH" MT_HOST=fixturehost MT_CONFIG_DIR="$P/config/multitrack" bash "$INST" --project-root mnt >"$W/out" 2>"$W/err"; echo $?)
 check "I25i CDPATH: a relative --project-root 'mnt' means \$PWD/mnt, not the decoy's mnt" "0:1:0" "$rc:$([ -n "$(ls -A "$P/mnt/.claude/agents" 2>/dev/null)" ] && echo 1 || echo 0):$(find "$DECOY/mnt" -mindepth 1 | wc -l)"

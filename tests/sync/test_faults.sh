@@ -38,8 +38,8 @@ ENGINE_PY="$(dirname "$SX_ENGINE")/sync_all_upstreams.py"
 modes="${FAULT_MODES:-sigkill rc77 rc128 garbage}"
 
 sx_std_tree
-wr="$(sx_seed "$U_ROOT")"; printf 'local.cache\n' >"$wr/.gitignore"; git -C "$wr" add .gitignore
-git -C "$wr" commit -q -m ignore; git -C "$wr" push -q origin main
+wr="$(sx_seed "$U_ROOT")"; printf 'local.cache\n' >"${wr:?}/.gitignore"; git -C "${wr:?}" add .gitignore
+git -C "${wr:?}" commit -q -m ignore; git -C "${wr:?}" push -q origin main
 git -C "$W" pull -q --ff-only origin main
 echo "local" >"$W/local.cache"
 sx_commit "$U_A" "liba moves"; sx_bump_pin "$U_ROOT" libs/a   # root behind; its new commit moves libs/a's pin

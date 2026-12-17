@@ -188,8 +188,8 @@ _mech_copy_tree() {
   | ( mkdir -p "$2" && cd "$2" && tar -xf - ) 2>/dev/null
 }
 rm -rf "${PRISTINE:?}" "$WORK"
-_mech_copy_tree "$TREE" "$PRISTINE" || mech_die "cannot copy tree to $PRISTINE"
-_mech_copy_tree "$TREE" "$WORK"     || mech_die "cannot copy tree to $WORK"
+_mech_copy_tree "${TREE:?}" "$PRISTINE" || mech_die "cannot copy tree to $PRISTINE"
+_mech_copy_tree "${TREE:?}" "$WORK"     || mech_die "cannot copy tree to $WORK"
 # A copy that produced nothing is a could-not-run (exit 2), never a pass: an
 # empty scratch tree would make every suite "fail" for a reason unrelated to
 # the mutation (§11.4.201).

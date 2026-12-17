@@ -74,7 +74,7 @@ fail=0
 failx() { fail=1; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== control needle: fc_entry.py + fc_common.py + all 3 orchestration tools exist ==="
 for p in "$LIB" "$CMN" "$H" "$L" "$C"; do

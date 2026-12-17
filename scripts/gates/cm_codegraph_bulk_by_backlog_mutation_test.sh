@@ -33,7 +33,7 @@ real_launcher="${repo_root}/scripts/codegraph/codegraph_safe.sh"
 helper="${repo_root}/scripts/codegraph/codegraph_safe_helper.py"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 THRESH=5
 

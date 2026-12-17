@@ -76,7 +76,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 CFG="$WORK/fastcycle.yaml"
 NEEDLE_DIR_REL="qa-results/fastcycle/_t141_needle.$$"
@@ -98,7 +98,7 @@ host:
 YAML
 
 OUT="$WORK/attribution.json"
-cd "$REPO_ROOT" || { bad "cd to repo root"; echo "SUMMARY pass=$PASS fail=$FAIL"; exit 1; }
+cd "${REPO_ROOT:?}" || { bad "cd to repo root"; echo "SUMMARY pass=$PASS fail=$FAIL"; exit 1; }
 python3 "$TOOL" attribute --config "$CFG" --out "$OUT" >"$WORK/stdout.log" 2>"$WORK/stderr.log"
 rc=$?
 rm -rf "${REPO_ROOT:?}/$NEEDLE_DIR_REL"

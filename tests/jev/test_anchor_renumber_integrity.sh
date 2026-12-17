@@ -56,7 +56,7 @@ assert_eq "" "$dups" "no duplicate '### §11.4.N' heading in the whole corpus"
 mk() { # mk <name> : synthetic corpus built from the real one
   cp "$CORPUS" "$T/$1.md"
 }
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 mk dup;  grep -m1 '^### §11\.4\.280 ' "$CORPUS" >> "$T/dup.md"
 [ -n "$(check_corpus "$T/dup.md")" ] && ok "NEG: duplicated 11.4.280 heading is detected" || fail "NEG: duplicate heading NOT detected"
 mk stale; sed -i 's/^\(### §11\.4\.277 — \)/\1Jev decision-layer bootstrap wizard: /' "$T/stale.md"

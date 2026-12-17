@@ -5,7 +5,7 @@
 set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GATE="$G/cm_codegraph_wired.sh"; ROOT="$(cd "$G/../.." && pwd)"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 pass=0; fail=0
 check() { local name="$1" want="$2" file="$3" out rc
     out="$(bash "$GATE" --root "$ROOT" --mcp-file "$file" 2>&1)"; rc=$?

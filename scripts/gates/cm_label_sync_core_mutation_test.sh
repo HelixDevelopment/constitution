@@ -26,7 +26,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 GATE="$SCRIPT_DIR/cm_label_sync_core.sh"
 [ -f "$GATE" ] || { echo "META: gate missing: $GATE" >&2; exit 2; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_label_sync_mut.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 rc=0
 build() { # $1 root
   local r="$1" s="$1/scripts/label-sync" d="$1/docs/label-sync" p

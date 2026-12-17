@@ -465,7 +465,7 @@ fi
 UT_SRC="$FIXDIR/rk_unchanged_today/source.md"
 if [ "$HAVE_PANDOC" = "1" ] && [ "$HAVE_WEASYPRINT" = "1" ] && [ -f "$EXPORTER" ] && [ -f "$UT_SRC" ]; then
     UT_REL="constitution/scripts/fastcycle/tests/fixtures/render_keys/rk_unchanged_today/source.md"
-    ( cd "$REPO_ROOT" && export_run --paths "$UT_REL" >/dev/null 2>&1 )
+    ( cd "${REPO_ROOT:?}" && export_run --paths "$UT_REL" >/dev/null 2>&1 )
     C1_BASELINE_RC=$?
     UT_HTML="$FIXDIR/rk_unchanged_today/source.html"
     if [ "$C1_BASELINE_RC" -eq 0 ] && [ -f "$UT_HTML" ]; then
@@ -473,7 +473,7 @@ if [ "$HAVE_PANDOC" = "1" ] && [ "$HAVE_WEASYPRINT" = "1" ] && [ -f "$EXPORTER" 
         C1_HTML_MTIME_BEFORE=$(stat -c '%Y' "$UT_HTML" 2>/dev/null)
         touch -d '+2 seconds' "$UT_SRC" 2>/dev/null || touch "$UT_SRC"
         C1_SHA_AFTER=$(sha256sum "$UT_SRC" | awk '{print $1}')
-        ( cd "$REPO_ROOT" && export_run --paths "$UT_REL" >/dev/null 2>&1 )
+        ( cd "${REPO_ROOT:?}" && export_run --paths "$UT_REL" >/dev/null 2>&1 )
         C1_RERENDER_RC=$?
         C1_HTML_MTIME_AFTER=$(stat -c '%Y' "$UT_HTML" 2>/dev/null)
         if [ "$C1_SHA_BEFORE" = "$C1_SHA_AFTER" ] \
@@ -507,7 +507,7 @@ fi
 CA_SRC="$FIXDIR/rk_changed_all_four/source.md"
 if [ "$HAVE_PANDOC" = "1" ] && [ "$HAVE_WEASYPRINT" = "1" ] && [ -f "$EXPORTER" ] && [ -f "$CA_SRC" ]; then
     CA_REL="constitution/scripts/fastcycle/tests/fixtures/render_keys/rk_changed_all_four/source.md"
-    ( cd "$REPO_ROOT" && export_run --paths "$CA_REL" >/dev/null 2>&1 )
+    ( cd "${REPO_ROOT:?}" && export_run --paths "$CA_REL" >/dev/null 2>&1 )
     C2_BASELINE_RC=$?
     CA_HTML="$FIXDIR/rk_changed_all_four/source.html"
     CA_PDF="$FIXDIR/rk_changed_all_four/source.pdf"
@@ -519,7 +519,7 @@ if [ "$HAVE_PANDOC" = "1" ] && [ "$HAVE_WEASYPRINT" = "1" ] && [ -f "$EXPORTER" 
         C2_DOCX_MTIME_BEFORE=$(stat -c '%Y' "$CA_DOCX" 2>/dev/null)
         sed -i 's/RK-CHANGED-V1/RK-CHANGED-V2/' "$CA_SRC"
         touch -d '+2 seconds' "$CA_SRC" 2>/dev/null || touch "$CA_SRC"
-        ( cd "$REPO_ROOT" && export_run --paths "$CA_REL" >/dev/null 2>&1 )
+        ( cd "${REPO_ROOT:?}" && export_run --paths "$CA_REL" >/dev/null 2>&1 )
         C2_RERENDER_RC=$?
         C2_HTML_MTIME_AFTER=$(stat -c '%Y' "$CA_HTML" 2>/dev/null)
         C2_PDF_MTIME_AFTER=$(stat -c '%Y' "$CA_PDF" 2>/dev/null)

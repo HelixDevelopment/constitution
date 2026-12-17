@@ -54,7 +54,7 @@ chk "report_item.sh logs a greppable notice when intake-match is unavailable/fai
 # still resolve AFTER report_item.sh exits (it previously pointed into
 # report_item.sh's own mktemp dir, deleted by its own `rm -rf "$TMP_EVID"`).
 if command -v sqlite3 >/dev/null 2>&1; then
-  E2E=$(mktemp -d); trap 'rm -rf "$E2E"' EXIT
+  E2E=$(mktemp -d); trap 'rm -rf "${E2E:?}"' EXIT
   sqlite3 "$E2E/w.db" < "$FC_CANON_ROOT/scripts/workable-items/schema.sql" >/dev/null
   printf 'schema_version: 1\ndb: %s\nid_prefix: E2E\nsync_command: ""\nevidence_dir: %s/ev\ntrackers: []\nworkable_items_bin: %s\n' \
     "$E2E/w.db" "$E2E" "$BIN" > "$E2E/cfg.yaml"

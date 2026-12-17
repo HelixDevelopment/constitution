@@ -28,7 +28,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 2 I-R2-1 regression: catchset_compare.py content-hash covers sourced engine files =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 mkdir -p "$SCRATCH/lib"
 cat > "$SCRATCH/lib/engine.sh" <<'EOF'

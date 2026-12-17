@@ -201,7 +201,7 @@ run_gate_runner() {
 }
 
 WORKDIR=$(mktemp -d 2>/dev/null || mktemp -d -t gate_order_t054)
-trap 'rm -rf "$WORKDIR"' EXIT
+trap 'rm -rf "${WORKDIR:?}"' EXIT
 
 # --- Scenario 1: golden -- planted-fail-last is reported first when ordered.
 echo "  scenario: go_ordered_planted_fail_first"

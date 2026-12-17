@@ -13,8 +13,8 @@ P=0; F=0
 ok(){ if [ "$2" = "$3" ]; then echo "ok - $1"; P=$((P+1)); else echo "not ok - $1 (got [$2] want [$3])"; F=$((F+1)); fi; }
 if [ ! -f "$REPO/submodules/open_design/AGENTS.md" ] || [ ! -d "$REPO/submodules/verification" ]; then
   echo "SKIP - open_design/verification submodules not checked out (nothing to exclude)"; exit 0; fi
-W="$(mktemp -d "${TMPDIR:-$HOME/.cache/claude-tmp}/cptp.XXXXXX")"; trap 'rm -rf "$W"' EXIT
-cd "$W" || exit 2
+W="$(mktemp -d "${TMPDIR:-$HOME/.cache/claude-tmp}/cptp.XXXXXX")"; trap 'rm -rf "${W:?}"' EXIT
+cd "${W:?}" || exit 2
 bash "$HERE/cm_covenant_114_270_propagation.sh" --root "$REPO" >"$W/out" 2>&1
 ok "no open_design carrier reported MISSING" "$(grep -c 'MISSING.*submodules/open_design/' "$W/out")" 0
 ok "no verification carrier reported MISSING" "$(grep -c 'MISSING.*submodules/verification/' "$W/out")" 0

@@ -514,7 +514,7 @@ chg_one="$(mktemp)"; : "${chg_one:?}"
 trap 'rm -f -- "${chg_master:?}" "${chg_one:?}"' EXIT
 diff_state="SKIPPED (not a git work tree)"
 nsb_via="none"
-if [ "$strict" != 1 ] && [ "$write_baseline" != 1 ] && git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [ "$strict" != 1 ] && [ "$write_baseline" != 1 ] && git -C "${root:?}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     # Non-sliding base (F2 + round 3 I3): the merge-base of HEAD with a remote main. Candidates are
     # @{upstream} PLUS EVERY remote-tracking `<remote>/main` and `<remote>/master` (a §2.1 multi-upstream
     # checkout names its remotes github_x, gitlab_y, ... and has no `origin`). Rule: of all candidate
@@ -523,14 +523,14 @@ if [ "$strict" != 1 ] && [ "$write_baseline" != 1 ] && git -C "$root" rev-parse 
     # upstream has not received. Empty commits cannot move it. If NO candidate resolves (no remote main, a
     # shallow clone that cannot reach a merge-base) there is no sound base: the new/modified-function check
     # is BLIND (rc 2), never a silent HEAD~1.
-    head_sha="$(git -C "$root" rev-parse --verify -q 'HEAD^{commit}' 2>/dev/null || true)"
+    head_sha="$(git -C "${root:?}" rev-parse --verify -q 'HEAD^{commit}' 2>/dev/null || true)"
     nsb=""; best=-1
     cands="@{upstream}"
-    cands="$cands $(git -C "$root" for-each-ref --format='%(refname)' 'refs/remotes/*/main' 'refs/remotes/*/master' 2>/dev/null | tr '\n' ' ')"
+    cands="$cands $(git -C "${root:?}" for-each-ref --format='%(refname)' 'refs/remotes/*/main' 'refs/remotes/*/master' 2>/dev/null | tr '\n' ' ')"
     for _u in $cands; do
-        git -C "$root" rev-parse --verify -q "${_u}^{commit}" >/dev/null 2>&1 || continue
-        _mb="$(git -C "$root" merge-base HEAD "$_u" 2>/dev/null || true)"; [ -n "$_mb" ] || continue
-        _n="$(git -C "$root" rev-list --count "${_mb}..HEAD" 2>/dev/null || echo 0)"
+        git -C "${root:?}" rev-parse --verify -q "${_u}^{commit}" >/dev/null 2>&1 || continue
+        _mb="$(git -C "${root:?}" merge-base HEAD "$_u" 2>/dev/null || true)"; [ -n "$_mb" ] || continue
+        _n="$(git -C "${root:?}" rev-list --count "${_mb}..HEAD" 2>/dev/null || echo 0)"
         if [ "$_n" -gt "$best" ]; then best="$_n"; nsb="$_mb"; nsb_via="$_u"; fi
     done
     if [ -z "$nsb" ]; then
@@ -539,9 +539,9 @@ if [ "$strict" != 1 ] && [ "$write_baseline" != 1 ] && git -C "$root" rev-parse 
     fi
     if [ -n "$base_ref" ]; then
         # --base may only be STRICTER (older): an ancestor of HEAD that is not newer than the non-sliding base.
-        _bs="$(git -C "$root" rev-parse --verify -q "${base_ref}^{commit}" 2>/dev/null || true)"
-        if [ -z "$_bs" ] || ! git -C "$root" merge-base --is-ancestor "$_bs" HEAD 2>/dev/null \
-           || ! git -C "$root" merge-base --is-ancestor "$_bs" "$nsb" 2>/dev/null; then
+        _bs="$(git -C "${root:?}" rev-parse --verify -q "${base_ref}^{commit}" 2>/dev/null || true)"
+        if [ -z "$_bs" ] || ! git -C "${root:?}" merge-base --is-ancestor "$_bs" HEAD 2>/dev/null \
+           || ! git -C "${root:?}" merge-base --is-ancestor "$_bs" "$nsb" 2>/dev/null; then
             echo "❌ ${GATE}: --base '${base_ref}' refused: it must resolve, be an ancestor of HEAD, and be the non-sliding base (${nsb:0:12}) or OLDER; a newer base would hide commits" >&2
             printf 'ORACLE-VERDICT\tFAIL\tmode=ratchet\treason=base_not_older_than_nonsliding_base\n'; exit 2
         fi
@@ -549,11 +549,11 @@ if [ "$strict" != 1 ] && [ "$write_baseline" != 1 ] && git -C "$root" rev-parse 
     else
         base_ref="$nsb"
     fi
-    if git -C "$root" rev-parse --verify -q "${base_ref}^{commit}" >/dev/null 2>&1; then
+    if git -C "${root:?}" rev-parse --verify -q "${base_ref}^{commit}" >/dev/null 2>&1; then
         # F2: a deletion-only hunk (`+st,0`) adds no function, so it is NOT itself a new/changed test; but
         # if the removed lines carry an `oracle:` annotation and no `def test` (the annotation was stripped
         # from a function that stays), the neighbouring function IS modified: mark new-file lines st..st+1.
-        git -C "$root" -c core.quotepath=off diff -U0 --no-color --no-ext-diff --relative "$base_ref" -- . 2>/dev/null | awk '
+        git -C "${root:?}" -c core.quotepath=off diff -U0 --no-color --no-ext-diff --relative "$base_ref" -- . 2>/dev/null | awk '
             function flush() {
                 if (pend && delann && !deldef) printf "%s\t%d\t%d\n", pf, pst, pst + 1
                 pend = 0; delann = 0; deldef = 0
@@ -576,7 +576,7 @@ if [ "$strict" != 1 ] && [ "$write_baseline" != 1 ] && git -C "$root" rev-parse 
                 if ($0 ~ /^-[ \t]*(async[ \t]+)?def[ \t]+test/) deldef = 1
             }
             END { flush() }' >> "$chg_master"
-        git -C "$root" -c core.quotepath=off ls-files --others --exclude-standard -z 2>/dev/null | while IFS= read -r -d '' u; do
+        git -C "${root:?}" -c core.quotepath=off ls-files --others --exclude-standard -z 2>/dev/null | while IFS= read -r -d '' u; do
             printf '%s\t1\t2147483647\n' "$u" >> "$chg_master"
         done
         diff_state="evaluated against ${base_ref:0:12} (+ untracked)"
@@ -682,7 +682,7 @@ if [ "$adopt_new" = 1 ]; then
         { for rel in "${!base[@]}"; do printf '%s\t%s\n' "$rel" "${base[$rel]}"; done
           for rel in "${!newent[@]}"; do printf '%s\t%s\n' "$rel" "${newent[$rel]}"; done; } | LC_ALL=C sort
     } > "$tmp" && mv -f -- "$tmp" "$baseline"
-    printf '%s\tfiles=%s\tadded=%s\treason=%s\tbase=%s\tlimit=submodule_contents_not_diffed\n' "$(date -u +%F)" "$added" "$total_added" "$adopt_reason" "$(git -C "$root" rev-parse --short=12 "$base_ref" 2>/dev/null || echo none)" \
+    printf '%s\tfiles=%s\tadded=%s\treason=%s\tbase=%s\tlimit=submodule_contents_not_diffed\n' "$(date -u +%F)" "$added" "$total_added" "$adopt_reason" "$(git -C "${root:?}" rev-parse --short=12 "$base_ref" 2>/dev/null || echo none)" \
         >> "$(dirname -- "$baseline")/oracle_ratchet_adoptions.log"
     echo "✅ ${GATE}: adopted ${added} new file(s), ${total_added} unannotated test function(s) into ${baseline}"
     printf 'ORACLE-VERDICT\tPASS\tmode=adopt\tfiles=%s\tadded=%s\n' "$added" "$total_added"

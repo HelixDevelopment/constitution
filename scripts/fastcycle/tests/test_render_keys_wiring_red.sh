@@ -81,7 +81,7 @@ command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not available on thi
 ok "control needle: real exporter and real render_keys.py both exist and are readable"
 
 SANDBOX=$(mktemp -d "${TMPDIR:-/tmp}/t081_wiring_red.XXXXXX")
-trap 'rm -rf "$SANDBOX"' EXIT INT TERM
+trap 'rm -rf "${SANDBOX:?}"' EXIT INT TERM
 
 build_sandbox() {
     # $1 = sandbox root. Fresh every call -- one per scenario, never shared,
@@ -107,7 +107,7 @@ html_mtime() { stat -c '%Y' "$1/docs/test.html" 2>/dev/null || echo "MISSING"; }
 
 # ── Section A: control needle -- touched-but-identical must be SKIPPED ──────
 build_sandbox "$SANDBOX"
-run_exporter "$SANDBOX"
+run_exporter "${SANDBOX:?}"
 if [ ! -f "$SANDBOX/docs/test.html" ]; then
     bad "Section A: first run did not produce docs/test.html at all -- cannot proceed (log follows)"
     cat "$SANDBOX/.run.log" 2>/dev/null
@@ -121,7 +121,7 @@ if [ "$SHA_BEFORE" != "$SHA_AFTER_TOUCH" ]; then
     bad "Section A: control-needle precondition violated -- touch changed the source's bytes"
 else
     HTML_BEFORE=$(html_mtime "$SANDBOX")
-    run_exporter "$SANDBOX"
+    run_exporter "${SANDBOX:?}"
     HTML_AFTER=$(html_mtime "$SANDBOX")
     if [ "$HTML_BEFORE" = "$HTML_AFTER" ]; then
         ok "Section A: touched-but-content-identical source was SKIPPED (html mtime unchanged: $HTML_AFTER)"
@@ -132,11 +132,11 @@ fi
 
 # ── Section B: golden -- a REAL content edit must still re-render ──────────
 build_sandbox "$SANDBOX"
-run_exporter "$SANDBOX"
+run_exporter "${SANDBOX:?}"
 sleep 1.1
 printf '%s\n\n%s\n' '# Test Doc' 'CHANGED content V2 -- must force a real re-render.' > "$SANDBOX/docs/test.md"
 HTML_BEFORE=$(html_mtime "$SANDBOX")
-run_exporter "$SANDBOX"
+run_exporter "${SANDBOX:?}"
 HTML_AFTER=$(html_mtime "$SANDBOX")
 if [ "$HTML_BEFORE" != "$HTML_AFTER" ] && grep -q 'CHANGED content V2' "$SANDBOX/docs/test.html" 2>/dev/null; then
     ok "Section B: a real content change still forces a genuine re-render (html mtime $HTML_BEFORE -> $HTML_AFTER, new content present)"
@@ -146,12 +146,12 @@ fi
 
 # ── Section C: fail-safe -- render_keys.py absent degrades to old behaviour ──
 build_sandbox "$SANDBOX"
-run_exporter "$SANDBOX"
+run_exporter "${SANDBOX:?}"
 mv "$SANDBOX/constitution/scripts/fastcycle/docs/render_keys.py" "$SANDBOX/constitution/scripts/fastcycle/docs/render_keys.py.hidden"
 sleep 1.1
 touch "$SANDBOX/docs/test.md"
 HTML_BEFORE=$(html_mtime "$SANDBOX")
-run_exporter "$SANDBOX"
+run_exporter "${SANDBOX:?}"
 HTML_AFTER=$(html_mtime "$SANDBOX")
 if [ "$HTML_BEFORE" != "$HTML_AFTER" ]; then
     ok "Section C: with render_keys.py unreachable, the gate fails SAFE to today's mtime-only behaviour (re-rendered, never crashed)"
@@ -191,11 +191,11 @@ PYEOF
 then
     bad "Section D: could not apply the paired mutation (patch point not found -- the function may have been renamed)"
 else
-    run_exporter "$MUTANT_SANDBOX"
+    run_exporter "${MUTANT_SANDBOX:?}"
     sleep 1.1
     printf '%s\n\n%s\n' '# Test Doc' 'CHANGED content V2 -- must force a real re-render.' > "$MUTANT_SANDBOX/docs/test.md"
     HTML_BEFORE=$(html_mtime "$MUTANT_SANDBOX")
-    run_exporter "$MUTANT_SANDBOX"
+    run_exporter "${MUTANT_SANDBOX:?}"
     HTML_AFTER=$(html_mtime "$MUTANT_SANDBOX")
     if [ "$HTML_BEFORE" = "$HTML_AFTER" ]; then
         ok "Section D: the paired mutation (always-fresh gate) WRONGLY skips a real content change, as expected -- Section B's assertion is genuinely load-bearing (it would have caught this)"

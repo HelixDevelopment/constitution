@@ -84,7 +84,7 @@ FILES=(
 mkdir -p "$BASE"
 for f in "${FILES[@]}"; do
     [ -f "$ROOT/$f" ] || { say "SETUP FAILURE: input missing: $f"; exit 2; }
-    (cd "$ROOT" && cp --parents "$f" "$BASE/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
+    (cd "${ROOT:?}" && cp --parents "$f" "$BASE/") || { say "SETUP FAILURE: copy failed: $f"; exit 2; }
 done
 
 # ── mutation operators (python; every operator fails loudly on a no-op) ──────

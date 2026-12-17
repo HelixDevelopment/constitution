@@ -24,7 +24,7 @@ unset LLMCTL_DIR CLAUDE_TOOLKIT_DIR LLMCTL_ENDPOINT LLMCTL_DECIDE_PORT LLMCTL_CA
 REAL_HOME="${HOME:-}"
 # Hermetic: an operator key in the caller environment must never decide a test verdict.
 unset TYPESAFE_API_KEY OPENROUTER_API_KEY LLMCTL_API_KEY
-export HOME; HOME="$(mktemp -d)"; trap 'rm -rf "$HOME"' EXIT
+export HOME; HOME="$(mktemp -d)"; trap 'rm -rf "${HOME:?}"' EXIT
 export JEV_STATE_DIR="$HOME/.local/state/jev" JEV_CONFIG_DIR="$HOME/.config/jev" \
        JEV_BOOTSTRAP_HOME="$HOME/.local/share/helix" JEV_EVIDENCE_DIR="$HOME/.jev" \
        CMA_PROVIDERS_DIR="$HOME/.local/share/claude-multi-account/providers" \

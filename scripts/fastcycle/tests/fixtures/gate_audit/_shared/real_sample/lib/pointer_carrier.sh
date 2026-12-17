@@ -85,7 +85,7 @@ is_pointer_carrier() {
 _pointer_carrier_selftest() {
     local tmp rc fails=0
     tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' RETURN
+    trap 'rm -rf "${tmp:?}"' RETURN
 
     # golden-good: real pointer consumer (heading outside any fence)
     printf '# CLAUDE.md\n\n## INHERITED FROM constitution/CLAUDE.md\n\nEngine rules below.\n' > "$tmp/good.md"

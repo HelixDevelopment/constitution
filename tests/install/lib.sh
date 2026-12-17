@@ -118,7 +118,7 @@ make_upstream() {
     _refuse_shallow "$HELIX_TEST_UPSTREAM_SEED/upstream.git" "seed upstream" || return 1
     _bounded_git clone -q --bare "$HELIX_TEST_UPSTREAM_SEED/upstream.git" "$d/upstream.git" || return 1
   else
-    _refuse_shallow "$REPO" "source repository" || return 1
+    _refuse_shallow "${REPO:?}" "source repository" || return 1
     _bounded_git clone -q --bare --no-recurse-submodules "$REPO" "$d/upstream.git" || return 1
     git -C "$d/upstream.git" remote remove origin 2>/dev/null || true
   fi
@@ -131,7 +131,7 @@ make_upstream() {
   # review F8, section 11.4.108 / 11.4.200). update-ref is unconditional; the seed path keeps its own main.
   if [ -z "${HELIX_TEST_UPSTREAM_SEED:-}" ] || [ ! -d "$HELIX_TEST_UPSTREAM_SEED/upstream.git" ]; then
     local under_test
-    under_test="$(git -C "$REPO" rev-parse --verify -q 'HEAD^{commit}')" || return 1
+    under_test="$(git -C "${REPO:?}" rev-parse --verify -q 'HEAD^{commit}')" || return 1
     git -C "$d/upstream.git" cat-file -e "$under_test^{commit}" || return 1
     git -C "$d/upstream.git" update-ref refs/heads/main "$under_test" || return 1
   fi

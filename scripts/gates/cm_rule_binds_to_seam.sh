@@ -274,9 +274,9 @@ run_check() {
 
     # ── FR-011 + FR-018: the change under test. ────────────────────────────
     corpus_dir=$(dirname -- "$CORPUS"); corpus_base=$(basename -- "$CORPUS")
-    if ( cd "$corpus_dir" 2>/dev/null && git rev-parse --git-dir >/dev/null 2>&1 ); then
-        if ( cd "$corpus_dir" && git show "$BASE:./$corpus_base" >/dev/null 2>&1 ); then
-            ( cd "$corpus_dir" && git show "$BASE:./$corpus_base" ) | extract_anchors | LC_ALL=C sort -u > "$TMP/base.txt"
+    if ( cd "${corpus_dir:?}" 2>/dev/null && git rev-parse --git-dir >/dev/null 2>&1 ); then
+        if ( cd "${corpus_dir:?}" && git show "$BASE:./$corpus_base" >/dev/null 2>&1 ); then
+            ( cd "${corpus_dir:?}" && git show "$BASE:./$corpus_base" ) | extract_anchors | LC_ALL=C sort -u > "$TMP/base.txt"
             base_cnt=$(wc -l < "$TMP/base.txt" | tr -d ' ')
             [ "$base_cnt" -gt 0 ] || \
                 refuse "control_needle_BLIND" "the extractor returned ZERO ids from the $BASE blob of $corpus_base — blind against the base, so 'newly added' cannot be computed"

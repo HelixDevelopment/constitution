@@ -48,7 +48,7 @@ else
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT INT TERM
+trap 'rm -rf "${WORK:?}"' EXIT INT TERM
 
 # Extract the exact function body + its allowlist variable from the real
 # parent file (never re-implemented/duplicated here -- producer != this

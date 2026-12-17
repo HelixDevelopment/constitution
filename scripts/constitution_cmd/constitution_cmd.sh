@@ -133,7 +133,7 @@ project_root() {   # prints the consuming project root, or CONST_DIR for a stand
     fi
     printf '%s\n' "$CONST_DIR"
 }
-git_c() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR git -C "$CONST_DIR" "$@"; }
+git_c() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR git -C "${CONST_DIR:?}" "$@"; }
 
 need_tool() {      # need_tool PATH LABEL -> 0 or prints unavailable + returns 3
     [ -f "$1" ] && return 0

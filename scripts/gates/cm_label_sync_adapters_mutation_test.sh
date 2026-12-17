@@ -29,7 +29,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 GATE="$SCRIPT_DIR/cm_label_sync_adapters.sh"
 [ -f "$GATE" ] || { echo "META: gate missing: $GATE" >&2; exit 2; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_label_sync_ad_mut.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 rc=0
 SH="lib/adapter_lib.sh lib/label-adapter-event.sh generic/label-agent-run.sh kimi/kimi-hook.sh crush/crush-hook.sh aider/aider-notify.sh aider/aider-labelled.sh codex/codex-notify.sh gemini/gemini-hook.sh qwen/qwen-hook.sh install_adapters.sh tests/test_adapters.sh tests/test_real_agents.sh"
 build() { # $1 root

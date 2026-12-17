@@ -38,7 +38,7 @@ build() {
   (
     command -v flock >/dev/null 2>&1 && flock 9
     stale || exit 0
-    cd "$MOD" && GOPROXY=off GOFLAGS=-buildvcs=false nice -n 10 go build -o "$BIN" ./mcp/label-mcp 1>&2 \
+    cd "${MOD:?}" && GOPROXY=off GOFLAGS=-buildvcs=false nice -n 10 go build -o "$BIN" ./mcp/label-mcp 1>&2 \
       && ls_src_digest "$MOD" >"$BIN_DIR/.source-digest-mcp"
   ) 9>"$BIN_DIR/.build-mcp.lock" || { echo "label-mcp.sh: build failed" >&2; return 2; }
 }

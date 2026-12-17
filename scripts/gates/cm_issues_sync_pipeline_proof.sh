@@ -24,7 +24,7 @@ t=$(cd "$ROOT/scripts" && python3 -W ignore -m unittest discover -s issue_sync/t
 cm_gate_env_set dc DOCS_CHAIN_BIN "$(command -v docs_chain 2>/dev/null || true)" path
 note="docs_chain doctor of the template NOT RUN (no docs_chain binary)"
 if [ -n "$dc" ] && [ -x "$dc" ]; then
-  d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+  d=$(mktemp -d); trap 'rm -rf "${d:?}"' EXIT
   bash "$ROOT/scripts/issues_sync_pipeline.sh" init-context --root "$d" --owner-repo github.com/o/r --write >/dev/null 2>&1
   dout=$("$dc" doctor --root "$d" issues-sync 2>&1) || { echo "$GATE: FAIL -- template is not a valid Docs Chain context:"; printf '%s\n' "$dout" | tail -10; exit 1; }
   note="docs_chain doctor of the template passes"

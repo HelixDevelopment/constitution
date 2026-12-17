@@ -46,7 +46,7 @@ mkgate "$sb/g_new" "$src/scripts/gates/$OR.sh"
 # and the RED half of the RED->GREEN proof can never run on the shipped tree. ef18fea = the parent of the CON-043 commits.
 RED_PIN=ef18feadcba9f1a3ef06e2422ffc2b668d3f411e
 have_red=0
-if git -C "$src" show "$RED_PIN:scripts/gates/$OR.sh" > "$sb/red_gate.sh" 2>/dev/null; then
+if git -C "${src:?}" show "$RED_PIN:scripts/gates/$OR.sh" > "$sb/red_gate.sh" 2>/dev/null; then
     if grep -q -- '--exclusions)' "$sb/red_gate.sh" || grep -q 'excl_sha' "$sb/red_gate.sh"; then
         bad "RED pin $RED_PIN: the pinned gate already has exclusion support, so it proves nothing"
     else
@@ -335,7 +335,7 @@ if [ ! -f "$L/$P/n_tests.py" ] || [ "$lm_ok" = 0 ]; then
 else
     # real list covers exactly the 3 frozen files; every recorded id equals (a) the blob in llmctl at the gitlink the
     # parent records (independent oracle: git's own object store) and (b) the id the gate computes for the worktree file
-    gl=$(git -C "$src" ls-tree HEAD submodules/llmctl | awk '{print $3}')
+    gl=$(git -C "${src:?}" ls-tree HEAD submodules/llmctl | awk '{print $3}')
     n=0; allok=0
     while IFS=$'\t' read -r p _ s _; do
         case "$p" in ''|'#'*) continue ;; esac
@@ -345,7 +345,7 @@ else
     done < "$src/$EXC"
     [ "$n" = 3 ] && [ "$allok" = 0 ]; chk $? "real list: 3 entries, each recorded id = the blob at the recorded llmctl gitlink ${gl:0:12} = the worktree file's id in its owning repo (n=$n)"
     # (1) parent census cannot see them: the parent tracks only the gitlink
-    [ -z "$(git -C "$src" ls-files -- submodules/llmctl/specs)" ] && [ -n "$(git -C "$src" ls-files -- scripts/run_full_suite.sh)" ]; chk $? "parent run_full_suite census: no file under submodules/llmctl/specs is tracked by the parent (control needle: scripts/run_full_suite.sh is)"
+    [ -z "$(git -C "${src:?}" ls-files -- submodules/llmctl/specs)" ] && [ -n "$(git -C "${src:?}" ls-files -- scripts/run_full_suite.sh)" ]; chk $? "parent run_full_suite census: no file under submodules/llmctl/specs is tracked by the parent (control needle: scripts/run_full_suite.sh is)"
     # (2) llmctl runner enumerates only tests/test_*.sh ; the py tier discovers only tests/py
     RUNNERS=("$L/tests/run_tests.sh" "$L/tests/test_py_unit.sh" "$L/Makefile")
     allf=0; for f in "${RUNNERS[@]}"; do [ -f "$f" ] || allf=1; done

@@ -14,9 +14,9 @@ U_R="$(sx_bare HelixDevelopment perfroot)"
 w="$(sx_seed "$U_R")"
 for i in $(seq 1 $N); do
   u="$(sx_bare HelixDevelopment "p$i")"
-  git -C "$w" -c protocol.file.allow=always submodule add -q "$u" "mods/p$i" >/dev/null 2>&1
+  git -C "${w:?}" -c protocol.file.allow=always submodule add -q "$u" "mods/p$i" >/dev/null 2>&1
 done
-git -C "$w" commit -q -m "add $N submodules" && git -C "$w" push -q origin main
+git -C "${w:?}" commit -q -m "add $N submodules" && git -C "${w:?}" push -q origin main
 W="$SB/work/perf"; sx_clone "$U_R" "$W"
 ms() { date +%s%3N; }
 printf 'jobs\twall_ms\tfetch_calls\tgit_calls\trepos\n' >"$SB/bench.tsv"

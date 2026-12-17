@@ -45,7 +45,7 @@ for t in "$dir"/test_*.sh; do
   test_bound "$t" >/dev/null || { echo "run_all: malformed fastcycle-timeout-s header in $(basename "$t") (want exactly '# fastcycle-timeout-s: N', N positive, at most 6 digits, once, in the first 10 lines)" >&2; exit 2; }
 done
 work=$(mktemp -d) || { echo "run_all: cannot create temp dir (TMPDIR unusable)" >&2; exit 2; }
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "${work:?}"' EXIT
 # job_pids: pids of the still-RUNNING background jobs, one per line, into $work/jobs (`jobs -rp`, falling back to
 # `jobs -p` for a shell without -r). zsh prints whole job lines `[1]  + 237188 running cmd`: the pid of a
 # `[N] [+-] PID ...` line is taken; any other non-numeric line is skipped.

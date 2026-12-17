@@ -49,7 +49,7 @@ fi
 # --- throwaway registry: only 'feature:mistiq-vader' is registered -----------
 TMPDIR_T="$(mktemp -d)"
 EMPTYDIR="$(mktemp -d)"   # outside any git tree -> fail-closed probe
-trap 'rm -rf "$TMPDIR_T" "$EMPTYDIR"' EXIT
+trap 'rm -rf "${TMPDIR_T:?}" "${EMPTYDIR:?}"' EXIT
 TESTDB="$TMPDIR_T/registry.db"
 sqlite3 "$TESTDB" "CREATE TABLE logic_groups (group_id TEXT PRIMARY KEY, title TEXT, destination TEXT NOT NULL, priority INTEGER NOT NULL, state TEXT, scope_note TEXT, roadmap_ref TEXT); INSERT INTO logic_groups (group_id,title,destination,priority,state) VALUES ('mistiq-vader','t','feature:mistiq-vader',10,'open'), ('urgent-main','t','main',0,'open');"
 
@@ -59,7 +59,7 @@ sqlite3 "$TESTDB" "CREATE TABLE logic_groups (group_id TEXT PRIMARY KEY, title T
 run_case() {
   local name="$1" want="$2" payload="$3" mode="${4:-registry}" got
   if [ "$mode" = "failclosed" ]; then
-    got=$(cd "$EMPTYDIR" && env -u WI_DB bash "$HOOK" <<<"$payload" >/dev/null 2>&1; echo $?)
+    got=$(cd "${EMPTYDIR:?}" && env -u WI_DB bash "$HOOK" <<<"$payload" >/dev/null 2>&1; echo $?)
   else
     got=$(WI_DB="$TESTDB" bash "$HOOK" <<<"$payload" >/dev/null 2>&1; echo $?)
   fi

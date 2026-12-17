@@ -23,7 +23,7 @@
 set -uo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
 WRAP="$HERE/../codegraph_mcp.sh"
-SCRATCH="$(mktemp -d)"; trap 'rm -rf "$SCRATCH"' EXIT
+SCRATCH="$(mktemp -d)"; trap 'rm -rf "${SCRATCH:?}"' EXIT
 FAILED=0; CASES=0
 ok()  { CASES=$((CASES + 1)); echo "T$1 PASS ${2:-}"; }
 bad() { CASES=$((CASES + 1)); FAILED=$((FAILED + 1)); echo "T$1 FAIL ${2:-}"; }

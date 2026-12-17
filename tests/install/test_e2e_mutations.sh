@@ -182,7 +182,7 @@ printf 'seed: fixture upstream built from %s at %s (tag %s)\n' "$ROOT" "${BASE_S
 
 # run_case <seed-dir> <log> -> the suite's exit code; the suite itself is never modified
 run_case() {
-  ( cd "$ROOT" && HELIX_TEST_UPSTREAM_SEED="$1" timeout -k 15 900 bash "$SUBJECT" ) >"$2" 2>&1
+  ( cd "${ROOT:?}" && HELIX_TEST_UPSTREAM_SEED="$1" timeout -k 15 900 bash "$SUBJECT" ) >"$2" 2>&1
   return $?
 }
 

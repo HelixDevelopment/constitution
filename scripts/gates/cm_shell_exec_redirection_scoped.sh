@@ -227,7 +227,7 @@ FILES=()
 while IFS= read -r rel; do
     [ -n "$rel" ] || continue
     case "$rel" in *.sh|*.bash) FILES+=("$rel") ;; esac
-done < <(list_files "$ROOT")
+done < <(list_files "${ROOT:?}")
 [ "${#FILES[@]}" -gt 0 ] || blind "no shell file was enumerated under ${ROOT} — zero scanned files is BLIND, never a clean tree"
 pass "C1 enumerated ${#FILES[@]} shell file(s) under ${ROOT}"
 

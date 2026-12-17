@@ -62,7 +62,7 @@ want() {
 }
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 # private per-filesystem replay lock directory (never contend with another replay on this host)
 export FC_REPLAY_LOCK_DIR="$WORK/locks"
 mkdir -p "$FC_REPLAY_LOCK_DIR"

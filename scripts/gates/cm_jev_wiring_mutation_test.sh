@@ -22,7 +22,7 @@ JEV_HOME="$FIX/home" JEV_DETECTION_FILE="$FIX/evidence/jev-detection.json" \
 say "GREEN on genuine fixture home confirmed"
 
 # Mutation A — strip kimi [[hooks]] block.
-SBX=$(mktemp -d); trap 'rm -rf "$SBX" "$GREEN_LOG"' EXIT
+SBX=$(mktemp -d); trap 'rm -rf "${SBX:?}" "${GREEN_LOG:?}"' EXIT
 cp -r "$FIX/home" "$SBX/home"
 python3 - "$SBX/home/.kimi-code/config.toml" <<'PYEOF'
 import re, sys

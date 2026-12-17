@@ -72,7 +72,7 @@ ok()  { echo "PASS: $1"; pass=$((pass + 1)); }
 bad() { echo "FAIL: $1"; fail=$((fail + 1)); }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/credscan_lib_test.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # assert_clean <name> <path> : helix_cred_scan_file MUST return 1 (clean).
 assert_clean() {

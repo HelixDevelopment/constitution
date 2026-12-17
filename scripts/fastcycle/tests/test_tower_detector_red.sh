@@ -42,7 +42,7 @@ TOOL="$FC_CANON_ROOT/scripts/fastcycle/review/tower_detector.sh"
 LIB="$FC_CANON_ROOT/scripts/fastcycle/review/lib/tower_detector_run.py"
 PY=python3
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 fail=0
 chk() { if [ "$2" = 1 ]; then echo "ok $1"; else echo "NOT ok $1"; fail=1; fi; }
 

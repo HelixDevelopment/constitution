@@ -96,7 +96,7 @@ root="$(cd "$root" && pwd)"
 [ -n "$config" ] || config="${root}/config/doc_color_groups.tsv"
 [ -n "$baseline" ] || baseline="${here}/cm_doc_color_grouping_discipline_baseline.txt"
 
-cd "$root" || { echo "${GATE}: BLIND — cannot enter root $root" >&2; exit 2; }
+cd "${root:?}" || { echo "${GATE}: BLIND — cannot enter root ${root:?}" >&2; exit 2; }
 
 declare -A cfg
 if [ ! -f "$config" ]; then

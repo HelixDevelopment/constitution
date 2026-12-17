@@ -160,7 +160,7 @@ trap 'rm -rf "$tmp_dir"' EXIT
 # `--exit-zero` so a non-zero finding count is data, not a failure; ruff's exit
 # status must not decide this gate's verdict (§11.4.201: the tool is not the gate).
 ruff_raw="${tmp_dir}/ruff.json"
-( cd "$root" && ruff check . --exclude 'docs/qa' --exclude 'submodules' --output-format json --exit-zero ) > "$ruff_raw" 2>"${tmp_dir}/ruff.err"
+( cd "${root:?}" && ruff check . --exclude 'docs/qa' --exclude 'submodules' --output-format json --exit-zero ) > "$ruff_raw" 2>"${tmp_dir}/ruff.err"
 ruff_rc=$?
 if [ "$ruff_rc" -ne 0 ]; then
     echo "${GATE}: BLIND — ruff did not complete (rc=${ruff_rc}); no count can be trusted from a partial pass" >&2
@@ -225,7 +225,7 @@ needle_state="absent"
 if [ -f "${root}/${needle_rel}" ]; then
     # The needle proves the ENUMERATION reached a known file; the planted probe
     # above proves the RULE ENGINE works. Both are required: either alone can lie.
-    if ( cd "$root" && printf '%s\0' "$needle_rel" | xargs -0 -r test -f ) ; then
+    if ( cd "${root:?}" && printf '%s\0' "$needle_rel" | xargs -0 -r test -f ) ; then
         needle_state="present"
     fi
 fi

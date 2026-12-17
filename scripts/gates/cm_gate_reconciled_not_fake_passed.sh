@@ -97,7 +97,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ -n "$root" ] || root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$root" ] || root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
     exit 2
@@ -109,7 +109,7 @@ root="$(cd "$root" && pwd)"
 [ -n "$baseline" ]  || baseline="$root/config/gate_reconciliation_baseline.tsv"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # impl_script <gate-name> <gates-dir> → 0 when an implementation script that
 # DECLARES this gate id exists (its `GATE=` assignment or its title line). Name

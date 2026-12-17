@@ -22,7 +22,7 @@ set -u
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_evidence_record_field_set_complete.sh"
-D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
+D="$(mktemp -d)"; trap 'rm -rf "${D:?}"' EXIT
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }
 run() { bash "$@" >"$D/out" 2>&1; }

@@ -49,7 +49,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_evidence_analyzer_self_validated.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 mkdir -p "$D/docs/evidence" "$D/scripts/analyzers"
 MANIFEST="$D/docs/evidence/analyzer_manifest.tsv"
 ANALYZER="$D/scripts/analyzers/frame_freeze_analyzer.sh"

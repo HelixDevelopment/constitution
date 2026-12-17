@@ -59,7 +59,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -u
 
 SELF_DIR=$(cd "$(dirname "$0")" && pwd)
-CONST_ROOT=$(cd "$SELF_DIR" && git rev-parse --show-toplevel 2>/dev/null)
+CONST_ROOT=$(cd "${SELF_DIR:?}" && git rev-parse --show-toplevel 2>/dev/null)
 [ -n "$CONST_ROOT" ] || { echo "FATAL: not inside a git checkout"; exit 90; }
 # shellcheck source=../lib/safe_rm.sh
 . "$CONST_ROOT/scripts/lib/safe_rm.sh" || { echo "FATAL: cannot source safe_rm.sh"; exit 90; }

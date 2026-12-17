@@ -5,7 +5,7 @@
 set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GATE="$G/cm_constitution_extensions_auto_wired.sh"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 pass=0; fail=0
 build() { local d="$1"
     mkdir -p "$d/skills/alpha" "$d/.claude/skills" "$d/.opencode/skills"

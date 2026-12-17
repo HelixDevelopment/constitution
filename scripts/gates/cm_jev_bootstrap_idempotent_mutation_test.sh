@@ -22,7 +22,7 @@ bash "$GATE" >"$GREEN_LOG" 2>&1 \
   || { say "SETUP FAILURE: gate not GREEN on genuine state"; cat "$GREEN_LOG"; exit 2; }
 say "GREEN on genuine state confirmed"
 
-SBX=$(mktemp -d); trap 'rm -rf "$SBX" "$GREEN_LOG"' EXIT
+SBX=$(mktemp -d); trap 'rm -rf "${SBX:?}" "${GREEN_LOG:?}"' EXIT
 
 # Mutation A — strip the marker block from a sandboxed hook copy.
 python3 - "$HERE/../post_update_hook.sh" "$SBX/post_update_hook.sh" <<'PYEOF'

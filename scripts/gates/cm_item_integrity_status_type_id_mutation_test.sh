@@ -9,7 +9,7 @@ set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GATE="$G/cm_item_integrity_status_type_id.sh"; ROOT="$(cd "$G/../.." && pwd)"
 SRC="$ROOT/docs/workable_items.db"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 command -v sqlite3 >/dev/null || { echo "SKIP no sqlite3"; exit 0; }
 pass=0; fail=0
 check() { local name="$1" want="$2" db="$3" out rc

@@ -100,7 +100,7 @@ root="$(cd "$root" && pwd)"
 [ -n "$config" ] || config="${root}/config/doc_sync_commit.tsv"
 [ -n "$baseline" ] || baseline="${here}/cm_commit_docs_exists_baseline.txt"
 
-cd "$root" || { echo "${GATE}: BLIND — cannot enter root $root" >&2; exit 2; }
+cd "${root:?}" || { echo "${GATE}: BLIND — cannot enter root ${root:?}" >&2; exit 2; }
 
 # ---- the declaration. Without it the gate cannot know WHICH wrapper is the
 # lightweight path, and inventing a name would be the §11.4.6 guess.

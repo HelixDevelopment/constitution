@@ -33,7 +33,7 @@ IDX="$CONST/constitution_index.yaml"
 RT="$HERE/fixtures/governance_subset/rule_table.json"
 GOOD="$HERE/fixtures/governance_subset/gs_good_bug_ui.json"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 pass=0; fail=0
 ok(){ echo "ok   $*"; pass=$((pass+1)); }
 bad(){ echo "FAIL $*"; fail=$((fail+1)); }

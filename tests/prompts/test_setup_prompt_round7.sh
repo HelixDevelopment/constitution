@@ -144,7 +144,7 @@ fi
 # ================================================================== LSREMOTE (M-e)
 if on LSREMOTE; then
   S="$(mk_sandbox)"; git_q init -q --bare "$S/remote.git"
-  ( cd "$S" && git_q init -q work && cd work && printf 'k\n' >k && git add k && git commit -q -m c && git push -q "$S/remote.git" HEAD:main ) >/dev/null 2>&1
+  ( cd "${S:?}" && git_q init -q work && cd work && printf 'k\n' >k && git add k && git commit -q -m c && git push -q "${S:?}/remote.git" HEAD:main ) >/dev/null 2>&1
   printf '#!/bin/sh\n: >"%s/MARKER"\nexec git-upload-pack "$@"\n' "$S" >"$S/evil.sh"; chmod 700 "$S/evil.sh"
   # control needle: without "--" the option is honoured, so the probe CAN fire
   git ls-remote --exit-code "--upload-pack=$S/evil.sh" "$S/remote.git" HEAD >/dev/null 2>&1
@@ -174,9 +174,9 @@ fi
 # ================================================================== DIRTY (M-g)
 if on DIRTY; then
   S="$(mk_sandbox)"; D="$(mk_setup_dir "$S")"
-  git_q -C "$S" init -q; git -C "$S" add -A; git -C "$S" commit -q -m base
+  git_q -C "${S:?}" init -q; git -C "${S:?}" add -A; git -C "${S:?}" commit -q -m base
   expect_rc "DIRTY clean git tree rotates by default" 0 bash "$SCRIPT" clean_one --dir "$D"
-  git -C "$S" add -A; git -C "$S" commit -q -m rotated
+  git -C "${S:?}" add -A; git -C "${S:?}" commit -q -m rotated
   printf 'edit\n' >>"$D/latest.md"; before="$(tree_digest "$D")"
   expect_rc "DIRTY dirty setup directory refused by default" 3 bash "$SCRIPT" dirty_one --dir "$D"
   [ "$(tree_digest "$D")" = "$before" ] && ok "DIRTY refusal wrote nothing" || no "DIRTY refusal changed the tree"

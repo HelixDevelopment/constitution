@@ -2258,7 +2258,7 @@ main() {
     hi_manifest_step || { hi_finish failure 1; exit 1; }
     if [ -f "$O_ROOT/$HI_SUB/scripts/setup.sh" ]; then
       hi_say "running $HI_SUB/scripts/setup.sh"
-      (cd "$O_ROOT" && umask "$HI_UMASK0" && hi_scrub_git_env && CONSTITUTION_JEV_HOOK="$([ "$O_DECISION" = off ] && echo off || echo on)" PROJECT_ROOT="$O_ROOT" \
+      (cd "${O_ROOT:?}" && umask "$HI_UMASK0" && hi_scrub_git_env && CONSTITUTION_JEV_HOOK="$([ "$O_DECISION" = off ] && echo off || echo on)" PROJECT_ROOT="${O_ROOT:?}" \
         CONST_DIR="$O_ROOT/$HI_SUB" bash "$HI_SUB/scripts/setup.sh") >&2; setup_rc=$?
       if [ "$setup_rc" != 0 ]; then
         if [ "$S_MANIFEST" = needs-completion ]; then hi_err "setup.sh stopped (exit $setup_rc) because helix-deps.yaml needs completion: follow the next steps above, then run setup.sh again"
@@ -2272,7 +2272,7 @@ main() {
     strict=0
     if [ -f "$O_ROOT/$S_SUBREL/scripts/jev/bootstrap.sh" ]; then
       local -a jb=(--non-interactive); [ "$O_DECISION" = enforce ] && jb+=(--enforce)
-      (cd "$O_ROOT" && umask "$HI_UMASK0" && hi_scrub_git_env && bash "$S_SUBREL/scripts/jev/bootstrap.sh" "${jb[@]}") >&2 || hi_warn "Jev bootstrap reported a problem (decision layer stays off/deferred)"
+      (cd "${O_ROOT:?}" && umask "$HI_UMASK0" && hi_scrub_git_env && bash "$S_SUBREL/scripts/jev/bootstrap.sh" "${jb[@]}") >&2 || hi_warn "Jev bootstrap reported a problem (decision layer stays off/deferred)"
     else
       hi_warn "this constitution version has no scripts/jev/bootstrap.sh"
     fi

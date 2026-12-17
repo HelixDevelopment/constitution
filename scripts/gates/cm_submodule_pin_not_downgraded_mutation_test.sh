@@ -506,9 +506,9 @@ inventory() { # gate path -> vector part
 # Rule under test: one row = one transition (path, old, new) in one single-parent commit whose parent is the row's base;
 # the first such commit on a ref spends it. Each member is a way a row could be reused by a commit it was not reviewed for.
 lc_sup() { # sets SR uA uB: superproject with a REAL submodule `sub` at uB (upstream A <- B), file notes, hook $1
-  local up; up="$(mktemp -d "$tmp/up.XXXXXX")"; git -C "$up" init -q; for i in A B; do git -C "$up" commit -q --allow-empty -m "$i"; done
-  uA=$(git -C "$up" rev-parse HEAD~1); uB=$(git -C "$up" rev-parse HEAD); SR="$(mktemp -d "$tmp/sup.XXXXXX")"; git -C "$SR" init -q
-  git -C "$SR" submodule add -q "file://$up" sub >/dev/null 2>&1; echo 0 >"$SR/notes"; git -C "$SR" add -A; git -C "$SR" commit -q --no-verify -m base
+  local up; up="$(mktemp -d "$tmp/up.XXXXXX")"; git -C "${up:?}" init -q; for i in A B; do git -C "${up:?}" commit -q --allow-empty -m "$i"; done
+  uA=$(git -C "${up:?}" rev-parse HEAD~1); uB=$(git -C "${up:?}" rev-parse HEAD); SR="$(mktemp -d "$tmp/sup.XXXXXX")"; git -C "${SR:?}" init -q
+  git -C "${SR:?}" submodule add -q "file://$up" sub >/dev/null 2>&1; echo 0 >"${SR:?}/notes"; git -C "${SR:?}" add -A; git -C "${SR:?}" commit -q --no-verify -m base
   ln -s "$1" "$SR/.git/hooks/pre-commit"; }
 lrow() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' sub "$uB" "$uA" ops "$d10" CON-046 "$1"; } # <base>
 lgc() { local r="$1"; shift; git -C "$r" commit -q "$@" >"$tmp/hout" 2>&1; echo $?; }
@@ -518,24 +518,24 @@ lrb() { # in ${1:-$SR}: checkout to A (stale against pin B), row bound to HEAD, 
   local r="${1:-$SR}"; git -C "$r/sub" checkout -q "$uA"; lrow "$(git -C "$r" rev-parse HEAD)" >"$r/.submodule_pin_waivers"
   git -C "$r" add .submodule_pin_waivers; lgc "$r" -a -m rollback; }
 lc_veh() { # vehicle X at main's tip: reviewed rollback Rc, index-only forward; back on main (checkout stays at A)
-  lc_sup "$LH"; git -C "$SR" checkout -q -b X; lrb >/dev/null; Rc=$(git -C "$SR" rev-parse HEAD)
-  git -C "$SR" update-index --cacheinfo 160000,"$uB",sub; lgc "$SR" -m fwd >/dev/null; git -C "$SR" checkout -q main; }
+  lc_sup "$LH"; git -C "${SR:?}" checkout -q -b X; lrb >/dev/null; Rc=$(git -C "${SR:?}" rev-parse HEAD)
+  git -C "${SR:?}" update-index --cacheinfo 160000,"$uB",sub; lgc "${SR:?}" -m fwd >/dev/null; git -C "${SR:?}" checkout -q main; }
 lc_x() { # <moved|same> <conflict|-> : vehicle X at main's tip: reviewed rollback, [notes edit], index-only forward to B;
   # back on main (the checkout stays at A, as after any branch switch), main then moved or not
-  lc_sup "$LH"; git -C "$SR" checkout -q -b X; LX1=$(lrb); if [ "$2" = conflict ]; then echo x >"$SR/notes"; lgc "$SR" -m xn -- notes >/dev/null; fi
-  git -C "$SR" update-index --cacheinfo 160000,"$uB",sub; lgc "$SR" -m fwd >/dev/null; git -C "$SR" checkout -q main
+  lc_sup "$LH"; git -C "${SR:?}" checkout -q -b X; LX1=$(lrb); if [ "$2" = conflict ]; then echo x >"${SR:?}/notes"; lgc "${SR:?}" -m xn -- notes >/dev/null; fi
+  git -C "${SR:?}" update-index --cacheinfo 160000,"$uB",sub; lgc "${SR:?}" -m fwd >/dev/null; git -C "${SR:?}" checkout -q main
   if [ "$1" = moved ]; then echo m >"$SR/notes"; lgc "$SR" -m mn -- notes >/dev/null; fi; }
 k_sup2() { # lc_sup "$LH" plus a second REAL submodule sub2 at u2B (upstream B2 <- C2)
-  lc_sup "$LH"; local up; up="$(mktemp -d "$tmp/up2.XXXXXX")"; git -C "$up" init -q; for i in B2 C2; do git -C "$up" commit -q --allow-empty -m "$i"; done
-  u2B=$(git -C "$up" rev-parse HEAD~1); u2C=$(git -C "$up" rev-parse HEAD)
-  git -C "$SR" submodule add -q "file://$up" sub2 >/dev/null 2>&1; git -C "$SR/sub2" checkout -q "$u2B"; git -C "$SR" add -A; git -C "$SR" commit -q --no-verify -m base2; }
+  lc_sup "$LH"; local up; up="$(mktemp -d "$tmp/up2.XXXXXX")"; git -C "${up:?}" init -q; for i in B2 C2; do git -C "${up:?}" commit -q --allow-empty -m "$i"; done
+  u2B=$(git -C "${up:?}" rev-parse HEAD~1); u2C=$(git -C "${up:?}" rev-parse HEAD)
+  git -C "${SR:?}" submodule add -q "file://$up" sub2 >/dev/null 2>&1; git -C "${SR:?}/sub2" checkout -q "$u2B"; git -C "${SR:?}" add -A; git -C "${SR:?}" commit -q --no-verify -m base2; }
 krow() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' sub "$uB" "${3:-$uA}" "${2:-ops}" "$d10" CON-046 "$1"; } # <base> [authoriser] [new]
 krb() { # reviewed rollback in ${1:-$SR} through the hook, authoriser ${2:-ops}
   local r="${1:-$SR}"; git -C "$r/sub" checkout -q "$uA"; krow "$(git -C "$r" rev-parse HEAD)" "${2:-ops}" >"$r/.submodule_pin_waivers"
   git -C "$r" add .submodule_pin_waivers; lgc "$r" -a -m rollback; }
 ksib() { # sibling commit on branch Y at HEAD of $SR carrying waiver text $1 (no hook); back to main
-  git -C "$SR" checkout -q -b Y; printf '%b' "$1" >"$SR/.submodule_pin_waivers"
-  git -C "$SR" add .submodule_pin_waivers; git -C "$SR" commit -q --no-verify -m y; git -C "$SR" checkout -q main; rm -f "$SR/.submodule_pin_waivers"; }
+  git -C "${SR:?}" checkout -q -b Y; printf '%b' "$1" >"${SR:?}/.submodule_pin_waivers"
+  git -C "${SR:?}" add .submodule_pin_waivers; git -C "${SR:?}" commit -q --no-verify -m y; git -C "${SR:?}" checkout -q main; rm -f "${SR:?}/.submodule_pin_waivers"; }
 lifecycle() { # gate path -> vector part
   local g="$1" o="" r a b c x lay; lay="$(mktemp -d "$tmp/lay.XXXXXX")"; mkdir -p "$lay/scripts/gates" "$lay/scripts/hooks"
   cp "$g" "$lay/scripts/gates/cm_submodule_pin_not_downgraded.sh"; cp "$hook" "$lay/scripts/hooks/pre-commit-submodule-pin-not-downgraded"
@@ -598,10 +598,10 @@ lifecycle() { # gate path -> vector part
   # K10: blob:none partial superproject, the spender's waiver blob only on the promisor -> refused as unreadable, nothing fetched
   lc_veh; r=$SR; git -C "$r/sub" checkout -q "$uB"; git -C "$r" config uploadpack.allowfilter true; git -C "$r" config uploadpack.allowanysha1inwant true
   b=$(git -C "$r" rev-parse "$Rc:.submodule_pin_waivers"); c="$tmp/bn.$RANDOM"; git clone -q --no-local --filter=blob:none "file://$r" "$c" 2>/dev/null
-  git -C "$c" submodule update -q --init 2>/dev/null; ln -s "$LH" "$c/.git/hooks/pre-commit"
-  lrow "$(git -C "$c" rev-parse HEAD)" | sed 's/\tops\t/\tops2\t/' >"$c/.submodule_pin_waivers"; git -C "$c" add .submodule_pin_waivers; git -C "$c/sub" checkout -q "$uA"
-  x=$(GIT_NO_LAZY_FETCH=1 git -C "$c" cat-file -e "$b" 2>/dev/null && echo present || echo absent)
-  a=$(lgc "$c" -a -m snap); y=$(GIT_NO_LAZY_FETCH=1 git -C "$c" cat-file -e "$b" 2>/dev/null && echo present || echo absent)
+  git -C "${c:?}" submodule update -q --init 2>/dev/null; ln -s "$LH" "${c:?}/.git/hooks/pre-commit"
+  lrow "$(git -C "${c:?}" rev-parse HEAD)" | sed 's/\tops\t/\tops2\t/' >"${c:?}/.submodule_pin_waivers"; git -C "${c:?}" add .submodule_pin_waivers; git -C "${c:?}/sub" checkout -q "$uA"
+  x=$(GIT_NO_LAZY_FETCH=1 git -C "${c:?}" cat-file -e "$b" 2>/dev/null && echo present || echo absent)
+  a=$(lgc "${c:?}" -a -m snap); y=$(GIT_NO_LAZY_FETCH=1 git -C "${c:?}" cat-file -e "$b" 2>/dev/null && echo present || echo absent)
   o+="K10LAZY=$a/$x/$y/$(grep -c unreadable "$tmp/hout") "
   # ── round-5 M-1: the spender's TREE is missing (incomplete object store) -> unreadable, refused (never "absent") ──
   lc_sup "$LH"; r=$SR; git -C "$r" checkout -q -b X; lrb >/dev/null; x=$(git -C "$r" rev-parse HEAD); git -C "$r" checkout -q main; git -C "$r/sub" checkout -q "$uB"
@@ -610,9 +610,9 @@ lifecycle() { # gate path -> vector part
   a=$(lgc "$r" -a -m snap); o+="TREEMISS=$a/$(lpin "$r")/$(GIT_NO_LAZY_FETCH=1 git -C "$r" cat-file -e "$b" 2>/dev/null && echo present || echo missing)/$(grep -c unreadable "$tmp/hout") "
   # M-1: a shallow superproject hides the spender's parent (R is a shallow boundary) -> waivers refused
   lc_veh; r=$SR; git -C "$r/sub" checkout -q "$uB"; c="$tmp/sh.$RANDOM"; git clone -q --no-local --depth 1 --branch main "file://$r" "$c" 2>/dev/null
-  git -C "$c" fetch -q --depth 2 origin X:refs/remotes/origin/X 2>/dev/null; git -C "$c" submodule update -q --init 2>/dev/null; ln -s "$LH" "$c/.git/hooks/pre-commit"
-  git -C "$c" checkout -q origin/X -- .submodule_pin_waivers; git -C "$c/sub" checkout -q "$uA"; a=$(lgc "$c" -a -m snap)
-  o+="SHALLOWSUP=$a/$(lpin "$c")/$(git -C "$c" rev-parse --is-shallow-repository)/$(grep -c 'superproject is shallow' "$tmp/hout") "
+  git -C "${c:?}" fetch -q --depth 2 origin X:refs/remotes/origin/X 2>/dev/null; git -C "${c:?}" submodule update -q --init 2>/dev/null; ln -s "$LH" "${c:?}/.git/hooks/pre-commit"
+  git -C "${c:?}" checkout -q origin/X -- .submodule_pin_waivers; git -C "${c:?}/sub" checkout -q "$uA"; a=$(lgc "${c:?}" -a -m snap)
+  o+="SHALLOWSUP=$a/$(lpin "${c:?}")/$(git -C "${c:?}" rev-parse --is-shallow-repository)/$(grep -c 'superproject is shallow' "$tmp/hout") "
   # M-2: a stash of the staged reviewed rollback is no spender: stash push, stash apply --index, commit -a -> waived
   lc_sup "$LH"; r=$SR; git -C "$r/sub" checkout -q "$uA"; lrow "$(git -C "$r" rev-parse HEAD)" >"$r/.submodule_pin_waivers"; git -C "$r" add -A
   git -C "$r" stash push -q >/dev/null 2>&1; git -C "$r" stash apply -q --index >/dev/null 2>&1; git -C "$r/sub" checkout -q "$uA"
@@ -648,15 +648,15 @@ lifecycle() { # gate path -> vector part
     if [ "$order" = second ]; then a=$(git -C "$r" commit-tree "$b" -p "$c" -p "$P" -m m); else a=$(git -C "$r" commit-tree "$b" -p "$P" -p "$c" -m m); fi
     git -C "$r" update-ref refs/heads/M "$a"; a=$(krb); x+="$a/$(lpin "$r"),"
   done; o+="KNM3=$x "
-  lc_sup "$LH"; ksib "$(krow "$(git -C "$SR" rev-parse HEAD)" ops 4444444444444444444444444444444444444444)\n"; a=$(krb)/$(lpin "$SR")
-  lc_sup "$LH"; ksib "$(krow "$(git -C "$SR" rev-parse HEAD)")\n"; b=$(krb)/$(lpin "$SR"); o+="KNM4=$a,$b "
+  lc_sup "$LH"; ksib "$(krow "$(git -C "${SR:?}" rev-parse HEAD)" ops 4444444444444444444444444444444444444444)\n"; a=$(krb)/$(lpin "${SR:?}")
+  lc_sup "$LH"; ksib "$(krow "$(git -C "${SR:?}" rev-parse HEAD)")\n"; b=$(krb)/$(lpin "${SR:?}"); o+="KNM4=$a,$b "
   x=""; for c in 'Ops Team' ops; do
     lc_sup "$LH"; r=$SR; git -C "$r" checkout -q -b X; krb "$r" "$c" >/dev/null; git -C "$r" update-index --cacheinfo 160000,"$uB",sub; lgc "$r" -m fwd >/dev/null
     git -C "$r" checkout -q main; git -C "$r" merge -q --squash X >/dev/null 2>&1; a=$(lgc "$r" -a -m sq); x+="$a/$(lpin "$r"),"
   done; o+="KNM5=$x "
   lc_sup "$LH"; r=$SR; P=$(git -C "$r" rev-parse HEAD); git -C "$r" checkout -q -b X; krb >/dev/null; echo z >"$r/notes"; a=$(lg "$r" --base "$P")
   echo n >"$r/notes"; git -C "$r" add notes; echo 0 >"$r/notes"; b=$(lg "$r" --base "$P"); o+="KNM6=$a,$b "
-  lc_sup "$LH"; ksib "$(krow "$(git -C "$SR" rev-parse HEAD)" | tr -d '\n')\textra\n"; o+="KNM9=$(krb)/$(lpin "$SR") "
+  lc_sup "$LH"; ksib "$(krow "$(git -C "${SR:?}" rev-parse HEAD)" | tr -d '\n')\textra\n"; o+="KNM9=$(krb)/$(lpin "${SR:?}") "
   # KIDPARENT: a commit carrying the row whose parent is NOT the base (Y2 on top of Y1 on P) spends nothing -> waived
   lc_sup "$LH"; r=$SR; P=$(git -C "$r" rev-parse HEAD); git -C "$r" checkout -q -b Y; echo y >"$r/notes"; git -C "$r" commit -q --no-verify -m y1 -- notes
   krow "$P" >"$r/.submodule_pin_waivers"; git -C "$r" add .submodule_pin_waivers; git -C "$r" commit -q --no-verify -m y2; git -C "$r" checkout -q main; rm -f "$r/.submodule_pin_waivers"
@@ -685,10 +685,10 @@ lifecycle() { # gate path -> vector part
 # pin=lpin, gate=lg, rb=v6rb); each fixture's comment is the reviewer's. (2) One fixture per remaining guard SITE that a
 # mutant can reach: every per-row `continue` site and every per-row python3 verdict gets an "invalid row first, valid row
 # second" fixture (the row loop must try the next row), and every member of a multi-member condition its own fixture.
-v6sup() { local up; up="$(mktemp -d "$tmp/up.XXXXXX")"; git -C "$up" init -q; for i in A B; do git -C "$up" commit -q --allow-empty -m "$i"; done
-  git -C "$up" checkout -q -b side HEAD~1; git -C "$up" commit -q --allow-empty -m S; git -C "$up" checkout -q main
-  uA=$(git -C "$up" rev-parse main~1); uB=$(git -C "$up" rev-parse main); uS=$(git -C "$up" rev-parse side); SR="$(mktemp -d "$tmp/sup.XXXXXX")"; git -C "$SR" init -q
-  git -C "$SR" submodule add -q "file://$up" sub >/dev/null 2>&1; git -C "$SR/sub" fetch -q origin side 2>/dev/null; echo 0 >"$SR/notes"; git -C "$SR" add -A; git -C "$SR" commit -q --no-verify -m base
+v6sup() { local up; up="$(mktemp -d "$tmp/up.XXXXXX")"; git -C "${up:?}" init -q; for i in A B; do git -C "${up:?}" commit -q --allow-empty -m "$i"; done
+  git -C "${up:?}" checkout -q -b side HEAD~1; git -C "${up:?}" commit -q --allow-empty -m S; git -C "${up:?}" checkout -q main
+  uA=$(git -C "${up:?}" rev-parse main~1); uB=$(git -C "${up:?}" rev-parse main); uS=$(git -C "${up:?}" rev-parse side); SR="$(mktemp -d "$tmp/sup.XXXXXX")"; git -C "${SR:?}" init -q
+  git -C "${SR:?}" submodule add -q "file://$up" sub >/dev/null 2>&1; git -C "${SR:?}/sub" fetch -q origin side 2>/dev/null; echo 0 >"${SR:?}/notes"; git -C "${SR:?}" add -A; git -C "${SR:?}" commit -q --no-verify -m base
   ln -s "$LH" "$SR/.git/hooks/pre-commit"; }
 v6row() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${4:-sub}" "$uB" "$uA" "${2:-ops}" "${3:-$d10}" CON-046 "$1"; } # <base> [auth] [expiry] [path]
 v6rb() { local r="${1:-$SR}"; git -C "$r/sub" checkout -q "$uA"; v6row "$(git -C "$r" rev-parse HEAD)" "${2:-ops}" >"$r/.submodule_pin_waivers"
@@ -722,8 +722,8 @@ members() { # gate path -> vector part (needs LH/LG from lifecycle)
   o+="KV17ORDER=$(v6rb)/$(lpin "$r")/$([ "$o17" = "$y" ] && echo yfirst || echo rfirst) "
   # KV18: a gitlink at path 'a#b' with a valid row -> waived (only a FIRST field starting with # is a comment)
   up="$(mktemp -d "$tmp/u18.XXXXXX")"; git -C "$up" init -q; git -C "$up" commit -q --allow-empty -m A; a1=$(git -C "$up" rev-parse HEAD); git -C "$up" commit -q --allow-empty -m B; b1=$(git -C "$up" rev-parse HEAD)
-  s="$(mktemp -d "$tmp/s18.XXXXXX")"; git -C "$s" init -q; git clone -q "$up" "$s/a#b"; git -C "$s" update-index --add --cacheinfo 160000,"$b1",'a#b'; git -C "$s" commit -q --no-verify -m base
-  git -C "$s" update-index --cacheinfo 160000,"$a1",'a#b'; printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' 'a#b' "$b1" "$a1" ops "$d10" CON-046 "$(git -C "$s" rev-parse HEAD)" >"$s/.submodule_pin_waivers"; git -C "$s" add .submodule_pin_waivers
+  s="$(mktemp -d "$tmp/s18.XXXXXX")"; git -C "${s:?}" init -q; git clone -q "$up" "${s:?}/a#b"; git -C "${s:?}" update-index --add --cacheinfo 160000,"$b1",'a#b'; git -C "${s:?}" commit -q --no-verify -m base
+  git -C "${s:?}" update-index --cacheinfo 160000,"$a1",'a#b'; printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' 'a#b' "$b1" "$a1" ops "$d10" CON-046 "$(git -C "${s:?}" rev-parse HEAD)" >"${s:?}/.submodule_pin_waivers"; git -C "${s:?}" add .submodule_pin_waivers
   o+="KV18HASHMID=$(lg "$s") "
   # KV19: a stale row for the same transition bound to an OLD base, then a valid row -> waived (every row is tried)
   v6sup; r=$SR; old=$(git -C "$r" rev-parse HEAD); echo 1 >"$r/notes"; git -C "$r" commit -q --no-verify -m n -- notes; git -C "$r/sub" checkout -q "$uA"
@@ -757,7 +757,7 @@ members() { # gate path -> vector part (needs LH/LG from lifecycle)
   o+="KV35=$(lg "$r")/$(grep -c 'no waiver row for' "$tmp/gout") "
   # ── author, structural round: one fixture per per-row site of the row loop (invalid row FIRST, valid row second ->
   # WAIVED, pin A): CR, expired, beyond the horizon, bad item, self-authoriser (python rc 10), invalid UTF-8 (rc 4)
-  hb() { git -C "$SR" rev-parse HEAD; }
+  hb() { git -C "${SR:?}" rev-parse HEAD; }
   v6sup; x="$(v6row "$(hb)" | tr -d '\n')\r\n"; o+="SITECR=$(v6first "$x")/$(lpin "$SR") "
   v6sup; o+="SITEEXP=$(v6first "$(v6row "$(hb)" ops 2000-01-01)\n")/$(lpin "$SR") "
   v6sup; o+="SITEHOR=$(v6first "$(v6row "$(hb)" ops "$d200")\n")/$(lpin "$SR") "
@@ -805,8 +805,8 @@ members8() { # gate path -> vector part (round 8): the four round-7 reviewer pro
   mk;r=$R; git -C "$r/sub" checkout -q "$B"; git -C "$r/sub" commit -q --allow-empty -m F; f=$(git -C "$r/sub" rev-parse HEAD); stage "$r" "$f"
   o+="ARGSFWD=$(run "$r" "$g" -- --base ''),$(run "$r" "$g" -- --waivers '') "
   # SYMSUBFWD: a FORWARD bump through a symlinked checkout -> BLIND, named (an unchecked symlink would pass it: 0)
-  mk;r=$R; d="$tmp/elsewhere.$RANDOM"; git clone -q "$r/sub" "$d" 2>/dev/null; git -C "$d" checkout -q "$B"; git -C "$d" commit -q --allow-empty -m F
-  f=$(git -C "$d" rev-parse HEAD); rm -rf "${r:?}/sub"; ln -s "$d" "$r/sub"; stage "$r" "$f"; o+="SYMSUBFWD=$(run "$r" "$g")/$(cnt 'checkout path is a symlink') "
+  mk;r=$R; d="$tmp/elsewhere.$RANDOM"; git clone -q "$r/sub" "${d:?}" 2>/dev/null; git -C "${d:?}" checkout -q "$B"; git -C "${d:?}" commit -q --allow-empty -m F
+  f=$(git -C "${d:?}" rev-parse HEAD); rm -rf "${r:?}/sub"; ln -s "${d:?}" "$r/sub"; stage "$r" "$f"; o+="SYMSUBFWD=$(run "$r" "$g")/$(cnt 'checkout path is a symlink') "
   # killers for the generated members the round-8 screening showed alive (gen-rxq-*, gen-andor-*):
   # MAXD: max_waiver_days=9 with a +5-day row is honoured ({1,2} would refuse a 1-digit value); =010 and ='10 ' are
   # refused (a regex without ^ or $ lets `[ -le ]` read them as 10, so the row would be honoured)
@@ -939,14 +939,14 @@ members10() { # gate path -> vector part (round 10, review N1/N2, §11.4.276(E) 
   # transition by a near miss in old, new or base does NOT spend it, SPENTNEAR fields 1-3 all 0; the exact sibling row
   # spends it, 1, with the 'already spent' needle). The path compares are string compares too (SPENTNUM, NUMPATH).
   mk;r=$R; stage "$r" "$A"; x=$(git -C "$r" rev-parse HEAD); f=""
-  for v in $(near "$B"); do waive "$r" "$(wf sub "$v" "$A" ops "$d10" CON-046)\n"; f+="$(run "$r" "$g")"; done; f+="/"
-  for v in $(near "$A"); do waive "$r" "$(wf sub "$B" "$v" ops "$d10" CON-046)\n"; f+="$(run "$r" "$g")"; done; f+="/"
-  for v in $(near "$x"); do waive "$r" "$(wf sub "$B" "$A" ops "$d10" CON-046 "$v")\n"; f+="$(run "$r" "$g")"; done
+  for v in $(near "${B:?}"); do waive "$r" "$(wf sub "$v" "$A" ops "$d10" CON-046)\n"; f+="$(run "$r" "$g")"; done; f+="/"
+  for v in $(near "${A:?}"); do waive "$r" "$(wf sub "$B" "$v" ops "$d10" CON-046)\n"; f+="$(run "$r" "$g")"; done; f+="/"
+  for v in $(near "${x:?}"); do waive "$r" "$(wf sub "$B" "$A" ops "$d10" CON-046 "$v")\n"; f+="$(run "$r" "$g")"; done
   waive "$r" "$(wf sub "$B" "$A" ops "$d10" CON-046 "$x")\n"; o+="SHANEAR=$f/$(run "$r" "$g") "
   f=""
-  for v in $(near "$B"); do ysib "$r" "$x" "$(wf sub "$v" "$A" ops "$d10" CON-046 "$x")\n"; f+="$(run "$r" "$g")"; done; f+="/"
-  for v in $(near "$A"); do ysib "$r" "$x" "$(wf sub "$B" "$v" ops "$d10" CON-046 "$x")\n"; f+="$(run "$r" "$g")"; done; f+="/"
-  for v in $(near "$x"); do ysib "$r" "$x" "$(wf sub "$B" "$A" ops "$d10" CON-046 "$v")\n"; f+="$(run "$r" "$g")"; done
+  for v in $(near "${B:?}"); do ysib "$r" "$x" "$(wf sub "$v" "$A" ops "$d10" CON-046 "$x")\n"; f+="$(run "$r" "$g")"; done; f+="/"
+  for v in $(near "${A:?}"); do ysib "$r" "$x" "$(wf sub "$B" "$v" ops "$d10" CON-046 "$x")\n"; f+="$(run "$r" "$g")"; done; f+="/"
+  for v in $(near "${x:?}"); do ysib "$r" "${x:?}" "$(wf sub "$B" "$A" ops "$d10" CON-046 "$v")\n"; f+="$(run "$r" "$g")"; done
   ysib "$r" "$x" "$(wf sub "$B" "$A" ops "$d10" CON-046 "$x")\n"; o+="SPENTNEAR=$f/$(run "$r" "$g")/$(cnt 'already spent') "
   git -C "$r" update-ref -d refs/heads/y
   echo "$o"
@@ -2148,7 +2148,7 @@ s/WHY="authoriser check failed (python3 rc \$irc)" ;;/WHY="authoriser check fail
 MEOF
   # the TEST member and the REACTION member of each `test || reaction` line get their own mutant (inventory L3)
   mutf not-a-worktree-always <<'MEOF'
-s/^top="\$(git -C "\$root" rev-parse --show-toplevel/top="$(git -C "$root" rev-parse --show-nope/
+s/^top="\$(git -C "\${root:?}" rev-parse --show-toplevel/top="$(git -C "${root:?}" rev-parse --show-nope/
 MEOF
   mutf root-cd-top-fails <<'MEOF'
 s|^root="\$(cd "\$top" \&\& pwd -P)"|root="$(cd "/nonexistent$top" \&\& pwd -P)"|

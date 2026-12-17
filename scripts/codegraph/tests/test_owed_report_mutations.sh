@@ -15,7 +15,7 @@
 # ============================================================================
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); GOLD="$HERE/../owed_report.py"
-W=$(mktemp -d "${TMPDIR:-/tmp}/owed_mut.XXXXXX"); trap 'rm -rf "$W"' EXIT
+W=$(mktemp -d "${TMPDIR:-/tmp}/owed_mut.XXXXXX"); trap 'rm -rf "${W:?}"' EXIT
 fail=0
 run_suite() { TOOL="$1" python3 "$HERE/test_owed_report.py" >"$W/out.txt" 2>&1; }
 if run_suite "$GOLD"; then echo "GOLDEN PASS"; else echo "GOLDEN FAIL (see suite)"; fail=1; fi

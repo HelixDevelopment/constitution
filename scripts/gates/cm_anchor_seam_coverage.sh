@@ -145,7 +145,7 @@ gates_tracked() {  # gates_tracked <file-name> — gate OR its §1.1 sibling
 
 # ── instruments ─────────────────────────────────────────────────────────────
 tracked() {  # tracked <repo-relative-path> → 0 when the path is in the index
-    git -C "$ROOT" ls-files --error-unmatch -- "$1" >/dev/null 2>&1
+    git -C "${ROOT:?}" ls-files --error-unmatch -- "$1" >/dev/null 2>&1
 }
 
 impl_site() {  # impl_site <CM-TOKEN> → prints the tracked non-mutation gate site

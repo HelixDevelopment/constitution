@@ -100,7 +100,7 @@ root="$(cd "$root" && pwd)"
 [ -n "$baseline" ] || baseline="${here}/cm_readme_doc_entrypoint_complete_baseline.txt"
 [ -n "$exempt_file" ] || exempt_file="${root}/config/doc_entrypoint_exempt.tsv"
 
-cd "$root" || { echo "${GATE}: BLIND — cannot enter root $root" >&2; exit 2; }
+cd "${root:?}" || { echo "${GATE}: BLIND — cannot enter root ${root:?}" >&2; exit 2; }
 
 # ---- entry point present? (§11.4.96 latent binding: no README => the SUBJECT is
 # absent, not an instrument error. The README's own presence is owned by

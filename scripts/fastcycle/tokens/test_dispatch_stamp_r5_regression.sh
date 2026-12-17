@@ -169,8 +169,8 @@ TOOL="$HERE/dispatch_stamp.sh"
 # defect has returned") and exited 1 at the precondition on a standalone
 # constitution clone.
 RELEASE_PREFIX="$(cd "$HERE/../.." && pwd)/release_prefix.sh"
-CONST_TOPLEVEL="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || true)"
-SUPERPROJECT="$(git -C "$HERE" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
+CONST_TOPLEVEL="$(git -C "${HERE:?}" rev-parse --show-toplevel 2>/dev/null || true)"
+SUPERPROJECT="$(git -C "${HERE:?}" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
 
 echo "T048/US1 S8 regression guard: release_prefix.sh / dispatch_stamp.sh CWD-independence"
 echo "tool:            $TOOL"
@@ -278,7 +278,7 @@ echo
 echo "-- B. release_prefix.sh resolves the IDENTICAL prefix directly, from all 4 directories --"
 RP_ROOT="$(cd "$DIR_ROOT" && bash "$RELEASE_PREFIX")"
 RP_SUBMODULE="$(cd "$DIR_SUBMODULE" && bash "$RELEASE_PREFIX")"
-RP_NESTED="$(cd "$DIR_NESTED" && bash "$RELEASE_PREFIX")"
+RP_NESTED="$(cd "${DIR_NESTED:?}" && bash "$RELEASE_PREFIX")"
 RP_NOGIT="$(cd "$DIR_NOGIT" && bash "$RELEASE_PREFIX")"
 printf '  repo root:               %s\n' "$RP_ROOT"
 printf '  constitution/:           %s\n' "$RP_SUBMODULE"
@@ -339,7 +339,7 @@ else
   # embedded-layout directories).
   FIXTURE_SUPERPROJECT="$(cd "$STANDALONE_DIR" && git rev-parse --show-superproject-working-tree 2>/dev/null || true)"
   FIXTURE_TOPLEVEL="$(cd "$STANDALONE_DIR" && git rev-parse --show-toplevel 2>/dev/null || true)"
-  FIXTURE_TOPLEVEL_REAL="$(cd "$FIXTURE_TOPLEVEL" 2>/dev/null && pwd || true)"
+  FIXTURE_TOPLEVEL_REAL="$(cd "${FIXTURE_TOPLEVEL:?}" 2>/dev/null && pwd || true)"
   STANDALONE_DIR_REAL="$(cd "$STANDALONE_DIR" && pwd)"
   if [ -z "$FIXTURE_SUPERPROJECT" ] && [ -n "$FIXTURE_TOPLEVEL_REAL" ] && [ "$FIXTURE_TOPLEVEL_REAL" = "$STANDALONE_DIR_REAL" ]; then
     ok "fixture is genuinely standalone: no superproject ('$FIXTURE_SUPERPROJECT'), own git toplevel == its own directory ('$FIXTURE_TOPLEVEL_REAL')"
@@ -405,7 +405,7 @@ else
   # (the parent was never `git init`'d) -- never assumed.
   D_TOPLEVEL="$(cd "$D_CONSTITUTION" && git rev-parse --show-toplevel 2>/dev/null || true)"
   D_SUPERPROJECT="$(cd "$D_CONSTITUTION" && git rev-parse --show-superproject-working-tree 2>/dev/null || true)"
-  D_TOPLEVEL_REAL="$(cd "$D_TOPLEVEL" 2>/dev/null && pwd || true)"
+  D_TOPLEVEL_REAL="$(cd "${D_TOPLEVEL:?}" 2>/dev/null && pwd || true)"
   D_CONSTITUTION_REAL="$(cd "$D_CONSTITUTION" && pwd)"
   D_PARENT_REAL="$(cd "$D_PARENT" && pwd)"
   if [ -z "$D_SUPERPROJECT" ] && [ -n "$D_TOPLEVEL_REAL" ] && [ "$D_TOPLEVEL_REAL" = "$D_CONSTITUTION_REAL" ] && [ "$D_TOPLEVEL_REAL" != "$D_PARENT_REAL" ]; then
@@ -736,7 +736,7 @@ cat > "$D3_PARENT/.gitmodules" <<'GITMODULES_D3_EOF'
 GITMODULES_D3_EOF
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d3_fixture() { rm -rf "$D3_ROOT"; }
+cleanup_d3_fixture() { rm -rf "${D3_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture' EXIT
 
 if [ ! -d "$D3_CONSTITUTION/.git" ] || [ ! -f "$D3_PARENT/.gitmodules" ]; then
@@ -800,7 +800,7 @@ cat > "$D6_PARENT/.gitmodules" <<'GITMODULES_D6_EOF'
 GITMODULES_D6_EOF
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d6_fixture() { rm -rf "$D6_ROOT"; }
+cleanup_d6_fixture() { rm -rf "${D6_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture' EXIT
 
 if [ ! -d "$D6_CONSTITUTION/.git" ] || [ ! -f "$D6_PARENT/.gitmodules" ]; then
@@ -861,7 +861,7 @@ cat > "$D7_PARENT/.gitmodules" <<'GITMODULES_D7_EOF'
 GITMODULES_D7_EOF
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d7_fixture() { rm -rf "$D7_ROOT"; }
+cleanup_d7_fixture() { rm -rf "${D7_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture' EXIT
 
 if [ ! -d "$D7_CONSTITUTION/.git" ] || [ ! -f "$D7_PARENT/.gitmodules" ]; then
@@ -915,7 +915,7 @@ cp "$RELEASE_PREFIX" "$D8_CONSTITUTION/scripts/release_prefix.sh"
 printf '# This project does not set HELIX_RELEASE_PREFIX, see docs\nOTHER_VAR=value\n' > "$D8_PARENT/.env"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d8_fixture() { rm -rf "$D8_ROOT"; }
+cleanup_d8_fixture() { rm -rf "${D8_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture' EXIT
 
 if [ ! -d "$D8_CONSTITUTION/.git" ] || [ ! -f "$D8_PARENT/.env" ]; then
@@ -973,7 +973,7 @@ cp "$RELEASE_PREFIX" "$D9_CONSTITUTION/scripts/release_prefix.sh"
 printf '# old config: HELIX_RELEASE_PREFIX=disabled_value\nOTHER_VAR=value\n' > "$D9_PARENT/.env"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d9_fixture() { rm -rf "$D9_ROOT"; }
+cleanup_d9_fixture() { rm -rf "${D9_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture; cleanup_d9_fixture' EXIT
 
 if [ ! -d "$D9_CONSTITUTION/.git" ] || [ ! -f "$D9_PARENT/.env" ]; then
@@ -1060,7 +1060,7 @@ echo "-- SWEEP (I-1 full remediation): table-driven near-miss basename matrix --
 SWEEP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/hrp_i1_sweep_fixture.XXXXXX")"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_sweep_fixture() { rm -rf "$SWEEP_ROOT"; }
+cleanup_sweep_fixture() { rm -rf "${SWEEP_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture; cleanup_d9_fixture; cleanup_sweep_fixture' EXIT
 
 SWEEP_NAME=(
@@ -1209,7 +1209,7 @@ GITMODULES_D4_EOF
 printf 'HELIX_RELEASE_PREFIX=should_not_widen_wrong_sibling\n' > "$D4_PARENT/.env"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d4_fixture() { rm -rf "$D4_ROOT"; }
+cleanup_d4_fixture() { rm -rf "${D4_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture; cleanup_d9_fixture; cleanup_sweep_fixture; cleanup_d4_fixture' EXIT
 
 if [ ! -d "$D4_OTHER_DIR/.git" ] || [ ! -f "$D4_PARENT/.gitmodules" ] || [ ! -f "$D4_PARENT/.env" ]; then
@@ -1253,7 +1253,7 @@ printf 'HELIX_RELEASE_PREFIX=should_not_widen_unreadable\n' > "$D5_PARENT/.env"
 chmod 000 "$D5_PARENT/.env"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_d5_fixture() { chmod 644 "$D5_PARENT/.env" 2>/dev/null || true; rm -rf "$D5_ROOT"; }
+cleanup_d5_fixture() { chmod 644 "$D5_PARENT/.env" 2>/dev/null || true; rm -rf "${D5_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture; cleanup_d9_fixture; cleanup_sweep_fixture; cleanup_d4_fixture; cleanup_d5_fixture' EXIT
 
 if [ ! -d "$D5_CONSTITUTION/.git" ] || [ ! -e "$D5_PARENT/.env" ]; then
@@ -1323,7 +1323,7 @@ E2_NOSEARCH_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/hrp_r5_m1_nosearch_fixture.XXXXXX
 chmod 444 "$E2_NOSEARCH_ROOT"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_e2_fixture() { chmod 755 "$E2_NOSEARCH_ROOT" 2>/dev/null || true; rm -rf "$E2_NOSEARCH_ROOT"; }
+cleanup_e2_fixture() { chmod 755 "${E2_NOSEARCH_ROOT:?}" 2>/dev/null || true; rm -rf "${E2_NOSEARCH_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture; cleanup_d9_fixture; cleanup_sweep_fixture; cleanup_d4_fixture; cleanup_d5_fixture; cleanup_e2_fixture' EXIT
 if [ ! -d "$E2_NOSEARCH_ROOT" ]; then
   bad "E2 fixture setup failed -- '$E2_NOSEARCH_ROOT' missing, cannot run the M1 readable-but-not-searchable case"
@@ -1370,7 +1370,7 @@ echo "-- F (R4-I1). registered submodule at vendor/constitution, parent without 
 F_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/hrp_registered_submodule.XXXXXX")"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_f_fixture() { rm -rf "$F_ROOT"; }
+cleanup_f_fixture() { rm -rf "${F_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture; cleanup_d9_fixture; cleanup_sweep_fixture; cleanup_d4_fixture; cleanup_d5_fixture; cleanup_e2_fixture; cleanup_f_fixture' EXIT
 F_SRC="$F_ROOT/const_src"
 F_PARENT="$F_ROOT/my_parent_proj"
@@ -1389,7 +1389,7 @@ if [ "$F_SETUP_OK" -ne 1 ] || [ ! -f "$F_CONST/scripts/release_prefix.sh" ]; the
   bad "case F setup failed (git init/submodule add) -- cannot run case F"
 else
   F_SUPER="$(git -C "$F_CONST" rev-parse --show-superproject-working-tree 2>/dev/null)"
-  if [ "$(cd "$F_SUPER" 2>/dev/null && pwd -P)" = "$(cd "$F_PARENT" && pwd -P)" ] && [ ! -e "$F_PARENT/.env" ] \
+  if [ "$(cd "${F_SUPER:?}" 2>/dev/null && pwd -P)" = "$(cd "$F_PARENT" && pwd -P)" ] && [ ! -e "$F_PARENT/.env" ] \
      && ! grep -Eq '^[[:space:]]*path[[:space:]]*=[[:space:]]*constitution[[:space:]]*$' "$F_PARENT/.gitmodules"; then
     ok "case F fixture: vendor/constitution is a registered submodule of my_parent_proj, the parent has no .env, and .gitmodules has no 'path = constitution' line"
   else
@@ -1423,7 +1423,7 @@ echo "-- G (R4-M5). .env value parsing: quotes stripped, last assignment wins --
 G_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/hrp_env_parse.XXXXXX")"
 # invoked indirectly via the trap registered right after the definition
 # shellcheck disable=SC2329
-cleanup_g_fixture() { rm -rf "$G_ROOT"; }
+cleanup_g_fixture() { rm -rf "${G_ROOT:?}"; }
 trap 'cleanup_standalone_fixture; cleanup_d_fixture; cleanup_d2_fixture; cleanup_d3_fixture; cleanup_d6_fixture; cleanup_d7_fixture; cleanup_d8_fixture; cleanup_d9_fixture; cleanup_sweep_fixture; cleanup_d4_fixture; cleanup_d5_fixture; cleanup_e2_fixture; cleanup_f_fixture; cleanup_g_fixture' EXIT
 g_case() {
   local name="$1" envtext="$2" want="$3" dir got

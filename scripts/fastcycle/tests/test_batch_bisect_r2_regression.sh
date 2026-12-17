@@ -32,7 +32,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 2 B-R2-5/B-R2-5(a) regression: batch_bisect.py backup + path-containment + gate-timeout =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 # =============================================================================
 # Section D -- B-R2-5: hardlink-backup content preservation.

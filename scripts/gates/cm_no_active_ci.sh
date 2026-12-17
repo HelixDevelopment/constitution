@@ -201,7 +201,7 @@ pass "C0 control needle: the matcher flags both planted active providers and cle
 
 # ── C1: enumerable, non-empty index ─────────────────────────────────────────
 command -v git >/dev/null 2>&1 || blind "git is required to enumerate the tracked index"
-index="$(git -C "$ROOT" ls-files 2>/dev/null || true)"
+index="$(git -C "${ROOT:?}" ls-files 2>/dev/null || true)"
 index_n="$(printf '%s' "$index" | grep -c . || true)"
 # ONE decider for ONE fact: "there is no usable index here". An unreadable
 # repository and an empty repository must not be two separate guard branches —

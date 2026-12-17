@@ -98,7 +98,7 @@ pass() { say "✅ PASS  $1"; }
 fail() { echo "❌ FAIL  $1"; FAILN=$((FAILN + 1)); }
 blind() { echo "${GATE}: BLIND -- $1" >&2; exit 2; }
 
-G() { git -c core.hooksPath=/dev/null -C "$ROOT" "$@"; }
+G() { git -c core.hooksPath=/dev/null -C "${ROOT:?}" "$@"; }
 
 # ── C2 (before any verdict): is the root a git work tree we can interrogate? ─
 G rev-parse --is-inside-work-tree >/dev/null 2>&1 \

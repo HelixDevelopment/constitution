@@ -46,7 +46,7 @@ skip() { # skip "LEG [LEG...]" WHY
 echo "== T085 Round 2 I-R2-8 regression: review_record.py gate rejects unbacked backfill rows =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 mkdir -p "$SCRATCH/records"
 
 # -----------------------------------------------------------------------

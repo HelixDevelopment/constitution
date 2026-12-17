@@ -49,7 +49,7 @@ MAP="$ROOT/scripts/gates/anchor_seam_coverage.tsv"
 [ -r "$MAP" ] || { echo "MUTANT A0 FAIL map not readable: $MAP" >&2; exit 1; }
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 fails=0
 case_no=0

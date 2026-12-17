@@ -77,25 +77,25 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
     exit 2
 fi
 root="$(cd "$root" && pwd)"
-if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+if ! git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1; then
     echo "${GATE}: BLIND — ${root} is not a git work-tree; tracked-ness cannot be read" >&2
     exit 2
 fi
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # ---- control needles (§11.4.273) -----------------------------------------
 # (a) the tracked-file reader must SEE a file we know is tracked.
-needle_tracked="$(git -C "$root" ls-files | head -n 1)"
-if [ -z "$needle_tracked" ] || ! git -C "$root" ls-files --error-unmatch -- "$needle_tracked" >/dev/null 2>&1; then
+needle_tracked="$(git -C "${root:?}" ls-files | head -n 1)"
+if [ -z "$needle_tracked" ] || ! git -C "${root:?}" ls-files --error-unmatch -- "$needle_tracked" >/dev/null 2>&1; then
     echo "${GATE}: NEEDLE-FAIL — the tracked-file reader cannot see any tracked file in ${root}" >&2
     echo "${GATE}: BLIND — refusing a verdict from an unproven instrument (§11.4.201(7)(b))" >&2
     exit 2
@@ -125,7 +125,7 @@ if [ ! -d "$hooks_abs" ]; then
     exit 1
 fi
 
-mapfile -t all_files < <(git -C "$root" ls-files -- "$hooks_rel")
+mapfile -t all_files < <(git -C "${root:?}" ls-files -- "$hooks_rel")
 if [ "${#all_files[@]}" -eq 0 ]; then
     echo "${GATE}: FAIL path=${hooks_rel} reason=UNTRACKED — the hooks source directory holds no tracked file; a fresh clone would receive no hook body"
     echo "${GATE}: VERDICT: FAIL"

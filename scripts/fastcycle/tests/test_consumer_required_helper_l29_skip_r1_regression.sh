@@ -24,14 +24,14 @@ pass=0; fail=0
 ok() { pass=$((pass + 1)); echo "ok $*"; }
 notok() { fail=$((fail + 1)); echo "NOT ok $*"; }
 command -v sqlite3 >/dev/null 2>&1 || { echo "SKIP: sqlite3 is not installed, Part 3 (L29) of the helper test cannot run reason=topology_unsupported"; exit 77; }
-git -C "$CANON" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "SKIP: $CANON is not a git checkout, the tracked scripts/ tree cannot be copied reason=topology_unsupported"; exit 77; }
+git -C "${CANON:?}" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "SKIP: ${CANON:?} is not a git checkout, the tracked scripts/ tree cannot be copied reason=topology_unsupported"; exit 77; }
 W="$(mktemp -d "${TMPDIR:-/tmp}/l29_skip_r1.XXXXXX")" || { echo "NOT ok mktemp failed"; exit 1; }
 export SAFE_RM_ALLOWED_ROOTS="$W"
 trap 'safe_rm_rf "${W:?}"' EXIT
 
 T="test_consumer_required_helper.sh"
 mkcopy() { # $1 = copy root; copies every tracked file under scripts/ plus Constitution.md (symlinks kept as links)
-  ( cd "$CANON" && git ls-files -z -- scripts Constitution.md | xargs -0 cp -P --parents -t "$1" ) 2>/dev/null
+  ( cd "${CANON:?}" && git ls-files -z -- scripts Constitution.md | xargs -0 cp -P --parents -t "$1" ) 2>/dev/null
 }
 # the copy root is named "constitution" and carries Constitution.md: the monday_dryrun test derives the canon root
 # from that layout (it requires <root>/Constitution.md); measured, a copy without it fails that Part 2 leg.

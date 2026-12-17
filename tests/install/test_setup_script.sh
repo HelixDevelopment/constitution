@@ -98,9 +98,9 @@ while [ $# -gt 0 ]; do case "$1" in
   *) echo "update_constitution.sh: unknown argument: $1" >&2; exit 2 ;; esac; done
 [ "${HELIX_FIXTURE_UC_NOOP:-0}" = 1 ] && exit 0
 d="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-git -C "$d" fetch -q --tags origin
-if [ -z "$ref" ]; then ref="$(git -C "$d" tag -l 'helixconstitution-v*' | sort -V | tail -n 1)"; [ -n "$ref" ] || ref=origin/main; fi
-git -C "$d" checkout -q --detach "$ref"
+git -C "${d:?}" fetch -q --tags origin
+if [ -z "$ref" ]; then ref="$(git -C "${d:?}" tag -l 'helixconstitution-v*' | sort -V | tail -n 1)"; [ -n "$ref" ] || ref=origin/main; fi
+git -C "${d:?}" checkout -q --detach "$ref"
 EOF
   fi
   if [ "$sf" = 1 ]; then mkdir -p "$w/scripts/codegraph"; cat >"$w/scripts/codegraph/codegraph_safe.sh" <<'EOF'

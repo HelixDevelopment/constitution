@@ -98,9 +98,9 @@ cleanup_modes() {
     [ -n "${_SLICER_MODE:-}" ] && chmod "$_SLICER_MODE" "$REVIEW_DIR/slicer.py" >/dev/null 2>&1
     [ -n "${_PRECHECK_MODE:-}" ] && chmod "$_PRECHECK_MODE" "$PRECHECK" >/dev/null 2>&1
 }
-trap 'reap_children; cleanup_worktrees; cleanup_modes; rm -rf "$TMP"' EXIT
-trap 'reap_children; cleanup_worktrees; cleanup_modes; rm -rf "$TMP"; exit 130' INT
-trap 'reap_children; cleanup_worktrees; cleanup_modes; rm -rf "$TMP"; exit 143' TERM
+trap 'reap_children; cleanup_worktrees; cleanup_modes; rm -rf "${TMP:?}"' EXIT
+trap 'reap_children; cleanup_worktrees; cleanup_modes; rm -rf "${TMP:?}"; exit 130' INT
+trap 'reap_children; cleanup_worktrees; cleanup_modes; rm -rf "${TMP:?}"; exit 143' TERM
 
 echo "== T085-adjacent RED: precheck_pack_run.py batch-scoping fix + precheck_pack_build.sh wrapper =="
 

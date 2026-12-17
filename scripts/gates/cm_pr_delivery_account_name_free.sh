@@ -429,9 +429,9 @@ FIXED="$TMP/fixed.z"; : >"$FIXED"
 for f in $CORPUS_FILES; do
     [ -f "$ROOT/$f" ] && printf '%s\0' "$f" >>"$FIXED"
 done
-(cd "$ROOT" && for f in $CORPUS_GLOBS; do [ -f "$f" ] && printf '%s\0' "$f"; done) >>"$FIXED"
+(cd "${ROOT:?}" && for f in $CORPUS_GLOBS; do [ -f "$f" ] && printf '%s\0' "$f"; done) >>"$FIXED"
 for d in $CORPUS_MD_DIRS; do
-    [ -d "$ROOT/$d" ] && (cd "$ROOT" && find "$d" -type f -name '*.md' -print0) >>"$FIXED"
+    [ -d "${ROOT:?}/$d" ] && (cd "${ROOT:?}" && find "$d" -type f -name '*.md' -print0) >>"$FIXED"
 done
 sort -z -u "$FIXED" -o "$FIXED"
 SCAN="$TMP/scan.z"; : >"$SCAN"
@@ -457,12 +457,12 @@ add_content() {
 }
 if [ -n "$SINCE" ]; then
     command -v git >/dev/null 2>&1 || blind "--changed-since needs git"
-    git -C "$ROOT" rev-parse -q --verify "$SINCE^{commit}" >/dev/null 2>&1 || blind "--changed-since: '$SINCE' is not a commit of the repository at $ROOT"
+    git -C "${ROOT:?}" rev-parse -q --verify "$SINCE^{commit}" >/dev/null 2>&1 || blind "--changed-since: '$SINCE' is not a commit of the repository at ${ROOT:?}"
     # worktree and index against REV, the index against REV, and untracked-not-ignored files; NUL-separated and
     # unquoted, so a name with a newline, a tab, a quote or a non-ASCII byte is listed as it is
-    { git -C "$ROOT" -c core.quotePath=false diff -z --relative --name-only "$SINCE" -- \
-      && git -C "$ROOT" -c core.quotePath=false diff -z --cached --relative --name-only "$SINCE" -- \
-      && git -C "$ROOT" -c core.quotePath=false ls-files -z --others --exclude-standard; } >"$TMP/changed.z" \
+    { git -C "${ROOT:?}" -c core.quotePath=false diff -z --relative --name-only "$SINCE" -- \
+      && git -C "${ROOT:?}" -c core.quotePath=false diff -z --cached --relative --name-only "$SINCE" -- \
+      && git -C "${ROOT:?}" -c core.quotePath=false ls-files -z --others --exclude-standard; } >"$TMP/changed.z" \
         || blind "--changed-since: git could not list the files changed since '$SINCE'"
     sort -z -u "$TMP/changed.z" -o "$TMP/changed.z"
     NAMES="$TMP/names.txt"; : >"$NAMES"
@@ -479,12 +479,12 @@ if [ -n "$SINCE" ]; then
             continue
         fi
         # the staged content, when it differs from the working tree (or the working-tree file is gone)
-        _ls="$(git -C "$ROOT" ls-files -z -s -- ":(literal)$rel" | tr '\0' '\n' | head -n 1)" \
+        _ls="$(git -C "${ROOT:?}" ls-files -z -s -- ":(literal)$rel" | tr '\0' '\n' | head -n 1)" \
             || blind "--changed-since: git could not read the index entry of a changed path"
         if [ -n "$_ls" ]; then
             _mode="${_ls%% *}"; _obj="${_ls#* }"; _obj="${_obj%% *}"
             if [ "$_mode" != 160000 ]; then
-                git -C "$ROOT" cat-file blob "$_obj" >"$TMP/idx/$NIDX" || blind "--changed-since: git could not read the staged content of a changed path"
+                git -C "${ROOT:?}" cat-file blob "$_obj" >"$TMP/idx/$NIDX" || blind "--changed-since: git could not read the staged content of a changed path"
                 if [ -L "$p" ] || [ ! -f "$p" ] || ! cmp -s -- "$TMP/idx/$NIDX" "$p"; then
                     add_content "$TMP/idx/$NIDX" "index:$rel"; NIDX=$((NIDX + 1))
                 fi

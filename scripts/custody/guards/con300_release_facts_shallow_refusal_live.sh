@@ -91,7 +91,7 @@ for bin in git awk sha256sum; do
 done
 [ -f "$ARTIFACT" ] || { echo "guard: the artifact is absent: $ARTIFACT" >&2; exit 2; }
 if [ -z "$REPO" ]; then
-    REPO="$(git -C "$GUARD_ROOT" rev-parse --show-toplevel 2>/dev/null)"
+    REPO="$(git -C "${GUARD_ROOT:?}" rev-parse --show-toplevel 2>/dev/null)"
     [ -n "$REPO" ] || { echo "guard: no --repo and no CUSTODY_GUARD_REPO; set one, the guard does not guess a repository" >&2; exit 2; }
 fi
 [ -d "$REPO/.git" ] || [ -f "$REPO/.git" ] || { echo "guard: not a git work tree: $REPO" >&2; exit 2; }

@@ -216,7 +216,7 @@ if command -v awk >/dev/null 2>&1 && command -v cat >/dev/null 2>&1; then
   NOJQ_BIN="$(mktemp -d)"
   ln -s "$(command -v awk)" "$NOJQ_BIN/awk"
   ln -s "$(command -v cat)" "$NOJQ_BIN/cat"
-  trap 'rm -rf "$NOJQ_BIN"' EXIT
+  trap 'rm -rf "${NOJQ_BIN:?}"' EXIT
   # Control needle: confirm jq is genuinely unresolvable under this PATH
   # (never assume the restriction worked — §11.4.273).
   if PATH="$NOJQ_BIN" command -v jq >/dev/null 2>&1; then
@@ -618,7 +618,7 @@ touch "$K_CWD/QRS" "$K_CWD/ABC"
 k_guard() { # <name> <want-exit> <extra-prefixes> <id>
   local got
   printf '{"tool_name":"Agent","tool_input":{"description":"(T1/main - x) item=%s ok"}}' "$4" \
-    | (cd "$K_CWD" && FC_DISPATCH_EXTRA_ITEM_PREFIXES="$3" bash "$TOOL") >/dev/null 2>&1
+    | (cd "${K_CWD:?}" && FC_DISPATCH_EXTRA_ITEM_PREFIXES="$3" bash "$TOOL") >/dev/null 2>&1
   got=$?
   check "$1" "$([ "$got" -eq "$2" ] && echo 0 || echo 1)" "got exit $got, want $2"
 }
@@ -626,13 +626,13 @@ k_extract() { # <name> <want-stdout> <extra-prefixes> <id>
   local got rc err
   err="$(mktemp)"
   got="$(printf '{"tool_name":"Agent","tool_input":{"description":"(T1/main - x) item=%s ok"}}' "$4" \
-    | (cd "$K_CWD" && FC_DISPATCH_EXTRA_ITEM_PREFIXES="$3" bash "$TOOL" --extract-item-id) 2>"$err")"
+    | (cd "${K_CWD:?}" && FC_DISPATCH_EXTRA_ITEM_PREFIXES="$3" bash "$TOOL" --extract-item-id) 2>"$err")"
   rc=$?
   check "$1" "$([ "$got" = "$2" ] && [ "$rc" -eq 0 ] && [ ! -s "$err" ] && echo 0 || echo 1)" "got '$got' rc=$rc stderr='$(head -c 160 "$err")', want '$2' rc=0 empty stderr"
   rm -f "$err"
 }
 # control needle: in that directory an unquoted glob really does expand.
-K_NEEDLE="$(cd "$K_CWD" && echo Q*)"
+K_NEEDLE="$(cd "${K_CWD:?}" && echo Q*)"
 check "F9 control needle: in the test directory the glob Q* expands to QRS" "$([ "$K_NEEDLE" = QRS ] && echo 0 || echo 1)" "got '$K_NEEDLE'"
 k_guard "F9: token 'Q*' is not glob-expanded: item=QRS-1 BLOCKED" 2 'Q*' QRS-1
 k_extract "F9: token 'Q*': item=QRS-1 EXTRACT empty" '' 'Q*' QRS-1
@@ -643,7 +643,7 @@ k_guard "F9: token '*' is not glob-expanded: item=ABC-1 BLOCKED" 2 '*' ABC-1
 k_guard "F9: token '*' is ignored: the derived prefix still works (item=ATM-12 allowed)" 0 '*' ATM-12
 k_extract "F9: token '*': EXTRACT ATM-12, silently" 'ATM-12' '*' ATM-12
 k_guard "F9: tokens 'QRS,Q*': the valid one is kept (item=QRS-1 allowed)" 0 'QRS,Q*' QRS-1
-K_ERR="$(printf '%s' "{$K_TAG}" | (cd "$K_CWD" && FC_DISPATCH_EXTRA_ITEM_PREFIXES='*' bash "$TOOL") 2>&1 >/dev/null)"
+K_ERR="$(printf '%s' "{$K_TAG}" | (cd "${K_CWD:?}" && FC_DISPATCH_EXTRA_ITEM_PREFIXES='*' bash "$TOOL") 2>&1 >/dev/null)"
 check "F9/RV11-1: GUARD mode says the token is ignored" \
   "$(printf '%s' "$K_ERR" | grep -Fq "'*' ignored: a prefix is ASCII letters and digits only"; echo $?)" "stderr: $K_ERR"
 rm -rf "${K_CWD:?}"
@@ -898,7 +898,7 @@ for m_shape in $M_SHAPES; do
       "rc=$M_RC1/$M_RC2 small=${M_MS1}ms big=${M_MS2}ms"
   done
 done
-rm -rf "$M_DIR"
+rm -rf "${M_DIR:?}"
 
 # ===========================================================================
 # N. T048 restart round 11, RV11-2 / RV11-5: the caller's environment does
@@ -1015,7 +1015,7 @@ for n_spec in "${N_ENVS[@]}"; do
     "$([ -z "$n_diff" ] && echo 0 || echo 1)" "$n_diff"
 done
 [ "$N_HAS_TR" -eq 1 ] || echo "  NOTE  no tr_TR locale on this host: the LANG=tr_TR row ran with an unknown locale (still a hostile value)"
-rm -rf "$N_DIR"
+rm -rf "${N_DIR:?}"
 
 # ===========================================================================
 # O. T048 restart round 11, reviewer mutant V1: CR (\r) is JSON whitespace.

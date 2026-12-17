@@ -25,7 +25,7 @@ for stage in after_lock after_journal after_stage after_link after_rename; do
   [ "$(cat "$D/03_crash_rot.md" 2>/dev/null)" = "$old" ] && ok "[$stage] old content archived as 03" || no "[$stage] 03 archive wrong/missing"
   cmp -s "$D/latest.md" "$S/new.md" && ok "[$stage] latest.md = new content" || no "[$stage] latest.md wrong"
   [ ! -e "$D/.rotate.lock" ] && ok "[$stage] no lock left" || no "[$stage] lock left"
-  n="$(cd "$D" && ls -A | wc -l)"; [ "$n" -eq 4 ] && ok "[$stage] exactly 4 files" || no "[$stage] $n entries: $(ls -A "$D" | tr '\n' ' ')"
+  n="$(cd "${D:?}" && ls -A | wc -l)"; [ "$n" -eq 4 ] && ok "[$stage] exactly 4 files" || no "[$stage] $n entries: $(ls -A "${D:?}" | tr '\n' ' ')"
   [ ! -e "$D/04_crash_rot.md" ] && ok "[$stage] no duplicate archive" || no "[$stage] duplicate 04 archive"
 done
 

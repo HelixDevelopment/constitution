@@ -29,7 +29,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_gate_reconciled_not_fake_passed.sh"
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 OUT="$D/out.txt"
 fail_count=0
 note() { echo "MUTATION-TEST: $*"; }

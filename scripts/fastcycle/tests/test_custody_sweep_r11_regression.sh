@@ -59,7 +59,7 @@ ok() { pass=$((pass + 1)); echo "ok $*"; }
 notok() { failx; echo "NOT ok $*"; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== R11 regression guard: control needle -- tool + libs exist, git usable ==="
 for p in "$IMPL" "$LIB" "$EXLIB"; do

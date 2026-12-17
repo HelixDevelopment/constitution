@@ -35,7 +35,7 @@ TOOL="$TESTS_DIR/../census_query.sh"
 source "$TESTS_DIR/lib/assert.sh"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/mech-census-test.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 # fixture DIR — a small tree with known contents. Every needle used below is
 # either planted here on purpose or deliberately absent; nothing is assumed.

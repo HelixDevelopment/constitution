@@ -81,9 +81,9 @@ done
 # ---- tool fingerprint (review finding R2-m4): which code produced this evidence -------------------------------
 {
   printf '# fingerprint of the tool that produced this evidence (sha256 of every file of scripts/forge)\n'
-  printf 'commit: %s\n' "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo none)"
-  if [ -n "$(git -C "$ROOT" status --porcelain -- scripts/forge 2>/dev/null)" ]; then printf 'scripts_forge_dirty: yes\n'; else printf 'scripts_forge_dirty: no\n'; fi
-  ( cd "$ROOT" && find scripts/forge -type f -print | LC_ALL=C sort | while IFS= read -r f; do sha256sum -- "$f"; done )
+  printf 'commit: %s\n' "$(git -C "${ROOT:?}" rev-parse HEAD 2>/dev/null || echo none)"
+  if [ -n "$(git -C "${ROOT:?}" status --porcelain -- scripts/forge 2>/dev/null)" ]; then printf 'scripts_forge_dirty: yes\n'; else printf 'scripts_forge_dirty: no\n'; fi
+  ( cd "${ROOT:?}" && find scripts/forge -type f -print | LC_ALL=C sort | while IFS= read -r f; do sha256sum -- "$f"; done )
 } >"$OUT/tool_fingerprint.txt"
 
 # ---- leak check ------------------------------------------------------------------------------------------
@@ -94,7 +94,7 @@ done
 . "$ROOT/scripts/forge/lib/common.sh" || exit 1
 # shellcheck source=scripts/forge/lib/credentials.sh
 . "$ROOT/scripts/forge/lib/credentials.sh" || exit 1
-FG_REPO_ROOT="$(cd "$ROOT" && pwd -P)" FG_DIR_PHYS="$(cd "$ROOT/scripts/forge" && pwd -P)"
+FG_REPO_ROOT="$(cd "${ROOT:?}" && pwd -P)" FG_DIR_PHYS="$(cd "${ROOT:?}/scripts/forge" && pwd -P)"
 hf="${FORGE_HOSTS_FILE:-$ROOT/config/forge/hosts.tsv}"
 FG_ALL_TOKEN_VARS="$(awk -F'\t' '!/^#/ && NF>=4 {print $4}' "$hf" | paste -sd, -)"
 fg_secrets_load || { printf 'leak check is blind: the keys file could not be read to its end\n' >&2; exit 1; }
@@ -131,6 +131,6 @@ fi
   for f in "${files[@]}"; do printf '  %s\n' "${f##*/}"; done
   printf 'result: no checked value, and no 12-character part of one, appears in any scanned file\n'
 } >"$OUT/leak_check.txt"
-( cd "$OUT" && rm -f -- SHA256SUMS && sha256sum -- *.txt summary.tsv >SHA256SUMS )
+( cd "${OUT:?}" && rm -f -- SHA256SUMS && sha256sum -- *.txt summary.tsv >SHA256SUMS )
 cat "$OUT/summary.tsv"
 exit 0

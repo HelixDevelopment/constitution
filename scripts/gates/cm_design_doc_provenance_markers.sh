@@ -89,7 +89,7 @@ root="$(cd "$root" && pwd)"
 [ -n "$registry" ] || registry="${design_dir}/OPEN_ITEMS_REGISTRY.tsv"
 [ -n "$baseline" ] || baseline="${here}/cm_design_doc_provenance_markers_baseline.txt"
 
-cd "$root" || { echo "${GATE}: BLIND — cannot enter root $root" >&2; exit 2; }
+cd "${root:?}" || { echo "${GATE}: BLIND — cannot enter root ${root:?}" >&2; exit 2; }
 
 # ---- the subject. No design area => §11.4.223 has nothing to bind here
 # (§11.4.96 latent binding): SKIP, never PASS and never FAIL.

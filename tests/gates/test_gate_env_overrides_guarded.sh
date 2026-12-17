@@ -185,7 +185,7 @@ out="$(env -u HELIX_TEST_MODE V=evil HELIX_TEST_MODE=1 bash -c '_ge_lib=/nonexis
 # the case is load-bearing). Slow canon gates (label-sync, covenant suite, jev bootstrap/detection) are exercised by
 # their own paired mutation tests and are not repeated here.
 MX="$sb/mx"; mkdir -p "$MX/repo" "$MX/empty" "$MX/dfx/pkg" "$MX/dfx2" "$MX/kfx" "$MX/kfx2" "$MX/kfx3" "$MX/mfx/sub"
-( cd "$src" && { git ls-files; git ls-files --others --exclude-standard; } | sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done | xargs -0 cp --parents -t "$MX/repo" )
+( cd "${src:?}" && { git ls-files; git ls-files --others --exclude-standard; } | sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done | xargs -0 cp --parents -t "$MX/repo" )
 printf 'def f():\n    try:\n        x()\n    except Exception:\n        pass\n' > "$MX/dfx/pkg/bad.py"
 printf 'package a\nfunc f() { defer func(){ recover() }() }\n' > "$MX/dfx2/a.go"
 printf 'import os\ndef f(p):\n    os.'"$KP"'(p.pid, 9)\n' > "$MX/kfx/bad.py"

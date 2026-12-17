@@ -104,7 +104,7 @@ if [ ! -f "$RES" ]; then
 fi
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 assert() { # <name> <want-exit> <got-exit>
   local name="$1" want="$2" got="$3"

@@ -243,7 +243,7 @@ else
 fi
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 # The independent reference oracle for R5-C15 (the generated matrix) and
 # R5-C19 (the live snapshot), round 4: stdlib only, written from this heredoc,

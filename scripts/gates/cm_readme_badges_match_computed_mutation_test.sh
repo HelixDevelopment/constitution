@@ -48,7 +48,7 @@ GATE="$REPO/scripts/gates/cm_readme_badges_match_computed.sh"
 [ -f "$GATE" ] || { echo "FATAL: gate not found: $GATE" >&2; exit 1; }
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "${tmp:?}"' EXIT
 
 pass=0
 fail=0

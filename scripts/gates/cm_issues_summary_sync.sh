@@ -86,7 +86,7 @@ case "$exports" in
     *) echo "${GATE}: BLIND — --exports must be 'enabled' or 'disabled' (got '${exports}')" >&2; exit 2 ;;
 esac
 
-[ -n "$root" ] || root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$root" ] || root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
     exit 2
@@ -97,7 +97,7 @@ root="$(cd "$root" && pwd)"
 mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true; }
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # has_revision_header <file> → 0 when the file carries a §11.4.44 revision literal
 has_revision_header() {

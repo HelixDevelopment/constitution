@@ -186,7 +186,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 blind0() { echo "$GATE: BLIND — $1"; exit 2; }
-top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" || blind0 "$root is not inside a git work tree"
+top="$(git -C "${root:?}" rev-parse --show-toplevel 2>/dev/null)" || blind0 "${root:?} is not inside a git work tree"
 root="$(cd "$top" && pwd -P)" || blind0 "cannot enter $top"
 mapfile -t lev < <(git rev-parse --local-env-vars 2>/dev/null)
 [ "${#lev[@]}" -gt 0 ] || blind0 "git rev-parse --local-env-vars returned nothing"

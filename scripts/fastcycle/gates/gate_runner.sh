@@ -146,7 +146,7 @@ run_shard_mode() {
     fi
 
     workdir=$(mktemp -d 2>/dev/null || mktemp -d -t gate_runner_shard)
-    trap 'rm -rf "$workdir"' EXIT INT TERM
+    trap 'rm -rf "${workdir:?}"' EXIT INT TERM
 
     if ! plan_err=$(python3 "$SHARD_LIB" plan --manifest "$manifest" --n-shards "$n_shards" --out-dir "$workdir" 2>&1 1>/dev/null); then
         echo "gate_runner.sh: shard planning failed: $plan_err" >&2

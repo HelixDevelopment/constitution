@@ -34,7 +34,7 @@ say "GREEN on genuine fixture confirmed"
 
 # 2) Mutation: sandbox with NO tools, NO endpoints; fabricated record.
 SBX=$(mktemp -d)
-trap 'rm -rf "$SBX" "$GREEN_LOG"' EXIT
+trap 'rm -rf "${SBX:?}" "${GREEN_LOG:?}"' EXIT
 # Fabricated record: claims 2 reachable endpoints + submodule provenance —
 # none of it exists in the sandbox.
 jq '.tools.llmctl.path="submodules/llmctl" | .tools.claude_toolkit.path="submodules/claude_toolkit"' \

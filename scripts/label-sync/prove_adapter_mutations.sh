@@ -34,7 +34,7 @@ LSROOT="$HERE"; CONST="$(cd "$HERE/../.." && pwd)"
 for b in jq python3; do command -v "$b" >/dev/null || { echo "prove_adapter_mutations: $b missing" >&2; exit 2; }; done
 keep=0 only=""
 while [ $# -gt 0 ]; do case "$1" in --keep) keep=1; shift ;; --only) only=",${2:-},"; shift 2 ;; *) shift ;; esac; done
-S="$(mktemp -d "${TMPDIR:-/tmp}/ls_adapt_mut.XXXXXX")"; [ "$keep" = 1 ] || trap 'rm -rf "$S"' EXIT
+S="$(mktemp -d "${TMPDIR:-/tmp}/ls_adapt_mut.XXXXXX")"; [ "$keep" = 1 ] || trap 'rm -rf "${S:?}"' EXIT
 mkdir -p "$S/scripts"
 cp -a "$LSROOT" "$S/scripts/label-sync"; cp -a "$CONST/scripts/multitrack" "$S/scripts/multitrack"
 rm -rf "${S:?}/scripts/label-sync/.git"

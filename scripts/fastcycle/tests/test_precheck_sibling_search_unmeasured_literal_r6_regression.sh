@@ -90,7 +90,7 @@ bad() { FAIL=$((FAIL+1)); echo "NOT ok: $1"; }
 echo "== T085 Round 6 R5-I2 regression: check_sibling_search() genuine measurement, never field-presence =="
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT INT TERM
+trap 'rm -rf "${TMP:?}"' EXIT INT TERM
 
 triple() {
     python3 - "$1" <<'PY' 2>/dev/null

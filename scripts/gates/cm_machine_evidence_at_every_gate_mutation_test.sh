@@ -57,7 +57,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="${here}/cm_machine_evidence_at_every_gate.sh"
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 mkdir -p "$D/docs/evidence" "$D/qa-results"
 MANIFEST="$D/docs/evidence/gate_evidence_manifest.tsv"
 EV_SOURCE="$D/qa-results/ev_source.txt"

@@ -83,20 +83,20 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
     exit 2
 fi
 root="$(cd "$root" && pwd)"
-if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+if ! git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1; then
     echo "${GATE}: BLIND — ${root} is not a git work-tree; tracked-ness cannot be read" >&2
     exit 2
 fi
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 # ── the one parser used for the real test file AND for the needles ─────────
 # assert_expectations <test-file> <label-substring-regex>
@@ -149,7 +149,7 @@ for pair in "hook:${hook_rel}:${hook_abs}" "test:${test_rel}:${test_abs}"; do
         echo "${GATE}: VERDICT: FAIL"
         exit 1
     fi
-    if ! git -C "$root" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+    if ! git -C "${root:?}" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
         echo "${GATE}: FAIL path=${rel} reason=UNTRACKED — present on disk but not tracked; a fresh clone cannot run it"
         echo "${GATE}: VERDICT: FAIL"
         exit 1

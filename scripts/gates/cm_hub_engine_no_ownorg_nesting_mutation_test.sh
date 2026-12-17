@@ -30,7 +30,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 gate="$here/cm_hub_engine_no_ownorg_nesting.sh"
 [ -r "$gate" ] || { echo "META: gate missing" >&2; exit 2; }
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 bad=0
 engine_commit() { # <engine-dir> <gitmodules-content or ''> -> commit sha

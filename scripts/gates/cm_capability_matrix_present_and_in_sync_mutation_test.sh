@@ -84,7 +84,7 @@ expect 1 "$(run "$D")" "M3 component numbers not sequential"
 D="$(mk m4)"; { printf '# Capability matrix\n\n| Revision | 1 |\n\n## 2. The matrix\n\n| # | Component | Entry point(s) | Offers | Requires (class) |\n|---|---|---|---|---|\n\n'; } > "$D/$MATRIX_REL"
 expect 1 "$(run "$D")" "M4 zero component rows"
 
-D="$(mk m5)"; git -C "$D" rm -q --cached "$MATRIX_REL" >/dev/null 2>&1
+D="$(mk m5)"; git -C "${D:?}" rm -q --cached "$MATRIX_REL" >/dev/null 2>&1
 expect 1 "$(run "$D")" "M5 matrix present but untracked"
 
 E="$TMP/empty"; mkdir -p "$E"; git -C "$E" init -q >/dev/null 2>&1

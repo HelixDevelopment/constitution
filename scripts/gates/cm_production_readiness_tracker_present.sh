@@ -162,8 +162,8 @@ fi
 pass "C1 tracker present at ${RELPATH}"
 
 # ── C2: it is tracked ───────────────────────────────────────────────────────
-if command -v git >/dev/null 2>&1 && git -c core.hooksPath=/dev/null -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    if git -c core.hooksPath=/dev/null -C "$ROOT" ls-files --error-unmatch -- "$RELPATH" >/dev/null 2>&1; then
+if command -v git >/dev/null 2>&1 && git -c core.hooksPath=/dev/null -C "${ROOT:?}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    if git -c core.hooksPath=/dev/null -C "${ROOT:?}" ls-files --error-unmatch -- "$RELPATH" >/dev/null 2>&1; then
         pass "C2 ${RELPATH} is tracked in the git index"
     else
         fail "C2 ${RELPATH} exists on disk but is NOT tracked — a tracker outside version control has no diff, no history and no authorship (§11.4.215)"

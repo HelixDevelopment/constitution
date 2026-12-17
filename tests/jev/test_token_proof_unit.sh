@@ -27,7 +27,7 @@ SCRIPT="${TP_SCRIPT_UNDER_TEST:-$REPO/scripts/jev/jev-token-proof.sh}"
 [ -f "$SCRIPT" ] || { echo "missing harness: $SCRIPT" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { assert_skip "jq absent"; finish; exit 0; }
 
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 
 mkrow() { # mkrow <arm> <item_id> <class> <answer> <expect> <in> <out>
   jq -cn --arg arm "$1" --arg id "$2" --arg cls "$3" --arg ans "$4" --arg exp "$5" \

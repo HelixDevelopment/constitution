@@ -216,7 +216,7 @@ for d in golden_window golden_bad_mismatched_populations empty_window negative_c
 done
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 # ---------------------------------------------------------------------------
 # Independent DERIVED oracle (§11.4.245): a from-scratch Python

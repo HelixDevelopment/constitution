@@ -133,7 +133,7 @@ declare -A ALLOW_HIT=()
 
 FILES="$(mktemp "${TMPDIR:-/tmp}/mech-residue.XXXXXX")" || mech_die "cannot create temp file"
 trap 'rm -f "$FILES"' EXIT
-( cd "$TREE" && find . -type f -not -path '*/.git/*' -print | sed 's|^\./||' | LC_ALL=C sort ) > "$FILES"
+( cd "${TREE:?}" && find . -type f -not -path '*/.git/*' -print | sed 's|^\./||' | LC_ALL=C sort ) > "$FILES"
 
 HITS=0
 CONTROL_FOUND=0

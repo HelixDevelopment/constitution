@@ -35,7 +35,7 @@ done
 [ -f "$EXPORTER" ] || { bad "export_docs_formats.sh is missing — the wrapper has nothing to thin-wrap"; printf 'total: PASS=%s FAIL=%s\n' "$PASS" "$FAIL"; exit 1; }
 bash -n "$WRAPPER"  || { bad "the wrapper does not parse"; printf 'total: PASS=%s FAIL=%s\n' "$PASS" "$FAIL"; exit 1; }
 
-FIX="$(mktemp -d)"; trap 'rm -rf "$FIX"' EXIT
+FIX="$(mktemp -d)"; trap 'rm -rf "${FIX:?}"' EXIT
 GOV_DOCS="Constitution CLAUDE AGENTS QWEN GEMINI CHANGELOG"
 
 make_fixture() { # a minimal repository that the exporter accepts: policy switch ON + the six documents

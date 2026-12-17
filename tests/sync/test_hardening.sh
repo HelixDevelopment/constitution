@@ -52,12 +52,12 @@ eq "hooks: no hook ran on any write path" "" "$(cat "$SB/RAN")"
 # ── 2. ignored files: every write path
 ign_tree() { # a fresh tree; libs/a and root ignore secret.env; the next upstream commits track it
   fresh; sx_std_tree
-  wa="$(sx_seed "$U_A")"; printf 'secret.env\n' >"$wa/.gitignore"; git -C "$wa" add .gitignore; git -C "$wa" commit -q -m ign
-  git -C "$wa" push -q origin main
+  wa="$(sx_seed "$U_A")"; printf 'secret.env\n' >"${wa:?}/.gitignore"; git -C "${wa:?}" add .gitignore; git -C "${wa:?}" commit -q -m ign
+  git -C "${wa:?}" push -q origin main
   git -C "$W/libs/a" fetch -q origin; git -C "$W/libs/a" checkout -q --detach origin/main
   git -C "$W" add libs/a; git -C "$W" commit -q -m "pin with .gitignore"; git -C "$W" push -q origin main
   echo LOCAL-SECRET >"$W/libs/a/secret.env"
-  echo upstream >"$wa/secret.env"; git -C "$wa" add -f secret.env; git -C "$wa" commit -q -m "track secret.env"; git -C "$wa" push -q origin main
+  echo upstream >"${wa:?}/secret.env"; git -C "${wa:?}" add -f secret.env; git -C "${wa:?}" commit -q -m "track secret.env"; git -C "${wa:?}" push -q origin main
 }
 ign_tree; sx_bump_pin "$U_ROOT" libs/a
 a_before="$(sx_head "$W/libs/a")"
@@ -73,10 +73,10 @@ eq "ignored, advance-pin path: local file kept" "LOCAL-SECRET" "$(cat "$W/libs/a
 eq "ignored, advance-pin path: nothing staged in the root" "" "$(git -C "$W" diff --cached --name-only)"
 has "ignored, advance-pin path: reason recorded" "ignored-file-would-be-overwritten" "$(sx_q 'str(P["libs/a"]["actions"])')"
 ign_tree
-wr="$(sx_seed "$U_ROOT")"; printf 'secret.env\n' >"$wr/.gitignore"; git -C "$wr" add .gitignore; git -C "$wr" commit -q -m ign
-git -C "$wr" push -q origin main; git -C "$W" pull -q --ff-only origin main
+wr="$(sx_seed "$U_ROOT")"; printf 'secret.env\n' >"${wr:?}/.gitignore"; git -C "${wr:?}" add .gitignore; git -C "${wr:?}" commit -q -m ign
+git -C "${wr:?}" push -q origin main; git -C "$W" pull -q --ff-only origin main
 echo ROOT-SECRET >"$W/secret.env"; r_before="$(sx_head "$W")"
-echo upstream >"$wr/secret.env"; git -C "$wr" add -f secret.env; git -C "$wr" commit -q -m "track root secret"; git -C "$wr" push -q origin main
+echo upstream >"${wr:?}/secret.env"; git -C "${wr:?}" add -f secret.env; git -C "${wr:?}" commit -q -m "track root secret"; git -C "${wr:?}" push -q origin main
 sx_run --apply --root "$W"
 eq "ignored, fast-forward path: root not moved" "$r_before" "$(sx_head "$W")"
 eq "ignored, fast-forward path: local file kept" "ROOT-SECRET" "$(cat "$W/secret.env")"
@@ -184,9 +184,9 @@ git -C "$SB/remotes/HelixDevelopment/other.git" branch -m trunk main
 
 # ── 9. m-4: a moved upstream tag under --tags
 fresh; U="$(sx_bare HelixDevelopment tagged)"; W="$SB/work/tagged"; sx_clone "$U" "$W"
-wt="$(sx_seed "$U")"; git -C "$wt" tag v1; git -C "$wt" push -q origin v1
+wt="$(sx_seed "$U")"; git -C "${wt:?}" tag v1; git -C "${wt:?}" push -q origin v1
 git -C "$W" fetch -q --tags origin; local_tag="$(git -C "$W" rev-parse v1)"
-sx_commit "$U" "t1"; git -C "$wt" tag -f v1 >/dev/null; git -C "$wt" push -q -f origin v1
+sx_commit "$U" "t1"; git -C "${wt:?}" tag -f v1 >/dev/null; git -C "${wt:?}" push -q -f origin v1
 sx_run --check --tags --root "$W"
 eq "moved tag: remote fetch state tag-rejected (the remote answered)" "tag-rejected" "$(sx_q '[x["fetch"] for x in P["."]["remotes"]][0]')"
 has "moved tag: reason tag-rejected:origin" "tag-rejected:origin" "$(sx_q 'P["."]["reasons"]')"

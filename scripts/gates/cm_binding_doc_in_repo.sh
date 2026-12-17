@@ -86,7 +86,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$root" ]; then
-    root="$(git -C "$_here" rev-parse --show-toplevel 2>/dev/null || true)"
+    root="$(git -C "${_here:?}" rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$root" ] || [ ! -d "$root" ]; then
     echo "${GATE}: BLIND — no project root (pass --root)" >&2
@@ -94,7 +94,7 @@ if [ -z "$root" ] || [ ! -d "$root" ]; then
 fi
 root="$(cd "$root" && pwd)"
 
-if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+if ! git -C "${root:?}" rev-parse --git-dir >/dev/null 2>&1; then
     echo "${GATE}: BLIND — ${root} is not a git work-tree; tracked-ness cannot be read" >&2
     exit 2
 fi
@@ -105,7 +105,7 @@ if [ ! -r "$registry" ]; then
 fi
 
 D="$(mktemp -d)"
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "${D:?}"' EXIT
 
 rows() { grep -vE '^[[:space:]]*(#|$)' -- "$1" | cut -f1; }
 
@@ -122,8 +122,8 @@ fi
 needle_tracked=""
 while IFS= read -r cand; do
     [ -n "$cand" ] || continue
-    if git -C "$root" ls-files --error-unmatch -- "$cand" >/dev/null 2>&1; then needle_tracked="$cand"; break; fi
-done < <(git -C "$root" ls-files | grep -E '\.(md|py|sh|yaml)$' | head -n 5)
+    if git -C "${root:?}" ls-files --error-unmatch -- "$cand" >/dev/null 2>&1; then needle_tracked="$cand"; break; fi
+done < <(git -C "${root:?}" ls-files | grep -E '\.(md|py|sh|yaml)$' | head -n 5)
 if [ -z "$needle_tracked" ]; then
     echo "${GATE}: NEEDLE-FAIL — the tracked-ness probe cannot see ANY tracked file in ${root}; the probe is blind" >&2
     echo "${GATE}: BLIND — refusing a verdict from an unproven instrument (§11.4.201(7)(b))" >&2
@@ -140,7 +140,7 @@ fi
 
 fails=0
 checked=0
-root_real="$(cd "$root" && pwd -P)"
+root_real="$(cd "${root:?}" && pwd -P)"
 
 for rel in "${docs[@]}"; do
     checked=$((checked + 1))
@@ -175,7 +175,7 @@ for rel in "${docs[@]}"; do
             fails=$((fails + 1)); echo "${GATE}: FAIL path=${rel} reason=RESOLVES_OUTSIDE_ROOT — resolves to ${real}, outside ${root_real}"; continue ;;
     esac
 
-    if ! git -C "$root" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+    if ! git -C "${root:?}" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
         fails=$((fails + 1))
         echo "${GATE}: FAIL path=${rel} reason=UNTRACKED — present on disk but not tracked; a fresh clone cannot read it"
         continue

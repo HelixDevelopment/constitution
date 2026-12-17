@@ -91,7 +91,7 @@ done
 root="$(cd "$root" && pwd)"
 [ -n "$baseline" ] || baseline="${here}/cm_extracted_tool_documented_and_tested_baseline.txt"
 
-cd "$root" || { echo "${GATE}: BLIND — cannot enter root $root" >&2; exit 2; }
+cd "${root:?}" || { echo "${GATE}: BLIND — cannot enter root ${root:?}" >&2; exit 2; }
 
 [ -d "$tools_dir" ] || {
     echo "${GATE}: SKIP — no tool root '${tools_dir}' in ${root}; §${ANCHOR}(b) has no subject here (latent binding)"

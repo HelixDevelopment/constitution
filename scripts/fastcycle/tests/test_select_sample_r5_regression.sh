@@ -103,7 +103,7 @@ ok()  { echo "ok $*"; }
 bad() { echo "NOT ok $*"; fail=1; }
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 # The independent reference oracle (round 4): ONE stdlib-only module for this
 # file, used by S9 (the generated matrix) and S13 (the live snapshot). It is

@@ -292,9 +292,9 @@ for f in README.md tr_golden_escalation.json tr_golden_double_escalation.json \
 done
 
 TMP="$(mktemp -d)" || { echo "NOT ok cannot create temp dir (TMPDIR unusable)"; exit 2; }
-trap 'rm -rf "$TMP"' EXIT
-trap 'rm -rf "$TMP"; exit 130' INT
-trap 'rm -rf "$TMP"; exit 143' TERM
+trap 'rm -rf "${TMP:?}"' EXIT
+trap 'rm -rf "${TMP:?}"; exit 130' INT
+trap 'rm -rf "${TMP:?}"; exit 143' TERM
 
 # ---------------------------------------------------------------------------
 # Independent DERIVED oracle (section 11.4.245): a from-scratch Python

@@ -83,17 +83,17 @@ if [ "${n1%% *}" != PASS ] || [ "${n2%% *}" != FAIL ] || [ "${n3%% *}" != FAIL ]
   echo "⚠ $GATE: BLIND (exit 2) — classifier self-check failed (good=$n1 untracked644=$n2 tracked100644=$n3 fragment=$n4)"; exit 2
 fi
 
-git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "⚠ $GATE: BLIND (exit 2) — $root is not a git work tree"; exit 2; }
+git -C "${root:?}" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "⚠ $GATE: BLIND (exit 2) — ${root:?} is not a git work tree"; exit 2; }
 counted=0; fails=0; skipped=0
 while IFS= read -r rel; do
   [ -n "$rel" ] || continue
-  v="$(classify "$root" "$rel")"
+  v="$(classify "${root:?}" "$rel")"
   case "${v%% *}" in
     PASS) counted=$((counted+1)) ;;
     FAIL) counted=$((counted+1)); fails=$((fails+1)); echo "  FAIL $rel (${v#* }; want 100755)" ;;
     *) skipped=$((skipped+1)) ;;
   esac
-done < <(candidates "$root" "$scope")
+done < <(candidates "${root:?}" "$scope")
 if [ "$counted" -eq 0 ]; then echo "⚠ $GATE: BLIND (exit 2) — control needle: no shebang .sh file in scope '$scope' under $root"; exit 2; fi
 if [ "$fails" -gt 0 ]; then echo "❌ $GATE: FAIL ($fails of $counted executable script(s) in scope '$scope' would not ship as 100755; $skipped shebang-less .sh skipped)"; exit 1; fi
 echo "✅ $GATE: PASS ($counted executable script(s) in scope '$scope' ship as 100755; $skipped shebang-less .sh skipped; classifier self-check 4/4)"

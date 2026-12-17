@@ -130,7 +130,7 @@ blind() { echo "${GATE}: BLIND -- $1" >&2; exit 2; }
 skip()  { echo "${GATE}: SKIP -- $1"; exit 3; }
 
 command -v git >/dev/null 2>&1 || blind "git is required to enumerate tracked files"
-git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || skip "not a git work tree ($ROOT) — no index to audit, never PASS"
+git -C "${ROOT:?}" rev-parse --is-inside-work-tree >/dev/null 2>&1 || skip "not a git work tree (${ROOT:?}) — no index to audit, never PASS"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cm_gitignore.XXXXXX")" || blind "cannot create a scratch dir"
 trap 'rm -rf -- "${WORK:?}"' EXIT
@@ -176,7 +176,7 @@ else
 fi
 
 # ── C4 tracked enumeration must be non-empty ───────────────────────────────
-git -C "$ROOT" ls-files > "$WORK/tracked.tsv" 2>/dev/null || blind "git ls-files failed in $ROOT"
+git -C "${ROOT:?}" ls-files > "$WORK/tracked.tsv" 2>/dev/null || blind "git ls-files failed in ${ROOT:?}"
 tracked_n=$(grep -c . "$WORK/tracked.tsv" || true)
 [ "$tracked_n" -ge 1 ] || blind "the tracked-file enumeration is empty — an empty index is BLIND, never PASS (§11.4.201(6))"
 pass "C4 tracked-file enumeration: $tracked_n path(s)"

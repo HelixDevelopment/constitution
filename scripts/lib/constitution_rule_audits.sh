@@ -399,7 +399,7 @@ cra_const050a() {
     local tmpd candidates hits
     tmpd="$(mktemp -d)" || { printf 'BLIND CONST-050(A) — mktemp failed\n'; printf 'AUDIT|const050a_mock_from_production|BLIND|0|0\n'; return 2; }
     # shellcheck disable=SC2064
-    trap "rm -rf -- '$tmpd'" RETURN
+    trap "rm -rf -- '${tmpd:?}'" RETURN
     candidates="$tmpd/candidates"; hits="$tmpd/hits"
     : > "$candidates"
     local path checked=0

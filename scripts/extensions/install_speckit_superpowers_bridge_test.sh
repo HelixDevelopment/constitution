@@ -114,8 +114,8 @@ SELF_DIR=$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)
 # ROOT = the consumer project root when this canon is vendored as a submodule (superproject of this checkout),
 # else the canon checkout itself. Never a blind 3-levels-up: in standalone canon that is OUTSIDE the repo and the
 # real-root cases would write qa-results/ there.
-ROOT=$(git -C "$SELF_DIR" rev-parse --show-superproject-working-tree 2>/dev/null)
-[ -n "$ROOT" ] || ROOT=$(git -C "$SELF_DIR" rev-parse --show-toplevel 2>/dev/null)
+ROOT=$(git -C "${SELF_DIR:?}" rev-parse --show-superproject-working-tree 2>/dev/null)
+[ -n "$ROOT" ] || ROOT=$(git -C "${SELF_DIR:?}" rev-parse --show-toplevel 2>/dev/null)
 [ -n "$ROOT" ] || ROOT=$(cd "$SELF_DIR/../.." >/dev/null 2>&1 && pwd)
 INSTALLER="$SELF_DIR/install_speckit_superpowers_bridge.sh"
 QUIET=0

@@ -328,7 +328,7 @@ _fc_timer_resolve_default_repo_root() {
     root="$( . "$_FC_TIMER_LAYOUT_LIB" 2>/dev/null && cl_owner_project_of "$_FC_TIMER_CANON_DIR" 2>/dev/null )" || root=""
   fi
   if [ -z "$root" ] && command -v git >/dev/null 2>&1; then
-    root="$(git -C "$_FC_TIMER_CANON_DIR" rev-parse --show-superproject-working-tree 2>/dev/null)" || root=""
+    root="$(git -C "${_FC_TIMER_CANON_DIR:?}" rev-parse --show-superproject-working-tree 2>/dev/null)" || root=""
   fi
   [ -n "$root" ] || root="$_FC_TIMER_CANON_DIR"
   _FC_TIMER_DEFAULT_REPO_ROOT="$root"

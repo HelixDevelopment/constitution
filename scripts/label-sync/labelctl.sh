@@ -50,7 +50,7 @@ build() {
     if command -v flock >/dev/null 2>&1; then flock 9; else echo "labelctl.sh: flock absent; unserialised build" >&2; fi
     # re-check after acquiring the lock (another process may have built)
     if ! stale "$BIN_DIR/labelctl" && ! stale "$BIN_DIR/label-busd"; then exit 0; fi
-    cd "$SELF" && GOPROXY=off GOFLAGS=-buildvcs=false nice -n 10 go build -o "$BIN_DIR/" ./cmd/labelctl ./cmd/label-busd \
+    cd "${SELF:?}" && GOPROXY=off GOFLAGS=-buildvcs=false nice -n 10 go build -o "$BIN_DIR/" ./cmd/labelctl ./cmd/label-busd \
       && ls_src_digest "$SELF" >"$BIN_DIR/.source-digest"
   ) 9>"$lock" || { echo "labelctl.sh: build failed" >&2; return 2; }
 }

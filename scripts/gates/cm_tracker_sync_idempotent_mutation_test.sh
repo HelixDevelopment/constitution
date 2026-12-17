@@ -16,7 +16,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GATE="$HERE/cm_tracker_sync_idempotent.sh"
-ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/../.." && pwd))"
+ROOT="$(git -C "${HERE:?}" rev-parse --show-toplevel 2>/dev/null || (cd "${HERE:?}/../.." && pwd))"
 REALBIN="$ROOT/scripts/workable-items/workable-items"
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 [ -x "$REALBIN" ] || { echo "mutation test: BLIND (real renderer absent: $REALBIN)"; exit 2; }

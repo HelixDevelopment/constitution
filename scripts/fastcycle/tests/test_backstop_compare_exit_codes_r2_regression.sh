@@ -26,7 +26,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 2 I-R2-6 regression: backstop_compare.py C-001-aligned exit codes =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 
 # -----------------------------------------------------------------------
 # R1 (golden-good): matching change_id, one FAIL both lanes, one PASS both

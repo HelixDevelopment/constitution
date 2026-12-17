@@ -11,8 +11,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 P=0; F=0
 ok(){ if [ "$2" = "$3" ]; then echo "ok - $1"; P=$((P+1)); else echo "not ok - $1 (got [$2] want [$3])"; F=$((F+1)); fi; }
-W="$(mktemp -d "${TMPDIR:-$HOME/.cache/claude-tmp}/cpse.XXXXXX")"; trap 'rm -rf "$W"' EXIT
-cd "$W" || exit 2
+W="$(mktemp -d "${TMPDIR:-$HOME/.cache/claude-tmp}/cpse.XXXXXX")"; trap 'rm -rf "${W:?}"' EXIT
+cd "${W:?}" || exit 2
 bash "$HERE/cm_covenant_114_287_propagation.sh" --root "$REPO" >"$W/out" 2>&1
 ok "fixture CLAUDE.md not reported MISSING" "$(grep -c 'submodules/superspec/examples/static-landing-page/CLAUDE.md' "$W/out")" 0
 ok "superspec exclusion reported as applied" "$(grep -c 'EXCLUDED  \*/submodules/superspec/examples/\*' "$W/out" | awk '{print ($1>0)?"yes":"no"}')" yes

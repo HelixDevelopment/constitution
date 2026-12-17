@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENG="$HERE/lib/covenant_propagation_engine.sh"
 P=0; F=0
 ok(){ if [ "$2" = "$3" ]; then echo "ok - $1"; P=$((P+1)); else echo "not ok - $1 (got [$2] want [$3])"; F=$((F+1)); fi; }
-W="$(mktemp -d "${TMPDIR:-$HOME/.cache/claude-tmp}/cpdr.XXXXXX")"; trap 'rm -rf "$W"' EXIT
+W="$(mktemp -d "${TMPDIR:-$HOME/.cache/claude-tmp}/cpdr.XXXXXX")"; trap 'rm -rf "${W:?}"' EXIT
 # unit: helper, hub-as-itself
 mkdir -p "$W/hub/.git" "$W/cons/.git" "$W/cons/constitution" "$W/cons2/constitution" "$W/elsewhere"
 # shellcheck disable=SC1090

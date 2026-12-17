@@ -42,7 +42,7 @@ say_pend() { echo "PENDING ${GATE}: $1 (consumer wiring not yet landed — §11.
 if [ ! -d "${MODULE_DIR}/cmd/doc_integrity" ]; then
   say_fail "doc_integrity module missing at ${MODULE_DIR}"
 else
-  if ( cd "${MODULE_DIR}" && GOFLAGS=-mod=mod go build ./... ) >/dev/null 2>&1; then
+  if ( cd "${MODULE_DIR:?}" && GOFLAGS=-mod=mod go build ./... ) >/dev/null 2>&1; then
     say_pass "(i) module builds"
   else
     say_fail "(i) module does NOT build"
@@ -50,7 +50,7 @@ else
 fi
 
 # (ii) selfcheck exits 0.
-if ( cd "${MODULE_DIR}" && GOFLAGS=-mod=mod go run ./cmd/doc_integrity selfcheck ) >/dev/null 2>&1; then
+if ( cd "${MODULE_DIR:?}" && GOFLAGS=-mod=mod go run ./cmd/doc_integrity selfcheck ) >/dev/null 2>&1; then
   say_pass "(ii) selfcheck GREEN (golden good/bad/negative-control)"
 else
   say_fail "(ii) selfcheck FAILED — validator itself is bluffing"
@@ -71,7 +71,7 @@ fi
 # (iv)+(v) consumer checkset present + live doc-set verifies.
 if [ -n "${checkset}" ] && [ -f "${checkset}" ]; then
   say_pass "(iv) consumer checkset exists: ${checkset}"
-  if ( cd "${MODULE_DIR}" && GOFLAGS=-mod=mod go run ./cmd/doc_integrity verify "${checkset}" --repo-root "${repo_root}" --quiet ); then
+  if ( cd "${MODULE_DIR:?}" && GOFLAGS=-mod=mod go run ./cmd/doc_integrity verify "${checkset}" --repo-root "${repo_root}" --quiet ); then
     say_pass "(v) live doc-set verifies clean"
   else
     rc=$?

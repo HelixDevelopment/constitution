@@ -58,7 +58,7 @@ md5_before_reg="$(md5sum "$registry"  | awk '{print $1}')"
 md5_before_gate="$(md5sum "$gate"     | awk '{print $1}')"
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "${tmp:?}"' EXIT
 fails=0
 
 # The seeded row this mutation operates on. Chosen from the shipped registry

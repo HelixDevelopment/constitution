@@ -98,7 +98,7 @@ _root_of() { local d="$1" sp; sp="$(git -C "$d" rev-parse --show-superproject-wo
 if [ -z "$PROJECT" ]; then
     cands=()
     [ -n "${CLAUDE_PROJECT_DIR:-}" ] && cands+=("$CLAUDE_PROJECT_DIR")
-    sroot="$(_root_of "$HERE")"; [ -n "$sroot" ] && cands+=("$sroot")
+    sroot="$(_root_of "${HERE:?}")"; [ -n "$sroot" ] && cands+=("$sroot")
     cands+=("$HERE/../.." "$PWD")
     tried=""
     for c in "${cands[@]}"; do

@@ -35,7 +35,7 @@ ok() { pass=$((pass + 1)); echo "ok $*"; }
 notok() { failx; echo "NOT ok $*"; }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "${TMP:?}"' EXIT
 
 echo "=== R11 regression guard (handoff.py): control needle ==="
 for p in "$IMPL" "$LIB" "$EXLIB" "$RRDIR/rr_negctrl_all_unchanged/handoff.json"; do

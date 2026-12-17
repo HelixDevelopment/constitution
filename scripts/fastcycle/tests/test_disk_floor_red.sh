@@ -28,7 +28,7 @@ if [ ! -f "$TOOL" ]; then
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "${WORK:?}"' EXIT
 
 CFG="$WORK/fastcycle.yaml"
 cat > "$CFG" <<'YAML'
@@ -50,7 +50,7 @@ host:
   needle_scratch_dir: "qa-results/fastcycle/_host_needle_t145"
 YAML
 
-cd "$REPO_ROOT" || exit 1
+cd "${REPO_ROOT:?}" || exit 1
 
 # --- golden: simulated free-space drop below the largest floor (30 GiB) raises the alert ---
 OUT_BAD="$WORK/floor_bad.json"

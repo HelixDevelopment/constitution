@@ -31,7 +31,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 echo "== T085 Round 2 I-R2-9 regression: catchset_compare.py independent seed source + seed_conflict + defect_blind =="
 
 SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT INT TERM
+trap 'rm -rf "${SCRATCH:?}"' EXIT INT TERM
 mkdir -p "$SCRATCH/gates" "$SCRATCH/patches" "$SCRATCH/base_tree" "$SCRATCH/workdir"
 
 cat > "$SCRATCH/base_tree/widget.sh" <<'EOF'
