@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T20:59:50Z |
+| Last modified | 2026-12-17T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -50,6 +50,9 @@ Exit codes: `0` PASS · `1` FAIL · `2` BLIND (hook unreadable / the check extra
 lost) · `64` usage.
 
 ## Edge cases
+- **Whole names only.** A `CM-` gate id is matched as a whole name, by the boundary rule of
+  `scripts/lib/gate_name_boundary.sh`: `CM-FOO` in the hook is not covered by `CM-FOO-BAR` or `cm-FOO_x`
+  in the script or in a deferral record, and a name written right after a `\t`, `\n` or `\r` escape is seen.
 - **A check named only inside a comment does NOT count as relocated.** Measured during construction:
   a raw substring match let `# DEFERRED: scripts/gates/cm_beta.sh` satisfy the "script runs it" leg,
   so a target-less deferral passed. The relocation leg now reads non-comment lines only, and the
