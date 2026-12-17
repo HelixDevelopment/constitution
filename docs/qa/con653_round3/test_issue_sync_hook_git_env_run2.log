@@ -1,0 +1,5 @@
+PASS hook resolves the caller's repository through GIT_DIR/GIT_WORK_TREE (work tree without a .git entry; its own check ran)
+PASS hook run with exported GIT_DIR/GIT_WORK_TREE from outside the work tree resolves the repository
+PASS control: no repository -> silent exit 0
+PASS post-merge hook resolves the caller's repository (log written in GIT_DIR)
+pass=4 fail=0

@@ -17,6 +17,7 @@
 # `mktemp` (Python tempfile, `mkdir` under a hard-coded /tmp, `$(mktemp)` inside a child that resets PATH) bypass the shim.
 #   usage: test_tmp_no_leak.sh [TREE]     TREE = repository root to test (default: this repo).
 # RED reproduction: pass a scratch tree built from `git archive HEAD` of the pre-fix commit.
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_HERE="$(cd "$HERE/../.." && pwd)"

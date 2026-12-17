@@ -307,6 +307,18 @@ census_case C2r4d2 0 "$D" "PASS"
 printf '#!/usr/bin/env bash\n# reads lib2 (git inside)\n. "$(dirname "$0")/lib2.sh"\nlib_top\n' >"$D/scripts/reader.sh"
 printf 'scripts/lib2.sh\tsourced-library\tread only\nscripts/reader.sh\tno-git-execution\tclaimed text only\n' >"$D/config/git_env_class_exemptions.tsv"
 census_case C2r4d3 1 "$D" "(R4-2)"
+# R3-D (round 3): a `no-git-execution` row cannot hide a real git command at command position (the covenant_propagation_engine.sh
+# defect: a bare `if ! git -C ... ls-files` in a sourced library under a row that said it runs no git). Message lines that only
+# print the words are text and stay legal.
+D="$(fx r3d scripts/lib3.sh "$(printf '#!/usr/bin/env bash\nlib3_tracked() { if ! git -C "$1" ls-files --error-unmatch -- "$2" >/dev/null 2>&1; then return 2; fi; }')")"
+printf 'scripts/lib3.sh\tno-git-execution\tclaimed text only\n' >"$D/config/git_env_class_exemptions.tsv"
+census_case C2r3d 1 "$D" "(R3-D)"
+D="$(fx r3d2 scripts/lib3.sh "$(printf '#!/usr/bin/env bash\nlib3_msg() { echo "git status is not run here"; printf "%%s\\n" "git log"; }')")"
+printf 'scripts/lib3.sh\tno-git-execution\ttext only\n' >"$D/config/git_env_class_exemptions.tsv"
+census_case C2r3d2 0 "$D" "PASS"
+D="$(fx r3d3 scripts/lib3.sh "$(printf '#!/usr/bin/env bash\nlib3_tracked() { ( %s; exec git "$@" ); }\nlib3_t() { lib3_tracked -C "$1" ls-files; }' "$(printf 'for _ge_v in %s; do unset "$_ge_v"; done; unset _ge_v' "$CANON")")")"
+printf 'scripts/lib3.sh\tsourced-library\tgit only through the scrubbing wrapper\n' >"$D/config/git_env_class_exemptions.tsv"
+census_case C2r3d3 0 "$D" "PASS"
 # R4-3: `set -e; git ...` is not a preamble line
 census_case C2r4e 1 "$(fx r4e scripts/x.sh "$(printf '#!/usr/bin/env bash\nset -e; git init -q x\n%s\ngit add f' "$SCRUB_SH")")" "UNSCRUBBED scripts/x.sh"
 census_case C2r4e3 1 "$(fx r4e3 scripts/x.sh "$(printf '#!/usr/bin/env bash\nset -e; . "$0.lib"\n%s\ngit init -q x' "$SCRUB_SH")")" "UNSCRUBBED scripts/x.sh"

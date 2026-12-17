@@ -19,7 +19,7 @@
 - [Related scripts](#related-scripts)
 - [Last verified date](#last-verified-date)
 
-Source: `constitution/scripts/hooks/issue_sync_post_merge.sh` (21 lines).
+Source: `constitution/scripts/hooks/issue_sync_post_merge.sh`.
 Tests: `constitution/scripts/hooks/test_issue_sync_hooks.sh`.
 
 ## Overview
@@ -73,6 +73,10 @@ log at `.git/issue-sync.log`; that log is the place to look when the mirror is s
 Resolve root → require config + DB → resolve the engine → read the effective mode from the engine's
 validator → if enabled/applied, spawn `apply --apply` detached under a lock, redirecting to
 `.git/issue-sync.log` → exit 0.
+
+The hook passes the work tree and the absolute git dir to the engine (`--repo-root`, `--git-dir`): the engine clears the
+inherited `GIT_*` variables, and after `git --git-dir=X --work-tree=Y merge` the work tree has no `.git` entry to
+rediscover the repository from (CON-653).
 
 ## Related scripts
 
