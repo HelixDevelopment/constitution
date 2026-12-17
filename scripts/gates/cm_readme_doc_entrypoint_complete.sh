@@ -252,12 +252,14 @@ base="$(baseline_value "$baseline")"
 case "$base" in ''|*[!0-9]*) base=-1 ;; esac
 
 if [ "$do_ratchet" -eq 1 ] && [ "$base" -ge 0 ] && [ "$orphans" -lt "$base" ]; then
+    # FU-7: keep every existing comment and blank line (the dated history),
+    # drop only the old value line, then append one dated line and the value.
+    ratchet_tmp="${baseline}.ratchet.$$"
     {
-        printf '# %s ratchet baseline (§%s). One value line: the accepted\n' "$GATE" "$ANCHOR"
-        printf '# max ORPHAN count. Monotone-decreasing: a HIGHER count FAILs.\n'
-        printf '# Tightened by the --ratchet flag. Measured on the recorded date.\n'
+        awk '/^[ \t]*#/ || /^[ \t]*$/ {print}' "$baseline"
+        printf '# %s: ratchet %s -> %s (--ratchet)\n' "$(date -u +%Y-%m-%d)" "$base" "$orphans"
         printf '%s\n' "$orphans"
-    } > "$baseline"
+    } > "$ratchet_tmp" && mv -f -- "$ratchet_tmp" "$baseline"
     echo "${GATE}: ratchet — baseline lowered ${base} -> ${orphans}"
     base="$orphans"
 fi

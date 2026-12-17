@@ -1,7 +1,7 @@
 # Research notes — index
 
-**Revision:** 2
-**Last modified:** 2026-12-07T12:06:31Z
+**Revision:** 3
+**Last modified:** 2026-12-09T14:28:16Z
 
 Index of every Markdown document under `docs/research/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -25,6 +25,11 @@ Investigation write-ups that live directly under `docs/research/` rather than in
 - [Pi TUI slowdown / glitching — measured root cause and remedy](pi_tui_slowdown_root_cause.md)
 - [Why we made so many mistakes — root-cause analysis (§11.4.102)](root_cause_mistake_pattern.md)
 - [TUI glitching / sticking — systematic root-cause investigation (§11.4.102)](tui_glitch_root_cause.md)
+
+## `improvements/constitution-production-readiness/`
+
+- [Helix Constitution Production-Readiness Design and Success Contract](improvements/constitution-production-readiness/00-programme/design-and-success-contract.md)
+- [Reviewer Claim Adjudication](improvements/constitution-production-readiness/01-current-state/reviewer-claim-adjudication.md)
 
 ## `action_prefix_system/`
 
