@@ -21,7 +21,14 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 RECORDER="${CUSTODY_RECORDER:-$HERE/record_custody_pairs.sh}"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/custody_scrub.XXXXXX")" || exit 2
+# The recorder refuses an evidence_dir under a home directory, so the fixtures
+# must not follow a TMPDIR that points into one.
+BASE="$(cd -- "${TMPDIR:-/tmp}" && pwd -P)" || exit 2
+for h in "${HOME:-}" "$(getent passwd "$(id -u)" | cut -d: -f6)"; do
+    [ -n "$h" ] && h="$(cd -- "$h" 2>/dev/null && pwd -P)" || continue
+    [ "$h" != / ] && case "$BASE/" in "$h"/*) BASE=/tmp ;; esac
+done
+TMP="$(mktemp -d "$BASE/custody_scrub.XXXXXX")" || exit 2
 trap 'rm -rf -- "${TMP:?}"' EXIT
 FAKE=fixtureacct
 fail=0
