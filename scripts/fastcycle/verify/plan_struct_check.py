@@ -1185,8 +1185,11 @@ _H3_SECTION_ANY_RE = re.compile(r"^### §")
 # because both tools must agree on what counts as a gate-token spelling for their outputs to be
 # comparable at all -- a producer/verifier agreeing on a SHAPE is not the same as agreeing on a
 # DECISION, constitution 11.4.240).
-# R5-08: left boundary as in gate_ledger.sh extraction (scripts/lib/gate_name_boundary.sh).
-_CM_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])CM-[A-Z0-9][A-Z0-9-]*")
+# The one CM-* name boundary of scripts/lib/gate_name_boundary.sh (both sides, and a printf escape `\t` `\n` `\r` before
+# a name), written out because this file is also run as a lone copy; scripts/fastcycle/tests/test_gate_token_boundary.sh pins them equal.
+_CM_TOKEN_RE = re.compile(
+    r"(?:(?<![A-Za-z0-9_-])|(?<=\\[nrt]))CM-[A-Z0-9][A-Z0-9-]*(?![A-Za-z0-9_-])"
+)
 _CM_TOKEN_TRAIL_RE = re.compile(r"[-.,:;)]+$")
 
 

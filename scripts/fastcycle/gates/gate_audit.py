@@ -613,9 +613,11 @@ def classify_gate(res):
 
 # --- corpus (monolithic multi-gate file) mode ---
 
-# R5-08: the left boundary is the one scripts/lib/gate_name_boundary.sh uses for extraction -- a name may not
-# touch [A-Za-z0-9_-] on its left (so `XCM-FOO`, `xCM-FOO`, `_CM-FOO`, `PRE-CM-FOO` are not CM-FOO).
-CORPUS_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])CM-[A-Z0-9][A-Z0-9-]*")
+# The one CM-* name boundary of scripts/lib/gate_name_boundary.sh (both sides, and a printf escape `\t` `\n` `\r` before
+# a name), written out because this file is also run as a lone copy; scripts/fastcycle/tests/test_gate_token_boundary.sh pins them equal.
+CORPUS_TOKEN_RE = re.compile(
+    r"(?:(?<![A-Za-z0-9_-])|(?<=\\[nrt]))CM-[A-Z0-9][A-Z0-9-]*(?![A-Za-z0-9_-])"
+)
 CORPUS_HEADER_RE = re.compile(r'^\s*echo\s+-n\s+"\s*CM-')
 CORPUS_BOUNDARY_RE = re.compile(r"^#\s*---\s*end|^_fc_section_boundary\b|^#\s*={10,}")
 CORPUS_CALL_SITE_RE = re.compile(

@@ -93,10 +93,25 @@ cat > "$needle" <<'NEEDLE'
 #!/bin/sh
 bash scripts/gates/CM_NEEDLE_PROBE.sh
 NEEDLE
+# A CM- name ends on both sides where scripts/lib/gate_name_boundary.sh says it does (also after a printf escape):
+# `CM-AB-LONG`, `CM-AB_v2`, `PRE-CM-AB` are not CM-AB. Written out so a lone copy of this gate still works;
+# scripts/fastcycle/tests/test_gate_token_boundary.sh compares the behaviour with the library.
+NAME_CLASS='A-Za-z0-9_-'
 extract() {  # extract <file> -> one check token per line, sorted unique
-    grep -vE '^[[:space:]]*#' "$1" 2>/dev/null \
-      | grep -oE '([A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|py))|(CM-[A-Z0-9][A-Z0-9-]*)' \
-      | sort -u
+    local code
+    code="$(grep -vE '^[[:space:]]*#' "$1" 2>/dev/null)"
+    {
+        printf '%s\n' "$code" | grep -oE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|py)'
+        printf '%s\n' "$code" | grep -oE "(\\\\[nrt])?[$NAME_CLASS]+" | sed -E 's/^\\[nrt]//' | grep -xE 'CM-[A-Z0-9][A-Z0-9-]*'
+        true   # an empty half is not a failure (pipefail)
+    } | sort -u
+}
+names() {  # names <check> : filter stdin to the lines that name exactly this check
+    case "$1" in
+        CM-*[!A-Z0-9-]*) grep -F -- "$1" ;;
+        CM-*) grep -E -- "(^|[^$NAME_CLASS]|\\\\[nrt])$1([^$NAME_CLASS]|\$)" ;;
+        *) grep -F -- "$1" ;;
+    esac
 }
 if ! extract "$needle" | grep -qx 'scripts/gates/CM_NEEDLE_PROBE.sh'; then
     rm -f "$needle"; blind "control needle not seen: the check extractor is blind"
@@ -130,9 +145,9 @@ while IFS= read -r chk; do
     # (a) the script RUNS it — a raw substring hit anywhere would let a comment
     #     that merely MENTIONS the check satisfy the relocation (§11.4.201(7)(a)
     #     thing-vs-carrier), so only non-comment lines count here.
-    if grep -vE '^[[:space:]]*#' "$script" | grep -qF -- "$chk"; then continue; fi
+    if grep -vE '^[[:space:]]*#' "$script" | names "$chk" >/dev/null; then continue; fi
     # (b) a deferral record names it AND its target (a non-empty right side).
-    if grep -F -- "$MARKER" "$script" | grep -F -- "$chk" \
+    if grep -F -- "$MARKER" "$script" | names "$chk" \
          | grep -qE -- "->[[:space:]]*[^[:space:]]"; then
         continue
     fi
