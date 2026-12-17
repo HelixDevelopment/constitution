@@ -18,6 +18,8 @@
 # Side effects: writes only inside one mktemp directory, removed on exit.
 # Dependencies: bash, python3, sqlite3, git, sha256sum.
 set -uo pipefail
+# §11.4.201: an ambient repository-locating GIT_* variable must not redirect git
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 RECORDER="${CUSTODY_RECORDER:-$HERE/record_custody_pairs.sh}"

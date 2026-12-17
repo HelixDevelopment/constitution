@@ -191,10 +191,42 @@ func validateCmd(args []string) int {
 	}
 	defer db.Close()
 
-	items, err := loadItems(db)
+	items, violations, gateArmed, err := validateViolations(db, *dbPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "validate: %v\n", err)
 		return exitUsage
+	}
+
+	if len(violations) > 0 {
+		sort.Strings(violations)
+		fmt.Fprintf(os.Stderr, "validate: %d violation(s):\n", len(violations))
+		for _, v := range violations {
+			fmt.Fprintf(os.Stderr, "  - %s\n", v)
+		}
+		return exitUsage
+	}
+	if !gateArmed {
+		// Honest scope line: the record checks and C1 ran; the "a closed Bug
+		// carries a record" checks are not armed on this DB yet.
+		fmt.Println("validate: note — reproduction closure gate NOT armed (run `states freeze`); closed Bugs without a reproduction record are not checked")
+	}
+	fmt.Printf("validate: OK — %d items, all invariants satisfied\n", len(items))
+	return exitOK
+}
+
+// querier is what validate's checks need: a *sql.DB, or a *sql.Tx that judges
+// its own uncommitted writes.
+type querier interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+// validateViolations runs every `validate` invariant over db and returns the
+// items, the violations and whether the closure gate is armed. Read-only.
+func validateViolations(db querier, dbPath string) ([]item, []string, bool, error) {
+	items, err := loadItems(db)
+	if err != nil {
+		return nil, nil, false, err
 	}
 
 	statusSet := map[string]bool{}
@@ -371,7 +403,7 @@ func validateCmd(args []string) int {
 	// Scoped to CLOSED items deliberately (§11.4.201(1) — a guard must assert the
 	// REAL condition and refuse nothing else): the mandate is that a CLOSURE's
 	// evidence resolves. An open item's in-progress note is not a closure claim.
-	if unresolvable, uerr := unresolvableClosureEvidence(db, evidenceRootFor(*dbPath)); uerr != nil {
+	if unresolvable, uerr := unresolvableClosureEvidence(db, evidenceRootFor(dbPath)); uerr != nil {
 		violations = append(violations, fmt.Sprintf("closure-evidence integrity query: %v", uerr))
 	} else {
 		violations = append(violations, unresolvable...)
@@ -394,26 +426,12 @@ func validateCmd(args []string) int {
 	// evidence that resolves, a recorded blocker); the body records agree with
 	// the columns (column↔body, the Status-guard counterpart); and the closure
 	// invariants hold (C1 always; C2/C3 once `states freeze` armed the gate).
-	gateArmed, gerr := statesValidation(db, items, evidenceRootFor(*dbPath), &violations)
+	gateArmed, gerr := statesValidation(db, items, evidenceRootFor(dbPath), &violations)
 	if gerr != nil {
 		violations = append(violations, fmt.Sprintf("reproduction-state integrity query: %v", gerr))
 	}
 
-	if len(violations) > 0 {
-		sort.Strings(violations)
-		fmt.Fprintf(os.Stderr, "validate: %d violation(s):\n", len(violations))
-		for _, v := range violations {
-			fmt.Fprintf(os.Stderr, "  - %s\n", v)
-		}
-		return exitUsage
-	}
-	if !gateArmed {
-		// Honest scope line: the record checks and C1 ran; the "a closed Bug
-		// carries a record" checks are not armed on this DB yet.
-		fmt.Println("validate: note — reproduction closure gate NOT armed (run `states freeze`); closed Bugs without a reproduction record are not checked")
-	}
-	fmt.Printf("validate: OK — %d items, all invariants satisfied\n", len(items))
-	return exitOK
+	return items, violations, gateArmed, nil
 }
 
 // statesValidation appends every §11.4.292 state violation to *violations and
@@ -421,7 +439,7 @@ func validateCmd(args []string) int {
 //
 // §1.1 PAIRED-MUTATION SENTINEL: replacing this body with `return true, nil`
 // removes every state invariant; states_cli_test.go then FAILs.
-func statesValidation(db *sql.DB, items []item, evidenceRoot string, violations *[]string) (bool, error) {
+func statesValidation(db querier, items []item, evidenceRoot string, violations *[]string) (bool, error) {
 	for _, it := range items {
 		for _, p := range stateRecordProblems(it.States, evidenceRoot) {
 			*violations = append(*violations, fmt.Sprintf("%s [%s/%s]: %s", it.AtmID, it.CurrentLocation, it.repOrDefault(), p))
@@ -452,7 +470,7 @@ func statesValidation(db *sql.DB, items []item, evidenceRoot string, violations 
 // §1.1 PAIRED-MUTATION SENTINEL: replacing this function's body with
 // `return nil, nil` removes the guard; atm627_integrity_guard_test.go then FAILs
 // — proving the guard is not a tautology.
-func danglingItemSegments(db *sql.DB) ([]string, error) {
+func danglingItemSegments(db querier) ([]string, error) {
 	// A kind='item' segment is DANGLING when the LEFT JOIN to items on
 	// (atm_id, current_location=document, representation) finds no partner. The
 	// representation defaults to 'section' on both sides (COALESCE) to mirror
@@ -657,7 +675,7 @@ func typeStatusMismatches(items []item) []string {
 // §1.1 PAIRED-MUTATION SENTINEL: replacing this function's body with
 // `return nil, nil` removes the guard; validate_evidence_test.go then FAILs —
 // proving the guard is not a tautology.
-func unresolvableClosureEvidence(db *sql.DB, evidenceRoot string) ([]string, error) {
+func unresolvableClosureEvidence(db querier, evidenceRoot string) ([]string, error) {
 	rows, err := db.Query(`
 		SELECT h.id, h.atm_id, h.event_type, h.on_date, h.evidence_path
 		FROM item_history h
@@ -725,7 +743,7 @@ func firstLine(s string) string {
 // §1.1 PAIRED-MUTATION SENTINEL: replacing this function's body with `return nil, nil`
 // removes the guard; TestATM627_SegmentBackfill_ValidateCatchesMissingSegments (RED
 // polarity per §11.4.115) then FAILs — proving the guard is not a tautology.
-func itemsMissingSegments(db *sql.DB) ([]string, error) {
+func itemsMissingSegments(db querier) ([]string, error) {
 	rows, err := db.Query(`
 		SELECT i.atm_id, i.current_location, COALESCE(i.representation,'section')
 		FROM items i

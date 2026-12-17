@@ -188,7 +188,7 @@ func stampStates(cur, r stateRecord, by, at string) (stateRecord, string, error)
 
 // loadClosureGate reads the arming marker, the exemptions and the §11.4.90
 // obsolete reasons.
-func loadClosureGate(db *sql.DB) (closureGate, error) {
+func loadClosureGate(db querier) (closureGate, error) {
 	g := closureGate{exempt: map[string]string{}, obsoleteReason: map[string]string{}}
 	var armedAt string
 	err := db.QueryRow(`SELECT value FROM meta WHERE key='repro_gate_armed_at'`).Scan(&armedAt)

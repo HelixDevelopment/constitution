@@ -245,18 +245,32 @@ A local operator account name that reached tracker cells is removed by this verb
 it walks every table from the schema, so a new column is covered without an edit.
 
 - `--db` must name an existing regular file; a missing path is refused, never created.
-- `--repo-root` (repeatable) must be an absolute directory other than `/`. A path
-  under it becomes repo-relative only where the root begins a path (start of a
-  value or after a delimiter); inside `file://...`, another path or a sibling
-  directory name it is left alone and only the account name becomes `USER`.
+- `--repo-root` (repeatable) must be an absolute path other than `/`, without
+  control characters; its existence is not checked. A path under it becomes
+  repo-relative only where the root begins a path (start of a value or after a
+  delimiter); inside `file://...`, another path or a sibling directory name it is
+  left alone and only the account name becomes `USER`.
+- The root also stays where the rest would read differently on its own: it starts
+  with one of `~ # - $ ! : + * ? % ^`, or its first part is only dots. With nested
+  roots the longest one decides, whatever the argument order.
 - `--account` defaults to `$HELIX_LOCAL_USER`, else the running OS account. Names
-  too common to tell apart from ordinary text are refused.
-- Without `--apply` nothing is written; every changed line is listed old -> new
-  with the account name shown as `<U>`.
+  too common to tell apart from ordinary text, names that are part of `USER` and
+  names with control characters or invalid UTF-8 are refused, as is a `--db`
+  path holding `?`.
+- Without `--apply` the file is opened read-only; every changed line is listed
+  old -> new with the account name shown as `<U>`.
 - With `--apply` each affected item gets one `Updated` history row (it names the
-  columns and the rewritten `item_history` row ids, never the old value), the
-  modification stamps move, the file is `VACUUM`ed and its raw bytes (and `-wal`,
+  columns and the rewritten `item_history` row ids, never the old value),
+  `items.last_modified` and `meta.last_modified` move, the file is `VACUUM`ed and its raw bytes (and `-wal`,
   `-journal`) are re-read. That check also runs when no cell needed a rewrite.
+- A table without an `atm_id` column (`meta`, `group_paths`, a custom table) and
+  a row whose `atm_id` is empty get no history row.
+- The reproduction and investigation `*_updated_at` / `*_updated_by` stamps do not
+  move: they are part of the body record lines and this verb rewrites text, not
+  state.
+- The `validate` checks run inside the writing transaction before and after the
+  rewrite; if anything new would be reported (for example an evidence path below a
+  directory named after the account), nothing is written and the run exits 1.
 
 Exit: `0` done or dry run; `1` refused, the rewrite wrote nothing; `4` the rewrite
 is committed or was not needed, but the file may still hold the name.

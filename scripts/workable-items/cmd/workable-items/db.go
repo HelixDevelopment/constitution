@@ -1166,7 +1166,7 @@ func nullableRaw(s, kind string) any {
 // additive: two new trailing struct fields + two new SELECT columns; every
 // existing caller (validateCmd, export, sync round-trip) is unaffected because
 // none of them constructs an `item{}` via positional (unkeyed) literal.
-func loadItems(db *sql.DB) ([]item, error) {
+func loadItems(db querier) ([]item, error) {
 	rows, err := db.Query(`SELECT atm_id, type, status,
 		COALESCE(severity,''), title, description,
 		COALESCE(forensic_anchor,''), COALESCE(closure_criteria,''),
@@ -1201,7 +1201,7 @@ func loadItems(db *sql.DB) ([]item, error) {
 
 // renderDocument reassembles a document's source text from doc_segments +
 // items.body_md, walked in seq order — the byte-identical-round-trip path.
-func renderDocument(db *sql.DB, document string) (string, error) {
+func renderDocument(db querier, document string) (string, error) {
 	// Body lookup scoped to THIS document AND keyed by (atm_id, representation):
 	// the same atm_id may exist in both trackers (Issues tombstone + Fixed
 	// closure) AND, within ONE tracker, under BOTH a pipe-table row + an H2

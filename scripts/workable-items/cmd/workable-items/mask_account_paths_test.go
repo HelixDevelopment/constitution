@@ -322,10 +322,11 @@ func TestMaskAccountPathsBumpsModificationStamps(t *testing.T) {
 	if got := maskQuery(t, dbPath, `SELECT CAST(last_modified AS TEXT) FROM meta WHERE key='mask_probe'`); got == old {
 		t.Error("meta.last_modified not bumped")
 	}
-	if at, by := get("reproduction_updated_at"), get("reproduction_updated_by"); at == oldAt || by != "AI" {
-		t.Errorf("reproduction stamp not bumped: %q by %q", at, by)
+	// The verb rewrites text, not state: a state block's stamps are part of its
+	// body record line, so moving them would desync the two (§11.4.294).
+	if at, by := get("reproduction_updated_at"), get("reproduction_updated_by"); at != oldAt || by != "User" {
+		t.Errorf("reproduction stamp changed: %q by %q", at, by)
 	}
-	// Investigation cells held no name, so their stamp stays.
 	if at, by := get("investigation_updated_at"), get("investigation_updated_by"); at != oldAt || by != "User" {
 		t.Errorf("investigation stamp changed: %q by %q", at, by)
 	}
@@ -343,5 +344,261 @@ func TestMaskAccountPathsAuditNamesHistoryRows(t *testing.T) {
 	audit := maskQuery(t, dbPath, `SELECT reason FROM item_history WHERE atm_id=? ORDER BY id DESC LIMIT 1`, id)
 	if !strings.Contains(audit, "item_history rows rewritten: "+rows) {
 		t.Fatalf("audit row does not name history rows %q: %q", rows, audit)
+	}
+}
+
+// seedEveryFamily writes the name, through the engine's own verbs, into every
+// column family the masking verb can rewrite.
+func seedEveryFamily(t *testing.T, evDir string) string {
+	t.Helper()
+	dbPath := newTestDB(t)
+	dir := filepath.Dir(dbPath)
+	for _, f := range []string{"ev/red.txt", evDir + "/red.txt"} {
+		p := filepath.Join(dir, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("captured\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := "/home/" + fakeAccount + "/w"
+	run := func(what string, code int) {
+		t.Helper()
+		if code != exitOK {
+			t.Fatalf("seed %s exited %d", what, code)
+		}
+	}
+	for _, id := range []string{"WIT-911", "WIT-912", "WIT-913", "WIT-914"} {
+		run("add "+id, addCmd([]string{"--db", dbPath, "--id", id, "--title", "probe under " + at,
+			"--description", "a sufficiently long description naming " + at + " for the floor",
+			"--created-by", fakeAccount, "--assigned-to", fakeAccount, "Bug", "Low"}))
+	}
+	run("states", updateCmd([]string{"--db", dbPath, "--id", "WIT-911", "--states-updated-by", "AI",
+		"--reproduction-state", "reproduced-live", "--reproduction-surface", "live-target",
+		"--reproduction-evidence", evDir + "/red.txt", "--reproduction-red-cmd", "cat " + at,
+		"--reproduction-green-cmd", "ls " + at, "--reproduction-env", "host of " + fakeAccount,
+		"--reproduction-signature", at + " appears", "--investigation-state", "root-cause-found-with-evidence",
+		"--investigation-root-cause", "the path " + at + " is stored", "--investigation-evidence", evDir + "/red.txt"}))
+	run("blocked repro", updateCmd([]string{"--db", dbPath, "--id", "WIT-912", "--states-updated-by", "AI",
+		"--reproduction-state", reproBlocked, "--reproduction-blocker", "no access to " + at}))
+	run("block", blockCmd([]string{"--db", dbPath, "--id", "WIT-913", "--details", "run " + at,
+		"--why", "only " + fakeAccount + " holds the key", "--unblock", "[A] " + at + " is readable; [B] a new key", "--who", fakeAccount}))
+	run("close", closeCmd([]string{"--db", dbPath, "--status", "obsolete", "--evidence", "ev/red.txt", "WIT-914"}))
+	run("obsolete details", obsoleteDetailsCmd([]string{"--db", dbPath, "--since", "2026-01-01",
+		"--reason", "superseded-by-design-change", "--superseding", "the copy under " + at,
+		"--evidence", "ev/red.txt", "WIT-914"}))
+	maskExec(t, dbPath, `INSERT OR REPLACE INTO meta(key,value) VALUES('mask_probe',?)`, at)
+	maskExec(t, dbPath, `UPDATE item_history SET reason = COALESCE(reason,'') || ?`, " in "+at)
+	maskExec(t, dbPath, `INSERT INTO doc_segments(document,seq,kind,raw) VALUES('Issues',9000,'raw',?)`, "prose "+at+"\n")
+	return dbPath
+}
+
+// What validate accepted before the rewrite it must accept after it.
+func TestMaskAccountPathsKeepsValidateClean(t *testing.T) {
+	dbPath := seedEveryFamily(t, "ev")
+	if code := validateCmd([]string{"--db", dbPath}); code != exitOK {
+		t.Fatalf("BLIND: the seed does not validate (exit %d)", code)
+	}
+	for _, f := range [][2]string{{"items", "title"}, {"items", "description"}, {"items", "body_md"},
+		{"items", "created_by"}, {"items", "assigned_to"}, {"items", "reproduction_red_cmd"},
+		{"items", "reproduction_green_cmd"}, {"items", "reproduction_env"}, {"items", "reproduction_signature"},
+		{"items", "reproduction_blocker"}, {"items", "investigation_root_cause"},
+		{"operator_block_details", "what"}, {"operator_block_details", "unblock_condition"},
+		{"meta", "value"}, {"doc_segments", "raw"}, {"obsolete_details", "superseding_item"},
+		{"item_history", "reason"}} {
+		q := `SELECT COUNT(*) FROM ` + f[0] + ` WHERE instr(lower(` + f[1] + `), ?) > 0`
+		if maskQuery(t, dbPath, q, fakeAccount) == "0" {
+			t.Errorf("BLIND: %s.%s holds no name", f[0], f[1])
+		}
+	}
+	out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply"})
+	if code != exitOK {
+		t.Fatalf("apply exited %d: %s", code, out)
+	}
+	if code := validateCmd([]string{"--db", dbPath}); code != exitOK {
+		t.Fatalf("validate exits %d after the rewrite", code)
+	}
+}
+
+// A rewrite that would break an invariant validate checks (here an evidence path
+// below a directory named after the account) is refused, nothing written.
+func TestMaskAccountPathsRefusesToBreakValidate(t *testing.T) {
+	dbPath := seedEveryFamily(t, "ev/"+fakeAccount)
+	if code := validateCmd([]string{"--db", dbPath}); code != exitOK {
+		t.Fatalf("BLIND: the seed does not validate (exit %d)", code)
+	}
+	before, _ := os.ReadFile(dbPath)
+	out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply"})
+	if code != exitUsage {
+		t.Fatalf("apply exited %d: %s", code, out)
+	}
+	if strings.Contains(strings.ToLower(out), fakeAccount) || !strings.Contains(out, "WIT-911") {
+		t.Fatalf("refusal must name the item and hide the name: %s", out)
+	}
+	if after, _ := os.ReadFile(dbPath); !bytes.Equal(before, after) {
+		t.Fatal("refused run changed the database")
+	}
+}
+
+// Each delimiter is spelled out here, not read from the constants under test.
+func TestMaskValueDelimiters(t *testing.T) {
+	nameRE := regexp.MustCompile("(?i)" + fakeAccount)
+	for _, lead := range []string{" ", "\t", "\r", "\n", "\"", "'", "`", "=", "(", "[", "{", "<", ">", ",", ";", "|"} {
+		if got := maskValue("k"+lead+"/srv/co/a", nameRE, []string{"/srv/co"}); got != "k"+lead+"a" {
+			t.Errorf("lead %q: %q", lead, got)
+		}
+	}
+	for _, end := range []string{" ", "\t", "\r", "\n", "\"", "'", "`", "=", "(", "[", "{", "<", ">", ",", ";", "|",
+		")", "]", "}", "/", "&"} {
+		v := "cd /srv/co/" + end + "z"
+		if got := maskValue(v, nameRE, []string{"/srv/co"}); got != v {
+			t.Errorf("end %q: %q", end, got)
+		}
+	}
+}
+
+// A rest that means something else without the root keeps the root.
+func TestMaskValueKeepsRootWhenTheRestChangesMeaning(t *testing.T) {
+	nameRE := regexp.MustCompile("(?i)" + fakeAccount)
+	root := []string{"/srv/co"}
+	for _, rest := range []string{"~x", "~/x", "#x", "-rf", "$HOME", "!x", ":x", "+x", "*", ".", "./x", "..", "../x", "...", ".)", ".. b"} {
+		v := "see /srv/co/" + rest
+		if got := maskValue(v, nameRE, root); got != v {
+			t.Errorf("maskValue(%q) = %q", v, got)
+		}
+	}
+	for _, rest := range []string{".claude/x", "..hidden", "a~", "a#b", "x-y"} {
+		if got := maskValue("/srv/co/"+rest, nameRE, root); got != rest {
+			t.Errorf("maskValue(/srv/co/%s) = %q", rest, got)
+		}
+	}
+}
+
+// The order of --repo-root arguments must not change the result.
+func TestMaskValueNestedRootsLongestWins(t *testing.T) {
+	nameRE := regexp.MustCompile("(?i)" + fakeAccount)
+	for _, roots := range [][]string{{"/srv/co", "/srv/co/sub"}, {"/srv/co/sub", "/srv/co/"}} {
+		for _, c := range [][2]string{
+			{"/srv/co/sub/x /srv/co/y", "x y"},
+			{"/srv/co/sub/ /srv/co/sub", "/srv/co/sub/ sub"},
+		} {
+			if got := maskValue(c[0], nameRE, roots); got != c[1] {
+				t.Errorf("roots %v: maskValue(%q) = %q, want %q", roots, c[0], got, c[1])
+			}
+		}
+	}
+}
+
+func TestMaskResidueReadsSidecars(t *testing.T) {
+	nameRE := regexp.MustCompile("(?i)" + fakeAccount)
+	for _, suffix := range []string{"", "-wal", "-journal"} {
+		db := filepath.Join(t.TempDir(), "x.db")
+		for _, s := range []string{"", suffix} {
+			body := "clean"
+			if s == suffix {
+				body = "/home/" + fakeAccount
+			}
+			if err := os.WriteFile(db+s, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if held, err := maskResidue(db, nameRE); err != nil || held != "x.db"+suffix {
+			t.Errorf("name in %q: held=%q err=%v", "x.db"+suffix, held, err)
+		}
+	}
+}
+
+func TestMaskAccountPathsDryRunWritesNothing(t *testing.T) {
+	empty := filepath.Join(t.TempDir(), "empty.db")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	foreign := filepath.Join(t.TempDir(), "foreign.db")
+	db, err := sql.Open("sqlite3", foreign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE only_mine(v TEXT); INSERT INTO only_mine VALUES('/home/` + fakeAccount + `')`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	for _, p := range []string{empty, foreign} {
+		before, _ := os.ReadFile(p)
+		if out, code := maskCapture(t, []string{"--db", p, "--account", fakeAccount}); code != exitOK {
+			t.Errorf("dry run on %s exited %d: %s", filepath.Base(p), code, out)
+		}
+		if after, _ := os.ReadFile(p); !bytes.Equal(before, after) {
+			t.Errorf("dry run wrote into %s (%d -> %d bytes)", filepath.Base(p), len(before), len(after))
+		}
+	}
+}
+
+// Arguments that cannot be handled are refused, never a panic.
+func TestMaskAccountPathsRefusesUnusableArguments(t *testing.T) {
+	dbPath, _ := seedNamed(t, "/nowhere")
+	before, _ := os.ReadFile(dbPath)
+	for _, extra := range [][]string{
+		{"--account", "ali\nce"}, {"--account", "ali\tce"}, {"--account", "ali\xffce"},
+		// The replacement USER would itself hold these names.
+		{"--account", "use"}, {"--account", "SER"},
+		{"--account", fakeAccount, "--repo-root", "/srv/co\nx"},
+		{"--account", fakeAccount, "--repo-root", "/srv/co\rx"},
+		{"--account", fakeAccount, "--repo-root", "/srv/co\xff"},
+	} {
+		for _, mode := range [][]string{nil, {"--apply"}} {
+			args := append(append([]string{"--db", dbPath}, extra...), mode...)
+			if _, code := maskCapture(t, args); code != exitUsage {
+				t.Errorf("%q accepted (exit %d)", args[2:], code)
+			}
+		}
+	}
+	if after, _ := os.ReadFile(dbPath); !bytes.Equal(before, after) {
+		t.Fatal("a refused argument changed the database")
+	}
+	// Refused up front, not only when the database happens to hold the name.
+	empty := newTestDB(t)
+	created, err := openDB(empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created.Close()
+	if _, code := maskCapture(t, []string{"--db", empty, "--account", fakeAccount}); code != exitOK {
+		t.Fatalf("control: the empty database is refused for any name (exit %d)", code)
+	}
+	for _, name := range []string{"use", "SER"} {
+		if out, code := maskCapture(t, []string{"--db", empty, "--account", name}); code != exitUsage {
+			t.Errorf("%q accepted on a database without it (exit %d): %s", name, code, out)
+		}
+	}
+}
+
+// A row with no item id is listed without an empty field.
+func TestMaskAccountPathsDryRunLineWithoutItem(t *testing.T) {
+	dbPath := newTestDB(t)
+	maskExec(t, dbPath, `INSERT INTO meta(key,value) VALUES('mask_probe',?)`, "/home/"+fakeAccount)
+	out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount})
+	if code != exitOK || !strings.Contains(out, " line 1: ") || strings.Contains(out, "  line 1") {
+		t.Fatalf("exit %d, output %q", code, out)
+	}
+}
+
+// A "?" in --db would cut the connection string short and open another file.
+func TestMaskAccountPathsRefusesQueryMarkInDBPath(t *testing.T) {
+	dbPath, _ := seedNamed(t, "/nowhere")
+	b, err := os.ReadFile(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	odd := filepath.Join(dir, "a?b.db")
+	if err := os.WriteFile(odd, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := maskCapture(t, []string{"--db", odd, "--account", fakeAccount, "--apply"}); code != exitUsage {
+		t.Errorf("accepted (exit %d): %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a")); !os.IsNotExist(err) {
+		t.Errorf("another file was created: %v", err)
 	}
 }

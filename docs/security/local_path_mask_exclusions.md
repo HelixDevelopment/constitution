@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-17T01:55:00Z |
+| Last modified | 2026-12-17T04:30:00Z |
 | Status | active |
 
 ## Contents
@@ -68,8 +68,9 @@ The 57 cells of that run (measured by comparing the database before and after co
 That run's 46 audit rows (history ids 1362 to 1407) name the columns but not the rewritten history
 ids, and it left `last_modified` and the reproduction stamps unchanged; the run was not repeated.
 The verb now writes the rewritten `item_history` ids into the audit reason, moves
-`items.last_modified`, `meta.last_modified` and, for a changed reproduction or investigation field,
-that block's `*_updated_at` and `*_updated_by`, and exits 4 when the file may still hold the name.
+`items.last_modified` and `meta.last_modified`, leaves the reproduction and investigation stamps
+alone (they are part of the body record lines), rolls back a rewrite after which `validate` would
+report something new, and exits 4 when the file may still hold the name.
 
 The engine binaries were rebuilt with `-trimpath` (`GOEXPERIMENT=nodwarf5 go build -trimpath
 -buildvcs=false -ldflags=-buildid=`), built twice with identical results.

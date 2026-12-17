@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-17T03:30:00Z |
+| Last modified | 2026-12-17T04:30:00Z |
 | Status | active |
 
 ## Overview
@@ -62,6 +62,11 @@ python3 -I scripts/security/local_user_path_scan.py pins --root . PATH...   # ex
 counts only, never file content; the name and each piece of it of five or more characters is
 printed as `<U>`.
 
+Ambient repository-locating `GIT_*` variables (`GIT_DIR`, `GIT_INDEX_FILE` and the rest of the
+`CL_GIT_SCRUB_VARS` list) are removed first, so `--root` alone decides what is read. Inside a commit
+hook the scan therefore reads the repository's own index, not the temporary index of a partial
+commit (`git commit <paths>`).
+
 ## Exit codes
 
 0 pass, 1 hit or stale row, 2 BLIND, 64 usage.
@@ -88,7 +93,7 @@ another operator's account name (the running account is the one searched for).
 
 ## Last verified
 
-2026-12-17: selftest and the paired test (285 cases, 87 mutants, none surviving) on this host.
+2026-12-17: selftest and the paired test (287 cases, 88 mutants, none surviving) on this host.
 
 Five `raise Blind` lines have no case of their own because removing them does not change the verdict:
 the code after each fails and the run still ends `BLIND unexpected` with exit 2 (unsupported zip

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-16T16:00:00Z |
+| Last modified | 2026-12-17T04:30:00Z |
 | Status | active |
 
 ## Overview
@@ -22,7 +22,8 @@ bash scripts/gates/cm_no_local_user_paths.sh [--root R] [--rev REV] [--exclusion
 
 Default: the git index of this repository and the `docs/security/local_path_mask_exclusions.tsv` of
 that same tree (with `--rev`, the file of that commit). `--exclusions` overrides it for tests.
-Stage a change before running it, or name a commit with `--rev`.
+Stage a change before running it, or name a commit with `--rev`. Ambient `GIT_DIR`,
+`GIT_INDEX_FILE` and the other repository-locating variables are ignored: `--root` decides.
 
 ## Outputs and exit codes
 
@@ -41,4 +42,4 @@ exclusions file are BLIND.
 
 ## Last verified
 
-2026-12-16.
+2026-12-17.

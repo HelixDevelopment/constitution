@@ -12,6 +12,8 @@
 # Side effects: writes only below one mktemp directory, removed on exit.
 # Dependencies: bash, git, python3 >= 3.14, pdftotext.
 set -uo pipefail
+# §11.4.201: an ambient repository-locating GIT_* variable must not redirect git
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/cmnlup.XXXXXX")" || exit 1
 trap 'rm -rf -- "${W:?}"' EXIT
@@ -464,7 +466,8 @@ CASES["nest_clean"] = ({"a.gz": NEST}, None, 2)
 EXTRA = ("index_not_worktree", "worktree_only", "rev_head", "generic_name", "no_git",
          "excl_worktree_ignored", "excl_from_index", "excl_from_rev",
          "replaced_blob", "replaced_commit", "unmerged_index", "short_blob_read",
-         "control_negative", "control_view", "control_cell", "tree_part_missing")
+         "control_negative", "control_view", "control_cell", "tree_part_missing",
+         "decoy_git_env", "decoy_git_env_scanner")
 EXCL_PATH = "docs/security/local_path_mask_exclusions.tsv"
 
 
@@ -596,6 +599,21 @@ def one(gate, name):
         # and one that a view cannot find back
         d = build(name, {"a.txt": T("ok")})
         env, want = dict(ENV, HELIX_LOCAL_USER="zqxv" if name == "control_negative" else "abc def"), 2
+    elif name.startswith("decoy_git_env"):
+        # an ambient GIT_DIR / GIT_INDEX_FILE (a hook's, a caller's) names another,
+        # clean repository: the verdict must still be the one of --root (§11.4.201)
+        d = build(name, {"a.txt": T(HOME)})
+        other = build(name + ".decoy", {"a.txt": T("ok")})
+        env = dict(ENV, GIT_DIR=os.path.join(other, ".git"),
+                   GIT_INDEX_FILE=os.path.join(other, ".git", "index"))
+        want = 1
+        if name == "decoy_git_env_scanner":  # the scanner run without the gate
+            scanner = os.path.join(os.path.dirname(gate), "..", "security", "local_user_path_scan.py")
+            r = subprocess.run([sys.executable, "-I", scanner, "scan", "--root", d, "--exclusions", excl],
+                               capture_output=True, text=True, env=env, timeout=600)
+            out = r.stdout + r.stderr
+            ok = r.returncode == want and "HIT " in out and N not in out.lower()
+            return ok, "got=%d want=%d" % (r.returncode, want)
     elif name == "tree_part_missing":
         # git lists a.txt and then fails on the missing subtree: a part listing is not a listing
         d = build(name, {"a.txt": T("ok"), "sub/b.txt": T(HOME)})
@@ -721,6 +739,8 @@ MUTANTS = [
     ('cell_needle_off', S, 'raise Blind("control needle not found in a SQLite cell")', 'pass', ['control_cell']),
     ('negative_control_off', S, 'raise Blind("negative control: a clean text was reported")', 'pass', ['control_negative']),
     ('index_copy_unpinned', S, 'loose.add("unpinned-copy")', 'pass', ['cell_index_only']),
+    # the gate unsets the same variables first, so only the direct scanner run sees this one
+    ('git_env_unscrubbed', S, '    _ge_os.environ.pop(_ge_v, None)', '    pass', ['decoy_git_env_scanner']),
 ]
 alive = 0
 if MODE != "--cases-only":

@@ -10,14 +10,19 @@
 //     begins a path: at the start of a value or after a delimiter;
 //   - every other occurrence of the account name becomes USER.
 //
-// --repo-root must be an absolute directory other than "/". Each affected item
-// gets one `Updated` history row naming the columns (and the rewritten
-// item_history rows), never the value that was there, and its modification
-// stamps move. The file is then VACUUMed so no freed page keeps the old bytes,
+// A rest that would read differently on its own (maskRestChangesMeaning, ".",
+// "..") keeps its root; with nested roots the longest one decides.
+//
+// --repo-root must be an absolute path other than "/". Each affected item gets
+// one `Updated` history row naming the columns (and the rewritten item_history
+// rows), never the value that was there, and its last_modified moves. The
+// reproduction/investigation stamps do not: they are part of the body record
+// lines, and this verb rewrites text, not state. A rewrite after which
+// `validate` reports something new is rolled back. The file is then VACUUMed so no freed page keeps the old bytes,
 // and the raw file is checked, also when no cell needed a rewrite. Without
-// --apply nothing is written; each changed line is listed old -> new with the
-// name shown as <U>. A value it cannot rewrite (a blob, a WITHOUT ROWID table)
-// refuses the whole run.
+// --apply the file is opened read-only; each changed line is listed old -> new with the
+// name shown as <U>. A value it cannot rewrite (a blob, a WITHOUT ROWID table,
+// a result that still holds the name) refuses the whole run.
 //
 // Exit: 0 done (or dry run); 1 refused, nothing written by the rewrite;
 // 4 the rewrite is committed or was not needed, but the file may still hold the
@@ -29,6 +34,7 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -36,7 +42,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // exitMaskResidue: --apply ended with the name still (possibly) in the file.
@@ -93,25 +100,36 @@ func maskAccountPathsCmd(args []string) int {
 	if len(name) < 3 || genericAccounts[strings.ToLower(name)] {
 		return fail("the account name is too short or too generic to mask safely")
 	}
+	if unusableText(name) {
+		return fail("the account name holds a control character or invalid UTF-8")
+	}
 	nameRE = regexp.MustCompile("(?i)" + regexp.QuoteMeta(name))
+	if nameRE.MatchString(maskName) {
+		return fail("the account name is part of the replacement %s", maskName)
+	}
 	for i, r := range roots {
-		if !filepath.IsAbs(r) || filepath.Clean(r) == "/" {
-			return fail("--repo-root %q must be an absolute directory other than /", r)
+		if !filepath.IsAbs(r) || filepath.Clean(r) == "/" || unusableText(r) {
+			return fail("--repo-root %q must be an absolute path other than /, without control characters", r)
 		}
 		roots[i] = filepath.Clean(r)
 	}
-	// openDB creates what is missing; a mistyped --db must not.
+	// openDB creates what is missing; a mistyped --db must not. A "?" would cut
+	// the path openDB builds its connection string from.
 	abs := resolveInvocationRelative(*dbPath)
+	if strings.Contains(abs, "?") {
+		return fail("--db %s: a path holding \"?\" cannot be opened safely", *dbPath)
+	}
 	if st, err := os.Stat(abs); err != nil || !st.Mode().IsRegular() {
 		return fail("--db %s is not an existing database file", *dbPath)
 	}
-	db, err := openDB(*dbPath)
+	// Plan on a read-only handle: openDB creates schema and runs migrations, so
+	// a dry run and a refused run must never reach it.
+	ro, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", Path: abs}).String()+"?mode=ro")
 	if err != nil {
 		return fail("%v", err)
 	}
-	defer db.Close()
-
-	changes, err := planMask(db, nameRE, roots)
+	defer ro.Close()
+	changes, err := planMask(ro, nameRE, roots)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -134,6 +152,20 @@ func maskAccountPathsCmd(args []string) int {
 		}
 		return exitOK
 	}
+	if err := ro.Close(); err != nil {
+		return fail("close: %v", err)
+	}
+	var db *sql.DB
+	if len(changes) == 0 {
+		// Nothing to rewrite: a plain handle, so VACUUM is the only write.
+		db, err = sql.Open("sqlite3", abs)
+	} else if db, err = openDB(*dbPath); err == nil {
+		changes, err = planMask(db, nameRE, roots) // migrations may have moved rows
+	}
+	if err != nil {
+		return fail("%v", err)
+	}
+	defer db.Close()
 	if len(changes) == 0 {
 		// No cell to rewrite, yet freed pages may still hold the name.
 		held, err := maskResidue(abs, nameRE)
@@ -143,7 +175,7 @@ func maskAccountPathsCmd(args []string) int {
 		if held == "" {
 			return exitOK
 		}
-	} else if code := writeMask(db, changes, perItem, fail); code != exitOK {
+	} else if code := writeMask(db, abs, nameRE, roots, changes, perItem, fail); code != exitOK {
 		return code
 	}
 	// Freed pages and record slack still hold the old bytes until a rebuild.
@@ -164,17 +196,20 @@ func maskAccountPathsCmd(args []string) int {
 	return exitOK
 }
 
-// writeMask applies the rewrites, their audit rows and the modification stamps
-// in one transaction.
-func writeMask(db *sql.DB, changes []maskChange, perItem map[string]map[string]int,
-	fail func(string, ...any) int) int {
+// writeMask applies the rewrites, their audit rows and the modification times
+// in one transaction, and commits only if `validate` reports nothing new.
+func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string, changes []maskChange,
+	perItem map[string]map[string]int, fail func(string, ...any) int) int {
 	tx, err := db.Begin()
 	if err != nil {
 		return fail("begin: %v", err)
 	}
 	defer tx.Rollback()
+	_, before, _, err := validateViolations(tx, abs)
+	if err != nil {
+		return fail("validate before the rewrite: %v", err)
+	}
 	historyRows := map[string][]int64{}
-	stamps := map[string]bool{}
 	for _, c := range changes {
 		if _, err := tx.Exec(`UPDATE `+quoteIdent(c.table)+` SET `+quoteIdent(c.column)+`=? WHERE rowid=?`,
 			c.value, c.rowid); err != nil {
@@ -189,20 +224,6 @@ func writeMask(db *sql.DB, changes []maskChange, perItem map[string]map[string]i
 			if _, err := tx.Exec(`UPDATE meta SET last_modified=datetime('now') WHERE rowid=?`, c.rowid); err != nil {
 				return fail("stamp meta: %v", err)
 			}
-		case c.table == "items":
-			for _, block := range []string{"reproduction", "investigation"} {
-				if strings.HasPrefix(c.column, block+"_") {
-					stamps[block+"\x00"+c.atmID] = true
-				}
-			}
-		}
-	}
-	at := recordStatesTimestamp(time.Now())
-	for _, key := range maskKeys(stamps) {
-		block, id, _ := strings.Cut(key, "\x00")
-		if _, err := tx.Exec(`UPDATE items SET `+block+`_updated_at=?, `+block+`_updated_by='AI'
-			WHERE atm_id=? AND `+block+`_state NOT IN ('', ?)`, at, id, stateUnset); err != nil {
-			return fail("stamp %s of %s: %v", block, id, err)
 		}
 	}
 	for _, id := range maskKeys(perItem) {
@@ -221,10 +242,44 @@ func writeMask(db *sql.DB, changes []maskChange, perItem map[string]map[string]i
 			return fail("audit history for %s: %v", id, err)
 		}
 	}
+	_, after, _, err := validateViolations(tx, abs)
+	if err != nil {
+		return fail("validate after the rewrite: %v", err)
+	}
+	if added := newViolations(before, after, nameRE, roots); len(added) > 0 {
+		return fail("refused, nothing written: the rewrite would add %d validate violation(s):\n  %s",
+			len(added), strings.Join(added, "\n  "))
+	}
 	if err := tx.Commit(); err != nil {
 		return fail("commit: %v", err)
 	}
 	return exitOK
+}
+
+// newViolations returns what after holds that before did not. Both sides are
+// compared with the name and the roots written the way the rewrite writes them,
+// so an old violation that quotes a rewritten value is not counted as new.
+func newViolations(before, after []string, nameRE *regexp.Regexp, roots []string) []string {
+	plain := func(s string) string {
+		for _, r := range longestFirst(roots) {
+			s = strings.ReplaceAll(s, r, "")
+		}
+		return nameRE.ReplaceAllLiteralString(s, maskName)
+	}
+	old := map[string]int{}
+	for _, v := range before {
+		old[plain(v)]++
+	}
+	var added []string
+	for _, v := range after {
+		if k := plain(v); old[k] > 0 {
+			old[k]--
+		} else {
+			added = append(added, firstLine(v))
+		}
+	}
+	sort.Strings(added)
+	return added
 }
 
 // maskResidue names the database file (or sidecar) whose raw bytes still hold
@@ -249,17 +304,21 @@ func maskResidue(abs string, nameRE *regexp.Regexp) (string, error) {
 // never adds or removes a line, so the lines pair up.
 func printMaskChange(c maskChange, nameRE *regexp.Regexp) {
 	hide := func(s string) string { return nameRE.ReplaceAllLiteralString(s, "<U>") }
+	item := ""
+	if c.atmID != "" {
+		item = " " + hide(c.atmID)
+	}
 	old, neu := strings.Split(c.old, "\n"), strings.Split(c.value, "\n")
 	for i := range old {
 		if old[i] != neu[i] {
-			fmt.Printf("  %s.%s rowid=%d %s line %d: %q -> %q\n",
-				c.table, c.column, c.rowid, hide(c.atmID), i+1, hide(old[i]), hide(neu[i]))
+			fmt.Printf("  %s.%s rowid=%d%s line %d: %q -> %q\n",
+				c.table, c.column, c.rowid, item, i+1, hide(old[i]), hide(neu[i]))
 		}
 	}
 }
 
 // planMask reads every text cell of every table and returns the rewrites.
-func planMask(db *sql.DB, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
+func planMask(db querier, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
 	tables := map[string]string{}
 	rows, err := db.Query(`SELECT name, COALESCE(sql,'') FROM sqlite_master WHERE type='table'`)
 	if err != nil {
@@ -291,7 +350,7 @@ func planMask(db *sql.DB, nameRE *regexp.Regexp, roots []string) ([]maskChange, 
 	return changes, nil
 }
 
-func planTable(db *sql.DB, table string, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
+func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
 	rows, err := db.Query(`SELECT rowid, * FROM ` + quoteIdent(table))
 	if err != nil {
 		return nil, err
@@ -330,7 +389,11 @@ func planTable(db *sql.DB, table string, nameRE *regexp.Regexp, roots []string) 
 				if !nameRE.MatchString(v) {
 					continue
 				}
-				changes = append(changes, maskChange{table, cols[i], atmID, v, maskValue(v, nameRE, roots), rowid})
+				masked := maskValue(v, nameRE, roots)
+				if nameRE.MatchString(masked) {
+					return nil, fmt.Errorf("column %s would still hold the name after the rewrite", cols[i])
+				}
+				changes = append(changes, maskChange{table, cols[i], atmID, v, masked, rowid})
 			}
 		}
 	}
@@ -346,35 +409,70 @@ const maskPathLead = " \t\r\n\"'`=([{<>,;|"
 // of these after "<root>/" the cut would leave nothing, or an absolute path.
 const maskPathEnd = maskPathLead + ")]}/&"
 
-func maskValue(v string, nameRE *regexp.Regexp, roots []string) string {
-	for _, r := range roots {
-		if r = strings.TrimRight(r, "/"); r != "" {
-			v = stripRoot(v, r+"/")
-		}
-	}
-	return nameRE.ReplaceAllLiteralString(v, "USER")
+// maskRestChangesMeaning: a relative path starting with one of these reads as
+// something else (home, comment, option, variable, pathspec, glob).
+const maskRestChangesMeaning = "~#-$!:+*?%^"
+
+// maskName is what the account name is replaced with.
+const maskName = "USER"
+
+// unusableText: an argument that would break the line-by-line listing or the
+// name pattern.
+func unusableText(s string) bool {
+	return !utf8.ValidString(s) || strings.IndexFunc(s, unicode.IsControl) >= 0
 }
 
-func stripRoot(v, prefix string) string {
+func maskValue(v string, nameRE *regexp.Regexp, roots []string) string {
+	return nameRE.ReplaceAllLiteralString(stripRoots(v, roots), maskName)
+}
+
+// longestFirst returns the roots without trailing slashes, longest first.
+func longestFirst(roots []string) []string {
+	var out []string
+	for _, r := range roots {
+		if r = strings.TrimRight(r, "/"); r != "" {
+			out = append(out, r)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
+}
+
+// stripRoots makes a path below a root relative. At each position only the
+// longest matching root decides: when it keeps the path, a shorter one does too.
+func stripRoots(v string, roots []string) string {
+	sorted := longestFirst(roots)
 	var out strings.Builder
 	from := 0
-	for at := 0; ; {
-		i := strings.Index(v[at:], prefix)
-		if i < 0 {
-			break
-		}
-		i += at
-		end := i + len(prefix)
-		at = i + 1
-		if i < from || (i > 0 && !strings.ContainsRune(maskPathLead, rune(v[i-1]))) ||
-			end == len(v) || strings.ContainsRune(maskPathEnd, rune(v[end])) {
+	for i := 0; i < len(v); i++ {
+		if i < from {
 			continue
 		}
-		out.WriteString(v[from:i])
-		from, at = end, end
+		for _, r := range sorted {
+			if !strings.HasPrefix(v[i:], r+"/") {
+				continue
+			}
+			end := i + len(r) + 1
+			if (i == 0 || strings.ContainsRune(maskPathLead, rune(v[i-1]))) && restStandsAlone(v[end:]) {
+				out.WriteString(v[from:i])
+				from = end
+			}
+			break
+		}
 	}
 	out.WriteString(v[from:])
 	return out.String()
+}
+
+// restStandsAlone: rest still names the same thing without its root.
+func restStandsAlone(rest string) bool {
+	if rest == "" || strings.ContainsRune(maskPathEnd+maskRestChangesMeaning, rune(rest[0])) {
+		return false
+	}
+	if i := strings.IndexAny(rest, maskPathEnd); i >= 0 {
+		rest = rest[:i]
+	}
+	return strings.Trim(rest, ".") != "" // ".", "..", "..."
 }
 
 func quoteIdent(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
