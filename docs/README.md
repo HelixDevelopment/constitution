@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 2
-**Last modified:** 2026-12-07T12:05:59Z
+**Revision:** 5
+**Last modified:** 2026-12-17T00:13:04Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -31,6 +31,7 @@ clean zero).
 | [jev/](jev/README.md) | Decision-layer documentation, schemas and calibration state. |
 | [label-sync/](label-sync/README.md) | Real-time label and alias synchronisation for every stream, agent, subagent, shell, command and flow. |
 | [manuals/](manuals/README.md) | Operator manuals for a specific subsystem. |
+| [multi_subscription/](multi_subscription/README.md) | Multi-subscription records; each document's title is listed in that index. |
 | [notes/](notes/README.md) | Working notes on toolchain and process observations. |
 | [operator_decisions/](operator_decisions/README.md) | Recorded operator decisions (§11.4.66) and their reasoning. |
 | [optimization/](optimization/README.md) | Optimisation and analysis write-ups. |
@@ -75,10 +76,12 @@ reaches, already links their contents directly: `docs/amendment-log/`, `docs/cod
 
 `docs/release/README.md` is a release procedure, not an index, so these two release-area documents are
 listed here; `docs/qa/README.md` indexes the files directly under `docs/qa/`, so verification records
-that live in their own subdirectory are listed here too.
+that live in their own subdirectory are listed here too. The table also lists implementation plans under
+`docs/superpowers/`, which no other index links.
 
 | Record | What it holds |
 | --- | --- |
+| [v74 Production Release Implementation Plan](superpowers/plans/2026-12-07-v74-production-release.md) | The task-by-task implementation plan for shipping v74 as a production release with the four CLI agents proven live. |
 | [Release entry template — helixconstitution v73.4](release/helixconstitution-v73.4_entry.template.md) | Template of the CHANGELOG entry for the PROVISIONAL pre-release helixconstitution-v73.4 — not a CHANGELOG entry yet. |
 | [Multiforge P4 patch proposal](release/multiforge_p4_patch_proposal.md) | P4 proposal: wire `scripts/forge/forge.sh` into `scripts/release/tag_and_release.sh`. |
 | [CON-312 verification](qa/con-312/VERIFICATION.md) | Installer SIGPIPE behaviour under `set -o pipefail`: RED on the pre-fix artifact, GREEN at HEAD, host-only. |

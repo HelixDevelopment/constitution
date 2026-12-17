@@ -1,7 +1,7 @@
 # Operator decisions — index
 
-**Revision:** 2
-**Last modified:** 2026-12-05T08:35:50Z
+**Revision:** 3
+**Last modified:** 2026-12-09T14:31:13Z
 
 Index of every Markdown document under `docs/operator_decisions/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Recorded operator decisions (§11.4.66) and their reasoning.
 
-**4 documents.**
+**5 documents.** (Counted 2026-12-09: every `.md` under `docs/operator_decisions/` except this index.)
 
 - [D15 decision note: TOON suites vs the absent `toon_format` prerequisite (2026-12-05)](2026-12-05_d15_toon_prerequisite_decision.md)
 - [Relayed operator decisions, 2026-11-11](2026-11-11_relayed_decisions.md)
