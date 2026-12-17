@@ -20,6 +20,9 @@ them out, and the cases FAIL (and do not delete anything in home) if they ever a
 usage: test_pi_live_matrix_logic.py [--harness <pi_live_matrix.py>] [--only NAME ...] [--skip NAME ...] [--failfast] [--list]
 Exit: 0 every selected case passed | 1 a case failed | 2 the suite could not set up.
 """
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
 import argparse, base64, hashlib, hmac, importlib.util, json, os, pathlib, pwd, re, secrets, shutil, stat, subprocess, sys, tempfile, time, types
 
 HERE = pathlib.Path(__file__).resolve().parent
