@@ -200,6 +200,35 @@ else
     bl "T5 could not build the artefact-control fixture"
 fi
 
+# ---- T6: --ratchet keeps the baseline file's history comments (FU-7) -------
+# The ratchet lowers the value line. It must keep every existing comment line
+# and append one dated line; a rewrite that drops the history is the defect.
+D="$SB/ratchet"
+if build_tree "$D" clean; then
+    {
+        printf '# header kept\n'
+        printf '# 2026-12-07: 207 -> 18 history note kept\n'
+        printf '5\n'
+    } > "$SB/ratchet.txt"
+    out="$(bash "$GATE" --root "$D" --baseline "$SB/ratchet.txt" --ratchet 2>&1)"; rc=$?
+    val="$(grep -v '^[[:space:]]*#' "$SB/ratchet.txt" | grep -v '^[[:space:]]*$')"
+    if [ "$rc" != "0" ]; then
+        bl "T6 ratchet run rc=$rc, expected 0. $(printf '%s' "$out" | tail -1)"
+    elif ! grep -qx '# header kept' "$SB/ratchet.txt"; then
+        bad "T6 ratchet dropped the first history comment"
+    elif ! grep -qx '# 2026-12-07: 207 -> 18 history note kept' "$SB/ratchet.txt"; then
+        bad "T6 ratchet dropped the dated history comment"
+    elif [ "$val" != "0" ]; then
+        bad "T6 ratchet value line is '$val', expected exactly one line '0'"
+    elif ! grep -Eq '^# [0-9]{4}-[0-9]{2}-[0-9]{2}: ratchet 5 -> 0' "$SB/ratchet.txt"; then
+        bad "T6 ratchet appended no dated '5 -> 0' line"
+    else
+        ok "T6 --ratchet keeps history comments, appends a dated line, value 5 -> 0"
+    fi
+else
+    bl "T6 could not build the ratchet fixture"
+fi
+
 # ---- tally ----------------------------------------------------------------
 printf '\n%d passed, %d failed, %d blind\n' "$pass" "$fail" "$blind"
 
