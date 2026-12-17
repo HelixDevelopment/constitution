@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-16T23:23:09Z |
+| Last modified | 2026-12-17T01:55:00Z |
 | Status | active |
 
 ## Contents
@@ -54,6 +54,22 @@ A path under the checkout became repository-relative, every other occurrence `US
 A literal `<U>` was not used because Markdown outside code spans reads it as an HTML tag and drops
 it from the rendered document. A copy of the database taken before the run is kept outside the
 repository. Issues and Fixed were then re-exported.
+
+The 57 cells of that run (measured by comparing the database before and after commit `fcc9e43a`):
+
+| Table and column | Cells | Rows |
+| --- | --- | --- |
+| `items.body_md` | 46 | the 46 items |
+| `items.reproduction_env` | 2 | rowid 2592, 2624 |
+| `operator_block_details.what`, `.unblock_condition` | 4 | rowid 4, 5 |
+| `item_history.evidence_path` | 2 | history ids 1275, 1277 |
+| `item_history.reason` | 3 | history ids 1359, 1360, 1361 |
+
+That run's 46 audit rows (history ids 1362 to 1407) name the columns but not the rewritten history
+ids, and it left `last_modified` and the reproduction stamps unchanged; the run was not repeated.
+The verb now writes the rewritten `item_history` ids into the audit reason, moves
+`items.last_modified`, `meta.last_modified` and, for a changed reproduction or investigation field,
+that block's `*_updated_at` and `*_updated_by`, and exits 4 when the file may still hold the name.
 
 The engine binaries were rebuilt with `-trimpath` (`GOEXPERIMENT=nodwarf5 go build -trimpath
 -buildvcs=false -ldflags=-buildid=`), built twice with identical results.

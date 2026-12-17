@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -163,7 +164,184 @@ func TestMaskAccountPathsRebuildsFreedPages(t *testing.T) {
 func TestMaskAccountPathsFailsWhenBytesRemain(t *testing.T) {
 	dbPath, _ := seedNamed(t, t.TempDir())
 	maskExec(t, dbPath, `CREATE VIEW leak AS SELECT '/home/`+fakeAccount+`/in-schema' AS p`)
-	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--apply"}); code == exitOK {
-		t.Fatal("reported success while the file still holds the name")
+	args := []string{"--db", dbPath, "--account", fakeAccount, "--apply"}
+	// A post-write residue has its own exit code, so a caller can tell it from a
+	// refused run that wrote nothing.
+	if code := maskAccountPathsCmd(args); code != wantResidueExit {
+		t.Fatalf("first apply with a name in the schema exited %d, want %d", code, wantResidueExit)
+	}
+	// No cell is left to rewrite now: the second run must still not report success.
+	if code := maskAccountPathsCmd(args); code != wantResidueExit {
+		t.Fatalf("zero-cell apply with a name in the file exited %d, want %d", code, wantResidueExit)
+	}
+}
+
+const wantResidueExit = 4
+
+// --apply with nothing left to rewrite must still rebuild a file whose free
+// pages hold the name.
+func TestMaskAccountPathsZeroCellsStillCleansFreedPages(t *testing.T) {
+	dbPath := newTestDB(t)
+	long := strings.Repeat("see /home/"+fakeAccount+"/a/rather/long/directory/name/to/fill/pages\n", 2000)
+	maskExec(t, dbPath, `INSERT OR REPLACE INTO meta(key,value) VALUES('mask_probe',?)`, long)
+	maskExec(t, dbPath, `UPDATE meta SET value='clean' WHERE key='mask_probe'`)
+	if !rawHoldsName(t, dbPath) {
+		t.Fatal("BLIND: no freed page holds the seeded name")
+	}
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if rawHoldsName(t, dbPath) {
+		t.Fatal("exit 0 while the file still holds the name in freed pages")
+	}
+}
+
+func TestMaskAccountPathsRefusesUnsafeRoot(t *testing.T) {
+	dbPath, _ := seedNamed(t, "/nowhere")
+	before, _ := os.ReadFile(dbPath)
+	for _, bad := range []string{"", ".", "..", "./", "repo", "srv/co", "/", "//", "/srv/.."} {
+		if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount,
+			"--repo-root", bad, "--apply"}); code != exitUsage {
+			t.Errorf("--repo-root %q accepted (exit %d)", bad, code)
+		}
+	}
+	if after, _ := os.ReadFile(dbPath); !bytes.Equal(before, after) {
+		t.Fatal("a refused root changed the database")
+	}
+}
+
+func TestMaskValueStripsRootOnlyAtAPathStart(t *testing.T) {
+	nameRE := regexp.MustCompile("(?i)" + fakeAccount)
+	root := []string{"/srv/co/"}
+	for _, c := range [][2]string{
+		{"/srv/co/a", "a"},
+		{"see /srv/co/docs/x.md", "see docs/x.md"},
+		{"line\n/srv/co/a\t/srv/co/b", "line\na\tb"},
+		{"x=/srv/co/a (/srv/co/b) `/srv/co/c` \"/srv/co/d\" '/srv/co/e'", "x=a (b) `c` \"d\" 'e'"},
+		{"[/srv/co/a] {/srv/co/b} </srv/co/c> /srv/co/d,/srv/co/e;/srv/co/f|/srv/co/g", "[a] {b} <c> d,e;f|g"},
+		{"/srv/co/a /srv/co/b", "a b"},
+		// Not a path start.
+		{"file:///srv/co/x/y", "file:///srv/co/x/y"},
+		{"/mnt/bk/srv/co/z", "/mnt/bk/srv/co/z"},
+		{"a./srv/co/z x-/srv/co/z ~/srv/co/z", "a./srv/co/z x-/srv/co/z ~/srv/co/z"},
+		// A sibling that shares the root's spelling.
+		{"/srv/co-old/x /srv/cox/y /srv/co.bak/z", "/srv/co-old/x /srv/cox/y /srv/co.bak/z"},
+		// Stripping would leave nothing, or turn the rest into an absolute path.
+		{"cd /srv/co/ && ls /srv/co/", "cd /srv/co/ && ls /srv/co/"},
+		{"/srv/co//etc/passwd", "/srv/co//etc/passwd"},
+		// The name is masked wherever it stays.
+		{"file:///srv/co/" + fakeAccount + "/y", "file:///srv/co/USER/y"},
+	} {
+		if got := maskValue(c[0], nameRE, root); got != c[1] {
+			t.Errorf("maskValue(%q) = %q, want %q", c[0], got, c[1])
+		}
+	}
+}
+
+func maskCapture(t *testing.T, args []string) (string, int) {
+	t.Helper()
+	f, err := os.CreateTemp(t.TempDir(), "out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	oldOut, oldErr := os.Stdout, os.Stderr
+	os.Stdout, os.Stderr = f, f
+	code := maskAccountPathsCmd(args)
+	os.Stdout, os.Stderr = oldOut, oldErr
+	b, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b), code
+}
+
+// A dry run must show what each value becomes, without printing the name.
+func TestMaskAccountPathsDryRunShowsEachChange(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	maskExec(t, dbPath, `UPDATE meta SET value=? WHERE key='mask_probe'`,
+		"kept line\n/home/"+strings.ToUpper(fakeAccount)+"/m and "+root+"/docs/y.md")
+	out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root})
+	if code != exitOK {
+		t.Fatalf("dry run exited %d: %s", code, out)
+	}
+	if strings.Contains(strings.ToLower(out), fakeAccount) {
+		t.Fatalf("dry run output holds the name:\n%s", out)
+	}
+	want := `"/home/<U>/m and ` + root + `/docs/y.md" -> "/home/USER/m and docs/y.md"`
+	if !strings.Contains(out, want) || !strings.Contains(out, "meta.value") {
+		t.Fatalf("dry run does not show the change %s:\n%s", want, out)
+	}
+	if !strings.Contains(out, id) || !strings.Contains(out, "item_history.reason") || strings.Contains(out, "kept line") {
+		t.Fatalf("dry run must name the item and column and show changed lines only:\n%s", out)
+	}
+	// Error messages quote paths, which may hold the name.
+	missing := filepath.Join(t.TempDir(), fakeAccount, "none.db")
+	out, code = maskCapture(t, []string{"--db", missing, "--account", fakeAccount})
+	if code == exitOK || strings.Contains(strings.ToLower(out), fakeAccount) {
+		t.Fatalf("missing db: exit %d, output %q", code, out)
+	}
+}
+
+func TestMaskAccountPathsRefusesMissingDB(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "sub", "typo.db")
+	for _, extra := range [][]string{nil, {"--apply"}} {
+		args := append([]string{"--db", missing, "--account", fakeAccount}, extra...)
+		if code := maskAccountPathsCmd(args); code != exitUsage {
+			t.Errorf("missing --db accepted (exit %d, %v)", code, extra)
+		}
+	}
+	if _, err := os.Stat(filepath.Dir(missing)); !os.IsNotExist(err) {
+		t.Fatalf("a mistyped --db path was created: %v", err)
+	}
+	if code := maskAccountPathsCmd([]string{"--db", dir, "--account", fakeAccount}); code != exitUsage {
+		t.Errorf("a directory as --db accepted (exit %d)", code)
+	}
+}
+
+func TestMaskAccountPathsBumpsModificationStamps(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	const old, oldAt = "2000-01-01 00:00:00", "2000-01-01T00:00:00Z"
+	maskExec(t, dbPath, `UPDATE items SET last_modified=?, reproduction_state='UNREPRODUCED',
+		reproduction_updated_at=?, reproduction_updated_by='User',
+		investigation_state='not-started', investigation_updated_at=?, investigation_updated_by='User' WHERE atm_id=?`,
+		old, oldAt, oldAt, id)
+	maskExec(t, dbPath, `UPDATE meta SET last_modified=? WHERE key='mask_probe'`, old)
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	get := func(col string) string {
+		return maskQuery(t, dbPath, `SELECT `+col+` FROM items WHERE atm_id=?`, id)
+	}
+	if got := get("CAST(last_modified AS TEXT)"); got == old {
+		t.Error("items.last_modified not bumped")
+	}
+	if got := maskQuery(t, dbPath, `SELECT CAST(last_modified AS TEXT) FROM meta WHERE key='mask_probe'`); got == old {
+		t.Error("meta.last_modified not bumped")
+	}
+	if at, by := get("reproduction_updated_at"), get("reproduction_updated_by"); at == oldAt || by != "AI" {
+		t.Errorf("reproduction stamp not bumped: %q by %q", at, by)
+	}
+	// Investigation cells held no name, so their stamp stays.
+	if at, by := get("investigation_updated_at"), get("investigation_updated_by"); at != oldAt || by != "User" {
+		t.Errorf("investigation stamp changed: %q by %q", at, by)
+	}
+}
+
+// item_history is append-only: a rewrite of its rows must be traceable.
+func TestMaskAccountPathsAuditNamesHistoryRows(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	rows := maskQuery(t, dbPath, `SELECT group_concat(id, ',') FROM
+		(SELECT id FROM item_history WHERE atm_id=? ORDER BY id)`, id)
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	audit := maskQuery(t, dbPath, `SELECT reason FROM item_history WHERE atm_id=? ORDER BY id DESC LIMIT 1`, id)
+	if !strings.Contains(audit, "item_history rows rewritten: "+rows) {
+		t.Fatalf("audit row does not name history rows %q: %q", rows, audit)
 	}
 }

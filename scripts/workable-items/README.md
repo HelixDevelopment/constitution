@@ -1,7 +1,7 @@
 # workable-items — §11.4.93 SQLite-SSoT Go binary
 
-**Revision:** 8
-**Last modified:** 2026-12-16T23:23:09Z
+**Revision:** 9
+**Last modified:** 2026-12-17T01:53:00Z
 **Description:** Authoritative source-of-truth registry for every workable item in every consuming project. Bidirectional regen between SQLite DB and Markdown trackers per Constitution §11.4.93.
 
 ## Overview
@@ -105,13 +105,16 @@ workable-items states import --db <p> --tsv <file> --by <who> [--at <RFC3339Z>] 
 workable-items states freeze --db <p> --by <who> [--at <RFC3339Z>] [--dry-run]
                                     # arm the closure gate ONCE; a second freeze is refused.
 workable-items restore-created-at --db <p> --id <ID> --value "YYYY-MM-DD HH:MM:SS"
-workable-items mask-account-paths --db <p> [--repo-root <dir>] [--account <name>] [--apply]
             --evidence <file> --evidence-sha256 <hex> --reason <text>
             [--evidence-id <ID>] [--location Issues|Fixed] [--representation section|table]
             [--by AI|User] [--dry-run]
                                     # move ONE row's created_at back to a value a
                                     # committed tracker database records (CON-339);
                                     # see "created_at" below.
+workable-items mask-account-paths --db <p> [--repo-root <dir>]... [--account <name>] [--apply]
+                                    # mask a local account name in every text cell
+                                    # (CON-584); without --apply only reports;
+                                    # see "mask-account-paths" below.
 ```
 
 Positional and flag arguments may be given in either order (e.g. both
@@ -235,6 +238,28 @@ forms the parser reads:
   lose); this is tracked as CON-396. A sub-task
   child of a canonical parent (`ATM-025-001`, `subtaskAddCmd`, not reachable
   from the command line) does not round-trip, and `validate` reports it.
+
+## mask-account-paths (CON-584)
+
+A local operator account name that reached tracker cells is removed by this verb;
+it walks every table from the schema, so a new column is covered without an edit.
+
+- `--db` must name an existing regular file; a missing path is refused, never created.
+- `--repo-root` (repeatable) must be an absolute directory other than `/`. A path
+  under it becomes repo-relative only where the root begins a path (start of a
+  value or after a delimiter); inside `file://...`, another path or a sibling
+  directory name it is left alone and only the account name becomes `USER`.
+- `--account` defaults to `$HELIX_LOCAL_USER`, else the running OS account. Names
+  too common to tell apart from ordinary text are refused.
+- Without `--apply` nothing is written; every changed line is listed old -> new
+  with the account name shown as `<U>`.
+- With `--apply` each affected item gets one `Updated` history row (it names the
+  columns and the rewritten `item_history` row ids, never the old value), the
+  modification stamps move, the file is `VACUUM`ed and its raw bytes (and `-wal`,
+  `-journal`) are re-read. That check also runs when no cell needed a rewrite.
+
+Exit: `0` done or dry run; `1` refused, the rewrite wrote nothing; `4` the rewrite
+is committed or was not needed, but the file may still hold the name.
 
 ## created_at (CON-339)
 

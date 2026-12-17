@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-16 |
-| Last modified | 2026-12-16T23:23:09Z |
+| Last modified | 2026-12-17T03:30:00Z |
 | Status | active |
 
 ## Overview
@@ -40,4 +40,4 @@ bash, git, python3, pandoc, weasyprint, pdftotext.
 
 ## Last verified
 
-2026-12-16: `RESULT: PASS`.
+2026-12-17: `RESULT: PASS`.

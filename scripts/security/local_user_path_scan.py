@@ -641,8 +641,9 @@ def views(data, name, depth=0):
 
 
 def entries(root, rev):
-    cmd = ["git", "-C", root, "ls-tree", "-r", "-z", "--full-tree", rev] if rev \
-        else ["git", "-C", root, "ls-files", "-s", "-z"]
+    # a replace ref must not stand in for the object a tree or index names
+    cmd = ["git", "--no-replace-objects", "-C", root, "ls-tree", "-r", "-z", "--full-tree", rev] if rev \
+        else ["git", "--no-replace-objects", "-C", root, "ls-files", "-s", "-z"]
     run = subprocess.run(cmd, capture_output=True)
     if run.returncode != 0:
         raise Blind("git could not list the tree")
@@ -660,7 +661,7 @@ def entries(root, rev):
 
 class Blobs:
     def __init__(self, root):
-        self.p = subprocess.Popen(["git", "-C", root, "cat-file", "--batch"],
+        self.p = subprocess.Popen(["git", "--no-replace-objects", "-C", root, "cat-file", "--batch"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     def get(self, sha):

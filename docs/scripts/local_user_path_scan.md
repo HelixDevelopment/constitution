@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-16T16:00:00Z |
+| Last modified | 2026-12-17T03:30:00Z |
 | Status | active |
 
 ## Overview
@@ -30,8 +30,9 @@ any unexpected error is BLIND, never a pass.
 
 ## What is scanned
 
-The git index (`git ls-files -s`), or the tree of `--rev`. Never the worktree. The exclusions file
-is read from that same tree; `--exclusions FILE` overrides it for tests.
+The git index (`git ls-files -s`), or the tree of `--rev`. Never the worktree. Every git call runs
+with `--no-replace-objects`, so a replace ref cannot stand in for a tracked blob or tree. The
+exclusions file is read from that same tree; `--exclusions FILE` overrides it for tests.
 
 ## Exclusions
 
@@ -87,4 +88,9 @@ another operator's account name (the running account is the one searched for).
 
 ## Last verified
 
-2026-12-16: selftest and the paired test (95 cases, 52 mutants) on this host.
+2026-12-17: selftest and the paired test (285 cases, 87 mutants, none surviving) on this host.
+
+Five `raise Blind` lines have no case of their own because removing them does not change the verdict:
+the code after each fails and the run still ends `BLIND unexpected` with exit 2 (unsupported zip
+method, `pdftotext` missing, a 7z, lz4 or rar file when the raise becomes a fall-through, a listed
+blob that cannot be read, an unreadable exclusions file).

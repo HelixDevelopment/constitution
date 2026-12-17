@@ -17,7 +17,7 @@ W="$(mktemp -d "${TMPDIR:-/tmp}/cmnlup.XXXXXX")" || exit 1
 trap 'rm -rf -- "${W:?}"' EXIT
 MODE="${1:-all}"
 HELIX_TEST_HERE="$HERE" HELIX_TEST_WORK="${W:?}" HELIX_TEST_MODE="$MODE" python3 - <<'PY'
-import base64, bz2, gzip, hashlib, io, lzma, os, shutil, sqlite3, subprocess, sys, tarfile, zipfile, zlib
+import base64, bz2, gzip, hashlib, io, lzma, os, shutil, sqlite3, subprocess, sys, tarfile, tempfile, zipfile, zlib
 from compression import zstd
 
 HERE = os.environ["HELIX_TEST_HERE"]
@@ -378,9 +378,93 @@ CASES["cell_utf16_db_escaped"] = ({"a.db": dbfile("pragma encoding='UTF-16le'; c
                                                "insert into t values('by %s')" % ESCAPED)}, None, 1)
 
 
+# ── every "raise Blind" reachable from input: a case that only its raise turns BLIND ──
+def stored_zip(body):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("m.txt", body)
+    return b.getvalue()
+
+
+def patched(blob, at, new):
+    return blob[:at] + new + blob[at + len(new):]
+
+
+CLEANZIP = zipped("nothing to see " * 20)
+CENTRAL = CLEANZIP.index(b"PK\x01\x02")
+STORED = stored_zip("nothing to see " * 20)
+CASES["zip_encrypted_flag"] = ({"a.zip": patched(patched(CLEANZIP, 6, b"\x01"), CENTRAL + 8, b"\x01")}, None, 2)
+CASES["zip_stored_member_cut"] = ({"a.sh": SCRIPT + STORED[:60]}, None, 2)
+CASES["zip_no_directory"] = ({"a.zip": STORED[:STORED.index(b"PK\x01\x02")]}, None, 2)
+CASES["zip_member_not_walked"] = ({"a.zip": patched(CLEANZIP, 4, b"\x40")}, None, 2)
+CASES["pdf_unreadable"] = ({"a.pdf": b"%PDF-1.4\nnot a document\n"}, None, 2)
+CASES["sqlite_malformed"] = ({"a.db": patched(database("nothing"), 100, b"\0")}, None, 2)
+
+
+def broken_index(script, rows, damage):
+    """A database whose INDEX is damaged: table scans still read it, the raw
+    b-tree walk of the cells exclusion cannot."""
+    raw = dbfile(script, rows)
+    p = os.path.join(W, "mk3.db")
+    with open(p, "wb") as f:
+        f.write(raw)
+    c = sqlite3.connect(p)
+    root = c.execute("select rootpage from sqlite_master where name='i'").fetchone()[0]
+    size = c.execute("pragma page_size").fetchone()[0]
+    c.close()
+    return damage(raw, (root - 1) * size, size)
+
+
+PLAIN_INDEX = ("create table u(v); create table t(a, b);",
+               [("insert into u values(?)", (HOME,)), ("insert into t values('zz', 'other')", ()),
+                ("create index i on t(a)", ())])
+CASES["index_page_bad_type"] = ({"a.db": broken_index(*PLAIN_INDEX, lambda raw, at, size: patched(raw, at, b"\0"))},
+                                [cellpin(HOME)], 2)
+
+
+def long_record(raw, at, size):
+    # the index root is the last page and its one cell ends at the end of the file:
+    # a longer payload size than is stored makes the record short
+    cell = at + int.from_bytes(raw[at + 8:at + 10], "big")
+    assert at + size == len(raw) and raw[cell] < 64
+    return patched(raw, cell, bytes((raw[cell] + 60,)))
+
+
+CASES["index_record_short"] = ({"a.db": broken_index(*PLAIN_INDEX, long_record)}, [cellpin(HOME)], 2)
+
+
+def cut_chain(raw, at, size):
+    pages = [o for o in range(size, len(raw), size) if raw[o + 4:o + 36] == b"y" * 32 and raw[o:o + 4] != b"\0" * 4]
+    return patched(raw, pages[-1], b"\0" * 4)
+
+
+CASES["index_chain_broken"] = ({"a.db": broken_index("pragma page_size=512; create table u(v); create table t(a, b);",
+                                                     [("insert into u values(?)", (HOME,)),
+                                                      ("insert into t values(?, 'other')", ("y" * 3000,)),
+                                                      ("create index i on t(a)", ())], cut_chain)},
+                               [cellpin(HOME)], 2)
+FILE_PIN = sha(T(HOME))
+CASES["row_empty_reason"] = ({"e.log": T(HOME)}, T("file\te.log\t%s\t \tITEM-1\n" % FILE_PIN), 2)
+CASES["row_mixed_kinds"] = ({"e.log": T(HOME)}, [("file", "e.log", FILE_PIN), ("lines", "e.log", FILE_PIN + ":1")], 2)
+# the size limit, lowered in a copy of the scanner: (files, rows, expected) under it
+SMALL_LIMIT = {
+    # exactly one byte over the limit: the stream ends cleanly, so only this limit can refuse it
+    "limit_stream": ({"a.gz": gzip.compress((b"nothing " * 4000)[:16 * 1024 + 1])}, None, 2),
+    "limit_stream_at": ({"a.gz": gzip.compress((b"nothing " * 4000)[:16 * 1024])}, None, 0),
+    "limit_blob": ({"a.txt": b"nothing " * 4000}, None, 2),
+}
+CASES.update(SMALL_LIMIT)
+
+NEST = b"nothing here\n" * 4
+for _ in range(7):
+    NEST = gzip.compress(NEST)
+CASES["nest_clean"] = ({"a.gz": NEST}, None, 2)
+
 # gate-level cases: what is scanned is the index, never the worktree
 EXTRA = ("index_not_worktree", "worktree_only", "rev_head", "generic_name", "no_git",
-         "excl_worktree_ignored", "excl_from_index", "excl_from_rev")
+         "excl_worktree_ignored", "excl_from_index", "excl_from_rev",
+         "replaced_blob", "replaced_commit", "unmerged_index", "short_blob_read",
+         "control_negative", "control_view", "control_cell", "tree_part_missing")
 EXCL_PATH = "docs/security/local_path_mask_exclusions.tsv"
 
 
@@ -410,6 +494,18 @@ def run(gate, root, excl, env=ENV, more=()):
 
 def one(gate, name):
     env, more = ENV, ()
+    if name in SMALL_LIMIT or name == "control_cell":
+        old, new = (("MAX_BYTES = 256 * 1024 * 1024", "MAX_BYTES = 16 * 1024") if name in SMALL_LIMIT
+                    # a broken cell reader: the SQLite control needle has to notice
+                    else ("views(val, name, depth + 1)", "()"))
+        low = tempfile.mkdtemp(dir=W)
+        os.makedirs(low + "/gates")
+        os.makedirs(low + "/security")
+        shutil.copy(gate, low + "/gates/")
+        src = open(os.path.join(os.path.dirname(gate), "..", "security", "local_user_path_scan.py")).read()
+        assert src.count(old) == 1
+        open(low + "/security/local_user_path_scan.py", "w").write(src.replace(old, new))
+        gate = low + "/gates/cm_no_local_user_paths.sh"
     empty = os.path.join(W, "empty.tsv")
     open(empty, "w").close()
     excl = empty
@@ -453,6 +549,63 @@ def one(gate, name):
     elif name == "generic_name":
         d = build(name, {"a.txt": T("ok")})
         env, want = dict(ENV, HELIX_LOCAL_USER="root"), 2
+    elif name == "replaced_blob":
+        # a replace ref must not stand in for the blob the tree names
+        d = build(name, {"a.txt": T(HOME)})
+        clean = os.path.join(W, name + ".clean")
+        open(clean, "w").write("clean\n")
+        ids = [subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, check=True,
+                              env=ENV).stdout.strip() for a in (("rev-parse", ":a.txt"),
+                                                                ("hash-object", "-w", clean))]
+        git(d, "replace", "-f", *ids)
+        want = 1
+    elif name == "replaced_commit":
+        d = build(name, {"a.txt": T(HOME)})
+        git(d, "commit", "-qm", "dirty", "--allow-empty")
+        ids = [subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True, env=ENV).stdout.strip()]
+        open(os.path.join(d, "a.txt"), "w").write("clean\n")
+        git(d, "commit", "-qam", "clean", "--allow-empty")
+        ids.append(subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                  check=True, env=ENV).stdout.strip())
+        git(d, "replace", "-f", *ids)
+        more, want = ("--rev", ids[0]), 1
+    elif name == "unmerged_index":
+        d = build(name, {"a.txt": T("ok")})
+        blob = subprocess.run(["git", "-C", d, "rev-parse", ":a.txt"], capture_output=True, text=True,
+                              check=True, env=ENV).stdout.strip()
+        stages = "".join("100644 %s %d\tc.txt\n" % (blob, n) for n in (1, 2, 3))
+        subprocess.run(["git", "-C", d, "update-index", "--index-info"], input=stages, text=True,
+                       check=True, env=ENV)
+        want = 2
+    elif name == "short_blob_read":
+        # a git that dies in the middle of a blob
+        d = build(name, {"a.txt": T("ok")})
+        shim = os.path.join(W, "shim")
+        os.makedirs(shim, exist_ok=True)
+        with open(os.path.join(shim, "git"), "w") as f:
+            f.write('#!/bin/sh\ncase " $* " in *" cat-file "*) read -r sha; '
+                    'printf "%%s blob 100\\nabc" "$sha"; exit 0 ;; esac\nexec %s "$@"\n' % shutil.which("git"))
+        os.chmod(os.path.join(shim, "git"), 0o755)
+        env, want = dict(ENV, PATH=shim + os.pathsep + ENV["PATH"]), 2
+    elif name == "control_cell":
+        d = build(name, {"a.txt": T("ok")})
+        want = 2
+    elif name in ("control_negative", "control_view"):
+        # account names the instrument cannot handle: one that the clean control text holds,
+        # and one that a view cannot find back
+        d = build(name, {"a.txt": T("ok")})
+        env, want = dict(ENV, HELIX_LOCAL_USER="zqxv" if name == "control_negative" else "abc def"), 2
+    elif name == "tree_part_missing":
+        # git lists a.txt and then fails on the missing subtree: a part listing is not a listing
+        d = build(name, {"a.txt": T("ok"), "sub/b.txt": T(HOME)})
+        git(d, "commit", "-qm", "x", "--allow-empty")
+        sub = subprocess.run(["git", "-C", d, "rev-parse", "HEAD:sub"], capture_output=True, text=True,
+                             check=True, env=ENV).stdout.strip()
+        obj = os.path.join(d, ".git", "objects", sub[:2], sub[2:])
+        if os.path.exists(obj):
+            os.remove(obj)
+        more, want = ("--rev", "HEAD"), 2
     else:
         d = os.path.join(W, "plain")
         os.makedirs(d, exist_ok=True)
@@ -544,6 +697,29 @@ MUTANTS = [
     ('gzip_magic_any_output', S, 'if kind == "gzip" and i and not out and not (', 'if kind == "gzip" and i and not (', ['cut_appended_gzip_odd_header']),
     ('lzma_header_any', S, 'return lzma_header(data, i)', 'return True', ['lzma_magic_in_data']),
     ('cell_residue', S, 'unexplained = outside_values(data, roots, name, {p.split(":")[0] for p in pins})', 'unexplained = []', ['cell_pin_residue', 'cells_adjacent']),
+    ('zip_encrypted_passes', S, 'raise Blind("an encrypted zip member cannot be opened")', 'pass', ['zip_encrypted_flag']),
+    ('zip_stored_cut_passes', S, 'raise Blind("truncated zip member")', 'pass', ['zip_stored_member_cut']),
+    ('zip_corrupt_passes', S, 'raise Blind("corrupt or unreadable zip (%s)" % type(exc).__name__)', 'pass', ['zip_no_directory']),
+    ('zip_mismatch_passes', S, 'raise Blind("a zip directory entry does not match a local header")', 'pass', ['zip_member_not_walked']),
+    ('pdftotext_failed_passes', S, 'raise Blind("pdftotext failed on a tracked PDF")', 'pass', ['pdf_unreadable']),
+    ('sqlite_error_passes', S, 'raise Blind("unreadable SQLite database (%s)" % type(exc).__name__)', 'pass', ['sqlite_malformed']),
+    ('page_type_passes', S, 'raise Blind("unreadable SQLite page")', 'pass', ['index_page_bad_type']),
+    ('chain_broken_passes', S, 'raise Blind("broken SQLite overflow chain")', 'pass', ['index_chain_broken']),
+    ('short_record_passes', S, 'raise Blind("short SQLite record")', 'pass', ['index_record_short']),
+    ('nesting_passes', S, 'raise Blind("container nesting deeper than the scan limit")', 'pass', ['nest_clean']),
+    ('unmerged_passes', S, 'raise Blind("the index holds an unmerged path")', 'pass', ['unmerged_index']),
+    ('short_read_passes', S, 'raise Blind("short read of a blob")', 'pass', ['short_blob_read']),
+    ('row_form_passes', S, 'raise Blind("exclusions line %d is not kind, path, pin, reason, item" % no)', 'pass', ['row_empty_reason']),
+    ('mixed_kinds_passes', S, 'raise Blind("exclusions line %d mixes kinds for one path" % no)', 'pass', ['row_mixed_kinds']),
+    ('stream_limit_passes', S, 'raise Blind("compressed stream larger than the scan limit")', 'pass', ['limit_stream']),
+    ('blob_limit_passes', S, 'raise Blind("a tracked blob is larger than the scan limit")', 'pass', ['limit_blob']),
+    ('path_blind_swallowed', S, 'raise Blind("%s: %s" % (path, exc))', 'pass', ['corrupt_gzip']),
+    ('replace_blob', S, '"git", "--no-replace-objects", "-C", root, "cat-file"', '"git", "-C", root, "cat-file"', ['replaced_blob']),
+    ('replace_tree', S, '"git", "--no-replace-objects", "-C", root, "ls-tree"', '"git", "-C", root, "ls-tree"', ['replaced_commit']),
+    ('tree_fail_ignored', S, 'raise Blind("git could not list the tree")', 'pass', ['tree_part_missing']),
+    ('view_needle_off', S, 'raise Blind("control needle not found through view %s" % view)', 'pass', ['control_view']),
+    ('cell_needle_off', S, 'raise Blind("control needle not found in a SQLite cell")', 'pass', ['control_cell']),
+    ('negative_control_off', S, 'raise Blind("negative control: a clean text was reported")', 'pass', ['control_negative']),
     ('index_copy_unpinned', S, 'loose.add("unpinned-copy")', 'pass', ['cell_index_only']),
 ]
 alive = 0
