@@ -1,7 +1,24 @@
 # Round 2 remediation: host-safety tests of the jev calibrator (`vehicle/jev-calib-structural`, 2026-12-16)
 
 Round-1 review verdict: source correct, NO-GO because the tests pinned instances. Head reviewed: `a3818fad`.
-No source file under `scripts/` changed in this round.
+The head this file describes is `56269ba6` (the operator's exit-2 decision), which DOES change source:
+`scripts/jev/jev-calibrate-schedule.sh` and the four `scripts/jev/systemd/*.service.in` templates. Everything below the section
+"Exit 2" was recorded at `7afff1a4`, before that change, and does not by itself describe the current head.
+
+## Exit 2 (head `56269ba6`)
+
+Operator decision 2026-12-16 (relayed, not verbatim): an unreadable memory pressure input makes the scheduler exit 2; every other
+skip stays 0.
+
+- RED first on the unchanged source: schedule 71 pass / 3 fail, production path 8 / 1, unreadable matrix 37 / 4, hard-ceiling grid
+  24 / 1. **Those RED logs were overwritten by the GREEN runs; only these counts survive here.** A regeneration on the old scripts
+  in a scratch copy is pending (see below).
+- Full run 1 on a detached checkout of `56269ba6` (`exit2/run1_*.log`, `exit2/run1.tsv`): 17 files, pass=1117 fail=0 skip=1, all rc 0.
+- **NOT complete at the time of this commit:** full run 2, the 17 reviewer mutants against `56269ba6`, and the RED regeneration. The
+  host load stayed far above the 25 load gate. Nothing about them is claimed.
+- `systemd-analyze --user verify` of the four units returned 0 (text check only; no unit was started).
+
+## Recorded at `7afff1a4` (before the exit-2 change)
 
 | Commit | Content |
 | --- | --- |
@@ -11,7 +28,7 @@ No source file under `scripts/` changed in this round.
 Evidence class: UNIT / gate-logic (§11.4.289(C)(2)). The calibrator and the labeller are recording stubs. Nothing here proves
 behaviour of a live systemd unit or of a real labeller.
 
-## Results
+### Results
 
 - Reproduction: the eight surviving reviewer mutants F7, F8, F9, H1, H2, H3, C1, C2 survive the tests of `a3818fad` (`old_tests/`).
 - At `7afff1a4` all 15 reviewer mutants (those eight, plus F1, F2, F3, F4, F6, H4, H5) are killed by a behavioural `FAIL`
@@ -24,7 +41,7 @@ behaviour of a live systemd unit or of a real labeller.
 - `cm_full_suite_manifest_complete.sh` / `--verify-manifest`: 36 problems, the count of base `8cbba03d`, none of them from this
   branch's new files (39 before commit `445d37ba`). The gate still FAILs.
 
-## Findings
+### Findings
 
 | Finding | Change |
 | --- | --- |
@@ -35,7 +52,7 @@ behaviour of a live systemd unit or of a real labeller.
 | N5 stale scan count | the scan here ran after every evidence file existed |
 | stale row P2 | updated, with the policy document |
 
-## Fixture constants: varied or held, with the reason
+### Fixture constants: varied or held, with the reason
 
 Varied: run kind, path, busy_skips, MAX_BUSY_SKIPS, state file (valid, absent, corrupt, empty, no directory), status file,
 lock/log/threshold files, MAX_CPU_PSI, MAX_MEM_PSI, HARD_MEM_PSI, MAX_LOAD_PER_CPU, memory value and line form, JEV_NPROC,

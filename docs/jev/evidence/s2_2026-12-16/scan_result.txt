@@ -1,4 +1,4 @@
-files scanned: 101
+files scanned: 120
 control needle, positive (the name in a scratch file; must be 1): 1
 control needle, negative (a fabricated token in the tree; must be 0): 0
 files under docs/jev/evidence/s2_2026-12-16 carrying the local username <U>: 0
