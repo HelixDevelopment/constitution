@@ -23,14 +23,15 @@
 #
 # Safety (§12): only `systemctl --user` is ever called; no system units, no linger, no reboot/suspend. Idempotent:
 # unchanged unit files are not rewritten and trigger no daemon-reload. Only files carrying our marker line are removed.
-# Host-load gate (--run): skipped with exit 0 (logged to $JEV_STATE_DIR/calibration-schedule.log) when cpu PSI some avg10
+# Host-load gate (--run): a BUSY host is skipped with exit 0 (logged to $JEV_STATE_DIR/calibration-schedule.log) when cpu PSI some avg10
 # > JEV_CALIBRATE_MAX_CPU_PSI (default 10), memory PSI some avg10 > JEV_CALIBRATE_MAX_MEM_PSI (default 5) or the 1-min
 # load average > JEV_CALIBRATE_MAX_LOAD_PER_CPU (default 0.7) x nproc. Unusable inputs (round 10, operator decision 2026-12-16,
 # docs/findings/jev_scheduler_unreadable_psi_policy.md): an input is usable only when it yields a plain number (a missing file, a
 # directory, an empty file, text without 'some avg10=<number>', 'avg10=abc' are all unusable). Every unusable input is logged and
-# printed (psi-unreadable / loadavg-unreadable). An unusable MEMORY PSI fails CLOSED: the run is refused (exit 0, the skip convention,
-# log reason=fail-closed-memory-ceiling), on every path including the forced starvation-bound window; an unusable CPU PSI or load
-# average is logged and the run continues without that check.
+# printed (psi-unreadable / loadavg-unreadable). An unusable MEMORY PSI fails CLOSED: the run is refused with exit 2 (operator decision
+# 2026-12-16: the oneshot unit turns "failed", visibly; every other skip stays exit 0), log reason=fail-closed-memory-ceiling, on every
+# path including the forced starvation-bound window; an unusable CPU PSI or load average is logged and the run continues without that
+# check.
 # Starvation bound: a busy window that HAD work (trigger over threshold, stale inputs, daily/weekly) increments busy_skips in
 # $JEV_STATE_DIR/calibration-schedule.state.json; at JEV_CALIBRATE_MAX_BUSY_SKIPS (default 16, integer >= 1) the window runs
 # anyway, low priority (nice 19, idle IO, JEV_CALIBRATE_PARALLEL=1). Memory PSI above JEV_CALIBRATE_HARD_MEM_PSI (default 20)
@@ -185,7 +186,7 @@ do_run() {
   # ceiling can apply, so heavy work is not started, on any path; the forced starvation-bound window cannot override it (like the ceiling).
   if [ -z "$MEM_V" ]; then
     log "skip kind=$kind reason=fail-closed-memory-ceiling(the memory pressure input is unusable; psi-unreadable above)"
-    echo "jev-calibrate-schedule: skipped (memory pressure cannot be measured: fail closed; the starvation bound never overrides this)"; exit 0
+    echo "jev-calibrate-schedule: skipped (memory pressure cannot be measured: fail closed; the starvation bound never overrides this)"; exit 2
   fi
   # O3 (2026-12-16): the hard ceiling is judged on its own, NOT only inside the busy branch - MAX_MEM_PSI may be configured above
   # HARD_MEM_PSI, and a value between the two used to run as if the host were quiet.

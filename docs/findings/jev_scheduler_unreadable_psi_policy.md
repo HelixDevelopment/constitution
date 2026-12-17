@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-16 |
-| Status | DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim); implemented in review round 10 |
+| Status | DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim); implemented in review round 10. Exit status: DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim): 2 |
 | Roadmap-Item | UNFILED - owed (jev calibration adaptive, review round 5) |
 | Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_unreadable_matrix.sh and its _status shard, test_jev_calibrate_hard_ceiling.sh, test_jev_calibrate_schedule_production.sh) |
 
@@ -23,7 +23,7 @@ non-number was silently read as 0 = not busy).
 
 | Unusable input | Every run kind (daily, weekly, trigger, stale) that has work | Exit | Log (`calibration-schedule.log`) and stdout |
 | --- | --- | --- | --- |
-| memory PSI | REFUSED before the busy check: the calibrator is not started; `busy_skips` is not changed | 0 (the existing skip convention: a skipped window is not a failed unit) | `warn kind=K psi-unreadable(memory pressure file F)` and `skip kind=K reason=fail-closed-memory-ceiling`; stdout `psi-unreadable: ...` and `skipped (memory pressure cannot be measured: fail closed ...)` |
+| memory PSI | REFUSED before the busy check: the calibrator is not started; `busy_skips` is not changed | **2** (operator decision: the unit turns "failed", visibly) | `warn kind=K psi-unreadable(memory pressure file F)` and `skip kind=K reason=fail-closed-memory-ceiling`; stdout `psi-unreadable: ...` and `skipped (memory pressure cannot be measured: fail closed ...)` |
 | cpu PSI | logged, run continues without the cpu check | as the run decides | `psi-unreadable(cpu pressure file F)` |
 | loadavg | logged, run continues without the load check | as the run decides | `loadavg-unreadable(load average file F)` |
 
@@ -40,11 +40,19 @@ Hard ceiling (2026-12-16): a memory PSI above `JEV_CALIBRATE_HARD_MEM_PSI` skips
 `tests/jev/test_jev_calibrate_schedule.sh`. The generated grid over run kinds, paths, knob values and unusable CPU / load is
 `tests/jev/test_jev_calibrate_hard_ceiling.sh`; the path without `JEV_TEST` is `tests/jev/test_jev_calibrate_schedule_production.sh`.
 
+## Exit status (operator decision 2026-12-16)
+
+The unreadable-memory refusal exits 2. Every other skip keeps the skip convention (exit 0): below-threshold, inputs-unchanged,
+host-busy, hard memory ceiling, calibrator already running (rc 75). The four service templates in `scripts/jev/systemd/` are
+`Type=oneshot` with no `SuccessExitStatus=` and no `-` prefix on `ExecStart=`, so systemd's default applies and status 2 marks the unit
+failed. Test: T10 in `tests/jev/test_jev_calibrate_schedule.sh` (exit statuses and the installed unit files; unit text only, no live
+systemd run).
+
 ## Consequences stated, not hidden
 
-- A kernel without PSI (`psi=0`, some containers) now never calibrates under the scheduler; the unit exits 0 and prints the refusal each
-  window, so the cause is in the journal and in the log, but the unit does not turn "failed". Whether it should exit 2 instead (a visible
-  unit failure) is a small follow-up decision, not made here.
+- A kernel without PSI (`psi=0`, some containers) never calibrates under the scheduler; every window that has work exits 2, prints the
+  refusal (journal and log) and leaves the unit "failed" until the next successful start or `systemctl --user reset-failed`. The `stale`
+  and `trigger` units with nothing to do still exit 0, because they return before the host is measured.
 - `jev-calibrate.sh --now` run by hand is unchanged.
 
 ## Not decided here

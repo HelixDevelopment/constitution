@@ -15,7 +15,7 @@
 # Held constant, with the reason: the calibrator stub exits 0 (no refusal cell ever runs it; its exit codes are the adaptive suite's
 # subject), one sample row and TRIGGER_N=1 (the trigger threshold is T6 of test_jev_calibrate_schedule.sh), JEV_TEST=1 (the other
 # value is the production test), flock present (its absence is refused before any input is read).
-# Expectation: rc 0, nothing on stderr, one note per unusable input; hard = the memory value is above HARD_MEM_PSI. Memory unusable:
+# Expectation: rc 0 (rc 2 when the memory input is unusable), nothing on stderr, one note per unusable input; hard = the memory value is above HARD_MEM_PSI. Memory unusable:
 # no run, state file unchanged, "fail closed". Else busy = hard or another input busy or the value above MAX_MEM_PSI: not busy ->
 # run, busy_skips 0; hard -> no run, busy_skips+1, "never overridden"; busy_skips+1 >= MAX -> forced run at parallel 1; else skip.
 set -uo pipefail
@@ -122,7 +122,8 @@ cell() {
   if [ -f "$st/calibration-schedule.state.json" ]; then
     after="x$(<"$st/calibration-schedule.state.json")"; skips="?"; [[ "$after" =~ \"busy_skips\":([0-9]+) ]] && skips="${BASH_REMATCH[1]}"
   fi
-  [ "$rc" = 0 ] || v+="rc=$rc"$'\n'
+  local want_rc=0; [ "$bm" = 0 ] || want_rc=2
+  [ "$rc" = "$want_rc" ] || v+="rc=$rc want $want_rc"$'\n'
   [ -z "$err" ] || v+="stderr: ${err%%$'\n'*}"$'\n'
   n=$((bc + bl + bm))
   cnt "$out" 'unreadable:'; [ "$CN" = "$n" ] || v+="stdout notes=$CN want $n"$'\n'

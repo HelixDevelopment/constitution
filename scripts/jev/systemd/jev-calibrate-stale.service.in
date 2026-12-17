@@ -4,6 +4,8 @@ Description=Jev recalibration when the constitution or the decision model change
 
 [Service]
 Type=oneshot
+# No SuccessExitStatus= and no '-' prefix on ExecStart=, on purpose: exit status 2 (memory pressure cannot be read, among other
+# refusals) must leave the unit failed.
 Nice=19
 IOSchedulingClass=idle
 CPUSchedulingPolicy=idle

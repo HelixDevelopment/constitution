@@ -265,5 +265,61 @@ wm_mut sched-wrong-key     jev-calibrate-schedule.sh '.samples_watermark_ts // 0
 wm_mut cal-watermark-min   jev-calibrate.sh 'cut -f1 | sort -n | tail -1' 'cut -f1 | sort -n | head -1'
 wm_mut cal-watermark-unset jev-calibrate.sh '[ -z "$_wm" ] || SAMPLES_WM="$_wm"' ': # mutant: watermark never advanced'
 wm_mut sched-ignores-wm    jev-calibrate-schedule.sh 'jev_cal_new_count "$f" "${wm:-0}"' 'jev_cal_new_count "$f" 0'
+# T10 (operator decision 2026-12-16): a memory pressure that cannot be read is a VISIBLE unit failure (exit 2). Every other skip keeps
+# the exit 0 convention. The units must not turn status 2 back into success.
+t10() { # t10 <script> — prints "<case>=<rc>" for each run
+  local c d rc sch="$1" mem cpu kind start max out=""
+  for c in nomem:daily:0:16 nomem:weekly:0:16 nomem:trigger:0:16 nomem:stale:0:16 nomem:daily:16:16 busy:daily:0:16 busymem:daily:0:16 hardmem:daily:0:16 forced:daily:16:16 unchanged:stale:0:16 below:trigger:0:16 quiet:daily:0:16 nocpu:daily:0:16; do
+    IFS=: read -r name kind start max <<<"$c"
+    d="$T/t10/$name-$kind-$start"; rm -rf -- "${d:?}"; mkdir -p "$d"
+    printf '{"version":1,"busy_skips":%s,"updated_ts":1}\n' "$start" > "$d/calibration-schedule.state.json"
+    cp "$T/t10.sample" "$d/calibration-samples.jsonl"
+    mem="$T/psi_quiet"; cpu="$T/psi_quiet"
+    case "$name" in
+      nomem) mem="$T/t10/absent" ;;
+      nocpu) cpu="$T/t10/absent" ;;
+      busy|forced) cpu="$T/psi_cpu_busy" ;;
+      busymem) mem="$T/psi_mem_busy" ;;
+      hardmem) mem="$T/t10.hard" ;;
+      unchanged) jq -cn --arg f "$(. "$REPO/scripts/jev/lib_decide.sh" >/dev/null 2>&1; jev_inputs_fingerprint)" '{inputs_fingerprint:$f}' > "$d/jev-calibration-status.json" ;;
+    esac
+    local trig=1; [ "$name" != below ] || trig=1000
+    rc=0; JEV_STATE_DIR="$d" JEV_CALIBRATE_TRIGGER_N="$trig" JEV_CALIBRATE_MAX_BUSY_SKIPS="$max" JEV_PSI_CPU_FILE="$cpu" JEV_PSI_MEM_FILE="$mem" \
+      JEV_LOADAVG_FILE="$T/load_quiet" bash "$sch" --run "$kind" >"$d/o" 2>&1 || rc=$?
+    out+="$name-$kind-$start=$rc "
+  done
+  printf '%s' "$out"
+}
+mkdir -p "$T/t10"
+echo 'some avg10=30.00 avg60=0 avg300=0 total=0' > "$T/t10.hard"
+jq -nc '{ts:5000,question:"q",criteria:{a:"b"},state_text:"s",answer:"a",confidence:0.9}' > "$T/t10.sample"
+T10_WANT="nomem-daily-0=2 nomem-weekly-0=2 nomem-trigger-0=2 nomem-stale-0=2 nomem-daily-16=2 busy-daily-0=0 busymem-daily-0=0 hardmem-daily-0=0 forced-daily-16=0 unchanged-stale-0=0 below-trigger-0=0 quiet-daily-0=0 nocpu-daily-0=0 "
+assert_eq "$T10_WANT" "$(t10 "$SCHW")" "T10 exit status: 2 only when the memory pressure cannot be read; every other skip and run 0"
+assert_contains "$T/t10/unchanged-stale-0/o" "inputs-unchanged" "T10 control: the unchanged-inputs skip really was that skip"
+assert_contains "$T/t10/hardmem-daily-0/o" "never overridden" "T10 control: the hard-ceiling skip really was that skip"
+units_ok() { # units_ok <dir of installed units> — prints what would hide exit status 2 (nothing = systemd marks the unit failed)
+  local f n=0
+  for f in "$1"/*.service; do
+    n=$((n + 1))
+    grep -qx 'Type=oneshot' "$f" || printf '%s: not Type=oneshot\n' "${f##*/}"
+    grep -nE '^(SuccessExitStatus|RestartForceExitStatus|RemainAfterExit)=|^ExecStart=[@:+!]*-' "$f" | sed "s|^|${f##*/}: |"
+    grep -nE '^ExecStart=.*(\|\||; *(true|exit))' "$f" | sed "s|^|${f##*/}: |"
+  done
+  [ "$n" = 4 ] || printf 'services found: %s, want 4\n' "$n"
+}
+mkdir -p "$T/t10u"; JEV_SYSTEMD_USER_DIR="$T/t10u" JEV_SYSTEMCTL=true bash "$SCH" --apply >/dev/null 2>&1
+assert_eq "" "$(units_ok "$T/t10u")" "T10 the four installed services leave exit status 2 a failure"
+cp -r "$T/t10u" "$T/t10um"; printf 'SuccessExitStatus=2\n' >> "$T/t10um/jev-calibrate.service"; sed -i 's/^ExecStart=/ExecStart=-/' "$T/t10um/jev-calibrate-weekly.service"
+assert_eq 2 "$(units_ok "$T/t10um" | wc -l)" "T10 golden-bad: a masking SuccessExitStatus and an ignored ExecStart are both reported"
+assert_eq 4 "$(grep -l 'exit status 2' "$T/t10u"/*.service | wc -l)" "T10 each installed service says why status 2 fails it"
+t10m() { # t10m <name> <old> <new>
+  local d="$T/t10_$1"; mkdir -p "$d"; cp -r "$WR/." "$d/"
+  mutate_or_fail "T10 mutant $1" "$d/jev-calibrate-schedule.sh" "$2" "$3" || return 0
+  assert_ne "$T10_WANT" "$(t10 "$d/jev-calibrate-schedule.sh")" "T10 mutant $1 is KILLED"
+}
+t10m refusal-exits-0 'the starvation bound never overrides this)"; exit 2' 'the starvation bound never overrides this)"; exit 0'
+t10m hard-ceiling-exits-2 'is never overridden)"; exit 0' 'is never overridden)"; exit 2'
+t10m busy-skip-exits-2 'before a forced low-priority run)"; exit 0' 'before a forced low-priority run)"; exit 2'
+
 bash "$SCH" --run bogus >/dev/null 2>&1; assert_rc 2 "$?" "T6 unknown run kind rc 2"
 finish

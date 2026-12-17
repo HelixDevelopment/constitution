@@ -99,7 +99,8 @@ cell() {
   if [ -f "$d/state/calibration-schedule.state.json" ]; then
     state="$(<"$d/state/calibration-schedule.state.json")"; skips="?"; [[ "$state" =~ \"busy_skips\":([0-9]+) ]] && skips="${BASH_REMATCH[1]}"
   fi
-  [ "$rc" = 0 ] || v+="rc=$rc"$'\n'
+  local want_rc=0; [ "$bm" = 0 ] || want_rc=2   # operator decision 2026-12-16: only the unreadable-memory refusal fails the unit
+  [ "$rc" = "$want_rc" ] || v+="rc=$rc want $want_rc"$'\n'
   [ -z "$err" ] || v+="stderr: ${err%%$'\n'*}"$'\n'
   cnt "$out" 'unreadable:'; n=$CN; [ "$n" = $((bc + bm + bl)) ] || v+="stdout notes=$n want $((bc + bm + bl))"$'\n'
   cnt "$log" " warn kind="; n=$CN; [ "$n" = $((bc + bm + bl)) ] || v+="log warn lines=$n want $((bc + bm + bl))"$'\n'
@@ -258,8 +259,9 @@ mutant own-cpu-also-refuses "$REFUSE" "$(refuse_if '[ -z "$MEM_V" ] || [ -z "$CP
 mutant own-load-also-refuses "$REFUSE" "$(refuse_if '[ -z "$MEM_V" ] || [ -z "$LOAD_V" ]')"
 mutant own-refusal-resets-skips "$ECHOREF" '    skips_reset || true
 '"$ECHOREF"
-mutant own-refusal-falls-through 'the starvation bound never overrides this)"; exit 0' 'the starvation bound never overrides this)"'
-mutant own-refusal-rc1 'the starvation bound never overrides this)"; exit 0' 'the starvation bound never overrides this)"; exit 1'
+mutant own-refusal-falls-through 'the starvation bound never overrides this)"; exit 2' 'the starvation bound never overrides this)"'
+mutant own-refusal-rc1 'the starvation bound never overrides this)"; exit 2' 'the starvation bound never overrides this)"; exit 1'
+mutant own-refusal-rc0 'the starvation bound never overrides this)"; exit 2' 'the starvation bound never overrides this)"; exit 0'
 mutant own-load-note-needs-mem 'if [ -z "$LOAD_V" ]; then _note_unreadable' 'if [ -z "$LOAD_V" ] && [ -n "$MEM_V" ]; then _note_unreadable'
 mutant own-negative-accepted '[[ "$1" =~ ^[0-9]+(\.[0-9]+)?$ ]]' '[[ "$1" =~ ^-?[0-9]+(\.[0-9]+)?$ ]]'
 mutant own-load-stderr-not-silenced "awk '{print \$1; exit}' \"\$1\" 2>/dev/null" "awk '{print \$1; exit}' \"\$1\""

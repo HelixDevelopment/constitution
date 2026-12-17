@@ -61,7 +61,8 @@ cell() {
   if [ "$m" = nopsi ]; then notes=2; busy=0; fi   # no /proc/pressure at all: both PSI inputs are unusable
   case "$l" in busy_load) busy=1 ;; quiet_load) ;; *) notes=$((notes + 1)) ;; esac
   [ "$kind" != weekly ] || extra=" --sample 200"
-  [ "$rc" = 0 ] || v+="rc=$rc "
+  local want_rc=0; [ "$unusable" = 0 ] || want_rc=2
+  [ "$rc" = "$want_rc" ] || v+="rc=$rc want $want_rc "
   [ ! -s "$d/e" ] || v+="stderr=$(head -n 1 "$d/e") "
   [ "$(grep -c 'unreadable:' "$d/o")" = "$notes" ] || v+="notes=$(grep -c 'unreadable:' "$d/o")/want $notes "
   if [ "$unusable" = 1 ]; then
