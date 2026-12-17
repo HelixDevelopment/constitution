@@ -2,6 +2,9 @@
 
 | Field | Value |
 | --- | --- |
+| Revision | 2 |
+| Created | 2026-12-08 |
+| Last modified | 2026-12-09T00:50:11Z |
 | Vehicle | `wt-kimi-matrix2`, branch `vehicle/kimi-live-matrix2`, new commit on `a3c933c0` (round 2) |
 | Review answered | Independent review round 2, NO-GO (findings R2-01 to R2-14, reviewer mutants N01 to N23) |
 | Status | PROVISIONAL. Not reviewed. No GO is claimed by the author. |

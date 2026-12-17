@@ -1,5 +1,11 @@
 # D20 jail and exec verifier (companion doc, §11.4.18)
 
+| Field | Value |
+| --- | --- |
+| Revision | 5 |
+| Created | 2026-12-08 |
+| Last modified | 2026-12-08T23:05:10Z |
+
 Files: `scripts/testing/d20_jail.py`, `scripts/testing/d20_verifier.py`, `scripts/testing/live_claude_matrix.py`,
 `scripts/testing/summarize_matrix_run.py`, `scripts/multitrack/lib/roster.sh`.
 

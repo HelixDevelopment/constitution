@@ -20,8 +20,8 @@ docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	py	excluded	-	-	
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	py	excluded	-	-	-	override: reason: tool: one-shot editor of tests/release/test_land_vehicle.sh (usage: edit_tests_r5.py <test file> <helpers file> <r5 section file>), kept as round-5 evidence; running it would edit a test file; not a test
 docs/qa/land_vehicle_r5_2026_11_13/tools/mk_mutant_table.py	py	excluded	-	-	-	override: reason: tool: argv-driven table builder (usage: mk_mutant_table.py <index.tsv> <notes.tsv> <out.md> <results.tsv>...) of the round-5 mutant evidence; a standalone run without arguments fails; not a test
 docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py	py	entry	heavy	python3	-	auto
-docs/qa/third_party_register_2026_12_07/tools/row_mutations.py	py	entry	heavy	python3	-	auto
 docs/qa/third_party_register_2026_12_07/tools/register_data_mutations.py	py	entry	heavy	python3	-	auto
+docs/qa/third_party_register_2026_12_07/tools/row_mutations.py	py	entry	heavy	python3	-	auto
 docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
 docs/qa/tracker_intake_2026_11_12_v5/tools/ref_integrity_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
 docs/qa/tracker_intake_2026_11_14_v6/tools/leak_scan_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
@@ -48,9 +48,10 @@ docs/research/quality/solutions/poc/sol08_scope_coverage/test_sol08.sh	sh	entry	
 docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh	sh	entry	default	bash	-	auto
 docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh	sh	entry	default	bash	-	auto
 meta_test_inheritance.sh	sh	excluded	-	-	-	reason: tool: meta-test harness invoked as `meta_test_inheritance.sh <project-gate-cmd>`; a bare run prints usage and exits 2, so it is a tool, not a standalone test
-plugins/pi-constitution/detect_mutation.test.mjs	js	entry	heavy	node	-	auto
 plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
+plugins/pi-constitution/detect_mutation.test.mjs	js	entry	heavy	node	-	auto
 plugins/pi-constitution/root_resolution.test.mjs	js	entry	default	node	-	auto
+plugins/pi-constitution/root_resolution_differential.test.mjs	js	entry	default	node	-	run 2026-12-17: exit 0, 3917 cases 0 failed, 379 s (over 1200 s once under load); runner reports ERROR unparsed_fail_signal
 plugins/pi-context-pruner/prune.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/decision.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/hook.test.mjs	js	entry	default	node	-	auto
@@ -651,6 +652,7 @@ scripts/gates/cm_dependency_register_verdicts_mutation_test.sh	sh	entry	heavy	sh
 scripts/gates/cm_design_doc_provenance_markers_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 863ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.4s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_diagram_embedded_not_orphan_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-09), 44 scratch-tree condition cases + 25 own code mutants + 18 reviewer mutants RM1..RM18 (round-3)
 scripts/gates/cm_discovery_channel_record_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 334ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_doc_color_grouping_discipline_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.3s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_doc_integrity_validation_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 690ms (2026-12-05, one direct run, rc 0)
@@ -904,8 +906,10 @@ scripts/lib/test_tmp_run_dir.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_user_bus_env.sh	sh	entry	default	sh	-	auto
 scripts/llm-alias-health	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/lumen/tests/fake_ollama.py	py	excluded	-	-	-	reason: fake: unit-class fake server used by test_gen_lumenignore.sh (section 11.4.289(C)(2))
+scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh	sh	entry	heavy	bash	-	override: paired mutation run of the lumen_mcp.sh writer-lock logic; not run 2026-12-17 because its baseline suite test_lumen_mcp_writer_wait.sh FAILs
 scripts/lumen/tests/test_gen_lumenignore.sh	sh	entry	default	bash	-	auto
 scripts/lumen/tests/test_lumen_mcp.sh	sh	entry	default	bash	-	auto
+scripts/lumen/tests/test_lumen_mcp_writer_wait.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL, 15 of 40 cases, 658 s under load; cause UNCONFIRMED
 scripts/lumen/tests/test_lumen_verify.sh	sh	entry	default	bash	-	auto
 scripts/mechanical/mutation_harness.sh	sh	excluded	-	-	-	reason: tool: a tool that applies one named mutation; tested by scripts/mechanical/tests/test_mutation_harness.sh and called by gate mutation tests; not a test
 scripts/mechanical/tests/lib/assert.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/mechanical/tests/test_anchor_census.sh
@@ -936,6 +940,7 @@ scripts/multitrack/test_multitrack_orchestrator_reconcile_rc.sh	sh	entry	default
 scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_redpin_mutations.sh	sh	entry	heavy	bash	-	redpin mutations (~2 min with the RB-05 mock)
+scripts/multitrack/test_multitrack_roster_d20_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/multitrack/test_multitrack_roster_module.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_roster_parity.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_ruler_suite.sh	sh	entry	default	sh	-	auto
@@ -965,8 +970,13 @@ scripts/testing/test_live_claude_matrix.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_jail.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	auto
 scripts/testing/test_summarize_matrix_run.py	py	entry	default	python3	-	auto
+scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2, the unmutated copy does not pass
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
+scripts/testing/tests/test_kimi_live_matrix.sh	sh	entry	default	bash	-	auto
+scripts/testing/tests/test_kimi_matrix_cli.py	py	entry	default	python3	-	run 2026-12-17: FAIL, 1 error of 55 (test_socket_hook_log_is_blind); cause UNCONFIRMED
+scripts/testing/tests/test_kimi_matrix_collect.py	py	entry	default	python3	-	auto
+scripts/testing/tests/test_kimi_matrix_oracles.py	py	entry	default	python3	-	auto
 scripts/upstream_forks/tests/fixtures/checker_test_entry.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/upstream_forks/tests/test_check_upstream_fork_register.py	py	member	default	-	scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	auto: invoked by scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	sh	entry	default	bash	-	auto
@@ -989,6 +999,9 @@ tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
+tests/agents/pi/test_pi_live_matrix_logic.py	py	member	default	-	tests/agents/pi/test_pi_live_matrix_logic.sh	auto: invoked by tests/agents/pi/test_pi_live_matrix_logic.sh
+tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL, first error bwrap overlay mount Invalid argument; cause UNCONFIRMED
+tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2, the unmutated harness does not pass
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
 tests/bench/test_benchmarking_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches 'mutation' but this unit is not heavy — measured 43.8s wall (six cases: two full runs of the real entry point at n=1 / lumen budget 1s, plus the three determinism cases which bypass Lumen and read no file bodies), so the default run executes the §11.4.27 benchmarking type instead of skipping both of its rows as heavy (measured 2026-12-06: 0 of 2 benchmarking rows ran in the default plan); the registered ENTRY point stays heavy because at its declared n=3 / 20 s Lumen budget it measures 450 s, and this row already runs that same entry point twice per run
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
@@ -1262,6 +1275,13 @@ tests/net/stub_servers.py	py	excluded	-	-	-	reason: fake: stub HTTP servers the 
 tests/net/test_capability_matrix.sh	sh	entry	default	bash	-	auto
 tests/net/test_lib_encoding.sh	sh	entry	default	sh	-	auto
 tests/net/test_py_encoding.py	py	entry	default	python3	-	auto
+tests/opencode_live/fixtures/endpoint_fixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/fixtures/fence.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/fixtures/mcp_probe.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/fixtures/serve_stub.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/test_opencode_live_matrix.sh	sh	entry	heavy	bash	-	override: exceeds the default per-unit limit: no verdict after 1200 s on 2026-12-17 (load 40-55)
+tests/opencode_live/test_opencode_matrix_units.py	py	member	default	-	tests/opencode_live/test_opencode_live_matrix.sh	auto: invoked by tests/opencode_live/test_opencode_live_matrix.sh
+tests/opencode_live/unit_mutants.py	py	entry	heavy	python3	-	mutation run; no verdict after 900 s on 2026-12-17
 tests/perf/test_perf_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 performance type — runs the real tests/toon/test_perf.py twice through the documented TOON_MODULE_DIR seam: GREEN on the real encoder, then non-zero with `FAIL perf: absolute:large-under-budget` when an accidental quadratic re-encode loop is injected into an encoder copy (200 ms budget met by both the control and the registered suite)
 tests/pi-constitution/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pi-constitution/test_cli.sh
 tests/pi-constitution/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 3 heavy member(s)
@@ -1417,12 +1437,19 @@ tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
+tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/fake_curl.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/path_canary.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/run_live_harness_mutants.py	py	entry	heavy	python3	-	run 2026-12-17 with no arguments: exit 2, requires --workdir and --sandbox; needs a wrapper before it can give a verdict here
 tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
 tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto
 tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
+tests/testing/test_live_agent_harness.py	py	entry	default	python3	-	auto
+tests/testing/test_live_guard.py	py	entry	default	python3	-	auto
+tests/testing/test_live_model_matrix_guarded.py	py	entry	default	python3	-	auto
 tests/testing/test_pi_frontmatter_writer.sh	sh	entry	heavy	bash	-	auto: new 2026-12-08 (byte-exact frontmatter writer + 32 paired mutants, measured about 7 min, one run)
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
@@ -1471,4 +1498,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-09), 44 scratch-tree condition cases + 25 own code mutants + 18 reviewer mutants RM1..RM18 (round-3)
