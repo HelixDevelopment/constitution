@@ -57,6 +57,9 @@ unproven or refused, a changed agent-dir config, a shrunk failover log, pi writi
 4 BLOCKED_QUOTA | 3 unknown/empty selection or all SKIP | 64 bad arguments (--iterations < 1, a refused --out).
 SKIP reasons use the §11.4.69 closed set; model-call tests use `operator_attended` (detail: needs_operator_approval).
 """
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
 import argparse, base64, ctypes, datetime, hashlib, hmac, json, os, pathlib, pwd, re, secrets, shutil, stat, subprocess, sys, tempfile, time
 
 REPO = pathlib.Path(__file__).resolve().parents[3]

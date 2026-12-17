@@ -1,0 +1,27 @@
+PASS RED: census reports every fixture member unscrubbed before migration (git-env-class-census: FAIL - members=15 hermetic=0 exempt=1 unscrubbed=14)
+PASS tool --apply exits 0
+PASS GREEN: census exit 0 after migration (git-env-class-census: PASS - members=15 hermetic=14 exempt=1 unscrubbed=0)
+PASS lib.sh: shellcheck shell directive stays line 1
+PASS hdr.sh: file-wide shellcheck directive still precedes the first command
+PASS superset list: extra variables kept in a _gx_v loop
+PASS p1.py: __future__ import still first statement after docstring
+PASS migrated files parse
+PASS p5.py: docstring without __future__ intact and still the module docstring (block lands after it)
+PASS noext: extensionless shebang file migrated as shell
+PASS lib2.inc: shebang-less .inc migrated as shell
+PASS dry run: files byte-identical, plan printed, exit 0
+PASS missing file -> exit 1
+PASS second run is byte-identical
+PASS migrated w.sh: sentinel untouched, target repo created
+PASS control needle: unmigrated w.sh DOES follow ambient GIT_DIR
+PASS mutation shortlist killed (census rc=1)
+PASS mutation lateshell killed (census rc=1)
+PASS mutation latepy killed (census rc=1)
+PASS mutation noshebang killed (census rc=1)
+PASS mutation docinside killed (census rc=1)
+PASS mutation noinc killed (.inc no longer migrated)
+PASS mutation dryapply killed (dry run wrote files)
+PASS mutation exitzero killed (failure exit status lost; the missing-file check sees rc 0)
+PASS removing the line from one migrated file is caught (rc=1)
+pass=25 fail=0
+rc=0

@@ -150,7 +150,8 @@
 #
 # Classification: universal (§11.4.17). Honours §11.4.113 (no force, no push), §9.2 (no commit or change lost),
 # §11.4.287 (no recursive delete), §11.4.288 (own-org on main). Documentation: docs/guides/update_script.md.
-for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating and command-line-config git variables first
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _gx_v in GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do unset "$_gx_v"; done; unset _gx_v  # extra variables this file clears beyond the canonical list (CON-653)
 for _ge_v in ${!GIT_CONFIG_KEY_*} ${!GIT_CONFIG_VALUE_*}; do unset "$_ge_v"; done; unset _ge_v
 set -uo pipefail
 

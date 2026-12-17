@@ -317,7 +317,7 @@ EOF
     fi
 
     if [ "$found" -ne 0 ]; then
-        _storage_diag "a full clone or git worktree lives in the scratch area '$root': a clone is a copy of a whole repository and does not belong in disposable scratch (§12.9)"
+        _storage_diag "a full clone or a linked worktree lives in the scratch area '$root': a clone is a copy of a whole repository and does not belong in disposable scratch (§12.9)"
         return "$STORAGE_FAIL"
     fi
     _storage_say "no clone or worktree at the root of scratch area '$root'"
