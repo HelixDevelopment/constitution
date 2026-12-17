@@ -131,27 +131,52 @@ READ SIDE EFFECTS  No database copy is ever opened by sqlite where it lies (revi
   loaded. Every git call runs with GIT_NO_LAZY_FETCH=1: in a partial clone a missing object is
   BLIND, never fetched. Titles are compared with ASCII whitespace folded only.
 
+SCAN CACHE AND TIME BUDGET
+  A cold scan reads every tracked blob (tens of CPU minutes in a large repository). The result of
+  a blob that was read completely (numbers mentioned, out-of-range and unverified-candidate
+  counts) is kept in <git common dir>/workable-items-scan-cache/<key>.blobs, keyed by the blob
+  name; a blob never changes. <key> covers the bytes of this file, the interpreter, zlib, zstd
+  and the prefix, so another scanner reads everything again. Every line carries a checksum bound
+  to the key; a missing, damaged, foreign or unreadable file or line means the blob is read
+  again, never that it holds nothing. A blob with anything CANNOT READ is never cached. A cache
+  that cannot be written is a note. The checksum detects damage, not forgery: who can write the
+  git directory can forge it, as that writer can also delete reservation refs. Old files are not
+  removed; deleting the directory is always safe. --no-cache neither reads nor writes it.
+  --time-budget SECONDS (default 1800): no unread blob is started after it, the answer is BLIND
+  and what was read stays cached. It bounds the blob reads only, and may be passed by one blob.
+
 RESERVATION
   `reserve` writes a small JSON note as a git blob and creates
   refs/workable-items/reserved/<PREFIX>-<N> with `git update-ref --stdin` "create", which git
   refuses when the ref already exists. Refs live in the repository's common directory, so every
   worktree of one repository sees them: two allocators racing for one number cannot both win.
   A reservation is never released (ids are never reused, section 11.4.54).
+  The first scan can take long, so every source is read a second time right before the ref is
+  created (an id seen by either read is used) and a third time right after it. An id that came
+  into use meanwhile is refused (exit 1, nothing on stdout, the ref stays); a re-check that
+  cannot be completed is BLIND. A writer that does not look at reservations and takes the id
+  after that last read is NOT prevented: the engine's allocator still has to be wired to the
+  reservations.
+  A failed update-ref with no ref there (another process's lock, a stale <ref>.lock) is retried
+  for about 3 s, then BLIND naming the lock file; it is never read as a reservation.
 
 USAGE
   id_allocator.py next    [--repo DIR] [--prefix CON] [--db-path REL] [--db FILE ...] [--json]
+                          [--time-budget SECONDS] [--no-cache] [--no-tree-scan --allow-partial]
   id_allocator.py reserve [same] [--purpose TEXT] [--id ID]
   id_allocator.py check   ID [same]       (or check --id ID)
   id_allocator.py audit   [same]          ids that name two different items across database copies
   An argument a command does not take (a positional ID on next/audit/reserve, --id on next/audit,
   --purpose on anything but reserve) is a usage error, never ignored. An empty ID is a usage error.
 
+`next --no-tree-scan` does not read tracked text, so its answer is partial: it needs
+--allow-partial (a usage error without it, and --allow-partial is a usage error anywhere else).
 `next` does NOT reserve: its answer is advisory and another allocator may take the number
 first. Only `reserve` makes a number yours.
 
 EXIT  0 ok (next/reserve printed an id; check: the id is free; audit: no collision)
       1 refused or found (check: the id is used or reserved; reserve --id: the id is used or its
-        ref exists; audit: collisions)
+        ref exists, or the id came into use while it was being reserved; audit: collisions)
       2 cannot determine (not a git repository, a git command failed, a missing object in a
         partial clone, a database copy that cannot be read or has no items.atm_id column, a
         database copy whose whole-file b-tree check fails or cannot run, items that is not one
@@ -161,14 +186,16 @@ EXIT  0 ok (next/reserve printed an id; check: the id is free; audit: no collisi
         -journal) that is not a regular file or is larger than MemAvailable // 16, a -journal
         that names a super-journal, a symbolic link stored in a git tree, an id above 2^63-1 in a
         database or reservation, no free id left in the domain, reserve lost MAX_RACE_RETRIES
-        reservation races in total, a worktree that cannot be told member or not, a container
+        reservation races in total, a ref lock that stays, the time budget used up, a reservation
+        that cannot be re-checked, a worktree that cannot be told member or not, a container
         that cannot be expanded, an internal error; check with nothing found while a source was
         not read: --no-tree-scan, a worktree that cannot be told or a container that cannot be
         read; audit with no collision while a worktree cannot be told or a container cannot be
         read. `audit --no-tree-scan` is NOT partial: audit reads only database copies, which
         --no-tree-scan does not skip, so it gives 0 or 1). 2 is never a pass.
       64 usage error (bad prefix, bad, empty or out-of-domain given id (1 .. 2^63-1), an argument
-        the command does not take, a --db-path that is empty, absolute or has an empty, '.' or
+        the command does not take, next --no-tree-scan without --allow-partial, a negative
+        --time-budget, a --db-path that is empty, absolute or has an empty, '.' or
         '..' part).
 
 No network: only local git objects are read. `git fetch` is the caller's choice.
@@ -182,6 +209,7 @@ import argparse
 import base64
 import binascii
 import bz2
+import functools
 import hashlib
 import io
 import json
@@ -195,6 +223,7 @@ import sys
 import tarfile
 import tempfile
 import threading
+import time
 import zipfile
 import zlib
 from collections import Counter
@@ -219,6 +248,11 @@ GIT_FLOOR = (2, 44)                # GIT_NO_LAZY_FETCH
 PER_WORKTREE_NS = ("refs/bisect/", "refs/worktree/", "refs/rewritten/")
 REF_TRIES = 3
 BUDGET_ENV = "ID_ALLOCATOR_MEMORY_BUDGET"   # bytes; can only LOWER the per-blob budget
+TIME_BUDGET = 1800                 # s: default --time-budget; no unread blob is started after it (BLIND)
+CACHE_DIR = "workable-items-scan-cache"      # under the git common directory: per-blob mention results
+CACHE_LIMIT = 256 << 20            # bytes: a larger cache file is ignored (every blob is read again)
+CACHE_FLUSH_SECONDS = 15           # results are saved this often, so an interrupted scan keeps them
+LOCK_DELAYS = (0.05, 0.1, 0.2, 0.4, 0.8, 1.6)   # s: waits for another writer's ref lock before BLIND
 _BUDGET_LIMIT: int | None = None
 try:  # Python 3.14+
     from compression import zstd as _zstd  # type: ignore[import-not-found]
@@ -1222,8 +1256,122 @@ def read_refs(top: str, common: str, gitdir: str, rx: re.Pattern, scan: Scan) ->
     return refs, others
 
 
+# -- per-blob mention cache --------------------------------------------------------------------------
+def scanner_key(prefix: str) -> str | None:
+    """What a cached blob result depends on: the bytes of this file (every decoder), the
+    interpreter and its compression libraries, and the prefix. None (no file cache) when this
+    file cannot be read."""
+    try:
+        with open(__file__, "rb") as fh:
+            src = fh.read()
+    except OSError:
+        return None
+    env = repr((sys.version, zlib.ZLIB_RUNTIME_VERSION, _zstd is not None, prefix))
+    return hashlib.sha256(src + b"\0" + env.encode()).hexdigest()
+
+
+class BlobCache:
+    """blob sha -> (unverified zlib candidates, out-of-range mentions, numbers mentioned) of one
+    blob that was read COMPLETELY (a blob with anything CANNOT READ is never cached). A blob is
+    immutable, so only the scanner can change the answer: the file is named by scanner_key, and
+    every line carries a checksum bound to that key. FAIL CLOSED: a file or line that is missing,
+    damaged, of another scanner or unreadable gives no entry, so the blob is read again; there is
+    no entry that means 'probably nothing'. It also holds, in memory only, the tree listings
+    already verified, so a second scan in one call reads only what is new."""
+
+    def __init__(self, prefix: str, persist: bool = False):
+        self.key = scanner_key(prefix) if persist else None
+        self.path: str | None = None
+        self.entries: dict = {}
+        self.trees: dict = {}
+        self.pairs: dict = {}     # one object per (blob, path), however many trees hold it
+        self.dirty = False
+        self.saved_at = time.monotonic()
+        self.notes: list = []
+
+    def _sum(self, body: bytes) -> bytes:
+        return hashlib.sha256(self.key.encode() + b" " + body).hexdigest()[:32].encode()
+
+    def attach(self, common: str) -> None:
+        """Bind to the repository's cache file and read it (once)."""
+        if self.key is None or self.path is not None:
+            return
+        self.path = os.path.join(common, CACHE_DIR, self.key + ".blobs")
+        for sha, entry in self.load().items():
+            self.entries.setdefault(sha, entry)
+
+    def load(self) -> dict:
+        out: dict = {}
+        try:
+            fd = os.open(self.path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+            with os.fdopen(fd, "rb") as fh:
+                st = os.fstat(fh.fileno())
+                if not stat.S_ISREG(st.st_mode) or st.st_size > CACHE_LIMIT:
+                    self._note("the scan cache is not a regular file of a plausible size: ignored")
+                    return out
+                data = fh.read(CACHE_LIMIT + 1)
+        except FileNotFoundError:
+            return out
+        except OSError as e:
+            self._note(f"the scan cache cannot be read ({e.strerror}): every blob is read again")
+            return out
+        bad = 0
+        for line in data.split(b"\n"):
+            if not line:
+                continue
+            body, _, check = line.rpartition(b" ")
+            if check != self._sum(body):
+                bad += 1
+                continue
+            sha, unverified, oor, nums = body.split(b" ")
+            out[sha.decode("ascii")] = (int(unverified), int(oor),
+                                        tuple(int(n) for n in nums.split(b",") if n != b"-"))
+        if bad:
+            self._note(f"{bad} damaged line(s) of the scan cache ignored: those blobs are read again")
+        return out
+
+    def _note(self, text: str) -> None:
+        if text not in self.notes:
+            self.notes.append(text)
+
+    def put(self, sha: str, unverified: int, oor: int, numbers) -> None:
+        self.entries[sha] = (unverified, oor, tuple(numbers))
+        self.dirty = True
+        if time.monotonic() - self.saved_at >= CACHE_FLUSH_SECONDS:
+            self.flush()
+
+    def flush(self) -> None:
+        """Write the whole file beside itself and rename it into place. A failure only costs
+        time on the next run, so it is a note, never an answer."""
+        if self.path is None or not self.dirty:
+            return
+        self.saved_at = time.monotonic()
+        merged = self.load()          # what another process saved meanwhile
+        merged.update(self.entries)
+        lines = []
+        for sha, (unverified, oor, numbers) in merged.items():
+            body = f"{sha} {unverified} {oor} {','.join(map(str, numbers)) or '-'}".encode()
+            lines.append(body + b" " + self._sum(body) + b"\n")
+        tmp = None
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), prefix=".tmp-")
+            with os.fdopen(fd, "wb") as fh:
+                fh.writelines(lines)
+            os.replace(tmp, self.path)
+            self.dirty = False
+        except OSError as e:
+            self._note(f"the scan cache cannot be written ({e.strerror})")
+            if tmp is not None and os.path.lexists(tmp):
+                os.unlink(tmp)
+
+
 def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
-              tree_scan: bool = True) -> Scan:
+              tree_scan: bool = True, cache: BlobCache | None = None,
+              deadline: float | None = None, own_ref: str | None = None) -> Scan:
+    """One complete read of every source. own_ref: the reservation this call just created, which
+    is left out (with its note blob) so that the re-check sees only what others did."""
+    cache = cache if cache is not None else BlobCache(prefix)
     check_prefix(prefix)
     check_db_path(db_path)
     check_platform(repo)
@@ -1235,6 +1383,7 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     common, gitdir = (_git_path(top, "--git-common-dir", "common directory"),
                       _git_path(top, "--git-dir", "git directory"))
     refs, other_refs = read_refs(top, common, gitdir, rx, scan)
+    refs = [r for r in refs if r[2] != own_ref]
     scan.sources["refs"] = len(refs)
     scan.probe = lambda n: ref_held(top, prefix, n)
     listed = {name for _, _, name in refs}   # third reader: what a worktree has checked out is a ref
@@ -1340,9 +1489,10 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
         trees = sorted(tree_set)
         scan.sources["tip_trees"] = len(trees)
         blob_path: dict[str, str] = {obj: "tag:" + obj[:8] for obj, typ in peeled.values() if typ == "blob"}
-        walked = tree_blobs(top, trees)
-        for tree in trees:
-            listing = set()
+        todo = [t for t in trees if t not in cache.trees]
+        walked = tree_blobs(top, todo)
+        for tree in todo:
+            listing, ordered = set(), []
             for ent in git(top, "ls-tree", "-r", "-z", tree).split(b"\0"):
                 if not ent:
                     continue
@@ -1350,13 +1500,20 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
                 mode, typ, sha = meta.split(b" ")
                 if typ == b"blob":
                     listing.add((path, sha.decode("ascii")))
-                    blob_path.setdefault(sha.decode("ascii"), path.decode(errors="backslashreplace"))
+                    pair = (sha.decode("ascii"), path.decode(errors="backslashreplace"))
+                    ordered.append(cache.pairs.setdefault(pair, pair))
             if listing != set(walked[tree]):
                 raise Blind(f"git ls-tree -r of tree {tree[:12]} disagrees with its tree objects "
                             f"({len(listing)} listed, {len(walked[tree])} in the objects)")
+            cache.trees[tree] = ordered   # a tree is immutable: verified once per call
+        for tree in trees:
+            for sha, path in cache.trees[tree]:
+                blob_path.setdefault(sha, path)
         scan.sources["distinct_blobs"] = len(blob_path)
         before = _UNVERIFIED[0]
-        scan_blobs(top, blob_path, rx, scan)
+        cache.attach(common)
+        scan_blobs(top, blob_path, rx, scan, cache, deadline)
+        scan.notes.extend(cache.notes)
         scan.sources["container_candidates_unverified"] = _UNVERIFIED[0] - before
     else:
         scan.sources["tip_trees"] = 0
@@ -1647,6 +1804,7 @@ def member_worktrees(top: str, scan: Scan) -> list[str]:
     if me not in paths and not (paths[0] == mine and _git_path(top, "--git-dir", "git directory") == mine):
         raise Blind(f"git worktree list does not list this worktree ({show(me)}): the list is not complete")
     registered = _registered_paths(mine)
+    stands_in = me not in paths     # record 0 is then this worktree, named by its git directory
     for i, rec in enumerate(records):
         p = os.fsdecode(rec["worktree"])
         if "bare" not in rec and "HEAD" not in rec:
@@ -1665,7 +1823,7 @@ def member_worktrees(top: str, scan: Scan) -> list[str]:
                 raise Blind(f"git worktree list: HEAD {head[:80]!r} of {show(p)} is not an object name")
             if head.strip("0"):   # an unborn branch has the all-zero HEAD
                 scan.heads.add(head)
-        if os.path.realpath(p) == me:
+        if os.path.realpath(p) == me or (stands_in and not i):
             continue              # this worktree: its copy is read as worktree:<db_path>
         verdict, why = classify(p, rec, mine)
         if verdict == "member":
@@ -2500,11 +2658,50 @@ def note_texts(data, rx: re.Pattern, scan: Scan, where: str) -> None:
         scan.unreadable.append({"path": where, "reason": str(e)})
 
 
-def scan_blobs(top: str, blob_path: dict, rx: re.Pattern, scan: Scan) -> None:
-    """Read every blob once through `git cat-file --batch`, whatever its bytes: binary content
-    is read too (texts())."""
-    for sha, _, data in read_objects(top, sorted(blob_path), "blob", big=memory_budget()):
-        note_texts(data, rx, scan, "tree:" + blob_path[sha])
+def scan_blobs(top: str, blob_path: dict, rx: re.Pattern, scan: Scan, cache: BlobCache,
+               deadline: float | None = None) -> None:
+    """The mentions of every blob, whatever its bytes: binary content is read too (texts()). A
+    blob with a cached complete result is not read again; the others are read once through
+    `git cat-file --batch`. No unread blob is started after the deadline: BLIND, never a
+    smaller answer."""
+    shas = sorted(blob_path)
+    missing = [s for s in shas if s not in cache.entries]
+    scan.sources["blobs_read"] = len(missing)
+    scan.sources["blobs_cached"] = len(shas) - len(missing)
+    reader = read_objects(top, missing, "blob", big=memory_budget())
+    done = 0
+    try:
+        for sha in shas:
+            where = "tree:" + blob_path[sha]
+            hit = cache.entries.get(sha)
+            if hit is None:
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise Blind(f"the time budget is used up with {len(missing) - done} of {len(missing)} "
+                                "unread blob(s) left (--time-budget SECONDS; finished blobs are cached "
+                                "unless --no-cache, so a new run goes on from here)")
+                got, _, data = next(reader)
+                assert got == sha
+                one = Scan(prefix=scan.prefix)
+                before = _UNVERIFIED[0]
+                note_texts(data, rx, one, where)
+                done += 1
+                unverified = _UNVERIFIED[0] - before
+                oor = one.sources.get("mentions_out_of_range", 0)
+                numbers = list(one.mentioned)
+                scan.unreadable.extend(one.unreadable)
+                if not one.unreadable:
+                    cache.put(sha, unverified, oor, numbers)
+            else:
+                unverified, oor, numbers = hit
+                _UNVERIFIED[0] += unverified
+            for n in numbers:
+                scan.note_mention(n, where)
+            if oor:
+                scan.count("mentions_out_of_range", oor)
+        next(reader, None)   # run the reader's closing checks (object count, exit status)
+    finally:
+        reader.close()
+        cache.flush()
 
 
 def fmt(prefix: str, n: int) -> str:
@@ -2519,6 +2716,60 @@ def parse_id(prefix: str, text: str) -> int:
     if n is None or n < 1:
         raise UsageError(f"{text[:60]!r} is outside the id domain 1 .. 2^63-1")
     return n
+
+
+def create_ref(top: str, ref: str, blob: str) -> tuple[bool, str]:
+    """(False, '') when `ref` was created and reads back; (True, git's error) when `ref` is there,
+    so another allocator has the id. What git PRINTS never decides that: only the ref read back
+    does. A failure with no ref is a writer that does not work (a lock another process still
+    holds, a stale lock file): waited for briefly, then BLIND."""
+    err = ""
+    for delay in (0, *LOCK_DELAYS):
+        time.sleep(delay)
+        proc = subprocess.run(["git", "-C", top, "update-ref", "--no-deref", "--stdin"],
+                              input=f"create {ref} {blob}\n".encode(),
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
+        if proc.returncode == 0:
+            if git(top, "rev-parse", "-q", "--verify", ref, check=False).decode("ascii", "replace").strip() != blob:
+                raise Blind(f"git update-ref succeeded but {ref} is not there: nothing is proven reserved")
+            return False, ""
+        err = proc.stderr.decode(errors="replace").strip()[:200]
+        if (git(top, "rev-parse", "-q", "--verify", ref, check=False)
+                or git(top, "symbolic-ref", "-q", ref, check=False)):
+            return True, err
+    lock = os.path.join(_git_path(top, "--git-common-dir", "common directory"), ref + ".lock")
+    if os.path.lexists(lock):
+        raise Blind(f"git update-ref cannot create {ref}: the lock file {show(lock)} is in the way and "
+                    f"{ref} does not exist (a writer that was killed leaves such a file; remove it only "
+                    "when no git process runs)")
+    raise Blind(f"git update-ref failed and {ref} does not exist: {err}")
+
+
+def absorb(earlier: Scan, later: Scan) -> Scan:
+    """`later` with everything `earlier` saw added: an id seen at any time of the call stays used."""
+    for n, rows in earlier.db_ids.items():
+        later.db_ids.setdefault(n, rows)
+    later.reserved |= earlier.reserved
+    for n, where in earlier.mentioned.items():
+        later.mentioned.setdefault(n, where)
+    later.unknown += [u for u in earlier.unknown if u not in later.unknown]
+    later.unreadable += [u for u in earlier.unreadable if u not in later.unreadable]
+    return later
+
+
+def confirm(scan: Scan, n: int, ref: str, rescan) -> str | None:
+    """Every source read again AFTER the reservation exists: where the id came into use meanwhile
+    (by a writer that does not look at reservations), or None. A re-check that cannot be made
+    complete is BLIND; the ref stays either way (an id is never released)."""
+    lost = (f"{ref} was created but could not be re-checked, so the id is not proven free: do not "
+            "use it (the ref stays; ids are never released)")
+    try:
+        after = rescan(own_ref=ref)
+    except Blind as e:
+        raise Blind(f"{lost}: {e}") from e
+    if after.incomplete():
+        raise Blind(f"{lost}: a worktree or a content could not be read")
+    return after.used(n, probe=False)
 
 
 def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int | None, str]:
@@ -2540,23 +2791,13 @@ def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int 
         if not _SHA.fullmatch(blob):
             raise Blind(f"git hash-object answered {blob[:60]!r}, not an object name")
         ref = RESERVED_NS + fmt(scan.prefix, n)
-        proc = subprocess.run(["git", "-C", top, "update-ref", "--no-deref", "--stdin"],
-                              input=f"create {ref} {blob}\n".encode(),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
-        if proc.returncode == 0:
-            if git(top, "rev-parse", "-q", "--verify", ref, check=False).decode("ascii", "replace").strip() != blob:
-                raise Blind(f"git update-ref succeeded but {ref} is not there: nothing is proven reserved")
+        taken, err = create_ref(top, ref, blob)
+        if not taken:
             return n, ref
-        taken = (b"already exists" in proc.stderr or b"File exists" in proc.stderr
-                 or git(top, "rev-parse", "-q", "--verify", ref, check=False)
-                 or git(top, "symbolic-ref", "-q", ref, check=False))
-        if not taken:   # no ref there: not a lost race, the writer does not work
-            raise Blind(f"git update-ref failed and {ref} does not exist: "
-                        f"{proc.stderr.decode(errors='replace').strip()[:200]}")
         # lost a race (or the ref appeared): never overwrite, move on
         scan.reserved.add(n)
         if want is not None:
-            return None, f"{ref} already exists: {proc.stderr.decode(errors='replace').strip()[:200]}"
+            return None, f"{ref} already exists: {err}"
         lost += 1
         if lost >= MAX_RACE_RETRIES:
             raise Blind(f"contention: lost {lost} reservation races; nothing reserved")
@@ -2718,6 +2959,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--no-tree-scan", action="store_true",
                     help="skip tracked text (faster; then the answer is NOT collision-proof)")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="next --no-tree-scan: accept an answer that did not read tracked text")
+    ap.add_argument("--time-budget", type=int, default=TIME_BUDGET,
+                    help="seconds after which no unread blob is started (BLIND); default %(default)s")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="neither read nor write the per-blob scan cache")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -2741,6 +2988,14 @@ def main(argv: list[str]) -> int:
     if a.command == "check" and a.id is None:
         print("check needs an ID", file=sys.stderr)
         return EXIT_USAGE
+    partial_next = a.command == "next" and a.no_tree_scan
+    if a.allow_partial != partial_next:
+        print("usage: next --no-tree-scan did not read tracked text, so it needs --allow-partial"
+              if partial_next else "usage: --allow-partial goes with next --no-tree-scan only", file=sys.stderr)
+        return EXIT_USAGE
+    if a.time_budget < 0:
+        print("usage: --time-budget is a number of seconds, 0 or more", file=sys.stderr)
+        return EXIT_USAGE
     global _BUDGET_LIMIT
     lim = os.environ.get(BUDGET_ENV)
     if lim is not None:
@@ -2754,7 +3009,11 @@ def main(argv: list[str]) -> int:
         want = None
         if a.id is not None:
             want = parse_id(a.prefix, a.id)
-        scan = scan_repo(a.repo, a.prefix, a.db_path, a.db, tree_scan=not a.no_tree_scan)
+        rescan = functools.partial(scan_repo, a.repo, a.prefix, a.db_path, a.db,
+                                   tree_scan=not a.no_tree_scan,
+                                   cache=BlobCache(a.prefix, persist=not a.no_cache),
+                                   deadline=time.monotonic() + a.time_budget)
+        scan = rescan()
     except UsageError as e:
         print(f"usage: {e}", file=sys.stderr)
         return EXIT_USAGE
@@ -2838,12 +3097,26 @@ def main(argv: list[str]) -> int:
         print(blind_unknown, file=sys.stderr)
         return EXIT_BLIND
     try:
-        n, info = reserve(a.repo, scan, a.purpose or "", want)
+        # the first scan can take long: every source is read again right before the ref is made
+        fresh = absorb(scan, rescan())
+        if fresh.incomplete():
+            raise Blind("a worktree or a content could not be read on the second read; nothing reserved")
+        n, info = reserve(a.repo, fresh, a.purpose or "", want)
+        where = None if n is None else confirm(fresh, n, info, rescan)
     except Blind as e:
         print(f"BLIND: {e}", file=sys.stderr)
         return EXIT_BLIND
+    except Exception as e:  # noqa: BLE001 - an unexpected failure while reading is never an answer
+        print(f"BLIND: internal error while reserving: {type(e).__name__}: {str(e)[:300]}; do not use any "
+              "id from this call", file=sys.stderr)
+        return EXIT_BLIND
     if n is None:
         print(f"refused: {info}", file=sys.stderr)
+        return EXIT_REFUSED
+    if where is not None:
+        print(f"refused: {fmt(a.prefix, n)} came into use during this call ({where}) by a writer that "
+              f"does not look at reservations; do not use it. {info} stays (ids are never released); "
+              "run reserve again for another id", file=sys.stderr)
         return EXIT_REFUSED
     if a.json:
         print(json.dumps({"reserved": fmt(a.prefix, n), "ref": info, **summary}, sort_keys=True))

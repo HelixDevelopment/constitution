@@ -2,8 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-16 |
+| Last modified | 2026-12-17 |
 | Status | active |
 | Roadmap item | CON-2001 |
 
@@ -79,3 +80,95 @@ fail-fast, by a scratch driver (sqlite 3.46.1). The repository runner
   `for-each-ref` share one ref backend and are not fully independent readers.
 - A reader that lies consistently in both directions of a comparison is not detected.
 - The sqlite floor was not exercised on a real sqlite older than 3.37; the reviewer's emulation was used.
+
+## Independent review of v2 round 1: NO-GO, and the answer to it (2026-12-17)
+
+For each finding: the class, its members, and what closes them. Tests are in `V2R1Test`
+(`tests/test_id_allocator.py`); they drive the unchanged tool, with a `git` shim first in `PATH`
+where another writer or a failing git has to act at a given moment.
+
+### F1: the allocator is too slow to be used
+
+Class: a cost paid again for input that cannot have changed. Members: the per-blob views (by far
+the largest: the review measured 1239 s of CPU for `next` over 24312 blobs, about 13 s of it
+outside them), the tree listings (read twice within one `reserve`).
+
+- Per-blob results are cached on disk (guide, "Scan cache and time budget"); verified tree listings
+  are kept for the length of one call.
+- `--time-budget` bounds the blob reads and answers BLIND.
+- What is scanned was NOT reduced, so a cold scan costs what it did. No format was given a cheaper
+  path.
+
+### F2: an id put into use during the scan is still issued
+
+Class: an answer older than the act that depends on it. Members (each tested at two moments):
+an uncommitted row, a committed row, a sibling worktree's row, a commit message, tracked text on a
+new branch, a ref name, a tag message, a stash, another spelling of a reservation.
+
+- every source is read again right before the ref is created, and once more right after it;
+- what either read saw stays used;
+- an id that came into use after the second read is refused (exit 1, no id printed).
+
+Not closed: a writer that ignores reservations and takes the id after the third read.
+
+### F3: a partial answer looked like a full one
+
+`next --no-tree-scan` now needs `--allow-partial`. Other commands were already distinct: `reserve`
+refuses the partial scan, `check` answers UNKNOWN (exit 2), `audit` reads no tracked text.
+
+### F4: false BLIND with `git init --separate-git-dir`
+
+git names the git directory in place of the main working copy. From that working copy the record is
+now recognised as "this worktree". From a LINKED worktree of such a repository the main working
+copy cannot be found, and the answer stays BLIND (intended: its database copy was not read).
+
+### F5: a stale ref lock was read as a reservation
+
+Class: an error message read as a fact. Members: git's "File exists" and "already exists" texts.
+Neither is read any more; only the ref read back decides. A failure with no ref is retried, then
+BLIND naming the lock.
+
+### F6: two branches without a test
+
+The large-object digest check and the "writer does not work" branch have tests and mutants
+(`V2-large-object-digest-unchecked`, `V2-writer-failure-is-lost-race`). 18 mutants were added for
+the findings above and two older ones re-ported (their sites moved).
+
+### F7: performance figures
+
+See "Performance" below.
+
+### Performance
+
+Measured 2026-12-17 on one 16-thread host with a load average of 40 to 70 from other work (one run
+each, not a guarantee), on a disposable `git clone --shared` of this repository with all refs
+fetched: 963 refs, 3215 commit messages, 192 tip trees, 24810 distinct blobs, 32 database copies,
+one worktree (the real repository has more worktrees, so more database copies). Nothing was
+reserved in the real repository; its git directory got no scan cache.
+
+| Run | Wall | CPU user + sys | Maximum RSS |
+| --- | --- | --- | --- |
+| `next`, cold (24810 blobs read) | 1299 s | 1242 s | 1.49 GB (before the tree listings were shared, see below) |
+| `next`, warm (0 blobs read) | 24 to 26 s | 21 s | 890 MB |
+| `reserve`, warm (three reads of every source) | 42 s | 38 s | 891 MB |
+| `next --no-tree-scan --allow-partial` | 13 s | | 68 MB |
+
+The first warm run of this revision used 1.43 GB: the kept tree listings held 2.06 million entries
+for 26950 distinct (blob, path) pairs. One object per pair brought it to 890 MB; the cold run was
+not repeated after that change. The scan cache of this repository is 1 to 2 MB per scanner key.
+
+What this does not solve: the first run after any change of the tool, the interpreter or zlib is
+cold again, and under heavy load a cold run can pass the default budget of 1800 s (it then answers
+BLIND, keeps what it read, and the next run finishes). Most of the warm cost is the walk of the
+tree objects.
+
+### Test runs of this revision
+
+907 tests on sqlite 3.46.1 (OK, 24 skipped) and 3.53.1 (OK, none skipped); 337 paired mutants, each run with the tests it names,
+fail-fast, by a scratch driver: 336 killed on 3.46.1 (one of them after a test was strengthened), `X8-first-null-column-only` skipped there
+(needs sqlite 3.48) and killed on 3.53.1. The new tests were run against the tool of the previous
+revision first: 26 failures and 4 errors of 34 (the four that passed state properties it already
+had). The repository runner `test_id_allocator_mutation.sh` and `test_id_allocator_real.sh` were
+not run.
+The mutant run and the cold timing preceded the last change (interning of cached tree entries);
+the full suite above ran after it, and each mutant's find text still occurs exactly once.

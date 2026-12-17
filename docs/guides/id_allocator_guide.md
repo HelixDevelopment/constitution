@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 12 |
+| Revision | 13 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-16 |
+| Last modified | 2026-12-17 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
 | Tool | `scripts/workable-items/id_allocator.py` |
 | Item | D-27 of the 2026-12-09 filing list; the tracker id is minted by this tool once it lands |
@@ -15,6 +15,7 @@
 - [Rule](#rule)
 - [Commands](#commands)
 - [Reservations](#reservations)
+- [Scan cache and time budget](#scan-cache-and-time-budget)
 - [Audit](#audit)
 - [Membership and id domain](#membership-and-id-domain)
 - [Content views](#content-views)
@@ -67,6 +68,7 @@ tolerates suffixes such as `CON-014b`), which only blocks more numbers.
 
 ```
 id_allocator.py next    [--repo DIR] [--prefix CON] [--db-path REL] [--db FILE ...] [--json]
+                        [--time-budget SECONDS] [--no-cache] [--no-tree-scan --allow-partial]
 id_allocator.py reserve [same] [--purpose TEXT] [--id ID]
 id_allocator.py check   ID [same]          (or: check --id ID)
 id_allocator.py audit   [same]
@@ -78,6 +80,11 @@ An argument a command does not take is a usage error (exit 64), never silently i
 (`--id ""`, `--id=`, `check ""`) is a usage error, never "no id given" (N3: `reserve --id ""` used
 to reserve the next free id).
 
+`next --no-tree-scan` does not read tracked text, so its answer is partial and needs
+`--allow-partial`; without it, and with `--allow-partial` on any other command, it is a usage
+error (exit 64). Before 2026-12-17 it answered 0 without the flag (review finding: rc 0 while 920
+mentions had not been read).
+
 `next` does NOT reserve: its answer is advisory, and another allocator may take the number before
 you use it. Only `reserve` makes a number yours.
 
@@ -86,9 +93,9 @@ Exit codes, by command:
 | Exit | `next` | `reserve` | `check ID` | `audit` |
 | --- | --- | --- | --- | --- |
 | 0 | an id printed | an id reserved and printed | the id is free and every source was read | no collision and every source was read |
-| 1 | (never) | `--id`: the id is used, or its ref exists | the id is used or reserved | a collision |
+| 1 | (never) | `--id`: the id is used, or its ref exists; or the id came into use while it was being reserved | the id is used or reserved | a collision |
 | 2 | cannot determine (below) | cannot determine (below) | not found, but a source was not read (`--no-tree-scan`, a worktree that cannot be told, or a container that cannot be read) | no collision found, but a worktree cannot be told or a container cannot be read (`audit --no-tree-scan` is not partial: audit reads only database copies, so it gives 0 or 1) |
-| 64 | usage | usage, or `--no-tree-scan` | usage | usage |
+| 64 | usage, including `--no-tree-scan` without `--allow-partial` | usage, or `--no-tree-scan` | usage | usage |
 
 Cannot determine (exit 2, never a pass): not a git repository; a git command failed; an object
 missing in a partial clone (nothing is fetched); a database copy that cannot be read or has no
@@ -137,6 +144,39 @@ budget is contention, exit 2 (`BLIND: contention: lost 50 reservation races; not
 the count is the total of lost races in one run, not consecutive ones), not a refusal. Refs live in the repository's common
 directory, so every worktree of one repository sees every reservation. Reservations are never
 released (ids are never reused, §11.4.54).
+
+Since 2026-12-17 (review of structural v2, round 1):
+
+- the first scan can take long, so every source is read again right before the ref is created (an
+  id seen by either read stays used) and once more right after it. An id that came into use
+  meanwhile is refused: exit 1, nothing on stdout, the reservation ref stays. A re-check that
+  cannot be completed is BLIND (exit 2). A writer that ignores reservations and takes the id after
+  that last read is still not prevented (see Departures: the engine is not wired yet);
+- a failed `git update-ref` with no ref there is never read as a reservation: another process's
+  lock is waited for (about 3 s), then the answer is BLIND naming the `<ref>.lock` file.
+
+## Scan cache and time budget
+
+A cold scan reads every tracked blob and costs tens of CPU minutes in a large repository. The
+result of each blob that was read completely is kept in
+`<git common dir>/workable-items-scan-cache/<key>.blobs` (never tracked). What is read is not
+reduced: every view of every new blob is still produced.
+
+| Property | Behaviour |
+| --- | --- |
+| key of the file | the bytes of the tool, the interpreter, zlib, zstd and the prefix; any change reads every blob again |
+| key of an entry | the blob name; blob content never changes |
+| damaged, foreign, cut or unreadable file or line | the blob is read again; no entry ever means "holds nothing" by default |
+| a blob with anything CANNOT READ | never cached |
+| cache cannot be written | a note; the next run is slow again |
+| forgery | the checksum detects damage only; a writer of the git directory can forge it, and can also delete reservation refs |
+| cleanup | old files are not removed; deleting the directory is always safe |
+| `--no-cache` | neither read nor written |
+
+`--time-budget SECONDS` (default 1800): no unread blob is started after it. The answer is then
+BLIND (exit 2), never a smaller one, and the finished blobs stay cached, so the next run goes on
+from there. It bounds the blob reads only (the other sources take seconds) and can be passed by
+one blob.
 
 ## Audit
 
@@ -300,7 +340,8 @@ file, its `-wal` file and its `-journal` file are read as bytes (opened for read
 created) into a new private temporary directory, and sqlite opens only that snapshot. The original
 copy is never opened by sqlite, so a run does not change it: no `-shm` file is created or
 rewritten, no WAL checkpoint runs, no hot journal is rolled back in place, and no file is created
-next to it. Measured before this revision (sqlite 3.46.1): a read-only open of a WAL database
+next to it (the only files the tool writes besides the reservation are its scan cache under the git
+common directory). Measured before this revision (sqlite 3.46.1): a read-only open of a WAL database
 rewrites its `-shm` file, and a read-only open cannot roll back a hot journal. A `-shm` file is not
 copied: it is only an index of the `-wal` file and sqlite rebuilds it in the snapshot. The
 snapshot is consistent: every part is read twice and the two reads must agree; a copy that changes
@@ -515,6 +556,9 @@ and `CON-8`), so another spelling of it (`CON-0008`) held by a dangling symbolic
   that reproduces the vehicle-and-main collision, including the old rule's collision
   (characterisation), concurrent reservations, a race loser, a second worktree, an unreadable
   database (BLIND) and usage errors. HOME is never changed; git global and system config are off.
+  `V2R1Test` holds the findings of the review of structural v2 round 1 (late writers, the scan
+  cache, the partial `next`, `--separate-git-dir`, ref locks, a large object with wrong bytes); it
+  drives the unchanged tool with a `git` shim placed first in `PATH`.
 - `scripts/workable-items/tests/test_id_allocator_mutation.sh`: paired mutations (§1.1) listed in
   `scripts/workable-items/tests/id_allocator_mutants.py`, each must make a named test fail: the
   author's M1-M8 (revision 1), R2-* (revision 2, the answer to review round 1), R3-*
@@ -735,6 +779,13 @@ refs, 180 tip trees, 23477 distinct blobs and 3061 commits. The revision-6 recor
 `git archive` tree, not 180 tip trees. This cost matters for the owed wiring of `reserve` into
 every `add` (Departure 2). The follow-up re-measurement of this revision is in
 [`docs/findings/id_collisions_con_2021_2026.md`](../findings/id_collisions_con_2021_2026.md).
+
+With the scan cache (2026-12-17, a shared clone of this repository, 963 refs, 24810 blobs, load
+40 to 70): cold `next` 1299 s wall; warm `next` 24 to 26 s and 890 MB maximum RSS; warm `reserve`
+42 s. The table is in
+[`docs/findings/id_allocator_convergence_v2_round1.md`](../findings/id_allocator_convergence_v2_round1.md).
+`test_id_allocator_real.sh` runs `next` on the real repository and therefore now writes the scan
+cache into its git directory.
 
 The review convergence records are
 [`docs/findings/id_allocator_convergence_round3.md`](../findings/id_allocator_convergence_round3.md)

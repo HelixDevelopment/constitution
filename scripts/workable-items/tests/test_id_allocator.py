@@ -15,15 +15,19 @@ import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating 
 
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
+import base64
 import concurrent.futures
+import gzip
 import importlib.util
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -139,7 +143,7 @@ class IdAllocatorTest(unittest.TestCase):
         self.assertEqual(p.stdout.strip(), "CON-008")
 
     def test_partial_scan_is_labelled(self):
-        p = self.fx.tool("next", "--no-tree-scan")
+        p = self.fx.tool("next", "--no-tree-scan", "--allow-partial")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(p.stdout.strip(), "CON-007 (PARTIAL: --no-tree-scan)")
 
@@ -356,7 +360,7 @@ class IdAllocatorTest(unittest.TestCase):
         self.assertIs(json.loads(pj.stdout)["partial"], True)
         # a number found in a scanned source is still definitively used
         self.assertEqual(self.fx.tool("check", "CON-006", "--no-tree-scan").returncode, 1)
-        nj = self.fx.tool("next", "--no-tree-scan", "--json")
+        nj = self.fx.tool("next", "--no-tree-scan", "--allow-partial", "--json")
         self.assertIs(json.loads(nj.stdout)["partial"], True)
 
     def test_sibling_worktree_uncommitted_db_counts(self):
@@ -3538,7 +3542,7 @@ class Round9DbReadTest(unittest.TestCase):
         self.assertIn("BLIND" if blind else "UNKNOWN", p.stdout + p.stderr)
         unreadable = {k.split(":", 1)[1] for k in expect.values() if k.startswith("cannot-read:")}
         unreadable |= set(opts.get("unreadable", ()))
-        p = self.fx.tool("next", "--no-tree-scan", *extra)
+        p = self.fx.tool("next", "--no-tree-scan", "--allow-partial", *extra)
         self.assertEqual(p.returncode, 2 if (unreadable or blind) else 0, p.stdout + p.stderr)
         mark = f"CANNOT READ: database:{label}:"
         seen = {ln[len(mark):].split(": ", 1)[0] for ln in p.stderr.splitlines() if ln.startswith(mark)}
@@ -4282,7 +4286,8 @@ class Round12Test(unittest.TestCase):
         _runtime_error_column(n)(p)
         for cmd in (("check", f"CON-{n}"), ("next",)):
             with self.subTest(cmd=cmd[0]):
-                q = self.fx.tool(*cmd, "--no-tree-scan", "--db", p)
+                q = self.fx.tool(*cmd, "--no-tree-scan", "--db", p,
+                                 *(["--allow-partial"] if cmd[0] == "next" else []))
                 out = q.stdout + q.stderr
                 self.assertEqual(q.returncode, 2, out)
                 self.assertIn("BLIND", out)
@@ -4298,7 +4303,7 @@ class Round12Test(unittest.TestCase):
                 n = 986 + k
                 p = self._write(f"raise{m}.db", f"CREATE VIRTUAL TABLE x USING {m}(a, b)",
                                 f"INSERT INTO x({idc}, a, b) VALUES (3, NULL, 'see CON-{n}')", _R12_RAISE)
-                q = self.fx.tool("next", "--no-tree-scan", "--db", p)
+                q = self.fx.tool("next", "--no-tree-scan", "--allow-partial", "--db", p)
                 self.assertEqual(q.returncode, 2, q.stdout + q.stderr)
                 self.assertIn(f"CANNOT READ: database:file:{p}:x: " + _R12_TRIGGER_REASON, q.stderr)
                 q = self.fx.tool("check", f"CON-{n}", "--no-tree-scan", "--db", p)
@@ -5118,7 +5123,7 @@ class VisibilityTest(unittest.TestCase):
         self.g("commit", "-q", "-m", "private", cwd=wt)
         self.g("update-ref", "refs/worktree/keep", "HEAD", cwd=wt)
         self.g("reset", "-q", "--hard", "main", cwd=wt)
-        rc, out, err = self.main(self._module(), "next", "--no-tree-scan")
+        rc, out, err = self.main(self._module(), "next", "--no-tree-scan", "--allow-partial")
         self.assertEqual(rc, 0, err)
         self.assertEqual(out.split()[0], "CON-051", err)
 
@@ -5305,7 +5310,8 @@ class VisibilityTest(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         mod = self._module()
         mod._tar_iter = lambda tf: iter(())
-        self.assertRefuses(mod, "tar")
+        # --no-cache: the run above cached this blob, and a cached result reads no reader
+        self.assertRefuses(mod, "tar", ("next", "--no-cache"))
 
     def test_vis_zip_reader_nothing(self):
         self.track("a.zip", _zipb([("a", b"CON-061\n")]))
@@ -5313,7 +5319,8 @@ class VisibilityTest(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         mod = self._module()
         mod._zip_entries = lambda zf: []
-        self.assertRefuses(mod, "zip")
+        # --no-cache: the run above cached this blob, and a cached result reads no reader
+        self.assertRefuses(mod, "zip", ("next", "--no-cache"))
 
     # -- platform floors --------------------------------------------------------------------------
     def test_vis_platform_floors(self):
@@ -5353,7 +5360,7 @@ class VisibilityTest(unittest.TestCase):
         self.assertIn("_table_list", found, "control needle: the scan sees a reader")
         self.assertNotIn("parse_digits", found, "control needle: the scan does not list a pure function")
         self.assertEqual(found, set(READ_SITES), "undeclared or stale read site")
-        tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest)
+        tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest, V2R1Test)
                  for t in dir(c)}
         for site, (kind, what) in READ_SITES.items():
             if kind == "tested":
@@ -5362,6 +5369,323 @@ class VisibilityTest(unittest.TestCase):
             else:
                 self.assertEqual(kind, "out", site)
                 self.assertGreater(len(what), 20, site)
+
+# -- review of structural v2, round 1 (F1-F6) --------------------------------------------------------
+_REAL_GIT = shutil.which("git")
+
+# A `git` placed first in PATH: it runs one hook when the tool makes the call the test waits for,
+# then hands the call to the real git. The tool itself is not modified.
+_SHIM = """#!{python}
+import os, subprocess, sys
+args = sys.argv[1:]
+call = " ".join(args)
+mode = os.environ.get("SHIM_MODE", "")
+if mode == "hook" and os.environ["SHIM_ON"] in call and not os.path.exists(os.environ["SHIM_DONE"]):
+    open(os.environ["SHIM_DONE"], "w").close()
+    subprocess.run([sys.executable, os.environ["SHIM_HOOK"]], check=True,
+                   env=dict(os.environ, PATH=os.environ["SHIM_PATH"], SHIM_MODE=""))
+if mode == "fail" and os.environ["SHIM_ON"] in call:
+    sys.stderr.write("fatal: the writer does not work\\n")
+    sys.exit(128)
+if mode == "corrupt" and "cat-file --batch" in call and "--batch-check" not in call:
+    p = subprocess.run([{git!r}, *args], input=sys.stdin.buffer.read(), stdout=subprocess.PIPE)
+    sys.stdout.buffer.write(p.stdout.replace(os.environ["SHIM_ON"].encode(), b"x" * len(os.environ["SHIM_ON"])))
+    sys.exit(p.returncode)
+os.execv({git!r}, [{git!r}, *args])
+"""
+
+# What another writer can do while a reservation is being made. Each puts CON-008, the id the
+# fixture would give next, into use without looking at reservations. {repo} and {root} are filled in.
+_WRITERS = {
+    "uncommitted-row": "con = sqlite3.connect({db!r}); con.execute(\"INSERT INTO items VALUES ('CON-008','w','w','Issues')\"); con.commit()",
+    "committed-row": "con = sqlite3.connect({db!r}); con.execute(\"INSERT INTO items VALUES ('CON-008','w','w','Issues')\"); con.commit(); con.close(); g('commit', '-qam', 'engine add')",
+    "sibling-worktree-row": "con = sqlite3.connect({sib!r}); con.execute(\"INSERT INTO items VALUES ('CON-008','w','w','Issues')\"); con.commit()",
+    "commit-message": "g('commit', '-q', '--allow-empty', '-m', 'take CON-008')",
+    "tracked-text-on-a-new-branch": "g('checkout', '-q', '-b', 'newb'); open({repo!r} + '/n.txt', 'w').write('CON-008'); g('add', 'n.txt'); g('commit', '-qm', 'n')",
+    "ref-name": "g('branch', 'x/CON-008-work')",
+    "tag-message": "g('tag', '-a', 'tg', '-m', 'CON-008')",
+    "stash": "open({repo!r} + '/note2.txt', 'w').write('CON-008'); g('add', 'note2.txt'); g('stash', 'push', '-q')",
+    "other-spelling-reservation": "g('update-ref', 'refs/workable-items/reserved/CON-8', 'HEAD')",
+}
+
+
+class V2R1Test(unittest.TestCase):
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+
+    def shim(self, mode: str, on: str, hook: str | None = None) -> dict:
+        """The fixture environment with the shim first in PATH."""
+        d = os.path.join(self.fx.root, "shim")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "git"), "w") as fh:
+            fh.write(_SHIM.format(python=sys.executable, git=_REAL_GIT))
+        os.chmod(os.path.join(d, "git"), 0o755)
+        env = dict(self.fx.env, SHIM_MODE=mode, SHIM_ON=on, SHIM_PATH=self.fx.env["PATH"],
+                   SHIM_DONE=os.path.join(d, "done"), PATH=d + os.pathsep + self.fx.env["PATH"])
+        if hook is not None:
+            sib = os.path.join(self.fx.root, "sib", "docs", "workable_items.db")
+            body = hook.format(repo=self.fx.repo, db=self.fx.db, sib=sib)
+            with open(os.path.join(d, "hook.py"), "w") as fh:
+                fh.write("import sqlite3, subprocess\n"
+                         f"def g(*a): subprocess.run(['git', '-C', {self.fx.repo!r}, *a], check=True, "
+                         "stdout=subprocess.DEVNULL)\n" + body + "\n")
+            env["SHIM_HOOK"] = os.path.join(d, "hook.py")
+        return env
+
+    def run_tool(self, *args, env=None, cwd=None, tool=None):
+        return run([sys.executable, tool or TOOL, *args], cwd or self.fx.repo, env or self.fx.env,
+                   check=False)
+
+    def track(self, name: str, data: bytes, message: str = "add") -> None:
+        with open(os.path.join(self.fx.repo, name), "wb") as fh:
+            fh.write(data)
+        self.g("add", "--", name)
+        self.g("commit", "-q", "-m", message)
+
+    def refs(self) -> list:
+        return self.g("for-each-ref", "--format=%(refname)", "refs/workable-items/").split()
+
+    # -- F2: an id put into use during the call ---------------------------------------------------
+    def _taken_meanwhile(self, writer: str, on: str):
+        self.g("worktree", "add", "-q", os.path.join(self.fx.root, "sib"), "other")
+        env = self.shim("hook", on, _WRITERS[writer])
+        p = self.run_tool("reserve", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the writer ran")
+        return p
+
+    def _during(self, writer: str):
+        """Written during the first (long) read of the trees: another id is reserved."""
+        p = self._taken_meanwhile(writer, "ls-tree -r")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), p.stderr)
+        self.assertEqual([r for r in self.refs() if r.endswith("CON-008")], [], p.stderr)
+
+    def _at_create(self, writer: str):
+        """Written between the last read and the creation of the ref: refused, no id printed."""
+        p = self._taken_meanwhile(writer, "update-ref --no-deref --stdin")
+        self.assertEqual((p.returncode, p.stdout), (1, ""), p.stderr)
+        self.assertIn("CON-008 came into use during this call", p.stderr)
+        self.assertIn("refs/workable-items/reserved/CON-008", self.refs())
+
+    def test_f2_reservation_that_cannot_be_rechecked_is_blind(self):
+        env = self.shim("hook", "update-ref --no-deref --stdin",
+                        "open({db!r}, 'wb').write(b'not a database' * 100)")
+        p = self.run_tool("reserve", env=env)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("could not be re-checked", p.stderr)
+
+    def test_f2_an_id_seen_by_the_first_read_stays_used(self):
+        """Gone by the second read (an uncommitted row is removed): still not issued."""
+        con = sqlite3.connect(self.fx.db)
+        con.execute("INSERT INTO items VALUES ('CON-008','w','w','Issues')")
+        con.commit()
+        con.close()
+        env = self.shim("hook", "ls-tree -r", "g('checkout', '-q', '--', 'docs/workable_items.db')")
+        p = self.run_tool("reserve", env=env)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), p.stderr)
+
+    # -- F1: the per-blob cache -------------------------------------------------------------------
+    def cache_file(self) -> str:
+        d = os.path.join(self.fx.repo, ".git", "workable-items-scan-cache")
+        names = sorted(os.listdir(d))
+        self.assertEqual(len(names), 1, names)
+        return os.path.join(d, names[0])
+
+    def answer(self, *extra, env=None, tool=None) -> dict:
+        p = self.run_tool("next", "--json", *extra, env=env, tool=tool)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return dict(json.loads(p.stdout), stderr=p.stderr)
+
+    def _corpus(self):
+        """Mentions that only the decoders see, a plain one, and one out of range."""
+        self.track("plain.txt", b"CON-020 and CON-99999999999999999999999")
+        self.track("wide.bin", "CON-021".encode("utf-16-le"))
+        self.track("p.gz", gzip.compress(b"CON-022", mtime=0))
+        self.track("z.zip", _zipb([("m.txt", b"CON-023")]))
+        self.track("b.txt", base64.b64encode(b"see CON-024 here"))
+
+    def test_f1_second_run_reads_no_blob_and_loses_no_mention(self):
+        self._corpus()
+        cold, warm, none = self.answer(), self.answer(), self.answer("--no-cache")
+        self.assertGreater(cold["sources"]["blobs_read"], 5)
+        self.assertEqual((warm["sources"]["blobs_read"], warm["sources"]["blobs_cached"]),
+                         (0, cold["sources"]["blobs_read"]))
+        self.assertGreater(cold["sources"].get("mentions_out_of_range", 0), 0)
+        for other in (warm, none):
+            for key in ("next", "distinct_numbers_mentioned", "max_database_or_reserved"):
+                self.assertEqual(other[key], cold[key], key)
+            self.assertEqual(other["sources"].get("mentions_out_of_range"),
+                             cold["sources"].get("mentions_out_of_range"))
+        for n in (20, 21, 22, 23, 24):
+            p = self.run_tool("check", f"CON-{n:03d}")
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+
+    def test_f1_new_blob_is_read(self):
+        self.answer()
+        self.track("later.txt", b"CON-008")
+        a = self.answer()
+        self.assertEqual((a["next"], a["sources"]["blobs_read"]), ("CON-009", 1))
+
+    def test_f1_damaged_stale_or_unreadable_cache_is_read_again(self):
+        self.track("plain.txt", b"CON-008")
+        self.assertEqual(self.answer()["next"], "CON-009")
+        path = self.cache_file()
+        with open(path, "rb") as fh:
+            good = fh.read()
+        forged = re.sub(rb" [0-9,]+ ([0-9a-f]{32})\n", rb" - \1\n", good)   # mentions removed
+        self.assertNotEqual(forged, good)
+        foreign = b"".join(ln.rsplit(b" ", 1)[0] + b" " + b"0" * 32 + b"\n" for ln in good.splitlines())
+        for label, data in (("mentions removed", forged), ("another scanner's checksum", foreign),
+                            ("cut short", good[:len(good) // 2]), ("garbage", b"\x00\xff garbage\n" * 9),
+                            ("empty", b"")):
+            with open(path, "wb") as fh:
+                fh.write(data)
+            a = self.answer()
+            self.assertEqual(a["next"], "CON-009", label)
+            self.assertGreater(a["sources"]["blobs_read"], 0, label)
+            self.assertEqual(self.answer()["sources"]["blobs_read"], 0, label + ": repaired")
+        os.unlink(path)
+        os.mkfifo(path)
+        a = self.answer()
+        self.assertEqual(a["next"], "CON-009", a["stderr"])
+        os.unlink(path)
+        os.mkdir(path)
+        a = self.answer()
+        self.assertEqual(a["next"], "CON-009", a["stderr"])
+        self.assertIn("scan cache", a["stderr"])
+
+    def test_f1_changed_scanner_reads_every_blob_again(self):
+        first = self.answer()["sources"]["blobs_read"]
+        changed = os.path.join(self.fx.root, "tool2.py")
+        with open(TOOL, "rb") as src, open(changed, "wb") as fh:
+            fh.write(src.read() + b"\n# another scanner\n")
+        self.assertEqual(self.answer(tool=changed)["sources"]["blobs_read"], first)
+        self.assertEqual(self.answer("--prefix", "CON")["sources"]["blobs_read"], 0)
+
+    def test_f1_unreadable_content_is_never_cached(self):
+        self.track("bad.gz", gzip.compress(b"x" * 100, mtime=0)[:-6])
+        for _ in range(2):
+            p = self.run_tool("next")
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn("CANNOT READ: tree:bad.gz", p.stderr)
+
+    def test_f1_no_cache_writes_nothing(self):
+        self.answer("--no-cache")
+        self.assertFalse(os.path.exists(os.path.join(self.fx.repo, ".git", "workable-items-scan-cache")))
+
+    def test_f1_time_budget_is_blind_not_a_smaller_answer(self):
+        for cmd in (("next",), ("reserve",), ("check", "CON-040"), ("audit",)):
+            p = self.run_tool(*cmd, "--time-budget", "0", "--no-cache")
+            self.assertEqual((p.returncode, p.stdout), (2, ""), f"{cmd}: {p.stderr}")
+            self.assertIn("time budget", p.stderr)
+        self.assertEqual(self.refs(), [])
+        want = self.answer()["next"]                      # fills the cache
+        self.assertEqual(self.answer("--time-budget", "0")["next"], want)
+        self.assertEqual(self.run_tool("next", "--time-budget", "-1").returncode, 64)
+
+    def test_f1_interrupted_scan_keeps_what_it_read(self):
+        """The budget runs out after two blobs: they are cached and the next run goes on."""
+        self._corpus()
+        mod = Round10Test._module(self)
+        clock = [0.0]
+        real = mod.note_texts
+
+        def slow(data, rx, scan, where):
+            real(data, rx, scan, where)
+            if where.startswith("tree:"):
+                clock[0] += 1
+        mod.note_texts = slow
+        mod.time = type("T", (), {"monotonic": staticmethod(lambda: clock[0]), "sleep": time.sleep})
+        cache = mod.BlobCache("CON", persist=True)
+        with self.assertRaises(mod.Blind) as cm:
+            IdAllocatorTest._with_env(self, lambda: mod.scan_repo(
+                self.fx.repo, "CON", "docs/workable_items.db", [], cache=cache, deadline=2.0))
+        self.assertIn("time budget", str(cm.exception))
+        with open(self.cache_file(), "rb") as fh:
+            self.assertEqual(len(fh.read().splitlines()), 2)
+
+    # -- F3 ---------------------------------------------------------------------------------------
+    def test_f3_partial_next_needs_the_flag(self):
+        p = self.run_tool("next", "--no-tree-scan")
+        self.assertEqual((p.returncode, p.stdout), (64, ""), p.stderr)
+        self.assertIn("--allow-partial", p.stderr)
+        q = self.run_tool("next", "--no-tree-scan", "--allow-partial")
+        self.assertEqual((q.returncode, q.stdout.strip()), (0, "CON-007 (PARTIAL: --no-tree-scan)"))
+        for cmd in (("next",), ("audit",), ("check", "CON-001"), ("reserve",)):
+            r = self.run_tool(*cmd, "--allow-partial")
+            self.assertEqual((r.returncode, r.stdout), (64, ""), f"{cmd}: {r.stderr}")
+
+    # -- F4 ---------------------------------------------------------------------------------------
+    def test_f4_separate_git_dir_repository_is_read(self):
+        repo = os.path.join(self.fx.root, "sep")
+        os.makedirs(os.path.join(repo, "docs"))
+
+        def g(*a):
+            return run(["git", *a], repo, self.fx.env).stdout
+        g("init", "-q", "--separate-git-dir", os.path.join(self.fx.root, "sep-gitdir"))
+        db = os.path.join(repo, "docs", "workable_items.db")
+        write_db(db, [("CON-001", "one", "t1")])
+        g("add", "-A")
+        g("commit", "-q", "-m", "base")
+        write_db(db, [("CON-001", "one", "t1"), ("CON-002", "uncommitted", "t2")])
+        for command in ("next", "reserve"):
+            p = self.run_tool(command, cwd=repo)
+            self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), p.stderr)
+        # from a linked worktree git names the git directory, not the main working copy: that
+        # copy cannot be found, so it stays 'cannot tell'
+        g("worktree", "add", "-q", os.path.join(self.fx.root, "sep-wt"), "-b", "w")
+        p = self.run_tool("next", cwd=os.path.join(self.fx.root, "sep-wt"))
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+
+    # -- F5 ---------------------------------------------------------------------------------------
+    def lock(self, name: str) -> str:
+        d = os.path.join(self.fx.repo, ".git", "refs", "workable-items", "reserved")
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, name + ".lock")
+        open(path, "w").close()
+        return path
+
+    def test_f5_stale_ref_lock_is_blind_and_named(self):
+        path = self.lock("CON-008")
+        for extra in (("--id", "CON-008"), ()):
+            p = self.run_tool("reserve", *extra)
+            self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+            self.assertIn(os.path.realpath(path), p.stderr)
+            self.assertNotIn("already exists and", p.stderr)
+        self.assertEqual(self.refs(), [])
+
+    def test_f5_lock_released_during_the_wait_is_not_blind(self):
+        path = self.lock("CON-008")
+        release = f"import os, time; time.sleep(0.2); os.unlink({path!r})"
+        env = self.shim("hook", "update-ref --no-deref --stdin",
+                        f"import sys\nsubprocess.Popen([sys.executable, '-c', {release!r}], "
+                        "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)")
+        p = self.run_tool("reserve", env=env)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_f5_writer_that_does_not_work_is_blind(self):
+        env = self.shim("fail", "update-ref --no-deref --stdin")
+        for extra in (("--id", "CON-008"), ()):
+            p = self.run_tool("reserve", *extra, env=env)
+            self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+            self.assertIn("does not exist: fatal: the writer does not work", p.stderr)
+
+    # -- F6 ---------------------------------------------------------------------------------------
+    def test_f6_large_object_with_wrong_bytes_is_blind(self):
+        self.track("big.txt", b"y" * 9000 + b"MARKERQ" + b"y" * 9000)
+        self.track("small.txt", b"s")
+        env = self.shim("corrupt", "MARKERQ")
+        env["ID_ALLOCATOR_MEMORY_BUDGET"] = "4000"
+        p = self.run_tool("next", env=env)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("do not hash to its name", p.stderr)
+
+
+for _w in _WRITERS:
+    for _kind in ("during", "at_create"):
+        setattr(V2R1Test, f"test_f2_{_kind}_{_w.replace('-', '_')}",
+                lambda self, w=_w, k=_kind: getattr(self, "_" + k)(w))
+
 
 READ_SITES: dict = {
     "git": ("tested", ["test_vis_for_each_ref_empty", "test_vis_rev_list_empty"]),
@@ -5419,6 +5743,10 @@ READ_SITES: dict = {
     "stash_commits": ("tested", ["test_vis_stash_log_empty", "test_vis_stash_parents_empty"]),
     "scan_blobs": ("tested", ["test_vis_cat_file_batch_yields_nothing"]),
     "reserve": ("tested", ["test_vis_reservation_read_back", "test_vis_f2_reserve_never_writes_through_a_symbolic_ref"]),
+    "create_ref": ("tested", ["test_vis_reservation_read_back", "test_f5_stale_ref_lock_is_blind_and_named"]),
+    "scanner_key": ("tested", ["test_f1_changed_scanner_reads_every_blob_again"]),
+    "load": ("tested", ["test_f1_damaged_stale_or_unreadable_cache_is_read_again"]),
+    "flush": ("out", "its one read asks whether its own temporary file is still there, to remove it"),
     "_mem_available_share": ("out", "an unreadable file or a missing MemAvailable line is already BLIND (r6 tests)"),
     "_tar_members": ("tested", ["test_vis_tar_reader_nothing"]),
     "_zip_members": ("tested", ["test_vis_zip_reader_nothing"]),

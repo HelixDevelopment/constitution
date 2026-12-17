@@ -1370,6 +1370,15 @@ _PORTED_V2 = {
         ']'),
     'R13-catalogue-unsorted': ('listed = sorted(_table_list(con))',
         'listed = _table_list(con)'),
+    'R4-reserve-ignores-cannot-tell': (
+        '    if scan.incomplete():\n        print(blind_unknown, file=sys.stderr)\n        return EXIT_BLIND\n    try:\n'
+        '        # the first scan can take long: every source is read again right before the ref is made\n'
+        '        fresh = absorb(scan, rescan())\n        if fresh.incomplete():\n',
+        '    if False:\n        print(blind_unknown, file=sys.stderr)\n        return EXIT_BLIND\n    try:\n'
+        '        # the first scan can take long: every source is read again right before the ref is made\n'
+        '        fresh = absorb(scan, rescan())\n        if False:\n'),
+    'RY15-binary-window-PORTED': ('                note_texts(data, rx, one, where)\n',
+        '                if b"\\0" in data[:8000]:\n                    continue\n                note_texts(data, rx, one, where)\n'),
 }
 _V2 = [
     ('V2-reserve-consults-the-live-probe', 'where = scan.used(n, probe=False)', 'where = scan.used(n)',
@@ -1450,6 +1459,44 @@ _V2 = [
      'if total != 0xFFFF and total != len(entries) & 0xFFFF:',
      'if False:',
      ['test_vis_zip_reader_nothing']),
+    ('V2-cache-checksum-unchecked', 'if check != self._sum(body):', 'if False:',
+     ['test_f1_damaged_stale_or_unreadable_cache_is_read_again']),
+    ('V2-cache-ignores-scanner-bytes', 'src + b"\\0" + env.encode()', 'env.encode()',
+     ['test_f1_changed_scanner_reads_every_blob_again']),
+    ('V2-cache-keeps-unreadable', 'if not one.unreadable:', 'if True:',
+     ['test_f1_unreadable_content_is_never_cached']),
+    ('V2-cache-off-ignored', 'persist=not a.no_cache', 'persist=True',
+     ['test_f1_no_cache_writes_nothing']),
+    ('V2-cache-hit-loses-mentions', 'unverified, oor, numbers = hit\n',
+     'unverified, oor, numbers = hit[0], hit[1], ()\n',
+     ['test_f1_second_run_reads_no_blob_and_loses_no_mention']),
+    ('V2-cache-hit-loses-out-of-range', 'scan.count("mentions_out_of_range", oor)', 'pass',
+     ['test_f1_second_run_reads_no_blob_and_loses_no_mention']),
+    ('V2-time-budget-ignored', 'if deadline is not None and time.monotonic() >= deadline:', 'if False:',
+     ['test_f1_time_budget_is_blind_not_a_smaller_answer']),
+    ('V2-no-second-read', 'fresh = absorb(scan, rescan())', 'fresh = scan',
+     ['test_f2_during_uncommitted_row', 'test_f2_during_commit_message']),
+    ('V2-first-read-forgotten', 'fresh = absorb(scan, rescan())', 'fresh = rescan()',
+     ['test_f2_an_id_seen_by_the_first_read_stays_used']),
+    ('V2-no-check-after-the-ref', 'where = None if n is None else confirm(fresh, n, info, rescan)', 'where = None',
+     ['test_f2_at_create_uncommitted_row', 'test_f2_at_create_ref_name']),
+    ('V2-failed-recheck-is-free', 'raise Blind(f"{lost}: {e}") from e', 'return None',
+     ['test_f2_reservation_that_cannot_be_rechecked_is_blind']),
+    ('V2-own-reservation-counted', 'refs = [r for r in refs if r[2] != own_ref]', 'pass',
+     ['test_f4_separate_git_dir_repository_is_read']),
+    ('V2-partial-next-silent', 'if a.allow_partial != partial_next:', 'if False:',
+     ['test_f3_partial_next_needs_the_flag']),
+    ('V2-separate-git-dir-blind', 'os.path.realpath(p) == me or (stands_in and not i)', 'os.path.realpath(p) == me',
+     ['test_f4_separate_git_dir_repository_is_read']),
+    ('V2-lock-read-as-reservation', 'or git(top, "symbolic-ref", "-q", ref, check=False)):',
+     'or git(top, "symbolic-ref", "-q", ref, check=False) or "File exists" in err):',
+     ['test_f5_stale_ref_lock_is_blind_and_named']),
+    ('V2-lock-not-waited-for', 'for delay in (0, *LOCK_DELAYS):', 'for delay in (0,):',
+     ['test_f5_lock_released_during_the_wait_is_not_blind']),
+    ('V2-writer-failure-is-lost-race', 'raise Blind(f"git update-ref failed and {ref} does not exist: {err}")',
+     'return True, err', ['test_f5_writer_that_does_not_work_is_blind']),
+    ('V2-large-object-digest-unchecked', 'if not self.left and self._digest.hexdigest() != self._sha:', 'if False:',
+     ['test_f6_large_object_with_wrong_bytes_is_blind']),
 ]
 
 _SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11
