@@ -14,7 +14,7 @@ temporary directory that is removed.
 Exit codes: 0 every case passed, 1 a case failed.
 Classification: universal (§11.4.17).
 """
-import contextlib, importlib.util, os, subprocess, sys, tempfile, time, unittest
+import contextlib, importlib.util, os, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "bench", "retrieval_bench.py")
 spec = importlib.util.spec_from_file_location("rb", SRC); rb = importlib.util.module_from_spec(spec); spec.loader.exec_module(rb)
@@ -45,7 +45,46 @@ def _cleanup(pid):
     if isinstance(pid, int) and pid > 1:
         with contextlib.suppress(ProcessLookupError):  # guardrails:allow test cleanup; the process may exit before the kill
             os.kill(pid, 9)
+@contextlib.contextmanager
+def _slow_death(delay=0.5):
+    """Deliver every kill run() sends (Popen.kill by pid, os.killpg by group) `delay` seconds LATE, so the child is
+    certainly still alive when run() starts to reap it. A reap that does not wait for the death (`p.wait()` ->
+    `p.wait(0.0001)`) then fails every time; with a prompt death it survived or not by timing (review of 91356a6a, F6)."""
+    timers = []
+    real_kill, real_killpg = subprocess.Popen.kill, os.killpg  # killpg-gate:allow holds the real call; guarded below
+    def later(fn, *args):
+        def fire():
+            with contextlib.suppress(ProcessLookupError):  # guardrails:allow the target may already be gone
+                fn(*args)
+        t = threading.Timer(delay, fire); timers.append(t); t.start()
+    def late_killpg(pgid, sig):
+        if not (isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp()):
+            raise AssertionError("unsafe process group %r" % (pgid,))
+        later(real_killpg, pgid, sig)
+    try:
+        with mock.patch.object(subprocess.Popen, "kill", lambda self: later(real_kill, self)), \
+             mock.patch.object(rb.os, "killpg", side_effect=late_killpg):  # killpg-gate:allow late_killpg guards pgid > 1
+            yield
+    finally:
+        for t in timers:
+            t.join()
 class T(unittest.TestCase):
+    def test_every_reap_waits_for_a_slow_death(self):
+        # One deterministic pass over each reap in run(): the timeout path, the three refusals and the getpgid error.
+        def denied(pid):
+            raise PermissionError(1, "Operation not permitted")
+        with _slow_death():
+            rc, out, err, secs = rb.run(["sleep", "30"], "/", 1)
+        self.assertEqual(rc, -9)
+        for name, patch, exc in (("unusable group id", mock.patch.object(rb.os, "getpgid", return_value=1), RuntimeError),
+                                 ("getpgid error", mock.patch.object(rb.os, "getpgid", side_effect=denied), PermissionError)):
+            with self.subTest(path=name), _slow_death(), patch, self.assertRaises(exc):
+                rb.run(["sleep", "30"], "/", 1)
+        refuse = PermissionError(1, "Operation not permitted")
+        with self.subTest(path="killpg refused"), _slow_death(), \
+             mock.patch.object(rb.os, "killpg", side_effect=refuse):  # killpg-gate:allow patches os.killpg with a raising mock; run() is the code under test
+            with self.assertRaises(PermissionError):
+                rb.run(["sleep", "30"], "/", 1)
     def test_timeout_bound_with_grandchild(self):
         t=time.time(); rc,out,err,secs = rb.run(["bash","-c","sleep 30 & sleep 30"], "/", 2)
         self.assertEqual(rc,-9); self.assertLess(time.time()-t, 10)
@@ -218,7 +257,7 @@ class T(unittest.TestCase):
         with mock.patch.dict(rb.os.__dict__):
             del rb.os.waitid
             self.assertFalse(hasattr(rb.os, "waitid"))
-            with mock.patch.object(rb.subprocess, "Popen", side_effect=spy), \
+            with _slow_death(), mock.patch.object(rb.subprocess, "Popen", side_effect=spy), \
                  mock.patch.object(rb.os, "killpg") as kp:  # killpg-gate:allow patches os.killpg with a mock; run() is the code under test
                 t = time.time()
                 with self.assertRaises(RuntimeError) as cm:
