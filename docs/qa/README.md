@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 25
-**Last modified:** 2026-12-15T13:30:00Z
+**Revision:** 26
+**Last modified:** 2026-12-17T00:13:04Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`

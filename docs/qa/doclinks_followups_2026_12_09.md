@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-09T20:00:00Z |
+| Last modified | 2026-12-17T00:13:04Z |
 | Status | active |
 
 These are findings from the independent reviews of the doc-links vehicle (CM-DIR-INDEX-LISTS-EVERY-DOC,
@@ -139,3 +139,113 @@ Each entry is written so it can be filed as-is once the allocator exists.
 - **Honest limit.** The new reader was written before the differential test, so this round does not
   show test-first order. The RED was captured afterwards, on the old reader at the vehicle's base: 35 of
   the differential cases fail there.
+
+## Merge review (head 8f66fe33): owed items
+
+The second review of the merge of `main` into the vehicle returned GO-with-follow-ups on head
+`8f66fe33`. The entries below are its findings. Each one is owed and has no item id, for the blocker
+named above. F4, F5 and F8 here are the merge review's numbers, carried over from its first round; F8
+here is not the "F8 (round 3)" entry above. Line numbers are those at `8f66fe33`.
+
+## Merge review F4: code paths the tests never exercise
+
+- **Severity.** minor. **finding_layer.** test-instrumentation.
+- **Location.** `scripts/lib/md_links.py` and `scripts/gates/cm_dir_index_lists_every_doc.sh`, as below.
+- **Reproduction.** Apply one mutation to a copy of the gate and run its mutation test with
+  `--cases-only --gate <copy>`. Each of these mutants survives:
+
+| Mutant | Location | Change | Effect |
+| --- | --- | --- | --- |
+| A | `md_links.py:695` | `links.extend(_html_hrefs(raw))` becomes `pass` | hrefs inside HTML blocks are dropped |
+| B | `md_links.py:198` | `k == "href"` becomes `k.endswith("href")` | `data-href` becomes a link (false PASS) |
+| C | `md_links.py:713` | `if kind not in kinds` becomes `if True` | `strip_carriers` blanks every span kind |
+| E | `md_links.py`, scheme check | check dropped | caught only by the self-test |
+| K | `md_links.py:255` | a `---x` line also closes front matter | |
+| L | gate line 59 | the claim regex accepts an indented claim | |
+| O | `md_links.py:558` | `if not label.strip():` becomes `if not label:` | `[ ]: x.md` defines a link |
+
+- **Note.** A, B and O were re-run on `8f66fe33` and still survive. The live gate is unaffected
+  (PASS 18 0).
+
+## Merge review F5: `$…$` math is not treated as a carrier
+
+- **Severity.** minor. **finding_layer.** source-defect (false-PASS direction).
+- **Location.** `scripts/lib/md_links.py`; the case is not among limits L1 to L8.
+- **Reproduction.** `$a [x](x.md) b$`: the reader returns `[x.md]`, pandoc 3.11 `-f gfm` returns `[]`
+  (it applies `tex_math_dollars`), markdown-it returns a link.
+- **Effect today.** One junk link at `docs/prompts/setup/followups/01_verify_incorporation.md:38`, with
+  no gate effect.
+
+## Merge review F8: the ratchet write is not robust
+
+- **Severity.** nit to minor. **finding_layer.** process-doc / robustness.
+- **Location.** `scripts/gates/cm_readme_doc_entrypoint_complete.sh:256-264`.
+- **Reproduction (by reading the code).**
+  - `{ awk …; printf; printf; } > tmp && mv -f` tests only the status of the last `printf`, so a failed
+    `awk` loses the history comments and the file is still replaced.
+  - `mv -f` replaces a symlinked baseline with a regular file and drops its mode.
+  - "baseline lowered" is printed and `base=` is set even when the write or the `mv` fails. The verdict
+    is unaffected, but the output claims a ratchet that did not happen.
+
+## Merge review R2-1: front-matter links that pandoc hides are read
+
+- **Severity.** minor. **finding_layer.** source-defect (false-PASS direction, fail-open).
+- **Location.** `scripts/lib/md_links.py`, `_fm_value_ok` and `_FM_KEY`.
+- **Reproduction.** A valid front-matter mapping that holds `c: "[a](a.md)"` plus one of these shapes:
+  the reader returns `[a.md]`, `pandoc -f gfm` returns `[]`.
+
+| Shape | Example line |
+| --- | --- |
+| alias | `b: *x` |
+| anchored key | `&a k: v` |
+| tagged key | `!!str k: v` |
+| complex key | `? k` followed by `: "[a](a.md)"` |
+
+- **Cause.** `_fm_value_ok` returns False for a value starting with `*`, and `_FM_KEY` does not accept
+  `&`, `!` or `?` at the start of a key. L8 does not document these shapes. Effect on today's corpus: 0.
+- **Acceptance.** The shapes are accepted or added to L8, and cases pin them.
+
+## Merge review R2-2: a blank second label is read as a collapsed reference
+
+- **Severity.** minor. **finding_layer.** source-defect (false-PASS direction), pre-existing.
+- **Location.** `scripts/lib/md_links.py:656`, which takes a whitespace-only label as `[]`.
+- **Reproduction.** `[a][ ]` with `[a]: a.md` (also with a tab or a newline as the label): the reader
+  returns `[a.md]`, pandoc and markdown-it return `[]`.
+- **Note.** The defect is also in `09443f07`, where the `after` flag hid it directly after `]`.
+
+## Merge review R2-3: part of the front-matter check is not pinned
+
+- **Severity.** minor. **finding_layer.** test-instrumentation (false-FAIL direction).
+- **Location.** `scripts/lib/md_links.py`, the plain-scalar check under the `# MUT:fm-yaml` marker.
+- **Reproduction.** Change `return ": " not in plain and not plain.endswith(":")` to `return True`: the
+  whole case suite still passes. No mutant is registered for the marker.
+- **Acceptance.** A case such as `k: a: b` is added and a mutant is registered.
+
+## Merge review R2-4: the new oracle rule is undocumented
+
+- **Severity.** minor. **finding_layer.** process-doc / test-instrumentation.
+- **Location.** `docs/scripts/test_md_links_differential.md` and the docstring of
+  `scripts/lib/test_md_links_differential.py`.
+- **Reproduction (by reading).**
+  - The guide still says the static set must equal the stored pandoc set. It does not say that when
+    pandoc refuses a document (stored `None`), markdown-it decides.
+  - Guide and docstring say every set was captured on 2026-12-09, but the 14 newest cases are later.
+  - markdown-it has no front-matter support, so cases f6c to f6f pin a policy, not an independent
+    oracle. What GitHub does with invalid YAML front matter is UNCONFIRMED.
+
+## Merge review R2-5: revision headers not bumped after the merge
+
+- **Severity.** nit. **finding_layer.** process-doc (§11.4.44).
+- **Location.** `docs/findings/README.md`, `docs/qa/README.md`, `docs/mission/README.md`,
+  `docs/README.md`.
+- **Reproduction.** At `8f66fe33` the headers did not reflect the merged content, and `docs/README.md`
+  carried a rounded time later than its commit.
+- **Status.** Fixed in the commit that adds this section.
+
+## Merge review R2-6: the plan row sits under a paragraph that does not describe it
+
+- **Severity.** nit. **finding_layer.** process-doc.
+- **Location.** `docs/README.md`, "Records the area indexes do not cover".
+- **Reproduction.** At `8f66fe33` the introduction named only release-area documents and qa
+  verification records; the plan document is neither.
+- **Status.** Fixed in the commit that adds this section.

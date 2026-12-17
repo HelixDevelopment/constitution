@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 4
-**Last modified:** 2026-12-17T00:00:00Z
+**Revision:** 5
+**Last modified:** 2026-12-17T00:13:04Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -76,7 +76,8 @@ reaches, already links their contents directly: `docs/amendment-log/`, `docs/cod
 
 `docs/release/README.md` is a release procedure, not an index, so these two release-area documents are
 listed here; `docs/qa/README.md` indexes the files directly under `docs/qa/`, so verification records
-that live in their own subdirectory are listed here too.
+that live in their own subdirectory are listed here too. The table also lists implementation plans under
+`docs/superpowers/`, which no other index links.
 
 | Record | What it holds |
 | --- | --- |
