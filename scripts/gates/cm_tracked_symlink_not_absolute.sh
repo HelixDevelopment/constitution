@@ -228,25 +228,67 @@ DEST_TOKENS="$TMP/dests"
 awk -F'\t' '!/^#/ && NF>=8 { for (i=5;i<=8;i++) if ($i != "-" && $i != "") print $i }' \
     "$ROOT/scripts/agent_extensions/platforms.tsv" | sort -u > "$DEST_TOKENS"
 
-# link_primitive_lines <file> — prints "<lineno>:<line>" for every NON-comment
-# line whose command word is `ln -s*` (after start-of-line, &&, ;, |, (, then, do).
-link_primitive_lines() {
+# code_lines <file> — the file with full-line comments removed. A destination
+# token that appears ONLY in a comment (prose about ~/.pi/agent/extensions) does
+# not make a script a link writer (§11.4.201(7)(a): match the THING, not a
+# carrier that MENTIONS it).
+code_lines() { sed -e 's/^[ \t]*//' "$1" | grep -v '^#' ; }
+
+# scratch_roots <file> — variable names holding a scratch tree: assigned from
+# `mktemp`, or (transitively) from "$<scratch>/...". A link created under such a
+# root is a FIXTURE link, not an agent-destination writer.
+scratch_roots() {
     awk '
         { line=$0; sub(/^[ \t]+/, "", line) }
         line ~ /^#/ { next }
+        { L[++n]=line }
+        END {
+            for (i=1;i<=n;i++) if (match(L[i], /[A-Za-z_][A-Za-z0-9_]*=("|)\$\(mktemp/)) {
+                v=substr(L[i], RSTART, RLENGTH); sub(/=.*/, "", v); R[v]=1 }
+            ch=1
+            while (ch) { ch=0
+                for (i=1;i<=n;i++) { t=L[i]
+                    while (match(t, /[A-Za-z_][A-Za-z0-9_]*="\$\{?[A-Za-z_][A-Za-z0-9_]*\}?\//)) {
+                        a=substr(t, RSTART, RLENGTH); t=substr(t, RSTART+RLENGTH)
+                        v=a; sub(/=.*/, "", v); r=a; sub(/^[^=]*="\$\{?/, "", r); sub(/\}?\/$/, "", r)
+                        if ((r in R) && !(v in R)) { R[v]=1; ch=1 } } } }
+            for (v in R) print v }' "$1"
+}
+
+# link_primitive_lines <file> — prints "<lineno>:<line>" for every NON-comment
+# line whose command word is `ln -s*` (after start-of-line, &&, ;, |, (, then, do)
+# and whose destination operand is NOT rooted in a scratch (fixture) variable.
+link_primitive_lines() {
+    local roots; roots=$(scratch_roots "$1" | tr '\n' ' ')
+    awk -v roots="$roots" '
+        BEGIN { n=split(roots, a, " "); for (i=1;i<=n;i++) S[a[i]]=1 }
+        { line=$0; sub(/^[ \t]+/, "", line) }
+        line ~ /^#/ { next }
         {
-            if (line ~ /(^|&&|\|\||;|\||\(|then|do)[ \t]*ln[ \t]+-s/) print NR":"$0
+            if (line ~ /(^|&&|\|\||;|\||\(|then|do)[ \t]*ln[ \t]+-s/) {
+                dst=line; if (match(dst, /"[^"]*"[^"]*$/)) { dst=substr(dst, RSTART) } else { dst="" }
+                root=dst; sub(/^"\$\{?/, "", root); sub(/[^A-Za-z0-9_].*$/, "", root)
+                if (root != "" && (root in S)) next
+                print NR":"$0
+            }
         }' "$1"
 }
 
 writers=""; bad_mech=""; bad_prim=""
 for f in $(cd "$ROOT" && find scripts mcp -type f -name '*.sh' 2>/dev/null | sort); do
     case "$f" in
-        scripts/gates/*|*/test_*|*/tests/*|*/fixtures/*) continue ;;
+        scripts/gates/*|*/test_*|*/*_test.sh|*/tests/*|*/fixtures/*) continue ;;
     esac
-    grep -qF -f "$DEST_TOKENS" "$ROOT/$f" 2>/dev/null || continue
-    prims=$(link_primitive_lines "$ROOT/$f" | wc -l | tr -d ' ')
-    mech=$(grep -cE 'hc_ln_relative|hc_want_relative' "$ROOT/$f" 2>/dev/null || true)
+    # Writer evidence is taken from CODE lines only (comments mention, they do not write):
+    #   mechanism call (hc_ln_relative/hc_want_relative) in code, OR
+    #   a non-fixture bare `ln -s*` primitive in a file that names a declared
+    #   destination in code (the authority derives its destinations from the data
+    #   table, so it carries the mechanism call but need not spell a destination).
+    mech=$(code_lines "$ROOT/$f" | grep -cE 'hc_ln_relative|hc_want_relative' || true)
+    prims=0
+    if code_lines "$ROOT/$f" | grep -qF -f "$DEST_TOKENS" 2>/dev/null; then
+        prims=$(link_primitive_lines "$ROOT/$f" | wc -l | tr -d ' ')
+    fi
     [ "${prims:-0}" -gt 0 ] || [ "${mech:-0}" -gt 0 ] || continue
     writers="$writers $f"
     if ! grep -qF 'portable_symlink_lib.sh' "$ROOT/$f"; then

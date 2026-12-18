@@ -217,9 +217,56 @@ else
     fi
 fi
 
+# ── Part 4: golden-FALSE-with-carrier (§11.4.201(1)) + disguise mutants ─────
+# The writer classifier must (a) NOT fire on carriers that merely MENTION an
+# agent destination (a comment, a *_test.sh file, a fixture link under a
+# mktemp-rooted scratch tree) and (b) STILL fire on a real second writer that
+# dresses itself up as one (so the carrier exemptions are not a hole).
+carrier() { # <label> <shell-snippet operating in $M> — gate must stay exit 0, A3+A4 PASS
+    local label=$1 snippet=$2 M="$TMP/car-$1"
+    cp -a "$FIX" "$M"
+    ( cd "$M" && eval "$snippet" ) || { BAD "$label: carrier did not apply"; return; }
+    gate_run "$M" "$TMP/$label.log"; local crc=$?
+    if [ "$crc" -eq 0 ] && [ "$(check_of "$TMP/$label.log" TSA-A3-ONE-MECHANISM)" = PASS ] \
+       && [ "$(check_of "$TMP/$label.log" TSA-A4-ONE-WRITER)" = PASS ]; then
+        ok "$label: carrier is NOT misclassified as a link writer (gate exit 0, A3/A4 PASS)"
+    else
+        BAD "$label: false positive — gate refused a carrier (exit $crc)"; sed 's/^/     /' "$TMP/$label.log"
+    fi
+}
+
+# C1 — destination named only in a COMMENT, with an unrelated bare `ln -s`.
+carrier C1-comment-only-mention '
+    printf "%s\n" "#!/usr/bin/env bash" "# links live under ~/.claude/skills (prose only)" \
+        "ln -s \"\$1\" \"\$2\"" > scripts/mentions_dest_in_comment.sh'
+# C2 — a *_test.sh fixture that links under a real destination name.
+carrier C2-test-file-fixture '
+    printf "%s\n" "#!/usr/bin/env bash" "mkdir -p \"\$S/.claude/skills\"" \
+        "ln -s \"\$X\" \"\$S/.claude/skills/x\"" > scripts/thing_mutation_test.sh'
+# C3 — fixture link rooted in a mktemp scratch tree (one transitive hop).
+carrier C3-scratch-rooted-fixture '
+    printf "%s\n" "#!/usr/bin/env bash" "st=\$(mktemp -d)" "nc=\"\$st/nc\"" \
+        "mkdir -p \"\$nc/.pi/extensions\"" "ln -s ../x \"\$nc/.pi/extensions/x.ts\"" \
+        > scripts/selftest_host.sh'
+
+# M9 — a REAL second writer: destination rooted in $HOME, not a scratch var.
+mutant M9-real-writer-not-scratch TSA-A4-ONE-WRITER FAIL '
+    printf "%s\n" "#!/usr/bin/env bash" "st=\$(mktemp -d)" \
+        "ln -s \"\$1\" \"\$HOME/.claude/skills/x\"" > scripts/real_second_writer.sh'
+# M10 — a real writer that reuses a scratch var name but roots the link at HOME
+# (scratch var exists, link is NOT under it): must still fail.
+mutant M10-scratch-var-present-link-elsewhere TSA-A4-ONE-WRITER FAIL '
+    printf "%s\n" "#!/usr/bin/env bash" "st=\$(mktemp -d)" "dst=\"\$HOME/.claude/skills\"" \
+        "ln -sfn \"\$1\" \"\$dst/x\"" > scripts/real_second_writer2.sh'
+# M11 — mechanism bypass: writer names the destination in code, uses hc_ln_relative
+# but never sources the portable library.
+mutant M11-writer-without-library TSA-A3-ONE-MECHANISM FAIL '
+    printf "%s\n" "#!/usr/bin/env bash" "d=\"\$HOME/.claude/skills\"" \
+        "hc_ln_relative \"\$1\" \"\$d/x\"" > scripts/mech_bypass.sh'
+
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 8 mutants killed, N=3 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 11 mutants killed, 3 carriers not misclassified, N=3 deterministic"
     exit 0
 fi
 echo "META FAIL — at least one mutation survived or the clean fixture was refused"
