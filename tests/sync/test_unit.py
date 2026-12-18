@@ -2969,7 +2969,8 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
         # CON-537 moved this pin: the failed write is settled only after ONE work-tree read (status), and the set is
         # asserted EXACTLY so a fourth read appears here. An UNTRACKED path alone is never the write's: still settled.
         self.assertEqual(
-            sorted({a[0] for _, a in r.seen}), ["ls-files", "rev-parse", "status"]
+            sorted({a[0] for _, a in r.seen}),
+            ["ls-files", "ls-tree", "rev-parse", "status"],
         )
 
         # CON-537: once a TRACKED path differs from the unchanged index the compare decides, so removing the compare
@@ -3940,20 +3941,44 @@ class Con537ForwardFix(unittest.TestCase):
     def tree_rec(self, mode, oid, path):
         return "%s blob %s\t%s\0" % (mode, oid, path)
 
-    def run_cmp(self, status_out, tree_out, status_rc=0, tree_rc=0, root=None):
-        """work_tree_left_target_content with scripted status / ls-tree answers; returns (result, runner)."""
+    def run_cmp(
+        self,
+        status_out,
+        tree_out,
+        status_rc=0,
+        tree_rc=0,
+        root=None,
+        index_out=None,
+        ignorecase="",
+        cat=None,
+        cat_rc=0,
+        config_rc=0,
+    ):
+        """work_tree_left_target_content with scripted status / ls-tree / config / cat-file answers; returns
+        (result, runner). ``index_out`` defaults to an index that has every path of the target tree with another blob
+        (so no path of the target is 'added'); ``cat`` maps a path to the text 'git cat-file --filters' writes."""
         root = root or self.tmp
+        if index_out is None:
+            index_out = "".join(
+                "100644 %s 0\t%s\0" % ("1" * 40, rec.partition("\t")[2])
+                for rec in tree_out.split("\0")
+                if rec
+            )
 
         def script(repo, args):
             if args[0] == "status":
                 return ("exit", status_rc, status_out, "")
             if args[0] == "ls-tree":
                 return ("exit", tree_rc, tree_out, "")
+            if args[0] == "config":
+                return ("exit", config_rc, ignorecase, "")
+            if args[0] == "cat-file":
+                return ("exit", cat_rc, (cat or {}).get(args[2][len("--path=") :], ""), "")
             raise AssertionError(args)
 
         r = scripted_runner(script)
         repo = E.Repo(root, ".", 0, None)
-        return E.work_tree_left_target_content(r, repo, SHA), r
+        return E.work_tree_left_target_content(r, repo, SHA, index_out), r
 
     def put(self, name, data):
         full = os.path.join(self.tmp, name)
@@ -4028,6 +4053,71 @@ class Con537ForwardFix(unittest.TestCase):
         self.assertEqual(
             out.strip(),
             "['not-regular:fifo', 'not-regular:socket', 'not-regular:dir', 'absent']",
+        )
+
+    # ---- review round 1, N3: the mechanism of F1 (a swap AFTER the lstat), proven by behaviour ----
+    SWAP = (
+        "import importlib.util,sys,os;sp=importlib.util.spec_from_file_location('e',sys.argv[1]);"
+        "E=importlib.util.module_from_spec(sp);sp.loader.exec_module(E)\n"
+        "f, other = sys.argv[2], sys.argv[3]\nreal = E.path_kind\n"
+        "def k(path):\n    r = real(path)\n    if path == f:\n        os.unlink(f); os.rename(other, f)\n    return r\n"
+        "E.path_kind = k\nprint(E.fs_blob_sha(f, 40))\n"
+    )
+
+    def swap_run(self, make_other):
+        import subprocess
+
+        f = os.path.join(self.tmp, "victim")
+        other = os.path.join(self.tmp, "other")
+        self.put("victim", b"")
+        make_other(other)
+        try:
+            p = subprocess.run(
+                [sys.executable, "-I", "-c", self.SWAP, ENGINE, f, other],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                stdin=subprocess.DEVNULL,
+                timeout=15,  # an open that blocks on the FIFO is killed here and the test FAILS, never hangs the suite
+            )
+        except subprocess.TimeoutExpired:
+            self.fail("fs_blob_sha blocked on a FIFO swapped in after the lstat")
+        return p.stdout.decode().strip()
+
+    def test_fs_blob_sha_refuses_a_fifo_swapped_in_after_the_lstat(self):
+        self.assertEqual(self.swap_run(os.mkfifo), "('not-regular:fifo', '')")
+
+    def test_fs_blob_sha_does_not_follow_a_symlink_swapped_in_after_the_lstat(self):
+        out = self.swap_run(lambda o: os.symlink("/etc/hostname", o))
+        self.assertEqual(out, "('unreadable', '')")
+
+    def test_fs_blob_sha_size_cap_and_changed_size(self):
+        full = self.put("a.txt", b"0123456789")
+        old = E.FS_BLOB_CAP
+        E.FS_BLOB_CAP = 5
+        self.addCleanup(setattr, E, "FS_BLOB_CAP", old)
+        self.assertEqual(E.fs_blob_sha(full, 40), ("too-large", ""))
+        E.FS_BLOB_CAP = old
+        real_read = os.read
+        calls = []
+
+        def short_read(fd, n):  # the file 'changed size while it was read': fewer bytes than fstat said
+            calls.append(1)
+            return b"x" * 4 if len(calls) == 1 else b""
+
+        os.read = short_read
+        try:
+            res = E.fs_blob_sha(full, 40)
+        finally:
+            os.read = real_read
+        self.assertEqual(res, ("unreadable", ""))
+
+    def test_rename_in_the_work_tree_column_y_is_not_a_record(self):
+        # real git (intent-to-add + a rename) gives ' R new2.txt\0old.txt\0': the second field is the source name
+        self.assertEqual(
+            E.changed_tracked_paths(" R new2.txt\0old.txt\0"), (["new2.txt"], True)
+        )
+        self.assertEqual(
+            E.changed_tracked_paths("R  new2.txt\0old.txt\0 M b\0"), (["new2.txt", "b"], True)
         )
 
     # ---- the compare itself ----
@@ -4119,7 +4209,7 @@ class Con537ForwardFix(unittest.TestCase):
             "    return ('exit',0,out,'')\n"
             "E.proc_run_git=spawn\n"
             "r=E.Runner('/x',10,E.time.monotonic()+600)\n"
-            "print(E.work_tree_left_target_content(r,E.Repo(sys.argv[2],'.',0,None),'a'*40))"
+            "print(E.work_tree_left_target_content(r,E.Repo(sys.argv[2],'.',0,None),'a'*40,''))"
         ).replace("%s", self.hash_obj(b"t"))
         out = subprocess.run(
             [sys.executable, "-I", "-c", code, ENGINE, self.tmp],
@@ -4131,14 +4221,130 @@ class Con537ForwardFix(unittest.TestCase):
         ).stdout.decode()
         self.assertEqual(out.strip(), "True")
 
-    def test_golden_false_user_edit_absent_and_untracked_stay_settled(self):
-        self.put("README", b"a user edit\n")  # content equal to neither the index nor the target
+    def test_golden_false_user_edit_and_unrelated_paths_stay_settled(self):
+        self.put("README", b"a user edit\n")  # content equal to neither the index nor the target, nor a prefix of it
         tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
-        self.assertFalse(self.run_cmp(" M README\0", tree)[0])
-        self.assertFalse(self.run_cmp(" D gone\0", self.tree_rec("100644", self.hash_obj(b"t"), "gone"))[0])
-        self.assertFalse(self.run_cmp("", tree)[0])  # nothing changed
+        cat = {"README": "target\n"}
+        self.assertFalse(self.run_cmp(" M README\0", tree, cat=cat)[0])
+        self.assertFalse(self.run_cmp("", tree, cat=cat)[0])  # nothing changed
         self.put("other", b"x")  # changed, but not in the target tree: not the write's
-        self.assertFalse(self.run_cmp(" M other\0", tree)[0])
+        self.assertFalse(self.run_cmp(" M other\0", tree, cat=cat)[0])
+        # a path of the target that is gone after the status read (a race, ' M' then removed): not the write's
+        self.assertFalse(
+            self.run_cmp(" M gone\0", self.tree_rec("100644", self.hash_obj(b"t"), "gone"))[0]
+        )
+        # an untracked file that is NOT in the target: a user's
+        self.put("mine.txt", b"x")
+        self.assertFalse(self.run_cmp("", tree, cat=cat)[0])
+
+    # ---- N1 (round 2): what the failed write ADDED or DELETED ----
+    def test_deleted_path_is_blamed(self):
+        for in_target in (True, False):  # ' D': the write removes the old file before it creates the new one
+            tree = self.tree_rec("100644", self.hash_obj(b"t"), "gone") if in_target else ""
+            index = "100644 %s 0\tgone\0" % ("1" * 40)
+            self.assertTrue(self.run_cmp(" D gone\0", tree, index_out=index)[0], in_target)
+
+    def test_added_untracked_path_holding_the_target_blob_is_blamed(self):
+        self.put("fresh.txt", b"new\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"new\n"), "fresh.txt")
+        res, r = self.run_cmp("", tree, index_out="")  # the index has no fresh.txt, status lists nothing
+        self.assertTrue(res)
+
+    def test_added_untracked_path_with_other_content_stays_settled(self):
+        self.put("fresh.txt", b"a user file\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"new\n"), "fresh.txt")
+        self.assertFalse(self.run_cmp("", tree, index_out="", cat={"fresh.txt": "new\n"})[0])
+
+    def test_added_path_absent_stays_settled(self):
+        tree = self.tree_rec("100644", self.hash_obj(b"new\n"), "fresh.txt")
+        self.assertFalse(self.run_cmp("", tree, index_out="")[0])  # the write never reached it
+
+    # ---- N2 (round 2): a partial write, and what filters write ----
+    def test_partial_write_prefix_of_the_target_is_blamed(self):
+        full = b"0123456789" * 4000
+        self.put("big.bin", full[:16384])
+        tree = self.tree_rec("100644", self.hash_obj(full), "big.bin")
+        res, r = self.run_cmp(" M big.bin\0", tree, cat={"big.bin": full.decode()})
+        self.assertTrue(res)
+        self.put("big.bin", b"")  # created and truncated, nothing written yet
+        self.assertTrue(self.run_cmp(" M big.bin\0", tree, cat={"big.bin": full.decode()})[0])
+
+    def test_prefix_cut_inside_a_multibyte_character_is_blamed(self):
+        full = ("\u045b" * 200).encode()  # 2 bytes each
+        self.put("u.txt", full[:101])  # cut inside a character
+        tree = self.tree_rec("100644", self.hash_obj(full), "u.txt")
+        self.assertTrue(self.run_cmp(" M u.txt\0", tree, cat={"u.txt": full.decode()})[0])
+
+    def test_content_the_target_has_after_eol_conversion_is_blamed(self):
+        self.put("mod.txt", b"new\r\n")  # the work tree holds what git writes; the blob is "new\n"
+        tree = self.tree_rec("100644", self.hash_obj(b"new\n"), "mod.txt")
+        self.assertTrue(self.run_cmp(" M mod.txt\0", tree, cat={"mod.txt": "new\r\n"})[0])
+        self.put("mod.txt", b"ne")  # a partial write of the converted form
+        self.assertTrue(self.run_cmp(" M mod.txt\0", tree, cat={"mod.txt": "new\r\n"})[0])
+        self.put("mod.txt", b"my edit\r\n")  # a user edit under the same filter stays settled
+        self.assertFalse(self.run_cmp(" M mod.txt\0", tree, cat={"mod.txt": "new\r\n"})[0])
+
+    def test_cat_file_that_does_not_answer_is_not_settled(self):
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        self.assertTrue(self.run_cmp(" M README\0", tree, cat_rc=128)[0])
+
+    def test_case_folding_file_system_is_not_settled(self):
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        self.assertTrue(self.run_cmp(" M README\0", tree, ignorecase="true\n", config_rc=0)[0])
+        self.assertTrue(self.run_cmp(" M README\0", tree, config_rc=128)[0])  # config does not answer
+
+    def test_changed_gitattributes_makes_a_non_matching_path_undecidable(self):
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README") + self.tree_rec(
+            "100644", self.hash_obj(b"* text eol=crlf\n"), ".gitattributes"
+        )
+        index = "100644 %s 0\tREADME\0" % ("1" * 40)  # the index has no .gitattributes: the target adds it
+        self.assertTrue(self.run_cmp(" M README\0", tree, index_out=index)[0])
+
+    def test_more_materialisations_than_the_budget_is_not_settled(self):
+        tree = ""
+        status = ""
+        for i in range(E.BLOB_COMPARE_MAX + 1):
+            n = "f%d" % i
+            self.put(n, b"user\n")
+            tree += self.tree_rec("100644", self.hash_obj(b"target\n"), n)
+            status += " M %s\0" % n
+        res, r = self.run_cmp(status, tree, cat=dict(("f%d" % i, "target\n") for i in range(200)))
+        self.assertTrue(res)
+        self.assertEqual(len([a for _, a in r.seen if a[0] == "cat-file"]), E.BLOB_COMPARE_MAX)
+
+    def test_too_large_file_is_not_settled(self):
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        old = E.BLOB_TEXT_CAP
+        E.BLOB_TEXT_CAP = 4
+        self.addCleanup(setattr, E, "BLOB_TEXT_CAP", old)
+        self.assertTrue(self.run_cmp(" M README\0", tree, cat={"README": "target\n"})[0])
+
+    def test_long_name_that_cannot_be_read_is_not_settled(self):
+        name = "d/" * 3000 + "f"  # beyond PATH_MAX: lstat answers an error, never 'absent'
+        tree = self.tree_rec("100644", self.hash_obj(b"t"), name)
+        self.assertTrue(self.run_cmp(" M %s\0" % name, tree)[0])
+
+    def test_cat_file_shape_is_closed(self):
+        ok = ["cat-file", "--filters", "--path=a b/c.txt", "a" * 40]
+        self.assertTrue(E.check_git_args(ok))
+        self.assertTrue(E.check_git_args(["cat-file", "--filters", "--path=x", "b" * 64]))
+        for bad in (
+            ["cat-file", "-p", "a" * 40],
+            ["cat-file", "blob", "a" * 40],
+            ["cat-file", "--filters", "--path=", "a" * 40],
+            ["cat-file", "--filters", "--path=x", "HEAD"],
+            ["cat-file", "--filters", "--path=x", "a" * 40 + "^{commit}"],
+            ["cat-file", "--filters", "--path=x\ny", "a" * 40],
+            ["cat-file", "--filters", "--path=x", "a" * 40, "--"],
+            ["cat-file", "--textconv", "--path=x", "a" * 40],
+            ["cat-file", "--batch"],
+        ):
+            with self.assertRaises(E.GitRefused):
+                E.check_git_args(bad)
 
     def test_rename_source_name_is_not_a_record(self):
         # "R  new\0xx ldname\0": the second field is the SOURCE name, never an 'XY path' record
@@ -4155,24 +4361,37 @@ class Con537ForwardFix(unittest.TestCase):
 
 
 class Con537RealGit(unittest.TestCase):
-    """The same compare against REAL git (a fresh engine copy, the real spawn point): the -z status shape, quoted and
-    non-ASCII names, an untracked file that holds the target's content (never blamed), a FIFO swapped in."""
+    """The compare against REAL git (a fresh engine copy, the real spawn point). Every member of the class 'what a
+    failed git write can leave in the work tree' is made by a REAL failed ``git merge --ff-only``: the file-size limit
+    (RLIMIT_FSIZE, SIGXFSZ ignored, the EFBIG shape of a full disk) hits the new index (index.lock) or a work-tree
+    file, after the work tree was changed; HEAD and the index are left unchanged. The oracle is the state git left
+    (read by the test with git itself), the object under test is write_settled."""
 
     GIT = __import__("shutil").which("git")
 
-    def g(self, repo, *a, inp=None):
+    def g(self, repo, *a, inp=None, check=True):
         import subprocess
 
-        return subprocess.run(
+        p = subprocess.run(
             [self.GIT, "-C", repo, "-c", "user.email=t@e", "-c", "user.name=t", "-c", "commit.gpgsign=false", *a],
             input=inp,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            check=True,
-        ).stdout.decode()
+            check=check,
+        )
+        return p.stdout.decode()
 
-    def test_real_git_compare(self):
+    def rd(self, path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def scenario(self, base, target, fsize=8192, attrs=None, config=(), pad=400, before_fail=None, force_add=False):
+        """base / target: {path: bytes | ('L', link text) | ('X', bytes) | None (absent)}. Returns (repo, target id,
+        head, index listing) after a real failed ff-only merge of target into base; asserts the failure shape."""
+        import resource
         import shutil
+        import signal
+        import subprocess
         import tempfile
 
         tmp = tempfile.mkdtemp(prefix="con537g.")
@@ -4180,40 +4399,261 @@ class Con537RealGit(unittest.TestCase):
         repo = os.path.join(tmp, "r")
         os.mkdir(repo)
         self.g(repo, "init", "-q", "-b", "main")
-        names = ["README", "my file.txt", "\u045b.txt"]
-        for n in names:
-            with open(os.path.join(repo, n), "w") as f:
-                f.write("old\n")
-        self.g(repo, "add", "-A")
+        for k, v in config:
+            self.g(repo, "config", k, v)
+        for i in range(pad):
+            with open(os.path.join(repo, "pad_%d.txt" % i), "w") as f:
+                f.write("f%d\n" % i)
+        if attrs:
+            with open(os.path.join(repo, ".gitattributes"), "w") as f:
+                f.write(attrs)
+
+        def apply(tree):
+            for path, v in tree.items():
+                full = os.path.join(repo, path)
+                if v is None:
+                    if os.path.lexists(full):
+                        os.unlink(full)
+                    continue
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                if os.path.isdir(full) and not os.path.islink(full):
+                    shutil.rmtree(full)
+                elif os.path.lexists(full):
+                    os.unlink(full)
+                if isinstance(v, tuple) and v[0] == "L":
+                    os.symlink(v[1], full)
+                else:
+                    data = v[1] if isinstance(v, tuple) else v
+                    with open(full, "wb") as f:
+                        f.write(data)
+                    if isinstance(v, tuple):
+                        os.chmod(full, 0o755)
+
+        add = ["add", "-A"] + (["-f"] if force_add else [])
+        apply(base)
+        self.g(repo, *add)
         self.g(repo, "commit", "-qm", "base")
-        for n in names + ["fresh.txt"]:
-            with open(os.path.join(repo, n), "w") as f:
-                f.write("new\n")
-        self.g(repo, "add", "-A")
+        apply(target)
+        self.g(repo, *add)
         self.g(repo, "commit", "-qm", "target")
-        target = self.g(repo, "rev-parse", "HEAD").strip()
+        tid = self.g(repo, "rev-parse", "HEAD").strip()
         self.g(repo, "reset", "-q", "--hard", "HEAD~1")
+        if before_fail:
+            before_fail(repo)
+        head = self.g(repo, "rev-parse", "HEAD").strip()
+        idx0 = self.g(repo, "ls-files", "-s", "-z")
+
+        def limits():
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+            resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
+
+        p = subprocess.run(
+            [self.GIT, "-C", repo, "-c", "core.hooksPath=/dev/null", "merge", "--ff-only", tid],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            preexec_fn=limits,
+        )
+        self.assertNotEqual(p.returncode, 0, "the write must fail: " + p.stdout.decode())
+        self.assertEqual(self.g(repo, "rev-parse", "HEAD").strip(), head, "HEAD must be unchanged")
+        self.assertEqual(self.g(repo, "ls-files", "-s", "-z"), idx0, "the index must be unchanged")
+        return repo, tid, head, idx0
+
+    def settled(self, repo, tid, head, idx0):
         e2 = fresh_engine("con537_real")
         r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
         rp = e2.Repo(repo, ".", 0, None)
-        # an UNTRACKED file at a target path holding the target's content is never blamed (git refuses to overwrite it)
-        with open(os.path.join(repo, "fresh.txt"), "w") as f:
-            f.write("new\n")
-        self.assertFalse(e2.work_tree_left_target_content(r, rp, target))
-        os.unlink(os.path.join(repo, "fresh.txt"))
-        for n in names:  # each tracked path, one at a time, holding the target's content: blamed
-            with open(os.path.join(repo, n), "w") as f:
-                f.write("new\n")
-            self.assertTrue(e2.work_tree_left_target_content(r, rp, target), n)
-            self.g(repo, "checkout", "-q", "--", n)
-        # a user edit stays settled
-        with open(os.path.join(repo, "README"), "w") as f:
-            f.write("my own edit\n")
-        self.assertFalse(e2.work_tree_left_target_content(r, rp, target))
-        # a FIFO swapped in at a tracked path: not settled, and returns
-        os.unlink(os.path.join(repo, "README"))
-        os.mkfifo(os.path.join(repo, "README"))
-        self.assertTrue(e2.work_tree_left_target_content(r, rp, target))
+        rp.rec["head_before"] = head
+        return e2.write_settled(r, rp, "fast-forward", tid, e2.GitResult(True, 128, "", "", None), idx0)
+
+    # -- the members; each asserts the state git left and then the verdict (False = a half-done write is shown) --
+    def test_real_modified_path_holding_the_target_is_not_settled(self):
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"new\n")
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_added_untracked_path_is_not_settled(self):  # N1
+        sc = self.scenario({"keep.txt": b"k\n"}, {"fresh.txt": b"fresh content\n"})
+        self.assertEqual(self.rd(os.path.join(sc[0], "fresh.txt")), b"fresh content\n")
+        self.assertIn("?? fresh.txt", self.g(sc[0], "status", "--porcelain"))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_added_path_with_a_users_content_is_settled_when_the_write_did_not_reach_it(self):
+        # golden-FALSE: the file exists with OTHER content and the write left nothing else (fsize big enough for the
+        # index but the user's file is not the target's): the tree shows no half-done write
+        def user_file(repo):
+            with open(os.path.join(repo, "fresh.txt"), "w") as f:
+                f.write("mine\n")
+
+        # the failing merge refuses to overwrite an untracked file BEFORE touching anything: HEAD, index unchanged
+        sc = self.scenario({"keep.txt": b"k\n"}, {"fresh.txt": b"fresh content\n"}, before_fail=user_file)
+        self.assertEqual(self.rd(os.path.join(sc[0], "fresh.txt")), b"mine\n")
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_deleted_path_is_not_settled(self):  # N1
+        sc = self.scenario({"gone.txt": b"bye\n", "keep.txt": b"k\n"}, {"gone.txt": None})
+        self.assertFalse(os.path.lexists(os.path.join(sc[0], "gone.txt")))
+        self.assertIn(" D gone.txt", self.g(sc[0], "status", "--porcelain"))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_file_replaced_by_a_directory_is_not_settled(self):
+        sc = self.scenario({"f": b"file\n"}, {"f": None, "f/x": b"in dir\n"})
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_directory_replaced_by_a_file_is_not_settled(self):
+        sc = self.scenario({"d/x": b"in dir\n"}, {"d/x": None, "d": b"now a file\n"})
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_partial_write_is_not_settled(self):  # N2
+        full = b"b" * 40000
+        sc = self.scenario({"big.bin": b"a" * 2000}, {"big.bin": full}, fsize=16384, pad=3)
+        have = self.rd(os.path.join(sc[0], "big.bin"))
+        self.assertTrue(0 < len(have) < len(full) and full.startswith(have), len(have))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_eol_filter_path_is_not_settled(self):  # N2
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, attrs="*.txt text eol=crlf\n")
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"new\r\n")
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_user_edit_under_an_eol_filter_is_settled(self):
+        def edit(repo):
+            with open(os.path.join(repo, "mod.txt"), "wb") as f:
+                f.write(b"my edit\r\n")
+
+        # the user's edit makes the tree dirty before the write: git refuses at once, nothing half-done
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, attrs="*.txt text eol=crlf\n", before_fail=edit)
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"my edit\r\n")
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_ident_filter_path_is_not_settled(self):
+        sc = self.scenario({"mod.txt": b"$Id$ old\n"}, {"mod.txt": b"$Id$ new\n"}, attrs="*.txt ident\n")
+        self.assertIn(b"$Id:", self.rd(os.path.join(sc[0], "mod.txt")))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_smudge_filter_path_is_not_settled(self):
+        cfg = (("filter.up.smudge", "tr a-z A-Z"), ("filter.up.clean", "tr A-Z a-z"))
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, attrs="*.txt filter=up\n", config=cfg)
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"NEW\n")
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_mode_only_change_is_not_settled(self):
+        sc = self.scenario({"run.sh": b"echo\n"}, {"run.sh": ("X", b"echo\n")})
+        self.assertTrue(os.stat(os.path.join(sc[0], "run.sh")).st_mode & 0o100)
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_symlink_replacing_a_file_is_not_settled(self):
+        sc = self.scenario({"l": b"file\n"}, {"l": ("L", "dest")})
+        self.assertTrue(os.path.islink(os.path.join(sc[0], "l")))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_file_replacing_a_symlink_is_not_settled(self):
+        sc = self.scenario({"l": ("L", "dest")}, {"l": b"file\n"})
+        self.assertFalse(os.path.islink(os.path.join(sc[0], "l")))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_ignored_path_added_by_the_target_is_not_settled(self):
+        sc = self.scenario(
+            {".gitignore": b"*.log\n", "keep.txt": b"k\n"}, {"build.log": b"log\n"}, force_add=True
+        )
+        self.assertEqual(self.rd(os.path.join(sc[0], "build.log")), b"log\n")
+        self.assertEqual(self.g(sc[0], "status", "--porcelain"), "")  # status cannot see it
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_case_folding_repository_is_not_settled(self):
+        # core.ignorecase=true: the file system may fold names; the compare cannot tell paths apart: not settled
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, config=(("core.ignorecase", "true"),))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_unchanged_when_the_write_stopped_before_the_work_tree_is_settled(self):
+        # an index.lock held by someone else: git stops before it touches a file; nothing half-done
+        import shutil
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537h.")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        repo = os.path.join(tmp, "r")
+        os.mkdir(repo)
+        self.g(repo, "init", "-q", "-b", "main")
+        with open(os.path.join(repo, "a.txt"), "w") as f:
+            f.write("1\n")
+        self.g(repo, "add", "-A")
+        self.g(repo, "commit", "-qm", "b")
+        with open(os.path.join(repo, "a.txt"), "w") as f:
+            f.write("2\n")
+        self.g(repo, "add", "-A")
+        self.g(repo, "commit", "-qm", "t")
+        tid = self.g(repo, "rev-parse", "HEAD").strip()
+        self.g(repo, "reset", "-q", "--hard", "HEAD~1")
+        head = self.g(repo, "rev-parse", "HEAD").strip()
+        idx0 = self.g(repo, "ls-files", "-s", "-z")
+        open(os.path.join(repo, ".git", "index.lock"), "w").close()
+        self.g(repo, "merge", "--ff-only", tid, check=False)
+        self.assertEqual(self.rd(os.path.join(repo, "a.txt")), b"1\n")
+        self.assertTrue(self.settled(repo, tid, head, idx0))
+
+    def test_real_read_only_directory_leaves_the_old_content_and_is_settled(self):
+        if os.geteuid() == 0:
+            self.skipTest("root ignores directory modes")
+
+        def lock_dir(repo):
+            os.chmod(os.path.join(repo, "ro"), 0o555)
+
+        sc = self.scenario({"ro/f.txt": b"old\n"}, {"ro/f.txt": b"new\n"}, before_fail=lock_dir, fsize=1 << 30)
+        self.addCleanup(os.chmod, os.path.join(sc[0], "ro"), 0o755)
+        self.assertEqual(self.rd(os.path.join(sc[0], "ro", "f.txt")), b"old\n")
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_sparse_checkout_path_outside_the_cone_is_not_a_leftover(self):
+        def sparse(repo):
+            self.g(repo, "sparse-checkout", "set", "--cone", "in")
+
+        sc = self.scenario({"in/a.txt": b"1\n", "out/b.txt": b"1\n"}, {"out/b.txt": b"2\n"}, before_fail=sparse)
+        self.assertFalse(os.path.exists(os.path.join(sc[0], "out", "b.txt")))
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_new_submodule_path_is_outside_the_compare(self):
+        # stated limit: a gitlink path has no work-tree content to compare (--ignore-submodules=all); the compare
+        # sees an empty directory as nothing, and the stage-pin logic reads the gitlink itself
+        import shutil
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537s.")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        sub = os.path.join(tmp, "sub")
+        os.mkdir(sub)
+        self.g(sub, "init", "-q", "-b", "main")
+        open(os.path.join(sub, "s.txt"), "w").write("s\n")
+        self.g(sub, "add", "-A")
+        self.g(sub, "commit", "-qm", "s")
+
+        sc = self.scenario({"keep.txt": b"k\n"}, {"keep.txt": b"k2\n"})
+        repo = sc[0]
+        # a repository whose target adds a gitlink: build it with git directly
+        self.g(repo, "checkout", "-q", "--detach", "HEAD")
+        self.g(repo, "checkout", "-q", "--", ".")
+        self.g(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "libs/s")
+        self.g(repo, "commit", "-qm", "add sub")
+        tid2 = self.g(repo, "rev-parse", "HEAD").strip()
+        self.g(repo, "reset", "-q", "--hard", "HEAD~1")
+        shutil.rmtree(os.path.join(repo, "libs"), ignore_errors=True)
+        head = self.g(repo, "rev-parse", "HEAD").strip()
+        idx0 = self.g(repo, "ls-files", "-s", "-z")
+        self.assertTrue(self.settled(repo, tid2, head, idx0))
+
+    def test_real_git_compare_golden_false_user_edit(self):
+        def edit(repo):
+            with open(os.path.join(repo, "README"), "w") as f:
+                f.write("my own edit\n")
+
+        sc = self.scenario({"README": b"old\n"}, {"README": b"new\n"}, before_fail=edit)
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_fifo_swapped_in_is_not_settled_and_returns(self):
+        sc = self.scenario({"README": b"old\n"}, {"README": b"new\n"})
+        os.unlink(os.path.join(sc[0], "README"))
+        os.mkfifo(os.path.join(sc[0], "README"))
+        self.assertFalse(self.settled(*sc))
 
 
 if __name__ == "__main__":

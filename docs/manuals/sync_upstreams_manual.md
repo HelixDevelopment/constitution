@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 13 |
+| Revision | 14 |
 | Created | 2026-11-12 |
-| Last modified | 2026-12-06T15:35:01Z |
+| Last modified | 2026-12-18T12:00:00Z |
 | Status | draft (pending independent review) |
 | Status summary | Reference for every option, state, reason, exit code, report field, integration point and safety property of the sync-all-upstreams engine. |
 | Authority | Constitution §2.1, §11.4.10, §11.4.37, §11.4.50, §11.4.71, §11.4.84, §11.4.113, §11.4.164, §11.4.233(G), §11.4.263, §11.4.273, §11.4.288(D), §12. The canonical text wins where this manual and the constitution disagree. |
@@ -399,11 +399,15 @@ an identical hash (§11.4.50); the test suites check this with N=3 runs.
   starts (`blocked:in-progress:<name>`). When a write fails with any status, the engine also compares HEAD
   and the index (`git ls-files -s -z`) with their state before the write. If either changed, it reports
   `write-left-changes:<op>`, FAILED, and keeps the marker (`write-interrupted`). A failed write that changed only
-  the WORK TREE is compared too (CON-537): one `git status` read, then `git ls-tree -r -z` of the write's target
+  the WORK TREE is compared too (CON-537; findings and class inventory: [findings](../findings/con537_sync_engine_forward_fix_2026-12-18.md), [class inventory](../qa/sync_upstreams_2026_12_18_con537/class_inventory.md)): one `git status` read, then `git ls-tree -r -z` of the write's target
   tree, and every tracked path that differs from the (unchanged) index but holds byte-for-byte the target tree's
   content was written BY THIS WRITE, so it is reported `write-left-changes:<op>`, FAILED, and the marker is
-  kept. A tracked path whose content equals neither the index nor the target is your own edit and is NOT blamed,
-  and neither is an untracked path: those stay settled (`write-marker-cleared`). Cost, stated: one extra
+  kept. Paths the target ADDS (untracked or ignored) and paths the write DELETED are compared too. A path is blamed
+  when it holds the target's content as git would write it (compared through `git cat-file --filters`, so eol,
+  smudge and ident are honoured) or a prefix of it (a partial write). Content matching neither the index nor the
+  target (nor a prefix of it) is your own edit and stays settled (`write-marker-cleared`); anything that cannot be
+  decided (case-folding repository, changed `.gitattributes`, more than 64 candidates, unreadable or too large) is
+  not settled. Cost, stated: one extra
   `git status` and, only when a tracked path changed, one `git ls-tree` per failed write; a compare that cannot
   be read is not settled (the marker is kept), never a silent settle: a path that is a FIFO, socket, device or directory, a name that cannot be rebuilt, or a path that cannot be read is treated the same way. The content hash is computed by the engine itself (no builtin open, no blocking on a FIFO). Nothing is lost either way (the next run
   reports the tree dirty). The next run then attributes
@@ -412,7 +416,7 @@ an identical hash (§11.4.50); the test suites check this with N=3 runs.
   reported as cleared. A non-regular object at the marker path (FIFO, directory, socket, symbolic link,
   device) is reported `write-marker-path-not-a-file:<kind>`, blocks writes and is never opened, read or
   removed. Every engine read, exclusive create, removal and lock open goes through one path-access layer
-  (`path_kind`, `fs_read`, `fs_create_excl`, `fs_remove`, `fs_open_lock`). Reads and the run-lock open use
+  (`path_kind`, `fs_read`, `fs_blob_sha`, `fs_create_excl`, `fs_remove`, `fs_open_lock`). Reads and the run-lock open use
   `O_NOFOLLOW | O_NONBLOCK` and accept only a regular file (checked again with `fstat` on the open
   descriptor), so a FIFO cannot hang any mode, `--check` included. The exclusive create uses
   `O_EXCL | O_NOFOLLOW`, which never opens an object that is already there. `fs_remove` unlinks regular files
@@ -496,7 +500,7 @@ fetch wins and the engine does not detect it; symbolic-link tracking refs in the
 list are not seen (the pin then has no upstream: ATTENTION). A pin counts as "on a remote" only through a ref
 under a CONFIGURED remote (RV13-5): a stale `refs/remotes/<removed remote>/x` does not. A failed
 write that changed only the work tree is compared with the write's target tree, so the content the write left is
-blamed on the write (`write-left-changes`) while your own edit and an untracked path stay settled (see Safety
+blamed on the write (`write-left-changes`) while your own edit stays settled (see Safety
 properties; CON-537). The defaults are `off` (setup) and `offline` (hook step 5c); the operator decision of 2026-11-14 to
 make them on, online and bounded is owed work, tracked as CON-PENDINGsync2. Follow-up ids (review round 12,
 RV11-3): `CON-PENDINGsync2` and the vehicle item `CON-PENDINGsync3` are placeholders (their

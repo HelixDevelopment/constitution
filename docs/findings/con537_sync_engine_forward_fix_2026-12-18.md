@@ -1,7 +1,7 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 1
-**Last modified:** 2026-12-18T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-18T12:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
 2026-12-18: review the engine first, then the oracle rows ("Way A").
@@ -33,9 +33,43 @@ does not move the status; closing it needs the verification job and the review G
 3. F8 as its own item (§11.4.302): reformatting a file that a gate's mutation test anchors on without re-running
    that test. Owed: a check that a commit touching a gate's mutation-test anchor files runs that test.
 
+## Round 2 (review `sync537_r1`, findings N1-N4 and minors)
+
+Rule now: after a failed `merge --ff-only` (HEAD and index unchanged) a path is "settled" ONLY when its content
+provably equals neither the target as git materialises it nor a prefix of it; everything undecidable is NOT settled.
+
+- N1 an untracked or ignored path that holds exactly the target blob, and a path the write deleted, are now blamed
+  (candidates = status records plus every target blob path absent from the index; a `D` status is blamed).
+- N2 a partial write (a prefix of the blob, a multi-byte cut included) is blamed; filter paths are compared through
+  git itself: `git cat-file --filters --path=<p> <blob>` (a new closed allow-list shape, oracle row `blob_relation`)
+  gives the bytes git writes under eol, smudge and ident. Per run at most 64 materialisations; beyond that, not settled.
+- N3 `fs_blob_sha`: FIFO-swap and symlink-swap tests (child process, timeout); mutants RM1, RM2, RM7, CF22 die by behaviour.
+- N4 gate rule R5: the builtin `open` is flagged anywhere in the engine; `fs_*` names count only as module-level defs.
+  Gate mutation cases cover nested defs, method names and builtin open (RM4, RM5).
+- Minors: `usedforsecurity=False` docstring claim made true; the manual lists `fs_blob_sha`; the Y=R rename source
+  field is skipped (RM3); `fs_blob_sha` has a size cap (`FS_BLOB_CAP`, over it: not comparable, not settled).
+- Corrected counts: of the round-1 reviewer probes, 16 (not 19) were RED on the old engine. The gate's 12 FAIL on
+  main's engine and the 6 are main's own gate on main.
+- CF07 is EQUIVALENT after this round: a non-comparable path is answered by two layers (the status test and
+  `blob_relation`'s undecidable result); each layer is killed separately (CF20, CF21, CF22, the FIFO tests).
+
+Class inventory (every way git can leave a path neither old nor target), each with a real-git test in
+`tests/sync/test_unit.py` class `Con537RealGit`: modified, added-untracked, added-over-user-file, deleted,
+file-to-dir, dir-to-file, partial write (RLIMIT_FSIZE), eol=crlf, user edit under eol, ident, smudge filter,
+mode-only, symlink-to-file, file-to-symlink, ignored-added, `core.ignorecase`, held `index.lock`, read-only dir
+(skipped as root), sparse checkout, new submodule path, FIFO swapped in, golden-FALSE user edit. Long names and
+case-folding file systems are covered by unit tests only.
+
+## UNFILED - owed (the conductor files the ids through the reporting engine)
+
+- F6, F7, F8 as listed above.
+- P1: `scripts/setup.sh` fails the pipe-lint (`HITS 8`), pre-existing on main, outside this change.
+
 ## Stated limits
 
 - Evidence is host-only and fixture-driven (local repositories under a temp directory).
-- An untracked file is never blamed: git refuses to overwrite one, and a user creates them too.
-- `fs_blob_sha` re-checks the open descriptor with `fstat`; a swap between the kind check and the open is
-  narrowed, not closed.
+- A user who edits a path to exactly the target content, or to a prefix of it, inside the failure window is blamed
+  (marker kept, nothing lost); an edit to anything else stays settled.
+- Gitlink (submodule) paths are outside the compare. The ENOSPC failure was not produced; EFBIG was used.
+- `fs_blob_sha` opens with `O_NOFOLLOW|O_NONBLOCK` and re-checks with `fstat`, so a swap of the KIND (to a FIFO, a
+  link) is closed; a swap to another regular file between the check and the read is a content race and stays open.

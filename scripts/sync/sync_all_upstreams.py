@@ -318,6 +318,18 @@ def check_object_names(sub, rest):
         raise GitRefused(
             "ls-tree: only -r -z [--name-only --full-tree] HEAD|<id>^{commit}"
         )
+    if sub == "cat-file":
+        # CON-537 round 2: ONLY the blob as git would write it to the work tree (smudge, eol, ident), named by its
+        # bare object id; the path is only the attribute lookup key
+        if (
+            len(rest) == 3
+            and rest[0] == "--filters"
+            and rest[1].startswith("--path=")
+            and len(rest[1]) > len("--path=")
+            and SHA_RE.fullmatch(rest[2])
+        ):
+            return
+        raise GitRefused("cat-file: only --filters --path=<path> <blob id>")
     if sub == "for-each-ref":
         if (
             len(rest) == 4
@@ -374,6 +386,7 @@ READ_SUBCOMMANDS = {
     "remote",
     "config",
     "symbolic-ref",
+    "cat-file",
 }
 WRITE_SUBCOMMANDS = {"fetch", "merge", "checkout", "add"}
 FORBIDDEN_TOKENS = {
@@ -1250,6 +1263,9 @@ KIND_OF_MODE = (
     (stat.S_ISCHR, "char-device"),
     (stat.S_ISBLK, "block-device"),
 )
+FS_BLOB_CAP = 1 << 30  # fs_blob_sha hashes no file larger than this (time bound; a larger one is not comparable)
+BLOB_TEXT_CAP = 64 * 1024 * 1024  # largest work-tree file compared as text against git's own materialisation
+BLOB_COMPARE_MAX = 64  # most 'cat-file --filters' calls one compare makes; more is undecidable (not settled)
 READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 
 
@@ -1317,16 +1333,18 @@ def fs_blob_sha(path, hexlen):
     """(status, id) of the work-tree path ``path`` as a git BLOB object name, computed here (the object format's own
     header; the algorithm follows ``hexlen``, the length of the ids git itself printed for this repository: 40 ->
     sha1, 64 -> sha256). status is 'ok' (id is the name), 'absent', 'unreadable', or 'not-regular:<kind>'
-    (a directory, FIFO, socket or device is never opened). A symlink hashes its link text (git's own rule), taken
+    (a directory, FIFO, socket or device is never opened), or 'too-large'. A symlink hashes its link text (git's own rule), taken
     as raw bytes, so a non-UTF-8 target neither raises nor changes. A regular file is opened with READ_FLAGS and
     checked again with fstat on the open descriptor; one that changed size while it was read is 'unreadable'.
     Deliberately no git call (the closed subcommand allow-list has no hash-object) and no builtin open: a FIFO
     would block it for ever (CON-537, review sync_up F1). The digests are identity compares against git's own
-    addressing scheme, never a security primitive (usedforsecurity=False says so)."""
+    addressing scheme, never a security primitive (usedforsecurity=False says so, for both digests). A regular file
+    larger than FS_BLOB_CAP is 'too-large': it is not hashed (a bound on time, never on memory) and so is not
+    comparable."""
     if hexlen == 40:
         h = hashlib.sha1(usedforsecurity=False)
     elif hexlen == 64:
-        h = hashlib.sha256()
+        h = hashlib.sha256(usedforsecurity=False)
     else:
         return "unreadable", ""
     k = path_kind(path)
@@ -1350,6 +1368,8 @@ def fs_blob_sha(path, hexlen):
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             return "not-regular:" + kind_of_mode(st.st_mode), ""
+        if st.st_size > FS_BLOB_CAP:
+            return "too-large", ""
         h.update(b"blob %d\0" % st.st_size)
         n = 0
         while True:
@@ -1819,15 +1839,15 @@ def locks_left(gitdir, branch, common=None, git_sub=None):
     ]
 
 
-def changed_tracked_paths(out):
-    """The paths named by ``git status --porcelain=v1 -z`` output (CHANGED_ARGS): records 'XY <path>' separated by
-    NUL; a rename or copy entry ('R' or 'C' in X or Y) is followed by one more field, the SOURCE name, which is not
-    a record. Returns (paths, clean): clean is False when a path cannot be rebuilt (U+FFFD, the decoder's mark for
-    a byte that is not valid text) or a record is not 'XY <path>'."""
+def changed_tracked_records(out):
+    """The records of ``git status --porcelain=v1 -z`` output (CHANGED_ARGS) as (XY, path) pairs: records 'XY <path>'
+    separated by NUL; a rename or copy entry ('R' or 'C' in X or Y) is followed by one more field, the SOURCE name,
+    which is not a record. Returns (records, clean): clean is False when a path cannot be rebuilt (U+FFFD, the
+    decoder's mark for a byte that is not valid text) or a record is not 'XY <path>'."""
     fields = out.split("\0")
     if fields and fields[-1] == "":
         fields.pop()
-    paths, clean, i = [], True, 0
+    recs, clean, i = [], True, 0
     while i < len(fields):
         f = fields[i]
         i += 1
@@ -1839,28 +1859,83 @@ def changed_tracked_paths(out):
         if "\ufffd" in f[3:]:
             clean = False
             continue
-        paths.append(f[3:])
-    return paths, clean
+        recs.append((f[:2], f[3:]))
+    return recs, clean
 
 
-def work_tree_left_target_content(r, repo, target):
-    """True when the failed write left a TRACKED work-tree path holding the TARGET tree's content, OR when that cannot
-    be told (CON-537). HEAD and the index are unchanged (the caller proved it), so a path that differs from the index
-    was changed after the pre-write read; when what it now holds is byte-for-byte the write's target, the write wrote
-    it (write-left-changes). Content equal to neither is a user's edit and is NOT blamed (the autostash race): an
-    UNTRACKED path is never blamed either, a user creates those too (git itself leaves them out of CHANGED_ARGS).
-    Anything that cannot be compared counts as NOT settled, never a silent settle (review sync_up F2): a status or
-    ls-tree read that does not answer, a changed name that cannot be rebuilt, a path that cannot be read, or one that
-    is not a file or a link (a FIFO, socket, device or directory). A path that is gone is not the write's. Two reads
-    and a local hash through the path-access layer: nothing is written, nothing blocks."""
+def changed_tracked_paths(out):
+    """The paths of changed_tracked_records (the same clean flag)."""
+    recs, clean = changed_tracked_records(out)
+    return [p for _, p in recs], clean
+
+
+def index_blob_map(out):
+    """{path: (mode, blob id)} of ``git ls-files -s -z`` output (the entries as they are, stage included)."""
+    ent = {}
+    for rec in out.split("\0"):
+        meta, _, path = rec.partition("\t")
+        bits = meta.split()
+        if len(bits) == 3 and path:
+            ent[path] = (bits[0], bits[1])
+    return ent
+
+
+def blob_relation(r, repo, p, blob, budget):
+    """How the work-tree file at ``p`` relates to the blob ``blob`` as git would write it to the work tree (smudge,
+    eol, ident and encoding filters applied: 'git cat-file --filters', read only): 'equal', 'prefix' (what is there is
+    an exact prefix of it, the shape of a write that stopped half-way, EFBIG or ENOSPC), 'other' (neither: not what
+    a write puts there), 'absent', or 'undecidable' (cannot be told: the file or git does not answer, it is too large,
+    it is not a plain file, or ``budget`` of git calls is spent). ``budget`` is a one-element list, counted down."""
+    status, data = fs_read(os.path.join(repo.abspath, p), BLOB_TEXT_CAP)
+    if status == "absent":
+        return "absent"
+    if status == "not-regular:symlink":
+        return "other"  # a link whose text is not the target's (the raw compare above settled equal ones)
+    if status != "ok":
+        return "undecidable"
+    if budget[0] <= 0:
+        return "undecidable"
+    budget[0] -= 1
+    res = r.run(
+        repo.abspath,
+        ["cat-file", "--filters", "--path=" + p, blob],
+        ok=(0,),
+        final=True,
+    )
+    if not res.answered:
+        return "undecidable"
+    have = data.decode("utf-8", "replace")
+    if have == res.out:
+        return "equal"
+    # a half-written file may end inside a multi-byte character: its trailing replacement marks are not content
+    return "prefix" if res.out.startswith(have.rstrip("\ufffd")) else "other"
+
+
+def work_tree_left_target_content(r, repo, target, index_out):
+    """True when the failed write left a work-tree path in a state the write put there, OR when that cannot be told
+    (CON-537, round 2). HEAD and the index are unchanged (the caller proved it, ``index_out`` is the index read
+    ('ls-files -s -z' output)), and step 1 of the write proved the tree clean, with no untracked file, right before
+    it: so a path that differs from the index, or is a path of the target the index does not have, was changed by
+    the write. Class: a path is cleared (not the write's) only when its state PROVABLY is not one a write leaves;
+    everything else is blamed. Cleared: a path not in the target tree that still has content (a user's); a path of
+    the target that is gone after the status read (a race), or absent although the write never reached it; a path
+    whose content is neither the target's as git materialises it nor a prefix of it (a user's edit: the autostash
+    race). Blamed: a path the status shows deleted (the write removes the old file before it creates the new one);
+    a tracked path, or an untracked or ignored one the target adds, that holds the target's raw blob, or the target's
+    content as git writes it (eol, smudge, ident), or a prefix of either (a partial write); and every path that
+    cannot be compared: a status, ls-tree or cat-file read that does not answer, a name that cannot be rebuilt,
+    a path that cannot be read, is not a file or a link, or is too large, a case-insensitive file system
+    (core.ignorecase), a changed .gitattributes (the filters in force are not those of the target), more than
+    BLOB_COMPARE_MAX paths that need git to materialise them. Limits (stated): a gitlink (submodule) path is outside
+    the compare (--ignore-submodules=all, and the stage-pin logic reads it); a work-tree file at a path of the target
+    that a user edited to exactly the target's content, or to a prefix of it, is blamed too (the coincidence the
+    rule accepts). Reads: status, ls-tree, config, cat-file; nothing is written, nothing blocks."""
     st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
     if not st.answered:
         return True
-    changed, clean = changed_tracked_paths(st.out)
+    recs, clean = changed_tracked_records(st.out)
     if not clean:
         return True
-    if not changed:
-        return False
     tree = r.run(
         repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True
     )
@@ -1872,14 +1947,40 @@ def work_tree_left_target_content(r, repo, target):
         bits = meta.split()
         if len(bits) == 3 and bits[1] == "blob":
             blobs[path] = bits[2]
-    for p in changed:
+    index = index_blob_map(index_out)
+    candidates = dict((p, xy) for xy, p in recs)
+    for p in blobs:
+        if p not in index and p not in candidates:  # the target ADDS it: untracked or ignored, not in CHANGED_ARGS
+            candidates[p] = "??"
+    if not candidates:
+        return False
+    for xy, p in sorted((xy, p) for p, xy in candidates.items()):
+        if "D" in xy:
+            return True  # the work tree lost a tracked path after step 1 proved it clean: the write's
+    ic = r.run(
+        repo.abspath, ["config", "--get", "core.ignorecase"], ok=(0, 1), final=True
+    )
+    if not ic.answered or ic.out.strip().lower() in ("true", "yes", "on", "1"):
+        return True  # names that fold together cannot be told apart by the path alone
+    attrs_moved = any(
+        os.path.basename(p) == ".gitattributes"
+        and (p not in blobs or p not in index or index[p][1] != blobs[p])
+        for p in set(blobs) | set(index)
+    )
+    budget = [BLOB_COMPARE_MAX]
+    for p in sorted(candidates):
         if p not in blobs:
             continue
         status, oid = fs_blob_sha(os.path.join(repo.abspath, p), len(blobs[p]))
         if status == "absent":
-            continue  # removed after the status read: not what the write put there
+            continue  # removed after the status read, or never written: not what the write put there
         if status != "ok" or oid == blobs[p]:
             return True  # the target's content, or a path that cannot be compared
+        if attrs_moved:
+            return True  # the filters that decide what git writes are themselves changing: undecidable
+        rel = blob_relation(r, repo, p, blobs[p], budget)
+        if rel in ("equal", "prefix", "undecidable"):
+            return True
     return False
 
 
@@ -1893,10 +1994,11 @@ def write_settled(r, repo, op, target, res, pre_index):
     NOT read here: git removes its own locks before it answers, so a lock present now is another process's, and the
     next run's in_progress reports it either way. Every read is final; one that does not answer is NOT settled.
     Limit (stated; review round 10 tried and withdrew a 'git status must stay empty' check: it blamed the autostash
-    race fixture, a user's edit made between step 1 and the write). Since CON-537 the work tree is compared too: a
-    TRACKED path that differs from the (unchanged) index and holds the TARGET tree's content was changed BY THIS
-    WRITE -> not settled (write-left-changes, the marker is kept). Content equal to neither the index nor the target
-    is a user's edit and stays settled, and so does an untracked path (a user creates those too)."""
+    race fixture, a user's edit made between step 1 and the write). Since CON-537 the work tree is compared too
+    (work_tree_left_target_content): a path whose state is one a write leaves (the target's content, as git writes
+    it, or a prefix of it; a path the write deleted or added) -> not settled (write-left-changes, the marker is
+    kept); a path that cannot be compared -> not settled; content that is neither is a user's edit and stays
+    settled."""
     rec = repo.rec
     if res.rc == 0:
         return True
@@ -1911,7 +2013,7 @@ def write_settled(r, repo, op, target, res, pre_index):
     now = r.run(repo.abspath, ["ls-files", "-s", "-z"], ok=(0,), final=True)
     if not (now.answered and pre_index is not None and now.out == pre_index):
         return False
-    return not work_tree_left_target_content(r, repo, target)
+    return not work_tree_left_target_content(r, repo, target, now.out)
 
 
 # ───────────────────────────── per-repository work ─────────────────────────────

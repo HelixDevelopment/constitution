@@ -179,6 +179,9 @@ SITES = [
     # fs_blob_sha inside the path-access layer (check k), never by a builtin open
     ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),
     ("work_tree_left_target_content", "['ls-tree', '-r', '-z', obj(target)]", (0,), "-", "blind"),
+    # CON-537 round 2: the case-folding check, and the target blob as git writes it (smudge, eol), both final
+    ("work_tree_left_target_content", "['config', '--get', 'core.ignorecase']", (0, 1), "-", "blind"),
+    ("blob_relation", "['cat-file', '--filters', '--path=' + p, blob]", (0,), "-", "blind"),
     ("write_git", "['merge', '--ff-only', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['checkout', '--quiet', '--detach', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['add', '--', rec['path_in_parent']]", (0, 128), "-", "failed"),
@@ -450,11 +453,14 @@ OSPATH_FS = {"exists", "isfile", "isdir", "lexists", "islink", "getsize"}
 
 
 def in_layer(node):
+    """True when the nearest enclosing def is a MODULE-LEVEL path_kind, kind_of_mode or fs_* function (CON-537 round 2,
+    review N4: a nested def named fs_* is not the layer, a method is not the layer)."""
     cur = node
     while cur in parent:
         cur = parent[cur]
         if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            return cur.name in ("path_kind", "kind_of_mode") or cur.name.startswith("fs_")
+            return (parent.get(cur) is tree
+                    and (cur.name in ("path_kind", "kind_of_mode") or cur.name.startswith("fs_")))
     return False
 
 
@@ -481,7 +487,10 @@ for node in ast.walk(tree):
     nm_ = fs_name(node)
     if nm_:
         r5_ops.append((node.lineno, nm_, in_layer(node)))
-        if nm_ != "os.openX" and not in_layer(node):
+        if nm_ == "open":  # the builtin open, ANYWHERE in the engine (the layer opens with os.open and READ_FLAGS)
+            fails.append("builtin open used, line %d: it blocks on a FIFO; the path-access layer uses os.open with "
+                         "O_NONBLOCK (rule R5)" % node.lineno)
+        elif nm_ != "os.openX" and not in_layer(node):
             fails.append("%s used outside the path-access layer (path_kind / kind_of_mode / fs_*), line %d: a builtin "
                          "or direct filesystem access can block on a FIFO (rule R5)" % (nm_, node.lineno))
 if not [1 for _, n_, il in r5_ops if n_ == "os.open" and il] or [1 for _, n_, _ in r5_ops if n_ == "os.openX"]:
@@ -595,10 +604,12 @@ def set_literal(name):
 w, r = set_literal("WRITE_SUBCOMMANDS"), set_literal("READ_SUBCOMMANDS")
 if w != {"fetch", "merge", "checkout", "add"}:
     fails.append("WRITE_SUBCOMMANDS is %s, expected exactly {fetch, merge, checkout, add}" % (sorted(w) if w else w))
+# cat-file is allowed since CON-537 round 2, in ONE shape only (check_object_names: --filters --path=<p> <blob id>,
+# refused near misses are in REFUSE below); every other cat-file shape stays refused
 BAD = {"push", "reset", "rebase", "commit", "clean", "gc", "update-ref", "filter-branch", "branch", "tag",
        "submodule", "pull", "stash", "restore", "switch", "worktree", "prune", "rm", "mv", "am", "apply",
        "cherry-pick", "revert", "replace", "notes", "send-pack", "receive-pack", "upload-pack", "maintenance",
-       "fsck", "repack", "reflog", "init", "clone", "cat-file", "diff", "show", "log", "archive", "bundle",
+       "fsck", "repack", "reflog", "init", "clone", "diff", "show", "log", "archive", "bundle",
        "difftool", "mergetool", "grep", "blame"}
 if r is None:
     fails.append("READ_SUBCOMMANDS is not a literal set")
@@ -771,6 +782,12 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["submodule", "update", "--force"], ["clean", "-fdx"], ["stash"], ["status", "--force"],
           ["rev-parse", "--git-dir=/x"], ["rev-parse", "x\ny"], ["rev-parse", "+refs/heads/main"],
           ["merge-base", "--is-ancestor", "+x", S], ["cat-file", "-e", S + "^{commit}"],
+          # CON-537 round 2: near misses of the one cat-file shape
+          ["cat-file", "blob", S], ["cat-file", "-p", S], ["cat-file", "--filters", S], ["cat-file", "--filters", "--path=x"],
+          ["cat-file", "--filters", "--path=", S], ["cat-file", "--filters", "--path=x", "HEAD"],
+          ["cat-file", "--filters", "--path=x", S + "^{commit}"], ["cat-file", "--filters", "--path=x", "main:x"],
+          ["cat-file", "--filters", "--path=x", S, "--"], ["cat-file", "--textconv", "--path=x", S],
+          ["cat-file", "--batch"], ["cat-file", "--filters", "x", S],
           ["diff", "--stat", "HEAD@{1}", "HEAD"], [],
           # review round 12: a bare id or a ref name where an object is named (git's lookup rules may read it as a
           # tag or a branch), and the exact lookup with anything but one valid refs/remotes/ ref
@@ -807,7 +824,7 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["merge", "--ff-only", "-s", "ours", S + "^{commit}"], ["checkout", "-f", S + "^{commit}"],
           ["checkout", "--quiet", "--detach", "--force", S + "^{commit}"]]
 # every shape the engine really uses (one per call site; the control needle)
-ACCEPT = [FA, FT, STATUS, CHANGED,
+ACCEPT = [FA, FT, STATUS, CHANGED, ["cat-file", "--filters", "--path=a b/c d.txt", S], ["config", "--get", "core.ignorecase"],
           ["merge", "--ff-only", S + "^{commit}"], ["checkout", "--quiet", "--detach", S + "^{commit}"],
           ["add", "--", "libs/a"],
           ["rev-parse", "--verify", "-q", "HEAD^{commit}"], ["rev-parse", "--verify", "-q", S + "^{commit}"],

@@ -57,7 +57,7 @@ if [ "\$n" = "\${FAULT_AT:-0}" ]; then
   case "\${FAULT_MODE:-}" in
     sigkill) kill -9 \$\$ ;;
     rc77) echo "fatal: injected" >&2; exit 77 ;;
-    rc128) echo "fatal: injected exit 128" >&2; exit 128 ;;
+    rc128) if [ -n "\${FAULT_TOUCH:-}" ]; then tf="\$("$SX_GIT" -C "\$2" ls-files | head -n 1)"; [ -n "\$tf" ] && printf 'edited\\n' >>"\$2/\$tf"; fi; echo "fatal: injected exit 128" >&2; exit 128 ;;
     garbage) echo "not-an-answer garbage"; exit 0 ;;
   esac
 fi
@@ -189,7 +189,9 @@ NS="$(wc -l <"$SB/sites.tsv")"
 # extra run fails the first merge with a real exit 128 (the writer's answered failure); its log is added to the
 # control's, so every call site the compare reads (CHANGED_ARGS, ls-tree) is reached by a run and recognised.
 WT_AT="$(awk -F'\037' '{split($3,w," "); if (w[1]=="merge") {print $1; exit}}' "$CTRL_LOG")"
-if [ -n "$WT_AT" ]; then fault_run wtcover rc128 "$WT_AT"; [ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"; fi
+# FAULT_TOUCH: the fake git appends a line to the first tracked file of the failing repository (a user edit inside the failure window), so the status read
+# answers a changed path whose content is neither side and the config and cat-file reads of the compare are reached.
+if [ -n "$WT_AT" ]; then FAULT_TOUCH=1 fault_run wtcover rc128 "$WT_AT"; [ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"; fi
 cat "$CTRL_LOG" "$SB/log_wtcover" >"$SB/log_cover" 2>/dev/null
 python3 -I - "$SB/sites.tsv" "$SB/log_cover" >"$SB/coverage.txt" <<'PY'
 import sys
