@@ -1,0 +1,7 @@
+# CM-TRACKED-SYMLINK-NOT-ABSOLUTE reviewed fixture/instrument exemptions (TSA-A3/A4).
+# One row per file: <path> TAB <reason>. A row must name an existing file, carry a
+# reason, and the file must still be flagged without it — otherwise the gate FAILs
+# (a stale exemption rots into a silent hole). There is no exemption by file name or directory.
+scripts/gates/cm_constitution_extensions_auto_wired_mutation_test.sh	mutation test builds throw-away fixture trees under a mktemp directory handed to its builder function as a parameter; the fixture root cannot be proven scratch from inside the function
+scripts/gates/cm_tracked_symlink_not_absolute.sh	the instrument itself: carries the classifier awk program and its probe text as data, and builds its behavioural fixture under its own mktemp root
+scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh	the instrument's mutation test: builds fixture repositories under its own mktemp root through a builder function parameter; mutant snippets are data

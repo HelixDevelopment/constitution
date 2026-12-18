@@ -2,7 +2,9 @@
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 # =============================================================================
 # cm_tracked_symlink_not_absolute.sh — CM-TRACKED-SYMLINK-NOT-ABSOLUTE gate
-# (CON-655: SC-01 link-authority ping-pong + SC-10 host-baked tracked links)
+# (SC-01 link-authority ping-pong + SC-10 host-baked tracked links; tracked as
+# CON-PENDING-SYMLINK-GATE-META — the origin commit b6c2f591 cited "CON-655", which
+# the tracker uses for an unrelated item)
 # =============================================================================
 # ── What this gate asserts ───────────────────────────────────────────────────
 #   TSA-A0  INSTRUMENTS       the platform table, the two installers and the
@@ -64,7 +66,49 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   the two installers the entry points actually run. A writer reachable only
 #   outside those entry points (a hand-run script) is covered by A3/A4, not A6.
 #
-# Usage : cm_tracked_symlink_not_absolute.sh [--root DIR] [--quiet]
+# ── Writer classifier: what is exempt, and why (written down, §11.4.201(7)) ──
+#   A3/A4/A5 decide "is this script a link writer" from CODE, never from a
+#   mention. The classifier (one awk program, POSIX: gawk, mawk, busybox, nawk)
+#   tokenises every code line (quotes, $( ), backticks) and reads the REAL `ln`
+#   operands. The ONLY exemptions are:
+#     1. comments        a `#` comment line / trailing comment is not code.
+#     2. scratch roots   a symbolic `ln` whose destination operand is rooted in a
+#                        variable proven to hold a mktemp tree. Proven means:
+#                        every non-empty assignment of that variable in the SAME
+#                        function scope (else the global scope) is an un-templated
+#                        or TMPDIR//tmp-templated mktemp, or a "$<scratch>/..."
+#                        derivation of one; the first assignment PRECEDES the
+#                        link; HOME/PWD/TMPDIR are never scratch; a user-supplied
+#                        value (positional, --option), a conditional assignment,
+#                        a loop/read variable, or a `local` shadow all DISQUALIFY.
+#                        A heredoc body is its own scope (no global fallback).
+#     3. the reviewed fixture allow-list (WRITER_ALLOW_REL below): a file whose
+#                        fixture root arrives from a caller (a function parameter)
+#                        and so cannot be proven locally. Each row needs a reason,
+#                        must name an existing file, and must still NEED the
+#                        exemption (a stale row FAILs). The gate and its own
+#                        mutation test are listed: they carry the classifier
+#                        program and the mutant snippets as data. There is NO exemption by
+#                        file name or directory: a writer named *_test.sh or
+#                        test_*.sh, or placed under tests/, fixtures/ or gates/,
+#                        is classified like any other file.
+#   The library file itself is exempt from the "must source the library" test by
+#   IDENTITY (it IS the mechanism). "Sources the library" means a real `source`/`.`
+#   command whose argument names it (directly, through a variable assigned from
+#   it, or one hop through a library that does) — never a mention.
+#   Control needle: TSA-A3C runs 10 synthetic probes through the same classifier;
+#   an awk that cannot parse the program, an empty destination table, or a broken
+#   rule is BLIND, never PASS. No check pipes into an early-exit reader
+#   (`| grep -q`, `| head`) under pipefail: that is a SIGPIPE race (fail-open).
+#   Known limits (honest, §11.4.6): a destination built at run time from data
+#   rather than spelled in code is invisible to the static layer (A6/A8 are the
+#   behavioural net); quoting tricks beyond "" / '' / "'" concatenation are not
+#   modelled; an `eval`/`bash -c` string is scanned only for an embedded `ln -s`;
+#   A5's entry-point reachability is still a mention test (tracked separately).
+#   Under --static-only (meta-test use) A6-A8 are SKIPped and the verdict is SKIP,
+#   never PASS.
+#
+# Usage : cm_tracked_symlink_not_absolute.sh [--root DIR] [--quiet] [--static-only]
 # Output: CHECK<TAB><ID><TAB>PASS|FAIL|BLIND|SKIP<TAB><detail>
 #         VERDICT<TAB>CM-TRACKED-SYMLINK-NOT-ABSOLUTE<TAB>PASS|FAIL|BLIND|SKIP
 # Exit  : 0 PASS (nothing FAILed, nothing BLIND) · 1 FAIL · 2 BLIND
@@ -89,13 +133,16 @@ OTHER_INSTALLER_REL="scripts/install_cli_agent_plugins.sh"
 LIB_REL="scripts/portable_symlink_lib.sh"
 RELOCATION_HELPER_REL="scripts/skill_activation/skill_activation_lib.sh"
 ALLOWLIST_REL="scripts/gates/tracked_symlink_absolute_allowlist.tsv"
+WRITER_ALLOW_REL="scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"
 
 ROOT=""
 QUIET=0
+STATIC=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --root) ROOT=${2:-}; shift 2 ;;
         --quiet) QUIET=1; shift ;;
+        --static-only) STATIC=1; shift ;;
         -h|--help) sed -n '2,60p' "$0"; exit 0 ;;
         *) printf 'unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
@@ -129,9 +176,9 @@ trap 'rm -rf "$TMP"' EXIT INT TERM
 # stored_target <path> — the exact text git records for a tracked symlink.
 stored_target() {
     local p=$1 sha
-    sha=$(git -C "$ROOT" ls-files -s -- "$p" 2>/dev/null | awk '$1=="120000"{print $2; exit}')
+    sha=$(git -C "$ROOT" ls-files -s -- "$p" 2>/dev/null | awk '$1=="120000" && !d {print $2; d=1}')
     [ -n "$sha" ] || return 1
-    git -C "$ROOT" cat-file -p "$sha" 2>/dev/null | head -n 1
+    git -C "$ROOT" cat-file -p "$sha" 2>/dev/null | sed -n '1p'
 }
 # absolute_targets_of <path-list-file> — prints "<path>\t<target>" for every
 # listed path whose recorded target starts with "/". This is the instrument the
@@ -203,7 +250,7 @@ fi
 # ── A2 control needle: the extractor can SEE an absolute target ─────────────
 NEEDLE=""
 if [ -s "$ALLOWED" ]; then
-    NEEDLE=$(head -n 1 "$ALLOWED")
+    NEEDLE=$(sed -n '1p' "$ALLOWED")
 else
     # No allow-listed fixture: drop one known-absolute path into the *scan list*
     # only (the repository is untouched) so the instrument still has a positive.
@@ -228,91 +275,379 @@ DEST_TOKENS="$TMP/dests"
 awk -F'\t' '!/^#/ && NF>=8 { for (i=5;i<=8;i++) if ($i != "-" && $i != "") print $i }' \
     "$ROOT/scripts/agent_extensions/platforms.tsv" | sort -u > "$DEST_TOKENS"
 
-# code_lines <file> — the file with full-line comments removed. A destination
-# token that appears ONLY in a comment (prose about ~/.pi/agent/extensions) does
-# not make a script a link writer (§11.4.201(7)(a): match the THING, not a
-# carrier that MENTIONS it).
-code_lines() { sed -e 's/^[ \t]*//' "$1" | grep -v '^#' ; }
+# The classifier. ONE awk program, run once per file, no pipe into an early-exit
+# reader (a `| grep -q` under pipefail is a SIGPIPE race: the consumer exits on
+# its first match, the producer dies with 141, and the "names a destination"
+# test reads false on a large file — fail-OPEN). Output: MECH/DEST/PRIMS/LIBSRC/
+# SRCW/PL lines (see the program header).
+read -r -d '' CLASSIFY_AWK <<'AWKEOF' || true
+# Per-file link-writer classifier (POSIX awk: gawk, mawk, busybox, nawk).
+# Reads CODE only (a comment is not code); statements are tokenised with quote,
+# $( ) and backtick awareness, so the link destination is the real `ln` operand,
+# never "the last quoted string on the line".
+# Output lines: MECH n | DEST 0/1 | PRIMS n | LIBSRC 0/1 | SRCW base | PL nr:line
+function isid(s) { return (s ~ /^[A-Za-z_][A-Za-z0-9_]*$/) }
+function flush() { if (inw) { NT++; TK[NT]=w; TY[NT]="W"; w=""; inw=0 } }
+function push(sp) { flush(); NT++; TK[NT]=sp; TY[NT]="S" }
+function tokenize(s,    i, n, c, nx, q, cd, bt) {
+    NT=0; w=""; inw=0; q=""; cd=0; bt=0; n=length(s); CEND=n+1
+    for (i=1; i<=n; i++) {
+        c=substr(s, i, 1); nx=substr(s, i+1, 1)
+        if (cd > 0) { w=w c; if (c=="(") cd++; else if (c==")") cd--; continue }
+        if (bt) { w=w c; if (c=="`") bt=0; continue }
+        if (q=="'") { w=w c; if (c=="'") q=""; continue }
+        if (c=="\\") { w=w c nx; i++; inw=1; continue }
+        if (c=="$" && nx=="(") { w=w "$("; i++; cd=1; inw=1; continue }
+        if (c=="`") { w=w c; bt=1; inw=1; continue }
+        if (q=="\"") { w=w c; if (c=="\"") q=""; continue }
+        if (c=="'") { q="'"; w=w c; inw=1; continue }
+        if (c=="\"") { q="\""; w=w c; inw=1; continue }
+        if (c=="#" && !inw) { CEND=i; break }
+        if (c==" " || c=="\t") { flush(); continue }
+        if (c==";") { push(";"); continue }
+        if (c=="&") {
+            if (nx=="&" && !inw) { push("&&"); i++; continue }
+            if (w ~ /[<>]$/ || nx==">") { w=w c; inw=1; continue }
+            if (nx=="&") { push("&&"); i++; continue }
+            push("&"); continue
+        }
+        if (c=="|") { if (nx=="|") { push("||"); i++ } else push("|"); continue }
+        if (c=="(" || c==")") { push(c); continue }
+        w=w c; inw=1
+    }
+    flush()
+}
+function unq(s) { sub(/^["']+/, "", s); return s }
+# root variable of a destination word, "" when it is not provably rooted in one
+function rootvar(d,   r, t) {
+    t=unq(d)
+    if (t !~ /^[$]/) return ""
+    if (t ~ /^[$][(]/ || t ~ /^[$]\{[#!]/) return ""
+    if (t ~ /^[$]\{/) {
+        if (!match(t, /^[$]\{[A-Za-z_][A-Za-z0-9_]*\}/)) return ""
+        r=substr(t, 3, RLENGTH-3); t=substr(t, RLENGTH+1)
+    } else {
+        if (!match(t, /^[$][A-Za-z_][A-Za-z0-9_]*/)) return ""
+        r=substr(t, 2, RLENGTH-1); t=substr(t, RLENGTH+1)
+    }
+    if (t=="" || t ~ /^["'\/]/) return r
+    return ""
+}
+# does the RHS of an assignment make a scratch tree: only an un-templated or
+# TMPDIR//tmp-templated mktemp, never a template that points anywhere else
+function safe_mktemp(rhs,   t, inner, n, a, i, k, pf, hasT) {
+    t=unq(rhs)
+    if (t ~ /^[$][(]mktemp/) { sub(/^[$][(]mktemp/, "", t); k=index(t, ")") }
+    else if (t ~ /^`mktemp/) { sub(/^`mktemp/, "", t); k=index(t, "`") }
+    else return 0
+    if (k==0) return 0
+    inner=substr(t, 1, k-1); n=split(inner, a, /[ \t]+/); pf=0; hasT=0
+    for (i=1; i<=n; i++) {
+        if (a[i]=="") continue
+        if (pf) { pf=0; if (a[i] !~ /^["']?([$]\{TMPDIR(:-\/tmp)?\}|[$]TMPDIR|\/tmp)(\/|["']|$)/) return 0; continue }
+        if (a[i] ~ /^-/) { if (a[i] ~ /^-[A-Za-z]*p$/ || a[i]=="--tmpdir") pf=1; else if (a[i] ~ /^--tmpdir=/) return 0; if (a[i] ~ /^-[A-Za-z]*t/) hasT=1; continue }
+        t=unq(a[i])
+        if (t ~ /^([$]\{TMPDIR(:-\/tmp)?\}|[$]TMPDIR|\/tmp)(\/|$)/) continue
+        if (index(t, "/")>0 || index(t, "$")>0 || !hasT) return 0
+    }
+    return 1
+}
+function addasg(v, kind, root) { NA++; AV[NA]=v; AS[NA]=SC; AK[NA]=kind; AR[NA]=root }
+function asgkind(rhs,   r) {
+    if (safe_mktemp(rhs)) return "M"
+    r=rootvar(rhs)
+    if (r != "" && rhs ~ /^["']?[$]/) return "D"
+    return "O"
+}
+function noteasg(word, cond,   v, rhs, k, r) {
+    if (!match(word, /^[A-Za-z_][A-Za-z0-9_]*\+?=/)) return 0
+    v=substr(word, 1, RLENGTH-1); rhs=substr(word, RLENGTH+1)
+    if (v ~ /[+]$/) { v=substr(v, 1, length(v)-1); addasg(v, "O", ""); return 1 }
+    if (cond) { addasg(v, "O", ""); return 1 }
+    if (rhs=="" || rhs=="\"\"" || rhs=="''") { addasg(v, "E", ""); return 1 }
+    k=asgkind(rhs); r=""
+    if (k=="D") r=rootvar(rhs)
+    addasg(v, k, r)
+    if (rhs ~ /portable_symlink_lib[.]sh/) LIBVAR[v]=1
+    return 1
+}
+function scratch(v, sc, ord, depth,   k, cnt, first, ok, s2, pass) {
+    if (depth > 8 || v=="" || v=="HOME" || v=="PWD" || v=="OLDPWD" || v=="TMPDIR" || v=="PATH") return 0
+    s2=sc
+    for (pass=1; pass<=2; pass++) {
+        cnt=0; first=0; ok=1
+        for (k=1; k<=NA; k++) if (AV[k]==v && AS[k]==s2 && AK[k] != "E") {
+            cnt++; if (!first) first=k
+            if (AK[k]=="M") continue
+            if (AK[k]=="D" && scratch(AR[k], AS[k], k-1, depth+1)) continue
+            ok=0
+        }
+        if (cnt > 0) return (ok && first <= ord) ? 1 : 0
+        if (s2==0 || ((s2 SUBSEP v) in LOC) || HSC[s2]) return 0
+        s2=0
+    }
+    return 0
+}
+function stmt(a, b, sp,   p, i, cw, ci, cmd, cond, ld, isdecl, ln_i, j, sym, tgt, nops, last, t, opt, nm, k) {
+    p=a; cond=(sp=="&&" || sp=="||")
+    while (p<=b && (TK[p]=="if" || TK[p]=="then" || TK[p]=="do" || TK[p]=="else" || TK[p]=="elif" || TK[p]=="while" || TK[p]=="until" || TK[p]=="!" || TK[p]=="{" || TK[p]=="}" || TK[p]=="time")) p++
+    if (p>b) return
+    # leading VAR=value words
+    ld=p
+    while (ld<=b && TK[ld] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) ld++
+    if (ld>b) {
+        for (i=p; i<=b; i++) {
+            noteasg(TK[i], cond)
+            if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++
+            if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln[ \t]+(-[A-Za-z]*s|--symbolic)/) { PN++; PRT[PN]=""; PSC[PN]=SC; PORD[PN]=NA; PNR[PN]=CURNR; PLN[PN]=CURLINE }
+        }
+        return
+    }
+    for (i=p; i<ld; i++) noteasg(TK[i], 1)
+    cw=TK[ld]; ci=ld
+    # declaration builtins
+    if (cw=="local" || cw=="declare" || cw=="typeset" || cw=="export" || cw=="readonly") {
+        for (i=ld+1; i<=b; i++) {
+            if (TK[i] ~ /^-/) continue
+            if (cw != "export" && cw != "readonly") { nm=TK[i]; sub(/=.*/, "", nm); if (isid(nm)) LOC[SC SUBSEP nm]=1 }
+            noteasg(TK[i], cond)
+        }
+        return
+    }
+    if (cw=="for" && ld+1<=b) { addasg(TK[ld+1], "O", ""); return }
+    if (cw=="read" || cw=="mapfile" || cw=="readarray" || cw=="getopts" || cw=="printf" || cw=="unset") {
+        for (i=ld+1; i<=b; i++) if (isid(TK[i])) addasg(TK[i], "O", "")
+        if (cw=="unset" || cw=="printf") return
+        return
+    }
+    # sourcing
+    if (cw=="source" || cw==".") {
+        for (i=ld+1; i<=b; i++) {
+            t=TK[i]
+            if (t ~ /portable_symlink_lib[.]sh/) LIBSRC=1
+            else { nm=unq(t); sub(/^[$]\{?/, "", nm); sub(/[}"'].*$/, "", nm); if (nm in LIBVAR) LIBSRC=1 }
+            if (match(t, /[A-Za-z0-9_.-]+[.]sh/)) { SW[++NSW]=substr(t, RSTART, RLENGTH) }
+        }
+        return
+    }
+    # mechanism call: command position, or inside a command substitution word
+    if (cw=="hc_ln_relative" || cw=="hc_want_relative") MECH++
+    for (i=ld; i<=b; i++) if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++
+    # locate an ln command in this statement
+    ln_i=0; cmd=0
+    if (cw=="ln") ln_i=ld
+    else if (cw ~ /^(command|builtin|exec|sudo|doas|nohup|nice|ionice|env|stdbuf|timeout|xargs|find|flock|setsid|unshare|chroot|fakeroot|strace)$/) {
+        for (i=ld+1; i<=b; i++) if (TK[i]=="ln") { ln_i=i; break }
+    }
+    if (ln_i==0) {
+        # `ln -s` embedded in a child shell string / command substitution: not parseable -> destination unknown
+        for (i=ld; i<=b; i++) {
+            if ((cw ~ /^(bash|sh|dash|zsh|ksh|eval|ssh|su|sg|runuser|script|watch|parallel)$/ || TK[i] ~ /[$][(]|`/) && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln[ \t]+(-[A-Za-z]*s|--symbolic)/) { PN++; PRT[PN]=""; PSC[PN]=SC; PORD[PN]=NA; PNR[PN]=CURNR; PLN[PN]=CURLINE; return }
+        }
+        return
+    }
+    sym=0; tgt=""; nops=0; last=""
+    for (j=ln_i+1; j<=b; j++) {
+        t=TK[j]
+        if (t=="--") { for (j=j+1; j<=b; j++) { nops++; last=TK[j] } break }
+        if (t=="--symbolic") { sym=1; continue }
+        if (t ~ /^--target-directory=/) { tgt=substr(t, 20); continue }
+        if (t=="--target-directory") { j++; tgt=TK[j]; continue }
+        if (t ~ /^--/) continue
+        if (t ~ /^-[A-Za-z]+$/) {
+            if (t ~ /s/) sym=1
+            if (t ~ /t/) { j++; tgt=TK[j] }
+            else if (t ~ /S/) j++
+            continue
+        }
+        nops++; last=t
+    }
+    if (!sym) return
+    PN++; PSC[PN]=SC; PORD[PN]=NA; PNR[PN]=CURNR; PLN[PN]=CURLINE
+    if (tgt != "") PRT[PN]=rootvar(tgt)
+    else if (nops >= 2) PRT[PN]=rootvar(last)
+    else PRT[PN]=""
+}
+function process(line,   i, st, sp, e) {
+    tokenize(line)
+    code=substr(line, 1, CEND-1)
+    for (i=1; i<=NTOKS; i++) if (index(code, TOKS[i]) > 0) DEST=1
+    cc=code; gsub(/""|''|"'|'"/, "", cc)
+    for (i=1; i<=NTOKS; i++) if (index(cc, TOKS[i]) > 0) DEST=1
+    st=1; sp=""
+    for (i=1; i<=NT; i++) if (TY[i]=="S") { if (i>st) stmt(st, i-1, sp); st=i+1; sp=TK[i] }
+    if (NT>=st) stmt(st, NT, sp)
+}
+BEGIN {
+    while ((getline t < toks) > 0) if (t != "") TOKS[++NTOKS]=t
+    close(toks); SC=0; NSC=0; acc=""; accnr=0
+}
+{
+    raw=$0
+    if (HD != "") {
+        t=raw; sub(/^[ \t]+/, "", t)
+        if (t==HD || raw==HD) { HD=""; SC=SVSC; next }
+        if (t ~ /^#/) next
+        SC=HSCID; CURNR=NR; CURLINE=t; process(t); next
+    }
+    if (acc == "") {
+        if (raw ~ /^[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*[(][ \t]*[)]/ || raw ~ /^function[ \t]/) { SC=++NSC; ONE=(raw ~ /[}][ \t]*(#.*)?$/) } else ONE=0
+        if (raw ~ /^[ \t]*[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*[(][ \t]*[)]/ && raw !~ /^[A-Za-z_]/) { SC=++NSC; ONE=0 }
+    }
+    line=raw; sub(/^[ \t]+/, "", line)
+    if (acc == "" && line ~ /^#/) { if (raw ~ /^[}]/) SC=0; next }
+    if (line ~ /\\$/) { if (acc=="") accnr=NR; acc=acc substr(line, 1, length(line)-1) " "; next }
+    if (acc != "") { line=acc line; CURNR=accnr; acc="" } else CURNR=NR
+    CURLINE=line
+    process(line)
+    if (ONE) { SC=0; ONE=0 }
+    if (match(code, /<<-?[ \t]*["']?[A-Za-z_][A-Za-z0-9_]*/) && substr(code, RSTART+2, 1) != "<" && (RSTART==1 || substr(code, RSTART-1, 1) != "<")) {
+        d=substr(code, RSTART, RLENGTH); sub(/^<<-?[ \t]*["']?/, "", d)
+        HD=d; SVSC=SC; HSCID=++NSC; HSC[HSCID]=1
+    }
+    if (raw ~ /^[}]/) SC=0
+}
+END {
+    np=0
+    for (i=1; i<=PN; i++) if (!scratch(PRT[i], PSC[i], PORD[i], 0)) { np++; PLOUT[np]=PNR[i] ":" PLN[i] }
+    print "MECH " MECH+0; print "DEST " DEST+0; print "PRIMS " np; print "LIBSRC " LIBSRC+0
+    for (i=1; i<=NSW; i++) print "SRCW " SW[i]
+    for (i=1; i<=np; i++) print "PL " PLOUT[i]
+}
+AWKEOF
 
-# scratch_roots <file> — variable names holding a scratch tree: assigned from
-# `mktemp`, or (transitively) from "$<scratch>/...". A link created under such a
-# root is a FIXTURE link, not an agent-destination writer.
-scratch_roots() {
-    awk '
-        { line=$0; sub(/^[ \t]+/, "", line) }
-        line ~ /^#/ { next }
-        { L[++n]=line }
-        END {
-            for (i=1;i<=n;i++) if (match(L[i], /[A-Za-z_][A-Za-z0-9_]*=("|)\$\(mktemp/)) {
-                v=substr(L[i], RSTART, RLENGTH); sub(/=.*/, "", v); R[v]=1 }
-            ch=1
-            while (ch) { ch=0
-                for (i=1;i<=n;i++) { t=L[i]
-                    while (match(t, /[A-Za-z_][A-Za-z0-9_]*="\$\{?[A-Za-z_][A-Za-z0-9_]*\}?\//)) {
-                        a=substr(t, RSTART, RLENGTH); t=substr(t, RSTART+RLENGTH)
-                        v=a; sub(/=.*/, "", v); r=a; sub(/^[^=]*="\$\{?/, "", r); sub(/\}?\/$/, "", r)
-                        if ((r in R) && !(v in R)) { R[v]=1; ch=1 } } } }
-            for (v in R) print v }' "$1"
+# classify <file> <token-file> — the classifier output for one file.
+classify() { awk -v toks="$2" "$CLASSIFY_AWK" "$1" 2>/dev/null; }
+
+# link_primitive_lines <file> — "<lineno>:<line>" of every non-comment symbolic
+# `ln` whose destination is not provably a scratch root (used by A5).
+link_primitive_lines() { classify "$1" /dev/null | while IFS= read -r l; do case "$l" in 'PL '*) printf '%s\n' "${l#PL }" ;; esac; done; }
+
+# parse a classifier output (in $1) into CL_MECH CL_DEST CL_PRIMS CL_LIBSRC CL_SRCW
+parse_cls() {
+    CL_MECH=""; CL_DEST=""; CL_PRIMS=""; CL_LIBSRC=""; CL_SRCW=""
+    local k v
+    while IFS=' ' read -r k v; do
+        case "$k" in
+            MECH) CL_MECH=$v ;; DEST) CL_DEST=$v ;; PRIMS) CL_PRIMS=$v ;;
+            LIBSRC) CL_LIBSRC=$v ;; SRCW) CL_SRCW="$CL_SRCW $v" ;;
+        esac
+    done <<EOF
+$1
+EOF
 }
 
-# link_primitive_lines <file> — prints "<lineno>:<line>" for every NON-comment
-# line whose command word is `ln -s*` (after start-of-line, &&, ;, |, (, then, do)
-# and whose destination operand is NOT rooted in a scratch (fixture) variable.
-link_primitive_lines() {
-    local roots; roots=$(scratch_roots "$1" | tr '\n' ' ')
-    awk -v roots="$roots" '
-        BEGIN { n=split(roots, a, " "); for (i=1;i<=n;i++) S[a[i]]=1 }
-        { line=$0; sub(/^[ \t]+/, "", line) }
-        line ~ /^#/ { next }
-        {
-            if (line ~ /(^|&&|\|\||;|\||\(|then|do)[ \t]*ln[ \t]+-s/) {
-                dst=line; if (match(dst, /"[^"]*"[^"]*$/)) { dst=substr(dst, RSTART) } else { dst="" }
-                root=dst; sub(/^"\$\{?/, "", root); sub(/[^A-Za-z0-9_].*$/, "", root)
-                if (root != "" && (root in S)) next
-                print NR":"$0
-            }
-        }' "$1"
-}
-
-writers=""; bad_mech=""; bad_prim=""
-for f in $(cd "$ROOT" && find scripts mcp -type f -name '*.sh' 2>/dev/null | sort); do
-    case "$f" in
-        scripts/gates/*|*/test_*|*/*_test.sh|*/tests/*|*/fixtures/*) continue ;;
-    esac
-    # Writer evidence is taken from CODE lines only (comments mention, they do not write):
-    #   mechanism call (hc_ln_relative/hc_want_relative) in code, OR
-    #   a non-fixture bare `ln -s*` primitive in a file that names a declared
-    #   destination in code (the authority derives its destinations from the data
-    #   table, so it carries the mechanism call but need not spell a destination).
-    mech=$(code_lines "$ROOT/$f" | grep -cE 'hc_ln_relative|hc_want_relative' || true)
-    prims=0
-    if code_lines "$ROOT/$f" | grep -qF -f "$DEST_TOKENS" 2>/dev/null; then
-        prims=$(link_primitive_lines "$ROOT/$f" | wc -l | tr -d ' ')
-    fi
-    [ "${prims:-0}" -gt 0 ] || [ "${mech:-0}" -gt 0 ] || continue
-    writers="$writers $f"
-    if ! grep -qF 'portable_symlink_lib.sh' "$ROOT/$f"; then
-        bad_mech="$bad_mech $f"
-    fi
-    if [ "$f" != "$AUTHORITY_REL" ] && [ "$f" != "$RELOCATION_HELPER_REL" ] && [ "${prims:-0}" -gt 0 ]; then
-        bad_prim="$bad_prim $f"
-    fi
-done
-
-if [ -z "$writers" ]; then
-    blind TSA-A3-ONE-MECHANISM "no script was identified as a link writer (destinations: $(tr '\n' ' ' < "$DEST_TOKENS")) — the classifier found nothing, which is not a clean result"
-elif [ -n "$bad_mech" ]; then
-    fail TSA-A3-ONE-MECHANISM "link writer(s) that do NOT go through $LIB_REL:$bad_mech — a second copy of the relative-path rule is how SC-01 happened"
+# ── A3C classifier certification (control needle for the writer scan) ────────
+# A scan that cannot see reads as "no writers"/"no violation". Before the real
+# scan the classifier must prove, on synthetic probes run through the SAME code
+# path, that it can see each thing it is asked to see — and that it declines
+# each carrier. An awk that mis-parses the program (mawk vs gawk), an empty
+# destination table, or a regression in any rule is BLIND here, never PASS.
+T1=$(sed -n '1p' "$DEST_TOKENS")
+PROBE="$TMP/probe"; mkdir -p "$PROBE"
+cert_bad=""
+if [ ! -s "$DEST_TOKENS" ] || [ -z "$T1" ]; then
+    cert_bad=" the platform table yielded NO destination tokens (empty or column-drifted platforms.tsv)"
 else
-    pass TSA-A3-ONE-MECHANISM "every link writer sources the one mechanism ($(echo $writers | tr ' ' '\n' | wc -l | tr -d ' ') writer(s):$(echo $writers))"
+    pr() { # <name> <expected "MECH DEST PRIMS LIBSRC"> then the probe text on stdin
+        local n=$1 want=$2 got
+        cat > "$PROBE/$n"
+        parse_cls "$(classify "$PROBE/$n" "$DEST_TOKENS")"
+        got="$CL_MECH $CL_DEST $CL_PRIMS $CL_LIBSRC"
+        [ "$got" = "$want" ] || cert_bad="$cert_bad $n(want '$want' got '$got')"
+    }
+    printf '%s\n' 'd="$HOME/'"$T1"'"' 'ln -sfn "$1" "$d/x"' | pr p_named_primitive "0 1 1 0"
+    printf '%s\n' '# prose: links live under '"$T1" 'ln -s a b' | pr p_comment_mention "0 0 1 0"
+    printf '%s\n' 'st=$(mktemp -d)' 'ln -s a "$st/'"$T1"'/b"' | pr p_scratch_fixture "0 1 0 0"
+    printf '%s\n' 'ln -s a "$HOME/'"$T1"'/x" && rm -rf "$st"   # "$st/y"' | pr p_tail_ignored "0 1 1 0"
+    printf '%s\n' 'ln -fs "$1" "$HOME/'"$T1"'/a"' 'ln --symbolic "$1" "$HOME/'"$T1"'/b"' \
+        '{ ln -s -t "$HOME/'"$T1"'" "$1"; }' 'if ln -s "$1" "$HOME/'"$T1"'/c"; then :; fi' | pr p_primitive_forms "0 1 4 0"
+    printf '%s\n' 'f1() { local d; d=$(mktemp -d); ln -s a "$d/'"$T1"'/b"; }' \
+        'f2() { local d="$HOME/'"$T1"'"; ln -s a "$d/x"; }' | pr p_scope_order "0 1 1 0"
+    printf '%s\n' 'SC=$(mktemp -d)' '[ -n "${1:-}" ] && SC=$1' 'ln -s a "$SC/'"$T1"'/b"' | pr p_user_controlled "0 1 1 0"
+    printf '%s\n' '. "$d/portable_symlink_lib.sh"' 'hc_ln_relative a b' | pr p_sourced_call "1 0 0 1"
+    printf '%s\n' '# . portable_symlink_lib.sh' 'hc_ln_relative a b' | pr p_mention_only "1 0 0 0"
+    printf '%s\n' 'echo "hc_ln_relative is described here"' | pr p_string_not_call "0 0 0 0"
+fi
+if [ -n "$cert_bad" ]; then
+    blind TSA-A3C-CLASSIFIER-CERT "the writer classifier failed its own control probes:$cert_bad — a scan that cannot classify must not read as clean (§11.4.201(7)(b))"
+else
+    pass TSA-A3C-CLASSIFIER-CERT "the writer classifier saw every positive probe and declined every carrier probe (10 probes, $(wc -l < "$DEST_TOKENS" | tr -d ' ') destination token(s))"
 fi
 
-if [ ! -f "$ROOT/$RELOCATION_HELPER_REL" ]; then
-    fail TSA-A4-ONE-WRITER "the declared relocation helper $RELOCATION_HELPER_REL no longer exists — a stale exemption rots into a silent hole; remove its exemption"
-elif [ -n "$bad_prim" ]; then
-    fail TSA-A4-ONE-WRITER "bare ln -s primitive(s) outside the authority$bad_prim — one destination must have exactly ONE author of its link text (CON-655 SC-01)"
+# Reviewed fixture allow-list: "<path>\t<reason>".
+WALLOW="$TMP/wallow"; : > "$WALLOW"
+walw_bad=""
+if [ -f "$ROOT/$WRITER_ALLOW_REL" ]; then
+    while IFS=$'\t' read -r wp wreason; do
+        case "$wp" in ''|'#'*) continue ;; esac
+        if [ -z "${wreason:-}" ]; then walw_bad="$walw_bad $wp(no-reason)"; continue; fi
+        if [ ! -f "$ROOT/$wp" ]; then walw_bad="$walw_bad $wp(missing)"; continue; fi
+        printf '%s\n' "$wp" >> "$WALLOW"
+    done < "$ROOT/$WRITER_ALLOW_REL"
+fi
+
+writers=""; bad_mech=""; bad_prim=""; walw_used=""
+if [ -z "$cert_bad" ]; then
+    # Candidates: any script that could be a writer or could source the mechanism
+    # (cheap pre-filter; a file with none of these tokens has MECH=PRIMS=LIBSRC=0).
+    CANDS=$(cd "$ROOT" && find scripts mcp -type f -name '*.sh' -print0 2>/dev/null \
+            | xargs -0 grep -lE '(^|[^A-Za-z0-9_])ln[[:space:]]|hc_ln_relative|hc_want_relative|portable_symlink_lib' -- 2>/dev/null \
+            | LC_ALL=C sort)
+    declare -A CLS=()
+    for f in $CANDS; do CLS[$f]=$(classify "$ROOT/$f" "$DEST_TOKENS"); done
+    DIRECT_BASES=""
+    for f in $CANDS; do
+        parse_cls "${CLS[$f]}"
+        [ "${CL_LIBSRC:-0}" = 1 ] && DIRECT_BASES="$DIRECT_BASES $(basename -- "$f")"
+    done
+    for f in $CANDS; do
+        parse_cls "${CLS[$f]}"
+        mech=${CL_MECH:-0}; prims=${CL_PRIMS:-0}; dest=${CL_DEST:-0}; libsrc=${CL_LIBSRC:-0}; srcw=$CL_SRCW
+        # a bare link primitive counts only in a file that names a declared destination in code
+        [ "$dest" = 1 ] || prims=0
+        [ "$prims" -gt 0 ] || [ "$mech" -gt 0 ] || continue
+        # a reviewed fixture/instrument file is not a writer (and its row is checked below)
+        if grep -qxF -- "$f" "$WALLOW"; then walw_used="$walw_used $f"; continue; fi
+        writers="$writers $f"
+        if [ "$f" != "$LIB_REL" ] && [ "$libsrc" != 1 ]; then
+            via=0
+            for sw in $srcw; do
+                case " $DIRECT_BASES " in *" $sw "*) [ "$sw" != "$(basename -- "$f")" ] && via=1 ;; esac
+            done
+            [ "$via" = 1 ] || bad_mech="$bad_mech $f"
+        fi
+        if [ "$f" != "$AUTHORITY_REL" ] && [ "$f" != "$RELOCATION_HELPER_REL" ] && [ "$prims" -gt 0 ]; then
+            bad_prim="$bad_prim $f"
+        fi
+    done
+    # a reviewed exemption must still be NEEDED (a stale row rots into a hole)
+    while IFS= read -r wp; do
+        [ -n "$wp" ] || continue
+        case " $walw_used " in *" $wp "*) ;; *) walw_bad="$walw_bad $wp(stale: no longer needs the exemption)" ;; esac
+    done < "$WALLOW"
+fi
+
+if [ -n "$cert_bad" ]; then
+    blind TSA-A3-ONE-MECHANISM "writer scan not run: the classifier is uncertified (see TSA-A3C-CLASSIFIER-CERT)"
+elif [ -z "$writers" ]; then
+    blind TSA-A3-ONE-MECHANISM "no script was identified as a link writer (destinations: $(tr '\n' ' ' < "$DEST_TOKENS")) — the classifier found nothing, which is not a clean result"
+elif [ -n "$bad_mech" ]; then
+    fail TSA-A3-ONE-MECHANISM "link writer(s) that do NOT source $LIB_REL (a real source/. command, directly or one hop):$bad_mech — a second copy of the relative-path rule is how SC-01 happened"
 else
-    pass TSA-A4-ONE-WRITER "only $AUTHORITY_REL (and the declared relocation helper) authors link text; no other shipped script hand-rolls a link"
+    pass TSA-A3-ONE-MECHANISM "every link writer sources the one mechanism ($(printf '%s\n' $writers | wc -l | tr -d ' ') writer(s):$writers)"
+fi
+
+if [ -n "$cert_bad" ]; then
+    blind TSA-A4-ONE-WRITER "writer scan not run: the classifier is uncertified (see TSA-A3C-CLASSIFIER-CERT)"
+elif [ ! -f "$ROOT/$RELOCATION_HELPER_REL" ]; then
+    fail TSA-A4-ONE-WRITER "the declared relocation helper $RELOCATION_HELPER_REL no longer exists — a stale exemption rots into a silent hole; remove its exemption"
+elif [ -n "$walw_bad" ]; then
+    fail TSA-A4-ONE-WRITER "invalid fixture allow-list row(s) in $WRITER_ALLOW_REL:$walw_bad — an exemption must name an existing file, a reason, and still be needed"
+elif [ -n "$bad_prim" ]; then
+    fail TSA-A4-ONE-WRITER "bare ln -s primitive(s) outside the authority$bad_prim — one destination must have exactly ONE author of its link text (SC-01; tracked as CON-PENDING-SYMLINK-GATE-META)"
+else
+    pass TSA-A4-ONE-WRITER "only $AUTHORITY_REL (and the declared relocation helper) authors link text; no other shipped script hand-rolls a link (reviewed fixture exemptions in use: $(printf '%s\n' $walw_used | wc -l | tr -d ' '))"
 fi
 
 # ── A5 delegation + reachability from the three entry points ────────────────
@@ -324,9 +659,9 @@ else
     printf '%s\n' "$body" > "$TMP/ls_body"
     n_prim=$(link_primitive_lines "$TMP/ls_body" | wc -l | tr -d ' ')
     [ "$n_prim" -eq 0 ] || deleg_bad="$deleg_bad link_skills-creates-links($n_prim)"
-    printf '%s\n' "$body" | grep -qF 'agent_extensions/install_agent_extensions.sh' \
+    grep -qF 'agent_extensions/install_agent_extensions.sh' "$TMP/ls_body" \
         || deleg_bad="$deleg_bad link_skills-does-not-call-authority"
-    printf '%s\n' "$body" | grep -qF 'hc_want_relative' \
+    grep -qF 'hc_want_relative' "$TMP/ls_body" \
         || deleg_bad="$deleg_bad link_skills-does-not-verify-portability"
 fi
 for ep in scripts/setup.sh scripts/update.sh scripts/post_update_hook.sh; do
@@ -339,6 +674,11 @@ else
     pass TSA-A5-DELEGATION "$OTHER_INSTALLER_REL delegates .claude/skills to the authority (creates no link, calls it, verifies portability) and setup.sh/update.sh/post_update_hook.sh all reach the authority"
 fi
 
+if [ "$STATIC" -eq 1 ]; then
+    skip TSA-A6-NO-FLIP "--static-only: the behavioural fixture was not run"
+    skip TSA-A7-DIFFER-SELF-VALID "--static-only: the behavioural fixture was not run"
+    skip TSA-A8-FIXTURE-LINKS-PORTABLE "--static-only: the behavioural fixture was not run"
+else
 # ── UFIxture (A6/A7/A8): A -> B -> A -> B must not move a single link ───────
 # The behavioural fixture is built from a COPY of this repository under the gate's
 # own temp root, with the consumer project as a SIBLING of that copy. Both share
@@ -388,9 +728,9 @@ else
     # A's own (partial) links must be a byte-identical SUBSET of B's full state.
     subset_bad=$(comm -23 "$TMP/m1" "$TMP/m2" 2>/dev/null)
     if [ -n "$flip" ]; then
-        fail TSA-A6-NO-FLIP "a re-run CHANGED the link targets after the system was fully wired ($flip) — one installer is rewriting the other's links; divergence:$(diff "$TMP/m2" "$TMP/m3" 2>/dev/null | head -n 6 | tr '\n' ' ')"
+        fail TSA-A6-NO-FLIP "a re-run CHANGED the link targets after the system was fully wired ($flip) — one installer is rewriting the other's links; divergence:$(diff "$TMP/m2" "$TMP/m3" 2>/dev/null | sed -n '1,6p' | tr '\n' ' ')"
     elif [ -n "$subset_bad" ]; then
-        fail TSA-A6-NO-FLIP "the other installer's own links are not a byte-identical subset of the authority's full wiring — two spellings of the same destination:$(printf '%s' "$subset_bad" | head -n 3 | tr '\n' ' ')"
+        fail TSA-A6-NO-FLIP "the other installer's own links are not a byte-identical subset of the authority's full wiring — two spellings of the same destination:$(printf '%s\n' "$subset_bad" | sed -n '1,3p' | tr '\n' ' ')"
     else
         pass TSA-A6-NO-FLIP "$(wc -l < "$TMP/m2" | tr -d ' ') fixture link(s) hold byte-identical targets across B -> A -> B re-runs (no ping-pong), and the delegating installer's $(wc -l < "$TMP/m1" | tr -d ' ') link(s) are a byte-identical subset of the authority's wiring"
     fi
@@ -424,11 +764,13 @@ fi
 if [ ! -s "$TMP/m2" ]; then
     fail TSA-A8-FIXTURE-LINKS-PORTABLE "the fixture produced no links, so portability of the stored text is unmeasurable"
 elif [ -s "$TMP/a8" ]; then
-    fail TSA-A8-FIXTURE-LINKS-PORTABLE "wired link(s) whose STORED text is not the portable text (host-baked):$(head -n 1 "$TMP/a8" | cut -c1-300)"
+    fail TSA-A8-FIXTURE-LINKS-PORTABLE "wired link(s) whose STORED text is not the portable text (host-baked):$(sed -n '1p' "$TMP/a8" | cut -c1-300)"
 else
     pass TSA-A8-FIXTURE-LINKS-PORTABLE "every one of the $(wc -l < "$TMP/m2" | tr -d ' ') wired link(s) stores exactly the portable target the shared mechanism computes"
 fi
 fi
+
+fi  # --static-only
 
 # ── verdict ─────────────────────────────────────────────────────────────────
 if [ "$N_FAIL" -gt 0 ]; then
@@ -443,7 +785,7 @@ if [ "$N_BLIND" -gt 0 ]; then
         "$GATE" "$N_BLIND"
     exit 2
 fi
-if [ "$N_PASS" -eq 0 ]; then
+if [ "$N_PASS" -eq 0 ] || [ "$STATIC" -eq 1 ]; then
     printf 'VERDICT%s%s%sSKIP\n' "$TAB" "$GATE" "$TAB"
     exit 3
 fi
