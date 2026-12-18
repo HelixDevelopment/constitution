@@ -74,6 +74,8 @@ copy_root() { # dest
   cp "$CROOT/scripts/multitrack/track_branch_label.sh" "$1/scripts/multitrack/" || return 1
   cp "$CROOT/scripts/hooks/test_label_sync_hooks.sh" "$1/scripts/hooks/" || return 1
   cp "$CROOT/scripts/post_update_hook.sh" "$1/scripts/" || return 1
+  mkdir -p "$1/scripts/lib" && cp "$CROOT/scripts/lib/hook_install.sh" "$CROOT/scripts/lib/gate_env_override.sh" "$1/scripts/lib/" || return 1   # suite sources these relative to its own root
+  cp "$CROOT/scripts/portable_symlink_lib.sh" "$1/scripts/" || return 1   # sourced by the hook (CON-655)
   mkdir -p "$1/mcp" && cp "$CROOT/mcp/label-sync-mcp.json" "$1/mcp/" || return 1   # suite §20 D merges it
   mkdir -p "$1/bin" && cp "$TMP/bin/"* "$1/bin/" || return 1        # private binaries per run
   return 0

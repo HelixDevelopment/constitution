@@ -419,7 +419,7 @@ install_skills() {
 
     # CON-655: the ONE link authority writes RELATIVE link text (a bare `ln -s`
     # with an absolute source baked the authoring host's path into the link).
-    # shellcheck source=portable_symlink_lib.sh
+    # shellcheck source=scripts/portable_symlink_lib.sh
     if ! . "$SCRIPT_DIR/portable_symlink_lib.sh"; then
         error "portable_symlink_lib.sh not loadable from $SCRIPT_DIR — skill links not written"
         ERRORS+=("skills: portable_symlink_lib.sh missing")
@@ -445,7 +445,7 @@ install_skills() {
             # every changed skill is attempted; each failure is an ERROR
             # (re-review 3 finding 6 — step 4 classifies a failed hook copy alike)
             if rm -f "$dst" && hc_ln_relative "$src" "$dst"; then   # MUT:skillerr
-                info "  -> Linked: $dst -> $src"
+                info "  -> Linked: $dst (relative link to $src)"
             else
                 error "  -> skill '${skill_name}': link failed ($dst)"
                 ERRORS+=("skill '${skill_name}': link failed ($dst)")

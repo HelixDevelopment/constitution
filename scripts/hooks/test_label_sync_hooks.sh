@@ -50,9 +50,13 @@ HK="$LS/hooks"
 INSTALLER="$LS/install_label_sync.sh"
 WRAPPER="$LS/toolkit/cma_label_hook.sh"
 POSTHOOK="$CROOT/scripts/post_update_hook.sh"
+# The fixtures are LONE copies of the hook with no scripts/verify-all-constitution-rules.sh, so STEP 5e would
+# report its missing engine as an ERROR (e8fcfe7a) and fail every exit-0 expectation. This suite does not test
+# the sweep (its own tests do); it opts out explicitly, which the hook records as a WARNING, never a PASS.
+export CONSTITUTION_RULES_SWEEP=off
 # A fake constitution ships the library STEP 4 sources (scripts/lib/hook_install.sh),
 # like the real one: without it the hook warns and installs no git hook at all.
-with_hlib() { mkdir -p "$1/scripts/lib" && cp "$CROOT/scripts/lib/hook_install.sh" "$1/scripts/lib/hook_install.sh"; }
+with_hlib() { mkdir -p "$1/scripts/lib" && cp "$CROOT/scripts/lib/hook_install.sh" "$1/scripts/lib/hook_install.sh" && cp "$CROOT/scripts/portable_symlink_lib.sh" "$1/scripts/portable_symlink_lib.sh"; }   # the hook now sources the link authority beside it (CON-655)
 KEEP=""; FAILFAST=""
 for _a in "$@"; do case "$_a" in --keep) KEEP=1 ;; --fail-fast) FAILFAST=1 ;; esac; done
 
@@ -1167,6 +1171,13 @@ check "R3.6 ...and bar's failure recorded too (no stop at the first)" grep -q "s
 check "R1 never 'completed successfully' after a failed install" bash -c '! grep -q "completed successfully" "$1"' _ "$T/ph22.out"
 check "R1 no 'Linked' line for a link that failed" bash -c '! grep -q -- "-> Linked:" "$1"' _ "$T/ph22.out"
 check "R1 the link was not created" test ! -e "$C22/skills/foo"
+# F2 (CON-655): the link authority missing beside the hook is a LOUD error, never a silent skip or a bare-ln fallback
+C22L="$T/c22l"; mkdir -p "$C22L" "$T/home22l"; cp -a "$FC22" "$C22L/constitution"; rm -f "$C22L/constitution/scripts/portable_symlink_lib.sh"
+git -C "$C22L" init -q -b main; mkdir -p "$C22L/skills"
+( cd "$C22L" && HOME="$T/home22l" CONST_DIR="$C22L/constitution" PROJECT_ROOT="$C22L" LABEL_SYNC_ADAPTERS=off bash "$C22L/constitution/scripts/post_update_hook.sh" ) >"$T/ph22l.out" 2>&1; rc=$?
+eq "F2 a missing portable_symlink_lib.sh makes the hook exit 1" "$rc" 1
+check "F2 ...with the exact ERROR text" grep -q 'portable_symlink_lib.sh not loadable' "$T/ph22l.out"
+check "F2 ...and no skill link was written" test ! -e "$C22L/skills/foo"
 for st in 'STEP 3' 'STEP 5' 'SUMMARY'; do check "R1 the steps after the failures still ran: $st" grep -q "$st" "$T/ph22.out"; done
 # a GENUINE unhandled mid-step failure: skills/ is a file, so `mkdir -p` fails
 # inside install_skills; errexit must end that step and record it as an ERROR

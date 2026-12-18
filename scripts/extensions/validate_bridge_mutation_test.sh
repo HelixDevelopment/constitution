@@ -280,6 +280,11 @@ echo "---" > "$SD/good/SKILL.md"
 : > "$TMP/gone-target.md"
 hc_ln_relative "$TMP/gone-target.md" "$SD/broken/SKILL.md"
 rm -f "$TMP/gone-target.md"
+if [ -L "$SD/broken/SKILL.md" ] && [ ! -e "$SD/broken/SKILL.md" ]; then
+	ok "SKILL INTEGRITY: the sandbox fixture is a real DANGLING symlink (not merely a missing file)"
+else
+	bad "SKILL INTEGRITY: the sandbox fixture is not a dangling symlink — the case would prove nothing"
+fi
 if [ "$(skills_unresolved "$SD")" = "1" ]; then
 	ok "SKILL INTEGRITY: the assertion discriminates — 1 dangling of 2 in the sandbox is reported"
 else
