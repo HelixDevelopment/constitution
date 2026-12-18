@@ -117,7 +117,7 @@ scripts/gates/cm_agent_stack_no_fail_open.sh	HELIX_AGENT_STACK_POLICY	data-confi
 scripts/gates/cm_agent_stack_no_fail_open.sh	HELIX_AGENT_STACK_ENFORCE	strictness-only	it can only ADD a failure (it turns the report-only host assertion into a hard one); no value of it can make the gate pass something it would otherwise fail
 
 # ── 2026-12-07 (CON-631/CON-144): the INLINE-GUARDED shape of the five gates above, recorded one NAMED variable at a time.
-# The gate it serves was BLIND 2026-12-05..2026-12-07 (UNRESOLVED-SOURCE cm_tracked_symlink_not_absolute.sh:372), so these
+# The gate it serves was BLIND 2026-12-05..2026-12-07 (UNRESOLVED-SOURCE cm_tracked_symlink_not_absolute.sh:<line>), so these
 # reads were never adjudicated after they landed. They are recorded here rather than excused by shape: a shape exemption in
 # the census would also clear `VAR="${ANY:-default}"`, which is a real verdict-steering read (measured: such a gate flips
 # PASS->FAIL when an outsider sets the variable), so the guarded shape alone buys nothing; only a named record does.

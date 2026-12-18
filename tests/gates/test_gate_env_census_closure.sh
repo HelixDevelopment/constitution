@@ -98,12 +98,12 @@ append scripts/gates/cm_killpg_pgid_guard.sh; printf '%s\n' 'echo "a command . b
 # CON-047 CLOSED (2026-12-06): the two-hop `V -> file -> awk -f file` disown in the census (a value forwarded into a
 # foreign program file is not jq code) makes this case quiet, so its KNOWN-FAIL pin is removed and it is a plain positive
 # check again. The case can still be RED for a DIFFERENT, PRE-EXISTING reason: the real tree itself is BLIND (rc 2) on
-# scripts/gates/cm_tracked_symlink_not_absolute.sh:372 `. "$ROOT/$LIB_REL"`, an unresolvable source of the tree, so the
+# scripts/gates/cm_tracked_symlink_not_absolute.sh (the A8 library source line) `. "$ROOT/$LIB_REL"`, an unresolvable source of the tree, so the
 # copied tree can never reach a verdict. That is reported as itself and is NOT absorbed into a known-fail.
 nunc="$(grep -c 'UNCOVERED' <<<"$OUT")"
 if [ "$rc" = 0 ]; then chk 0 "N3 negative (rc=0)"
-elif [ "$rc" = 2 ] && [ "$nunc" = 0 ] && grep -q 'UNRESOLVED-SOURCE scripts/gates/cm_tracked_symlink_not_absolute\.sh:372' <<<"$OUT"; then
-  chk 1 "N3 negative: dominated by the TREE's own pre-existing BLIND (UNRESOLVED-SOURCE cm_tracked_symlink_not_absolute.sh:372), no jq-env false positive (rc=$rc)"
+elif [ "$rc" = 2 ] && [ "$nunc" = 0 ] && grep -qE 'UNRESOLVED-SOURCE scripts/gates/cm_tracked_symlink_not_absolute\.sh:[0-9]+' <<<"$OUT"; then
+  chk 1 "N3 negative: dominated by the TREE's own pre-existing BLIND (UNRESOLVED-SOURCE cm_tracked_symlink_not_absolute.sh at the A8 library source line), no jq-env false positive (rc=$rc)"
 else chk 1 "N3 negative: failure is NOT the known tree BLIND (rc=$rc uncovered=$nunc): $(printf '%s' "$OUT" | head -c 300)"; fi
 fresh
 # review F1 end to end: a variable-held jq program whose assignment line also runs sed must be UNCOVERED (main's census FAILs it)

@@ -65,6 +65,7 @@
 #   §1.1 (paired mutation), docs/guides/agent_extensions_installer.md
 # Classification: universal (§11.4.17).
 set -uo pipefail
+export PI_REQUIRED_PACKAGES=off   # a fixture run never runs the real pi (no network install, no real install-root lock)
 
 QUIET=0
 [ "${1:-}" = "--quiet" ] && QUIET=1

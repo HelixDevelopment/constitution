@@ -36,7 +36,7 @@ It asserts nine checks, each named by id in the machine-readable output:
 | `TSA-A6-NO-FLIP` | in one fixture, A → B → A → B leaves byte-identical link targets once fully wired (the ping-pong, reproduced as an assertion) |
 | `TSA-A7-DIFFER-SELF-VALID` | the manifest comparator reports a deliberately mutated manifest as DIFFERENT, so A6's "identical" is an observation |
 | `TSA-A8-FIXTURE-LINKS-PORTABLE` | every link the installers actually wrote stores exactly the portable text the shared mechanism computes (the SC-10 defect in the authority itself) |
-| `TSA-A9-NO-HOME-LEAK` | the fixture runs wrote nothing outside the fixture: a before/after snapshot (content hash / link target) of the user-scope paths `platforms.tsv` declares, the fixed config files and `PI_CODING_AGENT_DIR` / `CLAUDE_CONFIG_DIR` when exported, plus a search of them for the fixture root. A file that names the fixture root is FAIL; a change that does not is BLIND (unattributed: probably a concurrent writer). Paths outside the watch list are not measured. The fixture runs use `HOME` pinned to the fixture, every location variable unset, and `PI_REQUIRED_PACKAGES=off` |
+| `TSA-A9-NO-HOME-LEAK` | the fixture runs wrote nothing outside the fixture: a before/after snapshot (content hash / link target) of the user-scope paths `platforms.tsv` declares, the fixed config files and `PI_CODING_AGENT_DIR` / `CLAUDE_CONFIG_DIR` when exported, plus a search of them for the fixture root's UNIQUE mktemp name (not its absolute path: real tools store relative spellings, which keep only that name when the temp root sits under HOME). A file that names the fixture root is FAIL; a change that does not is BLIND (unattributed: probably a concurrent writer). Paths outside the watch list are not measured. The fixture runs use `HOME` pinned to the fixture, every location variable unset, `PI_REQUIRED_PACKAGES=off` and the `HELIX_AGENT_*` / `HELIX_GUARD_HOOKS_FILE` overrides scrubbed. A9 builds its watch list from the repository's own `platforms.tsv`, never from an override file, so a user path declared only in an override is not watched. An unset or empty `HOME` makes A9 BLIND |
 
 A1 reads the **index**, not the working tree: what a fresh clone receives is the recorded blob, so a locally
 rewritten link must not be able to hide a host-baked committed one.
@@ -104,3 +104,10 @@ its exemption never covers a platform destination or a tracked link.
 
 2026-12-05 — PASS 9/9 on the repaired tree (26 tracked symlinks, 1 allow-listed); with the paired mutation test
 reporting `META PASS` (clean fixture green, 8/8 mutants killed, N=3 deterministic).
+
+## Landing order (honest note)
+
+On a tree that does not yet carry the symlink-authority fix (branch `task/triage-g3b-symlinks`, commit
+`c40b3b55`), A3/A4 fail on pre-existing bare `ln -s` writers, so this gate's own mutation test is META FAIL and
+its M2/M4/M8 kills are not discriminating. That fix must land first or together with this one; the evidence for
+this change was produced on a trial merge of both.

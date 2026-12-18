@@ -115,6 +115,7 @@ ROOT_DIR=$(cd -- "$SELF_DIR/../.." && pwd -P) || exit 2
 DATA_FILE=${HELIX_PI_REQUIRED_PACKAGES_FILE:-$SELF_DIR/pi_required_packages.tsv}
 
 HOME_DIR=${HOME:-}
+CALLER_HOME=$(cd -- "${HOME:-/nonexistent}" 2>/dev/null && pwd -P || printf '%s' "${HOME:-}")
 SETTINGS_PATH=""
 MODE=apply
 QUIET=0
@@ -158,14 +159,25 @@ fi
 SETTINGS_DIR=$(dirname -- "$SETTINGS_PATH")
 SETTINGS_DIR=$(readlink -m -- "$SETTINGS_DIR" 2>/dev/null || printf '%s' "$SETTINGS_DIR")
 
-# pi_env — the ONE place that decides where a pi call may write (§11.4.276(C) class-exhaustive).
-# pi picks its agent dir from PI_CODING_AGENT_DIR before HOME, and its package manager and cache
-# honour the XDG and npm location variables, so ALL of them are pinned or unset here: the agent
-# dir is the directory that holds the asserted settings.json, HOME is the resolved home.
-pi_env() { env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
-        -u NPM_CONFIG_PREFIX -u npm_config_prefix -u NPM_CONFIG_USERCONFIG -u npm_config_userconfig \
-        -u NPM_CONFIG_CACHE -u npm_config_cache -u NPM_CONFIG_GLOBALCONFIG -u npm_config_globalconfig \
-        HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"; }
+# pi_env — the ONE place that decides which config/package location a pi call uses.
+# pi picks its agent dir from PI_CODING_AGENT_DIR before HOME, so both are pinned: HOME to the
+# resolved home, PI_CODING_AGENT_DIR to the directory that holds the asserted settings.json.
+# In FIXTURE mode (the resolved home is not the caller's own HOME) the npm_config_* class (every
+# case-variant) and the XDG location variables are also unset, so a caller's npm/XDG settings
+# cannot redirect a fixture run; in real mode they are kept (a custom npmrc, a proxy).
+# NODE_DISABLE_COMPILE_CACHE=1 stops node writing its compile cache under TMPDIR.
+# NOT controlled (stated, not claimed): real pi's managed launcher sets its install root from its
+# own location and takes/removes a lock in ~/.pi/agent/install on EVERY call, `list` included;
+# no variable can redirect that. A fixture run that must not touch it must not run the real pi
+# (PI_REQUIRED_PACKAGES=off, or a stub pi first on PATH).
+pi_env() {
+    local -a unsets=() v
+    if [ "$HOME_DIR" != "$CALLER_HOME" ]; then
+        unsets=(-u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME)
+        while IFS= read -r v; do unsets+=(-u "$v"); done < <(compgen -e | grep -i '^npm_config_')
+    fi
+    env "${unsets[@]}" HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" NODE_DISABLE_COMPILE_CACHE=1 "$@"
+}
 
 [ -r "$DATA_FILE" ] || die_usage "declared-set data file not readable: $DATA_FILE"
 

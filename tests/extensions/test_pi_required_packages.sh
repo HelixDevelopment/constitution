@@ -385,7 +385,7 @@ cat > "$MODELDIR/pi" <<'STUB'
 #!/usr/bin/env bash
 agent=${PI_CODING_AGENT_DIR:-${HOME:?}/.pi/agent}
 settings="$agent/settings.json"
-printf '%s\t%s\n' "$1" "$agent" >> "${PI_MODEL_LOG:?}"
+printf '%s\t%s\t%s\n' "$1" "$agent" "${npm_config_logs_dir:-}" >> "${PI_MODEL_LOG:?}"
 case "${1:-}" in
   list) [ -r "$settings" ] || exit 0
         python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("  "+p) for p in d.get("packages",[]) if isinstance(p,str)]' "$settings" ;;
@@ -397,12 +397,29 @@ chmod +x "$MODELDIR/pi"
 new_home h19
 DECOYAGENT=$SB/decoyagent; mkdir -p "$DECOYAGENT"
 MLOG=$SB/h19_model.log; : > "$MLOG"
-OUT=$(PI_CODING_AGENT_DIR="$DECOYAGENT" XDG_CONFIG_HOME="$SB/decoyxdg" PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG" \
+OUT=$(PI_CODING_AGENT_DIR="$DECOYAGENT" npm_config_logs_dir=decoy-npm-logs PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG" \
       bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
 CALLS=$(wc -l < "$MLOG" | tr -d ' ')
 [ "${CALLS:-0}" -ge 2 ] && ok "T19 the modelled pi was called ($CALLS time(s))" || nok "T19 modelled pi never called ($CALLS)"
 BADA=$(cut -f2 "$MLOG" | grep -vxF "$H/.pi/agent" | head -n 2 | tr '\n' ' ')
 eq "T19 every pi call used the asserted agent dir, never the caller's PI_CODING_AGENT_DIR" "" "$BADA"
 eq "T19 the decoy agent dir stayed empty" "0" "$(find "$DECOYAGENT" -mindepth 1 | wc -l | tr -d ' ')"
+
+eq "T19 fixture mode: the caller's npm_config_* class is unset for pi (a decoy never reached it)" "" "$(cut -f3 "$MLOG" | grep -v '^$' | head -n 1)"
+
+# ── T20 --settings: the agent dir pi sees is the directory of the asserted settings file ──
+new_home h20
+ALT=$SB/altagent; mkdir -p "$ALT"; printf '{}\n' > "$ALT/settings.json"
+MLOG2=$SB/h20_model.log; : > "$MLOG2"
+OUT=$(PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG2" bash "$ENGINE" --home "$H" --settings "$ALT/settings.json" </dev/null 2>&1); RC=$?
+[ "$(wc -l < "$MLOG2" | tr -d ' ')" -ge 2 ] && ok "T20 the modelled pi was called with --settings" || nok "T20 pi never called"
+eq "T20 every pi call used the --settings directory, not <home>/.pi/agent" "" "$(cut -f2 "$MLOG2" | grep -vxF "$ALT" | head -n 2 | tr '\n' ' ')"
+eq "T20 nothing was written under <home>/.pi/agent" "settings.json" "$(ls "$H/.pi/agent" | tr '\n' ' ' | sed 's/ $//')"
+
+# ── T21 real mode (--home equal to the caller's HOME): the operator's npm settings are KEPT ──
+new_home h21
+MLOG3=$SB/h21_model.log; : > "$MLOG3"
+OUT=$(HOME="$H" npm_config_logs_dir=keep-me PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG3" bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
+eq "T21 real mode keeps the caller's npm_config_* settings" "keep-me" "$(cut -f3 "$MLOG3" | head -n 1)"
 
 finish

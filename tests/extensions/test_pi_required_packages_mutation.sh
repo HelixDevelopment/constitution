@@ -186,18 +186,36 @@ write_mutator M10 <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"'
+old = 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" NODE_DISABLE_COMPILE_CACHE=1 "$@"'
 assert old in s, "M10 anchor not found"
-open(p, "w").write(s.replace(old, 'PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"', 1))
+open(p, "w").write(s.replace(old, 'PI_CODING_AGENT_DIR="$SETTINGS_DIR" NODE_DISABLE_COMPILE_CACHE=1 "$@"', 1))
 PY
 
 write_mutator M11 <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"'
+old = 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" NODE_DISABLE_COMPILE_CACHE=1 "$@"'
 assert old in s, "M11 anchor not found"
-open(p, "w").write(s.replace(old, 'HOME="$HOME_DIR" "$@"', 1))
+open(p, "w").write(s.replace(old, 'HOME="$HOME_DIR" NODE_DISABLE_COMPILE_CACHE=1 "$@"', 1))
+PY
+
+write_mutator M12 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'PI_CODING_AGENT_DIR="$SETTINGS_DIR" NODE'
+assert old in s, "M12 anchor not found"
+open(p, "w").write(s.replace(old, 'PI_CODING_AGENT_DIR="$HOME_DIR/.pi/agent" NODE', 1))
+PY
+
+write_mutator M13 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'if [ "$HOME_DIR" != "$CALLER_HOME" ]; then'
+assert old in s, "M13 anchor not found"
+open(p, "w").write(s.replace(old, 'if true; then', 1))
 PY
 
 # Baseline: the unmutated tree must be GREEN, or every "killed" verdict below is
@@ -240,5 +258,7 @@ mutant M8 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M9 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M10 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M11 CONSTITUTION_PI_ENGINE "$ENGINE"
+mutant M12 CONSTITUTION_PI_ENGINE "$ENGINE"
+mutant M13 CONSTITUTION_PI_ENGINE "$ENGINE"
 
 finish

@@ -38,6 +38,9 @@ then injects one defect per check and asserts that check — **named by id, not 
 | `M9b-writes-user-scope` | the fixture run writes `~/.claude/skills/<x>` and `~/.pi/agent/mcp.json` naming the fixture root | `TSA-A9-NO-HOME-LEAK` |
 | `M9c-decoy-agent-dir` | as M9, plus a decoy `PI_CODING_AGENT_DIR` | `TSA-A9-NO-HOME-LEAK` |
 | `M9d-unattributed-writer` | an unrelated writer touches the watched tree; its content never names the fixture root | `TSA-A9-NO-HOME-LEAK` → BLIND, never a false FAIL |
+| `M9e-writes-relative-spelling` | the real tools' RELATIVE spelling (relative package path, relative link) is written into the watched dirs; `TMPDIR` is under the fake `HOME` | `TSA-A9-NO-HOME-LEAK` |
+| `M9f-verbatim-stub-control` | M9 with a stub pi that stores the path verbatim (the earlier model) | `TSA-A9-NO-HOME-LEAK` |
+| `M9g-no-common-prefix-tmpdir` | M9 with `TMPDIR` sharing no prefix with `HOME` (`/dev/shm`) | `TSA-A9-NO-HOME-LEAK` |
 
 `M8` is the one that matters most: with the extractor blinded, `TSA-A1` reports its vacuous PASS ("no absolute
 links") and only the control needle A2 stops that zero from reading as clean. The gate exits 2 on it.

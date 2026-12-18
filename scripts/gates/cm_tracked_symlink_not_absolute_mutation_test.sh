@@ -27,6 +27,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   M9b the fixture run writes ~/.claude/skills/<x> and ~/.pi/agent/mcp.json
 #       naming the fixture root                            -> TSA-A9 FAIL
 #   M9c same as M9 plus a decoy PI_CODING_AGENT_DIR       -> TSA-A9 FAIL
+#   M9e the real tools' RELATIVE spelling (relative package path + relative link)
+#       written into the watched dirs, TMPDIR under the fake HOME -> TSA-A9 FAIL
+#   M9f control: M9 with a stub that stores the path verbatim       -> TSA-A9 FAIL
+#   M9g M9 with TMPDIR sharing no prefix with HOME (/dev/shm)        -> TSA-A9 FAIL
 #   M9d an unrelated writer touches the watched tree (content never names
 #       the fixture root) -> TSA-A9 BLIND, never a false FAIL
 #   M8  blind the extractor in the gate under test         -> TSA-A2 BLIND/FAIL,
@@ -243,21 +247,32 @@ case "${1:-}" in
   list) [ -r "$settings" ] || exit 0
         python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("  "+p) for p in d.get("packages",[]) if isinstance(p,str)]' "$settings" ;;
   install) mkdir -p "$agent"; [ -f "$settings" ] || printf '{}\n' > "$settings"
-        python3 -I -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); d.setdefault("packages",[]).append(sys.argv[2]); json.dump(d,open(f,"w"))' "$settings" "$2" ;;
+        # real pi (normalizePackageSourceForSettings) stores a local source RELATIVE to the agent dir;
+        # PI_STUB_ABS=1 selects the verbatim spelling for the control case
+        python3 -I -c 'import json,os,sys; f,src,absm=sys.argv[1:4]; d=json.load(open(f)); d.setdefault("packages",[]).append(src if (absm=="1" or not os.path.isabs(src)) else os.path.relpath(src, os.path.dirname(f))); json.dump(d,open(f,"w"))' "$settings" "$2" "${PI_STUB_ABS:-0}" ;;
 esac
 STUB
 chmod +x "$STUBPI/pi"
 GATE_FX_A='run_A() { fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }'
-leakcase() { # <label> <expected A9 status> <decoy agent dir or -> <mode> — mode: pins | writes | concurrent
-    local label=$1 want=$2 decoy=$3 mode=$4
+leakcase() { # <label> <expected A9 status> <decoy agent dir or -> <mode> [tmpdir-style] — mode: pins | pins-abs | writes | writes-rel | concurrent; tmpdir-style: home (TMPDIR under the fake HOME, the agent-session shape) | shm
+    local label=$1 want=$2 decoy=$3 mode=$4 style=${5:-home}
+    local -a leak_env=()
     local g="$TMP/gate-$label.sh" fx="$TMP/mut-$label-fix" lh="$TMP/leakhome-$label" applied=0
     cp "$GATE" "$g"; cp -a "$FIX" "$fx"
-    mkdir -p "$lh/.pi/agent" "$lh/.claude/skills"; printf '{}\n' > "$lh/.pi/agent/settings.json"
+    mkdir -p "$lh/.pi/agent" "$lh/.claude/skills" "$lh/tmp"
+    if [ "$style" = shm ]; then
+        [ -w /dev/shm ] || { ok "$label: SKIP (no writable /dev/shm on this host) — not a pass"; return; }
+        leak_env=(TMPDIR="$(mktemp -d /dev/shm/cm_tsa_leak.XXXXXX)")
+    else leak_env=(TMPDIR="$lh/tmp"); fi
+    printf '{}\n' > "$lh/.pi/agent/settings.json"
     case "$mode" in
-      pins)  # drop the gate's whole redirection AND the engine's pins: the pre-fix shape
+      pins|pins-abs)  # drop the gate's whole redirection AND the engine's pins: the pre-fix shape
         subst "$g" "$GATE_FX_A" 'run_A() { bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only >/dev/null 2>&1; }' \
           && subst "$g" 'run_B() { fx_env bash' 'run_B() { bash' \
-          && subst "$fx/scripts/agent_extensions/install_pi_required_packages.sh" 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"' '"$@"' \
+          && subst "$fx/scripts/agent_extensions/install_pi_required_packages.sh" 'env "${unsets[@]}" HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" NODE_DISABLE_COMPILE_CACHE=1 "$@"' 'env "$@"' \
+          && applied=1 ;;
+      writes-rel)  # the real tools' spelling: a package path and a link text RELATIVE to the watched dirs
+        subst "$g" "$GATE_FX_A" 'run_A() { mkdir -p "$HOME/.claude/skills" "$HOME/.pi/agent"; python3 -I -c "import os,sys; h,t=sys.argv[1:3]; open(h+\"/.pi/agent/mcp.json\",\"w\").write(os.path.relpath(t,h+\"/.pi/agent\")+\"\\n\"); os.symlink(os.path.relpath(t,h+\"/.claude/skills\"), h+\"/.claude/skills/review-leak\")" "$HOME" "$FXH"; fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }' \
           && applied=1 ;;
       writes)  # the fixture run itself writes two user-scope files that name the fixture root
         subst "$g" "$GATE_FX_A" 'run_A() { mkdir -p "$HOME/.claude/skills/review-leak" "$HOME/.pi/agent"; printf "%s\n" "$FXH" > "$HOME/.claude/skills/review-leak/SKILL.md"; printf "%s\n" "$FXH" > "$HOME/.pi/agent/mcp.json"; fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }' \
@@ -269,10 +284,10 @@ leakcase() { # <label> <expected A9 status> <decoy agent dir or -> <mode> — mo
     if [ "$applied" -ne 1 ]; then BAD "$label: mutation did not apply (anchor not found)"; return; fi
     bash -n "$g" 2>/dev/null || { BAD "$label: mutated gate does not parse"; return; }
     if [ "$decoy" = "-" ]; then
-        env PATH="$STUBPI:$PATH" HOME="$lh" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
+        env "${leak_env[@]}" PI_STUB_ABS="$([ "$mode" = pins-abs ] && echo 1 || echo 0)" PATH="$STUBPI:$PATH" HOME="$lh" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
     else
         mkdir -p "$decoy"
-        env PATH="$STUBPI:$PATH" HOME="$lh" PI_CODING_AGENT_DIR="$decoy" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
+        env "${leak_env[@]}" PI_STUB_ABS="$([ "$mode" = pins-abs ] && echo 1 || echo 0)" PATH="$STUBPI:$PATH" HOME="$lh" PI_CODING_AGENT_DIR="$decoy" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
     fi
     local got; got=$(check_of "$TMP/$label.log" TSA-A9-NO-HOME-LEAK)
     if [ "$got" = "$want" ] && { [ "$want" != FAIL ] || [ "$mrc" -ne 0 ]; }; then
@@ -285,10 +300,13 @@ leakcase M9-home-leak FAIL - pins
 leakcase M9b-writes-user-scope FAIL - writes
 leakcase M9c-decoy-agent-dir FAIL "$TMP/decoyagent" pins
 leakcase M9d-unattributed-writer BLIND - concurrent
+leakcase M9e-writes-relative-spelling FAIL - writes-rel
+leakcase M9f-verbatim-stub-control FAIL - pins-abs
+leakcase M9g-no-common-prefix-tmpdir FAIL - pins shm
 
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 12 mutants killed, N=3 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 15 mutants killed, N=3 deterministic"
     exit 0
 fi
 echo "META FAIL — at least one mutation survived or the clean fixture was refused"

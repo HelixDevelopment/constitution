@@ -42,6 +42,7 @@
 # Classification: universal (§11.4.17).
 # Last verified: 2026-12-05
 set -uo pipefail
+export PI_REQUIRED_PACKAGES=off   # a fixture run never runs the real pi (no network install, no real install-root lock)
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 INSTALLER="${INSTALLER_UNDER_TEST:-$REPO/scripts/agent_extensions/install_agent_extensions.sh}"
 # shellcheck source=../../scripts/lib/safe_rm.sh

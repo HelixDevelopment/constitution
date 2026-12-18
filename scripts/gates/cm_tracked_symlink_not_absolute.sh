@@ -331,19 +331,26 @@ manifest() { # <out> — every symlink under the fixture project, path<TAB>store
 # Both runs get an explicit --home AND a redirected $HOME (belt and braces): a run
 # of this gate must never write outside its fixture (it once wrote fixture paths
 # into the operator's real ~/.pi/agent/settings.json). Verified by TSA-A9.
-# gate_run_env: HOME pinned to the fixture; every variable the installers or the CLIs they could
+# fx_env: HOME pinned to the fixture; every variable the installers or the CLIs they could
 # call use to choose where to write is unset or pinned (PI_CODING_AGENT_DIR beats HOME in pi);
-# PI_REQUIRED_PACKAGES=off so the fixture run never runs a pi install at all (A6-A8 need none).
+# the HELIX_AGENT_* / HELIX_GUARD_HOOKS_FILE overrides are scrubbed (a caller opt-out such as
+# HELIX_AGENT_EXTENSIONS=off must not change what the fixture wires); PI_REQUIRED_PACKAGES=off so the fixture run never runs a pi install at all (A6-A8 need none).
 fx_env() { env -u PI_CODING_AGENT_DIR -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \
         -u XDG_STATE_HOME -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR -u CODEX_HOME -u GEMINI_CLI_HOME \
-        -u NPM_CONFIG_PREFIX -u npm_config_prefix -u NPM_CONFIG_USERCONFIG -u NPM_CONFIG_CACHE \
+        -u HELIX_AGENT_EXTENSIONS -u HELIX_AGENT_PLATFORMS_FILE -u HELIX_AGENT_EXTENSIONS_FILE \
+        -u HELIX_AGENT_HOOKS_FILE -u HELIX_GUARD_HOOKS_FILE -u NPM_CONFIG_PREFIX -u npm_config_prefix -u NPM_CONFIG_USERCONFIG -u NPM_CONFIG_CACHE \
         HOME="$FXH" PI_REQUIRED_PACKAGES=off "$@"; }
 run_A() { fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }
 run_B() { fx_env bash "$FX/scripts/agent_extensions/install_agent_extensions.sh" \
             --project-root "$FXP" --home "$FXH" --scope project --non-interactive --quiet >/dev/null 2>&1; }
 # ── A9 instrument: the user-scope destinations ANY of the installers can write ──
 # REAL_HOME is assigned before use and has no default: an empty home makes A9 BLIND.
-REAL_HOME=$HOME
+REAL_HOME=${HOME-}   # no default: an unset or empty HOME makes A9 BLIND (never aborts the gate)
+# The attribution needle is the UNIQUE mktemp basename of the fixture root, not its absolute path:
+# real tools store RELATIVE spellings (pi stores a local package relative to its agent dir, the
+# authority writes relative link text), and the relative text keeps only the basename when the
+# temp root sits under HOME. Every spelling of a path into the fixture contains it.
+A9_NEEDLE=${TMP##*/}
 # Watched = the fixed config files + every user-scope destination platforms.tsv declares
 # (columns 6/8/11) + the pi agent dir and claude config dir when the caller exports them.
 # Reading order: the declared table is the authority, the fixed list is the floor.
@@ -382,8 +389,8 @@ real_home_mentions() { # every watched file/link whose CONTENT or TARGET names t
     local p
     for p in "${WATCH[@]}"; do
         [ -e "$p" ] || [ -L "$p" ] || continue
-        find "$p" -maxdepth 3 -type f -size -8192k -exec grep -lIF -- "$TMP" {} + 2>/dev/null
-        find "$p" -maxdepth 3 -type l -lname "*$TMP*" -print 2>/dev/null
+        find "$p" -maxdepth 3 -type f -size -8192k -exec grep -lIF -- "$A9_NEEDLE" {} + 2>/dev/null
+        find "$p" -maxdepth 3 -type l -lname "*$A9_NEEDLE*" -print 2>/dev/null
     done | LC_ALL=C sort -u
 }
 real_snap_before=$(real_home_snap)
@@ -469,7 +476,7 @@ elif [ -n "$a9_mentions" ]; then
 elif [ -n "$a9_changed" ]; then
     blind TSA-A9-NO-HOME-LEAK "UNATTRIBUTED change under the watched user-scope paths (none names the fixture root, so it is probably a concurrent writer, not this gate): $(printf '%s' "$a9_changed" | head -n 3 | tr '\n' ' ')"
 else
-    pass TSA-A9-NO-HOME-LEAK "${#WATCH[@]} watched user-scope path(s) (platforms.tsv user dirs/MCP configs + fixed config files + PI_CODING_AGENT_DIR/CLAUDE_CONFIG_DIR when exported) are unchanged by content/target, and none contains the fixture root; NOT measured: any path outside that watch list"
+    pass TSA-A9-NO-HOME-LEAK "${#WATCH[@]} watched user-scope path(s) (platforms.tsv user dirs/MCP configs + fixed config files + PI_CODING_AGENT_DIR/CLAUDE_CONFIG_DIR when exported) are unchanged by content/target, and none contains the fixture root's unique name in any spelling (absolute or relative); NOT measured: any path outside that watch list"
 fi
 
 # ── verdict ─────────────────────────────────────────────────────────────────
