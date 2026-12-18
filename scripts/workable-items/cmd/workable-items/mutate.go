@@ -496,7 +496,7 @@ func updateCmd(args []string) int {
 			return exitUsage
 		}
 	}
-	if err := recordHistory(tx, *id, "Updated", "AI", statesReason, ""); err != nil {
+	if err := recordHistory(tx, *id, "Updated", "AI", updateHistoryReason(oldStatus, cur.Status, statesReason), ""); err != nil {
 		fmt.Fprintf(os.Stderr, "update: history: %v\n", err)
 		return exitUsage
 	}
@@ -1360,6 +1360,21 @@ func moveHistoryReason(oldStatus, newStatus, why string) string {
 	r := "status: " + oldStatus + " -> " + newStatus
 	if w := strings.TrimSpace(why); w != "" {
 		r += " | why: " + w
+	}
+	return r
+}
+
+// updateHistoryReason is the item_history reason of an `update`. A changed status is written as `status: <old> -> <new>`
+// (the grammar of move and subtask-status, history_effects.json), followed by ` | why: <states reason>` when a
+// reproduction/investigation change rides along; an unchanged status writes the states reason alone (possibly empty).
+// Every status change therefore carries a row the gate can classify (review gm_s2 R1).
+func updateHistoryReason(oldStatus, newStatus, statesReason string) string {
+	if oldStatus == newStatus {
+		return statesReason
+	}
+	r := "status: " + oldStatus + " -> " + newStatus
+	if statesReason != "" {
+		r += " | why: " + statesReason
 	}
 	return r
 }

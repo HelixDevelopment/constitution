@@ -48,10 +48,17 @@
 #       directory is named `docs`);
 #     - the item is in `items` (a Fixed row wins over an Issues row) and is
 #       TERMINAL at the audit row's position: closable_at() derives that from the
-#       item's earlier appended rows (closure event, Reopened, `status: A -> B`
-#       of subtask-status and move), else the older database's status; an Updated
-#       row it cannot classify, or a status that changed with no row (sync
-#       md-to-db), is Undecidable and the gate is BLIND (exit 2);
+#       item's earlier appended rows, each classified by the ENGINE's own table
+#       (scripts/workable-items/cmd/workable-items/history_effects.json, the file
+#       the engine embeds and tests against every writer): a closure event,
+#       Reopened, `status: A -> B` (move, update, subtask-status), operator-blocked
+#       (block: non-terminal) and the no-status rows; else the older database's
+#       status. An Updated row the table cannot classify is Undecidable (BLIND,
+#       exit 2). A status that changed with NO row (sync md-to-db) is Undecidable
+#       only when the rows predict a PASS; when the rows already show the item
+#       non-closable the gate FAILs: a correction is accepted only on proof of
+#       closability, so the burden is on the correction (a refusal is reported
+#       as an in-place edit of the row, never as a pass);
 #     - the reason tail is absent, or ` reason=` plus a non-empty trimmed text;
 #     - the audit row is what recordHistory writes: a YYYY-MM-DD on_date, no
 #       occurred_at, occurred_at_source UNKNOWN or NULL.
@@ -184,6 +191,8 @@ set -uo pipefail
 GATE="CM-ITEM-HISTORY-APPEND-ONLY"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
+# The engine's table of what each item_history row says about the item's status (single source of truth, review gm_s2 R3).
+export CM_HISTORY_EFFECTS="${CM_HISTORY_EFFECTS:-$HERE/../workable-items/cmd/workable-items/history_effects.json}"
 DB_REL="docs/workable_items.db"
 BASE_REV=""
 TRUNK="main"
@@ -226,9 +235,10 @@ trap 'rm -rf -- "${WORK:?}"' EXIT
 
 # ── The comparator (one program for the control needle and the real data) ──
 cat > "$WORK/cmp.py" <<'PY'
-import os, re, sqlite3, stat, sys
+import json, os, re, sqlite3, stat, sys
 
-CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}
+CLOSURE = frozenset()   # filled by effects() from the shared table
+TERMINAL = frozenset()
 
 ESC1 = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, "\\": 92, '"': 34}
 
@@ -387,34 +397,50 @@ def load_items(path):
     finally:
         con.close()
 
-# terminalStatuses() of sync.go: the values of closeStatusMap (crud.go).
-TERMINAL = {"Fixed (\u2192 Fixed.md)", "Implemented (\u2192 Fixed.md)", "Completed (\u2192 Fixed.md)", "Obsolete (\u2192 Fixed.md)"}
-
 class Undecidable(ValueError):
     """The status of an item at an audit row cannot be derived from the rows. Reported as BLIND (exit 2), never guessed."""
 
-# `Updated` rows whose reason the engine writes WITHOUT changing the item's status or its terminality:
-# update (reproduction/investigation states, or an empty reason), block (operator-blocked / -block-ended: a non-terminal
-# state), `states import`, restore-created-at, and the correct-history-evidence audit row. One prefix per writer.
-UPDATED_NO_STATUS = ("evidence-corrected history_id=", "operator-blocked", "operator-block-ended", "created-at-restored ",
-                     "states import ", "reproduction ", "investigation ")
-# `status: A -> B` (subtask-status) and `status: A -> B | why: <text>` (move): the new status is B.
-STATUS_ROW = re.compile(r"status: (.*?) -> (.*?)(?: \| why: .*)?", re.S)
+# What an item_history row says about the item's status is NOT decided here. It is read from the engine's own table,
+# scripts/workable-items/cmd/workable-items/history_effects.json (path in CM_HISTORY_EFFECTS), the file the engine
+# embeds and tests against every real writer (history_effects_test.go). This gate holds no parallel copy of the rules
+# (review gm_s2 R3: a hand-written table here had pinned the wrong rule for `update` and `block`). A table that cannot
+# be read or is malformed is Undecidable (BLIND), never a default.
+_EFFECTS = None
+def effects():
+    global _EFFECTS, CLOSURE, TERMINAL
+    if _EFFECTS is not None:
+        return _EFFECTS
+    path = os.environ.get("CM_HISTORY_EFFECTS", "")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        closure = frozenset(data["closure_events"])
+        reopen = frozenset(data["reopen_events"])
+        terminal = frozenset(data["terminal_statuses"])
+        rows = [(re.compile(r["pattern"], re.S), r["effect"]) for r in data["updated_rows"]]
+        empty = data["empty_updated_reason"]
+        if not closure or not terminal or empty != "none" or not all(e in ("none", "set-nonterminal", "status-b") for _, e in rows):
+            raise ValueError("the table is empty or carries an unknown effect")
+    except (OSError, ValueError, KeyError, TypeError, re.error) as exc:
+        raise Undecidable("the history effects table %r cannot be read (%s: %s)" % (path, type(exc).__name__, exc))
+    CLOSURE, TERMINAL = closure, terminal
+    _EFFECTS = (closure, reopen, terminal, rows)
+    return _EFFECTS
 
 def closable_at(base_terminal, earlier):
     """The status at an audit row's position. base_terminal: the item's status in the older snapshot (True = terminal).
-    earlier: (event_type, reason) of the item's rows below the audit row, in id order. A closure event makes the item
-    terminal, a Reopened row makes it non-terminal, an Updated row `status: A -> B` (subtask-status, move) sets it to
-    B, an Updated row of a writer that never changes the status (UPDATED_NO_STATUS, or an empty reason) leaves it as it
-    was, and any other Updated row is UNDECIDABLE (the engine's `move` of an older release wrote the free --why text,
-    which cannot be told from a status change): Undecidable is raised, never a guess. Returns True when the engine
-    would accept the correction at that point."""
+    earlier: (event_type, reason) of the item's rows below the audit row, in id order. Each row is classified by the
+    engine's table (effects()): a closure event makes the item terminal, a Reopened row non-terminal, an Updated row of
+    effect `status-b` sets it to its new status, `set-nonterminal` (block) makes it non-terminal, `none` leaves it, an
+    empty reason leaves it (the engine writes a row for every status change), and any other Updated row is UNDECIDABLE:
+    Undecidable is raised, never a guess. Returns True when the engine would accept the correction at that point."""
+    closure, reopen, terminal_set, rows = effects()
     terminal = bool(base_terminal)
     unknown = None  # the first row (in id order) after the last status-deciding row that may have changed the status
     for ev, reason in earlier:
-        if ev in CLOSURE:
+        if ev in closure:
             terminal, unknown = True, None
-        elif ev == "Reopened":
+        elif ev in reopen:
             terminal, unknown = False, None
         elif ev == "Updated":
             if reason is None or (isinstance(reason, str) and reason == ""):
@@ -422,11 +448,17 @@ def closable_at(base_terminal, earlier):
             if type(reason) is not str:
                 unknown = unknown or "an Updated row has a non-text reason"
                 continue
-            m = STATUS_ROW.fullmatch(reason)
-            if m:
-                terminal, unknown = go_trim(m.group(2)) in TERMINAL, None
-            elif not reason.startswith(UPDATED_NO_STATUS):
-                unknown = unknown or ("an Updated row with the reason %r may have changed the status of the item "
+            for pat, eff in rows:
+                m = pat.fullmatch(reason)
+                if m is None:
+                    continue
+                if eff == "status-b":
+                    terminal, unknown = go_trim(m.group(2)) in terminal_set, None
+                elif eff == "set-nonterminal":
+                    terminal, unknown = False, None
+                break
+            else:
+                unknown = unknown or ("an Updated row with the reason %r matches no row grammar of the engine's table "
                                       "(an older `move` wrote its free --why text)" % reason[:60])
     if unknown:
         raise Undecidable(unknown + "; its terminality cannot be derived")
@@ -444,6 +476,7 @@ def compare(p_path, t_path, evroot):
         return v, notes
     pc, prow = P
     tc, trow = T
+    effects()  # the engine's row-effect table: unreadable is Undecidable (BLIND), before any decision uses it
     ti = {c: k for k, c in enumerate(tc)}
     for c in pc:
         if c not in ti:
@@ -600,7 +633,7 @@ def compare(p_path, t_path, evroot):
         if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):
             notes.append("row id %d: evidence_path changed by a correct-history-evidence correction (audit row appended)" % rid)
             continue
-        v.append("row id %d was edited in place: %s" % (rid, "; ".join(
+        v.append("row id %d was edited in place (or a correction the rows do not prove the engine accepts): %s" % (rid, "; ".join(
             "%s %s -> %s" % (c, short(pr[pc.index(c)]), short(tr[ti[c]])) for c in diffs)))
     notes.append("%d older row(s) checked, %d row(s) appended" % (len(prow), len(added)))
     return v, notes

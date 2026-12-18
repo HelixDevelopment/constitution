@@ -178,7 +178,7 @@
 #   The gate next to this script, and the real tracked docs/workable_items.db
 #   of the repository two levels up (read with `git cat-file`, for H17/H17b;
 #   when it is not there, H17/H17b are reported SKIPPED by name, never passed).
-#   No environment variable affects the result.
+#   No environment variable affects the result (the engine's history_effects.json is read from the repository).
 #
 # ── Outputs ────────────────────────────────────────────────────────────────
 #   `PASS:` / `FAIL:` lines, then `SUMMARY pass=N fail=M` and, on success,
@@ -213,6 +213,10 @@ for dep in git python3 mktemp cmp; do
 done
 [ -f "$GATE" ] || { echo "BLIND: gate not found at $GATE" >&2; exit 2; }
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+# the engine's table of what each item_history row says about the item's status (the gate reads it too; mutant copies of
+# the gate live in the scratch dir and need the path)
+export CM_HISTORY_EFFECTS="$REPO/scripts/workable-items/cmd/workable-items/history_effects.json"
+[ -f "$CM_HISTORY_EFFECTS" ] || { echo "BLIND: the engine table is missing: $CM_HISTORY_EFFECTS" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_item_history_mut.XXXXXX")" || exit 2
 trap 'chmod -R u+rwX -- "${TMP:?}" 2>/dev/null; rm -rf -- "${TMP:?}"' EXIT   # H74/H75/H79 take permissions away
@@ -1255,45 +1259,86 @@ if [ "$GO_OK" -eq 1 ]; then
     if oracle_unit "$GATE"; then ok "Go oracle: $(head -1 "$TMP/gorc/unit_$$.log"); TrimSpace, snippet, %q decoding and old_possible agree with Go"
     else bad "Go oracle: the comparator disagrees with Go: $(head -c 600 "$TMP/gorc/unit_$$.log")"; fi
 fi
-# closable_at() unit table (round 7): every ordered sequence (length 0..3) of item rows x both base states, against an
-# independently written model (the LAST status-deciding event wins; none: the base). Needs no go.
+# closable_at() unit table: every ordered sequence (length 0..3) of item rows x both base states, against a model of what
+# each ENGINE writer does to the item's status. The model is NOT derived from the gate (review gm_s2 R3: a table copied
+# from the gate had pinned the wrong rule for `update` and `block`); each row below is a fact about a real writer, and
+# scripts/workable-items/cmd/workable-items/history_effects_test.go drives those writers and checks the shared table
+# (history_effects.json, which the gate reads) against the terminality the engine really ends with. Needs no go.
 cat > "$TMP/closable_unit.py" <<'PY'
-import importlib.util, itertools, sys
+import importlib.util, itertools, json, os, sys
 spec = importlib.util.spec_from_file_location("cmpmod", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 T = "Fixed (\u2192 Fixed.md)"
-# Decision-point table of every engine verb that writes an item_history row (review gm_s1 G1): the row each writes and
-# what the model says about the status. U = Updated row that never changes the status; S(x) = sets status x; ? = the
-# status cannot be derived (the gate raises Undecidable).
-#   add: Opened (none)           close: closure event (terminal)      reopen: Reopened (non-terminal)
-#   subtask-status: `status: A -> B` S(B)       move: `status: A -> B | why: ..` S(B)      move (older release): free why ?
-#   update: empty or `reproduction/investigation ..` U     block: operator-blocked / -block-ended U
-#   states import / restore-created-at / correct-history-evidence: U         sync md-to-db: no row (gate_final check)
-EV = [("Opened", ""), ("Fixed", ""), ("Obsolete", "r"), ("Reopened", "x"), ("Updated", None), ("Updated", ""),
+TI, TC, TO = "Implemented (\u2192 Fixed.md)", "Completed (\u2192 Fixed.md)", "Obsolete (\u2192 Fixed.md)"
+GOWS = " \t\n\v\f\r\x85\xa0\u1680" + "".join(chr(c) for c in range(0x2000, 0x200B)) + "\u2028\u2029\u202f\u205f\u3000"
+# Decision-point table, one line per engine writer that writes an item_history row:
+#   add: Opened (none)   close/obsolete: closure event (terminal)   reopen: Reopened (non-terminal)
+#   move, update (status changed), subtask-status: `status: A -> B [| why: ..]` sets B
+#   update (status unchanged): empty reason, or the states reason `reproduction X -> Y[; investigation X -> Y]`: none
+#   block: `operator-blocked` sets Operator-blocked (non-terminal)   endBlockInTx: `operator-block-ended`: none
+#   states import / restore-created-at / correct-history-evidence: none      free text (an older `move`): UNDECIDABLE
+EV = [("Opened", ""), ("Fixed", ""), ("Implemented", ""), ("Completed", "x"), ("Obsolete", "r"), ("Reopened", "x"),
+      ("Updated", None), ("Updated", ""),
       ("Updated", "status: Queued -> " + T), ("Updated", "status: " + T + " -> Queued"),
       ("Updated", "status: Queued -> " + T + " | why: done again"), ("Updated", "status: " + T + " -> In progress | why: a -> b | why: c"),
       ("Updated", "status: " + T + " -> In progress | why: " + T),
-      ("Updated", "operator-blocked"), ("Updated", "reproduction UNSET -> reproduced-live"),
+      ("Updated", "status: Queued -> In progress | why: x -> " + T),
+      ("Updated", "status: Queued -> " + TI), ("Updated", "status: Queued -> " + TC), ("Updated", "status: Queued -> " + TO),
+      ("Updated", "status: Queued -> " + T + "\u3000"), ("Updated", "status: Queued -> " + T + " | why: line1\nline2"),
+      ("Updated", "status: Operator-blocked -> In progress | why: reproduction UNSET -> reproduced-live"),
+      ("Updated", "operator-blocked"), ("Updated", "operator-block-ended"),
+      ("Updated", "reproduction UNSET -> reproduced-live"), ("Updated", "investigation UNSET -> not-started"),
+      ("Updated", "reproduction UNSET -> reproduced-live; investigation UNSET -> not-started"),
+      ("Updated", 'created-at-restored old="a" new="b" location=Fixed representation=section evidence-sha256=x attested-by=u:v reason=r'),
+      ("Updated", "states import f.tsv: reproduction UNSET -> reproduced-live"),
       ("Updated", 'evidence-corrected history_id=2 event=Fixed old="a"'),
-      ("Updated", "resume work"), ("Updated", "note"), ("Updated", 7)]
-UNK = {"resume work", "note", 7}
+      ("Updated", "resume work"), ("Updated", "investigation continues"), ("Updated", "reproduction foo"),
+      ("Updated", "operator-blocked-forever"), ("Updated", "operator-block-ended!"), ("Updated", "created-at-restored"),
+      ("Updated", "states import"), ("Updated", "evidence-corrected history_id=x"), ("Updated", 7)]
+UNK = {"resume work", "investigation continues", "reproduction foo", "operator-blocked-forever", "operator-block-ended!",
+       "created-at-restored", "states import", "evidence-corrected history_id=x", 7}
+STATE = ("reproduction ", "investigation ")
+def kind(ev, reason):
+    """('closure' | 'reopen' | ('set', terminal) | 'none' | 'unknown')"""
+    if ev in ("Fixed", "Implemented", "Completed", "Obsolete"):
+        return "closure"
+    if ev == "Reopened":
+        return "reopen"
+    if ev != "Updated":
+        return "none"
+    if reason is None or reason == "":
+        return "none"
+    if reason in UNK:
+        return "unknown"
+    if reason.startswith("status: "):
+        tail = reason.split(" -> ", 1)[1].split(" | why: ", 1)[0].strip(GOWS)
+        return ("set", tail in (T, TI, TC, TO))
+    if reason == "operator-blocked":
+        return ("set", False)
+    return "none"
 def model(base, seq):
     for ev, reason in reversed(seq):
-        if ev == "Updated" and reason in UNK:
+        k = kind(ev, reason)
+        if k == "unknown":
             return "UNDECIDABLE"
-        if ev in ("Fixed", "Implemented", "Completed", "Obsolete"):
+        if k == "closure":
             return True
-        if ev == "Reopened":
+        if k == "reopen":
             return False
-        if ev == "Updated" and isinstance(reason, str) and reason.startswith("status: "):
-            tail = reason.split(" -> ", 1)[1].split(" | why: ", 1)[0]
-            return tail == T
+        if isinstance(k, tuple):
+            return k[1]
     return base
 def got(base, seq):
     try:
         return m.closable_at(base, list(seq))
     except ValueError:
         return "UNDECIDABLE"
+# completeness: every writer grammar of the shared table has a representative row in EV (a new writer must be modelled)
+tbl = json.load(open(os.environ["CM_HISTORY_EFFECTS"], encoding="utf-8"))
+import re
+for r in tbl["updated_rows"]:
+    if not any(isinstance(rs, str) and re.fullmatch(r["pattern"], rs, re.S) for ev, rs in EV):
+        print("MODEL-INCOMPLETE: no EV row for the writer %r" % r["writer"]); sys.exit(1)
 bad = n = 0
 for base in (True, False):
     for k in range(4):
@@ -1311,34 +1356,88 @@ closable_unit() { # closable_unit <gate> : 0 when closable_at() agrees with the 
     local rc=$?; rm -f -- "${TMP:?}/closable_$$.py"; return "$rc"
 }
 if closable_unit "$GATE"; then ok "CT $(head -1 "$TMP/closable_$$.log")"; else bad "CT closable_at disagrees with the model: $(head -c 500 "$TMP/closable_$$.log")"; fi
-ct_mutant() { # ct_mutant <name> <old> <new> : the closable_at table must FAIL on a one-place copy
+ct_mutant() { # ct_mutant <name> <old> <new> : the closable_at table must FAIL on a one-place copy of the gate
     local g
     g="$(mutant "$1" 0 "$2" "$3")" || exit 2
     if closable_unit "$g"; then bad "$1 NOT killed by the closable_at table"; else ok "$1 killed by the closable_at table"; fi
 }
-ct_mutant CT1 '        elif ev == "Reopened":
+ct_json_mutant() { # ct_json_mutant <name> <python statements changing the table dict d> : same, for a copy of the shared table
+    local f="$TMP/jmut_$1.json"
+    python3 -I - "$CM_HISTORY_EFFECTS" "$f" "$2" <<'PY' || envfail "json mutant $1 did not apply"
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+before = json.dumps(d, sort_keys=True)
+exec(sys.argv[3])
+if json.dumps(d, sort_keys=True) == before:
+    sys.exit(3)
+json.dump(d, open(sys.argv[2], "w", encoding="utf-8"))
+PY
+    if CM_HISTORY_EFFECTS="$f" closable_unit "$GATE"; then bad "$1 NOT killed by the closable_at table"; else ok "$1 killed by the closable_at table"; fi
+}
+ct_mutant CT1 '        elif ev in reopen:
             terminal, unknown = False, None' '        elif False:
             terminal, unknown = False, None'
-ct_mutant CT2 '        if ev in CLOSURE:
+ct_mutant CT2 '        if ev in closure:
             terminal, unknown = True, None' '        if False:
             terminal, unknown = True, None'
-ct_mutant CT3 '            if m:
-                terminal, unknown = go_trim(m.group(2)) in TERMINAL, None' '            if m:
-                terminal, unknown = True, None'
+ct_mutant CT3 'terminal, unknown = go_trim(m.group(2)) in terminal_set, None' 'terminal, unknown = True, None'
 ct_mutant CT4 '    terminal = bool(base_terminal)' '    terminal = True'
 ct_mutant CT5 '    for ev, reason in earlier:' '    for ev, reason in reversed(earlier):'
-ct_mutant CT6 'm = STATUS_ROW.fullmatch(reason)' 'm = None'
-ct_mutant CT7 '        elif ev == "Reopened":' '        elif ev in ("Reopened", "Opened"):'
-ct_mutant CT8 '        if ev in CLOSURE:' '        if ev in ("Fixed",):'
+ct_mutant CT6 'm = pat.fullmatch(reason)' 'm = None'
+ct_mutant CT7 '        elif ev in reopen:' '        elif ev in reopen or ev == "Opened":'
+ct_mutant CT8 '        if ev in closure:' '        if ev in ("Fixed",):'
 ct_mutant CT9 '    if unknown:
         raise Undecidable(' '    if False:
         raise Undecidable('
-ct_mutant CT10 '(?: \| why: .*)?", re.S)' '", re.S)'
-ct_mutant CT11 '            elif not reason.startswith(UPDATED_NO_STATUS):' '            elif False:'
+ct_mutant CT11 '            else:
+                unknown = unknown or ("an Updated row with the reason' '            else:
+                pass; _x = ("an Updated row with the reason'
 ct_mutant CT12 '            terminal, unknown = True, None
-        elif ev == "Reopened":' '            terminal = True
-        elif ev == "Reopened":'
+        elif ev in reopen:' '            terminal = True
+        elif ev in reopen:'
 ct_mutant CT13 '                unknown = unknown or "an Updated row has a non-text reason"' '                pass'
+ct_mutant RC12 'go_trim(m.group(2)) in terminal_set' 'm.group(2) in terminal_set'
+ct_mutant RC16 'rows = [(re.compile(r["pattern"], re.S), r["effect"])' 'rows = [(re.compile(r["pattern"]), r["effect"])'
+ct_mutant RC17 'm = pat.fullmatch(reason)' 'm = pat.search(reason)'
+ct_mutant RC18 '                elif eff == "set-nonterminal":' '                elif False:'
+ct_mutant RC19 '                break
+            else:' '                pass
+            else:'
+ct_json_mutant RC2 'd["updated_rows"] = [r for r in d["updated_rows"] if r["pattern"] != "operator-block-ended"]'
+ct_json_mutant RC4 'for r in d["updated_rows"]:
+    r["pattern"] = r["pattern"].replace("|investigation [A-Za-z_-]+ -> [A-Za-z_-]+", "")'
+ct_json_mutant RC6 'd["updated_rows"] = [r for r in d["updated_rows"] if not r["pattern"].startswith("created-at-restored")]'
+ct_json_mutant RC7 'd["updated_rows"] = [r for r in d["updated_rows"] if not r["pattern"].startswith("states import")]'
+ct_json_mutant RC14 'for r in d["updated_rows"]:
+    r["pattern"] = r["pattern"].replace("status: ([^>]*) -> ", "status: (.*) -> ")'
+ct_json_mutant RC15 'for r in d["updated_rows"]:
+    r["pattern"] = r["pattern"].replace("(.*?)(?: \\| why: .*)?", "(.*?)")'
+ct_json_mutant RB1 'for r in d["updated_rows"]:
+    r["effect"] = "none" if r["effect"] == "set-nonterminal" else r["effect"]'
+ct_json_mutant RB2 'for r in d["updated_rows"]:
+    r["effect"] = "status-b" if r["effect"] == "set-nonterminal" else r["effect"]'
+ct_json_mutant JC1 'd["closure_events"] = [e for e in d["closure_events"] if e != "Obsolete"]'
+ct_json_mutant JC2 'd["closure_events"] = [e for e in d["closure_events"] if e != "Implemented"]'
+ct_json_mutant JC3 'd["reopen_events"] = []'
+ct_json_mutant JT1 'd["terminal_statuses"] = d["terminal_statuses"][1:]'
+ct_json_mutant JT2 'd["terminal_statuses"] = d["terminal_statuses"][:-1]'
+ct_json_mutant JU1 'd["updated_rows"] = [r for r in d["updated_rows"] if r["effect"] != "status-b"]'
+ct_json_mutant JE1 'd["empty_updated_reason"] = "unknown"'
+ct_json_mutant JP1 'for r in d["updated_rows"]:
+    if r["pattern"] == "operator-blocked":
+        r["pattern"] = "operator-block.*"'
+ct_json_mutant JP2 'for r in d["updated_rows"]:
+    if r["pattern"] == "operator-block-ended":
+        r["pattern"] = "operator-block-ended.*"'
+ct_json_mutant JP3 'for r in d["updated_rows"]:
+    if r["pattern"].startswith("evidence-corrected"):
+        r["pattern"] = "evidence-corrected.*"'
+ct_json_mutant JP4 'for r in d["updated_rows"]:
+    if r["pattern"].startswith("states import"):
+        r["pattern"] = "states import.*"'
+ct_json_mutant JP5 'for r in d["updated_rows"]:
+    if r["pattern"].startswith("created-at-restored"):
+        r["pattern"] = "created-at-restored.*"'
 
 unit_mutant() { # unit_mutant <name> <old> <new> : the Go oracle section must FAIL on a one-place copy
     local g

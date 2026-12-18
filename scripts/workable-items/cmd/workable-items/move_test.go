@@ -277,7 +277,8 @@ func TestMoveCmd_HistoryReasonNamesTheStatusChange(t *testing.T) {
 	if err := db.QueryRow(`SELECT reason FROM item_history WHERE atm_id=? AND event_type='Updated' ORDER BY id DESC LIMIT 1`, "WIT-503").Scan(&reason); err != nil {
 		t.Fatalf("history read: %v", err)
 	}
-	if !strings.HasPrefix(reason, "status: ") || !strings.HasSuffix(reason, " -> In progress | why: resume work") {
-		t.Errorf("move history reason = %q, want `status: <old> -> In progress | why: resume work`", reason)
+	// the OLD status is asserted too (review gm_s2 R10): the gate parses both halves of the row
+	if want := "status: Fixed (\u2192 Fixed.md) -> In progress | why: resume work"; reason != want {
+		t.Errorf("move history reason = %q, want %q", reason, want)
 	}
 }
