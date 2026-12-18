@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 32 |
+| Revision | 33 |
 | Created | 2026-08-20 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-18T06:55:00Z |
 | Status | active |
 
 ## Table of contents
@@ -97,6 +97,7 @@
 - [OWED-GATE-192 — named gates with no executable seam (266 gates)](#owed-gate-192-named-gates-with-no-executable-seam-266-gates)
 - [R20 (2026-12-06) — five custody-store gates IMPLEMENTED, deferral rows removed](#r20-2026-12-06-five-custody-store-gates-implemented-deferral-rows-removed)
 - [R21 (2026-12-07) — three gate names IMPLEMENTED, deferral rows removed](#r21-2026-12-07-three-gate-names-implemented-deferral-rows-removed)
+- [R22 (2026-12-18, triage group 6) — four names formerly under OWED-GATE-192 retired](#r22-2026-12-18-triage-group-6--four-names-formerly-under-owed-gate-192-retired)
 
 **Description:** The tracked work items every row of `scripts/gates/gate_ledger_deferrals.tsv` points at.
 **Authority:** §11.4.227(A) (named-gate ledger + monotone-decrease ratchet), §11.4.197 (started work reaches a terminal state), §11.4.6 (no-guessing).
@@ -812,7 +813,7 @@ missing.
   - **Must assert:** asserts an index is called ready only when its pending backlog is zero, its state reports complete, its file count is within the consumer-declared tolerance of the accepted expected count, and its required schema indexes exist, with every count and every empty result control-needled per §11.4.273
   - **Blocked on:** no readiness-verdict harness reads the index's pending/state/count/schema fields today (§11.4.275(C), gate-code declared a separate work item)
   - **Paired §1.1 mutation:** owed together with the harness — per §11.4.115(F) observation-before-trust the gate is not trusted until a paired mutation has been OBSERVED to make it FAIL, and per §11.4.227(A) the row leaves the TSV and the baseline ratchets down only then.
-  - **RETIRED 2026-12-18 (triage group 6):** implemented as `scripts/gates/cm_code_index_complete_before_ready.sh` with its paired mutation test; deferral row removed from `scripts/gates/gate_ledger_deferrals.tsv`. Not bound to the sweep (see the retirement block in the TSV).
+  - **RETIRED 2026-12-18 (triage group 6):** implemented as `scripts/gates/cm_code_index_complete_before_ready.sh` with its paired mutation test; deferral row removed from `scripts/gates/gate_ledger_deferrals.tsv`. Bound to the sweep since commit `1aabae51` (`config/constitution_rules_sweep.tsv`, census BOUND-DATA-DISPATCH).
 - **OWED-GATE-098** — `CM-LUMEN-MODEL-PROVEN`
   - **Must assert:** asserts the semantic index's embedding model is provisioned rootless (§11.4.161) and proven by a real embed call returning the declared dimensionality — a model listing alone is refused as insufficient evidence
   - **Blocked on:** no embed-call proof harness exists in-repo today (§11.4.275(B), gate-code declared a separate work item)
@@ -1892,6 +1893,6 @@ cleanliness is not proof that a hook is installed or correct; marker/CRLF absenc
 correctness proof of the documents themselves; and assertion presence with the right polarity is not proof the
 assertions pass — that stays the hook test's own execution (§11.4.115(F)).
 
-### Retired 2026-12-18 (triage group 6) — four names formerly under OWED-GATE-192
+## R22 (2026-12-18, triage group 6) — four names formerly under OWED-GATE-192 retired
 
 `CM-EXPORTED-DOC-VISUALLY-VALIDATED`, `CM-README-DOC-ENTRYPOINT-COMPLETE`, `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` and `CM-WORKABLE-ITEMS-MD-DB-IN-SYNC` each have a declaring script in `scripts/gates/` plus a paired mutation test; their `OWED-GATE-192` rows were removed from `scripts/gates/gate_ledger_deferrals.tsv`. The first two are bound to the sweep (`config/constitution_rules_sweep.tsv`). `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` currently FAILs on a live data defect (CON-651 has reopen history and no `Reopens.md`): UNFILED - owed (CON-651 Reopens.md). The OWED-GATE-192 count in this document's heading is not re-derived by this change.

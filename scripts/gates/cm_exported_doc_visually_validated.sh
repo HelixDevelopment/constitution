@@ -36,8 +36,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # ── What it reports BLIND (exit 2) on, and why that is not a FAIL ────────────
 # The false-null (§11.4.201(6)) is the defect class this gate must not reproduce: a
 # broken extractor and a clean corpus return the same silence.
-#   USAGE        bad argument, unmeasurable --root, missing pdftotext when PDFs are
-#                in scope and --require-pdf-extract is set
+#   USAGE        bad argument, unmeasurable --root
+#   UNVERIFIED   (also) pdftotext is absent while a PDF twin is in scope (flag
+#                --require-pdf-extract was never implemented: the BLIND is unconditional)
 #   UNVERIFIED   a twin is unreadable, or the enumeration itself failed
 #   BLIND        zero exported pairs found (a wrong --root and a tree with no export
 #                pipeline are indistinguishable), or the control needle failed
@@ -202,7 +203,7 @@ find "$root" -name '*.md' -type f -not -path '*/.git/*' -not -path '*/docs/qa/*'
 total_md="$(wc -l < "$pairs_file" | tr -d ' ')"
 echo "$GATE: exclusion fence — $EXCLUDE_GLOBS (third-party and captured-evidence trees are not this project's documents)"
 
-n_pairs=0; n_fail=0; fail_lines=""
+n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""
 while IFS= read -r md; do
     html="${md%.md}.html"
     [ -f "$html" ] || continue
@@ -239,12 +240,17 @@ while IFS= read -r md; do
         pc_out="$(text_carries "$pdf" "$h1" pdf)"; prc=$?
         case "$prc" in
             0) [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
-            2) record_fail "$pdf" "UNVERIFIED — pdftotext absent, so the PDF arm could not run; pass --no-pdf to declare PDFs out of scope" ;;
+            2) no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf" ;;
             3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
             *) record_fail "$pdf" "UNVERIFIED — the PDF could not be read; its content is UNCONFIRMED" ;;
         esac
     fi
 done <"$pairs_file"
+
+# A missing extractor is an instrument that cannot see, not a defect of the tree (§11.4.201(1)/(6)): BLIND, never FAIL.
+if [ "$no_extract" -eq 1 ]; then
+    blind UNVERIFIED "pdftotext (poppler) is absent, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree"
+fi
 
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
 

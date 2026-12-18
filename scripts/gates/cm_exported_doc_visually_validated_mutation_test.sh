@@ -121,6 +121,33 @@ if command -v pdftotext >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; th
 fi
 [ "$pdf_ok" -eq 0 ] && ok "G5 skipped-with-reason: no zero-text PDF could be produced on this host (ps2pdf writes nothing), so the PDF arm is not exercised here (§11.4.3)"
 
+# ── G5b PDF twin present but pdftotext ABSENT => BLIND (exit 2), never FAIL ──
+# G6-R2-1: a missing optional extractor is an instrument that cannot see, not a defect of
+# the tree (§11.4.201(1) false-positive refusal / (6) false-null). The PATH shim below holds
+# every executable of /usr/bin and /bin except pdftotext, so the gate runs on a poppler-free host.
+SHIM="$WORK/shim_nopdf"; mkdir -p "$SHIM"
+for d in /usr/local/bin /bin /usr/bin; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*; do
+        b="${f##*/}"; [ "$b" = pdftotext ] && continue
+        [ -e "$SHIM/$b" ] || ln -s "$f" "$SHIM/$b" 2>/dev/null || true
+    done
+done
+nopdf_probe="$(PATH="$SHIM" command -v pdftotext 2>/dev/null || true)"
+R="$WORK/g5b"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+head -c 3000 /dev/zero | tr '\0' 'p' > "$R/docs/doc.pdf"
+run_nopdf() { local gate="${1:-$GATE_SRC}" rc=0; PATH="$SHIM" "$gate" --root "$R" --quiet >"$WORK/out8.txt" 2>&1 || rc=$?; echo "$rc"; }
+if [ -n "$nopdf_probe" ]; then
+    ok "G5b skipped-with-reason: could not hide pdftotext on this host (shim still finds it), so the missing-extractor path is not exercised (§11.4.3)"
+else
+    rc="$(run_nopdf)"
+    [ "$rc" = 2 ] && ok "G5b missing extractor: a PDF twin with pdftotext absent => exit 2 BLIND, not FAIL"         || bad "G5b missing extractor: exited ${rc}, expected 2 (BLIND) — a missing tool reads as a defect of the tree"
+    grep -q "BLIND" "$WORK/out8.txt" && ok "G5b names BLIND and the missing tool in its verdict line" || bad "G5b printed no BLIND verdict"
+    R9="$WORK/g5c"; make_pair "$R9" 'Alpha Report' 'Wrong Heading'
+    rc9=0; PATH="$SHIM" "$GATE_SRC" --root "$R9" --quiet >"$WORK/out8b.txt" 2>&1 || rc9=$?
+    [ "$rc9" = 1 ] && ok "G5c polarity: a real HTML defect with no PDF twin still FAILs (exit 1) on a poppler-free host"         || bad "G5c polarity: exited ${rc9}, expected 1"
+fi
+
 # ── G6 no twins at all => SKIP, never a vacuous PASS ───────────────────────
 R="$WORK/g6"; mkdir -p "$R/docs"; printf '# Only A Source\n' > "$R/docs/solo.md"
 rc="$(run_gate "$R")"
@@ -192,6 +219,23 @@ if [ "$rc" = 0 ]; then
     ok "M2 gate mutant killed: removing the byte floor makes the degenerate twin pass (exit 0), so case G3 detects it"
 else
     bad "M2 gate mutant: with the floor removed the degenerate twin still exited ${rc}, expected 0 — G3 is not load-bearing"
+fi
+
+# ── M3 mutant: the missing-extractor path reverts to record_fail → G5b must stop seeing BLIND ──
+MUT3="$WORK/mut_noblind.sh"
+python3 - "$GATE_SRC" "$MUT3" <<'PY'
+import sys,re
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src).read()
+s = s.replace('no_extract=1', 'no_extract=0')
+open(dst, "w").write(s)
+PY
+chmod +x "$MUT3"
+if [ -z "$nopdf_probe" ]; then
+    rc="$(run_nopdf "$MUT3")"
+    [ "$rc" = 1 ] && ok "M3 gate mutant killed: disabling the missing-extractor flag turns BLIND back into FAIL (exit 1), so G5b detects it"         || bad "M3 gate mutant: exited ${rc}, expected 1 — G5b is not load-bearing"
+else
+    ok "M3 skipped-with-reason: G5b was not exercised on this host (§11.4.3)"
 fi
 
 echo
