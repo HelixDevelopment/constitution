@@ -1,7 +1,7 @@
 # Live testing plan — v74 Constitution against four consumers
 
-**Revision:** 1
-**Last modified:** 2026-12-18T12:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-18T12:40:00Z
 
 Status: PLAN ONLY. Nothing in this document has been run; no result is claimed (§11.4.6). It was written
 by reading, without running any consumer's suite or script. Roadmap-Item: CON-PENDING-LIVE-TEST-PLAN.
@@ -22,6 +22,7 @@ what order and what counts as done.
 8. [Pre-flight checklist before the v74 tag](#8-pre-flight-checklist-before-the-v74-tag)
 9. [Blockers, owners, open gaps](#9-blockers-owners-open-gaps)
 10. [Sequencing and Phase 7 exit criteria](#10-sequencing-and-phase-7-exit-criteria)
+11. [Firebase release plan (after the v74 tag)](#11-firebase-release-plan-after-the-v74-tag)
 
 ## 1. Scope, rules and what is read-only
 
@@ -46,7 +47,7 @@ second budget and was NOT obtained; their dirty state is UNKNOWN until measured 
 | 1 | This parent project | `/home/<U>/Projects/constitution` | yes, upstream `HelixDevelopment/constitution` | `289c137b` on `main` (tree clean at session start) | it IS the constitution; tag candidate `helixconstitution-v74`, latest tag `helixconstitution-v74-pre-2` (commit `69c3ac75`) | `scripts/setup.sh`, `scripts/update.sh`, `scripts/post_update_hook.sh`, `scripts/install.sh` exist |
 | 2 | LLM Catalog | `/mnt/DATA1TB/projects/llm_catalog` | yes, remote `milos85vasic/llm_catalog` (read) | `51b57b2` (2026-12-06) | gitlink `d24ed403e6d4` at `submodules/constitution` | Found by reading the earlier record `live_power_v74.0/README.md`, then confirmed to exist. See below for what was NOT found. |
 | 3 | Helix Terminator | `/mnt/DATA7TB/projects/helix_terminator` | yes, remote `HelixDevelopment/terminator` | `19fe5a7` (2026-11-13) | gitlink `25cd3fd1` at `constitution` (legacy layout, not `submodules/constitution`) | 10 submodules; tracked `helix-deps.yaml`; `scripts/setup-dev.sh`, `scripts/install_git_hooks.sh`, `scripts/testing/`, `tests/`, `test/`; `upstreams/` present |
-| 4 | Naked But | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | OPEN GAP: awaiting the operator's path. Not searched for, not guessed. |
+| 4 | Naked But | `/mnt/DATA1TB/projects/naked_but` (path given by the operator) | yes, remote `milos85vasic/naked_but`, branch `main` | `b889c86` (2026-12-02) | gitlink `2c0b3ad1` at `submodules/constitution` | Visible top level holds only `submodules/` (2 submodules). No `helix-deps.yaml`, no `scripts/`, no Firebase config found. Working-tree status not measured. |
 | 5 | mistborn.local (optional external macOS host) | network host | n/a | n/a | n/a | Operator-attended. Credentials never written; SSH keys referenced by variable name only. |
 
 LLM Catalog discovery, stated precisely: `/mnt/DATA7TB/llm_catalog` is a DATA directory (subdirectories
@@ -74,7 +75,7 @@ least 3 times (§11.4.50).
 | S-DIRTY | Dirty tracked tree plus an untracked file the update would overwrite; an operation in progress (rebase/merge) | update refuses or skips with the documented reason, user changes preserved byte-identical |
 | S-OFFLINE | Network removed (no route / fetch timeout) | every fetch times out within `--timeout`, result is reported as BLOCKED or UNREACHABLE, never a PASS; no partial state |
 | S-NOPOPPLER | `poppler` tools hidden from `PATH` | the export or PDF step reports an honest SKIP with a closed reason code, not a PASS |
-| S-NOBWRAP | `bwrap` hidden from `PATH` | the sandboxed path degrades or refuses with the documented message, no silent unsandboxed run |
+| S-NOBWRAP | `bwrap` hidden from `PATH` | tests that need the userns containment SKIP with reason `topology_unsupported` and exit 77 (operator decision 2026-12-18); never PASS, never run unsandboxed |
 | S-AGENTLESS | Fake `HOME`, no real claude, kimi, pi or opencode on `PATH` | per-agent wiring reports `unsupported` or SKIP; nothing in the real `~/.claude*`, `~/.pi`, `~/.kimi`, `~/.config/opencode` is touched |
 | S-NOCOMMIT | After every scenario | `git status --porcelain` of the SOURCE checkout is byte-identical to its pre-run baseline |
 
@@ -127,11 +128,19 @@ least 3 times (§11.4.50).
 - The "full installation and update of the Constitution submodule" the operator asked for = S-FRESH plus
   S-PIN plus S-REUPDATE here, with evidence per section 5.
 
-### 4.4 Consumer 4 — Naked But
+### 4.4 Consumer 4 — Naked But (`/mnt/DATA1TB/projects/naked_but`)
 
-OPEN GAP. Location, repository and delivery mode UNKNOWN. Nothing was searched for or inferred. When the
-operator supplies the path, repeat sections 2, 3 and 4.2 for it (read-only inventory first), add a row to
-section 2, and treat it as blocking the Phase 7 exit until done.
+- Measured by reading: git repository on `main`, HEAD `b889c86` (2026-12-02), remote `milos85vasic/naked_but`,
+  two submodules, constitution gitlink `2c0b3ad1` at `submodules/constitution`. The top level shows only
+  `submodules/`: no `helix-deps.yaml` (§11.4.31 requires one in every own-org repository), no `scripts/`,
+  no `firebase.json` or `.firebaserc`. Whether hidden files (`CLAUDE.md`, `.gitignore`) exist, whether
+  the tree is dirty and what the project builds are UNKNOWN until the execution step reads them.
+- Because it has no visible build, tests or install scripts, its first work is wiring (a tracked item):
+  `helix-deps.yaml` scaffold and validation, `setup.sh` run, declared test commands. Live suites cannot be
+  planned further until the project's real artifact is identified; that is a recorded gap, not a guess.
+- Scenarios: S-FRESH through S-AGENTLESS apply to the constitution install; the project's own live suites
+  are defined after the wiring item.
+- It blocks the Phase 7 exit until done or excluded by a recorded operator decision.
 
 ### 4.5 External macOS host mistborn.local (optional, operator-attended)
 
@@ -223,13 +232,13 @@ Each consumer must show, with evidence, before the tag `helixconstitution-v74` i
 - [ ] each consumer: no secret in tree or history of a public repository (credential scan with a control
   needle, §11.4.10, §11.4.303).
 - [ ] each consumer: all branches with unique commits have an open PR or a recorded exemption (§11.4.302).
-- [ ] Naked But: location supplied by the operator (currently a gap, so this item cannot be ticked).
+- [ ] Naked But: wired (`helix-deps.yaml`, setup run, declared test commands) and its real artifact identified.
 
 ## 9. Blockers, owners, open gaps
 
 | ID | Item | Owner | State |
 | --- | --- | --- | --- |
-| G1 | Naked But path, repository and delivery mode unknown | operator | OPEN GAP, awaiting the path |
+| G1 | Naked But: path known; project looks unwired (no `helix-deps.yaml`, scripts or tests visible), delivery mode and artifact unknown | execution agent reads, operator confirms | OPEN, wiring item to file |
 | G2 | Meaning of "LLM Catalog": DATA1TB repository vs `/mnt/DATA7TB/llm_catalog` data directory vs another repo | operator | UNCONFIRMED; plan assumes `/mnt/DATA1TB/projects/llm_catalog` |
 | G3 | Working-tree status of LLM Catalog, Helix Terminator, catalogizer not measured (git status over 30 s) | execution agent | UNKNOWN until measured with a longer budget |
 | G4 | Delivery mode (`pr` or `direct`) and reviewer list of each consumer | execution agent reads, operator confirms | UNKNOWN |
@@ -250,7 +259,7 @@ Order, consistent with the resume plan in `docs/CONTINUATION.md`:
    Terminator in parallel (independent repositories; only two agents at a time under the §12 bounds).
 3. Fix every finding at root cause in the owning repository (this constitution or the consumer), reproduce
    first, regression guard, independent review, PR, per-upstream read-back, then a new round.
-4. Naked But joins as soon as the operator supplies its path; mistborn.local run is optional and
+4. Naked But joins after its wiring item; mistborn.local run is optional and
    operator-attended.
 
 Phase 7 loop exits when, for every consumer in section 2 that has a location:
@@ -266,5 +275,36 @@ Phase 7 loop exits when, for every consumer in section 2 that has a location:
   (§11.4.302(B));
 - Naked But either completed the same round or the operator recorded a decision to exclude it. Until one
   of the two is recorded, the loop does NOT exit.
+
+## 11. Firebase release plan (after the v74 tag)
+
+Planned only; nothing is executed now and no Firebase command has been run. Scope (operator answer):
+LLM Catalog, Helix Terminator and Naked But. Each item below becomes a tracked item (§11.4.202) before it
+is started.
+
+- Variants: per app, a debug (dev) variant and a production (release) variant, each its own Firebase
+  project or app registration as the operator confirms at execution time. Every service, API and app on
+  every platform the consumer ships (platform list read from each consumer, not assumed).
+- Creation: Firebase CLI only (project, app registration, hosting or distribution targets), with a
+  read-back of each created object (`firebase projects:list`, `apps:list`) as evidence. A command that
+  fails is reported BLOCKED with its exact error; nothing is faked.
+- Config and secrets: every generated config file and every secret lives ONLY in a PRIVATE nested git
+  submodule per §11.4.303, one per consumer (own-org, name decided by the operator). Visibility of every
+  upstream of that submodule is read back from the hosting platform before every push; only `PRIVATE`
+  passes. Public repositories hold only the gitlink and the declaration. Absent submodule = every
+  dependent build and release refuses, no fallback. Keys encrypted at rest; the passphrase is the operator's.
+- Credentials: read by variable name only from the operator key file `api_keys.sh` in the home directory,
+  inside a subshell; values never printed, logged, stored or committed. The Firebase CLI login state is
+  the operator's.
+- Invites: access invitations for every project and app to the five addresses the operator listed
+  (`milos85vasic@gmail.com`, `i@mvasic.ru`, `smtnkv@gmail.com`, `milos85vasic.2nd@gmail.com`,
+  `milos85vasic.3rd@gmail.com`). They are recorded here as DATA TO BE CONFIRMED at execution time; the
+  operator re-confirms the list and the role per address before any invite is sent. They are personal
+  data: they must not be copied into any public repository, tracker or evidence file beyond this plan.
+- Gate: no release step runs before the consumer's §11.4.298 gate state is `RELEASABLE` and the v74 tag
+  exists. Release evidence: per-variant build identity read back from Firebase, install and launch
+  on a real target, machine verdict per §5.
+- Open: the Firebase project naming scheme, role per invitee, platforms per consumer, and whether the
+  Firebase leg is a release channel or a distribution channel are UNDECIDED and are operator questions.
 
 Honest boundary (§11.4.6): this plan states what to measure; it does not claim any consumer works with v74.
