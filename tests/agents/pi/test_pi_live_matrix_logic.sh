@@ -4,7 +4,10 @@
 # the suite in a private directory chosen by scripts/lib/scratch_root.sh (the operator's TMPDIR when it is fine, else the
 # sanctioned work-data location, after a free-space floor and byte budget check); removed on exit, also on a signal.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-own="$(bash "$here/../../../scripts/lib/scratch_root.sh" pi_logic_tmp. 268435456)" || exit 2
+# exit codes of the library pass through unchanged: 1 refused (floor, budget), 2 BLIND, 77 = nothing declared (reported as a SKIP with its reason; R4-5)
+own="$(bash "$here/../../../scripts/lib/scratch_root.sh" --skip-undeclared pi_logic_tmp. 268435456)"; rc=$?
+[ "$rc" = 77 ] && { echo "SKIP reason=work_dir_undeclared (declare HELIX_WORK_DIR; see docs/scripts/scratch_root.md)"; exit 77; }
+[ "$rc" = 0 ] || exit "$rc"
 cleanup() { [ -n "${own:-}" ] && [ -d "$own" ] && case "$own" in */pi_logic_tmp.*) rm -rf -- "${own:?}";; esac; }
 trap cleanup EXIT
 trap 'exit 143' INT TERM HUP

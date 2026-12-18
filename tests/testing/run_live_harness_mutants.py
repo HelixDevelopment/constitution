@@ -336,7 +336,7 @@ def main() -> int:
     sys.path.insert(0, str(REPO / "scripts" / "lib"))
     sys.dont_write_bytecode = True
     import scratch_root
-    made = scratch_root.make_or_exit("lhm_", 1 << 29)
+    made = scratch_root.make_or_exit("lhm_", 1 << 29, skip_undeclared=True)
     try:
         return mutate(a, pathlib.Path(made).resolve())
     finally:

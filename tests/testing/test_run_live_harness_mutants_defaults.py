@@ -16,6 +16,9 @@ lhm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lhm)
 
 
+UNDECLARED = []
+
+
 class Defaults(unittest.TestCase):
     def call(self, argv):
         seen = []
@@ -29,6 +32,11 @@ class Defaults(unittest.TestCase):
         sys.argv = ["run_live_harness_mutants.py"] + argv
         try:
             return lhm.main(), seen
+        except SystemExit as e:
+            if e.code == 77:  # nothing declared on this host: an honest SKIP, not a failure (R4-2)
+                UNDECLARED.append(1)
+                self.skipTest("work_dir_undeclared")
+            raise
         finally:
             lhm.baseline, lhm.run, sys.argv = saved
 
@@ -53,4 +61,8 @@ class Defaults(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    res = unittest.main(exit=False).result
+    if res.wasSuccessful() and UNDECLARED:
+        print("SKIP reason=work_dir_undeclared (declare HELIX_WORK_DIR; see docs/scripts/scratch_root.md)")
+        sys.exit(77)
+    sys.exit(0 if res.wasSuccessful() else 1)

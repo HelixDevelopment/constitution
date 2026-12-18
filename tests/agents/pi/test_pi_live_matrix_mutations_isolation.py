@@ -20,7 +20,7 @@ WAIT_S = 300
 sys.path.insert(0, str(REPO / "scripts" / "lib"))
 sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
 import scratch_root
-BASE = scratch_root.make_or_exit("pi_isobase_", 1 << 30, copy=True)  # the checkout copy lives in the work-data location, never TMPDIR (12.9 rule 3); exit 2 = BLIND
+BASE = scratch_root.make_or_exit("pi_isobase_", 1 << 30, copy=True, skip_undeclared=True)  # the checkout copy lives in the work-data location, never TMPDIR (12.9 rule 3); exit 2 = BLIND
 
 
 def git(cwd, *a):

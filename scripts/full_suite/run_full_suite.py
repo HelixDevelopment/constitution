@@ -4506,6 +4506,10 @@ def killpg_checked(pgid, sig):
 
 
 ENV_BASE = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "TZ")
+# Work-data DECLARATION names (review R4-2): where scripts/lib/scratch_root.sh may put a checkout copy. They are host configuration, not
+# secrets and not behaviour switches, and without them a unit that needs a copy cannot find the declared location. Allowlisted by
+# name; the values reach the unit unchanged (the library itself refuses a value that lies under /tmp, the passwd home or the checkout).
+ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 
 
 def unit_env_path():
@@ -4513,7 +4517,7 @@ def unit_env_path():
 
 
 def unit_env(home, token, runner, extras, gomodcache, gocache):
-    env = {k: os.environ[k] for k in ENV_BASE if k in os.environ}
+    env = {k: os.environ[k] for k in ENV_BASE + ENV_WORK if k in os.environ}
     env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
     for k in extras:
         if k in os.environ:

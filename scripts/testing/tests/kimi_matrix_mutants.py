@@ -227,7 +227,7 @@ def main(argv):
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
     sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
     import scratch_root
-    where = scratch_root.make_or_exit("kmbase_", 1 << 29)
+    where = scratch_root.make_or_exit("kmbase_", 1 << 29, skip_undeclared=True)
     with tempfile.TemporaryDirectory(prefix="kmmut_", dir=where) as base:
         cdir = pathlib.Path(base, "control")
         tree = copy_tree(cdir)

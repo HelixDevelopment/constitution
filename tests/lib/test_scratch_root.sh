@@ -119,11 +119,102 @@ rm -f "$REPO/config/scratch_work.conf"
 d="$(run TMPDIR="$OKD" HELIX_WORK_DIR="$WORK" $F -- --copy cp_ 1024)"; rc=$?
 [ $rc = 0 ] && under "$d" "$WORK/copies" && ! under "$d" "$OKD" && ok "--copy goes to <work>/copies, never TMPDIR" || ko "copy ($rc,$d)"
 d="$(run TMPDIR="$OKD" $F -- --copy cp_ 1024)"; rc=$?
-[ $rc = 2 ] && [ -z "$d" ] && ok "--copy with no declared work location: exit 2 (TMPDIR is not a fallback)" || ko "copy undeclared ($rc,$d)"
+[ $rc = 2 ] && [ -z "$d" ] && ! grep -q TMPDIR "$BOX/err" && grep -q HELIX_WORK_DIR "$BOX/err" && ok "--copy with no declared work location: exit 2, message does not blame TMPDIR (it is not a fallback)" || ko "copy undeclared ($rc,$d)"
 # 16 usage errors are exit 2
 d="$(run TMPDIR="$OKD" $F -- "" 1024)"; [ $? = 2 ] && ok "empty prefix: exit 2" || ko "prefix"
 d="$(run TMPDIR="$OKD" $F -- p/x 1024)"; [ $? = 2 ] && ok "prefix with slash: exit 2" || ko "slash"
 d="$(run TMPDIR="$OKD" $F -- tst_ 12x)"; [ $? = 2 ] && ok "non-numeric budget: exit 2" || ko "need"
+# 18 [kills RM1] the passwd home is itself a symlink: the check uses its RESOLVED form (R4-1)
+mkdir -p "$BOX/shl" "$BOX/she" "$BOX/dff"; ln -sfn "$PW" "$BOX/pwlink"
+printf '#!/bin/sh\necho "x:x:$(id -u):$(id -g)::%s:/bin/sh"\n' "$BOX/pwlink" >"$BOX/shl/getent"; chmod +x "$BOX/shl/getent"
+printf '#!/bin/sh\nexit 2\n' >"$BOX/she/getent"; chmod +x "$BOX/she/getent"
+printf '#!/bin/sh\nexit 1\n' >"$BOX/dff/df"; chmod +x "$BOX/dff/df"
+SRPATH="$BOX/shl:$PATH"; mkdir -p "$PW/t"
+d="$(run TMPDIR="$PW/t" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ -z "$(ls -A "$PW/t")" ] && ok "symlinked passwd home: TMPDIR under its target is refused (exit 2, nothing made)" || ko "RM1 ($rc,$d)"
+d="$(run TMPDIR="$BOX/pwlink/t" HELIX_WORK_DIR="$WORK" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$WORK/tmp" && ok "symlinked passwd home: TMPDIR spelled through the link is redirected" || ko "RM1b ($rc,$d)"
+# 19 [kills RM2] a symlink that leads into /tmp is judged by its target (R4-1): never a directory in /tmp
+TT="$(mktemp -d /tmp/sr_t.XXXXXX)"; ln -sfn "$TT" "$BOX/lnk_tmp"
+SRPATH=""
+d="$(run TMPDIR="$BOX/lnk_tmp" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ -z "$(ls -A "$TT")" ] && ok "symlink into /tmp: refused, nothing made in /tmp" || ko "RM2 ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/lnk_tmp" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ -z "$(ls -A "$TT")" ] && ok "declared work dir that is a symlink into /tmp: refused" || ko "RM2b ($rc,$d)"
+case "$TT" in /tmp/sr_t.*) rm -rf -- "${TT:?}";; esac
+# 20 [kills RM3] no passwd entry: conservative default, exit 2 with no directory made, even with an acceptable TMPDIR
+SRPATH="$BOX/she:$PATH"
+d="$(run TMPDIR="$OKD" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "passwd home" "$BOX/err" && ok "no passwd entry: exit 2 (fail closed), reason names the passwd home" || ko "RM3 ($rc,$d)"
+SRPATH=""
+# 21 [kills RM4] the prefix test is by path component: siblings that share a NAME prefix are accepted (no false refusal, §11.4.201(1))
+mkdir -p "${PW}2" "${REPO}x"
+d="$(run TMPDIR="${PW}2" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "${PW}2" && ok "sibling sharing the passwd-home name prefix is accepted" || ko "RM4 pw ($rc,$d)"
+d="$(run TMPDIR="${REPO}x" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "${REPO}x" && ok "sibling sharing the checkout name prefix is accepted" || ko "RM4 repo ($rc,$d)"
+# 22 the root itself is refused as well as its children (exact-match branch of under())
+d="$(run TMPDIR="$PW" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "TMPDIR == the passwd home itself is refused" || ko "pw exact ($rc,$d)"
+d="$(run TMPDIR="$REPO" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "TMPDIR == the checkout itself is refused" || ko "repo exact ($rc,$d)"
+d="$(run TMPDIR=/tmp $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "TMPDIR == /tmp itself is refused (undeclared: exit 2)" || ko "tmp exact ($rc,$d)"
+# 23 [kills RM5] a failing space measurement is BLIND (2), never "refused" (1): free-space df and floor-percentage df
+SRPATH="$BOX/dff:$SHIM:$PATH"
+d="$(run TMPDIR="$OKD" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "df fails (free space): exit 2 BLIND" || ko "RM5 ($rc,$d)"
+d="$(run TMPDIR="$OKD" STORAGE_FLOOR_PCT=50 -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "df fails (percentage floor): exit 2 BLIND" || ko "RM5b ($rc,$d)"
+SRPATH=""
+# 24 declaration order: HELIX_WORK_DIR > HELIX_WORK_DIR_FILE > HELIX_WORK_VOLUMES; a leading blank line of the file declares nothing
+mkdir -p "$BOX/wA" "$BOX/wB" "$BOX/wC"; echo "$BOX/wB" >"$BOX/wfB"; printf '\n%s\n' "$BOX/wB" >"$BOX/wfblank"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/wA" HELIX_WORK_DIR_FILE="$BOX/wfB" HELIX_WORK_VOLUMES="$BOX/wC" $F -- tst_ 1024)"
+under "$d" "$BOX/wA/tmp" && ok "order: HELIX_WORK_DIR wins" || ko "order dir ($d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/wfB" HELIX_WORK_VOLUMES="$BOX/wC" $F -- tst_ 1024)"
+under "$d" "$BOX/wB/tmp" && ok "order: HELIX_WORK_DIR_FILE before HELIX_WORK_VOLUMES" || ko "order file ($d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/wfblank" HELIX_WORK_VOLUMES="$BOX/wC" $F -- tst_ 1024)"
+under "$d" "$BOX/wC/tmp" && ok "a file whose first line is blank declares nothing (falls to VOLUMES)" || ko "blank file ($d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/does_not_exist" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "an unreadable HELIX_WORK_DIR_FILE declares nothing: exit 2" || ko "missing file ($rc,$d)"
+# 25 an empty NEED_BYTES and a zero budget
+d="$(run TMPDIR="$OKD" $F -- tst_ "")"; [ $? = 2 ] && ok "empty budget: exit 2" || ko "empty need"
+d="$(run TMPDIR="$OKD" $F -- tst_ 0)"; rc=$?; [ $rc = 0 ] && [ -d "$d" ] && ok "zero budget is accepted" || ko "zero need ($rc,$d)"
+# 26 floor exactly met: free == floor is not "below" the floor (boundary of the floor check), free == floor - 1 is
+SRPATH="$DFS:$SHIM:$PATH"
+d="$(run TMPDIR="$OKD" DF_AVAIL=400000 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=400000 -- tst_ 0)"; rc=$?
+[ $rc = 0 ] && ok "free == floor: accepted (budget 0)" || ko "floor equal ($rc,$d)"
+d="$(run TMPDIR="$OKD" DF_AVAIL=399999 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=400000 -- tst_ 0)"; rc=$?
+[ $rc = 1 ] && [ -z "$d" ] && grep -q "floor not met" "$BOX/err" && ok "free == floor - 1: refused (exit 1, floor message)" || ko "floor under ($rc,$d)"
+SRPATH=""
+# 27 a declared root that cannot be created is BLIND (2), not "refused" (1) (R4-5): /proc accepts no mkdir
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR=/proc/1/sr_x $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "unwritable declared root: exit 2 (BLIND)" || ko "unwritable ($rc,$d)"
+# 28 R4-3 a declared root inside the checkout is refused unless it is the gitignored .helix/work area
+mkdir -p "$REPO/.helix/work"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$REPO/wd" $F -- --copy cp_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ ! -e "$REPO/wd" ] && ok "declared root inside the checkout: refused, nothing made" || ko "root in checkout ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$REPO/.helix/work" $F -- --copy cp_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$REPO/.helix/work/copies" && ok "declared root .helix/work inside the checkout is accepted (gitignored)" || ko ".helix/work ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$REPO/.helix/workx" $F -- --copy cp_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok ".helix/workx (name prefix of the allowed area) is refused" || ko ".helix/workx ($rc,$d)"
+# 29 the floor library must be sourceable: a checkout copy without storage_budget.sh gives exit 2 (BLIND), never 1 or a directory
+mkdir -p "$BOX/nosb/scripts/lib"; cp "$LIBSRC/scratch_root.sh" "$BOX/nosb/scripts/lib/"
+d="$(env -i PATH="$SHIM:$PATH" HOME="$BOX/fakehome" TMPDIR="$OKD" $F bash "$BOX/nosb/scripts/lib/scratch_root.sh" tst_ 1024 2>"$BOX/err")"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "storage_budget.sh missing: exit 2" || ko "no storage_budget ($rc,$d)"
+# 30 --skip-undeclared (R4-2): nothing declared and TMPDIR unusable = exit 77 SKIP with its reason; every other refusal keeps its code
+d="$(run TMPDIR=/tmp $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 77 ] && [ -z "$d" ] && grep -q "SKIP reason=work_dir_undeclared" "$BOX/err" && ok "--skip-undeclared, nothing declared: exit 77 with the SKIP reason" || ko "skip undeclared ($rc,$d)"
+d="$(run TMPDIR=/tmp $F -- --copy --skip-undeclared cp_ 1024)"; rc=$?
+[ $rc = 77 ] && [ -z "$d" ] && ok "--copy --skip-undeclared, nothing declared: exit 77" || ko "copy skip ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR=/tmp/sr_no $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "--skip-undeclared, a declared location that is refused: still exit 2 (BLIND, not SKIP)" || ko "declared refused ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$WORK" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$WORK/tmp" && ok "--skip-undeclared with a declared location: a directory" || ko "skip declared ($rc,$d)"
+d="$(run TMPDIR="$OKD" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$OKD" && ok "--skip-undeclared with a usable TMPDIR: a directory" || ko "skip tmpdir ($rc,$d)"
+d="$(run TMPDIR=/tmp $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && ok "without the flag: exit 2, not 77" || ko "no flag ($rc,$d)"
 # 17 the real passwd home is not what is tested: the fixture passwd home is a shim, a real home path is never created here
 [ ! -e "$BOX/fakehome" ] && ok "fixture isolation: HOME dir never created" || ko "fakehome created"
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]

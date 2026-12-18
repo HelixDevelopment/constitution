@@ -106,7 +106,7 @@ MUTATIONS = [
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
 import scratch_root
-TMP = scratch_root.make_or_exit("pi_mutbase_", 1 << 29)  # exit 2 = BLIND when no acceptable location exists
+TMP = scratch_root.make_or_exit("pi_mutbase_", 1 << 29, skip_undeclared=True)  # exit 2 = BLIND when no acceptable location exists
 ROOT_PREFIX = "pi_mutrun_"
 
 
@@ -177,7 +177,7 @@ def main():
     if a.list:
         print("\n".join(n for n, _, _ in MUTATIONS)); return 0
     src = H.read_text()
-    holder = scratch_root.make_or_exit("pi_mutcopy_", 1 << 30, copy=True)  # the clone lives in the work-data location
+    holder = scratch_root.make_or_exit("pi_mutcopy_", 1 << 30, copy=True, skip_undeclared=True)  # the clone lives in the work-data location
     try:
         tree = pathlib.Path(holder) / "tree"
         make_tree(tree)

@@ -4,7 +4,7 @@ make_base(prefix, need_bytes) returns a fresh private scratch directory; make_co
 directory for an isolated checkout copy (a clone, a worktree) which never lies in TMPDIR (section 12.9 rule 3). Both are chosen
 by the shell library after the location check, the declared free-space floor and the byte budget. ScratchBlind (exit 2 of the
 library: nothing could be measured) and ScratchRefused (exit 1: floor or budget) both derive from RuntimeError;
-make_or_exit() maps them to the exit codes of the runners (2 = BLIND, 1 = refused).
+make_or_exit() maps them to the exit codes of the runners (2 = BLIND, 1 = refused, 77 = SKIP when asked and nothing is declared).
 Every directory made here is removed at normal exit and on SIGTERM/SIGINT/SIGHUP, after the process's descendants were stopped
 (a descendant in its own session would otherwise recreate files); a SIGKILL leaves it in the work-data area, never in the checkout.
 """
@@ -21,6 +21,10 @@ class ScratchBlind(RuntimeError):
 
 class ScratchRefused(RuntimeError):
     pass
+
+
+class ScratchSkip(RuntimeError):
+    """Exit 77 of the library (only with skip_undeclared): no work-data location is declared; an honest SKIP, not a failure."""
 
 
 def _rm(path):
@@ -102,7 +106,7 @@ def _make(args, prefix, need_bytes):
     global _installed
     p = subprocess.run(["bash", str(_LIB), *args, prefix, str(int(need_bytes))], capture_output=True, text=True)
     if p.returncode != 0 or not p.stdout.strip():
-        cls = ScratchRefused if p.returncode == 1 else ScratchBlind
+        cls = ScratchRefused if p.returncode == 1 else ScratchSkip if p.returncode == 77 else ScratchBlind
         raise cls("scratch_root refused (rc=%d): %s" % (p.returncode, p.stderr.strip()))
     base = os.path.realpath(p.stdout.strip())
     if not _installed:
@@ -114,18 +118,22 @@ def _make(args, prefix, need_bytes):
     return base
 
 
-def make_base(prefix, need_bytes):
-    return _make([], prefix, need_bytes)
+def make_base(prefix, need_bytes, skip_undeclared=False):
+    return _make(["--skip-undeclared"] if skip_undeclared else [], prefix, need_bytes)
 
 
-def make_copy_base(prefix, need_bytes):
-    return _make(["--copy"], prefix, need_bytes)
+def make_copy_base(prefix, need_bytes, skip_undeclared=False):
+    return _make(["--copy"] + (["--skip-undeclared"] if skip_undeclared else []), prefix, need_bytes)
 
 
-def make_or_exit(prefix, need_bytes, copy=False):
-    """make_base / make_copy_base, but a refusal prints its reason and exits 2 (BLIND) or 1 (refused) instead of raising."""
+def make_or_exit(prefix, need_bytes, copy=False, skip_undeclared=False):
+    """make_base / make_copy_base, but a refusal prints its reason and exits 2 (BLIND), 1 (refused) or, with skip_undeclared and no
+    declared work-data location, 77 (SKIP reason=work_dir_undeclared; the full-suite runner records it as SKIP) instead of raising."""
     try:
-        return (make_copy_base if copy else make_base)(prefix, need_bytes)
+        return (make_copy_base if copy else make_base)(prefix, need_bytes, skip_undeclared)
+    except ScratchSkip as e:
+        print("SKIP reason=work_dir_undeclared " + str(e), flush=True)
+        sys.exit(77)
     except ScratchBlind as e:
         print("BLIND " + str(e), file=sys.stderr)
         sys.exit(2)

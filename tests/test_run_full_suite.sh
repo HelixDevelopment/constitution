@@ -450,6 +450,11 @@ hasnt "variable values are never logged" 'nonexistent/cfg' "$T/o_env.log"
 sut "$E" tests/a/test_env2.sh '[ "${FSR_PROBE_LEAK:-}" = 1 ] || exit 1' 'echo "passed=1 failed=0"'
 gen "$E"; FSR_PROBE_LEAK=1 run "$E" "$T/o_env2" --include-heavy --timeout 20 --env-extra FSR_PROBE_LEAK
 chk "--env-extra passes a named variable" "$(verdict "$T/o_env2" tests/a/test_env2.sh | cut -d'|' -f1)" "PASS"
+# R4-2: the three work-data declaration names pass through by default (allowlisted), and nothing else with a HELIX_ prefix does
+sut "$E" tests/a/test_env3.sh '[ "${HELIX_WORK_DIR:-}" = /declared/wd ] || { echo "no work dir"; exit 1; }' '[ "${HELIX_WORK_VOLUMES:-}" = /declared/v1:/declared/v2 ] || { echo "no volumes"; exit 1; }' \
+  '[ "${HELIX_WORK_DIR_FILE:-}" = /declared/file ] || { echo "no file"; exit 1; }' '[ -z "${HELIX_OTHER_PROBE+x}" ] || { echo "leak HELIX_OTHER_PROBE"; exit 1; }' 'echo "passed=4 failed=0"'
+gen "$E"; HELIX_WORK_DIR=/declared/wd HELIX_WORK_VOLUMES=/declared/v1:/declared/v2 HELIX_WORK_DIR_FILE=/declared/file HELIX_OTHER_PROBE=1 run "$E" "$T/o_env3" --include-heavy --timeout 20
+chk "work-data declaration names reach the unit by default; other HELIX_ names do not" "$(verdict "$T/o_env3" tests/a/test_env3.sh | cut -d'|' -f1)" "PASS"
 
 # --- 8 manifest fail-closed: unlisted file, stale row, unclassifiable go, malformed, heavy rule
 M="$T/man"; mkroot "$M"; sut "$M" tests/a/test_one.sh 'echo "passed=1 failed=0"'; gen "$M"

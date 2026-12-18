@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/scratch_root.sh [--copy] PREFIX NEED_BYTES -- print a fresh private directory for a test, chosen by ONE authority.
+# scripts/lib/scratch_root.sh [--copy] [--skip-undeclared] PREFIX NEED_BYTES -- print a fresh private directory for a test, chosen by ONE authority.
 #
 # Two needs, two modes (review R3, §12.9):
 #   scratch (default)  small temp data. The operator's TMPDIR is KEPT when the location check below accepts it, else the declared
@@ -13,11 +13,19 @@
 # Nothing is created while choosing (no probing mkdir). The floor comes from DECLARED config (environment, else
 # config/scratch_work.conf), never from a literal here; a declared STORAGE_FLOOR_PCT is honoured. No host path is hard-coded.
 # Cleanup: the caller owns removal (scratch_root.py does it on exit and on TERM/INT/HUP and stops its child processes).
-# Exit: 0 printed a directory | 1 refused (floor, budget) | 2 BLIND: usage or unresolvable (nothing was measured).
+# --skip-undeclared: when NO work-data location is declared (and TMPDIR is not usable) exit 77 with `SKIP reason=work_dir_undeclared`
+# instead of 2, so a runner records a SKIP; a declared but refused location is still exit 2.
+# Exit: 0 printed a directory | 1 refused (floor, budget) | 2 BLIND: usage, unresolvable or unwritable (nothing was measured) | 77 SKIP (only with the flag).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-mode=scratch
-[ "${1:-}" = "--copy" ] && { mode=copy; shift; }
+mode=scratch; skip_undeclared=0
+while :; do
+  case "${1:-}" in
+    --copy) mode=copy; shift;;
+    --skip-undeclared) skip_undeclared=1; shift;;
+    *) break;;
+  esac
+done
 prefix="${1:-}"; need="${2:-}"
 case "$prefix" in ""|*/*) echo "scratch_root: PREFIX required, no slash" >&2; exit 2;; esac
 case "$need" in ""|*[!0-9]*) echo "scratch_root: NEED_BYTES must be an integer" >&2; exit 2;; esac
@@ -32,7 +40,12 @@ sr_validate() {
   local p r="$1" declared="${2:-0}"
   p="$(realpath -m -- "$r")" || return 1
   under "$p" /tmp && { echo "scratch_root: refused $p: under /tmp" >&2; return 1; }
-  [ "$declared" = 1 ] && return 0
+  if [ "$declared" = 1 ]; then
+    # R4-3: a declared root inside the checkout is only acceptable as the gitignored .helix/work area (a clone there would be an
+    # untracked nested repository otherwise)
+    under "$p" "$repo" && ! under "$p" "$repo/.helix/work" && { echo "scratch_root: refused $p: inside the repository checkout (only .helix/work is allowed)" >&2; return 1; }
+    return 0
+  fi
   under "$p" "$pwh" && { echo "scratch_root: refused $p: under the passwd home" >&2; return 1; }
   under "$p" "$repo" && { echo "scratch_root: refused $p: inside the repository checkout" >&2; return 1; }
   return 0
@@ -63,7 +76,20 @@ if [ -z "$base" ]; then
     sr_validate "$c" 1 && { base="$c"; break; }
   done
 fi
-[ -n "$base" ] || { echo "scratch_root: no acceptable location (mode $mode): TMPDIR is not usable and no work-data location is declared (set HELIX_WORK_DIR)" >&2; exit 2; }
+if [ -z "$base" ]; then
+  why="no work-data location is declared (set HELIX_WORK_DIR)"
+  [ "$mode" = scratch ] && why="TMPDIR is not usable and $why"
+  if [ "$skip_undeclared" = 1 ] && [ "${#roots[@]}" = 0 ]; then
+    # nothing is declared at all: the caller asked for an honest SKIP (exit 77, reason work_dir_undeclared), not a BLIND failure
+    echo "scratch_root: SKIP reason=work_dir_undeclared (mode $mode): $why" >&2; exit 77
+  fi
+  echo "scratch_root: no acceptable location (mode $mode): $why" >&2; exit 2
+fi
+# R4-5: the nearest existing ancestor must be a writable directory, else nothing could be made there: BLIND (2), not "floor not met"
+a="$base"; while [ ! -e "$a" ] && [ "$a" != / ]; do a="$(dirname -- "$a")"; done
+if ! { [ -d "$a" ] && [ -w "$a" ] && [ -x "$a" ]; }; then
+  echo "scratch_root: $base cannot be created (nearest existing $a is not a writable directory)" >&2; exit 2
+fi
 
 # floor: declared data only. An exported variable wins; else config/scratch_work.conf; else refuse (no invented default).
 if [ -z "${STORAGE_FLOOR_MIN_BYTES:-}" ] && [ -z "${STORAGE_FLOOR_PCT:-}" ]; then

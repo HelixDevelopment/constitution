@@ -48,6 +48,10 @@ import scratch_root
 mode = sys.argv[2]
 if mode == "blind":
     scratch_root.make_or_exit("p_", 1024)
+elif mode == "skip":
+    scratch_root.make_or_exit("p_", 1024, skip_undeclared=True)
+elif mode == "skipcopy":
+    scratch_root.make_or_exit("p_", 1024, copy=True, skip_undeclared=True)
 elif mode == "copy":
     print(scratch_root.make_or_exit("p_", 1024, copy=True), flush=True)
 else:
@@ -59,6 +63,23 @@ else:
         print(c.pid, flush=True)
     if mode in ("sleep", "child"):
         time.sleep(60)
+    if mode in ("tree", "grace", "stubborn"):
+        out = os.environ["PROBE_OUT"]
+        script = {
+            # child bash + grandchild sleep: the walk must be recursive (R4-1 RP1)
+            "tree": 'sleep 300 & echo $! > "$1/gpid"; wait',
+            # a child whose TERM handler needs 1 s to finish its own cleanup: a grace window must exist (RP3)
+            "grace": 'trap \'sleep 1; echo cleaned > "$1/marker"; exit 0\' TERM; sleep 300 & echo $! > "$1/gpid"; wait',
+            # a child that ignores TERM: only SIGKILL stops it (second pass)
+            "stubborn": 'trap "" TERM; echo $$ > "$1/gpid"; while :; do sleep 0.2; done',
+        }[mode]
+        c = subprocess.Popen(["bash", "-c", script, "x", out])
+        open(os.path.join(out, "cpid"), "w").write(str(c.pid))
+        t = time.monotonic() + 10
+        while not os.path.exists(os.path.join(out, "gpid")) and time.monotonic() < t:
+            time.sleep(0.02)
+        time.sleep(0.2)
+        sys.exit(0)  # atexit: stop descendants, then remove the base
 '''
 
 
@@ -107,6 +128,42 @@ def main():
         ok(not os.path.exists(b), "base removed and not recreated by the child")
         ok(alive(stranger.pid), "an unrelated process is left alone")
         stranger.terminate(); stranger.wait(5)
+        # R4-1 descendant-stop properties, each killing one mutant class: recursion (RP1), single pids not groups (RP2),
+        # grace before SIGKILL (RP3), SIGKILL second pass. Each runs in its own session so a process-group signal cannot reach us.
+        def rd(f):
+            try:
+                return int(pathlib.Path(f).read_text().strip())
+            except (OSError, ValueError):
+                return None
+
+        def tree_case(mode):
+            out = box / ("o_" + mode); out.mkdir()
+            e = dict(env, PROBE_OUT=str(out))
+            # B = a bash in its OWN session/group; it starts an unrelated sibling, then the probe (same group), then records the
+            # probe's exit code: a process-group kill by the probe would take the sibling and B (so prc would be missing)
+            b = subprocess.Popen(["bash", "-c", 'sleep 300 & echo $! > "$1/sib"; "$2" -I "$3" "$4" "$5"; echo $? > "$1/prc"', "x",
+                                  str(out), sys.executable, str(box / "probe.py"), str(lib), mode], env=e,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            try:
+                b.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                pass
+            time.sleep(0.5)
+            sib, gp = rd(out / "sib"), rd(out / "gpid")
+            res = {"sib": bool(sib and alive(sib)), "gp": bool(gp and alive(gp)), "prc": (out / "prc").read_text().strip() if (out / "prc").exists() else None,
+                   "marker": (out / "marker").exists()}
+            for pid in (sib, gp):  # single pids, own uid, > 1 only
+                if pid and pid > 1 and alive(pid):
+                    os.kill(pid, signal.SIGKILL)
+            return res
+
+        r = tree_case("tree")
+        ok(not r["gp"], "descendant walk is recursive: the grandchild (bash -> sleep) is stopped (RP1) %s" % r)
+        ok(r["sib"] and r["prc"] == "0", "single pids, not process groups: the unrelated sibling in the caller's group lives and the caller finishes with 0 (RP2) %s" % r)
+        r = tree_case("grace")
+        ok(r["marker"], "grace before SIGKILL: a child whose TERM handler takes 1 s finishes its cleanup (RP3) %s" % r)
+        t0 = time.monotonic(); r = tree_case("stubborn")
+        ok(not r["gp"], "a child that ignores SIGTERM is stopped by the SIGKILL pass (took %.0fs) %s" % (time.monotonic() - t0, r))
         # P3 ownership guard of the removal, in-process on the library copy
         sys.path.insert(0, str(lib))
         import scratch_root as sr
@@ -128,6 +185,12 @@ def main():
         # exit-code mapping: nothing acceptable declared = BLIND 2; floor not met = refused 1
         p = start("blind", HELIX_WORK_DIR=None, TMPDIR="/tmp"); p.communicate(timeout=20)
         ok(p.returncode == 2, "no acceptable location: exit 2 (BLIND), got %s" % p.returncode)
+        p = start("skip", HELIX_WORK_DIR=None, TMPDIR="/tmp"); out, err = p.communicate(timeout=20)
+        ok(p.returncode == 77 and "SKIP reason=work_dir_undeclared" in out, "skip_undeclared and nothing declared: exit 77 with the SKIP line on stdout, got %s" % p.returncode)
+        p = start("skipcopy", HELIX_WORK_DIR=None, TMPDIR="/tmp"); out, err = p.communicate(timeout=20)
+        ok(p.returncode == 77, "skip_undeclared (copy) and nothing declared: exit 77, got %s" % p.returncode)
+        p = start("skip", HELIX_WORK_DIR="/tmp/sr_no", TMPDIR="/tmp"); out, err = p.communicate(timeout=20)
+        ok(p.returncode == 2, "skip_undeclared but a declared location is refused: exit 2 (BLIND), got %s" % p.returncode)
         p = start("blind", STORAGE_FLOOR_MIN_BYTES="999999999999999"); out, err = p.communicate(timeout=20)
         ok(p.returncode == 1 and "REFUSED" in err, "floor not met: exit 1 with REFUSED, got %s" % p.returncode)
         # copy base lies in <work>/copies, never in TMPDIR

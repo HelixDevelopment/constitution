@@ -1,7 +1,7 @@
 # Header and manifest gates: follow-ups and open items (2026-12-18)
 
-**Revision:** 3
-**Last modified:** 2026-12-18T10:00:00Z
+**Revision:** 4
+**Last modified:** 2026-12-18T12:00:00Z
 
 Open items found while making `scripts/gates/cm_doc_revision_header_present.sh` and `scripts/gates/cm_full_suite_manifest_complete.sh`
 honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed fixed; each entry says what is known and what is not.
@@ -28,14 +28,27 @@ honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed f
   under the passwd home, under `/tmp` or inside the checkout unless the work-data location was declared (`HELIX_WORK_DIR`,
   `HELIX_WORK_DIR_FILE`, `HELIX_WORK_VOLUMES`); the floor comes from the environment or `config/scratch_work.conf`; no host path is
   recorded. A whole-checkout copy (the pi mutation and isolation suites) goes only to `<work>/copies`, never to TMPDIR. Consequence: on a
-  host where TMPDIR is under the home and nothing is declared, those suites report BLIND (exit 2) and say what to declare. Other suites
-  that create their own scratch were not audited.
+  host where TMPDIR is under the home and nothing is declared, those suites cannot run. Round 5 (R4-2): the full-suite runner now passes
+  `HELIX_WORK_DIR`, `HELIX_WORK_DIR_FILE` and `HELIX_WORK_VOLUMES` to every unit (allowlisted names, documented in the runner guide), and
+  the callers ask the library with `--skip-undeclared`, so an undeclared host gives exit 77 `SKIP reason=work_dir_undeclared`, which the
+  runner records as SKIP. Earlier text of this note said these suites "report BLIND"; the runner did not: it recorded FAIL `rc_2`
+  (round 4, R4-2). Other suites that create their own scratch were not audited.
 - **R2-6 (a nit of round 2, recorded here for the first time)**: the shell model of `run_full_suite.py` records
   `python3 -I -m unittest tests.x` as invoking `tests/x.py` (the `if py and o == "-m"` branch). Not fixed. An earlier commit message
   said this was handled in this note; it was not.
 - **Round-3 follow-ups left open**: `tests/test_run_full_suite_mutations.sh` cannot conclude while the CON-678 snapshot failures stay
   (the reviewer's targeted driver killed UT1 to UT3; this author did not re-run them); trailers use `Roadmap-Item: UNFILED - owed (header
   manifest gates)` because no item ids were issued for the entries of this note.
+
+- **Round-5 follow-ups and what is still open**: R4-4 (`/dev/shm` and `/var/tmp` are accepted for scratch mode, a memory consideration under
+  section 12.6 only), R4-7 (`test_pi_live_matrix_mutations.py --only R1` matches no name and exits 0 with `mutations=0`, a vacuous pass that
+  is also on `main`) and R4-8 (the descendant stop cannot reach a process that was reparented earlier, and has a small pid-reuse window
+  between listing and kill) are recorded here and NOT fixed. UNFILED - owed. R3-11 (`tests/test_run_full_suite_mutations.sh` UT1 to UT3) and
+  R3-13 (no item id on the trailers) stay open: the trailer of the round-5 commits is `Roadmap-Item: CON-PENDING-HDR-MANIFEST`, a pending
+  placeholder, not an issued id. UNFILED - owed.
+- **R4-3, R4-5, R4-6 fixed in round 5**: a declared root inside the checkout is refused unless it is `.helix/work`; an unwritable declared
+  root gives exit 2 (BLIND) not 1; the pi logic wrapper and the live-harness defaults test no longer remap exit codes; the library has a
+  companion guide `docs/scripts/scratch_root.md` and the work-data guide and FAQ state the declare-or-BLIND rule.
 
 ## Observations from the round-2 review (O1 to O5)
 
