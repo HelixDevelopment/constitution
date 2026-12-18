@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/tmp_root_for_tests.sh PREFIX NEED_BYTES — print a fresh private temp directory for a test that must not run under
+# scripts/lib/scratch_root.sh PREFIX NEED_BYTES — print a fresh private temp directory for a test that must not run under
 # the account's PASSWD home directory (the pi harness refuses such a temp root, and bubblewrap sandboxes mask home and
 # put a tmpfs over /tmp).
 #
@@ -16,10 +16,10 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 prefix="${1:-}"; need="${2:-}"
-case "$prefix" in ""|*/*) echo "tmp_root_for_tests: PREFIX required, no slash" >&2; exit 2;; esac
-case "$need" in ""|*[!0-9]*) echo "tmp_root_for_tests: NEED_BYTES must be an integer" >&2; exit 2;; esac
+case "$prefix" in ""|*/*) echo "scratch_root: PREFIX required, no slash" >&2; exit 2;; esac
+case "$need" in ""|*[!0-9]*) echo "scratch_root: NEED_BYTES must be an integer" >&2; exit 2;; esac
 pwh="$(getent passwd "$(id -u)" | cut -d: -f6)"
-[ -n "$pwh" ] || { echo "tmp_root_for_tests: cannot resolve the passwd home (refusing, conservative default)" >&2; exit 2; }
+[ -n "$pwh" ] || { echo "scratch_root: cannot resolve the passwd home (refusing, conservative default)" >&2; exit 2; }
 pwh="$(realpath -m -- "$pwh")"
 t="$(realpath -m -- "${TMPDIR:-/tmp}")"
 bad() { case "$1/" in "$pwh"/*|/tmp/*) return 0;; esac; return 1; }
@@ -37,15 +37,15 @@ else
       cand="$(HELIX_WORK_DIR="$v" helix_work_subdir tmp 2>/dev/null)" && cand="$(realpath -m -- "$cand")" && ! unusable "$cand" && { base="$cand"; break; }
     done
   fi
-  [ -n "$base" ] || { echo "tmp_root_for_tests: no work-data directory outside the passwd home, /tmp and the repository (set HELIX_WORK_DIR)" >&2; exit 2; }
+  [ -n "$base" ] || { echo "scratch_root: no work-data directory outside the passwd home, /tmp and the repository (set HELIX_WORK_DIR)" >&2; exit 2; }
 fi
 . "$HERE/storage_budget.sh" || exit 2
 : "${STORAGE_FLOOR_MIN_BYTES:=${TTR_DEFAULT_FLOOR_BYTES:-21474836480}}"
 export STORAGE_FLOOR_MIN_BYTES
 mkdir -p -- "$base" 2>/dev/null
-storage_check_floor "$base" || { echo "tmp_root_for_tests: free-space floor not met on $base" >&2; exit 1; }
+storage_check_floor "$base" || { echo "scratch_root: free-space floor not met on $base" >&2; exit 1; }
 free="$(storage_free_bytes "$base")" || exit 2
 if [ "$need" -gt $(( free - STORAGE_FLOOR_MIN_BYTES )) ]; then
-  echo "tmp_root_for_tests: budget $need bytes does not fit above the floor on $base (free $free, floor $STORAGE_FLOOR_MIN_BYTES)" >&2; exit 1
+  echo "scratch_root: budget $need bytes does not fit above the floor on $base (free $free, floor $STORAGE_FLOOR_MIN_BYTES)" >&2; exit 1
 fi
 mktemp -d -- "$base/${prefix}XXXXXXXX"

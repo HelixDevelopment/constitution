@@ -23,7 +23,7 @@ honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed f
 - **lumen `writer_wait` failures under load**: 15 of 40 failed under load, 40 of 40 pass when run alone. The test's timing assumption
   is load-sensitive; root cause of the load sensitivity not established.
 - **`tests/test_run_full_suite_mutations.sh` mutants UT1 to UT3** were added but never run (host load).
-- **Space check for runner-created scratch**: `scripts/lib/tmp_root_for_tests.sh` now gives the pi mutation, pi isolation, pi logic,
+- **Space check for runner-created scratch**: `scripts/lib/scratch_root.sh` now gives the pi mutation, pi isolation, pi logic,
   kimi mutants and live-harness mutants suites a floor and byte budget (section 12.9). Other suites that create their own scratch
   were not audited.
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Behavioural test of scripts/lib/tmp_root_for_tests.sh (review R2-1): the "temp root under home" predicate is the PASSWD
+# Behavioural test of scripts/lib/scratch_root.sh (review R2-1): the "temp root under home" predicate is the PASSWD
 # home (what the pi harness uses), not $HOME; a TMPDIR outside it is kept; otherwise the sanctioned work-data location
 # is used, after a free-space floor and byte-budget check. UNIT-CLASS; creates only small directories and removes them.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LIB="$HERE/../../scripts/lib/tmp_root_for_tests.sh"
+LIB="$HERE/../../scripts/lib/scratch_root.sh"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok   $1"; }
 ko()  { fail=$((fail+1)); echo "FAIL $1"; }

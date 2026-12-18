@@ -1,4 +1,4 @@
-"""tmp_root_for_tests.py -- Python front end of scripts/lib/tmp_root_for_tests.sh (the one implementation of the rule).
+"""scratch_root.py -- Python front end of scripts/lib/scratch_root.sh (the one implementation of the rule).
 
 make_base(prefix, need_bytes) returns a fresh private directory chosen by the shell library: the operator's TMPDIR when it is
 outside the PASSWD home and not /tmp, else the sanctioned work-data location, after the free-space floor and the byte budget
@@ -7,7 +7,7 @@ SIGTERM/SIGINT/SIGHUP; a SIGKILL leaves it in the work-data area, never in the c
 """
 import atexit, os, pathlib, shutil, signal, subprocess
 
-_LIB = pathlib.Path(__file__).resolve().with_name("tmp_root_for_tests.sh")
+_LIB = pathlib.Path(__file__).resolve().with_name("scratch_root.sh")
 _made = []
 
 
@@ -39,7 +39,7 @@ def _cleanup_all():
 def make_base(prefix, need_bytes):
     p = subprocess.run(["bash", str(_LIB), prefix, str(int(need_bytes))], capture_output=True, text=True)
     if p.returncode != 0 or not p.stdout.strip():
-        raise RuntimeError("tmp_root_for_tests refused (rc=%d): %s" % (p.returncode, p.stderr.strip()))
+        raise RuntimeError("scratch_root refused (rc=%d): %s" % (p.returncode, p.stderr.strip()))
     base = os.path.realpath(p.stdout.strip())
     if not _made:
         atexit.register(_cleanup_all)

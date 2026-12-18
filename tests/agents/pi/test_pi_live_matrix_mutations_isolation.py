@@ -19,8 +19,8 @@ ROOT_PREFIX = "pi_mutiso_"
 WAIT_S = 300
 sys.path.insert(0, str(REPO / "scripts" / "lib"))
 sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
-import tmp_root_for_tests
-BASE = tmp_root_for_tests.make_base("pi_isobase_", 1 << 30)  # floor + byte budget, outside the passwd home and /tmp (section 12.9)
+import scratch_root
+BASE = scratch_root.make_base("pi_isobase_", 1 << 30)  # floor + byte budget, outside the passwd home and /tmp (section 12.9)
 
 
 def git(cwd, *a):
