@@ -84,7 +84,7 @@ guard_repo_root() {
     # 2. the innermost enclosing git repository of the guard itself.
     if [ -n "$start" ] && [ -d "$start" ] && command -v git >/dev/null 2>&1; then
         local top
-        top="$(git --no-optional-locks -C "$start" rev-parse --show-toplevel 2>/dev/null)" || top=""
+        top="$(gp__git --no-optional-locks -C "$start" rev-parse --show-toplevel 2>/dev/null)" || top=""
         if [ -n "$top" ] && [ -d "$top" ]; then
             printf '%s\n' "$top"
             return 0
@@ -105,6 +105,15 @@ guard_repo_root() {
     return 2
 }
 
+# gp__git: git with the caller's repository-locating variables cleared in a subshell (CON-653), so a sourcing
+# caller's ambient GIT_DIR cannot change which repository the guard resolves; the caller's shell is untouched.
+gp__git() {
+  (
+    for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: subshell-scoped (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+    exec git "$@"
+  )
+}
+
 # guard_git_tag <repo-dir>
 guard_git_tag() {
     local repo="${1:-}"
@@ -115,7 +124,7 @@ guard_git_tag() {
     [ -n "$repo" ] && [ -d "$repo" ] || return 1
     command -v git >/dev/null 2>&1 || return 1
     local tag
-    tag="$(git --no-optional-locks -C "$repo" describe --tags --always 2>/dev/null)" || tag=""
+    tag="$(gp__git --no-optional-locks -C "$repo" describe --tags --always 2>/dev/null)" || tag=""
     [ -n "$tag" ] || return 1
     printf '%s\n' "$tag"
     return 0

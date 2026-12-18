@@ -1,0 +1,5 @@
+FAIL hook did not run its check under --git-dir/--work-tree (stderr: )
+FAIL hook ignored exported GIT_DIR/GIT_WORK_TREE (stderr: )
+PASS control: no repository -> silent exit 0
+FAIL post-merge hook did not follow GIT_DIR (no matching log line under <SANDBOX>/gitdir)
+pass=1 fail=3

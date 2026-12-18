@@ -1,0 +1,5 @@
+PASS hook resolves the caller's repository through GIT_DIR/GIT_WORK_TREE (its own check ran)
+FAIL hook ignored exported GIT_DIR/GIT_WORK_TREE (stderr: )
+PASS control: no repository -> silent exit 0
+FAIL post-merge hook did not follow GIT_DIR (no log under /mnt/DATA7TB/claude-tmp/isgh.BY4C5F/gitdir/r)
+pass=2 fail=2

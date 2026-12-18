@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 28
-**Last modified:** 2026-12-17T01:07:08Z
+**Revision:** 29
+**Last modified:** 2026-12-18T12:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**380 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 128 are such README.md
-files, leaving 252 content documents. 2026-12-17 (merge of `main` `403ec24d` into `vehicle/gates-main-structural`): re-measured with the rule
+**381 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 129 are such README.md
+files, leaving 252 content documents. 2026-12-18 (merge of `main` `289c137b` into `vehicle/gates-main-structural`): +1 for `con653_round3/README.md` (main side), 381 / 129. 2026-12-17 (merge of `main` `403ec24d` into `vehicle/gates-main-structural`): re-measured with the rule
 above on the merged index (380 `.md` / 128 README.md); the records of both branches follow. Vehicle records:
 2026-12-15 (review r2 of `vehicle/gates-main`, F8): re-measured with the rule above on the vehicle merge commit `6f216480`: 379 `.md` files, 128 of them paths ending `/README.md`; the +2 are `gates_main_7d2677ed_2026-12-09/README.md` and its `sweep/CLASSIFICATION.md`, both orphans until this entry; control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. 2026-12-15 (review r3 of `vehicle/gates-main`): re-measured with the rule above on vehicle commit `31035b53`: 379 `.md` files, 128 of them paths ending `/README.md`. Round 3 adds no `.md` file: its evidence is `.txt` logs under `gates_main_7d2677ed_2026-12-09/red/r3/` and `green/r3/`, linked from that directory's README (revision 5). Control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. 2026-12-16 (review r4 of `vehicle/gates-main`): re-measured with the rule above on the staged evidence commit (the index, `git ls-files`): 379 `.md` files, 128 of them paths ending `/README.md`. Round 4 adds no `.md` file: its evidence is `.txt` logs under `gates_main_7d2677ed_2026-12-09/red/r4/` and `green/r4/`, linked from that directory's README (revision 6). Control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. The `Last modified` value of revision 26 (`2026-12-15T23:59:00Z`) was later than its commit and is replaced.
 Main records:
@@ -967,3 +967,4 @@ Each of these was unreachable from this index (no link path from it). The link t
 - [custody/CUSTODY_4ITEM_HANDOFF.md](custody/CUSTODY_4ITEM_HANDOFF.md) — custody runtime-class closure: 4-item handoff (measured, not closed)
 - [custody/CUSTODY_runtime_batch_CON436.md](custody/CUSTODY_runtime_batch_CON436.md) — custody runtime batch: CON-436 (measured, NOT closed)
 - [custody/CON-env-reads-blind-backlog/root_cause.md](custody/CON-env-reads-blind-backlog/root_cause.md) — root cause: `cm_gate_env_reads_allowlisted.sh` was BLIND 2026-12-05 .. 2026-12-07
+- [con653_round3/README.md](con653_round3/README.md) — CON-653 round 3 evidence: wrapper, hook, migrator and class-suite runs (hermetic)
