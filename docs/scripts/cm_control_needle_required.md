@@ -31,7 +31,7 @@ known-present value of the same class. An uncertified zero is reported `BLIND`, 
 | `CNR-A2` | RUNTIME | GOLDEN-BAD: an **unneedled** zero is REFUSED |
 | `CNR-A3` | RUNTIME | GOLDEN-BAD: a **blind** needle is REFUSED with a reason **distinct** from the absent-needle one |
 | `CNR-A4` | RUNTIME | NEGATIVE CONTROL: a same-path needle certifies; a different-path needle does not |
-| `CNR-A5` | structural | the rule is WIRED at the acceptance seam |
+| `CNR-A5` | run-time oracle | the acceptance seam is OBSERVED printing the refusal reason when a sandboxed bash calls `cbg_validate_waiver` under seven probe drives (`lib/cbg_seam_drives.sh`); PASS means printed under those drives, FAIL means not observed printing under them, BLIND means undecided; a lexical scan is only a pre-filter and never decides PASS |
 
 `A1` and `A4`'s positive leg exist because a gate that refused every zero would satisfy `A2`/`A3` while being a
 false-refusal engine — §11.4.201(1) rates that exactly as seriously as a false pass.
@@ -43,7 +43,7 @@ what.
 ## Prerequisites
 - `bash` (see the shebang caveat under Edge cases — the file declares `#!/bin/sh` but needs bash).
 - `grep`, `mktemp`.
-- The E4 evaluator library and, for `A5`, the acceptance seam `scripts/lib/critical_blocker_gate.sh`.
+- The E4 evaluator library and, for `A5`, the acceptance seam `scripts/lib/critical_blocker_gate.sh`, run through `cn_certified_emission` (`scripts/gates/lib/chain_control_needle.sh`) with the drives of `scripts/gates/lib/cbg_seam_drives.sh`.
 - Read-only w.r.t. the repository; fixtures live in a `mktemp -d`.
 
 ## Usage examples

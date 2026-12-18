@@ -18,7 +18,7 @@
 
 ## Overview
 
-Drives `scripts/gates/lib/chain_control_needle.sh` over every fixture in `scripts/gates/fixtures/needle_a5/` (47 shell and 13 Go, extension `.fx` so repository gates do not treat them as scripts) and over the API contracts the review of round 3 found broken: invalid-regex BLIND, a partially unreadable target set is BLIND, selection flags never reach the count pass, `CN_LANG` and `CN_SCOPE_FUNC` are not read from the environment, scope guards, and the stripper's BLIND marker for every unmodelled construct. Each row prints `ok <name>` or `BAD <name>` and the run ends with `FIXTURES-SUMMARY ok=N bad=M`. The shell manifest carries the oracle verdict per fixture; `s07` and `s16` are marked `DOCUMENTED-BOUNDARY` (the oracle says FAIL, the lexer says PASS; recorded, not hidden).
+Drives `scripts/gates/lib/chain_control_needle.sh` over every fixture in `scripts/gates/fixtures/needle_a5/` (shell and Go, now 50 shell and 16 Go fixtures plus the oracle LEX/GLOB/AWK/NEEDLE rows, extension `.fx` so repository gates do not treat them as scripts) and over the API contracts the review of round 3 found broken: invalid-regex BLIND, a partially unreadable target set is BLIND, selection flags never reach the count pass, `CN_LANG` and `CN_SCOPE_FUNC` are not read from the environment, scope guards, and the stripper's BLIND marker for every unmodelled construct. Each row prints `ok <name>` or `BAD <name>` and the run ends with `FIXTURES-SUMMARY ok=N bad=M`. The shell manifest carries the oracle verdict per fixture; `s07` and `s16` are marked `DOCUMENTED-BOUNDARY` (the oracle says FAIL, the lexer says PASS; recorded, not hidden).
 
 ## Usage examples
 
@@ -42,4 +42,4 @@ A `BAD` row is a lexer or API regression against a reviewer-found fixture. Read 
 
 ## Last verified
 
-2026-12-18 — executed: `FIXTURES-SUMMARY ok=140 bad=0`.
+2026-12-18 — executed: `FIXTURES-SUMMARY ok=360 bad=0 (round 5, SIGTERM leaves no cn_fx.* directory)`.

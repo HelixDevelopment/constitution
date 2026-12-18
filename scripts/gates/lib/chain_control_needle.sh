@@ -56,6 +56,10 @@
 #   cn_certified_absence <flags> <needle> <pattern> <target...>
 #   cn_certified_absence_noncarrier <flags> <needle> <pattern> <target...>
 #   cn_certified_absence_noncarrier_scoped <scope> <flags> <needle> <pattern> <file>
+#   cn_certified_emission <seam> <flags> <needle> <query> <pos-token> <reader> [<drive>...]
+#        the RUNTIME ORACLE (round 5): sources the reader in a sandboxed bash, calls the seam under the drives
+#        and judges what it PRINTED; the lexical result is a pre-filter that never decides PASS (see the block
+#        'The RUNTIME ORACLE' below). Sets CN_RESULT, CN_DETAIL, CN_ORACLE_RESULT, CN_LEXICAL_RESULT.
 #        all three set CN_RESULT to one of
 #            PRESENT | ABSENT | INSTRUMENT_BLIND | NEEDLE_CLASS_MISMATCH
 #        and return  0 (PRESENT/ABSENT) | 3 (blind) | 4 (class mismatch)
@@ -301,6 +305,7 @@ function heredoc_bodies(   k, line, t, found) {
             if (HDs[k]) sub(/^\t+/, "", t)
             if (t == HD[k]) { O[ln] = ""; found = 1; break }
             O[ln] = HDc[k] ? "" : line
+            if (HDc[k] && !HDq[k] && (index(line, "$(") > 0 || index(line, "`") > 0 || index(line, "${") > 0)) { um("expansion inside an unquoted no-op here-document body (bash runs it)", ln); return }
         }
         if (!found) { um("unterminated here-document", HDl[k]); return }
     }
@@ -371,8 +376,9 @@ function word_event(w, wc, wp,   ncp, rest, asg) {
     }
     if (fnpend && !wc) {
         fnpend = 0
-        if (scope != "" && wp && w == scope) begin_candidate(FNSC, FNSL)
-        cmdpos = 0; return
+        if (scope != "" && wp && w == scope) { begin_candidate(FNSC, FNSL); cmdpos = 0 }
+        else cmdpos = 1
+        return
     }
     fnpend = 0
     if (wc) {
@@ -408,13 +414,14 @@ function wend(   w, wc, wp) {
     if (redirpend) { redirpend = 0; cmdpos = redirsave; return }
     word_event(w, wc, wp)
 }
-function heredoc_op(   j, strip, d, c, q, k, car) {
+function heredoc_op(   j, strip, d, c, q, k, car, hq) {
     j = col + 2; strip = 0
     if (substr(cur, j, 1) == "-") { strip = 1; j++ }
     while (substr(cur, j, 1) ~ /^[ \t]$/) j++
-    d = ""
+    d = ""; hq = 0
     while (j <= len) {
         c = substr(cur, j, 1)
+        if (c == Q || c == "\"" || c == "\\") hq = 1
         if (c == Q) { k = index(substr(cur, j + 1), Q); if (k == 0) { um("heredoc delimiter quote not closed"); return } d = d substr(cur, j + 1, k - 1); j += k + 1; continue }
         if (c == "\"") { k = index(substr(cur, j + 1), "\""); if (k == 0) { um("heredoc delimiter quote not closed"); return } d = d substr(cur, j + 1, k - 1); j += k + 1; continue }
         if (c == "\\") { d = d substr(cur, j + 1, 1); j += 2; continue }
@@ -422,7 +429,7 @@ function heredoc_op(   j, strip, d, c, q, k, car) {
         d = d c; j++
     }
     if (d == "") { um("here-document delimiter not understood"); return }
-    hdn++; HD[hdn] = d; HDs[hdn] = strip; HDc[hdn] = noarg ? 1 : 0; HDl[hdn] = ln
+    hdn++; HD[hdn] = d; HDs[hdn] = strip; HDq[hdn] = hq; HDc[hdn] = noarg ? 1 : 0; HDl[hdn] = ln
     emitS(substr(cur, col, j - col)); col = j
 }
 function step_normal(   c, c2, c3, t) {
@@ -435,7 +442,7 @@ function step_normal(   c, c2, c3, t) {
     }
     c = substr(cur, col, 1)
     if (c == "\\") {
-        if (col == len) { emitS(c); col++; nl(); return }
+        if (col == len) { emitS(c); col++; CONT[ln] = 1; nl(); return }
         wmark(); emit(substr(cur, col, 2)); col += 2; return
     }
     if (c == Q) { wmark(); sqspan(); return }
@@ -447,6 +454,7 @@ function step_normal(   c, c2, c3, t) {
         wadd(c, 1); col++; return
     }
     if (c == " " || c == "\t") { wend(); emitS(c); col++; return }
+    if ((c == ";" || c == "&" || c == "|" || c == "<" || c == ">" || c == "(") && col + 1 == len && substr(cur, len, 1) == "\\") { um("operator split by a line continuation"); return }
     if (c == ";") {
         wend()
         if (scst == 1 || scst == 2) { um("seam header interrupted"); return }
@@ -467,7 +475,7 @@ function step_normal(   c, c2, c3, t) {
     if (c == "(") {
         wend()
         if (cs > 0 && CSd[cs] == fd && CSs[cs] == 2 && patfirst) { emitS(c); col++; return }
-        if (substr(cur, col + 1, 1) == "(" && cmdpos && scst == 0) { emitS("(("); col += 2; push("A", 2, "c"); return }
+        if (substr(cur, col + 1, 1) == "(" && (cmdpos || cmdw == "for" || cmdw == "select") && scst == 0) { emitS("(("); col += 2; push("A", 2, "c"); return }
         if (scst == 2) { scst = 5; sfd = fd; open_region() }
         emitS(c); col++; push("P", 0, ""); cmdpos = 1; return
     }
@@ -497,7 +505,7 @@ function step_normal(   c, c2, c3, t) {
 function step_dq(   c) {
     if (col > len) { if (hdn > 0) { um("here-document pending inside a string"); return } nl(); return }
     c = substr(cur, col, 1)
-    if (c == "\\") { emit(substr(cur, col, 2)); col += 2; return }
+    if (c == "\\") { if (col == len) CONT[ln] = 1; emit(substr(cur, col, 2)); col += 2; return }
     if (c == "\"") { emit(c); col++; pop(); return }
     if (c == "$") { dollar(0); return }
     if (c == "`") { bq(); return }
@@ -507,7 +515,7 @@ function step_param(   c) {
     if (col > len) { if (hdn > 0) { um("here-document pending inside a parameter expansion"); return } nl(); return }
     c = substr(cur, col, 1)
     if (c == "}") { emit(c); col++; pop(); return }
-    if (c == "\\") { emit(substr(cur, col, 2)); col += 2; return }
+    if (c == "\\") { if (col == len) CONT[ln] = 1; emit(substr(cur, col, 2)); col += 2; return }
     if (c == Q) {
         if (FX[fd]) { emit(c); col++; return }
         sqspan(); return
@@ -521,7 +529,7 @@ function step_param(   c) {
 function step_arith(   c) {
     if (col > len) { if (hdn > 0) { um("here-document pending inside arithmetic"); return } nl(); return }
     c = substr(cur, col, 1)
-    if (c == "\\") { emit(substr(cur, col, 2)); col += 2; return }
+    if (c == "\\") { if (col == len) CONT[ln] = 1; emit(substr(cur, col, 2)); col += 2; return }
     if (c == Q) { sqspan(); return }
     if (c == "\"") { emit(c); col++; push("D", 0, ""); return }
     if (c == "$") { dollar(0); return }
@@ -542,7 +550,7 @@ function step_arith(   c) {
 function step_cond(   c) {
     if (col > len) { wend(); if (hdn > 0) { um("here-document pending inside [[ ]]"); return } nl(); return }
     c = substr(cur, col, 1)
-    if (c == "\\") { wmark(); emit(substr(cur, col, 2)); col += 2; return }
+    if (c == "\\") { if (col == len) CONT[ln] = 1; wmark(); emit(substr(cur, col, 2)); col += 2; return }
     if (c == Q) { wmark(); sqspan(); return }
     if (c == "\"") { wmark(); emit(c); col++; push("D", 0, ""); return }
     if (c == "`") { wmark(); bq(); return }
@@ -576,21 +584,34 @@ function run_sh(   i, t, r, f, line, ok) {
         ok = 1
         for (i = UML; i <= N; i++) {
             line = L[i]
-            if (line ~ ("(^|[^A-Za-z0-9_])" scope "[ \t]*\\(") || line ~ ("function[ \t]+" scope "([^A-Za-z0-9_]|$)")) { ok = 0; break }
+            if (index(line, scope) > 0) { ok = 0; break }
         }
         if (ok) UM = ""
     }
     if (UM != "") { mark(UM " (line " UML ")"); return }
     if (scope != "" && Rn < 1) { mark("seam function " scope " not defined in the reader"); return }
-    if (scope == "") { for (i = 1; i <= N; i++) print O[i]; return }
+    if (scope == "") { for (i = 1; i <= N; i++) S[i] = O[i]; joined_print(); return }
     r = Rn
     for (i = 1; i <= N; i++) {
         line = O[i]
-        if (i < RSl[r] || i > REl[r]) { print ""; continue }
+        if (i < RSl[r] || i > REl[r]) { S[i] = ""; continue }
         f = 1; t = length(line)
         if (i == RSl[r]) f = RSc[r]
         if (i == REl[r]) t = REc[r]
-        print substr(line, f, t - f + 1)
+        S[i] = substr(line, f, t - f + 1)
+    }
+    joined_print()
+}
+# a backslash-newline joins the two physical lines into one logical line (the shell removes it before it tokenises):
+# print the joined text on the first line and blank lines after it, so a token split by a continuation is one token
+function joined_print(   i, j, k, t) {
+    i = 1
+    while (i <= N) {
+        t = S[i]; j = i
+        while (CONT[j] && j < N && t ~ /\\$/) { sub(/\\$/, "", t); j++; t = t S[j] }
+        print t
+        for (k = i + 1; k <= j; k++) print ""
+        i = j + 1
     }
 }
 '
@@ -640,15 +661,23 @@ _cn_cnc() {
     if [ "$_cn_lrc" -ge 2 ]; then CN_RC=$_cn_lrc; return 0; fi
     _cn_total=0
     _cn_ifs=$IFS
+    # a file name holding * ? [ must not be glob-expanded by the loop word list
+    case $- in *f*) _cn_fwas=1 ;; *) _cn_fwas=0; set -f ;; esac
     IFS='
 '
     for _cn_f in $_cn_files; do
         IFS=$_cn_ifs
         _cn_s=$(_cn_strip_file "$_cn_f" "$_cn_scope")
+        _cn_src=$?
+        if [ "$_cn_src" -ne 0 ]; then
+            [ "$_cn_fwas" -eq 1 ] || set +f
+            CN_DETAIL_EXTRA="the carrier stripper (awk) exited $_cn_src on $_cn_f: a truncated stream is never counted"
+            CN_COUNT=0; CN_RC=2; return 0
+        fi
         _cn_last=$(printf '%s\n' "$_cn_s" | tail -n 1)
         case $_cn_last in
             CN-STRIP-BLIND"$_cn_us"*)
-                IFS=$_cn_ifs
+                IFS=$_cn_ifs; [ "$_cn_fwas" -eq 1 ] || set +f
                 CN_DETAIL_EXTRA="carrier stripper could not classify $_cn_f: ${_cn_last#CN-STRIP-BLIND"$_cn_us"}"
                 CN_COUNT=0; CN_RC=2; return 0 ;;
         esac
@@ -656,13 +685,13 @@ _cn_cnc() {
         _cn_c=$(printf '%s\n' "$_cn_s" | grep $_cn_cflags -c -e "$_cn_pat" 2>/dev/null)
         _cn_crc=$?
         if [ "$_cn_crc" -ge 2 ]; then
-            IFS=$_cn_ifs
+            IFS=$_cn_ifs; [ "$_cn_fwas" -eq 1 ] || set +f
             CN_DETAIL_EXTRA="the count pass errored (grep rc=$_cn_crc: invalid pattern or flags)"
             CN_COUNT=0; CN_RC=$_cn_crc; return 0
         fi
         _cn_total=$((_cn_total + ${_cn_c:-0}))
     done
-    IFS=$_cn_ifs
+    IFS=$_cn_ifs; [ "$_cn_fwas" -eq 1 ] || set +f
     CN_COUNT=$_cn_total
     if [ "$_cn_total" -gt 0 ]; then CN_RC=0; else CN_RC=1; fi
     return 0
@@ -761,6 +790,254 @@ cn_certified_absence_noncarrier_scoped() {
 }
 
 # ---------------------------------------------------------------------------
+# The RUNTIME ORACLE (round 5, structural). Decides whether a reader's seam EMITS.
+# ---------------------------------------------------------------------------
+# WHY: a LEXICAL scan of arbitrary bash can never decide what the code does at run time (the round-4
+# reviewer drove 162 fixtures: 17 false PASS, 7 false FAIL, and the class is unbounded: discarded heredocs,
+# dead branches, eval, unset -f, embedded programs). So the verdict of a gate that certifies a reader's SEAM
+# (the A5 assertions) is decided by RUNNING it: a sandboxed bash sources the reader, calls the seam under a
+# fixed set of probe DRIVES and the verdict follows what the seam ACTUALLY printed. The lexical stripper stays,
+# but only as a cheap pre-filter: it can turn a result toward BLIND or FAIL, never to PASS on its own.
+#
+#   cn_certified_emission <seam> <flags> <needle> <query> <pos-token> <reader> [<drive>...]
+#       <pos-token> is a string that matches <query> (the positive control emits it; the library checks it
+#       matches). <drive> is a snippet of bash that CALLS the seam (default: `<seam> x`); it may set variables
+#       and write files under "$CN_W" (a private scratch dir). Sets CN_RESULT, CN_DETAIL, CN_ORACLE_RESULT
+#       (EMIT|NOEMIT|BLIND) and CN_LEXICAL_RESULT, and returns 0 (PRESENT/ABSENT) | 3 (blind) | 4 (class mismatch).
+#
+# Combination (a closed table; neither half decides PASS alone):
+#     oracle BLIND                           -> INSTRUMENT_BLIND
+#     oracle EMIT   + lexical PRESENT/BLIND  -> PRESENT   (the pre-filter may fail to classify, it never vetoes)
+#     oracle EMIT   + lexical ABSENT         -> INSTRUMENT_BLIND (run time and source disagree: undecided)
+#     oracle NOEMIT + lexical ABSENT         -> ABSENT    (both halves agree: not wired)
+#     oracle NOEMIT + lexical PRESENT/BLIND  -> INSTRUMENT_BLIND (the text mentions it, run time never printed it)
+#
+# The sandbox (every drive runs in its own bash): a fake HOME and TMPDIR inside a private scratch dir, an
+# empty environment (env -i; CN_ORACLE_TAG and CN_W only), a PATH that starts with a POISON directory (curl wget
+# nc ssh scp git sudo docker podman systemctl: a reader that calls one is BLIND, never PASS), stdin /dev/null,
+# a wall-clock budget under timeout(1) (own process group, kill after 2 s; no signal is ever sent to a group we
+# did not create), and, when bubblewrap works HERE (probed with a write-must-fail control), a READ-ONLY view of
+# the whole file system except the scratch dir, no network, own pid/ipc namespace and --die-with-parent. Without
+# a working bwrap the run is NOT file-system isolated (isolation=none is printed in the detail).
+# Output produced while the reader is being SOURCED is discarded: only what the seam prints when CALLED counts.
+# The oracle first proves itself through the same path with synthetic readers (positive control on stdout and on
+# stderr, negative control, a source-time-only emitter that must not count, an absent seam that must be reported
+# absent); any failed control makes the verdict BLIND. The timeout path is proven by the oracle test (a reader
+# that never returns), not on every call: it costs the whole budget.
+#
+# RESIDUALS (stated, not hidden): (1) a verdict holds for the probe drives only; a seam that emits under another
+# input is reported NOEMIT, which is never PASS (fail-closed). (2) a reader that behaves differently when sourced
+# by the oracle than by its real gate (it tests for CN_ORACLE_TAG, the fake HOME or the sandbox) defeats it; the
+# poison PATH makes it visible only if it calls a poisoned tool. (3) side effects of the seam are confined to the
+# scratch dir only when bwrap works. (4) the oracle proves "printed under these drives", not that the printing is
+# the right behaviour (§11.4.108 still owes the real end-to-end run).
+CN_ORC_ISO=''
+_cn_orc_budget=20
+
+# _cn_orc_iso — probes once whether a read-only bubblewrap sandbox works on this host. Sets CN_ORC_ISO.
+_cn_orc_iso() {
+    [ -n "$CN_ORC_ISO" ] && return 0
+    CN_ORC_ISO=none
+    command -v bwrap >/dev/null 2>&1 || return 0
+    _cn_ow=$(mktemp -d "${TMPDIR:-/tmp}/cn_orc_iso.XXXXXX") || return 0
+    _cn_par=$(dirname "$_cn_ow")
+    # positive: the sandbox starts and may write the scratch dir; negative: a write elsewhere MUST fail
+    if timeout 10 bwrap --ro-bind / / --bind "$_cn_ow" "$_cn_ow" --dev /dev --proc /proc --unshare-net --unshare-pid --unshare-ipc --die-with-parent --new-session \
+        sh -c '{ cat /dev/null > "$1/ok"; } && { ! cat /dev/null > "$2/cn_orc_ro_probe"; } 2>/dev/null' _ "$_cn_ow" "$_cn_par" >/dev/null 2>&1 </dev/null \
+        && [ -f "$_cn_ow/ok" ] && [ ! -e "$_cn_par/cn_orc_ro_probe" ]; then
+        CN_ORC_ISO=bwrap
+    fi
+    rm -rf "${_cn_ow:?}"
+    return 0
+}
+
+# _cn_orc_prepare <wdir> — writes the sandbox driver and the poison directory.
+_cn_orc_prepare() {
+    mkdir -p "$1/home" "$1/tmp" "$1/poison" "$1/work" || return 1
+    for _cn_pt in curl wget nc ssh scp git sudo docker podman systemctl; do
+        printf '#!/bin/sh\necho "CN-POISON-HIT %s" >> "%s/poisonhit"\necho "CN-POISON-HIT %s" >&2\nexit 97\n' "$_cn_pt" "$1" "$_cn_pt" > "$1/poison/$_cn_pt"
+        chmod +x "$1/poison/$_cn_pt"
+    done
+    cat > "$1/drive.sh" <<'DRIVEEOF'
+reader=$1; seam=$2; drivefile=$3; reached=$4
+. "$reader" >/dev/null 2>&1 </dev/null
+case $(type -t "$seam" 2>/dev/null) in function) ;; *) exit 97 ;; esac
+: > "$reached"
+. "$drivefile"
+DRIVEEOF
+}
+
+# _cn_orc_exec <wdir> <reader> <seam> <driveno> — runs ONE drive. Output (stdout+stderr of the CALL phase)
+# is appended to <wdir>/transcript. Sets CN_ORC_STATE to OK | NOSEAM | TIMEOUT | POISON.
+_cn_orc_exec() {
+    _cn_od=$1; _cn_orr=$2; _cn_os=$3; _cn_on=$4
+    rm -f "$_cn_od/reached.$_cn_on" "$_cn_od/out.$_cn_on"
+    if [ "$CN_ORC_ISO" = bwrap ]; then
+        timeout --kill-after=2 "$_cn_orc_budget" bwrap --ro-bind / / --bind "$_cn_od" "$_cn_od" --dev /dev --proc /proc --unshare-net --unshare-pid --unshare-ipc --die-with-parent --new-session \
+            env -i HOME="$_cn_od/home" TMPDIR="$_cn_od/tmp" PATH="$_cn_od/poison:/usr/bin:/bin" LC_ALL=C CN_W="$_cn_od/work" CN_ORACLE_TAG="cn-oracle-$_cn_on" \
+            bash --noprofile --norc "$_cn_od/drive.sh" "$_cn_orr" "$_cn_os" "$_cn_od/drive.$_cn_on" "$_cn_od/reached.$_cn_on" \
+            </dev/null >"$_cn_od/out.$_cn_on" 2>&1
+    else
+        (cd "$_cn_od/work" && timeout --kill-after=2 "$_cn_orc_budget" \
+            env -i HOME="$_cn_od/home" TMPDIR="$_cn_od/tmp" PATH="$_cn_od/poison:/usr/bin:/bin" LC_ALL=C CN_W="$_cn_od/work" CN_ORACLE_TAG="cn-oracle-$_cn_on" \
+            bash --noprofile --norc "$_cn_od/drive.sh" "$_cn_orr" "$_cn_os" "$_cn_od/drive.$_cn_on" "$_cn_od/reached.$_cn_on" \
+            </dev/null >"$_cn_od/out.$_cn_on" 2>&1)
+    fi
+    _cn_orc=$?
+    CN_ORC_STATE=OK
+    if [ "$_cn_orc" -eq 124 ] || [ "$_cn_orc" -eq 137 ]; then CN_ORC_STATE=TIMEOUT
+    elif [ ! -e "$_cn_od/reached.$_cn_on" ]; then CN_ORC_STATE=NOSEAM
+    elif [ -s "$_cn_od/poisonhit" ] || grep -q 'CN-POISON-HIT' "$_cn_od/out.$_cn_on" 2>/dev/null; then CN_ORC_STATE=POISON
+    fi
+    if [ -f "$_cn_od/out.$_cn_on" ]; then cat "$_cn_od/out.$_cn_on" >> "$_cn_od/transcript"; fi
+    return 0
+}
+
+# _cn_orc_run <reader> <seam> <wdir> <drive...> — all drives; sets CN_ORC_STATE (first non-OK wins) and
+# CN_ORC_NDRIVES, and leaves the concatenated call-phase output in <wdir>/transcript.
+_cn_orc_run() {
+    _cn_rr=$1; _cn_rs=$2; _cn_rw=$3; shift 3
+    _cn_orc_iso
+    CN_ORC_NDRIVES=0
+    _cn_orc_prepare "$_cn_rw" || { CN_ORC_STATE=NOSEAM; return 0; }
+    : > "$_cn_rw/transcript"
+    [ "$#" -gt 0 ] || set -- "$_cn_rs x"
+    _cn_rn=0; _cn_rfirst=OK
+    for _cn_rd in "$@"; do
+        _cn_rn=$((_cn_rn + 1))
+        printf '%s\n' "$_cn_rd" > "$_cn_rw/drive.$_cn_rn"
+        _cn_orc_exec "$_cn_rw" "$_cn_rr" "$_cn_rs" "$_cn_rn"
+        [ "$_cn_rfirst" = OK ] && _cn_rfirst=$CN_ORC_STATE
+    done
+    CN_ORC_STATE=$_cn_rfirst
+    CN_ORC_NDRIVES=$_cn_rn
+    return 0
+}
+
+# _cn_orc_count <flags> <query> <file> — matching lines of <file> (selection flags removed); sets CN_ORC_COUNT, returns 2 on a grep error.
+_cn_orc_count() {
+    _cn_oc_fl=''
+    for _cn_ow2 in $1; do
+        case $_cn_ow2 in -R|-r|--include=*|--exclude=*|--exclude-dir=*|--include-dir=*) ;; *) _cn_oc_fl="$_cn_oc_fl $_cn_ow2" ;; esac
+    done
+    # shellcheck disable=SC2086
+    CN_ORC_COUNT=$(grep $_cn_oc_fl -c -e "$2" "$3" 2>/dev/null)
+    _cn_ocr=$?
+    if [ "$_cn_ocr" -ge 2 ]; then CN_ORC_COUNT=0; return 2; fi
+    return 0
+}
+
+# _cn_orc_controls <flags> <seam> <query> <pos> — proves the oracle can see (positive on stdout and stderr), can
+# not see (negative), ignores source-time output and reports an absent seam. Sets CN_ORC_CTRL to OK or the first
+# failed control. Memoised per (flags, seam, query, pos) within a process.
+CN_ORC_CTRL_KEY=''
+_cn_orc_controls() {
+    _cn_ck="$1|$2|$3|$4"
+    [ "$_cn_ck" = "$CN_ORC_CTRL_KEY" ] && return 0
+    CN_ORC_CTRL=OK
+    _cn_cw=$(mktemp -d "${TMPDIR:-/tmp}/cn_orc_ctl.XXXXXX") || { CN_ORC_CTRL="no scratch directory"; return 0; }
+    _cn_cs=$2; _cn_cq=$3; _cn_cp=$4
+    printf '%s() { printf "%%s\\n" "%s"; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/pos_out.sh"
+    printf '%s() { printf "%%s\\n" "%s" >&2; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/pos_err.sh"
+    printf '%s() { printf "%%s\\n" "unrelated_zz_value"; }\n' "$_cn_cs" > "$_cn_cw/neg.sh"
+    printf 'echo "%s"\n%s() { :; }\n' "$_cn_cp" "$_cn_cs" > "$_cn_cw/srcphase.sh"
+    printf 'other_fn() { :; }\n' > "$_cn_cw/noseam.sh"
+    for _cn_c in pos_out pos_err neg srcphase noseam; do
+        mkdir -p "$_cn_cw/w.$_cn_c"
+        _cn_orc_run "$_cn_cw/$_cn_c.sh" "$_cn_cs" "$_cn_cw/w.$_cn_c"
+        _cn_cst=$CN_ORC_STATE
+        _cn_cnt=0
+        if [ -f "$_cn_cw/w.$_cn_c/transcript" ]; then _cn_orc_count "$1" "$_cn_cq" "$_cn_cw/w.$_cn_c/transcript"; _cn_cnt=$CN_ORC_COUNT; fi
+        case $_cn_c in
+            pos_out|pos_err) { [ "$_cn_cst" = OK ] && [ "${_cn_cnt:-0}" -ge 1 ]; } || CN_ORC_CTRL="positive control $_cn_c did not emit (state=$_cn_cst count=${_cn_cnt:-0})" ;;
+            neg|srcphase) { [ "$_cn_cst" = OK ] && [ "${_cn_cnt:-0}" -eq 0 ]; } || CN_ORC_CTRL="negative control $_cn_c was seen as emitting (state=$_cn_cst count=${_cn_cnt:-0})" ;;
+            noseam) [ "$_cn_cst" = NOSEAM ] || CN_ORC_CTRL="an absent seam was not reported NOSEAM (state=$_cn_cst)" ;;
+        esac
+        [ "$CN_ORC_CTRL" = OK ] || break
+    done
+    rm -rf "${_cn_cw:?}"
+    CN_ORC_CTRL_KEY=$_cn_ck
+    return 0
+}
+
+# cn_certified_emission <seam> <flags> <needle> <query> <pos-token> <reader> [<drive>...]
+cn_certified_emission() {
+    _cn_es=$1; _cn_ef=$2; _cn_en=$3; _cn_eq=$4; _cn_ep=$5; _cn_er=$6
+    shift 6
+    CN_RESULT=''; CN_DETAIL=''; CN_COUNT=0; CN_ORACLE_RESULT=BLIND; CN_LEXICAL_RESULT=''
+    if [ -z "$_cn_es" ] || ! _cn_scope_ok "$_cn_es"; then
+        CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="invalid seam name"; return 3
+    fi
+    if ! cn_needle_covers "$_cn_eq" "$_cn_en"; then
+        CN_RESULT=NEEDLE_CLASS_MISMATCH
+        CN_DETAIL="needle class [$CN_NEEDLE_CLASS] does not cover query class [$CN_QUERY_CLASS] (missing: $CN_MISSING_CLASS); a needle that does not exercise the query's load-bearing features certifies nothing"
+        return 4
+    fi
+    if [ ! -f "$_cn_er" ] || [ ! -r "$_cn_er" ]; then
+        CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the reader is not a readable regular file: $_cn_er"; return 3
+    fi
+    case $_cn_er in /*) ;; *) _cn_er=$PWD/$_cn_er ;; esac
+    # the positive-control token must match the query and a fixed negative token must not
+    _cn_ptf=$(mktemp "${TMPDIR:-/tmp}/cn_orc_tok.XXXXXX") || { CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="no scratch file"; return 3; }
+    printf '%s\n' "$_cn_ep" > "$_cn_ptf"
+    _cn_orc_count "$_cn_ef" "$_cn_eq" "$_cn_ptf"; _cn_pc=$?; _cn_pn=$CN_ORC_COUNT
+    printf '%s\n' 'unrelated_zz_value' > "$_cn_ptf"
+    _cn_orc_count "$_cn_ef" "$_cn_eq" "$_cn_ptf"; _cn_nc=$?; _cn_nn=$CN_ORC_COUNT
+    rm -f "${_cn_ptf:?}"
+    if [ "$_cn_pc" -ne 0 ] || [ "$_cn_nc" -ne 0 ] || [ "${_cn_pn:-0}" -lt 1 ] || [ "${_cn_nn:-0}" -ne 0 ]; then
+        CN_RESULT=INSTRUMENT_BLIND
+        CN_DETAIL="the positive-control token [$_cn_ep] does not match the query (or the query matches the negative token): the oracle cannot be certified for this query"
+        return 3
+    fi
+    if ! bash -n "$_cn_er" 2>/dev/null; then
+        CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the reader does not parse as bash (bash -n failed): nothing can be run"; return 3
+    fi
+    # lexical pre-filter (never decides PASS)
+    cn_certified_absence_noncarrier_scoped "$_cn_es" "$_cn_ef" "$_cn_en" "$_cn_eq" "$_cn_er"
+    CN_LEXICAL_RESULT=$CN_RESULT
+    _cn_orc_iso
+    _cn_orc_controls "$_cn_ef" "$_cn_es" "$_cn_eq" "$_cn_ep"
+    if [ "$CN_ORC_CTRL" != OK ]; then
+        CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the runtime oracle failed its own control: $CN_ORC_CTRL"; return 3
+    fi
+    _cn_ew=$(mktemp -d "${TMPDIR:-/tmp}/cn_orc.XXXXXX") || { CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="no scratch directory"; return 3; }
+    _cn_orc_run "$_cn_er" "$_cn_es" "$_cn_ew" "$@"
+    _cn_est=$CN_ORC_STATE; _cn_nd=${CN_ORC_NDRIVES:-0}
+    _cn_ecn=0; _cn_ecr=0
+    if [ -f "$_cn_ew/transcript" ]; then _cn_orc_count "$_cn_ef" "$_cn_eq" "$_cn_ew/transcript"; _cn_ecr=$?; _cn_ecn=$CN_ORC_COUNT; fi
+    rm -rf "${_cn_ew:?}"
+    CN_COUNT=${_cn_ecn:-0}
+    _cn_isod="isolation=$CN_ORC_ISO"
+    case $_cn_est in
+        NOSEAM)  CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the sandboxed bash could not call $_cn_es after sourcing the reader (not defined, or the reader exited while being sourced); $_cn_isod"; return 3 ;;
+        TIMEOUT) CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the reader or the seam exceeded the oracle time budget; $_cn_isod"; return 3 ;;
+        POISON)  CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the seam called a poisoned tool (network, vcs, privilege or container client): its behaviour depends on the host, so it is undecided; $_cn_isod"; return 3 ;;
+    esac
+    if [ "$_cn_ecr" -ge 2 ]; then
+        CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="grep errored on the oracle transcript (invalid query or flags)"; return 3
+    fi
+    if [ "$CN_COUNT" -gt 0 ]; then CN_ORACLE_RESULT=EMIT; else CN_ORACLE_RESULT=NOEMIT; fi
+    case "$CN_ORACLE_RESULT/$CN_LEXICAL_RESULT" in
+        EMIT/PRESENT|EMIT/INSTRUMENT_BLIND)
+            CN_RESULT=PRESENT
+            CN_DETAIL="run-time: a sandboxed bash sourced the reader and called $_cn_es under $_cn_nd probe drive(s); $CN_COUNT output line(s) matched the query; source pre-filter: $CN_LEXICAL_RESULT; $_cn_isod. Evidence for those drives only, not that the emission is correct end to end"
+            return 0 ;;
+        EMIT/*)
+            CN_RESULT=INSTRUMENT_BLIND
+            CN_DETAIL="run time and source disagree: $_cn_es printed a match under the probe drive(s) but the source pre-filter finds none in non-comment code of its body ($CN_LEXICAL_RESULT); undecided, never PASS; $_cn_isod"
+            return 3 ;;
+        NOEMIT/ABSENT)
+            CN_RESULT=ABSENT
+            CN_DETAIL="run-time: $_cn_es printed no match under $_cn_nd probe drive(s) and the source pre-filter finds none in its body (both halves agree); $_cn_isod. Not observed emitting under those drives"
+            return 0 ;;
+        *)
+            CN_RESULT=INSTRUMENT_BLIND
+            CN_DETAIL="run time and source disagree: $_cn_es printed no match under $_cn_nd probe drive(s) while the source pre-filter says $CN_LEXICAL_RESULT (a mention that never runs, a dead branch, or an input the drives do not reach); undecided; $_cn_isod"
+            return 3 ;;
+    esac
+}
+
+# ---------------------------------------------------------------------------
 # Verdict emission and tally
 # ---------------------------------------------------------------------------
 
@@ -817,7 +1094,7 @@ cn_selftest() {
     _st_fail=0
     _st_dir=$(mktemp -d "${TMPDIR:-/tmp}/cn_selftest.XXXXXX") || return 2
     # shellcheck disable=SC2064
-    trap "rm -rf '$_st_dir'" EXIT INT TERM
+    trap "rm -rf '$_st_dir'" EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
 
     # Fixture A — verdicts, two of three INDENTED (the measured anchor trap).
     printf '  [PASS] indented one\n  [PASS] indented two\n[PASS] flush\n' > "$_st_dir/verdicts.txt"

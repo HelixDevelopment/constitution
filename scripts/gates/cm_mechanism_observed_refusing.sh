@@ -11,7 +11,7 @@
 #   MOR-A3  GOLDEN-BAD      : a first_refusal_ref that resolves to
 #                             nothing is refused like an absent one  (RUNTIME)
 #   MOR-A4  every mechanism in the REAL registry resolves          (structural)
-#   MOR-A5  the rule is WIRED at the acceptance seam               (structural)
+#   MOR-A5  the seam is OBSERVED printing the refusal reason        (run-time oracle)
 #
 # ── Why MOR-A2 is the load-bearing half ─────────────────────────────────────
 # Without it, FR-007 degenerates into "no mechanism is ever trusted" — a gate
@@ -24,6 +24,14 @@
 # merely because it is non-empty would make the requirement satisfiable by
 # typing a path, which is the paperwork-instead-of-evidence failure the whole
 # feature exists to close.
+#
+# ── What the A5 verdict proves (round 5) ──────────────────────────────────
+# MOR-A5 is decided by a RUNTIME ORACLE (lib/chain_control_needle.sh cn_certified_emission): a sandboxed bash
+# sources the reader and CALLS cbg_validate_waiver under the seven probe drives of lib/cbg_seam_drives.sh, and the
+# verdict follows what the seam PRINTED. PASS means "printed the code when called under those drives in the
+# sandbox"; FAIL means "was not observed printing it under those drives"; anything undecided (cannot be sourced,
+# time budget exceeded, a poisoned tool called, run time and source disagree) is BLIND. It does NOT prove the
+# printing is the right behaviour or that it happens under other inputs (§11.4.108 still owes the end-to-end run).
 #
 # ── Why MOR-A5 may FAIL, honestly ───────────────────────────────────────────
 # §11.4.108: a registry no acceptance seam consults refuses nothing. If A5
@@ -180,19 +188,24 @@ else
 fi
 
 # --- A5 wired at the seam ------------------------------------------------------
-# Absence is certified by cn_certified_absence_noncarrier: the needle shares the query's load-bearing features
-# (class-matched, §11.4.201(7)(b)) and a COMMENT that merely mentions a symbol is a carrier, never a use (§11.4.201(7)(a)).
+# The verdict is decided by a RUNTIME ORACLE (cn_certified_emission): a sandboxed bash sources the reader, calls the
+# seam under the probe drives of lib/cbg_seam_drives.sh and judges by what the seam ACTUALLY printed. The lexical
+# carrier scan is only a pre-filter that can turn the result toward BLIND, never to PASS on its own (a lexical scan of
+# arbitrary bash cannot decide what code does at run time). Residuals: lib/chain_control_needle.sh, "RESIDUALS".
 _a5_needle='cbg_validate_(waiver)(\(|[[:space:]]|$)'   # seam-only needle: names cbg_validate_waiver and nothing else
 if [ ! -r "$READER" ] && [ "$STANDALONE" -eq 1 ]; then
     cn_skip MOR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer and does not exist here, so the wiring question is not applicable (honest SKIP, not a PASS)"
 elif [ ! -r "$READER" ]; then
     cn_blind MOR-A5-WIRED-AT-SEAM "the acceptance seam is unreadable at $READER — the wiring question is UNDECIDED, and undecided is never reported as wired"
 else
-    cn_certified_absence_noncarrier_scoped cbg_validate_waiver -E "$_a5_needle" 'mechanism_NEVER_OBSERVED_REFUSING' "$READER"
+    # shellcheck disable=SC1091
+    . "$SELF_DIR/lib/cbg_seam_drives.sh"
+    cn_certified_emission cbg_validate_waiver -E "$_a5_needle" 'mechanism_NEVER_OBSERVED_REFUSING' mechanism_NEVER_OBSERVED_REFUSING "$READER" \
+        "$CBG_D1" "$CBG_D2" "$CBG_D3" "$CBG_D4" "$CBG_D5" "$CBG_D6" "$CBG_D7"
     case $CN_RESULT in
-        PRESENT) cn_pass MOR-A5-WIRED-AT-SEAM "the acceptance seam emits the FR-007 refusal reason in non-comment code inside the cbg_validate_waiver body ($CN_DETAIL)" ;;
-        ABSENT) cn_fail MOR-A5-WIRED-AT-SEAM "the rule is implemented in the library but the acceptance seam $READER (cbg_validate_waiver) never emits mechanism_NEVER_OBSERVED_REFUSING in non-comment code ($CN_DETAIL). §11.4.108: source-present is not runtime-active. HONEST READING: wiring these codes into the waiver validator is owed work tracked as CON-PENDING-NEEDLE-GATES (seam identity DECIDED: cbg_validate_waiver, body-scoped; wire the codes into it); this gate is working." ;;
-        *) cn_blind MOR-A5-WIRED-AT-SEAM "the absence cannot be certified ($CN_RESULT: $CN_DETAIL) — the instrument cannot see here, so any zero says NOTHING (§11.4.201(7)(b))" ;;
+        PRESENT) cn_pass MOR-A5-WIRED-AT-SEAM "the cbg_validate_waiver seam printed the FR-007 refusal reason when called in a sandbox ($CN_DETAIL)" ;;
+        ABSENT) cn_fail MOR-A5-WIRED-AT-SEAM "cbg_validate_waiver in $READER was not observed printing mechanism_NEVER_OBSERVED_REFUSING: it printed no match when a sandboxed bash called it under the probe drives, and non-comment code of its body has none ($CN_DETAIL). §11.4.108: source-present is not runtime-active. HONEST READING: wiring these codes into the waiver validator is owed work tracked as CON-PENDING-NEEDLE-GATES (seam identity DECIDED: cbg_validate_waiver; wire the codes into it); this gate is working." ;;
+        *) cn_blind MOR-A5-WIRED-AT-SEAM "the emission cannot be decided ($CN_RESULT: $CN_DETAIL) — the instrument cannot decide here, so any zero says NOTHING (§11.4.201(7)(b))" ;;
     esac
 fi
 

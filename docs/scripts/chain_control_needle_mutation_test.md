@@ -40,4 +40,4 @@ A survivor is a lexer branch no fixture row observes: add a fixture row that dis
 
 ## Last verified
 
-2026-12-18 — executed: `MUTATION-SUMMARY mutants=45 killed=45 survived=0 invalid=0 equivalent_documented=0`.
+2026-12-19 (round 5) — executed: `MUTATION-SUMMARY mutants=88 killed=86 survived=0 invalid=0 equivalent_documented=2`. The two documented EQUIVALENT mutants are RM01 (a dead `cmdpos` assignment after the scope name of a `function NAME` header) and RM16 (`esac` closing any frame; the differing inputs are rejected by `bash -n`, which runs before the lexical half); the proofs are printed by the test and are argued from the code plus measured on 12 header variants and the 211-fixture corpus, not exhaustive. R3-1 and RM17 are killed by HANG (the fixture suite exceeds 300 s). `CN_MUT_ONLY=<regex>` runs a subset.

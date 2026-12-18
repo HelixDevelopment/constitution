@@ -1186,6 +1186,8 @@ and the divergence is reported as a finding rather than documented as normal.
 | [chain_control_needle](chain_control_needle.md) | The live control-needle layer: a null is not evidence until a class-matched needle proves the instrument could see, with the three measured anchoring/ERE-dialect/pipeline traps named. |
 | [chain_control_needle_fixtures_test](chain_control_needle_fixtures_test.md) | The permanent fixture driver of the carrier lexer and seam scope (reviewer fixtures, API contracts, BLIND markers).|
 | [chain_control_needle_mutation_test](chain_control_needle_mutation_test.md) | The §1.1 mutation proof that the fixture rows are load-bearing on the carrier lexer library.|
+| [chain_control_needle_oracle_test](chain_control_needle_oracle_test.md) | The permanent proof that the runtime oracle decides what a reader's seam prints (combination table, controls, 209-fixture corpus against an independent truth).|
+| [cbg_seam_drives](cbg_seam_drives.md) | The seven probe drives the two A5 gates run inside the oracle sandbox to call cbg_validate_waiver.|
 | [control_needle](control_needle.md) | The recorded E4 control evaluator: cn_record verbatim versus cn_record_live deriving query_class_match, and an evaluate that prints SIGHTED or BLIND with rc 0 or 1. |
 | [covenant_propagation_engine](covenant_propagation_engine.md) | The single engine behind all 111 CM-COVENANT-114-N-PROPAGATION gates, with the 2026-12-05 measurement of the whole family (110 pass, one DIVERGENT). |
 | [covenant_propagation_mutation_engine](covenant_propagation_mutation_engine.md) | The shared §1.1 harness for those 111 gates, including the ANCHOR-BOUNDARY decoy that stops a substring matcher from scoring a meaningless zero. |
