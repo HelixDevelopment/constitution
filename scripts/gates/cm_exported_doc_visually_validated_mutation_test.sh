@@ -49,12 +49,14 @@ QUIET=0
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_mut.XXXXXX")" || exit 1
 # Mutant copies of the gate live in a tree shaped like the repository so the gate finds its shared dependency
 # library (scripts/lib/setup_dependencies.sh, CON-PENDING-POPPLER-SETUP-DEP) next to them.
-mkdir -p "$WORK/scripts/gates" && ln -s "$HERE/../lib" "$WORK/scripts/lib" || exit 1
 trap 'rm -rf -- "${WORK:?}"' EXIT
+mkdir -p "$WORK/scripts/gates" && ln -s "$HERE/../lib" "$WORK/scripts/lib" || exit 1
 
-PASSN=0; FAILN=0
+PASSN=0; FAILN=0; SKIPN=0
 ok()  { PASSN=$((PASSN + 1)); [ "$QUIET" -eq 1 ] || echo "  ✅ $1"; }
 bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
+# skip: an honest SKIP-with-reason. It is counted separately and is NEVER part of the GREEN tally (§11.4.3, §11.4.201).
+skip() { SKIPN=$((SKIPN + 1)); echo "  ⏭ SKIP $1"; }
 
 # make_pair <dir> <source-h1> <twin-h1> <twin-body-bytes>
 make_pair() {
@@ -110,19 +112,65 @@ grep -q "ADVISORY" "$WORK/out.txt" && ok "G4 still PRINTS the staleness as advis
 # /mnt/DATA7TB/claude-tmp/gs_XXXXXX`), so the case MUST skip-with-reason rather than
 # assert against a file that was never created — a skip is honest, a fabricated PDF
 # would be the bluff this whole test exists to prevent (§11.4.3 / §11.4.289).
+# The fixture is made by ps2pdf when that works (with TMPDIR pointed at the work dir, which fixes the measured
+# failure above when the ambient TMPDIR is not writable for gs), else by a hand-written one-blank-page PDF (a fixture
+# INPUT fed to the real gate, §11.4.289(C)(3)). Whichever is used, pdftotext must READ it as zero text, or the case is a SKIP.
 pdf_ok=0
-if command -v pdftotext >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; then
+if command -v pdftotext >/dev/null 2>&1; then
     R="$WORK/g5"; make_pair "$R" 'Alpha Report' 'Alpha Report'
-    printf '%%!PS\n%%%%EOF\n' > "$WORK/empty.ps"
-    ps2pdf "$WORK/empty.ps" "$R/docs/doc.pdf" >/dev/null 2>&1 || true
-    if [ -s "$R/docs/doc.pdf" ]; then
+    if command -v ps2pdf >/dev/null 2>&1; then
+        printf '%%!PS\n%%%%EOF\n' > "$WORK/empty.ps"
+        TMPDIR="$WORK" ps2pdf "$WORK/empty.ps" "$R/docs/doc.pdf" >/dev/null 2>&1 || true
+    fi
+    if [ ! -s "$R/docs/doc.pdf" ]; then
+        printf '%s\n' '%PDF-1.4' '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj' '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj' \
+            '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj' 'trailer<</Root 1 0 R/Size 4>>' '%%EOF' > "$R/docs/doc.pdf"
+    fi
+    if [ -s "$R/docs/doc.pdf" ] && [ -z "$(pdftotext -q "$R/docs/doc.pdf" - 2>/dev/null | tr -d '[:space:]')" ] && pdftotext -q "$R/docs/doc.pdf" - >/dev/null 2>&1; then
         pdf_ok=1
         rc="$(run_gate "$R")"
         [ "$rc" = 1 ] && ok "G5 mutation: a zero-text PDF twin => exit 1" \
             || bad "G5 mutation: an empty PDF exited ${rc}, expected 1"
     fi
 fi
-[ "$pdf_ok" -eq 0 ] && ok "G5 skipped-with-reason: no zero-text PDF could be produced on this host (ps2pdf writes nothing), so the PDF arm is not exercised here (§11.4.3)"
+if [ "$pdf_ok" -eq 0 ]; then
+    skip "G5: no pdftotext on this host or no readable zero-text PDF fixture, so the PDF arm is NOT exercised here (§11.4.3); not counted as GREEN"
+fi
+
+# G5b the dependency seam this change added: without pdftotext on PATH the gate must refuse (never PASS) for a PDF twin
+R="$WORK/g5b"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+printf '%s\n' '%PDF-1.4' '%%EOF' > "$R/docs/doc.pdf"
+NOP="$WORK/nopdf_bin"; mkdir -p "$NOP"
+for d in /usr/bin /bin /usr/local/bin; do [ -d "$d" ] || continue; for f in "$d"/*; do b="${f##*/}"; case "$b" in pdftotext*) continue ;; esac; [ -e "$NOP/$b" ] || ln -s "$f" "$NOP/$b" 2>/dev/null || :; done; done
+rc="$(PATH="$NOP" run_gate "$R")"
+if [ "$rc" = 1 ] || [ "$rc" = 2 ]; then ok "G5b dependency: a PDF twin on a host without pdftotext => exit ${rc} (refuses, never PASS)"
+else bad "G5b dependency: a PDF twin without pdftotext exited ${rc}, expected a refusal (1 or 2)"; fi
+
+# G5d golden-good PDF arm: a PDF twin that CARRIES the source's H1 text must PASS (this is what proves the probe lets a present tool through)
+pdf_good=0
+if command -v pdftotext >/dev/null 2>&1; then
+    R="$WORK/g5d"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+    printf '%s\n' '%PDF-1.4' '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj' '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj' \
+        '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj' \
+        '4 0 obj<</Length 44>>stream' 'BT /F1 18 Tf 20 200 Td (Alpha Report) Tj ET' 'endstream endobj' \
+        '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj' 'trailer<</Root 1 0 R/Size 6>>' '%%EOF' > "$R/docs/doc.pdf"
+    case "$(pdftotext -q "$R/docs/doc.pdf" - 2>/dev/null)" in *"Alpha Report"*) pdf_good=1 ;; esac
+fi
+if [ "$pdf_good" -eq 1 ]; then
+    # pad the file past the byte floor with a PDF comment so only the text/H1 logic decides
+    head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' >> "$R/docs/doc.pdf"; printf '\n' >> "$R/docs/doc.pdf"
+    rc="$(run_gate "$R")"
+    [ "$rc" = 0 ] && ok "G5d golden-good PDF: a PDF twin carrying the source's H1 => exit 0 (the dependency probe lets a present pdftotext through)" \
+        || bad "G5d golden-good PDF exited ${rc}, expected 0: $(head -c 300 "$WORK/out.txt")"
+else
+    skip "G5d: pdftotext absent or could not read the hand-written text PDF fixture, so the golden-good PDF case did not run; not counted as GREEN"
+fi
+
+# G5c the shared dependency library missing next to the gate => BLIND (exit 2), never a PASS
+mkdir -p "$WORK/nolib/scripts/gates"; cp "$GATE_SRC" "$WORK/nolib/scripts/gates/gate.sh"
+R="$WORK/g5c"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+rc="$(run_gate "$R" "$WORK/nolib/scripts/gates/gate.sh")"
+[ "$rc" = 2 ] && ok "G5c dependency library missing => exit 2 BLIND, never PASS" || bad "G5c dependency library missing exited ${rc}, expected 2"
 
 # ── G6 no twins at all => SKIP, never a vacuous PASS ───────────────────────
 R="$WORK/g6"; mkdir -p "$R/docs"; printf '# Only A Source\n' > "$R/docs/solo.md"
@@ -199,7 +247,11 @@ fi
 
 echo
 if [ "$FAILN" -eq 0 ]; then
-    echo "  $PASSN/$PASSN cases GREEN — the gate is pair-mutation-proven (§1.1)"
+    if [ "$SKIPN" -gt 0 ]; then
+        echo "  $PASSN/$PASSN cases GREEN, $SKIPN SKIPPED (not counted as GREEN) — the gate is pair-mutation-proven only for the cases that ran (§1.1)"
+    else
+        echo "  $PASSN/$PASSN cases GREEN — the gate is pair-mutation-proven (§1.1)"
+    fi
     exit 0
 fi
 echo "  $PASSN passed, $FAILN FAILED — the gate is NOT pair-mutation-proven"

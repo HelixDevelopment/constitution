@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-18T12:00:00Z |
+| Last modified | 2026-12-18T19:18:03Z |
 | Status | draft |
-| Status summary | How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
+| Status summary | Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (63 assertions, every entry path). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Any git project that wants to inherit the Helix Constitution. |
 | Issues | none |
@@ -18,6 +18,7 @@
 - [Quick start](#quick-start)
 - [Flags](#flags)
 - [Exit codes](#exit-codes)
+- [Setup dependency: poppler (`pdftotext`)](#setup-dependency-poppler-pdftotext)
 - [Files it creates or changes](#files-it-creates-or-changes)
 - [Flow](#flow)
 - [Safety and rollback](#safety-and-rollback)
@@ -105,7 +106,7 @@ The mirror list is the one in `scripts/install_constitution.sh` (GitHub first, t
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. Warnings (for example an indexer that failed) are allowed. |
-| 1 | A step failed before verification (clone, install, submodule init). |
+| 1 | A step failed before verification (clone, install, submodule init), or poppler's `pdftotext` is missing (nothing was written; see [Setup dependency](#setup-dependency-poppler-pdftotext)). |
 | 2 | Usage error. |
 | 3 | Precondition blocked: git missing, not a git repository, the constitution repository itself, `submodules/constitution` already exists and is not the constitution, the content brought in is not the Helix Constitution, or the update did not complete (the checkout does not contain the target). |
 | 5 | Setup ran but verification failed, including a **hook installer failure** (the constitution's own `scripts/setup.sh` / post-update gates exited non-zero), an installed-hooks drift, an uninitialised mandatory nested submodule, or a carrier that does not inherit; no indexing was run. |
@@ -161,10 +162,20 @@ Offline with a constitution already installed: the update step is skipped, every
 
 ## Setup dependency: poppler (`pdftotext`)
 
-`pdftotext` (the poppler tools) is a setup dependency (operator decision 2026-12-18, `CON-PENDING-POPPLER-SETUP-DEP`).
-`scripts/setup.sh` and `scripts/post_update_hook.sh` check it first, before any write, through one shared library,
-`scripts/lib/setup_dependencies.sh`. When it is missing in the default (full) STEP 5e mode they stop with exit 1 and print the package
-for your distribution; there is no skip-as-pass. Install it and re-run:
+`pdftotext` (the poppler tools) is a setup dependency (operator decision 2026-12-18, `CON-PENDING-POPPLER-SETUP-DEP`). It is checked
+first, before anything is written, on EVERY entry path, and in the default (full) mode each of them stops with exit 1 and prints the
+package for your distribution (there is no skip-as-pass):
+
+| Entry path | Where the check lives | On a host without `pdftotext` |
+| --- | --- | --- |
+| `curl ... \| bash`, `setup.sh --bootstrap`, `scripts/install.sh` (bootstrap) | inline in `hs_main`, right after the git check, because the constitution is not on disk yet | exit 1; no `.gitmodules`, no clone, no carriers, nothing staged. A `--dry-run` also exits 1 |
+| `setup.sh` in hook mode (inside a constitution checkout) | step 1b, through `scripts/lib/setup_dependencies.sh` | exit 1, nothing written |
+| `setup.sh --check-only` | step 1b | the drift check runs first; exit 1 means drift, exit **4** means the hook files are in sync but the tool is missing |
+| `scripts/post_update_hook.sh` (git hooks, `update.sh` after the constitution moved) | `require_setup_dependencies`, first thing in `main`; a lone copy without `scripts/lib` carries the same probe inline | exit 1 before any step; `update.sh` shows it as a warning and keeps the update |
+
+What counts as present: an executable regular file named `pdftotext` that is found through `PATH` and starts (`pdftotext -v` is not
+exit 126 or 127). A shell function, a directory, a dangling link, a non-executable file and a shim that cannot run do not count.
+Install it and re-run:
 
 | System | Command |
 | --- | --- |
@@ -175,8 +186,11 @@ for your distribution; there is no skip-as-pass. Install it and re-run:
 | Alpine | `sudo apk add poppler-utils` |
 | macOS (Homebrew) | `brew install poppler` |
 
-`CONSTITUTION_RULES_SWEEP=rules-only` or `=off` are the declared partial and opt-out modes; they do not need poppler and STEP 5e reports
-them as partial. Only the missing tool is named: an unrelated missing tool does not stop the run. Test: `tests/deps/test_pdftotext_setup_dependency.sh`.
+`CONSTITUTION_RULES_SWEEP=rules-only` or `=off` are the declared partial and opt-out modes (operator decision: this exemption stands).
+In those two modes the tool is not checked and its absence is NOT reported, in every path above (an unknown or upper-case value such as `OFF`
+is treated as the full mode and stops). The reason is host-readiness policy, not that STEP 5e needs the tool: nothing in setup or pull runs
+the exported-document gate, which is the one script that reads PDFs. Only the missing tool is named: an unrelated missing tool does not
+stop the run. Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`.
 
 ## Troubleshooting
 

@@ -128,7 +128,9 @@
 # Exit: 0 ok · 1 failure (not a constitution, not a git work tree, a hook
 # could not be installed or backed up, a hook-name collision: resolve it by
 # renaming the project hook in scripts/git_hooks/ and re-run; the post-update
-# hook failed; a refused core.hooksPath; --check-only found drift) · 2 usage.
+# hook failed; a refused core.hooksPath; --check-only found drift; the setup dependency
+# pdftotext is missing in the default full mode, stopped before anything is written) · 2 usage ·
+# 4 --check-only only: the hook files are in sync but the setup dependency pdftotext is missing.
 
 #
 # ── Two modes (added 2026-12-01) ─────────────────────────────────────────
@@ -1323,6 +1325,28 @@ hs_main() {
   # ── 1. preflight ───────────────────────────────────────────────────────
   hs_step "Preflight"
   command -v git >/dev/null 2>&1 || { hs_err "git is required and was not found on PATH"; return 3; }
+  # Setup dependency (operator decision 2026-12-18): poppler's pdftotext. INLINE on purpose: the constitution
+  # (and so scripts/lib/setup_dependencies.sh) is not on disk yet, and this must stop BEFORE anything is written
+  # (no .gitmodules, no clone, no carriers, no staging). Same probe as the library (an executable regular file
+  # that starts), same exemption (CONSTITUTION_RULES_SWEEP=rules-only|off), same six install lines. Exit 1.
+  case "${CONSTITUTION_RULES_SWEEP:-full}" in
+    rules-only|off) ;;
+    *)
+      local hs_pt hs_prc=0
+      hs_pt="$(type -P pdftotext 2>/dev/null)" || hs_pt=""
+      if [ -n "$hs_pt" ] && [ -f "$hs_pt" ] && [ -x "$hs_pt" ]; then "$hs_pt" -v >/dev/null 2>&1 </dev/null || hs_prc=$?; else hs_prc=127; fi
+      if [ "$hs_prc" = 126 ] || [ "$hs_prc" = 127 ]; then
+        hs_err "'pdftotext' (poppler) is a setup dependency of the constitution and was not found on PATH. Nothing was written."
+        hs_err "  The document-export validation (§11.4.168) reads PDF exports with it. Install the package that provides it, then re-run:"
+        hs_err "  Debian / Ubuntu : sudo apt-get install poppler-utils"
+        hs_err "  Fedora / RHEL   : sudo dnf install poppler-utils"
+        hs_err "  Arch            : sudo pacman -S poppler"
+        hs_err "  openSUSE        : sudo zypper install poppler-tools"
+        hs_err "  Alpine          : sudo apk add poppler-utils"
+        hs_err "  macOS (Homebrew): brew install poppler"
+        return 1
+      fi ;;
+  esac
   [ -n "$DIR" ] || DIR="$PWD"
   [ -d "$DIR" ] || { hs_err "directory does not exist: $DIR"; return 2; }
   local ROOT
@@ -1652,8 +1676,13 @@ hs_main() {
     if [ "$SKIP_HOOKS" != 1 ]; then
       [ "$HOOKS_RC" = 0 ] && chk ok "hook installer exited 0" || chk bad "hook installer failed (exit $HOOKS_RC): its own run reported a failure (see its output above); the installed hook files are judged separately below"
       if [ -f "$SUB/scripts/setup.sh" ]; then
-        HELIX_SETUP_INTERNAL_MODE=hooks hs_in "$ROOT" hs_to 300 bash "$SUB/scripts/setup.sh" --check-only --project-root "$ROOT" </dev/null >/dev/null 2>&1 \
-          && chk ok "installed hook files match the constitution's sources (setup.sh --check-only); this does not say the installer's own gates passed" || chk bad "installed hook files differ from the constitution's sources (setup.sh --check-only)"
+        local CHK_RC=0
+        HELIX_SETUP_INTERNAL_MODE=hooks hs_in "$ROOT" hs_to 300 bash "$SUB/scripts/setup.sh" --check-only --project-root "$ROOT" </dev/null >/dev/null 2>&1 || CHK_RC=$?
+        case "$CHK_RC" in
+          0) chk ok "installed hook files match the constitution's sources (setup.sh --check-only); this does not say the installer's own gates passed" ;;
+          4) chk bad "setup dependency missing (setup.sh --check-only exit 4, not drift): install poppler's pdftotext" ;;
+          *) chk bad "installed hook files differ from the constitution's sources (setup.sh --check-only, exit $CHK_RC)" ;;
+        esac
       fi
       case "$MANIFEST" in
         needs-completion|failed|invalid) chk bad "helix-deps.yaml is not complete or not valid ($MANIFEST)" ;;
@@ -1897,14 +1926,20 @@ fi
 
 # ─── 1b. Setup dependencies (poppler's pdftotext; operator decision 2026-12-18) ───
 # Checked BEFORE any write. Same rule as post_update_hook.sh: required unless the declared
-# CONSTITUTION_RULES_SWEEP=rules-only|off mode is chosen. --check-only is read-only: it reports and
-# still fails, so a status probe never reads a host that cannot run the validation as healthy.
+# CONSTITUTION_RULES_SWEEP=rules-only|off mode is chosen (that exemption stands by operator decision; in those
+# two modes the dependency is not checked and its absence is not reported). --check-only is read-only: it runs
+# the drift check FIRST, then reports a missing dependency as its own result (exit 4), so exit 1 keeps meaning
+# "drift" only and a status probe never reads a host that cannot run the validation as healthy.
+SETUP_DEP_MISSING=0
 case "${CONSTITUTION_RULES_SWEEP:-full}" in
   rules-only|off) ;;
   *)
     # shellcheck source=lib/setup_dependencies.sh
     . "$SCRIPT_DIR/lib/setup_dependencies.sh"
-    sd_require_pdftotext || { error "setup dependency missing: nothing was written."; exit 1; } ;;
+    if ! sd_require_pdftotext; then
+      if [ "$CHECK_ONLY" -eq 1 ]; then SETUP_DEP_MISSING=1
+      else error "setup dependency missing: nothing was written."; exit 1; fi
+    fi ;;
 esac
 
 # ─── 2. Resolve git dirs, refuse shared hooks dirs ──────────────────
@@ -1973,7 +2008,9 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
   else
     warn "  $PROJECT_ROOT is not a git work tree: installed hooks not checked"
   fi
-  exit "$CHK_ERR"
+  if [ "$CHK_ERR" -ne 0 ]; then exit 1; fi
+  if [ "$SETUP_DEP_MISSING" -eq 1 ]; then error "setup dependency missing (not drift): the hook files themselves are in sync; install pdftotext (see above)"; exit 4; fi
+  exit 0
 fi
 
 # Git hooks need a real git work tree; never fabricate a .git directory.

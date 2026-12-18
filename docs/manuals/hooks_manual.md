@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-18T12:00:00Z |
+| Last modified | 2026-12-18T19:18:03Z |
 | Status | active |
 
 ## Table of contents
@@ -23,6 +23,7 @@
   - [4.8 Test suites (`test_*`)](#48-test-suites-test_)
 - [5. Configuration](#5-configuration)
 - [6. Contracts and exit codes](#6-contracts-and-exit-codes)
+  - [6.1 Setup-dependency preflight (`post_update_hook.sh`, `setup.sh`)](#61-setup-dependency-preflight-post_update_hooksh-setupsh)
 - [7. Honest limits](#7-honest-limits)
 
 Reference documentation for every hook in `scripts/hooks/`. For task-shaped walkthroughs see
@@ -190,10 +191,13 @@ that a guard defect can block harmless commands until fixed.
 
 ### 6.1 Setup-dependency preflight (`post_update_hook.sh`, `setup.sh`)
 
-`scripts/lib/setup_dependencies.sh` is the one place that knows the host tools a pull needs. `sd_require_pdftotext` returns 0 (present) or 3 (absent,
-with the per-distro install lines on stderr). `post_update_hook.sh` (`require_setup_dependencies`, first thing in `main`) and `setup.sh` (step 1b,
-before any write) stop with exit 1 on 3; `scripts/gates/cm_exported_doc_visually_validated.sh` uses the same probe. Skipped only for
-`CONSTITUTION_RULES_SWEEP=rules-only|off`. Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`.
+`scripts/lib/setup_dependencies.sh` is the one place that knows the host tools a pull needs. `sd_have_tool` is true only for an executable regular
+file found through `PATH` (not a function, directory, dangling link or non-executable file); `sd_require_pdftotext` also runs `pdftotext -v` (exit 126/127 is
+absent) and returns 0 (present) or 3 (absent, with the six per-distro install lines on stderr). `post_update_hook.sh` (`require_setup_dependencies`, first
+thing in `main`; a lone copy with no `scripts/lib` carries the same probe and lines inline), `setup.sh` hook mode (step 1b, before any write) and `setup.sh`
+bootstrap (inline in `hs_main`, because the constitution is not on disk yet; also reached through `install.sh` and `curl | bash`) stop with exit 1.
+`setup.sh --check-only` runs its drift check first: exit 1 = drift, exit 4 = in sync but the tool is missing. `scripts/gates/cm_exported_doc_visually_validated.sh`
+uses the same probe. Skipped only for `CONSTITUTION_RULES_SWEEP=rules-only|off` (not checked, not reported). Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`.
 
 ## 7. Honest limits
 

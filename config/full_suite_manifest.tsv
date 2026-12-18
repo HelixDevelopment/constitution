@@ -1028,6 +1028,7 @@ tests/decisions/test_round9.sh	sh	member	default	-	tests/decisions/run_all.sh	au
 tests/decisions/test_tty_e2e.sh	sh	member	default	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh	sh	entry	heavy	bash	-	auto
 tests/deepwiki/test_deepwiki_hook_wiring.sh	sh	entry	default	bash	-	auto
+tests/deps/test_pdftotext_setup_dependency.sh	sh	entry	default	bash	-	auto
 tests/docs/test_no_dead_methodology_link.sh	sh	entry	default	bash	-	auto
 tests/extensions/fixtures/hooks-fixture/hooks/session_start.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/extensions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/extensions/test_attacks.sh

@@ -1671,7 +1671,9 @@ hint_installed_hook_drift() {
 # Setup-dependency preflight (operator decision 2026-12-18): poppler's pdftotext is REQUIRED whenever STEP 5e
 # runs the full sweep (the default). It runs FIRST, before any step can write, and stops the hook (exit 1)
 # with the per-distro install line; there is no skip-as-pass class. CONSTITUTION_RULES_SWEEP=rules-only|off
-# are the declared partial/opt-out modes (STEP 5e reports them as such) and do not need it.
+# are the declared partial/opt-out modes and do not need it (operator decision 2026-12-18: this exemption stands;
+# the dependency is host-readiness policy, and no step of those two modes reads a PDF). In those modes the
+# absence is NOT reported: it is simply not checked.
 require_setup_dependencies() {
     case "${CONSTITUTION_RULES_SWEEP:-full}" in rules-only|off) return 0 ;; esac
     if [ -f "$SCRIPT_DIR/lib/setup_dependencies.sh" ]; then
@@ -1679,11 +1681,26 @@ require_setup_dependencies() {
         . "$SCRIPT_DIR/lib/setup_dependencies.sh"
         sd_require_pdftotext
     else
-        # Lone copy of this file (no scripts/lib next to it): same probe, same stop, shorter message.
-        command -v pdftotext >/dev/null 2>&1 || {
-            echo "ERROR: 'pdftotext' (poppler) is a setup dependency and was not found on PATH (Debian/Ubuntu: apt-get install poppler-utils; Fedora: dnf install poppler-utils; macOS: brew install poppler). Nothing was written." >&2
-            return 3
-        }
+        # Lone copy of this file (no scripts/lib next to it): same probe (an executable regular file that starts),
+        # same stop, same six install lines as scripts/lib/setup_dependencies.sh.
+        local pt rc=0
+        pt="$(type -P pdftotext 2>/dev/null)" || pt=""
+        if [ -n "$pt" ] && [ -f "$pt" ] && [ -x "$pt" ]; then
+            "$pt" -v >/dev/null 2>&1 </dev/null || rc=$?
+            if [ "$rc" -ne 126 ] && [ "$rc" -ne 127 ]; then return 0; fi
+        fi
+        {
+            echo "ERROR: 'pdftotext' (poppler) is a setup dependency of the constitution and was not found on PATH."
+            echo "  The document-export validation (§11.4.168) reads PDF exports with it; nothing was written."
+            echo "  Install the package that provides it, then re-run:"
+            echo "  Debian / Ubuntu : sudo apt-get install poppler-utils"
+            echo "  Fedora / RHEL   : sudo dnf install poppler-utils"
+            echo "  Arch            : sudo pacman -S poppler"
+            echo "  openSUSE        : sudo zypper install poppler-tools"
+            echo "  Alpine          : sudo apk add poppler-utils"
+            echo "  macOS (Homebrew): brew install poppler"
+        } >&2
+        return 3
     fi
 }
 

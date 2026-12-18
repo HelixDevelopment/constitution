@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-18T12:00:00Z |
+| Last modified | 2026-12-18T19:18:03Z |
 | Status | active |
 Questions users actually ask about `scripts/hooks/`. Reference detail is in
 [`../manuals/hooks_manual.md`](../manuals/hooks_manual.md); walkthroughs in [`../guides/hooks_guide.md`](../guides/hooks_guide.md).
@@ -119,7 +119,4 @@ measured fact.
 
 **The pull / `setup.sh` stopped with "pdftotext (poppler) is a setup dependency". What do I do?**
 
-Install poppler (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`,
-macOS `brew install poppler`) and re-run. The check runs first and writes nothing, so a stopped run leaves the project unchanged. It applies to the
-default full STEP 5e mode only; `CONSTITUTION_RULES_SWEEP=rules-only|off` are the declared partial / opt-out modes. See
-[`../guides/setup_script.md`](../guides/setup_script.md).
+Install poppler (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora/RHEL `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`, openSUSE `sudo zypper install poppler-tools`, Alpine `sudo apk add poppler-utils`, macOS (Homebrew) `brew install poppler`) and re-run. The check runs first on every path (the curl installer and `install.sh`, `setup.sh`, the post-update hook) and writes nothing, so a stopped run leaves the project unchanged; `setup.sh --check-only` runs its drift check first and exits 4 (not 1) when only the tool is missing. It applies to the default full mode only; `CONSTITUTION_RULES_SWEEP=rules-only|off` are the declared partial / opt-out modes, where the tool is not checked and its absence is not reported. See [`../guides/setup_script.md`](../guides/setup_script.md).
