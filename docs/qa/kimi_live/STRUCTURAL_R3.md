@@ -1,7 +1,7 @@
 # Kimi Code live matrix: structural round 3
 
-**Revision:** 1
-**Last modified:** 2026-12-18T05:23:23Z
+**Revision:** 2
+**Last modified:** 2026-12-18T06:14:47Z
 
 | Field | Value |
 | --- | --- |
@@ -42,7 +42,7 @@ were layered on a design that trusted those three surfaces; round 3 replaces the
 | R2-09 FAIL not shape-gated | source-defect | closed | `shape_gate` demotes PASS and FAIL; iterations compare `effective_verdict`; ShapeGate tests |
 | R2-10 empty `--approval ""` / `--pin-sha ""` | source-defect | closed | `is not None` checks; `test_empty_flag_values_refused`; mutant L19 |
 | R2-11 source sha not compared with sealed sha | source-defect | closed | source sha read `O_NOFOLLOW` (`sha_path_nofollow`), mismatch makes K0 BLIND; `test_sealed_sha_mismatch_is_blind`; mutant L22 |
-| R2-12 instrument has no producer | process-doc | closed for new records; the round-2 record's producer is UNCONFIRMED (marked in STRUCTURAL_R2.md) | `scripts/testing/tests/kimi_credential_open_instrument.py` (control needle first, refuses with exit 2 when blind, writes a sha256 sidecar) |
+| R2-12 instrument has no producer | process-doc | closed for new records; the round-2 record's producer is UNCONFIRMED (marked in STRUCTURAL_R2.md) | `scripts/testing/tests/fixtures/kimi_credential_open_instrument.py` (control needle first, refuses with exit 2 when blind, writes a sha256 sidecar) |
 | R2-13 tier-B temp dirs leak | test-instrumentation | closed | the runner makes every tier-B scratch root with `mktemp`, removes it in an EXIT trap (`${VAR:?}` and a name pattern), counts what is left (must be 0), and gives the host-socket test a mktemp directory instead of the tree under test; the two leftovers were removed (command and counts in the hand-back) |
 | R2-14 "Removed 24 temp dirs" | process-doc | **withdrawn** | the claim (round-2 hand-back only) had no log or command; it is withdrawn as UNCONFIRMED. No such count is claimed |
 

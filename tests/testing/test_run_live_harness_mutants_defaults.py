@@ -41,7 +41,7 @@ class Defaults(unittest.TestCase):
         wd, sb, existed = seen[0]
         self.assertTrue(existed)
         self.assertFalse(wd == REPO or REPO in wd.parents, wd)
-        self.assertEqual(sb[:2], ["bash", str(HERE / "hermetic_sandbox.sh")])
+        self.assertEqual(sb[:2], ["bash", str(HERE / "fixtures" / "hermetic_sandbox.sh")])
         self.assertEqual(sb[-1], "--")
         for flag in ("--tmpdir", "--hits"):
             self.assertIn(wd, pathlib.Path(sb[sb.index(flag) + 1]).parents, flag)

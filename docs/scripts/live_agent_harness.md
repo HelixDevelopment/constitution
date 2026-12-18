@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-18T05:23:35Z |
+| Last modified | 2026-12-18T06:14:46Z |
 | Status | active (PROVISIONAL: round 4, structural, after review NO-GO rounds 1 to 3; not yet re-reviewed) |
 
 ## Table of contents
@@ -190,13 +190,13 @@ Until then the matrix must be run only from this vehicle.
   `tests/testing/test_live_guard.py`, `tests/testing/test_live_agent_harness.py`,
   `tests/testing/test_live_model_matrix_guarded.py`; mutation runner `tests/testing/run_live_harness_mutants.py`
   (runs without arguments: its own temp work directory and the sandbox below; an empty `--sandbox` is
-  refused); sandbox `tests/testing/hermetic_sandbox.sh` (bwrap `--unshare-net`, tmpfs
+  refused); sandbox `tests/testing/fixtures/hermetic_sandbox.sh` (bwrap `--unshare-net`, tmpfs
   over the real evidence base, the anchor registry directory and every agent home, canaries over curl, ssh and the
   agent binaries, `env -i`; it self-checks the masks before running anything).
 
 ## Last verified
 
-2026-12-09 (round 4): hermetic suites only, run inside `tests/testing/hermetic_sandbox.sh` (bwrap `--unshare-net`,
+2026-12-09 (round 4): hermetic suites only, run inside `tests/testing/fixtures/hermetic_sandbox.sh` (bwrap `--unshare-net`,
 tmpfs over the real evidence base, the anchor registry and the agent homes, canary binaries): 178 tests, three GREEN
 runs with TMPDIR on disk and three with TMPDIR on tmpfs, 0 canary hits. Mutation runner: baselines GREEN before and
 after, 99 mutants, 96 killed, 3 recorded EQUIVALENT with their reason in the runner (R14, V06b, B24), 0 survivors;

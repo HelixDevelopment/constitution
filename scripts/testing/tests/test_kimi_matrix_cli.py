@@ -487,7 +487,7 @@ class TierAGuards(Env):
             (kh.parent / C.CANARY_HOOK_LOG).unlink(missing_ok=True)
             (kh.parent / C.CANARY_HOOK_LOG).symlink_to(secret)
             planted.append(d)
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "fixtures"))
         from kimi_matrix_witness import OpenWitness
         w = OpenWitness(str(secret))
         try:

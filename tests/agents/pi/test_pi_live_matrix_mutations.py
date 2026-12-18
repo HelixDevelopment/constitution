@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paired §1.1 mutations of tests/agents/pi/pi_live_matrix.py, each run through the WHOLE hermetic logic suite.
+"""Paired §1.1 mutations of tests/agents/pi/fixtures/pi_live_matrix.py, each run through the WHOLE hermetic logic suite.
 
 Nothing is ever written into the checkout this file is run from: a private copy of the repository (a shared clone plus the
 uncommitted files) is made under this run's own temp root, so a killed run leaves at most a stray temp directory. Each mutation
@@ -23,7 +23,7 @@ import argparse, concurrent.futures, os, pathlib, secrets, shutil, subprocess, s
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-H = HERE / "pi_live_matrix.py"
+H = HERE / "fixtures" / "pi_live_matrix.py"
 SUITE = HERE / "test_pi_live_matrix_logic.py"
 SKIP_CASES = ["H_no_auth_hash_evidence_in_branch"]
 F = "    if False:\n"
@@ -147,7 +147,7 @@ def make_tree(dst):
 def run_one(name, old, new, src, tree):
     """Runs the suite against a copy (mutated unless old is None) inside a private temp root, so every sandbox and fixture the
     run creates lands there. Returns (line, killed, leaked): leaked lists whatever the run left in its root."""
-    m = tree / HERE.relative_to(REPO) / (".mut_%s_%s.py" % (name, secrets.token_hex(3)))
+    m = tree / H.parent.relative_to(REPO) / (".mut_%s_%s.py" % (name, secrets.token_hex(3)))
     root = tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=TMP)
     try:
         m.write_text(src if old is None else src.replace(old, new))

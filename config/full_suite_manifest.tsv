@@ -970,6 +970,8 @@ scripts/testing/test_live_claude_matrix.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_jail.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	auto
 scripts/testing/test_summarize_matrix_run.py	py	entry	default	python3	-	auto
+scripts/testing/tests/fixtures/kimi_credential_open_instrument.py	py	fixture	-	-	-	fixture path (not a test entry point)
+scripts/testing/tests/fixtures/kimi_matrix_witness.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (the control needle was hidden because the mutant copy lay under the home directory, which the suite masks); fixed 2026-12-18 (copy under /var/tmp): control PASS, O01 and C04 KILLED; full mutant list not run
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
@@ -999,6 +1001,9 @@ tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
+tests/agents/pi/fixtures/fake_pi.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/agents/pi/fixtures/pi_decision_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/agents/pi/fixtures/pi_live_matrix.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/agents/pi/test_pi_live_matrix_logic.py	py	member	default	-	tests/agents/pi/test_pi_live_matrix_logic.sh	auto: invoked by tests/agents/pi/test_pi_live_matrix_logic.sh
 tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL; cause: TMPDIR under the home directory, which the harness refuses; fixed 2026-12-18 (wrapper uses /var/tmp then): 67 of 67 PASS, was 13 of 67
 tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (same cause: temp root under home); fixed 2026-12-18 (temp root under /var/tmp, mutants written to a private copy of the checkout): control 66 of 66 PASS, R1_net_check_dropped KILLED; full mutation list not run
@@ -1276,6 +1281,7 @@ tests/net/stub_servers.py	py	excluded	-	-	-	reason: fake: stub HTTP servers the 
 tests/net/test_capability_matrix.sh	sh	entry	default	bash	-	auto
 tests/net/test_lib_encoding.sh	sh	entry	default	sh	-	auto
 tests/net/test_py_encoding.py	py	entry	default	python3	-	auto
+tests/opencode_live/fixtures/ast_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/opencode_live/fixtures/endpoint_fixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/opencode_live/fixtures/fence.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/opencode_live/fixtures/mcp_probe.py	py	fixture	-	-	-	fixture path (not a test entry point)
@@ -1443,6 +1449,8 @@ tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/fake_curl.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/hermetic_sandbox.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/live_testkit.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/path_canary.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/run_live_harness_mutants.py	py	entry	heavy	python3	-	needs no arguments since 2026-12-17 (own work directory, hermetic sandbox); full mutant run not measured here
 tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)

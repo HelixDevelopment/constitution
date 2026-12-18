@@ -1,7 +1,7 @@
 # Kimi Code live matrix: structural re-scope, round 2
 
-**Revision:** 1
-**Last modified:** 2026-12-18T05:23:23Z
+**Revision:** 2
+**Last modified:** 2026-12-18T06:14:46Z
 
 | Field | Value |
 | --- | --- |
@@ -100,7 +100,7 @@ Zero model calls. Tripwire (stat only): config, credential and credentials direc
 `credential_open_instrument.json`: control needle seen; 0 opens under the real kimi homes; 1 open of the
 harness's own planted probe needle in its scratch fixture. **Round 3 note (R2-12):** the command that produced
 this file is not in the repository and it has no sha256 sidecar, so its producer is UNCONFIRMED. Round 3 adds
-the producer `scripts/testing/tests/kimi_credential_open_instrument.py`, which writes the sidecar.
+the producer `scripts/testing/tests/fixtures/kimi_credential_open_instrument.py` (moved there 2026-12-18), which writes the sidecar.
 
 | K0 | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

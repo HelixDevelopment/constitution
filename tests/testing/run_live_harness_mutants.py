@@ -6,10 +6,10 @@ PURPOSE   Each mutant is applied to a fresh copy of the tree (exact-once needle 
           KILLED = at least one test fails or errors. Every mutant here MUST be KILLED.
 USAGE     run_live_harness_mutants.py [--workdir DIR] [--sandbox CMD] [--out FILE] [--jobs N] [MID ...]
           Without --workdir a temp directory outside the repository is made and removed again; without --sandbox the
-          mutants run in tests/testing/hermetic_sandbox.sh (work files under the work directory). An explicitly empty
+          mutants run in tests/testing/fixtures/hermetic_sandbox.sh (work files under the work directory). An explicitly empty
           --sandbox is refused.
             --workdir  scratch directory OUTSIDE the repository for the mutant copies (required)
-            --sandbox  command prefix for each suite run (REQUIRED, P3): tests/testing/hermetic_sandbox.sh ... --
+            --sandbox  command prefix for each suite run (REQUIRED, P3): tests/testing/fixtures/hermetic_sandbox.sh ... --
 INPUTS    the current tree (this file's repository); no network, no credentials, no real agent binary.
 OUTPUTS   one JSON object per mutant on stdout; --out writes the whole result map.
           A baseline run of the UNMUTATED copy is made before and after the mutants; a kill counts only between two
@@ -342,12 +342,12 @@ def mutate(a: argparse.Namespace, wd: pathlib.Path) -> int:
         return 64
     wd.mkdir(parents=True, exist_ok=True)
     if a.sandbox is None:
-        sb = ["bash", str(REPO / "tests/testing/hermetic_sandbox.sh"), "--tmpdir", str(wd / "tmp"),
+        sb = ["bash", str(REPO / "tests/testing/fixtures/hermetic_sandbox.sh"), "--tmpdir", str(wd / "tmp"),
               "--hits", str(wd / "hits/hits.log"), "--"]
     else:
         sb = a.sandbox.split()
     if not sb:  # P3: a mutant that disables a live refusal must never reach the real window state
-        print("refused: --sandbox is required (e.g. tests/testing/hermetic_sandbox.sh --tmpdir D --hits F --)",
+        print("refused: --sandbox is required (e.g. tests/testing/fixtures/hermetic_sandbox.sh --tmpdir D --hits F --)",
               file=sys.stderr)
         return 64
     # N2: a kill counts only between two GREEN baselines of the unmutated tree (same copy procedure, same sandbox)
