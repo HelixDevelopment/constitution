@@ -51,10 +51,12 @@
 #   cn_needle_covers <query> <needle>       -> rc 0 iff needle covers query
 #   cn_count <flags> <pattern> <target...>  -> CN_COUNT, CN_RC
 #   cn_count_noncarrier <flags> <pattern> <target...>
-#                                           -> CN_COUNT (comment lines excluded)
+#                                           -> CN_COUNT (carriers excluded; CN_RC 2 = blind)
+#   cn_count_noncarrier_scoped <scope> <flags> <pattern> <file>
 #   cn_certified_absence <flags> <needle> <pattern> <target...>
 #   cn_certified_absence_noncarrier <flags> <needle> <pattern> <target...>
-#        both set CN_RESULT to one of
+#   cn_certified_absence_noncarrier_scoped <scope> <flags> <needle> <pattern> <file>
+#        all three set CN_RESULT to one of
 #            PRESENT | ABSENT | INSTRUMENT_BLIND | NEEDLE_CLASS_MISMATCH
 #        and return  0 (PRESENT/ABSENT) | 3 (blind) | 4 (class mismatch)
 #   cn_reset / cn_pass / cn_fail / cn_blind / cn_skip / cn_summary
@@ -194,58 +196,31 @@ cn_count() {
 #   heredoc body introduced by ':' / 'true' carrier    n/a       (no-op doc block)
 #   any other heredoc body (cat <<EOF ...)  code       n/a       (emitted data)
 #
-# Language: CN_LANG=sh|go, else *.go -> go, everything else -> sh.
-# Scope:    CN_SCOPE_FUNC=<name> (shell only) restricts BOTH the needle and the
-#           query to that function's body (header line included), so a seam's
-#           identity is part of the instrument: an emitter in a sibling function
-#           never satisfies it, and an absent function yields a needle count of 0
-#           (INSTRUMENT_BLIND), never a certified absence.
+# Language: decided by the target's file extension ONLY (*.go -> go, everything
+#           else -> sh). There is NO ambient language or scope variable: a
+#           stripper steered by the environment is an uncovered ambient read.
+# Scope:    the *_scoped entry points take the seam function NAME as an ARGUMENT
+#           (shell only, exactly one regular-file target). Both the needle and the
+#           query are then confined to that function's body, header included, so a
+#           seam's identity is part of the instrument: an emitter in a sibling
+#           function never satisfies it. The LAST top-level definition of the name
+#           wins (the one the shell finally binds). An absent seam is BLIND.
+#
+# FAIL-CLOSED: the shell stripper is a real tokenizer (quotes, $() ${} $(( ))
+# [[ ]] backticks, heredocs, case, continuations). Any construct it does not
+# model, and any unterminated quote/frame/heredoc/seam, yields a BLIND marker
+# instead of a guessed classification: a carrier decision the tool cannot make is
+# reported as INSTRUMENT_BLIND, never as a clean artifact.
 # ---------------------------------------------------------------------------
-_cn_strip_awk='
-function strip_sh(line,   n,i,c,out,prev,j,d,q,t,k,w,strip) {
-    n = length(line); out = ""; i = 1; opens = 0; closes = 0
-    while (i <= n) {
-        c = substr(line, i, 1)
-        if (sq) { out = out c; if (c == Q) sq = 0; i++; continue }
-        if (dq) {
-            if (c == "\\") { out = out substr(line, i, 2); i += 2; continue }
-            out = out c; if (c == "\"") dq = 0; i++; continue
-        }
-        if (c == "\\") { out = out substr(line, i, 2); i += 2; continue }
-        if (c == Q) { sq = 1; out = out c; i++; continue }
-        if (c == "\"") { dq = 1; out = out c; i++; continue }
-        if (c == "#") {
-            prev = (i > 1) ? substr(line, i - 1, 1) : " "
-            if (prev ~ /[ \t;|&(]/) break
-        }
-        if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
-            j = i + 2; strip = 0
-            if (substr(line, j, 1) == "-") { strip = 1; j++ }
-            while (substr(line, j, 1) ~ /[ \t]/) j++
-            q = substr(line, j, 1); d = ""
-            if (q == Q || q == "\"") {
-                k = j + 1
-                while (k <= n && substr(line, k, 1) != q) { d = d substr(line, k, 1); k++ }
-                j = k + 1
-            } else {
-                if (q == "\\") j++
-                if (substr(line, j, 1) ~ /[A-Za-z_]/) {
-                    while (j <= n && substr(line, j, 1) ~ /[A-Za-z0-9_.-]/) { d = d substr(line, j, 1); j++ }
-                }
-            }
-            if (d != "") {
-                hd = d; hdstrip = strip
-                t = out; sub(/^[ \t]+/, "", t); sub(/[ \t].*$/, "", t)
-                hdcar = (t == ":" || t == "true") ? 1 : 0
-                out = out substr(line, i, j - i); i = j; continue
-            }
-        }
-        if (c == "{") opens++
-        if (c == "}") closes++
-        out = out c; i++
-    }
-    return out
+_cn_strip_awk='# Carrier stripper (shell: a real tokenizer, Go: a line lexer). Fail-closed: anything unmodelled yields a BLIND marker.
+BEGIN { Q = sprintf("%c", 39); US = sprintf("%c", 31); N = 0; BM = "CN-STRIP-BLIND" US }
+{ L[++N] = $0 }
+END {
+    if (lang == "go") run_go(); else run_sh()
 }
+function mark(r) { print BM r }
+
+# ---------------------------------------------------------------- Go
 function strip_go(line,   n,i,c,out,e) {
     n = length(line); out = ""; i = 1
     while (i <= n) {
@@ -272,49 +247,386 @@ function strip_go(line,   n,i,c,out,e) {
     }
     return out
 }
-BEGIN { Q = sprintf("%c", 39) }
-{
-    line = $0
-    if (lang == "go") out = strip_go(line)
-    else if (hd != "") {
-        t = line
-        if (hdstrip) sub(/^\t+/, "", t)
-        if (t == hd) { hd = ""; out = "" }
-        else out = hdcar ? "" : line
-        opens = 0; closes = 0
-    } else out = strip_sh(line)
-    if (scope == "" || lang == "go") { print out; next }
-    if (!insc) {
-        if (out ~ ("^[ \t]*(function[ \t]+)?" scope "[ \t]*\\(\\)") || out ~ ("^[ \t]*function[ \t]+" scope "([ \t{]|$)")) {
-            insc = 1; depth = 0; started = 0
+function run_go(   i) {
+    blk = 0; raw = 0
+    for (i = 1; i <= N; i++) print strip_go(L[i])
+    if (blk || raw) mark("unterminated block comment or raw string at end of file")
+}
+
+# ---------------------------------------------------------------- shell
+function um(r, l) { if (UM == "") { UM = r; UML = (l == "") ? ln : l } halt = 1 }
+function suppressed() {
+    if (!noarg) return 0
+    if (fd == nad) return 1
+    if (FT[fd] == "D" && FSU[fd]) return 1
+    return 0
+}
+function emit(s) { if (!suppressed()) cur_out = cur_out s }
+function emitS(s) { cur_out = cur_out s }
+function wmark() {
+    if (W == "") { WP = 1; WSC = length(cur_out) + 1; WSL = ln; WCMD = cmdpos; WPF = patfirst }
+    W = W "~"; WP = 0
+}
+function wadd(c, plain) {
+    if (W == "") { WP = 1; WSC = length(cur_out) + 1; WSL = ln; WCMD = cmdpos; WPF = patfirst }
+    W = W c
+    if (!plain) WP = 0
+    emit(c)
+}
+function push(t, x, y,   s) {
+    s = suppressed()
+    SW[fd] = W; SWP[fd] = WP; SWC[fd] = WSC; SWL[fd] = WSL; SWM[fd] = WCMD; SCP[fd] = cmdpos
+    SRP[fd] = redirpend; SRS[fd] = redirsave; SNA[fd] = noarg; SNAD[fd] = nad; SFP[fd] = fnpend
+    fd++; FT[fd] = t; FX[fd] = x; FY[fd] = y; FSU[fd] = s; FL[fd] = ln
+    W = ""; WP = 1; noarg = 0; redirpend = 0; fnpend = 0
+}
+function pop(   f) {
+    f = fd
+    while (cs > 0 && CSd[cs] >= f) { um("case statement not closed inside a nested construct"); cs-- }
+    fd--
+    W = SW[fd]; WP = SWP[fd]; WSC = SWC[fd]; WSL = SWL[fd]; WCMD = SWM[fd]; cmdpos = SCP[fd]
+    redirpend = SRP[fd]; redirsave = SRS[fd]; noarg = SNA[fd]; nad = SNAD[fd]; fnpend = SFP[fd]
+}
+function nl() {
+    O[ln] = cur_out; cur_out = ""; ln++; col = 1
+    if (ln <= N) { cur = L[ln]; len = length(cur) } else { cur = ""; len = 0 }
+}
+function heredoc_bodies(   k, line, t, found) {
+    O[ln] = cur_out; cur_out = ""
+    for (k = 1; k <= hdn; k++) {
+        found = 0
+        while (ln + 1 <= N) {
+            ln++; line = L[ln]
+            t = line
+            if (HDs[k]) sub(/^\t+/, "", t)
+            if (t == HD[k]) { O[ln] = ""; found = 1; break }
+            O[ln] = HDc[k] ? "" : line
         }
+        if (!found) { um("unterminated here-document", HDl[k]); return }
     }
-    if (insc) {
-        print out
-        depth += opens - closes
-        if (opens > 0) started = 1
-        if (started && depth <= 0) insc = 0
-    } else print ""
+    hdn = 0
+    ln++; col = 1
+    if (ln <= N) { cur = L[ln]; len = length(cur) } else { cur = ""; len = 0 }
+}
+function sqspan(   sl) {
+    sl = ln
+    emit(Q); col++
+    while (1) {
+        if (col > len) { if (ln >= N) { um("unterminated single-quoted string", sl); return } nl(); continue }
+        c = substr(cur, col, 1)
+        emit(c); col++
+        if (c == Q) return
+    }
+}
+function ansispan(   sl, c) {
+    sl = ln
+    emit(Q); col++
+    while (1) {
+        if (col > len) { if (ln >= N) { um("unterminated $-quoted string", sl); return } nl(); continue }
+        c = substr(cur, col, 1)
+        if (c == "\\") { emit(substr(cur, col, 2)); col += 2; continue }
+        emit(c); col++
+        if (c == Q) return
+    }
+}
+function bq(   sl, c) {
+    sl = ln
+    emit("`"); col++
+    while (1) {
+        if (col > len) { um("backquoted command substitution spanning lines", sl); return }
+        c = substr(cur, col, 1)
+        if (c == "\\") { emit(substr(cur, col, 2)); col += 2; continue }
+        if (c == Q || c == "\"" || c == "#" || (c == "$" && substr(cur, col + 1, 1) == "(")) { um("quote, comment or nested substitution inside backquotes", sl); return }
+        emit(c); col++
+        if (c == "`") return
+    }
+}
+# dollar forms shared by every frame that expands: sets wmark first when the frame owns a word
+function dollar(own,   c2, c3) {
+    c2 = substr(cur, col + 1, 1); c3 = substr(cur, col + 2, 1)
+    if (c2 == "(" && c3 == "(") { if (own) wmark(); emitS("$(("); col += 3; push("A", 2, "w"); return }
+    if (c2 == "(") { if (own) wmark(); emitS("$("); col += 2; push("C", 0, ""); cmdpos = 1; return }
+    if (c2 == "{") { if (own) wmark(); emitS("${"); col += 2; push("B", (FT[fd] == "D" || (FT[fd] == "B" && FX[fd])) ? 1 : 0, ""); return }
+    if (c2 == "[") { um("old-style $[ ] arithmetic"); return }
+    if (own && c2 == Q) { wmark(); emit("$"); col++; ansispan(); return }
+    if (own) wmark()
+    emit("$"); col++
+}
+function begin_candidate(sc, sl) {
+    if (cdepth != 0 || gdepth != 0 || fd != 1) { um("seam definition nested in a compound command or group (a conditional definition is undecidable)"); return }
+    scst = 1; CSC = sc; CSL = sl
+}
+function open_region() { Rn++; RSl[Rn] = CSL; RSc[Rn] = CSC }
+function close_region() { REl[Rn] = ln; REc[Rn] = length(cur_out); scst = 0; ndef++ }
+function word_event(w, wc, wp,   ncp, rest, asg) {
+    if (FT[fd] == "K") { if (w == "]]" && wp) { pop(); cmdpos = 0 } ; return }
+    ncp = 0
+    if (scst == 1 || scst == 2) {
+        if (wp && w == "{") { gdepth++; scst = 3; open_region(); cmdpos = 1; fnpend = 0; return }
+        um("seam header not followed by a brace group or a subshell body"); return
+    }
+    if (wc && !fnpend) {
+        asg = (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/)
+        if (asg) { cmdpos = 1; return }
+    }
+    if (fnpend && !wc) {
+        fnpend = 0
+        if (scope != "" && wp && w == scope) begin_candidate(FNSC, FNSL)
+        cmdpos = 0; return
+    }
+    fnpend = 0
+    if (wc) {
+        cmdw = w
+        if (wp && (w == ":" || w == "true")) { noarg = 1; nad = fd } else noarg = 0
+    }
+    if (wc && wp) {
+        if (w == "{") { gdepth++; ncp = 1 }
+        else if (w == "}") { if (gdepth > 0) gdepth--; ncp = 0; if (scst == 3 && gdepth == 0) close_region() }
+        else if (w == "then" || w == "do" || w == "else" || w == "elif" || w == "!" || w == "time") ncp = 1
+        else if (w == "if" || w == "while" || w == "until") { cdepth++; ncp = 1 }
+        else if (w == "for" || w == "select") { cdepth++; ncp = 0 }
+        else if (w == "fi" || w == "done") { if (cdepth > 0) cdepth--; ncp = 0 }
+        else if (w == "case") { cs++; CSd[cs] = fd; CSs[cs] = 1; cdepth++; ncp = 0 }
+        else if (w == "esac") { if (cs > 0 && CSd[cs] == fd) { cs--; if (cdepth > 0) cdepth-- } ncp = 0 }
+        else if (w == "function") { fnpend = 1; FNSC = WSC; FNSL = WSL; ncp = 0 }
+        else if (w == "[[") { cmdpos = 0; push("K", 0, ""); return }
+        else if (scope != "" && w == scope) {
+            rest = substr(cur, col)
+            if (rest ~ /^[ \t]*\([ \t]*\)/) begin_candidate(WSC, WSL)
+            ncp = 0
+        }
+        else ncp = 0
+        cmdpos = ncp; return
+    }
+    if (cs > 0 && CSd[cs] == fd && CSs[cs] == 1 && wp && w == "in") { CSs[cs] = 2; patfirst = 1; cmdpos = 1; return }
+    if (wc && cs > 0 && CSd[cs] == fd && CSs[cs] == 2 && wp && w == "esac") { cs--; if (cdepth > 0) cdepth--; cmdpos = 0; return }
+    cmdpos = ncp
+}
+function wend(   w, wc, wp) {
+    if (W == "") return
+    w = W; wc = WCMD; wp = WP; W = ""; WP = 1
+    if (redirpend) { redirpend = 0; cmdpos = redirsave; return }
+    word_event(w, wc, wp)
+}
+function heredoc_op(   j, strip, d, c, q, k, car) {
+    j = col + 2; strip = 0
+    if (substr(cur, j, 1) == "-") { strip = 1; j++ }
+    while (substr(cur, j, 1) ~ /^[ \t]$/) j++
+    d = ""
+    while (j <= len) {
+        c = substr(cur, j, 1)
+        if (c == Q) { k = index(substr(cur, j + 1), Q); if (k == 0) { um("heredoc delimiter quote not closed"); return } d = d substr(cur, j + 1, k - 1); j += k + 1; continue }
+        if (c == "\"") { k = index(substr(cur, j + 1), "\""); if (k == 0) { um("heredoc delimiter quote not closed"); return } d = d substr(cur, j + 1, k - 1); j += k + 1; continue }
+        if (c == "\\") { d = d substr(cur, j + 1, 1); j += 2; continue }
+        if (c ~ /^[ \t;&|()<>]$/) break
+        d = d c; j++
+    }
+    if (d == "") { um("here-document delimiter not understood"); return }
+    hdn++; HD[hdn] = d; HDs[hdn] = strip; HDc[hdn] = noarg ? 1 : 0; HDl[hdn] = ln
+    emitS(substr(cur, col, j - col)); col = j
+}
+function step_normal(   c, c2, c3, t) {
+    if (col > len) {
+        wend()
+        if (hdn > 0) heredoc_bodies(); else nl()
+        cmdpos = 1; noarg = 0
+        if (cs > 0 && CSd[cs] == fd && CSs[cs] == 2) patfirst = 1
+        return
+    }
+    c = substr(cur, col, 1)
+    if (c == "\\") {
+        if (col == len) { emitS(c); col++; nl(); return }
+        wmark(); emit(substr(cur, col, 2)); col += 2; return
+    }
+    if (c == Q) { wmark(); sqspan(); return }
+    if (c == "\"") { wmark(); emit(c); col++; push("D", 0, ""); return }
+    if (c == "`") { wmark(); bq(); return }
+    if (c == "$") { dollar(1); return }
+    if (c == "#") {
+        if (W == "") { col = len + 1; return }
+        wadd(c, 1); col++; return
+    }
+    if (c == " " || c == "\t") { wend(); emitS(c); col++; return }
+    if (c == ";") {
+        wend()
+        if (scst == 1 || scst == 2) { um("seam header interrupted"); return }
+        if (cs > 0 && CSd[cs] == fd && CSs[cs] == 3 && substr(cur, col + 1, 1) == ";") {
+            t = (substr(cur, col + 2, 1) == "&") ? 3 : 2
+            emitS(substr(cur, col, t)); col += t; CSs[cs] = 2; patfirst = 1; cmdpos = 1; noarg = 0; return
+        }
+        if (cs > 0 && CSd[cs] == fd && CSs[cs] == 3 && substr(cur, col + 1, 1) == "&") { emitS(";&"); col += 2; CSs[cs] = 2; patfirst = 1; cmdpos = 1; noarg = 0; return }
+        emitS(c); col++; cmdpos = 1; noarg = 0; return
+    }
+    if (c == "&" || c == "|") {
+        wend()
+        if (scst == 1 || scst == 2) { um("seam header interrupted"); return }
+        c2 = substr(cur, col + 1, 1)
+        if (c2 == c || (c == "|" && c2 == "&")) { emitS(c c2); col += 2 } else { emitS(c); col++ }
+        cmdpos = 1; noarg = 0; return
+    }
+    if (c == "(") {
+        wend()
+        if (cs > 0 && CSd[cs] == fd && CSs[cs] == 2 && patfirst) { emitS(c); col++; return }
+        if (substr(cur, col + 1, 1) == "(" && cmdpos && scst == 0) { emitS("(("); col += 2; push("A", 2, "c"); return }
+        if (scst == 2) { scst = 5; sfd = fd; open_region() }
+        emitS(c); col++; push("P", 0, ""); cmdpos = 1; return
+    }
+    if (c == ")") {
+        wend()
+        if (cs > 0 && CSd[cs] == fd && CSs[cs] == 2) { emitS(c); col++; CSs[cs] = 3; patfirst = 0; cmdpos = 1; noarg = 0; return }
+        if (FT[fd] == "C") { emitS(c); col++; pop(); return }
+        if (FT[fd] == "P") {
+            emitS(c); col++; pop()
+            if (scst == 1 && fd == 1) scst = 2
+            else if (scst == 5 && fd == sfd) close_region()
+            cmdpos = 1; return
+        }
+        um("unbalanced closing parenthesis"); return
+    }
+    if (c == "<" || c == ">") {
+        wend()
+        c2 = substr(cur, col + 1, 1); c3 = substr(cur, col + 2, 1)
+        if (c == "<" && c2 == "<" && c3 == "<") { emitS("<<<"); col += 3; redirpend = 1; redirsave = cmdpos; return }
+        if (c == "<" && c2 == "<") { heredoc_op(); return }
+        if (c2 == "(") { emitS(c "("); col += 2; redirpend = 0; push("C", 0, ""); cmdpos = 1; return }
+        if (c2 == ">" || c2 == "&" || c2 == "|") { emitS(c c2); col += 2 } else { emitS(c); col++ }
+        redirpend = 1; redirsave = cmdpos; return
+    }
+    wadd(c, 1); col++
+}
+function step_dq(   c) {
+    if (col > len) { if (hdn > 0) { um("here-document pending inside a string"); return } nl(); return }
+    c = substr(cur, col, 1)
+    if (c == "\\") { emit(substr(cur, col, 2)); col += 2; return }
+    if (c == "\"") { emit(c); col++; pop(); return }
+    if (c == "$") { dollar(0); return }
+    if (c == "`") { bq(); return }
+    emit(c); col++
+}
+function step_param(   c) {
+    if (col > len) { if (hdn > 0) { um("here-document pending inside a parameter expansion"); return } nl(); return }
+    c = substr(cur, col, 1)
+    if (c == "}") { emit(c); col++; pop(); return }
+    if (c == "\\") { emit(substr(cur, col, 2)); col += 2; return }
+    if (c == Q) {
+        if (FX[fd]) { emit(c); col++; return }
+        sqspan(); return
+    }
+    if (c == "\"") { emit(c); col++; push("D", 0, ""); return }
+    if (c == "$" && substr(cur, col + 1, 1) == Q) { emit("$"); col++; ansispan(); return }
+    if (c == "$") { dollar(0); return }
+    if (c == "`") { bq(); return }
+    emit(c); col++
+}
+function step_arith(   c) {
+    if (col > len) { if (hdn > 0) { um("here-document pending inside arithmetic"); return } nl(); return }
+    c = substr(cur, col, 1)
+    if (c == "\\") { emit(substr(cur, col, 2)); col += 2; return }
+    if (c == Q) { sqspan(); return }
+    if (c == "\"") { emit(c); col++; push("D", 0, ""); return }
+    if (c == "$") { dollar(0); return }
+    if (c == "`") { bq(); return }
+    if (c == "(") { FX[fd]++; emit(c); col++; return }
+    if (c == ")") {
+        if (FX[fd] == 2) {
+            if (substr(cur, col + 1, 1) != ")") { um("ambiguous (( ... ) construct"); return }
+            emitS("))"); col += 2
+            t = FY[fd]; pop()
+            if (t == "c") cmdpos = 0
+            return
+        }
+        FX[fd]--; emit(c); col++; return
+    }
+    emit(c); col++
+}
+function step_cond(   c) {
+    if (col > len) { wend(); if (hdn > 0) { um("here-document pending inside [[ ]]"); return } nl(); return }
+    c = substr(cur, col, 1)
+    if (c == "\\") { wmark(); emit(substr(cur, col, 2)); col += 2; return }
+    if (c == Q) { wmark(); sqspan(); return }
+    if (c == "\"") { wmark(); emit(c); col++; push("D", 0, ""); return }
+    if (c == "`") { wmark(); bq(); return }
+    if (c == "$") { dollar(1); return }
+    if (c == "#" && W == "") { col = len + 1; return }
+    if (c == " " || c == "\t") { wend(); emitS(c); col++; return }
+    if (c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == "<" || c == ">") { wend(); emitS(c); col++; return }
+    wadd(c, 1); col++
+}
+function run_sh(   i, t, r, f, line, ok) {
+    ln = 1; col = 1; cur = (N >= 1) ? L[1] : ""; len = length(cur); cur_out = ""
+    fd = 1; FT[1] = "T"; FSU[1] = 0; FL[1] = 1
+    W = ""; WP = 1; cmdpos = 1; patfirst = 0; noarg = 0; nad = 0; redirpend = 0; fnpend = 0
+    cs = 0; hdn = 0; gdepth = 0; cdepth = 0; scst = 0; Rn = 0; ndef = 0; UM = ""; halt = 0
+    while (ln <= N && !halt) {
+        t = FT[fd]
+        if (t == "D") step_dq()
+        else if (t == "B") step_param()
+        else if (t == "A") step_arith()
+        else if (t == "K") step_cond()
+        else step_normal()
+    }
+    if (UM == "") {
+        wend()
+        if (fd > 1) um("unterminated construct (quote, substitution or group)", FL[fd])
+        else if (scst != 0) um("seam definition not closed before end of file", CSL)
+        else if (cs > 0) um("case statement not closed", 1)
+        if (UM == "") O[ln] = cur_out
+    }
+    if (UM != "" && scope != "" && Rn >= 1 && scst == 0 && !(UML == "")) {
+        ok = 1
+        for (i = UML; i <= N; i++) {
+            line = L[i]
+            if (line ~ ("(^|[^A-Za-z0-9_])" scope "[ \t]*\\(") || line ~ ("function[ \t]+" scope "([^A-Za-z0-9_]|$)")) { ok = 0; break }
+        }
+        if (ok) UM = ""
+    }
+    if (UM != "") { mark(UM " (line " UML ")"); return }
+    if (scope != "" && Rn < 1) { mark("seam function " scope " not defined in the reader"); return }
+    if (scope == "") { for (i = 1; i <= N; i++) print O[i]; return }
+    r = Rn
+    for (i = 1; i <= N; i++) {
+        line = O[i]
+        if (i < RSl[r] || i > REl[r]) { print ""; continue }
+        f = 1; t = length(line)
+        if (i == RSl[r]) f = RSc[r]
+        if (i == REl[r]) t = REc[r]
+        print substr(line, f, t - f + 1)
+    }
 }
 '
 
-# _cn_strip_file <file> — prints the file with carriers removed (see table).
-_cn_strip_file() {
-    _cn_sl=${CN_LANG:-}
-    if [ -z "$_cn_sl" ]; then
-        case $1 in *.go) _cn_sl=go ;; *) _cn_sl=sh ;; esac
-    fi
-    awk -v lang="$_cn_sl" -v scope="${CN_SCOPE_FUNC:-}" "$_cn_strip_awk" "$1"
+# _cn_scope_ok <scope> — a scope is empty or a plain identifier.
+_cn_scope_ok() {
+    case $1 in
+        '') return 0 ;;
+        [0-9]*|*[!A-Za-z0-9_]*) return 1 ;;
+    esac
+    return 0
 }
 
-# cn_count_noncarrier <flags> <pattern> <target...>
-#   As cn_count, but only text that survives the carrier stripper is searched
-#   (see the decision table above). File SELECTION (-R, --include, --exclude)
-#   is done by grep -l over the raw targets; the counting is done on the
-#   stripped stream with the selection flags removed.
-cn_count_noncarrier() {
-    _cn_flags=$1; shift
-    _cn_pat=$1;   shift
+# _cn_strip_file <file> <scope> — prints the file with carriers removed. The
+# language comes from the file extension only. On an unmodelled construct the
+# LAST output line is the BLIND marker (CN-STRIP-BLIND, US, reason).
+_cn_strip_file() {
+    case $1 in *.go) _cn_sl=go ;; *) _cn_sl=sh ;; esac
+    awk -v lang="$_cn_sl" -v scope="$2" "$_cn_strip_awk" "$1"
+}
+
+# _cn_cnc <scope> <flags> <pattern> <target...> — shared body of the
+# noncarrier counters. Sets CN_COUNT, CN_RC, CN_DETAIL_EXTRA.
+_cn_cnc() {
+    _cn_scope=$1; _cn_flags=$2; _cn_pat=$3; shift 3
+    CN_COUNT=0; CN_RC=2; CN_DETAIL_EXTRA=''
+    _cn_us=$(printf '\037')
+    if ! _cn_scope_ok "$_cn_scope"; then
+        CN_DETAIL_EXTRA="invalid scope name"; return 0
+    fi
+    if [ -n "$_cn_scope" ]; then
+        if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            CN_DETAIL_EXTRA="a scoped count needs exactly one regular-file target"; return 0
+        fi
+        case $1 in *.go) CN_DETAIL_EXTRA="a seam scope is shell-only"; return 0 ;; esac
+    fi
     _cn_cflags=''
     for _cn_w in $_cn_flags; do
         case $_cn_w in
@@ -325,7 +637,6 @@ cn_count_noncarrier() {
     # shellcheck disable=SC2086
     _cn_files=$(grep $_cn_flags -l -e '' "$@" 2>/dev/null)
     _cn_lrc=$?
-    CN_COUNT=0
     if [ "$_cn_lrc" -ge 2 ]; then CN_RC=$_cn_lrc; return 0; fi
     _cn_total=0
     _cn_ifs=$IFS
@@ -333,9 +644,22 @@ cn_count_noncarrier() {
 '
     for _cn_f in $_cn_files; do
         IFS=$_cn_ifs
-        _cn_s=$(_cn_strip_file "$_cn_f")
+        _cn_s=$(_cn_strip_file "$_cn_f" "$_cn_scope")
+        _cn_last=$(printf '%s\n' "$_cn_s" | tail -n 1)
+        case $_cn_last in
+            CN-STRIP-BLIND"$_cn_us"*)
+                IFS=$_cn_ifs
+                CN_DETAIL_EXTRA="carrier stripper could not classify $_cn_f: ${_cn_last#CN-STRIP-BLIND"$_cn_us"}"
+                CN_COUNT=0; CN_RC=2; return 0 ;;
+        esac
         # shellcheck disable=SC2086
         _cn_c=$(printf '%s\n' "$_cn_s" | grep $_cn_cflags -c -e "$_cn_pat" 2>/dev/null)
+        _cn_crc=$?
+        if [ "$_cn_crc" -ge 2 ]; then
+            IFS=$_cn_ifs
+            CN_DETAIL_EXTRA="the count pass errored (grep rc=$_cn_crc: invalid pattern or flags)"
+            CN_COUNT=0; CN_RC=$_cn_crc; return 0
+        fi
         _cn_total=$((_cn_total + ${_cn_c:-0}))
     done
     IFS=$_cn_ifs
@@ -344,13 +668,40 @@ cn_count_noncarrier() {
     return 0
 }
 
+# cn_count_noncarrier <flags> <pattern> <target...>
+#   As cn_count, but only text that survives the carrier stripper is searched
+#   (see the decision table above). File SELECTION (-R, --include, --exclude)
+#   is done by grep -l over the raw targets; the counting is done on the
+#   stripped stream with the selection flags removed. CN_RC is 2 (never 1) when
+#   the stripper cannot classify a file or the count pass errors.
+cn_count_noncarrier() {
+    _cn_f1=$1; _cn_p1=$2; shift 2
+    _cn_cnc '' "$_cn_f1" "$_cn_p1" "$@"
+}
+
+# cn_count_noncarrier_scoped <scope> <flags> <pattern> <file>
+cn_count_noncarrier_scoped() {
+    _cn_s1=$1; _cn_f1=$2; _cn_p1=$3; shift 3
+    _cn_cnc "$_cn_s1" "$_cn_f1" "$_cn_p1" "$@"
+}
+
 # ---------------------------------------------------------------------------
 # The certification primitive
 # ---------------------------------------------------------------------------
 
+# _cn_run <kind> <scope> <flags> <pattern> <target...>
+_cn_run() {
+    _cn_kind=$1; _cn_rscope=$2; _cn_rflags=$3; _cn_rpat=$4; shift 4
+    case $_cn_kind in
+        plain) cn_count "$_cn_rflags" "$_cn_rpat" "$@"; CN_DETAIL_EXTRA='' ;;
+        *)     _cn_cnc "$_cn_rscope" "$_cn_rflags" "$_cn_rpat" "$@" ;;
+    esac
+}
+
 _cn_certify() {
-    _cn_counter=$1; shift
-    _cn_flags=$1;   shift
+    _cn_kind=$1;    shift
+    _cn_cscope=$1;  shift
+    _cn_cflags2=$1; shift
     _cn_needle=$1;  shift
     _cn_query=$1;   shift
 
@@ -366,13 +717,13 @@ _cn_certify() {
 
     # The needle goes through the SAME tool, the SAME flags and the SAME
     # targets: the PATH is part of the instrument (§11.4.201(7)(c)).
-    "$_cn_counter" "$_cn_flags" "$_cn_needle" "$@"
+    _cn_run "$_cn_kind" "$_cn_cscope" "$_cn_cflags2" "$_cn_needle" "$@"
     _cn_nrc=$CN_RC
     _cn_ncount=$CN_COUNT
 
     if [ "$_cn_nrc" -ge 2 ]; then
         CN_RESULT=INSTRUMENT_BLIND
-        CN_DETAIL="the instrument errored (rc=$_cn_nrc) on the needle; targets unreadable or tool failure — nothing was observed"
+        CN_DETAIL="the instrument errored (rc=$_cn_nrc) on the needle; targets unreadable, tool failure or unclassifiable input — nothing was observed${CN_DETAIL_EXTRA:+ ($CN_DETAIL_EXTRA)}"
         return 3
     fi
     if [ "$_cn_ncount" -eq 0 ]; then
@@ -381,10 +732,10 @@ _cn_certify() {
         return 3
     fi
 
-    "$_cn_counter" "$_cn_flags" "$_cn_query" "$@"
+    _cn_run "$_cn_kind" "$_cn_cscope" "$_cn_cflags2" "$_cn_query" "$@"
     if [ "$CN_RC" -ge 2 ]; then
         CN_RESULT=INSTRUMENT_BLIND
-        CN_DETAIL="the instrument errored (rc=$CN_RC) on the query although the needle was visible"
+        CN_DETAIL="the instrument errored (rc=$CN_RC) on the query although the needle was visible${CN_DETAIL_EXTRA:+ ($CN_DETAIL_EXTRA)}"
         return 3
     fi
     if [ "$CN_COUNT" -gt 0 ]; then
@@ -398,10 +749,16 @@ _cn_certify() {
 }
 
 # cn_certified_absence <flags> <needle> <query> <target...>
-cn_certified_absence() { _cn_certify cn_count "$@"; }
+cn_certified_absence() { _cn_certify plain '' "$@"; }
 
 # cn_certified_absence_noncarrier <flags> <needle> <query> <target...>
-cn_certified_absence_noncarrier() { _cn_certify cn_count_noncarrier "$@"; }
+cn_certified_absence_noncarrier() { _cn_certify nc '' "$@"; }
+
+# cn_certified_absence_noncarrier_scoped <scope> <flags> <needle> <query> <file>
+cn_certified_absence_noncarrier_scoped() {
+    _cn_sc1=$1; shift
+    _cn_certify nc "$_cn_sc1" "$@"
+}
 
 # ---------------------------------------------------------------------------
 # Verdict emission and tally
@@ -538,11 +895,10 @@ cn_selftest() {
 
     # CAR-*: the carrier class, enumerated by PROPERTY (decision table above).
     # Each fixture holds the token T = RealTok in exactly one shape.
-    _car() { # _car <id> <expected PRESENT|ABSENT> <lang> <file-content-printf-arg> <note>
-        printf '%b' "$4" > "$_st_dir/car_fix"
-        CN_LANG=$3 cn_certified_absence_noncarrier '-E' 'Anchor' 'RealTok' "$_st_dir/car_fix"
+    _car() { # _car <id> <expected PRESENT|ABSENT> <sh|go: also the file extension> <file-content-printf-arg> <note>
+        printf '%b' "$4" > "$_st_dir/car_fix.$3"
+        cn_certified_absence_noncarrier '-E' 'Anchor' 'RealTok' "$_st_dir/car_fix.$3"
         _st "$1" "$2" "$CN_RESULT" "$5"
-        unset CN_LANG
     }
     _car CAR-sh-code PRESENT sh 'Anchor\nRealTok\n' 'plain code line counts'
     _car CAR-sh-wholeline ABSENT sh 'Anchor\n# RealTok\n' 'whole-line # comment is a carrier'
@@ -556,7 +912,7 @@ cn_selftest() {
     _car CAR-sh-cat-heredoc PRESENT sh 'Anchor\ncat <<EOF\nRealTok\nEOF\n' 'body of a cat <<EOF is emitted data (code)'
     _car CAR-sh-after-heredoc PRESENT sh "Anchor\\n: <<'DOC'\\nx\\nDOC\\nRealTok\\n" 'code after a doc block counts again'
     _car CAR-sh-case-star-arm PRESENT sh 'Anchor\ncase $x in\n  *) echo RealTok ;;\nesac\n' 'a *) case arm is code, not a comment'
-    _car CAR-sh-case-star-arm-flush PRESENT sh 'Anchor\n*) RealTok ;;\n' 'flush-left *) is code'
+    _car CAR-sh-case-star-arm-flush PRESENT sh 'Anchor\ncase $x in\n*) RealTok ;;\nesac\n' 'flush-left *) arm is code'
     _car CAR-sh-sq-holds-dq ABSENT sh "Anchor\\necho '\"' # RealTok\\n" 'a " inside single quotes does not open a double-quoted span; the trailing comment is still a carrier'
     _car CAR-sh-multiline-dq PRESENT sh 'Anchor\necho "a\n# RealTok"\n' 'a # at line start INSIDE a multi-line double-quoted string is data'
     _car CAR-go-rawstring-slashes PRESENT go 'Anchor\ns := `\n// RealTok\n`\n' '// on a raw-string body line is data, not a comment'
@@ -570,12 +926,11 @@ cn_selftest() {
     _car CAR-go-string PRESENT go 'Anchor\ns := "// RealTok"\n' '// inside a string literal is data'
     _car CAR-go-rawstring PRESENT go 'Anchor\ns := `\nRealTok\n`\n' 'raw string body is data'
 
-    # SCOPE-*: seam identity (CN_SCOPE_FUNC) is part of the instrument.
+    # SCOPE-*: seam identity (the scope ARGUMENT) is part of the instrument.
     _scp() { # _scp <id> <expected> <file-content> <note>
         printf '%b' "$3" > "$_st_dir/scp_fix"
-        CN_SCOPE_FUNC=seam cn_certified_absence_noncarrier '-E' 'seam(\(|[[:space:]])' 'RealTok|RealTok2' "$_st_dir/scp_fix"
+        cn_certified_absence_noncarrier_scoped seam '-E' 'seam(\(|[[:space:]]|$)' 'RealTok|RealTok2' "$_st_dir/scp_fix"
         _st "$1" "$2" "$CN_RESULT" "$4"
-        unset CN_SCOPE_FUNC
     }
     _scp SCOPE-in-body PRESENT 'seam() {\n  echo RealTok\n}\n' 'emitter inside the seam body is found'
     _scp SCOPE-sibling-only ABSENT 'seam() { :; }\nother() {\n  echo RealTok\n}\n' 'emitter only in a sibling function is NOT the seam'

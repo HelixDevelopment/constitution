@@ -15,6 +15,7 @@
 - [Usage examples](#usage-examples)
 - [Exit-code contract](#exit-code-contract)
 - [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
+- [A5 guard (control needle, golden cases, carrier, seam identity)](#a5-guard-control-needle-golden-cases-carrier-seam-identity)
 - [Related scripts](#related-scripts)
 - [Last verified](#last-verified)
 
@@ -78,10 +79,10 @@ assertion* a mutation is aimed at.
 
 The A5 guard asserts, with verdicts read through `cn_verdict_of`:
 
-- the seam-only needle `cbg_validate_(waiver)(\(|[[:space:]])` is visible in the real reader (the verdict is the exact expected `FAIL` today, not merely "not BLIND");
+- the seam-only needle `cbg_validate_(waiver)(\(|[[:space:]]|$)` is visible in the real reader (the verdict is the exact expected `FAIL` today, not merely "not BLIND");
 - golden-TRUE (emitter inside `cbg_validate_waiver`) PASS; golden-FALSE, comment-carrier, and trailing-comment carrier (k1) FAIL; an emitter in a `*)` case arm (k2) PASS (a real emitter is never read as a comment); an emitter only in `cbg_init` (k3) or a sibling function (k9) FAIL (seam identity); refusal text only in a `: <<'DOC'` block (k4) FAIL; a needle only in a trailing comment (k5) or an absent seam (k7) BLIND;
 - BLIND/SKIP ordering: an unreadable reader is BLIND without `--standalone-canon`, SKIP with it, and a readable reader with the flag still PASSes;
-- mutants (wrong needle, needle naming another function, scope off, dead query, BRE dialect, query on a fixed path, carrier-counting certifier, always-pass, no BLIND branch, unreadable to FAIL, unreadable to SKIP, SKIP ignoring readability, class mismatch and its mismatch-to-PASS variant) each change the verdict. Every mutant must change exactly the declared number of lines. A needle weaker than the seam name is equivalent once the count is scoped to the seam body, which is why it is not a mutant.
+- mutants (wrong needle, needle naming another function, scope off, dead query, BRE dialect, query on a fixed path, carrier-counting certifier, always-pass, no BLIND branch, unreadable to FAIL, unreadable to SKIP, SKIP ignoring readability, class mismatch and its mismatch-to-PASS variant) each change the verdict. Every mutant must change exactly the declared number of lines. The reviewer mutants of round 3 (`G_*`: needle shape, scope, unreadable and standalone legs, verdict mapping, flags, query) are adopted as a verdict-vector panel: a mutant is killed when its verdict vector over 16 panel members differs from the unmutated gate. Three needle mutants (n1 weak, n4 dot, n5 no suffix) and the scope-not-reset mutant (s3) are EQUIVALENT after the round-4 redesign and are reported as such, with the proof printed by the test: the seam region is decided by the library tokenizer from the scope ARGUMENT, so the needle no longer carries seam identity and the scope is no longer ambient state.
 
 The owed wiring of the refusal codes into the waiver validator is tracked as `CON-PENDING-NEEDLE-GATES`. The test chains its cleanup trap with the harness's, so no `gm_pair.*` directory is left behind.
 
@@ -95,4 +96,4 @@ The owed wiring of the refusal codes into the waiver validator is tracked as `CO
 ## Last verified
 
 2026-12-05T04:44:00Z — read directly from
-`scripts/gates/cm_mechanism_observed_refusing_mutation_test.sh` (lines 1–20 and the tail). Not executed here.
+`scripts/gates/cm_mechanism_observed_refusing_mutation_test.sh` (lines 1–20 and the tail). EXECUTED 2026-12-18 in the round-4 worktree: `bash scripts/gates/cm_mechanism_observed_refusing_mutation_test.sh` exit 0, `=== A5 GUARD VALID ===` (verdict vector of 19 elements; mutants n1, n3, n4, n5 and s3 documented equivalent with the printed proof, every other adopted reviewer mutant killed).

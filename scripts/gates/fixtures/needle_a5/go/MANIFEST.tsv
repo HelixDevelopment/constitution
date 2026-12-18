@@ -1,0 +1,13 @@
+g01_escaped_quote_then_comment	ABSENT	escaped quote in string, trailing // carrier
+g02_rune_dquote_then_comment	ABSENT	rune '"' then // carrier
+g03_rune_escaped_squote	ABSENT	rune '\'' then // carrier
+g04_block_marker_in_string_then_call	PRESENT	/* inside a string, then a real call
+g05_block_close_then_call	PRESENT	call after */ on the closing line
+g06_go_nonnesting_block	PRESENT	Go block comments do not nest
+g07_url_in_string_then_call	PRESENT	// inside a string, real call after
+g08_url_in_string_then_comment	ABSENT	// inside a string, then a // carrier
+g09_raw_dquote_then_comment	ABSENT	raw string holding " then // carrier
+g10_division_then_comment	ABSENT	division then // carrier
+g11_string_with_backtick_then_comment	ABSENT	backtick inside interpreted string, then // carrier
+g12_unterminated_block_in_comment	PRESENT	/* inside a // comment must not open a block
+g13_string_ends_with_backslash	ABSENT	string "\\" then // carrier

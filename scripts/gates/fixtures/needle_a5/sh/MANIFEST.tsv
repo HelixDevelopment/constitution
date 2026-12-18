@@ -1,0 +1,47 @@
+s01_nested_quote_apostrophe	FAIL	ORACLE	FAIL	apostrophe inside a nested dq inside $() inside dq, then a TRAILING comment carrier
+s02_nested_quote_scope_leak	FAIL	ORACLE	FAIL	same nested quote; emitter only in a SIBLING function
+s03_here_string_trailing	FAIL	ORACLE	FAIL	bash here-string <<< then a TRAILING comment carrier
+s04_here_string_scope_leak	FAIL	ORACLE	FAIL	here-string in the seam; emitter only in a SIBLING function
+s05_arith_shift_trailing	FAIL	ORACLE	FAIL	arithmetic left shift by a variable, then a TRAILING comment carrier
+s06_colon_sq_block_comment	FAIL	ORACLE	FAIL	the : '...' multi-line block-comment idiom (no-op command, same property as : <<DOC)
+s07_cat_devnull_doc	PASS	DOCUMENTED-BOUNDARY	FAIL	doc block discarded via cat >/dev/null (table classifies as code)
+s08_true_heredoc	FAIL	ORACLE	FAIL	true <<DOC doc block
+s09_dash_heredoc_doc	FAIL	ORACLE	FAIL	: <<-DOC with tab-indented terminator
+s10_dash_heredoc_then_emitter	PASS	ORACLE	PASS	emitter after a <<- doc block must count
+s11_if_colon_heredoc	FAIL	ORACLE	FAIL	: <<DOC not first word of the line
+s12_line_continuation_hash	PASS	ORACLE	PASS	backslash-newline joins: foo#token is a WORD, not a comment (real emitter)
+s13_ansi_c_quote	FAIL	ORACLE	FAIL	ANSI-C $'...' with escaped quote, then TRAILING comment carrier
+s14_case_paren_hash	FAIL	ORACLE	FAIL	# right after a case-pattern ) 
+s15_param_default_nested_quote	FAIL	ORACLE	FAIL	nested quote inside ${x:-...} inside dq, then TRAILING comment carrier
+s16_awk_program_comment	PASS	DOCUMENTED-BOUNDARY	FAIL	comment inside an embedded awk program (quoted data per table)
+s17_semicolon_hash	FAIL	ORACLE	FAIL	;# comment without space (carrier)
+s18_escaped_quote_outside	FAIL	ORACLE	FAIL	\' outside quotes, then TRAILING comment carrier
+s19_dq_escaped_quote	FAIL	ORACLE	FAIL	escaped quote inside dq, then TRAILING comment carrier
+s20_hash_count_then_comment	FAIL	ORACLE	FAIL	${#x} then a real trailing comment carrier
+s21_doc_body_line_prefixed_by_delim	FAIL	ORACLE	FAIL	a : <<DOC doc block whose body has a line STARTING with the delimiter text (DOCx)
+t01_function_keyword	PASS	ORACLE	PASS	function keyword, no parens
+t02_function_keyword_parens	PASS	ORACLE	PASS	function keyword with parens
+t03_space_before_parens	PASS	ORACLE	PASS	name () {
+t04_same_name_redefinition	FAIL	ORACLE	FAIL	first (dead) definition emits; the LIVE second one does not
+t05_same_name_redefinition_rev	PASS	ORACLE	PASS	the LIVE second definition emits
+t06_nested_helper_called	PASS	ORACLE	PASS	nested helper defined inside the seam, called with the codes
+t07_brace_in_strings	PASS	ORACLE	PASS	quoted/escaped closing braces before the emitter
+t08_bare_close_brace_word	PASS	ORACLE	PASS	echo } (a literal word, not a group close) before the emitter
+t09_bare_open_brace_word_leak	FAIL	ORACLE	FAIL	echo { in the seam; emitter only in a SIBLING
+t10_missing_close_brace	BLIND	ORACLE	BLIND	seam never closed (file is not valid shell)
+t11_subshell_body_leak	FAIL	ORACLE	FAIL	POSIX name() ( ... ) subshell body; emitter only in a SIBLING
+t12_two_funcs_one_line	FAIL	ORACLE	FAIL	seam and sibling on one line
+t13_header_in_heredoc	BLIND	ORACLE	BLIND	seam text only inside a code-generating heredoc; no such function exists
+t14_prefix_named_sibling	FAIL	ORACLE	FAIL	emitter only in a function whose name has the seam as a PREFIX
+t15_comment_between_header_and_brace	PASS	ORACLE	PASS	comment line between name() and {
+t16_toplevel_after_seam	FAIL	ORACLE	FAIL	emitter at top level after the seam
+t17_brace_param_expansion	PASS	ORACLE	PASS	${...} expansions before the emitter
+t18_needle_line_has_comment_brace	PASS	ORACLE	PASS	a } inside the header line comment
+t19_heredoc_on_header_line_leak	FAIL	ORACLE	FAIL	seam opens a heredoc on its header line; emitter only in a SIBLING
+u1_function_kw_brace_next_line	PASS	ORACLE	PASS	function NAME, brace on next line, emitter in body
+u2_posix_brace_next_line	PASS	ORACLE	PASS	NAME(), brace on next line, emitter in body
+u3_function_kw_no_space_brace	BLIND	ORACLE	BLIND	function NAME{ (no space), emitter in body
+r4a_procsub_redirect_then_case	PASS	ORACLE	PASS	< <(procsub) then a case: the redirect must not stay pending
+r4b_case_alternation_arm_after_comment	PASS	ORACLE	PASS	case arm with | alternation after a comment line
+t20_function_kw_prefix_sibling	FAIL	ORACLE	FAIL	function NAME{ header whose name has the seam as a PREFIX; emitter only there
+t21_function_kw_prefix_sibling_after	FAIL	ORACLE	FAIL	function NAME{ prefix sibling defined AFTER the seam (last definition wins must not pick it)

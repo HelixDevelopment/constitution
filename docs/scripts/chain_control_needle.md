@@ -46,7 +46,7 @@ predicates (`cn_pattern_class`, `cn_needle_covers`) rather than a single "does t
 
 ## Carrier decision table and seam scope
 
-`cn_count_noncarrier` strips carriers per property, for shell and Go, before counting (`CN_LANG=sh|go`, default by `*.go`). Whole-line and trailing comments, `/* */` bodies and `: <<'DOC'` / `true <<` doc blocks are carriers; text in quotes or raw strings, `${#x}`, `*)` case arms, `*p = f()` dereferences and bodies of other heredocs are code. `CN_SCOPE_FUNC=<name>` limits both needle and query to that shell function's body, so seam identity is part of the instrument and an absent seam is `INSTRUMENT_BLIND`. The self-test carries a fixture for each shape (`CAR-*`, `SCOPE-*`).
+`cn_count_noncarrier` strips carriers per property before counting. The language is decided by the target's file extension only (`*.go` is Go, everything else is shell); there is no ambient language or scope variable. For shell the stripper is a real tokenizer (quotes, `$( )`, `${ }`, `$(( ))`, `[[ ]]`, backticks, here-documents, `case`, line continuations): whole-line and trailing comments and the bodies of `:` / `true` here-documents are carriers; text in quotes, `${#x}`, `*)` case arms and bodies of other here-documents are code. For Go it is a line lexer (block comments, raw strings, rune and string escapes). A construct the tokenizer does not model, and any unterminated quote, frame, here-document, seam or case, produces a BLIND marker: the count is `INSTRUMENT_BLIND`, never a guessed classification. Seam identity is a scope ARGUMENT of the `*_scoped` entry points (shell only, one regular-file target): both the needle and the query are confined to that function's body (the last top-level definition wins; `function NAME`, `function NAME()`, `NAME ()` and `NAME()` headers), an absent seam is BLIND. Documented boundaries (recorded in the fixture MANIFEST as `DOCUMENTED-BOUNDARY`): a here-document body discarded by `cat >/dev/null` and a comment inside a quoted embedded program are classified as code by the table. The self-test carries a fixture for each shape (`CAR-*`, `SCOPE-*`); `scripts/gates/chain_control_needle_fixtures_test.sh` runs 47 shell and 13 Go permanent fixtures; `scripts/gates/chain_control_needle_mutation_test.sh` mutates the library.
 
 ## Public API
 
@@ -55,6 +55,8 @@ predicates (`cn_pattern_class`, `cn_needle_covers`) rather than a single "does t
 | `cn_pattern_class` | classify a query by the layers it crosses (anchoring, dialect, quoting, encoding) |
 | `cn_needle_covers` | does this needle share the query's load-bearing features? |
 | `cn_count` | run a needle and return the count, with the **exit status captured directly, never through a pipeline** |
+| `cn_count_noncarrier` / `cn_count_noncarrier_scoped <scope>` | the same count over carrier-stripped text; CN_RC is 2 (never 1) when the stripper cannot classify a file or the count pass errors (invalid pattern) |
+| `cn_certified_absence` / `cn_certified_absence_noncarrier` / `cn_certified_absence_noncarrier_scoped <scope>` | certify an absence with a class-matched control needle |
 
 The direct-status rule is load-bearing: `cn_count` is the one place in the chain gates where a pipeline's
 status cannot be mistaken for the command's.
@@ -83,4 +85,4 @@ status cannot be mistaken for the command's.
 ## Last verified
 
 2026-12-05T05:32:00Z — read directly from `scripts/gates/lib/chain_control_needle.sh` (lines 1–30).
-Not executed here.
+EXECUTED 2026-12-18 in the round-4 worktree: `sh`, `dash` and `bash` `--selftest` each print `SELFTEST-SUMMARY bad=0`; `scripts/gates/chain_control_needle_fixtures_test.sh` prints `FIXTURES-SUMMARY ok=140 bad=0`; `scripts/gates/chain_control_needle_mutation_test.sh` reports `mutants=45 killed=45 survived=0`. See `docs/scripts/chain_control_needle_fixtures_test.md` and `docs/scripts/chain_control_needle_mutation_test.md`.
