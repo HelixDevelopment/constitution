@@ -497,7 +497,9 @@ class IdAllocatorTest(unittest.TestCase):
         lst = self.g("worktree", "list", "--porcelain")
         self.assertNotIn("prunable", lst)  # the precondition: only the common-dir check rejects it
         p = self.fx.tool("next")
-        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        # review s1 S1-1b: another repository at a registered path is DOUBT, not proof (fail closed)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertNotIn("CON-500", p.stdout)
 
     def test_member_bare_entry_is_not_read(self):
         # The bare repository of a linked worktree shares the common dir but has no top level.
@@ -513,7 +515,7 @@ class IdAllocatorTest(unittest.TestCase):
     def test_member_requires_toplevel_equal_to_path(self):
         # A registered, non-prunable entry of THIS repository whose per-worktree core.worktree
         # points elsewhere: same common dir, but its top level is not the listed path, so the
-        # listed path is not its working copy and is never opened (killer of R3-member-no-toplevel).
+        # listed path is not read and the tool is BLIND (s1 S1-1c; killer of R3-member-no-toplevel).
         wt = self.add_sibling("wt2", "v2", rows=(("CON-500", "foreign", "f"),))
         elsewhere = os.path.join(self.fx.root, "elsewhere")
         os.makedirs(elsewhere)
@@ -523,8 +525,9 @@ class IdAllocatorTest(unittest.TestCase):
         top = self.g("rev-parse", "--show-toplevel", cwd=wt)
         self.assertEqual(os.path.realpath(top), os.path.realpath(elsewhere))  # precondition
         p = self.fx.tool("next")
-        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
-        self.assertIn("is not a member of this repository", p.stderr)
+        # review s1 S1-1c: core.worktree names ANOTHER directory as the registration's working copy: BLIND
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("core.worktree", p.stderr)
 
     # (b) the int64 id-value domain (the engine's nextID refuses ids above 2^63-1)
 
@@ -887,10 +890,8 @@ class Round4Test(unittest.TestCase):
         con.commit()
         con.close()
         self.g("commit", "-q", "-am", "detached head database")
-        con = sqlite3.connect(self.fx.db)
-        con.execute("DELETE FROM items WHERE atm_id='CON-520'")  # only the HEAD commit holds it
-        con.commit()
-        con.close()
+        # index and working copy back to main's database (s1: the index is a source): only HEAD holds CON-520
+        self.g("checkout", "main", "--", "docs/workable_items.db")
         p = self.fx.tool("next")
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-521"), p.stderr)
 
@@ -902,11 +903,9 @@ class Round4Test(unittest.TestCase):
         con.commit()
         con.close()
         self.g("commit", "-q", "-am", "sibling detached database", cwd=wt)
-        _rmtree(wt)
-        # R5-1: an absent prunable path is "cannot tell" now (BLIND, see test_r4_prunable_gone_member_...);
-        # the path holds another repository (a proven non-member) so only the HEAD commit holds the row
-        os.makedirs(wt)
-        run(["git", "init", "-q"], wt, self.fx.env)
+        # index and working copy back to main's database: only the member's HEAD commit holds the row
+        # (s1: no registered path is a proven non-member any more; an absent one is BLIND)
+        self.g("checkout", "main", "--", "docs/workable_items.db", cwd=wt)
         self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
         p = self.fx.tool("next")
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-523"), p.stderr)
@@ -1404,9 +1403,10 @@ class Round5Test(unittest.TestCase):
         half = os.path.join(self.fx.root, "half")
         with open(os.path.join(adm, "gitdir"), "w") as fh:
             fh.write(os.path.join(half, ".git") + "\n")
-        # only the gitdir file, its path absent: git lists it prunable; cannot tell (R5-1) or not listed
+        # only the gitdir file, its path absent: no HEAD, so git lists a record without HEAD: BLIND (s1 T3:
+        # every branch gives 2; accepting 0 would hide a regression)
         p = self.fx.tool("next")
-        self.assertIn(p.returncode, (0, 2), p.stderr)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
         # the path and its .git link present, no HEAD yet: git fails there -> cannot tell
         os.makedirs(half)
         with open(os.path.join(half, ".git"), "w") as fh:
@@ -5365,7 +5365,8 @@ class VisibilityTest(unittest.TestCase):
         self.assertIn("_table_list", found, "control needle: the scan sees a reader")
         self.assertNotIn("parse_digits", found, "control needle: the scan does not list a pure function")
         self.assertEqual(found, set(READ_SITES), "undeclared or stale read site")
-        tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest, V2R1Test)
+        tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest, V2R1Test,
+                                                 V2S1Test)
                  for t in dir(c)}
         for site, (kind, what) in READ_SITES.items():
             if kind == "tested":
@@ -6278,19 +6279,27 @@ class V2R4Test(unittest.TestCase):
         self.assertEqual(self._classify({"locked": b""}, gone)[0], "unknown")
 
     def test_r4_classify_other_repository_is_not_a_member(self):
+        # s1 S1-1b: renamed in meaning, name kept for the registry: another repository at the path is "unknown"
         other = os.path.join(self.fx.root, "other-repo")
         os.makedirs(other)
         run(["git", "init", "-q"], other, self.fx.env)
-        self.assertEqual(self._classify({}, other)[0], "not")
+        v, why = self._classify({}, other)
+        self.assertEqual(v, "unknown", why)
+        self.assertIn("another repository", why)
 
     def test_r4_classify_not_a_repository_is_unknown(self):
         d = os.path.join(self.fx.root, "plain")
         os.makedirs(d)
+        # a `.git` entry that names nothing: the no-.git-entry check passes and git itself cannot run there
+        with open(os.path.join(d, ".git"), "w") as fh:
+            fh.write("gitdir: " + os.path.join(self.fx.root, "no-such-git-dir") + "\n")
         env = dict(self.fx.env, GIT_CEILING_DIRECTORIES=self.fx.root)
         saved = dict(os.environ)
         os.environ.update(env)
         try:
-            self.assertEqual(self._classify({}, d)[0], "unknown")
+            verdict, why = self._classify({}, d)
+            self.assertEqual(verdict, "unknown", why)
+            self.assertIn("git cannot run there", why)
         finally:
             os.environ.clear()
             os.environ.update(saved)
@@ -6306,10 +6315,9 @@ class V2R4Test(unittest.TestCase):
         with open(cfg, "w") as fh:
             fh.write(f"[core]\n\tworktree = {elsewhere}\n")
         verdict, why = self._classify({}, sib)
-        self.assertIn(verdict, ("not", "unknown"), why)
-        if verdict == "unknown":
-            self.skipTest("this git does not honour core.worktree in config.worktree: " + why)
-        self.assertIn("elsewhere", why)
+        # s1 S1-1c: the registration's working copy is elsewhere: doubt, never "not a member"
+        self.assertEqual(verdict, "unknown", why)
+        self.assertIn("core.worktree", why)
 
     def test_r4_classify_ordinary_linked_worktree_is_a_member(self):
         sib = os.path.join(self.fx.root, "sib")
@@ -6388,19 +6396,15 @@ class V2R4Test(unittest.TestCase):
         self._assert_blind_both("locked, absent")
 
     def test_r4_member_detached_head_row_is_read(self):
-        """A prunable member's HEAD is a tip: the database it committed is read."""
+        """A member's HEAD is a tip: the database it committed is read even when its working copy no
+        longer holds the row (s1: no non-member exists any more, so the member is present and read)."""
         sib = os.path.join(self.fx.root, "sib")
         self.g("worktree", "add", "-q", "--detach", sib, "main")
         write_db(os.path.join(sib, "docs", "workable_items.db"),
                  [("CON-001", "one", "t1"), ("CON-040", "forty", "t40")])
         self.g("add", "-A", cwd=sib)
         self.g("commit", "-q", "-m", "detached", cwd=sib)
-        _rmtree_inside(self.fx.root, sib)   # the working copy is gone: only its HEAD commit holds the row
-        # R5-1: a prunable absent path is now "cannot tell", so a PROVEN non-member is used here: the
-        # path holds another repository (classify says "not"), and only the listed HEAD commit holds the row
-        os.makedirs(sib)
-        run(["git", "init", "-q"], sib, self.fx.env)
-        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        write_db(os.path.join(sib, "docs", "workable_items.db"), [("CON-001", "one", "t1")])  # only HEAD holds CON-040
         p = self.run_tool("next")
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-041"), p.stderr)
 
@@ -6442,6 +6446,663 @@ class V2R4Test(unittest.TestCase):
         self.assertEqual((p.returncode, p.stdout), (2, ""), p.stdout + p.stderr)
 
 
+class V2S1Test(unittest.TestCase):
+    """Review s1 (fresh budget, round 1) of v2 and the class behind it (section 276(C)).
+    Operator decision 2026-12-18: FAIL CLOSED ON ANY DOUBT. The class, by property: every place where a
+    path, a registration entry, a ref source or a git answer is absent, is a link, is "something else", or
+    is out of the places the tool reads, and that is read as "nothing there holds an id". The rows are
+    section H of docs/findings/id_allocator_decision_points.md; each test is of the shape of the
+    reviewer's probe: the safe outcome is exit 2 with nothing printed and no reservation (or, for the
+    sources the tool now reads, the correct next id)."""
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    run_tool = V2R1Test.run_tool
+    RES = "refs/workable-items/reserved/"
+    FMT = "files"
+
+    def _module(self):
+        spec = importlib.util.spec_from_file_location("idalloc_s1_api", TOOL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    def _row(self, wt, rid):
+        con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES (?,'w','w','Issues')", (rid,))
+        con.commit()
+        con.close()
+
+    def _answers(self, tag, cmds=("next", "reserve")):
+        res = {}
+        for cmd in cmds:
+            p = self.run_tool(cmd)
+            res[cmd] = (p.returncode, p.stdout.strip())
+            print(f"\nPROBE {tag} {cmd}: rc={p.returncode} out={p.stdout.strip()!r} err={p.stderr.strip()[-300:]!r}")
+        refs = self.g("for-each-ref", "--format=%(refname)", self.RES).split()
+        return res, refs
+
+    def _assert_safe(self, tag, res, refs):
+        self.assertEqual(res, {"next": (2, ""), "reserve": (2, "")}, f"{tag}: DUPLICATE or unproven")
+        self.assertEqual(refs, [], f"{tag}: a reservation was made")
+
+    def _assert_next(self, tag, want):
+        res, refs = self._answers(tag)
+        self.assertEqual(res, {"next": (0, want), "reserve": (0, want)}, f"{tag}: wrong id (CON-008 is a DUPLICATE)")
+
+    def _held_member(self, path, lock=False):
+        self.g("worktree", "add", "-q", path, "other")
+        self._row(path, "CON-008")
+        if lock:
+            self.g("worktree", "lock", "--reason", "portable drive", path)
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "control (present): " + p.stderr)
+
+    def _unmount_at_root(self, sib):
+        os.rename(sib, sib + ".volume")
+        os.mkdir(sib)
+
+    def _dangling_commit(self, rid="CON-008"):
+        """An unreferenced commit whose database holds `rid` (no ref, no reflog names it)."""
+        tmp = os.path.join(self.fx.root, "maker")
+        self.g("worktree", "add", "-q", "--detach", tmp, "main")
+        self._row(tmp, rid)
+        self.g("add", "-A", cwd=tmp)
+        self.g("commit", "-q", "-m", "unreferenced", cwd=tmp)
+        sha = self.g("rev-parse", "HEAD", cwd=tmp)
+        self.g("worktree", "remove", "--force", tmp)
+        self.assertEqual(self.g("for-each-ref", "--contains", sha).strip(), "", "precondition: no ref names it")
+        return sha
+
+    # ---- S1-1: membership is a property of the REGISTRATION, not of what git finds at the path -----
+    def test_s1a_locked_mountpoint_root_inside_this_repository(self):
+        mnt = os.path.join(self.fx.repo, "mnt")
+        os.makedirs(mnt)
+        sib = os.path.join(mnt, "sib")
+        self._held_member(sib, lock=True)
+        self._unmount_at_root(sib)
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        self._assert_safe("s1a", *self._answers("s1a"))
+
+    def test_s1b_locked_mountpoint_root_inside_another_repository(self):
+        other = os.path.join(self.fx.root, "home-in-git")
+        os.makedirs(other)
+        run(["git", "init", "-q"], other, self.fx.env)
+        sib = os.path.join(other, "usb")
+        self._held_member(sib, lock=True)
+        self._unmount_at_root(sib)
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        self._assert_safe("s1b", *self._answers("s1b"))
+
+    def test_s1c_locked_mountpoint_root_outside_any_repository(self):
+        sib = os.path.join(self.fx.root, "usb")
+        self._held_member(sib, lock=True)
+        self._unmount_at_root(sib)
+        self._assert_safe("s1c", *self._answers("s1c"))
+
+    def test_s1d_unlocked_mountpoint_root_inside_this_repository(self):
+        mnt = os.path.join(self.fx.repo, "mnt")
+        os.makedirs(mnt)
+        sib = os.path.join(mnt, "sib")
+        self._held_member(sib)
+        self._unmount_at_root(sib)
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        self._assert_safe("s1d", *self._answers("s1d"))
+
+    def test_s1i_locked_member_dot_git_removed_inside_this_repository(self):
+        mnt = os.path.join(self.fx.repo, "wts")
+        os.makedirs(mnt)
+        sib = os.path.join(mnt, "sib")
+        self._held_member(sib, lock=True)
+        os.unlink(os.path.join(sib, ".git"))
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        self._assert_safe("s1i", *self._answers("s1i"))
+
+    def test_s1n_moved_member_new_repository_at_old_path(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        os.rename(sib, sib + "-moved")
+        os.makedirs(sib)
+        run(["git", "init", "-q"], sib, self.fx.env)
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        self._assert_safe("s1n", *self._answers("s1n"))
+
+    def test_s1p_core_worktree_member_copy_elsewhere(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        elsewhere = os.path.join(self.fx.root, "elsewhere")
+        os.makedirs(os.path.join(elsewhere, "docs"))
+        shutil.copy(os.path.join(sib, "docs", "workable_items.db"), os.path.join(elsewhere, "docs", "workable_items.db"))
+        con = sqlite3.connect(os.path.join(sib, "docs", "workable_items.db"))
+        con.execute("DELETE FROM items WHERE atm_id='CON-008'")
+        con.commit()
+        con.close()
+        self.g("config", "extensions.worktreeConfig", "true")
+        with open(os.path.join(self.fx.repo, ".git", "worktrees", "sib", "config.worktree"), "w") as fh:
+            fh.write(f"[core]\n\tworktree = {elsewhere}\n")
+        top = self.g("rev-parse", "--show-toplevel", cwd=sib).strip()
+        self.assertEqual(os.path.realpath(top), os.path.realpath(elsewhere), "precondition: git honours core.worktree")
+        self._assert_safe("s1p", *self._answers("s1p"))
+
+    def test_s1_gitfile_names_another_registration(self):
+        """A path whose .git file names ANOTHER registration of this repository: git there reports this
+        repository (same common directory) and the path as its top level, yet it is not THIS registration."""
+        a = os.path.join(self.fx.root, "wa")
+        b = os.path.join(self.fx.root, "wb")
+        self._held_member(a)
+        self.g("worktree", "add", "-q", "--detach", b, "main")
+        reg_b = os.path.join(self.fx.repo, ".git", "worktrees", "wb")
+        with open(os.path.join(a, ".git"), "w") as fh:
+            fh.write("gitdir: " + reg_b + "\n")
+        self._assert_safe("s1-gitfile-other-reg", *self._answers("s1-gitfile-other-reg"))
+
+    def test_s1_classify_never_answers_not_except_bare(self):
+        """Unit, by property: for a non-bare record the verdict 'not' does not exist any more."""
+        mod = self._module()
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            mine = mod.rev_parse_path(self.fx.repo, "--git-common-dir")[0]
+            other = os.path.join(self.fx.root, "other-repo")
+            os.makedirs(other)
+            run(["git", "init", "-q"], other, self.fx.env)
+            for rec in ({}, {"locked": b""}, {"prunable": b"x"}):
+                v, why = mod.classify(other, {"worktree": other.encode(), "HEAD": b"1" * 40, **rec}, mine)
+                self.assertEqual(v, "unknown", (rec, why))
+            self.assertEqual(mod.classify(other, {"worktree": other.encode(), "bare": b""}, mine)[0], "not")
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_s1_registration_is_by_property(self):
+        """Unit: `_registration_is(gd, mine, p)` is True only when gd is THIS repository's registration of
+        p (its gitdir file names p/.git, p/.git names it back, it sits in <common>/worktrees) or the
+        common directory for its own main working tree."""
+        mod = self._module()
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            mine = mod.rev_parse_path(self.fx.repo, "--git-common-dir")[0]
+            wa = os.path.join(self.fx.root, "wa")
+            wb = os.path.join(self.fx.root, "wb")
+            self.g("worktree", "add", "-q", "--detach", wa, "main")
+            self.g("worktree", "add", "-q", "--detach", wb, "main")
+            reg_a = os.path.realpath(os.path.join(mine, "worktrees", "wa"))
+            reg_b = os.path.realpath(os.path.join(mine, "worktrees", "wb"))
+            nothing = os.path.join(self.fx.root, "nothing")
+            os.makedirs(nothing)
+            self.assertTrue(mod._registration_is(mine, mine, self.fx.repo))
+            self.assertFalse(mod._registration_is(mine, mine, nothing))        # no .git entry: not the main tree
+            self.assertTrue(mod._registration_is(reg_a, mine, wa))
+            self.assertTrue(mod._registration_is(reg_b, mine, wb))
+            self.assertFalse(mod._registration_is(reg_a, mine, wb))            # the other registration
+            # wa's .git file names reg_b: the back link of reg_a is gone
+            with open(os.path.join(wa, ".git"), "w") as fh:
+                fh.write("gitdir: " + reg_b + "\n")
+            self.assertFalse(mod._registration_is(reg_a, mine, wa))
+            # wb's .git file names reg_a: the back link holds, the registration's own gitdir file does not
+            with open(os.path.join(wb, ".git"), "w") as fh:
+                fh.write("gitdir: " + reg_a + "\n")
+            self.assertFalse(mod._registration_is(reg_a, mine, wb))
+            # a lookalike registration outside <common>/worktrees
+            fake = os.path.join(self.fx.root, "fake-reg")
+            os.makedirs(fake)
+            with open(os.path.join(fake, "gitdir"), "w") as fh:
+                fh.write(os.path.join(nothing, ".git") + "\n")
+            with open(os.path.join(nothing, ".git"), "w") as fh:
+                fh.write("gitdir: " + fake + "\n")
+            self.assertFalse(mod._registration_is(fake, mine, nothing))
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_s1_classify_advice_names_the_repair(self):
+        mod = self._module()
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            mine = mod.rev_parse_path(self.fx.repo, "--git-common-dir")[0]
+            plain = os.path.join(self.fx.root, "plain-wt")
+            os.makedirs(plain)
+            v, why = mod.classify(plain, {"worktree": plain.encode(), "HEAD": b"1" * 40}, mine)
+            self.assertEqual(v, "unknown")
+            self.assertIn("git worktree", why)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    # ---- S1-2: a dangling component is BLIND, only a real component that does not exist is absent ------
+    def test_s1e_member_docs_dir_on_unmounted_volume(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        vol = os.path.join(self.fx.root, "vol")
+        os.makedirs(vol)
+        os.rename(os.path.join(sib, "docs"), os.path.join(vol, "docs"))
+        os.symlink(os.path.join(vol, "docs"), os.path.join(sib, "docs"))
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "control (mounted): " + p.stderr)
+        os.rename(vol, vol + "-unmounted")
+        self.assertTrue(os.path.islink(os.path.join(sib, "docs")) and not os.path.exists(os.path.join(sib, "docs")))
+        self._assert_safe("s1e", *self._answers("s1e"))
+
+    def test_s1f_this_worktree_docs_dir_on_unmounted_volume(self):
+        self._row(self.fx.repo, "CON-008")
+        vol = os.path.join(self.fx.root, "vol")
+        os.makedirs(vol)
+        os.rename(os.path.join(self.fx.repo, "docs"), os.path.join(vol, "docs"))
+        os.symlink(os.path.join(vol, "docs"), os.path.join(self.fx.repo, "docs"))
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "control (mounted): " + p.stderr)
+        os.rename(vol, vol + "-unmounted")
+        self._assert_safe("s1f", *self._answers("s1f"))
+
+    def test_s1_extra_db_behind_a_dangling_parent_is_blind(self):
+        vol = os.path.join(self.fx.root, "vol")
+        os.makedirs(vol)
+        os.symlink(vol, os.path.join(self.fx.root, "dbdir"))
+        os.rename(vol, vol + "-unmounted")
+        p = self.run_tool("next", "--db", os.path.join(self.fx.root, "dbdir", "x.db"))
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+
+    def test_s1_stat_present_by_property(self):
+        """Unit: absent ONLY for a real component that does not exist (or a file used as a directory)."""
+        mod = self._module()
+        r = self.fx.root
+        os.makedirs(os.path.join(r, "real"))
+        open(os.path.join(r, "afile"), "w").close()
+        self.assertFalse(mod._stat_present(os.path.join(r, "real", "none.db"), "t"), "a missing leaf in a real directory")
+        self.assertFalse(mod._stat_present(os.path.join(r, "nodir", "none.db"), "t"), "a missing real parent")
+        self.assertFalse(mod._stat_present(os.path.join(r, "afile", "none.db"), "t"), "a file used as a directory")
+        os.symlink(os.path.join(r, "gone"), os.path.join(r, "dangle"))
+        with self.assertRaises(mod.Blind):
+            mod._stat_present(os.path.join(r, "dangle", "x.db"), "t")           # dangling parent
+        with self.assertRaises(mod.Blind):
+            mod._stat_present(os.path.join(r, "dangle"), "t")                   # dangling leaf
+        os.makedirs(os.path.join(r, "real", "deep"))
+        os.symlink(os.path.join(r, "gone2"), os.path.join(r, "real", "deep", "l"))
+        with self.assertRaises(mod.Blind):
+            mod._stat_present(os.path.join(r, "real", "deep", "l", "a", "b.db"), "t")   # dangling in the middle
+        os.symlink(os.path.join(r, "real"), os.path.join(r, "ok"))
+        self.assertFalse(mod._stat_present(os.path.join(r, "ok", "none.db"), "t"), "a live link to a real directory")
+
+    def test_s1_unexaminable_parent_is_blind(self):
+        mod = self._module()
+        r = self.fx.root
+        d = os.path.join(r, "locked")
+        os.makedirs(d)
+        os.chmod(d, 0)
+        try:
+            if os.access(d, os.X_OK):
+                self.skipTest("running with the rights to search any directory")
+            with self.assertRaises(mod.Blind):
+                mod._stat_present(os.path.join(d, "x.db"), "t")
+            # the component walk itself: an entry under a directory that cannot be searched cannot be told
+            with self.assertRaises(mod.Blind):
+                mod._absent_proof(os.path.join(d, "x.db"), "t")
+        finally:
+            os.chmod(d, 0o700)
+
+    # ---- S1-4: registration entries ----------------------------------------------------------------
+    def test_s1j_registration_dir_is_dangling_link(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        adm = os.path.join(self.fx.repo, ".git", "worktrees", "sib")
+        vol = os.path.join(self.fx.root, "admvol")
+        os.makedirs(vol)
+        os.rename(adm, os.path.join(vol, "sib"))
+        os.symlink(os.path.join(vol, "sib"), adm)
+        os.rename(vol, vol + "-unmounted")
+        self._assert_safe("s1j", *self._answers("s1j"))
+
+    def test_s1_registration_dir_is_a_live_link(self):
+        """A registration that is a symbolic link is doubt even when it resolves."""
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        adm = os.path.join(self.fx.repo, ".git", "worktrees", "sib")
+        vol = os.path.join(self.fx.root, "admvol")
+        os.makedirs(vol)
+        os.rename(adm, os.path.join(vol, "sib"))
+        os.symlink(os.path.join(vol, "sib"), adm)
+        self._assert_safe("s1-reg-live-link", *self._answers("s1-reg-live-link"))
+
+    def test_s1s_registrations_directory_is_dangling_link(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        adm = os.path.join(self.fx.repo, ".git", "worktrees")
+        vol = os.path.join(self.fx.root, "admvol2")
+        os.makedirs(vol)
+        os.rename(adm, os.path.join(vol, "worktrees"))
+        os.symlink(os.path.join(vol, "worktrees"), adm)
+        os.rename(vol, vol + "-unmounted")
+        self.assertTrue(os.path.islink(adm) and not os.path.exists(adm), "precondition: dangling")
+        self._assert_safe("s1s", *self._answers("s1s"))
+
+    def test_s1_registration_dirs_by_property(self):
+        """Unit: no registrations is [] only when the directory is really absent."""
+        mod = self._module()
+        r = self.fx.root
+        self.assertEqual(mod._registration_dirs(os.path.join(r, "nowhere", "worktrees")), [])
+        os.symlink(os.path.join(r, "gone"), os.path.join(r, "dangle"))
+        with self.assertRaises(OSError):
+            mod._registration_dirs(os.path.join(r, "dangle"))
+
+    # ---- S1-5: git state outside refs/ is a source -------------------------------------------------
+    def test_s1t_staged_only_row_in_this_worktree(self):
+        self._row(self.fx.repo, "CON-008")
+        self.g("add", "docs/workable_items.db")
+        self.g("restore", "--source=HEAD", "--worktree", "docs/workable_items.db")
+        self.assertIn("workable_items.db", self.g("diff", "--cached", "--stat"), "precondition: staged only")
+        self._assert_next("s1t", "CON-009")
+
+    def test_s1_staged_only_row_in_a_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        self._row(sib, "CON-008")
+        self.g("add", "docs/workable_items.db", cwd=sib)
+        self.g("restore", "--source=HEAD", "--worktree", "docs/workable_items.db", cwd=sib)
+        self.assertIn("workable_items.db", self.g("diff", "--cached", "--stat", cwd=sib), "precondition")
+        self._assert_next("s1-staged-member", "CON-009")
+
+    def _conflict_pull(self):
+        other = os.path.join(self.fx.root, "other")
+        run(["git", "clone", "-q", self.fx.repo, other], self.fx.root, self.fx.env)
+        self._row(other, "CON-008")
+        run(["git", "-C", other, "commit", "-q", "-am", "incoming rows"], self.fx.root, self.fx.env)
+        con = sqlite3.connect(os.path.join(self.fx.repo, "docs", "workable_items.db"))
+        con.execute("UPDATE items SET title='renamed' WHERE atm_id=(SELECT min(atm_id) FROM items)")
+        con.commit()
+        con.close()
+        self.g("commit", "-q", "-am", "local title edit")
+        pull = run(["git", "-C", self.fx.repo, "pull", "--no-rebase", "--no-edit", other, "main"],
+                   self.fx.root, self.fx.env, check=False)
+        self.assertNotEqual(pull.returncode, 0, "precondition: the pull conflicts")
+        self.assertTrue(os.path.exists(os.path.join(self.fx.repo, ".git", "MERGE_HEAD")), "precondition")
+        return other
+
+    def test_s1u_conflicted_pull_from_url_incoming_row(self):
+        self._conflict_pull()
+        self._assert_next("s1u", "CON-009")
+
+    def test_s1_index_entry_that_is_a_link_is_blind(self):
+        """A symbolic link (mode 120000) at the database path in the index of a member: what it names
+        cannot be read as a database; BLIND, not skipped (a skipped entry would hide the row inside)."""
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, "main")
+        self._row(sib, "CON-008")
+        blob = self.g("hash-object", "-w", "docs/workable_items.db", cwd=sib).strip()
+        self.g("checkout", "main", "--", "docs/workable_items.db", cwd=sib)
+        self.g("update-index", "--cacheinfo", f"120000,{blob},docs/workable_items.db", cwd=sib)
+        self._assert_safe("s1-index-link", *self._answers("s1-index-link"))
+
+    def test_s1_conflicted_index_alone_stage_three(self):
+        """Only the index names the incoming blob: the pseudo-refs are removed after the conflict."""
+        self._conflict_pull()
+        for n in ("MERGE_HEAD", "FETCH_HEAD", "ORIG_HEAD"):
+            p = os.path.join(self.fx.repo, ".git", n)
+            if os.path.exists(p):
+                os.unlink(p)
+        self.assertIn("workable_items.db", self.g("ls-files", "-u"), "precondition: unmerged entries")
+        self._assert_next("s1-index-stage3", "CON-009")
+
+    def test_s1_pseudo_refs_each_name_a_tip(self):
+        sha = self._dangling_commit()
+        for name in ("FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
+                     "AUTO_MERGE", "BISECT_HEAD"):
+            with self.subTest(pseudo_ref=name):
+                path = os.path.join(self.fx.repo, ".git", name)
+                with open(path, "w") as fh:
+                    fh.write(sha + ("\t\tbranch 'x' of https://example.invalid/r\n" if name == "FETCH_HEAD" else "\n"))
+                try:
+                    p = self.run_tool("next")
+                    self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"),
+                                     f"DUPLICATE: {name} names the commit holding CON-008\n" + p.stderr)
+                finally:
+                    os.unlink(path)
+
+    def test_s1_pseudo_ref_of_a_member_names_a_tip(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        sha = self._dangling_commit()
+        reg = os.path.join(self.fx.repo, ".git", "worktrees", "sib")
+        with open(os.path.join(reg, "MERGE_HEAD"), "w") as fh:
+            fh.write(sha + "\n")
+        self._assert_next("s1-member-merge-head", "CON-009")
+
+    def test_s1_fetch_head_not_for_merge_line_is_read(self):
+        sha = self._dangling_commit()
+        with open(os.path.join(self.fx.repo, ".git", "FETCH_HEAD"), "w") as fh:
+            fh.write(sha + "\tnot-for-merge\tbranch 'a' of https://example.invalid/r\n")
+        self._assert_next("s1-fetch-head-nfm", "CON-009")
+
+    def test_s1_pseudo_ref_malformed_is_blind(self):
+        for name in ("MERGE_HEAD", "FETCH_HEAD"):
+            for body in (b"garbage\n", b"zz" * 20 + b"\n", b"\x00" * 10, b"", b"\n"):
+                if name == "FETCH_HEAD" and not body.strip():
+                    continue          # an empty FETCH_HEAD is legitimate (test_s1_empty_fetch_head_is_nothing)
+                with self.subTest(name=name, body=body):
+                    path = os.path.join(self.fx.repo, ".git", name)
+                    with open(path, "wb") as fh:
+                        fh.write(body)
+                    try:
+                        p = self.run_tool("next")
+                        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+                        self.assertIn(name, p.stderr)
+                    finally:
+                        os.unlink(path)
+
+    def test_s1_pseudo_ref_that_is_a_link_or_a_directory_is_blind(self):
+        good = os.path.join(self.fx.root, "good-sha")
+        with open(good, "w") as fh:
+            fh.write(self.g("rev-parse", "main") + "\n")
+        path = os.path.join(self.fx.repo, ".git", "ORIG_HEAD")
+        try:
+            os.symlink(good, path)
+            p = self.run_tool("next")
+            self.assertEqual((p.returncode, p.stdout), (2, ""), "link: " + p.stderr)
+            os.unlink(path)
+            os.mkdir(path)
+            p = self.run_tool("next")
+            self.assertEqual((p.returncode, p.stdout), (2, ""), "directory: " + p.stderr)
+        finally:
+            if os.path.islink(path):
+                os.unlink(path)
+            elif os.path.isdir(path):
+                os.rmdir(path)
+
+    def test_s1_pseudo_ref_naming_a_missing_object_is_blind(self):
+        path = os.path.join(self.fx.repo, ".git", "FETCH_HEAD")
+        with open(path, "w") as fh:
+            fh.write("1234567890123456789012345678901234567890\t\tbranch 'a' of https://example.invalid/r\n")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("FETCH_HEAD", p.stderr)
+
+    def test_s1_empty_fetch_head_is_nothing(self):
+        open(os.path.join(self.fx.repo, ".git", "FETCH_HEAD"), "w").close()
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_s1_rebase_in_progress_is_blind(self):
+        self.g("checkout", "-q", "-b", "topic", "main")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("UPDATE items SET title='topic title' WHERE atm_id='CON-001'")
+        con.commit()
+        con.close()
+        self.g("commit", "-q", "-am", "topic edit")
+        self.g("checkout", "-q", "main")
+        con = sqlite3.connect(self.fx.db)
+        con.execute("UPDATE items SET title='main title' WHERE atm_id='CON-001'")
+        con.commit()
+        con.close()
+        self.g("commit", "-q", "-am", "main edit")
+        self.g("checkout", "-q", "topic")
+        r = run(["git", "rebase", "main"], self.fx.repo, self.fx.env, check=False)
+        self.assertNotEqual(r.returncode, 0, "precondition: the rebase stops on the database")
+        self.assertTrue(os.path.isdir(os.path.join(self.fx.repo, ".git", "rebase-merge")), "precondition")
+        self._assert_safe("s1-rebase", *self._answers("s1-rebase"))
+        self.assertIn("rebase", self.run_tool("next").stderr)
+
+    def test_s1_sequencer_and_rebase_apply_dirs_are_blind(self):
+        for d in ("sequencer", "rebase-apply", "rebase-merge"):
+            with self.subTest(state_dir=d):
+                path = os.path.join(self.fx.repo, ".git", d)
+                os.makedirs(path)
+                try:
+                    p = self.run_tool("next")
+                    self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+                finally:
+                    shutil.rmtree(path)
+
+    def test_s1_rebase_in_a_member_is_blind(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        os.makedirs(os.path.join(self.fx.repo, ".git", "worktrees", "sib", "rebase-merge"))
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+
+    # ---- cannot-tell is reported for every command ------------------------------------------------
+    def test_s1_check_and_audit_never_say_free_when_blind(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        os.rename(sib, sib + "-moved")
+        os.makedirs(sib)
+        run(["git", "init", "-q"], sib, self.fx.env)
+        p = self.run_tool("check", "CON-008")
+        self.assertEqual(p.returncode, 2, "check of the held id must not say free: " + p.stdout)
+        p = self.run_tool("audit")
+        # audit never says clean: a finding (1) or blind (2), and it names the cannot-tell worktree
+        self.assertIn(p.returncode, (1, 2), p.stdout + p.stderr)
+        self.assertIn("CANNOT TELL", p.stdout + p.stderr)
+
+    # ---- T1: a locked member's HEAD commit is a tip --------------------------------------------------
+    def test_s1q_locked_member_detached_head_commit_is_read(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, "main")
+        self._row(sib, "CON-008")
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "detached commit", cwd=sib)
+        # the index and the working copy go back to main's database: only the HEAD commit holds CON-008
+        self.g("checkout", "main", "--", "docs/workable_items.db", cwd=sib)
+        self.g("worktree", "lock", "--reason", "portable drive", sib)
+        self._assert_next("s1q", "CON-009")
+
+    def test_s1_unlocked_member_detached_head_commit_is_read(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, "main")
+        self._row(sib, "CON-008")
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "detached commit", cwd=sib)
+        self.g("checkout", "main", "--", "docs/workable_items.db", cwd=sib)
+        self._assert_next("s1-unlocked-head", "CON-009")
+
+    # ---- T3: the half-written registration is BLIND, never 0 ---------------------------------------
+    def test_s1_listed_prunable_registration_is_blind_not_free(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self._held_member(sib)
+        _rmtree_inside(self.fx.root, sib)
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"))
+        self._assert_safe("s1-prunable", *self._answers("s1-prunable"))
+
+
+class V2S1Reftable(unittest.TestCase):
+    """The same shapes in a repository with the reftable ref store (git >= 2.45), and (V2S1Files) the
+    files format as the control of the same steps."""
+    FMT = "reftable"
+    run_tool = V2R1Test.run_tool
+    RES = V2S1Test.RES
+    _row = V2S1Test._row
+    _answers = V2S1Test._answers
+    _assert_safe = V2S1Test._assert_safe
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory(prefix="idalloc-test-")
+        root = self._td.name
+        self.fx = type("F", (), {})()
+        self.fx.root = root
+        self.fx.env = make_env(root)
+        self.fx.repo = os.path.join(root, "repo")
+        os.makedirs(os.path.join(self.fx.repo, "docs"))
+        r = run(["git", "init", "-q", "--ref-format=" + self.FMT], self.fx.repo, self.fx.env, check=False)
+        if r.returncode != 0:
+            self.skipTest("this git cannot make a " + self.FMT + " repository: " + r.stderr)
+        write_db(os.path.join(self.fx.repo, "docs", "workable_items.db"),
+                 [("CON-001", "one", "t1"), ("CON-002", "two", "t2")])
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "base")
+        self.g("branch", "other")
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def g(self, *a, cwd=None):
+        return run(["git", *a], cwd or self.fx.repo, self.fx.env).stdout
+
+    def test_s1k_format_precondition(self):
+        self.assertEqual(self.g("rev-parse", "--show-ref-format").strip(), self.FMT)
+
+    def test_s1l_moved_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        self._row(sib, "CON-003")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-004"), p.stderr)
+        os.rename(sib, sib + "-moved")
+        res, refs = self._answers("s1l")
+        self.assertEqual(res, {"next": (2, ""), "reserve": (2, "")})
+        self.assertEqual(refs, [])
+
+    def _private_ref_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        self._row(sib, "CON-003")
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "keep", cwd=sib)
+        self.g("update-ref", "refs/worktree/keep", "HEAD", cwd=sib)
+        self.g("reset", "-q", "--hard", "HEAD~1", cwd=sib)
+        return sib
+
+    def test_s1m_private_ref_of_a_registration_is_read(self):
+        """Both formats answer the same: CON-004, because the per-worktree ref of a registration names a
+        commit whose database holds CON-003 (the member is present and read as a member)."""
+        self._private_ref_member()
+        res, refs = self._answers("s1m-present")
+        self.assertEqual(res["next"], (0, "CON-004"), "DUPLICATE: the private ref of a registration is not read")
+        self.assertEqual(res["reserve"], (0, "CON-004"))
+
+    def test_s1m_private_ref_of_a_registration_whose_path_is_another_repository(self):
+        sib = self._private_ref_member()
+        _rmtree_inside(self.fx.root, sib)
+        os.makedirs(sib)
+        run(["git", "init", "-q"], sib, self.fx.env)
+        res, refs = self._answers("s1m")
+        self.assertEqual(res, {"next": (2, ""), "reserve": (2, "")}, "doubt must be BLIND in both formats")
+        self.assertEqual(refs, [])
+
+    def test_s1m_private_ref_read_for_every_registration_by_property(self):
+        """The registration's refs are read independently of its working tree: the reader is asked for
+        the git directory of every registration (a locked one with an absent path included)."""
+        mod = V2S1Test._module(self)
+        sib = self._private_ref_member()
+        self.g("worktree", "lock", "--reason", "x", sib)
+        os.rename(sib, sib + "-moved")
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            sc = mod.Scan(prefix="CON")
+            refs, others = mod.read_refs(self.fx.repo, mod._git_path(self.fx.repo, "--git-common-dir", "c"),
+                                         mod._git_path(self.fx.repo, "--git-dir", "g"), mod.id_regex("CON"), sc)
+            keep = self.g("rev-parse", "refs/worktree/keep", "--", cwd=sib + "-moved").split()[0]
+            self.assertIn(keep, others, "the registration's private ref is in `others` though its path is absent")
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+
+class V2S1Files(V2S1Reftable):
+    FMT = "files"
+
+
 def _rmtree_inside(root: str, path: str) -> None:
     """Remove `path` when it is strictly inside `root` (a test's own mkdtemp directory)."""
     real, base = os.path.realpath(path), os.path.realpath(root)
@@ -6451,6 +7112,16 @@ def _rmtree_inside(root: str, path: str) -> None:
 
 
 READ_SITES: dict = {
+    "_absent_proof": ("tested", ["test_s1_stat_present_by_property", "test_s1_unexaminable_parent_is_blind"]),
+    "_dotgit_target": ("tested", ["test_s1_gitfile_names_another_registration",
+                                  "test_s1_classify_never_answers_not_except_bare"]),
+    "_registration_is": ("tested", ["test_s1_gitfile_names_another_registration",
+                                    "test_s1_classify_advice_names_the_repair"]),
+    "_pseudo_ref": ("tested", ["test_s1_pseudo_ref_malformed_is_blind", "test_s1_empty_fetch_head_is_nothing",
+                               "test_s1_pseudo_ref_naming_a_missing_object_is_blind"]),
+    "git_state_tips": ("tested", ["test_s1_pseudo_refs_each_name_a_tip", "test_s1_rebase_in_progress_is_blind",
+                                  "test_s1_sequencer_and_rebase_apply_dirs_are_blind"]),
+    "index_blobs": ("tested", ["test_s1_staged_only_row_in_a_member", "test_s1_conflicted_index_alone_stage_three"]),
     "git": ("tested", ["test_vis_for_each_ref_empty", "test_vis_rev_list_empty"]),
     "check_platform": ("tested", ["test_vis_platform_floors"]),
     "_listed": ("tested", ["test_vis_dangling_wal_link", "test_vis_working_copy_reported_absent"]),

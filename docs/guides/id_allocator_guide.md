@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 15 |
+| Revision | 16 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-18 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -231,9 +231,9 @@ decoded with `os.fsdecode`, so a path may hold a newline or bytes that are not U
 
 | Outcome | When | What the tool does |
 | --- | --- | --- |
-| member | git, run inside the listed path, reports this repository's common directory AND that path as its top level | its working-tree database copy is read |
-| not a member (proven) | a bare entry; git there reports another common directory (the path now holds another repository) or another top level (per-worktree `core.worktree` points elsewhere) | counted in `sources.worktrees_not_members`, named on stderr (`note: worktree ... is not a member`), never opened |
-| cannot tell | a registered entry whose path is absent, `prunable` or not (review round 5 R5-1, operator decision 2026-12-18: a worktree moved by hand with `mv`, or one whose parent directory sits on a volume that is not mounted, leaves exactly this and its live copy may hold uncommitted rows; the tool is BLIND naming the path and telling you to run `git worktree prune` when it is gone or `git worktree repair <new path>` when it moved; a `locked` worktree on a drive that is not mounted is the same); a `prunable` entry whose path is PRESENT but holds no `.git` link (revision 5, review round 4 N4: `git worktree repair` can revive it; see below); a path or its `.git` link that cannot be examined (permissions; git also marks a directory it cannot enter `prunable`, so `prunable` alone is no proof); git failing inside the path (dubious ownership, an unreadable `.git` link, no top level, a half-written registration whose `HEAD` is missing); a registration directory `<common>/worktrees/<id>` that `git worktree list` does not list (its `gitdir` file cannot be read or is gone) | counted in `sources.worktrees_unknown`, named on stderr (`CANNOT TELL: worktree ...: reason`) and in `"worktrees_unknown"` |
+| member | git, run inside the listed path, reports this repository's common directory, a git directory that is THIS repository's registration of that path (its `gitdir` file names the path and the path's `.git` names the registration), and that path as the top level | its working-tree database copy is read |
+| not a member (proven) | a bare entry ONLY (it has no working tree at all). Nothing else is proof of non-membership (review s1, operator decision 2026-12-18: fail closed): what git finds at a registered path is about that path, not about the registration | counted in `sources.worktrees_not_members`, named on stderr (`note: worktree ... is not a member`), never opened |
+| cannot tell | git at the registered path reports another repository, no `.git` entry there (git would walk up to an enclosing repository), a `.git` file that names another registration, `core.worktree` (in the config or `config.worktree`) pointing elsewhere, a registration entry that is a symbolic link, `<common>/worktrees` that is a dangling link, a dangling or unexaminable component on the path of a database file; a registered entry whose path is absent, `prunable` or not (review round 5 R5-1, operator decision 2026-12-18: a worktree moved by hand with `mv`, or one whose parent directory sits on a volume that is not mounted, leaves exactly this and its live copy may hold uncommitted rows; the tool is BLIND naming the path and telling you to run `git worktree prune` when it is gone or `git worktree repair <new path>` when it moved; a `locked` worktree on a drive that is not mounted is the same); a `prunable` entry whose path is PRESENT but holds no `.git` link (revision 5, review round 4 N4: `git worktree repair` can revive it; see below); a path or its `.git` link that cannot be examined (permissions; git also marks a directory it cannot enter `prunable`, so `prunable` alone is no proof); git failing inside the path (dubious ownership, an unreadable `.git` link, no top level, a half-written registration whose `HEAD` is missing); a registration directory `<common>/worktrees/<id>` that `git worktree list` does not list (its `gitdir` file cannot be read or is gone) | counted in `sources.worktrees_unknown`, named on stderr (`CANNOT TELL: worktree ...: reason`) and in `"worktrees_unknown"` |
 
 A worktree that cannot be told may hold a database copy with ids, so it is never treated as free:
 `next` and `reserve` exit 2; `check` exits 1 when the id is found anyway and 2 otherwise; `audit`
@@ -812,3 +812,14 @@ The review convergence records are
 (revision 11, the answer to review r6 of revision 10) and
 [`docs/findings/id_allocator_convergence_round12.md`](../findings/id_allocator_convergence_round12.md)
 (revision 12, the structural round after review r7 of revision 11).
+
+## Sources added by review s1 (fail closed)
+
+Besides refs, tips and database copies the tool reads: the git INDEX of this worktree and of every member
+(staged-only rows; stages 1 to 3 of a conflicted database), and the pseudo-refs `FETCH_HEAD`, `MERGE_HEAD`,
+`ORIG_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD`, `AUTO_MERGE`, `BISECT_HEAD` of this worktree, of every
+registration and of the common directory. A damaged pseudo-ref, one that names an object the repository
+does not have, one that is not a regular file, a rebase, `git am` or cherry-pick/revert sequence in progress
+(`rebase-merge`, `rebase-apply`, `sequencer`) and (reftable) a per-worktree ref list that cannot be read are BLIND
+(exit 2, nothing printed, no reservation): finish or abort the operation, or repair the registration, then retry.
+On reftable repositories the per-worktree refs of EVERY registration are asked for as that git directory.

@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
 | Last modified | 2026-12-18 |
 | Status | active |
 | Roadmap item | CON-2001 |
 | Tool | `scripts/workable-items/id_allocator.py` |
-| Tests | `V2R3Test`, `V2R4Test` in `scripts/workable-items/tests/test_id_allocator.py` |
-| Mutants | `V2R3-*`, `V2R4-*`, `V2R5-*` in `scripts/workable-items/tests/id_allocator_mutants.py` |
+| Tests | `V2R3Test`, `V2R4Test`, `V2S1Test`, `V2S1Reftable`, `V2S1Files` in `scripts/workable-items/tests/test_id_allocator.py` |
+| Mutants | `V2R3-*`, `V2R4-*`, `V2R5-*`, `RS1-*`, `V2S1-*` in `scripts/workable-items/tests/id_allocator_mutants.py` |
 
 ## Why this document exists
 
@@ -80,8 +80,8 @@ makes the point wrong; a mutant marked `RM4-n` is the round-4 reviewer's, adopte
 | D6 | prunable, path present, no `.git` link: "cannot tell" | all | `test_r4_classify_prunable_present_without_git_link_is_unknown` | `V2R4-classify-no-git-link-is-proof` |
 | D7 | not prunable (or locked) with an absent path: "cannot tell" | all | `test_r4_classify_not_prunable_absent_path_is_unknown`, `test_rv_worktree_unexaminable_at_third_read` | `R4-absent-registered-is-not`, `V2R5-locked-absent-is-not`, `V2R5-unlocked-absent-is-not` |
 | D8 | git cannot run in the path: "cannot tell" | all | `test_r4_classify_not_a_repository_is_unknown` | `V2R4-classify-not-a-repository-is-not-member` |
-| D9 | git there reports another repository: not a member | all | `test_r4_classify_other_repository_is_not_a_member` | `R3-member-no-common-dir` |
-| D10 | its top level is elsewhere (`core.worktree`): not a member | all | `test_r4_classify_core_worktree_elsewhere_is_not_a_member` | `R3-member-no-toplevel` |
+| D9 | git at the registered path reports another repository: "cannot tell" (never "not a member": the registered working copy may have been moved and something new made there; review s1 S1-1b, operator decision 2026-12-18 fail closed) | all | `test_r4_classify_other_repository_is_not_a_member` (renamed in meaning: it expects `unknown`), `test_s1n_moved_member_new_repository_at_old_path`, `test_s1_classify_never_answers_not_except_bare` | `R3-member-no-common-dir`, `V2S1-classify-other-repo-is-not` |
+| D10 | its top level is elsewhere (`core.worktree`, also in `config.worktree`): "cannot tell" (the registration's working copy is another directory; review s1 S1-1c) | all | `test_r4_classify_core_worktree_elsewhere_is_not_a_member` (expects `unknown`), `test_s1p_core_worktree_member_copy_elsewhere` | `R3-member-no-toplevel`, `V2S1-core-worktree-elsewhere-is-not` |
 | D11 | an ordinary linked worktree is a member and is read | all | `test_r4_classify_ordinary_linked_worktree_is_a_member`, `V2R3Test` | (every D mutant) |
 | D12 | a "cannot tell" worktree is recorded in `unknown` (BLIND), not read as a member | all | `test_r4_member_link_to_unmounted_volume_is_blind` | `V2R4-unknown-worktree-read-as-member` |
 | D13 | the HEAD of every listed worktree is a tip (a detached HEAD is on no ref; since R5-1 the test uses a path that holds another repository, a proven non-member, because an absent prunable path is now BLIND) | all | `test_r4_member_detached_head_row_is_read` | `V2R4-worktree-heads-not-tips` |
@@ -96,9 +96,9 @@ makes the point wrong; a mutant marked `RM4-n` is the round-4 reviewer's, adopte
 | F3 | git reports no top level in the path: "cannot tell" | all | `test_r5_no_top_level_is_blind` | `V2R5-no-toplevel-is-not` |
 | F4 | a worktree whose path is absent is recorded in `unknown`, not skipped, whatever the registration says | all | `test_r5_moved_member_is_blind_not_a_duplicate` | `V2R5-absent-member-skipped-before-classify`, `V2R5-unknown-absent-not-recorded` |
 | F5 | `incomplete()` counts `unknown` | all | `test_r5_moved_member_is_blind_not_a_duplicate`, `test_r4_unlisted_registration_is_blind` | `V2R5-incomplete-ignores-unknown` |
+| F6 | a `cannot tell` worktree is counted as not a member in `member_worktrees` | all | `test_r4_unlisted_registration_is_blind`, `test_r4_unsearchable_parent_is_blind` | `V2R5-rm5-22-unknown-counted-as-not` |
 | F7 | prunable and absent is neither a member nor a present directory (`member` is never an answer without git running there); a present prunable path without a `.git` link is not a member either | all | `test_r4_classify_prunable_gone_is_not_a_member`, `test_r5_moved_member_is_blind_not_a_duplicate`, `test_r4_classify_prunable_present_without_git_link_is_unknown` | `V2R5-prunable-absent-is-member`, `V2R5-prunable-present-no-link-is-member` |
 | F8 | not prunable, the path cannot be examined: "cannot tell" | all | `test_r4_unsearchable_parent_is_blind` | `V2R5-nonprunable-path-oserror-is-not` |
-| F6 | a `cannot tell` worktree is counted as not a member in `member_worktrees` | all | `test_r4_unlisted_registration_is_blind`, `test_r4_unsearchable_parent_is_blind` | `V2R5-rm5-22-unknown-counted-as-not` |
 
 ### G. The checks of `main` and the other points a review found without a row (round 5 R5-2)
 
@@ -124,6 +124,31 @@ makes the point wrong; a mutant marked `RM4-n` is the round-4 reviewer's, adopte
 | E1 | two spellings of a reservation name (`CON-8`, `CON-008`) | all | A6, C2 | A6, C2 |
 | E2 | the reftable format is cross-checked, other formats are BLIND | all | existing `Round`/`Visibility` tests (`test_vis_*ref*`); reftable needs a git built with it, not run where unavailable | existing R-mutants |
 
+### H. Review s1 (fail closed on any doubt; operator decision 2026-12-18)
+
+The class found by review s1: **a source that cannot be told is read as a source that is empty**. Each
+row is a decision point by property (not by the reviewer's instance); every row has a test and at least one
+registered mutant. Tests are in `V2S1Test` (reftable rows also in `V2S1Reftable`/`V2S1Files`, which run
+the same checks on both ref formats).
+
+| # | Property | Path | Test | Mutant |
+| --- | --- | --- | --- | --- |
+| H1 | a listed, non-bare worktree is "not a member" NEVER: `classify` answers `member` or `unknown` (`not` only for a bare entry) | all | `test_s1_classify_never_answers_not_except_bare` | `V2S1-classify-no-dotgit-entry-is-not`, `V2S1-classify-other-repo-is-not`, `V2S1-core-worktree-elsewhere-is-not`, `R4-absent-registered-is-not` |
+| H2 | no `.git` entry at the registered path (git would walk up to an enclosing repository): `unknown` | all | `test_s1a_locked_mountpoint_root_inside_this_repository`, `test_s1d_unlocked_mountpoint_root_inside_this_repository`, `test_s1i_locked_member_dot_git_removed_inside_this_repository` | `V2S1-classify-no-dotgit-entry-is-not` |
+| H3 | another repository at the path: `unknown` | all | `test_s1b_locked_mountpoint_root_inside_another_repository`, `test_s1n_moved_member_new_repository_at_old_path` | `V2S1-classify-other-repo-is-not`, `R5-other-repository-is-member` |
+| H4 | the registration identity: the git directory git reports at the path must be this repository\'s registration whose `gitdir` file names the path and whose `.git` entry names it back | all | `test_s1_gitfile_names_another_registration` | `V2S1-registration-identity-dropped`, `V2S1-registration-is-main-always-true`, `V2S1-registration-gitdir-file-ignored`, `V2S1-registration-parent-dir-ignored` |
+| H5 | `core.worktree` (config or `config.worktree`) puts the working copy elsewhere: `unknown` | all | `test_s1p_core_worktree_member_copy_elsewhere` | `V2S1-core-worktree-elsewhere-is-not`, `RS1-classify-top-not-resolved` |
+| H6 | a dangling symbolic link, leaf or PARENT, on the path of a database file is BLIND (never "absent"); a component that cannot be examined is BLIND | all | `test_s1e_member_docs_dir_on_unmounted_volume`, `test_s1f_this_worktree_docs_dir_on_unmounted_volume`, `test_s1_extra_db_behind_a_dangling_parent_is_blind`, `test_s1_stat_present_by_property`, `test_s1_unexaminable_parent_is_blind` | `RS1-stat-dangling-link-absent`, `V2S1-absent-proof-dangling-parent-is-absent`, `V2S1-absent-proof-unexaminable-is-absent`, `RS1-stat-oserror-absent` |
+| H7 | a registration entry that is a symbolic link is `unknown` | all | `test_s1j_registration_dir_is_dangling_link`, `test_s1_registration_dir_is_a_live_link` | `V2S1-registration-link-skipped` |
+| H8 | `<common>/worktrees` that is a dangling link is BLIND, not "no registrations" | all | `test_s1s_registrations_directory_is_dangling_link`, `test_s1_registration_dirs_by_property` | `V2S1-registration-dirs-dangling-is-none` |
+| H9 | reftable: the per-worktree refs of EVERY registration and of the common directory are read (not only of the worktrees the tool classed as members) | all | `test_s1m_private_ref_of_a_registration_is_read`, `test_s1m_private_ref_of_a_registration_whose_path_is_another_repository`, `test_s1m_private_ref_read_for_every_registration_by_property` | `RS1-reftable-per-worktree-refs-dropped`, `V2S1-reftable-name-filter-inverted`, `RS1-other-wt-dirs-common-only` |
+| H10 | the pseudo-refs `FETCH_HEAD MERGE_HEAD ORIG_HEAD CHERRY_PICK_HEAD REVERT_HEAD REBASE_HEAD AUTO_MERGE BISECT_HEAD` of this worktree, of every registration and of the common directory are tips; a damaged one, one naming a missing object, a non-regular file is BLIND | all | `test_s1_pseudo_refs_each_name_a_tip`, `test_s1_pseudo_ref_of_a_member_names_a_tip`, `test_s1_fetch_head_not_for_merge_line_is_read`, `test_s1_pseudo_ref_malformed_is_blind`, `test_s1_pseudo_ref_naming_a_missing_object_is_blind`, `test_s1_empty_fetch_head_is_nothing`, `test_s1u_conflicted_pull_from_url_incoming_row` | `V2S1-pseudo-ref-<name>-dropped` (8), `V2S1-pseudo-ref-member-dirs-not-read`, `V2S1-pseudo-ref-read-not-collected`, `V2S1-pseudo-ref-malformed-accepted`, `V2S1-pseudo-ref-missing-object-ignored`, `V2S1-pseudo-ref-empty-accepted`, `V2S1-pseudo-ref-not-regular-accepted`, `V2S1-state-tips-not-merged-into-other-refs` |
+| H11 | the git index of this worktree AND of every member is a source: staged-only rows and the three sides (stages 1 to 3) of a conflicted database | all | `test_s1t_staged_only_row_in_this_worktree`, `test_s1_staged_only_row_in_a_member`, `test_s1_conflicted_index_alone_stage_three` | `V2S1-index-members-dropped`, `V2S1-index-this-worktree-dropped`, `V2S1-index-conflict-stages-dropped`, `V2S1-index-mode-unchecked`, `V2S1-index-parts-file-only` |
+| H12 | a rebase, `git am` or cherry-pick/revert sequence in progress (`rebase-merge`, `rebase-apply`, `sequencer`) in any registration is BLIND | all | `test_s1_rebase_in_progress_is_blind`, `test_s1_sequencer_and_rebase_apply_dirs_are_blind`, `test_s1_rebase_in_a_member_is_blind` | `V2S1-in-progress-<name>-ignored` (3) |
+| H13 | a locked member\'s HEAD commit is a tip (T1) | all | `test_s1q_locked_member_detached_head_commit_is_read`, `test_s1_unlocked_member_detached_head_commit_is_read` | `V2S1-locked-head-not-a-tip-ported` |
+| H14 | `check` and `audit` never say "free"/clean while a worktree cannot be told | check, audit | `test_s1_check_and_audit_never_say_free_when_blind` | `RS1-check-unknown-reads-free` |
+| H15 | a listed prunable registration whose path is absent is BLIND, not "free" | all | `test_s1_listed_prunable_registration_is_blind_not_free` | `V2R5-absent-prunable-reason-lost` |
+
 ## Equivalent mutants, stated
 
 - `V2R4-absorb-drops-db-rows` (the round-4 reviewer's RM4-5) cannot change the answer on the command
@@ -142,8 +167,11 @@ makes the point wrong; a mutant marked `RM4-n` is the round-4 reviewer's, adopte
 - Branches of `member_worktrees` that end in BLIND without a duplicate behind them (no HEAD for a record, a
   missing registration for a non-prunable linked record, an unreadable common directory) are covered by
   the earlier `Round4Test` and `VisibilityTest` tests; no new mutant of them was registered in round 5.
-- Members not exercised here: the reftable format (this host's git is run with the files format; the
-  reftable readers are covered by the earlier `test_vis_*` tests only where the format can be made).
+- The reftable format is exercised by `V2S1Reftable` (reftable) and `V2S1Files` (files), which skip when git
+  cannot make the format. Review s1 minors: T1 is row H13, T3 and T4 are fixed in the tests where cheap
+  (`test_r5_half_written_registration` now requires exit 2); P3 (F6 listed after F8) is fixed above.
+- P2 stays carried and UNFILED: N1 to N10 (the earlier non-blocking notes) were not filed as tracker items
+  by this round; stated, not claimed.
 - The classes that other findings own (database read, content views, caches) are NOT outside the class: a source
   that is not read is an id handed out while something holds it. They are covered by the tests of earlier
   rounds (`Round9DbReadTest`, `Round10Test` to `Round13Test`, `VisibilityTest`, `V2Test`, `V2R2Test`), each with

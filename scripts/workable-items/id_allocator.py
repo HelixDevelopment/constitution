@@ -1064,18 +1064,14 @@ def db_present(path: str, label: str) -> bool:
 
 def _stat_present(path: str, label: str) -> bool:
     """Strict presence of a working-copy database file. Absent ONLY when the path (or a parent of
-    it) does not exist. A dangling symbolic link, a path that cannot be examined (permissions) or
-    something that is not a regular file is BLIND, never 'absent'."""
+    it) does not exist as a REAL component. A dangling symbolic link anywhere on the path (the leaf
+    or a parent: a directory moved to a volume that is not mounted), a path that cannot be examined
+    (permissions) or something that is not a regular file is BLIND, never 'absent' (review s1 S1-2,
+    operator decision 2026-12-18: fail closed on any doubt)."""
     try:
         st = os.stat(path)
     except (FileNotFoundError, NotADirectoryError):
-        try:
-            os.lstat(path)
-        except (FileNotFoundError, NotADirectoryError):
-            return False
-        except OSError as e:
-            raise Blind(f"{label}: the path cannot be examined ({e.strerror})") from e
-        raise Blind(f"{label}: a symbolic link to a file that does not exist")
+        return _absent_proof(path, label)
     except OSError as e:
         raise Blind(f"{label}: the database file cannot be examined ({e.strerror})") from e
     if not stat.S_ISREG(st.st_mode):
@@ -1083,10 +1079,38 @@ def _stat_present(path: str, label: str) -> bool:
     return True
 
 
-def for_each_ref(top: str) -> list[tuple[str, str, str]]:
+def _absent_proof(path: str, label: str) -> bool:
+    """`stat` found nothing: look at every component with lstat. False (absent) only when a real
+    component is missing, or a real file stands where a directory is needed; a component that is a
+    symbolic link whose target does not exist, or that cannot be examined, is BLIND."""
+    cur = os.sep if os.path.isabs(path) else ""
+    parts = [x for x in path.split(os.sep) if x]
+    for i, part in enumerate(parts):
+        cur = os.path.join(cur, part)
+        try:
+            st = os.lstat(cur)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError as e:
+            raise Blind(f"{label}: the path {show(cur)} cannot be examined ({e.strerror})") from e
+        if stat.S_ISLNK(st.st_mode):
+            try:
+                os.stat(cur)
+            except (FileNotFoundError, NotADirectoryError) as e:
+                what = "a file" if i == len(parts) - 1 else "a directory"
+                raise Blind(f"{label}: {show(cur)} is a symbolic link to {what} that does not exist "
+                            "(a volume that is not mounted?)") from e
+            except OSError as e:
+                raise Blind(f"{label}: the path {show(cur)} cannot be examined ({e.strerror})") from e
+    raise Blind(f"{label}: stat reported the path absent but every component exists: it cannot be told")
+
+
+def for_each_ref(top: str, gitdir: str | None = None) -> list[tuple[str, str, str]]:
     """(object, type, name) of every ref. NUL-terminated records, names decoded with
-    os.fsdecode (a ref name need not be UTF-8)."""
-    out = git(top, "for-each-ref", "--format=%(objectname) %(objecttype) %(refname)%00")
+    os.fsdecode (a ref name need not be UTF-8). `gitdir`: the refs as that git directory (a
+    registration, or the common directory) sees them."""
+    where = [f"--git-dir={gitdir}"] if gitdir else []
+    out = git(top, *where, "for-each-ref", "--format=%(objectname) %(objecttype) %(refname)%00")
     refs = []
     for rec in out.split(b"\0\n"):
         if not rec:
@@ -1162,7 +1186,7 @@ def _other_worktree_dirs(common: str, gitdir: str) -> list[str]:
     try:
         out += [ent.path for ent in _registration_dirs(os.path.join(common, "worktrees")) if ent.is_dir()]
     except OSError:
-        pass   # member_worktrees already holds it as 'cannot tell' (BLIND)
+        pass   # member_worktrees already holds it as 'cannot tell' (BLIND): unlisted_registrations
     return [d for d in out if os.path.realpath(d) != gitdir]
 
 
@@ -1170,10 +1194,12 @@ def _show_ref(top: str) -> list:
     return git(top, "show-ref", check=False).split(b"\n")
 
 
-def _reftable_refs(top: str, scan: Scan, rx: re.Pattern) -> tuple[list, set]:
+def _reftable_refs(top: str, common: str, gitdir: str, scan: Scan, rx: re.Pattern) -> tuple[list, set]:
     """The reftable store keeps no files a second reader can walk: for-each-ref is compared with
-    show-ref, and the per-worktree refs of every accessible worktree are asked for there. A
-    dangling symbolic ref is listed by neither: each candidate id is looked up by name (ref_held)."""
+    show-ref, and the per-worktree refs of EVERY registration and of the common directory are asked
+    for as that git directory (review s1 S1-3: independent of whether its working tree is present, a
+    member, or anything else, so the answer equals the files reader's). A dangling symbolic ref is
+    listed by neither: each candidate id is looked up by name (ref_held)."""
     why = ""
     for _ in range(REF_TRIES):
         refs = for_each_ref(top)
@@ -1186,13 +1212,103 @@ def _reftable_refs(top: str, scan: Scan, rx: re.Pattern) -> tuple[list, set]:
     else:
         raise Blind(why + "; the ref list is not trusted")
     others: set = set()
-    for wt in scan.worktrees:
-        for sha, _, name in for_each_ref(wt):
+    for gd in _other_worktree_dirs(common, gitdir):
+        for sha, _, name in for_each_ref(top, gd):
             if name.startswith(PER_WORKTREE_NS):
                 others.add(sha)
                 for m in rx.finditer(os.fsencode(name)):
                     scan.note_mention(m.group(1), "ref:" + show(name))
     return refs, others
+
+
+# Git state outside refs/ that names commits (review s1 S1-5, operator decision 2026-12-18: FAIL CLOSED).
+# A conflicted `git pull` leaves the incoming commit ONLY in FETCH_HEAD and MERGE_HEAD (and index stage 3);
+# a cherry-pick, revert, rebase, bisect or reset leaves one in the others. Each is a tip.
+PSEUDO_REFS = ("FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
+               "AUTO_MERGE", "BISECT_HEAD")
+# While one of these exists a rebase, `git am` or a cherry-pick/revert sequence is half done: its todo
+# list, its saved heads and its patches name commits this tool does not read: BLIND, finish or abort it.
+IN_PROGRESS = ("rebase-merge", "rebase-apply", "sequencer")
+PSEUDO_REF_LIMIT = 1 << 24
+
+
+def _pseudo_ref(top: str, gitdir: str, name: str) -> set:
+    """The object names one pseudo-ref file holds (each line starts with one); an absent file holds
+    none. A link, a file that is not regular, one that cannot be read, a line that does not start with
+    an object name, an all-zero name, an empty file (FETCH_HEAD alone may be empty) or an object this
+    repository does not have is BLIND, naming the file."""
+    path = os.path.join(gitdir, name)
+    try:
+        st = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return set()
+    except OSError as e:
+        raise Blind(f"{show(path)} cannot be examined ({e.strerror})") from e
+    if not stat.S_ISREG(st.st_mode):
+        raise Blind(f"{show(path)} is not a regular file: what it names cannot be told")
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read(PSEUDO_REF_LIMIT + 1)
+    except OSError as e:
+        raise Blind(f"{show(path)} cannot be read ({e.strerror})") from e
+    if len(raw) > PSEUDO_REF_LIMIT:
+        raise Blind(f"{show(path)} is larger than {PSEUDO_REF_LIMIT} bytes")
+    shas: set = set()
+    for line in raw.split(b"\n"):
+        if not line.strip():
+            continue
+        word = line.split(None, 1)[0].decode("ascii", "replace")
+        if not _SHA.fullmatch(word) or not word.strip("0"):
+            raise Blind(f"{show(path)} holds a line that does not start with an object name ({line[:60]!r}): "
+                        "it is damaged; finish or abort the operation it belongs to, or remove the file")
+        shas.add(word)
+    if not shas:
+        if name == "FETCH_HEAD":
+            return set()
+        raise Blind(f"{show(path)} is empty: finish or abort the operation it belongs to, or remove the file")
+    answer = git(top, "cat-file", "--batch-check", input_bytes="".join(f"{x}\n" for x in sorted(shas)).encode())
+    if answer.count(b"\n") != len(shas) or b" missing" in answer:
+        raise Blind(f"{show(path)} names an object this repository does not have: it may be stale (remove the file) "
+                    "or the object was pruned")
+    return shas
+
+
+def git_state_tips(top: str, common: str, gitdir: str) -> set:
+    """The commits named by the pseudo-refs of this worktree, of every registration and of the common
+    directory; BLIND while a rebase, `git am` or a cherry-pick/revert sequence is in progress in any of them."""
+    tips: set = set()
+    for d in [gitdir] + _other_worktree_dirs(common, gitdir):
+        for name in IN_PROGRESS:
+            if os.path.lexists(os.path.join(d, name)):
+                raise Blind(f"a rebase, `git am` or cherry-pick/revert sequence is in progress ({show(os.path.join(d, name))}): "
+                            "the commits it holds are not read; finish or abort it (`git rebase --continue` or --abort, "
+                            "`git cherry-pick --abort`), then retry")
+        for name in PSEUDO_REFS:
+            tips |= _pseudo_ref(top, d, name)
+    return tips
+
+
+def index_blobs(wt: str, db_path: str) -> dict:
+    """stage -> (database blob, -wal blob, -journal blob) of the database path in the index of the
+    worktree `wt` (stage 0 staged; 1 to 3 a conflict: base, ours, theirs). A symbolic link or a submodule
+    at the path is BLIND, as at a tip."""
+    paths = [db_path + sfx for sfx in COPY_PARTS]
+    out = git(wt, "ls-files", "-s", "-z", "--", *paths)
+    stages: dict = {}
+    for ent in out.split(b"\0"):
+        if not ent:
+            continue
+        meta, tab, path = ent.partition(b"\t")
+        word = meta.split(b" ")
+        if not tab or len(word) != 3 or path not in {os.fsencode(x) for x in paths}:
+            raise Blind(f"git ls-files -s: unexpected record {ent[:80]!r} in {show(wt)}")
+        mode, sha, stage = word
+        if mode not in (b"100644", b"100755"):
+            raise Blind(f"{show(path.decode(errors='replace'))} in the index of {show(wt)} has mode {mode.decode('ascii', 'replace')}: "
+                        "the database cannot be read")
+        parts = stages.setdefault(int(stage), [None] * len(paths))
+        parts[[os.fsencode(x) for x in paths].index(path)] = sha.decode("ascii")
+    return {k: tuple(v) for k, v in stages.items()}
 
 
 def ref_held(top: str, prefix: str, n: int) -> bool:
@@ -1210,7 +1326,7 @@ def read_refs(top: str, common: str, gitdir: str, rx: re.Pattern, scan: Scan) ->
     Returns (refs as for_each_ref gives them, the objects that refs of OTHER worktrees name)."""
     fmt_out = git(top, "rev-parse", "--show-ref-format")
     if fmt_out == b"reftable\n":
-        return _reftable_refs(top, scan, rx)
+        return _reftable_refs(top, common, gitdir, scan, rx)
     if fmt_out != b"files\n":
         raise Blind(f"ref format {fmt_out.strip()[:60]!r}: it is not one this tool can cross-check")
     why = ""
@@ -1384,6 +1500,9 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     common, gitdir = (_git_path(top, "--git-common-dir", "common directory"),
                       _git_path(top, "--git-dir", "git directory"))
     refs, other_refs = read_refs(top, common, gitdir, rx, scan)
+    state_tips = git_state_tips(top, common, gitdir)
+    scan.sources["git_state_tips"] = len(state_tips)
+    other_refs = set(other_refs) | state_tips
     refs = [r for r in refs if r[2] != own_ref]
     scan.sources["refs"] = len(refs)
     scan.probe = lambda n: ref_held(top, prefix, n)
@@ -1424,6 +1543,10 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
         parts = db_blobs_at(top, tip, db_path)
         if parts[0] is not None:
             blobs.setdefault(parts, tip)
+    for wt in [top] + members:       # the index: staged rows and the three sides of a conflicted database
+        for stage, parts in index_blobs(wt, db_path).items():
+            if parts[0] is not None:
+                blobs.setdefault(parts, f"stage{stage}")
     with tempfile.TemporaryDirectory(prefix="idalloc-") as tmp:
         for i, (parts, tip) in enumerate(sorted(blobs.items(), key=lambda kv: [b or "" for b in kv[0]])):
             stage = os.path.join(tmp, str(i))
@@ -1681,9 +1804,55 @@ def worktree_records(top: str) -> list[dict]:
     return records
 
 
+_REPAIR = ("run `git worktree repair <path>` if the working copy moved, `git worktree prune` if it is gone "
+           "(a locked entry needs `git worktree unlock` first), or `git worktree remove` to drop it; then retry")
+
+
+def _dotgit_target(p: str) -> str | None:
+    """The git directory the `.git` entry at `p` names: the realpath of a `.git` directory, or the
+    target of a `gitdir:` file; None when it is neither."""
+    link = os.path.join(p, ".git")
+    try:
+        if os.path.isdir(link):
+            return os.path.realpath(link)
+        with open(link, "rb") as fh:
+            raw = fh.read(4097)
+    except OSError:
+        return None
+    if not raw.startswith(b"gitdir:") or len(raw) > 4096:
+        return None
+    target = os.fsdecode(raw[7:].strip())
+    return os.path.realpath(target if os.path.isabs(target) else os.path.join(p, target))
+
+
+def _registration_is(gd: str, mine: str, p: str) -> bool:
+    """True when `gd` (the git directory git reports at `p`) is a registration of THIS repository whose
+    own `gitdir` file names `p/.git`, or the common directory itself when `p` is its main working tree."""
+    if gd == mine:
+        return _dotgit_target(p) == mine
+    if os.path.realpath(os.path.dirname(gd)) != os.path.realpath(os.path.join(mine, "worktrees")):
+        return False
+    if _dotgit_target(p) != gd:
+        return False
+    try:
+        with open(os.path.join(gd, "gitdir"), "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        return False
+    target = os.fsdecode(raw[:-1] if raw.endswith(b"\n") else raw)
+    if not os.path.isabs(target):
+        target = os.path.join(gd, target)
+    target = os.path.normpath(target)
+    return os.path.basename(target) == ".git" and os.path.realpath(os.path.dirname(target)) == os.path.realpath(p)
+
+
 def classify(p: str, rec: dict, mine: str) -> tuple[str, str]:
     """MEMBERSHIP of one listed worktree other than this one: ('member' | 'not' | 'unknown', why).
-    'not' needs proof; everything that is not proof either way is 'unknown' (cannot tell)."""
+    Review s1 (operator decision 2026-12-18: FAIL CLOSED ON ANY DOUBT): 'member' needs positive proof
+    that the registered path holds THIS registration's working copy; 'not' exists only for a bare
+    entry (it has no working tree at all). Everything else, including 'git there reports another
+    repository' and 'its top level is elsewhere', is 'unknown': the registered working copy may have
+    been moved, and what git finds at the path says nothing about it."""
     if "bare" in rec:
         return "not", "a bare repository entry has no working tree"
     if "prunable" in rec:
@@ -1715,29 +1884,55 @@ def classify(p: str, rec: dict, mine: str) -> tuple[str, str]:
         except (FileNotFoundError, NotADirectoryError):
             kind = "locked" if "locked" in rec else "registered, not prunable,"
             return "unknown", (f"{kind} worktree whose path {show(p)} is absent (moved, or a drive that is not mounted?); "
-                               "run `git worktree repair <new path>` if it moved, or `git worktree prune` if it is gone "
-                               "(a locked entry needs `git worktree unlock` first)")
+                               + _REPAIR)
         except OSError as e:
             return "unknown", f"the path cannot be examined ({e.strerror})"
+        try:
+            os.lstat(os.path.join(p, ".git"))
+        except (FileNotFoundError, NotADirectoryError):
+            # review s1 S1-1a: with no .git entry git walks UP to an enclosing repository (or fails):
+            # its answer is about that repository, never about this registration
+            kind = "locked" if "locked" in rec else "registered"
+            return "unknown", (f"{kind} worktree whose path {show(p)} is present but holds no .git entry (an unmounted "
+                               "mount point, or a deleted .git file; its working copy may be elsewhere); " + _REPAIR)
+        except OSError as e:
+            return "unknown", f"the .git entry of {show(p)} cannot be examined ({e.strerror})"
     theirs, err = rev_parse_path(p, "--git-common-dir")
     if theirs is None:
         return "unknown", f"git cannot run there: {err}"
     if theirs != mine:
-        return "not", "git there reports another repository"
+        # review s1 S1-1b: another repository at the registered path says nothing about the moved copy
+        return "unknown", (f"git at the registered path {show(p)} reports another repository (the registered working "
+                           "copy may have been moved and something new made there); " + _REPAIR)
+    gd, err = rev_parse_path(p, "--git-dir")
+    if gd is None:
+        return "unknown", f"git reports no git directory there: {err}"
+    if not _registration_is(gd, mine, p):
+        return "unknown", (f"git at {show(p)} names a git directory ({show(gd)}) that is not the registration of that "
+                           "path (a copied or edited .git file?); " + _REPAIR)
     their_top, err = rev_parse_path(p, "--show-toplevel")
     if their_top is None:
         return "unknown", f"git reports no top level there: {err}"
     if their_top != os.path.realpath(p):
-        return "not", "its top level is elsewhere (core.worktree)"
+        # review s1 S1-1c: core.worktree makes ANOTHER directory the registration's working copy
+        return "unknown", (f"the working copy of the registration at {show(p)} is {show(their_top)} (core.worktree): "
+                           "unset core.worktree or run `git worktree repair`, then retry")
     return "member", ""
 
 
 def _registration_dirs(adm: str) -> list:
+    """The entries of <common>/worktrees. [] ONLY when the directory is really absent: a dangling
+    symbolic link there (a volume that is not mounted) is an error, not 'no registrations'
+    (review s1 S1-4)."""
     try:
         with os.scandir(adm) as it:
             return sorted(it, key=lambda e: e.name)
     except FileNotFoundError:
-        return []
+        try:
+            os.lstat(adm)
+        except (FileNotFoundError, NotADirectoryError):
+            return []
+        raise
 
 
 def _registered_paths(common: str) -> set:
@@ -1772,6 +1967,13 @@ def unlisted_registrations(common: str, listed: set) -> list[dict]:
     out = []
     for ent in entries:
         try:
+            if ent.is_symlink():
+                # review s1 S1-4: git never makes a registration a link; whatever it points at (a copy
+                # on another volume, or nothing) is a registration this tool cannot vouch for
+                out.append({"path": ent.path, "reason": f"registration {show(ent.name)} is a symbolic link "
+                            "(its working copy may hold ids); replace it with the real directory or run "
+                            "`git worktree remove`/`git worktree prune`"})
+                continue
             if not ent.is_dir(follow_symlinks=False):
                 continue
         except OSError as e:
