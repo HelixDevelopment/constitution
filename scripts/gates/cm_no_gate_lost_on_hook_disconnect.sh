@@ -60,6 +60,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   guide: docs/scripts/cm_no_gate_lost_on_hook_disconnect.md
 # Classification: universal (§11.4.17).
 set -uo pipefail
+export LC_ALL=C   # every text match of this gate is by bytes: no locale may change what a name or a path boundary is (review gm_s2 R5, the G4 class)
 
 GATE="CM-NO-GATE-LOST-ON-HOOK-DISCONNECT"
 ROOT="."
@@ -103,11 +104,30 @@ NAME_CLASS='A-Za-z0-9_-'
 # a text instrument cannot tell `$ROOT` from `$HOME` (declared boundary); a LITERAL directory before the path
 # (`constitution/scripts/x.sh`, `~/scripts/x.sh`) is another file and stays a different check.
 ROOT_PREFIX_SED='s#\$\{[A-Za-z_][A-Za-z0-9_]*\}"?/##g; s#\$[A-Za-z_][A-Za-z0-9_]*"?/##g; s#\$\(git rev-parse --show-toplevel\)"?/##g; s#\$\(pwd\)"?/##g'
+# A comment is not an invocation (§11.4.201(7)(a) thing-vs-carrier): a whole-line `# ...` AND a trailing ` # ...` are
+# removed before any check is read or looked up (review gm_s2 R6, L8/L25/L32/X6). A `#` starts a comment only at a line
+# start or after white space, outside quotes (so `$#`, `${#x}`, `'#'` and `"a #b"` stay code); quote state is per line.
+strip_comments() {  # strip_comments <file>
+    LC_ALL=C awk '{
+        out = ""; q = ""; n = length($0)
+        for (i = 1; i <= n; i++) {
+            c = substr($0, i, 1)
+            if (c == "\\" && q != "\047") { out = out c substr($0, i + 1, 1); i++; continue }
+            if (q == "") {
+                if (c == "\047" || c == "\"") q = c
+                else if (c == "#" && (i == 1 || substr($0, i - 1, 1) ~ /[ \t]/)) break
+            } else if (c == q) q = ""
+            out = out c
+        }
+        print out
+    }' "$1" 2>/dev/null
+}
 extract() {  # extract <file> -> one check token per line, sorted unique
     local code
-    code="$(grep -vE '^[[:space:]]*#' "$1" 2>/dev/null | sed -E "$ROOT_PREFIX_SED")"
+    # `./x.sh` is `x.sh` (same file); `../x.sh` is NOT (outside the root): only the `./` forms are folded (review gm_s2 X2)
+    code="$(strip_comments "$1" | sed -E "$ROOT_PREFIX_SED" | sed -E 's#(^|[^A-Za-z0-9_./-])(\./)+#\1#g')"
     {
-        printf '%s\n' "$code" | LC_ALL=C grep -oE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|py)'
+        printf '%s\n' "$code" | LC_ALL=C grep -oE '[A-Za-z0-9_.][A-Za-z0-9_./-]*\.(sh|py)'
         printf '%s\n' "$code" | LC_ALL=C grep -oE "(\\\\[nrt])?[$NAME_CLASS]+" | sed -E 's/^\\[nrt]//' | grep -xE 'CM-[A-Z0-9][A-Z0-9-]*'
         true   # an empty half is not a failure (pipefail)
     } | sort -u
@@ -123,7 +143,7 @@ names() {  # names <check> : filter stdin to the lines that name exactly this ch
             # Right: end, a char outside [A-Za-z0-9_.-], or a `.` that does not start an extension (`x.sh.` in prose).
             local re
             re="$(printf '%s' "$1" | sed -E 's/[][\\.^$*+?(){}|/]/\\&/g')"
-            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|\\./|[}\"'][/]|\\\$[A-Za-z_][A-Za-z0-9_]*[/]|show-toplevel\\)\"?[/]|\\\$\\(pwd\\)\"?[/])${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
+            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|^\\./|[^.A-Za-z0-9_/-]\\./|[}\"'][/]|\\\$[A-Za-z_][A-Za-z0-9_]*[/]|show-toplevel\\)\"?[/]|\\\$\\(pwd\\)\"?[/])${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
         *) grep -F -- "$1" ;;
     esac
 }
@@ -159,7 +179,7 @@ while IFS= read -r chk; do
     # (a) the script RUNS it — a raw substring hit anywhere would let a comment
     #     that merely MENTIONS the check satisfy the relocation (§11.4.201(7)(a)
     #     thing-vs-carrier), so only non-comment lines count here.
-    if grep -vE '^[[:space:]]*#' "$script" | names "$chk" >/dev/null; then continue; fi
+    if strip_comments "$script" | names "$chk" >/dev/null; then continue; fi
     # (b) a deferral record names it AND its target (a non-empty right side).
     if grep -F -- "$MARKER" "$script" | names "$chk" \
          | grep -qE -- "->[[:space:]]*[^[:space:]]"; then

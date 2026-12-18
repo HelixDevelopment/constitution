@@ -427,7 +427,7 @@ extract_names() {
     # gate_name_boundary.sh: `PRE-CM-X-` ends in no name) is held; the next line (indentation dropped) is appended to
     # it only when it starts with [A-Z0-9] and not with `CM-` (a new name starts there, never a continuation), else
     # the held line is printed as it is. A held line that is joined may end in a dash again (a chain of wraps).
-    GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" awk '
+    LC_ALL=C GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" awk '
         function ends_name(x) { return x ~ ("(^|[^" ENVIRON["GATE_NAME_BOUND_CLASS"] "]|" ENVIRON["GATE_NAME_ESCAPE_PRE"] ")CM-[A-Z0-9][A-Z0-9-]*-$") }
         {
             cur = $0
@@ -440,7 +440,7 @@ extract_names() {
             if (ends_name(cur)) held = cur; else print cur
         }
         END { if (held != "") print held }' |
-    GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" python3 -c '
+    LC_ALL=C GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" python3 -c '
 import os, re, sys
 
 # Capture the COMMON STEM explicitly: prefix up to the last dash, the first variant, any further
@@ -517,7 +517,7 @@ for t in _sorted:
         continue
     print(t)
 ' |
-    sed -E 's/[-.,:;)]+$//' | sort -u
+    LC_ALL=C sed -E 's/[-.,:;)]+$//' | LC_ALL=C sort -u
 }
 
 case "$MODE" in
@@ -571,11 +571,11 @@ generate)
                 is_tracked "$_h" || continue
                 _chit="$_h"; break
             done <<EOF2
-$(find "$IMPL" -type f -name "$_cfile" 2>/dev/null | sort)
+$(find "$IMPL" -type f -name "$_cfile" 2>/dev/null | LC_ALL=C sort)
 EOF2
             if [ -n "$_chit" ]; then
                 printf '%s\tIMPLEMENTED\t%s\n' "$g" "$_chit"
-            elif [ -s "$DEF" ] && cut -f1 "$DEF" | grep -qx -- "$g"; then
+            elif [ -s "$DEF" ] && cut -f1 "$DEF" | LC_ALL=C grep -qx -- "$g"; then
                 tracked="$(awk -F'\t' -v g="$g" '$1==g{print $2; exit}' "$DEF")"
                 printf '%s\tDEFERRED\t%s\n' "$g" "${tracked:-UNKNOWN-TRACKED-ITEM}"
             else
@@ -634,7 +634,7 @@ EOF
             printf '%s\tIMPLEMENTED\t%s\n' "$g" "$hit"
             continue
         fi
-        if [ -s "$DEF" ] && cut -f1 "$DEF" | grep -qx -- "$g"; then
+        if [ -s "$DEF" ] && cut -f1 "$DEF" | LC_ALL=C grep -qx -- "$g"; then
             tracked="$(awk -F'\t' -v g="$g" '$1==g{print $2; exit}' "$DEF")"
             printf '%s\tDEFERRED\t%s\n' "$g" "${tracked:-UNKNOWN-TRACKED-ITEM}"
             continue
@@ -708,10 +708,10 @@ check)
 
     while IFS= read -r g; do
         [ -n "$g" ] || continue
-        if ! cut -f1 "$LEDGER" | grep -qx -- "$g"; then
+        if ! cut -f1 "$LEDGER" | LC_ALL=C grep -qx -- "$g"; then
             cited=0
             if [ -n "$REM" ] && [ -r "$REM" ]; then
-                if cut -f1 "$REM" | grep -qx -- "$g"; then
+                if cut -f1 "$REM" | LC_ALL=C grep -qx -- "$g"; then
                     cited=1
                 fi
             fi

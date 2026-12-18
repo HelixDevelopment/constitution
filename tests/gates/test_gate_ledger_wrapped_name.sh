@@ -77,7 +77,8 @@ fails=0; total=0
 #   Optional, set for one call only: CASE_UNTRACKED_SITE=<gate name> writes cm_<name>.sh AFTER `git add`
 #   (an untracked file); CASE_CARRIER_EXTRA=<text> appends one more comment line to the carrier script;
 #   CASE_SITE_FILE=<file name> names the site's script instead of cm_<name>.sh; CASE_NONGATE=<path suffix>
-#   registers one non-gate entry through GATE_LEDGER_NONGATE_FILE.
+#   registers one non-gate entry through GATE_LEDGER_NONGATE_FILE; CASE_ALIAS=<alias TAB canonical> writes one
+#   scripts/gates/gate_ledger_aliases.tsv row (review gm_s2 GL2).
 run_case() {
     local id="$1" text="$2" site="$3" defer="$4"; shift 4
     local d="${root:?}/${id}"
@@ -92,6 +93,7 @@ run_case() {
     fi
     if [ -n "$defer" ]; then printf '%s\tOWED-GATE-999\tfixture\n' "$defer"; fi > "$d/scripts/gates/gate_ledger_deferrals.tsv"
     printf '%b' "$text" > "$d/Constitution.md"
+    if [ -n "${CASE_ALIAS:-}" ]; then printf '%s\n' "$CASE_ALIAS" > "$d/scripts/gates/gate_ledger_aliases.tsv"; fi
     git -C "$d" add -A >/dev/null 2>&1 || return 2
     if [ -n "${CASE_UNTRACKED_SITE:-}" ]; then
         local ufn; ufn="cm_$(printf '%s' "${CASE_UNTRACKED_SITE#CM-}" | tr 'A-Z-' 'a-z_').sh"
@@ -156,6 +158,12 @@ run_case R11 'Prose `PRE-CM-ZQP` and `PRE-CM-ZQP-1/2-X` and the gate `CM-ZQR` ar
 CASE_SITE_FILE=cm_zqm_impl.sh run_case R12 'Gate `CM-ZQM` is named here.\n' XCM-ZQM '' CM-ZQM=UNIMPLEMENTED
 CASE_SITE_FILE=cm_zqm_impl.sh run_case R12b 'Gate `CM-ZQM` is named here.\n' CM-ZQM-LONG '' CM-ZQM=UNIMPLEMENTED
 run_case R13 'Gate `CM-ZQD` is named here.\n' '' CM-ZQD-LONG CM-ZQD=UNIMPLEMENTED
+# L2/L2c (review gm_s2 GL2): the alias fold's canonical-name lookup is byte-wise under every locale. The corpus names
+# CM-ZQM-ALIAS; the alias row maps it to CM-ZQM; the only declaration of CM-ZQM is glued behind a non-ASCII letter
+# (`éCM-ZQM`), a boundary by bytes -> IMPLEMENTED (alias->) under C and under en_US.UTF-8 alike.
+for _loc in C en_US.UTF-8; do
+    LC_ALL="$_loc" CASE_SITE_FILE=cm_zqm_alias.sh CASE_ALIAS="$(printf 'CM-ZQM-ALIAS\tCM-ZQM')" run_case "L2_${_loc%%.*}" 'Gate `CM-ZQM-ALIAS` is named here.\n' 'éCM-ZQM' '' CM-ZQM-ALIAS=IMPLEMENTED
+done
 
 # Review round 5 (F1 and F2, the join and boundary class). Join: a line that ends in a name HELD and joined to the next
 # line only when that line starts with [A-Z0-9] and not `CM-`; the name must start at a boundary. Boundary: ONE class

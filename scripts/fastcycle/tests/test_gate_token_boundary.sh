@@ -99,6 +99,17 @@ nolost "path: \$(pwd)/... in the script" 0 'bash scripts/gates/check.sh' 'bash $
 nolost "path: \"\$ROOT/run_tests.sh\" for ./run_tests.sh" 0 './run_tests.sh' 'bash "$ROOT/run_tests.sh"'
 nolost "path: python through \"\$ROOT/...\"" 0 'python3 scripts/gates/check.py' 'python3 "$ROOT/scripts/gates/check.py"'
 nolost "path, hook side: \"\$ROOT/...\" in the hook, plain in the script" 0 'bash "$ROOT/scripts/gates/check.sh"' 'bash scripts/gates/check.sh'
+# round 3 (review gm_s2): path boundaries, `../`, comments
+nolost "X1: checkXsh is not check.sh" 1 'bash scripts/gates/check.sh' 'bash scripts/gates/checkXsh'
+nolost "X2: a hook ../ path is not the in-root path" 1 'bash "$ROOT/../scripts/x.sh"' 'bash scripts/x.sh'
+nolost "X2b: a hook ./ path is the in-root path" 0 'bash ./scripts/x.sh' 'bash scripts/x.sh'
+nolost "L13: ../scripts/x.sh in the script is not ./scripts/x.sh" 1 'bash ./scripts/x.sh' 'bash ../scripts/x.sh'
+nolost "X10: a whole-line hook comment names no check" 0 '# gate CM-AB' 'true'
+nolost "trailing comment in the hook names no check" 0 'true # gate CM-AB' 'true'
+nolost "trailing comment in the script is no run" 1 'gate CM-AB' 'true # gate CM-AB'
+nolost "trailing comment in the script is no run (path)" 1 'bash scripts/gates/check.sh' 'true # bash scripts/gates/check.sh'
+nolost "a # inside quotes is not a comment" 0 'gate CM-AB' 'echo "a #b"; gate CM-AB'
+nolost "a \$# is not a comment" 0 'gate CM-AB' 'n=$#; gate CM-AB'
 nolost "path, hook side: \${ROOT}/... in the hook, \"\$ROOT/...\" in the script" 0 'bash ${ROOT}/scripts/gates/check.sh' 'bash "$ROOT/scripts/gates/check.sh"'
 nolost "path: ~/scripts/... is another file" 1 'bash scripts/gates/check.sh' 'bash ~/scripts/gates/check.sh'
 nolost "path: \"\$ROOT/constitution/scripts/...\" is another file" 1 'bash scripts/gates/check.sh' 'bash "$ROOT/constitution/scripts/gates/check.sh"'
@@ -122,7 +133,8 @@ nolost_loc() { # the gate itself under each locale
 }
 nolost_loc
 # G3 (review gm_s1): the HOOK-side extraction is locale independent too: `éCM-AB` in the hook is no check under C, so a lost check
-# is reported (or not) the same under every locale. Hook `gate éCM-AB` names no CM- check (glued on the left): exit 0 under all.
+# is reported (or not) the same under every locale. Hook `gate éCM-AB gate CM-CD`: by bytes `é` is a boundary, so CM-AB is a check too;
+# both CM-AB and CM-CD are lost (exit 1) under every locale.
 nolost_hook_loc() {
     local loc d="$TMP/nh"; mkdir -p "$d/scripts/hooks"
     printf '#!/bin/sh\ngate éCM-AB gate CM-CD\n' > "$d/scripts/hooks/pre-push"; printf '#!/bin/sh\ntrue\n' > "$d/scripts/commit-push-all.sh"

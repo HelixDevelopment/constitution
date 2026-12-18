@@ -51,12 +51,12 @@ owed_accounted() {
     [ "$n" = 0 ] || return 1
     # The id is a literal inside the record pattern, never a regex: escape every ERE metacharacter and the
     # `/` delimiter (an unescaped `.` let a record for OWED-GATE-9X0 account for OWED-GATE-9.0; review r3).
-    oq="$(printf '%s\n' "$o" | sed -e 's/[][\/.*^$|(){}?+]/\\&/g')"
+    oq="$(printf '%s\n' "$o" | LC_ALL=C sed -e 's/[][\/.*^$|(){}?+]/\\&/g')"
     while read -r cm sc; do
         [ -n "$cm" ] && [ -n "$sc" ] || continue
         owed_token_in "$cm" "$blk" || continue
         [ -f "$root/$sc" ] && [ -f "$root/${sc%.sh}_mutation_test.sh" ] || continue
         owed_token_in "$cm" "$root/$sc" && return 0
-    done < <(sed -n -E 's/^#[[:space:]]+(CM-[A-Z0-9][A-Z0-9-]*)[[:space:]]+->[[:space:]]+(scripts\/gates\/cm_[a-z0-9_]+\.sh)[[:space:]].*\(was '"$oq"'\).*$/\1 \2/p' "$def")
+    done < <(LC_ALL=C sed -n -E 's/^#[[:space:]]+(CM-[A-Z0-9][A-Z0-9-]*)[[:space:]]+->[[:space:]]+(scripts\/gates\/cm_[a-z0-9_]+\.sh)[[:space:]].*\(was '"$oq"'\).*$/\1 \2/p' "$def")
     return 1
 }
