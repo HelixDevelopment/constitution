@@ -1276,7 +1276,7 @@ tests/lib/test_heavy_suite_slot.sh	sh	entry	default	bash	-	auto: measured 13.3s 
 tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
 tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
 tests/lib/test_scratch_root.sh	sh	entry	default	bash	-	override: unit test of scripts/lib/scratch_root.sh in one sandbox with a getent shim (a fake passwd home) and a df shim; never touches the real home
-tests/lib/test_scratch_root_mutations.py	py	entry	heavy	python3	-	override: 21 paired mutants of scripts/lib/scratch_root.sh and scratch_root.py, each on its own fixture copy (helper refuses a missing or equal replacement); needs a declared work-data location when TMPDIR is under the home directory
+tests/lib/test_scratch_root_mutations.py	py	entry	heavy	python3	-	override: paired mutants of scripts/lib/scratch_root.sh and scratch_root.py (the count is held by --count and checked against docs/scripts/scratch_root.md by --check-doc), each on its own fixture copy (helper refuses a missing or equal replacement); needs a declared work-data location when TMPDIR is under the home directory
 tests/lib/test_scratch_root_py.py	py	entry	default	python3	-	override: unit test of scripts/lib/scratch_root.py (signal and exit cleanup, child processes stopped, ownership guard, exit codes) in one sandbox with a getent shim
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto

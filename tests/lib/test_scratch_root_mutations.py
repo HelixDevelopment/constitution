@@ -7,13 +7,15 @@ tests/lib/test_scratch_root.sh or tests/lib/test_scratch_root_py.py (run with SR
 copy runs first as the control needle and must pass. A fake HOME is passed to every child; nothing runs against the real home.
 Usage: test_scratch_root_mutations.py [--only ID,ID] [--list]    Exit: 0 all killed | 1 a mutant survived | 2 BLIND (control fails)
 """
-import os, pathlib, shutil, subprocess, sys
+import atexit, os, pathlib, shutil, signal, subprocess, sys
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 LIB = HERE.parents[1] / "scripts" / "lib"
-sys.path.insert(0, str(LIB))
+sys.path.insert(0, str(LIB)); sys.path.insert(0, str(HERE))
 import scratch_root
+from test_scratch_root_py import tagged_pids, reap  # one reaper for the suite and for this runner (S1-3)
+TAGS = []  # every SR_TAG this run handed out: reaped after each mutant, on a signal and at exit, and counted at the end
 
 SH, PY = "scratch_root.sh", "scratch_root.py"
 CAL = "caller"  # tests/agents/pi/test_pi_live_matrix_logic.sh, mutated in its own directory and handed to the shell test through SR_PI_WRAPPER
@@ -36,10 +38,10 @@ MUTANTS = [
     ("M14_pct_ignored", SH, '[ -n "$fp" ] && export STORAGE_FLOOR_PCT="$fp"', ':', "config percentage"),
     ("M15_invented_default_floor", SH, 'floor="$(storage_floor_bytes "$base")"; frc=$?', 'floor="$(STORAGE_FLOOR_MIN_BYTES=${STORAGE_FLOOR_MIN_BYTES:-21474836480} storage_floor_bytes "$base")"; frc=$?', "no invented floor"),
     ("M16_volumes_ignored", SH, '  for r in ${roots[@]+"${roots[@]}"}; do', '  for r in ${roots[0]:-}; do', "HELIX_WORK_VOLUMES / FILE"),
-    ("P1_signal_handlers_removed", PY, '                signal.signal(s, _on_signal)', '                pass', "signal cleanup"),
+    ("P1_signal_handlers_removed", PY, '            signal.signal(s, _on_signal)', '            pass', "signal cleanup"),
     ("P2_atexit_removed", PY, '            atexit.register(_cleanup_all)\n', '            pass\n', "atexit cleanup"),
     ("P3_ownership_check_removed", PY, ' or r not in _made:', ':', "removal ownership guard"),
-    ("P4_children_not_stopped", PY, '        return\n    _stop_descendants()\n', '        return\n', "descendants stopped"),
+    ("P4_children_not_stopped", PY, '        _stop_descendants()\n    except Exception:  # a failure', '        pass\n    except Exception:  # a failure', "descendants stopped"),
     ("P5_blind_mapped_to_1", PY, 'print("BLIND " + str(e), file=sys.stderr)\n        sys.exit(2)', 'print("BLIND " + str(e), file=sys.stderr)\n        sys.exit(1)', "BLIND exit code"),
     ("P6_copy_flag_dropped", PY, 'return _make(["--copy"] + (["--skip-undeclared"] if skip_undeclared else []), prefix, need_bytes)', 'return _make((["--skip-undeclared"] if skip_undeclared else []), prefix, need_bytes)', "copy base"),
     ("P8_symlink_followed", PY, 'if os.path.islink(path) or not os.path.isdir(r)', 'if not os.path.isdir(r)', "removal does not follow links"),
@@ -97,7 +99,7 @@ MUTANTS = [
     ("N30_py_realpath_dropped", PY, 'base = os.path.realpath(p.stdout.strip())', 'base = p.stdout.strip()', "printed base registered unresolved"),
     ("N31_py_empty_output_ok", PY, 'if p.returncode != 0 or not p.stdout.strip():', 'if p.returncode != 0:', "rc 0 with empty output accepted"),
     ("N32_py_made_not_forgotten", PY, '        _made.remove(r)', '        pass', "remove() does not forget the path"),
-    ("N33_py_rm_unresolved", PY, '    r = os.path.realpath(path)\n    if os.path.islink(path)', '    r = path\n    if os.path.islink(path)', "removal judged on the unresolved spelling"),
+    ("N33_py_rm_unresolved", PY, '        r = os.path.realpath(path)\n        if os.path.islink(path)', '        r = path\n        if os.path.islink(path)', "removal judged on the unresolved spelling"),
     ("N34_py_base_chmod_dropped", PY, '        os.chmod(r, 0o700)  # the base itself', '        pass  # the base itself', "base made accessible before the walk"),
     ("N35_py_chmod_000", PY, 'os.chmod(p, 0o700)', 'os.chmod(p, 0o000)', "subdirectories left unreadable"),
     ("N36_py_walk_follows_links", PY, 'for dp, dn, _ in os.walk(r):', 'for dp, dn, _ in os.walk(r, followlinks=True):', "walk follows symlinks"),
@@ -140,13 +142,67 @@ MUTANTS = [
     ("D7_writable_check_exit1", SH, 'is not a writable directory)" >&2; exit 2', 'is not a writable directory)" >&2; exit 1', "unwritable root reported as refused"),
     ("D8_floor_boundary", SH, 'if [ "$free" -lt "$floor" ]; then', 'if [ "$free" -le "$floor" ]; then', "free == floor refused"),
     ("D9_file_blank_line", SH, "sed -n '1{/^[[:space:]]*$/d;p;q}'", "sed -n '1{p;q}'", "blank or blanks-only first line of HELIX_WORK_DIR_FILE taken as a declaration (R5-9)"),
-    ("D10_vols_before_file", SH, 'if [ -n "${HELIX_WORK_DIR_FILE:-}" ] && [ -r "$HELIX_WORK_DIR_FILE" ]; then', 'if false; then', "HELIX_WORK_DIR_FILE ignored"),
+    ("D10_vols_before_file", SH, '  if [ -f "$HELIX_WORK_DIR_FILE" ] && [ -r "$HELIX_WORK_DIR_FILE" ]; then', '  if false; then', "HELIX_WORK_DIR_FILE ignored"),
     ("D11_workdir_ignored", SH, '[ -n "${HELIX_WORK_DIR:-}" ] && roots+=("$HELIX_WORK_DIR")', ':', "HELIX_WORK_DIR ignored"),
     ("D12_floor_rc_ignored", SH, '[ "$frc" = 0 ] || {', '[ "$frc" = 99 ] || {', "unusable floor not refused"),
     ("D13_empty_need_accepted", SH, 'case "$need" in ""|*[!0-9]*)', 'case "$need" in *[!0-9]*)', "empty budget accepted"),
-    ("D14_slash_prefix_accepted", SH, 'case "$prefix" in ""|*/*)', 'case "$prefix" in "")', "prefix with a slash accepted"),
+    ("D14_slash_prefix_accepted", SH, 'case "$prefix" in ""|*/*|-*)', 'case "$prefix" in ""|-*)', "prefix with a slash accepted"),
     ("D15_exact_root_accepted", SH, '  case "$1/" in "$2"/*|"$2/") return 0;; esac; return 1; }', '  case "$1/" in "$2"/*) return 0;; esac; return 1; }',
      "second pattern of under() dropped (equivalent: \"$1/\" equals \"$2/\" only when \"$2\"/* matches it, the star matches the empty string)"),
+    # --- structural round S1 (review hdr_s1): numeric inputs, trailing arguments, created modes, cleanup-path os calls
+    ("RS01_base_mkdir_0777", SH, '( umask 077; mkdir -p -- "$base" ) ||', 'mkdir -p -m 0777 -- "$base" ||', "reviewer RS01: the base (last component) world-writable"),
+    ("RS03_confval_last_line", SH, '| head -n1; }', '| tail -n1; }', "reviewer RS03: a duplicated config key, the LAST line wins"),
+    ("RS11_negative_need_allowed", SH, 'case "$need" in ""|*[!0-9]*)', 'case "$need" in ""|*[!0-9-]*)', "reviewer RS11: a negative NEED_BYTES accepted"),
+    ("RS12_volumes_split_on_space", SH, 'IFS=: read -r -a _v <<<"$vols"', 'read -r -a _v <<<"${vols//:/ }"', "reviewer RS12: HELIX_WORK_VOLUMES split on blanks too"),
+    ("RS15_trailing_args_ignored", SH, '[ "$#" -le 2 ] ||', '[ "$#" -le 3 ] ||', "reviewer RS15: three positionals tolerated"),
+    ("RP05_cleanup_first_only", PY, 'for m in list(_made):', 'for m in list(_made)[:1]:', "reviewer RP05: only the first base removed at exit"),
+    ("RP08_no_stop_without_bases", PY, '    try:\n        _stop_descendants()\n    except Exception:', '    try:\n        _made and _stop_descendants()\n    except Exception:', "reviewer RP08: descendants not stopped when no base remains"),
+    ("RP11_rm_chmod_unguarded", PY, '            try:\n                if not os.path.islink(p):\n                    os.chmod(p, 0o700)\n            except OSError:\n                pass\n', '            if not os.path.islink(p):\n                os.chmod(p, 0o700)\n', "reviewer RP11 (the S1-2 trigger): the subdirectory chmod unguarded again"),
+    # numeric-input class (S1-1): every comparison and every arithmetic operand
+    ("NM1_digits_limit_19", SH, '[ "${#s}" -le 18 ]; }', '[ "${#s}" -le 19 ]; }', "19 significant digits accepted as a number"),
+    ("NM2_digits_limit_17", SH, '[ "${#s}" -le 18 ]; }', '[ "${#s}" -le 17 ]; }', "an 18-digit number refused as too large"),
+    ("NM3_zeros_not_stripped", SH, 'local s="${1#"${1%%[!0]*}"}"', 'local s="$1"', "leading zeros counted as significant digits"),
+    ("NM4_free_not_validated", SH, 'sr_u63 "$floor" && sr_u63 "$free" ||', 'sr_u63 "$floor" ||', "the measured free space not validated"),
+    ("NM5_floor_not_validated", SH, 'sr_u63 "$floor" && sr_u63 "$free" ||', 'sr_u63 "$free" ||', "the floor read from the floor library not validated"),
+    ("NM6_octal_floor", SH, 'floor=$((10#$floor)); free=$((10#$free))', 'floor=$((floor)); free=$((10#$free))', "a floor with leading zeros read as octal"),
+    ("NM7_octal_free", SH, 'floor=$((10#$floor)); free=$((10#$free))', 'floor=$((10#$floor)); free=$((free))', "free space with leading zeros read as octal"),
+    ("NM8_tot_not_validated", SH, 'sr_u63 "$tot" && [ "$((10#$tot))"', '[ "$((10#$tot))"', "the volume size not validated for a percentage floor"),
+    ("NM9_tot_bound_lt", SH, '[ "$((10#$tot))" -le $(( 9223372036854775807 / 99 )) ]', '[ "$((10#$tot))" -lt $(( 9223372036854775807 / 99 )) ]', "volume size exactly at the wrap bound refused"),
+    ("NM10_tot_bound_100", SH, '9223372036854775807 / 99 ))', '9223372036854775807 / 100 ))', "wrap bound computed for 100 percent"),
+    ("NM11_tot_bound_98", SH, '9223372036854775807 / 99 ))', '9223372036854775807 / 98 ))', "wrap bound too large"),
+    ("NM12_tot_check_always", SH, 'if [ -z "${STORAGE_FLOOR_MIN_BYTES:-}" ] && [ -n "${STORAGE_FLOOR_PCT:-}" ]; then', 'if [ -n "${STORAGE_FLOOR_PCT:-}" ]; then', "volume size checked although an absolute floor decides"),
+    ("NM13_tot_check_dropped", SH, 'if [ -z "${STORAGE_FLOOR_MIN_BYTES:-}" ] && [ -n "${STORAGE_FLOOR_PCT:-}" ]; then', 'if false; then', "the percentage-floor size check dropped"),
+    ("NM14_floor_env_not_validated", SH, '[ -z "$_v" ] || sr_u63 "$_v" ||', '[ -z "$_v" ] ||', "the declared floor values not validated before use"),
+    ("NM15_need_too_large_exit1", SH, 'NEED_BYTES is too large (more than 18 digits)" >&2; exit 2', 'NEED_BYTES is too large (more than 18 digits)" >&2; exit 1', "an over-long budget reported as refused instead of BLIND"),
+    ("NM16_need_not_checked", SH, 'sr_u63 "$need" ||', 'true ||', "NEED_BYTES length not checked"),
+    # arguments (S1-5)
+    ("AR1_arg_limit_1", SH, '[ "$#" -le 2 ] ||', '[ "$#" -le 1 ] ||', "a valid PREFIX NEED_BYTES pair refused"),
+    ("AR2_arg_check_dropped", SH, '[ "$#" -le 2 ] ||', 'true ||', "trailing arguments ignored"),
+    ("AR3_dash_prefix_allowed", SH, 'case "$prefix" in ""|*/*|-*)', 'case "$prefix" in ""|*/*)', "a prefix starting with a dash accepted"),
+    # created modes (S1-4)
+    ("MD1_umask_022", SH, '( umask 077; mkdir', '( umask 022; mkdir', "created directories 0755"),
+    ("MD2_umask_dropped", SH, '( umask 077; mkdir -p -- "$base" ) ||', 'mkdir -p -- "$base" ||', "created directories follow the caller's umask"),
+    ("MD3_umask_000", SH, '( umask 077; mkdir', '( umask 000; mkdir', "created directories world-writable"),
+    # configuration error vs nothing declared (S1-8)
+    ("FB1_file_bad_never_set", SH, '    file_bad=1  # S1-8', '    file_bad=0  # S1-8', "an unreadable HELIX_WORK_DIR_FILE counts as nothing declared"),
+    ("FB2_skip_ignores_file_bad", SH, '[ "${#roots[@]}" = 0 ] && [ "$file_bad" = 0 ]; then', '[ "${#roots[@]}" = 0 ]; then', "SKIP although the declaration file cannot be read"),
+    ("FB3_file_test_readable_only", SH, '[ -f "$HELIX_WORK_DIR_FILE" ] && [ -r "$HELIX_WORK_DIR_FILE" ]', '[ -r "$HELIX_WORK_DIR_FILE" ]', "a directory accepted as the declaration file"),
+    ("FB4_message_always_undeclared", SH, '  [ "${#roots[@]}" = 0 ] || why=', '  [ "${#roots[@]}" = 0 ] && why=', "message: a refused declared root reported as undeclared"),
+    # cleanup path (S1-2, S1-10, S1-11): every os call guarded, per-base isolation, owner guard, registration order
+    ("PM1_rm_resolve_unguarded", PY, '    except (OSError, ValueError):\n        return\n    try:\n        os.chmod(r, 0o700)', '    except ZeroDivisionError:\n        return\n    try:\n        os.chmod(r, 0o700)', "realpath/isdir failures raise out of the cleanup"),
+    ("PM2_base_chmod_unguarded", PY, '        os.chmod(r, 0o700)  # the base itself may have been made unreadable by the code under test\n    except OSError:\n        pass', '        os.chmod(r, 0o700)  # the base itself may have been made unreadable by the code under test\n    except ZeroDivisionError:\n        pass', "a failing chmod of the base raises"),
+    ("PM3_rmtree_unguarded", PY, '        shutil.rmtree(r, ignore_errors=True)\n    except OSError:\n        pass', '        shutil.rmtree(r, ignore_errors=True)\n    except ZeroDivisionError:\n        pass', "a failing rmtree raises"),
+    ("PM4_remove_owner_guard_dropped", PY, '    if _owner != os.getpid():\n        return\n    _rm(path)', '    _rm(path)', "remove() in a forked child removes the parent's base"),
+    ("PM5_remove_realpath_unguarded", PY, '    except (OSError, ValueError):\n        return\n    if r in _made:', '    except ZeroDivisionError:\n        return\n    if r in _made:', "remove() raises on an unresolvable name"),
+    ("PM6_listdir_unguarded", PY, '    except OSError:\n        return []\n    for n in names:', '    except ZeroDivisionError:\n        return []\n    for n in names:', "an unreadable /proc raises out of the descendant walk"),
+    ("PM7_stop_unguarded", PY, '        _stop_descendants()\n    except Exception:  # a failure', '        _stop_descendants()\n    except ZeroDivisionError:  # a failure', "a failure while stopping processes strands the bases"),
+    ("PM8_base_isolation_dropped", PY, '        try:\n            _rm(m)\n        except Exception:\n            pass', '        _rm(m)', "one base that cannot be removed stops the cleanup of the next"),
+    ("PM9_signal_exit_not_final", PY, '    try:\n        _cleanup_all()  # a no-op in a forked child\n    finally:\n        os._exit(128 + n)  # always the signal\'s exit status, whatever the cleanup did', '    _cleanup_all()  # a no-op in a forked child\n    os._exit(128 + n)', "a cleanup that raises replaces the signal exit status"),
+    ("PM10_register_after_handlers", PY, '    _made.append(base)  # registered BEFORE the handlers are installed: nothing after this line may leave the base unregistered\n    _install_signals()', '    _install_signals()\n    _made.append(base)', "base registered only after the handlers are installed"),
+    ("PM11_thread_valueerror_unguarded", PY, '    except ValueError:  # not the main thread', '    except ZeroDivisionError:  # not the main thread', "make_base() from a worker thread raises"),
+    ("PM12_sig_done_never_set", PY, '        _sig_done = True\n    except ValueError', '        _sig_done = False\n    except ValueError', "the handlers are installed again on every call"),
+    ("PM13_sig_done_ignored", PY, '    if _sig_done:\n        return\n    try:', '    try:', "the installed-handlers flag not honoured"),
+    ("PM14_install_only_first", PY, '    _install_signals()\n    return base', '    return base', "the signal handlers never installed"),
     ("D16_copy_message_only", SH, '[ "$mode" = scratch ] && why=', '[ "$mode" = scratch ] || why=', "message text only (the copy-mode reason must not blame TMPDIR; asserted by the --copy undeclared case)"),
 ]
 
@@ -154,7 +210,6 @@ MUTANTS = [
 # Mutants judged equivalent by reading (reason required). A survivor that is not listed here fails the run.
 EQUIV = {
     # Every entry was checked by running the mutant against both test files (it survives) and by the probe named in the reason.
-    "A_sh_ret1->0_5c02b1": "sr_validate is only called with a non-empty argument (TMPDIR or `${TMPDIR:-/tmp}`, or the realpath of a non-empty root + sub) and `realpath -m` fails only for an empty argument (probe: a 5303-byte path succeeds), so the branch is unreachable",
     "D3_self_not_excluded": "a process is never its own descendant: the walk starts at the children of the root pid and a pid is listed once, so the own pid never reaches the test",
     "D15_exact_root_accepted": '"$1/" equals "$2/" only when "$1" equals "$2", and then "$2"/* matches "$2/" already (the star matches the empty string), so the second pattern is redundant',
     "V1b_checkout_declared_unresolved": "the loop resolves each declared candidate (`c=$(realpath -m ...)`) BEFORE sr_validate, so `$r` and `$p` are the same string for a declared root; the R5-1 mutant is not reachable on this line (the undeclared line is V1, killed; the resolved-candidate cases are killed by N16)",
@@ -221,11 +276,18 @@ def run_tests(libdir, env, stop_on_kill=False):
     """Both test files, each in its own session (setsid -w: a process-group signal from a mutant cannot reach this runner).
     With stop_on_kill the second file is skipped once the first one failed (the mutant is already killed)."""
     rc = []
+    tag = env.get("SR_TAG")
     for cmd in (["setsid", "-w", "bash", str(HERE / "test_scratch_root.sh")], ["setsid", "-w", sys.executable, "-I", str(HERE / "test_scratch_root_py.py")]):
         if stop_on_kill and rc and rc[-1][0] != 0:
             rc.append((-1, ["not run: already killed"])); continue
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=dict(env, SR_LIB_DIR=str(libdir)))
-        rc.append((p.returncode, [l for l in p.stdout.splitlines() if l.startswith("FAIL")][:2]))
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=dict(env, SR_LIB_DIR=str(libdir)))
+            rc.append((p.returncode, [l for l in p.stdout.splitlines() if l.startswith("FAIL")][:2]))
+        except subprocess.TimeoutExpired:  # a mutant that hangs a test is killed by it; only the direct child was stopped: reap the rest
+            rc.append((124, ["FAIL timeout"]))
+        finally:
+            if tag:
+                reap(tag)  # S1-3: after EVERY test file, whatever a broken stop logic or a hung probe left running (own session, orphan)
     return rc
 
 
@@ -280,11 +342,30 @@ def main(argv):
     base = scratch_root.make_or_exit("srmut_", 1 << 26)
     fake = pathlib.Path(base, "fakehome"); fake.mkdir()
     env = dict(os.environ, HOME=str(fake), TMPDIR=base)
+
+    def reap_all(*_):
+        for t in TAGS:
+            reap(t)
+
+    def on_signal(n, f):  # a killed runner leaves nothing behind (S1-3)
+        try:
+            reap_all()
+        finally:
+            os._exit(128 + n)
+    for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sg, on_signal)
+    atexit.register(reap_all)
+
+    def tag_env(tag):
+        """Per-run private TMPDIR under this run's base plus the SR_TAG every spawned process inherits."""
+        TAGS.append(tag)
+        t = pathlib.Path(base, tag + ".tmp"); t.mkdir()
+        return dict(env, TMPDIR=str(t), SR_TAG=tag)
     try:
         ctl = pathlib.Path(base, "control"); ctl.mkdir()
         for n in (SH, PY, "storage_budget.sh"):
             shutil.copy2(LIB / n, ctl / n)
-        res = run_tests(ctl, env)
+        res = run_tests(ctl, tag_env("srmut_control.%d" % os.getpid()))
         print("CONTROL  shell rc=%d  python rc=%d" % (res[0][0], res[1][0]))
         if any(r[0] != 0 for r in res):
             print("BLIND: the unmutated copy fails; mutation results would mean nothing", res); return 2
@@ -303,7 +384,7 @@ def main(argv):
                 (d / f).write_text(mutate((d / f).read_text(), old, new)); target, kind = d / f, ("py" if f == PY else "sh")
             if not valid_syntax(target, kind):
                 return mid, "INVALID", why, []
-            res = run_tests(d, dict(env, **extra), stop_on_kill=True)
+            res = run_tests(d, dict(tag_env("srmut_%s.%d" % (mid, os.getpid())), **extra), stop_on_kill=True)
             killed = any(r[0] not in (0, -1) for r in res)
             return mid, ("KILLED" if killed else ("EQUIVALENT" if mid in EQUIV else "SURVIVED")), why, res
 
@@ -319,7 +400,9 @@ def main(argv):
                     invalid.append(mid)
         print("total=%d killed=%d equivalent=%d survived=%d invalid=%d" % (len(rows), rows.count("KILLED"), rows.count("EQUIVALENT"), len(surv), len(invalid)))
         print("survived=%d %s" % (len(surv), surv))
-        return 3 if invalid else (1 if surv else 0)
+        left = sum(len(tagged_pids(t)) for t in TAGS)  # every test file was reaped after its run: this proves it, it is not hidden by it
+        print("LEFTOVER processes tagged by this run: %d" % left)
+        return 3 if (invalid or left) else (1 if surv else 0)
     finally:
         scratch_root.remove(base)
 

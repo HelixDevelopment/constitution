@@ -1,10 +1,10 @@
-# Scratch-root library: decision inventory (round-5 structural replacement)
+# Scratch-root library: decision inventory (round-5 structural replacement, structural round 1 additions)
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T15:00:00Z |
+| Last modified | 2026-12-18T17:00:00Z |
 | Status | active |
 | Scope | `scripts/lib/scratch_root.sh`, `scripts/lib/scratch_root.py`, the caller `tests/agents/pi/test_pi_live_matrix_logic.sh` |
 | Item | `CON-PENDING-HDR-MANIFEST` (placeholder, not an issued id) |
@@ -50,8 +50,8 @@ return code and comparison (their ids end in a hash of the line they change).
 | S13 | the floor is declared data: environment over `config/scratch_work.conf`, a percentage floor honoured, nothing declared = BLIND 2, no invented default, unusable floor = BLIND 2 | S: no floor, conf floor, env over conf, percentage floors (env and conf) | M12, M14, M15, D12, N5 |
 | S14 | free space and budget: `free < floor` refused 1 (own message), `need > free - floor` refused 1, both boundaries exact | S: boundary cases (equal, +1, free == floor, free == floor-1 with message) | M3, M3b, M8, D8, N8, N28 |
 | S15 | a failing space measurement is BLIND 2, never refused 1 | S: failing `df` for free space and for the percentage floor | RM5 |
-| S16 | `storage_budget.sh` must be sourceable, else BLIND 2 | S: copy of the library without it | A_sh_orexit->true (3e595b) (see equivalents) |
-| S17 | the base is created or the library exits 2: a failing `mkdir` (name too long) and a failing `mktemp` (prefix too long) are BLIND 2 with EMPTY output, never 0 or 1 (R5-7, R5-8) | S: over-long declared root, over-long prefix | A_sh_exit2->0, A_sh_exit2->1 (b7e038 family), N23, N24 (see equivalents) |
+| S16 | `storage_budget.sh` must be sourceable, else BLIND 2 | S: copy of the library without it | the derived `A_sh_exit2->0` and `A_sh_exit2->1` mutants of the `. "$HERE/storage_budget.sh" \|\| ... exit 2` line (ids carry a hash of the line; list them with `--list`) |
+| S17 | the base is created or the library exits 2: a failing `mkdir` (name too long) and a failing `mktemp` (prefix too long) are BLIND 2 with EMPTY output, never 0 or 1 (R5-7, R5-8) | S: over-long declared root, over-long prefix | the derived `A_sh_exit2->0` / `A_sh_exit2->1` mutants of the `mkdir` and `mktemp` lines, N23, N24, MD1 to MD3 |
 | S18 | the directory is fresh (two calls, two names, the second empty), private (0700, owned by the caller, also under `umask 000`) and named PREFIX + 8 random characters (R5-5, R5-6) | S: two calls, mode and owner, name pattern | V6, V7, N14 |
 | S19 | nothing is created on a refusal | S: floor violated (find count unchanged), undeclared (nothing in the checkout), every `[ -z "$d" ]` refusal case | covered by the exit-code mutants |
 | S20 | a shell caller must refuse an empty or missing path and pass every library code through (R5-7) | S: stubbed library, six caller cases | C1 to C7 |
@@ -66,7 +66,7 @@ return code and comparison (their ids end in a hash of the line they change).
 | P04 | cleanup at normal exit and on TERM, INT, HUP with exit 128+n | P: signal loop, normal exit | P1, P2, N38, N39 |
 | P05 | only the owner process cleans up: a forked child (normal exit, TERM, own base) never removes or stops the parent's bases (R5-14) | P: fork, forksig, forkmake | N47, N48, N49 |
 | P06 | `remove()` takes exactly a base it made: not its parent, a sibling, a same-prefix name, a subdirectory, `''`, `/`, a link to one; judged on the resolved path; forgotten after removal (R5-2) | P: ownership cases, another spelling, removal then re-created stranger | P3, V9, N32, N33 |
-| P07 | cleanup never follows a symlink, never chmods a foreign directory behind one, makes an unreadable base and subdirectories removable, never raises (R5-4) | P: linkdir (mode of foreign dir and its subdir), unreadable base, read-only parent | P8, V3, N34, N35, N36, N37 |
+| P07 | cleanup never follows a symlink, never chmods a foreign directory behind one, makes an unreadable base and subdirectories removable, never raises (R5-4); made true in structural round 1 (S1-2): every os call of the cleanup is guarded, a tree deeper than PATH_MAX is removed or left without an exception, each base is handled on its own, SIGTERM ends with 143 | P: linkdir, unreadable base, read-only parent, deep tree remove / atexit / SIGTERM / `except Exception`, NUL and over-long names, forced failures of chmod, rmtree, listdir, realpath | P8, V3, N34, N35, N36, N37, RP05, RP08, RP11, PM1 to PM14 |
 | P08 | descendant walk: recursive, parent chain from the stat line (last `)`), zombies skipped, own uid only (R5-15), never itself, never pid 1 | P: tree, odd command name, uid case, descendants of self | RP1, RP4, RP5, D3 (see equivalents), V11, N40, N41, N51 (see equivalents) |
 | P09 | stop order: SIGTERM, grace (15 s) while descendants remain, then re-list and SIGKILL (R5-3); single pids only, never a process group | P: tree, grace, stubborn, regrow, sibling in the caller's group | D1, D2, RP2, RP3, V10, N50 (see equivalents) |
 | P10 | descendants are stopped BEFORE the bases are removed | P: child writing into the base | P4 |
@@ -84,7 +84,50 @@ observable difference (exit code, standard output, files made, files removed, pr
 | `N51_py_k_gt_0` | pid 1 may be listed | pid 1 can be listed only as a child of a pid already in the todo list; init's parent is 0 and the walk starts at this process's own pid (above 1), so pid 1 is never reachable |
 | `D3_self_not_excluded` | own pid not excluded from the walk | a process is never its own descendant: the walk starts at the children of the root pid and a pid is listed once, so the own pid never reaches the test |
 | `D15_exact_root_accepted` | second pattern of under() dropped (equivalent: "$1/" equals "$2/" only when "$2"/* matches it, the star matches the empty string) | "$1/" equals "$2/" only when "$1" equals "$2", and then "$2"/* matches "$2/" already (the star matches the empty string), so the second pattern is redundant |
-| `A_sh_ret1->0_5c02b1` | line 42: p="$(realpath -m -- "$r")" \|\| return 1 | sr_validate is only called with a non-empty argument (TMPDIR or `${TMPDIR:-/tmp}`, or the realpath of a non-empty root + sub) and `realpath -m` fails only for an empty argument (probe: a 5303-byte path succeeds), so the branch is unreachable |
+
+## Structural round 1 additions (review `hdr_s1`, S1-1 to S1-16)
+
+Class inventories first, then the tests and mutants (all mutants below are killed in the final run).
+
+### Numeric input handling (S1-1)
+
+| Id | Input | Decision | Proving test | Mutants |
+| --- | --- | --- | --- | --- |
+| NU1 | `NEED_BYTES` | digits only, at most 18 significant digits (leading zeros do not count, never octal); more is exit 2, never a wrapped comparison | S: 2^63, 19 digits, 2^64+1, 41 digits refused; 18 digits accepted (exit 1 when too big); leading zeros; all zeros | NM1 to NM4, RS01 |
+| NU2 | `STORAGE_FLOOR_MIN_BYTES` | same limit, from the environment AND from `config/scratch_work.conf` | S: 20-digit floor from both sources, 18-digit floor | NM5 to NM8, RS03 |
+| NU3 | `STORAGE_FLOOR_PCT` | same limit | S: 20-digit PCT | NM9, NM10 |
+| NU4 | measured volume size with a percentage floor | at most 2^63/99 = 93165374109644200, else exit 2 (the product would wrap) | S: boundary 93165374109644200 accepted, ...201 refused | NM11, NM12, RS11 |
+| NU5 | measured free space and the computed floor | plain integers of at most 18 digits, taken as decimal (`10#`), else exit 2 | S: stub `storage_budget.sh` with `0010`, `0020`, `0008`, bad values, MIN_BYTES winning over PCT | NM13 to NM16, RS12 |
+
+### Arguments, created modes, configuration errors
+
+| Id | Decision | Proving test | Mutants |
+| --- | --- | --- | --- |
+| AG1 | at most `[--copy] [--skip-undeclared] PREFIX NEED_BYTES`: a third positional argument or a misplaced flag is exit 2, nothing made (S1-5) | S: `p 1024 --copy`, `--bogus`, `-x` | AR1, AR2, RS15 |
+| AG2 | a prefix starting with a dash is refused | S: `-x` prefix | AR3, D14 |
+| MO1 | a created base, declared root, its missing parents, `tmp/` and `copies/` are mode 0700 under umask 000; an existing directory keeps its mode (S1-4) | S: umask-000 creation cases | MD1 to MD3 |
+| CF1 | `HELIX_WORK_DIR_FILE` set but unreadable (missing, a directory, no permission) is a configuration error, exit 2, also with `--skip-undeclared`; an empty variable is "nothing declared" (S1-8) | S: unreadable and directory cases, empty variable gives 77, no filename leak | FB1 to FB4, D10 |
+| CF2 | duplicate key in `config/scratch_work.conf`: the first line wins | S: duplicate key | derived mutants of the config reader |
+| CF3 | a `HELIX_WORK_VOLUMES` entry containing a blank is not split silently | S: blank entry | derived |
+| CF4 | the message names the reason: all declared locations refused versus nothing declared (S1-12) | S: message cases | FB3 |
+| CF5 | a declared root that is a symlink loop is skipped and the next root used (the `realpath -m` failure on the loop is the only reachable `return 1` of the validator; the former equivalent judgement was wrong) | S: loop-root case (conditional on `realpath -m` failing on the loop on this host) | `A_sh_ret1->0` of the validator line |
+
+### Cleanup-path os calls (S1-2, S1-9, S1-10, S1-11)
+
+| Id | Call | Decision | Proving test | Mutants |
+| --- | --- | --- | --- | --- |
+| CL1 | `realpath`, `islink`, `isdir` in `_rm` | `OSError` and `ValueError` (NUL, over-long name) give "nothing to remove" | P: NUL and over-long names | PM1 |
+| CL2 | base `chmod` | guarded | P: forced failure | RP05, PM2 |
+| CL3 | per-subdirectory `chmod` in the walk | guarded (the tree may be deeper than PATH_MAX) | P: deep tree, forced failure | RP11, RP08 |
+| CL4 | `shutil.rmtree` | `OSError` caught, no exception out | P: forced failure, deep tree | PM3 |
+| CL5 | `listdir("/proc")` in `_descendants` | failure gives an empty list | P: forced failure | PM6 |
+| CL6 | `_stop_descendants` in `_cleanup_all` | failure does not stop the removal of the bases; runs even when no base was made (S1-9) | P: forced failure, nobase | P4, PM7 |
+| CL7 | one base per try | a base that cannot be removed does not stop the next (S1-9) | P: two bases | PM8 |
+| CL8 | `remove()` | owner guard: a forked child never removes the parent's base (S1-10); its own `realpath` is guarded | P: forkremove, deep-tree remove | PM4, PM5 |
+| CL9 | `_on_signal` | `try/finally os._exit(128+n)`: SIGTERM gives 143 even when the cleanup raises (S1-2) | P: deep2sig, deep2catch, forced raise | PM9 |
+| CL10 | `_install_signals` | `ValueError` from a non-main thread is caught; the base is registered before the handlers; handlers are installed once and on the first main-thread call (S1-11) | P: thread, signals installed once, forced failure | PM10 to PM14 |
+
+Process hygiene (S1-3): every process a test or the mutation runner starts carries `SR_TAG`; the runner reaps the tag (single pids, own uid) after every test file, on TERM, INT, HUP and at exit, and ends with `LEFTOVER processes tagged by this run: 0`; `test_scratch_root_py.py` asserts it too. Reviewer mutants RS01, RS03, RS11, RS12, RS15, RP05, RP08, RP11 are adopted under the same ids (RP11 as `RP11_rm_chmod_unguarded`).
 
 ## Decisions changed in this round
 
@@ -100,7 +143,7 @@ observable difference (exit code, standard output, files made, files removed, pr
 does not hold the same line. The run itself prints `total=... killed=... equivalent=... survived=... invalid=...`. See
 [`../scripts/scratch_root.md`](../scripts/scratch_root.md) for the current line and the evidence below.
 
-Final run (`python3 tests/lib/test_scratch_root_mutations.py --jobs 4`): `total=157 killed=150 equivalent=7 survived=0 invalid=0`. Count line in `scratch_root.md`: `Mutants: 157 (117 hand-written, 40 derived mechanically, 7 judged equivalent)`.
+Count line in `scratch_root.md`: `Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)`. Final run: see the commit message and the hand-back report (filled in after the run).
 
 ## Not covered
 

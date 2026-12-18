@@ -288,6 +288,124 @@ mkdir -p "$CAL/pi_logic_tmp.abc"; callw STUB_RC=0 STUB_OUT="$CAL/pi_logic_tmp.ab
 [ $rc = 3 ] && [ "$(cat "$CAL/ran" 2>/dev/null)" = "$CAL/pi_logic_tmp.abc" ] && [ ! -e "$CAL/pi_logic_tmp.abc" ] && ok "caller: runs the suite with TMPDIR = the library's directory, returns its exit code, removes the directory" || ko "caller run ($rc)"
 mkdir -p "$CAL/keepme"; rm -f "$CAL/ran"; callw STUB_RC=0 STUB_OUT="$CAL/keepme"; rc=$?
 [ -d "$CAL/keepme" ] && ok "caller: a directory whose name does not carry its prefix is never removed" || ko "caller removed a foreign directory"
+# 37 [S1-1 kills the numeric-range mutants] a number that does not fit a shell integer must be BLIND (2) and make nothing, never read as "fits"
+nmade() { find "$OKD" "$WORK" -mindepth 1 | wc -l; }
+n0="$(nmade)"
+for big in 9223372036854775808 1000000000000000000 18446744073709551617 99999999999999999999999999999999999999999; do
+  d="$(run TMPDIR="$OKD" $F -- tst_ "$big")"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && grep -q "too large" "$BOX/err" && ok "NEED_BYTES $big (more than 18 digits): exit 2, nothing made" || ko "need overflow $big ($rc,$d)"
+done
+d="$(run TMPDIR="$OKD" $F -- tst_ 999999999999999999)"; rc=$?
+[ $rc = 1 ] && [ -z "$d" ] && grep -q "budget" "$BOX/err" && ok "NEED_BYTES with 18 digits is a number: refused as over budget (exit 1), not BLIND" || ko "need 18 digits ($rc,$d)"
+d="$(run TMPDIR="$OKD" $F -- tst_ 0000000000000000000000001024)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "leading zeros do not count as digits (and are never read as octal)" || ko "need zeros ($rc,$d)"
+d="$(run TMPDIR="$OKD" $F -- tst_ 0000000000000000000000000000)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "NEED_BYTES of only zeros is 0" || ko "need all zeros ($rc,$d)"
+d="$(run TMPDIR="$OKD" $F -- tst_ -5)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "negative NEED_BYTES: exit 2" || ko "need negative ($rc,$d)"
+# 38 [S1-1] the floor and the measured free space are validated the same way, from the environment AND from config/scratch_work.conf
+n0="$(nmade)"
+for bigf in 18446744073709551617 1000000000000000000 99999999999999999999999; do
+  d="$(run TMPDIR="$OKD" STORAGE_FLOOR_MIN_BYTES=$bigf -- tst_ 1024)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "STORAGE_FLOOR_MIN_BYTES=$bigf (environment): exit 2, nothing made" || ko "floor env overflow $bigf ($rc,$d)"
+  printf 'STORAGE_FLOOR_MIN_BYTES=%s\n' "$bigf" >"$REPO/config/scratch_work.conf"
+  d="$(run TMPDIR="$OKD" -- tst_ 1024)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "STORAGE_FLOOR_MIN_BYTES=$bigf (config file): exit 2, nothing made" || ko "floor conf overflow $bigf ($rc,$d)"
+  rm -f "$REPO/config/scratch_work.conf"
+done
+d="$(run TMPDIR="$OKD" STORAGE_FLOOR_PCT=99999999999999999999 -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "STORAGE_FLOOR_PCT with 20 digits: exit 2, nothing made" || ko "pct overflow ($rc,$d)"
+d="$(run TMPDIR="$OKD" STORAGE_FLOOR_MIN_BYTES=999999999999999999 -- tst_ 0)"; rc=$?
+[ $rc = 1 ] && [ -z "$d" ] && grep -q "floor not met" "$BOX/err" && ok "an 18-digit floor is a number: refused as floor not met (exit 1)" || ko "floor 18 digits ($rc,$d)"
+SRPATH="$DFS:$SHIM:$PATH"
+d="$(run TMPDIR="$OKD" DF_AVAIL=99999999999999999999 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=1024 -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "free space of 20 digits: exit 2 (not a usable measurement), nothing made" || ko "free overflow ($rc,$d)"
+d="$(run TMPDIR="$OKD" DF_AVAIL=1500000 DF_SIZE=99999999999999999999 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "volume size of 20 digits with a percentage floor: exit 2, nothing made" || ko "size overflow ($rc,$d)"
+d="$(run TMPDIR="$OKD" DF_AVAIL=1500000 DF_SIZE=93165374109644201 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "volume size 1 above 2^63/99 with a percentage floor: exit 2 (the product would wrap)" || ko "size wrap ($rc,$d)"
+d="$(run TMPDIR="$OKD" DF_AVAIL=90000000000000000 DF_SIZE=93165374109644200 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "volume size exactly 2^63/99 with a percentage floor: accepted" || ko "size edge ($rc,$d)"
+SRPATH=""
+# 39 [S1-5 kills the trailing-argument mutants] only [--copy] [--skip-undeclared] PREFIX NEED_BYTES: anything else is exit 2 and nothing is made
+n0="$(nmade)"
+for args in "tst_ 1024 --copy" "tst_ 1024 extra" "--copy tst_ 1024 extra" "tst_ 1024 --skip-undeclared" "tst_ --copy 1024" "--bogus 1024" "-x 1024" "--copy"; do
+  d="$(run TMPDIR="$OKD" HELIX_WORK_DIR="$WORK" $F -- $args)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "arguments '$args': exit 2, nothing made" || ko "args '$args' ($rc,$d)"
+done
+d="$(run TMPDIR="$OKD" HELIX_WORK_DIR="$WORK" $F -- tst_ 1024 --copy)"; grep -q "unexpected argument" "$BOX/err" && ok "a misplaced --copy is named in the message (it is not silently a scratch directory)" || ko "args message"
+# 40 [S1-4 kills the mode mutants] a base or declared root that is CREATED is private (0700) even under umask 000; existing directories are not touched
+FRESH="$BOX/umk"; d="$(umask 000; run TMPDIR=/tmp HELIX_WORK_DIR="$FRESH/w1/w2" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && [ "$(stat -c %a "$FRESH/w1")" = 700 ] && [ "$(stat -c %a "$FRESH/w1/w2")" = 700 ] && [ "$(stat -c %a "$FRESH/w1/w2/tmp")" = 700 ] && [ "$(stat -c %a "$d")" = 700 ] \
+  && ok "declared root, its parents, tmp/ and the leaf are created 0700 under umask 000" || ko "umask declared ($rc,$d,$(stat -c %a "$FRESH/w1" "$FRESH/w1/w2" "$FRESH/w1/w2/tmp" 2>&1 | tr '\n' ' '))"
+d="$(umask 000; run TMPDIR=/tmp HELIX_WORK_DIR="$FRESH/w1/w2" $F -- --copy cp_ 1024)"; rc=$?
+[ $rc = 0 ] && [ "$(stat -c %a "$FRESH/w1/w2/copies")" = 700 ] && [ "$(stat -c %a "$d")" = 700 ] && ok "the copies/ base is created 0700 under umask 000" || ko "umask copies ($rc,$d)"
+d="$(umask 000; run TMPDIR="$FRESH/t1/t2" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && [ "$(stat -c %a "$FRESH/t1")" = 700 ] && [ "$(stat -c %a "$FRESH/t1/t2")" = 700 ] && ok "a TMPDIR that has to be created is made 0700 under umask 000" || ko "umask tmpdir ($rc,$d)"
+mkdir -p "$BOX/preexist"; chmod 755 "$BOX/preexist"; d="$(umask 000; run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/preexist" $F -- tst_ 1024)"
+[ "$(stat -c %a "$BOX/preexist")" = 755 ] && ok "an existing declared root keeps its mode (only created directories are made private)" || ko "preexisting mode changed"
+# 41 [S1-8] HELIX_WORK_DIR_FILE that is set but cannot be read is a configuration error: exit 2 even with --skip-undeclared (never a SKIP)
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/no_such_file" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "HELIX_WORK_DIR_FILE is set but cannot be read" "$BOX/err" && ! grep -q no_such_file "$BOX/err" && ! grep -q "SKIP" "$BOX/err" \
+  && ok "unreadable HELIX_WORK_DIR_FILE with --skip-undeclared: exit 2 with the reason, not SKIP 77" || ko "file bad skip ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 2 ] && ok "HELIX_WORK_DIR_FILE that is a directory is unreadable as a file: exit 2" || ko "file is dir ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE= $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 77 ] && ok "an EMPTY HELIX_WORK_DIR_FILE variable declares nothing: SKIP 77 (control)" || ko "file empty var ($rc,$d)"
+d="$(run TMPDIR="$OKD" HELIX_WORK_DIR_FILE="$BOX/no_such_file" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$OKD" && ok "an unreadable HELIX_WORK_DIR_FILE does not stop scratch mode when TMPDIR is usable" || ko "file bad tmpdir ok ($rc,$d)"
+# 42 [S1-12] the refusal message tells a declared-but-refused location apart from an undeclared one
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR=/tmp/sr_no $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && ! grep -q "no work-data location is declared" "$BOX/err" && grep -q "every declared work-data location was refused" "$BOX/err" && ok "declared but refused root: the message does not claim nothing is declared" || ko "message declared ($rc)"
+d="$(run TMPDIR=/tmp $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && grep -q "no work-data location is declared" "$BOX/err" && ok "nothing declared: the message says so" || ko "message undeclared ($rc)"
+# 43 [RS03] a duplicated key in config/scratch_work.conf: the FIRST line wins
+printf 'STORAGE_FLOOR_MIN_BYTES=1024\nSTORAGE_FLOOR_MIN_BYTES=999999999999999\n' >"$REPO/config/scratch_work.conf"
+d="$(run TMPDIR="$OKD" -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && ok "duplicated config key: the first line wins (small floor)" || ko "dup first ($rc,$d)"
+printf 'STORAGE_FLOOR_MIN_BYTES=999999999999999\nSTORAGE_FLOOR_MIN_BYTES=1024\n' >"$REPO/config/scratch_work.conf"
+d="$(run TMPDIR="$OKD" -- tst_ 1024)"; rc=$?
+[ $rc = 1 ] && ok "duplicated config key: the first line wins (large floor)" || ko "dup second ($rc,$d)"
+rm -f "$REPO/config/scratch_work.conf"
+# 44 [RS12] HELIX_WORK_VOLUMES is split on colons only: an entry with blanks is one path
+mkdir -p "$BOX/with space"
+d="$(run TMPDIR=/tmp HELIX_WORK_VOLUMES="$BOX/with space:$WORK" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$BOX/with space/tmp" && ok "a HELIX_WORK_VOLUMES entry with a blank is one path" || ko "volumes blank ($rc,$d)"
+# 45 [S1-6 kills A_sh_ret1->0_5c02b1] a declared root that realpath cannot resolve (a symlink loop) is skipped like a refused one; the next root is used
+ln -sfn "$BOX/loopB" "$BOX/loopA"; ln -sfn "$BOX/loopA" "$BOX/loopB"
+if ! realpath -m -- "$BOX/loopA/tmp" >/dev/null 2>&1; then
+  d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/loopA" HELIX_WORK_VOLUMES="$WORK" $F -- tst_ 1024)"; rc=$?
+  [ $rc = 0 ] && under "$d" "$WORK/tmp" && ok "a declared root that is a symlink loop is skipped; the next declared root is used" || ko "loop root ($rc,$d)"
+  d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/loopA" $F -- tst_ 1024)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && ok "a declared root that is a symlink loop and nothing else declared: exit 2" || ko "loop only ($rc,$d)"
+else
+  echo "note: realpath -m resolves a symlink loop on this host; the loop-root cases are not applicable (UNCONFIRMED behaviour of this realpath)"
+fi
+# 46 [S1-1 class: every number is validated AND read as decimal] a fixture library with a stub storage_budget.sh answering exact floor and free values
+SB="$BOX/stub"; mkrepo "$SB"
+printf 'storage_floor_bytes() { echo "${STUB_FLOOR-}"; }\nstorage_free_bytes() { echo "${STUB_FREE-}"; }\nstorage_volume_total_bytes() { echo "${STUB_TOTAL-1000}"; }\n' >"$SB/scripts/lib/storage_budget.sh"
+runstub() { local e=(); while [ $# -gt 0 ] && [ "$1" != -- ]; do e+=("$1"); shift; done; shift
+            env -i PATH="$SHIM:$PATH" HOME="$BOX/fakehome" TMPDIR="$OKD" "${e[@]}" bash "$SB/scripts/lib/scratch_root.sh" "$@" 2>"$BOX/err"; }
+d="$(runstub STUB_FLOOR=0010 STUB_FREE=0020 -- tst_ 9)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "floor 0010 and free 0020 are decimal 10 and 20 (never octal): a budget of 9 fits" || ko "decimal fit ($rc,$d)"
+d="$(runstub STUB_FLOOR=0010 STUB_FREE=0020 -- tst_ 11)"; rc=$?
+[ $rc = 1 ] && [ -z "$d" ] && ok "floor 0010 and free 0020: a budget of 11 does not fit (exit 1)" || ko "decimal no fit ($rc,$d)"
+d="$(runstub STUB_FLOOR=0008 STUB_FREE=0018 -- tst_ 10)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "a floor of 0008 is decimal 8, not an invalid octal number" || ko "zeros 08 ($rc,$d)"
+for bad in "99999999999999999999" "abc" "-1" ""; do
+  d="$(runstub STUB_FLOOR="$bad" STUB_FREE=1000 -- tst_ 1)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && ok "a floor of '$bad' from the floor library: exit 2" || ko "stub floor '$bad' ($rc,$d)"
+  d="$(runstub STUB_FLOOR=1 STUB_FREE="$bad" -- tst_ 1)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && ok "free space of '$bad' from the floor library: exit 2" || ko "stub free '$bad' ($rc,$d)"
+done
+d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=99999999999999999999 -- tst_ 1)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "a 20-digit volume total with a percentage floor: exit 2" || ko "stub total ($rc,$d)"
+d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=abc -- tst_ 1)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "a non-numeric volume total with a percentage floor: exit 2" || ko "stub total abc ($rc,$d)"
+SRPATH="$DFS:$SHIM:$PATH"
+d="$(run TMPDIR="$OKD" DF_AVAIL=1500000 DF_SIZE=99999999999999999999 STORAGE_FLOOR_MIN_BYTES=1024 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "an absolute floor wins over a percentage floor: the volume size is not even used" || ko "min over pct ($rc,$d)"
+SRPATH=""
 # 17 the real passwd home is not what is tested: the fixture passwd home is a shim, a real home path is never created here
 [ ! -e "$BOX/fakehome" ] && ok "fixture isolation: HOME dir never created" || ko "fakehome created"
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]

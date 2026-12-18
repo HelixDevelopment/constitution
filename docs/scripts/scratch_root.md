@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T15:00:00Z (revision 2: round-5 structural replacement: decision inventory, exact mutant count, edge cases, `--skip-undeclared` wording) |
+| Last modified | 2026-12-18T17:00:00Z (revision 3: structural round 1: numeric inputs validated, strict arguments, private created directories, never-raising cleanup, unreadable `HELIX_WORK_DIR_FILE` is a configuration error) |
 | Status | active |
 
 ## Table of contents
@@ -56,11 +56,12 @@ order; copy mode never uses TMPDIR and uses `<root>/copies`.
 | Name | Meaning |
 | --- | --- |
 | `--copy` | isolated checkout copy: only `<declared root>/copies` |
-| `--skip-undeclared` | only when NOTHING is declared (no `HELIX_WORK_DIR`, no usable first line of `HELIX_WORK_DIR_FILE`, no `HELIX_WORK_VOLUMES`) and TMPDIR is not usable: print `SKIP reason=work_dir_undeclared` and exit 77 instead of 2 (units judged by the full-suite runner). A declared location that is refused or unusable stays exit 2 |
-| `PREFIX` | non-empty, no slash |
-| `NEED_BYTES` | non-negative integer byte budget that must fit above the floor |
+| `--skip-undeclared` | only when NOTHING is declared (no `HELIX_WORK_DIR`, no usable first line of `HELIX_WORK_DIR_FILE`, no `HELIX_WORK_VOLUMES`) and TMPDIR is not usable: print `SKIP reason=work_dir_undeclared` and exit 77 instead of 2 (units judged by the full-suite runner). A declared location that is refused or unusable stays exit 2, and so does a `HELIX_WORK_DIR_FILE` that is set but cannot be read (missing, a directory, no permission): a declaration that was made and cannot be read is a configuration error, never "nothing declared" |
+| `PREFIX` | non-empty, no slash, not starting with a dash |
+| `NEED_BYTES` | non-negative decimal integer byte budget that must fit above the floor, at most 18 significant digits (leading zeros do not count and never mean octal); a longer number is exit 2 |
+| (anything else) | exactly `[--copy] [--skip-undeclared] PREFIX NEED_BYTES`: an extra or misplaced argument (`PREFIX 1024 --copy`) is exit 2, it is never ignored |
 | `HELIX_WORK_DIR`, `HELIX_WORK_DIR_FILE`, `HELIX_WORK_VOLUMES` | the declared work-data location(s), tried in that order |
-| `STORAGE_FLOOR_MIN_BYTES`, `STORAGE_FLOOR_PCT` | the declared floor; the environment wins over `config/scratch_work.conf`; none declared means exit 2 (no invented default) |
+| `STORAGE_FLOOR_MIN_BYTES`, `STORAGE_FLOOR_PCT` | the declared floor; the environment wins over `config/scratch_work.conf` (the first line of a duplicated key wins); none declared means exit 2 (no invented default). Both must be plain integers of at most 18 digits (exit 2 otherwise, from the environment and from the config file alike); the measured free space is checked the same way, and with a percentage floor the volume size must not exceed 2^63/99 (the product would wrap) |
 
 ## Exit-code contract
 
@@ -68,8 +69,13 @@ order; copy mode never uses TMPDIR and uses `<root>/copies`.
 | --- | --- |
 | 0 | a directory was printed |
 | 1 | refused: the free-space floor is not met or the budget does not fit above it |
-| 2 | BLIND: usage error, no acceptable location, no passwd home, no declared floor, a failing space measurement, or a declared root whose nearest existing ancestor is not a writable directory |
+| 2 | BLIND: usage error (including an unexpected argument), a number that is not a usable integer (too many digits), no acceptable location, no passwd home, no declared floor, a failing space measurement, or a declared root whose nearest existing ancestor is not a writable directory |
 | 77 | only with `--skip-undeclared`: no work-data location is declared (SKIP, reason `work_dir_undeclared`) |
+
+## Created directories
+
+A base or declared root that has to be CREATED (`mkdir -p`, with its missing parents, `tmp/` or `copies/`) is made under `umask 077`, so it is
+mode 0700 even when the caller's umask is 000; the leaf from `mktemp -d` is 0700 as well. A directory that already exists keeps its mode.
 
 ## Cleanup and the descendant stop
 
@@ -78,6 +84,11 @@ The caller owns removal. `scratch_root.py` removes every directory it made at no
 uid only), sends SIGTERM to each pid, waits up to 15 s for them to finish their own cleanup, then sends SIGKILL to what is left.
 It signals single pids only, never a process group (§11.4.263). Limits: a process that was reparented earlier (a double fork)
 cannot be reached, and SIGKILL of the process itself leaves its directories in the work-data area (never in the checkout).
+
+The cleanup never raises: every OS call of the removal is guarded, each base is handled on its own (one that cannot be removed does not stop the
+next), stopping descendants happens at exit even when no base is left, a failing step cannot change the exit status of a signal (always 128+n, in
+`finally`), and `remove()` of a base made by another process (a forked child) does nothing. A base made from a worker thread is registered and
+removed at exit (signal handlers can only be installed from the main thread; a later call from the main thread installs them).
 
 ## Edge cases
 
@@ -109,7 +120,9 @@ equivalent with a reason fails the run). The runner applies each mutant to a pri
 exit 3, never counted as a kill) and takes `--jobs N` for parallel mutants, `--count` and `--check-doc`. The caller wrapper of the pi logic
 suite is mutated as well. The count below is checked by `python3 tests/lib/test_scratch_root_mutations.py --check-doc`:
 
-Mutants: 157 (117 hand-written, 40 derived mechanically, 7 judged equivalent)
+Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)
+
+A mutation run starts many test processes. The runner gives every mutant its own `TMPDIR` and `SR_TAG`, reaps (SIGKILL, single pids) every process that carries the tag after each test file, on SIGTERM, SIGINT, SIGHUP and at exit, and ends with `LEFTOVER processes tagged by this run: 0` (exit 3 otherwise); `test_scratch_root_py.py` asserts the same for its own processes.
 
 The judged-equivalent mutants and their reasons are listed in the `EQUIV` table of that file and, with the evidence, in the inventory.
 

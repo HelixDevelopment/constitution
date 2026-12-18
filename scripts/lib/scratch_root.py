@@ -12,6 +12,7 @@ import atexit, os, pathlib, shutil, signal, subprocess, sys
 
 _LIB = pathlib.Path(__file__).resolve().with_name("scratch_root.sh")
 _made = []
+_sig_done = False  # True once the TERM/INT/HUP handlers are installed (they can only be installed from the main thread)
 _owner = None  # pid of the process that installed the cleanup; only that process removes the bases (a forked child must not)
 
 
@@ -28,25 +29,43 @@ class ScratchSkip(RuntimeError):
 
 
 def _rm(path):
-    r = os.path.realpath(path)
-    if os.path.islink(path) or not os.path.isdir(r) or r not in _made:
+    """Remove one base this process made. NEVER raises (review S1-2): every os call is guarded, because a tree deeper than PATH_MAX,
+    a race with a writer, an other-uid subdirectory or a read-only volume must not stop the cleanup of the remaining bases or turn
+    a signal exit into a traceback. What cannot be removed is left behind (inside the work-data area, never the checkout)."""
+    try:
+        r = os.path.realpath(path)
+        if os.path.islink(path) or not os.path.isdir(r) or r not in _made:
+            return
+    except (OSError, ValueError):
         return
     try:
         os.chmod(r, 0o700)  # the base itself may have been made unreadable by the code under test
     except OSError:
         pass
-    for dp, dn, _ in os.walk(r):
+    for dp, dn, _ in os.walk(r):  # os.walk reports an unreadable or too-deep directory to onerror (None: skipped), it does not raise
         for d in dn:
             p = os.path.join(dp, d)
-            if not os.path.islink(p):
-                os.chmod(p, 0o700)
-    shutil.rmtree(r, ignore_errors=True)
+            try:
+                if not os.path.islink(p):
+                    os.chmod(p, 0o700)
+            except OSError:
+                pass
+    try:
+        shutil.rmtree(r, ignore_errors=True)
+    except OSError:
+        pass
 
 
 def remove(path):
-    """Remove a directory made here now (not only at exit); anything else is refused."""
+    """Remove a directory made here now (not only at exit); anything else is refused. Never raises. A forked child that did not make
+    the base itself refuses (S1-10): the list it inherited belongs to the parent."""
+    if _owner != os.getpid():
+        return
     _rm(path)
-    r = os.path.realpath(path)
+    try:
+        r = os.path.realpath(path)
+    except (OSError, ValueError):
+        return
     if r in _made:
         _made.remove(r)
 
@@ -55,7 +74,11 @@ def _descendants(root_pid):
     """Pids whose parent chain leads to root_pid, from /proc. Only real pids above 1 owned by this uid are returned."""
     kids = {}
     me = os.getuid()
-    for n in os.listdir("/proc"):
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return []
+    for n in names:
         if not n.isdigit():
             continue
         try:
@@ -98,14 +121,34 @@ def _stop_descendants():
 def _cleanup_all():
     if _owner != os.getpid():  # a forked child inherits the handlers and the list: those belong to the parent
         return
-    _stop_descendants()
-    for m in list(_made):
-        _rm(m)
+    try:
+        _stop_descendants()
+    except Exception:  # a failure to stop a process must not leave the bases behind
+        pass
+    for m in list(_made):  # every base is handled on its own: one that cannot be removed does not stop the next
+        try:
+            _rm(m)
+        except Exception:
+            pass
 
 
 def _on_signal(n, f):
-    _cleanup_all()  # a no-op in a forked child
-    os._exit(128 + n)
+    try:
+        _cleanup_all()  # a no-op in a forked child
+    finally:
+        os._exit(128 + n)  # always the signal's exit status, whatever the cleanup did
+
+
+def _install_signals():
+    global _sig_done
+    if _sig_done:
+        return
+    try:
+        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(s, _on_signal)
+        _sig_done = True
+    except ValueError:  # not the main thread (S1-11): only the atexit handler protects this process; a later main-thread call retries
+        pass
 
 
 def _make(args, prefix, need_bytes):
@@ -120,11 +163,10 @@ def _make(args, prefix, need_bytes):
         _owner = os.getpid()
         if first:
             atexit.register(_cleanup_all)
-            for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-                signal.signal(s, _on_signal)
         else:
             del _made[:]  # forked child that makes its own base: the inherited entries are the parent's, never this process's
-    _made.append(base)
+    _made.append(base)  # registered BEFORE the handlers are installed: nothing after this line may leave the base unregistered
+    _install_signals()
     return base
 
 
