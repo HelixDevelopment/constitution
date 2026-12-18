@@ -11,14 +11,16 @@
 #     * every mutant of tests/fixture_containment_mutants.tsv (100 rows: the reviewers' rounds 1 and 2, our own, and new ones by
 #       channel class) runs CONTAINED (the caller MUST be unchanged) and as a CONTROL with the sandbox stripped. Control `changes`:
 #       MUST change the caller; `changes_if_bus`: must change it on a host with a systemd user manager, else that leg is printed as
-#       SKIPPED; `any`: NOT DISCRIMINATING, printed as such and counted nowhere;
-#     * helper mutants (a mutated copy of fixture_contain.sh): extra rw bind, host /run mounted, no --clearenv, fds not closed;
+#       SKIPPED; `any`: NOT DISCRIMINATING: the contained leg is still asserted, but the row is printed as NOT DISCRIMINATING (see the inventory, S3-8);
+#     * helper mutants (a mutated copy of fixture_contain.sh / fixture_launch.py): extra rw bind, host /run mounted, no --clearenv, fds not closed;
+#       the per-channel mutants and the reviewer probes are in tests/test_fixture_containment_channels.sh;
 #     * helper legs: spoofed HELIX_FIXTURE_CONTAINED, quoted-TMPDIR trap, failed cleanup, PATH-shadowed bwrap, missing bwrap (exit 77,
 #       runner SKIP topology_unsupported), relative --gate, pty legs, whole-SUT run with a leak scan;
 #     * the snapshot is itself tested (each kind of change gives a different snapshot).
 #   Time budgets are scaled from a measured calibration run; a run over budget is retried once with 3 times, then FAILs.
 # What is proven, and what is not (section 11.4.6)
-#   * proven, for the mutants and channels listed: the SUT's effects stay inside its scratch dir;
+#   * proven, for the mutants and channels listed (a CLOSED list, see the inventory; the seccomp filter is a denylist and the inventory
+#     lists the KNOWN-UNCOVERED channels): the SUT's effects stay inside its scratch dir;
 #   * NOT proven: any mutant outside the channel classes in docs/findings/fixture_containment_inventory.md; TIOCSTI injection
 #     (only /dev/tty reachability is tested); gpg and ssh agent sockets individually; network; reads and CPU; three-run determinism;
 #     on a host without a systemd user manager the bus controls are skipped;
@@ -54,7 +56,7 @@ export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNT
 HAVE_BUS=0
 timeout -k 3 20 systemd-run --user --wait --quiet --collect --unit="ds-s2-probe-$$" -- true >/dev/null 2>&1 && HAVE_BUS=1
 
-pass=0; fail=0
+pass=0; fail=0; nd=0
 ok() { pass=$((pass + 1)); echo "ok   $1"; }
 ko() { fail=$((fail + 1)); echo "FAIL $1"; }
 die() { echo "setup: $1" >&2; exit 2; }
@@ -64,7 +66,7 @@ g() { git -C "${1:?}" -c user.email=sandbox@example.invalid -c user.name=sandbox
 surrounding() {
     local d="${1:?}" f
     for f in "$SUT" scripts/gates/cm_full_suite_manifest_complete.sh scripts/run_full_suite.sh scripts/full_suite/run_full_suite.py \
-             scripts/lib/safe_rm.sh scripts/lib/protected_paths.list scripts/lib/fixture_contain.sh; do
+             scripts/lib/safe_rm.sh scripts/lib/protected_paths.list scripts/lib/fixture_contain.sh scripts/lib/fixture_launch.py; do
         mkdir -p "$d/$(dirname "$f")" && cp "${ROOT:?}/$f" "$d/$f" || die "copy $f"
     done
     printf 'caller work in progress\n' >"$d/wip_caller_change.txt"
@@ -226,10 +228,10 @@ while IFS=$'\t' read -r label glob kind ctl pairs; do
     if [ "$kto" = 1 ]; then ko "mutant $label control: inconclusive"
     elif [ "$ctl" = changes ]; then
         if [ "$kun" = 0 ]; then ok "mutant $label control (layer C stripped): the caller CHANGES, the effect is real"; nchg=$((nchg + 1)); else ko "mutant $label control: expected a change with layer C stripped, none seen"; fi
-    elif [ "$ctl" = changes_if_bus ] && [ "$HAVE_BUS" = 0 ]; then ok "mutant $label control: SKIPPED, no systemd user manager on this host (the contained leg above ran)"
+    elif [ "$ctl" = changes_if_bus ] && [ "$HAVE_BUS" = 0 ]; then nd=$((nd + 1)); echo "note mutant $label control: SKIPPED, no systemd user manager on this host (the contained leg above ran); NOT counted in passed="
     elif [ "$ctl" = changes_if_bus ]; then
         if [ "$kun" = 0 ]; then ok "mutant $label control (layer C stripped): the caller CHANGES, the effect is real"; nchg=$((nchg + 1)); else ko "mutant $label control: expected a change with layer C stripped (a user bus is present), none seen"; fi
-    elif [ "$ctl" = any ]; then ok "mutant $label control: NOT DISCRIMINATING (the in-script layers decide it with or without the sandbox); not counted as containment evidence"
+    elif [ "$ctl" = any ]; then nd=$((nd + 1)); echo "note mutant $label control: NOT DISCRIMINATING (the in-script layers decide it with or without the sandbox); NOT counted in passed= and not containment evidence"
     else ko "mutant $label: control column '$ctl' is neither changes nor any"; fi
 done <"$cases"
 if [ "${FC_LEARN:-0}" != 1 ] && [ -z "${FC_SUBSET:-}" ]; then
@@ -294,7 +296,10 @@ else echo "skip: no user bus socket on this host (the /run helper mutant needs o
 leg m_env; hmut "$LD" '--chdir "$t" --clearenv' '--chdir "$t"'; legcommit m_env; b="$(legsnap)"; legrun m_env
 if [ "$LRC" = 2 ] && hasmsg "probe: environment variable" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-1, no --clearenv): the probe refuses with exit 2 (bus variable inherited), the caller is unchanged"
 else ko "helper mutant clearenv: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
-leg m_fd; hmut "$LD" 'eval "exec $n>&-"' ':'; legcommit m_fd; b="$(legsnap)"; legrun m_fd
+leg m_fd; python3 -I -c 'import sys
+p = sys.argv[1] + "/scripts/lib/fixture_launch.py"; s = open(p, encoding="utf-8").read()
+if s.count("os.closerange(3, 4096)") != 1: sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace("os.closerange(3, 4096)", "pass", 1))' "$LD" || die "launcher mutation (fds)"; legcommit m_fd; b="$(legsnap)"; legrun m_fd
 if [ "$LRC" = 2 ] && hasmsg "probe: inherited file descriptors above 2" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-2, fds not closed): the probe refuses with exit 2, the caller is unchanged"
 else ko "helper mutant fds: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 
@@ -393,6 +398,6 @@ for d in os.listdir("/proc"):
 print(n)' "$S")"
 if [ "$leaks" = 0 ]; then ok "no process whose command line names this run's scratch dir is left behind"; else ko "$leaks process(es) of this run are still alive"; fi
 
-echo "passed=$pass failed=$fail"
+echo "passed=$pass failed=$fail not_discriminating_controls=$nd (not counted in passed=)"
 [ "$fail" = 0 ] || exit 1
 exit 0

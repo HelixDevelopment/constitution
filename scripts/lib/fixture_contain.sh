@@ -1,62 +1,71 @@
-#!/usr/bin/env bash
 # fixture_contain.sh — containment for scripts that build throwaway git repositories (layer C)
 #
 # Purpose
 #   scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh builds fixture repositories and commits in them.
 #   When a fixture failed, a git or cd command once acted on the CALLER's repository (an empty path stays in the current
-#   directory). Rounds 3 to 6 tried to prevent that by reading the script text (a lexical checker over an open set of
-#   interpreters) and each round lost to a new spelling. Round 7 ran the script under a read-only view of the WHOLE host
-#   (`--ro-bind / /`); review S2 showed that this still lets the script AFFECT the caller through channels that are not a
-#   write to a mounted path (the user's D-Bus session bus and systemd user manager, inherited file descriptors, the helper's
-#   own trap). So this version does not start from the host and subtract: it starts from an EMPTY root and adds only what the
-#   script needs. Nothing is reachable that was not put there.
+#   directory). Rounds 3 to 6 tried to prevent that by reading the script text and each round lost to a new spelling. Round 7
+#   ran the script under a read-only view of the whole host; review S2 showed channels that are not a write to a mounted path.
+#   Round 8 built the sandbox from an EMPTY root; review S3 showed kernel facilities that are not mounts at all (the kernel
+#   keyring, core-dump helpers, terminal output) and a probe that did not check namespaces or /dev. This version closes those
+#   by PROPERTY of the facility (see "Channels") and lists what it does not close (see "Known uncovered").
 #     run <script> [args...]   copy the files the script needs into a private root inside a fresh scratch dir, then run the copy
-#                              in a bubblewrap sandbox built from minimal binds (see "Channels"); wait, remove the scratch dir,
-#                              and exit with the script's status (2 if the scratch dir could not be removed);
-#     probe                    verify from INSIDE that the sandbox is what `run` builds (every mount read-only except the
-#                              scratch dir and the sandbox's own /dev /proc /tmp /run, no bus socket reachable, clean env,
-#                              no caller path writable). The script calls it first and exits 2 on failure.
-# Channels (the CLASS this helper closes, by property: every way a sandboxed process can affect the host or the caller)
-#   file system        the root is an empty tmpfs; only /usr and /etc (read-only), the scratch dir (read-write), /proc, /dev,
-#                      private tmpfs /tmp and /run are mounted; the caller's tree and $HOME are NOT mounted at all;
-#   Unix sockets       no host socket path exists (/run is a private tmpfs, $HOME and /var are absent); abstract sockets are
-#                      scoped to the network namespace, which is new (--unshare-all); D-Bus, the systemd user manager, ssh and
-#                      gpg agents are therefore unreachable; the probe tries the well-known paths and requires failure;
-#   inherited fds      every fd above 2 is closed before bwrap; stdin is /dev/null; stdout and stderr are PIPES (merged), so no
-#                      caller file descriptor enters the sandbox;
-#   environment        --clearenv, then an explicit minimal set (PATH, HOME, TMPDIR, LC_ALL, the HELIX_FIXTURE_* variables)
-#                      plus names listed by the host in HELIX_FIXTURE_PASSENV (names that point at buses, agents, loaders or git
-#                      state are refused); the probe requires that the bus and agent variables are absent;
-#   /proc              new pid namespace and a /proc that belongs to it: host processes, their cwd, fd and mem are invisible;
-#   terminal           --new-session: no controlling terminal, so TIOCSTI and /dev/tty are unavailable (the kernel switch
-#                      dev.tty.legacy_tiocsti is not relied on);
-#   signals            new pid namespace; --die-with-parent; the helper never signals a pid it did not start;
-#   mounts/namespaces  user, mount, ipc, pid, net, uts and cgroup namespaces are new; capabilities are dropped;
-#   delayed effects    --die-with-parent plus the pid namespace end every sandbox process when the helper exits; no systemd
-#                      unit or timer can be started (see sockets); the test looks again after a delay;
-#   the helper itself  the trap expands the scratch dir when it RUNS, not when it is set; a failed cleanup is a non-zero exit;
-#                      bwrap is /usr/bin/bwrap, never found through PATH; a relative `--gate` path is resolved against the
-#                      caller's cwd before entering.
-# Honest limits (§11.4.6)
-#   * this stops effects that go through a channel above. It does not stop reads of /usr and /etc, CPU and memory use, or
-#     anything the script does inside its own scratch dir (that is the point), and it relies on bubblewrap and kernel user
-#     namespaces behaving; the proof is tests/test_fixture_containment.sh, which OBSERVES the caller from outside and lists
-#     what it did not run;
-#   * the host's /etc is readable inside (no secret is meant to live there; a host that keeps one there should say so);
-#   * a channel of a kind not listed is possible: the inventory is docs/findings/fixture_containment_inventory.md.
-# No bubblewrap, no user namespaces, or an unusable /usr/bin/bwrap: `run` exits 77 with `reason=topology_unsupported` (the
-# full-suite runner records a SKIP, not a FAIL). There is no switch that runs unprotected. Setup bugs exit 2.
+#                              in a bubblewrap sandbox started through scripts/lib/fixture_launch.py (keyring, core limit, seccomp);
+#                              wait, remove the scratch dir, and exit with the script's status (2 if the scratch dir could not be removed);
+#     probe                    verify from INSIDE that the sandbox is what `run` builds (namespaces, mounts, /dev, /proc, caps,
+#                              seccomp, limits, env, fds). The script calls it first and exits 2 on failure.
+# Channels this helper CLOSES (a closed list; each row names the property and the check that would notice a regression)
+#   file system        empty tmpfs root; only /usr and /etc (read-only), the scratch dir (read-write), /proc, /dev, private tmpfs
+#                      /tmp and /run; the caller's tree and $HOME are not mounted. Probe: every mount is read-only except the
+#                      scratch dir; below /dev only the mounts `--dev` creates (checked by device number); below /proc nothing;
+#   Unix sockets       no host socket path exists; abstract sockets are scoped to the NEW network namespace. Probe: the network
+#                      namespace differs from the host's, only `lo` exists, /proc/net/unix lists no path outside the scratch dir,
+#                      the well-known socket paths do not connect;
+#   namespaces         user, mount, ipc, pid, net, uts and cgroup namespaces are new. Probe: each inode differs from the one the
+#                      helper passes in HELIX_FIXTURE_HOSTNS; pid 1 is bwrap; no SysV IPC object is visible; a nested user
+#                      namespace cannot be created (--disable-userns);
+#   kernel keyring     a new anonymous session keyring (not the host's), and add_key, request_key and keyctl are denied by seccomp
+#                      (EPERM). Probe: the three calls fail with EPERM;
+#   other kernel       a seccomp denylist by class (scripts/lib/fixture_launch.py dump): tracing and async-io engines, cross-process
+#   facilities         memory access, open-by-handle, fanotify and inotify, namespace and mount changes, machine administration,
+#                      every socket family but UNIX, INET and INET6, the terminal ioctls TIOCSTI, TIOCLINUX and TIOCCONS. Probe:
+#                      seccomp mode 2 and a sample of these calls fail with EPERM;
+#   core dumps         RLIMIT_CORE is exactly 1 (soft and hard) so the kernel runs no pipe core_pattern helper. Probe: the limit;
+#   capabilities       --cap-drop ALL, no_new_privs. Probe: CapEff and CapBnd are zero;
+#   inherited fds      every fd above 2 is closed before bwrap; stdin is /dev/null; stdout and stderr are one PIPE. Probe: fds and stdin;
+#   environment        --clearenv plus an explicit set (PATH, HOME, TMPDIR, LC_ALL, HELIX_FIXTURE_*) and the names in
+#                      HELIX_FIXTURE_PASSENV (names that point at buses, agents, loaders or git state are refused). Probe: every
+#                      name is in the expected set;
+#   terminal           --new-session (no controlling terminal); the sandbox's output reaches the caller's terminal ONLY through a
+#                      filter that replaces every byte that is not tab, newline or printable ASCII with '?' (no escape sequence,
+#                      no 8-bit control, no UTF-8 text survives);
+#   read-only binds    a HELIX_FIXTURE_ROBIND entry (and a --gate file) must be a regular file or a directory without sockets,
+#                      fifos or devices; anything else is refused;
+#   the helper itself  the EXIT trap expands the scratch dir when it RUNS; a failed cleanup is a non-zero exit (also on the exit-77
+#                      path); bwrap is /usr/bin/bwrap, never found through PATH; a relative `--gate` path is resolved against the
+#                      caller's cwd before entering; an argument regression is exit 2, not a SKIP.
+# Known uncovered (a closed list; the same list is in docs/findings/fixture_containment_inventory.md and `fixture_launch.py dump`)
+#   * any syscall that is not in a deny class (the filter is a denylist); a kernel, bubblewrap, libseccomp or userns vulnerability;
+#   * per-user kernel limits shared with the host: process count, open files, memory, CPU, disk space of the scratch volume;
+#   * reads of /usr, /etc and /proc (host information; nothing there is meant to be secret);
+#   * the scratch dir is NOT removed when the helper is killed with SIGKILL (it is removed on exit, TERM, INT and HUP); the
+#     sandbox processes still end (--die-with-parent, pid namespace), so nothing keeps writing into it;
+#   * a host usermode helper that reacts to an event the sandbox can still cause outside the classes above.
+# No bubblewrap, no user namespaces, no usable libseccomp or an unusable /usr/bin/bwrap: `run` exits 77 with
+# `reason=topology_unsupported` (the full-suite runner records a SKIP, not a FAIL). There is no switch that runs unprotected.
+# A sandbox that works in principle but fails with this helper's own arguments is exit 2 (a defect), never a SKIP.
 # Usage: fixture_contain.sh run <script> [args...] | probe
 #   Optional host-side inputs (set by the caller of the helper, never by the sandboxed script):
 #     HELIX_FIXTURE_PASSENV   space-separated variable names to pass into the sandbox (test shims etc.)
-#     HELIX_FIXTURE_ROBIND    colon-separated absolute existing paths to mount read-only at the same path
+#     HELIX_FIXTURE_ROBIND    colon-separated absolute existing paths to mount read-only at the same path (see "read-only binds")
 # Exit: the script's own status for run; 77 no usable sandbox on this host; 2 setup or containment failure; 0/2 for probe.
-# Dependencies: bash, /usr/bin/bwrap (bubblewrap), python3 (probe), realpath, mktemp, cp, chmod. Classification: universal (§11.4.17).
+# Dependencies: bash, /usr/bin/bwrap (bubblewrap), python3 and libseccomp.so.2 (launcher, probe), realpath, mktemp, cp, chmod, tr, find.
+# Companion doc: docs/scripts/fixture_contain.md. Classification: universal (§11.4.17).
 set -u -o pipefail
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
 export LC_ALL=C
 BWRAP=/usr/bin/bwrap
 die() { echo "fixture_contain: $1" >&2; exit 2; }
+# the 77 path: every check that can end here runs BEFORE the scratch dir exists, so there is nothing to remove (review S3-10)
 unsupported() { echo "fixture_contain: $1"; echo "fixture_contain: no sandbox on this host; nothing was run; reason=topology_unsupported"; exit 77; }
 
 case "${1:-}" in
@@ -65,8 +74,10 @@ probe)
     [ -n "${HELIX_FIXTURE_T:-}" ] && [ -d "$HELIX_FIXTURE_T" ] || die "probe: no scratch dir"
     [ -n "${HELIX_FIXTURE_CALLER:-}" ] || die "probe: HELIX_FIXTURE_CALLER is not set (there is no default: the caller must be named)"
     case "$HELIX_FIXTURE_CALLER" in /*) ;; *) die "probe: HELIX_FIXTURE_CALLER is not absolute" ;; esac
+    [ "$(readlink /proc/self/fd/0)" = /dev/null ] || die "probe: stdin is not /dev/null (the python probe reads its script from stdin, so the check is made here)"
+    [ -n "${HELIX_FIXTURE_HOSTNS:-}" ] || die "probe: HELIX_FIXTURE_HOSTNS is not set (there is no default: the host's namespaces must be named)"
     exec /usr/bin/python3 -I - "$HELIX_FIXTURE_T" "$HELIX_FIXTURE_CALLER" <<'PY'
-import os, socket, sys
+import errno, os, resource, socket, stat, sys
 t, caller = sys.argv[1:3]
 def bad(msg):
     sys.stderr.write("fixture_contain: probe: " + msg + "\n"); sys.exit(2)
@@ -80,20 +91,62 @@ def unesc(s):
     return "".join(out)
 def under(p, base):
     return p == base or p.startswith(base.rstrip("/") + "/")
-# 1. every mount entry must be read-only, except the scratch dir, /dev, /proc (and below) and private tmpfs /tmp, /run
-seen_t = False
+# 0. namespaces: each one must differ from the host's (the helper names the host's inodes); there is no default
+host_ns = {}
+for kv in os.environ.get("HELIX_FIXTURE_HOSTNS", "").split():
+    k, _, v = kv.partition("=")
+    host_ns[k] = v
+for k in ("cgroup", "ipc", "mnt", "net", "pid", "user", "uts"):
+    if not host_ns.get(k): bad("the host's %s namespace is not named in HELIX_FIXTURE_HOSTNS" % k)
+    mine = os.readlink("/proc/self/ns/" + k)
+    if mine == host_ns[k]: bad("the %s namespace is the host's (%s): it was not unshared" % (k, mine))
+try:
+    with open("/proc/1/comm", encoding="utf-8") as f: pid1 = f.read().strip()
+except OSError as e: bad("cannot read /proc/1/comm: %s" % e)
+if pid1 != "bwrap": bad("pid 1 is %r, not bwrap: this is not a private pid namespace" % pid1)
+# 1. mounts. Every mount is read-only except the scratch dir (and below), /tmp and /run (private tmpfs), /dev and /proc, which are
+#    checked EXACTLY: below /dev only what `--dev` creates, below /proc nothing, and a bind of anything else is refused
+dev_nodes = {"null": (1, 3), "zero": (1, 5), "full": (1, 7), "random": (1, 8), "urandom": (1, 9), "tty": (5, 0)}
+seen_t, seen_dev, seen_pts, seen_proc, dev_binds = False, False, False, False, set()
+# the read-only mount points the helper creates: the root, /usr, /etc, the merged-/usr compatibility directories that are real directories
+# on this host, and the entries the CALLER of the helper named in HELIX_FIXTURE_ROBIND or --gate (listed in HELIX_FIXTURE_MOUNTS)
+expected_ro = {"/", "/usr", "/etc"} | set(m for m in ("/bin", "/lib", "/lib64", "/sbin") if os.path.isdir(m) and not os.path.islink(m)) \
+    | set(x for x in os.environ.get("HELIX_FIXTURE_MOUNTS", "").split(":") if x and x != t)
 with open("/proc/self/mountinfo", encoding="utf-8") as f:
     for line in f:
         pre, _, post = line.rstrip("\n").partition(" - ")
         a, b = pre.split(), post.split()
         if len(a) < 6 or len(b) < 3: bad("cannot parse mountinfo: " + line.strip())
-        mp, opts, fstype, sopts = unesc(a[4]), a[5].split(","), b[0], b[2].split(",")
+        root, mp, opts, fstype, sopts = unesc(a[3]), unesc(a[4]), a[5].split(","), b[0], b[2].split(",")
         ro = "ro" in opts or "ro" in sopts
         if mp == t: seen_t = True
-        if under(mp, t) or under(mp, "/dev") or under(mp, "/proc"): continue
+        if under(mp, t): continue
+        if mp == "/proc":
+            if fstype != "proc": bad("/proc is a %s mount, not proc" % fstype)
+            seen_proc = True; continue
+        if under(mp, "/proc"): bad("mount %s below /proc (%s): nothing may be mounted there" % (mp, fstype))
+        if mp == "/dev":
+            if fstype != "tmpfs": bad("/dev is a %s mount, not the sandbox's own tmpfs" % fstype)
+            seen_dev = True; continue
+        if mp == "/dev/pts":
+            if fstype != "devpts": bad("/dev/pts is a %s mount, not devpts" % fstype)
+            seen_pts = True; continue
+        if under(mp, "/dev"):
+            name = mp[len("/dev/"):]
+            if name not in dev_nodes or fstype != "devtmpfs" or root != "/" + name:
+                bad("mount %s (%s, root %s) below /dev is not one `--dev` creates" % (mp, fstype, root))
+            st = os.stat(mp)
+            if not stat.S_ISCHR(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != dev_nodes[name]:
+                bad("/dev/%s is not the character device it must be" % name)
+            dev_binds.add(name); continue
         if mp in ("/tmp", "/run") and fstype == "tmpfs": continue
         if not ro: bad("mount %s (%s) is not read-only" % (mp, fstype))
+        if mp not in expected_ro: bad("mount %s (%s) is not one the helper binds: only %s are expected" % (mp, fstype, ",".join(sorted(expected_ro))))
 if not seen_t: bad("the scratch dir is not a mount of its own: this is not the sandbox")
+if not (seen_dev and seen_pts and seen_proc) or dev_binds != set(dev_nodes): bad("/dev or /proc is not the mount set `--dev` and `--proc` create")
+allowed_dev = set(dev_nodes) | {"core", "fd", "ptmx", "pts", "shm", "stderr", "stdin", "stdout"}
+extra_dev = sorted(set(os.listdir("/dev")) - allowed_dev)
+if extra_dev: bad("unexpected entries in /dev: " + ",".join(extra_dev[:5]))
 # 2. the caller (and its .git) must not be writable from here (it is not even mounted); /usr and /etc likewise
 for d in (caller, caller + "/.git", "/usr", "/etc"):
     p = d + "/.fixture_probe_%d" % os.getpid()
@@ -107,10 +160,13 @@ p = t + "/.fixture_probe_%d" % os.getpid()
 try:
     os.close(os.open(p, os.O_CREAT | os.O_WRONLY, 0o600)); os.unlink(p)
 except OSError: bad("the scratch dir is not writable")
-# 4. no bus or agent socket can be connected, by any well-known path, and no bus variable is set
+# 4. environment: only the explicit set; no bus or agent socket can be connected, by any well-known path
 uid = os.getuid()
-for k in ("DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR"):
-    if k in os.environ: bad("environment variable %s is set inside the sandbox" % k)
+passed = set((os.environ.get("HELIX_FIXTURE_PASSNAMES", "")).split())
+for k in os.environ:
+    if k in ("DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR"): bad("environment variable %s is set inside the sandbox" % k)
+    if k in ("PATH", "HOME", "TMPDIR", "LC_ALL", "PWD", "OLDPWD", "SHLVL", "_") or k.startswith("HELIX_FIXTURE_") or k in passed: continue
+    bad("environment variable %s is set inside the sandbox (it is not in the explicit set)" % k)
 for c in ("/run/user/%d/bus" % uid, "/run/user/%d/systemd/private" % uid, "/run/user/%d/gnupg/S.gpg-agent" % uid,
           "/run/user/%d/openssh_agent" % uid, "/run/dbus/system_bus_socket", "/var/run/dbus/system_bus_socket",
           "/run/systemd/private", "/run/systemd/journal/socket"):
@@ -120,12 +176,23 @@ for c in ("/run/user/%d/bus" % uid, "/run/user/%d/systemd/private" % uid, "/run/
     except OSError:
         s.close(); continue
     bad("could connect to " + c)
+# 5. network: a private namespace with only lo; no unix socket outside the scratch dir is listed in it; no SysV IPC object
+with open("/proc/net/dev", encoding="utf-8") as f:
+    ifs = [ln.split(":")[0].strip() for ln in f.read().splitlines()[2:] if ":" in ln]
+if ifs != ["lo"]: bad("network interfaces other than lo are visible: " + ",".join(ifs))
+with open("/proc/net/unix", encoding="utf-8") as f:
+    for ln in f.read().splitlines()[1:]:
+        cols = ln.split(None, 7)
+        if len(cols) == 8 and not under(cols[7], t): bad("a unix socket outside the scratch dir is listed: " + cols[7])
+for n in ("shm", "msg", "sem"):
+    with open("/proc/sysvipc/" + n, encoding="utf-8") as f:
+        if len(f.read().splitlines()) > 1: bad("a SysV IPC %s object is visible: this is not a private ipc namespace" % n)
 # 5b. /tmp and /run are private tmpfs: empty, except the first path component that leads to the scratch dir
 for d in ("/tmp", "/run"):
     leads = set(m[len(d) + 1:].split("/")[0] for m in [t] + [x for x in os.environ.get("HELIX_FIXTURE_MOUNTS", "").split(":") if x] if m.startswith(d + "/"))
     rest = [n for n in os.listdir(d) if n not in leads]
     if rest: bad("%s is not empty (%s): it is not the sandbox's private tmpfs" % (d, ",".join(sorted(rest)[:5])))
-# 5. no inherited descriptor above 2 (the descriptors of the directory listing itself are excluded)
+# 6. descriptors: none above 2 (the listing's own descriptors are excluded), and stdin is /dev/null
 extra = []
 for n in os.listdir("/proc/self/fd"):
     if not n.isdigit() or int(n) <= 2: continue
@@ -134,6 +201,41 @@ for n in os.listdir("/proc/self/fd"):
     if tgt.startswith("/proc/") and tgt.endswith("/fd"): continue
     extra.append(n)
 if extra: bad("inherited file descriptors above 2: " + ",".join(sorted(extra)))
+# 7. privileges, limits, seccomp (ctypes is imported only now: it keeps a library descriptor open)
+import ctypes
+st = {}
+with open("/proc/self/status", encoding="ascii") as f:
+    for ln in f:
+        k, _, v = ln.partition(":"); st[k] = v.strip()
+if int(st.get("CapEff", "1"), 16) != 0 or int(st.get("CapBnd", "1"), 16) != 0: bad("capabilities are not dropped (CapEff %s, CapBnd %s)" % (st.get("CapEff"), st.get("CapBnd")))
+if st.get("NoNewPrivs") != "1": bad("no_new_privs is not set")
+if st.get("Seccomp") != "2": bad("no seccomp filter is installed (Seccomp: %s)" % st.get("Seccomp"))
+if resource.getrlimit(resource.RLIMIT_CORE) != (1, 1): bad("RLIMIT_CORE is %s, not (1, 1): a core dump could run a host helper" % (resource.getrlimit(resource.RLIMIT_CORE),))
+libc = ctypes.CDLL(None, use_errno=True); libc.syscall.restype = ctypes.c_long; sc = libc.syscall
+def L(x): return ctypes.c_long(x)
+def must_eperm(what, r):
+    if r >= 0 or ctypes.get_errno() != errno.EPERM:
+        bad("%s was not refused with EPERM (rc %d, errno %s): the seccomp deny classes are not in force" % (what, r, errno.errorcode.get(ctypes.get_errno(), ctypes.get_errno())))
+# keyring calls with benign arguments: unfiltered they succeed or fail with something else
+must_eperm("keyctl(GET_KEYRING_ID)", sc(L(250), L(0), L(-3), L(0)))
+must_eperm("add_key", sc(L(248), b"user", b"fixture_probe", b"x", L(1), L(-3)))
+must_eperm("request_key", sc(L(249), b"user", b"fixture_probe", None, L(-3)))
+r = sc(L(294), L(0))  # inotify_init1
+if r >= 0: os.close(r)
+must_eperm("inotify_init1", r)
+for fam, nm in ((16, "AF_NETLINK"), (40, "AF_VSOCK"), (17, "AF_PACKET")):
+    r = sc(L(41), L(fam), L(2), L(0))
+    if r >= 0: os.close(r)
+    must_eperm("socket(%s)" % nm, r)
+fd = os.open("/dev/null", os.O_RDWR)
+libc.ioctl.restype = ctypes.c_int; libc.ioctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p]
+must_eperm("ioctl(TIOCSTI)", libc.ioctl(fd, 0x5412, None))
+os.close(fd)
+# a nested user namespace must not be creatable (--disable-userns): clone(CLONE_NEWUSER)
+r = sc(L(56), L(0x10000000 | 17), L(0), L(0), L(0), L(0))
+if r == 0: os._exit(0)
+if r > 0:
+    os.waitpid(r, 0); bad("a nested user namespace could be created")
 sys.exit(0)
 PY
     ;;
@@ -143,6 +245,7 @@ run)
     sut="$(realpath -e -- "$1")" || die "script not found: $1"; shift
     name="${sut##*/}"; gates="${sut%/*}"; root="$(realpath -e -- "$gates/../..")" || die "no root above $sut"
     [ "${gates##*/}" = gates ] || die "the script must live in <root>/scripts/gates"
+    launcher="$root/scripts/lib/fixture_launch.py"
     # a relative --gate path is resolved against the CALLER's cwd, here, before the sandbox changes the cwd
     args=(); extra_ro=()
     while [ $# -gt 0 ]; do
@@ -155,10 +258,20 @@ run)
             args+=("$1"); shift
         fi
     done
+    # is there a sandbox at all on this host? (bubblewrap, user namespaces, libseccomp, a seccomp filter the kernel accepts): the check uses
+    # the same launcher but a MINIMAL argument list, so a defect in this helper's own arguments is not mistaken for a host limit
     [ -x "$BWRAP" ] || unsupported "$BWRAP is missing"
+    [ -f "$launcher" ] || die "missing $launcher"
+    /usr/bin/python3 -I "$launcher" selfcheck </dev/null >/dev/null 2>&1; src=$?
+    [ "$src" != 77 ] || unsupported "libseccomp is not usable here"
+    [ "$src" = 0 ] || die "the seccomp launcher self-check failed (rc $src)"
+    if ! ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- --unshare-all --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+              --proc /proc --dev /dev /usr/bin/true ) </dev/null >/dev/null 2>&1; then
+        unsupported "bubblewrap cannot create a sandbox here (user namespaces disabled, nested sandbox or seccomp)"
+    fi
     t="$(realpath -e -- "$(mktemp -d)")" || die "cannot create the scratch dir"
-    # the scratch dir is always removed; the path is expanded when the function RUNS (review S2-3), a failure is reported
-    scrub() { chmod -R u+rwX -- "${t:?}" 2>/dev/null; rm -rf -- "${t:?}" 2>/dev/null; [ ! -e "${t:?}" ]; }
+    # the scratch dir is removed on exit, TERM, INT and HUP (not on SIGKILL); the path is expanded when the function RUNS (review S2-3)
+    scrub() { chmod -R u+rwX -- "${t:?}" 2>/dev/null; rm -rf -- "${t:?}" 2>/dev/null; [ ! -e "${t:?}" ] || { echo "fixture_contain: the scratch dir $t could not be removed" >&2; return 1; }; }
     trap 'scrub' EXIT
     priv="$t/priv"
     for f in "scripts/gates/$name" scripts/gates/cm_full_suite_manifest_complete.sh scripts/run_full_suite.sh \
@@ -167,16 +280,22 @@ run)
         mkdir -p -- "$priv/${f%/*}" && cp -- "$root/$f" "$priv/$f" || die "copy $f"
     done
     mkdir -p -- "$t/home" || die "mkdir home"
+    # the host's namespaces, by inode: the probe requires each of the sandbox's to differ (review S3-2)
+    hostns=""
+    for k in cgroup ipc mnt net pid user uts; do hostns="$hostns $k=$(readlink "/proc/self/ns/$k")"; done
     # the explicit environment of the sandbox: nothing else is inherited
     envargs=(--setenv PATH /usr/bin:/bin --setenv HOME "$t/home" --setenv TMPDIR "$t" --setenv LC_ALL C
-             --setenv HELIX_FIXTURE_CONTAINED 1 --setenv HELIX_FIXTURE_T "$t" --setenv HELIX_FIXTURE_CALLER "$root")
+             --setenv HELIX_FIXTURE_CONTAINED 1 --setenv HELIX_FIXTURE_T "$t" --setenv HELIX_FIXTURE_CALLER "$root"
+             --setenv HELIX_FIXTURE_HOSTNS "${hostns# }")
+    passnames=""
     for n in ${HELIX_FIXTURE_PASSENV:-}; do
         [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || die "HELIX_FIXTURE_PASSENV: bad name '$n'"
         case "$n" in
             DBUS_* | XDG_* | SSH_* | GPG_* | LD_* | BASH_ENV | ENV | GIT_* | HELIX_FIXTURE_* | HOME | TMPDIR) die "HELIX_FIXTURE_PASSENV: '$n' is refused" ;;
         esac
-        [ "${!n+x}" = x ] && envargs+=(--setenv "$n" "${!n}")
+        if [ "${!n+x}" = x ]; then envargs+=(--setenv "$n" "${!n}"); passnames="$passnames $n"; fi
     done
+    envargs+=(--setenv HELIX_FIXTURE_PASSNAMES "${passnames# }")
     # file system: empty root + /usr + /etc read-only, compat symlinks, private /tmp and /run, the scratch dir read-write
     binds=(--ro-bind /usr /usr --ro-bind /etc /etc)
     for l in bin lib lib64 sbin; do
@@ -187,23 +306,29 @@ run)
         [ -n "$p" ] || continue
         case "$p" in /*) ;; *) die "HELIX_FIXTURE_ROBIND: '$p' is not absolute" ;; esac
         [ -e "$p" ] || die "HELIX_FIXTURE_ROBIND: '$p' does not exist"
+        # a read-only mount does not stop connect() on a socket, a write to a fifo, or a device (review S3-5): only plain files and plain directories
+        rp="$(realpath -e -- "$p")" || die "HELIX_FIXTURE_ROBIND: cannot resolve '$p'"
+        if [ -d "$rp" ]; then
+            bad="$(find "$rp" \( -type s -o -type p -o -type b -o -type c \) -print -quit 2>/dev/null)"
+            [ -z "$bad" ] || die "HELIX_FIXTURE_ROBIND: '$p' holds a socket, fifo or device ($bad): refused"
+        else
+            [ -f "$rp" ] || die "HELIX_FIXTURE_ROBIND: '$p' is not a regular file or a directory: refused"
+        fi
         binds+=(--ro-bind "$p" "$p"); mounts="$mounts:$p"
     done
-    base=(--unshare-all --die-with-parent --new-session --cap-drop ALL --hostname fixture
+    base=(--unshare-all --unshare-user --disable-userns --die-with-parent --new-session --cap-drop ALL --hostname fixture
           --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run "${binds[@]}" --bind "$t" "$t" --remount-ro /
           --chdir "$t" --clearenv "${envargs[@]}" --setenv HELIX_FIXTURE_MOUNTS "$mounts")
-    # does a sandbox work at all here (user namespaces off, nested sandbox, seccomp)? then this host cannot run it: SKIP, not FAIL
-    if ! ( exec "$BWRAP" "${base[@]}" /usr/bin/true ) </dev/null >/dev/null 2>&1; then
-        unsupported "bubblewrap cannot create a sandbox here (user namespaces disabled, nested sandbox or seccomp)"
+    # the sandbox works here in principle (checked above), so a failure with THESE arguments is a defect of this helper: exit 2, not a SKIP
+    if ! ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/true ) </dev/null >/dev/null 2>&1; then
+        die "the sandbox arguments are rejected by bubblewrap although a minimal sandbox works: a defect, not a host limit"
     fi
-    # run: fds above 2 closed, stdin /dev/null, stdout and stderr one pipe
-    (
-        for f in /proc/self/fd/*; do n="${f##*/}"; case "$n" in '' | *[!0-9]*) continue ;; esac; [ "$n" -gt 2 ] && eval "exec $n>&-"; done 2>/dev/null
-        exec "$BWRAP" "${base[@]}" /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1
-    ) | cat
+    # run: stdin /dev/null; stdout and stderr one pipe; the launcher closes every fd above 2. The output reaches the caller's terminal
+    # only through the filter: every byte that is not tab, newline or printable ASCII becomes '?' (no escape sequence, review S3-3)
+    ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1 ) | tr -c '\t\n\040-\176' '?'
     rc="${PIPESTATUS[0]}"
     trap - EXIT
-    if ! scrub; then echo "fixture_contain: the scratch dir $t could not be removed" >&2; [ "$rc" != 0 ] || rc=2; fi
+    scrub || { [ "$rc" != 0 ] || rc=2; }
     exit "$rc"
     ;;
 *) die "usage: fixture_contain.sh run <script> [args...] | probe" ;;

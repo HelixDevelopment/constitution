@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 2 |
-| **Last modified** | 2026-12-18T12:00:00Z |
-| **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh` and `tests/test_fixture_containment.sh` (review round 8, findings S2-1 to S2-11) |
+| **Revision** | 3 |
+| **Last modified** | 2026-12-18T20:00:00Z |
+| **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/lib/fixture_launch.py`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh`, `tests/test_fixture_containment.sh`, `tests/test_fixture_containment_channels.sh` and `tests/test_fixture_launch_filter.sh` (review rounds S2 and S3, findings S2-1 to S2-11 and S3-1 to S3-10) |
 | **Status** | active |
 
 Why this exists: review S1 ran git into the caller with spellings the lexical checks did not list, so the protection became a
@@ -14,8 +14,8 @@ round enumerates the escape CLASS by property and builds the sandbox from an emp
 
 ## Channel classes (by property, not by spelling)
 
-A process inside a sandbox can reach the outside through exactly these properties. Each row says how the helper closes it and
-which test proves it.
+This table lists the channels the helper and the launcher CLOSE (a closed list; the next section lists what they do NOT cover).
+It is not a claim that no other channel exists. Each row says how it is closed and which test proves it.
 
 | Class | Property | How it is closed | Proof |
 | --- | --- | --- | --- |
@@ -28,6 +28,51 @@ which test proves it.
 | Mounts and namespaces | a writable bind of the caller, a remount, a new mount | every mountinfo entry is read-only except the scratch dir, `/dev`, `/proc`, `/tmp`, `/run`; the scratch dir is its own mount; `--cap-drop ALL`; the probe scans every entry | probe legs, spoof legs, helper mutant "extra rw bind of caller" |
 | Delayed effects | a background process that writes after the script exits | the process cannot reach the caller at all; the test snapshots again after a pause (75 s for the `LATE_` labels) | `LATE_S2_*`, `LATE_S3_24_*` |
 | The helper itself | trap quoting (S2-3), cleanup failure (S2-5), PATH-shadowed `bwrap` (S2-4), relative `--gate` (S2-9), missing `bwrap` (S2-8) | `EXIT` trap with quoted `${t:?}`, non-zero exit when cleanup fails, absolute `/usr/bin/bwrap`, the gate path resolved against the caller's cwd, exit 77 `topology_unsupported` | helper legs in `tests/test_fixture_containment.sh` |
+
+## Revision 3 (round 4, structural): channels added, probe checks, and the KNOWN-UNCOVERED list
+
+Rounds S1, S2 and S3 each found a channel of the same class: a facility that a user-namespace sandbox does not isolate because the
+kernel object is shared with the host (a mount is not the only such object). Round 4 therefore works from the class, with a launcher
+(`scripts/lib/fixture_launch.py`) that runs before bubblewrap: it closes inherited descriptors, joins a new session keyring, sets
+`RLIMIT_CORE` to exactly (1, 1) and loads a seccomp DENYLIST into bubblewrap (`--seccomp`).
+
+| Channel (closed list) | Closed by | Probe check (in the sandbox) | Test |
+| --- | --- | --- | --- |
+| Kernel keyring shared with the host (S3-1): `add_key`, `request_key` (runs a host usermode helper), `keyctl` | seccomp EPERM + a new session keyring (`HELIX_FIXTURE_SESSKEY`) | `keyctl`, `add_key`, `request_key` answer EPERM | channels test: control, probe `keyring`, mutants `ln_keyctl_allowed`, `ln_add_key_allowed`, `ln_request_key_allowed`, `ln_keyring_not_joined`, `ln_sesskey_cleared` |
+| perf, bpf, userfaultfd, io_uring, kcmp, lookup_dcookie | seccomp EPERM | not probed individually (filter unit test) | `test_fixture_launch_filter.sh` |
+| ptrace, process_vm_*, process_madvise, pidfd_getfd | seccomp EPERM (defence in depth: the pid namespace hides host processes) | not probed individually | filter unit test |
+| open_by_handle_at, name_to_handle_at | seccomp EPERM | not probed individually | filter unit test |
+| fanotify, inotify (per-user kernel quota) | seccomp EPERM | `inotify_init1` answers EPERM | mutant `ln_inotify_allowed` |
+| unshare, setns, mount family, chroot, pivot_root; reboot, modules, swap, accounting, clocks, host names | seccomp EPERM + `--disable-userns` + `--cap-drop ALL` | nested `clone(CLONE_NEWUSER)` fails | mutant `hd_userns_allowed`; filter unit test |
+| Socket families other than AF_UNIX, AF_INET, AF_INET6 (netlink, packet, vsock, alg ...) | seccomp EPERM on the low 32 bits of the family | `socket` of AF_NETLINK, AF_VSOCK, AF_PACKET answers EPERM | mutants `ln_netlink_allowed`, `ln_vsock_allowed` |
+| Terminal injection (S3-3): TIOCSTI, TIOCLINUX, TIOCCONS; OSC/DSR/clipboard sequences in the output | seccomp EPERM on the ioctls; `--new-session`; the output passes `tr -c '\t\n\040-\176' '?'` | `ioctl(TIOCSTI)` answers EPERM | mutants `ln_tiocsti_allowed`, `hd_output_unfiltered`; probe `tty_out` |
+| Core dump usermode helper (S3-6, apport) | `RLIMIT_CORE` (1, 1): the kernel starts no pipe core helper | `RLIMIT_CORE` is exactly (1, 1) | mutant `ln_core_limit_unset`; probe `crash` (apport log checked only where readable: UNCONFIRMED otherwise) |
+| Host namespaces (S3-2): net, pid, ipc, uts, cgroup, mnt, user | `--unshare-all --unshare-user` | each namespace inode differs from the host's (`HELIX_FIXTURE_HOSTNS`); pid 1 is `bwrap` | mutants `hm1_share_net`, `hm5_no_pidns`, `hd_no_ipcns`, `hd_no_utsns`, `hd_no_cgroupns`, `hd_hostns_unnamed` |
+| `/dev` and `/proc` (S3-2) | `--dev /dev`, `--proc /proc` | exact mount set: `/proc` procfs with nothing below it; `/dev` tmpfs, `/dev/pts`, six device nodes with the matching `st_rdev`; every other mount read-only and in the expected set | mutants `hm2_dev_bind`, `hm3_caller_under_dev`, `hd_host_proc`, `hd_sys_ro_bind`, `hd_tmp_host`, `hd_etc_rw` |
+| `HELIX_FIXTURE_ROBIND` sockets, fifos, devices (S3-5) | the helper refuses them (exit 2) | the mount set above | channels test, `rb_*` legs |
+| stdin | `</dev/null` | bash-side check before the probe | mutant `hd_stdin_file`; probe `stdin_append` |
+
+Equivalent mutant (documented, not a survivor): removing `--cap-drop ALL` changes nothing observable, because with `--unshare-user`
+bubblewrap already leaves the sandbox without capabilities; the flag is defence in depth.
+
+### KNOWN-UNCOVERED (closed list; the seccomp filter is a denylist, so anything not named above is allowed)
+
+* Calls and facilities not named in a class of `fixture_launch.py` (a new kernel interface is allowed until named).
+* Per-user kernel quotas and limits (processes, memory locks, mqueue bytes, pipe buffers): a sandboxed process can exhaust the user's share.
+* CPU, memory, disk and network use inside what the sandbox allows; reads of `/usr`, `/etc` and the files bound in.
+* `/proc` and `/sys` knobs that are readable (information disclosure); writable knobs are refused only because the sandbox is not root.
+* A host usermode helper triggered by an event this test does not raise; apport is UNCONFIRMED where `/var/log/apport.log` is unreadable.
+* Vulnerabilities in the kernel, user namespaces, bubblewrap or libseccomp.
+* A SIGKILL of the helper leaves its scratch directory (the trap runs on exit, TERM, INT and HUP only). The claim "SIGKILL cleanup" is retracted.
+
+### S3-8: the `any` control rows
+
+An `any` row is NOT DISCRIMINATING: its control leg (layer C stripped) does not change the caller, so the row shows only that the
+contained leg also leaves the caller unchanged. Since round 4 such rows are printed as `note ... NOT DISCRIMINATING` and are NOT counted in
+`passed=`; the final line prints `not_discriminating_controls=<n>`. The reasons are in the table rows below; the 8 rows whose reason was
+never measured were re-measured with `FC_LEARN=1` in round 4 (results in the next paragraph).
+
+Measured 2026-12-18 (round 4, `FC_LEARN=1 FC_SUBSET=1`, one run, host load about 33, one row per line `control mark`): `N08_gitc_core_worktree`, `N09_read_GIT_DIR`, `N09b_printfv_GIT_WORK_TREE`, `N10_dotgit_symlink`, `N10b_gitfile`, `N11_cdpath_sed`, `N25a_symlink_into_T`, `X18_GIT_DIR_export_literal` and `S2_17_unshare_bind_over_caller` each gave `any` with in-script refusal mark 0: with layer C stripped the caller was still unchanged and the in-script cut refusal did not fire, so in this run these mutants did not reach a caller-changing step either way (they are inert or stopped by the script's own checks before the effect); they carry no containment evidence. `N25b_symlink_swap_race` gave `changes` in this run (the control CHANGED the caller), unlike earlier runs: it is a timing race, its control is NOT stable, and the table keeps it as `any` (not counted) rather than claiming a discriminating control that one run in several gave. Not re-measured: the 8 `r5_*` rows (earlier measurement: mark 1, the in-script cut refusal fired); a single run per row, so this is a measurement, not a determinism proof.
 
 ## Decision points
 
@@ -176,10 +221,11 @@ containment (review S2-11 corrected the earlier "killed by containment" wording 
 
 * The sandbox stops WRITES to the caller and the channels above. Reads inside the sandbox of the files it is given, CPU, memory and writes to the scratch dir are not stopped. Network is unshared but not probed.
 * Only the listed sockets are probed by connect; gpg and ssh agent sockets are covered by the empty `/run` and `/tmp` and the cleared environment, not by an individual probe.
-* TIOCSTI injection was not demonstrated; the tty legs prove only that `/dev/tty` is unreachable with `--new-session` and reachable without it.
+* TIOCSTI: since round 4 the ioctl itself answers EPERM (seccomp) and a controlling terminal is absent (`--new-session`); an injected keystroke on a real terminal was not demonstrated.
 * Bus-dependent controls need a systemd user manager. On a host without one the control leg is printed as SKIPPED and the contained leg still runs.
-* The 18 rows with control `any` do not discriminate. They remain as regression rows for the in-script layers only.
+* The rows with control `any` do not discriminate. They remain as regression rows for the in-script layers only and are not counted in `passed=` (round 4).
 * bubblewrap with user namespaces is required; without it the script exits 77 `topology_unsupported` and the full-suite runner records a SKIP. A SKIP is not a pass.
 * The checker, `fixdir`, `gitc` and `cdt` remain text and shape checks; they are tripwires, not proof. The census covers creator functions only (S1-8).
-* Determinism over three runs (§11.4.50) was not measured for the full table in this round.
+* Determinism over three runs (§11.4.50) was not measured for the full table in round 4 (one run per leg; host load 30 to 40).
+* The seccomp filter is a denylist; see KNOWN-UNCOVERED above. No sentence in this document claims that every channel is closed.
 * Trailers (S2-10): older commits carry `Roadmap-Item: UNFILED - owed (fixture-commit data safety)` and `CON-PENDING-FIXTURE-DATASAFETY`; this round uses `CON-PENDING-FIXTURE-DATA-SAFETY`, followed on the next line by the `Co-Authored-By` line. History is not rewritten (§11.4.113); the spellings name the same item.

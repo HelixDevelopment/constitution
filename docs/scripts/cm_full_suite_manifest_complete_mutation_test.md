@@ -92,7 +92,10 @@ bash scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh
 | --- | --- |
 | `0` | `MUTATION PAIR VALID` — every control and every mutation behaved as required |
 | `1` | at least one mutation survived, or a control case did not hold |
-| `2` | setup failure (missing input, no-op mutation — a mutation operator that changed nothing) |
+| `2` | setup failure (missing input, no-op mutation — a mutation operator that changed nothing), or a defect of the containment helper (a probe refusal) |
+| `77` | no usable sandbox on this host (no bubblewrap, user namespaces off, libseccomp unusable): nothing was run; the runner records SKIP `topology_unsupported`. A SKIP is not a pass |
+
+Containment: the script re-runs itself in a sandbox (`scripts/lib/fixture_contain.sh`, `scripts/lib/fixture_launch.py`; see `fixture_contain.md`). The closed list of covered channels and the KNOWN-UNCOVERED list are in `docs/findings/fixture_containment_inventory.md`.
 
 House convention including `2`, and note it is used for **setup failure** rather than BLIND; the
 gate's own BLIND code is also `2`, so read the message, not just the number. The script prints

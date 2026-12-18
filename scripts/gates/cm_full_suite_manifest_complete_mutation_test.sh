@@ -58,7 +58,9 @@
 # Exit codes
 #   0  every control and every mutation behaved as required
 #   1  at least one mutation survived, or a control case did not hold
-#   2  setup failure (missing input, no-op mutation)
+#   2  setup failure (missing input, no-op mutation), or a defect in the containment helper (a probe refusal)
+#   77 no usable sandbox on this host (no bubblewrap, user namespaces disabled, libseccomp unusable): nothing was run; the
+#      runner records SKIP topology_unsupported. A SKIP is not a pass.
 #
 # Side effects: a trap-cleaned temp dir; the real repository is only read. Like the gate, it first
 #   clears the caller's repository-locating git variables, and every fixture repository is created
@@ -66,7 +68,9 @@
 #   ambient GIT_DIR / GIT_INDEX_FILE (a pre-commit hook passes both) cannot send a fixture commit
 #   into another repository.
 # Dependencies: bash, git, python3, grep, sed, cp, find, sha256sum, mktemp, and bubblewrap (bwrap) with user namespaces: without a
-#   working bwrap this script exits 2 ("refusing to run without containment"); there is no switch to run unprotected.
+#   working bwrap (and libseccomp) this script exits 77 (SKIP topology_unsupported) and runs nothing; there is no switch to run unprotected.
+#   Containment: scripts/lib/fixture_contain.sh + scripts/lib/fixture_launch.py (docs/scripts/fixture_contain.md); the closed list of
+#   covered channels and the KNOWN-UNCOVERED list are in docs/findings/fixture_containment_inventory.md.
 #   Classification: universal (§11.4.17).
 set -u -o pipefail
 export LC_ALL=C
