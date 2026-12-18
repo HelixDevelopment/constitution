@@ -16,7 +16,12 @@
 #   5 paired_test  the §1.1 paired mutation test proving this check CAN fail
 #                  (`-` only for builtin audits, whose plant is in the sweep's own meta-test)
 #   6 notes        one line of provenance: what is delegated, what is honest-boundaried
-#   7 args         optional, space-separated arguments for a gate runner (`-` = none)
+#   7 args         optional, space-separated arguments for a gate runner (`-` = none).
+#                  Every token must be a case arm of the runner (comment lines do not count,
+#                  globs are refused); a row failing that is BLIND and is NOT executed. Limit:
+#                  a bare token list cannot carry an option WITH a value (`--config FILE`);
+#                  a gate that needs one must read it from its own default or environment.
+#                  Prose belongs in column 6, never here.
 #
 # Removing a row REMOVES a §11.4.32 obligation — that is a governance edit, not a
 # cleanup, and must cite the anchor change that retires the check.

@@ -42,6 +42,7 @@ this index; each is linked below.)
 | [`pi-msub` identity hash is secret-derived — false PASS on Kimi re-login](msub-identity-defect.md) | Defect: the identity hash was derived from a secret and gave a false PASS on re-login; FIXED 2026-12-07, identity now from a stable account claim. |
 | [TUI glitchiness — measured cause and the only real fix](tui_glitch_root_cause_measured.md) | The measured cause of the glitchy TUI when active-agent counts change, and the only real fix. |
 | [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real and misdirecting, real and informational, cosmetic, false, or pre-existing advisory). |
+| [Triage group 1 follow-ups (sweep registry)](triage_g1_followups.md) | Minor findings of the independent review of the sweep-registry fixes, each owed a tracked item. |
 
 
 ## Machine-readable companions

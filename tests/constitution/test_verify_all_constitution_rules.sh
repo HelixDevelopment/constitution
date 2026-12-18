@@ -256,9 +256,9 @@ if [ -n "$n_cov" ] && [ "$n_cov" -ge 372 ]; then ok "A20 passes over every gate 
 # ── A21-A24: the registry `args` column must hold real runner arguments ─────
 # Root cause (triage 2026-12-17, group 1): 20 rows carried the word `gates`
 # (an argument only the governance-cascade suite accepts) and 4 rows carried
-# prose in the args column. Every such gate exited on "unknown argument" (rc 64
-# or rc 2) and so never checked anything, while the sweep still counted the row
-# as registered. A row whose args the runner does not accept is BLIND, never run.
+# prose in the args column. Gates that parse arguments (15 of the 20; 5 take none and
+# ignored the word) exited on "unknown argument" (rc 64 or rc 2) and checked nothing,
+# while the sweep still counted the row as registered. A row whose args the runner does not accept is BLIND, never run.
 # A21: the REAL registry — every non-"-" arg token is a case label of its runner.
 bad_rows=0
 while IFS=$'\t' read -r id rule kind runner paired notes args; do
@@ -316,6 +316,41 @@ if cmp -s "$SWEEP" "$tmpd/m/scripts/verify.sh"; then bad "A28 mutation did not a
     bash "$tmpd/m/scripts/verify.sh" --root "$ROOT" --registry "$tmpd/r-a22.tsv" --quiet >/dev/null 2>&1; mrc=$?
     if [ -e "$tmpd/ran-a22" ] && [ "$mrc" -ne 2 ]; then ok "A28 mutant sweep (check removed) executes the mis-argumented runner -> A22 would catch it"; else bad "A28 mutant survived: ran=$([ -e "$tmpd/ran-a22" ] && echo y || echo n) rc=$mrc"; fi
 fi
+
+# ── A29-A33: args_accepted hardening (review F1/F2) — each runs the REAL sweep ──
+# Runner with a real case arm `--ok)` and a comment that merely names `gates)`.
+printf '#!/usr/bin/env bash\n# accepted words: (sibling gates)\ntouch "%s/ran-a29"\ncase "${1:-}" in\n    --ok) exit 0 ;;\n    *) exit 64 ;;\nesac\n' "$tmpd" > "$tmpd/arm.sh"
+a_reg() { # <id> <args> [runner]
+    printf 'check_id\trule\tkind\trunner\tpaired\tnotes\targs\n%s\t§x\tgate\t%s\t-\tfixture\t%s\n' "$1" "${3:-$tmpd/arm.sh}" "$2" > "$tmpd/r-$1.tsv"
+}
+runrow() { rm -f "$tmpd/ran-a29"; bash "${SWEEP_UNDER:-$SWEEP}" --root "$ROOT" --registry "$tmpd/r-$1.tsv" --quiet >/dev/null 2>&1; RRC=$?; }
+a_reg ZZ-A29 gates;                runrow ZZ-A29
+expect_eq "A29 a token named only in a COMMENT -> BLIND (exit 2)" "$RRC" "2"
+[ ! -e "$tmpd/ran-a29" ] && ok "A29 comment-carrier runner not executed" || bad "A29 comment-carrier runner was executed"
+a_reg ZZ-A30 '--ok Landed with prose'; runrow ZZ-A30
+expect_eq "A30 one valid token + prose -> BLIND (exit 2)" "$RRC" "2"
+a_reg ZZ-A31 '*';                  runrow ZZ-A31
+expect_eq "A31 a glob/regex token -> BLIND (exit 2), never expanded" "$RRC" "2"
+a_reg ZZ-A32 '--ok';               runrow ZZ-A32
+expect_eq "A32 golden-FALSE: a real case arm still runs and passes (exit 0)" "$RRC" "0"
+# runner that names the word only in an assignment, no case-arm suffix
+printf '#!/usr/bin/env bash\ntouch "%s/ran-a29"\necho gates ok\nexit 0\n' "$tmpd" > "$tmpd/word.sh"
+a_reg ZZ-A33 gates "$tmpd/word.sh"; runrow ZZ-A33
+expect_eq "A33 a word without a case-arm suffix -> BLIND (exit 2)" "$RRC" "2"
+# reviewer mutants of the sweep: each must make at least one of A29-A33 change
+mut_sweep() { sed "$1" "$SWEEP" > "$tmpd/m/scripts/verify.sh"; }
+for m in 's/rc=1; break/rc=0; continue/' 's/\[|)\]//' 's/grep -v .\^\[\[:space:\]\]\*#. /grep -v NEVERMATCH /'; do
+    mut_sweep "$m"
+    if cmp -s "$SWEEP" "$tmpd/m/scripts/verify.sh"; then bad "A34 mutant [$m] did not apply"; continue; fi
+    SWEEP_UNDER="$tmpd/m/scripts/verify.sh"; killed=0
+    for r in ZZ-A29 ZZ-A30 ZZ-A31 ZZ-A33; do runrow $r; [ "$RRC" -ne 2 ] && killed=1; done
+    unset SWEEP_UNDER
+    [ "$killed" -eq 1 ] && ok "A34 mutant [$m] killed" || bad "A34 mutant [$m] SURVIVED"
+done
+# A35: replay of the pre-fix rows (git HEAD~ of this change is not assumed): a row with the old
+# `gates` token on a runner that takes no arguments is BLIND through the real sweep.
+a_reg ZZ-A35 gates "$ROOT/scripts/gates/cm_status_summary_two_audience.sh"; runrow ZZ-A35
+expect_eq "A35 an old-style `gates` row on an argument-less gate -> BLIND" "$RRC" "2"
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

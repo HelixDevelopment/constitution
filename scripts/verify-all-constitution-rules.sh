@@ -182,13 +182,20 @@ run_check() {
 # the shape every gate here uses to parse its arguments. A token the runner never
 # names is either prose pasted into the wrong column or an argument of another gate.
 args_accepted() {
-    local runner="$1" args="$2" target tok
+    local runner="$1" args="$2" target tok esc rc=0
     case "$runner" in /*) target="$runner" ;; *) target="$ROOT/$runner" ;; esac
     [ -f "$target" ] || return 0   # an absent runner is reported BLIND by run_check
+    # Comment lines are dropped (a comment naming `gates)` is not an argument arm), each
+    # token is escaped (never read as a regex) and the loop runs with globbing off.
+    local code; code="$(grep -v '^[[:space:]]*#' "$target" 2>/dev/null)"
+    set -f
     for tok in $args; do
-        grep -Eq "(^|[[:space:]|(])${tok}[|)]" "$target" 2>/dev/null || return 1
+        case "$tok" in *[\*\?\[]*) rc=1; break ;; esac   # a glob token would be expanded by the runner call
+        esc="$(printf '%s' "$tok" | sed 's/[][\.*^$(){}?+|\/]/\\&/g')"
+        printf '%s\n' "$code" | grep -Eq "(^|[[:space:]|(])${esc}[|)]" || { rc=1; break; }
     done
-    return 0
+    set +f
+    return "$rc"
 }
 
 # Map a check's exit status to a verdict. Deliberately explicit: `timeout`'s 124
