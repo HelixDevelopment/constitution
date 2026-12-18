@@ -73,6 +73,11 @@ reserves `2` for environment error.
 3. **The tracked library changed** — the copy was written in place. That is a working-tree
    violation under §11.4.84, not a test result.
 
+## A5 guard (control needle, golden cases, carrier)
+
+The A5 guard asserts: the control needle `(cbg_validate_waiver|cbg_init)` names symbols that exist in the real reader `scripts/lib/critical_blocker_gate.sh` (the verdict is not BLIND); a golden-TRUE reader (needle plus a non-comment emitter of the refusal string) yields PASS; a golden-FALSE reader and a golden-FALSE-with-carrier reader (refusal string only in a comment) yield FAIL; a reader whose needle is only in a comment, or has no needle, yields BLIND; and mutants (wrong needle, dead query, BRE dialect, query on a fixed path, carrier-counting certifier, always-pass, no BLIND branch, class-mismatched needle) change the verdict. Verdicts are read with `cn_verdict_of`. The owed wiring of the refusal codes into the waiver validator is tracked as CON-PENDING-NEEDLE-GATES.
+
+
 ## Related scripts
 
 - `scripts/gates/cm_control_needle_required.sh` — the gate.

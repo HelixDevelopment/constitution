@@ -28,7 +28,7 @@
 # §11.4.108: source-present is not runtime-active. A rule implemented in a
 # library that no acceptance seam consults refuses nothing. If A5 FAILs the
 # gate is WORKING; the honest reading is that the reader seam has not been
-# wired yet (feature task T224), NOT that this gate is broken.
+# wired yet (CON-PENDING-NEEDLE-GATES), NOT that this gate is broken.
 #
 # ── Absence discipline ──────────────────────────────────────────────────────
 # A5's absence is certified by a class-matched control needle through the SAME
@@ -141,22 +141,20 @@ else
 fi
 
 # --- A5 the rule is wired at the acceptance seam -------------------------------
-# Certify the grep can see this file at all before reporting any absence.
-cn_count '-E' 'cbg_validate_waiver' "$READER"
-_needle_hits=$CN_COUNT
+# Absence is certified by cn_certified_absence_noncarrier: the needle shares the query's load-bearing features
+# (class-matched, §11.4.201(7)(b)) and a COMMENT that merely mentions a symbol is a carrier, never a use (§11.4.201(7)(a)).
+_a5_needle='(cbg_validate_waiver|cbg_init)'
 if [ ! -r "$READER" ] && [ "$STANDALONE" -eq 1 ]; then
-    cn_skip CNR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer and does not exist here, so the wiring question is not applicable (honest SKIP, not a PASS; A1-A4 above still ran)"
+    cn_skip CNR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer and does not exist here, so the wiring question is not applicable (honest SKIP, not a PASS)"
 elif [ ! -r "$READER" ]; then
     cn_blind CNR-A5-WIRED-AT-SEAM "the acceptance seam is unreadable at $READER — the wiring question is UNDECIDED, and undecided is never reported as wired"
-elif [ "${_needle_hits:-0}" -eq 0 ]; then
-    cn_blind CNR-A5-WIRED-AT-SEAM "control needle 'cbg_validate_waiver' returned 0 hits in $READER through the same grep and flags — the instrument cannot see, so any zero it reports for the rule says NOTHING (§11.4.201(7)(b))"
 else
-    cn_count '-E' 'control_needle_(ABSENT|BLIND)' "$READER"
-    if [ "${CN_COUNT:-0}" -gt 0 ]; then
-        cn_pass CNR-A5-WIRED-AT-SEAM "the acceptance seam emits the FR-005/FR-006 refusal reasons (${CN_COUNT} reference(s) in $READER)"
-    else
-        cn_fail CNR-A5-WIRED-AT-SEAM "the control-needle rule is implemented in the library but the acceptance seam $READER never emits control_needle_ABSENT or control_needle_BLIND (needle saw the file ${_needle_hits}x, so this absence is REAL, not blind). §11.4.108: source-present is not runtime-active — a rule no seam consults refuses nothing. HONEST READING: the reader-seam wiring (feature task T224) has not landed; this gate is working."
-    fi
+    cn_certified_absence_noncarrier -E "$_a5_needle" 'control_needle_(ABSENT|BLIND)' "$READER"
+    case $CN_RESULT in
+        PRESENT) cn_pass CNR-A5-WIRED-AT-SEAM "the acceptance seam emits the FR-005/FR-006 refusal reason in non-comment code ($CN_DETAIL)" ;;
+        ABSENT) cn_fail CNR-A5-WIRED-AT-SEAM "the rule is implemented in the library but the acceptance seam $READER (cbg_validate_waiver) never emits control_needle_ABSENT or control_needle_BLIND in non-comment code ($CN_DETAIL). §11.4.108: source-present is not runtime-active. HONEST READING: wiring these codes into the waiver validator is owed work tracked as CON-PENDING-NEEDLE-GATES (seam identity undecided: wire it, retarget A5, or record an honest SKIP); this gate is working." ;;
+        *) cn_blind CNR-A5-WIRED-AT-SEAM "the absence cannot be certified ($CN_RESULT: $CN_DETAIL) — the instrument cannot see here, so any zero says NOTHING (§11.4.201(7)(b))" ;;
+    esac
 fi
 
 cn_summary "$GATE_ID"
