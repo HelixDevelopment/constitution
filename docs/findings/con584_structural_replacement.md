@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 4
-**Last modified:** 2026-12-18T06:30:44Z
+**Revision:** 5
+**Last modified:** 2026-12-18T07:53:08Z
 
 ## Class
 
@@ -249,3 +249,22 @@ Type Bug; severity not set; not filed. Spotted in fix round 2 (§11.4.302).
 `custody_schema.sql` creates `verdicts` without the `evidence_sha256` column; `docs/custody.db`
 has it. A store created from the schema file rejects the recorder's writes. UNCONFIRMED: that
 this is the cause of the 18 failures of `record_custody_pairs_evidence_class_test.sh`.
+
+## v2 review round 2 (structural round): write back exactly what was planned, into exactly the row read
+
+Class named: "the rewrite writes back exactly the value it planned, into exactly the row it read". Members and what
+replaced them:
+
+| Member | Replaced by |
+| --- | --- |
+| plan and writes in two transactions (reviewer mutant P1 survived a seam-based guard) | `applyMask` receives only the `*sql.Tx` (no `*sql.DB` in scope), so a second transaction cannot be opened there; a test counts commits on the write handle (driver with a commit hook) and requires 0 before the final commit; mutants M1 (commit inside) and M1b (commit and re-begin before) are killed. `PRAGMA data_version` was measured and does not move inside an open snapshot, so it is not used as a witness |
+| a column named `rowid`, `oid` or `_rowid_` hides the row identity | the first of `rowid`, `_rowid_`, `oid` no declared column uses is the row id for both read and write; a table with all three taken is refused; every cell update must touch exactly 1 row (`expectOneRow`) |
+| masked text converted by a numeric column affinity (`007` to 7, `1e3` to 1000.0) | each cell is read back after its write and must be TEXT equal to the masked value; otherwise the whole run is refused and rolled back (INT, INTEGER, REAL, NUMERIC, DATE, DATETIME, TIMESTAMP, DECIMAL tested). Decision: refuse, not convert, because a silent type or value change is data loss |
+| rival-writer tests accepted any error | they require the SQLite busy/locked error |
+
+Not exhausted, UNCONFIRMED (not probed): update triggers that copy the old value, generated columns, virtual tables
+and their shadow tables (none exist in the real tracker). Owed, minor (R2-4): violations of the pre-existing set are
+still compared by message text, so a pre-existing violation whose evidence is longer than the 120-byte message cut,
+or holds a tab, can read as new and cause a false refusal (fail-closed, nothing written); comparing by item and
+history id needs `validateViolations` to return identities and is not cheap. The same lost-update class in `update`
+and `reopen` stays owed ([findings](workable_items_lost_update_state_read_outside_tx.md)).

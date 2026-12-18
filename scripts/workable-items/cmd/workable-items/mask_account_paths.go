@@ -61,6 +61,7 @@ func (r *maskRoots) Set(v string) error { *r = append(*r, v); return nil }
 type maskChange struct {
 	table, column, atmID, old, value string
 	rowid                            int64
+	rid                              string // the row-id alias this table is read and written by
 }
 
 func runMaskAccountPaths(args []string) { os.Exit(maskAccountPathsCmd(args)) }
@@ -161,7 +162,7 @@ func maskAccountPathsCmd(args []string) int {
 	if len(changes) == 0 {
 		// Nothing to rewrite: a plain handle, so VACUUM is the only write. A
 		// name that appears after this read is caught by the residue check.
-		db, err = sql.Open("sqlite3", abs)
+		db, err = sql.Open(maskDriver, abs)
 	} else {
 		// Migrations run first and on their own handle; whatever they move is
 		// read again inside the write transaction.
@@ -172,7 +173,7 @@ func maskAccountPathsCmd(args []string) int {
 		if err == nil {
 			// _txlock=immediate: the write lock is taken at BEGIN, so nothing
 			// can commit between the plan inside the transaction and its write.
-			db, err = sql.Open("sqlite3", abs+"?_foreign_keys=on&_txlock=immediate")
+			db, err = sql.Open(maskDriver, abs+"?_foreign_keys=on&_txlock=immediate")
 		}
 	}
 	if err != nil {
@@ -273,12 +274,18 @@ var maskDuringPlan func()
 // the plan was read, so a test can prove no other writer gets in from here on.
 var maskAfterPlan func()
 
-// writeMask plans, applies the rewrites, their audit rows and the modification
-// times in ONE transaction that holds the write lock from BEGIN (db must be
-// opened with _txlock=immediate), and commits only if `validate` reports
-// nothing new. Every value the rewrite is decided on is read inside it, so no
-// edit can be lost between plan and write. It returns the number of cells it
-// rewrote (0: nothing to do, nothing written).
+// maskDriver is the database/sql driver name the write handle is opened with
+// (a test registers a counting wrapper under another name).
+var maskDriver = "sqlite3"
+
+// maskBeforeCommit is a test seam: called once, right before the commit.
+var maskBeforeCommit func()
+
+// writeMask begins ONE transaction that holds the write lock from BEGIN (db
+// must be opened with _txlock=immediate), hands it, and only it, to applyMask,
+// and commits. applyMask has no *sql.DB, so plan and writes cannot be split
+// over two transactions. It returns the number of cells rewritten (0: nothing
+// to do, nothing written).
 func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 	fail func(string, ...any) int) (int, int) {
 	if maskBeforeWrite != nil {
@@ -289,12 +296,31 @@ func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 		return 0, fail("begin: %v", err)
 	}
 	defer tx.Rollback()
+	n, err := applyMask(tx, abs, nameRE, roots)
+	if err != nil {
+		return 0, fail("%v", err)
+	}
+	if n == 0 {
+		return 0, exitOK
+	}
+	if maskBeforeCommit != nil {
+		maskBeforeCommit()
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fail("commit: %v", err)
+	}
+	return n, exitOK
+}
+
+// applyMask plans, writes, audits and validates inside tx, which it neither
+// commits nor replaces. Every value the rewrite is decided on is read here.
+func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (int, error) {
 	changes, err := planMask(tx, nameRE, roots)
 	if err != nil {
-		return 0, fail("plan: %v", err)
+		return 0, fmt.Errorf("plan: %w", err)
 	}
 	if len(changes) == 0 {
-		return 0, exitOK
+		return 0, nil
 	}
 	if maskAfterPlan != nil {
 		maskAfterPlan()
@@ -302,13 +328,12 @@ func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 	_, perItem := maskCounts(changes)
 	_, before, _, err := validateViolations(tx, abs)
 	if err != nil {
-		return 0, fail("validate before the rewrite: %v", err)
+		return 0, fmt.Errorf("validate before the rewrite: %w", err)
 	}
 	historyRows := map[string][]int64{}
 	for _, c := range changes {
-		if _, err := tx.Exec(`UPDATE `+quoteIdent(c.table)+` SET `+quoteIdent(c.column)+`=? WHERE rowid=?`,
-			c.value, c.rowid); err != nil {
-			return 0, fail("update %s.%s: %v", c.table, c.column, err)
+		if err := writeCell(tx, c); err != nil {
+			return 0, err
 		}
 		switch {
 		case c.table == "item_history":
@@ -316,14 +341,14 @@ func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 				historyRows[c.atmID] = append(ids, c.rowid)
 			}
 		case c.table == "meta":
-			if _, err := tx.Exec(`UPDATE meta SET last_modified=datetime('now') WHERE rowid=?`, c.rowid); err != nil {
-				return 0, fail("stamp meta: %v", err)
+			if err := expectOneRow(tx, `UPDATE meta SET last_modified=datetime('now') WHERE `+c.rid+`=?`, c.rowid); err != nil {
+				return 0, fmt.Errorf("stamp meta: %w", err)
 			}
 		}
 	}
 	for _, id := range maskKeys(perItem) {
 		if _, err := tx.Exec(`UPDATE items SET last_modified=datetime('now') WHERE atm_id=?`, id); err != nil {
-			return 0, fail("stamp %s: %v", id, err)
+			return 0, fmt.Errorf("stamp %s: %w", id, err)
 		}
 		reason := "local account paths masked by mask-account-paths" + countList(perItem[id])
 		if ids := historyRows[id]; len(ids) > 0 {
@@ -334,21 +359,72 @@ func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 			reason += "; item_history rows rewritten: " + strings.Join(text, ",")
 		}
 		if err := recordHistory(tx, id, "Updated", "AI", reason, ""); err != nil {
-			return 0, fail("audit history for %s: %v", id, err)
+			return 0, fmt.Errorf("audit history for %s: %w", id, err)
 		}
 	}
 	_, after, _, err := validateViolations(tx, abs)
 	if err != nil {
-		return 0, fail("validate after the rewrite: %v", err)
+		return 0, fmt.Errorf("validate after the rewrite: %w", err)
 	}
 	if added := newViolations(before, after, nameRE, roots); len(added) > 0 {
-		return 0, fail("refused, nothing written: the rewrite would add %d validate violation(s):\n  %s",
+		return 0, fmt.Errorf("refused, nothing written: the rewrite would add %d validate violation(s):\n  %s",
 			len(added), strings.Join(added, "\n  "))
 	}
-	if err := tx.Commit(); err != nil {
-		return 0, fail("commit: %v", err)
+	return len(changes), nil
+}
+
+// expectOneRow runs an UPDATE and requires that it touched exactly one row.
+func expectOneRow(tx *sql.Tx, q string, args ...any) error {
+	res, err := tx.Exec(q, args...)
+	if err != nil {
+		return err
 	}
-	return len(changes), exitOK
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("refused, nothing written: the statement touched %d rows, not 1", n)
+	}
+	return nil
+}
+
+// writeCell writes one planned cell and reads it back: it must touch exactly
+// the one row it was read from, and come back as TEXT equal to the masked value.
+// A column whose affinity converts the text (INT, REAL, NUMERIC, DATE...) would
+// change the value or its storage class, so the whole run is refused.
+func writeCell(tx *sql.Tx, c maskChange) error {
+	t, col := quoteIdent(c.table), quoteIdent(c.column)
+	if err := expectOneRow(tx, `UPDATE `+t+` SET `+col+`=? WHERE `+c.rid+`=?`, c.value, c.rowid); err != nil {
+		return fmt.Errorf("update %s.%s: %w", c.table, c.column, err)
+	}
+	var kind string
+	var got sql.NullString
+	if err := tx.QueryRow(`SELECT typeof(`+col+`), CASE WHEN typeof(`+col+`)='text' THEN `+col+`||'' END FROM `+t+
+		` WHERE `+c.rid+`=?`, c.rowid).Scan(&kind, &got); err != nil {
+		return fmt.Errorf("read back %s.%s: %w", c.table, c.column, err)
+	}
+	if kind != "text" || !got.Valid || got.String != c.value {
+		return fmt.Errorf("refused, nothing written: %s.%s would not keep the masked text (stored as %s): the column affinity converts it",
+			c.table, c.column, kind)
+	}
+	return nil
+}
+
+// rowidAlias returns the first row-id name no declared column shadows.
+func rowidAlias(names []string) (string, bool) {
+	for _, a := range []string{"rowid", "_rowid_", "oid"} {
+		taken := false
+		for _, n := range names {
+			if strings.EqualFold(n, a) {
+				taken = true
+			}
+		}
+		if !taken {
+			return a, true
+		}
+	}
+	return "", false
 }
 
 // newViolations returns what after holds that before did not. Both sides are
@@ -458,7 +534,11 @@ func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) 
 	if err != nil {
 		return nil, err
 	}
-	sel := []string{"rowid"}
+	rid, ok := rowidAlias(names)
+	if !ok {
+		return nil, fmt.Errorf("columns named rowid, _rowid_ and oid hide the row identity; its cells cannot be rewritten safely")
+	}
+	sel := []string{rid}
 	for _, n := range names {
 		q := quoteIdent(n)
 		sel = append(sel, `CASE WHEN typeof(`+q+`)='text' THEN `+q+`||'' ELSE `+q+` END AS `+q)
@@ -505,7 +585,7 @@ func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) 
 				if nameRE.MatchString(masked) {
 					return nil, fmt.Errorf("column %s would still hold the name after the rewrite", cols[i])
 				}
-				changes = append(changes, maskChange{table, cols[i], atmID, v, masked, rowid})
+				changes = append(changes, maskChange{table, cols[i], atmID, v, masked, rowid, rid})
 			}
 		}
 	}

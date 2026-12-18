@@ -7,11 +7,15 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
+
+	sqlite3 "github.com/mattn/go-sqlite3"
 )
 
 const fakeAccount = "alicewonder"
@@ -746,9 +750,7 @@ func TestMaskAccountPathsHoldsTheWriteLockFromThePlan(t *testing.T) {
 	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root, "--apply"}); code != exitOK {
 		t.Fatalf("apply exited %d", code)
 	}
-	if werr == nil {
-		t.Fatalf("another writer committed between the plan and the rewrite")
-	}
+	requireBusy(t, werr, "another writer between the plan and the rewrite")
 }
 
 // Round 1 of v2 review (R1-1): nothing may commit while the WRITTEN plan is read.
@@ -778,9 +780,7 @@ func TestMaskAccountPathsPlanWindowIsClosed(t *testing.T) {
 	if werr == nil && !strings.Contains(body, "DURING-PLAN-EDIT") {
 		t.Fatalf("lost update: an edit committed during the written plan is gone")
 	}
-	if werr == nil {
-		t.Fatalf("a writer committed during the written plan (the plan is not under the write lock)")
-	}
+	requireBusy(t, werr, "a writer during the written plan")
 }
 
 // R1-2: every column the schema check requires is pinned, bytes unchanged.
@@ -877,5 +877,166 @@ func TestMaskAccountPathsRelativeDBWithoutPWD(t *testing.T) {
 	}
 	if rawHoldsName(t, dbPath) {
 		t.Fatalf("the name is still in the file")
+	}
+}
+
+// CON-584 round 2 of v2 review (structural round): the rewrite writes back
+// exactly the value it planned, into exactly the row it read.
+
+// R2-2: a column named rowid / oid / _rowid_ must not hide the row identity.
+func TestMaskAccountPathsColumnNamedLikeRowid(t *testing.T) {
+	for _, shadow := range []string{"rowid", "oid", "_rowid_", "ROWID"} {
+		root := filepath.Join(t.TempDir(), "repo")
+		dbPath, _ := seedNamed(t, root)
+		maskExec(t, dbPath, `CREATE TABLE extra3("`+shadow+`" INTEGER, note TEXT)`)
+		maskExec(t, dbPath, `INSERT INTO extra3 VALUES (7, ?)`, "/home/"+fakeAccount+"/n")
+		maskExec(t, dbPath, `INSERT INTO extra3 VALUES (7, 'keep me')`)
+		out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply"})
+		if code != exitOK {
+			t.Fatalf("%s: exit %d: %s", shadow, code, out)
+		}
+		kept := maskQuery(t, dbPath, `SELECT count(*) FROM extra3 WHERE note='keep me'`)
+		masked := maskQuery(t, dbPath, `SELECT count(*) FROM extra3 WHERE note='/home/USER/n'`)
+		if kept != "1" || masked != "1" {
+			t.Fatalf("%s: an unrelated row was overwritten (kept=%s masked=%s)", shadow, kept, masked)
+		}
+	}
+}
+
+// R2-2: all three aliases taken: the table is refused, bytes unchanged.
+func TestMaskAccountPathsRefusesTableWithEveryRowidAliasTaken(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, _ := seedNamed(t, root)
+	maskExec(t, dbPath, `CREATE TABLE extra4(rowid INTEGER, oid INTEGER, _rowid_ INTEGER, note TEXT)`)
+	maskExec(t, dbPath, `INSERT INTO extra4 VALUES (1,1,1,?)`, "/home/"+fakeAccount+"/n")
+	before, _ := os.ReadFile(dbPath)
+	out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply"})
+	if code == exitOK {
+		t.Fatalf("a table with no usable row id was rewritten: %s", out)
+	}
+	after, _ := os.ReadFile(dbPath)
+	if !bytes.Equal(before, after) {
+		t.Fatalf("refused run changed the file")
+	}
+}
+
+// R2-3: masked text must come back as TEXT equal to what was planned; a column
+// whose affinity would convert it makes the run refuse and roll back.
+func TestMaskAccountPathsRefusesNumericAffinityConversion(t *testing.T) {
+	for _, decl := range []string{"INT", "INTEGER", "REAL", "NUMERIC", "DATE", "DATETIME", "TIMESTAMP", "DECIMAL(5,2)"} {
+		for _, tail := range []string{"/2026", "/007", "/1e3"} {
+			root := "/home/" + fakeAccount + "/repo"
+			dbPath, _ := seedNamed(t, root)
+			maskExec(t, dbPath, `CREATE TABLE extra(n `+decl+`)`)
+			maskExec(t, dbPath, `INSERT INTO extra VALUES (?)`, root+tail)
+			before, _ := os.ReadFile(dbPath)
+			out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply", "--repo-root", root})
+			if code == exitOK {
+				if got := maskQuery(t, dbPath, `SELECT typeof(n)||':'||CAST(n AS TEXT) FROM extra`); got != "text:"+tail[1:] {
+					t.Errorf("%s %s: stored value changed to %q (exit 0)", decl, tail, got)
+				}
+				continue
+			}
+			after, _ := os.ReadFile(dbPath)
+			if !bytes.Equal(before, after) {
+				t.Errorf("%s %s: refused run changed the file: %s", decl, tail, out)
+			}
+		}
+	}
+}
+
+// R2-5: the rival writer must be refused by the database lock, not fail some
+// other way (open error, missing table...).
+func requireBusy(t *testing.T, err error, what string) {
+	t.Helper()
+	var se sqlite3.Error
+	if !errors.As(err, &se) || (se.Code != sqlite3.ErrBusy && se.Code != sqlite3.ErrLocked) {
+		t.Fatalf("%s: expected the SQLite lock error (busy/locked), got %v", what, err)
+	}
+}
+
+var maskCommits int64
+
+func init() {
+	sql.Register("sqlite3_mask_commitcount", &sqlite3.SQLiteDriver{ConnectHook: func(c *sqlite3.SQLiteConn) error {
+		c.RegisterCommitHook(func() int { atomic.AddInt64(&maskCommits, 1); return 0 })
+		return nil
+	}})
+}
+
+// R2-1 (structural): plan and writes are ONE transaction. The write handle
+// counts commits; none may have happened by the time of the final commit.
+// (PRAGMA data_version was measured: it does not move inside an open
+// transaction's snapshot, so it cannot witness a gap and is not used.)
+func TestMaskAccountPathsPlanAndWriteAreOneTransaction(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, _ := seedNamed(t, root)
+	maskDriver = "sqlite3_mask_commitcount"
+	atomic.StoreInt64(&maskCommits, 0)
+	var atCommit int64 = -1
+	maskBeforeCommit = func() { atCommit = atomic.LoadInt64(&maskCommits) }
+	defer func() { maskDriver, maskBeforeCommit = "sqlite3", nil }()
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if atCommit != 0 {
+		t.Fatalf("%d commit(s) on the write handle before the final commit: plan and write are not one transaction", atCommit)
+	}
+}
+
+// R2-2: every cell update must touch exactly one row.
+func TestMaskExpectOneRow(t *testing.T) {
+	dbPath := newTestDB(t)
+	maskExec(t, dbPath, `CREATE TABLE one(a TEXT)`)
+	maskExec(t, dbPath, `INSERT INTO one VALUES ('x'),('x')`)
+	db, err := openDB(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if err := expectOneRow(tx, `UPDATE one SET a='y' WHERE rowid=1`); err != nil {
+		t.Fatalf("one row refused: %v", err)
+	}
+	if err := expectOneRow(tx, `UPDATE one SET a='y' WHERE rowid=99`); err == nil {
+		t.Fatalf("zero rows accepted")
+	}
+	if err := expectOneRow(tx, `UPDATE one SET a='z'`); err == nil {
+		t.Fatalf("two rows accepted")
+	}
+}
+
+// R2-1: a transaction that was overtaken (WAL lets a deferred one be) cannot
+// write: SQLite refuses, the run errors, the other edit survives.
+func TestMaskAccountPathsOvertakenTransactionCannotWrite(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	maskExec(t, dbPath, `PRAGMA journal_mode=WAL`)
+	db, err := sql.Open("sqlite3", dbPath+"?_foreign_keys=on")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	nameRE := regexp.MustCompile("(?i)" + fakeAccount)
+	maskAfterPlan = func() {
+		maskAfterPlan = nil
+		maskExec(t, dbPath, `UPDATE items SET body_md = body_md || 'GAP' WHERE atm_id=?`, id)
+	}
+	defer func() { maskAfterPlan = nil }()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err = applyMask(tx, dbPath, nameRE, nil); err == nil {
+		t.Fatalf("a transaction overtaken by another commit wrote")
+	}
+	tx.Rollback()
+	if body := maskQuery(t, dbPath, `SELECT body_md FROM items WHERE atm_id=?`, id); !strings.HasSuffix(body, "GAP") {
+		t.Fatalf("the other edit was lost")
 	}
 }
