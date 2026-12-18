@@ -317,9 +317,23 @@ manifest() { # <out> — every symlink under the fixture project, path<TAB>store
         printf '%s\t%s\n' "${l#./}" "$(readlink -- "$l")"
       done ) | LC_ALL=C sort > "$1"
 }
-run_A() { bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only >/dev/null 2>&1; }
-run_B() { bash "$FX/scripts/agent_extensions/install_agent_extensions.sh" \
+# Both runs get an explicit --home AND a redirected $HOME (belt and braces): a run
+# of this gate must never write outside its fixture (it once wrote fixture paths
+# into the operator's real ~/.pi/agent/settings.json). Verified by TSA-A9.
+run_A() { env HOME="$FXH" bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }
+run_B() { env HOME="$FXH" bash "$FX/scripts/agent_extensions/install_agent_extensions.sh" \
             --project-root "$FXP" --home "$FXH" --scope project --non-interactive --quiet >/dev/null 2>&1; }
+# before/after snapshot of the REAL home's user-config files the installers can write
+REAL_HOME_SNAP_FILES=(".pi/agent/settings.json" ".pi/agent/provider-failover.json" ".claude/settings.json" ".config/opencode/opencode.json")
+real_home_snap() {
+    local f
+    for f in "${REAL_HOME_SNAP_FILES[@]}"; do
+        if [ -e "${REAL_HOME:-/nonexistent}/$f" ]; then printf '%s\t%s\n' "$f" "$(sha256sum < "$REAL_HOME/$f" | cut -d' ' -f1)"
+        else printf '%s\tabsent\n' "$f"; fi
+    done
+}
+REAL_HOME=${HOME:-}
+real_snap_before=$(real_home_snap)
 
 if [ "$fx_ok" -ne 1 ]; then
     blind TSA-A6-NO-FLIP "could not stage the behavioural fixture (authority/installer/library copy incomplete) — nothing was measured"
@@ -386,6 +400,17 @@ elif [ -s "$TMP/a8" ]; then
 else
     pass TSA-A8-FIXTURE-LINKS-PORTABLE "every one of the $(wc -l < "$TMP/m2" | tr -d ' ') wired link(s) stores exactly the portable target the shared mechanism computes"
 fi
+fi
+
+# A9: the fixture runs must not have written outside the fixture. A leak is a FAIL
+# (the gate itself mutated user configuration), a changed real file is named.
+real_snap_after=$(real_home_snap)
+if [ -z "$REAL_HOME" ]; then
+    blind TSA-A9-NO-HOME-LEAK "HOME is empty: the real-home snapshot cannot be taken"
+elif [ "$real_snap_before" = "$real_snap_after" ]; then
+    pass TSA-A9-NO-HOME-LEAK "${#REAL_HOME_SNAP_FILES[@]} user-config file(s) under the real home are byte-identical before and after the fixture runs (the fixture only wrote under its own temp root)"
+else
+    fail TSA-A9-NO-HOME-LEAK "the fixture runs CHANGED the real home's user config: $(diff <(printf '%s\n' "$real_snap_before") <(printf '%s\n' "$real_snap_after") | grep '^[<>]' | cut -c1-200 | head -n 4 | tr '\n' ' ')"
 fi
 
 # ── verdict ─────────────────────────────────────────────────────────────────

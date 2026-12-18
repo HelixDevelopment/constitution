@@ -22,6 +22,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #       defect itself: relative vs absolute)               -> TSA-A6 FAIL
 #   M6  delete the delegation call                         -> TSA-A5 FAIL
 #   M7  leave a STALE allow-list row (path not tracked)    -> TSA-A1 FAIL
+#   M9  run_A without --home / HOME redirect (the real-~/.pi
+#       leak: the gate wrote fixture paths into the operator's config)
+#                                                          -> TSA-A9 FAIL
 #   M8  blind the extractor in the gate under test         -> TSA-A2 BLIND/FAIL,
 #       i.e. a scan that cannot see can never read as clean
 #
@@ -102,7 +105,7 @@ else
     BAD "clean fixture: gate did not PASS (exit $rc)"; sed 's/^/     /' "$TMP/clean.log"
 fi
 for id in TSA-A0-INSTRUMENTS TSA-A1-NO-ABSOLUTE-LINK TSA-A2-CONTROL-NEEDLE TSA-A3-ONE-MECHANISM \
-          TSA-A4-ONE-WRITER TSA-A5-DELEGATION TSA-A6-NO-FLIP TSA-A7-DIFFER-SELF-VALID; do
+          TSA-A4-ONE-WRITER TSA-A5-DELEGATION TSA-A6-NO-FLIP TSA-A7-DIFFER-SELF-VALID TSA-A9-NO-HOME-LEAK; do
     [ "$(check_of "$TMP/clean.log" "$id")" = PASS ] || BAD "clean fixture: $id did not PASS"
 done
 
@@ -217,9 +220,50 @@ else
     fi
 fi
 
+# M9 — THE HOME LEAK: the real-~/.pi leak needs TWO defects at once now (the pi
+# engine pins HOME for its pi calls, and the gate redirects HOME + passes --home).
+# Revert both in a COPY of the fixture and of the gate, run it with a throwaway
+# HOME that already has a pi settings file (the operator's shape), and A9 must
+# catch the change. The real gate/engine are never edited.
+GATE_LEAK="$TMP/gate-leak.sh"
+cp "$GATE" "$GATE_LEAK"
+M9FIX="$TMP/mut-M9fix"
+cp -a "$FIX" "$M9FIX"
+python3 - "$GATE_LEAK" "$M9FIX/scripts/agent_extensions/install_pi_required_packages.sh" <<'EOF'
+import sys
+g, e = sys.argv[1], sys.argv[2]
+s = open(g).read()
+wa = 'run_A() { env HOME="$FXH" bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }'
+wb = 'run_B() { env HOME="$FXH" bash'
+if wa not in s or wb not in s:
+    sys.exit(3)
+s = s.replace(wa, 'run_A() { bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only >/dev/null 2>&1; }', 1)
+s = s.replace(wb, 'run_B() { bash', 1)
+open(g, "w").write(s)
+t = open(e).read()
+o1 = 'out=$(HOME="$HOME_DIR" timeout "$INSTALL_TIMEOUT" pi install'
+o2 = 'if out=$(HOME="$HOME_DIR" timeout "$LIST_TIMEOUT" pi list'
+if o1 not in t or o2 not in t:
+    sys.exit(4)
+t = t.replace(o1, 'out=$(timeout "$INSTALL_TIMEOUT" pi install', 1).replace(o2, 'if out=$(timeout "$LIST_TIMEOUT" pi list', 1)
+open(e, "w").write(t)
+EOF
+if [ $? -ne 0 ]; then
+    BAD "M9-home-leak: could not revert the home pinning (pattern not found) — the mutation did not apply"
+else
+    LEAKH="$TMP/leakhome"; mkdir -p "$LEAKH/.pi/agent"; printf '{}\n' > "$LEAKH/.pi/agent/settings.json"
+    env HOME="$LEAKH" bash "$GATE_LEAK" --root "$M9FIX" --quiet > "$TMP/M9.log" 2>&1; m9rc=$?
+    m9got=$(check_of "$TMP/M9.log" TSA-A9-NO-HOME-LEAK)
+    if [ "$m9rc" -ne 0 ] && [ "$m9got" = FAIL ]; then
+        ok "M9-home-leak: TSA-A9 -> FAIL (gate exit $m9rc) — a gate that writes outside its fixture is caught"
+    else
+        BAD "M9-home-leak: A9=$m9got (exit $m9rc) — expected FAIL"; sed 's/^/     /' "$TMP/M9.log"
+    fi
+fi
+
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 8 mutants killed, N=3 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 9 mutants killed, N=3 deterministic"
     exit 0
 fi
 echo "META FAIL — at least one mutation survived or the clean fixture was refused"

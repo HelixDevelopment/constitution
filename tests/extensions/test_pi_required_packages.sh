@@ -95,6 +95,7 @@ cat > "$STUBDIR/pi" <<'STUB'
 #!/usr/bin/env bash
 set -uo pipefail
 settings=${PI_STUB_SETTINGS:?stub needs PI_STUB_SETTINGS}
+[ -z "${PI_STUB_HOME_LOG:-}" ] || printf '%s\n' "${HOME:-}" >> "$PI_STUB_HOME_LOG"
 case "${1:-}" in
   list)
     [ -r "$settings" ] || exit 0
@@ -361,5 +362,18 @@ HOSTDECL=$(cat "$ROOT/scripts/agent_extensions/host_pi_packages.tsv")
 has "T17 the registered multi-account package is in the host inventory" "npm:pi-multi-account	multi-account-failover" "$HOSTDECL"
 has "T17 the in-tree extension is in the host inventory" "scripts/agent_extensions/pi-msub	multi-subscription-control" "$HOSTDECL"
 has "T17 an installed-but-unregistered package is declared, never left undeclared" "installed-inactive" "$HOSTDECL"
+
+# ── T18 --home pins the HOME the pi CLI sees (the real-home leak) ──────────
+#    The pi CLI owns <HOME>/.pi: with --home <fixture> every `pi list` / `pi install`
+#    must run with HOME=<fixture>, even when the caller's HOME is somewhere else.
+new_home h18
+DECOY=$SB/decoyhome; mkdir -p "$DECOY"
+HLOG=$SB/h18_home.log; : > "$HLOG"
+OUT=$(HOME="$DECOY" PATH="$STUBDIR:$PATH" PI_STUB_SETTINGS="$H/.pi/agent/settings.json" PI_STUB_HOME_LOG="$HLOG" \
+      bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
+CALLS=$(wc -l < "$HLOG" | tr -d ' ')
+[ "${CALLS:-0}" -ge 2 ] && ok "T18 the stub pi was called ($CALLS time(s): list and install) so the HOME record is an observation" || nok "T18 stub pi never called ($CALLS)"
+BADH=$(grep -vxF "$H" "$HLOG" | head -n 2 | tr '\n' ' ')
+eq "T18 every pi call saw HOME=<--home dir>, never the caller's HOME" "" "$BADH"
 
 finish

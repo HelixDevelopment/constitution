@@ -241,7 +241,7 @@ pi_list() {
     PI_LIST_RC=1
     [ "$HAVE_PI" -eq 1 ] || return 0
     local out
-    if out=$(timeout "$LIST_TIMEOUT" pi list </dev/null 2>/dev/null); then
+    if out=$(HOME="$HOME_DIR" timeout "$LIST_TIMEOUT" pi list </dev/null 2>/dev/null); then
         PI_LIST=$out; PI_LIST_RC=0
     fi
 }
@@ -345,7 +345,9 @@ install_one() { # install_one <declared-source> — 0 installed+verified, 1 skip
     if [ ! -d "$SETTINGS_DIR" ]; then
         mkdir -p "$SETTINGS_DIR" 2>/dev/null || return 1
     fi
-    out=$(timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?
+    # HOME is pinned to the resolved home: the pi CLI reads and WRITES its own config under $HOME,
+    # so without this a --home fixture run still wrote into the operator's real ~/.pi (CON triage g3).
+    out=$(HOME="$HOME_DIR" timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?
     if [ "$rc" -ne 0 ]; then
         emit "$decl" skipped "install-failed(rc=$rc) — recorded, not fatal (§11.4.3): $(printf '%s' "$out" | tail -n 1 | cut -c1-160)"
         N_SKIPPED=$((N_SKIPPED + 1))

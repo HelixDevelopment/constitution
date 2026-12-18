@@ -38,6 +38,8 @@
 #     --skill NAME   link just this one skill (implies --skills-only)
 #     --no-plugin    skip the marketplace/plugin install step
 #     --check        report state, change nothing (exit 0 = fully wired)
+#     --home DIR     forwarded to the link authority: resolve every home-relative
+#                    path under DIR (test fixtures; the run cannot touch the real home)
 #
 # ── Inputs ───────────────────────────────────────────────────────────────────
 #   $HELIX_ACTION_REGISTRY  optional registry override (forwarded to generator)
@@ -106,6 +108,7 @@ skills_only=0
 one_skill=""
 do_plugin=1
 check_only=0
+home_dir=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -113,6 +116,9 @@ while [ $# -gt 0 ]; do
     --skill)       shift; one_skill="${1:-}"; skills_only=1 ;;
     --no-plugin)   do_plugin=0 ;;
     --check)       check_only=1 ;;
+    --home)
+      if [ $# -lt 2 ] || [ -z "${2:-}" ]; then echo "[install-plugins] --home needs a directory" >&2; exit 2; fi
+      home_dir="$2"; shift ;;
     --project-root)
       if [ $# -lt 2 ] || [ -z "${2:-}" ]; then echo "[install-plugins] --project-root needs a directory" >&2; exit 2; fi
       project_root="$2"; shift ;;
@@ -235,6 +241,8 @@ link_skills() {
   cmd=(bash "$authority" --project-root "$project_root" --scope project \
        --platforms claude --non-interactive --quiet)
   [ -z "$one_skill" ] || cmd+=(--only-ext "$one_skill")
+  # a test fixture passes --home so the delegate can never touch the real home
+  [ -z "$home_dir" ] || cmd+=(--home "$home_dir")
   local out rc=0
   out="$("${cmd[@]}" 2>&1)" || rc=$?
   if [ "$rc" -ne 0 ]; then
