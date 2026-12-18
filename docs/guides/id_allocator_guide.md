@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 14 |
+| Revision | 15 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-18 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -558,7 +558,13 @@ and `CON-8`), so another spelling of it (`CON-0008`) held by a dangling symbolic
   database (BLIND) and usage errors. HOME is never changed; git global and system config are off.
   `V2R1Test` holds the findings of the review of structural v2 round 1 (late writers, the scan
   cache, the partial `next`, `--separate-git-dir`, ref locks, a large object with wrong bytes); it
-  drives the unchanged tool with a `git` shim placed first in `PATH`.
+  drives the unchanged tool with a `git` shim placed first in `PATH`. `V2R2Test` holds the findings of
+  review round 2 of v2, `V2R3Test` those of round 3 (an identical note at the lost race, what the first
+  read saw, a member worktree reached through a link, the lock refusal with a path longer than 200
+  characters) and `V2R4Test` those of round 4 plus the class-wide enumeration of every decision point
+  that can hand out a held id: [the inventory](../findings/id_allocator_decision_points.md) names the
+  test and the registered mutant of each. The labels `V2`, `V2R2`, `V2R3` and `V2R4` of the mutants
+  are the same rounds (`V2` round 1).
 - `scripts/workable-items/tests/test_id_allocator_mutation.sh`: paired mutations (§1.1) listed in
   `scripts/workable-items/tests/id_allocator_mutants.py`, each must make a named test fail: the
   author's M1-M8 (revision 1), R2-* (revision 2, the answer to review round 1), R3-*
@@ -658,7 +664,7 @@ Shapes still NOT read (an id that lives only there can be issued again):
   version said they were not): the files ref format through the registration directories under
   `<common>/worktrees/<id>/`, the reftable format through `for-each-ref` per worktree. Proof:
   `test_vis_other_worktree_private_ref_is_read`. What stays outside is a worktree that cannot be
-  examined at all (BLIND, not read as free), `git gc --prune=now` is unchanged;
+  examined at all (BLIND, not read as free); `git gc --prune=now` is unchanged;
 - content that the [content views](#content-views) do not decode (revision 6 list, review round 5
   O6; the ones revision 6 now reads are base64, quoted-printable, bare zlib, PDF `TJ` kerning and
   pretty-printed XML):

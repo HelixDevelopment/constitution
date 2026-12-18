@@ -4,6 +4,8 @@ Data only: read by test_id_allocator_mutation.sh. Each entry is
 (name, find, replace, tests). `find` must occur exactly once in the tool; `tests` are unittest
 names of test_id_allocator.py of which at least one must FAIL against the mutant.
 
+Labels V2, V2R2, V2R3 and V2R4: the mutants of the structural replacement v2 and of its review rounds 1 to 4
+(V2R4 also holds the round-5 enumeration of decision points).
 Label meaning (the R-number is the REVISION of the tool the mutant targets, not a review round):
 M1-M8   the author's set for revision 1 (the first commit).
 RM1-RM6 the independent reviewer's mutants of review round 1
@@ -1523,6 +1525,120 @@ _V2 = [
      ['test_r3_member_worktree_through_symlink_holding_next_number', 'test_r3_member_worktree_through_symlink_is_read']),
 ]
 
+# review round 4 of v2 and the decision-point enumeration (docs/findings/id_allocator_decision_points.md):
+# the reviewer's RM4-1 (readback-by-presence), RM4-10 (id-identical-note-claimed), RM4-3 (own-ref-filtered-by-object),
+# RM4-7 (prunable-stat-follows-link), RM4-9 (self-by-leaf-name), RM4-6 (absorb-drops-mentions) and RM4-5 (absorb-drops-db-rows,
+# equivalent for duplicate safety, killed by a unit test) of alloc_r4/rm4/rm4_mutants.py; the rest are the author's own
+# mutants of the other decision points.
+_V2R4 = [
+    ('V2R4-readback-by-presence', '.strip() != blob:', '.strip() == "":',
+     ['test_r4_read_back_finds_another_note_is_blind']),
+    ('V2R4-id-identical-note-claimed',
+     '        if want is not None:\n            return None, f"{ref} already exists: {err[:200]}"\n',
+     '        if want is not None:\n'
+     '            if git(top, "rev-parse", "-q", "--verify", ref, check=False).decode("ascii", "replace").strip() == blob:\n'
+     '                return n, ref\n'
+     '            return None, f"{ref} already exists: {err[:200]}"\n',
+     ['test_r4_reserve_id_identical_note_is_a_lost_race']),
+    ('V2R4-own-ref-filtered-by-object', '    refs = [r for r in refs if r[2] != own_ref]\n',
+     '    refs = [r for r in refs if r[0] not in {x[0] for x in refs if x[2] == own_ref}]\n',
+     ['test_r4_other_spelling_with_our_note_still_counts']),
+    ('V2R4-own-ref-not-filtered', '    refs = [r for r in refs if r[2] != own_ref]\n', '    refs = list(refs)\n',
+     ['test_r4_confirm_sees_each_source_and_leaves_only_our_ref_out']),
+    ('V2R4-prunable-stat-follows-link',
+     '        try:\n            os.lstat(p)\n        except (FileNotFoundError, NotADirectoryError):\n            return "not", "stale registration',
+     '        try:\n            os.stat(p)\n        except (FileNotFoundError, NotADirectoryError):\n            return "not", "stale registration',
+     ['test_r4_member_link_to_unmounted_volume_is_blind', 'test_r4_classify_prunable_dangling_link_is_unknown']),
+    ('V2R4-self-by-leaf-name', 'if os.path.realpath(p) == me or (stands_in and not i):',
+     'if os.path.basename(os.path.realpath(p)) == os.path.basename(me) or (stands_in and not i):',
+     ['test_r4_member_with_the_same_leaf_name_is_read']),
+    ('V2R4-absorb-drops-mentions',
+     '    for n, where in earlier.mentioned.items():\n        later.mentioned.setdefault(n, where)\n', '    pass\n',
+     ['test_r4_mention_seen_by_first_read_stays_used', 'test_r4_absorb_keeps_everything_the_earlier_read_saw']),
+    ('V2R4-absorb-drops-db-rows',
+     '    for n, rows in earlier.db_ids.items():\n        later.db_ids.setdefault(n, rows)\n', '    pass\n',
+     ['test_r4_absorb_keeps_everything_the_earlier_read_saw']),
+    ('V2R4-absorb-earlier-db-rows-win', 'later.db_ids.setdefault(n, rows)', 'later.db_ids[n] = rows',
+     ['test_r4_absorb_keeps_everything_the_earlier_read_saw']),
+    ('V2R4-absorb-drops-unknown',
+     '    later.unknown += [u for u in earlier.unknown if u not in later.unknown]\n', '    pass\n',
+     ['test_r4_absorb_keeps_everything_the_earlier_read_saw']),
+    ('V2R4-absorb-drops-unreadable',
+     '    later.unreadable += [u for u in earlier.unreadable if u not in later.unreadable]\n', '    pass\n',
+     ['test_r4_absorb_keeps_everything_the_earlier_read_saw']),
+    ('V2R4-lost-race-not-remembered', '        scan.reserved.add(n)\n        if want is not None:\n',
+     '        if want is not None:\n',
+     ['test_r4_race_loss_is_remembered_and_budgeted', 'test_r3_identical_note_at_create_is_a_lost_race']),
+    ('V2R4-race-budget-unbounded', '        if lost >= MAX_RACE_RETRIES:', '        if False:',
+     ['test_r4_race_loss_is_remembered_and_budgeted']),
+    ('V2R4-used-ignores-mentions', '        if n in self.mentioned:\n            return self.mentioned[n]\n',
+     '        if False:\n            return self.mentioned[n]\n', ['test_r4_scan_used_precedence_and_sources']),
+    ('V2R4-used-ignores-database', '        if n in self.db_ids:\n            return "database:',
+     '        if False:\n            return "database:', ['test_r4_scan_used_precedence_and_sources']),
+    ('V2R4-used-ignores-reserved', '        if n in self.reserved:\n            return "reserved"\n',
+     '        if False:\n            return "reserved"\n', ['test_r4_scan_used_precedence_and_sources']),
+    ('V2R4-used-probe-never', '        if probe and self.probe is not None and self.probe(n):',
+     '        if False:', ['test_r4_scan_used_precedence_and_sources']),
+    ('V2R4-used-probe-always', '        if probe and self.probe is not None and self.probe(n):',
+     '        if self.probe is not None and self.probe(n):', ['test_r4_scan_used_precedence_and_sources']),
+    ('V2R4-reserve-id-ignores-used',
+     '            if want is not None:\n                return None, f"{fmt(scan.prefix, n)} is already used ({where})"',
+     '            if False:\n                return None, f"{fmt(scan.prefix, n)} is already used ({where})"',
+     ['test_r4_reserve_id_used_is_refused_for_each_source']),
+    ('V2R4-auto-reserve-no-skip',
+     '            n += 1  # a used number is skipped; only a LOST RACE spends the retry budget\n            continue\n',
+     '            pass\n', ['test_r4_auto_reserve_skips_a_mention_after_a_lost_race']),
+    ('V2R4-confirm-probes', '    return after.used(n, probe=False)', '    return after.used(n, probe=True)',
+     ['test_r4_confirm_sees_each_source_and_leaves_only_our_ref_out']),
+    ('V2R4-confirm-skips-incomplete-check',
+     '    if after.incomplete():\n        raise Blind(f"{lost}: a worktree or a content could not be read")',
+     '    if False:\n        raise Blind(f"{lost}: a worktree or a content could not be read")',
+     ['test_r4_confirm_incomplete_recheck_is_blind']),
+    ('V2R4-create-ref-symbolic-dropped',
+     '        if (git(top, "rev-parse", "-q", "--verify", ref, check=False)\n                or git(top, "symbolic-ref", "-q", ref, check=False)):',
+     '        if (git(top, "rev-parse", "-q", "--verify", ref, check=False)):',
+     ['test_r4_create_ref_symbolic_ref_at_the_name_is_taken']),
+    ('V2R4-classify-bare-is-member', '    if "bare" in rec:\n        return "not", "a bare',
+     '    if False:\n        return "not", "a bare', ['test_r4_classify_bare_is_not_a_member']),
+    ('V2R4-classify-absent-path-is-not-member',
+     '            return "unknown", f"{kind} worktree whose path is absent (a drive that is not mounted?)"',
+     '            return "not", f"{kind} worktree whose path is absent (a drive that is not mounted?)"',
+     ['test_r4_classify_not_prunable_absent_path_is_unknown']),
+    ('V2R4-classify-other-repository-is-member', '    if theirs != mine:\n        return "not", ',
+     '    if False:\n        return "not", ', ['test_r4_classify_other_repository_is_not_a_member']),
+    ('V2R4-classify-core-worktree-ignored', '    if their_top != os.path.realpath(p):\n',
+     '    if False:\n', ['test_r4_classify_core_worktree_elsewhere_is_not_a_member']),
+    ('V2R4-classify-not-a-directory-unknown',
+     '        except (FileNotFoundError, NotADirectoryError):\n            return "not", "stale registration: the path is gone"',
+     '        except FileNotFoundError:\n            return "not", "stale registration: the path is gone"',
+     ['test_r4_classify_prunable_under_a_file_is_not_a_member']),
+    ('V2R4-classify-no-git-link-is-proof',
+     'return "unknown", "prunable: the path is present but holds no .git link',
+     'return "not", "prunable: the path is present but holds no .git link',
+     ['test_r4_classify_prunable_present_without_git_link_is_unknown']),
+    ('V2R4-classify-not-a-repository-is-not-member', '        return "unknown", f"git cannot run there: {err}"',
+     '        return "not", f"git cannot run there: {err}"', ['test_r4_classify_not_a_repository_is_unknown']),
+    ('V2R4-worktree-heads-not-tips',
+     '            if head.strip("0"):   # an unborn branch has the all-zero HEAD\n                scan.heads.add(head)\n',
+     '            pass\n', ['test_r4_member_detached_head_row_is_read']),
+    ('V2R4-unknown-worktree-read-as-member', '            scan.unknown.append({"path": p, "reason": why})',
+     '            members.append(p)', ['test_r4_member_link_to_unmounted_volume_is_blind']),
+    ('V2R4-unlisted-registration-ignored', '    scan.unknown.extend(unlisted_registrations(mine, listed))\n',
+     '    pass\n', ['test_r4_unlisted_registration_is_blind']),
+    ('V2R4-prunable-gone-member-blind', '            return "not", "stale registration: the path is gone"',
+     '            return "unknown", "stale registration: the path is gone"',
+     ['test_r4_prunable_gone_member_is_not_read_and_not_blind']),
+    ('V2R4-ref-held-one-spelling',
+     'for name in {RESERVED_NS + fmt(prefix, n), f"{RESERVED_NS}{prefix}-{n}"}:',
+     'for name in {RESERVED_NS + fmt(prefix, n)}:', ['test_r4_ref_held_looks_up_both_spellings']),
+    ('V2R4-reservation-ref-not-counted',
+     '                scan.reserved.add(check_domain(m.group(1), f"reservation ref {show(name)}"))\n                continue\n',
+     '                continue\n', ['test_r4_auto_reserve_starts_after_every_reservation_ref']),
+    ('V2R4-lock-file-not-checked',
+     '    if os.path.lexists(lock):\n        raise Blind(',
+     '    if False:\n        raise Blind(', ['test_r3_lock_refusal_with_a_long_path', 'test_r3_lock_refusal_with_a_short_path']),
+]
+
 _SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11
          + _REVIEW_R7 + _R12 + _REVIEW_R8 + _R13}
 # a generated decoder mutant that is the same text change as a named one above (R9-items-decoded-
@@ -1532,7 +1648,7 @@ _DECODER = [m for m in _DECODER if (m[1], m[2]) not in _SEEN]
 MUTANTS = ([m for m in ([m for m in MUTANTS if m[0] not in _RETIRED_R10] + _PORTED_R10 + _REVIEW_R5 + _R10)
             if m[0] not in _RETIRED_R11]
            + _PORTED_R11 + _REVIEW_R6 + _R11 + _REVIEW_R7 + _R12 + _REVIEW_R8 + _R13 + _DECODER)
-MUTANTS = [((m[0], *_PORTED_V2[m[0]], m[3]) if m[0] in _PORTED_V2 else m) for m in MUTANTS] + _V2
+MUTANTS = [((m[0], *_PORTED_V2[m[0]], m[3]) if m[0] in _PORTED_V2 else m) for m in MUTANTS] + _V2 + _V2R4
 
 
 def apply_all(tool: str, sandbox: str) -> None:

@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 18
-**Last modified:** 2026-12-18T12:00:00Z
+**Revision:** 19
+**Last modified:** 2026-12-18
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,8 +9,8 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**40 documents.** (Counted 2026-12-17 on the merge of `main` into the id-allocator vehicle: every `.md` under
-`docs/findings/` except this index; each is linked below.)
+**42 documents.** (Counted 2026-12-18 with `ls docs/findings/*.md | wc -l` = 43, minus this index: every document
+below is linked once.)
 
 | Document | What it holds |
 | --- | --- |
@@ -32,7 +32,8 @@ nothing here is invented (§11.4.6).
 | [Id allocator: structural round after review r2 of revision 7 (revision 8)](id_allocator_convergence_round8.md) | Review r2 returned NO-GO; revision 8 proves the database read and the advisory decision with one case table each, adopts the reviewer mutants verbatim, reads TEXT as bytes and prints each pair once. |
 | [Id allocator: fix round after review r4 of revision 8 (revision 9)](id_allocator_convergence_round9.md) | Review r4 returned NO-GO; revision 9 generates the database-read contract as a cross product of copy sources and read rules, adopts eight reviewer mutants verbatim, keeps non-UTF-8 titles apart and reports a contentless FTS table as CANNOT READ. |
 | [id_allocator, structural replacement v2, round 1](id_allocator_convergence_v2_round1.md) | A reader that returns nothing, or less than the truth, was read as "nothing there". |
-| [id_allocator, follow-ups of review rounds 2 and 3 of v2 (CON-2001)](id_allocator_followups.md) | Non-blocking findings N1 to N10 not fixed in the vehicle; each is UNFILED - owed and must become a tracked item after the allocator lands. |
+| [id_allocator, decision-point inventory: every place that can hand out an id something else holds (CON-2001)](id_allocator_decision_points.md) | Every decision point of the allocator that can give out a held id, with the test that proves it and the registered mutant that makes it wrong (round 5 of v2). |
+| [id_allocator, follow-ups of review rounds 2 to 5 of v2 (CON-2001)](id_allocator_followups.md) | Non-blocking findings N1 to N10 not fixed in the vehicle; each is UNFILED - owed and must become a tracked item after the allocator lands. |
 | [Id collisions CON-2021..CON-2026 and the stale "next free CON-2021" (UNFILED - owed)](id_collisions_con_2021_2026.md) | Six ids minted twice by two branches after the allocator was written, plus CON-047/381/624/652; to be linked, never renumbered, once the allocator lands. |
 | [Pay-as-you-go default-tier remediation — `CM-PAYG-DEFAULT-CHEAP-TIER` (§11.4.301)](payg_remediation.md) | `scripts/gates/cm_payg_default_cheap_tier.sh` reports 32 of the 70 provider aliases defaulting to a forbidden expensive tier and 6 more untierable, after 7 aliases were cleared by endpoint evidence; every remaining alias has an operator command. |
 | [Queue T005 — CON-574 and CON-624: both verdicts, and whether the §11.4.301 collision is real](queue_t005_con_574_con_624.md) | CON-624's anchor-collision premise is false on `main` — §11.4.301 heads one mandate and the two tied rules landed as §11.4.302 and §11.4.303; CON-574's report never leaked a value, and its per-file report is lost. |

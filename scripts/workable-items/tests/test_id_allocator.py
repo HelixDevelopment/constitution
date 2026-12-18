@@ -5384,6 +5384,8 @@ if mode == "hook" and os.environ["SHIM_ON"] in call and not os.path.exists(os.en
     open(os.environ["SHIM_DONE"], "w").close()
     subprocess.run([sys.executable, os.environ["SHIM_HOOK"]], check=True,
                    env=dict(os.environ, PATH=os.environ["SHIM_PATH"], SHIM_MODE=""))
+    if os.environ.get("SHIM_LIE"):
+        sys.exit(0)   # a writer that reports success without writing (the call itself is not run)
 if mode == "fail" and os.environ["SHIM_ON"] in call:
     sys.stderr.write("fatal: the writer does not work\\n")
     sys.exit(128)
@@ -5770,6 +5772,25 @@ class V2R2Test(unittest.TestCase):
         self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
 
 
+def _tool_note(fx, *cmd, purpose: str = "") -> tuple:
+    """(blob id, bytes) of the reservation note THIS tool writes for `cmd` in the fixture state:
+    the tool is run in a copy of the repository and the ref it made is read. The format of the note
+    is the tool's, never the test's."""
+    import shutil
+    probe = os.path.join(fx.root, "probe-" + str(len(os.listdir(fx.root))))
+    shutil.copytree(fx.repo, probe, symlinks=True)
+    args = [*cmd, *(("--purpose", purpose) if purpose else ())]
+    p = run([sys.executable, TOOL, *args], probe, fx.env, check=False)
+    ident = p.stdout.strip()
+    if p.returncode != 0 or not re.fullmatch(r"CON-[0-9]+", ident):
+        raise AssertionError(f"the probe copy gave no reservation: {p.returncode} {p.stdout!r} {p.stderr!r}")
+    ref = "refs/workable-items/reserved/" + ident
+    sha = run(["git", "rev-parse", "--verify", ref], probe, fx.env).stdout.strip()
+    data = subprocess.run(["git", "-C", probe, "cat-file", "blob", sha], env=fx.env,
+                          stdout=subprocess.PIPE, check=True).stdout
+    return sha, data
+
+
 class V2R3Test(unittest.TestCase):
     """Review round 3 of v2: three duplicate-id paths the reviewer's mutants reached while every
     earlier test passed (section 11.4.276(D): reviewer-surviving mutations are adopted)."""
@@ -5791,18 +5812,20 @@ class V2R3Test(unittest.TestCase):
     # -- F3: the identical-note lost race, without any timing --------------------------------------
     def test_r3_identical_note_at_create_is_a_lost_race(self):
         """Another allocator with the same purpose creates CON-008 between our last read and our
-        update-ref; its note is byte-identical to ours. A ref equal to our own blob is NOT ours."""
+        update-ref; its note is byte-identical to ours. A ref equal to our own blob is NOT ours.
+        The note is the one THIS tool writes (taken from a probe copy), not one the test builds."""
+        sha, content = _tool_note(self.fx, "reserve")
         path = os.path.join(self.fx.root, "note008.json")
         with open(path, "wb") as fh:
-            fh.write(self._note("CON-008"))
+            fh.write(content)
         hook = ("b = subprocess.run(['git', '-C', {repo!r}, 'hash-object', '-w', " + repr(path) + "], "
                 "stdout=subprocess.PIPE, check=True).stdout.decode().strip()\n"
                 "g('update-ref', 'refs/workable-items/reserved/CON-008', b)")
         env = self.shim("hook", "update-ref --no-deref --stdin", hook)
         p = self.run_tool("reserve", env=env)
         self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the other allocator ran")
-        other = run(["git", "hash-object", path], self.fx.repo, self.fx.env).stdout.strip()
-        self.assertEqual(self._rev("refs/workable-items/reserved/CON-008"), other, "precondition: same bytes")
+        self.assertEqual(self._rev("refs/workable-items/reserved/CON-008"), sha,
+                         "precondition: the ref holds the blob this tool writes")
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"),
                          "DUPLICATE: the other allocator holds CON-008\n" + p.stderr)
 
@@ -5879,12 +5902,447 @@ class V2R3Test(unittest.TestCase):
 
     # -- F8: the lock refusal does not depend on how long git's error line is ----------------------
     def test_r3_lock_refusal_with_a_long_path(self):
+        """The repository sits under a path longer than 200 characters, so git's 'File exists' text
+        starts after position 200 of its error line."""
+        deep = os.path.join(self.fx.root, *("d" * 60,) * 3)
+        os.makedirs(deep)
+        fx = Fixture(deep)
+        d = os.path.join(fx.repo, ".git", "refs", "workable-items", "reserved")
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "CON-008.lock"), "w").close()
+        probe = run(["git", "update-ref", "--no-deref", "--stdin"], fx.repo, fx.env, check=False,
+                    input="create refs/workable-items/reserved/CON-008 " + "0" * 39 + "1\n")
+        self.assertGreater(len(probe.stderr.split("File exists")[0]), 200,
+                           "precondition: the text before 'File exists' is longer than 200\n" + probe.stderr)
+        p = fx.tool("reserve", "--id", "CON-008")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertNotIn("already exists", p.stderr)
+        self.assertIn("lock file", p.stderr)
+
+    def test_r3_lock_refusal_with_a_short_path(self):
         d = os.path.join(self.fx.repo, ".git", "refs", "workable-items", "reserved")
         os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "CON-008.lock"), "w").close()
         p = self.run_tool("reserve", "--id", "CON-008")
         self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
         self.assertNotIn("already exists", p.stderr)
+        self.assertIn("lock file", p.stderr)
+
+
+class V2R4Test(unittest.TestCase):
+    """Review round 4 of v2 and the class-wide enumeration behind it
+    (docs/findings/id_allocator_decision_points.md): every decision point that can hand out an id
+    something else holds has a deterministic test of the shape of a reviewer probe."""
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    shim = V2R1Test.shim
+    run_tool = V2R1Test.run_tool
+    refs = V2R1Test.refs
+    RES = "refs/workable-items/reserved/"
+
+    def _module(self):
+        spec = importlib.util.spec_from_file_location("idalloc_r4_api", TOOL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    def _rev(self, ref):
+        return run(["git", "rev-parse", "-q", "--verify", ref], self.fx.repo, self.fx.env, check=False).stdout.strip()
+
+    def _note_file(self, name: str, content: bytes) -> str:
+        path = os.path.join(self.fx.root, name)
+        with open(path, "wb") as fh:
+            fh.write(content)
+        return path
+
+    def _hook_create(self, ref: str, note_path: str) -> str:
+        return ("b = subprocess.run(['git', '-C', {repo!r}, 'hash-object', '-w', " + repr(note_path) + "], "
+                "stdout=subprocess.PIPE, check=True).stdout.decode().strip()\n"
+                "g('update-ref', " + repr(ref) + ", b)")
+
+    # -- R4-1: reserve --id, a ref byte-identical to our own note is not ours -------------------------
+    def test_r4_reserve_id_identical_note_is_a_lost_race(self):
+        sha, content = _tool_note(self.fx, "reserve", "--id", "CON-008", purpose="same")
+        path = self._note_file("other008.json", content)
+        env = self.shim("hook", "update-ref --no-deref --stdin", self._hook_create(self.RES + "CON-008", path))
+        p = self.run_tool("reserve", "--id", "CON-008", "--purpose", "same", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the other allocator ran")
+        self.assertEqual(self._rev(self.RES + "CON-008"), sha, "precondition: the ref holds the blob this tool writes")
+        self.assertEqual((p.returncode, p.stdout), (1, ""), "DUPLICATE: the other allocator holds CON-008\n" + p.stderr)
+        self.assertIn("already exists", p.stderr)
+
+    def test_r4_reserve_id_other_note_is_a_lost_race(self):
+        path = self._note_file("other008.json", V2R3Test._note("CON-008", "elsewhere"))
+        env = self.shim("hook", "update-ref --no-deref --stdin", self._hook_create(self.RES + "CON-008", path))
+        p = self.run_tool("reserve", "--id", "CON-008", "--purpose", "mine", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the other allocator ran")
+        self.assertEqual((p.returncode, p.stdout), (1, ""), p.stderr)
+        self.assertIn("already exists", p.stderr)
+
+    def test_r4_reserve_id_lost_race_does_not_give_another_id(self):
+        """--id means this id or none: a lost race must not move on to the next number."""
+        path = self._note_file("other008.json", V2R3Test._note("CON-008", "elsewhere"))
+        env = self.shim("hook", "update-ref --no-deref --stdin", self._hook_create(self.RES + "CON-008", path))
+        self.run_tool("reserve", "--id", "CON-008", env=env)
+        self.assertEqual([r for r in self.refs() if r.endswith("CON-009")], [])
+
+    # -- R4-2: the read-back after exit 0 must find OUR note, not any ref --------------------------
+    def _lying_writer(self, ref: str, other: bytes):
+        path = self._note_file("lie.json", other)
+        env = self.shim("hook", "update-ref --no-deref --stdin", self._hook_create(ref, path))
+        env["SHIM_LIE"] = "1"
+        return self.run_tool("reserve", env=env), env
+
+    def test_r4_read_back_finds_another_note_is_blind(self):
+        """update-ref exits 0 without writing; another allocator's note is at CON-008."""
+        p, env = self._lying_writer(self.RES + "CON-008", V2R3Test._note("CON-008", "elsewhere"))
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the other allocator ran")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), "DUPLICATE: " + p.stdout + p.stderr)
+        self.assertIn("not there", p.stderr)
+
+    def test_r4_read_back_finds_no_ref_is_blind(self):
+        env = self.shim("fail", "update-ref --no-deref --stdin")
+        env["SHIM_MODE"] = "hook"
+        env["SHIM_HOOK"] = os.path.join(self.fx.root, "shim", "hook.py")
+        with open(env["SHIM_HOOK"], "w") as fh:
+            fh.write("pass\n")
+        env["SHIM_LIE"] = "1"
+        p = self.run_tool("reserve", env=env)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stdout + p.stderr)
+        self.assertIn("not there", p.stderr)
+
+    # -- R4-3: a member whose path is a link to a volume that is not mounted ------------------------
+    def test_r4_member_link_to_unmounted_volume_is_blind(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        con = sqlite3.connect(os.path.join(sib, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES ('CON-008','w','w','Issues')")
+        con.commit()
+        con.close()
+        vol = os.path.join(self.fx.root, "vol")
+        os.makedirs(vol)
+        os.rename(sib, os.path.join(vol, "sib"))
+        os.symlink(os.path.join(vol, "sib"), sib)
+        os.rename(vol, vol + "-unmounted")   # the volume goes away: the link dangles
+        listing = self.g("worktree", "list", "--porcelain")
+        self.assertIn("worktree " + sib + "\n", listing + "\n", "precondition: the link path is registered")
+        self.assertIn("prunable", listing, "precondition: git lists the member prunable")
+        self.assertTrue(os.path.islink(sib) and not os.path.exists(sib), "precondition: a dangling link")
+        for cmd in ("next", "reserve"):
+            p = self.run_tool(cmd)
+            self.assertEqual((p.returncode, p.stdout), (2, ""), f"DUPLICATE or unproven ({cmd}): " + p.stdout + p.stderr)
+            self.assertIn("sib", p.stderr)
+
+    # -- R4-4: this worktree is told by its real path, not by the last component of it -------------
+    def test_r4_member_with_the_same_leaf_name_is_read(self):
+        other = os.path.join(self.fx.root, "x", "repo")
+        self.assertEqual(os.path.basename(other), os.path.basename(self.fx.repo), "precondition: same leaf name")
+        self.g("worktree", "add", "-q", other, "other")
+        con = sqlite3.connect(os.path.join(other, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES ('CON-008','w','w','Issues')")
+        con.commit()
+        con.close()
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "DUPLICATE: the member holds CON-008\n" + p.stderr)
+
+    # -- R4-5: what the first read saw as a MENTION stays used ---------------------------------------
+    def test_r4_mention_seen_by_first_read_stays_used(self):
+        self.g("branch", "x/CON-008-work")
+        env = self.shim("hook", "ls-tree -r", "g('branch', '-D', 'x/CON-008-work')")
+        p = self.run_tool("reserve", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the deletion ran")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "DUPLICATE: CON-008 was mentioned\n" + p.stderr)
+
+    def test_r4_absorb_keeps_everything_the_earlier_read_saw(self):
+        mod = self._module()
+        earlier, later = mod.Scan(prefix="CON"), mod.Scan(prefix="CON")
+        earlier.db_ids = {10: [("e", "CON-010", "t", None)]}
+        later.db_ids = {8: [("l", "CON-008", "t", None)]}
+        earlier.reserved, later.reserved = {11}, {9}
+        earlier.mentioned, later.mentioned = {12: "e-where"}, {13: "l-where"}
+        earlier.unknown = [{"path": "/e", "reason": "x"}]
+        later.unknown = [{"path": "/l", "reason": "y"}]
+        earlier.unreadable = [{"path": "/eu", "reason": "x"}]
+        later.unreadable = [{"path": "/lu", "reason": "y"}]
+        out = mod.absorb(earlier, later)
+        self.assertEqual(set(out.db_ids), {8, 10})
+        self.assertEqual(out.reserved, {9, 11})
+        self.assertEqual(out.mentioned, {12: "e-where", 13: "l-where"})
+        self.assertEqual([u["path"] for u in out.unknown], ["/l", "/e"])
+        self.assertEqual([u["path"] for u in out.unreadable], ["/lu", "/eu"])
+        self.assertTrue(out.incomplete())
+        for n in (8, 9, 10, 11, 12, 13):
+            self.assertIsNotNone(out.used(n, probe=False), n)
+        earlier.db_ids, later.db_ids = {20: [("e", "CON-020", "t", None)]}, {20: [("l", "CON-020", "t", None)]}
+        self.assertEqual(mod.absorb(earlier, later).db_ids[20][0][0], "l", "the later read's own row wins")
+        earlier.mentioned, later.mentioned = {12: "e-where"}, {12: "l-where"}
+        self.assertEqual(mod.absorb(earlier, later).mentioned[12], "l-where", "the later read's own place wins")
+
+    # -- R4-6: our own ref is left out of the re-check by NAME, not by the object it names ---------
+    def test_r4_other_spelling_with_our_note_still_counts(self):
+        sha, content = _tool_note(self.fx, "reserve", purpose="same")
+        path = self._note_file("forged.json", content)
+        env = self.shim("hook", "update-ref --no-deref --stdin", self._hook_create(self.RES + "CON-8", path))
+        p = self.run_tool("reserve", "--purpose", "same", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the other writer ran")
+        self.assertEqual(self._rev(self.RES + "CON-8"), sha, "precondition: it names the blob this tool writes")
+        self.assertEqual((p.returncode, p.stdout), (1, ""), "DUPLICATE: CON-8 is number 8\n" + p.stderr)
+        self.assertIn("came into use", p.stderr)
+
+    # -- the enumerated decision points that no reviewer probe reached ------------------------------
+    def test_r4_scan_used_precedence_and_sources(self):
+        mod = self._module()
+        sc = mod.Scan(prefix="CON")
+        self.assertIsNone(sc.used(5))
+        sc.reserved.add(5)
+        sc.db_ids[6] = [("d", "CON-006", "t", None)]
+        sc.mentioned[7] = "m"
+        self.assertEqual(sc.used(5), "reserved")
+        self.assertEqual(sc.used(6), "database:d")
+        self.assertEqual(sc.used(7), "m")
+        self.assertIsNone(sc.used(8))
+        sc.probe = lambda n: n == 8
+        self.assertEqual(sc.used(8), "reservation ref in no listing")
+        self.assertIsNone(sc.used(8, probe=False), "reserve meets a late ref at update-ref, not here")
+        self.assertEqual(sc.next_free(probe=True), 9)
+        self.assertEqual(sc.next_free(probe=False), 8)
+        self.assertEqual(sc.max_authoritative(), 6)
+
+    def test_r4_reserve_id_used_is_refused_for_each_source(self):
+        mod = self._module()
+        sc = mod.Scan(prefix="CON")
+        sc.reserved.add(5)
+        sc.db_ids[6] = [("d", "CON-006", "t", None)]
+        sc.mentioned[7] = "m"
+        for n in (5, 6, 7):
+            got, info = mod.reserve(self.fx.repo, sc, "p", n)
+            self.assertIsNone(got, n)
+            self.assertIn("already used", info)
+        self.assertEqual([r for r in self.refs()], [])
+
+    def test_r4_auto_reserve_skips_a_mention_after_a_lost_race(self):
+        """CON-008 is taken by a ref the scan did not see (lost race); CON-009 is only MENTIONED. The
+        next candidate after the loss must be checked again: CON-010."""
+        mod = self._module()
+        sc = mod.Scan(prefix="CON")
+        sc.db_ids = {n: [("x", f"CON-{n:03d}", "t", None)] for n in range(1, 8)}
+        sc.mentioned[9] = "m"
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input="late").stdout.strip()
+        run(["git", "update-ref", self.RES + "CON-008", sha], self.fx.repo, self.fx.env)
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            n, ref = mod.reserve(self.fx.repo, sc, "p", None)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        self.assertEqual(n, 10, f"DUPLICATE: CON-009 is mentioned ({ref})")
+
+    def test_r4_auto_reserve_starts_after_every_reservation_ref(self):
+        """55 reservation refs exist (more than the race budget): `reserve` starts after them, it does
+        not lose a race to each one."""
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input="held").stdout.strip()
+        batch = "".join(f"create {self.RES}CON-{i:03d} {sha}\n" for i in range(8, 63))
+        run(["git", "update-ref", "--stdin"], self.fx.repo, self.fx.env, input=batch)
+        p = self.run_tool("reserve")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-063"), p.stderr)
+
+    def test_r4_race_loss_is_remembered_and_budgeted(self):
+        mod = self._module()
+        sc = mod.Scan(prefix="CON")
+        sc.db_ids = {n: [("x", f"CON-{n:03d}", "t", None)] for n in range(1, 8)}
+        for i in range(8, 8 + mod.MAX_RACE_RETRIES + 1):
+            sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input=f"x{i}").stdout.strip()
+            run(["git", "update-ref", self.RES + f"CON-{i:03d}", sha], self.fx.repo, self.fx.env)
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            with self.assertRaises(mod.Blind) as cm:
+                mod.reserve(self.fx.repo, sc, "p", None)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        self.assertIn("contention", str(cm.exception))
+        self.assertEqual(sc.reserved, set(range(8, 8 + mod.MAX_RACE_RETRIES)))
+
+    def test_r4_create_ref_symbolic_ref_at_the_name_is_taken(self):
+        mod = self._module()
+        run(["git", "symbolic-ref", self.RES + "CON-008", "refs/heads/nonexistent"], self.fx.repo, self.fx.env)
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input="n").stdout.strip()
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            taken, _err = mod.create_ref(self.fx.repo, self.RES + "CON-008", sha)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        self.assertTrue(taken)
+
+    def test_r4_confirm_sees_each_source_and_leaves_only_our_ref_out(self):
+        mod = self._module()
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input="n").stdout.strip()
+        ref = self.RES + "CON-008"
+        run(["git", "update-ref", ref, sha], self.fx.repo, self.fx.env)
+        sc = mod.Scan(prefix="CON")
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            rescan = lambda own_ref=None: mod.scan_repo(self.fx.repo, "CON", "docs/workable_items.db", [],  # noqa: E731
+                                                        own_ref=own_ref)
+            self.assertIsNone(mod.confirm(sc, 8, ref, rescan), "our own ref alone is not a use")
+            run(["git", "update-ref", self.RES + "CON-8", sha], self.fx.repo, self.fx.env)
+            self.assertEqual(mod.confirm(sc, 8, ref, rescan), "reserved", "another spelling is a use")
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_r4_confirm_incomplete_recheck_is_blind(self):
+        mod = self._module()
+        late = mod.Scan(prefix="CON")
+        late.unknown = [{"path": "/w", "reason": "gone"}]
+        with self.assertRaises(mod.Blind) as cm:
+            mod.confirm(mod.Scan(prefix="CON"), 8, self.RES + "CON-008", lambda own_ref=None: late)
+        self.assertIn("could not be read", str(cm.exception))
+        late.unknown = []
+        late.unreadable = [{"path": "/w", "reason": "gone"}]
+        with self.assertRaises(mod.Blind):
+            mod.confirm(mod.Scan(prefix="CON"), 8, self.RES + "CON-008", lambda own_ref=None: late)
+
+    def test_r4_ref_held_looks_up_both_spellings(self):
+        mod = self._module()
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input="n").stdout.strip()
+        run(["git", "update-ref", self.RES + "CON-8", sha], self.fx.repo, self.fx.env)
+        run(["git", "update-ref", self.RES + "CON-009", sha], self.fx.repo, self.fx.env)
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            self.assertTrue(mod.ref_held(self.fx.repo, "CON", 8), "the unpadded spelling")
+            self.assertTrue(mod.ref_held(self.fx.repo, "CON", 9), "the padded spelling")
+            self.assertFalse(mod.ref_held(self.fx.repo, "CON", 10))
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_r4_reservation_ref_counts_as_used_by_next(self):
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input="n").stdout.strip()
+        run(["git", "update-ref", self.RES + "CON-008", sha], self.fx.repo, self.fx.env)
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "DUPLICATE: CON-008 is reserved\n" + p.stderr)
+
+    # -- membership: every way a listed worktree is classified ---------------------------------------
+    def _classify(self, rec: dict, path: str, mine: str | None = None):
+        mod = self._module()
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            mine = mine or mod.rev_parse_path(self.fx.repo, "--git-common-dir")[0]
+            return mod.classify(path, {"worktree": path.encode(), "HEAD": b"1" * 40, **rec}, mine)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_r4_classify_bare_is_not_a_member(self):
+        self.assertEqual(self._classify({"bare": b""}, self.fx.repo)[0], "not")
+
+    def test_r4_classify_prunable_gone_is_not_a_member(self):
+        self.assertEqual(self._classify({"prunable": b"x"}, os.path.join(self.fx.root, "gone"))[0], "not")
+
+    def test_r4_classify_prunable_under_a_file_is_not_a_member(self):
+        f = os.path.join(self.fx.root, "afile")
+        open(f, "w").close()
+        self.assertEqual(self._classify({"prunable": b"x"}, os.path.join(f, "wt"))[0], "not")
+
+    def test_r4_classify_prunable_present_without_git_link_is_unknown(self):
+        d = os.path.join(self.fx.root, "empty-wt")
+        os.makedirs(d)
+        self.assertEqual(self._classify({"prunable": b"x"}, d)[0], "unknown")
+
+    def test_r4_classify_prunable_dangling_link_is_unknown(self):
+        link = os.path.join(self.fx.root, "dangling")
+        os.symlink(os.path.join(self.fx.root, "nowhere"), link)
+        self.assertEqual(self._classify({"prunable": b"x"}, link)[0], "unknown")
+
+    def test_r4_classify_not_prunable_absent_path_is_unknown(self):
+        gone = os.path.join(self.fx.root, "gone")
+        self.assertEqual(self._classify({}, gone)[0], "unknown")
+        self.assertEqual(self._classify({"locked": b""}, gone)[0], "unknown")
+
+    def test_r4_classify_other_repository_is_not_a_member(self):
+        other = os.path.join(self.fx.root, "other-repo")
+        os.makedirs(other)
+        run(["git", "init", "-q"], other, self.fx.env)
+        self.assertEqual(self._classify({}, other)[0], "not")
+
+    def test_r4_classify_not_a_repository_is_unknown(self):
+        d = os.path.join(self.fx.root, "plain")
+        os.makedirs(d)
+        env = dict(self.fx.env, GIT_CEILING_DIRECTORIES=self.fx.root)
+        saved = dict(os.environ)
+        os.environ.update(env)
+        try:
+            self.assertEqual(self._classify({}, d)[0], "unknown")
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_r4_classify_core_worktree_elsewhere_is_not_a_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        elsewhere = os.path.join(self.fx.root, "elsewhere")
+        os.makedirs(elsewhere)
+        # a linked worktree whose registration is repointed: git there reports a top level elsewhere
+        cfg = os.path.join(self.fx.repo, ".git", "worktrees", "sib", "config.worktree")
+        self.g("config", "extensions.worktreeConfig", "true")
+        with open(cfg, "w") as fh:
+            fh.write(f"[core]\n\tworktree = {elsewhere}\n")
+        verdict, why = self._classify({}, sib)
+        self.assertIn(verdict, ("not", "unknown"), why)
+        if verdict == "unknown":
+            self.skipTest("this git does not honour core.worktree in config.worktree: " + why)
+        self.assertIn("elsewhere", why)
+
+    def test_r4_classify_ordinary_linked_worktree_is_a_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        self.assertEqual(self._classify({}, sib), ("member", ""))
+
+    def test_r4_prunable_gone_member_is_not_read_and_not_blind(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        _rmtree_inside(self.fx.root, sib)
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"))
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_r4_member_detached_head_row_is_read(self):
+        """A prunable member's HEAD is a tip: the database it committed is read."""
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, "main")
+        write_db(os.path.join(sib, "docs", "workable_items.db"),
+                 [("CON-001", "one", "t1"), ("CON-040", "forty", "t40")])
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "detached", cwd=sib)
+        _rmtree_inside(self.fx.root, sib)   # the working copy is gone: only its HEAD commit holds the row
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-041"), p.stderr)
+
+    def test_r4_unlisted_registration_is_blind(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        os.unlink(os.path.join(self.fx.repo, ".git", "worktrees", "sib", "gitdir"))
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stdout + p.stderr)
+
+
+def _rmtree_inside(root: str, path: str) -> None:
+    """Remove `path` when it is strictly inside `root` (a test's own mkdtemp directory)."""
+    real, base = os.path.realpath(path), os.path.realpath(root)
+    if not real.startswith(base + os.sep) or real == base:
+        raise AssertionError(f"refusing to delete {path!r}: not inside {root!r}")
+    shutil.rmtree(real)
 
 
 READ_SITES: dict = {
