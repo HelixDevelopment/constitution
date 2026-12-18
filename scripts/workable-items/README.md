@@ -261,7 +261,7 @@ it walks every table from the schema, so a new column is covered without an edit
   old -> new with the account name shown as `<U>`.
 - With `--apply` each affected item gets one `Updated` history row (it names the
   columns and the rewritten `item_history` row ids, never the old value),
-  `items.last_modified` and `meta.last_modified` move, the file is `VACUUM`ed and its raw bytes (and `-wal`,
+  `items.last_modified` of each affected item moves (and `meta.last_modified` of a masked `meta` row, only that row), the file is `VACUUM`ed and its raw bytes (and `-wal`,
   `-journal`) are re-read. That check also runs when no cell needed a rewrite.
 - A table without an `atm_id` column (`meta`, `group_paths`, a custom table) and
   a row whose `atm_id` is empty get no history row.
@@ -281,13 +281,25 @@ it walks every table from the schema, so a new column is covered without an edit
   kept, a name added in that window is masked, and rowids moved by a migration are
   never reused from an older read.
 - Each cell is written with `UPDATE OR ABORT` (a table's `ON CONFLICT REPLACE`
-  never deletes another row to make room) and read back; after all cell writes
-  every ordinary table is compared with a snapshot taken before (a hash per row
-  over all columns except the planned cells): a row deleted, added or changed
-  outside the plan refuses the run. Virtual tables and their shadow tables are not
-  compared. A database holding a trigger is refused. A `WITHOUT ROWID` table is
-  refused only when it holds the name; generated columns follow their base column
-  (a stored one that holds the name on its own refuses).
+  never deletes another row to make room) and read back. The whole-database
+  invariant covers EVERY write of the verb: a snapshot (per row, a hash of the
+  storage class and the exact bytes of every column, with `hex()`, because
+  `quote()` stops at a NUL byte) is taken before the first write and after the
+  last one (cells, stamps and audit rows). Allowed to differ: the planned cells,
+  `items.last_modified` of the stamped items, `meta.last_modified` of a masked
+  `meta` row, exactly one new `Updated` `item_history` row per affected item
+  (ids above the previous maximum, written with `INSERT OR ABORT`) and the
+  `sqlite_sequence` row of `item_history` rising by that count. Anything else
+  deleted, added or changed, in any ordinary table (the `sqlite_*` tables
+  included), refuses the run. Virtual tables and their shadow tables are not
+  compared. A database holding a trigger is refused, as is a connection without
+  immediate foreign keys, and a cell whose `atm_id` names no item (no audit row
+  can describe it). A `WITHOUT ROWID` table is refused only when it holds the
+  name; generated columns follow their base column (a stored one that holds the
+  name on its own refuses). A pre-existing dangling foreign key is left as it was.
+- `VACUUM` rebuilds the file and may renumber the implicit rowids of a table
+  without an `INTEGER PRIMARY KEY` (rows `1,3` become `1,2`); no engine code keys
+  by such a rowid, and the values do not change.
 - The `validate` checks run inside the writing transaction before and after the
   rewrite; if anything new would be reported (for example an evidence path below a
   directory named after the account), nothing is written and the run exits 1.

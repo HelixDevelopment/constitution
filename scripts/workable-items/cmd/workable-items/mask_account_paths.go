@@ -339,15 +339,47 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 		return 0, err
 	}
 	_, perItem := maskCounts(changes)
+	// Everything the verb itself writes must be known before the first write: the
+	// rows its stamps touch, the history rows it adds, the sequence row of the
+	// history table. A cell whose atm_id names no item would get an audit row for
+	// something that is not an item (R4-4): refused here.
+	if err := requireForeignKeysOn(tx); err != nil {
+		return 0, err
+	}
+	stampRows, err := stampTargets(tx, perItem)
+	if err != nil {
+		return 0, err
+	}
+	histRid, histMax, err := historyBase(tx)
+	if err != nil {
+		return 0, err
+	}
+	seqRowid, seqBefore, err := sequenceRow(tx)
+	if err != nil {
+		return 0, err
+	}
 	_, before, _, err := validateViolations(tx, abs)
 	if err != nil {
 		return 0, fmt.Errorf("validate before the rewrite: %w", err)
 	}
-	// Whole-database invariant (R3-1): outside the planned cells, nothing in any
-	// table may differ after the cell writes. RowsAffected cannot see a row that
-	// conflict resolution or a foreign-key action deleted, a snapshot can.
-	planned := plannedCells(changes)
-	snapBefore, err := snapshotRows(tx, planned)
+	// Whole-database invariant (R3-1, R4-1): outside an enumerated allowed set,
+	// nothing in any table may differ once EVERY write of the verb has run. The
+	// allowed set is: the planned cells, the last_modified of the stamped items
+	// and meta rows, the new history rows and the history table's sequence row
+	// (both checked separately below). RowsAffected cannot see a row that
+	// conflict resolution or a foreign-key action deleted or changed, a snapshot can.
+	allowed := plannedCells(changes)
+	for _, rowids := range stampRows {
+		for _, r := range rowids {
+			allowed["items\x00"+strconv.FormatInt(r, 10)+"\x00last_modified"] = true
+		}
+	}
+	for _, c := range changes {
+		if c.table == "meta" {
+			allowed["meta\x00"+strconv.FormatInt(c.rowid, 10)+"\x00last_modified"] = true
+		}
+	}
+	snapBefore, err := snapshotRows(tx, allowed)
 	if err != nil {
 		return 0, fmt.Errorf("snapshot before the rewrite: %w", err)
 	}
@@ -365,14 +397,6 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 	if maskAfterCellWrites != nil {
 		maskAfterCellWrites(tx)
 	}
-	snapAfter, err := snapshotRows(tx, planned)
-	if err != nil {
-		return 0, fmt.Errorf("snapshot after the rewrite: %w", err)
-	}
-	if diff := diffSnapshots(snapBefore, snapAfter); len(diff) > 0 {
-		return 0, fmt.Errorf("refused, nothing written: the cell writes changed %d row(s) outside the plan:\n  %s",
-			len(diff), strings.Join(diff, "\n  "))
-	}
 	if held, err := storedGeneratedHoldName(tx, nameRE); err != nil {
 		return 0, err
 	} else if held != "" {
@@ -386,8 +410,8 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 		}
 	}
 	for _, id := range maskKeys(perItem) {
-		if _, err := tx.Exec(`UPDATE OR ABORT items SET last_modified=datetime('now') WHERE atm_id=?`, id); err != nil {
-			return 0, fmt.Errorf("stamp %s: %w", id, err)
+		if err := stampItem(tx, id, len(stampRows[id])); err != nil {
+			return 0, err
 		}
 		reason := "local account paths masked by mask-account-paths" + countList(perItem[id])
 		if ids := historyRows[id]; len(ids) > 0 {
@@ -397,9 +421,16 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 			}
 			reason += "; item_history rows rewritten: " + strings.Join(text, ",")
 		}
-		if err := recordHistory(tx, id, "Updated", "AI", reason, ""); err != nil {
-			return 0, fmt.Errorf("audit history for %s: %w", id, err)
+		if err := writeAudit(tx, id, reason); err != nil {
+			return 0, err
 		}
+	}
+	snapAfter, err := snapshotRows(tx, allowed)
+	if err != nil {
+		return 0, fmt.Errorf("snapshot after the rewrite: %w", err)
+	}
+	if err := checkAllowedDiff(tx, snapBefore, snapAfter, perItem, histRid, histMax, seqRowid, seqBefore); err != nil {
+		return 0, err
 	}
 	_, after, _, err := validateViolations(tx, abs)
 	if err != nil {
@@ -410,6 +441,31 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 			len(added), strings.Join(added, "\n  "))
 	}
 	return len(changes), nil
+}
+
+// stampItem moves last_modified of the items row(s) of one item; it must touch
+// exactly the rows found beforehand.
+func stampItem(tx *sql.Tx, id string, want int) error {
+	res, err := tx.Exec(`UPDATE OR ABORT items SET last_modified=datetime('now') WHERE atm_id=?`, id)
+	if err != nil {
+		return fmt.Errorf("stamp %s: %w", id, err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n != int64(want) {
+		return fmt.Errorf("refused, nothing written: the stamp of %s touched %d row(s), expected %d (err %v)", id, n, want, err)
+	}
+	return nil
+}
+
+// writeAudit adds the one `Updated` history row of an affected item. OR ABORT: a
+// table's own ON CONFLICT REPLACE must not delete a history row to make room for
+// the audit row (R4-1).
+func writeAudit(tx *sql.Tx, id, reason string) error {
+	if _, err := tx.Exec(`INSERT OR ABORT INTO item_history
+		(atm_id, event_type, by, on_date, reason, evidence_path, occurred_at, occurred_at_source)
+		VALUES (?,?,?,date('now'),?,NULL,NULL,'UNKNOWN')`, id, "Updated", "AI", reason); err != nil {
+		return fmt.Errorf("audit history for %s: %w", id, err)
+	}
+	return nil
 }
 
 // expectOneRow runs an UPDATE and requires that it touched exactly one row.
@@ -662,7 +718,7 @@ func snapshotRows(db querier, planned map[string]bool) (map[string]string, error
 			if _, g := gen[n]; g {
 				continue
 			}
-			sel = append(sel, `quote(`+quoteIdent(n)+`)`)
+			sel = append(sel, cellFingerprint(quoteIdent(n)))
 			kept = append(kept, n)
 		}
 		if err := func() error {
@@ -702,24 +758,228 @@ func snapshotRows(db querier, planned map[string]bool) (map[string]string, error
 	return snap, nil
 }
 
-// diffSnapshots names the rows that differ, never their content.
-func diffSnapshots(before, after map[string]string) []string {
-	var out []string
+// snapDiff is one row that differs: kind is deleted, changed or added.
+type snapDiff struct{ table, key, kind string }
+
+func (d snapDiff) String() string { return d.table + " row " + d.key + ": " + d.kind }
+
+// diffSnapshotRows lists the rows that differ, never their content.
+func diffSnapshotRows(before, after map[string]string) []snapDiff {
+	var out []snapDiff
+	split := func(k string) (string, string) {
+		i := strings.Index(k, "\x00")
+		return k[:i], k[i+1:]
+	}
 	for k, h := range before {
+		t, key := split(k)
 		switch a, ok := after[k]; {
 		case !ok:
-			out = append(out, strings.Replace(k, "\x00", " row ", 1)+": deleted")
+			out = append(out, snapDiff{t, key, "deleted"})
 		case a != h:
-			out = append(out, strings.Replace(k, "\x00", " row ", 1)+": changed")
+			out = append(out, snapDiff{t, key, "changed"})
 		}
 	}
 	for k := range after {
 		if _, ok := before[k]; !ok {
-			out = append(out, strings.Replace(k, "\x00", " row ", 1)+": added")
+			t, key := split(k)
+			out = append(out, snapDiff{t, key, "added"})
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
 	return out
+}
+
+// diffSnapshots names the rows that differ, never their content.
+func diffSnapshots(before, after map[string]string) []string {
+	var out []string
+	for _, d := range diffSnapshotRows(before, after) {
+		out = append(out, d.String())
+	}
+	return out
+}
+
+// cellFingerprint is the SQL that fingerprints one column of a row: the storage
+// class and the exact bytes. quote() cannot be used for text and blobs: it stops
+// at an embedded NUL (R4-2); hex() sees every byte but loses the class, so both
+// are hashed. A REAL goes through quote(), which round-trips the double.
+func cellFingerprint(q string) string {
+	return `typeof(` + q + `)||':'||CASE typeof(` + q + `) WHEN 'text' THEN hex(` + q + `) WHEN 'blob' THEN hex(` + q +
+		`) WHEN 'null' THEN '' ELSE quote(` + q + `) END`
+}
+
+// requireForeignKeysOn refuses a handle on which foreign keys are not enforced
+// or whose checks are deferred: both make a violation invisible until commit or
+// forever. The verb opens its write handle with _foreign_keys=on; a PRAGMA
+// cannot be changed inside a transaction, so a handle that is wrong is refused.
+func requireForeignKeysOn(db querier) error {
+	var fk, deferred int
+	if err := db.QueryRow(`PRAGMA foreign_keys`).Scan(&fk); err != nil {
+		return err
+	}
+	if err := db.QueryRow(`PRAGMA defer_foreign_keys`).Scan(&deferred); err != nil {
+		return err
+	}
+	if fk != 1 || deferred != 0 {
+		return fmt.Errorf("refused, nothing written: foreign keys are not enforced immediately on this connection (foreign_keys=%d, defer_foreign_keys=%d)", fk, deferred)
+	}
+	return nil
+}
+
+// stampTargets returns, per item the rewrite will stamp, the row ids of every
+// items row with that atm_id. An id that names no item is refused: the audit row
+// would describe something that is not an item (R4-4).
+func stampTargets(db querier, perItem map[string]map[string]int) (map[string][]int64, error) {
+	rid, err := tableRowAlias(db, "items")
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]int64{}
+	for _, id := range maskKeys(perItem) {
+		rows, err := db.Query(`SELECT `+rid+` FROM items WHERE atm_id=?`, id)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var r int64
+			if err := rows.Scan(&r); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out[id] = append(out[id], r)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+		if len(out[id]) == 0 {
+			return nil, fmt.Errorf("refused, nothing written: a cell names item %s, which is not an item; no audit row can be written for it", id)
+		}
+	}
+	return out, nil
+}
+
+// tableRowAlias returns the row-id name of an ordinary rowid table.
+func tableRowAlias(db querier, table string) (string, error) {
+	tables, err := listTables(db)
+	if err != nil {
+		return "", err
+	}
+	for _, t := range tables {
+		if t.name != table {
+			continue
+		}
+		if t.noRowid {
+			return "", fmt.Errorf("table %s is WITHOUT ROWID; the verb cannot account for its rows", table)
+		}
+		head, err := db.Query(`SELECT * FROM ` + quoteIdent(table) + ` LIMIT 0`)
+		if err != nil {
+			return "", err
+		}
+		names, err := head.Columns()
+		head.Close()
+		if err != nil {
+			return "", err
+		}
+		rid, ok := rowidAlias(names)
+		if !ok {
+			return "", fmt.Errorf("table %s: no usable row id", table)
+		}
+		return rid, nil
+	}
+	return "", fmt.Errorf("table %s does not exist", table)
+}
+
+// historyBase returns the row-id alias of item_history and its highest row id
+// before the rewrite; every row above it is the verb's own.
+func historyBase(db querier) (string, int64, error) {
+	rid, err := tableRowAlias(db, "item_history")
+	if err != nil {
+		return "", 0, err
+	}
+	var max int64
+	if err := db.QueryRow(`SELECT coalesce(max(` + rid + `),0) FROM item_history`).Scan(&max); err != nil {
+		return "", 0, err
+	}
+	return rid, max, nil
+}
+
+// sequenceRow returns the rowid and seq of item_history's sqlite_sequence row,
+// 0, 0 if none.
+func sequenceRow(db querier) (int64, int64, error) {
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'`).Scan(&n); err != nil {
+		return 0, 0, err
+	}
+	if n == 0 {
+		return 0, 0, nil
+	}
+	var r, seq sql.NullInt64
+	if err := db.QueryRow(`SELECT rowid, seq FROM sqlite_sequence WHERE name='item_history' ORDER BY rowid LIMIT 1`).Scan(&r, &seq); err != nil && err != sql.ErrNoRows {
+		return 0, 0, err
+	}
+	return r.Int64, seq.Int64, nil
+}
+
+// checkAllowedDiff compares the snapshots taken before the first write and after
+// the last one. What may differ: the new item_history rows (exactly one
+// `Updated` row per stamped item, above the previous maximum, nothing else added)
+// and an added sqlite_sequence row for item_history. Any other deleted, changed
+// or added row refuses the run.
+func checkAllowedDiff(db querier, before, after map[string]string, perItem map[string]map[string]int,
+	histRid string, histMax int64, seqRowid, seqBefore int64) error {
+	var bad []string
+	added := map[string]bool{}
+	for _, d := range diffSnapshotRows(before, after) {
+		switch {
+		case d.kind == "added" && d.table == "item_history":
+			added[d.key] = true
+		case d.table == "sqlite_sequence" && (d.kind == "added" && seqRowid == 0 || d.kind == "changed" && d.key == strconv.FormatInt(seqRowid, 10)):
+			// The audit INSERTs move the sequence of item_history, and only that:
+			// the row is item_history's and its seq rose by exactly one per audit row
+			// (and is the highest new row id).
+			var name string
+			var seq, top int64
+			if err := db.QueryRow(`SELECT name, seq FROM sqlite_sequence WHERE rowid=?`, d.key).Scan(&name, &seq); err != nil || name != "item_history" ||
+				db.QueryRow(`SELECT coalesce(max(`+histRid+`),0) FROM item_history`).Scan(&top) != nil || seq != top ||
+				seq != seqBefore+int64(len(perItem)) {
+				bad = append(bad, d.String())
+			}
+		default:
+			bad = append(bad, d.String())
+		}
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("refused, nothing written: the rewrite changed %d row(s) outside the plan:\n  %s",
+			len(bad), strings.Join(bad, "\n  "))
+	}
+	rows, err := db.Query(`SELECT `+histRid+`, atm_id, event_type FROM item_history WHERE `+histRid+` > ?`, histMax)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	for rows.Next() {
+		var r int64
+		var id, ev string
+		if err := rows.Scan(&r, &id, &ev); err != nil {
+			return err
+		}
+		_, planned := perItem[id]
+		if !planned || ev != "Updated" || seen[id] || !added[strconv.FormatInt(r, 10)] {
+			return fmt.Errorf("refused, nothing written: unexpected new item_history row %d", r)
+		}
+		seen[id] = true
+		delete(added, strconv.FormatInt(r, 10))
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(seen) != len(perItem) || len(added) != 0 {
+		return fmt.Errorf("refused, nothing written: %d audit row(s) written for %d item(s), %d unexplained new row(s)",
+			len(seen), len(perItem), len(added))
+	}
+	return nil
 }
 
 // storedGeneratedHoldName returns "table.column" of a STORED generated column

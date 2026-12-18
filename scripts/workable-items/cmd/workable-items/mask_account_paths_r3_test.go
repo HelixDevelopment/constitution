@@ -175,11 +175,18 @@ func TestMaskR3GeneratedColumnHoldsNameOnItsOwn(t *testing.T) {
 // --- virtual tables -------------------------------------------------------
 
 func TestMaskR3VirtualTableFTS(t *testing.T) {
-	for _, tc := range []struct{ mod, body string }{
-		{"fts4", mk3Home + "/n"},
-		{"fts4", "alice " + mk3Home + "/n"}, // shared prefix with "alice": the term is stored prefix-compressed
-		{"fts3", "alice " + mk3Home + "/n"},
-		{"fts5", "alice " + mk3Home + "/n"},
+	for _, tc := range []struct {
+		mod, body string
+		wantOK    bool
+	}{
+		// The term holds the whole name as a contiguous blob in the module's index
+		// (ftab_segdir.root): the verb cannot rewrite a blob, so it refuses, honestly.
+		{"fts4", mk3Home + "/n", false},
+		// Shared prefix with "alice": the term is stored prefix-compressed, no blob
+		// holds the name, the run masks and exits 0.
+		{"fts4", "alice " + mk3Home + "/n", true},
+		{"fts3", "alice " + mk3Home + "/n", true},
+		{"fts5", "alice " + mk3Home + "/n", true},
 	} {
 		t.Run(tc.mod+"/"+strings.ReplaceAll(strings.ReplaceAll(tc.body, fakeAccount, "U"), "/", "_"), func(t *testing.T) {
 			dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
@@ -193,11 +200,13 @@ func TestMaskR3VirtualTableFTS(t *testing.T) {
 			// recoverable from the index? (bytes "alice" and "wonder" both still in the file)
 			b, _ := os.ReadFile(dbPath)
 			t.Logf("FACT file has 'wonder' suffix bytes: %v", bytes.Contains(b, []byte(fakeAccount[5:])))
-			if r.code == exitOK && r.holdName {
-				t.Errorf("SILENT: exit 0 while the file holds the name")
+			// R4-3 (RM4): where the module is present the run is masked, exit 0, and
+			// the file no longer holds the name; a false refusal fails here.
+			if tc.wantOK && (r.code != exitOK || r.holdName) {
+				t.Errorf("a text-search table was not masked: exit %d, file holds the name: %v", r.code, r.holdName)
 			}
-			if r.code != exitOK && r.code != exitMaskResidue && r.changed {
-				t.Errorf("refused run changed the file")
+			if !tc.wantOK && (r.code != exitUsage || r.changed) {
+				t.Errorf("want a refusal with the file unchanged: exit %d changed=%v", r.code, r.changed)
 			}
 		})
 	}

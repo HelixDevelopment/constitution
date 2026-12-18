@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 6
-**Last modified:** 2026-12-18T09:30:00Z
+**Revision:** 7
+**Last modified:** 2026-12-18T13:00:00Z
 
 ## Class
 
@@ -308,3 +308,50 @@ not occur exactly once or the mutant equals the original, and is run against `^T
 Not closed, stated: virtual-table shadow tables are outside the invariant; a trigger is refused outright instead of
 analysed; the lost-update class in `update` and `reopen` stays owed
 ([findings](workable_items_lost_update_state_read_outside_tx.md)).
+
+## v2 review round 4 (structural round 5, the last of the budget): every write of the verb inside the invariant
+
+Verdict of round 4 `NO-GO` (R4-1 blocking, R4-2 and R4-3 data-safety and proof-of-batch, R4-5 gate red, R4-4,
+R4-6, R4-7 smaller). The class is "every write the verb performs, and every row any table could lose or change,
+is inside the invariant". Members, and what closes each:
+
+| Member | Closed by | Pinned by |
+| --- | --- | --- |
+| the stamps and the audit INSERT ran after the invariant (R4-1); a table-level `ON CONFLICT REPLACE` on `item_history` deleted an unplanned row and its cascade child; an FK `ON UPDATE` action changed an unplanned row on the items stamp | the after-snapshot is taken after ALL writes; the allowed set is enumerated (planned cells, `items.last_modified` of stamped items, `meta.last_modified` of masked meta rows, one new `Updated` history row per affected item above the previous maximum, `sqlite_sequence` of `item_history` rising by that count); the audit row is `INSERT OR ABORT`; the stamp's RowsAffected must equal the rows found | `HistoryInsertReplaceDeletesUnplannedRow`, `ItemStampFKActionChangesUnplannedRow`, `ExtraHistoryRowRefused`, `InvariantSeesSqliteSequence`, `AllowedSetAcceptsTheVerbsOwnWrites` |
+| a cell whose `atm_id` names no item got an audit row for a non-item (R4-4) | refused before any write (`stampTargets`) | `OrphanAtmIDStamp`, `StampTargetsRefuseAnUnknownItem` |
+| `quote()` stops at a NUL byte, so a change after it was invisible (R4-2) | each column is fingerprinted as `typeof()` plus `hex()` (a REAL through `quote()`, which round-trips) | `InvariantSeesChangeAfterNul`, `FingerprintDistinguishesEverything`, `QuoteStopsAtNul` |
+| foreign keys off or deferred on the handle | refused before any write | `ForeignKeyPragmaState`, `ApplyMaskRefusesWithoutForeignKeys` |
+| survivors of the author suite (R4-3) | tests adopted from the probes and unit tests for each | see the mutant table |
+
+The SQLite features that can make a write reach an unplanned row, enumerated, each with a test
+(`SQLiteFeatureEnumeration` unless noted): REPLACE conflict clause on a named column, on the history table
+(`HistoryInsertReplaceDeletesUnplannedRow`); unique index with a NOCASE collation; CHECK constraint; FK
+`ON UPDATE CASCADE`, `ON DELETE CASCADE` after a REPLACE, dangling and deferred keys (child first); triggers and
+`INSTEAD OF` triggers on views (refused); stored and virtual generated columns; `WITHOUT ROWID` with and
+without the name; `AUTOINCREMENT` and `sqlite_sequence`; a column named `rowid`; INTEGER affinity (read-back
+refuses); virtual tables (FTS3/FTS4; a term holding the whole name as a blob in `ftab_segdir.root` refuses, a
+shared-prefix term masks). Refused by decision, not by analysis: triggers. Not applicable because the verb never
+issues such a statement: UPSERT (`ON CONFLICT DO`), `INSERT ... SELECT`, `DELETE`, `REPLACE INTO`. FTS5 is not
+compiled into the driver (the case skips).
+
+Mutants of this round, each an exact-once replacement on a copy of the module (`go vet`, then `^TestMask`; the run
+counts a mutant as killed when the suite fails). Reviewer mutants RM1 to RM5 were each killed (RM1: `InvariantSeesChangeAfterNul`,
+`...StorageClassChange`, `...TextToBlob`; RM2, RM3: `StoredGeneratedCheckReadsEveryRowAndColumn` and the two verb-level
+probes; RM4: the FTS cases and `SnapshotCoversSequenceAndSkipsShadowTables`; RM5: `InvariantSeesSqliteSequence` and the same
+unit test). The author's twelve of round 3 (plain UPDATE, trigger refusal off, read-back case-insensitive, read-back
+class only, meta stamp literal rowid, `WITHOUT ROWID` ignored, generated columns planned, stored-generated check off,
+snapshot skips `WITHOUT ROWID`, violation key without history id, planned cells not excluded; plus the invariant not
+enforced) were each killed. New on this round's code, each killed: audit INSERT without `OR ABORT`
+(`AuditInsertDoesNotReplace`), stamp row count unchecked (`StampMustTouchTheRowsFound`), unknown-item refusal off,
+foreign-key check off (`ApplyMaskRefusesWithoutForeignKeys`), fingerprint without `typeof()`, fingerprint text via
+`quote()`, final diff check not enforced, sequence rise unchecked, any added row accepted. Two mutants survive and are
+EQUIVALENT: the sequence-row key condition and the sequence-row name check each duplicate the other, and the seq-value
+check; any single one removed leaves the others refusing a change to another table's sequence (a test uses a
+non-coinciding value, `OtherTablesSequenceRefused`; removing the two conditions together was run once and survived
+because the seq-value check still refuses it).
+
+R4-5: `docs/qa/multitrack/lane_2026-12-06/README.md` is the intended tracked copy of closure evidence (added in
+round 3, finding R2-1); it was not accidental, so it is linked from `docs/qa/README.md`.
+R4-6: README states that `meta.last_modified` moves only for a masked meta row and that `VACUUM` may renumber
+implicit rowids. R4-7: the committed `docs/workable_items.db` was written by the round-1 verb (history rows dated
+2026-12-16); its masked values equal the current verb's, `items.last_modified` did not move for that run.

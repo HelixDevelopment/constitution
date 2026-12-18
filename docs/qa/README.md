@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 27
-**Last modified:** 2026-12-17T01:43:31Z
+**Revision:** 28
+**Last modified:** 2026-12-18T12:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**379 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 128 are such README.md
-files, leaving 251 content documents. 2026-12-17 (CON-653 landing): +1 for `con653_round3/README.md`, 379 / 128. 2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
+**380 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 129 are such README.md
+files, leaving 251 content documents. 2026-12-18 (CON-584 round 5, R4-5): +1, the index entry for the existing `multitrack/lane_2026-12-06/README.md` (added by this branch, previously unlinked); re-measured with the rule above on the branch tree: 380 `.md` / 129 README.md; control needles: that file counted 1, a fabricated name counted 0. 2026-12-17 (CON-653 landing): +1 for `con653_round3/README.md`, 379 / 128. 2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
 re-measured with the rule above on the merged tree (378 `.md` / 127 README.md). The two records below are the
 earlier per-branch measurements. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. Doc-links branch record (2026-12-09 doc-links round 3: +1, the follow-ups list below). 2026-12-09 (doc-links round 2): re-measured on the tree of commit
 `6582df3e` with the rule above, 375 `.md` / 126 README.md; the 367 / 124 stated before were stale; control
@@ -543,6 +543,10 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 
 - [Review: manifest-triage vehicle, round 1 of 5 (§11.4.209 / §11.4.142 / §11.4.276(G))](manifest_triage_review/review_manifest_triage_r1.md)
 - [Review round 2: manifest-triage vehicle, fix round 2](manifest_triage_review/review_manifest_triage_r2.md)
+
+## `multitrack/lane_2026-12-06/`
+
+- [Multitrack lane evidence of 2026-12-06 (tracked copy)](multitrack/lane_2026-12-06/README.md) — the six closure-evidence files of CON-078, CON-104 and CON-128, copied out of the gitignored `qa-results/` with the account name masked (CON-584)
 
 ## `pr_delivery_decision_20261116/r3/`
 
