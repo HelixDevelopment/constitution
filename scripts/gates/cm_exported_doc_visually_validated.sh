@@ -34,7 +34,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   PDF-EMPTY    the PDF yields no extractable text
 #   PDF-UNREADABLE  the extractor is PROVEN able to see (control probe below) yet exits
 #                non-zero on THIS file — the file is corrupt or truncated (G6-R3-1)
-#   UNREADABLE   the HTML twin cannot be read
+#   UNVERIFIED   the HTML twin cannot be read (a FAIL line; its content is UNCONFIRMED)
 # VERDICT PRECEDENCE (same as scripts/verify-all-constitution-rules.sh, FAIL over BLIND):
 # a defect PROVEN by an arm that could run is a FAIL even when another arm (the PDF
 # extractor) could not run; the unmeasured arm is DISCLOSED in the FAIL line, never hidden.
@@ -49,8 +49,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                must extract to a known string). Per-file failure of a proven-good
 #                extractor is NOT this case: it is PDF-UNREADABLE, a FAIL.
 #   UNVERIFIED   the enumeration itself failed
-#   BLIND        zero exported pairs found (a wrong --root and a tree with no export
-#                pipeline are indistinguishable), or the control needle failed
+#   BLIND        the control needle failed
+#   (zero exported pairs found is NOT a BLIND: it is a SKIP, exit 3, reported below and never
+#   a PASS; a wrong --root and a tree with no export pipeline are indistinguishable, which is
+#   why the SKIP line says so. SKIP fails closed for the sweep: it is never read as compliance.)
 #
 # ── The control needle (§11.4.273, §11.4.201(6)-(7)) ────────────────────────
 # Before ANY PASS the SAME extraction functions are run over a scratch pair whose
@@ -179,7 +181,7 @@ h1_of() {
 text_carries() {
     local f="$1" want="$2" kind="$3" txt
     case "$kind" in
-        pdf) txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 4
+        pdf) txt="$(pdftotext -q "$f" - 2>/dev/null)" || { echo "$?"; return 4; }
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
         *)   [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
@@ -272,7 +274,7 @@ while IFS= read -r md; do
             case "$prc" in
                 0) [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
                 3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
-                *) record_fail "$pdf" "PDF-UNREADABLE — pdftotext (proven able to extract by the control probe) failed on this file, so it is corrupt or truncated (§11.4.168)" ;;
+                *) record_fail "$pdf" "PDF-UNREADABLE — pdftotext (proven able to extract by the control probe) exited ${pc_out:-?} on this file, so it could not be read (corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)" ;;
             esac
         fi
     fi

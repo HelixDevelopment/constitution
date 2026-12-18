@@ -194,6 +194,9 @@ printf '# f\nCHK-1\t§1.1\tgate\tscripts/gates/cm_runner.sh\tscripts/gates/cm_ru
 expect_rc "T13a golden-FALSE (narrowing arg with a declared reason)" 0 "VERDICT: PASS"
 printf '# f\nCHK-1\t§1.1\tgate\tscripts/gates/cm_runner.sh\tscripts/gates/cm_runner_mutation_test.sh\tfixture runner\tgates\n' > "$SW"
 expect_rc "T13b golden-FALSE (neutral arg)" 0 "VERDICT: PASS"
+# T13c — an EMPTY reason after the key is not a reason (G6-R4-2 / R1e)
+printf '# f\nCHK-1\t§1.1\tgate\tscripts/gates/cm_runner.sh\tscripts/gates/cm_runner_mutation_test.sh\tfixture runner. ARGS-SCOPE-REASON:\t--no-pdf\n' > "$SW"
+expect_rc "T13c mutation (ARGS-SCOPE-REASON: with nothing after it)" 1 "reason=ARGS_NARROW_SCOPE_UNDECLARED"
 # T14 — on-demand registry: a good row is counted and PASSes
 write_baseline; write_ledger none; write_sweep good
 { printf '# od\n'; printf 'OD-1\t§1.1\tgate\tscripts/gates/cm_other.sh\tscripts/gates/cm_other_mutation_test.sh\ton demand\t-\n'; } > "$OD"

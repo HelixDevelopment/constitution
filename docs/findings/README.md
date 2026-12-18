@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 10
-**Last modified:** 2026-12-18T12:00:00Z
+**Revision:** 11
+**Last modified:** 2026-12-18T08:45:17Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**29 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
+**30 documents.** (Counted 2026-12-18: 31 `.md` files minus
 this index; each is linked below.)
 
 | Document | What it holds |

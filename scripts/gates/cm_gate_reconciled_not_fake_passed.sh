@@ -312,9 +312,10 @@ while IFS= read -r line || [ -n "$line" ]; do
     notes="$(printf '%s' "$line" | cut -f6)"; args="$(printf '%s' "$line" | cut -f7)"
     for tok in $args; do
         case "$tok" in --no-*|--skip*|--only*|--quick|--shallow|--fast*)
-            case "$notes" in *"ARGS-SCOPE-REASON:"*) : ;; *)
+            reason_txt=""; case "$notes" in *"ARGS-SCOPE-REASON:"*) reason_txt="${notes#*ARGS-SCOPE-REASON:}" ;; esac
+            case "${reason_txt//[[:space:]]/}" in ?*) : ;; *)
                 fails=$((fails + 1))
-                echo "${GATE}: FAIL check=${id} reason=ARGS_NARROW_SCOPE_UNDECLARED arg=${tok} — the row narrows what the gate judges and its notes carry no 'ARGS-SCOPE-REASON: <why>', so its PASS covers less than its name says"
+                echo "${GATE}: FAIL check=${id} reason=ARGS_NARROW_SCOPE_UNDECLARED arg=${tok} — the row narrows what the gate judges and its notes carry no non-empty 'ARGS-SCOPE-REASON: <why>', so its PASS covers less than its name says"
                 continue 2 ;; esac ;; esac
     done
     echo "${GATE}: OK check=${id} runner=${runner} paired=${paired}"

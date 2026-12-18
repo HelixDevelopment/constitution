@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T12:00:00Z |
+| Last modified | 2026-12-18T08:45:17Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger` (local, unpushed) |
 | Round | 4 of `R_max` 5 (§11.4.276); a STRUCTURAL round (§11.4.276(E)) |
@@ -34,12 +34,12 @@ Facts copied from the round-3 review (the report itself lived outside the reposi
 | C2 | pdftotext present but broken (exit 127) | 2 BLIND "absent" | — | BLIND "broken", proven by a control probe |
 | D / E | HTML defect + valid PDF / golden-good real PDF | 1 / 0 | 1 / 0 | 1 / 0 |
 
-New rule, implemented in `scripts/gates/cm_exported_doc_visually_validated.sh` and pinned by cases A, B, C, C2, P1, P2 and seven mutants in its mutation test:
+New rule, implemented in `scripts/gates/cm_exported_doc_visually_validated.sh` and pinned by cases A, B, C, C2, C3, C4, P1, P2 and twelve mutants (M1 to M7, RMB, RMC, RV1b, RV8, RV2b; C3 and C4 added in round 5 to pin the two halves of the probe's "ok" decision, G6-R4-1) in its mutation test:
 
 1. The extractor state is decided ONCE, with a control probe (a hand-written PDF whose text is known): `absent` (`command -v` fails), `broken` (present but the probe does not return its text) or `ok`.
 2. Only an `ok` extractor may judge a file. A failure of an `ok` extractor on one file is that file's defect: FAIL `PDF-UNREADABLE`. A PDF with no text is FAIL `PDF-EMPTY`.
 3. FAIL has precedence over BLIND. A proven defect is printed (also with `--quiet`) and the FAIL line discloses that the PDF arm was not measured. A defect-free tree whose PDF arm cannot run is BLIND (exit 2) with the true reason (absent or broken).
-4. The header contradiction (an unreadable HTML twin listed as UNVERIFIED while the code FAILs it) is corrected, and the dead PDF `*)` arm is now the reachable `PDF-UNREADABLE` arm.
+4. The header and code now agree (round 5, G6-R4-3): an unreadable HTML twin is a FAIL line whose token is `UNVERIFIED`; a tree with zero exported pairs is a SKIP (exit 3, never a PASS; chosen because a SKIP fails closed for the sweep and the SKIP line says a wrong `--root` is indistinguishable), not a BLIND; the dead PDF `*)` arm is the reachable `PDF-UNREADABLE` arm, and its message prints the extractor's exit status and does not guess a cause.
 
 ## Pending operator question: STEP 5e and poppler
 
@@ -71,5 +71,7 @@ Each needs its own tracked item once the id allocator lands (§11.4.302); until 
 ## Follow-ups (UNFILED - owed)
 
 - G6-R2-7: a regression of the round-1 F1 fix is caught by no green gate; give the census a baseline ratchet or have the reconciliation gate assert every retired gate is BOUND.
-- G6-R3-6 (partly done here): the reconciliation gate now refuses a duplicate check id, a paired test of another gate and an undeclared scope-narrowing argument; a row that narrows scope must carry `ARGS-SCOPE-REASON:` in its notes.
-- The Roadmap-Item trailer value `UNFILED - owed (triage group 6)` is the only allowed interim form until the id allocator lands; replace it with a real id before any push of this branch.
+- G6-R3-6 (partly done here): the reconciliation gate refuses an identical duplicate check id (also across the two registries), a paired test whose stem matches neither the runner's stem nor contains it, and a scope-narrowing argument from a fixed token list (`--no-*`, `--skip*`, `--only*`, `--quick`, `--shallow`, `--fast*`) whose notes lack a NON-EMPTY `ARGS-SCOPE-REASON:` (the empty-reason case was closed in round 5, G6-R4-2 R1e). These are token and substring rules, narrower than the class. Still owed (G6-R4-2, UNFILED - owed): R1b a narrowing argument off the denylist (`--min-bytes 0`) passes; R1c `--root` pointing at another tree passes; R2b a paired test of another gate whose stem is contained in the runner's stem passes (prefer an exact stem match plus a declared-alias list); R2c a paired test equal to the runner script passes; R3b a duplicate runner under a new check id passes (needs a baseline, duplicates already exist on `main`).
+- The Roadmap-Item trailer value `UNFILED - owed (triage group 6)` is NOT a valid id and does NOT match the placeholder grammar of `scripts/release/land_vehicle.sh` (`^(<KEY>-050|<KEY>-PENDING-[A-Za-z0-9._-]*|<TO-BE-MINTED[^>]*>)$`, default key `CON`). It is not an allowed interim form; the four earlier commits of this branch carry it and must be re-stated with an accepted placeholder (for example `CON-PENDING-TRIAGE-G6`) or a real id before any push (G6-R4-5, owed to the conductor).
+- G6-R4-4 (UNFILED - owed): the PDF `DEGENERATE` record (RV3), the HTML "could not be read" FAIL arm (RV4) and the `... and N more` line (RV9) are not pinned by the mutation test (RV3 and RV4 predate this branch). The disclosure reason (RV5) is pinned since round 5.
+- G6-R4-7 (UNFILED - owed): the on-demand registry has no automatic trigger (run it before a release tag); `pdftotext` runs without a timeout (the sweep's per-check timeout bounds it); after a merge with g1 the runner test has two sets of cases labelled A21 to A23, whichever branch lands second should renumber.

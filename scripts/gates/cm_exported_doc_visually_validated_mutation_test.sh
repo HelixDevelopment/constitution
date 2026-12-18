@@ -26,17 +26,19 @@
 #   B  corrupt PDF      3000 junk bytes, poppler present                     => exit 1 PDF-UNREADABLE, never "absent"
 #   C  mid-run crash    extractor ok on the probe + 1st file, then exit 139  => exit 1 PDF-UNREADABLE
 #   C2 broken tool      pdftotext present but exits 127                      => exit 2 BLIND "BROKEN", never "absent"
+#   C3 garbage tool     pdftotext exits 0 with garbage text on every call    => exit 2 BLIND "BROKEN" (pins the known-text half of the probe)
+#   C4 failing tool     pdftotext prints real text, then exits 1             => exit 2 BLIND "BROKEN" (pins the exit-status half of the probe)
 #   L1 LIVE             the real repository                                 => exit 0
 #   M1 gate mutant      H1 comparison neutered; G2 must stop failing        => mutant killed
 #   M2 gate mutant      the byte floor removed; G3 must stop failing        => mutant killed
-#   M3..M7, RMB, RMC    see the mutant block: each mutant is asserted DIFFERENT from the
+#   M3..M7, RMB, RMC, RV1b, RV2b, RV8   see the mutant block: each mutant is asserted DIFFERENT from the
 #                       original, run on its OWN explicit fixture (never a stale global)
 #                       and required to change that fixture's exit code (G6-R3-2/-3)
 #
 # ── Usage / Side-effects ────────────────────────────────────────────────────
 #   cm_exported_doc_visually_validated_mutation_test.sh [--quiet]
 #   Scratch trees under one mktemp -d, removed on every exit path; the repository
-#   is READ only. bash, mktemp, sed, printf, stat.
+#   is READ only. bash, mktemp, sed, printf, stat, python3 (the mutant builder).
 #
 # ── Cross-references ────────────────────────────────────────────────────────
 #   §1.1, §11.4.168, §11.4.201(1), §11.4.18 (guide:
@@ -190,9 +192,10 @@ else
     [ "$rc" = 1 ] && ok "A mixed: HTML H1-ABSENT + PDF twin + pdftotext absent => exit 1 (FAIL wins over BLIND)" || bad "A exited ${rc}, expected 1 — a proven defect was masked as BLIND"
     grep -q "H1-ABSENT" "$WORK/out_run.txt" && ok "A prints the defect even with --quiet" || bad "A hid the defect line"
     grep -q "DISCLOSURE" "$WORK/out_run.txt" && ok "A discloses that the PDF arm was not measured" || bad "A did not disclose the unmeasured PDF arm"
+    grep -q "DISCLOSURE.*is absent" "$WORK/out_run.txt" && ok "A's disclosure carries its reason (absent)" || bad "A's disclosure lost its reason"
 fi
 
-CS="$WORK/shim_crash"; BS="$WORK/shim_broken"
+CS="$WORK/shim_crash"; BS="$WORK/shim_broken"; GS="$WORK/shim_garbage"; FS="$WORK/shim_failrc"
 if [ "$have_pdftotext" -eq 1 ]; then
     R_P1="$WORK/p1"; make_pair "$R_P1" 'Alpha Report' 'Alpha Report'; mkpdf "$R_P1/docs/doc.pdf" 'Alpha Report'
     rc="$(run_on "$R_P1")"; [ "$rc" = 0 ] && ok "P1 golden PDF: a hand-written PDF carrying its H1 => exit 0" || bad "P1 exited ${rc}, expected 0"
@@ -219,6 +222,20 @@ if [ "$have_pdftotext" -eq 1 ]; then
     [ "$rc" = 2 ] && ok "C2 pdftotext present but broken (exit 127), clean HTML => exit 2 BLIND" || bad "C2 exited ${rc}, expected 2"
     grep -q "BROKEN" "$WORK/out_run.txt" && ok "C2 says BROKEN (proven by the control probe)" || bad "C2 did not say BROKEN"
     grep -qi "is absent" "$WORK/out_run.txt" && bad "C2 misreports 'absent'" || ok "C2 never claims the tool is absent"
+    # C3: exits 0 but returns garbage (known-text half of the probe); C4: real text, then exit 1 (exit-status half)
+    mkdir -p "$GS" "$FS"
+    printf '#!/bin/sh\necho zzz\nexit 0\n' > "$GS/pdftotext"; chmod +x "$GS/pdftotext"
+    printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$REAL_PDFTOTEXT" > "$FS/pdftotext"; chmod +x "$FS/pdftotext"
+    R_C3="$WORK/caseC3"; make_pair "$R_C3" 'Alpha Report' 'Alpha Report'; mkpdf "$R_C3/docs/doc.pdf" 'Alpha Report'
+    rc="$(run_on "$R_C3" "$GATE_SRC" "$GS")"
+    [ "$rc" = 2 ] && ok "C3 extractor exits 0 with garbage text, clean HTML => exit 2 BLIND" || bad "C3 exited ${rc}, expected 2"
+    grep -q "BROKEN" "$WORK/out_run.txt" && ok "C3 says BROKEN" || bad "C3 did not say BROKEN"
+    grep -q "H1-ABSENT" "$WORK/out_run.txt" && bad "C3 reported a false H1-ABSENT defect from a blind extractor" || ok "C3 reports no false defect"
+    R_C4="$WORK/caseC4"; make_pair "$R_C4" 'Alpha Report' 'Alpha Report'; mkpdf "$R_C4/docs/doc.pdf" 'Alpha Report'
+    rc="$(run_on "$R_C4" "$GATE_SRC" "$FS")"
+    [ "$rc" = 2 ] && ok "C4 extractor prints real text but exits 1, clean HTML => exit 2 BLIND" || bad "C4 exited ${rc}, expected 2"
+    grep -q "BROKEN" "$WORK/out_run.txt" && ok "C4 says BROKEN" || bad "C4 did not say BROKEN"
+    grep -q "PDF-UNREADABLE" "$WORK/out_run.txt" && bad "C4 reported a false PDF-UNREADABLE defect from a failing extractor" || ok "C4 reports no false defect"
 else
     ok "P1/P2/B/C/C2 skipped-with-reason: pdftotext is not installed on this host, so the poppler-present arm is not exercised (§11.4.3)"
 fi
@@ -278,6 +295,8 @@ mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|bro
         nopdf)  rc="$(run_nopdf "$root" "$MUTPATH")" ;;
         crash)  rc="$(run_on "$root" "$MUTPATH" "$CS")" ;;
         broken) rc="$(run_on "$root" "$MUTPATH" "$BS")" ;;
+        garbage) rc="$(run_on "$root" "$MUTPATH" "$GS")" ;;
+        failrc) rc="$(run_on "$root" "$MUTPATH" "$FS")" ;;
         *)      rc="$(run_on "$root" "$MUTPATH")" ;;
     esac
     if [ "$rc" = "$want" ]; then ok "$id mutant killed: $label (own fixture exit $rc)"
@@ -321,6 +340,9 @@ if [ "$have_pdftotext" -eq 1 ]; then
     mutant_case M5 "control probe disabled so a broken tool is trusted (case C2)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if true || printf' "$R_C2" broken 1
     R_M6="$WORK/m6"; make_pair "$R_M6" 'Alpha Report' 'Alpha Report'; mkpdf "$R_M6/docs/doc.pdf" 'Some Other Document'
     rc="$(run_on "$R_M6")"; [ "$rc" = 1 ] && ok "M6 base: a PDF rendered from a different document => exit 1" || bad "M6 base exited ${rc}, expected 1"
+    mutant_case RV1b "probe text check removed, exit-status check kept (case C3)" 'grep -Fq -- "control probe phrase"' "grep -q ''" "$R_C3" garbage 1
+    mutant_case RV8 "probe text check weakened to any output (case C3)" 'grep -Fq -- "control probe phrase"' 'grep -q .' "$R_C3" garbage 1
+    mutant_case RV2b "probe exit-status check removed, text check kept (case C4)" '2>/dev/null)"; probe_rc=$?' '2>/dev/null)"; probe_rc=0' "$R_C4" failrc 1
     mutant_case M6 "PDF H1-ABSENT arm neutered" '[ "$pc_out" = "yes" ] || record_fail' '[ "$pc_out" = "yes" ] || : record_fail' "$R_M6" plain 0
 else
     ok "RMB/M4/M5/M6 skipped-with-reason: pdftotext not installed (§11.4.3)"
