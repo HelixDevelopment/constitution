@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T20:28:35Z |
+| Last modified | 2026-12-18T20:46:21Z |
 | Status | plan only, nothing run |
 
 Status: PLAN ONLY. Nothing in this document has been run; no result is claimed (§11.4.6). It was written
@@ -13,6 +13,10 @@ Revision 3 applied the operator answers of 2026-12-18 (repo paths, bounded live 
 creation after inventory, poppler as setup-only, no-bwrap exit 77, production plans cross-reference).
 Revision 4 applies the independent review of revision 3 (NO-GO: personal data, host-safety instructions,
 evidence masking, visibility read-back) and records the operator decisions of the same day (see section 9).
+Revision 5 applied review round 2 of revision 4. Revision 6 applies review round 3 of revision 5 (NO-GO, class
+recurred): a STRUCTURAL replacement (§11.4.276(E)(2)). Every network action of the plan is now ONE table in
+section 6.1, derived again from the tools' own code, and sections 3, 4, 8, 10, 11, 12 and 13 refer to its row ids
+and windows only; no section states a network rule of its own.
 Sibling documents: [v74 manual QA catalogue](v74_manual_qa_catalogue.md) (the operator's §11.4.185 pass,
 run on this repository) and [live power validation](live_power_v74.0/README.md) (an earlier run against
 the LLM Catalog). This plan is the consumer-side counterpart: it says what to run in each consumer, in
@@ -31,6 +35,7 @@ what order and what counts as done.
    - [4.5 External macOS host mistborn.local](#45-external-macos-host-mistbornlocal-optional-operator-attended)
 5. [Live suites, evidence and determinism](#5-live-suites-evidence-and-determinism)
 6. [Hermetic limits and host safety](#6-hermetic-limits-and-host-safety)
+   - [6.1 Network action table (single source)](#61-network-action-table-single-source)
 7. [PR path to main per repository](#7-pr-path-to-main-per-repository)
 8. [Pre-flight checklist before the v74 tag](#8-pre-flight-checklist-before-the-v74-tag)
 9. [Blockers, owners, open gaps](#9-blockers-owners-open-gaps)
@@ -75,18 +80,18 @@ and NOT part of this plan: `/mnt/DATA7TB/projects/catalogizer` and `/mnt/DATA7TB
 
 ## 3. Scenarios to run in every consumer
 
-Run each scenario in a throwaway clone at the work-data location of section 6 (never inside a scratch area) with a fake `HOME` (section 6), never in the consumer's live
-checkout. Every scenario writes a machine verdict file (§11.4.115(F) shape) and is repeated N of at
+Run each scenario in a throwaway clone under `HELIX_WORK_DIR` (section 6; never inside a scratch area and never inside any consumer checkout) with a fake `HOME` (section 6), never in the consumer's live
+checkout. Every network action any scenario performs is a row of the table in section 6.1 and runs only in a window and under an authorisation that row names; a scenario step that needs a network action with no row is not run. Scenarios run in two windows: W0, against the CANDIDATE commit before the tag, and W1, against the released tag (section 6.1). Every scenario writes a machine verdict file (§11.4.115(F) shape) and is repeated N of at
 least 3 times (§11.4.50).
 
 | ID | Scenario | What is asserted |
 | --- | --- | --- |
-| S-FRESH | Fresh clone of the consumer, recursive submodule init, `scripts/setup.sh --project-root <clone>` then `--check-only` | exits 0; the pin read back equals the declared pin; hooks installed where git really reads them; second run is a byte-stable no-op |
-| S-PIN | Existing pin, `scripts/update.sh --root <constitution path>` (with `--dry-run` first) | dry run changes nothing (tree hash before = after); live run moves only by fast-forward or verified rebase; snapshot file written (mode 0600); post-update hook runs once |
+| S-FRESH | Fresh clone of the consumer (NA-01), recursive submodule init (NA-02), `scripts/setup.sh --project-root <clone>` (NA-03) then `--check-only`, with `AGENT_EXTENSIONS=off` unless NA-06 is being run | exits 0; the pin read back equals the declared pin; hooks installed where git really reads them; second run is a byte-stable no-op |
+| S-PIN | Existing pin, `scripts/update.sh --root <constitution path>` (with `--dry-run` first; a dry run does no fetch, `update.sh` header, so it needs refs already present; the live run fetches, NA-04) | dry run changes nothing (tree hash before = after); live run moves only by fast-forward or verified rebase; snapshot file written (mode 0600); post-update hook runs once |
 | S-REUPDATE | Run the update a second time | no change, no stash, exit 0 (idempotent) |
-| S-DIRTY | Dirty tracked tree plus an untracked file the update would overwrite; an operation in progress (rebase/merge) | update refuses or skips with the documented reason, user changes preserved byte-identical |
-| S-OFFLINE | Network removed (no route / fetch timeout) | every fetch times out within `--timeout`, result is reported as BLOCKED or UNREACHABLE, never a PASS; no partial state |
-| S-NOPOPPLER | `poppler` tools (`pdftotext`) hidden from `PATH` | `pdftotext` is a SETUP-ONLY dependency (operator decision 2026-12-18): setup and install must work without it; the one step that needs it (PDF text extraction in export checks) reports an honest SKIP with the closed reason code `topology_unsupported` (§11.4.69; the scenario asserts exactly that code and FAILs on any other), never a PASS and never a setup failure |
+| S-DIRTY | Dirty tracked tree plus an untracked file the update would overwrite; an operation in progress (rebase/merge). Runs ONLY where the fetch of NA-04 can succeed (a reachable remote or a local mirror): `update.sh` detects the dirty tree and then fetches, so with the remote unreachable it ends `FAILED` before any dirty-tree logic | with a reachable remote: `CONFLICT (untracked files would be overwritten by the update: <file>; nothing changed)` and exit 3, user changes preserved byte-identical. A run with the remote unreachable is recorded as S-OFFLINE, never as an S-DIRTY PASS (measured by the round-3 reviewer: unreachable remote `FAILED`, exit 1; reachable remote one commit ahead, exit 3; 3 of 3 identical each) |
+| S-OFFLINE | Network removed for real (NA-05) | `update.sh` reports `FAILED` for the repository with the git error text, `RESULT: FAILED` and exit 1 (tool header and reviewer probe); a refused connection fails at once and only a blackholed route reaches the `--timeout`; local state unchanged (tree hash before = after); never a PASS and no partial state |
+| S-NOPOPPLER | `poppler` tools (`pdftotext`) hidden from `PATH` | Expectation UNCONFIRMED: the plan's reading of the operator decision of 2026-12-18 is "setup-only dependency: setup and install work without it", but the agent-memory record of that day (not a tracked source) holds two entries that read the other way ("setup dependency, hard error on pull, no partial-skip class"; "do not register the exported-doc gate in the sweep before v74"). Until the operator restates the decision (question G12) the scenario records what the tools actually do and marks the verdict UNCONFIRMED against the expectation, never PASS-by-plan. Observed today by the reviewer: the one `pdftotext` consumer found, `scripts/gates/cm_exported_doc_visually_validated.sh`, refuses its PDF arm with exit 2 when `pdftotext` is absent; if the decision is "setup and install work without it, the PDF step SKIPs with `topology_unsupported`" (§11.4.69 closed set), that refusal is an expected FAIL to be filed, not an oracle to bend |
 | S-NOBWRAP | `bwrap` hidden from `PATH` | a host without `bwrap` SKIPs every test that needs the userns containment with reason `topology_unsupported` and exit status 77 (operator decision 2026-12-18); the exit status is asserted to be exactly 77, never 0, never run unsandboxed |
 | S-AGENTLESS | Fake `HOME`, no real claude, kimi, pi or opencode on `PATH` | per-agent wiring reports `unsupported` or SKIP; nothing in the real `~/.claude*`, `~/.pi`, `~/.kimi`, `~/.config/opencode` is touched |
 | S-NOCOMMIT | After every scenario | `git status --porcelain` of the SOURCE checkout is byte-identical to its pre-run baseline |
@@ -104,7 +109,7 @@ least 3 times (§11.4.50).
   `scripts/gates/` (each gate with its paired `_mutation_test.sh`); `tests/` areas `install`, `hooks_range`,
   `helixqa`, `challenges`, `gates`. The manifest (`config/full_suite_manifest.tsv`, columns path, kind, class, tier, runner,
   covered_by, note) has NO network or model column, so none is assumed: consumer runs are offline by default and
-  use only the named network legs of section 6 (N1 to N5); model legs are separate and budgeted (section 12).
+  use only the rows of the network action table (section 6.1); model legs are row NA-15 and budgeted (section 12).
   `tests/jev_live/run_matrix.sh` is class `excluded` there (a manual live driver needing provider keys, run
   by hand per `tests/jev_live/MATRIX.md`); it runs only as a section 12 budgeted leg, never as a suite area.
 - Manual: the operator runs `docs/qa/v74_manual_qa_catalogue.md` and returns its result form (§11.4.185).
@@ -126,7 +131,7 @@ least 3 times (§11.4.50).
   and defect (3) is re-checked live (the guard answers a class-P probe with exit 2) BEFORE any destructive
   scenario runs in that consumer.
 - Scenarios: S-FRESH through S-AGENTLESS, plus the Phase 7 loop (section 10). The consumer's own live
-  suites run against its real binary and real services (its data directory is runtime data; use a COPY or a
+  suites run against its real binary and real services; the network and image-pull actions they perform are rows NA-07 and NA-08 of section 6.1 (a service reached only over the network with no row is a SKIP, never a stub). Its data directory is runtime data; use a COPY or a
   scratch data directory, never the live one, §9.2).
 - Delivery mode: PR (§11.4.297), operator decision 2026-12-18; the reviewer list is read from its configuration.
 - Data directory `/mnt/DATA7TB/llm_catalog` is read-only for this plan. A backup of anything mutated is
@@ -143,7 +148,7 @@ least 3 times (§11.4.50).
   (S-PIN from `25cd3fd1` to the tag). Disabled workflows (renamed `.disabled-local-only`) match
   §11.4.156 and need no CI.
 - Live suites: whatever `Makefile` and `scripts/testing/` declare; services, clients and infrastructure
-  require real containers (rootless, via the containers submodule, §11.4.76 / §11.4.161). A service that
+  require real containers (rootless, via the containers submodule, §11.4.76 / §11.4.161; image pulls are row NA-08). A service that
   cannot start on this host is a recorded SKIP with the blocker, never a mock.
 - Delivery mode: PR (§11.4.297), operator decision 2026-12-18.
 - The "full installation and update of the Constitution submodule" the operator asked for = S-FRESH plus
@@ -168,12 +173,12 @@ least 3 times (§11.4.50).
 ### 4.5 External macOS host mistborn.local (optional, operator-attended)
 
 - Purpose: prove the installers on macOS (BSD userland: no GNU `readlink -m`, `timeout`, `stat -c`).
-- Access by SSH key only; the key path is read from `MISTBORN_SSH_KEY` and the user from
+- Access by SSH key only (row NA-13 of section 6.1); the key path is read from `MISTBORN_SSH_KEY` and the user from
   `MISTBORN_SSH_USER` (variable names only); neither value is ever written to a file, log or evidence
   record. This plan uses, stores and writes no password: no password file, no prompt capture, no `sshpass`. The operator decision record of 2026-12-18 says access details for this host were given in chat and not stored; that credential therefore exists outside this plan (chat and session logs; persistence UNCONFIRMED), see the rotation question in section 9. The operator
   starts the session and attends it; an agent does not hold the key.
-- Scenarios: S-FRESH, S-PIN, S-NOPOPPLER (poppler absent on a stock macOS) in a throwaway directory at a non-scratch work location on the
-  host with its own declared byte budget and free-space floor (section 6; no scratch clone, §12.9(3)); no change outside it; the host is not rebooted or suspended (§12). Host unreachable = recorded
+- Scenarios: S-FRESH, S-PIN, S-NOPOPPLER (poppler absent on a stock macOS) in a throwaway directory at a non-scratch, non-checkout work location on the
+  host with its own declared byte budget and free-space floor, set as that host's `HELIX_WORK_DIR` (section 6; no scratch clone, §12.9(3)); no change outside it; the host is not rebooted or suspended (§12). Host unreachable = recorded
   `topology_unsupported` or `hardware_not_present` SKIP, never a pass.
 
 ## 5. Live suites, evidence and determinism
@@ -217,30 +222,67 @@ least 3 times (§11.4.50).
   values or written, except the one sanctioned subshell read of the operator key file by variable name (§11.4.10; read pattern §11.4.279(E); section 11).
 - No real claude, kimi, pi or opencode is started; per-agent live checks are the operator's own steps
   (catalogue section 4a). Live legs with real providers and the network are allowed tonight under the bounded budget of section 12; outside that budget no model call is made.
-- Network, scoped: consumer runs are OFFLINE by default and the hermetic suite runs and S-OFFLINE cut the
-  network for real (a network namespace or a blackholed route), never a mocked fetch. The only exceptions are
-  these NAMED, budgeted network legs, each bounded by `--timeout` and a recorded count and byte budget, and run
-  in the post-tag window of section 10: N1 recursive submodule init from the remote URLs (S-FRESH); N2 `git fetch`
-  in `scripts/update.sh` (S-PIN, S-REUPDATE); N3 the pull-request path of section 7; N4 the section 13
-  inventory; N5 hosting-platform read-backs (`git ls-remote`, visibility, §11.4.303(B), §11.4.299(F)). Model and
-  provider calls are a separate class: only the budgeted legs of section 12 (operator decision 2026-12-18).
-  Alternatively N1 and N2 may use local mirrors (`url.<mirror>.insteadOf` with `update.sh --no-fetch`); the run
-  records which form it used.
+- Network: ONE table, section 6.1. Consumer runs are OFFLINE by default and the hermetic suite runs and S-OFFLINE
+  cut the network for real (a network namespace or a blackholed route), never a mocked fetch. A network action
+  runs only if it is a row of the table, in a window and under an authorisation that row names, inside the
+  count and byte budget recorded for that row; nothing else in this plan restates or widens that rule.
 - Host safety (§12): load average below 25 (stricter than the recorded operator policy of pause above 50 and stop above 60 for long runs; stricter is safe) checked before starting each
   scenario and every 60 seconds during long ones; memory under the 60 percent ceiling (§12.6); thread and
   process headroom (§12.12); free disk above the declared floor on the receiving volume (§12.9); the
   suite runs in the background with no synchronous call over about 5 minutes (§11.4.89(G)); no
   suspend, reboot or poweroff ever. Scratch lives on `/mnt/DATA7TB/claude-tmp`, and no
   `git clone` or `git worktree` inside a scratch area, without exception (§12.9(3)): an isolated checkout
-  (S-FRESH and every scenario that needs a clone) goes to the work-data location resolved by
-  `scripts/lib/helix_work_dir.sh` (or a verified reflink clone) with its own byte budget, never under the scratch root. Budgets: `scripts/lib/storage_budget.sh` is the mechanism (§12.9(1), (2)); the scratch byte budget, the work-data byte budget and the free-space floor are operator-declared values recorded before the first run (none is chosen by this plan), and a run REFUSES to start until all three are declared; over-budget is a refusal, not a warning.
+  (S-FRESH and every scenario that needs a clone) goes to the work-data location, with its own byte budget, never under the scratch root. That location is set EXPLICITLY: `HELIX_WORK_DIR` is exported to a dedicated directory on a large volume outside every consumer checkout (on `mistborn.local` likewise, a directory of that host), because the resolver `scripts/lib/helix_work_dir.sh`, with no override, resolves to `<checkout>/.helix/work` (created, and not git-ignored: measured by the round-3 reviewer), which would put the clones inside the live checkout, break S-NOCOMMIT and, for a consumer on `/`, fill the root file system. Before the first clone the run records `helix_work_report` and refuses to start unless its `source` line reads `HELIX_WORK_DIR` and the resolved path is outside every consumer checkout. The scripts under test are run with `TMPDIR` set to a per-run subdirectory of that location (a sibling of the clone, never inside it: `update.sh` refuses a `TMPDIR` inside the root), recorded in the evidence, and inside its byte budget: `update.sh` creates its run directory and, for a rebase or a dirty tree, a temporary linked `git worktree` under `${TMPDIR:-/tmp}`, so without this the worktree lands in `/tmp` on the root file system. That a tool under test creates a worktree in a temp or work area at all is itself a deviation from §12.9(3), filed as an owed item (section 9, G13), not accepted silently. Budgets: `scripts/lib/storage_budget.sh` is the mechanism (§12.9(1), (2)); the scratch byte budget, the work-data byte budget and the free-space floor are operator-declared values recorded before the first run (none is chosen by this plan), and a run REFUSES to start until all three are declared; over-budget is a refusal, not a warning. The same rule applies to the network count and byte budgets of section 6.1: operator-declared, recorded before the first run, refuse until declared.
 - Destructive paths: only `safe_rm_rf` or `${VAR:?}`-guarded deletes inside a created sandbox (§11.4.287).
 - Only processes started by the run are signalled, by pid; never `kill -1` or a pgid of 1 or less
   (§11.4.263).
 
+### 6.1 Network action table (single source)
+
+Derived again for revision 6 from the tools' own code, read 2026-12-18 at the commit of revision 5 (line numbers are those of that
+commit): `scripts/update.sh`, `scripts/setup.sh`, `scripts/post_update_hook.sh`,
+`scripts/agent_extensions/install_pi_required_packages.sh`, `scripts/lib/helix_work_dir.sh`, plus the plan's own
+steps. This table is the ONLY statement of when the plan touches a network; every other section refers to a row id
+(`NA-nn`). UNCONFIRMED: actions a consumer's own suites or scripts perform, which are read at execution time and
+added as rows before they run (a missing row means the action does not run).
+
+Windows. W0 = before the tag, against the CANDIDATE: a commit of `main` that is present on every upstream
+(read back, §11.4.299), which a candidate pre-release tag (`-pre-N`) may name. Evidence gathered in W0 counts toward the
+tag gate (section 8.1) only if the commit that is finally tagged has the same tree hash as the commit tested; any
+later change to the candidate voids it. W1 = after the tag, against the released tag. Moving a consumer's real pin is a
+W1 pull request; in W0 every pin move happens in a throwaway clone only.
+
+Budget owner for every row: the operator declares the count budget, the byte budget and the per-call `--timeout`
+before the first run, recorded in one tracked budget file (§11.4.35); a row whose budget is undeclared is refused,
+as the storage budgets of section 6 are. Authorisation column: `G12` = a recorded operator decision for that window
+is still owed (open question G12, section 9) and the row is refused until it is recorded; `G8` = the operator decision
+of 2026-12-18 (tonight only, minimal, bounded, section 12); `attended` = the operator runs it; `none` = no network.
+
+| ID | Action | Tool and command, from its own code | Used by | Window | Authorisation | Offline alternative |
+| --- | --- | --- | --- | --- | --- | --- |
+| NA-01 | Clone source of the throwaway clone | `git clone` of the consumer from its remote | S-FRESH, every scenario | W0, W1 | G12 | `git clone` from the local live checkout path, read-only to the source (file protocol), then the same scenario; the run records which form was used |
+| NA-02 | Recursive submodule init | `git submodule update --init --recursive` (also run inside `setup.sh` for a declared submodule, line 1359) | S-FRESH | W0, W1 | G12 | `-c url.<mirror>.insteadOf=<remote>` with `-c protocol.file.allow=always` pointing at local mirrors built from objects already on the host, and a NORMAL run (never `--no-fetch`, which skips the fetch the scenario exists to exercise) |
+| NA-03 | `setup.sh` reachability and tag read-back | `hs_probe`: `git ls-remote` bounded by 30 s (line 915); tag check `git ls-remote origin refs/tags/<tag>` (line 819); `git submodule add` only when the constitution is absent (line 1400); the curl bootstrap mode is NOT used (the plan runs `setup.sh` from a file) | S-FRESH | W0, W1 | G12 | the same local-mirror `insteadOf` form; with nothing reachable `setup.sh` reports it and the scenario records the observed outcome |
+| NA-04 | `update.sh` fetch | `git fetch --no-recurse-submodules <remote>` per remote and per branch (lines 751, 764, 888); `--unshallow` or `--deepen` when needed (line 905); a third-party submodule's pinned commit is fetched when absent (lines 1371-1387); `--dry-run` does no fetch | S-PIN, S-REUPDATE, S-DIRTY | W0, W1 | G12 | local mirror via `insteadOf` and a normal run; or `--no-fetch` with remote-tracking refs seeded earlier by a recorded NA-04 fetch. The two forms are never combined in one run |
+| NA-05 | Deliberate absence of network | a network namespace or a blackholed route; not a network action | S-OFFLINE | W0, W1 | none | n/a (it is the offline form) |
+| NA-06 | Agent extension wiring | `pi install <source>` bounded by a timeout (`install_pi_required_packages.sh` line 348), reached from `setup.sh` and `post_update_hook.sh` unless `AGENT_EXTENSIONS=off` | per-agent wiring checks | W1, operator-attended on the real agent | attended | `AGENT_EXTENSIONS=off` in every other run; with a fake `HOME` and no agent on `PATH` the wiring reports `unsupported` and makes no call (S-AGENTLESS) |
+| NA-07 | A consumer's own live suites reaching real services | declared by each consumer's `Makefile` or suite scripts, read at execution time | section 4.2, 4.3, 4.4 live suites | W0, W1 | G12 | services started locally and rootlessly on the host are LIVE and need no row; a service reachable only over the network is a SKIP with its blocker, never a stub |
+| NA-08 | Container image pulls | the containers submodule's pull (rootless, §11.4.76), as each consumer declares it | section 4.3 and any consumer with containers | W0, W1 | G12; byte budget is the work-data budget | images already present locally; otherwise a SKIP naming the image |
+| NA-09 | Pull-request path | `git push` of a task branch, then the hosting platform's CLI or API for pull request create, review request, review and merge read-back (section 7) | section 7 | W1; in W0 only for the plan's own pull request on this repository | G12 | none; a blocked push is reported BLOCKED with the exact error |
+| NA-10 | Hosting-platform read-backs | `git ls-remote`, `scripts/sync/verify_upstream_parity.sh`, `scripts/sync/verify_unmerged_have_prs.sh`, the platform's visibility query (§11.4.303(B), §11.4.299(F)) | sections 7, 8, 11, 13 | W0, W1 | G12 | none; exit 2 (cannot determine) is never a pass |
+| NA-11 | Repository creation and first push | the platform's repository-create call, then `git push` fast-forward (section 13 rules 2-4) | section 13 | W1, only after NA-12 | G12 and the visibility decision of section 13 rule 2 | none; BLOCKED |
+| NA-12 | Fresh read-only inventory | the platform's existence and visibility queries for every upstream URL (section 13 rule 1) | section 13 | W0, W1, immediately before NA-11 | G12 | none |
+| NA-13 | `mistborn.local` session | `ssh` with the key named by `MISTBORN_SSH_KEY`, user by `MISTBORN_SSH_USER` (section 4.5) | section 4.5 | W0, W1 | attended | host unreachable = SKIP `topology_unsupported` or `hardware_not_present` |
+| NA-14 | Firebase CLI calls | `firebase projects:list`, `apps:list`, create and distribute commands (section 11) | section 11 | W1 only, after the consumer's gate state is `RELEASABLE` | G12 | none; BLOCKED with the exact error |
+| NA-15 | Model and provider calls | the provider legs of section 12 | section 12, `tests/jev_live/run_matrix.sh` | W0 tonight only (the section 12 window); no W1 window is granted | G8 for tonight; W1 is owed under G12 | a missing credential or an undeclared cap is an honest SKIP naming the variable only |
+
+Class check (§11.4.276(C)). The table is the class "network action"; its members were enumerated from the code and the
+plan steps above, not from the previous list. A new network action found at execution time is first a new row
+(window, authorisation, offline alternative, budget) and then a step.
+
 ## 7. PR path to main per repository
 
-Per the consumer's recorded delivery mode. For repositories declaring `pr` (§11.4.297): one task branch
+Per the consumer's recorded delivery mode. The network actions of this section are rows NA-09 and NA-10 (windows and authorisation there). For repositories declaring `pr` (§11.4.297): one task branch
 per task id, one pull request, reviewers read back from the platform, independent GO on the exact head
 (§11.4.209 substrate), landing as a fast-forward or a MERGE COMMIT whose second parent is the reviewed head per the declared form (never squash or
 rebase), branch retired only after its head is on `main` on every upstream. Where a consumer declares
@@ -266,8 +308,13 @@ rebase), branch retired only after its head is on `main` on every upstream. Wher
 
 ## 8. Pre-flight checklist before the v74 tag
 
-Each consumer must show, with evidence, before the tag `helixconstitution-v74` is cut. Items marked
-"parent" are owned by this repository.
+The gate is split by window (section 6.1) so that nothing needed before the tag can exist only after it.
+Items marked "parent" are owned by this repository.
+
+### 8.1 Before the tag: candidate-based evidence (window W0)
+
+The candidate is the commit of `main` that will be tagged, present on every upstream, optionally named by a `-pre-N`
+tag. Evidence on the candidate counts only if the tagged commit has the same tree hash.
 
 - [ ] parent: `-pre-N` release grammar landed (resume plan item 2); S1 retest-evidence landed (item 3).
 - [ ] parent: §11.4.40 full-suite retest GREEN on the candidate fingerprint, deterministic, verdict
@@ -280,14 +327,24 @@ Each consumer must show, with evidence, before the tag `helixconstitution-v74` i
   mode, install/update entry points, declared test commands).
 - [ ] each consumer: a tracked `helix-deps.yaml` listing the constitution and every own-org submodule
   (§11.4.31), and the scaffold verifier reports PASS for it.
-- [ ] each consumer: its constitution pin is the commit that will be tagged or a recorded, intentional
-  older pin with the reason.
 - [ ] each consumer: S-FRESH, S-PIN, S-REUPDATE, S-DIRTY, S-OFFLINE, S-NOPOPPLER, S-NOBWRAP, S-AGENTLESS
-  evidence stored and judged.
+  run in W0 against the candidate, in throwaway clones (the consumer's real pin is not moved), evidence stored
+  and judged, using only the section 6.1 rows allowed in W0 with their authorisation recorded. S-NOPOPPLER
+  stays UNCONFIRMED until the operator restates the decision (G12).
 - [ ] each consumer: no secret in tree or history of a public repository (credential scan with a control
   needle, §11.4.10, §11.4.303).
 - [ ] each consumer: all branches with unique commits have an open PR or a recorded exemption (§11.4.302).
 - [ ] Naked But: wired (`helix-deps.yaml`, setup run, declared test commands) and its real artifact identified.
+
+### 8.2 After the tag: release evidence (window W1)
+
+Not a precondition of the tag. These close Phase 7 (section 10).
+
+- [ ] each consumer: the W0 scenarios repeated against the released tag, N of at least 3 identical.
+- [ ] each consumer: its constitution pin equals the released tag commit (or a recorded reason), moved by a pull
+  request and read back from the consumer's `main` on every upstream.
+- [ ] the live suites, Firebase leg (section 11) and repository creation (section 13) that section 6.1 allows
+  only in W1.
 
 ## 9. Blockers, owners, open gaps
 
@@ -300,20 +357,23 @@ Each consumer must show, with evidence, before the tag `helixconstitution-v74` i
 | G5 | mistborn.local reachability and the macOS userland differences (SSH key by variable name, no password) | operator | operator-attended; nothing recorded |
 | G6 | Resume-plan items 2, 3 (pre-N grammar, S1) must land before the tag | parent track | open per CONTINUATION |
 | G7 | Three earlier LLM Catalog findings (CWD-anchored evidence paths, doc reachability exit 3, §11.4.287 guard not registered) status unknown; the guard re-check gates every destructive scenario there | parent track | to be re-read from the tracker |
-| G8 | Network window and paid model budget for live legs | operator | GRANTED 2026-12-18 for tonight, minimal and bounded; concrete caps are a recorded operator decision, not agent-chosen (section 12) |
+| G8 | Paid model budget and network for live model legs, tonight | operator | GRANTED 2026-12-18 for tonight, minimal and bounded; concrete caps are a recorded operator decision, not agent-chosen (section 12) |
 | G9 | Any repository the fresh section 13 inventory shows absent: creation after that inventory (Naked But already exists, PRIVATE) | execution agent, operator confirms visibility | OPEN |
 | G10 | Operator questions: (a) rotate the access credential for mistborn.local that was given in chat (not named here)? (b) record how a first baseline is accepted per product (§11.4.298(D)); (c) name Firebase Hosting as HOSTED-STATIC-FILES if used (§11.4.298(H)) | operator | OPEN |
 | G11 | Operator decisions 2026-12-18 recorded: canonical constitution repository is `HelixDevelopment/constitution`; Firebase configuration and secrets live in two PRIVATE repositories per consumer under `vasic-digital`; Codeberg is removed everywhere | operator | CLOSED (recorded here; execution of the removals is separate work) |
+| G12 | Operator decisions owed for the section 6.1 table: (a) authorise the network rows marked G12 in window W0 and in window W1, with their count and byte budgets and `--timeout`; (b) whether any model or provider window exists after the tag (row NA-15 has none); (c) restate the poppler decision for S-NOPOPPLER (two agent-memory entries read differently); (d) which reason code a missing-credential SKIP carries (see section 10 exit) | operator | OPEN, nothing runs on a G12 row until recorded |
+| G13 | Owed tool items found by the round-3 review, to be filed (§11.4.302): `helix_work_dir.sh` resolves to a project-local path that is not git-ignored; `update.sh` creates a linked worktree under `${TMPDIR:-/tmp}` against §12.9(3); §11.4.289(E) cites `credentials_absent`, which is not in the §11.4.69 closed set | parent track | OPEN, to file |
 
 ## 10. Sequencing and Phase 7 exit criteria
 
 Order, consistent with the resume plan in `docs/CONTINUATION.md`:
 
-1. Parent lands its tag blockers (G6), then the operator runs the manual QA catalogue, then the tag
-   `helixconstitution-v74` (production class) is cut. Nothing in sections 3 and 4 gates on the tag EXCEPT
-   that the consumer runs against the released tag, so consumer runs start from the tag. A dry rehearsal
-   against `-pre-N` tags is permitted earlier for scenario shakedown and proves nothing about v74.
-2. Phase 7 round 1: LLM Catalog `update.sh` from the released v74, scenarios S-*, live suites. Helix
+1. Parent lands its tag blockers (G6) and a candidate commit exists on `main` on every upstream (optionally named
+   by a `-pre-N` tag). In window W0 the consumers run the scenarios against that candidate (section 8.1,
+   throwaway clones, section 6.1 rows). The operator runs the manual QA catalogue, then the tag
+   `helixconstitution-v74` (production class) is cut on that same tree. Evidence from W0 is valid for the tag
+   gate; a `-pre-N` run on a commit whose tree differs from the tagged one is shakedown only.
+2. Phase 7 round 1, window W1: LLM Catalog `update.sh` from the released v74, scenarios S-*, live suites. Helix
    Terminator in parallel (independent repositories; two agents at a time as a plan choice (§12 sets no number; the bounds of section 6 apply)).
 3. Fix every finding at root cause in the owning repository (this constitution or the consumer), reproduce
    first, regression guard, independent review, PR, per-upstream read-back, then a new round.
@@ -322,13 +382,15 @@ Order, consistent with the resume plan in `docs/CONTINUATION.md`:
 
 Phase 7 loop exits when, for every consumer in section 2 that has a location:
 
-- one full round (all of section 3, all declared live suites) finishes with zero open findings, repeated
+- one full round in window W1 (all of section 3, all declared live suites) finishes with zero open findings, repeated
   N of at least 3 identical results; a round with any FAIL, BLIND or ERROR restarts the count;
 - every fix is merged to `main` of its repository through the delivery mode and read back as present on
   every upstream (parity table, no `MIRROR-LAG`, no `UNREACHABLE`);
 - every consumer's pin equals the released v74 commit (or a recorded reason), read back from the
   consumer's `main`;
-- SKIPs are only honest, closed-reason ones (§11.4.69) with a tracked item, none counted as a PASS;
+- SKIPs are only honest ones with a tracked item, none counted as a PASS: a closed-reason SKIP (§11.4.69), or a
+  missing-credential SKIP that carries the marker `no-closed-set-code` and the variable name (§11.4.303(C): the closed
+  set has no credential code) and is listed in the findings as a gap, not as coverage;
 - no open item in the operator's tracker is owned by this plan; the findings list names each item id
   (§11.4.302(B));
 - Naked But either completed the same round or the operator recorded a decision to exclude it. Until one
@@ -336,19 +398,19 @@ Phase 7 loop exits when, for every consumer in section 2 that has a location:
 
 ## 11. Firebase release plan (after the v74 tag)
 
-Planned only; nothing is executed now and no Firebase command has been run. Scope (operator answer):
+Planned only; nothing is executed now and no Firebase command has been run. Every network call here is row NA-14 (window W1 only). Scope (operator answer):
 LLM Catalog, Helix Terminator and Naked But. Each item below becomes a tracked item (§11.4.202) before it
 is started.
 
 - Variants: per app, a debug (dev) variant and a production (release) variant, each its own Firebase
   project or app registration as the operator confirms at execution time. Every service, API and app on
   every platform the consumer ships (platform list read from each consumer, not assumed).
-- Creation: Firebase CLI only (project, app registration, hosting or distribution targets), with a
+- Creation: Firebase CLI only (row NA-14) (project, app registration, hosting or distribution targets), with a
   read-back of each created object (`firebase projects:list`, `apps:list`) as evidence. A command that
   fails is reported BLOCKED with its exact error; nothing is faked.
 - Config and secrets: every generated config file and every secret lives ONLY in a PRIVATE nested git
   submodule per §11.4.303, two PRIVATE repositories per consumer (debug and production configuration, signing material and the FCM service account), nested as submodules, under the `vasic-digital` organisation (operator decision 2026-12-18; names decided at execution). Visibility of every
-  upstream of that submodule is read back from the hosting platform (1) before the submodule is first added,
+  upstream of that submodule is read back from the hosting platform (row NA-10) (1) before the submodule is first added,
   (2) before every push and (3) immediately after every push (§11.4.303(B)); only `PRIVATE` passes, and a
   non-`PRIVATE` reading after a push opens a §11.4.303(H) incident. Public repositories hold only the gitlink and the declaration. Absent submodule = every
   dependent build and release refuses, no fallback. Keys encrypted at rest; the passphrase is the operator's.
@@ -373,7 +435,7 @@ Honest boundary (§11.4.6): this plan states what to measure; it does not claim 
 ## 12. Live budget for tonight's real-provider legs
 
 Operator decision 2026-12-18: live legs with real providers and the network are allowed TONIGHT, with
-MINIMAL calls and a bounded budget. The budget is consumer DATA (§11.4.35, §11.4.289(G)): every value
+MINIMAL calls and a bounded budget. These legs are row NA-15 of section 6.1; the window below is W0 only, and no post-tag model window is granted (question G12(b)). The budget is consumer DATA (§11.4.35, §11.4.289(G)): every value
 below is a placeholder to be filled in the consumer's tracked budget file BEFORE the first live call; a
 leg whose row still holds a placeholder does not run (it is a SKIP, never a stub). No credential value is
 written anywhere; each is referenced by variable name only and read in a subshell.
@@ -394,9 +456,9 @@ Rules:
    call cap is reached; the spend cap is reached or usage cannot be read back; two consecutive non-2xx
    answers from one provider; a quota or rate-limit signal; host load above the section 6 bound; the operator says stop. A missing credential variable is not an abort: that leg is an honest SKIP naming the variable only.
 4. No retry loop: a failed call is recorded, and re-run only after a root-cause note (§11.4.292, §11.4.267).
-5. Network window: tonight only, from the start the operator names; legs run in the background (§11.4.89).
+5. Window: tonight only, from the start the operator names; legs run in the background (§11.4.89). The cap file is the one budget file of section 6.1 (operator-declared, refuse until declared).
 6. Model-class legs additionally need a fresh `llmctl require-validated` PASS under `LLMCTL_VALIDATE_STRICT=1` where §11.4.277 applies.
-7. The cap values are filled only by a recorded operator decision (§11.4.66). Sequencing: section 10 starts consumer runs from the released tag, which cannot exist tonight, so tonight's paid legs are a pre-tag rehearsal that proves nothing about v74.
+7. The cap values are filled only by a recorded operator decision (§11.4.66). Sequencing: tonight's legs are in window W0; they count as candidate evidence only if they run against the candidate commit of section 6.1 (same tree as the tag); run earlier they are shakedown and prove nothing about v74. A provider-backed leg that has no window after the tag is a SKIP in W1 with the variable named, until G12(b) is decided.
 8. The budget file path, its values and the actual calls made are recorded in the consumer's evidence
    directory; a run that exceeds a cap is a defect, not a footnote.
 
@@ -410,7 +472,7 @@ measured visibility below is UNCONFIRMED until the fresh inventory of rule 1 rec
 `HelixDevelopment/terminator` and `<owner>/llm_catalog` exist and are public; `<owner>/naked_but`
 exists and is PRIVATE.
 
-Rules for creation (executed in a later, authorised step; nothing is created by this document):
+Rules for creation (executed in a later, authorised step, window W1; nothing is created by this document; the network actions are rows NA-10, NA-11 and NA-12 of section 6.1):
 
 1. Re-run the inventory immediately before creating anything, read-only, and record its output (path,
    sha256, time) as evidence; create only what the fresh inventory shows absent.
@@ -448,5 +510,6 @@ re-run the reachability gate. Their content, summarised:
 | 1 | 2026-12-18 | first plan |
 | 2 | 2026-12-18 | Naked But path, Firebase release plan, no-bwrap SKIP |
 | 3 | 2026-12-18 | operator answers: repo paths, live budget section 12, PR mode and repo-creation rules section 13, pdftotext setup-only, no-bwrap exit 77, production-plans cross-reference section 14 |
-| 5 | 2026-12-18 | applies review round 2 of revision 4: scoped network legs N1-N5, work-data location on every host, storage budget rule, separate scan-needle file, mask token `<USER>`, real commit time |
 | 4 | 2026-12-18 | applies the independent review of revision 3: invite addresses and account handle removed (referenced as a private store), HOME handling per §11.4.287, no clone in scratch, manifest has no network column, evidence masking and scan rule, three-point visibility read-back, third earlier LLM Catalog defect, live-record fields, first-baseline and HOSTED-STATIC questions, delivery-config first step, operator decisions recorded |
+| 5 | 2026-12-18 | applies review round 2 of revision 4: scoped network legs N1-N5, work-data location on every host, storage budget rule, separate scan-needle file, mask token `<USER>`, real commit time |
+| 6 | 2026-12-18 | structural replacement after review round 3 (R5-1 to R5-10): one network action table (section 6.1) with windows W0 and W1, authorisation and offline alternative per row, replaces the prose rules; tag gate split into 8.1 (candidate evidence) and 8.2 (release evidence); explicit `HELIX_WORK_DIR` with recorded report; `TMPDIR` for `update.sh`; `insteadOf` no longer paired with `--no-fetch`; S-DIRTY and S-OFFLINE oracles match the tools' real output; S-NOPOPPLER marked UNCONFIRMED; missing-credential SKIP marker; questions G12, owed items G13 |
