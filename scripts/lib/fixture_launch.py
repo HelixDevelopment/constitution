@@ -7,13 +7,17 @@ Purpose
   the kernel keyring (shared with the host user; request_key runs a host usermode helper), core dumps (a host usermode helper),
   per-user kernel quotas, the terminal ioctls, and every syscall family that reaches the host outside the namespaces. Listing
   those one by one did not converge, so this stage closes them BY PROPERTY, before bwrap runs, in five steps:
-    1  every file descriptor above 2 is closed;
+    1  every file descriptor above 2 is closed (up to the soft RLIMIT_NOFILE, then whatever /proc/self/fd still lists);
     2  the process joins a NEW anonymous session keyring (the host session keyring is not inherited);
     3  RLIMIT_CORE is set to exactly 1 (soft and hard): the kernel does not run a pipe core_pattern helper for a limit of 1;
     4  a seccomp filter is built from the DENY CLASSES below (default allow; each class is a property of a kernel facility, not a
        list of mounts) and handed to bubblewrap with --seccomp;
-    5  bubblewrap is exec'd: /usr/bin/bwrap with the arguments after `--`.
-  The filter is a DENYLIST: a syscall that is not in a class below is allowed. That is a stated limit (KNOWN_UNCOVERED).
+    5  bubblewrap is exec'd (execve) with a MINIMAL EXPLICIT ENVIRONMENT (MINENV: PATH and LC_ALL): bubblewrap stays pid 1 of the
+       sandbox with the caller's uid, so whatever environment it was started with is readable at /proc/1/environ (review ds_s4 F4-1);
+       `--clearenv` only clears the child's. The caller's environment must therefore never reach bubblewrap at all.
+  The syscall filter is a DENYLIST: a syscall that is not in a class below is allowed. That is a stated limit (KNOWN_UNCOVERED). The
+  SOCKET policy inside it is a WHITELIST (SOCKET_POLICY below): everything not named is refused, including every unknown family,
+  type and protocol, because an unknown one makes the kernel run the host's modprobe as root (review ds_s4 F4-3).
 
 Usage
   fixture_launch.py run [--bwrap <absolute path>] -- <bwrap arguments...>
@@ -21,6 +25,8 @@ Usage
                                                      exit 2 on a setup failure
   fixture_launch.py session-id                       print the serial of the caller's session keyring (decimal), -1 if none
   fixture_launch.py selfcheck                        exit 0 when the filter can be built here, 77 when libseccomp is unusable
+  fixture_launch.py policy-sweep                     print the socket rule set's verdict for every family 0..255, type 0..31 and a
+                                                     protocol grid, from the rule data alone (NO system call is made; safe anywhere)
   fixture_launch.py dump                             print the classes, the resolved syscall numbers and the known-uncovered list
   fixture_launch.py child-test [--control]           apply the filter to THIS process (or not: --control) and print the errno of
                                                      each denied call made with zero arguments; refuses to run with capabilities
@@ -33,6 +39,8 @@ import os
 import sys
 
 BWRAP = "/usr/bin/bwrap"
+# the ONLY environment bubblewrap itself is started with (a whitelist: nothing of the caller's environment is inherited)
+MINENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
 SCMP_ACT_ALLOW = 0x7FFF0000
 SCMP_CMP_MASKED_EQ = 7  # enum scmp_compare: NE=1 LT=2 LE=3 EQ=4 GE=5 GT=6 MASKED_EQ=7
 EPERM = errno.EPERM
@@ -60,10 +68,17 @@ CLASSES = [
       "quotactl", "quotactl_fd", "syslog", "settimeofday", "clock_settime", "clock_adjtime", "adjtimex", "sethostname",
       "setdomainname", "iopl", "ioperm", "vhangup", "nfsservctl", "_sysctl", "uselib"]),
 ]
-# socket(2) and socketpair(2): the only address families a fixture needs are AF_UNIX (1), AF_INET (2) and AF_INET6 (10); every other
-# family (netlink, packet, vsock, bluetooth, can, alg, ...) reaches a kernel subsystem that is not namespaced or is a host channel.
-SOCKET_ALLOWED = (1, 2, 10)
-SOCKET_FAMILY_RANGE = 64  # families 0..63 are denied unless allowed; the kernel's AF_MAX is below this (a larger value is EAFNOSUPPORT)
+# socket(2) and socketpair(2) POLICY, a whitelist: the kernel runs the HOST's /sbin/modprobe (as root, in the host namespaces) when a
+# family, a type or a protocol is not registered (request_module "net-pf-F", "net-pf-F-proto-P", "net-pf-F-proto-P-type-T"), so every
+# argument of the call is restricted, not only the family. Allowed (and nothing else):
+#   AF_UNIX (1)  with protocol 0, any type
+#   AF_INET (2) and AF_INET6 (10): SOCK_STREAM (1) with protocol 0 or 6 (TCP), SOCK_DGRAM (2) with protocol 0 or 17 (UDP)
+# The type is compared on its low 4 bits (the kernel's SOCK_TYPE_MASK; the flag bits above are not part of the type).
+SOCKET_UNIX = 1
+SOCKET_IP_FAMILIES = (2, 10)
+SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES  # the whole family whitelist
+SOCKET_IP_PAIRS = ((1, (0, 6)), (2, (0, 17)))  # (type, protocols)
+SOCKET_TYPE_MASK = 0xF
 # ioctl(2) on the terminal: the command is the low 32 bits of the argument (the kernel's ioctl takes an unsigned int)
 IOCTL_DENIED = (("TIOCSTI", 0x5412), ("TIOCLINUX", 0x541C), ("TIOCCONS", 0x541D))
 
@@ -71,7 +86,8 @@ IOCTL_DENIED = (("TIOCSTI", 0x5412), ("TIOCLINUX", 0x541C), ("TIOCCONS", 0x541D)
 KNOWN_UNCOVERED = [
     "any syscall that is not in a class above (the filter is a denylist; a syscall added by a newer kernel is allowed)",
     "per-user kernel limits shared with the host: process count (RLIMIT_NPROC), open files, memory, CPU, and the disk space of the scratch volume",
-    "reads of host information through /proc and /etc (the files are readable by the user; nothing there is meant to be secret)",
+    "reads of host information through /proc and /etc (readable by the user): /proc/keys and /proc/key-users list the host's keyrings (visible, not usable: keyctl is denied); the sandbox's own /proc/*/environ holds only the minimal environment",
+    "a socket created later inside a HELIX_FIXTURE_ROBIND directory (the vetting is a one-time scan of live content)",
     "network egress by a host that gives a new network namespace a route (the namespace is empty; no interface but lo)",
     "a kernel, bubblewrap, libseccomp or user-namespace vulnerability",
     "a host usermode helper that acts on an event the sandbox can still cause (for example a filesystem or device event outside the classes above)",
@@ -98,6 +114,68 @@ class ArgCmp(ctypes.Structure):
     _fields_ = [("arg", ctypes.c_uint), ("op", ctypes.c_int), ("datum_a", ctypes.c_uint64), ("datum_b", ctypes.c_uint64)]
 
 
+def complement_rules(values, nbits):
+    """A whitelist as the MINIMAL set of (mask, datum) prefix patterns that match EVERY nbits-bit value NOT in `values` (a binary trie:
+    at each bit of each allowed value, the sibling branch that is not itself on the path of an allowed value is denied whole). The
+    result matches x when (x & mask) == datum; an unknown value can therefore never slip through a gap between listed numbers."""
+    vals = set(values)
+    prefixes = {(0, 0)}  # (length, prefix value) of every prefix of an allowed value, the empty prefix included
+    for v in vals:
+        for k in range(1, nbits + 1):
+            prefixes.add((k, v >> (nbits - k)))
+    out = []
+    for k, pre in sorted(prefixes):
+        if k == nbits:
+            continue
+        for bit in (0, 1):
+            child = (k + 1, (pre << 1) | bit)
+            if child not in prefixes:
+                shift = nbits - (k + 1)
+                out.append((((1 << (k + 1)) - 1) << shift, child[1] << shift))
+    return out
+
+
+def socket_rules():
+    """The deny rules of the socket policy as data: a list of rules, each a tuple of (arg index, op, mask, datum) that must ALL match
+    (libseccomp's AND; one comparison per argument, which libseccomp requires). A call is denied when ANY rule matches; a call that
+    matches none is allowed. The kernel reads the three arguments as 32-bit ints, so every compare is a MASKED_EQ on the low 32 bits
+    (stray high bits are ignored here exactly as they are by the kernel). Every set below is a WHITELIST turned into deny rules by
+    complement_rules: no number that is not named is allowed."""
+    M = SCMP_CMP_MASKED_EQ
+    rules = []
+    for mask, datum in complement_rules(SOCKET_ALLOWED, 32):  # family
+        rules.append(((0, M, mask, datum),))
+    for mask, datum in complement_rules((0,), 32):  # AF_UNIX: protocol 0 only
+        rules.append(((0, M, 0xFFFFFFFF, SOCKET_UNIX), (2, M, mask, datum)))
+    ip_protos = sorted(set(p for _t, ps in SOCKET_IP_PAIRS for p in ps))
+    ip_types = [t for t, _ps in SOCKET_IP_PAIRS]
+    for fam in SOCKET_IP_FAMILIES:
+        for mask, datum in complement_rules(ip_protos, 32):  # protocol
+            rules.append(((0, M, 0xFFFFFFFF, fam), (2, M, mask, datum)))
+        for mask, datum in complement_rules(ip_types, 4):  # type, on its low 4 bits (SOCK_TYPE_MASK)
+            rules.append(((0, M, 0xFFFFFFFF, fam), (1, M, mask, datum)))
+        for t, ps in SOCKET_IP_PAIRS:  # a protocol that is allowed for another type but not for this one
+            for p in ip_protos:
+                if p not in ps:
+                    rules.append(((0, M, 0xFFFFFFFF, fam), (1, M, SOCKET_TYPE_MASK, t), (2, M, 0xFFFFFFFF, p)))
+    return rules
+
+
+def model_denied(rules, args):
+    """Pure model of the rule set (no system call): True when ANY rule matches the three socket arguments (64-bit values)."""
+    for rule in rules:
+        for idx, op, a, b in rule:
+            v = args[idx]
+            if op == SCMP_CMP_MASKED_EQ:
+                if (v & a) != (b & a):
+                    break
+            else:
+                raise ValueError("unmodelled op %d" % op)
+        else:
+            return True
+    return False
+
+
 def build(lib):
     """Return (ctx, resolved, absent): resolved = [(class, name, number)], absent = [(class, name)]. Raises RuntimeError."""
     ctx = lib.seccomp_init(SCMP_ACT_ALLOW)
@@ -121,9 +199,8 @@ def build(lib):
         nr = lib.seccomp_syscall_resolve_name(n.encode())
         if nr < 0:
             raise RuntimeError("syscall %s is unknown to libseccomp" % n)
-        for fam in range(SOCKET_FAMILY_RANGE):
-            if fam not in SOCKET_ALLOWED:
-                add(ACT_EPERM, nr, (ArgCmp(0, SCMP_CMP_MASKED_EQ, 0xFFFFFFFF, fam),))
+        for cmps in socket_rules():
+            add(ACT_EPERM, nr, tuple(ArgCmp(*c) for c in cmps))
         resolved.append(("socket-family", n, nr))
     nr = lib.seccomp_syscall_resolve_name(b"ioctl")
     if nr < 0:
@@ -153,6 +230,21 @@ def _syscall():
     return libc.syscall
 
 
+def close_fds():
+    """Close every descriptor above 2: up to the soft RLIMIT_NOFILE (not a fixed 4096: review ds_s4 F4-8), then whatever
+    /proc/self/fd still lists (a descriptor above a limit that was lowered after it was opened)."""
+    import resource
+    soft = resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    os.closerange(3, soft if 0 < soft < (1 << 24) else (1 << 24))
+    try:
+        for n in os.listdir("/proc/self/fd"):
+            if n.isdigit() and int(n) > 2:
+                try: os.close(int(n))
+                except OSError: pass
+    except OSError:
+        pass
+
+
 def cmd_run(args):
     bwrap = BWRAP
     if args[:1] == ["--bwrap"] and len(args) >= 2:
@@ -162,7 +254,7 @@ def cmd_run(args):
     bargs = args[1:]
     lib = _need_lib()
     # 1: no inherited descriptor above 2 (a caller descriptor must never reach the sandbox)
-    os.closerange(3, 4096)
+    close_fds()  # step 1
     # 2: a new anonymous session keyring; ENOSYS = a kernel without keyrings (nothing to share). Its serial is handed to the sandbox
     # as HELIX_FIXTURE_SESSKEY so the host side can prove it is not the host's session keyring
     sc = _syscall()
@@ -189,7 +281,7 @@ def cmd_run(args):
     os.set_inheritable(fd, True)
     # 5: bubblewrap
     try:
-        os.execv(bwrap, [bwrap, "--seccomp", str(fd)] + bargs)
+        os.execve(bwrap, [bwrap, "--seccomp", str(fd)] + bargs, MINENV)
     except OSError as e:
         _die("cannot exec %s: %s" % (bwrap, e))
 
@@ -225,10 +317,31 @@ def cmd_dump(_args):
         for c, n in absent:
             if c == cls:
                 print("  ABSENT %s (unknown to this libseccomp or architecture)" % n)
-    print("CLASS socket-family :: AF_UNIX, AF_INET and AF_INET6 only; families 0..%d otherwise EPERM" % (SOCKET_FAMILY_RANGE - 1))
+    print("CLASS socket-family :: WHITELIST: AF_UNIX (protocol 0); AF_INET and AF_INET6 with SOCK_STREAM (protocol 0 or 6) or SOCK_DGRAM (protocol 0 or 17); everything else EPERM (%d rules)" % len(socket_rules()))
     print("CLASS tty-ioctl :: " + " ".join("%s=0x%x" % x for x in IOCTL_DENIED))
     for k in KNOWN_UNCOVERED:
         print("KNOWN_UNCOVERED " + k)
+    return 0
+
+
+def cmd_policy_sweep(_args):
+    """Print `socket fam type proto -> DENY|ALLOW` for the whole grid, from the rule data (a pure model: no system call is made).
+    Families 0..255 and a few large ones (also with stray high bits), types 0..31 (flag bits included), protocols 0..255 and a few
+    large ones. Only the ALLOW lines are printed in full; the DENY count is printed as a total."""
+    rules = socket_rules()
+    fams = list(range(256)) + [1 << 8, 1 << 16, 1 << 31, (1 << 32) | 1, (1 << 32) | 2, (1 << 32) | 10, (1 << 32) | 16]
+    types = list(range(32)) + [0x800 | 1, 0x80000 | 2, 0x80800 | 2, 100]
+    protos = list(range(256)) + [256, 65535, 1 << 31, (1 << 32) | 6, (1 << 32) | 253, 0xFFFFFFFF]
+    n_deny = n_allow = 0
+    for f in fams:
+        for t in types:
+            for p in protos:
+                if model_denied(rules, (f, t, p)):
+                    n_deny += 1
+                else:
+                    n_allow += 1
+                    print("ALLOW %d %d %d" % (f, t, p))
+    print("TOTAL deny=%d allow=%d rules=%d" % (n_deny, n_allow, len(rules)))
     return 0
 
 
@@ -271,6 +384,18 @@ def cmd_child_test(args):
         if r >= 0:
             os.close(r)
         print("socket(%s) %s" % (nm, errno.errorcode.get(e, e) if e else "OK"))
+    # unknown protocol / type on an allowed family: the kernel would run the host's modprobe; 253 and 254 are the experimentation
+    # numbers (no module answers to them), type 100 is no type. Never a protocol that has a module (sctp, dccp ...) is used here.
+    for nm, args in (("AF_INET,STREAM,253", (2, 1, 253)), ("AF_INET,STREAM,254", (2, 1, 254)), ("AF_INET6,DGRAM,253", (10, 2, 253)),
+                     ("AF_INET,type100,0", (2, 100, 0)), ("AF_UNIX,STREAM,253", (1, 1, 253)), ("AF_INET,STREAM,TCP", (2, 1, 6)),
+                     ("AF_INET,DGRAM,UDP", (2, 2, 17)), ("AF_INET6,STREAM,0", (10, 1, 0))):
+        if control and (args[2] in (253, 254) or args[1] == 100):
+            print("socket(%s) SKIPPED" % nm); continue  # unfiltered, the kernel would run the host's modprobe: never done in the control run
+        r = sc(ctypes.c_long(lib.seccomp_syscall_resolve_name(b"socket")), *[ctypes.c_long(a) for a in args])
+        e = ctypes.get_errno() if r < 0 else 0
+        if r >= 0:
+            os.close(r)
+        print("socket(%s) %s" % (nm, errno.errorcode.get(e, e) if e else "OK"))
     # the upper 32 bits of the family are ignored by the kernel: AF_NETLINK | 1<<32 must still be denied
     r = sc(ctypes.c_long(lib.seccomp_syscall_resolve_name(b"socket")), ctypes.c_long(16 | (1 << 32)), ctypes.c_long(2), ctypes.c_long(0))
     e = ctypes.get_errno() if r < 0 else 0
@@ -306,7 +431,7 @@ def lib_ioctl():
 def main(argv):
     if len(argv) < 2:
         _die("usage: fixture_launch.py run -- <bwrap args...> | selfcheck | dump | child-test [--control]")
-    cmds = {"run": cmd_run, "session-id": cmd_session_id, "selfcheck": cmd_selfcheck, "dump": cmd_dump, "child-test": cmd_child_test}
+    cmds = {"run": cmd_run, "session-id": cmd_session_id, "selfcheck": cmd_selfcheck, "policy-sweep": cmd_policy_sweep, "dump": cmd_dump, "child-test": cmd_child_test}
     if argv[1] not in cmds:
         _die("unknown command %r" % argv[1])
     sys.exit(cmds[argv[1]](argv[2:]) or 0)

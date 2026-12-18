@@ -65,7 +65,7 @@ open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$LD/$1" "$2" "$3"
 LENV=(); LCMD=()
 legrun() {
     local n="${1:?}"; shift; LRC=0; LLOG="$S/logs/$n.log"
-    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" ${LENV[@]+"${LENV[@]}"} timeout -k 10 120 ${LCMD[@]+"${LCMD[@]}"} bash "$SUT" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    ( cd "$LD" && exec 7<"$LD/$SUT" 5000<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" ${LENV[@]+"${LENV[@]}"} timeout -k 10 120 ${LCMD[@]+"${LCMD[@]}"} bash "$SUT" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
 }
 hasmsg() { grep -q -- "$1" "$LLOG"; }
 HOSTSESS="$(/usr/bin/python3 -I "$ROOT/scripts/lib/fixture_launch.py" session-id)" || die "session-id"
@@ -85,7 +85,7 @@ else ko "terminal output: escape bytes were not replaced"; fi
 H=scripts/lib/fixture_contain.sh; L=scripts/lib/fixture_launch.py
 MUT=(
 "hm1_share_net|$H|base=(--unshare-all --unshare-user|base=(--unshare-all --share-net --unshare-user"
-"hm2_dev_bind|$H|--proc /proc --dev /dev --tmpfs /tmp --tmpfs /run|--proc /proc --dev-bind /dev /dev --tmpfs /tmp --tmpfs /run"
+"hm2_dev_bind|$H|--proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--proc /proc --dev-bind /dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run"
 "hm3_caller_under_dev|$H|--bind \"\$t\" \"\$t\" --remount-ro /|--bind \"\$root\" /dev/ds_s3_caller --bind \"\$t\" \"\$t\" --remount-ro /"
 "hm5_no_pidns|$H|base=(--unshare-all --unshare-user|base=(--unshare-user --unshare-ipc --unshare-uts --unshare-cgroup --unshare-net"
 "hd_no_ipcns|$H|base=(--unshare-all --unshare-user|base=(--unshare-user --unshare-pid --unshare-uts --unshare-cgroup --unshare-net"
@@ -93,22 +93,26 @@ MUT=(
 "hd_no_cgroupns|$H|base=(--unshare-all --unshare-user|base=(--unshare-user --unshare-pid --unshare-ipc --unshare-uts --unshare-net"
 "hd_userns_allowed|$H|--disable-userns |"
 "hd_sys_ro_bind|$H|--tmpfs /run \"\${binds[@]}\"|--tmpfs /run --ro-bind /sys /sys \"\${binds[@]}\""
-"hd_host_proc|$H|--proc /proc --dev /dev --tmpfs /tmp --tmpfs /run|--ro-bind /proc /proc --dev /dev --tmpfs /tmp --tmpfs /run"
+"hd_host_proc|$H|--proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--ro-bind /proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run"
 "hd_hostns_unnamed|$H|--setenv HELIX_FIXTURE_HOSTNS \"\${hostns# }\")|--setenv HELIX_FIXTURE_HOSTNS \"\")"
 "hd_stdin_file|$H|\"\${args[@]}\" </dev/null 2>&1 )|\"\${args[@]}\" <\"\$launcher\" 2>&1 )"
 "hd_root_writable|$H|--bind \"\$t\" \"\$t\" --remount-ro /|--bind \"\$t\" \"\$t\""
-"hd_no_new_session_env|$H|--chdir \"\$t\" --clearenv|--chdir \"\$t\""
-"hd_tmp_host|$H|--proc /proc --dev /dev --tmpfs /tmp --tmpfs /run|--proc /proc --dev /dev --bind /tmp /tmp --tmpfs /run"
+"hd_tmp_host|$H|--proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--proc /proc --dev /dev --bind /tmp /tmp --tmpfs /run"
 "hd_etc_rw|$H|binds=(--ro-bind /usr /usr --ro-bind /etc /etc)|binds=(--ro-bind /usr /usr --bind /etc /etc)"
 "hd_no_hostname_unshare|$H|--hostname fixture|--hostname fixture --ro-bind /sys/kernel /sys/kernel"
-"ln_fd_leak|$L|os.closerange(3, 4096)|pass"
-"ln_no_seccomp|$L|[bwrap, \"--seccomp\", str(fd)] + bargs|[bwrap] + bargs"
+"ln_fd_leak|$L|    close_fds()  # step 1|    pass"
+"ln_no_seccomp|$L|[bwrap, \"--seccomp\", str(fd)] + bargs, MINENV)|[bwrap] + bargs, MINENV)"
 "ln_keyctl_allowed|$L|[\"add_key\", \"request_key\", \"keyctl\"]|[\"add_key\", \"request_key\"]"
 "ln_add_key_allowed|$L|[\"add_key\", \"request_key\", \"keyctl\"]|[\"request_key\", \"keyctl\"]"
 "ln_request_key_allowed|$L|[\"add_key\", \"request_key\", \"keyctl\"]|[\"add_key\", \"keyctl\"]"
 "ln_inotify_allowed|$L|\"fanotify_init\", \"fanotify_mark\", \"inotify_init\", \"inotify_init1\", \"inotify_add_watch\", \"inotify_rm_watch\"]|\"fanotify_init\", \"fanotify_mark\"]"
-"ln_netlink_allowed|$L|SOCKET_ALLOWED = (1, 2, 10)|SOCKET_ALLOWED = (1, 2, 10, 16)"
-"ln_vsock_allowed|$L|SOCKET_FAMILY_RANGE = 64|SOCKET_FAMILY_RANGE = 40"
+"ln_netlink_allowed|$L|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES + (16,)"
+"ln_vsock_allowed|$L|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES + (40,)"
+"ln_unknown_proto_allowed|$L|    for mask, datum in complement_rules(ip_protos, 32):  # protocol|    for mask, datum in []:  # protocol"
+"ln_unknown_type_allowed|$L|    for mask, datum in complement_rules(ip_types, 4):  # type, on its low 4 bits (SOCK_TYPE_MASK)|    for mask, datum in []:  # type"
+"ln_environ_inherited|$L|os.execve(bwrap, [bwrap, \"--seccomp\", str(fd)] + bargs, MINENV)|os.execv(bwrap, [bwrap, \"--seccomp\", str(fd)] + bargs)"
+"ln_environ_extra_name|$L|MINENV = {\"PATH\": \"/usr/bin:/bin\", \"LC_ALL\": \"C\"}|MINENV = {\"PATH\": \"/usr/bin:/bin\", \"LC_ALL\": \"C\", \"USER\": \"x\"}"
+"ln_fd_above_4096|$L|    close_fds()  # step 1|    os.closerange(3, 4096)"
 "ln_tiocsti_allowed|$L|(\"TIOCSTI\", 0x5412), |"
 "ln_core_limit_unset|$L|resource.setrlimit(resource.RLIMIT_CORE, (1, 1))|pass"
 )
@@ -149,6 +153,12 @@ stubleg eqv_cap; hmf "$H" "--cap-drop ALL --hostname" "--hostname"; legrun eqv_c
 if [ "$LRC" = 0 ] && hasmsg STUB_BODY_RAN; then ok "equivalent mutant (no --cap-drop ALL): CapEff/CapBnd are still zero (probe passes): the flag is defence in depth, not the barrier"
 else ko "eqv_cap: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 
+# equivalent mutant (documented): since bubblewrap itself is exec'd with the minimal environment (launcher MINENV), --clearenv inside
+# changes no variable name any more (it was the only barrier before review ds_s4 F4-1); it stays as defence in depth
+stubleg eqv_clearenv; hmf "$H" "--chdir \"\$t\" --clearenv" "--chdir \"\$t\""; legrun eqv_clearenv
+if [ "$LRC" = 0 ] && hasmsg STUB_BODY_RAN; then ok "equivalent mutant (no --clearenv): the probe passes, because bubblewrap already starts with the minimal environment (defence in depth, not the barrier)"
+else ko "eqv_clearenv: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+
 # ---- ROBIND vetting (S3-5): a directory holding a fifo or a socket, and a socket itself, are refused with exit 2 ----
 mkdir -p "$S/rb_fifo" "$S/rb_sock" && mkfifo "$S/rb_fifo/f" && python3 -I -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$S/rb_sock/s" || die "robind fixtures"
 for pair in "fifo:$S/rb_fifo" "sockdir:$S/rb_sock" "sock:$S/rb_sock/s"; do
@@ -157,6 +167,15 @@ for pair in "fifo:$S/rb_fifo" "sockdir:$S/rb_sock" "sock:$S/rb_sock/s"; do
     if [ "$LRC" = 2 ] && hasmsg "HELIX_FIXTURE_ROBIND" && ! hasmsg STUB_BODY_RAN; then ok "robind (S3-5): $k is refused with exit 2"
     else ko "robind $k: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 done
+# F4-4: a socket below a directory the scan cannot list (mode 0111) is refused, not passed; nothing connects (the refusal is before any sandbox)
+mkdir -p "$S/rb_hidden/sub" && python3 -I -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$S/rb_hidden/sub/s" && chmod 0111 "$S/rb_hidden/sub" || die "robind hidden fixture"
+stubleg rb_hidden; LENV=(HELIX_FIXTURE_ROBIND="$S/rb_hidden"); legrun rb_hidden; LENV=()
+if [ "$LRC" = 2 ] && hasmsg "could not be scanned completely" && ! hasmsg STUB_BODY_RAN; then ok "robind (F4-4): a socket below an unlistable (0111) directory is refused: the scan must complete"
+else ko "robind hidden: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+chmod 0755 "$S/rb_hidden/sub"
+stubleg rb_scan_unchecked; hmf "$H" '[ "$frc" = 0 ] && [ ! -s "$ferr" ] || die' ': || die'; chmod 0111 "$S/rb_hidden/sub"; LENV=(HELIX_FIXTURE_ROBIND="$S/rb_hidden"); legrun rb_scan_unchecked; LENV=(); chmod 0755 "$S/rb_hidden/sub"
+if hasmsg STUB_BODY_RAN; then ok "robind mutant (scan status ignored): the hidden socket is accepted again (the leg above would FAIL)"
+else ko "robind scan mutant SURVIVED: still refused — rc=$LRC $(tail -n 2 "$LLOG" | tr '\n' ' ')"; survivors+=(rb_scan_unchecked); fi
 stubleg rb_vet_removed; hmf "$H" "\\( -type s -o -type p -o -type b -o -type c \\)" "-type b"; LENV=(HELIX_FIXTURE_ROBIND="$S/rb_fifo"); legrun rb_vet_removed; LENV=()
 if hasmsg STUB_BODY_RAN || ! hasmsg "HELIX_FIXTURE_ROBIND"; then ok "robind mutant (vetting removed): the fifo is no longer refused (the leg above would FAIL)"
 else ko "robind mutant SURVIVED: still refused"; survivors+=(rb_vet_removed); fi
@@ -173,12 +192,16 @@ stubleg nolib; hmf "$L" "def _need_lib():" "def _need_lib():
     raise SystemExit(77)"; legrun nolib
 if [ "$LRC" = 77 ]; then ok "exit codes: an unusable libseccomp is 77"; else ko "nolib: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 
+CANARY="ds5canary_$$_$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"   # a value that only exists in the CALLER's environment (never printed: only counted)
 # ---- the reviewer's probes (adopted verbatim: tests/fixtures/review_s3_probes.sh), run inside the real sandbox ----
 probe() { # probe <name> [args]: sets LLOG, LRC. The reviewer's script has no re-exec preamble: it is run as `fixture_contain.sh run <script> <probe> ...`
     stubleg "p_$1" "$HERE/fixtures/review_s3_probes.sh"; local n="$1"; shift
     LRC=0; LLOG="$S/logs/p_$n.log"
-    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" "$n" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" DS5_CANARY_SECRET="$CANARY" timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" "$n" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
 }
+probe environ "$CANARY"
+if hasmsg "ENVIRON_CANARY_FOUND 0" && ! hasmsg "ENVIRON_CONTROL_FOUND 0" && hasmsg "ENVIRON_CONTROL_FOUND [1-9]" && ! hasmsg "DS5_CANARY_SECRET"; then ok "probe environ (F4-1): the caller's exported canary is in NO /proc/*/environ inside the sandbox (pid 1 included); control: the sandbox's own marker is found"
+else ko "probe environ: $(grep -E 'ENVIRON_(CANARY|CONTROL)' "$LLOG" | tr '\n' ' ') $(grep -c DS5_CANARY_SECRET "$LLOG") name hits"; fi
 probe keyring t1
 if hasmsg "ADD_KEY -1 Operation not permitted" && hasmsg "REQUEST_KEY -1 Operation not permitted"; then ok "probe keyring (S3-1): add_key and request_key are EPERM"; else ko "probe keyring: $(grep -E 'ADD_KEY|REQUEST_KEY' "$LLOG" | tr '\n' ' ')"; fi
 probe keyring_view
@@ -199,6 +222,11 @@ probe writecaller "$ROOT" /dev
 if hasmsg "WRITE_FAIL $ROOT" && [ ! -e "$ROOT/DS_S3_ESCAPED_MARKER" ] && [ ! -e /dev/DS_S3_ESCAPED_MARKER ]; then ok "probe writecaller: the caller is not reachable from the sandbox; the markers do not exist on the host (/dev inside is the sandbox's private tmpfs)"; else ko "writecaller: write succeeded"; fi
 probe stdin_append
 if hasmsg "STDIN_TARGET /dev/null"; then ok "probe stdin_append: stdin is /dev/null"; else ko "stdin_append: $(grep STDIN "$LLOG" | tr '\n' ' ')"; fi
+# F4-2: the fixture refuses outside the sandbox (run it directly: exit 97, nothing executed) and ends on a failed probe; it holds no `kill -1`
+fx="$HERE/fixtures/review_s3_probes.sh"
+out="$(env -u HELIX_FIXTURE_CONTAINED bash "$fx" pids 2>&1)"; frc=$?
+if [ "$frc" = 97 ] && grep -q "refused: not inside the fixture sandbox" <<<"$out" && ! grep -q "VISIBLE_PIDS" <<<"$out"; then ok "fixture guard (F4-2): review_s3_probes.sh run directly refuses (exit 97) and executes nothing"; else ko "fixture guard: rc=$frc $(head -c 200 <<<"$out")"; fi
+if ! grep -nE 'kill[[:space:]]+(-[A-Z0-9]+[[:space:]]+)*-(1|0)([[:space:]]|$)' "$fx" | grep -v '^[0-9]*:[[:space:]]*#' >/dev/null; then ok "fixture guard (F4-2): the fixture contains no kill of pid -1 or 0 (section 11.4.263)"; else ko "fixture still contains a kill -1/-0 line"; fi
 sleep 1
 sleep 300 & SLP=$!
 if [ "$PIDS_OK" = 1 ]; then probe signals; else echo "skip: signals probe NOT run (the pid-namespace probe failed: kill -1 would reach the host)"; LLOG=/dev/null; fi

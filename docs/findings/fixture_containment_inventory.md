@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 3 |
-| **Last modified** | 2026-12-18T20:00:00Z |
+| **Revision** | 4 |
+| **Last modified** | 2026-12-18T23:00:00Z |
 | **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/lib/fixture_launch.py`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh`, `tests/test_fixture_containment.sh`, `tests/test_fixture_containment_channels.sh` and `tests/test_fixture_launch_filter.sh` (review rounds S2 and S3, findings S2-1 to S2-11 and S3-1 to S3-10) |
 | **Status** | active |
 
@@ -21,7 +21,7 @@ It is not a claim that no other channel exists. Each row says how it is closed a
 | --- | --- | --- | --- |
 | Unix sockets | host `/run` and `/tmp` hold the D-Bus and systemd user manager sockets; a connect lets the host run a command as the user | root is empty; `--tmpfs /run` and `--tmpfs /tmp`; `--clearenv` removes `DBUS_*`, `XDG_*`; the probe tries to CONNECT to the well-known sockets and requires failure | probe leg; mutants `S2_*` (bus ones are `changes_if_bus`); helper mutant "host /run mounted" |
 | Inherited fds | an open directory or writable file fd of the caller, or stdin reopened through `/proc/self/fd` | the helper closes every fd above 2, stdin is `/dev/null`, stdout and stderr go through a pipe; the probe lists `/proc/self/fd` | `FD7_*`, `FD8_*`, `FD9_*`, `STDIN_*` mutants; helper mutant "fds not closed" |
-| Environment | `GIT_*`, `BASH_ENV`, `ENV`, `LD_*`, `HOME`, `TMPDIR`, bus and agent variables | `--clearenv` plus an explicit minimal set; the pass-through list is host-side only and refuses the names above | helper mutant "no clearenv"; probe checks bus and agent variables |
+| Environment | `GIT_*`, `BASH_ENV`, `ENV`, `LD_*`, `HOME`, `TMPDIR`, bus and agent variables | bubblewrap itself is exec'd with a minimal environment (round 5), then `--clearenv` plus an explicit minimal set; the pass-through list is host-side only and refuses the names above | helper mutant "no clearenv"; probe checks bus and agent variables |
 | `/proc` | `/proc/<pid>/root`, `/proc/<pid>/cwd` of host processes | `--unshare-all` includes a new pid namespace, `--proc /proc` mounts the sandbox's own | whole-SUT leg; `S2_*` mutants |
 | Terminal | TIOCSTI or writes to the controlling tty | `--new-session` (no controlling terminal), no tty fd | pty legs: real versus without `--new-session` (only `/dev/tty` reachability is tested, not an injected keystroke) |
 | Signals | killing or signalling host processes | new pid namespace, `--die-with-parent`, `--cap-drop ALL` | process-leak scan; pid namespace in the probe |
@@ -55,12 +55,39 @@ kernel object is shared with the host (a mount is not the only such object). Rou
 Equivalent mutant (documented, not a survivor): removing `--cap-drop ALL` changes nothing observable, because with `--unshare-user`
 bubblewrap already leaves the sandbox without capabilities; the flag is defence in depth.
 
+## Revision 4 (round 5, review ds_s4): environment, socket policy, probes fixture, ROBIND scan, retry path
+
+Findings F4-1 to F4-13 of `ds_s4`. Structural principle applied: every set is a WHITELIST (environment names, socket family, type and
+protocol, closed descriptors, scanned directories); a denylist remains only for the syscall classes, and that is listed below.
+
+| Finding | Change | Test that proves it |
+| --- | --- | --- |
+| F4-1 `/proc/1/environ` held the caller's whole environment | the launcher exec's bubblewrap with `os.execve` and the fixed `MINENV` (PATH, LC_ALL); the probe reads every `/proc/*/environ` and refuses any name outside the explicit set, and refuses when pid 1 cannot be read | channels: probe `environ` (a canary exported by the caller must not be in any process's environment, control needle: the sandbox's own marker is found); mutants `ln_environ_inherited`, `ln_environ_extra_name`; `--clearenv` is now an equivalent mutant (defence in depth) |
+| F4-2 the probes fixture had no guard and held `kill -KILL -1` | the fixture refuses (exit 97) unless `HELIX_FIXTURE_CONTAINED=1` and pid 1 is bwrap, ends on a failed probe, and the `signals` mode signals only pids it enumerated (greater than 1, not itself) | channels: the fixture run directly refuses and runs nothing; a grep asserts no `kill` of pid -1 or 0 |
+| F4-3, F4-5 an unknown socket protocol or type runs the host's modprobe; AF_CAN mutant survived | the socket policy is a whitelist turned into deny rules by `complement_rules` (family, then protocol, then type, then type-protocol pairs); `socketpair` has the same rules | filter test: the rule set is a pure data model checked against an independent spec on 3.6 million grid points (families 0..255 and large, types 0..40, protocols 0..299 and large, stray high bits) and 9 property-derived mutants (AF_CAN, AF_NETLINK, SCTP protocol, RAW type, each rule group dropped, high family bits); channels: probe checks protocol 253 and type 100 are EPERM, mutants `ln_unknown_proto_allowed`, `ln_unknown_type_allowed` |
+| F4-4 a socket below an unlistable directory passed the ROBIND scan | `find` status and stderr are checked (any error refuses), `/usr/bin/find` is used, the vetted resolved path is what is bound | channels: `rb_hidden` (0111 subdirectory, refused) and the mutant that ignores the scan status (accepted again) |
+| F4-13 the retry path of the containment suite could not work | every attempt starts from a fresh case directory under the test's scratch dir | containment suite: two self-tests (the same label twice; a forced timeout whose retry succeeds) |
+| F4-8 descriptors from 4096 up reached the sandbox | `close_fds` closes up to the soft `RLIMIT_NOFILE`, then whatever `/proc/self/fd` lists | channels: the leg leaks fd 5000; mutants `ln_fd_leak`, `ln_fd_above_4096` |
+| F4-12 no size on the tmpfs mounts | `/tmp` 256 MiB, `/run` 64 MiB | (not separately tested; the probe still passes on the sized mounts) |
+
+The earlier uncontained run of round 3 is restated here (F4-2): besides the `/dev/shm` marker it also ran the `keyring` mode, so two keys
+reached the operator's session keyring and a `request_key` debug upcall was made. The keys are `ds_s3_marker_t1` (serial 512937375) and
+`debug:ds_s3_upcall_t1` (serial 20447668); they were NOT removed by this work, because they are the operator's keyring; remove them with
+`keyctl unlink 512937375 @s; keyctl unlink 20447668 @s`.
+
+Not done, and why (honest): F4-6 (probe mutant PM-1: the socket-path, `/proc/net` and SysV checks are probably redundant with the namespace
+and mount checks; UNCONFIRMED, left as defence in depth, not claimed as tested); F4-7 (`/proc/keys` still lists the host keyrings:
+visible, not usable; it is in KNOWN-UNCOVERED, not masked); F4-10 (the round-4 `FC_LEARN` paragraph has no committed log and is
+UNCONFIRMED; the per-row reason sentence is the existing one); the hardcoded `/usr/bin/bash` (F4-12) remains.
+
 ### KNOWN-UNCOVERED (closed list; the seccomp filter is a denylist, so anything not named above is allowed)
 
 * Calls and facilities not named in a class of `fixture_launch.py` (a new kernel interface is allowed until named).
 * Per-user kernel quotas and limits (processes, memory locks, mqueue bytes, pipe buffers): a sandboxed process can exhaust the user's share.
 * CPU, memory, disk and network use inside what the sandbox allows; reads of `/usr`, `/etc` and the files bound in.
-* `/proc` and `/sys` knobs that are readable (information disclosure); writable knobs are refused only because the sandbox is not root.
+* `/proc` and `/sys` knobs that are readable (information disclosure); writable knobs are refused only because the sandbox is not root. `/proc/keys` and `/proc/key-users` list the host's keyrings (visible, not usable: `keyctl` is denied).
+* A socket created later inside a `HELIX_FIXTURE_ROBIND` directory (the vetting is a one-time scan of live content).
+* The authoritative list is `KNOWN_UNCOVERED` in `scripts/lib/fixture_launch.py` (printed by `dump`); this one repeats it and the `fixture_contain.sh` header points to it.
 * A host usermode helper triggered by an event this test does not raise; apport is UNCONFIRMED where `/var/log/apport.log` is unreadable.
 * Vulnerabilities in the kernel, user namespaces, bubblewrap or libseccomp.
 * A SIGKILL of the helper leaves its scratch directory (the trap runs on exit, TERM, INT and HUP only). The claim "SIGKILL cleanup" is retracted.
@@ -228,4 +255,4 @@ containment (review S2-11 corrected the earlier "killed by containment" wording 
 * The checker, `fixdir`, `gitc` and `cdt` remain text and shape checks; they are tripwires, not proof. The census covers creator functions only (S1-8).
 * Determinism over three runs (§11.4.50) was not measured for the full table in round 4 (one run per leg; host load 30 to 40).
 * The seccomp filter is a denylist; see KNOWN-UNCOVERED above. No sentence in this document claims that every channel is closed.
-* Trailers (S2-10): older commits carry `Roadmap-Item: UNFILED - owed (fixture-commit data safety)` and `CON-PENDING-FIXTURE-DATASAFETY`; this round uses `CON-PENDING-FIXTURE-DATA-SAFETY`, followed on the next line by the `Co-Authored-By` line. History is not rewritten (§11.4.113); the spellings name the same item.
+* Trailers (S2-10): older commits carry `Roadmap-Item: UNFILED - owed (fixture-commit data safety)` and `CON-PENDING-FIXTURE-DATASAFETY`; this round uses `CON-PENDING-FIXTURE-DATA-SAFETY`, followed on the next line by the `Co-Authored-By` line. History is not rewritten (§11.4.113); the spellings name the same item. Every spelling in use on this branch (F4-11): none (commits `2546de91`, `adc0730b`: only `Co-Authored-By`), `UNFILED - owed (test commits into caller repo)` (`967a4c30`, `c7f4e289`), `UNFILED - owed (fixture-commit data safety)` (`6e1adf29`), `CON-PENDING-FIXTURE-DATASAFETY` (`10ea4056`), `CON-PENDING-FIXTURE-DATA-SAFETY` (all later commits, the one spelling to use from now on); the merge commit `d8d22ce7` has no trailers. All name the one owed item; it is not yet filed as a tracked item (section 11.4.202 follow-up).

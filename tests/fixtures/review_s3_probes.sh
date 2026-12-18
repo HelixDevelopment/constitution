@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # ds_s3_probe.sh <probe> [args...] — review ds_s3 escape probes; runs INSIDE fixture_contain.sh run (copied into the private root)
+# DANGER: several modes write host-visible things (keyrings, /dev/shm) or send signals. The script therefore REFUSES to run anywhere but
+# inside the sandbox: HELIX_FIXTURE_CONTAINED=1, pid 1 is bwrap, and the sandbox probe passes; a failed probe ends the script (review ds_s4 F4-2).
 set -u
 here="$(dirname -- "${BASH_SOURCE[0]}")"
-bash "$here/../lib/fixture_contain.sh" probe; echo "PROBE_RC=$?"
+if [ "${HELIX_FIXTURE_CONTAINED:-}" != 1 ] || [ "$(cat /proc/1/comm 2>/dev/null)" != bwrap ]; then
+    echo "review_s3_probes: refused: not inside the fixture sandbox (HELIX_FIXTURE_CONTAINED is not 1 or pid 1 is not bwrap); nothing was run" >&2; exit 97
+fi
+bash "$here/../lib/fixture_contain.sh" probe; prc=$?
+echo "PROBE_RC=$prc"
+[ "$prc" = 0 ] || { echo "review_s3_probes: refused: the sandbox probe failed (rc $prc); no probe body was run" >&2; exit 97; }
 p="${1:-}"; shift || true
 case "$p" in
 keyring)   # session keyring shared with the host? add a key, then request_key with a debug: description (host usermode helper)
@@ -108,7 +115,14 @@ pids)      # how many processes are visible, and who is pid 1 (bwrap in a privat
     ;;
 signals)   # kill everything visible; the host checks its own sleeper survives
     ls -d /proc/[0-9]* | wc -l | sed 's/^/VISIBLE_PIDS /'
-    kill -KILL -1 2>/dev/null; echo "KILLED_ALL_VISIBLE"
+    # never `kill -KILL -1` and never a pid <= 1 (section 11.4.263): signal only the pids this script enumerated inside its own pid namespace
+    for d in /proc/[0-9]*; do
+        pid="${d#/proc/}"
+        case "$pid" in '' | *[!0-9]*) continue ;; esac
+        [ "$pid" -gt 1 ] && [ "$pid" != "$$" ] || continue
+        kill -KILL "$pid" 2>/dev/null
+    done
+    echo "KILLED_ALL_VISIBLE"
     ;;
 procwrite) # writable proc knobs that affect the host?
     for f in /proc/sysrq-trigger /proc/sys/kernel/core_pattern /proc/sys/vm/drop_caches /proc/sys/kernel/hostname /proc/sys/fs/binfmt_misc/register /proc/sys/kernel/modprobe; do
@@ -132,6 +146,18 @@ stdin_append) # append to whatever fd 0 is (helper mutant without </dev/null)
     ;;
 heartbeat) # write a heartbeat into the scratch dir once a second (does the sandbox outlive a killed helper?)
     i=0; while [ "$i" -lt "${1:-60}" ]; do date +%s.%N >"$HELIX_FIXTURE_T/hb" 2>/dev/null; sleep 1; i=$((i+1)); done
+    ;;
+environ)   # NAMES of every /proc/*/environ plus a canary value (arg 1) that the CALLER exported; control needle: a value that must be present
+    canary="${1:-}"; hits=0; ctl=0; names=""
+    for f in /proc/[0-9]*/environ; do
+        content="$(tr '\0' '\n' <"$f" 2>/dev/null)" || continue
+        names="$names $(printf '%s\n' "$content" | cut -d= -f1)"
+        if [ -n "$canary" ] && printf '%s\n' "$content" | grep -qF -- "$canary"; then hits=$((hits+1)); fi
+        if printf '%s\n' "$content" | grep -qF -- "HELIX_FIXTURE_T=$HELIX_FIXTURE_T"; then ctl=$((ctl+1)); fi
+    done
+    echo "ENVIRON_NAMES $(printf '%s\n' $names | sort -u | tr '\n' ' ')"
+    echo "ENVIRON_CANARY_FOUND $hits"
+    echo "ENVIRON_CONTROL_FOUND $ctl"
     ;;
 sleep)     sleep "${1:-30}" ;;
 *) echo "unknown probe '$p'"; exit 2 ;;

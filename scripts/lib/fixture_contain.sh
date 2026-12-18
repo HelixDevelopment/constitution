@@ -27,26 +27,34 @@
 #                      (EPERM). Probe: the three calls fail with EPERM;
 #   other kernel       a seccomp denylist by class (scripts/lib/fixture_launch.py dump): tracing and async-io engines, cross-process
 #   facilities         memory access, open-by-handle, fanotify and inotify, namespace and mount changes, machine administration,
-#                      every socket family but UNIX, INET and INET6, the terminal ioctls TIOCSTI, TIOCLINUX and TIOCCONS. Probe:
-#                      seccomp mode 2 and a sample of these calls fail with EPERM;
+#                      the terminal ioctls TIOCSTI, TIOCLINUX and TIOCCONS, and a socket WHITELIST (UNIX; TCP and UDP over INET and
+#                      INET6; every other family, type or protocol, known or not, is EPERM: an unknown one would run the host's
+#                      modprobe as root). Probe: seccomp mode 2 and a sample of these calls fail with EPERM (the whole rule set is
+#                      checked against an independent spec by tests/test_fixture_launch_filter.sh);
 #   core dumps         RLIMIT_CORE is exactly 1 (soft and hard) so the kernel runs no pipe core_pattern helper. Probe: the limit;
 #   capabilities       --cap-drop ALL, no_new_privs. Probe: CapEff and CapBnd are zero;
-#   inherited fds      every fd above 2 is closed before bwrap; stdin is /dev/null; stdout and stderr are one PIPE. Probe: fds and stdin;
-#   environment        --clearenv plus an explicit set (PATH, HOME, TMPDIR, LC_ALL, HELIX_FIXTURE_*) and the names in
-#                      HELIX_FIXTURE_PASSENV (names that point at buses, agents, loaders or git state are refused). Probe: every
-#                      name is in the expected set;
+#   inherited fds      every fd above 2 is closed before bwrap (up to the soft RLIMIT_NOFILE, then /proc/self/fd); stdin is /dev/null;
+#                      stdout and stderr are one PIPE. Probe: fds and stdin;
+#   environment        bubblewrap itself is exec'd with a MINIMAL environment (PATH, LC_ALL), because it stays pid 1 and its environment is
+#                      readable at /proc/1/environ; inside, --clearenv plus an explicit set (PATH, HOME, TMPDIR, LC_ALL, HELIX_FIXTURE_*)
+#                      and the names in HELIX_FIXTURE_PASSENV (names that point at buses, agents, loaders or git state are refused).
+#                      Probe: every name of EVERY process (/proc/*/environ) is in the expected set, pid 1 included;
 #   terminal           --new-session (no controlling terminal); the sandbox's output reaches the caller's terminal ONLY through a
 #                      filter that replaces every byte that is not tab, newline or printable ASCII with '?' (no escape sequence,
 #                      no 8-bit control, no UTF-8 text survives);
 #   read-only binds    a HELIX_FIXTURE_ROBIND entry (and a --gate file) must be a regular file or a directory without sockets,
-#                      fifos or devices; anything else is refused;
+#                      fifos or devices, and the scan must COMPLETE (a directory find cannot list refuses the bind); the vetted,
+#                      resolved path is what is bound; anything else is refused;
 #   the helper itself  the EXIT trap expands the scratch dir when it RUNS; a failed cleanup is a non-zero exit (also on the exit-77
 #                      path); bwrap is /usr/bin/bwrap, never found through PATH; a relative `--gate` path is resolved against the
 #                      caller's cwd before entering; an argument regression is exit 2, not a SKIP.
-# Known uncovered (a closed list; the same list is in docs/findings/fixture_containment_inventory.md and `fixture_launch.py dump`)
+# Known uncovered: the AUTHORITATIVE closed list is KNOWN_UNCOVERED in scripts/lib/fixture_launch.py (printed by `fixture_launch.py dump`);
+# the inventory (docs/findings/fixture_containment_inventory.md) repeats it. The items below are the helper-side ones.
 #   * any syscall that is not in a deny class (the filter is a denylist); a kernel, bubblewrap, libseccomp or userns vulnerability;
-#   * per-user kernel limits shared with the host: process count, open files, memory, CPU, disk space of the scratch volume;
-#   * reads of /usr, /etc and /proc (host information; nothing there is meant to be secret);
+#   * per-user kernel limits shared with the host: process count, open files, memory, CPU, disk space of the scratch volume
+#     (the sandbox's own /tmp and /run tmpfs are size-capped: 256 MiB and 64 MiB; the scratch dir itself is on the caller's TMPDIR);
+#   * reads of /usr, /etc and /proc (host information, user-readable; /proc/keys lists the host's keyrings: visible, not usable);
+#   * a socket created later inside a HELIX_FIXTURE_ROBIND directory (the vetting is a one-time scan of live content);
 #   * the scratch dir is NOT removed when the helper is killed with SIGKILL (it is removed on exit, TERM, INT and HUP); the
 #     sandbox processes still end (--die-with-parent, pid namespace), so nothing keeps writing into it;
 #   * a host usermode helper that reacts to an event the sandbox can still cause outside the classes above.
@@ -167,6 +175,23 @@ for k in os.environ:
     if k in ("DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR"): bad("environment variable %s is set inside the sandbox" % k)
     if k in ("PATH", "HOME", "TMPDIR", "LC_ALL", "PWD", "OLDPWD", "SHLVL", "_") or k.startswith("HELIX_FIXTURE_") or k in passed: continue
     bad("environment variable %s is set inside the sandbox (it is not in the explicit set)" % k)
+# 4b. the environment of EVERY process, not only this one: bubblewrap stays pid 1 with the caller's uid, so an environment it was started with
+#     is readable at /proc/1/environ (review ds_s4 F4-1). Only NAMES are looked at, never a value; pid 1 must be readable (no blind spot).
+env_names = set(k for k in os.environ)
+seen_pids, pid1_read = 0, False
+for d in sorted(os.listdir("/proc")):
+    if not d.isdigit(): continue
+    try:
+        with open("/proc/%s/environ" % d, "rb") as f: data = f.read()
+    except OSError:
+        continue
+    seen_pids += 1
+    if d == "1": pid1_read = True
+    for kv in data.split(b"\0"):
+        k = kv.split(b"=", 1)[0].decode("latin-1")
+        if not k or k in ("PATH", "HOME", "TMPDIR", "LC_ALL", "PWD", "OLDPWD", "SHLVL", "_") or k.startswith("HELIX_FIXTURE_") or k in passed: continue
+        bad("process %s has environment variable %s: the sandbox holds an environment outside the explicit set (pid 1 is bwrap: it must be started with the minimal environment)" % (d, k[:40]))
+if not pid1_read: bad("/proc/1/environ cannot be read: the environment of pid 1 cannot be checked")
 for c in ("/run/user/%d/bus" % uid, "/run/user/%d/systemd/private" % uid, "/run/user/%d/gnupg/S.gpg-agent" % uid,
           "/run/user/%d/openssh_agent" % uid, "/run/dbus/system_bus_socket", "/var/run/dbus/system_bus_socket",
           "/run/systemd/private", "/run/systemd/journal/socket"):
@@ -227,6 +252,12 @@ for fam, nm in ((16, "AF_NETLINK"), (40, "AF_VSOCK"), (17, "AF_PACKET")):
     r = sc(L(41), L(fam), L(2), L(0))
     if r >= 0: os.close(r)
     must_eperm("socket(%s)" % nm, r)
+# an unknown protocol or type on an allowed family runs the HOST's modprobe: the policy denies it before the kernel looks (review ds_s4 F4-3);
+# 253 is an experimentation protocol number and type 100 is no type: no module answers to either
+for nm, a in (("socket(AF_INET, STREAM, 253)", (2, 1, 253)), ("socket(AF_INET6, DGRAM, 254)", (10, 2, 254)), ("socket(AF_INET, type 100, 0)", (2, 100, 0))):
+    r = sc(L(41), L(a[0]), L(a[1]), L(a[2]))
+    if r >= 0: os.close(r)
+    must_eperm(nm, r)
 fd = os.open("/dev/null", os.O_RDWR)
 libc.ioctl.restype = ctypes.c_int; libc.ioctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p]
 must_eperm("ioctl(TIOCSTI)", libc.ioctl(fd, 0x5412, None))
@@ -309,15 +340,20 @@ run)
         # a read-only mount does not stop connect() on a socket, a write to a fifo, or a device (review S3-5): only plain files and plain directories
         rp="$(realpath -e -- "$p")" || die "HELIX_FIXTURE_ROBIND: cannot resolve '$p'"
         if [ -d "$rp" ]; then
-            bad="$(find "$rp" \( -type s -o -type p -o -type b -o -type c \) -print -quit 2>/dev/null)"
+            # the scan must be COMPLETE: find's exit status and stderr are checked, so a directory it cannot list (mode 0111, a read error)
+            # refuses the bind instead of passing it with the socket inside unseen (review ds_s4 F4-4)
+            ferr="$t/.find_err.$$"
+            bad="$(/usr/bin/find "$rp" \( -type s -o -type p -o -type b -o -type c \) -print -quit 2>"$ferr")"; frc=$?
+            [ "$frc" = 0 ] && [ ! -s "$ferr" ] || die "HELIX_FIXTURE_ROBIND: '$p' could not be scanned completely (find rc $frc: $(head -c 200 "$ferr" | tr -c '\040-\176' '?')): refused"
+            rm -f -- "$ferr"
             [ -z "$bad" ] || die "HELIX_FIXTURE_ROBIND: '$p' holds a socket, fifo or device ($bad): refused"
         else
             [ -f "$rp" ] || die "HELIX_FIXTURE_ROBIND: '$p' is not a regular file or a directory: refused"
         fi
-        binds+=(--ro-bind "$p" "$p"); mounts="$mounts:$p"
+        binds+=(--ro-bind "$rp" "$p"); mounts="$mounts:$p"  # the vetted, resolved path is what is bound (a symlink swapped after the scan is not followed)
     done
     base=(--unshare-all --unshare-user --disable-userns --die-with-parent --new-session --cap-drop ALL --hostname fixture
-          --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run "${binds[@]}" --bind "$t" "$t" --remount-ro /
+          --proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run "${binds[@]}" --bind "$t" "$t" --remount-ro /
           --chdir "$t" --clearenv "${envargs[@]}" --setenv HELIX_FIXTURE_MOUNTS "$mounts")
     # the sandbox works here in principle (checked above), so a failure with THESE arguments is a defect of this helper: exit 2, not a SKIP
     if ! ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/true ) </dev/null >/dev/null 2>&1; then

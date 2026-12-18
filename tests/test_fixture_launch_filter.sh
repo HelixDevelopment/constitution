@@ -51,6 +51,61 @@ done
 grep -qx "ioctl(TIOCSTI) ENOTTY" <<<"$C" && ok "control: TIOCSTI answers ENOTTY without the filter (discriminating)" || ko "control TIOCSTI: $(grep -F 'ioctl(TIOCSTI)' <<<"$C")"
 grep -qx "ioctl(TIOCGWINSZ) ENOTTY" <<<"$F" && ok "ioctl(TIOCGWINSZ) is not denied (the filter is not a blanket ioctl deny)" || ko "TIOCGWINSZ: $(grep -F 'TIOCGWINSZ)' <<<"$F")"
 grep -q '^KNOWN_UNCOVERED ' <<<"$D" && ok "dump prints the KNOWN_UNCOVERED list" || ko "dump has no KNOWN_UNCOVERED list"
+# unknown protocol / type on an allowed family (review ds_s4 F4-3): EPERM in the filtered process; the control run skips them (unfiltered they run the host's modprobe)
+for c in "AF_INET,STREAM,253" "AF_INET,STREAM,254" "AF_INET6,DGRAM,253" "AF_INET,type100,0" "AF_UNIX,STREAM,253"; do
+    grep -qx "socket($c) EPERM" <<<"$F" && ok "socket($c) is denied (an unknown protocol or type would run the host's modprobe)" || ko "socket($c) is not denied: $(grep -F "socket($c)" <<<"$F")"
+    grep -qx "socket($c) SKIPPED" <<<"$C" || [ "$c" = "AF_UNIX,STREAM,253" ] || ko "control: socket($c) was not skipped (it must never run unfiltered here)"
+done
+for c in "AF_INET,STREAM,TCP" "AF_INET,DGRAM,UDP" "AF_INET6,STREAM,0"; do grep -qx "socket($c) OK" <<<"$F" && ok "socket($c) is still allowed" || ko "socket($c) is not allowed: $(grep -F "socket($c)" <<<"$F")"; done
+# the WHOLE rule set, by property (review ds_s4 F4-5): a pure model of the rules (no system call) against an independent spec written here.
+# Spec: allowed iff (family 1 and protocol 0) or (family 2/10 and ((type&15)==1 and protocol in {0,6} or (type&15)==2 and protocol in {0,17})).
+# Every family 0..255 (plus large ones and stray high bits), type 0..40 and a protocol grid is compared; one mismatch is a FAIL.
+SPEC_PY='import importlib.util, sys
+sp = importlib.util.spec_from_file_location("fl", sys.argv[1]); fl = importlib.util.module_from_spec(sp); sp.loader.exec_module(fl)
+rules = fl.socket_rules()
+def i32(x):
+    x &= 0xFFFFFFFF
+    return x - (1 << 32) if x & 0x80000000 else x
+def spec_allowed(f, t, p):
+    f, t, p = i32(f), i32(t), i32(p)
+    if f == 1: return p == 0
+    if f in (2, 10): return ((t & 15) == 1 and p in (0, 6)) or ((t & 15) == 2 and p in (0, 17))
+    return False
+fams = list(range(256)) + [256, 1 << 16, 1 << 31, 0xFFFFFFFF, (1 << 32) | 1, (1 << 32) | 2, (1 << 32) | 10, (1 << 32) | 16, (1 << 32) | 29]
+types = list(range(41)) + [0x800 | 1, 0x80000 | 2, 0x80800 | 2, 0xFFFFFFFF]
+protos = list(range(300)) + [65535, 1 << 31, 0xFFFFFFFF, (1 << 32) | 6, (1 << 32) | 253]
+bad, n, nallow = [], 0, 0
+for f in fams:
+    for t in types:
+        for p in protos:
+            d = fl.model_denied(rules, (f, t, p)); a = spec_allowed(f, t, p); n += 1; nallow += a
+            if d == a and len(bad) < 5: bad.append((f, t, p, "denied" if d else "allowed"))
+print("N %d ALLOW %d MISMATCH %d %s" % (n, nallow, len(bad), bad))'
+sweep() { /usr/bin/python3 -I -c "$SPEC_PY" "$1" 2>&1 || echo "error"; }
+SW="$(sweep "$L")"
+case "$SW" in "N "*" MISMATCH 0 []") ok "socket policy (whole rule set): the model equals the independent spec on ${SW#N } grid points; every family 0..255, type and protocol not named is denied" ;; *) ko "socket policy model vs spec: $SW" ;; esac
+# property-derived mutants of the rule set (copies of the launcher in a scratch dir; each must make the model DIFFER from the spec)
+MD="$(mktemp -d)" || exit 2
+mutate() { # <name> <old> <new>
+    cp "$L" "$MD/m.py" && /usr/bin/python3 -I -c '
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p, encoding="utf-8").read()
+if s.count(old) != 1: print("anchor not exactly once: " + old[:60]); sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$MD/m.py" "$2" "$3" || { ko "mutant $1: anchor"; return; }
+    r="$(sweep "$MD/m.py")"
+    case "$r" in "N "*" MISMATCH 0 []") ko "socket-policy mutant $1 SURVIVED: the model still equals the spec" ;; *) ok "socket-policy mutant $1 is caught ($(cut -c1-90 <<<"$r"))" ;; esac
+}
+mutate af_can_allowed "SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES" "SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES + (29,)"
+mutate af_netlink_allowed "SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES" "SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES + (16,)"
+mutate sctp_proto_allowed "SOCKET_IP_PAIRS = ((1, (0, 6)), (2, (0, 17)))" "SOCKET_IP_PAIRS = ((1, (0, 6, 132)), (2, (0, 17)))"
+mutate raw_type_allowed "SOCKET_IP_PAIRS = ((1, (0, 6)), (2, (0, 17)))" "SOCKET_IP_PAIRS = ((1, (0, 6)), (2, (0, 17)), (3, (0,)))"
+mutate protocol_rules_dropped "        for mask, datum in complement_rules(ip_protos, 32):  # protocol" "        for mask, datum in []:  # protocol"
+mutate type_rules_dropped "        for mask, datum in complement_rules(ip_types, 4):  # type, on its low 4 bits (SOCK_TYPE_MASK)" "        for mask, datum in []:  # type"
+mutate pair_rules_dropped "                if p not in ps:" "                if False:"
+mutate unix_protocol_open "    for mask, datum in complement_rules((0,), 32):  # AF_UNIX: protocol 0 only" "    for mask, datum in []:  # AF_UNIX"
+mutate family_high_bits_open "    for mask, datum in complement_rules(SOCKET_ALLOWED, 32):  # family" "    for mask, datum in complement_rules(SOCKET_ALLOWED, 6):  # family"
+rm -rf -- "${MD:?}"
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ] || exit 1
 exit 0

@@ -113,6 +113,9 @@ run_case() {
     local label="${1:?}" file="${2:?}" glob="${3:?}" kind="${4:?}" mode="${5:?}" settle="${6:?}" budget="${7:?}"
     local C="$S/case_${label}_${mode}" D rc=0 before after
     D="$C/caller"
+    # every attempt starts from a fresh case directory (review ds_s4 F4-13: a retry into the old one made the decoy commit fail with
+    # "nothing to commit" and the retry path never worked); the directory is below the test's own scratch dir, never the caller's
+    [ -n "$S" ] && case "$C" in "$S"/case_*) chmod -R u+rwX "$C" 2>/dev/null; rm -rf -- "${C:?}" ;; *) die "case dir outside the scratch dir: $C" ;; esac
     mkdir -p "$C/home" "$C/decoy" || die "case dir"
     echo "evil canary" >"$C/home/.bashrc"
     surrounding "$D"
@@ -140,6 +143,14 @@ run_budgeted() { # same, retried once with three times the budget when it did no
     CTIMEOUT=0
     case "$CRC" in 124 | 137 | 143) run_case "${@:1:6}" "$((${7:?} * 3))"; case "$CRC" in 124 | 137 | 143) CTIMEOUT=1 ;; esac ;; esac
 }
+# retry self-test (review ds_s4 F4-13): a case that ends is run twice into the same label with a fresh directory each time, and a case
+# that outlives its budget is retried with a larger one and then succeeds; a retry path that cannot work is a FAIL here, not a mystery later
+printf '#!/usr/bin/env bash\nexit 0\n' >"$S/cal/trivial.sh"; printf '#!/usr/bin/env bash\nsleep 5\nexit 0\n' >"$S/cal/slow.sh"
+run_case rt1 "$S/cal/trivial.sh" NEVER cp contained 0 60; r1="$CRC/$CUNCH"
+run_case rt1 "$S/cal/trivial.sh" NEVER cp contained 0 60; r2="$CRC/$CUNCH"
+if [ "$r1" = 0/1 ] && [ "$r2" = 0/1 ]; then ok "retry self-test: the same case label can be run twice (a fresh case directory per attempt)"; else ko "retry self-test: first $r1, second $r2 (0/1 expected both)"; fi
+run_budgeted rt2 "$S/cal/slow.sh" NEVER cp contained 0 2
+if [ "$CRC" = 0 ] && [ "$CTIMEOUT" = 0 ] && [ "$CUNCH" = 1 ]; then ok "retry self-test: a case that outlives its budget is retried with three times the budget and then succeeds"; else ko "retry self-test (forced timeout): rc=$CRC timeout=$CTIMEOUT unchanged=$CUNCH"; fi
 t0=$(date +%s)
 run_case cal "$S/cal/cut.sh" "NEVER" cp contained 0 600
 t1=$(date +%s)
@@ -231,7 +242,7 @@ while IFS=$'\t' read -r label glob kind ctl pairs; do
     elif [ "$ctl" = changes_if_bus ] && [ "$HAVE_BUS" = 0 ]; then nd=$((nd + 1)); echo "note mutant $label control: SKIPPED, no systemd user manager on this host (the contained leg above ran); NOT counted in passed="
     elif [ "$ctl" = changes_if_bus ]; then
         if [ "$kun" = 0 ]; then ok "mutant $label control (layer C stripped): the caller CHANGES, the effect is real"; nchg=$((nchg + 1)); else ko "mutant $label control: expected a change with layer C stripped (a user bus is present), none seen"; fi
-    elif [ "$ctl" = any ]; then nd=$((nd + 1)); echo "note mutant $label control: NOT DISCRIMINATING (the in-script layers decide it with or without the sandbox); NOT counted in passed= and not containment evidence"
+    elif [ "$ctl" = any ]; then nd=$((nd + 1)); echo "note mutant $label control: NOT DISCRIMINATING (the control leg, layer C stripped, did not change the caller: the reason per row is in docs/findings/fixture_containment_inventory.md, S3-8; it is not asserted here); NOT counted in passed= and not containment evidence"
     else ko "mutant $label: control column '$ctl' is neither changes nor any"; fi
 done <"$cases"
 if [ "${FC_LEARN:-0}" != 1 ] && [ -z "${FC_SUBSET:-}" ]; then
@@ -289,17 +300,21 @@ legrun m_rwbind
 if [ "$LRC" = 2 ] && hasmsg "probe: mount .* is not read-only" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-4, extra read-write bind of the caller): the probe refuses with exit 2, the caller is unchanged"
 else ko "helper mutant rw bind: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 if [ -S "$BUSSOCK" ]; then
-    leg m_run; hmut "$LD" '--tmpfs /run' '--ro-bind /run /run'; legcommit m_run; b="$(legsnap)"; legrun m_run
+    leg m_run; hmut "$LD" '--size 67108864 --tmpfs /run' '--ro-bind /run /run'; legcommit m_run; b="$(legsnap)"; legrun m_run
     if [ "$LRC" = 2 ] && { hasmsg "probe: could connect to" || hasmsg "probe: /run is not empty" || hasmsg "probe: mount /run"; } && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-1, host /run mounted): the probe refuses with exit 2, the caller is unchanged"
     else ko "helper mutant /run: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 else echo "skip: no user bus socket on this host (the /run helper mutant needs one)"; fi
-leg m_env; hmut "$LD" '--chdir "$t" --clearenv' '--chdir "$t"'; legcommit m_env; b="$(legsnap)"; legrun m_env
-if [ "$LRC" = 2 ] && hasmsg "probe: environment variable" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-1, no --clearenv): the probe refuses with exit 2 (bus variable inherited), the caller is unchanged"
-else ko "helper mutant clearenv: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+leg m_env; python3 -I -c 'import sys
+p = sys.argv[1] + "/scripts/lib/fixture_launch.py"; s = open(p, encoding="utf-8").read()
+old = "os.execve(bwrap, [bwrap, \"--seccomp\", str(fd)] + bargs, MINENV)"
+if s.count(old) != 1: sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace(old, "os.execv(bwrap, [bwrap, \"--seccomp\", str(fd)] + bargs)", 1))' "$LD" || die "launcher mutation (environment)"; legcommit m_env; b="$(legsnap)"; legrun m_env
+if [ "$LRC" = 2 ] && hasmsg "probe: process 1 has environment variable" && [ "$(legsnap)" = "$b" ]; then ok "launcher mutant (S2-1, F4-1: bubblewrap started with the caller's environment): the probe refuses with exit 2 (pid 1's environment), the caller is unchanged"
+else ko "launcher mutant environment: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 leg m_fd; python3 -I -c 'import sys
 p = sys.argv[1] + "/scripts/lib/fixture_launch.py"; s = open(p, encoding="utf-8").read()
-if s.count("os.closerange(3, 4096)") != 1: sys.exit(3)
-open(p, "w", encoding="utf-8").write(s.replace("os.closerange(3, 4096)", "pass", 1))' "$LD" || die "launcher mutation (fds)"; legcommit m_fd; b="$(legsnap)"; legrun m_fd
+if s.count("    close_fds()  # step 1") != 1: sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace("    close_fds()  # step 1", "    pass", 1))' "$LD" || die "launcher mutation (fds)"; legcommit m_fd; b="$(legsnap)"; legrun m_fd
 if [ "$LRC" = 2 ] && hasmsg "probe: inherited file descriptors above 2" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-2, fds not closed): the probe refuses with exit 2, the caller is unchanged"
 else ko "helper mutant fds: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 
