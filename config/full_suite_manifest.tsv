@@ -969,15 +969,15 @@ scripts/testing/test_live_claude_matrix.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_jail.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	auto
 scripts/testing/test_summarize_matrix_run.py	py	entry	default	python3	-	auto
-scripts/testing/tests/kimi_credential_open_instrument.py	py	fixture	-	-	-	override: argv-driven producer of credential_open_instrument.json (usage: --out OUT --root DIR ... -- <cli args>); runs the matrix CLI in-process under an audit hook, a standalone run without arguments fails; not a test entry point
+scripts/testing/tests/kimi_credential_open_instrument.py	py	excluded	-	-	-	reason: tool: argv-driven producer of credential_open_instrument.json (usage: --out OUT --root DIR ... -- <cli args>); runs the matrix CLI in-process under an audit hook, a standalone run without arguments fails; not a test entry point
 scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	auto: paired mutations, runs test_kimi_live_matrix.sh per mutant
-scripts/testing/tests/kimi_matrix_witness.py	py	fixture	-	-	-	override: test-only inotify open-witness module imported by test_kimi_matrix_collect.py; defines a class only, has no entry point
+scripts/testing/tests/kimi_matrix_witness.py	py	excluded	-	-	-	reason: library: test-only inotify open-witness module imported by test_kimi_matrix_collect.py; defines a class only, has no entry point
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
-scripts/testing/tests/test_kimi_live_matrix.sh	sh	entry	default	bash	-	auto: needs bwrap (exits 2 BLIND without it); tier B only with KM_TIER_B=1; fake kimi binaries only
-scripts/testing/tests/test_kimi_matrix_cli.py	py	fixture	-	-	-	override: run only through scripts/testing/tests/test_kimi_live_matrix.sh as `python3 -m unittest tests.test_kimi_matrix_cli` inside its outer bubblewrap sandbox (account-kimi trap); a direct run would leave that sandbox, so it is never a stand-alone entry
-scripts/testing/tests/test_kimi_matrix_collect.py	py	fixture	-	-	-	override: run only through scripts/testing/tests/test_kimi_live_matrix.sh as `python3 -m unittest tests.test_kimi_matrix_collect` inside its outer bubblewrap sandbox (account-kimi trap); a direct run would leave that sandbox, so it is never a stand-alone entry
-scripts/testing/tests/test_kimi_matrix_oracles.py	py	fixture	-	-	-	override: run only through scripts/testing/tests/test_kimi_live_matrix.sh as `python3 -m unittest tests.test_kimi_matrix_oracles` inside its outer bubblewrap sandbox (account-kimi trap); a direct run would leave that sandbox, so it is never a stand-alone entry
+scripts/testing/tests/test_kimi_live_matrix.sh	sh	entry	default	bash	-	auto: needs bwrap (exits 2 BLIND without it); tier B (real bwrap, fake kimi, twice, each under timeout 600) runs by default after tier A passes unless KM_SKIP_TIER_B=1; tier runtime not measured; fake kimi binaries only
+scripts/testing/tests/test_kimi_matrix_cli.py	py	excluded	-	-	-	override: reason: tool: run only through scripts/testing/tests/test_kimi_live_matrix.sh as `python3 -m unittest tests.test_kimi_matrix_cli` inside its outer bubblewrap sandbox (account-kimi trap); a direct run would leave that sandbox, so it is never a stand-alone entry (the verifier cannot model `-m unittest`, so it cannot be a member)
+scripts/testing/tests/test_kimi_matrix_collect.py	py	excluded	-	-	-	override: reason: tool: run only through scripts/testing/tests/test_kimi_live_matrix.sh as `python3 -m unittest tests.test_kimi_matrix_collect` inside its outer bubblewrap sandbox (account-kimi trap); a direct run would leave that sandbox, so it is never a stand-alone entry (the verifier cannot model `-m unittest`, so it cannot be a member)
+scripts/testing/tests/test_kimi_matrix_oracles.py	py	excluded	-	-	-	override: reason: tool: run only through scripts/testing/tests/test_kimi_live_matrix.sh as `python3 -m unittest tests.test_kimi_matrix_oracles` inside its outer bubblewrap sandbox (account-kimi trap); a direct run would leave that sandbox, so it is never a stand-alone entry (the verifier cannot model `-m unittest`, so it cannot be a member)
 scripts/upstream_forks/tests/fixtures/checker_test_entry.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/upstream_forks/tests/test_check_upstream_fork_register.py	py	member	default	-	scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	auto: invoked by scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	sh	entry	default	bash	-	auto
@@ -1000,9 +1000,9 @@ tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
-tests/agents/pi/hermetic/fake_pi.py	py	fixture	-	-	-	override: unit-class test double of the pi CLI (section 11.4.289(C)(2)) used by test_pi_live_matrix_logic.py; not under a fixtures/ dir, never run on its own
-tests/agents/pi/pi_decision_census.py	py	fixture	-	-	-	override: read-only census instrument run by test_pi_live_matrix_logic.py over the harness dir; exits 1 when it finds members by design, so it is not a stand-alone entry
-tests/agents/pi/pi_live_matrix.py	py	fixture	-	-	-	override: the pi LIVE matrix driver under test (drives the real pi CLI on the real host, P01-P13); never run by the suite, owed to an operator-approved live window (its own docstring); exercised hermetically through test_pi_live_matrix_logic.py
+tests/agents/pi/hermetic/fake_pi.py	py	excluded	-	-	-	reason: fake: unit-class test double of the pi CLI (section 11.4.289(C)(2)) used by test_pi_live_matrix_logic.py; never run on its own
+tests/agents/pi/pi_decision_census.py	py	entry	default	python3	-	auto: read-only census instrument over the pi harness dir; measured exit 0 standalone, 0.04 s (2026-12-18, scratch HOME, rc 0)
+tests/agents/pi/pi_live_matrix.py	py	excluded	-	-	-	reason: tool: the pi LIVE matrix driver under test (drives the real pi CLI on the real host, P01-P13); must never be run by the suite, owed to an operator-approved live window (its own docstring); exercised hermetically through test_pi_live_matrix_logic.py
 tests/agents/pi/test_pi_live_matrix_logic.py	py	member	default	-	tests/agents/pi/test_pi_live_matrix_logic.sh	auto: run by tests/agents/pi/test_pi_live_matrix_logic.sh
 tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	auto: hermetic logic suite, fake pi, no model call (its own header)
 tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	auto: paired mutations, each run through the whole hermetic logic suite
@@ -1448,9 +1448,9 @@ tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/fake_curl.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/path_canary.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/testing/hermetic_sandbox.sh	sh	fixture	-	-	-	override: bubblewrap wrapper for the live-harness suites and mutation runner (usage: --tmpdir DIR --hits FILE -- COMMAND); a standalone run without arguments exits 64; not a test entry point
-tests/testing/live_testkit.py	py	fixture	-	-	-	override: shared hermetic test kit (PathJail, window_config, Listener) imported by the live-harness tests; defines helpers only, no entry point
-tests/testing/run_live_harness_mutants.py	py	fixture	-	-	-	override: argv-driven mutation runner (requires --workdir and --sandbox, refuses without --sandbox, usage in its header); needs tests/testing/hermetic_sandbox.sh so a mutant cannot write real evidence; not run by the suite
+tests/testing/hermetic_sandbox.sh	sh	excluded	-	-	-	reason: tool: bubblewrap wrapper for the live-harness suites and mutation runner (usage: --tmpdir DIR --hits FILE -- COMMAND); a standalone run without arguments exits 64; not a test entry point
+tests/testing/live_testkit.py	py	excluded	-	-	-	reason: library: shared hermetic test kit (PathJail, window_config, Listener) imported by the live-harness tests; defines helpers only, no entry point
+tests/testing/run_live_harness_mutants.py	py	excluded	-	-	-	reason: tool: argv-driven mutation runner (requires --workdir and --sandbox, refuses without --sandbox, usage in its header); needs tests/testing/hermetic_sandbox.sh so a mutant cannot write real evidence; not run by the suite (a heavy wrapper entry is a separate follow-up item)
 tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
