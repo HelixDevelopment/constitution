@@ -196,6 +196,15 @@ STATUS_ARGS = [
     "--ignore-submodules=all",
     "--untracked-files=normal",
 ]
+# The ONE shape that lists the TRACKED paths whose work-tree state differs (CON-537): NUL-separated (-z: no C-quoting
+# of a name with a space, a quote or a non-ASCII byte) and with git itself dropping untracked paths.
+CHANGED_ARGS = [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--ignore-submodules=all",
+    "--untracked-files=no",
+]
 
 
 def fetch_args(remote, tags):
@@ -338,9 +347,11 @@ def check_object_names(sub, rest):
     if (
         sub == "status"
     ):  # the engine's one shape; bare 'status' (no option, no path) stays for the runner tests
-        if rest in (STATUS_ARGS[1:], []):
+        if rest in (STATUS_ARGS[1:], CHANGED_ARGS[1:], []):
             return
-        raise GitRefused("status: only " + " ".join(STATUS_ARGS))
+        raise GitRefused(
+            "status: only " + " ".join(STATUS_ARGS) + " or " + " ".join(CHANGED_ARGS)
+        )
 
 
 def git_argv(git_bin, repo, args):
@@ -1302,6 +1313,60 @@ def fs_read(path, cap):
     return ("too-large", b"") if len(data) > cap else ("ok", data)
 
 
+def fs_blob_sha(path, hexlen):
+    """(status, id) of the work-tree path ``path`` as a git BLOB object name, computed here (the object format's own
+    header; the algorithm follows ``hexlen``, the length of the ids git itself printed for this repository: 40 ->
+    sha1, 64 -> sha256). status is 'ok' (id is the name), 'absent', 'unreadable', or 'not-regular:<kind>'
+    (a directory, FIFO, socket or device is never opened). A symlink hashes its link text (git's own rule), taken
+    as raw bytes, so a non-UTF-8 target neither raises nor changes. A regular file is opened with READ_FLAGS and
+    checked again with fstat on the open descriptor; one that changed size while it was read is 'unreadable'.
+    Deliberately no git call (the closed subcommand allow-list has no hash-object) and no builtin open: a FIFO
+    would block it for ever (CON-537, review sync_up F1). The digests are identity compares against git's own
+    addressing scheme, never a security primitive (usedforsecurity=False says so)."""
+    if hexlen == 40:
+        h = hashlib.sha1(usedforsecurity=False)
+    elif hexlen == 64:
+        h = hashlib.sha256()
+    else:
+        return "unreadable", ""
+    k = path_kind(path)
+    if k == "symlink":
+        try:
+            data = os.readlink(path).encode("utf-8", "surrogateescape")
+        except OSError:
+            return "unreadable", ""
+        h.update(b"blob %d\0" % len(data))
+        h.update(data)
+        return "ok", h.hexdigest()
+    if k != "regular":
+        return (k if k in ("absent", "unreadable") else "not-regular:" + k), ""
+    try:
+        fd = os.open(path, READ_FLAGS)
+    except (FileNotFoundError, NotADirectoryError):
+        return "absent", ""
+    except OSError:
+        return "unreadable", ""
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return "not-regular:" + kind_of_mode(st.st_mode), ""
+        h.update(b"blob %d\0" % st.st_size)
+        n = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            n += len(chunk)
+            h.update(chunk)
+    except OSError:
+        return "unreadable", ""
+    finally:
+        os.close(fd)
+    if n != st.st_size:
+        return "unreadable", ""
+    return "ok", h.hexdigest()
+
+
 def fs_create_excl(path, data):
     """CREATE ``path`` exclusively (O_EXCL|O_NOFOLLOW, 0600) with ``data``: 'written'; 'exists' when anything at all
     is already there (never opened, overwritten or removed); 'unwritable'. A file this call created and could not
@@ -1754,50 +1819,46 @@ def locks_left(gitdir, branch, common=None, git_sub=None):
     ]
 
 
-def work_tree_blob_sha(root, rel, hexlen):
-    """The git blob object name of the work-tree path ``rel`` under ``root``, computed here with hashlib (the object
-    format's own header), or None when the path cannot be read. Deliberately no git call: the closed subcommand
-    allow-list has no hash-object and no diff, and this compare must not widen it (CON-537)."""
-    full = os.path.join(root, rel)
-    # The algorithm is GIT'S OWN object format (the caller passes the hex length of the ids git itself reported for
-    # this repository), so the digest can be compared with the blob id 'git ls-tree' printed; this is an identity
-    # compare against git's addressing scheme, never a security primitive (usedforsecurity=False says so).
-    h = hashlib.new("sha256" if hexlen == 64 else "sha1", usedforsecurity=False)
-    try:
-        if os.path.islink(full):
-            data = os.readlink(full).encode()
-            h.update(b"blob %d\0" % len(data))
-            h.update(data)
-        else:
-            h.update(b"blob %d\0" % os.path.getsize(full))
-            with open(full, "rb") as f:
-                for chunk in iter(lambda: f.read(1 << 20), b""):
-                    h.update(chunk)
-    except OSError:
-        return None
-    return h.hexdigest()
+def changed_tracked_paths(out):
+    """The paths named by ``git status --porcelain=v1 -z`` output (CHANGED_ARGS): records 'XY <path>' separated by
+    NUL; a rename or copy entry ('R' or 'C' in X or Y) is followed by one more field, the SOURCE name, which is not
+    a record. Returns (paths, clean): clean is False when a path cannot be rebuilt (U+FFFD, the decoder's mark for
+    a byte that is not valid text) or a record is not 'XY <path>'."""
+    fields = out.split("\0")
+    if fields and fields[-1] == "":
+        fields.pop()
+    paths, clean, i = [], True, 0
+    while i < len(fields):
+        f = fields[i]
+        i += 1
+        if len(f) < 4 or f[2] != " ":
+            clean = False
+            continue
+        if f[0] in "RC" or f[1] in "RC":
+            i += 1  # the source name of a rename or copy
+        if "\ufffd" in f[3:]:
+            clean = False
+            continue
+        paths.append(f[3:])
+    return paths, clean
 
 
 def work_tree_left_target_content(r, repo, target):
-    """True when the failed write left a TRACKED work-tree path holding the TARGET tree's content (CON-537). HEAD
-    and the index are unchanged (the caller proved it), so a path that differs from the index was changed after the
-    pre-write read; when what it now holds is byte-for-byte the write's target, the write wrote it (write-left-
-    changes). Content equal to neither is a user's edit and is NOT blamed (the autostash race): an UNTRACKED path is
-    never blamed either, a user creates those too. A read that does not answer is NOT settled (the engine's rule).
-    Two reads and a local hash: nothing is written, and this runs only for a write git answered with a failure."""
-    st = r.run(repo.abspath, STATUS_ARGS, ok=(0,), final=True)
+    """True when the failed write left a TRACKED work-tree path holding the TARGET tree's content, OR when that cannot
+    be told (CON-537). HEAD and the index are unchanged (the caller proved it), so a path that differs from the index
+    was changed after the pre-write read; when what it now holds is byte-for-byte the write's target, the write wrote
+    it (write-left-changes). Content equal to neither is a user's edit and is NOT blamed (the autostash race): an
+    UNTRACKED path is never blamed either, a user creates those too (git itself leaves them out of CHANGED_ARGS).
+    Anything that cannot be compared counts as NOT settled, never a silent settle (review sync_up F2): a status or
+    ls-tree read that does not answer, a changed name that cannot be rebuilt, a path that cannot be read, or one that
+    is not a file or a link (a FIFO, socket, device or directory). A path that is gone is not the write's. Two reads
+    and a local hash through the path-access layer: nothing is written, nothing blocks."""
+    st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
     if not st.answered:
         return True
-    changed = set()
-    for line in st.out.splitlines():
-        if len(line) < 4 or line[:2] in (
-            "??",
-            "!!",
-        ):  # an untracked or ignored path is never the write's
-            continue
-        changed.add(
-            line[3:].split(" -> ")[-1]
-        )  # a rename/copy entry names its destination last
+    changed, clean = changed_tracked_paths(st.out)
+    if not clean:
+        return True
     if not changed:
         return False
     tree = r.run(
@@ -1811,10 +1872,15 @@ def work_tree_left_target_content(r, repo, target):
         bits = meta.split()
         if len(bits) == 3 and bits[1] == "blob":
             blobs[path] = bits[2]
-    return any(
-        work_tree_blob_sha(repo.abspath, p, len(blobs[p])) == blobs[p]
-        for p in changed & blobs.keys()
-    )
+    for p in changed:
+        if p not in blobs:
+            continue
+        status, oid = fs_blob_sha(os.path.join(repo.abspath, p), len(blobs[p]))
+        if status == "absent":
+            continue  # removed after the status read: not what the write put there
+        if status != "ok" or oid == blobs[p]:
+            return True  # the target's content, or a path that cannot be compared
+    return False
 
 
 def write_settled(r, repo, op, target, res, pre_index):

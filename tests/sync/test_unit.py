@@ -2951,7 +2951,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
                 return "exit", 0, "I0", ""
             if a[0] == "rev-parse":
                 return "exit", 0, SHA + "\n", ""
-            return "exit", 0, "?? stray_by_write.txt\n", ""
+            return "exit", 0, "", ""  # CHANGED_ARGS: git itself leaves the untracked stray_by_write.txt out
 
         r = scripted_runner(answer)
         repo = E.Repo("/nonexistent/w", ".", 0, None)
@@ -2980,7 +2980,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
             if a[0] == "rev-parse":
                 return "exit", 0, SHA + "\n", ""
             if a[0] == "status":
-                return "exit", 0, " M README\n", ""
+                return "exit", 0, " M README\0", ""
             return (
                 "signal",
                 9,
@@ -3889,6 +3889,331 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
                 ("a b", "0"): ("100644", "b" * 40, "0"),
             },
         )
+
+
+class Con537ForwardFix(unittest.TestCase):
+    """CON-537 forward fix (review sync_up 2026-12-18, F1 to F4, F7): the work-tree compare that tells a failed write
+    that changed only the work tree from a user edit. Scripted git answers, REAL files (and real FIFOs, sockets,
+    symlinks) under a mktemp directory; the hash oracle is git itself (git hash-object), never the engine.
+    Run-time rule: a compare that cannot be read is NOT settled (True), never a silent settle, and nothing here may
+    block (a FIFO at a tracked path is checked by a child process under a hard timeout)."""
+
+    GIT = __import__("shutil").which("git")
+
+    def setUp(self):
+        import tempfile
+
+        self.tmp = tempfile.mkdtemp(prefix="con537u.")
+        self.addCleanup(self._rm)
+        self.sha256_home = None
+
+    def _rm(self):
+        import shutil
+
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def hash_obj(self, data, fmt="sha1"):
+        """git's own blob id of ``data`` (git hash-object in a throw-away repository of that object format)."""
+        import subprocess
+
+        d = os.path.join(self.tmp, "hash_" + fmt)
+        if not os.path.isdir(d):
+            subprocess.run(
+                [self.GIT, "init", "-q", "--object-format=" + fmt, d],
+                check=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        return (
+            subprocess.run(
+                [self.GIT, "-C", d, "hash-object", "--stdin"],
+                input=data,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=True,
+            )
+            .stdout.decode()
+            .strip()
+        )
+
+    def tree_rec(self, mode, oid, path):
+        return "%s blob %s\t%s\0" % (mode, oid, path)
+
+    def run_cmp(self, status_out, tree_out, status_rc=0, tree_rc=0, root=None):
+        """work_tree_left_target_content with scripted status / ls-tree answers; returns (result, runner)."""
+        root = root or self.tmp
+
+        def script(repo, args):
+            if args[0] == "status":
+                return ("exit", status_rc, status_out, "")
+            if args[0] == "ls-tree":
+                return ("exit", tree_rc, tree_out, "")
+            raise AssertionError(args)
+
+        r = scripted_runner(script)
+        repo = E.Repo(root, ".", 0, None)
+        return E.work_tree_left_target_content(r, repo, SHA), r
+
+    def put(self, name, data):
+        full = os.path.join(self.tmp, name)
+        with open(full, "wb") as f:
+            f.write(data)
+        return full
+
+    # ---- the new shape and the path-access function ----
+    def test_changed_args_shape(self):
+        self.assertEqual(
+            E.CHANGED_ARGS,
+            ["status", "--porcelain=v1", "-z", "--ignore-submodules=all", "--untracked-files=no"],
+        )
+        self.assertTrue(E.check_git_args(list(E.CHANGED_ARGS)))
+        for bad in (
+            ["status", "--porcelain=v1", "-z"],
+            ["status", "--porcelain=v1", "-z", "--ignore-submodules=all", "--untracked-files=normal"],
+            ["status", "--porcelain=v1", "-z", "--ignore-submodules=all", "--untracked-files=all"],
+            list(E.CHANGED_ARGS) + ["--force"],
+            ["status", "-z"],
+        ):
+            with self.assertRaises(E.GitRefused):
+                E.check_git_args(bad)
+
+    def test_fs_blob_sha_matches_git(self):
+        full = self.put("a.txt", b"hello\nworld\n")
+        self.assertEqual(
+            E.fs_blob_sha(full, 40), ("ok", self.hash_obj(b"hello\nworld\n"))
+        )
+        self.assertEqual(E.fs_blob_sha(self.put("e", b""), 40), ("ok", self.hash_obj(b"")))
+        big = os.urandom(300000)  # larger than one read chunk
+        self.assertEqual(E.fs_blob_sha(self.put("big", big), 40), ("ok", self.hash_obj(big)))
+
+    def test_fs_blob_sha_sha256_object_format(self):
+        full = self.put("a.txt", b"hello\n")
+        st, oid = E.fs_blob_sha(full, 64)
+        self.assertEqual((st, len(oid)), ("ok", 64))
+        self.assertEqual(oid, self.hash_obj(b"hello\n", "sha256"))
+        self.assertNotEqual(oid[:40], self.hash_obj(b"hello\n")[:40])
+
+    def test_fs_blob_sha_symlink_and_non_utf8_link(self):
+        for name, target in (("l1", b"ok-target"), ("l2", b"\xff\xfe-bad")):
+            full = os.path.join(self.tmp, name)
+            os.symlink(target, full)
+            self.assertEqual(E.fs_blob_sha(full, 40), ("ok", self.hash_obj(target)))
+
+    def test_fs_blob_sha_refuses_without_blocking(self):
+        import socket
+        import subprocess
+
+        fifo = os.path.join(self.tmp, "fifo")
+        os.mkfifo(fifo)
+        sock = os.path.join(self.tmp, "sock")
+        s = socket.socket(socket.AF_UNIX)
+        self.addCleanup(s.close)
+        s.bind(sock)
+        os.mkdir(os.path.join(self.tmp, "adir"))
+        code = (
+            "import importlib.util,sys;sp=importlib.util.spec_from_file_location('e',sys.argv[1]);"
+            "E=importlib.util.module_from_spec(sp);sp.loader.exec_module(E);"
+            "print([E.fs_blob_sha(p,40)[0] for p in sys.argv[2:]])"
+        )
+        paths = [fifo, sock, os.path.join(self.tmp, "adir"), os.path.join(self.tmp, "nope")]
+        out = subprocess.run(
+            [sys.executable, "-I", "-c", code, ENGINE] + paths,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
+            timeout=15,  # a FIFO that blocks open() is killed here and the test FAILS (never hangs the suite)
+            check=True,
+        ).stdout.decode()
+        self.assertEqual(
+            out.strip(),
+            "['not-regular:fifo', 'not-regular:socket', 'not-regular:dir', 'absent']",
+        )
+
+    # ---- the compare itself ----
+    def test_target_content_is_blamed_sha1_and_shape_used(self):
+        self.put("README", b"target\n")
+        res, r = self.run_cmp(
+            " M README\0", self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        )
+        self.assertTrue(res)
+        self.assertEqual(r.seen[0][1], tuple(E.CHANGED_ARGS))  # the -z, tracked-only shape, not STATUS_ARGS
+
+    def test_sha256_repository_is_blamed(self):
+        self.put("README", b"target\n")
+        res, _ = self.run_cmp(
+            " M README\0",
+            self.tree_rec("100644", self.hash_obj(b"target\n", "sha256"), "README"),
+        )
+        self.assertTrue(res)
+
+    def test_symlink_with_target_content_is_blamed(self):
+        os.symlink(b"dest", os.path.join(self.tmp, "lnk"))
+        res, _ = self.run_cmp(
+            " M lnk\0", self.tree_rec("120000", self.hash_obj(b"dest"), "lnk")
+        )
+        self.assertTrue(res)
+
+    def test_non_utf8_symlink_target_does_not_abort(self):
+        os.symlink(b"\xff\xfe", os.path.join(self.tmp, "bad"))
+        res, _ = self.run_cmp(
+            " M bad\0", self.tree_rec("120000", self.hash_obj(b"\xff\xfe"), "bad")
+        )
+        self.assertTrue(res)  # compares fine, equal content: blamed
+        res2, _ = self.run_cmp(
+            " M bad\0", self.tree_rec("120000", self.hash_obj(b"other"), "bad")
+        )
+        self.assertFalse(res2)  # differs: a user's change, settled; and no exception
+
+    def test_names_that_need_quoting_are_compared(self):
+        for name in ("my file.txt", "\u045b\u0438\u0440.txt", 'q"uote.txt', "tab\tname"):
+            self.put(name, b"target\n")
+            res, _ = self.run_cmp(
+                " M %s\0" % name, self.tree_rec("100644", self.hash_obj(b"target\n"), name)
+            )
+            self.assertTrue(res, name)
+
+    def test_unanswered_status_is_not_settled(self):
+        res, _ = self.run_cmp("", "", status_rc=128)
+        self.assertTrue(res)
+
+    def test_unanswered_ls_tree_is_not_settled(self):
+        self.put("README", b"x")
+        res, _ = self.run_cmp(" M README\0", "", tree_rc=128)
+        self.assertTrue(res)
+
+    def test_unreadable_path_is_not_settled(self):
+        full = self.put("README", b"target\n")
+        os.chmod(full, 0)
+        self.addCleanup(os.chmod, full, 0o600)
+        if os.geteuid() == 0:
+            self.skipTest("root reads mode-0 files")
+        res, _ = self.run_cmp(
+            " M README\0", self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        )
+        self.assertTrue(res)
+
+    def test_non_comparable_kinds_are_not_settled(self):
+        import socket
+
+        os.mkdir(os.path.join(self.tmp, "d"))
+        s = socket.socket(socket.AF_UNIX)
+        self.addCleanup(s.close)
+        s.bind(os.path.join(self.tmp, "so"))
+        for name in ("d", "so"):
+            res, _ = self.run_cmp(
+                " M %s\0" % name, self.tree_rec("100644", self.hash_obj(b"t"), name)
+            )
+            self.assertTrue(res, name)
+
+    def test_fifo_at_tracked_path_is_not_settled_and_does_not_hang(self):
+        import subprocess
+
+        os.mkfifo(os.path.join(self.tmp, "README"))
+        code = (
+            "import importlib.util,sys;sp=importlib.util.spec_from_file_location('e',sys.argv[1]);"
+            "E=importlib.util.module_from_spec(sp);sp.loader.exec_module(E);"
+            "\n"
+            "def spawn(g,repo,args,env,limit,level=1):\n"
+            "    out=' M README\\0' if args[0]=='status' else '100644 blob %s\\tREADME\\0'\n"
+            "    return ('exit',0,out,'')\n"
+            "E.proc_run_git=spawn\n"
+            "r=E.Runner('/x',10,E.time.monotonic()+600)\n"
+            "print(E.work_tree_left_target_content(r,E.Repo(sys.argv[2],'.',0,None),'a'*40))"
+        ).replace("%s", self.hash_obj(b"t"))
+        out = subprocess.run(
+            [sys.executable, "-I", "-c", code, ENGINE, self.tmp],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
+            timeout=15,
+            check=True,
+        ).stdout.decode()
+        self.assertEqual(out.strip(), "True")
+
+    def test_golden_false_user_edit_absent_and_untracked_stay_settled(self):
+        self.put("README", b"a user edit\n")  # content equal to neither the index nor the target
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        self.assertFalse(self.run_cmp(" M README\0", tree)[0])
+        self.assertFalse(self.run_cmp(" D gone\0", self.tree_rec("100644", self.hash_obj(b"t"), "gone"))[0])
+        self.assertFalse(self.run_cmp("", tree)[0])  # nothing changed
+        self.put("other", b"x")  # changed, but not in the target tree: not the write's
+        self.assertFalse(self.run_cmp(" M other\0", tree)[0])
+
+    def test_rename_source_name_is_not_a_record(self):
+        # "R  new\0xx ldname\0": the second field is the SOURCE name, never an 'XY path' record
+        self.put("ldname", b"target\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "ldname")
+        self.assertFalse(self.run_cmp("R  new\0xx ldname\0", tree)[0])
+        self.put("new", b"target\n")
+        tree2 = tree + self.tree_rec("100644", self.hash_obj(b"target\n"), "new")
+        self.assertTrue(self.run_cmp("R  new\0xx ldname\0", tree2)[0])
+
+    def test_replacement_character_in_a_changed_name_is_not_settled(self):
+        res, _ = self.run_cmp(" M bad\ufffdname\0", self.tree_rec("100644", self.hash_obj(b"t"), "x"))
+        self.assertTrue(res)
+
+
+class Con537RealGit(unittest.TestCase):
+    """The same compare against REAL git (a fresh engine copy, the real spawn point): the -z status shape, quoted and
+    non-ASCII names, an untracked file that holds the target's content (never blamed), a FIFO swapped in."""
+
+    GIT = __import__("shutil").which("git")
+
+    def g(self, repo, *a, inp=None):
+        import subprocess
+
+        return subprocess.run(
+            [self.GIT, "-C", repo, "-c", "user.email=t@e", "-c", "user.name=t", "-c", "commit.gpgsign=false", *a],
+            input=inp,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
+        ).stdout.decode()
+
+    def test_real_git_compare(self):
+        import shutil
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537g.")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        repo = os.path.join(tmp, "r")
+        os.mkdir(repo)
+        self.g(repo, "init", "-q", "-b", "main")
+        names = ["README", "my file.txt", "\u045b.txt"]
+        for n in names:
+            with open(os.path.join(repo, n), "w") as f:
+                f.write("old\n")
+        self.g(repo, "add", "-A")
+        self.g(repo, "commit", "-qm", "base")
+        for n in names + ["fresh.txt"]:
+            with open(os.path.join(repo, n), "w") as f:
+                f.write("new\n")
+        self.g(repo, "add", "-A")
+        self.g(repo, "commit", "-qm", "target")
+        target = self.g(repo, "rev-parse", "HEAD").strip()
+        self.g(repo, "reset", "-q", "--hard", "HEAD~1")
+        e2 = fresh_engine("con537_real")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        rp = e2.Repo(repo, ".", 0, None)
+        # an UNTRACKED file at a target path holding the target's content is never blamed (git refuses to overwrite it)
+        with open(os.path.join(repo, "fresh.txt"), "w") as f:
+            f.write("new\n")
+        self.assertFalse(e2.work_tree_left_target_content(r, rp, target))
+        os.unlink(os.path.join(repo, "fresh.txt"))
+        for n in names:  # each tracked path, one at a time, holding the target's content: blamed
+            with open(os.path.join(repo, n), "w") as f:
+                f.write("new\n")
+            self.assertTrue(e2.work_tree_left_target_content(r, rp, target), n)
+            self.g(repo, "checkout", "-q", "--", n)
+        # a user edit stays settled
+        with open(os.path.join(repo, "README"), "w") as f:
+            f.write("my own edit\n")
+        self.assertFalse(e2.work_tree_left_target_content(r, rp, target))
+        # a FIFO swapped in at a tracked path: not settled, and returns
+        os.unlink(os.path.join(repo, "README"))
+        os.mkfifo(os.path.join(repo, "README"))
+        self.assertTrue(e2.work_tree_left_target_content(r, rp, target))
 
 
 if __name__ == "__main__":
