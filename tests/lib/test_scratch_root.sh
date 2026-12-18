@@ -436,6 +436,11 @@ d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=0001000000 STORAGE_FLOOR_PCT=50 -
 d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=1000000 STORAGE_FLOOR_PCT=50 -- tst_ 1024)"; rc=$?
 [ $rc = 1 ] && ok "control: STORAGE_FLOOR_PCT=50 refuses the same volume" || ko "pct control ($rc)"
 SRPATH=""
+# D14 (kept alive after the S2-9 `..*` pattern was added: "../esc_" is now refused by that pattern too): a slash NOT at the start is the usage refusal as well
+for bad in sub/esc_ a/../esc_ esc_/; do
+  d="$(run TMPDIR="$OKD" $F -- "$bad" 1024)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && grep -q "PREFIX required" "$BOX/err" && ok "PREFIX '$bad': refused with the usage reason (D14)" || ko "slash prefix '$bad' ($rc,$d)"
+done
 # S2-9: a PREFIX starting with two dots is refused (a mktemp may drop it, so the name contract would not hold); S2-10: leaf mode 0700 even under umask 0777
 for bad in .. ..x; do
   d="$(run TMPDIR="$OKD" $F -- "$bad" 1024)"; rc=$?
