@@ -94,5 +94,4 @@ The owed wiring of the refusal codes into the waiver validator is tracked as `CO
 
 ## Last verified
 
-2026-12-05T03:32:00Z — read directly from
-`scripts/gates/cm_control_needle_required_mutation_test.sh` (lines 1–28 and the tail). EXECUTED 2026-12-18 in the round-4 worktree: `bash scripts/gates/cm_control_needle_required_mutation_test.sh` exit 0, `=== MUTATION PAIR VALID ===` (verdict vector of 18 elements; mutants n1/n4/n5 and s3 documented equivalent with the printed proof, every other adopted reviewer mutant killed).
+2026-12-19 (round 5, worktree `/mnt/DATA7TB/helix-work/wt-needle5`) — EXECUTED: `bash scripts/gates/cm_control_needle_required_mutation_test.sh` exit 0, `=== MUTATION PAIR VALID — CNR-A3 is load-bearing on the needle-hits comparison ===`; A5 section: 33 mutants killed, 2 documented EQUIVALENT with the printed proof (needle weakenings that only the lexical pre-filter reads), 0 survived. The A5 verdict is now decided by the run-time oracle; the panel adds the reviewer readers x01, x28, g06, g07, x05, x06.

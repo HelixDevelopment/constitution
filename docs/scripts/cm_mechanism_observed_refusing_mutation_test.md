@@ -95,5 +95,4 @@ The owed wiring of the refusal codes into the waiver validator is tracked as `CO
 
 ## Last verified
 
-2026-12-05T04:44:00Z — read directly from
-`scripts/gates/cm_mechanism_observed_refusing_mutation_test.sh` (lines 1–20 and the tail). EXECUTED 2026-12-18 in the round-4 worktree: `bash scripts/gates/cm_mechanism_observed_refusing_mutation_test.sh` exit 0, `=== A5 GUARD VALID ===` (verdict vector of 19 elements; mutants n1, n3, n4, n5 and s3 documented equivalent with the printed proof, every other adopted reviewer mutant killed).
+2026-12-19 (round 5, worktree `/mnt/DATA7TB/helix-work/wt-needle5`) — EXECUTED: `bash scripts/gates/cm_mechanism_observed_refusing_mutation_test.sh` exit 0, `=== A5 GUARD VALID ===`; 29 mutants killed, 4 documented EQUIVALENT (n1, n3, n4, n5: needle weakenings that only the lexical pre-filter reads, proof printed), 0 survived.

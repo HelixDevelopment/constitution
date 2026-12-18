@@ -37,7 +37,7 @@ Six checks, with the declared class of each:
 | `MOR-A2` | RUNTIME | NEGATIVE CONTROL: a mechanism **with** a resolvable first-refusal record IS accepted |
 | `MOR-A3` | RUNTIME | GOLDEN-BAD: a `first_refusal_ref` that resolves to nothing is refused like an absent one |
 | `MOR-A4` | structural | every mechanism in the **real** registry resolves |
-| `MOR-A5` | structural | the rule is wired at the acceptance seam |
+| `MOR-A5` | run-time oracle | the acceptance seam is OBSERVED printing the refusal reason when a sandboxed bash calls `cbg_validate_waiver` under seven probe drives (`lib/cbg_seam_drives.sh`); PASS means printed under those drives, FAIL means not observed printing under them, BLIND means undecided; a lexical scan is only a pre-filter and never decides PASS |
 
 `MOR-A2` is the load-bearing half: without it FR-007 degenerates into "no mechanism is ever trusted", and a gate
 that refuses everything is not stricter, it is broken — §11.4.201(1) rates a false refusal exactly as seriously as

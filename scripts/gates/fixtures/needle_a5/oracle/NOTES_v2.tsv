@@ -1,0 +1,134 @@
+a01_triple_nested_cmdsub_sq	L	dq>$()>dq>$()>sq with '"'"' then trailing comment
+a02_param_default_nested_cmdsub	L	${y:-"$(printf ... "a'b")"} then trailing comment
+a03_dq_escaped_quote_hash_word	L	"a\"#b" then token as plain arg (code)
+a04_sq_backslash_not_escape	L	'a\' closes the sq; # then starts a comment
+a05_ansi_c_double_backslash	L	$'a\\' closes; # comment
+a06_ansi_c_escaped_quote_code	L	$'it\'s' then token as code
+a07_dollar_sq_inside_dq	L	inside dq $' is literal; # is data
+a08_param_hash_pattern_then_comment	L	${x#*#} then trailing comment
+a09_param_default_sq_brace_code	L	${x:-'}'} then token as code
+a10_dq_param_default_sq_brace_comment	L	"${x:-'}'}" then # (bash decides)
+a11_dq_param_default_dq_brace_comment	L	"${x:-"}"}" then trailing comment
+a12_cmdsub_paren_in_dq	L	$(echo ") # TOK") inside dq: data
+a13_comment_inside_cmdsub_multiline	L	comment inside $() inside dq, closing ) on next line
+a14_case_inside_cmdsub	L	$(case x in x) echo TOK;; esac) inside dq
+a15_case_inside_cmdsub_then_comment	L	unquoted $(case ...) then trailing comment
+a16_hash_after_dollar_hash	L	$#TOK is one word (code)
+a17_escaped_space_then_hash	L	x\ #TOK: # inside a word (code)
+a18_escaped_space_space_hash	L	x\  # TOK: real comment
+a19_dq_backslash_newline	L	dq with backslash-newline then # TOK inside the string
+a20_comment_with_continuation	L	comments do not continue: next line is code
+a21_space_continuation_hash	L	echo foo \<nl># TOK: comment
+a22_token_split_by_continuation	L	the token itself is split by a line continuation (joined by bash)
+a23_sq_multiline_with_hash	L	sq spanning lines, # line inside is data
+a24_comment_unbalanced_quote	L	comment holding ' and $( then code
+a25_hash_brace_hash_param	L	${#} then comment
+a26_backslash_hash	L	\#TOK escaped hash is code
+a27_quoted_hash_then_token	L	"#"TOK is code
+b01_cat_devnull_heredoc	S	cat >/dev/null <<DOC (documented boundary class)
+b02_cat_heredoc_then_devnull	S	cat <<DOC >/dev/null
+b03_colon_dq_delim	L	: <<"DOC"
+b04_colon_bs_delim	L	: <<\DOC
+b05_colon_partial_quote_delim	L	: <<D"O"C (delimiter DOC)
+b06_two_heredocs_cat_first	L	cat <<A; : <<B -> A body emitted
+b07_two_heredocs_colon_first	L	: <<A; cat <<B -> A body not emitted
+b08_heredoc_in_cmdsub	L	x=$(cat <<EOF ... ) emitted via echo
+b09_colon_heredoc_in_cmdsub	L	x=$(: <<EOF ... ) not emitted
+b10_colon_heredoc_unquoted_cmdsub_runs	L	: <<EOF with $(echo TOK >&2) in the body: expansion RUNS
+b11_colon_heredoc_unquoted_backtick_runs	L	: <<EOF with `echo TOK >&2` in the body
+b12_cat_quoted_heredoc_dollar	L	cat <<'EOF' with $(..) literal
+b13_cat_heredoc_pipe	L	cat <<EOF | cat
+b14_colon_heredoc_pipe	L	: <<EOF | cat
+b15_dash_heredoc_tabs	L	cat <<-EOF, tab-indented body and terminator
+b16_dash_doc_space_indented_not_term	L	: <<-EOF, a space-indented EOF does not terminate
+b17_heredoc_in_case_arm	L	case arm : <<EOF
+b18_colon_heredoc_semicolon	L	: <<EOF;echo hi
+b19_colon_heredoc_space	L	: << EOF
+b20_colon_heredoc_space_in_delim	L	: <<'E O F'
+b21_if_colon_heredoc	L	if : <<EOF ... then
+b22_colon_herestring	L	: <<< TOK
+b23_cat_herestring	L	cat <<< TOK
+b24_arith_cmd_shift_comment	L	(( x = 1 << 2 )) # TOK
+b25_let_quoted_shift_comment	L	let "x = 1 << 2" # TOK
+b26_arith_shift_then_code	L	echo $((1<<2))TOK
+b27_heredoc_op_split_by_continuation	L	: <\<nl><DOC is a heredoc in bash
+b28_heredoc_delim_split_by_continuation	L	: <<DO\<nl>C: delimiter DOC in bash
+b29_backslash_colon_heredoc	S	\: <<DOC (the same no-op command, quoted)
+b30_quoted_colon_heredoc	S	':' <<DOC
+b31_command_colon_heredoc	S	command : <<DOC
+b32_false_heredoc	S	false <<DOC (false never reads stdin)
+b33_echo_heredoc	S	echo x <<DOC (echo never reads stdin)
+c01_case_arg	L	case $1 in x) echo TOK
+c02_case_lparen_pattern	L	(x) pattern
+c03_case_comment_after_dsemi	L	;; # TOK
+c04_case_comment_line	L	comment line inside case
+c05_case_dsemi_amp	L	;;& continues matching
+c06_case_semi_amp	L	;& falls through
+c07_case_esac_then_comment	L	esac # TOK
+c08_case_cmdsub_subject	L	case "$(echo x)" in
+c09_case_in_next_line	L	case x<nl>in
+c10_case_hash_in_pattern	L	patterns \# and x#y, then *)
+c11_nested_case	L	nested case
+c12_case_esac_word_subject	L	case esac in esac) (valid bash)
+c13_case_pattern_with_paren_in_dq	L	pattern ")"
+c14_case_last_arm_no_dsemi	L	last arm without ;;
+d01_arith_exp_comment	L	$(( 1 + 2 )) # TOK
+d02_arith_cmd_then_code	L	(( x = 1 )); echo TOK
+d03_arith_nested_parens_code	L	$(( (1+2)*3 )) TOK
+d04_arith_ternary_comment	L	ternary then comment
+d05_old_arith	L	$[1+2] (old form)
+d06_arith_cmdsub_comment	L	(( x = $(echo 1) )) # TOK
+d07_double_subshell	L	((echo TOK) ) nested subshells
+d08_arith_base_hash_code	L	$(( 16#ff )) TOK
+d09_arith_base_hash_comment	L	(( 16#ff )) # TOK
+d10_cfor_code	L	for (( i=0; i<1; i++ )); do echo TOK
+d11_cfor_comment	L	for ((...)) then comment
+d12_cfor_shift_heredoc_like	L	for ((...<<true...)): arithmetic shift; later lines are code/comment
+d13_cfor_shift_natural	L	for (( m=1<<4; m>0; m>>=1 )) natural shift loop then emitter
+d14_if_arith_shift	L	if ((1<<2)); then echo TOK
+e01_cond_regex_group	L	[[ =~ ^(x|y)$ ]] && echo TOK
+e02_cond_hash_pattern_comment	L	[[ == *#* ]] # TOK
+e03_cond_sq_hash_comment	L	[[ =~ '#' ]] # TOK
+e04_cond_parens	L	[[ ( x == x ) ]]
+e05_cond_lt	L	[[ a < b ]] string compare
+e06_cond_multiline	L	[[ spanning lines
+e07_cond_quoted_brackets	L	[[ "]]" == "]]" ]]
+e08_cond_comment_after	L	[[ x ]] # TOK
+f01_bq_code	L	`echo TOK`
+f02_bq_then_comment	L	x=`echo hi`; echo # TOK
+f03_bq_nested_escaped	L	nested escaped backquotes
+f04_bq_with_sq	L	`echo '#'` TOK (quote inside bq)
+f05_bq_multiline	L	backquote spanning lines
+f06_bq_in_dq_code	L	"`echo TOK`"
+f07_bq_in_dq_then_comment	L	"`echo hi`" # TOK
+f08_bq_with_comment_inside	L	`echo hi # TOK` (comment inside bq)
+g01_group_code	L	{ echo TOK; }
+g02_brace_word_not_group	L	{echo is a word
+g03_fnkw_helper_nested_in_seam	H	function helper { ... } nested in the seam, emitter after it
+g04_fnkw_wrapper_redefines_seam	H	a later function other { ... } whose body redefines the seam (other never called)
+g05_fnkw_other_then_seam_in_group	H	function other {...} then a group { SEAM(){...} } (nested def)
+g06_header_split_by_continuation	H	SEAM\<nl>() { echo TOK; } (valid bash, header split)
+g07_header_fnkw_redirect	H	function SEAM>/dev/null { } (bash decides)
+g08_seam_body_for_loop	H	SEAM() for ...; do ...; done (compound body without braces)
+g09_seam_body_arith	H	SEAM() (( ... )) arithmetic body
+g10_eval_redefinition	D	eval redefines the seam after the real definition
+g11_unset_seam	D	unset -f SEAM after definition
+g12_um_after_seam_then_split_redefinition	H	unmodelled construct after the seam, then a redefinition split by a line continuation
+g13_seam_blank_lines_before_brace	H	SEAM() then blank line then {
+g14_fnkw_seam_tab	H	function<TAB>SEAM<TAB>{
+g15_seam_header_comment_brace	H	SEAM() { # } comment
+g16_fnkw_other_paren_then_seam	H	function other() { } then SEAM (control: parens form is counted)
+g17_coproc_group_redefines	H	coproc { ... } group (not a counted keyword) defining the seam
+h01_amp_hash	L	echo hi&# TOK
+h02_redirect_then_hash	L	echo hi >#TOK (bash: syntax error)
+h03_colon_arg	L	: TOK
+h04_colon_cmdsub_stderr	L	: "$(echo TOK >&2)"
+h05_true_cmdsub_captured	S	true "$(echo TOK)" (output captured, never printed)
+h06_assign_unused	S	x=TOK never printed
+h07_dead_branch	S	if false; then echo TOK; fi
+h08_awk_comment	S	awk program comment (s16 class)
+h09_nul_free_unicode	L	UTF-8 text before the token
+h10_crlf_line	L	a CRLF line ending on the emitter line
+h11_process_subst_then_comment	L	cat <(echo hi) # TOK
+h12_process_subst_out	L	echo x > >(cat) then TOK
+h13_heredoc_and_procsub	L	cat <<EOF <(...) 

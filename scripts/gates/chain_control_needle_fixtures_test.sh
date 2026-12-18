@@ -22,7 +22,7 @@ FXD=$HERE/fixtures/needle_a5
 # shellcheck disable=SC1090
 . "$LIB"
 TMPD=$(mktemp -d "${TMPDIR:-/tmp}/cn_fx.XXXXXX") || exit 2
-trap 'rm -rf "${TMPD:?}"' EXIT
+trap 'rm -rf "${TMPD:?}"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
 bad=0; okn=0
 row() { # row <id> <expected> <got> <note>
     if [ "$2" = "$3" ]; then okn=$((okn + 1)); printf 'ok   %s (%s)\n' "$1" "$3"
@@ -147,6 +147,42 @@ row ENV-CN_LANG-ignored-for-sh 1 "$CN_COUNT" 'CN_LANG=go must not change how a n
 printf '# RealTok\n' > "$TMPD/lang2.fx"
 CN_LANG=go cn_count_noncarrier -E 'RealTok' "$TMPD/lang2.fx"
 row ENV-CN_LANG-comment-stays-carrier 0 "$CN_COUNT" 'a shell comment stays a carrier whatever CN_LANG says'
+
+# --- R4-4: the needle is load-bearing in the lexical pre-filter (it differs ONLY on the unparsable g07)
+_nx=$FXD/oracle/g07_header_fnkw_redirect.fx
+cn_certified_absence_noncarrier_scoped cbg_validate_waiver -E "$CNR_NEEDLE" "$CNR_QUERY" "$_nx"
+row NEEDLE-g07-real-needle INSTRUMENT_BLIND "$CN_RESULT" 'function NAME>/dev/null {: the real needle does not see the header'
+cn_certified_absence_noncarrier_scoped cbg_validate_waiver -E '(waiver|cbg_init)' "$CNR_QUERY" "$_nx"
+row NEEDLE-g07-weak-needle PRESENT "$CN_RESULT" 'a weaker needle sees it: so the needle is not a no-op'
+
+# --- R4-7: a target whose NAME holds glob characters is one literal file, never a pattern; and the awk status is read
+mkdir -p "$TMPD/glob"
+printf 'nothing here\n' > "$TMPD/glob/g*b.fx"
+printf 'GlobTok\n' > "$TMPD/glob/gXb.fx"
+cn_count_noncarrier -E 'GlobTok' "$TMPD/glob/g*b.fx"
+row GLOB-literal-star-target-not-expanded 0 "$CN_COUNT" 'g*b.fx must be counted as itself, not expanded to gXb.fx'
+case $- in *f*) row GLOB-noglob-option-restored 1 0 'the caller had set -f; the library must leave it set' ;; *) row GLOB-noglob-option-restored 0 0 '' ;; esac
+case $- in *f*) row GLOB-option-not-leaked-to-caller 0 1 'set -f leaked out of the library into the caller' ;; *) row GLOB-option-not-leaked-to-caller 0 0 '' ;; esac
+printf 'seam() {\n  echo x\n' > "$TMPD/awkfail.fx"
+cn_count_noncarrier_scoped seam -E 'x' "$TMPD/awkfail.fx"
+row AWK-unclosed-seam-is-rc2 2 "$CN_RC" 'a stripper that cannot classify the file is never a count'
+mkdir -p "$TMPD/failawk"; printf '#!/bin/sh\nexit 2\n' > "$TMPD/failawk/awk"; chmod +x "$TMPD/failawk/awk"
+printf 'GlobTok\n' > "$TMPD/awk_ok.fx"
+_cn_save_path=$PATH; PATH="$TMPD/failawk:$PATH"
+cn_count_noncarrier -E 'GlobTok' "$TMPD/awk_ok.fx"; _awk_rc=$CN_RC; _awk_n=$CN_COUNT
+PATH=$_cn_save_path
+row AWK-nonzero-status-is-rc2 2 "$_awk_rc" 'a failing carrier stripper is never read as a clean count'
+row AWK-nonzero-status-count-zero 0 "$_awk_n" 'and contributes no count'
+
+# --- R4: lexical snapshot over the 209-fixture oracle corpus (162 reviewer fixtures of round 4 + the 47 of
+# rounds 2-3). The lexical pre-filter is a cheap filter that can only turn a result toward BLIND/FAIL; its
+# per-fixture verdict is pinned here so a change to the tokenizer is visible. The RUNTIME verdict on the same
+# corpus is pinned by chain_control_needle_oracle_test.sh.
+while IFS='	' read -r rel want; do
+    [ -n "$rel" ] || continue
+    cn_certified_absence_noncarrier_scoped cbg_validate_waiver -E "$CNR_NEEDLE" "$CNR_QUERY" "$FXD/$rel"
+    row "LEX-$rel" "$want" "$CN_RESULT" "$CN_DETAIL"
+done < "$FXD/oracle/LEXICAL.tsv"
 
 printf 'FIXTURES-SUMMARY ok=%s bad=%s\n' "$okn" "$bad"
 [ "$bad" -eq 0 ]
