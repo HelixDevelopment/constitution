@@ -164,7 +164,7 @@ reduced: every view of every new blob is still produced.
 
 | Property | Behaviour |
 | --- | --- |
-| key of the file | the bytes of the tool, the interpreter, zlib, zstd and the prefix; any change reads every blob again |
+| key of the file | the bytes of the tool, the interpreter, zlib, zstd and the prefix; any change reads every blob again (the liblzma, libbz2 and libzstd versions are not in the key: Python reports none of them for lzma and bz2) |
 | key of an entry | the blob name; blob content never changes |
 | damaged, foreign, cut or unreadable file or line | the blob is read again; no entry ever means "holds nothing" by default |
 | a blob with anything CANNOT READ | never cached |

@@ -5687,6 +5687,89 @@ for _w in _WRITERS:
                 lambda self, w=_w, k=_kind: getattr(self, "_" + k)(w))
 
 
+class V2R2Test(unittest.TestCase):
+    """Review round 2 of v2: what the per-blob cache is keyed on (R2-1) and the BLIND answer of the
+    third read (R2-2). Adopted from the reviewer's probes (section 11.4.276(D))."""
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    shim = V2R1Test.shim
+    run_tool = V2R1Test.run_tool
+    refs = V2R1Test.refs
+    track = V2R1Test.track
+    answer = V2R1Test.answer
+
+    def _module(self, path: str):
+        spec = importlib.util.spec_from_file_location("idalloc_key_" + str(abs(hash(path))), path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod  # dataclasses resolves annotations through sys.modules
+        spec.loader.exec_module(mod)
+        return mod
+
+    # -- R2-1: every component of scanner_key must change the key ---------------------------------
+    def test_r2_prefix_change_reads_blobs_again(self):
+        """Prefix A fills the cache, prefix B must not be answered from it: the tracked note names
+        ABC-051, which the CON run did not record as a mention."""
+        self.track("notes.txt", b"the next ABC item is ABC-051, used in the vendor tracker\n")
+        blob = self.g("hash-object", "-w", "--stdin", input="other prefix\n").strip()
+        self.g("update-ref", "refs/workable-items/reserved/ABC-50", blob)
+        con = self.answer("--prefix", "CON")
+        self.assertGreater(con["sources"]["blobs_read"], 0)
+        abc = self.answer("--prefix", "ABC")
+        self.assertGreater(abc["sources"]["blobs_read"], 0, "another prefix reads the blobs again")
+        self.assertEqual(abc["next"], "ABC-052", abc)
+        cold = self.answer("--prefix", "ABC", "--no-cache")
+        self.assertEqual(abc["next"], cold["next"])
+
+    def test_r2_scanner_key_changes_with_every_component(self):
+        mod = self._module(TOOL)
+        base = mod.scanner_key("CON")
+        self.assertNotEqual(base, mod.scanner_key("ABC"), "prefix")
+        other = os.path.join(self.fx.root, "tool_other.py")
+        with open(TOOL, "rb") as src, open(other, "wb") as fh:
+            fh.write(src.read() + b"\n# other bytes\n")
+        self.assertNotEqual(base, self._module(other).scanner_key("CON"), "file bytes")
+        old = mod.sys.version
+        try:
+            mod.sys.version = old + " other"
+            self.assertNotEqual(base, mod.scanner_key("CON"), "sys.version")
+        finally:
+            mod.sys.version = old
+        old = mod.zlib.ZLIB_RUNTIME_VERSION
+        try:
+            mod.zlib.ZLIB_RUNTIME_VERSION = old + ".other"
+            self.assertNotEqual(base, mod.scanner_key("CON"), "zlib version")
+        finally:
+            mod.zlib.ZLIB_RUNTIME_VERSION = old
+        old = mod._zstd
+        try:
+            mod._zstd = None if old is not None else object()
+            self.assertNotEqual(base, mod.scanner_key("CON"), "zstd present")
+        finally:
+            mod._zstd = old
+        self.assertEqual(base, mod.scanner_key("CON"), "deterministic")
+
+    # -- R2-2: the third read ----------------------------------------------------------------------
+    _HOOK = (
+        "import os\n"
+        "d = os.path.dirname(os.path.dirname(os.path.dirname({sib!r})))\n"
+        "w = os.path.join(d, 'wt2')\n"
+        "g('worktree', 'add', '-q', '--detach', w)\n"
+        "con = sqlite3.connect(os.path.join(w, 'docs', 'workable_items.db'))\n"
+        "con.execute(\"INSERT INTO items VALUES ('CON-008','w','w','Issues')\"); con.commit(); con.close()\n"
+        "g('worktree', 'lock', w)\n"
+        "os.rename(w, w + '-moved')\n"
+    )
+
+    def test_rv_worktree_unexaminable_at_third_read(self):
+        """At the update-ref moment a worktree holding CON-008 is added, locked and moved away.
+        The third read cannot examine it: the answer is BLIND, never CON-008."""
+        env = self.shim("hook", "update-ref --no-deref --stdin", self._HOOK)
+        p = self.run_tool("reserve", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the hook ran")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+
+
 READ_SITES: dict = {
     "git": ("tested", ["test_vis_for_each_ref_empty", "test_vis_rev_list_empty"]),
     "check_platform": ("tested", ["test_vis_platform_floors"]),

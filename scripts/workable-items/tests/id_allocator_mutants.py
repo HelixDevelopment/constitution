@@ -1497,6 +1497,19 @@ _V2 = [
      'return True, err', ['test_f5_writer_that_does_not_work_is_blind']),
     ('V2-large-object-digest-unchecked', 'if not self.left and self._digest.hexdigest() != self._sha:', 'if False:',
      ['test_f6_large_object_with_wrong_bytes_is_blind']),
+    # review round 2 of v2: R2-1 one mutant per component of the cache key, R2-2 the third read
+    ('V2R2-key-without-prefix', '_zstd is not None, prefix))', '_zstd is not None))',
+     ['test_r2_prefix_change_reads_blobs_again', 'test_r2_scanner_key_changes_with_every_component']),
+    ('V2R2-key-without-file-bytes', 'hashlib.sha256(src + b"\\0" + env.encode())', 'hashlib.sha256(b"\\0" + env.encode())',
+     ['test_r2_scanner_key_changes_with_every_component']),
+    ('V2R2-key-without-sys-version', 'repr((sys.version, zlib', 'repr((zlib',
+     ['test_r2_scanner_key_changes_with_every_component']),
+    ('V2R2-key-without-zlib-version', 'zlib.ZLIB_RUNTIME_VERSION, _zstd is not None, prefix', '_zstd is not None, prefix',
+     ['test_r2_scanner_key_changes_with_every_component']),
+    ('V2R2-key-without-zstd', 'zlib.ZLIB_RUNTIME_VERSION, _zstd is not None, prefix', 'zlib.ZLIB_RUNTIME_VERSION, prefix',
+     ['test_r2_scanner_key_changes_with_every_component']),
+    ('V2R2-confirm-incomplete-not-blind', '    if after.incomplete():\n        raise Blind(f"{lost}: a worktree',
+     '    if False:\n        raise Blind(f"{lost}: a worktree', ['test_rv_worktree_unexaminable_at_third_read']),
 ]
 
 _SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11
