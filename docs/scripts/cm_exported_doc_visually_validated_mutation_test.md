@@ -32,11 +32,16 @@ Exit 0: every case behaved as required. Exit 1: at least one did not. It takes s
 ## What it runs
 
 1. Named cases G1 to G8, P1, P2, A, B, C, C2 to C4, C6, L1 and, since the G6S round 1 review, T1 (time-limit value), DV (`--decide` arguments), NP (`--no-pdf`), Z (0-byte HTML twin), FN (the 7 fenced trees), ND (control needle with a blind extractor), LO (locale-independent file order), C7 (a TERM-ignoring extractor) and N2 (no `timeout`).
-2. The matrix (328 cells): the table is complete (the cross product of extractor state, HTML outcome, PDF outcome and pair
+2. The matrix (456 cells): the table is complete (the cross product of extractor state, HTML outcome, PDF outcome and pair
    layout, none missing, none twice), its rows are consistent and equal what the table's RULES derive (the rules are
    executed), `decide()` equals it, and every cell is run by behaviour as a real fixture. The layouts put the varied
-   pair first, last and in the middle, with clean and defective companions before and after it, in a fixed walk order
-   (the gate sorts with `LC_ALL=C`).
+   pair first, last and in the middle of one to three pairs (three-pair layouts: varied pair in slot 1, 2 and 3), with clean and
+   defective companions before and after it, in a fixed walk order (the gate sorts with `LC_ALL=C`).
+   Next to it, the class x position dimension (G6S-R2-1): each of the eight per-pair FAIL classes (HTML H1-ABSENT, PDF H1-ABSENT,
+   PDF-UNREADABLE, HTML DEGENERATE, NO-H1, HTML UNVERIFIED, PDF DEGENERATE, PDF-EMPTY) at slot 1, 2 and 3 of a three-pair tree (24
+   cells), two of one class in slots 1 and 3 (8), every ordered pair of two different classes (56): each cell checks the exact
+   ordered FAIL lines and the `not rendered from <rel>` text. Case ORD builds twelve sibling directories in a scrambled
+   creation order so that the sort cannot pass by the volume's directory order.
 3. Mechanical mutants of the gate, each required to be killed by a deviating cell or a `decide()` row: every verdict
    of `decide()` flipped to every other, each precedence condition dropped, BLIND-before-FAIL, each half of the probe
    decision removed or weakened (including a partial phrase), the time limit removed, BLIND pre-empting FAIL for a
@@ -46,13 +51,17 @@ Exit 0: every case behaved as required. Exit 1: at least one did not. It takes s
    arm switched off after a defect or a missing twin, extractor demoted after a defect). Each must be killed by a matrix
    CELL, not by `decide()` or a named case. Further mutants pin the time-limit validation, `--decide` validation,
    `--no-pdf`, the 0-byte twin rule, each fenced tree, the control needle, the unknown-token default arm and the locale pin.
+   The review G6S-R2 mutants (PO1 to PO10, LKX1 to LKX12, UV1) are killed by the class x position cells or the matrix.
+   Case C8 pins a TERM-ignoring grandchild that holds the pipe (the gate blocks as long as it lives; verdict still `PDF-UNREADABLE` timed out).
 
-Run it in both `LC_ALL=C` and `LC_ALL=en_US.UTF-8`; the result must not differ. A skipped-with-reason case is printed
+The test pins `LC_ALL=C` by default; run it a second time with `CMXDVV_TEST_LOCALE=en_US.UTF-8`; the result must not differ.
+`CMXDVV_NO_POS_CELLS=1` replays the RED (the new mutants against the matrix alone, where they survive). A skipped-with-reason case is printed
 and reported separately, never counted as a pass.
 
 ## Edge cases
 
 - Cells needing a real `pdftotext`, or the ability to hide it from PATH, are skipped with a printed reason on a host
   that lacks it; the skip is never a pass for those cells.
-- Case G5 needs a zero-text PDF from `ps2pdf`; hosts where it writes nothing skip it (P2 covers the case by hand).
+- Case G5 uses a hand-written zero-text PDF (no Ghostscript), so it needs only `pdftotext`.
+- The HTML-unreadable class needs a file the user cannot read; as root those cells (and mutant UV1) skip with a printed reason.
 - One mutant is recorded as equivalent, not killed: FAIL-before-SKIP, because zero pairs cannot carry a defect.

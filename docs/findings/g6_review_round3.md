@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-18 |
 | Last modified | 2026-12-18T12:10:00Z |
 | Status | active |
@@ -92,6 +92,15 @@ The independent review of the structural replacement (head `6709f823`, NO-GO, re
 3. **G6S-R1-3 (closed).** Pinned by tests and mutants: R11/R11b (the first unmeasured PDF is named, in walk order), R19b and R19 (`--no-pdf`, case NP), R20 (`--decide` digits), R5 (every fenced tree, case FN, one mutant per tree), R5b (0-byte HTML twin is DEGENERATE, case Z), R6b (the machine BLIND line names its subclass), R9 (a blind extractor must reach BLIND, case ND), R3, R4, R15, R23.
 4. **G6S-R1-5 (closed).** The gate's file order no longer depends on the locale.
 5. **G6S-R1-6 (closed except one).** The G5 skip text now names the cases that exercise the PDF arm, and skipped-with-reason cases are printed and tallied separately, never as passes; the test header no longer states a count of table-derived mutants; the unused `v_exit` is gone and `case "$v_tok"` has a default arm that refuses an unknown token as BLIND (mutant R10). Still owed: the duplicated A21 to A23 labels in the sweep runner test appear only after the merge with g1 (G6-R4-7, UNFILED - owed; the label fix belongs to whichever branch lands second).
+
+## Review G6S-R2 and its fix (round 2 of the structural budget)
+
+Review G6S-R2 (head `6092c458`, NO-GO, `/mnt/DATA7TB/claude-tmp/reviews/g6s_r2/report.md`): one blocking finding, three follow-ups. The shipped gate was correct on every tree; the hole was in its proof.
+
+1. **G6S-R2-1 (blocking, closed by a class inventory).** The pair-order and leak dimension covered the matrix vocabulary only (varied pair never in slot 3; one class carried a defect after another pair). Fixed by property: layouts `3:first` and `3:last` (+128 matrix cells, 456 in all); a class x position table of the eight per-pair FAIL classes (24 cells at slot 1, 2, 3; 8 cells with two members of one class in slots 1 and 3; 56 cross-class cells, every ordered pair of two classes), each checking the exact ordered FAIL lines and the `not rendered from <rel>` text; the reviewer's 23 mutants (PO1 to PO10, LKX1 to LKX12, UV1) adopted and required to die in a CELL.
+2. **G6S-R2-2 (closed as documented, not fixed).** The gate itself blocks for a TERM-ignoring grandchild's whole life; the header, guide and a new case (C8) say so. Writing the output to a file was not done: every extractor stand-in of the test prints to stdout.
+3. **G6S-R2-3 (closed).** `Roadmap-Item` is now a real git trailer of the fix commit (the two earlier commits and four older ones are still owed to the conductor before any push, G6-R4-5).
+4. **G6S-R2-4 (closed).** G5 uses a hand-written zero-text PDF (no skip); the test pins `LC_ALL=C` (`CMXDVV_TEST_LOCALE` selects another); case ORD (twelve sibling directories in a scrambled creation order) makes PO7 (sort removed) die on any volume.
 
 ## Follow-ups (UNFILED - owed)
 

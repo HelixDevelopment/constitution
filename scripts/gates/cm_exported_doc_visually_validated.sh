@@ -127,7 +127,13 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #     <= 1, §11.4.263). MEASURED on uutils coreutils 0.10.0: the TERM reaches the group, but
 #     the kill-after KILL reaches only the DIRECT child, so a grandchild that ignores TERM can
 #     outlive the limit (pdftotext honours TERM and spawns none; not independently audited
-#     for other timeout implementations). Without a `timeout` binary the run is unbounded; the
+#     for other timeout implementations). THE GATE ITSELF BLOCKS for that grandchild's whole
+#     life: the extractor's output is read through a command substitution, which waits for
+#     end-of-file on a pipe the grandchild still holds (MEASURED, review G6S-R2: a 2 s limit and a
+#     15 s grandchild kept the gate blocked 15.6 s, then it reported 'timed out'). The sweep's own
+#     outer timeout still bounds it. A fix (write the extractor's output to a file) is not done,
+#     because every extractor stand-in of the paired test prints to stdout; case C8 pins that the
+#     verdict is still PDF-UNREADABLE 'timed out' and that the wait ends with the grandchild. Without a `timeout` binary the run is unbounded; the
 #     gate says so in one notice printed right after the PDF-scope line (before the census).
 #   * Files are walked in `LC_ALL=C sort` order, so FAIL lines and the 'first unmeasured PDF'
 #     do not depend on the caller's locale (G6S-R1-5); the verdict never depended on it.
