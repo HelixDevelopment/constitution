@@ -89,9 +89,10 @@ PLATFORM AND VISIBILITY  Floors: sqlite >= 3.37.0 (PRAGMA table_list; an older o
 MEMBERSHIP (three outcomes for every OTHER registered worktree; see member_worktrees)
   member       git, run inside the listed path, reports this repository's common directory and
                that path as its top level: its working-tree database copy is read.
-  not a member PROVEN: a bare entry; a prunable entry whose path is absent; a path where git
+  not a member PROVEN: a bare entry; a path where git
                reports another common directory or another top level.
-  cannot tell  everything else: a registered, not prunable path that is absent (a locked worktree
+  cannot tell  everything else: a registered path that is absent, prunable or not (a worktree moved
+               by hand, a locked worktree
                on a drive that is not mounted), a path that cannot be examined (permissions),
                a prunable path that is present but holds no .git link (`git worktree repair`
                could revive it: a conservative default of revision 5, reversible, awaiting
@@ -1691,7 +1692,13 @@ def classify(p: str, rec: dict, mine: str) -> tuple[str, str]:
         try:
             os.lstat(p)
         except (FileNotFoundError, NotADirectoryError):
-            return "not", "stale registration: the path is gone"
+            # review round 5 R5-1 (operator decision 2026-12-18, option a): an absent path under a
+            # prunable registration is NOT proof of non-membership: a worktree moved by hand (mv),
+            # or one whose parent directory sits on an unmounted volume, leaves exactly this, and
+            # the live copy may hold uncommitted rows. Cannot tell until prune or repair.
+            return "unknown", (f"prunable registration whose path {show(p)} is absent: the working copy may have been "
+                               "moved or its volume unmounted; run `git worktree prune` (it is gone) or "
+                               "`git worktree repair <new path>` (it moved), then retry")
         except OSError as e:
             return "unknown", f"prunable, and the path cannot be examined ({e.strerror})"
         try:
@@ -1707,7 +1714,9 @@ def classify(p: str, rec: dict, mine: str) -> tuple[str, str]:
             os.lstat(p)
         except (FileNotFoundError, NotADirectoryError):
             kind = "locked" if "locked" in rec else "registered, not prunable,"
-            return "unknown", f"{kind} worktree whose path is absent (a drive that is not mounted?)"
+            return "unknown", (f"{kind} worktree whose path {show(p)} is absent (moved, or a drive that is not mounted?); "
+                               "run `git worktree repair <new path>` if it moved, or `git worktree prune` if it is gone "
+                               "(a locked entry needs `git worktree unlock` first)")
         except OSError as e:
             return "unknown", f"the path cannot be examined ({e.strerror})"
     theirs, err = rev_parse_path(p, "--git-common-dir")

@@ -467,14 +467,15 @@ class IdAllocatorTest(unittest.TestCase):
 
     def test_member_stale_prunable_path_is_not_read(self):
         # round-1 E8 / round-2 S2: a worktree removed without `git worktree prune` is never opened.
-        # Path gone: proven not a member (next 0). An unrelated directory (other schema) recreated
+        # Path gone: CANNOT TELL since review round 5 R5-1 (BLIND until prune), after which next 0. An unrelated directory (other schema) recreated
         # at that path, no .git link: review round 4 N4, operator-pending conservative default
         # (revision 5) -- CANNOT TELL (a `git worktree repair` could revive it), BLIND, never read.
         wt = os.path.join(self.fx.root, "wt2")
         self.g("worktree", "add", "-q", "-b", "v2", wt, "main")
         _rmtree(wt)
         p = self.fx.tool("next")
-        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("git worktree prune", p.stderr)
         os.makedirs(os.path.join(wt, "docs"))
         con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
         con.execute("create table items (id integer, name text)")
@@ -902,7 +903,11 @@ class Round4Test(unittest.TestCase):
         con.close()
         self.g("commit", "-q", "-am", "sibling detached database", cwd=wt)
         _rmtree(wt)
-        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
+        # R5-1: an absent prunable path is "cannot tell" now (BLIND, see test_r4_prunable_gone_member_...);
+        # the path holds another repository (a proven non-member) so only the HEAD commit holds the row
+        os.makedirs(wt)
+        run(["git", "init", "-q"], wt, self.fx.env)
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"))  # precondition
         p = self.fx.tool("next")
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-523"), p.stderr)
 
@@ -1399,9 +1404,9 @@ class Round5Test(unittest.TestCase):
         half = os.path.join(self.fx.root, "half")
         with open(os.path.join(adm, "gitdir"), "w") as fh:
             fh.write(os.path.join(half, ".git") + "\n")
-        # only the gitdir file, its path absent: git lists it prunable; proven not a member
+        # only the gitdir file, its path absent: git lists it prunable; cannot tell (R5-1) or not listed
         p = self.fx.tool("next")
-        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+        self.assertIn(p.returncode, (0, 2), p.stderr)
         # the path and its .git link present, no HEAD yet: git fails there -> cannot tell
         os.makedirs(half)
         with open(os.path.join(half, ".git"), "w") as fh:
@@ -6247,12 +6252,15 @@ class V2R4Test(unittest.TestCase):
         self.assertEqual(self._classify({"bare": b""}, self.fx.repo)[0], "not")
 
     def test_r4_classify_prunable_gone_is_not_a_member(self):
-        self.assertEqual(self._classify({"prunable": b"x"}, os.path.join(self.fx.root, "gone"))[0], "not")
+        # R5-1: renamed in meaning, name kept for the registry: a prunable absent path is "unknown"
+        v, why = self._classify({"prunable": b"x"}, os.path.join(self.fx.root, "gone"))
+        self.assertEqual(v, "unknown", why)
+        self.assertIn("git worktree prune", why)
 
     def test_r4_classify_prunable_under_a_file_is_not_a_member(self):
         f = os.path.join(self.fx.root, "afile")
         open(f, "w").close()
-        self.assertEqual(self._classify({"prunable": b"x"}, os.path.join(f, "wt"))[0], "not")
+        self.assertEqual(self._classify({"prunable": b"x"}, os.path.join(f, "wt"))[0], "unknown")
 
     def test_r4_classify_prunable_present_without_git_link_is_unknown(self):
         d = os.path.join(self.fx.root, "empty-wt")
@@ -6314,7 +6322,70 @@ class V2R4Test(unittest.TestCase):
         _rmtree_inside(self.fx.root, sib)
         self.assertIn("prunable", self.g("worktree", "list", "--porcelain"))
         p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stdout + p.stderr)
+        self.assertIn("git worktree prune", p.stderr)
+        self.g("worktree", "prune")        # control: after prune the tool answers normally
+        p = self.run_tool("next")
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def _held_by_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        con = sqlite3.connect(os.path.join(sib, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES ('CON-008','w','w','Issues')")
+        con.commit()
+        con.close()
+        return sib
+
+    def _assert_blind_both(self, why):
+        for cmd in ("next", "reserve"):
+            p = self.run_tool(cmd)
+            self.assertEqual((p.returncode, p.stdout), (2, ""), f"DUPLICATE or unproven ({cmd}, {why}): " + p.stdout + p.stderr)
+            self.assertIn("git worktree", p.stderr)
+        self.assertEqual(self.g("for-each-ref", "refs/workable-items/reserved/").strip(), "", "no reservation made")
+
+    def test_r5_moved_member_is_blind_not_a_duplicate(self):
+        """P5d: a member holds CON-008 uncommitted and is moved by hand (mv): the registration is
+        prunable with an absent path, the live copy still holds the id."""
+        sib = self._held_by_member()
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "control: " + p.stderr)
+        moved = sib + "-moved"
+        os.rename(sib, moved)
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        self.assertFalse(os.path.lexists(sib), "precondition: the path is absent")
+        self._assert_blind_both("moved")
+        self.g("worktree", "repair", moved)   # control: after repair the member is read again
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), p.stderr)
+
+    def test_r5_member_parent_moved_to_unmounted_volume_is_blind(self):
+        """P5a: the member's PARENT directory moved to a volume, a link left, the volume unmounted."""
+        holder = os.path.join(self.fx.root, "holder")
+        os.makedirs(holder)
+        sib = os.path.join(holder, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        con = sqlite3.connect(os.path.join(sib, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES ('CON-008','w','w','Issues')")
+        con.commit()
+        con.close()
+        vol = os.path.join(self.fx.root, "vol")
+        os.makedirs(vol)
+        os.rename(holder, os.path.join(vol, "holder"))
+        os.symlink(os.path.join(vol, "holder"), holder)
+        os.rename(vol, vol + "-unmounted")
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        self.assertFalse(os.path.exists(sib), "precondition: the member path is absent")
+        self._assert_blind_both("parent on an unmounted volume")
+        self.g("worktree", "prune")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    def test_r5_locked_absent_member_is_blind(self):
+        sib = self._held_by_member()
+        self.g("worktree", "lock", sib)
+        os.rename(sib, sib + "-moved")
+        self._assert_blind_both("locked, absent")
 
     def test_r4_member_detached_head_row_is_read(self):
         """A prunable member's HEAD is a tip: the database it committed is read."""
@@ -6325,9 +6396,43 @@ class V2R4Test(unittest.TestCase):
         self.g("add", "-A", cwd=sib)
         self.g("commit", "-q", "-m", "detached", cwd=sib)
         _rmtree_inside(self.fx.root, sib)   # the working copy is gone: only its HEAD commit holds the row
-        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        # R5-1: a prunable absent path is now "cannot tell", so a PROVEN non-member is used here: the
+        # path holds another repository (classify says "not"), and only the listed HEAD commit holds the row
+        os.makedirs(sib)
+        run(["git", "init", "-q"], sib, self.fx.env)
+        self.assertNotIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
         p = self.run_tool("next")
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-041"), p.stderr)
+
+    def test_r5_second_read_incomplete_reserves_nothing(self):
+        """R5-3 / P5c: the first and third reads are complete, only the SECOND cannot tell a worktree:
+        the tool says nothing reserved (exit 2, no output, no ref) instead of reserving."""
+        import contextlib
+        import io
+        mod = self._module()
+        real = mod.scan_repo
+        calls = []
+
+        def wrapped(*a, **k):
+            sc = real(*a, **k)
+            calls.append(len(calls) + 1)
+            if len(calls) == 2:
+                sc.unknown.append({"path": "/probe/unexaminable", "reason": "test: second read only"})
+            return sc
+        mod.scan_repo = wrapped
+        old = dict(os.environ)
+        os.environ.update(self.fx.env)
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = mod.main(["reserve", "--repo", self.fx.repo, "--no-cache"])
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        self.assertGreaterEqual(len(calls), 2, "precondition: the second read ran")
+        refs = self.g("for-each-ref", "refs/workable-items/reserved/").strip()
+        self.assertEqual((rc, out.getvalue(), refs), (2, "", ""), err.getvalue())
+        self.assertIn("nothing reserved", err.getvalue())
 
     def test_r4_unlisted_registration_is_blind(self):
         sib = os.path.join(self.fx.root, "sib")
