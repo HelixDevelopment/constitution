@@ -37,6 +37,26 @@
 #   item, be an `Updated` row by `AI`, carry exactly the expected reason, and is
 #   used at most once.
 #
+#   Engine preconditions (review of 91356a6a, F1). A step is accepted only if
+#   the command could have written it:
+#     - the new evidence path is non-empty after TrimSpace, the audit row holds
+#       the trimmed form, and no argument value holds a NUL byte;
+#     - the corrected row's id is above 0;
+#     - the value the row now cites resolves as requireEvidencePath demands: a
+#       non-empty regular file or non-empty directory, symlinks followed, a
+#       relative path joined to the database's directory (its parent when that
+#       directory is named `docs`);
+#     - the item is in `items` (a Fixed row wins over an Issues row) with a
+#       terminal status on either side, or a later appended Reopened row shows
+#       it was closed when corrected;
+#     - the reason tail is absent, or ` reason=` plus a non-empty trimmed text;
+#     - the audit row is what recordHistory writes: a YYYY-MM-DD on_date, no
+#       occurred_at, occurred_at_source UNKNOWN or NULL.
+#   Partial ref reads (F2). Without --base the gate is BLIND when anything under
+#   refs/ or logs/ cannot be read, when the ref listing fails or warns, when a
+#   listed trunk ref names no commit, when merge-base fails for a reason other
+#   than "no common history", or when a trunk reflog line is not an entry.
+#
 # Comparisons made:
 #   (a) BASE -> HEAD, where BASE is, in order: --base REV if given; else the
 #       OLDEST merge-base of HEAD and the trunk tips, when it differs from HEAD
@@ -112,6 +132,12 @@
 #      old=... quotes the untrimmed one, which the gate cannot see. Such a chain
 #      is reported as a violation (conservative: never a false PASS).
 #
+#   8. Evidence: only the final value of a correction chain is checked for
+#      existence; the engine's WORKABLE_ITEMS_EVIDENCE_ROOT override is
+#      ignored; evidence removed after a genuine correction makes it a
+#      violation while it is inside the judged range. A database with no items
+#      table on either side cannot be judged for item closure.
+#
 # ── Usage ───────────────────────────────────────────────────────────────────
 #   cm_item_history_append_only.sh [--root DIR] [--db RELPATH] [--base REV]
 #                                  [--trunk REF] [--no-worktree] [--quiet]
@@ -134,7 +160,7 @@
 #   Read-only over the project: database blobs and a copy of the working-tree
 #   database (with its -wal file, if any) are written to a `mktemp -d` that is
 #   removed on exit; the project's own database is never opened. bash, git,
-#   python3 (sqlite3 module), mktemp, cmp, od, head, tr. Parses clean under `bash -n`.
+#   python3 (sqlite3 module), mktemp, cmp, od, head, tr, dirname. Parses clean under `bash -n`.
 #
 # ── Cross-references ───────────────────────────────────────────────────────
 #   §11.4.34 (reopen attribution lives in this table), §11.4.55 (reopen
@@ -168,7 +194,7 @@ while [ $# -gt 0 ]; do
         --trunk) [ $# -ge 2 ] || { echo "${GATE}: --trunk needs a value" >&2; exit 64; }; TRUNK="$2"; shift 2 ;;
         --no-worktree) WORKTREE=0; shift ;;
         --quiet) QUIET=1; shift ;;
-        -h|--help) sed -n '2,149p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,176p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "${GATE}: unknown arg '$1'" >&2; exit 64 ;;
     esac
 done
@@ -187,7 +213,7 @@ skip()  { echo "${GATE}: SKIP -- $1"; exit 3; }
 
 [ -d "$ROOT" ] || blind "root not found: $ROOT"
 ROOT="$(cd "$ROOT" && pwd)"
-for dep in git python3 mktemp cmp od head tr; do
+for dep in git python3 mktemp cmp od head tr dirname; do
     command -v "$dep" >/dev/null 2>&1 || blind "'$dep' is required"
 done
 python3 -I -c 'import sqlite3' 2>/dev/null || blind "python3 has no sqlite3 module"
@@ -197,7 +223,7 @@ trap 'rm -rf -- "${WORK:?}"' EXIT
 
 # ── The comparator (one program for the control needle and the real data) ──
 cat > "$WORK/cmp.py" <<'PY'
-import os, re, sqlite3, sys
+import os, re, sqlite3, stat, sys
 
 CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}
 
@@ -325,8 +351,44 @@ def short(v):
     s = repr(v)
     return s if len(s) <= 90 else s[:87] + "..."
 
-def compare(p_path, t_path):
-    """Return (violations, notes) for P -> T."""
+def evidence_resolves(evroot, a):
+    """checkEvidencePathAt (evidence.go), which correct_evidence.go runs on the new --evidence-path before it writes:
+    the trimmed value, joined to the evidence root when relative, must name a non-empty regular file or a non-empty
+    directory (symlinks followed)."""
+    path = a if os.path.isabs(a) else os.path.join(evroot, a)
+    try:
+        st = os.stat(path)
+        if stat.S_ISDIR(st.st_mode):
+            return bool(os.listdir(path))
+        return stat.S_ISREG(st.st_mode) and st.st_size > 0
+    except (OSError, ValueError):
+        return False
+
+def load_items(path):
+    """{atm_id: status of the row correct_evidence.go would load}: the Fixed row when there is one, else the Issues row
+    (loadItem: section representation first). None when the database has no items table."""
+    con = sqlite3.connect(path)
+    try:
+        if not con.execute("select 1 from sqlite_master where type='table' and name='items'").fetchone():
+            return None
+        cols = [r[1] for r in con.execute("pragma table_info(items)")]
+        rep_col = "coalesce(representation,'section')" if "representation" in cols else "'section'"
+        best = {}
+        for atm, status, loc, rp in con.execute("select atm_id, status, current_location, %s from items" % rep_col):
+            if loc not in ("Fixed", "Issues"):
+                continue
+            rank = (0 if loc == "Fixed" else 1, 0 if rp == "section" else 1)
+            if atm not in best or rank < best[atm][0]:
+                best[atm] = (rank, status)
+        return {k: v[1] for k, v in best.items()}
+    finally:
+        con.close()
+
+# terminalStatuses() of sync.go: the values of closeStatusMap (crud.go).
+TERMINAL = {"Fixed (\u2192 Fixed.md)", "Implemented (\u2192 Fixed.md)", "Completed (\u2192 Fixed.md)", "Obsolete (\u2192 Fixed.md)"}
+
+def compare(p_path, t_path, evroot):
+    """Return (violations, notes) for P -> T. evroot is the directory a relative evidence path resolves against."""
     v, notes = [], []
     P, T = load(p_path), load(t_path)
     if P is None:
@@ -353,6 +415,23 @@ def compare(p_path, t_path):
     def g(row, col):
         return row[ti[col]] if col in ti else None
 
+    p_items, t_items = load_items(p_path), load_items(t_path)
+
+    def item_was_closable(a):
+        """correct_evidence.go loads the item and refuses a missing or non-terminal one. The status at the moment of the
+        correction is not recorded, so the gate accepts: terminal in the older or the newer database, or a later appended
+        `Reopened` row (the item was closed when corrected and reopened afterwards). No items table in either database:
+        this is not a workable-items database and the precondition cannot be judged."""
+        if p_items is None and t_items is None:
+            return True
+        atm = g(a, "atm_id")
+        found = [m[atm] for m in (p_items, t_items) if m is not None and atm in m]
+        if not found:
+            return False
+        if any(isinstance(x, str) and go_trim(x) in TERMINAL for x in found):
+            return True
+        return any(g(b, "atm_id") == atm and g(b, "event_type") == "Reopened" and g(b, "id") > g(a, "id") for b in added)
+
     def is_audit(a, trow_r, prefix, old_ok):
         """True when appended row a is the audit row correct_evidence.go writes for this step: the corrected row's
         own item, an `Updated` row by `AI`, and a reason that is the expected prefix, then the quoted old value
@@ -364,6 +443,16 @@ def compare(p_path, t_path):
         aev = g(a, "evidence_path")
         if not isinstance(aev, str) or go_trim(aev) != aev:
             return False  # correct_evidence.go writes TrimSpace(--evidence-path) to the audit row (R5-01)
+        if aev == "":
+            return False  # refused: --evidence-path is required (TrimSpace != "")
+        if "\x00" in aev:
+            return False  # an argv value cannot hold a NUL byte
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(g(a, "on_date"))):
+            return False  # recordHistory writes date('now')
+        if g(a, "occurred_at") is not None:
+            return False  # recordHistory gives no occurrence time
+        if g(a, "occurred_at_source") not in (None, "UNKNOWN"):
+            return False  # "UNKNOWN", or NULL on a row written before the column existed
         if not reason.startswith(prefix):
             return False
         q = go_unquote_at(reason[len(prefix):])
@@ -374,7 +463,16 @@ def compare(p_path, t_path):
                 and g(a, "event_type") == "Updated"
                 and g(a, "by") == "AI"
                 and old_ok(q[0])
-                and (tail == "" or tail.startswith(" reason=")))
+                and reason_tail_ok(tail))
+
+    def reason_tail_ok(tail):
+        """auditReason gets ` reason=<r>` only when r = TrimSpace(--reason) is not empty; argv holds no NUL."""
+        if tail == "":
+            return True
+        if not tail.startswith(" reason="):
+            return False
+        r = tail[len(" reason="):]
+        return r != "" and go_trim(r) == r and "\x00" not in r
 
     def old_matches(b, exact, first, cur_now):
         """The old= bytes of a step. The first step quotes the value the row held in P, known exactly: the bytes must
@@ -413,6 +511,12 @@ def compare(p_path, t_path):
                 if not (cur is None or isinstance(cur, str)):
                     break
         if steps and (cur or "") == go_trim(target or ""):
+            if not (g(trow_r, "id") > 0):
+                return False  # refused: --history-id must be > 0
+            if not item_was_closable(added[steps[-1]]):
+                return False
+            if not evidence_resolves(evroot, cur):
+                return False  # requireEvidencePath: the value the row now cites must still resolve
             used.update(steps)
             return True
         return False
@@ -475,13 +579,20 @@ def selftest(d):
         "cross-item-audit": ([BASE_ROWS[0], BASE_ROWS[1][:6] + ("docs/qa/new.txt",) + BASE_ROWS[1][7:], BASE_ROWS[2],
                               (5, "X-2", "Updated", "AI", "2026-01-04", corr, "docs/qa/new.txt", "x")], 1),
     }
+    os.makedirs(os.path.join(d, "docs", "qa"), exist_ok=True)
+    for name in ("new.txt", "newer.txt"):
+        with open(os.path.join(d, "docs", "qa", name), "w") as fh:
+            fh.write("needle\n")
+    gone = [BASE_ROWS[0], BASE_ROWS[1][:6] + ("docs/qa/gone.txt",) + BASE_ROWS[1][7:], BASE_ROWS[2],
+            (5, "X-1", "Updated", "AI", "2026-01-04", corr, "docs/qa/gone.txt", "x")]
+    cases["unresolvable-evidence"] = (gone, 1)
     p = os.path.join(d, "needle_base.db")
     mkdb(p, BASE_ROWS)
     bad = []
     for name, (rows, want) in cases.items():
         t = os.path.join(d, "needle_%s.db" % name)
         mkdb(t, rows)
-        v, _ = compare(p, t)
+        v, _ = compare(p, t, d)
         if (1 if v else 0) != want:
             bad.append("%s: expected %s, comparator reported %d violation(s)" % (name, "a violation" if want else "none", len(v)))
     for b in bad:
@@ -491,14 +602,14 @@ def selftest(d):
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "selftest":
         return selftest(sys.argv[2])
-    if len(sys.argv) == 5 and sys.argv[1] == "compare":
+    if len(sys.argv) == 6 and sys.argv[1] == "compare":
         try:
-            v, notes = compare(sys.argv[2], sys.argv[3])
+            v, notes = compare(sys.argv[2], sys.argv[3], sys.argv[5])
         except (sqlite3.Error, ValueError) as e:
             print("ERR\t%s: %s" % (sys.argv[4], e))
             return 2
         return emit(sys.argv[4], v, notes)
-    print("ERR\tusage: cmp.py selftest DIR | compare P T LABEL")
+    print("ERR\tusage: cmp.py selftest DIR | compare P T LABEL EVIDENCE_ROOT")
     return 2
 
 if __name__ == "__main__":
@@ -556,6 +667,63 @@ trunk_has_db() { # true when any trunk tip holds the database
     for s in "${TRUNK_SHAS[@]}"; do has_blob "$s" && return 0; done
     return 1
 }
+# A PARTIAL ref read must never read as "that ref does not exist": git exits 0 and merely warns about a broken loose
+# ref, silently serves a stale packed value for a directory it cannot open, and skips unparsable reflog lines. Any of
+# these can drop or move a trunk tip and so hide a deletion (review of 91356a6a, F2). Without --base the base comes from
+# the refs, so every such sign is BLIND.
+REF_ERR=""
+REF_LIST=""
+ref_census() { # sets REF_LIST, or REF_ERR to the first sign of an incomplete ref read
+    local common errf rc
+    common="$(git -C "$ROOT" rev-parse --git-common-dir 2>/dev/null)" || { REF_ERR="cannot locate the git directory"; return; }
+    case "$common" in /*) ;; *) common="$ROOT/$common" ;; esac
+    REF_ERR="$(python3 -I - "$common" "$TRUNK" 2>&1 <<'PYREF'
+import os, re, sys
+common, trunk = sys.argv[1], sys.argv[2]
+def die(msg):
+    print(msg); sys.exit(0)
+def onerror(e):
+    die("cannot read %s: %s" % (e.filename, e.strerror))
+for top in ("refs", "logs"):
+    base = os.path.join(common, top)
+    try:
+        os.stat(base)
+    except FileNotFoundError:
+        continue
+    except OSError as e:
+        onerror(e)
+    for d, subdirs, files in os.walk(base, onerror=onerror):
+        if top == "refs":
+            for f in files:
+                path = os.path.join(d, f)
+                try:
+                    with open(path, "rb") as fh:
+                        fh.read(1)
+                except OSError as e:
+                    onerror(e)
+log = os.path.join(common, "logs", "refs", "heads", trunk)
+if os.path.isfile(log):
+    try:
+        with open(log, "rb") as fh:
+            for n, line in enumerate(fh, 1):
+                if not re.match(rb"(?:[0-9a-f]{40}|[0-9a-f]{64}) (?:[0-9a-f]{40}|[0-9a-f]{64}) ", line):
+                    die("reflog %s line %d is not a reflog entry" % (log, n))
+    except OSError as e:
+        onerror(e)
+PYREF
+    )" || REF_ERR="the ref census did not run: ${REF_ERR}"
+    [ -z "$REF_ERR" ] || return
+    errf="$WORK/for-each-ref.err"
+    REF_LIST="$(git -C "$ROOT" for-each-ref --format='%(refname)' refs/heads refs/remotes 2>"$errf")"
+    rc=$?
+    # R5-10: a listing that failed, or that warned, must not read as "no remote copies" (fail closed, BLIND).
+    if [ "$rc" -ne 0 ] || [ -s "$errf" ]; then REF_ERR="could not list every ref (for-each-ref exit ${rc}: $(head -c 300 "$errf" | tr '\n' ' '))"; fi
+}
+if [ -z "$BASE_REV" ]; then
+    ref_census
+    [ -n "$HEAD_SHA" ] || [ -z "$REF_ERR" ] || blind "$REF_ERR"
+fi
+
 if [ -n "$HEAD_SHA" ]; then
     if [ -n "$BASE_REV" ]; then
         BASE_SHA="$(git -C "$ROOT" rev-parse --verify --quiet "${BASE_REV}^{commit}")" || blind "--base '${BASE_REV}' does not name a commit"
@@ -564,28 +732,34 @@ if [ -n "$HEAD_SHA" ]; then
         if t="$(git -C "$ROOT" rev-parse --verify --quiet "${TRUNK}^{commit}")"; then add_trunk "$TRUNK" "$t"; fi
         case "$TRUNK" in
             */*|*:*|*^*|*~*|*@*) ;;  # a path-like or revision expression names one commit; no remote copies to add
-            *) REF_LIST_ERR=""
-               REF_LIST="$(git -C "$ROOT" for-each-ref --format='%(refname)' refs/remotes 2>&1)" || REF_LIST_ERR="could not list refs/remotes (for-each-ref failed: ${REF_LIST%%$'\n'*})"
-               while IFS= read -r r; do
+            *) while IFS= read -r r; do
                    [ -n "$r" ] || continue
                    # review r5 F9: a remote whose name holds a slash (refs/remotes/a/b/<trunk>) is matched too, which the
                    # glob of for-each-ref could not do; the ref must end in /<trunk> with a remote name before it.
-                   case "$r" in refs/remotes/?*/"$TRUNK") ;; *) continue ;; esac
-                   if t="$(git -C "$ROOT" rev-parse --verify --quiet "${r}^{commit}")"; then add_trunk "${r#refs/remotes/}" "$t"; fi
+                   case "$r" in refs/remotes/?*/"$TRUNK"|refs/heads/"$TRUNK") ;; *) continue ;; esac
+                   # a trunk ref that is listed but names no readable commit is a missing tip, not an absent one
+                   if t="$(git -C "$ROOT" rev-parse --verify --quiet "${r}^{commit}")"; then
+                       case "$r" in refs/remotes/*) add_trunk "${r#refs/remotes/}" "$t" ;; esac
+                   else REF_ERR="trunk ref ${r} does not resolve to a commit"; fi
                done <<<"$REF_LIST" ;;
         esac
-        if [ -n "${REF_LIST_ERR:-}" ]; then
-            # R5-10: a listing that failed must not read as "no remote copies" (fail closed, BLIND).
-            BASE_ERR="$REF_LIST_ERR"
+        if [ -n "$REF_ERR" ]; then
+            BASE_ERR="$REF_ERR"
         elif [ "${#TRUNK_SHAS[@]}" -eq 0 ]; then
             BASE_ERR="no trunk ref '${TRUNK}' resolves (no local branch, no remote-tracking */${TRUNK}): the gate cannot tell where HEAD left the trunk; name the base with --base or the trunk with --trunk"
         else
             MBS=(); USED=()
             for i in "${!TRUNK_SHAS[@]}"; do
-                if mb="$(git -C "$ROOT" merge-base "$HEAD_SHA" "${TRUNK_SHAS[$i]}" 2>/dev/null)"; then MBS+=("$mb"); USED+=("${TRUNK_NAMES[$i]}")
-                else NOSHARE+=("${TRUNK_NAMES[$i]}"); fi
+                mb="$(git -C "$ROOT" merge-base "$HEAD_SHA" "${TRUNK_SHAS[$i]}" 2>/dev/null)"; mbrc=$?
+                case "$mbrc" in
+                    0) MBS+=("$mb"); USED+=("${TRUNK_NAMES[$i]}") ;;
+                    1) NOSHARE+=("${TRUNK_NAMES[$i]}") ;;
+                    *) REF_ERR="git merge-base of HEAD and ${TRUNK_NAMES[$i]} failed (exit ${mbrc}): history is unreadable or incomplete" ;;
+                esac
             done
-            if [ "${#MBS[@]}" -eq 0 ]; then
+            if [ -n "$REF_ERR" ]; then
+                BASE_ERR="$REF_ERR"
+            elif [ "${#MBS[@]}" -eq 0 ]; then
                 BASE_ERR="HEAD and the trunk ref(s) '${TRUNK_NAMES[*]}' share no history; name the base with --base"
             elif ! OLDEST="$(git -C "$ROOT" merge-base --octopus "${MBS[@]}" 2>/dev/null)" || [ -z "$OLDEST" ]; then
                 BASE_ERR="the merge-bases of HEAD with the trunk ref(s) '${USED[*]}' have no common ancestor; name the base with --base"
@@ -628,11 +802,15 @@ extract() {
         || blind "${DB_REL} at $1 is not an SQLite database (an LFS pointer or a corrupt blob?)"
 }
 
+# evidenceRootFor (pathresolve.go): the directory of the database, or its parent when that directory is `docs`.
+EVDIR="$(dirname -- "$ROOT/$DB_REL")"
+if [ "${EVDIR##*/}" = docs ]; then EVROOT="${EVDIR%/*}"; else EVROOT="$EVDIR"; fi
+
 COMPARED=0
 # judge <older-db> <newer-db> <label>
 judge() {
     local out rc
-    out="$(python3 -I "$WORK/cmp.py" compare "$1" "$2" "$3" 2>&1)"
+    out="$(python3 -I "$WORK/cmp.py" compare "$1" "$2" "$3" "$EVROOT" 2>&1)"
     rc=$?
     COMPARED=$((COMPARED + 1))
     case "$rc" in

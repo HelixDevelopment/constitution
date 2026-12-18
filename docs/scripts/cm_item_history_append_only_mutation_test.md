@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-15 |
-| Last modified | 2026-12-16T02:49:39Z |
+| Last modified | 2026-12-17T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -110,6 +110,31 @@ H17/H17b read the real `docs/workable_items.db` at HEAD of the repository two le
 `git cat-file`; when it is not tracked there they are reported `SKIPPED` by name, never passed.
 There is no H19 (the number was not used).
 
+Cases for the review of 91356a6a. The fixtures create the evidence files their corrections cite.
+
+| Case | Shape | Expected exit |
+| --- | --- | --- |
+| H80 to H82 | a "correction" that erases the closure evidence (empty, NULL, blank value) | 1 |
+| H83 to H85 | the new evidence path is absent, an empty file, an empty directory | 1 |
+| H86 / H87 | the evidence is a non-empty directory / an absolute path | 0 |
+| H88, H91 | a NUL byte in the evidence path / in the reason | 1 |
+| H89 / H90 | an empty / an untrimmed reason tail | 1 |
+| H92 to H94 | the audit row carries a time-stamped `on_date`, an `occurred_at`, a non-`UNKNOWN` source | 1 |
+| H95 | `occurred_at_source` NULL (a row older than the column) | 0 |
+| H96 / H98 | the item is not closed / not in `items` | 1 |
+| H97, H99, H100 | the item is closed; reopened after the correction; has a `Fixed` and an `Issues` row | 0 |
+| H101 | the `Fixed` row is open and only the `Issues` row is closed | 1 |
+| H102 / H103 | a database outside `docs/`: evidence resolves against its own directory | 0 / 1 |
+| H104 | control for H105 to H109: intact refs, a deletion | 1 |
+| H105 to H109 | a remote-tracking trunk ref that is garbage, empty, unreadable, in an unreadable directory, or names a missing object | 2 |
+| H110 | a dangling symbolic ref is not a partial read | 1 |
+| H111 | a garbage local trunk ref | 2 |
+| H112 / H113 | the trunk reflog is unreadable / holds a garbage line | 2 |
+| H114 | HEAD's own ref is garbage: BLIND, never SKIP | 2 |
+| ENG1 / ENG2 | the real engine is built, makes a padded correction on a real database; the same pair forged to erase the evidence | 0 / 1 |
+
+ENG1 and ENG2 need a `go` toolchain; without one they are reported `SKIPPED` by name, never passed.
+
 ## Paired mutations
 GM0 (identity) and GMN (control needle switched off alone) are recorded equivalent and asserted to
 change no case. A name ending in `N` also switches the control needle off, so the fixture case, not the
@@ -193,8 +218,13 @@ It did not cover an EMPTY blob. SQLite opens an empty file as an empty database,
 and the mutant gate PASSes. A hand-built fixture showed it on 2026-12-16: the real gate BLIND (exit 2), the GM18 copy
 PASS (exit 0). H53 is that fixture, and it kills GM18.
 
+Mutants for the review of 91356a6a: `EP1` to `EP14` each remove one engine precondition (killed by H80 to
+H103 and H5), and `PR1` to `PR5` each remove one partial-ref check (killed by H105 to H114). The list of each
+mutant's killers is in the test itself.
+
 ## Prerequisites
-- `bash`, `git` 2.x, `python3` with the `sqlite3` module, `mktemp`, `cmp`.
+- `bash`, `git` 2.x, `python3` with the `sqlite3` module, `mktemp`, `cmp`; `go` for ENG1 and ENG2.
+- The full run is long: every mutant re-runs every case.
 
 ## Usage examples
 ```bash

@@ -215,7 +215,7 @@ done
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_item_history_mut.XXXXXX")" || exit 2
-trap 'rm -rf -- "${TMP:?}"' EXIT
+trap 'chmod -R u+rwX -- "${TMP:?}" 2>/dev/null; rm -rf -- "${TMP:?}"' EXIT   # H74/H75/H79 take permissions away
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "PASS: $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
@@ -293,6 +293,14 @@ def main(a):
         c = con(p); atm = c.execute("select atm_id from item_history where id=?", (rid,)).fetchone()[0]; c.close()
         append(p, aid, atm, "Updated", "AI", "2026-02-01",
                'evidence-corrected history_id=%d event=%s old=%s reason=fixture' % (rid, ev, qold), audit_ev)
+    elif op == "setnull":  # setnull <db> <id> <column>
+        x(p, "update item_history set %s=NULL where id=?" % a[3], int(a[2]))
+    elif op == "setnul":  # setnul <db> <id> <column> : put a NUL byte at the end of the stored text
+        c = con(p); v = c.execute("select %s from item_history where id=?" % a[3], (int(a[2]),)).fetchone()[0]; c.close()
+        x(p, "update item_history set %s=? where id=?" % a[3], v + "\x00z", int(a[2]))
+    elif op == "items":  # items <db> <atm> <status> <location> : add one row to the items table (created on first use)
+        x(p, "create table if not exists items (atm_id text, status text, current_location text, representation text)")
+        x(p, "insert into items values (?,?,?,'section')", a[2], a[3], a[4])
     elif op == "setblob":  # setblob <db> <id> <column> <hex> : store a BLOB value
         x(p, "update item_history set %s=? where id=?" % a[3], bytes.fromhex(a[4]), int(a[2]))
     elif op == "dropcol":
@@ -345,8 +353,18 @@ PY
 fx() { python3 -I "$TMP/fx.py" "$@" || envfail "fixture step failed: fx $*"; }
 G() { git -C "$1" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null "${@:2}" >/dev/null 2>&1 || envfail "git ${*:2} failed in $1"; }
 DB=docs/workable_items.db
+LONGV="docs/qa/$(printf 'x%.0s' $(seq 1 130)).txt"
+evfiles() { # evfiles <dir> : the artefacts the correction fixtures cite; the gate requires a cited path to resolve
+    local n
+    mkdir -p "$1/docs/qa" "$1/"$'\x1cdocs/qa' || envfail "mkdir evidence in $1"
+    for n in docs/qa/wrong.txt docs/qa/old.txt docs/qa/r.txt docs/qa/new.txt docs/qa/newer.txt docs/qa/mid.txt docs/qa/final.txt \
+             $'docs/qa/new.txt\x1f' $'\x1cdocs/qa/new.txt' "$LONGV"; do
+        printf 'evidence\n' > "$1/$n" || envfail "evidence file in $1"
+    done
+}
 newrepo() { # newrepo <dir> [wal] : main holds the base database
     mkdir -p "$1/docs" || envfail "mkdir $1"
+    evfiles "$1"
     G "$1" init -q -b main
     fx base "$1/$DB" "${2:-}"
     G "$1" add -A; G "$1" commit -q -m base
@@ -441,7 +459,7 @@ newrepo "$F/H31"; vehicle "$F/H31"; fx correct "$F/H31/$DB" 2 Fixed docs/qa/old.
 fx set "$F/H31/$DB" 2 reason tampered; commit "$F/H31" corr
 # H35a..c: a genuine correction on every other closure event (Fixed is H5)
 for ev in Implemented Completed Obsolete; do
-    d="H35_$ev"; mkdir -p "$F/$d/docs"; G "$F/$d" init -q -b main; fx base "$F/$d/$DB"
+    d="H35_$ev"; mkdir -p "$F/$d/docs"; evfiles "$F/$d"; G "$F/$d" init -q -b main; fx base "$F/$d/$DB"
     fx set "$F/$d/$DB" 2 event_type "$ev"; commit "$F/$d" base; vehicle "$F/$d"
     fx correct "$F/$d/$DB" 2 "$ev" docs/qa/old.txt docs/qa/new.txt; commit "$F/$d" corr
 done
@@ -454,7 +472,7 @@ fx set "$F/H38/$DB" 2 evidence_path docs/qa/other.txt; commit "$F/H38" c1
 # intermediate value has surrounding whitespace, a leading newline, or is long; and the negatives that keep it exact.
 # The quoted forms below are what Go 1.26.8 prints (a probe program, `fmt.Printf("%q")`, run in the review-r5 evidence).
 pre() { # pre <dir> <value> : main holds the base database whose row 2 carries <value>, then the vehicle branches off
-    mkdir -p "$F/$1/docs"; G "$F/$1" init -q -b main; fx base "$F/$1/$DB"
+    mkdir -p "$F/$1/docs"; evfiles "$F/$1"; G "$F/$1" init -q -b main; fx base "$F/$1/$DB"
     fx set "$F/$1/$DB" 2 evidence_path "$2"; commit "$F/$1" base; vehicle "$F/$1"
 }
 U31EF=$'docs/qa/\xe3\x87\xafx.txt'
@@ -467,7 +485,6 @@ fx correctq "$F/H65/$DB" 8 2 Fixed '"  docs/qa/mid.txt  "' docs/qa/final.txt doc
 newrepo "$F/H66"; vehicle "$F/H66"   # the padding holds a leading newline: Go's firstLine of it is empty, snippet " …"
 fx correctq "$F/H66/$DB" 7 2 Fixed '"docs/qa/old.txt"' $'\n docs/qa/mid.txt' docs/qa/mid.txt; commit "$F/H66" c1
 fx correctq "$F/H66/$DB" 8 2 Fixed '" …"' docs/qa/final.txt docs/qa/final.txt; commit "$F/H66" c2
-LONGV="docs/qa/$(printf 'x%.0s' $(seq 1 130)).txt"
 newrepo "$F/H67"; vehicle "$F/H67"   # a long padded intermediate: the 120-byte and the 80-byte cuts of correct_evidence.go
 fx correctq "$F/H67/$DB" 7 2 Fixed '"docs/qa/old.txt"' "  $LONGV " "$LONGV"; commit "$F/H67" c1
 fx correctq "$F/H67/$DB" 8 2 Fixed "\"  docs/qa/$(printf 'x%.0s' $(seq 1 70))…\"" docs/qa/final.txt docs/qa/final.txt; commit "$F/H67" c2
@@ -578,7 +595,7 @@ fx append "$F/H49/$DB" 7; commit "$F/H49" a1
 # H50: the trunk reset back over a commit: its reflog's previous tip is a descendant of HEAD, not a base
 newrepo "$F/H50"; fx set "$F/H50/$DB" 3 on_date 2026-01-03; commit "$F/H50" edit; G "$F/H50" reset -q --hard HEAD~1
 # H51/H52: non-text values (a BLOB evidence_path; a BLOB audit reason) are judged, never crash the comparator
-mkdir -p "$F/H51/docs"; G "$F/H51" init -q -b main; fx base "$F/H51/$DB"; fx setblob "$F/H51/$DB" 2 evidence_path 00ff
+mkdir -p "$F/H51/docs"; evfiles "$F/H51"; G "$F/H51" init -q -b main; fx base "$F/H51/$DB"; fx setblob "$F/H51/$DB" 2 evidence_path 00ff
 commit "$F/H51" base; vehicle "$F/H51"; fx set "$F/H51/$DB" 2 evidence_path docs/qa/new.txt
 fx row "$F/H51/$DB" 7 FX-1 Updated AI "evidence-corrected history_id=2 event=Fixed old=\"\\x00\\xff\"" docs/qa/new.txt; commit "$F/H51" corr
 newrepo "$F/H52"; vehicle "$F/H52"; fx set "$F/H52/$DB" 2 evidence_path docs/qa/new.txt
@@ -621,6 +638,75 @@ newrepo "$F/H62"; H62_B0="$(git -C "$F/H62" rev-parse HEAD)"; fx set "$F/H62/$DB
 G "$F/H62" update-ref refs/remotes/origin/main main; G "$F/H62" update-ref refs/remotes/x/origin/main "$H62_B0"
 vehicle "$F/H62"; fx append "$F/H62/$DB" 7; commit "$F/H62" a1
 
+# ── review of 91356a6a, F1: every precondition of correct_evidence.go that a gate can observe ───────────────
+R2='evidence-corrected history_id=2 event=Fixed old="docs/qa/old.txt"'
+pair() { # pair <dir> <new value of row 2> <audit evidence> <audit reason> : a correction pair, uncommitted
+    newrepo "$F/$1"; vehicle "$F/$1"; fx set "$F/$1/$DB" 2 evidence_path "$2"
+    fx row "$F/$1/$DB" 7 FX-1 Updated AI "$4" "$3"
+}
+N=docs/qa/new.txt
+pair H80 "" "" "$R2 reason=fixture"; commit "$F/H80" c                      # erase the closure evidence
+pair H81 "" "" "$R2 reason=fixture"; fx setnull "$F/H81/$DB" 2 evidence_path; commit "$F/H81" c
+pair H82 "   " "" "$R2 reason=fixture"; commit "$F/H82" c
+pair H83 docs/qa/nothere.txt docs/qa/nothere.txt "$R2"; commit "$F/H83" c   # requireEvidencePath: does not resolve
+pair H84 docs/qa/empty.txt docs/qa/empty.txt "$R2"; : > "$F/H84/docs/qa/empty.txt"; commit "$F/H84" c
+pair H85 docs/qa/emptydir docs/qa/emptydir "$R2"; commit "$F/H85" c; mkdir "$F/H85/docs/qa/emptydir"
+pair H86 docs/qa docs/qa "$R2"; commit "$F/H86" c                           # a non-empty directory is accepted
+pair H87 "$F/H87/$N" "$F/H87/$N" "$R2"; commit "$F/H87" c                   # an absolute path is accepted
+# H88: a chain whose INTERMEDIATE value holds a NUL byte (the final value resolves, so only the per-step check sees it)
+pair H88 "$N" docs/qa/mid.txt "$R2"; fx setnul "$F/H88/$DB" 7 evidence_path
+fx row "$F/H88/$DB" 8 FX-1 Updated AI 'evidence-corrected history_id=2 event=Fixed old="docs/qa/mid.txt\x00z"' "$N"; commit "$F/H88" c
+pair H89 "$N" "$N" "$R2 reason="; commit "$F/H89" c
+pair H90 "$N" "$N" "$R2 reason=  x  "; commit "$F/H90" c
+pair H91 "$N" "$N" "$R2 reason=a"; fx setnul "$F/H91/$DB" 7 reason; commit "$F/H91" c
+pair H92 "$N" "$N" "$R2"; fx set "$F/H92/$DB" 7 on_date 2026-02-01T00:00:00Z; commit "$F/H92" c
+pair H93 "$N" "$N" "$R2"; fx set "$F/H93/$DB" 7 occurred_at 2026-02-01T00:00:00Z; commit "$F/H93" c
+pair H94 "$N" "$N" "$R2"; fx set "$F/H94/$DB" 7 occurred_at_source commit:abc; commit "$F/H94" c
+pair H95 "$N" "$N" "$R2"; fx setnull "$F/H95/$DB" 7 occurred_at_source; commit "$F/H95" c
+FX='Fixed (→ Fixed.md)'
+itemcase() { # itemcase <dir> [<atm> <status> <location>]... : main holds the items rows, the vehicle corrects row 2
+    local d="$F/$1"; shift
+    newrepo "$d"
+    while [ $# -ge 3 ]; do fx items "$d/$DB" "$1" "$2" "$3"; shift 3; done
+    commit "$d" items; vehicle "$d"; fx correct "$d/$DB" 2 Fixed docs/qa/old.txt "$N"
+}
+itemcase H96 FX-1 Queued Issues; commit "$F/H96" c                          # the engine refuses a non-terminal item
+itemcase H97 FX-1 "$FX" Fixed; commit "$F/H97" c
+itemcase H98 FX-2 "$FX" Fixed; commit "$F/H98" c                            # the engine refuses an unknown item
+itemcase H99 FX-1 Queued Issues; fx row "$F/H99/$DB" 8 FX-1 Reopened AI captured-evidence-contradicts docs/qa/r.txt; commit "$F/H99" c
+itemcase H100 FX-1 Queued Issues FX-1 "$FX" Fixed; commit "$F/H100" c       # loadItem takes the Fixed row first
+itemcase H101 FX-1 "$FX" Issues FX-1 Queued Fixed; commit "$F/H101" c
+# a database outside docs/: evidence resolves against the database's own directory, not the project root
+for c in H102 H103; do
+    newrepo "$F/$c"; mkdir -p "$F/$c/data/docs/qa"; fx base "$F/$c/data/wi.db"; commit "$F/$c" data; vehicle "$F/$c"
+    fx correct "$F/$c/data/wi.db" 2 Fixed docs/qa/old.txt "$N"
+    [ "$c" = H102 ] && printf 'e\n' > "$F/$c/data/$N"
+    commit "$F/$c" c
+done
+
+# ── review of 91356a6a, F2: a PARTIAL ref read is BLIND; the same repository with intact refs FAILs (H104) ───
+delcase() { # delcase <dir> : row 2 deleted on local main (the tracked trunk is one commit behind), vehicle appends
+    newrepo "$F/$1"; G "$F/$1" update-ref refs/remotes/origin/main main
+    fx delete "$F/$1/$DB" 2; commit "$F/$1" del; vehicle "$F/$1"; fx append "$F/$1/$DB" 7; commit "$F/$1" a1
+}
+for c in H104 H105 H106 H107 H108 H109 H110 H111 H114; do delcase "$c"; done
+printf 'zzzz\n' > "$F/H105/.git/refs/remotes/origin/main"
+: > "$F/H106/.git/refs/remotes/origin/main"
+chmod 000 "$F/H107/.git/refs/remotes/origin/main"
+chmod 000 "$F/H108/.git/refs/remotes/origin"
+printf '1111111111111111111111111111111111111111\n' > "$F/H109/.git/refs/remotes/origin/main"
+G "$F/H110" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/gone   # a dangling symref is normal after a prune
+printf 'zzzz\n' > "$F/H111/.git/refs/heads/main"
+printf 'zzzz\n' > "$F/H114/.git/refs/heads/vehicle"                         # HEAD's own ref: never a SKIP
+[ -r "$F/H107/.git/refs/remotes/origin/main" ] && envfail "H107: chmod 000 does not take read access away here (root?)"
+# H112/H113: a fast-forward landing on the trunk whose reflog cannot be read in full (the H43 shape)
+for c in H112 H113; do
+    newrepo "$F/$c"; vehicle "$F/$c"; fx set "$F/$c/$DB" 3 on_date 2026-01-03; commit "$F/$c" edit
+    fx append "$F/$c/$DB" 7; commit "$F/$c" a1; G "$F/$c" checkout -q main; G "$F/$c" merge -q --ff-only vehicle
+done
+chmod 000 "$F/H112/.git/logs/refs/heads/main"
+printf 'garbage\n' >> "$F/H113/.git/logs/refs/heads/main"
+
 # ── cases: id expected-rc dir [extra args] ─────────────────────────────────
 CASES=(
     "H1 0 H1" "H2 1 H2" "H3 1 H3" "H4 1 H4" "H5 0 H5" "H6 1 H6" "H7 1 H7" "H8 0 H8"
@@ -639,6 +725,12 @@ CASES=(
     "FU1g 0 FU1g" "FU1h 0 FU1h" "FU2 0 FU2" "FU3 1 FU3" "FU4 0 FU4" "FU5 0 FU5" "FU6 1 FU6"
     "EA 0 EA" "EB 0 EB" "EF 0 EF" "EV 0 EV" "ET 0 ET" "EBS 0 EBS" "EQ 0 EQ" "EX1 0 EX1" "EX7 0 EX7" "EU1 0 EU1"
     "EU2 0 EU2" "EXS 0 EXS" "FA13 1 FA13" "EN1 1 EN1" "EN2 1 EN2" "EN3 1 EN3"
+    "H80 1 H80" "H81 1 H81" "H82 1 H82" "H83 1 H83" "H84 1 H84" "H85 1 H85" "H86 0 H86" "H87 0 H87" "H88 1 H88"
+    "H89 1 H89" "H90 1 H90" "H91 1 H91" "H92 1 H92" "H93 1 H93" "H94 1 H94" "H95 0 H95"
+    "H96 1 H96" "H97 0 H97" "H98 1 H98" "H99 0 H99" "H100 0 H100" "H101 1 H101"
+    "H102 0 H102 --db data/wi.db" "H103 1 H103 --db data/wi.db"
+    "H104 1 H104" "H105 2 H105" "H106 2 H106" "H107 2 H107" "H108 2 H108" "H109 2 H109" "H110 1 H110" "H111 2 H111"
+    "H112 2 H112" "H113 2 H113" "H114 2 H114"
 )
 [ "$REAL_OK" -eq 1 ] && CASES+=("H17 1 H17" "H17b 0 H17b")
 
@@ -677,10 +769,46 @@ if [ "$got" = 2 ] && grep -q 'for-each-ref' "$TMP/out_r510.txt"; then ok "H70 fa
 # polarity: without the shim the same repo is judged normally (not 2)
 PATH="$PATH" bash "$GATE" --root "$F/H70" --quiet >/dev/null 2>&1; g2=$?
 if [ "$g2" != 2 ]; then ok "H70 control: same repo without the shim is not BLIND (exit $g2)"; else bad "H70 control: expected non-2 without shim"; fi
-sed 's/|| REF_LIST_ERR=/|| : REF_LIST_ERR=/' "$GATE" > "$TMP/mut_r510.sh"
+sed 's/if \[ "\$rc" -ne 0 \] || \[ -s "\$errf" \]; then/if false; then/' "$GATE" > "$TMP/mut_r510.sh"
 cmp -s "$GATE" "$TMP/mut_r510.sh" && bad "R510 mutant identical to gate (needle missing)"
 got="$(r510 "$TMP/mut_r510.sh")"
 if [ "$got" != 2 ]; then ok "R510 mutant (for-each-ref status ignored) killed by H70 (exit $got)"; else bad "R510 mutant SURVIVED"; fi
+
+# ── the REAL engine (workable-items, built from this tree): what it writes passes; what it refuses, forged, FAILs ──
+if command -v go >/dev/null 2>&1; then
+    if ! ( cd "$REPO/scripts/workable-items" && GOPROXY=off go build -o "$TMP/wi" ./cmd/workable-items ) 2>"$TMP/wi.err"; then
+        bad "the workable-items engine did not build: $(head -c 300 "$TMP/wi.err")"
+    else
+        E="$F/ENG"; mkdir -p "$E/docs/qa"; G "$E" init -q -b main
+        printf 'a\n' > "$E/docs/qa/first.txt"; printf 'b\n' > "$E/docs/qa/second.txt"; : > "$E/docs/qa/empty.txt"
+        wi() { ( cd "$E" && env -u WORKABLE_ITEMS_EVIDENCE_ROOT "$TMP/wi" "$@" ) >>"$TMP/wi.log" 2>&1; }
+        sq() { python3 -I -c 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); r=c.execute(sys.argv[2]).fetchone(); c.commit(); print(r[0] if r else "")' "$E/$DB" "$1"; }
+        wi add Bug Low --db "$DB" --title "Engine fixture item" \
+            --description "An item made by the real engine so the gate judges real rows." --prefix ENG \
+            || envfail "engine add: $(tail -3 "$TMP/wi.log")"
+        ID="$(sq 'select atm_id from items limit 1')"
+        wi close "$ID" --db "$DB" --status fixed --evidence docs/qa/first.txt || envfail "engine close: $(tail -3 "$TMP/wi.log")"
+        HID="$(sq "select id from item_history where event_type='Fixed'")"
+        commit "$E" closed; vehicle "$E"
+        for bad_ev in "" "   " docs/qa/nothere.txt docs/qa/empty.txt; do
+            if wi correct-history-evidence --db "$DB" --atm-id "$ID" --history-id "$HID" --evidence-path "$bad_ev"; then
+                bad "engine accepted --evidence-path '$bad_ev' (the gate's model of its refusals is wrong)"
+            else ok "engine refuses --evidence-path '$bad_ev'"; fi
+        done
+        wi correct-history-evidence --db "$DB" --atm-id "$ID" --history-id "$HID" --evidence-path "  docs/qa/second.txt " --reason "  wrong file  " \
+            || envfail "engine correct: $(tail -3 "$TMP/wi.log")"
+        commit "$E" corrected
+        out="$(bash "$GATE" --root "$E" 2>&1)"; rc=$?
+        if [ "$rc" = 0 ] && grep -q 'correct-history-evidence correction' <<<"$out"; then ok "ENG1 the engine's own padded correction passes"
+        else bad "ENG1 the engine's own correction: exit $rc: $(tr '\n' ' ' <<<"$out" | cut -c1-600)"; fi
+        sq "update item_history set evidence_path='' where id=$HID" >/dev/null
+        sq "update item_history set evidence_path='' where reason like 'evidence-corrected%'" >/dev/null
+        bash "$GATE" --root "$E" >/dev/null 2>&1; rc=$?
+        if [ "$rc" = 1 ]; then ok "ENG2 the same pair forged to erase the evidence FAILs"; else bad "ENG2 expected 1, got $rc"; fi
+    fi
+else
+    echo "SKIPPED: the real-engine cases ENG1/ENG2 — no go toolchain on this host (named, not passed)"
+fi
 
 # ── 2. mutants ─────────────────────────────────────────────────────────────
 # mutant <name> <needle-off 0|1> <old> <new> : write a one-place copy, refuse unless <old> occurs exactly once.
@@ -748,7 +876,7 @@ check_mutant GM3N 1 'if nid <= maxp:' 'if False:' H9
 check_mutant GM4N 1 'if c not in ti:
             v.append' 'if False:
             v.append' H10
-check_mutant GM5N 1 '(tail == "" or tail.startswith(" reason="))' 'tail is not None' H33
+check_mutant GM5N 1 'and reason_tail_ok(tail))' 'and True)' H33 H89 H90 H91
 check_mutant GM6N 1 'if ev not in CLOSURE:' 'if False:' H7
 check_mutant GM7N 1 'if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):' 'if False:' H5
 check_mutant GM8N 1 'common = [c for c in pc if c in ti]' 'common = [c for c in tc]' H16
@@ -783,7 +911,7 @@ check_mutant AHR5N 1 'added = [trow[n] for n in new_ids if n > maxp]' 'added = [
 check_mutant AHR6N 1 'if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):' 'if "evidence_path" in diffs and sanctioned(rid, pr, tr):' H31
 check_mutant AHM1N 1 '                and g(a, "event_type") == "Updated"
 ' '' H32
-check_mutant AHM2N 1 'tail.startswith(" reason=")' 'tail.startswith("")' H33
+check_mutant AHM2N 1 'return r != "" and go_trim(r) == r' 'return go_trim(r) == r' H89
 check_mutant AHM3N 1 'old=" % (rid, ev)' 'old=" % (rid, "Fixed")' H35a H35b H35c
 check_mutant AHM7N 1 'event=%s old=" % (rid, ev)' 'event=Implemented old=" % (rid,)' H34 H5
 check_mutant AHM4N 1 'CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}' 'CLOSURE = {"Fixed", "Implemented", "Completed"}' H35c
@@ -800,6 +928,32 @@ X_OLD2='[ "$nv" -gt 0 ] ||' X_NEW2='true ||'
 check_mutant GM2324 1 'if not all(v is None or isinstance(v, str) for v in (cur, target)):' 'if False:' H51
 check_mutant GM23AHM6 1 'if not isinstance(reason, str):' 'if False:' H52
 X_OLD2='' X_NEW2=''
+
+# ── review of 91356a6a, F1: one mutant per engine precondition ──
+check_mutant EP1 1 'if aev == "":' 'if False:' H80 H81 H82
+check_mutant EP2 1 'if "\x00" in aev:' 'if False:' H88
+check_mutant EP3 1 'and go_trim(r) == r and' 'and' H90
+check_mutant EP4 1 ' and "\x00" not in r' '' H91
+check_mutant EP5 1 'if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(g(a, "on_date"))):' 'if False:' H92
+check_mutant EP6 1 'if g(a, "occurred_at") is not None:' 'if False:' H93
+check_mutant EP7 1 'if g(a, "occurred_at_source") not in (None, "UNKNOWN"):' 'if False:' H94
+check_mutant EP8 1 'if not evidence_resolves(evroot, cur):' 'if False:' H83 H84 H85 H103
+check_mutant EP9 1 'return bool(os.listdir(path))' 'return True' H85
+check_mutant EP10 1 'and st.st_size > 0' '' H84
+check_mutant EP11 1 'if not item_was_closable(added[steps[-1]]):' 'if False:' H96 H98 H101
+check_mutant EP12 1 'rank = (0 if loc == "Fixed" else 1,' 'rank = (0 if loc == "Issues" else 1,' H100 H101
+check_mutant EP13 1 'return any(g(b, "atm_id") == atm and g(b, "event_type") == "Reopened"' 'return any(False' H99
+check_mutant EP14 0 'if [ "${EVDIR##*/}" = docs ]; then' 'if false; then' H5
+
+# F2: one mutant per sign of a partial ref read
+check_mutant PR1 0 'if [ "$rc" -ne 0 ] || [ -s "$errf" ]; then' 'if [ "$rc" -ne 0 ]; then' H105 H106
+check_mutant PR2 0 'def onerror(e):
+    die(' 'def onerror(e):
+    return
+    die(' H108 H112
+check_mutant PR3 0 'else REF_ERR="trunk ref ${r} does not resolve to a commit"; fi' 'else :; fi' H109
+check_mutant PR4 0 'die("reflog %s line %d is not a reflog entry" % (log, n))' 'pass' H113
+check_mutant PR5 0 '[ -n "$HEAD_SHA" ] || [ -z "$REF_ERR" ] || blind "$REF_ERR"' 'true' H114
 
 # ── review round 5 (F3/F4): the old= decoder and the padded intermediate of a double correction ──────────────────
 check_mutant OM1 1 '        if first:
@@ -823,7 +977,7 @@ check_mutant UQ3 1 '        if ch == '"'"'"'"'"':
 
 # ── review round 4 (R3): base selection ──────────────────────────────────────────────────────────────────────
 check_mutant BM1 0 'done <<<"$REF_LIST" ;;' 'done < /dev/null ;;' H40 H41 H41s H45 H46
-check_mutant BM1S 0 'case "$r" in refs/remotes/?*/"$TRUNK") ;; *) continue ;; esac' 'case "$r" in refs/remotes/*) ;; *) continue ;; esac' H41x
+check_mutant BM1S 0 'case "$r" in refs/remotes/?*/"$TRUNK"|refs/heads/"$TRUNK") ;; *) continue ;; esac' 'case "$r" in refs/remotes/*|refs/heads/"$TRUNK") ;; *) continue ;; esac' H41x
 check_mutant BM2 0 'elif LT="$(git' 'elif false && LT="$(git' H43 H44
 check_mutant BM3 0 'BASE_ERR="no trunk ref' 'NOTRUNK_IGNORED="no trunk ref' H42
 check_mutant BM4 0 'OLDEST="$(git -C "$ROOT" merge-base --octopus "${MBS[@]}" 2>/dev/null)"' 'OLDEST="${MBS[0]}"' H49

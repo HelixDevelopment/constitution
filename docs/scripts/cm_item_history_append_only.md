@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-15 |
-| Last modified | 2026-12-16T02:49:39Z |
+| Last modified | 2026-12-17T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -56,6 +56,30 @@ side's value to the newer side's value. A correction followed by a plain edit of
 chain and is a violation. A non-text `evidence_path` or reason (a BLOB, a number) is never written by
 `correct_evidence.go`; the comparator treats it as a violation and never crashes on it.
 
+**Engine preconditions (review of 91356a6a, F1).** A correction is accepted only if the command could have
+written it. Beside the audit-row text above, every step needs all of the following; each mirrors a check in
+`correct_evidence.go` or `recordHistory`:
+
+| Engine rule | What the gate requires |
+| --- | --- |
+| `TrimSpace(--evidence-path)` is not empty | the audit row's `evidence_path` is not empty and carries no surrounding blank |
+| an argument cannot hold a NUL byte | no NUL in the evidence path, the row value or the reason |
+| `--history-id` is above 0 | the corrected row's id is above 0 |
+| `requireEvidencePath` | the value the row now cites names a non-empty regular file or a non-empty directory (symlinks followed); a relative path is joined to the directory of the database, or to its parent when that directory is `docs` |
+| the item exists and is closed | the item is in `items` (a `Fixed` row wins over an `Issues` row) with a terminal status in the older or newer database, or a later appended `Reopened` row shows it was closed when corrected. With no `items` table in either database this rule cannot be judged |
+| the reason tail | empty, or ` reason=<r>` where `r` is non-empty and already trimmed |
+| `recordHistory` | `on_date` is a `YYYY-MM-DD` date, `occurred_at` is NULL, `occurred_at_source` is `UNKNOWN` or NULL |
+
+Limits of the evidence check: only the final value of a chain is checked for existence; the engine's
+`WORKABLE_ITEMS_EVIDENCE_ROOT` override is ignored; and evidence that is removed after a genuine correction
+turns that correction into a violation while it is inside the judged range.
+
+**Partial ref reads are BLIND (review of 91356a6a, F2).** git can drop or serve a stale ref and still exit 0.
+Without `--base` the gate is BLIND when anything under `refs/` or `logs/` cannot be read, when `for-each-ref`
+fails or prints a warning, when a listed trunk ref names no commit, when `git merge-base` fails other than
+with "no common history", or when a line of the trunk reflog is not a reflog entry. A dangling symbolic ref
+(normal after a prune) is not an error.
+
 **Base.** In order:
 
 1. `--base REV`.
@@ -94,7 +118,7 @@ standing licence for that id to differ, which is the bypass this gate removes. T
 one commit and undone in a later commit of the same range is not seen.
 
 ## Prerequisites
-- `bash`, `git` 2.x, `python3` with the `sqlite3` module, `mktemp`, `cmp`, `od`, `head`, `tr`.
+- `bash`, `git` 2.x, `python3` with the `sqlite3` module, `mktemp`, `cmp`, `od`, `head`, `tr`, `dirname`.
 - A project root that is a git work tree. A project with no workable-items database is out of scope
   (SKIP).
 
