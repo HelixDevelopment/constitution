@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 4 |
-| **Last modified** | 2026-12-18T23:00:00Z |
+| **Revision** | 5 |
+| **Last modified** | 2026-12-18T23:59:00Z |
 | **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/lib/fixture_launch.py`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh`, `tests/test_fixture_containment.sh`, `tests/test_fixture_containment_channels.sh` and `tests/test_fixture_launch_filter.sh` (review rounds S2 and S3, findings S2-1 to S2-11 and S3-1 to S3-10) |
 | **Status** | active |
 
@@ -44,7 +44,7 @@ kernel object is shared with the host (a mount is not the only such object). Rou
 | open_by_handle_at, name_to_handle_at | seccomp EPERM | not probed individually | filter unit test |
 | fanotify, inotify (per-user kernel quota) | seccomp EPERM | `inotify_init1` answers EPERM | mutant `ln_inotify_allowed` |
 | unshare, setns, mount family, chroot, pivot_root; reboot, modules, swap, accounting, clocks, host names | seccomp EPERM + `--disable-userns` + `--cap-drop ALL` | nested `clone(CLONE_NEWUSER)` fails | mutant `hd_userns_allowed`; filter unit test |
-| Socket families other than AF_UNIX, AF_INET, AF_INET6 (netlink, packet, vsock, alg ...) | seccomp EPERM on the low 32 bits of the family | `socket` of AF_NETLINK, AF_VSOCK, AF_PACKET answers EPERM | mutants `ln_netlink_allowed`, `ln_vsock_allowed` |
+| Socket families other than AF_UNIX (since revision 5; AF_INET and AF_INET6 are denied too) (netlink, packet, vsock, alg ...) | seccomp EPERM on the low 32 bits of the family | `socket` of AF_NETLINK, AF_VSOCK, AF_PACKET answers EPERM | mutants `ln_netlink_allowed`, `ln_vsock_allowed` |
 | Terminal injection (S3-3): TIOCSTI, TIOCLINUX, TIOCCONS; OSC/DSR/clipboard sequences in the output | seccomp EPERM on the ioctls; `--new-session`; the output passes `tr -c '\t\n\040-\176' '?'` | `ioctl(TIOCSTI)` answers EPERM | mutants `ln_tiocsti_allowed`, `hd_output_unfiltered`; probe `tty_out` |
 | Core dump usermode helper (S3-6, apport) | `RLIMIT_CORE` (1, 1): the kernel starts no pipe core helper | `RLIMIT_CORE` is exactly (1, 1) | mutant `ln_core_limit_unset`; probe `crash` (apport log checked only where readable: UNCONFIRMED otherwise) |
 | Host namespaces (S3-2): net, pid, ipc, uts, cgroup, mnt, user | `--unshare-all --unshare-user` | each namespace inode differs from the host's (`HELIX_FIXTURE_HOSTNS`); pid 1 is `bwrap` | mutants `hm1_share_net`, `hm5_no_pidns`, `hd_no_ipcns`, `hd_no_utsns`, `hd_no_cgroupns`, `hd_hostns_unnamed` |
@@ -64,7 +64,7 @@ protocol, closed descriptors, scanned directories); a denylist remains only for 
 | --- | --- | --- |
 | F4-1 `/proc/1/environ` held the caller's whole environment | the launcher exec's bubblewrap with `os.execve` and the fixed `MINENV` (PATH, LC_ALL); the probe reads every `/proc/*/environ` and refuses any name outside the explicit set, and refuses when pid 1 cannot be read | channels: probe `environ` (a canary exported by the caller must not be in any process's environment, control needle: the sandbox's own marker is found); mutants `ln_environ_inherited`, `ln_environ_extra_name`; `--clearenv` is now an equivalent mutant (defence in depth) |
 | F4-2 the probes fixture had no guard and held `kill -KILL -1` | the fixture refuses (exit 97) unless `HELIX_FIXTURE_CONTAINED=1` and pid 1 is bwrap, ends on a failed probe, and the `signals` mode signals only pids it enumerated (greater than 1, not itself) | channels: the fixture run directly refuses and runs nothing; a grep asserts no `kill` of pid -1 or 0 |
-| F4-3, F4-5 an unknown socket protocol or type runs the host's modprobe; AF_CAN mutant survived | the socket policy is a whitelist turned into deny rules by `complement_rules` (family, then protocol, then type, then type-protocol pairs); `socketpair` has the same rules | filter test: the rule set is a pure data model checked against an independent spec on 3.6 million grid points (families 0..255 and large, types 0..40, protocols 0..299 and large, stray high bits) and 9 property-derived mutants (AF_CAN, AF_NETLINK, SCTP protocol, RAW type, each rule group dropped, high family bits); channels: probe checks protocol 253 and type 100 are EPERM, mutants `ln_unknown_proto_allowed`, `ln_unknown_type_allowed` |
+| F4-3, F4-5 an unknown socket protocol or type runs the host's modprobe; AF_CAN mutant survived | the socket policy is a whitelist turned into deny rules by `complement_rules` (family, then protocol, then type, then type-protocol pairs); `socketpair` has the same rules | filter test: the rule set is a pure data model checked against an independent spec on 3.6 million grid points (families 0..255 and large, types 0..40, protocols 0..299 and large, stray high bits) and 9 property-derived mutants (AF_CAN, AF_NETLINK, SCTP protocol, RAW type, each rule group dropped, high family bits); channels: probe checks protocol 253 and type 100 are EPERM, mutants `ln_unknown_proto_allowed`, `ln_unknown_type_allowed` | (Superseded in revision 5: socket, socketpair, setsockopt, getsockopt and ioctl are default-deny argument policies; see the Revision 5 section.)
 | F4-4 a socket below an unlistable directory passed the ROBIND scan | `find` status and stderr are checked (any error refuses), `/usr/bin/find` is used, the vetted resolved path is what is bound | channels: `rb_hidden` (0111 subdirectory, refused) and the mutant that ignores the scan status (accepted again) |
 | F4-13 the retry path of the containment suite could not work | every attempt starts from a fresh case directory under the test's scratch dir | containment suite: two self-tests (the same label twice; a forced timeout whose retry succeeds) |
 | F4-8 descriptors from 4096 up reached the sandbox | `close_fds` closes up to the soft `RLIMIT_NOFILE`, then whatever `/proc/self/fd` lists | channels: the leg leaks fd 5000; mutants `ln_fd_leak`, `ln_fd_above_4096` |
@@ -100,6 +100,65 @@ contained leg also leaves the caller unchanged. Since round 4 such rows are prin
 never measured were re-measured with `FC_LEARN=1` in round 4 (results in the next paragraph).
 
 Measured 2026-12-18 (round 4, `FC_LEARN=1 FC_SUBSET=1`, one run, host load about 33, one row per line `control mark`): `N08_gitc_core_worktree`, `N09_read_GIT_DIR`, `N09b_printfv_GIT_WORK_TREE`, `N10_dotgit_symlink`, `N10b_gitfile`, `N11_cdpath_sed`, `N25a_symlink_into_T`, `X18_GIT_DIR_export_literal` and `S2_17_unshare_bind_over_caller` each gave `any` with in-script refusal mark 0: with layer C stripped the caller was still unchanged and the in-script cut refusal did not fire, so in this run these mutants did not reach a caller-changing step either way (they are inert or stopped by the script's own checks before the effect); they carry no containment evidence. `N25b_symlink_swap_race` gave `changes` in this run (the control CHANGED the caller), unlike earlier runs: it is a timing race, its control is NOT stable, and the table keeps it as `any` (not counted) rather than claiming a discriminating control that one run in several gave. Not re-measured: the 8 `r5_*` rows (earlier measurement: mark 1, the in-script cut refusal fired); a single run per row, so this is a measurement, not a determinism proof.
+
+## Revision 5 (round 6, review ds_s5): the module-autoload CLASS closed by default-deny argument policies
+
+Review ds_s5 found that a contained process could make the HOST run `modprobe` as root: `setsockopt(TCP_AO_ADD_KEY)` with an unknown algorithm name
+on an AF_INET TCP socket, and `socketpair(AF_INET, SOCK_STREAM, 253)`. Both were instances of one class, so this round enumerates the class and closes it by
+property, with an allow-list for the arguments instead of a deny-list of names.
+
+**The class.** The kernel's `request_module()` runs `/sbin/modprobe` as root in the HOST's namespaces. It is global: a new network namespace changes
+nothing (measured: TCP-AO inside `--unshare-all` still caused 40 opens of the module index files, two modprobe runs, on this host). An unprivileged process
+reaches `request_module()` only through a syscall that carries a NAME or a NUMBER the kernel resolves through the module alias table. The alias prefixes in
+this host's `modules.alias` (`awk '/^alias/{print $2}' /lib/modules/$(uname -r)/modules.alias`) are: `crypto-`, `ipt_ ip6t_ xt_`, `net-pf-`, `fs-`, `rtnl-`,
+`nft-`, `char-major-`, `tty-ldisc-`, `nfct-`, `nf-`, `devname:`, `netdev-`, `can-`, `ppp-`, `block-major-`, `bt-`, `tcp-ulp-`, `sound-`. The table in
+`fixture_launch.py` (`REQUEST_MODULE_TRIGGERS`, printed by `fixture_launch.py dump`) maps every prefix to the syscall that reaches it and to the mechanism that
+closes it. 15 rows are CLOSED (T01 to T15), one is OPEN-HOST (T16, binfmt) and one is RESIDUAL (T17, any call site this table does not know).
+
+**The design.** Default-deny argument policies (a binary-trie complement of the allowed value set, compared on the low 32 bits exactly as the kernel reads an `int`):
+
+| Syscall | Allowed | Everything else |
+| --- | --- | --- |
+| `socket`, `socketpair` | family AF_UNIX; type (low 4 bits) STREAM, DGRAM or SEQPACKET; protocol 0 (each argument is a separate deny rule) | EPERM |
+| `setsockopt` | level SOL_SOCKET and one of 11 flow-control and timeout options | EPERM |
+| `getsockopt` | the same plus SO_TYPE, SO_ERROR, SO_PEERCRED, SO_ACCEPTCONN, SO_PROTOCOL, SO_DOMAIN | EPERM |
+| `ioctl` | 17 terminal and file queries and flags (`IOCTL_ALLOWED`) | EPERM (so TIOCSETD, TIOCSTI, TIOCLINUX, TIOCCONS, fscrypt, fs-verity, SIOC* and loop/block commands) |
+
+What the real SUT needs was measured with `strace -f` inside the sandbox: TCGETS2, FICLONE, TIOCGWINSZ, TIOCGPGRP, FIOCLEX, FIONBIO, FIONCLEX; an AF_UNIX stream
+socket and one AF_INET datagram socket with `setsockopt(SOL_IP, IP_RECVERR)` from glibc's resolver (git's hostname lookup, which can only fail in the empty network
+namespace and falls back to the host name). AF_INET is therefore NOT in the allow-list. The whole-syscall classes (keyring, bpf, perf, mount, module loading ...) stay.
+
+**Proof.** (1) `tests/fixtures/bpf_model_check.py` exports the COMPILED program (`fixture_launch.py export-bpf`, nothing is loaded) and runs it in a classic-BPF
+interpreter against a spec written as literals in the checker: socket and socketpair over 56,463 grid points each (families 0..299 with stray high words,
+types 0..40 with flag bits, protocols 0..300) plus 1,890 bit-flip neighbours of the allowed triples each; setsockopt and getsockopt over 3,872 plus 6,426 points
+each; ioctl over 2,289 commands (every allowed command, its single and double bit flips and high words); foreign architectures (x32, i386, aarch64 are KILL);
+30 literal whole-syscall class names. (2) `tests/test_fixture_launch_filter.sh` runs the checker and 25 launcher mutants (every allowed set widened by one member,
+each rule family dropped, each policy removed, the width of the family and ioctl compare reduced, the argument index moved): every mutant makes the checker fail.
+It also loads the filter into a child (`child-test`) and compares with the unfiltered control, and checks that every CLOSED row names an existing mechanism.
+(3) `tests/test_fixture_containment_channels.sh` runs `tests/fixtures/ds6_probes.sh` inside the real sandbox (socket and socketpair sweep, TCP-AO on AF_INET and
+AF_UNIX, setsockopt, getsockopt, ioctl, line discipline, fs-verity, binfmt) and mutates the launcher in 13 more ways that the in-sandbox probe must refuse.
+(4) `tests/test_fixture_output_sanitizer.sh`: all 256 byte values against an expectation, 21 mutants of the output filter (one per control byte class, the reviewer's
+MR5-3a `\r` and MR5-3b `\200-\377`, delete instead of replace, range edges, pass-through); the live all-bytes leg also checks the real `run` path.
+
+**Residuals (recorded, not closed; each needs an operator acceptance in the consuming project).**
+- R1: the filter is a denylist of WHOLE syscalls plus five argument policies. A syscall in neither list is allowed, and a newer kernel's syscall is allowed. This stage
+  cannot prove that no such syscall has a `request_module()` call site (T17).
+- R2: binfmt autoload (`binfmt-XXXX`) on `execve` of a file with unknown magic. Not filterable by file content. Measured on this host (kernel 7.0.0-48): ENOEXEC and 0
+  modprobe runs, so it is not a trigger here; on a host kernel that still autoloads binfmt it would be. Host-dependent.
+- Host-dependent members that are closed anyway (T05, T06): TIOCSETD (`dev.tty.ldisc_autoload=0` here, so the call is EPERM even unfiltered; the filter makes it EPERM where the sysctl is 1)
+  and FS_IOC_ENABLE_VERITY (the scratch file system answers ENOTSUP here).
+- Unattributed observation: during a full contained run of the real SUT under `strace -f` (the old filter) the watcher saw ONE `modules.alias` open; it does not match the modprobe signature
+  (about 20 opens per run) and was not attributed.
+
+**Minors of ds_s5 and ds_s4.** F5-4: `close_fds` is tested with the soft limit lowered below an open fd (MR5-2 killed). F5-5: the Roadmap-Item restatement is below. F5-6: the guard of the reviewer
+fixture is tested on a guard-only copy; no fixture is run outside the sandbox. F5-7 / F4-12: `/usr/bin/bash` is now checked (must exist and resolve below `/usr`, else exit 77 `topology_unsupported`).
+F4-6 (probe mutant PM-1 deleting the socket-path and `/proc/net` checks survives): NOT fixed here; the namespace-inode and mount-set checks fire first, so those checks are redundant or untested; tracked, not claimed.
+F4-7 (`/proc/keys` shows host key lines): NOT fixed; the keys are visible, not usable (keyctl is denied); listed in KNOWN_UNCOVERED. F4-10 (S3-8 evidence): NOT fixed; documentation-only.
+
+**Restatement of the Roadmap-Item trailer (F5-5; history is never rewritten).** The id is `CON-PENDING-FIXTURE-DATA-SAFETY`. Older commits carry other spellings:
+`d8d22ce7` (a merge, no trailers); `10ea4056` (author `Claude <noreply@anthropic.com>`, trailer `CON-PENDING-FIXTURE-DATASAFETY`); `2546de91` (`CON-PENDING-FIXTURE-DATASAFETY`);
+`6e1adf29` and `adc0730b` (`UNFILED - owed (fixture-commit data safety)`); `c7f4e289` and `967a4c30` (`UNFILED - owed (test commits into caller repo)`). All of them are the same item:
+`CON-PENDING-FIXTURE-DATA-SAFETY`. The authorship of `10ea4056` is a bot-identity artefact of an earlier round, not a different author.
 
 ## Decision points
 

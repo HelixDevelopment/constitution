@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T20:00:00Z |
+| Last modified | 2026-12-18T23:59:00Z |
 | Status | active |
 
 ## Table of contents
@@ -28,7 +28,8 @@ sandbox is weaker than designed: host namespace inodes, mounts, environment, des
 ```bash
 bash scripts/lib/fixture_contain.sh run <script under scripts/gates/> [args...]   # from the SUT's own preamble
 bash scripts/lib/fixture_contain.sh probe                                          # inside the sandbox only
-python3 -I scripts/lib/fixture_launch.py selfcheck | dump | session-id | child-test [--control]
+bash scripts/lib/fixture_contain.sh sanitize < in > out                            # the output filter (every byte but tab, newline, 0x20-0x7E becomes '?')
+python3 -I scripts/lib/fixture_launch.py selfcheck | dump | session-id | child-test [--control] | export-bpf <file> | policy-sweep
 ```
 
 Environment: `HELIX_FIXTURE_ROBIND` (colon list of absolute paths bound read-only; sockets, fifos and devices are refused),
@@ -46,10 +47,10 @@ Environment: `HELIX_FIXTURE_ROBIND` (colon list of absolute paths bound read-onl
 ## What is covered and what is not
 
 See `docs/findings/fixture_containment_inventory.md` (closed covered list with the probe check of each row, and the KNOWN-UNCOVERED
-list). The seccomp filter is a denylist. A SIGKILL of the helper leaves its scratch directory; exit, TERM, INT and HUP remove it.
+list). The seccomp filter is a denylist of whole syscalls plus default-deny argument policies for socket, socketpair, setsockopt, getsockopt and ioctl (the kernel module autoload class, see revision 5 of the inventory: the request_module class table, the model check and the recorded residuals R1 and R2). `/usr/bin/bash` must exist and resolve below `/usr`, else exit 77. A SIGKILL of the helper leaves its scratch directory; exit, TERM, INT and HUP remove it.
 
 ## Tests
 
 `tests/test_fixture_containment.sh` (the SUT cannot change its caller; 100+ mutants), `tests/test_fixture_containment_channels.sh`
 (per-channel helper and launcher mutants and the reviewer probes, with a stub SUT), `tests/test_fixture_launch_filter.sh` (the filter
-unit test).
+unit test with the compiled-program model check and 25 mutants), `tests/test_fixture_output_sanitizer.sh` (the output filter for all 256 byte values and 21 mutants); helper files `tests/fixtures/bpf_model_check.py`, `tests/fixtures/ds6_probes.sh` (runs only inside the sandbox) and `tests/fixtures/review_s3_probes.sh`.
