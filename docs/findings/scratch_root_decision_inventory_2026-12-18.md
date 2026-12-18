@@ -143,7 +143,9 @@ Process hygiene (S1-3): every process a test or the mutation runner starts carri
 does not hold the same line. The run itself prints `total=... killed=... equivalent=... survived=... invalid=...`. See
 [`../scripts/scratch_root.md`](../scripts/scratch_root.md) for the current line and the evidence below.
 
-Count line in `scratch_root.md`: `Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)`. Final run: see the commit message and the hand-back report (filled in after the run).
+Count line in `scratch_root.md`: `Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)`. Runs (`--jobs 4`, fake HOME): full run on commit `c1d91efd`: `total=224 killed=213 equivalent=6 survived=5 invalid=0`; the five survivors (N7, N12, N37, D13, RS11: the 18-digit check made the older shape check redundant in exit code, and the mode-000 config file and the rmtree call contract were unpinned) were then killed by new tests in commit `6d296620` and re-run on that commit: `total=5 killed=5 survived=0` (`LEFTOVER ... 0` in both). The set was NOT re-run as one single full run on the final commit; the test changes only add assertions.
+
+Hazard found while running it: the existing `remove('')` / `remove('/')` victims became real removals under the `P3_ownership_check_removed` mutant and deleted the checkout the runner ran from (twice). The two victims now run against recorders and the runner starts every test with cwd = the mutant's own copy.
 
 ## Not covered
 
