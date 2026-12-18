@@ -87,7 +87,8 @@ STORAGE_UNKNOWN=3
 _storage_diag() { printf 'storage_budget: %s\n' "$*" >&2; }
 _storage_say()  { [ "${STORAGE_VERBOSE:-0}" = "1" ] && printf 'storage_budget: %s\n' "$*" >&2 || true; }
 
-# _storage_is_uint VALUE -> 0 when VALUE is a canonical non-negative integer.
+# _storage_is_uint VALUE -> 0 when VALUE is a non-negative decimal integer (leading zeros are accepted: every arithmetic use below
+# normalises with 10#, because bash reads a leading-zero number in $(( )) as OCTAL: 050 is 40, 08 is an error; review S2-1/S2-13).
 _storage_is_uint() {
     case "${1:-}" in
         ''|*[!0-9]*) return 1 ;;
@@ -120,7 +121,7 @@ _storage_df_field() {
     v="$( df -B1 --output="$what" -- "$path" 2>/dev/null | awk 'NR==2{print $1}' | tr -d '[:space:]' )"
     if _storage_is_uint "$v"; then printf '%s\n' "$v"; return 0; fi
     v="$( df -Pk -- "$path" 2>/dev/null | awk -v c="$col" 'NR==2{print $c}' | tr -d '[:space:]' )"
-    if _storage_is_uint "$v"; then printf '%s\n' "$(( v * 1024 ))"; return 0; fi
+    if _storage_is_uint "$v"; then printf '%s\n' "$(( 10#$v * 1024 ))"; return 0; fi
     rc=1; return "$rc"
 }
 
@@ -197,7 +198,7 @@ storage_dir_bytes() {
         return "$STORAGE_UNKNOWN"
     fi
     v="$( printf '%s\n' "$raw" | awk 'NR==1{print $1}' | tr -d '[:space:]' )"
-    if _storage_is_uint "$v"; then printf '%s\n' "$(( v * 1024 ))"; return 0; fi
+    if _storage_is_uint "$v"; then printf '%s\n' "$(( 10#$v * 1024 ))"; return 0; fi
     _storage_diag "storage_dir_bytes: du produced no usable total for '$dir' — cannot determine its usage"
     return "$STORAGE_UNKNOWN"
 }
@@ -222,7 +223,7 @@ storage_floor_bytes() {
         total="$( storage_volume_total_bytes "$path" )"; rc=$?
         [ "$rc" -eq 0 ] || return "$rc"
         _storage_is_uint "$total" || { _storage_diag "storage_floor_bytes: volume total unreadable for '$path'"; return "$STORAGE_UNKNOWN"; }
-        printf '%s\n' "$(( total * pct / 100 ))"
+        printf '%s\n' "$(( 10#$total * 10#$pct / 100 ))"
         return 0
     fi
     _storage_diag "no free-space floor declared: set STORAGE_FLOOR_MIN_BYTES or STORAGE_FLOOR_PCT (this library invents no threshold)"
@@ -237,7 +238,7 @@ storage_check_floor() {
     free="$( storage_free_bytes "$path" )"; rc=$?
     [ "$rc" -eq 0 ] || return "$rc"
     if [ "$free" -lt "$floor" ]; then
-        _storage_diag "free-space floor VIOLATED for '$path': free=$free bytes, floor=$floor bytes, short by $(( floor - free )) bytes"
+        _storage_diag "free-space floor VIOLATED for '$path': free=$free bytes, floor=$floor bytes, short by $(( 10#$floor - 10#$free )) bytes"
         return "$STORAGE_FAIL"
     fi
     _storage_say "free-space floor satisfied for '$path': free=$free bytes, floor=$floor bytes"
@@ -253,7 +254,7 @@ storage_check_budget() {
     used="$( storage_dir_bytes "$dir" )"; rc=$?
     [ "$rc" -eq 0 ] || return "$rc"
     if [ "$used" -gt "$cap" ]; then
-        _storage_diag "scratch byte budget EXCEEDED for '$dir': used=$used bytes, budget=$cap bytes, over by $(( used - cap )) bytes"
+        _storage_diag "scratch byte budget EXCEEDED for '$dir': used=$used bytes, budget=$cap bytes, over by $(( 10#$used - 10#$cap )) bytes"
         return "$STORAGE_FAIL"
     fi
     _storage_say "scratch byte budget satisfied for '$dir': used=$used bytes, budget=$cap bytes"

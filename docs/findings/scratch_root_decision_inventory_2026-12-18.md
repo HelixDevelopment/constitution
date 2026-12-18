@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T17:00:00Z |
+| Last modified | 2026-12-18T21:00:00Z (revision 3: structural round 3, review hdr_s2) |
 | Status | active |
 | Scope | `scripts/lib/scratch_root.sh`, `scripts/lib/scratch_root.py`, the caller `tests/agents/pi/test_pi_live_matrix_logic.sh` |
 | Item | `CON-PENDING-HDR-MANIFEST` (placeholder, not an issued id) |
@@ -106,7 +106,7 @@ Class inventories first, then the tests and mutants (all mutants below are kille
 | AG1 | at most `[--copy] [--skip-undeclared] PREFIX NEED_BYTES`: a third positional argument or a misplaced flag is exit 2, nothing made (S1-5) | S: `p 1024 --copy`, `--bogus`, `-x` | AR1, AR2, RS15 |
 | AG2 | a prefix starting with a dash is refused | S: `-x` prefix | AR3, D14 |
 | MO1 | a created base, declared root, its missing parents, `tmp/` and `copies/` are mode 0700 under umask 000; an existing directory keeps its mode (S1-4) | S: umask-000 creation cases | MD1 to MD3 |
-| CF1 | `HELIX_WORK_DIR_FILE` set but unreadable (missing, a directory, no permission) is a configuration error, exit 2, also with `--skip-undeclared`; an empty variable is "nothing declared" (S1-8) | S: unreadable and directory cases, empty variable gives 77, no filename leak | FB1 to FB4, D10 |
+| CF1 | `HELIX_WORK_DIR_FILE` set but unreadable (missing, a directory, no permission) is a configuration error, exit 2, also with `--skip-undeclared`, WHEN NO OTHER declared location is usable; a usable lower-priority `HELIX_WORK_VOLUMES` root is then used (rc 0, the unreadable file is passed over; review S2-6, the chosen root is still validated and floor-checked); an empty variable is "nothing declared" (S1-8) | S: unreadable and directory cases, empty variable gives 77, no filename leak | FB1 to FB4, D10 |
 | CF2 | duplicate key in `config/scratch_work.conf`: the first line wins | S: duplicate key | derived mutants of the config reader |
 | CF3 | a `HELIX_WORK_VOLUMES` entry containing a blank is not split silently | S: blank entry | derived |
 | CF4 | the message names the reason: all declared locations refused versus nothing declared (S1-12) | S: message cases | FB3 |

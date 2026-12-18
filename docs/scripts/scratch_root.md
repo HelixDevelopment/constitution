@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T17:00:00Z (revision 3: structural round 1: numeric inputs validated, strict arguments, private created directories, never-raising cleanup, unreadable `HELIX_WORK_DIR_FILE` is a configuration error) |
+| Last modified | 2026-12-18T21:00:00Z (revision 4: structural round 3: leading-zero percentage and sizes are decimal, subreaper containment of the mutation run, S2 follow-ups; revision 3: revision 3: structural round 1: numeric inputs validated, strict arguments, private created directories, never-raising cleanup, unreadable `HELIX_WORK_DIR_FILE` is a configuration error) |
 | Status | active |
 
 ## Table of contents
@@ -61,7 +61,7 @@ order; copy mode never uses TMPDIR and uses `<root>/copies`.
 | `NEED_BYTES` | non-negative decimal integer byte budget that must fit above the floor, at most 18 significant digits (leading zeros do not count and never mean octal); a longer number is exit 2 |
 | (anything else) | exactly `[--copy] [--skip-undeclared] PREFIX NEED_BYTES`: an extra or misplaced argument (`PREFIX 1024 --copy`) is exit 2, it is never ignored |
 | `HELIX_WORK_DIR`, `HELIX_WORK_DIR_FILE`, `HELIX_WORK_VOLUMES` | the declared work-data location(s), tried in that order |
-| `STORAGE_FLOOR_MIN_BYTES`, `STORAGE_FLOOR_PCT` | the declared floor; the environment wins over `config/scratch_work.conf` (the first line of a duplicated key wins); none declared means exit 2 (no invented default). Both must be plain integers of at most 18 digits (exit 2 otherwise, from the environment and from the config file alike); the measured free space is checked the same way, and with a percentage floor the volume size must not exceed 2^63/99 (the product would wrap) |
+| `STORAGE_FLOOR_MIN_BYTES`, `STORAGE_FLOOR_PCT` | the declared floor; the environment wins over `config/scratch_work.conf` (the first line of a duplicated key wins); none declared means exit 2 (no invented default). Both must be plain integers of at most 18 digits (exit 2 otherwise, from the environment and from the config file alike); the measured free space is checked the same way, and with a percentage floor the volume size must not exceed 2^63/99 (the product would wrap). A leading zero is decimal everywhere (`STORAGE_FLOOR_PCT=050` is 50 percent, `08` is 8, `099` is 99; a zero-padded volume size likewise): `storage_budget.sh` reads every number in arithmetic with `10#` (review S2-1, S2-13). A PREFIX may not start with two dots (S2-9); the leaf is set to mode 0700 whatever the umask (S2-10) |
 
 ## Exit-code contract
 
@@ -120,7 +120,9 @@ equivalent with a reason fails the run). The runner applies each mutant to a pri
 exit 3, never counted as a kill) and takes `--jobs N` for parallel mutants, `--count` and `--check-doc`. The caller wrapper of the pi logic
 suite is mutated as well. The count below is checked by `python3 tests/lib/test_scratch_root_mutations.py --check-doc`:
 
-Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)
+Mutants: 234 (172 hand-written, 62 derived mechanically, 6 judged equivalent)
+
+Containment of the mutation run (review S2-3, section 11.4.263 effect class): the runner marks itself a child subreaper (`prctl(PR_SET_CHILD_SUBREAPER)`) and proves it with a real orphan before the first mutant (`SUBREAPER OK: ...`; `--selftest-subreaper` runs only that check; exit 3 when it fails), so a process orphaned by a killed test is adopted by the runner, never by `systemd --user`, and a mutant that walks its parent's tree (RP5) stays inside the runner's own tree. The runner reaps the adopted zombies itself (never one it is waiting for), and the walk-root mutants (RP5, D3, N51) run alone, after the parallel pool. A SIGTERM, SIGINT or SIGHUP to the runner also removes its own `srmut_` base (S2-4).
 
 A mutation run starts many test processes. The runner gives every mutant its own `TMPDIR` and `SR_TAG`, reaps (SIGKILL, single pids) every process that carries the tag after each test file, on SIGTERM, SIGINT, SIGHUP and at exit, and ends with `LEFTOVER processes tagged by this run: 0` (exit 3 otherwise); `test_scratch_root_py.py` asserts the same for its own processes.
 

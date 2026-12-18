@@ -7,7 +7,7 @@ tests/lib/test_scratch_root.sh or tests/lib/test_scratch_root_py.py (run with SR
 copy runs first as the control needle and must pass. A fake HOME is passed to every child; nothing runs against the real home.
 Usage: test_scratch_root_mutations.py [--only ID,ID] [--list]    Exit: 0 all killed | 1 a mutant survived | 2 BLIND (control fails)
 """
-import atexit, os, pathlib, shutil, signal, subprocess, sys
+import atexit, ctypes, os, pathlib, shutil, signal, subprocess, sys, threading, time
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
@@ -15,9 +15,105 @@ LIB = HERE.parents[1] / "scripts" / "lib"
 sys.path.insert(0, str(LIB)); sys.path.insert(0, str(HERE))
 import scratch_root
 from test_scratch_root_py import tagged_pids, reap  # one reaper for the suite and for this runner (S1-3)
+# S2-3 (review hdr_s2, section 11.4.263 effect class): a mutant that widens the descendant walk (RP5: the parent's tree) must never reach the
+# user's session. A process orphaned while a probe of such a mutant still runs is re-parented to the nearest child SUBREAPER, so this runner
+# marks itself one: the orphan's parent is then this runner, and the walk stays inside this runner's own tree (never `systemd --user`).
+# The runner reaps the adopted zombies itself, but only the ones that are not a child it is waiting for (_CHILD_LOCK / _ACTIVE).
+_CHILD_LOCK = threading.Lock(); _ACTIVE = set()
+SERIAL = {"RP5_walk_parent_tree", "D3_self_not_excluded", "N51_py_k_gt_0"}  # walk-root mutants: run alone, after the parallel pool (they can see sibling mutants' tests)
+
+
+def become_subreaper():
+    """prctl(PR_SET_CHILD_SUBREAPER, 1) and read it back with PR_GET_CHILD_SUBREAPER; False when the kernel refuses or the read-back differs."""
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(36, 1, 0, 0, 0) != 0:
+            return False
+        v = ctypes.c_int(0)
+        return libc.prctl(37, ctypes.byref(v), 0, 0, 0) == 0 and v.value == 1
+    except (OSError, AttributeError):
+        return False
+
+
+def reap_adopted():
+    """waitpid the zombie children of this process that are NOT a Popen this runner is waiting for. Returns how many were reaped. Never signals."""
+    n = 0
+    me = os.getpid()
+    with _CHILD_LOCK:
+        for name in os.listdir("/proc"):
+            if not name.isdigit() or int(name) in _ACTIVE:
+                continue
+            try:
+                st = pathlib.Path("/proc", name, "stat").read_text()
+                f = st[st.rindex(")") + 2:].split()
+                if f[0] != "Z" or int(f[1]) != me:
+                    continue
+                os.waitpid(int(name), os.WNOHANG); n += 1
+            except (OSError, ValueError, ChildProcessError):
+                continue
+    return n
+
+
+def run_child(cmd, **kw):
+    """subprocess.run with the pid registered while this runner waits for it (so reap_adopted never steals its exit status)."""
+    timeout = kw.pop("timeout", None)
+    with _CHILD_LOCK:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kw)
+        _ACTIVE.add(p.pid)
+    try:
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            p.kill(); p.communicate()
+            raise
+        return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+    finally:
+        with _CHILD_LOCK:
+            _ACTIVE.discard(p.pid)
+
+
+def selftest_subreaper():
+    """Pin S2-3 with a real orphan: a child forks a grandchild and exits; the grandchild must be adopted by THIS process (its ppid is ours,
+    not init or a systemd --user manager) and must be reaped by reap_adopted. Returns (ok, message). Nothing is signalled except our own pid-verified
+    grandchild, which is made to exit by closing its stdin."""
+    if not become_subreaper():
+        return False, "this process could not become a child subreaper"
+    # the grandchild blocks on a pipe held here, so it outlives its parent until we close it
+    kid = subprocess.Popen([sys.executable, "-I", "-c",
+                            "import os,sys,time\npid=os.fork()\nif pid==0:\n    os.close(1); os.read(0,1); os._exit(0)\nprint(pid, flush=True)\nos._exit(0)"],
+                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        gpid = int(kid.stdout.readline().strip()); kid.wait(10)
+        deadline = time.monotonic() + 5; ppid = None
+        while time.monotonic() < deadline:
+            try:
+                st = pathlib.Path("/proc", str(gpid), "stat").read_text(); ppid = int(st[st.rindex(")") + 2:].split()[1])
+            except (OSError, ValueError):
+                ppid = None
+            if ppid == os.getpid():
+                break
+            time.sleep(0.05)
+        adopted = ppid == os.getpid()
+        kid.stdin.write("x"); kid.stdin.flush(); kid.stdin.close()  # the grandchild exits by itself
+        reaped = False; deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not reaped:
+            reap_adopted(); reaped = not pathlib.Path("/proc", str(gpid)).exists(); time.sleep(0.05)
+        if not adopted:
+            return False, "the orphan was adopted by pid %s, not by this runner (%d)" % (ppid, os.getpid())
+        if not reaped:
+            return False, "the adopted orphan %d was not reaped" % gpid
+        return True, "orphan %d adopted by this runner and reaped" % gpid
+    finally:
+        try:
+            kid.kill()
+        except OSError:
+            pass
+
+
 TAGS = []  # every SR_TAG this run handed out: reaped after each mutant, on a signal and at exit, and counted at the end
 
 SH, PY = "scratch_root.sh", "scratch_root.py"
+SB = "storage_budget.sh"  # the floor library the shell script sources: its arithmetic is part of the numeric-input class (S2-1)
 CAL = "caller"  # tests/agents/pi/test_pi_live_matrix_logic.sh, mutated in its own directory and handed to the shell test through SR_PI_WRAPPER
 CALLER_PATH = HERE.parents[0] / "agents" / "pi" / "test_pi_live_matrix_logic.sh"
 # (id, file, old, new, what it guards)
@@ -69,6 +165,10 @@ MUTANTS = [
     ("V6_mode_777", SH, "printf '%s\\n' \"$d\"", "chmod 0777 -- \"$d\"; printf '%s\\n' \"$d\"", "scratch directory world-writable (R5-6)"),
     ("V7_fixed_name", SH, 'd="$(mktemp -d -- "$base/${prefix}XXXXXXXX")"', 'd="$(mkdir -p -- "$base/${prefix}shared" && echo "$base/${prefix}shared")"', "fixed directory name, two callers share it (R5-5)"),
     ("V9_prefix_ownership", PY, ' or r not in _made:', ' or not any(r.startswith(m) for m in _made):', "ownership guard by string prefix (R5-2)"),
+    ("R2_01_basename_ownership", PY, ' or r not in _made:', ' or os.path.basename(r) not in [os.path.basename(m) for m in _made]:', "reviewer R2_01 (S2-2): ownership judged by basename only"),
+    ("SB1_pct_total_octal", SB, '$(( 10#$total * 10#$pct / 100 ))', '$(( total * pct / 100 ))', "S2-1: percentage floor and volume size read as octal when zero-padded"),
+    ("SB2_pct_octal", SB, '$(( 10#$total * 10#$pct / 100 ))', '$(( 10#$total * pct / 100 ))', "S2-1: STORAGE_FLOOR_PCT=050 read as octal 40 (fail open)"),
+    ("SB3_total_octal", SB, '$(( 10#$total * 10#$pct / 100 ))', '$(( total * 10#$pct / 100 ))', "S2-13: a zero-padded volume size read as octal"),
     ("V10_no_relist", PY, '    for sig in (signal.SIGTERM, signal.SIGKILL):\n        pids = _descendants(os.getpid())\n', '    first = _descendants(os.getpid())\n    for sig in (signal.SIGTERM, signal.SIGKILL):\n        pids = first\n', "SIGKILL pass reuses the SIGTERM list (R5-3)"),
     ("V11_no_uid_filter", PY, '            if os.stat("/proc/%s" % n).st_uid != me:\n                continue\n', '', "descendant walk without the uid filter (R5-15)"),
     # --- derived by this author across the inventory (docs/findings/scratch_root_decision_inventory_2026-12-18.md)
@@ -108,8 +208,9 @@ MUTANTS = [
     ("N39_py_hup_dropped", PY, 'for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):', 'for s in (signal.SIGTERM, signal.SIGINT):', "SIGHUP not handled"),
     ("N40_py_rindex", PY, 's.rindex(")")', 's.index(")")', "stat parsed from the first ')'"),
     ("N41_py_ppid_field", PY, 'ppid = int(rest[1])', 'ppid = int(rest[2])', "process group read as the parent"),
+    ("S27_py_need_valueerror_unmapped", PY, 'except (ValueError, TypeError, OverflowError):  # nan', 'except ZeroDivisionError:  # nan', "a non-integer NEED_BYTES raises a bare ValueError (S2-7)"),
     ("N42_py_float_need", PY, 'str(int(need_bytes))', 'str(need_bytes)', "NEED_BYTES passed without int()"),
-    ("N43_py_args_swapped", PY, '*args, prefix, str(int(need_bytes))]', '*args, str(int(need_bytes)), prefix]', "PREFIX and NEED_BYTES swapped"),
+    ("N43_py_args_swapped", PY, '*args, prefix, need]', '*args, need, prefix]', "PREFIX and NEED_BYTES swapped"),
     ("N44_py_no_capture", PY, 'capture_output=True, text=True)', 'text=True)', "library output not captured"),
     ("N45_py_blind_to_stdout", PY, 'print("BLIND " + str(e), file=sys.stderr)', 'print("BLIND " + str(e), file=sys.stdout)', "BLIND reported on stdout"),
     ("N47_py_owner_guard_dropped", PY, '    if _owner != os.getpid():  # a forked child inherits', '    if False:  # a forked child inherits', "forked child cleans the parent's bases (R5-14)"),
@@ -146,7 +247,7 @@ MUTANTS = [
     ("D11_workdir_ignored", SH, '[ -n "${HELIX_WORK_DIR:-}" ] && roots+=("$HELIX_WORK_DIR")', ':', "HELIX_WORK_DIR ignored"),
     ("D12_floor_rc_ignored", SH, '[ "$frc" = 0 ] || {', '[ "$frc" = 99 ] || {', "unusable floor not refused"),
     ("D13_empty_need_accepted", SH, 'case "$need" in ""|*[!0-9]*)', 'case "$need" in *[!0-9]*)', "empty budget accepted"),
-    ("D14_slash_prefix_accepted", SH, 'case "$prefix" in ""|*/*|-*)', 'case "$prefix" in ""|-*)', "prefix with a slash accepted"),
+    ("D14_slash_prefix_accepted", SH, 'case "$prefix" in ""|*/*|-*|..*)', 'case "$prefix" in ""|-*|..*)', "prefix with a slash accepted"),
     ("D15_exact_root_accepted", SH, '  case "$1/" in "$2"/*|"$2/") return 0;; esac; return 1; }', '  case "$1/" in "$2"/*) return 0;; esac; return 1; }',
      "second pattern of under() dropped (equivalent: \"$1/\" equals \"$2/\" only when \"$2\"/* matches it, the star matches the empty string)"),
     # --- structural round S1 (review hdr_s1): numeric inputs, trailing arguments, created modes, cleanup-path os calls
@@ -178,8 +279,10 @@ MUTANTS = [
     # arguments (S1-5)
     ("AR1_arg_limit_1", SH, '[ "$#" -le 2 ] ||', '[ "$#" -le 1 ] ||', "a valid PREFIX NEED_BYTES pair refused"),
     ("AR2_arg_check_dropped", SH, '[ "$#" -le 2 ] ||', 'true ||', "trailing arguments ignored"),
-    ("AR3_dash_prefix_allowed", SH, 'case "$prefix" in ""|*/*|-*)', 'case "$prefix" in ""|*/*)', "a prefix starting with a dash accepted"),
+    ("AR3_dash_prefix_allowed", SH, 'case "$prefix" in ""|*/*|-*|..*)', 'case "$prefix" in ""|*/*|..*)', "a prefix starting with a dash accepted"),
     # created modes (S1-4)
+    ("MD4_leaf_chmod_dropped", SH, 'chmod 700 -- "$d" ||', 'true ||', "S2-10: the leaf keeps the mode mktemp gave it"),
+    ("AR4_dotdot_prefix_allowed", SH, '|*/*|-*|..*) echo', '|*/*|-*) echo', "S2-9: a prefix starting with two dots accepted"),
     ("MD1_umask_022", SH, '( umask 077; mkdir', '( umask 022; mkdir', "created directories 0755"),
     ("MD2_umask_dropped", SH, '( umask 077; mkdir -p -- "$base" ) ||', 'mkdir -p -- "$base" ||', "created directories follow the caller's umask"),
     ("MD3_umask_000", SH, '( umask 077; mkdir', '( umask 000; mkdir', "created directories world-writable"),
@@ -281,13 +384,14 @@ def run_tests(libdir, env, stop_on_kill=False):
         if stop_on_kill and rc and rc[-1][0] != 0:
             rc.append((-1, ["not run: already killed"])); continue
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(libdir), env=dict(env, SR_LIB_DIR=str(libdir)))  # cwd = the mutant's own copy: a mutant that removes '' or a relative path can never reach the checkout
+            p = run_child(cmd, timeout=600, cwd=str(libdir), env=dict(env, SR_LIB_DIR=str(libdir)))  # cwd = the mutant's own copy: a mutant that removes '' or a relative path can never reach the checkout
             rc.append((p.returncode, [l for l in p.stdout.splitlines() if l.startswith("FAIL")][:2]))
         except subprocess.TimeoutExpired:  # a mutant that hangs a test is killed by it; only the direct child was stopped: reap the rest
             rc.append((124, ["FAIL timeout"]))
         finally:
             if tag:
                 reap(tag)  # S1-3: after EVERY test file, whatever a broken stop logic or a hung probe left running (own session, orphan)
+                time.sleep(0.2); reap_adopted()  # S2-3: the killed orphans are zombies of this runner (subreaper) until reaped
     return rc
 
 
@@ -334,11 +438,17 @@ def main(argv):
             ok = line in DOC.read_text()
             print("docs/scripts/scratch_root.md %s the exact line above" % ("holds" if ok else "does NOT hold")); return 0 if ok else 1
         return 0
+    if "--selftest-subreaper" in argv:
+        okk, msg = selftest_subreaper(); print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
     bad = preflight()
     if bad:
         print("PREFLIGHT: mutants that do not apply or do not parse:\n  " + "\n  ".join(bad)); return 3
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
     jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 1
+    okk, msg = selftest_subreaper()  # S2-3: refuse to run mutants when the containment cannot be shown
+    print("SUBREAPER " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
+    if not okk:
+        return 3
     base = scratch_root.make_or_exit("srmut_", 1 << 26)
     fake = pathlib.Path(base, "fakehome"); fake.mkdir()
     env = dict(os.environ, HOME=str(fake), TMPDIR=base)
@@ -346,10 +456,12 @@ def main(argv):
     def reap_all(*_):
         for t in TAGS:
             reap(t)
+        reap_adopted()
 
-    def on_signal(n, f):  # a killed runner leaves nothing behind (S1-3)
+    def on_signal(n, f):  # a killed runner leaves nothing behind (S1-3), its own srmut_ base included (S2-4)
         try:
             reap_all()
+            scratch_root._cleanup_all()  # this handler replaced scratch_root's own: stop descendants and remove the registered base
         finally:
             os._exit(128 + n)
     for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
@@ -390,14 +502,20 @@ def main(argv):
 
         from concurrent.futures import ThreadPoolExecutor
         todo = [m for m in MUTANTS + auto_mutants() if not only or m[0] in only]
+        def record(mid, verdict, why, res):
+            print("%-10s %s  (%s)%s" % (verdict, mid, why, "  [" + EQUIV[mid] + "]" if verdict == "EQUIVALENT" else ""), flush=True)
+            rows.append(verdict)
+            if verdict == "SURVIVED":
+                surv.append(mid)
+            if verdict == "INVALID":
+                invalid.append(mid)
+        pool = [m for m in todo if m[0] not in SERIAL]
         with ThreadPoolExecutor(max_workers=jobs) as ex:
-            for mid, verdict, why, res in ex.map(one, todo):
-                print("%-10s %s  (%s)%s" % (verdict, mid, why, "  [" + EQUIV[mid] + "]" if verdict == "EQUIVALENT" else ""), flush=True)
-                rows.append(verdict)
-                if verdict == "SURVIVED":
-                    surv.append(mid)
-                if verdict == "INVALID":
-                    invalid.append(mid)
+            for r in ex.map(one, pool):
+                record(*r)
+        for m in todo:  # S2-3: a walk-root mutant can see every process below this runner: alone, never beside another mutant's tests
+            if m[0] in SERIAL:
+                record(*one(m))
         print("total=%d killed=%d equivalent=%d survived=%d invalid=%d" % (len(rows), rows.count("KILLED"), rows.count("EQUIVALENT"), len(surv), len(invalid)))
         print("survived=%d %s" % (len(surv), surv))
         left = sum(len(tagged_pids(t)) for t in TAGS)  # every test file was reaped after its run: this proves it, it is not hidden by it

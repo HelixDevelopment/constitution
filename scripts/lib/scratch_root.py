@@ -153,7 +153,11 @@ def _install_signals():
 
 def _make(args, prefix, need_bytes):
     global _owner
-    p = subprocess.run(["bash", str(_LIB), *args, prefix, str(int(need_bytes))], capture_output=True, text=True)
+    try:
+        need = str(int(need_bytes))
+    except (ValueError, TypeError, OverflowError):  # nan, "abc", None: BLIND (nothing was measured), not a traceback with the exit code of "refused" (S2-7)
+        raise ScratchBlind("need_bytes %r is not an integer" % (need_bytes,))
+    p = subprocess.run(["bash", str(_LIB), *args, prefix, need], capture_output=True, text=True)
     if p.returncode != 0 or not p.stdout.strip():
         cls = ScratchRefused if p.returncode == 1 else ScratchSkip if p.returncode == 77 else ScratchBlind
         raise cls("scratch_root refused (rc=%d): %s" % (p.returncode, p.stderr.strip()))

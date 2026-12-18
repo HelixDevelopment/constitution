@@ -19,7 +19,8 @@ for b in "${TMPDIR:-}" "${HELIX_WORK_DIR:-}" /var/tmp; do
 done
 [ -n "$BOX" ] || { echo "SKIP no sandbox base outside /tmp"; exit 0; }
 BOX="$(realpath "$BOX")"
-cleanup() { rm -rf -- "${BOX:?}"; }
+TT=""
+cleanup() { rm -rf -- "${BOX:?}"; case "$TT" in /tmp/sr_t.*) rm -rf -- "${TT:?}";; esac; }  # TT: test 19's directory in /tmp, also removed when this test is killed (S2-5)
 trap cleanup EXIT
 PW="$BOX/pw"; WORK="$BOX/work"; OKD="$BOX/okdir"; SHIM="$BOX/shim"; DFS="$BOX/dfshim"
 mkdir -p "$PW" "$WORK" "$OKD" "$SHIM" "$DFS"
@@ -421,6 +422,32 @@ SRPATH="$DFS:$SHIM:$PATH"
 d="$(run TMPDIR="$OKD" DF_AVAIL=1500000 DF_SIZE=99999999999999999999 STORAGE_FLOOR_MIN_BYTES=1024 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
 [ $rc = 0 ] && [ -d "$d" ] && ok "an absolute floor wins over a percentage floor: the volume size is not even used" || ko "min over pct ($rc,$d)"
 SRPATH=""
+# S2-1 (review round 2): a percentage floor with leading zeros is DECIMAL, never octal (050 once read as 40 percent: fail open)
+SRPATH="$DFS:$SHIM:$PATH"
+for pv in 50 050 0000000000000000050 099; do
+  d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=1000000 STORAGE_FLOOR_PCT="$pv" -- tst_ 1024)"; rc=$?
+  [ $rc = 1 ] && [ -z "$d" ] && grep -q "floor" "$BOX/err" && ok "STORAGE_FLOOR_PCT=$pv is a $((10#$pv)) percent floor: free 45 percent is refused (exit 1)" || ko "pct $pv ($rc,$d)"
+done
+d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=1000000 STORAGE_FLOOR_PCT=08 -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "STORAGE_FLOOR_PCT=08 is 8 percent, not an invalid octal number: a base is made" || ko "pct 08 ($rc,$d)"
+# a zero-padded volume size is decimal too (S2-13)
+d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=0001000000 STORAGE_FLOOR_PCT=50 -- tst_ 1024)"; rc=$?
+[ $rc = 1 ] && [ -z "$d" ] && ok "DF_SIZE=0001000000 is decimal one million: the 50 percent floor refuses (exit 1)" || ko "padded size ($rc,$d)"
+d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=1000000 STORAGE_FLOOR_PCT=50 -- tst_ 1024)"; rc=$?
+[ $rc = 1 ] && ok "control: STORAGE_FLOOR_PCT=50 refuses the same volume" || ko "pct control ($rc)"
+SRPATH=""
+# S2-9: a PREFIX starting with two dots is refused (a mktemp may drop it, so the name contract would not hold); S2-10: leaf mode 0700 even under umask 0777
+for bad in .. ..x; do
+  d="$(run TMPDIR="$OKD" $F -- "$bad" 1024)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && ok "PREFIX '$bad' is refused (exit 2)" || ko "dotdot prefix '$bad' ($rc,$d)"
+done
+d="$(run TMPDIR="$OKD" $F -- .tst_ 1024)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "a single leading dot in PREFIX is still allowed" || ko "dot prefix ($rc,$d)"
+mkdir -p "$BOX/chshim"; printf '#!/bin/sh\nexit 1\n' >"$BOX/chshim/chmod"; chmod +x "$BOX/chshim/chmod"
+SRPATH="$BOX/chshim:$SHIM:$PATH"; d="$(run TMPDIR="$OKD" $F -- tst_ 1024)"; rc=$?; SRPATH=""
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "cannot set mode 0700" "$BOX/err" && ok "a failing chmod of the leaf: exit 2, nothing printed (S2-10)" || ko "chmod failure ($rc,$d)"
+d="$( umask 0777; run TMPDIR="$OKD" $F -- tst_ 1024 )"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && [ "$(stat -c %a "$d")" = 700 ] && ok "leaf mode is 0700 under umask 0777 (S2-10)" || ko "umask 0777 leaf ($rc,$d)"
 # 17 the real passwd home is not what is tested: the fixture passwd home is a shim, a real home path is never created here
 [ ! -e "$BOX/fakehome" ] && ok "fixture isolation: HOME dir never created" || ko "fakehome created"
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]

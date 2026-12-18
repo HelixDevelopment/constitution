@@ -305,7 +305,8 @@ def main():
         p = start("ro_parent"); b = line(p); time.sleep(0.2); p.send_signal(signal.SIGTERM); rc = p.wait(20)
         os.chmod(os.path.dirname(b), 0o755)
         ok(rc == 128 + signal.SIGTERM and not os.listdir(b), "cleanup on SIGTERM never raises: exit 143 and the contents are gone although the base itself cannot be unlinked")
-        shutil.rmtree(b, ignore_errors=True)
+        if os.path.realpath(b).startswith(os.path.realpath(box) + os.sep):  # S2-12: the path was printed by a probe: removed only inside this sandbox
+            shutil.rmtree(b, ignore_errors=True)
         # a descendant whose command name contains a space and a ')' is still found (the stat line is parsed from the LAST ')')
         sys.path.insert(0, str(lib))
         import scratch_root as sr0
@@ -358,7 +359,9 @@ def main():
         sib = pathlib.Path(parent) / "sibling_dir"; sib.mkdir(); (sib / "k").write_text("x")
         named = pathlib.Path(m2 + "x"); named.mkdir(); (named / "k").write_text("x")
         (pathlib.Path(m2) / "inner").mkdir(); (pathlib.Path(m2) / "inner" / "k").write_text("x")
-        for victim in (parent, str(sib), str(named), os.path.join(m2, "inner"), os.path.join(m2, "..", os.path.basename(m2) + "x")):
+        # S2-2: a directory with the SAME basename as a made base in a DIFFERENT parent is not owned (ownership is the whole resolved path)
+        twin_parent = box / "twin_parent"; twin_parent.mkdir(); twin = twin_parent / os.path.basename(m2); twin.mkdir(); (twin / "canary").write_text("x")
+        for victim in (parent, str(sib), str(named), os.path.join(m2, "inner"), os.path.join(m2, "..", os.path.basename(m2) + "x"), str(twin)):
             try:
                 sr.remove(victim)
             except Exception:
@@ -382,6 +385,7 @@ def main():
         ok(os.path.isfile(os.path.join(parent, "operator_file")) and (sib / "k").exists() and (named / "k").exists()
            and os.path.isfile(os.path.join(m2, "inner", "k")) and os.path.isdir(m2),
            "remove() of the parent, a sibling, a same-prefix name, a subdirectory, '' or '/' deletes nothing (R5-2, V9)")
+        ok(os.path.isfile(twin / "canary"), "remove() of a same-basename directory in another parent deletes nothing (S2-2, R2_01)")
         sr.remove(m2)
         ok(not os.path.exists(m2) and m2 not in sr._made, "remove() of a base it made removes it and forgets it")
         m3 = sr.make_base("own3_", 1024)
@@ -390,7 +394,7 @@ def main():
         os.mkdir(m2); (pathlib.Path(m2) / "stranger").write_text("x")  # someone else re-creates the same name
         sr._cleanup_all()
         ok((pathlib.Path(m2) / "stranger").exists(), "a base that was removed is no longer owned: a later cleanup does not delete what now lives at that path")
-        shutil.rmtree(m2); shutil.rmtree(named); shutil.rmtree(sib)
+        shutil.rmtree(m2); shutil.rmtree(named); shutil.rmtree(sib); shutil.rmtree(twin_parent)
         mine = sr.make_base("own_", 1024)  # the cleanup above also removed the earlier base: make the next fixture
         # descendant walk: uid filter, own pid, parent chain
         sl = subprocess.Popen(["sleep", "30"])
@@ -415,6 +419,14 @@ def main():
         os.environ["STUB_OUT"] = str(real0 := box / "stubreal0"); real0.mkdir(); os.environ["STUB_RC"] = "0"
         ok(st.make_base("p_", 1024.0) == str(real0), "NEED_BYTES given as a float is passed as an integer")
         st._made.clear()
+        for bad in (float("nan"), "abc", None):  # S2-7: not an integer: ScratchBlind (exit 2 through make_or_exit), never a bare ValueError
+            try:
+                st.make_base("p_", bad); got = None
+            except st.ScratchBlind as e:
+                got = e
+            except Exception as e:
+                got = type(e).__name__
+            ok(isinstance(got, st.ScratchBlind) and not st._made, "make_base(need_bytes=%r): ScratchBlind and nothing registered (S2-7)" % (bad,))
         os.environ.pop("STUB_OUT", None)
         try:
             st.make_base("p_", 1); got = None

@@ -104,6 +104,21 @@ else
     nok "T4 derived floor ($derived) != 5% of measured total ($want)"
 fi
 
+# S2-1: a percentage with leading zeros is decimal (050 = 50, never octal 40); 08 and 099 are valid decimal, not "value too great for base"
+floor_pct 050
+d050="$( storage_floor_bytes "$STORE" 2>/dev/null )"; floor_pct 50; d50="$( storage_floor_bytes "$STORE" 2>/dev/null )"
+eq "T4b STORAGE_FLOOR_PCT=050 gives the same floor as 50 (decimal, not octal)" "$d050" "$d50"
+floor_pct 08
+d08="$( storage_floor_bytes "$STORE" 2>"$SB/t4b.err" )"; rc=$?
+rc_is "T4b STORAGE_FLOOR_PCT=08 resolves (decimal 8)" "$rc" 0
+floor_pct 8; d8="$( storage_floor_bytes "$STORE" 2>/dev/null )"
+eq "T4b STORAGE_FLOOR_PCT=08 equals 8" "$d08" "$d8"
+floor_pct 099
+d099="$( storage_floor_bytes "$STORE" 2>/dev/null )"; rc=$?
+rc_is "T4b STORAGE_FLOOR_PCT=099 resolves (decimal 99)" "$rc" 0
+floor_pct 99; d99="$( storage_floor_bytes "$STORE" 2>/dev/null )"
+eq "T4b STORAGE_FLOOR_PCT=099 equals 99" "$d099" "$d99"
+
 # --------------------------------------- T5 configuration errors are not a PASS
 floor_none
 storage_check_floor "$STORE" >/dev/null 2>&1; rc=$?

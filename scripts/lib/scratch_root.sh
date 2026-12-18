@@ -35,7 +35,7 @@ done
 sr_u63() { case "$1" in ""|*[!0-9]*) return 1;; esac; local s="${1#"${1%%[!0]*}"}"; [ "${#s}" -le 18 ]; }
 [ "$#" -le 2 ] || { echo "scratch_root: unexpected argument '$3' (usage: [--copy] [--skip-undeclared] PREFIX NEED_BYTES)" >&2; exit 2; }
 prefix="${1:-}"; need="${2:-}"
-case "$prefix" in ""|*/*|-*) echo "scratch_root: PREFIX required, no slash, not starting with a dash" >&2; exit 2;; esac
+case "$prefix" in ""|*/*|-*|..*) echo "scratch_root: PREFIX required, no slash, not starting with a dash or with two dots (a mktemp may drop a leading '..')" >&2; exit 2;; esac
 case "$need" in ""|*[!0-9]*) echo "scratch_root: NEED_BYTES must be an integer" >&2; exit 2;; esac
 sr_u63 "$need" || { echo "scratch_root: NEED_BYTES is too large (more than 18 digits)" >&2; exit 2; }
 pwh="$(getent passwd "$(id -u)" | cut -d: -f6)"
@@ -132,4 +132,5 @@ if [ "$need" -gt $(( free - floor )) ]; then
 fi
 ( umask 077; mkdir -p -- "$base" ) || { echo "scratch_root: cannot create $base" >&2; exit 2; }
 d="$(mktemp -d -- "$base/${prefix}XXXXXXXX")" || { echo "scratch_root: cannot create a directory in $base" >&2; exit 2; }
+chmod 700 -- "$d" || { echo "scratch_root: cannot set mode 0700 on $d" >&2; exit 2; }  # S2-10: some mktemp builds create the leaf with the caller's umask (0777 gives mode 000)
 printf '%s\n' "$d"
