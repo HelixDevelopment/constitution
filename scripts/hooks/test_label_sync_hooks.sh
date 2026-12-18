@@ -421,7 +421,7 @@ printf '0.01 0.01 0.01 1/100 1\n' >"$LA"
 r="$(LS_LOADAVG_FILE="$LA" HELIX_TEST_MODE=1 host_load_per_core)"; set -- $r
 eq "injected loadavg 0.01 => not loaded flag" "$3" 0
 printf '9999.00 8.00 7.00 1/100 1\n' >"$LA"
-eq "injected loadavg IGNORED without HELIX_TEST_MODE=1 (reads /proc/loadavg)" "$(LS_LOADAVG_FILE="$LA" loadavg_src 2>/dev/null)" /proc/loadavg
+eq "injected loadavg IGNORED without HELIX_TEST_MODE=1 (reads /proc/loadavg)" "$(HELIX_TEST_MODE= LS_LOADAVG_FILE="$LA" loadavg_src 2>/dev/null)" /proc/loadavg
 eq "injected loadavg IGNORED outside the temp root" "$(LS_LOADAVG_FILE=/etc/hostname HELIX_TEST_MODE=1 loadavg_src 2>/dev/null)" /proc/loadavg
 # run_hook's CPU figure is real: a single-threaded busy child (awk loop, about 0.1-0.5 s of CPU) through run_hook
 # reads CPUMS >= 30 and not above its own wall time (+20 ms rounding); a measure stuck at 0 or one that misses the
@@ -1210,6 +1210,7 @@ ph22 env POST_UPDATE_HOOK_FAULT_STEP=install_skills POST_UPDATE_HOOK_FAULT_EXIT=
 eq "R11 the fault seams are inert without POST_UPDATE_HOOK_TEST_MODE=1 (clean run exit 0)" "$rc" 0
 check "R11 ...no forced failure appears" bash -c '! grep -qE "FAILED|exit 97|exit 7" "$1"' _ "$T/ph22c.out"
 check "R11 ...and the real step did its work (link created)" test -L "$C22/skills/foo"
+check "R11 ...and its link text is RELATIVE (does not start with /) and resolves (CON-655)" bash -c 'l="$(readlink "$1")"; case "$l" in /*|"") exit 1;; esac; [ -e "$1/SKILL.md" ]' _ "$C22/skills/foo"
 check "R3.8 a skill script whose NAME contains a newline is validated as ONE path (no false SYNTAX ERROR)" bash -c '! grep -q "SYNTAX ERROR" "$1"' _ "$T/ph22c.out"
 check "R3.6 control: the hook really was installed on the clean run" test -x "$HD22/post-merge"
 
@@ -1232,6 +1233,9 @@ check "R3.8b a skill named 'g*' is linked under its literal name (not glob-expan
 check "R3.8b ...the consumer's cwd files never became skill names" bash -c '! grep -qE "skills/g[XY]. not found|Installing skill: g[XY]" "$1"' _ "$T/ph23.out"
 check "R3.8b a non-ASCII skill name ('ü') is detected and linked (git quotePath not fed to the classifier)" test -L "$C23/skills/ü"
 check "R3.8b control: a plain skill is linked" test -L "$C23/skills/plain"
+for n in 'g*' 'ü' plain; do
+  check "R3.8b the link for '$n' has RELATIVE link text (does not start with /) and resolves (CON-655)" bash -c 'l="$(readlink "$1")"; case "$l" in /*|"") exit 1;; esac; [ -e "$1/SKILL.md" ]' _ "$C23/skills/$n"
+done
 
 # =========================================================================
 echo "----------------------------------------------------------------------"
