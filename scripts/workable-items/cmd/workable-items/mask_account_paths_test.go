@@ -750,3 +750,132 @@ func TestMaskAccountPathsHoldsTheWriteLockFromThePlan(t *testing.T) {
 		t.Fatalf("another writer committed between the plan and the rewrite")
 	}
 }
+
+// Round 1 of v2 review (R1-1): nothing may commit while the WRITTEN plan is read.
+// Armed from maskBeforeWrite, so only the plan made for the write is watched.
+func TestMaskAccountPathsPlanWindowIsClosed(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	var werr error
+	maskBeforeWrite = func() {
+		maskBeforeWrite = nil
+		maskDuringPlan = func() {
+			maskDuringPlan = nil
+			other, err := sql.Open("sqlite3", dbPath+"?_busy_timeout=0")
+			if err != nil {
+				werr = err
+				return
+			}
+			defer other.Close()
+			_, werr = other.Exec(`UPDATE items SET body_md = body_md || ? WHERE atm_id=?`, "\nDURING-PLAN-EDIT\n", id)
+		}
+	}
+	defer func() { maskBeforeWrite, maskDuringPlan = nil, nil }()
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	body := maskQuery(t, dbPath, `SELECT body_md FROM items WHERE atm_id=?`, id)
+	if werr == nil && !strings.Contains(body, "DURING-PLAN-EDIT") {
+		t.Fatalf("lost update: an edit committed during the written plan is gone")
+	}
+	if werr == nil {
+		t.Fatalf("a writer committed during the written plan (the plan is not under the write lock)")
+	}
+}
+
+// R1-2: every column the schema check requires is pinned, bytes unchanged.
+func TestMaskAccountPathsRefusesItemsTableMissingAColumn(t *testing.T) {
+	all := []string{"atm_id", "type", "status", "title"}
+	for _, missing := range all {
+		var cols []string
+		for _, c := range all {
+			if c != missing {
+				cols = append(cols, c+" TEXT")
+			}
+		}
+		dbPath := filepath.Join(t.TempDir(), "partial.db")
+		raw, err := sql.Open("sqlite3", dbPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = raw.Exec(`CREATE TABLE items (` + strings.Join(cols, ",") + `, note TEXT); INSERT INTO items(note) VALUES ('/home/` + fakeAccount + `/x')`)
+		raw.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, _ := os.ReadFile(dbPath)
+		_, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply"})
+		if code != exitUsage {
+			t.Errorf("missing %s: exit %d, want %d", missing, code, exitUsage)
+		}
+		if after, _ := os.ReadFile(dbPath); !bytes.Equal(before, after) {
+			t.Errorf("missing %s: the file was modified", missing)
+		}
+	}
+}
+
+// R1-3: a violation that exists before the rewrite is never counted as new,
+// whatever form its path takes relative to the root.
+func TestMaskAccountPathsPreexistingViolationForms(t *testing.T) {
+	root := "/home/" + fakeAccount + "/co"
+	for name, ev := range map[string]string{
+		"sibling-of-root": "/home/" + fakeAccount + "/co2/docs/missing.txt",
+		"file-uri":        "file://" + root + "/docs/missing.txt",
+		"under-root":      root + "/docs/missing.txt",
+		"after-delimiter": "see " + root + "/docs/missing.txt",
+	} {
+		dbPath := seedEveryFamily(t, "ev")
+		maskExec(t, dbPath, `UPDATE item_history SET evidence_path=? WHERE atm_id='WIT-914' AND event_type='Obsolete'`, ev)
+		if code := validateCmd([]string{"--db", dbPath}); code == exitOK {
+			t.Fatalf("%s: BLIND, the seeded violation is not reported", name)
+		}
+		out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply", "--repo-root", root})
+		if code != exitOK {
+			t.Errorf("%s: pre-existing violation made the run refuse (exit %d): %s", name, code, out)
+		}
+	}
+}
+
+// R1-4: a column declared DATE/DATETIME/TIMESTAMP is read as text; dry run and
+// apply agree.
+func TestMaskAccountPathsSeesDateDeclaredColumns(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, _ := seedNamed(t, root)
+	maskExec(t, dbPath, `CREATE TABLE extra(d DATETIME, e DATE, f TIMESTAMP)`)
+	maskExec(t, dbPath, `INSERT INTO extra VALUES (?,?,?)`, "/home/"+fakeAccount+"/d", "/home/"+fakeAccount+"/e", "/home/"+fakeAccount+"/f")
+	out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount})
+	if code != exitOK || !strings.Contains(out, "extra.d") || !strings.Contains(out, "extra.e") || !strings.Contains(out, "extra.f") {
+		t.Fatalf("dry run misses the date-declared columns (exit %d): %s", code, out)
+	}
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if rawHoldsName(t, dbPath) {
+		t.Fatalf("the name is still in the file")
+	}
+	if got := maskQuery(t, dbPath, `SELECT CAST(d AS TEXT) FROM extra`); got != "/home/USER/d" {
+		t.Fatalf("extra.d = %q", got)
+	}
+}
+
+// R1-10: a relative --db with PWD unset works (the read-only URI is absolute).
+func TestMaskAccountPathsRelativeDBWithoutPWD(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, _ := seedNamed(t, root)
+	wd, _ := os.Getwd()
+	if err := os.Chdir(filepath.Dir(dbPath)); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(wd)
+	t.Setenv("PWD", "")
+	rel := filepath.Base(dbPath)
+	if out, code := maskCapture(t, []string{"--db", rel, "--account", fakeAccount}); code != exitOK {
+		t.Fatalf("dry run exited %d: %s", code, out)
+	}
+	if code := maskAccountPathsCmd([]string{"--db", rel, "--account", fakeAccount, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if rawHoldsName(t, dbPath) {
+		t.Fatalf("the name is still in the file")
+	}
+}

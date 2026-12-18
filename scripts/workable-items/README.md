@@ -272,6 +272,9 @@ it walks every table from the schema, so a new column is covered without an edit
   columns `atm_id`, `type`, `status`, `title`); any other file is refused before
   it is opened for writing, so the tracker schema is never created inside it.
   A dry run only reads and accepts any SQLite file.
+- A column declared `DATE`, `DATETIME` or `TIMESTAMP` is read as text like any other
+  (every column is read through an expression), so a dry run and `--apply` see the
+  same cells. A relative `--db` is made absolute even when `PWD` is unset.
 - The plan that is written is read INSIDE the write transaction, which takes the
   write lock at BEGIN (`_txlock=immediate`), after the migrations ran on their own
   handle: an edit committed between the first (report-only) read and the write is
@@ -287,7 +290,7 @@ is committed or was not needed, but the file may still hold the name.
 ### How `bin/.source.sha256` is computed
 
 The tracked binaries are built with
-`GOEXPERIMENT=nodwarf5 GOPROXY=off go build -trimpath -buildvcs=false -ldflags=-buildid= ./cmd/workable-items`
+`GOEXPERIMENT=nodwarf5 GOPROXY=off go build -trimpath -buildvcs=false -ldflags=-buildid= -o bin/workable-items ./cmd/workable-items`
 (two builds give one hash; the binary holds no account name). `bin/.source.sha256`
 is the hash of the sources they were built from, one hex line:
 

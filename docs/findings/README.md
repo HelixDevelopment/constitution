@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 9
-**Last modified:** 2026-12-17T00:13:04Z
+**Revision:** 10
+**Last modified:** 2026-12-18T06:30:44Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,12 +9,13 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**28 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
+**29 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
 this index; each is linked below.)
 
 | Document | What it holds |
 | --- | --- |
 | [Local account name masking — structural replacement](con584_structural_replacement.md) | Why the path-form list was replaced by a name-based rule, what was measured and what is owed. No verdict. |
+| [Workable-items engine: state read before `db.Begin()` in `update` and `reopen` (lost update)](workable_items_lost_update_state_read_outside_tx.md) | The same lost-update class the masking verb had, still on `main` in two verbs; owed, unfiled. |
 | [CON-584 round 3 — convergence assessment](con584_round3_convergence.md) | Superseded design; kept as the record of that round. |
 | [CON-584 round 4 — convergence assessment](con584_round4_convergence.md) | Superseded design; kept as the record of that round. |
 | [`cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test](agent_type_label_gate_hang.md) | The gate blocks on an orphaned pipe read: not slow, CANNOT finish. |

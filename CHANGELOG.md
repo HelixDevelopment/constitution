@@ -1,5 +1,12 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### `workable-items mask-account-paths` — structural replacement and rebuilt binaries — 2026-12-18 (not a release): CON-584
+
+- **Verb:** `mask-account-paths --db <p> [--repo-root <dir>]... [--account <name>] [--apply]` rewrites every text cell of every table so a local account name becomes `USER` and a path under a repo root becomes repo-relative; one `Updated` history row per item, the file is `VACUUM`ed and its raw bytes re-read. Documented in `scripts/workable-items/README.md`.
+- **Round 5 and round 1 of v2:** the plan that is written is read inside a `BEGIN IMMEDIATE` transaction (no lost update between plan and write); `--apply` refuses a database that is not a tracker (all four `items` columns pinned by tests); the violation comparison uses the cell-rewrite function (sibling-of-root and `file://` forms no longer refused); `DATE`/`DATETIME`/`TIMESTAMP` columns are read as text; a relative `--db` works with `PWD` unset. Reviewer mutants RV1 to RV5 and own mutants all killed.
+- **Tracked binaries:** `bin/workable-items` and `bin/workable-items-linux` rebuilt (`GOEXPERIMENT=nodwarf5 GOPROXY=off go build -trimpath -buildvcs=false -ldflags=-buildid=`, go1.26.8, two builds one hash); `bin/.source.sha256` re-recorded with the formula now documented in the README.
+- **Owed, unfiled:** the same lost-update class in `update` and `reopen` ([findings](docs/findings/workable_items_lost_update_state_read_outside_tx.md)).
+
 #### `release_all.sh --record-retest-evidence` accepts the 12-character head the full-suite log prints — 2026-12-09 (not a release): CON-2022
 
 - **Defect (§11.4.302, found by the QA-catalogue review as S1):** `run_full_suite.py` writes `identity: head=<first 12 hex>` (`head_s[:12]`), while `--record-retest-evidence` compared that value for equality with the 40-character `git rev-parse HEAD`, so every genuine log was refused and the §11.4.40 retest could not be recorded. The earlier test fed a 40-character id, so it never exercised the real format.

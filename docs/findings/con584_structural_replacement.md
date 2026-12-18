@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 3
-**Last modified:** 2026-12-16T23:23:09Z
+**Revision:** 4
+**Last modified:** 2026-12-18T06:30:44Z
 
 ## Class
 
@@ -45,6 +45,25 @@ Verdict `NO-GO`, findings R2-1 to R2-8. What changed:
 | R2-5 | one scrub point for everything the custody recorder writes or prints |
 | R2-6 | cases generated per class; the two surviving review mutants are killed |
 | R2-7, R2-8 | counts corrected; owed files documented as they behave |
+
+## Review rounds 4 and 5, and the v2 structural replacement (2026-12-18)
+
+Round 4 and round 5 (verdict `NO-GO`) found the same class in the engine verb `mask-account-paths`: state
+read outside the transaction that writes it. Round 5: F-A lost update between plan and write (blocking),
+F-C a surviving mutant that dropped the re-plan after the migrations (blocking), F-B a pre-existing
+violation under `--repo-root` counted as new, F-D the tracker schema injected into a database that is not
+a tracker. Replacement (vehicle `vehicle/mask-local-paths-structural-v2`, fresh 5-round budget):
+
+| Findings | Change |
+| --- | --- |
+| F-A, F-C | the plan that is written is read inside one `BEGIN IMMEDIATE` transaction; the report-only plan and the migrations run before it by design; tests with seams in the window before the plan, inside the plan and after it; a legacy rowid-gap test |
+| F-B | both sides of the violation comparison go through the function the cell rewrite uses |
+| F-D | `--apply` refuses a database without an `items` table holding `atm_id`, `type`, `status`, `title` |
+
+Round 1 of v2 (verdict `NO-GO`): R1-1 the plan-window seam and test, R1-2 one test per required column,
+R1-3 violation forms (sibling of the root, `file://`), R1-4 date-declared columns read as text, R1-10
+relative `--db` without `PWD`; documents R1-5 to R1-9. The same lost-update class in `update` and `reopen`
+is owed: [findings](workable_items_lost_update_state_read_outside_tx.md).
 
 ## Measured 2026-12-16
 

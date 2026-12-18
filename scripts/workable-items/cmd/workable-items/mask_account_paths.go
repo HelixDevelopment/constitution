@@ -116,6 +116,11 @@ func maskAccountPathsCmd(args []string) int {
 	// openDB creates what is missing; a mistyped --db must not. A "?" would cut
 	// the path openDB builds its connection string from.
 	abs := resolveInvocationRelative(*dbPath)
+	if !filepath.IsAbs(abs) { // PWD unset or unusable: the working directory decides
+		if a, err := filepath.Abs(abs); err == nil {
+			abs = a
+		}
+	}
 	if strings.Contains(abs, "?") {
 		return fail("--db %s: a path holding \"?\" cannot be opened safely", *dbPath)
 	}
@@ -161,7 +166,7 @@ func maskAccountPathsCmd(args []string) int {
 		// Migrations run first and on their own handle; whatever they move is
 		// read again inside the write transaction.
 		var mig *sql.DB
-		if mig, err = openDB(*dbPath); err == nil {
+		if mig, err = openDB(abs); err == nil {
 			err = mig.Close()
 		}
 		if err == nil {
@@ -260,6 +265,10 @@ func requireTrackerSchema(db *sql.DB) error {
 // transaction begins, so a test can commit a concurrent edit in that window.
 var maskBeforeWrite func()
 
+// maskDuringPlan is a test seam: called at the end of every planMask, so a test
+// can commit a concurrent edit inside the plan window itself.
+var maskDuringPlan func()
+
 // maskAfterPlan is a test seam: called once inside the write transaction, after
 // the plan was read, so a test can prove no other writer gets in from here on.
 var maskAfterPlan func()
@@ -346,12 +355,9 @@ func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 // compared with the name and the roots written the way the rewrite writes them,
 // so an old violation that quotes a rewritten value is not counted as new.
 func newViolations(before, after []string, nameRE *regexp.Regexp, roots []string) []string {
-	plain := func(s string) string {
-		for _, r := range longestFirst(roots) {
-			s = strings.ReplaceAll(strings.ReplaceAll(s, r+"/", ""), r, "")
-		}
-		return nameRE.ReplaceAllLiteralString(s, maskName)
-	}
+	// The same function the cell rewrite uses, so an unchanged violation reads
+	// the same on both sides: a root is cut only where it begins a path.
+	plain := func(s string) string { return maskValue(s, nameRE, roots) }
 	old := map[string]int{}
 	for _, v := range before {
 		old[plain(v)]++
@@ -433,11 +439,31 @@ func planMask(db querier, nameRE *regexp.Regexp, roots []string) ([]maskChange, 
 		}
 		changes = append(changes, found...)
 	}
+	if maskDuringPlan != nil {
+		maskDuringPlan()
+	}
 	return changes, nil
 }
 
 func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
-	rows, err := db.Query(`SELECT rowid, * FROM ` + quoteIdent(table))
+	// Read every column through an expression: a column declared DATE, DATETIME
+	// or TIMESTAMP would otherwise come back as a time.Time and its text be
+	// invisible. A text value stays text, a blob a blob, the rest unchanged.
+	head, err := db.Query(`SELECT * FROM ` + quoteIdent(table) + ` LIMIT 0`)
+	if err != nil {
+		return nil, err
+	}
+	names, err := head.Columns()
+	head.Close()
+	if err != nil {
+		return nil, err
+	}
+	sel := []string{"rowid"}
+	for _, n := range names {
+		q := quoteIdent(n)
+		sel = append(sel, `CASE WHEN typeof(`+q+`)='text' THEN `+q+`||'' ELSE `+q+` END AS `+q)
+	}
+	rows, err := db.Query(`SELECT ` + strings.Join(sel, ",") + ` FROM ` + quoteIdent(table))
 	if err != nil {
 		return nil, err
 	}

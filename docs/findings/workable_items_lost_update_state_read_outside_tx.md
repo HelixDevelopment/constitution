@@ -1,5 +1,8 @@
 # Workable-items engine: state read before `db.Begin()` in `update` and `reopen` (lost update)
 
+**Revision:** 2
+**Last modified:** 2026-12-18T06:30:45Z
+
 Found by the round-5 review of the path-masking verb (CON-584), 2026-12-18. The masking verb is fixed in
 this change (its plan is read inside the write transaction, which takes the write lock at BEGIN). The same
 class exists on main in `scripts/workable-items/cmd/workable-items/mutate.go`, in `update` and `reopen`:
