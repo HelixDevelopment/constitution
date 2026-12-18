@@ -790,9 +790,9 @@ for fz_f in memory.max memory.high pids.max cpu.max; do
   eq "r1 F1 $fz_f whitespace only -> exit 2" "$(fz "$fz_f" '   ')" "rc=2 out="
 done
 fi_make; eq "r1 F1 memory.max = 0 is a real limit: limit 0, free 0" "$(fz memory.max 0)" "rc=0 out=0 0 2 90:100"
-fi_make; eq "r1 F1 memory.high = 0 (memory.max 4 GiB) is a real limit: limit 0, free 0" "$(fz memory.high 0)" "rc=0 out=0 0 2 90:100"
+fi_make; eq "r1 F1 memory.high = 0 (memory.max 4 GiB) is a real limit: limit 0, free 0" "$(fz memory.high 0)" "rc=0 out=0 0 2 90:100"   # host-limit: test-fixture description text names the fixture size
 fi_make; eq "r1 F1 memory.max = max, memory.high = max -> no memory limit" "$(fz memory.max max)" "rc=0 out=max max 2 90:100"
-fi_make; eq "r1 F1 memory.high = max (memory.max 4 GiB) -> the memory.max limit binds" "$(fz memory.high max)" "$fi_full"
+fi_make; eq "r1 F1 memory.high = max (memory.max 4 GiB) -> the memory.max limit binds" "$(fz memory.high max)" "$fi_full"   # host-limit: test-fixture description text names the fixture size
 fi_make; eq "r1 F1 pids.max = 0 is a real limit: free 0" "$(fz pids.max 0)" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 2 0:0"
 fi_make; eq "r1 F1 pids.max = max -> no pids limit" "$(fz pids.max max)" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 2 max"
 fi_make; eq "r1 F1 cpu.max quota 0 is a real limit floored at 1 CPU" "$(fz cpu.max '0 100000')" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 1 90:100"
@@ -832,6 +832,11 @@ eq "r1 F9 control: the root itself is still measurable" "$(fi_walk none /)" "rc=
 fi_pf="$cg/fi_proc"
 printf '0::/missing\n' > "$fi_pf"; eq "r1 F9 _hc_cg_live_at: a v2 path absent under the root -> exit 2" "$(fi_live "$fi_pf" "$fi_root")" " rc=2"
 printf '0::/../../outside\n' > "$fi_pf"; eq "r1 F9 _hc_cg_live_at: a 0::/../.. namespace line -> exit 2" "$(fi_live "$fi_pf" "$fi_root")" " rc=2"
+# D22 (derived mutant): a path without a leading slash is concatenated onto the root WITHOUT a separator, so it can name an
+# unrelated sibling directory that does exist; it must be refused, not walked
+cp -a "${fi_root:?}/a" "${fi_root:?}a"; printf '1000\n' > "${fi_root:?}a/memory.max"   # a complete level, so only the path rule can refuse it
+eq "r1 F9 a relative own path (no leading slash) is refused even when root+path names a real sibling directory" "$(fi_walk none a)" "rc=2 out="
+rm -rf "${fi_root:?}a"
 printf '0::/a\n' > "$fi_pf"; eq "r1 F9 _hc_cg_live_at: control, an existing path walks" "$(fi_live "$fi_pf" "$fi_root")" "${fi_full#rc=0 out=} rc=0"
 fz_n=$(fi_walk none /missing 2>&1 >/dev/null | head -c 0; bash -c '. "$1"; hc_cg_walk "$2" /missing 2>&1 >/dev/null' _ "$lib" "$fi_root")
 case $fz_n in *"host_capacity: NOTICE"*"/missing"*) ok ;; *) bad "r1 F9 the refusal carries advice naming the path: '$fz_n'" ;; esac

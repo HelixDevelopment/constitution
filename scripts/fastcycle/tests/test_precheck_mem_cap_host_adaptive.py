@@ -317,7 +317,7 @@ with tempfile.TemporaryDirectory() as td:
     _saved_cg = g._cgroup_mem_limit_kb
     g._cgroup_mem_limit_kb = lambda *a_, **k_: 0
     try:
-        check("F2 RV-P14 a zero cgroup limit gives the 1 MiB floor cap, never the 8192 MiB clamp", g.default_mem_cap_mib(), 1)
+        check("F2 RV-P14 a zero cgroup limit gives the 1 MiB floor cap, never the 8192 MiB clamp", g.default_mem_cap_mib(), 1)  # host-limit: test-fixture description text names the clamp size
     finally:
         g._cgroup_mem_limit_kb = _saved_cg
     # review dynlim_r1 F9 twin: an own cgroup level that does not exist, or a . / .. segment (a process outside its
