@@ -21,6 +21,11 @@ UPDATER="$REPO/scripts/update_constitution.sh"
 # shellcheck source=../../scripts/lib/safe_rm.sh
 . "$REPO/scripts/lib/safe_rm.sh"
 export CONSTITUTION_JEV_HOOK=off
+# F-S1-12: the post-pull hook's STEP 5e runs the full §11.4.32 rules sweep by DEFAULT (documented in scripts/post_update_hook.sh:
+# CONSTITUTION_RULES_SWEEP=full|rules-only|off). The install tests do not test the sweep and the full sweep takes longer than their
+# timeouts (300 s / 600 s), so they run the documented `rules-only` mode (the hook then reports PARTIAL, never PASS). The hook's own
+# default is untouched; a caller may still override this variable. OWED: one dedicated test with a full-sweep budget.
+export CONSTITUTION_RULES_SWEEP="${CONSTITUTION_RULES_SWEEP:-rules-only}"
 export GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=installer-test GIT_AUTHOR_EMAIL=t@example.invalid
 export GIT_COMMITTER_NAME=installer-test GIT_COMMITTER_EMAIL=t@example.invalid

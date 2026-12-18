@@ -42,11 +42,20 @@ case "$CANDS" in *tests/forge/test_forge_detect.sh*) nok "needle- (basename coll
 want "REAL tree: complete (every candidate classified, HH proven at run time, INERT/LIVE hashes current, baseline exact)" 0 "CENSUS PASS" -- python3 -I "$CEN" --root "$ROOT" --census "$DATA" --baseline "$BASE"
 OWEDN=$(awk -F'\t' '!/^#/ && $2=="OWED"' "$DATA" | wc -l | tr -d ' ')
 if [ "$OWEDN" -le "$OWED_BASELINE" ]; then ok "ratchet: OWED rows ($OWEDN) <= the baseline in this test ($OWED_BASELINE)"; else nok "ratchet RAISED: OWED=$OWEDN > $OWED_BASELINE"; fi
-# the baseline against the previous commit's copy, when there is one (a swap adds a name there)
-if git -C "$ROOT" cat-file -e HEAD:tests/lib/hermetic_census_baseline.txt 2>/dev/null; then
-    git -C "$ROOT" show HEAD:tests/lib/hermetic_census_baseline.txt > "$SB/prev_baseline.txt"
-    want "REAL tree vs the previous commit's baseline: no name was added" 0 "CENSUS PASS" -- python3 -I "$CEN" --root "$ROOT" --census "$DATA" --baseline "$BASE" --prev-baseline "$SB/prev_baseline.txt"
-else ok "ratchet vs HEAD: no previous baseline committed yet (first commit of the baseline); the swap check is proven on fixtures D1..D3"; fi
+# the baseline against the MERGE BASE with main (F-S1-7: a HEAD-vs-HEAD compare passes a growth already committed on this branch;
+# the merge base is what the branch must not outgrow without an operator acknowledgement). No git / no main ref = an explicit SKIP, never a PASS.
+MB=""
+if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+    for ref in main origin/main; do MB=$(git -C "$ROOT" merge-base HEAD "$ref" 2>/dev/null) && [ -n "$MB" ] && break; MB=""; done
+fi
+if [ -z "$MB" ]; then printf '  SKIP ratchet vs the merge base: no git history / no main ref here (the ratchet is proven on fixtures D1..D7); NOT a pass\n'
+elif git -C "$ROOT" cat-file -e "$MB:tests/lib/hermetic_census_baseline.txt" 2>/dev/null; then
+    git -C "$ROOT" show "$MB:tests/lib/hermetic_census_baseline.txt" > "$SB/prev_baseline.txt"
+    want "REAL tree vs the merge base's baseline: no name added without a matching #OPERATOR_ACK" 0 "CENSUS PASS" -- python3 -I "$CEN" --root "$ROOT" --census "$DATA" --baseline "$BASE" --prev-baseline "$SB/prev_baseline.txt"
+else
+    : > "$SB/prev_baseline.txt"
+    want "REAL tree vs an ABSENT merge-base baseline (= empty set): every name needs a matching #OPERATOR_ACK" 0 "CENSUS PASS" -- python3 -I "$CEN" --root "$ROOT" --census "$DATA" --baseline "$BASE" --prev-baseline "$SB/prev_baseline.txt"
+fi
 
 # ── fixture tree ────────────────────────────────────────────────────────────
 mkfx() { # <dir>
@@ -121,6 +130,21 @@ printf 'OWED\ttests/a/test_owed.sh\nLIVE\ttests/a/test_live.sh\nLIVE\ttests/a/li
 mut D3-swap-adopted-for-a-new-one  1 "new in the baseline"             ":" --prev-baseline "$SB/prev_swap.txt"
 printf 'OWED\ttests/a/test_owed.sh\nOWED\ttests/a/test_src.sh\nOWED\ttests/a/gone.sh\nLIVE\ttests/a/test_live.sh\nLIVE\ttests/a/lib_x.sh\n' > "$SB/prev_super.txt"
 mut D4-shrink-vs-previous-is-fine  0 "CENSUS PASS"                      ":" --prev-baseline "$SB/prev_super.txt"
+DG=$(printf 'OWED\ttests/a/test_src.sh' | sha256sum | cut -c1-8)
+mut D5-growth-without-ack-refused  1 "carries no matching \`#OPERATOR_ACK="  ":" --prev-baseline "$SB/prev_swap.txt"
+mut D6-growth-with-matching-ack    0 "CENSUS PASS"                      "printf '#OPERATOR_ACK=OP-TEST-1:$DG\n' >> baseline.txt" --prev-baseline "$SB/prev_swap.txt"
+mut D7-growth-with-wrong-digest    1 "carries no matching"              "printf '#OPERATOR_ACK=OP-TEST-1:00000000\n' >> baseline.txt" --prev-baseline "$SB/prev_swap.txt"
+# ack-check mutant: the census COPY with the ack requirement disabled must ACCEPT the D5 growth (proving D5 is what kills it)
+d=$SB/cm-ack; rm -rf -- "${d:?}"; mkdir -p "$d"; cp "$CEN" "$d/c.py"; cp -r "$SB/fx0" "$d/fx"
+if python3 -I - "$d/c.py" <<'PY2'
+import sys
+p=sys.argv[1]; s=open(p).read(); a='if not good:'
+if a not in s: sys.exit(3)
+open(p,'w').write(s.replace(a,'if False:',1))
+PY2
+then out=$(python3 -I "$d/c.py" --root "$d/fx" --census "$d/fx/census.tsv" --baseline "$d/fx/baseline.txt" --prev-baseline "$SB/prev_swap.txt" --list <(cd "$d/fx" && find tests -name '*.sh' | sort) 2>&1); rc=$?
+     if [ "$rc" -eq 0 ]; then ok "C9 the ack-check mutant is killed by D5 (the mutant accepts the growth, the real census refuses it)"; else nok "C9 mutant still refused (rc=$rc): not a distinct mutant"; fi
+else nok "C9 mutation did not apply"; fi
 # the run-time proof of the helper (F-R5-1c, F-R5-2): a bad helper makes every HH file fail the census
 mut P1-stubs-narrowed              1 "no guard stub resolves first for:" "sed -i 's/^HH_GUARDED_CLIS=.*/HH_GUARDED_CLIS=\"pi claude npm\"/' tests/lib/hermetic_home.sh"
 mut P2-unset-narrowed              1 "run-time proof failed" "sed -i 's/^HH_UNSET_VARS=.*/HH_UNSET_VARS=\"PI_CODING_AGENT_DIR\"/' tests/lib/hermetic_home.sh"

@@ -3,7 +3,7 @@
 # inventory in docs/qa/g3_round6/class_inventory.md). Each mutant breaks ONE decision point of the helper; the helper
 # self-test (tests/lib/test_hermetic_home.sh, run on a COPY holding the mutant) must FAIL. A mutant that does not apply
 # (the pattern is absent) is itself a FAIL: a no-op mutant proves nothing. Control: the unmutated copy PASSES.
-# The self-test runs under a sandbox HOME and puts recording decoys for every guarded CLI first on PATH, so a
+# The self-test runs under a sandbox HOME and puts recording decoys for ALL 10 guarded CLIs first on PATH, so a
 # mutant cannot reach a real CLI.
 set -uo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 2
@@ -34,7 +34,7 @@ PY
     then nok "$1: the mutation did not apply (pattern absent)"; return; fi
     cmp -s "$d/tests/lib/hermetic_home.sh" "$ROOT/tests/lib/hermetic_home.sh" && { nok "$1: mutant is identical to the original"; return; }
     local out rc; out=$(selftest "$d"); rc=$?
-    if [ "$rc" -ne 0 ]; then ok "$1 killed ($(printf '%s' "$out" | grep -m1 'FAIL' | cut -c1-90))"; else nok "$1 SURVIVED the self-test"; fi
+    if [ "$rc" -ne 0 ]; then ok "$1 killed ($(printf '%s' "$out" | grep -m1 '^  FAIL' | cut -c1-90))"; else nok "$1 SURVIVED the self-test"; fi
 }
 # N1 family: guard stubs narrowed / one stub not created / stubs not executable / stub exits 0
 mut N1-stubs-narrowed-to-3        'HH_GUARDED_CLIS="pi claude kimi opencode codex gemini kilo qwen npm npx"' 'HH_GUARDED_CLIS="pi claude npm"'
@@ -56,10 +56,8 @@ mut N3-assert-skips-CODEX_HOME        'OPENCODE_CONFIG_DIR CODEX_HOME GEMINI_CLI
 # the round-4/5 reviewer helper mutants (HM family)
 mut HM4-guardbin-appended         'export PATH="$HH_SB/guardbin:$PATH"' 'export PATH="$PATH:$HH_SB/guardbin"'
 mut HM7-no-final-assert           '    hh_assert_sandboxed
-    hh_census_probe
-}' '    :
-    hh_census_probe
-}'
+    HH_SIG0=' '    :
+    HH_SIG0='
 mut HM9-XDG_CACHE_dropped         'XDG_STATE_HOME \
              npm_config_cache' 'XDG_STATE_HOME_ \
              npm_config_cache'
@@ -76,5 +74,13 @@ mut F3-stubs-flag-never-set       'HH_STUBS=1' 'HH_STUBS=0'
 mut F3-var-set-check-dropped      'if [ -n "${!v-}" ]; then printf' 'if false; then printf'
 mut F3-containment-by-text        'r=$(hh_resolve "$val")' 'r=$val'
 mut F3-pi-dir-resolution-dropped  'r=$(hh_resolve "$HOME/.pi")' 'r="$HH_SB/callerhome/.pi"'
+# round 7 (F-S1-1/-5/-6): the inherited-state proof, the no-$HOME-fallback, the DEBUG trap, the exit signature, the probe arming
+mut R7-top-level-check-dropped    'if [ "${BASHPID:-x}" != "$$" ]; then' 'if false; then'
+mut R7-getent-falls-back-to-HOME  'HH_PASSWD_HOME=$(hh_account_home) ||' 'HH_PASSWD_HOME=$(hh_account_home || printf %s "$HOME") ||'
+mut R7-debug-trap-never-armed     'hh_arm_debug() { set -T;' 'hh_arm_debug() { return 0; set -T;'
+mut R7-exit-signature-ignored     '[ "$now" != "$HH_SIG0" ]' 'false'
+mut R7-sig-drops-npmrc            ' .qwen/settings.json .npmrc"' ' .qwen/settings.json"'
+mut R7-probe-arm-file-ignored     ' && [ -f "$HH_CENSUS_PROBE.arm" ] && [ "$(cat "$HH_CENSUS_PROBE.arm" 2>/dev/null)" = "$$" ]' ''
+mut R7-exit-check-not-chained     'hh_exit_check" EXIT' ':" EXIT'
 printf 'test_hermetic_home_mutation: PASS %d FAIL %d (mutants: %d)\n' "$P" "$F" "$n"
-[ "$F" -eq 0 ] && [ "$n" -ge 30 ]
+[ "$F" -eq 0 ] && [ "$n" -ge 38 ]

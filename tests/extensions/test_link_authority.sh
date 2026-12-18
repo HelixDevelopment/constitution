@@ -57,7 +57,7 @@ trap 'rm -rf "$TMP"' EXIT INT TERM
 # shellcheck source=../lib/hermetic_home.sh
 . "$REPO/tests/lib/hermetic_home.sh" || exit 2
 hh_init "$TMP" --no-path-stubs   # agent dir / XDG / npm sandboxed too; PATH untouched
-export HOME="$TMP/home"
+hh_set_home "$TMP/home"
 mkdir -p "$HOME/.claude" "$HOME/.pi/agent" "$HOME/.config/opencode"
 hh_assert_sandboxed   # HOME is the test's own, and ~/.pi resolves inside the sandbox
 # Counted case (F-R4-7): a test that lost its hh_init FAILS here, rather than surviving because the other

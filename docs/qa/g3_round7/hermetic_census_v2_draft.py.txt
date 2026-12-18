@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""tests/lib/hermetic_census.py -- the hermetic-home CENSUS (round 7: a mechanical property, not a list of reach forms).
+
+Property: every test, gate or mutation script (shell, python or node; and every library it can run) that CAN execute an
+agent CLI (pi, claude, kimi, opencode, codex, gemini, kilo, qwen, npm, npx) or an installer that runs one, is classified.
+"Can execute" is derived two ways that back each other up (F-S1-2: a reach-by-form list missed 33 of 35 real forms):
+
+  STATIC NET (over-approximation, derived by lexical tokens, not by forms): a code line that holds a CLI name as a WORD
+     anywhere (command position, `if pi`, `HOME=x pi`, in a string for `bash -c`/eval/python/node, in a variable default
+     `${PI_BIN:-pi}`, in an absolute path, in a for-list), a variable that names one ($pi_bin, $CODEX_BIN, ...), an installer
+     entry point, a wrapper (cma_run, ...), or a mention of ANOTHER file that reaches (path tokens, globs and `test_$x.sh`
+     patterns resolved against the whole tree; .sh .bash .py .js .mjs .cjs; a runner that loops over `test_*.sh` reaches
+     what they reach). A superset on purpose: a false candidate costs one row, a missed one costs a real HOME.
+  DRY DECOY RUN (the RESULT): `--dry FILE` runs the file for a bounded time in a bubblewrap view (the account home is an empty
+     tmpfs, so no real CLI exists; the repository is a throw-away overlay; no network; own pid namespace) with logging decoys
+     for every CLI name first on PATH and at the real CLIs' own paths. A file whose dry run COMPLETES with 0 decoy calls is
+     INERT by observation; any call makes it OWED/LIVE; a run that times out is INCONCLUSIVE and so never INERT.
+     `--classify FILE...` writes census rows from those results.
+
+Classes (TSV: path, class, sha256, note):
+  HH     sources tests/lib/hermetic_home.sh and calls hh_init. Proven at run time, bound to the process the census started:
+         the file is run (in the dry-run view) with HH_CENSUS_PROBE armed by an arm file holding the shell's own pid; the helper
+         writes a proof right after hh_init's assertion and exits 87. The census FAILs unless: rc is 87, hh_init ran in the
+         TOP-LEVEL shell (a subshell / $( ) / pipeline / background hh_init is killed and recorded TOP=no), the helper's
+         assertion ran before the proof, the sandbox is inside the scratch dir, HOME and ~/.pi and every XDG/npm/agent-dir
+         path resolve inside it, every CLI of FULLSET resolves to a guard stub there, every config variable is gone, and no
+         guard stub was reached before hh_init. After hh_init the helper's DEBUG trap and its EXIT signature check (the
+         account home's config files) keep the property for the rest of the run.
+  INERT  not executing a CLI: either `static review` (human, sha256-pinned) or `dry decoy run` (re-executed by --dry-inert).
+  LIVE   a DELIBERATE live leg (§11.4.289). sha256-pinned, note starts "live leg:", must be in the baseline.
+  OWED   reaches a CLI and is not yet sandboxed; the note names the tracked item; must be in the baseline.
+BASELINE (tests/lib/hermetic_census_baseline.txt): `OWED<TAB>path` / `LIVE<TAB>path`, the names of every OWED and LIVE script
+accepted. Counts (#OWED_COUNT= / #LIVE_COUNT=) must equal the rows exactly. With --prev-baseline FILE (the baseline at the MERGE
+BASE with main, not HEAD) a name that is new is a FAIL unless the baseline carries `#OPERATOR_ACK=<decision id>:<sha8>` where
+<sha8> is the first 8 hex of sha256 of the sorted added names: growth needs an explicit, recorded operator decision.
+Verdicts: PASS (0) | FAIL (1) | BLIND (2).
+Usage: hermetic_census.py --root DIR --census FILE --baseline FILE [--prev-baseline FILE] [--list FILE] [--probe-timeout N]
+                          [--dry-inert [--dry-timeout N] [--jobs N]]
+       hermetic_census.py --root DIR [--list FILE] --candidates
+       hermetic_census.py --root DIR --dry FILE [--dry-timeout N]            -> `calls=<n> complete=<yes|no> rc=<rc>`
+       hermetic_census.py --root DIR --classify FILE... [--dry-timeout N] [--jobs N]   -> TSV rows (OWED/INERT) on stdout
+(python is run with -I by the caller)
+"""
+import fnmatch, hashlib, os, re, shutil, signal, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
+
+SCRIPT_EXT = ('.sh', '.bash', '.py', '.js', '.mjs', '.cjs')
+PATHSEL = re.compile(r'(^tests/|/tests/|(^|/)test_[^/]*$|_test\.[a-z]+$|mutation[^/]*$|(^|/)mutants[^/]*$)')
+# the isolation machinery itself: reviewed through its own decoy-closed self-tests, never rows
+EXCLUDE = {'tests/lib/hermetic_home.sh', 'tests/lib/hermetic_census.py'}
+CLI_LIST = 'pi claude kimi opencode codex gemini kilo qwen npm npx'.split()
+CLIS = '|'.join(CLI_LIST)
+FULLSET = list(CLI_LIST)
+UNSET_VARS = 'PI_CODING_AGENT_DIR CLAUDE_CONFIG_DIR OPENCODE_CONFIG OPENCODE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME'.split()
+ENTRY = re.compile(
+    r'(setup\.sh|post_update_hook|install_agent_extensions|install_cli_agent_plugins|install_pi_required|'
+    r'update_agent_extensions|scripts/update\.sh|install_constitution\.sh|update_constitution\.sh|'
+    r'\$\{?INSTALLER\}?|\$\{?UPDATER\}?|jev-setup|jev/bootstrap)')
+# a CLI name as a WORD anywhere on a code line (not part of a longer word/path segment like `claude-code`, `.claude`, `api`)
+NAME = re.compile(r'(?<![A-Za-z0-9_.\-])(%s)(?![A-Za-z0-9_\-])' % CLIS)
+# a variable that names a CLI: $PI $pi_bin ${CODEX_BIN:-codex} $HELIX_CLAUDE_CMD ... (config variables such as PI_CODING_AGENT_DIR are NOT)
+VARNAME = re.compile(r'\$\{?(?:[A-Za-z0-9]+_)*(?:%s)(?:_(?:bin|cmd|exe|path|cli|command|binary))?(?![A-Za-z0-9_])' % CLIS, re.I)
+WRAP = re.compile(r'\b(cma_run|cma_run_provider|pi_doctor|claude_run|kimi_run|run_pi)\b')
+LOOKUP = re.compile(r'\b(command\s+-[vV]|type(\s+-[tPp])?|which|hash)\s+(%s)\b' % CLIS)   # `command -v pi`: a lookup, not a run
+CLASSES = {'HH', 'INERT', 'LIVE', 'OWED'}
+TOKEN = re.compile(r'[A-Za-z0-9_./${}*+~:-]+\.(?:sh|bash|py|js|mjs|cjs)(?![A-Za-z0-9_])')
+
+
+def is_comment(line, ext):
+    s = line.lstrip()
+    return s.startswith('#') if ext in ('.sh', '.bash', '.py') else s.startswith('//')
+
+
+def code_lines(text, ext='.sh'):
+    return [l for l in text.split('\n') if not is_comment(l, ext)]
+
+
+def strip_comment(line):
+    """Drop a trailing `# ...` comment (a # at a word start, outside quotes)."""
+    q = None
+    for i, ch in enumerate(line):
+        if q:
+            if ch == q: q = None
+        elif ch in '\'"': q = ch
+        elif ch == '#' and (i == 0 or line[i - 1] in ' \t;'): return line[:i]
+    return line
+
+
+def direct_reach(text, ext='.sh'):
+    """Kinds of direct reach found on code lines (empty set = none): NAME (a CLI word), VAR, ENTRY, WRAP."""
+    kinds = set()
+    for l in code_lines(text, ext):
+        l = LOOKUP.sub('', strip_comment(l) if ext in ('.sh', '.bash') else l)
+        if NAME.search(l): kinds.add('NAME')
+        if VARNAME.search(l): kinds.add('VAR')
+        if ENTRY.search(l): kinds.add('ENTRY')
+        if WRAP.search(l): kinds.add('WRAP')
+    return kinds
+
+
+def is_candidate(text, ext='.sh'):
+    return bool(direct_reach(text, ext))
+
+
+# A mention of a file by a command that only READS or MOVES it (grep, cat, sed, cp, test -f, git add ...) does not execute it. Anything
+# not on this list counts as a possible execution (a superset: an unlisted verb is a candidate, never a miss).
+NONEXEC = set(('grep egrep fgrep rg cat sed awk sha256sum sha1sum md5sum diff cmp cp mv rm ls wc head tail stat readlink realpath '
+               'dirname basename chmod ln touch mkdir test [ [[ echo printf git tar zip unzip shellcheck cksum file install rsync '
+               'du find xargs-n cut sort uniq tee tr nl less more strings').split())
+SEPS = re.compile(r'\|\||&&|;|\||\(|\)|`|\$\(')
+LEADERS = {'if', 'then', 'elif', 'while', 'until', 'do', 'else', '!', 'time', '{', '}', 'command', 'builtin'}
+
+
+def segment_verb(seg):
+    for w in seg.split():
+        if w in LEADERS or re.match(r'^[A-Za-z_][A-Za-z0-9_]*=', w): continue
+        return w
+    return ''
+
+
+def mention_tokens(text, ext):
+    """Every file-like token that could be EXECUTED on a code line, variables turned into `*`: `"$HERE/test_${name}.sh"` ->
+    `test_*.sh`. A token whose command is a read-only verb (grep, cat, cp, test -f, ...) is skipped; an assignment is kept (the
+    path may be run through the variable later)."""
+    out = set()
+    for l in code_lines(text, ext):
+        segs = SEPS.split(l) if ext in ('.sh', '.bash') else [l]
+        for seg in segs:
+            if ext in ('.sh', '.bash') and segment_verb(seg) in NONEXEC: continue
+            for tok in TOKEN.findall(seg):
+                t = re.sub(r'\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*', '*', tok)
+                t = re.sub(r'^(\./|\.\./|~/|/)+', '', t)
+                t = re.sub(r'^(\*/)+', '', t)
+                if t and t not in ('*', '*.sh', '*.py', '*.js'): out.add(t)
+    return out
+
+
+def resolves(rel, tail, cand):
+    """Is `cand` a file that `tail` (mentioned in `rel`) names? A bare name (or glob) must sit beside the mentioning file; a
+    tail with a directory matches the end of a path. Variable parts are `*`."""
+    if cand == rel: return False
+    if '/' not in tail: return os.path.dirname(cand) == os.path.dirname(rel) and fnmatch.fnmatch(os.path.basename(cand), tail)
+    return fnmatch.fnmatch(cand, tail) or fnmatch.fnmatch(cand, '*/' + tail)
+
+
+def list_files(root, listfile):
+    if listfile:
+        return [l for l in open(listfile).read().split('\n') if l]
+    try:
+        out = subprocess.check_output(['git', '-C', root, 'ls-files'], text=True, stderr=subprocess.DEVNULL)
+        return [l for l in out.split('\n') if l]
+    except Exception:
+        res = []
+        for d, _, fs in os.walk(root):
+            for f in fs:
+                res.append(os.path.relpath(os.path.join(d, f), root))
+        return res
+
+
+def sha(p):
+    return hashlib.sha256(open(p, 'rb').read()).hexdigest()
+
+
+def scan(root, listfile, terminal=()):
+    """-> {rel: (text, path, kinds)} for every PATHSEL file that reaches: directly (static net) or through a file it mentions
+    that reaches (fixed point; a file classed HH/INERT does not pass reach on). Propagation runs through EVERY tracked script,
+    so a non-test library or a python driver in between does not hide a test."""
+    files = {}
+    for rel in list_files(root, listfile):
+        if not rel.endswith(SCRIPT_EXT) or rel in EXCLUDE: continue
+        p = os.path.join(root, rel)
+        if not os.path.isfile(p): continue
+        try: files[rel] = (open(p, errors='replace').read(), p, os.path.splitext(rel)[1])
+        except OSError: continue
+    reach = {}
+    for rel, (t, _, ext) in files.items():
+        k = direct_reach(t, ext)
+        if k: reach[rel] = set(k)
+    mentions = {rel: mention_tokens(t, ext) for rel, (t, _, ext) in files.items()}
+    changed = True
+    while changed:
+        changed = False
+        live = [c for c in reach if c not in terminal]
+        for rel in files:
+            if rel in reach: continue
+            if any(resolves(rel, tl, c) for tl in mentions[rel] for c in live):
+                reach[rel] = {'SRC'}; changed = True
+    return {rel: (files[rel][0], files[rel][1], k) for rel, k in reach.items() if PATHSEL.search(rel)}
+
+
+HH_CALL = re.compile(r'(^\s*|[;&|({]\s*|\b(then|do|else)\s+)hh_init\b')
+
+
+def has_helper(text):
+    code = [strip_comment(l) for l in code_lines(text)]
+    unquoted = [re.sub(r'"[^"]*"|\'[^\']*\'', '""', l) for l in code]   # a hh_init inside a string is not a call
+    return any('hermetic_home.sh' in l for l in code) and any(HH_CALL.search(l) for l in unquoted)
+
+
+# ── the dry decoy run ───────────────────────────────────────────────────────────────────────────────────────────────
+def account_home():
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except Exception:
+        return None
+
+
+def outer_cli_paths():
+    """Absolute paths of the real CLIs on the caller's PATH: decoys are bound over them inside the view, so an absolute-path
+    call is logged too (a file under the hidden account home is created there)."""
+    out = {}
+    for c in FULLSET:
+        p = shutil.which(c)
+        if p: out[c] = p
+    return out
+
+
+def make_decoys(base, names):
+    d = os.path.join(base, 'decoys'); os.makedirs(d)
+    log = os.path.join(base, 'decoy.log'); open(log, 'w').close()
+    for c in names:
+        with open(os.path.join(d, c), 'w') as f:
+            f.write('#!/bin/sh\nprintf "%%s %%s\\n" "%s" "$*" >> "%s"\nexit 97\n' % (c, log))
+        os.chmod(os.path.join(d, c), 0o755)
+    return d, log
+
+
+def bwrap_cmd(root, scratch, decoydir, inner, extra_env):
+    """The argv that runs `inner` in the view. None when bubblewrap is missing (the caller reports INCONCLUSIVE / FAIL)."""
+    bw = shutil.which('bwrap')
+    if not bw: return None
+    ah = account_home()
+    argv = [bw, '--die-with-parent', '--new-session', '--unshare-pid', '--unshare-net', '--unshare-ipc', '--unshare-uts',
+            '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', '/var/tmp']
+    if ah and os.path.isdir(ah) and ah != '/': argv += ['--tmpfs', ah]
+    argv += ['--overlay-src', root, '--tmp-overlay', root, '--bind', scratch, scratch]
+    for c, p in outer_cli_paths().items():
+        argv += ['--ro-bind', os.path.join(decoydir, c), p]
+    env = {'HOME': os.path.join(scratch, 'home'), 'TMPDIR': os.path.join(scratch, 'tmp'),
+           'PATH': decoydir + ':/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'LANG': 'C.UTF-8'}
+    env.update(extra_env)
+    for k, v in env.items(): argv += ['--setenv', k, v]
+    argv += ['--chdir', root] + inner
+    return argv
+
+
+def run_bounded(argv, timeout):
+    """Run argv in its own session; on timeout kill that process GROUP (pgid validated: an integer > 1 and the child's own)."""
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=timeout)
+        return p.pid, p.returncode, out, False
+    except subprocess.TimeoutExpired:
+        try:
+            pg = os.getpgid(p.pid)
+            if isinstance(pg, int) and pg > 1 and pg == p.pid: os.killpg(pg, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError): pass
+        out, _ = p.communicate()
+        return p.pid, p.returncode, out, True
+
+
+def dry_run(root, rel, timeout=25):
+    """-> dict(calls=[...], complete=bool, rc=int|None, secs=float, note=str). complete=False when no view exists."""
+    root = os.path.abspath(root)
+    base = tempfile.mkdtemp(prefix='hh-dry.')
+    try:
+        os.makedirs(os.path.join(base, 'home')); os.makedirs(os.path.join(base, 'tmp'))
+        dec, log = make_decoys(base, FULLSET)
+        ext = os.path.splitext(rel)[1]
+        runner = {'.py': ['python3', '-I'], '.js': ['node'], '.mjs': ['node'], '.cjs': ['node']}.get(ext, ['bash'])
+        argv = bwrap_cmd(root, base, dec, ['nice', '-n', '15'] + runner + [os.path.join(root, rel)], {})
+        if argv is None: return {'calls': [], 'complete': False, 'rc': None, 'secs': 0.0, 'note': 'no bubblewrap: inconclusive'}
+        t0 = time.time()
+        _, rc, out, timed = run_bounded(argv, timeout)
+        calls = [l for l in open(log).read().split('\n') if l]
+        return {'calls': calls, 'complete': not timed, 'rc': rc, 'secs': round(time.time() - t0, 1),
+                'note': 'timed out after %ds' % timeout if timed else ''}
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def probe_hh(root, rel, timeout):
+    """Run an HH file to its hh_init in the dry-run view with the probe ARMED for that very process; return (ok, why)."""
+    root = os.path.abspath(root)
+    base = tempfile.mkdtemp(prefix='hh-probe.')
+    try:
+        os.makedirs(os.path.join(base, 'home')); tmp = os.path.join(base, 'tmp'); os.makedirs(tmp)
+        dec, log = make_decoys(base, FULLSET)
+        proof = os.path.join(base, 'proof'); arm = proof + '.arm'
+        extra = {'HH_CENSUS_PROBE': proof, 'HH_CENSUS_REQUIRE_STUBS': ' '.join(FULLSET), 'HH_CENSUS_REQUIRE_UNSET': ' '.join(UNSET_VARS),
+                 'npm_config_cache': '/decoy/npm', 'XDG_CONFIG_HOME': '/decoy/xdg'}
+        for v in UNSET_VARS: extra[v] = '/decoy/' + v          # the helper must clear every one of them
+        # the launcher writes ITS OWN pid and execs bash: that pid is the test's top-level shell, the one the helper checks
+        launcher = 'printf %s "$$" > "$1"; exec bash "$2"'
+        argv = bwrap_cmd(root, base, dec, ['bash', '-c', launcher, 'hh-launch', arm, os.path.join(root, rel)], extra)
+        if argv is None: return False, 'bubblewrap is unavailable: the run-time proof cannot be made (a proof that cannot run is a FAIL)'
+        _, rc, out, timed = run_bounded(argv, timeout)
+        if timed: return False, 'the file did not reach hh_init within %ds' % timeout
+        calls = open(log).read().strip()
+        if calls: return False, 'a guarded CLI was reached BEFORE hh_init (%s)' % calls.split('\n')[0][:80]
+        last = out.decode(errors='replace').strip().split('\n')[-1][:100] if out else ''
+        if not os.path.isfile(proof):
+            return False, 'hh_init was never reached at run time (rc=%s; in an uncalled function, after exit, or refused): %s' % (rc, last)
+        kv = dict(l.split('=', 1) for l in open(proof).read().split('\n') if '=' in l)
+        if kv.get('TOP') != 'yes': return False, 'hh_init ran outside the top-level shell (subshell / command substitution / pipeline / background): its HOME dies with that process'
+        if rc != 87: return False, 'the process did not end through the helper probe (rc=%s, want 87)' % rc
+        sb = os.path.realpath(kv.get('HH_SB', ''))
+        tmpr = os.path.realpath(tmp)
+        if not sb or not (sb + '/').startswith(tmpr + '/') or sb == tmpr:
+            return False, 'sandbox [%s] is not a directory inside the scratch dir' % sb
+        def inside(p): return bool(p) and (os.path.realpath(p) + '/').startswith(sb + '/') and os.path.realpath(p) != sb
+        if os.path.realpath(kv.get('HOME', '')) != os.path.join(sb, 'callerhome'): return False, 'HOME [%s] is not <sandbox>/callerhome' % kv.get('HOME')
+        if not inside(kv.get('PIDIR', '')): return False, '~/.pi [%s] does not resolve inside the sandbox' % kv.get('PIDIR')
+        badp = [k[5:] for k, v in kv.items() if k.startswith('path:') and v and not inside(v)]
+        if badp: return False, 'path variable(s) resolve outside the sandbox: %s' % ' '.join(sorted(badp))
+        if kv.get('ASSERT') != 'ok': return False, 'the helper assertion had not run when the proof was written'
+        stubs = kv.get('STUBS')
+        if stubs not in ('0', '1'): return False, 'proof lacks STUBS'
+        if stubs == '1':
+            bad = [c for c in FULLSET if kv.get('stub:' + c) != 'guard']
+            if bad: return False, 'no guard stub resolves first for: %s' % ' '.join(bad)
+        bad = [v for v in UNSET_VARS if kv.get('cfg:' + v) != 'unset']
+        if bad: return False, 'config variable(s) survived the sandbox: %s' % ' '.join(bad)
+        return True, ''
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def read_baseline(path):
+    names, ack = {}, None
+    for ln in open(path).read().split('\n'):
+        if ln.startswith('#OPERATOR_ACK='): ack = ln.split('=', 1)[1].strip(); continue
+        if not ln.strip() or ln.startswith('#'): continue
+        f = ln.split('\t')
+        if len(f) != 2 or f[0] not in ('OWED', 'LIVE'): raise ValueError('malformed baseline line: %r' % ln[:80])
+        if f[1] in names: raise ValueError('duplicate baseline name: %s' % f[1])
+        names[f[1]] = f[0]
+    return names, ack
+
+
+def ack_digest(added):
+    return hashlib.sha256('\n'.join(sorted(added)).encode()).hexdigest()[:8]
+
+
+def classify(root, rels, timeout, jobs):
+    with ThreadPoolExecutor(max_workers=jobs) as ex:
+        results = list(ex.map(lambda rel: (rel, dry_run(root, rel, timeout)), rels))
+    for rel, r in sorted(results):
+        if r['calls']:
+            print('%s\tOWED\t-\tdry decoy run (round 7): reached a CLI (%d decoy call(s), first: %s); not sandboxed; tracked CON-PENDING-G3-HERMETIC-ADOPT' % (rel, len(r['calls']), r['calls'][0][:60]))
+        elif r['complete']:
+            print('%s\tINERT\t%s\tdry decoy run (round 7): completed (rc=%s, %ss) with 0 decoy calls' % (rel, sha(os.path.join(root, rel)), r['rc'], r['secs']))
+        else:
+            print('%s\tOWED\t-\tdry decoy run (round 7): inconclusive (%s); not proven inert; not sandboxed; tracked CON-PENDING-G3-HERMETIC-ADOPT' % (rel, r['note']))
+    return 0
+
+
+def main(argv):
+    root = census = listfile = baseline = prev = dry_file = None
+    classify_files = None
+    timeout, dry_timeout, jobs = 60, 25, 4
+    only_candidates = '--candidates' in argv
+    dry_inert = '--dry-inert' in argv
+    argv = [a for a in argv if a not in ('--candidates', '--dry-inert')]
+    i = 1
+    while i < len(argv):
+        k = argv[i]
+        if k == '--classify':
+            classify_files = argv[i + 1:]; break
+        if k in ('--root', '--census', '--list', '--baseline', '--prev-baseline', '--probe-timeout', '--dry-timeout', '--jobs', '--dry') and i + 1 < len(argv):
+            v = argv[i + 1]
+            if k == '--root': root = v
+            elif k == '--census': census = v
+            elif k == '--list': listfile = v
+            elif k == '--baseline': baseline = v
+            elif k == '--prev-baseline': prev = v
+            elif k == '--dry': dry_file = v
+            elif k == '--dry-timeout': dry_timeout = int(v)
+            elif k == '--jobs': jobs = int(v)
+            else: timeout = int(v)
+            i += 2
+        else:
+            print('usage: hermetic_census.py --root DIR --census FILE --baseline FILE [--prev-baseline FILE] [--list FILE] [--probe-timeout N] [--dry-inert]', file=sys.stderr); return 2
+    if root and dry_file:
+        r = dry_run(root, dry_file, dry_timeout)
+        print('calls=%d complete=%s rc=%s' % (len(r['calls']), 'yes' if r['complete'] else 'no', r['rc']))
+        for c in r['calls']: print('call: ' + c)
+        return 0
+    if root and classify_files is not None:
+        return classify(root, classify_files, dry_timeout, jobs)
+    if only_candidates and root:
+        for rel, (_, _, k) in sorted(scan(root, listfile).items()): print('%s\t%s' % (rel, ','.join(sorted(k))))
+        return 0
+    if not root or not census or not os.path.isfile(census):
+        print('BLIND: census file missing or unreadable'); return 2
+    if not baseline or not os.path.isfile(baseline):
+        print('BLIND: baseline file missing or unreadable'); return 2
+    try: base, ack = read_baseline(baseline)
+    except ValueError as e: print('BLIND: ' + str(e)); return 2
+    prevn = None
+    if prev:
+        if not os.path.isfile(prev): print('BLIND: --prev-baseline file unreadable'); return 2
+        try: prevn, _ = read_baseline(prev)
+        except ValueError as e: print('BLIND: previous ' + str(e)); return 2
+    rows, counts = {}, {}
+    for ln in open(census).read().split('\n'):
+        m = re.match(r'#(OWED|LIVE)_COUNT=(.*)$', ln)
+        if m:
+            try: counts[m.group(1)] = int(m.group(2))
+            except ValueError: print('BLIND: bad #%s_COUNT' % m.group(1)); return 2
+            continue
+        if not ln.strip() or ln.startswith('#'): continue
+        f = ln.split('\t')
+        if len(f) < 4: print('FAIL: malformed census row: %r' % ln[:80]); return 1
+        if f[0] in rows: print('FAIL: duplicate census row: %s' % f[0]); return 1
+        rows[f[0]] = f
+    if 'OWED' not in counts or 'LIVE' not in counts: print('BLIND: census lacks #OWED_COUNT= / #LIVE_COUNT= header'); return 2
+    cands = scan(root, listfile, {k for k, r in rows.items() if r[1] in ('HH', 'INERT')})
+    if not cands: print('BLIND: no candidate script found (a scan that cannot see is not a PASS)'); return 2
+    bad, seen, dry_todo = [], set(), []
+    for rel, (text, p, kinds) in sorted(cands.items()):
+        seen.add(rel)
+        r = rows.get(rel)
+        if r is None: bad.append('%s: candidate (%s) with NO census row; classify it (hermetic_census.py --classify)' % (rel, ','.join(sorted(kinds)))); continue
+        cls = r[1]
+        if cls not in CLASSES: bad.append('%s: unknown class %r' % (rel, cls)); continue
+        if cls == 'HH':
+            if not has_helper(text): bad.append('%s: class HH but it does not source hermetic_home.sh and call hh_init on a code line' % rel)
+            else:
+                ok, why = probe_hh(root, rel, timeout)
+                if not ok: bad.append('%s: class HH but the run-time proof failed: %s' % (rel, why))
+        if cls in ('INERT', 'LIVE') and r[2] != sha(p): bad.append('%s: class %s but the file changed since its review (sha256 drift); re-review and update the row' % (rel, cls))
+        if cls == 'INERT':
+            if r[3].startswith('dry decoy run'): dry_todo.append(rel)
+            elif not r[3].startswith('static review'): bad.append('%s: class INERT needs a note starting "static review" or "dry decoy run"' % rel)
+        if cls == 'LIVE' and not r[3].startswith('live leg:'): bad.append('%s: class LIVE needs a note starting "live leg:" that states why' % rel)
+        if cls in ('OWED', 'LIVE') and base.get(rel) != cls: bad.append('%s: class %s is not in the baseline (a new %s needs a recorded operator decision)' % (rel, cls, cls))
+    if dry_inert and dry_todo:
+        with ThreadPoolExecutor(max_workers=jobs) as ex:
+            res = list(ex.map(lambda rel: (rel, dry_run(root, rel, dry_timeout)), dry_todo))
+        for rel, r in sorted(res):
+            if r['calls']: bad.append('%s: class INERT but its dry decoy run reached a CLI (%s)' % (rel, r['calls'][0][:60]))
+            elif not r['complete']: bad.append('%s: class INERT (dry decoy run) but the re-run did not complete (%s); a run that cannot be observed is not inert' % (rel, r['note'] or 'inconclusive'))
+    for rel in rows:
+        if rel not in seen: bad.append('%s: stale census row (file absent or no longer a candidate)' % rel)
+    n = {c: sum(1 for r in rows.values() if r[1] == c) for c in CLASSES}
+    for rel, c in base.items():
+        if rows.get(rel, [None, None])[1] != c: bad.append('%s: the baseline lists it as %s but its census row is %s; remove the baseline line (adoption must shrink it)' % (rel, c, rows.get(rel, [None, 'absent'])[1]))
+    for c in ('OWED', 'LIVE'):
+        if counts[c] != n[c]: bad.append('#%s_COUNT=%d but the census has %d %s rows (the count must be exact)' % (c, counts[c], n[c], c))
+    if prevn is not None:
+        added = sorted(rel for rel, c in base.items() if prevn.get(rel) != c)
+        if added:
+            want = ack_digest(added)
+            have = (ack or '').rsplit(':', 1)
+            if not ack or len(have) != 2 or not re.fullmatch(r'[A-Za-z0-9._-]+', have[0]) or have[1] != want:
+                bad.append('baseline GROWTH of %d name(s) vs the merge base (first: %s) has no matching operator acknowledgement: add `#OPERATOR_ACK=<recorded decision id>:%s` to the baseline only after the operator has recorded that decision (OPERATOR ACTION; never invent the id)' % (len(added), added[0], want))
+    if bad:
+        for b in bad: print('FAIL: ' + b)
+        print('CENSUS FAIL candidates=%d HH=%d INERT=%d LIVE=%d OWED=%d' % (len(cands), n['HH'], n['INERT'], n['LIVE'], n['OWED'])); return 1
+    print('CENSUS PASS candidates=%d HH=%d INERT=%d LIVE=%d OWED=%d (baseline %d)' % (len(cands), n['HH'], n['INERT'], n['LIVE'], n['OWED'], len(base))); return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

@@ -216,7 +216,7 @@ def probe_hh(root, rel, timeout):
         for v in UNSET_VARS: env[v] = '/decoy/' + v          # the helper must clear every one of them
         env['npm_config_cache'] = '/decoy/npm'; env['XDG_CONFIG_HOME'] = '/decoy/xdg'
         try:
-            r = subprocess.run(['bash', os.path.join(os.path.abspath(root), rel)], cwd=tmp, env=env, stdin=subprocess.DEVNULL,
+            r = subprocess.run(['bash', '-c', 'printf %s "$$" > "$HH_CENSUS_PROBE.arm"; exec bash "$1"', 'hh-probe', os.path.join(os.path.abspath(root), rel)], cwd=tmp, env=env, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, start_new_session=True)
         except subprocess.TimeoutExpired:
             return False, 'the file did not reach hh_init within %ds' % timeout
@@ -238,6 +238,8 @@ def probe_hh(root, rel, timeout):
         bad = [v for v in UNSET_VARS if kv.get('cfg:' + v) != 'unset']
         if bad: return False, 'config variable(s) survived the sandbox: %s' % ' '.join(bad)
         if kv.get('ASSERT') != 'ok': return False, 'proof lacks the helper assertion'
+        if kv.get('TOP') != 'yes': return False, 'hh_init ran outside the top-level shell (TOP=%s): its HOME dies with that process' % kv.get('TOP')
+        if r.returncode != 87: return False, 'the probe did not stop the file at hh_init (rc=%d, want 87): a stray or unarmed probe cannot pass a suite' % r.returncode
         return True, ''
     finally:
         if os.path.realpath(base).startswith(os.path.realpath(tempfile.gettempdir()) + '/hh-probe.') or base.startswith(tempfile.gettempdir()):
@@ -325,8 +327,17 @@ def main(argv):
     for c in ('OWED', 'LIVE'):
         if counts[c] != n[c]: bad.append('#%s_COUNT=%d but the census has %d %s rows (the count must be exact)' % (c, counts[c], n[c], c))
     if prevn is not None:
-        for rel, c in sorted(base.items()):
-            if prevn.get(rel) != c: bad.append('%s: new in the baseline (%s) compared with the previous baseline: an adopted script cannot be swapped for a new one' % (rel, c))
+        added = sorted((c, rel) for rel, c in base.items() if prevn.get(rel) != c)
+        if added:
+            # F-S1-7: growth of the baseline is an OPERATOR decision. The baseline must carry `#OPERATOR_ACK=<id>:<sha8>` where <id> is the
+            # operator's recorded decision id and <sha8> the first 8 hex of sha256 of the added `CLASS<TAB>path` lines (sorted, newline-joined).
+            # The id is never invented here: with no matching line the gate refuses and prints the digest the operator must acknowledge.
+            digest = hashlib.sha256('\n'.join('%s\t%s' % x for x in added).encode()).hexdigest()[:8]
+            acks = [ln for ln in open(baseline).read().split('\n') if ln.startswith('#OPERATOR_ACK=')]
+            good = [a for a in acks if re.match(r'^#OPERATOR_ACK=[A-Za-z0-9._-]+:' + digest + r'$', a)]
+            if not good:
+                for c, rel in added: bad.append('%s: new in the baseline (%s) compared with the previous baseline' % (rel, c))
+                bad.append('baseline grew by %d name(s) and carries no matching `#OPERATOR_ACK=<operator-decision-id>:%s` line: adding it is an operator decision (an adopted script also cannot be swapped for a new one)' % (len(added), digest))
     if bad:
         for b in bad: print('FAIL: ' + b)
         print('CENSUS FAIL candidates=%d HH=%d INERT=%d LIVE=%d OWED=%d' % (len(cands), n['HH'], n['INERT'], n['LIVE'], n['OWED'])); return 1

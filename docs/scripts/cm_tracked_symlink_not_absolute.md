@@ -94,7 +94,7 @@ its exemption never covers a platform destination or a tracked link.
 
 ## Related scripts
 
-- `scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh` — the paired §1.1 mutation test (8 mutants).
+- `scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh` — the paired §1.1 mutation test (mutants M1..M4+ and scrub cases S1..S5; count is printed on its last line, not fixed here).
 - `scripts/agent_extensions/install_agent_extensions.sh` — the one link authority.
 - `scripts/install_cli_agent_plugins.sh` — the delegating installer.
 - `scripts/portable_symlink_lib.sh` — the one relative-link mechanism.
@@ -102,8 +102,13 @@ its exemption never covers a platform destination or a tracked link.
 
 ## Last verified
 
-2026-12-05 — PASS 9/9 on the repaired tree (26 tracked symlinks, 1 allow-listed); with the paired mutation test
-reporting `META PASS` (clean fixture green, 8/8 mutants killed, N=3 deterministic).
+NOT currently green end to end. The gate itself (TSA-A0..A9) passed 9/9 on the repaired tree on 2026-12-05. Its paired mutation test
+ends `META FAIL` on `main` (re-measured 2026-12-18, round 7): mutants M2 and M4 expect TSA-A4 and TSA-A3 to FAIL, but those two
+checks also match a COMMENT token in `scripts/post_update_hook.sh`, so the mutated tree is not distinguished from the clean one. That
+is a defect of the symlink-gate item (branch `task/triage-g3b-symlinks`, `CON-PENDING-G3B-SYMLINK-GATE`), not of the hermetic-home
+item, and is NOT worked around here. The five env-scrub cases S1..S5 have a passing control each. A trial merge with
+`task/triage-g3b-symlinks` conflicts in the mutation-test file (verified round 7), so the two branches must be reconciled by the g3b
+owner. OWED (operator): land g3b first, then re-run this mutation test and restore this section.
 
 ## Landing order (honest note)
 
@@ -139,8 +144,8 @@ proof that the sandbox is working, so text alone never passes), `INERT` (reviewe
 live leg, §11.4.289; sha-pinned, the note starts `live leg:`), `OWED` (not yet sandboxed). The header counts
 `#OWED_COUNT` and `#LIVE_COUNT` must equal the rows exactly, every OWED or LIVE row must be in the baseline name list,
 and `--prev-baseline FILE` makes any name that the previous baseline did not hold a FAIL, so an adopted script cannot be
-swapped for a new one. Moving from the earlier text-based census to the by-reach census raised the OWED total from 124
-to 142 (newly discovered members); adopting the helper in them is tracked as `CON-PENDING-G3-HERMETIC-ADOPT` and the
+swapped for a new one. Any growth over the MERGE BASE with `main` additionally needs a `#OPERATOR_ACK=<operator-decision-id>:<sha8>` line in the baseline (sha8 = first 8 hex of the sha256 of the added `CLASS<TAB>path` lines); the gate prints the digest and refuses until the operator supplies the id. Round 7 (F-S1-1..): the helper now proves INHERITED state (top-level-shell check, DEBUG trap, account-home config signature at EXIT) and never falls back to `$HOME`; the by-reach census was found to miss most reach forms and a v2 net is drafted in `docs/qa/g3_round7/` (OWED). Moving from the earlier text-based census to the by-reach census raised the OWED total from 124
+to 142 (newly discovered members; the growth needs an operator acknowledgement, see `#OPERATOR_ACK` below); adopting the helper in them is tracked as `CON-PENDING-G3-HERMETIC-ADOPT` and the
 list only shrinks. `tests/lib/test_hermetic_census.sh` proves it with needles and mutants.
 
 `tests/install/test_round9.sh` runs the real `setup.sh` under a fake HOME. Measured 2026-12-18 on the previous
