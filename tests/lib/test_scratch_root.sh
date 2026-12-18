@@ -23,7 +23,8 @@ cleanup() { rm -rf -- "${BOX:?}"; }
 trap cleanup EXIT
 PW="$BOX/pw"; WORK="$BOX/work"; OKD="$BOX/okdir"; SHIM="$BOX/shim"; DFS="$BOX/dfshim"
 mkdir -p "$PW" "$WORK" "$OKD" "$SHIM" "$DFS"
-printf '#!/bin/sh\necho "x:x:$(id -u):$(id -g)::%s:/bin/sh"\n' "$PW" >"$SHIM/getent"; chmod +x "$SHIM/getent"
+# the shim answers ONLY for the numeric uid of the caller (the library must ask for `id -u`, not for a name)
+printf '#!/bin/sh\n[ "$1" = passwd ] && [ "$2" = "$(id -u)" ] || exit 2\necho "x:x:$(id -u):$(id -g)::%s:/bin/sh"\n' "$PW" >"$SHIM/getent"; chmod +x "$SHIM/getent"
 # df shim: AVAIL / SIZE env decide the answer (header line + value, like GNU df --output=FIELD)
 cat >"$DFS/df" <<'SH'
 #!/bin/sh
@@ -176,7 +177,7 @@ under "$d" "$BOX/wB/tmp" && ok "order: HELIX_WORK_DIR_FILE before HELIX_WORK_VOL
 d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/wfblank" HELIX_WORK_VOLUMES="$BOX/wC" $F -- tst_ 1024)"
 under "$d" "$BOX/wC/tmp" && ok "a file whose first line is blank declares nothing (falls to VOLUMES)" || ko "blank file ($d)"
 d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/does_not_exist" $F -- tst_ 1024)"; rc=$?
-[ $rc = 2 ] && [ -z "$d" ] && ok "an unreadable HELIX_WORK_DIR_FILE declares nothing: exit 2" || ko "missing file ($rc,$d)"
+[ $rc = 2 ] && [ -z "$d" ] && ! grep -q does_not_exist "$BOX/err" && ok "an unreadable HELIX_WORK_DIR_FILE declares nothing: exit 2, no tool error leaks" || ko "missing file ($rc,$d)"
 # 25 an empty NEED_BYTES and a zero budget
 d="$(run TMPDIR="$OKD" $F -- tst_ "")"; [ $? = 2 ] && ok "empty budget: exit 2" || ko "empty need"
 d="$(run TMPDIR="$OKD" $F -- tst_ 0)"; rc=$?; [ $rc = 0 ] && [ -d "$d" ] && ok "zero budget is accepted" || ko "zero need ($rc,$d)"
@@ -201,7 +202,7 @@ d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$REPO/.helix/workx" $F -- --copy cp_ 1024)"
 # 29 the floor library must be sourceable: a checkout copy without storage_budget.sh gives exit 2 (BLIND), never 1 or a directory
 mkdir -p "$BOX/nosb/scripts/lib"; cp "$LIBSRC/scratch_root.sh" "$BOX/nosb/scripts/lib/"
 d="$(env -i PATH="$SHIM:$PATH" HOME="$BOX/fakehome" TMPDIR="$OKD" $F bash "$BOX/nosb/scripts/lib/scratch_root.sh" tst_ 1024 2>"$BOX/err")"; rc=$?
-[ $rc = 2 ] && [ -z "$d" ] && ok "storage_budget.sh missing: exit 2" || ko "no storage_budget ($rc,$d)"
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "cannot load storage_budget.sh" "$BOX/err" && ok "storage_budget.sh missing: exit 2, reason named" || ko "no storage_budget ($rc,$d)"
 # 30 --skip-undeclared (R4-2): nothing declared and TMPDIR unusable = exit 77 SKIP with its reason; every other refusal keeps its code
 d="$(run TMPDIR=/tmp $F -- --skip-undeclared tst_ 1024)"; rc=$?
 [ $rc = 77 ] && [ -z "$d" ] && grep -q "SKIP reason=work_dir_undeclared" "$BOX/err" && ok "--skip-undeclared, nothing declared: exit 77 with the SKIP reason" || ko "skip undeclared ($rc,$d)"
@@ -215,6 +216,78 @@ d="$(run TMPDIR="$OKD" $F -- --skip-undeclared tst_ 1024)"; rc=$?
 [ $rc = 0 ] && under "$d" "$OKD" && ok "--skip-undeclared with a usable TMPDIR: a directory" || ko "skip tmpdir ($rc,$d)"
 d="$(run TMPDIR=/tmp $F -- tst_ 1024)"; rc=$?
 [ $rc = 2 ] && ok "without the flag: exit 2, not 77" || ko "no flag ($rc,$d)"
+# 31 [R5-1 kills V1] a symlink OUTSIDE the checkout that leads INTO it is judged by its target (undeclared TMPDIR and declared root)
+mkdir -p "$REPO/inner2" "$REPO/.helix/work"; ln -sfn "$REPO/inner2" "$BOX/lnk_repo"; ln -sfn "$REPO/.helix/work" "$BOX/lnk_hw"
+d="$(run TMPDIR="$BOX/lnk_repo" HELIX_WORK_DIR="$WORK" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$WORK/tmp" && [ -z "$(ls -A "$REPO/inner2")" ] && ok "symlink into the checkout as TMPDIR: redirected, nothing made inside" || ko "V1 tmpdir ($rc,$d)"
+d="$(run TMPDIR="$BOX/lnk_repo" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ -z "$(ls -A "$REPO/inner2")" ] && ok "symlink into the checkout as TMPDIR, nothing declared: exit 2, nothing made inside" || ko "V1 undeclared ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/lnk_repo" $F -- --copy cp_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && [ -z "$(ls -A "$REPO/inner2")" ] && ok "declared root that is a symlink into the checkout: refused, nothing made inside" || ko "V1 declared ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/lnk_hw" $F -- --copy cp_ 1024)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && under "$d" "$REPO/.helix/work/copies" && ok "declared root that is a symlink to .helix/work: accepted, made under its resolved target" || ko "V1 hw ($rc,$d)"
+# 32 [R5-5/R5-6 kills V6, V7] every call gives a FRESH, EMPTY, PRIVATE (0700, owned by the caller) directory, even under a permissive umask
+d1="$(umask 000; run TMPDIR="$OKD" $F -- tst_ 1024)"; touch "$d1/leftover"; d2="$(umask 000; run TMPDIR="$OKD" $F -- tst_ 1024)"
+[ -n "$d1" ] && [ -n "$d2" ] && [ "$d1" != "$d2" ] && [ -d "$d2" ] && [ -z "$(ls -A "$d2")" ] && ok "two calls with one prefix: distinct directories, the second is empty" || ko "V7 ($d1,$d2)"
+[ "$(stat -c %a "$d1")" = 700 ] && [ "$(stat -c %a "$d2")" = 700 ] && [ "$(stat -c %u "$d1")" = "$(id -u)" ] && ok "the directory is private: mode 0700 and owned by the caller" || ko "V6 mode ($(stat -c %a "$d1"))"
+case "$(basename "$d1")" in tst_[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]) ok "the directory name is the prefix plus 8 random characters";; *) ko "name ($d1)";; esac
+# 32b the printed path is the RESOLVED path (a symlinked TMPDIR / declared root is not printed through its link)
+ln -sfn "$OKD" "$BOX/lnk_ok"; ln -sfn "$WORK" "$BOX/lnk_work"
+d="$(run TMPDIR="$BOX/lnk_ok" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$OKD" && case "$d" in "$BOX/lnk_ok"/*) false;; *) true;; esac && ok "an acceptable symlinked TMPDIR: the printed path is the resolved one" || ko "resolved print tmpdir ($rc,$d)"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$BOX/lnk_work" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$WORK/tmp" && case "$d" in "$BOX/lnk_work"/*) false;; *) true;; esac && ok "a symlinked declared root: the printed path is the resolved one" || ko "resolved print declared ($rc,$d)"
+# 32c the nearest existing ancestor must be a WRITABLE, SEARCHABLE DIRECTORY (BLIND 2 with that reason), each condition on its own
+if [ "$(id -u)" != 0 ]; then
+  : >"$BOX/afile"; chmod 700 "$BOX/afile"; mkdir -p "$BOX/aro" "$BOX/anx"; chmod 500 "$BOX/aro"; chmod 200 "$BOX/anx"
+  for pth in "$BOX/afile/x" "$BOX/aro/x" "$BOX/anx/x"; do
+    d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$pth" $F -- tst_ 1024)"; rc=$?
+    [ $rc = 2 ] && [ -z "$d" ] && grep -q "not a writable directory" "$BOX/err" && ok "ancestor check: ${pth#$BOX/} is refused as an unusable ancestor (exit 2, reason named)" || ko "ancestor $pth ($rc,$d)"
+  done
+  chmod 700 "$BOX/aro" "$BOX/anx"
+fi
+# 33 [R5-7 kills the b7e038 mutants] a base that cannot be created although its nearest ancestor is writable (name too long) is BLIND (2), never 0 or 1, no output
+LONG="$(printf 'a%.0s' $(seq 1 300))"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$WORK/$LONG" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "scratch_root: cannot create $WORK/" "$BOX/err" && ok "mkdir of the base fails (name too long): exit 2, empty output, reason named" || ko "mkdir fails ($rc,$d)"
+d="$(run TMPDIR="$OKD" $F -- "$LONG" 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "cannot create a directory in" "$BOX/err" && ok "mktemp fails (prefix too long): exit 2, empty output, reason named" || ko "mktemp fails ($rc,$d)"
+# 33b [kills D14] a PREFIX with a slash could place the directory OUTSIDE the base ("../esc_"): refused with the usage reason, nothing made
+d="$(run TMPDIR="$OKD" $F -- ../esc_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "PREFIX required" "$BOX/err" && [ -z "$(ls -d "$BOX"/esc_* 2>/dev/null)" ] && ok "PREFIX ../esc_: refused (usage), nothing made outside the base" || ko "prefix escape ($rc,$d)"
+# 34 [R5-9 kills D9] a first line of HELIX_WORK_DIR_FILE that is only blanks declares nothing (the SKIP applies), like an empty line
+printf '   \t \n%s\n' "$WORK" >"$BOX/wfsp"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/wfsp" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 77 ] && [ -z "$d" ] && ok "whitespace-only first line of HELIX_WORK_DIR_FILE declares nothing: exit 77" || ko "blank-only first line ($rc,$d)"
+printf '  %s\n' "$WORK" >"$BOX/wfsp2"
+d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/wfsp2" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "a first line with leading blanks before the path is a (malformed, relative) declaration: exit 2, not SKIP" || ko "leading blanks ($rc,$d)"
+# 35 [R5-13 kills the root-home mutants] a passwd home of / contains every path: nothing outside a declared root is accepted
+mkdir -p "$BOX/shr"; printf '#!/bin/sh\necho "x:x:$(id -u):$(id -g)::/:/bin/sh"\n' >"$BOX/shr/getent"; chmod +x "$BOX/shr/getent"
+SRPATH="$BOX/shr:$PATH"
+d="$(run TMPDIR="$OKD" $F -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ok "passwd home /: an undeclared TMPDIR is refused (exit 2), the check does not match nothing" || ko "home / ($rc,$d)"
+d="$(run TMPDIR="$OKD" HELIX_WORK_DIR="$WORK" $F -- tst_ 1024)"; rc=$?
+[ $rc = 0 ] && under "$d" "$WORK/tmp" && ok "passwd home /: a declared work location still works" || ko "home / declared ($rc,$d)"
+SRPATH=""
+# 36 [R5-7] callers: tests/agents/pi/test_pi_live_matrix_logic.sh refuses an empty or missing directory and passes every library code through
+CAL="$BOX/cal"; mkdir -p "$CAL/scripts/lib" "$CAL/tests/agents/pi"
+printf '#!/usr/bin/env bash\n[ -n "${STUB_OUT:-}" ] && echo "$STUB_OUT"; exit "${STUB_RC:-0}"\n' >"$CAL/scripts/lib/scratch_root.sh"
+printf 'import os,sys\nopen(os.environ["RAN"],"w").write(os.environ.get("TMPDIR",""))\nsys.exit(int(os.environ.get("PYRC","0")))\n' >"$CAL/tests/agents/pi/test_pi_live_matrix_logic.py"
+cp "${SR_PI_WRAPPER:-$HERE/../agents/pi/test_pi_live_matrix_logic.sh}" "$CAL/tests/agents/pi/test_pi_live_matrix_logic.sh"
+CW="$CAL/tests/agents/pi/test_pi_live_matrix_logic.sh"; rm -f "$CAL/ran"
+callw() { env -i PATH="$PATH" HOME="$BOX/fakehome" RAN="$CAL/ran" "$@" bash "$CW" >"$BOX/cout" 2>"$BOX/cerr"; }
+callw STUB_RC=0; rc=$?
+[ $rc = 2 ] && [ ! -e "$CAL/ran" ] && ok "caller: library rc 0 with EMPTY output: refused (exit 2), the suite did not run" || ko "caller empty ($rc)"
+callw STUB_RC=0 STUB_OUT="$CAL/nope"; rc=$?
+[ $rc = 2 ] && [ ! -e "$CAL/ran" ] && ok "caller: library rc 0 naming a directory that does not exist: refused (exit 2)" || ko "caller missing dir ($rc)"
+for c in 1 2; do callw STUB_RC=$c; [ $? = $c ] && [ ! -e "$CAL/ran" ] && ok "caller: library exit $c passes through unchanged" || ko "caller rc $c"; done
+callw STUB_RC=77; rc=$?
+[ $rc = 77 ] && [ ! -e "$CAL/ran" ] && grep -q "SKIP reason=work_dir_undeclared" "$BOX/cout" && ok "caller: library exit 77 gives the SKIP line and exit 77" || ko "caller 77 ($rc)"
+mkdir -p "$CAL/pi_logic_tmp.abc"; callw STUB_RC=0 STUB_OUT="$CAL/pi_logic_tmp.abc" PYRC=3; rc=$?
+[ $rc = 3 ] && [ "$(cat "$CAL/ran" 2>/dev/null)" = "$CAL/pi_logic_tmp.abc" ] && [ ! -e "$CAL/pi_logic_tmp.abc" ] && ok "caller: runs the suite with TMPDIR = the library's directory, returns its exit code, removes the directory" || ko "caller run ($rc)"
+mkdir -p "$CAL/keepme"; rm -f "$CAL/ran"; callw STUB_RC=0 STUB_OUT="$CAL/keepme"; rc=$?
+[ -d "$CAL/keepme" ] && ok "caller: a directory whose name does not carry its prefix is never removed" || ko "caller removed a foreign directory"
 # 17 the real passwd home is not what is tested: the fixture passwd home is a shim, a real home path is never created here
 [ ! -e "$BOX/fakehome" ] && ok "fixture isolation: HOME dir never created" || ko "fakehome created"
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]

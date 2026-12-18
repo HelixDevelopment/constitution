@@ -4508,7 +4508,8 @@ def killpg_checked(pgid, sig):
 ENV_BASE = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "TZ")
 # Work-data DECLARATION names (review R4-2): where scripts/lib/scratch_root.sh may put a checkout copy. They are host configuration, not
 # secrets and not behaviour switches, and without them a unit that needs a copy cannot find the declared location. Allowlisted by
-# name; the values reach the unit unchanged (the library itself refuses a value that lies under /tmp, the passwd home or the checkout).
+# name; the values reach the unit unchanged. For a DECLARED root the library refuses /tmp, a relative path and the checkout (except .helix/work);
+# a declared root under the passwd home is accepted by design (the declaration is the consent). See docs/scripts/scratch_root.md.
 ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 
 

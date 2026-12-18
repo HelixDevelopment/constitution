@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T12:00:00Z |
+| Last modified | 2026-12-18T15:00:00Z (revision 2: round-5 structural replacement: decision inventory, exact mutant count, edge cases, `--skip-undeclared` wording) |
 | Status | active |
 
 ## Table of contents
@@ -48,7 +48,7 @@ to a different location of the same class, when it lies under `/tmp` (a sandbox 
 path component: `/home/a2` is not under `/home/a`. A location the caller DECLARED as the work-data location (`HELIX_WORK_DIR`, the
 first line of `HELIX_WORK_DIR_FILE`, the colon list `HELIX_WORK_VOLUMES`) is exempt from the home and checkout checks, with two limits:
 `/tmp` stays refused, and a declared root inside the checkout is accepted only as the gitignored `.helix/work` area (R4-3). A relative
-declared root is ignored. Scratch mode tries TMPDIR first (anchored, resolved, validated), then `<root>/tmp` of each declared root in
+declared root is ignored. A first line of `HELIX_WORK_DIR_FILE` that is empty or only blanks declares nothing (the SKIP applies); a first line with blanks before a path is a declaration, relative and therefore ignored (exit 2, never SKIP). Scratch mode tries TMPDIR first (anchored, resolved, validated), then `<root>/tmp` of each declared root in
 order; copy mode never uses TMPDIR and uses `<root>/copies`.
 
 ## Arguments and environment
@@ -56,7 +56,7 @@ order; copy mode never uses TMPDIR and uses `<root>/copies`.
 | Name | Meaning |
 | --- | --- |
 | `--copy` | isolated checkout copy: only `<declared root>/copies` |
-| `--skip-undeclared` | when no acceptable location exists, print `SKIP reason=work_dir_undeclared` and exit 77 instead of 2 (units judged by the full-suite runner) |
+| `--skip-undeclared` | only when NOTHING is declared (no `HELIX_WORK_DIR`, no usable first line of `HELIX_WORK_DIR_FILE`, no `HELIX_WORK_VOLUMES`) and TMPDIR is not usable: print `SKIP reason=work_dir_undeclared` and exit 77 instead of 2 (units judged by the full-suite runner). A declared location that is refused or unusable stays exit 2 |
 | `PREFIX` | non-empty, no slash |
 | `NEED_BYTES` | non-negative integer byte budget that must fit above the floor |
 | `HELIX_WORK_DIR`, `HELIX_WORK_DIR_FILE`, `HELIX_WORK_VOLUMES` | the declared work-data location(s), tried in that order |
@@ -81,16 +81,37 @@ cannot be reached, and SIGKILL of the process itself leaves its directories in t
 
 ## Edge cases
 
-Symlinked passwd home, a symlink leading into `/tmp`, `TMPDIR` equal to the home, the checkout or `/tmp` itself, a missing passwd
-entry, a failing `df`, an unwritable declared root (`/proc/1/x`) and a root inside the checkout are all covered by cases in
-`tests/lib/test_scratch_root.sh`.
+Each of these is pinned by a behavioural case; the table of decisions, the case that proves each and the mutants that case kills is
+[`../findings/scratch_root_decision_inventory_2026-12-18.md`](../findings/scratch_root_decision_inventory_2026-12-18.md).
+
+- A symlink that lies OUTSIDE the checkout but leads INTO it (as `TMPDIR` or as a declared root) is judged by its target: refused, nothing is
+  created inside the checkout. A declared root that is a symlink to `.helix/work` is accepted and the printed path is the resolved one.
+- A symlinked passwd home is compared resolved; a symlink leading into `/tmp` is refused; `TMPDIR` equal to the home, the checkout or `/tmp`
+  itself is refused; a name that only shares a prefix (`/home/a2` against `/home/a`) is accepted.
+- A passwd home of `/` contains every path: every undeclared location is refused (exit 2), a declared work location still works.
+- A missing passwd entry (exit 2), a failing `df` (exit 2), a declared root whose nearest existing ancestor is a file, is not writable or
+  is not searchable (exit 2, reason `not a writable directory`), a base that cannot be created although its ancestor is writable (a
+  300-byte name component: exit 2, empty output) and a prefix too long for `mktemp` (exit 2, empty output). The library never exits 0
+  with an empty or missing directory, and a shell caller must still refuse an empty path itself (`tests/agents/pi/test_pi_live_matrix_logic.sh` does).
+- The directory is fresh (two calls give two names, the second is empty), private (mode 0700, owned by the caller, also under `umask 000`)
+  and named `PREFIX` plus 8 random characters.
+- `scratch_root.py`: only the process that made a base removes it (a forked child that exits does not touch the parent's bases, and its
+  own bases go at its own exit); `remove()` takes exactly a base it made (not its parent, a sibling, a same-prefix name, a subdirectory,
+  an empty string, `/`, or a link to one) and judges the resolved path; cleanup never follows a symlink, never changes the mode of what a
+  link points to, makes an unreadable base and unreadable subdirectories removable, and never raises.
 
 ## Tests
 
 `tests/lib/test_scratch_root.sh` (location rule, floor, budget, exit codes), `tests/lib/test_scratch_root_py.py` (cleanup, signals,
 descendant stop: recursion, single pids, grace, SIGKILL pass) and `tests/lib/test_scratch_root_mutations.py` (hand-written reviewer
 mutants plus mechanically derived single-point mutants of every exit code, return code and comparison; a survivor that is not listed as
-equivalent with a reason fails the run).
+equivalent with a reason fails the run). The runner applies each mutant to a private copy, refuses a mutant that does not parse (INVALID,
+exit 3, never counted as a kill) and takes `--jobs N` for parallel mutants, `--count` and `--check-doc`. The caller wrapper of the pi logic
+suite is mutated as well. The count below is checked by `python3 tests/lib/test_scratch_root_mutations.py --check-doc`:
+
+Mutants: 157 (117 hand-written, 40 derived mechanically, 7 judged equivalent)
+
+The judged-equivalent mutants and their reasons are listed in the `EQUIV` table of that file and, with the evidence, in the inventory.
 
 ## Related scripts
 

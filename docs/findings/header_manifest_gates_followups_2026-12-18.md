@@ -1,7 +1,7 @@
 # Header and manifest gates: follow-ups and open items (2026-12-18)
 
-**Revision:** 4
-**Last modified:** 2026-12-18T12:00:00Z
+**Revision:** 5
+**Last modified:** 2026-12-18T15:00:00Z
 
 Open items found while making `scripts/gates/cm_doc_revision_header_present.sh` and `scripts/gates/cm_full_suite_manifest_complete.sh`
 honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed fixed; each entry says what is known and what is not.
@@ -46,6 +46,14 @@ honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed f
   between listing and kill) are recorded here and NOT fixed. UNFILED - owed. R3-11 (`tests/test_run_full_suite_mutations.sh` UT1 to UT3) and
   R3-13 (no item id on the trailers) stay open: the trailer of the round-5 commits is `Roadmap-Item: CON-PENDING-HDR-MANIFEST`, a pending
   placeholder, not an issued id. UNFILED - owed.
+- **Round-5 review (NO-GO at `R_max`) and the structural replacement round**: the class "a host-safety or data-safety decision of the
+  scratch-root library is not pinned by its own test, so a reviewer mutant survives, and some equivalence judgements were wrong" is
+  answered by a decision inventory, not by one test per mutant: [`scratch_root_decision_inventory_2026-12-18.md`](scratch_root_decision_inventory_2026-12-18.md)
+  lists every decision of `scripts/lib/scratch_root.sh` and `.py`, the behavioural case that proves it and the mutants that case
+  kills, re-judges every equivalent mutant with a reason, and records the exact mutant count (checked by `--check-doc`). R5-1 to R5-9,
+  R5-13 to R5-16 are closed there (R5-13 and R5-14 by library changes, R5-7 also in the pi logic wrapper); R5-10, R5-11, R5-16 by text;
+  R5-12 by a real trailer block in the new commits. The commit trailer still carries the placeholder `CON-PENDING-HDR-MANIFEST`, not an
+  issued id (R3-13 stays open). UNFILED - owed.
 - **R4-3, R4-5, R4-6 fixed in round 5**: a declared root inside the checkout is refused unless it is `.helix/work`; an unwritable declared
   root gives exit 2 (BLIND) not 1; the pi logic wrapper and the live-harness defaults test no longer remap exit codes; the library has a
   companion guide `docs/scripts/scratch_root.md` and the work-data guide and FAQ state the declare-or-BLIND rule.

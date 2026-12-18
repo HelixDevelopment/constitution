@@ -8,6 +8,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 own="$(bash "$here/../../../scripts/lib/scratch_root.sh" --skip-undeclared pi_logic_tmp. 268435456)"; rc=$?
 [ "$rc" = 77 ] && { echo "SKIP reason=work_dir_undeclared (declare HELIX_WORK_DIR; see docs/scripts/scratch_root.md)"; exit 77; }
 [ "$rc" = 0 ] || exit "$rc"
+# a library that exits 0 with no usable directory (R5-7; an empty string is not a directory either) must never let the suite run with TMPDIR="" (Python would fall back to /tmp)
+[ -d "$own" ] || { echo "pi_logic: scratch_root.sh gave no usable directory (rc 0, output '$own'); refusing" >&2; exit 2; }
 cleanup() { [ -n "${own:-}" ] && [ -d "$own" ] && case "$own" in */pi_logic_tmp.*) rm -rf -- "${own:?}";; esac; }
 trap cleanup EXIT
 trap 'exit 143' INT TERM HUP

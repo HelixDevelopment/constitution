@@ -63,7 +63,30 @@ else:
         print(c.pid, flush=True)
     if mode in ("sleep", "child"):
         time.sleep(60)
-    if mode in ("tree", "grace", "stubborn"):
+    if mode in ("fork", "forksig", "forkmake"):
+        pid = os.fork()
+        if pid == 0:
+            if mode == "forksig":
+                os.kill(os.getpid(), 15)  # the inherited TERM handler runs in the child
+                time.sleep(5)
+            if mode == "forkmake":
+                print("CB " + scratch_root.make_base("pc_", 1024), flush=True)
+            sys.exit(0)  # atexit runs in the child
+        os.waitpid(pid, 0)
+        print("BASE_AFTER_CHILD " + str(os.path.isdir(b)), flush=True)
+        sys.exit(0)
+    if mode == "ro_parent":
+        os.chmod(os.path.dirname(b), 0o500)
+        open(os.path.join(b, "f"), "w").write("x")
+        time.sleep(60)
+    if mode == "linkdir":
+        # a symlink to a foreign private directory inside the base, and a base that is itself unreadable
+        foreign = os.environ["PROBE_OUT"]
+        os.symlink(foreign, os.path.join(b, "lnk"))
+        os.mkdir(os.path.join(b, "sub")); open(os.path.join(b, "sub", "f"), "w").write("x"); os.chmod(os.path.join(b, "sub"), 0)
+        os.chmod(b, 0)
+        sys.exit(0)
+    if mode in ("tree", "grace", "stubborn", "regrow"):
         out = os.environ["PROBE_OUT"]
         script = {
             # child bash + grandchild sleep: the walk must be recursive (R4-1 RP1)
@@ -72,11 +95,14 @@ else:
             "grace": 'trap \'sleep 1; echo cleaned > "$1/marker"; exit 0\' TERM; sleep 300 & echo $! > "$1/gpid"; wait',
             # a child that ignores TERM: only SIGKILL stops it (second pass)
             "stubborn": 'trap "" TERM; echo $$ > "$1/gpid"; while :; do sleep 0.2; done',
+            # a child whose TERM handler starts a NEW process and then stays (R5-3): the SIGKILL pass must list the processes again
+            "regrow": 'trap \'sleep 300 & echo $! > "$1/gpid"; wait\' TERM; echo r > "$1/ready"; while :; do sleep 0.2; done',
         }[mode]
         c = subprocess.Popen(["bash", "-c", script, "x", out])
         open(os.path.join(out, "cpid"), "w").write(str(c.pid))
         t = time.monotonic() + 10
-        while not os.path.exists(os.path.join(out, "gpid")) and time.monotonic() < t:
+        want = "ready" if mode == "regrow" else "gpid"
+        while not os.path.exists(os.path.join(out, want)) and time.monotonic() < t:
             time.sleep(0.02)
         time.sleep(0.2)
         sys.exit(0)  # atexit: stop descendants, then remove the base
@@ -164,6 +190,41 @@ def main():
         ok(r["marker"], "grace before SIGKILL: a child whose TERM handler takes 1 s finishes its cleanup (RP3) %s" % r)
         t0 = time.monotonic(); r = tree_case("stubborn")
         ok(not r["gp"], "a child that ignores SIGTERM is stopped by the SIGKILL pass (took %.0fs) %s" % (time.monotonic() - t0, r))
+        t0 = time.monotonic(); r = tree_case("regrow")
+        ok(not r["gp"], "SIGKILL pass lists the processes again: a process started by a TERM handler is stopped too (R5-3, V10) %s" % r)
+        # R5-14 a forked child inherits the handlers and the list: it must not remove (or stop the processes of) the parent's bases
+        for mode in ("fork", "forksig"):
+            p = start(mode); out, err = p.communicate(timeout=30)
+            lines = out.splitlines()
+            ok(p.returncode == 0 and any(l == "BASE_AFTER_CHILD True" for l in lines) and not os.path.exists(lines[0]),
+               "%s: the base survives the child's exit, and the owner removes it at its own exit (R5-14)" % mode)
+        p = start("forkmake"); out, err = p.communicate(timeout=30)
+        lines = out.splitlines(); cb = [l[3:] for l in lines if l.startswith("CB ")]
+        ok(p.returncode == 0 and "BASE_AFTER_CHILD True" in lines and cb and not os.path.exists(cb[0]) and not os.path.exists(lines[0]),
+           "a forked child that makes its own base removes only that one at its exit; the parent's survives until the parent exits")
+        # R5-4 symlink to a foreign private directory inside a base, and an unreadable base: cleanup at exit neither follows the link nor fails
+        fprivate = box / "fprivate"; fprivate.mkdir(); (fprivate / "keep").write_text("x"); os.chmod(fprivate, 0o750)  # not 0700: a chmod to 0700 must show
+        (fprivate / "deeper").mkdir(); os.chmod(fprivate / "deeper", 0o750)
+        p = start("linkdir", PROBE_OUT=str(fprivate)); b = line(p); p.communicate(timeout=20)
+        ok(p.returncode == 0 and not os.path.exists(b), "exit cleanup removes a base that holds an unreadable subdirectory and is itself mode 0")
+        ok(oct(os.stat(fprivate).st_mode & 0o777) == "0o750" and (fprivate / "keep").exists(),
+           "exit cleanup does not change the mode of, or remove, a foreign directory reached through a symlink (R5-4, V3)")
+        ok(oct(os.stat(fprivate / "deeper").st_mode & 0o777) == "0o750", "exit cleanup does not walk into a foreign directory behind a symlink")
+        # cleanup never raises: a base whose parent cannot be written leaves the base directory itself, the contents go, the exit code stays 128+n
+        p = start("ro_parent"); b = line(p); time.sleep(0.2); p.send_signal(signal.SIGTERM); rc = p.wait(20)
+        os.chmod(os.path.dirname(b), 0o755)
+        ok(rc == 128 + signal.SIGTERM and not os.listdir(b), "cleanup on SIGTERM never raises: exit 143 and the contents are gone although the base itself cannot be unlinked")
+        shutil.rmtree(b, ignore_errors=True)
+        # a descendant whose command name contains a space and a ')' is still found (the stat line is parsed from the LAST ')')
+        sys.path.insert(0, str(lib))
+        import scratch_root as sr0
+        odd = box / "s) odd name"; odd.write_text("#!/bin/sh\nwhile :; do sleep 1; done\n"); odd.chmod(0o755)
+        oc = subprocess.Popen([str(odd)])
+        try:
+            time.sleep(0.2)
+            ok(oc.pid in sr0._descendants(os.getpid()), "a descendant whose command name contains ') ' is listed")
+        finally:
+            oc.kill(); oc.wait(5)
         # P3 ownership guard of the removal, in-process on the library copy
         sys.path.insert(0, str(lib))
         import scratch_root as sr
@@ -179,12 +240,79 @@ def main():
         lk = box / "lk_to_mine"; lk.symlink_to(mine)
         sr._rm(str(lk))
         ok(os.path.isdir(mine), "a symlink to a base it made is not followed by the removal")
+        # R5-2 remove() is exact: not the parent of a base, not a sibling, not a name that merely starts like a base, not a subdirectory
+        os.environ.update(env)
+        os.chmod(foreign, 0o700)
+        m2 = sr.make_base("own2_", 1024); parent = os.path.dirname(m2); (pathlib.Path(parent) / "operator_file").write_text("x")
+        sib = pathlib.Path(parent) / "sibling_dir"; sib.mkdir(); (sib / "k").write_text("x")
+        named = pathlib.Path(m2 + "x"); named.mkdir(); (named / "k").write_text("x")
+        (pathlib.Path(m2) / "inner").mkdir(); (pathlib.Path(m2) / "inner" / "k").write_text("x")
+        for victim in (parent, str(sib), str(named), os.path.join(m2, "inner"), os.path.join(m2, "..", os.path.basename(m2) + "x"), "", "/"):
+            try:
+                sr.remove(victim)
+            except Exception:
+                pass
+        ok(os.path.isfile(os.path.join(parent, "operator_file")) and (sib / "k").exists() and (named / "k").exists()
+           and os.path.isfile(os.path.join(m2, "inner", "k")) and os.path.isdir(m2),
+           "remove() of the parent, a sibling, a same-prefix name, a subdirectory, '' or '/' deletes nothing (R5-2, V9)")
+        sr.remove(m2)
+        ok(not os.path.exists(m2) and m2 not in sr._made, "remove() of a base it made removes it and forgets it")
+        m3 = sr.make_base("own3_", 1024)
+        sr.remove(m3 + "/.")
+        ok(not os.path.exists(m3) and m3 not in sr._made, "remove() judges the resolved path: another spelling of a made base removes it")
+        os.mkdir(m2); (pathlib.Path(m2) / "stranger").write_text("x")  # someone else re-creates the same name
+        sr._cleanup_all()
+        ok((pathlib.Path(m2) / "stranger").exists(), "a base that was removed is no longer owned: a later cleanup does not delete what now lives at that path")
+        shutil.rmtree(m2); shutil.rmtree(named); shutil.rmtree(sib)
+        mine = sr.make_base("own_", 1024)  # the cleanup above also removed the earlier base: make the next fixture
+        # descendant walk: uid filter, own pid, parent chain
+        sl = subprocess.Popen(["sleep", "30"])
+        try:
+            time.sleep(0.2)
+            ok(sl.pid in sr._descendants(os.getpid()) and os.getpid() not in sr._descendants(os.getpid()), "descendants of this process include its child, never itself")
+            real_uid = os.getuid
+            os.getuid = lambda: real_uid() + 12345  # a descendant of another uid is never signalled
+            try:
+                ok(sr._descendants(os.getpid()) == [], "descendants owned by another uid are not listed (V11)")
+            finally:
+                os.getuid = real_uid
+            ok(sl.pid not in sr._descendants(sl.pid) and sr._descendants(sl.pid) == [], "a process without children has no descendants; init is never listed")
+        finally:
+            sl.kill(); sl.wait(5)
+        # a library that exits 0 and prints nothing is BLIND, never an empty base; a path given through a symlink is made canonical
+        stub = box / "stub"; (stub / "scripts" / "lib").mkdir(parents=True)
+        shutil.copy2(lib / "scratch_root.py", stub / "scripts" / "lib" / "scratch_root.py")
+        (stub / "scripts" / "lib" / "scratch_root.sh").write_text("#!/usr/bin/env bash\ncase \"${!#}\" in \"\"|*[!0-9]*) exit 2;; esac\n[ -n \"${STUB_OUT:-}\" ] && echo \"$STUB_OUT\"; exit ${STUB_RC:-0}\n")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("sr_stub", stub / "scripts" / "lib" / "scratch_root.py"); st = importlib.util.module_from_spec(spec); spec.loader.exec_module(st)
+        os.environ["STUB_OUT"] = str(real0 := box / "stubreal0"); real0.mkdir(); os.environ["STUB_RC"] = "0"
+        ok(st.make_base("p_", 1024.0) == str(real0), "NEED_BYTES given as a float is passed as an integer")
+        st._made.clear()
+        os.environ.pop("STUB_OUT", None)
+        try:
+            st.make_base("p_", 1); got = None
+        except st.ScratchBlind as e:
+            got = e
+        ok(got is not None and not st._made, "library rc 0 with empty output: ScratchBlind, nothing registered")
+        real = box / "stubreal"; real.mkdir(); (box / "stublink").symlink_to(real); os.environ["STUB_OUT"] = str(box / "stublink")
+        got = st.make_base("p_", 1)
+        ok(got == str(real) and st._made == [str(real)], "a directory printed through a symlink is registered under its canonical path")
+        st._made.clear()
+        for rc, cls in ((1, st.ScratchRefused), (77, st.ScratchSkip), (2, st.ScratchBlind), (5, st.ScratchBlind)):
+            os.environ["STUB_RC"] = str(rc); os.environ["STUB_OUT"] = str(real)
+            try:
+                st.make_base("p_", 1); k = None
+            except Exception as e:
+                k = type(e)
+            ok(k is cls, "library rc %d raises %s even if it printed a directory" % (rc, cls.__name__))
+        os.environ.pop("STUB_OUT"); os.environ.pop("STUB_RC")
         (pathlib.Path(mine) / "sub").mkdir(); (pathlib.Path(mine) / "sub" / "f").write_text("x"); os.chmod(pathlib.Path(mine) / "sub", 0)
         sr.remove(mine)
         ok(not os.path.exists(mine), "remove() removes a base it made (a read-only subdirectory included)")
         # exit-code mapping: nothing acceptable declared = BLIND 2; floor not met = refused 1
-        p = start("blind", HELIX_WORK_DIR=None, TMPDIR="/tmp"); p.communicate(timeout=20)
+        p = start("blind", HELIX_WORK_DIR=None, TMPDIR="/tmp"); p.wait(20)
         ok(p.returncode == 2, "no acceptable location: exit 2 (BLIND), got %s" % p.returncode)
+        ok(p.stderr.read().startswith("BLIND "), "BLIND is reported on stderr with the BLIND label")
         p = start("skip", HELIX_WORK_DIR=None, TMPDIR="/tmp"); out, err = p.communicate(timeout=20)
         ok(p.returncode == 77 and "SKIP reason=work_dir_undeclared" in out, "skip_undeclared and nothing declared: exit 77 with the SKIP line on stdout, got %s" % p.returncode)
         p = start("skipcopy", HELIX_WORK_DIR=None, TMPDIR="/tmp"); out, err = p.communicate(timeout=20)

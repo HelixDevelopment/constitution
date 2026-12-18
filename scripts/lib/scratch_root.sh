@@ -34,7 +34,8 @@ pwh="$(getent passwd "$(id -u)" | cut -d: -f6)"
 pwh="$(realpath -m -- "$pwh")"
 repo="$(cd "$HERE/../.." && pwd -P)"
 
-under() { case "$1/" in "$2"/*|"$2/") return 0;; esac; return 1; }
+under() { [ "$2" = / ] && return 0  # a passwd home of / contains every path: refuse (fail closed), never match nothing
+  case "$1/" in "$2"/*|"$2/") return 0;; esac; return 1; }
 # sr_validate PATH DECLARED(0|1) -- the single location authority. 0 accepted, 1 refused (reason on stderr).
 sr_validate() {
   local p r="$1" declared="${2:-0}"
@@ -65,7 +66,6 @@ if [ -n "$vols" ]; then IFS=: read -r -a _v <<<"$vols"; roots+=("${_v[@]}"); fi
 base=""
 if [ "$mode" = scratch ]; then
   t="${TMPDIR:-/tmp}"
-  case "$t" in /*) ;; *) t="$PWD/$t";; esac
   sr_validate "$t" 0 2>/dev/null && base="$(realpath -m -- "$t")"
 fi
 if [ -z "$base" ]; then
@@ -97,7 +97,7 @@ if [ -z "${STORAGE_FLOOR_MIN_BYTES:-}" ] && [ -z "${STORAGE_FLOOR_PCT:-}" ]; the
   [ -n "$fm" ] && export STORAGE_FLOOR_MIN_BYTES="$fm"
   [ -n "$fp" ] && export STORAGE_FLOOR_PCT="$fp"
 fi
-. "$HERE/storage_budget.sh" || exit 2
+. "$HERE/storage_budget.sh" || { echo "scratch_root: cannot load storage_budget.sh from $HERE" >&2; exit 2; }
 floor="$(storage_floor_bytes "$base")"; frc=$?
 [ "$frc" = 0 ] || { echo "scratch_root: no usable declared floor (STORAGE_FLOOR_MIN_BYTES / STORAGE_FLOOR_PCT, rc $frc)" >&2; exit 2; }
 free="$(storage_free_bytes "$base")" || { echo "scratch_root: cannot measure free space of $base" >&2; exit 2; }
@@ -105,5 +105,6 @@ if [ "$free" -lt "$floor" ]; then echo "scratch_root: free-space floor not met o
 if [ "$need" -gt $(( free - floor )) ]; then
   echo "scratch_root: budget $need bytes does not fit above the floor on $base (free $free, floor $floor)" >&2; exit 1
 fi
-mkdir -p -- "$base" || exit 2
-mktemp -d -- "$base/${prefix}XXXXXXXX"
+mkdir -p -- "$base" || { echo "scratch_root: cannot create $base" >&2; exit 2; }
+d="$(mktemp -d -- "$base/${prefix}XXXXXXXX")" || { echo "scratch_root: cannot create a directory in $base" >&2; exit 2; }
+printf '%s\n' "$d"

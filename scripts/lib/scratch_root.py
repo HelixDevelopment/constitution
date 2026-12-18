@@ -12,7 +12,7 @@ import atexit, os, pathlib, shutil, signal, subprocess, sys
 
 _LIB = pathlib.Path(__file__).resolve().with_name("scratch_root.sh")
 _made = []
-_installed = False
+_owner = None  # pid of the process that installed the cleanup; only that process removes the bases (a forked child must not)
 
 
 class ScratchBlind(RuntimeError):
@@ -31,11 +31,15 @@ def _rm(path):
     r = os.path.realpath(path)
     if os.path.islink(path) or not os.path.isdir(r) or r not in _made:
         return
+    try:
+        os.chmod(r, 0o700)  # the base itself may have been made unreadable by the code under test
+    except OSError:
+        pass
     for dp, dn, _ in os.walk(r):
         for d in dn:
             p = os.path.join(dp, d)
             if not os.path.islink(p):
-                os.chmod(p, 0o755)
+                os.chmod(p, 0o700)
     shutil.rmtree(r, ignore_errors=True)
 
 
@@ -92,28 +96,34 @@ def _stop_descendants():
 
 
 def _cleanup_all():
+    if _owner != os.getpid():  # a forked child inherits the handlers and the list: those belong to the parent
+        return
     _stop_descendants()
     for m in list(_made):
         _rm(m)
 
 
 def _on_signal(n, f):
-    _cleanup_all()
+    _cleanup_all()  # a no-op in a forked child
     os._exit(128 + n)
 
 
 def _make(args, prefix, need_bytes):
-    global _installed
+    global _owner
     p = subprocess.run(["bash", str(_LIB), *args, prefix, str(int(need_bytes))], capture_output=True, text=True)
     if p.returncode != 0 or not p.stdout.strip():
         cls = ScratchRefused if p.returncode == 1 else ScratchSkip if p.returncode == 77 else ScratchBlind
         raise cls("scratch_root refused (rc=%d): %s" % (p.returncode, p.stderr.strip()))
     base = os.path.realpath(p.stdout.strip())
-    if not _installed:
-        _installed = True
-        atexit.register(_cleanup_all)
-        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-            signal.signal(s, _on_signal)
+    if _owner != os.getpid():
+        first = _owner is None
+        _owner = os.getpid()
+        if first:
+            atexit.register(_cleanup_all)
+            for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                signal.signal(s, _on_signal)
+        else:
+            del _made[:]  # forked child that makes its own base: the inherited entries are the parent's, never this process's
     _made.append(base)
     return base
 
