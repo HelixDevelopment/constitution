@@ -20,25 +20,37 @@ Purpose
           argument of cp/mv, a redirection target, the target of git init/clone), wherever it came from, must be non-empty by
           construction (every assignment is a literal, `${V:?}`, a path under such a variable, or a substitution followed by a
           terminating handler) or be guarded at the use;
-    * S5  closed world: whatever the analysis cannot follow is a finding. eval, alias, source/., builtin, coproc, the `function`
-          keyword, `command` other than -v/-V, `bash -c`, `export -f`, namerefs, `printf -v`, a trap with a command string,
-          process substitution, backticks, a command substitution inside arithmetic or in an unquoted heredoc body, grouping
-          (subshell, brace group) inside a substitution, a command word that is not a plain literal (a backslash, quotes, a
-          variable, a line continuation), a function defined twice, nested, spelled `name ()` or shadowing a command, `set -o
-          pipefail` missing or switched off;
+    * S5  constructs the analysis cannot follow are findings (a NAMED list, not a proof that nothing else exists): eval, alias,
+          source/., builtin, coproc, the `function` keyword, `command` other than -v/-V, `bash -c`, `export -f`, namerefs, `printf
+          -v`, `mapfile -C`, `${!x}`, `${x@P}`, a trap with a command string, command_not_found_handle, PS0-PS4 and PROMPT_COMMAND,
+          set -a, unset of a function or nameref, process substitution, backticks, a command substitution inside arithmetic or in an
+          unquoted heredoc body, grouping (subshell, brace group) inside a substitution, a command word that is not a plain literal
+          (a backslash, quotes, a variable, a line continuation), a function defined twice, nested, spelled `name ()` or shadowing
+          a command, `set -o pipefail` missing or switched off;
+    * S6  SINKS (the round-5 replacement of the source-chasing proof): git, cd, pushd and popd may be spelled only inside the guarded
+          helpers (gitc, ginit, fixdir for git; cdt for cd), after the helper's first call of `fixdir`; every function that takes a
+          path and acts on it (gitc ginit cdt runner gate genv fingerprint ixstate) must call `fixdir`; a shell started with -c/-s/-
+          or without a script, a wrapper (env, timeout, nice, nohup, exec, time) that runs anything but a shell, `find -exec`, a command
+          head that is neither a builtin, a function of the file nor on a closed list of tools, a GIT_* variable that can redirect git,
+          T assigned more than once or not readonly, and a python snippet that can start a process, change directory or evaluate
+          text are findings. `fixdir` itself (run time: the resolved path must lie under the scratch dir, and for `repo` the git top
+          level too) is proven by executing its body, not by this text analysis;
     * S1b a creator substitution must be ONE command (the status of `clone x; true` is true's) and its assignment must not run in
           a subshell or a pipeline stage (the variable would be lost to the caller).
   Modes: check, info, sites, cut, cutcall, funcs (they feed the injection runs of the test) and instrument, census (the run-time
   census: `instrument` writes a copy whose creator functions log their caller line, `census` compares the log of one unchanged run
   with the creator calls of the text and demands EQUALITY, so a call the text analysis does not see, or a site the run never made, fails).
 Limits (stated, not hidden)
-  This is a lexical analysis of bash, not a bash interpreter. It does not model: indirect expansion (${!x}), a function body built
-  at run time, a command word produced by a glob or by IFS splitting of an unquoted expansion, `case` patterns inside a subshell
-  (the paren depth is approximate), `declare` forms other than -n/-f, a here-document used as a script (`bash <<EOF`), and any
-  construct this file's closed-world list does not name. What stands behind those gaps is not the lexical analysis: the census
-  of an unchanged run (equality of creator calls with the text), the injection of a failure at every site, and the empty-argument
-  call of every path-taking function, each executed by the test. A construct that evades both the list and the census (it
-  would have to call no creator function at a line the census attributes elsewhere) is NOT claimed to be caught.
+  This is a lexical analysis of bash, not a bash interpreter, and NO claim is made that every spelling of a creator, of git or of a
+  directory change is found. What the analysis DOES claim: the named constructs of S5 and the sink rules of S6 are findings, and a
+  text it does not understand in those respects is not silently accepted. It does not model: a function body built at run time, a
+  command word produced by a glob or by IFS splitting, `case` patterns inside a subshell (the paren depth is approximate),
+  `declare` forms other than -n/-f, and any construct that neither list names. The test file that proves the property
+  (tests/test_fixture_failure_leaves_repo_untouched.sh) runs git and cd itself and is outside this analysis. What stands behind the
+  gaps is not the lexical analysis: the run-time guard `fixdir` on every sink (proven by executing it and mutants of it), the census of an
+  unchanged run (every creator call of the run is a call of the text, as a multiset), the injection of a failure at every site with
+  each layer alone, and the empty-argument call of every path-taking function. A construct that evades the lists AND reaches
+  git or cd only through a helper cannot reach outside the scratch dir; one that reaches them without a helper is not claimed caught.
 Usage:   fixture_site_property.py <mode> <script> [args]
 Exit:    check: 0 no finding, 1 findings (printed), other modes 0, 2 usage.
 Dependencies: python3 (standard library only). Classification: universal (§11.4.17).
@@ -111,10 +123,16 @@ def lex(text, base_line=1):
                 continue
             if c in "<>" and j + 1 < n and text[j + 1] == "(":
                 LEX_FLAGS.add((line, "process substitution"))
-            if c == "<" and text.startswith("<<", j) and not text.startswith("<<<", j):
+            if c == "<" and text.startswith("<<<", j):
+                j += 3  # a here-string: its word is read as a word, never as a here-document tag (round 5, R5-3)
+                continue
+            if c == "<" and text.startswith("<<", j):
                 m = re.match(r"<<-?\s*(['\"]?)([A-Za-z_][\w]*)\1", text[j:])
                 if m:
                     pend.append((m.group(2), m.group(1) != ""))
+                    j += m.end()
+                    continue
+                LEX_FLAGS.add((line, "here-document whose tag the lexer does not model"))
             j += 1
         return j, line
 
@@ -205,6 +223,7 @@ def lex(text, base_line=1):
             i += 1
             if pend:
                 for tag, quoted in pend:
+                    found = False
                     while i < n:
                         e = text.find("\n", i)
                         e = n if e < 0 else e
@@ -212,9 +231,12 @@ def lex(text, base_line=1):
                         i = min(e + 1, n)
                         line += 1
                         if row.strip() == tag:
+                            found = True
                             break
                         if not quoted and ("$(" in row or "`" in row):
                             LEX_FLAGS.add((line - 1, "command substitution in an unquoted heredoc body"))
+                    if not found:
+                        LEX_FLAGS.add((line, "here-document %s never terminated (the rest of the file was skipped)" % tag))
                 pend = []
             continue
         if c in " \t":
@@ -267,12 +289,13 @@ def commands(toks):
                 first = ln
             cur.append((t, ln))
         else:
+            pd_cmd = pd  # the depth the command before this operator ran at (a `)` closes the subshell AFTER it)
             if t == "(" and not (cur and cur[-1][0].endswith("=")):
                 pd += 1
             elif t == ")" and pd > 0:
                 pd -= 1
             if cur:
-                out.append({"words": [w for w, _ in cur], "op": t, "line": first, "end": cur[-1][1], "sub": pd})
+                out.append({"words": [w for w, _ in cur], "op": t, "line": first, "end": cur[-1][1], "sub": pd_cmd if t == ")" else pd})
                 cur = []
             elif t in ("&&", "||", "|", "|&", "&") and out:
                 out[-1]["op"] = out[-1]["op"] or t
@@ -486,7 +509,7 @@ def handler_ok(cmds, k):
         return False
     w = cmds[k + 1]["words"]
     if w[0] != "{":
-        return terminator(w) and cmds[k + 1]["op"] not in ("|", "|&", "&")
+        return terminator(w) and cmds[k + 1]["op"] not in ("|", "|&", "&") and cmds[k + 1].get("sub", 0) <= c.get("sub", 0)
     depth, j, last = 0, k + 1, None
     while j < len(cmds):
         ws = cmds[j]["words"]
@@ -498,14 +521,18 @@ def handler_ok(cmds, k):
                 break
         elif depth == 1:
             last = ws
+            if cmds[j].get("sub", 0) > c.get("sub", 0):
+                return False  # the terminator would run in a subshell: it would not stop the script (round 5, R5-5)
         j += 1
-    return j < len(cmds) and last is not None and terminator(last)
+    # the group must not be a pipeline stage or be backgrounded: `|| { ...; exit 2; } | cat` stops nothing
+    return (j < len(cmds) and last is not None and terminator(last)
+            and cmds[j]["op"] not in ("|", "|&", "&") and cmds[k + 1].get("sub", 0) <= c.get("sub", 0))
 
 
 def expansions(masked, var):
     """forms of var in a masked word: list of (kind, text)."""
     out = []
-    for m in re.finditer(r"\$\{(%s)(:?[-=+?])?([^}]*)\}|\$(%s)(?![\w])" % (re.escape(var), re.escape(var)), masked):
+    for m in re.finditer(r"\$\{(%s)(?![\w])(:?[-=+?])?([^}]*)\}|\$(%s)(?![\w])" % (re.escape(var), re.escape(var)), masked):
         if m.group(1):
             op = m.group(2) or ""
             out.append(("guard" if op == ":?" else ("default" if op else "braced"), m.group(0)))
@@ -645,6 +672,10 @@ def closed_world(cmds, fns, text):
             bad.append("S5 command word is not a plain literal (%r): line %d: %s" % (h, c["line"], " ".join(w)[:70]))
             continue
         rest = w[k + 1:]
+        if h in ("mapfile", "readarray") and any(re.fullmatch(r"-[A-Za-z]*[Cc][A-Za-z]*", x) for x in rest):
+            bad.append("S5 %s -C/-c runs a callback string the check cannot follow: line %d" % (h, c["line"]))
+        if h in ("compgen", "complete", "bind", "enable", "let", "caller"):
+            bad.append("S5 %s evaluates text or installs a handler the check cannot follow: line %d" % (h, c["line"]))
         if h in RUNNERS:
             bad.append("S5 %s runs text or another command the check cannot follow: line %d" % (h, c["line"]))
         if h in SHELLS and any(re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", x) for x in rest):
@@ -663,6 +694,15 @@ def closed_world(cmds, fns, text):
             bad.append("S5 trap with a command string: line %d" % c["line"])
         if h == "set" and any(re.fullmatch(r"-[A-Za-z]*[a][A-Za-z]*", x) for x in rest):
             bad.append("S5 set -a: line %d" % c["line"])
+    # string-evaluation sinks that are not commands: a word that holds one is a finding wherever it stands (round 6; round 5 R5-1)
+    for c in walk(cmds):
+        for word in c["words"]:
+            if "${!" in word:
+                bad.append("S5 indirect expansion ${!x} (the name it reads is not visible): line %d" % c["line"])
+            if re.search(r"\$\{[^}]*@[A-Za-z]\}", word):
+                bad.append("S5 ${x@op} parameter transformation (@P expands a prompt string, running command substitutions): line %d" % c["line"])
+            if "command_not_found_handle" in word or re.search(r"(?<![\w])(PS[0-4]|PROMPT_COMMAND|BASH_ENV|BASH_XTRACEFD|SHELLOPTS|PS4)(?![\w])", word):
+                bad.append("S5 a hook variable or handler that runs text (command_not_found_handle, PS0-PS4, PROMPT_COMMAND, BASH_ENV, SHELLOPTS): line %d" % c["line"])
     if not re.search(r"(?m)^\s*set\b[^#\n]*-[A-Za-z]*o\s+pipefail", text) and not re.search(r"(?m)^\s*set\s+-[A-Za-z]*e[A-Za-z]*\s+-o\s+pipefail", text):
         bad.append("S5 `set -o pipefail` is not enabled: a pipeline in a substitution would hide a creator's status")
     if re.search(r"set\s+\+[A-Za-z]*o\s+pipefail", text):
@@ -748,15 +788,175 @@ def usepos(words, wi, masked):
     return False
 
 
-def call_sites(cmds, creators):
-    """every call of a creator function (a command, or a command of a substitution): (line, end line, name)."""
-    out = []
-    for c in walk(cmds):
-        w = c["words"]
-        k = cmd_word(w)
-        if k < len(w) and w[k] in creators:
-            out.append((c["line"], c["end"], w[k]))
+def loop_depths(cmds):
+    """for every command: the number of loops (for/while/until/select) it stands in (a `case` or `if` does not count)."""
+    out, stack = [], []
+    for c in cmds:
+        out.append(len(stack))
+        w0 = c["words"][0]
+        if w0 in ("for", "select") or "while" in c["lead"] or "until" in c["lead"]:
+            stack.append("loop")
+        elif w0 in ("case",) or "if" in c["lead"]:
+            stack.append("other")
+        elif w0 == "done" and stack:
+            stack.pop()
+        elif w0 in ("fi", "esac") and stack:
+            stack.pop()
     return out
+
+
+def call_sites(cmds, creators, fns=None):
+    """every call of a creator function (a command, or a command of a substitution), one entry per call (a second call on the
+    same line is a second entry): (line, end line, name, straight) where `straight` is True when the call runs exactly once per
+    run of the script: not in a function body, not in a loop."""
+    fns = fns or {}
+    inside = set()
+    for f, (a, b) in fns.items():
+        inside.update(range(a - 1, b + 1))
+    ld = loop_depths(cmds)
+    pats = case_patterns(cmds)
+    out = []
+    for k, c in enumerate(cmds):
+        if k in pats:
+            continue
+        stack = [(c, c["words"])]
+        while stack:
+            cc, words = stack.pop()
+            kk = cmd_word(words)
+            if kk < len(words) and words[kk] in creators:
+                out.append((cc["line"], cc["end"], words[kk], k not in inside and ld[k] == 0))
+            for w in words:
+                for s_ in find_subst(w)[1]:
+                    for ic in commands(lex(s_, cc["line"])):
+                        stack.append((cc, ic["words"]))
+    return out
+
+
+# S6: the sinks (round 6). The earlier rounds chased the SOURCES of a fixture path (which function makes one, in which spelling)
+# and lost to a new spelling each time. The SINKS are few: git, cd, pushd and the scripts that run git. This script may run them
+# only inside the helpers listed here, and each of those must call `fixdir` before the sink; fixdir (a run-time check, proven by
+# the injection legs of the test) refuses an empty path and any path or repository outside the scratch directory.
+SINK_WORDS = ("git", "cd", "pushd", "popd")
+# every function that takes a path and acts on it must refuse a path outside the scratch dir by calling fixdir itself
+GUARDED_FUNCS = ("gitc", "ginit", "cdt", "runner", "gate", "genv", "fingerprint", "ixstate")
+SINK_HELPERS = {"git": {"gitc": "repo", "ginit": "path", "fixdir": None}, "cd": {"cdt": "path"}}
+BUILTIN_OK = {"[", "[[", ":", "{", "}", "((", "!", "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case",
+              "esac", "in", "select", "local", "return", "shift", "unset", "export", "readonly", "set", "trap", "exit", "echo",
+              "printf", "command", "read", "true", "false", "wait", "test", "declare"}
+EXTERNAL_OK = {"mkdir", "tail", "cp", "realpath", "bash", "find", "ln", "rm", "grep", "sha256sum", "python3", "sed", "dirname",
+               "mktemp", "tr", "diff", "sort", "stat", "cat", "touch", "chmod", "env", "git", "cd", "head", "wc", "cmp"}
+MESSAGE_HEADS = {"expect", "ok", "ko", "setup_bug", "echo", "printf", "grep", "tail"}  # their arguments are text that is printed or compared
+GIT_ENV_OK = {"GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_CEILING_DIRECTORIES"}
+PY_SINKS = re.compile(r"\b(subprocess|os\.system|os\.popen|os\.exec\w*|os\.spawn\w*|os\.chdir|os\.fork|pty|shutil\.copytree|shutil\.move|"
+                      r"ctypes|importlib|__import__|runpy)\b|\b(eval|exec|compile)\(")
+
+
+def is_shell_word(x):
+    return x in SHELLS or x in ('"$BASH"', '"${BASH}"', "$BASH", "${BASH}")
+
+
+def sinks(cmds, fns, text):
+    """S6: raw git/cd/pushd only inside the guarded helpers, shells only with a script argument, a closed list of command heads,
+    the scratch dir variable assigned once, no GIT_* variable set except the allowed ones, no interpreter that can start a process."""
+    bad = []
+    owner = {}
+    for f, (a, b) in fns.items():
+        for k in range(a, b + 1):
+            owner[k] = f
+
+    def traverse():
+        for k, c in enumerate(cmds):
+            stack = [(c, c["words"])]
+            while stack:
+                cc, words = stack.pop()
+                yield k, cc, words
+                for w in words:
+                    for s_ in find_subst(w)[1]:
+                        for ic in commands(lex(s_, cc["line"])):
+                            stack.append((cc, ic["words"]))
+
+    pats = case_patterns(cmds)
+    seen_guard = {}  # helper -> index of its first call of fixdir
+    for k, c in enumerate(cmds):
+        if k in pats or c.get("brace"):
+            continue
+        f = owner.get(k)
+        if f in GUARDED_FUNCS and cmdhead(c["words"]) == "fixdir" and f not in seen_guard:
+            seen_guard[f] = k
+    for k, c, words in traverse():
+        if k in pats or c.get("brace"):
+            continue
+        kk = cmd_word(words)
+        h = words[kk] if kk < len(words) else ""
+        f = owner.get(k)
+        line = c["line"]
+        in_for_list = words and words[0] == "for"
+        # raw sink words: any word that IS git/cd/pushd/popd, as a command word or as an argument of a wrapper
+        for wi, word in enumerate(words):
+            if word in SINK_WORDS and not in_for_list and not (h == "command" and wi > kk and words[kk + 1] in ("-v", "-V")):
+                allowed = SINK_HELPERS.get(word, {})
+                if f in allowed and wi == kk:
+                    if f in seen_guard and seen_guard[f] <= k:
+                        continue
+                    if f == "fixdir":
+                        continue
+                    bad.append("S6 %s runs %s before it calls fixdir: line %d" % (f, word, line))
+                    continue
+                bad.append("S6 raw `%s` outside the guarded helpers (%s): line %d: %s" % (word, "/".join(sorted(allowed)) or "none", line, " ".join(words)[:70]))
+            # text that looks like a command line for a sink inside a quoted word (a string that a sink could evaluate)
+            if word not in SINK_WORDS and h not in MESSAGE_HEADS and re.search(r"""(?:^|["'`;&|({]\s*)(?:git|cd|pushd|popd)(?=\s)""", word) and not in_for_list:
+                bad.append("S6 a quoted word holds a command line that starts with git/cd/pushd (it could be evaluated): line %d: %s" % (line, word[:60]))
+        if kk < len(words) and h:
+            # a command head must be a builtin, a function defined here, or on the closed list of externals
+            if not (h in BUILTIN_OK or h in fns or h in EXTERNAL_OK or h.endswith("()") or is_shell_word(h) or re.fullmatch(r"GIT_[A-Z_]+", h)
+                    or h in ("{", "}", "(", ")")):
+                bad.append("S6 command %r is neither a builtin, a function of this script nor on the closed list of commands: line %d" % (h, line))
+            # shells: a script argument, never a command string, stdin script, here-document or here-string
+            for wi in range(kk, len(words)):
+                if is_shell_word(words[wi]):
+                    rest = words[wi + 1:]
+                    first = rest[0] if rest else ""
+                    if any(re.fullmatch(r"-[A-Za-z]*[cs][A-Za-z]*|-", x) for x in rest if x.startswith("-")):
+                        bad.append("S6 a shell reads a command string or its stdin (-c / -s / -): line %d: %s" % (line, " ".join(words)[:70]))
+                    elif not first or first.startswith("-") or first.startswith("<"):
+                        bad.append("S6 a shell without a script argument, or fed by a redirection of text: line %d: %s" % (line, " ".join(words)[:70]))
+            # wrappers that run another command may run only a shell with a script
+            if h in ("env", "timeout", "nice", "nohup", "exec", "time"):
+                tail = [x for x in words[kk + 1:] if not is_assign(x) and not x.startswith("-") and x != '"$@"' and not re.fullmatch(r'"?\$\{?[@*0-9]', x)]
+                if tail and not is_shell_word(tail[0]) and not re.fullmatch(r"[0-9.]+[smhd]?", tail[0]):
+                    bad.append("S6 %s runs a command other than a shell script: line %d: %s" % (h, line, " ".join(words)[:70]))
+            if h == "find" and any(x in ("-exec", "-execdir", "-ok", "-okdir") for x in words[kk + 1:]):
+                bad.append("S6 find -exec runs a command the check cannot follow: line %d" % line)
+        # GIT_* variables other than the allowed ones may not be set (GIT_DIR / GIT_WORK_TREE redirect git to the caller)
+        for word in words:
+            m = re.match(r"^(?:export\s+)?(GIT_[A-Z_]+)\+?=", word)
+            if m and m.group(1) not in GIT_ENV_OK:
+                bad.append("S6 %s is set: git may be redirected to another repository: line %d" % (m.group(1), line))
+        if h in ("export", "declare", "readonly", "local", "typeset"):
+            for word in words[kk + 1:]:
+                m = re.match(r"^(GIT_[A-Z_]+)\+?=", word)
+                if m and m.group(1) not in GIT_ENV_OK:
+                    bad.append("S6 %s is set: git may be redirected to another repository: line %d" % (m.group(1), line))
+    # the scratch dir variable: assigned once (the resolved path), then readonly
+    asg = assignments(cmds)
+    if len(asg.get("T", [])) != 1:
+        bad.append("S6 the scratch dir variable T must be assigned exactly once (it is assigned %d times)" % len(asg.get("T", [])))
+    if not any(c["words"][0] == "readonly" and "T" in c["words"][1:] for c in cmds):
+        bad.append("S6 the scratch dir variable T is not made readonly")
+    for nm in GUARDED_FUNCS:
+        if nm in fns and nm not in seen_guard:
+            bad.append("S6 helper %s never calls fixdir" % nm)
+    for nm in ("fixdir",) + GUARDED_FUNCS:
+        if nm not in fns:
+            bad.append("S6 guarded helper %s is not defined" % nm)
+    # python snippets (the lexer skips heredoc bodies, so look at the raw text): no process, chdir or code-evaluation API
+    for i, row in enumerate(text.split("\n"), 1):
+        if row.lstrip().startswith("#"):
+            continue
+        if re.search(r"python3?\b", row) or re.match(r"^(import |from \w+ import |[a-z_]+ = |sys\.|open\()", row.strip()):
+            if PY_SINKS.search(row):
+                bad.append("S6 a python snippet can start a process, change directory or evaluate text: line %d" % i)
+    return bad
 
 
 def analyse(path):
@@ -766,6 +966,7 @@ def analyse(path):
     fns = functions(cmds)
     creators = creator_set(cmds, fns)
     bad = closed_world(cmds, fns, text)
+    bad += sinks(cmds, fns, text)
 
     def loc(c):
         return "line %d: %s" % (c["line"], " ".join(c["words"])[:80])
@@ -1056,22 +1257,34 @@ def instrument(r):
 
 
 def census_compare(r, logpath):
-    """the creator calls of one real run (<line> <name>) must EQUAL the creator calls of the text: no static call the run never
-    made, no run-time call the text does not show."""
-    static = call_sites(r["cmds"], r["creators"])
-    seen = set()
+    """the creator calls of one real run (<line> <name>) must equal the creator calls of the text, as MULTISETS: every call of the
+    text ran at least once, a call that runs exactly once per run (not in a function or a loop) ran exactly as often as the text
+    shows it on its line (a second call hidden on a line that already holds one is seen), and no run-time call falls outside
+    every call of the text (the name is part of the match)."""
+    static = call_sites(r["cmds"], r["creators"], r["fns"])
+    groups = {}
+    for a, b, nm, straight in static:
+        g = groups.setdefault((a, b, nm), {"n": 0, "straight": True, "ran": 0})
+        g["n"] += 1
+        g["straight"] = g["straight"] and straight
+    seen = {}
     for row in open(logpath, encoding="utf-8").read().split("\n"):
         if row.strip():
             ln, name = row.split()
-            seen.add((int(ln), name))
+            seen[(int(ln), name)] = seen.get((int(ln), name), 0) + 1
     bad = []
-    for ln, name in sorted(seen):
-        if not any(a <= ln <= b and nm == name for a, b, nm in static):
+    for (ln, name), cnt in sorted(seen.items()):
+        keys = [k for k in groups if k[0] <= ln <= k[1] and k[2] == name]
+        if not keys:
             bad.append("run-time creator call %s at line %d is not a call site of the text (a site the analysis does not see)" % (name, ln))
-    for a, b, nm in sorted(set(static)):
-        if not any(a <= ln <= b and name == nm for ln, name in seen):
+            continue
+        groups[keys[0]]["ran"] += cnt
+    for (a, b, nm), g in sorted(groups.items()):
+        if g["ran"] == 0:
             bad.append("call site of %s at line %d was never executed by the unchanged run (the census is not equal)" % (nm, a))
-    return bad, len(set(static)), len(seen)
+        elif g["straight"] and g["ran"] != g["n"]:
+            bad.append("%s at line %d: the text shows %d call(s) and the run made %d (a call the analysis does not see)" % (nm, a, g["n"], g["ran"]))
+    return bad, sum(g["n"] for g in groups.values()), sum(seen.values())
 
 
 def main():
@@ -1104,7 +1317,7 @@ def main():
         open(sys.argv[4], "w", encoding="utf-8").write(cut(r, e["stmt"], int(sys.argv[5]) if len(sys.argv) > 5 else 1))
         return
     if mode == "funcs":
-        print("\n".join(sorted(f for f in r["taking"] if f not in ("clone", "mkfix", "rm_fixture"))))
+        print("\n".join(sorted(f for f in r["taking"] if f not in ("clone", "mkfix", "rm_fixture", "fixdir"))))
         return
     if mode == "cutcall":  # cutcall <script> <function> <out>
         open(sys.argv[4], "w", encoding="utf-8").write(cut(r, 0, call='%s "" a b c d; exit $?' % sys.argv[3]))

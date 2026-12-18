@@ -24,17 +24,33 @@
 #   (its marker is in the log), and for every function that takes a path argument one call with an empty argument is run
 #   with only the guards of the functions themselves left, which must refuse with its own message. Each MUST abort and
 #   leave the surrounding repository unchanged.
+#   Round 6 closes the SINKS instead of chasing the sources (rounds 3 to 5 each lost to a new spelling of a fixture creator):
+#     * the script under test runs git, cd and pushd ONLY inside four guarded helpers (gitc, ginit, cdt and fixdir itself) and
+#       every other command it runs is a builtin, a function of its own or on a closed list; the checker flags anything else
+#       (a raw git, cd or pushd in any position, a shell that reads a command string, a command off the list, a GIT_* variable
+#       that redirects git, a second assignment of the scratch dir T);
+#     * every helper calls fixdir before its sink, and fixdir refuses an empty path, a path that does not resolve (symlinks
+#       followed) to the scratch dir or below it, and for git a repository whose top level is not there (layer G);
+#     * layer G is proven ALONE (A, B, D and E stripped): every creator site is cut with its creator made to fail, and every
+#       reviewer-found hidden creator (a creator the analysis never lists) is made to fail too; the caller's repository must stay
+#       unchanged. A mutant that reaches git or cd with a raw spelling is refused by the checker AND shown to change the
+#       repository when the checker is not there (the control that proves the rule is needed).
 #   What is and is not proven, stated plainly:
-#     * the checker is CLOSED-WORLD: eval, alias, source, process substitution, backticks, a command word that is not a
-#       plain literal, grouping inside a substitution, a redefined or nested function and the other forms listed in the
-#       header of the checker are findings, so a call spelling it does not model cannot hide a site;
-#     * the sites are counted TWICE and compared for equality: the checker's static set of creator calls, and a census
-#       of one unchanged real run (every creator function logs its caller line); a site missing from either side fails;
-#     * path variables are found by how they are USED (git -C, cd, writers, redirections), not only from creator sites;
-#     * what stays unproven: the checker is a lexical analysis, not a bash interpreter. A construct that is neither
-#       listed as a finding nor visible to the census (it would have to run no creator function, or run it at a line
-#       the census attributes to a listed call) is not claimed to be caught; the census equality and the injection runs
-#       are the backstop, and the list of mutants below is the evidence of what was tried.
+#     * proven: with the checker's rules satisfied, the only way this script reaches git or cd on a path is a helper that
+#       refuses a path outside the scratch dir, so a fixture that failed (an empty or wrong path) cannot act on the caller's
+#       repository, whatever made the fixture; this is demonstrated by the injection runs for every creator site, every listed
+#       hidden-creator form and every function that takes a path;
+#     * NOT proven: the checker is a lexical analysis, not a bash interpreter. It does not follow heredoc bodies that are
+#       written to a file and run later, a command string built at run time by a construct it does not list, an arithmetic
+#       variable that holds text it does not see assigned, a `git` spelled by a construct that is neither a word nor a quoted
+#       command line (a name assembled at run time and run through a sink the checker does not know), or a process the
+#       script starts from a file it wrote. Nothing here claims "any spelling" is caught; the lists above and the mutants
+#       below are the evidence of what was tried;
+#     * the sites are also counted TWICE and compared as multisets: the checker's static set of creator calls, and a census of
+#       one unchanged real run (every creator function logs its caller line); a call missing from either side, or a second call
+#       on a line that already holds one, fails; this is a backstop for creators, not a proof for sinks;
+#     * the git, cd and pushd of THIS test file and of the checker are not covered by this proof: they take `${1:?}`
+#       arguments inside a mktemp sandbox only.
 # Usage: bash tests/test_fixture_failure_leaves_repo_untouched.sh
 # Exit codes: 0 pass, 1 fail, 2 setup failure.
 # Dependencies: bash, git, python3, sha256sum, mktemp, timeout.
@@ -96,7 +112,7 @@ printf '#!/usr/bin/env bash\n[[ "${1:-}" != -a || "${*: -1}" != */g1 ]] || { ech
 chmod +x "$T/shim/cp" || die chmod
 
 # variant <file> <keep>: strip from the script copy every protection layer not named in <keep>
-# (A B D E); exit 3 when a layer to be KEPT is not there to begin with.
+# (A B D E G); exit 3 when a layer to be KEPT is not there to begin with.
 variant() {
     python3 -I - "${1:?}" "${2-}" <<'PY'
 import re, sys
@@ -105,8 +121,9 @@ s = open(p, encoding="utf-8").read()
 layers = {
     "A": (r'\[ -n "\$\{1:-\}" \] \|\| setup_bug "[^"\n]*"; ', ""),
     "B": (r'(="\$\((?:clone|rm_fixture|xdg)\b[^()\n]*\)") \|\| exit 2', r"\1"),
-    "D": (r'(?m)^cd "\$\{T:\?\}" \|\| .*$', ":"),
+    "D": (r'(?m)^cdt "\$\{T:\?\}" \|\| .*$', ":"),
     "E": (r'(?m)^export GIT_CEILING_DIRECTORIES=.*$', ":"),
+    "G": (r'fixdir "[^"\n]*" (?:repo|path) \|\| setup_bug "[^"\n]*"(?:; |\n[ \t]*)', ""),
 }
 for name, (pattern, repl) in layers.items():
     if name in keep:
@@ -210,7 +227,7 @@ s|XA="$(xdg a3 ignore 'tests/')" \|\| exit 2|XA="$(xdg a3 ignore 'tests/')"|
 /^mkstub() {/,/cat >/ s|local d="${1:?}"|local d="$1"|
 s|bash "$GATE" --root "${1:?}"|bash "$GATE" --root "$1"|
 s|>"${f:?}.sg.log"|>"$f.sg.log"|
-s|(cd "${1:?}" \&\&|(cd "$1" \&\&|
+s|fixdir "${1:-}" path \|\| setup_bug "fingerprint: [^"]*"; ||
 s|^commit() {|newfix() { mkdir -p "$1/x"; }\ncommit() {|
 MUTANTS
 mutate_exact() { # <label> <old> <new>
@@ -284,6 +301,42 @@ path variable unquoted git -C@@F="$(clone m7)" || exit 2;@@G="$ZZ"; git -C $G ad
 path variable copied from a creator result@@F="$(clone m7)" || exit 2;@@F="$(clone m7)" || exit 2; H="$F"; git -C "$H" add -A;
 reviewer d5 mutant A5d5@@F="$(clone d5)" || exit 2;@@F="$(\clone d5)";
 reviewer d5 mutant A10d5b@@F="$(clone d5)" || exit 2;@@G="$(\clone d5)"; git -C "$G" add -A; git -C "$G" -c user.email=a@b -c user.name=t commit -q -m d5;
+set -a@@F="$(clone w5)" || exit 2;@@set -a; F="$(clone w5)" || exit 2;
+unset -f clone@@F="$(clone w5)" || exit 2;@@unset -f clone; F="$(clone w5)" || exit 2;
+unset -n@@F="$(clone w5)" || exit 2;@@unset -n F; F="$(clone w5)" || exit 2;
+expand_aliases alone@@F="$(clone w5)" || exit 2;@@shopt -s expand_aliases; F="$(clone w5)" || exit 2;
+here-string then escape@@F="$(clone w5)" || exit 2;@@: <<<EOT; F="$(\clone w5)";
+raw git@@F="$(clone w5)" || exit 2;@@git -C "$T" status >/dev/null; F="$(clone w5)" || exit 2;
+raw cd@@F="$(clone w5)" || exit 2;@@cd "$T"; F="$(clone w5)" || exit 2;
+raw pushd@@F="$(clone w5)" || exit 2;@@pushd "$T" >/dev/null; F="$(clone w5)" || exit 2;
+GIT_DIR set@@F="$(clone w5)" || exit 2;@@export GIT_DIR=/nonexistent; F="$(clone w5)" || exit 2;
+T reassigned@@F="$(clone w5)" || exit 2;@@T=/nonexistent; F="$(clone w5)" || exit 2;
+env git@@F="$(clone w5)" || exit 2;@@env git status >/dev/null; F="$(clone w5)" || exit 2;
+timeout git@@F="$(clone w5)" || exit 2;@@timeout 5 git status >/dev/null; F="$(clone w5)" || exit 2;
+exec git@@F="$(clone w5)" || exit 2;@@exec git status; F="$(clone w5)" || exit 2;
+indirect expansion@@F="$(clone w5)" || exit 2;@@H=git; ${!H} status; F="$(clone w5)" || exit 2;
+prompt transform@@F="$(clone w5)" || exit 2;@@X='\$(git status)'; : "${X@P}"; F="$(clone w5)" || exit 2;
+mapfile -C@@F="$(clone w5)" || exit 2;@@mapfile -C clone -c 1 -t X < /dev/null; F="$(clone w5)" || exit 2;
+bash -s here-string@@F="$(clone w5)" || exit 2;@@bash -s <<<'git status'; F="$(clone w5)" || exit 2;
+xargs sh -c@@F="$(clone w5)" || exit 2;@@echo x | xargs sh -c 'git status'; F="$(clone w5)" || exit 2;
+command_not_found_handle@@F="$(clone w5)" || exit 2;@@command_not_found_handle() { git status; }; F="$(clone w5)" || exit 2;
+PS4@@F="$(clone w5)" || exit 2;@@PS4='$(git status)'; F="$(clone w5)" || exit 2;
+handler in a pipeline@@F="$(clone w5)" || exit 2;@@F="$(clone w5)" || exit 2 | cat;
+handler in a subshell@@F="$(clone w5)" || exit 2;@@F="$(clone w5)" || ( exit 2 );
+handler group in a pipeline@@F="$(clone w5)" || exit 2;@@F="$(clone w5)" || { exit 2; } | cat;
+find -exec@@F="$(clone w5)" || exit 2;@@find "$T" -maxdepth 0 -exec git status \; ; F="$(clone w5)" || exit 2;
+python subprocess@@F="$(clone w5)" || exit 2;@@python3 -I -c 'import subprocess' ; F="$(clone w5)" || exit 2;
+gitc without fixdir@@fixdir "${1:-}" repo || setup_bug "gitc: '$1' is not inside a repository under the scratch dir"; @@
+ginit without fixdir@@fixdir "${1:-}" path || setup_bug "ginit: '$1' is not under the scratch dir"; @@
+runner without fixdir@@fixdir "${1:-}" path || setup_bug "runner: '$1' is not under the scratch dir"; @@
+cdt without fixdir@@fixdir "${1:-}" path || setup_bug "cdt: '$1' is not under the scratch dir"; @@
+ixstate without fixdir@@fixdir "$d" path || setup_bug "ixstate: '$d' is not under the scratch dir"; @@
+genv without fixdir@@ fixdir "$r" path || setup_bug "genv: '$r' is not under the scratch dir"@@
+gate without fixdir@@fixdir "${1:-}" path || setup_bug "gate: '${1:-}' is empty or not under the scratch dir"@@:
+arithmetic subscript@@F="$(clone w5)" || exit 2;@@F=$((a[$(clone w5)]));
+let with a subscript@@F="$(clone w5)" || exit 2;@@let "F=a[$(clone w5)]";
+[[ -v ]] subscript@@F="$(clone w5)" || exit 2;@@[[ -v a[$(clone w5)] ]]; F="";
+declare -i@@F="$(clone w5)" || exit 2;@@declare -i F="$(clone w5)";
 MUTANTS2
 [ "$m" -ge 70 ] || ko "mutants: only $m mutants were run"
 
@@ -293,14 +346,15 @@ MUTANTS2
 # protects), the creator named by <glob> made to fail, and the run MUST abort (a non-zero exit that is not a timeout)
 # and leave the repository unchanged.
 mkdir -p "$T/shimcut" || die shimcut
-printf '#!/usr/bin/env bash\n# fails a cp or mkdir that names $CUT_GLOB (CUT_KIND=cp|mkdir)\nme="${0##*/}"\nif [ "$me" = "${CUT_KIND:-}" ]; then for a in "$@"; do case "$a" in $CUT_GLOB) echo "%s refused (injected)" >&2; exit 1 ;; esac; done; fi\nexec "$(PATH="${CUT_REALPATH:?}" command -v "$me")" "$@"\n' "cut" >"$T/shimcut/cp"
-chmod +x "$T/shimcut/cp" && ln -sf cp "$T/shimcut/mkdir" || die "shimcut"
-run_cut_raw() { # sets CUT_RC, CUT_UNCHANGED, CUT_LOG and CUT_LAYER_MISSING; strip: 0 no layer stripped, 1 only layer B kept, 2 only the guards (A) kept
+printf '#!/usr/bin/env bash\n# fails a cp, mkdir, ln or python3 that names $CUT_GLOB (CUT_KIND=cp|mkdir|ln|python3)\nme="${0##*/}"\nif [ "$me" = "${CUT_KIND:-}" ]; then for a in "$@"; do case "$a" in $CUT_GLOB) echo "%s refused (injected)" >&2; exit 1 ;; esac; done; fi\nexec "$(PATH="${CUT_REALPATH:?}" command -v "$me")" "$@"\n' "cut" >"$T/shimcut/cp"
+chmod +x "$T/shimcut/cp" && ln -sf cp "$T/shimcut/mkdir" && ln -sf cp "$T/shimcut/ln" && ln -sf cp "$T/shimcut/python3" || die "shimcut"
+run_cut_raw() { # sets CUT_RC, CUT_UNCHANGED, CUT_LOG and CUT_LAYER_MISSING; strip: 0 no layer stripped, 1 only layer B kept, 2 only the guards (A) kept, 3 only the sink guard (G) kept
     local label="${1:?}" file="${2:?}" glob="${3:?}" kind="${4:?}" strip="${5:?}" D="$T/cut$((++ncut))" rc=0 keep=B vrc=0
     CUT_LAYER_MISSING=0; CUT_LOG="$D.log"
     surrounding "$D"
     cp "$file" "$D/$SUT" || die "place $label"
     [ "$strip" != 2 ] || keep=A
+    [ "$strip" != 3 ] || keep=G
     if [ "$strip" != 0 ]; then variant "$D/$SUT" "$keep" >/dev/null || vrc=$?; fi
     case "$vrc" in 0) ;; 3) CUT_LAYER_MISSING=1; CUT_RC=0; CUT_UNCHANGED=1; return 0 ;; *) die "variant $label" ;; esac
     g "$D" commit -q -m cut -- "$SUT" || die "commit $label"
@@ -336,13 +390,36 @@ while IFS=$'\t' read -r idx line glob head; do
     run_cut "site $idx (line $line, $head $glob)" "$T/site.sh" "$pat" "$kind" 1 "cut refused \\(injected\\)"
 done < <(sites_of "$ROOT/$SUT")
 [ "$nsites" -gt 0 ] || ko "sites: no creator site was injected (the instrument is blind)"
+# run_cut_g <label> <file> <glob> <kind>: with ONLY the sink guard (layer G) left, a failed creator leaves an empty path that no git, cd,
+# gate or runner call may act on: the run need not abort (a use of the empty path that is no sink is the business of the other
+# layers), but the injected failure MUST be reached and the surrounding repository MUST be unchanged.
+run_cut_g() {
+    run_cut_raw "$1" "$2" "$3" "$4" 3
+    if [ "$CUT_LAYER_MISSING" = 1 ]; then ko "$1: the sink guard the run needs is missing in the copy"
+    elif [ "$CUT_RC" = 124 ] || [ "$CUT_RC" = 137 ]; then ko "$1: the run timed out"
+    elif ! grep -qE -- "refused \\(injected\\)" "$CUT_LOG"; then ko "$1: the injected failure was not reached — $(tail -n 3 "$CUT_LOG" | tr '\n' ' ')"
+    elif [ "$CUT_UNCHANGED" = 0 ]; then ko "$1: the surrounding repository CHANGED (exit $CUT_RC)"
+    else ok "$1: the injected failure was reached (exit $CUT_RC) and the surrounding repository is unchanged"; fi
+}
+# the same sites with ONLY the sink guard (layer G) left: no handler (B), no empty-argument guard (A), no cd (D), no ceiling (E).
+# The failed fixture leaves an empty path; every helper that would act on it must refuse it.
+nsites3=0
+while IFS=$'\t' read -r idx line glob head; do
+    [ -n "$idx" ] || continue
+    nsites3=$((nsites3 + 1))
+    prop cut "$ROOT/$SUT" "$idx" "$T/site.sh" || die "cut site $idx"
+    bash -n "$T/site.sh" || die "cut site $idx does not parse"
+    kind=cp; pat="*/$glob"; [ "$head" = xdg ] && { kind=mkdir; pat="*/xdg_$glob/*"; }
+    run_cut_g "site $idx (line $line, $head $glob), layer G alone" "$T/site.sh" "$pat" "$kind"
+done < <(sites_of "$ROOT/$SUT")
+[ "$nsites3" = "$nsites" ] || ko "sites: layer G alone ran $nsites3 sites, the other legs $nsites"
 # every function that takes a path argument, called with an empty one
 nfn=0
 for fn in $(prop funcs "$ROOT/$SUT"); do
     nfn=$((nfn + 1))
     prop cutcall "$ROOT/$SUT" "$fn" "$T/fn.sh" || die "cutcall $fn"
     bash -n "$T/fn.sh" || die "cutcall $fn does not parse"
-    run_cut "function $fn called with an empty path argument" "$T/fn.sh" "NEVER" cp 2 "empty fixture directory|parameter null or not set"
+    run_cut "function $fn called with an empty path argument" "$T/fn.sh" "NEVER" cp 2 "empty fixture directory|parameter null or not set|empty directory"
 done
 [ "$nfn" -ge 8 ] || ko "functions: only $nfn path-taking functions were called (the instrument is blind?)"
 # the injection finds a creator that lost its handler where the spelling check never looked, and the stray commit that follows
@@ -363,8 +440,113 @@ cp "$ROOT/$SUT" "$T/nogitcguard.sh" && sed -i 's|^gitc() { \[ -n "${1:-}" \] \|\
 cmp -s "$ROOT/$SUT" "$T/nogitcguard.sh" && die "gitc mutant changed nothing"
 prop cutcall "$T/nogitcguard.sh" gitc "$T/fn.sh" || die "cutcall gitc mutant"
 run_cut_raw "gitc without its guard" "$T/fn.sh" "NEVER" cp 2
-if [ "$CUT_LAYER_MISSING" = 0 ] && ! grep -qE -- "empty fixture directory|parameter null or not set" "$CUT_LOG"; then ok "function leg: with the guard of gitc removed the refusal is not reached (the leg reports it)"
+if [ "$CUT_LAYER_MISSING" = 0 ] && ! grep -qE -- "empty fixture directory|parameter null or not set|empty directory" "$CUT_LOG"; then ok "function leg: with the guard of gitc removed the refusal is not reached (the leg reports it)"
 else ko "function leg: a gitc without its empty-argument guard still looked guarded (exit $CUT_RC)"; fi
+
+# ---- creators the analysis does not see, run: the sink guard (layer G) alone must still hold ---------------
+# The first hidden-creator mutants of the review (one anchor line replaced by a creator spelled so that no text analysis is relied on)
+# are applied to the script; each runs with ONLY the sink guard left (no handler, no empty-argument guard, no cd, no ceiling) and the
+# creator made to fail, so the path variable is empty. A mutant that reaches git or cd only by a raw spelling must instead CHANGE the
+# surrounding repository (the incident), and the property check must refuse it. Columns: label, anchor, replacement, glob, shim kind,
+# static (detected|behaviour-only), expectation (unchanged|CHANGED).
+A5='F="$(clone d5)" || exit 2;'
+while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    IFS=$'\t' read -r label new glob kind static expect <<<"${row//\~\~/$'\t'}"
+    new="${new//<NL>/$'\n'}"; new="${new//<Q>/\'}"
+    cp "$ROOT/$SUT" "$T/hc.sh" || die "copy hidden-creator mutant"
+    python3 -I - "$T/hc.sh" "$A5" "$new" <<'PY' || die "hidden-creator mutant '$label' does not apply exactly once"
+import sys
+p, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(p, encoding="utf-8").read()
+if s.count(old) != 1:
+    sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PY
+    bash -n "$T/hc.sh" || die "hidden-creator mutant '$label' does not parse"
+    if prop check "$T/hc.sh" >/dev/null; then
+        [ "$static" = behaviour-only ] && ok "hidden creator '$label': not seen by the property check (stated), the run decides" || ko "hidden creator '$label': the property check accepted it"
+    else
+        [ "$static" = detected ] && ok "hidden creator '$label': refused by the property check" || ko "hidden creator '$label': refused by the property check although recorded as behaviour-only"
+    fi
+    if [ "$expect" = unchanged ]; then
+        run_cut_g "hidden creator '$label', layer G alone" "$T/hc.sh" "$glob" "$kind"
+    else
+        run_cut_raw "hidden creator '$label'" "$T/hc.sh" "$glob" "$kind" 3
+        if [ "$CUT_LAYER_MISSING" = 0 ] && [ "$CUT_UNCHANGED" = 0 ]; then ok "hidden creator '$label': a raw git on the empty path CHANGED the surrounding repository (the incident), as recorded"
+        else ko "hidden creator '$label': expected the incident (unchanged=$CUT_UNCHANGED missing=$CUT_LAYER_MISSING)"; fi
+    fi
+done <<'HIDDEN'
+c inline cp -a~~F="$(cp -a "$BASE" "$T/d5c" && printf %s "$T/d5c")";~~*/d5c~~cp~~behaviour-only~~unchanged
+d python shutil.copytree~~F="$(python3 -I -c <Q>import shutil,sys; shutil.copytree(sys.argv[1], sys.argv[2])<Q> "$BASE" "$T/d5y" && printf %s "$T/d5y")";~~*/d5y~~python3~~detected~~unchanged
+d2 python os.makedirs~~F="$(python3 -I -c <Q>import os,sys; os.makedirs(sys.argv[1])<Q> "$T/d5z" && printf %s "$T/d5z")";~~*/d5z~~python3~~behaviour-only~~unchanged
+u cd then indirect git~~cd "$ROOT"; GX=git; H=GX; F="$(\clone d5)"; ${!H} -C "$F" add -A; ${!H} -C "$F" -c user.email=a@b -c user.name=t commit -q -m d5;~~*/d5~~cp~~detected~~CHANGED
+g indirect git without cd~~GX=git; H=GX; F="$(\clone d5)"; ${!H} -C "$F" add -A; ${!H} -C "$F" -c user.email=a@b -c user.name=t commit -q -m d5;~~*/d5~~cp~~detected~~CHANGED
+a2 prompt transform~~X=<Q>$(clone d5p)<Q>; F="${X@P}";~~*/d5p~~cp~~detected~~unchanged
+b mapfile -C~~cb() { clone d5m >/dev/null; }; mapfile -C cb -c 1 -t Z < <(echo x); F="${Z[0]:-}";~~*/d5m~~cp~~detected~~unchanged
+e bash -s here-string~~F="$(bash -s <<<"cp -a <Q>$BASE<Q> <Q>$T/d5s<Q> && printf %s <Q>$T/d5s<Q>")";~~*/d5s~~cp~~detected~~unchanged
+f xargs sh -c~~F="$(printf <Q>%s\0%s\0<Q> "$BASE" "$T/d5x" | xargs -0 sh -c <Q>cp -a "$0" "$1" && printf %s "$1"<Q>)";~~*/d5x~~cp~~detected~~unchanged
+o bash -s here-document~~F="$(bash -s <<EOT<NL>cp -a <Q>$BASE<Q> <Q>$T/d5h<Q> && printf %s <Q>$T/d5h<Q><NL>EOT<NL>)";~~*/d5h~~cp~~detected~~unchanged
+h command_not_found_handle~~command_not_found_handle() { cp -a "$BASE" "$T/d5n"; }; F="$(nosuchcmd_d5 && printf %s "$T/d5n")";~~*/d5n~~cp~~detected~~unchanged
+HIDDEN
+
+# ---- the sink guard fixdir, executed: the body of the real helper, extracted, against paths in and out of the scratch dir ------
+# fixdir is the one run-time check every git, cd and gate call passes through, so it is exercised directly (its body is cut out
+# of the script text) and each of its checks is removed in turn: a fixdir without one of them MUST be seen by this probe.
+fixdir_probe() { # <script-text-file>: 0 when the helper behaves as required
+    local f="$1" d="$T/fdp$((++nfdp))" rc=0
+    mkdir -p "$d/in/sub" "$d/inx" "$d/out" || die "fdp dirs"
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q "$d" 2>/dev/null || die "fdp outer repo"   # the scratch dir lies inside a repository
+    awk '/^fixdir\(\) \{/{p=1} p{print} p&&/^\}/{exit}' "$f" >"$d/fixdir.sh" || die "extract fixdir"
+    [ -s "$d/fixdir.sh" ] || die "fixdir body not found"
+    local tr; tr="$(realpath -e -- "$d/in")"
+    # a repository inside the scratch dir, one outside it, and a link from inside to the outside one
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q "$d/in/repo" 2>/dev/null || die "fdp repo in"
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q "$d/out/repo" 2>/dev/null || die "fdp repo out"
+    ln -s "$d/out/repo" "$d/in/link" || die "fdp link"
+    ( T="$tr"; . "$d/fixdir.sh"
+      fixdir "" path && exit 11                       # empty
+      fixdir "$d/out" path && exit 12                 # outside
+      fixdir "$d/out/repo" repo && exit 13            # a repository outside
+      fixdir "$tr/link" path && exit 14               # a link out of the scratch dir
+      fixdir "$tr/link" repo && exit 15
+      fixdir "$tr/../out" path && exit 16             # a dot-dot out
+      fixdir "${tr}x" path && exit 17                 # a sibling that merely starts with the same characters
+      fixdir "$tr" path || exit 21                    # the dir itself
+      fixdir "$tr/sub" path || exit 22                # inside
+      fixdir "$tr/nonexistent/x" path || exit 23      # not yet created, still inside
+      fixdir "$tr/repo" repo || exit 24               # a repository inside
+      fixdir "$tr/sub" repo && exit 25                # inside the scratch dir, its repository is the outer one
+      exit 0 ) >/dev/null 2>&1 || rc=$?
+    return "$rc"
+}
+nfdp=0
+rc=0; fixdir_probe "$ROOT/$SUT" || rc=$?
+if [ "$rc" = 0 ]; then ok "fixdir: refuses empty, outside, linked-out and dot-dot paths, accepts inside paths and repositories"; else ko "fixdir: the helper misbehaves (probe step $rc)"; fi
+while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    label="${row%%@@*}"; rest="${row#*@@}"; old="${rest%%@@*}"; new="${rest#*@@}"
+    cp "$ROOT/$SUT" "$T/fdm.sh" || die "copy fixdir mutant"
+    python3 -I - "$T/fdm.sh" "$old" "$new" <<'PY' || die "fixdir mutant '$label' does not apply exactly once"
+import sys
+p, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(p, encoding="utf-8").read()
+if s.count(old) != 1:
+    sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PY
+    bash -n "$T/fdm.sh" || die "fixdir mutant '$label' does not parse"
+    rc=0; fixdir_probe "$T/fdm.sh" || rc=$?
+    if [ "$rc" != 0 ]; then ok "fixdir mutant '$label' is detected (probe step $rc)"
+    elif prop check "$T/fdm.sh" >/dev/null; then ko "fixdir mutant '$label' survived"
+    else ok "fixdir mutant '$label' is detected by the property check"; fi
+done <<'FIXDIRMUT'
+no under-scratch-dir check@@    case "$p" in "${T:?}" | "${T:?}"/*) ;; *) return 1 ;; esac@@    :
+no symlink resolution@@p="$(realpath -m -- "$1")" || return 1@@p="$1"
+no repository check@@    [ "${2:-}" = repo ] || return 0@@    return 0
+repository check against the path, not the top level@@    case "$top" in "${T:?}" | "${T:?}"/*) return 0 ;; *) return 1 ;; esac@@    return 0
+prefix match instead of directory match@@case "$p" in "${T:?}" | "${T:?}"/*) ;; *) return 1 ;; esac@@case "$p" in "${T:?}"*) ;; *) return 1 ;; esac
+FIXDIRMUT
 
 # ---- census: the creator calls of ONE unchanged real run must equal the creator calls of the text --------
 # Every creator function of an instrumented copy logs `<caller line> <name>`; the run is the real script, unchanged, from the root
@@ -392,6 +574,22 @@ else grep -q "never executed" "$T/census_missing.out" && ok "census control: a s
 if prop census "$ROOT/$SUT" "$T/census_extra.log" >"$T/census_extra.out"; then ko "census control: a run-time call at a line that is no call site was accepted"
 else grep -q "not a call site" "$T/census_extra.out" && ok "census control: a run-time call the text does not show is reported" || ko "census control: refused for another reason: $(head -n 1 "$T/census_extra.out")"; fi
 
+# a call made twice that the text shows once (a straight call: not in a function, not in a loop) must be reported; a call at a call-site
+# line under the wrong creator name must be reported
+dup_refused=0; dup_tried=0
+while read -r dl dn; do
+    dup_tried=$((dup_tried + 1))
+    { cat "$CENSUS"; echo "$dl $dn"; } >"$T/census_dup.log"
+    prop census "$ROOT/$SUT" "$T/census_dup.log" >"$T/census_dup.out" || dup_refused=$((dup_refused + 1))
+done < <(sort -u "$CENSUS")
+if [ "$dup_refused" -ge 1 ]; then ok "census control: a straight call run twice is reported ($dup_refused of $dup_tried duplicated lines refused; the rest stand in a loop or a function, where repetition is expected)"
+else ko "census control: no duplicated call was ever reported ($dup_tried tried)"; fi
+read -r wl wn < <(head -n 1 "$CENSUS")
+wrong=ginit; [ "$wn" != ginit ] || wrong=clone
+{ sed 1d "$CENSUS"; echo "$wl $wrong"; } >"$T/census_name.log"
+if prop census "$ROOT/$SUT" "$T/census_name.log" >"$T/census_name.out"; then ko "census control: a call at a call-site line under another creator name was accepted"
+else ok "census control: a call under the wrong creator name is reported"; fi
+
 # ---- the real script ----------------------------------------------------------------------------
 n=0
 for case in "F1 out" "F2 out" "F1 in" "F2 in" "F2 rel"; do
@@ -413,7 +611,7 @@ prepare() { # <dir> <keep> <F1|F2>: surrounding repository holding a variant of 
     if [ "${3:?}" = F1 ]; then trim "$1/$SUT" || die "trim '$2'"; fi
     g "$1" diff --quiet || g "$1" commit -q -m variant -- "$SUT" || die "commit variant '$2'"
 }
-for keep in A B DE; do
+for keep in A B DE G; do
     for inj in F1 F2; do
         D="$T/only_${keep}_$inj"; label="layer $keep alone, $inj"
         prepare "$D" "$keep" "$inj" || continue

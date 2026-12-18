@@ -81,8 +81,8 @@ _git_scrub=(GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_INDEX_VERSION GIT_OBJECT_DI
 for _v in "${_git_scrub[@]}"; do unset "$_v"; done
 unset _v
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 2
-ROOT="$(cd "${HERE:?}/../.." && pwd)" || exit 2
+HERE="$(realpath -e -- "$(dirname -- "${BASH_SOURCE[0]}")")" || exit 2
+ROOT="$(realpath -e -- "${HERE:?}/../..")" || exit 2
 GATE="$HERE/cm_full_suite_manifest_complete.sh"
 QUIET=0
 while [ $# -gt 0 ]; do
@@ -100,9 +100,9 @@ for _f in "$GATE" "$ROOT/scripts/run_full_suite.sh" "$ROOT/scripts/full_suite/ru
     [ -f "$_f" ] || { echo "[mutation:manifest-complete] setup: missing $_f" >&2; exit 2; }
 done
 
-T="$(mktemp -d)" || { echo "[mutation:manifest-complete] setup: mktemp failed" >&2; exit 2; }
-# a relative TMPDIR gives a relative path: make it absolute before anything changes directory
-T="$(unset CDPATH; cd -- "${T:?}" && pwd -P)" || { echo "[mutation:manifest-complete] setup: cannot resolve the scratch dir" >&2; exit 2; }
+# a relative TMPDIR gives a relative path: the scratch dir is resolved (absolute, symlinks followed) once, here, before anything changes directory
+T="$(realpath -e -- "$(mktemp -d)")" || { echo "[mutation:manifest-complete] setup: cannot create or resolve the scratch dir" >&2; exit 2; }
+readonly T
 # shellcheck disable=SC2329  # invoked by the EXIT trap below
 cleanup() { [ -n "${T:-}" ] && [ -d "${T:?}" ] && rm -rf -- "${T:?}"; }
 trap cleanup EXIT
@@ -110,22 +110,40 @@ GT="$T/gate_tmp"; RT="$T/runner_tmp"; NOHOOKS="$T/nohooks"
 mkdir -p "$GT" "$RT" "$NOHOOKS" || { echo "[mutation:manifest-complete] setup: mkdir failed" >&2; exit 2; }
 # `git -C ""` and `cd ""` stay where they are, so an empty fixture path must never reach git. Layers,
 # each of which holds on its own (tests/test_fixture_failure_leaves_repo_untouched.sh):
-#   - gitc, ginit and runner refuse an empty directory;
-#   - every $(fixture) substitution is checked;
-#   - the current directory is moved into the scratch dir, and git may not look above the scratch dir
-#     (TMPDIR may lie inside a repository).
+#   - gitc, ginit, runner, gate, fingerprint and cdt refuse an empty directory (A);
+#   - every $(fixture) substitution is checked (B);
+#   - the current directory is moved into the scratch dir (D), and git may not look above the scratch dir
+#     (TMPDIR may lie inside a repository) (E);
+#   - SINKS (G): this script runs git, cd and the gate or runner only through helpers that call fixdir, which refuses a path
+#     that does not resolve (symlinks followed) to the scratch dir or below it, and for git also a repository whose top level
+#     is not there. The checker (scripts/validation/fixture_site_property.py) forbids a raw git, cd or pushd anywhere else,
+#     so a fixture that is made by a spelling nobody listed still cannot send git or cd to the caller's repository.
 export GIT_CEILING_DIRECTORIES="${T%/*}${GIT_CEILING_DIRECTORIES:+:$GIT_CEILING_DIRECTORIES}"
 [[ "$GATE" == /* ]] || GATE="$PWD/$GATE"
-cd "${T:?}" || { echo "[mutation:manifest-complete] setup: cd to the scratch dir failed" >&2; exit 2; }
 
 pass=0; fail=0; runs=0; leak=""
 ok() { pass=$((pass + 1)); [ "$QUIET" = 1 ] || echo "ok   $1"; }
 ko() { fail=$((fail + 1)); echo "FAIL $1"; }
 setup_bug() { echo "[mutation:manifest-complete] setup: $1" >&2; exit 2; }
+# fixdir <path> [repo]: success only when <path>, with symlinks resolved, is the scratch dir or below it; with `repo` the git top
+# level of <path> must be there as well. An empty path never passes. This is the only place that decides where git and cd may act.
+fixdir() {
+    [ -n "${1:-}" ] || return 1
+    local p top
+    p="$(realpath -m -- "$1")" || return 1
+    case "$p" in "${T:?}" | "${T:?}"/*) ;; *) return 1 ;; esac
+    [ "${2:-}" = repo ] || return 0
+    top="$(GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C "$1" rev-parse --show-toplevel)" || return 1
+    top="$(realpath -m -- "$top")" || return 1
+    case "$top" in "${T:?}" | "${T:?}"/*) return 0 ;; *) return 1 ;; esac
+}
+# cdt <dir>: the only cd of this script.
+cdt() { [ -n "${1:-}" ] || setup_bug "cdt: empty directory"; fixdir "${1:-}" path || setup_bug "cdt: '$1' is not under the scratch dir"; unset CDPATH; cd -P -- "$1" || setup_bug "cdt: cannot enter '$1'"; }
+cdt "${T:?}" || { echo "[mutation:manifest-complete] setup: cd to the scratch dir failed" >&2; exit 2; }
 # gitc <dir> ...: git on a fixture repository, no global/system config, no hooks, literal pathspecs.
-gitc() { [ -n "${1:-}" ] || setup_bug "gitc: empty fixture directory, refusing to run git in the current directory"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --literal-pathspecs -C "$1" -c user.email=a@b -c user.name=t -c core.hooksPath="$NOHOOKS" "${@:2}"; }
-ginit() { [ -n "${1:-}" ] || setup_bug "ginit: empty fixture directory"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q --template= "$1"; }
-runner() { [ -n "${1:-}" ] || setup_bug "runner: empty fixture directory"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TMPDIR="$RT" bash "$1/scripts/run_full_suite.sh" --root "$1" "${@:2}"; }
+gitc() { [ -n "${1:-}" ] || setup_bug "gitc: empty fixture directory, refusing to run git in the current directory"; fixdir "${1:-}" repo || setup_bug "gitc: '$1' is not inside a repository under the scratch dir"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --literal-pathspecs -C "$1" -c user.email=a@b -c user.name=t -c core.hooksPath="$NOHOOKS" "${@:2}"; }
+ginit() { [ -n "${1:-}" ] || setup_bug "ginit: empty fixture directory"; fixdir "${1:-}" path || setup_bug "ginit: '$1' is not under the scratch dir"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init -q --template= "$1"; }
+runner() { [ -n "${1:-}" ] || setup_bug "runner: empty fixture directory"; fixdir "${1:-}" path || setup_bug "runner: '$1' is not under the scratch dir"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TMPDIR="$RT" bash "$1/scripts/run_full_suite.sh" --root "$1" "${@:2}"; }
 commit() { gitc "$1" add -A && gitc "$1" commit -q -m "$2"; }
 
 # mkfix <dir>: a git repo with the real runner, two test files, a guide with a census block, and a
@@ -141,8 +159,8 @@ mkfix() {
     # the runner refuses to accept an excluded row without a ratchet ceiling (R-05); RM4 excludes one
     printf 'ceiling=1\nadopted_rows=1\n' >"$d/config/full_suite_excluded_ratchet_baseline.txt" || setup_bug "ratchet baseline in $d"
     printf '# guide\n\n<!-- census:begin -->\nx\n<!-- census:end -->\n' >"$d/docs/guides/full_suite_runner_guide.md"
-    ginit "$d" || setup_bug "git init $d"
-    gitc "$d" add -A || setup_bug "git add $d"
+    ginit "$d" || setup_bug "init of $d"
+    gitc "$d" add -A || setup_bug "staging in $d"
     runner "$d" --generate-manifest --write >"$d.gen.log" 2>&1 || setup_bug "generate in $d: $(tail -n 3 "$d.gen.log")"
     runner "$d" --sync-guide >"$d.sync.log" 2>&1 || setup_bug "sync-guide in $d: $(tail -n 3 "$d.sync.log")"
     runner "$d" --verify-manifest >"$d.verify.log" 2>&1 || setup_bug "the fresh fixture does not verify: $(tail -n 3 "$d.verify.log")"
@@ -150,6 +168,7 @@ mkfix() {
 }
 # gate <root> <log>: run the gate under test; sets RC; any file left in its TMPDIR is a leak.
 gate() {
+    fixdir "${1:-}" path || setup_bug "gate: '${1:-}' is empty or not under the scratch dir"
     RC=0; runs=$((runs + 1))
     TMPDIR="$GT" bash "$GATE" --root "${1:?}" >"$2" 2>&1 || RC=$?
     if [ -z "$leak" ] && [ -n "$(find "$GT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then leak="$2"; fi
@@ -178,7 +197,8 @@ wt_changed() { # <fixture>: the work tree or index changed, HEAD did not
         setup_bug "no-op work-tree mutation in $d"
     fi
 }
-fingerprint() { (cd "${1:?}" && find . -printf '%p\t%y\t%s\t%T@\t%m\t%i\n' | sort | sha256sum); }
+fingerprint() { [ -n "${1:-}" ] || setup_bug "fingerprint: empty directory"; fixdir "${1:-}" path || setup_bug "fingerprint: '$1' is not under the scratch dir"; find "$1" -printf '%P\t%y\t%s\t%T@\t%m\t%i\n' | sort | sha256sum; }
+ixstate() { local d="${1:?}"; fixdir "$d" path || setup_bug "ixstate: '$d' is not under the scratch dir"; sha256sum "$d/.git/index" && stat -c '%Y %i' "$d/.git/index"; }
 
 BASE="$T/base"; mkfix "$BASE"
 clone() { # <name>: a fresh copy of the base fixture; prints its path
@@ -253,9 +273,9 @@ else ko "read-only: the gate changed the inspected fixture"; fi
 # --no-optional-locks (measured, git 2.53.0); the gate must not.
 F="$(clone ro2)" || exit 2; touch -d '@2000000000' "${F:?}/tests/a/test_one.sh"
 if gitc "$F" diff-files --quiet; then setup_bug "ro2: the touched file must be stat-dirty"; fi
-ix0="$(cd "${F:?}/.git" && sha256sum index && stat -c '%Y %i' index)"
+ix0="$(ixstate "${F:?}")"
 gate "$F" "$T/ro2.log"; expect "RO2: a stat-dirty tracked file with unchanged content PASSes without a NOTE" 0 "$T/ro2.log" "PASS" "!NOTE"
-if [ "$(cd "${F:?}/.git" && sha256sum index && stat -c '%Y %i' index)" = "$ix0" ]; then ok "RO2: the gate did not refresh (rewrite) the inspected repository's index"
+if [ "$(ixstate "${F:?}")" = "$ix0" ]; then ok "RO2: the gate did not refresh (rewrite) the inspected repository's index"
 else ko "RO2: the gate rewrote the inspected repository's index (an index refresh by git diff)"; fi
 # RO3: an index git cannot read; HEAD is still judged and the NOTE says the state is unknown.
 F="$(clone ro3)" || exit 2; printf 'not an index\n' >"${F:?}/.git/index"
@@ -415,7 +435,7 @@ expect "X4: no git on PATH (a runner on disk) is BLIND and says why" 2 "$T/x4.lo
 # ---- caller's default git files, layouts, fsmonitor, runner temp (review round 2, N1 N2 N6) -----
 # genv <root> <log> <VAR=value>...: run the gate with extra environment; sets RC (like gate()).
 genv() {
-    local r="${1:?}" glog="${2:?}"; shift 2
+    local r="${1:?}" glog="${2:?}"; shift 2; fixdir "$r" path || setup_bug "genv: '$r' is not under the scratch dir"
     RC=0; runs=$((runs + 1))
     env "$@" TMPDIR="$GT" bash "$GATE" --root "$r" >"$glog" 2>&1 || RC=$?
     if [ -z "$leak" ] && [ -n "$(find "$GT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then leak="$glog"; fi
