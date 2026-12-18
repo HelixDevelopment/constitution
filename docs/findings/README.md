@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 9
-**Last modified:** 2026-12-17T00:13:04Z
+**Revision:** 10
+**Last modified:** 2026-12-18T00:00:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**28 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
+**29 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
 this index; each is linked below.)
 
 | Document | What it holds |
@@ -29,6 +29,7 @@ this index; each is linked below.)
 | [v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09](v74_wrapup_unfiled_items_2026-12-09.md) | Twelve owed items with no tracker row, held here until the id allocator lands on `main`; deduplicated against the main DB. |
 | [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |
 | [Verification of four agent-reported findings — v76](verification_v76.md) | Verification of four agent-reported findings in v76: what each claim was measured to be. |
+| [Proposal — HLBA-2 local build assurance, server release gate, Flutter label rule, scanner exit parsing](hlba2_and_server_release_gate_proposal.md) | Draft amendment text for §11.4.246 and §11.4.298 after the 2026-12-18 decision that CON-641 is the HLBA-2 control; a proposal, not landed. |
 | [Agent brief sizing — an entire wave was lost to over-scoped briefs](agent-brief-sizing.md) | A wave of 10 parallel agents was lost to over-scoped briefs; the document records what happened and the sizing lesson. |
 | [Anthropic subscriptions cannot be distinguished by credential — the guarantee must be honest](anthropic-identity-impossible.md) | The stored `anthropic` credential carries exactly four fields, none identifying the account, so the distinct-subscription guarantee must be stated honestly (a design constraint, not a bug). |
 | [Claude API failure — root cause: no slot is published, so every route returns 401](claude-api-failure-root-cause.md) | First diagnosis of the operator's Claude API failure (no slot published, every route 401); corrected by `live-model-verification.md`. |
