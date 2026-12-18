@@ -116,7 +116,7 @@ cell() {
     want_calls=""; want_skips="$skips"
     [ "$state" = "$before" ] || v+="a refusal changed the state file: [$state] was [$before]"$'\n'
     cnt "$log" "skip kind=$kind reason=fail-closed-memory-ceiling"; [ "$CN" = 1 ] || v+="no single fail-closed log line"$'\n'
-    cnt "$out" "fail closed"; [ "$CN" -ge 1 ] || v+="stdout does not say fail closed"$'\n'
+    cnt "$out" "skipped (memory pressure cannot be measured: fail closed; the starvation bound never overrides this)"; [ "$CN" -ge 1 ] || v+="stdout lacks the exact refusal line"$'\n'
     cnt "$log" "starvation-bound"; [ "$CN" = 0 ] || v+="starvation override logged over a memory refusal"$'\n'
   else
     cnt "$log" "fail-closed"; [ "$CN" = 0 ] || v+="refused although memory PSI is usable"$'\n'

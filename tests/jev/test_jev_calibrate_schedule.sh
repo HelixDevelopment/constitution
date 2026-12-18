@@ -302,15 +302,25 @@ units_ok() { # units_ok <dir of installed units> — prints what would hide exit
   for f in "$1"/*.service; do
     n=$((n + 1))
     grep -qx 'Type=oneshot' "$f" || printf '%s: not Type=oneshot\n' "${f##*/}"
-    grep -nE '^(SuccessExitStatus|RestartForceExitStatus|RemainAfterExit)=|^ExecStart=[@:+!]*-' "$f" | sed "s|^|${f##*/}: |"
-    grep -nE '^ExecStart=.*(\|\||; *(true|exit))' "$f" | sed "s|^|${f##*/}: |"
+    grep -nE '^[[:space:]]*(SuccessExitStatus|RestartForceExitStatus|RemainAfterExit)[[:space:]]*=|^[[:space:]]*ExecStart[[:space:]]*=[[:space:]]*[@:+!]*-' "$f" | sed "s|^|${f##*/}: |"
+    grep -nE '^[[:space:]]*ExecStart[[:space:]]*=.*(\|\||; *(true|exit))' "$f" | sed "s|^|${f##*/}: |"
   done
   [ "$n" = 4 ] || printf 'services found: %s, want 4\n' "$n"
 }
+HELP="$(bash "$SCH" --help 2>&1)"
+assert_contains_text() { case "$1" in *"$2"*) ok "$3" ;; *) fail "$3 (help text lacks [$2])" ;; esac; }
+assert_contains_text "$HELP" 'daily|weekly|trigger|stale' "T10 help lists all four run kinds, stale included"
+assert_contains_text "$HELP" 'enable --now the 4 timers' "T10 help says 4 timers"
 mkdir -p "$T/t10u"; JEV_SYSTEMD_USER_DIR="$T/t10u" JEV_SYSTEMCTL=true bash "$SCH" --apply >/dev/null 2>&1
 assert_eq "" "$(units_ok "$T/t10u")" "T10 the four installed services leave exit status 2 a failure"
 cp -r "$T/t10u" "$T/t10um"; printf 'SuccessExitStatus=2\n' >> "$T/t10um/jev-calibrate.service"; sed -i 's/^ExecStart=/ExecStart=-/' "$T/t10um/jev-calibrate-weekly.service"
 assert_eq 2 "$(units_ok "$T/t10um" | wc -l)" "T10 golden-bad: a masking SuccessExitStatus and an ignored ExecStart are both reported"
+cp -r "$T/t10u" "$T/t10us"; printf 'SuccessExitStatus = 2\n' >> "$T/t10us/jev-calibrate.service"
+assert_eq 1 "$(units_ok "$T/t10us" | wc -l)" "T10 golden-bad: a spaced 'SuccessExitStatus = 2' is reported (systemd parses it)"
+cp -r "$T/t10u" "$T/t10ui"; printf '  SuccessExitStatus=2\n' >> "$T/t10ui/jev-calibrate.service"
+assert_eq 1 "$(units_ok "$T/t10ui" | wc -l)" "T10 golden-bad: an indented 'SuccessExitStatus=2' is reported (systemd parses it)"
+cp -r "$T/t10u" "$T/t10ue"; sed -i 's/^ExecStart=/  ExecStart = -/' "$T/t10ue/jev-calibrate-weekly.service"
+assert_eq 1 "$(units_ok "$T/t10ue" | wc -l)" "T10 golden-bad: a spaced and indented ExecStart with the ignore-failure prefix is reported"
 assert_eq 4 "$(grep -l 'exit status 2' "$T/t10u"/*.service | wc -l)" "T10 each installed service says why status 2 fails it"
 t10m() { # t10m <name> <old> <new>
   local d="$T/t10_$1"; mkdir -p "$d"; cp -r "$WR/." "$d/"

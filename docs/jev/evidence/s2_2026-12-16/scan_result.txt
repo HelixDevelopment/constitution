@@ -1,5 +1,7 @@
 files scanned: 168
 control needle, positive (the name in a scratch file; must be 1): 1
+control needle, positive upper-case (must be 1): 1
+control needle, positive NUL-binary (must be 1): 1
 control needle, negative (a fabricated token in the tree; must be 0): 0
 files under . carrying the local username <U>: 0
 PASS: no file carries the username

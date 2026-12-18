@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 13 |
+| Revision | 14 |
 | Created | 2026-10-23 |
-| Last modified | 2026-12-15T22:40:45Z |
+| Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
 | Status summary | Symptom, cause, action, and the command that shows which it is. |
 | Authority | Constitution §11.4.279–§11.4.286. The canonical anchor texts and the scripts govern where this document and they disagree. |

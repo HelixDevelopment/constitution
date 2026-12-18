@@ -2,8 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-16 |
+| Last modified | 2026-12-18 |
 | Status | DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim); implemented in review round 10. Exit status: DECIDED by the operator 2026-12-16 (relayed by the conductor, not verbatim): 2 |
 | Roadmap-Item | UNFILED - owed (jev calibration adaptive, review round 5) |
 | Evidence class | UNIT / GATE-LOGIC (tests/jev/test_jev_calibrate_unreadable_matrix.sh and its _status shard, test_jev_calibrate_hard_ceiling.sh, test_jev_calibrate_schedule_production.sh) |

@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 8
-**Last modified:** 2026-12-15T13:30:00Z
+**Revision:** 9
+**Last modified:** 2026-12-18T00:00:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**15 documents.**
+**17 documents.**
 
 | Document | What it holds |
 | --- | --- |
@@ -28,6 +28,8 @@ nothing here is invented (§11.4.6).
 | [v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09](v74_wrapup_unfiled_items_2026-12-09.md) | Twelve owed items with no tracker row, held here until the id allocator lands on `main`; deduplicated against the main DB. |
 | [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |
 | [Verification of four agent-reported findings — v76](verification_v76.md) | Verification of four agent-reported findings in v76: what each claim was measured to be. |
+| [Scheduler policy: unreadable PSI / loadavg input (operator decision 2026-12-16)](jev_scheduler_unreadable_psi_policy.md) | When the memory pressure input is unreadable the Jev calibration scheduler fails closed (exit 2); CPU PSI and loadavg stay log-and-continue. |
+| [Jev calibration: owed items found in review round 1 (fresh budget) of `vehicle/jev-calib-adaptive`](jev_calibration_owed_2026-12-16.md) | Owed items with no tracker id (UNFILED - owed), held here until the id allocator lands. |
 
 ## Machine-readable companions
 

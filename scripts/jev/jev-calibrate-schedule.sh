@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # jev-calibrate-schedule.sh — scheduler for jev-calibrate.sh (§11.4.285; J-04, 2026-12-01).
 #
-# Installs/uninstalls three systemd --user timer units and runs the gated calibration they trigger:
+# Installs/uninstalls four systemd --user timer units and runs the gated calibration they trigger:
 #   jev-calibrate.timer          daily        (low CPU/IO priority, host-load gated)
 #   jev-calibrate-weekly.timer   weekly       full recalibration (larger sample, JEV_CALIBRATE_WEEKLY_SAMPLE, default 200)
 #   jev-calibrate-trigger.timer  every 15 min runs calibration only when >= JEV_CALIBRATE_TRIGGER_N (default 200) NEW
 #                                calibratable rows exist in calibration-samples.jsonl since the last run
 #                                (watermark: samples_watermark_ts in jev-calibration-status.json)
+#   jev-calibrate-stale.timer    hourly       recalibrates only when the constitution revision / decision-model version changed
 # Manual `jev-calibrate.sh --now` is unchanged and independent.
 #
 # Usage:
 #   jev-calibrate-schedule.sh                 dry-run (default): print the units that would be installed, change nothing
-#   jev-calibrate-schedule.sh --apply         write units to the systemd USER dir, daemon-reload, enable --now the 3 timers
+#   jev-calibrate-schedule.sh --apply         write units to the systemd USER dir, daemon-reload, enable --now the 4 timers
 #   jev-calibrate-schedule.sh --uninstall [--apply]   dry-run by default; with --apply disable + remove ONLY our units
 #   jev-calibrate-schedule.sh --status        show whether units are installed
-#   jev-calibrate-schedule.sh --run daily|weekly|trigger   (what the services execute) host-load gate, then jev-calibrate.sh --now
+#   jev-calibrate-schedule.sh --run daily|weekly|trigger|stale   (what the services execute) host-load gate, then jev-calibrate.sh --now
 #
 # Test seams JEV_PSI_CPU_FILE / JEV_PSI_MEM_FILE / JEV_LOADAVG_FILE / JEV_NPROC feed the host-safety gate, so they are honoured ONLY with
 # JEV_TEST=1. Every numeric knob (MAX_CPU_PSI, MAX_MEM_PSI, MAX_LOAD_PER_CPU, HARD_MEM_PSI, MAX_BUSY_SKIPS, TRIGGER_N, WEEKLY_SAMPLE)

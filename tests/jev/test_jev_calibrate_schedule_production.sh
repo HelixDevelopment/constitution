@@ -67,7 +67,7 @@ cell() {
   [ "$(grep -c 'unreadable:' "$d/o")" = "$notes" ] || v+="notes=$(grep -c 'unreadable:' "$d/o")/want $notes "
   if [ "$unusable" = 1 ]; then
     [ "$after" = "$before" ] || v+="state changed "
-    case "$out" in *"fail closed"*) ;; *) v+="no fail-closed line " ;; esac
+    case "$out" in *"skipped (memory pressure cannot be measured: fail closed; the starvation bound never overrides this)"*) ;; *) v+="no exact refusal line " ;; esac
   else
     if [ "$hard" = 0 ] && [ "$busy" = 0 ]; then want_calls="called --now$extra par="; want_skips=0
     elif [ "$hard" = 1 ]; then want_skips=$((start + 1)); case "$out" in *"never overridden"*) ;; *) v+="no never-overridden line " ;; esac

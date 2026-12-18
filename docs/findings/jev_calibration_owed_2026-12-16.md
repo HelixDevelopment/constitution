@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-16 |
-| Last modified | 2026-12-16 |
+| Last modified | 2026-12-18 |
 | Status | active |
 | Scope | `scripts/jev/jev-calibrate.sh`, `scripts/jev/jev-calibrate-schedule.sh` |
 

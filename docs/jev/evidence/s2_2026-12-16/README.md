@@ -72,3 +72,15 @@ suite). UNCONFIRMED: this list is what the author enumerated; a reviewer may fin
 - `ps` exiting 0 with no output is not tested (only a failing `ps`).
 - P1 (the §11.4.285 promotion rule) is untouched and still owed. The literal username in other tracked documents is still owed.
 - The mutants inside the test files stop at the first batch with a mismatch; a `KILLED` line is not a total over all cells.
+
+## Review follow-ups (independent review of `c42be7eb`, verdict GO-with-follow-ups)
+
+Fixed after that review (no source behaviour changed; the exit-2 line is untouched):
+
+- F1: the T10 unit check is whitespace-tolerant (`SuccessExitStatus = 2`, indented `SuccessExitStatus=2`, spaced and indented `ExecStart = -`); three new golden-bad fixtures; the reviewer mutants RM7 and RM10 applied to `jev-calibrate.service.in` now fail T10.
+- F2/F4: the documents are linked from `docs/jev/README.md` and `docs/findings/README.md`; revision headers bumped.
+- F3: the two r10 survivor `.py` files moved to `r10_2026-12-16/survivors/fixtures/` with `fixture` rows in `config/full_suite_manifest.tsv`.
+- F6: `scan_username.sh` is case-insensitive and reads binary files (`grep -rial`), with an upper-case and a NUL-binary positive needle; `scan_result.txt` regenerated.
+- F7(b): the scheduler help text lists `stale` and says 4 timers (comment text only).
+- F8: the matrix and production tests pin the exact refusal line.
+- `SHA256SUMS` of this directory was regenerated after the edits above (coherently: every file but itself, sorted `LC_ALL=C`).
