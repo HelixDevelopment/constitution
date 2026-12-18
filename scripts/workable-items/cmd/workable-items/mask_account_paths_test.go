@@ -167,7 +167,7 @@ func TestMaskAccountPathsRebuildsFreedPages(t *testing.T) {
 // text, must make it fail and not report a clean file.
 func TestMaskAccountPathsFailsWhenBytesRemain(t *testing.T) {
 	dbPath, _ := seedNamed(t, t.TempDir())
-	maskExec(t, dbPath, `CREATE VIEW leak AS SELECT '/home/`+fakeAccount+`/in-schema' AS p`)
+	maskExec(t, dbPath, `CREATE TABLE leak(p TEXT DEFAULT '/home/`+fakeAccount+`/in-schema')`)
 	args := []string{"--db", dbPath, "--account", fakeAccount, "--apply"}
 	// A post-write residue has its own exit code, so a caller can tell it from a
 	// refused run that wrote nothing.
@@ -495,7 +495,6 @@ func TestMaskValueNestedRootsLongestWins(t *testing.T) {
 }
 
 func TestMaskResidueReadsSidecars(t *testing.T) {
-	nameRE := regexp.MustCompile("(?i)" + fakeAccount)
 	for _, suffix := range []string{"", "-wal", "-journal"} {
 		db := filepath.Join(t.TempDir(), "x.db")
 		for _, s := range []string{"", suffix} {
@@ -507,7 +506,7 @@ func TestMaskResidueReadsSidecars(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if held, err := maskResidue(db, nameRE); err != nil || held != "x.db"+suffix {
+		if held, err := maskResidue(db, fakeAccount); err != nil || held != "x.db"+suffix {
 			t.Errorf("name in %q: held=%q err=%v", "x.db"+suffix, held, err)
 		}
 	}

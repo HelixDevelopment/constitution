@@ -1,6 +1,6 @@
 # Local account name masking — structural replacement
 
-**Revision:** 7
+**Revision:** 8
 **Last modified:** 2026-12-18T13:00:00Z
 
 ## Class
@@ -355,3 +355,125 @@ round 3, finding R2-1); it was not accidental, so it is linked from `docs/qa/REA
 R4-6: README states that `meta.last_modified` moves only for a masked meta row and that `VACUUM` may renumber
 implicit rowids. R4-7: the committed `docs/workable_items.db` was written by the round-1 verb (history rows dated
 2026-12-16); its masked values equal the current verb's, `items.last_modified` did not move for that run.
+
+## v2 review round 5 (structural round 6, fresh budget): fail closed, compare the final state
+
+Verdict of round 5 `NO-GO` (R5-1 blocking). Round 3, round 4 and round 5 each found a member of the same class:
+the post-write safety check reasoned about things it had enumerated (an allowed set, a type from
+`pragma_table_list`, a column list), and the next review found a thing that was not on the list. The earlier
+statement in this file that the class was "closed" for every write is withdrawn: an enumerated allowed set cannot
+be closed, and no claim of that kind is made for the replacement either. What changed is the shape of the check.
+
+| Part | Before | Now |
+| --- | --- | --- |
+| what the verb accepts | everything not on a list of refused features, then an invariant over what it had enumerated | it REFUSES (exit 1, file untouched, also on a dry run) any database feature it cannot fully analyse: encoding other than UTF-8, trigger, view the tracker schema does not declare, virtual table (decided by `sqlite_master`, not by a pragma type), table SQLite classes as shadow, `WITHOUT ROWID` table, any foreign key, an `item_history` with other columns |
+| what is verified after the writes | the cells outside an allowed set were compared; allowed cells were excluded (R5-1: a stamp's foreign-key action could reset a planned cell after its read-back) | the expected final value of EVERY cell of every table is computed from the snapshot before the first write and the plan alone, and the snapshot after the last write (stamps and audit rows included) must equal it cell by cell; schema hash and table list too |
+| stamp time and audit row | `datetime('now')` inside the statements; id left to AUTOINCREMENT | one time read from SQLite and written as a value; the audit row id decided in Go (`max(id, sequence) + 1`), all ten columns written; the expected `sqlite_sequence` value computed in Go |
+| residue | raw UTF-8 bytes only; a UTF-16 database or a name split across pages gave "raw file holds no occurrence" (R5-3) | decoded check (every column of `sqlite_master`, every cell, blobs also as UTF-16) AND raw bytes (UTF-8, UTF-16LE, UTF-16BE, ASCII case folded) of the file, `-wal` and `-journal`; the success line only when both are clean; a name a b-tree splits across non-adjacent pages is found by the decoded check only |
+| `-0.0` (R5-4) | `quote()` prints it as `0.0` | the snapshot also keeps the IEEE bits of every REAL |
+
+Deviation from "refuse any view": the real tracker schema declares one view (`test_diary_summary`), so refusing all
+views would refuse the real tracker. The views declared in the embedded schema are allowed by name; any other view is
+refused. `WITHOUT ROWID` tables are refused outright, so the ordinal-key code for them was removed.
+
+Probes of the round adopted as tests: Q1, Q1b, Q2, Q2b, Q3, Q3b, Q4, Q5 (refusals or exit 4, with messages), Q6 to
+Q13 and Q9b (seams between the cell writes and the commit), plus seams after the stamps and the audit rows
+(`TestMaskR6AfterStamps*`) that change a planned cell, a stamp, the audit row, the sequence, the schema text.
+
+Mutants of this round, each an exact-once replacement on a copy of the module, the whole `^TestMask` suite as the
+detector (killed = the suite fails). Reviewer mutants NM1, NM3, NM4, NM5, NM8 and the earlier M18, M21 were mutants
+of the removed enumeration code, so they no longer exist as such; their equivalents in the replacement are the
+mutants E2, E2b (stamp expectation), V3, V4, V5 (cell comparison), E4, E4b, E4c, E4d, H1 (sequence expectation) and
+the seam tests Q6 to Q13, all killed. The earlier claim that M18 and M21 were EQUIVALENT is withdrawn: the reviewer's
+Q6 and Q7 showed they were not. NM6 (ordinal key of a `WITHOUT ROWID` table) is gone with the code; its equivalent
+is "disable the refusal", G6, killed.
+
+67 mutants of the new code (60 killed, 7 survivors, all judged below); the table shows the first failing test:
+
+| Mutant | Result | First test that fails |
+| --- | --- | --- |
+| C1-zero-logical-off | KILLED | TestMaskR6ZeroCellSchemaTextAcrossOverflowSplit |
+| C12-snapshot-accepts-noRowid | KILLED | TestMaskR5SnapshotCoversSequenceAndRefusesVirtualTables |
+| C13-generated-check-off | KILLED | TestMaskR3GeneratedColumnHoldsNameOnItsOwn |
+| C17-audit-replace | KILLED | TestMaskR5AuditInsertDoesNotReplace |
+| C18-views-regex-empty | KILLED | TestMaskAccountPaths |
+| C19-success-line-unconditional | KILLED | TestMaskR6RawBytesSeeWhatTheDecodedCheckCannot |
+| C2-post-vacuum-logical-off | KILLED | TestMaskR6SchemaTextAcrossOverflowSplit |
+| C3-raw-off | KILLED | TestMaskR6RawBytesSeeWhatTheDecodedCheckCannot |
+| C5-zero-raw-clean-returns | KILLED | TestMaskAccountPathsZeroCellsStillCleansFreedPages |
+| C6-stamp-count | KILLED | TestMaskR5StampMustTouchTheRowsFound |
+| E1-meta-stamp | KILLED | TestMaskAccountPaths |
+| E2-items-stamp | KILLED | TestMaskAccountPathsBumpsModificationStamps |
+| E2b-stamp-value | KILLED | TestMaskAccountPathsBumpsModificationStamps |
+| E3-audit-reason | KILLED | TestMaskAccountPaths |
+| E3b-audit-by | KILLED | TestMaskAccountPaths |
+| E3c-audit-created | KILLED | TestMaskAccountPaths |
+| E3d-audit-evidence | KILLED | TestMaskAccountPaths |
+| E3e-audit-source | KILLED | TestMaskAccountPaths |
+| E3f-audit-ondate | KILLED | TestMaskAccountPaths |
+| E3g-audit-eventtype | KILLED | TestMaskAccountPaths |
+| E3h-audit-atm | KILLED | TestMaskAccountPaths |
+| E3i-audit-id | KILLED | TestMaskAccountPaths |
+| E4-seq-existing | KILLED | TestMaskAccountPaths |
+| E4b-seq-new-row | KILLED | TestMaskAccountPathsLegacyRowidGap |
+| E4c-seq-new-name | KILLED | TestMaskAccountPathsLegacyRowidGap |
+| E4d-seq-last | KILLED | TestMaskAccountPathsKeepsValidateClean |
+| E5-mustexist | KILLED | TestMaskR6ExpectedFinalStateRefusesWhatItCannotAccountFor |
+| E6-planned-value | KILLED | TestMaskAccountPaths |
+| G1-enc | KILLED | TestMaskR6Utf16DatabaseIsRefused |
+| G2-trigger | KILLED | TestMaskR3AnyTriggerRefusesTheRun |
+| G3-view | KILLED | TestMaskR5SQLiteFeatureEnumeration |
+| G3b-view-allow-all-known | KILLED | TestMaskAccountPaths |
+| G4-virtual-rootpage | SURVIVED |  |
+| G4b-virtual-regex | SURVIVED |  |
+| G4c-virtual-off | KILLED | TestMaskR3VirtualTableFTS |
+| G5-shadow | SURVIVED |  |
+| G6-norowid | KILLED | TestMaskR3WithoutRowid |
+| G7-fk | KILLED | TestMaskR3ForeignKeyOnUpdateActions |
+| G8-gate-not-called | KILLED | TestMaskR3AnyTriggerRefusesTheRun |
+| G9-problems-ignored | KILLED | TestMaskR3AnyTriggerRefusesTheRun |
+| H1-seq-gt-max | KILLED | TestMaskR6AuditIDFollowsTheSequenceAboveTheMaximum |
+| H2-columns | KILLED | TestMaskR6HistoryTableWithAnotherColumnIsRefused |
+| H3-two-seq-rows | KILLED | TestMaskR6TwoSequenceRowsAreRefused |
+| H4-autoinc | KILLED | TestMaskAccountPaths |
+| H5-nextid | KILLED | TestMaskAccountPaths |
+| R1-be | KILLED | TestMaskR6RawResidueEncodings |
+| R1b-upper | SURVIVED |  |
+| R1c-fold | KILLED | TestMaskR6RawResidueEncodings |
+| R1d-wal | KILLED | TestMaskR6RawResidueEncodings |
+| R1e-journal | KILLED | TestMaskR6RawResidueEncodings |
+| R2-utf16 | KILLED | TestMaskR6LogicalResidue |
+| R2b-schema-scan | KILLED | TestMaskR6LogicalResidue |
+| R2c-validutf8 | SURVIVED |  |
+| R2d-table-scan-off | KILLED | TestMaskR6LogicalResidue |
+| S1-negzero | KILLED | TestMaskR6SnapshotSeesNegativeZero |
+| S2-fp-real-quote | KILLED | TestMaskAccountPaths |
+| S3-schema-sql | KILLED | TestMaskR6AfterStampsSchemaTextOnlyChanged |
+| S3b-schema-rootpage | SURVIVED |  |
+| S4-gen-cols-not-skipped | KILLED | TestMaskR3GeneratedColumns |
+| S5-fp-typeof | KILLED | TestMaskAccountPaths |
+| V1-schema | KILLED | TestMaskR6AfterStampsSchemaTextOnlyChanged |
+| V2-tables | SURVIVED |  |
+| V3-deleted | KILLED | TestMaskR3SnapshotSeesWhatTheCellWritesMayNotChange |
+| V4-differs | KILLED | TestMaskR3SnapshotSeesWhatTheCellWritesMayNotChange |
+| V5-added | KILLED | TestMaskR3SnapshotSeesWhatTheCellWritesMayNotChange |
+| V6-verify-not-called | KILLED | TestMaskR3UnplannedChangeAfterTheCellWritesRefusesTheRun |
+| V7-after-before-stamps | KILLED | TestMaskR6AfterStampsAuditRowChanged |
+
+Survivors, judged:
+
+- G4 (rootpage test), G4b (regex test): a virtual table always has root page 0 and a `CREATE VIRTUAL TABLE` text;
+  each test duplicates the other. Removing both together (G4c) is killed. EQUIVALENT in effect, kept as defence.
+- G5 (shadow test by `pragma_table_list`): a shadow table is classed so only while its virtual table exists, and
+  that table is refused first. EQUIVALENT in effect.
+- V2 (table list compare): the table list is derived from `sqlite_master`, whose hash is compared separately.
+- S3b (`rootpage` in the schema hash): a changed root page with an equal schema text, names and cells needs
+  `writable_schema` and is corruption; no test builds it. Not claimed covered.
+- R1b (upper-case raw pattern): the raw search folds ASCII case, so the lower-case pattern covers it.
+- R2c (`ToValidUTF8` before the name match): the regular expression matches the name in invalid UTF-8 too.
+
+Not covered, stated: a raw-file search cannot find a name split over two non-adjacent pages (the decoded check
+does); a UTF-16 blob read at an odd offset is found by the raw bytes only; a leftover `-wal` is deleted by SQLite
+when the file is opened, so no test reaches a raw hit from a sidecar through the verb (the helper is tested on its
+own); the lost-update class in `update` and `reopen` stays owed
+([findings](workable_items_lost_update_state_read_outside_tx.md)).

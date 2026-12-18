@@ -175,40 +175,32 @@ func TestMaskR3GeneratedColumnHoldsNameOnItsOwn(t *testing.T) {
 // --- virtual tables -------------------------------------------------------
 
 func TestMaskR3VirtualTableFTS(t *testing.T) {
-	for _, tc := range []struct {
-		mod, body string
-		wantOK    bool
-	}{
-		// The term holds the whole name as a contiguous blob in the module's index
-		// (ftab_segdir.root): the verb cannot rewrite a blob, so it refuses, honestly.
-		{"fts4", mk3Home + "/n", false},
-		// Shared prefix with "alice": the term is stored prefix-compressed, no blob
-		// holds the name, the run masks and exits 0.
-		{"fts4", "alice " + mk3Home + "/n", true},
-		{"fts3", "alice " + mk3Home + "/n", true},
-		{"fts5", "alice " + mk3Home + "/n", true},
+	// R6: a virtual table is refused outright, whatever the module and the content:
+	// its stored content and shadow tables cannot be compared cell by cell.
+	for _, tc := range []struct{ mod, ddl string }{
+		{"fts4", `CREATE VIRTUAL TABLE ftab USING fts4(body)`},
+		{"fts3", `CREATE VIRTUAL TABLE ftab USING fts3(body)`},
+		{"fts5", `CREATE VIRTUAL TABLE ftab USING fts5(body)`},
+		{"fts4-contentless", `CREATE VIRTUAL TABLE ftab USING fts4(content="", body)`},
 	} {
-		t.Run(tc.mod+"/"+strings.ReplaceAll(strings.ReplaceAll(tc.body, fakeAccount, "U"), "/", "_"), func(t *testing.T) {
-			dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
-			if err := mk3Raw(t, dbPath, `CREATE VIRTUAL TABLE ftab USING `+tc.mod+`(body)`,
-				`INSERT INTO ftab(body) VALUES ('`+tc.body+`')`); err != nil {
-				t.Skipf("module not available: %v", err)
-			}
-			r := mk3Apply(t, dbPath)
-			t.Logf("FACT ftab body=%q match(name)=%s", strings.ReplaceAll(mk3Q(t, dbPath, `SELECT body FROM ftab`), fakeAccount, "<U>"),
-				mk3Q(t, dbPath, `SELECT count(*) FROM ftab WHERE ftab MATCH '`+fakeAccount+`'`))
-			// recoverable from the index? (bytes "alice" and "wonder" both still in the file)
-			b, _ := os.ReadFile(dbPath)
-			t.Logf("FACT file has 'wonder' suffix bytes: %v", bytes.Contains(b, []byte(fakeAccount[5:])))
-			// R4-3 (RM4): where the module is present the run is masked, exit 0, and
-			// the file no longer holds the name; a false refusal fails here.
-			if tc.wantOK && (r.code != exitOK || r.holdName) {
-				t.Errorf("a text-search table was not masked: exit %d, file holds the name: %v", r.code, r.holdName)
-			}
-			if !tc.wantOK && (r.code != exitUsage || r.changed) {
-				t.Errorf("want a refusal with the file unchanged: exit %d changed=%v", r.code, r.changed)
-			}
-		})
+		for _, body := range []string{mk3Home + "/n", "alice " + mk3Home + "/n"} {
+			t.Run(tc.mod+"/"+strings.ReplaceAll(strings.ReplaceAll(body, fakeAccount, "U"), "/", "_"), func(t *testing.T) {
+				dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
+				if err := mk3Raw(t, dbPath, tc.ddl); err != nil {
+					t.Skipf("module not available: %v", err)
+				}
+				if !strings.Contains(tc.mod, "contentless") {
+					if err := mk3Raw(t, dbPath, `INSERT INTO ftab(body) VALUES ('`+body+`')`); err != nil {
+						t.Fatal(err)
+					}
+				}
+				r := mk3Apply(t, dbPath)
+				mk3Refused(t, r, "a virtual table")
+				if !strings.Contains(r.out, "virtual table") || !strings.Contains(r.out, "ftab") {
+					t.Errorf("the refusal must name the virtual table and say why: %q", r.out)
+				}
+			})
+		}
 	}
 }
 
@@ -288,8 +280,9 @@ func TestMaskR3ForeignKeyOnUpdateActions(t *testing.T) {
 			r := mk3Apply(t, dbPath)
 			t.Logf("FACT par=%q chi=%q fk_check=%s", mk3Q(t, dbPath, `SELECT k FROM a_par`), mk3Q(t, dbPath, `SELECT pk FROM b_chi`),
 				mk3Q(t, dbPath, `SELECT count(*) FROM pragma_foreign_key_check`))
-			if r.code != exitOK && r.changed {
-				t.Errorf("refused run changed the file")
+			mk3Refused(t, r, "a foreign key ON UPDATE "+act)
+			if !strings.Contains(r.out, "foreign key") {
+				t.Errorf("the refusal must name the cause: %q", r.out)
 			}
 		})
 	}
@@ -377,8 +370,8 @@ func TestMaskR3WithoutRowid(t *testing.T) {
 			}
 			r := mk3Apply(t, dbPath)
 			mk3Refused(t, r, "WITHOUT ROWID holding the name")
-			if !strings.Contains(r.out, "no rowid") {
-				t.Errorf("the refusal must say why (no rowid): %q", r.out)
+			if !strings.Contains(r.out, "WITHOUT ROWID table(s)") || !strings.Contains(r.out, "wr") {
+				t.Errorf("the refusal must name the table and say why: %q", r.out)
 			}
 		})
 	}
@@ -397,7 +390,8 @@ func TestMaskR3WithoutRowidPhraseInComment(t *testing.T) {
 	}
 }
 
-// R3-4(a): a real WITHOUT ROWID table that holds no name does not stop the run.
+// R6: a WITHOUT ROWID table is refused even when it holds no name: its rows have
+// no row id the verb could address or track.
 func TestMaskR3WithoutRowidTableWithoutTheName(t *testing.T) {
 	dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
 	if err := mk3Raw(t, dbPath, `CREATE TABLE wr(k TEXT PRIMARY KEY, note TEXT) WITHOUT ROWID`,
@@ -405,9 +399,7 @@ func TestMaskR3WithoutRowidTableWithoutTheName(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := mk3Apply(t, dbPath)
-	if r.code != exitOK || r.holdName {
-		t.Errorf("exit %d holds=%v out=%q", r.code, r.holdName, r.out)
-	}
+	mk3Refused(t, r, "a WITHOUT ROWID table that holds no name")
 	if got := mk3Q(t, dbPath, `SELECT note FROM wr`); got != "plain" {
 		t.Errorf("WITHOUT ROWID table changed: %q", got)
 	}
@@ -553,58 +545,89 @@ func TestMaskR3WriteCellReadBackComparesTheValue(t *testing.T) {
 	}
 }
 
-// R3-1: the whole-database invariant on its own, without OR ABORT in the way.
+// R3-1, R6: the final-state comparison on its own, without OR ABORT in the way:
+// nothing the plan does not name may differ, planned cells included.
 func TestMaskR3SnapshotSeesWhatTheCellWritesMayNotChange(t *testing.T) {
 	setup := func(t *testing.T) *sql.Tx {
 		dbPath := newTestDB(t)
 		maskExec(t, dbPath, `CREATE TABLE a(k TEXT, v TEXT, w TEXT)`)
 		maskExec(t, dbPath, `INSERT INTO a VALUES ('k1','v1','w1'),('k2','v2','w2')`)
-		maskExec(t, dbPath, `CREATE TABLE wr(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`)
-		maskExec(t, dbPath, `INSERT INTO wr VALUES ('p','q')`)
 		return mk3Tx(t, dbPath)
 	}
-	planned := map[string]bool{"a\x001\x00v": true}
 	for name, stmt := range map[string]string{
-		"delete other row":       `DELETE FROM a WHERE rowid=2`,
-		"change unplanned cell":  `UPDATE a SET w='x' WHERE rowid=1`,
-		"change another row":     `UPDATE a SET v='x' WHERE rowid=2`,
-		"insert a row":           `INSERT INTO a VALUES ('n','n','n')`,
-		"change without-rowid":   `UPDATE wr SET v='z'`,
-		"delete without-rowid":   `DELETE FROM wr`,
-		"change a null to empty": `UPDATE a SET w='' WHERE rowid=1`,
+		"delete other row":                         `DELETE FROM a WHERE rowid=2`,
+		"change unplanned cell":                    `UPDATE a SET w='x' WHERE rowid=1`,
+		"change another row":                       `UPDATE a SET v='x' WHERE rowid=2`,
+		"insert a row":                             `INSERT INTO a VALUES ('n','n','n')`,
+		"change a null to empty":                   `UPDATE a SET w='' WHERE rowid=1`,
+		"change the planned cell to another value": `UPDATE a SET v='not the masked value' WHERE rowid=1`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			tx := setup(t)
-			before, err := snapshotRows(tx, planned)
+			before, err := snapshotCells(tx)
 			if err != nil {
+				t.Fatal(err)
+			}
+			exp, err := expectedFinalState(before, []maskChange{{"a", "v", "", "v1", "masked", 1, "rowid"}}, nil, historyInfo{}, nil, "2026-01-01 00:00:00")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.Exec(`UPDATE a SET v='masked' WHERE rowid=1`); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := tx.Exec(stmt); err != nil {
 				t.Fatal(err)
 			}
-			after, err := snapshotRows(tx, planned)
+			after, err := snapshotCells(tx)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(diffSnapshots(before, after)) == 0 {
+			if verifyFinalState(exp, after) == nil {
 				t.Fatalf("%s was not seen", name)
 			}
 		})
 	}
-	// controls: the planned cell may change, and nothing else changing is no diff.
+	// a planned cell that was never written is not the expected final state.
+	{
+		tx := setup(t)
+		before, _ := snapshotCells(tx)
+		exp, err := expectedFinalState(before, []maskChange{{"a", "v", "", "v1", "masked", 1, "rowid"}}, nil, historyInfo{}, nil, "2026-01-01 00:00:00")
+		if err != nil {
+			t.Fatal(err)
+		}
+		after, _ := snapshotCells(tx)
+		if verifyFinalState(exp, after) == nil {
+			t.Errorf("a planned cell that was never written was accepted")
+		}
+	}
+	// control: exactly the planned write is the expected final state.
 	tx := setup(t)
-	before, _ := snapshotRows(tx, planned)
+	before, _ := snapshotCells(tx)
+	exp, err := expectedFinalState(before, []maskChange{{"a", "v", "", "v1", "masked", 1, "rowid"}}, nil, historyInfo{}, nil, "2026-01-01 00:00:00")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := tx.Exec(`UPDATE a SET v='masked' WHERE rowid=1`); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := snapshotRows(tx, planned)
-	if d := diffSnapshots(before, after); len(d) != 0 {
-		t.Fatalf("a planned cell change was reported: %v", d)
+	after, _ := snapshotCells(tx)
+	if err := verifyFinalState(exp, after); err != nil {
+		t.Fatalf("the planned change was reported: %v", err)
 	}
-	for _, k := range []string{"a\x001", "a\x002", "wr\x001"} {
-		if _, ok := before[k]; !ok {
-			t.Fatalf("snapshot has no row %q (rowid rows and the without-rowid row)", k)
+	for _, k := range []cellKey{{"a", "1", "v"}, {"a", "2", "w"}} {
+		if _, ok := before.cells[k]; !ok {
+			t.Fatalf("snapshot has no cell %v", k)
 		}
+	}
+	// a table the snapshot cannot key is an error, never a skip.
+	maskExecTx := func(q string) {
+		if _, err := tx.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	maskExecTx(`CREATE TABLE wr(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`)
+	if _, err := snapshotCells(tx); err == nil {
+		t.Errorf("a WITHOUT ROWID table was skipped by the snapshot")
 	}
 }
 

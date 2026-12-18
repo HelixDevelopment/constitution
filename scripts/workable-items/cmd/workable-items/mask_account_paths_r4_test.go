@@ -97,8 +97,9 @@ func TestMaskR4RvwItemStampFKActionChangesUnplannedRow(t *testing.T) {
 			r := mk3Apply(t, dbPath)
 			got := mk3Q(t, dbPath, `SELECT quote(lm) FROM stamp_child`)
 			t.Logf("FACT exit=%d changed=%v child.lm=%s", r.code, r.changed, got)
-			if r.code == exitOK && got != "'2000-01-01 00:00:00'" {
-				t.Errorf("exit 0 and an unplanned row changed: %s", got)
+			mk3Refused(t, r, "a foreign key on the stamped column")
+			if got != "'2000-01-01 00:00:00'" {
+				t.Errorf("an unplanned row changed: %s", got)
 			}
 		})
 	}
@@ -184,7 +185,7 @@ func TestMaskR4RvwStoredGeneratedSecondColumn(t *testing.T) {
 	mk3Refused(t, mk3Apply(t, dbPath), "stored generated column (second) holding the name")
 }
 
-// P7: FTS4 shared-prefix value masks cleanly (pins the shadow-table exclusion).
+// P7: an FTS4 table whose value shares a prefix with the name is refused (R6).
 func TestMaskR4RvwFTSSharedPrefixMasksExit0(t *testing.T) {
 	dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
 	if err := mk3Raw(t, dbPath, `CREATE VIRTUAL TABLE ftab USING fts4(body)`,
@@ -192,9 +193,7 @@ func TestMaskR4RvwFTSSharedPrefixMasksExit0(t *testing.T) {
 		t.Skipf("fts4: %v", err)
 	}
 	r := mk3Apply(t, dbPath)
-	if r.code != exitOK || r.holdName {
-		t.Errorf("shared-prefix FTS4 not masked: exit %d hold=%v", r.code, r.holdName)
-	}
+	mk3Refused(t, r, "a text-search table (R6: refused whatever it holds)")
 }
 
 // P8: a NOCASE UNIQUE index: the masked value collides with an existing row.
@@ -233,11 +232,9 @@ func TestMaskR4RvwDeferredFKChildFirst(t *testing.T) {
 			fk := mk3Q(t, dbPath, `SELECT count(*) FROM pragma_foreign_key_check`)
 			t.Logf("FACT exit=%d changed=%v par=%q chi=%q fk_check=%s", r.code, r.changed,
 				mk3Q(t, dbPath, `SELECT k FROM z_par`), mk3Q(t, dbPath, `SELECT pk FROM a_chi`), fk)
-			if r.code == exitOK && (fk != "0" || r.holdName) {
-				t.Errorf("exit 0 but fk_check=%s hold=%v", fk, r.holdName)
-			}
-			if r.code != exitOK && r.changed {
-				t.Errorf("refused run changed the file")
+			mk3Refused(t, r, "a deferred foreign key")
+			if fk != "0" {
+				t.Errorf("fk_check=%s", fk)
 			}
 		})
 	}
@@ -286,9 +283,7 @@ func TestMaskR4RvwDanglingFKChildRefusesUnchanged(t *testing.T) {
 	}
 	r := mk3Apply(t, dbPath)
 	t.Logf("FACT exit=%d changed=%v out=%q", r.code, r.changed, r.out)
-	if r.code != exitOK && r.changed {
-		t.Errorf("refused run changed the file")
-	}
+	mk3Refused(t, r, "a dangling foreign-key child (any foreign key is refused)")
 }
 
 // P14: an AUTOINCREMENT table with a named cell: sqlite_sequence not moved by the cell write.
@@ -335,41 +330,43 @@ func TestMaskR4RvwQuoteStopsAtNul(t *testing.T) {
 // ---- round 5: the class "every write of the verb, every row any table could
 // lose or change" ------------------------------------------------------------
 
-// snapshotKeys returns the snapshot keys of a table.
+// r5Keys returns the row ids the snapshot holds for a table.
 func r5Keys(t *testing.T, tx *sql.Tx, table string) []string {
 	t.Helper()
-	snap, err := snapshotRows(tx, map[string]bool{})
+	snap, err := snapshotCells(tx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	seen := map[string]bool{}
 	var out []string
-	for k := range snap {
-		if strings.HasPrefix(k, table+"\x00") {
-			out = append(out, k)
+	for k := range snap.cells {
+		if k.table == table && !seen[k.row] {
+			seen[k.row] = true
+			out = append(out, k.row)
 		}
 	}
 	return out
 }
 
-// RM5: sqlite_sequence is an ordinary table SQLite owns; the invariant covers it.
-// RM4: the shadow tables of a virtual table are the module's, not the invariant's.
-func TestMaskR5SnapshotCoversSequenceAndSkipsShadowTables(t *testing.T) {
+// RM5: sqlite_sequence is an ordinary table SQLite owns; the snapshot covers it.
+// R6: a database with a virtual table is refused by the gate; the snapshot of
+// one is an error, never a silent skip of its shadow tables.
+func TestMaskR5SnapshotCoversSequenceAndRefusesVirtualTables(t *testing.T) {
 	dbPath := newTestDB(t)
 	maskExec(t, dbPath, `CREATE TABLE ai(id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT)`)
 	maskExec(t, dbPath, `INSERT INTO ai(note) VALUES ('x')`)
-	maskExec(t, dbPath, `CREATE VIRTUAL TABLE ftab USING fts4(body)`)
-	maskExec(t, dbPath, `INSERT INTO ftab(body) VALUES ('hello')`)
 	tx := mk3Tx(t, dbPath)
 	if n := len(r5Keys(t, tx, "sqlite_sequence")); n == 0 {
 		t.Errorf("sqlite_sequence rows are not in the snapshot")
 	}
-	for _, shadow := range []string{"ftab_content", "ftab_segments", "ftab_segdir", "ftab"} {
-		if n := len(r5Keys(t, tx, shadow)); n != 0 {
-			t.Errorf("%s is in the snapshot (%d rows): the module owns it", shadow, n)
-		}
-	}
 	if n := len(r5Keys(t, tx, "ai")); n != 1 {
 		t.Errorf("the ordinary table ai has %d snapshot rows, want 1", n)
+	}
+	_ = tx.Rollback()
+	maskExec(t, dbPath, `CREATE VIRTUAL TABLE ftab USING fts4(body)`)
+	maskExec(t, dbPath, `INSERT INTO ftab(body) VALUES ('hello')`)
+	if _, err := snapshotCells(mk3Tx(t, dbPath)); err == nil {
+		t.Errorf("a snapshot of a database with a virtual table was taken")
 	}
 }
 
@@ -486,7 +483,7 @@ func TestMaskR5SQLiteFeatureEnumeration(t *testing.T) {
 		{"virtual generated column follows its base", []string{`CREATE TABLE e9(a TEXT, b TEXT GENERATED ALWAYS AS (a||'!') VIRTUAL)`,
 			`INSERT INTO e9(a) VALUES ('` + r4Home + `/x')`}, true, `SELECT b='/home/USER/x!' OR b='home/USER/x!' OR b LIKE '%USER/x!' FROM e9`},
 		{"WITHOUT ROWID table without the name", []string{`CREATE TABLE e10(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`,
-			`INSERT INTO e10 VALUES ('a','b')`}, true, `SELECT count(*)=1 FROM e10`},
+			`INSERT INTO e10 VALUES ('a','b')`}, false, ""},
 		{"WITHOUT ROWID table with the name", []string{`CREATE TABLE e11(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`,
 			`INSERT INTO e11 VALUES ('a','` + r4Home + `/b')`}, false, ""},
 		{"AUTOINCREMENT table keeps its sequence", []string{`CREATE TABLE e12(id INTEGER PRIMARY KEY AUTOINCREMENT, n TEXT)`,
@@ -495,12 +492,14 @@ func TestMaskR5SQLiteFeatureEnumeration(t *testing.T) {
 			`INSERT INTO e13 VALUES ('r','` + r4Home + `/x')`}, true, `SELECT n NOT LIKE '%` + fakeAccount + `%' FROM e13`},
 		// a pre-existing dangling reference is not this verb's to fix and not made worse
 		{"dangling foreign-key child", []string{`CREATE TABLE e14p(k TEXT PRIMARY KEY)`,
-			`CREATE TABLE e14c(pk TEXT REFERENCES e14p(k), n TEXT)`, `INSERT INTO e14c VALUES ('nope','` + r4Home + `/d')`}, true,
-			`SELECT n='/home/USER/d' AND (SELECT count(*) FROM pragma_foreign_key_check)=1 FROM e14c`},
+			`CREATE TABLE e14c(pk TEXT REFERENCES e14p(k), n TEXT)`, `INSERT INTO e14c VALUES ('nope','` + r4Home + `/d')`}, false, ""},
 		{"deferred foreign key, child first", []string{`CREATE TABLE z15p(k TEXT PRIMARY KEY)`,
 			`CREATE TABLE a15c(pk TEXT REFERENCES z15p(k) ON UPDATE NO ACTION DEFERRABLE INITIALLY DEFERRED, n TEXT)`,
-			`INSERT INTO z15p VALUES ('` + r4Home + `/p')`, `INSERT INTO a15c VALUES ('` + r4Home + `/p','c')`}, true,
-			`SELECT (SELECT count(*) FROM pragma_foreign_key_check)=0 AND (SELECT pk FROM a15c)=(SELECT k FROM z15p) FROM z15p`},
+			`INSERT INTO z15p VALUES ('` + r4Home + `/p')`, `INSERT INTO a15c VALUES ('` + r4Home + `/p','c')`}, false, ""},
+		{"full-text table", []string{`CREATE VIRTUAL TABLE e17 USING fts4(body)`}, false, ""},
+		{"ordinary table named like a shadow table of a full-text table", []string{`CREATE VIRTUAL TABLE notes USING fts4(content="meta", value)`,
+			`CREATE TABLE notes_content(lm TEXT, keep TEXT)`}, false, ""},
+		{"an unrelated view", []string{`CREATE TABLE e18(v TEXT)`, `CREATE VIEW e18v AS SELECT v FROM e18`}, false, ""},
 		{"INTEGER affinity converts the text", []string{`CREATE TABLE e16(n INTEGER)`, `INSERT INTO e16 VALUES ('` + r4Home + `/x')`}, true, `SELECT n NOT LIKE '%` + fakeAccount + `%' FROM e16`},
 	}
 	for _, c := range cases {
@@ -639,7 +638,7 @@ func TestMaskR5AuditInsertDoesNotReplace(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx := mk3Tx(t, dbPath)
-	if err := writeAudit(tx, id, "x"); err == nil {
+	if err := writeAudit(tx, auditRow{id: 99999, atmID: id, reason: "x"}, "2026-01-01 00:00:00"); err == nil {
 		t.Fatalf("the audit INSERT was accepted over a conflicting row")
 	}
 	if n := mk3Count(t, tx, `SELECT count(*) FROM item_history WHERE reason='keep me'`); n != 1 {
@@ -649,7 +648,7 @@ func TestMaskR5AuditInsertDoesNotReplace(t *testing.T) {
 	dbPath2, id2 := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
 	tx2 := mk3Tx(t, dbPath2)
 	before := mk3Count(t, tx2, `SELECT count(*) FROM item_history`)
-	if err := writeAudit(tx2, id2, "x"); err != nil {
+	if err := writeAudit(tx2, auditRow{id: 99999, atmID: id2, reason: "x"}, "2026-01-01 00:00:00"); err != nil {
 		t.Fatalf("control: %v", err)
 	}
 	if mk3Count(t, tx2, `SELECT count(*) FROM item_history`) != before+1 {
@@ -660,13 +659,13 @@ func TestMaskR5AuditInsertDoesNotReplace(t *testing.T) {
 func TestMaskR5StampMustTouchTheRowsFound(t *testing.T) {
 	dbPath, id := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
 	tx := mk3Tx(t, dbPath)
-	if err := stampItem(tx, id, 1); err != nil {
+	if err := stampItem(tx, id, 1, "2026-01-01 00:00:00"); err != nil {
 		t.Fatalf("control: %v", err)
 	}
-	if err := stampItem(tx, id, 2); err == nil {
+	if err := stampItem(tx, id, 2, "2026-01-01 00:00:00"); err == nil {
 		t.Errorf("a stamp that touched 1 row was accepted where 2 were expected")
 	}
-	if err := stampItem(tx, "WIT-999", 1); err == nil {
+	if err := stampItem(tx, "WIT-999", 1, "2026-01-01 00:00:00"); err == nil {
 		t.Errorf("a stamp that touched 0 rows was accepted where 1 was expected")
 	}
 }

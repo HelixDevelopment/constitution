@@ -261,8 +261,14 @@ it walks every table from the schema, so a new column is covered without an edit
   old -> new with the account name shown as `<U>`.
 - With `--apply` each affected item gets one `Updated` history row (it names the
   columns and the rewritten `item_history` row ids, never the old value),
-  `items.last_modified` of each affected item moves (and `meta.last_modified` of a masked `meta` row, only that row), the file is `VACUUM`ed and its raw bytes (and `-wal`,
-  `-journal`) are re-read. That check also runs when no cell needed a rewrite.
+  `items.last_modified` of each affected item moves (and `meta.last_modified` of a masked `meta` row, only that row), the file is `VACUUM`ed and then checked
+  twice: the decoded content (every column of `sqlite_master`, every cell of every
+  table, blobs also as UTF-16) and the raw bytes of the file, `-wal` and
+  `-journal` (UTF-8, UTF-16LE and UTF-16BE, ASCII case folded). Both checks also
+  run when no cell needed a rewrite. The success line is printed only when both
+  found nothing. The raw search needs the name contiguous in the file; a name a
+  b-tree splits across two non-adjacent pages is found by the decoded check only,
+  which is why both run.
 - A table without an `atm_id` column (`meta`, `group_paths`, a custom table) and
   a row whose `atm_id` is empty get no history row.
 - The reproduction and investigation `*_updated_at` / `*_updated_by` stamps do not
@@ -280,23 +286,34 @@ it walks every table from the schema, so a new column is covered without an edit
   handle: an edit committed between the first (report-only) read and the write is
   kept, a name added in that window is masked, and rowids moved by a migration are
   never reused from an older read.
+- The verb REFUSES a database it cannot fully analyse (exit 1, file untouched,
+  also on a dry run, the message names each feature): a text encoding other than
+  UTF-8; any trigger; any view the tracker schema does not itself declare (the
+  tracker's own `test_diary_summary` view is allowed, because the real tracker
+  has it); any virtual table (full-text included, contentless too) and any table
+  SQLite classes as a shadow table; any `WITHOUT ROWID` table; any table with a
+  foreign key (an action can change a cell the verb never named); an
+  `item_history` table with columns other than the ten the audit row writes; a
+  connection without immediate foreign keys; a cell whose `atm_id` names no item.
+  Refusing is the rule for everything not listed as handled: the verb does not
+  try to reason about features it enumerated.
 - Each cell is written with `UPDATE OR ABORT` (a table's `ON CONFLICT REPLACE`
-  never deletes another row to make room) and read back. The whole-database
-  invariant covers EVERY write of the verb: a snapshot (per row, a hash of the
-  storage class and the exact bytes of every column, with `hex()`, because
-  `quote()` stops at a NUL byte) is taken before the first write and after the
-  last one (cells, stamps and audit rows). Allowed to differ: the planned cells,
-  `items.last_modified` of the stamped items, `meta.last_modified` of a masked
-  `meta` row, exactly one new `Updated` `item_history` row per affected item
-  (ids above the previous maximum, written with `INSERT OR ABORT`) and the
-  `sqlite_sequence` row of `item_history` rising by that count. Anything else
-  deleted, added or changed, in any ordinary table (the `sqlite_*` tables
-  included), refuses the run. Virtual tables and their shadow tables are not
-  compared. A database holding a trigger is refused, as is a connection without
-  immediate foreign keys, and a cell whose `atm_id` names no item (no audit row
-  can describe it). A `WITHOUT ROWID` table is refused only when it holds the
-  name; generated columns follow their base column (a stored one that holds the
-  name on its own refuses). A pre-existing dangling foreign key is left as it was.
+  never deletes another row to make room) and read back. The final-state check
+  is independent of the writes: before the first write a snapshot holds, for
+  EVERY cell of every table (the `sqlite_*` tables included), a hash of its
+  storage class and exact bytes (`hex()`, because `quote()` stops at a NUL byte;
+  a REAL also adds its IEEE bits, because SQLite prints `-0.0` as `0.0`), and
+  the expected final value of every cell is computed from that snapshot and the
+  plan alone: the original value, except the planned cells (their masked text),
+  the stamped `items.last_modified` cells and a masked `meta` row's
+  `last_modified` (the stamp), each audit row (all ten columns) and the
+  `item_history` row of `sqlite_sequence` (the last audit id). After the last
+  write (cells, stamps and audit rows) a second snapshot must equal the expected
+  one, cell by cell: the planned cells and stamps are compared for their final
+  value, not excluded. A cell deleted, added or different, a changed schema or
+  table list, refuses the run and rolls everything back. The refusal names the
+  table, row id and column, never a value. The stamp time is read once from
+  SQLite and written as a value; the audit row's id is decided in Go.
 - `VACUUM` rebuilds the file and may renumber the implicit rowids of a table
   without an `INTEGER PRIMARY KEY` (rows `1,3` become `1,2`); no engine code keys
   by such a rowid, and the values do not change.
