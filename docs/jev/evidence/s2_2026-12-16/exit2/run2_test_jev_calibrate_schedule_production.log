@@ -1,0 +1,10 @@
+ok 1 - control: the overlay is visible inside the namespace (the instrument can see)
+ok 2 - every production cell ran (112)
+ok 3 - production path: unusable or too-high memory pressure never starts the calibrator, a quiet host does (0 bad)
+ok 4 - production path: the calibrator starts calls only with a usable, roomy /proc/meminfo (the meminfo seam is ignored)
+ok 5 - mutant F9_refuse_only_in_test_mode is KILLED
+ok 6 - mutant own-hard-only-in-test-mode is KILLED
+ok 7 - mutant own-seam-always-honoured is KILLED
+ok 8 - mutant own-meminfo-seam-always-honoured is KILLED
+ok 9 - mutant own-meminfo-unreadable-allowed-outside-test is KILLED
+# test_jev_calibrate_schedule_production.sh: pass=9 fail=0 skip=0

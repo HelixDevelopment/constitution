@@ -1,0 +1,4 @@
+test_jev_calibrate_schedule rc=1 # test_jev_calibrate_schedule.sh: pass=71 fail=3 skip=0
+test_jev_calibrate_schedule_production rc=1 # test_jev_calibrate_schedule_production.sh: pass=8 fail=1 skip=0
+test_jev_calibrate_unreadable_matrix rc=1 # test_jev_calibrate_unreadable_matrix.sh: pass=37 fail=4 skip=0
+test_jev_calibrate_hard_ceiling rc=1 # test_jev_calibrate_hard_ceiling.sh: pass=24 fail=1 skip=0

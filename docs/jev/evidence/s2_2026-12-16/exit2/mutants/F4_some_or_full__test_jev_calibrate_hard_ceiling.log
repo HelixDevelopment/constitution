@@ -1,0 +1,21 @@
+ok 1 - grid A has every cell of (1 + 3 unusable subsets x 9 kinds) x 4 run kinds x 22 path/file cells
+ok 2 - grid B has 10 knob profiles x 4 run kinds x 8 path cells
+ok 3 - grid C has 6 memory forms x 4 run kinds x 10 contexts x 2 starts, less trigger without a state dir
+ok 4 - the mutants' stride order is a permutation of the cells
+ok 5 - every cell ran (3252)
+ok 6 - every cell wrote a verdict
+FAIL - every cell behaves as the rule says (expected [0] got [156])
+# mismatch -,-,- - none daily quiet:0:16 used fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:16:16 used fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:0:16 nodir fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:16:16 nodir fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:0:16 corrupt fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:16:16 corrupt fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:0:16 emptyfile fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:16:16 emptyfile fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:0:16 knobs0 fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:16:16 knobs0 fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:0:16 knobsmax fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+# mismatch -,-,- - none daily quiet:16:16 knobsmax fullonly: rc=0 want 2;stdout notes=0 want 1;log warn lines=0 want 1;a refusal changed the state file;no single fail-closed log line;no single fail-closed skip line on stdout;
+ok 7 - control: a scheduler that does nothing is reported as a mismatch
+# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0

@@ -10,12 +10,14 @@ The head this file describes is `56269ba6` (the operator's exit-2 decision), whi
 Operator decision 2026-12-16 (relayed, not verbatim): an unreadable memory pressure input makes the scheduler exit 2; every other
 skip stays 0.
 
-- RED first on the unchanged source: schedule 71 pass / 3 fail, production path 8 / 1, unreadable matrix 37 / 4, hard-ceiling grid
-  24 / 1. **Those RED logs were overwritten by the GREEN runs; only these counts survive here.** A regeneration on the old scripts
-  in a scratch copy is pending (see below).
-- Full run 1 on a detached checkout of `56269ba6` (`exit2/run1_*.log`, `exit2/run1.tsv`): 17 files, pass=1117 fail=0 skip=1, all rc 0.
-- **NOT complete at the time of this commit:** full run 2, the 17 reviewer mutants against `56269ba6`, and the RED regeneration. The
-  host load stayed far above the 25 load gate. Nothing about them is claimed.
+- RED regenerated on the old scripts (scripts of `41a4261b`'s source, tests of `56269ba6`, scratch copy; `exit2/red/`): schedule
+  71 pass / 3 fail, production path 8 / 1, unreadable matrix 37 / 4, hard-ceiling grid 24 / 1 (same counts as the first RED).
+  The original RED logs were overwritten by GREEN runs; `exit2/red/` replaces them.
+- Full run 1 and run 2 on a detached checkout of `56269ba6` (`exit2/run1_*.log`, `run1.tsv`, `run2_*.log`, `run2.tsv`): 17 files,
+  pass=1117 fail=0 skip=1, all rc 0; per file exit code and summary line identical in the two runs. The skip is the live suite
+  pointed at a nonexistent alias on purpose. (Run 2 was redone after a host restart; run 1 is the earlier one.)
+- The 17 reviewer mutants merged onto `56269ba6` (`exit2/mutants/`, `driver2.sh`): 15 KILLED by a behavioural FAIL line
+  (F1, F2, F3, F4, F6, F7, F8, F9, H1 to H5, C1, C2); the two comment-only controls SURVIVED, as they must.
 - `systemd-analyze --user verify` of the four units returned 0 (text check only; no unit was started).
 
 ## Recorded at `7afff1a4` (before the exit-2 change)

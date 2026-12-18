@@ -1,0 +1,41 @@
+C1_memavail_falls_back_to_total	test_jev_calibration_safety	rc=1	FAIL-lines=2	# test_jev_calibration_safety.sh: pass=31 fail=2 skip=0
+C1_memavail_falls_back_to_total	KILLED
+C2_missing_meminfo_allowed	test_jev_calibration_safety	rc=1	FAIL-lines=2	# test_jev_calibration_safety.sh: pass=31 fail=2 skip=0
+C2_missing_meminfo_allowed	KILLED
+F1_unreadable_reads_zero	test_jev_calibrate_schedule	rc=1	FAIL-lines=1	# test_jev_calibrate_schedule.sh: pass=73 fail=1 skip=0
+F1_unreadable_reads_zero	KILLED
+F2_refuse_only_missing_file	test_jev_calibrate_schedule	rc=0	FAIL-lines=0	# test_jev_calibrate_schedule.sh: pass=74 fail=0 skip=0
+F2_refuse_only_missing_file	test_jev_calibrate_unreadable_matrix	rc=1	FAIL-lines=1	# test_jev_calibrate_unreadable_matrix.sh: pass=7 fail=1 skip=0
+F2_refuse_only_missing_file	KILLED
+F3_any_avg_field	test_jev_calibrate_schedule	rc=0	FAIL-lines=0	# test_jev_calibrate_schedule.sh: pass=74 fail=0 skip=0
+F3_any_avg_field	test_jev_calibrate_unreadable_matrix	rc=1	FAIL-lines=1	# test_jev_calibrate_unreadable_matrix.sh: pass=7 fail=1 skip=0
+F3_any_avg_field	KILLED
+F4_some_or_full	test_jev_calibrate_hard_ceiling	rc=1	FAIL-lines=1	# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0
+F4_some_or_full	KILLED
+F6_mem_from_cpu_after_note	test_jev_calibrate_schedule	rc=1	FAIL-lines=1	# test_jev_calibrate_schedule.sh: pass=73 fail=1 skip=0
+F6_mem_from_cpu_after_note	KILLED
+F7_refuse_only_with_state_file	test_jev_calibrate_unreadable_matrix	rc=1	FAIL-lines=1	# test_jev_calibrate_unreadable_matrix.sh: pass=7 fail=1 skip=0
+F7_refuse_only_with_state_file	KILLED
+F8_refuse_only_before_first_calibration	test_jev_calibrate_unreadable_matrix_status	rc=1	FAIL-lines=1	# test_jev_calibrate_unreadable_matrix_status.sh: pass=7 fail=1 skip=0
+F8_refuse_only_before_first_calibration	KILLED
+F9_refuse_only_in_test_mode	test_jev_calibrate_schedule_production	rc=1	FAIL-lines=1	# test_jev_calibrate_schedule_production.sh: pass=3 fail=1 skip=0
+F9_refuse_only_in_test_mode	KILLED
+H1_hard_needs_cpu_readable	test_jev_calibrate_hard_ceiling	rc=1	FAIL-lines=1	# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0
+H1_hard_needs_cpu_readable	KILLED
+H2_hard_not_on_weekly	test_jev_calibrate_hard_ceiling	rc=1	FAIL-lines=1	# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0
+H2_hard_not_on_weekly	KILLED
+H3_hard_needs_load_readable	test_jev_calibrate_hard_ceiling	rc=1	FAIL-lines=1	# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0
+H3_hard_needs_load_readable	KILLED
+H4_o3_revert	test_jev_calibrate_hard_ceiling	rc=1	FAIL-lines=1	# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0
+H4_o3_revert	KILLED
+H5_forced_overrides_hard	test_jev_calibrate_hard_ceiling	rc=1	FAIL-lines=1	# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0
+H5_forced_overrides_hard	KILLED
+ZZ_CONTROL_cal_comment_only	test_jev_calibration_safety	rc=0	FAIL-lines=0	# test_jev_calibration_safety.sh: pass=33 fail=0 skip=0
+ZZ_CONTROL_cal_comment_only	SURVIVED
+ZZ_CONTROL_comment_only	test_jev_calibrate_schedule	rc=0	FAIL-lines=0	# test_jev_calibrate_schedule.sh: pass=74 fail=0 skip=0
+ZZ_CONTROL_comment_only	test_jev_calibrate_unreadable_matrix	rc=0	FAIL-lines=0	# test_jev_calibrate_unreadable_matrix.sh: pass=8 fail=0 skip=0
+ZZ_CONTROL_comment_only	test_jev_calibrate_unreadable_matrix_status	rc=0	FAIL-lines=0	# test_jev_calibrate_unreadable_matrix_status.sh: pass=8 fail=0 skip=0
+ZZ_CONTROL_comment_only	test_jev_calibrate_hard_ceiling	rc=0	FAIL-lines=0	# test_jev_calibrate_hard_ceiling.sh: pass=8 fail=0 skip=0
+ZZ_CONTROL_comment_only	test_jev_calibrate_schedule_production	rc=0	FAIL-lines=0	# test_jev_calibrate_schedule_production.sh: pass=4 fail=0 skip=0
+ZZ_CONTROL_comment_only	SURVIVED
+DONE

@@ -1,0 +1,21 @@
+ok 1 - grid A has every cell of (1 + 3 unusable subsets x 9 kinds) x 4 run kinds x 22 path/file cells
+ok 2 - grid B has 10 knob profiles x 4 run kinds x 8 path cells
+ok 3 - grid C has 6 memory forms x 4 run kinds x 10 contexts x 2 starts, less trigger without a state dir
+ok 4 - the mutants' stride order is a permutation of the cells
+ok 5 - every cell ran (3252)
+ok 6 - every cell wrote a verdict
+FAIL - every cell behaves as the rule says (expected [0] got [1280])
+# mismatch -,-,30.00 load empty weekly forced:0:1 plain value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 1;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty weekly forced:0:1 status value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 1;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty weekly forced:0:1 nostate value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 1;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty weekly forced:0:1 nostate-status value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 1;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty weekly forced:5:6 plain value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 6;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty weekly forced:5:6 status value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 6;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty weekly forced:16:16 plain value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 17;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty weekly forced:16:16 status value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 17;calibrator calls [called --now --sample 200 par=1] want [];
+# mismatch -,-,30.00 load empty trigger quiet:16:16 plain value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 17;calibrator calls [called --now par=1] want [];
+# mismatch -,-,30.00 load empty trigger quiet:16:16 status value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 17;calibrator calls [called --now par=1] want [];
+# mismatch -,-,30.00 cpu missing daily forced:0:1 plain value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 1;calibrator calls [called --now par=1] want [];
+# mismatch -,-,30.00 load empty trigger forced:0:1 plain value: stdout does not say the hard ceiling is never overridden;no single hard-mem-ceiling log line;starvation override logged above the hard ceiling;busy_skips=0 want 1;calibrator calls [called --now par=1] want [];
+ok 7 - control: a scheduler that does nothing is reported as a mismatch
+# test_jev_calibrate_hard_ceiling.sh: pass=7 fail=1 skip=0

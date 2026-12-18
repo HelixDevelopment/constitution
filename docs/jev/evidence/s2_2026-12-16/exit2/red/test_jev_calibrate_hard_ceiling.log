@@ -1,0 +1,38 @@
+ok 1 - grid A has every cell of (1 + 3 unusable subsets x 9 kinds) x 4 run kinds x 22 path/file cells
+ok 2 - grid B has 10 knob profiles x 4 run kinds x 8 path cells
+ok 3 - grid C has 6 memory forms x 4 run kinds x 10 contexts x 2 starts, less trigger without a state dir
+ok 4 - the mutants' stride order is a permutation of the cells
+ok 5 - every cell ran (3252)
+ok 6 - every cell wrote a verdict
+FAIL - every cell behaves as the rule says (expected [0] got [234])
+# mismatch -,-,- - none daily quiet:0:16 used missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:16:16 used missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:0:16 nodir missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:16:16 nodir missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:0:16 corrupt missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:16:16 corrupt missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:0:16 emptyfile missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:16:16 emptyfile missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:0:16 knobs0 missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:16:16 knobs0 missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:0:16 knobsmax missing: rc=0 want 2;
+# mismatch -,-,- - none daily quiet:16:16 knobsmax missing: rc=0 want 2;
+ok 7 - control: a scheduler that does nothing is reported as a mismatch
+ok 8 - mutant H1_hard_needs_cpu_readable is KILLED (15 mismatching cell(s) in the first 24)
+ok 9 - mutant H2_hard_not_on_weekly is KILLED (10 mismatching cell(s) in the first 24)
+ok 10 - mutant H3_hard_needs_load_readable is KILLED (15 mismatching cell(s) in the first 24)
+ok 11 - mutant own-hard-not-on-daily is KILLED (10 mismatching cell(s) in the first 24)
+ok 12 - mutant own-hard-not-on-trigger is KILLED (7 mismatching cell(s) in the first 24)
+ok 13 - mutant own-hard-not-on-stale is KILLED (6 mismatching cell(s) in the first 24)
+ok 14 - mutant own-hard-needs-state-file is KILLED (8 mismatching cell(s) in the first 24)
+ok 15 - mutant own-hard-needs-no-status is KILLED (15 mismatching cell(s) in the first 24)
+ok 16 - mutant own-hard-needs-zero-skips is KILLED (11 mismatching cell(s) in the first 24)
+ok 17 - mutant own-hard-only-below-max-skips is KILLED (13 mismatching cell(s) in the first 24)
+ok 18 - mutant own-hard-needs-default-maxmem is KILLED (3 mismatching cell(s) in the first 24)
+ok 19 - mutant own-hard-needs-default-nproc is KILLED (4 mismatching cell(s) in the first 24)
+ok 20 - mutant own-hard-fixed-at-20 is KILLED (3 mismatching cell(s) in the first 24)
+ok 21 - mutant own-hard-inclusive is KILLED (3 mismatching cell(s) in the first 24)
+ok 22 - mutant own-o3-revert is KILLED (3 mismatching cell(s) in the first 24)
+ok 23 - mutant own-forced-overrides-hard is KILLED (13 mismatching cell(s) in the first 24)
+ok 24 - mutant F4_some_or_full is KILLED (4 mismatching cell(s) in the first 24)
+# test_jev_calibrate_hard_ceiling.sh: pass=24 fail=1 skip=0
