@@ -122,7 +122,7 @@ mutant M5 "closed kind set not enforced" "$GS" 's/if p\[2\] not in KINDS:/if Fal
 mutant M6 "glob ignored" "$GS" 's/fnmatch.fnmatchcase(rel, a\[1\])/True/'
 mutant M7 "census drops plain ambient reads" "$CS" 's/add(name, "ambient", ln)/pass/'
 mutant M8 "unresolved source ignored" "$CS" 's/^    if unresolved:/    if False:/'
-mutant M9 "bare export treated as assignment" "$CS" 's/if has_val or kw == "local" or/if True or kw == "local" or/'
+mutant M9 "bare export treated as assignment" "$CS" 's/^\( *\)has_val$/\1True/'
 mutant M10 "source closure not followed" "$CS" 's/^        todo.extend(found)/        pass/'
 mutant M11 "python os.environ indirect dropped" "$CS" 's/add("os.environ", "indirect", ln)/pass/'
 mutant M12 "jq env indirect dropped" "$CS" 's/add("jq-env", "indirect", ln)/pass/'
@@ -161,8 +161,8 @@ cen() { # id desc sed-expr : sabotage a copy of the census, run the closure test
 cbase="$tmp/cen_BASE"; mkdir -p "$cbase/config" "$cbase/tests/gates"; cp -R "$root/scripts" "$cbase/scripts"; cp "$root/config/gate_env_allowlist.tsv" "$cbase/config/"
 cp "$root/tests/gates/test_gate_env_census_closure.sh" "$cbase/tests/gates/"
 cbrc=0; bash "$cbase/tests/gates/test_gate_env_census_closure.sh" >/dev/null 2>&1 || cbrc=$?
-if [ "$cbrc" = 3 ]; then echo "  ok   baseline closure test unmutated rc=3 (only the tracked KNOWN-FAIL outstanding)"
-else echo "  FAIL baseline closure test unmutated rc=$cbrc (want 3): the cen kills below would not be evidence"; bad=$((bad+1)); fi
+if [ "$cbrc" = 0 ] || [ "$cbrc" = 3 ]; then echo "  ok   baseline closure test unmutated rc=$cbrc (no FAIL; 3 only while a tracked KNOWN-FAIL is outstanding)"
+else echo "  FAIL baseline closure test unmutated rc=$cbrc (want 0 or 3): the cen kills below would not be evidence"; bad=$((bad+1)); fi
 cen N3a "builtin/command prefix not recognised" 's/(?:(?:builtin|command)\\s+)?(?:\\.|source)\\s+(?=/(?:\\.|source)\\s+(?=/'
 cen N3b "process-substitution source not reported" 's/if exp.startswith("<", st):/if False:/'
 cen N3c "eval-of-source not reported" 's/if RE_SRC_EVAL.match(line, em.start()):/if False:/'
@@ -185,8 +185,8 @@ jqr() { # id desc sed-expr ("-" = no mutation: the unmutated baseline, which mus
   fi
   bash "$d/tests/gates/test_gate_env_census_jq_regions.sh" >/dev/null 2>&1 || jrc=$?
   if [ "$expr" = - ]; then
-    if [ "$jrc" = 3 ]; then echo "  ok   $id jq-region test unmutated rc=3 (only tracked KNOWN-FAIL cases outstanding)"
-    else echo "  FAIL $id jq-region test unmutated rc=$jrc (want 3): the R kills below would not be evidence"; bad=$((bad+1)); fi
+    if [ "$jrc" = 0 ] || [ "$jrc" = 3 ]; then echo "  ok   $id jq-region test unmutated rc=$jrc (no FAIL; 3 only while a tracked KNOWN-FAIL is outstanding)"
+    else echo "  FAIL $id jq-region test unmutated rc=$jrc (want 0 or 3): the R kills below would not be evidence"; bad=$((bad+1)); fi
   elif [ "$jrc" != 1 ]; then echo "  FAIL $id SURVIVED (jq-region rc=$jrc): $desc"; bad=$((bad+1)); else echo "  ok   $id killed: $desc"; fi
 }
 jqr R0 "baseline" -
