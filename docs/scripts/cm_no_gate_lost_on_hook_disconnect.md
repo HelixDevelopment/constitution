@@ -51,7 +51,7 @@ lost) · `64` usage.
 
 ## Edge cases
 - **Whole names only.** A `CM-` gate id is matched as a whole name, by the boundary rule of
-  `scripts/lib/gate_name_boundary.sh`: `CM-FOO` in the hook is not covered by `CM-FOO-BAR` or `cm-FOO_x`
+  `scripts/lib/gate_name_boundary.sh`: `CM-FOO` in the hook is not covered by `CM-FOO-BAR` or `CM-FOO_x`
   in the script or in a deferral record, and a name written right after a `\t`, `\n` or `\r` escape is seen.
 - **A check named only inside a comment does NOT count as relocated.** Measured during construction:
   a raw substring match let `# DEFERRED: scripts/gates/cm_beta.sh` satisfy the "script runs it" leg,

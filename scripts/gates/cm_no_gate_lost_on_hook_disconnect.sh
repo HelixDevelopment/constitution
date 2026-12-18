@@ -109,7 +109,15 @@ extract() {  # extract <file> -> one check token per line, sorted unique
 names() {  # names <check> : filter stdin to the lines that name exactly this check
     case "$1" in
         CM-*[!A-Z0-9-]*) grep -F -- "$1" ;;
-        CM-*) grep -E -- "(^|[^$NAME_CLASS]|\\\\[nrt])$1([^$NAME_CLASS]|\$)" ;;
+        CM-*) LC_ALL=C grep -E -- "(^|[^$NAME_CLASS]|\\\\[nrt])$1([^$NAME_CLASS]|\$)" ;;
+        *.sh|*.py)
+            # a script path is matched as a PATH TOKEN (round 7, review r6 N4): `check.sh` is not `check.sh.disabled`,
+            # `scripts/gates/check.sh` is not `constitution/scripts/gates/check.sh`, `run_tests.sh` is not `pre_run_tests.sh`.
+            # Left: start, a char outside [A-Za-z0-9_./-], `./`, or a quote/brace before `/` (`"$R"/x.sh`, `${R}/x.sh`).
+            # Right: end, a char outside [A-Za-z0-9_.-], or a `.` that does not start an extension (`x.sh.` in prose).
+            local re
+            re="$(printf '%s' "$1" | sed -E 's/[][\\.^$*+?(){}|/]/\\&/g')"
+            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|\\./|[}\"'][/])${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
         *) grep -F -- "$1" ;;
     esac
 }

@@ -93,7 +93,7 @@ ANCHOR_RE = re.compile(r"§[ \t]?(?:\d+(?:\.\d+)+(?:\([A-Za-z0-9]+\))?|\d+)")
 # The one CM-* name boundary of scripts/lib/gate_name_boundary.sh (both sides, and a printf escape `\t` `\n` `\r` before
 # a name), written out because this file is also run as a lone copy; scripts/fastcycle/tests/test_gate_token_boundary.sh pins them equal.
 GATE_RE = re.compile(
-    r"(?:(?<![A-Za-z0-9_-])|(?<=\\[nrt]))CM-[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9_]|-[A-Za-z0-9_])"
+    r"(?:(?<![A-Za-z0-9_-])|(?<=\\[nrt]))CM-[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9_]|-[A-Za-z0-9_-])"
 )
 COMMIT_RE = re.compile(r"\b[0-9a-f]{7,40}\b")
 PATH_RE = re.compile(r"\b(?:docs|scripts|tests|config|constitution)/[A-Za-z0-9._/-]+\b")

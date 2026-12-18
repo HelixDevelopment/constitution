@@ -36,7 +36,7 @@ owed_token_in() {
     case "$name" in CM-[A-Z0-9]*) ;; *) return 1 ;; esac
     case "$name" in *[!A-Z0-9-]*) return 1 ;; esac
     [ -r "$file" ] || return 1
-    grep -E -q -- "$(gate_name_ere "$name")" "$file"
+    LC_ALL=C grep -E -q -- "$(gate_name_ere "$name")" "$file"
 }
 
 owed_accounted() {

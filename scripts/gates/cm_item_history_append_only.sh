@@ -387,6 +387,23 @@ def load_items(path):
 # terminalStatuses() of sync.go: the values of closeStatusMap (crud.go).
 TERMINAL = {"Fixed (\u2192 Fixed.md)", "Implemented (\u2192 Fixed.md)", "Completed (\u2192 Fixed.md)", "Obsolete (\u2192 Fixed.md)"}
 
+def closable_at(base_terminal, earlier):
+    """The status at an audit row's position. base_terminal: the item's status in the older snapshot (True = terminal).
+    earlier: (event_type, reason) of the item's rows below the audit row, in id order. A closure event makes the item
+    terminal, a Reopened row makes it non-terminal, an Updated row `status: A -> B` (subtask.go) sets it to B, every
+    other row leaves it as it was. Returns True when the engine would accept the correction at that point."""
+    terminal = bool(base_terminal)
+    for ev, reason in earlier:
+        if ev in CLOSURE:
+            terminal = True
+        elif ev == "Reopened":
+            terminal = False
+        elif ev == "Updated" and isinstance(reason, str):
+            m = re.match(r"status: .* -> (.*)$", reason)
+            if m:
+                terminal = go_trim(m.group(1)) in TERMINAL
+    return terminal
+
 def compare(p_path, t_path, evroot):
     """Return (violations, notes) for P -> T. evroot is the directory a relative evidence path resolves against."""
     v, notes = [], []
@@ -418,19 +435,25 @@ def compare(p_path, t_path, evroot):
     p_items, t_items = load_items(p_path), load_items(t_path)
 
     def item_was_closable(a):
-        """correct_evidence.go loads the item and refuses a missing or non-terminal one. The status at the moment of the
-        correction is not recorded, so the gate accepts: terminal in the older or the newer database, or a later appended
-        `Reopened` row (the item was closed when corrected and reopened afterwards). No items table in either database:
-        this is not a workable-items database and the precondition cannot be judged."""
+        """correct_evidence.go loads the item and refuses a missing or non-terminal one. The decision is ONE function,
+        closable_at(), over the item's ordered rows: the status at the audit row's position is derived from the item's
+        EARLIER appended rows (by id); the older database's status is used only when no earlier row decides it, and the
+        newer database's status only when the older one does not know the item. No items table in either database: this
+        is not a workable-items database and the precondition cannot be judged (round 6, N1/N2/RX1-RX3)."""
         if p_items is None and t_items is None:
             return True
         atm = g(a, "atm_id")
-        found = [m[atm] for m in (p_items, t_items) if m is not None and atm in m]
-        if not found:
+        base = None
+        for m in (p_items, t_items):
+            if m is not None and atm in m:
+                base = m[atm]
+                break
+        if base is None:
             return False
-        if any(isinstance(x, str) and go_trim(x) in TERMINAL for x in found):
-            return True
-        return any(g(b, "atm_id") == atm and g(b, "event_type") == "Reopened" and g(b, "id") > g(a, "id") for b in added)
+        # `added` is built from the sorted new ids, so it is already in id order
+        earlier = [b for b in added if g(b, "atm_id") == atm and g(b, "id") < g(a, "id")]
+        return closable_at(isinstance(base, str) and go_trim(base) in TERMINAL,
+                           [(g(b, "event_type"), g(b, "reason")) for b in earlier])
 
     def is_audit(a, trow_r, prefix, old_ok):
         """True when appended row a is the audit row correct_evidence.go writes for this step: the corrected row's

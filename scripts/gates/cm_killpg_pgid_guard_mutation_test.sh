@@ -84,6 +84,16 @@ verdict() {
     elif [ "$r" -eq 1 ] && ! grep -Eq 'FAIL — cannot (read|analyse)' <<<"$out" && grep -Eq "$FINDING_RE" <<<"$out"; then echo 1
     else echo "E$r"; fi
 }
+# finding_ok <exit> <output> <required-substrings> : round 7 (review r6 N3). A case expected to FAIL (exit 1) counts only
+# when the output carries a finding line of the gate's own form (FINDING_RE) and no "cannot read/analyse" refusal; a case
+# whose required substrings name such a refusal ("cannot ") is judged by those substrings instead. So a gate that keeps
+# exit 1 but loses its finding lines (reviewer mutant RV2) no longer passes the corpus and the baseline loops.
+finding_ok() {
+    local r="$1" out="$2" req="$3"
+    [ "$r" -eq 1 ] || return 0
+    case "$req" in *"cannot "*) return 0 ;; esac
+    ! grep -Eq 'FAIL.* — cannot (read|analyse)' <<<"$out" && grep -Eq "$FINDING_RE" <<<"$out"
+}
 expect_pass() { # $1=desc  $2=dir
     local desc="$1" dir="$2"
     if bash "$GATE" --root "$dir" >/dev/null 2>&1; then
@@ -591,8 +601,12 @@ if [ -f "$CORPUS_GEN" ] && command -v python3 >/dev/null 2>&1; then
             fi
             continue ;; esac
         corpus_n=$(( corpus_n + 1 ))
-        if bash "$GATE" --root "$cd_" >/dev/null 2>&1; then
+        cv="$(verdict "$GATE" "$cd_")"
+        if [ "$cv" = 0 ]; then
             echo "❌ META FAIL: reviewer corpus shape ${cid} — gate PASSed on a dangerous shape (false negative)"
+            corpus_bad=$(( corpus_bad + 1 ))
+        elif [ "$cv" != 1 ]; then
+            echo "❌ META FAIL: reviewer corpus shape ${cid} — verdict ${cv}: the gate exited non-zero WITHOUT a finding line (not a catch)"
             corpus_bad=$(( corpus_bad + 1 ))
         fi
     done
@@ -624,6 +638,10 @@ if [ -f "$R5GEN" ] && command -v python3 >/dev/null 2>&1; then
         cout="$(bash "$GATE" --root "$R5/$cid" 2>&1)"; crc_got=$?
         if [ "$crc_got" -ne "$crc" ]; then
             echo "❌ META FAIL: round-5 case ${cid} — expected rc=${crc}, got rc=${crc_got}"
+            r5_bad=$(( r5_bad + 1 )); continue
+        fi
+        if ! finding_ok "$crc_got" "$cout" "$creq"; then
+            echo "❌ META FAIL: round-5 case ${cid} — exit 1 without a finding line of the gate's own form (or with a cannot-read refusal)"
             r5_bad=$(( r5_bad + 1 )); continue
         fi
         IFS='|' read -r -a reqs <<< "$creq"
@@ -662,6 +680,10 @@ if [ -f "$R6GEN" ] && command -v python3 >/dev/null 2>&1; then
         cout="$(bash "$GATE" --root "$R6/$cid" 2>&1)"; crc_got=$?
         if [ "$crc_got" -ne "$crc" ]; then
             echo "❌ META FAIL: round-6 case ${cid} — expected rc=${crc}, got rc=${crc_got}"
+            r6_bad=$(( r6_bad + 1 )); continue
+        fi
+        if ! finding_ok "$crc_got" "$cout" "$creq"; then
+            echo "❌ META FAIL: round-6 case ${cid} — exit 1 without a finding line of the gate's own form (or with a cannot-read refusal)"
             r6_bad=$(( r6_bad + 1 )); continue
         fi
         IFS='|' read -r -a reqs <<< "$creq"
@@ -717,6 +739,30 @@ open(os.environ["DST"], "w").write(s.replace(o, os.environ["NEW"], 1))'; then
         rc=1
     fi
 }
+# RV2 (round-6 reviewer mutant, round 7): the gate keeps exit 1 but its finding lines lose their form ("FAIL (c) — ...").
+# The corpus loop and the round-5/6 baselines must then NOT accept a dangerous shape: finding_ok() is applied to one case of
+# each loop, on the real gate (must accept) and on the mutant (must refuse).
+RV2G="$TMP/mut_rv2.sh"
+if SRC="$GATE" DST="$RV2G" python3 -I -c '
+import os
+s = open(os.environ["SRC"]).read()
+o = ": FAIL — UNGUARDED process-group signal call at"
+if s.count(o) < 1:
+    raise SystemExit(3)
+open(os.environ["DST"], "w").write(s.replace(o, ": FAIL (c) — UNGUARDED process-group signal call at"))'; then
+    for rv in "$CORPUS/c01" "$R5/n06" "$R6/r05"; do
+        [ -d "$rv" ] || { echo "❌ META FAIL: RV2 control case ${rv##*/tmp/} is missing (the instrument cannot see it)"; rc=1; continue; }
+        for g in "$GATE" "$RV2G"; do
+            rvo="$(bash "$g" --root "$rv" 2>&1)"; rvr=$?
+            if finding_ok "$rvr" "$rvo" ""; then acc=accepted; else acc=refused; fi
+            if [ "$g" = "$GATE" ] && [ "$acc" = accepted ] && [ "$rvr" -eq 1 ]; then echo "✅ META OK:   RV2 control ${rv##*/} — real gate: finding line present"
+            elif [ "$g" = "$RV2G" ] && [ "$acc" = refused ]; then echo "✅ META OK:   RV2 mutant ${rv##*/} — finding lines stripped while exit stays ${rvr}: refused by finding_ok"
+            else echo "❌ META FAIL: RV2 ${rv##*/} on $([ "$g" = "$GATE" ] && echo real || echo mutant) gate: exit ${rvr}, finding_ok ${acc}"; rc=1; fi
+        done
+    done
+else
+    echo "❌ META FAIL: RV2 mutation target text not found in the gate (stale mutation)"; rc=1
+fi
 if [ -d "${R6:-}" ]; then
     r6_mut zero_compl "ZERO_COMPL='(^|[^[:alnum:]_])[Kk]ill[[:space:]]*\\([[:space:]]*(0[[:space:]]*,|~)'" "ZERO_COMPL='NEVERMATCHZZ'" 0 "s01 s02 r05 r06"
     r6_mut pid0_awk 'if (t ~ /^0+$/ && !seenpid && zok)' 'if (0)' 0 "r01 r02 r03 r04 r08 r27 r28 n301 n302"
@@ -1290,10 +1336,13 @@ KEOF
 fi
 
 # scan-SCOPE test (third-party prune, hostile-manifest and prefix-collision cases + their paired mutations)
-if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" >/dev/null 2>&1; then
+# Round 7 (review r6 N14): the self-test's output is KEPT in the suite log, not discarded, so a failure names its check.
+SST_OUT="$TMP/scope_selftest.out"
+if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" >"$SST_OUT" 2>&1; then
     echo "✅ META OK:   scope test (cm_killpg_pgid_guard_scope_selftest.sh) passes"
 else
-    echo "❌ META FAIL: scope test (cm_killpg_pgid_guard_scope_selftest.sh) failed"; rc=1
+    echo "❌ META FAIL: scope test (cm_killpg_pgid_guard_scope_selftest.sh) failed; its failing lines:"
+    grep -E 'FAIL|not ok|❌|R[0-9]+:' "$SST_OUT" | head -20 | sed 's/^/    | /'; rc=1
 fi
 echo "======================================================================"
 if [ "$rc" -eq 0 ]; then

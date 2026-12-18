@@ -610,7 +610,7 @@ EOF2
         # such as \t before it is also a boundary), so the spurious bare `CM-COVENANT-114-<NNN>`
         # can never match inside its own strictly-longer, correctly-suffixed
         # `CM-COVENANT-114-<NNN>-PROPAGATION` sibling.
-        hits="$(grep -rlE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null | grep -v '_mutation_test\.sh$')"
+        hits="$(LC_ALL=C grep -rlE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null | grep -v '_mutation_test\.sh$')"
         # §11.4.227(A) denominator: drop REGISTERED NON-GATE entries
         # (libraries / generators / pointer-carriers). They MENTION the token,
         # they do not IMPLEMENT it — counting one is the §11.4.201(7)(a)
@@ -660,7 +660,7 @@ EOF
             _alias="$(printf '%s' "$_row" | cut -f1)"
             _canon="$(printf '%s' "$_row" | cut -f2)"
             [ -n "$_alias" ] && [ -n "$_canon" ] || continue
-            _hit="$(grep -rlE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null | head -1)"
+            _hit="$(LC_ALL=C grep -rlE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null | head -1)"
             [ -n "$_hit" ] && printf '%s\t%s\n' "$_alias" "$_canon" >> "$_implf"
         done < "$ALIASES"
         if [ -s "$_implf" ]; then

@@ -44,7 +44,7 @@ FOUND = {  # label -> text in which CM-AB IS a name
 NOT_FOUND = {  # label -> text in which CM-AB is NOT a name
     "left letter": "XCM-AB", "left lower": "xCM-AB", "left underscore": "_CM-AB", "left dash": "PRE-CM-AB",
     "left digit": "1CM-AB", "right lower": "CM-ABx", "right underscore": "CM-AB_v2", "right dash-name": "CM-AB-x",
-    "other escape": "a\\qCM-AB", "escape letter without backslash": "tCM-AB",
+    "right double dash": "CM-AB--x", "other escape": "a\\qCM-AB", "escape letter without backslash": "tCM-AB",
 }
 for label, text in list(FOUND.items()) + list(NOT_FOUND.items()):
     want = label in FOUND
@@ -78,4 +78,43 @@ nolost "escape before the name, hook side" 1 "printf 'x\\tCM-AB\\n'" 'true'
 nolost "escape before the name, script side" 0 'gate CM-AB' "printf 'x\\tCM-AB\\n'"
 nolost "glued on the left in the hook is no check" 0 'echo xCM-AB' 'true'
 nolost "glued on the right in the hook is no check" 0 'echo CM-AB_c' 'true'
-exit "$rc"
+# round 7 (review r6 N4/N5): script PATHS are matched as path tokens, and the bash CM- name boundary does not depend on the locale
+nolost "path: only check.sh.disabled runs" 1 'bash scripts/gates/check.sh' 'bash scripts/gates/check.sh.disabled'
+nolost "path: only a deeper prefix runs" 1 'bash scripts/gates/check.sh' 'bash constitution/scripts/gates/check.sh'
+nolost "path: only pre_run_tests.sh runs" 1 './run_tests.sh' 'bash ci/pre_run_tests.sh'
+nolost "path: only a.sh.bak runs" 1 'bash gates/a.sh' 'bash gates/a.sh.bak'
+nolost "path: the same path runs" 0 'bash scripts/gates/check.sh' 'bash scripts/gates/check.sh'
+nolost "path: run through a variable root" 0 'bash scripts/gates/check.sh' 'bash "$ROOT"/scripts/gates/check.sh'
+nolost "path: run through ./" 0 'bash scripts/gates/check.sh' 'bash ./scripts/gates/check.sh'
+nolost "path: followed by a semicolon" 0 'bash scripts/gates/check.sh' 'bash scripts/gates/check.sh; true'
+nolost "path: followed by a full stop in prose" 0 'bash scripts/gates/check.sh' 'echo run scripts/gates/check.sh. now'
+# locale: the same non-ASCII neighbour must give the same answer under en_US.UTF-8 and C (a name touched by a letter is not that name)
+for loc in C C.UTF-8 en_US.UTF-8; do
+    for txt in "éCM-AB" "CM-ABé" "ÉCM-AB"; do
+        got="$(printf '%s\n' "$txt" | LC_ALL="$loc" bash -c '. "$1/scripts/lib/gate_name_boundary.sh"; LC_ALL=C grep -qE -- "$(gate_name_ere CM-AB)"; echo $?' x "$R")"
+        if [ "$got" = 0 ]; then echo "ok   locale $loc: '$txt' holds CM-AB (byte boundary)"; else echo "NOT ok locale $loc: '$txt' does not hold CM-AB (got $got)"; rc=1; fi
+    done
+done
+nolost_loc() { # the gate itself under each locale
+    local loc d="$TMP/nl"; mkdir -p "$d/scripts/hooks"
+    printf '#!/bin/sh\ngate CM-AB\n' > "$d/scripts/hooks/pre-push"; printf '#!/bin/sh\ngate éCM-AB\n' > "$d/scripts/commit-push-all.sh"
+    for loc in C C.UTF-8 en_US.UTF-8; do
+        LC_ALL="$loc" bash "$R/scripts/gates/cm_no_gate_lost_on_hook_disconnect.sh" --root "$d" >/dev/null 2>&1; got=$?
+        if [ "$got" = 0 ]; then echo "ok   no_gate_lost under $loc: a non-ASCII left neighbour is a boundary"; else echo "NOT ok no_gate_lost under $loc: exit $got"; rc=1; fi
+    done
+}
+nolost_loc
+# status summary: CM-AB is not named by CM-AB--x
+python3 - "$R" <<'PY' || rc=1
+import importlib.util, sys
+R = sys.argv[1]
+spec = importlib.util.spec_from_file_location("gs2", R + "/scripts/testing/generate_status_summary.py")
+m = importlib.util.module_from_spec(spec); sys.modules["gs2"] = m; spec.loader.exec_module(m)
+bad = 0
+for text, want in (("CM-AB--x", []), ("CM-AB_x", []), ("see CM-AB-- here", []), ("CM-AB, CM-CD", ["CM-AB", "CM-CD"])):
+    got = m.GATE_RE.findall(text)
+    if got != want: bad += 1; print("NOT ok status-summary %r: got %r want %r" % (text, got, want))
+    else: print("ok   status-summary %r" % text)
+sys.exit(1 if bad else 0)
+PY
+exit $rc
