@@ -454,7 +454,7 @@ done
 # ── T22 the sandbox itself held: nothing reached a guard stub, and no case gave the caller-home a .pi ──
 eq "T22 no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx) — the sandbox PATH held" "0" "$(hh_guard_calls)"
 case "$PATH" in "$HH_SB/guardbin:"*) ok "T22 the guard stubs are still first on PATH (an order regression would otherwise make the 0 above trivial)" ;; *) nok "T22 guardbin is not first on PATH" ;; esac
-eq "T22 needle: a guard stub invoked on purpose IS counted (so 0 above is an observation)" "$(( $(hh_guard_calls) + 1 ))" "$( pi needle >/dev/null 2>&1; hh_guard_calls )"
+eq "T22 needle: a guard stub invoked on purpose IS counted (so 0 above is an observation)" "$(( $(hh_guard_calls) + 1 ))" "$( "$HH_SB/guardbin/pi" needle >/dev/null 2>&1; hh_guard_calls )"
 eq "T22 no case created a .pi tree in the sandboxed caller home" "no" "$([ -e "$SB/callerhome/.pi" ] && echo yes || echo no)"
 
 finish

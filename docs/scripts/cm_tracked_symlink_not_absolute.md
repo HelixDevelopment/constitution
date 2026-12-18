@@ -129,16 +129,19 @@ the refusals, with recording decoys for every guarded CLI on PATH before `hh_ini
 reach a real CLI. Tests whose subject detects platforms by the CLIs on PATH use `--no-path-stubs` and stop the real CLIs
 another way (`PI_REQUIRED_PACKAGES=off`).
 
-This is NOT yet true of every script. Round 4 found three that did not use it (the M9 family of the gate's mutation test,
-fixed in round 5, and `tests/install/test_round8.sh` M-1, fixed in round 5). The class is now tracked by a census,
-`tests/lib/hermetic_census.py` with the data file `tests/lib/hermetic_census.tsv`: every shell test, gate or mutation
-script whose code lines name an entry point (`setup.sh`, `post_update_hook`, the installers) or run pi/claude/kimi/
-opencode/npm/npx needs one row, class `HH` (verified from text: it sources the helper and calls `hh_init`), `INERT`
-(reviewed, pinned by sha256) or `OWED` (not yet sandboxed). A new script without a row, an `HH` file that lost
-`hh_init`, an `INERT` file that changed and an `OWED` count above the `#OWED_MAX` ratchet all FAIL
-(`tests/lib/test_hermetic_census.sh`, 35 checks including a mutant per HH family). At the time of writing 124 scripts are
-`OWED`: that is a static, over-inclusive list (a line that names `setup.sh` counts), not a measured list of scripts that
-reach a real CLI; adopting the helper in them is tracked as `CON-PENDING-G3-HERMETIC-ADOPT` and only lowers the ratchet.
+This is NOT yet true of every script. The class is tracked by a census defined BY REACH, `tests/lib/hermetic_census.py`
+with the data file `tests/lib/hermetic_census.tsv` and the name list `tests/lib/hermetic_census_baseline.txt`: every
+shell test, gate or mutation script that can reach a real CLI (pi, claude, kimi, opencode, codex, gemini, kilo, qwen,
+npm, npx) or an installer, whether by a direct call, through a variable (`"$PI" --print`), through a wrapper function,
+or by sourcing or running a library or script that reaches, needs one row. Classes: `HH` (sources the helper, calls
+`hh_init`; the census runs the file up to `hh_init` under a scratch HOME with decoy variables and requires the helper's
+proof that the sandbox is working, so text alone never passes), `INERT` (reviewed, pinned by sha256), `LIVE` (a deliberate
+live leg, §11.4.289; sha-pinned, the note starts `live leg:`), `OWED` (not yet sandboxed). The header counts
+`#OWED_COUNT` and `#LIVE_COUNT` must equal the rows exactly, every OWED or LIVE row must be in the baseline name list,
+and `--prev-baseline FILE` makes any name that the previous baseline did not hold a FAIL, so an adopted script cannot be
+swapped for a new one. Moving from the earlier text-based census to the by-reach census raised the OWED total from 124
+to 142 (newly discovered members); adopting the helper in them is tracked as `CON-PENDING-G3-HERMETIC-ADOPT` and the
+list only shrinks. `tests/lib/test_hermetic_census.sh` proves it with needles and mutants.
 
 `tests/install/test_round9.sh` runs the real `setup.sh` under a fake HOME. Measured 2026-12-18 on the previous
 version of that test with only the guard stubs added (no `PI_REQUIRED_PACKAGES=off`): the run recorded 0 calls to

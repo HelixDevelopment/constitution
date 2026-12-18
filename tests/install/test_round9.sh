@@ -274,6 +274,6 @@ fi
 # the stand-ins log (a null needs a needle, §11.4.273) and name what the 0 does and does not show.
 _g0=$(hh_guard_calls)
 eq "sandbox held: no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx)" "0" "$_g0"
-pi needle >/dev/null 2>&1
+"$HH_SB/guardbin/pi" needle >/dev/null 2>&1   # F-R5-4: the stand-in by ABSOLUTE path, never resolved through PATH
 eq "needle: a guard stub called on purpose is counted (the 0 above is an observation, held by PI_REQUIRED_PACKAGES=off)" "$((_g0 + 1))" "$(hh_guard_calls)"
 finish

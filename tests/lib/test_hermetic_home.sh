@@ -9,6 +9,9 @@
 #   H6 it REFUSES when PI_CODING_AGENT_DIR / an XDG variable / an npm path points outside the sandbox
 #   H7 it REFUSES when ~/.pi is a symlink that resolves outside the sandbox (H7b: by hh_init itself)
 #   H9 hh_release lets safe_rm_rf delete the sandbox (no H8: numbering kept stable)
+#   H11 hh_assert_sandboxed without hh_init refuses; H12 hh_init refuses /, the account home, an ancestor, a read-only or missing dir
+#   H13 every one of the 10 guarded CLIs has a stub (exit 97, counted); H14 the assertion catches a removed stub / guardbin not first
+#   H15 every config variable is unset and a re-set one is refused; H16 containment is exact (no string-prefix match)
 #   H10 no decoy CLI was reached by any case (and a needle proves the decoys log)
 set -uo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 2
@@ -52,6 +55,7 @@ refused() { # <label> <script> [message fragment, default REFUSING] [pre-script]
     if [ "$rc" -eq 2 ] && case "$out" in *"$frag"*) true ;; *) false ;; esac; then ok "$1"; else nok "$1 (rc=$rc out=[$out])"; fi
 }
 refused "H5 HOME = the account home is refused (by the passwd-home equality, not incidentally by a later check)" "export HOME='$PH'; hh_assert_sandboxed" "is the account home or empty"
+refused "H5 HOME=/ is refused by the same rule (not incidentally by the containment check)" "export HOME=/; hh_assert_sandboxed" "is the account home or empty"
 refused "H5 an empty HOME is refused" "export HOME=; hh_assert_sandboxed" "is the account home or empty"
 refused "H5 HOME outside the sandbox is refused" "export HOME=/tmp; hh_assert_sandboxed"
 refused "H6 a PI_CODING_AGENT_DIR outside the sandbox is refused" "export PI_CODING_AGENT_DIR='$PH/.pi/agent'; hh_assert_sandboxed"
@@ -75,6 +79,49 @@ OUT=$(run ". '$SAFE_RM_SRC'; export SAFE_RM_ALLOWED_ROOTS=\"\$HH_SB\"; safe_rm_r
 eq "H9 golden-bad: WITHOUT hh_release safe_rm_rf refuses to delete the sandbox (the leak the helper must prevent)" "rc=2 exists=yes" "$OUT"
 OUT=$(run ". '$SAFE_RM_SRC'; export SAFE_RM_ALLOWED_ROOTS=\"\$HH_SB\"; hh_release; safe_rm_rf \"\$HH_SB\" >/dev/null 2>&1; echo rc=\$? exists=\$([ -d \"\$HH_SB\" ] && echo yes || echo no)" "")
 eq "H9 golden-good: after hh_release safe_rm_rf deletes the sandbox" "rc=0 exists=no" "$OUT"
+
+
+# ── round 6 (structural): the helper FAILS CLOSED, and its proofs name every member (F-R5-2/-3) ──
+# H12 refusals of an unsafe sandbox: root, account home, an ancestor of it, an unwritable dir, a missing dir.
+# (A decoy-first PATH is in force for every run(), so a regression still cannot reach a real CLI.)
+PHP=$(dirname "$PH")
+refuse_init() { # <label> <sandbox path expression> <fragment>
+    local out rc; out=$(env PATH="$SB/decoybin:$PATH" DECOY_LOG="$DECOY_LOG" bash -c ". '$HERE/hermetic_home.sh'; hh_init $2; echo continued" 2>&1); rc=$?
+    if [ "$rc" -eq 2 ] && case "$out" in *"$3"*) true ;; *) false ;; esac && case "$out" in *continued*) false ;; *) true ;; esac; then ok "$1"; else nok "$1 (rc=$rc out=[$out])"; fi
+}
+refuse_init "H12 hh_init refuses / as the sandbox" "/" "the sandbox is /"
+refuse_init "H12 hh_init refuses the account home as the sandbox" "'$PH'" "is the account home"
+refuse_init "H12 hh_init refuses an ancestor of the account home ($PHP)" "'$PHP'" "is an ancestor of the account home"
+mkdir -p "$SB/ro"; chmod 555 "$SB/ro"
+refuse_init "H12 hh_init refuses a read-only directory" "'$SB/ro'" "not writable"
+chmod 755 "$SB/ro"
+refuse_init "H12 hh_init refuses a missing directory" "'$SB/nope-missing'" "existing sandbox directory"
+# H13 every guard stub exists, is executable, exits 97 and is counted — the CLI list is spelled out HERE, not read from the helper.
+FULLSET="pi claude kimi opencode codex gemini kilo qwen npm npx"
+OUT=$(run 'for t in '"$FULLSET"'; do [ -x "$HH_SB/guardbin/$t" ] || echo "MISSING:$t"; "$t" x >/dev/null 2>&1; echo "rc:$t=$?"; done; hh_guard_calls' "")
+miss=$(printf '%s\n' "$OUT" | grep -c '^MISSING:'); bad=$(printf '%s\n' "$OUT" | grep '^rc:' | grep -vc '=97$')
+[ "$miss" -eq 0 ] && [ "$bad" -eq 0 ] && eq "H13 all 10 guarded CLIs have a stub that exits 97, and all 10 calls are counted" "10" "$(printf '%s' "$OUT" | tail -n 1)" || nok "H13 missing=$miss not-97=$bad out=[$OUT]"
+# H14 the assertion itself catches a removed stub, a guardbin that is not first, and a config variable that is set again
+for t in $FULLSET; do
+    refused "H14 hh_assert_sandboxed refuses when the guard stub for $t is gone" "rm -f "\$HH_SB/guardbin/$t"; hh_assert_sandboxed" "guard stub $t is missing"
+done
+refused "H14 hh_assert_sandboxed refuses when guardbin is not first on PATH" 'export PATH="/usr/bin:$PATH"; hh_assert_sandboxed' "guardbin is not first"
+# H15 every config variable the sandbox unsets is unset (caller's value never survives) and the assertion refuses a re-set one
+for v in PI_CODING_AGENT_DIR CLAUDE_CONFIG_DIR OPENCODE_CONFIG OPENCODE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME; do
+    OUT=$(env "$v=/decoy/$v" PATH="$SB/decoybin:$PATH" DECOY_LOG="$DECOY_LOG" bash -c ". '$HERE/hermetic_home.sh'; hh_init '$(mktemp -d "$SB/u.XXXXXX")'; printf %s \"\${$v-unset}\"" 2>&1)
+    eq "H15 a caller's $v does not survive hh_init" "unset" "$OUT"
+done
+for v in OPENCODE_CONFIG OPENCODE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME CLAUDE_CONFIG_DIR; do
+    refused "H15 hh_assert_sandboxed refuses a re-set $v" "export $v=/x; hh_assert_sandboxed" "$v is set"
+done
+# H16 containment is EXACT: a sibling path that merely shares the sandbox as a string prefix is outside it
+for v in HOME PI_CODING_AGENT_DIR XDG_CONFIG_HOME npm_config_cache npm_config_prefix; do
+    refused "H16 $v at the sibling \${sb}-x (string prefix, not contained) is refused" "export $v=\"\${HH_SB}-x\"; hh_assert_sandboxed" "$v="
+done
+# H16b containment is judged on the RESOLVED path: a textually-contained symlink or `..` that leaves the sandbox is refused
+refused "H16b a symlink inside the sandbox that points outside it is refused (resolved, not textual)" 'ln -s /tmp "$HH_SB/hh_xdg/escape"; export XDG_DATA_HOME="$HH_SB/hh_xdg/escape"; hh_assert_sandboxed' "XDG_DATA_HOME="
+refused "H16b a ../ climb out of the sandbox is refused (resolved, not textual)" 'export XDG_CACHE_HOME="$HH_SB/hh_xdg/../../outside-x"; hh_assert_sandboxed' "XDG_CACHE_HOME="
+refused "H16 a variable equal to the sandbox itself is refused (a variable must be a CHILD)" 'export XDG_DATA_HOME="$HH_SB"; hh_assert_sandboxed' "XDG_DATA_HOME="
 
 # H11 hh_assert_sandboxed refuses when hh_init was never called (golden-bad), so a test that lost its hh_init fails loudly
 OUT=$(env HOME="$SB" bash -c ". '$HERE/hermetic_home.sh'; hh_assert_sandboxed; echo continued" 2>&1); RC=$?

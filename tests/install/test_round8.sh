@@ -325,7 +325,7 @@ check "setup.sh effect: git hooks installed in the project (control: not there b
 # (M-1 included) may have reached a guard-stub CLI.
 _g0=$(hh_guard_calls)
 eq "sandbox held through M-1: no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx)" "0" "$_g0"
-pi needle >/dev/null 2>&1
+"$HH_SB/guardbin/pi" needle >/dev/null 2>&1   # F-R5-4: the stand-in by ABSOLUTE path, never resolved through PATH
 eq "needle: a guard stub called on purpose is counted" "$((_g0 + 1))" "$(hh_guard_calls)"
 echo "# UNCONFIRMED: this used the setup.sh committed at the sandbox clone's HEAD; the working-tree setup.sh is being changed by another stream and was not exercised here."
 

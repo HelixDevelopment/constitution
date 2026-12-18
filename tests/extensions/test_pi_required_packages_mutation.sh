@@ -441,6 +441,7 @@ ctl_refused CALLERW $ENG 'REACHED the stand-in' 'T0' CALLERW
 # tree_sig self-test: every kind of caller-tree change it must see, with a golden-good (unchanged -> same).
 sigcase() { # <label> <command run inside the tree>
     local d=$SB/sig-$1; rm -rf -- "${d:?}"; mkdir -p "$d/.pi/agent"; printf '{}\n' > "$d/.pi/agent/settings.json"
+    ln -s /target-a "$d/.pi/exlink"   # F-R5-6: a link that EXISTS before the case, so a retarget is observable
     local s0 s1; s0=$(tree_sig "$d"); ( cd "$d" && eval "$2" ); s1=$(tree_sig "$d")
     if [ "$1" = same ]; then [ "$s0" = "$s1" ] && ok "tree_sig golden-good: an untouched tree has the same signature" || nok "tree_sig changed without a change"
     else [ "$s0" != "$s1" ] && ok "tree_sig sees: $1" || nok "tree_sig is BLIND to: $1"; fi
@@ -450,6 +451,7 @@ sigcase "a new empty directory" 'mkdir .pi/newdir'
 sigcase "a dangling symlink" 'ln -s /nonexistent-target .pi/dangling'
 sigcase "a chmod" 'chmod 600 .pi/agent/settings.json'
 sigcase "a new symlink" 'ln -s /a .pi/l'
+sigcase "a retargeted existing symlink (same name, same mode, new target)" 'ln -sfn /target-b .pi/exlink'
 sigcase "a changed file" 'printf x >> .pi/agent/settings.json'
 
 printf '%s\n' "$KILLED mutants killed on their target (19 expected), control tree green, 4 harness controls refused"

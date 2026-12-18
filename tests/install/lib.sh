@@ -9,7 +9,7 @@
 # clearly labelled TEST FIXTURE prompt files, tagged helixconstitution-v999.0 (newest tag).
 #
 # ── Safety ────────────────────────────────────────────────────────────────
-#   * $HOME is never reassigned and never written; the real repository is only read
+#   * Tests that source tests/lib/hermetic_home.sh get a sandbox HOME (hh_init); the real HOME is never written; the real repository is only read
 #     (git clone --bare is a read of the source repository).
 #   * Every recursive delete goes through safe_rm_rf with SAFE_RM_ALLOWED_ROOTS set to the sandbox.
 #   * Jev is disabled (CONSTITUTION_JEV_HOOK=off) for everything spawned here.
