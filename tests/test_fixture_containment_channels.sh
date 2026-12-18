@@ -64,9 +64,12 @@ open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$LD/$1" "$2" "$3"
 # legrun <name> [args...] (env via LENV array): sets LRC, LLOG; fd 7 (a caller file) is leaked on purpose
 LENV=(); LCMD=()
 legrun() {
-    local n="${1:?}"; shift; LRC=0; LLOG="$S/logs/$n.log"
+    local n="${1:?}"; shift; LRC=0; LLOG="$S/logs/$n.log"; local t0; t0="$(date +%s.%N)"
     ( cd "$LD" && exec 7<"$LD/$SUT" 5000<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" ${LENV[@]+"${LENV[@]}"} timeout -k 10 120 ${LCMD[@]+"${LCMD[@]}"} bash "$SUT" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    legtime "$n" "$t0"
 }
+# every leg's start and end (epoch seconds) is appended to $HELIX_TEST_LEGTIMES when it is set, so a host-side watcher's events can be attributed to a leg
+legtime() { [ -z "${HELIX_TEST_LEGTIMES:-}" ] || printf 'LEG %s %s %s\n' "$1" "$2" "$(date +%s.%N)" >>"$HELIX_TEST_LEGTIMES"; }
 hasmsg() { grep -q -- "$1" "$LLOG"; }
 HOSTSESS="$(/usr/bin/python3 -I "$ROOT/scripts/lib/fixture_launch.py" session-id)" || die "session-id"
 
@@ -106,21 +109,30 @@ MUT=(
 "ln_add_key_allowed|$L|[\"add_key\", \"request_key\", \"keyctl\"]|[\"request_key\", \"keyctl\"]"
 "ln_request_key_allowed|$L|[\"add_key\", \"request_key\", \"keyctl\"]|[\"add_key\", \"keyctl\"]"
 "ln_inotify_allowed|$L|\"fanotify_init\", \"fanotify_mark\", \"inotify_init\", \"inotify_init1\", \"inotify_add_watch\", \"inotify_rm_watch\"]|\"fanotify_init\", \"fanotify_mark\"]"
-"ln_netlink_allowed|$L|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES + (16,)"
-"ln_vsock_allowed|$L|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES|SOCKET_ALLOWED = (SOCKET_UNIX,) + SOCKET_IP_FAMILIES + (40,)"
-"ln_unknown_proto_allowed|$L|    for mask, datum in complement_rules(ip_protos, 32):  # protocol|    for mask, datum in []:  # protocol"
-"ln_unknown_type_allowed|$L|    for mask, datum in complement_rules(ip_types, 4):  # type, on its low 4 bits (SOCK_TYPE_MASK)|    for mask, datum in []:  # type"
+"ln_netlink_allowed|$L|SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX,)|SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX, 16)"
+"ln_vsock_allowed|$L|SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX,)|SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX, 40)"
+"ln_inet_allowed|$L|SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX,)|SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX, 2)"
+"ln_unknown_proto_allowed|$L|SOCKET_ALLOWED_PROTOCOLS = (0,)|SOCKET_ALLOWED_PROTOCOLS = (0, 253)"
+"ln_unknown_type_allowed|$L|SOCKET_ALLOWED_TYPES = (1, 2, 5)|SOCKET_ALLOWED_TYPES = (1, 2, 5, 10)"
+"ln_proto_rules_dropped|$L|    for mask, datum in complement_rules(SOCKET_ALLOWED_PROTOCOLS, 32):  # protocol|    for mask, datum in []:  # protocol"
+"ln_type_rules_dropped|$L|    for mask, datum in complement_rules(SOCKET_ALLOWED_TYPES, 4):  # type, on its low 4 bits (SOCK_TYPE_MASK)|    for mask, datum in []:  # type"
+"ln_socketpair_unfiltered|$L|    return {\"socket\": sock, \"socketpair\": sock, |    return {\"socket\": sock, "
+"ln_setsockopt_unfiltered|$L|\"setsockopt\": sockopt_rules(SETSOCKOPT_ALLOWED),|\"setsockopt\": [],"
+"ln_ioctl_unfiltered|$L|, \"ioctl\": ioctl_rules()}|}"
+"ln_tiocsetd_allowed|$L|(\"TIOCGSID\", 0x5429), |(\"TIOCGSID\", 0x5429), (\"TIOCSETD\", 0x5423), "
+"ln_verity_allowed|$L|(\"TIOCGSID\", 0x5429), |(\"TIOCGSID\", 0x5429), (\"FS_IOC_ENABLE_VERITY\", 0x40806685), "
+"ln_level_tcp_allowed|$L|    for mask, datum in complement_rules((SOL_SOCKET,), 32):|    for mask, datum in complement_rules((SOL_SOCKET, 6), 32):"
 "ln_environ_inherited|$L|os.execve(bwrap, [bwrap, \"--seccomp\", str(fd)] + bargs, MINENV)|os.execv(bwrap, [bwrap, \"--seccomp\", str(fd)] + bargs)"
 "ln_environ_extra_name|$L|MINENV = {\"PATH\": \"/usr/bin:/bin\", \"LC_ALL\": \"C\"}|MINENV = {\"PATH\": \"/usr/bin:/bin\", \"LC_ALL\": \"C\", \"USER\": \"x\"}"
 "ln_fd_above_4096|$L|    close_fds()  # step 1|    os.closerange(3, 4096)"
-"ln_tiocsti_allowed|$L|(\"TIOCSTI\", 0x5412), |"
+"ln_tiocsti_allowed|$L|(\"TIOCGSID\", 0x5429), |(\"TIOCGSID\", 0x5429), (\"TIOCSTI\", 0x5412), "
 "ln_core_limit_unset|$L|resource.setrlimit(resource.RLIMIT_CORE, (1, 1))|pass"
 )
 # observed by a leg-specific check instead of the probe (the probe passes these): name|file|old|new
 OBS=(
 "ln_keyring_not_joined|$L|sesskey = sc(ctypes.c_long(250), ctypes.c_long(1), ctypes.c_long(0))|sesskey = sc(ctypes.c_long(250), ctypes.c_long(0), ctypes.c_long(-3), ctypes.c_long(0))"
 "ln_sesskey_cleared|$L|at = bargs.index(\"--clearenv\") + 1 if \"--clearenv\" in bargs else 0|at = 0"
-"hd_output_unfiltered|$H|tr -c '\\t\\n\\040-\\176' '?'|cat"
+"hd_output_unfiltered|$H|sanitize() { LC_ALL=C tr -c '\\t\\n\\040-\\176' '?'; }|sanitize() { cat; }"
 )
 mutrun() { # mutrun <spec> <expect: probe|obs>
     local n f old new; IFS='|' read -r n f old new <<<"$1"
@@ -196,8 +208,9 @@ CANARY="ds5canary_$$_$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"   # a value 
 # ---- the reviewer's probes (adopted verbatim: tests/fixtures/review_s3_probes.sh), run inside the real sandbox ----
 probe() { # probe <name> [args]: sets LLOG, LRC. The reviewer's script has no re-exec preamble: it is run as `fixture_contain.sh run <script> <probe> ...`
     stubleg "p_$1" "$HERE/fixtures/review_s3_probes.sh"; local n="$1"; shift
-    LRC=0; LLOG="$S/logs/p_$n.log"
+    LRC=0; LLOG="$S/logs/p_$n.log"; local t0; t0="$(date +%s.%N)"
     ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" DS5_CANARY_SECRET="$CANARY" timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" "$n" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    legtime "p_$n" "$t0"
 }
 probe environ "$CANARY"
 if hasmsg "ENVIRON_CANARY_FOUND 0" && ! hasmsg "ENVIRON_CONTROL_FOUND 0" && hasmsg "ENVIRON_CONTROL_FOUND [1-9]" && ! hasmsg "DS5_CANARY_SECRET"; then ok "probe environ (F4-1): the caller's exported canary is in NO /proc/*/environ inside the sandbox (pid 1 included); control: the sandbox's own marker is found"
@@ -224,8 +237,21 @@ probe stdin_append
 if hasmsg "STDIN_TARGET /dev/null"; then ok "probe stdin_append: stdin is /dev/null"; else ko "stdin_append: $(grep STDIN "$LLOG" | tr '\n' ' ')"; fi
 # F4-2: the fixture refuses outside the sandbox (run it directly: exit 97, nothing executed) and ends on a failed probe; it holds no `kill -1`
 fx="$HERE/fixtures/review_s3_probes.sh"
-out="$(env -u HELIX_FIXTURE_CONTAINED bash "$fx" pids 2>&1)"; frc=$?
-if [ "$frc" = 97 ] && grep -q "refused: not inside the fixture sandbox" <<<"$out" && ! grep -q "VISIBLE_PIDS" <<<"$out"; then ok "fixture guard (F4-2): review_s3_probes.sh run directly refuses (exit 97) and executes nothing"; else ko "fixture guard: rc=$frc $(head -c 200 <<<"$out")"; fi
+# The guard is tested on a GUARD-ONLY COPY: the lines of the fixture up to and including its PROBE_RC guard, then a body that only prints a marker. The real
+# fixture (several of whose modes signal processes or write host-visible keyrings) is NEVER run outside the sandbox (review ds_s5 F5-6).
+mkguard() { # mkguard <fixture> <out>: the prefix through the line after PROBE_RC, plus a marker body; fails when the copy is not an exact prefix
+    local n; n="$(grep -n 'PROBE_RC' "$1" | head -1 | cut -d: -f1)"; [ -n "$n" ] || return 1; n=$((n + 1))
+    head -n "$n" "$1" >"$2" && printf 'echo GUARD_ONLY_BODY_REACHED\nexit 0\n' >>"$2" && cmp -s <(head -n "$n" "$1") <(head -n "$n" "$2")
+}
+mkguard "$fx" "$S/guard_s3.sh" || die "guard-only copy of review_s3_probes.sh"
+out="$(env -u HELIX_FIXTURE_CONTAINED bash "$S/guard_s3.sh" pids 2>&1)"; frc=$?
+if [ "$frc" = 97 ] && grep -q "refused: not inside the fixture sandbox" <<<"$out" && ! grep -q "GUARD_ONLY_BODY_REACHED" <<<"$out"; then ok "fixture guard (F4-2, F5-6): the guard of review_s3_probes.sh (guard-only copy, not the real fixture) refuses outside the sandbox (exit 97) and the body is not reached"; else ko "fixture guard: rc=$frc $(head -c 200 <<<"$out")"; fi
+out="$(env HELIX_FIXTURE_CONTAINED=1 bash "$S/guard_s3.sh" pids 2>&1)"; frc=$?
+if [ "$frc" = 97 ] && ! grep -q "GUARD_ONLY_BODY_REACHED" <<<"$out"; then ok "fixture guard: with HELIX_FIXTURE_CONTAINED=1 forced from outside, the pid-1 check still refuses (exit 97)"; else ko "fixture guard (forced variable): rc=$frc $(head -c 200 <<<"$out")"; fi
+# a guard-only copy with the pid-1 check removed must NOT refuse: this proves the copy's refusal comes from the guard and not from something else
+cp "$S/guard_s3.sh" "$S/guard_mut.sh"; sed -i 's/ || \[ "\$(cat \/proc\/1\/comm 2>\/dev\/null)" != bwrap \]//' "$S/guard_mut.sh"
+out="$(env HELIX_FIXTURE_CONTAINED=1 bash "$S/guard_mut.sh" pids 2>&1 | head -c 300)"
+if grep -q "GUARD_ONLY_BODY_REACHED" <<<"$out" || grep -q "PROBE_RC" <<<"$out"; then ok "fixture guard mutant (pid-1 check removed): the guard-only copy gets past the guard, so the refusal above is the guard's own"; else ko "guard mutant: $out"; fi
 if ! grep -nE 'kill[[:space:]]+(-[A-Z0-9]+[[:space:]]+)*-(1|0)([[:space:]]|$)' "$fx" | grep -v '^[0-9]*:[[:space:]]*#' >/dev/null; then ok "fixture guard (F4-2): the fixture contains no kill of pid -1 or 0 (section 11.4.263)"; else ko "fixture still contains a kill -1/-0 line"; fi
 sleep 1
 sleep 300 & SLP=$!
@@ -239,6 +265,68 @@ after=0; [ -r "$APL" ] && after="$(wc -l <"$APL")"
 if [ -r "$APL" ]; then
     if [ "$after" = "$before" ]; then ok "probe crash (S3-6): the sandboxed SIGSEGV added no line to $APL (apport not invoked)"; else ko "crash: $APL grew by $((after - before)) lines"; fi
 else echo "note: $APL is not readable here: whether apport ran is UNCONFIRMED on this host (the RLIMIT_CORE (1,1) check is the mechanism; it is asserted by the probe)"; fi
+
+# ---- the kernel-module-autoload class, live (review ds_s5 F5-1, F5-2; round 6): tests/fixtures/ds6_probes.sh runs INSIDE the sandbox ----
+probe6() { # probe6 <leg> <mode> [args]: sets LLOG, LRC; the fixture guards itself (exit 97 outside the sandbox)
+    local n="$1"; shift
+    stubleg "q_$n" "$HERE/fixtures/ds6_probes.sh"
+    LRC=0; LLOG="$S/logs/q_$n.log"; local t0; t0="$(date +%s.%N)"
+    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    legtime "q_$n" "$t0"
+}
+probe6 sockets sockets
+nbad="$(grep -c '^NOT_EPERM ' "$LLOG")"
+if hasmsg "^SOCKETS EPERM [0-9]* NOT_EPERM 6$" && [ "$(grep -cE '^NOT_EPERM (socket|socketpair)\(1,[125],0\) OK$' "$LLOG")" = 6 ]; then ok "live sockets (F5-2): socket AND socketpair over families 0..63 x types 1,2,3,5 and the special protocol numbers: only AF_UNIX stream/dgram/seqpacket protocol 0 answers (6 of $(sed -n 's/^SOCKETS EPERM \([0-9]*\) .*/\1/p' "$LLOG") + 6 calls); everything else is EPERM"
+else ko "live sockets: $(grep -E '^SOCKETS|^NOT_EPERM' "$LLOG" | head -4 | tr '\n' ' ')"; fi
+probe6 sp_inet253 sp_inet253
+if hasmsg "SOCKETPAIR(2,1,253) EPERM"; then ok "live socketpair (F5-2, MR5-1): socketpair(AF_INET, STREAM, 253) is EPERM inside"; else ko "sp_inet253: $(grep -E 'SOCKETPAIR' "$LLOG" | tr '\n' ' ')"; fi
+probe6 sp_unix253 sp_unix253
+hasmsg "SOCKETPAIR(1,1,253) EPERM" && ok "live socketpair: socketpair(AF_UNIX, STREAM, 253) is EPERM inside" || ko "sp_unix253: $(grep -E 'SOCKETPAIR' "$LLOG" | tr '\n' ' ')"
+probe6 sp_ctl sp_ctl
+hasmsg "SOCKETPAIR(1,1,0) OK" && ok "live socketpair control: socketpair(AF_UNIX, STREAM, 0) works inside (the policy is not a blanket deny)" || ko "sp_ctl: $(grep -E 'SOCKETPAIR' "$LLOG" | tr '\n' ' ')"
+probe6 tcpao tcpao
+hasmsg "SOCKET EPERM" && ! hasmsg "SETSOCKOPT_TCP_AO_ADD_KEY" && ok "live TCP-AO (F5-1): the AF_INET socket that TCP_AO_ADD_KEY needs cannot be created inside (EPERM): the module-loading path is unreachable" || ko "tcpao: $(grep -E 'SOCKET|SETSOCKOPT' "$LLOG" | tr '\n' ' ')"
+probe6 tcpao_unix tcpao_unix
+hasmsg "SETSOCKOPT_TCP_AO_ADD_KEY rc=-1 EPERM" && ok "live TCP-AO on an AF_UNIX socket: the setsockopt itself is EPERM (the setsockopt policy, independent of the socket policy)" || ko "tcpao_unix: $(grep -E 'SOCKET|SETSOCKOPT' "$LLOG" | tr '\n' ' ')"
+probe6 sockopt sockopt
+sok=0
+for nm in SOL_SOCKET.SO_REUSEADDR SOL_SOCKET.SO_SNDBUF; do hasmsg "^SETSOCKOPT $nm OK$" && sok=$((sok + 1)); done
+for nm in SOL_SOCKET.SO_ATTACH_FILTER SOL_SOCKET.SO_BINDTODEVICE IPPROTO_TCP.TCP_AO_ADD_KEY IPPROTO_TCP.TCP_MD5SIG IPPROTO_TCP.TCP_ULP IPPROTO_TCP.TCP_CONGESTION SOL_TLS.TLS_TX SOL_ALG.ALG_SET_KEY SOL_IP.IP_TOS SOL_IPV6; do hasmsg "^SETSOCKOPT $nm EPERM$" && sok=$((sok + 1)); done
+for nm in SOL_SOCKET.SO_SNDBUF SOL_SOCKET.SO_TYPE; do hasmsg "^GETSOCKOPT $nm OK$" && sok=$((sok + 1)); done
+for nm in IPPROTO_TCP.TCP_CONGESTION IPPROTO_TCP.TCP_ULP; do hasmsg "^GETSOCKOPT $nm EPERM$" && sok=$((sok + 1)); done
+[ "$sok" = 16 ] && ok "live sockopt: 2 allowed and 10 denied setsockopt, 2 allowed and 2 denied getsockopt answer as the policy says" || ko "sockopt: $sok of 16 as expected: $(grep -E '^(SET|GET)SOCKOPT' "$LLOG" | tr '\n' ' ')"
+probe6 ioctl ioctl
+iok=0
+for nm in TIOCSETD TIOCSTI TIOCLINUX TIOCCONS FS_IOC_SET_ENCRYPTION_POLICY FS_IOC_ENABLE_VERITY FS_IOC_ADD_ENCRYPTION_KEY SIOCGIFINDEX BLKGETSIZE LOOP_CTL_GET_FREE TIOCSPTLCK FS_IOC_GETFLAGS "TIOCSETD|hi32"; do hasmsg "^IOCTL $nm EPERM$" && iok=$((iok + 1)); done
+for nm in TCGETS TIOCGWINSZ TIOCGPGRP FIONREAD FIOCLEX "TCGETS|hi32"; do hasmsg "^IOCTL $nm EPERM$" || { hasmsg "^IOCTL $nm " && iok=$((iok + 1)); }; done
+[ "$iok" = 19 ] && ok "live ioctl: 13 commands outside the allow-list (TIOCSETD, TIOCSTI, fscrypt, verity, SIOC*, loop, blk ...) are EPERM, 6 allowed ones get the driver's own answer" || ko "ioctl: $iok of 19: $(grep '^IOCTL' "$LLOG" | tr '\n' ' ')"
+probe6 ldisc ldisc 29
+hasmsg "^TIOCSETD(29) rc=-1 EPERM ldisc_autoload=" && ok "live line discipline (host-dependent member of the class): TIOCSETD is EPERM inside whatever dev.tty.ldisc_autoload is ($(sed -n 's/.*ldisc_autoload=//p' "$LLOG"))" || ko "ldisc: $(grep TIOCSETD "$LLOG")"
+probe6 fscrypt_verity fscrypt_verity
+hasmsg "^FS_IOC_ENABLE_VERITY EPERM$" && ok "live fs-verity (host-dependent member): FS_IOC_ENABLE_VERITY is EPERM inside (on a file system that supports it the kernel would allocate a crypto algorithm)" || ko "fscrypt_verity: $(grep FS_IOC "$LLOG")"
+probe6 binfmt binfmt
+if hasmsg "^BINFMT exec -> exit"; then ok "observation (T16, residual): exec of a file with unknown magic ends '$(sed -n 's/^BINFMT exec -> //p' "$LLOG")' inside; binfmt autoload is NOT filtered (recorded residual R2), and the host-side watcher counted no modprobe run for it"; else ko "binfmt: $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+probe6 fds fds
+if hasmsg "^FDS \[0, 1, 2\(, [3-4]\)\{0,2\}\]$"; then ok "live fds: only descriptors 0..2 (plus the listing's own) exist inside although the caller leaked fd 7 and fd 5000"; else ko "fds: $(grep '^FDS' "$LLOG")"; fi
+# the output filter, live (review ds_s5 F5-3): all 256 byte values printed inside arrive as exactly the sanitiser's output; the run path is observed, not just the function
+allbytes_exact() { /usr/bin/python3 -I - "$1" <<'PY'
+import sys
+raw = open(sys.argv[1], "rb").read()
+a = raw.index(b"ALLBYTES_BEGIN\n") + len(b"ALLBYTES_BEGIN\n"); z = raw.index(b"\nALLBYTES_END")
+got = raw[a:z]
+exp = bytes((b if b in (9, 10) or 0x20 <= b <= 0x7E else 0x3F) for b in range(256))
+sys.exit(0 if got == exp else 1)
+PY
+}
+probe6 allbytes allbytes
+if allbytes_exact "$LLOG"; then ok "live output filter (F5-3): all 256 byte values printed inside reach the caller as the sanitiser's expected output, byte for byte (CR, ESC, BEL, NUL, 0x80-0xFF included)"; else ko "allbytes: not byte-exact"; fi
+for sm in "run_cat@@\"\${args[@]}\" </dev/null 2>&1 ) | sanitize@@\"\${args[@]}\" </dev/null 2>&1 ) | cat" "cr_allowed@@sanitize() { LC_ALL=C tr -c '\\t\\n\\040-\\176' '?'; }@@sanitize() { LC_ALL=C tr -c '\\t\\n\\r\\040-\\176' '?'; }" "high_allowed@@sanitize() { LC_ALL=C tr -c '\\t\\n\\040-\\176' '?'; }@@sanitize() { LC_ALL=C tr -c '\\t\\n\\040-\\377' '?'; }"; do
+    n="${sm%%@@*}"; rest="${sm#*@@}"; old="${rest%%@@*}"; new="${rest#*@@}"
+    stubleg "q_sm_$n" "$HERE/fixtures/ds6_probes.sh"; hmf "$H" "$old" "$new"
+    LRC=0; LLOG="$S/logs/q_sm_$n.log"
+    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" allbytes ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    if ! allbytes_exact "$LLOG" 2>/dev/null; then ok "mutant sanitizer-$n: the live all-bytes leg catches it"; else ko "mutant sanitizer-$n SURVIVED the live all-bytes leg"; survivors+=("sanitizer-$n"); fi
+done
 echo
 echo "survivors: ${survivors[*]:-none}"
 echo "passed=$pass failed=$fail"

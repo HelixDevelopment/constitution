@@ -27,10 +27,12 @@
 #                      (EPERM). Probe: the three calls fail with EPERM;
 #   other kernel       a seccomp denylist by class (scripts/lib/fixture_launch.py dump): tracing and async-io engines, cross-process
 #   facilities         memory access, open-by-handle, fanotify and inotify, namespace and mount changes, machine administration,
-#                      the terminal ioctls TIOCSTI, TIOCLINUX and TIOCCONS, and a socket WHITELIST (UNIX; TCP and UDP over INET and
-#                      INET6; every other family, type or protocol, known or not, is EPERM: an unknown one would run the host's
-#                      modprobe as root). Probe: seccomp mode 2 and a sample of these calls fail with EPERM (the whole rule set is
-#                      checked against an independent spec by tests/test_fixture_launch_filter.sh);
+#                      the terminal ioctls TIOCSTI, TIOCLINUX and TIOCCONS, and DEFAULT-DENY argument policies (review ds_s5, round 6):
+#                      socket and socketpair allow only AF_UNIX stream, dgram or seqpacket with protocol 0; setsockopt and getsockopt
+#                      allow only SOL_SOCKET and a short list of options; ioctl allows only a short list of terminal and file commands.
+#                      Everything else, known or not, is EPERM, because the kernel's request_module() runs the HOST's modprobe as root
+#                      (a network namespace does not prevent it: measured). Probe: seccomp mode 2 and a sample of these calls fail with
+#                      EPERM (the whole compiled program is checked against an independent spec by tests/test_fixture_launch_filter.sh);
 #   core dumps         RLIMIT_CORE is exactly 1 (soft and hard) so the kernel runs no pipe core_pattern helper. Probe: the limit;
 #   capabilities       --cap-drop ALL, no_new_privs. Probe: CapEff and CapBnd are zero;
 #   inherited fds      every fd above 2 is closed before bwrap (up to the soft RLIMIT_NOFILE, then /proc/self/fd); stdin is /dev/null;
@@ -61,7 +63,7 @@
 # No bubblewrap, no user namespaces, no usable libseccomp or an unusable /usr/bin/bwrap: `run` exits 77 with
 # `reason=topology_unsupported` (the full-suite runner records a SKIP, not a FAIL). There is no switch that runs unprotected.
 # A sandbox that works in principle but fails with this helper's own arguments is exit 2 (a defect), never a SKIP.
-# Usage: fixture_contain.sh run <script> [args...] | probe
+# Usage: fixture_contain.sh run <script> [args...] | probe | sanitize (stdin to stdout: the output filter, exposed so a test can drive it)
 #   Optional host-side inputs (set by the caller of the helper, never by the sandboxed script):
 #     HELIX_FIXTURE_PASSENV   space-separated variable names to pass into the sandbox (test shims etc.)
 #     HELIX_FIXTURE_ROBIND    colon-separated absolute existing paths to mount read-only at the same path (see "read-only binds")
@@ -74,6 +76,9 @@ export LC_ALL=C
 BWRAP=/usr/bin/bwrap
 die() { echo "fixture_contain: $1" >&2; exit 2; }
 # the 77 path: every check that can end here runs BEFORE the scratch dir exists, so there is nothing to remove (review S3-10)
+# the output filter: stdin to stdout, every byte that is not tab, newline or printable ASCII (0x20-0x7E) becomes '?' (one byte in, one byte
+# out: CR, ESC, BEL, NUL, 0x7F, every byte 0x80-0xFF including the UTF-8 form of C1 controls such as U+009B). Also the `sanitize` command.
+sanitize() { LC_ALL=C tr -c '\t\n\040-\176' '?'; }
 unsupported() { echo "fixture_contain: $1"; echo "fixture_contain: no sandbox on this host; nothing was run; reason=topology_unsupported"; exit 77; }
 
 case "${1:-}" in
@@ -254,13 +259,37 @@ for fam, nm in ((16, "AF_NETLINK"), (40, "AF_VSOCK"), (17, "AF_PACKET")):
     must_eperm("socket(%s)" % nm, r)
 # an unknown protocol or type on an allowed family runs the HOST's modprobe: the policy denies it before the kernel looks (review ds_s4 F4-3);
 # 253 is an experimentation protocol number and type 100 is no type: no module answers to either
-for nm, a in (("socket(AF_INET, STREAM, 253)", (2, 1, 253)), ("socket(AF_INET6, DGRAM, 254)", (10, 2, 254)), ("socket(AF_INET, type 100, 0)", (2, 100, 0))):
+for nm, a in (("socket(AF_INET, STREAM, 253)", (2, 1, 253)), ("socket(AF_INET6, DGRAM, 254)", (10, 2, 254)), ("socket(AF_INET, type 100, 0)", (2, 100, 0)),
+              ("socket(AF_INET, STREAM, 0)", (2, 1, 0)), ("socket(AF_UNIX, STREAM, 253)", (1, 1, 253)), ("socket(AF_UNIX, type 10, 0)", (1, 10, 0)),
+              ("socket(AF_UNIX, type 3 RAW, 0)", (1, 3, 0))):
     r = sc(L(41), L(a[0]), L(a[1]), L(a[2]))
     if r >= 0: os.close(r)
     must_eperm(nm, r)
+# socketpair has the same policy (review ds_s5 F5-2): the same values must be refused
+for nm, a in (("socketpair(AF_INET, STREAM, 253)", (2, 1, 253)), ("socketpair(AF_UNIX, STREAM, 253)", (1, 1, 253)), ("socketpair(AF_NETLINK, RAW, 0)", (16, 3, 0))):
+    sv = (ctypes.c_int * 2)()
+    r = sc(L(53), L(a[0]), L(a[1]), L(a[2]), ctypes.byref(sv))
+    if r >= 0: os.close(sv[0]); os.close(sv[1])
+    must_eperm(nm, r)
+# the allowed members must WORK (a policy that refuses everything would pass the checks above): AF_UNIX stream / dgram / seqpacket, protocol 0
+for t in (1, 2, 5):
+    sv = (ctypes.c_int * 2)()
+    r = sc(L(53), L(1), L(t), L(0), ctypes.byref(sv))
+    if r != 0: bad("socketpair(AF_UNIX, type %d, 0) is refused (errno %s): the allowed set is not usable" % (t, errno.errorcode.get(ctypes.get_errno(), ctypes.get_errno())))
+    else:
+        # setsockopt: allowed SOL_SOCKET options pass; an algorithm-loading option (TCP_AO_ADD_KEY, level 6 option 38) and others are EPERM
+        val = ctypes.c_int(1)
+        if sc(L(54), L(sv[0]), L(1), L(2), ctypes.byref(val), L(4)) != 0: bad("setsockopt(SOL_SOCKET, SO_REUSEADDR) is refused")
+        # an allowed option NUMBER at a denied LEVEL (2 is SO_REUSEADDR at level 1 but TCP_MAXSEG / IP_TTL-class options elsewhere): the level must be checked too
+        for nm, lv, op in (("level 6 option 2", 6, 2), ("level 0 option 2", 0, 2), ("level 41 option 2", 41, 2), ("level 279 option 2", 279, 2), ("TCP_AO_ADD_KEY", 6, 38), ("TCP_MD5SIG", 6, 14), ("SO_ATTACH_FILTER", 1, 26), ("SO_BINDTODEVICE", 1, 25), ("SOL_ALG", 279, 1), ("SOL_TLS", 282, 1)):
+            must_eperm("setsockopt(%s)" % nm, sc(L(54), L(sv[0]), L(lv), L(op), ctypes.byref(val), L(4)))
+        os.close(sv[0]); os.close(sv[1])
 fd = os.open("/dev/null", os.O_RDWR)
 libc.ioctl.restype = ctypes.c_int; libc.ioctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p]
 must_eperm("ioctl(TIOCSTI)", libc.ioctl(fd, 0x5412, None))
+for nm, c in (("TIOCSETD", 0x5423), ("TIOCLINUX", 0x541C), ("FS_IOC_ENABLE_VERITY", 0x40806685), ("SIOCGIFINDEX", 0x8933)):
+    must_eperm("ioctl(%s)" % nm, libc.ioctl(fd, c, None))
+if libc.ioctl(fd, 0x5413, None) < 0 and ctypes.get_errno() == errno.EPERM: bad("ioctl(TIOCGWINSZ) is refused with EPERM: the allowed commands are not usable")
 os.close(fd)
 # a nested user namespace must not be creatable (--disable-userns): clone(CLONE_NEWUSER)
 r = sc(L(56), L(0x10000000 | 17), L(0), L(0), L(0), L(0))
@@ -300,6 +329,10 @@ run)
               --proc /proc --dev /dev /usr/bin/true ) </dev/null >/dev/null 2>&1; then
         unsupported "bubblewrap cannot create a sandbox here (user namespaces disabled, nested sandbox or seccomp)"
     fi
+    # the sandbox runs `/usr/bin/bash` (its /usr is the host's, read-only): the path must exist and resolve below /usr (a host without the
+    # merged-/usr layout is not supported, as the /bin and /lib symlinks above already assume)
+    bashreal="$(realpath -e -- /usr/bin/bash 2>/dev/null)" && [ -x "$bashreal" ] && case "$bashreal" in /usr/*) true ;; *) false ;; esac \
+        || unsupported "/usr/bin/bash is missing or resolves outside /usr (the merged-/usr layout is required)"
     t="$(realpath -e -- "$(mktemp -d)")" || die "cannot create the scratch dir"
     # the scratch dir is removed on exit, TERM, INT and HUP (not on SIGKILL); the path is expanded when the function RUNS (review S2-3)
     scrub() { chmod -R u+rwX -- "${t:?}" 2>/dev/null; rm -rf -- "${t:?}" 2>/dev/null; [ ! -e "${t:?}" ] || { echo "fixture_contain: the scratch dir $t could not be removed" >&2; return 1; }; }
@@ -361,11 +394,12 @@ run)
     fi
     # run: stdin /dev/null; stdout and stderr one pipe; the launcher closes every fd above 2. The output reaches the caller's terminal
     # only through the filter: every byte that is not tab, newline or printable ASCII becomes '?' (no escape sequence, review S3-3)
-    ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1 ) | tr -c '\t\n\040-\176' '?'
+    ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1 ) | sanitize
     rc="${PIPESTATUS[0]}"
     trap - EXIT
     scrub || { [ "$rc" != 0 ] || rc=2; }
     exit "$rc"
     ;;
-*) die "usage: fixture_contain.sh run <script> [args...] | probe" ;;
+sanitize) sanitize ;;
+*) die "usage: fixture_contain.sh run <script> [args...] | probe | sanitize" ;;
 esac
