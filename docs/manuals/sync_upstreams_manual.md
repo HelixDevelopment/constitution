@@ -405,7 +405,7 @@ an identical hash (§11.4.50); the test suites check this with N=3 runs.
   kept. A tracked path whose content equals neither the index nor the target is your own edit and is NOT blamed,
   and neither is an untracked path: those stay settled (`write-marker-cleared`). Cost, stated: one extra
   `git status` and, only when a tracked path changed, one `git ls-tree` per failed write; a compare that cannot
-  be read is not settled (the marker is kept), never a silent settle. Nothing is lost either way (the next run
+  be read is not settled (the marker is kept), never a silent settle: a path that is a FIFO, socket, device or directory, a name that cannot be rebuilt, or a path that cannot be read is treated the same way. The content hash is computed by the engine itself (no builtin open, no blocking on a FIFO). Nothing is lost either way (the next run
   reports the tree dirty). The next run then attributes
   the leftovers to the write, never to you. An earlier marker that cannot be removed (for example the git
   directory is not writable) is kept and reported `write-marker-kept:cannot-remove:<reason>`; it is never
